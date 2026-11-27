@@ -48,8 +48,8 @@ export const PATCH = apiRoute<RouteCtx>(
   {
     messages: {
       INVALID_USER_ID: "Mã người dùng không hợp lệ.",
-      CANNOT_MODIFY_SELF: "Không thể tự khóa hoặc thay đổi trạng thái tài khoản của chính bạn.",
-      INVALID_USER_STATUS: "Trạng thái tài khoản chỉ hỗ trợ hoạt động hoặc khóa.",
+      CANNOT_MODIFY_SELF: "Không thể tự khóa hoặc thay đổi trạng thái tài khoản đang đăng nhập.",
+      INVALID_USER_STATUS: "Trạng thái tài khoản chỉ hỗ trợ hoạt động hoặc tạm khóa.",
     },
   }
 );

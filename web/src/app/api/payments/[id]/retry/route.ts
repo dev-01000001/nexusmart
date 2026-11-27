@@ -69,7 +69,7 @@ export const POST = apiRoute<RouteCtx>(
   {
     messages: {
       INVALID_RETRY_METHOD:
-        "Phương thức thanh toán lại không hợp lệ. Vui lòng chọn VietQR, ZaloPay hoặc COD.",
+        "Phương thức thanh toán không hợp lệ. Vui lòng chọn COD, chuyển khoản VietQR hoặc Ví ZaloPay.",
       not_found: "Không tìm thấy giao dịch thanh toán cần tạo lại.",
       NOT_FOUND: "Không tìm thấy giao dịch thanh toán cần tạo lại.",
       PERMISSION_DENIED: "Bạn không có quyền thao tác trên giao dịch thanh toán này.",

@@ -73,7 +73,7 @@ const HELP_FAQS: readonly HelpFaq[] = [
     topic: "thanh-toan",
     question: "Doanh thu COD và VietQR được đối soát như thế nào?",
     answer:
-      "Mọi đơn hàng được ghi nhận tập trung trong Kênh Người Bán bằng số nguyên VND và đối soát minh bạch trên sổ cái. Giao dịch VietQR tự động cập nhật trạng thái xác nhận.",
+      "Mọi đơn hàng được ghi nhận tập trung trong Kênh Người Bán theo đơn vị VND và đối soát minh bạch trên sổ cái. Giao dịch VietQR tự động cập nhật trạng thái xác nhận.",
   },
   {
     id: "buyer-payment",
@@ -94,7 +94,7 @@ const HELP_FAQS: readonly HelpFaq[] = [
     topic: "mua-hang",
     question: "Vì sao đơn hàng ở cửa hàng A không hiện ở cửa hàng B?",
     answer:
-      "Mỗi cửa hàng vận hành độc lập trên tên miền riêng. Giỏ hàng và lịch sử đơn chỉ hiển thị giao dịch thuộc đúng cửa hàng bạn đang truy cập.",
+      "Mỗi cửa hàng vận hành độc lập trên tên miền riêng. Giỏ hàng và lịch sử đơn hàng chỉ hiển thị giao dịch thuộc đúng cửa hàng bạn đang truy cập.",
   },
   {
     id: "buyer-account",
@@ -109,7 +109,7 @@ const HELP_FAQS: readonly HelpFaq[] = [
     topic: "bao-mat",
     question: "Cửa hàng ở trạng thái nháp hoặc tạm khóa sẽ hiển thị ra sao?",
     answer:
-      "Khi chưa xuất bản hoặc bị tạm khóa, tên miền phụ sẽ không phục vụ mua hàng và cửa hàng tự động ẩn khỏi danh sách cửa hàng công khai.",
+      "Khi chưa xuất bản hoặc bị tạm khóa, tên miền phụ sẽ tạm ngừng mua hàng và cửa hàng tự động ẩn khỏi danh sách cửa hàng công khai.",
   },
 ];
 
@@ -174,7 +174,7 @@ export default function PlatformHelpPage() {
                   Trợ giúp
                 </h1>
                 <p className={`${PLATFORM_LEAD} max-w-[34ch]`}>
-                  Câu hỏi thường gặp về mở cửa hàng, giao diện, thanh toán COD / VietQR và bảo mật.
+                  Câu hỏi thường gặp về mở cửa hàng, giao diện, thanh toán COD, VietQR và bảo mật.
                 </p>
               </div>
 
@@ -191,7 +191,7 @@ export default function PlatformHelpPage() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Tìm câu hỏi: tên miền phụ, VietQR, xuất bản, tách đơn..."
+                  placeholder="Tìm câu hỏi: tên miền phụ, VietQR, xuất bản, đối soát..."
                   className="h-[var(--home-btn-mid-h)] w-full min-w-0 rounded-full border-0 bg-transparent pr-11 pl-11 font-[family-name:var(--home-font)] text-[length:var(--home-fs-body)] text-[var(--home-ink)] placeholder:text-[var(--home-input-placeholder)] [&::-webkit-search-cancel-button]:appearance-none"
                 />
                 {query ? (
@@ -307,7 +307,7 @@ export default function PlatformHelpPage() {
                 hotro@nexusmart.vn
               </a>
               <span className="text-[length:var(--home-fs-small)] text-[var(--home-ink-2)]">
-                8:30 đến 22:00 hằng ngày
+                08:30 – 22:00 hằng ngày
               </span>
             </div>
 

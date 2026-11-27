@@ -35,9 +35,8 @@ export const PATCH = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_VOUCHER_ID: "Mã định danh mã giảm giá không hợp lệ.",
-      INVALID_VOUCHER_STATUS:
-        "Trạng thái mã giảm giá chỉ hỗ trợ bật (ACTIVE) hoặc tạm dừng (PAUSED).",
+      INVALID_VOUCHER_ID: "Mã giảm giá không hợp lệ.",
+      INVALID_VOUCHER_STATUS: "Trạng thái mã giảm giá chỉ hỗ trợ Đang hoạt động hoặc Tạm dừng.",
     },
   }
 );

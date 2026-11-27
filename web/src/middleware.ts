@@ -134,8 +134,8 @@ async function withSession(
       }
       return new NextResponse(
         isRateLimited
-          ? "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút."
-          : "Hệ thống đang tạm bận, vui lòng thử lại sau ít phút.",
+          ? "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút."
+          : "Hệ thống đang tạm bận. Vui lòng thử lại sau ít phút.",
         {
           status: isRateLimited ? 429 : 503,
           headers: resHeaders,
@@ -218,7 +218,7 @@ export async function middleware(req: NextRequest) {
       lookupPublishedSiteHost(h, trace, clientIp)
     );
     if (lookup.status === "error") {
-      return new NextResponse("Hệ thống đang tạm bận, vui lòng thử lại sau ít phút.", {
+      return new NextResponse("Hệ thống đang tạm bận. Vui lòng thử lại sau ít phút.", {
         status: 503,
         headers: {
           "Content-Type": "text/plain; charset=utf-8",

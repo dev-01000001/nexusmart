@@ -169,7 +169,11 @@ test("config.matcher matches all app/API/internal routes including static-suffix
     "/icon.svg",
   ];
   for (const staticPath of allowedStaticSkips) {
-    assert.equal(matches(staticPath), false, `static internal path must skip middleware: ${staticPath}`);
+    assert.equal(
+      matches(staticPath),
+      false,
+      `static internal path must skip middleware: ${staticPath}`
+    );
   }
 
   // 3. Real application, API, and host-aware metadata routes MUST run through middleware.
@@ -449,7 +453,7 @@ test("middleware returns 503 + Retry-After: 5 + no-store on site lookup error an
     assert.equal(res429.headers.get("retry-after"), "5");
     assert.equal(res429.headers.get("cache-control"), "no-store");
     assert.match(res429.headers.get("content-type") ?? "", /^text\/plain/i);
-    assert.equal(await res429.text(), "Hệ thống đang tạm bận, vui lòng thử lại sau ít phút.");
+    assert.equal(await res429.text(), "Hệ thống đang tạm bận. Vui lòng thử lại sau ít phút.");
 
     // 2. Upstream 503 / network error -> 503 with Retry-After: 5 + no-store
     globalThis.fetch = async () => {
@@ -461,7 +465,7 @@ test("middleware returns 503 + Retry-After: 5 + no-store on site lookup error an
     assert.equal(resNet.status, 503);
     assert.equal(resNet.headers.get("retry-after"), "5");
     assert.equal(resNet.headers.get("cache-control"), "no-store");
-    assert.equal(await resNet.text(), "Hệ thống đang tạm bận, vui lòng thử lại sau ít phút.");
+    assert.equal(await resNet.text(), "Hệ thống đang tạm bận. Vui lòng thử lại sau ít phút.");
 
     // 3. Upstream 404 (not_found) -> 404 as before
     globalThis.fetch = async () =>
@@ -470,7 +474,10 @@ test("middleware returns 503 + Retry-After: 5 + no-store on site lookup error an
         headers: { "Content-Type": "application/json" },
       });
     const res404 = await middleware(
-      makeNextRequest("http://missing-shop.nexusmart.localhost/", "missing-shop.nexusmart.localhost")
+      makeNextRequest(
+        "http://missing-shop.nexusmart.localhost/",
+        "missing-shop.nexusmart.localhost"
+      )
     );
     assert.equal(res404.status, 404);
     assert.equal(res404.headers.get("cache-control"), "no-store");
@@ -743,10 +750,7 @@ test("middleware does NOT www-redirect root host, shop subdomain, wwww., www.evi
       makeNextRequest("https://bach-dang.nexusmartai.store/products", "bach-dang.nexusmartai.store")
     );
     assert.equal(resShop._action, "rewrite");
-    assert.equal(
-      new URL(resShop._rewriteUrl).pathname,
-      "/s/bach-dang.nexusmartai.store/products"
-    );
+    assert.equal(new URL(resShop._rewriteUrl).pathname, "/s/bach-dang.nexusmartai.store/products");
 
     // 3. wwww.<root> -> NOT redirected (unknown site -> 404)
     const resWwww = await middleware(
@@ -756,27 +760,19 @@ test("middleware does NOT www-redirect root host, shop subdomain, wwww., www.evi
     assert.equal(resWwww.status, 404);
 
     // 4. www.evil.com -> NOT redirected (unknown custom domain -> 404)
-    const resEvil = await middleware(
-      makeNextRequest("https://www.evil.com/", "www.evil.com")
-    );
+    const resEvil = await middleware(makeNextRequest("https://www.evil.com/", "www.evil.com"));
     assert.notEqual(resEvil.status, 308);
     assert.equal(resEvil.status, 404);
 
     // 5. Multi-level www.bach-dang.<root> and suffix spoof www.<root>.evil.com -> NOT redirected
     const resNested = await middleware(
-      makeNextRequest(
-        "https://www.bach-dang.nexusmartai.store/",
-        "www.bach-dang.nexusmartai.store"
-      )
+      makeNextRequest("https://www.bach-dang.nexusmartai.store/", "www.bach-dang.nexusmartai.store")
     );
     assert.notEqual(resNested.status, 308);
     assert.equal(resNested.status, 404);
 
     const resSuffix = await middleware(
-      makeNextRequest(
-        "https://www.nexusmartai.store.evil.com/",
-        "www.nexusmartai.store.evil.com"
-      )
+      makeNextRequest("https://www.nexusmartai.store.evil.com/", "www.nexusmartai.store.evil.com")
     );
     assert.notEqual(resSuffix.status, 308);
     assert.equal(resSuffix.status, 404);
@@ -857,11 +853,8 @@ test("middleware passes /media/* straight through on root host and published ten
 
 test("middleware 308-redirects legacy Vietnamese paths BEFORE session/rewrite, keeps host + query, and preserves dynamic root legacy handlers", async () => {
   const { publishedSiteHostCache } = await import("./lib/server/siteLookup.ts");
-  const {
-    ROOT_DYNAMIC_LEGACY_PREFIXES,
-    ROOT_LEGACY_PATH_RULES,
-    SITE_LEGACY_PATH_RULES,
-  } = await import("./lib/legacyPaths.ts");
+  const { ROOT_DYNAMIC_LEGACY_PREFIXES, ROOT_LEGACY_PATH_RULES, SITE_LEGACY_PATH_RULES } =
+    await import("./lib/legacyPaths.ts");
   publishedSiteHostCache.clear();
   const origFetch = globalThis.fetch;
 
@@ -908,10 +901,7 @@ test("middleware 308-redirects legacy Vietnamese paths BEFORE session/rewrite, k
 
     // Follow-up unauthenticated request to /account redirects 307 to /login?next=/account
     const canonAcctUnauth = await middleware(
-      makeNextRequest(
-        "http://web:3000/account",
-        "bach-dang.nexusmart.localhost:3300"
-      )
+      makeNextRequest("http://web:3000/account", "bach-dang.nexusmart.localhost:3300")
     );
     assert.equal(canonAcctUnauth.status, 307);
     assert.equal(
@@ -963,10 +953,7 @@ test("middleware 308-redirects legacy Vietnamese paths BEFORE session/rewrite, k
     assert.ok(legacySellerNew && legacyAdminRecon && legacyRootLogin);
 
     const rootSellerRes = await middleware(
-      makeNextRequest(
-        `http://web:3000${legacySellerNew.from}`,
-        "nexusmart.localhost:3300"
-      )
+      makeNextRequest(`http://web:3000${legacySellerNew.from}`, "nexusmart.localhost:3300")
     );
     assert.equal(rootSellerRes.status, 308);
     assert.equal(
@@ -1006,7 +993,11 @@ test("middleware 308-redirects legacy Vietnamese paths BEFORE session/rewrite, k
           "nexusmart.localhost:3300"
         )
       );
-      assert.equal(dynRes._action, "next", `root ${prefix}/bach-dang must pass to dynamic route handler`);
+      assert.equal(
+        dynRes._action,
+        "next",
+        `root ${prefix}/bach-dang must pass to dynamic route handler`
+      );
       assert.equal(dynRes.status, 200);
     }
   } finally {

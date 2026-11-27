@@ -124,7 +124,7 @@ export function PlatformHeader() {
         className="fixed top-0 -left-[9999px] z-[90] rounded-full bg-[var(--home-ink)] px-5 py-2.5 text-sm font-[550] text-[var(--home-bg)] focus:top-3 focus:left-4"
         onClick={handleSkipToMain}
       >
-        Bỏ qua đến nội dung
+        Chuyển đến nội dung chính
       </a>
 
       <header

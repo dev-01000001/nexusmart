@@ -39,7 +39,8 @@ const ROLE_STAGE = {
     imageSrc: MEDIA_BANNERS.everyday.src,
     imageAlt: MEDIA_BANNERS.everyday.alt,
     caption: "Mỗi cửa hàng giữ giỏ hàng và đơn hàng riêng theo từng thương hiệu bạn chọn mua.",
-    loginSubtitle: "Khách hàng chọn cửa hàng trong danh sách cửa hàng để mua sắm và theo dõi đơn.",
+    loginSubtitle:
+      "Khách hàng chọn thương hiệu trong danh sách cửa hàng để mua sắm và theo dõi đơn hàng.",
     registerSubtitle:
       "Tạo tài khoản NexusMart để theo dõi đơn hàng tại các cửa hàng bạn yêu thích.",
   },
@@ -277,7 +278,7 @@ export function PlatformRegisterFrame({
     <PlatformAuthFrame
       mode="register"
       title={selectedRole === "seller" ? "Mở cửa hàng" : "Tạo tài khoản"}
-      subtitle={step === "otp" ? "Nhập mã xác thực 6 chữ số đã gửi về email của bạn." : undefined}
+      subtitle={step === "otp" ? "Nhập mã xác thực 6 chữ số đã gửi đến email của bạn." : undefined}
       initialRole={initialRole}
       suggestedShopName={suggestedShopName}
       rootDomain={rootDomain}

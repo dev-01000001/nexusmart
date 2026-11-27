@@ -1,3 +1,4 @@
+import { formatVnd } from "@/lib/format";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
@@ -98,7 +99,7 @@ export const POST = apiRoute(
         {
           valid: false,
           voucher: found,
-          reason: "Giỏ hàng đang trống nên chưa thể áp dụng mã giảm giá.",
+          reason: "Giỏ hàng đang trống nên không thể áp dụng mã giảm giá.",
         },
         { headers: { "Cache-Control": "no-store" } }
       );
@@ -148,7 +149,7 @@ export const POST = apiRoute(
       const reason =
         voucherWarnVi ||
         (found.min_order_vnd > 0
-          ? `Đơn hàng cần tối thiểu ${found.min_order_vnd.toLocaleString("vi-VN")}₫ để dùng mã ${found.code}.`
+          ? `Đơn hàng cần đạt tối thiểu ${formatVnd(found.min_order_vnd)} để dùng mã ${found.code}.`
           : `Mã ${found.code} chưa đủ điều kiện áp dụng cho giỏ hàng hiện tại.`);
       return Response.json(
         {
@@ -180,8 +181,7 @@ export const POST = apiRoute(
   {
     messages: {
       INVALID_ARGUMENT: "Vui lòng nhập mã giảm giá cần kiểm tra.",
-      PLATFORM_PROMO_NOT_ALLOWED:
-        "Cửa hàng này chỉ hỗ trợ mã giảm giá riêng của cửa hàng, không áp dụng mã giảm giá của nền tảng hay Xu.",
+      PLATFORM_PROMO_NOT_ALLOWED: "Cửa hàng này chỉ hỗ trợ mã giảm giá riêng của cửa hàng.",
       FOREIGN_SHOP_VOUCHER: "Mã giảm giá không thuộc cửa hàng này.",
     },
   }

@@ -354,7 +354,7 @@ test("getDomainStatusMeta returns plain Vietnamese labels for every contract sta
     adminTone: "positive",
   });
   assert.deepEqual(getDomainStatusMeta("PENDING"), {
-    label: "Đang chờ xác minh",
+    label: "Chờ xác minh",
     tone: "warn",
     adminTone: "warning",
   });

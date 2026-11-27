@@ -51,7 +51,7 @@ export function validateMediaFileClient(file: {
     return {
       ok: false,
       code: "EMPTY",
-      message: "Tệp ảnh đang trống, vui lòng chọn tệp khác.",
+      message: "Tệp ảnh bị trống. Vui lòng chọn tệp khác.",
     };
   }
   if (size > MEDIA_MAX_BYTES) {
@@ -192,7 +192,7 @@ export function mapMediaUploadError(status: number, code?: string): string {
     return "Bạn không có quyền tải ảnh lên cho cửa hàng này.";
   }
   if (status === 429 || cleanCode === "RATE_LIMITED" || cleanCode === "RESOURCE_EXHAUSTED") {
-    return "Bạn tải ảnh quá nhanh. Vui lòng đợi ít giây rồi thử lại.";
+    return "Bạn tải ảnh quá nhanh. Vui lòng chờ vài giây rồi thử lại.";
   }
-  return "Không thể tải ảnh lên lúc này. Vui lòng thử lại sau.";
+  return "Không thể tải ảnh lên. Vui lòng thử lại sau.";
 }

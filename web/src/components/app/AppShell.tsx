@@ -180,7 +180,7 @@ function AppShellInner({
             variant="ghost"
             size="icon-sm"
             onClick={toggleSidebar}
-            aria-label="Mở hoặc thu gọn menu điều hướng"
+            aria-label="Mở hoặc thu gọn thanh điều hướng"
             className="shrink-0 text-topbar-foreground hover:bg-topbar-input hover:text-white"
           >
             <Menu className="size-4 md:hidden" aria-hidden="true" />
@@ -239,7 +239,7 @@ function AppShellInner({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label="Menu tài khoản"
+                aria-label="Trình đơn tài khoản"
                 className="flex max-w-[175px] items-center gap-2 rounded-lg px-2 py-1 text-left text-topbar-foreground transition-colors hover:bg-topbar-input hover:text-white focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[240px]"
               >
                 <Avatar className="size-7 shrink-0">
@@ -431,7 +431,7 @@ function AppShellInner({
         open={commandOpen}
         onOpenChange={setCommandOpen}
         title="Tìm kiếm hoặc mở thao tác nhanh"
-        description="Gõ tên trang hoặc thao tác trong khu vực làm việc."
+        description="Nhập tên trang hoặc thao tác trong khu vực làm việc."
       >
         <CommandInput placeholder="Tìm trang hoặc thao tác nhanh…" />
         <CommandList>

@@ -27,7 +27,9 @@ export const GET = apiRoute<RouteCtx>(
         status: data.status,
         products_indexed: Number(data.products_indexed) || 0,
         embeddings_updated: Number(data.embeddings_updated) || 0,
-        error_message: data.error_message ? "Dựng lại chỉ mục thất bại. Vui lòng thử lại sau." : "",
+        error_message: data.error_message
+          ? "Không thể dựng lại chỉ mục. Vui lòng thử lại sau."
+          : "",
         started_at: data.started_at,
         finished_at: data.finished_at,
       },

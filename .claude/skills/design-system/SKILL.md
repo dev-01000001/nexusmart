@@ -80,7 +80,7 @@ Trên site tối (`[data-site-theme-mode="dark"]`), `--ui-destructive` đổi sa
   - **A6 (Hộp thư)**: 2 cột (danh sách hội thoại 320px có chấm `brand` chưa đọc + luồng tin); mobile hiển thị một cột kèm nút quay lại.
   - **A7 (Site Studio)**: toàn màn trong `AppShell` (menu thu icon), thanh trên gồm trạng thái + `[Lưu nháp]` `[Xuất bản]`, 5 chế độ (`Tabs`: Mẫu, Tuỳ chỉnh, Mã JSON, Tên miền, Phiên bản).
   - **A8 (Chọn mẫu)**: lưới 3 cột thẻ mẫu (nhãn "Đang dùng", tên 24px, mô tả, ảnh xem trước, nút `[Dùng mẫu này]` toàn rộng, danh sách đặc điểm). Không giá tiền.
-  - **A9 (Hướng dẫn thiết lập)**: thẻ `SetupGuide` với `Progress` + các bước `Collapsible` bám dữ liệu thật (3 bước bắt buộc + 1 tuỳ chọn tên miền riêng), thu gọn lưu `localStorage`, đủ 3 bước hiện "✓ Đã thiết lập xong".
+  - **A9 (Hướng dẫn thiết lập)**: thẻ `SetupGuide` với `Progress` + các bước `Collapsible` bám dữ liệu thật (3 bước bắt buộc + 1 tuỳ chọn tên miền riêng), thu gọn lưu `localStorage`, đủ 3 bước hiện "Đã thiết lập xong".
 
 ## 5. Theme site gian hàng (§11.1)
 

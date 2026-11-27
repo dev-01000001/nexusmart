@@ -47,7 +47,7 @@ export const POST = apiRoute<RouteCtx>(
   {
     messages: {
       INVALID_ORDER_ID: "Mã đơn hàng không hợp lệ.",
-      INVALID_CANCEL_REASON: "Vui lòng nhập lý do hủy đơn (tối thiểu 3 ký tự).",
+      INVALID_CANCEL_REASON: "Vui lòng nhập lý do hủy đơn hàng (tối thiểu 3 ký tự).",
     },
   }
 );

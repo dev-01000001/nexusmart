@@ -1,15 +1,17 @@
 import type { GatewayErrorEnvelope } from "@/lib/gateway-types";
 
-export const UNAVAILABLE_MESSAGE = "Hệ thống đang tạm bận, vui lòng thử lại sau ít phút.";
+export const UNAVAILABLE_MESSAGE = "Hệ thống đang tạm bận. Vui lòng thử lại sau ít phút.";
 const CODE_PATTERN = /^[A-Z0-9_]{2,64}$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/g;
 
 /**
- * Real domain error prefixes emitted by services/order, services/promotion, and services/product
- * inside gRPC status messages (gateway maps gRPC FailedPrecondition -> HTTP 409 FAILED_PRECONDITION).
+ * Real domain error prefixes emitted by services/order, services/promotion, services/product,
+ * services/payment, services/cart, and services/gateway inside gRPC/HTTP status messages
+ * (gateway maps gRPC FailedPrecondition -> HTTP 409 FAILED_PRECONDITION).
  */
 const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "IDEMPOTENCY_KEY_CONFLICT",
+  "MISSING_IDEMPOTENCY_KEY",
   "CHECKOUT_FAILED",
   "SHOP_PICKUP_ADDRESS_REQUIRED",
   "OWNER_NAME_CHANGED",
@@ -22,18 +24,45 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "COD_PHONE_NOT_VERIFIED",
   "COD_AREA_NOT_SUPPORTED",
   "ADDRESS_WARD_REQUIRED",
+  "ADDRESS_FEE_CHANGED",
+  "ADDRESS_FEE_CONFIRMATION_REQUIRED",
+  "ADDRESS_FEE_INCREASE_PREPAID",
+  "ADDRESS_UPDATE_CARRIER_PICKED_UP",
+  "ADDRESS_UPDATE_NOT_ALLOWED",
+  "ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS",
+  "ORDER_LOOKUP_NOT_FOUND",
+  "SHIPPING_QUOTE_UNAVAILABLE",
+  "SHOP_NOT_ACTIVE",
+  "PAYMENT_METHOD_NOT_CONFIGURED",
+  "PAYMENT_METHOD_CONFIG_INVALID",
+  "INVALID_SALES_CHANNEL",
+  "STOREFRONT_COINS_NOT_ALLOWED",
+  "STOREFRONT_PLATFORM_VOUCHER_NOT_ALLOWED",
+  "STOREFRONT_FREESHIP_VOUCHER_NOT_ALLOWED",
+  "STOREFRONT_SHOP_MISMATCH",
+  "STOREFRONT_SHOP_REQUIRED",
+  "STOREFRONT_VOUCHER_SHOP_MISMATCH",
+  "STOREFRONT_VOUCHER_NOT_ALLOWED",
+  "STOREFRONT_FLASH_SALE_SHOP_MISMATCH",
+  "STOREFRONT_SHOP_PROGRAM_MISMATCH",
   "CART_NO_AVAILABLE_ITEMS",
+  "INVALID_PRICE",
   "BANNED_CONTENT",
   "PROHIBITED_CATEGORY",
   "FLASH_SALE_COD_NOT_ALLOWED",
   "FLASH_SALE_NOT_ACTIVE",
+  "FLASH_SALE_ENDED",
+  "FLASH_SOLD_OUT",
   "FLASH_SALE_SKU_MISMATCH",
   "FLASH_SALE_SHOP_MISMATCH",
   "FLASH_SALE_INVALID_PRICE",
   "FLASH_SALE_PRICE_CHANGED",
   "FLASH_UNAVAILABLE_ON_COMMIT",
+  "FLASH_USER_LIMIT_EXCEEDED",
   "VOUCHER_UNAVAILABLE_ON_COMMIT",
+  "VOUCHER_USER_LIMIT_EXCEEDED",
   "SHOP_PROGRAM_UNAVAILABLE_ON_COMMIT",
+  "SHOP_PROG_USER_LIMIT_EXCEEDED",
   "SHOP_PROGRAM_PRICE_CHANGED",
   "SHOP_PROGRAM_ITEM_UNKNOWN",
   "INSUFFICIENT_COINS",
@@ -56,18 +85,48 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "INSUFFICIENT_BALANCE",
   "PAYOUT_PENDING_EXISTS",
   "BANK_ACCOUNT_NOT_READY",
+  "REFUND_EXCEEDS_PAID",
+  "ZALOPAY_REFUND_AUTO_MANAGED",
+  "COD_ALREADY_COLLECTED",
+  "PROVIDER_UNSUPPORTED",
+  "PROVIDER_CIRCUIT_OPEN",
+  "IMPORT_JOB_NOT_READY",
+  "IMPORT_JOB_IN_PROGRESS",
+  "IMPORT_INVALID_HEADER",
+  "IMPORT_TOO_MANY_ROWS",
+  "IMPORT_FILE_TOO_LARGE",
+  "IMPORT_INVALID_UTF8",
+  "IMPORT_EMPTY_FILE",
+  "RATE_LIMIT_EXCEEDED",
+  "EXPORT_TOO_LARGE",
+]);
+
+const PRODUCT_IMPORT_CODES = new Set<string>([
+  "IMPORT_JOB_NOT_READY",
+  "IMPORT_JOB_IN_PROGRESS",
+  "IMPORT_INVALID_HEADER",
+  "IMPORT_TOO_MANY_ROWS",
+  "IMPORT_FILE_TOO_LARGE",
+  "IMPORT_INVALID_UTF8",
+  "IMPORT_EMPTY_FILE",
 ]);
 
 function normalizeDomainErrorCode(rawCode: string, rawMessage: string): string {
   const prefixMatch = /^([A-Z][A-Z0-9_]+)(?:\s*\([^)]*\))?:/.exec(rawMessage.trim());
-  if (prefixMatch && KNOWN_PREFIXED_ERROR_CODES.has(prefixMatch[1])) {
-    return prefixMatch[1];
+  if (prefixMatch) {
+    if (prefixMatch[1] === "OUT_OF_STOCK") {
+      return "INSUFFICIENT_STOCK";
+    }
+    if (KNOWN_PREFIXED_ERROR_CODES.has(prefixMatch[1])) {
+      return prefixMatch[1];
+    }
   }
   const lower = rawMessage.toLowerCase();
   if (
     lower.includes("not enough available stock") ||
     lower.includes("insufficient stock") ||
-    lower.includes("out of stock")
+    lower.includes("out of stock") ||
+    lower.includes("out_of_stock")
   ) {
     return "INSUFFICIENT_STOCK";
   }
@@ -143,10 +202,18 @@ function extractSafeBannedDetail(rawMessage: string): string {
   return detail.length > 140 ? `${detail.slice(0, 140).trim()}...` : detail;
 }
 
-export function toSafeVietnameseMessage(status: number, code: string, rawMessage: string): string {
+function resolveSpecificVietnameseMessage(
+  status: number,
+  code: string,
+  rawMessage: string,
+  rawCodeLower = ""
+): string | null {
   const lower = rawMessage.toLowerCase();
 
   // Auth, lock reason, password reset & OTP domain mappings (services/user)
+  if (lower.includes("current password is incorrect")) {
+    return "Mật khẩu hiện tại chưa chính xác.";
+  }
   if (lower.includes("invalid email or password")) {
     return "Email hoặc mật khẩu chưa đúng.";
   }
@@ -169,7 +236,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Tài khoản đang bị khóa. Vui lòng liên hệ bộ phận hỗ trợ NexusMart.";
   }
   if (lower.includes("account pending verification")) {
-    return "Tài khoản chưa xác thực email. Vui lòng nhập mã OTP đã gửi tới hộp thư của bạn.";
+    return "Tài khoản chưa xác thực email. Vui lòng nhập mã OTP đã gửi đến email của bạn.";
   }
   if (lower.includes("account is not pending verification")) {
     return "Tài khoản này đã được xác thực trước đó.";
@@ -197,7 +264,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Yêu cầu xác thực OTP không còn hiệu lực hoặc đã hết hạn. Vui lòng nhập lại thông tin tài khoản ngân hàng để nhận mã mới.";
   }
   if (lower.includes("invalid or expired otp")) {
-    return "Mã xác thực không đúng hoặc đã hết hạn. Vui lòng kiểm tra lại hộp thư hoặc yêu cầu gửi mã mới.";
+    return "Mã xác thực không đúng hoặc đã hết hạn. Vui lòng kiểm tra lại email hoặc yêu cầu gửi mã mới.";
   }
   if (lower.includes("otp not found") || lower.includes("otp expired")) {
     return "Mã xác thực đã hết hạn hoặc không tồn tại. Vui lòng yêu cầu gửi lại mã mới.";
@@ -206,10 +273,10 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Bạn đã nhập sai mã xác thực quá nhiều lần. Vui lòng yêu cầu gửi lại mã mới.";
   }
   if (lower.includes("invalid otp")) {
-    return "Mã xác thực chưa chính xác. Vui lòng kiểm tra lại hộp thư.";
+    return "Mã xác thực chưa chính xác. Vui lòng kiểm tra lại email.";
   }
   if (lower.includes("otp resend limit")) {
-    return "Bạn đã gửi lại mã quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.";
+    return "Bạn đã yêu cầu gửi lại mã quá nhiều lần. Vui lòng thử lại sau ít phút.";
   }
   if (lower.includes("password must be at least")) {
     return "Mật khẩu cần có tối thiểu 8 ký tự.";
@@ -229,13 +296,42 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
 
   // Shipping & Cancel shipment domain mappings
   if (
+    code === "ADDRESS_UPDATE_CARRIER_PICKED_UP" ||
+    lower.includes("address_update_carrier_picked_up")
+  ) {
+    return "Đơn vị vận chuyển đã lấy hàng nên không thể thay đổi địa chỉ giao hàng.";
+  }
+  if (
+    code === "ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS" ||
+    lower.includes("address_update_shipment_in_progress")
+  ) {
+    return "Đơn hàng đang xử lý thay đổi địa chỉ hoặc tạo vận đơn. Vui lòng chờ hoàn tất trước khi thay đổi lại.";
+  }
+  if (code === "ADDRESS_UPDATE_NOT_ALLOWED" || lower.includes("address_update_not_allowed")) {
+    return "Đơn hàng ở trạng thái hiện tại không thể thay đổi địa chỉ giao hàng.";
+  }
+  if (code === "ADDRESS_FEE_INCREASE_PREPAID" || lower.includes("address_fee_increase_prepaid")) {
+    return "Phí vận chuyển mới cao hơn đơn hàng đã thanh toán trước. Hệ thống chưa hỗ trợ thu thêm phụ phí, vui lòng giữ địa chỉ cũ hoặc hủy đơn hàng để đặt lại.";
+  }
+  if (code === "ADDRESS_FEE_CHANGED" || code === "ADDRESS_FEE_CONFIRMATION_REQUIRED") {
+    return "Phí vận chuyển thay đổi theo địa chỉ mới. Vui lòng kiểm tra lại phí trước khi xác nhận.";
+  }
+  if (
     lower.includes("already picked") ||
     lower.includes("picked up") ||
     lower.includes("carrier has") ||
     lower.includes("đã lấy hàng") ||
     (lower.includes("cancel") && lower.includes("shipment") && status === 409)
   ) {
-    return "Đơn vị vận chuyển đã lấy kiện hàng nên không thể hủy đơn lúc này.";
+    return "Đơn vị vận chuyển đã lấy hàng nên không thể hủy đơn hàng.";
+  }
+  if (
+    (lower.includes("redelivery") || lower.includes("giao lại")) &&
+    (lower.includes("không hỗ trợ") ||
+      lower.includes("unsupported") ||
+      lower.includes("not supported"))
+  ) {
+    return "Đơn vị vận chuyển không hỗ trợ yêu cầu giao lại cho vận đơn này.";
   }
   if (
     lower.includes("đã có yêu cầu giao lại") ||
@@ -255,22 +351,65 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
   if (lower.includes("redelivery") || lower.includes("giao lại")) {
     return "Chỉ có thể yêu cầu giao lại khi vận đơn đang ở trạng thái giao thất bại.";
   }
-  if (lower.includes("at least one") && lower.includes("carrier")) {
+  if (
+    lower.includes("không thể tạo vận đơn hoàn trả") ||
+    lower.includes("return shipment failed")
+  ) {
+    return "Không thể tạo vận đơn trả hàng. Vui lòng thử lại.";
+  }
+  if (
+    lower.includes("không có đơn vị vận chuyển nào đang bật") ||
+    lower.includes("no enabled carriers") ||
+    (lower.includes("at least one") && lower.includes("carrier"))
+  ) {
     return "Cửa hàng cần bật ít nhất một đơn vị vận chuyển.";
   }
-  if (lower.includes("carrier") && (lower.includes("token") || lower.includes("connection"))) {
+  if (
+    lower.includes("xác thực đơn vị vận chuyển thất bại") ||
+    lower.includes("carrier auth failed") ||
+    (lower.includes("carrier") && (lower.includes("token") || lower.includes("connection")))
+  ) {
     return "Kiểm tra kết nối đơn vị vận chuyển thất bại hoặc mã kết nối chưa hợp lệ.";
   }
+  if (lower.includes("has no pickup address configured")) {
+    return "Cửa hàng chưa thiết lập địa chỉ lấy hàng hợp lệ.";
+  }
+  if (code === "SHIPPING_QUOTE_UNAVAILABLE" || lower.includes("shipping_quote_unavailable")) {
+    return "Không thể tính phí vận chuyển cho địa chỉ này. Vui lòng thử lại sau.";
+  }
+  if (lower.includes("lượt tạo vận đơn đã quá hạn")) {
+    return "Lượt tạo vận đơn trước đã quá hạn. Vui lòng thử tạo lại vận đơn.";
+  }
+  if (lower.includes("vận đơn đang được tạo")) {
+    return "Vận đơn đang được tạo. Vui lòng chờ trong giây lát.";
+  }
 
-  // Return request domain mappings
+  // Return request & AdminResolveReturn domain mappings
   if (lower.includes("return window") || (lower.includes("return") && lower.includes("7 day"))) {
-    return "Đã quá thời hạn 7 ngày kể từ khi nhận hàng để tạo yêu cầu trả hàng.";
+    return "Đã quá thời hạn 7 ngày kể từ khi nhận hàng để gửi yêu cầu trả hàng/hoàn tiền.";
   }
   if (lower.includes("return request already exists") || lower.includes("already has a return")) {
-    return "Đơn hàng này đã có yêu cầu trả hàng trước đó.";
+    return "Đơn hàng này đã có yêu cầu trả hàng/hoàn tiền.";
   }
-  if (lower.includes("goods already received") || lower.includes("already received")) {
-    return "Hàng trả đã được tiếp nhận, không thể chọn yêu cầu gửi trả hàng thêm lần nữa.";
+  if (lower.includes("vận đơn hoàn trả cũ vẫn đang hoạt động")) {
+    return "Vận đơn trả hàng cũ vẫn đang hoạt động tại đơn vị vận chuyển nên không thể tạo vận đơn mới. Vui lòng chờ xử lý, chọn hoàn tiền hoặc từ chối.";
+  }
+  if (lower.includes("vận đơn hoàn trả cũ vẫn đang vận chuyển")) {
+    return "Vận đơn trả hàng cũ vẫn đang vận chuyển nên không thể tạo vận đơn mới. Vui lòng chọn hoàn tiền hoặc từ chối.";
+  }
+  if (lower.includes("vận đơn hoàn trả cũ gặp sự cố")) {
+    return "Vận đơn trả hàng cũ gặp sự cố mất hoặc hỏng tại đơn vị vận chuyển nên không thể tạo vận đơn mới. Vui lòng chọn hoàn tiền hoặc từ chối.";
+  }
+  if (lower.includes("vận đơn hoàn trả cũ đã quá hạn vận chuyển 14 ngày")) {
+    return "Vận đơn trả hàng cũ đã quá hạn vận chuyển 14 ngày nên không thể tạo vận đơn mới. Vui lòng chọn hoàn tiền hoặc từ chối.";
+  }
+  if (
+    lower.includes("goods already received") ||
+    lower.includes("already received") ||
+    lower.includes("hàng hoàn trả đã được giao") ||
+    lower.includes("đã được giao về cửa hàng")
+  ) {
+    return "Cửa hàng đã nhận hàng trả nên không thể gửi yêu cầu trả hàng lại.";
   }
   if (lower.includes("evidence") && (lower.includes("url") || lower.includes("5"))) {
     return "Tối đa 5 liên kết bằng chứng hợp lệ (bắt đầu bằng http:// hoặc https://, tối đa 500 ký tự mỗi liên kết).";
@@ -284,12 +423,12 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
   ) {
     const secMatch = /please\s+wait\s+(\d+)\s+seconds?/i.exec(rawMessage);
     if (secMatch) {
-      return `Vui lòng đợi ${secMatch[1]} giây trước khi yêu cầu gửi lại mã OTP xác minh số điện thoại.`;
+      return `Vui lòng chờ ${secMatch[1]} giây trước khi yêu cầu gửi lại mã OTP xác minh số điện thoại.`;
     }
     if (lower.includes("too many")) {
       return "Bạn đã yêu cầu gửi mã OTP xác minh số điện thoại quá số lần cho phép trong giờ. Vui lòng thử lại sau.";
     }
-    return "Vui lòng đợi hết thời gian chờ trước khi yêu cầu gửi lại mã OTP xác minh số điện thoại.";
+    return "Vui lòng chờ hết thời gian quy định trước khi yêu cầu gửi lại mã OTP xác minh số điện thoại.";
   }
   if (lower.includes("valid vietnamese phone is required")) {
     return "Vui lòng nhập số điện thoại Việt Nam hợp lệ (ví dụ: 0912345678).";
@@ -304,7 +443,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Vui lòng nhập mã OTP gồm 6 chữ số.";
   }
 
-  // Refund, Bank Account & Reconciliation domain mappings
+  // Refund, Bank Account, Payment & Reconciliation domain mappings
   if (
     (status === 429 || code === "RESOURCE_EXHAUSTED") &&
     (lower.includes("bank") || lower.includes("otp"))
@@ -327,14 +466,52 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
   if (code === "INSUFFICIENT_BALANCE" || lower.includes("insufficient_balance")) {
     return "Số dư khả dụng hiện không đủ cho số tiền rút bạn yêu cầu.";
   }
+  if (lower.includes("reason is required when rejecting a payout")) {
+    return "Vui lòng nhập lý do khi từ chối yêu cầu rút tiền.";
+  }
+  if (lower.includes("buyer receiving bank account or manual transfer note is required")) {
+    return "Vui lòng cung cấp tài khoản ngân hàng nhận hoàn tiền hoặc ghi chú chuyển khoản thủ công trước khi tất toán.";
+  }
   if (lower.includes("bank_account_id is required")) {
-    return "Thiếu mã bản ghi tài khoản ngân hàng cần thẩm định. Vui lòng tải lại trang và thử lại.";
+    return "Thiếu mã tài khoản ngân hàng cần thẩm định. Vui lòng tải lại trang và thử lại.";
   }
   if (
     (status === 400 || code === "INVALID_ARGUMENT") &&
-    (lower.includes("bank_account") || lower.includes("bank account"))
+    (lower.includes("account_number") ||
+      lower.includes("bank_account") ||
+      lower.includes("bank account"))
   ) {
+    if (lower.includes("6 to 24") || lower.includes("account_number")) {
+      return "Thông tin tài khoản ngân hàng chưa hợp lệ (số tài khoản gồm 6–24 chữ số).";
+    }
     return "Thông tin tài khoản ngân hàng chưa hợp lệ (số tài khoản gồm 6–19 chữ số).";
+  }
+  if (code === "REFUND_EXCEEDS_PAID" || lower.includes("refund_exceeds_paid")) {
+    return "Số tiền hoàn vượt quá số tiền đơn hàng đã thanh toán.";
+  }
+  if (code === "ZALOPAY_REFUND_AUTO_MANAGED" || lower.includes("zalopay_refund_auto_managed")) {
+    return "Lệnh hoàn tiền qua Ví ZaloPay được hệ thống xử lý tự động, không cần tất toán thủ công.";
+  }
+  if (code === "COD_ALREADY_COLLECTED" || lower.includes("cod_already_collected")) {
+    return "Giao dịch COD của đơn hàng này đã được đối soát và ghi nhận thu hộ trước đó.";
+  }
+  if (code === "PROVIDER_CIRCUIT_OPEN" || lower.includes("provider_circuit_open")) {
+    return "Cổng thanh toán đang tạm gián đoạn. Vui lòng thử lại sau ít phút.";
+  }
+  if (lower.includes("order already has a succeeded payment")) {
+    return "Đơn hàng này đã được thanh toán.";
+  }
+  if (lower.includes("cannot supersede")) {
+    return "Không thể thay đổi giao dịch thanh toán ở trạng thái hiện tại.";
+  }
+  if (
+    lower.includes("has a refund pending approval") ||
+    (lower.includes("cannot release escrow") && lower.includes("refund"))
+  ) {
+    return "Không thể giải ngân do đơn hàng đang có lệnh hoàn tiền chờ phê duyệt.";
+  }
+  if (lower.includes("cod file reconciliation items cannot be resolved")) {
+    return "Mục đối soát COD không hỗ trợ xử lý theo luồng gán khớp hoặc hoàn tiền VietQR.";
   }
   if (
     lower.includes("underpayment") ||
@@ -347,9 +524,15 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Mục đối soát này đã được kết luận trước đó.";
   }
   if (
+    code === "PROVIDER_UNSUPPORTED" ||
+    lower.includes("provider_unsupported") ||
     lower.includes("cổng chưa có dữ liệu") ||
     lower.includes("payos") ||
-    lower.includes("not supported")
+    (lower.includes("not supported") &&
+      (lower.includes("reconcil") ||
+        lower.includes("đối soát") ||
+        lower.includes("provider") ||
+        lower.includes("gateway")))
   ) {
     return "Cổng thanh toán hiện chưa có dữ liệu giao dịch để chạy đối soát tự động.";
   }
@@ -362,12 +545,47 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Ngày đối soát không hợp lệ hoặc nằm trong tương lai.";
   }
 
-  // Wave 2b: Reports, Fees, Discount Programs & Flash Sale rules
+  // Product CSV import domain mappings (must run BEFORE COD CSV reconciliation branch)
+  if (code === "IMPORT_JOB_IN_PROGRESS" || lower.includes("import_job_in_progress")) {
+    return "Cửa hàng đang có một đợt nhập chưa hoàn tất. Vui lòng chờ xử lý xong rồi thử lại.";
+  }
+  if (code === "IMPORT_JOB_NOT_READY" || lower.includes("import_job_not_ready")) {
+    return "Đợt nhập chưa ở trạng thái sẵn sàng xác nhận hoặc không có dòng hợp lệ.";
+  }
+  if (code === "IMPORT_INVALID_HEADER" || lower.includes("import_invalid_header")) {
+    return "Cấu trúc cột tiêu đề hoặc định dạng tệp CSV chưa đúng mẫu. Vui lòng tải tệp mẫu CSV mới nhất.";
+  }
+  if (code === "IMPORT_TOO_MANY_ROWS" || lower.includes("import_too_many_rows")) {
+    return "Tệp CSV vượt quá giới hạn tối đa 1.000 dòng dữ liệu.";
+  }
+  if (code === "IMPORT_FILE_TOO_LARGE" || lower.includes("import_file_too_large")) {
+    return "Dung lượng tệp CSV vượt quá giới hạn tối đa 1 MB.";
+  }
+  if (code === "IMPORT_INVALID_UTF8" || lower.includes("import_invalid_utf8")) {
+    return "Tệp CSV phải được mã hóa UTF-8 và không chứa ký tự lạ.";
+  }
+  if (code === "IMPORT_EMPTY_FILE" || lower.includes("import_empty_file")) {
+    return "Tệp CSV bị trống. Vui lòng kiểm tra lại dữ liệu.";
+  }
+
+  // Wave 2b: Reports, Categories, Products, Fees, Discount Programs & Flash Sale rules
+  if (code === "EXPORT_TOO_LARGE" || lower.includes("export_too_large")) {
+    return "Dữ liệu xuất báo cáo vượt quá giới hạn cho phép. Vui lòng thu hẹp khoảng thời gian.";
+  }
   if (lower.includes("366") || (lower.includes("date range") && lower.includes("exceed"))) {
     return "Khoảng thời gian báo cáo tối đa là 366 ngày và ngày bắt đầu phải trước hoặc bằng ngày kết thúc.";
   }
   if (lower.includes("cod") && lower.includes("flash")) {
     return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR.";
+  }
+  if (lower.includes("30-day minimum price")) {
+    return "Giá Flash Sale không hợp lệ theo quy định giá tham chiếu 30 ngày.";
+  }
+  if (lower.includes("category") && lower.includes("not eligible")) {
+    return "Danh mục sản phẩm không thuộc diện áp dụng khung giờ Flash Sale này.";
+  }
+  if (lower.includes("exceeds sku available stock")) {
+    return "Số suất đăng ký Flash Sale vượt quá tồn kho khả dụng của biến thể SKU.";
   }
   if (
     lower.includes("min_discount_percent") ||
@@ -384,16 +602,69 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
   ) {
     return "Một hoặc nhiều SKU đang nằm trong chương trình giảm giá khác bị trùng thời gian.";
   }
+  if (lower.includes("cannot update an ended shop discount program")) {
+    return "Không thể chỉnh sửa chương trình giảm giá đã kết thúc.";
+  }
+  if (lower.includes("cannot change starts_at of an already active program")) {
+    return "Không thể thay đổi thời gian bắt đầu của chương trình giảm giá đang diễn ra.";
+  }
+  if (
+    lower.includes("discounted_price_vnd") &&
+    lower.includes("strictly less than original price")
+  ) {
+    return "Giá khuyến mãi phải nhỏ hơn giá gốc của sản phẩm.";
+  }
+  if (lower.includes("deleted voucher")) {
+    return "Mã giảm giá đã bị xóa nên không thể thao tác.";
+  }
   if (
     (lower.includes("voucher") &&
-      (lower.includes("used_count") || lower.includes("already used"))) ||
+      (lower.includes("used_count") ||
+        lower.includes("already used") ||
+        lower.includes("has been used"))) ||
     lower.includes("cannot decrease quota") ||
     lower.includes("cannot shorten")
   ) {
     return "Mã giảm giá đã có lượt sử dụng nên chỉ được đổi tên, tăng hạn mức/ngân sách hoặc kéo dài thời gian kết thúc.";
   }
-  if (lower.includes("effective_from") && (lower.includes("past") || lower.includes("future"))) {
+  if (
+    lower.includes("past fee schedules cannot be created or modified") ||
+    (lower.includes("effective_from") && (lower.includes("past") || lower.includes("future")))
+  ) {
     return "Thời điểm áp dụng biểu phí phải hợp lệ và không nằm ở quá khứ.";
+  }
+  if (
+    (lower.includes("category") &&
+      (lower.includes("active products") ||
+        lower.includes("soft-deleted products") ||
+        lower.includes("child categories"))) ||
+    lower.includes("category still has")
+  ) {
+    return "Không thể xóa danh mục đang có sản phẩm hoặc danh mục con.";
+  }
+  if (lower.includes("own parent") || lower.includes("create a cycle")) {
+    return "Danh mục không thể chọn chính nó hoặc danh mục con làm danh mục cha.";
+  }
+  if (
+    lower.includes("product slug already exists") ||
+    lower.includes("duplicate product slug or sku_code")
+  ) {
+    return "Mã SKU hoặc đường dẫn sản phẩm đã tồn tại.";
+  }
+  if (lower.includes("new_stock cannot be less than reserved_stock")) {
+    return "Tồn kho mới không được nhỏ hơn số lượng đang giữ cho đơn hàng.";
+  }
+  if (lower.includes("cannot set product status to approved when all skus have zero stock")) {
+    return "Không thể duyệt đăng bán khi tất cả phân loại SKU đều có tồn kho bằng 0.";
+  }
+  if (lower.includes("cannot approve a product hidden by seller")) {
+    return "Không thể duyệt sản phẩm đang bị người bán ẩn.";
+  }
+  if (lower.includes("min_price_vnd must not exceed max_price_vnd")) {
+    return "Giá tối thiểu không được lớn hơn giá tối đa.";
+  }
+  if (lower.includes("not found in search index")) {
+    return "Không tìm thấy sản phẩm trong chỉ mục tìm kiếm.";
   }
 
   // Wave 3a: D6 optimistic review conflicts & D11 checkout failure / shop pickup address
@@ -401,7 +672,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Dữ liệu đã thay đổi — họ tên chủ cửa hàng vừa được cập nhật. Vui lòng tải lại và kiểm tra trước khi phê duyệt.";
   }
   if (lower.includes("only pending_admin_review bank accounts can be reviewed")) {
-    return "Dữ liệu đã thay đổi — tài khoản ngân hàng này không còn ở trạng thái chờ duyệt. Vui lòng tải lại để xem bản ghi mới nhất.";
+    return "Dữ liệu đã thay đổi — tài khoản ngân hàng này không còn ở trạng thái chờ duyệt. Vui lòng tải lại trang để xem thông tin mới nhất.";
   }
   if (lower.includes("only pending shops can be reviewed")) {
     return "Dữ liệu đã thay đổi — hồ sơ cửa hàng này không còn ở trạng thái chờ duyệt. Vui lòng tải lại danh sách.";
@@ -428,13 +699,54 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Địa chỉ nhận hàng cần chọn đầy đủ Tỉnh/Thành phố và Phường/Xã cụ thể.";
   }
   if (code === "CART_NO_AVAILABLE_ITEMS" || lower.includes("cart_no_available_items")) {
-    return "Không còn sản phẩm khả dụng trong giỏ hàng để đặt đơn.";
+    return "Không còn sản phẩm khả dụng trong giỏ hàng để đặt hàng.";
+  }
+  if (
+    lower.includes("shopping cart is empty") ||
+    lower.includes("shopping cart has no items for storefront shop")
+  ) {
+    return "Giỏ hàng hiện đang trống.";
+  }
+  if (lower.includes("payment window has expired")) {
+    return "Đã quá thời hạn thanh toán. Vui lòng đặt hàng lại.";
+  }
+  if (code === "ORDER_LOOKUP_NOT_FOUND") {
+    return "Không tìm thấy đơn hàng khớp mã đơn hàng và số điện thoại nhận hàng. Vui lòng kiểm tra lại thông tin.";
+  }
+  if (code === "SHOP_NOT_ACTIVE") {
+    return "Cửa hàng hiện chưa ở trạng thái hoạt động.";
+  }
+  if (code === "PAYMENT_METHOD_NOT_CONFIGURED" || code === "PAYMENT_METHOD_CONFIG_INVALID") {
+    return "Phương thức thanh toán chưa được thiết lập đầy đủ. Vui lòng chọn phương thức khác.";
+  }
+  if (code === "INVALID_SALES_CHANNEL") {
+    return "Kênh bán không hợp lệ. Chỉ hỗ trợ Sàn NexusMart hoặc Website cửa hàng.";
+  }
+  if (
+    code === "STOREFRONT_COINS_NOT_ALLOWED" ||
+    code === "STOREFRONT_PLATFORM_VOUCHER_NOT_ALLOWED" ||
+    code === "STOREFRONT_FREESHIP_VOUCHER_NOT_ALLOWED" ||
+    code === "STOREFRONT_VOUCHER_NOT_ALLOWED"
+  ) {
+    return "Cửa hàng này chỉ hỗ trợ mã giảm giá riêng của cửa hàng.";
+  }
+  if (
+    code === "STOREFRONT_SHOP_MISMATCH" ||
+    code === "STOREFRONT_SHOP_REQUIRED" ||
+    code === "STOREFRONT_VOUCHER_SHOP_MISMATCH" ||
+    code === "STOREFRONT_FLASH_SALE_SHOP_MISMATCH" ||
+    code === "STOREFRONT_SHOP_PROGRAM_MISMATCH"
+  ) {
+    return "Dữ liệu đơn hàng hoặc khuyến mãi không thuộc cửa hàng bạn đang truy cập.";
+  }
+  if (code === "INVALID_PRICE") {
+    return "Giá sản phẩm không hợp lệ. Vui lòng tải lại trang và thử lại.";
   }
   if (lower.includes("only completed orders can be reviewed")) {
     return "Chỉ có thể đánh giá sản phẩm sau khi đơn hàng đã hoàn tất.";
   }
   if (lower.includes("already been reviewed")) {
-    return "Bạn đã đánh giá sản phẩm này trong đơn hàng rồi.";
+    return "Bạn đã đánh giá sản phẩm này trong đơn hàng.";
   }
   if (lower.includes("rating must be between 1 and 5")) {
     return "Điểm đánh giá phải từ 1 đến 5 sao.";
@@ -443,7 +755,13 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Nội dung đánh giá vượt quá giới hạn 2.000 ký tự.";
   }
   if (lower.includes("image_urls[") || (lower.includes("at most") && lower.includes("image url"))) {
-    return "Liên kết ảnh đánh giá chưa hợp lệ (tối đa 5 ảnh https:// hoặc /products/..., mỗi liên kết tối đa 500 ký tự).";
+    return "Liên kết ảnh đánh giá chưa hợp lệ (tối đa 5 ảnh, mỗi liên kết tối đa 500 ký tự).";
+  }
+  if (
+    lower.includes("image url") &&
+    (lower.includes("invalid") || lower.includes("must start") || lower.includes("not allowed"))
+  ) {
+    return "Đường dẫn hình ảnh sản phẩm không hợp lệ.";
   }
   if (lower.includes("term must contain at least 2 alphanumeric")) {
     return "Cụm từ cấm cần có ít nhất 2 ký tự chữ hoặc số.";
@@ -458,7 +776,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     lower.includes("action must be block or review") ||
     lower.includes("invalid banned keyword action")
   ) {
-    return "Hành động xử lý từ khóa cấm chỉ chấp nhận BLOCK hoặc REVIEW.";
+    return "Hành động xử lý từ khóa cấm chỉ chấp nhận Chặn hoặc Chuyển duyệt thủ công.";
   }
   if (lower.includes("legacy_province is required")) {
     return "Vui lòng nhập Tỉnh/Thành phố cũ để quy đổi địa chỉ.";
@@ -467,7 +785,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Số điện thoại không khớp với mã OTP đã gửi. Vui lòng yêu cầu gửi lại mã mới.";
   }
   if (lower.includes("phone") && lower.includes("cooldown")) {
-    return "Vui lòng đợi hết thời gian chờ trước khi yêu cầu gửi lại mã OTP xác minh số điện thoại.";
+    return "Vui lòng chờ hết thời gian quy định trước khi yêu cầu gửi lại mã OTP xác minh số điện thoại.";
   }
   const csvLineMatch = /^line\s+(\d+)\s*:\s*(.+)$/i.exec(rawMessage.trim());
   if (csvLineMatch) {
@@ -477,7 +795,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
       if (detailLower.includes("range")) {
         return `Dòng ${lineNo}: số tiền thu hộ (cod_amount_vnd) vượt quá giới hạn cho phép.`;
       }
-      return `Dòng ${lineNo}: số tiền thu hộ (cod_amount_vnd) phải là số nguyên VND không âm (chỉ gồm chữ số).`;
+      return `Dòng ${lineNo}: số tiền thu hộ (cod_amount_vnd) phải là số tiền VND không âm (chỉ gồm chữ số).`;
     }
     if (detailLower.includes("tracking_code")) {
       return `Dòng ${lineNo}: mã vận đơn (tracking_code) không hợp lệ, để trống hoặc chứa ký tự không được phép.`;
@@ -491,7 +809,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     if (detailLower.includes("column count")) {
       return `Dòng ${lineNo}: số lượng cột không khớp với dòng tiêu đề CSV.`;
     }
-    return `Dòng ${lineNo}: dữ liệu CSV không hợp lệ, vui lòng kiểm tra lại.`;
+    return `Dòng ${lineNo}: dữ liệu CSV không hợp lệ. Vui lòng kiểm tra lại.`;
   }
   if (lower.includes("invalid carrier_code")) {
     return "Mã đơn vị vận chuyển không hợp lệ.";
@@ -500,6 +818,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Tên tệp CSV không hợp lệ.";
   }
   if (
+    !PRODUCT_IMPORT_CODES.has(code) &&
     lower.includes("csv") &&
     (lower.includes("empty") ||
       lower.includes("no data") ||
@@ -516,24 +835,50 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
       lower.includes("content-type") ||
       lower.includes("multipart"))
   ) {
-    return "Tệp CSV đối soát COD chưa đúng định dạng (UTF-8, tối đa 2 MiB và 5.000 dòng, cột tracking_code,cod_amount_vnd,delivered_at với số tiền nguyên VND).";
+    return "Tệp CSV đối soát COD chưa đúng định dạng (UTF-8, tối đa 2 MB và 5.000 dòng, cột tracking_code,cod_amount_vnd,delivered_at với số tiền VND).";
+  }
+
+  // Domain lowercase codes from site domains handler
+  if (rawCodeLower === "invalid_hostname") {
+    return "Tên miền chưa đúng định dạng hợp lệ.";
+  }
+  if (rawCodeLower === "domain_taken") {
+    return "Tên miền này đã được sử dụng cho cửa hàng khác.";
+  }
+  if (rawCodeLower === "domain_limit") {
+    return "Cửa hàng đã đạt giới hạn số tên miền riêng cho phép.";
   }
 
   // Commerce domain mappings (prioritize normalized domain codes from services/order, promotion, product)
   if (code === "CHECKOUT_FAILED") {
-    return "Lần đặt hàng trước không hoàn tất và các đơn liên quan đã bị hủy. Bạn có thể kiểm tra Đơn hàng của tôi hoặc thử đặt lại.";
+    return "Lần đặt hàng trước không hoàn tất và các đơn hàng liên quan đã bị hủy. Bạn có thể kiểm tra Đơn hàng của tôi hoặc thử đặt lại.";
   }
   if (code === "SHOP_PICKUP_ADDRESS_REQUIRED") {
-    return "Cửa hàng chưa cấu hình đầy đủ địa chỉ lấy hàng hợp lệ nên chưa thể tính phí hoặc tạo vận đơn lúc này.";
+    return "Cửa hàng chưa thiết lập đầy đủ địa chỉ lấy hàng hợp lệ nên không thể tính phí vận chuyển hoặc tạo vận đơn.";
   }
-  if (code === "IDEMPOTENCY_KEY_CONFLICT" || lower.includes("idempotency")) {
-    return "Lần đặt trước có thể đã tạo đơn hàng rồi. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại.";
+  if (
+    code === "MISSING_IDEMPOTENCY_KEY" ||
+    (lower.includes("idempotency") && (lower.includes("required") || lower.includes("missing")))
+  ) {
+    return "Không thể xác thực yêu cầu. Vui lòng tải lại trang và thử lại.";
+  }
+  if (
+    code === "IDEMPOTENCY_KEY_CONFLICT" ||
+    (lower.includes("idempotency") &&
+      (lower.includes("conflict") ||
+        lower.includes("already") ||
+        lower.includes("in progress") ||
+        lower.includes("reuse")))
+  ) {
+    return "Yêu cầu trước có thể đã tạo đơn hàng. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại.";
   }
   if (
     code === "INSUFFICIENT_STOCK" ||
+    code === "OUT_OF_STOCK" ||
     lower.includes("insufficient stock") ||
     lower.includes("not enough available stock") ||
-    lower.includes("out of stock")
+    lower.includes("out of stock") ||
+    lower.includes("out_of_stock")
   ) {
     return "Sản phẩm không đủ số lượng tồn kho.";
   }
@@ -554,7 +899,10 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
   }
   if (
     code === "FLASH_SALE_NOT_ACTIVE" ||
+    code === "FLASH_SALE_ENDED" ||
+    code === "FLASH_SOLD_OUT" ||
     code === "FLASH_UNAVAILABLE_ON_COMMIT" ||
+    code === "FLASH_USER_LIMIT_EXCEEDED" ||
     code === "FLASH_SALE_PRICE_CHANGED" ||
     code === "FLASH_SALE_SKU_MISMATCH" ||
     code === "FLASH_SALE_SHOP_MISMATCH" ||
@@ -562,11 +910,15 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
   ) {
     return "Suất Flash Sale đã hết lượt, kết thúc hoặc bạn đã đạt giới hạn mua.";
   }
+  if (code === "VOUCHER_USER_LIMIT_EXCEEDED") {
+    return "Bạn đã dùng hết lượt áp dụng cho mã giảm giá này.";
+  }
   if (code === "VOUCHER_UNAVAILABLE_ON_COMMIT") {
     return "Mã giảm giá bạn chọn vừa hết lượt hoặc không còn hiệu lực. Vui lòng bỏ chọn mã hoặc chọn mã khác.";
   }
   if (
     code === "SHOP_PROGRAM_UNAVAILABLE_ON_COMMIT" ||
+    code === "SHOP_PROG_USER_LIMIT_EXCEEDED" ||
     code === "SHOP_PROGRAM_PRICE_CHANGED" ||
     code === "SHOP_PROGRAM_ITEM_UNKNOWN"
   ) {
@@ -576,13 +928,13 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Số dư Xu hiện không đủ để áp dụng cho đơn hàng này.";
   }
   if (code === "PAYMENT_NOT_INITIALIZED") {
-    return "Đơn đang khởi tạo thanh toán, vui lòng thử lại sau ít phút.";
+    return "Đơn hàng đang khởi tạo thanh toán. Vui lòng thử lại sau ít phút.";
   }
   if (
     lower.includes("pending suspension approval already exists") ||
     (lower.includes("suspension approval") && lower.includes("already exists"))
   ) {
-    return "Cửa hàng này đã có yêu cầu khóa đang chờ duyệt.";
+    return "Cửa hàng này đã có yêu cầu tạm khóa đang chờ duyệt.";
   }
   if (
     code === "SHOP_SUSPENDED" ||
@@ -590,7 +942,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     lower.includes("shop is suspended") ||
     lower.includes("shop_suspended")
   ) {
-    return "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể tiếp tục thao tác.";
+    return "Cửa hàng hiện đang tạm khóa nên không thể tiếp tục thao tác.";
   }
   if (
     code === "PAYMENT_METHOD_DISABLED" ||
@@ -629,7 +981,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     lower.includes("self-approval") ||
     (lower.includes("maker") && lower.includes("checker"))
   ) {
-    return "Người lập yêu cầu không thể tự phê duyệt (quy tắc duyệt 2 người).";
+    return "Người lập yêu cầu không thể tự phê duyệt (quy tắc phê duyệt 2 người).";
   }
   if (
     (lower.includes("cannot disable") || lower.includes("at least one")) &&
@@ -637,19 +989,25 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
   ) {
     return "Phải giữ ít nhất một phương thức thanh toán đang bật.";
   }
+  if (lower.includes("cannot modify own") || lower.includes("lock own account")) {
+    return "Không thể tự khóa hoặc thay đổi vai trò của tài khoản đang đăng nhập.";
+  }
   if (
     lower.includes("higher or equal role") ||
-    lower.includes("insufficient role rank") ||
-    lower.includes("cannot modify own")
+    lower.includes("equal or higher") ||
+    lower.includes("equal to or higher") ||
+    lower.includes("insufficient role rank")
   ) {
     return "Bạn không có quyền thao tác với tài khoản có vai trò ngang cấp hoặc cao hơn.";
   }
   if (code === "PROMOTION_BREAKDOWN_MISSING" || code === "RESERVATION_ALREADY_RELEASED") {
-    return "Hệ thống khuyến mãi vừa cập nhật lại phiên tính giá. Vui lòng kiểm tra lại và đặt lại đơn.";
+    return "Giá khuyến mãi vừa được cập nhật. Vui lòng kiểm tra lại và đặt hàng lại.";
   }
   if (
     lower.includes("flash") &&
-    (lower.includes("limit") ||
+    (lower.includes("sold_out") ||
+      lower.includes("sold out") ||
+      lower.includes("limit") ||
       lower.includes("exhausted") ||
       lower.includes("slot") ||
       lower.includes("ended") ||
@@ -661,7 +1019,14 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
   if (lower.includes("voucher")) {
     return "Mã giảm giá không hợp lệ hoặc đã hết lượt sử dụng.";
   }
+  if (code === "RATE_LIMIT_EXCEEDED") {
+    return "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.";
+  }
 
+  return null;
+}
+
+function resolveGenericVietnameseFallback(status: number, code: string): string {
   // Generic safe fallbacks by status/code — never echo raw internal gateway messages
   switch (code) {
     case "UNAUTHENTICATED":
@@ -675,34 +1040,47 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     case "FAILED_PRECONDITION":
       return "Không thể thực hiện thao tác ở trạng thái hiện tại.";
     case "ABORTED":
-      return "Dữ liệu vừa thay đổi, vui lòng tải lại và thử lại.";
+      return "Dữ liệu vừa thay đổi. Vui lòng tải lại trang và thử lại.";
     case "CANCELED":
     case "CANCELLED":
-      return "Yêu cầu bị gián đoạn giữa chừng, vui lòng kiểm tra trạng thái trước khi thử lại.";
+      return "Yêu cầu bị gián đoạn. Vui lòng kiểm tra trạng thái trước khi thử lại.";
     case "RESOURCE_EXHAUSTED":
-      return "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.";
+    case "RATE_LIMIT_EXCEEDED":
+      return "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.";
     case "INVALID_ARGUMENT":
     case "INVALID_JSON":
-      return "Thông tin chưa hợp lệ, vui lòng kiểm tra lại.";
+      return "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.";
     default:
       if (status === 401) return "Vui lòng đăng nhập để tiếp tục.";
       if (status === 403) return "Bạn không có quyền thực hiện thao tác này.";
       if (status === 404) return "Không tìm thấy thông tin yêu cầu.";
-      if (status === 409) return "Yêu cầu bị xung đột với trạng thái hiện tại.";
-      if (status === 429) return "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.";
-      return "Yêu cầu chưa thể xử lý, vui lòng kiểm tra lại thông tin.";
+      if (status === 409) return "Yêu cầu xung đột với trạng thái hiện tại.";
+      if (status === 429) return "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.";
+      return "Không thể xử lý yêu cầu. Vui lòng kiểm tra lại thông tin.";
   }
+}
+
+export function toSafeVietnameseMessage(status: number, code: string, rawMessage: string): string {
+  return (
+    resolveSpecificVietnameseMessage(status, code, rawMessage) ??
+    resolveGenericVietnameseFallback(status, code)
+  );
 }
 
 export function sanitizeGatewayError(
   status: number,
   body: unknown
-): { status: number; code: string; message: string } {
+): { status: number; code: string; message: string; specific: boolean } {
   if (status === 504) {
-    return { status: 504, code: "DEADLINE_EXCEEDED", message: UNAVAILABLE_MESSAGE };
+    return {
+      status: 504,
+      code: "DEADLINE_EXCEEDED",
+      message: UNAVAILABLE_MESSAGE,
+      specific: false,
+    };
   }
   if (status >= 500 || status <= 0) {
-    return { status: 503, code: "UNAVAILABLE", message: UNAVAILABLE_MESSAGE };
+    return { status: 503, code: "UNAVAILABLE", message: UNAVAILABLE_MESSAGE, specific: false };
   }
 
   const envelope = body as Partial<GatewayErrorEnvelope> | null;
@@ -710,10 +1088,17 @@ export function sanitizeGatewayError(
   const baseCode = CODE_PATTERN.test(rawCode) ? rawCode : defaultCodeForStatus(status);
   const rawMessage = typeof envelope?.error?.message === "string" ? envelope.error.message : "";
   const code = normalizeDomainErrorCode(baseCode, rawMessage);
+  const specificMessage = resolveSpecificVietnameseMessage(
+    status,
+    code,
+    rawMessage,
+    rawCode.toLowerCase()
+  );
 
   return {
     status,
     code,
-    message: toSafeVietnameseMessage(status, code, rawMessage),
+    message: specificMessage ?? resolveGenericVietnameseFallback(status, code),
+    specific: specificMessage !== null,
   };
 }

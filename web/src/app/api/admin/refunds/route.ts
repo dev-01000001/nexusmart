@@ -79,7 +79,8 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      MISSING_IDEMPOTENCY_KEY: "Thiếu khóa chống trùng lặp lệnh hoàn tiền.",
+      MISSING_IDEMPOTENCY_KEY:
+        "Không thể xác thực lệnh hoàn tiền. Vui lòng tải lại trang và thử lại.",
     },
   }
 );

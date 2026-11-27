@@ -42,8 +42,7 @@ export const POST = apiRoute(
     const rawKey = (req.headers.get("idempotency-key") ?? "").trim();
     if (!rawKey || !IDEMPOTENCY_KEY_RE.test(rawKey)) {
       throw new GatewayError("invalid", "INVALID_ARGUMENT", "", "", {
-        safeMessage:
-          "Thiếu mã chống trùng lặp yêu cầu rút tiền. Vui lòng mở lại hộp thoại rút tiền.",
+        safeMessage: "Không thể xác thực yêu cầu rút tiền. Vui lòng mở lại hộp thoại và thử lại.",
       });
     }
 
@@ -51,7 +50,7 @@ export const POST = apiRoute(
     const amount = body?.amount_vnd;
     if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0) {
       throw new GatewayError("invalid", "INVALID_ARGUMENT", "", "", {
-        safeMessage: "Số tiền rút phải là số nguyên VND lớn hơn 0.",
+        safeMessage: "Số tiền rút phải là số tiền VND lớn hơn 0.",
       });
     }
 

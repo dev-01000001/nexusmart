@@ -9,6 +9,7 @@ import {
   isShopBankAccountNotFoundError,
   logServer,
 } from "./errors.ts";
+import { sanitizeGatewayError, toSafeVietnameseMessage } from "./error-map.ts";
 import {
   assertSameOrigin,
   buildLoginRedirectUrl,
@@ -850,7 +851,11 @@ test("callRefresh and lookupPublishedSiteHost propagate or generate W3C tracepar
     assert.equal(seen[1].headers.tracestate, "vendor=1");
     assert.equal(seen[1].headers["X-Forwarded-For"], "203.0.113.9, 10.0.0.1");
 
-    const siteAutoTrace = await lookupPublishedSiteHost("shop.nexusmart.localhost", undefined, null);
+    const siteAutoTrace = await lookupPublishedSiteHost(
+      "shop.nexusmart.localhost",
+      undefined,
+      null
+    );
     assert.equal(siteAutoTrace.status, "found");
     assert.equal(isValidTraceparent(seen[2].headers.traceparent), true);
     assert.equal("X-Forwarded-For" in seen[2].headers, false);
@@ -1484,7 +1489,11 @@ test("W1: separate module imports of tokens.ts share single-flight rotation, 5s 
       modA.rotateRefreshToken(token),
       modB.rotateRefreshToken(token),
     ]);
-    assert.equal(calls, 1, "concurrent calls across two module imports must share ONE gateway refresh");
+    assert.equal(
+      calls,
+      1,
+      "concurrent calls across two module imports must share ONE gateway refresh"
+    );
     assert.deepEqual(r1, r2);
     assert.equal(r1?.accessToken, "at-shared-1");
 
@@ -1639,11 +1648,687 @@ test("W8: isShopBankAccountNotFoundError matches only missing shop bank-account 
     false
   );
   assert.equal(
-    isShopBankAccountNotFoundError(new GatewayError("forbidden", "PERMISSION_DENIED", "bank account")),
+    isShopBankAccountNotFoundError(
+      new GatewayError("forbidden", "PERMISSION_DENIED", "bank account")
+    ),
     false
   );
   assert.equal(
     isShopBankAccountNotFoundError(new GatewayError("unavailable", "UNAVAILABLE", "bank account")),
     false
+  );
+});
+
+test("error-map §4.2 matcher bugs #1-#11 & #13 map backend errors accurately without misrouting", () => {
+  // #1: equal or higher role (word order from services/user)
+  const r1a = sanitizeGatewayError(403, {
+    error: {
+      code: "PERMISSION_DENIED",
+      message: "cannot modify an account with equal or higher role",
+    },
+  });
+  assert.equal(r1a.specific, true);
+  assert.match(r1a.message, /vai trò ngang cấp hoặc cao hơn/);
+
+  const r1b = sanitizeGatewayError(403, {
+    error: {
+      code: "PERMISSION_DENIED",
+      message: "cannot assign role equal to or higher than caller role",
+    },
+  });
+  assert.equal(r1b.specific, true);
+  assert.match(r1b.message, /vai trò ngang cấp hoặc cao hơn/);
+
+  // #2: admin cannot lock own account
+  const r2 = sanitizeGatewayError(403, {
+    error: { code: "PERMISSION_DENIED", message: "admin cannot lock own account" },
+  });
+  assert.equal(r2.specific, true);
+  assert.match(r2.message, /Không thể tự khóa hoặc thay đổi vai trò/);
+
+  // #3: current password is incorrect on 401 (must NOT say session expired / login required)
+  const r3 = sanitizeGatewayError(401, {
+    error: { code: "UNAUTHENTICATED", message: "current password is incorrect" },
+  });
+  assert.equal(r3.specific, true);
+  assert.equal(r3.message, "Mật khẩu hiện tại chưa chính xác.");
+
+  // #4: account_number 6..24 digits (services/user) vs bank_account 6..19 digits (services/payment)
+  const r4User = sanitizeGatewayError(400, {
+    error: { code: "INVALID_ARGUMENT", message: "account_number must contain 6 to 24 digits" },
+  });
+  assert.equal(r4User.specific, true);
+  assert.match(r4User.message, /6–24 chữ số/);
+
+  const r4Pay = sanitizeGatewayError(400, {
+    error: { code: "INVALID_ARGUMENT", message: "invalid bank_account number" },
+  });
+  assert.equal(r4Pay.specific, true);
+  assert.match(r4Pay.message, /6–19 chữ số/);
+
+  // #5: FLASH_SOLD_OUT on 429 must map to Flash Sale copy (not rate limit) & keep RESOURCE_EXHAUSTED when unprefixed
+  const r5 = sanitizeGatewayError(429, {
+    error: {
+      code: "RESOURCE_EXHAUSTED",
+      message: "promotion reservation rejected: FLASH_SOLD_OUT (promo:flash:fsi-1:remaining)",
+    },
+  });
+  assert.equal(r5.code, "RESOURCE_EXHAUSTED");
+  assert.equal(r5.specific, true);
+  assert.match(r5.message, /Flash Sale/);
+  assert.doesNotMatch(r5.message, /quá nhanh/);
+
+  // #6: cannot change field after voucher has been used (seller/admin edit, not buyer exhausted)
+  const r6 = sanitizeGatewayError(409, {
+    error: {
+      code: "FAILED_PRECONDITION",
+      message: "cannot change discount_percent after voucher has been used",
+    },
+  });
+  assert.equal(r6.specific, true);
+  assert.match(r6.message, /đã có lượt sử dụng nên chỉ được đổi tên/);
+
+  // #7: ErrRedeliveryUnsupported must NOT say wrong status
+  const r7 = sanitizeGatewayError(400, {
+    error: {
+      code: "FAILED_PRECONDITION",
+      message: "đơn vị vận chuyển không hỗ trợ yêu cầu giao lại cho vận đơn này",
+    },
+  });
+  assert.equal(r7.specific, true);
+  assert.match(r7.message, /không hỗ trợ yêu cầu giao lại/);
+  assert.doesNotMatch(r7.message, /chỉ có thể yêu cầu giao lại khi/i);
+
+  // #8: generic "not supported" must NOT trigger reconciliation/PayOS message
+  const r8Generic = sanitizeGatewayError(400, {
+    error: { code: "INVALID_ARGUMENT", message: "feature X is not supported" },
+  });
+  assert.equal(r8Generic.specific, false);
+  assert.doesNotMatch(r8Generic.message, /đối soát/);
+
+  const r8Reconcile = sanitizeGatewayError(400, {
+    error: { code: "PROVIDER_UNSUPPORTED", message: "provider reconciliation not supported" },
+  });
+  assert.equal(r8Reconcile.specific, true);
+  assert.match(r8Reconcile.message, /đối soát tự động/);
+
+  // #9: AdminResolveReturn Vietnamese errors matched cleanly without raw (REFUND)/(REJECT)
+  const r9Cases = [
+    [
+      "Hàng hoàn trả đã được giao về cửa hàng, không thể yêu cầu gửi trả lại",
+      /Cửa hàng đã nhận hàng trả/,
+    ],
+    [
+      "Vận đơn hoàn trả cũ vẫn đang hoạt động ở đơn vị vận chuyển, không thể tạo vận đơn mới; vui lòng chờ xử lý hoặc chọn hoàn tiền (REFUND) / từ chối (REJECT)",
+      /vẫn đang hoạt động tại đơn vị vận chuyển/,
+    ],
+    [
+      "Vận đơn hoàn trả cũ vẫn đang vận chuyển, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)",
+      /vẫn đang vận chuyển/,
+    ],
+    [
+      "Vận đơn hoàn trả cũ gặp sự cố mất/hỏng ở đơn vị vận chuyển, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)",
+      /gặp sự cố mất hoặc hỏng/,
+    ],
+    [
+      "Vận đơn hoàn trả cũ đã quá hạn vận chuyển 14 ngày, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)",
+      /quá hạn vận chuyển 14 ngày/,
+    ],
+  ];
+  for (const [msg, re] of r9Cases) {
+    const out = sanitizeGatewayError(409, { error: { code: "FAILED_PRECONDITION", message: msg } });
+    assert.equal(out.specific, true);
+    assert.match(out.message, re);
+    assert.doesNotMatch(out.message, /\(REFUND\)|\(REJECT\)/);
+  }
+
+  // #10: MISSING_IDEMPOTENCY_KEY vs IDEMPOTENCY_KEY_CONFLICT
+  const r10Missing = sanitizeGatewayError(400, {
+    error: { code: "MISSING_IDEMPOTENCY_KEY", message: "Idempotency-Key header is required" },
+  });
+  assert.equal(r10Missing.specific, true);
+  assert.match(r10Missing.message, /Không thể xác thực yêu cầu/);
+  assert.doesNotMatch(r10Missing.message, /Đơn hàng của tôi/);
+
+  const r10Conflict = sanitizeGatewayError(409, {
+    error: { code: "IDEMPOTENCY_KEY_CONFLICT", message: "idempotency key conflict" },
+  });
+  assert.equal(r10Conflict.specific, true);
+  assert.match(r10Conflict.message, /Yêu cầu trước có thể đã tạo đơn hàng/);
+
+  // #11: OUT_OF_STOCK with underscore normalizes to INSUFFICIENT_STOCK
+  const r11 = sanitizeGatewayError(409, {
+    error: {
+      code: "FAILED_PRECONDITION",
+      message: "OUT_OF_STOCK: sku sku-1 has 0 available stock",
+    },
+  });
+  assert.equal(r11.code, "INSUFFICIENT_STOCK");
+  assert.equal(r11.specific, true);
+  assert.equal(r11.message, "Sản phẩm không đủ số lượng tồn kho.");
+
+  // #13: Product CSV import codes must NOT be misrouted to COD reconciliation CSV message
+  const r13Cases = [
+    ["IMPORT_JOB_NOT_READY: csv import job is not ready", /sẵn sàng xác nhận/],
+    ["IMPORT_JOB_IN_PROGRESS: another csv import job in progress", /đợt nhập chưa hoàn tất/],
+    ["IMPORT_INVALID_HEADER: csv header missing required column", /Cấu trúc cột tiêu đề/],
+    ["IMPORT_TOO_MANY_ROWS: csv exceeds 1000 rows", /1\.000 dòng/],
+    ["IMPORT_FILE_TOO_LARGE: csv exceeds 1 MiB", /tối đa 1 MB/],
+    ["IMPORT_INVALID_UTF8: csv contains invalid utf-8", /UTF-8/],
+    ["IMPORT_EMPTY_FILE: csv file is empty", /Tệp CSV bị trống/],
+  ];
+  for (const [msg, re] of r13Cases) {
+    const out = sanitizeGatewayError(400, { error: { code: "INVALID_ARGUMENT", message: msg } });
+    assert.equal(out.specific, true);
+    assert.match(out.message, re);
+    assert.doesNotMatch(out.message, /đối soát COD/);
+  }
+});
+
+test("errorResponse §4.2 bug #12 preserves specific error-map message over generic route FAILED_PRECONDITION/conflict overrides", async () => {
+  const routeMessages = {
+    FAILED_PRECONDITION: "Đơn hàng đã chuyển sang bước xử lý tiếp theo nên không thể hủy.",
+    conflict: "Đơn hàng hiện không thể hủy. Vui lòng tải lại trang.",
+    not_found: "Không tìm thấy đơn hàng cần hủy.",
+    BANK_ACCOUNT_NOT_READY: "Thông báo riêng của route rút tiền.",
+  };
+
+  // Specific error-map match ("carrier has already picked up") wins over generic FAILED_PRECONDITION / conflict
+  const specificRes = new Response(
+    JSON.stringify({
+      error: { code: "FAILED_PRECONDITION", message: "carrier has already picked up shipment" },
+    }),
+    { status: 409, headers: { "Content-Type": "application/json" } }
+  );
+  const specificErr = await errorFromResponse(specificRes);
+  assert.equal(specificErr.safeMessageSpecific, true);
+  const specificBody = await errorResponse(specificErr, routeMessages).json();
+  assert.equal(
+    specificBody.error.message,
+    "Đơn vị vận chuyển đã lấy hàng nên không thể hủy đơn hàng."
+  );
+
+  // Unmatched generic backend error still uses route FAILED_PRECONDITION override
+  const genericRes = new Response(
+    JSON.stringify({
+      error: { code: "FAILED_PRECONDITION", message: "cannot cancel order in DELIVERED state" },
+    }),
+    { status: 409, headers: { "Content-Type": "application/json" } }
+  );
+  const genericErr = await errorFromResponse(genericRes);
+  assert.equal(genericErr.safeMessageSpecific, false);
+  const genericBody = await errorResponse(genericErr, routeMessages).json();
+  assert.equal(genericBody.error.message, routeMessages.FAILED_PRECONDITION);
+
+  // Route override for a specific non-generic domain code still wins
+  const domainRes = new Response(
+    JSON.stringify({
+      error: { code: "FAILED_PRECONDITION", message: "BANK_ACCOUNT_NOT_READY: 24h lock" },
+    }),
+    { status: 412, headers: { "Content-Type": "application/json" } }
+  );
+  const domainErr = await errorFromResponse(domainRes);
+  const domainBody = await errorResponse(domainErr, routeMessages).json();
+  assert.equal(domainBody.error.message, routeMessages.BANK_ACCOUNT_NOT_READY);
+});
+
+test("error-map §4.3 maps all newly added backend domain codes and business messages", () => {
+  const cases = [
+    // order
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "ADDRESS_FEE_CHANGED: fee delta",
+      "ADDRESS_FEE_CHANGED",
+      /Phí vận chuyển thay đổi/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "ADDRESS_FEE_CONFIRMATION_REQUIRED: confirm",
+      "ADDRESS_FEE_CONFIRMATION_REQUIRED",
+      /Phí vận chuyển thay đổi/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "ADDRESS_FEE_INCREASE_PREPAID: prepaid",
+      "ADDRESS_FEE_INCREASE_PREPAID",
+      /cao hơn đơn hàng đã thanh toán trước/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "ADDRESS_UPDATE_CARRIER_PICKED_UP: picked",
+      "ADDRESS_UPDATE_CARRIER_PICKED_UP",
+      /Đơn vị vận chuyển đã lấy hàng/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "ADDRESS_UPDATE_NOT_ALLOWED: status",
+      "ADDRESS_UPDATE_NOT_ALLOWED",
+      /không thể thay đổi địa chỉ giao hàng/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS: busy",
+      "ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS",
+      /đang xử lý thay đổi địa chỉ/,
+    ],
+    [
+      404,
+      "NOT_FOUND",
+      "ORDER_LOOKUP_NOT_FOUND: none",
+      "ORDER_LOOKUP_NOT_FOUND",
+      /Không tìm thấy đơn hàng khớp mã đơn hàng/,
+    ],
+    [
+      400,
+      "FAILED_PRECONDITION",
+      "SHIPPING_QUOTE_UNAVAILABLE: no carrier",
+      "SHIPPING_QUOTE_UNAVAILABLE",
+      /Không thể tính phí vận chuyển/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "SHOP_NOT_ACTIVE: pending",
+      "SHOP_NOT_ACTIVE",
+      /chưa ở trạng thái hoạt động/,
+    ],
+    [
+      400,
+      "FAILED_PRECONDITION",
+      "PAYMENT_METHOD_NOT_CONFIGURED: zalopay",
+      "PAYMENT_METHOD_NOT_CONFIGURED",
+      /chưa được thiết lập đầy đủ/,
+    ],
+    [
+      400,
+      "FAILED_PRECONDITION",
+      "PAYMENT_METHOD_CONFIG_INVALID: bad",
+      "PAYMENT_METHOD_CONFIG_INVALID",
+      /chưa được thiết lập đầy đủ/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "INVALID_SALES_CHANNEL: web",
+      "INVALID_SALES_CHANNEL",
+      /Kênh bán không hợp lệ/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "STOREFRONT_COINS_NOT_ALLOWED: no coins",
+      "STOREFRONT_COINS_NOT_ALLOWED",
+      /chỉ hỗ trợ mã giảm giá riêng/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "STOREFRONT_PLATFORM_VOUCHER_NOT_ALLOWED: no plat",
+      "STOREFRONT_PLATFORM_VOUCHER_NOT_ALLOWED",
+      /chỉ hỗ trợ mã giảm giá riêng/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "STOREFRONT_FREESHIP_VOUCHER_NOT_ALLOWED: no fs",
+      "STOREFRONT_FREESHIP_VOUCHER_NOT_ALLOWED",
+      /chỉ hỗ trợ mã giảm giá riêng/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "STOREFRONT_SHOP_MISMATCH: wrong shop",
+      "STOREFRONT_SHOP_MISMATCH",
+      /không thuộc cửa hàng bạn đang truy cập/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "STOREFRONT_SHOP_REQUIRED: missing",
+      "STOREFRONT_SHOP_REQUIRED",
+      /không thuộc cửa hàng bạn đang truy cập/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "STOREFRONT_VOUCHER_SHOP_MISMATCH: wrong",
+      "STOREFRONT_VOUCHER_SHOP_MISMATCH",
+      /không thuộc cửa hàng bạn đang truy cập/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "payment window has expired; please place a new order",
+      "FAILED_PRECONDITION",
+      /Đã quá thời hạn thanh toán/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "shopping cart is empty",
+      "INVALID_ARGUMENT",
+      /Giỏ hàng hiện đang trống/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "vận đơn đang được tạo bởi tiến trình khác",
+      "FAILED_PRECONDITION",
+      /Vận đơn đang được tạo/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "lượt tạo vận đơn đã quá hạn xử lý",
+      "FAILED_PRECONDITION",
+      /Lượt tạo vận đơn trước đã quá hạn/,
+    ],
+    // payment
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "REFUND_EXCEEDS_PAID: too high",
+      "REFUND_EXCEEDS_PAID",
+      /vượt quá số tiền đơn hàng đã thanh toán/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "ZALOPAY_REFUND_AUTO_MANAGED: auto",
+      "ZALOPAY_REFUND_AUTO_MANAGED",
+      /Ví ZaloPay được hệ thống xử lý tự động/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "COD_ALREADY_COLLECTED: done",
+      "COD_ALREADY_COLLECTED",
+      /đã được đối soát và ghi nhận thu hộ/,
+    ],
+    [503, "UNAVAILABLE", "PROVIDER_CIRCUIT_OPEN: open", "UNAVAILABLE", /tạm bận/],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "PROVIDER_CIRCUIT_OPEN: open",
+      "PROVIDER_CIRCUIT_OPEN",
+      /Cổng thanh toán đang tạm gián đoạn/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "order already has a succeeded payment",
+      "FAILED_PRECONDITION",
+      /Đơn hàng này đã được thanh toán/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "cannot supersede payment in SUCCEEDED state",
+      "FAILED_PRECONDITION",
+      /Không thể thay đổi giao dịch thanh toán/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "buyer receiving bank account or manual transfer note is required before settling refund",
+      "INVALID_ARGUMENT",
+      /tài khoản ngân hàng nhận hoàn tiền/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "cannot release escrow: order has a refund pending approval",
+      "FAILED_PRECONDITION",
+      /lệnh hoàn tiền chờ phê duyệt/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "COD file reconciliation items cannot be resolved via VietQR ASSIGN/REFUND",
+      "INVALID_ARGUMENT",
+      /Mục đối soát COD không hỗ trợ/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "reason is required when rejecting a payout",
+      "INVALID_ARGUMENT",
+      /lý do khi từ chối yêu cầu rút tiền/,
+    ],
+    // product
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "category still has 3 active products",
+      "FAILED_PRECONDITION",
+      /Không thể xóa danh mục đang có sản phẩm/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "category cannot be its own parent",
+      "INVALID_ARGUMENT",
+      /không thể chọn chính nó/,
+    ],
+    [
+      409,
+      "ALREADY_EXISTS",
+      "duplicate product slug or sku_code",
+      "ALREADY_EXISTS",
+      /Mã SKU hoặc đường dẫn sản phẩm đã tồn tại/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "new_stock cannot be less than reserved_stock",
+      "FAILED_PRECONDITION",
+      /không được nhỏ hơn số lượng đang giữ/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "cannot set product status to APPROVED when all SKUs have zero stock",
+      "FAILED_PRECONDITION",
+      /tồn kho bằng 0/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "cannot approve a product hidden by seller",
+      "FAILED_PRECONDITION",
+      /đang bị người bán ẩn/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "past fee schedules cannot be created or modified",
+      "INVALID_ARGUMENT",
+      /không nằm ở quá khứ/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "invalid image url: must start with https",
+      "INVALID_ARGUMENT",
+      /Đường dẫn hình ảnh sản phẩm không hợp lệ/,
+    ],
+    // promotion
+    [409, "FAILED_PRECONDITION", "FLASH_SALE_ENDED: closed", "FLASH_SALE_ENDED", /Suất Flash Sale/],
+    [
+      429,
+      "RESOURCE_EXHAUSTED",
+      "VOUCHER_USER_LIMIT_EXCEEDED: max 1",
+      "VOUCHER_USER_LIMIT_EXCEEDED",
+      /hết lượt áp dụng cho mã giảm giá/,
+    ],
+    [
+      429,
+      "RESOURCE_EXHAUSTED",
+      "FLASH_USER_LIMIT_EXCEEDED: max 1",
+      "FLASH_USER_LIMIT_EXCEEDED",
+      /Suất Flash Sale/,
+    ],
+    [
+      429,
+      "RESOURCE_EXHAUSTED",
+      "SHOP_PROG_USER_LIMIT_EXCEEDED: max 1",
+      "SHOP_PROG_USER_LIMIT_EXCEEDED",
+      /Chương trình giảm giá của cửa hàng/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "STOREFRONT_VOUCHER_NOT_ALLOWED: bad",
+      "STOREFRONT_VOUCHER_NOT_ALLOWED",
+      /chỉ hỗ trợ mã giảm giá riêng/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "STOREFRONT_FLASH_SALE_SHOP_MISMATCH: bad",
+      "STOREFRONT_FLASH_SALE_SHOP_MISMATCH",
+      /không thuộc cửa hàng bạn đang truy cập/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "STOREFRONT_SHOP_PROGRAM_MISMATCH: bad",
+      "STOREFRONT_SHOP_PROGRAM_MISMATCH",
+      /không thuộc cửa hàng bạn đang truy cập/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "price violates 30-day minimum price rule",
+      "INVALID_ARGUMENT",
+      /giá tham chiếu 30 ngày/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "category cat-1 is not eligible for flash sale",
+      "INVALID_ARGUMENT",
+      /Danh mục sản phẩm không thuộc diện/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "quota exceeds SKU available stock",
+      "INVALID_ARGUMENT",
+      /vượt quá tồn kho khả dụng/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "cannot update an ended shop discount program",
+      "FAILED_PRECONDITION",
+      /chương trình giảm giá đã kết thúc/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "cannot change starts_at of an already active program",
+      "FAILED_PRECONDITION",
+      /thời gian bắt đầu/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "discounted_price_vnd must be strictly less than original price",
+      "INVALID_ARGUMENT",
+      /nhỏ hơn giá gốc/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "cannot update deleted voucher",
+      "FAILED_PRECONDITION",
+      /Mã giảm giá đã bị xóa/,
+    ],
+    // cart & gateway & shipping & search
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "INVALID_PRICE: price <= 0",
+      "INVALID_PRICE",
+      /Giá sản phẩm không hợp lệ/,
+    ],
+    [
+      429,
+      "RATE_LIMIT_EXCEEDED",
+      "too many requests",
+      "RATE_LIMIT_EXCEEDED",
+      /Bạn thao tác quá nhanh/,
+    ],
+    [
+      400,
+      "EXPORT_TOO_LARGE",
+      "EXPORT_TOO_LARGE: > 50k rows",
+      "EXPORT_TOO_LARGE",
+      /vượt quá giới hạn cho phép/,
+    ],
+    [400, "invalid_hostname", "bad host", "INVALID_ARGUMENT", /Tên miền chưa đúng định dạng/],
+    [409, "domain_taken", "taken", "CONFLICT", /Tên miền này đã được sử dụng/],
+    [409, "domain_limit", "limit", "CONFLICT", /giới hạn số tên miền riêng/],
+    [
+      400,
+      "FAILED_PRECONDITION",
+      "không thể tạo vận đơn hoàn trả",
+      "FAILED_PRECONDITION",
+      /Không thể tạo vận đơn trả hàng/,
+    ],
+    [
+      400,
+      "FAILED_PRECONDITION",
+      "không có đơn vị vận chuyển nào đang bật",
+      "FAILED_PRECONDITION",
+      /Cửa hàng cần bật ít nhất một đơn vị vận chuyển/,
+    ],
+    [
+      400,
+      "FAILED_PRECONDITION",
+      "xác thực đơn vị vận chuyển thất bại",
+      "FAILED_PRECONDITION",
+      /Kiểm tra kết nối đơn vị vận chuyển thất bại/,
+    ],
+    [
+      400,
+      "FAILED_PRECONDITION",
+      "shop s1 has no pickup address configured",
+      "FAILED_PRECONDITION",
+      /chưa thiết lập địa chỉ lấy hàng hợp lệ/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "min_price_vnd must not exceed max_price_vnd",
+      "INVALID_ARGUMENT",
+      /Giá tối thiểu không được lớn hơn giá tối đa/,
+    ],
+    [
+      404,
+      "NOT_FOUND",
+      "product p1 not found in search index",
+      "NOT_FOUND",
+      /Không tìm thấy sản phẩm trong chỉ mục tìm kiếm/,
+    ],
+  ];
+
+  for (const [status, code, msg, expectedCode, expectedRe] of cases) {
+    const out = sanitizeGatewayError(status, { error: { code, message: msg } });
+    assert.equal(out.code, expectedCode, `code mismatch for ${msg}`);
+    assert.match(out.message, expectedRe, `message mismatch for ${msg}: got ${out.message}`);
+  }
+
+  // Backward-compatible toSafeVietnameseMessage export still works
+  assert.equal(
+    toSafeVietnameseMessage(400, "INVALID_ARGUMENT", "action must be BLOCK or REVIEW"),
+    "Hành động xử lý từ khóa cấm chỉ chấp nhận Chặn hoặc Chuyển duyệt thủ công."
   );
 });

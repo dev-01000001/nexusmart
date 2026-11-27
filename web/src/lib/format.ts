@@ -354,12 +354,12 @@ export const GATEWAY_ORDER_STATUS_LABELS: Record<GatewayOrderStatus, string> = {
   DELIVERED: "Đã giao",
   COMPLETED: "Hoàn tất",
   CANCELLED: "Đã hủy",
-  RETURN_REQUESTED: "Yêu cầu trả hàng",
+  RETURN_REQUESTED: "Yêu cầu trả hàng/hoàn tiền",
   RETURNED: "Đã trả hàng",
 };
 
 export const GATEWAY_SHIPMENT_STATUS_LABELS: Record<string, string> = {
-  QUEUED: "Đang tạo vận đơn (tự thử lại)",
+  QUEUED: "Đang chờ tạo vận đơn",
   CREATED: "Đã tạo vận đơn",
   PICKING: "Đang lấy hàng",
   DELIVERING: "Đang vận chuyển",
@@ -373,7 +373,13 @@ export const GATEWAY_SHIPMENT_STATUS_LABELS: Record<string, string> = {
 export const GATEWAY_PAYMENT_METHOD_LABELS: Record<GatewayPaymentMethod, string> = {
   COD: "Thanh toán khi nhận hàng (COD)",
   VIETQR: "Chuyển khoản VietQR",
-  ZALOPAY: "Ví điện tử ZaloPay",
+  ZALOPAY: "Ví ZaloPay",
+};
+
+export const PAYMENT_METHOD_SHORT_LABELS: Record<GatewayPaymentMethod, string> = {
+  COD: "COD",
+  VIETQR: "VietQR",
+  ZALOPAY: "ZaloPay",
 };
 
 /**

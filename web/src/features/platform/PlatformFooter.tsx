@@ -71,7 +71,7 @@ export function PlatformFooter() {
                 <ul className="flex flex-col gap-3">
                   <li>
                     <Link href="/shops" className={LINK_CLASS}>
-                      Các cửa hàng
+                      Danh sách cửa hàng
                     </Link>
                   </li>
                 </ul>

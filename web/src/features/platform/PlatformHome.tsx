@@ -150,7 +150,7 @@ const SCALE_CARDS = [
 
 const STUDIO_SECTIONS = [
   { label: "Đầu trang", active: false },
-  { label: "Banner", active: true },
+  { label: "Ảnh bìa", active: true },
   { label: "Bộ sưu tập", active: false },
   { label: "Sản phẩm nổi bật", active: false },
   { label: "Chân trang", active: false },
@@ -280,9 +280,9 @@ const PLATFORM_FAQS = [
   },
   {
     id: "buyer",
-    question: "Khách hàng mua sắm và theo dõi đơn ở đâu?",
+    question: "Khách hàng mua sắm và theo dõi đơn hàng ở đâu?",
     answer:
-      "Khách hàng truy cập trực tiếp website của từng cửa hàng từ danh sách cửa hàng. Giỏ hàng, thanh toán và tra cứu đơn được tách bạch theo từng cửa hàng.",
+      "Khách hàng truy cập trực tiếp website của từng cửa hàng từ danh sách cửa hàng. Giỏ hàng, thanh toán và tra cứu đơn hàng được tách bạch theo từng cửa hàng.",
   },
   {
     id: "theme",
@@ -374,7 +374,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 href="#shop-directory"
                 className={`${BTN_HERO_BASE} [border:1.5px_solid_rgba(255,255,255,0.85)] bg-[rgba(2,9,10,0.24)] text-[var(--home-ink)] hover:border-[color:var(--home-ink)] hover:bg-[var(--home-glass-strong)]`}
               >
-                Xem các cửa hàng
+                Xem danh sách cửa hàng
               </a>
             </div>
           </div>
@@ -468,7 +468,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 <div
                   className={`${BENTO_FRAME_BASE} flex items-end`}
                   role="img"
-                  aria-label="Minh họa trình chỉnh sửa giao diện với khối Banner đang được chọn"
+                  aria-label="Minh họa trình chỉnh sửa giao diện với khối Ảnh bìa đang được chọn"
                 >
                   <div className={ORBITAL_RINGS_CLS} aria-hidden="true" />
                   <div
@@ -481,7 +481,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                       brandName="Phố Thời Trang"
                       headline="Áo khoác nhẹ giữa phố"
                       imageSrc="/models/model-ao-khoac-gio.jpg"
-                      selectedLabel="Banner"
+                      selectedLabel="Ảnh bìa"
                       decorative
                     />
                   </div>
@@ -554,7 +554,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                       </span>
                       <div>
                         <p className="text-[length:var(--home-fs-small)] font-semibold leading-[1.25] text-[var(--home-ink-dark)]">
-                          Cảm ơn bạn, Minh!
+                          Cảm ơn bạn, Minh.
                         </p>
                         <p className="text-[length:var(--home-fs-caption)] text-[var(--home-ink-dark-2)]">
                           Chi tiết đơn hàng
@@ -952,13 +952,13 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 >
                   <div className="flex w-full flex-col gap-3" aria-hidden="true">
                     <div className="max-w-[86%] self-start [border-radius:var(--home-radius-bubble)_var(--home-radius-bubble)_var(--home-radius-bubble)_4px] [border:1px_solid_var(--home-border)] bg-[rgba(255,255,255,0.12)] px-4 py-3 text-[length:var(--home-fs-small)] leading-[1.45] text-[var(--home-ink)]">
-                      Cho mình hỏi đơn áo polo đã được bàn giao vận chuyển chưa?
+                      Cho tôi hỏi đơn hàng áo polo đã được bàn giao đơn vị vận chuyển chưa?
                     </div>
                     <div className="max-w-[86%] self-end [border-radius:var(--home-radius-bubble)_var(--home-radius-bubble)_4px_var(--home-radius-bubble)] bg-[var(--home-accent-solid)] px-4 py-3 text-[length:var(--home-fs-small)] leading-[1.45] text-[var(--home-ink)] [box-shadow:var(--home-shadow-pill)]">
-                      Đơn hàng đã bàn giao đơn vị vận chuyển lúc 14h, dự kiến giao ngày mai.
+                      Đơn hàng đã bàn giao đơn vị vận chuyển lúc 14:00, dự kiến giao ngày mai.
                     </div>
                     <div className="max-w-[86%] self-start [border-radius:var(--home-radius-bubble)_var(--home-radius-bubble)_var(--home-radius-bubble)_4px] [border:1px_solid_var(--home-border)] bg-[rgba(255,255,255,0.12)] px-4 py-3 text-[length:var(--home-fs-small)] leading-[1.45] text-[var(--home-ink)]">
-                      Cảm ơn cửa hàng đã hỗ trợ nhanh!
+                      Cảm ơn cửa hàng đã hỗ trợ nhanh.
                     </div>
                   </div>
                 </div>
@@ -1137,7 +1137,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                       <StorefrontStageMini
                         template={SHOWCASE_TEMPLATES[3]}
                         variant="studio"
-                        selectedLabel="Banner"
+                        selectedLabel="Ảnh bìa"
                         decorative
                       />
                     </div>
@@ -1169,7 +1169,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                   <div className="flex flex-col justify-between gap-3">
                     <span className="inline-flex items-start gap-2 text-[length:var(--home-fs-caption)] font-semibold uppercase leading-[1.35] tracking-[0.04em] text-[var(--home-accent)] [&>svg]:mt-px [&>svg]:flex-none">
                       <IconTruck size={14} />
-                      <span>THU HỘ KHI GIAO HÀNG</span>
+                      <span>Thu hộ khi giao hàng</span>
                     </span>
                     <span className="text-[length:var(--home-fs-h2)] font-light leading-[1.05] tracking-[-0.025em] text-[var(--home-ink)]">
                       COD
@@ -1179,7 +1179,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                   <div className="flex flex-col justify-between gap-3">
                     <span className="inline-flex items-start gap-2 text-[length:var(--home-fs-caption)] font-semibold uppercase leading-[1.35] tracking-[0.04em] text-[var(--home-accent)] [&>svg]:mt-px [&>svg]:flex-none">
                       <IconCheck size={14} />
-                      <span>TỰ XÁC NHẬN KHI TIỀN VỀ</span>
+                      <span>Tự động xác nhận thanh toán</span>
                     </span>
                     <span className="text-[length:var(--home-fs-h2)] font-light leading-[1.05] tracking-[-0.025em] text-[var(--home-ink)]">
                       VietQR
@@ -1189,7 +1189,8 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
 
                 <p className="max-w-[44ch] [border-left:2px_solid_var(--home-accent)] pl-5 text-[length:var(--home-fs-lead)] leading-[1.5] text-[var(--home-ink-2)]">
                   Khách hàng thanh toán khi nhận hàng (COD) hoặc chuyển khoản quét mã VietQR. Hệ
-                  thống tự động xác nhận giao dịch khi tiền về, giảm thao tác đối soát thủ công.
+                  thống tự động xác nhận giao dịch ngay khi nhận thanh toán, giảm thao tác đối soát
+                  thủ công.
                 </p>
               </div>
 
@@ -1256,7 +1257,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center gap-3 rounded-[var(--home-radius-media)] [border:1px_solid_var(--ui-border)] bg-[var(--home-ink)] px-4 py-3 text-[length:var(--home-fs-small)] font-medium text-[var(--home-ink-dark-2)]">
                       <span className="inline-block h-4 w-4 flex-none rounded-full [border:2px_solid_#c5cfd5]" />
-                      <span>COD · Thu tiền khi giao hàng</span>
+                      <span>COD · Thanh toán khi nhận hàng</span>
                     </div>
                     <div className="flex items-center gap-3 rounded-[var(--home-radius-media)] [border:1px_solid_var(--home-accent-solid)] bg-[#e4f1f3] px-4 py-3 text-[length:var(--home-fs-small)] font-medium text-[var(--home-ink-dark)]">
                       <span className="inline-block h-4 w-4 flex-none rounded-full [border:5px_solid_var(--home-accent-solid)] bg-[var(--home-ink)]" />
@@ -1274,7 +1275,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                         <span>Tự động xác nhận</span>
                       </span>
                       <p className="text-[length:var(--home-fs-small)] leading-[1.45] text-[var(--home-ink-dark-2)]">
-                        Quét mã bằng ứng dụng ngân hàng để hoàn tất đơn{" "}
+                        Quét mã bằng ứng dụng ngân hàng để hoàn tất đơn hàng{" "}
                         <span className="tabular-nums" data-demo-price="">
                           {formatVnd(570000)}
                         </span>
@@ -1325,7 +1326,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                   Chính xác từng đơn hàng.
                 </h2>
                 <p className="max-w-[44ch] text-[length:var(--home-fs-lead)] font-normal leading-[1.5] text-[var(--home-ink-2)]">
-                  Flash Sale và mã giảm giá trừ suất tức thời khi đặt đơn, tồn kho được giữ chính
+                  Flash Sale và mã giảm giá trừ suất tức thời khi đặt hàng, tồn kho được giữ chính
                   xác theo từng SKU, ngăn ngừa bán vượt tồn ngay cả trong khung giờ cao điểm.
                 </p>
               </div>

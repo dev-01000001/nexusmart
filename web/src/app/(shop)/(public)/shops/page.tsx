@@ -27,7 +27,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Cửa hàng",
+  title: "Danh sách cửa hàng",
   description:
     "Danh sách các cửa hàng độc lập đã xuất bản trên NexusMart. Chọn thương hiệu để truy cập trực tiếp website cửa hàng.",
 };
@@ -110,8 +110,8 @@ export default async function StoresDirectoryPage({ searchParams }: StoresDirect
                   Mở cửa hàng mang tên thương hiệu của bạn.
                 </h2>
                 <p className={`${PLATFORM_LEAD} max-w-[44ch]`}>
-                  Tên miền riêng, giao diện tùy biến, tồn kho đồng bộ và thanh toán COD / VietQR sẵn
-                  sàng.
+                  Tên miền riêng, giao diện tùy biến, tồn kho đồng bộ và thanh toán COD và VietQR
+                  sẵn sàng.
                 </p>
               </div>
 

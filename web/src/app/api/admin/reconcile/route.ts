@@ -60,7 +60,7 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      INVALID_DATE: "Ngày đối soát cần theo định dạng YYYY-MM-DD.",
+      INVALID_DATE: "Ngày đối soát không hợp lệ.",
       INVALID_SALES_CHANNEL:
         "Kênh bán không hợp lệ. Chỉ hỗ trợ Sàn NexusMart hoặc Website cửa hàng.",
     },

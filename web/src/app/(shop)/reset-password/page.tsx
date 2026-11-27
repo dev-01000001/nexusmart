@@ -4,7 +4,7 @@ import { ResetPasswordForm } from "@/features/account/AuthForms";
 import { PlatformAuthFrame } from "@/features/platform/auth/PlatformAuthFrame";
 
 export const metadata: Metadata = {
-  title: "Đặt lại mật khẩu — NexusMart",
+  title: "Đặt lại mật khẩu",
   description: "Tạo mật khẩu mới cho tài khoản NexusMart.",
   robots: { index: false, follow: false },
 };

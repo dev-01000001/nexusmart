@@ -56,7 +56,7 @@ export const POST = apiRoute(async (req) => {
   }
 
   if (!req.body) {
-    return mediaErrorJson(400, "INVALID_ARGUMENT", "Tệp ảnh đang trống, vui lòng chọn tệp khác.");
+    return mediaErrorJson(400, "INVALID_ARGUMENT", "Tệp ảnh bị trống. Vui lòng chọn tệp khác.");
   }
 
   const store = await cookies();

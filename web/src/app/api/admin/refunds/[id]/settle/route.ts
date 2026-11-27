@@ -47,7 +47,8 @@ export const POST = apiRoute<RouteCtx>(
   {
     messages: {
       INVALID_ID: "Mã lệnh hoàn tiền không hợp lệ.",
-      MISSING_IDEMPOTENCY_KEY: "Thiếu khóa chống trùng lặp xác nhận tất toán.",
+      MISSING_IDEMPOTENCY_KEY:
+        "Không thể xác thực yêu cầu tất toán. Vui lòng tải lại trang và thử lại.",
     },
   }
 );

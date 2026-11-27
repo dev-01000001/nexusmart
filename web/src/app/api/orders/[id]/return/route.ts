@@ -107,11 +107,11 @@ export const POST = apiRoute<Params>(
   },
   {
     messages: {
-      INVALID_REASON: "Vui lòng nhập lý do đổi trả rõ ràng (tối thiểu 5 ký tự).",
+      INVALID_REASON: "Vui lòng nhập lý do trả hàng/hoàn tiền rõ ràng (tối thiểu 5 ký tự).",
       INVALID_EVIDENCE_URLS:
         "Tối đa 5 liên kết bằng chứng hợp lệ (bắt đầu bằng http:// hoặc https://, tối đa 500 ký tự).",
       not_found: "Không tìm thấy đơn hàng này.",
-      forbidden: "Bạn không có quyền gửi yêu cầu đổi trả cho đơn hàng này.",
+      forbidden: "Bạn không có quyền gửi yêu cầu trả hàng/hoàn tiền cho đơn hàng này.",
     },
   }
 );

@@ -14,7 +14,7 @@ export function DirectoryErrorState() {
       <div className="inline-flex items-center gap-3">
         <IconAlert size={18} className="flex-none text-[var(--home-accent)]" />
         <p className="text-[length:var(--home-fs-small)] font-[450] text-[var(--home-ink)]">
-          Không thể tải danh sách cửa hàng lúc này.
+          Không thể tải danh sách cửa hàng. Vui lòng thử lại.
         </p>
       </div>
       <button
@@ -23,7 +23,7 @@ export function DirectoryErrorState() {
         onClick={() => router.refresh()}
       >
         <IconRefresh size={14} />
-        <span>Tải lại</span>
+        <span>Thử lại</span>
       </button>
     </div>
   );

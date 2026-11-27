@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     template: "%s · NexusMart",
   },
   description:
-    "Nền tảng vận hành website cửa hàng theo tên miền riêng cho doanh nghiệp và thương hiệu Việt Nam: giao diện tùy biến, tồn kho thời gian thực, thanh toán COD & VietQR, đối soát minh bạch.",
+    "Nền tảng vận hành website cửa hàng theo tên miền riêng cho doanh nghiệp và thương hiệu Việt Nam: giao diện tùy biến, tồn kho thời gian thực, thanh toán COD và VietQR, đối soát minh bạch.",
 };
 
 export default async function RootLayout({

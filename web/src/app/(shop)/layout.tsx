@@ -11,7 +11,7 @@ import { PLATFORM_SHELL_ROOT } from "@/features/platform/platformStyles";
 export const metadata: Metadata = {
   title: {
     default: "Nền tảng cửa hàng độc lập",
-    template: "%s | NexusMart",
+    template: "%s · NexusMart",
   },
   description:
     "Nền tảng thương mại điện tử giúp mỗi thương hiệu và xưởng sản xuất tự vận hành cửa hàng trực tuyến trên tên miền phụ riêng, tích hợp thanh toán COD, VietQR và đối soát minh bạch.",

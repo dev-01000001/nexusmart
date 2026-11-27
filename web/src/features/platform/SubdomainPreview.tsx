@@ -12,7 +12,7 @@ export interface SubdomainPreviewProps {
 
 const CHECK_COPY: Record<Exclude<ReturnType<typeof checkSubdomain>, "empty">, string> = {
   short: "Cần ít nhất 3 ký tự chữ thường hoặc số.",
-  reserved: "Tên hệ thống giữ riêng, thử tên khác.",
+  reserved: "Tên miền này được hệ thống giữ riêng. Vui lòng chọn tên khác.",
   ok: "Địa chỉ hợp lệ.",
 };
 

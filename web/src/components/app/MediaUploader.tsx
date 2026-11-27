@@ -207,7 +207,7 @@ export function MediaUploader({
         const msg =
           err instanceof Error && err.message
             ? err.message
-            : "Không thể tải ảnh lên lúc này. Vui lòng thử lại sau.";
+            : "Không thể tải ảnh lên. Vui lòng thử lại sau.";
         setErrors((prev) => [...prev, `${entry.file.name}: ${msg}`]);
       } finally {
         URL.revokeObjectURL(entry.item.previewUrl);
@@ -417,7 +417,7 @@ export function MediaUploader({
                   {isPrimary ? (
                     <span className="inline-flex items-center gap-1 px-1 text-[11px] font-medium text-brand">
                       <Star className="size-3 fill-current" aria-hidden="true" />
-                      <span>Ảnh bìa</span>
+                      <span>Ảnh chính</span>
                     </span>
                   ) : (
                     <Button
@@ -540,7 +540,7 @@ export function SingleMediaUploadButton({
       setErrorMsg(
         err instanceof Error && err.message
           ? err.message
-          : "Không thể tải ảnh lên lúc này. Vui lòng thử lại sau."
+          : "Không thể tải ảnh lên. Vui lòng thử lại sau."
       );
     } finally {
       setUploading(false);
@@ -579,9 +579,9 @@ export function SingleMediaUploadButton({
           ) : (
             <Upload className="size-3.5" aria-hidden="true" />
           )}
-          <span className="tabular-nums">{uploading ? `Đang tải ${progress}%` : label}</span>
+          <span className="tabular-nums">{uploading ? `Đang tải lên ${progress}%` : label}</span>
         </Button>
-        <span className="text-[11px] text-muted-foreground">JPG, PNG, WebP ≤ 5 MB</span>
+        <span className="text-[11px] text-muted-foreground">JPEG, PNG, WebP ≤ 5 MB</span>
       </div>
       {uploading && <Progress value={progress} className="h-1.5" />}
       {errorMsg && (

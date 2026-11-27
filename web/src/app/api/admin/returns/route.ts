@@ -44,7 +44,7 @@ export const GET = apiRoute(
   },
   {
     messages: {
-      INVALID_STATUS: "Trạng thái yêu cầu trả hàng không hợp lệ.",
+      INVALID_STATUS: "Trạng thái yêu cầu trả hàng/hoàn tiền không hợp lệ.",
     },
   }
 );

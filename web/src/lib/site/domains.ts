@@ -271,7 +271,7 @@ export function getDomainStatusMeta(status: string | null | undefined): {
     case "ACTIVE":
       return { label: "Đang hoạt động", tone: "pos", adminTone: "positive" };
     case "PENDING":
-      return { label: "Đang chờ xác minh", tone: "warn", adminTone: "warning" };
+      return { label: "Chờ xác minh", tone: "warn", adminTone: "warning" };
     case "FAILED":
       return { label: "Xác minh thất bại", tone: "neg", adminTone: "negative" };
     case "REMOVING":
@@ -313,7 +313,7 @@ export function formatDomainErrorForSeller(lastError: string | null | undefined)
   if (lower.includes("remove") || lower.includes("delete")) {
     return "Hệ thống đang tiếp tục gỡ bỏ tên miền. Vui lòng tải lại sau ít phút.";
   }
-  return "Chưa thể xác minh tên miền lúc này. Vui lòng kiểm tra lại các bản ghi DNS bên dưới rồi chọn Kiểm tra lại.";
+  return "Không thể xác minh tên miền. Vui lòng kiểm tra lại các bản ghi DNS bên dưới rồi chọn Kiểm tra lại.";
 }
 
 export interface DomainGatewayErrorInfo {

@@ -28,7 +28,7 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      INVALID_BANK_OTP: "Vui lòng nhập mã OTP gồm 6 chữ số đã gửi về email của bạn.",
+      INVALID_BANK_OTP: "Vui lòng nhập mã OTP gồm 6 chữ số đã gửi đến email của bạn.",
     },
   }
 );

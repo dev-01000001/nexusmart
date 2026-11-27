@@ -40,7 +40,7 @@ export const POST = apiRoute<RouteCtx>(
   {
     messages: {
       INVALID_FLASH_ITEM_ID: "Mã sản phẩm Flash Sale không hợp lệ.",
-      INVALID_ARGUMENT: "Quyết định duyệt sản phẩm Flash Sale phải là giá trị đúng/sai hợp lệ.",
+      INVALID_ARGUMENT: "Quyết định duyệt sản phẩm Flash Sale không hợp lệ.",
     },
   }
 );

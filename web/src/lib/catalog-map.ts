@@ -18,7 +18,7 @@ import type {
 import type { Shop } from "../data/shops";
 import type { Voucher, VoucherScope } from "../data/vouchers";
 import type { FlashSaleItem, FlashSaleSlot, FlashSlotStatus } from "../data/flash-sale";
-import { getVnDateParts } from "./format.ts";
+import { formatVnd, getVnDateParts } from "./format.ts";
 
 export interface GwCategory {
   id: string;
@@ -537,8 +537,8 @@ export function mergeVouchers(
 
 const STATUS_LABELS: Record<FlashSlotStatus, string> = {
   ended: "Đã kết thúc",
-  live: "Đang mở bán",
-  upcoming: "Sắp mở bán",
+  live: "Đang diễn ra",
+  upcoming: "Sắp diễn ra",
 };
 
 /** Flash sale windows with SKU-level items grouped back to products while preserving exact per-SKU details. */
@@ -795,14 +795,14 @@ export function checkLiveVoucher(
     return { valid: false, discount: 0, reason: "Mã chỉ áp dụng cho cửa hàng phát hành." };
   }
   if (v.excludeOutlet && opts.hasOutletItems) {
-    return { valid: false, discount: 0, reason: "Không áp dụng cho sản phẩm Outlet." };
+    return { valid: false, discount: 0, reason: "Không áp dụng cho hàng xả kho." };
   }
   if (opts.eligibleAmount < v.minOrderValue) {
     const missing = v.minOrderValue - opts.eligibleAmount;
     return {
       valid: false,
       discount: 0,
-      reason: `Cần thêm ${missing.toLocaleString("vi-VN")}₫ để đạt đơn tối thiểu.`,
+      reason: `Cần thêm ${formatVnd(missing)} để đạt giá trị đơn hàng tối thiểu.`,
     };
   }
   const raw =

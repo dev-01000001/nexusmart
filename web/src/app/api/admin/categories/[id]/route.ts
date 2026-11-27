@@ -51,7 +51,8 @@ export const PUT = apiRoute<RouteCtx>(
       INVALID_CATEGORY_ID: "Mã danh mục không hợp lệ.",
       SELF_PARENT_CATEGORY: "Danh mục không thể chọn chính nó làm danh mục cha.",
       INVALID_CATEGORY_NAME: "Tên danh mục cần từ 2 đến 120 ký tự.",
-      INVALID_CATEGORY_SLUG: "Slug danh mục chỉ gồm chữ thường không dấu, số và dấu gạch ngang.",
+      INVALID_CATEGORY_SLUG:
+        "Đường dẫn danh mục chỉ gồm chữ thường không dấu, số và dấu gạch ngang.",
       INVALID_PARENT_ID: "Mã danh mục cha không hợp lệ.",
       INVALID_COMMISSION_BPS: "Phí hoa hồng phải là số nguyên từ 0 đến 5.000 bps (0% đến 50%).",
       INVALID_SORT_ORDER: "Thứ tự hiển thị phải là số nguyên không âm.",

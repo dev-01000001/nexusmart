@@ -4,7 +4,7 @@ import { ForgotPasswordForm } from "@/features/account/AuthForms";
 import { PlatformAuthFrame } from "@/features/platform/auth/PlatformAuthFrame";
 
 export const metadata: Metadata = {
-  title: "Quên mật khẩu — NexusMart",
+  title: "Quên mật khẩu",
   description: "Nhận liên kết đặt lại mật khẩu qua email đã đăng ký tài khoản NexusMart.",
 };
 

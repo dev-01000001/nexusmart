@@ -75,7 +75,7 @@ export const POST = apiRoute(
       unauthenticated: "Vui lòng đăng nhập để kết nối trò chuyện với nhân viên cửa hàng.",
       rate_limited: "Bạn vừa yêu cầu hỗ trợ. Vui lòng chờ ít phút trước khi gửi lại.",
       unavailable:
-        "Chưa thể chuyển tiếp sang nhân viên lúc này. Bạn có thể mở khung chat góc dưới để nhắn trực tiếp.",
+        "Không thể chuyển tiếp sang nhân viên. Bạn có thể mở khung trò chuyện ở góc dưới để nhắn trực tiếp.",
     },
   }
 );

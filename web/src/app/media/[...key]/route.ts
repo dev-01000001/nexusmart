@@ -63,7 +63,7 @@ export async function GET(req: NextRequest, { params }: RouteCtx): Promise<Respo
   const { key } = await params;
   const gatewayPath = buildGatewayMediaPath(key);
   if (!gatewayPath || req.nextUrl.pathname !== gatewayPath) {
-    return plainResponse(404, "Not Found");
+    return plainResponse(404, "Không tìm thấy tệp.");
   }
 
   const trace = resolveTraceContext(req.headers);
@@ -86,7 +86,7 @@ export async function GET(req: NextRequest, { params }: RouteCtx): Promise<Respo
     });
   } catch {
     logServer("warn", "bff_media_get_gateway_unavailable", { trace_id: trace.traceId });
-    return plainResponse(503, "Service Unavailable");
+    return plainResponse(503, "Hệ thống đang tạm bận. Vui lòng thử lại sau.");
   }
 
   if (upstream.status === 304) {
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest, { params }: RouteCtx): Promise<Respo
   }
 
   if (upstream.status === 404) {
-    return plainResponse(404, "Not Found");
+    return plainResponse(404, "Không tìm thấy tệp.");
   }
 
   if (upstream.status === 429) {
@@ -107,11 +107,14 @@ export async function GET(req: NextRequest, { params }: RouteCtx): Promise<Respo
     });
     const retryAfter = upstream.headers.get("retry-after")?.trim();
     if (retryAfter) headers.set("Retry-After", retryAfter);
-    return new Response("Too Many Requests", { status: 429, headers });
+    return new Response("Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.", {
+      status: 429,
+      headers,
+    });
   }
 
   if (!upstream.ok) {
-    return plainResponse(503, "Service Unavailable");
+    return plainResponse(503, "Hệ thống đang tạm bận. Vui lòng thử lại sau.");
   }
 
   return new Response(upstream.body, {

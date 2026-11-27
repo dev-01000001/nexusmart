@@ -75,9 +75,8 @@ const {
   resolvePdpLiveFlashItem,
   resolveSiteFromRequest,
 } = await import("./sites.ts");
-const { fetchPublishedSiteTemplateByHost } = await import(
-  "../../features/site/siteContext.server.ts"
-);
+const { fetchPublishedSiteTemplateByHost } =
+  await import("../../features/site/siteContext.server.ts");
 const { GatewayError } = await import("./errors.ts");
 const { publishedSiteHostCache } = await import("./siteLookup.ts");
 const { default: robots } = await import("../../app/robots.ts");
@@ -228,7 +227,9 @@ test("Mục 4: PDP does not resurrect ended flash sale from 30s cached bundle wh
     gallery: ["/products/ao.png"],
     colors: [],
     sizes: ["M"],
-    skus: [{ skuId: "sku-a-1", skuCode: "A-M", colorCode: "den", size: "M", stock: 10, price: 219000 }],
+    skus: [
+      { skuId: "sku-a-1", skuCode: "A-M", colorCode: "den", size: "M", stock: 10, price: 219000 },
+    ],
     fabric: "",
     gsm: 200,
     fit: "",
@@ -258,7 +259,7 @@ test("Mục 4: PDP does not resurrect ended flash sale from 30s cached bundle wh
       startsAt: "2026-11-26T05:00:00Z",
       endsAt: "2026-11-26T08:00:00Z",
       status: "live",
-      statusLabel: "Đang mở bán",
+      statusLabel: "Đang diễn ra",
       items: [cachedLiveItem],
     },
   ];

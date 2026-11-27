@@ -47,7 +47,10 @@ test("formatVariantAttributes renders custom non-garment keys verbatim without u
   assert.equal(formatSkuShortName(ceramic), "Men lam / Bộ 7 món / 450ml");
 
   // Preserves lowercase/mixed-case legacy values too (never auto-uppercases).
-  assert.equal(formatVariantAttributes({ color: "Xanh rêu", size: "xl" }), "Màu sắc: Xanh rêu · Kích cỡ: xl");
+  assert.equal(
+    formatVariantAttributes({ color: "Xanh rêu", size: "xl" }),
+    "Màu sắc: Xanh rêu · Kích cỡ: xl"
+  );
 });
 
 test("formatVariantLabel falls back cleanly when attributes are empty or hidden-only", () => {
@@ -56,10 +59,16 @@ test("formatVariantLabel falls back cleanly when attributes are empty or hidden-
     "Bộ tiêu chuẩn"
   );
   assert.equal(
-    formatVariantLabel({ attributes: { color_code: "DEN", color_hex: "#111111" }, fallback: "Mặc định" }),
+    formatVariantLabel({
+      attributes: { color_code: "DEN", color_hex: "#111111" },
+      fallback: "Mặc định",
+    }),
     "Mặc định"
   );
-  assert.equal(formatVariantLabel({ attributes: null, skuName: "", fallback: "Mặc định" }), "Mặc định");
+  assert.equal(
+    formatVariantLabel({ attributes: null, skuName: "", fallback: "Mặc định" }),
+    "Mặc định"
+  );
   assert.equal(formatSkuShortName({}), "Mặc định");
 });
 
@@ -114,4 +123,20 @@ test("buildDynamicOptionGroups derives dynamic selector groups for custom, legac
     getSkuOptionMap({ color: "trang", color_name: "Trắng tinh", color_code: "TRANG", size: "L" }),
     { color: "Trắng tinh", size: "L" }
   );
+});
+
+test("formatVariantLabel and formatVariantAttributes never expose backend sentinel 'Default'", () => {
+  assert.equal(formatVariantLabel({ attributes: {}, skuName: "Default" }), "Mặc định");
+  assert.equal(formatVariantLabel({ attributes: {}, skuName: " default " }), "Mặc định");
+  assert.equal(
+    formatVariantLabel({ attributes: {}, skuName: "Default", fallback: "Mặc định" }),
+    "Mặc định"
+  );
+  assert.equal(formatVariantLabel({ attributes: {}, skuName: "Default", fallback: "" }), "");
+  assert.equal(
+    formatVariantLabel({ attributes: {}, skuName: "", fallback: "Default" }),
+    "Mặc định"
+  );
+  assert.equal(formatVariantAttributes({}, "Default"), "Mặc định");
+  assert.equal(formatVariantLabel({ attributes: { size: "M" }, skuName: "Default" }), "Kích cỡ: M");
 });

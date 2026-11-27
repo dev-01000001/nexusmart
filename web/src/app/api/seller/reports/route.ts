@@ -45,7 +45,7 @@ export const GET = apiRoute(
   },
   {
     messages: {
-      INVALID_REPORT_DATE: "Ngày báo cáo không đúng định dạng YYYY-MM-DD.",
+      INVALID_REPORT_DATE: "Ngày báo cáo không hợp lệ.",
       INVALID_REPORT_RANGE: "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
     },
   }

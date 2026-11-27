@@ -29,9 +29,7 @@ export function NotFoundView() {
             404
           </p>
 
-          <h1 className={`${PLATFORM_SUB_H2} text-[var(--home-ink-2)]`}>
-            Trang này không tồn tại.
-          </h1>
+          <h1 className={`${PLATFORM_SUB_H2} text-[var(--home-ink-2)]`}>Trang này không tồn tại</h1>
 
           <div className="pt-2">
             <Link href="/" className={PLATFORM_BTN_PRIMARY}>

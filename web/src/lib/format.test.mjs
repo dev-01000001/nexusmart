@@ -4,6 +4,10 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import {
+  GATEWAY_ORDER_STATUS_LABELS,
+  GATEWAY_PAYMENT_METHOD_LABELS,
+  GATEWAY_SHIPMENT_STATUS_LABELS,
+  PAYMENT_METHOD_SHORT_LABELS,
   buildVnPastDays,
   formatCompactVnd,
   formatDateTimeVi,
@@ -133,4 +137,19 @@ test("numeric & currency formatters guard non-finite values, handle compact tier
     ["2026-11-23", "2026-11-24", "2026-11-25"]
   );
   assert.equal(floored[2].dayStartUtcMs, Date.UTC(2026, 10, 25));
+});
+
+test("shared status & payment method labels match canonical Vietnamese taxonomy", () => {
+  assert.equal(GATEWAY_ORDER_STATUS_LABELS.RETURN_REQUESTED, "Yêu cầu trả hàng/hoàn tiền");
+  assert.equal(GATEWAY_SHIPMENT_STATUS_LABELS.QUEUED, "Đang chờ tạo vận đơn");
+  assert.deepEqual(GATEWAY_PAYMENT_METHOD_LABELS, {
+    COD: "Thanh toán khi nhận hàng (COD)",
+    VIETQR: "Chuyển khoản VietQR",
+    ZALOPAY: "Ví ZaloPay",
+  });
+  assert.deepEqual(PAYMENT_METHOD_SHORT_LABELS, {
+    COD: "COD",
+    VIETQR: "VietQR",
+    ZALOPAY: "ZaloPay",
+  });
 });

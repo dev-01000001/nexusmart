@@ -36,7 +36,7 @@ export const POST = apiRoute(
     messages: {
       INVALID_KEYWORD_IDS: "Danh sách mã từ khóa cấm không hợp lệ.",
       INVALID_LIMIT: "Kích thước lô quét không hợp lệ.",
-      INVALID_ARGUMENT: "Chế độ chạy thử quét lại phải là giá trị đúng/sai hợp lệ.",
+      INVALID_ARGUMENT: "Tùy chọn chạy thử quét lại không hợp lệ.",
     },
   }
 );

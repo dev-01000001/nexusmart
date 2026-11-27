@@ -50,7 +50,7 @@ export function IndexTable({
           {hasSelection && selection ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground tabular-nums">
-                <span>Đã chọn {selection.count}</span>
+                <span>Đã chọn {selection.count} mục</span>
                 <Button
                   type="button"
                   variant="ghost"

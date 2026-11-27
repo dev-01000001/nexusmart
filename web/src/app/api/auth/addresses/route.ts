@@ -43,7 +43,7 @@ export const POST = apiRoute(
   {
     messages: {
       INVALID_ARGUMENT:
-        "Vui lòng nhập đầy đủ tên người nhận, số điện thoại, tỉnh/thành, phường/xã và địa chỉ cụ thể.",
+        "Vui lòng nhập đầy đủ họ tên người nhận, số điện thoại, tỉnh/thành phố, phường/xã và địa chỉ cụ thể.",
     },
   }
 );

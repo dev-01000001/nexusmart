@@ -91,7 +91,7 @@ export const POST = apiRoute<RouteCtx>(
       INVALID_REVIEW: "Vui lòng chọn sản phẩm và số sao đánh giá hợp lệ (từ 1 đến 5 sao).",
       REVIEW_COMMENT_TOO_LONG: "Nội dung đánh giá vượt quá giới hạn 2.000 ký tự.",
       INVALID_REVIEW_IMAGES:
-        "Liên kết ảnh đánh giá chưa hợp lệ (tối đa 5 ảnh https:// hoặc /products/..., mỗi liên kết tối đa 500 ký tự).",
+        "Liên kết ảnh đánh giá chưa hợp lệ (tối đa 5 ảnh, mỗi liên kết tối đa 500 ký tự).",
     },
   }
 );

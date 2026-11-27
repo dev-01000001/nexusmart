@@ -150,7 +150,7 @@ export function LineChart({
   const lastVal = primarySeries?.values.filter((v): v is number => v != null).at(-1);
   const computedAria =
     ariaLabel ??
-    `${series.map((s) => s.name).join(", ")} từ ${labels[0] ?? ""} đến ${labels.at(-1) ?? ""}, giá trị gần nhất ${lastVal != null ? formatValue(lastVal) : "trống"}`;
+    `${series.map((s) => s.name).join(", ")} từ ${labels[0] ?? ""} đến ${labels.at(-1) ?? ""}, giá trị gần nhất ${lastVal != null ? formatValue(lastVal) : "chưa có dữ liệu"}`;
 
   const baselineY = yScale(yt[0]);
   const plotW = Math.max(80, width - padL - padR);

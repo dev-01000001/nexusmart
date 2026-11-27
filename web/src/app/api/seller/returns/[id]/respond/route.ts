@@ -52,9 +52,9 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_RETURN_ID: "Mã yêu cầu trả hàng không hợp lệ.",
+      INVALID_RETURN_ID: "Mã yêu cầu trả hàng/hoàn tiền không hợp lệ.",
       INVALID_RETURN_DECISION: "Phương án phản hồi không hợp lệ.",
-      INVALID_RETURN_NOTE: "Vui lòng nhập ghi chú/lý do từ chối tối thiểu 5 ký tự.",
+      INVALID_RETURN_NOTE: "Vui lòng nhập ghi chú hoặc lý do từ chối (tối thiểu 5 ký tự).",
     },
   }
 );

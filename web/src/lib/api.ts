@@ -135,7 +135,7 @@ async function parseErrorResponse(res: Response): Promise<ApiError> {
   let message =
     res.status >= 500
       ? "Hệ thống đang bận. Vui lòng thử lại sau."
-      : "Yêu cầu chưa thể xử lý, vui lòng thử lại.";
+      : "Không thể xử lý yêu cầu. Vui lòng thử lại.";
   let quote: AddressFeeChangedQuote | undefined;
 
   try {
@@ -257,7 +257,7 @@ export {
 
 export function getErrorMessage(
   err: unknown,
-  fallback = "Có lỗi xảy ra, vui lòng thử lại sau ít phút."
+  fallback = "Đã xảy ra lỗi. Vui lòng thử lại sau ít phút."
 ): string {
   if (err instanceof ApiError && err.message) {
     if (err.code === "SHOP_SUSPENDED" && /\bSHOP_SUSPENDED\b/i.test(err.message)) {

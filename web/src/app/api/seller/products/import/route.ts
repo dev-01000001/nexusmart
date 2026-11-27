@@ -40,7 +40,7 @@ export const POST = apiRoute(
   {
     messages: {
       PAYLOAD_TOO_LARGE: "Tệp CSV vượt quá giới hạn tối đa 1 MB.",
-      IMPORT_EMPTY_FILE: "Tệp CSV trống, vui lòng kiểm tra lại dữ liệu.",
+      IMPORT_EMPTY_FILE: "Tệp CSV bị trống. Vui lòng kiểm tra lại dữ liệu.",
     },
   }
 );

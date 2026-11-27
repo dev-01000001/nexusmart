@@ -32,9 +32,9 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_ORDER_ID: "Mã đơn hàng phải đúng định dạng UUID.",
-      FAILED_PRECONDITION: "Đơn chưa hoàn tất nên chưa thể giải ngân",
-      ALREADY_EXISTS: "Đơn chưa hoàn tất nên chưa thể giải ngân",
+      INVALID_ORDER_ID: "Mã đơn hàng không hợp lệ.",
+      FAILED_PRECONDITION: "Đơn hàng chưa hoàn tất nên không thể giải ngân.",
+      ALREADY_EXISTS: "Đơn hàng này đã được giải ngân.",
     },
   }
 );

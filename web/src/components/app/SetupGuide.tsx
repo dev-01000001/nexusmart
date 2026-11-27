@@ -74,12 +74,12 @@ export function SetupGuide({ title, steps, storageKey, className }: SetupGuidePr
               {summary.complete ? (
                 <div className="inline-flex items-center gap-1.5 text-[13px] font-medium text-badge-success-ink">
                   <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                  <span>✓ Đã thiết lập xong</span>
+                  <span>Đã thiết lập xong</span>
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-3 text-[13px] text-muted-foreground tabular-nums">
                   <span>
-                    {summary.done} / {summary.total} hoàn thành
+                    {summary.done} / {summary.total} bước hoàn thành
                   </span>
                   <Progress value={percent} className="h-1.5 w-32" aria-label="Tiến độ thiết lập" />
                 </div>

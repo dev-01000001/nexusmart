@@ -40,7 +40,7 @@ export const POST = apiRoute<RouteCtx>(
   {
     messages: {
       INVALID_SHOP_ID: "Mã cửa hàng không hợp lệ.",
-      INVALID_BANK_ACCOUNT_ID: "Thiếu mã bản ghi tài khoản ngân hàng hợp lệ.",
+      INVALID_BANK_ACCOUNT_ID: "Thiếu mã tài khoản ngân hàng hợp lệ.",
       INVALID_DECISION: "Quyết định thẩm định tài khoản ngân hàng không hợp lệ.",
       REASON_REQUIRED: "Vui lòng nhập lý do từ chối tài khoản ngân hàng (tối thiểu 3 ký tự).",
     },

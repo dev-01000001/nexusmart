@@ -47,7 +47,8 @@ export const POST = apiRoute<RouteCtx>(
   {
     messages: {
       INVALID_ID: "Mã mục hàng đợi đối soát không hợp lệ.",
-      MISSING_IDEMPOTENCY_KEY: "Thiếu khóa chống trùng lặp yêu cầu xử lý.",
+      MISSING_IDEMPOTENCY_KEY:
+        "Không thể xác thực yêu cầu xử lý. Vui lòng tải lại trang và thử lại.",
     },
   }
 );

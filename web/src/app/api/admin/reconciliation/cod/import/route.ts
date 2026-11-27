@@ -68,11 +68,10 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      UNSUPPORTED_CONTENT_TYPE:
-        "Chỉ hỗ trợ tải lên tệp đối soát COD dạng multipart/form-data hoặc text/csv.",
-      EMPTY_FILE: "Tệp CSV đối soát COD đang trống.",
+      UNSUPPORTED_CONTENT_TYPE: "Chỉ hỗ trợ tải lên tệp đối soát COD định dạng CSV.",
+      EMPTY_FILE: "Tệp CSV đối soát COD bị trống.",
       INVALID_CARRIER_CODE: "Mã đơn vị vận chuyển không hợp lệ.",
-      INVALID_DATE: "Ngày đối soát cần theo định dạng YYYY-MM-DD.",
+      INVALID_DATE: "Ngày đối soát không hợp lệ.",
     },
   }
 );

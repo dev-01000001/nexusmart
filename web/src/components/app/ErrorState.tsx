@@ -13,7 +13,7 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({
-  title = "Chưa tải được dữ liệu",
+  title = "Không thể tải dữ liệu",
   description,
   onRetry,
   retryHref,

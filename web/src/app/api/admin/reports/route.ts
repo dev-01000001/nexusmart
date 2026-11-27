@@ -31,7 +31,7 @@ export const GET = apiRoute(async (req) => {
     const parsed = Number(rawTop);
     if (!Number.isInteger(parsed) || parsed < 1 || parsed > 50) {
       throw new GatewayError("invalid", "INVALID_TOP_LIMIT", "", "", {
-        safeMessage: "Số lượng sản phẩm top phải nằm trong khoảng 1 đến 50.",
+        safeMessage: "Số lượng sản phẩm bán chạy phải nằm trong khoảng 1 đến 50.",
       });
     }
     topLimit = parsed;

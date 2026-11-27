@@ -90,11 +90,11 @@ export function formatLookupRateLimitMessage(retryAfterHeader?: string | null): 
   if (Number.isFinite(parsedSec) && parsedSec > 0 && parsedSec <= 3600) {
     return `Bạn đã tra cứu quá số lần cho phép. Vui lòng thử lại sau ${parsedSec} giây.`;
   }
-  return "Bạn đã tra cứu quá số lần cho phép. Vui lòng đợi ít phút rồi thử lại.";
+  return "Bạn đã tra cứu quá số lần cho phép. Vui lòng thử lại sau ít phút.";
 }
 
 export const ORDER_LOOKUP_NOT_FOUND_MESSAGE =
-  "Không tìm thấy đơn hàng khớp mã đơn và số điện thoại nhận hàng. Vui lòng kiểm tra lại thông tin đã đặt.";
+  "Không tìm thấy đơn hàng khớp mã đơn hàng và số điện thoại nhận hàng. Vui lòng kiểm tra lại thông tin.";
 
 /**
  * Maps public order lookup HTTP status / error code strictly to Vietnamese user messages.
@@ -128,7 +128,7 @@ export function translateOrderLookupError(
   ) {
     return "Hệ thống tra cứu đơn hàng đang tạm bận. Vui lòng thử lại sau ít phút.";
   }
-  return "Chưa thể tra cứu đơn hàng lúc này. Vui lòng kiểm tra lại thông tin và thử lại sau.";
+  return "Không thể tra cứu đơn hàng. Vui lòng kiểm tra lại thông tin và thử lại.";
 }
 
 // ============================================================================
@@ -313,7 +313,7 @@ export function translateAddressUpdateError(err: unknown): string {
   const lower = msg.toLowerCase();
 
   if (code === "ADDRESS_FEE_INCREASE_PREPAID" || lower.includes("address_fee_increase_prepaid")) {
-    return "Phí vận chuyển mới cao hơn đơn đã thanh toán trước. Hiện chưa hỗ trợ thu thêm phụ phí — vui lòng giữ địa chỉ cũ hoặc hủy đơn để đặt lại.";
+    return "Phí vận chuyển mới cao hơn đơn hàng đã thanh toán trước. Hệ thống chưa hỗ trợ thu thêm phụ phí, vui lòng giữ địa chỉ cũ hoặc hủy đơn hàng để đặt lại.";
   }
   if (code === "ADDRESS_FEE_CHANGED" || lower.includes("address_fee_changed")) {
     return "Phí vận chuyển vừa thay đổi theo báo giá mới nhất. Vui lòng xem lại mức phí mới và xác nhận lại.";
@@ -329,16 +329,16 @@ export function translateAddressUpdateError(err: unknown): string {
     lower.includes("address_update_carrier_picked_up") ||
     lower.includes("picked up")
   ) {
-    return "Đơn vị vận chuyển đã lấy hàng nên không thể sửa địa chỉ giao hàng nữa.";
+    return "Đơn vị vận chuyển đã lấy hàng nên không thể thay đổi địa chỉ giao hàng.";
   }
   if (
     code === "ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS" ||
     lower.includes("address_update_shipment_in_progress")
   ) {
-    return "Đơn hàng đang xử lý thay đổi địa chỉ hoặc tạo/cập nhật vận đơn. Nút sửa địa chỉ tạm thời bị khóa cho tới khi hoàn tất.";
+    return "Đơn hàng đang xử lý thay đổi địa chỉ hoặc tạo vận đơn. Vui lòng chờ hoàn tất trước khi thay đổi lại.";
   }
   if (code === "ADDRESS_UPDATE_NOT_ALLOWED" || lower.includes("address_update_not_allowed")) {
-    return "Đơn hàng ở trạng thái hiện tại không thể sửa địa chỉ giao hàng.";
+    return "Đơn hàng ở trạng thái hiện tại không thể thay đổi địa chỉ giao hàng.";
   }
   if (code === "COD_AREA_NOT_SUPPORTED" || lower.includes("cod_area_not_supported")) {
     return "Khu vực nhận hàng mới chưa hỗ trợ thanh toán khi nhận hàng (COD). Vui lòng chọn địa chỉ khác.";
@@ -350,7 +350,7 @@ export function translateAddressUpdateError(err: unknown): string {
   ) {
     return "Tổng tiền thu hộ COD sau khi cập nhật phí vận chuyển vượt quá hạn mức cho phép.";
   }
-  return "Chưa thể cập nhật địa chỉ giao hàng lúc này. Vui lòng thử lại.";
+  return "Không thể cập nhật địa chỉ giao hàng. Vui lòng thử lại.";
 }
 
 // ============================================================================
@@ -652,15 +652,15 @@ const BATCH_SHIP_REASON_LABELS: Record<string, string> = {
   ORDER_NOT_FOUND: "Không tìm thấy đơn hàng",
   FORBIDDEN: "Đơn hàng không thuộc cửa hàng của bạn",
   ORDER_CANCELLED: "Đơn hàng đã bị hủy",
-  INVALID_STATUS: "Trạng thái đơn không cho phép tạo vận đơn",
-  ALREADY_HAS_SHIPMENT: "Đơn đã có vận đơn trước đó",
-  ALREADY_QUEUED: "Đơn đã nằm trong hàng đợi tạo vận đơn",
+  INVALID_STATUS: "Trạng thái đơn hàng không cho phép tạo vận đơn",
+  ALREADY_HAS_SHIPMENT: "Đơn hàng đã có vận đơn",
+  ALREADY_QUEUED: "Đơn hàng đang chờ tạo vận đơn",
   PAYMENT_NOT_INITIALIZED: "Thanh toán chưa sẵn sàng",
-  SHOP_PICKUP_ADDRESS_REQUIRED: "Cửa hàng chưa cấu hình địa chỉ lấy hàng hợp lệ",
+  SHOP_PICKUP_ADDRESS_REQUIRED: "Cửa hàng chưa thiết lập địa chỉ lấy hàng hợp lệ",
   UNSUPPORTED_WARD: "Phường/xã chưa hỗ trợ đơn vị vận chuyển đã chọn",
   CARRIER_REJECTED: "Đơn vị vận chuyển từ chối tạo vận đơn",
-  ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS: "Đơn đang xử lý thay đổi địa chỉ",
-  INTERNAL_ERROR: "Lỗi hệ thống tạm thời, vui lòng thử lại",
+  ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS: "Đơn hàng đang xử lý thay đổi địa chỉ",
+  INTERNAL_ERROR: "Hệ thống đang tạm bận. Vui lòng thử lại.",
 };
 
 /**
@@ -672,7 +672,7 @@ export function translateBatchShipReasonCode(reasonCode?: string): string {
   if (key && BATCH_SHIP_REASON_LABELS[key]) {
     return BATCH_SHIP_REASON_LABELS[key];
   }
-  return "Chưa thể tạo vận đơn cho đơn này";
+  return "Không thể tạo vận đơn cho đơn hàng này";
 }
 
 // ============================================================================
@@ -781,7 +781,7 @@ export function formatSellerProductsHeaderSummary(
   if (counts.all !== null) parts.push(`${formatCount(counts.all)} sản phẩm`);
   if (counts.APPROVED !== null) parts.push(`${formatCount(counts.APPROVED)} đang bán`);
   if (counts.PENDING !== null) parts.push(`${formatCount(counts.PENDING)} chờ duyệt`);
-  if (counts.LOW_OOS !== null) parts.push(`${formatCount(counts.LOW_OOS)} hết / sắp hết`);
+  if (counts.LOW_OOS !== null) parts.push(`${formatCount(counts.LOW_OOS)} hết/sắp hết hàng`);
   return parts.join(" · ");
 }
 
@@ -818,7 +818,7 @@ export const STOCK_HISTORY_CHANGE_META: Record<
   { label: string; tone: "neutral" | "warn" | "pos" | "neg" }
 > = {
   MANUAL_UPDATE: { label: "Cập nhật thủ công", tone: "neutral" },
-  RESERVE: { label: "Giữ tồn đặt đơn", tone: "warn" },
+  RESERVE: { label: "Giữ tồn đặt hàng", tone: "warn" },
   RELEASE: { label: "Hoàn tồn hủy đơn", tone: "pos" },
   CONFIRM: { label: "Xuất kho xác nhận", tone: "neg" },
   RESTOCK: { label: "Nhập lại kho", tone: "pos" },
@@ -919,11 +919,11 @@ export const IMPORT_JOB_STATUS_META: Record<
   string,
   { label: string; tone: "neutral" | "warn" | "pos" | "neg" }
 > = {
-  QUEUED: { label: "Đang xếp hàng", tone: "warn" },
+  QUEUED: { label: "Đang chờ xử lý", tone: "warn" },
   VALIDATING: { label: "Đang kiểm tra dữ liệu", tone: "warn" },
   READY: { label: "Sẵn sàng xác nhận", tone: "pos" },
   CONFIRMING: { label: "Đang tạo sản phẩm", tone: "warn" },
-  COMPLETED: { label: "Hoàn tất nhập", tone: "pos" },
+  COMPLETED: { label: "Hoàn tất", tone: "pos" },
   FAILED: { label: "Thất bại", tone: "neg" },
 };
 
@@ -964,7 +964,7 @@ export function validateImportCsvFile(file: {
     };
   }
   if (!Number.isFinite(file.size) || file.size <= 0) {
-    return { ok: false, message: "Tệp CSV đang trống, vui lòng kiểm tra lại." };
+    return { ok: false, message: "Tệp CSV bị trống. Vui lòng kiểm tra lại." };
   }
   if (file.size > MAX_IMPORT_CSV_BYTES) {
     return {
@@ -975,12 +975,15 @@ export function validateImportCsvFile(file: {
   return { ok: true };
 }
 
+const VIETNAMESE_DIACRITIC_RE =
+  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
 /**
  * Translates CSV product import errors to clean Vietnamese messages (W5, R9).
  */
 export function translateProductImportError(
   err: unknown,
-  fallback = "Không thể xử lý tệp nhập CSV lúc này. Vui lòng thử lại."
+  fallback = "Không thể xử lý tệp CSV. Vui lòng thử lại."
 ): string {
   const obj =
     err && typeof err === "object"
@@ -991,6 +994,14 @@ export function translateProductImportError(
   const lower = typeof obj?.message === "string" ? obj.message.trim().toLowerCase() : "";
 
   if (
+    code === "IMPORT_EMPTY_FILE" ||
+    lower.includes("import_empty_file") ||
+    lower.includes("missing raw csv payload") ||
+    (lower.includes("csv") && lower.includes("empty"))
+  ) {
+    return "Tệp CSV bị trống. Vui lòng kiểm tra lại.";
+  }
+  if (
     code === "IMPORT_JOB_IN_PROGRESS" ||
     lower.includes("import_job_in_progress") ||
     (status === 409 &&
@@ -998,7 +1009,7 @@ export function translateProductImportError(
         lower.includes("import job already") ||
         lower.includes("already in progress")))
   ) {
-    return "Cửa hàng đang có một tệp nhập đang xử lý. Vui lòng chờ đợt nhập hiện tại hoàn tất rồi thử lại.";
+    return "Cửa hàng đang có một đợt nhập chưa hoàn tất. Vui lòng chờ xử lý xong rồi thử lại.";
   }
   if (code === "IMPORT_JOB_NOT_READY" || lower.includes("import_job_not_ready")) {
     return "Đợt nhập chưa ở trạng thái sẵn sàng xác nhận hoặc không có dòng hợp lệ.";
@@ -1026,13 +1037,13 @@ export function translateProductImportError(
     return "Cấu trúc cột tiêu đề hoặc định dạng tệp CSV chưa đúng mẫu. Vui lòng tải tệp mẫu CSV mới nhất.";
   }
   if (code === "SHOP_SUSPENDED" || lower.includes("shop_suspended")) {
-    return "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể nhập sản phẩm mới.";
+    return "Cửa hàng hiện đang tạm khóa nên không thể nhập sản phẩm mới.";
   }
   if (status === 429 || code === "RATE_LIMITED") {
-    return "Bạn thao tác quá nhanh. Vui lòng đợi ít giây rồi thử lại.";
+    return "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.";
   }
   if (status >= 500 || code === "UNAVAILABLE") {
-    return "Hệ thống đang tạm bận, vui lòng thử lại sau ít phút.";
+    return "Hệ thống đang tạm bận. Vui lòng thử lại sau ít phút.";
   }
   return fallback;
 }
@@ -1050,14 +1061,14 @@ export const PRODUCT_IMPORT_ROW_ERROR_LABELS: Record<string, string> = {
   INVALID_CATEGORY: "Mã danh mục không hợp lệ hoặc bị bỏ trống.",
   CATEGORY_NOT_FOUND: "Không tìm thấy danh mục tương ứng trên hệ thống.",
   PROHIBITED_CATEGORY: "Danh mục này thuộc nhóm hạn chế hoặc cấm kinh doanh.",
-  INVALID_PRICE: "Giá bán không hợp lệ (phải là số nguyên VND lớn hơn 0).",
+  INVALID_PRICE: "Giá bán không hợp lệ (phải là số tiền VND lớn hơn 0).",
   INVALID_STOCK: "Số lượng tồn kho không hợp lệ (phải là số nguyên không âm).",
   INVALID_WEIGHT: "Khối lượng sản phẩm (gram) không hợp lệ.",
-  INVALID_SLUG: "Đường dẫn (slug) sản phẩm không hợp lệ.",
-  DUPLICATE_SLUG: "Đường dẫn (slug) sản phẩm đã tồn tại hoặc bị trùng lặp.",
+  INVALID_SLUG: "Đường dẫn sản phẩm không hợp lệ.",
+  DUPLICATE_SLUG: "Đường dẫn sản phẩm đã tồn tại hoặc bị trùng lặp.",
   INVALID_ATTRIBUTES: "Thuộc tính phân loại sản phẩm không đúng định dạng.",
   BANNED_CONTENT: "Nội dung sản phẩm chứa từ khóa vi phạm quy định kiểm duyệt.",
-  SHOP_SUSPENDED: "Cửa hàng đang tạm ngưng hoạt động nên không thể tạo sản phẩm mới.",
+  SHOP_SUSPENDED: "Cửa hàng đang tạm khóa nên không thể tạo sản phẩm mới.",
   INTERNAL_ERROR: "Lỗi hệ thống tạm thời khi xử lý dòng này.",
 };
 
@@ -1081,7 +1092,7 @@ function matchKnownImportErrorCode(rawText: string): string | null {
 
 /**
  * Resolves a CSV import row error strictly to Vietnamese by `error_code` first;
- * raw `error_message` is used only as a last resort when no code matches (W7).
+ * never leaks raw English backend messages to the seller UI (W7).
  */
 export function translateProductImportRowError(
   errorCode?: string | null,
@@ -1097,13 +1108,16 @@ export function translateProductImportRowError(
     if (matchedCode) {
       return PRODUCT_IMPORT_ROW_ERROR_LABELS[matchedCode];
     }
-    return rawMsg;
+    if (VIETNAMESE_DIACRITIC_RE.test(rawMsg)) {
+      return rawMsg;
+    }
   }
   return "Dữ liệu dòng không hợp lệ.";
 }
 
 /**
- * Translates `importJob.error_message` to Vietnamese when it carries a known backend error code (W7).
+ * Translates `importJob.error_message` to Vietnamese when it carries a known backend error code;
+ * never leaks raw English backend messages to the seller UI (W7).
  */
 export function translateProductImportJobError(errorMessage?: string | null): string {
   const raw = (errorMessage ?? "").trim();
@@ -1117,7 +1131,10 @@ export function translateProductImportJobError(errorMessage?: string | null): st
   if (matchedRowCode) {
     return PRODUCT_IMPORT_ROW_ERROR_LABELS[matchedRowCode];
   }
-  return raw;
+  if (VIETNAMESE_DIACRITIC_RE.test(raw)) {
+    return raw;
+  }
+  return "Không thể xử lý tệp CSV. Vui lòng thử lại.";
 }
 
 export function buildSellerProductsQuery(params: {

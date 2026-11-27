@@ -82,7 +82,7 @@ export const POST = apiRoute<RouteCtx>(
       EMPTY_MESSAGE: "Vui lòng nhập nội dung phản hồi trước khi gửi.",
       MESSAGE_TOO_LONG: "Tin nhắn không được vượt quá 2.000 ký tự.",
       INVALID_IMAGE_URL:
-        "Đường dẫn ảnh không hợp lệ. Chỉ chấp nhận ảnh nội bộ hoặc liên kết HTTPS.",
+        "Đường dẫn ảnh không hợp lệ. Chỉ chấp nhận ảnh tải lên hệ thống hoặc liên kết HTTPS.",
       MISSING_REF_ID: "Vui lòng nhập mã sản phẩm hoặc mã đơn hàng trước khi gửi.",
       INVALID_KIND: "Loại tin nhắn không được hỗ trợ.",
       not_found: "Không tìm thấy hội thoại khách hàng này.",

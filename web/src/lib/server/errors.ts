@@ -29,7 +29,7 @@ export const SAFE_MESSAGES: Record<GatewayErrorKind, string> = {
   unauthenticated: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   forbidden: "Bạn không có quyền thực hiện thao tác này.",
   not_found: "Không tìm thấy nội dung bạn yêu cầu.",
-  conflict: "Thao tác chưa thực hiện được. Vui lòng tải lại trang và thử lại.",
+  conflict: "Không thể thực hiện thao tác. Vui lòng tải lại trang và thử lại.",
   invalid: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
   payload_too_large: "Dữ liệu gửi lên vượt quá giới hạn cho phép (tối đa 2 MB).",
   rate_limited: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
@@ -41,8 +41,29 @@ export type SafeAddressFeeQuote = AddressFeeChangedQuote;
 export interface GatewayErrorExtras {
   retryAfter?: string;
   safeMessage?: string;
+  /** True when `safeMessage` came from a specific domain rule in `error-map.ts`, not a generic HTTP/code fallback. */
+  safeMessageSpecific?: boolean;
   quote?: SafeAddressFeeQuote;
 }
+
+const GENERIC_GATEWAY_ERROR_CODES = new Set<string>([
+  "INVALID_ARGUMENT",
+  "INVALID_JSON",
+  "UNAUTHENTICATED",
+  "PERMISSION_DENIED",
+  "NOT_FOUND",
+  "CONFLICT",
+  "ALREADY_EXISTS",
+  "FAILED_PRECONDITION",
+  "ABORTED",
+  "CANCELED",
+  "CANCELLED",
+  "RESOURCE_EXHAUSTED",
+  "PAYLOAD_TOO_LARGE",
+  "UNAVAILABLE",
+  "DEADLINE_EXCEEDED",
+  "BAD_REQUEST",
+]);
 
 export class GatewayError extends Error {
   readonly kind: GatewayErrorKind;
@@ -56,6 +77,8 @@ export class GatewayError extends Error {
   readonly retryAfter?: string;
   /** Sanitized Vietnamese message derived from domain error map (safe for client). */
   readonly safeMessage?: string;
+  /** True when `safeMessage` matched a specific domain rule (takes priority over generic route kind/status messages). */
+  readonly safeMessageSpecific: boolean;
   /** Strictly whitelisted integer quote forwarded only on 409 ADDRESS_FEE_CHANGED. */
   readonly quote?: SafeAddressFeeQuote;
 
@@ -75,6 +98,7 @@ export class GatewayError extends Error {
     this.traceId = traceId;
     if (extras?.retryAfter) this.retryAfter = extras.retryAfter;
     if (extras?.safeMessage) this.safeMessage = extras.safeMessage;
+    this.safeMessageSpecific = Boolean(extras?.safeMessageSpecific);
     if (extras?.quote) this.quote = extras.quote;
   }
 }
@@ -131,6 +155,7 @@ export async function errorFromResponse(
   return new GatewayError(kind, code, detail, traceId, {
     retryAfter,
     safeMessage: sanitized.message,
+    safeMessageSpecific: sanitized.specific,
     quote,
   });
 }
@@ -187,7 +212,17 @@ export function errorResponse(
   } else if (e.kind === "unavailable") {
     logServer("warn", "bff_gateway_unavailable", { trace_id: traceId });
   }
-  const message = messages[e.code] ?? messages[e.kind] ?? e.safeMessage ?? SAFE_MESSAGES[e.kind];
+  const specificCodeOverride =
+    !GENERIC_GATEWAY_ERROR_CODES.has(e.code) && messages[e.code] !== undefined
+      ? messages[e.code]
+      : undefined;
+  const message =
+    specificCodeOverride ??
+    (e.safeMessageSpecific ? e.safeMessage : undefined) ??
+    messages[e.code] ??
+    messages[e.kind] ??
+    e.safeMessage ??
+    SAFE_MESSAGES[e.kind];
   const headers: Record<string, string> = { "Cache-Control": "no-store" };
   if (e.retryAfter && (e.status === 429 || e.status === 503)) {
     headers["Retry-After"] = e.retryAfter;

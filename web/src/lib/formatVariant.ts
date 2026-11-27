@@ -109,9 +109,13 @@ export function normalizeVariantEntries(
   return entries;
 }
 
+function isDefaultSkuSentinel(value: string): boolean {
+  return /^default$/i.test(value.trim());
+}
+
 /**
  * Formats SKU `attributes` as `"Tên: giá trị · Tên: giá trị"`.
- * Falls back to `fallback` (trimmed) when `attributes` has no visible entries.
+ * Falls back to `fallback` (trimmed; maps sentinel `"Default"` to `"Mặc định"`) when `attributes` has no visible entries.
  */
 export function formatVariantAttributes(
   attributes?: Record<string, string> | null,
@@ -121,12 +125,14 @@ export function formatVariantAttributes(
   if (entries.length > 0) {
     return entries.map((e) => `${e.label}: ${e.value}`).join(" · ");
   }
-  return (fallback ?? "").trim();
+  const cleanFallback = (fallback ?? "").trim();
+  return isDefaultSkuSentinel(cleanFallback) ? "Mặc định" : cleanFallback;
 }
 
 /**
  * Single shared formatter for displaying a variant label in Cart, Checkout, Order Detail
  * (buyer / seller / admin), PDP drawers, and moderation tables.
+ * Never exposes the backend sentinel `"Default"` — maps it to `fallback` (when provided) or `"Mặc định"`.
  */
 export function formatVariantLabel(input: {
   attributes?: Record<string, string> | null;
@@ -136,8 +142,12 @@ export function formatVariantLabel(input: {
   const fromAttrs = formatVariantAttributes(input.attributes);
   if (fromAttrs) return fromAttrs;
   const cleanName = (input.skuName ?? "").trim();
-  if (cleanName) return cleanName;
-  return (input.fallback ?? "").trim();
+  if (cleanName && !isDefaultSkuSentinel(cleanName)) return cleanName;
+  if (input.fallback !== undefined) {
+    const cleanFallback = input.fallback.trim();
+    return isDefaultSkuSentinel(cleanFallback) ? "Mặc định" : cleanFallback;
+  }
+  return isDefaultSkuSentinel(cleanName) ? "Mặc định" : "";
 }
 
 /**

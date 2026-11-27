@@ -24,7 +24,7 @@ export const GET = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_ID: "Mã yêu cầu trả hàng không hợp lệ.",
+      INVALID_ID: "Mã yêu cầu trả hàng/hoàn tiền không hợp lệ.",
     },
   }
 );

@@ -21,7 +21,7 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_RETURN_ID: "Mã yêu cầu trả hàng không hợp lệ.",
+      INVALID_RETURN_ID: "Mã yêu cầu trả hàng/hoàn tiền không hợp lệ.",
     },
   }
 );

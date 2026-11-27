@@ -125,7 +125,7 @@ export function PageHeader({
                   asChild
                   className="rounded-none border-r border-border"
                 >
-                  <Link href={pager.prevHref} aria-label="Bản ghi trước">
+                  <Link href={pager.prevHref} aria-label="Mục trước">
                     <ChevronLeft className="size-4" aria-hidden="true" />
                   </Link>
                 </Button>
@@ -135,7 +135,7 @@ export function PageHeader({
                   variant="ghost"
                   size="icon-sm"
                   disabled
-                  aria-label="Không có bản ghi trước"
+                  aria-label="Không có mục trước"
                   className="rounded-none border-r border-border"
                 >
                   <ChevronLeft className="size-4" aria-hidden="true" />
@@ -143,7 +143,7 @@ export function PageHeader({
               )}
               {pager.nextHref ? (
                 <Button variant="ghost" size="icon-sm" asChild className="rounded-none">
-                  <Link href={pager.nextHref} aria-label="Bản ghi tiếp theo">
+                  <Link href={pager.nextHref} aria-label="Mục tiếp theo">
                     <ChevronRight className="size-4" aria-hidden="true" />
                   </Link>
                 </Button>
@@ -153,7 +153,7 @@ export function PageHeader({
                   variant="ghost"
                   size="icon-sm"
                   disabled
-                  aria-label="Không có bản ghi tiếp theo"
+                  aria-label="Không có mục tiếp theo"
                   className="rounded-none"
                 >
                   <ChevronRight className="size-4" aria-hidden="true" />
@@ -202,12 +202,12 @@ export function PageHeader({
                     {hasMoreDesktop ? <DropdownMenuSeparator /> : null}
                     {pager.prevHref ? (
                       <DropdownMenuItem asChild>
-                        <Link href={pager.prevHref}>Bản ghi trước</Link>
+                        <Link href={pager.prevHref}>Mục trước</Link>
                       </DropdownMenuItem>
                     ) : null}
                     {pager.nextHref ? (
                       <DropdownMenuItem asChild>
-                        <Link href={pager.nextHref}>Bản ghi tiếp theo</Link>
+                        <Link href={pager.nextHref}>Mục tiếp theo</Link>
                       </DropdownMenuItem>
                     ) : null}
                   </>

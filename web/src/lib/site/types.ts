@@ -312,7 +312,7 @@ export function createDefaultSiteConfig(brandName = "Cửa hàng của bạn"): 
         visible: true,
         props: {
           title: "Sản phẩm nổi bật",
-          subtitle: "Các mẫu bán chạy và sẵn giao ngay tại kho.",
+          subtitle: "Các mẫu bán chạy, sẵn hàng giao ngay.",
           limit: 8,
         },
       },

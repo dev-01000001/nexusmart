@@ -50,7 +50,7 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      INVALID_ARGUMENT: "Vui lòng chọn đúng phân loại sản phẩm trước khi thêm vào giỏ.",
+      INVALID_ARGUMENT: "Vui lòng chọn phân loại sản phẩm trước khi thêm vào giỏ hàng.",
       INVALID_QUANTITY: "Số lượng sản phẩm cần lớn hơn 0.",
       not_found: "Sản phẩm này không thuộc cửa hàng bạn đang xem.",
     },

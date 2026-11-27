@@ -29,7 +29,7 @@ export const GET = apiRoute(
   {
     messages: {
       not_found: "Không tìm thấy cửa hàng tương ứng.",
-      unavailable: "Chưa tải được gợi ý tìm kiếm lúc này.",
+      unavailable: "Không thể tải gợi ý tìm kiếm. Vui lòng thử lại.",
     },
   }
 );

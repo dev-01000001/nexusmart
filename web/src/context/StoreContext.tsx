@@ -201,9 +201,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
       const message =
-        err instanceof ApiError
-          ? err.message
-          : "Không thể tải giỏ hàng lúc này. Vui lòng thử lại sau.";
+        err instanceof ApiError ? err.message : "Không thể tải giỏ hàng. Vui lòng thử lại.";
       setCartError(message);
       return null;
     } finally {
@@ -305,7 +303,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async (input: AddToCartInput): Promise<CartMutationResult> => {
       const skuId = input.skuId.trim();
       if (!skuId) {
-        const message = "Sản phẩm này chưa sẵn sàng để thêm vào giỏ.";
+        const message = "Sản phẩm này hiện không thể thêm vào giỏ hàng.";
         showToast(message);
         return { ok: false, message };
       }
@@ -331,7 +329,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             : input.productName
           : "sản phẩm";
         const message = data.clamped_to_stock
-          ? `Đã thêm ${label} vào giỏ (đã điều chỉnh theo số lượng còn lại trong kho).`
+          ? `Đã thêm ${label} vào giỏ hàng (đã điều chỉnh theo tồn kho hiện có).`
           : `Đã thêm ${label} vào giỏ hàng.`;
         showToast(message);
         return {
@@ -351,7 +349,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const message =
           err instanceof ApiError
             ? err.message
-            : "Không thể thêm vào giỏ hàng lúc này. Vui lòng thử lại.";
+            : "Không thể thêm sản phẩm vào giỏ hàng. Vui lòng thử lại.";
         showToast(message);
         return { ok: false, message };
       }
@@ -383,7 +381,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           restoreFlashSaleSku(cleanSkuId);
         }
         if (data.clamped_to_stock) {
-          showToast("Số lượng đã được điều chỉnh theo tồn kho hiện tại.");
+          showToast("Đã điều chỉnh số lượng theo tồn kho hiện tại.");
         }
         return {
           ok: true,
@@ -399,7 +397,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, unauthenticated: true, message };
         }
         const message =
-          err instanceof ApiError ? err.message : "Chưa thể cập nhật số lượng lúc này.";
+          err instanceof ApiError ? err.message : "Không thể cập nhật số lượng. Vui lòng thử lại.";
         showToast(message);
         return { ok: false, message };
       }
@@ -434,7 +432,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, unauthenticated: true, message };
         }
         const message =
-          err instanceof ApiError ? err.message : "Chưa thể xóa sản phẩm khỏi giỏ hàng.";
+          err instanceof ApiError
+            ? err.message
+            : "Không thể xóa sản phẩm khỏi giỏ hàng. Vui lòng thử lại.";
         showToast(message);
         return { ok: false, message };
       }
@@ -470,7 +470,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setCartAuthenticated(false);
         }
         const message =
-          err instanceof ApiError ? err.message : "Chưa thể làm trống giỏ hàng lúc này.";
+          err instanceof ApiError ? err.message : "Không thể xóa giỏ hàng. Vui lòng thử lại.";
         showToast(message);
         return false;
       }
@@ -502,9 +502,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, unauthenticated: true, message };
         }
         const message =
-          err instanceof ApiError
-            ? err.message
-            : "Không thể lưu mã giảm giá lúc này. Vui lòng thử lại sau.";
+          err instanceof ApiError ? err.message : "Không thể lưu mã giảm giá. Vui lòng thử lại.";
         showToast(message);
         return { ok: false, message };
       }
@@ -530,7 +528,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return [{ productId, skuCode, addedAt: new Date().toISOString() }, ...prev];
       });
       showToast(
-        added ? "Đã lưu sản phẩm vào danh sách yêu thích." : "Đã bỏ khỏi danh sách yêu thích."
+        added
+          ? "Đã thêm sản phẩm vào danh sách yêu thích."
+          : "Đã xóa sản phẩm khỏi danh sách yêu thích."
       );
       return added;
     },

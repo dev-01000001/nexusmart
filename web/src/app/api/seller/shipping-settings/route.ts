@@ -98,9 +98,9 @@ export const PUT = apiRoute(
     messages: {
       INVALID_CARRIERS: "Cửa hàng cần bật ít nhất một đơn vị vận chuyển.",
       INVALID_PACKAGE_DIMENSIONS:
-        "Khối lượng mặc định (1–50.000g) và kích thước kiện (1–200cm) phải là số nguyên hợp lệ.",
+        "Khối lượng mặc định (1–50.000 g) và kích thước kiện hàng (1–200 cm) phải là số nguyên hợp lệ.",
       INVALID_FREESHIP_CONFIG:
-        "Mức đơn tối thiểu (≥ 0₫) và mức hỗ trợ miễn phí vận chuyển tối đa (> 0₫ khi bật) chưa hợp lệ.",
+        "Giá trị đơn hàng tối thiểu (≥ 0₫) và mức hỗ trợ miễn phí vận chuyển tối đa (> 0₫ khi bật) chưa hợp lệ.",
     },
   }
 );
