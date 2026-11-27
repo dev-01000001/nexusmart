@@ -43,7 +43,7 @@ export function validateCodCsvFile(file: { name: string; size: number } | null |
   error: string | null;
 } {
   if (!file) {
-    return { error: "Vui lòng chọn tệp CSV đối soát COD từ hãng vận chuyển." };
+    return { error: "Vui lòng chọn tệp CSV đối soát COD từ đơn vị vận chuyển." };
   }
   const lowerName = file.name.trim().toLowerCase();
   if (!lowerName.endsWith(".csv")) {
@@ -112,10 +112,10 @@ export function paginateCodItems<T>(
 
 const RECONCILIATION_REASON_LABELS: Record<string, string> = {
   cod_missing_local: "Không tìm thấy đơn COD trên hệ thống",
-  cod_amount_mismatch: "Lệch số tiền COD giữa sàn và file hãng",
+  cod_amount_mismatch: "Lệch số tiền COD giữa hệ thống và tệp đơn vị vận chuyển",
   cod_not_delivered: "Đơn COD chưa giao thành công",
   cod_order_cancelled: "Đơn COD đã hủy, không thể đối soát",
-  cod_carrier_mismatch: "Sai hãng vận chuyển so với đơn trên sàn",
+  cod_carrier_mismatch: "Sai đơn vị vận chuyển so với đơn trên hệ thống",
   cod_invalid_row: "Dòng CSV thiếu mã vận đơn",
   amount_mismatch: "Lệch số tiền thanh toán",
   missing_local: "Thiếu giao dịch trên hệ thống",
@@ -124,7 +124,7 @@ const RECONCILIATION_REASON_LABELS: Record<string, string> = {
 };
 
 const RECONCILIATION_NOTE_LABELS: Record<string, string> = {
-  "auto_closed:cod_file_matched": "Tự đóng: đã khớp đối soát COD từ tệp hãng",
+  "auto_closed:cod_file_matched": "Tự đóng: đã khớp đối soát COD từ tệp đơn vị vận chuyển",
   "auto_closed:cod_already_reconciled": "Tự đóng: đơn COD đã được đối soát trước đó",
   "auto_closed:webhook_confirm": "Tự đóng: đã xác nhận qua webhook thanh toán",
   "auto_closed:webhook_late_refund": "Tự đóng: đã tạo hoàn tiền cho thanh toán trễ",
@@ -137,12 +137,13 @@ const RECONCILIATION_NOTE_LABELS: Record<string, string> = {
   "cod allocation already reconciled previously":
     "Đơn COD đã được đối soát trước đó (không ghi thêm bút toán)",
   "tracking_code not found in local cod allocations":
-    "Không tìm thấy mã vận đơn trong danh sách đơn COD trên sàn",
+    "Không tìm thấy mã vận đơn trong danh sách đơn COD trên hệ thống",
   "invalid row: tracking_code is empty": "Dòng không hợp lệ: thiếu mã vận đơn",
   "cod order allocation is cancelled; cannot reconcile": "Đơn COD đã hủy, không thể đối soát",
   "cod order not yet delivered (awaiting_collection)":
     "Đơn COD chưa giao thành công (đang chờ thu hộ)",
-  "amount mismatch between local payment and provider": "Lệch số tiền giữa sàn và cổng thanh toán",
+  "amount mismatch between local payment and provider":
+    "Lệch số tiền giữa hệ thống và cổng thanh toán",
 };
 
 export function formatReconciliationReason(reason: string | undefined): string {
@@ -161,7 +162,7 @@ export function formatReconciliationNote(note: string | undefined): string {
     trimmed
   );
   if (amountMatch) {
-    return `Lệch tiền COD: trên sàn ${formatVnd(Number(amountMatch[1]))} · file hãng ${formatVnd(Number(amountMatch[2]))}`;
+    return `Lệch tiền COD: trên hệ thống ${formatVnd(Number(amountMatch[1]))} · tệp đơn vị vận chuyển ${formatVnd(Number(amountMatch[2]))}`;
   }
 
   const carrierMatch =
@@ -169,7 +170,7 @@ export function formatReconciliationNote(note: string | undefined): string {
       trimmed
     );
   if (carrierMatch) {
-    return `Sai hãng vận chuyển: trên đơn là ${formatCarrierLabel(carrierMatch[1])} · tệp tải lên là ${formatCarrierLabel(carrierMatch[2])}`;
+    return `Sai đơn vị vận chuyển: trên đơn là ${formatCarrierLabel(carrierMatch[1])} · tệp tải lên là ${formatCarrierLabel(carrierMatch[2])}`;
   }
 
   return trimmed;

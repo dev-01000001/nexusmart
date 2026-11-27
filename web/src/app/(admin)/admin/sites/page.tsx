@@ -16,7 +16,7 @@ export default async function AdminSitesPage() {
     if (err instanceof GatewayError) {
       return (
         <div className="space-y-5">
-          <PageHeader title="Site gian hàng" />
+          <PageHeader title="Website cửa hàng" />
           <ErrorState
             title="Chưa thể xác minh phiên quản trị"
             description={SAFE_MESSAGES[err.kind]}

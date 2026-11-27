@@ -25,7 +25,7 @@ export default async function AdminShopApprovalsPage() {
     if (err instanceof GatewayError) {
       return (
         <div className="space-y-5">
-          <PageHeader title="Gian hàng" />
+          <PageHeader title="Duyệt cửa hàng" />
           <ErrorState
             title="Chưa thể xác minh phiên quản trị"
             description={SAFE_MESSAGES[err.kind]}

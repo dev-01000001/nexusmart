@@ -21,7 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <UiScope className="flex min-h-svh items-center justify-center bg-background p-6 text-sm text-foreground">
           <main className="w-full max-w-md space-y-4">
             <h1 className="text-center text-xl leading-7 font-semibold tracking-tight text-foreground">
-              Quản trị NexusMart
+              Trang quản trị NexusMart
             </h1>
             <ErrorState
               title="Chưa thể xác minh phiên quản trị"

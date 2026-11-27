@@ -415,7 +415,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                   </Field>
 
                   <Field className="gap-1.5">
-                    <FieldLabel htmlFor="staff-phone">Số điện thoại (tuỳ chọn)</FieldLabel>
+                    <FieldLabel htmlFor="staff-phone">Số điện thoại (tùy chọn)</FieldLabel>
                     <Input
                       id="staff-phone"
                       type="tel"

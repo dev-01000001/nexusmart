@@ -138,7 +138,7 @@ export async function loadAdminFlashSaleItems<T extends { id: string }>(
 
   let error: string | null = null;
   if (pendingSettled.status === "rejected" && allSettled.status === "rejected") {
-    error = "Không thể tải danh sách suất đăng ký Flash sale lúc này.";
+    error = "Không thể tải danh sách suất đăng ký Flash Sale lúc này.";
   } else if (allSettled.status === "rejected") {
     error =
       "Không thể tải đầy đủ danh sách suất đã xử lý; các suất chờ duyệt vẫn hiển thị bên dưới.";
@@ -224,7 +224,7 @@ export function validateApproveFlashSaleItemInput(
     return {
       ok: false,
       code: "INVALID_ARGUMENT",
-      message: "Quyết định duyệt sản phẩm Flash sale phải là giá trị đúng/sai hợp lệ.",
+      message: "Quyết định duyệt sản phẩm Flash Sale phải là giá trị đúng/sai hợp lệ.",
     };
   }
   return {

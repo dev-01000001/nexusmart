@@ -53,7 +53,7 @@ export function CodCsvImportDialog({
     >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Nhập tệp CSV đối soát COD từ hãng vận chuyển</DialogTitle>
+          <DialogTitle>Nhập tệp CSV đối soát COD từ đơn vị vận chuyển</DialogTitle>
           <DialogDescription>
             Tải lên bảng kê thu hộ COD (.csv UTF-8, tối đa 2 MiB và 5.000 dòng) để tự động khớp vận
             đơn và phát hiện sai lệch.
@@ -63,14 +63,14 @@ export function CodCsvImportDialog({
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           <FieldGroup className="gap-4">
             <Field className="gap-1.5">
-              <FieldLabel htmlFor="cod-carrier">Hãng vận chuyển</FieldLabel>
+              <FieldLabel htmlFor="cod-carrier">Đơn vị vận chuyển</FieldLabel>
               <FilterSelect
                 id="cod-carrier"
                 value={codCarrier}
                 onValueChange={onCodCarrierChange}
                 disabled={codImporting}
                 options={carrierOptions}
-                ariaLabel="Hãng vận chuyển"
+                ariaLabel="Đơn vị vận chuyển"
               />
             </Field>
 

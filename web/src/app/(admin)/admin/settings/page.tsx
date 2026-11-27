@@ -25,7 +25,7 @@ export default async function AdminConfigPage() {
     if (err instanceof GatewayError) {
       return (
         <div className="space-y-5">
-          <PageHeader title="Cấu hình sàn" />
+          <PageHeader title="Cài đặt nền tảng" />
           <ErrorState
             title="Chưa thể xác minh phiên quản trị"
             description={SAFE_MESSAGES[err.kind]}

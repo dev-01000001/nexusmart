@@ -161,7 +161,7 @@ function AuditLogContent({
         setTotal(res.total ?? (res.items ?? []).length);
       } catch (err) {
         if (controller.signal.aborted) return;
-        setLoadError(getErrorMessage(err, "Không thể tải nhật ký kiểm toán lúc này."));
+        setLoadError(getErrorMessage(err, "Không thể tải nhật ký hoạt động lúc này."));
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -217,7 +217,7 @@ function AuditLogContent({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Nhật ký kiểm toán"
+        title="Nhật ký hoạt động"
         badges={
           <Badge variant="neutral" className="tabular-nums">
             {formatInt(total)} bản ghi
@@ -245,7 +245,7 @@ function AuditLogContent({
             </Field>
 
             <Field className="gap-1.5">
-              <FieldLabel htmlFor="audit-actor-id">Mã người thực hiện (actor_id)</FieldLabel>
+              <FieldLabel htmlFor="audit-actor-id">Mã người thực hiện</FieldLabel>
               <Input
                 id="audit-actor-id"
                 type="text"
@@ -279,13 +279,13 @@ function AuditLogContent({
             </Field>
 
             <Field className="gap-1.5">
-              <FieldLabel htmlFor="audit-target-id">Mã đối tượng (target_id)</FieldLabel>
+              <FieldLabel htmlFor="audit-target-id">Mã đối tượng</FieldLabel>
               <Input
                 id="audit-target-id"
                 type="text"
                 value={targetId}
                 onChange={(e) => setTargetId(e.target.value)}
-                placeholder="UUID gian hàng, đơn, hoàn tiền..."
+                placeholder="UUID cửa hàng, đơn hàng, hoàn tiền..."
                 className="bg-card"
               />
             </Field>
@@ -347,16 +347,16 @@ function AuditLogContent({
 
       {loadError ? (
         <ErrorState
-          title="Không thể tải nhật ký kiểm toán"
+          title="Không thể tải nhật ký hoạt động"
           description={loadError}
           onRetry={() => void fetchLogs({ targetType, actorId, targetId, fromDate, toDate, page })}
         />
       ) : loading ? (
-        <TableLoadingSkeleton rows={6} label="Đang tải nhật ký kiểm toán..." />
+        <TableLoadingSkeleton rows={6} label="Đang tải nhật ký hoạt động..." />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={FileSearch}
-          title="Không tìm thấy bản ghi kiểm toán phù hợp"
+          title="Không tìm thấy bản ghi hoạt động phù hợp"
           description="Thử thay đổi khoảng ngày, phân hệ hoặc từ khóa tìm kiếm để xem thêm bản ghi."
           action={
             <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
@@ -581,13 +581,13 @@ function AuditLogContent({
 
 export function AdminAuditLogClient(props: AdminAuditLogClientProps) {
   return (
-    <Suspense fallback={<AdminSuspenseFallback title="Nhật ký kiểm toán" />}>
+    <Suspense fallback={<AdminSuspenseFallback title="Nhật ký hoạt động" />}>
       <AdminStateGate
-        title="Nhật ký kiểm toán"
-        emptyTitle="Chưa có bản ghi kiểm toán"
+        title="Nhật ký hoạt động"
+        emptyTitle="Chưa có bản ghi hoạt động"
         emptyMessage="Các thao tác quản trị sẽ tự động ghi nhận tại đây."
-        errorTitle="Không thể tải nhật ký kiểm toán"
-        errorMessage="Kho lưu trữ kiểm toán tạm gián đoạn. Vui lòng thử lại."
+        errorTitle="Không thể tải nhật ký hoạt động"
+        errorMessage="Dịch vụ nhật ký hoạt động tạm gián đoạn. Vui lòng thử lại."
         loadingRows={6}
       >
         {({ initialQuery }) => (

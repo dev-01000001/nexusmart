@@ -83,7 +83,7 @@ type FlashTab = "slots" | "windows" | "vouchers" | "coins";
 type ItemFilter = "all" | "PENDING" | "APPROVED" | "REJECTED";
 type WindowStatusFilter = "" | "UPCOMING" | "ACTIVE" | "ENDED";
 
-const REJECT_REASON = "Giá Flash sale hoặc số suất chưa phù hợp với khung giờ này";
+const REJECT_REASON = "Giá Flash Sale hoặc số suất chưa phù hợp với khung giờ này";
 
 export interface AdminFlashSaleClientProps {
   initialFlashSales: GwAdminFlashSaleExtended[];
@@ -260,7 +260,7 @@ function FlashSaleWorkspace({
           setItemsError(
             getErrorMessage(
               itemsSettled.reason,
-              "Không thể tải danh sách suất đăng ký Flash sale lúc này."
+              "Không thể tải danh sách suất đăng ký Flash Sale lúc này."
             )
           );
         }
@@ -272,7 +272,7 @@ function FlashSaleWorkspace({
           );
         } else {
           showToast(
-            getErrorMessage(salesSettled.reason, "Không thể tải danh sách khung giờ Flash sale.")
+            getErrorMessage(salesSettled.reason, "Không thể tải danh sách khung giờ Flash Sale.")
           );
           if (itemsLoaded && itemsLoaded.items.length > 0) {
             setFlashSales((prev) => mergeFlashSaleItems(prev, itemsLoaded.items));
@@ -294,7 +294,7 @@ function FlashSaleWorkspace({
       );
       setVouchers(res.vouchers ?? []);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể tải danh sách voucher sàn."));
+      showToast(getErrorMessage(err, "Không thể tải danh sách mã giảm giá của nền tảng."));
     } finally {
       setVouchersLoading(false);
     }
@@ -318,7 +318,7 @@ function FlashSaleWorkspace({
   }, [entries, flashSales, now]);
 
   const shopLabel = useCallback(
-    (shopId: string) => shopNames[shopId] ?? `Gian hàng ${shopId.slice(0, 8)}`,
+    (shopId: string) => shopNames[shopId] ?? `Cửa hàng ${shopId.slice(0, 8)}`,
     [shopNames]
   );
 
@@ -447,7 +447,7 @@ function FlashSaleWorkspace({
       setActiveTab("windows");
       showToast(`Đã mở khung giờ "${created.name}".`);
     } catch (err) {
-      const msg = getErrorMessage(err, "Không thể tạo khung giờ Flash sale lúc này.");
+      const msg = getErrorMessage(err, "Không thể tạo khung giờ Flash Sale lúc này.");
       setSubmitError(msg);
       showToast(msg);
     } finally {
@@ -526,7 +526,7 @@ function FlashSaleWorkspace({
           : `Đã từ chối suất của ${shopLabel(item.shop_id)}.`
       );
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể cập nhật trạng thái suất Flash sale."));
+      showToast(getErrorMessage(err, "Không thể cập nhật trạng thái suất Flash Sale."));
     } finally {
       setBusyItemId(null);
       setBusyAction(null);
@@ -536,9 +536,9 @@ function FlashSaleWorkspace({
   if (loadError) {
     return (
       <div className="space-y-5">
-        <PageHeader title="Flash sale" />
+        <PageHeader title="Flash Sale" />
         <ErrorState
-          title="Không thể tải khung giờ Flash sale"
+          title="Không thể tải khung giờ Flash Sale"
           description={loadError}
           onRetry={() => router.refresh()}
         />
@@ -557,14 +557,14 @@ function FlashSaleWorkspace({
         <SaveBar
           visible={createDirty}
           saving={creating}
-          message="Khung giờ Flash sale chưa lưu"
+          message="Khung giờ Flash Sale chưa lưu"
           onDiscard={closeCreateView}
           onSave={() => void submitCreateForm()}
         />
 
         <PageHeader
-          title="Mở khung giờ Flash sale"
-          subtitle="Thiết lập thời gian (Giờ Việt Nam GMT+7) và điều kiện tham gia cho gian hàng."
+          title="Mở khung giờ Flash Sale"
+          subtitle="Thiết lập thời gian (giờ Việt Nam GMT+7) và điều kiện tham gia cho cửa hàng."
           secondaryActions={
             <Button
               type="button"
@@ -604,7 +604,7 @@ function FlashSaleWorkspace({
                   <CardHeader>
                     <CardTitle>Thông tin khung giờ</CardTitle>
                     <CardDescription>
-                      Tên và mốc thời gian hiển thị công khai trên trang Flash sale của gian hàng.
+                      Tên và mốc thời gian hiển thị công khai trên trang Flash Sale của cửa hàng.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -625,7 +625,7 @@ function FlashSaleWorkspace({
                             }
                             if (submitError) setSubmitError(null);
                           }}
-                          placeholder="VD: Flash sale trưa 12h đến 14h"
+                          placeholder="VD: Flash Sale trưa 12h đến 14h"
                           className="bg-card"
                         />
                         <FieldError>{fieldErrors.name}</FieldError>
@@ -873,7 +873,7 @@ function FlashSaleWorkspace({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Flash sale"
+        title="Flash Sale"
         subtitle="Giờ Việt Nam (GMT+7) — quản lý khung giờ, thẩm định suất đăng ký và đối chiếu khuyến mãi chỉ đọc."
         primaryAction={
           canWriteFlashSales ? (
@@ -900,7 +900,7 @@ function FlashSaleWorkspace({
           {
             label: "Suất đã duyệt",
             value: formatInt(counts.APPROVED),
-            hint: "Hiển thị trên site",
+            hint: "Hiển thị trên website",
           },
           {
             label: "Suất từ chối",
@@ -919,20 +919,20 @@ function FlashSaleWorkspace({
           <div className="max-w-full overflow-x-auto pb-0.5">
             <TabsList aria-label="Chuyển giữa suất đăng ký, khung giờ và chế độ chỉ đọc">
               <TabsTrigger value="slots">
-                <span>Suất gian hàng đăng ký</span>
+                <span>Suất cửa hàng đăng ký</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {formatInt(entries.length)}
                 </span>
               </TabsTrigger>
               <TabsTrigger value="windows">
-                <span>Khung giờ Flash sale</span>
+                <span>Khung giờ Flash Sale</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {formatInt(flashSales.length)}
                 </span>
               </TabsTrigger>
               {canReadVouchers ? (
                 <TabsTrigger value="vouchers">
-                  <span>Voucher sàn (chỉ đọc)</span>
+                  <span>Mã giảm giá nền tảng (chỉ đọc)</span>
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {formatInt(vouchers.length)}
                   </span>
@@ -996,8 +996,8 @@ function FlashSaleWorkspace({
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Tìm gian hàng, khung giờ, mã SKU..."
-                  aria-label="Tìm kiếm Flash sale và khuyến mãi"
+                  placeholder="Tìm cửa hàng, khung giờ, mã SKU..."
+                  aria-label="Tìm kiếm Flash Sale và khuyến mãi"
                   className="h-9 bg-card pl-8"
                 />
               </div>
@@ -1019,7 +1019,7 @@ function FlashSaleWorkspace({
                   <EmptyState
                     icon={Zap}
                     title="Chưa có suất đăng ký nào phù hợp bộ lọc"
-                    description="Các suất SKU do gian hàng đăng ký tham gia Flash sale sẽ xuất hiện tại đây."
+                    description="Các suất SKU do cửa hàng đăng ký tham gia Flash Sale sẽ xuất hiện tại đây."
                     className="shadow-none"
                   />
                 </div>
@@ -1030,9 +1030,9 @@ function FlashSaleWorkspace({
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Gian hàng &amp; SKU</TableHead>
+                        <TableHead>Cửa hàng &amp; SKU</TableHead>
                         <TableHead>Khung giờ</TableHead>
-                        <TableHead className="text-right">Giá Flash sale</TableHead>
+                        <TableHead className="text-right">Giá Flash Sale</TableHead>
                         <TableHead className="text-right">Suất còn / tổng</TableHead>
                         <TableHead>Trạng thái</TableHead>
                         <TableHead className="text-right">Thao tác</TableHead>
@@ -1161,7 +1161,7 @@ function FlashSaleWorkspace({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Tìm tên khung giờ..."
-                  aria-label="Tìm kiếm Flash sale và khuyến mãi"
+                  aria-label="Tìm kiếm Flash Sale và khuyến mãi"
                   className="h-9 bg-card pl-8"
                 />
               </div>
@@ -1189,7 +1189,7 @@ function FlashSaleWorkspace({
                 <EmptyState
                   icon={Zap}
                   title="Chưa có khung giờ nào"
-                  description="Mở khung giờ Flash sale mới để các gian hàng đăng ký sản phẩm ưu đãi."
+                  description="Mở khung giờ Flash Sale mới để các cửa hàng đăng ký sản phẩm ưu đãi."
                   action={
                     canWriteFlashSales ? (
                       <Button type="button" size="sm" onClick={openCreateView}>
@@ -1210,7 +1210,7 @@ function FlashSaleWorkspace({
                         <TableHead>Khung giờ &amp; điều kiện</TableHead>
                         <TableHead>Thời gian</TableHead>
                         <TableHead>Trạng thái</TableHead>
-                        <TableHead className="text-right">SKU / Đã duyệt</TableHead>
+                        <TableHead className="text-right">SKU / đã duyệt</TableHead>
                         <TableHead className="text-right">Thao tác</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1328,7 +1328,8 @@ function FlashSaleWorkspace({
             <Alert>
               <Info className="size-4" aria-hidden="true" />
               <AlertDescription>
-                Voucher toàn sàn và Freeship đang ở chế độ chỉ đọc để đối chiếu lịch sử khuyến mãi.
+                Mã giảm giá toàn nền tảng và Miễn phí vận chuyển đang ở chế độ chỉ đọc để đối chiếu
+                lịch sử khuyến mãi.
               </AlertDescription>
             </Alert>
 
@@ -1356,13 +1357,13 @@ function FlashSaleWorkspace({
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Tìm mã voucher, tên chương trình..."
-                    aria-label="Tìm kiếm Flash sale và khuyến mãi"
+                    placeholder="Tìm mã giảm giá, tên chương trình..."
+                    aria-label="Tìm kiếm Flash Sale và khuyến mãi"
                     className="h-9 bg-card pl-8"
                   />
                 </div>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {formatInt(visibleVouchers.length)} voucher
+                  {formatInt(visibleVouchers.length)} mã giảm giá
                 </span>
               </div>
 
@@ -1370,7 +1371,7 @@ function FlashSaleWorkspace({
                 <div className="p-4">
                   <EmptyState
                     icon={Ticket}
-                    title="Chưa có mã voucher sàn nào"
+                    title="Chưa có mã giảm giá nào của nền tảng"
                     className="shadow-none"
                   />
                 </div>
@@ -1380,7 +1381,7 @@ function FlashSaleWorkspace({
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Mã &amp; tên voucher</TableHead>
+                          <TableHead>Mã &amp; tên chương trình</TableHead>
                           <TableHead>Phạm vi</TableHead>
                           <TableHead>Ưu đãi</TableHead>
                           <TableHead className="text-right">Đã dùng / tổng</TableHead>
@@ -1471,8 +1472,8 @@ function FlashSaleWorkspace({
                 <Info className="size-4" aria-hidden="true" />
                 <AlertDescription>
                   Chức năng cộng Xu thành viên thủ công từ trang quản trị đã tạm khóa theo chính
-                  sách vận hành hiện tại. Lịch sử biến động Xu được ghi nhận trong nhật ký kiểm
-                  toán.
+                  sách vận hành hiện tại. Lịch sử biến động Xu được ghi nhận trong nhật ký hoạt
+                  động.
                 </AlertDescription>
               </Alert>
             </CardContent>
@@ -1497,8 +1498,8 @@ function FlashSaleWorkspace({
 
               <div className="space-y-4 px-4 pb-6">
                 <DetailGrid>
-                  <DetailItem label="Gian hàng">{shopLabel(sheetSlotData.item.shop_id)}</DetailItem>
-                  <DetailItem label="Giá Flash sale" numeric>
+                  <DetailItem label="Cửa hàng">{shopLabel(sheetSlotData.item.shop_id)}</DetailItem>
+                  <DetailItem label="Giá Flash Sale" numeric>
                     {formatVnd(sheetSlotData.item.flash_price_vnd)}
                     {sheetSlotData.item.original_price_vnd
                       ? ` (gốc ${formatVnd(sheetSlotData.item.original_price_vnd)})`
@@ -1627,7 +1628,7 @@ function FlashSaleWorkspace({
 
                 {(sheetWindowData.items ?? []).length === 0 ? (
                   <p className="rounded-lg border border-border bg-muted/35 p-4 text-center text-[13px] text-muted-foreground">
-                    Chưa có gian hàng đăng ký SKU cho khung giờ này.
+                    Chưa có cửa hàng đăng ký SKU cho khung giờ này.
                   </p>
                 ) : (
                   <ul className="space-y-2.5">
@@ -1664,7 +1665,7 @@ function FlashSaleWorkspace({
 
       <ConfirmActionDialog
         open={Boolean(confirmEndWindow)}
-        title="Kết thúc sớm khung giờ Flash sale"
+        title="Kết thúc sớm khung giờ Flash Sale"
         description={
           confirmEndWindow
             ? `Khung giờ "${confirmEndWindow.name}" sẽ dừng ngay lập tức và giải phóng các suất còn lại. Bạn có chắc muốn tiếp tục?`
@@ -1685,10 +1686,10 @@ function FlashSaleWorkspace({
 function AdminFlashSaleRoute(props: AdminFlashSaleClientProps) {
   return (
     <AdminStateGate
-      title="Flash sale"
-      emptyTitle="Chưa có khung giờ Flash sale"
-      emptyMessage="Mở khung giờ đầu tiên để gian hàng đăng ký SKU."
-      errorTitle="Không thể tải khung giờ Flash sale"
+      title="Flash Sale"
+      emptyTitle="Chưa có khung giờ Flash Sale"
+      emptyMessage="Mở khung giờ đầu tiên để cửa hàng đăng ký SKU."
+      errorTitle="Không thể tải khung giờ Flash Sale"
       errorMessage="Dịch vụ khuyến mãi tạm gián đoạn. Vui lòng thử lại."
       loadingRows={5}
     >
@@ -1699,7 +1700,7 @@ function AdminFlashSaleRoute(props: AdminFlashSaleClientProps) {
 
 export default function AdminFlashSaleClient(props: AdminFlashSaleClientProps) {
   return (
-    <Suspense fallback={<AdminSuspenseFallback title="Flash sale" />}>
+    <Suspense fallback={<AdminSuspenseFallback title="Flash Sale" />}>
       <AdminFlashSaleRoute {...props} />
     </Suspense>
   );

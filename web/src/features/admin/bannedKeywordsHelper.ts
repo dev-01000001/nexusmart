@@ -30,7 +30,7 @@ export function validateRescanBannedKeywordsInput(
       return {
         ok: false,
         code: "INVALID_KEYWORD_IDS",
-        message: "Danh sách mã từ khoá cấm không hợp lệ.",
+        message: "Danh sách mã từ khóa cấm không hợp lệ.",
       };
     }
     for (const item of rec.keyword_ids) {
@@ -38,7 +38,7 @@ export function validateRescanBannedKeywordsInput(
         return {
           ok: false,
           code: "INVALID_KEYWORD_IDS",
-          message: "Danh sách mã từ khoá cấm không hợp lệ.",
+          message: "Danh sách mã từ khóa cấm không hợp lệ.",
         };
       }
       keywordIds.push(item.trim());

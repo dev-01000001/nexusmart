@@ -63,7 +63,7 @@ export function getReturnDecisionLabelVi(decision: string): string {
     case "RETURN_AND_REFUND":
       return "Trả hàng và hoàn tiền";
     case "REQUEST_EVIDENCE":
-      return "Yêu cầu người mua bổ sung bằng chứng";
+      return "Yêu cầu khách hàng bổ sung bằng chứng";
     case "REJECT":
       return "Từ chối khiếu nại";
     default:
@@ -74,11 +74,11 @@ export function getReturnDecisionLabelVi(decision: string): string {
 export function getReturnFeeBearerLabelVi(bearer: string | null | undefined): string {
   switch ((bearer ?? "").trim().toUpperCase()) {
     case "SELLER":
-      return "Gian hàng chịu phí";
+      return "Cửa hàng chịu phí";
     case "BUYER":
-      return "Người mua chịu phí";
+      return "Khách hàng chịu phí";
     case "PLATFORM":
-      return "Sàn hỗ trợ phí";
+      return "Nền tảng hỗ trợ phí";
     default:
       return "Chưa ấn định";
   }
@@ -103,7 +103,7 @@ export function validateReturnResolveInput(
     return {
       ok: false,
       code: "GOODS_ALREADY_RECEIVED",
-      message: "Gian hàng đã nhận hàng trả; vui lòng chọn hoàn tiền trực tiếp hoặc từ chối.",
+      message: "Cửa hàng đã nhận hàng trả; vui lòng chọn hoàn tiền trực tiếp hoặc từ chối.",
     };
   }
 
@@ -123,7 +123,7 @@ export function validateReturnResolveInput(
       code: "NOTE_REQUIRED",
       message:
         decision === "REQUEST_EVIDENCE"
-          ? "Vui lòng ghi rõ loại bằng chứng cần người mua bổ sung (tối thiểu 4 ký tự)."
+          ? "Vui lòng ghi rõ loại bằng chứng cần khách hàng bổ sung (tối thiểu 4 ký tự)."
           : "Vui lòng nhập lý do từ chối khiếu nại (tối thiểu 4 ký tự).",
     };
   }

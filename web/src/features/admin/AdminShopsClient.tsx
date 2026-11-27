@@ -185,7 +185,7 @@ function ShopApprovalContent({
       setBankPendingShops(bankRes.items ?? []);
       setBankPendingTotal(bankRes.total ?? (bankRes.items ?? []).length);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể tải lại danh sách gian hàng."));
+      showToast(getErrorMessage(err, "Không thể tải lại danh sách cửa hàng."));
     } finally {
       setRefreshing(false);
     }
@@ -217,7 +217,7 @@ function ShopApprovalContent({
             [cleanId]: {
               loading: false,
               user: null,
-              error: "Chưa tra cứu được họ tên chủ gian hàng để đối chiếu.",
+              error: "Chưa tra cứu được họ tên chủ cửa hàng để đối chiếu.",
             },
           }));
         }
@@ -228,7 +228,7 @@ function ShopApprovalContent({
           [cleanId]: {
             loading: false,
             user: null,
-            error: getErrorMessage(err, "Không thể tải họ tên chủ gian hàng lúc này."),
+            error: getErrorMessage(err, "Không thể tải họ tên chủ cửa hàng lúc này."),
           },
         }));
       }
@@ -266,7 +266,7 @@ function ShopApprovalContent({
         [shopId]: {
           loading: false,
           account: null,
-          error: getErrorMessage(err, "Chưa thể tải thông tin ngân hàng gian hàng."),
+          error: getErrorMessage(err, "Chưa thể tải thông tin ngân hàng cửa hàng."),
         },
       }));
     }
@@ -430,9 +430,9 @@ function ShopApprovalContent({
   if (loadError) {
     return (
       <div className="space-y-5">
-        <PageHeader title="Duyệt gian hàng" />
+        <PageHeader title="Duyệt cửa hàng" />
         <ErrorState
-          title="Không thể tải hồ sơ gian hàng"
+          title="Không thể tải hồ sơ cửa hàng"
           description={loadError}
           onRetry={() => router.refresh()}
         />
@@ -529,7 +529,7 @@ function ShopApprovalContent({
       setReasonDrafts((prev) => ({ ...prev, [shop.id]: "" }));
       const msg =
         decision === "APPROVE"
-          ? `Đã phê duyệt gian hàng "${shop.name}".`
+          ? `Đã phê duyệt cửa hàng "${shop.name}".`
           : decision === "REQUEST_INFO"
             ? `Đã yêu cầu bổ sung hồ sơ cho "${shop.name}".`
             : `Đã từ chối hồ sơ "${shop.name}".`;
@@ -537,7 +537,7 @@ function ShopApprovalContent({
       router.refresh();
     } catch (err) {
       setConfirmShopDecision(null);
-      showToast(getErrorMessage(err, "Không thể cập nhật thẩm định gian hàng."));
+      showToast(getErrorMessage(err, "Không thể cập nhật thẩm định cửa hàng."));
     } finally {
       setSubmittingByShopId((prev) => {
         const next = { ...prev };
@@ -551,7 +551,7 @@ function ShopApprovalContent({
     if (!canRequestSuspend || suspendBusyByShopId[shop.id]) return;
     const reason = (suspendReasonDrafts[shop.id] ?? "").trim();
     if (reason.length < 4) {
-      showToast("Vui lòng nhập lý do đề xuất khóa gian hàng (tối thiểu 4 ký tự).");
+      showToast("Vui lòng nhập lý do đề xuất khóa cửa hàng (tối thiểu 4 ký tự).");
       return;
     }
     setConfirmSuspendShop(shop);
@@ -572,9 +572,7 @@ function ShopApprovalContent({
       });
       setSuspendReasonDrafts((prev) => ({ ...prev, [shop.id]: "" }));
       setConfirmSuspendShop(null);
-      showToast(
-        `Đã gửi yêu cầu tạm khóa gian hàng "${shop.name}" sang hàng đợi Phê duyệt 2 người.`
-      );
+      showToast(`Đã gửi yêu cầu tạm khóa cửa hàng "${shop.name}" sang hàng đợi Phê duyệt 2 người.`);
       await loadShops();
       router.refresh();
     } catch (err) {
@@ -583,9 +581,9 @@ function ShopApprovalContent({
         (err.status === 409 || err.code === "ALREADY_EXISTS") &&
         (!err.message || err.message === "Thông tin đã tồn tại trong hệ thống.")
       ) {
-        showToast("Gian hàng này đã có yêu cầu khóa đang chờ duyệt.");
+        showToast("Cửa hàng này đã có yêu cầu khóa đang chờ duyệt.");
       } else {
-        showToast(getErrorMessage(err, "Không thể tạo yêu cầu khóa gian hàng lúc này."));
+        showToast(getErrorMessage(err, "Không thể tạo yêu cầu khóa cửa hàng lúc này."));
       }
       setConfirmSuspendShop(null);
     } finally {
@@ -601,7 +599,7 @@ function ShopApprovalContent({
     if (!canUnsuspend || suspendBusyByShopId[shop.id]) return;
     const reason = (suspendReasonDrafts[shop.id] ?? "").trim();
     if (reason.length < 4) {
-      showToast("Vui lòng nhập lý do mở khóa gian hàng (tối thiểu 4 ký tự).");
+      showToast("Vui lòng nhập lý do mở khóa cửa hàng (tối thiểu 4 ký tự).");
       return;
     }
     setConfirmUnsuspendShop(shop);
@@ -630,11 +628,11 @@ function ShopApprovalContent({
       }
       setSuspendReasonDrafts((prev) => ({ ...prev, [shop.id]: "" }));
       setConfirmUnsuspendShop(null);
-      showToast(`Đã mở khóa gian hàng "${shop.name}".`);
+      showToast(`Đã mở khóa cửa hàng "${shop.name}".`);
       router.refresh();
     } catch (err) {
       setConfirmUnsuspendShop(null);
-      showToast(getErrorMessage(err, "Không thể mở khóa gian hàng lúc này."));
+      showToast(getErrorMessage(err, "Không thể mở khóa cửa hàng lúc này."));
     } finally {
       setSuspendBusyByShopId((prev) => {
         const next = { ...prev };
@@ -753,9 +751,9 @@ function ShopApprovalContent({
       bankAcc?.status === "VERIFIED"
         ? "Đã xác minh"
         : bankAcc?.status === "PENDING_ADMIN_REVIEW"
-          ? "Chờ sàn duyệt"
+          ? "Chờ nền tảng duyệt"
           : bankAcc?.status === "PENDING_OTP"
-            ? "Chờ shop nhập OTP"
+            ? "Chờ cửa hàng nhập OTP"
             : bankAcc?.status === "REJECTED"
               ? "Bị từ chối"
               : (bankAcc?.status ?? "");
@@ -771,7 +769,7 @@ function ShopApprovalContent({
         <AdminDetailGrid>
           <AdminDetailField label="Chủ sở hữu">
             {ownerState?.loading
-              ? "Đang tải họ tên chủ gian hàng..."
+              ? "Đang tải họ tên chủ cửa hàng..."
               : displayedOwnerName
                 ? `${displayedOwnerName}${ownerUser?.email ? ` (${ownerUser.email})` : ""}`
                 : shop.owner_user_id || EMPTY_DASH}
@@ -779,10 +777,10 @@ function ShopApprovalContent({
           <AdminDetailField label="Số điện thoại liên hệ" mono>
             {shop.contact_phone || EMPTY_DASH}
           </AdminDetailField>
-          <AdminDetailField label="Giấy phép kinh doanh / Hồ sơ">
+          <AdminDetailField label="Giấy phép kinh doanh / hồ sơ">
             {shop.business_license_doc || EMPTY_DASH}
           </AdminDetailField>
-          <AdminDetailField label="Mã gian hàng" mono>
+          <AdminDetailField label="Mã cửa hàng" mono>
             {shop.id}
           </AdminDetailField>
           <AdminDetailField label="Thời điểm đăng ký" mono>
@@ -791,7 +789,7 @@ function ShopApprovalContent({
           <AdminDetailField label="Cập nhật gần nhất" mono>
             {shop.updated_at ? formatDateTimeVi(shop.updated_at) : EMPTY_DASH}
           </AdminDetailField>
-          <AdminDetailField label="Mô tả gian hàng" wide>
+          <AdminDetailField label="Mô tả cửa hàng" wide>
             {shop.description || EMPTY_DASH}
           </AdminDetailField>
           {shop.rejection_reason && (
@@ -800,7 +798,7 @@ function ShopApprovalContent({
             </AdminDetailField>
           )}
           {shop.suspended_reason && (
-            <AdminDetailField label="Lý do tạm ngưng gian hàng" wide>
+            <AdminDetailField label="Lý do tạm ngưng cửa hàng" wide>
               <span className="font-medium text-destructive">
                 {shop.suspended_reason}
                 {shop.suspended_at ? ` · Từ ${formatDateTimeVi(shop.suspended_at)}` : ""}
@@ -824,7 +822,7 @@ function ShopApprovalContent({
                   setReasonDrafts((prev) => ({ ...prev, [shop.id]: e.target.value }));
                   if (showReasonError) setReasonErrorId(null);
                 }}
-                placeholder="Bắt buộc nhập lý do khi Từ chối hoặc Yêu cầu bổ sung..."
+                placeholder="Bắt buộc nhập lý do khi từ chối hoặc yêu cầu bổ sung..."
               />
               {showReasonError && (
                 <FieldError>
@@ -842,8 +840,8 @@ function ShopApprovalContent({
                   className={ownerState?.loading ? "text-muted-foreground" : "text-destructive"}
                 >
                   {ownerState?.loading
-                    ? "Đang tải họ tên chủ gian hàng để đối chiếu..."
-                    : `${ownerState?.error ?? "Chưa có họ tên chủ gian hàng để đối chiếu."} Chưa thể phê duyệt cho tới khi tên chủ hiển thị.`}
+                    ? "Đang tải họ tên chủ cửa hàng để đối chiếu..."
+                    : `${ownerState?.error ?? "Chưa có họ tên chủ cửa hàng để đối chiếu."} Chưa thể phê duyệt cho tới khi tên chủ hiển thị.`}
                 </span>
                 {shop.owner_user_id && canReadUsers && (
                   <Button
@@ -895,7 +893,7 @@ function ShopApprovalContent({
           <div className="space-y-3 rounded-lg border border-border bg-card p-4">
             <Field>
               <FieldLabel htmlFor={`drawer-suspend-note-${shop.id}`}>
-                Đề xuất tạm khóa gian hàng (duyệt 2 người)
+                Đề xuất tạm khóa cửa hàng (duyệt 2 người)
               </FieldLabel>
               <Input
                 id={`drawer-suspend-note-${shop.id}`}
@@ -915,7 +913,7 @@ function ShopApprovalContent({
                 disabled={Boolean(suspendBusyByShopId[shop.id])}
                 onClick={() => handleRequestSuspendClick(shop)}
               >
-                {suspendBusyByShopId[shop.id] ? "Đang gửi..." : "Yêu cầu khóa gian hàng"}
+                {suspendBusyByShopId[shop.id] ? "Đang gửi..." : "Yêu cầu khóa cửa hàng"}
               </Button>
             </div>
           </div>
@@ -925,9 +923,7 @@ function ShopApprovalContent({
         {shop.status.toUpperCase() === "SUSPENDED" && canUnsuspend && (
           <div className="space-y-3 rounded-lg border border-border bg-card p-4">
             <Field>
-              <FieldLabel htmlFor={`drawer-unsuspend-note-${shop.id}`}>
-                Mở khóa gian hàng
-              </FieldLabel>
+              <FieldLabel htmlFor={`drawer-unsuspend-note-${shop.id}`}>Mở khóa cửa hàng</FieldLabel>
               <Input
                 id={`drawer-unsuspend-note-${shop.id}`}
                 type="text"
@@ -935,7 +931,7 @@ function ShopApprovalContent({
                 onChange={(e) =>
                   setSuspendReasonDrafts((prev) => ({ ...prev, [shop.id]: e.target.value }))
                 }
-                placeholder="Nhập lý do mở khóa gian hàng..."
+                placeholder="Nhập lý do mở khóa cửa hàng..."
               />
             </Field>
             <div className="flex flex-wrap items-center gap-2">
@@ -945,7 +941,7 @@ function ShopApprovalContent({
                 disabled={Boolean(suspendBusyByShopId[shop.id])}
                 onClick={() => handleRequestUnsuspendClick(shop)}
               >
-                {suspendBusyByShopId[shop.id] ? "Đang xử lý..." : "Mở khóa gian hàng"}
+                {suspendBusyByShopId[shop.id] ? "Đang xử lý..." : "Mở khóa cửa hàng"}
               </Button>
             </div>
           </div>
@@ -1003,7 +999,10 @@ function ShopApprovalContent({
                     </AdminDetailField>
                     <AdminDetailField label="Chủ tài khoản" wide>
                       {bankAcc.account_holder_name} (
-                      {bankAcc.holder_name_matched ? "Khớp tên chủ shop" : "Khác tên chủ shop"})
+                      {bankAcc.holder_name_matched
+                        ? "Khớp tên chủ cửa hàng"
+                        : "Khác tên chủ cửa hàng"}
+                      )
                     </AdminDetailField>
                     {bankAcc.payout_locked_until && (
                       <AdminDetailField label="Khóa giải ngân an toàn đến" mono wide>
@@ -1106,14 +1105,14 @@ function ShopApprovalContent({
     sortBy === "newest"
       ? "Mới đăng ký gần nhất"
       : sortBy === "name"
-        ? "Tên gian hàng (A đến Z)"
+        ? "Tên cửa hàng (A đến Z)"
         : "Ưu tiên chờ duyệt";
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Duyệt gian hàng"
-        subtitle="Thẩm định hồ sơ mở gian hàng, tài khoản ngân hàng và yêu cầu tạm khóa 2 người."
+        title="Duyệt cửa hàng"
+        subtitle="Thẩm định hồ sơ mở cửa hàng, tài khoản ngân hàng và yêu cầu tạm khóa 2 người."
         primaryAction={
           <Button
             type="button"
@@ -1131,7 +1130,7 @@ function ShopApprovalContent({
       <MetricStrip
         className="md:grid-flow-row md:grid-cols-2 md:divide-x-0 lg:grid-flow-col lg:auto-cols-fr lg:divide-x"
         items={[
-          { label: "Tổng gian hàng", value: formatInt(counts.all) },
+          { label: "Tổng cửa hàng", value: formatInt(counts.all) },
           {
             label: "Chờ duyệt hồ sơ",
             value: (
@@ -1163,7 +1162,7 @@ function ShopApprovalContent({
           <div className="flex items-center gap-3">
             <AdminKbdHint label="chuyển hồ sơ" />
             <span className="text-xs text-muted-foreground tabular-nums">
-              {formatInt(filtered.length)} gian hàng
+              {formatInt(filtered.length)} cửa hàng
             </span>
           </div>
         }
@@ -1173,7 +1172,7 @@ function ShopApprovalContent({
               page={safePage}
               totalPages={totalPages}
               totalItems={filtered.length}
-              itemLabel="gian hàng"
+              itemLabel="cửa hàng"
               onPageChange={setPage}
             />
           ) : undefined
@@ -1192,8 +1191,8 @@ function ShopApprovalContent({
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm tên gian hàng, SĐT, mã hồ sơ..."
-              aria-label="Tìm kiếm hồ sơ gian hàng"
+              placeholder="Tìm tên cửa hàng, SĐT, mã hồ sơ..."
+              aria-label="Tìm kiếm hồ sơ cửa hàng"
               className="h-9 bg-card pl-8"
             />
           </div>
@@ -1205,13 +1204,13 @@ function ShopApprovalContent({
               setPage(1);
             }}
           >
-            <SelectTrigger className="w-full bg-card sm:w-52" aria-label="Sắp xếp hồ sơ gian hàng">
+            <SelectTrigger className="w-full bg-card sm:w-52" aria-label="Sắp xếp hồ sơ cửa hàng">
               <SelectValue>{sortByLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="pending_first">Ưu tiên chờ duyệt</SelectItem>
               <SelectItem value="newest">Mới đăng ký gần nhất</SelectItem>
-              <SelectItem value="name">Tên gian hàng (A đến Z)</SelectItem>
+              <SelectItem value="name">Tên cửa hàng (A đến Z)</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -1220,7 +1219,7 @@ function ShopApprovalContent({
           <div className="p-4">
             <EmptyState
               icon={Store}
-              title="Không tìm thấy hồ sơ gian hàng phù hợp"
+              title="Không tìm thấy hồ sơ cửa hàng phù hợp"
               description="Thử đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
               className="shadow-none"
             />
@@ -1228,11 +1227,13 @@ function ShopApprovalContent({
         ) : (
           <>
             <div className="hidden md:block">
-              <Table aria-label="Danh sách hồ sơ gian hàng">
+              <Table aria-label="Danh sách hồ sơ cửa hàng">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Gian hàng</TableHead>
-                    <TableHead className="hidden lg:table-cell">Liên hệ &amp; GPKD</TableHead>
+                    <TableHead>Cửa hàng</TableHead>
+                    <TableHead className="hidden lg:table-cell">
+                      Liên hệ &amp; giấy phép kinh doanh
+                    </TableHead>
                     <TableHead>Trạng thái</TableHead>
                     <TableHead className="hidden lg:table-cell">Đăng ký</TableHead>
                     <TableHead className="text-right">Thao tác</TableHead>
@@ -1261,7 +1262,7 @@ function ShopApprovalContent({
                             {shop.contact_phone || EMPTY_DASH}
                           </div>
                           <div className="truncate text-xs text-muted-foreground">
-                            {shop.business_license_doc || "Chưa đính kèm GPKD"}
+                            {shop.business_license_doc || "Chưa đính kèm giấy phép kinh doanh"}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -1325,7 +1326,9 @@ function ShopApprovalContent({
                           </>
                         )}
                         <span>·</span>
-                        <span>{shop.business_license_doc || "Chưa đính kèm GPKD"}</span>
+                        <span>
+                          {shop.business_license_doc || "Chưa đính kèm giấy phép kinh doanh"}
+                        </span>
                       </>
                     }
                     onClick={() => openShopSheet(shop)}
@@ -1396,14 +1399,14 @@ function ShopApprovalContent({
         open={Boolean(confirmShopDecision)}
         title={
           confirmShopDecision?.decision === "APPROVE"
-            ? "Xác nhận phê duyệt gian hàng"
-            : "Xác nhận từ chối hồ sơ gian hàng"
+            ? "Xác nhận phê duyệt cửa hàng"
+            : "Xác nhận từ chối hồ sơ cửa hàng"
         }
         description={
           confirmShopDecision?.decision === "APPROVE"
-            ? `Phê duyệt gian hàng "${confirmShopDecision.shop.name}"${activeShopOwnerName ? ` (chủ sở hữu: ${activeShopOwnerName})` : ""}? Gian hàng sẽ chuyển sang trạng thái Đang hoạt động.`
+            ? `Phê duyệt cửa hàng "${confirmShopDecision.shop.name}"${activeShopOwnerName ? ` (chủ sở hữu: ${activeShopOwnerName})` : ""}? Cửa hàng sẽ chuyển sang trạng thái Đang hoạt động.`
             : confirmShopDecision
-              ? `Từ chối hồ sơ gian hàng "${confirmShopDecision.shop.name}"? Lý do từ chối sẽ được gửi tới người bán.`
+              ? `Từ chối hồ sơ cửa hàng "${confirmShopDecision.shop.name}"? Lý do từ chối sẽ được gửi tới người bán.`
               : ""
         }
         confirmLabel={
@@ -1436,8 +1439,8 @@ function ShopApprovalContent({
         description={
           confirmBankDecision
             ? confirmBankDecision.decision === "APPROVE"
-              ? `Phê duyệt tài khoản ${confirmBankDecision.bankAccount.bank_code} (${confirmBankDecision.bankAccount.account_number_masked}) cho gian hàng "${confirmBankDecision.shop.name}"?`
-              : `Từ chối tài khoản ngân hàng của gian hàng "${confirmBankDecision.shop.name}"?`
+              ? `Phê duyệt tài khoản ${confirmBankDecision.bankAccount.bank_code} (${confirmBankDecision.bankAccount.account_number_masked}) cho cửa hàng "${confirmBankDecision.shop.name}"?`
+              : `Từ chối tài khoản ngân hàng của cửa hàng "${confirmBankDecision.shop.name}"?`
             : ""
         }
         confirmLabel={
@@ -1460,10 +1463,10 @@ function ShopApprovalContent({
       {/* AlertDialog: Confirm 2-person suspend request */}
       <AdminConfirmActionDialog
         open={Boolean(confirmSuspendShop)}
-        title="Xác nhận đề xuất tạm khóa gian hàng"
+        title="Xác nhận đề xuất tạm khóa cửa hàng"
         description={
           confirmSuspendShop
-            ? `Gửi yêu cầu tạm khóa gian hàng "${confirmSuspendShop.name}" sang hàng đợi Phê duyệt 2 người?`
+            ? `Gửi yêu cầu tạm khóa cửa hàng "${confirmSuspendShop.name}" sang hàng đợi Phê duyệt 2 người?`
             : ""
         }
         confirmLabel="Gửi yêu cầu khóa"
@@ -1484,10 +1487,10 @@ function ShopApprovalContent({
       {/* AlertDialog: Confirm unsuspend */}
       <AdminConfirmActionDialog
         open={Boolean(confirmUnsuspendShop)}
-        title="Xác nhận mở khóa gian hàng"
+        title="Xác nhận mở khóa cửa hàng"
         description={
           confirmUnsuspendShop
-            ? `Mở khóa hoạt động trở lại cho gian hàng "${confirmUnsuspendShop.name}"?`
+            ? `Mở khóa hoạt động trở lại cho cửa hàng "${confirmUnsuspendShop.name}"?`
             : ""
         }
         confirmLabel="Xác nhận mở khóa"
@@ -1504,13 +1507,13 @@ function ShopApprovalContent({
 
 export function AdminShopsClient(props: AdminShopsClientProps) {
   return (
-    <Suspense fallback={<AdminSuspenseFallback title="Duyệt gian hàng" />}>
+    <Suspense fallback={<AdminSuspenseFallback title="Duyệt cửa hàng" />}>
       <AdminStateGate
-        title="Duyệt gian hàng"
-        emptyTitle="Hàng đợi duyệt gian hàng đang trống"
-        emptyMessage="Tất cả hồ sơ đăng ký mở gian hàng đã được xử lý."
-        errorTitle="Không thể tải hồ sơ gian hàng"
-        errorMessage="Không thể kết nối tới dịch vụ gian hàng. Vui lòng thử lại."
+        title="Duyệt cửa hàng"
+        emptyTitle="Hàng đợi duyệt cửa hàng đang trống"
+        emptyMessage="Tất cả hồ sơ đăng ký mở cửa hàng đã được xử lý."
+        errorTitle="Không thể tải hồ sơ cửa hàng"
+        errorMessage="Không thể kết nối tới dịch vụ cửa hàng. Vui lòng thử lại."
         loadingRows={5}
       >
         {({ initialQuery, initialSelected }) => (

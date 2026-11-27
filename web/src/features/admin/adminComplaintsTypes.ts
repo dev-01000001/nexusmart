@@ -235,9 +235,9 @@ export function normalizeComplaint(rawInput: unknown): AdminComplaint {
     order_id: orderId,
     order_code: orderCode,
     buyer_id: buyerId,
-    buyer_name: asString(raw.buyer_name) || (buyerId ? `Người mua ${buyerId.slice(0, 8)}` : ""),
+    buyer_name: asString(raw.buyer_name) || (buyerId ? `Khách hàng ${buyerId.slice(0, 8)}` : ""),
     shop_id: shopId,
-    shop_name: asString(raw.shop_name) || (shopId ? `Gian hàng ${shopId.slice(0, 8)}` : ""),
+    shop_name: asString(raw.shop_name) || (shopId ? `Cửa hàng ${shopId.slice(0, 8)}` : ""),
     status,
     dispute_amount_vnd: disputeAmount,
     buyer_reason: asString(raw.reason),
@@ -288,7 +288,7 @@ export function getComplaintStatusMeta(status: string): { label: string; tone: P
 export function getComplaintResolutionLabelVi(resolution: string): string {
   switch (resolution.trim().toUpperCase()) {
     case "REFUND":
-      return "Hoàn tiền cho người mua";
+      return "Hoàn tiền cho khách hàng";
     case "REPLACE":
       return "Đổi sản phẩm thay thế";
     case "DISMISS":
@@ -316,7 +316,7 @@ export function validateComplaintResolution(
     return {
       ok: false,
       code: "NOTE_TOO_SHORT",
-      message: "Ghi chú phân xử cần tối thiểu 5 ký tự để lưu vết kiểm toán.",
+      message: "Ghi chú phân xử cần tối thiểu 5 ký tự để lưu nhật ký hoạt động.",
     };
   }
   if (note.length > 2000) {
@@ -438,7 +438,7 @@ export function validateAdminVoucherInput(
     return {
       ok: false,
       code: "INVALID_VOUCHER_CODE",
-      message: "Mã voucher cần từ 3 đến 32 ký tự gồm chữ in hoa, số, gạch ngang hoặc gạch dưới.",
+      message: "Mã giảm giá cần từ 3 đến 32 ký tự gồm chữ in hoa, số, gạch ngang hoặc gạch dưới.",
     };
   }
 
@@ -447,7 +447,7 @@ export function validateAdminVoucherInput(
     return {
       ok: false,
       code: "INVALID_VOUCHER_NAME",
-      message: "Tên chương trình voucher cần từ 2 đến 160 ký tự.",
+      message: "Tên chương trình mã giảm giá cần từ 2 đến 160 ký tự.",
     };
   }
 
@@ -456,7 +456,7 @@ export function validateAdminVoucherInput(
     return {
       ok: false,
       code: "INVALID_VOUCHER_SCOPE",
-      message: "Phạm vi voucher quản trị chỉ hỗ trợ PLATFORM hoặc FREESHIP.",
+      message: "Phạm vi mã giảm giá quản trị chỉ hỗ trợ PLATFORM hoặc FREESHIP.",
     };
   }
   const scope: AdminVoucherScope = rawScope;
@@ -524,7 +524,7 @@ export function validateAdminVoucherInput(
       return {
         ok: false,
         code: "INVALID_MAX_DISCOUNT_VND",
-        message: "Voucher giảm theo phần trăm cần mức giảm tối đa là số nguyên VND lớn hơn 0.",
+        message: "Mã giảm giá theo phần trăm cần mức giảm tối đa là số nguyên VND lớn hơn 0.",
       };
     }
     maxDiscountVnd = rec.max_discount_vnd;
@@ -578,7 +578,7 @@ export function validateAdminVoucherInput(
     return {
       ok: false,
       code: "INVALID_VOUCHER_WINDOW",
-      message: "Thời gian bắt đầu và kết thúc voucher chưa hợp lệ.",
+      message: "Thời gian bắt đầu và kết thúc mã giảm giá chưa hợp lệ.",
     };
   }
   if (endMs <= startMs) {
@@ -655,11 +655,11 @@ export function getUserStatusMeta(status: string): { label: string; tone: PillTo
 export function getVoucherScopeMeta(scope: string): { label: string; tone: PillTone } {
   switch (scope.trim().toUpperCase()) {
     case "PLATFORM":
-      return { label: "Voucher sàn", tone: "positive" };
+      return { label: "Mã giảm giá nền tảng", tone: "positive" };
     case "FREESHIP":
-      return { label: "Freeship", tone: "neutral" };
+      return { label: "Miễn phí vận chuyển", tone: "neutral" };
     case "SHOP":
-      return { label: "Voucher gian hàng", tone: "warning" };
+      return { label: "Mã giảm giá cửa hàng", tone: "warning" };
     default:
       return { label: scope || "Khuyến mãi", tone: "neutral" };
   }

@@ -110,7 +110,7 @@ export function AdminShell({
   const account = useMemo<AppAccount>(() => {
     const menu: AppAccount["menu"] = [];
     if (canReadAuditLogs) {
-      menu.push({ label: "Nhật ký kiểm toán", href: "/admin/audit-log" });
+      menu.push({ label: "Nhật ký hoạt động", href: "/admin/audit-log" });
     }
     menu.push({ label: "Về trang chủ NexusMart", href: "/" });
     menu.push({

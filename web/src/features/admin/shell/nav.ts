@@ -49,17 +49,24 @@ function getAdminNavSpecs(role: string, counts: AdminNavCounts): AdminNavSpec[] 
         },
         {
           href: "/admin/shops",
-          label: "Duyệt gian hàng",
+          label: "Duyệt cửa hàng",
           icon: Store,
           badge: counts.pendingShopApprovals > 0 ? counts.pendingShopApprovals : undefined,
-          keywords: ["duyet gian hang", "shop", "ho so", "gpkd", "ngan hang", "tam khoa"],
+          keywords: [
+            "duyet cua hang",
+            "cua hang",
+            "ho so",
+            "giay phep kinh doanh",
+            "ngan hang",
+            "tam khoa",
+          ],
         },
         {
           href: "/admin/moderation",
-          label: "Duyệt sản phẩm",
+          label: "Kiểm duyệt sản phẩm",
           icon: ShieldCheck,
           badge: counts.pendingProductReviews > 0 ? counts.pendingProductReviews : undefined,
-          keywords: ["duyet san pham", "kiem duyet", "moderation", "sku", "tu khoa cam"],
+          keywords: ["kiem duyet san pham", "kiem duyet", "moderation", "sku", "tu khoa cam"],
         },
         {
           href: "/admin/disputes",
@@ -75,15 +82,22 @@ function getAdminNavSpecs(role: string, counts: AdminNavCounts): AdminNavSpec[] 
       items: [
         {
           href: "/admin/sites",
-          label: "Site gian hàng",
+          label: "Website cửa hàng",
           icon: Globe,
-          keywords: ["site gian hang", "ten mien", "domain", "subdomain", "storefront"],
+          keywords: [
+            "website cua hang",
+            "website",
+            "ten mien",
+            "domain",
+            "subdomain",
+            "storefront",
+          ],
         },
         {
           href: "/admin/flash-sale",
-          label: "Flash sale",
+          label: "Flash Sale",
           icon: Zap,
-          keywords: ["flash sale", "khung gio", "suat", "giam gia", "khuyen mai"],
+          keywords: ["Flash Sale", "khung gio", "suat", "giam gia", "khuyen mai"],
         },
       ],
     },
@@ -107,11 +121,11 @@ function getAdminNavSpecs(role: string, counts: AdminNavCounts): AdminNavSpec[] 
         },
         {
           href: "/admin/settings",
-          label: "Cấu hình sàn",
+          label: "Cài đặt nền tảng",
           icon: SlidersHorizontal,
           badge: approvalsBadge,
           keywords: [
-            "cau hinh san",
+            "cai dat nen tang",
             "danh muc",
             "hoa hong",
             "nguoi dung",
@@ -120,14 +134,14 @@ function getAdminNavSpecs(role: string, counts: AdminNavCounts): AdminNavSpec[] 
             "rbac",
             "duyet hai nguoi",
             "cong thanh toan",
-            "hang van chuyen",
+            "don vi van chuyen",
           ],
         },
         {
           href: "/admin/audit-log",
-          label: "Nhật ký kiểm toán",
+          label: "Nhật ký hoạt động",
           icon: FileText,
-          keywords: ["nhat ky kiem toan", "audit log", "lich su"],
+          keywords: ["nhat ky hoat dong", "audit log", "lich su"],
         },
       ],
     },
@@ -178,7 +192,7 @@ export function buildAdminCommandItems(role: string): AppCommandItem[] {
     label: "Trang chủ NexusMart",
     group: "Chuyển khu vực",
     href: "/",
-    keywords: ["trang chu", "nexusmart", "home", "san"],
+    keywords: ["trang chu", "nexusmart", "home", "nen tang"],
   });
 
   return navCommands;

@@ -99,7 +99,7 @@ export function AdminCarriersPanel() {
       }
       setDrafts(nextDrafts);
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách hãng vận chuyển lúc này."));
+      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách đơn vị vận chuyển lúc này."));
     } finally {
       setLoading(false);
     }
@@ -190,7 +190,7 @@ export function AdminCarriersPanel() {
     } catch (err) {
       setRowErrors((prev) => ({
         ...prev,
-        [code]: getErrorMessage(err, "Không thể lưu cấu hình hãng vận chuyển lúc này."),
+        [code]: getErrorMessage(err, "Không thể lưu cấu hình đơn vị vận chuyển lúc này."),
       }));
     } finally {
       setSavingCode(null);
@@ -214,7 +214,7 @@ export function AdminCarriersPanel() {
         res.ok ? `Kết nối ${displayName} thành công.` : `Kiểm tra ${displayName} chưa thành công.`
       );
     } catch (err) {
-      const msg = getErrorMessage(err, "Không thể kiểm tra kết nối hãng vận chuyển lúc này.");
+      const msg = getErrorMessage(err, "Không thể kiểm tra kết nối đơn vị vận chuyển lúc này.");
       setTestResults((prev) => ({ ...prev, [code]: { ok: false, message: msg } }));
     } finally {
       setTestingCode(null);
@@ -222,13 +222,13 @@ export function AdminCarriersPanel() {
   };
 
   if (loading) {
-    return <TableLoadingSkeleton rows={4} label="Đang tải cấu hình hãng vận chuyển..." />;
+    return <TableLoadingSkeleton rows={4} label="Đang tải cấu hình đơn vị vận chuyển..." />;
   }
 
   if (errorMsg) {
     return (
       <ErrorState
-        title="Không thể tải danh sách hãng vận chuyển"
+        title="Không thể tải danh sách đơn vị vận chuyển"
         description={errorMsg}
         onRetry={() => void loadCarriers()}
       />
@@ -239,7 +239,7 @@ export function AdminCarriersPanel() {
     return (
       <EmptyState
         icon={Truck}
-        title="Chưa có hãng vận chuyển nào"
+        title="Chưa có đơn vị vận chuyển nào"
         description="Hệ thống vận chuyển chưa trả về đối tác nào."
         action={
           <Button type="button" variant="outline" size="sm" onClick={() => void loadCarriers()}>
@@ -521,7 +521,7 @@ export function AdminCarriersPanel() {
                         {isTesting ? "Đang kiểm tra..." : "Kiểm tra kết nối"}
                       </Button>
                       <Button type="submit" size="sm" disabled={isSaving || isTesting}>
-                        {isSaving ? "Đang lưu..." : "Lưu cấu hình hãng"}
+                        {isSaving ? "Đang lưu..." : "Lưu cấu hình"}
                       </Button>
                     </CardFooter>
                   ) : null}

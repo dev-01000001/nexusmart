@@ -252,7 +252,7 @@ function AdminOverviewContent({
     }
     if (canOrders) {
       for (const ord of needsReviewOrders) {
-        const shopLabel = shopNameById.get(ord.shop_id) ?? `Shop ${ord.shop_id.slice(0, 8)}`;
+        const shopLabel = shopNameById.get(ord.shop_id) ?? `Cửa hàng ${ord.shop_id.slice(0, 8)}`;
         list.push({
           id: `review-${ord.id}`,
           category: "needs-review",
@@ -267,7 +267,7 @@ function AdminOverviewContent({
     }
     if (canReturns) {
       for (const ret of escalatedReturns) {
-        const shopLabel = shopNameById.get(ret.shop_id) ?? `Shop ${ret.shop_id.slice(0, 8)}`;
+        const shopLabel = shopNameById.get(ret.shop_id) ?? `Cửa hàng ${ret.shop_id.slice(0, 8)}`;
         list.push({
           id: `ret-${ret.id}`,
           category: "return",
@@ -288,7 +288,7 @@ function AdminOverviewContent({
         list.push({
           id: `shop-${shop.id}`,
           category: "shop",
-          categoryLabel: "Gian hàng",
+          categoryLabel: "Cửa hàng",
           title: shop.name,
           meta: [
             shop.contact_phone || shop.id.slice(0, 8),
@@ -303,7 +303,7 @@ function AdminOverviewContent({
     }
     if (canProducts) {
       for (const prod of pendingProducts) {
-        const shopLabel = shopNameById.get(prod.shop_id) ?? `Shop ${prod.shop_id.slice(0, 8)}`;
+        const shopLabel = shopNameById.get(prod.shop_id) ?? `Cửa hàng ${prod.shop_id.slice(0, 8)}`;
         list.push({
           id: `prod-${prod.id}`,
           category: "product",
@@ -429,7 +429,7 @@ function AdminOverviewContent({
     ...(canReturns
       ? [{ id: "return" as const, label: "Khiếu nại", count: escalatedReturns.length }]
       : []),
-    ...(canShops ? [{ id: "shop" as const, label: "Gian hàng", count: pendingShops.length }] : []),
+    ...(canShops ? [{ id: "shop" as const, label: "Cửa hàng", count: pendingShops.length }] : []),
     ...(canProducts
       ? [{ id: "product" as const, label: "Sản phẩm", count: pendingProducts.length }]
       : []),
@@ -467,7 +467,7 @@ function AdminOverviewContent({
     orderChannelFilter === "MARKETPLACE"
       ? `Sàn NexusMart (${formatInt(channelCounts.marketplace)})`
       : orderChannelFilter === "STOREFRONT"
-        ? `Site riêng (${formatInt(channelCounts.storefront)})`
+        ? `Website cửa hàng (${formatInt(channelCounts.storefront)})`
         : `Tất cả kênh (${formatInt(orders.length)})`;
 
   return (
@@ -492,7 +492,7 @@ function AdminOverviewContent({
         primaryAction={
           canShops ? (
             <Button size="sm" asChild>
-              <Link href="/admin/shops">Duyệt gian hàng</Link>
+              <Link href="/admin/shops">Duyệt cửa hàng</Link>
             </Button>
           ) : undefined
         }
@@ -515,7 +515,7 @@ function AdminOverviewContent({
               hint:
                 canOrders && needsReviewTotal > 0
                   ? `${formatInt(needsReviewTotal)} đơn cần rà soát`
-                  : `${formatInt(activeShopsCount)} gian hàng hoạt động`,
+                  : `${formatInt(activeShopsCount)} cửa hàng hoạt động`,
             },
             {
               label: report ? "GMV kỳ báo cáo" : "GMV đơn hàng",
@@ -529,7 +529,7 @@ function AdminOverviewContent({
               value: formatVnd(totalCommission),
               hint: report
                 ? `Trợ giá ${formatVnd(report.platform_subsidy_vnd)}`
-                : `${formatInt(channelCounts.storefront)} đơn site riêng`,
+                : `${formatInt(channelCounts.storefront)} đơn website cửa hàng`,
             },
             {
               label: "Sổ cái Nợ và Có",
@@ -676,7 +676,7 @@ function AdminOverviewContent({
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                       {report.user_stats
-                        ? `+${formatInt(report.user_stats.new_shops)} gian hàng mới`
+                        ? `+${formatInt(report.user_stats.new_shops)} cửa hàng mới`
                         : `Tổng ${formatInt(report.total_orders)} đơn`}
                     </div>
                   </div>
@@ -717,7 +717,7 @@ function AdminOverviewContent({
               showArea
               formatValue={formatVnd}
               formatTick={formatCompactVnd}
-              ariaLabel="Biểu đồ GMV toàn sàn"
+              ariaLabel="Biểu đồ GMV toàn nền tảng"
             />
           }
           footer={<span>{rangeFooter}</span>}
@@ -734,7 +734,7 @@ function AdminOverviewContent({
               height={188}
               formatValue={(v) => `${formatInt(v)} đơn`}
               formatTick={(v) => formatInt(v)}
-              ariaLabel="Biểu đồ số đơn hàng toàn sàn"
+              ariaLabel="Biểu đồ số đơn hàng toàn nền tảng"
             />
           }
           footer={
@@ -754,7 +754,7 @@ function AdminOverviewContent({
                 ? isBalanced
                   ? "Khớp 0₫"
                   : formatSignedVnd(ledgerDiff)
-                : `${formatInt(activeShopsCount)} gian hàng`}
+                : `${formatInt(activeShopsCount)} cửa hàng`}
             </div>
           </CardHeader>
           <CardContent className="space-y-2.5 pt-0 text-[13px]">
@@ -783,7 +783,7 @@ function AdminOverviewContent({
                 >
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Store className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
-                    <span>Gian hàng</span>
+                    <span>Cửa hàng</span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
                     {formatInt(pendingShops.length)} chờ · {formatInt(activeShopsCount)} chạy
@@ -991,8 +991,8 @@ function AdminOverviewContent({
               <div>
                 <CardTitle id="admin-orders-heading">Đơn hàng gần đây</CardTitle>
                 <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                  {formatInt(channelCounts.marketplace)} đơn sàn,{" "}
-                  {formatInt(channelCounts.storefront)} site riêng
+                  {formatInt(channelCounts.marketplace)} đơn Sàn NexusMart,{" "}
+                  {formatInt(channelCounts.storefront)} đơn website cửa hàng
                 </p>
               </div>
               <Select
@@ -1010,7 +1010,7 @@ function AdminOverviewContent({
                     Sàn NexusMart ({formatInt(channelCounts.marketplace)})
                   </SelectItem>
                   <SelectItem value="STOREFRONT">
-                    Site riêng ({formatInt(channelCounts.storefront)})
+                    Website cửa hàng ({formatInt(channelCounts.storefront)})
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -1028,7 +1028,7 @@ function AdminOverviewContent({
                     <TableHeader>
                       <TableRow>
                         <TableHead>Mã đơn</TableHead>
-                        <TableHead className="hidden lg:table-cell">Gian hàng</TableHead>
+                        <TableHead className="hidden lg:table-cell">Cửa hàng</TableHead>
                         <TableHead className="hidden lg:table-cell">Kênh bán</TableHead>
                         <TableHead className="text-right">Tổng tiền</TableHead>
                         <TableHead>Trạng thái</TableHead>
@@ -1237,7 +1237,7 @@ function AdminOverviewContent({
               <CardContent className="pt-4">
                 {recentAuditLogs.length === 0 ? (
                   <p className="py-4 text-center text-[13px] text-muted-foreground">
-                    Chưa có bản ghi kiểm toán.
+                    Chưa có bản ghi hoạt động.
                   </p>
                 ) : (
                   <ul className="divide-y divide-border" aria-labelledby="rail-audit-heading">
@@ -1275,7 +1275,7 @@ export function AdminOverviewClient(props: AdminOverviewClientProps) {
       <AdminStateGate
         title="Tổng quan"
         emptyTitle="Chưa có dữ liệu tổng quan"
-        emptyMessage="Hệ thống chưa ghi nhận giao dịch hoặc gian hàng nào."
+        emptyMessage="Hệ thống chưa ghi nhận giao dịch hoặc cửa hàng nào."
         errorTitle="Không thể tải số liệu tổng quan"
         errorMessage="Dịch vụ đối soát tạm gián đoạn. Thử tải lại."
         loadingRows={5}

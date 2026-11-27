@@ -116,7 +116,7 @@ function AdminSitesContent({
 
   const resolveShopName = useCallback(
     (site: GwSite) =>
-      site.shop_name || shopNameById[site.shop_id] || `Gian hàng ${site.shop_id.slice(0, 8)}`,
+      site.shop_name || shopNameById[site.shop_id] || `Cửa hàng ${site.shop_id.slice(0, 8)}`,
     [shopNameById]
   );
 
@@ -203,7 +203,7 @@ function AdminSitesContent({
       const msg =
         err instanceof ApiError
           ? err.message
-          : "Không thể tải danh sách tên miền của site lúc này.";
+          : "Không thể tải danh sách tên miền của website lúc này.";
       setDomainsByShopId((prev) => ({
         ...prev,
         [shopId]: {
@@ -282,9 +282,9 @@ function AdminSitesContent({
       if (drawerOpen && activeSite?.shop_id) {
         void loadShopDomains(activeSite.shop_id, true);
       }
-      showToast("Đã đồng bộ danh sách site gian hàng.");
+      showToast("Đã đồng bộ danh sách website cửa hàng.");
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : "Không thể tải lại danh sách site.");
+      showToast(err instanceof ApiError ? err.message : "Không thể tải lại danh sách website.");
     } finally {
       setRefreshing(false);
     }
@@ -332,15 +332,15 @@ function AdminSitesContent({
       const siteHost = resolveSiteHost(site);
       showToast(
         suspend
-          ? `Đã tạm khóa site "${siteHost}" của ${shopLabel}.`
-          : `Đã mở khóa site "${siteHost}" của ${shopLabel}.`
+          ? `Đã tạm khóa website "${siteHost}" của ${shopLabel}.`
+          : `Đã mở khóa website "${siteHost}" của ${shopLabel}.`
       );
       router.refresh();
     } catch (err) {
       showToast(
         err instanceof ApiError
           ? err.message
-          : "Không thể cập nhật trạng thái site gian hàng lúc này."
+          : "Không thể cập nhật trạng thái website cửa hàng lúc này."
       );
     } finally {
       setBusyId(null);
@@ -350,9 +350,9 @@ function AdminSitesContent({
   if (loadError) {
     return (
       <div className="space-y-5">
-        <PageHeader title="Site gian hàng" />
+        <PageHeader title="Website cửa hàng" />
         <ErrorState
-          title="Không thể tải danh sách site gian hàng"
+          title="Không thể tải danh sách website cửa hàng"
           description={loadError}
           onRetry={() => router.refresh()}
         />
@@ -386,7 +386,7 @@ function AdminSitesContent({
     return (
       <div className="space-y-5 px-4 pb-6">
         <AdminDetailGrid>
-          <AdminDetailField label="Gian hàng">{shopName}</AdminDetailField>
+          <AdminDetailField label="Cửa hàng">{shopName}</AdminDetailField>
           <AdminDetailField label="Tên miền phụ">{site.subdomain || EMPTY_DASH}</AdminDetailField>
           <AdminDetailField label="Địa chỉ đầy đủ" wide>
             {isPublished ? (
@@ -421,11 +421,11 @@ function AdminSitesContent({
 
         <Separator />
 
-        <div className="space-y-3" aria-label="Tên miền của site">
+        <div className="space-y-3" aria-label="Tên miền của website">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <Globe className="size-4 text-brand" aria-hidden="true" />
-              <span>Tên miền của site</span>
+              <span>Tên miền của website</span>
             </h3>
             <Button
               type="button"
@@ -461,7 +461,7 @@ function AdminSitesContent({
             </div>
           ) : !domainState || domainState.domains.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Chưa có bản ghi tên miền nào cho site này.
+              Chưa có bản ghi tên miền nào cho website này.
             </p>
           ) : (
             <div className="space-y-2">
@@ -532,8 +532,8 @@ function AdminSitesContent({
               <Field>
                 <FieldLabel htmlFor={`site-reason-${site.id}`}>
                   {isSuspended
-                    ? "Ghi chú mở khóa site (tùy chọn)"
-                    : "Lý do tạm khóa site (bắt buộc)"}
+                    ? "Ghi chú mở khóa website (tùy chọn)"
+                    : "Lý do tạm khóa website (bắt buộc)"}
                 </FieldLabel>
                 <Input
                   id={`site-reason-${site.id}`}
@@ -550,7 +550,7 @@ function AdminSitesContent({
                   }
                 />
                 {showReasonError && (
-                  <FieldError>Vui lòng nhập lý do cụ thể trước khi tạm khóa site.</FieldError>
+                  <FieldError>Vui lòng nhập lý do cụ thể trước khi tạm khóa website.</FieldError>
                 )}
               </Field>
 
@@ -586,7 +586,7 @@ function AdminSitesContent({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Site gian hàng"
+        title="Website cửa hàng"
         subtitle={`Quản lý tên miền phụ (*.${rootDomain}), tên miền riêng và trạng thái xuất bản.`}
         primaryAction={
           <Button
@@ -605,7 +605,7 @@ function AdminSitesContent({
       <MetricStrip
         className="md:grid-flow-row md:grid-cols-2 md:divide-x-0 lg:grid-flow-col lg:auto-cols-fr lg:divide-x"
         items={[
-          { label: "Tổng site", value: formatInt(counts.all) },
+          { label: "Tổng website", value: formatInt(counts.all) },
           { label: "Đang hoạt động", value: formatInt(counts.PUBLISHED) },
           { label: "Bản nháp", value: formatInt(counts.DRAFT) },
           { label: "Tạm khóa", value: formatInt(counts.SUSPENDED) },
@@ -621,7 +621,7 @@ function AdminSitesContent({
         }}
         toolbar={
           <span className="text-xs text-muted-foreground tabular-nums">
-            {formatInt(filtered.length)} site · *.{rootDomain}
+            {formatInt(filtered.length)} website · *.{rootDomain}
           </span>
         }
         footer={
@@ -630,7 +630,7 @@ function AdminSitesContent({
               page={safePage}
               totalPages={totalPages}
               totalItems={filtered.length}
-              itemLabel="site"
+              itemLabel="website"
               onPageChange={setPage}
             />
           ) : undefined
@@ -649,8 +649,8 @@ function AdminSitesContent({
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm tên gian hàng, tên miền phụ..."
-              aria-label="Tìm kiếm site gian hàng"
+              placeholder="Tìm tên cửa hàng, tên miền phụ..."
+              aria-label="Tìm kiếm website cửa hàng"
               className="h-9 bg-card pl-8"
             />
           </div>
@@ -660,7 +660,7 @@ function AdminSitesContent({
           <div className="p-4">
             <EmptyState
               icon={Globe}
-              title="Không tìm thấy site gian hàng phù hợp"
+              title="Không tìm thấy website cửa hàng phù hợp"
               description="Thử chọn bộ lọc trạng thái khác hoặc thay đổi từ khóa tìm kiếm."
               className="shadow-none"
             />
@@ -668,12 +668,12 @@ function AdminSitesContent({
         ) : (
           <>
             <div className="hidden md:block">
-              <Table aria-label="Danh sách site gian hàng">
+              <Table aria-label="Danh sách website cửa hàng">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Gian hàng</TableHead>
+                    <TableHead>Cửa hàng</TableHead>
                     <TableHead className="hidden lg:table-cell">
-                      Tên miền phụ &amp; Địa chỉ
+                      Tên miền phụ &amp; địa chỉ
                     </TableHead>
                     <TableHead>Trạng thái</TableHead>
                     <TableHead className="hidden text-right lg:table-cell">Phiên bản</TableHead>
@@ -818,10 +818,10 @@ function AdminSitesContent({
 
       <AdminConfirmActionDialog
         open={canSuspendSite && Boolean(confirmSuspendSite)}
-        title="Xác nhận tạm khóa site"
+        title="Xác nhận tạm khóa website"
         description={
           confirmSuspendSite
-            ? `Tạm khóa site "${resolveSiteHost(confirmSuspendSite)}" của ${resolveShopName(confirmSuspendSite)}? Khách mua sẽ không thể truy cập cho tới khi mở khóa lại.`
+            ? `Tạm khóa website "${resolveSiteHost(confirmSuspendSite)}" của ${resolveShopName(confirmSuspendSite)}? Khách hàng sẽ không thể truy cập cho tới khi mở khóa lại.`
             : ""
         }
         confirmLabel="Xác nhận tạm khóa"
@@ -846,13 +846,13 @@ function AdminSitesContent({
 
 export function AdminSitesClient(props: AdminSitesClientProps) {
   return (
-    <Suspense fallback={<AdminSuspenseFallback title="Site gian hàng" />}>
+    <Suspense fallback={<AdminSuspenseFallback title="Website cửa hàng" />}>
       <AdminStateGate
-        title="Site gian hàng"
-        emptyTitle="Chưa có site gian hàng nào"
-        emptyMessage="Khi các gian hàng tạo site riêng, danh sách sẽ hiển thị tại đây."
-        errorTitle="Không thể tải danh sách site"
-        errorMessage="Dịch vụ quản lý site tạm gián đoạn. Vui lòng thử lại."
+        title="Website cửa hàng"
+        emptyTitle="Chưa có website cửa hàng nào"
+        emptyMessage="Khi các cửa hàng tạo website, danh sách sẽ hiển thị tại đây."
+        errorTitle="Không thể tải danh sách website"
+        errorMessage="Dịch vụ quản lý website tạm gián đoạn. Vui lòng thử lại."
         loadingRows={5}
       >
         {({ initialQuery, initialSelected }) => (

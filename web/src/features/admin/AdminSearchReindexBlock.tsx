@@ -122,7 +122,7 @@ export function AdminSearchReindexBlock() {
             Chỉ mục tìm kiếm
           </h2>
           <p className="text-[13px] leading-[18px] text-muted-foreground">
-            Đồng bộ lại dữ liệu sản phẩm, danh mục và gian hàng cho tìm kiếm.
+            Đồng bộ lại dữ liệu sản phẩm, danh mục và cửa hàng cho tìm kiếm.
           </p>
         </div>
 

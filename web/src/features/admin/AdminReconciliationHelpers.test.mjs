@@ -278,7 +278,7 @@ test("getOptionalSalesChannelMeta keeps empty channel unattributed for provider-
   assert.equal(getOptionalSalesChannelMeta(""), null);
   assert.equal(getOptionalSalesChannelMeta("   "), null);
   assert.equal(getOptionalSalesChannelMeta(undefined), null);
-  assert.equal(getOptionalSalesChannelMeta("STOREFRONT")?.label, "Site riêng");
+  assert.equal(getOptionalSalesChannelMeta("STOREFRONT")?.label, "Website cửa hàng");
   assert.equal(getOptionalSalesChannelMeta("MARKETPLACE")?.label, "Sàn NexusMart");
 
   const clientSrc = readFileSync(

@@ -112,8 +112,11 @@ test("validateReturnResolveInput validates all 4 decisions, fee bearer, goods_re
   assert.equal(badBearer.ok, false);
   if (!badBearer.ok) assert.equal(badBearer.code, "INVALID_FEE_BEARER");
 
-  assert.equal(getReturnFeeBearerLabelVi("SELLER"), "Gian hàng chịu phí");
-  assert.equal(getReturnFeeBearerLabelVi("BUYER"), "Người mua chịu phí");
-  assert.equal(getReturnFeeBearerLabelVi("PLATFORM"), "Sàn hỗ trợ phí");
-  assert.equal(getReturnDecisionLabelVi("REQUEST_EVIDENCE"), "Yêu cầu người mua bổ sung bằng chứng");
+  assert.equal(getReturnFeeBearerLabelVi("SELLER"), "Cửa hàng chịu phí");
+  assert.equal(getReturnFeeBearerLabelVi("BUYER"), "Khách hàng chịu phí");
+  assert.equal(getReturnFeeBearerLabelVi("PLATFORM"), "Nền tảng hỗ trợ phí");
+  assert.equal(
+    getReturnDecisionLabelVi("REQUEST_EVIDENCE"),
+    "Yêu cầu khách hàng bổ sung bằng chứng"
+  );
 });

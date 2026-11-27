@@ -233,7 +233,7 @@ export function getAccountTypeLabelVi(accountType: string): string {
     case "LIABILITY":
       return "Công nợ phải trả";
     case "REVENUE":
-      return "Doanh thu sàn";
+      return "Doanh thu nền tảng";
     case "EXPENSE":
       return "Chi phí / hoàn trả";
     default:
@@ -244,9 +244,9 @@ export function getAccountTypeLabelVi(accountType: string): string {
 export function getAuditTargetLabelVi(targetType: string): string {
   switch (targetType.toLowerCase()) {
     case "shop":
-      return "Gian hàng";
+      return "Cửa hàng";
     case "site":
-      return "Site gian hàng";
+      return "Website cửa hàng";
     case "user":
       return "Tài khoản";
     case "product":
@@ -263,21 +263,21 @@ export function getAuditTargetLabelVi(targetType: string): string {
 export function getAuditActionLabelVi(action: string): string {
   switch (action) {
     case "admin.shop.review":
-      return "Thẩm định hồ sơ gian hàng";
+      return "Thẩm định hồ sơ cửa hàng";
     case "admin.user.status":
       return "Cập nhật trạng thái tài khoản";
     case "admin.user.role":
       return "Thay đổi phân quyền tài khoản";
     case "admin.site.suspend":
-      return "Tạm khóa site gian hàng";
+      return "Tạm khóa website cửa hàng";
     case "admin.site.unsuspend":
-      return "Mở khóa site gian hàng";
+      return "Mở khóa website cửa hàng";
     case "site.save_draft":
-      return "Lưu bản nháp site";
+      return "Lưu bản nháp website";
     case "site.publish":
-      return "Xuất bản site gian hàng";
+      return "Xuất bản website cửa hàng";
     case "site.rollback":
-      return "Khôi phục phiên bản site";
+      return "Khôi phục phiên bản website";
     default:
       return action || "Thao tác quản trị";
   }
@@ -292,7 +292,7 @@ export function getActorRoleLabelVi(role: string): string {
     case "seller":
       return "Người bán";
     case "buyer":
-      return "Người mua";
+      return "Khách hàng";
     default:
       return role || "Hệ thống";
   }

@@ -117,12 +117,12 @@ const DECISION_OPTIONS: Array<{
   {
     value: "RETURN_AND_REFUND",
     title: "Trả hàng và hoàn tiền",
-    hint: "Tạo vận đơn hoàn về gian hàng, hoàn tiền sau khi nhận hàng.",
+    hint: "Tạo vận đơn hoàn về cửa hàng, hoàn tiền sau khi nhận hàng.",
   },
   {
     value: "REQUEST_EVIDENCE",
     title: "Yêu cầu bổ sung bằng chứng",
-    hint: "Gia hạn 3 ngày để người mua gửi thêm chứng từ xác minh.",
+    hint: "Gia hạn 3 ngày để khách hàng gửi thêm chứng từ xác minh.",
   },
   {
     value: "REJECT",
@@ -132,9 +132,9 @@ const DECISION_OPTIONS: Array<{
 ];
 
 const FEE_BEARER_OPTIONS: Array<{ value: ReturnFeeBearer; label: string }> = [
-  { value: "SELLER", label: "Gian hàng chịu phí hoàn hàng" },
-  { value: "BUYER", label: "Người mua chịu phí hoàn hàng" },
-  { value: "PLATFORM", label: "Sàn hỗ trợ phí hoàn hàng" },
+  { value: "SELLER", label: "Cửa hàng chịu phí hoàn hàng" },
+  { value: "BUYER", label: "Khách hàng chịu phí hoàn hàng" },
+  { value: "PLATFORM", label: "Nền tảng hỗ trợ phí hoàn hàng" },
 ];
 
 export interface AdminReturnsClientProps {
@@ -475,14 +475,14 @@ function ReturnsWorkspace({
             {ret.return_fee_vnd > 0 ? `${formatVnd(ret.return_fee_vnd)} · ` : ""}
             {getReturnFeeBearerLabelVi(ret.return_fee_bearer)}
           </AdminDetailField>
-          <AdminDetailField label="Người mua" mono>
+          <AdminDetailField label="Khách hàng" mono>
             {ret.buyer_id.slice(0, 12)}
           </AdminDetailField>
-          <AdminDetailField label="Gian hàng" mono>
+          <AdminDetailField label="Cửa hàng" mono>
             {ret.shop_id.slice(0, 12)}
           </AdminDetailField>
           <AdminDetailField label="Tình trạng hàng trả">
-            {ret.goods_received ? "Gian hàng đã nhận hàng trả" : "Chưa nhận hàng trả"}
+            {ret.goods_received ? "Cửa hàng đã nhận hàng trả" : "Chưa nhận hàng trả"}
           </AdminDetailField>
           <AdminDetailField label="Hạn xử lý" mono>
             {ret.deadline_at ? formatDateTimeVi(ret.deadline_at) : EMPTY_DASH}
@@ -498,7 +498,7 @@ function ReturnsWorkspace({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-medium text-brand hover:underline"
-                    title="Mở nhãn vận đơn ở tab mới — nhấn Ctrl+P để in"
+                    title="Mở nhãn vận đơn ở tab mới — dùng Ctrl+P để in"
                   >
                     In nhãn vận đơn (Ctrl+P)
                   </a>
@@ -512,7 +512,7 @@ function ReturnsWorkspace({
         <div className="space-y-2.5">
           <div className="rounded-lg border border-border bg-muted/30 p-3">
             <div className="text-xs font-medium text-muted-foreground">
-              Lý do người mua yêu cầu trả hàng
+              Lý do khách hàng yêu cầu trả hàng
             </div>
             <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
               {ret.reason || "Chưa có mô tả chi tiết."}
@@ -520,7 +520,7 @@ function ReturnsWorkspace({
           </div>
           {ret.seller_response && (
             <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <div className="text-xs font-medium text-muted-foreground">Phản hồi từ gian hàng</div>
+              <div className="text-xs font-medium text-muted-foreground">Phản hồi từ cửa hàng</div>
               <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
                 {ret.seller_response}
               </p>
@@ -529,7 +529,7 @@ function ReturnsWorkspace({
           {ret.dispute_reason && (
             <div className="rounded-lg border border-border bg-badge-critical-bg/30 p-3">
               <div className="text-xs font-medium text-badge-critical-ink">
-                Nội dung khiếu nại lên sàn
+                Nội dung khiếu nại lên nền tảng
               </div>
               <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
                 {ret.dispute_reason}
@@ -548,8 +548,8 @@ function ReturnsWorkspace({
 
         {/* Evidence */}
         <div className="space-y-3">
-          {renderEvidenceLinks("Bằng chứng người mua", ret.evidence_urls)}
-          {renderEvidenceLinks("Bằng chứng gian hàng", ret.seller_evidence_urls)}
+          {renderEvidenceLinks("Bằng chứng khách hàng", ret.evidence_urls)}
+          {renderEvidenceLinks("Bằng chứng cửa hàng", ret.seller_evidence_urls)}
         </div>
 
         {isRefundingStage && (
@@ -557,8 +557,8 @@ function ReturnsWorkspace({
             <Info className="size-4 text-brand" aria-hidden="true" />
             <AlertDescription className="space-y-1.5">
               <p>
-                Các lệnh hoàn tiền giá trị lớn tự động chuyển sang quy trình duyệt 2 người
-                (maker–checker) trước khi tất toán.
+                Các lệnh hoàn tiền giá trị lớn tự động chuyển sang quy trình duyệt 2 người trước khi
+                tất toán.
               </p>
               {canOpenRefunds && (
                 <Link
@@ -631,7 +631,7 @@ function ReturnsWorkspace({
                         </span>
                         <span className="block text-xs text-muted-foreground">
                           {disabled
-                            ? "Gian hàng đã nhận hàng trả nên không tạo lại vận đơn."
+                            ? "Cửa hàng đã nhận hàng trả nên không tạo lại vận đơn."
                             : opt.hint}
                         </span>
                       </span>
@@ -673,7 +673,7 @@ function ReturnsWorkspace({
                     ? "Nội dung yêu cầu bổ sung bằng chứng (bắt buộc)"
                     : decision === "REJECT"
                       ? "Lý do từ chối khiếu nại (bắt buộc)"
-                      : "Ghi chú phân xử (lưu nhật ký kiểm toán)"}
+                      : "Ghi chú phân xử (lưu nhật ký hoạt động)"}
                 </FieldLabel>
                 <Textarea
                   id={noteId}
@@ -686,7 +686,7 @@ function ReturnsWorkspace({
                   }}
                   placeholder={
                     decision === "REQUEST_EVIDENCE"
-                      ? "Nêu rõ ảnh/video cần người mua bổ sung trong 3 ngày..."
+                      ? "Nêu rõ ảnh/video cần khách hàng bổ sung trong 3 ngày..."
                       : "Ghi rõ căn cứ bằng chứng và hướng xử lý..."
                   }
                 />
@@ -716,9 +716,9 @@ function ReturnsWorkspace({
     { key: "", label: "Tất cả", count: statusTab === "" ? total : undefined },
     { key: "ESCALATED", label: "Cần phân xử", count: escalatedCount },
     { key: "EVIDENCE_REQUESTED", label: "Chờ bằng chứng", count: evidenceCount },
-    { key: "PENDING", label: "Chờ shop" },
+    { key: "PENDING", label: "Chờ cửa hàng" },
     { key: "AWAITING_SHIPMENT", label: "Chờ gửi trả" },
-    { key: "RECEIVED", label: "Shop đã nhận" },
+    { key: "RECEIVED", label: "Cửa hàng đã nhận" },
     { key: "REFUNDING", label: "Đang hoàn tiền" },
     { key: "REFUNDED", label: "Đã hoàn tiền" },
     { key: "CLOSED", label: "Đã đóng" },
@@ -729,8 +729,8 @@ function ReturnsWorkspace({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Khiếu nại & trả hàng"
-        subtitle="Xem chứng từ người mua và gian hàng, phân xử hoàn tiền hoặc trả hàng."
+        title="Khiếu nại & trả hàng/hoàn tiền"
+        subtitle="Xem chứng từ của khách hàng và cửa hàng, phân xử hoàn tiền hoặc trả hàng."
         primaryAction={
           <Button
             type="button"
@@ -835,7 +835,7 @@ function ReturnsWorkspace({
                   <TableRow>
                     <TableHead>Đơn hàng</TableHead>
                     <TableHead>Trạng thái</TableHead>
-                    <TableHead className="hidden xl:table-cell">Lý do / Khiếu nại</TableHead>
+                    <TableHead className="hidden xl:table-cell">Lý do / khiếu nại</TableHead>
                     <TableHead className="hidden text-right lg:table-cell">Hoàn dự kiến</TableHead>
                     <TableHead className="hidden lg:table-cell">Tạo lúc</TableHead>
                     <TableHead className="text-right">Thao tác</TableHead>
@@ -1003,11 +1003,11 @@ function ReturnsWorkspace({
 
 export function AdminReturnsClient(props: AdminReturnsClientProps) {
   return (
-    <Suspense fallback={<AdminSuspenseFallback title="Khiếu nại & trả hàng" />}>
+    <Suspense fallback={<AdminSuspenseFallback title="Khiếu nại & trả hàng/hoàn tiền" />}>
       <AdminStateGate
-        title="Khiếu nại & trả hàng"
+        title="Khiếu nại & trả hàng/hoàn tiền"
         emptyTitle="Chưa có yêu cầu trả hàng hoặc khiếu nại"
-        emptyMessage="Hồ sơ tranh chấp từ người mua sẽ xuất hiện tại đây."
+        emptyMessage="Hồ sơ tranh chấp từ khách hàng sẽ xuất hiện tại đây."
         errorTitle="Không thể tải danh sách khiếu nại"
         errorMessage="Dịch vụ đơn hàng tạm gián đoạn. Vui lòng thử lại."
         loadingRows={5}

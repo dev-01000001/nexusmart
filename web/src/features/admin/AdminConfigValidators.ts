@@ -205,7 +205,7 @@ export function validateAdminShopReviewInput(
     return {
       ok: false,
       code: "INVALID_DECISION",
-      message: "Quyết định thẩm định gian hàng không hợp lệ.",
+      message: "Quyết định thẩm định cửa hàng không hợp lệ.",
     };
   }
   const reason = asTrimmedString(rec.reason).slice(0, 1000);
@@ -221,7 +221,7 @@ export function validateAdminShopReviewInput(
     return {
       ok: false,
       code: "EXPECTED_OWNER_NAME_REQUIRED",
-      message: "Cần đối chiếu họ tên chủ gian hàng trước khi phê duyệt.",
+      message: "Cần đối chiếu họ tên chủ cửa hàng trước khi phê duyệt.",
     };
   }
   return {
@@ -560,7 +560,7 @@ export function validateCarrierUpdateInput(
     return {
       ok: false,
       code: "INVALID_ENABLED",
-      message: "Trạng thái bật/tắt hãng vận chuyển không hợp lệ.",
+      message: "Trạng thái bật/tắt đơn vị vận chuyển không hợp lệ.",
     };
   }
   if (!Array.isArray(rec.fallback_rates)) {

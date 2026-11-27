@@ -43,7 +43,7 @@ export const ADMIN_USER_STATUS_META: Record<
 };
 
 export const ADMIN_USER_ROLE_LABELS: Record<UserRole | string, string> = {
-  buyer: "Người mua",
+  buyer: "Khách hàng",
   seller: "Người bán",
   moderator: "Kiểm duyệt viên",
   cskh: "Chăm sóc khách hàng",
@@ -68,7 +68,7 @@ export const ADMIN_ORDER_STATUS_META: Record<string, { label: string; tone: Pill
 export const RECONCILE_ITEM_STATUS_META: Record<string, { label: string; tone: PillTone }> = {
   MATCHED: { label: "Khớp", tone: "positive" },
   ALREADY_RECONCILED: { label: "Đã đối soát trước đó", tone: "neutral" },
-  MISSING_LOCAL: { label: "Thiếu trên sàn", tone: "negative" },
+  MISSING_LOCAL: { label: "Thiếu trên hệ thống", tone: "negative" },
   MISSING_PROVIDER: { label: "Thiếu ở đối tác", tone: "warning" },
   AMOUNT_MISMATCH: { label: "Lệch số tiền", tone: "negative" },
   NOT_DELIVERED: { label: "Chưa giao hàng", tone: "warning" },
@@ -97,18 +97,18 @@ export function getReconciliationQueueStatusMeta(status: string): {
  * and transactional `InsertAuditLog` writes in `services/user`.
  */
 export const ADMIN_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
-  shop: "Gian hàng",
-  site: "Site gian hàng",
+  shop: "Cửa hàng",
+  site: "Website cửa hàng",
   domain: "Tên miền riêng",
-  shop_bank_account: "Tài khoản ngân hàng gian hàng",
-  shop_suspension_approval: "Phê duyệt khóa gian hàng",
+  shop_bank_account: "Tài khoản ngân hàng cửa hàng",
+  shop_suspension_approval: "Phê duyệt khóa cửa hàng",
   user: "Người dùng & nhân sự",
   product: "Sản phẩm",
   category: "Danh mục",
   banned_keyword: "Từ khóa cấm",
   voucher: "Mã giảm giá",
-  flash_sale: "Flash sale",
-  flash_sale_item: "Sản phẩm Flash sale",
+  flash_sale: "Flash Sale",
+  flash_sale_item: "Sản phẩm Flash Sale",
   coin: "Xu thành viên",
   order: "Đơn hàng",
   payment: "Thanh toán",
@@ -116,27 +116,25 @@ export const ADMIN_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
   reconciliation_item: "Đối soát giao dịch",
   reconciliation_run: "Phiên đối soát COD",
   return_request: "Trả hàng / khiếu nại",
-  carrier: "Hãng vận chuyển",
+  carrier: "Đơn vị vận chuyển",
   payment_method_config: "Phương thức thanh toán",
   category_fee_schedule: "Biểu phí ngành hàng",
   payment_fee_config: "Cấu hình phí thanh toán",
   search_reindex: "Đồng bộ chỉ mục tìm kiếm",
-  admin: "Hệ thống quản trị",
+  admin: "Trang quản trị",
 };
 
 const LEGACY_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
   payment_method: "Phương thức thanh toán",
-  shop_approval: "Phê duyệt khóa gian hàng",
+  shop_approval: "Phê duyệt khóa cửa hàng",
   staff: "Nhân sự nội bộ",
 };
 
 export function getAdminAuditTargetTypeLabel(targetType: string): string {
   const key = (targetType ?? "").trim().toLowerCase();
-  if (!key) return "Hệ thống quản trị";
+  if (!key) return "Trang quản trị";
   return (
-    ADMIN_AUDIT_TARGET_TYPE_LABELS[key] ??
-    LEGACY_AUDIT_TARGET_TYPE_LABELS[key] ??
-    "Hệ thống quản trị"
+    ADMIN_AUDIT_TARGET_TYPE_LABELS[key] ?? LEGACY_AUDIT_TARGET_TYPE_LABELS[key] ?? "Trang quản trị"
   );
 }
 
@@ -147,19 +145,19 @@ export function getAdminReturnStatusMeta(status: string): { label: string; tone:
     .replace(/^RETURN_STATUS_/, "");
   switch (key) {
     case "PENDING":
-      return { label: "Chờ gian hàng", tone: "warning" };
+      return { label: "Chờ cửa hàng", tone: "warning" };
     case "AWAITING_SHIPMENT":
       return { label: "Chờ gửi trả", tone: "warning" };
     case "IN_TRANSIT":
       return { label: "Đang hoàn về", tone: "neutral" };
     case "RECEIVED":
-      return { label: "Shop đã nhận", tone: "neutral" };
+      return { label: "Cửa hàng đã nhận", tone: "neutral" };
     case "REFUNDING":
       return { label: "Đang hoàn tiền", tone: "warning" };
     case "REFUNDED":
       return { label: "Đã hoàn tiền", tone: "positive" };
     case "REJECTED":
-      return { label: "Shop từ chối", tone: "negative" };
+      return { label: "Cửa hàng từ chối", tone: "negative" };
     case "ESCALATED":
       return { label: "Cần phân xử", tone: "negative" };
     case "EVIDENCE_REQUESTED":
@@ -346,7 +344,7 @@ export function buildAdminShopReviewPayload(input: {
     decision: input.decision,
     reason:
       note ||
-      (input.decision === "APPROVE" ? "Hồ sơ gian hàng đầy đủ, đã phê duyệt hoạt động." : ""),
+      (input.decision === "APPROVE" ? "Hồ sơ cửa hàng đầy đủ, đã phê duyệt hoạt động." : ""),
     expected_owner_name: input.decision === "APPROVE" ? trimmedOwner : "",
   };
 }
@@ -391,7 +389,7 @@ export async function submitAdminShopReviewDecision(input: {
       const rawMsg = getErrorMessage(err, ADMIN_DATA_CHANGED_MESSAGE);
       const message = rawMsg.toLowerCase().includes("dữ liệu đã thay đổi")
         ? rawMsg
-        : "Dữ liệu đã thay đổi — họ tên chủ gian hàng hoặc trạng thái hồ sơ vừa được cập nhật. Hệ thống đã tải lại thông tin mới nhất, vui lòng kiểm tra lại.";
+        : "Dữ liệu đã thay đổi — họ tên chủ cửa hàng hoặc trạng thái hồ sơ vừa được cập nhật. Hệ thống đã tải lại thông tin mới nhất, vui lòng kiểm tra lại.";
       await input.onConflictReload();
       return { status: "conflict", message };
     }
@@ -449,8 +447,8 @@ export const USER_ACTIVITY_EVENT_LABELS: Record<string, string> = {
   status_changed: "Thay đổi trạng thái tài khoản",
   role_changed: "Thay đổi vai trò",
   staff_created: "Tạo tài khoản nhân viên",
-  shop_suspended: "Tạm ngưng gian hàng",
-  shop_unsuspended: "Mở khóa gian hàng",
+  shop_suspended: "Tạm ngưng cửa hàng",
+  shop_unsuspended: "Mở khóa cửa hàng",
 };
 
 export function formatUserActivityEventType(raw: string | null | undefined): string {

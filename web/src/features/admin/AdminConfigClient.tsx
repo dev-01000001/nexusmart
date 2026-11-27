@@ -94,13 +94,17 @@ function ConfigWorkspace({
     if (canReadPaymentMethods) list.push({ id: "thanh_toan", label: "Cổng thanh toán" });
     if (canReadApprovals) list.push({ id: "duyet_hai_nguoi", label: "Phê duyệt 2 người" });
     if (canReadFees) list.push({ id: "phi_san", label: "Biểu phí" });
-    if (canReadCarriers) list.push({ id: "van_chuyen", label: "Hãng vận chuyển" });
+    if (canReadCarriers) list.push({ id: "van_chuyen", label: "Đơn vị vận chuyển" });
     if (canReadCategories) {
       list.push({ id: "danh_muc", label: "Danh mục", count: initialCategories.length });
     }
     if (canReadUsers) list.push({ id: "nguoi_dung", label: "Người dùng" });
     if (canReadVouchers) {
-      list.push({ id: "voucher_san", label: "Voucher sàn & Xu", count: initialVouchers.length });
+      list.push({
+        id: "voucher_san",
+        label: "Mã giảm giá nền tảng & Xu",
+        count: initialVouchers.length,
+      });
     }
     return list;
   }, [
@@ -139,7 +143,7 @@ function ConfigWorkspace({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Cấu hình sàn"
+        title="Cài đặt nền tảng"
         subtitle="Thiết lập cổng thanh toán, phê duyệt 2 người, biểu phí, vận chuyển, danh mục và nhân sự."
       />
 
@@ -206,18 +210,18 @@ function ConfigWorkspace({
           {/* Read-only history for Platform Vouchers & Coins (zero create/credit actions) */}
           {canReadVouchers ? (
             <TabsContent value="voucher_san">
-              <section className="space-y-4" aria-label="Lịch sử voucher sàn và Xu">
+              <section className="space-y-4" aria-label="Lịch sử mã giảm giá nền tảng và Xu">
                 <Alert role="note">
                   <Info className="size-4" aria-hidden="true" />
                   <AlertDescription>
-                    Chế độ chỉ đọc lịch sử. Voucher sàn và chương trình cấp Xu đã ngừng phát hành
-                    mới.
+                    Chế độ chỉ đọc lịch sử. Mã giảm giá nền tảng và chương trình cấp Xu đã ngừng
+                    phát hành mới.
                   </AlertDescription>
                 </Alert>
 
                 {vouchersError ? (
                   <ErrorState
-                    title="Không thể tải lịch sử voucher sàn"
+                    title="Không thể tải lịch sử mã giảm giá nền tảng"
                     description={vouchersError}
                     onRetry={() => router.refresh()}
                   />
@@ -225,7 +229,7 @@ function ConfigWorkspace({
                   <IndexTable
                     toolbar={
                       <span className="text-xs text-muted-foreground tabular-nums">
-                        {formatInt(filteredVouchers.length)} voucher
+                        {formatInt(filteredVouchers.length)} mã giảm giá
                       </span>
                     }
                   >
@@ -239,8 +243,8 @@ function ConfigWorkspace({
                           type="search"
                           value={voucherQuery}
                           onChange={(e) => setVoucherQuery(e.target.value)}
-                          placeholder="Tìm mã hoặc tên voucher..."
-                          aria-label="Tìm lịch sử voucher sàn"
+                          placeholder="Tìm mã hoặc tên chương trình giảm giá..."
+                          aria-label="Tìm lịch sử mã giảm giá nền tảng"
                           className="h-9 bg-card pl-8"
                         />
                       </div>
@@ -250,11 +254,11 @@ function ConfigWorkspace({
                           onValueChange={(v) =>
                             setVoucherScopeFilter(v as "all" | AdminVoucherScope)
                           }
-                          ariaLabel="Lọc phạm vi voucher"
+                          ariaLabel="Lọc phạm vi mã giảm giá"
                           options={[
                             { value: "all", label: "Tất cả phạm vi" },
-                            { value: "PLATFORM", label: "Voucher sàn" },
-                            { value: "FREESHIP", label: "Freeship" },
+                            { value: "PLATFORM", label: "Mã giảm giá nền tảng" },
+                            { value: "FREESHIP", label: "Miễn phí vận chuyển" },
                           ]}
                         />
                       </div>
@@ -264,7 +268,7 @@ function ConfigWorkspace({
                       <div className="p-4">
                         <EmptyState
                           icon={Ticket}
-                          title="Chưa có lịch sử voucher sàn phù hợp"
+                          title="Chưa có lịch sử mã giảm giá nền tảng phù hợp"
                           className="shadow-none"
                         />
                       </div>
@@ -476,9 +480,9 @@ function ConfigWorkspace({
 
 export function AdminConfigClient(props: AdminConfigClientProps) {
   return (
-    <Suspense fallback={<AdminSuspenseFallback title="Cấu hình sàn" />}>
+    <Suspense fallback={<AdminSuspenseFallback title="Cài đặt nền tảng" />}>
       <AdminStateGate
-        title="Cấu hình sàn"
+        title="Cài đặt nền tảng"
         emptyTitle="Chưa có dữ liệu cấu hình"
         emptyMessage="Không có mục cấu hình khả dụng cho vai trò hiện tại."
         errorTitle="Không thể tải cấu hình nền tảng"

@@ -491,7 +491,7 @@ function ModerationContent({
         {flaggedKeywords.length > 0 && (
           <Alert>
             <AlertTriangle className="size-4 text-badge-warning-ink" aria-hidden="true" />
-            <AlertTitle>Từ khoá cần kiểm tra ({formatInt(flaggedKeywords.length)})</AlertTitle>
+            <AlertTitle>Từ khóa cần kiểm tra ({formatInt(flaggedKeywords.length)})</AlertTitle>
             <AlertDescription>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {flaggedKeywords.map((kw) => (
@@ -515,7 +515,7 @@ function ModerationContent({
             <AdminDetailField label="Biến thể & tồn khả dụng" mono>
               {formatInt(item.skus.length)} SKU, tồn {formatInt(totalStock)} sản phẩm
             </AdminDetailField>
-            <AdminDetailField label="Mã gian hàng" mono>
+            <AdminDetailField label="Mã cửa hàng" mono>
               {item.shop_id}
             </AdminDetailField>
             <AdminDetailField label="Ngày tạo" mono>
@@ -527,7 +527,7 @@ function ModerationContent({
         <div className="space-y-1">
           <div className="text-xs font-medium text-muted-foreground">Mô tả sản phẩm</div>
           <p className="rounded-lg border border-border bg-muted/30 p-3 text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]">
-            {item.description || "Gian hàng chưa nhập mô tả."}
+            {item.description || "Cửa hàng chưa nhập mô tả."}
           </p>
         </div>
 
@@ -584,7 +584,7 @@ function ModerationContent({
         {canReviewProducts ? (
           <div className="space-y-3 rounded-lg border border-border bg-card p-4">
             <Field>
-              <FieldLabel htmlFor={noteInputId}>Lý do kiểm duyệt (bắt buộc khi Từ chối)</FieldLabel>
+              <FieldLabel htmlFor={noteInputId}>Lý do kiểm duyệt (bắt buộc khi từ chối)</FieldLabel>
               <Input
                 id={noteInputId}
                 type="text"
@@ -593,7 +593,7 @@ function ModerationContent({
                   setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }));
                   if (productErrorId === item.id) setProductErrorId(null);
                 }}
-                placeholder="Nhập ghi chú duyệt hoặc lý do từ chối gửi gian hàng..."
+                placeholder="Nhập ghi chú duyệt hoặc lý do từ chối gửi cửa hàng..."
               />
               {productErrorId === item.id && (
                 <FieldError>Vui lòng nhập lý do cụ thể trước khi từ chối sản phẩm.</FieldError>
@@ -700,7 +700,7 @@ function ModerationContent({
                   setQuery(e.target.value);
                 }}
                 placeholder="Tìm tên sản phẩm, mô tả..."
-                aria-label="Tìm kiếm trong hàng đợi duyệt sản phẩm"
+                aria-label="Tìm kiếm trong hàng đợi kiểm duyệt sản phẩm"
                 className="h-9 bg-card pl-8"
               />
             </div>
@@ -764,7 +764,7 @@ function ModerationContent({
                                   {item.name}
                                 </div>
                                 <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                                  Shop {item.shop_id.slice(0, 8)}
+                                  Cửa hàng {item.shop_id.slice(0, 8)}
                                   {flagged.length > 0 && (
                                     <span className="font-medium text-badge-warning-ink">
                                       {" · "}Gắn cờ: {flagged.join(", ")}
@@ -872,7 +872,7 @@ function ModerationContent({
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <SheetDescription className="tabular-nums">
-                    Mã {activeProduct.id.slice(0, 8)} · Shop {activeProduct.shop_id.slice(0, 8)}
+                    Mã {activeProduct.id.slice(0, 8)} · Cửa hàng {activeProduct.shop_id.slice(0, 8)}
                   </SheetDescription>
                   {products.length > 0 && (
                     <div className="flex items-center gap-1">
@@ -916,7 +916,7 @@ function ModerationContent({
         description={
           confirmDecision
             ? confirmDecision.decision === "APPROVE"
-              ? `Phê duyệt sản phẩm "${confirmDecision.item.name}" để hiển thị trên site gian hàng?`
+              ? `Phê duyệt sản phẩm "${confirmDecision.item.name}" để hiển thị trên website cửa hàng?`
               : `Từ chối sản phẩm "${confirmDecision.item.name}" và gửi lý do về người bán?`
             : ""
         }
@@ -946,8 +946,8 @@ function ModerationContent({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Kiểm duyệt nội dung"
-        subtitle="Duyệt sản phẩm gian hàng đăng bán và quản lý quy tắc từ khoá cấm."
+        title="Kiểm duyệt sản phẩm"
+        subtitle="Kiểm duyệt sản phẩm cửa hàng đăng bán và quản lý quy tắc từ khóa cấm."
       />
 
       {showBothTabs ? (
@@ -964,7 +964,7 @@ function ModerationContent({
               </Badge>
             </TabsTrigger>
             <TabsTrigger value="banned_keywords" className="gap-1.5">
-              <span>Từ khoá cấm</span>
+              <span>Từ khóa cấm</span>
               <Badge variant="neutral" className="px-1.5 py-0 text-[11px] tabular-nums">
                 {formatInt(bannedCount)}
               </Badge>
@@ -1029,11 +1029,11 @@ function AdminModerationRoute({
 
   return (
     <AdminStateGate
-      title="Kiểm duyệt nội dung"
-      emptyTitle="Hàng đợi duyệt sản phẩm đang trống"
+      title="Kiểm duyệt sản phẩm"
+      emptyTitle="Hàng đợi kiểm duyệt sản phẩm đang trống"
       emptyMessage="Tất cả sản phẩm gửi lên đã được xử lý."
-      errorTitle="Không thể tải hàng đợi duyệt sản phẩm"
-      errorMessage="Dịch vụ duyệt sản phẩm tạm gián đoạn. Vui lòng thử lại."
+      errorTitle="Không thể tải hàng đợi kiểm duyệt sản phẩm"
+      errorMessage="Dịch vụ kiểm duyệt sản phẩm tạm gián đoạn. Vui lòng thử lại."
       loadingRows={5}
     >
       {({ initialQuery, initialSelected }) => (
@@ -1053,7 +1053,7 @@ function AdminModerationRoute({
 
 export default function AdminModerationClient(props: AdminModerationClientProps) {
   return (
-    <Suspense fallback={<AdminSuspenseFallback title="Kiểm duyệt nội dung" />}>
+    <Suspense fallback={<AdminSuspenseFallback title="Kiểm duyệt sản phẩm" />}>
       <AdminModerationRoute {...props} />
     </Suspense>
   );

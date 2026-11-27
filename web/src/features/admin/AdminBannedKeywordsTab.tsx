@@ -63,7 +63,7 @@ interface Props {
 const KEYWORD_CATEGORIES: Array<{ value: string; label: string }> = [
   { value: "COUNTERFEIT", label: "Hàng giả / vi phạm bản quyền" },
   { value: "PROHIBITED", label: "Hàng cấm kinh doanh" },
-  { value: "OFF_PLATFORM", label: "Dẫn giao dịch ngoài sàn" },
+  { value: "OFF_PLATFORM", label: "Dẫn giao dịch ngoài nền tảng" },
   { value: "SPAM", label: "Spam / nội dung vi phạm" },
   { value: "OTHER", label: "Nhóm khác" },
 ];
@@ -168,7 +168,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       setTotal(res?.total ?? list.length);
     } catch (err) {
       if (controller.signal.aborted || loadSeqRef.current !== seq) return;
-      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách từ khoá cấm lúc này."));
+      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách từ khóa cấm lúc này."));
     } finally {
       if (!controller.signal.aborted && loadSeqRef.current === seq) {
         setLoading(false);
@@ -230,9 +230,9 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       setPreviewResult(null);
       await loadKeywords();
       onMutated?.();
-      showToast(`Đã thêm từ khoá cấm "${clean}".`);
+      showToast(`Đã thêm từ khóa cấm "${clean}".`);
     } catch (err) {
-      setFormError(getErrorMessage(err, "Không thể thêm từ khoá cấm."));
+      setFormError(getErrorMessage(err, "Không thể thêm từ khóa cấm."));
     } finally {
       setSubmitting(false);
     }
@@ -250,7 +250,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
   const handleSaveEdit = async (kwId: string) => {
     const clean = editTerm.trim();
     if (!clean) {
-      setEditError("Từ khoá cấm không được để trống.");
+      setEditError("Từ khóa cấm không được để trống.");
       return;
     }
     setEditError(null);
@@ -271,9 +271,9 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       setEditingId(null);
       await loadKeywords();
       onMutated?.();
-      showToast(`Đã cập nhật từ khoá cấm "${clean}".`);
+      showToast(`Đã cập nhật từ khóa cấm "${clean}".`);
     } catch (err) {
-      setEditError(getErrorMessage(err, "Không thể cập nhật từ khoá cấm."));
+      setEditError(getErrorMessage(err, "Không thể cập nhật từ khóa cấm."));
     } finally {
       setBusyId(null);
     }
@@ -298,11 +298,11 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       onMutated?.();
       showToast(
         !kw.is_active
-          ? `Đã bật quy tắc từ khoá "${kw.term}".`
-          : `Đã tạm tắt quy tắc từ khoá "${kw.term}".`
+          ? `Đã bật quy tắc từ khóa "${kw.term}".`
+          : `Đã tạm tắt quy tắc từ khóa "${kw.term}".`
       );
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể thay đổi trạng thái từ khoá cấm."));
+      showToast(getErrorMessage(err, "Không thể thay đổi trạng thái từ khóa cấm."));
     } finally {
       setBusyId(null);
     }
@@ -317,10 +317,10 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       setConfirmDeleteKeyword(null);
       await loadKeywords();
       onMutated?.();
-      showToast(`Đã xóa từ khoá cấm "${kw.term}".`);
+      showToast(`Đã xóa từ khóa cấm "${kw.term}".`);
     } catch (err) {
       setConfirmDeleteKeyword(null);
-      showToast(getErrorMessage(err, "Không thể xóa từ khoá cấm."));
+      showToast(getErrorMessage(err, "Không thể xóa từ khóa cấm."));
     } finally {
       setBusyId(null);
     }
@@ -396,7 +396,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
         <Card aria-labelledby="kw-create-heading">
           <CardHeader className="border-b border-border pb-3">
             <CardTitle id="kw-create-heading">
-              Thêm quy tắc từ khoá cấm &amp; xem trước ảnh hưởng
+              Thêm quy tắc từ khóa cấm &amp; xem trước ảnh hưởng
             </CardTitle>
             <CardAction>
               <span className="text-xs text-muted-foreground">Tối đa 120 ký tự</span>
@@ -476,7 +476,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                   {previewLoading ? "Đang kiểm tra..." : "Xem trước ảnh hưởng"}
                 </Button>
                 <Button type="submit" size="sm" disabled={submitting || previewLoading}>
-                  {submitting ? "Đang lưu..." : "Lưu từ khoá cấm"}
+                  {submitting ? "Đang lưu..." : "Lưu từ khóa cấm"}
                 </Button>
               </div>
             </form>
@@ -568,7 +568,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
         <Card aria-labelledby="kw-rescan-heading">
           <CardHeader className="border-b border-border pb-3">
             <CardTitle id="kw-rescan-heading">
-              Quét lại sản phẩm đang bán theo từ khoá cấm
+              Quét lại sản phẩm đang bán theo từ khóa cấm
             </CardTitle>
             <CardAction>
               <span className="text-xs text-muted-foreground">Lô 500 sản phẩm</span>
@@ -634,7 +634,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                   <AdminDetailField label="Đã quét" mono>
                     {formatInt(rescanProgress.scannedCount)} sản phẩm
                   </AdminDetailField>
-                  <AdminDetailField label="Chặn / Gắn cờ duyệt" mono>
+                  <AdminDetailField label="Chặn / gắn cờ duyệt" mono>
                     {formatInt(rescanProgress.blockedCount)} chặn ·{" "}
                     {formatInt(rescanProgress.flaggedCount)} gắn cờ
                   </AdminDetailField>
@@ -648,7 +648,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                           <TableRow>
                             <TableHead>Sản phẩm (tối đa 20 mẫu)</TableHead>
                             <TableHead>Trạng thái trước quét</TableHead>
-                            <TableHead>Từ khoá khớp</TableHead>
+                            <TableHead>Từ khóa khớp</TableHead>
                             <TableHead>Mức xử lý</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -713,7 +713,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
           toolbar={
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
               <h2 id="kw-list-heading" className="text-sm font-semibold text-foreground">
-                Danh sách từ khoá cấm ({formatInt(total)})
+                Danh sách từ khóa cấm ({formatInt(total)})
               </h2>
               <Button type="button" variant="outline" size="xs" onClick={() => void loadKeywords()}>
                 <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -733,8 +733,8 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Tìm từ khoá cấm..."
-                  aria-label="Tìm từ khoá cấm"
+                  placeholder="Tìm từ khóa cấm..."
+                  aria-label="Tìm từ khóa cấm"
                   className="h-9 bg-card pl-8"
                 />
               </div>
@@ -780,7 +780,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
 
           {loading ? (
             <div className="space-y-2.5 p-5" role="status" aria-live="polite">
-              <p className="text-xs text-muted-foreground">Đang tải danh sách từ khoá cấm...</p>
+              <p className="text-xs text-muted-foreground">Đang tải danh sách từ khóa cấm...</p>
               {Array.from({ length: 4 }).map((_, i) => (
                 <Skeleton key={i} className="h-10 w-full rounded-md" />
               ))}
@@ -788,7 +788,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
           ) : errorMsg ? (
             <div className="p-4">
               <ErrorState
-                title="Không thể tải từ khoá cấm"
+                title="Không thể tải từ khóa cấm"
                 description={errorMsg}
                 onRetry={() => void loadKeywords()}
                 className="shadow-none"
@@ -798,8 +798,8 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
             <div className="p-4">
               <EmptyState
                 icon={ShieldBan}
-                title="Chưa có từ khoá cấm nào khớp bộ lọc hiện tại"
-                description="Thêm quy tắc từ khoá mới ở khung trên hoặc mở rộng bộ lọc."
+                title="Chưa có từ khóa cấm nào khớp bộ lọc hiện tại"
+                description="Thêm quy tắc từ khóa mới ở khung trên hoặc mở rộng bộ lọc."
                 className="shadow-none"
               />
             </div>
@@ -809,7 +809,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                 <Table aria-labelledby="kw-list-heading">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Từ khoá</TableHead>
+                      <TableHead>Từ khóa</TableHead>
                       <TableHead>Nhóm vi phạm</TableHead>
                       <TableHead>Hành động</TableHead>
                       <TableHead>Hiệu lực</TableHead>
@@ -909,7 +909,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                                   checked={kw.is_active}
                                   disabled={isBusy}
                                   onCheckedChange={() => void handleToggleActive(kw)}
-                                  aria-label={`Bật hoặc tắt từ khoá ${kw.term}`}
+                                  aria-label={`Bật hoặc tắt từ khóa ${kw.term}`}
                                 />
                                 <Label
                                   htmlFor={`kw-active-${kw.id}`}
@@ -993,7 +993,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                       {isEditing ? (
                         <div className="space-y-3">
                           <Field>
-                            <FieldLabel htmlFor={`m-kw-term-${kw.id}`}>Từ khoá cấm</FieldLabel>
+                            <FieldLabel htmlFor={`m-kw-term-${kw.id}`}>Từ khóa cấm</FieldLabel>
                             <Input
                               id={`m-kw-term-${kw.id}`}
                               type="text"
@@ -1091,7 +1091,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                                   checked={kw.is_active}
                                   disabled={isBusy}
                                   onCheckedChange={() => void handleToggleActive(kw)}
-                                  aria-label={`Bật hoặc tắt từ khoá ${kw.term}`}
+                                  aria-label={`Bật hoặc tắt từ khóa ${kw.term}`}
                                 />
                                 <Label
                                   htmlFor={`m-kw-active-${kw.id}`}
@@ -1141,10 +1141,10 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
 
       <AdminConfirmActionDialog
         open={Boolean(confirmDeleteKeyword)}
-        title="Xác nhận xóa từ khoá cấm"
+        title="Xác nhận xóa từ khóa cấm"
         description={
           confirmDeleteKeyword
-            ? `Xóa quy tắc từ khoá cấm "${confirmDeleteKeyword.term}"? Sản phẩm mới sẽ không còn bị lọc theo cụm từ này.`
+            ? `Xóa quy tắc từ khóa cấm "${confirmDeleteKeyword.term}"? Sản phẩm mới sẽ không còn bị lọc theo cụm từ này.`
             : ""
         }
         confirmLabel="Xác nhận xóa"

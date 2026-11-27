@@ -160,7 +160,7 @@ export type ReconciliationMainTab =
 const CHANNEL_TABS: Array<{ id: SalesChannelFilter; label: string; dataChannelTab: string }> = [
   { id: "", label: "Tất cả kênh", dataChannelTab: "ALL" },
   { id: "MARKETPLACE", label: "Sàn NexusMart", dataChannelTab: "MARKETPLACE" },
-  { id: "STOREFRONT", label: "Site riêng", dataChannelTab: "STOREFRONT" },
+  { id: "STOREFRONT", label: "Website cửa hàng", dataChannelTab: "STOREFRONT" },
 ];
 
 const PAGE_SIZE = 20;
@@ -169,7 +169,7 @@ const ALL_PAYOUT_SENTINEL = "__all_payout__";
 
 function channelScopeLabel(channel: SalesChannelFilter): string {
   if (channel === "MARKETPLACE") return "Sàn NexusMart";
-  if (channel === "STOREFRONT") return "Site riêng";
+  if (channel === "STOREFRONT") return "Website cửa hàng";
   return "tất cả kênh";
 }
 
@@ -1020,7 +1020,7 @@ function ReconciliationContent({
   if (loadError && mainTab === "ledger") {
     return (
       <div className="space-y-5">
-        <PageHeader title="Đối soát & hoàn tiền" />
+        <PageHeader title="Đối soát & sổ cái" />
         <ErrorState
           title="Không thể tải sổ cái đối soát"
           description={loadError}
@@ -1087,7 +1087,7 @@ function ReconciliationContent({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Đối soát & hoàn tiền"
+        title="Đối soát & sổ cái"
         subtitle="Theo dõi sổ cái ghi kép, đối soát VietQR & COD CSV, xử lý giao dịch lệch và hoàn tiền 2 bước."
         primaryAction={headerPrimaryAction}
       />
@@ -1098,7 +1098,7 @@ function ReconciliationContent({
         className="space-y-4"
       >
         <div className="max-w-full overflow-x-auto pb-0.5">
-          <TabsList aria-label="Phân hệ đối soát và hoàn tiền">
+          <TabsList aria-label="Phân hệ đối soát và sổ cái">
             {tabsWithLiveCounts.map((t) => (
               <TabsTrigger key={t.id} value={t.id}>
                 <span>{t.label}</span>
@@ -1164,12 +1164,12 @@ function ReconciliationContent({
             <MetricStrip
               items={[
                 {
-                  label: "Tổng Ghi có",
+                  label: "Tổng ghi có",
                   value: formatVnd(totalCredits),
                   hint: "Số nguyên VND",
                 },
                 {
-                  label: "Tổng Ghi nợ",
+                  label: "Tổng ghi nợ",
                   value: formatVnd(totalDebits),
                   hint: "Đối ứng ghi kép",
                 },
@@ -1185,7 +1185,7 @@ function ReconciliationContent({
                 {
                   label: "Tài khoản sổ cái",
                   value: formatInt(ledger?.accounts.length ?? 0),
-                  hint: "Escrow, gian hàng & sàn",
+                  hint: "Ký quỹ, cửa hàng & nền tảng",
                 },
               ]}
             />
@@ -1370,7 +1370,7 @@ function ReconciliationContent({
                       { value: "all", label: "Tất cả nhóm tài khoản" },
                       { value: "ASSET", label: "Tài sản" },
                       { value: "LIABILITY", label: "Công nợ phải trả" },
-                      { value: "REVENUE", label: "Doanh thu sàn" },
+                      { value: "REVENUE", label: "Doanh thu nền tảng" },
                       { value: "EXPENSE", label: "Chi phí / hoàn trả" },
                     ]}
                   />
@@ -1393,8 +1393,8 @@ function ReconciliationContent({
                         <TableRow>
                           <TableHead>Mã tài khoản</TableHead>
                           <TableHead>Nhóm tài khoản</TableHead>
-                          <TableHead className="text-right">Tổng Ghi nợ</TableHead>
-                          <TableHead className="text-right">Tổng Ghi có</TableHead>
+                          <TableHead className="text-right">Tổng ghi nợ</TableHead>
+                          <TableHead className="text-right">Tổng ghi có</TableHead>
                           <TableHead className="text-right">Số dư hiện tại</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -1475,7 +1475,7 @@ function ReconciliationContent({
               <Card>
                 <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <CardTitle>Đối soát COD từ tệp CSV hãng vận chuyển</CardTitle>
+                    <CardTitle>Đối soát COD từ tệp CSV đơn vị vận chuyển</CardTitle>
                     <CardDescription>
                       Tải bảng kê thu hộ (.csv UTF-8, tối đa 2 MiB · 5.000 dòng) qua hộp thoại nhập
                       tệp.
@@ -1494,7 +1494,7 @@ function ReconciliationContent({
                 <MetricStrip
                   items={[
                     {
-                      label: "Khớp / Tổng dòng",
+                      label: "Khớp / tổng dòng",
                       value: `${formatInt(codResult.run.matched_count)} / ${formatInt(codResult.run.total_rows)}`,
                     },
                     {
@@ -1502,11 +1502,11 @@ function ReconciliationContent({
                       value: formatVnd(codResult.run.total_matched_vnd),
                     },
                     {
-                      label: "Lệch tiền / Thiếu trên sàn",
+                      label: "Lệch tiền / thiếu trên hệ thống",
                       value: `${formatInt(codResult.run.amount_mismatch_count)} lệch · ${formatInt(codResult.run.missing_local_count)} thiếu`,
                     },
                     {
-                      label: "Chưa giao / Đã đối soát trước",
+                      label: "Chưa giao / đã đối soát trước",
                       value: `${formatInt(codResult.run.not_delivered_count)} chưa giao · ${formatInt(codResult.run.already_reconciled_count)} trùng`,
                     },
                   ]}
@@ -1533,8 +1533,8 @@ function ReconciliationContent({
                           <TableRow>
                             <TableHead>Dòng</TableHead>
                             <TableHead>Mã vận đơn</TableHead>
-                            <TableHead className="text-right">Trên sàn</TableHead>
-                            <TableHead className="text-right">Tệp hãng</TableHead>
+                            <TableHead className="text-right">Trên hệ thống</TableHead>
+                            <TableHead className="text-right">Tệp đơn vị vận chuyển</TableHead>
                             <TableHead>Trạng thái</TableHead>
                             <TableHead>Ghi chú</TableHead>
                           </TableRow>
@@ -1600,7 +1600,7 @@ function ReconciliationContent({
                                 </span>
                                 <span>·</span>
                                 <span className="tabular-nums">
-                                  Sàn {formatVnd(item.local_amount_vnd)}
+                                  Hệ thống {formatVnd(item.local_amount_vnd)}
                                 </span>
                                 {noteText ? (
                                   <>
@@ -1684,7 +1684,7 @@ function ReconciliationContent({
                       options={[
                         { value: "", label: "Tất cả kênh bán" },
                         { value: "MARKETPLACE", label: "Sàn NexusMart" },
-                        { value: "STOREFRONT", label: "Site riêng" },
+                        { value: "STOREFRONT", label: "Website cửa hàng" },
                       ]}
                     />
                   </div>
@@ -1710,7 +1710,7 @@ function ReconciliationContent({
                           <TableRow>
                             <TableHead>Ngày &amp; loại</TableHead>
                             <TableHead>Đối tác / tệp</TableHead>
-                            <TableHead className="text-right">Khớp / Tổng</TableHead>
+                            <TableHead className="text-right">Khớp / tổng</TableHead>
                             <TableHead className="text-right">Mục lệch</TableHead>
                             <TableHead className="text-right">Tổng khớp</TableHead>
                             <TableHead>Trạng thái</TableHead>
@@ -2257,8 +2257,8 @@ function ReconciliationContent({
                         type="search"
                         value={payoutShopFilter}
                         onChange={(e) => setPayoutShopFilter(e.target.value)}
-                        placeholder="Lọc theo mã gian hàng..."
-                        aria-label="Lọc chi trả theo mã gian hàng"
+                        placeholder="Lọc theo mã cửa hàng..."
+                        aria-label="Lọc chi trả theo mã cửa hàng"
                         className="h-8 w-52 bg-card"
                       />
                       <Button type="submit" variant="outline" size="xs" disabled={payoutsLoading}>
@@ -2318,11 +2318,11 @@ function ReconciliationContent({
                       <TableHeader>
                         <TableRow>
                           <TableHead>Thời gian</TableHead>
-                          <TableHead>Gian hàng</TableHead>
+                          <TableHead>Cửa hàng</TableHead>
                           <TableHead className="text-right">Số tiền</TableHead>
                           <TableHead>Tài khoản nhận</TableHead>
                           <TableHead>Trạng thái</TableHead>
-                          <TableHead>Mã chuyển / Lý do</TableHead>
+                          <TableHead>Mã chuyển / lý do</TableHead>
                           <TableHead className="text-right">Thao tác</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -2555,7 +2555,7 @@ function ReconciliationContent({
                       <TableHeader>
                         <TableRow>
                           <TableHead>Mã đơn</TableHead>
-                          <TableHead>Gian hàng &amp; vận đơn</TableHead>
+                          <TableHead>Cửa hàng &amp; vận đơn</TableHead>
                           <TableHead className="text-right">Tổng tiền</TableHead>
                           <TableHead>Trạng thái</TableHead>
                           <TableHead className="text-right">Thao tác</TableHead>
@@ -2587,7 +2587,7 @@ function ReconciliationContent({
                               </TableCell>
                               <TableCell>
                                 <div className="font-medium text-foreground">
-                                  Shop {ord.shop_id.slice(0, 8)}
+                                  Cửa hàng {ord.shop_id.slice(0, 8)}
                                 </div>
                                 <div className="text-xs text-muted-foreground">
                                   {ord.tracking_code || getPaymentMethodLabel(ord.payment_method)}
@@ -2637,7 +2637,9 @@ function ReconciliationContent({
                             <>
                               <Money vnd={ord.total_payable_vnd} size="sm" />
                               <span>·</span>
-                              <span>{ord.tracking_code || `Shop ${ord.shop_id.slice(0, 8)}`}</span>
+                              <span>
+                                {ord.tracking_code || `Cửa hàng ${ord.shop_id.slice(0, 8)}`}
+                              </span>
                             </>
                           }
                           onClick={() => {
@@ -2786,8 +2788,8 @@ function ReconciliationContent({
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {payoutDecisionTarget.decision === "APPROVE"
-                    ? `Xác nhận chi trả ${formatVnd(payoutDecisionTarget.payout.amount_vnd)} tới tài khoản ${payoutDecisionTarget.payout.bank_name} (${payoutDecisionTarget.payout.bank_account_masked} — ${payoutDecisionTarget.payout.account_holder_name}) của gian hàng ${payoutDecisionTarget.payout.shop_id}.`
-                    : `Từ chối yêu cầu rút ${formatVnd(payoutDecisionTarget.payout.amount_vnd)} của gian hàng ${payoutDecisionTarget.payout.shop_id}. Số tiền tạm giữ sẽ được hoàn lại vào số dư khả dụng của người bán.`}
+                    ? `Xác nhận chi trả ${formatVnd(payoutDecisionTarget.payout.amount_vnd)} tới tài khoản ${payoutDecisionTarget.payout.bank_name} (${payoutDecisionTarget.payout.bank_account_masked} — ${payoutDecisionTarget.payout.account_holder_name}) của cửa hàng ${payoutDecisionTarget.payout.shop_id}.`
+                    : `Từ chối yêu cầu rút ${formatVnd(payoutDecisionTarget.payout.amount_vnd)} của cửa hàng ${payoutDecisionTarget.payout.shop_id}. Số tiền tạm giữ sẽ được hoàn lại vào số dư khả dụng của người bán.`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
 
@@ -2921,10 +2923,10 @@ function ReconciliationContent({
                     <DetailItem label="Nhóm tài khoản">
                       {getAccountTypeLabelVi(drawerTarget.account.account_type)}
                     </DetailItem>
-                    <DetailItem label="Tổng Ghi nợ" numeric>
+                    <DetailItem label="Tổng ghi nợ" numeric>
                       {formatVnd(drawerTarget.account.debit_total_vnd)}
                     </DetailItem>
-                    <DetailItem label="Tổng Ghi có" numeric>
+                    <DetailItem label="Tổng ghi có" numeric>
                       {formatVnd(drawerTarget.account.credit_total_vnd)}
                     </DetailItem>
                     <DetailItem label="Số dư ròng" numeric>
@@ -3026,9 +3028,7 @@ function ReconciliationContent({
 
                           {queueAction === "ASSIGN" ? (
                             <Field className="gap-1.5">
-                              <FieldLabel htmlFor="q-payment-id">
-                                Mã thanh toán nội bộ (payment_id)
-                              </FieldLabel>
+                              <FieldLabel htmlFor="q-payment-id">Mã thanh toán nội bộ</FieldLabel>
                               <Input
                                 id="q-payment-id"
                                 type="text"
@@ -3038,7 +3038,7 @@ function ReconciliationContent({
                                   setQueuePaymentId(e.target.value);
                                   setQueueFormError(null);
                                 }}
-                                placeholder="Nhập payment_id cần gán khớp..."
+                                placeholder="Nhập mã thanh toán cần gán khớp..."
                                 className="bg-card"
                               />
                             </Field>
@@ -3116,9 +3116,7 @@ function ReconciliationContent({
 
                     {drawerTarget.refund.status.toUpperCase() === "PENDING_APPROVAL" ? (
                       <div className="space-y-3 rounded-xl border border-border bg-card p-4">
-                        <h3 className="text-sm font-semibold text-foreground">
-                          Phê duyệt 2 người (Maker–Checker)
-                        </h3>
+                        <h3 className="text-sm font-semibold text-foreground">Phê duyệt 2 người</h3>
                         {canDecideTwoPersonApproval({
                           actorId: user.id,
                           actorRole: user.role,
@@ -3247,7 +3245,7 @@ function ReconciliationContent({
                   >
                     <FieldGroup className="gap-3.5">
                       <Field className="gap-1.5">
-                        <FieldLabel htmlFor="new-rf-payment">Mã thanh toán (payment_id)</FieldLabel>
+                        <FieldLabel htmlFor="new-rf-payment">Mã thanh toán</FieldLabel>
                         <Input
                           id="new-rf-payment"
                           type="text"
@@ -3259,7 +3257,7 @@ function ReconciliationContent({
                         />
                       </Field>
                       <Field className="gap-1.5">
-                        <FieldLabel htmlFor="new-rf-order">Mã đơn hàng (order_id)</FieldLabel>
+                        <FieldLabel htmlFor="new-rf-order">Mã đơn hàng</FieldLabel>
                         <Input
                           id="new-rf-order"
                           type="text"
@@ -3330,10 +3328,10 @@ function ReconciliationContent({
                       <DetailItem label="Mã vận đơn" numeric>
                         {drawerTarget.order.tracking_code || EMPTY_DASH}
                       </DetailItem>
-                      <DetailItem label="Gian hàng" numeric>
+                      <DetailItem label="Cửa hàng" numeric>
                         {drawerTarget.order.shop_id}
                       </DetailItem>
-                      <DetailItem label="Người mua" numeric>
+                      <DetailItem label="Khách hàng" numeric>
                         {drawerTarget.order.buyer_id}
                       </DetailItem>
                     </DetailGrid>
@@ -3387,9 +3385,9 @@ function ReconciliationContent({
 
 export function AdminReconciliationClient(props: AdminReconciliationClientProps) {
   return (
-    <Suspense fallback={<AdminSuspenseFallback title="Đối soát & hoàn tiền" />}>
+    <Suspense fallback={<AdminSuspenseFallback title="Đối soát & sổ cái" />}>
       <AdminStateGate
-        title="Đối soát & hoàn tiền"
+        title="Đối soát & sổ cái"
         emptyTitle="Chưa có dữ liệu đối soát"
         emptyMessage="Sổ cái sẽ hiển thị ngay khi phát sinh giao dịch."
         errorTitle="Không thể tải sổ đối soát"

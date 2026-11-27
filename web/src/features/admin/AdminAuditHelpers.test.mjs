@@ -7,10 +7,7 @@ import {
   getAdminAuditActionLabelVi,
   normalizeAuditTimeParam,
 } from "./AdminAuditHelpers.ts";
-import {
-  ADMIN_AUDIT_TARGET_TYPE_LABELS,
-  getAdminAuditTargetTypeLabel,
-} from "./types.ts";
+import { ADMIN_AUDIT_TARGET_TYPE_LABELS, getAdminAuditTargetTypeLabel } from "./types.ts";
 
 test("normalizeAuditTimeParam converts YYYY-MM-DD in UTC+7 and rejects invalid calendar dates", () => {
   assert.equal(normalizeAuditTimeParam("2026-11-25", "start"), "2026-11-25T00:00:00+07:00");
@@ -130,8 +127,8 @@ test("ADMIN_AUDIT_TARGET_TYPE_LABELS matches real gateway auditTargetType and se
     if (t !== "admin") {
       assert.notEqual(
         getAdminAuditTargetTypeLabel(t),
-        "Hệ thống quản trị",
-        `target_type "${t}" must not fall back to generic "Hệ thống quản trị"`
+        "Trang quản trị",
+        `target_type "${t}" must not fall back to generic "Trang quản trị"`
       );
     }
   }

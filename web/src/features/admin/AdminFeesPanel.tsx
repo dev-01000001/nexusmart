@@ -129,7 +129,9 @@ export function AdminFeesPanel() {
       setActivePaymentFeeIds(activeIds);
       setPaymentFees(mergedList);
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, "Không thể tải biểu phí sàn và phí thanh toán lúc này."));
+      setErrorMsg(
+        getErrorMessage(err, "Không thể tải biểu phí nền tảng và phí thanh toán lúc này.")
+      );
     } finally {
       setLoading(false);
     }
@@ -230,7 +232,7 @@ export function AdminFeesPanel() {
   if (errorMsg) {
     return (
       <ErrorState
-        title="Không thể tải biểu phí sàn"
+        title="Không thể tải biểu phí nền tảng"
         description={errorMsg}
         onRetry={() => void loadFees()}
       />

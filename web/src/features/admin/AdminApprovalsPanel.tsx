@@ -214,14 +214,14 @@ export function AdminApprovalsPanel() {
       );
       showToast(
         decision === "APPROVE"
-          ? "Đã phê duyệt tạm khóa gian hàng."
-          : "Đã từ chối yêu cầu khóa gian hàng."
+          ? "Đã phê duyệt tạm khóa cửa hàng."
+          : "Đã từ chối yêu cầu khóa cửa hàng."
       );
       await loadApprovals();
     } catch (err) {
       setActionErrorById((prev) => ({
         ...prev,
-        [item.id]: getErrorMessage(err, "Không thể xử lý phê duyệt yêu cầu khóa gian hàng."),
+        [item.id]: getErrorMessage(err, "Không thể xử lý phê duyệt yêu cầu khóa cửa hàng."),
       }));
     } finally {
       setBusyId(null);
@@ -269,7 +269,7 @@ export function AdminApprovalsPanel() {
 
   const typeOptions = [
     { value: "", label: "Tất cả loại yêu cầu" },
-    ...(canReadShopApprovals ? [{ value: "shop", label: "Khóa gian hàng" }] : []),
+    ...(canReadShopApprovals ? [{ value: "shop", label: "Khóa cửa hàng" }] : []),
     ...(canReadRefunds ? [{ value: "refund", label: "Hoàn tiền giá trị lớn" }] : []),
   ];
 
@@ -325,13 +325,13 @@ export function AdminApprovalsPanel() {
             <Card aria-labelledby="approvals-shop-heading">
               <CardHeader>
                 <CardTitle id="approvals-shop-heading">
-                  Yêu cầu tạm khóa gian hàng ({formatInt(shopApprovals.length)})
+                  Yêu cầu tạm khóa cửa hàng ({formatInt(shopApprovals.length)})
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 {shopApprovals.length === 0 ? (
                   <p className="rounded-lg border border-border bg-muted/35 p-4 text-center text-[13px] text-muted-foreground">
-                    Không có yêu cầu khóa gian hàng nào khớp bộ lọc.
+                    Không có yêu cầu khóa cửa hàng nào khớp bộ lọc.
                   </p>
                 ) : (
                   shopApprovals.map((item) => {
@@ -427,7 +427,7 @@ export function AdminApprovalsPanel() {
                                 disabled={isBusy}
                                 onClick={() => void handleDecideShop(item, "APPROVE")}
                               >
-                                {isBusy ? "Đang xử lý..." : "Duyệt khóa gian hàng"}
+                                {isBusy ? "Đang xử lý..." : "Duyệt khóa cửa hàng"}
                               </Button>
                               <Button
                                 type="button"

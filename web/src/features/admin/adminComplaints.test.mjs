@@ -4,10 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  formatAdminOrderPaymentDisplay,
-  getAdminOrderStatusMeta,
-} from "./adminApiTypes.ts";
+import { formatAdminOrderPaymentDisplay, getAdminOrderStatusMeta } from "./adminApiTypes.ts";
 import { getAdminOrderStatusMeta as getAdminOrderStatusMetaFromTypes } from "./types.ts";
 import { GATEWAY_ORDER_STATUS_LABELS } from "../../lib/format.ts";
 import { localVnInputToIso } from "./adminMeta.ts";
@@ -52,8 +49,8 @@ test("normalizeComplaint sanitizes evidence photo URLs and maps gateway complain
   assert.equal(c.id, "cmp-9f8e7d6c-1234");
   assert.equal(c.complaint_code, "KN-CMP-9F8E");
   assert.equal(c.order_code, "DH-ORD-AABB");
-  assert.equal(c.buyer_name, "Người mua usr-buye");
-  assert.equal(c.shop_name, "Gian hàng shop-01");
+  assert.equal(c.buyer_name, "Khách hàng usr-buye");
+  assert.equal(c.shop_name, "Cửa hàng shop-01");
   assert.equal(c.status, "OPEN");
   assert.equal(c.buyer_reason, "Áo nhận được bị rách đường chỉ ở vai phải");
   assert.deepEqual(c.evidence_urls, [
@@ -113,7 +110,7 @@ test("getComplaintStatusMeta and resolution state helpers return Vietnamese labe
   assert.equal(isComplaintResolved("RESOLVED"), true);
   assert.equal(isComplaintResolved("DISMISSED"), true);
 
-  assert.equal(getComplaintResolutionLabelVi("REFUND"), "Hoàn tiền cho người mua");
+  assert.equal(getComplaintResolutionLabelVi("REFUND"), "Hoàn tiền cho khách hàng");
   assert.equal(getComplaintResolutionLabelVi("REPLACE"), "Đổi sản phẩm thay thế");
   assert.equal(getComplaintResolutionLabelVi("DISMISS"), "Bác khiếu nại");
 });
