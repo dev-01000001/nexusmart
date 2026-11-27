@@ -3373,21 +3373,23 @@ async fn test_pg_p2_7_release_escrow_no_abba_deadlock_with_multi_alloc_update() 
         .await
         .unwrap();
 
-    // Sort the two allocations by UUID so `a1_id < a2_id`.
-    let mut alloc_ids: Vec<Uuid> = pwa.allocations.iter().map(|a| a.id).collect();
-    alloc_ids.sort();
-    let (a1_id, a2_id) = (alloc_ids[0], alloc_ids[1]);
+    // Sort the two allocations by UUID so `a1_id < a2_id`, keeping track of `a1`'s sub-order ID.
+    let mut allocs_sorted: Vec<(Uuid, String)> = pwa
+        .allocations
+        .iter()
+        .map(|a| (a.id, a.order_id.clone()))
+        .collect();
+    allocs_sorted.sort_by_key(|(id, _)| *id);
+    let ((a1_id, ord_a1), (a2_id, _)) = (allocs_sorted[0].clone(), allocs_sorted[1].clone());
     assert!(a1_id < a2_id);
 
     // Deterministic AB-BA interleaving:
     // TX1 simulates `confirm_vietqr_payment_tx` having locked `payments` and visiting `a2` (higher
     // UUID, e.g. lower physical ctid) before `a1`.
-    // - Without P2-7 fix: `release_escrow(&grp, None)` does NOT lock `payments`, locks `a1` first
-    //   (`ORDER BY a.id ASC FOR UPDATE OF a`), then blocks on `a2` held by TX1; when TX1 next runs
-    //   `UPDATE payment_shop_allocations ... WHERE payment_id = $1`, PostgreSQL aborts with `40P01`.
-    // - With P2-7 fix: `release_escrow` locks `payments` first (`lock_payment_group_tx`), blocks
-    //   cleanly on `payments` before touching `a1`, TX1 updates both `a1` & `a2` and commits, and
-    //   `release_escrow` returns clean `PaymentError::Conflict` with zero `40P01`!
+    // - With P2-7 fix + SEC-06 sub-order scoping: `release_escrow(&ord_a1, None)` locks `payments`
+    //   first (`lock_payment_group_tx`), blocks cleanly on `payments` before touching `a1`, TX1
+    //   updates both `a1` & `a2` and commits, and `release_escrow` returns clean `PaymentError::Conflict`
+    //   with zero `40P01`!
     let mut tx_confirm = db.pool.begin().await.unwrap();
     let confirm_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
         .fetch_one(&mut *tx_confirm)
@@ -3406,11 +3408,10 @@ async fn test_pg_p2_7_release_escrow_no_abba_deadlock_with_multi_alloc_update() 
             .unwrap();
 
     let svc_rel = svc.clone();
-    let grp_rel = grp.clone();
-    let rel_handle = tokio::spawn(async move { svc_rel.release_escrow(&grp_rel, None).await });
+    let ord_rel = ord_a1.clone();
+    let rel_handle = tokio::spawn(async move { svc_rel.release_escrow(&ord_rel, None).await });
 
-    // Wait until `release_escrow` is blocked by `tx_confirm` (on `payments` with fix, or on `a2`
-    // after locking `a1` without fix).
+    // Wait until `release_escrow` is blocked by `tx_confirm` on `payments`.
     wait_for_blocked_by_pid(&db.pool, confirm_pid, "", 1).await;
 
     // Now TX1 runs the exact multi-row UPDATE from `confirm_vietqr_payment_tx`: must NOT hit 40P01!
@@ -5883,4 +5884,468 @@ async fn test_pg_migration_0010_upgrade_from_0009_with_existing_data() {
             .await;
         admin.close().await;
     }
+}
+
+// =============================================================================
+// 16. SEC2-PAY: SEC-06 (sub-order-only release_escrow), SEC-07 (per-shop payout
+//     idempotency_key), and SEC-03 (decided_by != requested_by guard)
+// =============================================================================
+
+#[tokio::test]
+async fn test_pg_sec2_escrow_release_suborder_scope_and_not_found() {
+    let Some(db) = TestDb::setup(
+        "test_pg_sec2_escrow_release_suborder_scope_and_not_found",
+        8,
+    )
+    .await
+    else {
+        return;
+    };
+    let svc = db.service();
+    let grpc = PaymentGrpcServer::new(svc.clone(), db.auth());
+    let admin_tok = sign_test_jwt(
+        TEST_USER_SECRET,
+        json!({
+            "sub": "admin-sec06",
+            "role": "admin",
+            "shop_id": "",
+            "exp": Utc::now().timestamp() + 300,
+        }),
+    );
+
+    // 1. Multi-shop MARKETPLACE checkout: payments.{order_id,order_group_id} = grp_mp,
+    //    allocations store distinct sub-order IDs ord_mp_1 / ord_mp_2.
+    let grp_mp = Uuid::new_v4().to_string();
+    let ord_mp_1 = Uuid::new_v4().to_string();
+    let ord_mp_2 = Uuid::new_v4().to_string();
+    let shop_mp_1 = format!("shop-sec06-1-{}", Uuid::new_v4());
+    let shop_mp_2 = format!("shop-sec06-2-{}", Uuid::new_v4());
+
+    let pwa_mp = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_mp.clone(),
+            order_id: grp_mp.clone(),
+            user_id: "buyer-sec06-mp".into(),
+            amount_vnd: 500_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![
+                ShopAllocationInput {
+                    order_id: Some(ord_mp_1.clone()),
+                    shop_id: shop_mp_1.clone(),
+                    subtotal_vnd: 280_000,
+                    commission_vnd: 20_000,
+                    shipping_fee_vnd: 20_000,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".into(),
+                    storefront_shop_id: String::new(),
+                },
+                ShopAllocationInput {
+                    order_id: Some(ord_mp_2.clone()),
+                    shop_id: shop_mp_2.clone(),
+                    subtotal_vnd: 180_000,
+                    commission_vnd: 10_000,
+                    shipping_fee_vnd: 20_000,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".into(),
+                    storefront_shop_id: String::new(),
+                },
+            ],
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("idem-sec06-mp-{}", Uuid::new_v4())),
+            supersede_previous: false,
+            sales_channel: "MARKETPLACE".into(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-sec06-mp".into(),
+        })
+        .await
+        .expect("create multi-shop MARKETPLACE payment");
+
+    let (wh_mp, raw_mp) = succeeded_webhook(
+        pwa_mp.payment.id,
+        &grp_mp,
+        &format!("TX-SEC06-MP-{}", Uuid::new_v4()),
+        500_000,
+    );
+    svc.process_verified_webhook(wh_mp, raw_mp, "vietqr_mock", "tr-sec06-mp")
+        .await
+        .expect("confirm MARKETPLACE payment");
+
+    // Settle BOTH sub-orders to pending_release: shop_mp_1 = 260k, shop_mp_2 = 170k.
+    svc.settle_order_to_pending(&ord_mp_1)
+        .await
+        .expect("settle ord_mp_1");
+    svc.settle_order_to_pending(&ord_mp_2)
+        .await
+        .expect("settle ord_mp_2");
+
+    // 1a. Passing checkout group ID -> NotFound (service + gRPC), ZERO balance change for either shop.
+    let grp_err = svc.release_escrow(&grp_mp, None).await.unwrap_err();
+    assert!(
+        matches!(grp_err, PaymentError::NotFound(_)),
+        "release_escrow with checkout group ID must return NotFound, got: {grp_err:?}"
+    );
+    let grp_grpc_err = grpc
+        .release_escrow(grpc_req_with_token(
+            pb::ReleaseEscrowRequest {
+                order_id: grp_mp.clone(),
+                shop_id: String::new(),
+            },
+            &admin_tok,
+        ))
+        .await
+        .unwrap_err();
+    assert_eq!(grp_grpc_err.code(), tonic::Code::NotFound);
+
+    let b1_before = svc.get_seller_balance(&shop_mp_1).await.unwrap();
+    let b2_before = svc.get_seller_balance(&shop_mp_2).await.unwrap();
+    assert_eq!(b1_before.pending_vnd, 260_000);
+    assert_eq!(b1_before.available_vnd, 0);
+    assert_eq!(b2_before.pending_vnd, 170_000);
+    assert_eq!(b2_before.available_vnd, 0);
+
+    // 1b. Passing exact sub-order ID ord_mp_1 (without shop_id_filter, mirroring gateway) releases ONLY shop_mp_1.
+    let rel_1 = svc
+        .release_escrow(&ord_mp_1, None)
+        .await
+        .expect("release sub-order ord_mp_1");
+    assert!(rel_1.released);
+    assert!(!rel_1.already_released);
+    assert_eq!(rel_1.released_amount_vnd, 260_000);
+
+    let b1_after = svc.get_seller_balance(&shop_mp_1).await.unwrap();
+    let b2_after = svc.get_seller_balance(&shop_mp_2).await.unwrap();
+    assert_eq!(b1_after.pending_vnd, 0);
+    assert_eq!(b1_after.available_vnd, 260_000);
+    assert_eq!(b2_after.pending_vnd, 170_000);
+    assert_eq!(b2_after.available_vnd, 0);
+
+    // 1c. Idempotent replay on ord_mp_1 returns already_released=true with 0 VND.
+    let rel_1_replay = svc
+        .release_escrow(&ord_mp_1, None)
+        .await
+        .expect("idempotent replay ord_mp_1");
+    assert!(rel_1_replay.released);
+    assert!(rel_1_replay.already_released);
+    assert_eq!(rel_1_replay.released_amount_vnd, 0);
+
+    // 2. Unknown order ID -> NotFound (never 200 released:false).
+    let unknown_id = Uuid::new_v4().to_string();
+    let unknown_err = svc.release_escrow(&unknown_id, None).await.unwrap_err();
+    assert!(
+        matches!(unknown_err, PaymentError::NotFound(_)),
+        "unknown order_id must return NotFound, got: {unknown_err:?}"
+    );
+
+    // 3. STOREFRONT 1-shop checkout: payments.{order_id,order_group_id} = grp_sf,
+    //    allocation stores sub-order ID ord_sf.
+    let grp_sf = Uuid::new_v4().to_string();
+    let ord_sf = Uuid::new_v4().to_string();
+    let shop_sf = format!("shop-sec06-sf-{}", Uuid::new_v4());
+    let pwa_sf = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_sf.clone(),
+            order_id: grp_sf.clone(),
+            user_id: "buyer-sec06-sf".into(),
+            amount_vnd: 220_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![ShopAllocationInput {
+                order_id: Some(ord_sf.clone()),
+                shop_id: shop_sf.clone(),
+                subtotal_vnd: 200_000,
+                commission_vnd: 10_000,
+                shipping_fee_vnd: 20_000,
+                platform_discount_vnd: 0,
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: shop_sf.clone(),
+            }],
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("idem-sec06-sf-{}", Uuid::new_v4())),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_sf.clone(),
+            trace_id: "tr-sec06-sf".into(),
+        })
+        .await
+        .expect("create STOREFRONT payment");
+    let (wh_sf, raw_sf) = succeeded_webhook(
+        pwa_sf.payment.id,
+        &grp_sf,
+        &format!("TX-SEC06-SF-{}", Uuid::new_v4()),
+        220_000,
+    );
+    svc.process_verified_webhook(wh_sf, raw_sf, "vietqr_mock", "tr-sec06-sf")
+        .await
+        .expect("confirm STOREFRONT payment");
+
+    // Group ID -> NotFound even for single-shop STOREFRONT; held sub-order -> Conflict.
+    assert!(matches!(
+        svc.release_escrow(&grp_sf, None).await,
+        Err(PaymentError::NotFound(_))
+    ));
+    assert!(matches!(
+        svc.release_escrow(&ord_sf, None).await,
+        Err(PaymentError::Conflict(_))
+    ));
+
+    svc.settle_order_to_pending(&ord_sf)
+        .await
+        .expect("settle STOREFRONT sub-order");
+    let rel_sf = svc
+        .release_escrow(&ord_sf, None)
+        .await
+        .expect("release STOREFRONT sub-order");
+    assert!(rel_sf.released);
+    assert!(!rel_sf.already_released);
+    assert_eq!(rel_sf.released_amount_vnd, 190_000);
+    assert_eq!(
+        svc.get_seller_balance(&shop_sf)
+            .await
+            .unwrap()
+            .available_vnd,
+        190_000
+    );
+
+    // 4. Fully refunded sub-order allocation must return Conflict (never 200 released:false).
+    let grp_rf = Uuid::new_v4().to_string();
+    let ord_rf = Uuid::new_v4().to_string();
+    let shop_rf = format!("shop-sec06-rf-{}", Uuid::new_v4());
+    let pwa_rf = svc
+        .create_payment(sample_vietqr_input(
+            &grp_rf,
+            &ord_rf,
+            "buyer-sec06-rf",
+            &shop_rf,
+            100_000,
+            5_000,
+            20_000,
+            0,
+            Some(format!("idem-sec06-rf-{}", Uuid::new_v4())),
+        ))
+        .await
+        .unwrap();
+    let (wh_rf, raw_rf) = succeeded_webhook(
+        pwa_rf.payment.id,
+        &grp_rf,
+        &format!("TX-SEC06-RF-{}", Uuid::new_v4()),
+        120_000,
+    );
+    svc.process_verified_webhook(wh_rf, raw_rf, "vietqr_mock", "tr-sec06-rf")
+        .await
+        .unwrap();
+    svc.create_refund(CreateRefundInput {
+        payment_id: Some(pwa_rf.payment.id),
+        order_id: ord_rf.clone(),
+        amount_vnd: 120_000,
+        reason: "full_refund_before_release".into(),
+        idempotency_key: format!("rf-sec06-{}", Uuid::new_v4()),
+        trace_id: "tr-sec06-rf".into(),
+        require_approval_if_large: false,
+        requested_by: None,
+        created_by_service: false,
+    })
+    .await
+    .unwrap();
+    let refunded_err = svc.release_escrow(&ord_rf, None).await.unwrap_err();
+    assert!(
+        matches!(refunded_err, PaymentError::Conflict(_)),
+        "fully refunded allocation must return Conflict (not 200 released:false), got: {refunded_err:?}"
+    );
+
+    db.cleanup().await;
+}
+
+#[tokio::test]
+async fn test_pg_sec2_payout_per_shop_idempotency_and_self_decision_guard() {
+    let Some(db) = TestDb::setup(
+        "test_pg_sec2_payout_per_shop_idempotency_and_self_decision_guard",
+        8,
+    )
+    .await
+    else {
+        return;
+    };
+    let svc = db.service();
+    let grpc = PaymentGrpcServer::new(svc.clone(), db.auth());
+
+    // 1. Verify migration 0020 dropped global UNIQUE by name and added composite UNIQUE (shop_id, idempotency_key).
+    let constraints: Vec<String> = sqlx::query_scalar(
+        r#"
+        SELECT c.conname
+        FROM pg_constraint c
+        JOIN pg_class t ON t.oid = c.conrelid
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        WHERE n.nspname = $1
+          AND t.relname = 'seller_payouts'
+          AND c.contype = 'u'
+        ORDER BY c.conname ASC
+        "#,
+    )
+    .bind(&db.schema)
+    .fetch_all(&db.pool)
+    .await
+    .expect("query seller_payouts unique constraints");
+    assert!(
+        !constraints
+            .iter()
+            .any(|c| c == "seller_payouts_idempotency_key_key"),
+        "global UNIQUE seller_payouts_idempotency_key_key must be dropped, found: {constraints:?}"
+    );
+    assert!(
+        constraints
+            .iter()
+            .any(|c| c == "uq_seller_payouts_shop_idempotency_key"),
+        "composite UNIQUE uq_seller_payouts_shop_idempotency_key must exist, found: {constraints:?}"
+    );
+
+    // Helper: fund a shop's seller_available balance via VietQR -> settle -> release_escrow.
+    let shop_a = format!("shop-sec07-a-{}", Uuid::new_v4());
+    let shop_b = format!("shop-sec07-b-{}", Uuid::new_v4());
+    for (shop, tag, sub) in [(&shop_a, "a", 300_000_i64), (&shop_b, "b", 400_000_i64)] {
+        let ord = format!("ord-sec07-{tag}-{}", Uuid::new_v4());
+        let p = svc
+            .create_payment(sample_vietqr_input(
+                &ord,
+                &ord,
+                &format!("buyer-{tag}"),
+                shop,
+                sub,
+                0,
+                0,
+                0,
+                Some(format!("idem-fund-{tag}-{}", Uuid::new_v4())),
+            ))
+            .await
+            .unwrap();
+        let (wh, raw) = succeeded_webhook(
+            p.payment.id,
+            &ord,
+            &format!("TX-SEC07-{tag}-{}", Uuid::new_v4()),
+            sub,
+        );
+        svc.process_verified_webhook(wh, raw, "vietqr_mock", "tr-sec07")
+            .await
+            .unwrap();
+        svc.settle_order_to_pending(&ord).await.unwrap();
+        svc.release_escrow(&ord, Some(shop)).await.unwrap();
+    }
+
+    // 2. SEC-07: Two different shops using the EXACT same idempotency_key both succeed independently.
+    let shared_key = format!("payout-shared-{}", Uuid::new_v4());
+    let payout_a = svc
+        .request_seller_payout(nexusmart_payment::domain::RequestSellerPayoutInput {
+            shop_id: shop_a.clone(),
+            amount_vnd: 100_000,
+            idempotency_key: shared_key.clone(),
+            requested_by_user_id: "user-dual-role".into(),
+        })
+        .await
+        .expect("shop_a creates payout with shared_key");
+    assert_eq!(payout_a.shop_id, shop_a);
+    assert_eq!(payout_a.amount_vnd, 100_000);
+    assert_eq!(payout_a.status, "PENDING");
+
+    let payout_b = svc
+        .request_seller_payout(nexusmart_payment::domain::RequestSellerPayoutInput {
+            shop_id: shop_b.clone(),
+            amount_vnd: 250_000,
+            idempotency_key: shared_key.clone(),
+            requested_by_user_id: "seller-b".into(),
+        })
+        .await
+        .expect("shop_b creates separate payout with identical shared_key");
+    assert_ne!(payout_b.id, payout_a.id);
+    assert_eq!(payout_b.shop_id, shop_b);
+    assert_eq!(payout_b.amount_vnd, 250_000);
+    assert_eq!(payout_b.status, "PENDING");
+
+    // 3. Same shop replays same key -> returns existing payout (idempotent); different amount -> Conflict.
+    let payout_a_replay = svc
+        .request_seller_payout(nexusmart_payment::domain::RequestSellerPayoutInput {
+            shop_id: shop_a.clone(),
+            amount_vnd: 100_000,
+            idempotency_key: shared_key.clone(),
+            requested_by_user_id: "user-dual-role".into(),
+        })
+        .await
+        .expect("shop_a idempotent replay");
+    assert_eq!(payout_a_replay.id, payout_a.id);
+
+    let diff_amt_err = svc
+        .request_seller_payout(nexusmart_payment::domain::RequestSellerPayoutInput {
+            shop_id: shop_a.clone(),
+            amount_vnd: 120_000,
+            idempotency_key: shared_key.clone(),
+            requested_by_user_id: "user-dual-role".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(diff_amt_err, PaymentError::Conflict(_)));
+
+    // 4. SEC-03: decided_by == requested_by must return Forbidden (gRPC PermissionDenied)
+    //    for both APPROVE and REJECT, leaving payout PENDING and balance unchanged.
+    let self_approve_err = svc
+        .decide_seller_payout(nexusmart_payment::domain::DecideSellerPayoutInput {
+            payout_id: payout_a.id,
+            decision: nexusmart_payment::domain::PayoutDecision::Approve,
+            reason: String::new(),
+            decided_by_user_id: "user-dual-role".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(self_approve_err, PaymentError::Forbidden(_)));
+
+    let self_reject_err = svc
+        .decide_seller_payout(nexusmart_payment::domain::DecideSellerPayoutInput {
+            payout_id: payout_a.id,
+            decision: nexusmart_payment::domain::PayoutDecision::Reject,
+            reason: "self reject attempt".into(),
+            decided_by_user_id: "user-dual-role".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(self_reject_err, PaymentError::Forbidden(_)));
+
+    let self_admin_tok = sign_test_jwt(
+        TEST_USER_SECRET,
+        json!({
+            "sub": "user-dual-role",
+            "role": "admin",
+            "shop_id": "",
+            "exp": Utc::now().timestamp() + 300,
+        }),
+    );
+    let grpc_self_err = grpc
+        .decide_seller_payout(grpc_req_with_token(
+            pb::DecideSellerPayoutRequest {
+                payout_id: payout_a.id.to_string(),
+                decision: "APPROVE".into(),
+                reason: String::new(),
+                decided_by_user_id: String::new(),
+            },
+            &self_admin_tok,
+        ))
+        .await
+        .unwrap_err();
+    assert_eq!(grpc_self_err.code(), tonic::Code::PermissionDenied);
+
+    // Balance and PENDING status remain untouched after self-decision rejection.
+    let bal_a_pending = svc.get_seller_balance(&shop_a).await.unwrap();
+    assert_eq!(bal_a_pending.available_vnd, 200_000);
+    assert_eq!(bal_a_pending.payout_pending_vnd, 100_000);
+
+    // 5. Different admin user can approve cleanly.
+    let approved_a = svc
+        .decide_seller_payout(nexusmart_payment::domain::DecideSellerPayoutInput {
+            payout_id: payout_a.id,
+            decision: nexusmart_payment::domain::PayoutDecision::Approve,
+            reason: String::new(),
+            decided_by_user_id: "admin-checker-1".into(),
+        })
+        .await
+        .expect("different checker approves payout_a");
+    assert_eq!(approved_a.status, "COMPLETED");
+    assert_eq!(approved_a.decided_by, "admin-checker-1");
+    assert!(approved_a.transfer_ref.starts_with("MOCKBANK-"));
+
+    db.cleanup().await;
 }

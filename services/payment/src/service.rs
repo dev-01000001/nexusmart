@@ -26,10 +26,10 @@ use crate::domain::{
     validate_adjust_cod_shipping_fee_input, validate_allocations_sum,
     validate_cod_fee_adjustment_replay, validate_cod_reconciliation_rows,
     validate_group_can_create_payment, validate_payment_idempotency_match,
-    validate_payment_method_eligibility, validate_payout_decision_input,
-    validate_payout_idempotency_match, validate_payout_request_input,
-    validate_reconciliation_provider_tx_accountable, validate_refund_bank_account,
-    validate_refund_eligibility, validate_refund_idempotency_match,
+    validate_payment_method_eligibility, validate_payout_decision_actor,
+    validate_payout_decision_input, validate_payout_idempotency_match,
+    validate_payout_request_input, validate_reconciliation_provider_tx_accountable,
+    validate_refund_bank_account, validate_refund_eligibility, validate_refund_idempotency_match,
     validate_resolve_reconciliation_idempotency_match, validate_set_fee_config,
     validate_settle_refund_idempotency_match, validate_suborder_refund_cap,
     validate_supersede_previous_payments, validate_update_payment_method_config, vn_day_utc_bounds,
@@ -4594,16 +4594,20 @@ impl PaymentService {
         Ok(settled)
     }
 
-    /// Releases escrow for `order_id` (optionally scoped to `shop_id`) from `seller_pending:<shop_id>`
-    /// to `seller_available:<shop_id>` (early release override for admin).
+    /// Releases escrow for a single sub-order `order_id` (optionally scoped to `shop_id`) from
+    /// `seller_pending:<shop_id>` to `seller_available:<shop_id>` (early release override for admin).
     /// Review P1-4: ONLY allows allocations already settled to `pending_release` (after `order.completed`);
     /// rejects with `409 Conflict` if any active allocation is still `awaiting_collection` or `held`.
+    /// SEC-06: strictly matches `payment_shop_allocations.order_id = $1` (never parent `payments.order_id`
+    /// or `payments.order_group_id`) so passing a checkout group ID returns `NotFound` and never releases
+    /// sibling shops in a multi-shop MARKETPLACE checkout.
     pub async fn release_escrow(
         &self,
         order_id: &str,
         shop_id_filter: Option<&str>,
     ) -> Result<EscrowReleaseResult> {
-        if order_id.trim().is_empty() {
+        let order_id = order_id.trim();
+        if order_id.is_empty() {
             return Err(PaymentError::Validation("order_id is required".to_string()));
         }
         let shop_filter = shop_id_filter.map(str::trim).filter(|s| !s.is_empty());
@@ -4618,27 +4622,31 @@ impl PaymentService {
             r#"
             SELECT p.order_id, p.order_group_id
             FROM payments p
-            LEFT JOIN payment_shop_allocations a ON a.payment_id = p.id
-            WHERE (a.order_id = $1 OR p.order_id = $1 OR p.order_group_id = $1)
+            JOIN payment_shop_allocations a ON a.payment_id = p.id
+            WHERE a.order_id = $1
+              AND ($2::TEXT IS NULL OR a.shop_id = $2)
               AND p.status NOT IN ('cancelled', 'expired', 'failed', 'superseded')
             ORDER BY p.id ASC
             LIMIT 1
             "#,
         )
         .bind(order_id)
+        .bind(shop_filter)
         .fetch_optional(&mut *tx)
         .await?;
-        if let Some((pay_order_id, pay_group_id)) = group_keys {
-            let _locked_group =
-                lock_payment_group_tx(&mut tx, &pay_order_id, &pay_group_id).await?;
-        }
+        let Some((pay_order_id, pay_group_id)) = group_keys else {
+            return Err(PaymentError::NotFound(format!(
+                "escrow allocation not found for order {order_id}"
+            )));
+        };
+        let _locked_group = lock_payment_group_tx(&mut tx, &pay_order_id, &pay_group_id).await?;
 
         let active_allocs = sqlx::query_as::<_, ShopAllocationRecord>(
             r#"
             SELECT a.*
             FROM payment_shop_allocations a
             JOIN payments p ON p.id = a.payment_id
-            WHERE (a.order_id = $1 OR p.order_id = $1 OR p.order_group_id = $1)
+            WHERE a.order_id = $1
               AND ($2::TEXT IS NULL OR a.shop_id = $2)
               AND p.status NOT IN ('cancelled', 'expired', 'failed', 'superseded')
             ORDER BY a.id ASC
@@ -4649,6 +4657,12 @@ impl PaymentService {
         .bind(shop_filter)
         .fetch_all(&mut *tx)
         .await?;
+
+        if active_allocs.is_empty() {
+            return Err(PaymentError::NotFound(format!(
+                "escrow allocation not found for order {order_id}"
+            )));
+        }
 
         if let Some(unsettled) = active_allocs
             .iter()
@@ -4667,14 +4681,20 @@ impl PaymentService {
             .collect();
 
         if pending_allocs.is_empty() {
-            let already_released = active_allocs.iter().any(|a| a.escrow_status == "released");
-            tx.commit().await?;
-            return Ok(EscrowReleaseResult {
-                order_id: order_id.to_string(),
-                released: already_released,
-                released_amount_vnd: 0,
-                already_released,
-            });
+            if active_allocs.iter().any(|a| a.escrow_status == "released") {
+                tx.commit().await?;
+                return Ok(EscrowReleaseResult {
+                    order_id: order_id.to_string(),
+                    released: true,
+                    released_amount_vnd: 0,
+                    already_released: true,
+                });
+            }
+            let alloc = &active_allocs[0];
+            return Err(PaymentError::Conflict(format!(
+                "cannot release escrow for order {order_id}: allocation {} is in status '{}'",
+                alloc.id, alloc.escrow_status
+            )));
         }
 
         // F11 / p4 Item F: Never release `seller_pending -> seller_available` while any
@@ -4894,7 +4914,7 @@ impl PaymentService {
     /// Creates a PENDING seller payout request (UC-PAY05), immediately holding funds via
     /// Debit `seller_available:<shop>` / Credit `seller_payout_hold:<shop>` in one transaction.
     /// Fetches verified bank metadata from `user.GetShopBankAccountForPayout` (service token),
-    /// enforces at most one PENDING payout per shop, and is idempotent by `idempotency_key`.
+    /// enforces at most one PENDING payout per shop, and is idempotent by `(shop_id, idempotency_key)`.
     pub async fn request_seller_payout(
         &self,
         input: RequestSellerPayoutInput,
@@ -4904,15 +4924,21 @@ impl PaymentService {
         let idempotency_key = input.idempotency_key.trim();
         let requested_by = input.requested_by_user_id.trim();
 
-        // Fast idempotent replay check before calling user service.
+        // Fast idempotent replay check (scoped per shop_id) before calling user service.
         if let Some(existing) = sqlx::query_as::<_, SellerPayoutRecord>(
-            "SELECT * FROM seller_payouts WHERE idempotency_key = $1",
+            "SELECT * FROM seller_payouts WHERE shop_id = $1 AND idempotency_key = $2",
         )
+        .bind(shop_id)
         .bind(idempotency_key)
         .fetch_optional(&self.pool)
         .await?
         {
-            validate_payout_idempotency_match(&existing, shop_id, input.amount_vnd)?;
+            validate_payout_idempotency_match(
+                &existing,
+                shop_id,
+                idempotency_key,
+                input.amount_vnd,
+            )?;
             return Ok(existing);
         }
 
@@ -4927,15 +4953,21 @@ impl PaymentService {
         // Lock seller_available:<shop> to serialize concurrent withdrawal requests for this shop.
         let available_vnd = ledger::get_seller_available_balance_tx(&mut tx, shop_id).await?;
 
-        // Re-check idempotency_key inside the lock to handle concurrent identical replays cleanly.
+        // Re-check (shop_id, idempotency_key) inside the lock to handle concurrent identical replays cleanly.
         if let Some(existing) = sqlx::query_as::<_, SellerPayoutRecord>(
-            "SELECT * FROM seller_payouts WHERE idempotency_key = $1",
+            "SELECT * FROM seller_payouts WHERE shop_id = $1 AND idempotency_key = $2",
         )
+        .bind(shop_id)
         .bind(idempotency_key)
         .fetch_optional(&mut *tx)
         .await?
         {
-            validate_payout_idempotency_match(&existing, shop_id, input.amount_vnd)?;
+            validate_payout_idempotency_match(
+                &existing,
+                shop_id,
+                idempotency_key,
+                input.amount_vnd,
+            )?;
             tx.commit().await?;
             return Ok(existing);
         }
@@ -5116,6 +5148,9 @@ impl PaymentService {
                 payout.id, current_status
             )));
         }
+
+        // ponytail: maker-checker bắt buộc trước khi nối ngân hàng thật
+        validate_payout_decision_actor(&payout.requested_by, decided_by)?;
 
         ledger::lock_seller_payout_accounts_tx(&mut tx, &payout.shop_id).await?;
         let channel = ChannelAttribution::storefront(&payout.shop_id)?;

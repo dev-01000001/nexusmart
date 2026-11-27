@@ -1095,16 +1095,29 @@ pub fn validate_payout_decision_input(input: &DecideSellerPayoutInput) -> Result
 pub fn validate_payout_idempotency_match(
     existing: &SellerPayoutRecord,
     shop_id: &str,
+    idempotency_key: &str,
     amount_vnd: i64,
 ) -> Result<()> {
-    if existing.shop_id != shop_id {
-        return Err(PaymentError::Forbidden(
-            "idempotency_key belongs to another shop".to_string(),
+    if existing.shop_id != shop_id || existing.idempotency_key != idempotency_key {
+        return Err(PaymentError::Internal(
+            "payout idempotency record mismatch".to_string(),
         ));
     }
     if existing.amount_vnd != amount_vnd {
         return Err(PaymentError::Conflict(
             "idempotency_key already used with a different payout amount".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+pub fn validate_payout_decision_actor(requested_by: &str, decided_by: &str) -> Result<()> {
+    let requester = requested_by.trim();
+    let decider = decided_by.trim();
+    if !requester.is_empty() && requester == decider {
+        return Err(PaymentError::Forbidden(
+            "MAKER_CHECKER_CONFLICT: payout requester cannot approve or reject their own request"
+                .to_string(),
         ));
     }
     Ok(())
@@ -4921,5 +4934,58 @@ mod tests {
             classify_reconciliation_pair(None, None),
             ReconciliationDecision::Matched
         );
+    }
+
+    #[test]
+    fn test_sec2_payout_idempotency_match_and_self_decision_actor_guard() {
+        let now = Utc::now();
+        let rec = SellerPayoutRecord {
+            id: Uuid::new_v4(),
+            shop_id: "shop-a".into(),
+            amount_vnd: 150_000,
+            bank_name: "Vietcombank".into(),
+            bank_account_masked: "****0123".into(),
+            account_holder_name: "NGUYEN VAN A".into(),
+            status: "PENDING".into(),
+            idempotency_key: "shared-key-1".into(),
+            requested_by: "user-maker".into(),
+            decided_by: String::new(),
+            reject_reason: String::new(),
+            transfer_ref: String::new(),
+            created_at: now,
+            decided_at: None,
+            completed_at: None,
+        };
+
+        // Exact match for (shop_id, idempotency_key, amount_vnd) succeeds.
+        assert!(validate_payout_idempotency_match(&rec, "shop-a", "shared-key-1", 150_000).is_ok());
+
+        // Same (shop_id, idempotency_key) with different amount -> Conflict.
+        assert!(matches!(
+            validate_payout_idempotency_match(&rec, "shop-a", "shared-key-1", 200_000),
+            Err(PaymentError::Conflict(_))
+        ));
+
+        // Defensive mismatch must NOT return Forbidden cross-shop existence oracle.
+        let mismatch_err =
+            validate_payout_idempotency_match(&rec, "shop-b", "shared-key-1", 150_000).unwrap_err();
+        assert!(matches!(mismatch_err, PaymentError::Internal(_)));
+        assert!(!mismatch_err.to_string().contains("belongs to another shop"));
+
+        // SEC-03: decided_by == requested_by must return Forbidden (gRPC PermissionDenied).
+        let self_err = validate_payout_decision_actor("user-maker", "user-maker").unwrap_err();
+        assert!(matches!(self_err, PaymentError::Forbidden(_)));
+        assert_eq!(
+            self_err.to_tonic_status().code(),
+            tonic::Code::PermissionDenied
+        );
+        assert!(matches!(
+            validate_payout_decision_actor(" user-maker ", "user-maker"),
+            Err(PaymentError::Forbidden(_))
+        ));
+
+        // Different actor succeeds; legacy empty requested_by is allowed.
+        assert!(validate_payout_decision_actor("user-maker", "admin-checker").is_ok());
+        assert!(validate_payout_decision_actor("", "admin-checker").is_ok());
     }
 }

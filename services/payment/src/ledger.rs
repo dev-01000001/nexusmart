@@ -2258,9 +2258,9 @@ mod tests {
     #[test]
     fn test_seller_payout_two_step_workflow_invariants_approve_reject_and_guards() {
         use crate::domain::{
-            validate_payout_decision_input, validate_payout_idempotency_match,
-            validate_payout_request_input, DecideSellerPayoutInput, PayoutDecision,
-            RequestSellerPayoutInput, SellerPayoutRecord,
+            validate_payout_decision_actor, validate_payout_decision_input,
+            validate_payout_idempotency_match, validate_payout_request_input,
+            DecideSellerPayoutInput, PayoutDecision, RequestSellerPayoutInput, SellerPayoutRecord,
         };
         use chrono::Utc;
 
@@ -2283,8 +2283,12 @@ mod tests {
                 let shop = input.shop_id.trim();
                 let key = input.idempotency_key.trim();
 
-                if let Some(existing) = self.payouts.iter().find(|p| p.idempotency_key == key) {
-                    validate_payout_idempotency_match(existing, shop, input.amount_vnd)?;
+                if let Some(existing) = self
+                    .payouts
+                    .iter()
+                    .find(|p| p.shop_id == shop && p.idempotency_key == key)
+                {
+                    validate_payout_idempotency_match(existing, shop, key, input.amount_vnd)?;
                     return Ok(existing.clone());
                 }
                 if !bank_ready {
@@ -2350,6 +2354,7 @@ mod tests {
                         payout.id, payout.status
                     )));
                 }
+                validate_payout_decision_actor(&payout.requested_by, &input.decided_by_user_id)?;
                 let ch = ChannelAttribution::storefront(&payout.shop_id)?;
                 let now = Utc::now();
                 match input.decision {
@@ -2509,7 +2514,7 @@ mod tests {
             .unwrap_err();
         assert!(matches!(pending_err, PaymentError::PayoutPendingExists(_)));
 
-        // 6. Reject without reason -> Validation error.
+        // 6. Reject without reason -> Validation error; self-decision -> Forbidden.
         let no_reason_err = engine
             .decide(DecideSellerPayoutInput {
                 payout_id: p1.id,
@@ -2519,6 +2524,16 @@ mod tests {
             })
             .unwrap_err();
         assert!(matches!(no_reason_err, PaymentError::Validation(_)));
+
+        let self_decide_err = engine
+            .decide(DecideSellerPayoutInput {
+                payout_id: p1.id,
+                decision: PayoutDecision::Approve,
+                reason: String::new(),
+                decided_by_user_id: "seller-u1".into(),
+            })
+            .unwrap_err();
+        assert!(matches!(self_decide_err, PaymentError::Forbidden(_)));
 
         // 7. Reject p1 -> REJECTED, restores available_vnd to 450,000 and clears payout_pending_vnd to 0.
         let p1_rejected = engine
@@ -2605,5 +2620,52 @@ mod tests {
             double_approve,
             PaymentError::FailedPrecondition(_)
         ));
+
+        // 11. SEC-07: Another shop reusing the exact same idempotency_key ("key-p1") creates its own payout.
+        let shop_b = "shop-payout-test-b";
+        let sf_b = ChannelAttribution::storefront(shop_b).unwrap();
+        engine
+            .ledger
+            .post(&build_vietqr_confirm_tx(
+                Uuid::new_v4(),
+                200_000,
+                sf_b.clone(),
+            ))
+            .unwrap();
+        engine
+            .ledger
+            .post(
+                &build_escrow_settle_tx(
+                    "ord-pb",
+                    shop_b,
+                    200_000,
+                    0,
+                    180_000,
+                    10_000,
+                    10_000,
+                    sf_b.clone(),
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        engine
+            .ledger
+            .post(&build_escrow_release_tx("ord-pb", shop_b, 180_000, sf_b).unwrap())
+            .unwrap();
+        let pb1 = engine
+            .request(
+                RequestSellerPayoutInput {
+                    shop_id: shop_b.into(),
+                    amount_vnd: 120_000,
+                    idempotency_key: "key-p1".into(),
+                    requested_by_user_id: "seller-u2".into(),
+                },
+                true,
+            )
+            .unwrap();
+        assert_ne!(pb1.id, p1.id);
+        assert_eq!(pb1.shop_id, shop_b);
+        assert_eq!(pb1.amount_vnd, 120_000);
+        assert!(engine.ledger.summary().is_balanced);
     }
 }
