@@ -105,7 +105,7 @@ export function SitePreviewContent({
                           attributes: rawAttrs,
                           fallback: "Mặc định",
                         });
-                        return `${variantText} · SL: ${qty}`;
+                        return `${variantText} · Số lượng: ${qty}`;
                       })()}
                     </div>
                   </div>

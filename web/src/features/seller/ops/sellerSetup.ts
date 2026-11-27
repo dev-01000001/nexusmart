@@ -29,7 +29,7 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
     "Thêm sản phẩm kèm hình ảnh, giá bán và tồn kho SKU để bắt đầu mở bán trên website cửa hàng.";
   if (input.productsError) {
     productStatus = "unknown";
-    productDesc = "Chưa tải được danh sách sản phẩm. Tải lại trang để kiểm tra tiến độ.";
+    productDesc = "Không thể tải danh sách sản phẩm. Vui lòng tải lại trang để kiểm tra tiến độ.";
   } else if (input.productsCount >= 1) {
     productStatus = "done";
     productDesc = `Cửa hàng đã có ${input.productsCount} sản phẩm trong danh mục.`;
@@ -38,10 +38,12 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
   // 2. Bank account: done when PENDING_ADMIN_REVIEW or VERIFIED
   let bankStatus: SetupStepStatus = "todo";
   let bankBadge: { tone: StatusTone; label: string } | undefined;
-  let bankDesc = "Thêm và xác minh OTP tài khoản ngân hàng để nhận đối soát VietQR và thu hộ COD.";
+  let bankDesc =
+    "Liên kết và xác thực OTP tài khoản ngân hàng để nhận đối soát VietQR và thu hộ COD.";
   if (input.bankAccountError) {
     bankStatus = "unknown";
-    bankDesc = "Chưa kiểm tra được trạng thái tài khoản ngân hàng. Vào mục Tài chính để xem.";
+    bankDesc =
+      "Không thể kiểm tra trạng thái tài khoản ngân hàng. Vui lòng vào mục Tài chính để xem.";
   } else if (input.bankAccount) {
     const st = (input.bankAccount.status ?? "").trim().toUpperCase();
     if (st === "VERIFIED") {
@@ -54,10 +56,10 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
     } else if (st === "PENDING_OTP") {
       bankStatus = "todo";
       bankBadge = { tone: "attention", label: "Chờ xác thực OTP" };
-      bankDesc = "Hoàn tất bước nhập mã OTP để gửi tài khoản ngân hàng đi duyệt.";
+      bankDesc = "Hoàn tất xác thực OTP để gửi hồ sơ tài khoản ngân hàng xét duyệt.";
     } else if (st === "REJECTED") {
       bankStatus = "todo";
-      bankBadge = { tone: "critical", label: "Bị từ chối" };
+      bankBadge = { tone: "critical", label: "Đã từ chối" };
       bankDesc = input.bankAccount.review_note
         ? `Hồ sơ ngân hàng cần cập nhật lại: ${input.bankAccount.review_note}`
         : "Tài khoản ngân hàng trước đó chưa được duyệt. Vui lòng cập nhật lại thông tin.";
@@ -91,7 +93,7 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
   let domainDesc = "Kết nối tên miền thương hiệu riêng qua bản ghi DNS mà không mất phí nền tảng.";
   if (input.domainsError) {
     domainStatus = "unknown";
-    domainDesc = "Chưa kiểm tra được danh sách tên miền. Mở trang Tên miền riêng để xem.";
+    domainDesc = "Không thể kiểm tra danh sách tên miền. Vui lòng mở mục Tên miền riêng để xem.";
   } else {
     const customDomains = input.domains.filter((d) => d.kind === "CUSTOM");
     const activeCustom = customDomains.find((d) => d.status === "ACTIVE");
@@ -102,11 +104,11 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
       domainDesc = `Đã kết nối tên miền riêng ${activeCustom.host}.`;
     } else if (pendingCustom) {
       domainStatus = "todo";
-      domainBadge = { tone: "attention", label: "Đang xác minh" };
+      domainBadge = { tone: "attention", label: "Chờ xác minh" };
       domainDesc = `Tên miền ${pendingCustom.host} đang chờ xác minh bản ghi DNS.`;
     } else if (failedCustom) {
       domainStatus = "todo";
-      domainBadge = { tone: "critical", label: "Lỗi DNS" };
+      domainBadge = { tone: "critical", label: "Xác minh thất bại" };
       domainDesc = `Cấu hình DNS cho ${failedCustom.host} chưa khớp. Kiểm tra lại hướng dẫn.`;
     }
   }
@@ -136,7 +138,7 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
       id: "domain",
       status: domainStatus,
       optional: true,
-      title: "Gắn tên miền riêng",
+      title: "Kết nối tên miền riêng",
       description: domainDesc,
       badge: domainBadge,
     },

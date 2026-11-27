@@ -25,7 +25,7 @@ export default async function SellerFinancePage() {
       .then((data) => ({ data, error: null as string | null }))
       .catch(() => ({
         data: null as GatewaySellerPayoutListResponse | null,
-        error: "Không thể tải lịch sử rút tiền lúc này.",
+        error: "Không thể tải lịch sử rút tiền. Vui lòng thử lại.",
       })),
   ]);
 

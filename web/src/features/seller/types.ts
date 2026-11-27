@@ -7,6 +7,7 @@ import type {
 } from "@/lib/gateway-types";
 import {
   GATEWAY_ORDER_STATUS_LABELS,
+  GATEWAY_PAYMENT_METHOD_LABELS,
   GATEWAY_SHIPMENT_STATUS_LABELS,
   formatCarrierLabel,
   formatVnd,
@@ -31,14 +32,14 @@ export interface StatusMeta {
 export const SELLER_SHOP_STATUS_META: Record<ShopStatus | string, StatusMeta> = {
   ACTIVE: { label: "Đang hoạt động", tone: "pos" },
   PENDING: { label: "Chờ duyệt", tone: "warn" },
-  REJECTED: { label: "Bị từ chối", tone: "neg" },
-  SUSPENDED: { label: "Tạm ngưng", tone: "neg" },
+  REJECTED: { label: "Đã từ chối", tone: "neg" },
+  SUSPENDED: { label: "Tạm khóa", tone: "neg" },
 };
 
 export const SELLER_PRODUCT_STATUS_META: Record<ProductStatus | string, StatusMeta> = {
   APPROVED: { label: "Đang bán", tone: "pos" },
   PENDING: { label: "Chờ duyệt", tone: "warn" },
-  REJECTED: { label: "Bị từ chối", tone: "neg" },
+  REJECTED: { label: "Đã từ chối", tone: "neg" },
   HIDDEN: { label: "Đang ẩn", tone: "neutral" },
   OUT_OF_STOCK: { label: "Hết hàng", tone: "neg" },
 };
@@ -58,8 +59,7 @@ export const SELLER_ORDER_STATUS_META: Record<GatewayOrderStatus | string, Statu
 export const SHIPMENT_STATUS_LABELS = GATEWAY_SHIPMENT_STATUS_LABELS;
 
 export const PAYMENT_METHOD_TEXT: Record<string, string> = {
-  COD: "Thu hộ COD",
-  VIETQR: "Chuyển khoản VietQR",
+  ...GATEWAY_PAYMENT_METHOD_LABELS,
 };
 
 export const CARRIER_OPTIONS: Array<{
@@ -188,15 +188,17 @@ export function buildCarrierSelectOptions(
 }
 
 export function getShopStatusMeta(status: string): StatusMeta {
-  return SELLER_SHOP_STATUS_META[status] ?? { label: status || "Chưa rõ", tone: "neutral" };
+  return SELLER_SHOP_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" };
 }
 
 export function getProductStatusMeta(status: string): StatusMeta {
-  return SELLER_PRODUCT_STATUS_META[status] ?? { label: status || "Chưa rõ", tone: "neutral" };
+  return (
+    SELLER_PRODUCT_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" }
+  );
 }
 
 export function getOrderStatusMeta(status: string): StatusMeta {
-  return SELLER_ORDER_STATUS_META[status] ?? { label: status || "Chưa rõ", tone: "neutral" };
+  return SELLER_ORDER_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" };
 }
 
 /**
@@ -215,7 +217,7 @@ export function getSellerOrderDisplayMeta(
   const jobStatus = (order.shipment_job_status ?? "").trim().toUpperCase();
   if ((normStatus === "CONFIRMED" || normStatus === "PREPARING") && !hasTracking) {
     if (jobStatus === "QUEUED") {
-      return { label: "Đang chờ tạo lại vận đơn", tone: "warn" };
+      return { label: "Đang chờ tạo vận đơn", tone: "warn" };
     }
     if (jobStatus === "FAILED") {
       return { label: "Tạo vận đơn thất bại", tone: "neg" };
@@ -448,7 +450,7 @@ export const PAYMENT_NOT_INITIALIZED_SHIP_MESSAGE =
   "Đơn đang khởi tạo thanh toán, vui lòng thử lại sau ít phút.";
 
 export const SHOP_PICKUP_ADDRESS_REQUIRED_SELLER_MESSAGE =
-  "Cửa hàng chưa cấu hình địa chỉ lấy hàng hợp lệ. Vui lòng cập nhật địa chỉ lấy hàng trong Hồ sơ cửa hàng trước khi tạo vận đơn.";
+  "Cửa hàng chưa thiết lập địa chỉ lấy hàng hợp lệ. Vui lòng cập nhật địa chỉ lấy hàng trong Hồ sơ cửa hàng trước khi tạo vận đơn.";
 
 /**
  * Maps seller order ship errors into natural Vietnamese, explicitly handling
@@ -468,18 +470,18 @@ export function translateSellerShipError(err: unknown): string {
       return e.message.trim();
     }
   }
-  return "Không thể tạo vận đơn giao hàng lúc này.";
+  return "Không thể tạo vận đơn. Vui lòng thử lại.";
 }
 
 export const VOUCHER_STATUS_META: Record<string, StatusMeta> = {
-  ACTIVE: { label: "Đang bật", tone: "pos" },
+  ACTIVE: { label: "Đang hoạt động", tone: "pos" },
   PAUSED: { label: "Tạm dừng", tone: "warn" },
   DELETED: { label: "Đã xóa", tone: "neg" },
 };
 
 export const DISCOUNT_PROGRAM_STATUS_META: Record<string, StatusMeta> = {
-  SCHEDULED: { label: "Chờ chạy", tone: "warn" },
-  ACTIVE: { label: "Đang chạy", tone: "pos" },
+  SCHEDULED: { label: "Sắp diễn ra", tone: "warn" },
+  ACTIVE: { label: "Đang diễn ra", tone: "pos" },
   ENDED: { label: "Đã kết thúc", tone: "neutral" },
   CANCELLED: { label: "Đã hủy", tone: "neg" },
 };
@@ -487,14 +489,14 @@ export const DISCOUNT_PROGRAM_STATUS_META: Record<string, StatusMeta> = {
 export const FLASH_ITEM_STATUS_META: Record<string, StatusMeta> = {
   PENDING: { label: "Chờ duyệt", tone: "warn" },
   APPROVED: { label: "Đã duyệt", tone: "pos" },
-  REJECTED: { label: "Từ chối", tone: "neg" },
+  REJECTED: { label: "Đã từ chối", tone: "neg" },
 };
 
 export const BANK_ACCOUNT_STATUS_META: Record<string, StatusMeta> = {
   PENDING_OTP: { label: "Chờ xác thực OTP", tone: "warn" },
-  PENDING_ADMIN_REVIEW: { label: "Chờ quản trị viên duyệt", tone: "warn" },
+  PENDING_ADMIN_REVIEW: { label: "Chờ duyệt", tone: "warn" },
   VERIFIED: { label: "Đã xác minh", tone: "pos" },
-  REJECTED: { label: "Bị từ chối", tone: "neg" },
+  REJECTED: { label: "Đã từ chối", tone: "neg" },
 };
 
 /**

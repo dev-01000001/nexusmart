@@ -200,14 +200,14 @@ export function SellerShell({
         {isSuspended && shop ? (
           <Alert variant="destructive" className="mb-4">
             <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertTitle>Cửa hàng đang tạm ngưng hoạt động</AlertTitle>
+            <AlertTitle>Cửa hàng đang tạm khóa</AlertTitle>
             <AlertDescription>
               {shop.suspended_reason ? <p>Lý do: {shop.suspended_reason}</p> : null}
               <p>
                 {shop.suspended_at
-                  ? `Thời điểm tạm ngưng: ${formatDateTimeVi(shop.suspended_at)} · `
+                  ? `Thời điểm tạm khóa: ${formatDateTimeVi(shop.suspended_at)} · `
                   : ""}
-                Trong thời gian tạm ngưng, bạn vẫn có thể xử lý đơn hàng, trả hàng/hoàn tiền và theo
+                Trong thời gian tạm khóa, bạn vẫn có thể xử lý đơn hàng, trả hàng/hoàn tiền và theo
                 dõi tài chính.
               </p>
             </AlertDescription>
@@ -223,7 +223,7 @@ export function SellerShell({
               <AlertCircle className="size-5" aria-hidden="true" />
             </div>
             <h1 className="text-base font-semibold text-foreground">
-              Chức năng tạm khóa do cửa hàng đang tạm ngưng
+              Chức năng bị hạn chế do cửa hàng đang tạm khóa
             </h1>
             <p className="mt-1.5 max-w-md text-[13px] leading-[18px] text-muted-foreground">
               Cửa hàng hiện chỉ được phép truy cập Tổng quan, Đơn hàng, Trả hàng/Hoàn tiền và Tài
@@ -231,7 +231,7 @@ export function SellerShell({
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <Button size="sm" asChild>
-                <Link href="/seller/orders">Về đơn hàng</Link>
+                <Link href="/seller/orders">Xem đơn hàng</Link>
               </Button>
               <Button size="sm" variant="outline" asChild>
                 <Link href="/seller/returns">Xem trả hàng/hoàn tiền</Link>

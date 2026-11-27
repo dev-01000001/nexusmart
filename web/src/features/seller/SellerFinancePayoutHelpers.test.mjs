@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   evaluateSellerPayoutReadiness,
+  formatLedgerAccountLabel,
+  formatLedgerReferenceTypeLabel,
   getSellerPayoutStatusMeta,
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
@@ -23,8 +25,17 @@ test("validateWithdrawAmountInput enforces integer VND > 0 and <= availableVnd",
     ok: true,
     amountVnd: 250000,
   });
-  assert.equal(validateWithdrawAmountInput("250001", 250000).ok, false);
-  assert.equal(validateWithdrawAmountInput("0", 250000).ok, false);
+  const over = validateWithdrawAmountInput("250001", 250000);
+  assert.equal(over.ok, false);
+  if (!over.ok) {
+    assert.ok(over.message.includes("250.000₫"));
+  }
+  const zeroInput = validateWithdrawAmountInput("0", 250000);
+  assert.equal(zeroInput.ok, false);
+  if (!zeroInput.ok) {
+    assert.ok(zeroInput.message.includes("0₫"));
+    assert.equal(zeroInput.message.includes("VND"), false);
+  }
   assert.equal(validateWithdrawAmountInput("10000", 0).ok, false);
 });
 
@@ -106,11 +117,84 @@ test("getSellerPayoutStatusMeta and mintClientPayoutIdempotencyKey", () => {
     tone: "success",
   });
   assert.deepEqual(getSellerPayoutStatusMeta("REJECTED"), {
-    label: "Từ chối",
+    label: "Đã từ chối",
     tone: "critical",
   });
   assert.equal(
     mintClientPayoutIdempotencyKey(() => "abc-123"),
     "payout-abc-123"
   );
+});
+
+test("formatLedgerAccountLabel and formatLedgerReferenceTypeLabel translate backend codes and hide unknown raw codes", () => {
+  assert.equal(formatLedgerAccountLabel("gateway_clearing"), "Trung gian thanh toán");
+  assert.equal(formatLedgerAccountLabel("refund_payable"), "Hoàn tiền phải trả");
+  assert.equal(formatLedgerAccountLabel("seller_pending:shop-123"), "Tài khoản tạm giữ");
+  assert.equal(formatLedgerAccountLabel("seller_available:shop-123"), "Tài khoản khả dụng");
+  assert.equal(formatLedgerAccountLabel("seller_payout_hold:shop-123"), "Tạm giữ rút tiền");
+  assert.equal(formatLedgerAccountLabel("escrow_liability"), "Ký quỹ đơn hàng");
+  assert.equal(formatLedgerAccountLabel("platform_fee_revenue"), "Phí nền tảng");
+  assert.equal(formatLedgerAccountLabel("platform_promo_expense"), "Khuyến mãi nền tảng");
+  assert.equal(formatLedgerAccountLabel("shipping_fee_payable"), "Phí vận chuyển");
+  assert.equal(formatLedgerAccountLabel("cod_receivable"), "Phải thu COD");
+  assert.equal(formatLedgerAccountLabel("escrow"), "Khác");
+  assert.equal(formatLedgerAccountLabel("platform_commission"), "Khác");
+  assert.equal(formatLedgerAccountLabel("unknown_internal_acct"), "Khác");
+  assert.equal(formatLedgerAccountLabel(""), "Khác");
+  assert.equal(formatLedgerAccountLabel(null), "Khác");
+
+  assert.equal(formatLedgerReferenceTypeLabel("payment_vietqr"), "Thanh toán VietQR");
+  assert.equal(formatLedgerReferenceTypeLabel("payment_cod"), "Thanh toán COD");
+  assert.equal(formatLedgerReferenceTypeLabel("payment_zalopay"), "Thanh toán ZaloPay");
+  assert.equal(formatLedgerReferenceTypeLabel("escrow_settle"), "Ghi nhận tiền đơn hàng");
+  assert.equal(formatLedgerReferenceTypeLabel("escrow_release"), "Giải ngân đơn hàng");
+  assert.equal(formatLedgerReferenceTypeLabel("refund"), "Hoàn tiền");
+  assert.equal(formatLedgerReferenceTypeLabel("refund_settle"), "Đối soát hoàn tiền");
+  assert.equal(formatLedgerReferenceTypeLabel("reconciliation_refund"), "Hoàn tiền đối soát");
+  assert.equal(formatLedgerReferenceTypeLabel("payout_hold"), "Tạm giữ rút tiền");
+  assert.equal(formatLedgerReferenceTypeLabel("payout_reject"), "Hoàn tiền từ chối rút");
+  assert.equal(formatLedgerReferenceTypeLabel("payout"), "Chi trả rút tiền");
+  assert.equal(formatLedgerReferenceTypeLabel("cod_reconcile"), "Đối soát COD");
+  assert.equal(formatLedgerReferenceTypeLabel("adjustment"), "Khác");
+  assert.equal(formatLedgerReferenceTypeLabel("mystery_tx_code"), "Khác");
+  assert.equal(formatLedgerReferenceTypeLabel(""), "");
+  assert.equal(formatLedgerReferenceTypeLabel(undefined), "");
+});
+
+test("every payment ledger.rs account_code and reference_type maps to a specific Vietnamese label (not Khác)", () => {
+  const realAccountCodes = [
+    "gateway_clearing",
+    "refund_payable",
+    "escrow_liability",
+    "cod_receivable",
+    "platform_fee_revenue",
+    "platform_promo_expense",
+    "shipping_fee_payable",
+    "seller_pending:shop-1",
+    "seller_available:shop-1",
+    "seller_payout_hold:shop-1",
+  ];
+  for (const code of realAccountCodes) {
+    const label = formatLedgerAccountLabel(code);
+    assert.ok(label && label !== "Khác", `account_code ${code} must map to a specific label`);
+  }
+
+  const realReferenceTypes = [
+    "payment_vietqr",
+    "payment_cod",
+    "payment_zalopay",
+    "escrow_settle",
+    "escrow_release",
+    "refund",
+    "refund_settle",
+    "payout",
+    "payout_hold",
+    "payout_reject",
+    "cod_reconcile",
+    "reconciliation_refund",
+  ];
+  for (const refType of realReferenceTypes) {
+    const label = formatLedgerReferenceTypeLabel(refType);
+    assert.ok(label && label !== "Khác", `reference_type ${refType} must map to a specific label`);
+  }
 });

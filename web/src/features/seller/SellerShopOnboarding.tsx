@@ -246,7 +246,7 @@ export function SellerShopOnboarding({
         showToast("Đã thêm địa chỉ kho lấy hàng.");
       }
     } catch (err) {
-      setAddrError(getErrorMessage(err, "Không thể tạo địa chỉ kho lúc này."));
+      setAddrError(getErrorMessage(err, "Không thể thêm địa chỉ kho. Vui lòng thử lại."));
     } finally {
       setAddrSaving(false);
     }
@@ -288,7 +288,7 @@ export function SellerShopOnboarding({
       setFormError(
         err instanceof ApiError
           ? err.message
-          : "Không thể gửi đăng ký cửa hàng lúc này. Vui lòng thử lại sau."
+          : "Không thể gửi hồ sơ đăng ký cửa hàng. Vui lòng thử lại."
       );
     } finally {
       setSubmitting(false);
@@ -323,7 +323,9 @@ export function SellerShopOnboarding({
       if (err instanceof ApiError && err.status === 404) {
         setShop(null);
       } else {
-        setFormError(getErrorMessage(err, "Không thể kiểm tra trạng thái cửa hàng lúc này."));
+        setFormError(
+          getErrorMessage(err, "Không thể kiểm tra trạng thái cửa hàng. Vui lòng thử lại.")
+        );
       }
     } finally {
       setCheckingStatus(false);
@@ -405,8 +407,8 @@ export function SellerShopOnboarding({
               <AlertTitle>Cửa hàng đã được duyệt</AlertTitle>
               <AlertDescription className="space-y-3 text-foreground">
                 <p>
-                  Cửa hàng <strong>{shop.name}</strong> đã kích hoạt thành công. Bạn có thể bắt đầu
-                  đăng bán sản phẩm, thiết lập website cửa hàng và xử lý đơn ngay bây giờ.
+                  Cửa hàng <strong>{shop.name}</strong> đã được kích hoạt. Bạn có thể bắt đầu đăng
+                  bán sản phẩm, thiết lập website cửa hàng và xử lý đơn hàng ngay bây giờ.
                 </p>
                 <div>
                   {user.role === "seller" && user.shopId ? (
@@ -460,8 +462,8 @@ export function SellerShopOnboarding({
               ) : null}
               {isActive ? (
                 <p className="text-[13px] leading-[18px] text-muted-foreground">
-                  Cửa hàng đã được duyệt và sẵn sàng hoạt động. Chọn Bắt đầu bán hàng để vào bảng
-                  điều khiển Kênh Người Bán.
+                  Cửa hàng đã được duyệt và sẵn sàng hoạt động. Chọn Bắt đầu bán hàng để vào trang
+                  Tổng quan Kênh Người Bán.
                 </p>
               ) : null}
 
@@ -596,7 +598,7 @@ export function SellerShopOnboarding({
                           onClick={() => setShowAddrForm((prev) => !prev)}
                         >
                           <Plus className="size-3.5" aria-hidden="true" />
-                          <span>{showAddrForm ? "Đóng mẫu địa chỉ" : "Thêm địa chỉ kho"}</span>
+                          <span>{showAddrForm ? "Đóng biểu mẫu địa chỉ" : "Thêm địa chỉ kho"}</span>
                         </Button>
                       </div>
                       {addresses.length > 0 ? (
@@ -662,7 +664,7 @@ export function SellerShopOnboarding({
                     Thêm địa chỉ kho lấy hàng
                   </h2>
                   <p className="text-[13px] leading-[18px] text-muted-foreground">
-                    Dùng để đơn vị vận chuyển đến lấy kiện và tính cước giao hàng chính xác theo 2
+                    Dùng để đơn vị vận chuyển đến lấy hàng và tính phí vận chuyển chính xác theo 2
                     cấp hành chính.
                   </p>
                 </div>
@@ -706,7 +708,7 @@ export function SellerShopOnboarding({
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                           <Field>
-                            <FieldLabel htmlFor="addr-prov">Tỉnh / thành phố</FieldLabel>
+                            <FieldLabel htmlFor="addr-prov">Tỉnh/Thành phố</FieldLabel>
                             <Select
                               value={addrProvinceCode || undefined}
                               onValueChange={(val) => {
@@ -715,7 +717,7 @@ export function SellerShopOnboarding({
                               }}
                             >
                               <SelectTrigger id="addr-prov" className="w-full bg-card">
-                                <SelectValue placeholder="Chọn tỉnh / thành phố" />
+                                <SelectValue placeholder="Chọn tỉnh/thành phố" />
                               </SelectTrigger>
                               <SelectContent>
                                 {provinces.map((p) => (
@@ -727,14 +729,14 @@ export function SellerShopOnboarding({
                             </Select>
                           </Field>
                           <Field>
-                            <FieldLabel htmlFor="addr-ward">Phường / xã</FieldLabel>
+                            <FieldLabel htmlFor="addr-ward">Phường/Xã</FieldLabel>
                             <Select
                               value={addrWardCode || undefined}
                               onValueChange={setAddrWardCode}
                               disabled={!addrProvinceCode}
                             >
                               <SelectTrigger id="addr-ward" className="w-full bg-card">
-                                <SelectValue placeholder="Chọn phường / xã" />
+                                <SelectValue placeholder="Chọn phường/xã" />
                               </SelectTrigger>
                               <SelectContent>
                                 {wards.map((w) => (

@@ -57,7 +57,7 @@ export function SiteDraftPreviewClient({
         subtitle={`Chế độ xem trước bản nháp, chưa hiển thị công khai · ${hostDisplay}`}
         primaryAction={
           <Button variant="outline" size="sm" asChild>
-            <Link href="/seller/site">Quay lại trình chỉnh sửa</Link>
+            <Link href="/seller/site">Quay lại Thiết kế website</Link>
           </Button>
         }
       />

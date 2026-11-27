@@ -369,7 +369,7 @@ export function SellerProductsClient({
         return derivedCompleteCounts;
       } catch (err) {
         if (seq !== productsLoadSeqRef.current) return false;
-        setErrorMsg(getErrorMessage(err, "Không thể tải danh sách sản phẩm lúc này."));
+        setErrorMsg(getErrorMessage(err, "Không thể tải danh sách sản phẩm. Vui lòng thử lại."));
         return false;
       } finally {
         if (!opts?.silent && seq === productsLoadSeqRef.current) {
@@ -545,7 +545,7 @@ export function SellerProductsClient({
     { key: "all", label: "Tất cả", count: tabCounts.all },
     { key: "APPROVED", label: "Đang bán", count: tabCounts.APPROVED },
     { key: "PENDING", label: "Chờ duyệt", count: tabCounts.PENDING },
-    { key: "REJECTED", label: "Bị từ chối", count: tabCounts.REJECTED },
+    { key: "REJECTED", label: "Đã từ chối", count: tabCounts.REJECTED },
     { key: "HIDDEN", label: "Đang ẩn", count: tabCounts.HIDDEN },
     { key: "LOW_OOS", label: "Hết / Sắp hết", count: tabCounts.LOW_OOS },
   ];
@@ -637,7 +637,7 @@ export function SellerProductsClient({
       } else {
         await refreshAll();
       }
-      showToast(`Đã cập nhật tồn kho ${sku.sku_code} thành ${formatInt(newStock)} chiếc.`);
+      showToast(`Đã cập nhật tồn kho ${sku.sku_code} thành ${formatInt(newStock)} sản phẩm.`);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 409 || err.code === "ABORTED")) {
         const msg =
@@ -646,7 +646,7 @@ export function SellerProductsClient({
         showToast("Dữ liệu vừa thay đổi, đang tải lại tồn kho mới nhất.");
         await refreshAll();
       } else {
-        showToast(getErrorMessage(err, "Không thể cập nhật tồn kho SKU lúc này."));
+        showToast(getErrorMessage(err, "Không thể cập nhật tồn kho SKU. Vui lòng thử lại."));
       }
     } finally {
       setSavingSkuId(null);
@@ -666,7 +666,7 @@ export function SellerProductsClient({
         await refreshAll();
       }
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể xóa sản phẩm lúc này."));
+      showToast(getErrorMessage(err, "Không thể xóa sản phẩm. Vui lòng thử lại."));
     } finally {
       setDeletingId(null);
     }
@@ -708,7 +708,9 @@ export function SellerProductsClient({
       triggerBlobDownload(blob, "nexusmart-mau-nhap-san-pham.csv");
       showToast("Đã tải tệp mẫu CSV.");
     } catch (err) {
-      setImportActionError(translateProductImportError(err, "Không thể tải tệp mẫu CSV lúc này."));
+      setImportActionError(
+        translateProductImportError(err, "Không thể tải tệp mẫu CSV. Vui lòng thử lại.")
+      );
     } finally {
       setDownloadingTemplate(false);
     }
@@ -786,7 +788,9 @@ export function SellerProductsClient({
         showToast("Đã xác nhận nhập các dòng hợp lệ. Sản phẩm mới vào mục Chờ duyệt.");
       }
     } catch (err) {
-      setImportActionError(translateProductImportError(err, "Chưa thể xác nhận nhập CSV lúc này."));
+      setImportActionError(
+        translateProductImportError(err, "Không thể xác nhận nhập CSV. Vui lòng thử lại.")
+      );
     } finally {
       setConfirmingImport(false);
     }
@@ -804,7 +808,7 @@ export function SellerProductsClient({
       triggerBlobDownload(blob, `nexusmart-loi-nhap-csv-${importJob.id.slice(0, 8)}.csv`);
     } catch (err) {
       setImportActionError(
-        translateProductImportError(err, "Không thể tải tệp danh sách lỗi lúc này.")
+        translateProductImportError(err, "Không thể tải tệp danh sách lỗi. Vui lòng thử lại.")
       );
     } finally {
       setDownloadingErrors(false);
@@ -895,7 +899,7 @@ export function SellerProductsClient({
       {uiState === "empty" && (
         <EmptyState
           icon={Package}
-          title="Cửa hàng chưa có sản phẩm nào."
+          title="Cửa hàng chưa có sản phẩm nào"
           description="Chọn Thêm sản phẩm hoặc Nhập tệp CSV để đăng bán sản phẩm đầu tiên."
           action={
             <Button size="sm" asChild>
@@ -1077,7 +1081,7 @@ export function SellerProductsClient({
                     description={
                       !hasActiveFilters && tabCounts.all === 0
                         ? "Chọn Thêm sản phẩm hoặc Nhập tệp CSV để bắt đầu."
-                        : "Thử thay đổi từ khóa tìm kiếm, danh mục hoặc chuyển tab trạng thái."
+                        : "Thử thay đổi từ khóa tìm kiếm, danh mục hoặc chuyển mục trạng thái."
                     }
                     action={
                       !hasActiveFilters && tabCounts.all === 0 ? (
@@ -1204,7 +1208,7 @@ export function SellerProductsClient({
                                       aria-expanded={isExpanded}
                                       onClick={() => toggleExpand(p.id)}
                                     >
-                                      <span>{isExpanded ? "Đóng tồn" : "Sửa tồn"}</span>
+                                      <span>{isExpanded ? "Đóng" : "Sửa tồn kho"}</span>
                                       {isExpanded ? (
                                         <ChevronUp className="size-3.5" aria-hidden="true" />
                                       ) : (
@@ -1319,7 +1323,7 @@ export function SellerProductsClient({
                                                     className="size-3.5"
                                                     aria-hidden="true"
                                                   />
-                                                  <span>Lịch sử tồn</span>
+                                                  <span>Lịch sử tồn kho</span>
                                                 </Button>
                                               </div>
                                             </div>
@@ -1403,7 +1407,7 @@ export function SellerProductsClient({
                                 aria-expanded={isExpanded}
                                 onClick={() => toggleExpand(p.id)}
                               >
-                                {isExpanded ? "Đóng tồn" : "Sửa tồn"}
+                                {isExpanded ? "Đóng" : "Sửa tồn kho"}
                               </Button>
                               <Button variant="ghost" size="sm" className="min-h-10" asChild>
                                 <Link href={`/seller/products/${p.id}`}>Sửa</Link>
@@ -1462,7 +1466,7 @@ export function SellerProductsClient({
                                           void handleUpdateSkuStock(sku, Number(draftVal))
                                         }
                                       >
-                                        {isSaving ? "..." : "Lưu"}
+                                        {isSaving ? "Đang lưu..." : "Lưu"}
                                       </Button>
                                       <Button
                                         type="button"
@@ -1471,7 +1475,7 @@ export function SellerProductsClient({
                                         className="min-h-10"
                                         onClick={() => openStockHistory(p, sku)}
                                       >
-                                        Lịch sử tồn
+                                        Lịch sử tồn kho
                                       </Button>
                                     </div>
                                   </div>
@@ -1549,7 +1553,7 @@ export function SellerProductsClient({
                               >
                                 {sku.available_stock <= 0
                                   ? "Hết hàng"
-                                  : `Còn ${formatInt(sku.available_stock)}`}
+                                  : `Còn ${formatInt(sku.available_stock)} sản phẩm`}
                               </span>
                             </TableCell>
                             <TableCell className="text-right">
@@ -1561,7 +1565,7 @@ export function SellerProductsClient({
                                   disabled={isSaving}
                                   onClick={() => void handleUpdateSkuStock(sku, sku.stock + 10)}
                                 >
-                                  {isSaving ? "Đang lưu..." : "+10 tồn"}
+                                  {isSaving ? "Đang lưu..." : "+10 sản phẩm"}
                                 </Button>
                                 <Button
                                   type="button"
@@ -1569,7 +1573,7 @@ export function SellerProductsClient({
                                   size="xs"
                                   onClick={() => openStockHistory(product, sku)}
                                 >
-                                  Lịch sử tồn
+                                  Lịch sử tồn kho
                                 </Button>
                                 <Button variant="ghost" size="xs" asChild>
                                   <Link href={`/seller/products/${product.id}`}>Sửa</Link>
@@ -1608,7 +1612,7 @@ export function SellerProductsClient({
                           >
                             {sku.available_stock <= 0
                               ? "Hết hàng"
-                              : `Còn ${formatInt(sku.available_stock)}`}
+                              : `Còn ${formatInt(sku.available_stock)} sản phẩm`}
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1624,7 +1628,7 @@ export function SellerProductsClient({
                               disabled={isSaving}
                               onClick={() => void handleUpdateSkuStock(sku, sku.stock + 10)}
                             >
-                              {isSaving ? "..." : "+10 tồn"}
+                              {isSaving ? "Đang lưu..." : "+10 sản phẩm"}
                             </Button>
                             <Button
                               type="button"
@@ -1633,7 +1637,7 @@ export function SellerProductsClient({
                               className="min-h-10"
                               onClick={() => openStockHistory(product, sku)}
                             >
-                              Lịch sử tồn
+                              Lịch sử tồn kho
                             </Button>
                             <Button variant="ghost" size="sm" className="min-h-10" asChild>
                               <Link href={`/seller/products/${product.id}`}>Sửa</Link>
@@ -1700,7 +1704,7 @@ export function SellerProductsClient({
                         >
                           {sku.available_stock <= 0
                             ? "Hết hàng"
-                            : `Còn ${formatInt(sku.available_stock)}`}
+                            : `Còn ${formatInt(sku.available_stock)} sản phẩm`}
                         </span>
                         <Button
                           type="button"
@@ -1778,7 +1782,7 @@ export function SellerProductsClient({
                         : historyChangeType === "MANUAL_UPDATE"
                           ? "Cập nhật thủ công"
                           : historyChangeType === "RESERVE"
-                            ? "Giữ tồn đặt đơn"
+                            ? "Giữ tồn đặt hàng"
                             : historyChangeType === "RELEASE"
                               ? "Hoàn tồn hủy đơn"
                               : historyChangeType === "CONFIRM"
@@ -1791,7 +1795,7 @@ export function SellerProductsClient({
                   <SelectContent>
                     <SelectItem value="all">Mọi loại biến động</SelectItem>
                     <SelectItem value="MANUAL_UPDATE">Cập nhật thủ công</SelectItem>
-                    <SelectItem value="RESERVE">Giữ tồn đặt đơn</SelectItem>
+                    <SelectItem value="RESERVE">Giữ tồn đặt hàng</SelectItem>
                     <SelectItem value="RELEASE">Hoàn tồn hủy đơn</SelectItem>
                     <SelectItem value="CONFIRM">Xuất kho xác nhận</SelectItem>
                     <SelectItem value="RESTOCK">Nhập lại kho</SelectItem>
@@ -1922,7 +1926,7 @@ export function SellerProductsClient({
                                       className="font-medium text-brand hover:underline"
                                       onClick={closeStockHistory}
                                     >
-                                      Xem đơn
+                                      Xem đơn hàng
                                     </Link>
                                   </>
                                 )}
@@ -1969,7 +1973,7 @@ export function SellerProductsClient({
                                 className="font-medium text-brand hover:underline"
                                 onClick={closeStockHistory}
                               >
-                                Xem đơn
+                                Xem đơn hàng
                               </Link>
                             )}
                           </div>
@@ -2037,7 +2041,7 @@ export function SellerProductsClient({
                 Chỉ hỗ trợ <strong>tạo mới sản phẩm</strong>. Tệp CSV UTF-8 tối đa{" "}
                 <strong>1 MB</strong> và{" "}
                 <strong>{formatInt(MAX_IMPORT_CSV_ROWS)} dòng dữ liệu</strong>. Sản phẩm tạo thành
-                công vào tab <strong>Chờ duyệt</strong>.
+                công sẽ vào mục <strong>Chờ duyệt</strong>.
               </p>
             </AlertDescription>
           </Alert>
@@ -2237,7 +2241,7 @@ export function SellerProductsClient({
                   )}
                   <AlertDescription>
                     {importJob.valid_rows > 0
-                      ? `Có ${formatInt(importJob.valid_rows)} dòng hợp lệ sẵn sàng tạo mới (vào tab Chờ duyệt).`
+                      ? `Có ${formatInt(importJob.valid_rows)} dòng hợp lệ sẵn sàng tạo mới (vào mục Chờ duyệt).`
                       : "Không có dòng hợp lệ nào để nhập. Tải tệp danh sách lỗi để chỉnh sửa rồi tải lên lại."}
                   </AlertDescription>
                 </Alert>
@@ -2248,8 +2252,8 @@ export function SellerProductsClient({
                   <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
                   <AlertDescription>
                     <p>
-                      Hoàn tất nhập CSV: đã tạo thành công {formatInt(importJob.created_rows)} sản
-                      phẩm mới ở tab <strong>Chờ duyệt</strong>.
+                      Hoàn tất nhập CSV: đã tạo {formatInt(importJob.created_rows)} sản phẩm mới ở
+                      mục <strong>Chờ duyệt</strong>.
                     </p>
                   </AlertDescription>
                 </Alert>
@@ -2380,7 +2384,7 @@ export function SellerProductsClient({
                 )}
                 {importJob.status === "COMPLETED" && (
                   <Button type="button" size="sm" onClick={handleViewPendingTabAfterImport}>
-                    Xem tab Chờ duyệt
+                    Xem mục Chờ duyệt
                   </Button>
                 )}
                 <Button
@@ -2406,7 +2410,7 @@ export function SellerProductsClient({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Xóa sản phẩm &ldquo;{confirmDeleteProduct?.name}&rdquo;?
+              Bạn có chắc muốn xóa sản phẩm &ldquo;{confirmDeleteProduct?.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
               Sản phẩm sẽ bị gỡ khỏi danh mục cửa hàng và không thể khôi phục sau khi xóa.
@@ -2425,7 +2429,7 @@ export function SellerProductsClient({
             >
               {confirmDeleteProduct && deletingId === confirmDeleteProduct.id
                 ? "Đang xóa..."
-                : "Xác nhận xóa"}
+                : "Xóa"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -137,9 +137,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
         setErrorState({
           kind: "unavailable",
           message:
-            err instanceof ApiError
-              ? err.message
-              : "Dịch vụ báo cáo AI tạm thời chưa sẵn sàng. Vui lòng thử lại sau.",
+            err instanceof ApiError ? err.message : "Không thể tạo báo cáo AI. Vui lòng thử lại.",
         });
       }
     } finally {
@@ -284,7 +282,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
             </Card>
           ) : errorState && errorState.kind === "unavailable" ? (
             <ErrorState
-              title="Dịch vụ báo cáo AI tạm thời gián đoạn"
+              title="Không thể tải báo cáo AI"
               description={errorState.message}
               onRetry={
                 lastSubmitted
@@ -333,7 +331,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
                         onClick={() => void runReport(lastSubmitted.question, lastSubmitted.period)}
                       >
                         <RefreshCw className="size-3.5" aria-hidden="true" />
-                        <span>Chạy lại</span>
+                        <span>Phân tích lại</span>
                       </Button>
                     </CardAction>
                   )}
@@ -365,8 +363,8 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Sản phẩm / hạng mục</TableHead>
-                          <TableHead className="text-right">SL bán</TableHead>
+                          <TableHead>Sản phẩm / Hạng mục</TableHead>
+                          <TableHead className="text-right">Số lượng bán</TableHead>
                           <TableHead className="text-right">Doanh thu</TableHead>
                           {activeReport.rows.some((r) => Boolean(r.extra)) && (
                             <TableHead>Ghi chú</TableHead>
@@ -467,7 +465,9 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
             </CardHeader>
             <CardContent>
               {history.length === 0 ? (
-                <p className="text-[13px] text-muted-foreground">Câu hỏi đã chạy sẽ lưu tại đây.</p>
+                <p className="text-[13px] text-muted-foreground">
+                  Câu hỏi đã phân tích sẽ lưu tại đây.
+                </p>
               ) : (
                 <ul className="space-y-1.5">
                   {history.map((entry) => {

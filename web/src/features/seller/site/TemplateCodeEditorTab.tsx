@@ -202,7 +202,7 @@ export function TemplateCodeEditorTab({
       {/* Left pane: Line-aware JSON editor + clickable schema diagnostics table */}
       <Card aria-label="Trình chỉnh sửa mã JSON giao diện">
         <CardHeader>
-          <CardTitle>Mã JSON v2</CardTitle>
+          <CardTitle>Mã cấu hình JSON</CardTitle>
           <CardAction>
             <Badge
               variant={overByteLimit ? "critical" : "neutral"}

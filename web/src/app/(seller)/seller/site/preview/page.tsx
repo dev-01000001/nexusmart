@@ -56,10 +56,10 @@ export default async function SellerSiteDraftPreviewPage({
         <PageHeader
           title="Xem trước bản nháp"
           backHref="/seller/site"
-          subtitle="Chế độ xem trước bản nháp, chưa hiển thị công khai"
+          subtitle="Chế độ xem trước bản nháp, chưa hiển thị công khai."
           primaryAction={
             <Button variant="outline" size="sm" asChild>
-              <Link href="/seller/site">Quay lại trình chỉnh sửa</Link>
+              <Link href="/seller/site">Quay lại Thiết kế website</Link>
             </Button>
           }
         />
@@ -81,10 +81,10 @@ export default async function SellerSiteDraftPreviewPage({
         <PageHeader
           title="Xem trước bản nháp"
           backHref="/seller/site"
-          subtitle="Chế độ xem trước bản nháp, chưa hiển thị công khai"
+          subtitle="Chế độ xem trước bản nháp, chưa hiển thị công khai."
           primaryAction={
             <Button variant="outline" size="sm" asChild>
-              <Link href="/seller/site">Quay lại trình chỉnh sửa</Link>
+              <Link href="/seller/site">Quay lại Thiết kế website</Link>
             </Button>
           }
         />

@@ -1,5 +1,5 @@
 // Shared DTO types and pure view helpers for Seller Center backend integration.
-import { GATEWAY_ORDER_STATUS_LABELS } from "../../lib/format.ts";
+import { GATEWAY_ORDER_STATUS_LABELS, GATEWAY_PAYMENT_METHOD_LABELS } from "../../lib/format.ts";
 import {
   normalizeSalesChannel,
   normalizeStorefrontShopId,
@@ -574,7 +574,7 @@ export function getSellerOrderStatusMeta(
       return {
         label: "Tạo vận đơn thất bại",
         tone: "neg",
-        description: "Chưa tạo được vận đơn với đơn vị vận chuyển. Bạn có thể thử tạo lại ngay.",
+        description: "Không thể tạo vận đơn với đơn vị vận chuyển. Bạn có thể thử tạo lại.",
       };
     }
   }
@@ -704,11 +704,11 @@ export function getSellerProductStatusMeta(status: string): {
     case "PENDING":
       return { label: "Chờ duyệt", tone: "warn" };
     case "REJECTED":
-      return { label: "Bị từ chối", tone: "neg" };
+      return { label: "Đã từ chối", tone: "neg" };
     case "HIDDEN":
       return { label: "Đang ẩn", tone: "neutral" };
     case "OUT_OF_STOCK":
-      return { label: "Tạm hết hàng", tone: "neg" };
+      return { label: "Hết hàng", tone: "neg" };
     default:
       return { label: status || "Chờ duyệt", tone: "neutral" };
   }
@@ -722,11 +722,11 @@ export function getShopStatusLabel(status: string): {
     case "ACTIVE":
       return { label: "Đang hoạt động", tone: "pos" };
     case "PENDING":
-      return { label: "Chờ phê duyệt", tone: "warn" };
+      return { label: "Chờ duyệt", tone: "warn" };
     case "REJECTED":
-      return { label: "Bị từ chối", tone: "neg" };
+      return { label: "Đã từ chối", tone: "neg" };
     case "SUSPENDED":
-      return { label: "Tạm ngưng", tone: "neg" };
+      return { label: "Tạm khóa", tone: "neg" };
     default:
       return { label: status || "Đang xử lý", tone: "neutral" };
   }
@@ -735,11 +735,11 @@ export function getShopStatusLabel(status: string): {
 export function formatPaymentMethodVi(method: string): string {
   switch ((method ?? "").toUpperCase()) {
     case "VIETQR":
-      return "VietQR";
+      return GATEWAY_PAYMENT_METHOD_LABELS.VIETQR;
     case "ZALOPAY":
-      return "Ví ZaloPay";
+      return GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY;
     case "COD":
-      return "Thu hộ COD";
+      return GATEWAY_PAYMENT_METHOD_LABELS.COD;
     default:
       return method || "Khác";
   }

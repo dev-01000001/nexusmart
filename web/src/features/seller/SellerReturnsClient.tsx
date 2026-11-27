@@ -109,7 +109,12 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
       );
       setReturns(res.items ?? []);
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách yêu cầu trả hàng lúc này."));
+      setErrorMsg(
+        getErrorMessage(
+          err,
+          "Không thể tải danh sách yêu cầu trả hàng/hoàn tiền. Vui lòng thử lại."
+        )
+      );
     } finally {
       setRefreshing(false);
     }
@@ -212,13 +217,13 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
           ? "Đã chấp nhận hoàn tiền ngay không cần trả hàng."
           : decision === "ACCEPT_RETURN"
             ? "Đã chấp nhận trả hàng và tạo vận đơn chiều trả."
-            : "Đã gửi phản hồi từ chối yêu cầu trả hàng.";
+            : "Đã từ chối yêu cầu trả hàng/hoàn tiền.";
       showToast(actionMsg);
     } catch (err) {
       if (err instanceof ApiError && err.code === "SHOP_PICKUP_ADDRESS_REQUIRED") {
         setFormError(SHOP_PICKUP_ADDRESS_REQUIRED_SELLER_MESSAGE);
       } else {
-        setFormError(getErrorMessage(err, "Không thể gửi phản hồi lúc này."));
+        setFormError(getErrorMessage(err, "Không thể gửi phản hồi. Vui lòng thử lại."));
       }
     } finally {
       setBusy(false);
@@ -242,7 +247,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
       router.refresh();
       showToast(`Đã xác nhận nhận hàng trả cho đơn ${ret.order_code}.`);
     } catch (err) {
-      setFormError(getErrorMessage(err, "Không thể xác nhận đã nhận hàng trả lúc này."));
+      setFormError(getErrorMessage(err, "Không thể xác nhận đã nhận hàng trả. Vui lòng thử lại."));
     } finally {
       setBusy(false);
     }
@@ -281,9 +286,9 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
       setDisputeReason("");
       setDisputeUrls([""]);
       router.refresh();
-      showToast(`Đã gửi báo cáo hàng sai cho đơn ${ret.order_code}.`);
+      showToast(`Đã gửi khiếu nại hàng trả cho đơn ${ret.order_code}.`);
     } catch (err) {
-      setFormError(getErrorMessage(err, "Không thể gửi khiếu nại hàng trả lúc này."));
+      setFormError(getErrorMessage(err, "Không thể gửi khiếu nại hàng trả. Vui lòng thử lại."));
     } finally {
       setBusy(false);
     }
@@ -291,10 +296,10 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
 
   const returnTabs: IndexTableTab[] = [
     { key: "all", label: "Tất cả", count: counts.all },
-    { key: "PENDING", label: "Chờ phản hồi", count: counts.PENDING },
-    { key: "RETURNING", label: "Đang gửi trả", count: counts.RETURNING },
-    { key: "RECEIVED", label: "Chờ xác nhận nhận", count: counts.RECEIVED },
-    { key: "ESCALATED", label: "Tranh chấp", count: counts.ESCALATED },
+    { key: "PENDING", label: "Chờ cửa hàng phản hồi", count: counts.PENDING },
+    { key: "RETURNING", label: "Đang vận chuyển hàng trả", count: counts.RETURNING },
+    { key: "RECEIVED", label: "Cửa hàng đã nhận", count: counts.RECEIVED },
+    { key: "ESCALATED", label: "Đang khiếu nại", count: counts.ESCALATED },
     { key: "DONE", label: "Hoàn tiền / Đóng", count: counts.DONE },
   ];
 
@@ -506,7 +511,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                           className="min-h-10"
                           onClick={() => openReturnDrawer(ret)}
                         >
-                          Xử lý
+                          Chi tiết
                         </Button>
                       </div>
                     </div>
@@ -582,7 +587,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-xs font-medium text-brand hover:underline"
-                                title="Mở nhãn trả hàng ở tab mới — nhấn Ctrl+P để in"
+                                title="Mở nhãn trả hàng trong thẻ mới — dùng Ctrl+P để in"
                               >
                                 In nhãn trả hàng
                               </a>
@@ -778,7 +783,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                     </h3>
                     <Field>
                       <FieldLabel htmlFor="seller-dispute-reason">
-                        Lý do báo hàng sai (chỉ nhập khi khiếu nại)
+                        Lý do khiếu nại hàng trả (chỉ nhập khi hàng trả không đúng)
                       </FieldLabel>
                       <Textarea
                         id="seller-dispute-reason"
@@ -804,7 +809,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                                 setDisputeUrls(next);
                               }}
                               placeholder="https://..."
-                              aria-label={`Liên kết bằng chứng báo hàng sai ${idx + 1}`}
+                              aria-label={`Liên kết bằng chứng khiếu nại hàng trả ${idx + 1}`}
                               disabled={busy}
                             />
                             {disputeUrls.length > 1 ? (
@@ -848,7 +853,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                         disabled={busy}
                         onClick={() => void handleDisputeGoods(activeReturn)}
                       >
-                        Báo hàng sai
+                        Khiếu nại hàng trả
                       </Button>
                       <Button
                         type="button"
@@ -879,7 +884,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                     href={`/seller/orders/${encodeURIComponent(activeReturn.order_id)}`}
                     onClick={closeDrawer}
                   >
-                    <span>Mở chi tiết đơn</span>
+                    <span>Xem chi tiết đơn hàng</span>
                     <ExternalLink className="size-3.5" aria-hidden="true" />
                   </Link>
                 </Button>

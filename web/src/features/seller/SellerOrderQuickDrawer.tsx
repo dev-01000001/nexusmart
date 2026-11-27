@@ -204,7 +204,7 @@ export function SellerOrderQuickDrawer({
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" asChild>
                   <Link href={`/seller/orders/${order.id}`} onClick={onClose}>
-                    <span>Mở trang chi tiết</span>
+                    <span>Xem chi tiết đơn hàng</span>
                     <ExternalLink className="size-3.5" aria-hidden="true" />
                   </Link>
                 </Button>

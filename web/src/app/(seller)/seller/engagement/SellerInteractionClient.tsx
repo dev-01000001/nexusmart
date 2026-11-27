@@ -107,7 +107,7 @@ function SellerInteractionContent({
           ? "Chưa có dữ liệu tóm tắt AI cho sản phẩm này."
           : err instanceof ApiError
             ? err.message
-            : "Không thể tải tóm tắt đánh giá AI lúc này.";
+            : "Không thể tải tóm tắt đánh giá AI. Vui lòng thử lại.";
       setSummaryMap((prev) => ({
         ...prev,
         [productId]: { loading: false, data: null, error: msg },
@@ -125,7 +125,9 @@ function SellerInteractionContent({
       setNotifications(normalized.items);
       showToast("Đã làm mới thông báo.");
     } catch (err) {
-      setNotifError(err instanceof ApiError ? err.message : "Không thể tải thông báo lúc này.");
+      setNotifError(
+        err instanceof ApiError ? err.message : "Không thể tải thông báo. Vui lòng thử lại."
+      );
     } finally {
       setNotifBusy(false);
     }
@@ -145,7 +147,11 @@ function SellerInteractionContent({
       );
       showToast(markAll ? "Đã đánh dấu tất cả là đã đọc." : "Đã đánh dấu đã đọc.");
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : "Không thể cập nhật trạng thái thông báo.");
+      showToast(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể cập nhật trạng thái thông báo. Vui lòng thử lại."
+      );
     } finally {
       setNotifBusy(false);
     }
@@ -189,7 +195,7 @@ function SellerInteractionContent({
               onClick={() => void handleMarkNotificationRead([], true)}
             >
               <Check className="size-4" aria-hidden="true" />
-              <span>Đọc tất cả</span>
+              <span>Đánh dấu tất cả đã đọc</span>
             </Button>
           ) : null
         }
@@ -279,7 +285,7 @@ function SellerInteractionContent({
                   <p className="py-10 text-center text-sm text-muted-foreground">
                     {products.length === 0
                       ? "Cửa hàng chưa có sản phẩm nào."
-                      : "Không tìm thấy sản phẩm khớp từ khóa."}
+                      : "Không tìm thấy sản phẩm phù hợp."}
                   </p>
                 ) : (
                   filteredProducts.map((product) => {
@@ -287,7 +293,7 @@ function SellerInteractionContent({
                     const sumState = summaryMap[product.id];
                     const priceText =
                       product.max_price_vnd > product.min_price_vnd
-                        ? `${formatVnd(product.min_price_vnd)} đến ${formatVnd(product.max_price_vnd)}`
+                        ? `${formatVnd(product.min_price_vnd)} – ${formatVnd(product.max_price_vnd)}`
                         : formatVnd(product.min_price_vnd);
                     const thumb = product.images?.[0];
 
@@ -340,7 +346,7 @@ function SellerInteractionContent({
                               {sumState?.loading
                                 ? "Đang tổng hợp..."
                                 : sumState?.data
-                                  ? "Làm mới AI"
+                                  ? "Tổng hợp lại"
                                   : "Tóm tắt AI"}
                             </span>
                           </Button>
@@ -408,7 +414,7 @@ function SellerInteractionContent({
                                   </div>
                                   <div className="space-y-1.5 rounded-lg border border-border bg-card p-3">
                                     <span className="block text-xs font-semibold text-badge-warning-ink">
-                                      Nhược điểm lưu ý
+                                      Điểm cần lưu ý
                                     </span>
                                     {sumState.data.cons.length === 0 ? (
                                       <p className="text-xs text-muted-foreground">
@@ -549,7 +555,7 @@ function SellerInteractionContent({
                               disabled={notifBusy}
                               onClick={() => void handleMarkNotificationRead([notif.id], false)}
                             >
-                              Đã đọc
+                              Đánh dấu đã đọc
                             </Button>
                           ) : null}
                         </div>

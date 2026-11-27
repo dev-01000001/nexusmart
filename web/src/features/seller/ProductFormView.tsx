@@ -69,7 +69,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, getErrorMessage } from "@/lib/api";
-import { formatInt, formatVnd } from "@/lib/format";
+import { formatBpsPercent, formatInt, formatVnd } from "@/lib/format";
 import { formatVariantLabel, normalizeVariantEntries } from "@/lib/formatVariant";
 import { cn } from "@/lib/utils";
 import {
@@ -292,7 +292,7 @@ export function ProductFormView({
     if (validPrices.length === 0) return EMPTY_DASH;
     const minP = Math.min(...validPrices);
     const maxP = Math.max(...validPrices);
-    return minP === maxP ? formatVnd(minP) : `${formatVnd(minP)} đến ${formatVnd(maxP)}`;
+    return minP === maxP ? formatVnd(minP) : `${formatVnd(minP)} – ${formatVnd(maxP)}`;
   }, [skuRows]);
 
   const activeCategoryName = useMemo(
@@ -565,7 +565,7 @@ export function ProductFormView({
         `Đã lưu tồn kho ${updated.sku_code}: ${formatInt(updated.available_stock)} sản phẩm khả dụng.`
       );
     } catch (err) {
-      const msg = getErrorMessage(err, "Không thể cập nhật tồn kho SKU.");
+      const msg = getErrorMessage(err, "Không thể cập nhật tồn kho SKU. Vui lòng thử lại.");
       setErrorMsg(msg);
       showToast(msg);
     } finally {
@@ -660,7 +660,7 @@ export function ProductFormView({
       showToast(`Đã xóa sản phẩm "${currentProduct.name}".`);
       router.push("/seller/products");
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, "Không thể xóa sản phẩm lúc này."));
+      setErrorMsg(getErrorMessage(err, "Không thể xóa sản phẩm. Vui lòng thử lại."));
     } finally {
       setDeleting(false);
     }
@@ -761,7 +761,7 @@ export function ProductFormView({
           method: "POST",
           body: payload,
         });
-        const msg = `Đã tạo sản phẩm "${res.product.name}" (${res.product.skus.length} SKU). Đang chờ quản trị duyệt hiển thị.`;
+        const msg = `Đã tạo sản phẩm "${res.product.name}" (${res.product.skus.length} SKU). Đang chờ quản trị viên duyệt hiển thị.`;
         showToast(msg);
         setSavedNotice(msg);
         router.push(`/seller/products/${res.product.id}`);
@@ -797,14 +797,14 @@ export function ProductFormView({
         setCategoryId(nextSnap.categoryId);
         setDescription(nextSnap.description);
         setImages(nextSnap.images);
-        const msg = `Đã lưu cập nhật "${res.product.name}" (${formatInt(totalStock)} tồn kho).`;
+        const msg = `Đã lưu thay đổi "${res.product.name}" (${formatInt(totalStock)} sản phẩm tồn kho).`;
         showToast(msg);
         setSavedNotice(msg);
         router.refresh();
       }
     } catch (err) {
       // Preserves sanitized BFF messages for BANNED_CONTENT / PROHIBITED_CATEGORY
-      const msg = getErrorMessage(err, "Không thể lưu sản phẩm lúc này.");
+      const msg = getErrorMessage(err, "Không thể lưu sản phẩm. Vui lòng thử lại.");
       setErrorMsg(msg);
       showToast(msg);
     } finally {
@@ -836,7 +836,7 @@ export function ProductFormView({
         badges={
           <StatusBadge tone={productStatusTone(productStatus)}>{statusMeta.label}</StatusBadge>
         }
-        subtitle={`${activeCategoryName} · ${formatInt(skuRows.length)} SKU · ${formatInt(totalStock)} tồn kho`}
+        subtitle={`${activeCategoryName} · ${formatInt(skuRows.length)} SKU · Tồn kho: ${formatInt(totalStock)} sản phẩm`}
         secondaryActions={
           mode === "edit" && currentProduct ? (
             <Button
@@ -977,7 +977,7 @@ export function ProductFormView({
                             onClick={() => void handleGenerateDescription()}
                           >
                             <Sparkles className="size-3.5" aria-hidden="true" />
-                            <span>{aiLoading ? "Đang tạo..." : "Tạo mô tả bằng AI"}</span>
+                            <span>{aiLoading ? "Đang tạo mô tả..." : "Tạo mô tả bằng AI"}</span>
                           </Button>
                         </div>
                       </div>
@@ -1200,7 +1200,7 @@ export function ProductFormView({
                 {fieldErrors.bulkPrice ? <FieldError>{fieldErrors.bulkPrice}</FieldError> : null}
                 <p className="text-xs text-muted-foreground">
                   Mỗi biến thể SKU vẫn có thể chỉnh đơn giá riêng trong bảng bên dưới. Đơn giá tính
-                  bằng số nguyên VND (tối thiểu 1.000₫).
+                  bằng số nguyên (tối thiểu 1.000₫).
                 </p>
               </CardContent>
             </Card>
@@ -1210,7 +1210,7 @@ export function ProductFormView({
               <CardHeader>
                 <CardTitle id="prod-variants-heading">Biến thể &amp; SKU</CardTitle>
                 <CardDescription className="tabular-nums">
-                  {formatInt(skuRows.length)} SKU · {formatInt(totalStock)} tồn kho
+                  {formatInt(skuRows.length)} SKU · Tồn kho: {formatInt(totalStock)} sản phẩm
                 </CardDescription>
                 <CardAction>
                   <div className="flex items-center gap-1.5">
@@ -1218,14 +1218,14 @@ export function ProductFormView({
                       type="number"
                       min={0}
                       step={1}
-                      placeholder="SL"
+                      placeholder="Số lượng"
                       value={bulkStockStr}
                       onChange={(e) => setBulkStockStr(e.target.value)}
                       aria-label="Số lượng tồn kho áp dụng hàng loạt"
                       className="h-8 w-20 text-right tabular-nums"
                     />
                     <Button type="button" variant="outline" size="sm" onClick={handleBulkStock}>
-                      Đặt tồn đồng loạt
+                      Đặt tồn kho đồng loạt
                     </Button>
                   </div>
                 </CardAction>
@@ -1326,7 +1326,7 @@ export function ProductFormView({
                                     handleAddOptionValues(opt.id);
                                   }
                                 }}
-                                placeholder="Nhập giá trị (có thể ngăn bằng dấu phẩy, vd: Men lam, Men ngọc)"
+                                placeholder="Nhập giá trị (ngăn cách bằng dấu phẩy, ví dụ: Men lam, Men ngọc)"
                                 aria-label={`Giá trị cho tùy chọn ${opt.name || optIdx + 1}`}
                                 className="h-8 flex-1 text-xs"
                               />
@@ -1386,7 +1386,7 @@ export function ProductFormView({
                         <TableHead className="px-2">Biến thể &amp; Mã SKU</TableHead>
                         <TableHead className="px-2 text-right">Giá (VND)</TableHead>
                         <TableHead className="px-2 text-right">Tồn kho</TableHead>
-                        <TableHead className="px-2 text-right">Gram</TableHead>
+                        <TableHead className="px-2 text-right">Khối lượng (g)</TableHead>
                         <TableHead className="px-2 text-right">Thao tác</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1562,7 +1562,7 @@ export function ProductFormView({
                                     disabled={busyStockId === row.id}
                                     onClick={() => void handleQuickSaveSkuStock(row)}
                                   >
-                                    {busyStockId === row.id ? "Lưu..." : "Lưu tồn"}
+                                    {busyStockId === row.id ? "Đang lưu..." : "Lưu tồn kho"}
                                   </Button>
                                 ) : null}
                                 {skuRows.length > 1 && (
@@ -1625,7 +1625,7 @@ export function ProductFormView({
                                 disabled={busyStockId === row.id}
                                 onClick={() => void handleQuickSaveSkuStock(row)}
                               >
-                                {busyStockId === row.id ? "Lưu..." : "Lưu tồn"}
+                                {busyStockId === row.id ? "Đang lưu..." : "Lưu tồn kho"}
                               </Button>
                             ) : null}
                             {skuRows.length > 1 && (
@@ -1685,7 +1685,9 @@ export function ProductFormView({
 
                           <div className="grid grid-cols-2 gap-2 sm:col-span-2">
                             <Field data-invalid={Boolean(stockErr) || undefined}>
-                              <FieldLabel>Tồn (giữ: {formatInt(row.reservedStock)})</FieldLabel>
+                              <FieldLabel>
+                                Tồn kho (đang giữ: {formatInt(row.reservedStock)})
+                              </FieldLabel>
                               <Input
                                 type="number"
                                 min={row.reservedStock}
@@ -1779,7 +1781,7 @@ export function ProductFormView({
               <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                 <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums">
                   <span>
-                    {formatInt(skuRows.length)} SKU · {formatInt(totalStock)} tồn
+                    {formatInt(skuRows.length)} SKU · Tồn kho: {formatInt(totalStock)} sản phẩm
                   </span>
                   {lowSkuCount > 0 && (
                     <Badge variant="warning">{formatInt(lowSkuCount)} SKU sắp hết</Badge>
@@ -1886,7 +1888,7 @@ export function ProductFormView({
                             const base =
                               typeof selCat.commission_rate_bps === "number" &&
                               Number.isFinite(selCat.commission_rate_bps)
-                                ? `${selCat.name} (Hoa hồng ${(selCat.commission_rate_bps / 100).toFixed(1)}%)`
+                                ? `${selCat.name} (Hoa hồng ${formatBpsPercent(selCat.commission_rate_bps)})`
                                 : selCat.name;
                             return `${base}${selCat.is_prohibited ? " — Danh mục cấm" : ""}`;
                           })()}
@@ -1901,7 +1903,7 @@ export function ProductFormView({
                           >
                             {typeof cat.commission_rate_bps === "number" &&
                             Number.isFinite(cat.commission_rate_bps)
-                              ? `${cat.name} (Hoa hồng ${(cat.commission_rate_bps / 100).toFixed(1)}%)`
+                              ? `${cat.name} (Hoa hồng ${formatBpsPercent(cat.commission_rate_bps)})`
                               : cat.name}
                             {cat.is_prohibited ? " — Danh mục cấm" : ""}
                           </SelectItem>
@@ -1955,7 +1957,7 @@ export function ProductFormView({
                       </Badge>
                     ) : totalStock <= 10 ? (
                       <Badge variant="warning" className="absolute top-2 left-2 tabular-nums">
-                        Còn {formatInt(totalStock)}
+                        Còn {formatInt(totalStock)} sản phẩm
                       </Badge>
                     ) : null}
                   </div>
@@ -2036,19 +2038,21 @@ export function ProductFormView({
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa sản phẩm &ldquo;{currentProduct?.name}&rdquo;?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Bạn có chắc muốn xóa sản phẩm &ldquo;{currentProduct?.name}&rdquo;?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               Sản phẩm sẽ bị gỡ khỏi cửa hàng và không thể khôi phục sau khi xóa.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Giữ lại</AlertDialogCancel>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={deleting}
               onClick={() => void handleDeleteProduct()}
             >
-              {deleting ? "Đang xóa..." : "Xác nhận xóa"}
+              {deleting ? "Đang xóa..." : "Xóa"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

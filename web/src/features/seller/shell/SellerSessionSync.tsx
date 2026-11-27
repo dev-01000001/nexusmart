@@ -67,7 +67,7 @@ export function SellerSessionSync({ userId, shopName }: SellerSessionSyncProps) 
       if (!manual && !shouldAttemptClientSessionSync(readLastSyncAttempt(), userId, nowMs)) {
         setStatus("error");
         setErrorMessage(
-          "Phiên người bán chưa đồng bộ được tự động. Vui lòng thử đồng bộ lại hoặc đăng nhập lại."
+          "Không thể tự động đồng bộ phiên người bán. Vui lòng chọn Đồng bộ lại phiên hoặc đăng nhập lại."
         );
         return;
       }
@@ -86,7 +86,7 @@ export function SellerSessionSync({ userId, shopName }: SellerSessionSyncProps) 
       } catch (err) {
         setStatus("error");
         setErrorMessage(
-          getErrorMessage(err, "Chưa thể làm mới phiên người bán lúc này. Vui lòng thử lại.")
+          getErrorMessage(err, "Không thể làm mới phiên người bán. Vui lòng thử lại.")
         );
       }
     },
@@ -111,7 +111,7 @@ export function SellerSessionSync({ userId, shopName }: SellerSessionSyncProps) 
             )}
           </div>
           <CardTitle className="text-base">
-            {status === "syncing" ? "Đang đồng bộ quyền cửa hàng" : "Cửa hàng đã được duyệt"}
+            {status === "syncing" ? "Đang đồng bộ quyền cửa hàng..." : "Cửa hàng đã được duyệt"}
           </CardTitle>
           <CardDescription>
             {status === "syncing"

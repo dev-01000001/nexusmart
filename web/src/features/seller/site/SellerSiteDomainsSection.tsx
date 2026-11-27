@@ -230,7 +230,7 @@ export function SellerSiteDomainsSection({
       setDomainsError(
         err instanceof ApiError
           ? err.message
-          : "Không thể tải danh sách tên miền lúc này. Vui lòng thử lại."
+          : "Không thể tải danh sách tên miền. Vui lòng thử lại."
       );
     } finally {
       setReloading(false);
@@ -269,9 +269,7 @@ export function SellerSiteDomainsSection({
       }
     } catch (err) {
       const msg =
-        err instanceof ApiError
-          ? err.message
-          : "Không thể thêm tên miền riêng lúc này. Vui lòng thử lại.";
+        err instanceof ApiError ? err.message : "Không thể thêm tên miền riêng. Vui lòng thử lại.";
       setSubmitError(msg);
       showToast(msg);
     } finally {
@@ -304,7 +302,7 @@ export function SellerSiteDomainsSection({
         } else if (updated.status === "PENDING") {
           showToast("Chưa thấy bản ghi DNS mới. Vui lòng đợi vài phút rồi kiểm tra lại.");
         } else if (updated.status === "FAILED") {
-          showToast("Xác minh chưa thành công. Hãy kiểm tra lại bản ghi DNS bên dưới.");
+          showToast("Chưa xác minh được tên miền. Vui lòng kiểm tra lại bản ghi DNS bên dưới.");
         } else {
           showToast("Đã cập nhật trạng thái tên miền.");
         }
@@ -314,9 +312,7 @@ export function SellerSiteDomainsSection({
       }
     } catch (err) {
       const msg =
-        err instanceof ApiError
-          ? err.message
-          : "Không thể kiểm tra tên miền lúc này. Vui lòng thử lại.";
+        err instanceof ApiError ? err.message : "Không thể kiểm tra tên miền. Vui lòng thử lại.";
       setActionError(msg);
       showToast(msg);
     } finally {
@@ -343,9 +339,7 @@ export function SellerSiteDomainsSection({
       }
     } catch (err) {
       const msg =
-        err instanceof ApiError
-          ? err.message
-          : "Không thể gỡ tên miền riêng lúc này. Vui lòng thử lại.";
+        err instanceof ApiError ? err.message : "Không thể gỡ tên miền riêng. Vui lòng thử lại.";
       setActionError(msg);
       showToast(msg);
     } finally {
@@ -401,7 +395,7 @@ export function SellerSiteDomainsSection({
                         ) : (
                           <Copy className="size-3" aria-hidden="true" />
                         )}
-                        <span>{nameCopied ? "Đã chép" : "Sao chép"}</span>
+                        <span>{nameCopied ? "Đã sao chép" : "Sao chép"}</span>
                       </Button>
                     </div>
                   </TableCell>
@@ -423,7 +417,7 @@ export function SellerSiteDomainsSection({
                         ) : (
                           <Copy className="size-3" aria-hidden="true" />
                         )}
-                        <span>{valueCopied ? "Đã chép" : "Sao chép"}</span>
+                        <span>{valueCopied ? "Đã sao chép" : "Sao chép"}</span>
                       </Button>
                     </div>
                   </TableCell>
@@ -470,7 +464,7 @@ export function SellerSiteDomainsSection({
                     ) : (
                       <Copy className="size-3.5" aria-hidden="true" />
                     )}
-                    <span>{nameCopied ? "Đã chép" : "Sao chép"}</span>
+                    <span>{nameCopied ? "Đã sao chép" : "Sao chép"}</span>
                   </Button>
                 </div>
               </div>
@@ -493,7 +487,7 @@ export function SellerSiteDomainsSection({
                     ) : (
                       <Copy className="size-3.5" aria-hidden="true" />
                     )}
-                    <span>{valueCopied ? "Đã chép" : "Sao chép"}</span>
+                    <span>{valueCopied ? "Đã sao chép" : "Sao chép"}</span>
                   </Button>
                 </div>
               </div>
@@ -614,7 +608,7 @@ export function SellerSiteDomainsSection({
                     ) : (
                       <Copy className="size-3.5" aria-hidden="true" />
                     )}
-                    <span>{copiedKey === "default-host" ? "Đã chép" : "Sao chép"}</span>
+                    <span>{copiedKey === "default-host" ? "Đã sao chép" : "Sao chép"}</span>
                   </Button>
 
                   {defaultPublicUrl ? (
@@ -680,7 +674,7 @@ export function SellerSiteDomainsSection({
             {!site ? (
               <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
                 <p className="text-[13px] text-muted-foreground">
-                  Bạn cần tạo và lưu cấu hình website cửa hàng trước khi gắn tên miền riêng.
+                  Bạn cần tạo và lưu cấu hình website cửa hàng trước khi kết nối tên miền riêng.
                 </p>
                 {onSwitchToTheme ? (
                   <Button type="button" size="sm" onClick={onSwitchToTheme}>
@@ -873,8 +867,8 @@ export function SellerSiteDomainsSection({
                   ))}
 
                 <p className="text-xs text-muted-foreground">
-                  Mỗi cửa hàng gắn tối đa 1 tên miền riêng. Để đổi sang tên miền khác, hãy gỡ tên
-                  miền hiện tại trước.
+                  Mỗi cửa hàng kết nối tối đa 1 tên miền riêng. Để đổi sang tên miền khác, vui lòng
+                  gỡ tên miền hiện tại trước.
                 </p>
               </div>
             )}
@@ -893,10 +887,10 @@ export function SellerSiteDomainsSection({
           {customDomain ? (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>Xác nhận gỡ tên miền riêng?</AlertDialogTitle>
+                <AlertDialogTitle>Bạn có chắc muốn gỡ tên miền riêng?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Gỡ tên miền <strong>{customDomain.host}</strong>? Cửa hàng sẽ quay lại dùng địa
-                  chỉ mặc định <strong>{defaultHost}</strong>.
+                  Sau khi gỡ tên miền <strong>{customDomain.host}</strong>, cửa hàng sẽ quay lại
+                  dùng địa chỉ mặc định <strong>{defaultHost}</strong>.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -909,7 +903,7 @@ export function SellerSiteDomainsSection({
                     void handleConfirmRemove();
                   }}
                 >
-                  {removing ? "Đang gỡ..." : "Xác nhận gỡ"}
+                  {removing ? "Đang gỡ..." : "Gỡ tên miền"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>

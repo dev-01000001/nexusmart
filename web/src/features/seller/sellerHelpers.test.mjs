@@ -21,6 +21,7 @@ import {
   validateShopRegisterInput,
   validateTrackingCodeList,
 } from "./sellerValidation.ts";
+import { GATEWAY_PAYMENT_METHOD_LABELS } from "../../lib/format.ts";
 import {
   computeSellerNetReceivable,
   computeSellerOrderDeductions,
@@ -29,10 +30,12 @@ import {
   formatPaymentStatusVi,
   getNextBackendOrderAction,
   getSellerOrderStatusMeta,
+  getSellerProductStatusMeta,
+  getShopStatusLabel,
   normalizeSellerShipmentResponse,
   resolveSellerShipmentFeeVnd,
 } from "./sellerApiTypes.ts";
-import { canSellerConfirmOrder } from "./types.ts";
+import { PAYMENT_METHOD_TEXT, canSellerConfirmOrder } from "./types.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -377,9 +380,18 @@ test("getSellerOrderStatusMeta, getNextBackendOrderAction, and formatPaymentStat
   assert.equal(getNextBackendOrderAction("PREPARING", "", "QUEUED")?.label, "Thử tạo lại ngay");
   assert.equal(getNextBackendOrderAction("PREPARING", "GHN-001", "QUEUED"), null);
 
-  assert.equal(formatPaymentMethodVi("ZALOPAY"), "Ví ZaloPay");
-  assert.equal(formatPaymentMethodVi("VIETQR"), "VietQR");
-  assert.equal(formatPaymentMethodVi("COD"), "Thu hộ COD");
+  assert.equal(formatPaymentMethodVi("ZALOPAY"), GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY);
+  assert.equal(formatPaymentMethodVi("VIETQR"), GATEWAY_PAYMENT_METHOD_LABELS.VIETQR);
+  assert.equal(formatPaymentMethodVi("COD"), GATEWAY_PAYMENT_METHOD_LABELS.COD);
+  assert.equal(PAYMENT_METHOD_TEXT.COD, GATEWAY_PAYMENT_METHOD_LABELS.COD);
+  assert.equal(PAYMENT_METHOD_TEXT.VIETQR, GATEWAY_PAYMENT_METHOD_LABELS.VIETQR);
+  assert.equal(PAYMENT_METHOD_TEXT.ZALOPAY, GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY);
+
+  assert.equal(getShopStatusLabel("PENDING").label, "Chờ duyệt");
+  assert.equal(getShopStatusLabel("REJECTED").label, "Đã từ chối");
+  assert.equal(getShopStatusLabel("SUSPENDED").label, "Tạm khóa");
+  assert.equal(getSellerProductStatusMeta("OUT_OF_STOCK").label, "Hết hàng");
+  assert.equal(getSellerProductStatusMeta("REJECTED").label, "Đã từ chối");
 
   // Shared getPaymentStatusInfo semantics for real backend COD & online payment_status
   assert.equal(formatPaymentStatusVi("PENDING", "COD", "CONFIRMED"), "Thu hộ khi giao");

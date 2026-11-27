@@ -21,7 +21,7 @@ export function SellerSiteStatus() {
       <Card className="py-0" aria-labelledby="site-status-heading">
         <CardContent className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <StatusBadge tone={siteStatusTone("PUBLISHED")}>Đang mở bán</StatusBadge>
+            <StatusBadge tone={siteStatusTone("PUBLISHED")}>Đang hoạt động</StatusBadge>
             <div className="flex min-w-0 items-center gap-1.5">
               <Globe className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <h2
@@ -74,7 +74,7 @@ export function SellerSiteStatus() {
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge tone={isDraft ? siteStatusTone("DRAFT") : "warning"}>
-              {isDraft ? "Bản nháp" : "Chưa có website"}
+              {isDraft ? "Bản nháp" : "Chưa thiết lập"}
             </StatusBadge>
             <h2
               id="site-status-heading"

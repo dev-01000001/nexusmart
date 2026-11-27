@@ -266,7 +266,7 @@ export function TemplateGalleryTab({
                     ) : null}
                   </div>
                   <DialogDescription className="text-[13px]">
-                    Xem trước với dữ liệu cửa hàng, chưa thay đổi website đang hiển thị
+                    Xem trước với dữ liệu cửa hàng, chưa thay đổi website đang hiển thị.
                   </DialogDescription>
                 </div>
 
@@ -335,10 +335,13 @@ export function TemplateGalleryTab({
           {confirmTemplate ? (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>Áp dụng mẫu {confirmTemplate.name}?</AlertDialogTitle>
+                <AlertDialogTitle>
+                  Bạn có chắc muốn áp dụng mẫu {confirmTemplate.name}?
+                </AlertDialogTitle>
                 <AlertDialogDescription>
-                  Áp dụng mẫu <strong>{confirmTemplate.name}</strong> vào <strong>bản nháp</strong>?
-                  Website đang hiển thị của cửa hàng vẫn giữ nguyên cho tới khi bạn chọn Xuất bản.
+                  Mẫu <strong>{confirmTemplate.name}</strong> sẽ được áp dụng vào{" "}
+                  <strong>bản nháp</strong>. Website đang hiển thị của cửa hàng vẫn giữ nguyên cho
+                  tới khi bạn chọn Xuất bản.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -352,7 +355,7 @@ export function TemplateGalleryTab({
                 >
                   {applyingTemplateId === confirmTemplate.id
                     ? "Đang áp dụng..."
-                    : "Xác nhận áp dụng nháp"}
+                    : "Áp dụng vào bản nháp"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>

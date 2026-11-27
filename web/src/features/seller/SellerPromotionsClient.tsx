@@ -492,11 +492,15 @@ export function SellerPromotionsClient({
         }
         resetVoucherForm();
         setShowVoucherForm(false);
-        showToast(`Đã phát hành mã ${code}.`);
+        showToast(`Đã tạo mã giảm giá ${code}.`);
       }
     } catch (err) {
       setVError(
-        formatPromotionErrorMessage(err, "seller_voucher", "Không thể lưu mã giảm giá lúc này.")
+        formatPromotionErrorMessage(
+          err,
+          "seller_voucher",
+          "Không thể lưu mã giảm giá. Vui lòng thử lại."
+        )
       );
     } finally {
       setVBusy(false);
@@ -531,7 +535,7 @@ export function SellerPromotionsClient({
         formatPromotionErrorMessage(
           err,
           "seller_voucher",
-          "Không thể cập nhật trạng thái mã giảm giá."
+          "Không thể cập nhật trạng thái mã giảm giá. Vui lòng thử lại."
         )
       );
     } finally {
@@ -548,7 +552,11 @@ export function SellerPromotionsClient({
       showToast(`Đã xóa mã giảm giá ${v.code}.`);
     } catch (err) {
       showToast(
-        formatPromotionErrorMessage(err, "seller_voucher", "Không thể xóa mã giảm giá lúc này.")
+        formatPromotionErrorMessage(
+          err,
+          "seller_voucher",
+          "Không thể xóa mã giảm giá. Vui lòng thử lại."
+        )
       );
     } finally {
       setVoucherActionBusyId(null);
@@ -587,7 +595,7 @@ export function SellerPromotionsClient({
       }
     }
     if (totalSlots < 1 || totalSlots > entry.sku.available_stock) {
-      setFError(`Số suất từ 1 đến ${formatInt(entry.sku.available_stock)}.`);
+      setFError(`Số suất phải từ 1 đến ${formatInt(entry.sku.available_stock)}.`);
       return;
     }
 
@@ -615,7 +623,7 @@ export function SellerPromotionsClient({
         formatPromotionErrorMessage(
           err,
           "seller_flash_sale",
-          "Không thể đăng ký Flash Sale lúc này."
+          "Không thể đăng ký Flash Sale. Vui lòng thử lại."
         )
       );
     } finally {
@@ -715,7 +723,7 @@ export function SellerPromotionsClient({
             <section aria-label="Tổng hợp mã giảm giá">
               <MetricStrip
                 items={[
-                  { label: "Đang bật", value: formatInt(activeVoucherCount) },
+                  { label: "Đang hoạt động", value: formatInt(activeVoucherCount) },
                   {
                     label: "Đã dùng / phát hành",
                     value: `${formatInt(voucherUsedTotal)} / ${formatInt(voucherQuotaTotal)}`,
@@ -824,7 +832,7 @@ export function SellerPromotionsClient({
                                     value={v.used_count}
                                     max={Math.max(1, v.quota)}
                                     leftLabel={`${formatInt(v.used_count)} / ${formatInt(v.quota)}`}
-                                    rightLabel={`Còn ${formatInt(v.remaining_quota)}`}
+                                    rightLabel={`Còn ${formatInt(v.remaining_quota)} lượt`}
                                   />
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">
@@ -864,7 +872,7 @@ export function SellerPromotionsClient({
                                         disabled={isBusy}
                                         onClick={() => void handleToggleVoucherStatus(v)}
                                       >
-                                        {statusKey === "ACTIVE" ? "Tạm dừng" : "Bật lại"}
+                                        {statusKey === "ACTIVE" ? "Tạm dừng" : "Kích hoạt lại"}
                                       </Button>
                                       <Button
                                         type="button"
@@ -916,7 +924,7 @@ export function SellerPromotionsClient({
                               value={v.used_count}
                               max={Math.max(1, v.quota)}
                               leftLabel={`${formatInt(v.used_count)}/${formatInt(v.quota)}`}
-                              rightLabel={`Còn ${formatInt(v.remaining_quota)}`}
+                              rightLabel={`Còn ${formatInt(v.remaining_quota)} lượt`}
                             />
                             {!isDeleted && (
                               <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -938,7 +946,7 @@ export function SellerPromotionsClient({
                                   disabled={isBusy}
                                   onClick={() => void handleToggleVoucherStatus(v)}
                                 >
-                                  {statusKey === "ACTIVE" ? "Tạm dừng" : "Bật lại"}
+                                  {statusKey === "ACTIVE" ? "Tạm dừng" : "Kích hoạt lại"}
                                 </Button>
                                 <Button
                                   type="button"
@@ -989,7 +997,11 @@ export function SellerPromotionsClient({
                   const selected = selectedSlotId === slot.id;
                   const st = flashStatusOf(slot, nowMs);
                   const stLabel =
-                    st === "live" ? "Đang mở" : st === "upcoming" ? "Sắp mở" : "Đã kết thúc";
+                    st === "live"
+                      ? "Đang diễn ra"
+                      : st === "upcoming"
+                        ? "Sắp diễn ra"
+                        : "Đã kết thúc";
                   return (
                     <button
                       key={slot.id}
@@ -1025,7 +1037,7 @@ export function SellerPromotionsClient({
                   { key: "ALL", label: "Tất cả", count: flashItemCounts.ALL },
                   { key: "PENDING", label: "Chờ duyệt", count: flashItemCounts.PENDING },
                   { key: "APPROVED", label: "Đã duyệt", count: flashItemCounts.APPROVED },
-                  { key: "REJECTED", label: "Từ chối", count: flashItemCounts.REJECTED },
+                  { key: "REJECTED", label: "Đã từ chối", count: flashItemCounts.REJECTED },
                 ]}
                 activeTab={flashStatusFilter}
                 onTabChange={(k) => setFlashStatusFilter(k as FlashItemStatusFilter)}
@@ -1146,7 +1158,7 @@ export function SellerPromotionsClient({
                                     value={used}
                                     max={Math.max(1, row.item.total_slots)}
                                     leftLabel={`${formatInt(used)}/${formatInt(row.item.total_slots)}`}
-                                    rightLabel={`Còn ${formatInt(row.item.remaining_slots)}`}
+                                    rightLabel={`Còn ${formatInt(row.item.remaining_slots)} suất`}
                                   />
                                 </TableCell>
                                 <TableCell>
@@ -1456,7 +1468,7 @@ export function SellerPromotionsClient({
                 Hủy
               </Button>
               <Button type="submit" size="sm" disabled={vBusy}>
-                {vBusy ? "Đang lưu..." : editingVoucher ? "Lưu thay đổi" : "Phát hành mã"}
+                {vBusy ? "Đang lưu..." : editingVoucher ? "Lưu thay đổi" : "Tạo mã giảm giá"}
               </Button>
             </SheetFooter>
           </form>
@@ -1516,15 +1528,15 @@ export function SellerPromotionsClient({
                     <SelectTrigger id="f-sku" className="w-full bg-card">
                       <SelectValue placeholder="Chọn biến thể SKU">
                         {selectedFlashSkuEntry
-                          ? `${selectedFlashSkuEntry.product.name} (${selectedFlashSkuEntry.sku.sku_code}, ${formatVnd(selectedFlashSkuEntry.sku.price_vnd)}, tồn ${selectedFlashSkuEntry.sku.available_stock})`
+                          ? `${selectedFlashSkuEntry.product.name} (${selectedFlashSkuEntry.sku.sku_code}, ${formatVnd(selectedFlashSkuEntry.sku.price_vnd)}, tồn kho ${formatInt(selectedFlashSkuEntry.sku.available_stock)})`
                           : null}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {selectableFlashSkus.map(({ product, sku }) => (
                         <SelectItem key={sku.id} value={sku.id}>
-                          {product.name} ({sku.sku_code}, {formatVnd(sku.price_vnd)}, tồn{" "}
-                          {sku.available_stock})
+                          {product.name} ({sku.sku_code}, {formatVnd(sku.price_vnd)}, tồn kho{" "}
+                          {formatInt(sku.available_stock)})
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1666,7 +1678,7 @@ export function SellerPromotionsClient({
                   <div className="flex items-center justify-between gap-4 py-2.5">
                     <dt className="text-[13px] text-muted-foreground">Giới hạn mỗi khách hàng</dt>
                     <dd className="text-foreground tabular-nums">
-                      {formatInt(drawerVoucher.per_user_limit)}
+                      {formatInt(drawerVoucher.per_user_limit)} lượt
                     </dd>
                   </div>
                   {drawerVoucher.starts_at && (
@@ -1724,7 +1736,9 @@ export function SellerPromotionsClient({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa mã giảm giá {confirmDeleteVoucher?.code}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Bạn có chắc muốn xóa mã giảm giá {confirmDeleteVoucher?.code}?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               Mã giảm giá sau khi xóa sẽ ngừng áp dụng trên cửa hàng và không thể khôi phục.
             </AlertDialogDescription>
@@ -1740,7 +1754,7 @@ export function SellerPromotionsClient({
                 }
               }}
             >
-              Xác nhận xóa
+              Xóa
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

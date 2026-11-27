@@ -154,7 +154,9 @@ export function PromotionsDiscountProgramsTab({
       setPrograms(list);
       onCountChange?.(list.length);
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách chương trình giảm giá."));
+      setErrorMsg(
+        getErrorMessage(err, "Không thể tải danh sách chương trình giảm giá. Vui lòng thử lại.")
+      );
     } finally {
       setLoading(false);
     }
@@ -276,7 +278,7 @@ export function PromotionsDiscountProgramsTab({
         return;
       }
       if (seenSkus.has(row.sku_id)) {
-        setFormError("Mỗi biến thể SKU chỉ được khai báo một lần trong cùng chương trình.");
+        setFormError("Mỗi biến thể SKU chỉ được thêm một lần trong cùng chương trình.");
         return;
       }
       seenSkus.add(row.sku_id);
@@ -285,7 +287,7 @@ export function PromotionsDiscountProgramsTab({
       const perUser = Math.max(0, Math.trunc(Number(row.per_user_limit) || 0));
       const found = skuLookup.get(row.sku_id);
       if (discounted <= 0) {
-        setFormError("Giá sau giảm phải là số nguyên VND lớn hơn 0.");
+        setFormError("Giá sau giảm phải là số nguyên lớn hơn 0₫.");
         return;
       }
       if (found && discounted >= found.sku.price_vnd) {
@@ -345,7 +347,7 @@ export function PromotionsDiscountProgramsTab({
         formatPromotionErrorMessage(
           err,
           "seller_discount_program",
-          "Không thể lưu chương trình giảm giá lúc này."
+          "Không thể lưu chương trình giảm giá. Vui lòng thử lại."
         )
       );
     } finally {
@@ -368,7 +370,7 @@ export function PromotionsDiscountProgramsTab({
         formatPromotionErrorMessage(
           err,
           "seller_discount_program",
-          "Không thể kết thúc chương trình giảm giá."
+          "Không thể kết thúc chương trình giảm giá. Vui lòng thử lại."
         )
       );
     } finally {
@@ -418,8 +420,8 @@ export function PromotionsDiscountProgramsTab({
       <section aria-label="Tổng hợp chương trình giảm giá cửa hàng">
         <MetricStrip
           items={[
-            { label: "Đang chạy", value: formatInt(activeCount) },
-            { label: "Đã lên lịch", value: formatInt(scheduledCount) },
+            { label: "Đang diễn ra", value: formatInt(activeCount) },
+            { label: "Sắp diễn ra", value: formatInt(scheduledCount) },
             { label: "SKU đang tham gia", value: formatInt(totalSkuItems) },
           ]}
         />
@@ -452,8 +454,8 @@ export function PromotionsDiscountProgramsTab({
         <IndexTable
           tabs={[
             { key: "ALL", label: "Tất cả", count: programs.length },
-            { key: "ACTIVE", label: "Đang chạy" },
-            { key: "SCHEDULED", label: "Chờ chạy" },
+            { key: "ACTIVE", label: "Đang diễn ra" },
+            { key: "SCHEDULED", label: "Sắp diễn ra" },
             { key: "ENDED", label: "Đã kết thúc" },
           ]}
           activeTab={statusFilter}
@@ -554,7 +556,7 @@ export function PromotionsDiscountProgramsTab({
                                       <div className="text-muted-foreground tabular-nums">
                                         Gốc {formatVnd(it.original_price_vnd)}
                                         {it.per_user_limit > 0
-                                          ? ` · Tối đa ${formatInt(it.per_user_limit)}/khách`
+                                          ? ` · Tối đa ${formatInt(it.per_user_limit)}/khách hàng`
                                           : ""}
                                       </div>
                                     </div>
@@ -686,7 +688,7 @@ export function PromotionsDiscountProgramsTab({
                 {editingId ? "Chỉnh sửa chương trình giảm giá" : "Tạo chương trình giảm giá"}
               </SheetTitle>
               <SheetDescription>
-                Mỗi SKU chỉ thuộc 1 chương trình đang chạy tại một thời điểm.
+                Mỗi SKU chỉ thuộc 1 chương trình đang diễn ra tại một thời điểm.
               </SheetDescription>
             </SheetHeader>
 
@@ -876,7 +878,7 @@ export function PromotionsDiscountProgramsTab({
                                 />
                                 {regPrice > 0 && discVal > 0 && discVal < regPrice && (
                                   <FieldDescription className="text-xs tabular-nums">
-                                    Giảm {formatDiscountPercent(regPrice, discVal)} (tiết kiệm{" "}
+                                    {formatDiscountPercent(regPrice, discVal)} (tiết kiệm{" "}
                                     {formatVnd(regPrice - discVal)})
                                   </FieldDescription>
                                 )}
@@ -948,7 +950,7 @@ export function PromotionsDiscountProgramsTab({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Kết thúc chương trình &ldquo;{confirmEndProgram?.name}&rdquo;?
+              Bạn có chắc muốn kết thúc chương trình &ldquo;{confirmEndProgram?.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
               Các SKU trong chương trình sẽ quay về giá bán thường ngay lập tức.
@@ -966,8 +968,8 @@ export function PromotionsDiscountProgramsTab({
               }}
             >
               {confirmEndProgram && endingId === confirmEndProgram.id
-                ? "Đang dừng..."
-                : "Xác nhận dừng"}
+                ? "Đang kết thúc..."
+                : "Kết thúc"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

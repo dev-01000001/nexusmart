@@ -63,11 +63,11 @@ import {
 const QUICK_REPLIES = [
   {
     label: "Tư vấn sản phẩm",
-    text: "Chào anh/chị, vui lòng cho cửa hàng biết nhu cầu sử dụng hoặc phân loại anh/chị quan tâm để được tư vấn chi tiết.",
+    text: "Chào bạn, vui lòng cho cửa hàng biết nhu cầu sử dụng hoặc phân loại bạn quan tâm để được tư vấn chi tiết.",
   },
   {
     label: "Xác nhận giao trong ngày",
-    text: "Đơn hàng của anh/chị đã đủ hàng và sẽ được đóng gói, bàn giao đơn vị vận chuyển trong hôm nay.",
+    text: "Đơn hàng của bạn đã đủ hàng và sẽ được đóng gói, bàn giao đơn vị vận chuyển trong hôm nay.",
   },
   {
     label: "Chính sách đổi trả",
@@ -146,9 +146,9 @@ function connectionStatusMeta(status: ChatConnectionStatus): {
     case "connecting":
       return { label: "Đang kết nối", tone: "attention" };
     case "reconnecting":
-      return { label: "Đang đồng bộ lại", tone: "attention" };
+      return { label: "Đang kết nối lại", tone: "attention" };
     default:
-      return { label: "Kết nối tiêu chuẩn", tone: "neutral" };
+      return { label: "Sẵn sàng", tone: "neutral" };
   }
 }
 
@@ -237,7 +237,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         setConversationsError(
           err instanceof ApiError
             ? err.message
-            : "Dịch vụ hộp thư khách hàng tạm gián đoạn. Vui lòng thử lại."
+            : "Không thể tải danh sách hội thoại. Vui lòng thử lại."
         );
       }
     } finally {
@@ -331,7 +331,9 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       } catch (err) {
         if (!afterId) {
           setMessagesError(
-            err instanceof ApiError ? err.message : "Không thể tải lịch sử tin nhắn lúc này."
+            err instanceof ApiError
+              ? err.message
+              : "Không thể tải lịch sử tin nhắn. Vui lòng thử lại."
           );
         }
       } finally {
@@ -420,7 +422,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           }));
         }
       } else if (ev.type === "error") {
-        setSendError(ev.message || "Không thể gửi tin nhắn lúc này.");
+        setSendError(ev.message || "Không thể gửi tin nhắn. Vui lòng thử lại.");
       }
     };
 
@@ -613,9 +615,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         return true;
       } catch (err) {
         setSendError(
-          err instanceof ApiError
-            ? err.message
-            : "Không thể gửi phản hồi lúc này. Vui lòng thử lại."
+          err instanceof ApiError ? err.message : "Không thể gửi tin nhắn. Vui lòng thử lại."
         );
         return false;
       } finally {
@@ -633,7 +633,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     if (ok) {
       setDraft("");
       setAiSuggestions([]);
-      showToast(`Đã gửi phản hồi đến ${activeConv.buyer_name}.`);
+      showToast(`Đã gửi tin nhắn đến ${activeConv.buyer_name}.`);
     }
   };
 
@@ -700,7 +700,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       }
     } catch (err) {
       setAiError(
-        err instanceof ApiError ? err.message : "Tính năng gợi ý trả lời AI tạm thời chưa sẵn sàng."
+        err instanceof ApiError ? err.message : "Không thể tạo gợi ý trả lời AI. Vui lòng thử lại."
       );
     } finally {
       setAiLoading(false);
@@ -725,7 +725,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     if (!activeConv) {
       return (
         <p className="p-4 text-[13px] text-muted-foreground">
-          Chọn hội thoại để xem ngữ cảnh khách hàng.
+          Chọn hội thoại để xem thông tin khách hàng.
         </p>
       );
     }
@@ -788,7 +788,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           </h3>
           {referencedEntities.orders.length === 0 && referencedEntities.products.length === 0 ? (
             <div className="space-y-2 text-xs text-muted-foreground">
-              <p>Chưa có thẻ đơn/sản phẩm trong hội thoại.</p>
+              <p>Chưa có đơn hàng hoặc sản phẩm nào trong hội thoại.</p>
               <div className="flex flex-wrap gap-1.5">
                 <Button
                   type="button"
@@ -812,7 +812,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                     setContextSheetOpen(false);
                   }}
                 >
-                  Gửi đơn
+                  Gửi đơn hàng
                 </Button>
               </div>
             </div>
@@ -827,7 +827,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   <ShoppingBag className="size-4 shrink-0 text-brand" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold text-foreground">{ord.label}</div>
-                    <div className="text-xs text-muted-foreground">Mở chi tiết đơn</div>
+                    <div className="text-xs text-muted-foreground">Xem chi tiết đơn hàng</div>
                   </div>
                 </Link>
               ))}
@@ -1115,7 +1115,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                     onClick={() => setContextSheetOpen(true)}
                   >
                     <User className="size-3.5" aria-hidden="true" />
-                    <span>Ngữ cảnh</span>
+                    <span>Thông tin</span>
                   </Button>
                 </div>
 
@@ -1225,7 +1225,9 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                       <span className="block truncate font-semibold">
                                         {card.label}
                                       </span>
-                                      <span className="block opacity-85">Mở chi tiết đơn</span>
+                                      <span className="block opacity-85">
+                                        Xem chi tiết đơn hàng
+                                      </span>
                                     </span>
                                   </Link>
                                 );
@@ -1257,7 +1259,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand">
                         <Sparkles className="size-3.5" aria-hidden="true" />
-                        <span>Gợi ý AI, chọn để điền vào ô nhập</span>
+                        <span>Gợi ý AI — chọn để điền vào ô nhập</span>
                       </span>
                       <Button
                         type="button"
@@ -1334,7 +1336,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                           value={attachRefId}
                           onChange={(e) => setAttachRefId(e.target.value)}
                           placeholder={
-                            attachMode === "product" ? "Mã sản phẩm (ID)..." : "Mã đơn hàng (ID)..."
+                            attachMode === "product" ? "Nhập mã sản phẩm..." : "Nhập mã đơn hàng..."
                           }
                           aria-label={attachMode === "product" ? "Mã sản phẩm" : "Mã đơn hàng"}
                           className="h-8 min-w-[140px] flex-1 bg-card text-xs"
@@ -1346,7 +1348,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                           placeholder={
                             attachMode === "product"
                               ? "Tên sản phẩm (tùy chọn)"
-                              : "Ghi chú mã đơn (tùy chọn)"
+                              : "Ghi chú đơn hàng (tùy chọn)"
                           }
                           aria-label="Mô tả đính kèm"
                           className="h-8 min-w-[140px] flex-1 bg-card text-xs"
@@ -1384,7 +1386,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                       className="border-brand/40 text-brand hover:bg-badge-info-bg/40"
                     >
                       <Sparkles className="size-3.5" aria-hidden="true" />
-                      <span>{aiLoading ? "Đang tạo..." : "Gợi ý AI"}</span>
+                      <span>{aiLoading ? "Đang tạo gợi ý..." : "Gợi ý AI"}</span>
                     </Button>
                     <Button
                       type="button"
@@ -1445,11 +1447,11 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
 
           {/* Column 3: Desktop Context Rail (>= 1280px) */}
           <aside
-            aria-label="Ngữ cảnh khách hàng và đơn hàng"
+            aria-label="Thông tin khách hàng và đơn hàng"
             className="hidden min-h-0 flex-col border-l border-border bg-muted/35 xl:flex"
           >
             <div className="border-b border-border px-4 py-3 text-sm font-semibold text-foreground">
-              Ngữ cảnh khách hàng
+              Thông tin khách hàng
             </div>
             <div className="flex-1 overflow-y-auto">{renderContextBody()}</div>
           </aside>
@@ -1460,9 +1462,9 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       <Sheet open={contextSheetOpen} onOpenChange={setContextSheetOpen}>
         <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-sm">
           <SheetHeader className="border-b border-border px-4 py-3.5 pr-12">
-            <SheetTitle>Ngữ cảnh khách hàng</SheetTitle>
+            <SheetTitle>Thông tin khách hàng</SheetTitle>
             <SheetDescription className="text-xs">
-              Thông tin hội thoại, đơn liên quan và mẫu trả lời nhanh.
+              Thông tin hội thoại, đơn hàng liên quan và mẫu trả lời nhanh.
             </SheetDescription>
           </SheetHeader>
           <div className="flex-1 overflow-y-auto">{renderContextBody()}</div>

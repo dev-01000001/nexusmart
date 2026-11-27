@@ -41,7 +41,7 @@ export default async function SellerLayout({ children }: { children: React.React
         <UiScope className="flex min-h-svh items-center justify-center bg-background p-6 text-sm text-foreground">
           <main className="w-full max-w-md">
             <ErrorState
-              title="Chưa thể xác minh phiên người bán"
+              title="Không thể xác minh phiên người bán"
               description={SAFE_MESSAGES[err.kind]}
               retryHref="/seller"
             />

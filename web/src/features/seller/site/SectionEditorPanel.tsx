@@ -387,7 +387,7 @@ export function SectionEditorPanel({
             )}
             <Field className="gap-1.5">
               <FieldLabel htmlFor={`blk-img-alt-${idx}`} className="text-xs font-medium">
-                Mô tả ảnh (alt)
+                Mô tả ảnh thay thế
               </FieldLabel>
               <Input
                 id={`blk-img-alt-${idx}`}
@@ -420,7 +420,7 @@ export function SectionEditorPanel({
                 <SelectContent>
                   <SelectItem value="16:9">Ngang rộng (16:9)</SelectItem>
                   <SelectItem value="4:3">Tiêu chuẩn (4:3)</SelectItem>
-                  <SelectItem value="3:4">Ảnh đứng Lookbook (3:4)</SelectItem>
+                  <SelectItem value="3:4">Ảnh đứng (3:4)</SelectItem>
                   <SelectItem value="1:1">Vuông (1:1)</SelectItem>
                 </SelectContent>
               </Select>
@@ -1542,7 +1542,7 @@ export function SectionEditorPanel({
             <Field className="gap-1.5">
               <div className="flex items-center justify-between gap-2">
                 <FieldLabel htmlFor="sec-lb-title" className="text-xs font-medium">
-                  Tiêu đề Lookbook
+                  Tiêu đề bộ ảnh trưng bày
                 </FieldLabel>
                 <span className="text-[11px] text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
@@ -1604,7 +1604,7 @@ export function SectionEditorPanel({
             )}
             <FieldDescription className="text-xs">
               Thêm các thành phần loại &ldquo;Ảnh minh họa&rdquo; ở mục Thành phần con bên dưới để
-              dựng khung ảnh Lookbook.
+              dựng bộ ảnh trưng bày.
             </FieldDescription>
           </>
         )}

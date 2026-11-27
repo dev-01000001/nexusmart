@@ -251,18 +251,18 @@ export function getReturnStatusMeta(status: string): ReturnStatusMeta {
     case "REQUESTED":
     case "RETURN_REQUESTED":
     case "OPEN":
-      return { label: "Chờ duyệt", tone: "warn", canDecide: true };
+      return { label: "Chờ cửa hàng phản hồi", tone: "warn", canDecide: true };
     case "AWAITING_SHIPMENT":
-      return { label: "Chờ khách hàng gửi trả", tone: "warn", canDecide: false };
+      return { label: "Chờ gửi trả hàng", tone: "warn", canDecide: false };
     case "IN_TRANSIT":
     case "RETURNING":
     case "SHIPPING_BACK":
     case "PICKUP_SCHEDULED":
-      return { label: "Đang hoàn hàng", tone: "neutral", canDecide: false };
+      return { label: "Đang vận chuyển hàng trả", tone: "neutral", canDecide: false };
     case "RECEIVED":
-      return { label: "Cửa hàng đã nhận hàng trả", tone: "warn", canDecide: true };
+      return { label: "Cửa hàng đã nhận", tone: "warn", canDecide: true };
     case "REFUNDING":
-      return { label: "Đang xử lý hoàn tiền", tone: "neutral", canDecide: false };
+      return { label: "Đang hoàn tiền", tone: "neutral", canDecide: false };
     case "REFUNDED":
     case "COMPLETED":
     case "RETURNED":
@@ -272,10 +272,10 @@ export function getReturnStatusMeta(status: string): ReturnStatusMeta {
       return { label: "Đã duyệt", tone: "pos", canDecide: false };
     case "REJECTED":
     case "DECLINED":
-      return { label: "Đã từ chối", tone: "neg", canDecide: false };
+      return { label: "Cửa hàng từ chối", tone: "neg", canDecide: false };
     case "ESCALATED":
     case "DISPUTED":
-      return { label: "Đang tranh chấp", tone: "neg", canDecide: false };
+      return { label: "Đang khiếu nại", tone: "neg", canDecide: false };
     case "EVIDENCE_REQUESTED":
       return { label: "Cần bổ sung bằng chứng", tone: "warn", canDecide: false };
     case "CLOSED":

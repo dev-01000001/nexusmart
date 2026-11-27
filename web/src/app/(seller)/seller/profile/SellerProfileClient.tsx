@@ -94,13 +94,13 @@ function siteStateLabel(state: SellerSiteSummary["state"]): {
 } {
   switch (state) {
     case "published":
-      return { label: "Đang mở bán", tone: siteStatusTone("PUBLISHED") };
+      return { label: "Đang hoạt động", tone: siteStatusTone("PUBLISHED") };
     case "draft":
       return { label: "Bản nháp", tone: siteStatusTone("DRAFT") };
     case "suspended":
-      return { label: "Đang tạm khóa", tone: siteStatusTone("SUSPENDED") };
+      return { label: "Tạm khóa", tone: siteStatusTone("SUSPENDED") };
     default:
-      return { label: "Chưa khởi tạo", tone: "neutral" };
+      return { label: "Chưa thiết lập", tone: "neutral" };
   }
 }
 
@@ -228,7 +228,9 @@ function SellerProfileContent({
         applyShippingSettings(res.settings);
       }
     } catch (err) {
-      setShipSettingsError(getErrorMessage(err, "Chưa thể tải cấu hình vận chuyển lúc này."));
+      setShipSettingsError(
+        getErrorMessage(err, "Không thể tải cài đặt vận chuyển. Vui lòng thử lại.")
+      );
     } finally {
       setShipSettingsLoading(false);
     }
@@ -255,7 +257,9 @@ function SellerProfileContent({
         setAutoReplyUnavailable(true);
       } else {
         setAutoReplyError(
-          err instanceof ApiError ? err.message : "Không thể tải cấu hình trả lời tự động."
+          err instanceof ApiError
+            ? err.message
+            : "Không thể tải cài đặt trả lời tự động. Vui lòng thử lại."
         );
       }
       setAutoReplyLoaded(true);
@@ -352,7 +356,9 @@ function SellerProfileContent({
       }
       showToast("Đã lưu cài đặt vận chuyển và miễn phí vận chuyển của cửa hàng.");
     } catch (err) {
-      setShipSettingsError(getErrorMessage(err, "Không thể lưu cài đặt vận chuyển lúc này."));
+      setShipSettingsError(
+        getErrorMessage(err, "Không thể lưu cài đặt vận chuyển. Vui lòng thử lại.")
+      );
     } finally {
       setShipSettingsSaving(false);
     }
@@ -395,11 +401,11 @@ function SellerProfileContent({
         setFullName(res.user.fullName);
         setPhone(res.user.phone);
       }
-      showToast("Đã cập nhật thông tin liên hệ chủ cửa hàng.");
+      showToast("Đã lưu thông tin liên hệ chủ cửa hàng.");
       router.refresh();
     } catch (err) {
       setProfileError(
-        err instanceof ApiError ? err.message : "Không thể lưu thông tin liên hệ lúc này."
+        err instanceof ApiError ? err.message : "Không thể lưu thông tin liên hệ. Vui lòng thử lại."
       );
     } finally {
       setProfileSaving(false);
@@ -439,12 +445,12 @@ function SellerProfileContent({
       setAutoReplyMessage(nextMsg);
       setAutoReplyUpdatedAt(normalized.updated_at);
       setAutoReplyUnavailable(false);
-      showToast("Đã lưu cấu hình trả lời tự động.");
+      showToast("Đã lưu cài đặt trả lời tự động.");
     } catch (err) {
       const msg =
         err instanceof ApiError
           ? err.message
-          : "Không thể lưu cấu hình trả lời tự động. Dịch vụ tin nhắn tạm thời chưa sẵn sàng. Vui lòng thử lại sau.";
+          : "Không thể lưu cài đặt trả lời tự động. Vui lòng thử lại.";
       setAutoReplyError(msg);
       showToast(msg);
     } finally {
@@ -850,8 +856,8 @@ function SellerProfileContent({
                                   {car.label}
                                 </div>
                                 <div className="text-xs text-muted-foreground">
-                                  Mã đơn vị: {car.code} · Tính cước khi cả nền tảng và cửa hàng đều
-                                  bật
+                                  Mã đơn vị: {car.code} · Tính phí vận chuyển khi cả nền tảng và cửa
+                                  hàng đều bật
                                 </div>
                               </div>
                               <Switch
@@ -875,7 +881,8 @@ function SellerProfileContent({
                         Quy cách kiện mặc định
                       </h3>
                       <p className="text-[13px] leading-[18px] text-muted-foreground">
-                        Áp dụng tính cước khi sản phẩm chưa có khối lượng hoặc kích thước riêng.
+                        Áp dụng tính phí vận chuyển khi sản phẩm chưa có khối lượng hoặc kích thước
+                        riêng.
                       </p>
                     </div>
 
@@ -1071,7 +1078,7 @@ function SellerProfileContent({
                   Kho lấy hàng ({formatInt(addresses.length)})
                 </h2>
                 <p className="text-[13px] leading-[18px] text-muted-foreground">
-                  Địa chỉ lấy hàng để tính cước vận chuyển và in thông tin người gửi trên nhãn A6.
+                  Địa chỉ lấy hàng để tính phí vận chuyển và in thông tin người gửi trên nhãn A6.
                 </p>
               </div>
 
@@ -1285,14 +1292,14 @@ function SellerProfileContent({
                   <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                     {autoReplyUpdatedAt ? (
                       <span className="text-xs text-muted-foreground tabular-nums">
-                        Cập nhật {formatDateTimeVi(autoReplyUpdatedAt)}
+                        Cập nhật lúc {formatDateTimeVi(autoReplyUpdatedAt)}
                       </span>
                     ) : (
                       <span />
                     )}
                     <Button type="submit" size="sm" disabled={autoReplySaving || autoReplyLoading}>
                       <Check className="size-4" aria-hidden="true" />
-                      <span>{autoReplySaving ? "Đang lưu..." : "Lưu cấu hình"}</span>
+                      <span>{autoReplySaving ? "Đang lưu..." : "Lưu cài đặt"}</span>
                     </Button>
                   </CardFooter>
                 </form>
@@ -1330,14 +1337,14 @@ function SellerProfileContent({
                     </div>
                     <p className="text-sm leading-5 whitespace-pre-line text-foreground">
                       {autoReplyMessage.trim() ||
-                        "Nhập lời chào bên trái để xem trước tin nhắn tự động."}
+                        "Nhập lời chào ở trên để xem trước tin nhắn tự động."}
                     </p>
                   </div>
                 </CardContent>
                 <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[13px]">
                   <span className="text-muted-foreground">Hội thoại trực tiếp với khách hàng</span>
                   <Link href="/seller/chat" className="font-medium text-brand hover:underline">
-                    Mở Tin nhắn
+                    Mở tin nhắn
                   </Link>
                 </CardFooter>
               </Card>

@@ -132,7 +132,7 @@ export function SellerOrderDetailClient({
         }
       } catch (err) {
         if (!opts?.silent) {
-          showToast(getErrorMessage(err, "Không thể tải lại chi tiết đơn hàng."));
+          showToast(getErrorMessage(err, "Không thể tải lại chi tiết đơn hàng. Vui lòng thử lại."));
         }
       } finally {
         if (!opts?.silent) setRefreshing(false);
@@ -180,7 +180,7 @@ export function SellerOrderDetailClient({
       await navigator.clipboard.writeText(text);
       showToast(`Đã sao chép ${label}.`);
     } catch {
-      showToast(`Không thể sao chép ${label}.`);
+      showToast(`Không thể sao chép ${label}. Vui lòng thử lại.`);
     }
   };
 
@@ -256,7 +256,7 @@ export function SellerOrderDetailClient({
       router.refresh();
       showToast(`Đã xác nhận đơn ${order.order_code}.`);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể xác nhận đơn hàng lúc này."));
+      showToast(getErrorMessage(err, "Không thể xác nhận đơn hàng. Vui lòng thử lại."));
     } finally {
       setBusy(false);
     }
@@ -322,7 +322,7 @@ export function SellerOrderDetailClient({
       router.refresh();
       showToast(`Đã hủy đơn ${order.order_code}.`);
     } catch (err) {
-      setCancelError(getErrorMessage(err, "Không thể hủy đơn hàng lúc này."));
+      setCancelError(getErrorMessage(err, "Không thể hủy đơn hàng. Vui lòng thử lại."));
     } finally {
       setBusy(false);
     }
@@ -352,13 +352,13 @@ export function SellerOrderDetailClient({
 
   const moreActions: PageHeaderMoreAction[] = [
     {
-      label: "Sao chép mã đơn",
+      label: "Sao chép mã đơn hàng",
       onSelect: () => void copyValue(order.order_code, `mã đơn ${order.order_code}`),
     },
   ];
   if (canCancel) {
     moreActions.push({
-      label: cancelOpen ? "Đóng hủy đơn" : "Hủy đơn",
+      label: cancelOpen ? "Đóng biểu mẫu hủy" : "Hủy đơn hàng",
       destructive: true,
       onSelect: () => {
         setCancelOpen((prev) => !prev);
@@ -404,7 +404,7 @@ export function SellerOrderDetailClient({
               size="icon-xs"
               onClick={() => void copyValue(order.order_code, `mã đơn ${order.order_code}`)}
               aria-label="Sao chép mã đơn hàng"
-              title="Sao chép mã đơn"
+              title="Sao chép mã đơn hàng"
             >
               <Copy className="size-3.5" aria-hidden="true" />
             </Button>
@@ -439,7 +439,7 @@ export function SellerOrderDetailClient({
                   href={labelHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="Mở nhãn vận đơn ở tab mới — nhấn Ctrl+P để in"
+                  title="Mở nhãn vận đơn trong thẻ mới — dùng Ctrl+P để in"
                 >
                   <Printer className="size-3.5" aria-hidden="true" />
                   <span>In nhãn (Ctrl+P)</span>
@@ -453,7 +453,7 @@ export function SellerOrderDetailClient({
           canConfirm ? (
             <Button type="button" size="sm" disabled={busy} onClick={() => void handleConfirm()}>
               <Check className="size-4" aria-hidden="true" />
-              <span>{busy ? "Đang xác nhận..." : "Xác nhận đơn"}</span>
+              <span>{busy ? "Đang xác nhận..." : "Xác nhận đơn hàng"}</span>
             </Button>
           ) : canShip ? (
             <Button type="button" size="sm" disabled={busy} onClick={() => void handleShip()}>
@@ -560,7 +560,7 @@ export function SellerOrderDetailClient({
                     : "/seller/returns"
                 }
               >
-                <span>Xử lý trả hàng</span>
+                <span>Xử lý trả hàng/hoàn tiền</span>
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </Link>
             </Button>
@@ -678,7 +678,7 @@ export function SellerOrderDetailClient({
                           setCancelError(null);
                         }}
                       >
-                        {cancelOpen ? "Đóng hủy đơn" : "Hủy đơn"}
+                        {cancelOpen ? "Đóng biểu mẫu hủy" : "Hủy đơn hàng"}
                       </Button>
                     ) : null}
                     {canConfirm ? (
@@ -689,7 +689,7 @@ export function SellerOrderDetailClient({
                         disabled={busy}
                         onClick={() => void handleConfirm()}
                       >
-                        {busy ? "Đang xác nhận..." : "Xác nhận đơn"}
+                        {busy ? "Đang xác nhận..." : "Xác nhận đơn hàng"}
                       </Button>
                     ) : null}
                     {canShip && !isShipmentQueued ? (

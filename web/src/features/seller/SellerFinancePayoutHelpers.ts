@@ -1,6 +1,8 @@
 // Pure validation and view helpers for Seller Payouts (/seller/finance).
 // Zero I/O, zero DOM — safe for client components, route handlers, and Node unit tests.
 
+import { formatVnd } from "../../lib/format.ts";
+
 export type SellerPayoutStatusTone = "attention" | "success" | "critical" | "neutral";
 
 export interface SellerPayoutStatusMeta {
@@ -17,7 +19,7 @@ export function getSellerPayoutStatusMeta(
     case "COMPLETED":
       return { label: "Đã chi trả", tone: "success" };
     case "REJECTED":
-      return { label: "Từ chối", tone: "critical" };
+      return { label: "Đã từ chối", tone: "critical" };
     default:
       return { label: status?.trim() || "Không xác định", tone: "neutral" };
   }
@@ -49,7 +51,7 @@ export function validateWithdrawAmountInput(
   if (amount === null) {
     return {
       ok: false,
-      message: "Vui lòng nhập số tiền rút là số nguyên VND lớn hơn 0.",
+      message: "Vui lòng nhập số tiền rút là số nguyên lớn hơn 0₫.",
     };
   }
   const safeAvailable = Number.isFinite(availableVnd) ? Math.max(0, Math.trunc(availableVnd)) : 0;
@@ -62,10 +64,65 @@ export function validateWithdrawAmountInput(
   if (amount > safeAvailable) {
     return {
       ok: false,
-      message: `Số tiền rút vượt quá số dư khả dụng (${safeAvailable.toLocaleString("vi-VN")}₫).`,
+      message: `Số tiền rút vượt quá số dư khả dụng (${formatVnd(safeAvailable)}).`,
     };
   }
   return { ok: true, amountVnd: amount };
+}
+
+const LEDGER_ACCOUNT_EXACT_LABELS: Record<string, string> = {
+  gateway_clearing: "Trung gian thanh toán",
+  refund_payable: "Hoàn tiền phải trả",
+  escrow_liability: "Ký quỹ đơn hàng",
+  cod_receivable: "Phải thu COD",
+  platform_fee_revenue: "Phí nền tảng",
+  platform_promo_expense: "Khuyến mãi nền tảng",
+  shipping_fee_payable: "Phí vận chuyển",
+};
+
+/**
+ * Translates internal double-entry ledger `account_code` values (e.g. `seller_pending:<shop_id>`)
+ * into Vietnamese labels. Never leaks raw backend codes — unknown values map to "Khác".
+ */
+export function formatLedgerAccountLabel(accountCode: string | null | undefined): string {
+  const normalized = (accountCode ?? "").trim().toLowerCase();
+  if (!normalized) return "Khác";
+  if (normalized === "seller_pending" || normalized.startsWith("seller_pending:")) {
+    return "Tài khoản tạm giữ";
+  }
+  if (normalized === "seller_available" || normalized.startsWith("seller_available:")) {
+    return "Tài khoản khả dụng";
+  }
+  if (normalized === "seller_payout_hold" || normalized.startsWith("seller_payout_hold:")) {
+    return "Tạm giữ rút tiền";
+  }
+  return LEDGER_ACCOUNT_EXACT_LABELS[normalized] ?? "Khác";
+}
+
+const LEDGER_REFERENCE_TYPE_LABELS: Record<string, string> = {
+  payment_vietqr: "Thanh toán VietQR",
+  payment_cod: "Thanh toán COD",
+  payment_zalopay: "Thanh toán ZaloPay",
+  escrow_settle: "Ghi nhận tiền đơn hàng",
+  escrow_release: "Giải ngân đơn hàng",
+  refund: "Hoàn tiền",
+  refund_settle: "Đối soát hoàn tiền",
+  reconciliation_refund: "Hoàn tiền đối soát",
+  payout: "Chi trả rút tiền",
+  payout_hold: "Tạm giữ rút tiền",
+  payout_reject: "Hoàn tiền từ chối rút",
+  cod_reconcile: "Đối soát COD",
+};
+
+/**
+ * Translates internal double-entry ledger `reference_type` values into Vietnamese labels.
+ * Empty input returns `""` so callers can fall back to `EMPTY_DASH` or account label;
+ * non-empty unknown backend codes map to "Khác" so raw codes never surface in UI.
+ */
+export function formatLedgerReferenceTypeLabel(referenceType: string | null | undefined): string {
+  const normalized = (referenceType ?? "").trim().toLowerCase();
+  if (!normalized) return "";
+  return LEDGER_REFERENCE_TYPE_LABELS[normalized] ?? "Khác";
 }
 
 export function mintClientPayoutIdempotencyKey(uuidFn?: () => string): string {

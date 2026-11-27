@@ -119,7 +119,7 @@ export const THEME_PRESETS: readonly ThemePalettePreset[] = [
   },
   {
     id: "studio-charcoal",
-    name: "Studio Than Đêm",
+    name: "Than Đêm",
     description: "Nền tối sâu, điểm nhấn xanh biển sáng.",
     colors: {
       bg_color: "#14191F",
@@ -142,7 +142,7 @@ export const QUICK_MEDIA_ASSETS: ReadonlyArray<{ label: string; url: string }> =
 
 export const SECTION_TYPE_META: Record<SiteSectionType, { label: string; description: string }> = {
   hero: {
-    label: "Banner mở đầu",
+    label: "Ảnh bìa mở đầu",
     description: "Tiêu đề lớn, ảnh chủ đạo và nút điều hướng đầu trang.",
   },
   featured_products: {
@@ -187,7 +187,7 @@ export const SECTION_V2_TYPE_META: Record<
 > = {
   ...SECTION_TYPE_META,
   lookbook: {
-    label: "Lookbook hình ảnh",
+    label: "Bộ ảnh trưng bày",
     description: "Trưng bày khung ảnh chiến dịch bất đối xứng hoặc song song cùng thành phần ảnh.",
   },
   metrics_strip: {
@@ -196,7 +196,7 @@ export const SECTION_V2_TYPE_META: Record<
   },
   sku_matrix: {
     label: "Bảng ma trận SKU",
-    description: "Liệt kê nhanh các phân loại, giá VND và tồn kho thực tế.",
+    description: "Liệt kê nhanh các phân loại, giá bán và tồn kho thực tế.",
   },
   testimonials: {
     label: "Đánh giá khách hàng",
@@ -272,25 +272,25 @@ export const TEMPLATE_PAGE_TABS: ReadonlyArray<{
 
 export const ARCHETYPE_OPTIONS: ReadonlyArray<{ value: SiteArchetype; label: string }> = [
   { value: "minimal-fashion", label: "Thời trang tối giản" },
-  { value: "editorial", label: "Tạp chí Editorial" },
+  { value: "editorial", label: "Phong cách tạp chí" },
   { value: "dense-grid", label: "Lưới dày hiệu suất" },
   { value: "craft-atelier", label: "Xưởng thủ công" },
   { value: "sport-active", label: "Thể thao năng động" },
-  { value: "luxury-maison", label: "Cao cấp Maison" },
-  { value: "one-page-launch", label: "Một trang (Landing)" },
-  { value: "multi-sku-catalog", label: "Catalog nhiều SKU" },
-  { value: "classic", label: "Tiêu chuẩn (Classic)" },
+  { value: "luxury-maison", label: "Cửa hàng cao cấp" },
+  { value: "one-page-launch", label: "Một trang ra mắt" },
+  { value: "multi-sku-catalog", label: "Danh mục nhiều SKU" },
+  { value: "classic", label: "Tiêu chuẩn" },
 ];
 
 export const HEADER_STYLE_OPTIONS: ReadonlyArray<{ value: SiteHeaderStyle; label: string }> = [
   { value: "minimal-split", label: "Tối giản 1 hàng" },
-  { value: "centered-masthead", label: "Masthead tạp chí căn giữa" },
+  { value: "centered-masthead", label: "Đầu trang tạp chí căn giữa" },
   { value: "utility-compact", label: "Thanh tiện ích gọn mật độ cao" },
   { value: "atelier-framed", label: "Khung xưởng thủ công" },
   { value: "bold-dark", label: "Thể thao tương phản đậm" },
-  { value: "maison-centered", label: "Boutique căn giữa rộng" },
-  { value: "anchor-minimal", label: "Landing điều hướng neo" },
-  { value: "catalog-rail", label: "Thanh Catalog đa SKU" },
+  { value: "maison-centered", label: "Cửa hàng cao cấp căn giữa" },
+  { value: "anchor-minimal", label: "Điều hướng neo một trang" },
+  { value: "catalog-rail", label: "Thanh danh mục đa SKU" },
 ];
 
 export const FOOTER_STYLE_OPTIONS: ReadonlyArray<{ value: SiteFooterStyle; label: string }> = [
@@ -299,12 +299,12 @@ export const FOOTER_STYLE_OPTIONS: ReadonlyArray<{ value: SiteFooterStyle; label
   { value: "compact-bar", label: "Thanh gọn mật độ cao" },
   { value: "atelier-footer", label: "Chân trang hồ sơ xưởng" },
   { value: "bold-dark", label: "Nền đậm thể thao" },
-  { value: "maison-minimal", label: "Boutique thanh lịch" },
+  { value: "maison-minimal", label: "Cao cấp thanh lịch" },
 ];
 
 export const CONTAINER_WIDTH_OPTIONS: ReadonlyArray<{ value: SiteContainerWidth; label: string }> =
   [
-    { value: "narrow", label: "Hẹp (Boutique, 1080px)" },
+    { value: "narrow", label: "Hẹp (1080px)" },
     { value: "standard", label: "Tiêu chuẩn (1240px)" },
     { value: "wide", label: "Rộng (1400px)" },
     { value: "full", label: "Toàn chiều ngang (Kho/Lưới dày)" },
@@ -312,11 +312,11 @@ export const CONTAINER_WIDTH_OPTIONS: ReadonlyArray<{ value: SiteContainerWidth;
 
 export const CARD_STYLE_OPTIONS: ReadonlyArray<{ value: SiteCardStyle; label: string }> = [
   { value: "minimal", label: "Tối giản không viền nặng" },
-  { value: "editorial", label: "Editorial kèm mô tả ngắn" },
+  { value: "editorial", label: "Tạp chí kèm mô tả ngắn" },
   { value: "dense", label: "Mật độ cao kèm tồn kho" },
   { value: "atelier", label: "Thủ công kèm khung viền nhẹ" },
   { value: "sport", label: "Thể thao tương phản mạnh" },
-  { value: "luxury", label: "Khung phòng trưng bày Maison" },
+  { value: "luxury", label: "Khung phòng trưng bày cao cấp" },
   { value: "compact-row", label: "Hàng ngang tóm tắt SKU" },
 ];
 
@@ -336,7 +336,7 @@ export const DENSITY_OPTIONS: ReadonlyArray<{ value: SiteDensity; label: string 
 ];
 
 export const CATALOG_LAYOUT_OPTIONS: ReadonlyArray<{ value: SiteCatalogLayout; label: string }> = [
-  { value: "minimal-gallery", label: "Gallery tối giản" },
+  { value: "minimal-gallery", label: "Phòng trưng bày tối giản" },
   { value: "editorial-magazine", label: "Tạp chí 2 cột rộng" },
   { value: "top-bar", label: "Thanh lọc trên + lưới dày" },
   { value: "sidebar-left", label: "Thanh lọc cố định bên trái" },
@@ -351,7 +351,7 @@ export const PDP_LAYOUT_OPTIONS: ReadonlyArray<{ value: SitePdpLayout; label: st
   { value: "dense-spec", label: "3 vùng thông số gọn" },
   { value: "atelier-story", label: "Kèm dải câu chuyện xưởng" },
   { value: "sport-telemetry", label: "Chỉ số hiệu năng thể thao" },
-  { value: "luxury-framed", label: "Khung trưng bày Maison" },
+  { value: "luxury-framed", label: "Khung trưng bày cao cấp" },
   { value: "one-page-drawer", label: "Đặt hàng gọn một màn hình" },
   { value: "sku-order-matrix", label: "Bảng ma trận chọn nhanh SKU" },
 ];
@@ -369,7 +369,7 @@ export const CART_LAYOUT_OPTIONS: ReadonlyArray<{ value: SiteCartLayout; label: 
   { value: "editorial-ledger", label: "Phiếu đơn kiểu tạp chí" },
   { value: "atelier-bag", label: "Giỏ hàng xưởng thủ công" },
   { value: "express-bar", label: "Thanh xác nhận nhanh" },
-  { value: "luxury-folio", label: "Folio cao cấp" },
+  { value: "luxury-folio", label: "Trình bày cao cấp" },
 ];
 
 export const INFO_LAYOUT_OPTIONS: ReadonlyArray<{ value: SiteInfoLayout; label: string }> = [
@@ -377,7 +377,7 @@ export const INFO_LAYOUT_OPTIONS: ReadonlyArray<{ value: SiteInfoLayout; label: 
   { value: "editorial-essay", label: "Bài luận kèm mục lục" },
   { value: "craft-timeline", label: "Dòng thời gian quy trình xưởng" },
   { value: "athletic-manifesto", label: "Tuyên ngôn vận động" },
-  { value: "luxury-maison", label: "Câu chuyện Maison" },
+  { value: "luxury-maison", label: "Câu chuyện thương hiệu cao cấp" },
   { value: "compact-faq", label: "Hỏi đáp & chính sách gọn" },
   { value: "b2b-catalog-sheet", label: "Hồ sơ năng lực & bảng sỉ" },
 ];
@@ -407,7 +407,7 @@ export const SECTION_VARIANT_LABELS: Record<string, string> = {
   "": "Mặc định",
   split: "Chia đôi chữ & ảnh",
   fullbleed: "Ảnh toàn khung",
-  editorial: "Tạp chí Editorial",
+  editorial: "Phong cách tạp chí",
   centered: "Căn giữa tối giản",
   "compact-bar": "Thanh gọn mật độ cao",
   atelier: "Xưởng thủ công",
@@ -537,7 +537,7 @@ export function validateSubdomainClient(raw: string): string | null {
     return "Tên miền phụ cần dài từ 3 đến 40 ký tự.";
   }
   if (!SUBDOMAIN_RE.test(s)) {
-    return "Chỉ dùng chữ thường (a-z), số (0-9) và dấu gạch nối (-), không mở đầu hoặc kết thúc bằng dấu gạch nối.";
+    return "Chỉ dùng chữ thường (a-z), số (0-9) và dấu gạch ngang (-), không mở đầu hoặc kết thúc bằng dấu gạch ngang.";
   }
   if (RESERVED_SUBDOMAINS.has(s) || FORBIDDEN_BRAND_PREFIXES.some((p) => s.startsWith(p))) {
     return "Tên miền phụ này thuộc danh sách bảo vệ hệ thống hoặc nhãn hiệu. Vui lòng chọn tên khác.";
@@ -970,7 +970,7 @@ export function createSectionV2Template(
         variant: "asym-3",
         settings: { surface: "surface", padding: "normal" },
         props: {
-          title: "Khung hình Lookbook mới",
+          title: "Bộ ảnh trưng bày mới",
           subtitle: "Trưng bày cận cảnh chi tiết hoàn thiện và không gian sử dụng sản phẩm.",
           cta_label: "Xem danh mục",
           cta_href: "/products",
@@ -1696,7 +1696,7 @@ export function validateSiteDraftClient(subdomain: string, config: SiteConfig): 
       }
       case "text": {
         if (!sec.props.body.trim() || sec.props.body.trim().length > 2000) {
-          return `${label}: nội dung cần từ 1 đến 2000 ký tự.`;
+          return `${label}: nội dung cần từ 1 đến 2.000 ký tự.`;
         }
         break;
       }

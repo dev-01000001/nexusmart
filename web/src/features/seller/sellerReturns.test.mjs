@@ -100,14 +100,19 @@ test("normalizeSellerReturns supports array, wrapped lists, and single return_re
 
 test("getReturnStatusMeta maps every return lifecycle status accurately", () => {
   assert.deepEqual(getReturnStatusMeta("PENDING"), {
-    label: "Chờ duyệt",
+    label: "Chờ cửa hàng phản hồi",
     tone: "warn",
     canDecide: true,
   });
   assert.deepEqual(getReturnStatusMeta("requested"), {
-    label: "Chờ duyệt",
+    label: "Chờ cửa hàng phản hồi",
     tone: "warn",
     canDecide: true,
+  });
+  assert.deepEqual(getReturnStatusMeta("AWAITING_SHIPMENT"), {
+    label: "Chờ gửi trả hàng",
+    tone: "warn",
+    canDecide: false,
   });
   assert.deepEqual(getReturnStatusMeta("APPROVED"), {
     label: "Đã duyệt",
@@ -115,13 +120,28 @@ test("getReturnStatusMeta maps every return lifecycle status accurately", () => 
     canDecide: false,
   });
   assert.deepEqual(getReturnStatusMeta("REJECTED"), {
-    label: "Đã từ chối",
+    label: "Cửa hàng từ chối",
     tone: "neg",
     canDecide: false,
   });
   assert.deepEqual(getReturnStatusMeta("RETURNING"), {
-    label: "Đang hoàn hàng",
+    label: "Đang vận chuyển hàng trả",
     tone: "neutral",
+    canDecide: false,
+  });
+  assert.deepEqual(getReturnStatusMeta("RECEIVED"), {
+    label: "Cửa hàng đã nhận",
+    tone: "warn",
+    canDecide: true,
+  });
+  assert.deepEqual(getReturnStatusMeta("REFUNDING"), {
+    label: "Đang hoàn tiền",
+    tone: "neutral",
+    canDecide: false,
+  });
+  assert.deepEqual(getReturnStatusMeta("ESCALATED"), {
+    label: "Đang khiếu nại",
+    tone: "neg",
     canDecide: false,
   });
   assert.deepEqual(getReturnStatusMeta("REFUNDED"), {

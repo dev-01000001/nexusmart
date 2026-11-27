@@ -35,6 +35,7 @@ import { api, apiBlob, ApiError, getErrorMessage } from "@/lib/api";
 import {
   formatBpsPercent,
   formatCompactVnd,
+  formatDateVi,
   formatDayMonthVi,
   formatInt,
   formatVnDateOffset,
@@ -59,10 +60,17 @@ import {
   type GwSellerOrder,
   type GwSellerProduct,
   type GwSellerReport,
+  type SellerOrderAction,
 } from "./sellerApiTypes";
 import { parseUiState, translateSellerShipError } from "./types";
 
 type MetricTabKey = "netRevenue" | "gmv" | "orders";
+
+const QUICK_ACTION_SUCCESS_TOAST: Record<SellerOrderAction["kind"], (orderCode: string) => string> =
+  {
+    confirm: (orderCode) => `Đã xác nhận đơn ${orderCode}.`,
+    ship: (orderCode) => `Đã tạo vận đơn cho đơn ${orderCode}.`,
+  };
 
 const PRIORITY_STATUS_RANK: Record<string, number> = {
   CONFIRMED: 0,
@@ -179,7 +187,9 @@ export function SellerOverviewClient({
       setReport(nextReport ?? null);
     } catch (err) {
       if (reportSeqRef.current !== seq) return;
-      setReportError(getErrorMessage(err, "Chưa thể tải báo cáo doanh thu cửa hàng."));
+      setReportError(
+        getErrorMessage(err, "Không thể tải báo cáo doanh thu cửa hàng. Vui lòng thử lại.")
+      );
     } finally {
       if (reportSeqRef.current === seq) {
         setReportLoading(false);
@@ -226,14 +236,16 @@ export function SellerOverviewClient({
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `bao-cao-gian-hang-${fromDate}-${toDate}.csv`;
+      link.download = `bao-cao-cua-hang-${fromDate}-${toDate}.csv`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
-      showToast(`Đã tải xuống báo cáo CSV (${fromDate} đến ${toDate}).`);
+      showToast(
+        `Đã tải xuống báo cáo CSV (${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}).`
+      );
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể xuất tệp CSV báo cáo lúc này."));
+      showToast(getErrorMessage(err, "Không thể xuất tệp CSV báo cáo. Vui lòng thử lại."));
     } finally {
       setExportingCsv(false);
     }
@@ -281,6 +293,7 @@ export function SellerOverviewClient({
   );
 
   const chartConfig = useMemo(() => {
+    const rangeLabel = `${formatDateVi(fromDate)} → ${formatDateVi(toDate)}`;
     if (activeTab === "orders") {
       return {
         points: dailyPoints.map((d) => ({
@@ -288,7 +301,7 @@ export function SellerOverviewClient({
           current: d.order_count,
         })),
         valueKind: "int" as const,
-        metricName: `Số đơn hàng (${fromDate} → ${toDate})`,
+        metricName: `Số đơn hàng (${rangeLabel})`,
         currentLegend: "Số đơn theo ngày",
       };
     }
@@ -299,8 +312,8 @@ export function SellerOverviewClient({
           current: d.gmv_vnd,
         })),
         valueKind: "vnd" as const,
-        metricName: `Tổng GMV (${fromDate} → ${toDate})`,
-        currentLegend: "GMV theo ngày",
+        metricName: `Tổng giá trị đơn hàng (${rangeLabel})`,
+        currentLegend: "Giá trị đơn hàng theo ngày",
       };
     }
     return {
@@ -309,7 +322,7 @@ export function SellerOverviewClient({
         current: d.net_revenue_vnd,
       })),
       valueKind: "vnd" as const,
-      metricName: `Doanh thu thuần (${fromDate} → ${toDate})`,
+      metricName: `Doanh thu thuần (${rangeLabel})`,
       currentLegend: "Doanh thu thuần",
     };
   }, [dailyPoints, activeTab, fromDate, toDate]);
@@ -398,7 +411,7 @@ export function SellerOverviewClient({
         ),
         image: {
           src: "/banners/campaign-green-fiber.jpg",
-          alt: "Gắn tên miền riêng cho website cửa hàng",
+          alt: "Kết nối tên miền riêng cho website cửa hàng",
         },
       };
     });
@@ -433,16 +446,18 @@ export function SellerOverviewClient({
         setOrders((prev) => prev.map((o) => (o.id === res.order!.id ? res.order! : o)));
       }
       if (res.queued) {
-        showToast(`Đơn ${order.order_code}: đã đưa vào hàng đợi tạo vận đơn.`);
+        showToast(`Đã tiếp nhận yêu cầu tạo vận đơn cho đơn ${order.order_code}.`);
       } else {
-        showToast(`Đơn ${order.order_code}: ${action.label.toLowerCase()} thành công.`);
+        showToast(QUICK_ACTION_SUCCESS_TOAST[action.kind](order.order_code));
       }
       router.refresh();
     } catch (err) {
       if (action.kind === "ship") {
         showToast(translateSellerShipError(err));
       } else {
-        showToast(err instanceof ApiError ? err.message : "Không thể cập nhật đơn hàng lúc này.");
+        showToast(
+          err instanceof ApiError ? err.message : "Không thể cập nhật đơn hàng. Vui lòng thử lại."
+        );
       }
     } finally {
       setBusyOrderId(null);
@@ -460,14 +475,14 @@ export function SellerOverviewClient({
   const todayTasks = [
     {
       key: "confirm",
-      label: "Chờ xác nhận",
+      label: "Đơn mới cần xử lý",
       count: pendingConfirmCount,
       href: "/seller/orders?status=CONFIRMED",
       urgent: pendingConfirmCount > 0,
     },
     {
       key: "ship",
-      label: "Chờ bàn giao",
+      label: "Đang chuẩn bị",
       count: packingCount,
       href: "/seller/orders?status=PREPARING",
       urgent: packingCount > 0,
@@ -481,7 +496,7 @@ export function SellerOverviewClient({
     },
     {
       key: "stock",
-      label: "Sắp hết tồn",
+      label: "Sắp hết hàng",
       count: lowStockAlerts.length,
       href: "/seller/products?filter=LOW_OOS",
       urgent: lowStockAlerts.length > 0,
@@ -550,7 +565,7 @@ export function SellerOverviewClient({
       {uiState === "empty" ? (
         <EmptyState
           icon={ShoppingBag}
-          title="Chưa có đơn hàng trong kỳ chọn."
+          title="Chưa có đơn hàng trong kỳ đã chọn"
           description="Chia sẻ địa chỉ website cửa hàng hoặc thêm sản phẩm mới để bắt đầu nhận đơn đầu tiên."
           action={
             <Button size="sm" asChild>
@@ -732,12 +747,12 @@ export function SellerOverviewClient({
           ) : report ? (
             <>
               <section
-                aria-label="Tổng hợp báo cáo kỳ chọn"
+                aria-label="Tổng hợp báo cáo kỳ đã chọn"
                 className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
               >
                 <KpiChartCard
                   title="Doanh thu thuần"
-                  tooltip="Doanh thu cửa hàng thực nhận sau khi trừ chiết khấu cửa hàng, hoa hồng nền tảng và phí thanh toán trong kỳ chọn."
+                  tooltip="Doanh thu cửa hàng thực nhận sau khi trừ chiết khấu cửa hàng, hoa hồng nền tảng và phí thanh toán trong kỳ đã chọn."
                   value={formatVnd(report.net_revenue_vnd)}
                   chart={
                     dailyPoints.length > 0 ? (
@@ -753,19 +768,19 @@ export function SellerOverviewClient({
                         showArea
                         formatValue={formatVnd}
                         formatTick={formatCompactVnd}
-                        ariaLabel={`Biểu đồ doanh thu thuần từ ${fromDate} đến ${toDate}`}
+                        ariaLabel={`Biểu đồ doanh thu thuần từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}
                       />
                     ) : (
                       <p className="py-8 text-center text-xs text-muted-foreground">
-                        Chưa có dữ liệu theo ngày trong kỳ chọn.
+                        Chưa có dữ liệu theo ngày trong kỳ đã chọn.
                       </p>
                     )
                   }
-                  footer={`${formatInt(report.completed_orders)} đơn hoàn tất · ${fromDate} → ${toDate}`}
+                  footer={`${formatInt(report.completed_orders)} đơn hoàn tất · ${formatDateVi(fromDate)} → ${formatDateVi(toDate)}`}
                 />
 
                 <KpiChartCard
-                  title="Tổng GMV"
+                  title="Tổng giá trị đơn hàng"
                   tooltip="Tổng giá trị hàng hóa phát sinh trong khoảng ngày đã chọn trước khi trừ phí nền tảng và thanh toán."
                   value={formatVnd(report.gmv_vnd)}
                   chart={
@@ -774,7 +789,7 @@ export function SellerOverviewClient({
                         labels={dailyLabels}
                         series={[
                           {
-                            name: "Tổng GMV",
+                            name: "Tổng giá trị đơn hàng",
                             values: dailyPoints.map((d) => d.gmv_vnd),
                           },
                         ]}
@@ -782,15 +797,15 @@ export function SellerOverviewClient({
                         showArea
                         formatValue={formatVnd}
                         formatTick={formatCompactVnd}
-                        ariaLabel={`Biểu đồ tổng GMV từ ${fromDate} đến ${toDate}`}
+                        ariaLabel={`Biểu đồ tổng giá trị đơn hàng từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}
                       />
                     ) : (
                       <p className="py-8 text-center text-xs text-muted-foreground">
-                        Chưa có dữ liệu theo ngày trong kỳ chọn.
+                        Chưa có dữ liệu theo ngày trong kỳ đã chọn.
                       </p>
                     )
                   }
-                  footer={`${formatInt(report.total_orders)} đơn trong kỳ · ${fromDate} → ${toDate}`}
+                  footer={`${formatInt(report.total_orders)} đơn trong kỳ · ${formatDateVi(fromDate)} → ${formatDateVi(toDate)}`}
                 />
 
                 <KpiChartCard
@@ -809,11 +824,11 @@ export function SellerOverviewClient({
                         ]}
                         height={156}
                         formatValue={formatInt}
-                        ariaLabel={`Biểu đồ số đơn hàng từ ${fromDate} đến ${toDate}`}
+                        ariaLabel={`Biểu đồ số đơn hàng từ ${formatDateVi(fromDate)} đến ${formatDateVi(toDate)}`}
                       />
                     ) : (
                       <p className="py-8 text-center text-xs text-muted-foreground">
-                        Chưa có dữ liệu theo ngày trong kỳ chọn.
+                        Chưa có dữ liệu theo ngày trong kỳ đã chọn.
                       </p>
                     )
                   }
@@ -846,7 +861,7 @@ export function SellerOverviewClient({
                     <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as MetricTabKey)}>
                       <TabsList aria-label="Chỉ số theo ngày">
                         <TabsTrigger value="netRevenue">Doanh thu thuần</TabsTrigger>
-                        <TabsTrigger value="gmv">Tổng GMV</TabsTrigger>
+                        <TabsTrigger value="gmv">Tổng giá trị đơn hàng</TabsTrigger>
                         <TabsTrigger value="orders">Số đơn hàng</TabsTrigger>
                       </TabsList>
                     </Tabs>
@@ -888,14 +903,14 @@ export function SellerOverviewClient({
                   </CardTitle>
                   <CardAction>
                     <span className="text-xs text-muted-foreground tabular-nums">
-                      {report.from_date} → {report.to_date}
+                      {formatDateVi(report.from_date)} → {formatDateVi(report.to_date)}
                     </span>
                   </CardAction>
                 </CardHeader>
                 <CardContent>
                   {(report.top_products ?? []).length === 0 ? (
                     <p className="py-4 text-center text-sm text-muted-foreground">
-                      Chưa có sản phẩm nào phát sinh doanh số trong kỳ chọn.
+                      Chưa có sản phẩm nào phát sinh doanh số trong kỳ đã chọn.
                     </p>
                   ) : (
                     <div className="space-y-3">
@@ -1069,7 +1084,7 @@ export function SellerOverviewClient({
                                     onClick={() => void handleQuickAction(order)}
                                   >
                                     {busyOrderId === order.id
-                                      ? "Đang lưu..."
+                                      ? "Đang xử lý..."
                                       : nextAction.shortLabel}
                                   </Button>
                                 ) : null}
@@ -1129,7 +1144,7 @@ export function SellerOverviewClient({
                               disabled={busyOrderId === order.id}
                               onClick={() => void handleQuickAction(order)}
                             >
-                              {busyOrderId === order.id ? "Đang lưu..." : nextAction.shortLabel}
+                              {busyOrderId === order.id ? "Đang xử lý..." : nextAction.shortLabel}
                             </Button>
                           ) : null}
                           <Button variant="outline" size="xs" className="min-h-9" asChild>
@@ -1149,7 +1164,7 @@ export function SellerOverviewClient({
             <Card aria-labelledby="op-stock-heading" className="gap-0 overflow-hidden py-0">
               <CardHeader className="border-b border-border py-4">
                 <CardTitle id="op-stock-heading">
-                  SKU sắp hết tồn ({formatInt(lowStockAlerts.length)})
+                  SKU sắp hết hàng ({formatInt(lowStockAlerts.length)})
                 </CardTitle>
                 <CardAction>
                   <Button variant="link" size="xs" asChild className="text-brand">
@@ -1203,7 +1218,7 @@ export function SellerOverviewClient({
                       >
                         {alert.availableStock === 0
                           ? "Hết hàng"
-                          : `Còn ${formatInt(alert.availableStock)}`}
+                          : `Còn ${formatInt(alert.availableStock)} sản phẩm`}
                       </span>
                       <Button variant="outline" size="xs" asChild>
                         <Link href={`/seller/products/${alert.productId}`}>Xem sản phẩm</Link>

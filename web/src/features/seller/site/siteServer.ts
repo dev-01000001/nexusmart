@@ -210,7 +210,7 @@ export function resolveSiteErrorMessage(err: unknown): {
     return {
       status: 400,
       code: "CONFIG_TOO_LARGE",
-      message: "Cấu hình giao diện vượt quá giới hạn tối đa 128 KiB. Vui lòng rút gọn nội dung.",
+      message: "Cấu hình giao diện vượt quá giới hạn tối đa 128 KB. Vui lòng rút gọn nội dung.",
     };
   }
   if (
@@ -297,7 +297,7 @@ export function resolveSiteErrorMessage(err: unknown): {
       status: 400,
       code: "INVALID_SUBDOMAIN",
       message:
-        "Tên miền phụ cần từ 3 đến 40 ký tự gồm chữ thường (a-z), số (0-9) và dấu gạch nối (-).",
+        "Tên miền phụ cần từ 3 đến 40 ký tự gồm chữ thường (a-z), số (0-9) và dấu gạch ngang (-).",
     };
   }
   if (
@@ -344,7 +344,7 @@ export function resolveSiteErrorMessage(err: unknown): {
       status: 409,
       code: "SITE_SUSPENDED",
       message:
-        "Website cửa hàng đang bị tạm khóa bởi quản trị viên NexusMart, chưa thể xuất bản hoặc khôi phục.",
+        "Quản trị viên NexusMart đã tạm khóa website cửa hàng nên chưa thể xuất bản hoặc khôi phục.",
     };
   }
   if (detail.includes("shop") && detail.includes("active")) {

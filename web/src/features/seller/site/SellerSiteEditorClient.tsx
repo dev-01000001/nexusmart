@@ -528,7 +528,7 @@ export function SellerSiteEditorClient({
       const msg =
         err instanceof ApiError
           ? err.message
-          : "Không thể áp dụng mẫu giao diện lúc này. Vui lòng thử lại.";
+          : "Không thể áp dụng mẫu giao diện. Vui lòng thử lại.";
       setFormError(msg);
       showToast(msg);
     } finally {
@@ -573,9 +573,7 @@ export function SellerSiteEditorClient({
       return res.site ?? site;
     } catch (err) {
       const msg =
-        err instanceof ApiError
-          ? err.message
-          : "Không thể lưu bản nháp website lúc này. Vui lòng thử lại.";
+        err instanceof ApiError ? err.message : "Không thể lưu bản nháp website. Vui lòng thử lại.";
       setFormError(msg);
       showToast(msg);
       return null;
@@ -621,9 +619,7 @@ export function SellerSiteEditorClient({
       router.refresh();
     } catch (err) {
       const msg =
-        err instanceof ApiError
-          ? err.message
-          : "Không thể xuất bản website lúc này. Vui lòng thử lại.";
+        err instanceof ApiError ? err.message : "Không thể xuất bản website. Vui lòng thử lại.";
       setFormError(msg);
       showToast(msg);
     } finally {
@@ -666,7 +662,7 @@ export function SellerSiteEditorClient({
       const msg =
         err instanceof ApiError
           ? err.message
-          : "Không thể khôi phục phiên bản đã chọn lúc này. Vui lòng thử lại.";
+          : "Không thể khôi phục phiên bản đã chọn. Vui lòng thử lại.";
       setFormError(msg);
       showToast(msg);
     } finally {
@@ -742,7 +738,7 @@ export function SellerSiteEditorClient({
   const rollbackTargetTemplateLabel = rollbackTarget
     ? templates.find((t) => t.id === (rollbackTarget.config?.template_id || "legacy-v1"))?.name ||
       rollbackTarget.config?.template_id ||
-      "legacy-v1"
+      "Mẫu cũ"
     : "";
 
   return (
@@ -837,7 +833,7 @@ export function SellerSiteEditorClient({
       {isSuspended && (
         <Alert variant="destructive">
           <AlertTriangle className="size-4" aria-hidden="true" />
-          <AlertTitle>Website cửa hàng đang bị tạm khóa bởi quản trị viên NexusMart</AlertTitle>
+          <AlertTitle>Quản trị viên NexusMart đã tạm khóa website cửa hàng</AlertTitle>
           <AlertDescription>
             {site?.suspended_reason ? `Lý do: ${site.suspended_reason}. ` : ""}
             Bạn vẫn có thể chỉnh sửa và lưu bản nháp, nhưng cần quản trị viên mở khóa trước khi xuất
@@ -1011,8 +1007,8 @@ export function SellerSiteEditorClient({
                             role="alert"
                             className="text-xs leading-snug font-medium text-badge-critical-ink"
                           >
-                            Cảnh báo tương phản thấp: hãy điều chỉnh cặp màu đạt tối thiểu 4,5:1 để
-                            đảm bảo dễ đọc trước khi lưu nháp.
+                            Cảnh báo tương phản thấp: vui lòng điều chỉnh cặp màu đạt tối thiểu
+                            4,5:1 để đảm bảo dễ đọc trước khi lưu nháp.
                           </p>
                         )}
                         <div className="space-y-1.5">
@@ -2161,7 +2157,7 @@ export function SellerSiteEditorClient({
               footer={
                 <>
                   <span>Tổng {versions.length} phiên bản đã xuất bản</span>
-                  <span>Chọn Khôi phục để hoàn nguyên về một phiên bản cũ</span>
+                  <span>Chọn Khôi phục để quay lại một phiên bản trước</span>
                 </>
               }
             >
@@ -2183,7 +2179,9 @@ export function SellerSiteEditorClient({
                       const isActive = site?.published_version_id === ver.id;
                       const isRolling = rollingBackId === ver.id;
                       const tplId = ver.config?.template_id || "legacy-v1";
-                      const tplLabel = templates.find((t) => t.id === tplId)?.name || tplId;
+                      const tplLabel =
+                        templates.find((t) => t.id === tplId)?.name ||
+                        (tplId === "legacy-v1" ? "Mẫu cũ" : tplId);
                       return (
                         <TableRow key={ver.id}>
                           <TableCell className="font-semibold text-foreground tabular-nums">
@@ -2195,7 +2193,7 @@ export function SellerSiteEditorClient({
                             </Badge>
                           </TableCell>
                           <TableCell className="text-[13px] text-muted-foreground tabular-nums">
-                            {ver.created_at ? formatDateTimeVi(ver.created_at) : "Chưa rõ"}
+                            {ver.created_at ? formatDateTimeVi(ver.created_at) : "Không xác định"}
                           </TableCell>
                           <TableCell className="max-w-[280px] text-[13px] whitespace-normal text-foreground">
                             {ver.note || "Xuất bản cập nhật"}
@@ -2233,7 +2231,9 @@ export function SellerSiteEditorClient({
                   const isActive = site?.published_version_id === ver.id;
                   const isRolling = rollingBackId === ver.id;
                   const tplId = ver.config?.template_id || "legacy-v1";
-                  const tplLabel = templates.find((t) => t.id === tplId)?.name || tplId;
+                  const tplLabel =
+                    templates.find((t) => t.id === tplId)?.name ||
+                    (tplId === "legacy-v1" ? "Mẫu cũ" : tplId);
                   return (
                     <IndexRowCard
                       key={ver.id}
@@ -2316,18 +2316,14 @@ export function SellerSiteEditorClient({
               disabled={publishing || savingDraft}
               onClick={() => setPublishOpen(false)}
             >
-              Đóng
+              Hủy
             </Button>
             <Button
               type="button"
               disabled={publishing || savingDraft}
               onClick={() => void handleConfirmPublish()}
             >
-              {publishing
-                ? "Đang xuất bản..."
-                : dirty
-                  ? "Lưu nháp & xuất bản"
-                  : "Xác nhận xuất bản"}
+              {publishing ? "Đang xuất bản..." : dirty ? "Lưu nháp & xuất bản" : "Xuất bản"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2345,7 +2341,7 @@ export function SellerSiteEditorClient({
             <>
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  Khôi phục về phiên bản v{rollbackTarget.version_number}?
+                  Bạn có chắc muốn khôi phục về phiên bản v{rollbackTarget.version_number}?
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   Website cửa hàng sẽ khôi phục về cấu hình phiên bản{" "}
@@ -2376,7 +2372,7 @@ export function SellerSiteEditorClient({
                     void handleRollback(rollbackTarget);
                   }}
                 >
-                  {rollingBackId === rollbackTarget.id ? "Đang khôi phục..." : "Xác nhận khôi phục"}
+                  {rollingBackId === rollbackTarget.id ? "Đang khôi phục..." : "Khôi phục"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>

@@ -87,6 +87,8 @@ import {
 } from "./sellerApiTypes";
 import {
   evaluateSellerPayoutReadiness,
+  formatLedgerAccountLabel,
+  formatLedgerReferenceTypeLabel,
   getSellerPayoutStatusMeta,
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
@@ -223,7 +225,7 @@ export function SellerFinanceClient({
       setLedgerTotal(Math.max(0, Math.trunc(res.total ?? items.length)));
     } catch (err) {
       if (ledgerSeqRef.current !== seq) return;
-      setLedgerError(getErrorMessage(err, "Không thể tải sổ cái giao dịch lúc này."));
+      setLedgerError(getErrorMessage(err, "Không thể tải sổ cái giao dịch. Vui lòng thử lại."));
     } finally {
       if (ledgerSeqRef.current === seq) {
         setLedgerLoading(false);
@@ -255,7 +257,7 @@ export function SellerFinanceClient({
       setPayoutsTotal(Math.max(0, Math.trunc(res.total ?? items.length)));
     } catch (err) {
       if (payoutsSeqRef.current !== seq) return;
-      setPayoutsError(getErrorMessage(err, "Không thể tải lịch sử rút tiền lúc này."));
+      setPayoutsError(getErrorMessage(err, "Không thể tải lịch sử rút tiền. Vui lòng thử lại."));
     } finally {
       if (payoutsSeqRef.current === seq) {
         setPayoutsLoading(false);
@@ -319,7 +321,9 @@ export function SellerFinanceClient({
       setShowBankForm(false);
       showToast("Đã ghi nhận tài khoản ngân hàng. Kiểm tra email để nhập mã OTP 6 chữ số.");
     } catch (err) {
-      setBankFormError(getErrorMessage(err, "Không thể lưu tài khoản ngân hàng lúc này."));
+      setBankFormError(
+        getErrorMessage(err, "Không thể lưu tài khoản ngân hàng. Vui lòng thử lại.")
+      );
     } finally {
       setBankSaving(false);
     }
@@ -347,7 +351,7 @@ export function SellerFinanceClient({
       setBankAccount(updated);
       setOtpInput("");
       if (updated?.status === "VERIFIED") {
-        showToast("Đã xác thực OTP thành công. Tài khoản ngân hàng sẵn sàng nhận giải ngân.");
+        showToast("Đã xác thực OTP. Tài khoản ngân hàng sẵn sàng nhận giải ngân.");
       } else if (updated?.status === "PENDING_ADMIN_REVIEW") {
         showToast(
           "Đã xác thực OTP. Tên chủ tài khoản khác tên chủ cửa hàng lúc được duyệt nên hồ sơ đang chờ quản trị viên duyệt."
@@ -481,7 +485,7 @@ export function SellerFinanceClient({
       ]);
       if (freshBal) setBalance(freshBal);
     } catch (err) {
-      setWithdrawError(getErrorMessage(err, "Không thể tạo yêu cầu rút tiền lúc này."));
+      setWithdrawError(getErrorMessage(err, "Không thể tạo yêu cầu rút tiền. Vui lòng thử lại."));
     } finally {
       setWithdrawSubmitting(false);
     }
@@ -627,7 +631,7 @@ export function SellerFinanceClient({
               <TabsTrigger value="bank" className="min-h-10 gap-1.5 md:min-h-8">
                 <span>Tài khoản ngân hàng</span>
                 {bankAccount?.status === "PENDING_OTP" ? (
-                  <Badge variant="attention">Chờ OTP</Badge>
+                  <Badge variant="attention">Chờ xác thực OTP</Badge>
                 ) : null}
               </TabsTrigger>
             </TabsList>
@@ -932,11 +936,14 @@ export function SellerFinanceClient({
                                     : EMPTY_DASH}
                                 </TableCell>
                                 <TableCell>
-                                  <Badge variant="neutral">{entry.account_code}</Badge>
+                                  <Badge variant="neutral">
+                                    {formatLedgerAccountLabel(entry.account_code)}
+                                  </Badge>
                                 </TableCell>
                                 <TableCell className="whitespace-normal">
                                   <div className="font-medium text-foreground">
-                                    {entry.reference_type || EMPTY_DASH}
+                                    {formatLedgerReferenceTypeLabel(entry.reference_type) ||
+                                      EMPTY_DASH}
                                   </div>
                                   <div className="text-xs text-muted-foreground">
                                     {entry.reference_id || EMPTY_DASH}
@@ -971,7 +978,10 @@ export function SellerFinanceClient({
                         {ledgerEntries.map((entry) => (
                           <IndexRowCard
                             key={entry.id}
-                            title={entry.reference_type || entry.account_code}
+                            title={
+                              formatLedgerReferenceTypeLabel(entry.reference_type) ||
+                              formatLedgerAccountLabel(entry.account_code)
+                            }
                             badge={
                               <span
                                 className={cn(
@@ -992,7 +1002,7 @@ export function SellerFinanceClient({
                                     : EMPTY_DASH}
                                 </span>
                                 <span>·</span>
-                                <span>{entry.account_code}</span>
+                                <span>{formatLedgerAccountLabel(entry.account_code)}</span>
                                 {(entry.description || entry.reference_id) && (
                                   <>
                                     <span>·</span>
@@ -1040,7 +1050,7 @@ export function SellerFinanceClient({
                       <EmptyState
                         icon={Wallet}
                         title="Không có đơn hàng trong bộ lọc đối soát hiện tại"
-                        description="Chuyển sang tab khác hoặc chờ phát sinh đơn hàng mới."
+                        description="Chuyển sang mục khác hoặc chờ phát sinh đơn hàng mới."
                         className="shadow-none"
                       />
                     </div>
@@ -1157,7 +1167,7 @@ export function SellerFinanceClient({
                                   </span>
                                   <span>·</span>
                                   <span className="tabular-nums">
-                                    Phí &amp; giảm giá: {formatVnd(deductions)}
+                                    Chiết khấu &amp; phí: {formatVnd(deductions)}
                                   </span>
                                   <span>·</span>
                                   <span>
@@ -1203,7 +1213,7 @@ export function SellerFinanceClient({
                         ? "Đóng biểu mẫu"
                         : bankAccount
                           ? "Cập nhật tài khoản"
-                          : "Liên kết ngân hàng"}
+                          : "Liên kết tài khoản ngân hàng"}
                     </Button>
                   </div>
 
@@ -1473,7 +1483,7 @@ export function SellerFinanceClient({
                       <AlertDescription className="space-y-2">
                         <p>
                           {payoutReadiness.reason === "no_bank"
-                            ? "Bạn cần khai báo và xác thực OTP tài khoản ngân hàng nhận tiền trước khi tạo yêu cầu rút tiền."
+                            ? "Bạn cần liên kết và xác thực OTP tài khoản ngân hàng nhận tiền trước khi tạo yêu cầu rút tiền."
                             : "Tài khoản ngân hàng hiện chưa ở trạng thái đã xác minh. Vui lòng hoàn tất xác thực OTP hoặc chờ quản trị viên duyệt."}
                         </p>
                         <div className="flex flex-wrap gap-2 pt-1">
@@ -1488,7 +1498,7 @@ export function SellerFinanceClient({
                             }}
                           >
                             <Link href="/seller/finance?tab=bank">
-                              <span>Khai báo tài khoản ngân hàng</span>
+                              <span>Liên kết tài khoản ngân hàng</span>
                               <ArrowUpRight className="size-3.5" aria-hidden="true" />
                             </Link>
                           </Button>
@@ -1594,14 +1604,14 @@ export function SellerFinanceClient({
                           setWithdrawAmountRaw(e.target.value.replace(/\D/g, ""));
                           setWithdrawError(null);
                         }}
-                        placeholder="Nhập số nguyên VND"
+                        placeholder="Ví dụ: 500000"
                         className="tabular-nums"
                         aria-invalid={Boolean(withdrawError)}
                       />
                       <p className="text-xs text-muted-foreground tabular-nums">
                         {parsedWithdrawPreview
                           ? `Số tiền sẽ rút: ${formatVnd(parsedWithdrawPreview)}`
-                          : "Nhập số nguyên VND (không dùng số thập phân)."}
+                          : "Nhập số tiền là số nguyên (không dùng số thập phân)."}
                       </p>
                       {withdrawError ? <FieldError>{withdrawError}</FieldError> : null}
                     </Field>

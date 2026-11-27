@@ -57,6 +57,7 @@ import {
 import { api, apiBlob, getErrorMessage } from "@/lib/api";
 import {
   GATEWAY_ORDER_STATUS_LABELS,
+  GATEWAY_PAYMENT_METHOD_LABELS,
   formatCarrierLabel,
   formatDateTimeVi,
   formatInt,
@@ -303,7 +304,7 @@ export function SellerOrdersClient({
       } catch (err) {
         if (loadSeqRef.current !== seq) return;
         if (!opts?.silent) {
-          setErrorMsg(getErrorMessage(err, "Không thể tải danh sách đơn hàng lúc này."));
+          setErrorMsg(getErrorMessage(err, "Không thể tải danh sách đơn hàng. Vui lòng thử lại."));
         }
       } finally {
         if (loadSeqRef.current === seq && !opts?.silent) {
@@ -585,7 +586,7 @@ export function SellerOrdersClient({
       router.refresh();
       showToast(`Đã xác nhận đơn ${order.order_code}.`);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể xác nhận đơn hàng lúc này."));
+      showToast(getErrorMessage(err, "Không thể xác nhận đơn hàng. Vui lòng thử lại."));
     } finally {
       setBusyOrderId(null);
     }
@@ -651,7 +652,7 @@ export function SellerOrdersClient({
       }
       await loadOrders();
       router.refresh();
-      showToast(`Đã xác nhận ${formatInt(okCount)}/${formatInt(pending.length)} đơn chờ.`);
+      showToast(`Đã xác nhận ${formatInt(okCount)}/${formatInt(pending.length)} đơn hàng.`);
     } finally {
       setConfirmBatchBusy(false);
     }
@@ -688,10 +689,10 @@ export function SellerOrdersClient({
       await loadOrders();
       router.refresh();
       showToast(
-        `Đã xếp hàng tạo vận đơn cho ${formatInt(res.queued_count)} đơn (${formatInt(res.skipped_count)} bỏ qua).`
+        `Đã tiếp nhận tạo vận đơn cho ${formatInt(res.queued_count)} đơn (${formatInt(res.skipped_count)} bỏ qua).`
       );
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể tạo vận đơn hàng loạt lúc này."));
+      showToast(getErrorMessage(err, "Không thể tạo vận đơn hàng loạt. Vui lòng thử lại."));
     } finally {
       setBatchShipBusy(false);
     }
@@ -707,7 +708,7 @@ export function SellerOrdersClient({
       });
       setPickingList(res);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể tạo danh sách nhặt hàng lúc này."));
+      showToast(getErrorMessage(err, "Không thể tạo danh sách soạn hàng. Vui lòng thử lại."));
     } finally {
       setPickingBusy(false);
     }
@@ -741,7 +742,7 @@ export function SellerOrdersClient({
       window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
       showToast(`Đã tải nhãn gộp PDF cho ${formatInt(selectedTrackingCodes.length)} vận đơn.`);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể tải nhãn vận đơn gộp PDF lúc này."));
+      showToast(getErrorMessage(err, "Không thể tải nhãn vận đơn gộp PDF. Vui lòng thử lại."));
     } finally {
       setPdfBusy(false);
     }
@@ -772,7 +773,7 @@ export function SellerOrdersClient({
     { key: "PREPARING", label: GATEWAY_ORDER_STATUS_LABELS.PREPARING, count: counts.PREPARING },
     { key: "SHIPPING", label: GATEWAY_ORDER_STATUS_LABELS.SHIPPING, count: counts.SHIPPING },
     { key: "DONE", label: "Đã giao / Hoàn tất", count: counts.DONE },
-    { key: "OTHER", label: "Chờ TT / Hủy / Trả", count: counts.OTHER },
+    { key: "OTHER", label: "Chờ thanh toán / Hủy / Trả", count: counts.OTHER },
   ];
 
   const pageConfirmedCount = orders.filter((o) =>
@@ -812,7 +813,7 @@ export function SellerOrdersClient({
               <span>
                 {confirmBatchBusy
                   ? "Đang xác nhận..."
-                  : `Xác nhận chờ (${formatInt(pageConfirmedCount)})`}
+                  : `Xác nhận đơn (${formatInt(pageConfirmedCount)})`}
               </span>
             </Button>
           ) : null
@@ -858,7 +859,7 @@ export function SellerOrdersClient({
             <Card aria-label="Kết quả tạo vận đơn hàng loạt">
               <CardHeader>
                 <CardTitle className="tabular-nums">
-                  Kết quả lô vận đơn: {formatInt(batchShipResult.queued_count)} đã xếp hàng ·{" "}
+                  Kết quả lô vận đơn: {formatInt(batchShipResult.queued_count)} đã tiếp nhận ·{" "}
                   {formatInt(batchShipResult.skipped_count)} bỏ qua
                 </CardTitle>
                 <CardAction>
@@ -928,10 +929,10 @@ export function SellerOrdersClient({
 
                       const detailText = isQueuedOutcome
                         ? liveTracking
-                          ? "Đã tạo vận đơn thành công."
+                          ? "Đã tạo vận đơn."
                           : liveJobStatus === "FAILED"
                             ? "Tạo vận đơn thất bại. Mở chi tiết đơn để thử lại."
-                            : "Đã đưa vào hàng đợi tạo vận đơn với đơn vị vận chuyển."
+                            : "Đã tiếp nhận yêu cầu tạo vận đơn với đơn vị vận chuyển."
                         : translateBatchShipReasonCode(item.reason_code);
 
                       return (
@@ -946,7 +947,7 @@ export function SellerOrdersClient({
                           </TableCell>
                           <TableCell>
                             <StatusBadge tone={isQueuedOutcome ? "info" : "critical"}>
-                              {isQueuedOutcome ? "Đã xếp hàng" : "Bỏ qua"}
+                              {isQueuedOutcome ? "Đã tiếp nhận" : "Bỏ qua"}
                             </StatusBadge>
                           </TableCell>
                           <TableCell>
@@ -1061,7 +1062,7 @@ export function SellerOrdersClient({
                         >
                           <Truck className="size-3.5" aria-hidden="true" />
                           <span>
-                            {batchShipBusy ? "Đang xếp hàng..." : "Tạo vận đơn hàng loạt"}
+                            {batchShipBusy ? "Đang tạo vận đơn..." : "Tạo vận đơn hàng loạt"}
                           </span>
                         </Button>
                         <Button
@@ -1071,7 +1072,7 @@ export function SellerOrdersClient({
                           disabled={pickingBusy}
                           onClick={() => void handleLoadPickingList()}
                         >
-                          {pickingBusy ? "Đang tổng hợp..." : "In danh sách nhặt hàng"}
+                          {pickingBusy ? "Đang tổng hợp..." : "In danh sách soạn hàng"}
                         </Button>
                         <Button
                           type="button"
@@ -1204,19 +1205,19 @@ export function SellerOrdersClient({
                   >
                     <SelectValue>
                       {paymentFilter === "all"
-                        ? "Mọi hình thức thanh toán"
+                        ? "Mọi phương thức thanh toán"
                         : paymentFilter === "COD"
-                          ? "Thu hộ COD"
+                          ? GATEWAY_PAYMENT_METHOD_LABELS.COD
                           : paymentFilter === "VIETQR"
-                            ? "VietQR"
-                            : "Ví ZaloPay"}
+                            ? GATEWAY_PAYMENT_METHOD_LABELS.VIETQR
+                            : GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Mọi hình thức thanh toán</SelectItem>
-                    <SelectItem value="COD">Thu hộ COD</SelectItem>
-                    <SelectItem value="VIETQR">VietQR</SelectItem>
-                    <SelectItem value="ZALOPAY">Ví ZaloPay</SelectItem>
+                    <SelectItem value="all">Mọi phương thức thanh toán</SelectItem>
+                    <SelectItem value="COD">{GATEWAY_PAYMENT_METHOD_LABELS.COD}</SelectItem>
+                    <SelectItem value="VIETQR">{GATEWAY_PAYMENT_METHOD_LABELS.VIETQR}</SelectItem>
+                    <SelectItem value="ZALOPAY">{GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY}</SelectItem>
                   </SelectContent>
                 </Select>
 
@@ -1267,7 +1268,7 @@ export function SellerOrdersClient({
                 {hasActiveFilters ? (
                   <Button type="button" variant="ghost" size="xs" onClick={handleResetFilters}>
                     <X className="size-3.5" aria-hidden="true" />
-                    <span>Xóa lọc</span>
+                    <span>Xóa bộ lọc</span>
                   </Button>
                 ) : null}
               </div>
@@ -1421,7 +1422,7 @@ export function SellerOrdersClient({
                               <TableCell className="text-right tabular-nums">
                                 <Money vnd={netVnd} />
                                 <div className="text-xs text-muted-foreground">
-                                  Hàng: {formatVnd(o.subtotal_vnd)}
+                                  Tiền hàng: {formatVnd(o.subtotal_vnd)}
                                 </div>
                               </TableCell>
                               <TableCell>
@@ -1440,7 +1441,7 @@ export function SellerOrdersClient({
                                       disabled={isBusy}
                                       onClick={() => void handleConfirmOrder(o)}
                                     >
-                                      {isBusy ? "..." : "Xác nhận"}
+                                      {isBusy ? "Đang xác nhận..." : "Xác nhận"}
                                     </Button>
                                   ) : null}
                                   {canShip ? (
@@ -1464,7 +1465,7 @@ export function SellerOrdersClient({
                                         href={labelHref}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        title="Mở nhãn vận đơn ở tab mới — nhấn Ctrl+P để in"
+                                        title="Mở nhãn vận đơn trong thẻ mới — dùng Ctrl+P để in"
                                       >
                                         In nhãn
                                       </a>
@@ -1620,7 +1621,7 @@ export function SellerOrdersClient({
                                 disabled={isBusy}
                                 onClick={() => void handleConfirmOrder(o)}
                               >
-                                {isBusy ? "..." : "Xác nhận"}
+                                {isBusy ? "Đang xác nhận..." : "Xác nhận"}
                               </Button>
                             ) : null}
                             {canShip ? (
@@ -1729,7 +1730,7 @@ export function SellerOrdersClient({
       <Sheet open={Boolean(pickingList)} onOpenChange={(open) => !open && setPickingList(null)}>
         <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b border-border px-5 py-4 pr-12">
-            <SheetTitle>Danh sách nhặt hàng theo SKU</SheetTitle>
+            <SheetTitle>Danh sách soạn hàng theo SKU</SheetTitle>
             {pickingList ? (
               <SheetDescription className="tabular-nums">
                 {formatInt(pickingList.order_count)} đơn hàng · Tổng{" "}
@@ -1747,7 +1748,7 @@ export function SellerOrdersClient({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Sản phẩm &amp; biến thể</TableHead>
-                    <TableHead className="text-right">Tổng SL</TableHead>
+                    <TableHead className="text-right">Tổng số lượng</TableHead>
                     <TableHead className="text-right">Số đơn</TableHead>
                     <TableHead>Mã đơn</TableHead>
                   </TableRow>
