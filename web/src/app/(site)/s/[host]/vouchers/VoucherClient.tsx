@@ -239,7 +239,7 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
                         ) : null}
                         {v.expiresAt ? (
                           <Badge variant="outline" className="rounded-sm font-normal tabular-nums">
-                            HSD {formatDateVi(v.expiresAt)}
+                            Hạn sử dụng: {formatDateVi(v.expiresAt)}
                           </Badge>
                         ) : null}
                       </div>

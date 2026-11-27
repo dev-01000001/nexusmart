@@ -723,7 +723,9 @@ function SellerProfileContent({
                     Chủ cửa hàng
                   </h2>
                   <StatusBadge tone={owner.phoneVerified ? "success" : "neutral"}>
-                    {owner.phoneVerified ? "Đã xác thực SĐT" : "Chưa xác thực SĐT"}
+                    {owner.phoneVerified
+                      ? "Đã xác thực số điện thoại"
+                      : "Chưa xác thực số điện thoại"}
                   </StatusBadge>
                 </div>
                 <p className="text-[13px] leading-[18px] text-muted-foreground">

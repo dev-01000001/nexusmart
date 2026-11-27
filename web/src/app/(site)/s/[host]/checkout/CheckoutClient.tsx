@@ -1484,7 +1484,7 @@ export function CheckoutClient({
             {formErrorCode === "COD_PHONE_NOT_VERIFIED" && (
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
-                  <Link href="/account#verify-phone">Xác minh SĐT ngay</Link>
+                  <Link href="/account#verify-phone">Xác minh số điện thoại</Link>
                 </Button>
               </div>
             )}
@@ -2102,7 +2102,7 @@ export function CheckoutClient({
                             )}
                             {blockCode === "PHONE_NOT_VERIFIED" && (
                               <span className="text-xs text-muted-foreground">
-                                Cần xác minh SĐT trước khi đặt COD.
+                                Cần xác minh số điện thoại trước khi đặt hàng COD.
                               </span>
                             )}
                           </span>
