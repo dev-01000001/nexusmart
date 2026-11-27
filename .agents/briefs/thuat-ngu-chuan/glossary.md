@@ -4,7 +4,7 @@ Nguồn sự thật duy nhất cho đợt "thuật ngữ chuẩn". Mọi swarm l
 các nền tảng TMĐT Việt Nam đang dùng (Shopee Kênh Người Bán, Sapo, Haravan), ghi vào báo cáo cuối mục "Thuật ngữ tự chọn" để manager duyệt.
 
 Hướng chung: **tiếng Việt chuẩn ngành TMĐT**, trang trọng, gọn, nhất quán. Không chuyển giao diện sang tiếng Anh. Thuật ngữ tiếng Anh
-chỉ giữ khi đã là chuẩn ngành ở Việt Nam: `SKU`, `COD`, `VietQR`, `ZaloPay`, `Flash Sale`, `OTP`, `DNS`, `CSV`, `AI`, `Email`, `Website`.
+chỉ giữ khi đã là chuẩn ngành ở Việt Nam: `SKU`, `COD`, `VietQR`, `ZaloPay`, `Flash Sale`, `OTP`, `DNS`, `CSV`, `AI`, `Email`, `Website`; riêng báo cáo quản trị: `GMV`.
 
 ## 1. URL (slug tiếng Anh, theo chuẩn Shopify/Haravan/Sapo)
 
