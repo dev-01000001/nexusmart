@@ -35,11 +35,11 @@ export function buildSellerNavGroups({
   if (!hasOperationalShop) {
     return [
       {
-        title: "Đăng ký gian hàng",
+        title: "Đăng ký cửa hàng",
         items: [
           {
             href: "/seller",
-            label: "Mở gian hàng",
+            label: "Mở cửa hàng",
             icon: Store,
             match: "exact",
           },
@@ -51,7 +51,7 @@ export function buildSellerNavGroups({
   const storeItems: AppNavGroup["items"] = [
     {
       href: "/seller/site",
-      label: "Site bán hàng",
+      label: "Thiết kế website",
       icon: LayoutTemplate,
       children: [
         { href: "/seller/site/domains", label: "Tên miền riêng" },
@@ -63,7 +63,7 @@ export function buildSellerNavGroups({
   if (site.url) {
     storeItems.push({
       href: site.url,
-      label: "Xem site công khai",
+      label: "Xem website",
       icon: Store,
       external: true,
     });
@@ -82,7 +82,7 @@ export function buildSellerNavGroups({
     },
     {
       href: "/seller/profile",
-      label: "Hồ sơ",
+      label: "Hồ sơ cửa hàng",
       icon: Settings,
     }
   );
@@ -105,7 +105,7 @@ export function buildSellerNavGroups({
         },
         {
           href: "/seller/returns",
-          label: "Trả hàng",
+          label: "Trả hàng/Hoàn tiền",
           icon: RotateCcw,
           badge: pendingReturnsCount > 0 ? pendingReturnsCount : undefined,
         },
@@ -133,7 +133,7 @@ export function buildSellerNavGroups({
         },
         {
           href: "/seller/engagement",
-          label: "Tương tác",
+          label: "Thông báo & đánh giá",
           icon: FileText,
         },
       ],
@@ -153,10 +153,10 @@ export function buildSellerCommandItems({
   if (!hasOperationalShop) {
     return [
       {
-        label: "Mở gian hàng",
-        group: "Đăng ký gian hàng",
+        label: "Mở cửa hàng",
+        group: "Đăng ký cửa hàng",
         href: "/seller",
-        keywords: ["mo gian hang", "dang ky shop", "onboarding"],
+        keywords: ["mo cua hang", "dang ky cua hang", "mo gian hang", "dang ky shop", "onboarding"],
       },
       {
         label: "Về trang chủ NexusMart",
@@ -181,7 +181,7 @@ export function buildSellerCommandItems({
       keywords: ["don hang", "xac nhan", "van chuyen", "giao hang", "cod", "vietqr"],
     },
     {
-      label: "Trả hàng",
+      label: "Trả hàng/Hoàn tiền",
       group: "Vận hành",
       href: "/seller/returns",
       keywords: ["tra hang", "hoan tien", "doi tra", "tranh chap", "return"],
@@ -196,7 +196,7 @@ export function buildSellerCommandItems({
       label: "Khuyến mãi",
       group: "Vận hành",
       href: "/seller/promotions",
-      keywords: ["khuyen mai", "voucher", "ma giam gia", "flash sale", "chuong trinh"],
+      keywords: ["khuyen mai", "ma giam gia", "voucher", "flash sale", "chuong trinh"],
     },
     {
       label: "Tin nhắn",
@@ -205,16 +205,24 @@ export function buildSellerCommandItems({
       keywords: ["tin nhan", "chat", "hop thu", "khach hang", "hoi thoai"],
     },
     {
-      label: "Tương tác",
+      label: "Thông báo & đánh giá",
       group: "Khách hàng",
       href: "/seller/engagement",
-      keywords: ["tuong tac", "danh gia", "ai", "thong bao"],
+      keywords: ["thong bao", "danh gia", "tuong tac", "ai"],
     },
     {
-      label: "Site bán hàng",
+      label: "Thiết kế website",
       group: "Cửa hàng",
       href: "/seller/site",
-      keywords: ["site ban hang", "template", "mau giao dien", "ten mien", "xuat ban"],
+      keywords: [
+        "thiet ke website",
+        "website cua hang",
+        "site ban hang",
+        "template",
+        "mau giao dien",
+        "ten mien",
+        "xuat ban",
+      ],
     },
     {
       label: "Tài chính",
@@ -229,10 +237,19 @@ export function buildSellerCommandItems({
       keywords: ["bao cao ai", "phan tich", "doanh thu", "tro ly"],
     },
     {
-      label: "Hồ sơ",
+      label: "Hồ sơ cửa hàng",
       group: "Cửa hàng",
       href: "/seller/profile",
-      keywords: ["ho so", "kho lay hang", "dia chi", "van chuyen", "freeship", "tra loi tu dong"],
+      keywords: [
+        "ho so cua hang",
+        "ho so",
+        "kho lay hang",
+        "dia chi",
+        "van chuyen",
+        "mien phi van chuyen",
+        "freeship",
+        "tra loi tu dong",
+      ],
     },
     {
       label: "Thêm sản phẩm mới",
@@ -253,7 +270,7 @@ export function buildSellerCommandItems({
       keywords: ["sku sap het hang", "ton kho thap", "nhap ton"],
     },
     {
-      label: "Xử lý yêu cầu trả hàng",
+      label: "Xử lý yêu cầu trả hàng/hoàn tiền",
       group: "Thao tác nhanh",
       href: "/seller/returns",
       keywords: ["duyet yeu cau doi tra", "tra hang", "hoan tien", "return"],
@@ -262,13 +279,13 @@ export function buildSellerCommandItems({
       label: "Quản lý tên miền riêng",
       group: "Thao tác nhanh",
       href: "/seller/site/domains",
-      keywords: ["ten mien rieng", "dns", "domain", "site"],
+      keywords: ["ten mien rieng", "dns", "domain", "website"],
     },
     {
-      label: "Xem trước bản nháp site",
+      label: "Xem trước bản nháp website",
       group: "Thao tác nhanh",
       href: "/seller/site/preview",
-      keywords: ["xem truoc ban nhap", "preview site"],
+      keywords: ["xem truoc ban nhap", "preview website", "preview site"],
     },
   ];
 }

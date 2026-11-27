@@ -567,20 +567,20 @@ export function getSellerOrderStatusMeta(
       return {
         label: "Đang chờ tạo vận đơn",
         tone: "warn",
-        description: "Hệ thống đang chờ tạo vận đơn với hãng vận chuyển.",
+        description: "Hệ thống đang chờ tạo vận đơn với đơn vị vận chuyển.",
       };
     }
     if (job === "FAILED") {
       return {
         label: "Tạo vận đơn thất bại",
         tone: "neg",
-        description: "Chưa tạo được vận đơn với hãng vận chuyển. Bạn có thể thử tạo lại ngay.",
+        description: "Chưa tạo được vận đơn với đơn vị vận chuyển. Bạn có thể thử tạo lại ngay.",
       };
     }
   }
   if (normalized === "PREPARING" && hasTracking) {
     return {
-      label: "Chờ hãng lấy hàng",
+      label: "Chờ lấy hàng",
       tone: "warn",
       description: "Đã tạo vận đơn, chờ đơn vị vận chuyển đến lấy kiện hàng.",
     };
@@ -591,23 +591,23 @@ export function getSellerOrderStatusMeta(
       return {
         label: GATEWAY_ORDER_STATUS_LABELS.PENDING,
         tone: "warn",
-        description: "Đơn đang chờ người mua hoàn tất thanh toán trực tuyến.",
+        description: "Đơn đang chờ khách hàng hoàn tất thanh toán trực tuyến.",
       };
     case "CONFIRMED":
       return {
         label: GATEWAY_ORDER_STATUS_LABELS.CONFIRMED,
         tone: "warn",
-        description: "Đơn đã sẵn sàng, chờ gian hàng xác nhận chuẩn bị hàng.",
+        description: "Đơn đã sẵn sàng, chờ cửa hàng xác nhận chuẩn bị hàng.",
       };
     case "PREPARING":
       return {
         label: GATEWAY_ORDER_STATUS_LABELS.PREPARING,
         tone: "neutral",
-        description: "Gian hàng đang đóng gói và chuẩn bị bàn giao vận chuyển.",
+        description: "Cửa hàng đang đóng gói và chuẩn bị bàn giao vận chuyển.",
       };
     case "READY_TO_SHIP":
       return {
-        label: "Chờ hãng lấy hàng",
+        label: "Chờ lấy hàng",
         tone: "warn",
         description: "Đã tạo vận đơn, chờ đơn vị vận chuyển đến lấy kiện hàng.",
       };
@@ -615,19 +615,19 @@ export function getSellerOrderStatusMeta(
       return {
         label: GATEWAY_ORDER_STATUS_LABELS.SHIPPING,
         tone: "neutral",
-        description: "Đơn vị vận chuyển đã tiếp nhận và đang giao đến người mua.",
+        description: "Đơn vị vận chuyển đã tiếp nhận và đang giao đến khách hàng.",
       };
     case "DELIVERY_FAILED":
       return {
         label: "Giao thất bại",
         tone: "neg",
-        description: "Hãng vận chuyển giao hàng chưa thành công.",
+        description: "Đơn vị vận chuyển giao hàng chưa thành công.",
       };
     case "DELIVERED":
       return {
         label: GATEWAY_ORDER_STATUS_LABELS.DELIVERED,
         tone: "pos",
-        description: "Người mua đã nhận hàng, chờ hoàn tất đối soát.",
+        description: "Khách hàng đã nhận hàng, chờ hoàn tất đối soát.",
       };
     case "COMPLETED":
       return {
@@ -639,19 +639,19 @@ export function getSellerOrderStatusMeta(
       return {
         label: GATEWAY_ORDER_STATUS_LABELS.RETURN_REQUESTED,
         tone: "warn",
-        description: "Người mua đã gửi yêu cầu trả hàng / hoàn tiền.",
+        description: "Khách hàng đã gửi yêu cầu trả hàng/hoàn tiền.",
       };
     case "RETURNED":
       return {
         label: GATEWAY_ORDER_STATUS_LABELS.RETURNED,
         tone: "neg",
-        description: "Đơn hàng đã hoàn trả về gian hàng.",
+        description: "Đơn hàng đã hoàn trả về cửa hàng.",
       };
     case "REFUNDED":
       return {
         label: "Đã hoàn tiền",
         tone: "neg",
-        description: "Đơn hàng đã được hoàn tiền cho người mua.",
+        description: "Đơn hàng đã được hoàn tiền cho khách hàng.",
       };
     case "CANCELLED":
       return {

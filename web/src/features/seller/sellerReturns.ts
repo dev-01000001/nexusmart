@@ -253,14 +253,14 @@ export function getReturnStatusMeta(status: string): ReturnStatusMeta {
     case "OPEN":
       return { label: "Chờ duyệt", tone: "warn", canDecide: true };
     case "AWAITING_SHIPMENT":
-      return { label: "Chờ khách gửi trả", tone: "warn", canDecide: false };
+      return { label: "Chờ khách hàng gửi trả", tone: "warn", canDecide: false };
     case "IN_TRANSIT":
     case "RETURNING":
     case "SHIPPING_BACK":
     case "PICKUP_SCHEDULED":
       return { label: "Đang hoàn hàng", tone: "neutral", canDecide: false };
     case "RECEIVED":
-      return { label: "Shop đã nhận hàng trả", tone: "warn", canDecide: true };
+      return { label: "Cửa hàng đã nhận hàng trả", tone: "warn", canDecide: true };
     case "REFUNDING":
       return { label: "Đang xử lý hoàn tiền", tone: "neutral", canDecide: false };
     case "REFUNDED":
@@ -301,7 +301,7 @@ export function validateRejectReason(reason: unknown): RejectReasonValidation {
     return {
       ok: false,
       code: "INVALID_REASON",
-      error: "Lý do từ chối cần tối thiểu 5 ký tự để thông báo rõ cho người mua.",
+      error: "Lý do từ chối cần tối thiểu 5 ký tự để thông báo rõ cho khách hàng.",
     };
   }
   const trimmed = reason.trim();
@@ -309,7 +309,7 @@ export function validateRejectReason(reason: unknown): RejectReasonValidation {
     return {
       ok: false,
       code: "INVALID_REASON",
-      error: "Lý do từ chối cần tối thiểu 5 ký tự để thông báo rõ cho người mua.",
+      error: "Lý do từ chối cần tối thiểu 5 ký tự để thông báo rõ cho khách hàng.",
     };
   }
   if (trimmed.length > 500) {

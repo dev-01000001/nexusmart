@@ -151,7 +151,7 @@ const CARRIER_KEEP_VALUE = "__KEEP__";
 const CHANNEL_FILTER_OPTIONS: ReadonlyArray<{ value: SalesChannelFilter; label: string }> = [
   { value: "", label: "Mọi kênh bán" },
   { value: "MARKETPLACE", label: "Sàn NexusMart" },
-  { value: "STOREFRONT", label: "Site riêng" },
+  { value: "STOREFRONT", label: "Website cửa hàng" },
 ];
 
 export function SellerOrdersClient({
@@ -616,7 +616,7 @@ export function SellerOrdersClient({
       router.refresh();
       if (res.queued) {
         showToast(
-          `Đơn ${order.order_code} đang chờ tạo vận đơn với hãng — bạn có thể bấm Thử tạo lại ngay.`
+          `Đơn ${order.order_code} đang chờ tạo vận đơn với đơn vị vận chuyển — bạn có thể chọn Thử tạo lại ngay.`
         );
       } else {
         showToast(
@@ -842,7 +842,7 @@ export function SellerOrdersClient({
         <EmptyState
           icon={ShoppingBag}
           title="Chưa có đơn hàng nào"
-          description="Khi người mua đặt hàng từ gian hàng, đơn sẽ xuất hiện tại đây."
+          description="Khi khách hàng đặt hàng từ cửa hàng, đơn sẽ xuất hiện tại đây."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/products">Xem sản phẩm</Link>
@@ -931,7 +931,7 @@ export function SellerOrdersClient({
                           ? "Đã tạo vận đơn thành công."
                           : liveJobStatus === "FAILED"
                             ? "Tạo vận đơn thất bại. Mở chi tiết đơn để thử lại."
-                            : "Đã đưa vào hàng đợi tạo vận đơn với hãng."
+                            : "Đã đưa vào hàng đợi tạo vận đơn với đơn vị vận chuyển."
                         : translateBatchShipReasonCode(item.reason_code);
 
                       return (
@@ -1011,19 +1011,19 @@ export function SellerOrdersClient({
                           }}
                         >
                           <SelectTrigger
-                            aria-label="Hãng vận chuyển hàng loạt"
+                            aria-label="Đơn vị vận chuyển hàng loạt"
                             className="h-8 w-auto min-w-[160px] bg-card text-xs"
                           >
                             <SelectValue>
                               {batchCarrierCode
                                 ? (CARRIER_OPTIONS.find((c) => c.carrierCode === batchCarrierCode)
                                     ?.carrierLabel ?? batchCarrierCode)
-                                : "Giữ hãng theo từng đơn"}
+                                : "Giữ đơn vị vận chuyển theo từng đơn"}
                             </SelectValue>
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value={CARRIER_KEEP_VALUE}>
-                              Giữ hãng theo từng đơn
+                              Giữ đơn vị vận chuyển theo từng đơn
                             </SelectItem>
                             {CARRIER_OPTIONS.map((c) => (
                               <SelectItem key={c.carrierCode} value={c.carrierCode}>
@@ -1157,7 +1157,7 @@ export function SellerOrdersClient({
                     type="search"
                     value={queryInput}
                     onChange={(e) => setQueryInput(e.target.value)}
-                    placeholder="Tìm mã đơn, tên khách, mã vận đơn..."
+                    placeholder="Tìm mã đơn, tên khách hàng, mã vận đơn..."
                     aria-label="Tìm kiếm đơn hàng"
                     className="h-8 bg-card pl-8 text-[13px]"
                   />
@@ -1171,18 +1171,18 @@ export function SellerOrdersClient({
                   }}
                 >
                   <SelectTrigger
-                    aria-label="Lọc theo hãng vận chuyển"
+                    aria-label="Lọc theo đơn vị vận chuyển"
                     className="h-8 w-full bg-card text-[13px] sm:w-auto sm:min-w-[160px]"
                   >
                     <SelectValue>
                       {carrierFilter === "all"
-                        ? "Mọi hãng vận chuyển"
+                        ? "Mọi đơn vị vận chuyển"
                         : (CARRIER_OPTIONS.find((c) => c.carrierCode === carrierFilter)
                             ?.carrierLabel ?? carrierFilter)}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Mọi hãng vận chuyển</SelectItem>
+                    <SelectItem value="all">Mọi đơn vị vận chuyển</SelectItem>
                     {CARRIER_OPTIONS.map((c) => (
                       <SelectItem key={c.carrierCode} value={c.carrierCode}>
                         {c.carrierLabel}
@@ -1277,7 +1277,7 @@ export function SellerOrdersClient({
               <div className="px-6 py-12 text-center">
                 <p className="text-sm text-muted-foreground">
                   {counts.all === 0
-                    ? "Gian hàng chưa phát sinh đơn hàng nào."
+                    ? "Cửa hàng chưa phát sinh đơn hàng nào."
                     : "Không có đơn hàng nào khớp bộ lọc hiện tại."}
                 </p>
                 {hasActiveFilters ? (
@@ -1398,7 +1398,7 @@ export function SellerOrdersClient({
                               </TableCell>
                               <TableCell className="max-w-[140px]">
                                 <div className="truncate font-medium text-foreground">
-                                  {o.shipping_address?.recipient_name || "Người mua"}
+                                  {o.shipping_address?.recipient_name || "Khách hàng"}
                                 </div>
                                 <div className="truncate text-xs text-muted-foreground">
                                   {o.shipping_address?.province_name || "—"}
@@ -1597,7 +1597,7 @@ export function SellerOrdersClient({
                             <>
                               <Money vnd={computeSellerNetReceivable(o)} size="sm" />
                               <span>·</span>
-                              <span>{o.shipping_address?.recipient_name || "Người mua"}</span>
+                              <span>{o.shipping_address?.recipient_name || "Khách hàng"}</span>
                               <span>·</span>
                               <span>{o.shipping_address?.province_name || "—"}</span>
                             </>

@@ -34,11 +34,11 @@ export function SellerSiteStatus() {
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" className="min-h-10 sm:min-h-8" asChild>
-              <Link href="/seller/site">Chỉnh sửa site</Link>
+              <Link href="/seller/site">Chỉnh sửa website</Link>
             </Button>
             <Button size="sm" className="min-h-10 sm:min-h-8" asChild>
               <a href={site.url} target="_blank" rel="noopener noreferrer">
-                <span>Xem site</span>
+                <span>Xem website</span>
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </a>
             </Button>
@@ -55,7 +55,7 @@ export function SellerSiteStatus() {
         <AlertTitle className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-2">
             <StatusBadge tone={siteStatusTone("SUSPENDED")}>Tạm khóa</StatusBadge>
-            <span id="site-status-heading">{site.host || "Site gian hàng"}</span>
+            <span id="site-status-heading">{site.host || "Website cửa hàng"}</span>
           </span>
           <Button variant="outline" size="xs" className="min-h-9 sm:min-h-7" asChild>
             <Link href="/seller/site">Xem tình trạng</Link>
@@ -74,17 +74,17 @@ export function SellerSiteStatus() {
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge tone={isDraft ? siteStatusTone("DRAFT") : "warning"}>
-              {isDraft ? "Bản nháp" : "Chưa có site"}
+              {isDraft ? "Bản nháp" : "Chưa có website"}
             </StatusBadge>
             <h2
               id="site-status-heading"
               className="truncate text-sm font-semibold text-primary-foreground"
             >
-              {isDraft ? site.host || "Site chưa xuất bản" : "Chưa mở bán công khai"}
+              {isDraft ? site.host || "Website chưa xuất bản" : "Chưa mở bán công khai"}
             </h2>
           </div>
           <p className="text-[13px] text-topbar-foreground">
-            Xuất bản site để nhận đơn hàng từ người mua.
+            Xuất bản website để nhận đơn hàng từ khách hàng.
           </p>
         </div>
         <Button
@@ -92,7 +92,7 @@ export function SellerSiteStatus() {
           className="min-h-10 shrink-0 bg-card text-foreground shadow-none hover:bg-card/90 sm:min-h-8"
           asChild
         >
-          <Link href="/seller/site">{isDraft ? "Xuất bản site" : "Thiết lập site"}</Link>
+          <Link href="/seller/site">{isDraft ? "Xuất bản website" : "Thiết lập website"}</Link>
         </Button>
       </div>
     </Alert>

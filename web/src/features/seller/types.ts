@@ -96,12 +96,12 @@ export function getAllowedSellerStatuses(
     case "APPROVED":
       return [
         { value: "APPROVED", label: "Đang bán" },
-        { value: "HIDDEN", label: "Tạm ẩn khỏi sàn" },
+        { value: "HIDDEN", label: "Tạm ẩn khỏi cửa hàng" },
       ];
     case "OUT_OF_STOCK":
       return [
         { value: "OUT_OF_STOCK", label: "Hết hàng" },
-        { value: "HIDDEN", label: "Tạm ẩn khỏi sàn" },
+        { value: "HIDDEN", label: "Tạm ẩn khỏi cửa hàng" },
       ];
     case "HIDDEN":
       return [
@@ -215,14 +215,14 @@ export function getSellerOrderDisplayMeta(
   const jobStatus = (order.shipment_job_status ?? "").trim().toUpperCase();
   if ((normStatus === "CONFIRMED" || normStatus === "PREPARING") && !hasTracking) {
     if (jobStatus === "QUEUED") {
-      return { label: "Đang chờ tạo lại với hãng", tone: "warn" };
+      return { label: "Đang chờ tạo lại vận đơn", tone: "warn" };
     }
     if (jobStatus === "FAILED") {
       return { label: "Tạo vận đơn thất bại", tone: "neg" };
     }
   }
   if (normStatus === "PREPARING" && hasTracking) {
-    return { label: "Chờ hãng lấy hàng", tone: "warn" };
+    return { label: "Chờ lấy hàng", tone: "warn" };
   }
   return getOrderStatusMeta(normStatus);
 }
@@ -331,7 +331,7 @@ export function buildSellerOrderBreakdownLines(
   if (flash > 0) {
     lines.push({
       key: "flash_sale",
-      label: "Giảm giá Flash sale",
+      label: "Giảm giá Flash Sale",
       amountVnd: -flash,
       isDeduction: true,
     });
@@ -340,14 +340,14 @@ export function buildSellerOrderBreakdownLines(
   if (shopProg > 0) {
     lines.push({
       key: "shop_program",
-      label: "Giảm giá chương trình gian hàng",
+      label: "Giảm giá chương trình cửa hàng",
       amountVnd: -shopProg,
       isDeduction: true,
     });
   }
   lines.push({
     key: "shop_voucher",
-    label: "Voucher gian hàng tài trợ",
+    label: "Mã giảm giá cửa hàng tài trợ",
     amountVnd: -Math.trunc(order.shop_voucher_discount_vnd ?? 0),
     isDeduction: true,
   });
@@ -355,14 +355,14 @@ export function buildSellerOrderBreakdownLines(
   if (shopFreeship > 0) {
     lines.push({
       key: "shop_freeship",
-      label: "Gian hàng hỗ trợ phí ship",
+      label: "Cửa hàng hỗ trợ phí vận chuyển",
       amountVnd: -shopFreeship,
       isDeduction: true,
     });
   }
   lines.push({
     key: "commission",
-    label: "Phí hoa hồng sàn",
+    label: "Hoa hồng nền tảng",
     amountVnd: -Math.trunc(order.commission_vnd ?? 0),
     isDeduction: true,
   });
@@ -392,7 +392,7 @@ export function parseSellerFreeshipSettings(input: {
     return {
       ok: false,
       message:
-        "Đơn tối thiểu áp dụng Freeship gian hàng phải là số nguyên không âm (0₫ áp dụng cho mọi đơn).",
+        "Đơn tối thiểu áp dụng miễn phí vận chuyển phải là số nguyên không âm (0₫ áp dụng cho mọi đơn).",
     };
   }
   const maxTrim = input.maxVndRaw.trim();
@@ -401,7 +401,7 @@ export function parseSellerFreeshipSettings(input: {
     return {
       ok: false,
       message:
-        "Mức hỗ trợ phí ship tối đa mỗi đơn phải là số nguyên lớn hơn 0₫ khi bật Freeship gian hàng.",
+        "Mức hỗ trợ phí vận chuyển tối đa mỗi đơn phải là số nguyên lớn hơn 0₫ khi bật miễn phí vận chuyển.",
     };
   }
   return { ok: true, minOrderVnd: minNum, maxVnd: maxNum };
@@ -438,7 +438,7 @@ export function translateShopDiscountWarning(
   }
 
   if (/overlaps with an approved flash sale/i.test(clean)) {
-    return `${skuLabel} trùng lịch với một khung giờ Flash sale đã duyệt; giá Flash sale sẽ tự động được ưu tiên trong khung giờ đó.`;
+    return `${skuLabel} trùng lịch với một khung giờ Flash Sale đã duyệt; giá Flash Sale sẽ tự động được ưu tiên trong khung giờ đó.`;
   }
 
   return matched ? clean.replace(skuId, skuLabel) : clean;
@@ -448,7 +448,7 @@ export const PAYMENT_NOT_INITIALIZED_SHIP_MESSAGE =
   "Đơn đang khởi tạo thanh toán, vui lòng thử lại sau ít phút.";
 
 export const SHOP_PICKUP_ADDRESS_REQUIRED_SELLER_MESSAGE =
-  "Gian hàng chưa cấu hình địa chỉ lấy hàng hợp lệ. Vui lòng cập nhật địa chỉ lấy hàng trong Hồ sơ gian hàng trước khi tạo vận đơn.";
+  "Cửa hàng chưa cấu hình địa chỉ lấy hàng hợp lệ. Vui lòng cập nhật địa chỉ lấy hàng trong Hồ sơ cửa hàng trước khi tạo vận đơn.";
 
 /**
  * Maps seller order ship errors into natural Vietnamese, explicitly handling

@@ -121,7 +121,7 @@ export function SellerShell({
     [hasOperationalShop]
   );
 
-  const shopDisplayName = shop?.name || "Gian hàng mới";
+  const shopDisplayName = shop?.name || "Cửa hàng mới";
   const shopStatus = shop ? getShopStatusLabel(shop.status) : null;
   const userName = user.fullName || user.email;
 
@@ -130,18 +130,18 @@ export function SellerShell({
     if (hasOperationalShop) {
       if (site.url) {
         menu.push({
-          label: `Xem site (${site.host})`,
+          label: `Xem website (${site.host})`,
           onSelect: () => {
             window.open(site.url, "_blank", "noopener,noreferrer");
           },
         });
       } else {
         menu.push({
-          label: site.state === "suspended" ? "Site tạm khóa" : "Mở bán site",
+          label: site.state === "suspended" ? "Website tạm khóa" : "Xuất bản website",
           href: "/seller/site",
         });
       }
-      menu.push({ label: "Hồ sơ gian hàng", href: "/seller/profile" });
+      menu.push({ label: "Hồ sơ cửa hàng", href: "/seller/profile" });
     }
     menu.push({ label: "Về trang chủ NexusMart", href: "/" });
     menu.push({
@@ -200,15 +200,15 @@ export function SellerShell({
         {isSuspended && shop ? (
           <Alert variant="destructive" className="mb-4">
             <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertTitle>Gian hàng đang tạm ngưng hoạt động</AlertTitle>
+            <AlertTitle>Cửa hàng đang tạm ngưng hoạt động</AlertTitle>
             <AlertDescription>
               {shop.suspended_reason ? <p>Lý do: {shop.suspended_reason}</p> : null}
               <p>
                 {shop.suspended_at
                   ? `Thời điểm tạm ngưng: ${formatDateTimeVi(shop.suspended_at)} · `
                   : ""}
-                Trong thời gian tạm ngưng, bạn vẫn có thể xử lý đơn hàng, trả hàng và theo dõi tài
-                chính.
+                Trong thời gian tạm ngưng, bạn vẫn có thể xử lý đơn hàng, trả hàng/hoàn tiền và theo
+                dõi tài chính.
               </p>
             </AlertDescription>
           </Alert>
@@ -223,18 +223,18 @@ export function SellerShell({
               <AlertCircle className="size-5" aria-hidden="true" />
             </div>
             <h1 className="text-base font-semibold text-foreground">
-              Chức năng tạm khóa do gian hàng đang tạm ngưng
+              Chức năng tạm khóa do cửa hàng đang tạm ngưng
             </h1>
             <p className="mt-1.5 max-w-md text-[13px] leading-[18px] text-muted-foreground">
-              Gian hàng hiện chỉ được phép truy cập Tổng quan, Đơn hàng, Trả hàng và Tài chính để
-              hoàn tất các đơn đang phát sinh.
+              Cửa hàng hiện chỉ được phép truy cập Tổng quan, Đơn hàng, Trả hàng/Hoàn tiền và Tài
+              chính để hoàn tất các đơn đang phát sinh.
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <Button size="sm" asChild>
                 <Link href="/seller/orders">Về đơn hàng</Link>
               </Button>
               <Button size="sm" variant="outline" asChild>
-                <Link href="/seller/returns">Xem trả hàng</Link>
+                <Link href="/seller/returns">Xem trả hàng/hoàn tiền</Link>
               </Button>
             </div>
           </div>

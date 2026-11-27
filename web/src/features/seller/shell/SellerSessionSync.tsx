@@ -111,14 +111,14 @@ export function SellerSessionSync({ userId, shopName }: SellerSessionSyncProps) 
             )}
           </div>
           <CardTitle className="text-base">
-            {status === "syncing" ? "Đang đồng bộ quyền gian hàng" : "Gian hàng đã được duyệt"}
+            {status === "syncing" ? "Đang đồng bộ quyền cửa hàng" : "Cửa hàng đã được duyệt"}
           </CardTitle>
           <CardDescription>
             {status === "syncing"
               ? shopName
-                ? `Gian hàng "${shopName}" đã được duyệt. Hệ thống đang cập nhật phiên người bán...`
-                : "Gian hàng của bạn đã được duyệt. Hệ thống đang cập nhật phiên người bán..."
-              : errorMessage || "Nhấn nút bên dưới để làm mới phiên và bắt đầu bán hàng."}
+                ? `Cửa hàng "${shopName}" đã được duyệt. Hệ thống đang cập nhật phiên người bán...`
+                : "Cửa hàng của bạn đã được duyệt. Hệ thống đang cập nhật phiên người bán..."
+              : errorMessage || "Chọn nút bên dưới để làm mới phiên và bắt đầu bán hàng."}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-center gap-2">

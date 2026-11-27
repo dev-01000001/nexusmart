@@ -827,16 +827,12 @@ export function SellerProductsClient({
     <div className="space-y-4">
       <PageHeader
         title="Sản phẩm"
-        subtitle={formatSellerProductsHeaderSummary(
-          shop?.name || "Gian hàng",
-          tabCounts,
-          formatInt
-        )}
+        subtitle={formatSellerProductsHeaderSummary(shop?.name || "Cửa hàng", tabCounts, formatInt)}
         secondaryActions={
           <>
             <Button type="button" variant="secondary" size="sm" onClick={openImportModal}>
               <Upload className="size-3.5" aria-hidden="true" />
-              <span>Nhập file CSV</span>
+              <span>Nhập tệp CSV</span>
             </Button>
             <Button
               type="button"
@@ -899,8 +895,8 @@ export function SellerProductsClient({
       {uiState === "empty" && (
         <EmptyState
           icon={Package}
-          title="Gian hàng chưa có sản phẩm nào."
-          description="Nhấn Thêm sản phẩm hoặc Nhập file CSV để đăng bán sản phẩm đầu tiên."
+          title="Cửa hàng chưa có sản phẩm nào."
+          description="Chọn Thêm sản phẩm hoặc Nhập tệp CSV để đăng bán sản phẩm đầu tiên."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/products/new">Thêm sản phẩm</Link>
@@ -1075,12 +1071,12 @@ export function SellerProductsClient({
                     icon={Package}
                     title={
                       !hasActiveFilters && tabCounts.all === 0
-                        ? "Gian hàng chưa có sản phẩm nào"
+                        ? "Cửa hàng chưa có sản phẩm nào"
                         : "Không có sản phẩm khớp bộ lọc hiện tại"
                     }
                     description={
                       !hasActiveFilters && tabCounts.all === 0
-                        ? "Nhấn Thêm sản phẩm hoặc Nhập file CSV để bắt đầu."
+                        ? "Chọn Thêm sản phẩm hoặc Nhập tệp CSV để bắt đầu."
                         : "Thử thay đổi từ khóa tìm kiếm, danh mục hoặc chuyển tab trạng thái."
                     }
                     action={
@@ -1090,7 +1086,7 @@ export function SellerProductsClient({
                             <Link href="/seller/products/new">Thêm sản phẩm</Link>
                           </Button>
                           <Button size="sm" variant="secondary" onClick={openImportModal}>
-                            Nhập file CSV
+                            Nhập tệp CSV
                           </Button>
                         </div>
                       ) : (
@@ -1876,7 +1872,7 @@ export function SellerProductsClient({
                           <TableHead className="text-right">Thay đổi</TableHead>
                           <TableHead className="text-right">Tổng tồn</TableHead>
                           <TableHead className="text-right">Đang giữ</TableHead>
-                          <TableHead>Lý do / Đơn hàng</TableHead>
+                          <TableHead>Lý do / đơn hàng</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -2028,7 +2024,7 @@ export function SellerProductsClient({
       >
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Nhập sản phẩm hàng loạt bằng file CSV</DialogTitle>
+            <DialogTitle>Nhập sản phẩm hàng loạt bằng tệp CSV</DialogTitle>
             <DialogDescription>
               Tải tệp lên để kiểm tra từng dòng, sau đó xác nhận nhập các dòng hợp lệ.
             </DialogDescription>
@@ -2138,7 +2134,7 @@ export function SellerProductsClient({
                   disabled={!importFile || importUploading}
                   onClick={() => void handleUploadCsv()}
                 >
-                  {importUploading ? "Đang tải lên..." : "Tải lên & Kiểm tra"}
+                  {importUploading ? "Đang tải lên..." : "Tải lên & kiểm tra"}
                 </Button>
               </DialogFooter>
             </div>
@@ -2413,7 +2409,7 @@ export function SellerProductsClient({
               Xóa sản phẩm &ldquo;{confirmDeleteProduct?.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Sản phẩm sẽ bị gỡ khỏi danh mục gian hàng và không thể khôi phục sau khi xóa.
+              Sản phẩm sẽ bị gỡ khỏi danh mục cửa hàng và không thể khôi phục sau khi xóa.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

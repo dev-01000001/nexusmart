@@ -63,15 +63,15 @@ import {
 const QUICK_REPLIES = [
   {
     label: "Tư vấn sản phẩm",
-    text: "Chào anh/chị, vui lòng cho gian hàng biết nhu cầu sử dụng hoặc phân loại anh/chị quan tâm để tư vấn chi tiết ạ.",
+    text: "Chào anh/chị, vui lòng cho cửa hàng biết nhu cầu sử dụng hoặc phân loại anh/chị quan tâm để được tư vấn chi tiết.",
   },
   {
     label: "Xác nhận giao trong ngày",
-    text: "Đơn hàng của anh/chị đã đủ hàng và sẽ được đóng gói bàn giao vận chuyển trong chuyến hôm nay ạ.",
+    text: "Đơn hàng của anh/chị đã đủ hàng và sẽ được đóng gói, bàn giao đơn vị vận chuyển trong hôm nay.",
   },
   {
     label: "Chính sách đổi trả",
-    text: "Gian hàng hỗ trợ đổi trả theo chính sách công bố khi sản phẩm còn nguyên vẹn bao bì và chưa qua sử dụng ạ.",
+    text: "Cửa hàng hỗ trợ đổi trả theo chính sách công bố khi sản phẩm còn nguyên vẹn bao bì và chưa qua sử dụng.",
   },
 ];
 
@@ -159,7 +159,7 @@ export interface SellerChatClientProps {
 function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const { user, shop, showToast } = useSellerContext();
   const currentSellerId = sellerUserId || user.id;
-  const shopDisplayName = shop?.name ?? "Gian hàng";
+  const shopDisplayName = shop?.name ?? "Cửa hàng";
 
   const [conversations, setConversations] = useState<ChatConversationDTO[]>([]);
   const [loadingConversations, setLoadingConversations] = useState(true);
@@ -767,7 +767,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           <div className="flex flex-col gap-1.5">
             <Button variant="outline" size="xs" className="justify-between bg-card" asChild>
               <Link href="/seller/orders">
-                <span>Đơn hàng gian hàng</span>
+                <span>Đơn hàng của cửa hàng</span>
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </Link>
             </Button>
@@ -784,7 +784,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
 
         <div className="space-y-2">
           <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            Đơn &amp; Sản phẩm đã nhắc
+            Đơn hàng &amp; sản phẩm đã nhắc
           </h3>
           {referencedEntities.orders.length === 0 && referencedEntities.products.length === 0 ? (
             <div className="space-y-2 text-xs text-muted-foreground">
@@ -800,7 +800,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                     setContextSheetOpen(false);
                   }}
                 >
-                  Gửi SP
+                  Gửi sản phẩm
                 </Button>
                 <Button
                   type="button"
@@ -928,7 +928,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         <EmptyState
           icon={MessageSquare}
           title="Chưa có tin nhắn khách hàng"
-          description="Khi người mua nhắn hỏi về sản phẩm, phân loại hoặc đơn hàng, hội thoại sẽ hiển thị tại đây."
+          description="Khi khách hàng nhắn hỏi về sản phẩm, phân loại hoặc đơn hàng, hội thoại sẽ hiển thị tại đây."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/orders">Xem đơn hàng</Link>
@@ -959,7 +959,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Tìm khách hoặc tin nhắn..."
+                  placeholder="Tìm khách hàng hoặc tin nhắn..."
                   aria-label="Tìm hội thoại khách hàng"
                   className="h-9 bg-card pl-8 text-[13px]"
                 />
@@ -1257,7 +1257,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand">
                         <Sparkles className="size-3.5" aria-hidden="true" />
-                        <span>Gợi ý AI, nhấn để điền vào ô nhập</span>
+                        <span>Gợi ý AI, chọn để điền vào ô nhập</span>
                       </span>
                       <Button
                         type="button"
@@ -1298,7 +1298,9 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                     className="flex items-center gap-2 border-t border-border bg-badge-warning-bg px-4 py-2 text-xs text-badge-warning-ink"
                   >
                     <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span>Tránh trao đổi số điện thoại hoặc dẫn khách giao dịch ngoài sàn.</span>
+                    <span>
+                      Tránh trao đổi số điện thoại hoặc dẫn khách hàng giao dịch ngoài nền tảng.
+                    </span>
                   </div>
                 ) : null}
 
@@ -1447,7 +1449,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
             className="hidden min-h-0 flex-col border-l border-border bg-muted/35 xl:flex"
           >
             <div className="border-b border-border px-4 py-3 text-sm font-semibold text-foreground">
-              Ngữ cảnh khách
+              Ngữ cảnh khách hàng
             </div>
             <div className="flex-1 overflow-y-auto">{renderContextBody()}</div>
           </aside>
@@ -1458,7 +1460,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       <Sheet open={contextSheetOpen} onOpenChange={setContextSheetOpen}>
         <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-sm">
           <SheetHeader className="border-b border-border px-4 py-3.5 pr-12">
-            <SheetTitle>Ngữ cảnh khách</SheetTitle>
+            <SheetTitle>Ngữ cảnh khách hàng</SheetTitle>
             <SheetDescription className="text-xs">
               Thông tin hội thoại, đơn liên quan và mẫu trả lời nhanh.
             </SheetDescription>

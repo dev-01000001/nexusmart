@@ -26,13 +26,13 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
   // 1. First product: done when shop has >= 1 product regardless of approval status
   let productStatus: SetupStepStatus = "todo";
   let productDesc =
-    "Thêm sản phẩm kèm hình ảnh, giá bán và tồn kho SKU để bắt đầu mở bán trên site gian hàng.";
+    "Thêm sản phẩm kèm hình ảnh, giá bán và tồn kho SKU để bắt đầu mở bán trên website cửa hàng.";
   if (input.productsError) {
     productStatus = "unknown";
     productDesc = "Chưa tải được danh sách sản phẩm. Tải lại trang để kiểm tra tiến độ.";
   } else if (input.productsCount >= 1) {
     productStatus = "done";
-    productDesc = `Gian hàng đã có ${input.productsCount} sản phẩm trong danh mục.`;
+    productDesc = `Cửa hàng đã có ${input.productsCount} sản phẩm trong danh mục.`;
   }
 
   // 2. Bank account: done when PENDING_ADMIN_REVIEW or VERIFIED
@@ -67,21 +67,22 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
   // 3. Choose template & publish site: done when site is PUBLISHED
   let siteStatus: SetupStepStatus = "todo";
   let siteBadge: { tone: StatusTone; label: string } | undefined;
-  let siteDesc = "Chọn mẫu giao diện phù hợp trong Site Studio và xuất bản để nhận đơn hàng.";
+  let siteDesc =
+    "Chọn mẫu giao diện phù hợp trong trình chỉnh sửa giao diện và xuất bản để nhận đơn hàng.";
   if (input.site.state === "published") {
     siteStatus = "done";
-    siteDesc = `Site gian hàng đang mở bán tại ${input.site.host}.`;
+    siteDesc = `Website cửa hàng đang mở bán tại ${input.site.host}.`;
   } else if (input.site.state === "suspended") {
     siteStatus = "todo";
     siteBadge = { tone: "critical", label: "Tạm khóa" };
     siteDesc = input.site.suspendedReason
-      ? `Site đang tạm khóa: ${input.site.suspendedReason}`
-      : "Site bán hàng đang tạm khóa. Kiểm tra chi tiết trong Site Studio.";
+      ? `Website đang tạm khóa: ${input.site.suspendedReason}`
+      : "Website cửa hàng đang tạm khóa. Kiểm tra chi tiết trong trình chỉnh sửa giao diện.";
   } else if (input.site.state === "draft") {
     siteStatus = "todo";
     siteBadge = { tone: "info", label: "Bản nháp" };
     siteDesc =
-      "Bản nháp site đã sẵn sàng. Hoàn tất tuỳ chỉnh và bấm Xuất bản để khách hàng đặt mua.";
+      "Bản nháp website đã sẵn sàng. Hoàn tất tùy chỉnh và chọn Xuất bản để khách hàng đặt mua.";
   }
 
   // Optional: Custom domain (does NOT count into setupProgress total)
@@ -127,7 +128,7 @@ export function deriveSellerSetupSteps(input: SellerSetupInput): SellerSetupStep
     {
       id: "site",
       status: siteStatus,
-      title: "Chọn mẫu và xuất bản site",
+      title: "Chọn mẫu và xuất bản website",
       description: siteDesc,
       badge: siteBadge,
     },

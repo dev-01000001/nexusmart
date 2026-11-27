@@ -145,7 +145,7 @@ export function validateShopRegisterInput(raw: unknown): ShopRegisterValidationR
     return {
       ok: false,
       code: "INVALID_SHOP_INPUT",
-      message: "Vui lòng nhập đầy đủ thông tin đăng ký gian hàng.",
+      message: "Vui lòng nhập đầy đủ thông tin đăng ký cửa hàng.",
     };
   }
   const obj = raw as Record<string, unknown>;
@@ -163,21 +163,21 @@ export function validateShopRegisterInput(raw: unknown): ShopRegisterValidationR
     return {
       ok: false,
       code: "INVALID_SHOP_NAME",
-      message: "Tên gian hàng cần từ 2 đến 120 ký tự.",
+      message: "Tên cửa hàng cần từ 2 đến 120 ký tự.",
     };
   }
   if (slug && (slug.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug))) {
     return {
       ok: false,
       code: "INVALID_SHOP_SLUG",
-      message: "Đường dẫn gian hàng chỉ gồm chữ cái không dấu, số và dấu gạch ngang.",
+      message: "Đường dẫn cửa hàng chỉ gồm chữ cái không dấu, số và dấu gạch ngang.",
     };
   }
   if (description.length > 1000) {
     return {
       ok: false,
       code: "INVALID_SHOP_DESCRIPTION",
-      message: "Mô tả gian hàng không vượt quá 1.000 ký tự.",
+      message: "Mô tả cửa hàng không vượt quá 1.000 ký tự.",
     };
   }
   if (!isValidResourceId(pickupAddressId)) {
@@ -191,14 +191,14 @@ export function validateShopRegisterInput(raw: unknown): ShopRegisterValidationR
     return {
       ok: false,
       code: "INVALID_CONTACT_PHONE",
-      message: "Số điện thoại liên hệ gian hàng chưa đúng định dạng Việt Nam.",
+      message: "Số điện thoại liên hệ cửa hàng chưa đúng định dạng Việt Nam.",
     };
   }
   if (!businessLicenseDoc) {
     return {
       ok: false,
       code: "INVALID_BUSINESS_LICENSE",
-      message: "Vui lòng nhập mã số ĐKKD hoặc liên kết giấy phép kinh doanh.",
+      message: "Vui lòng nhập mã số đăng ký kinh doanh hoặc liên kết giấy phép kinh doanh.",
     };
   }
   if (businessLicenseDoc.length > 500 || CONTROL_CHAR_RE.test(businessLicenseDoc)) {

@@ -294,7 +294,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
     { key: "PENDING", label: "Chờ phản hồi", count: counts.PENDING },
     { key: "RETURNING", label: "Đang gửi trả", count: counts.RETURNING },
     { key: "RECEIVED", label: "Chờ xác nhận nhận", count: counts.RECEIVED },
-    { key: "ESCALATED", label: "Tranh chấp sàn", count: counts.ESCALATED },
+    { key: "ESCALATED", label: "Tranh chấp", count: counts.ESCALATED },
     { key: "DONE", label: "Hoàn tiền / Đóng", count: counts.DONE },
   ];
 
@@ -316,7 +316,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Trả hàng & hoàn tiền"
+        title="Trả hàng/Hoàn tiền"
         secondaryActions={
           <Button variant="secondary" size="sm" asChild>
             <Link href="/seller/orders">
@@ -364,7 +364,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
         <EmptyState
           icon={RotateCcw}
           title="Chưa có yêu cầu trả hàng nào"
-          description="Khi người mua gửi yêu cầu trả hàng, hồ sơ sẽ hiển thị tại đây."
+          description="Khi khách hàng gửi yêu cầu trả hàng, hồ sơ sẽ hiển thị tại đây."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/orders">Xem đơn hàng</Link>
@@ -601,7 +601,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                 {/* Buyer & seller notes */}
                 <div className="space-y-2.5 rounded-lg border border-border bg-muted/40 p-3.5 text-[13px]">
                   <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                    Nội dung từ người mua
+                    Nội dung từ khách hàng
                   </h3>
                   <p className="text-foreground">{activeReturn.reason}</p>
 
@@ -612,7 +612,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                     if (buyerLinks.length === 0) return null;
                     return (
                       <div className="space-y-1 pt-1">
-                        <div className="text-xs text-muted-foreground">Bằng chứng người mua</div>
+                        <div className="text-xs text-muted-foreground">Bằng chứng khách hàng</div>
                         {buyerLinks.map((ev, idx) => (
                           <a
                             key={`${ev.href}-${idx}`}
@@ -630,7 +630,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
 
                   {activeReturn.seller_response || activeReturn.seller_note ? (
                     <p className="pt-1 text-foreground">
-                      <strong>Phản hồi gian hàng:</strong>{" "}
+                      <strong>Phản hồi cửa hàng:</strong>{" "}
                       {activeReturn.seller_response || activeReturn.seller_note}
                     </p>
                   ) : null}
@@ -642,7 +642,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                     if (sellerLinks.length === 0) return null;
                     return (
                       <div className="space-y-1 pt-1">
-                        <div className="text-xs text-muted-foreground">Chứng từ gian hàng</div>
+                        <div className="text-xs text-muted-foreground">Chứng từ cửa hàng</div>
                         {sellerLinks.map((ev, idx) => (
                           <a
                             key={`${ev.href}-${idx}`}

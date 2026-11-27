@@ -179,7 +179,7 @@ export function SellerOverviewClient({
       setReport(nextReport ?? null);
     } catch (err) {
       if (reportSeqRef.current !== seq) return;
-      setReportError(getErrorMessage(err, "Chưa thể tải báo cáo doanh thu gian hàng."));
+      setReportError(getErrorMessage(err, "Chưa thể tải báo cáo doanh thu cửa hàng."));
     } finally {
       if (reportSeqRef.current === seq) {
         setReportLoading(false);
@@ -357,7 +357,7 @@ export function SellerOverviewClient({
           ),
           image: {
             src: "/banners/campaign-everyday.jpg",
-            alt: "Thêm sản phẩm lên gian hàng NexusMart",
+            alt: "Thêm sản phẩm lên cửa hàng NexusMart",
           },
         };
       }
@@ -380,12 +380,12 @@ export function SellerOverviewClient({
           ...step,
           primary: (
             <Button size="sm" asChild>
-              <Link href="/seller/site">Mở Site Studio</Link>
+              <Link href="/seller/site">Thiết kế website</Link>
             </Button>
           ),
           image: {
             src: "/banners/campaign-office.jpg",
-            alt: "Chọn mẫu giao diện và xuất bản site bán hàng",
+            alt: "Chọn mẫu giao diện và xuất bản website cửa hàng",
           },
         };
       }
@@ -398,7 +398,7 @@ export function SellerOverviewClient({
         ),
         image: {
           src: "/banners/campaign-green-fiber.jpg",
-          alt: "Gắn tên miền riêng cho site gian hàng",
+          alt: "Gắn tên miền riêng cho website cửa hàng",
         },
       };
     });
@@ -551,7 +551,7 @@ export function SellerOverviewClient({
         <EmptyState
           icon={ShoppingBag}
           title="Chưa có đơn hàng trong kỳ chọn."
-          description="Chia sẻ địa chỉ site gian hàng hoặc thêm sản phẩm mới để bắt đầu nhận đơn đầu tiên."
+          description="Chia sẻ địa chỉ website cửa hàng hoặc thêm sản phẩm mới để bắt đầu nhận đơn đầu tiên."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/products/new">Thêm sản phẩm</Link>
@@ -635,7 +635,7 @@ export function SellerOverviewClient({
           </section>
 
           {/* 2. Date-Range Report Filter Bar + CSV Export */}
-          <Card className="py-0" aria-label="Bộ lọc kỳ báo cáo gian hàng">
+          <Card className="py-0" aria-label="Bộ lọc kỳ báo cáo cửa hàng">
             <CardContent className="space-y-2 py-3.5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -737,7 +737,7 @@ export function SellerOverviewClient({
               >
                 <KpiChartCard
                   title="Doanh thu thuần"
-                  tooltip="Doanh thu gian hàng thực nhận sau khi trừ chiết khấu gian hàng, hoa hồng sàn và phí thanh toán trong kỳ chọn."
+                  tooltip="Doanh thu cửa hàng thực nhận sau khi trừ chiết khấu cửa hàng, hoa hồng nền tảng và phí thanh toán trong kỳ chọn."
                   value={formatVnd(report.net_revenue_vnd)}
                   chart={
                     dailyPoints.length > 0 ? (
@@ -766,7 +766,7 @@ export function SellerOverviewClient({
 
                 <KpiChartCard
                   title="Tổng GMV"
-                  tooltip="Tổng giá trị hàng hoá phát sinh trong khoảng ngày đã chọn trước khi trừ phí sàn và thanh toán."
+                  tooltip="Tổng giá trị hàng hóa phát sinh trong khoảng ngày đã chọn trước khi trừ phí nền tảng và thanh toán."
                   value={formatVnd(report.gmv_vnd)}
                   chart={
                     dailyPoints.length > 0 ? (
@@ -795,7 +795,7 @@ export function SellerOverviewClient({
 
                 <KpiChartCard
                   title="Số đơn hàng"
-                  tooltip="Tổng số đơn hàng được tạo tại gian hàng trong khoảng ngày đã chọn."
+                  tooltip="Tổng số đơn hàng được tạo tại cửa hàng trong khoảng ngày đã chọn."
                   value={formatInt(report.total_orders)}
                   chart={
                     dailyPoints.length > 0 ? (
@@ -824,7 +824,7 @@ export function SellerOverviewClient({
               <MetricStrip
                 items={[
                   {
-                    label: "Phí sàn & thanh toán",
+                    label: "Phí nền tảng & thanh toán",
                     value: formatVnd(totalFeesVnd),
                     hint: `Hoa hồng ${formatVnd(report.commission_vnd)} · Thanh toán ${formatVnd(report.payment_fee_vnd)}`,
                   },
@@ -884,7 +884,7 @@ export function SellerOverviewClient({
               <Card aria-labelledby="seller-top-products-heading">
                 <CardHeader>
                   <CardTitle id="seller-top-products-heading">
-                    Top sản phẩm bán chạy ({formatInt(report.top_products?.length ?? 0)})
+                    Sản phẩm bán chạy ({formatInt(report.top_products?.length ?? 0)})
                   </CardTitle>
                   <CardAction>
                     <span className="text-xs text-muted-foreground tabular-nums">
@@ -986,7 +986,7 @@ export function SellerOverviewClient({
                         const firstItem = order.items?.[0];
                         const thumb =
                           (firstItem && productImageById.get(firstItem.product_id)) || null;
-                        const recipient = order.shipping_address?.recipient_name || "Người mua";
+                        const recipient = order.shipping_address?.recipient_name || "Khách hàng";
                         const province = order.shipping_address?.province_name || "";
 
                         return (
@@ -1102,7 +1102,7 @@ export function SellerOverviewClient({
                       order.tracking_code,
                       order.shipment_job_status
                     );
-                    const recipient = order.shipping_address?.recipient_name || "Người mua";
+                    const recipient = order.shipping_address?.recipient_name || "Khách hàng";
                     return (
                       <div key={order.id} className="border-b border-border last:border-b-0">
                         <IndexRowCard

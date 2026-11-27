@@ -98,7 +98,7 @@ export function SellerShopOnboarding({
         await api("/api/auth/refresh", { method: "POST" });
         await refreshSession().catch(() => null);
         if (opts.notify) {
-          showToast("Gian hàng đã được duyệt. Đang cập nhật Kênh người bán...");
+          showToast("Cửa hàng đã được duyệt. Đang cập nhật Kênh Người Bán...");
         }
         if (typeof window !== "undefined") {
           window.location.replace("/seller?approved=1");
@@ -280,13 +280,15 @@ export function SellerShopOnboarding({
       }
       showToast(
         resubmitting
-          ? "Đã nộp lại hồ sơ gian hàng. Quản trị viên sẽ xem xét phê duyệt."
-          : "Đã gửi hồ sơ đăng ký gian hàng. Quản trị viên sẽ xem xét phê duyệt."
+          ? "Đã nộp lại hồ sơ cửa hàng. Quản trị viên sẽ xem xét phê duyệt."
+          : "Đã gửi hồ sơ đăng ký cửa hàng. Quản trị viên sẽ xem xét phê duyệt."
       );
       router.refresh();
     } catch (err) {
       setFormError(
-        err instanceof ApiError ? err.message : "Không thể gửi đăng ký gian hàng lúc này."
+        err instanceof ApiError
+          ? err.message
+          : "Không thể gửi đăng ký cửa hàng lúc này. Vui lòng thử lại sau."
       );
     } finally {
       setSubmitting(false);
@@ -315,13 +317,13 @@ export function SellerShopOnboarding({
         refreshedOnceRef.current = false;
         await syncApprovedSessionOnce({ notify: true });
       } else {
-        showToast("Đã cập nhật trạng thái hồ sơ gian hàng.");
+        showToast("Đã cập nhật trạng thái hồ sơ cửa hàng.");
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setShop(null);
       } else {
-        setFormError(getErrorMessage(err, "Không thể kiểm tra trạng thái gian hàng lúc này."));
+        setFormError(getErrorMessage(err, "Không thể kiểm tra trạng thái cửa hàng lúc này."));
       }
     } finally {
       setCheckingStatus(false);
@@ -353,13 +355,11 @@ export function SellerShopOnboarding({
   return (
     <div className="mx-auto max-w-[820px] space-y-6">
       <PageHeader
-        title={
-          isActive ? "Gian hàng đã được duyệt" : shop ? "Hồ sơ gian hàng" : "Đăng ký mở gian hàng"
-        }
+        title={isActive ? "Cửa hàng đã được duyệt" : shop ? "Hồ sơ cửa hàng" : "Mở cửa hàng"}
         subtitle={
           isActive
-            ? "Gian hàng của bạn đã sẵn sàng hoạt động trên NexusMart."
-            : "Hoàn tất thông tin gian hàng và địa chỉ kho lấy hàng để quản trị viên duyệt mở bán."
+            ? "Cửa hàng của bạn đã sẵn sàng hoạt động trên NexusMart."
+            : "Hoàn tất thông tin cửa hàng và địa chỉ kho lấy hàng để quản trị viên duyệt mở bán."
         }
         badges={
           shop && statusMeta ? <StatusBadge tone={shopTone}>{statusMeta.label}</StatusBadge> : null
@@ -398,15 +398,15 @@ export function SellerShopOnboarding({
       />
 
       {shop && statusMeta ? (
-        <section aria-label="Trạng thái phê duyệt gian hàng" className="space-y-4">
+        <section aria-label="Trạng thái phê duyệt cửa hàng" className="space-y-4">
           {isActive ? (
             <Alert role="status" className="border-badge-success-ink/25 bg-badge-success-bg/50">
               <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
-              <AlertTitle>Gian hàng đã được duyệt</AlertTitle>
+              <AlertTitle>Cửa hàng đã được duyệt</AlertTitle>
               <AlertDescription className="space-y-3 text-foreground">
                 <p>
-                  Gian hàng <strong>{shop.name}</strong> đã kích hoạt thành công. Bạn có thể bắt đầu
-                  đăng sản phẩm, thiết lập site bán hàng và xử lý đơn ngay bây giờ.
+                  Cửa hàng <strong>{shop.name}</strong> đã kích hoạt thành công. Bạn có thể bắt đầu
+                  đăng bán sản phẩm, thiết lập website cửa hàng và xử lý đơn ngay bây giờ.
                 </p>
                 <div>
                   {user.role === "seller" && user.shopId ? (
@@ -439,7 +439,7 @@ export function SellerShopOnboarding({
             <Alert variant="destructive">
               <AlertCircle className="size-4" aria-hidden="true" />
               <AlertTitle>
-                Hồ sơ gian hàng chưa được duyệt{reasonText ? `: ${reasonText}` : "."}
+                Hồ sơ cửa hàng chưa được duyệt{reasonText ? `: ${reasonText}` : "."}
               </AlertTitle>
               <AlertDescription>{statusMeta.description}</AlertDescription>
             </Alert>
@@ -453,15 +453,15 @@ export function SellerShopOnboarding({
             <CardContent className="space-y-4">
               {isPlainPending ? (
                 <p className="text-[13px] leading-[18px] text-muted-foreground">
-                  Hồ sơ mở gian hàng đã được ghi nhận và đang chờ quản trị viên xét duyệt. Trang sẽ
-                  tự động cập nhật khi gian hàng được duyệt, hoặc bạn có thể bấm Kiểm tra lại trạng
+                  Hồ sơ mở cửa hàng đã được ghi nhận và đang chờ quản trị viên xét duyệt. Trang sẽ
+                  tự động cập nhật khi cửa hàng được duyệt, hoặc bạn có thể chọn Kiểm tra lại trạng
                   thái.
                 </p>
               ) : null}
               {isActive ? (
                 <p className="text-[13px] leading-[18px] text-muted-foreground">
-                  Gian hàng đã được duyệt và sẵn sàng hoạt động. Nhấn Bắt đầu bán hàng để vào bảng
-                  điều khiển Kênh người bán.
+                  Cửa hàng đã được duyệt và sẵn sàng hoạt động. Chọn Bắt đầu bán hàng để vào bảng
+                  điều khiển Kênh Người Bán.
                 </p>
               ) : null}
 
@@ -511,11 +511,11 @@ export function SellerShopOnboarding({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <div className="space-y-1">
               <h2 className="text-sm font-semibold text-foreground">
-                {isResubmitting ? "Cập nhật và nộp lại hồ sơ" : "Thông tin gian hàng"}
+                {isResubmitting ? "Cập nhật và nộp lại hồ sơ" : "Thông tin cửa hàng"}
               </h2>
               <p className="text-[13px] leading-[18px] text-muted-foreground">
-                Hồ sơ sẽ được quản trị viên duyệt trước khi mở bán. Tên gian hàng và số điện thoại
-                hiển thị trên hoá đơn giao hàng.
+                Hồ sơ sẽ được quản trị viên duyệt trước khi mở bán. Tên cửa hàng và số điện thoại
+                hiển thị trên hóa đơn giao hàng.
               </p>
             </div>
 
@@ -525,15 +525,15 @@ export function SellerShopOnboarding({
                   onSubmit={(e) => void handleRegisterShop(e)}
                   aria-label={
                     isResubmitting
-                      ? "Biểu mẫu cập nhật và nộp lại hồ sơ gian hàng"
-                      : "Biểu mẫu đăng ký mở gian hàng"
+                      ? "Biểu mẫu cập nhật và nộp lại hồ sơ cửa hàng"
+                      : "Biểu mẫu đăng ký mở cửa hàng"
                   }
                   className="space-y-4"
                 >
                   <FieldGroup className="gap-4">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <Field>
-                        <FieldLabel htmlFor="shop-reg-name">Tên gian hàng</FieldLabel>
+                        <FieldLabel htmlFor="shop-reg-name">Tên cửa hàng</FieldLabel>
                         <Input
                           id="shop-reg-name"
                           type="text"
@@ -561,7 +561,7 @@ export function SellerShopOnboarding({
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <Field>
                         <FieldLabel htmlFor="shop-reg-slug">
-                          Đường dẫn gian hàng (tùy chọn)
+                          Đường dẫn cửa hàng (tùy chọn)
                         </FieldLabel>
                         <Input
                           id="shop-reg-slug"
@@ -579,7 +579,7 @@ export function SellerShopOnboarding({
                           type="text"
                           value={businessLicenseDoc}
                           onChange={(e) => setBusinessLicenseDoc(e.target.value)}
-                          placeholder="Mã số ĐKKD hoặc liên kết chứng từ"
+                          placeholder="Mã số đăng ký kinh doanh hoặc liên kết chứng từ"
                           maxLength={500}
                           required
                         />
@@ -622,7 +622,7 @@ export function SellerShopOnboarding({
                     </Field>
 
                     <Field>
-                      <FieldLabel htmlFor="shop-reg-desc">Mô tả gian hàng (tùy chọn)</FieldLabel>
+                      <FieldLabel htmlFor="shop-reg-desc">Mô tả cửa hàng (tùy chọn)</FieldLabel>
                       <Textarea
                         id="shop-reg-desc"
                         rows={3}
@@ -643,8 +643,8 @@ export function SellerShopOnboarding({
                         {submitting
                           ? "Đang gửi hồ sơ..."
                           : isResubmitting
-                            ? "Nộp lại hồ sơ gian hàng"
-                            : "Gửi đăng ký mở gian hàng"}
+                            ? "Nộp lại hồ sơ cửa hàng"
+                            : "Gửi đăng ký mở cửa hàng"}
                       </span>
                     </Button>
                   </div>
@@ -662,8 +662,8 @@ export function SellerShopOnboarding({
                     Thêm địa chỉ kho lấy hàng
                   </h2>
                   <p className="text-[13px] leading-[18px] text-muted-foreground">
-                    Dùng để hãng vận chuyển đến lấy kiện và tính cước giao hàng chính xác theo 2 cấp
-                    hành chính.
+                    Dùng để đơn vị vận chuyển đến lấy kiện và tính cước giao hàng chính xác theo 2
+                    cấp hành chính.
                   </p>
                 </div>
 
@@ -706,7 +706,7 @@ export function SellerShopOnboarding({
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                           <Field>
-                            <FieldLabel htmlFor="addr-prov">Tỉnh / Thành phố</FieldLabel>
+                            <FieldLabel htmlFor="addr-prov">Tỉnh / thành phố</FieldLabel>
                             <Select
                               value={addrProvinceCode || undefined}
                               onValueChange={(val) => {
@@ -727,7 +727,7 @@ export function SellerShopOnboarding({
                             </Select>
                           </Field>
                           <Field>
-                            <FieldLabel htmlFor="addr-ward">Phường / Xã</FieldLabel>
+                            <FieldLabel htmlFor="addr-ward">Phường / xã</FieldLabel>
                             <Select
                               value={addrWardCode || undefined}
                               onValueChange={setAddrWardCode}

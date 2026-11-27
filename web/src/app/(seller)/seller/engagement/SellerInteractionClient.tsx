@@ -154,12 +154,12 @@ function SellerInteractionContent({
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Tương tác"
+        title="Thông báo & đánh giá"
         secondaryActions={
           <>
             <Button variant="secondary" size="sm" asChild>
               <Link href="/seller/returns">
-                <span>Trả hàng &amp; hoàn tiền</span>
+                <span>Trả hàng/Hoàn tiền</span>
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </Link>
             </Button>
@@ -196,7 +196,7 @@ function SellerInteractionContent({
       />
 
       {uiState === "loading" ? (
-        <Card role="status" aria-label="Đang tải dữ liệu tương tác...">
+        <Card role="status" aria-label="Đang tải thông báo và đánh giá...">
           <CardContent className="space-y-3 py-5">
             {Array.from({ length: 5 }).map((_, idx) => (
               <Skeleton key={idx} className="h-12 w-full" />
@@ -207,8 +207,8 @@ function SellerInteractionContent({
 
       {uiState === "error" ? (
         <ErrorState
-          title="Không thể tải dữ liệu tương tác"
-          description="Hệ thống tương tác tạm thời chưa phản hồi. Vui lòng thử lại."
+          title="Không thể tải thông báo và đánh giá"
+          description="Hệ thống thông báo và đánh giá tạm thời chưa phản hồi. Vui lòng thử lại."
           onRetry={() => router.refresh()}
         />
       ) : null}
@@ -216,7 +216,7 @@ function SellerInteractionContent({
       {uiState === "empty" ? (
         <EmptyState
           icon={Bell}
-          title="Chưa có mục tương tác cần xử lý"
+          title="Chưa có thông báo hoặc đánh giá mới"
           description="Thông báo mới và tóm tắt đánh giá sản phẩm sẽ hiển thị tại đây."
           action={
             <Button size="sm" asChild>
@@ -228,7 +228,7 @@ function SellerInteractionContent({
 
       {!uiState ? (
         <Tabs value={tab} onValueChange={(v) => setTab(v as InteractionTab)} className="space-y-4">
-          <TabsList aria-label="Phân mục tương tác" className="bg-card p-1 shadow-card">
+          <TabsList aria-label="Phân mục thông báo và đánh giá" className="bg-card p-1 shadow-card">
             <TabsTrigger value="reviews" className="gap-1.5">
               <span>Đánh giá</span>
               <span className="text-xs text-muted-foreground tabular-nums">
@@ -278,7 +278,7 @@ function SellerInteractionContent({
                 ) : filteredProducts.length === 0 ? (
                   <p className="py-10 text-center text-sm text-muted-foreground">
                     {products.length === 0
-                      ? "Gian hàng chưa có sản phẩm nào."
+                      ? "Cửa hàng chưa có sản phẩm nào."
                       : "Không tìm thấy sản phẩm khớp từ khóa."}
                   </p>
                 ) : (

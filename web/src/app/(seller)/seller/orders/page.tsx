@@ -21,7 +21,7 @@ export default async function SellerOrdersPage() {
           initialTotal={0}
           initialStatusCounts={[]}
           productImages={{}}
-          loadError="Tài khoản người bán chưa có gian hàng hoạt động."
+          loadError="Tài khoản người bán chưa có cửa hàng hoạt động."
         />
       </SellerSuspense>
     );

@@ -392,7 +392,7 @@ export function PromotionsDiscountProgramsTab({
 
   if (loading && programs.length === 0) {
     return (
-      <Card role="status" aria-label="Đang tải chương trình giảm giá gian hàng...">
+      <Card role="status" aria-label="Đang tải chương trình giảm giá cửa hàng...">
         <CardContent className="space-y-3 py-6">
           <Skeleton className="h-5 w-48" />
           {Array.from({ length: 4 }).map((_, idx) => (
@@ -415,7 +415,7 @@ export function PromotionsDiscountProgramsTab({
 
   return (
     <div className="space-y-4">
-      <section aria-label="Tổng hợp chương trình giảm giá shop">
+      <section aria-label="Tổng hợp chương trình giảm giá cửa hàng">
         <MetricStrip
           items={[
             { label: "Đang chạy", value: formatInt(activeCount) },
@@ -464,11 +464,11 @@ export function PromotionsDiscountProgramsTab({
               <EmptyState
                 icon={Percent}
                 title="Chưa có chương trình giảm giá nào ở trạng thái đã chọn"
-                description="Tạo chương trình giảm giá theo SKU để áp giá ưu đãi trực tiếp trên site gian hàng."
+                description="Tạo chương trình giảm giá theo SKU để áp giá ưu đãi trực tiếp trên website cửa hàng."
                 action={
                   <Button size="sm" onClick={onOpenForm}>
                     <Plus className="size-4" aria-hidden="true" />
-                    <span>Tạo giảm giá shop</span>
+                    <span>Tạo chương trình giảm giá</span>
                   </Button>
                 }
                 className="shadow-none"
@@ -677,13 +677,13 @@ export function PromotionsDiscountProgramsTab({
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
           <form
             onSubmit={(e) => void handleSubmit(e)}
-            aria-label="Biểu mẫu chương trình giảm giá shop"
+            aria-label="Biểu mẫu chương trình giảm giá cửa hàng"
             noValidate
             className="flex min-h-full flex-col"
           >
             <SheetHeader>
               <SheetTitle>
-                {editingId ? "Chỉnh sửa chương trình giảm giá" : "Tạo chương trình giảm giá shop"}
+                {editingId ? "Chỉnh sửa chương trình giảm giá" : "Tạo chương trình giảm giá"}
               </SheetTitle>
               <SheetDescription>
                 Mỗi SKU chỉ thuộc 1 chương trình đang chạy tại một thời điểm.
@@ -884,7 +884,7 @@ export function PromotionsDiscountProgramsTab({
 
                               <Field>
                                 <FieldLabel htmlFor={`dp-limit-${idx}`}>
-                                  Giới hạn / khách (0 = không giới hạn)
+                                  Giới hạn mỗi khách hàng (0 = không giới hạn)
                                 </FieldLabel>
                                 <Input
                                   id={`dp-limit-${idx}`}

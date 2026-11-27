@@ -350,7 +350,7 @@ export function SellerFinanceClient({
         showToast("Đã xác thực OTP thành công. Tài khoản ngân hàng sẵn sàng nhận giải ngân.");
       } else if (updated?.status === "PENDING_ADMIN_REVIEW") {
         showToast(
-          "Đã xác thực OTP. Tên chủ tài khoản khác tên chủ shop lúc được duyệt nên hồ sơ chờ quản trị duyệt."
+          "Đã xác thực OTP. Tên chủ tài khoản khác tên chủ cửa hàng lúc được duyệt nên hồ sơ đang chờ quản trị viên duyệt."
         );
       } else {
         showToast("Đã xác thực mã OTP tài khoản ngân hàng.");
@@ -572,7 +572,7 @@ export function SellerFinanceClient({
             </Alert>
           )}
 
-          <section aria-label="Tổng hợp số dư gian hàng">
+          <section aria-label="Tổng hợp số dư cửa hàng">
             <MetricStrip
               items={[
                 {
@@ -619,7 +619,7 @@ export function SellerFinanceClient({
               className="h-auto w-full justify-start border-b border-border bg-transparent pb-2"
             >
               <TabsTrigger value="ledger" className="min-h-10 gap-1.5 md:min-h-8">
-                <span>Sổ cái &amp; Đối soát</span>
+                <span>Sổ cái &amp; đối soát</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {formatInt(ledgerTotal)}
                 </span>
@@ -644,7 +644,7 @@ export function SellerFinanceClient({
                       Lịch sử rút tiền ({formatInt(payoutsTotal)})
                     </h2>
                     <p className="text-[13px] text-muted-foreground">
-                      Theo dõi trạng thái các lệnh rút tiền về tài khoản ngân hàng của gian hàng.
+                      Theo dõi trạng thái các lệnh rút tiền về tài khoản ngân hàng của cửa hàng.
                     </p>
                   </div>
                   <Button type="button" variant="outline" size="sm" onClick={openWithdrawDialog}>
@@ -730,7 +730,7 @@ export function SellerFinanceClient({
                               <TableHead className="text-right">Số tiền</TableHead>
                               <TableHead>Tài khoản nhận</TableHead>
                               <TableHead>Trạng thái</TableHead>
-                              <TableHead>Lý do từ chối / Ghi chú</TableHead>
+                              <TableHead>Lý do từ chối / ghi chú</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -835,7 +835,7 @@ export function SellerFinanceClient({
                     Sổ cái giao dịch ({formatInt(ledgerTotal)})
                   </h2>
                   <p className="text-[13px] text-muted-foreground">
-                    Bút toán trên tài khoản tạm giữ (pending) và khả dụng (available).
+                    Bút toán trên tài khoản tạm giữ và khả dụng.
                   </p>
                 </div>
 
@@ -1232,8 +1232,8 @@ export function SellerFinanceClient({
                             </strong>{" "}
                             ·{" "}
                             {bankAccount.holder_name_matched
-                              ? "Khớp tên chủ shop"
-                              : "Khác tên chủ shop lúc được duyệt (chờ quản trị duyệt sau OTP)"}
+                              ? "Khớp tên chủ cửa hàng"
+                              : "Khác tên chủ cửa hàng lúc được duyệt (chờ quản trị viên duyệt sau OTP)"}
                           </div>
 
                           {bankAccount.verified_at && (
@@ -1333,7 +1333,7 @@ export function SellerFinanceClient({
                           {bankAccount ? "Cập nhật tài khoản ngân hàng" : "Liên kết tài khoản mới"}
                         </h3>
                         <p className="text-[13px] leading-[18px] text-muted-foreground">
-                          Sau khi lưu, hệ thống gửi mã OTP 6 chữ số tới email đăng nhập của chủ gian
+                          Sau khi lưu, hệ thống gửi mã OTP 6 chữ số tới email đăng nhập của chủ cửa
                           hàng để xác nhận.
                         </p>
                       </div>
@@ -1499,7 +1499,7 @@ export function SellerFinanceClient({
                             asChild
                             onClick={() => setWithdrawOpen(false)}
                           >
-                            <Link href="/seller/profile">Xem hồ sơ gian hàng</Link>
+                            <Link href="/seller/profile">Xem hồ sơ cửa hàng</Link>
                           </Button>
                         </div>
                       </AlertDescription>
@@ -1523,7 +1523,7 @@ export function SellerFinanceClient({
                       <AlertTriangle className="size-4" aria-hidden="true" />
                       <AlertTitle>Đang có yêu cầu rút tiền chờ duyệt</AlertTitle>
                       <AlertDescription>
-                        Mỗi gian hàng chỉ tạo tối đa một yêu cầu rút tiền đang chờ duyệt. Vui lòng
+                        Mỗi cửa hàng chỉ tạo tối đa một yêu cầu rút tiền đang chờ duyệt. Vui lòng
                         chờ quản trị viên xử lý xong lệnh hiện tại.
                       </AlertDescription>
                     </Alert>

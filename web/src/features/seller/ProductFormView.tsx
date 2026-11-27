@@ -302,7 +302,7 @@ export function ProductFormView({
 
   const activeImageLabel = useMemo(() => {
     if (images.length === 0) return "Tải tối đa 9 ảnh (JPEG, PNG, WebP ≤ 5 MB)";
-    return `${formatInt(images.length)}/${MEDIA_MAX_PRODUCT_IMAGES} ảnh · Ảnh đầu tiên là ảnh chính hiển thị trên gian hàng`;
+    return `${formatInt(images.length)}/${MEDIA_MAX_PRODUCT_IMAGES} ảnh · Ảnh đầu tiên là ảnh chính hiển thị trên cửa hàng`;
   }, [images]);
 
   const previewOptionSummary = useMemo(() => {
@@ -378,8 +378,8 @@ export function ProductFormView({
         <PageHeader title="Không tìm thấy sản phẩm" backHref="/seller/products" />
         <EmptyState
           icon={Package}
-          title="Mã sản phẩm không tồn tại trong gian hàng"
-          description="Sản phẩm có thể đã bị gỡ hoặc không thuộc gian hàng của bạn."
+          title="Mã sản phẩm không tồn tại trong cửa hàng"
+          description="Sản phẩm có thể đã bị gỡ hoặc không thuộc cửa hàng của bạn."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/products">Về danh sách sản phẩm</Link>
@@ -611,7 +611,7 @@ export function ProductFormView({
       const draft = normalizeDescribeProduct(raw);
       if (!draft.description && draft.highlights.length === 0) {
         setAiError(
-          "AI chưa trả về nội dung mô tả phù hợp. Bạn thử bổ sung tên sản phẩm chi tiết hơn."
+          "AI chưa tạo được mô tả phù hợp. Vui lòng bổ sung tên sản phẩm chi tiết hơn và thử lại."
         );
         return;
       }
@@ -626,7 +626,7 @@ export function ProductFormView({
         setAiError(
           getErrorMessage(
             err,
-            "Trợ lý viết mô tả sản phẩm đang tạm gián đoạn. Bạn vui lòng thử lại sau."
+            "Trợ lý viết mô tả sản phẩm đang tạm gián đoạn. Vui lòng thử lại sau."
           )
         );
       }
@@ -694,7 +694,7 @@ export function ProductFormView({
     } else {
       const chosenCat = categories.find((c) => c.id === categoryId);
       if (chosenCat?.is_prohibited) {
-        pushErr("categoryId", "Danh mục này thuộc danh mục cấm kinh doanh trên sàn.");
+        pushErr("categoryId", "Danh mục này thuộc danh mục cấm kinh doanh trên nền tảng.");
       }
     }
     if (normalizedRows.length === 0) {
@@ -896,7 +896,7 @@ export function ProductFormView({
                 <strong className="text-foreground">
                   {currentProduct.flagged_keywords.join(", ")}
                 </strong>
-                . Bạn nên rà soát lại tên và mô tả sản phẩm.
+                . Vui lòng rà soát lại tên và mô tả sản phẩm.
               </p>
             </AlertDescription>
           </Alert>
@@ -917,7 +917,7 @@ export function ProductFormView({
               <CardHeader>
                 <CardTitle id="prod-info-heading">Thông tin</CardTitle>
                 <CardDescription>
-                  Tên hiển thị và mô tả chi tiết sản phẩm trên site gian hàng.
+                  Tên hiển thị và mô tả chi tiết sản phẩm trên website cửa hàng.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -1110,7 +1110,7 @@ export function ProductFormView({
                         Thư viện ảnh mẫu (tùy chọn phụ)
                       </span>
                       <span className="text-[11px] text-muted-foreground">
-                        Bấm để thêm hoặc bỏ khỏi danh sách ảnh
+                        Chọn để thêm hoặc bỏ khỏi danh sách ảnh
                       </span>
                     </div>
                     <div
@@ -1850,7 +1850,7 @@ export function ProductFormView({
                     </StatusBadge>
                     <p className="text-xs text-muted-foreground">
                       Sản phẩm mới sau khi đăng bán sẽ vào danh sách Chờ duyệt trước khi hiển thị
-                      trên site gian hàng.
+                      trên website cửa hàng.
                     </p>
                   </div>
                 )}
@@ -1963,7 +1963,7 @@ export function ProductFormView({
                   <div className="space-y-2 p-3">
                     <div className="text-xs text-muted-foreground">{activeCategoryName}</div>
                     <h2 className="line-clamp-2 text-sm font-semibold text-foreground">
-                      {name.trim() || "Tên sản phẩm hiển thị tại gian hàng"}
+                      {name.trim() || "Tên sản phẩm hiển thị tại cửa hàng"}
                     </h2>
                     <div className="text-sm font-semibold text-foreground tabular-nums">
                       {priceRangeLabel}
@@ -1996,7 +1996,7 @@ export function ProductFormView({
                     )}
 
                     <div className="border-t border-border pt-2 text-xs text-muted-foreground">
-                      {shop?.name ?? "Gian hàng NexusMart"}
+                      {shop?.name ?? "Cửa hàng NexusMart"}
                     </div>
                   </div>
                 </article>
@@ -2038,7 +2038,7 @@ export function ProductFormView({
           <AlertDialogHeader>
             <AlertDialogTitle>Xóa sản phẩm &ldquo;{currentProduct?.name}&rdquo;?</AlertDialogTitle>
             <AlertDialogDescription>
-              Sản phẩm sẽ bị gỡ khỏi gian hàng và không thể khôi phục sau khi xóa.
+              Sản phẩm sẽ bị gỡ khỏi cửa hàng và không thể khôi phục sau khi xóa.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

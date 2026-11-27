@@ -167,7 +167,7 @@ export function SellerOrderQuickDrawer({
                   <div className="flex items-baseline justify-between gap-3">
                     <dt className="shrink-0 text-muted-foreground">Người nhận</dt>
                     <dd className="text-right font-medium text-foreground">
-                      {order.shipping_address?.recipient_name || "Người mua"}
+                      {order.shipping_address?.recipient_name || "Khách hàng"}
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-3">

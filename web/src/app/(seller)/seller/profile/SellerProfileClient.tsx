@@ -61,11 +61,11 @@ interface ShippingSnapshot {
 const AUTO_REPLY_PRESETS = [
   {
     label: "Mẫu giờ làm việc",
-    text: "Cảm ơn bạn đã nhắn tin cho gian hàng. Hiện shop đang ngoài giờ hỗ trợ (8:00 - 21:00) và sẽ phản hồi ngay khi mở ca làm việc tiếp theo.",
+    text: "Cảm ơn bạn đã nhắn tin cho cửa hàng. Hiện cửa hàng đang ngoài giờ hỗ trợ (8:00 - 21:00) và sẽ phản hồi ngay khi mở ca làm việc tiếp theo.",
   },
   {
     label: "Mẫu phản hồi nhanh",
-    text: "Chào bạn, gian hàng đã nhận được tin nhắn. Nếu bạn cần tư vấn size hoặc kiểm tra đơn hàng, vui lòng để lại chiều cao, cân nặng hoặc mã đơn để shop hỗ trợ nhanh hơn.",
+    text: "Chào bạn, cửa hàng đã nhận được tin nhắn. Nếu bạn cần tư vấn kích cỡ hoặc kiểm tra đơn hàng, vui lòng để lại chiều cao, cân nặng hoặc mã đơn để cửa hàng hỗ trợ nhanh hơn.",
   },
 ];
 
@@ -293,7 +293,7 @@ function SellerProfileContent({
   const submitShippingSettings = async () => {
     if (shipSettingsSaving) return;
     if (enabledCarriers.length === 0) {
-      setShipSettingsError("Gian hàng cần bật ít nhất một hãng vận chuyển.");
+      setShipSettingsError("Cửa hàng cần bật ít nhất một đơn vị vận chuyển.");
       return;
     }
     const weight = Math.trunc(Number(defaultWeightStr) || 0);
@@ -350,7 +350,7 @@ function SellerProfileContent({
           freeShipMaxStr: String(freeshipParsed.maxVnd),
         });
       }
-      showToast("Đã lưu cài đặt vận chuyển và Freeship gian hàng.");
+      showToast("Đã lưu cài đặt vận chuyển và miễn phí vận chuyển của cửa hàng.");
     } catch (err) {
       setShipSettingsError(getErrorMessage(err, "Không thể lưu cài đặt vận chuyển lúc này."));
     } finally {
@@ -363,7 +363,7 @@ function SellerProfileContent({
     await submitShippingSettings();
   };
 
-  const shopDisplayName = shop?.name || "Gian hàng";
+  const shopDisplayName = shop?.name || "Cửa hàng";
   const shopStatusMeta = shop ? getShopStatusLabel(shop.status) : null;
   const siteMeta = siteStateLabel(site.state);
   const safeLicenseUrl = sanitizeSafeUrl(shop?.business_license_doc);
@@ -395,7 +395,7 @@ function SellerProfileContent({
         setFullName(res.user.fullName);
         setPhone(res.user.phone);
       }
-      showToast("Đã cập nhật thông tin liên hệ chủ gian hàng.");
+      showToast("Đã cập nhật thông tin liên hệ chủ cửa hàng.");
       router.refresh();
     } catch (err) {
       setProfileError(
@@ -439,12 +439,12 @@ function SellerProfileContent({
       setAutoReplyMessage(nextMsg);
       setAutoReplyUpdatedAt(normalized.updated_at);
       setAutoReplyUnavailable(false);
-      showToast("Đã lưu cấu hình trả lời tự động chat.");
+      showToast("Đã lưu cấu hình trả lời tự động.");
     } catch (err) {
       const msg =
         err instanceof ApiError
           ? err.message
-          : "Không thể lưu cấu hình trả lời tự động. Dịch vụ chat có thể chưa sẵn sàng.";
+          : "Không thể lưu cấu hình trả lời tự động. Dịch vụ tin nhắn tạm thời chưa sẵn sàng. Vui lòng thử lại sau.";
       setAutoReplyError(msg);
       showToast(msg);
     } finally {
@@ -523,12 +523,12 @@ function SellerProfileContent({
       />
 
       <PageHeader
-        title="Hồ sơ"
-        subtitle="Quản lý thông tin gian hàng, cấu hình vận chuyển, kho lấy hàng và trả lời tự động."
+        title="Hồ sơ cửa hàng"
+        subtitle="Quản lý thông tin cửa hàng, cài đặt vận chuyển, kho lấy hàng và trả lời tự động."
         primaryAction={
           <Button variant="outline" size="sm" asChild>
             <Link href="/seller/site">
-              <span>Site bán hàng</span>
+              <span>Thiết kế website</span>
               <ArrowUpRight className="size-4" aria-hidden="true" />
             </Link>
           </Button>
@@ -536,7 +536,7 @@ function SellerProfileContent({
       />
 
       {uiState === "loading" && (
-        <Card role="status" aria-label="Đang tải hồ sơ gian hàng...">
+        <Card role="status" aria-label="Đang tải hồ sơ cửa hàng...">
           <CardContent className="space-y-4 py-6">
             <Skeleton className="h-5 w-44" />
             <Skeleton className="h-10 w-full" />
@@ -548,8 +548,10 @@ function SellerProfileContent({
 
       {uiState === "error" && (
         <ErrorState
-          title="Không thể tải hồ sơ gian hàng"
-          description={shopError ?? "Hệ thống gian hàng tạm thời chưa phản hồi."}
+          title="Không thể tải hồ sơ cửa hàng"
+          description={
+            shopError ?? "Hệ thống cửa hàng tạm thời chưa phản hồi. Vui lòng thử lại sau."
+          }
           onRetry={() => router.refresh()}
         />
       )}
@@ -557,11 +559,11 @@ function SellerProfileContent({
       {uiState === "empty" && (
         <EmptyState
           icon={Store}
-          title="Chưa có dữ liệu hồ sơ gian hàng"
-          description="Hoàn thiện thông tin gian hàng và kho lấy hàng để bắt đầu vận hành."
+          title="Chưa có dữ liệu hồ sơ cửa hàng"
+          description="Hoàn thiện thông tin cửa hàng và kho lấy hàng để bắt đầu vận hành."
           action={
             <Button size="sm" asChild>
-              <Link href="/seller/site">Mở cấu hình site</Link>
+              <Link href="/seller/site">Thiết kế website</Link>
             </Button>
           }
         />
@@ -571,14 +573,14 @@ function SellerProfileContent({
         <Tabs value={tab} onValueChange={(v) => setTab(v as ProfileTab)} className="space-y-6">
           <div className="-mx-1 overflow-x-auto px-1">
             <TabsList
-              aria-label="Phân mục hồ sơ gian hàng"
+              aria-label="Phân mục hồ sơ cửa hàng"
               className="h-auto w-max min-w-full justify-start border-b border-border bg-transparent pb-2"
             >
               <TabsTrigger value="shop" className="min-h-10 md:min-h-8">
-                Gian hàng
+                Cửa hàng
               </TabsTrigger>
               <TabsTrigger value="shipping" className="min-h-10 md:min-h-8">
-                Vận chuyển &amp; Freeship
+                Vận chuyển &amp; miễn phí vận chuyển
               </TabsTrigger>
               <TabsTrigger value="warehouse" className="min-h-10 gap-1.5 md:min-h-8">
                 <span>Kho lấy hàng</span>
@@ -600,7 +602,7 @@ function SellerProfileContent({
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 id="shop-info-heading" className="text-sm font-semibold text-foreground">
-                    Hồ sơ gian hàng
+                    Hồ sơ cửa hàng
                   </h2>
                   {shopStatusMeta && (
                     <StatusBadge tone={shopStatusTone(shop?.status)}>
@@ -609,7 +611,7 @@ function SellerProfileContent({
                   )}
                 </div>
                 <p className="text-[13px] leading-[18px] text-muted-foreground">
-                  Thông tin định danh, chứng từ kinh doanh và kho mặc định của gian hàng.
+                  Thông tin định danh, chứng từ kinh doanh và kho mặc định của cửa hàng.
                 </p>
               </div>
 
@@ -617,7 +619,7 @@ function SellerProfileContent({
                 {shopError && !shop ? (
                   <CardContent className="pt-4">
                     <ErrorState
-                      title="Không thể tải thông tin gian hàng"
+                      title="Không thể tải thông tin cửa hàng"
                       description={shopError}
                       onRetry={() => router.refresh()}
                       className="shadow-none"
@@ -625,7 +627,7 @@ function SellerProfileContent({
                   </CardContent>
                 ) : !shop ? (
                   <CardContent className="py-6 text-[13px] text-muted-foreground">
-                    Tài khoản hiện chưa gắn hồ sơ gian hàng trên hệ thống.
+                    Tài khoản hiện chưa gắn hồ sơ cửa hàng trên hệ thống.
                   </CardContent>
                 ) : (
                   <>
@@ -640,7 +642,7 @@ function SellerProfileContent({
 
                       <dl className="divide-y divide-border text-sm">
                         <div className="flex flex-col gap-1 py-2.5 first:pt-0 sm:flex-row sm:justify-between sm:gap-4">
-                          <dt className="text-[13px] text-muted-foreground">Tên gian hàng</dt>
+                          <dt className="text-[13px] text-muted-foreground">Tên cửa hàng</dt>
                           <dd className="font-medium text-foreground sm:text-right">{shop.name}</dd>
                         </div>
                         <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:justify-between sm:gap-4">
@@ -698,10 +700,10 @@ function SellerProfileContent({
                     </CardContent>
                     <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[13px]">
                       <span className="text-muted-foreground">
-                        Chỉnh giao diện &amp; chính sách trên site riêng
+                        Chỉnh sửa giao diện và chính sách trên website cửa hàng
                       </span>
                       <Link href="/seller/site" className="font-medium text-brand hover:underline">
-                        Mở Site Studio
+                        Thiết kế website
                       </Link>
                     </CardFooter>
                   </>
@@ -718,14 +720,14 @@ function SellerProfileContent({
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 id="owner-contact-heading" className="text-sm font-semibold text-foreground">
-                    Chủ gian hàng
+                    Chủ cửa hàng
                   </h2>
                   <StatusBadge tone={owner.phoneVerified ? "success" : "neutral"}>
                     {owner.phoneVerified ? "Đã xác thực SĐT" : "Chưa xác thực SĐT"}
                   </StatusBadge>
                 </div>
                 <p className="text-[13px] leading-[18px] text-muted-foreground">
-                  Thông tin liên hệ của người phụ trách tài khoản quản trị gian hàng.
+                  Thông tin liên hệ của người phụ trách quản lý cửa hàng.
                 </p>
               </div>
 
@@ -755,7 +757,7 @@ function SellerProfileContent({
                             setFullName(e.target.value);
                             if (profileError) setProfileError("");
                           }}
-                          placeholder="Nhập họ tên chủ gian hàng"
+                          placeholder="Nhập họ tên chủ cửa hàng"
                           maxLength={120}
                           aria-invalid={Boolean(profileError)}
                         />
@@ -810,7 +812,7 @@ function SellerProfileContent({
                         id="shipping-settings-heading"
                         className="text-sm font-semibold text-foreground"
                       >
-                        Cài đặt vận chuyển &amp; Freeship shop
+                        Cài đặt vận chuyển &amp; miễn phí vận chuyển
                       </h2>
                       <p className="text-[13px] leading-[18px] text-muted-foreground">
                         {shipSettingsUpdatedAt
@@ -831,7 +833,7 @@ function SellerProfileContent({
 
                     <Card>
                       <CardHeader>
-                        <CardTitle>Hãng vận chuyển cho phép (bật ít nhất 1 hãng)</CardTitle>
+                        <CardTitle>Đơn vị vận chuyển cho phép (bật ít nhất 1 đơn vị)</CardTitle>
                       </CardHeader>
                       <CardContent className="divide-y divide-border pt-0">
                         {carrierChoices.map((car) => {
@@ -846,13 +848,14 @@ function SellerProfileContent({
                                   {car.label}
                                 </div>
                                 <div className="text-xs text-muted-foreground">
-                                  Mã hãng: {car.code} · Báo giá khi cả sàn và shop đều bật
+                                  Mã đơn vị: {car.code} · Tính cước khi cả nền tảng và cửa hàng đều
+                                  bật
                                 </div>
                               </div>
                               <Switch
                                 checked={checked}
                                 onCheckedChange={(val) => toggleCarrierCode(car.code, val)}
-                                aria-label={`Bật hoặc tắt hãng ${car.label}`}
+                                aria-label={`Bật hoặc tắt đơn vị vận chuyển ${car.label}`}
                                 disabled={shipSettingsSaving}
                               />
                             </div>
@@ -954,10 +957,10 @@ function SellerProfileContent({
 
                   <section className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                     <div className="space-y-1">
-                      <h3 className="text-sm font-semibold text-foreground">Freeship gian hàng</h3>
+                      <h3 className="text-sm font-semibold text-foreground">Miễn phí vận chuyển</h3>
                       <p className="text-[13px] leading-[18px] text-muted-foreground">
-                        Tự động trừ phí ship cho đơn đạt ngưỡng và tính vào chi phí khuyến mãi của
-                        gian hàng.
+                        Tự động trừ phí vận chuyển cho đơn đạt ngưỡng và tính vào chi phí khuyến mãi
+                        của cửa hàng.
                       </p>
                     </div>
 
@@ -966,7 +969,7 @@ function SellerProfileContent({
                         <div className="flex min-h-11 items-center justify-between gap-4">
                           <div className="min-w-0">
                             <div className="text-sm font-medium text-foreground">
-                              Hỗ trợ miễn phí vận chuyển (Freeship shop)
+                              Hỗ trợ miễn phí vận chuyển của cửa hàng
                             </div>
                             <div className="text-xs text-muted-foreground">
                               Áp dụng tự động tại bước thanh toán khi đơn đạt điều kiện.
@@ -988,7 +991,7 @@ function SellerProfileContent({
                                 }
                               }
                             }}
-                            aria-label="Bật hoặc tắt Freeship gian hàng"
+                            aria-label="Bật hoặc tắt miễn phí vận chuyển của cửa hàng"
                             disabled={shipSettingsSaving}
                           />
                         </div>
@@ -997,7 +1000,7 @@ function SellerProfileContent({
                           <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-2">
                             <Field>
                               <FieldLabel htmlFor="ship-fs-min">
-                                Đơn tối thiểu áp dụng Freeship (VND)
+                                Đơn tối thiểu áp dụng miễn phí vận chuyển (VND)
                               </FieldLabel>
                               <Input
                                 id="ship-fs-min"
@@ -1019,7 +1022,7 @@ function SellerProfileContent({
 
                             <Field>
                               <FieldLabel htmlFor="ship-fs-max">
-                                Hỗ trợ phí ship tối đa / đơn (VND)
+                                Hỗ trợ phí vận chuyển tối đa / đơn (VND)
                               </FieldLabel>
                               <Input
                                 id="ship-fs-max"
@@ -1033,7 +1036,7 @@ function SellerProfileContent({
                                 className="tabular-nums"
                               />
                               <FieldDescription className="text-xs">
-                                Bắt buộc lớn hơn 0₫ khi bật Freeship gian hàng.
+                                Bắt buộc lớn hơn 0₫ khi bật miễn phí vận chuyển của cửa hàng.
                               </FieldDescription>
                             </Field>
                           </div>
@@ -1135,12 +1138,12 @@ function SellerProfileContent({
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 id="site-policy-heading" className="text-sm font-semibold text-foreground">
-                    Site bán hàng
+                    Website cửa hàng
                   </h2>
                   <StatusBadge tone={siteMeta.tone}>{siteMeta.label}</StatusBadge>
                 </div>
                 <p className="text-[13px] leading-[18px] text-muted-foreground">
-                  Tên miền phụ, trạng thái xuất bản và đường dẫn trực tiếp tới gian hàng.
+                  Tên miền phụ, trạng thái xuất bản và đường dẫn trực tiếp tới website cửa hàng.
                 </p>
               </div>
 
@@ -1168,7 +1171,7 @@ function SellerProfileContent({
                 <CardFooter className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
                   <Button size="sm" asChild>
                     <Link href="/seller/site">
-                      <span>Mở Site Studio</span>
+                      <span>Thiết kế website</span>
                       <ArrowUpRight className="size-4" aria-hidden="true" />
                     </Link>
                   </Button>
@@ -1179,7 +1182,7 @@ function SellerProfileContent({
                       rel="noopener noreferrer"
                       className="text-[13px] font-medium text-brand hover:underline"
                     >
-                      Xem site đang chạy
+                      Xem website
                     </a>
                   )}
                 </CardFooter>
@@ -1197,7 +1200,7 @@ function SellerProfileContent({
                   Trả lời tự động khi ngoại tuyến
                 </h2>
                 <p className="text-[13px] leading-[18px] text-muted-foreground">
-                  Gửi lời chào ngay khi khách mở hội thoại ngoài giờ trực.
+                  Gửi lời chào ngay khi khách hàng mở hội thoại ngoài giờ trực.
                 </p>
                 <Button
                   type="button"
@@ -1218,8 +1221,8 @@ function SellerProfileContent({
                       <Alert>
                         <Info className="size-4" aria-hidden="true" />
                         <AlertDescription>
-                          Dịch vụ chat hiện chưa phản hồi. Bạn vẫn có thể soạn sẵn lời chào và thử
-                          lưu lại sau.
+                          Dịch vụ tin nhắn hiện chưa phản hồi. Bạn vẫn có thể soạn sẵn lời chào và
+                          thử lưu lại sau.
                         </AlertDescription>
                       </Alert>
                     )}
@@ -1230,7 +1233,7 @@ function SellerProfileContent({
                           Bật trả lời tự động
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          Gửi lời chào ngay khi khách mở hội thoại ngoài giờ trực.
+                          Gửi lời chào ngay khi khách hàng mở hội thoại ngoài giờ trực.
                         </div>
                       </div>
                       <Switch
@@ -1306,14 +1309,14 @@ function SellerProfileContent({
                     id="autoreply-preview-heading"
                     className="text-sm font-semibold text-foreground"
                   >
-                    Xem trước hộp chat
+                    Xem trước tin nhắn
                   </h2>
                   <StatusBadge tone={autoReplyEnabled ? "success" : "neutral"}>
                     {autoReplyEnabled ? "Đang bật" : "Đang tắt"}
                   </StatusBadge>
                 </div>
                 <p className="text-[13px] leading-[18px] text-muted-foreground">
-                  Hiển thị giống tin nhắn tự động khách hàng nhận được trong hộp chat.
+                  Hiển thị giống tin nhắn tự động khách hàng nhận được trong hộp thư.
                 </p>
               </div>
 

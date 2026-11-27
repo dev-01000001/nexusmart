@@ -394,7 +394,7 @@ export function SellerPromotionsClient({
     const maxDisc = vType === "PERCENT" ? Math.max(0, Math.trunc(Number(vMaxDiscount) || 0)) : 0;
 
     if (!editingVoucher && code.length < 3) {
-      setVError("Mã voucher cần tối thiểu 3 ký tự liền nhau.");
+      setVError("Mã giảm giá cần tối thiểu 3 ký tự liền nhau.");
       return;
     }
     if ((!editingVoucher || editingVoucher.used_count === 0) && vType === "FIXED" && val < 1000) {
@@ -466,7 +466,7 @@ export function SellerPromotionsClient({
         }
         resetVoucherForm();
         setShowVoucherForm(false);
-        showToast(`Đã cập nhật voucher ${editingVoucher.code}.`);
+        showToast(`Đã cập nhật mã giảm giá ${editingVoucher.code}.`);
       } else {
         const res = await api<{ voucher?: GwSellerVoucher }>("/api/seller/vouchers", {
           method: "POST",
@@ -496,7 +496,7 @@ export function SellerPromotionsClient({
       }
     } catch (err) {
       setVError(
-        formatPromotionErrorMessage(err, "seller_voucher", "Không thể lưu voucher lúc này.")
+        formatPromotionErrorMessage(err, "seller_voucher", "Không thể lưu mã giảm giá lúc này.")
       );
     } finally {
       setVBusy(false);
@@ -523,12 +523,16 @@ export function SellerPromotionsClient({
       }
       showToast(
         nextStatus === "PAUSED"
-          ? `Đã tạm dừng voucher ${v.code}.`
-          : `Đã kích hoạt lại voucher ${v.code}.`
+          ? `Đã tạm dừng mã giảm giá ${v.code}.`
+          : `Đã kích hoạt lại mã giảm giá ${v.code}.`
       );
     } catch (err) {
       showToast(
-        formatPromotionErrorMessage(err, "seller_voucher", "Không thể cập nhật trạng thái voucher.")
+        formatPromotionErrorMessage(
+          err,
+          "seller_voucher",
+          "Không thể cập nhật trạng thái mã giảm giá."
+        )
       );
     } finally {
       setVoucherActionBusyId(null);
@@ -541,10 +545,10 @@ export function SellerPromotionsClient({
       await api(`/api/seller/vouchers/${encodeURIComponent(v.id)}`, { method: "DELETE" });
       setConfirmDeleteVoucher(null);
       await reloadVouchers();
-      showToast(`Đã xóa voucher ${v.code}.`);
+      showToast(`Đã xóa mã giảm giá ${v.code}.`);
     } catch (err) {
       showToast(
-        formatPromotionErrorMessage(err, "seller_voucher", "Không thể xóa voucher lúc này.")
+        formatPromotionErrorMessage(err, "seller_voucher", "Không thể xóa mã giảm giá lúc này.")
       );
     } finally {
       setVoucherActionBusyId(null);
@@ -564,7 +568,7 @@ export function SellerPromotionsClient({
     const limitPerBuyer = Math.max(1, Math.trunc(Number(fLimitStr) || 1));
 
     if (flashPrice <= 0 || flashPrice >= entry.sku.price_vnd) {
-      setFError(`Giá Flash sale phải nhỏ hơn ${formatVnd(entry.sku.price_vnd)}.`);
+      setFError(`Giá Flash Sale phải nhỏ hơn ${formatVnd(entry.sku.price_vnd)}.`);
       return;
     }
     const minDiscountPct = slot.min_discount_percent ?? 0;
@@ -611,7 +615,7 @@ export function SellerPromotionsClient({
         formatPromotionErrorMessage(
           err,
           "seller_flash_sale",
-          "Không thể đăng ký Flash sale lúc này."
+          "Không thể đăng ký Flash Sale lúc này."
         )
       );
     } finally {
@@ -630,12 +634,12 @@ export function SellerPromotionsClient({
         }}
       >
         <Plus className="size-4" aria-hidden="true" />
-        <span>Tạo voucher</span>
+        <span>Tạo mã giảm giá</span>
       </Button>
     ) : tab === "programs" ? (
       <Button type="button" size="sm" onClick={() => setShowProgramForm(true)}>
         <Plus className="size-4" aria-hidden="true" />
-        <span>Tạo giảm giá shop</span>
+        <span>Tạo chương trình giảm giá</span>
       </Button>
     ) : (
       <Button
@@ -648,7 +652,7 @@ export function SellerPromotionsClient({
         }}
       >
         <Plus className="size-4" aria-hidden="true" />
-        <span>Đăng ký Flash sale</span>
+        <span>Đăng ký Flash Sale</span>
       </Button>
     );
 
@@ -656,7 +660,7 @@ export function SellerPromotionsClient({
     <div className="space-y-5">
       <PageHeader
         title="Khuyến mãi"
-        subtitle="Quản lý mã giảm giá, chương trình giảm giá gian hàng và suất Flash sale."
+        subtitle="Quản lý mã giảm giá, chương trình giảm giá cửa hàng và suất Flash Sale."
         primaryAction={!uiState && !loadError ? primaryAction : undefined}
       />
 
@@ -687,19 +691,19 @@ export function SellerPromotionsClient({
               className="h-auto w-max min-w-full justify-start border-b border-border bg-transparent pb-2"
             >
               <TabsTrigger value="vouchers" className="min-h-10 gap-1.5 md:min-h-8">
-                <span>Voucher</span>
+                <span>Mã giảm giá</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {formatInt(vouchers.length)}
                 </span>
               </TabsTrigger>
               <TabsTrigger value="programs" className="min-h-10 gap-1.5 md:min-h-8">
-                <span>Giảm giá shop</span>
+                <span>Chương trình giảm giá</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {formatInt(programsCount)}
                 </span>
               </TabsTrigger>
               <TabsTrigger value="flash" className="min-h-10 gap-1.5 md:min-h-8">
-                <span>Flash sale</span>
+                <span>Flash Sale</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {formatInt(sellerFlashItems.length)}
                 </span>
@@ -708,12 +712,12 @@ export function SellerPromotionsClient({
           </div>
 
           <TabsContent value="vouchers" className="space-y-4">
-            <section aria-label="Tổng hợp voucher">
+            <section aria-label="Tổng hợp mã giảm giá">
               <MetricStrip
                 items={[
                   { label: "Đang bật", value: formatInt(activeVoucherCount) },
                   {
-                    label: "Đã dùng / Phát hành",
+                    label: "Đã dùng / phát hành",
                     value: `${formatInt(voucherUsedTotal)} / ${formatInt(voucherQuotaTotal)}`,
                   },
                   {
@@ -724,14 +728,14 @@ export function SellerPromotionsClient({
               />
             </section>
 
-            <section aria-label="Danh sách voucher">
+            <section aria-label="Danh sách mã giảm giá">
               <IndexTable>
                 {vouchers.length === 0 ? (
                   <div className="p-4">
                     <EmptyState
                       icon={Tag}
                       title="Chưa có mã giảm giá nào"
-                      description="Tạo mã voucher để kích cầu đơn hàng trên site gian hàng của bạn."
+                      description="Tạo mã giảm giá để tăng chuyển đổi đơn hàng trên website cửa hàng của bạn."
                       action={
                         <Button
                           size="sm"
@@ -741,7 +745,7 @@ export function SellerPromotionsClient({
                           }}
                         >
                           <Plus className="size-4" aria-hidden="true" />
-                          <span>Tạo voucher</span>
+                          <span>Tạo mã giảm giá</span>
                         </Button>
                       }
                       className="shadow-none"
@@ -753,7 +757,7 @@ export function SellerPromotionsClient({
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead>Mã voucher</TableHead>
+                            <TableHead>Mã giảm giá</TableHead>
                             <TableHead>Điều kiện</TableHead>
                             <TableHead className="text-right">Mức giảm</TableHead>
                             <TableHead>Lượt đã dùng</TableHead>
@@ -960,7 +964,7 @@ export function SellerPromotionsClient({
 
           <TabsContent value="programs">
             <PromotionsDiscountProgramsTab
-              shopName={shop?.name || "Gian hàng"}
+              shopName={shop?.name || "Cửa hàng"}
               initialPrograms={initialDiscountPrograms}
               products={shopProducts}
               showForm={showProgramForm}
@@ -976,7 +980,7 @@ export function SellerPromotionsClient({
               <div
                 className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
                 role="tablist"
-                aria-label="Khung giờ Flash sale"
+                aria-label="Khung giờ Flash Sale"
               >
                 {flashSales.slice(0, 4).map((slot) => {
                   const countInSlot = sellerFlashItems.filter(
@@ -1015,7 +1019,7 @@ export function SellerPromotionsClient({
               </div>
             )}
 
-            <section aria-label="SKU tham gia Flash sale">
+            <section aria-label="SKU tham gia Flash Sale">
               <IndexTable
                 tabs={[
                   { key: "ALL", label: "Tất cả", count: flashItemCounts.ALL },
@@ -1043,7 +1047,7 @@ export function SellerPromotionsClient({
                     <EmptyState
                       icon={Zap}
                       title="Chưa có SKU đăng ký khớp bộ lọc hiện tại"
-                      description="Chọn khung giờ đang mở và đăng ký SKU đủ tồn kho để tham gia Flash sale."
+                      description="Chọn khung giờ đang mở và đăng ký SKU đủ tồn kho để tham gia Flash Sale."
                       action={
                         openFlashSales.length > 0 && selectableFlashSkus.length > 0 ? (
                           <Button
@@ -1054,7 +1058,7 @@ export function SellerPromotionsClient({
                             }}
                           >
                             <Plus className="size-4" aria-hidden="true" />
-                            <span>Đăng ký Flash sale</span>
+                            <span>Đăng ký Flash Sale</span>
                           </Button>
                         ) : undefined
                       }
@@ -1069,7 +1073,7 @@ export function SellerPromotionsClient({
                           <TableRow>
                             <TableHead>Sản phẩm &amp; SKU</TableHead>
                             <TableHead>Khung giờ</TableHead>
-                            <TableHead className="text-right">Giá Flash sale</TableHead>
+                            <TableHead className="text-right">Giá Flash Sale</TableHead>
                             <TableHead>Suất còn lại</TableHead>
                             <TableHead>Trạng thái</TableHead>
                             <TableHead>Lý do từ chối</TableHead>
@@ -1116,7 +1120,7 @@ export function SellerPromotionsClient({
                                       </div>
                                       <div className="text-xs text-muted-foreground">
                                         {row.skuCode}, tối đa {formatInt(row.item.per_user_limit)}
-                                        /khách
+                                        /khách hàng
                                       </div>
                                     </div>
                                   </div>
@@ -1239,20 +1243,20 @@ export function SellerPromotionsClient({
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
           <form
             onSubmit={(e) => void handleSaveVoucher(e)}
-            aria-label="Biểu mẫu voucher"
+            aria-label="Biểu mẫu mã giảm giá"
             noValidate
             className="flex min-h-full flex-col"
           >
             <SheetHeader>
               <SheetTitle>
                 {editingVoucher
-                  ? `Chỉnh sửa voucher ${editingVoucher.code}`
+                  ? `Chỉnh sửa mã giảm giá ${editingVoucher.code}`
                   : "Tạo mã giảm giá mới"}
               </SheetTitle>
               <SheetDescription>
                 {editingVoucher && editingVoucher.used_count > 0
-                  ? `Voucher đã có ${formatInt(editingVoucher.used_count)} lượt sử dụng — chỉ được sửa tên hiển thị, tăng tổng lượt/ngân sách và gia hạn kết thúc.`
-                  : "Thiết lập điều kiện áp dụng, mức giảm và ngân sách cho mã voucher gian hàng."}
+                  ? `Mã giảm giá đã có ${formatInt(editingVoucher.used_count)} lượt sử dụng — chỉ được sửa tên hiển thị, tăng tổng lượt/ngân sách và gia hạn kết thúc.`
+                  : "Thiết lập điều kiện áp dụng, mức giảm và ngân sách cho mã giảm giá của cửa hàng."}
               </SheetDescription>
             </SheetHeader>
 
@@ -1262,13 +1266,13 @@ export function SellerPromotionsClient({
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="v-code">Mã voucher</FieldLabel>
+                    <FieldLabel htmlFor="v-code">Mã giảm giá</FieldLabel>
                     <Input
                       id="v-code"
                       type="text"
                       value={vCode}
                       onChange={(e) => setVCode(e.target.value)}
-                      placeholder="SHOP30K"
+                      placeholder="GIAM30K"
                       disabled={Boolean(editingVoucher)}
                     />
                   </Field>
@@ -1280,7 +1284,7 @@ export function SellerPromotionsClient({
                       type="text"
                       value={vName}
                       onChange={(e) => setVName(e.target.value)}
-                      placeholder="Giảm 25.000₫ đơn từ 300k"
+                      placeholder="Giảm 25.000₫ đơn từ 300.000₫"
                     />
                   </Field>
                 </div>
@@ -1381,7 +1385,7 @@ export function SellerPromotionsClient({
                   </Field>
 
                   <Field>
-                    <FieldLabel htmlFor="v-per-user">Giới hạn mỗi khách</FieldLabel>
+                    <FieldLabel htmlFor="v-per-user">Giới hạn mỗi khách hàng</FieldLabel>
                     <Input
                       id="v-per-user"
                       type="number"
@@ -1464,16 +1468,16 @@ export function SellerPromotionsClient({
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
           <form
             onSubmit={(e) => void handleRegisterFlash(e)}
-            aria-label="Đăng ký SKU vào Flash sale"
+            aria-label="Đăng ký SKU vào Flash Sale"
             noValidate
             className="flex min-h-full flex-col"
           >
             <SheetHeader>
-              <SheetTitle>Đăng ký suất Flash sale</SheetTitle>
+              <SheetTitle>Đăng ký suất Flash Sale</SheetTitle>
               <SheetDescription>
                 {selectedFlashWindow?.min_discount_percent
                   ? `Khung giờ yêu cầu giảm tối thiểu ${selectedFlashWindow.min_discount_percent}%`
-                  : "Quản trị viên duyệt suất Flash sale trước khi mở bán."}
+                  : "Quản trị viên duyệt suất Flash Sale trước khi mở bán."}
               </SheetDescription>
             </SheetHeader>
 
@@ -1485,7 +1489,7 @@ export function SellerPromotionsClient({
                   <FieldLabel htmlFor="f-slot">Khung giờ</FieldLabel>
                   <Select value={fSlotId || undefined} onValueChange={setFSlotId}>
                     <SelectTrigger id="f-slot" className="w-full bg-card">
-                      <SelectValue placeholder="Chọn khung giờ Flash sale">
+                      <SelectValue placeholder="Chọn khung giờ Flash Sale">
                         {(() => {
                           const slot = openFlashSales.find((s) => s.id === fSlotId);
                           if (!slot) return null;
@@ -1537,7 +1541,7 @@ export function SellerPromotionsClient({
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="f-price">Giá Flash sale (VND)</FieldLabel>
+                    <FieldLabel htmlFor="f-price">Giá Flash Sale (VND)</FieldLabel>
                     <Input
                       id="f-price"
                       type="number"
@@ -1564,7 +1568,7 @@ export function SellerPromotionsClient({
                 </div>
 
                 <Field>
-                  <FieldLabel htmlFor="f-limit">Giới hạn mỗi khách</FieldLabel>
+                  <FieldLabel htmlFor="f-limit">Giới hạn mỗi khách hàng</FieldLabel>
                   <Input
                     id="f-limit"
                     type="number"
@@ -1645,7 +1649,7 @@ export function SellerPromotionsClient({
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-[13px] text-muted-foreground">Đã dùng / Phát hành</dt>
+                    <dt className="text-[13px] text-muted-foreground">Đã dùng / phát hành</dt>
                     <dd className="text-foreground tabular-nums">
                       {formatInt(drawerVoucher.used_count)} / {formatInt(drawerVoucher.quota)}
                     </dd>
@@ -1660,7 +1664,7 @@ export function SellerPromotionsClient({
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-[13px] text-muted-foreground">Giới hạn mỗi khách</dt>
+                    <dt className="text-[13px] text-muted-foreground">Giới hạn mỗi khách hàng</dt>
                     <dd className="text-foreground tabular-nums">
                       {formatInt(drawerVoucher.per_user_limit)}
                     </dd>
@@ -1720,9 +1724,9 @@ export function SellerPromotionsClient({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa voucher {confirmDeleteVoucher?.code}?</AlertDialogTitle>
+            <AlertDialogTitle>Xóa mã giảm giá {confirmDeleteVoucher?.code}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Mã giảm giá sau khi xóa sẽ ngừng áp dụng trên gian hàng và không thể khôi phục.
+              Mã giảm giá sau khi xóa sẽ ngừng áp dụng trên cửa hàng và không thể khôi phục.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

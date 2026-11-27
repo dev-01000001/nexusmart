@@ -218,17 +218,23 @@ test("SellerShopOnboarding enforces mandatory business_license_doc and handles R
     canSubmitShopApplication({ status: "PENDING", rejection_reason: "Cần ảnh GPKD rõ nét" }),
     true
   );
-  assert.equal(
-    getShopStatusInfo("PENDING", "Cần ảnh GPKD rõ nét").label,
-    "Yêu cầu bổ sung"
-  );
+  assert.equal(getShopStatusInfo("PENDING", "Cần ảnh GPKD rõ nét").label, "Yêu cầu bổ sung");
   assert.equal(isShopInfoRequested({ status: "PENDING", rejection_reason: "" }), false);
   assert.equal(canSubmitShopApplication({ status: "PENDING", rejection_reason: "" }), false);
-  assert.equal(isShopInfoRequested({ status: "REJECTED", rejection_reason: "Sai thông tin" }), false);
-  assert.equal(canSubmitShopApplication({ status: "REJECTED", rejection_reason: "Sai thông tin" }), true);
+  assert.equal(
+    isShopInfoRequested({ status: "REJECTED", rejection_reason: "Sai thông tin" }),
+    false
+  );
+  assert.equal(
+    canSubmitShopApplication({ status: "REJECTED", rejection_reason: "Sai thông tin" }),
+    true
+  );
   assert.equal(canSubmitShopApplication({ status: "REJECTED", rejection_reason: "" }), true);
   assert.equal(canSubmitShopApplication({ status: "ACTIVE", rejection_reason: "" }), false);
-  assert.equal(canSubmitShopApplication({ status: "SUSPENDED", rejection_reason: "Vi phạm" }), false);
+  assert.equal(
+    canSubmitShopApplication({ status: "SUSPENDED", rejection_reason: "Vi phạm" }),
+    false
+  );
 
   // Component wiring assertions
   const src = readFileSync(resolve(__dirname, "SellerShopOnboarding.tsx"), "utf8");
@@ -363,8 +369,8 @@ test("getSellerOrderStatusMeta, getNextBackendOrderAction, and formatPaymentStat
   // Real backend sets PREPARING + tracking_code when shipment created (no READY_TO_SHIP)
   const withTracking = getSellerOrderStatusMeta("PREPARING", "", "GHN-001");
   assert.equal(withTracking.tone, "warn");
-  assert.equal(withTracking.label, "Chờ hãng lấy hàng");
-  assert.equal(getSellerOrderStatusMeta("PREPARING", "QUEUED", "GHN-001").label, "Chờ hãng lấy hàng");
+  assert.equal(withTracking.label, "Chờ lấy hàng");
+  assert.equal(getSellerOrderStatusMeta("PREPARING", "QUEUED", "GHN-001").label, "Chờ lấy hàng");
 
   assert.equal(getNextBackendOrderAction("PREPARING", "", "")?.label, "Tạo vận đơn");
   assert.equal(getNextBackendOrderAction("PREPARING", "", "FAILED")?.label, "Thử tạo lại ngay");
@@ -451,7 +457,8 @@ test("normalizeSellerShipmentResponse preserves root events & fee_vnd from real 
   assert.ok(detailSrc.includes("initialShipmentEvents"), "must accept initialShipmentEvents prop");
   assert.ok(detailSrc.includes("resolveSellerShipmentFeeVnd"), "must read fee_vnd via helper");
   assert.ok(
-    detailSrc.includes("setPollTick") && detailSrc.includes("[isShipmentQueued, reloadDetail, pollTick]"),
+    detailSrc.includes("setPollTick") &&
+      detailSrc.includes("[isShipmentQueued, reloadDetail, pollTick]"),
     "QUEUED polling effect must re-trigger via pollTick"
   );
 });

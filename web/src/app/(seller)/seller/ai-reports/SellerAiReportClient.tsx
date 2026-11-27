@@ -139,7 +139,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
           message:
             err instanceof ApiError
               ? err.message
-              : "Dịch vụ báo cáo AI tạm thời chưa sẵn sàng. Bạn vui lòng thử lại sau.",
+              : "Dịch vụ báo cáo AI tạm thời chưa sẵn sàng. Vui lòng thử lại sau.",
         });
       }
     } finally {
@@ -153,8 +153,8 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
         <PageHeader title="Báo cáo AI" />
         <EmptyState
           icon={Sparkles}
-          title="Gian hàng chưa được kích hoạt"
-          description="Hoàn tất kích hoạt gian hàng để sử dụng báo cáo phân tích AI."
+          title="Cửa hàng chưa được kích hoạt"
+          description="Hoàn tất kích hoạt cửa hàng để sử dụng báo cáo phân tích AI."
           action={
             <Button size="sm" asChild>
               <Link href="/seller">Về tổng quan</Link>
@@ -181,7 +181,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
     <div className="space-y-4">
       <PageHeader
         title="Báo cáo AI"
-        subtitle="Tổng hợp và nhận định trực tiếp trên dữ liệu đơn hàng, doanh thu và tồn kho gian hàng."
+        subtitle="Tổng hợp và nhận định trực tiếp trên dữ liệu đơn hàng, doanh thu và tồn kho cửa hàng."
         primaryAction={
           <div
             role="group"
@@ -365,7 +365,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Sản phẩm / Hạng mục</TableHead>
+                          <TableHead>Sản phẩm / hạng mục</TableHead>
                           <TableHead className="text-right">SL bán</TableHead>
                           <TableHead className="text-right">Doanh thu</TableHead>
                           {activeReport.rows.some((r) => Boolean(r.extra)) && (
@@ -447,7 +447,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
             <EmptyState
               icon={Sparkles}
               title="Chọn câu hỏi gợi ý hoặc nhập câu hỏi riêng"
-              description="Phân tích trực tiếp trên dữ liệu đơn hàng, doanh thu và tồn kho gian hàng."
+              description="Phân tích trực tiếp trên dữ liệu đơn hàng, doanh thu và tồn kho cửa hàng."
             />
           )}
         </div>

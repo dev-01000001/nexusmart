@@ -204,7 +204,7 @@ export function SellerOrderDetailClient({
         <EmptyState
           icon={Package}
           title="Không tìm thấy đơn hàng"
-          description="Đơn hàng không tồn tại hoặc không thuộc gian hàng của bạn."
+          description="Đơn hàng không tồn tại hoặc không thuộc cửa hàng của bạn."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/orders">Về danh sách đơn hàng</Link>
@@ -282,7 +282,7 @@ export function SellerOrderDetailClient({
       router.refresh();
       if (res.queued) {
         showToast(
-          "Hãng vận chuyển đang tạm gián đoạn. Đơn chuyển sang Đang chờ tạo vận đơn — bạn có thể thử tạo lại ngay."
+          "Đơn vị vận chuyển đang tạm gián đoạn. Đơn chuyển sang Đang chờ tạo vận đơn — bạn có thể thử tạo lại ngay."
         );
       } else {
         showToast(
@@ -480,12 +480,12 @@ export function SellerOrderDetailClient({
           <AlertTriangle className="size-4" aria-hidden="true" />
           <AlertTitle>
             {isShipmentQueued
-              ? "Đơn đang chờ tạo vận đơn với hãng vận chuyển"
-              : "Tạo vận đơn với hãng thất bại"}
+              ? "Đơn đang chờ tạo vận đơn với đơn vị vận chuyển"
+              : "Tạo vận đơn với đơn vị vận chuyển thất bại"}
           </AlertTitle>
           <AlertDescription>
             {isShipmentQueued
-              ? "Hệ thống đang tự động thử lại theo chu kỳ. Bạn cũng có thể bấm nút thử lại ở đầu trang."
+              ? "Hệ thống đang tự động thử lại theo chu kỳ. Bạn cũng có thể chọn Thử tạo lại ngay ở đầu trang."
               : "Vui lòng kiểm tra địa chỉ kho lấy hàng và thử tạo lại vận đơn."}
           </AlertDescription>
         </Alert>
@@ -501,7 +501,7 @@ export function SellerOrderDetailClient({
             <form onSubmit={(e) => void handleCancelOrder(e)} className="space-y-4">
               <Field>
                 <FieldLabel htmlFor="seller-cancel-reason">
-                  Lý do hủy đơn (gửi cho người mua)
+                  Lý do hủy đơn (gửi cho khách hàng)
                 </FieldLabel>
                 <Textarea
                   id="seller-cancel-reason"
@@ -538,7 +538,7 @@ export function SellerOrderDetailClient({
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold text-foreground">
-                  Yêu cầu trả hàng / hoàn tiền
+                  Yêu cầu trả hàng/hoàn tiền
                 </h2>
                 {order.return_status ? (
                   <StatusBadge tone={resolveSellerReturnTone(order.return_status)}>
@@ -549,7 +549,7 @@ export function SellerOrderDetailClient({
               <p className="text-[13px] text-muted-foreground">
                 {order.return_status
                   ? `Trạng thái: ${getReturnStatusInfo(order.return_status).label}`
-                  : "Đơn hàng có hồ sơ trả hàng đang được xử lý tại mục Trả hàng."}
+                  : "Đơn hàng có hồ sơ trả hàng đang được xử lý tại mục Trả hàng/Hoàn tiền."}
               </p>
             </div>
             <Button size="sm" asChild className="shrink-0">
@@ -748,11 +748,11 @@ export function SellerOrderDetailClient({
                 <Separator />
 
                 <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground">
-                  <span>Phí ship khách trả</span>
+                  <span>Phí vận chuyển khách hàng trả</span>
                   <span>{formatVnd(order.shipping_fee_vnd)}</span>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground">
-                  <span>Khách thanh toán ({formatInt(totalQty)} sản phẩm)</span>
+                  <span>Khách hàng thanh toán ({formatInt(totalQty)} sản phẩm)</span>
                   <span className="font-medium text-foreground">
                     {formatVnd(order.total_payable_vnd)}
                   </span>
@@ -866,7 +866,9 @@ export function SellerOrderDetailClient({
                 <div className="flex items-center gap-2 font-medium text-foreground">
                   <Truck className="size-4 shrink-0 text-brand" aria-hidden="true" />
                   <span>
-                    {order.carrier_code ? formatCarrierLabel(order.carrier_code) : "Chưa gán hãng"}
+                    {order.carrier_code
+                      ? formatCarrierLabel(order.carrier_code)
+                      : "Chưa chọn đơn vị vận chuyển"}
                   </span>
                 </div>
 
@@ -900,7 +902,7 @@ export function SellerOrderDetailClient({
                     </div>
                     {shipmentFeeVnd > 0 ? (
                       <div className="flex items-baseline justify-between gap-2">
-                        <dt className="text-muted-foreground">Phí vận chuyển hãng</dt>
+                        <dt className="text-muted-foreground">Phí đơn vị vận chuyển</dt>
                         <dd className="font-medium text-foreground">{formatVnd(shipmentFeeVnd)}</dd>
                       </div>
                     ) : null}

@@ -13,7 +13,7 @@ export default async function SellerReturnsPage() {
       <SellerSuspense>
         <SellerReturnsClient
           initialReturns={[]}
-          loadError="Tài khoản người bán chưa có gian hàng hoạt động."
+          loadError="Tài khoản người bán chưa có cửa hàng hoạt động."
         />
       </SellerSuspense>
     );
