@@ -99,8 +99,9 @@ Trên site tối (`[data-site-theme-mode="dark"]`), `--ui-destructive` đổi sa
 - **Import từng file & ngân sách First Load JS trên site**:
   - Trong `web/src/app/(site)/**` và `web/src/features/{site,search,commerce,account,chat,assistant}/**`, luôn **import thẳng từng file** (`@/components/app/Money`, `@/components/app/EmptyState`, `@/features/site/SitePdpView`…), **không** import qua barrel `@/components/app` hay `@/features/site`.
   - Các overlay nặng trên site (`SiteMobileDrawer`, `SiteSearchModal`, `SiteToaster`, widget chat/trợ lý trong `SiteSupportDock`) nạp lazy bằng `next/dynamic`; `Toaster` đặt theo từng layout khu vực, không đặt ở `web/src/app/layout.tsx`.
-  - Giữ **First Load JS** trang chủ site (`/s/[host]`) và PDP (`/s/[host]/san-pham/[slug]`) **≤ 296 kB**.
-- **Quy ước chung**: không cài phụ thuộc ngoài 10 gói UI đã duyệt ở ADR-0011; không khai biến CSS ở `:root` ngoài tiền tố `--ui-*` (riêng `--site-*` nằm trên `SiteThemeRoot` và `--home-*` scope trong `[data-platform-public="true"]` của `home-tokens.css`). Ngôn ngữ 100% tiếng Việt tự nhiên, không rò thuật ngữ kỹ thuật (JWT, HMAC, Saga, Redis Lua, sandbox, sổ cái ghi kép, optimistic locking) trên giao diện người mua.
+  - Giữ **First Load JS** trang chủ website cửa hàng (`/s/[host]`) và PDP (`/s/[host]/products/[slug]`) **≤ 296 kB**.
+- **Quy ước chung**: không cài phụ thuộc ngoài 10 gói UI đã duyệt ở ADR-0011; không khai biến CSS ở `:root` ngoài tiền tố `--ui-*` (riêng `--site-*` nằm trên `SiteThemeRoot` và `--home-*` scope trong `[data-platform-public="true"]` của `home-tokens.css`).
+- **Ngôn ngữ & văn phong**: tiếng Việt chuẩn ngành TMĐT theo `.agents/briefs/thuat-ngu-chuan/glossary.md` (thuật ngữ §2, giọng văn §3); URL slug tiếng Anh, URL cũ `308` qua `web/src/lib/legacyPaths.ts`. Không rò thuật ngữ kỹ thuật nội bộ (JWT, HMAC, Saga, Redis Lua, sandbox, sổ cái ghi kép, optimistic locking) trên giao diện người mua.
 - **Quy trình kiểm định**:
   1. Cổng tĩnh trong `web/`: `npm run lint && npm run format:check && npm run test:unit && npm run check:data && NEXT_DIST_DIR=.next-check npm run build` (hoàn nguyên `web/tsconfig.json` sau build).
   2. Luồng chức năng & trạng thái (từ gốc repo): `node tests/ui-flows/run.mjs --port <port> --area platform|admin|seller|site|templates` và `node tests/ui-flows/states.mjs --port <port> --out <dir>`.

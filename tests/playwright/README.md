@@ -2,9 +2,9 @@
 
 End-to-end browser verification for buyer storefront flows on a published NexusMart shop site host, executed at both desktop (`desktop-1440`, 1440×900) and mobile (`mobile-390`, 390×844) viewports:
 
-1. **`specs/buyer-flow.spec.ts`** — Register + Mailpit email OTP + phone OTP verification (`/tai-khoan#xac-minh-sdt`) → Search (`/tim-kiem`) → PDP → Cart (`/gio-hang`) → COD Checkout (`/thanh-toan`) → Order detail & list (`/don-hang/<id>`, `/don-hang`).
-2. **`specs/zalopay-mock.spec.ts`** — Register → Add to cart → ZaloPay checkout → Waiting page (`/thanh-toan/cho/<id>`) → Neutral mock simulation page (`/thanh-toan/mock-zalopay`) → Switch payment method (`Đổi sang VietQR`).
-3. **`specs/reviews-flow.spec.ts`** — Self-contained delivered order → Confirm receipt (`Đã nhận được hàng`) → Submit 5★ verified review with image → Verify review displays publicly on site PDP (`/san-pham/<slug>`).
+1. **`specs/buyer-flow.spec.ts`** — Register + Mailpit email OTP + phone OTP verification (`/account#verify-phone`) → Search (`/search`) → PDP → Cart (`/cart`) → COD Checkout (`/checkout`) → Order detail & list (`/orders/<id>`, `/orders`).
+2. **`specs/zalopay-mock.spec.ts`** — Register → Add to cart → ZaloPay checkout → Waiting page (`/checkout/pending/<id>`) → Neutral mock simulation page (`/checkout/mock-zalopay`) → Switch payment method (`Đổi sang VietQR`).
+3. **`specs/reviews-flow.spec.ts`** — Self-contained delivered order → Confirm receipt (`Đã nhận được hàng`) → Submit 5★ verified review with image → Verify review displays publicly on site PDP (`/products/<slug>`).
 4. **`specs/returns-flow.spec.ts`** — Self-contained delivered order → Open return modal → Submit reason + external evidence URL → Verify `Bằng chứng 1 (example.com)` + `nofollow` → Seller accepts return → Reload & verify return tracking code and return label link.
 
 ## Prerequisites
