@@ -287,13 +287,17 @@ fn test_f8_validate_zalopay_pay_url_enforces_host_allowlist_and_mock_origin() {
         );
     }
 
-    // Same-origin relative mock path allowed ONLY in Mock mode, rejected in Sandbox.
-    let mock_rel = "/thanh-toan/mock-zalopay?app_trans_id=261124_abc&token=tok";
-    assert_eq!(
-        validate_zalopay_pay_url(mock_rel, ZaloPayMode::Mock).unwrap(),
-        mock_rel
-    );
-    assert!(validate_zalopay_pay_url(mock_rel, ZaloPayMode::Sandbox).is_err());
+    // Same-origin relative mock paths (new + legacy DB rows) allowed ONLY in Mock mode, rejected in Sandbox.
+    for mock_rel in [
+        "/checkout/mock-zalopay?app_trans_id=261124_abc&token=tok",
+        "/thanh-toan/mock-zalopay?app_trans_id=261124_abc&token=tok",
+    ] {
+        assert_eq!(
+            validate_zalopay_pay_url(mock_rel, ZaloPayMode::Mock).unwrap(),
+            mock_rel
+        );
+        assert!(validate_zalopay_pay_url(mock_rel, ZaloPayMode::Sandbox).is_err());
+    }
 
     // Disallowed schemes, spoofing hosts, userinfo, traversal, protocol-relative, empty.
     for bad in [
@@ -306,6 +310,9 @@ fn test_f8_validate_zalopay_pay_url_enforces_host_allowlist_and_mock_origin() {
         "https://evilzalopay.vn/pay",
         "https://zalopay.vn.evil.com/pay",
         "https://zalopay.vn@evil.com/pay",
+        "//evil.com/checkout/mock-zalopay",
+        "/checkout/../evil",
+        "/checkout/mock\\evil",
         "//evil.com/thanh-toan/mock-zalopay",
         "/thanh-toan/../evil",
         "/thanh-toan/mock\\evil",
@@ -412,7 +419,7 @@ async fn test_mock_zalopay_deterministic_and_injectable_outcomes_1_2_3_and_callb
     assert_eq!(r1.status(), ZaloPayReturnCode::Success);
     assert_eq!(r1.order_url, r2.order_url);
     assert_eq!(r1.zp_trans_token, r2.zp_trans_token);
-    assert!(r1.order_url.starts_with("/thanh-toan/mock-zalopay?"));
+    assert!(r1.order_url.starts_with("/checkout/mock-zalopay?"));
 
     // Default newly-created unpaid mock order queries as return_code = 3, is_processing = false.
     let q_default = adapter.query_order(&app_trans_id).await.unwrap();

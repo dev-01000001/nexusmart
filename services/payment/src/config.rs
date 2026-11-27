@@ -760,7 +760,7 @@ mod tests {
             ),
             (
                 "ZALOPAY_REDIRECT_URL",
-                "https://example.local/thanh-toan/ket-qua",
+                "https://example.local/checkout/pending",
             ),
             ("ZALOPAY_HTTP_TIMEOUT_SECS", "12"),
         ]))

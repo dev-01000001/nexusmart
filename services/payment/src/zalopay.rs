@@ -948,7 +948,7 @@ impl MockZaloPay {
             );
             // Same-origin relative mock page URL per F8 ("mock dùng trang mô phỏng cùng origin").
             let order_url = format!(
-                "/thanh-toan/mock-zalopay?app_trans_id={}&amount={}",
+                "/checkout/mock-zalopay?app_trans_id={}&amount={}",
                 req.app_trans_id, req.amount
             );
             ZaloPayCreateOrderResponse {
@@ -1779,8 +1779,9 @@ impl ZaloPayAdapter {
 /// Validates a ZaloPay `order_url` / `pay_url` against the F8 redirect host allowlist so a
 /// compromised or misconfigured response can never send buyers to an arbitrary external URL or
 /// `javascript:` / `http:` URI.
-/// - `ZaloPayMode::Mock`: allows same-origin relative path `/thanh-toan/...` (no `//`, `..`, `\`,
-///   or control chars) OR an allowlisted `https://*.zalopay.vn` URL.
+/// - `ZaloPayMode::Mock`: allows same-origin relative path `/checkout/...` or legacy
+///   `/thanh-toan/...` (no `//`, `..`, `\`, or control chars) OR an allowlisted
+///   `https://*.zalopay.vn` URL.
 /// - `ZaloPayMode::Sandbox`: requires `https://` with empty userinfo and host `zalopay.vn` or
 ///   `*.zalopay.vn`.
 pub fn validate_zalopay_pay_url(raw: &str, mode: ZaloPayMode) -> Result<String> {
@@ -1795,7 +1796,9 @@ pub fn validate_zalopay_pay_url(raw: &str, mode: ZaloPayMode) -> Result<String> 
             "zalopay pay_url contains disallowed control characters".to_string(),
         ));
     }
-    if mode == ZaloPayMode::Mock && trimmed.starts_with("/thanh-toan/") {
+    if mode == ZaloPayMode::Mock
+        && (trimmed.starts_with("/checkout/") || trimmed.starts_with("/thanh-toan/"))
+    {
         if trimmed.starts_with("//") || trimmed.contains('\\') || trimmed.contains("..") {
             return Err(PaymentError::Provider(
                 "zalopay mock pay_url contains disallowed path sequence".to_string(),

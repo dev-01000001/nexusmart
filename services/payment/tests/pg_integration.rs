@@ -2554,10 +2554,9 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
         led_all.entries.iter().map(|e| e.delta_vnd).sum::<i64>(),
         bal_after_po.pending_vnd + bal_after_po.available_vnd
     );
-    assert!(led_all
-        .entries
-        .iter()
-        .any(|e| e.reference_type == "escrow_settle" && e.description.contains("phí sàn 10000")));
+    assert!(led_all.entries.iter().any(
+        |e| e.reference_type == "escrow_settle" && e.description.contains("phí nền tảng 10000")
+    ));
 
     // --- Part B: Multi-shop COD lifecycle (deliver sub1, fail-deliver return sub2, post-delivery return collect COD) ---
     let grp_cod = format!("grp-cod-{}", Uuid::new_v4());
@@ -5688,7 +5687,7 @@ async fn test_pg_migration_0010_upgrade_from_0009_with_existing_data() {
         )
         VALUES (
             'grp-post10-zlp', 'ord-post10-zlp', 'buyer-post10', 'ZALOPAY', 'zalopay_mock',
-            320000, 'pending', '261124_zlp001', '/thanh-toan/mock-zalopay?app_trans_id=261124_zlp001',
+            320000, 'pending', '261124_zlp001', '/checkout/mock-zalopay?app_trans_id=261124_zlp001',
             NOW() + INTERVAL '15 minutes'
         )
         RETURNING id

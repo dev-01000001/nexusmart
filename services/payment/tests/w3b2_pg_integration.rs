@@ -582,7 +582,7 @@ async fn test_pg_w3b2_f2_zalopay_ipn_attacks_replay_skew_and_amount_mismatch() {
         .payment
         .pay_url
         .as_deref()
-        .is_some_and(|u| u.starts_with("/thanh-toan/mock-zalopay?")));
+        .is_some_and(|u| u.starts_with("/checkout/mock-zalopay?")));
 
     let p_skew = svc
         .create_payment(CreatePaymentInput {

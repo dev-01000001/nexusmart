@@ -1332,7 +1332,7 @@ pub fn format_seller_ledger_description(
     match reference_type.trim() {
         "escrow_settle" => {
             if platform_fee_vnd > 0 {
-                format!("Tiền đơn hàng {ref_id} (đã trừ phí sàn {platform_fee_vnd} VND)")
+                format!("Tiền đơn hàng {ref_id} (đã trừ phí nền tảng {platform_fee_vnd} VND)")
             } else {
                 format!("Tiền đơn hàng {ref_id}")
             }
@@ -4097,7 +4097,7 @@ mod tests {
         let settle_with_fee =
             format_seller_ledger_description("escrow_settle", "ord-1", "seller_pending:s1", 15_000);
         assert!(settle_with_fee.contains("Tiền đơn hàng ord-1"));
-        assert!(settle_with_fee.contains("phí sàn 15000"));
+        assert!(settle_with_fee.contains("phí nền tảng 15000"));
 
         let settle_no_fee =
             format_seller_ledger_description("escrow_settle", "ord-2", "seller_pending:s1", 0);

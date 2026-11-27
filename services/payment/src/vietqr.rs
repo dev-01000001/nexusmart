@@ -281,7 +281,7 @@ impl VietQrAdapter {
         match self.mode {
             VietQrMode::Mock => Ok(Vec::new()),
             VietQrMode::PayOs => Err(PaymentError::ProviderUnsupported(
-                "cổng chưa có dữ liệu: payOS chưa hỗ trợ API liệt kê giao dịch để đối soát"
+                "Cổng chưa có dữ liệu: payOS chưa hỗ trợ API liệt kê giao dịch để đối soát."
                     .to_string(),
             )),
             VietQrMode::Sepay => {
@@ -1051,8 +1051,8 @@ mod tests {
         );
         assert_eq!(err.http_status(), axum::http::StatusCode::CONFLICT);
         assert!(
-            status.message().contains("cổng chưa có dữ liệu"),
-            "expected tonic status message mentioning 'cổng chưa có dữ liệu', got {:?}",
+            status.message().contains("Cổng chưa có dữ liệu"),
+            "expected tonic status message mentioning 'Cổng chưa có dữ liệu', got {:?}",
             status.message()
         );
     }
