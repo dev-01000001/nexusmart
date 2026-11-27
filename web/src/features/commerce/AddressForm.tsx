@@ -107,7 +107,9 @@ export function AddressForm({
       .catch((err) => {
         if (!active) return;
         setFormError(
-          err instanceof ApiError ? err.message : "Không tải được danh sách tỉnh thành."
+          err instanceof ApiError
+            ? err.message
+            : "Không thể tải danh sách tỉnh/thành phố. Vui lòng thử lại sau."
         );
       })
       .finally(() => {
@@ -147,7 +149,7 @@ export function AddressForm({
           });
           setLegacyWardInactiveNotice(
             resolved.legacyWardInactive
-              ? "Phường/xã cũ không còn trong danh mục mới, chọn lại."
+              ? "Phường/xã cũ không còn trong danh mục mới. Vui lòng chọn lại."
               : null
           );
           return resolved.wardCode;
@@ -157,7 +159,11 @@ export function AddressForm({
         if (!active) return;
         setWards([]);
         setWardCode("");
-        setFormError(err instanceof ApiError ? err.message : "Không tải được danh sách phường xã.");
+        setFormError(
+          err instanceof ApiError
+            ? err.message
+            : "Không thể tải danh sách phường/xã. Vui lòng thử lại sau."
+        );
       })
       .finally(() => {
         if (active) setLoadingWards(false);
@@ -193,7 +199,7 @@ export function AddressForm({
     const cleanDist = legacyDistrict.trim();
     const cleanWard = legacyWard.trim();
     if (!cleanProv || !cleanWard) {
-      setLegacyMapError("Vui lòng nhập ít nhất Tỉnh/Thành phố cũ và Phường/Xã cũ để quy đổi.");
+      setLegacyMapError("Vui lòng nhập ít nhất tỉnh/thành phố cũ và phường/xã cũ để quy đổi.");
       setLegacyMapNotice(null);
       return;
     }
@@ -215,7 +221,7 @@ export function AddressForm({
       if (!res?.found || !res.province_code || !res.ward_code) {
         setMappedLegacyCodes(null);
         setLegacyMapError(
-          "Chưa tìm thấy địa chỉ tương ứng trong bảng quy đổi. Vui lòng chọn trực tiếp Tỉnh/Thành phố và Phường/Xã mới bên dưới."
+          "Chưa tìm thấy địa chỉ tương ứng trong bảng quy đổi. Vui lòng chọn trực tiếp tỉnh/thành phố và phường/xã mới bên dưới."
         );
         return;
       }
@@ -244,7 +250,7 @@ export function AddressForm({
       setLegacyMapError(
         getErrorMessage(
           err,
-          "Không thể tra cứu quy đổi địa chỉ cũ lúc này. Vui lòng chọn trực tiếp Tỉnh/Phường mới."
+          "Không thể tra cứu quy đổi địa chỉ cũ lúc này. Vui lòng chọn trực tiếp tỉnh/thành phố và phường/xã mới."
         )
       );
     } finally {
@@ -290,7 +296,9 @@ export function AddressForm({
       onSaved?.(created);
     } catch (err) {
       setFormError(
-        err instanceof ApiError ? err.message : "Chưa thể lưu địa chỉ lúc này. Thử lại sau."
+        err instanceof ApiError
+          ? err.message
+          : "Không thể lưu địa chỉ lúc này. Vui lòng thử lại sau."
       );
       setErrorSignal((n) => n + 1);
     } finally {
@@ -330,8 +338,8 @@ export function AddressForm({
       {legacyPanelOpen && (
         <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-3.5 sm:p-4">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Nhập địa chỉ hành chính cũ (trước sáp nhập 34 tỉnh/thành) để hệ thống tự điền Tỉnh/Thành
-            phố và Phường/Xã mới.
+            Nhập địa chỉ hành chính cũ (trước sáp nhập 34 tỉnh/thành) để hệ thống tự điền tỉnh/thành
+            phố và phường/xã mới.
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field className="gap-1.5">
@@ -430,7 +438,7 @@ export function AddressForm({
       formClassName="rounded-xl border border-border bg-card p-4 sm:p-5"
       submitVariant="ink"
       submitLabel={submitLabel ?? (isEditing ? "Cập nhật địa chỉ" : "Lưu địa chỉ nhận hàng")}
-      loadingLabel="Đang lưu"
+      loadingLabel="Đang lưu..."
       submitDisabled={loadingProvinces || loadingWards}
       submitting={submitting}
       externalError={formError}

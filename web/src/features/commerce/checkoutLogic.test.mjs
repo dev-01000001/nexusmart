@@ -31,7 +31,7 @@ test("translatePromotionWarning maps English promotion warnings to clean Vietnam
   const minMsg = translatePromotionWarning("voucher requires minimum order 350000 VND");
   assert.match(minMsg, /350\.000₫/);
   assert.doesNotMatch(minMsg, /VND/);
-  assert.match(translatePromotionWarning("does not belong to shop 1234"), /gian hàng/);
+  assert.match(translatePromotionWarning("does not belong to shop 1234"), /cửa hàng/);
 });
 
 test("mapCheckoutError maps out-of-stock, COD limit, voucher exhausted, and empty cart safely", () => {
@@ -389,19 +389,19 @@ test("Item 6: 429 rate-limit errors return HTTP 429 with rate-limit message (nev
   assert.equal(rlMiddleware.status, 429);
   assert.equal(rlMiddleware.code, "RATE_LIMITED");
   assert.match(rlMiddleware.message, /quá nhanh/i);
-  assert.doesNotMatch(rlMiddleware.message, /mã ưu đãi/i);
+  assert.doesNotMatch(rlMiddleware.message, /mã giảm giá|mã ưu đãi/i);
 
   // Real gateway 429 RESOURCE_EXHAUSTED without voucher detail
   const rlResource = mapCheckoutError("RESOURCE_EXHAUSTED", "rate limit exceeded");
   assert.equal(rlResource.status, 429);
   assert.equal(rlResource.code, "RESOURCE_EXHAUSTED");
   assert.match(rlResource.message, /quá nhanh/i);
-  assert.doesNotMatch(rlResource.message, /mã ưu đãi/i);
+  assert.doesNotMatch(rlResource.message, /mã giảm giá|mã ưu đãi/i);
 
   // Real PromotionService Lua FLASH_SOLD_OUT (gRPC ResourceExhausted -> HTTP 429 RESOURCE_EXHAUSTED)
   const flashSoldOut = mapCheckoutError("RESOURCE_EXHAUSTED", "FLASH_SOLD_OUT: no slots left");
-  assert.match(flashSoldOut.message, /Flash sale/i);
-  assert.doesNotMatch(flashSoldOut.message, /mã ưu đãi/i);
+  assert.match(flashSoldOut.message, /Flash Sale/);
+  assert.doesNotMatch(flashSoldOut.message, /mã giảm giá|mã ưu đãi/i);
 
   // Route-level helper: rate_limited GatewayError delegates to apiRoute (429 + Retry-After) except flash sold out
   const routeRateLimited = resolveCheckoutRouteError({
@@ -423,7 +423,7 @@ test("Item 6: 429 rate-limit errors return HTTP 429 with rate-limit message (nev
   assert.equal(routeFlashSoldOut.action, "respond");
   assert.equal(routeFlashSoldOut.status, 429);
   assert.equal(routeFlashSoldOut.code, "RESOURCE_EXHAUSTED");
-  assert.match(routeFlashSoldOut.message, /Flash sale/i);
+  assert.match(routeFlashSoldOut.message, /Flash Sale/);
 
   // Verify api/checkout/route.ts uses resolveCheckoutRouteError (does not map generic rate_limited to 409)
   const webSrc = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -472,17 +472,21 @@ test("Mục 1: translatePromotionWarning handles flash sale before per-user/not-
     "voucher SHOP10 per-user limit reached",
   ];
 
-  // Flash sale warnings must NEVER blame "mã ưu đãi" and must never leak English or raw UUIDs
+  // Flash Sale warnings must NEVER blame "mã giảm giá" and must never leak English or raw UUIDs
   for (const w of rawWarnings.slice(0, 8)) {
     const vi = translatePromotionWarning(w);
-    assert.match(vi, /Flash sale/i, `expected Flash sale copy for: ${w} -> ${vi}`);
-    assert.doesNotMatch(vi, /mã ưu đãi|mã gian hàng/i, `must not blame voucher for: ${w} -> ${vi}`);
+    assert.match(vi, /Flash Sale/, `expected Flash Sale copy for: ${w} -> ${vi}`);
+    assert.doesNotMatch(
+      vi,
+      /mã giảm giá|mã ưu đãi|mã cửa hàng/i,
+      `must not blame voucher for: ${w} -> ${vi}`
+    );
     assert.doesNotMatch(vi, /fsi-|per-user|sold out|not found|not active/i);
   }
-  // Specifically verify per-user flash warning mentions limit/Flash sale (not voucher)
+  // Specifically verify per-user flash warning mentions limit/Flash Sale (not voucher)
   assert.match(
     translatePromotionWarning("flash sale item fsi-per-user per-user limit (1) exceeded"),
-    /giới hạn.*Flash sale|Flash sale.*giới hạn/i
+    /giới hạn.*Flash Sale|Flash Sale.*giới hạn/
   );
 
   // Extract rejected IDs strictly from rejected flash warnings, excluding winner and vouchers
@@ -540,7 +544,7 @@ test("Mục 2: resolveCheckoutRouteError maps 429 voucher quota/budget exhaustio
   });
   assert.equal(realRateLimit.action, "rethrow");
 
-  // FLASH_SOLD_OUT MUST remain 429 RESOURCE_EXHAUSTED with Flash sale copy
+  // FLASH_SOLD_OUT MUST remain 429 RESOURCE_EXHAUSTED with Flash Sale copy
   const flashSoldOut = resolveCheckoutRouteError({
     kind: "rate_limited",
     status: 429,
@@ -552,7 +556,7 @@ test("Mục 2: resolveCheckoutRouteError maps 429 voucher quota/budget exhaustio
   if (flashSoldOut.action === "respond") {
     assert.equal(flashSoldOut.status, 429);
     assert.equal(flashSoldOut.code, "RESOURCE_EXHAUSTED");
-    assert.match(flashSoldOut.message, /Flash sale/i);
+    assert.match(flashSoldOut.message, /Flash Sale/);
   }
 });
 
@@ -563,24 +567,25 @@ test("mapCheckoutError maps SHOP_NOT_ACTIVE to 409 with clean Vietnamese message
   );
   assert.equal(fromDetail.code, "SHOP_NOT_ACTIVE");
   assert.equal(fromDetail.status, 409);
-  assert.equal(fromDetail.message, "Gian hàng hiện không hoạt động nên không thể đặt hàng.");
+  assert.equal(fromDetail.message, "Cửa hàng hiện không hoạt động nên không thể đặt hàng.");
 
   const fromCode = mapCheckoutError("SHOP_NOT_ACTIVE", "shop status pending");
   assert.equal(fromCode.code, "SHOP_NOT_ACTIVE");
   assert.equal(fromCode.status, 409);
-  assert.equal(fromCode.message, "Gian hàng hiện không hoạt động nên không thể đặt hàng.");
+  assert.equal(fromCode.message, "Cửa hàng hiện không hoạt động nên không thể đặt hàng.");
 
   const routeDecision = resolveCheckoutRouteError({
     kind: "conflict",
     status: 409,
     code: "FAILED_PRECONDITION",
-    detail: "SHOP_NOT_ACTIVE: gian hàng shop-1 hiện không ở trạng thái hoạt động (SHOP_STATUS_PENDING)",
+    detail:
+      "SHOP_NOT_ACTIVE: gian hàng shop-1 hiện không ở trạng thái hoạt động (SHOP_STATUS_PENDING)",
   });
   assert.deepEqual(routeDecision, {
     action: "respond",
     status: 409,
     code: "SHOP_NOT_ACTIVE",
-    message: "Gian hàng hiện không hoạt động nên không thể đặt hàng.",
+    message: "Cửa hàng hiện không hoạt động nên không thể đặt hàng.",
   });
 
   // SHOP_SUSPENDED remains distinct and unaffected.

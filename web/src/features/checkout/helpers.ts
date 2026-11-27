@@ -409,25 +409,25 @@ export function inspectFlashSaleStatusForSku(
     return {
       state: "sold_out",
       message:
-        "Suất ưu đãi Flash sale đã hết lượt — bạn vẫn có thể mua sản phẩm này với giá thường.",
+        "Suất ưu đãi Flash Sale đã hết lượt — bạn vẫn có thể mua sản phẩm này với giá thường.",
     };
   }
   if (foundUpcoming) {
     return {
       state: "upcoming",
-      message: "Khung giờ Flash sale chưa mở bán — sản phẩm đang được tính theo giá thường.",
+      message: "Khung giờ Flash Sale chưa mở bán — sản phẩm đang được tính theo giá thường.",
     };
   }
   if (foundEnded) {
     return {
       state: "ended",
-      message: "Khung giờ Flash sale đã kết thúc — sản phẩm đang được tính theo giá thường.",
+      message: "Khung giờ Flash Sale đã kết thúc — sản phẩm đang được tính theo giá thường.",
     };
   }
   if (cleanId) {
     return {
       state: "ended",
-      message: "Suất Flash sale không còn hiệu lực — bạn có thể tiếp tục mua với giá thường.",
+      message: "Suất Flash Sale không còn hiệu lực — bạn có thể tiếp tục mua với giá thường.",
     };
   }
   return { state: "none", message: "" };
@@ -627,7 +627,7 @@ export function resolveSkuEffectivePromotion(input: {
           ? Math.trunc(disc.original_price_vnd)
           : regular,
       shopProgramItemId: disc.item_id,
-      programName: disc.program_name || "Giảm giá gian hàng",
+      programName: disc.program_name || "Giảm giá cửa hàng",
       discountPercent: Math.trunc(disc.discount_percent || 0),
       perUserLimit: Math.max(0, Math.trunc(disc.per_user_limit || 0)),
     };
@@ -738,21 +738,21 @@ export function evaluateShopFlashLines(input: {
     const previewShortfall = flags.explicitItemWarning || soleUnexplainedLine;
     const needsRegularPriceChoice = flags.exceedsQtyLimit || previewShortfall;
     const fallbackTarget = line.hasActiveShopDiscount
-      ? "giá chương trình gian hàng"
+      ? "giá chương trình cửa hàng"
       : "Mua giá thường";
 
     let reason = "";
     if (flags.exceedsQtyLimit) {
       reason = line.hasActiveShopDiscount
-        ? `Số lượng chọn (${line.quantity}) vượt giới hạn ${perUser} suất Flash sale/tài khoản. Hãy giảm số lượng hoặc bỏ Flash để dùng ${fallbackTarget}.`
-        : `Số lượng chọn (${line.quantity}) vượt giới hạn ${perUser} suất Flash sale/tài khoản. Hãy giảm số lượng hoặc chọn ${fallbackTarget}.`;
+        ? `Số lượng chọn (${line.quantity}) vượt giới hạn ${perUser} suất Flash Sale/tài khoản. Vui lòng giảm số lượng hoặc bỏ Flash Sale để dùng ${fallbackTarget}.`
+        : `Số lượng chọn (${line.quantity}) vượt giới hạn ${perUser} suất Flash Sale/tài khoản. Vui lòng giảm số lượng hoặc chọn ${fallbackTarget}.`;
     } else if (previewShortfall) {
       reason = line.hasActiveShopDiscount
-        ? `Bạn đã dùng hết giới hạn lượt mua Flash sale hoặc suất ưu đãi không còn áp dụng cho sản phẩm này. Bỏ Flash để tiếp tục mua theo ${fallbackTarget}.`
-        : "Bạn đã dùng hết giới hạn lượt mua Flash sale hoặc suất ưu đãi không còn áp dụng cho sản phẩm này. Chọn Mua giá thường để tiếp tục đặt hàng.";
+        ? `Bạn đã dùng hết giới hạn lượt mua Flash Sale hoặc suất ưu đãi không còn áp dụng cho sản phẩm này. Vui lòng bỏ Flash Sale để tiếp tục mua theo ${fallbackTarget}.`
+        : "Bạn đã dùng hết giới hạn lượt mua Flash Sale hoặc suất ưu đãi không còn áp dụng cho sản phẩm này. Vui lòng chọn Mua giá thường để tiếp tục đặt hàng.";
     } else if (ambiguousShopShortfall) {
       reason =
-        "Một hoặc nhiều suất Flash sale trong gian hàng đã hết lượt hoặc vượt giới hạn tài khoản — hãy kiểm tra số lượng hoặc bỏ suất Flash sale không còn hiệu lực.";
+        "Một hoặc nhiều suất Flash Sale trong cửa hàng đã hết lượt hoặc vượt giới hạn tài khoản — vui lòng kiểm tra số lượng hoặc bỏ suất Flash Sale không còn hiệu lực.";
     }
 
     out[line.skuId] = {
@@ -1156,8 +1156,8 @@ export interface StoredPendingCheckoutKey {
  * created an order (consuming the flash slot or stock) and the buyer reloads (F5), the old key is
  * still restored and sent — letting the server replay or return 409 IDEMPOTENCY_KEY_CONFLICT.
  *
- * ponytail: chỉ lưu khoá đang chờ ở sessionStorage trong cùng 1 tab để chống tạo đơn trùng qua F5;
- * hai tab khác nhau cùng mở /checkout chấp nhận dùng khoá riêng (không dựng lock/BroadcastChannel đa tab).
+ * ponytail: chỉ lưu khóa đang chờ ở sessionStorage trong cùng 1 tab để chống tạo đơn trùng qua F5;
+ * hai tab khác nhau cùng mở /checkout chấp nhận dùng khóa riêng (không dựng lock/BroadcastChannel đa tab).
  */
 export function buildCheckoutIdempotencySignature(input: {
   userId: string;
@@ -1362,7 +1362,7 @@ export function getCheckoutPreviewBlockReason(input: {
     Boolean(input.hasShopDiscountItem) ||
     (input.useCoins && input.coinBalance > 0);
   if (hasAnyPromotion) {
-    return "Chưa xác thực được ưu đãi hoặc số Xu áp dụng từ hệ thống nên tạm chặn đặt hàng để tránh lệch số tiền. Vui lòng bấm Thử lại hoặc điều chỉnh ưu đãi.";
+    return "Chưa thể xác thực ưu đãi hoặc số Xu áp dụng từ hệ thống nên tạm ngừng đặt hàng để tránh sai lệch số tiền. Vui lòng chọn Thử lại hoặc điều chỉnh ưu đãi.";
   }
   return null;
 }
@@ -1639,7 +1639,7 @@ export function isCodAllowedForCheckout(input: {
       allowed: false,
       blockCode: "FLASH_SALE",
       reason:
-        "Đơn hàng có sản phẩm Flash sale chỉ hỗ trợ thanh toán trực tuyến (VietQR hoặc ZaloPay, hạn thanh toán 5 phút).",
+        "Đơn hàng có sản phẩm Flash Sale chỉ hỗ trợ thanh toán trực tuyến (VietQR hoặc ZaloPay, hạn thanh toán 5 phút).",
     };
   }
   if (input.phoneVerified === false) {
@@ -1846,7 +1846,7 @@ export function computeBuyNowSlicePricing(input: {
 }
 
 export const GENERIC_UNKNOWN_VOUCHER_MESSAGE =
-  "Mã ưu đãi không tồn tại, không còn hiệu lực hoặc không áp dụng cho đơn hàng hiện tại.";
+  "Mã giảm giá không tồn tại, không còn hiệu lực hoặc không áp dụng cho đơn hàng hiện tại.";
 
 export interface ManualVoucherShopContext {
   shopId: string;
@@ -1946,12 +1946,12 @@ export async function resolveManualVoucherCode(input: {
 }): Promise<ManualVoucherResolution> {
   const clean = (input.rawCode ?? "").trim().toUpperCase();
   if (!clean) {
-    return { ok: false, message: "Vui lòng nhập mã ưu đãi cần áp dụng." };
+    return { ok: false, message: "Vui lòng nhập mã giảm giá cần áp dụng." };
   }
   if (input.shops.length === 0) {
     return {
       ok: false,
-      message: "Hãy chọn ít nhất 1 sản phẩm trước khi áp dụng mã ưu đãi.",
+      message: "Vui lòng chọn ít nhất 1 sản phẩm trước khi áp dụng mã giảm giá.",
     };
   }
 
@@ -1971,21 +1971,21 @@ export async function resolveManualVoucherCode(input: {
         return {
           ok: false,
           scope: "SHOP",
-          message: "Đơn hàng hiện không có sản phẩm thuộc gian hàng áp dụng mã này.",
+          message: "Đơn hàng hiện không có sản phẩm thuộc cửa hàng áp dụng mã này.",
         };
       }
       if (targetShop.subtotalVnd < matched.min_order_vnd) {
         return {
           ok: false,
           scope: "SHOP",
-          message: `Mã gian hàng: Chưa đạt giá trị đơn tối thiểu ${formatVnd(matched.min_order_vnd)} của ${targetShop.shopName}.`,
+          message: `Mã giảm giá cửa hàng: Chưa đạt giá trị đơn tối thiểu ${formatVnd(matched.min_order_vnd)} của ${targetShop.shopName}.`,
         };
       }
       if (!baseEligible) {
         return {
           ok: false,
           scope: "SHOP",
-          message: `Mã gian hàng: ${translateVoucherReason(matched.ineligible_reason) || `Mã ${matched.code} chưa đủ điều kiện áp dụng.`}`,
+          message: `Mã giảm giá cửa hàng: ${translateVoucherReason(matched.ineligible_reason) || `Mã ${matched.code} chưa đủ điều kiện áp dụng.`}`,
         };
       }
       // P2-2: Always confirm known SHOP vouchers through server previewFn (category_ids, per-user limit, post-discount min order, etc.).
@@ -2002,7 +2002,7 @@ export async function resolveManualVoucherCode(input: {
           shopId: matched.shop_id,
           code: matched.code,
           discountVnd: appliedShopKnown.shop_voucher_discount_vnd,
-          message: `Đã áp dụng mã gian hàng ${targetShop.shopName} (${matched.code}, giảm ${formatVnd(appliedShopKnown.shop_voucher_discount_vnd)}).`,
+          message: `Đã áp dụng mã giảm giá của cửa hàng ${targetShop.shopName} (${matched.code}, giảm ${formatVnd(appliedShopKnown.shop_voucher_discount_vnd)}).`,
         };
       }
       const knownShopWarnings = extractVoucherWarningsForCode(
@@ -2015,7 +2015,7 @@ export async function resolveManualVoucherCode(input: {
       return {
         ok: false,
         scope: "SHOP",
-        message: `Mã gian hàng: ${knownShopCond ? translateVoucherReason(knownShopCond) : `Mã ${matched.code} chưa đủ điều kiện áp dụng cho sản phẩm của ${targetShop.shopName}.`}`,
+        message: `Mã giảm giá cửa hàng: ${knownShopCond ? translateVoucherReason(knownShopCond) : `Mã ${matched.code} chưa đủ điều kiện áp dụng cho sản phẩm của ${targetShop.shopName}.`}`,
       };
     }
 
@@ -2048,7 +2048,7 @@ export async function resolveManualVoucherCode(input: {
           message:
             input.hasShippingEstimate && totalShipFee > 0
               ? "Mã vận chuyển: Phí vận chuyển của đơn đã được hỗ trợ tối đa (0₫)."
-              : "Mã vận chuyển: Chưa có phí vận chuyển để áp dụng (hãy chọn địa chỉ giao hàng ở bước thanh toán).",
+              : "Mã vận chuyển: Chưa có phí vận chuyển để áp dụng (vui lòng chọn địa chỉ giao hàng ở bước thanh toán).",
         };
       }
       return {
@@ -2062,7 +2062,7 @@ export async function resolveManualVoucherCode(input: {
       return {
         ok: false,
         scope: "PLATFORM",
-        message: `Mã toàn sàn: ${translateVoucherReason(matched.ineligible_reason) || `Mã ${matched.code} chưa đủ điều kiện áp dụng.`}`,
+        message: `Mã giảm giá nền tảng: ${translateVoucherReason(matched.ineligible_reason) || `Mã ${matched.code} chưa đủ điều kiện áp dụng.`}`,
       };
     }
     // P1-5: Always confirm known PLATFORM vouchers through server previewFn (category_ids, post-flash totals, etc.).
@@ -2073,7 +2073,7 @@ export async function resolveManualVoucherCode(input: {
         scope: "PLATFORM",
         code: matched.code,
         discountVnd: platBdKnown.total_platform_voucher_discount_vnd,
-        message: `Đã áp dụng mã toàn sàn ${matched.code} (giảm ${formatVnd(platBdKnown.total_platform_voucher_discount_vnd)}).`,
+        message: `Đã áp dụng mã giảm giá nền tảng ${matched.code} (giảm ${formatVnd(platBdKnown.total_platform_voucher_discount_vnd)}).`,
       };
     }
     const knownPlatWarnings = extractVoucherWarningsForCode(platBdKnown?.warnings, matched.code);
@@ -2083,7 +2083,7 @@ export async function resolveManualVoucherCode(input: {
     return {
       ok: false,
       scope: "PLATFORM",
-      message: `Mã toàn sàn: ${knownPlatCond ? translateVoucherReason(knownPlatCond) : `Mã ${matched.code} chưa đủ điều kiện áp dụng cho đơn hàng hiện tại.`}`,
+      message: `Mã giảm giá nền tảng: ${knownPlatCond ? translateVoucherReason(knownPlatCond) : `Mã ${matched.code} chưa đủ điều kiện áp dụng cho đơn hàng hiện tại.`}`,
     };
   }
 
@@ -2095,7 +2095,7 @@ export async function resolveManualVoucherCode(input: {
       scope: "PLATFORM",
       code: clean,
       discountVnd: platBd.total_platform_voucher_discount_vnd,
-      message: `Đã áp dụng mã toàn sàn ${clean} (giảm ${formatVnd(platBd.total_platform_voucher_discount_vnd)}).`,
+      message: `Đã áp dụng mã giảm giá nền tảng ${clean} (giảm ${formatVnd(platBd.total_platform_voucher_discount_vnd)}).`,
     };
   }
 
@@ -2118,7 +2118,7 @@ export async function resolveManualVoucherCode(input: {
       return {
         ok: false,
         scope: "PLATFORM",
-        message: `Mã toàn sàn: ${translateVoucherReason(platCond)}`,
+        message: `Mã giảm giá nền tảng: ${translateVoucherReason(platCond)}`,
       };
     }
   }
@@ -2160,7 +2160,7 @@ export async function resolveManualVoucherCode(input: {
             message:
               input.hasShippingEstimate && totalShipFee > 0
                 ? "Mã vận chuyển: Phí vận chuyển của đơn đã được hỗ trợ tối đa (0₫)."
-                : "Mã vận chuyển: Chưa có phí vận chuyển để áp dụng (hãy chọn địa chỉ giao hàng ở bước thanh toán).",
+                : "Mã vận chuyển: Chưa có phí vận chuyển để áp dụng (vui lòng chọn địa chỉ giao hàng ở bước thanh toán).",
           };
         }
         return {
@@ -2189,7 +2189,7 @@ export async function resolveManualVoucherCode(input: {
         shopId: appliedShop.shop_id,
         code: clean,
         discountVnd: appliedShop.shop_voucher_discount_vnd,
-        message: `Đã áp dụng mã gian hàng${shopLabel} (${clean}, giảm ${formatVnd(appliedShop.shop_voucher_discount_vnd)}).`,
+        message: `Đã áp dụng mã giảm giá cửa hàng${shopLabel} (${clean}, giảm ${formatVnd(appliedShop.shop_voucher_discount_vnd)}).`,
       };
     }
 
@@ -2206,7 +2206,7 @@ export async function resolveManualVoucherCode(input: {
       return {
         ok: false,
         scope: "SHOP",
-        message: `Mã gian hàng: ${translateVoucherReason(shopCond)}`,
+        message: `Mã giảm giá cửa hàng: ${translateVoucherReason(shopCond)}`,
       };
     }
   }

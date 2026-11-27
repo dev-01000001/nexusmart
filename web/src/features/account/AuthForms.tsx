@@ -173,7 +173,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
     const nextErrors: Partial<Record<LoginFieldKey, string>> = {};
 
     if (!EMAIL_RE.test(cleanEmail)) {
-      nextErrors.email = "Nhập email hợp lệ, ví dụ tenban@gmail.com.";
+      nextErrors.email = "Vui lòng nhập địa chỉ email hợp lệ (ví dụ: tenban@gmail.com).";
     }
     if (password.length < 6) {
       nextErrors.password = "Mật khẩu cần tối thiểu 6 ký tự.";
@@ -215,7 +215,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
         setFormError(err.message);
         if (err.code === "FAILED_PRECONDITION") setNeedsVerificationEmail(cleanEmail);
       } else {
-        setFormError("Chưa đăng nhập được lúc này. Thử lại sau.");
+        setFormError("Không thể đăng nhập lúc này. Vui lòng thử lại sau.");
       }
       setErrorPulse((n) => n + 1);
     } finally {
@@ -229,7 +229,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
         <Alert role="status" className="border-border bg-badge-success-bg/40 shadow-none">
           <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
           <AlertDescription className="text-foreground">
-            Email đã xác thực. Nhập mật khẩu để đăng nhập.
+            Email đã được xác thực. Vui lòng nhập mật khẩu để đăng nhập.
           </AlertDescription>
         </Alert>
       )}
@@ -237,7 +237,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
         <Alert role="status" className="border-border bg-badge-success-bg/40 shadow-none">
           <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
           <AlertDescription className="text-foreground">
-            Mật khẩu đã được đặt lại thành công. Nhập mật khẩu mới để đăng nhập.
+            Mật khẩu đã được đặt lại thành công. Vui lòng nhập mật khẩu mới để đăng nhập.
           </AlertDescription>
         </Alert>
       )}
@@ -253,7 +253,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
       {isAuthenticated && user && (
         <div className="space-y-3 rounded-xl border border-border bg-muted/60 p-4 text-sm text-foreground">
           <p>
-            Đang đăng nhập bằng <strong className="font-semibold">{user.email}</strong>.
+            Bạn đang đăng nhập bằng <strong className="font-semibold">{user.email}</strong>.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" asChild>
@@ -368,7 +368,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
         {submitting ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            <span>Đang đăng nhập</span>
+            <span>Đang đăng nhập...</span>
           </>
         ) : (
           "Đăng nhập"
@@ -390,7 +390,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
             href="/track-order"
             className="font-medium text-brand underline-offset-4 hover:underline"
           >
-            Tra cứu đơn
+            Tra cứu đơn hàng
           </Link>
         </div>
       ) : (
@@ -401,7 +401,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
               href={withNext(registerHref, nextParam)}
               className="font-medium text-brand underline-offset-4 hover:underline"
             >
-              Đăng ký mở gian hàng
+              Đăng ký mở cửa hàng
             </Link>
           </span>
         </div>
@@ -501,7 +501,7 @@ function RegisterFormInner({
 
     const nextErrors: Partial<Record<RegFieldKey, string>> = {};
     if (cleanName.length < 2) {
-      nextErrors.fullName = "Nhập họ và tên đầy đủ.";
+      nextErrors.fullName = "Vui lòng nhập đầy đủ họ và tên.";
     }
     if (!EMAIL_RE.test(cleanEmail)) {
       nextErrors.email = "Email chưa đúng định dạng.";
@@ -541,9 +541,13 @@ function RegisterFormInner({
       setErrorPulse(0);
       setStep("otp");
       setResendCooldown(30);
-      setNotice("Mã 6 số đang được gửi tới email của bạn.");
+      setNotice("Mã xác thực 6 chữ số đang được gửi tới email của bạn.");
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Chưa tạo được tài khoản. Thử lại sau.");
+      setFormError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể tạo tài khoản lúc này. Vui lòng thử lại sau."
+      );
       setErrorPulse((n) => n + 1);
     } finally {
       setSubmitting(false);
@@ -561,7 +565,7 @@ function RegisterFormInner({
       return;
     }
     if (!/^\d{6}$/.test(cleanOtp)) {
-      setFieldErrors({ otp: "Nhập đủ 6 chữ số trong email xác thực." });
+      setFieldErrors({ otp: "Vui lòng nhập đủ 6 chữ số trong email xác thực." });
       setFormError(null);
       setErrorPulse((n) => n + 1);
       return;
@@ -605,7 +609,10 @@ function RegisterFormInner({
       router.push(`${loginHref}?${params.toString()}`);
     } catch (err) {
       setFieldErrors({
-        otp: err instanceof ApiError ? err.message : "Mã xác thực chưa đúng hoặc đã hết hạn.",
+        otp:
+          err instanceof ApiError
+            ? err.message
+            : "Mã xác thực chưa đúng hoặc đã hết hạn. Vui lòng kiểm tra và thử lại.",
       });
       setErrorPulse((n) => n + 1);
     } finally {
@@ -629,10 +636,14 @@ function RegisterFormInner({
       });
       setResendCooldown(30);
       setNotice(
-        "Mã mới đang được gửi tới email của bạn. Chưa thấy sau 1–2 phút: xem thư rác hoặc gửi lại."
+        "Mã mới đang được gửi tới email của bạn. Nếu chưa nhận được sau 1–2 phút, vui lòng kiểm tra thư mục thư rác hoặc gửi lại."
       );
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Chưa gửi lại được mã.");
+      setFormError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể gửi lại mã xác thực. Vui lòng thử lại sau."
+      );
       setErrorPulse((n) => n + 1);
     } finally {
       setResending(false);
@@ -656,8 +667,9 @@ function RegisterFormInner({
           <Info className="size-4 text-brand" aria-hidden="true" />
           <AlertDescription className="text-foreground">
             <span>
-              Mã 6 số đang được gửi tới <strong className="font-semibold">{email}</strong>, hiệu lực
-              10 phút. Chưa thấy sau 1–2 phút: xem thư rác hoặc gửi lại.
+              Mã xác thực 6 chữ số đang được gửi tới{" "}
+              <strong className="font-semibold">{email}</strong> và có hiệu lực trong 10 phút. Nếu
+              chưa nhận được sau 1–2 phút, vui lòng kiểm tra thư mục thư rác hoặc gửi lại.
             </span>
           </AlertDescription>
         </Alert>
@@ -736,7 +748,7 @@ function RegisterFormInner({
           {submitting ? (
             <>
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              <span>Đang xác thực</span>
+              <span>Đang xác thực...</span>
             </>
           ) : (
             "Xác thực và hoàn tất"
@@ -755,7 +767,7 @@ function RegisterFormInner({
             {resending ? (
               <>
                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                <span>Đang gửi lại</span>
+                <span>Đang gửi lại...</span>
               </>
             ) : resendCooldown > 0 ? (
               `Gửi lại sau ${resendCooldown}s`
@@ -977,7 +989,7 @@ function RegisterFormInner({
         {submitting ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            <span>Đang tạo tài khoản</span>
+            <span>Đang tạo tài khoản...</span>
           </>
         ) : (
           "Tạo tài khoản"
@@ -1058,7 +1070,7 @@ function ForgotPasswordFormInner({
       setError(
         err instanceof ApiError
           ? err.message
-          : "Chưa thể gửi yêu cầu lúc này. Vui lòng thử lại sau ít phút."
+          : "Không thể gửi yêu cầu lúc này. Vui lòng thử lại sau ít phút."
       );
       setErrorPulse((n) => n + 1);
     } finally {
@@ -1135,7 +1147,7 @@ function ForgotPasswordFormInner({
         {submitting ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            <span>Đang gửi liên kết</span>
+            <span>Đang gửi liên kết...</span>
           </>
         ) : (
           "Gửi liên kết đặt lại mật khẩu"
@@ -1144,7 +1156,7 @@ function ForgotPasswordFormInner({
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-muted-foreground">
         <span>
-          Nhớ mật khẩu rồi?{" "}
+          Đã nhớ mật khẩu?{" "}
           <Link
             href={loginHref}
             className="font-medium text-brand underline-offset-4 hover:underline"
@@ -1395,7 +1407,7 @@ function ResetPasswordFormInner({
         {submitting ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            <span>Đang cập nhật mật khẩu</span>
+            <span>Đang cập nhật mật khẩu...</span>
           </>
         ) : (
           "Lưu mật khẩu mới"

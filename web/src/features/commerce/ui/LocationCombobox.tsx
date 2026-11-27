@@ -159,7 +159,7 @@ export function LocationCombobox({
                 })}
                 {truncatedCount > 0 && (
                   <div className="px-2 py-1.5 text-center text-xs text-muted-foreground">
-                    Còn {truncatedCount} kết quả nữa — gõ tên để lọc nhanh hơn.
+                    Còn {truncatedCount} kết quả khác — nhập tên để lọc nhanh hơn.
                   </div>
                 )}
               </CommandGroup>

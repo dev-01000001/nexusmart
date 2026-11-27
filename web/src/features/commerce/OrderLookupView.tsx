@@ -233,14 +233,16 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
     return (
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
         <section className="mx-auto max-w-[820px] space-y-6">
-          {renderHeroHead("Nhập mã đơn và số điện thoại đặt hàng để kiểm tra không cần đăng nhập.")}
+          {renderHeroHead(
+            "Nhập mã đơn hàng và số điện thoại đặt hàng để tra cứu mà không cần đăng nhập."
+          )}
           <EmptyState
             icon={PackageSearch}
-            title="Chưa nhập mã đơn cần tra cứu"
+            title="Chưa nhập mã đơn hàng cần tra cứu"
             description="Nhập mã đơn hàng trong email xác nhận kèm số điện thoại người nhận để xem tiến trình giao hàng."
             action={
               <Button asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href="/track-order">Mở tra cứu đơn</Link>
+                <Link href="/track-order">Mở tra cứu đơn hàng</Link>
               </Button>
             }
             className="border border-border shadow-none"
@@ -307,7 +309,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                       setOrderCode(e.target.value);
                       if (formError) setFormError(null);
                     }}
-                    placeholder="VD: NM-2026..."
+                    placeholder="Ví dụ: NM-2026..."
                     disabled={isSubmitting}
                   />
                 </Field>
@@ -349,7 +351,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             {recentOrders.length > 0 && (
               <div className="mt-4 space-y-2 border-t border-border pt-4">
                 <span className="block text-xs font-medium text-muted-foreground">
-                  Đơn gần đây của bạn
+                  Đơn hàng gần đây của bạn
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {recentOrders.map((o) => {
@@ -388,8 +390,8 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
         {lookupState.kind === "idle" && (
           <EmptyState
             icon={Truck}
-            title="Nhập mã đơn và số điện thoại để bắt đầu"
-            description="Để bảo vệ quyền riêng tư, trang tra cứu công khai chỉ hiển thị thông tin người nhận đã che và khu vực giao hàng (Phường/Xã, Tỉnh/Thành phố)."
+            title="Nhập mã đơn hàng và số điện thoại để bắt đầu"
+            description="Để bảo vệ quyền riêng tư, trang tra cứu công khai chỉ hiển thị thông tin người nhận đã che và khu vực giao hàng (phường/xã, tỉnh/thành phố)."
             action={
               <Button variant="outline" asChild className="min-h-10 shadow-none sm:min-h-9">
                 <Link href="/orders">Mở đơn hàng của tôi</Link>
@@ -408,7 +410,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             description={lookupState.message}
             action={
               <Button variant="outline" asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href="/orders">Đăng nhập xem đơn của tôi</Link>
+                <Link href="/orders">Đăng nhập xem đơn hàng của tôi</Link>
               </Button>
             }
             className="border border-border shadow-none"
@@ -426,7 +428,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
 
         {lookupState.kind === "error" && (
           <ErrorState
-            title="Chưa thể tra cứu đơn hàng"
+            title="Không thể tra cứu đơn hàng"
             description={lookupState.message}
             onRetry={() => {
               const cleanCode = orderCode.trim();
@@ -508,7 +510,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                       {getPaymentMethodLabel(foundOrder.payment_method)}
                     </dd>
                     <dd className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      Tiền hàng: {formatVnd(foundOrder.subtotal_vnd)} · Phí giao hàng:{" "}
+                      Tiền hàng: {formatVnd(foundOrder.subtotal_vnd)} · Phí vận chuyển:{" "}
                       {formatVnd(foundOrder.shipping_fee_vnd)}
                     </dd>
                   </div>
@@ -546,7 +548,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                             </p>
                             <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
                               {item.sku_name ? <span>{item.sku_name}</span> : null}
-                              <span>SL {item.quantity}</span>
+                              <span>Số lượng: {item.quantity}</span>
                             </p>
                           </div>
                           <Money vnd={item.line_total_vnd} size="sm" className="shrink-0" />
@@ -565,7 +567,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                   <Timeline items={timelineItems} />
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    Chưa có mốc cập nhật hành trình cho đơn này.
+                    Chưa có mốc cập nhật hành trình cho đơn hàng này.
                   </p>
                 )}
               </div>
@@ -574,8 +576,8 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
 
               <div className="space-y-3">
                 <p className="text-xs leading-5 text-muted-foreground">
-                  Để sửa địa chỉ nhận hàng, hủy đơn, thanh toán lại hoặc gửi yêu cầu trả hàng, vui
-                  lòng đăng nhập tài khoản đặt hàng của bạn.
+                  Để sửa địa chỉ nhận hàng, hủy đơn hàng, thanh toán lại hoặc gửi yêu cầu trả
+                  hàng/hoàn tiền, vui lòng đăng nhập tài khoản đặt hàng của bạn.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button asChild className="min-h-10 shadow-none sm:min-h-9">

@@ -268,11 +268,17 @@ test("Item 6: CHECKOUT_FAILED rotates idempotency key; ambiguous error preserves
     "definite_failure"
   );
   assert.match(translateCheckoutError(err429Rate, { hasVouchers: false }), /quá nhanh/i);
-  assert.doesNotMatch(translateCheckoutError(err429Rate, { hasVouchers: false }), /mã ưu đãi/i);
+  assert.doesNotMatch(
+    translateCheckoutError(err429Rate, { hasVouchers: false }),
+    /mã giảm giá|mã ưu đãi/i
+  );
 
   const err429Res = new ApiError(429, "RESOURCE_EXHAUSTED", "");
   assert.match(translateCheckoutError(err429Res, { hasVouchers: false }), /quá nhanh/i);
-  assert.doesNotMatch(translateCheckoutError(err429Res, { hasVouchers: false }), /mã ưu đãi/i);
+  assert.doesNotMatch(
+    translateCheckoutError(err429Res, { hasVouchers: false }),
+    /mã giảm giá|mã ưu đãi/i
+  );
 });
 
 test("Mục 1: evaluateShopFlashLines attributes shortfall via rejectedFlashSaleItemIds and preserves legacy behavior when omitted", () => {
@@ -299,7 +305,7 @@ test("Mục 1: evaluateShopFlashLines attributes shortfall via rejectedFlashSale
   const withIds = evaluateShopFlashLines({
     lines: twoLines,
     previewShopFlashDiscountVnd: 200000,
-    previewWarnings: ["Sản phẩm đã vượt giới hạn suất Flash sale cho mỗi tài khoản."],
+    previewWarnings: ["Sản phẩm đã vượt giới hạn suất Flash Sale cho mỗi tài khoản."],
     rejectedFlashSaleItemIds: ["fsi-A"],
   });
   assert.equal(withIds["sku-A"]?.needsRegularPriceChoice, true);

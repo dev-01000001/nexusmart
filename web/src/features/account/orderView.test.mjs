@@ -9,11 +9,7 @@ import {
   mapOrderStatus,
   mapPaymentStatus,
 } from "./orderView.ts";
-import {
-  getOrderStatusInfo,
-  getPaymentStatusInfo,
-  getTimelineEventTitle,
-} from "./orderMeta.ts";
+import { getOrderStatusInfo, getPaymentStatusInfo, getTimelineEventTitle } from "./orderMeta.ts";
 
 const lookups = {
   product: (id) =>
@@ -127,7 +123,7 @@ test("falls back to backend names when the product is unknown to the catalog", (
     }),
     lookups
   );
-  assert.equal(v.shopName, "Gian hàng NexusMart");
+  assert.equal(v.shopName, "Cửa hàng NexusMart");
   assert.equal(v.items[0].productName, "Áo thun");
   assert.equal(v.items[0].colorName, "Trắng L");
   assert.equal(v.items[0].variantLabel, "Trắng L");
@@ -560,7 +556,7 @@ test("timeline titles distinguish switched-to-COD confirmations and shipment cre
   );
   assert.equal(
     getTimelineEventTitle(switchedCodOrder.timeline[2], switchedCodOrder.payment_method),
-    "Gian hàng đang chuẩn bị đơn hàng"
+    "Cửa hàng đang chuẩn bị đơn hàng"
   );
   assert.equal(
     getTimelineEventTitle(switchedCodOrder.timeline[3], switchedCodOrder.payment_method),
@@ -588,7 +584,7 @@ test("timeline titles distinguish switched-to-COD confirmations and shipment cre
       },
       "COD"
     ),
-    "Gian hàng đang chuẩn bị đơn hàng"
+    "Cửa hàng đang chuẩn bị đơn hàng"
   );
 
   // Buyer mapGatewayOrder timeline
@@ -596,7 +592,7 @@ test("timeline titles distinguish switched-to-COD confirmations and shipment cre
   assert.equal(buyerView.timeline[1].title, "Đơn hàng đã xác nhận");
   assert.match(buyerView.timeline[1].note, /COD/);
   assert.doesNotMatch(buyerView.timeline[1].note, /Thanh toán thành công/);
-  assert.equal(buyerView.timeline[2].title, "Gian hàng đã xác nhận");
+  assert.equal(buyerView.timeline[2].title, "Cửa hàng đã xác nhận");
   assert.equal(buyerView.timeline[3].title, "Đã tạo vận đơn");
   assert.match(buyerView.timeline[3].note, /GHN-20261126-001/);
 

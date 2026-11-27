@@ -303,12 +303,15 @@ function AccountClientInner({
       setOtpExpiresSec(Math.max(60, Math.trunc(res.expires_in_seconds ?? 300)));
       setOtpFeedback({
         ok: true,
-        message: `Đã gửi mã xác minh 6 số tới ${res.phone_masked || cleanPhone}. Nhập mã bên dưới để hoàn tất.`,
+        message: `Đã gửi mã xác minh 6 chữ số tới ${res.phone_masked || cleanPhone}. Vui lòng nhập mã bên dưới để hoàn tất.`,
       });
     } catch (err) {
       setOtpFeedback({
         ok: false,
-        message: err instanceof ApiError ? err.message : "Chưa thể gửi mã OTP lúc này.",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Không thể gửi mã OTP lúc này. Vui lòng thử lại sau.",
       });
     } finally {
       setSendingOtp(false);
@@ -324,7 +327,7 @@ function AccountClientInner({
       return;
     }
     if (!/^\d{6}$/.test(cleanOtp)) {
-      setOtpFeedback({ ok: false, message: "Nhập đủ 6 chữ số mã OTP xác minh." });
+      setOtpFeedback({ ok: false, message: "Vui lòng nhập đủ 6 chữ số mã OTP xác minh." });
       return;
     }
     setOtpFeedback(null);
@@ -355,7 +358,10 @@ function AccountClientInner({
     } catch (err) {
       setOtpFeedback({
         ok: false,
-        message: err instanceof ApiError ? err.message : "Mã OTP chưa đúng hoặc đã hết hạn.",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Mã OTP chưa đúng hoặc đã hết hạn. Vui lòng kiểm tra và thử lại.",
       });
     } finally {
       setVerifyingOtp(false);
@@ -392,7 +398,10 @@ function AccountClientInner({
     } catch (err) {
       setNotifFeedback({
         ok: false,
-        message: err instanceof ApiError ? err.message : "Chưa thể lưu cài đặt thông báo lúc này.",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Không thể lưu cài đặt thông báo lúc này. Vui lòng thử lại sau.",
       });
     } finally {
       setSavingNotifPrefs(false);
@@ -436,7 +445,7 @@ function AccountClientInner({
     const cleanPhone = phoneDraft.replace(/\s+/g, "").trim();
 
     if (cleanName.length < 2) {
-      setProfileError("Nhập họ và tên tối thiểu 2 ký tự.");
+      setProfileError("Vui lòng nhập họ và tên tối thiểu 2 ký tự.");
       return;
     }
     if (cleanPhone && !/^0\d{9,10}$/.test(cleanPhone)) {
@@ -461,7 +470,11 @@ function AccountClientInner({
       showToast("Đã cập nhật hồ sơ.");
       router.refresh();
     } catch (err) {
-      setProfileError(err instanceof ApiError ? err.message : "Chưa cập nhật được lúc này.");
+      setProfileError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể cập nhật hồ sơ lúc này. Vui lòng thử lại sau."
+      );
     } finally {
       setSavingProfile(false);
     }
@@ -489,7 +502,9 @@ function AccountClientInner({
       router.refresh();
     } catch (err) {
       setAddressError(
-        err instanceof ApiError ? err.message : "Chưa cập nhật được địa chỉ mặc định."
+        err instanceof ApiError
+          ? err.message
+          : "Không thể cập nhật địa chỉ mặc định. Vui lòng thử lại sau."
       );
     } finally {
       setBusyAddressId(null);
@@ -507,7 +522,11 @@ function AccountClientInner({
       showToast("Đã xóa địa chỉ.");
       router.refresh();
     } catch (err) {
-      setAddressError(err instanceof ApiError ? err.message : "Chưa xóa được địa chỉ.");
+      setAddressError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể xóa địa chỉ lúc này. Vui lòng thử lại sau."
+      );
     } finally {
       setBusyAddressId(null);
     }
@@ -524,7 +543,7 @@ function AccountClientInner({
 
   const handleApplyVoucher = (voucher: Voucher) => {
     setSelectedVoucher(voucher.id ?? voucher.code);
-    showToast(`Đã chọn mã ${voucher.code}.`);
+    showToast(`Đã chọn mã giảm giá ${voucher.code}.`);
     router.push("/cart");
   };
 
@@ -570,8 +589,8 @@ function AccountClientInner({
         </header>
         <div className="mx-auto max-w-[960px]">
           <ErrorState
-            title="Chưa thể tải hồ sơ tài khoản."
-            description={initialError ?? "Thử lại sau ít giây."}
+            title="Không thể tải hồ sơ tài khoản."
+            description={initialError ?? "Vui lòng thử lại sau."}
             retryHref="/account"
             className="border border-border shadow-none"
           />
@@ -654,7 +673,7 @@ function AccountClientInner({
             <AccountSettingsRow
               id="profile-info"
               title="Hồ sơ"
-              description="Thông tin liên hệ được dùng khi đặt hàng và nhận thông báo giao vận."
+              description="Thông tin liên hệ được dùng khi đặt hàng và nhận thông báo giao hàng."
             >
               <Card className="border border-border shadow-none">
                 <CardHeader className="border-b border-border pb-4">
@@ -767,7 +786,7 @@ function AccountClientInner({
             <AccountSettingsRow
               id="verify-phone"
               title="Xác minh số điện thoại"
-              description="Cần thiết khi thanh toán khi nhận hàng (COD) và nhận thông báo giao vận."
+              description="Cần thiết khi thanh toán khi nhận hàng (COD) và nhận thông báo giao hàng."
               badge={
                 <StatusBadge tone={profile.phoneVerified ? "success" : "warning"}>
                   {profile.phoneVerified ? "Đã xác minh" : "Chưa xác minh"}
@@ -790,8 +809,9 @@ function AccountClientInner({
                       className="space-y-4"
                     >
                       <p className="text-sm leading-5 text-muted-foreground">
-                        Xác minh số điện thoại qua mã OTP 6 chữ số để bật thanh toán khi nhận hàng
-                        (COD) và nhận thông báo giao vận (SMS mô phỏng, xem trong email tài khoản).
+                        Xác minh số điện thoại qua mã OTP 6 chữ số để sử dụng thanh toán khi nhận
+                        hàng (COD) và nhận thông báo giao hàng. Mã OTP được gửi tới email tài khoản
+                        của bạn.
                       </p>
 
                       <Field>
@@ -854,7 +874,7 @@ function AccountClientInner({
                               disabled={verifyingOtp}
                               className="min-h-10 shrink-0 shadow-none"
                             >
-                              {verifyingOtp ? "Đang kiểm tra..." : "Xác minh SĐT"}
+                              {verifyingOtp ? "Đang kiểm tra..." : "Xác minh số điện thoại"}
                             </Button>
                           </div>
                         </Field>
@@ -888,7 +908,7 @@ function AccountClientInner({
                       {(
                         [
                           {
-                            title: "Đơn hàng & giao vận",
+                            title: "Đơn hàng & vận chuyển",
                             inApp: "order_in_app",
                             email: "order_email",
                             push: "order_push",
@@ -981,7 +1001,7 @@ function AccountClientInner({
 
             <AccountSettingsRow
               id="recent-orders"
-              title="Đơn gần đây"
+              title="Đơn hàng gần đây"
               description={`Tổng cộng ${totalOrders} đơn hàng đã đặt tại ${brandName}.`}
               action={
                 <Link
@@ -1081,7 +1101,7 @@ function AccountClientInner({
               <EmptyState
                 icon={MapPin}
                 title="Chưa có địa chỉ nhận hàng."
-                description="Thêm địa chỉ giao hàng mặc định để tiết kiệm thời gian khi đặt đơn."
+                description="Thêm địa chỉ giao hàng mặc định để tiết kiệm thời gian khi đặt hàng."
                 action={
                   <Button
                     type="button"
@@ -1193,8 +1213,8 @@ function AccountClientInner({
             {vouchers.length === 0 ? (
               <EmptyState
                 icon={Ticket}
-                title="Chưa có mã ưu đãi khả dụng."
-                description={`Theo dõi trang ưu đãi của ${brandName} để lưu mã giảm giá mới nhất.`}
+                title="Chưa có mã giảm giá khả dụng."
+                description={`Theo dõi trang mã giảm giá của ${brandName} để lưu các mã giảm giá mới nhất.`}
                 action={
                   <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
                     <Link href="/products">Xem sản phẩm</Link>
@@ -1223,7 +1243,7 @@ function AccountClientInner({
                           <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
                             <span>Tối thiểu {formatVnd(voucher.minOrderValue)}</span>
                             {voucher.expiresAt && (
-                              <span>HSD {formatDateVi(voucher.expiresAt)}</span>
+                              <span>Hạn sử dụng: {formatDateVi(voucher.expiresAt)}</span>
                             )}
                           </p>
                         </div>
@@ -1266,7 +1286,7 @@ function AccountClientInner({
                 <div>
                   <h2 className="text-base font-semibold text-foreground">Yêu thích</h2>
                   <p className="text-[13px] text-muted-foreground">
-                    Sản phẩm bạn đã đánh dấu để xem lại hoặc thêm nhanh vào giỏ.
+                    Sản phẩm bạn đã lưu để xem lại hoặc thêm nhanh vào giỏ hàng.
                   </p>
                 </div>
                 <Link href="/products" className="text-xs font-medium text-brand hover:underline">
@@ -1278,7 +1298,7 @@ function AccountClientInner({
                 <EmptyState
                   icon={Heart}
                   title="Chưa có sản phẩm yêu thích."
-                  description="Nhấn biểu tượng tim trên trang sản phẩm để lưu lại những mẫu bạn ưng ý."
+                  description="Chọn biểu tượng yêu thích trên trang sản phẩm để lưu lại các sản phẩm bạn quan tâm."
                   action={
                     <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
                       <Link href="/products">Xem sản phẩm</Link>
@@ -1346,7 +1366,7 @@ function AccountClientInner({
                               className="min-h-10 shadow-none sm:min-h-8"
                               onClick={() => toggleWishlist(prod.id)}
                             >
-                              Bỏ
+                              Xóa
                             </Button>
                           </div>
                         </CardContent>

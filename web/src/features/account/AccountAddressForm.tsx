@@ -86,7 +86,7 @@ export function AccountAddressForm({
   const [wardCode, setWardCode] = useState(initialResolution.wardCode);
   const [legacyWardInactiveNotice, setLegacyWardInactiveNotice] = useState<string | null>(
     initialResolution.legacyWardInactive
-      ? "Phường/xã cũ không còn trong danh mục mới, vui lòng chọn lại."
+      ? "Phường/xã cũ không còn trong danh mục mới. Vui lòng chọn lại."
       : null
   );
   const [loadingWards, setLoadingWards] = useState(false);
@@ -143,7 +143,7 @@ export function AccountAddressForm({
           });
           setLegacyWardInactiveNotice(
             resolved.legacyWardInactive
-              ? "Phường/xã cũ không còn trong danh mục mới, vui lòng chọn lại."
+              ? "Phường/xã cũ không còn trong danh mục mới. Vui lòng chọn lại."
               : null
           );
           return resolved.wardCode;
@@ -153,7 +153,11 @@ export function AccountAddressForm({
         if (!active) return;
         setWards([]);
         setWardCode("");
-        setFormError(err instanceof ApiError ? err.message : "Không tải được danh sách phường xã.");
+        setFormError(
+          err instanceof ApiError
+            ? err.message
+            : "Không thể tải danh sách phường/xã. Vui lòng thử lại sau."
+        );
       })
       .finally(() => {
         if (active) setLoadingWards(false);
@@ -195,7 +199,7 @@ export function AccountAddressForm({
     const cleanDist = legacyDistrict.trim();
     const cleanWard = legacyWard.trim();
     if (!cleanProv || !cleanWard) {
-      setLegacyMapError("Vui lòng nhập ít nhất Tỉnh/Thành phố cũ và Phường/Xã cũ để quy đổi.");
+      setLegacyMapError("Vui lòng nhập ít nhất tỉnh/thành phố cũ và phường/xã cũ để quy đổi.");
       setLegacyMapNotice(null);
       return;
     }
@@ -217,7 +221,7 @@ export function AccountAddressForm({
       if (!res?.found || !res.province_code || !res.ward_code) {
         setMappedLegacyCodes(null);
         setLegacyMapError(
-          "Chưa tìm thấy địa chỉ tương ứng trong bảng quy đổi. Vui lòng chọn trực tiếp Tỉnh/Thành phố và Phường/Xã mới bên dưới."
+          "Chưa tìm thấy địa chỉ tương ứng trong bảng quy đổi. Vui lòng chọn trực tiếp tỉnh/thành phố và phường/xã mới bên dưới."
         );
         return;
       }
@@ -245,7 +249,7 @@ export function AccountAddressForm({
       setLegacyMapError(
         getErrorMessage(
           err,
-          "Không thể tra cứu quy đổi địa chỉ cũ lúc này. Vui lòng chọn trực tiếp Tỉnh/Phường mới."
+          "Không thể tra cứu quy đổi địa chỉ cũ lúc này. Vui lòng chọn trực tiếp tỉnh/thành phố và phường/xã mới."
         )
       );
     } finally {
@@ -295,7 +299,11 @@ export function AccountAddressForm({
         isDefault: a.isDefault,
       });
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Chưa lưu được địa chỉ lúc này.");
+      setFormError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể lưu địa chỉ lúc này. Vui lòng thử lại sau."
+      );
       setErrorSignal((n) => n + 1);
     } finally {
       setSubmitting(false);
@@ -326,7 +334,7 @@ export function AccountAddressForm({
       {legacyPanelOpen && (
         <div className="space-y-3 rounded-lg border border-border bg-background p-4">
           <FieldDescription className="text-xs">
-            Nhập địa chỉ hành chính cũ để hệ thống tự điền Tỉnh/Thành phố và Phường/Xã mới.
+            Nhập địa chỉ hành chính cũ để hệ thống tự điền tỉnh/thành phố và phường/xã mới.
           </FieldDescription>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field>
@@ -397,7 +405,7 @@ export function AccountAddressForm({
           <span className="text-muted-foreground">{previewProvince?.etaDays ?? "1–3 ngày"}</span>
         </span>
         <span className="inline-flex items-baseline gap-1 text-muted-foreground">
-          <span>Phí tham khảo:</span>
+          <span>Phí vận chuyển tham khảo:</span>
           <Money vnd={previewProvince?.shippingFee ?? 28000} size="sm" />
         </span>
       </div>
@@ -426,7 +434,7 @@ export function AccountAddressForm({
       minStreetLength={5}
       submitVariant="primary"
       submitLabel={buttonText}
-      loadingLabel="Đang lưu"
+      loadingLabel="Đang lưu..."
       submitDisabled={loadingWards}
       submitting={submitting}
       externalError={formError}

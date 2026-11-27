@@ -48,12 +48,12 @@ export const ORDER_STATUS_INFO: Record<GatewayOrderStatus, StatusMeta> = {
   CONFIRMED: {
     label: GATEWAY_ORDER_STATUS_LABELS.CONFIRMED,
     tone: "neutral",
-    description: "Đơn hàng đã được ghi nhận và chuyển tới gian hàng để chuẩn bị.",
+    description: "Đơn hàng đã được ghi nhận và chuyển tới cửa hàng để chuẩn bị.",
   },
   PREPARING: {
     label: GATEWAY_ORDER_STATUS_LABELS.PREPARING,
     tone: "warn",
-    description: "Gian hàng đang kiểm tra và đóng gói sản phẩm cho đơn hàng của bạn.",
+    description: "Cửa hàng đang kiểm tra và đóng gói sản phẩm cho đơn hàng của bạn.",
   },
   SHIPPING: {
     label: GATEWAY_ORDER_STATUS_LABELS.SHIPPING,
@@ -79,7 +79,7 @@ export const ORDER_STATUS_INFO: Record<GatewayOrderStatus, StatusMeta> = {
   RETURN_REQUESTED: {
     label: GATEWAY_ORDER_STATUS_LABELS.RETURN_REQUESTED,
     tone: "warn",
-    description: "Yêu cầu trả hàng của bạn đã được gửi và đang chờ gian hàng xử lý.",
+    description: "Yêu cầu trả hàng của bạn đã được gửi và đang chờ cửa hàng xử lý.",
   },
   RETURNED: {
     label: GATEWAY_ORDER_STATUS_LABELS.RETURNED,
@@ -266,7 +266,7 @@ export function resolveUnpaidVietQrCancelGroup<
  * Natural Vietnamese confirmation copy when cancelling an unpaid multi-shop VietQR order.
  */
 export function formatUnpaidGroupCancelWarning(shopCount: number): string {
-  return `Hủy đơn chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm ${shopCount} gian hàng`;
+  return `Hủy đơn chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm ${shopCount} cửa hàng`;
 }
 
 export function needsVietQrPayment(
@@ -316,8 +316,8 @@ function formatTimelinePaymentMethod(rawMethod: string): string {
 
 function formatCancelActorPrefix(rawActor: string): string {
   const actor = rawActor.trim().toLowerCase();
-  if (actor === "buyer") return "Người mua hủy đơn";
-  if (actor === "seller") return "Gian hàng hủy đơn";
+  if (actor === "buyer") return "Khách hàng hủy đơn";
+  if (actor === "seller") return "Cửa hàng hủy đơn";
   if (
     actor === "admin" ||
     actor === "super_admin" ||
@@ -350,7 +350,7 @@ export function localizeRefundReason(raw: string | null | undefined): string {
     return "Hoàn tiền cho yêu cầu trả hàng";
   }
   if (lower === "order returned to seller") {
-    return "Hoàn tiền do kiện hàng đã hoàn về gian hàng";
+    return "Hoàn tiền do kiện hàng đã hoàn về cửa hàng";
   }
   if (lower === "order_cancelled_auto_refund" || lower === "order cancelled") {
     return "Tự động hoàn tiền do đơn hàng đã bị hủy";
@@ -359,7 +359,7 @@ export function localizeRefundReason(raw: string | null | undefined): string {
     return "Đơn hàng quá hạn thanh toán";
   }
   if (lower === "seller_confirm_timeout" || lower === "seller confirm timeout") {
-    return "Gian hàng quá hạn xác nhận đơn hàng";
+    return "Cửa hàng quá hạn xác nhận đơn hàng";
   }
   if (lower === "payment initialization failed") {
     return "Khởi tạo thanh toán thất bại";
@@ -388,8 +388,8 @@ export function localizeRefundReason(raw: string | null | undefined): string {
     const detail = (cancelledMatch[2] ?? "").trim();
     return detail ? `${prefix}: ${detail}` : prefix;
   }
-  if (lower === "buyer_cancelled") return "Người mua hủy đơn";
-  if (lower === "seller_cancelled") return "Gian hàng hủy đơn";
+  if (lower === "buyer_cancelled") return "Khách hàng hủy đơn";
+  if (lower === "seller_cancelled") return "Cửa hàng hủy đơn";
   if (lower === "admin_cancelled") return "Quản trị viên hủy đơn";
 
   return trimmed;
@@ -412,8 +412,8 @@ function localizeCoreTimelineNote(trimmed: string): string {
     const oldFeeRaw = buyerAddrMatch[2];
     const newFeeRaw = buyerAddrMatch[3];
     const base = loc
-      ? `Người mua đã cập nhật địa chỉ nhận hàng (${loc})`
-      : "Người mua đã cập nhật địa chỉ nhận hàng";
+      ? `Khách hàng đã cập nhật địa chỉ nhận hàng (${loc})`
+      : "Khách hàng đã cập nhật địa chỉ nhận hàng";
     if (oldFeeRaw !== undefined && newFeeRaw !== undefined) {
       const oldFee = Number.parseInt(oldFeeRaw, 10);
       const newFee = Number.parseInt(newFeeRaw, 10);
@@ -441,22 +441,22 @@ function localizeCoreTimelineNote(trimmed: string): string {
       : `${prefix} qua ${carrierName}.`;
   }
   if (lower === "shipment recreation queued for async retry after address update") {
-    return "Đang xếp hàng tạo lại vận đơn sau khi cập nhật địa chỉ.";
+    return "Đang chờ tạo lại vận đơn sau khi cập nhật địa chỉ.";
   }
   if (lower === "shipment recreation failed after address update; seller can recreate shipment") {
-    return "Tạo lại vận đơn sau khi cập nhật địa chỉ thất bại; gian hàng có thể tạo lại vận đơn.";
+    return "Tạo lại vận đơn sau khi cập nhật địa chỉ thất bại; cửa hàng có thể tạo lại vận đơn.";
   }
   if (
     lower ===
     "shipment restoration to the original address queued for async retry after address update was rejected"
   ) {
-    return "Đang xếp hàng khôi phục vận đơn về địa chỉ cũ sau khi đổi địa chỉ bị từ chối.";
+    return "Đang chờ khôi phục vận đơn về địa chỉ cũ sau khi đổi địa chỉ bị từ chối.";
   }
   if (
     lower ===
     "shipment restoration to the original address failed after address update was rejected; seller can recreate shipment"
   ) {
-    return "Khôi phục vận đơn về địa chỉ cũ thất bại; gian hàng có thể tạo lại vận đơn.";
+    return "Khôi phục vận đơn về địa chỉ cũ thất bại; cửa hàng có thể tạo lại vận đơn.";
   }
 
   // [SHIPMENT_STATUS] <inner note>
@@ -496,25 +496,25 @@ function localizeCoreTimelineNote(trimmed: string): string {
     return "Đơn hàng đã được tạo và đang chờ hoàn tất thanh toán.";
   }
   if (lower.includes("order created and confirmed (cod)")) {
-    return "Đơn hàng thanh toán khi nhận hàng đã được xác nhận, chờ gian hàng chuẩn bị.";
+    return "Đơn hàng thanh toán khi nhận hàng đã được xác nhận, chờ cửa hàng chuẩn bị.";
   }
   if (lower.includes("order created and confirmed (vietqr)")) {
     return "Đơn hàng VietQR đã được tạo và xác nhận.";
   }
   if (lower.includes("order created and confirmed (zalopay)")) {
-    return "Đơn hàng Ví điện tử ZaloPay đã được tạo và xác nhận.";
+    return "Đơn hàng ví điện tử ZaloPay đã được tạo và xác nhận.";
   }
   if (lower.includes("order created and confirmed")) {
-    return "Đơn hàng đã được tạo và xác nhận, chờ gian hàng chuẩn bị.";
+    return "Đơn hàng đã được tạo và xác nhận, chờ cửa hàng chuẩn bị.";
   }
   if (lower.includes("awaiting vietqr payment") || lower.includes("order created (vietqr)")) {
     return "Đơn hàng đã được tạo và đang chờ hoàn tất chuyển khoản VietQR.";
   }
   if (lower.includes("awaiting zalopay payment") || lower.includes("order created (zalopay)")) {
-    return "Đơn hàng đã được tạo và đang chờ hoàn tất thanh toán qua Ví ZaloPay.";
+    return "Đơn hàng đã được tạo và đang chờ hoàn tất thanh toán qua ví ZaloPay.";
   }
   if (lower.includes("switched to cod") || lower.includes("payment switched to cod")) {
-    return "Người mua đã đổi sang thanh toán khi nhận hàng (COD) và đơn hàng được xác nhận.";
+    return "Khách hàng đã đổi sang thanh toán khi nhận hàng (COD) và đơn hàng được xác nhận.";
   }
   if (lower.includes("payment succeeded")) {
     return "Hệ thống đã xác nhận thanh toán thành công.";
@@ -563,29 +563,29 @@ function localizeCoreTimelineNote(trimmed: string): string {
     return `Lý do yêu cầu trả hàng: ${trimmed.slice("return requested:".length).trim()}`;
   }
   if (lower === "buyer submitted additional evidence") {
-    return "Người mua đã bổ sung thêm bằng chứng cho yêu cầu trả hàng.";
+    return "Khách hàng đã bổ sung bằng chứng cho yêu cầu trả hàng.";
   }
   if (lower === "seller accepted refund without return shipment") {
-    return "Gian hàng đã chấp thuận hoàn tiền không cần gửi trả hàng.";
+    return "Cửa hàng đã chấp thuận hoàn tiền không cần gửi trả hàng.";
   }
   if (lower === "seller accepted return; awaiting buyer return shipment") {
-    return "Gian hàng đã chấp thuận yêu cầu trả hàng và đang chờ người mua gửi lại hàng.";
+    return "Cửa hàng đã chấp thuận yêu cầu trả hàng và đang chờ khách hàng gửi lại hàng.";
   }
   if (lower === "auto-accepted return after seller response deadline expired") {
-    return "Hệ thống tự động chấp thuận trả hàng do gian hàng quá hạn phản hồi.";
+    return "Hệ thống tự động chấp thuận trả hàng do cửa hàng quá hạn phản hồi.";
   }
   if (lower === "auto-confirmed returned goods after seller inspection deadline expired") {
-    return "Hệ thống tự động xác nhận nhận hàng trả do gian hàng quá hạn kiểm tra.";
+    return "Hệ thống tự động xác nhận nhận hàng trả do cửa hàng quá hạn kiểm tra.";
   }
   if (
     lower.includes("seller confirmed return") ||
     lower.includes("confirmed returned goods") ||
     lower.includes("confirmed receipt of returned")
   ) {
-    return "Gian hàng đã xác nhận nhận đủ hàng trả và chuyển bước hoàn tiền.";
+    return "Cửa hàng đã xác nhận nhận đủ hàng trả và chuyển bước hoàn tiền.";
   }
   if (lower === "admin requested additional evidence from buyer") {
-    return "Quản trị viên đã yêu cầu người mua bổ sung thêm bằng chứng.";
+    return "Quản trị viên đã yêu cầu khách hàng bổ sung bằng chứng.";
   }
   if (lower === "admin approved refund") {
     return "Quản trị viên đã phê duyệt hoàn tiền cho yêu cầu trả hàng.";
@@ -603,7 +603,7 @@ function localizeCoreTimelineNote(trimmed: string): string {
     return "Hệ thống tự động chuyển khiếu nại do không thể tạo vận đơn hoàn trả trước hạn.";
   }
   if (lower === "closed automatically: buyer did not ship return within deadline") {
-    return "Hệ thống tự động đóng yêu cầu do người mua quá hạn gửi hàng trả.";
+    return "Hệ thống tự động đóng yêu cầu do khách hàng quá hạn gửi hàng trả.";
   }
   const unsyncedEscMatch =
     /^escalated\s+automatically:\s+return\s+shipment\s+could\s+not\s+be\s+cancelled\s+and\s+remained\s+unsynced\s+after\s+(\d+)\s+deadline\s+extensions$/i.exec(
@@ -616,23 +616,23 @@ function localizeCoreTimelineNote(trimmed: string): string {
     return "Hệ thống tự động chuyển khiếu nại do vận đơn hoàn trả quá hạn vận chuyển (14 ngày).";
   }
   if (lower === "closed automatically: buyer did not escalate rejection within deadline") {
-    return "Hệ thống tự động đóng yêu cầu do người mua không khiếu nại trong thời hạn.";
+    return "Hệ thống tự động đóng yêu cầu do khách hàng không khiếu nại trong thời hạn.";
   }
   if (lower === "closed automatically: buyer did not provide requested evidence within deadline") {
-    return "Hệ thống tự động đóng yêu cầu do người mua quá hạn bổ sung bằng chứng.";
+    return "Hệ thống tự động đóng yêu cầu do khách hàng quá hạn bổ sung bằng chứng.";
   }
 
   // Forward / async shipment notes
   if (lower.includes("seller confirmed")) {
-    return "Gian hàng đã xác nhận và bắt đầu đóng gói sản phẩm.";
+    return "Cửa hàng đã xác nhận và bắt đầu đóng gói sản phẩm.";
   }
   if (lower === "shipment creation queued for async retry") {
-    return "Đang xếp hàng tạo vận đơn tự động với hãng vận chuyển.";
+    return "Đang chờ tạo vận đơn tự động với đơn vị vận chuyển.";
   }
   const asyncShipFailMatch =
     /^async\s+shipment\s+creation\s+failed\s+after\s+(\d+)\s+attempts$/i.exec(trimmed);
   if (asyncShipFailMatch) {
-    return `Tạo vận đơn tự động thất bại sau ${asyncShipFailMatch[1]} lần thử. Gian hàng có thể tạo lại vận đơn.`;
+    return `Tạo vận đơn tự động thất bại sau ${asyncShipFailMatch[1]} lần thử. Cửa hàng có thể tạo lại vận đơn.`;
   }
   const createdViaMatch =
     /^shipment\s+created\s+(asynchronously\s+)?via\s+([^\s(]+)(?:\s*\(tracking:\s*([^)]+)\))?/i.exec(
@@ -642,7 +642,7 @@ function localizeCoreTimelineNote(trimmed: string): string {
     const isAsync = Boolean(createdViaMatch[1]);
     const carrierName = formatCarrierLabel(createdViaMatch[2]);
     const track = createdViaMatch[3]?.trim();
-    const subject = isAsync ? "Hệ thống đã tạo vận đơn tự động" : "Gian hàng đã tạo vận đơn";
+    const subject = isAsync ? "Hệ thống đã tạo vận đơn tự động" : "Cửa hàng đã tạo vận đơn";
     return track
       ? `${subject} qua ${carrierName} (mã vận đơn: ${track}).`
       : `${subject} qua ${carrierName}.`;
@@ -652,8 +652,8 @@ function localizeCoreTimelineNote(trimmed: string): string {
     const carrierName = formatCarrierLabel(shippedMatch[1]);
     const track = shippedMatch[2]?.trim();
     return track
-      ? `Gian hàng đã tạo vận đơn qua ${carrierName} (mã vận đơn: ${track}).`
-      : `Gian hàng đã tạo vận đơn qua ${carrierName}.`;
+      ? `Cửa hàng đã tạo vận đơn qua ${carrierName} (mã vận đơn: ${track}).`
+      : `Cửa hàng đã tạo vận đơn qua ${carrierName}.`;
   }
   if (lower === "synced live forward shipment after pending_shipment_cancel ttl expiry") {
     return "Đã đồng bộ lại vận đơn thực tế sau khi hết thời gian chờ hủy vận đơn.";
@@ -674,16 +674,16 @@ function localizeCoreTimelineNote(trimmed: string): string {
     return `Cập nhật vận chuyển: ${getShipmentStatusInfo(st).label}.`;
   }
   if (lower.includes("shipment created")) {
-    return "Gian hàng đã tạo vận đơn và đang chờ đơn vị vận chuyển lấy hàng.";
+    return "Cửa hàng đã tạo vận đơn và đang chờ đơn vị vận chuyển lấy hàng.";
   }
   if (lower.includes("seller shipped") || lower.includes("handed to carrier")) {
-    return "Gian hàng đã bàn giao kiện hàng cho đơn vị vận chuyển.";
+    return "Cửa hàng đã bàn giao kiện hàng cho đơn vị vận chuyển.";
   }
   if (lower.includes("buyer confirmed receipt")) {
-    return "Người mua đã xác nhận nhận đủ hàng.";
+    return "Khách hàng đã xác nhận nhận đủ hàng.";
   }
   if (lower.includes("seller_confirm_timeout") || lower.includes("seller confirm timeout")) {
-    return "Đơn hàng tự động hủy do gian hàng quá hạn xác nhận.";
+    return "Đơn hàng tự động hủy do cửa hàng quá hạn xác nhận.";
   }
   if (lower.includes("auto-completed") || lower.includes("auto_complete")) {
     return "Đơn hàng tự động hoàn tất sau 7 ngày kể từ khi giao thành công.";
@@ -698,10 +698,10 @@ function localizeCoreTimelineNote(trimmed: string): string {
     return "Đơn vị vận chuyển đã giao hàng thành công.";
   }
   if (lower === "order returned to seller") {
-    return "Kiện hàng đã được hoàn trả về gian hàng.";
+    return "Kiện hàng đã được hoàn trả về cửa hàng.";
   }
   if (lower === "order returned" || lower === "returned") {
-    return "Kiện hàng đã hoàn về gian hàng.";
+    return "Kiện hàng đã hoàn về cửa hàng.";
   }
   return trimmed;
 }
@@ -820,10 +820,10 @@ export function normalizeEnumSuffix(raw: string | undefined, prefix: string): st
 
 export const RETURN_STATUS_INFO: Record<string, StatusMeta> = {
   PENDING: {
-    label: "Chờ gian hàng phản hồi",
+    label: "Chờ cửa hàng phản hồi",
     tone: "warn",
     description:
-      "Gian hàng có 3 ngày để phản hồi. Nếu quá hạn chưa phản hồi, hệ thống tự động chấp nhận trả hàng về.",
+      "Cửa hàng có 3 ngày để phản hồi. Nếu quá hạn chưa phản hồi, hệ thống tự động chấp nhận yêu cầu trả hàng.",
   },
   AWAITING_SHIPMENT: {
     label: "Chờ gửi hàng trả về",
@@ -834,13 +834,13 @@ export const RETURN_STATUS_INFO: Record<string, StatusMeta> = {
   IN_TRANSIT: {
     label: "Hàng trả đang vận chuyển",
     tone: "neutral",
-    description: "Đơn vị vận chuyển đã lấy hàng trả và đang chuyển về kho gian hàng.",
+    description: "Đơn vị vận chuyển đã lấy hàng trả và đang chuyển về kho cửa hàng.",
   },
   RECEIVED: {
-    label: "Gian hàng đã nhận hàng trả",
+    label: "Cửa hàng đã nhận hàng trả",
     tone: "neutral",
     description:
-      "Gian hàng có 3 ngày để kiểm tra hàng trả và xác nhận hoàn tiền. Quá hạn hệ thống tự xác nhận.",
+      "Cửa hàng có 3 ngày để kiểm tra hàng trả và xác nhận hoàn tiền. Nếu quá hạn, hệ thống tự động xác nhận.",
   },
   REFUNDING: {
     label: "Đang xử lý hoàn tiền",
@@ -855,13 +855,13 @@ export const RETURN_STATUS_INFO: Record<string, StatusMeta> = {
       "Đơn hàng đã hoàn tất thủ tục trả hàng và ghi nhận lệnh hoàn tiền. Theo dõi tiến trình chuyển khoản bên dưới.",
   },
   REJECTED: {
-    label: "Gian hàng từ chối",
+    label: "Cửa hàng từ chối",
     tone: "neg",
     description:
-      "Gian hàng đã từ chối yêu cầu. Bạn có 3 ngày để mở khiếu nại lên NexusMart nếu chưa đồng ý.",
+      "Cửa hàng đã từ chối yêu cầu. Bạn có 3 ngày để mở khiếu nại lên NexusMart nếu không đồng ý.",
   },
   ESCALATED: {
-    label: "Đang khiếu nại lên sàn",
+    label: "Đang khiếu nại lên nền tảng",
     tone: "warn",
     description:
       "Quản trị viên NexusMart đang xem xét chứng từ hai bên để đưa ra quyết định phân xử.",
@@ -893,11 +893,11 @@ export function getReturnStatusInfo(rawStatus: string | undefined): StatusMeta {
 export function getReturnFeeBearerLabel(rawBearer: string | undefined): string {
   switch ((rawBearer ?? "").trim().toUpperCase()) {
     case "SELLER":
-      return "Gian hàng chịu phí";
+      return "Cửa hàng chịu phí";
     case "BUYER":
-      return "Người mua chịu phí";
+      return "Khách hàng chịu phí";
     case "PLATFORM":
-      return "Sàn hỗ trợ phí";
+      return "Nền tảng hỗ trợ phí";
     default:
       return "Chưa ấn định";
   }
@@ -1044,13 +1044,13 @@ export function getTimelineEventTitle(
     case "PREPARING":
       return isShipmentCreatedTimelineNote(ev.note)
         ? "Đã tạo vận đơn"
-        : "Gian hàng đang chuẩn bị đơn hàng";
+        : "Cửa hàng đang chuẩn bị đơn hàng";
     case "SHIPPING":
       return "Đã bàn giao cho đơn vị vận chuyển";
     case "DELIVERED":
       return "Đơn hàng đã giao thành công";
     case "COMPLETED":
-      return "Người mua đã xác nhận nhận hàng";
+      return "Khách hàng đã xác nhận nhận hàng";
     case "CANCELLED":
       return "Đơn hàng đã hủy";
     case "RETURN_REQUESTED":
@@ -1109,40 +1109,40 @@ export function getShopStatusInfo(status: string, rejectionReason?: string): Sta
           label: "Yêu cầu bổ sung",
           tone: "warn",
           description:
-            "Quản trị viên yêu cầu bạn bổ sung hoặc chỉnh sửa hồ sơ gian hàng trước khi xét duyệt lại.",
+            "Quản trị viên yêu cầu bạn bổ sung hoặc chỉnh sửa hồ sơ cửa hàng trước khi xét duyệt lại.",
         };
       }
       return {
         label: "Đang chờ duyệt",
         tone: "warn",
         description:
-          "Hồ sơ đăng ký gian hàng của bạn đã được gửi và đang chờ quản trị viên xét duyệt.",
+          "Hồ sơ đăng ký cửa hàng của bạn đã được gửi và đang chờ quản trị viên xét duyệt.",
       };
     case "ACTIVE":
       return {
         label: "Đang hoạt động",
         tone: "pos",
         description:
-          "Gian hàng của bạn đã được duyệt. Bạn có thể vào Kênh Người Bán để quản lý sản phẩm và đơn hàng.",
+          "Cửa hàng của bạn đã được duyệt. Bạn có thể vào Kênh Người Bán để quản lý sản phẩm và đơn hàng.",
       };
     case "REJECTED":
       return {
         label: "Chưa được duyệt",
         tone: "neg",
         description:
-          "Hồ sơ gian hàng chưa đạt yêu cầu. Vui lòng xem lý do và cập nhật đăng ký mới.",
+          "Hồ sơ cửa hàng chưa đạt yêu cầu. Vui lòng xem lý do và cập nhật hồ sơ đăng ký mới.",
       };
     case "SUSPENDED":
       return {
         label: "Tạm ngưng",
         tone: "neg",
-        description: "Gian hàng hiện đang tạm ngưng hoạt động. Vui lòng liên hệ bộ phận hỗ trợ.",
+        description: "Cửa hàng hiện đang tạm ngưng hoạt động. Vui lòng liên hệ bộ phận hỗ trợ.",
       };
     default:
       return {
         label: "Đang xử lý",
         tone: "neutral",
-        description: "Đang cập nhật trạng thái gian hàng.",
+        description: "Đang cập nhật trạng thái cửa hàng.",
       };
   }
 }
@@ -1183,11 +1183,11 @@ export function normalizeNotificationHref(rawLink: string): string | null {
 export function getVoucherScopeLabel(scope: string, shopName?: string): string {
   switch (scope.toUpperCase()) {
     case "PLATFORM":
-      return "Toàn sàn";
+      return "Nền tảng";
     case "FREESHIP":
       return "Vận chuyển";
     case "SHOP":
-      return shopName || "Gian hàng";
+      return shopName || "Cửa hàng";
     default:
       return "Ưu đãi";
   }
@@ -1239,20 +1239,20 @@ export function buildBuyerOrderBreakdownLines(
   if (shopProg > 0) {
     lines.push({
       key: "shop_program",
-      label: "Giảm giá chương trình gian hàng",
+      label: "Giảm giá chương trình cửa hàng",
       amountVnd: -shopProg,
       isDiscount: true,
     });
   }
   lines.push({
     key: "shop_voucher",
-    label: "Voucher gian hàng",
+    label: "Mã giảm giá của cửa hàng",
     amountVnd: -Math.trunc(order.shop_voucher_discount_vnd ?? 0),
     isDiscount: true,
   });
   lines.push({
     key: "platform_voucher",
-    label: "Voucher toàn sàn",
+    label: "Mã giảm giá của nền tảng",
     amountVnd: -Math.trunc(order.platform_voucher_discount_vnd ?? 0),
     isDiscount: true,
   });
@@ -1266,7 +1266,7 @@ export function buildBuyerOrderBreakdownLines(
   if (shopFreeship > 0) {
     lines.push({
       key: "shop_freeship",
-      label: "Gian hàng hỗ trợ phí ship",
+      label: "Cửa hàng hỗ trợ phí vận chuyển",
       amountVnd: -shopFreeship,
       isDiscount: true,
     });

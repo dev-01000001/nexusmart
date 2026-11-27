@@ -177,7 +177,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
             <QrCode className="size-8 text-muted-foreground" aria-hidden="true" />
             <span className="text-xs leading-relaxed text-muted-foreground">
               {safeQrUrl
-                ? "Không tải được ảnh mã VietQR."
+                ? "Không thể tải ảnh mã VietQR. Vui lòng thử tải lại."
                 : "Chưa có ảnh mã VietQR từ cổng thanh toán."}
             </span>
             {safeQrUrl && (
@@ -219,7 +219,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
             ) : (
               <Copy className="size-3.5" aria-hidden="true" />
             )}
-            <span>{copiedKey === "amount" ? "Đã chép" : "Chép số tiền"}</span>
+            <span>{copiedKey === "amount" ? "Đã sao chép" : "Sao chép số tiền"}</span>
           </Button>
         </div>
 
@@ -242,7 +242,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
             ) : (
               <Copy className="size-3.5" aria-hidden="true" />
             )}
-            <span>{copiedKey === "reference" ? "Đã chép" : "Chép nội dung"}</span>
+            <span>{copiedKey === "reference" ? "Đã sao chép" : "Sao chép nội dung"}</span>
           </Button>
         </div>
 
@@ -274,7 +274,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
                 ) : (
                   <Copy className="size-3.5" aria-hidden="true" />
                 )}
-                <span>{copiedKey === "account" ? "Đã chép" : "Chép STK"}</span>
+                <span>{copiedKey === "account" ? "Đã sao chép" : "Sao chép số tài khoản"}</span>
               </Button>
             )}
           </div>
@@ -300,7 +300,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
               ) : (
                 <Copy className="size-3.5" aria-hidden="true" />
               )}
-              <span>{copiedKey === "qr" ? "Đã chép" : "Chép chuỗi QR"}</span>
+              <span>{copiedKey === "qr" ? "Đã sao chép" : "Sao chép chuỗi QR"}</span>
             </Button>
           </div>
         )}

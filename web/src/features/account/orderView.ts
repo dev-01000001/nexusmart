@@ -1,6 +1,6 @@
 // Chuyển đơn hàng từ gateway (snake_case, trạng thái backend) sang kiểu `Order` mà UI
 // người mua đang dùng. Hàm thuần, không gọi mạng: dữ liệu trình bày (ảnh, slug, tên màu,
-// tên gian hàng) được truyền vào qua `OrderLookups` (catalog dựng từ backend).
+// tên cửa hàng) được truyền vào qua `OrderLookups` (catalog dựng từ backend).
 // Chỉ import kiểu để chạy được bằng `node --test` (type stripping).
 import type {
   Order,
@@ -288,10 +288,10 @@ function timelineText(
       return {
         title: "Đặt hàng thành công",
         note: isZaloPay
-          ? "Đơn đang chờ bạn hoàn tất thanh toán qua Ví ZaloPay."
+          ? "Đơn hàng đang chờ bạn hoàn tất thanh toán qua ví ZaloPay."
           : isVietQr
-            ? "Đơn đang chờ bạn hoàn tất chuyển khoản VietQR."
-            : "Đơn đã được ghi nhận và chuyển tới gian hàng.",
+            ? "Đơn hàng đang chờ bạn hoàn tất chuyển khoản VietQR."
+            : "Đơn hàng đã được ghi nhận và chuyển tới cửa hàng.",
       };
     case "CONFIRMED":
       if (from === "PENDING") {
@@ -300,21 +300,21 @@ function timelineText(
             title: getTimelineEventTitle(ev, order.payment_method),
             note: ev.note.trim()
               ? localizeTimelineNote(ev.note)
-              : "Thanh toán khi nhận hàng (COD), đơn đã chuyển tới gian hàng chuẩn bị.",
+              : "Thanh toán khi nhận hàng (COD), đơn hàng đã chuyển tới cửa hàng chuẩn bị.",
           };
         }
         return {
           title: "Đã nhận thanh toán",
-          note: "Thanh toán thành công, đơn đã chuyển tới gian hàng chuẩn bị.",
+          note: "Thanh toán thành công, đơn hàng đã chuyển tới cửa hàng chuẩn bị.",
         };
       }
       return {
         title: "Đặt hàng thành công",
         note: isZaloPay
-          ? "Đã xác nhận thanh toán Ví ZaloPay và chuyển đơn tới gian hàng."
+          ? "Đã xác nhận thanh toán qua ví ZaloPay và chuyển đơn hàng tới cửa hàng."
           : isVietQr
-            ? "Đã xác nhận thanh toán VietQR và chuyển đơn tới gian hàng."
-            : "Thanh toán khi nhận hàng (COD), gian hàng sẽ xác nhận đơn sớm.",
+            ? "Đã xác nhận thanh toán VietQR và chuyển đơn hàng tới cửa hàng."
+            : "Thanh toán khi nhận hàng (COD), cửa hàng sẽ xác nhận đơn hàng sớm.",
       };
     case "PREPARING":
       if (isShipmentCreatedTimelineNote(ev.note)) {
@@ -324,8 +324,8 @@ function timelineText(
         };
       }
       return {
-        title: "Gian hàng đã xác nhận",
-        note: "Gian hàng đang đóng gói và chuẩn bị bàn giao vận chuyển.",
+        title: "Cửa hàng đã xác nhận",
+        note: "Cửa hàng đang đóng gói và chuẩn bị bàn giao vận chuyển.",
       };
     case "SHIPPING":
       return {
@@ -356,10 +356,10 @@ function timelineText(
         title: "Đã gửi yêu cầu trả hàng",
         note: ev.note.startsWith(RETURN_NOTE_PREFIX)
           ? ev.note.slice(RETURN_NOTE_PREFIX.length)
-          : "Gian hàng đang xem xét yêu cầu của bạn.",
+          : "Cửa hàng đang xem xét yêu cầu của bạn.",
       };
     case "RETURNED":
-      return { title: "Đã hoàn tất trả hàng", note: "Hàng trả đã được gian hàng nhận lại." };
+      return { title: "Đã hoàn tất trả hàng", note: "Hàng trả đã được cửa hàng nhận lại." };
     default:
       return undefined;
   }
@@ -448,7 +448,7 @@ export function mapGatewayOrder(o: GwOrder, lookups: OrderLookups): OrderView {
     sales_channel: salesChannel,
     storefront_shop_id: storefrontShopId,
     shopId: o.shop_id,
-    shopName: shop?.name ?? "Gian hàng NexusMart",
+    shopName: shop?.name ?? "Cửa hàng NexusMart",
     shopSlug: shop?.slug,
     buyerName: addr?.recipient_name ?? "",
     buyerPhone: addr?.recipient_phone ?? "",

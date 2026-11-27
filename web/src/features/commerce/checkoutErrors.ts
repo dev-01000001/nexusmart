@@ -40,35 +40,35 @@ export function extractRejectedFlashSaleItemIds(warnings?: readonly string[] | n
 /** Map a promotion calculator warning string (English) to a clean Vietnamese buyer message. */
 export function translatePromotionWarning(raw: string): string {
   const s = raw.toLowerCase();
-  // Match Flash sale warnings BEFORE generic voucher rules (not found / per-user / limit / shop mismatch)
+  // Match Flash Sale warnings BEFORE generic voucher rules (not found / per-user / limit / shop mismatch)
   if (s.includes("flash sale")) {
     if (s.includes("shop_suspended") || s.includes("is suspended")) {
-      return "Gian hàng hiện đang tạm ngưng hoạt động nên ưu đãi Flash sale không được áp dụng.";
+      return "Cửa hàng hiện đang tạm ngưng hoạt động nên ưu đãi Flash Sale không được áp dụng.";
     }
     if (s.includes("takes precedence")) {
-      return "Ưu đãi Flash sale đang được ưu tiên áp dụng thay cho chương trình giảm giá gian hàng.";
+      return "Ưu đãi Flash Sale đang được ưu tiên áp dụng thay cho chương trình giảm giá của cửa hàng.";
     }
     if (s.includes("per-user") || s.includes("per user") || s.includes("limit")) {
-      return "Sản phẩm đã vượt giới hạn suất Flash sale cho mỗi tài khoản.";
+      return "Sản phẩm đã vượt giới hạn suất Flash Sale cho mỗi tài khoản.";
     }
     if (s.includes("sold out") || s.includes("exhausted")) {
-      return "Suất ưu đãi Flash sale cho một số sản phẩm đã hết lượt.";
+      return "Suất ưu đãi Flash Sale cho một số sản phẩm đã hết lượt.";
     }
-    return "Ưu đãi khung giờ Flash sale cho một số sản phẩm không còn khả dụng.";
+    return "Ưu đãi khung giờ Flash Sale cho một số sản phẩm không còn khả dụng.";
   }
-  if (s.includes("not found")) return "Mã ưu đãi không tồn tại hoặc đã bị gỡ.";
-  if (s.includes("inactive")) return "Mã ưu đãi hiện không còn hiệu lực.";
+  if (s.includes("not found")) return "Mã giảm giá không tồn tại hoặc đã bị gỡ.";
+  if (s.includes("inactive")) return "Mã giảm giá hiện không còn hiệu lực.";
   if (s.includes("expired") || s.includes("ended") || s.includes("not within active")) {
-    return "Mã ưu đãi đã hết hạn hoặc chưa đến thời gian áp dụng.";
+    return "Mã giảm giá đã hết hạn hoặc chưa đến thời gian áp dụng.";
   }
   if (s.includes("not started") || s.includes("starts")) {
-    return "Mã ưu đãi chưa đến thời gian áp dụng.";
+    return "Mã giảm giá chưa đến thời gian áp dụng.";
   }
   if (s.includes("quota") || s.includes("exhausted") || s.includes("budget")) {
-    return "Mã ưu đãi đã hết lượt sử dụng.";
+    return "Mã giảm giá đã hết lượt sử dụng.";
   }
   if (s.includes("per-user") || s.includes("per user") || s.includes("limit")) {
-    return "Bạn đã dùng hết lượt áp dụng cho mã ưu đãi này.";
+    return "Bạn đã dùng hết lượt áp dụng cho mã giảm giá này.";
   }
   if (s.includes("minimum") || s.includes("min_order") || s.includes("min order")) {
     const match = raw.match(/(\d[\d,]*)\s*vnd/i);
@@ -81,15 +81,15 @@ export function translatePromotionWarning(raw: string): string {
     return "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã này.";
   }
   if (s.includes("does not belong to shop") || s.includes("not present in items")) {
-    return "Mã gian hàng không áp dụng cho sản phẩm hiện có trong giỏ.";
+    return "Mã giảm giá của cửa hàng không áp dụng cho sản phẩm hiện có trong giỏ hàng.";
   }
   if (s.includes("scope")) {
-    return "Loại mã ưu đãi không khớp với vị trí đang chọn.";
+    return "Loại mã giảm giá không khớp với vị trí đang chọn.";
   }
   if (s.includes("coin")) {
     return "Số dư Xu không đủ hoặc đã được điều chỉnh theo giới hạn đơn hàng.";
   }
-  return "Một mã ưu đãi chưa đủ điều kiện áp dụng cho đơn hàng hiện tại.";
+  return "Một mã giảm giá chưa đủ điều kiện áp dụng cho đơn hàng hiện tại.";
 }
 
 /** Map a voucher save/apply gateway error detail into a safe Vietnamese message. */
@@ -99,35 +99,35 @@ export function mapVoucherError(code: string, detail: string): MappedClientError
     return {
       code: "VOUCHER_EXHAUSTED",
       status: 409,
-      message: "Mã ưu đãi đã hết lượt sử dụng.",
+      message: "Mã giảm giá đã hết lượt sử dụng.",
     };
   }
   if (code === "NOT_FOUND" || d.includes("not found")) {
     return {
       code: "VOUCHER_NOT_FOUND",
       status: 404,
-      message: "Không tìm thấy mã ưu đãi này. Bạn kiểm tra lại ký tự nhé.",
+      message: "Không tìm thấy mã giảm giá này. Vui lòng kiểm tra lại ký tự.",
     };
   }
   if (d.includes("expired") || d.includes("active time window")) {
     return {
       code: "VOUCHER_EXPIRED",
       status: 409,
-      message: "Mã ưu đãi đã hết hạn sử dụng.",
+      message: "Mã giảm giá đã hết hạn sử dụng.",
     };
   }
   if (d.includes("inactive")) {
     return {
       code: "VOUCHER_INACTIVE",
       status: 409,
-      message: "Mã ưu đãi hiện không còn hiệu lực.",
+      message: "Mã giảm giá hiện không còn hiệu lực.",
     };
   }
   if (d.includes("per-user") || d.includes("limit")) {
     return {
       code: "VOUCHER_LIMIT_REACHED",
       status: 409,
-      message: "Bạn đã dùng hết lượt áp dụng cho mã ưu đãi này.",
+      message: "Bạn đã dùng hết lượt áp dụng cho mã giảm giá này.",
     };
   }
   if (d.includes("minimum")) {
@@ -139,7 +139,7 @@ export function mapVoucherError(code: string, detail: string): MappedClientError
   }
   return {
     code: code || "VOUCHER_INVALID",
-    message: "Mã ưu đãi chưa đủ điều kiện áp dụng lúc này.",
+    message: "Mã giảm giá chưa đủ điều kiện áp dụng lúc này.",
   };
 }
 
@@ -169,7 +169,7 @@ export function mapCartError(code: string, detail: string): MappedClientError {
   }
   return {
     code: code || "CART_ERROR",
-    message: "Chưa thể cập nhật giỏ hàng lúc này. Bạn vui lòng thử lại.",
+    message: "Không thể cập nhật giỏ hàng lúc này. Vui lòng thử lại sau.",
   };
 }
 
@@ -201,14 +201,14 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
       code: "FLASH_SALE_COD_NOT_ALLOWED",
       status: 400,
       message:
-        "Đơn hàng có sản phẩm Flash sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR hoặc Ví ZaloPay.",
+        "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR hoặc ví ZaloPay.",
     };
   }
   if (code === "ADDRESS_WARD_REQUIRED" || d.includes("address_ward_required")) {
     return {
       code: "ADDRESS_WARD_REQUIRED",
       status: 400,
-      message: "Địa chỉ nhận hàng cần chọn đầy đủ Tỉnh/Thành phố và Phường/Xã cụ thể.",
+      message: "Địa chỉ nhận hàng cần chọn đầy đủ tỉnh/thành phố và phường/xã.",
     };
   }
   if (code === "SHOP_PICKUP_ADDRESS_REQUIRED" || d.includes("shop_pickup_address_required")) {
@@ -216,7 +216,7 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
       code: "SHOP_PICKUP_ADDRESS_REQUIRED",
       status: 409,
       message:
-        "Gian hàng chưa cấu hình đầy đủ địa chỉ lấy hàng hợp lệ nên chưa thể tính phí hoặc tạo đơn lúc này.",
+        "Cửa hàng chưa cấu hình đầy đủ địa chỉ lấy hàng hợp lệ nên chưa thể tính phí hoặc tạo đơn hàng lúc này.",
     };
   }
   if (
@@ -227,14 +227,14 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
     return {
       code: "SHOP_SUSPENDED",
       status: 409,
-      message: "Gian hàng hiện đang tạm ngưng hoạt động nên không thể tiếp tục đặt hàng.",
+      message: "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể tiếp tục đặt hàng.",
     };
   }
   if (code === "SHOP_NOT_ACTIVE" || d.includes("shop_not_active")) {
     return {
       code: "SHOP_NOT_ACTIVE",
       status: 409,
-      message: "Gian hàng hiện không hoạt động nên không thể đặt hàng.",
+      message: "Cửa hàng hiện không hoạt động nên không thể đặt hàng.",
     };
   }
   if (code === "PAYMENT_METHOD_DISABLED" || d.includes("payment_method_disabled")) {
@@ -272,7 +272,7 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
       code: code || "SHOP_PROGRAM_PRICE_CHANGED",
       status: 409,
       message:
-        "Chương trình giảm giá của gian hàng vừa thay đổi hoặc hết lượt. Vui lòng kiểm tra lại giá và thử đặt lại.",
+        "Chương trình giảm giá của cửa hàng vừa thay đổi hoặc hết lượt. Vui lòng kiểm tra lại giá và thử đặt lại.",
     };
   }
   if (
@@ -284,14 +284,15 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
       code: "OUT_OF_STOCK",
       status: 409,
       message:
-        "Một số sản phẩm trong giỏ vừa hết hàng hoặc không đủ số lượng. Bạn vui lòng kiểm tra lại giỏ hàng.",
+        "Một số sản phẩm trong giỏ hàng vừa hết hàng hoặc không đủ số lượng. Vui lòng kiểm tra lại giỏ hàng.",
     };
   }
   if (d.includes("sku_inactive") || d.includes("not available for purchase")) {
     return {
       code: "SKU_INACTIVE",
       status: 409,
-      message: "Có sản phẩm trong giỏ hiện đã ngừng bán. Bạn vui lòng gỡ ra trước khi đặt lại.",
+      message:
+        "Có sản phẩm trong giỏ hàng hiện đã ngừng bán. Vui lòng xóa khỏi giỏ hàng trước khi đặt lại.",
     };
   }
   if (code === "COD_LIMIT_EXCEEDED" || d.includes("cod_limit_exceeded")) {
@@ -332,7 +333,7 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
     return {
       code: code.startsWith("FLASH_") ? code : "FLASH_SALE_EXHAUSTED",
       status: 409,
-      message: "Suất ưu đãi Flash sale đã hết hoặc vượt giới hạn mỗi người mua.",
+      message: "Suất ưu đãi Flash Sale đã hết lượt hoặc vượt giới hạn mỗi tài khoản.",
     };
   }
   if (d.includes("voucher") || d.includes("quota") || d.includes("budget")) {
@@ -376,7 +377,7 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
   }
   return {
     code: code || "CHECKOUT_FAILED",
-    message: "Không thể hoàn tất đặt hàng lúc này. Bạn vui lòng kiểm tra lại giỏ hàng và thử lại.",
+    message: "Không thể hoàn tất đặt hàng lúc này. Vui lòng kiểm tra lại giỏ hàng và thử lại.",
   };
 }
 
@@ -411,7 +412,7 @@ export function resolveCheckoutRouteError(err: {
         status: 429,
         code: "RESOURCE_EXHAUSTED",
         message:
-          "Suất ưu đãi Flash sale đã hết lượt. Vui lòng bỏ suất Flash hoặc chọn sản phẩm khác.",
+          "Suất ưu đãi Flash Sale đã hết lượt. Vui lòng bỏ suất Flash Sale hoặc chọn sản phẩm khác.",
         retryAfter: err.retryAfter,
       };
     }

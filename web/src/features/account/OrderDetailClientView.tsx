@@ -200,7 +200,11 @@ function getVietnamTodayIso(): string {
 
 function DetailLoadingSkeleton() {
   return (
-    <div className="mx-auto max-w-[1000px] space-y-4" aria-busy="true" aria-label="Đang tải đơn">
+    <div
+      className="mx-auto max-w-[1000px] space-y-4"
+      aria-busy="true"
+      aria-label="Đang tải đơn hàng"
+    >
       <Skeleton className="h-8 w-56" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-4">
@@ -406,7 +410,7 @@ function OrderDetailInner({
       await navigator.clipboard.writeText(text);
       showToast(`Đã sao chép ${label}.`);
     } catch {
-      showToast(`Không sao chép được ${label}.`);
+      showToast(`Không thể sao chép ${label}. Vui lòng thử lại.`);
     }
   };
 
@@ -452,10 +456,14 @@ function OrderDetailInner({
         { method: "POST", body: { reason: cancelReason } }
       );
       setOrder(res.order);
-      showToast(`Đã hủy đơn ${res.order.orderCode}.`);
+      showToast(`Đã hủy đơn hàng ${res.order.orderCode}.`);
       router.refresh();
     } catch (err) {
-      setCancelError(err instanceof ApiError ? err.message : "Chưa hủy được đơn hàng.");
+      setCancelError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể hủy đơn hàng lúc này. Vui lòng thử lại sau."
+      );
     } finally {
       setCancelling(false);
     }
@@ -474,7 +482,9 @@ function OrderDetailInner({
       showToast("Đã xác nhận nhận hàng.");
       router.refresh();
     } catch (err) {
-      setConfirmError(err instanceof ApiError ? err.message : "Chưa xác nhận được lúc này.");
+      setConfirmError(
+        err instanceof ApiError ? err.message : "Không thể xác nhận lúc này. Vui lòng thử lại sau."
+      );
     } finally {
       setConfirming(false);
     }
@@ -484,7 +494,7 @@ function OrderDetailInner({
     setEvidenceInputError(null);
     const trimmed = evidenceInput.trim();
     if (!trimmed) {
-      setEvidenceInputError("Nhập đường dẫn https:// của ảnh hoặc video trước khi thêm.");
+      setEvidenceInputError("Vui lòng nhập đường dẫn https:// của ảnh hoặc video trước khi thêm.");
       return;
     }
     const candidateList = [...returnEvidenceUrls, trimmed];
@@ -582,10 +592,14 @@ function OrderDetailInner({
       setEvidenceInput("");
       setReturnWizardStep(1);
       setReturnSheetOpen(false);
-      showToast(`Đã gửi yêu cầu đổi trả tới ${brandName}.`);
+      showToast(`Đã gửi yêu cầu trả hàng/hoàn tiền tới ${brandName}.`);
       router.refresh();
     } catch (err) {
-      setReturnError(err instanceof ApiError ? err.message : "Chưa gửi được yêu cầu đổi trả.");
+      setReturnError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể gửi yêu cầu trả hàng/hoàn tiền lúc này. Vui lòng thử lại sau."
+      );
     } finally {
       setSubmittingReturn(false);
     }
@@ -598,7 +612,7 @@ function OrderDetailInner({
     if (clean.length < 10) {
       setEscalateFeedback({
         ok: false,
-        message: "Nhập lý do khiếu nại chi tiết (tối thiểu 10 ký tự).",
+        message: "Vui lòng nhập lý do khiếu nại chi tiết (tối thiểu 10 ký tự).",
       });
       return;
     }
@@ -624,7 +638,10 @@ function OrderDetailInner({
     } catch (err) {
       setEscalateFeedback({
         ok: false,
-        message: err instanceof ApiError ? err.message : "Chưa thể gửi khiếu nại lúc này.",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Không thể gửi khiếu nại lúc này. Vui lòng thử lại sau.",
       });
     } finally {
       setEscalating(false);
@@ -642,7 +659,8 @@ function OrderDetailInner({
     if (evCheck.urls.length === 0 && extraEvidenceNote.trim().length < 5) {
       setExtraEvidenceFeedback({
         ok: false,
-        message: "Cần nhập ghi chú (tối thiểu 5 ký tự) hoặc thêm ít nhất 1 liên kết bằng chứng.",
+        message:
+          "Vui lòng nhập ghi chú (tối thiểu 5 ký tự) hoặc thêm ít nhất 1 liên kết bằng chứng.",
       });
       return;
     }
@@ -676,7 +694,10 @@ function OrderDetailInner({
     } catch (err) {
       setExtraEvidenceFeedback({
         ok: false,
-        message: err instanceof ApiError ? err.message : "Chưa thể gửi bằng chứng bổ sung.",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Không thể gửi bằng chứng bổ sung lúc này. Vui lòng thử lại sau.",
       });
     } finally {
       setSubmittingExtraEvidence(false);
@@ -710,7 +731,10 @@ function OrderDetailInner({
     } catch (err) {
       setRedeliveryFeedback({
         ok: false,
-        message: err instanceof ApiError ? err.message : "Chưa thể gửi yêu cầu giao lại lúc này.",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Không thể gửi yêu cầu giao lại lúc này. Vui lòng thử lại sau.",
       });
     } finally {
       setSubmittingRedelivery(false);
@@ -737,7 +761,10 @@ function OrderDetailInner({
     if (cleanName.length < 2) {
       setBankFeedbackByRefund((prev) => ({
         ...prev,
-        [refundId]: { ok: false, message: "Nhập đầy đủ tên chủ tài khoản nhận hoàn tiền." },
+        [refundId]: {
+          ok: false,
+          message: "Vui lòng nhập đầy đủ tên chủ tài khoản nhận hoàn tiền.",
+        },
       }));
       return;
     }
@@ -784,7 +811,10 @@ function OrderDetailInner({
         ...prev,
         [refundId]: {
           ok: false,
-          message: err instanceof ApiError ? err.message : "Chưa thể lưu tài khoản ngân hàng.",
+          message:
+            err instanceof ApiError
+              ? err.message
+              : "Không thể lưu tài khoản ngân hàng lúc này. Vui lòng thử lại sau.",
         },
       }));
     } finally {
@@ -802,7 +832,10 @@ function OrderDetailInner({
       imageUrls: [],
     };
     if (draft.rating < 1 || draft.rating > 5) {
-      setReviewErrorByItem((prev) => ({ ...prev, [orderItemId]: "Chọn số sao từ 1 đến 5." }));
+      setReviewErrorByItem((prev) => ({
+        ...prev,
+        [orderItemId]: "Vui lòng chọn số sao từ 1 đến 5.",
+      }));
       return;
     }
     if (draft.comment.trim().length > MAX_REVIEW_COMMENT_LEN) {
@@ -858,7 +891,10 @@ function OrderDetailInner({
     } catch (err) {
       setReviewErrorByItem((prev) => ({
         ...prev,
-        [orderItemId]: err instanceof ApiError ? err.message : "Chưa gửi được đánh giá lúc này.",
+        [orderItemId]:
+          err instanceof ApiError
+            ? err.message
+            : "Không thể gửi đánh giá lúc này. Vui lòng thử lại sau.",
       }));
     } finally {
       setSubmittingReviewItemId(null);
@@ -904,7 +940,8 @@ function OrderDetailInner({
     if (isAddressPreviewStale(addrPreviewForId, selectedNewAddrId)) {
       setAddrUpdateFeedback({
         ok: false,
-        message: "Địa chỉ đã thay đổi sau khi xem trước. Vui lòng bấm Xem phí mới lại.",
+        message:
+          "Địa chỉ đã thay đổi sau khi xem trước. Vui lòng chọn lại Xem trước phí vận chuyển mới.",
       });
       return;
     }
@@ -913,7 +950,7 @@ function OrderDetailInner({
       setAddrUpdateFeedback({
         ok: false,
         message:
-          "Phí giao hàng mới cao hơn đơn đã thanh toán trước. Hiện chưa hỗ trợ thu phụ thu thêm.",
+          "Phí vận chuyển mới cao hơn đơn hàng đã thanh toán trước. Hiện chưa hỗ trợ thu thêm phụ phí.",
       });
       return;
     }
@@ -1015,8 +1052,8 @@ function OrderDetailInner({
         {renderBreadcrumb()}
         <div className="mx-auto max-w-[1000px]">
           <ErrorState
-            title="Chưa thể tải chi tiết đơn hàng."
-            description={initialError ?? "Thử lại sau ít giây."}
+            title="Không thể tải chi tiết đơn hàng."
+            description={initialError ?? "Vui lòng thử lại sau."}
             retryHref="/orders"
             className="border border-border shadow-none"
           />
@@ -1036,7 +1073,7 @@ function OrderDetailInner({
             description="Đơn hàng không tồn tại hoặc không thuộc tài khoản đang đăng nhập."
             action={
               <Button asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href="/orders">Về danh sách đơn</Link>
+                <Link href="/orders">Về danh sách đơn hàng</Link>
               </Button>
             }
             className="border border-border shadow-none"
@@ -1282,7 +1319,7 @@ function OrderDetailInner({
           <CardContent className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <p className="text-foreground">
-                Hãng vận chuyển: <strong>{formatCarrierLabel(shipment.carrier_code)}</strong> · Mã
+                Đơn vị vận chuyển: <strong>{formatCarrierLabel(shipment.carrier_code)}</strong> · Mã
                 vận đơn:{" "}
                 <strong className="font-mono tabular-nums">
                   {shipment.tracking_code || "Đang cập nhật"}
@@ -1295,7 +1332,7 @@ function OrderDetailInner({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
                 >
-                  <span>Xem phiếu vận đơn (nhấn Ctrl+P để in)</span>
+                  <span>Xem phiếu vận đơn (Ctrl+P để in)</span>
                   <ExternalLink className="size-3.5" aria-hidden="true" />
                 </a>
               )}
@@ -1313,7 +1350,7 @@ function OrderDetailInner({
                 className="space-y-3 rounded-lg border border-border bg-background p-4"
               >
                 <p className="text-sm font-semibold text-foreground">
-                  Giao hàng chưa thành công — Yêu cầu giao lại
+                  Giao hàng chưa thành công — yêu cầu giao lại
                 </p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field>
@@ -1365,9 +1402,9 @@ function OrderDetailInner({
 
       {/* Return Request (10-status lifecycle + Escalate + Additional Evidence) */}
       {returnRequest && returnStatusMeta && returnProgress && (
-        <Card className="border border-border shadow-none" aria-label="Yêu cầu đổi trả">
+        <Card className="border border-border shadow-none" aria-label="Yêu cầu trả hàng/hoàn tiền">
           <CardHeader className="border-b border-border pb-4">
-            <CardTitle>Yêu cầu đổi trả</CardTitle>
+            <CardTitle>Yêu cầu trả hàng/hoàn tiền</CardTitle>
             <CardAction>
               <StatusBadge tone={returnStatusTone(returnRequest.status)}>
                 {returnStatusMeta.label}
@@ -1376,7 +1413,10 @@ function OrderDetailInner({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2.5">
-              <Progress value={returnProgress.percent} aria-label="Tiến độ xử lý đổi trả" />
+              <Progress
+                value={returnProgress.percent}
+                aria-label="Tiến độ xử lý trả hàng/hoàn tiền"
+              />
               {!returnProgress.isDisputeBranch && !returnProgress.isClosed && (
                 <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                   {RETURN_MAIN_MILESTONES.map((step, idx) => {
@@ -1971,7 +2011,7 @@ function OrderDetailInner({
                                 setReviewErrorByItem((prev) => ({
                                   ...prev,
                                   [orderItemId]:
-                                    "Chỉ chấp nhận đường dẫn https:// hoặc ảnh nội bộ /products/...",
+                                    "Chỉ chấp nhận đường dẫn hình ảnh hợp lệ bắt đầu bằng https://.",
                                 }));
                                 return;
                               }
@@ -2111,7 +2151,7 @@ function OrderDetailInner({
                   onClick={() => void handlePreviewAddressUpdate()}
                   className="min-h-10 sm:min-h-8"
                 >
-                  {loadingAddrPreview ? "Đang kiểm tra phí..." : "Xem trước phí giao hàng mới"}
+                  {loadingAddrPreview ? "Đang kiểm tra phí..." : "Xem trước phí vận chuyển mới"}
                 </Button>
               </div>
 
@@ -2131,8 +2171,8 @@ function OrderDetailInner({
                   {addrPreviewCls === "prepaid_increase_blocked" ? (
                     <Alert variant="destructive" className="shadow-none">
                       <AlertDescription>
-                        Phí giao hàng mới cao hơn đơn đã thanh toán trước. Hiện chưa hỗ trợ thu phụ
-                        thu thêm.
+                        Phí vận chuyển mới cao hơn đơn hàng đã thanh toán trước. Hiện chưa hỗ trợ
+                        thu thêm phụ phí.
                       </AlertDescription>
                     </Alert>
                   ) : (
@@ -2149,7 +2189,7 @@ function OrderDetailInner({
                             <strong className="tabular-nums">
                               {formatVnd(addrPreview.fee_delta_vnd)}
                             </strong>{" "}
-                            chênh lệch phí giao hàng khi nhận COD.
+                            chênh lệch phí vận chuyển khi nhận hàng (COD).
                           </span>
                         </label>
                       )}
@@ -2367,7 +2407,7 @@ function OrderDetailInner({
             </div>
             {order.shopProgramDiscount > 0 && (
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-muted-foreground">Giảm giá chương trình gian hàng</dt>
+                <dt className="text-muted-foreground">Giảm giá chương trình cửa hàng</dt>
                 <dd className="text-badge-success-ink">
                   {formatSignedVnd(-order.shopProgramDiscount)}
                 </dd>
@@ -2389,7 +2429,7 @@ function OrderDetailInner({
             </div>
             {order.shopFreeshipDiscount > 0 && (
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-muted-foreground">Gian hàng hỗ trợ phí ship</dt>
+                <dt className="text-muted-foreground">Cửa hàng hỗ trợ phí vận chuyển</dt>
                 <dd className="text-badge-success-ink">
                   {formatSignedVnd(-order.shopFreeshipDiscount)}
                 </dd>
@@ -2416,7 +2456,7 @@ function OrderDetailInner({
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground tabular-nums sm:text-2xl sm:leading-8">
-              Chi tiết đơn {order.orderCode}
+              Chi tiết đơn hàng {order.orderCode}
             </h1>
             <StatusBadge tone={orderStatusTone(order.backendStatus)}>
               {statusMeta.label}
@@ -2473,7 +2513,7 @@ function OrderDetailInner({
                 setReturnSheetOpen(true);
               }}
             >
-              Yêu cầu đổi trả
+              Yêu cầu trả hàng/hoàn tiền
             </Button>
           )}
           <Button
@@ -2502,7 +2542,7 @@ function OrderDetailInner({
         <Sheet open={returnSheetOpen} onOpenChange={setReturnSheetOpen}>
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-lg">
             <SheetHeader className="border-b border-border px-5 py-4">
-              <SheetTitle>Yêu cầu đổi trả</SheetTitle>
+              <SheetTitle>Yêu cầu trả hàng/hoàn tiền</SheetTitle>
               <SheetDescription className="tabular-nums">
                 Bước {returnWizardStep} / {RETURN_WIZARD_STEPS.length} · Đơn {order.orderCode}
               </SheetDescription>
@@ -2556,7 +2596,7 @@ function OrderDetailInner({
                 {returnWizardStep === 1 && (
                   <>
                     <Field>
-                      <FieldLabel htmlFor="return-reason">Lý do đổi trả</FieldLabel>
+                      <FieldLabel htmlFor="return-reason">Lý do trả hàng/hoàn tiền</FieldLabel>
                       <Select
                         value={returnReason}
                         onValueChange={setReturnReason}
@@ -2589,13 +2629,13 @@ function OrderDetailInner({
                           setReturnDetail(e.target.value);
                           if (returnError) setReturnError(null);
                         }}
-                        placeholder="Mô tả chi tiết tình trạng sản phẩm khi nhận và lý do đổi trả..."
+                        placeholder="Mô tả chi tiết tình trạng sản phẩm khi nhận và lý do trả hàng/hoàn tiền..."
                         disabled={submittingReturn}
                         className="bg-background"
                       />
                       <FieldDescription>
-                        Nêu rõ tình trạng sản phẩm hoặc lý do đổi trả (tối thiểu 5 ký tự) để{" "}
-                        {brandName} phản hồi nhanh hơn.
+                        Nêu rõ tình trạng sản phẩm hoặc lý do trả hàng/hoàn tiền (tối thiểu 5 ký tự)
+                        để {brandName} phản hồi nhanh hơn.
                       </FieldDescription>
                     </Field>
                   </>
@@ -2685,7 +2725,7 @@ function OrderDetailInner({
                     <div className="space-y-2.5 rounded-lg border border-border bg-background p-4 text-sm">
                       <div>
                         <span className="text-xs font-medium text-muted-foreground">
-                          Lý do đổi trả
+                          Lý do trả hàng/hoàn tiền
                         </span>
                         <p className="font-medium text-foreground">{returnReason}</p>
                       </div>
@@ -2721,7 +2761,7 @@ function OrderDetailInner({
                       <p className="font-medium text-foreground">Quy trình xử lý sau khi gửi:</p>
                       <p className="mt-1">
                         {brandName} có 3 ngày phản hồi. Sau khi được duyệt, bạn bàn giao hàng hoàn
-                        theo vận đơn trong 5 ngày và nhận hoàn tiền sau khi gian hàng kiểm tra xong.
+                        theo vận đơn trong 5 ngày và nhận hoàn tiền sau khi cửa hàng kiểm tra xong.
                       </p>
                     </div>
                   </div>
@@ -2762,7 +2802,7 @@ function OrderDetailInner({
                       onClick={() => setReturnSheetOpen(false)}
                       className="min-h-10"
                     >
-                      Huỷ
+                      Hủy
                     </Button>
                   )}
                   {returnWizardStep < 3 ? (
@@ -2781,7 +2821,7 @@ function OrderDetailInner({
                       disabled={submittingReturn}
                       className="min-h-10 shadow-none"
                     >
-                      {submittingReturn ? "Đang gửi..." : "Gửi yêu cầu đổi trả"}
+                      {submittingReturn ? "Đang gửi..." : "Gửi yêu cầu trả hàng/hoàn tiền"}
                     </Button>
                   )}
                 </div>

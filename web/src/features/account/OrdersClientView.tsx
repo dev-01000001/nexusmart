@@ -156,12 +156,12 @@ function OrdersClientInner({
           Đơn hàng <span className="font-normal text-muted-foreground">tại {brandName}</span>
         </h1>
         <p className="text-[13px] leading-[18px] text-muted-foreground">
-          Theo dõi trạng thái thanh toán, vận chuyển và đổi trả cho các đơn đã đặt.
+          Theo dõi trạng thái thanh toán, vận chuyển và trả hàng/hoàn tiền cho các đơn hàng đã đặt.
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" asChild className="min-h-10 shadow-none sm:min-h-9">
-          <Link href="/track-order">Tra cứu đơn</Link>
+          <Link href="/track-order">Tra cứu đơn hàng</Link>
         </Button>
         <Button variant="secondary" size="sm" asChild className="min-h-10 sm:min-h-9">
           <Link href="/account">Tài khoản</Link>
@@ -189,8 +189,8 @@ function OrdersClientInner({
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
         {renderHeader()}
         <ErrorState
-          title="Chưa tải được danh sách đơn hàng."
-          description={initialError ?? "Thử lại sau ít giây."}
+          title="Không thể tải danh sách đơn hàng."
+          description={initialError ?? "Vui lòng thử lại sau."}
           retryHref="/orders"
           className="border border-border shadow-none"
         />
@@ -205,7 +205,7 @@ function OrdersClientInner({
         <EmptyState
           icon={Package}
           title="Chưa có đơn hàng nào."
-          description={`Các đơn đặt tại ${brandName} sẽ xuất hiện tại đây để bạn theo dõi giao vận và đổi trả.`}
+          description={`Các đơn hàng đặt tại ${brandName} sẽ xuất hiện tại đây để bạn theo dõi vận chuyển và trả hàng/hoàn tiền.`}
           action={
             <Button asChild className="min-h-10 shadow-none sm:min-h-9">
               <Link href="/products">Xem sản phẩm</Link>

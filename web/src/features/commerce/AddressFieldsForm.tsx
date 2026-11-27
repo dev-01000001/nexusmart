@@ -173,16 +173,16 @@ export function AddressFieldsForm({
 
     const nextErrors: Partial<Record<FieldKey, string>> = {};
     if (cleanName.length < 2) {
-      nextErrors.recipient = "Nhập họ và tên người nhận.";
+      nextErrors.recipient = "Vui lòng nhập họ và tên người nhận.";
     }
     if (!/^0\d{9,10}$/.test(cleanPhone)) {
       nextErrors.phone = "Số điện thoại cần 10 hoặc 11 chữ số, bắt đầu bằng 0.";
     }
     if (!selectedProvince || !selectedWard) {
-      nextErrors.location = "Chọn đầy đủ Tỉnh/Thành phố và Phường/Xã.";
+      nextErrors.location = "Vui lòng chọn đầy đủ tỉnh/thành phố và phường/xã.";
     }
     if (cleanStreet.length < minStreetLength) {
-      nextErrors.street = "Nhập số nhà, tên đường cụ thể.";
+      nextErrors.street = "Vui lòng nhập số nhà, tên đường cụ thể.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -284,12 +284,12 @@ export function AddressFieldsForm({
             placeholder="Chọn tỉnh/thành phố"
             searchPlaceholder="Tìm tỉnh hoặc thành phố..."
             emptyMessage="Không tìm thấy tỉnh/thành phố phù hợp."
-            ariaLabel="Chọn Tỉnh hoặc Thành phố"
+            ariaLabel="Chọn tỉnh hoặc thành phố"
             ariaInvalid={Boolean(fieldErrors.location)}
             ariaDescribedBy={fieldErrors.location ? locErrId : undefined}
             disabled={submitting}
             loading={loadingProvinces}
-            loadingLabel="Đang tải tỉnh thành..."
+            loadingLabel="Đang tải tỉnh/thành phố..."
           />
         </Field>
 
@@ -323,12 +323,12 @@ export function AddressFieldsForm({
                 : "Tìm phường/xã..."
             }
             emptyMessage="Không tìm thấy phường/xã phù hợp."
-            ariaLabel="Chọn Phường hoặc Xã"
+            ariaLabel="Chọn phường hoặc xã"
             ariaInvalid={Boolean(fieldErrors.location)}
             ariaDescribedBy={fieldErrors.location ? locErrId : undefined}
             disabled={submitting}
             loading={loadingWards}
-            loadingLabel="Đang tải phường xã..."
+            loadingLabel="Đang tải phường/xã..."
             query={wardQuery}
             onQueryChange={setWardQuery}
           />
@@ -342,7 +342,7 @@ export function AddressFieldsForm({
               <AlertTriangle className="size-4" aria-hidden="true" />
               <AlertDescription className="text-xs text-badge-warning-ink">
                 Khu vực này hiện chưa hỗ trợ thanh toán khi nhận hàng (COD). Bạn vẫn có thể thanh
-                toán trực tuyến bằng VietQR hoặc Ví ZaloPay.
+                toán trực tuyến bằng VietQR hoặc ví ZaloPay.
               </AlertDescription>
             </Alert>
           ) : null}

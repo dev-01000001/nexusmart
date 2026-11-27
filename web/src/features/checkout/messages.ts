@@ -8,13 +8,13 @@ export const DEFAULT_COD_MAX_VND = 5_000_000;
 export const DEFAULT_COD_MAX_REJECTED = 3;
 
 export const AMBIGUOUS_CHECKOUT_MESSAGE =
-  "Đơn có thể đã được ghi nhận. Vui lòng xem Đơn hàng của tôi trước khi đặt lại.";
+  "Đơn hàng có thể đã được ghi nhận. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại.";
 
 export const CHECKOUT_FAILED_BUYER_MESSAGE =
   "Lần đặt hàng trước không thành công (các đơn cũ đã bị hủy). Hệ thống đã tạo phiên đặt mới để bạn thử đặt lại, hoặc bạn có thể kiểm tra mục Đơn hàng của tôi.";
 
 export const SHOP_PICKUP_ADDRESS_REQUIRED_BUYER_MESSAGE =
-  "Gian hàng hiện chưa cấu hình đầy đủ địa chỉ lấy hàng nên chưa thể tạo đơn giao vận lúc này. Vui lòng liên hệ gian hàng hoặc chọn sản phẩm khác.";
+  "Cửa hàng hiện chưa cấu hình đầy đủ địa chỉ lấy hàng nên chưa thể tạo đơn vận chuyển lúc này. Vui lòng liên hệ cửa hàng hoặc chọn sản phẩm khác.";
 
 const AMBIGUOUS_CHECKOUT_ERROR_CODES = new Set<string>([
   "UNAVAILABLE",
@@ -73,58 +73,58 @@ export function translateVoucherReason(rawReason?: string): string {
 
   if (lower.includes("shop_suspended") || lower.includes("is suspended")) {
     if (lower.includes("flash sale")) {
-      return "Gian hàng hiện đang tạm ngưng hoạt động nên ưu đãi Flash sale không được áp dụng.";
+      return "Cửa hàng hiện đang tạm ngưng hoạt động nên ưu đãi Flash Sale không được áp dụng.";
     }
     if (lower.includes("shop discount") || lower.includes("discount program")) {
-      return "Gian hàng hiện đang tạm ngưng hoạt động nên chương trình giảm giá không được áp dụng.";
+      return "Cửa hàng hiện đang tạm ngưng hoạt động nên chương trình giảm giá không được áp dụng.";
     }
-    return "Gian hàng hiện đang tạm ngưng hoạt động nên mã ưu đãi của gian hàng không thể áp dụng.";
+    return "Cửa hàng hiện đang tạm ngưng hoạt động nên mã giảm giá của cửa hàng không thể áp dụng.";
   }
 
   if (lower.includes("not found")) {
-    return "Mã ưu đãi không tồn tại hoặc chưa được mở áp dụng.";
+    return "Mã giảm giá không tồn tại hoặc chưa được mở áp dụng.";
   }
   if (lower.includes("paused") || lower.includes("tạm dừng")) {
-    return "Mã ưu đãi hiện đang tạm dừng phát hành.";
+    return "Mã giảm giá hiện đang tạm dừng phát hành.";
   }
   if (lower.includes("deleted") || lower.includes("đã xóa")) {
-    return "Mã ưu đãi đã ngưng phát hành.";
+    return "Mã giảm giá đã ngưng phát hành.";
   }
   if (lower.includes("inactive")) {
-    return "Mã ưu đãi hiện đang tạm ngưng.";
+    return "Mã giảm giá hiện đang tạm ngưng.";
   }
   if (lower.includes("category") || lower.includes("categories") || lower.includes("danh mục")) {
-    return "Mã ưu đãi không áp dụng cho danh mục sản phẩm đang chọn.";
+    return "Mã giảm giá không áp dụng cho danh mục sản phẩm đang chọn.";
   }
   if (
     (lower.includes("shop discount") || lower.includes("discount program")) &&
     (lower.includes("per-user") || lower.includes("limit"))
   ) {
-    return "Một sản phẩm đã vượt giới hạn lượt mua của chương trình giảm giá gian hàng và được tính theo giá thường.";
+    return "Một sản phẩm đã vượt giới hạn lượt mua của chương trình giảm giá của cửa hàng và được tính theo giá thường.";
   }
   if (lower.includes("shop discount") || lower.includes("discount program")) {
-    return "Chương trình giảm giá của gian hàng không còn hiệu lực cho sản phẩm đang chọn.";
+    return "Chương trình giảm giá của cửa hàng không còn hiệu lực cho sản phẩm đang chọn.";
   }
   if (
     lower.includes("flash sale") &&
     (lower.includes("per-user") || lower.includes("limit") || lower.includes("exhausted"))
   ) {
-    return "Sản phẩm đã vượt giới hạn suất Flash sale cho mỗi tài khoản. Hãy giảm số lượng hoặc chọn Mua giá thường.";
+    return "Sản phẩm đã vượt giới hạn suất Flash Sale cho mỗi tài khoản. Vui lòng giảm số lượng hoặc chọn Mua giá thường.";
   }
   if (lower.includes("not started")) {
-    return "Mã ưu đãi chưa đến thời gian bắt đầu.";
+    return "Mã giảm giá chưa đến thời gian bắt đầu.";
   }
   if (lower.includes("expired") || lower.includes("active time window")) {
-    return "Mã ưu đãi đã hết hạn sử dụng.";
+    return "Mã giảm giá đã hết hạn sử dụng.";
   }
   if (lower.includes("out of quota") || lower.includes("quota")) {
-    return "Mã ưu đãi đã hết lượt sử dụng.";
+    return "Mã giảm giá đã hết lượt sử dụng.";
   }
   if (lower.includes("budget exhausted") || lower.includes("budget")) {
-    return "Ngân sách ưu đãi của mã này đã được dùng hết.";
+    return "Ngân sách của mã giảm giá này đã được dùng hết.";
   }
   if (lower.includes("per-user") || lower.includes("limit reached")) {
-    return "Bạn đã dùng hết số lượt cho phép của mã ưu đãi này.";
+    return "Bạn đã dùng hết số lượt cho phép của mã giảm giá này.";
   }
   if (lower.includes("minimum order") || lower.includes("shortfall")) {
     const minMatch = clean.match(/minimum order\s+(\d+)\s*VND/i);
@@ -137,19 +137,19 @@ export function translateVoucherReason(rawReason?: string): string {
     if (minVnd > 0) {
       return `Chưa đạt giá trị đơn tối thiểu ${formatVnd(minVnd)}.`;
     }
-    return "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã ưu đãi.";
+    return "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã giảm giá.";
   }
   if (lower.includes("does not belong to shop") || lower.includes("not present in items")) {
-    return "Mã ưu đãi không áp dụng cho gian hàng đang chọn.";
+    return "Mã giảm giá không áp dụng cho cửa hàng đang chọn.";
   }
   if (lower.includes("scope")) {
-    return "Loại mã ưu đãi không khớp với mục đang chọn.";
+    return "Loại mã giảm giá không khớp với mục đang chọn.";
   }
   if (lower.includes("coins exceeds") || lower.includes("insufficient coin")) {
     return "Số Xu áp dụng đã được điều chỉnh theo số dư khả dụng của bạn.";
   }
   if (lower.includes("flash sale")) {
-    return "Ưu đãi Flash sale không còn hiệu lực cho sản phẩm đã chọn.";
+    return "Ưu đãi Flash Sale không còn hiệu lực cho sản phẩm đã chọn.";
   }
 
   // Already Vietnamese text from backend or fallback
@@ -157,20 +157,20 @@ export function translateVoucherReason(rawReason?: string): string {
     return clean;
   }
 
-  return "Mã ưu đãi chưa đủ điều kiện áp dụng cho đơn hàng hiện tại.";
+  return "Mã giảm giá chưa đủ điều kiện áp dụng cho đơn hàng hiện tại.";
 }
 
 export type PromotionActionContext =
   "save_voucher" | "seller_voucher" | "seller_discount_program" | "seller_flash_sale";
 
 const SHOP_SUSPENDED_PROMOTION_MESSAGES: Record<PromotionActionContext, string> = {
-  save_voucher: "Gian hàng hiện đang tạm ngưng hoạt động nên không thể lưu mã ưu đãi này.",
+  save_voucher: "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể lưu mã giảm giá này.",
   seller_voucher:
-    "Gian hàng hiện đang tạm ngưng hoạt động nên không thể tạo, chỉnh sửa hoặc thay đổi trạng thái voucher.",
+    "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể tạo, chỉnh sửa hoặc thay đổi trạng thái mã giảm giá.",
   seller_discount_program:
-    "Gian hàng hiện đang tạm ngưng hoạt động nên không thể tạo hoặc cập nhật chương trình giảm giá.",
+    "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể tạo hoặc cập nhật chương trình giảm giá.",
   seller_flash_sale:
-    "Gian hàng hiện đang tạm ngưng hoạt động nên không thể đăng ký suất Flash sale.",
+    "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể đăng ký suất Flash Sale.",
 };
 
 export function isShopSuspendedError(err: unknown): boolean {
@@ -252,7 +252,7 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
   }
 
   if (err.code === "SHOP_SUSPENDED") {
-    return "Gian hàng hiện đang tạm ngưng hoạt động nên không thể đặt đơn từ gian hàng này.";
+    return "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể đặt đơn từ cửa hàng này.";
   }
 
   if (err.code === "PAYMENT_METHOD_DISABLED") {
@@ -279,7 +279,7 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
   }
 
   if (err.code === "FLASH_SALE_COD_NOT_ALLOWED") {
-    return "Đơn hàng có sản phẩm Flash sale không hỗ trợ COD. Vui lòng chọn thanh toán trực tuyến (VietQR hoặc ZaloPay).";
+    return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn thanh toán trực tuyến (VietQR hoặc ZaloPay).";
   }
 
   if (
@@ -291,11 +291,11 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
     err.code === "FLASH_SALE_SHOP_MISMATCH" ||
     err.code === "FLASH_SALE_INVALID_PRICE"
   ) {
-    return "Suất Flash sale đã kết thúc, hết lượt hoặc bạn đã đạt giới hạn mua cho sản phẩm này.";
+    return "Suất Flash Sale đã kết thúc, hết lượt hoặc bạn đã đạt giới hạn mua cho sản phẩm này.";
   }
 
   if (err.code === "VOUCHER_UNAVAILABLE_ON_COMMIT") {
-    return "Mã ưu đãi bạn chọn vừa hết lượt hoặc không còn hiệu lực. Vui lòng bỏ chọn mã hoặc chọn mã khác.";
+    return "Mã giảm giá bạn chọn vừa hết lượt hoặc không còn hiệu lực. Vui lòng bỏ chọn mã hoặc chọn mã khác.";
   }
 
   if (
@@ -303,7 +303,7 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
     err.code === "SHOP_PROGRAM_PRICE_CHANGED" ||
     err.code === "SHOP_PROGRAM_ITEM_UNKNOWN"
   ) {
-    return "Chương trình giảm giá của gian hàng vừa thay đổi hoặc hết lượt. Vui lòng kiểm tra lại tổng tiền và thử đặt lại.";
+    return "Chương trình giảm giá của cửa hàng vừa thay đổi hoặc hết lượt. Vui lòng kiểm tra lại tổng tiền và thử đặt lại.";
   }
 
   if (err.code === "INSUFFICIENT_COINS") {
@@ -324,10 +324,10 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
 
   if (err.code === "RESOURCE_EXHAUSTED") {
     if (/flash|suất|giới hạn/i.test(err.message)) {
-      return "Suất ưu đãi Flash sale đã hết lượt. Vui lòng bỏ suất Flash hoặc chọn sản phẩm khác.";
+      return "Suất ưu đãi Flash Sale đã hết lượt. Vui lòng bỏ suất Flash Sale hoặc chọn sản phẩm khác.";
     }
-    if (ctx?.hasVouchers && /voucher|mã ưu đãi/i.test(err.message)) {
-      return "Mã ưu đãi bạn chọn vừa hết lượt sử dụng. Vui lòng bỏ chọn mã hoặc chọn mã khác.";
+    if (ctx?.hasVouchers && /voucher|mã ưu đãi|mã giảm giá/i.test(err.message)) {
+      return "Mã giảm giá bạn chọn vừa hết lượt sử dụng. Vui lòng bỏ chọn mã hoặc chọn mã khác.";
     }
     return err.message || "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.";
   }
@@ -352,7 +352,7 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
       return "Không thể đặt đơn COD lúc này (có thể do vượt hạn mức COD, tồn kho thay đổi hoặc ưu đãi không còn hiệu lực). Bạn có thể thử chọn phương thức thanh toán trực tuyến hoặc kiểm tra lại ưu đãi.";
     }
     if (ctx?.hasVouchers) {
-      return "Mã ưu đãi hoặc số lượng sản phẩm không còn đủ điều kiện đặt hàng. Vui lòng kiểm tra lại.";
+      return "Mã giảm giá hoặc số lượng sản phẩm không còn đủ điều kiện đặt hàng. Vui lòng kiểm tra lại.";
     }
     return "Không thể tạo đơn ở trạng thái hiện tại. Vui lòng kiểm tra lại địa chỉ, tồn kho và ưu đãi.";
   }
@@ -378,14 +378,14 @@ export function getPaymentStatusView(rawStatus: string, method?: string): Paymen
         label: "Đã thanh toán",
         tone: "pos",
         description:
-          "Thanh toán đã được ghi nhận thành công. Đơn hàng đang được chuyển tới gian hàng để chuẩn bị.",
+          "Thanh toán đã được ghi nhận thành công. Đơn hàng đang được chuyển tới cửa hàng để chuẩn bị.",
       };
     case "PENDING":
       return {
         label: "Chờ thanh toán",
         tone: "warn",
         description: isZaloPay
-          ? "Nhấn nút Thanh toán qua ZaloPay bên dưới để mở cổng thanh toán. Hệ thống sẽ tự động xác nhận ngay khi nhận được kết quả."
+          ? "Chọn Thanh toán qua ZaloPay bên dưới để mở cổng thanh toán. Hệ thống sẽ tự động xác nhận ngay khi nhận được kết quả."
           : "Mở ứng dụng ngân hàng để quét mã VietQR bên dưới. Hệ thống sẽ tự động xác nhận ngay khi nhận được chuyển khoản.",
       };
     case "EXPIRED":

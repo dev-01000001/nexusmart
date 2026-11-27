@@ -95,8 +95,8 @@ export function enrichCartGroups(
 
     return {
       raw: group,
-      shopName: group.shop_name || shop?.name || "Gian hàng NexusMart",
-      shopShortName: shop?.shortName || group.shop_name || "Gian hàng",
+      shopName: group.shop_name || shop?.name || "Cửa hàng NexusMart",
+      shopShortName: shop?.shortName || group.shop_name || "Cửa hàng",
       shopSlug: shop?.slug || group.shop_id,
       shopCity: shop?.city || "",
       accentDot: shop?.accentDot || "var(--ui-brand)",
@@ -120,10 +120,10 @@ export function formatVoucherIneligibleReason(
   currentAmount: number,
   nowMs?: number
 ): string | null {
-  if (!v.is_active) return "Mã ưu đãi hiện không còn hiệu lực.";
-  if (v.remaining_quota <= 0) return "Mã ưu đãi đã hết lượt sử dụng.";
+  if (!v.is_active) return "Mã giảm giá hiện không còn hiệu lực.";
+  if (v.remaining_quota <= 0) return "Mã giảm giá đã hết lượt sử dụng.";
   const referenceNow = nowMs ?? Date.now();
-  if (v.ends_at && Date.parse(v.ends_at) < referenceNow) return "Mã ưu đãi đã hết hạn sử dụng.";
+  if (v.ends_at && Date.parse(v.ends_at) < referenceNow) return "Mã giảm giá đã hết hạn sử dụng.";
   if (v.min_order_vnd > 0 && currentAmount < v.min_order_vnd) {
     const missing = v.min_order_vnd - currentAmount;
     return `Mua thêm ${missing.toLocaleString("vi-VN")}₫ để đạt mức tối thiểu ${v.min_order_vnd.toLocaleString("vi-VN")}₫.`;
@@ -133,10 +133,10 @@ export function formatVoucherIneligibleReason(
     return "Bạn đã dùng hết lượt áp dụng cho mã này.";
   }
   if (raw.includes("quota") || raw.includes("budget")) {
-    return "Mã ưu đãi đã hết lượt sử dụng.";
+    return "Mã giảm giá đã hết lượt sử dụng.";
   }
-  if (raw.includes("expired")) return "Mã ưu đãi đã hết hạn sử dụng.";
-  if (raw.includes("inactive")) return "Mã ưu đãi hiện không còn hiệu lực.";
+  if (raw.includes("expired")) return "Mã giảm giá đã hết hạn sử dụng.";
+  if (raw.includes("inactive")) return "Mã giảm giá hiện không còn hiệu lực.";
   return null;
 }
 

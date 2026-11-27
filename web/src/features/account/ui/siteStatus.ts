@@ -132,7 +132,7 @@ export const RETURN_MAIN_MILESTONES: readonly ReturnLifecycleStep[] = [
   { key: "PENDING", label: "Gửi yêu cầu" },
   { key: "AWAITING_SHIPMENT", label: "Chờ gửi hoàn" },
   { key: "IN_TRANSIT", label: "Đang chuyển về" },
-  { key: "RECEIVED", label: "Shop đã nhận" },
+  { key: "RECEIVED", label: "Cửa hàng đã nhận" },
   { key: "REFUNDING", label: "Đang hoàn tiền" },
   { key: "REFUNDED", label: "Đã hoàn tiền" },
 ] as const;

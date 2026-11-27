@@ -46,7 +46,7 @@ export function SiteAuthFrame({
         subtitle={subtitle}
         aside={{
           imageSrc: safeBanner,
-          caption: tagline?.trim() || `Mua sắm trực tiếp tại gian hàng chính hãng ${brandName}.`,
+          caption: tagline?.trim() || `Mua sắm trực tiếp tại cửa hàng chính hãng ${brandName}.`,
         }}
         footer={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

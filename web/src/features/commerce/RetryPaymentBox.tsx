@@ -233,7 +233,12 @@ export function RetryPaymentBox({
           return;
         }
         if (!silent) {
-          setLoadError(getErrorMessage(err, "Không thể tải thông tin thanh toán lúc này."));
+          setLoadError(
+            getErrorMessage(
+              err,
+              "Không thể tải thông tin thanh toán lúc này. Vui lòng thử lại sau."
+            )
+          );
         }
       } finally {
         if (
@@ -506,7 +511,7 @@ export function RetryPaymentBox({
           tone: "success",
           message:
             targetMethod === "ZALOPAY"
-              ? "Đã tạo liên kết thanh toán ZaloPay mới. Nhấn Thanh toán qua ZaloPay trong thời hạn đếm ngược."
+              ? "Đã tạo liên kết thanh toán ZaloPay mới. Chọn Thanh toán qua ZaloPay trong thời hạn đếm ngược."
               : "Đã tạo mã VietQR mới. Vui lòng quét mã trong thời hạn đếm ngược trên màn hình.",
         });
         onPaymentReplaced?.(mergedPayment);
@@ -546,7 +551,7 @@ export function RetryPaymentBox({
           tone: "error",
           message: getErrorMessage(
             err,
-            "Chưa thể xử lý yêu cầu thanh toán lúc này. Vui lòng thử lại."
+            "Không thể xử lý yêu cầu thanh toán lúc này. Vui lòng thử lại sau."
           ),
         });
       }
@@ -662,7 +667,7 @@ export function RetryPaymentBox({
 
       {isPending && isZaloPay && (
         <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
-          <p className="text-sm font-semibold text-foreground">Liên kết thanh toán Ví ZaloPay</p>
+          <p className="text-sm font-semibold text-foreground">Liên kết thanh toán ví ZaloPay</p>
           <p className="text-xs leading-relaxed text-muted-foreground">
             Mã tham chiếu giao dịch:{" "}
             <strong className="font-semibold text-foreground tabular-nums">{transferRef}</strong> ·
@@ -696,7 +701,7 @@ export function RetryPaymentBox({
           <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
             {countdownExpired
               ? "Hạn giữ đơn đã qua và đơn hàng sẽ tự động hủy. Vui lòng kiểm tra trạng thái đơn hoặc đặt lại đơn mới từ giỏ hàng."
-              : "Đang tự động theo dõi trạng thái thanh toán từ Ví ZaloPay..."}
+              : "Đang tự động theo dõi trạng thái thanh toán từ ví ZaloPay..."}
           </p>
         </div>
       )}
@@ -755,7 +760,7 @@ export function RetryPaymentBox({
             {retryFeedback.code === "COD_PHONE_NOT_VERIFIED" && (
               <div className="pt-2">
                 <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
-                  <Link href="/account#verify-phone">Xác minh SĐT ngay</Link>
+                  <Link href="/account#verify-phone">Xác minh số điện thoại</Link>
                 </Button>
               </div>
             )}
@@ -832,7 +837,7 @@ export function RetryPaymentBox({
                       : methodOption === "COD"
                         ? "Đổi sang COD"
                         : methodOption === "ZALOPAY"
-                          ? "Đổi sang Ví ZaloPay"
+                          ? "Đổi sang ví ZaloPay"
                           : "Đổi sang VietQR"}
                   </span>
                 </Button>
