@@ -691,7 +691,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                   <DetailItem label="Số điện thoại" numeric>
                     {selectedUser.phone || EMPTY_DASH}
                   </DetailItem>
-                  <DetailItem label="Xác thực SĐT">
+                  <DetailItem label="Xác thực số điện thoại">
                     {selectedUser.phone_verified ? "Đã xác thực" : "Chưa xác thực"}
                   </DetailItem>
                   <DetailItem label="Từ chối nhận COD" numeric>
@@ -819,7 +819,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                           <SelectItem value={ALL_ACT_SENTINEL}>Tất cả sự kiện</SelectItem>
                           <SelectItem value="auth">Đăng nhập &amp; mật khẩu</SelectItem>
                           <SelectItem value="profile">Hồ sơ cá nhân</SelectItem>
-                          <SelectItem value="phone">Xác minh SĐT</SelectItem>
+                          <SelectItem value="phone">Xác minh số điện thoại</SelectItem>
                           <SelectItem value="status">Trạng thái tài khoản</SelectItem>
                           <SelectItem value="role">Vai trò &amp; nhân sự</SelectItem>
                         </SelectContent>

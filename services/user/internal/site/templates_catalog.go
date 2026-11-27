@@ -736,7 +736,7 @@ func sportActiveTemplate() PlatformTemplate {
 					Variant:  "grid",
 					Settings: &SectionSettings{Surface: "surface", Padding: "normal"},
 					Props: VoucherStripProps{
-						Title:    "Mã ưu đãi cửa hàng",
+						Title:    "Mã giảm giá cửa hàng",
 						Subtitle: "",
 						Limit:    4,
 					},

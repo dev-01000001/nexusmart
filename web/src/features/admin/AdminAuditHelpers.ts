@@ -87,7 +87,7 @@ export const ADMIN_AUDIT_ACTION_LABELS: Record<string, string> = {
   "site.domain.remove": "Gỡ tên miền riêng",
   "seller.shop_bank_account.add": "Cửa hàng thêm tài khoản ngân hàng",
   "seller.shop_bank_account.verify_otp": "Cửa hàng xác minh OTP ngân hàng",
-  "user.phone.verify_otp": "Người dùng xác minh SĐT",
+  "user.phone.verify_otp": "Người dùng xác minh số điện thoại",
 
   // Real gateway middleware AdminAudit actions (`METHOD /api/v1/admin/...`)
   "POST /api/v1/admin/approvals/refund/{id}/decide": "Phê duyệt lệnh hoàn tiền 2 người",
