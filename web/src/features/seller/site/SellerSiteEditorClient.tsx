@@ -452,7 +452,7 @@ export function SellerSiteEditorClient({
       return;
     }
     if (totalSectionsCount >= MAX_TOTAL_SECTIONS) {
-      setFormError(`Toàn bộ site hỗ trợ tối đa ${MAX_TOTAL_SECTIONS} khối nội dung.`);
+      setFormError(`Toàn bộ website hỗ trợ tối đa ${MAX_TOTAL_SECTIONS} khối nội dung.`);
       return;
     }
     const created = createSectionV2Template(newSectionType, activePageSections.length);
@@ -520,7 +520,7 @@ export function SellerSiteEditorClient({
         setSelectedSectionId(appliedCfg.sections[0]?.id ?? null);
         setDirty(false);
         showToast(
-          `Đã áp dụng mẫu "${template.name}" vào bản nháp. Trang công khai giữ nguyên tới khi Xuất bản.`
+          `Đã áp dụng mẫu "${template.name}" vào bản nháp. Website hiện tại vẫn giữ nguyên cho tới khi bạn xuất bản.`
         );
         router.refresh();
       }
@@ -573,7 +573,9 @@ export function SellerSiteEditorClient({
       return res.site ?? site;
     } catch (err) {
       const msg =
-        err instanceof ApiError ? err.message : "Không thể lưu bản nháp site riêng lúc này.";
+        err instanceof ApiError
+          ? err.message
+          : "Không thể lưu bản nháp website lúc này. Vui lòng thử lại.";
       setFormError(msg);
       showToast(msg);
       return null;
@@ -585,7 +587,7 @@ export function SellerSiteEditorClient({
   const handleSaveDraftClick = async () => {
     const saved = await saveDraftInternal();
     if (saved) {
-      showToast("Đã lưu bản nháp site riêng.");
+      showToast("Đã lưu bản nháp website.");
       router.refresh();
     }
   };
@@ -618,7 +620,10 @@ export function SellerSiteEditorClient({
       showToast(`Đã xuất bản phiên bản ${verLabel} lên ${res.site?.primary_host || previewHost}.`);
       router.refresh();
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Không thể xuất bản site riêng lúc này.";
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Không thể xuất bản website lúc này. Vui lòng thử lại.";
       setFormError(msg);
       showToast(msg);
     } finally {
@@ -655,11 +660,13 @@ export function SellerSiteEditorClient({
       setRollbackNote("");
       setRollbackTarget(null);
       await refreshVersions();
-      showToast(`Đã khôi phục site riêng về phiên bản v${version.version_number}.`);
+      showToast(`Đã khôi phục website về phiên bản v${version.version_number}.`);
       router.refresh();
     } catch (err) {
       const msg =
-        err instanceof ApiError ? err.message : "Không thể khôi phục phiên bản đã chọn lúc này.";
+        err instanceof ApiError
+          ? err.message
+          : "Không thể khôi phục phiên bản đã chọn lúc này. Vui lòng thử lại.";
       setFormError(msg);
       showToast(msg);
     } finally {
@@ -687,11 +694,11 @@ export function SellerSiteEditorClient({
       <div className="space-y-4">
         <div className="rounded-xl bg-card px-4 py-3 shadow-card">
           <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground">
-            Site bán hàng
+            Thiết kế website
           </h1>
         </div>
         <ErrorState
-          title="Không thể tải cấu hình site riêng"
+          title="Không thể tải cấu hình website"
           description={loadError}
           onRetry={() => router.refresh()}
         />
@@ -745,7 +752,7 @@ export function SellerSiteEditorClient({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg leading-7 font-semibold tracking-tight text-foreground sm:text-xl">
-              Site bán hàng
+              Thiết kế website
             </h1>
             <StatusBadge tone={siteStatusTone(site?.status)}>
               {statusMeta.label}
@@ -774,7 +781,7 @@ export function SellerSiteEditorClient({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-medium text-brand hover:underline"
               >
-                <span>Mở site</span>
+                <span>Xem website</span>
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </a>
             ) : null}
@@ -830,11 +837,11 @@ export function SellerSiteEditorClient({
       {isSuspended && (
         <Alert variant="destructive">
           <AlertTriangle className="size-4" aria-hidden="true" />
-          <AlertTitle>Site riêng đang bị tạm khóa bởi quản trị NexusMart</AlertTitle>
+          <AlertTitle>Website cửa hàng đang bị tạm khóa bởi quản trị viên NexusMart</AlertTitle>
           <AlertDescription>
             {site?.suspended_reason ? `Lý do: ${site.suspended_reason}. ` : ""}
-            Bạn vẫn có thể chỉnh sửa và lưu bản nháp, nhưng cần quản trị mở khóa trước khi xuất bản
-            lại.
+            Bạn vẫn có thể chỉnh sửa và lưu bản nháp, nhưng cần quản trị viên mở khóa trước khi xuất
+            bản lại.
           </AlertDescription>
         </Alert>
       )}
@@ -853,7 +860,7 @@ export function SellerSiteEditorClient({
         className="gap-4"
       >
         <TabsList
-          aria-label="Các chế độ cấu hình Site Studio"
+          aria-label="Các chế độ thiết kế website"
           className="flex w-full flex-wrap justify-start gap-1 rounded-xl bg-card p-1.5 shadow-card group-data-[orientation=horizontal]/tabs:h-auto"
         >
           <TabsTrigger value="templates" className="min-h-10 shrink-0 md:min-h-8">
@@ -861,7 +868,7 @@ export function SellerSiteEditorClient({
             <span className="text-xs text-muted-foreground tabular-nums">{templates.length}</span>
           </TabsTrigger>
           <TabsTrigger value="customize" className="min-h-10 shrink-0 md:min-h-8">
-            <span>Tuỳ chỉnh</span>
+            <span>Tùy chỉnh</span>
             <span className="text-xs text-muted-foreground tabular-nums">{totalSectionsCount}</span>
           </TabsTrigger>
           <TabsTrigger value="code" className="min-h-10 shrink-0 md:min-h-8">
@@ -899,7 +906,7 @@ export function SellerSiteEditorClient({
                   <AccordionItem value="colors">
                     <AccordionTrigger className="items-center py-3.5 hover:no-underline">
                       <span className="flex items-center gap-2 font-semibold text-foreground">
-                        <span>Màu sắc &amp; Tương phản</span>
+                        <span>Màu sắc &amp; tương phản</span>
                         <StatusBadge tone={allContrastPass ? "success" : "critical"}>
                           {allContrastPass ? "Đạt chuẩn" : "Cần sửa"}
                         </StatusBadge>
@@ -1035,12 +1042,12 @@ export function SellerSiteEditorClient({
                   {/* Group 2: Brand, Font (§17.2), Logo / Banner */}
                   <AccordionItem value="brand-font">
                     <AccordionTrigger className="py-3.5 font-semibold text-foreground hover:no-underline">
-                      Phông chữ, Thương hiệu &amp; Ảnh
+                      Phông chữ, thương hiệu &amp; ảnh
                     </AccordionTrigger>
                     <AccordionContent className="space-y-3">
                       <Field className="gap-1.5">
                         <FieldLabel htmlFor="site-font-family" className="text-xs font-medium">
-                          Phông chữ site
+                          Phông chữ website
                         </FieldLabel>
                         <Select
                           value={currentFontKey}
@@ -1180,7 +1187,7 @@ export function SellerSiteEditorClient({
                           {config.theme.logo_url && !logoUrlError ? (
                             <img
                               src={config.theme.logo_url}
-                              alt="Xem trước logo gian hàng"
+                              alt="Xem trước logo cửa hàng"
                               width={32}
                               height={32}
                               className="size-8 shrink-0 rounded-md border border-border bg-muted object-cover"
@@ -1235,7 +1242,7 @@ export function SellerSiteEditorClient({
                           {config.theme.banner_url && !bannerUrlError ? (
                             <img
                               src={config.theme.banner_url}
-                              alt="Xem trước ảnh bìa gian hàng"
+                              alt="Xem trước ảnh bìa cửa hàng"
                               width={48}
                               height={32}
                               className="h-8 w-12 shrink-0 rounded-md border border-border bg-muted object-cover"
@@ -1287,7 +1294,7 @@ export function SellerSiteEditorClient({
                   {/* Group 3: Global Chrome, Announcement & Storefront Slots */}
                   <AccordionItem value="chrome-slots">
                     <AccordionTrigger className="py-3.5 font-semibold text-foreground hover:no-underline">
-                      Khung, Thông báo &amp; Tiện ích
+                      Khung, thông báo &amp; tiện ích
                     </AccordionTrigger>
                     <AccordionContent className="space-y-3">
                       <div className="space-y-2.5">
@@ -1482,10 +1489,10 @@ export function SellerSiteEditorClient({
                         <label className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-border bg-muted/35 p-3">
                           <span className="min-w-0">
                             <strong className="block text-xs font-semibold text-foreground">
-                              Khung chat gian hàng
+                              Khung tin nhắn cửa hàng
                             </strong>
                             <small className="text-xs text-muted-foreground">
-                              Người mua nhắn trực tiếp với cửa hàng
+                              Khách hàng nhắn trực tiếp với cửa hàng
                             </small>
                           </span>
                           <Switch
@@ -1636,13 +1643,11 @@ export function SellerSiteEditorClient({
 
                       {/* PDP */}
                       <div className="space-y-2.5 rounded-lg border border-border bg-muted/35 p-3">
-                        <h3 className="text-xs font-semibold text-foreground">
-                          Chi tiết sản phẩm (PDP)
-                        </h3>
+                        <h3 className="text-xs font-semibold text-foreground">Chi tiết sản phẩm</h3>
                         <div className="space-y-2.5">
                           <Field className="gap-1">
                             <FieldLabel htmlFor="pg-pdp-layout" className="text-xs font-medium">
-                              Bố cục PDP
+                              Bố cục trang chi tiết
                             </FieldLabel>
                             <Select
                               value={config.pages.pdp.layout}
@@ -1666,7 +1671,7 @@ export function SellerSiteEditorClient({
                           </Field>
                           <Field className="gap-1">
                             <FieldLabel htmlFor="pg-pdp-gal" className="text-xs font-medium">
-                              Bộ ảnh SP
+                              Bộ ảnh sản phẩm
                             </FieldLabel>
                             <Select
                               value={config.pages.pdp.gallery_style}
@@ -1776,7 +1781,7 @@ export function SellerSiteEditorClient({
                                 updateCartPage({ show_vouchers: checked === true })
                               }
                             />
-                            <span>Hiện khung áp dụng voucher</span>
+                            <span>Hiện khung áp dụng mã giảm giá</span>
                           </label>
                           <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
                             <Checkbox
@@ -1852,7 +1857,7 @@ export function SellerSiteEditorClient({
                   <AccordionItem value="sections">
                     <AccordionTrigger className="items-center py-3.5 hover:no-underline">
                       <span className="flex items-center gap-2 font-semibold text-foreground">
-                        <span>Khối &amp; Block (5 trang)</span>
+                        <span>Khối &amp; thành phần (5 trang)</span>
                         <Badge variant="neutral" className="tabular-nums">
                           {totalSectionsCount}/{MAX_TOTAL_SECTIONS}
                         </Badge>
@@ -1961,7 +1966,7 @@ export function SellerSiteEditorClient({
                                   <span className="block truncate text-xs text-muted-foreground">
                                     {SECTION_V2_TYPE_META[sec.type].label}
                                     {variantLabel ? ` · ${variantLabel}` : ""}
-                                    {blockCount > 0 ? ` · ${blockCount} block` : ""} ·{" "}
+                                    {blockCount > 0 ? ` · ${blockCount} thành phần` : ""} ·{" "}
                                     {sec.visible ? "Hiện" : "Ẩn"}
                                   </span>
                                 </button>
@@ -2046,7 +2051,7 @@ export function SellerSiteEditorClient({
 
             {/* Right Sticky Live Preview */}
             <Card
-              aria-label="Xem trước trực tiếp site"
+              aria-label="Xem trước trực tiếp website"
               className="gap-0 overflow-hidden py-0 lg:sticky lg:top-[72px]"
             >
               <PreviewToolbar
@@ -2064,7 +2069,7 @@ export function SellerSiteEditorClient({
               <div className="overflow-hidden bg-muted/60 p-3 sm:p-4">
                 <SitePreviewFrame
                   device={previewDevice}
-                  title={`Xem trước trực tiếp site (${previewDevice}px)`}
+                  title={`Xem trước trực tiếp website (${previewDevice}px)`}
                   hostLabel={activeHostDisplay}
                   showChromeBar={true}
                   resetScrollKey={`${config.template_id}:${previewPage}:${previewDevice}`}
@@ -2135,7 +2140,7 @@ export function SellerSiteEditorClient({
             <EmptyState
               icon={History}
               title="Chưa có phiên bản xuất bản"
-              description='Lưu nháp và bấm "Xuất bản" ở thanh trên để tạo phiên bản v1 cho cửa hàng.'
+              description='Lưu nháp và chọn "Xuất bản" ở thanh trên để tạo phiên bản v1 cho website cửa hàng.'
               action={
                 site ? (
                   <Button variant="outline" size="sm" asChild>
@@ -2156,7 +2161,7 @@ export function SellerSiteEditorClient({
               footer={
                 <>
                   <span>Tổng {versions.length} phiên bản đã xuất bản</span>
-                  <span>Bấm Khôi phục để hoàn nguyên về một phiên bản cũ</span>
+                  <span>Chọn Khôi phục để hoàn nguyên về một phiên bản cũ</span>
                 </>
               }
             >
@@ -2281,7 +2286,7 @@ export function SellerSiteEditorClient({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Xuất bản site bán hàng</DialogTitle>
+            <DialogTitle>Xuất bản website</DialogTitle>
             <DialogDescription>
               Bản nháp hiện tại sẽ được xuất bản công khai lên <strong>{activeHostDisplay}</strong>.
             </DialogDescription>
@@ -2300,7 +2305,7 @@ export function SellerSiteEditorClient({
               placeholder="Ví dụ: Cập nhật mẫu và bảng màu mới"
             />
             <FieldDescription className="text-xs">
-              Ghi chú sẽ lưu trong tab Phiên bản để dễ đối chiếu và khôi phục sau này.
+              Ghi chú sẽ lưu trong mục Phiên bản để dễ đối chiếu và khôi phục sau này.
             </FieldDescription>
           </Field>
 
@@ -2321,7 +2326,7 @@ export function SellerSiteEditorClient({
               {publishing
                 ? "Đang xuất bản..."
                 : dirty
-                  ? "Lưu nháp & Xuất bản"
+                  ? "Lưu nháp & xuất bản"
                   : "Xác nhận xuất bản"}
             </Button>
           </DialogFooter>
@@ -2343,7 +2348,7 @@ export function SellerSiteEditorClient({
                   Khôi phục về phiên bản v{rollbackTarget.version_number}?
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  Cửa hàng sẽ khôi phục về cấu hình phiên bản{" "}
+                  Website cửa hàng sẽ khôi phục về cấu hình phiên bản{" "}
                   <strong>v{rollbackTarget.version_number}</strong> (mẫu{" "}
                   <strong>{rollbackTargetTemplateLabel}</strong>). Thay đổi sẽ cập nhật cả bản nháp
                   và bản đang hiển thị.

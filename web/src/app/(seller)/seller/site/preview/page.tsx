@@ -22,7 +22,7 @@ import { SiteDraftPreviewClient } from "@/features/seller/site/SiteDraftPreviewC
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Xem trước bản nháp site riêng",
+  title: "Xem trước bản nháp website",
   robots: {
     index: false,
     follow: false,
@@ -64,7 +64,7 @@ export default async function SellerSiteDraftPreviewPage({
           }
         />
         <ErrorState
-          title="Không thể tải bản nháp site riêng"
+          title="Không thể tải bản nháp website"
           description={siteRes.error}
           retryHref="/seller/site"
         />
@@ -90,11 +90,11 @@ export default async function SellerSiteDraftPreviewPage({
         />
         <EmptyState
           icon={LayoutTemplate}
-          title="Chưa có bản nháp site riêng"
-          description="Hãy chọn mẫu giao diện, tên miền phụ, chỉnh bảng màu và bấm Lưu nháp trong mục Site riêng trước khi xem trước."
+          title="Chưa có bản nháp website"
+          description="Thiết lập mẫu giao diện, tên miền phụ, bảng màu và chọn Lưu nháp trong mục Thiết kế website trước khi xem trước."
           action={
             <Button size="sm" asChild>
-              <Link href="/seller/site">Mở trình chỉnh sửa Site riêng</Link>
+              <Link href="/seller/site">Mở trình chỉnh sửa giao diện</Link>
             </Button>
           }
         />
@@ -102,7 +102,7 @@ export default async function SellerSiteDraftPreviewPage({
     );
   }
 
-  const shopName = shop?.name || site.shop_name || "Gian hàng của bạn";
+  const shopName = shop?.name || site.shop_name || "Cửa hàng của bạn";
   const publicShop: SitePublicShopDTO = {
     id: site.shop_id,
     name: shopName,

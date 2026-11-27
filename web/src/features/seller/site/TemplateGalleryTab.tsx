@@ -66,7 +66,7 @@ const TEMPLATE_SHORT_NOTES: Record<string, string> = {
   "craft-atelier": "Ảnh thủ công tràn màn, dải công đoạn",
   "sport-active": "Nền tối tương phản, ảnh cắt chéo",
   "luxury-maison": "Khung ảnh thoáng rộng, lưới 2 cột",
-  "one-page-launch": "Tập trung một sản phẩm, chốt đơn nhanh",
+  "one-page-launch": "Tập trung một sản phẩm, đặt hàng nhanh",
   "multi-sku-catalog": "Mục lục hàng ngang, bảng chọn SKU",
 };
 
@@ -266,7 +266,7 @@ export function TemplateGalleryTab({
                     ) : null}
                   </div>
                   <DialogDescription className="text-[13px]">
-                    Xem trước với dữ liệu gian hàng, chưa thay đổi site công khai
+                    Xem trước với dữ liệu cửa hàng, chưa thay đổi website đang hiển thị
                   </DialogDescription>
                 </div>
 
@@ -338,7 +338,7 @@ export function TemplateGalleryTab({
                 <AlertDialogTitle>Áp dụng mẫu {confirmTemplate.name}?</AlertDialogTitle>
                 <AlertDialogDescription>
                   Áp dụng mẫu <strong>{confirmTemplate.name}</strong> vào <strong>bản nháp</strong>?
-                  Trang công khai của cửa hàng vẫn giữ nguyên cho tới khi bạn bấm Xuất bản.
+                  Website đang hiển thị của cửa hàng vẫn giữ nguyên cho tới khi bạn chọn Xuất bản.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

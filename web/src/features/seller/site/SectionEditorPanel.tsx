@@ -62,7 +62,7 @@ const COLLECTION_SUGGESTIONS: ReadonlyArray<{ slug: string; label: string }> = [
 
 const INTERNAL_HREF_SUGGESTIONS: ReadonlyArray<{ href: string; label: string }> = [
   { href: "/products", label: "Tất cả sản phẩm" },
-  { href: "/flash-sale", label: "Flash sale của cửa hàng" },
+  { href: "/flash-sale", label: "Flash Sale của cửa hàng" },
   { href: "/vouchers", label: "Mã giảm giá" },
   { href: "/policies", label: "Trang chính sách" },
   { href: "/about", label: "Trang giới thiệu" },
@@ -79,8 +79,8 @@ export function SectionEditorPanel({
   if (!section) {
     return (
       <div className="rounded-lg border border-border bg-muted/40 p-3.5 text-[13px] text-muted-foreground">
-        Chọn một khối ở danh sách phía trên để chỉnh sửa nội dung, biến thể và các block con, hoặc
-        thêm khối mới.
+        Chọn một khối ở danh sách phía trên để chỉnh sửa nội dung, biến thể và các thành phần con,
+        hoặc thêm khối mới.
       </div>
     );
   }
@@ -562,7 +562,7 @@ export function SectionEditorPanel({
             <div className="grid grid-cols-2 gap-2.5">
               <Field className="gap-1.5">
                 <FieldLabel htmlFor={`blk-qt-a-${idx}`} className="text-xs font-medium">
-                  Tác giả / Khách hàng
+                  Tác giả / khách hàng
                 </FieldLabel>
                 <Input
                   id={`blk-qt-a-${idx}`}
@@ -672,7 +672,7 @@ export function SectionEditorPanel({
 
       {/* Section Variant & Layout Settings */}
       <div className="space-y-2.5 rounded-lg border border-border bg-muted/40 p-3">
-        <div className="text-xs font-semibold text-foreground">Biến thể &amp; Bố cục khối</div>
+        <div className="text-xs font-semibold text-foreground">Biến thể &amp; bố cục khối</div>
         <div className="space-y-2.5">
           <Field className="gap-1">
             <FieldLabel htmlFor="sec-variant" className="text-xs font-medium">
@@ -900,7 +900,7 @@ export function SectionEditorPanel({
 
             {renderUrlField(
               "sec-hero-img",
-              "Ảnh chủ đạo (tùy chọn, chặn SVG & SSRF)",
+              "Ảnh chủ đạo (tùy chọn, chặn SVG & địa chỉ nội bộ)",
               section.props.image_url ?? "",
               (url) => onChange({ ...section, props: { ...section.props, image_url: url } }),
               "image"
@@ -1012,7 +1012,7 @@ export function SectionEditorPanel({
               </div>
               {products.length === 0 ? (
                 <FieldDescription className="text-xs">
-                  Gian hàng chưa có sản phẩm nào. Khi bạn thêm sản phẩm, chúng sẽ xuất hiện tại đây.
+                  Cửa hàng chưa có sản phẩm nào. Sản phẩm bạn thêm sẽ hiển thị tại đây.
                 </FieldDescription>
               ) : (
                 <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-md border border-border bg-muted/35 p-2">
@@ -1120,9 +1120,7 @@ export function SectionEditorPanel({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={DEFAULT_SELECT_VALUE}>
-                    Tất cả danh mục của gian hàng
-                  </SelectItem>
+                  <SelectItem value={DEFAULT_SELECT_VALUE}>Tất cả danh mục của cửa hàng</SelectItem>
                   {categories.map((cat) => (
                     <SelectItem key={cat.slug} value={cat.slug}>
                       {cat.name} ({cat.slug})
@@ -1273,7 +1271,7 @@ export function SectionEditorPanel({
               />
               {renderUnsafeWarning(section.props.body)}
               <FieldDescription className="text-xs">
-                Mọi nội dung hiển thị dưới dạng văn bản thuần để đảm bảo an toàn cho người mua.
+                Mọi nội dung hiển thị dưới dạng văn bản thuần để đảm bảo an toàn cho khách hàng.
               </FieldDescription>
             </Field>
           </>
@@ -1416,7 +1414,7 @@ export function SectionEditorPanel({
                 className="h-8 bg-card text-[13px] tabular-nums"
               />
               <FieldDescription className="text-xs">
-                Tự động hiển thị các mã khuyến mãi đang hoạt động do riêng gian hàng phát hành.
+                Tự động hiển thị các mã giảm giá đang hoạt động do cửa hàng phát hành.
               </FieldDescription>
             </Field>
           </>
@@ -1525,7 +1523,7 @@ export function SectionEditorPanel({
                       {
                         heading: "Hỗ trợ tư vấn sản phẩm",
                         detail:
-                          "Đội ngũ gian hàng tư vấn chi tiết về phân loại, chất liệu và bảo quản.",
+                          "Đội ngũ cửa hàng tư vấn chi tiết về phân loại, chất liệu và bảo quản.",
                       },
                     ];
                     onChange({ ...section, props: { ...section.props, items: nextItems } });
@@ -1605,8 +1603,8 @@ export function SectionEditorPanel({
               "href"
             )}
             <FieldDescription className="text-xs">
-              Thêm các block loại &ldquo;Ảnh minh họa&rdquo; ở phần Block bên dưới để dựng khung ảnh
-              Lookbook.
+              Thêm các thành phần loại &ldquo;Ảnh minh họa&rdquo; ở mục Thành phần con bên dưới để
+              dựng khung ảnh Lookbook.
             </FieldDescription>
           </>
         )}
@@ -1651,8 +1649,8 @@ export function SectionEditorPanel({
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
             <FieldDescription className="text-xs">
-              Thêm các block loại &ldquo;Chỉ số số liệu&rdquo; ở bên dưới để hiển thị từng chỉ số
-              (GSM, thời gian giao, bảo hành...).
+              Thêm các thành phần loại &ldquo;Chỉ số số liệu&rdquo; ở bên dưới để hiển thị từng chỉ
+              số (định lượng vải, thời gian giao, bảo hành...).
             </FieldDescription>
           </>
         )}
@@ -1802,8 +1800,8 @@ export function SectionEditorPanel({
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
             <FieldDescription className="text-xs">
-              Thêm các block loại &ldquo;Trích dẫn&rdquo; ở bên dưới để đưa nhận xét khách hàng vào
-              khối.
+              Thêm các thành phần loại &ldquo;Trích dẫn&rdquo; ở bên dưới để đưa nhận xét khách hàng
+              vào khối.
             </FieldDescription>
           </>
         )}
@@ -1815,7 +1813,7 @@ export function SectionEditorPanel({
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-xs font-semibold text-foreground">
-            Block con ({blocks.length}/{MAX_BLOCKS_PER_SECTION})
+            Thành phần con ({blocks.length}/{MAX_BLOCKS_PER_SECTION})
           </h4>
         </div>
 
@@ -1824,7 +1822,7 @@ export function SectionEditorPanel({
             <SelectTrigger
               size="sm"
               className="min-w-0 flex-1 bg-card"
-              aria-label="Chọn loại block cần thêm"
+              aria-label="Chọn loại thành phần cần thêm"
             >
               <SelectValue />
             </SelectTrigger>
@@ -1844,13 +1842,13 @@ export function SectionEditorPanel({
             onClick={handleAddBlock}
           >
             <Plus className="size-3.5" aria-hidden="true" />
-            <span>Thêm block</span>
+            <span>Thêm thành phần</span>
           </Button>
         </div>
 
         {blocks.length === 0 ? (
           <div className="rounded-md border border-dashed border-border bg-muted/35 p-3 text-xs text-muted-foreground">
-            Khối này chưa có block con nào. Chọn loại block ở trên để bổ sung chi tiết.
+            Khối này chưa có thành phần con nào. Chọn loại thành phần ở trên để bổ sung chi tiết.
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -1875,7 +1873,7 @@ export function SectionEditorPanel({
                       size="icon-xs"
                       disabled={idx === 0}
                       onClick={() => handleMoveBlock(idx, -1)}
-                      aria-label={`Di chuyển block #${idx + 1} lên trên`}
+                      aria-label={`Di chuyển thành phần #${idx + 1} lên trên`}
                     >
                       <ArrowUp className="size-3" aria-hidden="true" />
                     </Button>
@@ -1885,7 +1883,7 @@ export function SectionEditorPanel({
                       size="icon-xs"
                       disabled={idx === blocks.length - 1}
                       onClick={() => handleMoveBlock(idx, 1)}
-                      aria-label={`Di chuyển block #${idx + 1} xuống dưới`}
+                      aria-label={`Di chuyển thành phần #${idx + 1} xuống dưới`}
                     >
                       <ArrowDown className="size-3" aria-hidden="true" />
                     </Button>
@@ -1895,7 +1893,7 @@ export function SectionEditorPanel({
                       size="icon-xs"
                       className="text-destructive hover:text-destructive"
                       onClick={() => handleDeleteBlock(blk.id)}
-                      aria-label={`Xóa block #${idx + 1}`}
+                      aria-label={`Xóa thành phần #${idx + 1}`}
                     >
                       <Trash2 className="size-3" aria-hidden="true" />
                     </Button>

@@ -135,7 +135,7 @@ export const QUICK_MEDIA_ASSETS: ReadonlyArray<{ label: string; url: string }> =
   { label: "Không gian xưởng", url: "/banners/vietnam-workshop.jpg" },
   { label: "Bộ sưu tập hằng ngày", url: "/banners/campaign-everyday.jpg" },
   { label: "Phong cách thanh lịch", url: "/banners/campaign-office.jpg" },
-  { label: "Năng động & Tiện ích", url: "/banners/campaign-running.jpg" },
+  { label: "Năng động & tiện ích", url: "/banners/campaign-running.jpg" },
   { label: "Vật liệu tự nhiên", url: "/banners/campaign-green-fiber.jpg" },
   { label: "Cận cảnh bề mặt", url: "/banners/fabric-closeup.jpg" },
 ];
@@ -147,10 +147,10 @@ export const SECTION_TYPE_META: Record<SiteSectionType, { label: string; descrip
   },
   featured_products: {
     label: "Sản phẩm nổi bật",
-    description: "Hiển thị sản phẩm tiêu biểu của riêng gian hàng.",
+    description: "Hiển thị sản phẩm tiêu biểu của riêng cửa hàng.",
   },
   collection: {
-    label: "Bộ sưu tập / Danh mục",
+    label: "Bộ sưu tập / danh mục",
     description: "Giới thiệu một dòng sản phẩm hoặc danh mục cụ thể.",
   },
   text: {
@@ -162,11 +162,11 @@ export const SECTION_TYPE_META: Record<SiteSectionType, { label: string; descrip
     description: "Khối nhấn ngang kèm ảnh và nút xem ưu đãi.",
   },
   voucher_strip: {
-    label: "Mã giảm giá gian hàng",
-    description: "Hiển thị các mã giảm giá riêng của gian hàng để khách lưu.",
+    label: "Mã giảm giá cửa hàng",
+    description: "Hiển thị các mã giảm giá riêng của cửa hàng để khách hàng lưu.",
   },
   policies: {
-    label: "Cam kết & Chính sách",
+    label: "Cam kết & chính sách",
     description: "Danh sách chính sách đổi trả, kiểm hàng và giao nhận.",
   },
 };
@@ -188,7 +188,7 @@ export const SECTION_V2_TYPE_META: Record<
   ...SECTION_TYPE_META,
   lookbook: {
     label: "Lookbook hình ảnh",
-    description: "Trưng bày khung ảnh chiến dịch bất đối xứng hoặc song song cùng block ảnh.",
+    description: "Trưng bày khung ảnh chiến dịch bất đối xứng hoặc song song cùng thành phần ảnh.",
   },
   metrics_strip: {
     label: "Dải chỉ số & thông số",
@@ -200,7 +200,7 @@ export const SECTION_V2_TYPE_META: Record<
   },
   testimonials: {
     label: "Đánh giá khách hàng",
-    description: "Trích dẫn phản hồi thực tế của người mua qua block trích dẫn.",
+    description: "Trích dẫn phản hồi thực tế của khách hàng qua thành phần trích dẫn.",
   },
 };
 
@@ -251,11 +251,16 @@ export const TEMPLATE_PAGE_TABS: ReadonlyArray<{
   { key: "home", label: "Trang chủ", shortLabel: "Trang chủ", maxSections: MAX_HOME_SECTIONS },
   {
     key: "catalog",
-    label: "Danh sách SP",
+    label: "Danh sách sản phẩm",
     shortLabel: "Danh sách",
     maxSections: MAX_PAGE_SECTIONS,
   },
-  { key: "pdp", label: "Chi tiết SP", shortLabel: "Chi tiết SP", maxSections: MAX_PAGE_SECTIONS },
+  {
+    key: "pdp",
+    label: "Chi tiết sản phẩm",
+    shortLabel: "Chi tiết",
+    maxSections: MAX_PAGE_SECTIONS,
+  },
   { key: "cart", label: "Giỏ hàng", shortLabel: "Giỏ hàng", maxSections: MAX_PAGE_SECTIONS },
   {
     key: "info",
@@ -347,7 +352,7 @@ export const PDP_LAYOUT_OPTIONS: ReadonlyArray<{ value: SitePdpLayout; label: st
   { value: "atelier-story", label: "Kèm dải câu chuyện xưởng" },
   { value: "sport-telemetry", label: "Chỉ số hiệu năng thể thao" },
   { value: "luxury-framed", label: "Khung trưng bày Maison" },
-  { value: "one-page-drawer", label: "Chốt đơn gọn một màn hình" },
+  { value: "one-page-drawer", label: "Đặt hàng gọn một màn hình" },
   { value: "sku-order-matrix", label: "Bảng ma trận chọn nhanh SKU" },
 ];
 
@@ -527,7 +532,7 @@ export function normalizeSubdomainInput(raw: string): string {
 
 export function validateSubdomainClient(raw: string): string | null {
   const s = normalizeSubdomainInput(raw);
-  if (!s) return "Vui lòng nhập tên miền phụ cho gian hàng.";
+  if (!s) return "Vui lòng nhập tên miền phụ cho cửa hàng.";
   if (s.length < 3 || s.length > 40) {
     return "Tên miền phụ cần dài từ 3 đến 40 ký tự.";
   }
@@ -661,7 +666,7 @@ export function validateSafeUrlClient(raw: string | undefined): string | null {
 }
 
 export function createDefaultSiteConfig(shopName: string, shopDescription = ""): SiteConfig {
-  const brand = shopName.trim() || "Gian hàng NexusMart";
+  const brand = shopName.trim() || "Cửa hàng NexusMart";
   const tagline =
     shopDescription.trim().slice(0, 150) ||
     "Sản phẩm chính hãng, minh bạch thông tin và tồn kho trực tiếp từ cửa hàng.";
@@ -706,8 +711,8 @@ export function createDefaultSiteConfig(shopName: string, shopDescription = ""):
         type: "voucher_strip",
         visible: true,
         props: {
-          title: "Ưu đãi riêng của gian hàng",
-          subtitle: "Lưu mã giảm giá trực tiếp từ gian hàng trước khi đặt mua.",
+          title: "Ưu đãi riêng của cửa hàng",
+          subtitle: "Lưu mã giảm giá trực tiếp từ cửa hàng trước khi đặt mua.",
           limit: 4,
         },
       },
@@ -716,7 +721,7 @@ export function createDefaultSiteConfig(shopName: string, shopDescription = ""):
         type: "policies",
         visible: true,
         props: {
-          title: "Cam kết phục vụ từ gian hàng",
+          title: "Cam kết phục vụ từ cửa hàng",
           items: [
             {
               heading: "Đổi trả linh hoạt",
@@ -782,7 +787,7 @@ export function createSectionTemplate(type: SiteSectionType, existingCount: numb
         visible: true,
         props: {
           title: "Sản phẩm tiêu biểu",
-          subtitle: "Các sản phẩm được người mua chọn nhiều nhất tuần này.",
+          subtitle: "Các sản phẩm được khách hàng chọn nhiều nhất tuần này.",
           product_ids: [],
           limit: 8,
         },
@@ -794,7 +799,7 @@ export function createSectionTemplate(type: SiteSectionType, existingCount: numb
         visible: true,
         props: {
           title: "Dòng sản phẩm chủ lực",
-          subtitle: "Nhóm sản phẩm nổi bật của gian hàng, sẵn sàng giao ngay.",
+          subtitle: "Nhóm sản phẩm nổi bật của cửa hàng, sẵn sàng giao ngay.",
           collection_slug: "co-ban-hang-ngay",
           category_slug: "",
           image_url: "/banners/fabric-closeup.jpg",
@@ -831,8 +836,8 @@ export function createSectionTemplate(type: SiteSectionType, existingCount: numb
         type: "voucher_strip",
         visible: true,
         props: {
-          title: "Mã giảm giá của gian hàng",
-          subtitle: "Áp dụng ngay khi thanh toán đơn hàng của gian hàng.",
+          title: "Mã giảm giá của cửa hàng",
+          subtitle: "Áp dụng ngay khi thanh toán đơn hàng của cửa hàng.",
           limit: 4,
         },
       };
@@ -842,7 +847,7 @@ export function createSectionTemplate(type: SiteSectionType, existingCount: numb
         type: "policies",
         visible: true,
         props: {
-          title: "Chính sách gian hàng",
+          title: "Chính sách cửa hàng",
           items: [
             {
               heading: "Hỗ trợ đổi trả minh bạch",
@@ -1001,7 +1006,7 @@ export function createSectionV2Template(
         variant: "bar-4",
         settings: { surface: "surface", padding: "normal", columns: 3 },
         props: {
-          title: "Thông số nổi bật của gian hàng",
+          title: "Thông số nổi bật của cửa hàng",
           subtitle: "Minh bạch tiêu chuẩn chất lượng và dịch vụ giao nhận.",
         },
         blocks: [
@@ -1060,7 +1065,7 @@ export function createSectionV2Template(
             props: {
               body: "Sản phẩm đúng mô tả, hoàn thiện chắc chắn và giao hàng rất đúng hẹn.",
               author: "Nguyễn Minh Quân",
-              role: "Khách mua tại Hà Nội",
+              role: "Khách hàng tại Hà Nội",
             },
           },
           {
@@ -1069,7 +1074,7 @@ export function createSectionV2Template(
             props: {
               body: "Đóng gói cẩn thận, hỗ trợ tư vấn và đổi trả rất nhanh gọn.",
               author: "Trần Hải Anh",
-              role: "Khách mua tại TP.HCM",
+              role: "Khách hàng tại TP.HCM",
             },
           },
         ],
@@ -1493,7 +1498,7 @@ export function validateTemplateDraftClient(
   const res = validateSiteTemplateJson(config);
   if (!res.ok) {
     const first = res.issues[0];
-    return first ? `[${first.path}] ${first.message}` : "Cấu hình template v2 chưa hợp lệ.";
+    return first ? `[${first.path}] ${first.message}` : "Cấu hình giao diện chưa hợp lệ.";
   }
   return null;
 }
@@ -1643,7 +1648,7 @@ export function validateSiteDraftClient(subdomain: string, config: SiteConfig): 
   if (bannerErr) return `Ảnh bìa thương hiệu: ${bannerErr}`;
 
   if (sections.length > MAX_SECTIONS) {
-    return `Site riêng hỗ trợ tối đa ${MAX_SECTIONS} khối nội dung.`;
+    return `Website cửa hàng hỗ trợ tối đa ${MAX_SECTIONS} khối nội dung.`;
   }
 
   for (let i = 0; i < sections.length; i++) {

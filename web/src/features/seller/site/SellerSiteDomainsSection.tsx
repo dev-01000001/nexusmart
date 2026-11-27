@@ -204,7 +204,7 @@ export function SellerSiteDomainsSection({
     async (key: string, value: string) => {
       const ok = await copyTextToClipboard(value);
       if (!ok) {
-        showToast("Không thể sao chép tự động. Bạn vui lòng bôi đen để sao chép.");
+        showToast("Không thể sao chép tự động. Vui lòng bôi đen để sao chép.");
         return;
       }
       if (copyTimerRef.current !== null) {
@@ -262,7 +262,7 @@ export function SellerSiteDomainsSection({
       setSubmitError(null);
       setConfirmRemoveOpen(false);
       showToast(
-        "Đã thêm tên miền riêng. Hãy khai báo các bản ghi DNS bên dưới rồi bấm Kiểm tra lại."
+        "Đã thêm tên miền riêng. Vui lòng khai báo các bản ghi DNS bên dưới rồi chọn Kiểm tra lại."
       );
       if (!onDomainsChange) {
         router.refresh();
@@ -356,8 +356,8 @@ export function SellerSiteDomainsSection({
   const renderDnsRecords = (records: DomainVerificationRecord[]) => (
     <div className="space-y-3">
       <p className="text-[13px] leading-[18px] text-muted-foreground">
-        Đăng nhập vào trang quản trị nơi bạn đã mua tên miền, mở mục quản lý DNS và thêm đầy đủ các
-        bản ghi bên dưới. Sau khi lưu, quay lại đây bấm Kiểm tra lại.
+        Đăng nhập vào trang quản lý nơi bạn đã mua tên miền, mở mục quản lý DNS và thêm đầy đủ các
+        bản ghi bên dưới. Sau khi lưu, quay lại đây và chọn Kiểm tra lại.
       </p>
 
       {/* Desktop DNS Table */}
@@ -529,14 +529,14 @@ export function SellerSiteDomainsSection({
         <div className="space-y-1">
           <h2 className="text-sm font-semibold text-foreground">Địa chỉ mặc định</h2>
           <p className="text-[13px] leading-[18px] text-muted-foreground">
-            Tên miền phụ miễn phí dưới *.{rootDomain}. Khách có thể truy cập trực tiếp ngay sau khi
-            site xuất bản.
+            Tên miền phụ miễn phí dưới *.{rootDomain}. Khách hàng có thể truy cập trực tiếp ngay sau
+            khi website được xuất bản.
           </p>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle>Tên miền phụ của gian hàng</CardTitle>
+            <CardTitle>Tên miền phụ của cửa hàng</CardTitle>
             <CardAction>
               <StatusBadge tone={siteStatusTone(site?.status)}>{siteStatusMeta.label}</StatusBadge>
             </CardAction>
@@ -620,7 +620,7 @@ export function SellerSiteDomainsSection({
                   {defaultPublicUrl ? (
                     <Button variant="outline" size="sm" asChild className="min-h-10 md:min-h-8">
                       <a href={defaultPublicUrl} target="_blank" rel="noopener noreferrer">
-                        <span>Mở cửa hàng</span>
+                        <span>Xem website</span>
                         <ExternalLink className="size-3.5" aria-hidden="true" />
                       </a>
                     </Button>
@@ -629,8 +629,8 @@ export function SellerSiteDomainsSection({
               </div>
             ) : !subdomainEditor ? (
               <p className="text-[13px] text-muted-foreground">
-                Cửa hàng chưa có địa chỉ mặc định. Lưu cấu hình trong Site Studio để kích hoạt địa
-                chỉ dưới *.{rootDomain}.
+                Cửa hàng chưa có địa chỉ mặc định. Lưu cấu hình trong trình chỉnh sửa giao diện để
+                kích hoạt địa chỉ dưới *.{rootDomain}.
               </p>
             ) : null}
           </CardContent>
@@ -680,7 +680,7 @@ export function SellerSiteDomainsSection({
             {!site ? (
               <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
                 <p className="text-[13px] text-muted-foreground">
-                  Bạn cần tạo và lưu cấu hình cửa hàng riêng trước khi gắn tên miền riêng.
+                  Bạn cần tạo và lưu cấu hình website cửa hàng trước khi gắn tên miền riêng.
                 </p>
                 {onSwitchToTheme ? (
                   <Button type="button" size="sm" onClick={onSwitchToTheme}>
@@ -706,7 +706,7 @@ export function SellerSiteDomainsSection({
                         if (!touched) setTouched(true);
                         if (submitError) setSubmitError(null);
                       }}
-                      placeholder="shop.thuonghieu.vn"
+                      placeholder="www.thuonghieu.vn"
                       autoComplete="off"
                       autoCapitalize="none"
                       spellCheck={false}
@@ -730,8 +730,8 @@ export function SellerSiteDomainsSection({
                   ) : (
                     <FieldDescription id="custom-domain-feedback" className="text-xs">
                       {isSuspended
-                        ? "Site riêng đang tạm khóa nên tạm thời không thể thêm tên miền mới."
-                        : "Chỉ nhập tên miền (ví dụ: shop.thuonghieu.vn), không kèm https:// hoặc dấu gạch chéo."}
+                        ? "Website cửa hàng đang tạm khóa nên tạm thời không thể thêm tên miền mới."
+                        : "Chỉ nhập tên miền (ví dụ: www.thuonghieu.vn), không kèm https:// hoặc dấu gạch chéo."}
                     </FieldDescription>
                   )}
                 </Field>
@@ -800,7 +800,7 @@ export function SellerSiteDomainsSection({
                       <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                       <span>
                         Tên miền riêng đã hoạt động và trở thành địa chỉ chính của cửa hàng. Khách
-                        vào địa chỉ mặc định sẽ tự động được chuyển sang tên miền này.
+                        hàng truy cập địa chỉ mặc định sẽ tự động được chuyển sang tên miền này.
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 pl-6">
@@ -811,7 +811,7 @@ export function SellerSiteDomainsSection({
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 font-semibold underline underline-offset-2"
                         >
-                          <span>Mở cửa hàng bằng tên miền riêng</span>
+                          <span>Xem website bằng tên miền riêng</span>
                           <ExternalLink className="size-3.5" aria-hidden="true" />
                         </a>
                       ) : null}
@@ -834,8 +834,8 @@ export function SellerSiteDomainsSection({
                 {customDomain.status === "REMOVING" && (
                   <Alert>
                     <AlertDescription>
-                      Hệ thống đang hoàn tất quá trình gỡ bỏ tên miền này. Bạn vui lòng tải lại sau
-                      ít phút.
+                      Hệ thống đang hoàn tất quá trình gỡ bỏ tên miền này. Vui lòng tải lại sau ít
+                      phút.
                     </AlertDescription>
                   </Alert>
                 )}

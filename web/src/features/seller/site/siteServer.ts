@@ -165,7 +165,7 @@ export function resolveSiteErrorMessage(err: unknown): {
     return {
       status: 409,
       code: "SUBDOMAIN_TAKEN",
-      message: "Tên miền phụ này đã có gian hàng khác sử dụng. Vui lòng chọn tên miền khác.",
+      message: "Tên miền phụ này đã có cửa hàng khác sử dụng. Vui lòng chọn tên miền khác.",
     };
   }
   if (
@@ -210,7 +210,7 @@ export function resolveSiteErrorMessage(err: unknown): {
     return {
       status: 400,
       code: "CONFIG_TOO_LARGE",
-      message: "Cấu hình template vượt quá giới hạn tối đa 128 KiB. Vui lòng rút gọn nội dung.",
+      message: "Cấu hình giao diện vượt quá giới hạn tối đa 128 KiB. Vui lòng rút gọn nội dung.",
     };
   }
   if (
@@ -224,7 +224,7 @@ export function resolveSiteErrorMessage(err: unknown): {
       status: 400,
       code: "SVG_REJECTED",
       message:
-        "Không cho phép sử dụng tệp hoặc mã SVG trong cấu hình cửa hàng để bảo vệ người mua khỏi XSS.",
+        "Không cho phép sử dụng tệp hoặc mã SVG trong cấu hình website để bảo vệ khách hàng.",
     };
   }
   if (
@@ -240,7 +240,7 @@ export function resolveSiteErrorMessage(err: unknown): {
       status: 400,
       code: "SSRF_REJECTED",
       message:
-        "URL ảnh trỏ tới địa chỉ IP hoặc tên miền nội bộ bị chặn (chống SSRF). Vui lòng dùng đường dẫn /... hoặc https:// công khai.",
+        "Đường dẫn ảnh trỏ tới địa chỉ IP hoặc tên miền nội bộ không được phép. Vui lòng dùng đường dẫn /... hoặc https:// công khai.",
     };
   }
   if (
@@ -257,7 +257,7 @@ export function resolveSiteErrorMessage(err: unknown): {
       status: 400,
       code: "XSS_REJECTED",
       message:
-        "Nội dung chứa mã HTML/CSS hoặc thuộc tính sự kiện không an toàn (chống XSS). Chỉ chấp nhận văn bản thuần.",
+        "Nội dung chứa mã HTML/CSS hoặc thuộc tính sự kiện không an toàn. Chỉ chấp nhận văn bản thuần.",
     };
   }
   if (
@@ -268,7 +268,8 @@ export function resolveSiteErrorMessage(err: unknown): {
     return {
       status: 400,
       code: "TOO_MANY_BLOCKS",
-      message: "Mỗi khối nội dung hỗ trợ tối đa 12 block con. Vui lòng bớt block trước khi lưu.",
+      message:
+        "Mỗi khối nội dung hỗ trợ tối đa 12 thành phần con. Vui lòng bớt thành phần trước khi lưu.",
     };
   }
   if (detail.includes("contrast") || detail.includes("wcag")) {
@@ -343,14 +344,14 @@ export function resolveSiteErrorMessage(err: unknown): {
       status: 409,
       code: "SITE_SUSPENDED",
       message:
-        "Site riêng đang bị tạm khóa bởi quản trị NexusMart, chưa thể xuất bản hoặc khôi phục.",
+        "Website cửa hàng đang bị tạm khóa bởi quản trị viên NexusMart, chưa thể xuất bản hoặc khôi phục.",
     };
   }
   if (detail.includes("shop") && detail.includes("active")) {
     return {
       status: 409,
       code: "SHOP_NOT_ACTIVE",
-      message: "Gian hàng cần ở trạng thái đang hoạt động trước khi xuất bản site riêng.",
+      message: "Cửa hàng cần ở trạng thái đang hoạt động trước khi xuất bản website.",
     };
   }
   if (err.kind === "invalid") {
@@ -358,14 +359,14 @@ export function resolveSiteErrorMessage(err: unknown): {
       status: 400,
       code: err.code || "INVALID_ARGUMENT",
       message:
-        "Thông tin cấu hình site chưa hợp lệ. Vui lòng kiểm tra lại tên miền, màu sắc và các khối nội dung.",
+        "Thông tin cấu hình website chưa hợp lệ. Vui lòng kiểm tra lại tên miền, màu sắc và các khối nội dung.",
     };
   }
   if (err.kind === "not_found") {
     return {
       status: 404,
       code: err.code || "NOT_FOUND",
-      message: "Không tìm thấy cấu hình site hoặc phiên bản yêu cầu.",
+      message: "Không tìm thấy cấu hình website hoặc phiên bản yêu cầu.",
     };
   }
   if (err.kind === "conflict") {

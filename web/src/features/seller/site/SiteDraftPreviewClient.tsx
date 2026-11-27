@@ -62,7 +62,7 @@ export function SiteDraftPreviewClient({
         }
       />
 
-      <Card aria-label="Khung xem trước bản nháp site riêng" className="gap-0 overflow-hidden py-0">
+      <Card aria-label="Khung xem trước bản nháp website" className="gap-0 overflow-hidden py-0">
         <PreviewToolbar
           activePage={activeView}
           getPageHref={(page) =>
@@ -76,7 +76,7 @@ export function SiteDraftPreviewClient({
         <div className="overflow-hidden bg-muted/60 p-3 sm:p-4">
           <SitePreviewFrame
             device={device}
-            title={`Xem trước bản nháp site riêng (${device}px)`}
+            title={`Xem trước bản nháp website (${device}px)`}
             hostLabel={hostDisplay}
             showChromeBar={true}
             resetScrollKey={`${draftConfig.template_id}:${activeView}:${device}`}

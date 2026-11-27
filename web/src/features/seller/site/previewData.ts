@@ -163,7 +163,7 @@ export function buildPreviewStorefrontDataset(opts: {
   sellerCategories: GwCategory[];
 }): PreviewStorefrontDataset {
   const shopId = opts.shopId || "preview-shop";
-  const shopName = opts.shopName.trim() || "Gian hàng của bạn";
+  const shopName = opts.shopName.trim() || "Cửa hàng của bạn";
   const shop: SitePublicShopDTO = {
     id: shopId,
     name: shopName,

@@ -200,7 +200,7 @@ export function TemplateCodeEditorTab({
   return (
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(380px,42%)_minmax(0,1fr)]">
       {/* Left pane: Line-aware JSON editor + clickable schema diagnostics table */}
-      <Card aria-label="Trình sửa mã template JSON v2">
+      <Card aria-label="Trình chỉnh sửa mã JSON giao diện">
         <CardHeader>
           <CardTitle>Mã JSON v2</CardTitle>
           <CardAction>
@@ -233,7 +233,7 @@ export function TemplateCodeEditorTab({
             <div aria-live="polite">
               {validation.ok ? (
                 <StatusBadge tone="success" icon={CheckCircle2}>
-                  Hợp lệ, WCAG đạt
+                  Hợp lệ, đạt chuẩn tương phản
                 </StatusBadge>
               ) : (
                 <StatusBadge tone="critical" icon={AlertCircle}>
@@ -280,7 +280,7 @@ export function TemplateCodeEditorTab({
               autoCorrect="off"
               wrap="off"
               style={{ tabSize: 2 }}
-              aria-label="Nội dung mã JSON template v2"
+              aria-label="Nội dung mã JSON giao diện"
               className="h-full min-w-0 flex-1 resize-none overflow-auto border-0 bg-card px-3.5 py-3 font-mono text-[13px] leading-[20px] whitespace-pre text-foreground outline-none focus-visible:ring-0"
             />
           </div>
@@ -303,10 +303,10 @@ export function TemplateCodeEditorTab({
             <div
               className="overflow-hidden rounded-lg border border-destructive/30 bg-badge-critical-bg/40"
               role="alert"
-              aria-label="Danh sách lỗi mã template"
+              aria-label="Danh sách lỗi mã JSON"
             >
               <div className="border-b border-destructive/20 px-3 py-2 text-xs font-semibold text-badge-critical-ink">
-                Bảng lỗi — nhấn vào từng dòng để nhảy tới vị trí chính xác
+                Bảng lỗi — chọn từng dòng để chuyển tới vị trí lỗi
               </div>
               <div className="max-h-56 overflow-y-auto bg-card/85">
                 <Table>
@@ -358,7 +358,7 @@ export function TemplateCodeEditorTab({
 
       {/* Right pane: Live Preview with 5-page switcher & 390 / 768 / 1440 device frame */}
       <Card
-        aria-label="Xem trước trực tiếp mã template"
+        aria-label="Xem trước trực tiếp mã JSON"
         className="gap-0 overflow-hidden py-0 xl:sticky xl:top-[72px]"
       >
         <PreviewToolbar
@@ -371,7 +371,7 @@ export function TemplateCodeEditorTab({
         <div className="overflow-hidden bg-muted/60 p-3 sm:p-4">
           <SitePreviewFrame
             device={previewDevice}
-            title={`Xem trước mã template (${previewDevice}px)`}
+            title={`Xem trước mã JSON (${previewDevice}px)`}
             resetScrollKey={`${lastValidConfig.template_id}:${previewPage}:${previewDevice}`}
             viewportHeight={600}
           >

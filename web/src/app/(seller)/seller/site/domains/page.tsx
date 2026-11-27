@@ -37,7 +37,7 @@ export default async function SellerSiteDomainsPage() {
           subtitle="Quản lý địa chỉ mặc định và tên miền thương hiệu của cửa hàng."
           primaryAction={
             <Button variant="outline" size="sm" asChild>
-              <Link href="/seller/site">Quay lại Site bán hàng</Link>
+              <Link href="/seller/site">Quay lại Thiết kế website</Link>
             </Button>
           }
         />
@@ -58,7 +58,7 @@ export default async function SellerSiteDomainsPage() {
         subtitle="Quản lý địa chỉ mặc định và tên miền thương hiệu của cửa hàng."
         primaryAction={
           <Button variant="outline" size="sm" asChild>
-            <Link href="/seller/site">Quay lại Site bán hàng</Link>
+            <Link href="/seller/site">Quay lại Thiết kế website</Link>
           </Button>
         }
       />

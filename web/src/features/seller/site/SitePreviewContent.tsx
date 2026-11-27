@@ -133,7 +133,7 @@ export function SitePreviewContent({
             <div className="text-[15px] font-semibold text-foreground">Tóm tắt đơn hàng</div>
             {cartCfg.show_vouchers && (
               <div className="flex items-center justify-between gap-2 rounded-md bg-muted px-2.5 py-2 text-[13px]">
-                <span className="text-muted-foreground">Mã giảm giá gian hàng</span>
+                <span className="text-muted-foreground">Mã giảm giá cửa hàng</span>
                 <span className="font-semibold text-foreground tabular-nums">
                   {vouchers[0]?.code || "SHOP30K"}
                 </span>
@@ -370,7 +370,7 @@ export function SitePreviewContent({
           />
         ) : (
           <div className="mx-auto max-w-[1160px] px-5 py-10 text-sm text-muted-foreground">
-            <p>Gian hàng chưa có sản phẩm để hiển thị trang chi tiết.</p>
+            <p>Cửa hàng chưa có sản phẩm để hiển thị trang chi tiết.</p>
           </div>
         ))}
 
