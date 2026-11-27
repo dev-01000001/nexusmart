@@ -169,7 +169,7 @@ export async function buildPlatformFlows({ browser, port }) {
         await question.waitFor({ state: "visible", timeout: 8_000 });
         await question.click();
         await page
-          .getByText(/Đăng ký và xác thực email qua mã 6 chữ số/i)
+          .getByText(/Đăng ký và xác thực email qua mã OTP 6 chữ số/i)
           .first()
           .waitFor({ state: "visible", timeout: 6_000 });
         return "mở câu hỏi FAQ thấy câu trả lời";

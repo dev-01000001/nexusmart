@@ -243,12 +243,12 @@ describe("Wave 2a web features — unit tests", () => {
       "computeOrderDeductionsVnd must be exported from seller/types.ts"
     );
 
-    // PREPARING with tracking_code shows "Chờ hãng lấy hàng"; without tracking shows "Đang chuẩn bị"
+    // PREPARING with tracking_code shows "Chờ lấy hàng"; without tracking shows "Đang chuẩn bị"
     const awaitingPickup = sellerTypesMod.getSellerOrderDisplayMeta({
       status: "PREPARING",
       tracking_code: "GHN-12345",
     });
-    assert.equal(awaitingPickup.label, "Chờ hãng lấy hàng");
+    assert.equal(awaitingPickup.label, "Chờ lấy hàng");
 
     const preparingNoTrack = sellerTypesMod.getSellerOrderDisplayMeta({
       status: "PREPARING",

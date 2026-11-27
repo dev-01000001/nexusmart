@@ -36,7 +36,7 @@ test.describe("Storefront Buyer E2E Journey", () => {
       await expect(productCards.first()).toBeVisible();
 
       const inStockCards = productCards.filter({ hasNotText: "Tạm hết hàng" });
-      const nonFlashCards = inStockCards.filter({ hasNotText: /Flash sale/i });
+      const nonFlashCards = inStockCards.filter({ hasNotText: /Flash Sale/i });
       const preferredNonFlashCards = nonFlashCards.filter({ hasText: /Xám đá/i });
 
       let chosenCard = productCards.first();
@@ -88,7 +88,7 @@ test.describe("Storefront Buyer E2E Journey", () => {
       await expect(cartItemLink).toBeVisible();
       await expect(cartItemLink).toContainText(selectedProductName);
 
-      const summaryAside = page.locator('aside[aria-label="Tóm tắt đơn hàng và mã ưu đãi"]');
+      const summaryAside = page.locator('aside[aria-label="Tóm tắt đơn hàng và mã giảm giá"]');
       await expect(summaryAside).toBeVisible();
       await expect(summaryAside).toContainText(/Tạm tính/);
       await expect(summaryAside).toContainText(/₫/);
@@ -96,7 +96,7 @@ test.describe("Storefront Buyer E2E Journey", () => {
 
     await test.step("4. Proceed to /checkout, add shipping address, select COD, and submit order", async () => {
       const checkoutLink = page.locator(
-        'aside[aria-label="Tóm tắt đơn hàng và mã ưu đãi"] a[href="/checkout"]'
+        'aside[aria-label="Tóm tắt đơn hàng và mã giảm giá"] a[href="/checkout"]'
       );
       await expect(checkoutLink).toBeVisible();
       await checkoutLink.click();
@@ -177,10 +177,10 @@ test.describe("Storefront Buyer E2E Journey", () => {
       }
 
       const detailHeading = page.locator("h1");
-      await expect(detailHeading).toContainText(/Chi tiết đơn/i);
+      await expect(detailHeading).toContainText(/Chi tiết đơn hàng/i);
       await assertNoHorizontalOverflow(page, "don-hang detail");
       const headingText = (await detailHeading.innerText()).trim();
-      createdOrderCode = headingText.replace(/^Chi tiết đơn\s*/i, "").trim();
+      createdOrderCode = headingText.replace(/^Chi tiết đơn hàng\s*/i, "").trim();
       expect(createdOrderCode.length).toBeGreaterThan(0);
 
       await expect(page.getByText("Thanh toán khi nhận hàng (COD)", { exact: true })).toBeVisible();

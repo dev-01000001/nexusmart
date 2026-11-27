@@ -194,7 +194,7 @@ describe("17. Wave 3b reviews, banned-keyword moderation, prohibited category & 
       assert.equal(revItem.buyer_name.includes(buyerAcct.creds.email), false, "buyer_name must not leak email");
       assert.match(
         revItem.buyer_name,
-        /^\p{Lu}\.\s+\S+$|^\p{Lu}\*\*\*$|^Người mua đã xác thực$/u,
+        /^\p{Lu}\.\s+\S+$|^\p{Lu}\*\*\*$|^Khách hàng đã xác thực$/u,
         `buyer_name does not match E5 masked format: ${revItem.buyer_name}`
       );
 

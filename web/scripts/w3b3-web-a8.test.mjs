@@ -509,7 +509,7 @@ describe("Wave 3b-3 web-a8 — 4. S04 & UC-S15 /seller/orders (G4–G5, G8)", ()
 
     // R6: Batch-ship reason translation covers real backend codes & never leaks raw English/code
     assert.ok(a8.translateBatchShipReasonCode("ORDER_NOT_FOUND").includes("Không tìm thấy"));
-    assert.ok(a8.translateBatchShipReasonCode("FORBIDDEN").includes("gian hàng"));
+    assert.ok(a8.translateBatchShipReasonCode("FORBIDDEN").includes("cửa hàng"));
     assert.ok(a8.translateBatchShipReasonCode("ORDER_CANCELLED").includes("hủy"));
     assert.equal(
       a8.translateBatchShipReasonCode("UNKNOWN_BACKEND_CODE"),
@@ -640,7 +640,7 @@ describe("Wave 3b-3 web-a8 — 5. S03 & UC-S13 /seller/products (G6, G8)", () =>
     assert.ok(
       a8
         .translateProductImportError({ status: 409, code: "IMPORT_JOB_IN_PROGRESS" })
-        .includes("Gian hàng đang có một tệp nhập đang xử lý")
+        .includes("Cửa hàng đang có một tệp nhập đang xử lý")
     );
 
     // W7: all 18 CSV row error codes map to Vietnamese (error_message is last resort only)
@@ -676,7 +676,7 @@ describe("Wave 3b-3 web-a8 — 5. S03 & UC-S13 /seller/products (G6, G8)", () =>
     assert.ok(
       a8
         .translateProductImportJobError("IMPORT_JOB_IN_PROGRESS: shop busy")
-        .includes("Gian hàng đang có một tệp nhập đang xử lý")
+        .includes("Cửa hàng đang có một tệp nhập đang xử lý")
     );
     assert.ok(
       a8.translateProductImportJobError("SHOP_SUSPENDED: shop suspended").includes("tạm ngưng")
@@ -815,7 +815,7 @@ describe("Wave 3b-3 web-a8 — 5. S03 & UC-S13 /seller/products (G6, G8)", () =>
       "R10: reopening CSV modal after COMPLETED/FAILED must reset to Step 1"
     );
     assert.ok(src.includes("Lịch sử tồn"), "must have Lịch sử tồn drawer trigger");
-    assert.ok(src.includes("Nhập file CSV"), "must have Nhập file CSV modal trigger");
+    assert.ok(src.includes("Nhập tệp CSV"), "must have Nhập tệp CSV modal trigger");
     assert.ok(src.includes("seller/products/import/template"), "must support template download");
     assert.ok(src.includes("errors.csv"), "must support errors.csv download endpoint");
     assert.ok(src.includes("/confirm"), "must support two-step confirm");
@@ -923,23 +923,23 @@ describe("Wave 3b-3 Round 6 — W2–W6 real-browser QA fixes", () => {
       orderMeta.localizeTimelineNote(
         "Buyer updated shipping address (Phường Bến Nghé, TP. Hồ Chí Minh); shipping fee adjusted from 24000 to 40000 VND"
       ),
-      "Người mua đã cập nhật địa chỉ nhận hàng (Phường Bến Nghé, TP. Hồ Chí Minh); phí vận chuyển điều chỉnh từ 24.000₫ sang 40.000₫."
+      "Khách hàng đã cập nhật địa chỉ nhận hàng (Phường Bến Nghé, TP. Hồ Chí Minh); phí vận chuyển điều chỉnh từ 24.000₫ sang 40.000₫."
     );
     assert.equal(
       orderMeta.localizeTimelineNote(
         "Buyer updated shipping address; shipping fee adjusted from 24000 to 40000 VND"
       ),
-      "Người mua đã cập nhật địa chỉ nhận hàng; phí vận chuyển điều chỉnh từ 24.000₫ sang 40.000₫."
+      "Khách hàng đã cập nhật địa chỉ nhận hàng; phí vận chuyển điều chỉnh từ 24.000₫ sang 40.000₫."
     );
     assert.equal(
       orderMeta.localizeTimelineNote(
         "Buyer updated shipping address (Phường Bến Nghé, TP. Hồ Chí Minh)"
       ),
-      "Người mua đã cập nhật địa chỉ nhận hàng (Phường Bến Nghé, TP. Hồ Chí Minh)."
+      "Khách hàng đã cập nhật địa chỉ nhận hàng (Phường Bến Nghé, TP. Hồ Chí Minh)."
     );
     assert.equal(
       orderMeta.localizeTimelineNote("Buyer updated shipping address"),
-      "Người mua đã cập nhật địa chỉ nhận hàng."
+      "Khách hàng đã cập nhật địa chỉ nhận hàng."
     );
 
     // Bonus: address-update shipment recreation / restoration notes (store.go:357-370)
@@ -953,13 +953,13 @@ describe("Wave 3b-3 Round 6 — W2–W6 real-browser QA fixes", () => {
       orderMeta.localizeTimelineNote(
         "Shipment recreation queued for async retry after address update"
       ),
-      "Đang xếp hàng tạo lại vận đơn sau khi cập nhật địa chỉ."
+      "Đang chờ tạo lại vận đơn sau khi cập nhật địa chỉ."
     );
     assert.equal(
       orderMeta.localizeTimelineNote(
         "Shipment recreation failed after address update; seller can recreate shipment"
       ),
-      "Tạo lại vận đơn sau khi cập nhật địa chỉ thất bại; gian hàng có thể tạo lại vận đơn."
+      "Tạo lại vận đơn sau khi cập nhật địa chỉ thất bại; cửa hàng có thể tạo lại vận đơn."
     );
 
     // getTimelineEventTitle returns "Đã cập nhật địa chỉ nhận hàng" even when from_status == to_status
@@ -997,7 +997,7 @@ describe("Wave 3b-3 Round 6 — W2–W6 real-browser QA fixes", () => {
         to_status: "PREPARING",
         note: "Seller confirmed order",
       }),
-      "Gian hàng đang chuẩn bị đơn hàng"
+      "Cửa hàng đang chuẩn bị đơn hàng"
     );
   });
 

@@ -20,12 +20,12 @@ test.describe("Storefront Buyer Return Request Flow", () => {
 
     await test.step("1. Open delivered order and submit return request via modal sheet", async () => {
       await page.goto(`/orders/${encodeURIComponent(fixture.orderId)}`);
-      await expect(page.locator("h1")).toContainText(/Chi tiết đơn/i);
+      await expect(page.locator("h1")).toContainText(/Chi tiết đơn hàng/i);
       await assertNoHorizontalOverflow(page, "don-hang delivered before return");
 
-      await page.getByRole("button", { name: "Yêu cầu đổi trả" }).click();
+      await page.getByRole("button", { name: "Yêu cầu trả hàng/hoàn tiền" }).click();
 
-      const dialog = page.getByRole("dialog", { name: "Yêu cầu đổi trả" });
+      const dialog = page.getByRole("dialog", { name: "Yêu cầu trả hàng/hoàn tiền" });
       await expect(dialog).toBeVisible();
 
       await dialog.locator("#return-note").fill(returnDetail);
@@ -33,12 +33,12 @@ test.describe("Storefront Buyer Return Request Flow", () => {
       await dialog.getByRole("button", { name: "Thêm", exact: true }).click();
       await expect(dialog.getByText(evidenceUrl)).toBeVisible();
 
-      await dialog.getByRole("button", { name: "Gửi yêu cầu đổi trả" }).click();
+      await dialog.getByRole("button", { name: "Gửi yêu cầu trả hàng/hoàn tiền" }).click();
       await expect(dialog).toBeHidden({ timeout: 15_000 });
     });
 
     await test.step("2. Verify return status & external evidence link (example.com) on /orders/<id>", async () => {
-      const returnSection = page.getByRole("region", { name: "Yêu cầu đổi trả" });
+      const returnSection = page.getByRole("region", { name: "Yêu cầu trả hàng/hoàn tiền" });
       await expect(returnSection).toBeVisible();
       await expect(returnSection).toContainText(returnDetail);
 
@@ -53,7 +53,7 @@ test.describe("Storefront Buyer Return Request Flow", () => {
       expect(accepted.returnId.length).toBeGreaterThan(0);
 
       await page.reload();
-      const returnSection = page.getByRole("region", { name: "Yêu cầu đổi trả" });
+      const returnSection = page.getByRole("region", { name: "Yêu cầu trả hàng/hoàn tiền" });
       await expect(returnSection).toBeVisible();
 
       if (accepted.returnTrackingCode) {

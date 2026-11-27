@@ -265,7 +265,7 @@ describe("Wave 3a web requirements — unit tests", () => {
     });
     assert.equal(platCatFail.ok, false);
     assert.equal(platCatFail.scope, "PLATFORM");
-    assert.match(platCatFail.message, /toàn sàn/i);
+    assert.match(platCatFail.message, /nền tảng/i);
     assert.match(platCatFail.message, /danh mục/i);
 
     const freeshipMinFail = await checkoutHelpersMod.resolveManualVoucherCode({
@@ -310,7 +310,7 @@ describe("Wave 3a web requirements — unit tests", () => {
     });
     assert.equal(shopMinFail.ok, false);
     assert.equal(shopMinFail.scope, "SHOP");
-    assert.match(shopMinFail.message, /gian hàng/i);
+    assert.match(shopMinFail.message, /cửa hàng/i);
     assert.match(shopMinFail.message, /400\.000/);
 
     // 2d. Anti-enumeration: hidden/paused/deleted/not-started/other-shop/not-found MUST all return identical generic error
@@ -862,7 +862,7 @@ describe("Wave 3a web requirements — unit tests", () => {
 
     const sellerPickupMsg = sellerTypesMod.translateSellerShipError(pickupErr);
     assert.match(sellerPickupMsg, /địa chỉ lấy hàng/i);
-    assert.match(sellerPickupMsg, /Hồ sơ gian hàng/i);
+    assert.match(sellerPickupMsg, /Hồ sơ cửa hàng/i);
     assert.notEqual(
       buyerPickupMsg,
       sellerPickupMsg,

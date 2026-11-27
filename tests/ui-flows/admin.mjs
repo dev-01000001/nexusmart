@@ -24,7 +24,7 @@ export async function buildAdminFlows({ browser, port }) {
       fn: async () => {
         await gotoPage(page, `${origin}/admin/shops`);
         await page
-          .getByRole("heading", { level: 1, name: /gian hàng/i })
+          .getByRole("heading", { level: 1, name: /cửa hàng/i })
           .waitFor({ state: "visible" });
 
         // Filter to active shops so we can open detail and trigger confirm dialog without mutating data
@@ -40,7 +40,7 @@ export async function buildAdminFlows({ browser, port }) {
         );
 
         const searchInput = page
-          .getByRole("searchbox", { name: /Tìm kiếm hồ sơ gian hàng/i })
+          .getByRole("searchbox", { name: /Tìm kiếm hồ sơ cửa hàng/i })
           .first();
         await searchInput.fill("Shop");
         await page.waitForTimeout(450);
@@ -48,13 +48,13 @@ export async function buildAdminFlows({ browser, port }) {
         await page.waitForTimeout(450);
 
         const queueList = page
-          .getByRole("list", { name: /Danh sách hồ sơ gian hàng/i })
+          .getByRole("list", { name: /Danh sách hồ sơ cửa hàng/i })
           .first();
         const detailBtn = page
           .getByRole("button", { name: /Xem chi tiết/i })
           .first();
         const tableFirstRow = page
-          .getByRole("table", { name: /Danh sách hồ sơ gian hàng/i })
+          .getByRole("table", { name: /Danh sách hồ sơ cửa hàng/i })
           .getByRole("row")
           .nth(1);
         const shopBtn = (await queueList.isVisible().catch(() => false))
@@ -72,13 +72,13 @@ export async function buildAdminFlows({ browser, port }) {
 
         // Fill suspension reason and open confirmation dialog, then cancel immediately
         const reasonInput = page
-          .getByLabel(/Đề xuất tạm khóa gian hàng/i)
+          .getByLabel(/Đề xuất tạm khóa cửa hàng/i)
           .first();
         await reasonInput.waitFor({ state: "visible", timeout: 8_000 });
         await reasonInput.fill("QA-S9 kiểm thử mở hộp xác nhận rồi huỷ");
 
         const reqBtn = page
-          .getByRole("button", { name: /Yêu cầu khóa gian hàng/i })
+          .getByRole("button", { name: /Yêu cầu khóa cửa hàng/i })
           .first();
         await reqBtn.click();
 
@@ -135,16 +135,16 @@ export async function buildAdminFlows({ browser, port }) {
       fn: async () => {
         await gotoPage(page, `${origin}/admin/settings`);
         await page
-          .getByRole("heading", { level: 1, name: /Cấu hình/i })
+          .getByRole("heading", { level: 1, name: /Cài đặt nền tảng/i })
           .waitFor({ state: "visible" });
         const tabLabels = [
           /Cổng thanh toán/i,
           /Phê duyệt 2 người/i,
           /Biểu phí/i,
-          /Hãng vận chuyển/i,
+          /Đơn vị vận chuyển/i,
           /Danh mục/i,
           /Người dùng/i,
-          /Voucher sàn & Xu/i,
+          /Mã giảm giá nền tảng & Xu/i,
         ];
         for (const label of tabLabels) {
           const tab = page.getByRole("tab", { name: label }).first();
@@ -191,7 +191,7 @@ export async function buildAdminFlows({ browser, port }) {
       fn: async () => {
         await gotoPage(page, `${origin}/admin/audit-log`);
         await page
-          .getByRole("heading", { level: 1, name: /Nhật ký kiểm toán/i })
+          .getByRole("heading", { level: 1, name: /Nhật ký hoạt động/i })
           .waitFor({ state: "visible" });
         const moduleSelect = page.getByLabel(/Phân hệ/i).first();
         await moduleSelect.waitFor({ state: "visible", timeout: 8_000 });
@@ -216,7 +216,7 @@ export async function buildAdminFlows({ browser, port }) {
       fn: async () => {
         await gotoPage(page, `${origin}/admin/flash-sale`);
         await page
-          .getByRole("heading", { level: 1, name: /Flash sale/i })
+          .getByRole("heading", { level: 1, name: /Flash Sale/i })
           .waitFor({ state: "visible" });
         const openBtn = page
           .getByRole("button", { name: /Mở khung giờ|Tạo khung giờ/i })
@@ -230,7 +230,7 @@ export async function buildAdminFlows({ browser, port }) {
 
         if (await dialog.isVisible().catch(() => false)) {
           await dialog
-            .getByText(/Mở khung giờ Flash sale|Khung giờ/i)
+            .getByText(/Mở khung giờ Flash Sale|Khung giờ/i)
             .first()
             .waitFor({ state: "visible" });
 
@@ -249,7 +249,7 @@ export async function buildAdminFlows({ browser, port }) {
         // Inline A3 form view on page (SaveBar + per-field inputs)
         await nameInput.waitFor({ state: "visible", timeout: 6_000 });
         await page
-          .getByRole("heading", { name: /Mở khung giờ Flash sale/i })
+          .getByRole("heading", { name: /Mở khung giờ Flash Sale/i })
           .first()
           .waitFor({ state: "visible", timeout: 6_000 });
         await nameInput.fill("QA-S9 khung giờ kiểm thử");

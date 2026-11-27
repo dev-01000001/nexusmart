@@ -137,7 +137,7 @@ describe("14. Returns 10-state + refund settlement, password reset security, car
       const orderPage = await buyerA.page(`/orders/${encodeURIComponent(orderId)}`);
       expectStatus(orderPage, 200, `SSR /orders/${orderId}`);
       const cleanHtml = orderPage.text.replace(/<!--[\s\S]*?-->/g, "");
-      assert.ok(cleanHtml.includes("Yêu cầu đổi trả"), "SSR order detail must render return section");
+      assert.ok(cleanHtml.includes("Yêu cầu trả hàng/hoàn tiền"), "SSR order detail must render return section");
       assert.ok(
         cleanHtml.includes("(example.com)") && cleanHtml.includes('rel="noopener noreferrer nofollow"'),
         "SSR order detail must show external evidence hostname with nofollow"

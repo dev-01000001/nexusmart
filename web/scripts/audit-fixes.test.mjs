@@ -799,11 +799,11 @@ describe("Wave 1 web audit fixes — unit tests", () => {
 
     assert.equal(
       orderMetaMod.formatUnpaidGroupCancelWarning(2),
-      "Hủy đơn chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm 2 gian hàng"
+      "Hủy đơn chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm 2 cửa hàng"
     );
     assert.equal(
       orderMetaMod.formatUnpaidGroupCancelWarning(3),
-      "Hủy đơn chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm 3 gian hàng"
+      "Hủy đơn chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm 3 cửa hàng"
     );
   });
 

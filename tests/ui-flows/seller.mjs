@@ -292,7 +292,7 @@ export async function buildSellerFlows({ browser, port }) {
           })
           .first();
         await submitBtn.click();
-        await page.waitForURL(/\/seller\/products(?:$|\?|\/(?!moi))/, {
+        await page.waitForURL(/\/seller\/products(?:$|\?|\/(?!new))/, {
           timeout: 20_000,
         });
         await page.waitForTimeout(600);
@@ -321,9 +321,9 @@ export async function buildSellerFlows({ browser, port }) {
           .getByRole("heading", { level: 1, name: /Khuyến mãi/i })
           .waitFor({ state: "visible" });
         for (const label of [
-          /Voucher/i,
-          /Giảm giá shop|Chương trình giảm giá/i,
-          /Flash sale/i,
+          /Mã giảm giá/i,
+          /Chương trình giảm giá/i,
+          /Flash Sale/i,
         ]) {
           const tab = page.getByRole("tab", { name: label }).first();
           await tab.waitFor({ state: "visible", timeout: 8_000 });
@@ -372,7 +372,7 @@ export async function buildSellerFlows({ browser, port }) {
       fn: async () => {
         await gotoPage(page, `${origin}/seller/engagement`);
         await page
-          .getByRole("heading", { level: 1, name: /Tương tác/i })
+          .getByRole("heading", { level: 1, name: /Thông báo & đánh giá/i })
           .waitFor({ state: "visible" });
         const notifTab = page.getByRole("tab", { name: /Thông báo/i }).first();
         await notifTab.waitFor({ state: "visible", timeout: 8_000 });
@@ -398,11 +398,11 @@ export async function buildSellerFlows({ browser, port }) {
       fn: async () => {
         await gotoPage(page, `${origin}/seller/site`);
         await page
-          .getByRole("heading", { level: 1, name: /Site/i })
+          .getByRole("heading", { level: 1, name: /Thiết kế website/i })
           .waitFor({ state: "visible" });
         const candidateTabs = [
           /Giao diện & Bố cục|Giao diện/i,
-          /Khối & Block|Bố cục|Nội dung/i,
+          /Khối & thành phần|Bố cục|Nội dung/i,
           /Phiên bản/i,
           /Thư viện mẫu|Mẫu/i,
         ];
@@ -432,7 +432,7 @@ export async function buildSellerFlows({ browser, port }) {
           await page.waitForTimeout(300);
         }
         await page
-          .getByText(/Vận chuyển|Gian hàng|Email đăng nhập/i)
+          .getByText(/Vận chuyển|Cửa hàng|Email đăng nhập/i)
           .first()
           .waitFor({ state: "visible" });
         return "mở hồ sơ + tab";

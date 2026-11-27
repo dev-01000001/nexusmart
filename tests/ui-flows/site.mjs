@@ -368,12 +368,12 @@ async function buildSingleSiteFlows({ browser, port, site }) {
             .first()
             .fill(CREDS.buyer.phone);
           const prov = page
-            .getByLabel(/Chọn Tỉnh hoặc Thành phố|Tỉnh \/ Thành phố/i)
+            .getByLabel(/Chọn tỉnh hoặc thành phố|Tỉnh \/ Thành phố/i)
             .first();
           await chooseSelectOption(page, prov, 1);
           await page.waitForTimeout(600);
           const ward = page
-            .getByLabel(/Chọn Phường hoặc Xã|Phường \/ Xã/i)
+            .getByLabel(/Chọn phường hoặc xã|Phường \/ Xã/i)
             .first();
           await chooseSelectOption(page, ward, 1);
           await page
@@ -549,8 +549,8 @@ async function buildSingleSiteFlows({ browser, port, site }) {
           .waitFor({ state: "visible", timeout: 10_000 });
         await gotoPage(page, `${canonicalOrigin}/flash-sale`);
         await page
-          .getByRole("heading", { name: /Flash sale/i })
-          .or(page.getByText(/Flash sale/i))
+          .getByRole("heading", { name: /Flash Sale/i })
+          .or(page.getByText(/Flash Sale/i))
           .first()
           .waitFor({ state: "visible", timeout: 10_000 });
         return "/vouchers + /flash-sale";

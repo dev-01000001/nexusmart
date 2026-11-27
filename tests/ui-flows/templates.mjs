@@ -340,7 +340,7 @@ async function captureStepViews(page, tplId, stepKey, stepResults) {
 async function ensureCatalogSiteStudioReady(sellerPage, rootUrl, setupLog) {
   await gotoSafe(sellerPage, `${rootUrl}/seller/site`);
   await sellerPage
-    .getByRole("heading", { level: 1, name: /Site bán hàng/i })
+    .getByRole("heading", { level: 1, name: /Thiết kế website/i })
     .waitFor({ state: "visible", timeout: 15_000 });
 
   // Safety guard: confirm we are inside the catalog shop, never a seed shop.
@@ -354,7 +354,7 @@ async function ensureCatalogSiteStudioReady(sellerPage, rootUrl, setupLog) {
 
   // Check suspended state
   const suspendedAlert = sellerPage.getByText(
-    /Site riêng đang bị tạm khóa bởi quản trị/i,
+    /Website cửa hàng đang bị tạm khóa bởi quản trị/i,
   );
   if (await suspendedAlert.isVisible().catch(() => false)) {
     throw new Error(
@@ -416,7 +416,7 @@ async function applyAndPublishTemplate(
   tracker.setStep("studio-apply");
   await gotoSafe(sellerPage, `${rootUrl}/seller/site`, tracker);
   await sellerPage
-    .getByRole("heading", { level: 1, name: /Site bán hàng/i })
+    .getByRole("heading", { level: 1, name: /Thiết kế website/i })
     .waitFor({ state: "visible", timeout: 15_000 });
 
   // Switch to "Mẫu" tab if not already active
@@ -514,7 +514,7 @@ async function applyAndPublishTemplate(
     await openPublishBtn.click();
 
     const publishDialog = sellerPage.getByRole("dialog", {
-      name: /Xuất bản site bán hàng/i,
+      name: /Xuất bản website/i,
     });
     await publishDialog.waitFor({ state: "visible", timeout: 10_000 });
 
@@ -526,7 +526,7 @@ async function applyAndPublishTemplate(
     }
 
     const confirmPublishBtn = publishDialog
-      .getByRole("button", { name: /Xác nhận xuất bản|Lưu nháp & Xuất bản/i })
+      .getByRole("button", { name: /Xác nhận xuất bản|Lưu nháp & xuất bản/i })
       .first();
     const pubResPromise = sellerPage
       .waitForResponse(
@@ -567,15 +567,15 @@ async function applyAndPublishTemplate(
     break;
   }
 
-  // Extract live public storefront URL from "Mở site" link
+  // Extract live public storefront URL from "Xem website" link
   const openSiteLink = sellerPage
-    .getByRole("link", { name: /Mở site/i })
+    .getByRole("link", { name: /Xem website/i })
     .first();
   await openSiteLink.waitFor({ state: "visible", timeout: 10_000 });
   const publicHref = (await openSiteLink.getAttribute("href")) || "";
   assert(
     publicHref.startsWith("http"),
-    `Liên kết "Mở site" không hợp lệ: "${publicHref}"`,
+    `Liên kết "Xem website" không hợp lệ: "${publicHref}"`,
   );
   const parsed = new URL(publicHref);
   assert(
@@ -847,11 +847,11 @@ async function completeCodCheckout(
       .first()
       .fill(CREDS.buyer.phone);
     const prov = page
-      .getByLabel(/Chọn Tỉnh hoặc Thành phố|Tỉnh \/ Thành phố/i)
+      .getByLabel(/Chọn tỉnh hoặc thành phố|Tỉnh \/ Thành phố/i)
       .first();
     await chooseSelectOption(page, prov, 1);
     await page.waitForTimeout(600);
-    const ward = page.getByLabel(/Chọn Phường hoặc Xã|Phường \/ Xã/i).first();
+    const ward = page.getByLabel(/Chọn phường hoặc xã|Phường \/ Xã/i).first();
     await chooseSelectOption(page, ward, 1);
     await page
       .getByLabel(/Địa chỉ chi tiết|Số nhà|Đường/i)

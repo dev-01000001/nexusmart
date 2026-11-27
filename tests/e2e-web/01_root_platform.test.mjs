@@ -115,7 +115,7 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
       const res = await client.page("/");
       expectStatus(res, 200, `GET ${host}/`);
       assert.ok(res.text.includes("NexusMart"), `${host}/ must mention NexusMart`);
-      assert.ok(res.text.includes("Mở gian hàng"), `${host}/ must show primary CTA 'Mở gian hàng'`);
+      assert.ok(res.text.includes("Mở cửa hàng"), `${host}/ must show primary CTA 'Mở cửa hàng'`);
 
       const strippedText = stripDemoPrices(res.text);
       assert.doesNotMatch(
@@ -282,7 +282,7 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
       const buyerSellerRes = await buyerRoot.page("/seller");
       expectStatus(buyerSellerRes, 200, "buyer GET /seller (shop registration onboarding)");
       assert.ok(
-        buyerSellerRes.text.includes("Đăng ký mở gian hàng") || buyerSellerRes.text.includes("gian hàng"),
+        buyerSellerRes.text.includes("Đăng ký mở cửa hàng") || buyerSellerRes.text.includes("cửa hàng"),
         "buyer GET /seller must render shop onboarding, not seller dashboard"
       );
       const buyerSellerOrdersPage = await buyerRoot.page("/seller/orders");

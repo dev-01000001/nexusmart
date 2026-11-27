@@ -964,7 +964,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       "SHOP_SUSPENDED: shop for flash sale item fi-1 is suspended"
     );
     assert.equal(warnFlash.includes("SHOP_SUSPENDED"), false);
-    assert.ok(warnFlash.includes("tạm ngưng") && warnFlash.includes("Flash sale"));
+    assert.ok(warnFlash.includes("tạm ngưng") && warnFlash.includes("Flash Sale"));
 
     const errRaw = new apiMod.ApiError(
       409,
@@ -1121,7 +1121,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       },
       {
         input: "Seller confirmed order and began preparation",
-        mustInclude: ["Gian hàng", "xác nhận"],
+        mustInclude: ["Cửa hàng", "xác nhận"],
         mustExclude: ["Seller confirmed", "preparation"],
       },
       {
@@ -1176,22 +1176,22 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       },
       {
         input: "Buyer submitted additional evidence",
-        mustInclude: ["Người mua", "bằng chứng"],
+        mustInclude: ["Khách hàng", "bằng chứng"],
         mustExclude: ["Buyer submitted"],
       },
       {
         input: "Seller accepted refund without return shipment",
-        mustInclude: ["Gian hàng", "hoàn tiền"],
+        mustInclude: ["Cửa hàng", "hoàn tiền"],
         mustExclude: ["Seller accepted", "without return"],
       },
       {
         input: "Seller accepted return; awaiting buyer return shipment",
-        mustInclude: ["Gian hàng", "trả hàng"],
+        mustInclude: ["Cửa hàng", "trả hàng"],
         mustExclude: ["Seller accepted", "awaiting buyer"],
       },
       {
         input: "Seller confirmed returned goods received in good condition",
-        mustInclude: ["Gian hàng", "hàng trả"],
+        mustInclude: ["Cửa hàng", "hàng trả"],
         mustExclude: ["Seller confirmed", "good condition"],
       },
       {
@@ -1289,12 +1289,12 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       },
       {
         input: "Order returned to seller",
-        mustInclude: ["hoàn trả", "gian hàng"],
+        mustInclude: ["hoàn trả", "cửa hàng"],
         mustExclude: ["Order returned to seller"],
       },
       {
         input: "Cancelled by buyer",
-        mustInclude: ["Người mua", "hủy đơn"],
+        mustInclude: ["Khách hàng", "hủy đơn"],
         mustExclude: ["Cancelled by"],
       },
     ];
@@ -1321,10 +1321,10 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       ["late_payment", "Thanh toán đến trễ"],
       ["Late payment succeeded for superseded checkout payment", "Thanh toán đến trễ"],
       ["Order return refund", "trả hàng"],
-      ["Order returned to seller", "gian hàng"],
+      ["Order returned to seller", "cửa hàng"],
       ["order_cancelled_auto_refund", "hủy"],
-      ["Cancelled by buyer", "Người mua hủy đơn"],
-      ["Cancelled by seller: Hết hàng trong kho", "Gian hàng hủy đơn: Hết hàng trong kho"],
+      ["Cancelled by buyer", "Khách hàng hủy đơn"],
+      ["Cancelled by seller: Hết hàng trong kho", "Cửa hàng hủy đơn: Hết hàng trong kho"],
       ["reconciliation_overpayment", "đối soát"],
       ["reconciliation_refund", "đối soát"],
       ["payment_timeout_expired", "hạn thanh toán"],
@@ -1467,7 +1467,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
         message: "a pending suspension approval already exists for this shop",
       },
     });
-    assert.equal(dupSusp.message, "Gian hàng này đã có yêu cầu khoá đang chờ duyệt.");
+    assert.equal(dupSusp.message, "Cửa hàng này đã có yêu cầu khóa đang chờ duyệt.");
     const genericDup = errorMap.sanitizeGatewayError(409, {
       error: { code: "ALREADY_EXISTS", message: "duplicate record" },
     });

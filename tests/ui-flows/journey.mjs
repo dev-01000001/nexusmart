@@ -674,7 +674,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
 
         const t0 = Date.now() - 5_000;
         await page
-          .getByRole("button", { name: /Mở gian hàng|Tạo tài khoản|Đăng ký/i })
+          .getByRole("button", { name: /Mở cửa hàng|Tạo tài khoản|Đăng ký/i })
           .last()
           .click();
 
@@ -731,9 +731,9 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         await gotoPage(page, `${origin}/seller`);
         seg.cap("[Người bán] Khai hồ sơ gian hàng và kho lấy hàng");
 
-        await page.getByLabel("Tên gian hàng").fill(st.shopName);
+        await page.getByLabel("Tên cửa hàng").fill(st.shopName);
         await page.getByLabel("Số điện thoại liên hệ").fill(st.seller.phone);
-        const slugInput = page.getByLabel(/Đường dẫn gian hàng/i);
+        const slugInput = page.getByLabel(/Đường dẫn cửa hàng/i);
         if (await slugInput.isVisible().catch(() => false)) {
           await slugInput.fill(st.sub);
         }
@@ -741,7 +741,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByLabel("Giấy phép kinh doanh")
           .fill("0109876543 — Hộ kinh doanh gốm Bát Tràng");
         await page
-          .getByLabel(/Mô tả gian hàng/i)
+          .getByLabel(/Mô tả cửa hàng/i)
           .fill(
             "Gốm sứ thủ công Bát Tràng: ấm chén, bình hoa, bát đĩa men lam.",
           );
@@ -760,12 +760,12 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         seg.cap("[Người bán] Thêm địa chỉ kho lấy hàng");
         await radixSelect(
           page,
-          whForm.getByRole("combobox", { name: "Tỉnh / Thành phố" }),
+          whForm.getByRole("combobox", { name: "Tỉnh / thành phố" }),
           /Hà Nội/,
         );
         await radixSelect(
           page,
-          whForm.getByRole("combobox", { name: "Phường / Xã" }),
+          whForm.getByRole("combobox", { name: "Phường / xã" }),
           null,
           0,
         );
@@ -775,7 +775,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         await whForm.getByRole("button", { name: "Lưu địa chỉ kho" }).click();
 
         const submitBtn = page.getByRole("button", {
-          name: "Gửi đăng ký mở gian hàng",
+          name: "Gửi đăng ký mở cửa hàng",
         });
         await pollUntil(
           "Nút gửi hồ sơ gian hàng sẵn sàng sau khi lưu địa chỉ kho",
@@ -906,7 +906,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           }
           if (await productsNavLink.isVisible().catch(() => false)) {
             const stillOnboarding = await mainNav
-              .getByText("Đăng ký gian hàng")
+              .getByText("Đăng ký cửa hàng")
               .first()
               .isVisible()
               .catch(() => false);
@@ -1043,7 +1043,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByRole("button", { name: "Đăng bán sản phẩm" })
           .first()
           .click();
-        await page.waitForURL(/\/seller\/products\/(?!moi)[0-9a-f-]+/i, {
+        await page.waitForURL(/\/seller\/products\/(?!new)[0-9a-f-]+/i, {
           timeout: 25_000,
         });
 
@@ -1176,7 +1176,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         seg.cap("[Người bán] Mở Site Studio");
         await gotoPage(page, `${origin}/seller/site`);
         await page
-          .getByRole("heading", { level: 1, name: /Site bán hàng/i })
+          .getByRole("heading", { level: 1, name: /Thiết kế website/i })
           .waitFor({ state: "visible", timeout: 15_000 });
 
         // Set subdomain in tab "Tên miền"
@@ -1227,10 +1227,10 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .first()
           .waitFor({ state: "visible", timeout: 15_000 });
 
-        // Upload logo in tab "Tuỳ chỉnh" -> "Phông chữ, Thương hiệu & Ảnh" -> "Ảnh logo"
+        // Upload logo in tab "Tùy chỉnh" -> "Phông chữ, thương hiệu & ảnh" -> "Ảnh logo"
         seg.cap("[Người bán] Tải Ảnh logo lên bằng SingleMediaUploadButton");
         await page
-          .getByRole("tab", { name: /^Tuỳ chỉnh/i })
+          .getByRole("tab", { name: /^Tùy chỉnh/i })
           .first()
           .click();
         const logoUrlInput = page.getByLabel("Ảnh logo");
@@ -1238,7 +1238,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           !(await logoUrlInput.isVisible({ timeout: 3_000 }).catch(() => false))
         ) {
           await page
-            .getByRole("button", { name: /Phông chữ, Thương hiệu & Ảnh/i })
+            .getByRole("button", { name: /Phông chữ, thương hiệu & ảnh/i })
             .first()
             .click();
           await logoUrlInput.waitFor({ state: "visible", timeout: 8_000 });
@@ -1293,7 +1293,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         }
         await pubDlg
           .getByRole("button", {
-            name: /Xác nhận xuất bản|Lưu nháp & Xuất bản/i,
+            name: /Xác nhận xuất bản|Lưu nháp & xuất bản/i,
           })
           .click();
         await pubDlg.waitFor({ state: "hidden", timeout: 25_000 });
@@ -1541,7 +1541,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           });
           await phoneOtpInput.waitFor({ state: "visible", timeout: 10_000 });
           await phoneOtpInput.fill(phoneOtp);
-          await page.getByRole("button", { name: "Xác minh SĐT" }).click();
+          await page.getByRole("button", { name: "Xác minh số điện thoại" }).click();
           await page
             .getByText(/Đã xác minh/i)
             .first()
@@ -1866,19 +1866,19 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           "",
         );
 
-        seg.cap("[Khách] Mở wizard Yêu cầu đổi trả");
+        seg.cap("[Khách] Mở wizard Yêu cầu trả hàng/hoàn tiền");
         await page
-          .getByRole("button", { name: /Yêu cầu đổi trả/i })
+          .getByRole("button", { name: /Yêu cầu trả hàng\/hoàn tiền/i })
           .first()
           .click();
-        const dlg = page.getByRole("dialog", { name: /Yêu cầu đổi trả/i });
+        const dlg = page.getByRole("dialog", { name: /Yêu cầu trả hàng\/hoàn tiền/i });
         await dlg.waitFor({ state: "visible", timeout: 10_000 });
 
         // Step 1: reason + detail
         await dlg
           .getByText(/Bước 1 \/ 3/)
           .waitFor({ state: "visible", timeout: 5_000 });
-        await radixSelect(page, dlg.getByLabel("Lý do đổi trả"), null, 0);
+        await radixSelect(page, dlg.getByLabel("Lý do trả hàng/hoàn tiền"), null, 0);
         await dlg
           .getByLabel(/Mô tả chi tiết tình trạng sản phẩm/i)
           .fill("Một chén bị mẻ miệng khi nhận hàng.");
@@ -1900,7 +1900,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByText(/Bước 3 \/ 3/)
           .waitFor({ state: "visible", timeout: 5_000 });
         const submitReturnBtn = dlg.getByRole("button", {
-          name: "Gửi yêu cầu đổi trả",
+          name: "Gửi yêu cầu trả hàng/hoàn tiền",
         });
         await submitReturnBtn.waitFor({ state: "visible", timeout: 5_000 });
 
@@ -2285,11 +2285,11 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         const payoutsPanel = page.getByRole("tabpanel").first();
         const shopFilter = payoutsPanel
           .getByRole("searchbox", {
-            name: /Lọc chi trả theo mã gian hàng/i,
+            name: /Lọc chi trả theo mã cửa hàng/i,
           })
           .or(
             payoutsPanel.getByRole("textbox", {
-              name: /Lọc chi trả theo mã gian hàng/i,
+              name: /Lọc chi trả theo mã cửa hàng/i,
             }),
           )
           .first();

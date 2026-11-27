@@ -641,7 +641,7 @@ describe("Wave 2b web features — unit tests", () => {
         resolve(WEB_SRC, "app/(admin)/admin/moderation/AdminModerationClient.tsx"),
         "utf8"
       );
-    assert.ok(kiemDuyetSrc.includes('title="Kiểm duyệt nội dung"'));
+    assert.ok(kiemDuyetSrc.includes('title="Kiểm duyệt sản phẩm"'));
   });
 
   test("8. [Review R2 #1] /shop-discounts/active requires filter (no call when empty) and batches sku_ids <= 200", async () => {
@@ -853,9 +853,9 @@ describe("Wave 2b web features — unit tests", () => {
     assert.equal(
       gianHangSrc.includes("Khác tên gian hàng"),
       false,
-      "admin/gian-hang must rename Khác tên gian hàng -> Khác tên chủ shop"
+      "admin/gian-hang must rename Khác tên gian hàng -> Khác tên chủ cửa hàng"
     );
-    assert.ok(gianHangSrc.includes("Khác tên chủ shop"));
+    assert.ok(gianHangSrc.includes("Khác tên chủ cửa hàng"));
     assert.equal(
       /\bbankAcc\.account_number\b/.test(gianHangSrc),
       false,
@@ -986,7 +986,7 @@ describe("Wave 2b web features — unit tests", () => {
       previewShopFlashDiscountVnd: 0,
     });
     assert.ok(
-      /giá chương trình gian hàng/i.test(evalWithShopDisc["sku-r3"].reason),
+      /giá chương trình cửa hàng/i.test(evalWithShopDisc["sku-r3"].reason),
       `expected shop discount wording, got: ${evalWithShopDisc["sku-r3"].reason}`
     );
   });
@@ -1839,7 +1839,7 @@ describe("Wave 2b web features — unit tests", () => {
     assert.equal(typeof checkoutHelpersMod.classifyCheckoutSubmitError, "function");
 
     const expectedAmbiguousMsg =
-      "Đơn có thể đã được ghi nhận. Vui lòng xem Đơn hàng của tôi trước khi đặt lại.";
+      "Đơn hàng có thể đã được ghi nhận. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại.";
 
     // Gateway gRPC -> HTTP real mappings:
     // Unavailable -> 503 UNAVAILABLE
@@ -1934,7 +1934,7 @@ describe("Wave 2b web features — unit tests", () => {
     assert.equal(vietQrSrc.includes("style={{"), false, "VietQrPreview must not use inline styles");
     assert.ok(
       vietQrSrc.includes('role="status"') &&
-        vietQrSrc.includes("Không tải được ảnh mã VietQR.") &&
+        vietQrSrc.includes("Không thể tải ảnh mã VietQR. Vui lòng thử tải lại.") &&
         vietQrSrc.includes("Tải lại ảnh QR"),
       "VietQrPreview must render accessible fallback status box and reload action when QR image fails"
     );

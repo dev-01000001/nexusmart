@@ -44,7 +44,7 @@ func validSiteConfigPayload(brandName, heroTitle, accentHex string) map[string]a
 					"subtitle":  "Vải cotton định lượng 220gsm may trực tiếp tại xưởng",
 					"image_url": "/banners/vietnam-workshop.jpg",
 					"cta_label": "Xem sản phẩm",
-					"cta_href":  "/san-pham",
+					"cta_href":  "/products",
 				},
 			},
 			{

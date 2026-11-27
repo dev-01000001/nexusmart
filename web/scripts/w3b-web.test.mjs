@@ -513,7 +513,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
     assert.ok(addrFieldsSrc.includes("`${idPrefix}-ward`"));
     assert.ok(addrFieldsSrc.includes('aria-live="polite"'));
     assert.ok(addrFieldsSrc.includes("Chọn phường/xã"));
-    assert.ok(addrFormSrc.includes("Phường/xã cũ không còn trong danh mục mới, chọn lại."));
+    assert.ok(addrFormSrc.includes("Phường/xã cũ không còn trong danh mục mới. Vui lòng chọn lại."));
     assert.ok(addrFormSrc.includes("resolveLegacyCodesForPayload"));
     assert.equal(
       addrFormSrc.includes("{ legacy_province:"),
@@ -677,7 +677,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
     assert.ok(accountSrc.includes("expires_in_seconds"));
     assert.ok(accountSrc.includes("isValidVietnamesePhone(cleanPhone)"));
     assert.ok(accountSrc.includes('autoComplete="one-time-code"'));
-    assert.ok(accountSrc.includes("SMS mô phỏng, xem trong email tài khoản"));
+    assert.ok(accountSrc.includes("Mã OTP được gửi tới email tài khoản"));
   });
 
   test("10. [A5/E18/A] canSellerShipOrder never locks QUEUED orders and shows retry-now label", async () => {
@@ -705,13 +705,13 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
       tracking_code: "",
       shipment_job_status: "QUEUED",
     });
-    assert.equal(queuedMeta.label, "Đang chờ tạo lại với hãng");
+    assert.equal(queuedMeta.label, "Đang chờ tạo lại vận đơn");
     assert.equal(queuedMeta.tone, "warn");
 
     const sellerDetailSrc = readSrc("features/seller/SellerOrderDetailClient.tsx");
     assert.ok(
-      sellerDetailSrc.includes("Đơn đang chờ tạo vận đơn với hãng vận chuyển") ||
-        sellerDetailSrc.includes("Đang chờ tạo lại với hãng"),
+      sellerDetailSrc.includes("Đơn đang chờ tạo vận đơn với đơn vị vận chuyển") ||
+        sellerDetailSrc.includes("Đang chờ tạo lại vận đơn"),
       "SellerOrderDetailClient must show queued shipment banner"
     );
     assert.ok(sellerDetailSrc.includes("Thử tạo lại ngay"));
@@ -774,7 +774,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
     );
     assert.equal(
       codHelper.formatReconciliationReason("cod_amount_mismatch"),
-      "Lệch số tiền COD giữa sàn và file hãng"
+      "Lệch số tiền COD giữa hệ thống và tệp đơn vị vận chuyển"
     );
     assert.equal(
       codHelper.formatReconciliationReason("cod_not_delivered"),
@@ -786,7 +786,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
     );
     assert.equal(
       codHelper.formatReconciliationReason("cod_carrier_mismatch"),
-      "Sai hãng vận chuyển so với đơn trên sàn"
+      "Sai đơn vị vận chuyển so với đơn trên hệ thống"
     );
     assert.equal(
       codHelper.formatReconciliationReason("cod_invalid_row"),

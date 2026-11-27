@@ -584,7 +584,7 @@ async function runAdminStates(browser, rootUrl) {
       await page.setViewportSize(DESKTOP_VP);
       await gotoSafe(page, `${rootUrl}/admin/shops`);
       await page
-        .getByRole("heading", { level: 1, name: /gian hàng/i })
+        .getByRole("heading", { level: 1, name: /cửa hàng/i })
         .waitFor({ state: "visible", timeout: 10_000 });
       const activeTab = page
         .getByRole("tab", { name: /Đang hoạt động/i })
@@ -596,13 +596,13 @@ async function runAdminStates(browser, rootUrl) {
 
       const openFirstShopSheet = async () => {
         const queueList = page
-          .getByRole("list", { name: /Danh sách hồ sơ gian hàng/i })
+          .getByRole("list", { name: /Danh sách hồ sơ cửa hàng/i })
           .first();
         const detailBtn = page
           .getByRole("button", { name: /Xem chi tiết/i })
           .first();
         const tableFirstRow = page
-          .getByRole("table", { name: /Danh sách hồ sơ gian hàng/i })
+          .getByRole("table", { name: /Danh sách hồ sơ cửa hàng/i })
           .getByRole("row")
           .nth(1);
         const target = (await queueList.isVisible().catch(() => false))
@@ -619,7 +619,7 @@ async function runAdminStates(browser, rootUrl) {
         }
         await target.click();
         const reasonInput = page
-          .getByLabel(/Đề xuất tạm khóa gian hàng/i)
+          .getByLabel(/Đề xuất tạm khóa cửa hàng/i)
           .first();
         await reasonInput.waitFor({ state: "visible", timeout: 10_000 });
         // Wait for async owner / bank-account detail fetches inside the Sheet to finish
@@ -655,11 +655,11 @@ async function runAdminStates(browser, rootUrl) {
           }
         }
         const reasonInput = page
-          .getByLabel(/Đề xuất tạm khóa gian hàng/i)
+          .getByLabel(/Đề xuất tạm khóa cửa hàng/i)
           .first();
         await reasonInput.fill("QA-S9d kiểm thử hộp xác nhận rồi Esc");
         const reqBtn = page
-          .getByRole("button", { name: /Yêu cầu khóa gian hàng/i })
+          .getByRole("button", { name: /Yêu cầu khóa cửa hàng/i })
           .first();
         await reqBtn.click();
         const confirmDialog = await waitAnyVisible(
@@ -920,7 +920,7 @@ async function runSingleSiteStates(browser, portNum, site) {
           }
 
           const provinceTrigger = page
-            .getByRole("combobox", { name: /Chọn Tỉnh hoặc Thành phố/i })
+            .getByRole("combobox", { name: /Chọn tỉnh hoặc thành phố/i })
             .first();
           if (
             !(await provinceTrigger

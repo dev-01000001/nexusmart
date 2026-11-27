@@ -172,7 +172,7 @@ export async function registerBuyerViaUi(
       const phoneOtp = await waitForOtp(buyer.email, { seenIds });
       expect(phoneOtp).toMatch(/^\d{6}$/);
       await codeInput.fill(phoneOtp);
-      await phoneSection.getByRole("button", { name: "Xác minh SĐT" }).click();
+      await phoneSection.getByRole("button", { name: "Xác minh số điện thoại" }).click();
     }
     await expect(verifiedBadge).toBeVisible();
   }
