@@ -61,7 +61,7 @@ export const PUT = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_ID: "Mã từ khoá cấm không hợp lệ.",
+      INVALID_ID: "Mã từ khóa cấm không hợp lệ.",
       INVALID_TERM: "Cụm từ cấm không được để trống và tối đa 120 ký tự.",
       INVALID_ACTION: "Hành động áp dụng chỉ hỗ trợ BLOCK hoặc REVIEW.",
       INVALID_CATEGORY: "Nhóm vi phạm không hợp lệ.",
@@ -86,7 +86,7 @@ export const DELETE = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_ID: "Mã từ khoá cấm không hợp lệ.",
+      INVALID_ID: "Mã từ khóa cấm không hợp lệ.",
     },
   }
 );

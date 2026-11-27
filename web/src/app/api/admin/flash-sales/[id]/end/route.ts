@@ -28,7 +28,7 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_ID: "Mã khung giờ Flash sale không hợp lệ.",
+      INVALID_ID: "Mã khung giờ Flash Sale không hợp lệ.",
     },
   }
 );

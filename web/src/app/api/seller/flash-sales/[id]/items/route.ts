@@ -50,9 +50,9 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_FLASH_SALE_ID: "Mã khung giờ Flash sale không hợp lệ.",
+      INVALID_FLASH_SALE_ID: "Mã khung giờ Flash Sale không hợp lệ.",
       INVALID_FLASH_ITEM: "Vui lòng chọn biến thể SKU, giá ưu đãi và số suất hợp lệ.",
-      ALREADY_EXISTS: "Biến thể SKU này đã đăng ký trong khung giờ Flash sale trùng lịch.",
+      ALREADY_EXISTS: "Biến thể SKU này đã đăng ký trong khung giờ Flash Sale trùng lịch.",
     },
   }
 );

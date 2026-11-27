@@ -61,7 +61,7 @@ function runSingleFlightRefresh(): Promise<RefreshOutcome> {
     } catch {
       return {
         status: "transient",
-        error: new ApiError(0, "NETWORK", "Không kết nối được. Bạn kiểm tra mạng và thử lại nhé."),
+        error: new ApiError(0, "NETWORK", "Mất kết nối mạng. Vui lòng kiểm tra và thử lại."),
       };
     }
     if (res.ok) {
@@ -134,7 +134,7 @@ async function parseErrorResponse(res: Response): Promise<ApiError> {
   let code = res.status >= 500 ? "UNAVAILABLE" : "BAD_REQUEST";
   let message =
     res.status >= 500
-      ? "Hệ thống đang bận. Bạn vui lòng thử lại sau."
+      ? "Hệ thống đang bận. Vui lòng thử lại sau."
       : "Yêu cầu chưa thể xử lý, vui lòng thử lại.";
   let quote: AddressFeeChangedQuote | undefined;
 
@@ -179,7 +179,7 @@ async function fetchWithAuthRetry(
   try {
     res = await fetch(path, reqInit);
   } catch {
-    throw new ApiError(0, "NETWORK", "Không kết nối được. Bạn kiểm tra mạng và thử lại nhé.");
+    throw new ApiError(0, "NETWORK", "Mất kết nối mạng. Vui lòng kiểm tra và thử lại.");
   }
 
   if (res.status === 401 && shouldRetry401(path, opts)) {
@@ -194,7 +194,7 @@ async function fetchWithAuthRetry(
       try {
         res = await fetch(path, reqInit);
       } catch {
-        throw new ApiError(0, "NETWORK", "Không kết nối được. Bạn kiểm tra mạng và thử lại nhé.");
+        throw new ApiError(0, "NETWORK", "Mất kết nối mạng. Vui lòng kiểm tra và thử lại.");
       }
       if (res.status === 401) {
         notifySessionExpired();
@@ -261,7 +261,7 @@ export function getErrorMessage(
 ): string {
   if (err instanceof ApiError && err.message) {
     if (err.code === "SHOP_SUSPENDED" && /\bSHOP_SUSPENDED\b/i.test(err.message)) {
-      return "Gian hàng hiện đang tạm ngưng hoạt động nên không thể tiếp tục thao tác.";
+      return "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể tiếp tục thao tác.";
     }
     return err.message;
   }

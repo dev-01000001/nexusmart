@@ -241,7 +241,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     lower.includes("đã có yêu cầu giao lại") ||
     ((lower.includes("redelivery") || lower.includes("giao lại")) && lower.includes("already"))
   ) {
-    return "Bạn đã gửi yêu cầu giao lại cho lần giao thất bại hiện tại. Vui lòng chờ hãng vận chuyển xử lý.";
+    return "Bạn đã gửi yêu cầu giao lại cho lần giao thất bại hiện tại. Vui lòng chờ đơn vị vận chuyển xử lý.";
   }
   if (
     (lower.includes("redelivery") || lower.includes("giao lại")) &&
@@ -256,10 +256,10 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Chỉ có thể yêu cầu giao lại khi vận đơn đang ở trạng thái giao thất bại.";
   }
   if (lower.includes("at least one") && lower.includes("carrier")) {
-    return "Gian hàng cần bật ít nhất một hãng vận chuyển.";
+    return "Cửa hàng cần bật ít nhất một đơn vị vận chuyển.";
   }
   if (lower.includes("carrier") && (lower.includes("token") || lower.includes("connection"))) {
-    return "Kiểm tra kết nối hãng vận chuyển thất bại hoặc mã kết nối chưa hợp lệ.";
+    return "Kiểm tra kết nối đơn vị vận chuyển thất bại hoặc mã kết nối chưa hợp lệ.";
   }
 
   // Return request domain mappings
@@ -322,7 +322,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Tài khoản ngân hàng nhận tiền chưa được xác minh hoặc đang trong thời gian khóa bảo mật 24 giờ.";
   }
   if (code === "PAYOUT_PENDING_EXISTS" || lower.includes("payout_pending_exists")) {
-    return "Gian hàng đang có một yêu cầu rút tiền chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo yêu cầu mới.";
+    return "Cửa hàng đang có một yêu cầu rút tiền chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo yêu cầu mới.";
   }
   if (code === "INSUFFICIENT_BALANCE" || lower.includes("insufficient_balance")) {
     return "Số dư khả dụng hiện không đủ cho số tiền rút bạn yêu cầu.";
@@ -367,16 +367,16 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Khoảng thời gian báo cáo tối đa là 366 ngày và ngày bắt đầu phải trước hoặc bằng ngày kết thúc.";
   }
   if (lower.includes("cod") && lower.includes("flash")) {
-    return "Đơn hàng có sản phẩm Flash sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR.";
+    return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR.";
   }
   if (
     lower.includes("min_discount_percent") ||
     (lower.includes("discount") && lower.includes("minimum"))
   ) {
-    return "Mức giảm giá chưa đạt tỷ lệ giảm tối thiểu của khung giờ Flash sale.";
+    return "Mức giảm giá chưa đạt tỷ lệ giảm tối thiểu của khung giờ Flash Sale.";
   }
   if (lower.includes("overlap") && lower.includes("flash")) {
-    return "Biến thể SKU này đã nằm trong khung giờ Flash sale bị trùng thời gian.";
+    return "Biến thể SKU này đã nằm trong khung giờ Flash Sale bị trùng thời gian.";
   }
   if (
     lower.includes("overlap") &&
@@ -390,7 +390,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     lower.includes("cannot decrease quota") ||
     lower.includes("cannot shorten")
   ) {
-    return "Voucher đã có lượt sử dụng nên chỉ được đổi tên, tăng hạn mức/ngân sách hoặc kéo dài thời gian kết thúc.";
+    return "Mã giảm giá đã có lượt sử dụng nên chỉ được đổi tên, tăng hạn mức/ngân sách hoặc kéo dài thời gian kết thúc.";
   }
   if (lower.includes("effective_from") && (lower.includes("past") || lower.includes("future"))) {
     return "Thời điểm áp dụng biểu phí phải hợp lệ và không nằm ở quá khứ.";
@@ -398,25 +398,25 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
 
   // Wave 3a: D6 optimistic review conflicts & D11 checkout failure / shop pickup address
   if (code === "OWNER_NAME_CHANGED" || lower.includes("owner_name_changed")) {
-    return "Dữ liệu đã thay đổi — họ tên chủ gian hàng vừa được cập nhật. Vui lòng tải lại và kiểm tra trước khi phê duyệt.";
+    return "Dữ liệu đã thay đổi — họ tên chủ cửa hàng vừa được cập nhật. Vui lòng tải lại và kiểm tra trước khi phê duyệt.";
   }
   if (lower.includes("only pending_admin_review bank accounts can be reviewed")) {
     return "Dữ liệu đã thay đổi — tài khoản ngân hàng này không còn ở trạng thái chờ duyệt. Vui lòng tải lại để xem bản ghi mới nhất.";
   }
   if (lower.includes("only pending shops can be reviewed")) {
-    return "Dữ liệu đã thay đổi — hồ sơ gian hàng này không còn ở trạng thái chờ duyệt. Vui lòng tải lại danh sách.";
+    return "Dữ liệu đã thay đổi — hồ sơ cửa hàng này không còn ở trạng thái chờ duyệt. Vui lòng tải lại danh sách.";
   }
 
   // Wave 3b-1: Banned content, prohibited categories, phone OTP, COD eligibility & COD CSV import
   if (code === "BANNED_CONTENT" || lower.includes("banned_content")) {
     const matched = extractSafeBannedDetail(rawMessage);
     if (matched) {
-      return `Nội dung chứa từ khoá không được phép (${matched}). Vui lòng chỉnh sửa trước khi gửi.`;
+      return `Nội dung chứa từ khóa không được phép (${matched}). Vui lòng chỉnh sửa trước khi gửi.`;
     }
-    return "Nội dung chứa từ khoá không được phép trên sàn. Vui lòng chỉnh sửa trước khi gửi.";
+    return "Nội dung chứa từ khóa không được phép trên nền tảng. Vui lòng chỉnh sửa trước khi gửi.";
   }
   if (code === "PROHIBITED_CATEGORY" || lower.includes("prohibited_category")) {
-    return "Danh mục sản phẩm thuộc nhóm hàng bị cấm kinh doanh trên sàn.";
+    return "Danh mục sản phẩm thuộc nhóm hàng bị cấm kinh doanh trên nền tảng.";
   }
   if (code === "COD_PHONE_NOT_VERIFIED" || lower.includes("cod_phone_not_verified")) {
     return "Vui lòng xác minh số điện thoại trong mục Tài khoản trước khi đặt hàng thanh toán khi nhận hàng (COD).";
@@ -449,16 +449,16 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Cụm từ cấm cần có ít nhất 2 ký tự chữ hoặc số.";
   }
   if (lower.includes("banned keyword already exists")) {
-    return "Từ khoá cấm này đã tồn tại trong danh sách.";
+    return "Từ khóa cấm này đã tồn tại trong danh sách.";
   }
   if (lower.includes("banned keyword not found")) {
-    return "Không tìm thấy từ khoá cấm cần thao tác.";
+    return "Không tìm thấy từ khóa cấm cần thao tác.";
   }
   if (
     lower.includes("action must be block or review") ||
     lower.includes("invalid banned keyword action")
   ) {
-    return "Hành động xử lý từ khoá cấm chỉ chấp nhận BLOCK hoặc REVIEW.";
+    return "Hành động xử lý từ khóa cấm chỉ chấp nhận BLOCK hoặc REVIEW.";
   }
   if (lower.includes("legacy_province is required")) {
     return "Vui lòng nhập Tỉnh/Thành phố cũ để quy đổi địa chỉ.";
@@ -494,7 +494,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return `Dòng ${lineNo}: dữ liệu CSV không hợp lệ, vui lòng kiểm tra lại.`;
   }
   if (lower.includes("invalid carrier_code")) {
-    return "Mã hãng vận chuyển không hợp lệ.";
+    return "Mã đơn vị vận chuyển không hợp lệ.";
   }
   if (lower.includes("invalid file_name")) {
     return "Tên tệp CSV không hợp lệ.";
@@ -524,7 +524,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Lần đặt hàng trước không hoàn tất và các đơn liên quan đã bị hủy. Bạn có thể kiểm tra Đơn hàng của tôi hoặc thử đặt lại.";
   }
   if (code === "SHOP_PICKUP_ADDRESS_REQUIRED") {
-    return "Gian hàng chưa cấu hình đầy đủ địa chỉ lấy hàng hợp lệ nên chưa thể tính phí hoặc tạo vận đơn lúc này.";
+    return "Cửa hàng chưa cấu hình đầy đủ địa chỉ lấy hàng hợp lệ nên chưa thể tính phí hoặc tạo vận đơn lúc này.";
   }
   if (code === "IDEMPOTENCY_KEY_CONFLICT" || lower.includes("idempotency")) {
     return "Lần đặt trước có thể đã tạo đơn hàng rồi. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại.";
@@ -550,7 +550,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     return "Đơn hàng vượt quá hạn mức thanh toán khi nhận hàng (COD). Vui lòng chọn chuyển khoản VietQR.";
   }
   if (code === "FLASH_SALE_COD_NOT_ALLOWED") {
-    return "Đơn hàng có sản phẩm Flash sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR.";
+    return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR.";
   }
   if (
     code === "FLASH_SALE_NOT_ACTIVE" ||
@@ -560,17 +560,17 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     code === "FLASH_SALE_SHOP_MISMATCH" ||
     code === "FLASH_SALE_INVALID_PRICE"
   ) {
-    return "Suất Flash sale đã hết lượt, kết thúc hoặc bạn đã đạt giới hạn mua.";
+    return "Suất Flash Sale đã hết lượt, kết thúc hoặc bạn đã đạt giới hạn mua.";
   }
   if (code === "VOUCHER_UNAVAILABLE_ON_COMMIT") {
-    return "Mã ưu đãi bạn chọn vừa hết lượt hoặc không còn hiệu lực. Vui lòng bỏ chọn mã hoặc chọn mã khác.";
+    return "Mã giảm giá bạn chọn vừa hết lượt hoặc không còn hiệu lực. Vui lòng bỏ chọn mã hoặc chọn mã khác.";
   }
   if (
     code === "SHOP_PROGRAM_UNAVAILABLE_ON_COMMIT" ||
     code === "SHOP_PROGRAM_PRICE_CHANGED" ||
     code === "SHOP_PROGRAM_ITEM_UNKNOWN"
   ) {
-    return "Chương trình giảm giá của gian hàng vừa thay đổi hoặc hết lượt. Vui lòng kiểm tra lại giá và thử đặt lại.";
+    return "Chương trình giảm giá của cửa hàng vừa thay đổi hoặc hết lượt. Vui lòng kiểm tra lại giá và thử đặt lại.";
   }
   if (code === "INSUFFICIENT_COINS") {
     return "Số dư Xu hiện không đủ để áp dụng cho đơn hàng này.";
@@ -582,7 +582,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     lower.includes("pending suspension approval already exists") ||
     (lower.includes("suspension approval") && lower.includes("already exists"))
   ) {
-    return "Gian hàng này đã có yêu cầu khoá đang chờ duyệt.";
+    return "Cửa hàng này đã có yêu cầu khóa đang chờ duyệt.";
   }
   if (
     code === "SHOP_SUSPENDED" ||
@@ -590,7 +590,7 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
     lower.includes("shop is suspended") ||
     lower.includes("shop_suspended")
   ) {
-    return "Gian hàng hiện đang tạm ngưng hoạt động nên không thể tiếp tục thao tác.";
+    return "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể tiếp tục thao tác.";
   }
   if (
     code === "PAYMENT_METHOD_DISABLED" ||
@@ -656,10 +656,10 @@ export function toSafeVietnameseMessage(status: number, code: string, rawMessage
       lower.includes("not active") ||
       lower.includes("not started"))
   ) {
-    return "Suất Flash sale đã hết lượt, kết thúc hoặc bạn đã đạt giới hạn mua.";
+    return "Suất Flash Sale đã hết lượt, kết thúc hoặc bạn đã đạt giới hạn mua.";
   }
   if (lower.includes("voucher")) {
-    return "Mã ưu đãi không hợp lệ hoặc đã hết lượt sử dụng.";
+    return "Mã giảm giá không hợp lệ hoặc đã hết lượt sử dụng.";
   }
 
   // Generic safe fallbacks by status/code — never echo raw internal gateway messages

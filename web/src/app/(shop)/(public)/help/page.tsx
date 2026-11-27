@@ -31,7 +31,7 @@ interface HelpFaq {
 
 const TABS: ReadonlyArray<{ id: HelpTopic; label: string }> = [
   { id: "all", label: "Tất cả" },
-  { id: "mo-gian-hang", label: "Mở gian hàng" },
+  { id: "mo-gian-hang", label: "Mở cửa hàng" },
   { id: "giao-dien", label: "Giao diện" },
   { id: "thanh-toan", label: "Thanh toán" },
   { id: "mua-hang", label: "Mua hàng" },
@@ -44,12 +44,12 @@ const HELP_FAQS: readonly HelpFaq[] = [
     topic: "mo-gian-hang",
     question: "Làm thế nào để mở cửa hàng riêng trên NexusMart?",
     answer:
-      "Đăng ký và xác thực email qua mã 6 chữ số trên trang gốc. Khi hồ sơ gian hàng được duyệt, bạn vào Kênh người bán để chọn tên miền phụ, đăng sản phẩm và xuất bản.",
+      "Đăng ký và xác thực email qua mã OTP 6 chữ số trên trang chủ nền tảng. Khi hồ sơ cửa hàng được duyệt, bạn vào Kênh Người Bán để chọn tên miền phụ, đăng bán sản phẩm và xuất bản website.",
   },
   {
     id: "seller-subdomain",
     topic: "mo-gian-hang",
-    question: "Quy tắc đặt tên miền phụ cho gian hàng là gì?",
+    question: "Quy tắc đặt tên miền phụ cho cửa hàng là gì?",
     answer:
       "Dùng chữ cái thường không dấu, chữ số và dấu gạch nối, tối thiểu 3 ký tự và không trùng tên hệ thống giữ riêng.",
   },
@@ -65,7 +65,7 @@ const HELP_FAQS: readonly HelpFaq[] = [
     topic: "giao-dien",
     question: "Làm sao quay lại giao diện cũ sau khi đã xuất bản?",
     answer:
-      "Hệ thống lưu lịch sử các phiên bản đã xuất bản của từng cửa hàng. Bạn có thể chọn bản trước đó trong Kênh người bán để khôi phục ngay.",
+      "Hệ thống lưu lịch sử các phiên bản đã xuất bản của từng cửa hàng. Bạn có thể chọn bản trước đó trong Kênh Người Bán để khôi phục ngay.",
   },
   {
     id: "seller-settlement",
@@ -73,7 +73,7 @@ const HELP_FAQS: readonly HelpFaq[] = [
     topic: "thanh-toan",
     question: "Doanh thu COD và VietQR được đối soát như thế nào?",
     answer:
-      "Mọi đơn hàng ghi nhận tập trung trong Kênh người bán bằng số nguyên VND trên sổ cái ghi kép. Giao dịch VietQR tự động cập nhật trạng thái xác nhận.",
+      "Mọi đơn hàng được ghi nhận tập trung trong Kênh Người Bán bằng số nguyên VND và đối soát minh bạch trên sổ cái. Giao dịch VietQR tự động cập nhật trạng thái xác nhận.",
   },
   {
     id: "buyer-payment",
@@ -87,7 +87,7 @@ const HELP_FAQS: readonly HelpFaq[] = [
     topic: "mua-hang",
     question: "Tôi muốn tìm sản phẩm và đặt mua thì vào đâu?",
     answer:
-      "Chọn thương hiệu trong Danh bạ gian hàng trên trang chủ để mở thẳng địa chỉ cửa hàng đó. Mọi danh mục, giỏ hàng và thanh toán nằm trên trang của shop.",
+      "Chọn thương hiệu trong Danh sách cửa hàng trên trang chủ để mở trực tiếp website cửa hàng đó. Mọi danh mục, giỏ hàng và thanh toán nằm trên website của cửa hàng.",
   },
   {
     id: "buyer-orders",
@@ -109,7 +109,7 @@ const HELP_FAQS: readonly HelpFaq[] = [
     topic: "bao-mat",
     question: "Cửa hàng ở trạng thái nháp hoặc tạm khóa sẽ hiển thị ra sao?",
     answer:
-      "Khi chưa xuất bản hoặc bị tạm khóa, tên miền phụ sẽ không phục vụ mua hàng và cửa hàng tự động ẩn khỏi danh bạ công khai.",
+      "Khi chưa xuất bản hoặc bị tạm khóa, tên miền phụ sẽ không phục vụ mua hàng và cửa hàng tự động ẩn khỏi danh sách cửa hàng công khai.",
   },
 ];
 
@@ -174,7 +174,7 @@ export default function PlatformHelpPage() {
                   Trợ giúp
                 </h1>
                 <p className={`${PLATFORM_LEAD} max-w-[34ch]`}>
-                  Câu hỏi thường gặp về mở gian hàng, giao diện, thanh toán COD / VietQR và bảo mật.
+                  Câu hỏi thường gặp về mở cửa hàng, giao diện, thanh toán COD / VietQR và bảo mật.
                 </p>
               </div>
 
@@ -315,7 +315,7 @@ export default function PlatformHelpPage() {
               href="/register?role=seller"
               className={`${PLATFORM_BTN_PRIMARY} [@media(max-width:640px)]:w-full`}
             >
-              Mở gian hàng
+              Mở cửa hàng
             </Link>
           </div>
         </div>

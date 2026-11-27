@@ -31,15 +31,15 @@ const ROLE_STAGE = {
     imageAlt: WORKSHOP_MEDIA.alt,
     caption:
       "Cửa hàng mang tên bạn, tồn kho đồng bộ theo từng SKU, thanh toán COD và VietQR minh bạch.",
-    loginSubtitle: "Vào Kênh người bán hoặc Cổng quản trị trên nền tảng NexusMart.",
+    loginSubtitle: "Vào Kênh Người Bán hoặc Trang quản trị trên nền tảng NexusMart.",
     registerSubtitle: "Mở cửa hàng mang tên riêng miễn phí, tồn kho cập nhật theo thời gian thực.",
   },
   buyer: {
-    label: "Khách mua",
+    label: "Khách hàng",
     imageSrc: MEDIA_BANNERS.everyday.src,
     imageAlt: MEDIA_BANNERS.everyday.alt,
     caption: "Mỗi cửa hàng giữ giỏ hàng và đơn hàng riêng theo từng thương hiệu bạn chọn mua.",
-    loginSubtitle: "Khách mua hàng chọn cửa hàng trong danh bạ để mua sắm và theo dõi đơn.",
+    loginSubtitle: "Khách hàng chọn cửa hàng trong danh sách cửa hàng để mua sắm và theo dõi đơn.",
     registerSubtitle:
       "Tạo tài khoản NexusMart để theo dõi đơn hàng tại các cửa hàng bạn yêu thích.",
   },
@@ -110,7 +110,7 @@ export function PlatformAuthFrame({
   const stage = ROLE_STAGE[role];
   const suggestedSlug = suggestedShopName ? suggestSubdomain(suggestedShopName) : "";
   const displayTitle =
-    mode === "register" ? (role === "seller" ? "Mở gian hàng" : "Tạo tài khoản") : title;
+    mode === "register" ? (role === "seller" ? "Mở cửa hàng" : "Tạo tài khoản") : title;
   const resolvedSubtitle =
     subtitle ??
     (mode === "login"
@@ -185,7 +185,7 @@ export function PlatformAuthFrame({
                           href="/shops"
                           className="inline-flex items-center gap-1 font-medium text-[var(--home-accent)] hover:underline"
                         >
-                          Vào danh bạ gian hàng
+                          Xem danh sách cửa hàng
                           <ArrowRight className="size-3.5" aria-hidden="true" />
                         </Link>
                       </div>
@@ -208,7 +208,7 @@ export function PlatformAuthFrame({
                 href="/shops"
                 className="transition-colors hover:text-[var(--home-ink)] hover:underline motion-reduce:transition-none"
               >
-                Danh bạ gian hàng
+                Danh sách cửa hàng
               </Link>
               <div className="flex items-center gap-4">
                 <Link
@@ -276,7 +276,7 @@ export function PlatformRegisterFrame({
   return (
     <PlatformAuthFrame
       mode="register"
-      title={selectedRole === "seller" ? "Mở gian hàng" : "Tạo tài khoản"}
+      title={selectedRole === "seller" ? "Mở cửa hàng" : "Tạo tài khoản"}
       subtitle={step === "otp" ? "Nhập mã xác thực 6 chữ số đã gửi về email của bạn." : undefined}
       initialRole={initialRole}
       suggestedShopName={suggestedShopName}

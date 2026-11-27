@@ -116,7 +116,7 @@ export const POST = apiRoute(
     messages: {
       INVALID_PRODUCT: "Vui lòng nhập đầy đủ tên sản phẩm, danh mục và ít nhất một biến thể SKU.",
       ALREADY_EXISTS: "Mã SKU hoặc đường dẫn sản phẩm bị trùng. Vui lòng kiểm tra lại.",
-      NO_SELLER_SHOP: "Tài khoản người bán chưa có gian hàng hoạt động.",
+      NO_SELLER_SHOP: "Tài khoản người bán chưa có cửa hàng hoạt động.",
     },
   }
 );

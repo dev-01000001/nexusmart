@@ -39,7 +39,7 @@ export const POST = apiRoute(
     messages: {
       INVALID_REPORT_QUESTION: "Vui lòng nhập câu hỏi phân tích từ 3 đến 500 ký tự.",
       rate_limited: "Bạn đã dùng hết lượt phân tích báo cáo AI trong ngày. Vui lòng thử lại sau.",
-      unavailable: "Dịch vụ báo cáo AI tạm thời chưa sẵn sàng. Bạn vui lòng thử lại sau.",
+      unavailable: "Dịch vụ Báo cáo AI tạm thời chưa sẵn sàng. Vui lòng thử lại sau.",
     },
   }
 );

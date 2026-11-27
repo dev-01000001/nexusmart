@@ -38,7 +38,8 @@ export const GET = apiRoute(
   {
     messages: {
       INVALID_RUN_TYPE: "Loại phiên đối soát không hợp lệ.",
-      INVALID_SALES_CHANNEL: "Kênh bán không hợp lệ. Chỉ hỗ trợ Sàn NexusMart hoặc Site riêng.",
+      INVALID_SALES_CHANNEL:
+        "Kênh bán không hợp lệ. Chỉ hỗ trợ Sàn NexusMart hoặc Website cửa hàng.",
     },
   }
 );

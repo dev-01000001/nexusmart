@@ -91,7 +91,7 @@ export const POST = apiRoute(
   {
     messages: {
       INVALID_SUGGEST_REPLY_INPUT: "Cần có nội dung hội thoại để tạo gợi ý trả lời.",
-      rate_limited: "Bạn đang dùng gợi ý trả lời hơi nhanh. Vui lòng thử lại sau ít phút.",
+      rate_limited: "Bạn thao tác gợi ý trả lời quá nhanh. Vui lòng thử lại sau ít phút.",
       unavailable: "Dịch vụ gợi ý trả lời AI tạm thời chưa sẵn sàng.",
     },
   }

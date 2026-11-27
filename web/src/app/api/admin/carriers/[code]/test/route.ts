@@ -31,7 +31,7 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_CARRIER_CODE: "Mã hãng vận chuyển không hợp lệ.",
+      INVALID_CARRIER_CODE: "Mã đơn vị vận chuyển không hợp lệ.",
     },
   }
 );

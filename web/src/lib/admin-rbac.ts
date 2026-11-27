@@ -55,7 +55,7 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
   accountant: "Kế toán",
   ops: "Vận hành",
   seller: "Người bán",
-  buyer: "Người mua",
+  buyer: "Khách hàng",
 };
 
 const ROLE_RANK: Record<string, number> = {

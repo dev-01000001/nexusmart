@@ -170,7 +170,7 @@ export function validateCustomHostname(
       ok: false,
       reason: "invalid_chars",
       message:
-        "Chỉ nhập tên miền (ví dụ: shop.thuonghieu.vn), không kèm http://, khoảng trắng hoặc đường dẫn.",
+        "Chỉ nhập tên miền (ví dụ: cuahang.thuonghieu.vn), không kèm http://, khoảng trắng hoặc đường dẫn.",
     };
   }
   if (trimmed.includes(":") || trimmed.includes("[") || trimmed.includes("]")) {
@@ -211,7 +211,7 @@ export function validateCustomHostname(
     return {
       ok: false,
       reason: "no_dot",
-      message: "Tên miền cần có phần mở rộng hợp lệ (ví dụ: shop.thuonghieu.vn).",
+      message: "Tên miền cần có phần mở rộng hợp lệ (ví dụ: cuahang.thuonghieu.vn).",
     };
   }
   if (isIpv4Pattern(hostname)) {
@@ -227,7 +227,7 @@ export function validateCustomHostname(
     return {
       ok: false,
       reason: "platform_domain",
-      message: "Đây là địa chỉ thuộc hệ thống NexusMart. Hãy nhập tên miền riêng của bạn.",
+      message: "Đây là địa chỉ thuộc hệ thống NexusMart. Vui lòng nhập tên miền riêng của bạn.",
     };
   }
 
@@ -291,7 +291,7 @@ export function formatDomainErrorForSeller(lastError: string | null | undefined)
   const lower = raw.toLowerCase();
 
   if (lower.includes("7 day") || lower.includes("expired") || lower.includes("timeout")) {
-    return "Quá thời hạn xác minh (7 ngày) mà chưa nhận thấy bản ghi DNS hợp lệ. Hãy gỡ tên miền này, kiểm tra lại cấu hình DNS rồi thêm lại.";
+    return "Quá thời hạn xác minh (7 ngày) mà chưa nhận thấy bản ghi DNS hợp lệ. Vui lòng gỡ tên miền này, kiểm tra lại cấu hình DNS rồi thêm lại.";
   }
   if (
     lower.includes("ssl") ||
@@ -299,7 +299,7 @@ export function formatDomainErrorForSeller(lastError: string | null | undefined)
     lower.includes("tls") ||
     lower.includes("validation")
   ) {
-    return "Chưa cấp được chứng chỉ bảo mật cho tên miền. Hãy giữ nguyên đủ các bản ghi DNS bên dưới rồi bấm Kiểm tra lại sau vài phút.";
+    return "Chưa cấp được chứng chỉ bảo mật cho tên miền. Vui lòng giữ nguyên đủ các bản ghi DNS bên dưới rồi chọn Kiểm tra lại sau vài phút.";
   }
   if (
     lower.includes("dns") ||
@@ -308,12 +308,12 @@ export function formatDomainErrorForSeller(lastError: string | null | undefined)
     lower.includes("ownership") ||
     lower.includes("verify")
   ) {
-    return "Chưa tìm thấy bản ghi DNS đúng như hướng dẫn. Hãy kiểm tra lại mục Tên và Giá trị tại nhà cung cấp tên miền rồi bấm Kiểm tra lại.";
+    return "Chưa tìm thấy bản ghi DNS đúng như hướng dẫn. Vui lòng kiểm tra lại mục Tên và Giá trị tại nhà cung cấp tên miền rồi chọn Kiểm tra lại.";
   }
   if (lower.includes("remove") || lower.includes("delete")) {
-    return "Hệ thống đang tiếp tục gỡ bỏ tên miền. Bạn vui lòng tải lại sau ít phút.";
+    return "Hệ thống đang tiếp tục gỡ bỏ tên miền. Vui lòng tải lại sau ít phút.";
   }
-  return "Chưa thể xác minh tên miền lúc này. Vui lòng kiểm tra lại các bản ghi DNS bên dưới rồi bấm Kiểm tra lại.";
+  return "Chưa thể xác minh tên miền lúc này. Vui lòng kiểm tra lại các bản ghi DNS bên dưới rồi chọn Kiểm tra lại.";
 }
 
 export interface DomainGatewayErrorInfo {
@@ -345,7 +345,7 @@ export function resolveDomainGatewayError(err: {
       status: 400,
       code: "invalid_hostname",
       message:
-        "Tên miền không hợp lệ. Vui lòng nhập đúng tên miền (ví dụ: shop.thuonghieu.vn), không kèm http://, cổng hoặc ký tự đặc biệt.",
+        "Tên miền không hợp lệ. Vui lòng nhập đúng tên miền (ví dụ: cuahang.thuonghieu.vn), không kèm http://, cổng hoặc ký tự đặc biệt.",
     };
   }
 
@@ -360,7 +360,7 @@ export function resolveDomainGatewayError(err: {
       status: 409,
       code: "domain_limit",
       message:
-        "Mỗi cửa hàng chỉ gắn tối đa 1 tên miền riêng. Hãy gỡ tên miền hiện tại trước khi thêm tên miền mới.",
+        "Mỗi cửa hàng chỉ gắn tối đa 1 tên miền riêng. Vui lòng gỡ tên miền hiện tại trước khi thêm tên miền mới.",
     };
   }
 
@@ -407,7 +407,7 @@ export function resolveDomainGatewayError(err: {
     return {
       status: 401,
       code: "UNAUTHENTICATED",
-      message: "Phiên đăng nhập đã hết hạn. Bạn vui lòng đăng nhập lại.",
+      message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
     };
   }
 
@@ -423,13 +423,13 @@ export function resolveDomainGatewayError(err: {
     return {
       status: 429,
       code: "RATE_LIMITED",
-      message: "Bạn thao tác hơi nhanh. Vui lòng thử lại sau ít phút.",
+      message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
     };
   }
 
   return {
     status: 503,
     code: "UNAVAILABLE",
-    message: "Hệ thống đang bận. Bạn vui lòng thử lại sau.",
+    message: "Hệ thống đang bận. Vui lòng thử lại sau.",
   };
 }

@@ -35,7 +35,7 @@ export const GET = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_SHOP_ID: "Mã gian hàng không hợp lệ.",
+      INVALID_SHOP_ID: "Mã cửa hàng không hợp lệ.",
     },
   }
 );

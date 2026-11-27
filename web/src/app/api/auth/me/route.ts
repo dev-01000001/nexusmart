@@ -57,7 +57,7 @@ export const PATCH = apiRoute(
   {
     messages: {
       ALREADY_EXISTS: "Số điện thoại này đã được sử dụng cho tài khoản khác.",
-      INVALID_ARGUMENT: "Thông tin cập nhật chưa hợp lệ. Bạn vui lòng kiểm tra lại.",
+      INVALID_ARGUMENT: "Thông tin cập nhật chưa hợp lệ. Vui lòng kiểm tra lại.",
     },
   }
 );

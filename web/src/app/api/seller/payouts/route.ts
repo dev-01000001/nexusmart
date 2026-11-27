@@ -85,7 +85,7 @@ export const POST = apiRoute(
     messages: {
       INSUFFICIENT_BALANCE: "Số dư khả dụng hiện không đủ cho số tiền rút bạn yêu cầu.",
       PAYOUT_PENDING_EXISTS:
-        "Gian hàng đang có một yêu cầu rút tiền chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo yêu cầu mới.",
+        "Cửa hàng đang có một yêu cầu rút tiền chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo yêu cầu mới.",
       BANK_ACCOUNT_NOT_READY:
         "Tài khoản ngân hàng nhận tiền chưa được xác minh hoặc đang trong thời gian khóa bảo mật 24 giờ.",
     },

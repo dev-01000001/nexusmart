@@ -139,7 +139,7 @@ export function PlatformGlobe({ className }: { className?: string }) {
               34 TỈNH THÀNH
             </span>
             <span className={`${GLOBE_CARD_TEXT_CLS} font-medium text-[var(--home-accent)]`}>
-              TÍNH PHÍ GIAO HÀNG THEO TỪNG NƠI
+              TÍNH PHÍ VẬN CHUYỂN THEO KHU VỰC
             </span>
           </span>
         </li>
@@ -157,7 +157,7 @@ export function PlatformGlobe({ className }: { className?: string }) {
               COD VÀ VIETQR
             </span>
             <span className={`${GLOBE_CARD_TEXT_CLS} font-medium text-[var(--home-accent)]`}>
-              CÓ SẴN TRÊN MỌI CỬA HÀNG
+              TÍCH HỢP SẴN TRÊN MỌI CỬA HÀNG
             </span>
           </span>
         </li>

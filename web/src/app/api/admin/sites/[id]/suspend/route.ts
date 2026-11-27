@@ -65,9 +65,9 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_SITE_ID: "Mã site gian hàng không hợp lệ.",
-      INVALID_SUSPEND_FLAG: "Trạng thái khóa hoặc mở khóa site không hợp lệ.",
-      REASON_REQUIRED: "Vui lòng nhập lý do cụ thể trước khi tạm khóa site.",
+      INVALID_SITE_ID: "Mã website cửa hàng không hợp lệ.",
+      INVALID_SUSPEND_FLAG: "Trạng thái khóa hoặc mở khóa website không hợp lệ.",
+      REASON_REQUIRED: "Vui lòng nhập lý do cụ thể trước khi tạm khóa website.",
     },
   }
 );

@@ -26,14 +26,14 @@ const STATUS: Record<GatewayErrorKind, number> = {
 };
 
 export const SAFE_MESSAGES: Record<GatewayErrorKind, string> = {
-  unauthenticated: "Phiên đăng nhập đã hết hạn. Bạn vui lòng đăng nhập lại.",
+  unauthenticated: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   forbidden: "Bạn không có quyền thực hiện thao tác này.",
   not_found: "Không tìm thấy nội dung bạn yêu cầu.",
-  conflict: "Thao tác chưa thực hiện được. Bạn vui lòng tải lại trang và thử lại.",
-  invalid: "Thông tin chưa hợp lệ. Bạn vui lòng kiểm tra lại.",
+  conflict: "Thao tác chưa thực hiện được. Vui lòng tải lại trang và thử lại.",
+  invalid: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
   payload_too_large: "Dữ liệu gửi lên vượt quá giới hạn cho phép (tối đa 2 MB).",
-  rate_limited: "Bạn thao tác hơi nhanh. Vui lòng thử lại sau ít phút.",
-  unavailable: "Hệ thống đang bận. Bạn vui lòng thử lại sau.",
+  rate_limited: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+  unavailable: "Hệ thống đang bận. Vui lòng thử lại sau.",
 };
 
 export type SafeAddressFeeQuote = AddressFeeChangedQuote;

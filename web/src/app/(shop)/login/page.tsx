@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Đăng nhập",
-  description: "Đăng nhập Kênh người bán, Cổng quản trị hoặc tài khoản trên nền tảng NexusMart.",
+  description: "Đăng nhập Kênh Người Bán, Trang quản trị hoặc tài khoản trên nền tảng NexusMart.",
 };
 
 export default async function PlatformLoginPage({

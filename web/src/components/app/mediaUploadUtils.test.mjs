@@ -129,7 +129,10 @@ test("validateContentLengthHeader enforces exact 5 MiB cap and rejects malformed
 test("gallery list helpers handle unique append (cap 9), primary selection, and reorder", () => {
   let list = [];
   for (let i = 1; i <= 12; i += 1) {
-    list = appendUniqueMediaUrl(list, `/media/shops/${VALID_SHOP}/${String(i).padStart(64, "0")}.jpg`);
+    list = appendUniqueMediaUrl(
+      list,
+      `/media/shops/${VALID_SHOP}/${String(i).padStart(64, "0")}.jpg`
+    );
   }
   assert.equal(list.length, MEDIA_MAX_PRODUCT_IMAGES);
   assert.equal(appendUniqueMediaUrl(list, list[0]).length, MEDIA_MAX_PRODUCT_IMAGES);
@@ -150,7 +153,7 @@ test("formatMediaBytes and mapMediaUploadError produce Vietnamese messages", () 
   assert.match(mapMediaUploadError(413), /5 MB/);
   assert.match(mapMediaUploadError(415), /JPEG, PNG hoặc WebP/);
   assert.match(mapMediaUploadError(400), /6000×6000/);
-  assert.match(mapMediaUploadError(429), /hơi nhanh/);
+  assert.match(mapMediaUploadError(429), /quá nhanh/);
   assert.match(mapMediaUploadError(503), /thử lại sau/);
 });
 

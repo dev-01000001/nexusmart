@@ -36,7 +36,7 @@ export const GET = apiRoute(
   {
     messages: {
       not_found: "Không tìm thấy cửa hàng tương ứng.",
-      unavailable: "Dịch vụ tìm kiếm tạm gián đoạn. Bạn vui lòng thử lại sau.",
+      unavailable: "Dịch vụ tìm kiếm tạm gián đoạn. Vui lòng thử lại sau.",
     },
   }
 );

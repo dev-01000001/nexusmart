@@ -46,7 +46,7 @@ export function SaveBar({
           onClick={onDiscard}
           className="text-topbar-foreground hover:bg-white/10 hover:text-white"
         >
-          Huỷ
+          Hủy
         </Button>
         <Button
           type="button"

@@ -12,7 +12,7 @@ export const GET = apiRoute(async () => {
   } catch (err) {
     if (err instanceof GatewayError && err.kind === "not_found") {
       return Response.json(
-        { error: { code: "NOT_FOUND", message: "Tài khoản chưa đăng ký gian hàng." } },
+        { error: { code: "NOT_FOUND", message: "Tài khoản chưa đăng ký cửa hàng." } },
         { status: 404, headers: { "Cache-Control": "no-store" } }
       );
     }

@@ -117,15 +117,15 @@ export function SiteDirectorySection({ directory }: SiteDirectorySectionProps) {
             className="max-w-[1080px] font-[family-name:var(--home-font)] text-[length:var(--home-fs-h2)] font-light leading-[1.1] tracking-[-0.025em] [text-wrap:pretty]"
             data-reveal=""
           >
-            <span className="text-[var(--home-ink)]">Bán trên địa chỉ của riêng bạn.</span>{" "}
+            <span className="text-[var(--home-ink)]">Kinh doanh trên tên miền riêng.</span>{" "}
             <span className="text-[var(--home-ink-dim)] supports-[animation-timeline:view()]:motion-safe:[animation-fill-mode:both] supports-[animation-timeline:view()]:motion-safe:[animation-name:nm-home-brighten-copy] supports-[animation-timeline:view()]:motion-safe:[animation-range:entry_20%_cover_46%] supports-[animation-timeline:view()]:motion-safe:[animation-timeline:view()] supports-[animation-timeline:view()]:motion-safe:[animation-timing-function:linear]">
-              Giao diện riêng. Khách riêng. Giỏ hàng và thanh toán ngay trên cửa hàng.
+              Giao diện riêng. Tập khách hàng riêng. Giỏ hàng và thanh toán ngay trên website.
             </span>
           </h2>
 
           {directory.ok && directory.total > 0 && (
             <p className="tabular-nums whitespace-nowrap text-[length:var(--home-fs-small)] font-[450] text-[var(--home-ink-2)]">
-              {directory.total} gian hàng
+              {directory.total} cửa hàng
             </p>
           )}
         </div>

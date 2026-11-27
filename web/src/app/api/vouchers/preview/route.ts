@@ -150,10 +150,10 @@ export const POST = apiRoute(
   {
     messages: {
       PLATFORM_PROMO_NOT_ALLOWED:
-        "Cửa hàng này chỉ hỗ trợ mã ưu đãi riêng của gian hàng, không áp dụng mã sàn hay Xu.",
-      FOREIGN_SHOP_VOUCHER: "Mã ưu đãi không thuộc cửa hàng này.",
+        "Cửa hàng này chỉ hỗ trợ mã giảm giá riêng của cửa hàng, không áp dụng mã giảm giá của nền tảng hay Xu.",
+      FOREIGN_SHOP_VOUCHER: "Mã giảm giá không thuộc cửa hàng này.",
       FOREIGN_SHOP_ITEM: "Sản phẩm không thuộc cửa hàng này.",
-      INVALID_ARGUMENT: "Mã ưu đãi không hợp lệ hoặc không thuộc cửa hàng này.",
+      INVALID_ARGUMENT: "Mã giảm giá không hợp lệ hoặc không thuộc cửa hàng này.",
     },
   }
 );

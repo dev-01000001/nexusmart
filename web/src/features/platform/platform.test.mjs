@@ -266,7 +266,7 @@ test("platform navigation keeps /shops directory links while auth pages route bu
     aboutSrc.includes('redirect("/shops")') &&
       aboutSrc.includes('href="/shops"') &&
       !aboutSrc.includes("/#shop-directory"),
-    "/about must redirect ?tab=stores and link Xem danh bạ to /shops"
+    "/about must redirect ?tab=stores and link Danh sách cửa hàng to /shops"
   );
 
   const authFrameSrc = readFileSync(resolve(__dirname, "auth/PlatformAuthFrame.tsx"), "utf8");
@@ -277,10 +277,7 @@ test("platform navigation keeps /shops directory links while auth pages route bu
     "PlatformAuthFrame must keep directory links to /shops and route buyers to '/'"
   );
 
-  const loginPageSrc = readFileSync(
-    resolve(__dirname, "../../app/(shop)/login/page.tsx"),
-    "utf8"
-  );
+  const loginPageSrc = readFileSync(resolve(__dirname, "../../app/(shop)/login/page.tsx"), "utf8");
   assert.ok(
     loginPageSrc.includes('buyerHref="/"') &&
       loginPageSrc.includes("resolvePostLoginPath") &&

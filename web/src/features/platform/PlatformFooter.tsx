@@ -50,12 +50,12 @@ export function PlatformFooter() {
                 <ul className="flex flex-col gap-3">
                   <li>
                     <Link href="/register?role=seller" className={LINK_CLASS}>
-                      Mở gian hàng
+                      Mở cửa hàng
                     </Link>
                   </li>
                   <li>
                     <Link href="/seller" className={LINK_CLASS}>
-                      Kênh người bán
+                      Kênh Người Bán
                     </Link>
                   </li>
                   <li>

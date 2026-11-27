@@ -47,9 +47,9 @@ export const POST = apiRoute(
   {
     messages: {
       INVALID_MESSAGES: "Vui lòng nhập nội dung câu hỏi hợp lệ (tối đa 2.000 ký tự).",
-      rate_limited: "Bạn gửi câu hỏi hơi nhanh. Vui lòng chờ một lát rồi thử lại.",
+      rate_limited: "Bạn gửi câu hỏi quá nhanh. Vui lòng chờ ít phút rồi thử lại.",
       unavailable:
-        "Trợ lý mua sắm đang tạm gián đoạn. Bạn có thể nhắn trực tiếp cho nhân viên gian hàng.",
+        "Trợ lý AI đang tạm gián đoạn. Bạn có thể nhắn trực tiếp cho nhân viên cửa hàng.",
     },
   }
 );

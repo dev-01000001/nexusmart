@@ -64,8 +64,8 @@ export const POST = apiRoute(
         "Phương thức thanh toán hiện hỗ trợ COD, chuyển khoản VietQR hoặc Ví ZaloPay.",
       SITE_NOT_PUBLISHED: "Cửa hàng này hiện chưa nhận đơn trực tuyến.",
       PLATFORM_PROMO_NOT_ALLOWED:
-        "Đơn hàng tại cửa hàng này chỉ hỗ trợ mã ưu đãi riêng của cửa hàng.",
-      FOREIGN_SHOP_VOUCHER: "Mã ưu đãi không thuộc cửa hàng bạn đang đặt hàng.",
+        "Đơn hàng tại cửa hàng này chỉ hỗ trợ mã giảm giá riêng của cửa hàng.",
+      FOREIGN_SHOP_VOUCHER: "Mã giảm giá không thuộc cửa hàng bạn đang đặt hàng.",
     },
   }
 );

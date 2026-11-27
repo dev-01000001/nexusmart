@@ -155,7 +155,7 @@ export function SetupGuide({ title, steps, storageKey, className }: SetupGuidePr
                           </span>
                           {step.optional || step.status === "unknown" || step.badge ? (
                             <span className="flex shrink-0 flex-wrap items-center gap-1.5">
-                              {step.optional ? <Badge variant="neutral">Tuỳ chọn</Badge> : null}
+                              {step.optional ? <Badge variant="neutral">Tùy chọn</Badge> : null}
                               {step.status === "unknown" ? (
                                 <StatusBadge tone="neutral">Chưa kiểm tra được</StatusBadge>
                               ) : null}

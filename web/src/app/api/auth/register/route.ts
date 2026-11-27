@@ -55,7 +55,7 @@ export const POST = apiRoute(
       ALREADY_EXISTS: "Email hoặc số điện thoại này đã được đăng ký.",
       INVALID_ARGUMENT:
         "Thông tin đăng ký chưa hợp lệ. Email cần đúng định dạng và mật khẩu tối thiểu 8 ký tự.",
-      RESOURCE_EXHAUSTED: "Bạn thao tác hơi nhanh. Vui lòng thử lại sau ít phút.",
+      RESOURCE_EXHAUSTED: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
     },
   }
 );

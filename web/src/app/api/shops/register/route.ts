@@ -25,7 +25,7 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      ALREADY_EXISTS: "Tài khoản này đã đăng ký gian hàng hoặc tên/đường dẫn gian hàng đã tồn tại.",
+      ALREADY_EXISTS: "Tài khoản này đã đăng ký cửa hàng hoặc tên/đường dẫn cửa hàng đã tồn tại.",
     },
   }
 );

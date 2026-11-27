@@ -211,7 +211,7 @@ export function SiteDirectoryEmpty() {
           Chưa có cửa hàng nào xuất bản. Cửa hàng đầu tiên có thể là của bạn.
         </p>
         <Link href="/register?role=seller" className={EMPTY_CTA_CLS}>
-          Mở gian hàng
+          Mở cửa hàng
         </Link>
       </div>
     </div>
@@ -234,7 +234,7 @@ export function SiteDirectoryPagination({
   return (
     <nav
       className="flex flex-wrap items-center justify-between gap-3 pt-2"
-      aria-label="Phân trang danh bạ gian hàng"
+      aria-label="Phân trang danh sách cửa hàng"
     >
       {page > 1 ? (
         <Link href={pageHref(page - 1)} className={PAGE_BTN_CLS}>

@@ -39,8 +39,8 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_SHOP_ID: "Mã gian hàng không hợp lệ.",
-      REASON_REQUIRED: "Vui lòng nhập lý do đề xuất tạm khóa gian hàng (tối thiểu 4 ký tự).",
+      INVALID_SHOP_ID: "Mã cửa hàng không hợp lệ.",
+      REASON_REQUIRED: "Vui lòng nhập lý do đề xuất tạm khóa cửa hàng (tối thiểu 4 ký tự).",
     },
   }
 );

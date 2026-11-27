@@ -54,8 +54,7 @@ export const POST = apiRoute(
     messages: {
       INVALID_ARGUMENT: "Vui lòng nhập đầy đủ email và mật khẩu hợp lệ.",
       UNAUTHENTICATED: "Email hoặc mật khẩu chưa chính xác.",
-      FAILED_PRECONDITION:
-        "Tài khoản chưa xác thực OTP. Bạn vui lòng kiểm tra hộp thư để xác thực.",
+      FAILED_PRECONDITION: "Tài khoản chưa xác thực OTP. Vui lòng kiểm tra hộp thư để xác thực.",
       RESOURCE_EXHAUSTED: "Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.",
     },
   }

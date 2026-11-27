@@ -67,7 +67,7 @@ export function SubdomainPreview({ rootDomain, value, onValueChange }: Subdomain
           href={ctaHref}
           className="inline-flex min-h-[var(--home-btn-mid-h)] flex-[0_0_auto] items-center justify-center whitespace-nowrap rounded-full bg-[var(--home-ink)] px-6 py-0 font-[family-name:var(--home-font)] text-[length:var(--home-fs-body)] font-[550] text-[var(--home-bg)] [transition:background-color_200ms_cubic-bezier(0.22,1,0.36,1),transform_140ms_cubic-bezier(0.22,1,0.36,1)] hover:bg-[#eff3f5] active:scale-[0.98] [@media(max-width:520px)]:w-full"
         >
-          Mở gian hàng
+          Mở cửa hàng
         </Link>
       </div>
 

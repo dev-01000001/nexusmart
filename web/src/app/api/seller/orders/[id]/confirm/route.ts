@@ -24,7 +24,7 @@ export const POST = apiRoute<RouteCtx>(
   {
     messages: {
       INVALID_ORDER_ID: "Mã đơn hàng không hợp lệ.",
-      FAILED_PRECONDITION: "Đơn hàng hiện không ở trạng thái chờ gian hàng xác nhận.",
+      FAILED_PRECONDITION: "Đơn hàng hiện không ở trạng thái chờ cửa hàng xác nhận.",
     },
   }
 );

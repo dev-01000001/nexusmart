@@ -196,7 +196,7 @@ test("Mục 2: POST /api/checkout preserves 429 + Retry-After for real gateway r
     assert.equal(res.headers.get("retry-after"), "42");
     const data = await res.json();
     assert.equal(data.error.code, "RATE_LIMITED");
-    assert.doesNotMatch(data.error.message, /mã ưu đãi/i);
+    assert.doesNotMatch(data.error.message, /mã giảm giá|mã ưu đãi/i);
   } finally {
     restoreRl();
   }
@@ -226,7 +226,7 @@ test("Mục 2: POST /api/checkout preserves 429 + Retry-After for real gateway r
     assert.equal(res.status, 429);
     const data = await res.json();
     assert.equal(data.error.code, "RESOURCE_EXHAUSTED");
-    assert.match(data.error.message, /Flash sale/i);
+    assert.match(data.error.message, /Flash Sale/i);
   } finally {
     restoreFlash();
   }

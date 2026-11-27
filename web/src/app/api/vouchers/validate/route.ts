@@ -62,7 +62,7 @@ export const POST = apiRoute(
     const found = siteVouchers.find((v) => v.code.toUpperCase() === cleanUpper || v.id === rawCode);
     if (!found) {
       // Reject platform, freeship, foreign-shop, and nonexistent codes with 404.
-      const reason = `Mã ưu đãi ${cleanUpper} không tồn tại hoặc không áp dụng tại cửa hàng này.`;
+      const reason = `Mã giảm giá ${cleanUpper} không tồn tại hoặc không áp dụng tại cửa hàng này.`;
       return Response.json(
         {
           valid: false,
@@ -95,7 +95,11 @@ export const POST = apiRoute(
     const availableGroups = filterPreviewableCartGroups(cart, site.shopId);
     if (availableGroups.length === 0) {
       return Response.json(
-        { valid: false, voucher: found, reason: "Giỏ hàng đang trống nên chưa thể áp mã ưu đãi." },
+        {
+          valid: false,
+          voucher: found,
+          reason: "Giỏ hàng đang trống nên chưa thể áp dụng mã giảm giá.",
+        },
         { headers: { "Cache-Control": "no-store" } }
       );
     }
@@ -175,10 +179,10 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      INVALID_ARGUMENT: "Vui lòng nhập mã ưu đãi cần kiểm tra.",
+      INVALID_ARGUMENT: "Vui lòng nhập mã giảm giá cần kiểm tra.",
       PLATFORM_PROMO_NOT_ALLOWED:
-        "Cửa hàng này chỉ hỗ trợ mã ưu đãi riêng của gian hàng, không áp dụng mã sàn hay Xu.",
-      FOREIGN_SHOP_VOUCHER: "Mã ưu đãi không thuộc cửa hàng này.",
+        "Cửa hàng này chỉ hỗ trợ mã giảm giá riêng của cửa hàng, không áp dụng mã giảm giá của nền tảng hay Xu.",
+      FOREIGN_SHOP_VOUCHER: "Mã giảm giá không thuộc cửa hàng này.",
     },
   }
 );

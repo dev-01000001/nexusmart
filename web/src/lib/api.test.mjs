@@ -42,7 +42,7 @@ test("api() and apiBlob() MUST NOT emit SESSION_EXPIRED_EVENT on 429, 5xx, or ne
           {
             error: {
               code: "RATE_LIMITED",
-              message: "Bạn thao tác hơi nhanh. Vui lòng thử lại sau ít phút.",
+              message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
             },
           },
           429,
@@ -53,7 +53,7 @@ test("api() and apiBlob() MUST NOT emit SESSION_EXPIRED_EVENT on 429, 5xx, or ne
         {
           error: {
             code: "UNAUTHENTICATED",
-            message: "Phiên đăng nhập đã hết hạn. Bạn vui lòng đăng nhập lại.",
+            message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
           },
         },
         401
@@ -73,7 +73,7 @@ test("api() and apiBlob() MUST NOT emit SESSION_EXPIRED_EVENT on 429, 5xx, or ne
           {
             error: {
               code: "UNAVAILABLE",
-              message: "Hệ thống đang bận. Bạn vui lòng thử lại sau.",
+              message: "Hệ thống đang bận. Vui lòng thử lại sau.",
             },
           },
           503
@@ -226,7 +226,7 @@ test("single-flight deduplicates concurrent 401 refreshes for both 200 recovery 
         refreshCalls += 1;
         await new Promise((r) => setTimeout(r, 20));
         return jsonRes(
-          { error: { code: "RATE_LIMITED", message: "Bạn thao tác hơi nhanh." } },
+          { error: { code: "RATE_LIMITED", message: "Bạn thao tác quá nhanh." } },
           429
         );
       }

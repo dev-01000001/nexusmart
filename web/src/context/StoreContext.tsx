@@ -203,7 +203,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const message =
         err instanceof ApiError
           ? err.message
-          : "Chưa thể tải giỏ hàng lúc này. Bạn vui lòng thử lại sau.";
+          : "Không thể tải giỏ hàng lúc này. Vui lòng thử lại sau.";
       setCartError(message);
       return null;
     } finally {
@@ -351,7 +351,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const message =
           err instanceof ApiError
             ? err.message
-            : "Chưa thể thêm vào giỏ hàng lúc này. Bạn thử lại nhé.";
+            : "Không thể thêm vào giỏ hàng lúc này. Vui lòng thử lại.";
         showToast(message);
         return { ok: false, message };
       }
@@ -485,7 +485,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const saveVoucher = useCallback(
     async (idOrCode: string): Promise<SaveVoucherResult> => {
       const clean = idOrCode.trim();
-      if (!clean) return { ok: false, message: "Mã ưu đãi không hợp lệ." };
+      if (!clean) return { ok: false, message: "Mã giảm giá không hợp lệ." };
       try {
         const data = await api<{ saved: boolean; voucher?: { code?: string } }>(
           `/api/vouchers/${encodeURIComponent(clean)}/save`,
@@ -497,11 +497,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ok: true, message };
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
-          const message = "Vui lòng đăng nhập để lưu mã ưu đãi.";
+          const message = "Vui lòng đăng nhập để lưu mã giảm giá.";
           showToast(message);
           return { ok: false, unauthenticated: true, message };
         }
-        const message = err instanceof ApiError ? err.message : "Chưa thể lưu mã ưu đãi lúc này.";
+        const message =
+          err instanceof ApiError
+            ? err.message
+            : "Không thể lưu mã giảm giá lúc này. Vui lòng thử lại sau.";
         showToast(message);
         return { ok: false, message };
       }

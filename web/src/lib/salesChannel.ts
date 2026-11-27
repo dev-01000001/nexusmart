@@ -57,8 +57,8 @@ export function getSalesChannelMeta(raw: unknown): SalesChannelMeta {
   if (value === "STOREFRONT") {
     return {
       value,
-      label: "Site riêng",
-      shortLabel: "Site riêng",
+      label: "Website cửa hàng",
+      shortLabel: "Website cửa hàng",
       isStorefront: true,
     };
   }

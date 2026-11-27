@@ -792,7 +792,7 @@ export function checkLiveVoucher(
     return { valid: false, discount: 0, reason: "Mã đã hết lượt sử dụng." };
   }
   if (v.scope === "shop" && v.shopId && opts.shopId && v.shopId !== opts.shopId) {
-    return { valid: false, discount: 0, reason: "Mã chỉ áp dụng cho gian hàng phát hành." };
+    return { valid: false, discount: 0, reason: "Mã chỉ áp dụng cho cửa hàng phát hành." };
   }
   if (v.excludeOutlet && opts.hasOutletItems) {
     return { valid: false, discount: 0, reason: "Không áp dụng cho sản phẩm Outlet." };

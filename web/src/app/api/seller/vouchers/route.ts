@@ -89,8 +89,8 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      INVALID_VOUCHER: "Vui lòng kiểm tra mã voucher, kiểu giảm giá và số lượt phát hành.",
-      ALREADY_EXISTS: "Mã voucher này đã tồn tại. Vui lòng chọn mã khác.",
+      INVALID_VOUCHER: "Vui lòng kiểm tra mã giảm giá, kiểu giảm giá và số lượt phát hành.",
+      ALREADY_EXISTS: "Mã giảm giá này đã tồn tại. Vui lòng chọn mã khác.",
     },
   }
 );

@@ -57,9 +57,9 @@ export const GET = apiRoute(
   {
     messages: {
       INVALID_ACTOR_ID: "Mã người thực hiện không đúng định dạng.",
-      INVALID_TARGET_ID: "Mã đối tượng kiểm toán không đúng định dạng.",
-      INVALID_TARGET_TYPE: "Loại đối tượng kiểm toán không hợp lệ.",
-      INVALID_TIME_RANGE: "Khoảng thời gian lọc nhật ký kiểm toán chưa hợp lệ.",
+      INVALID_TARGET_ID: "Mã đối tượng không đúng định dạng.",
+      INVALID_TARGET_TYPE: "Loại đối tượng không hợp lệ.",
+      INVALID_TIME_RANGE: "Khoảng thời gian lọc nhật ký hoạt động chưa hợp lệ.",
     },
   }
 );

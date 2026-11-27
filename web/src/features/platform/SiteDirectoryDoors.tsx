@@ -14,7 +14,7 @@ export function DirectoryErrorState() {
       <div className="inline-flex items-center gap-3">
         <IconAlert size={18} className="flex-none text-[var(--home-accent)]" />
         <p className="text-[length:var(--home-fs-small)] font-[450] text-[var(--home-ink)]">
-          Chưa thể tải danh bạ lúc này.
+          Không thể tải danh sách cửa hàng lúc này.
         </p>
       </div>
       <button

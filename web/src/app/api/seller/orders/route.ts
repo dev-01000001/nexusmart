@@ -45,7 +45,8 @@ export const GET = apiRoute(
   },
   {
     messages: {
-      INVALID_SALES_CHANNEL: "Kênh bán không hợp lệ. Chỉ hỗ trợ Sàn NexusMart hoặc Site riêng.",
+      INVALID_SALES_CHANNEL:
+        "Kênh bán không hợp lệ. Chỉ hỗ trợ Sàn NexusMart hoặc Website cửa hàng.",
     },
   }
 );

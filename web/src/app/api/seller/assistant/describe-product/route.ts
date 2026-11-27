@@ -35,7 +35,7 @@ export const POST = apiRoute(
     messages: {
       INVALID_PRODUCT_INPUT: "Tên sản phẩm cần tối thiểu 3 ký tự để AI tạo mô tả.",
       rate_limited: "Bạn đã dùng hết lượt tạo mô tả AI trong ngày. Vui lòng thử lại vào ngày mai.",
-      unavailable: "Trợ lý viết mô tả sản phẩm đang tạm gián đoạn. Bạn vui lòng thử lại sau.",
+      unavailable: "Trợ lý viết mô tả sản phẩm đang tạm gián đoạn. Vui lòng thử lại sau.",
     },
   }
 );

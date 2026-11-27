@@ -57,7 +57,7 @@ export const POST = apiRoute<Params>(
       not_found: "Không tìm thấy đơn hàng cần hủy.",
       forbidden: "Bạn không có quyền hủy đơn hàng này.",
       FAILED_PRECONDITION: "Đơn hàng đã chuyển sang bước xử lý tiếp theo nên không thể hủy.",
-      conflict: "Đơn hàng hiện không thể hủy. Bạn vui lòng tải lại trang.",
+      conflict: "Đơn hàng hiện không thể hủy. Vui lòng tải lại trang.",
     },
   }
 );

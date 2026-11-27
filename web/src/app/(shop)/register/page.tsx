@@ -6,9 +6,9 @@ import { directoryContext } from "@/features/platform/directory.server";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Đăng ký mở gian hàng",
+  title: "Đăng ký mở cửa hàng",
   description:
-    "Tạo tài khoản trên nền tảng NexusMart để mở gian hàng, tùy biến giao diện và bán hàng trên tên miền phụ riêng.",
+    "Tạo tài khoản trên nền tảng NexusMart để mở cửa hàng, tùy chỉnh giao diện và kinh doanh trên tên miền riêng.",
 };
 
 interface PlatformRegisterPageProps {

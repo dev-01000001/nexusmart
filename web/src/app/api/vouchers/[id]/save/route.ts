@@ -76,7 +76,7 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      VOUCHER_NOT_FOUND: "Mã ưu đãi không tồn tại hoặc không áp dụng tại cửa hàng này.",
+      VOUCHER_NOT_FOUND: "Mã giảm giá không tồn tại hoặc không áp dụng tại cửa hàng này.",
     },
   }
 );

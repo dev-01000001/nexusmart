@@ -189,10 +189,10 @@ export function mapMediaUploadError(status: number, code?: string): string {
     return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại trước khi tải ảnh.";
   }
   if (status === 403 || cleanCode === "PERMISSION_DENIED" || cleanCode === "BAD_ORIGIN") {
-    return "Bạn không có quyền tải ảnh lên cho gian hàng này.";
+    return "Bạn không có quyền tải ảnh lên cho cửa hàng này.";
   }
   if (status === 429 || cleanCode === "RATE_LIMITED" || cleanCode === "RESOURCE_EXHAUSTED") {
-    return "Bạn tải ảnh hơi nhanh. Vui lòng đợi ít giây rồi thử lại.";
+    return "Bạn tải ảnh quá nhanh. Vui lòng đợi ít giây rồi thử lại.";
   }
   return "Không thể tải ảnh lên lúc này. Vui lòng thử lại sau.";
 }

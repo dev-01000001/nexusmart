@@ -43,9 +43,9 @@ export const GET = apiRoute(
   },
   {
     messages: {
-      INVALID_STATUS: "Trạng thái suất Flash sale không hợp lệ.",
-      INVALID_FLASH_SALE_ID: "Mã khung giờ Flash sale không hợp lệ.",
-      INVALID_SHOP_ID: "Mã gian hàng không hợp lệ.",
+      INVALID_STATUS: "Trạng thái suất Flash Sale không hợp lệ.",
+      INVALID_FLASH_SALE_ID: "Mã khung giờ Flash Sale không hợp lệ.",
+      INVALID_SHOP_ID: "Mã cửa hàng không hợp lệ.",
     },
   }
 );

@@ -33,7 +33,7 @@ export const GET = apiRoute(
   {
     messages: {
       INVALID_STATUS: "Trạng thái chi trả người bán không hợp lệ.",
-      INVALID_SHOP_ID: "Mã gian hàng lọc chi trả không hợp lệ.",
+      INVALID_SHOP_ID: "Mã cửa hàng lọc chi trả không hợp lệ.",
     },
   }
 );

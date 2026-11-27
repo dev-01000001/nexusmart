@@ -23,7 +23,7 @@ export const PUT = apiRoute(async (req) => {
       {
         error: {
           code: "INVALID_SUBDOMAIN",
-          message: "Vui lòng nhập tên miền phụ hợp lệ cho gian hàng.",
+          message: "Vui lòng nhập tên miền phụ hợp lệ cho cửa hàng.",
         },
       },
       { status: 400, headers: { "Cache-Control": "no-store" } }
@@ -34,7 +34,7 @@ export const PUT = apiRoute(async (req) => {
       {
         error: {
           code: "INVALID_CONFIG",
-          message: "Cấu hình giao diện site chưa đúng định dạng.",
+          message: "Cấu hình giao diện website chưa đúng định dạng.",
         },
       },
       { status: 400, headers: { "Cache-Control": "no-store" } }

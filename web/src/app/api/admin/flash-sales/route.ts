@@ -32,7 +32,7 @@ export const GET = apiRoute(
   },
   {
     messages: {
-      INVALID_STATUS: "Trạng thái khung giờ Flash sale không hợp lệ.",
+      INVALID_STATUS: "Trạng thái khung giờ Flash Sale không hợp lệ.",
     },
   }
 );

@@ -822,8 +822,8 @@ test("Mục 1: /api/vouchers/preview & /validate return rejected_flash_sale_item
     const prevData = await prevRes.json();
     assert.deepEqual(prevData.rejected_flash_sale_item_ids, ["fsi-A"]);
     // Warnings translated to clean Vietnamese — no English leak, no voucher blame
-    assert.match(prevData.breakdown.warnings[0], /Flash sale/i);
-    assert.doesNotMatch(prevData.breakdown.warnings[0], /mã ưu đãi|per-user|fsi-A/i);
+    assert.match(prevData.breakdown.warnings[0], /Flash Sale/i);
+    assert.doesNotMatch(prevData.breakdown.warnings[0], /mã giảm giá|mã ưu đãi|per-user|fsi-A/i);
     assert.doesNotMatch(prevData.breakdown.warnings[1], /takes precedence|fsi-B|spi-B/i);
 
     // End-to-end 2-SKU evaluation: sku-A flagged for regular price, sku-B stays flash -> line sum == 700,000 VND
@@ -885,7 +885,7 @@ test("Mục 1: /api/vouchers/preview & /validate return rejected_flash_sale_item
     const valData = await valRes.json();
     assert.equal(valData.valid, true);
     assert.deepEqual(valData.rejected_flash_sale_item_ids, ["fsi-A"]);
-    assert.doesNotMatch(valData.breakdown.warnings[0], /mã ưu đãi|per-user|fsi-A/i);
+    assert.doesNotMatch(valData.breakdown.warnings[0], /mã giảm giá|mã ưu đãi|per-user|fsi-A/i);
   } finally {
     mock.restore();
   }

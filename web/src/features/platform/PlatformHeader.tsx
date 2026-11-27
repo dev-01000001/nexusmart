@@ -192,7 +192,7 @@ export function PlatformHeader() {
                     href="/seller"
                     className="rounded-full px-3 py-2 text-[length:var(--home-fs-body)] font-[450] whitespace-nowrap text-[var(--home-ink)] transition-colors duration-200 hover:bg-[var(--home-glass-strong)] motion-reduce:transition-none"
                   >
-                    Kênh người bán
+                    Kênh Người Bán
                   </Link>
                 )}
                 {isAdmin && (
@@ -200,7 +200,7 @@ export function PlatformHeader() {
                     href="/admin"
                     className="rounded-full px-3 py-2 text-[length:var(--home-fs-body)] font-[450] whitespace-nowrap text-[var(--home-ink)] transition-colors duration-200 hover:bg-[var(--home-glass-strong)] motion-reduce:transition-none"
                   >
-                    Cổng quản trị
+                    Trang quản trị
                   </Link>
                 )}
 
@@ -243,7 +243,7 @@ export function PlatformHeader() {
                       >
                         <Link href="/seller">
                           <Store className="size-4" aria-hidden="true" />
-                          Kênh người bán
+                          Kênh Người Bán
                         </Link>
                       </DropdownMenuItem>
                     )}
@@ -254,7 +254,7 @@ export function PlatformHeader() {
                       >
                         <Link href="/admin">
                           <Shield className="size-4" aria-hidden="true" />
-                          Cổng quản trị
+                          Trang quản trị
                         </Link>
                       </DropdownMenuItem>
                     )}
@@ -264,7 +264,7 @@ export function PlatformHeader() {
                     >
                       <Link href="/shops">
                         <Store className="size-4" aria-hidden="true" />
-                        Danh bạ gian hàng
+                        Danh sách cửa hàng
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator className="bg-[var(--home-border)]" />
@@ -287,7 +287,7 @@ export function PlatformHeader() {
                     href="/register?role=seller"
                     className="inline-flex min-h-[var(--home-btn-header-h)] items-center justify-center rounded-full bg-[var(--home-ink)] px-5 py-2 text-[length:var(--home-fs-body)] font-[550] whitespace-nowrap text-[var(--home-bg)] transition-[background-color,transform] duration-200 hover:bg-[#eff3f5] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
                   >
-                    Mở gian hàng
+                    Mở cửa hàng
                   </Link>
                 )}
               </>
@@ -309,7 +309,7 @@ export function PlatformHeader() {
                   href="/register?role=seller"
                   className="inline-flex min-h-[var(--home-btn-header-h)] items-center justify-center rounded-full bg-[var(--home-ink)] px-5 py-2 text-[length:var(--home-fs-body)] font-[550] whitespace-nowrap text-[var(--home-bg)] transition-[background-color,transform] duration-200 hover:bg-[#eff3f5] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
                 >
-                  Mở gian hàng
+                  Mở cửa hàng
                 </Link>
               </>
             )}
@@ -320,7 +320,7 @@ export function PlatformHeader() {
               href="/register?role=seller"
               className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] bg-transparent px-2 text-[length:var(--home-fs-small)] font-medium whitespace-nowrap text-[var(--home-ink)] underline underline-offset-4 hover:bg-[var(--home-glass)]"
             >
-              Mở gian hàng
+              Mở cửa hàng
             </Link>
 
             <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -395,7 +395,7 @@ export function PlatformHeader() {
                           asChild
                         >
                           <Link href="/seller" onClick={() => setDrawerOpen(false)}>
-                            Kênh người bán
+                            Kênh Người Bán
                           </Link>
                         </Button>
                       )}
@@ -406,7 +406,7 @@ export function PlatformHeader() {
                           asChild
                         >
                           <Link href="/admin" onClick={() => setDrawerOpen(false)}>
-                            Cổng quản trị
+                            Trang quản trị
                           </Link>
                         </Button>
                       )}
@@ -429,7 +429,7 @@ export function PlatformHeader() {
                         asChild
                       >
                         <Link href="/register?role=seller" onClick={() => setDrawerOpen(false)}>
-                          Mở gian hàng
+                          Mở cửa hàng
                         </Link>
                       </Button>
                       <Button

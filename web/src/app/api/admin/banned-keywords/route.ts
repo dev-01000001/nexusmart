@@ -42,7 +42,7 @@ export const GET = apiRoute(
   },
   {
     messages: {
-      INVALID_ACTION: "Hành động lọc từ khoá cấm không hợp lệ.",
+      INVALID_ACTION: "Hành động lọc từ khóa cấm không hợp lệ.",
     },
   }
 );

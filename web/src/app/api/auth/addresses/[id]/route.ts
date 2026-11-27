@@ -38,7 +38,7 @@ const updateHandler = apiRoute<RouteContext>(
   {
     messages: {
       NOT_FOUND: "Không tìm thấy địa chỉ này.",
-      INVALID_ARGUMENT: "Thông tin địa chỉ chưa hợp lệ. Bạn vui lòng kiểm tra lại.",
+      INVALID_ARGUMENT: "Thông tin địa chỉ chưa hợp lệ. Vui lòng kiểm tra lại.",
     },
   }
 );

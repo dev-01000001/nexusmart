@@ -154,7 +154,7 @@ export function MediaUploader({
     const nextErrors: string[] = [];
     const currentCapacity = Math.max(0, maxFiles - latestUrlsRef.current.length - queue.length);
     if (currentCapacity <= 0) {
-      setErrors([`Đã đạt tối đa ${maxFiles} ảnh. Hãy xóa bớt ảnh cũ trước khi tải thêm.`]);
+      setErrors([`Đã đạt tối đa ${maxFiles} ảnh. Vui lòng xóa bớt ảnh cũ trước khi tải thêm.`]);
       return;
     }
 

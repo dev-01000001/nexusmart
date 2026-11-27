@@ -42,10 +42,10 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_SHOP_ID: "Mã gian hàng không hợp lệ.",
+      INVALID_SHOP_ID: "Mã cửa hàng không hợp lệ.",
       INVALID_DECISION: "Quyết định thẩm định không hợp lệ.",
       REASON_REQUIRED: "Vui lòng nhập lý do cụ thể khi từ chối hoặc yêu cầu bổ sung hồ sơ.",
-      EXPECTED_OWNER_NAME_REQUIRED: "Cần đối chiếu họ tên chủ gian hàng trước khi phê duyệt.",
+      EXPECTED_OWNER_NAME_REQUIRED: "Cần đối chiếu họ tên chủ cửa hàng trước khi phê duyệt.",
     },
   }
 );

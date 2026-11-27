@@ -69,7 +69,7 @@ export default async function AboutNexusMartPage({ searchParams }: AboutNexusMar
       {/* Band 2: Overlapping rounded --home-band canvas with alternating editorial stories */}
       <div className={`${PLATFORM_OVERLAP_BAND} z-[2] bg-[var(--home-band)]`}>
         {/* Story 1: Balanced split — portrait left, vertically centered statement with teal accent right */}
-        <section className="pt-[var(--home-space-section)]" aria-label="Độc lập không chung kệ">
+        <section className="pt-[var(--home-space-section)]" aria-label="Website cửa hàng độc lập">
           <div className={PLATFORM_CONTAINER}>
             <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-16">
               <figure
@@ -89,7 +89,7 @@ export default async function AboutNexusMartPage({ searchParams }: AboutNexusMar
                 <h2
                   className={`${PLATFORM_SECTION_H2} max-w-[17ch] border-l-2 border-[var(--home-accent)] pl-6 sm:pl-8`}
                 >
-                  Không chung kệ, không bị kéo khách sang đối thủ ngay trang sản phẩm.
+                  Độc lập thương hiệu, không hiển thị sản phẩm đối thủ trên trang của bạn.
                 </h2>
               </div>
             </div>
@@ -133,15 +133,15 @@ export default async function AboutNexusMartPage({ searchParams }: AboutNexusMar
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.06fr)] lg:gap-14">
             <div className="flex min-w-0 flex-col items-start gap-8" data-reveal="">
               <h2 className={`${PLATFORM_SECTION_H2} max-w-[18ch]`}>
-                Tồn kho, VietQR và đối soát sẵn sàng cho xưởng Việt.
+                Tồn kho, VietQR và đối soát sẵn sàng cho thương hiệu Việt.
               </h2>
 
               <div className="flex flex-wrap items-center gap-3.5 [@media(max-width:640px)]:w-full [@media(max-width:640px)]:flex-col [@media(max-width:640px)]:items-stretch">
                 <Link href="/register?role=seller" className={PLATFORM_BTN_PRIMARY}>
-                  Mở gian hàng
+                  Mở cửa hàng
                 </Link>
                 <Link href="/shops" className={PLATFORM_BTN_OUTLINE}>
-                  Xem danh bạ
+                  Danh sách cửa hàng
                 </Link>
                 <Link href="/help" className={PLATFORM_BTN_GLASS}>
                   Trợ giúp

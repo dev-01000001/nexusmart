@@ -82,8 +82,8 @@ export const PUT = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_VOUCHER_ID: "Mã định danh voucher không hợp lệ.",
-      INVALID_VOUCHER: "Thông tin cập nhật voucher chưa hợp lệ.",
+      INVALID_VOUCHER_ID: "Mã định danh mã giảm giá không hợp lệ.",
+      INVALID_VOUCHER: "Thông tin cập nhật mã giảm giá chưa hợp lệ.",
     },
   }
 );
@@ -102,7 +102,7 @@ export const DELETE = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_VOUCHER_ID: "Mã định danh voucher không hợp lệ.",
+      INVALID_VOUCHER_ID: "Mã định danh mã giảm giá không hợp lệ.",
     },
   }
 );

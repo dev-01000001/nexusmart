@@ -73,7 +73,7 @@ export const GET = apiRoute(
     messages: {
       INVALID_APPROVAL_TYPE: "Loại yêu cầu phê duyệt không hợp lệ.",
       INVALID_APPROVAL_STATUS: "Trạng thái phê duyệt không hợp lệ.",
-      INVALID_SHOP_ID: "Mã gian hàng không hợp lệ.",
+      INVALID_SHOP_ID: "Mã cửa hàng không hợp lệ.",
       INVALID_ORDER_ID: "Mã đơn hàng không hợp lệ.",
     },
   }

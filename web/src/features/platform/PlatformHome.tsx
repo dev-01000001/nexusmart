@@ -104,7 +104,7 @@ const HERO_PHRASES = [
     cls: "opacity-0 animate-[nm-home-hero-cycle-2_9s_cubic-bezier(0.22,1,0.36,1)_infinite] motion-reduce:hidden motion-reduce:animate-none motion-reduce:opacity-0",
   },
   {
-    text: "nhận COD và VietQR",
+    text: "tích hợp COD, VietQR",
     cls: "opacity-0 animate-[nm-home-hero-cycle-3_9s_cubic-bezier(0.22,1,0.36,1)_infinite] motion-reduce:hidden motion-reduce:animate-none motion-reduce:opacity-0",
   },
 ] as const;
@@ -127,22 +127,22 @@ const SHIPPING_FEE_ROWS = [
 const SCALE_CARDS = [
   {
     id: "starter-shop",
-    title: "Shop mới bắt đầu",
-    description: "Bắt đầu với vài sản phẩm, mở rộng khi đơn tăng.",
+    title: "Cửa hàng mới khởi tạo",
+    description: "Bắt đầu với danh mục gọn nhẹ, dễ dàng mở rộng khi lượng đơn tăng.",
     image: "/banners/campaign-green-fiber.jpg",
     alt: "Cuộn vải tự nhiên và mẫu sợi chuẩn bị cho cửa hàng mới bắt đầu",
   },
   {
     id: "fashion-brand",
     title: "Thương hiệu thời trang",
-    description: "Giữ nhận diện thương hiệu trên từng trang.",
+    description: "Duy trì nhận diện thương hiệu đồng nhất trên mọi trang sản phẩm.",
     image: "/banners/campaign-everyday.jpg",
     alt: "Trang phục thường ngày của thương hiệu thời trang Việt",
   },
   {
     id: "workshop",
-    title: "Xưởng may",
-    description: "Bán thẳng sản phẩm của xưởng tới người mua.",
+    title: "Xưởng sản xuất",
+    description: "Phân phối trực tiếp sản phẩm từ xưởng đến tay khách hàng.",
     image: "/banners/vietnam-workshop.jpg",
     alt: "Xưởng may Việt Nam kiểm tra chất liệu vải trên bàn cắt",
   },
@@ -276,38 +276,38 @@ const PLATFORM_FAQS = [
     id: "diff",
     question: "NexusMart khác gì sàn thương mại điện tử?",
     answer:
-      "Mỗi thương hiệu có địa chỉ riêng, giao diện riêng và tệp khách riêng, không chung kệ hay bị gợi ý sang đối thủ.",
+      "Mỗi thương hiệu sở hữu website riêng, giao diện riêng và tập khách hàng riêng, không hiển thị sản phẩm đối thủ trên trang bán hàng của bạn.",
   },
   {
     id: "buyer",
-    question: "Khách mua hàng và xem đơn ở đâu?",
+    question: "Khách hàng mua sắm và theo dõi đơn ở đâu?",
     answer:
-      "Khách vào thẳng địa chỉ từng cửa hàng từ danh bạ. Giỏ hàng, thanh toán và tra cứu đơn tách riêng theo từng shop.",
+      "Khách hàng truy cập trực tiếp website của từng cửa hàng từ danh sách cửa hàng. Giỏ hàng, thanh toán và tra cứu đơn được tách bạch theo từng cửa hàng.",
   },
   {
     id: "theme",
-    question: "Có đổi giao diện sau khi xuất bản không?",
+    question: "Có thể thay đổi giao diện sau khi xuất bản không?",
     answer:
-      "Có. Bạn chỉnh bản nháp, xem trước rồi xuất bản mới, và khôi phục bản cũ bất cứ lúc nào.",
+      "Có. Bạn chỉnh sửa trên bản nháp, xem trước rồi xuất bản phiên bản mới, đồng thời có thể khôi phục phiên bản cũ bất cứ lúc nào.",
   },
   {
     id: "payment",
-    question: "Cửa hàng hỗ trợ thanh toán nào?",
+    question: "Website cửa hàng hỗ trợ những phương thức thanh toán nào?",
     answer:
-      "Mỗi cửa hàng tích hợp sẵn thanh toán khi nhận hàng (COD) và chuyển khoản VietQR xác nhận trạng thái tự động.",
+      "Mỗi cửa hàng tích hợp sẵn thanh toán khi nhận hàng (COD) và chuyển khoản VietQR tự động xác nhận trạng thái giao dịch.",
   },
   {
     id: "directory",
-    question: "Khi nào cửa hàng hiện trong danh bạ?",
+    question: "Khi nào cửa hàng hiển thị trong danh sách cửa hàng?",
     answer:
-      "Ngay khi hồ sơ được duyệt và bạn bấm Xuất bản trong Kênh người bán. Bản nháp hoặc shop tạm khóa sẽ tự ẩn.",
+      "Ngay khi hồ sơ cửa hàng được duyệt và bạn chọn Xuất bản trong Kênh Người Bán. Website ở trạng thái bản nháp hoặc tạm khóa sẽ tự động ẩn.",
   },
 ] as const;
 
 const LAUNCH_STEPS = [
-  { num: "01", title: "Chọn giao diện riêng" },
-  { num: "02", title: "Đăng sản phẩm lên kệ" },
-  { num: "03", title: "Nhận đơn, quét VietQR" },
+  { num: "01", title: "Thiết kế giao diện cửa hàng" },
+  { num: "02", title: "Đăng bán sản phẩm" },
+  { num: "03", title: "Nhận đơn và thanh toán VietQR" },
 ] as const;
 
 export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
@@ -359,8 +359,8 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
             </h1>
 
             <p className="max-w-[440px] text-[length:var(--home-fs-hero-lead)] font-normal leading-[1.3] tracking-[-0.02em] text-[var(--home-ink)]">
-              Gõ tên thương hiệu, có ngay cửa hàng riêng. Giao diện riêng, khách riêng, thanh toán
-              COD và VietQR.
+              Khởi tạo website cửa hàng mang tên thương hiệu. Giao diện tùy biến, tích hợp COD và
+              VietQR.
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-1 [@media(max-width:640px)]:w-full [@media(max-width:640px)]:flex-col [@media(max-width:640px)]:items-stretch">
@@ -368,7 +368,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 href="/register?role=seller"
                 className={`${BTN_HERO_BASE} bg-[var(--home-ink)] text-[var(--home-bg)] hover:bg-[#eff3f5]`}
               >
-                Mở gian hàng
+                Mở cửa hàng
               </Link>
               <a
                 href="#shop-directory"
@@ -381,7 +381,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
         </div>
       </section>
 
-      {/* S2. Danh bạ gian hàng (overlapping 48px rounded band on --home-band) */}
+      {/* S2. Danh sách cửa hàng (overlapping 48px rounded band on --home-band) */}
       <SiteDirectorySection directory={directory} />
 
       {/* S3–S6 share the same --home-band canvas */}
@@ -396,29 +396,29 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
               <div className="flex min-w-0 flex-col items-start gap-5">
                 <span className="inline-flex items-center gap-2 rounded-full bg-[var(--home-ink)] px-4 py-2 text-[length:var(--home-fs-small)] font-semibold leading-[1.2] text-[var(--home-ink-dark)]">
                   <IconSpark size={15} className="flex-none text-[var(--home-accent-solid)]" />
-                  <span>Trợ lý cửa hàng</span>
+                  <span>Trợ lý AI</span>
                 </span>
 
                 <h2 id="platform-ai-heading" className={SECTION_HEADING_CLS}>
-                  Trợ lý AI trả lời khách thay bạn
+                  Trợ lý AI hỗ trợ khách hàng tức thì
                 </h2>
 
                 <p className={`${SECTION_LEAD_BASE} max-w-[44ch]`}>
-                  Khách hỏi size, chất liệu, tình trạng đơn ngay trên cửa hàng. Trợ lý chỉ xem được
-                  những gì khách đó được phép xem.
+                  Giải đáp kích cỡ, chất liệu và tra cứu đơn hàng ngay trên website cửa hàng. Trợ lý
+                  chỉ truy cập đúng phạm vi dữ liệu của khách hàng đang trò chuyện.
                 </p>
               </div>
 
               <div
                 className="relative flex min-h-[356px] flex-col items-center justify-center px-3 py-5 [@media(max-width:640px)]:min-h-[310px] [@media(max-width:640px)]:px-0 [@media(max-width:640px)]:py-3"
                 role="img"
-                aria-label="Minh họa trợ lý AI trả lời khách hỏi size và chất liệu áo polo ngay trên cửa hàng"
+                aria-label="Minh họa Trợ lý AI giải đáp kích cỡ và chất liệu áo polo ngay trên website cửa hàng"
               >
                 <div
                   className="relative z-[3] -mb-5 ml-2 max-w-[260px] self-start [border-radius:var(--home-radius-bubble)_var(--home-radius-bubble)_var(--home-radius-bubble)_4px] bg-[var(--home-ink)] px-4 py-3 text-[length:var(--home-fs-small)] font-medium leading-[1.4] text-[var(--home-ink-dark)] [box-shadow:var(--home-shadow-pill)] [@media(max-width:640px)]:ml-0"
                   aria-hidden="true"
                 >
-                  Áo polo này có size L không?
+                  Áo polo này còn size L không?
                 </div>
 
                 <div className="relative z-[2] flex flex-col items-start gap-2" aria-hidden="true">
@@ -440,23 +440,23 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                   className="relative z-[3] mt-3 max-w-[340px] self-end [border-radius:var(--home-radius-bubble)_var(--home-radius-bubble)_4px_var(--home-radius-bubble)] [border:1px_solid_rgba(102,204,215,0.28)] bg-[rgba(4,16,18,0.88)] px-5 py-3 text-[length:var(--home-fs-small)] leading-[1.48] text-[var(--home-ink)] [box-shadow:var(--home-shadow-float)] [@media(max-width:640px)]:max-w-full"
                   aria-hidden="true"
                 >
-                  Còn size L màu xanh đá. Vải cotton pique, hợp người 68–74 kg.
+                  Hiện còn size L màu xanh đá. Chất liệu cotton pique, phù hợp người 68–74 kg.
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* S4. Một nơi cho cả cửa hàng (3 cards: 1 : 2 : 1) */}
+        {/* S4. Một nền tảng vận hành trọn vẹn (3 cards: 1 : 2 : 1) */}
         <section
           className="pt-[var(--home-space-section)]"
           aria-labelledby="platform-all-in-one-heading"
         >
           <div className={CONTAINER_CLS}>
             <h2 id="platform-all-in-one-heading" className={SECTION_HEADING_CLS} data-reveal="">
-              Một nơi cho cả cửa hàng.
+              Một nền tảng vận hành trọn vẹn.
               <br />
-              Không cần ghép nhiều công cụ.
+              Không cần tích hợp rời rạc.
             </h2>
 
             <div
@@ -468,7 +468,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 <div
                   className={`${BENTO_FRAME_BASE} flex items-end`}
                   role="img"
-                  aria-label="Minh họa trình chỉnh giao diện cửa hàng với khối Banner đang được chọn"
+                  aria-label="Minh họa trình chỉnh sửa giao diện với khối Banner đang được chọn"
                 >
                   <div className={ORBITAL_RINGS_CLS} aria-hidden="true" />
                   <div
@@ -489,7 +489,8 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 <div className={CARD_COPY_CLS}>
                   <h3 className={CARD_TITLE_CLS}>Giao diện mang dấu ấn riêng</h3>
                   <p className={CARD_DESC_CLS}>
-                    8 mẫu giao diện trong Site Studio, xem trước rồi mới xuất bản.
+                    8 mẫu chuyên nghiệp trong trình chỉnh sửa giao diện, xem trước bản nháp trước
+                    khi xuất bản.
                   </p>
                 </div>
               </article>
@@ -499,7 +500,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 <div
                   className={`${BENTO_FRAME_BASE} flex items-center justify-center p-6`}
                   role="img"
-                  aria-label="Minh họa thẻ xác nhận đơn hàng hoàn tất ở trung tâm cùng sáu phân hệ vận hành của Kênh người bán"
+                  aria-label="Minh họa thẻ xác nhận đơn hàng hoàn tất ở trung tâm cùng sáu phân hệ vận hành của Kênh Người Bán"
                 >
                   <div
                     className="pointer-events-none absolute inset-0 [background:radial-gradient(circle_at_50%_52%,var(--home-glow)_0%,transparent_52%),repeating-radial-gradient(circle_at_50%_52%,transparent_0,transparent_82px,rgba(102,204,215,0.16)_82px,rgba(102,204,215,0.16)_83px)]"
@@ -590,9 +591,9 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                   </div>
                 </div>
                 <div className={CARD_COPY_CLS}>
-                  <h3 className={CARD_TITLE_CLS}>Điều hành mọi thứ ở một nơi</h3>
+                  <h3 className={CARD_TITLE_CLS}>Quản lý tập trung tại một nơi</h3>
                   <p className={CARD_DESC_CLS}>
-                    Đơn hàng, tồn kho, thanh toán, khuyến mãi. Tất cả trong Kênh người bán.
+                    Đơn hàng, tồn kho, thanh toán và khuyến mãi đồng bộ trong Kênh Người Bán.
                   </p>
                 </div>
               </article>
@@ -602,7 +603,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 <div
                   className={`${BENTO_FRAME_BASE} flex items-center justify-center`}
                   role="img"
-                  aria-label="Minh họa tên miền phụ và tên miền riêng của cửa hàng độc lập"
+                  aria-label="Minh họa tên miền phụ và tên miền riêng của website cửa hàng"
                 >
                   <div className={ORBITAL_RINGS_CLS} aria-hidden="true" />
                   <div className="relative z-[2] h-full w-full" aria-hidden="true">
@@ -634,9 +635,9 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                   </div>
                 </div>
                 <div className={CARD_COPY_CLS}>
-                  <h3 className={CARD_TITLE_CLS}>Địa chỉ của riêng bạn</h3>
+                  <h3 className={CARD_TITLE_CLS}>Tên miền mang thương hiệu riêng</h3>
                   <p className={CARD_DESC_CLS}>
-                    Có sẵn địa chỉ ten-shop.{rootDomain}, hoặc gắn tên miền riêng.
+                    Khởi tạo sẵn ten-cua-hang.{rootDomain} hoặc kết nối tên miền riêng của bạn.
                   </p>
                 </div>
               </article>
@@ -644,14 +645,14 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
           </div>
         </section>
 
-        {/* S5. Giao khắp 34 tỉnh thành */}
+        {/* S5. Giao hàng khắp 34 tỉnh thành */}
         <section
           className="pt-[var(--home-space-section)]"
           aria-labelledby="platform-shipping-heading"
         >
           <div className={CONTAINER_CLS}>
             <h2 id="platform-shipping-heading" className={SECTION_HEADING_CLS} data-reveal="">
-              Giao khắp 34 tỉnh thành
+              Giao hàng khắp 34 tỉnh thành
             </h2>
 
             <div
@@ -728,7 +729,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 >
                   <div className="inline-flex items-center gap-2 text-[length:var(--home-fs-small)] font-semibold text-[var(--home-ink-dark)]">
                     <IconTruck size={15} />
-                    <span>Phí giao hàng</span>
+                    <span>Phí vận chuyển</span>
                   </div>
 
                   <ul className="flex flex-col gap-2">
@@ -772,17 +773,17 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
               </div>
 
               <div className="relative z-[2] flex max-w-[540px] flex-col gap-2">
-                <h3 className={CARD_TITLE_CLS}>Phí ship theo tỉnh và phường</h3>
+                <h3 className={CARD_TITLE_CLS}>Tính phí vận chuyển theo tỉnh và phường</h3>
                 <p className="text-[length:var(--home-fs-body)] leading-[1.5] text-[var(--home-ink-2)]">
-                  Khách thấy phí giao hàng ngay khi nhập địa chỉ. Bạn in nhãn và theo dõi đơn đang
-                  giao trong Kênh người bán.
+                  Khách hàng thấy phí vận chuyển ngay khi nhập địa chỉ. In nhãn và theo dõi hành
+                  trình giao hàng trong Kênh Người Bán.
                 </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* S6. Dành cho mọi quy mô */}
+        {/* S6. Phù hợp mọi quy mô */}
         <section
           className="pb-[calc(var(--home-space-section)_+_var(--home-radius-band))] pt-[var(--home-space-section)] [@media(max-width:960px)]:pb-[calc(var(--home-space-section)_+_var(--home-radius-band-sm))]"
           aria-labelledby="platform-scale-heading"
@@ -793,7 +794,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
               className={`${SECTION_HEADING_CLS} max-w-[724px]`}
               data-reveal=""
             >
-              Dành cho mọi quy mô, từ shop mới mở đến xưởng sản xuất
+              Phù hợp mọi quy mô, từ cửa hàng mới mở đến xưởng sản xuất
             </h2>
 
             <div
@@ -827,7 +828,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 href="/register?role=seller"
                 className="inline-flex min-h-[var(--home-btn-mid-h)] items-center justify-center whitespace-nowrap rounded-full [border:1.5px_solid_rgba(255,255,255,0.8)] bg-transparent px-8 py-3 text-[length:var(--home-fs-body)] font-medium text-[var(--home-ink)] [transition:background-color_200ms_cubic-bezier(0.22,1,0.36,1),border-color_200ms_cubic-bezier(0.22,1,0.36,1),transform_140ms_cubic-bezier(0.22,1,0.36,1)] hover:border-[color:var(--home-ink)] hover:bg-[var(--home-glass-strong)] active:scale-[0.98] [@media(max-width:640px)]:w-full"
               >
-                Mở gian hàng
+                Mở cửa hàng
               </Link>
             </div>
           </div>
@@ -836,14 +837,14 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
 
       {/* S7–S9 Band: Teal gradient flowing seamlessly into Navy */}
       <div className="relative z-[3] mt-[calc(var(--home-radius-band)*-1)] overflow-hidden rounded-t-[var(--home-radius-band)] bg-[var(--home-navy)] [@media(max-width:960px)]:mt-[calc(var(--home-radius-band-sm)*-1)] [@media(max-width:960px)]:rounded-t-[var(--home-radius-band-sm)]">
-        {/* S7. Kênh người bán, có AI làm cùng */}
+        {/* S7. Kênh Người Bán đồng hành cùng AI */}
         <section
           className="pb-[var(--home-space-band-gap)] pt-[var(--home-space-section)] [background:linear-gradient(in_oklab,var(--home-teal-deep)_42%,var(--home-navy)_100%)]"
           aria-labelledby="platform-seller-ai-heading"
         >
           <div className={CONTAINER_CLS}>
             <h2 id="platform-seller-ai-heading" className={SECTION_HEADING_CLS} data-reveal="">
-              Kênh người bán, có AI làm cùng
+              Kênh Người Bán đồng hành cùng AI
             </h2>
 
             <div
@@ -936,36 +937,36 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                     <IconSpark size={17} className="flex-none text-[var(--home-accent)]" />
                   </h3>
                   <p className={CARD_DESC_CLS}>
-                    Hỏi bằng tiếng Việt về doanh thu, đơn hàng, hoàn hủy. AI trả lời từ số liệu cửa
-                    hàng của bạn.
+                    Đặt câu hỏi bằng tiếng Việt về doanh thu, đơn hàng và tỷ lệ hoàn hủy, nhận phân
+                    tích từ dữ liệu thực tế của cửa hàng.
                   </p>
                 </div>
               </article>
 
-              {/* Narrow card (1fr): Chat với khách */}
+              {/* Narrow card (1fr): Tin nhắn với khách hàng */}
               <article className="flex min-w-0 flex-col overflow-hidden rounded-[var(--home-radius-card)] [border:1px_solid_var(--home-border)] bg-[var(--home-card-dark)]">
                 <div
                   className="flex min-h-[320px] items-center justify-center p-6 [background:radial-gradient(ellipse_70%_60%_at_50%_35%,var(--home-glow-soft),transparent_68%),rgb(3,10,18)]"
                   role="img"
-                  aria-label="Minh họa khung chat hai chiều giữa khách hàng và người bán trong Kênh người bán"
+                  aria-label="Minh họa khung tin nhắn hai chiều giữa khách hàng và người bán trong Kênh Người Bán"
                 >
                   <div className="flex w-full flex-col gap-3" aria-hidden="true">
                     <div className="max-w-[86%] self-start [border-radius:var(--home-radius-bubble)_var(--home-radius-bubble)_var(--home-radius-bubble)_4px] [border:1px_solid_var(--home-border)] bg-[rgba(255,255,255,0.12)] px-4 py-3 text-[length:var(--home-fs-small)] leading-[1.45] text-[var(--home-ink)]">
-                      Shop ơi, đơn áo polo của mình đã gửi đi chưa ạ?
+                      Cho mình hỏi đơn áo polo đã được bàn giao vận chuyển chưa?
                     </div>
                     <div className="max-w-[86%] self-end [border-radius:var(--home-radius-bubble)_var(--home-radius-bubble)_4px_var(--home-radius-bubble)] bg-[var(--home-accent-solid)] px-4 py-3 text-[length:var(--home-fs-small)] leading-[1.45] text-[var(--home-ink)] [box-shadow:var(--home-shadow-pill)]">
-                      Đã bàn giao vận chuyển lúc 14h, dự kiến mai bạn nhận được nhé.
+                      Đơn hàng đã bàn giao đơn vị vận chuyển lúc 14h, dự kiến giao ngày mai.
                     </div>
                     <div className="max-w-[86%] self-start [border-radius:var(--home-radius-bubble)_var(--home-radius-bubble)_var(--home-radius-bubble)_4px] [border:1px_solid_var(--home-border)] bg-[rgba(255,255,255,0.12)] px-4 py-3 text-[length:var(--home-fs-small)] leading-[1.45] text-[var(--home-ink)]">
-                      Cảm ơn shop nhiều!
+                      Cảm ơn cửa hàng đã hỗ trợ nhanh!
                     </div>
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-2 px-8 py-6 [@media(max-width:640px)]:p-5">
-                  <h3 className={CARD_TITLE_CLS}>Chat với khách</h3>
+                  <h3 className={CARD_TITLE_CLS}>Tin nhắn với khách hàng</h3>
                   <p className={CARD_DESC_CLS}>
-                    Trả lời tin nhắn của khách ngay trong Kênh người bán.
+                    Phản hồi tin nhắn của khách hàng tập trung ngay trong Kênh Người Bán.
                   </p>
                 </div>
               </article>
@@ -998,11 +999,11 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
               data-reveal=""
             >
               <h2 id="platform-tools-heading" className={SECTION_HEADING_CLS}>
-                Đủ công cụ để vận hành cửa hàng
+                Đầy đủ công cụ vận hành cửa hàng
               </h2>
               <p className={`${SECTION_LEAD_BASE} max-w-[44ch]`}>
-                Sản phẩm, nhập CSV, tồn kho, đơn hàng, in nhãn, đổi trả, voucher, flash sale, báo
-                cáo. Có sẵn trong Kênh người bán, không phải cài thêm.
+                Sản phẩm, nhập CSV, tồn kho, đơn hàng, in vận đơn, trả hàng/hoàn tiền, mã giảm giá,
+                Flash Sale và báo cáo. Tích hợp sẵn trong Kênh Người Bán.
               </p>
             </div>
 
@@ -1038,7 +1039,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
           </div>
         </section>
 
-        {/* S9. Site Studio (Navy) */}
+        {/* S9. Thiết kế website (Navy) */}
         <section
           className="bg-[var(--home-navy)] pb-[calc(var(--home-space-section)_+_var(--home-radius-band))] pt-[var(--home-space-band-gap)] [@media(max-width:960px)]:pb-[calc(var(--home-space-section)_+_var(--home-radius-band-sm))]"
           aria-labelledby="platform-studio-heading"
@@ -1048,18 +1049,19 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
               <h2 id="platform-studio-heading" className={SECTION_HEADING_CLS}>
                 Tùy chỉnh giao diện.
                 <br />
-                Không cần viết code.
+                Không cần lập trình.
               </h2>
               <p className={`${SECTION_LEAD_BASE} max-w-[60ch]`}>
-                Site Studio có 8 mẫu giao diện. Chỉnh bản nháp, xem trước, xuất bản khi ưng và khôi
-                phục phiên bản cũ khi cần. Gắn tên miền riêng ngay trong đó.
+                Trình chỉnh sửa giao diện cung cấp 8 mẫu thiết kế. Chỉnh sửa bản nháp, xem trước,
+                xuất bản và khôi phục phiên bản cũ linh hoạt, đồng thời quản lý tên miền riêng tại
+                một nơi.
               </p>
             </div>
 
             <div
               className="relative flex min-h-[500px] w-full flex-col items-center justify-end overflow-hidden rounded-[var(--home-radius-card)] [border:1px_solid_rgba(102,204,215,0.16)] px-[clamp(16px,3vw,40px)] pb-0 pt-[clamp(28px,4vw,56px)] [background:radial-gradient(ellipse_68%_60%_at_50%_42%,var(--home-glow-navy),transparent_68%),radial-gradient(ellipse_46%_45%_at_72%_30%,var(--home-glow-soft),transparent_65%),var(--home-card-navy)]"
               role="img"
-              aria-label="Minh họa cửa sổ Site Studio bản nháp gồm danh sách khối bên trái và khung xem trước cửa hàng bên phải"
+              aria-label="Minh họa trình chỉnh sửa giao diện ở trạng thái bản nháp gồm danh sách khối bên trái và khung xem trước website bên phải"
               data-reveal="scale"
             >
               <div
@@ -1084,7 +1086,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 Khôi phục phiên bản cũ
               </span>
 
-              {/* Site Studio window */}
+              {/* Theme editor window */}
               <div className="relative z-[2] mt-12 w-[min(100%,840px)]" aria-hidden="true">
                 <span className="absolute -right-[22px] -top-[26px] z-[5] inline-flex h-[56px] w-[56px] items-center justify-center rounded-full bg-[var(--home-accent)] text-[var(--home-ink-dark)] [box-shadow:var(--home-shadow-float),0_0_32px_var(--home-glow)] [@media(max-width:960px)]:-top-[18px] [@media(max-width:960px)]:right-3 [@media(max-width:960px)]:h-[44px] [@media(max-width:960px)]:w-[44px]">
                   <IconSliders size={24} />
@@ -1098,7 +1100,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                       <span className="h-[10px] w-[10px] rounded-full bg-[var(--home-window-dot-3)]" />
                     </div>
                     <span className="text-[length:var(--home-fs-caption)] font-medium text-[var(--home-ink-2)]">
-                      Site Studio · Bản nháp
+                      Thiết kế website · Bản nháp
                     </span>
                     <span className="w-[44px]" />
                   </div>
@@ -1156,18 +1158,18 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
         >
           <div className={CONTAINER_CLS}>
             <h2 id="platform-payment-heading" className={CENTER_HEADING_CLS} data-reveal="">
-              Bán cho khách Việt, theo cách khách Việt mua
+              Tối ưu thanh toán cho khách hàng Việt Nam
             </h2>
 
             <div className="grid grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)] items-center gap-12 [@media(max-width:960px)]:grid-cols-[1fr] [@media(max-width:960px)]:gap-8">
               <div className="flex min-w-0 flex-col gap-8" data-reveal="">
-                <h3 className={SUB_HEADING_CLS}>Thanh toán quen thuộc với khách Việt</h3>
+                <h3 className={SUB_HEADING_CLS}>Thanh toán thuận tiện cho khách hàng Việt</h3>
 
                 <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] items-stretch gap-6 [border-top:1px_solid_var(--home-border)] pt-5">
                   <div className="flex flex-col justify-between gap-3">
                     <span className="inline-flex items-start gap-2 text-[length:var(--home-fs-caption)] font-semibold uppercase leading-[1.35] tracking-[0.04em] text-[var(--home-accent)] [&>svg]:mt-px [&>svg]:flex-none">
                       <IconTruck size={14} />
-                      <span>THU TIỀN KHI GIAO</span>
+                      <span>THU HỘ KHI GIAO HÀNG</span>
                     </span>
                     <span className="text-[length:var(--home-fs-h2)] font-light leading-[1.05] tracking-[-0.025em] text-[var(--home-ink)]">
                       COD
@@ -1186,8 +1188,8 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 </div>
 
                 <p className="max-w-[44ch] [border-left:2px_solid_var(--home-accent)] pl-5 text-[length:var(--home-fs-lead)] leading-[1.5] text-[var(--home-ink-2)]">
-                  Khách chọn thanh toán khi nhận hàng hoặc quét mã VietQR. Đơn chuyển khoản tự xác
-                  nhận khi tiền về, bạn không phải đối soát tay.
+                  Khách hàng thanh toán khi nhận hàng (COD) hoặc chuyển khoản quét mã VietQR. Hệ
+                  thống tự động xác nhận giao dịch khi tiền về, giảm thao tác đối soát thủ công.
                 </p>
               </div>
 
@@ -1318,13 +1320,13 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 data-reveal=""
               >
                 <h2 id="platform-globe-heading" className={SUB_HEADING_CLS}>
-                  Vững khi đông khách.
+                  Ổn định khi lưu lượng cao.
                   <br />
-                  Chính xác từng đơn.
+                  Chính xác từng đơn hàng.
                 </h2>
                 <p className="max-w-[44ch] text-[length:var(--home-fs-lead)] font-normal leading-[1.5] text-[var(--home-ink-2)]">
-                  Flash sale và voucher trừ suất ngay khi khách đặt, tồn kho giữ theo từng SKU, nên
-                  không bán quá số lượng kể cả khi nhiều người mua cùng lúc.
+                  Flash Sale và mã giảm giá trừ suất tức thời khi đặt đơn, tồn kho được giữ chính
+                  xác theo từng SKU, ngăn ngừa bán vượt tồn ngay cả trong khung giờ cao điểm.
                 </p>
               </div>
             </div>
@@ -1376,14 +1378,14 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
         </section>
       </div>
 
-      {/* S12. Lên sóng trong ba bước (48px rounded top overlapping S11) */}
+      {/* S12. Khởi tạo website trong ba bước (48px rounded top overlapping S11) */}
       <section
         className="relative z-[5] mt-[calc(var(--home-radius-band)*-1)] rounded-t-[var(--home-radius-band)] py-[var(--home-space-section)] [background:linear-gradient(180deg,rgba(2,8,8,0.5)_0%,transparent_20%,transparent_88%,rgba(2,8,8,0.72)_100%),radial-gradient(ellipse_56%_52%_at_88%_85%,rgba(102,204,215,0.2),transparent_64%),radial-gradient(ellipse_40%_42%_at_72%_46%,rgba(255,255,255,0.06),transparent_60%),var(--home-steps-bg)] [@media(max-width:960px)]:mt-[calc(var(--home-radius-band-sm)*-1)] [@media(max-width:960px)]:rounded-t-[var(--home-radius-band-sm)]"
         aria-labelledby="platform-steps-heading"
       >
         <div className={CONTAINER_CLS}>
           <h2 id="platform-steps-heading" className={CENTER_HEADING_CLS} data-reveal="">
-            Lên sóng trong ba bước
+            Khởi tạo website trong ba bước
           </h2>
 
           <div className="grid grid-cols-[minmax(0,0.96fr)_minmax(0,1.04fr)] items-center gap-[clamp(32px,5vw,72px)] [@media(max-width:960px)]:grid-cols-[1fr] [@media(max-width:960px)]:gap-8">

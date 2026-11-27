@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Cửa hàng",
   description:
-    "Danh bạ các cửa hàng độc lập đã xuất bản trên NexusMart. Chọn thương hiệu để truy cập thẳng địa chỉ riêng.",
+    "Danh sách các cửa hàng độc lập đã xuất bản trên NexusMart. Chọn thương hiệu để truy cập trực tiếp website cửa hàng.",
 };
 
 interface StoresDirectoryPageProps {
@@ -59,15 +59,15 @@ export default async function StoresDirectoryPage({ searchParams }: StoresDirect
                 Cửa hàng trên NexusMart
               </h1>
               <p className={`${PLATFORM_LEAD} max-w-[56ch]`}>
-                Chọn thương hiệu để mở thẳng địa chỉ riêng với giao diện, giỏ hàng và thanh toán
-                tách bạch.
+                Chọn thương hiệu để truy cập trực tiếp website cửa hàng với giao diện, giỏ hàng và
+                thanh toán tách bạch.
               </p>
             </div>
 
             {directory.ok && directory.total > 0 && (
               <div className="flex flex-col items-start gap-1 sm:items-end">
                 <p className="text-[length:var(--home-fs-small)] font-[450] whitespace-nowrap text-[var(--home-ink-2)] tabular-nums">
-                  {directory.total} gian hàng đang mở
+                  {directory.total} cửa hàng đang mở
                 </p>
                 {directory.totalPages > 1 && (
                   <p className="text-[length:var(--home-fs-caption)] whitespace-nowrap text-[var(--home-ink-3)] tabular-nums">
@@ -117,7 +117,7 @@ export default async function StoresDirectoryPage({ searchParams }: StoresDirect
 
               <div className="flex flex-wrap items-center gap-3.5 [@media(max-width:640px)]:w-full [@media(max-width:640px)]:flex-col [@media(max-width:640px)]:items-stretch">
                 <Link href="/register?role=seller" className={PLATFORM_BTN_PRIMARY}>
-                  Mở gian hàng
+                  Mở cửa hàng
                 </Link>
                 <Link href="/about" className={PLATFORM_BTN_OUTLINE}>
                   Về NexusMart
