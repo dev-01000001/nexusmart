@@ -911,6 +911,130 @@ message ApplySiteTemplateResponse {
   SiteTemplate template = 2;
 }
 
+enum SitePageStatus {
+  SITE_PAGE_STATUS_UNSPECIFIED = 0;
+  SITE_PAGE_STATUS_DRAFT = 1;
+  SITE_PAGE_STATUS_PUBLISHED = 2;
+  SITE_PAGE_STATUS_HIDDEN = 3;
+}
+
+message SitePage {
+  string id = 1;
+  string site_id = 2;
+  string shop_id = 3;
+  string slug = 4;
+  bool is_system = 5;
+  SitePageStatus status = 6;
+  // Public RPCs return published_* fields; seller RPCs return current draft_* fields.
+  string title = 7;
+  string meta_title = 8;
+  string meta_description = 9;
+  string og_image_url = 10;
+  string blocks_json = 11;
+  // Seller view: true when status == PUBLISHED and draft_* differs from published_*.
+  bool has_unpublished_changes = 12;
+  google.protobuf.Timestamp published_at = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+message ListSitePagesRequest {
+  // Overridden by verified JWT claims.ShopID for sellers; staff with sites.read may specify shop_id.
+  string shop_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+message ListSitePagesResponse {
+  repeated SitePage pages = 1;
+  int64 total = 2;
+}
+
+message GetSitePageRequest {
+  string shop_id = 1;
+  string page_id = 2;
+  string slug = 3;
+}
+
+message GetSitePageResponse {
+  SitePage page = 1;
+}
+
+message CreateSitePageRequest {
+  string shop_id = 1;
+  string slug = 2;
+  string title = 3;
+  string meta_title = 4;
+  string meta_description = 5;
+  string og_image_url = 6;
+  string blocks_json = 7;
+}
+
+message CreateSitePageResponse {
+  SitePage page = 1;
+}
+
+message UpdateSitePageDraftRequest {
+  string shop_id = 1;
+  string page_id = 2;
+  // Immutable when is_system = true.
+  string slug = 3;
+  string title = 4;
+  string meta_title = 5;
+  string meta_description = 6;
+  string og_image_url = 7;
+  string blocks_json = 8;
+}
+
+message UpdateSitePageDraftResponse {
+  SitePage page = 1;
+}
+
+message PublishSitePageRequest {
+  string shop_id = 1;
+  string page_id = 2;
+}
+
+message PublishSitePageResponse {
+  SitePage page = 1;
+}
+
+message UnpublishSitePageRequest {
+  string shop_id = 1;
+  string page_id = 2;
+}
+
+message UnpublishSitePageResponse {
+  SitePage page = 1;
+}
+
+message DeleteSitePageRequest {
+  string shop_id = 1;
+  string page_id = 2;
+}
+
+message DeleteSitePageResponse {
+  bool ok = 1;
+}
+
+message GetPublicSitePageByHostRequest {
+  string host = 1;
+  string slug = 2;
+}
+
+message GetPublicSitePageByHostResponse {
+  SitePage page = 1;
+}
+
+message ListPublicSitePagesByHostRequest {
+  string host = 1;
+}
+
+message ListPublicSitePagesByHostResponse {
+  // Compact list (blocks_json = "") of PUBLISHED pages for sitemap/navigation.
+  repeated SitePage pages = 1;
+}
+
 service UserService {
   rpc Register(RegisterRequest) returns (RegisterResponse);
   rpc VerifyOTP(VerifyOTPRequest) returns (VerifyOTPResponse);
@@ -971,4 +1095,13 @@ service UserService {
   rpc ListSiteTemplates(ListSiteTemplatesRequest) returns (ListSiteTemplatesResponse);
   rpc GetSiteTemplate(GetSiteTemplateRequest) returns (GetSiteTemplateResponse);
   rpc ApplySiteTemplate(ApplySiteTemplateRequest) returns (ApplySiteTemplateResponse);
+  rpc ListSitePages(ListSitePagesRequest) returns (ListSitePagesResponse);
+  rpc GetSitePage(GetSitePageRequest) returns (GetSitePageResponse);
+  rpc CreateSitePage(CreateSitePageRequest) returns (CreateSitePageResponse);
+  rpc UpdateSitePageDraft(UpdateSitePageDraftRequest) returns (UpdateSitePageDraftResponse);
+  rpc PublishSitePage(PublishSitePageRequest) returns (PublishSitePageResponse);
+  rpc UnpublishSitePage(UnpublishSitePageRequest) returns (UnpublishSitePageResponse);
+  rpc DeleteSitePage(DeleteSitePageRequest) returns (DeleteSitePageResponse);
+  rpc GetPublicSitePageByHost(GetPublicSitePageByHostRequest) returns (GetPublicSitePageByHostResponse);
+  rpc ListPublicSitePagesByHost(ListPublicSitePagesByHostRequest) returns (ListPublicSitePagesByHostResponse);
 }

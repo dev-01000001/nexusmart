@@ -46,6 +46,9 @@ const (
 	OrderService_UpdateOrderAddress_FullMethodName      = "/nexusmart.order.v1.OrderService/UpdateOrderAddress"
 	OrderService_BatchShipOrders_FullMethodName         = "/nexusmart.order.v1.OrderService/BatchShipOrders"
 	OrderService_GetPickingList_FullMethodName          = "/nexusmart.order.v1.OrderService/GetPickingList"
+	OrderService_ListShopCustomers_FullMethodName       = "/nexusmart.order.v1.OrderService/ListShopCustomers"
+	OrderService_GetShopCustomer_FullMethodName         = "/nexusmart.order.v1.OrderService/GetShopCustomer"
+	OrderService_UpdateShopCustomerCRM_FullMethodName   = "/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM"
 )
 
 // OrderServiceClient is the client API for OrderService service.
@@ -79,6 +82,9 @@ type OrderServiceClient interface {
 	UpdateOrderAddress(ctx context.Context, in *UpdateOrderAddressRequest, opts ...grpc.CallOption) (*UpdateOrderAddressResponse, error)
 	BatchShipOrders(ctx context.Context, in *BatchShipOrdersRequest, opts ...grpc.CallOption) (*BatchShipOrdersResponse, error)
 	GetPickingList(ctx context.Context, in *GetPickingListRequest, opts ...grpc.CallOption) (*GetPickingListResponse, error)
+	ListShopCustomers(ctx context.Context, in *ListShopCustomersRequest, opts ...grpc.CallOption) (*ListShopCustomersResponse, error)
+	GetShopCustomer(ctx context.Context, in *GetShopCustomerRequest, opts ...grpc.CallOption) (*GetShopCustomerResponse, error)
+	UpdateShopCustomerCRM(ctx context.Context, in *UpdateShopCustomerCRMRequest, opts ...grpc.CallOption) (*UpdateShopCustomerCRMResponse, error)
 }
 
 type orderServiceClient struct {
@@ -359,6 +365,36 @@ func (c *orderServiceClient) GetPickingList(ctx context.Context, in *GetPickingL
 	return out, nil
 }
 
+func (c *orderServiceClient) ListShopCustomers(ctx context.Context, in *ListShopCustomersRequest, opts ...grpc.CallOption) (*ListShopCustomersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListShopCustomersResponse)
+	err := c.cc.Invoke(ctx, OrderService_ListShopCustomers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *orderServiceClient) GetShopCustomer(ctx context.Context, in *GetShopCustomerRequest, opts ...grpc.CallOption) (*GetShopCustomerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetShopCustomerResponse)
+	err := c.cc.Invoke(ctx, OrderService_GetShopCustomer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *orderServiceClient) UpdateShopCustomerCRM(ctx context.Context, in *UpdateShopCustomerCRMRequest, opts ...grpc.CallOption) (*UpdateShopCustomerCRMResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateShopCustomerCRMResponse)
+	err := c.cc.Invoke(ctx, OrderService_UpdateShopCustomerCRM_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OrderServiceServer is the server API for OrderService service.
 // All implementations must embed UnimplementedOrderServiceServer
 // for forward compatibility.
@@ -390,6 +426,9 @@ type OrderServiceServer interface {
 	UpdateOrderAddress(context.Context, *UpdateOrderAddressRequest) (*UpdateOrderAddressResponse, error)
 	BatchShipOrders(context.Context, *BatchShipOrdersRequest) (*BatchShipOrdersResponse, error)
 	GetPickingList(context.Context, *GetPickingListRequest) (*GetPickingListResponse, error)
+	ListShopCustomers(context.Context, *ListShopCustomersRequest) (*ListShopCustomersResponse, error)
+	GetShopCustomer(context.Context, *GetShopCustomerRequest) (*GetShopCustomerResponse, error)
+	UpdateShopCustomerCRM(context.Context, *UpdateShopCustomerCRMRequest) (*UpdateShopCustomerCRMResponse, error)
 	mustEmbedUnimplementedOrderServiceServer()
 }
 
@@ -480,6 +519,15 @@ func (UnimplementedOrderServiceServer) BatchShipOrders(context.Context, *BatchSh
 }
 func (UnimplementedOrderServiceServer) GetPickingList(context.Context, *GetPickingListRequest) (*GetPickingListResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetPickingList not implemented")
+}
+func (UnimplementedOrderServiceServer) ListShopCustomers(context.Context, *ListShopCustomersRequest) (*ListShopCustomersResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListShopCustomers not implemented")
+}
+func (UnimplementedOrderServiceServer) GetShopCustomer(context.Context, *GetShopCustomerRequest) (*GetShopCustomerResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetShopCustomer not implemented")
+}
+func (UnimplementedOrderServiceServer) UpdateShopCustomerCRM(context.Context, *UpdateShopCustomerCRMRequest) (*UpdateShopCustomerCRMResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateShopCustomerCRM not implemented")
 }
 func (UnimplementedOrderServiceServer) mustEmbedUnimplementedOrderServiceServer() {}
 func (UnimplementedOrderServiceServer) testEmbeddedByValue()                      {}
@@ -988,6 +1036,60 @@ func _OrderService_GetPickingList_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OrderService_ListShopCustomers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListShopCustomersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrderServiceServer).ListShopCustomers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OrderService_ListShopCustomers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrderServiceServer).ListShopCustomers(ctx, req.(*ListShopCustomersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OrderService_GetShopCustomer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetShopCustomerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrderServiceServer).GetShopCustomer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OrderService_GetShopCustomer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrderServiceServer).GetShopCustomer(ctx, req.(*GetShopCustomerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OrderService_UpdateShopCustomerCRM_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateShopCustomerCRMRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrderServiceServer).UpdateShopCustomerCRM(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OrderService_UpdateShopCustomerCRM_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrderServiceServer).UpdateShopCustomerCRM(ctx, req.(*UpdateShopCustomerCRMRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OrderService_ServiceDesc is the grpc.ServiceDesc for OrderService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1102,6 +1204,18 @@ var OrderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPickingList",
 			Handler:    _OrderService_GetPickingList_Handler,
+		},
+		{
+			MethodName: "ListShopCustomers",
+			Handler:    _OrderService_ListShopCustomers_Handler,
+		},
+		{
+			MethodName: "GetShopCustomer",
+			Handler:    _OrderService_GetShopCustomer_Handler,
+		},
+		{
+			MethodName: "UpdateShopCustomerCRM",
+			Handler:    _OrderService_UpdateShopCustomerCRM_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

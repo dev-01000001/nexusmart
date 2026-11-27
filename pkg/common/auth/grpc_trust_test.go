@@ -185,6 +185,13 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/CheckCustomDomain",
 		"/nexusmart.user.v1.UserService/RemoveCustomDomain",
 		"/nexusmart.user.v1.UserService/ListSiteDomains",
+		"/nexusmart.user.v1.UserService/ListSitePages",
+		"/nexusmart.user.v1.UserService/GetSitePage",
+		"/nexusmart.user.v1.UserService/CreateSitePage",
+		"/nexusmart.user.v1.UserService/UpdateSitePageDraft",
+		"/nexusmart.user.v1.UserService/PublishSitePage",
+		"/nexusmart.user.v1.UserService/UnpublishSitePage",
+		"/nexusmart.user.v1.UserService/DeleteSitePage",
 		// ProductService
 		"/nexusmart.product.v1.ProductService/CreateCategory",
 		"/nexusmart.product.v1.ProductService/UpdateCategory",
@@ -210,6 +217,10 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.product.v1.ProductService/GetProductImportJob",
 		"/nexusmart.product.v1.ProductService/ListProductImportRows",
 		"/nexusmart.product.v1.ProductService/ConfirmProductImportJob",
+		"/nexusmart.product.v1.ProductService/CreateCollection",
+		"/nexusmart.product.v1.ProductService/UpdateCollection",
+		"/nexusmart.product.v1.ProductService/DeleteCollection",
+		"/nexusmart.product.v1.ProductService/SetCollectionProducts",
 		// CartService
 		"/nexusmart.cart.v1.CartService/GetCart",
 		"/nexusmart.cart.v1.CartService/AddItem",
@@ -260,6 +271,9 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.order.v1.OrderService/UpdateOrderAddress",
 		"/nexusmart.order.v1.OrderService/BatchShipOrders",
 		"/nexusmart.order.v1.OrderService/GetPickingList",
+		"/nexusmart.order.v1.OrderService/ListShopCustomers",
+		"/nexusmart.order.v1.OrderService/GetShopCustomer",
+		"/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM",
 		// ShippingService
 		"/nexusmart.shipping.v1.ShippingService/RequestRedelivery",
 		"/nexusmart.shipping.v1.ShippingService/UpdateShopShippingSettings",
@@ -307,6 +321,8 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/ListPublishedSites",
 		"/nexusmart.user.v1.UserService/ListSiteTemplates",
 		"/nexusmart.user.v1.UserService/GetSiteTemplate",
+		"/nexusmart.user.v1.UserService/GetPublicSitePageByHost",
+		"/nexusmart.user.v1.UserService/ListPublicSitePagesByHost",
 		"/nexusmart.order.v1.OrderService/LookupOrder",
 		"/nexusmart.shipping.v1.ShippingService/ListProvinces",
 		"/nexusmart.shipping.v1.ShippingService/ListWards",
@@ -320,6 +336,8 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.product.v1.ProductService/ListProducts",
 		"/nexusmart.product.v1.ProductService/GetSKUsBatch",
 		"/nexusmart.product.v1.ProductService/ListProductReviews",
+		"/nexusmart.product.v1.ProductService/GetCollection",
+		"/nexusmart.product.v1.ProductService/ListCollections",
 		"/nexusmart.search.v1.SearchService/SearchProducts",
 		"/nexusmart.search.v1.SearchService/Suggest",
 		"/nexusmart.search.v1.SearchService/SimilarProducts",
@@ -442,6 +460,22 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		{"/nexusmart.chat.v1.ChatService/UpsertAutoReplyConfig", sellerTok, "seller-1"},
 		{"/nexusmart.assistant.v1.AssistantService/Handoff", buyerTok, "buyer-1"},
 		{"/nexusmart.assistant.v1.AssistantService/SellerReport", sellerTok, "seller-1"},
+		{"/nexusmart.order.v1.OrderService/ListShopCustomers", sellerTok, "seller-1"},
+		{"/nexusmart.order.v1.OrderService/GetShopCustomer", sellerTok, "seller-1"},
+		{"/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM", sellerTok, "seller-1"},
+		{"/nexusmart.product.v1.ProductService/CreateCollection", sellerTok, "seller-1"},
+		{"/nexusmart.product.v1.ProductService/UpdateCollection", sellerTok, "seller-1"},
+		{"/nexusmart.product.v1.ProductService/DeleteCollection", sellerTok, "seller-1"},
+		{"/nexusmart.product.v1.ProductService/SetCollectionProducts", sellerTok, "seller-1"},
+		{"/nexusmart.product.v1.ProductService/GetCollection", sellerTok, "seller-1"},
+		{"/nexusmart.product.v1.ProductService/ListCollections", sellerTok, "seller-1"},
+		{"/nexusmart.user.v1.UserService/ListSitePages", sellerTok, "seller-1"},
+		{"/nexusmart.user.v1.UserService/GetSitePage", sellerTok, "seller-1"},
+		{"/nexusmart.user.v1.UserService/CreateSitePage", sellerTok, "seller-1"},
+		{"/nexusmart.user.v1.UserService/UpdateSitePageDraft", sellerTok, "seller-1"},
+		{"/nexusmart.user.v1.UserService/PublishSitePage", sellerTok, "seller-1"},
+		{"/nexusmart.user.v1.UserService/UnpublishSitePage", sellerTok, "seller-1"},
+		{"/nexusmart.user.v1.UserService/DeleteSitePage", sellerTok, "seller-1"},
 	} {
 		claims, err := callInterceptor(t, users, svc, tc.method, MDAuthorization, "Bearer "+tc.tok)
 		if err != nil || claims == nil || claims.UserID() != tc.wantID {
@@ -747,13 +781,17 @@ func TestGRPCInterceptorInternalRPCMatrix(t *testing.T) {
 		}
 	}
 
-	// Public site lookup RPCs must stay anonymous-accessible (no JWT required).
+	// Public site & collection lookup RPCs must stay anonymous-accessible (no JWT required).
 	for _, pubMethod := range []string{
 		"/nexusmart.user.v1.UserService/GetSiteByHost",
 		"/nexusmart.user.v1.UserService/GetSiteByShop",
 		"/nexusmart.user.v1.UserService/ListPublishedSites",
 		"/nexusmart.user.v1.UserService/ListSiteTemplates",
 		"/nexusmart.user.v1.UserService/GetSiteTemplate",
+		"/nexusmart.user.v1.UserService/GetPublicSitePageByHost",
+		"/nexusmart.user.v1.UserService/ListPublicSitePagesByHost",
+		"/nexusmart.product.v1.ProductService/GetCollection",
+		"/nexusmart.product.v1.ProductService/ListCollections",
 	} {
 		claims, err := callInterceptor(t, users, svc, pubMethod)
 		if err != nil || claims != nil {

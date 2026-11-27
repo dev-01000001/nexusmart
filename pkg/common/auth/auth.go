@@ -36,7 +36,7 @@ const (
 // false = needs the forwarded end-user JWT (service tokens are rejected with PermissionDenied).
 // Every other RPC (publicRPCs or unlisted) rejects service tokens with PermissionDenied.
 var internalRPCs = map[string]bool{
-	// UserService (public: Register, VerifyOTP, ResendOTP, ForgotPassword, ResetPassword, Login, RefreshToken, GetShop, ListPublicShops, GetSiteByHost, GetSiteByShop, ListPublishedSites, ListSiteTemplates, GetSiteTemplate)
+	// UserService (public: Register, VerifyOTP, ResendOTP, ForgotPassword, ResetPassword, Login, RefreshToken, GetShop, ListPublicShops, GetSiteByHost, GetSiteByShop, ListPublishedSites, ListSiteTemplates, GetSiteTemplate, GetPublicSitePageByHost, ListPublicSitePagesByHost)
 	"/nexusmart.user.v1.UserService/GetAddress":                  true,
 	"/nexusmart.user.v1.UserService/GetProfile":                  true,
 	"/nexusmart.user.v1.UserService/RecordCODRejection":          true,
@@ -82,7 +82,14 @@ var internalRPCs = map[string]bool{
 	"/nexusmart.user.v1.UserService/CheckCustomDomain":           false,
 	"/nexusmart.user.v1.UserService/RemoveCustomDomain":          false,
 	"/nexusmart.user.v1.UserService/ListSiteDomains":             false,
-	// ProductService (public: ListCategories, GetProduct, ListProducts, GetSKUsBatch, ListProductReviews)
+	"/nexusmart.user.v1.UserService/ListSitePages":               false,
+	"/nexusmart.user.v1.UserService/GetSitePage":                 false,
+	"/nexusmart.user.v1.UserService/CreateSitePage":              false,
+	"/nexusmart.user.v1.UserService/UpdateSitePageDraft":         false,
+	"/nexusmart.user.v1.UserService/PublishSitePage":             false,
+	"/nexusmart.user.v1.UserService/UnpublishSitePage":           false,
+	"/nexusmart.user.v1.UserService/DeleteSitePage":              false,
+	// ProductService (public: ListCategories, GetProduct, ListProducts, GetSKUsBatch, ListProductReviews, GetCollection, ListCollections)
 	"/nexusmart.product.v1.ProductService/ReleaseStock":                   true,
 	"/nexusmart.product.v1.ProductService/ConfirmStock":                   true,
 	"/nexusmart.product.v1.ProductService/RestockOrderItems":              true,
@@ -112,6 +119,10 @@ var internalRPCs = map[string]bool{
 	"/nexusmart.product.v1.ProductService/GetProductImportJob":            false,
 	"/nexusmart.product.v1.ProductService/ListProductImportRows":          false,
 	"/nexusmart.product.v1.ProductService/ConfirmProductImportJob":        false,
+	"/nexusmart.product.v1.ProductService/CreateCollection":               false,
+	"/nexusmart.product.v1.ProductService/UpdateCollection":               false,
+	"/nexusmart.product.v1.ProductService/DeleteCollection":               false,
+	"/nexusmart.product.v1.ProductService/SetCollectionProducts":          false,
 	// CartService (all RPCs require forwarded end-user JWT)
 	"/nexusmart.cart.v1.CartService/GetCart":       false,
 	"/nexusmart.cart.v1.CartService/AddItem":       false,
@@ -167,6 +178,9 @@ var internalRPCs = map[string]bool{
 	"/nexusmart.order.v1.OrderService/UpdateOrderAddress":      false,
 	"/nexusmart.order.v1.OrderService/BatchShipOrders":         false,
 	"/nexusmart.order.v1.OrderService/GetPickingList":          false,
+	"/nexusmart.order.v1.OrderService/ListShopCustomers":       false,
+	"/nexusmart.order.v1.OrderService/GetShopCustomer":         false,
+	"/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM":   false,
 	// ShippingService (public: ListProvinces, ListWards, MapLegacyAddress, CalculateFee)
 	"/nexusmart.shipping.v1.ShippingService/GetShipment":                true,
 	"/nexusmart.shipping.v1.ShippingService/CancelShipment":             true,
@@ -227,11 +241,15 @@ var publicRPCs = map[string]bool{
 	"/nexusmart.user.v1.UserService/ListPublishedSites":                true,
 	"/nexusmart.user.v1.UserService/ListSiteTemplates":                 true,
 	"/nexusmart.user.v1.UserService/GetSiteTemplate":                   true,
+	"/nexusmart.user.v1.UserService/GetPublicSitePageByHost":           true,
+	"/nexusmart.user.v1.UserService/ListPublicSitePagesByHost":         true,
 	"/nexusmart.product.v1.ProductService/ListCategories":              true,
 	"/nexusmart.product.v1.ProductService/GetProduct":                  true,
 	"/nexusmart.product.v1.ProductService/ListProducts":                true,
 	"/nexusmart.product.v1.ProductService/GetSKUsBatch":                true,
 	"/nexusmart.product.v1.ProductService/ListProductReviews":          true,
+	"/nexusmart.product.v1.ProductService/GetCollection":               true,
+	"/nexusmart.product.v1.ProductService/ListCollections":             true,
 	"/nexusmart.promotion.v1.PromotionService/ListAvailableVouchers":   true,
 	"/nexusmart.promotion.v1.PromotionService/ListActiveFlashSales":    true,
 	"/nexusmart.promotion.v1.PromotionService/ListActiveShopDiscounts": true,

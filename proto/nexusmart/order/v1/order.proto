@@ -698,6 +698,88 @@ message GetPickingListResponse {
   int32 total_units = 3;
 }
 
+message ShopCustomer {
+  string shop_id = 1;
+  string buyer_id = 2;
+  string display_name = 3;
+  string phone_masked = 4;
+  int32 orders_count = 5;
+  int32 completed_orders_count = 6;
+  int32 cancelled_orders_count = 7;
+  int32 returned_orders_count = 8;
+  int64 total_spent_vnd = 9;
+  string last_order_id = 10;
+  string last_order_code = 11;
+  OrderStatus last_order_status = 12;
+  google.protobuf.Timestamp last_order_at = 13;
+  google.protobuf.Timestamp first_order_at = 14;
+  // recipient_phone inside is always masked via logger.MaskPhone.
+  OrderAddressSnapshot last_shipping_address = 15;
+  string note = 16;
+  repeated string tags = 17;
+  google.protobuf.Timestamp note_updated_at = 18;
+}
+
+message ListShopCustomersRequest {
+  // Overridden by verified JWT claims.ShopID for sellers; staff with orders.read may specify shop_id.
+  string shop_id = 1;
+  // Matches display_name (ILIKE) or exact last 4 phone digits (never full raw phone).
+  string keyword = 2;
+  string tag = 3;
+  int64 min_spent_vnd = 4;
+  int32 min_orders = 5;
+  // "last_order_desc" (default), "total_spent_desc", "orders_count_desc", or "first_order_desc".
+  string sort_by = 6;
+  int32 page = 7;
+  int32 page_size = 8;
+}
+
+message ListShopCustomersResponse {
+  repeated ShopCustomer customers = 1;
+  int64 total = 2;
+  // Up to 50 distinct tags used by the shop.
+  repeated string available_tags = 3;
+}
+
+message GetShopCustomerRequest {
+  string shop_id = 1;
+  string buyer_id = 2;
+  // Defaults to 1.
+  int32 orders_page = 3;
+  // Defaults to 10, max 50.
+  int32 orders_page_size = 4;
+}
+
+// PII-free order summary for customer profiles (omits shipping address and recipient phone).
+message ShopCustomerOrderSummary {
+  string order_id = 1;
+  string order_code = 2;
+  OrderStatus status = 3;
+  int64 total_payable_vnd = 4;
+  int64 refunded_vnd = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message GetShopCustomerResponse {
+  ShopCustomer customer = 1;
+  // Orders belonging to (shop_id, buyer_id), newest first.
+  repeated ShopCustomerOrderSummary recent_orders = 2;
+  int64 orders_total = 3;
+}
+
+message UpdateShopCustomerCRMRequest {
+  string shop_id = 1;
+  string buyer_id = 2;
+  string note = 3;
+  bool has_note = 4;
+  repeated string tags = 5;
+  bool has_tags = 6;
+}
+
+message UpdateShopCustomerCRMResponse {
+  ShopCustomer customer = 1;
+}
+
 service OrderService {
   rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
   rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
@@ -726,4 +808,7 @@ service OrderService {
   rpc UpdateOrderAddress(UpdateOrderAddressRequest) returns (UpdateOrderAddressResponse);
   rpc BatchShipOrders(BatchShipOrdersRequest) returns (BatchShipOrdersResponse);
   rpc GetPickingList(GetPickingListRequest) returns (GetPickingListResponse);
+  rpc ListShopCustomers(ListShopCustomersRequest) returns (ListShopCustomersResponse);
+  rpc GetShopCustomer(GetShopCustomerRequest) returns (GetShopCustomerResponse);
+  rpc UpdateShopCustomerCRM(UpdateShopCustomerCRMRequest) returns (UpdateShopCustomerCRMResponse);
 }

@@ -78,6 +78,15 @@ const (
 	UserService_ListSiteTemplates_FullMethodName           = "/nexusmart.user.v1.UserService/ListSiteTemplates"
 	UserService_GetSiteTemplate_FullMethodName             = "/nexusmart.user.v1.UserService/GetSiteTemplate"
 	UserService_ApplySiteTemplate_FullMethodName           = "/nexusmart.user.v1.UserService/ApplySiteTemplate"
+	UserService_ListSitePages_FullMethodName               = "/nexusmart.user.v1.UserService/ListSitePages"
+	UserService_GetSitePage_FullMethodName                 = "/nexusmart.user.v1.UserService/GetSitePage"
+	UserService_CreateSitePage_FullMethodName              = "/nexusmart.user.v1.UserService/CreateSitePage"
+	UserService_UpdateSitePageDraft_FullMethodName         = "/nexusmart.user.v1.UserService/UpdateSitePageDraft"
+	UserService_PublishSitePage_FullMethodName             = "/nexusmart.user.v1.UserService/PublishSitePage"
+	UserService_UnpublishSitePage_FullMethodName           = "/nexusmart.user.v1.UserService/UnpublishSitePage"
+	UserService_DeleteSitePage_FullMethodName              = "/nexusmart.user.v1.UserService/DeleteSitePage"
+	UserService_GetPublicSitePageByHost_FullMethodName     = "/nexusmart.user.v1.UserService/GetPublicSitePageByHost"
+	UserService_ListPublicSitePagesByHost_FullMethodName   = "/nexusmart.user.v1.UserService/ListPublicSitePagesByHost"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -143,6 +152,15 @@ type UserServiceClient interface {
 	ListSiteTemplates(ctx context.Context, in *ListSiteTemplatesRequest, opts ...grpc.CallOption) (*ListSiteTemplatesResponse, error)
 	GetSiteTemplate(ctx context.Context, in *GetSiteTemplateRequest, opts ...grpc.CallOption) (*GetSiteTemplateResponse, error)
 	ApplySiteTemplate(ctx context.Context, in *ApplySiteTemplateRequest, opts ...grpc.CallOption) (*ApplySiteTemplateResponse, error)
+	ListSitePages(ctx context.Context, in *ListSitePagesRequest, opts ...grpc.CallOption) (*ListSitePagesResponse, error)
+	GetSitePage(ctx context.Context, in *GetSitePageRequest, opts ...grpc.CallOption) (*GetSitePageResponse, error)
+	CreateSitePage(ctx context.Context, in *CreateSitePageRequest, opts ...grpc.CallOption) (*CreateSitePageResponse, error)
+	UpdateSitePageDraft(ctx context.Context, in *UpdateSitePageDraftRequest, opts ...grpc.CallOption) (*UpdateSitePageDraftResponse, error)
+	PublishSitePage(ctx context.Context, in *PublishSitePageRequest, opts ...grpc.CallOption) (*PublishSitePageResponse, error)
+	UnpublishSitePage(ctx context.Context, in *UnpublishSitePageRequest, opts ...grpc.CallOption) (*UnpublishSitePageResponse, error)
+	DeleteSitePage(ctx context.Context, in *DeleteSitePageRequest, opts ...grpc.CallOption) (*DeleteSitePageResponse, error)
+	GetPublicSitePageByHost(ctx context.Context, in *GetPublicSitePageByHostRequest, opts ...grpc.CallOption) (*GetPublicSitePageByHostResponse, error)
+	ListPublicSitePagesByHost(ctx context.Context, in *ListPublicSitePagesByHostRequest, opts ...grpc.CallOption) (*ListPublicSitePagesByHostResponse, error)
 }
 
 type userServiceClient struct {
@@ -743,6 +761,96 @@ func (c *userServiceClient) ApplySiteTemplate(ctx context.Context, in *ApplySite
 	return out, nil
 }
 
+func (c *userServiceClient) ListSitePages(ctx context.Context, in *ListSitePagesRequest, opts ...grpc.CallOption) (*ListSitePagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSitePagesResponse)
+	err := c.cc.Invoke(ctx, UserService_ListSitePages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) GetSitePage(ctx context.Context, in *GetSitePageRequest, opts ...grpc.CallOption) (*GetSitePageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSitePageResponse)
+	err := c.cc.Invoke(ctx, UserService_GetSitePage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) CreateSitePage(ctx context.Context, in *CreateSitePageRequest, opts ...grpc.CallOption) (*CreateSitePageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateSitePageResponse)
+	err := c.cc.Invoke(ctx, UserService_CreateSitePage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) UpdateSitePageDraft(ctx context.Context, in *UpdateSitePageDraftRequest, opts ...grpc.CallOption) (*UpdateSitePageDraftResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateSitePageDraftResponse)
+	err := c.cc.Invoke(ctx, UserService_UpdateSitePageDraft_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) PublishSitePage(ctx context.Context, in *PublishSitePageRequest, opts ...grpc.CallOption) (*PublishSitePageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublishSitePageResponse)
+	err := c.cc.Invoke(ctx, UserService_PublishSitePage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) UnpublishSitePage(ctx context.Context, in *UnpublishSitePageRequest, opts ...grpc.CallOption) (*UnpublishSitePageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UnpublishSitePageResponse)
+	err := c.cc.Invoke(ctx, UserService_UnpublishSitePage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) DeleteSitePage(ctx context.Context, in *DeleteSitePageRequest, opts ...grpc.CallOption) (*DeleteSitePageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteSitePageResponse)
+	err := c.cc.Invoke(ctx, UserService_DeleteSitePage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) GetPublicSitePageByHost(ctx context.Context, in *GetPublicSitePageByHostRequest, opts ...grpc.CallOption) (*GetPublicSitePageByHostResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPublicSitePageByHostResponse)
+	err := c.cc.Invoke(ctx, UserService_GetPublicSitePageByHost_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) ListPublicSitePagesByHost(ctx context.Context, in *ListPublicSitePagesByHostRequest, opts ...grpc.CallOption) (*ListPublicSitePagesByHostResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPublicSitePagesByHostResponse)
+	err := c.cc.Invoke(ctx, UserService_ListPublicSitePagesByHost_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserServiceServer is the server API for UserService service.
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
@@ -806,6 +914,15 @@ type UserServiceServer interface {
 	ListSiteTemplates(context.Context, *ListSiteTemplatesRequest) (*ListSiteTemplatesResponse, error)
 	GetSiteTemplate(context.Context, *GetSiteTemplateRequest) (*GetSiteTemplateResponse, error)
 	ApplySiteTemplate(context.Context, *ApplySiteTemplateRequest) (*ApplySiteTemplateResponse, error)
+	ListSitePages(context.Context, *ListSitePagesRequest) (*ListSitePagesResponse, error)
+	GetSitePage(context.Context, *GetSitePageRequest) (*GetSitePageResponse, error)
+	CreateSitePage(context.Context, *CreateSitePageRequest) (*CreateSitePageResponse, error)
+	UpdateSitePageDraft(context.Context, *UpdateSitePageDraftRequest) (*UpdateSitePageDraftResponse, error)
+	PublishSitePage(context.Context, *PublishSitePageRequest) (*PublishSitePageResponse, error)
+	UnpublishSitePage(context.Context, *UnpublishSitePageRequest) (*UnpublishSitePageResponse, error)
+	DeleteSitePage(context.Context, *DeleteSitePageRequest) (*DeleteSitePageResponse, error)
+	GetPublicSitePageByHost(context.Context, *GetPublicSitePageByHostRequest) (*GetPublicSitePageByHostResponse, error)
+	ListPublicSitePagesByHost(context.Context, *ListPublicSitePagesByHostRequest) (*ListPublicSitePagesByHostResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
 
@@ -992,6 +1109,33 @@ func (UnimplementedUserServiceServer) GetSiteTemplate(context.Context, *GetSiteT
 }
 func (UnimplementedUserServiceServer) ApplySiteTemplate(context.Context, *ApplySiteTemplateRequest) (*ApplySiteTemplateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ApplySiteTemplate not implemented")
+}
+func (UnimplementedUserServiceServer) ListSitePages(context.Context, *ListSitePagesRequest) (*ListSitePagesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListSitePages not implemented")
+}
+func (UnimplementedUserServiceServer) GetSitePage(context.Context, *GetSitePageRequest) (*GetSitePageResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetSitePage not implemented")
+}
+func (UnimplementedUserServiceServer) CreateSitePage(context.Context, *CreateSitePageRequest) (*CreateSitePageResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CreateSitePage not implemented")
+}
+func (UnimplementedUserServiceServer) UpdateSitePageDraft(context.Context, *UpdateSitePageDraftRequest) (*UpdateSitePageDraftResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateSitePageDraft not implemented")
+}
+func (UnimplementedUserServiceServer) PublishSitePage(context.Context, *PublishSitePageRequest) (*PublishSitePageResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PublishSitePage not implemented")
+}
+func (UnimplementedUserServiceServer) UnpublishSitePage(context.Context, *UnpublishSitePageRequest) (*UnpublishSitePageResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UnpublishSitePage not implemented")
+}
+func (UnimplementedUserServiceServer) DeleteSitePage(context.Context, *DeleteSitePageRequest) (*DeleteSitePageResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DeleteSitePage not implemented")
+}
+func (UnimplementedUserServiceServer) GetPublicSitePageByHost(context.Context, *GetPublicSitePageByHostRequest) (*GetPublicSitePageByHostResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetPublicSitePageByHost not implemented")
+}
+func (UnimplementedUserServiceServer) ListPublicSitePagesByHost(context.Context, *ListPublicSitePagesByHostRequest) (*ListPublicSitePagesByHostResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListPublicSitePagesByHost not implemented")
 }
 func (UnimplementedUserServiceServer) mustEmbedUnimplementedUserServiceServer() {}
 func (UnimplementedUserServiceServer) testEmbeddedByValue()                     {}
@@ -2076,6 +2220,168 @@ func _UserService_ApplySiteTemplate_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_ListSitePages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSitePagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).ListSitePages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_ListSitePages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).ListSitePages(ctx, req.(*ListSitePagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_GetSitePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSitePageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).GetSitePage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_GetSitePage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).GetSitePage(ctx, req.(*GetSitePageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_CreateSitePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateSitePageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).CreateSitePage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_CreateSitePage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).CreateSitePage(ctx, req.(*CreateSitePageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_UpdateSitePageDraft_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateSitePageDraftRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).UpdateSitePageDraft(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_UpdateSitePageDraft_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).UpdateSitePageDraft(ctx, req.(*UpdateSitePageDraftRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_PublishSitePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishSitePageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).PublishSitePage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_PublishSitePage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).PublishSitePage(ctx, req.(*PublishSitePageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_UnpublishSitePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UnpublishSitePageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).UnpublishSitePage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_UnpublishSitePage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).UnpublishSitePage(ctx, req.(*UnpublishSitePageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_DeleteSitePage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteSitePageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).DeleteSitePage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_DeleteSitePage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).DeleteSitePage(ctx, req.(*DeleteSitePageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_GetPublicSitePageByHost_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPublicSitePageByHostRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).GetPublicSitePageByHost(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_GetPublicSitePageByHost_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).GetPublicSitePageByHost(ctx, req.(*GetPublicSitePageByHostRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_ListPublicSitePagesByHost_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPublicSitePagesByHostRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).ListPublicSitePagesByHost(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_ListPublicSitePagesByHost_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).ListPublicSitePagesByHost(ctx, req.(*ListPublicSitePagesByHostRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserService_ServiceDesc is the grpc.ServiceDesc for UserService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2318,6 +2624,42 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ApplySiteTemplate",
 			Handler:    _UserService_ApplySiteTemplate_Handler,
+		},
+		{
+			MethodName: "ListSitePages",
+			Handler:    _UserService_ListSitePages_Handler,
+		},
+		{
+			MethodName: "GetSitePage",
+			Handler:    _UserService_GetSitePage_Handler,
+		},
+		{
+			MethodName: "CreateSitePage",
+			Handler:    _UserService_CreateSitePage_Handler,
+		},
+		{
+			MethodName: "UpdateSitePageDraft",
+			Handler:    _UserService_UpdateSitePageDraft_Handler,
+		},
+		{
+			MethodName: "PublishSitePage",
+			Handler:    _UserService_PublishSitePage_Handler,
+		},
+		{
+			MethodName: "UnpublishSitePage",
+			Handler:    _UserService_UnpublishSitePage_Handler,
+		},
+		{
+			MethodName: "DeleteSitePage",
+			Handler:    _UserService_DeleteSitePage_Handler,
+		},
+		{
+			MethodName: "GetPublicSitePageByHost",
+			Handler:    _UserService_GetPublicSitePageByHost_Handler,
+		},
+		{
+			MethodName: "ListPublicSitePagesByHost",
+			Handler:    _UserService_ListPublicSitePagesByHost_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

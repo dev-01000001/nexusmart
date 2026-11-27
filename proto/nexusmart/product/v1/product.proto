@@ -681,6 +681,145 @@ message ListProductsForIndexResponse {
   bool has_more = 3;
 }
 
+enum CollectionType {
+  COLLECTION_TYPE_UNSPECIFIED = 0;
+  COLLECTION_TYPE_MANUAL = 1;
+  COLLECTION_TYPE_SMART = 2;
+}
+
+enum CollectionRuleMatch {
+  COLLECTION_RULE_MATCH_UNSPECIFIED = 0;
+  COLLECTION_RULE_MATCH_ALL = 1;
+  COLLECTION_RULE_MATCH_ANY = 2;
+}
+
+enum CollectionSortOrder {
+  COLLECTION_SORT_ORDER_UNSPECIFIED = 0;
+  COLLECTION_SORT_ORDER_MANUAL = 1;
+  COLLECTION_SORT_ORDER_NEWEST = 2;
+  COLLECTION_SORT_ORDER_PRICE_ASC = 3;
+  COLLECTION_SORT_ORDER_PRICE_DESC = 4;
+  COLLECTION_SORT_ORDER_RATING_DESC = 5;
+}
+
+message CollectionSmartRules {
+  CollectionRuleMatch match = 1;
+  // Up to 20 category UUIDs; automatically expands descendant categories.
+  repeated string category_ids = 2;
+  // >= 0; 0 means no lower bound.
+  int64 min_price_vnd = 3;
+  // >= 0; 0 means no upper bound.
+  int64 max_price_vnd = 4;
+  // When true, matches only APPROVED products with >= 1 ACTIVE SKU having available stock > 0.
+  bool in_stock_only = 5;
+}
+
+message Collection {
+  string id = 1;
+  string shop_id = 2;
+  string title = 3;
+  string slug = 4;
+  string description = 5;
+  string cover_image_url = 6;
+  CollectionType type = 7;
+  CollectionSmartRules smart_rules = 8;
+  CollectionSortOrder sort_order = 9;
+  bool is_visible = 10;
+  int32 position = 11;
+  int32 product_count = 12;
+  // Populated only for MANUAL collections on seller GetCollection.
+  repeated string manual_product_ids = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+message CreateCollectionRequest {
+  string title = 1;
+  // Optional; empty auto-generates an ASCII slug from title.
+  string slug = 2;
+  string description = 3;
+  string cover_image_url = 4;
+  CollectionType type = 5;
+  CollectionSmartRules smart_rules = 6;
+  CollectionSortOrder sort_order = 7;
+  bool is_visible = 8;
+  int32 position = 9;
+  // Up to 200 product UUIDs (used only for MANUAL collections).
+  repeated string manual_product_ids = 10;
+}
+
+message CreateCollectionResponse {
+  Collection collection = 1;
+}
+
+message UpdateCollectionRequest {
+  string id = 1;
+  string title = 2;
+  string slug = 3;
+  string description = 4;
+  string cover_image_url = 5;
+  CollectionSmartRules smart_rules = 6;
+  bool has_smart_rules = 7;
+  CollectionSortOrder sort_order = 8;
+  bool is_visible = 9;
+  bool has_is_visible = 10;
+  int32 position = 11;
+  bool has_position = 12;
+}
+
+message UpdateCollectionResponse {
+  Collection collection = 1;
+}
+
+message DeleteCollectionRequest {
+  string id = 1;
+}
+
+message DeleteCollectionResponse {
+  bool ok = 1;
+}
+
+message SetCollectionProductsRequest {
+  string collection_id = 1;
+  // 0..200 product UUIDs in exact display order.
+  repeated string product_ids = 2;
+}
+
+message SetCollectionProductsResponse {
+  Collection collection = 1;
+}
+
+message GetCollectionRequest {
+  string id = 1;
+  string shop_id = 2;
+  string slug = 3;
+  bool include_products = 4;
+  int32 page = 5;
+  int32 page_size = 6;
+  // Storefront sort override: "", "manual", "newest", "price_asc", "price_desc", or "rating_desc".
+  string sort_by = 7;
+}
+
+message GetCollectionResponse {
+  Collection collection = 1;
+  repeated Product products = 2;
+  int64 products_total = 3;
+}
+
+message ListCollectionsRequest {
+  string shop_id = 1;
+  string keyword = 2;
+  // Effective only for the owning shop seller or staff with products.read.
+  bool include_hidden = 3;
+  int32 page = 4;
+  int32 page_size = 5;
+}
+
+message ListCollectionsResponse {
+  repeated Collection collections = 1;
+  int64 total = 2;
+}
+
 service ProductService {
   rpc CreateCategory(CreateCategoryRequest) returns (CreateCategoryResponse);
   rpc UpdateCategory(UpdateCategoryRequest) returns (UpdateCategoryResponse);
@@ -716,4 +855,10 @@ service ProductService {
   rpc ListProductImportRows(ListProductImportRowsRequest) returns (ListProductImportRowsResponse);
   rpc ConfirmProductImportJob(ConfirmProductImportJobRequest) returns (ConfirmProductImportJobResponse);
   rpc ListProductsForIndex(ListProductsForIndexRequest) returns (ListProductsForIndexResponse);
+  rpc CreateCollection(CreateCollectionRequest) returns (CreateCollectionResponse);
+  rpc UpdateCollection(UpdateCollectionRequest) returns (UpdateCollectionResponse);
+  rpc DeleteCollection(DeleteCollectionRequest) returns (DeleteCollectionResponse);
+  rpc SetCollectionProducts(SetCollectionProductsRequest) returns (SetCollectionProductsResponse);
+  rpc GetCollection(GetCollectionRequest) returns (GetCollectionResponse);
+  rpc ListCollections(ListCollectionsRequest) returns (ListCollectionsResponse);
 }
