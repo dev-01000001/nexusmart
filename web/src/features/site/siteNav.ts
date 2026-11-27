@@ -2,7 +2,7 @@ export type SiteNavKey = "home" | "products" | "flash" | "vouchers" | "policies"
 
 export const SITE_NAV_ITEMS: ReadonlyArray<{ key: SiteNavKey; label: string; href: string }> = [
   { key: "products", label: "Sản phẩm", href: "/products" },
-  { key: "flash", label: "Flash sale", href: "/flash-sale" },
+  { key: "flash", label: "Flash Sale", href: "/flash-sale" },
   { key: "vouchers", label: "Mã giảm giá", href: "/vouchers" },
   { key: "about", label: "Giới thiệu", href: "/about" },
 ];

@@ -84,7 +84,7 @@ export function SiteSearchModal({
             onClick={close}
             className="py-1 font-medium text-muted-foreground transition-colors hover:text-brand"
           >
-            Flash sale
+            Flash Sale
           </Link>
           <Link
             href="/vouchers"

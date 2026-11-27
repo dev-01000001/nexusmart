@@ -158,7 +158,7 @@ export function SiteSearchCommandDialog({
             onSelect={() => onQuickLink("/flash-sale")}
           >
             <Zap className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>Flash sale</span>
+            <span>Flash Sale</span>
           </CommandItem>
           <CommandItem
             value="ma-giam-gia"

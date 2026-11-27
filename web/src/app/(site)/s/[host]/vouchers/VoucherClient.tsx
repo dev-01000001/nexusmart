@@ -57,7 +57,7 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
           subtitle={`Lưu ưu đãi riêng của ${brandName} và áp dụng ngay khi thanh toán.`}
         />
         <ErrorState
-          title="Không thể tải mã ưu đãi lúc này"
+          title="Không thể tải mã giảm giá lúc này"
           description={loadError}
           onRetry={() => router.refresh()}
           className="border border-border shadow-none"

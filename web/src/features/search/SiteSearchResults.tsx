@@ -215,7 +215,7 @@ export function SiteSearchResults({
           setErrorMessage(null);
           setHasLoadedOnce(true);
         } else {
-          setErrorMessage("Không thể kết nối tìm kiếm lúc này.");
+          setErrorMessage("Không thể kết nối tìm kiếm lúc này. Vui lòng thử lại.");
           setHasLoadedOnce(true);
         }
       } finally {
@@ -683,7 +683,7 @@ export function SiteSearchResults({
                                   variant="warning"
                                   className="rounded-sm px-2 py-0.5 text-[11px] font-semibold"
                                 >
-                                  Flash sale
+                                  Flash Sale
                                 </Badge>
                               ) : item.originalPriceVnd ? (
                                 <Badge

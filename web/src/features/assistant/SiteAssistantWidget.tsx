@@ -184,13 +184,13 @@ export function SiteAssistantWidget({
   const starterPrompts = useMemo(() => {
     if (productContext?.name) {
       return [
-        `Chọn size cho ${productContext.name}`,
-        "Áo mặc mát dưới 300k",
+        `Chọn kích cỡ cho ${productContext.name}`,
+        "Gợi ý sản phẩm dưới 300.000₫",
         "Chính sách đổi trả",
         "Kiểm tra đơn gần nhất",
       ];
     }
-    return ["Áo mặc mát dưới 300k", "Chính sách đổi trả", "Kiểm tra đơn gần nhất"];
+    return ["Gợi ý sản phẩm dưới 300.000₫", "Chính sách đổi trả", "Kiểm tra đơn gần nhất"];
   }, [productContext?.name]);
 
   // Reset conversation state if shopId switches across tenant contexts.
@@ -415,7 +415,7 @@ export function SiteAssistantWidget({
             m.orders?.length ||
             m.pendingCartActions?.length
               ? m.content
-              : "Chưa có câu trả lời phù hợp. Bạn thử diễn đạt cụ thể hơn nhé.",
+              : "Chưa có câu trả lời phù hợp. Vui lòng diễn đạt cụ thể hơn.",
         }));
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
@@ -540,7 +540,7 @@ export function SiteAssistantWidget({
           ...(conversationIdRef.current ? { conversation_id: conversationIdRef.current } : {}),
           reason: productContext?.name
             ? `Khách hàng cần nhân viên tư vấn thêm về ${productContext.name}`
-            : "Khách hàng yêu cầu trao đổi trực tiếp với nhân viên gian hàng",
+            : "Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng",
         },
       });
 
@@ -672,7 +672,7 @@ export function SiteAssistantWidget({
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-foreground">Hỏi nhanh tại {brandName}</p>
                   <p className="text-xs leading-5 text-muted-foreground">
-                    Tìm mẫu phù hợp, chọn size, xem chính sách hoặc tra đơn hàng.
+                    Tìm sản phẩm phù hợp, chọn kích cỡ, xem chính sách hoặc tra cứu đơn hàng.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -756,7 +756,7 @@ export function SiteAssistantWidget({
                     {msg.requiresAuthPrompt && !isAuthenticated && (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs">
                         <span className="text-muted-foreground">
-                          Đăng nhập để xem đơn hàng và thao tác giỏ.
+                          Đăng nhập để xem đơn hàng và thao tác giỏ hàng.
                         </span>
                         <Link href={loginHref} className="font-semibold text-brand hover:underline">
                           Đăng nhập
@@ -869,7 +869,7 @@ export function SiteAssistantWidget({
                             </div>
                             {action.status !== "added" && (
                               <p className="text-[11px] text-muted-foreground">
-                                Kiểm tra phân loại trước khi thêm. Trợ lý không tự đặt đơn.
+                                Kiểm tra phân loại trước khi thêm. Trợ lý không tự đặt hàng.
                               </p>
                             )}
 
@@ -1062,7 +1062,7 @@ export function SiteAssistantWidget({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Hỏi về mẫu, size, đổi trả..."
+                placeholder="Hỏi về sản phẩm, kích cỡ, đổi trả..."
                 maxLength={2000}
                 disabled={streaming}
                 aria-label="Nhập câu hỏi cho trợ lý mua sắm"

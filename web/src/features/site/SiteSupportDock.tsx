@@ -198,7 +198,7 @@ export function SiteSupportDock({
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="text-sm leading-tight font-semibold">Trợ lý mua sắm AI</span>
                   <span className="text-[13px] leading-snug text-muted-foreground">
-                    Tư vấn mẫu, chọn size, tra đơn
+                    Tư vấn sản phẩm, chọn kích cỡ, tra cứu đơn hàng
                   </span>
                 </span>
               </button>

@@ -345,7 +345,9 @@ export function SitePdpView({
       .catch(() => {
         if (!active) return;
         setShipQuotes([]);
-        setShipQuoteError("Chưa thể ước tính phí giao hàng cho khu vực này lúc này.");
+        setShipQuoteError(
+          "Không thể ước tính phí vận chuyển cho khu vực này lúc này. Vui lòng thử lại sau."
+        );
       })
       .finally(() => {
         if (active) setLoadingShipQuote(false);
@@ -760,7 +762,7 @@ export function SitePdpView({
               )}
 
               {loadingShipQuote && (
-                <p className="text-[13px] text-muted-foreground">Đang tính phí giao hàng...</p>
+                <p className="text-[13px] text-muted-foreground">Đang tính phí vận chuyển...</p>
               )}
               {shipQuoteError && (
                 <p className="text-[13px] font-medium text-destructive" role="alert">
@@ -871,7 +873,7 @@ export function SitePdpView({
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                               <strong className="font-semibold text-foreground">
-                                {rev.buyer_name || "Khách mua hàng"}
+                                {rev.buyer_name || "Khách hàng"}
                               </strong>
                               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
                                 <Star
@@ -993,13 +995,13 @@ export function SitePdpView({
           {effectivePromo.kind === "flash" && (
             <Badge variant="warning" className="rounded-sm tabular-nums">
               {skuFlashDetail && skuFlashDetail.totalQuota > 0
-                ? `Flash sale · Còn ${formatInt(skuFlashDetail.remainingQuota)}/${formatInt(skuFlashDetail.totalQuota)} suất`
-                : "Flash sale"}
+                ? `Flash Sale · Còn ${formatInt(skuFlashDetail.remainingQuota)}/${formatInt(skuFlashDetail.totalQuota)} suất`
+                : "Flash Sale"}
             </Badge>
           )}
           {effectivePromo.kind === "shop_discount" && (
             <Badge variant="success" className="rounded-sm">
-              {effectivePromo.programName || "Giảm giá gian hàng"}
+              {effectivePromo.programName || "Giảm giá cửa hàng"}
             </Badge>
           )}
         </div>
@@ -1135,7 +1137,9 @@ export function SitePdpView({
       {showVouchers && validShopVouchers.length > 0 && (
         <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-background p-3.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-foreground">Mã ưu đãi {brandName}</span>
+            <span className="text-[13px] font-semibold text-foreground">
+              Mã giảm giá {brandName}
+            </span>
             {!previewMode && (
               <Link
                 href="/vouchers"
@@ -1392,7 +1396,7 @@ export function SitePdpView({
               className="size-11 shadow-none"
               disabled={maxStock <= 0 || !skuId || busyAction !== null}
               onClick={() => void handleCartAction("add")}
-              aria-label="Cho vào giỏ"
+              aria-label="Thêm vào giỏ hàng"
             >
               <ShoppingBag className="size-[18px]" aria-hidden="true" />
             </Button>

@@ -106,10 +106,11 @@ export function SiteHeaderActions({
 
   const prevCartRef = useRef<number>(cartCount);
 
+  const isAuthPage = ["/login", "/register", "/forgot-password", "/reset-password"].some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`)
+  );
   const loginHref =
-    pathname === "/" || pathname.startsWith("/dang-")
-      ? "/login"
-      : `/login?next=${encodeURIComponent(pathname)}`;
+    pathname === "/" || isAuthPage ? "/login" : `/login?next=${encodeURIComponent(pathname)}`;
 
   useEffect(() => {
     if (cartCount > prevCartRef.current) {

@@ -24,8 +24,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
   return buildSiteMetadata({
     config: ctx.payload.config,
-    pageTitle: "Flash sale",
-    description: `Khung giờ ưu đãi Flash sale trực tiếp từ ${ctx.brandName}.`,
+    pageTitle: "Flash Sale",
+    description: `Khung giờ ưu đãi Flash Sale trực tiếp từ ${ctx.brandName}.`,
     siteOrigin: ctx.siteOrigin,
     pathname: "/flash-sale",
   });
@@ -40,7 +40,7 @@ export default async function SiteFlashSalePage({ params }: PageProps) {
     <Suspense
       fallback={
         <SitePageFrame>
-          <SiteLoadingSkeleton title="Đang tải khung giờ Flash sale..." rows={4} variant="grid" />
+          <SiteLoadingSkeleton title="Đang tải khung giờ Flash Sale..." rows={4} variant="grid" />
         </SitePageFrame>
       }
     >

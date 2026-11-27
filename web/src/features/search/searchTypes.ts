@@ -141,9 +141,9 @@ export interface PricePreset {
 
 export const SEARCH_PRICE_PRESETS: readonly PricePreset[] = [
   { id: "all", label: "Tất cả mức giá" },
-  { id: "under-200k", label: "Dưới 200k", maxPrice: 200_000 },
-  { id: "200k-400k", label: "200k - 400k", minPrice: 200_000, maxPrice: 400_000 },
-  { id: "over-400k", label: "Trên 400k", minPrice: 400_000 },
+  { id: "under-200k", label: "Dưới 200.000₫", maxPrice: 200_000 },
+  { id: "200k-400k", label: "200.000₫ - 400.000₫", minPrice: 200_000, maxPrice: 400_000 },
+  { id: "over-400k", label: "Trên 400.000₫", minPrice: 400_000 },
 ];
 
 function cleanText(raw: unknown, maxLen: number): string {

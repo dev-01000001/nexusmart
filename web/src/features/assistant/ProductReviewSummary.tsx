@@ -163,7 +163,7 @@ export function ProductReviewSummary({
         )}
 
         <p className="text-[13px] leading-[18px] text-muted-foreground">
-          Nội dung được tổng hợp tự động từ nhận xét thực tế của người mua trên cửa hàng.
+          Nội dung được tổng hợp tự động từ nhận xét thực tế của khách hàng tại cửa hàng.
         </p>
       </CardContent>
     </Card>

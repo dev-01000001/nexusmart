@@ -253,11 +253,11 @@ export function sanitizeAssistantError(code?: string, rawMessage?: string): stri
     return "Vui lòng đăng nhập để sử dụng thao tác liên quan đến tài khoản và đơn hàng.";
   }
   if (normalizedCode === "QUOTA_EXCEEDED" || normalizedCode === "BUDGET_EXCEEDED") {
-    return "Lượt hỗ trợ tự động hôm nay đã đạt giới hạn. Bạn có thể nhắn trực tiếp với nhân viên gian hàng.";
+    return "Lượt hỗ trợ tự động hôm nay đã đạt giới hạn. Bạn có thể nhắn trực tiếp với nhân viên cửa hàng.";
   }
   const clean = (rawMessage ?? "").trim();
   if (!clean || TECHNICAL_JARGON_RE.test(clean)) {
-    return "Trợ lý tạm thời chưa thể trả lời lúc này. Bạn thử hỏi lại hoặc nhắn trực tiếp với nhân viên gian hàng.";
+    return "Trợ lý tạm thời chưa thể trả lời lúc này. Vui lòng hỏi lại hoặc nhắn trực tiếp với nhân viên cửa hàng.";
   }
   return clean;
 }
@@ -913,7 +913,7 @@ export function normalizeSellerReport(
     question: fallback.question,
     answer:
       answer ||
-      "Chưa có nội dung phân tích chi tiết cho câu hỏi này. Bạn hãy thử đặt câu hỏi cụ thể hơn về doanh thu, đơn hàng hoặc tồn kho.",
+      "Chưa có nội dung phân tích chi tiết cho câu hỏi này. Vui lòng đặt câu hỏi cụ thể hơn về doanh thu, đơn hàng hoặc tồn kho.",
     kpis,
     rows,
     tableColumns,

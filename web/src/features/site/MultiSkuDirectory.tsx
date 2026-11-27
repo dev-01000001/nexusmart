@@ -89,7 +89,7 @@ export function MultiSkuDirectory({
               const sizeRange =
                 prod.sizes.length > 1
                   ? `${prod.sizes[0]} tới ${prod.sizes[prod.sizes.length - 1]}`
-                  : prod.sizes[0] || "Free";
+                  : prod.sizes[0] || "Tiêu chuẩn";
               const isActive = idx === activeIdx;
               const rowBtnCls = cn(
                 "grid min-h-[58px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3.5 text-left transition-colors md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-5",

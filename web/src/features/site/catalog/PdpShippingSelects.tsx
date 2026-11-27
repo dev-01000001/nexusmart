@@ -33,7 +33,7 @@ export function PdpShippingSelects({
     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
       <Select value={provinceCode || undefined} onValueChange={onProvinceChange}>
         <SelectTrigger
-          aria-label="Chọn Tỉnh/Thành phố ước tính phí ship"
+          aria-label="Chọn Tỉnh/Thành phố ước tính phí vận chuyển"
           className="h-10 w-full bg-card shadow-none"
         >
           <SelectValue placeholder="Chọn Tỉnh / Thành phố" />
@@ -53,7 +53,7 @@ export function PdpShippingSelects({
         disabled={!provinceCode || loadingWards}
       >
         <SelectTrigger
-          aria-label="Chọn Phường/Xã ước tính phí ship"
+          aria-label="Chọn Phường/Xã ước tính phí vận chuyển"
           className="h-10 w-full bg-card shadow-none"
         >
           <SelectValue placeholder={loadingWards ? "Đang tải phường/xã..." : "Chọn Phường / Xã"} />

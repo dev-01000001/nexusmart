@@ -148,10 +148,10 @@ export function FlashSaleClient({
     return (
       <SitePageFrame>
         <SitePageHeader
-          title={`Flash sale ${brandName}`}
+          title={`Flash Sale ${brandName}`}
           subtitle="Giá ưu đãi theo khung giờ, suất cập nhật trực tiếp."
         />
-        <SiteLoadingSkeleton title="Đang tải khung giờ Flash sale..." rows={4} variant="grid" />
+        <SiteLoadingSkeleton title="Đang tải khung giờ Flash Sale..." rows={4} variant="grid" />
       </SitePageFrame>
     );
   }
@@ -160,11 +160,11 @@ export function FlashSaleClient({
     return (
       <SitePageFrame>
         <SitePageHeader
-          title={`Flash sale ${brandName}`}
+          title={`Flash Sale ${brandName}`}
           subtitle="Giá ưu đãi theo khung giờ, suất cập nhật trực tiếp."
         />
         <ErrorState
-          title="Không thể tải phiên Flash sale"
+          title="Không thể tải phiên Flash Sale"
           description={loadError ?? "Hệ thống ưu đãi tạm gián đoạn. Vui lòng thử lại."}
           onRetry={() => (loadError ? router.refresh() : router.replace("/flash-sale"))}
           className="border border-border shadow-none"
@@ -177,7 +177,7 @@ export function FlashSaleClient({
     return (
       <SitePageFrame>
         <SitePageHeader
-          title={`Flash sale ${brandName}`}
+          title={`Flash Sale ${brandName}`}
           subtitle="Giá ưu đãi theo khung giờ, suất cập nhật trực tiếp."
           action={
             <>
@@ -192,7 +192,7 @@ export function FlashSaleClient({
         />
         <EmptyState
           icon={Zap}
-          title={`${brandName} chưa mở khung Flash sale`}
+          title={`${brandName} chưa mở khung Flash Sale`}
           description={`Xem toàn bộ sản phẩm hoặc lưu mã giảm giá riêng của ${brandName}.`}
           className="border border-border shadow-none"
           action={
@@ -219,12 +219,12 @@ export function FlashSaleClient({
     const product = productById.get(item.productId);
     if (!product) return;
     if (!option || !option.skuId || !option.detail.id) {
-      showToast("Phân loại này không nằm trong suất Flash sale.");
+      showToast("Phân loại này không nằm trong suất Flash Sale.");
       return;
     }
     if (flashCountInCart >= FLASH_SALE_RULES.maxItemsPerOrder) {
       showToast(
-        `Mỗi đơn Flash sale chỉ chọn tối đa ${FLASH_SALE_RULES.maxItemsPerOrder} sản phẩm ưu đãi.`
+        `Mỗi đơn Flash Sale chỉ chọn tối đa ${FLASH_SALE_RULES.maxItemsPerOrder} sản phẩm ưu đãi.`
       );
       return;
     }
@@ -316,7 +316,7 @@ export function FlashSaleClient({
   return (
     <SitePageFrame className="space-y-8">
       {/* Hero + live countdown + slot selector */}
-      <section aria-label={`Flash sale của ${brandName}`} className="space-y-4">
+      <section aria-label={`Flash Sale của ${brandName}`} className="space-y-4">
         <Card className="border border-border py-0 shadow-none">
           <CardContent className="grid grid-cols-1 gap-6 py-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div className="min-w-0 space-y-3">
@@ -329,7 +329,7 @@ export function FlashSaleClient({
 
               <div className="space-y-1.5">
                 <h1 className="text-2xl leading-tight font-semibold tracking-tight text-foreground sm:text-3xl">
-                  Flash sale {brandName}
+                  Flash Sale {brandName}
                 </h1>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   Giá ưu đãi theo khung giờ, suất cập nhật trực tiếp.
@@ -397,7 +397,7 @@ export function FlashSaleClient({
                     <strong className="font-semibold text-foreground tabular-nums">
                       {flashCountInCart}/{FLASH_SALE_RULES.maxItemsPerOrder}
                     </strong>{" "}
-                    SP Flash sale
+                    sản phẩm Flash Sale
                   </span>
                 </span>
               </div>
@@ -406,7 +406,7 @@ export function FlashSaleClient({
         </Card>
 
         {slots.length > 0 && (
-          <nav className={cn("grid gap-2.5", slotColsClass)} aria-label="Chọn khung giờ Flash sale">
+          <nav className={cn("grid gap-2.5", slotColsClass)} aria-label="Chọn khung giờ Flash Sale">
             {slots.map((slot) => {
               const isActive = slot.id === activeSlot.id;
               return (
@@ -427,7 +427,7 @@ export function FlashSaleClient({
                     <StatusBadge tone={slotStatusTone(slot.status)}>{slot.statusLabel}</StatusBadge>
                   </span>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {slot.items.length} SP, tối đa {slot.maxItemsPerOrder ?? 3}/đơn
+                    {slot.items.length} sản phẩm, tối đa {slot.maxItemsPerOrder ?? 3}/đơn
                   </span>
                 </button>
               );
@@ -443,7 +443,8 @@ export function FlashSaleClient({
             Khung {activeSlot.startTime} ({activeWindowLabel})
           </h2>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {renderableItems.length} sản phẩm, tối đa {FLASH_SALE_RULES.maxItemsPerOrder} SP/đơn
+            {renderableItems.length} sản phẩm, tối đa {FLASH_SALE_RULES.maxItemsPerOrder} sản
+            phẩm/đơn
           </span>
         </div>
 
@@ -543,7 +544,7 @@ export function FlashSaleClient({
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge tone="warning" icon={Flame}>
-                          Flash sale
+                          Flash Sale
                         </StatusBadge>
                         {limitPerBuyer > 0 && (
                           <Badge variant="outline" className="rounded-sm text-[11px] tabular-nums">

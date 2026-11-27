@@ -1527,7 +1527,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     addIssue(
       "sections",
       "TOO_MANY_SECTIONS",
-      `Tổng số section trên toàn site (${totalSections}) vượt quá giới hạn tối đa ${MAX_TOTAL_SECTIONS}.`
+      `Tổng số section trên toàn website (${totalSections}) vượt quá giới hạn tối đa ${MAX_TOTAL_SECTIONS}.`
     );
   }
 

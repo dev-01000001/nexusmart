@@ -534,7 +534,7 @@ export function SiteChatWidget({
                 Nhắn trực tiếp cho {brandName}
               </p>
               <p className="max-w-xs text-[13px] leading-5 text-muted-foreground">
-                Đăng nhập để hỏi size, chất liệu hoặc kiểm tra nhanh đơn hàng.
+                Đăng nhập để hỏi kích cỡ, chất liệu hoặc kiểm tra nhanh đơn hàng.
               </p>
               <Button asChild size="sm" className="mt-1 min-h-10 shadow-none">
                 <Link href={loginHref}>Đăng nhập để nhắn tin</Link>

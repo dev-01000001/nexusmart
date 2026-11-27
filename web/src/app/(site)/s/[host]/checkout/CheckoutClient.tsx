@@ -1207,7 +1207,7 @@ export function CheckoutClient({
                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                     {liveFlash ? (
                       <>
-                        <StatusBadge tone="warning">Flash sale</StatusBadge>
+                        <StatusBadge tone="warning">Flash Sale</StatusBadge>
                         <Button
                           type="button"
                           variant="ghost"
@@ -1230,7 +1230,7 @@ export function CheckoutClient({
                           disabled={isSubmitting || !canMutateFlashSelection}
                           onClick={() => restoreFlashSaleSku(skuId)}
                         >
-                          Dùng giá Flash
+                          Dùng giá Flash Sale
                         </Button>
                       </>
                     )}
@@ -1379,7 +1379,7 @@ export function CheckoutClient({
         </div>
         {flashDiscount > 0 && (
           <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-muted-foreground">Flash sale</dt>
+            <dt className="text-muted-foreground">Flash Sale</dt>
             <dd className="font-semibold text-badge-success-ink tabular-nums">
               {formatSignedVnd(-flashDiscount)}
             </dd>
@@ -1387,7 +1387,7 @@ export function CheckoutClient({
         )}
         {shopProgramDiscount > 0 && (
           <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-muted-foreground">Giảm giá chương trình gian hàng</dt>
+            <dt className="text-muted-foreground">Giảm giá chương trình cửa hàng</dt>
             <dd className="font-semibold text-badge-success-ink tabular-nums">
               {formatSignedVnd(-shopProgramDiscount)}
             </dd>
@@ -1419,7 +1419,7 @@ export function CheckoutClient({
         </div>
         {shopFreeshipDiscount > 0 && (
           <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-muted-foreground">Gian hàng hỗ trợ phí ship</dt>
+            <dt className="text-muted-foreground">Cửa hàng hỗ trợ phí vận chuyển</dt>
             <dd className="font-semibold text-badge-success-ink tabular-nums">
               {formatSignedVnd(-shopFreeshipDiscount)}
             </dd>
@@ -1522,7 +1522,7 @@ export function CheckoutClient({
                   disabled={isSubmitting}
                   onClick={handleOptOutAllFlashSkus}
                 >
-                  Bỏ Flash sale, mua giá thường
+                  Bỏ Flash Sale, mua giá thường
                 </Button>
               </div>
             )}
@@ -1830,7 +1830,9 @@ export function CheckoutClient({
                   </h2>
 
                   {!addressDone ? (
-                    <p className="text-xs text-muted-foreground">Chọn địa chỉ để tính cước.</p>
+                    <p className="text-xs text-muted-foreground">
+                      Chọn địa chỉ để tính phí vận chuyển.
+                    </p>
                   ) : !shippingOpen ? (
                     quotesPending ? (
                       <p className="text-xs text-muted-foreground">Đang tính phí vận chuyển…</p>
@@ -1881,7 +1883,7 @@ export function CheckoutClient({
               {shippingOpen && (
                 <div className="space-y-4 border-t border-border px-4 py-4 md:px-5">
                   {quotesPending ? (
-                    <p className="text-sm text-muted-foreground">Đang tính cước vận chuyển…</p>
+                    <p className="text-sm text-muted-foreground">Đang tính phí vận chuyển…</p>
                   ) : quotes.length > 0 ? (
                     <RadioGroup
                       role="radiogroup"
@@ -1948,7 +1950,7 @@ export function CheckoutClient({
                     </RadioGroup>
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      Phí vận chuyển được xác nhận tự động khi đặt đơn.
+                      Phí vận chuyển được xác nhận tự động khi đặt hàng.
                     </p>
                   )}
 

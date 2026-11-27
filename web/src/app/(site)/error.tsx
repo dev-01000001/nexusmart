@@ -26,7 +26,7 @@ export default function SiteError({ reset }: SiteErrorProps) {
         </h1>
         <ErrorState
           title="Chưa thể tải nội dung cửa hàng"
-          description="Cửa hàng tạm thời chưa thể tải nội dung lúc này. Bạn vui lòng thử lại sau ít phút."
+          description="Cửa hàng tạm thời chưa thể tải nội dung lúc này. Vui lòng thử lại sau ít phút."
           onRetry={() => reset()}
           className="border border-border shadow-none"
         />

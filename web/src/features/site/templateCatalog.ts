@@ -343,7 +343,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
     archetype: "dense-grid",
     description: "Vào thẳng ô tìm lớn, lọc dính và tường sản phẩm 5 cột.",
     preview_image_url: "/banners/campaign-green-fiber.jpg",
-    tags: ["Lưới 5 cột", "Mật độ cao", "Chốt đơn nhanh"],
+    tags: ["Lưới 5 cột", "Mật độ cao", "Đặt hàng nhanh"],
     config: {
       schema_version: 2,
       template_id: "dense-grid",
@@ -480,7 +480,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
           layout: "compact-table",
           show_vouchers: true,
           show_addons: true,
-          trust_note: "Đồng kiểm COD, áp mã gian hàng tự động.",
+          trust_note: "Đồng kiểm COD, tự động áp dụng mã giảm giá cửa hàng.",
           sections: [],
         },
         info: {
@@ -795,7 +795,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
           variant: "grid",
           settings: { surface: "surface", padding: "normal" },
           props: {
-            title: "Mã ưu đãi cửa hàng",
+            title: "Mã giảm giá cửa hàng",
             subtitle: "",
             limit: 4,
           },
@@ -1189,7 +1189,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
           variant: "grid",
           settings: { surface: "bg", padding: "normal", columns: 2 },
           props: {
-            title: "Hỏi đáp & Cam kết",
+            title: "Hỏi đáp & cam kết",
             items: [
               {
                 heading: "Chọn đúng phân loại thế nào?",
@@ -1227,7 +1227,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
           layout: "express-bar",
           show_vouchers: true,
           show_addons: true,
-          trust_note: "Giữ tồn thực tế, áp mã gian hàng tự động.",
+          trust_note: "Giữ tồn thực tế, tự động áp dụng mã giảm giá cửa hàng.",
           sections: [],
         },
         info: {

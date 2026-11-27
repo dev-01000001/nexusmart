@@ -244,7 +244,7 @@ export function SiteShell({
           >
             <span className="hidden min-w-0 truncate text-[13px] text-muted-foreground lg:block">
               {previewMode ? (
-                "Maison"
+                "Giới thiệu"
               ) : (
                 <Link
                   href="/about"
@@ -577,7 +577,7 @@ export function SiteShell({
               {tagline && <p className={footerTaglineCls}>{tagline}</p>}
             </div>
             <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-3">
-              <p className={footerColTitleCls}>Cửa hàng xưởng</p>
+              <p className={footerColTitleCls}>Cửa hàng</p>
               {FOOTER_LINKS.map(footerLink)}
             </div>
             <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-4">

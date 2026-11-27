@@ -495,7 +495,7 @@ export function CartClient({
     e.preventDefault();
     const clean = manualCode.trim().toUpperCase();
     if (!clean) {
-      setCodeFeedback({ ok: false, message: "Nhập mã ưu đãi trước khi áp dụng." });
+      setCodeFeedback({ ok: false, message: "Nhập mã giảm giá trước khi áp dụng." });
       return;
     }
     if (validatingCode) return;
@@ -544,7 +544,7 @@ export function CartClient({
     } catch (err) {
       setCodeFeedback({
         ok: false,
-        message: err instanceof ApiError ? err.message : "Chưa kiểm tra được mã ưu đãi.",
+        message: err instanceof ApiError ? err.message : "Chưa kiểm tra được mã giảm giá.",
       });
     } finally {
       setValidatingCode(false);
@@ -626,7 +626,7 @@ export function CartClient({
         <EmptyState
           icon={LogIn}
           title="Đăng nhập để xem giỏ hàng của bạn."
-          description={`Đăng nhập tài khoản người mua để đồng bộ sản phẩm, mã giảm giá và thanh toán tại ${brandName}.`}
+          description={`Đăng nhập tài khoản của bạn để đồng bộ sản phẩm, mã giảm giá và thanh toán tại ${brandName}.`}
           className="border border-border shadow-none"
           action={
             <Button asChild className="min-h-10 shadow-none">
@@ -821,7 +821,7 @@ export function CartClient({
                               )}
                               {!item.isUnavailable && isFlash && (
                                 <>
-                                  <StatusBadge tone="warning">Flash sale</StatusBadge>
+                                  <StatusBadge tone="warning">Flash Sale</StatusBadge>
                                   <Button
                                     type="button"
                                     variant="ghost"
@@ -845,13 +845,13 @@ export function CartClient({
                                     disabled={isBusy}
                                     onClick={() => restoreFlashSaleSku(raw.sku_id)}
                                   >
-                                    Dùng giá Flash
+                                    Dùng giá Flash Sale
                                   </Button>
                                 </>
                               )}
                               {!item.isUnavailable && linePricing.shopProgramApplied && (
                                 <StatusBadge tone="success">
-                                  {linePricing.shopProgramName || "Giảm giá gian hàng"}
+                                  {linePricing.shopProgramName || "Giảm giá cửa hàng"}
                                 </StatusBadge>
                               )}
                               {!item.isUnavailable && raw.price_changed && (
@@ -1020,7 +1020,10 @@ export function CartClient({
           </div>
 
           {/* Right column: sticky order summary & voucher controls */}
-          <aside className="min-w-0 lg:sticky lg:top-24" aria-label="Tóm tắt đơn hàng và mã ưu đãi">
+          <aside
+            className="min-w-0 lg:sticky lg:top-24"
+            aria-label="Tóm tắt đơn hàng và mã giảm giá"
+          >
             <Card className="overflow-hidden border border-border py-0 shadow-none">
               <CardHeader className="border-b border-border py-4">
                 <CardTitle
@@ -1194,7 +1197,7 @@ export function CartClient({
 
                   {flashDiscount > 0 && (
                     <div className="flex items-baseline justify-between gap-3">
-                      <dt className="text-muted-foreground">Flash sale</dt>
+                      <dt className="text-muted-foreground">Flash Sale</dt>
                       <dd className="font-semibold text-badge-success-ink tabular-nums">
                         {formatSignedVnd(-flashDiscount)}
                       </dd>
@@ -1203,7 +1206,7 @@ export function CartClient({
 
                   {shopProgramDiscount > 0 && (
                     <div className="flex items-baseline justify-between gap-3">
-                      <dt className="text-muted-foreground">Giảm giá chương trình gian hàng</dt>
+                      <dt className="text-muted-foreground">Giảm giá chương trình cửa hàng</dt>
                       <dd className="font-semibold text-badge-success-ink tabular-nums">
                         {formatSignedVnd(-shopProgramDiscount)}
                       </dd>
@@ -1212,7 +1215,7 @@ export function CartClient({
 
                   {shopFreeshipDiscount > 0 && (
                     <div className="flex items-baseline justify-between gap-3">
-                      <dt className="text-muted-foreground">Gian hàng hỗ trợ phí ship</dt>
+                      <dt className="text-muted-foreground">Cửa hàng hỗ trợ phí vận chuyển</dt>
                       <dd className="font-semibold text-badge-success-ink tabular-nums">
                         {formatSignedVnd(-shopFreeshipDiscount)}
                       </dd>
@@ -1258,7 +1261,7 @@ export function CartClient({
                     </Button>
                     <p className="text-xs leading-relaxed text-muted-foreground">
                       {availableItems.length === 0
-                        ? "Không còn sản phẩm khả dụng trong giỏ hàng để đặt đơn."
+                        ? "Không còn sản phẩm khả dụng trong giỏ hàng để đặt hàng."
                         : "Điều chỉnh sản phẩm hết hàng hoặc vượt tồn kho để tiếp tục."}
                     </p>
                   </div>
