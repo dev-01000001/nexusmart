@@ -52,7 +52,7 @@ function readSrc(relPath) {
 }
 
 describe("Wave 3b-2 web — A6 ZaloPay & Payment Method Config", () => {
-  test("1. [A6/F8] validateSafePayUrl strictly allows https://(*.zalopay.vn) or same-origin /thanh-toan/ mock paths", async () => {
+  test("1. [A6/F8] validateSafePayUrl strictly allows https://(*.zalopay.vn) or same-origin /checkout/ mock paths", async () => {
     const payUrlMod = await import("../src/lib/payment-url.ts");
 
     // Allowed ZaloPay HTTPS hosts
@@ -69,22 +69,22 @@ describe("Wave 3b-2 web — A6 ZaloPay & Payment Method Config", () => {
       assert.ok(res.href && res.href.startsWith("https://"));
     }
 
-    // Allowed same-origin mock URL (relative or matching origin under /thanh-toan/)
+    // Allowed same-origin mock URL (relative or matching origin under /checkout/)
     const relMock = payUrlMod.validateSafePayUrl(
-      "/thanh-toan/mock-zalopay?app_trans_id=261124_abc&amount=250000",
+      "/checkout/mock-zalopay?app_trans_id=261124_abc&amount=250000",
       "http://localhost:3000"
     );
     assert.equal(relMock.safe, true);
     assert.equal(relMock.isExternal, false);
-    assert.equal(relMock.href, "/thanh-toan/mock-zalopay?app_trans_id=261124_abc&amount=250000");
+    assert.equal(relMock.href, "/checkout/mock-zalopay?app_trans_id=261124_abc&amount=250000");
 
     const absMock = payUrlMod.validateSafePayUrl(
-      "http://localhost:3000/thanh-toan/mock-zalopay?app_trans_id=261124_abc&amount=250000",
+      "http://localhost:3000/checkout/mock-zalopay?app_trans_id=261124_abc&amount=250000",
       "http://localhost:3000"
     );
     assert.equal(absMock.safe, true);
     assert.equal(absMock.isExternal, false);
-    assert.equal(absMock.href, "/thanh-toan/mock-zalopay?app_trans_id=261124_abc&amount=250000");
+    assert.equal(absMock.href, "/checkout/mock-zalopay?app_trans_id=261124_abc&amount=250000");
 
     // Rejected vectors (XSS, open redirect, host spoofing, non-HTTPS external, userinfo, non-checkout internal path)
     const malicious = [
@@ -105,11 +105,11 @@ describe("Wave 3b-2 web — A6 ZaloPay & Payment Method Config", () => {
       "https://zalopay.vn@evil.com/pay",
       "//evil.com/pay",
       "//zalopay.vn/pay",
-      "/admin/cau-hinh",
+      "/admin/settings",
       "/api/auth/logout",
-      "/thanh-toan/../../admin/cau-hinh",
-      "/thanh-toan/mock-zalopay\r\nSet-Cookie: x=1",
-      "http://evil.local:3000/thanh-toan/mock-zalopay?amount=1000",
+      "/checkout/../../admin/settings",
+      "/checkout/mock-zalopay\r\nSet-Cookie: x=1",
+      "http://evil.local:3000/checkout/mock-zalopay?amount=1000",
       "https://sbgateway.zalopay.vn:8443/pay",
     ];
     for (const bad of malicious) {
@@ -311,13 +311,13 @@ describe("Wave 3b-2 web — A6 ZaloPay & Payment Method Config", () => {
   });
 
   test("3. [A6/F6/F7/F8] Source invariants: no hardcoded DEFAULT_COD_MAX_VND, no Ví NexusPay, real admin/payment-methods, mock-zalopay route", () => {
-    const checkoutPageSrc = readSrc("app/(site)/s/[host]/thanh-toan/page.tsx");
+    const checkoutPageSrc = readSrc("app/(site)/s/[host]/checkout/page.tsx");
     assert.ok(
       checkoutPageSrc.includes("/payment-methods"),
       "checkout page must fetch /payment-methods"
     );
 
-    const checkoutClientSrc = readSrc("app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx");
+    const checkoutClientSrc = readSrc("app/(site)/s/[host]/checkout/CheckoutClient.tsx");
     assert.equal(
       checkoutClientSrc.includes("DEFAULT_COD_MAX_VND"),
       false,
@@ -341,7 +341,7 @@ describe("Wave 3b-2 web — A6 ZaloPay & Payment Method Config", () => {
     assert.ok(retryBoxSrc.includes("Idempotency-Key"), "RetryPaymentBox must send Idempotency-Key");
 
     const cauHinhSrc =
-      readSrc("app/(admin)/admin/cau-hinh/page.tsx") +
+      readSrc("app/(admin)/admin/settings/page.tsx") +
       "\n" +
       readSrc("features/admin/AdminConfigClient.tsx");
     assert.ok(
@@ -381,9 +381,9 @@ describe("Wave 3b-2 web — A6 ZaloPay & Payment Method Config", () => {
     assert.ok(feesSrc.includes("ZALOPAY"), "AdminFeesPanel must support ZALOPAY payment fee");
 
     assert.equal(
-      existsSync(resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/mock-zalopay/page.tsx")),
+      existsSync(resolve(WEB_SRC, "app/(site)/s/[host]/checkout/mock-zalopay/page.tsx")),
       true,
-      "same-origin mock ZaloPay simulator page must exist at /thanh-toan/mock-zalopay"
+      "same-origin mock ZaloPay simulator page must exist at /checkout/mock-zalopay"
     );
   });
 });
@@ -447,22 +447,22 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
 
     // Route-level access guards (F15 zero 403)
     assert.equal(rbac.canAccessAdminPath("moderator", "/admin"), true);
-    assert.equal(rbac.canAccessAdminPath("moderator", "/admin/gian-hang"), true);
-    assert.equal(rbac.canAccessAdminPath("moderator", "/admin/kiem-duyet"), true);
+    assert.equal(rbac.canAccessAdminPath("moderator", "/admin/shops"), true);
+    assert.equal(rbac.canAccessAdminPath("moderator", "/admin/moderation"), true);
     assert.equal(rbac.canAccessAdminPath("moderator", "/admin/audit-log"), true);
-    assert.equal(rbac.canAccessAdminPath("moderator", "/admin/doi-soat"), false);
-    assert.equal(rbac.canAccessAdminPath("moderator", "/admin/khieu-nai"), false);
+    assert.equal(rbac.canAccessAdminPath("moderator", "/admin/reconciliation"), false);
+    assert.equal(rbac.canAccessAdminPath("moderator", "/admin/disputes"), false);
 
-    assert.equal(rbac.canAccessAdminPath("accountant", "/admin/doi-soat"), true);
-    assert.equal(rbac.canAccessAdminPath("accountant", "/admin/kiem-duyet"), false);
+    assert.equal(rbac.canAccessAdminPath("accountant", "/admin/reconciliation"), true);
+    assert.equal(rbac.canAccessAdminPath("accountant", "/admin/moderation"), false);
     assert.equal(rbac.canAccessAdminPath("accountant", "/admin/noi-dung"), false);
 
-    assert.equal(rbac.canAccessAdminPath("cskh", "/admin/khieu-nai"), true);
-    assert.equal(rbac.canAccessAdminPath("cskh", "/admin/doi-soat"), true);
+    assert.equal(rbac.canAccessAdminPath("cskh", "/admin/disputes"), true);
+    assert.equal(rbac.canAccessAdminPath("cskh", "/admin/reconciliation"), true);
     assert.equal(rbac.canAccessAdminPath("cskh", "/admin/noi-dung"), false);
 
     assert.equal(rbac.canAccessAdminPath("buyer", "/admin"), false);
-    assert.equal(rbac.canAccessAdminPath("seller", "/admin/gian-hang"), false);
+    assert.equal(rbac.canAccessAdminPath("seller", "/admin/shops"), false);
 
     // F11 Maker != Checker helper
     assert.equal(
@@ -542,7 +542,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     );
 
     const gianHangSrc =
-      readSrc("app/(admin)/admin/gian-hang/page.tsx") +
+      readSrc("app/(admin)/admin/shops/page.tsx") +
       "\n" +
       readSrc("features/admin/AdminShopsClient.tsx");
     assert.ok(gianHangSrc.includes("/suspend"), "gian-hang must support shop suspension request");
@@ -583,7 +583,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     );
 
     const doiSoatSrc =
-      readSrc("app/(admin)/admin/doi-soat/page.tsx") +
+      readSrc("app/(admin)/admin/reconciliation/page.tsx") +
       "\n" +
       readSrc("features/admin/AdminReconciliationClient.tsx");
     assert.ok(
@@ -595,7 +595,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       "doi-soat must support MANUAL_REVIEW refund status"
     );
     const cauHinhSrc =
-      readSrc("app/(admin)/admin/cau-hinh/page.tsx") +
+      readSrc("app/(admin)/admin/settings/page.tsx") +
       "\n" +
       readSrc("features/admin/AdminConfigClient.tsx");
     assert.ok(
@@ -688,8 +688,8 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     );
     assert.ok(
       approvalsSrc.includes('statusFilter === "APPROVED"') &&
-        approvalsSrc.includes("/admin/doi-soat"),
-      "AdminApprovalsPanel must explain APPROVED refund lifecycle and guide to /admin/doi-soat"
+        approvalsSrc.includes("/admin/reconciliation"),
+      "AdminApprovalsPanel must explain APPROVED refund lifecycle and guide to /admin/reconciliation"
     );
 
     // #3: Toolbar stays mounted while loading/reloading so keyboard focus is preserved
@@ -703,13 +703,13 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     // #6: canAccessAdminPath must default-deny unknown & deleted admin routes while allowing all 9 active pages
     const knownAdminRoutes = [
       "/admin",
-      "/admin/gian-hang",
+      "/admin/shops",
       "/admin/sites",
-      "/admin/kiem-duyet",
+      "/admin/moderation",
       "/admin/flash-sale",
-      "/admin/khieu-nai",
-      "/admin/doi-soat",
-      "/admin/cau-hinh",
+      "/admin/disputes",
+      "/admin/reconciliation",
+      "/admin/settings",
       "/admin/audit-log",
     ];
     for (const route of knownAdminRoutes) {
@@ -723,7 +723,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       "/admin/unknown",
       "/admin/secret",
       "/admin/bao-cao-noi-bo",
-      "/admin/settings",
+      "/admin/billing",
       "/admin/thanh-vien",
       "/admin/noi-dung",
       "/khong-phai-admin",
@@ -759,8 +759,8 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       "COD switch confirmation dialog must explicitly state payable-on-delivery amount"
     );
 
-    // #7: /thanh-toan/mock-zalopay must NOT reflect untrusted query amount/app_trans_id as confirmed info
-    const mockZpSrc = readSrc("app/(site)/s/[host]/thanh-toan/mock-zalopay/page.tsx");
+    // #7: /checkout/mock-zalopay must NOT reflect untrusted query amount/app_trans_id as confirmed info
+    const mockZpSrc = readSrc("app/(site)/s/[host]/checkout/mock-zalopay/page.tsx");
     assert.equal(
       mockZpSrc.includes("searchParams"),
       false,
@@ -918,7 +918,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     );
 
     const doiSoatSrc =
-      readSrc("app/(admin)/admin/doi-soat/page.tsx") +
+      readSrc("app/(admin)/admin/reconciliation/page.tsx") +
       "\n" +
       readSrc("features/admin/AdminReconciliationClient.tsx");
     assert.ok(
@@ -1032,7 +1032,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
         total_payable_vnd: 0,
         orders: [{ id: "ord-zero-1" }],
       }),
-      "/don-hang/ord-zero-1"
+      "/orders/ord-zero-1"
     );
     assert.equal(
       checkoutHelpers.resolvePostCheckoutHref({
@@ -1042,7 +1042,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
         total_payable_vnd: 0,
         orders: [{ id: "ord-a" }, { id: "ord-b" }],
       }),
-      "/don-hang"
+      "/orders"
     );
     assert.equal(
       checkoutHelpers.resolvePostCheckoutHref({
@@ -1052,7 +1052,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
         total_payable_vnd: 150000,
         orders: [{ id: "ord-pos-1" }],
       }),
-      "/thanh-toan/cho/pay-pos-1"
+      "/checkout/pending/pay-pos-1"
     );
 
     // Result page status for 0 VND CONFIRMED + SUCCEEDED orders (ZALOPAY, VIETQR, COD)
@@ -1075,7 +1075,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       );
     }
 
-    const checkoutClientSrc = readSrc("app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx");
+    const checkoutClientSrc = readSrc("app/(site)/s/[host]/checkout/CheckoutClient.tsx");
     assert.ok(
       checkoutClientSrc.includes("res.total_payable_vnd > 0") &&
         checkoutClientSrc.includes('!== "SUCCEEDED"'),
@@ -1368,10 +1368,10 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     );
     for (const allowedPath of [
       "/seller",
-      "/seller/don-hang",
-      "/seller/don-hang/ord-123",
-      "/seller/tra-hang",
-      "/seller/tai-chinh",
+      "/seller/orders",
+      "/seller/orders/ord-123",
+      "/seller/returns",
+      "/seller/finance",
     ]) {
       assert.equal(
         sellerVal.isSellerRouteAllowedWhenSuspended(allowedPath),
@@ -1380,14 +1380,14 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       );
     }
     for (const blockedPath of [
-      "/seller/san-pham",
-      "/seller/san-pham/moi",
-      "/seller/khuyen-mai",
-      "/seller/ho-so",
+      "/seller/products",
+      "/seller/products/new",
+      "/seller/promotions",
+      "/seller/profile",
       "/seller/site",
       "/seller/chat",
-      "/seller/tuong-tac",
-      "/seller/bao-cao-ai",
+      "/seller/engagement",
+      "/seller/ai-reports",
     ]) {
       assert.equal(
         sellerVal.isSellerRouteAllowedWhenSuspended(blockedPath),
@@ -1474,9 +1474,9 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     assert.equal(genericDup.message, "Thông tin đã tồn tại trong hệ thống.");
 
     // #7: Payment waiting page neutral loading, steps hidden after paid, paid total label, ZaloPay hold copy
-    const waitPageSrc = readSrc("app/(site)/s/[host]/thanh-toan/cho/[id]/page.tsx");
+    const waitPageSrc = readSrc("app/(site)/s/[host]/checkout/pending/[id]/page.tsx");
     const waitClientSrc = readSrc(
-      "app/(site)/s/[host]/thanh-toan/cho/[id]/PaymentWaitingClient.tsx"
+      "app/(site)/s/[host]/checkout/pending/[id]/PaymentWaitingClient.tsx"
     );
     assert.equal(
       waitPageSrc.includes("Đang tải thông tin thanh toán VietQR"),
@@ -1512,7 +1512,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     const retryBoxSrc = readSrc("features/commerce/RetryPaymentBox.tsx");
     assert.ok(
       retryBoxSrc.includes("COD_PHONE_NOT_VERIFIED") &&
-        retryBoxSrc.includes("/tai-khoan#xac-minh-sdt"),
+        retryBoxSrc.includes("/account#verify-phone"),
       "RetryPaymentBox must render phone verification link when switching to COD fails with COD_PHONE_NOT_VERIFIED"
     );
 

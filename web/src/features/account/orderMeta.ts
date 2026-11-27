@@ -14,6 +14,7 @@ import {
   formatVnd,
   formatVoucherBenefit,
 } from "../../lib/format.ts";
+import { normalizeLegacyRelativeUrl } from "../../lib/legacyPaths.ts";
 import { isPaymentDeadlinePassed } from "../checkout/helpers.ts";
 
 export { formatVoucherBenefit };
@@ -1167,31 +1168,16 @@ export function normalizeNotificationHref(rawLink: string): string | null {
   if (!trimmed || !trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
     return null;
   }
-  if (trimmed === "/orders") {
-    return "/don-hang";
-  }
-  if (trimmed.startsWith("/orders/")) {
-    return `/don-hang/${trimmed.slice("/orders/".length)}`;
-  }
   if (trimmed === "/verify-otp" || trimmed.startsWith("/verify-otp?")) {
-    return "/dang-ky";
+    return "/register";
   }
   if (trimmed === "/seller/dashboard") {
     return "/seller";
   }
-  if (trimmed === "/seller/orders") {
-    return "/seller/don-hang";
-  }
-  if (trimmed.startsWith("/seller/orders/")) {
-    return `/seller/don-hang/${trimmed.slice("/seller/orders/".length)}`;
-  }
-  if (trimmed === "/seller/returns" || trimmed.startsWith("/seller/returns/")) {
-    return "/seller/tra-hang";
-  }
   if (trimmed === "/admin/returns" || trimmed.startsWith("/admin/returns/")) {
-    return "/admin/khieu-nai";
+    return "/admin/disputes";
   }
-  return trimmed;
+  return normalizeLegacyRelativeUrl(trimmed, "auto");
 }
 
 export function getVoucherScopeLabel(scope: string, shopName?: string): string {

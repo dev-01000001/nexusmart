@@ -1,4 +1,4 @@
-// Pure validation helpers for Admin Reconciliation, Refunds & Needs-Review Orders (/admin/doi-soat).
+// Pure validation helpers for Admin Reconciliation, Refunds & Needs-Review Orders (/admin/reconciliation).
 // Zero I/O, zero DOM, safe for route handlers, client components, and Node tests.
 import type { GatewayReconciliationAction } from "../../lib/gateway-types.ts";
 import {

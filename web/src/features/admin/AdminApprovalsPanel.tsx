@@ -463,7 +463,7 @@ export function AdminApprovalsPanel() {
                     <AlertDescription>
                       Lệnh hoàn tiền đã phê duyệt chuyển sang mục{" "}
                       <Link
-                        href="/admin/doi-soat"
+                        href="/admin/reconciliation"
                         className="font-medium text-brand underline underline-offset-4"
                       >
                         Đối soát &amp; sổ cái

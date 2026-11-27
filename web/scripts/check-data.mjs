@@ -344,14 +344,14 @@ check("sanitizeNextPath blocks open-redirect vectors and preserves internal path
     "/\\evil.com",
     "\\\\evil.com",
     "https://evil.com",
-    "https://evil.com/dang-nhap",
+    "https://evil.com/login",
     "http://evil.com",
     "javascript:alert(1)",
     "data:text/html,<script>alert(1)</script>",
     "evil.com",
-    "/tai-khoan\r\nSet-Cookie: x=1",
-    "/tai-khoan\n/evil",
-    "/tai-khoan\u0000",
+    "/account\r\nSet-Cookie: x=1",
+    "/account\n/evil",
+    "/account\u0000",
     "/\t//evil.com",
   ];
   for (const vector of malicious) {
@@ -367,14 +367,14 @@ check("sanitizeNextPath blocks open-redirect vectors and preserves internal path
   assert.equal(sanitizeNextPath("", "/"), "/");
   assert.equal(sanitizeNextPath("/", "/"), "/");
   assert.equal(sanitizeNextPath("/seller", "/"), "/seller");
-  assert.equal(sanitizeNextPath("/admin/doi-soat", "/"), "/admin/doi-soat");
+  assert.equal(sanitizeNextPath("/admin/reconciliation", "/"), "/admin/reconciliation");
   assert.equal(
-    sanitizeNextPath("/thanh-toan?step=2&voucher=NEXUS30#summary", "/"),
-    "/thanh-toan?step=2&voucher=NEXUS30#summary"
+    sanitizeNextPath("/checkout?step=2&voucher=NEXUS30#summary", "/"),
+    "/checkout?step=2&voucher=NEXUS30#summary"
   );
   assert.equal(
-    sanitizeNextPath("/san-pham/ao-thun-cotton?color=trang", "/"),
-    "/san-pham/ao-thun-cotton?color=trang"
+    sanitizeNextPath("/products/ao-thun-cotton?color=trang", "/"),
+    "/products/ao-thun-cotton?color=trang"
   );
 });
 

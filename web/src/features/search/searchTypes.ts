@@ -581,7 +581,7 @@ export function buildSearchFilterUrl(params: {
     sp.set("page", String(Math.trunc(params.page)));
   }
   const qs = sp.toString();
-  return qs ? `/tim-kiem?${qs}` : "/tim-kiem";
+  return qs ? `/search?${qs}` : "/search";
 }
 
 export function productToSearchItem(product: Product): SearchResultItem {

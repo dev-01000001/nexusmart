@@ -54,8 +54,8 @@ export function buildSellerNavGroups({
       label: "Site bán hàng",
       icon: LayoutTemplate,
       children: [
-        { href: "/seller/site/ten-mien", label: "Tên miền riêng" },
-        { href: "/seller/site/xem-truoc", label: "Xem trước" },
+        { href: "/seller/site/domains", label: "Tên miền riêng" },
+        { href: "/seller/site/preview", label: "Xem trước" },
       ],
     },
   ];
@@ -71,17 +71,17 @@ export function buildSellerNavGroups({
 
   storeItems.push(
     {
-      href: "/seller/tai-chinh",
+      href: "/seller/finance",
       label: "Tài chính",
       icon: Wallet,
     },
     {
-      href: "/seller/bao-cao-ai",
+      href: "/seller/ai-reports",
       label: "Báo cáo AI",
       icon: Sparkles,
     },
     {
-      href: "/seller/ho-so",
+      href: "/seller/profile",
       label: "Hồ sơ",
       icon: Settings,
     }
@@ -98,25 +98,25 @@ export function buildSellerNavGroups({
           match: "exact",
         },
         {
-          href: "/seller/don-hang",
+          href: "/seller/orders",
           label: "Đơn hàng",
           icon: ShoppingBag,
           badge: pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
         },
         {
-          href: "/seller/tra-hang",
+          href: "/seller/returns",
           label: "Trả hàng",
           icon: RotateCcw,
           badge: pendingReturnsCount > 0 ? pendingReturnsCount : undefined,
         },
         {
-          href: "/seller/san-pham",
+          href: "/seller/products",
           label: "Sản phẩm",
           icon: Package,
-          children: [{ href: "/seller/san-pham/moi", label: "Thêm sản phẩm mới" }],
+          children: [{ href: "/seller/products/new", label: "Thêm sản phẩm mới" }],
         },
         {
-          href: "/seller/khuyen-mai",
+          href: "/seller/promotions",
           label: "Khuyến mãi",
           icon: Tag,
         },
@@ -132,7 +132,7 @@ export function buildSellerNavGroups({
           badge: unreadChatCount > 0 ? unreadChatCount : undefined,
         },
         {
-          href: "/seller/tuong-tac",
+          href: "/seller/engagement",
           label: "Tương tác",
           icon: FileText,
         },
@@ -177,25 +177,25 @@ export function buildSellerCommandItems({
     {
       label: "Đơn hàng",
       group: "Vận hành",
-      href: "/seller/don-hang",
+      href: "/seller/orders",
       keywords: ["don hang", "xac nhan", "van chuyen", "giao hang", "cod", "vietqr"],
     },
     {
       label: "Trả hàng",
       group: "Vận hành",
-      href: "/seller/tra-hang",
+      href: "/seller/returns",
       keywords: ["tra hang", "hoan tien", "doi tra", "tranh chap", "return"],
     },
     {
       label: "Sản phẩm",
       group: "Vận hành",
-      href: "/seller/san-pham",
+      href: "/seller/products",
       keywords: ["san pham", "sku", "ton kho", "nhap hang", "bien the", "csv"],
     },
     {
       label: "Khuyến mãi",
       group: "Vận hành",
-      href: "/seller/khuyen-mai",
+      href: "/seller/promotions",
       keywords: ["khuyen mai", "voucher", "ma giam gia", "flash sale", "chuong trinh"],
     },
     {
@@ -207,7 +207,7 @@ export function buildSellerCommandItems({
     {
       label: "Tương tác",
       group: "Khách hàng",
-      href: "/seller/tuong-tac",
+      href: "/seller/engagement",
       keywords: ["tuong tac", "danh gia", "ai", "thong bao"],
     },
     {
@@ -219,55 +219,55 @@ export function buildSellerCommandItems({
     {
       label: "Tài chính",
       group: "Cửa hàng",
-      href: "/seller/tai-chinh",
+      href: "/seller/finance",
       keywords: ["tai chinh", "so du", "doi soat", "so cai", "hoa hong", "ngan hang"],
     },
     {
       label: "Báo cáo AI",
       group: "Cửa hàng",
-      href: "/seller/bao-cao-ai",
+      href: "/seller/ai-reports",
       keywords: ["bao cao ai", "phan tich", "doanh thu", "tro ly"],
     },
     {
       label: "Hồ sơ",
       group: "Cửa hàng",
-      href: "/seller/ho-so",
+      href: "/seller/profile",
       keywords: ["ho so", "kho lay hang", "dia chi", "van chuyen", "freeship", "tra loi tu dong"],
     },
     {
       label: "Thêm sản phẩm mới",
       group: "Thao tác nhanh",
-      href: "/seller/san-pham/moi",
+      href: "/seller/products/new",
       keywords: ["them san pham moi", "tao sku", "dang ban"],
     },
     {
       label: "Đơn chờ xác nhận",
       group: "Thao tác nhanh",
-      href: "/seller/don-hang?status=CONFIRMED",
+      href: "/seller/orders?status=CONFIRMED",
       keywords: ["don cho xac nhan", "confirmed", "xu ly"],
     },
     {
       label: "SKU sắp hết hàng",
       group: "Thao tác nhanh",
-      href: "/seller/san-pham?filter=LOW_OOS",
+      href: "/seller/products?filter=LOW_OOS",
       keywords: ["sku sap het hang", "ton kho thap", "nhap ton"],
     },
     {
       label: "Xử lý yêu cầu trả hàng",
       group: "Thao tác nhanh",
-      href: "/seller/tra-hang",
+      href: "/seller/returns",
       keywords: ["duyet yeu cau doi tra", "tra hang", "hoan tien", "return"],
     },
     {
       label: "Quản lý tên miền riêng",
       group: "Thao tác nhanh",
-      href: "/seller/site/ten-mien",
+      href: "/seller/site/domains",
       keywords: ["ten mien rieng", "dns", "domain", "site"],
     },
     {
       label: "Xem trước bản nháp site",
       group: "Thao tác nhanh",
-      href: "/seller/site/xem-truoc",
+      href: "/seller/site/preview",
       keywords: ["xem truoc ban nhap", "preview site"],
     },
   ];

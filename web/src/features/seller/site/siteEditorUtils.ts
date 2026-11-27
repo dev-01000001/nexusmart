@@ -687,7 +687,7 @@ export function createDefaultSiteConfig(shopName: string, shopDescription = ""):
           subtitle: tagline,
           image_url: "/banners/campaign-everyday.jpg",
           cta_label: "Xem tất cả sản phẩm",
-          cta_href: "/san-pham",
+          cta_href: "/products",
         },
       },
       {
@@ -772,7 +772,7 @@ export function createSectionTemplate(type: SiteSectionType, existingCount: numb
           subtitle: "Hoàn thiện chỉn chu, thông số rõ ràng và tồn kho cập nhật trực tiếp.",
           image_url: "/banners/campaign-everyday.jpg",
           cta_label: "Khám phá ngay",
-          cta_href: "/san-pham",
+          cta_href: "/products",
         },
       };
     case "featured_products":
@@ -822,7 +822,7 @@ export function createSectionTemplate(type: SiteSectionType, existingCount: numb
           subtitle: "Kết hợp nhiều sản phẩm trong cùng một đơn hàng để tối ưu chi phí vận chuyển.",
           image_url: "/banners/vietnam-workshop.jpg",
           cta_label: "Xem danh mục",
-          cta_href: "/san-pham",
+          cta_href: "/products",
         },
       };
     case "voucher_strip":
@@ -885,7 +885,7 @@ export function createBlockTemplate(type: SiteBlockType, existingCount: number):
       return {
         id,
         type: "cta",
-        props: { label: "Xem toàn bộ sản phẩm", href: "/san-pham", style: "primary" },
+        props: { label: "Xem toàn bộ sản phẩm", href: "/products", style: "primary" },
       };
     case "image":
       return {
@@ -968,7 +968,7 @@ export function createSectionV2Template(
           title: "Khung hình Lookbook mới",
           subtitle: "Trưng bày cận cảnh chi tiết hoàn thiện và không gian sử dụng sản phẩm.",
           cta_label: "Xem danh mục",
-          cta_href: "/san-pham",
+          cta_href: "/products",
         },
         blocks: [
           {

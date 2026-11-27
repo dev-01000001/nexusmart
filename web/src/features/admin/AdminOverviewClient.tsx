@@ -245,7 +245,7 @@ function AdminOverviewContent({
         categoryLabel: "Đối soát lệch",
         title: `Sổ cái ghi kép lệch ${formatSignedVnd(ledgerDiff)}`,
         meta: `Nợ ${formatVnd(ledger?.total_debits_vnd ?? 0)} / Có ${formatVnd(ledger?.total_credits_vnd ?? 0)}`,
-        href: "/admin/doi-soat",
+        href: "/admin/reconciliation",
         cta: "Đối soát ngay",
         urgent: true,
       });
@@ -259,7 +259,7 @@ function AdminOverviewContent({
           categoryLabel: "Cần rà soát",
           title: `Đơn ${ord.order_code}`,
           meta: `${shopLabel}, ${formatVnd(ord.total_payable_vnd)}`,
-          href: "/admin/doi-soat?tab=needs-review",
+          href: "/admin/reconciliation?tab=needs-review",
           cta: "Rà soát",
           urgent: true,
         });
@@ -277,7 +277,7 @@ function AdminOverviewContent({
             ret.refund_amount_vnd > 0
               ? `Hoàn dự kiến ${formatVnd(ret.refund_amount_vnd)}`
               : ret.reason || "Đang khiếu nại",
-          href: `/admin/khieu-nai?selected=${encodeURIComponent(ret.id)}`,
+          href: `/admin/disputes?selected=${encodeURIComponent(ret.id)}`,
           cta: "Phân xử",
           urgent: true,
         });
@@ -296,7 +296,7 @@ function AdminOverviewContent({
           ]
             .filter(Boolean)
             .join(", "),
-          href: `/admin/gian-hang?selected=${encodeURIComponent(shop.id)}`,
+          href: `/admin/shops?selected=${encodeURIComponent(shop.id)}`,
           cta: "Duyệt hồ sơ",
         });
       }
@@ -310,7 +310,7 @@ function AdminOverviewContent({
           categoryLabel: "Sản phẩm",
           title: prod.name,
           meta: `${shopLabel}, ${formatVnd(prod.min_price_vnd)}`,
-          href: `/admin/kiem-duyet?selected=${encodeURIComponent(prod.id)}`,
+          href: `/admin/moderation?selected=${encodeURIComponent(prod.id)}`,
           cta: "Kiểm duyệt",
         });
       }
@@ -492,7 +492,7 @@ function AdminOverviewContent({
         primaryAction={
           canShops ? (
             <Button size="sm" asChild>
-              <Link href="/admin/gian-hang">Duyệt gian hàng</Link>
+              <Link href="/admin/shops">Duyệt gian hàng</Link>
             </Button>
           ) : undefined
         }
@@ -778,7 +778,7 @@ function AdminOverviewContent({
             <div className="grid grid-cols-2 gap-2 pt-1">
               {canShops && (
                 <Link
-                  href="/admin/gian-hang"
+                  href="/admin/shops"
                   className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
                 >
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -792,7 +792,7 @@ function AdminOverviewContent({
               )}
               {canProducts && (
                 <Link
-                  href="/admin/kiem-duyet"
+                  href="/admin/moderation"
                   className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
                 >
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -806,7 +806,7 @@ function AdminOverviewContent({
               )}
               {canReturns && (
                 <Link
-                  href="/admin/khieu-nai"
+                  href="/admin/disputes"
                   className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
                 >
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -820,7 +820,7 @@ function AdminOverviewContent({
               )}
               {canOrders && (
                 <Link
-                  href="/admin/doi-soat?tab=needs-review"
+                  href="/admin/reconciliation?tab=needs-review"
                   className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
                 >
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -836,7 +836,7 @@ function AdminOverviewContent({
             {canLedger && (
               <div className="pt-1">
                 <Link
-                  href="/admin/doi-soat"
+                  href="/admin/reconciliation"
                   className="text-xs font-medium text-brand hover:underline"
                 >
                   Mở đối soát →
@@ -1123,7 +1123,7 @@ function AdminOverviewContent({
                 <CardTitle id="channel-recon-heading">Tài khoản sổ cái</CardTitle>
                 <CardAction>
                   <Link
-                    href="/admin/doi-soat"
+                    href="/admin/reconciliation"
                     className="text-xs font-medium text-brand hover:underline"
                   >
                     Xem tất cả ({formatInt(ledger?.accounts.length ?? 0)})

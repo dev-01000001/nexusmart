@@ -9,6 +9,7 @@ import type { Voucher } from "@/data/vouchers";
 import { MODEL_SHOTS } from "@/data/media";
 import { ApiError, api } from "@/lib/api";
 import type { GatewayNotificationPreferences } from "@/lib/gateway-types";
+import { normalizeAccountTab, normalizeLegacyHash, type AccountTabKey } from "@/lib/legacyPaths";
 import { getProvinceByCode } from "@/lib/provinces";
 import { formatDateVi, formatVnd } from "@/lib/format";
 import { useSession, type SessionUser } from "@/components/SessionProvider";
@@ -50,16 +51,21 @@ import {
 import type { OrderView } from "./orderView";
 import { SITE_PAGE_CONTAINER, orderStatusTone } from "./ui/siteStatus";
 
-type AccountTabKey = "tong-quan" | "dia-chi" | "voucher" | "yeu-thich";
-
 const ACCOUNT_TABS: Array<{ key: AccountTabKey; label: string }> = [
-  { key: "tong-quan", label: "Hồ sơ" },
-  { key: "dia-chi", label: "Sổ địa chỉ" },
-  { key: "voucher", label: "Mã giảm giá" },
-  { key: "yeu-thich", label: "Yêu thích" },
+  { key: "overview", label: "Hồ sơ" },
+  { key: "addresses", label: "Sổ địa chỉ" },
+  { key: "vouchers", label: "Mã giảm giá" },
+  { key: "wishlist", label: "Yêu thích" },
 ];
 
 const VALID_TABS = new Set<AccountTabKey>(ACCOUNT_TABS.map((t) => t.key));
+
+const OVERVIEW_SECTION_ANCHORS = new Set([
+  "profile-info",
+  "verify-phone",
+  "notification-settings",
+  "recent-orders",
+]);
 
 export interface AccountClientViewProps {
   brandName: string;
@@ -177,18 +183,17 @@ function AccountClientInner({
     showToast,
   } = useStore();
 
-  const tabParam = searchParams.get("tab") as AccountTabKey | null;
-  const [activeTab, setActiveTab] = useState<AccountTabKey>(
-    tabParam && VALID_TABS.has(tabParam) ? tabParam : "tong-quan"
-  );
+  const rawTabParam = searchParams.get("tab");
+  const resolvedTabParam = normalizeAccountTab(rawTabParam);
+  const [activeTab, setActiveTab] = useState<AccountTabKey>(resolvedTabParam ?? "overview");
 
   useEffect(() => {
-    if (tabParam && VALID_TABS.has(tabParam)) {
-      setActiveTab(tabParam);
-    } else if (!tabParam) {
-      setActiveTab("tong-quan");
+    if (resolvedTabParam) {
+      setActiveTab(resolvedTabParam);
+    } else if (!rawTabParam) {
+      setActiveTab("overview");
     }
-  }, [tabParam]);
+  }, [rawTabParam, resolvedTabParam]);
 
   const handleTabChange = useCallback((next: string) => {
     if (!VALID_TABS.has(next as AccountTabKey)) return;
@@ -217,7 +222,7 @@ function AccountClientInner({
   );
   const [savingVoucherCode, setSavingVoucherCode] = useState<string | null>(null);
 
-  // Phone OTP verification state (#xac-minh-sdt)
+  // Phone OTP verification state (#verify-phone)
   const [otpPhoneInput, setOtpPhoneInput] = useState<string>(initialProfile.phone || "");
   const [otpCodeInput, setOtpCodeInput] = useState<string>("");
   const [otpSent, setOtpSent] = useState<boolean>(false);
@@ -258,10 +263,12 @@ function AccountClientInner({
   }, [otpTimerActive]);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.location.hash === "#xac-minh-sdt") {
-      setActiveTab("tong-quan");
+    if (typeof window === "undefined" || !window.location.hash) return;
+    const targetId = normalizeLegacyHash(window.location.hash).replace(/^#/, "");
+    if (OVERVIEW_SECTION_ANCHORS.has(targetId)) {
+      setActiveTab("overview");
       window.setTimeout(() => {
-        document.getElementById("xac-minh-sdt")?.scrollIntoView({ behavior: "smooth" });
+        document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
       }, 120);
     }
   }, []);
@@ -518,7 +525,7 @@ function AccountClientInner({
   const handleApplyVoucher = (voucher: Voucher) => {
     setSelectedVoucher(voucher.id ?? voucher.code);
     showToast(`Đã chọn mã ${voucher.code}.`);
-    router.push("/gio-hang");
+    router.push("/cart");
   };
 
   const handleAddWishlistToCart = async (prod: Product) => {
@@ -526,7 +533,7 @@ function AccountClientInner({
       prod.skus.find((s) => s.size === "L" && s.stock > 0 && s.skuId) ??
       prod.skus.find((s) => s.stock > 0 && s.skuId);
     if (!defaultVariant?.skuId) {
-      router.push(`/san-pham/${prod.slug}`);
+      router.push(`/products/${prod.slug}`);
       return;
     }
     const res = await addToCart({
@@ -536,7 +543,7 @@ function AccountClientInner({
       size: defaultVariant.size,
     });
     if (res.unauthenticated) {
-      router.push("/dang-nhap?next=%2Ftai-khoan%3Ftab%3Dyeu-thich");
+      router.push("/login?next=%2Faccount%3Ftab%3Dwishlist");
     }
   };
 
@@ -565,7 +572,7 @@ function AccountClientInner({
           <ErrorState
             title="Chưa thể tải hồ sơ tài khoản."
             description={initialError ?? "Thử lại sau ít giây."}
-            retryHref="/tai-khoan"
+            retryHref="/account"
             className="border border-border shadow-none"
           />
         </div>
@@ -587,7 +594,7 @@ function AccountClientInner({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild className="min-h-10 shadow-none sm:min-h-9">
-              <Link href="/don-hang">
+              <Link href="/orders">
                 <Package className="size-4" aria-hidden="true" />
                 <span>Đơn hàng</span>
                 <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[11px] tabular-nums">
@@ -599,7 +606,7 @@ function AccountClientInner({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => void logout("/dang-nhap")}
+              onClick={() => void logout("/login")}
               className="min-h-10 text-destructive hover:text-destructive sm:min-h-9"
             >
               <LogOut className="size-4" aria-hidden="true" />
@@ -617,11 +624,11 @@ function AccountClientInner({
             >
               {ACCOUNT_TABS.map((tab) => {
                 const count =
-                  tab.key === "dia-chi"
+                  tab.key === "addresses"
                     ? addresses.length
-                    : tab.key === "voucher"
+                    : tab.key === "vouchers"
                       ? vouchers.length
-                      : tab.key === "yeu-thich"
+                      : tab.key === "wishlist"
                         ? wishlistedProducts.length
                         : null;
                 return (
@@ -643,9 +650,9 @@ function AccountClientInner({
           </div>
 
           {/* Tab 1: Hồ sơ (A5 grouped rows) */}
-          <TabsContent value="tong-quan" className="space-y-6">
+          <TabsContent value="overview" className="space-y-6">
             <AccountSettingsRow
-              id="thong-tin-ho-so"
+              id="profile-info"
               title="Hồ sơ"
               description="Thông tin liên hệ được dùng khi đặt hàng và nhận thông báo giao vận."
             >
@@ -758,7 +765,7 @@ function AccountClientInner({
             <Separator />
 
             <AccountSettingsRow
-              id="xac-minh-sdt"
+              id="verify-phone"
               title="Xác minh số điện thoại"
               description="Cần thiết khi thanh toán khi nhận hàng (COD) và nhận thông báo giao vận."
               badge={
@@ -870,7 +877,7 @@ function AccountClientInner({
             <Separator />
 
             <AccountSettingsRow
-              id="cai-dat-thong-bao"
+              id="notification-settings"
               title="Cài đặt thông báo"
               description="Chọn kênh nhận cập nhật về đơn hàng, ưu đãi và bảo mật tài khoản."
             >
@@ -973,12 +980,12 @@ function AccountClientInner({
             <Separator />
 
             <AccountSettingsRow
-              id="don-gan-day"
+              id="recent-orders"
               title="Đơn gần đây"
               description={`Tổng cộng ${totalOrders} đơn hàng đã đặt tại ${brandName}.`}
               action={
                 <Link
-                  href="/don-hang"
+                  href="/orders"
                   className="text-xs font-medium text-brand hover:underline tabular-nums"
                 >
                   Xem tất cả ({totalOrders})
@@ -992,7 +999,7 @@ function AccountClientInner({
                   description="Bắt đầu mua sắm để theo dõi tiến trình giao hàng tại đây."
                   action={
                     <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
-                      <Link href="/san-pham">Xem sản phẩm</Link>
+                      <Link href="/products">Xem sản phẩm</Link>
                     </Button>
                   }
                   className="border border-border shadow-none"
@@ -1006,7 +1013,7 @@ function AccountClientInner({
                       return (
                         <Link
                           key={order.id}
-                          href={`/don-hang/${order.id}`}
+                          href={`/orders/${order.id}`}
                           className="flex items-center gap-3 py-3 transition-colors hover:opacity-85"
                         >
                           <img
@@ -1042,7 +1049,7 @@ function AccountClientInner({
           </TabsContent>
 
           {/* Tab 2: Sổ địa chỉ (A5 + Sheet) */}
-          <TabsContent value="dia-chi" className="space-y-4">
+          <TabsContent value="addresses" className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-foreground">Sổ địa chỉ</h2>
@@ -1170,7 +1177,7 @@ function AccountClientInner({
           </TabsContent>
 
           {/* Tab 3: Mã giảm giá */}
-          <TabsContent value="voucher" className="space-y-4">
+          <TabsContent value="vouchers" className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-foreground">Mã giảm giá</h2>
@@ -1190,7 +1197,7 @@ function AccountClientInner({
                 description={`Theo dõi trang ưu đãi của ${brandName} để lưu mã giảm giá mới nhất.`}
                 action={
                   <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
-                    <Link href="/san-pham">Xem sản phẩm</Link>
+                    <Link href="/products">Xem sản phẩm</Link>
                   </Button>
                 }
                 className="border border-border shadow-none"
@@ -1253,7 +1260,7 @@ function AccountClientInner({
           </TabsContent>
 
           {/* Tab 4: Yêu thích */}
-          <TabsContent value="yeu-thich" className="space-y-8">
+          <TabsContent value="wishlist" className="space-y-8">
             <section className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1262,7 +1269,7 @@ function AccountClientInner({
                     Sản phẩm bạn đã đánh dấu để xem lại hoặc thêm nhanh vào giỏ.
                   </p>
                 </div>
-                <Link href="/san-pham" className="text-xs font-medium text-brand hover:underline">
+                <Link href="/products" className="text-xs font-medium text-brand hover:underline">
                   Xem thêm
                 </Link>
               </div>
@@ -1274,7 +1281,7 @@ function AccountClientInner({
                   description="Nhấn biểu tượng tim trên trang sản phẩm để lưu lại những mẫu bạn ưng ý."
                   action={
                     <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
-                      <Link href="/san-pham">Xem sản phẩm</Link>
+                      <Link href="/products">Xem sản phẩm</Link>
                     </Button>
                   }
                   className="border border-border shadow-none"
@@ -1294,7 +1301,7 @@ function AccountClientInner({
                         className="overflow-hidden border border-border py-0 shadow-none"
                       >
                         <Link
-                          href={`/san-pham/${prod.slug}`}
+                          href={`/products/${prod.slug}`}
                           className="block aspect-[4/5] w-full overflow-hidden bg-muted"
                         >
                           <img
@@ -1308,7 +1315,7 @@ function AccountClientInner({
                         </Link>
                         <CardContent className="space-y-2.5 p-4">
                           <Link
-                            href={`/san-pham/${prod.slug}`}
+                            href={`/products/${prod.slug}`}
                             className="line-clamp-2 text-sm font-semibold text-foreground hover:text-brand hover:underline"
                           >
                             {prod.name}

@@ -86,7 +86,7 @@ export function DenseGridHeroSearch({
           {previewMode ? (
             <span className={cn(pillBase, pillActive)}>Tất cả ({productCount})</span>
           ) : (
-            <Link href="/san-pham" className={cn(pillBase, pillActive)}>
+            <Link href="/products" className={cn(pillBase, pillActive)}>
               Tất cả ({productCount})
             </Link>
           )}
@@ -98,7 +98,7 @@ export function DenseGridHeroSearch({
             ) : (
               <Link
                 key={cat.slug}
-                href={`/san-pham?cat=${encodeURIComponent(cat.slug)}`}
+                href={`/products?cat=${encodeURIComponent(cat.slug)}`}
                 className={cn(pillBase, pillIdle)}
               >
                 {cat.name}

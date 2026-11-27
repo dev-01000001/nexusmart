@@ -452,7 +452,7 @@ export function SiteChatWidget({
     });
   };
 
-  const loginHref = `/dang-nhap?next=${encodeURIComponent(pathname || "/")}`;
+  const loginHref = `/login?next=${encodeURIComponent(pathname || "/")}`;
   const statusInfo = connectionStatusMeta(connStatus);
   const safeContextImage = sanitizeSafeUrl(productContext?.image);
 
@@ -680,7 +680,7 @@ export function SiteChatWidget({
                           ) : msg.kind === "product" ? (
                             (() => {
                               const card = parseProductRefCard(msg);
-                              const productHref = `/san-pham/${encodeURIComponent(card.slug || msg.ref_id)}`;
+                              const productHref = `/products/${encodeURIComponent(card.slug || msg.ref_id)}`;
                               return (
                                 <Link
                                   href={productHref}
@@ -714,7 +714,7 @@ export function SiteChatWidget({
                           ) : msg.kind === "order" ? (
                             (() => {
                               const card = parseOrderRefCard(msg);
-                              const orderHref = `/don-hang/${encodeURIComponent(msg.ref_id)}`;
+                              const orderHref = `/orders/${encodeURIComponent(msg.ref_id)}`;
                               return (
                                 <Link
                                   href={orderHref}

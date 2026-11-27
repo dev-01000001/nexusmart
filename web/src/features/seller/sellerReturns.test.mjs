@@ -177,7 +177,7 @@ test("normalizeSellerNotifications sanitizes links and summarizeNotifications ag
         category: "ORDER",
         title: "Đơn mới chờ xác nhận",
         body: "Đơn NM-001 vừa được thanh toán",
-        link: "/seller/don-hang/ord-1",
+        link: "/seller/orders/ord-1",
         is_read: false,
         created_at: "2026-11-21T07:00:00Z",
       },
@@ -195,7 +195,7 @@ test("normalizeSellerNotifications sanitizes links and summarizeNotifications ag
         category: "SYSTEM",
         title: "Cập nhật lịch đối soát",
         body: "Đối soát tuần này hoàn tất",
-        link: "https://nexusmart.vn/seller/tai-chinh",
+        link: "https://nexusmart.vn/seller/finance",
         is_read: false,
         created_at: "2026-11-20T18:00:00Z",
       },
@@ -205,9 +205,9 @@ test("normalizeSellerNotifications sanitizes links and summarizeNotifications ag
   });
 
   assert.equal(normalized.items.length, 3);
-  assert.equal(normalized.items[0].link, "/seller/don-hang/ord-1");
+  assert.equal(normalized.items[0].link, "/seller/orders/ord-1");
   assert.equal(normalized.items[1].link, "");
-  assert.equal(normalized.items[2].link, "https://nexusmart.vn/seller/tai-chinh");
+  assert.equal(normalized.items[2].link, "https://nexusmart.vn/seller/finance");
   assert.equal(normalizeSellerNotification({}), null);
 
   const summary = summarizeNotifications(normalized.items);

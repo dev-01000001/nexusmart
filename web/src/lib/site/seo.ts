@@ -88,7 +88,7 @@ export function buildSiteMetadata(opts: {
 
 /**
  * Site PDP metadata: `alternates.canonical` is ALWAYS the product's own URL on this site
- * (`<siteOrigin>/san-pham/<slug>`), since there is no marketplace PDP.
+ * (`<siteOrigin>/products/<slug>`), since there is no marketplace PDP.
  */
 export function buildSiteProductMetadata(opts: {
   config: SiteConfig;
@@ -97,7 +97,7 @@ export function buildSiteProductMetadata(opts: {
   productDescription?: string;
   siteOrigin: string;
 }): Metadata {
-  const pathname = `/san-pham/${encodeURIComponent(opts.productSlug)}`;
+  const pathname = `/products/${encodeURIComponent(opts.productSlug)}`;
   const cleanOrigin = opts.siteOrigin.trim().replace(/\/+$/, "");
   const canonicalUrl = cleanOrigin ? `${cleanOrigin}${pathname}` : pathname;
 

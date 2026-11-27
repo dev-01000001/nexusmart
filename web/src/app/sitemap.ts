@@ -31,9 +31,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (isTenantSiteHost(cls)) {
     const buildCoreEntries = (siteOrigin: string, lastModified: Date): MetadataRoute.Sitemap => [
       { url: `${siteOrigin}/`, lastModified, changeFrequency: "daily", priority: 1 },
-      { url: `${siteOrigin}/san-pham`, lastModified, changeFrequency: "daily", priority: 0.9 },
-      { url: `${siteOrigin}/chinh-sach`, lastModified, changeFrequency: "monthly", priority: 0.5 },
-      { url: `${siteOrigin}/gioi-thieu`, lastModified, changeFrequency: "monthly", priority: 0.6 },
+      { url: `${siteOrigin}/products`, lastModified, changeFrequency: "daily", priority: 0.9 },
+      { url: `${siteOrigin}/policies`, lastModified, changeFrequency: "monthly", priority: 0.5 },
+      { url: `${siteOrigin}/about`, lastModified, changeFrequency: "monthly", priority: 0.6 },
     ];
 
     let bundle;
@@ -63,7 +63,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     for (const product of bundle.products) {
       entries.push({
-        url: `${siteOrigin}/san-pham/${encodeURIComponent(product.slug)}`,
+        url: `${siteOrigin}/products/${encodeURIComponent(product.slug)}`,
         lastModified,
         changeFrequency: "daily",
         priority: 0.8,
@@ -82,13 +82,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: `${platformOrigin}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
     {
-      url: `${platformOrigin}/ve-nexusmart`,
+      url: `${platformOrigin}/about`,
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
-      url: `${platformOrigin}/tro-giup`,
+      url: `${platformOrigin}/help`,
       lastModified: now,
       changeFrequency: "monthly",
       priority: 0.6,

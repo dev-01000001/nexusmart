@@ -1,5 +1,5 @@
-// Pure rules for redirecting old marketplace URLs (`/gian-hang/<slug>`, `/san-pham/<slug>`)
-// on the root host to the matching shop site. Client-safe, unit tested.
+// Pure rules for redirecting legacy marketplace URLs on the root host to the matching shop site.
+// Client-safe, unit tested.
 import type { DirectorySite } from "./directoryModel";
 
 function foldName(name: string): string {
@@ -31,5 +31,5 @@ export function shopMatchesLegacySlug(
 /** Absolute URL on the shop site: its home page, or a product page when `productSlug` is set. */
 export function legacySiteTarget(origin: string, productSlug?: string): string {
   const base = origin.replace(/\/+$/, "");
-  return productSlug ? `${base}/san-pham/${encodeURIComponent(productSlug)}` : `${base}/`;
+  return productSlug ? `${base}/products/${encodeURIComponent(productSlug)}` : `${base}/`;
 }

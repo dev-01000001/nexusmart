@@ -91,16 +91,16 @@ export async function assertNoHorizontalOverflow(page: Page, label: string): Pro
 export async function assertAuthenticatedSiteNav(page: Page): Promise<void> {
   const width = page.viewportSize()?.width ?? 1440;
   if (width >= 1024) {
-    await expect(page.locator('header a[href="/don-hang"]')).toBeVisible();
-    await expect(page.locator('header a[href="/tai-khoan"]')).toBeVisible();
+    await expect(page.locator('header a[href="/orders"]')).toBeVisible();
+    await expect(page.locator('header a[href="/account"]')).toBeVisible();
     return;
   }
   const menuBtn = page.getByRole("button", { name: "Mở trình đơn cửa hàng" });
   await expect(menuBtn).toBeVisible();
   await menuBtn.click();
   const drawer = page.getByRole("dialog");
-  await expect(drawer.locator('a[href="/don-hang"]').first()).toBeVisible();
-  await expect(drawer.locator('a[href="/tai-khoan"]').first()).toBeVisible();
+  await expect(drawer.locator('a[href="/orders"]').first()).toBeVisible();
+  await expect(drawer.locator('a[href="/account"]').first()).toBeVisible();
   const closeBtn = drawer.getByRole("button", { name: /Đóng/i }).first();
   if (await closeBtn.isVisible().catch(() => false)) {
     await closeBtn.click();
@@ -110,15 +110,15 @@ export async function assertAuthenticatedSiteNav(page: Page): Promise<void> {
 }
 
 /**
- * Registers a fresh buyer via `/dang-ky`, verifies Mailpit email OTP, confirms authenticated nav,
- * and optionally verifies phone OTP on `/tai-khoan#xac-minh-sdt` (required for COD).
+ * Registers a fresh buyer via `/register`, verifies Mailpit email OTP, confirms authenticated nav,
+ * and optionally verifies phone OTP on `/account#verify-phone` (required for COD).
  */
 export async function registerBuyerViaUi(
   page: Page,
   buyer: BuyerAccount,
   options: { verifyPhone?: boolean } = {}
 ): Promise<void> {
-  await page.goto("/dang-ky");
+  await page.goto("/register");
 
   await expect(page.locator("#reg-name")).toBeVisible();
   await page.locator("#reg-name").fill(buyer.fullName);
@@ -138,17 +138,17 @@ export async function registerBuyerViaUi(
   await otpInput.fill(otpCode);
   await page.getByRole("button", { name: "Xác thực và hoàn tất" }).click();
 
-  await page.waitForURL((url) => !url.pathname.startsWith("/dang-ky"), {
+  await page.waitForURL((url) => !url.pathname.startsWith("/register"), {
     timeout: 25_000,
     waitUntil: "commit",
   });
 
-  if (new URL(page.url()).pathname.startsWith("/dang-nhap")) {
+  if (new URL(page.url()).pathname.startsWith("/login")) {
     await expect(page.locator("#login-email")).toBeVisible();
     await page.locator("#login-email").fill(buyer.email);
     await page.locator("#login-password").fill(buyer.password);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
-    await page.waitForURL((url) => !url.pathname.startsWith("/dang-nhap"), {
+    await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
       timeout: 25_000,
       waitUntil: "commit",
     });
@@ -158,8 +158,8 @@ export async function registerBuyerViaUi(
 
   if (options.verifyPhone) {
     const seenIds = await snapshotMailpitIds(buyer.email);
-    await page.goto("/tai-khoan#xac-minh-sdt");
-    const phoneSection = page.locator("#xac-minh-sdt");
+    await page.goto("/account#verify-phone");
+    const phoneSection = page.locator("#verify-phone");
     await expect(phoneSection).toBeVisible();
     const phoneInput = page.locator("#acc-otp-phone");
     const verifiedBadge = phoneSection.getByText("Đã xác minh", { exact: true });

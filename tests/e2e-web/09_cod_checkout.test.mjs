@@ -120,10 +120,10 @@ describe("09. COD checkout on site host + SHOP voucher & retirement of multi-sho
       assert.equal(detail.order.paymentMethod, "cod");
       assert.ok(Number(detail.order.shopVoucherDiscount || 0) > 0);
 
-      const ssr = await buyerA.page(`/don-hang/${encodeURIComponent(created.id)}`);
-      expectStatus(ssr, 200, `GET ${SITE_A_HOST}/don-hang/${created.id}`);
-      assert.ok(ssr.text.includes(created.order_code), `SSR /don-hang/${created.id} must show order_code`);
-      assertNoInternalErrorLeak(ssr.text, `SSR /don-hang/${created.id}`);
+      const ssr = await buyerA.page(`/orders/${encodeURIComponent(created.id)}`);
+      expectStatus(ssr, 200, `GET ${SITE_A_HOST}/orders/${created.id}`);
+      assert.ok(ssr.text.includes(created.order_code), `SSR /orders/${created.id} must show order_code`);
+      assertNoInternalErrorLeak(ssr.text, `SSR /orders/${created.id}`);
     } finally {
       await cancelOrderBestEffort(buyerA, createdOrderId, "09_cod_checkout cleanup");
       await buyerA.post("/api/auth/logout", {}).catch(() => {});
@@ -132,7 +132,7 @@ describe("09. COD checkout on site host + SHOP voucher & retirement of multi-sho
 
   it("confirms multi-shop marketplace cart/checkout & platform vouchers are retired on root and site hosts", async () => {
     const anonRoot = new Browser("cod-root-retired").at(ROOT_HOST);
-    for (const path of ["/gio-hang", "/thanh-toan", "/don-hang", "/danh-muc"]) {
+    for (const path of ["/cart", "/checkout", "/orders", "/danh-muc"]) {
       const pageRes = await anonRoot.page(path);
       assert.equal(pageRes.status, 404, `root GET ${path} must return 404 after marketplace removal, got ${pageRes.status}`);
     }

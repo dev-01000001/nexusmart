@@ -357,7 +357,7 @@ async function fetchShopProductsRaw(
 /**
  * Load ONLY a single shop's products, categories, flash prices, and `SHOP`-scoped vouchers.
  * Never returns products or vouchers belonging to another shop.
- * Reusable by both public subdomain site pages and Seller draft preview (`/seller/site/xem-truoc`).
+ * Reusable by both public subdomain site pages and Seller draft preview (`/seller/site/preview`).
  */
 export async function loadShopSiteRenderData(
   shop: SitePublicShopDTO,
@@ -487,7 +487,7 @@ export interface PublicSitePageBundle {
 }
 
 /**
- * Full loader for public subdomain site pages (`/`, `/san-pham`, `/chinh-sach`, `/gioi-thieu`).
+ * Full loader for public subdomain site pages (`/`, `/products`, `/policies`, `/about`).
  */
 export const loadPublicSitePageBundle = cache(
   async (rawHost: string): Promise<PublicSitePageBundle | null> => {

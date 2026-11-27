@@ -67,7 +67,7 @@ export function MultiSkuDirectory({
           </Badge>
           <SafeActionLink
             href={ctaHref}
-            fallbackHref="/san-pham"
+            fallbackHref="/products"
             label={ctaLabel}
             className={cn(
               buttonVariants({ variant: "default", size: "lg" }),
@@ -121,7 +121,7 @@ export function MultiSkuDirectory({
                       {rowInner}
                     </button>
                   ) : (
-                    <Link href={`/san-pham/${encodeURIComponent(prod.slug)}`} className={rowBtnCls}>
+                    <Link href={`/products/${encodeURIComponent(prod.slug)}`} className={rowBtnCls}>
                       {rowInner}
                     </Link>
                   )}

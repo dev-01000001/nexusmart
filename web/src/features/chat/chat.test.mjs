@@ -232,7 +232,7 @@ describe("detectOffPlatformContact (UC-B14) & reconnect backoff", () => {
     // Safe messages must not trigger warnings
     assert.equal(detectOffPlatformContact("Áo giá 249.000₫, mã đơn NM-2026-000123").flagged, false);
     assert.equal(
-      detectOffPlatformContact("Xem tại https://bach-dang.nexusmart.vn/san-pham/ao-polo").flagged,
+      detectOffPlatformContact("Xem tại https://bach-dang.nexusmart.vn/products/ao-polo").flagged,
       false
     );
     assert.equal(OPEN_SITE_CHAT_EVENT, "nexusmart:open-chat");

@@ -133,9 +133,9 @@ export function buildLoginRedirectUrl(
 
   let target: URL;
   try {
-    target = new URL("/dang-nhap", `${proto}://${host}`);
+    target = new URL("/login", `${proto}://${host}`);
   } catch {
-    target = new URL("/dang-nhap", req.url);
+    target = new URL("/login", req.url);
   }
   if (nextTarget) {
     target.searchParams.set("next", nextTarget);

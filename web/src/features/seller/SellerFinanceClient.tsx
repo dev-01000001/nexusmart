@@ -545,7 +545,7 @@ export function SellerFinanceClient({
           description="Doanh thu và phí sẽ ghi nhận tự động khi có đơn hàng phát sinh."
           action={
             <Button size="sm" asChild>
-              <Link href="/seller/don-hang">Xem đơn hàng</Link>
+              <Link href="/seller/orders">Xem đơn hàng</Link>
             </Button>
           }
         />
@@ -1076,7 +1076,7 @@ export function SellerFinanceClient({
                                   </TableCell>
                                   <TableCell>
                                     <Link
-                                      href={`/seller/don-hang/${o.id}`}
+                                      href={`/seller/orders/${o.id}`}
                                       className="font-semibold text-brand hover:underline"
                                     >
                                       {o.order_code}
@@ -1145,7 +1145,7 @@ export function SellerFinanceClient({
                           return (
                             <IndexRowCard
                               key={o.id}
-                              href={`/seller/don-hang/${o.id}`}
+                              href={`/seller/orders/${o.id}`}
                               title={o.order_code}
                               badge={
                                 <StatusBadge tone={resolveOrderTone(o)}>{meta.label}</StatusBadge>
@@ -1487,7 +1487,7 @@ export function SellerFinanceClient({
                               setShowBankForm(payoutReadiness.reason === "no_bank");
                             }}
                           >
-                            <Link href="/seller/tai-chinh?tab=bank">
+                            <Link href="/seller/finance?tab=bank">
                               <span>Khai báo tài khoản ngân hàng</span>
                               <ArrowUpRight className="size-3.5" aria-hidden="true" />
                             </Link>
@@ -1499,7 +1499,7 @@ export function SellerFinanceClient({
                             asChild
                             onClick={() => setWithdrawOpen(false)}
                           >
-                            <Link href="/seller/ho-so">Xem hồ sơ gian hàng</Link>
+                            <Link href="/seller/profile">Xem hồ sơ gian hàng</Link>
                           </Button>
                         </div>
                       </AlertDescription>

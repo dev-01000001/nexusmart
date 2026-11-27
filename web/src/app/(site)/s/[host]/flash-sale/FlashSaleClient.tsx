@@ -182,10 +182,10 @@ export function FlashSaleClient({
           action={
             <>
               <Button asChild variant="outline" className="min-h-10 shadow-none">
-                <Link href="/voucher">Mã giảm giá cửa hàng</Link>
+                <Link href="/vouchers">Mã giảm giá cửa hàng</Link>
               </Button>
               <Button asChild className="min-h-10 shadow-none">
-                <Link href="/san-pham">Tất cả sản phẩm</Link>
+                <Link href="/products">Tất cả sản phẩm</Link>
               </Button>
             </>
           }
@@ -197,7 +197,7 @@ export function FlashSaleClient({
           className="border border-border shadow-none"
           action={
             <Button asChild className="min-h-10 shadow-none">
-              <Link href="/san-pham">Xem sản phẩm</Link>
+              <Link href="/products">Xem sản phẩm</Link>
             </Button>
           }
         />
@@ -253,7 +253,7 @@ export function FlashSaleClient({
         size: option.label,
       });
       if (res.unauthenticated) {
-        router.push(`/dang-nhap?next=${encodeURIComponent("/flash-sale")}`);
+        router.push(`/login?next=${encodeURIComponent("/flash-sale")}`);
         return;
       }
       if (res.ok) {
@@ -338,13 +338,13 @@ export function FlashSaleClient({
 
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <Button asChild className="min-h-10 shadow-none">
-                  <Link href="/voucher">
+                  <Link href="/vouchers">
                     <Tag className="size-4" aria-hidden="true" />
                     <span>Mã giảm giá cửa hàng</span>
                   </Link>
                 </Button>
                 <Button asChild variant="outline" className="min-h-10 shadow-none">
-                  <Link href="/san-pham">Tất cả sản phẩm</Link>
+                  <Link href="/products">Tất cả sản phẩm</Link>
                 </Button>
               </div>
             </div>
@@ -455,7 +455,7 @@ export function FlashSaleClient({
             className="border border-border shadow-none"
             action={
               <Button asChild className="min-h-10 shadow-none">
-                <Link href="/san-pham">Xem sản phẩm</Link>
+                <Link href="/products">Xem sản phẩm</Link>
               </Button>
             }
           />
@@ -498,7 +498,7 @@ export function FlashSaleClient({
                   )}
                 >
                   <Link
-                    href={`/san-pham/${product.slug}`}
+                    href={`/products/${product.slug}`}
                     className="group relative block aspect-[3/4] w-full overflow-hidden bg-muted"
                   >
                     <Image
@@ -553,7 +553,7 @@ export function FlashSaleClient({
                       </div>
 
                       <Link
-                        href={`/san-pham/${product.slug}`}
+                        href={`/products/${product.slug}`}
                         className="line-clamp-2 block text-[15px] leading-snug font-semibold text-foreground transition-colors hover:text-brand"
                       >
                         {product.name}
@@ -670,7 +670,7 @@ export function FlashSaleClient({
 
                       {activeSlot.status === "ended" && (
                         <Button asChild variant="outline" className="min-h-10 w-full shadow-none">
-                          <Link href={`/san-pham/${product.slug}`}>Xem giá thường</Link>
+                          <Link href={`/products/${product.slug}`}>Xem giá thường</Link>
                         </Button>
                       )}
                     </div>

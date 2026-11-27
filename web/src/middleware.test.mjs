@@ -162,7 +162,7 @@ test("config.matcher matches all app/API/internal routes including static-suffix
     "/_next/static/chunks/main-app.js",
     "/_next/static/css/app-1234abcd.css",
     "/_next/static/media/archivo-latin.woff2",
-    "/_next/static/chunks/app/(site)/s/%5Bhost%5D/san-pham/%5Bslug%5D/page-abc.js",
+    "/_next/static/chunks/app/(site)/s/%5Bhost%5D/products/%5Bslug%5D/page-abc.js",
     "/_next/static/chunks/app/%28site%29/s/%5Bhost%5D/page-abc.js",
     "/_next/image",
     "/favicon.ico",
@@ -175,25 +175,25 @@ test("config.matcher matches all app/API/internal routes including static-suffix
   // 3. Real application, API, and host-aware metadata routes MUST run through middleware.
   const realRoutes = [
     "/",
-    "/ve-nexusmart",
-    "/tro-giup",
-    "/dang-nhap",
-    "/dang-ky",
-    "/san-pham",
-    "/san-pham/ao-thun-cotton-compact-trang",
+    "/about",
+    "/help",
+    "/login",
+    "/register",
+    "/products",
+    "/products/ao-thun-cotton-compact-trang",
     "/gian-hang/bach-dang",
-    "/tim-kiem",
+    "/search",
     "/flash-sale",
-    "/voucher",
-    "/gio-hang",
-    "/thanh-toan",
-    "/thanh-toan/cho/pay-1",
-    "/don-hang",
-    "/don-hang/ord-1",
-    "/tai-khoan",
+    "/vouchers",
+    "/cart",
+    "/checkout",
+    "/checkout/pending/pay-1",
+    "/orders",
+    "/orders/ord-1",
+    "/account",
     "/seller",
     "/seller/site",
-    "/seller/don-hang/ord-1",
+    "/seller/orders/ord-1",
     "/admin",
     "/admin/sites",
     "/admin/flash-sale",
@@ -217,19 +217,19 @@ test("config.matcher matches all app/API/internal routes including static-suffix
     // Direct internal /s/* bypass attempts
     "/s",
     "/s/bach-dang.nexusmart.vn",
-    "/s/bach-dang.nexusmart.vn/san-pham/x.json",
-    "/s/bach-dang.nexusmart.vn/san-pham/x.js",
-    "/s/bach-dang.nexusmart.vn/san-pham/x.css",
-    "/s/bach-dang.nexusmart.vn/san-pham/x.png",
-    "/s/bach-dang.nexusmart.vn/san-pham/x.svg",
-    "/s/bach-dang.nexusmart.vn/san-pham/x.ico",
-    "/s/bach-dang.nexusmart.vn/san-pham/x.woff2",
-    "/s/bach-dang.nexusmart.vn/san-pham/x.map",
-    "/s/bach-dang.nexusmart.vn/san-pham/x%2ejson",
-    "/s/bach-dang.nexusmart.vn/san-pham/x%2Ejs",
-    "/s/bach-dang.nexusmart.vn/san-pham/X.JSON",
-    "/s/bach-dang.nexusmart.vn/san-pham/X.JS",
-    "/S/bach-dang.nexusmart.vn/san-pham/x.json",
+    "/s/bach-dang.nexusmart.vn/products/x.json",
+    "/s/bach-dang.nexusmart.vn/products/x.js",
+    "/s/bach-dang.nexusmart.vn/products/x.css",
+    "/s/bach-dang.nexusmart.vn/products/x.png",
+    "/s/bach-dang.nexusmart.vn/products/x.svg",
+    "/s/bach-dang.nexusmart.vn/products/x.ico",
+    "/s/bach-dang.nexusmart.vn/products/x.woff2",
+    "/s/bach-dang.nexusmart.vn/products/x.map",
+    "/s/bach-dang.nexusmart.vn/products/x%2ejson",
+    "/s/bach-dang.nexusmart.vn/products/x%2Ejs",
+    "/s/bach-dang.nexusmart.vn/products/X.JSON",
+    "/s/bach-dang.nexusmart.vn/products/X.JS",
+    "/S/bach-dang.nexusmart.vn/products/x.json",
     // Tenant-blocked /api/seller/* and /api/admin/* bypass attempts
     "/api/seller/orders/x.json",
     "/api/seller/orders/x.js",
@@ -247,26 +247,26 @@ test("config.matcher matches all app/API/internal routes including static-suffix
     "/API/seller/orders/x.json",
     "/API/admin/sites/x.js",
     // Seller, admin, and storefront page routes with static suffixes / encoding / uppercase
-    "/seller/don-hang/x.json",
+    "/seller/orders/x.json",
     "/seller/site/x.js",
-    "/seller/san-pham/x%2ejson",
-    "/seller/san-pham/X.PNG",
-    "/SELLER/don-hang/x.json",
+    "/seller/products/x%2ejson",
+    "/seller/products/X.PNG",
+    "/SELLER/orders/x.json",
     "/admin/sites/x.json",
     "/admin/flash-sale/x.js",
-    "/admin/doi-soat/x%2ejson",
-    "/admin/doi-soat/X.CSS",
+    "/admin/reconciliation/x%2ejson",
+    "/admin/reconciliation/X.CSS",
     "/ADMIN/sites/x.js",
-    "/san-pham/ao-x.json",
-    "/san-pham/ao-x.js",
-    "/san-pham/ao-x.css",
-    "/san-pham/ao-x.png",
-    "/san-pham/ao-x%2ejson",
-    "/san-pham/ao-x%2Ejs",
-    "/san-pham/ao-X.JSON",
-    "/SAN-PHAM/ao-x.json",
-    "/don-hang/ord.json",
-    "/tai-khoan/profile.js",
+    "/products/ao-x.json",
+    "/products/ao-x.js",
+    "/products/ao-x.css",
+    "/orders/ord.png",
+    "/products/ao-x%2ejson",
+    "/products/ao-x%2Ejs",
+    "/products/ao-X.JSON",
+    "/PRODUCTS/ao-x.json",
+    "/orders/ord.json",
+    "/account/profile.js",
     // Arbitrary root paths with static suffixes not in web/public
     "/x.json",
     "/x.js",
@@ -309,7 +309,7 @@ test("config.matcher matches all app/API/internal routes including static-suffix
   }
 });
 
-test("middleware blocks /s/.../x.json, blocks /api/seller/.../x.json on tenant host, and rewrites /san-pham/x.json on tenant host", async () => {
+test("middleware blocks /s/.../x.json, blocks /api/seller/.../x.json on tenant host, and rewrites /products/x.json on tenant host", async () => {
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (rawUrl) => {
     const url = new URL(String(rawUrl));
@@ -337,7 +337,7 @@ test("middleware blocks /s/.../x.json, blocks /api/seller/.../x.json on tenant h
     // 1. Direct internal /s/.../x.json on root host -> 404
     const directRes = await middleware(
       makeNextRequest(
-        "http://nexusmart.localhost/s/bach-dang.nexusmart.localhost/san-pham/x.json",
+        "http://nexusmart.localhost/s/bach-dang.nexusmart.localhost/products/x.json",
         "nexusmart.localhost"
       )
     );
@@ -352,17 +352,17 @@ test("middleware blocks /s/.../x.json, blocks /api/seller/.../x.json on tenant h
     );
     assert.equal(blockedApiRes.status, 404);
 
-    // 3. Tenant host /san-pham/ao-x.json -> rewritten to /s/bach-dang.nexusmart.localhost/san-pham/ao-x.json
+    // 3. Tenant host /products/ao-x.json -> rewritten to /s/bach-dang.nexusmart.localhost/products/ao-x.json
     const rewriteRes = await middleware(
       makeNextRequest(
-        "http://bach-dang.nexusmart.localhost/san-pham/ao-x.json",
+        "http://bach-dang.nexusmart.localhost/products/ao-x.json",
         "bach-dang.nexusmart.localhost"
       )
     );
     assert.equal(rewriteRes._action, "rewrite");
     assert.equal(
       new URL(rewriteRes._rewriteUrl).pathname,
-      "/s/bach-dang.nexusmart.localhost/san-pham/ao-x.json"
+      "/s/bach-dang.nexusmart.localhost/products/ao-x.json"
     );
   } finally {
     globalThis.fetch = origFetch;
@@ -441,7 +441,7 @@ test("middleware returns 503 + Retry-After: 5 + no-store on site lookup error an
       });
     const res429 = await middleware(
       makeNextRequest(
-        "http://busy-429.nexusmart.localhost/san-pham",
+        "http://busy-429.nexusmart.localhost/products",
         "busy-429.nexusmart.localhost"
       )
     );
@@ -527,7 +527,7 @@ test("middleware forwards X-Forwarded-For on /sites/by-host lookup only when TRU
     process.env.TRUST_PROXY_HEADERS = "true";
     const resTrusted = await middleware(
       makeNextRequest(
-        "http://alpha.nexusmart.localhost/san-pham",
+        "http://alpha.nexusmart.localhost/products",
         "alpha.nexusmart.localhost",
         "GET",
         {},
@@ -547,7 +547,7 @@ test("middleware forwards X-Forwarded-For on /sites/by-host lookup only when TRU
     publishedSiteHostCache.clear();
     const resUntrusted = await middleware(
       makeNextRequest(
-        "http://beta.nexusmart.localhost/san-pham",
+        "http://beta.nexusmart.localhost/products",
         "beta.nexusmart.localhost",
         "GET",
         {},
@@ -596,7 +596,7 @@ test("middleware redirects www.<SITE_ROOT_DOMAIN> with 308 preserving pathname, 
     // 2. Path + query string + uppercase Host + port + ignored X-Forwarded-Host -> 308
     const resPathQuery = await middleware(
       makeNextRequest(
-        "https://www.nexusmartai.store/ve-nexusmart?ref=ig&tab=2",
+        "https://www.nexusmartai.store/about?ref=ig&tab=2",
         "WWW.NEXUSMARTAI.STORE:443",
         "GET",
         {},
@@ -606,7 +606,7 @@ test("middleware redirects www.<SITE_ROOT_DOMAIN> with 308 preserving pathname, 
     assert.equal(resPathQuery.status, 308);
     assert.equal(
       resPathQuery.headers.get("location"),
-      "https://nexusmartai.store/ve-nexusmart?ref=ig&tab=2"
+      "https://nexusmartai.store/about?ref=ig&tab=2"
     );
 
     // 3. /api/* with POST -> 308 (preserves HTTP method & body)
@@ -626,10 +626,10 @@ test("middleware redirects www.<SITE_ROOT_DOMAIN> with 308 preserving pathname, 
     // 4. Trailing slash and comma-separated APP_ORIGIN are normalized
     process.env.APP_ORIGIN = " https://nexusmartai.store/ , https://backup.nexusmartai.store ";
     const resNormalizedOrigin = await middleware(
-      makeNextRequest("http://www.nexusmartai.store/tro-giup?a=1", "www.nexusmartai.store")
+      makeNextRequest("http://www.nexusmartai.store/help?a=1", "www.nexusmartai.store")
     );
     assert.equal(resNormalizedOrigin.status, 308);
-    assert.equal(resNormalizedOrigin.headers.get("location"), "https://nexusmartai.store/tro-giup?a=1");
+    assert.equal(resNormalizedOrigin.headers.get("location"), "https://nexusmartai.store/help?a=1");
 
     // 5. Protocol-relative pathname stays anchored to apex origin (no open redirect)
     const resDoubleSlash = await middleware(
@@ -644,25 +644,25 @@ test("middleware redirects www.<SITE_ROOT_DOMAIN> with 308 preserving pathname, 
     // 6. Without APP_ORIGIN -> falls back to request protocol + SITE_ROOT_DOMAIN
     delete process.env.APP_ORIGIN;
     const resFallbackHttps = await middleware(
-      makeNextRequest("https://www.nexusmartai.store/dang-nhap?next=%2Fseller", "www.nexusmartai.store")
+      makeNextRequest("https://www.nexusmartai.store/login?next=%2Fseller", "www.nexusmartai.store")
     );
     assert.equal(resFallbackHttps.status, 308);
     assert.equal(
       resFallbackHttps.headers.get("location"),
-      "https://nexusmartai.store/dang-nhap?next=%2Fseller"
+      "https://nexusmartai.store/login?next=%2Fseller"
     );
 
     const resFallbackHttp = await middleware(
-      makeNextRequest("http://www.nexusmartai.store:3300/ve-nexusmart", "www.nexusmartai.store:3300")
+      makeNextRequest("http://www.nexusmartai.store:3300/about", "www.nexusmartai.store:3300")
     );
     assert.equal(resFallbackHttp.status, 308);
-    assert.equal(resFallbackHttp.headers.get("location"), "http://nexusmartai.store/ve-nexusmart");
+    assert.equal(resFallbackHttp.headers.get("location"), "http://nexusmartai.store/about");
 
     // 7. Behind trusted proxy without APP_ORIGIN -> honors X-Forwarded-Proto
     process.env.TRUST_PROXY_HEADERS = "true";
     const resFallbackProxy = await middleware(
       makeNextRequest(
-        "http://web:3000/ve-nexusmart?src=cf",
+        "http://web:3000/about?src=cf",
         "www.nexusmartai.store",
         "GET",
         {},
@@ -672,7 +672,7 @@ test("middleware redirects www.<SITE_ROOT_DOMAIN> with 308 preserving pathname, 
     assert.equal(resFallbackProxy.status, 308);
     assert.equal(
       resFallbackProxy.headers.get("location"),
-      "https://nexusmartai.store/ve-nexusmart?src=cf"
+      "https://nexusmartai.store/about?src=cf"
     );
 
     assert.equal(fetchCalls, 0);
@@ -728,7 +728,7 @@ test("middleware does NOT www-redirect root host, shop subdomain, wwww., www.evi
     // 1. Root host (even with spoofed X-Forwarded-Host: www.<root>) -> NOT redirected
     const resRoot = await middleware(
       makeNextRequest(
-        "https://nexusmartai.store/ve-nexusmart",
+        "https://nexusmartai.store/about",
         "nexusmartai.store",
         "GET",
         {},
@@ -740,12 +740,12 @@ test("middleware does NOT www-redirect root host, shop subdomain, wwww., www.evi
 
     // 2. Shop subdomain -> rewritten to /s/<host>, NOT redirected
     const resShop = await middleware(
-      makeNextRequest("https://bach-dang.nexusmartai.store/san-pham", "bach-dang.nexusmartai.store")
+      makeNextRequest("https://bach-dang.nexusmartai.store/products", "bach-dang.nexusmartai.store")
     );
     assert.equal(resShop._action, "rewrite");
     assert.equal(
       new URL(resShop._rewriteUrl).pathname,
-      "/s/bach-dang.nexusmartai.store/san-pham"
+      "/s/bach-dang.nexusmartai.store/products"
     );
 
     // 3. wwww.<root> -> NOT redirected (unknown site -> 404)
@@ -849,6 +849,166 @@ test("middleware passes /media/* straight through on root host and published ten
       )
     );
     assert.equal(missingRes.status, 404);
+  } finally {
+    globalThis.fetch = origFetch;
+    publishedSiteHostCache.clear();
+  }
+});
+
+test("middleware 308-redirects legacy Vietnamese paths BEFORE session/rewrite, keeps host + query, and preserves dynamic root legacy handlers", async () => {
+  const { publishedSiteHostCache } = await import("./lib/server/siteLookup.ts");
+  const {
+    ROOT_DYNAMIC_LEGACY_PREFIXES,
+    ROOT_LEGACY_PATH_RULES,
+    SITE_LEGACY_PATH_RULES,
+  } = await import("./lib/legacyPaths.ts");
+  publishedSiteHostCache.clear();
+  const origFetch = globalThis.fetch;
+
+  globalThis.fetch = async (rawUrl) => {
+    const url = new URL(String(rawUrl));
+    if (
+      url.pathname === "/api/v1/sites/by-host" &&
+      url.searchParams.get("host") === "bach-dang.nexusmart.localhost"
+    ) {
+      return new Response(
+        JSON.stringify({
+          site: {
+            id: "site-bd",
+            shop_id: "shop-bd",
+            status: "PUBLISHED",
+            primary_host: "bach-dang.nexusmart.localhost",
+          },
+          shop: { status: "ACTIVE" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    return new Response(JSON.stringify({ error: { code: "NOT_FOUND", message: "not found" } }), {
+      status: 404,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  try {
+    // 1. Site host: legacy protected path redirects 308 -> canonical BEFORE auth check (307 /login?next=/account)
+    const legacyAccountRule = SITE_LEGACY_PATH_RULES.find((r) => r.to === "/account");
+    assert.ok(legacyAccountRule);
+    const siteLegacyAcct = await middleware(
+      makeNextRequest(
+        `http://web:3000${legacyAccountRule.from}?tab=vouchers`,
+        "bach-dang.nexusmart.localhost:3300"
+      )
+    );
+    assert.equal(siteLegacyAcct.status, 308);
+    assert.equal(
+      siteLegacyAcct.headers.get("location"),
+      "http://bach-dang.nexusmart.localhost:3300/account?tab=vouchers"
+    );
+
+    // Follow-up unauthenticated request to /account redirects 307 to /login?next=/account
+    const canonAcctUnauth = await middleware(
+      makeNextRequest(
+        "http://web:3000/account",
+        "bach-dang.nexusmart.localhost:3300"
+      )
+    );
+    assert.equal(canonAcctUnauth.status, 307);
+    assert.equal(
+      canonAcctUnauth.headers.get("location"),
+      "http://bach-dang.nexusmart.localhost:3300/login?next=%2Faccount"
+    );
+
+    // 2. Site host: legacy product subpath & pending checkout keep subpath, query, and host
+    const legacyProductRule = SITE_LEGACY_PATH_RULES.find((r) => r.to === "/products");
+    const legacyPendingRule = SITE_LEGACY_PATH_RULES.find((r) => r.to === "/checkout/pending");
+    assert.ok(legacyProductRule && legacyPendingRule);
+    const siteLegacyPdp = await middleware(
+      makeNextRequest(
+        `http://bach-dang.nexusmart.localhost:3300${legacyProductRule.from}/ao-x?y=1`,
+        "bach-dang.nexusmart.localhost:3300"
+      )
+    );
+    assert.equal(siteLegacyPdp.status, 308);
+    assert.equal(
+      siteLegacyPdp.headers.get("location"),
+      "http://bach-dang.nexusmart.localhost:3300/products/ao-x?y=1"
+    );
+
+    const siteLegacyPending = await middleware(
+      makeNextRequest(
+        `http://bach-dang.nexusmart.localhost:3300${legacyPendingRule.from}/pay-42?order=ord-1`,
+        "bach-dang.nexusmart.localhost:3300"
+      )
+    );
+    assert.equal(siteLegacyPending.status, 308);
+    assert.equal(
+      siteLegacyPending.headers.get("location"),
+      "http://bach-dang.nexusmart.localhost:3300/checkout/pending/pay-42?order=ord-1"
+    );
+
+    // 3. Unknown site host with legacy path still returns 404 (never 308)
+    const unknownSiteRes = await middleware(
+      makeNextRequest(
+        `http://missing.nexusmart.localhost:3300${legacyProductRule.from}/ao-x`,
+        "missing.nexusmart.localhost:3300"
+      )
+    );
+    assert.equal(unknownSiteRes.status, 404);
+
+    // 4. Root host: legacy seller/admin/public paths 308 BEFORE auth check, preserving host & query
+    const legacySellerNew = ROOT_LEGACY_PATH_RULES.find((r) => r.to === "/seller/products/new");
+    const legacyAdminRecon = ROOT_LEGACY_PATH_RULES.find((r) => r.to === "/admin/reconciliation");
+    const legacyRootLogin = ROOT_LEGACY_PATH_RULES.find((r) => r.to === "/login");
+    assert.ok(legacySellerNew && legacyAdminRecon && legacyRootLogin);
+
+    const rootSellerRes = await middleware(
+      makeNextRequest(
+        `http://web:3000${legacySellerNew.from}`,
+        "nexusmart.localhost:3300"
+      )
+    );
+    assert.equal(rootSellerRes.status, 308);
+    assert.equal(
+      rootSellerRes.headers.get("location"),
+      "http://nexusmart.localhost:3300/seller/products/new"
+    );
+
+    const rootAdminRes = await middleware(
+      makeNextRequest(
+        `http://nexusmart.localhost:3300${legacyAdminRecon.from}?tab=refunds`,
+        "nexusmart.localhost:3300"
+      )
+    );
+    assert.equal(rootAdminRes.status, 308);
+    assert.equal(
+      rootAdminRes.headers.get("location"),
+      "http://nexusmart.localhost:3300/admin/reconciliation?tab=refunds"
+    );
+
+    const rootLoginRes = await middleware(
+      makeNextRequest(
+        `http://nexusmart.localhost:3300${legacyRootLogin.from}?next=%2Fseller`,
+        "nexusmart.localhost:3300"
+      )
+    );
+    assert.equal(rootLoginRes.status, 308);
+    assert.equal(
+      rootLoginRes.headers.get("location"),
+      "http://nexusmart.localhost:3300/login?next=%2Fseller"
+    );
+
+    // 5. Root host dynamic legacy handlers (/gian-hang/[slug], /san-pham/[slug]) MUST NOT be redirected by middleware
+    for (const prefix of ROOT_DYNAMIC_LEGACY_PREFIXES) {
+      const dynRes = await middleware(
+        makeNextRequest(
+          `http://nexusmart.localhost:3300${prefix}/bach-dang`,
+          "nexusmart.localhost:3300"
+        )
+      );
+      assert.equal(dynRes._action, "next", `root ${prefix}/bach-dang must pass to dynamic route handler`);
+      assert.equal(dynRes.status, 200);
+    }
   } finally {
     globalThis.fetch = origFetch;
     publishedSiteHostCache.clear();

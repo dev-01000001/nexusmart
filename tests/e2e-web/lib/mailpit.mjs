@@ -23,7 +23,7 @@ export function extractOtp(...parts) {
 
 export function extractResetToken(...parts) {
   const combined = parts.filter(Boolean).join("\n");
-  const linkMatch = /\/dat-lai-mat-khau\?token=([^&\s"'<>]+)/i.exec(combined);
+  const linkMatch = /\/reset-password\?token=([^&\s"'<>]+)/i.exec(combined);
   if (linkMatch?.[1]) {
     try {
       return decodeURIComponent(linkMatch[1].replace(/[.,;)]+$/, ""));

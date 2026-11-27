@@ -108,8 +108,8 @@ export function SiteHeaderActions({
 
   const loginHref =
     pathname === "/" || pathname.startsWith("/dang-")
-      ? "/dang-nhap"
-      : `/dang-nhap?next=${encodeURIComponent(pathname)}`;
+      ? "/login"
+      : `/login?next=${encodeURIComponent(pathname)}`;
 
   useEffect(() => {
     if (cartCount > prevCartRef.current) {
@@ -167,13 +167,13 @@ export function SiteHeaderActions({
         {isAuthenticated && user ? (
           <>
             <Link
-              href="/don-hang"
+              href="/orders"
               className="inline-flex min-h-10 items-center px-1 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:text-brand"
             >
               Đơn hàng
             </Link>
             <Link
-              href="/tai-khoan"
+              href="/account"
               className="inline-flex min-h-10 items-center px-1 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:text-brand"
             >
               Tài khoản
@@ -194,7 +194,7 @@ export function SiteHeaderActions({
           className="h-10 gap-2 px-3.5 font-semibold whitespace-nowrap shadow-none"
         >
           <Link
-            href="/gio-hang"
+            href="/cart"
             aria-label={cartCount > 0 ? `Giỏ hàng, ${cartCount} sản phẩm` : "Giỏ hàng"}
           >
             <ShoppingBag className="size-[18px]" aria-hidden="true" />
@@ -219,7 +219,7 @@ export function SiteHeaderActions({
 
         <Button asChild size="default" className="h-11 min-w-11 gap-1.5 px-2.5 shadow-none">
           <Link
-            href="/gio-hang"
+            href="/cart"
             aria-label={cartCount > 0 ? `Giỏ hàng, ${cartCount} sản phẩm` : "Giỏ hàng"}
           >
             <ShoppingBag className="size-[18px]" aria-hidden="true" />

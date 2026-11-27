@@ -1,4 +1,4 @@
-// Pure validation and display helpers for Admin Returns (/admin/khieu-nai) and path ID validation.
+// Pure validation and display helpers for Admin Returns (/admin/disputes) and path ID validation.
 // Zero I/O, zero DOM, safe for server components, BFF route handlers, client components, and Node tests.
 import type { ReturnAdminDecision, ReturnFeeBearer } from "../../lib/gateway-types.ts";
 import type { ValidationResult } from "./adminComplaintsTypes.ts";

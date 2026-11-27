@@ -194,8 +194,8 @@ const { getSession } = await import("../../lib/server/session.ts");
 const sellerServer = await import("./sellerServer.ts");
 const siteServer = await import("./site/siteServer.ts");
 const { default: SellerLayout } = await import("../../app/(seller)/layout.tsx");
-const { default: SellerOrdersPage } = await import("../../app/(seller)/seller/don-hang/page.tsx");
-const { default: SellerProductsPage } = await import("../../app/(seller)/seller/san-pham/page.tsx");
+const { default: SellerOrdersPage } = await import("../../app/(seller)/seller/orders/page.tsx");
+const { default: SellerProductsPage } = await import("../../app/(seller)/seller/products/page.tsx");
 const productsRoute = await import("../../app/api/seller/products/route.ts");
 
 function jsonRes(body, status = 200) {
@@ -390,7 +390,7 @@ test("1. getSession + seller guards call /api/v1/users/me at most once per reque
   }
 });
 
-test("2. /seller/don-hang full SSR (SellerLayout + SellerOrdersPage) deduplicates /api/v1/seller/orders to 1 call and preserves pendingOrdersCount", async () => {
+test("2. /seller/orders full SSR (SellerLayout + SellerOrdersPage) deduplicates /api/v1/seller/orders to 1 call and preserves pendingOrdersCount", async () => {
   const mock = installGatewayMock();
   try {
     const { layoutTree, pageTree } = await runInRequestScope(async () => {
@@ -400,18 +400,18 @@ test("2. /seller/don-hang full SSR (SellerLayout + SellerOrdersPage) deduplicate
 
     const orderCalls = mock.calls.filter((c) => c.pathname === "/api/v1/seller/orders");
     const meCalls = mock.calls.filter((c) => c.pathname === "/api/v1/users/me");
-    assert.equal(meCalls.length, 1, "full SSR /seller/don-hang must call users/me only once");
+    assert.equal(meCalls.length, 1, "full SSR /seller/orders must call users/me only once");
     assert.equal(
       orderCalls.length,
       1,
-      `full SSR /seller/don-hang must deduplicate seller/orders to 1 call, got ${orderCalls.length}: ${JSON.stringify(orderCalls)}`
+      `full SSR /seller/orders must deduplicate seller/orders to 1 call, got ${orderCalls.length}: ${JSON.stringify(orderCalls)}`
     );
     assert.equal(orderCalls[0].params.page_size, String(a8.SELLER_ORDERS_PAGE_SIZE));
     assert.equal(orderCalls[0].params.include_status_counts, "true");
     assert.equal(
       mock.calls.length,
       7,
-      "full SSR /seller/don-hang should make 7 gateway calls total (was 8)"
+      "full SSR /seller/orders should make 7 gateway calls total (was 8)"
     );
 
     // SellerShell badge reflects full status_counts (15 CONFIRMED + 12 PREPARING = 27), not truncated to page items
@@ -487,7 +487,7 @@ test("3. deriveSellerProductTabCountsFromCompleteList matches backend SQL low_st
   assert.equal(a8.deriveSellerProductTabCountsFromCompleteList(items, 25), null);
 });
 
-test("4. /seller/san-pham RSC computes initialTabCounts with 0 extra calls when total<=20 and 0 extra users/me + 5 filter calls when total>20", async () => {
+test("4. /seller/products RSC computes initialTabCounts with 0 extra calls when total<=20 and 0 extra users/me + 5 filter calls when total>20", async () => {
   // Case A: small/medium shop (total = 6 <= 20) -> exactly 3 gateway calls total (1 users/me + 1 products + 1 categories)
   const smallMock = installGatewayMock();
   try {
@@ -501,7 +501,7 @@ test("4. /seller/san-pham RSC computes initialTabCounts with 0 extra calls when 
     assert.equal(
       smallMock.calls.length,
       3,
-      "soft nav to /seller/san-pham (<=20 items) must make only 3 gateway calls"
+      "soft nav to /seller/products (<=20 items) must make only 3 gateway calls"
     );
 
     const clientNode = findReactNodeByProp(pageTree, (n) => "initialProducts" in (n.props ?? {}));

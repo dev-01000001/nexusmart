@@ -203,7 +203,7 @@ export function SellerOrderQuickDrawer({
             <SheetFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-5 py-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" asChild>
-                  <Link href={`/seller/don-hang/${order.id}`} onClick={onClose}>
+                  <Link href={`/seller/orders/${order.id}`} onClick={onClose}>
                     <span>Mở trang chi tiết</span>
                     <ExternalLink className="size-3.5" aria-hidden="true" />
                   </Link>

@@ -117,7 +117,7 @@ describe("03. Cross-site isolation, IDOR, 401 guards, CSRF across hosts, body ta
 
     // Browser/rawRequest uses node:http(s) directly and never auto-follows redirects (manual redirect).
     const client = new Browser("www-redirect").at(wwwHost);
-    for (const path of ["/", "/ve-nexusmart?ref=e2e&tab=1", "/api/auth/me", "/api/cart?v=1"]) {
+    for (const path of ["/", "/about?ref=e2e&tab=1", "/api/auth/me", "/api/cart?v=1"]) {
       const res = await client.get(path, { headers: { accept: "*/*" } });
       assert.equal(res.status, 308, `Host ${wwwHost}${path} must return 308, got ${res.status}`);
       assert.equal(
@@ -142,7 +142,7 @@ describe("03. Cross-site isolation, IDOR, 401 guards, CSRF across hosts, body ta
 
   it("direct /s/... is 404 on every host; /seller, /admin, /api/seller/*, /api/admin/* are 404 on site hosts", async () => {
     const anonRoot = new Browser("internal-root").at(ROOT_HOST);
-    for (const path of ["/s", `/s/${SEEDED.bachDang.sub}.${ROOT}`, `/s/${SEEDED.bachDang.sub}.${ROOT}/san-pham`]) {
+    for (const path of ["/s", `/s/${SEEDED.bachDang.sub}.${ROOT}`, `/s/${SEEDED.bachDang.sub}.${ROOT}/products`]) {
       const res = await anonRoot.page(path);
       assert.equal(res.status, 404, `Direct root access to ${path} must return 404, got ${res.status}`);
     }
@@ -153,7 +153,7 @@ describe("03. Cross-site isolation, IDOR, 401 guards, CSRF across hosts, body ta
       `/s/${SEEDED.bachDang.sub}.${ROOT}`,
       "/seller",
       "/seller/site",
-      "/seller/don-hang",
+      "/seller/orders",
       "/admin",
       "/admin/sites",
       "/api/seller/shop",
@@ -217,10 +217,10 @@ describe("03. Cross-site isolation, IDOR, 401 guards, CSRF across hosts, body ta
       assert.equal(homeA.text.includes(forbidden), false, `Site A leaked foreign/platform item: ${forbidden}`);
     }
 
-    const crossAtoB = await anonA.page(`/san-pham/${SEEDED.saiGon.productSlug}`);
+    const crossAtoB = await anonA.page(`/products/${SEEDED.saiGon.productSlug}`);
     assert.equal(crossAtoB.status, 404, `Shop B PDP on Site A must return 404, got ${crossAtoB.status}`);
 
-    const crossBtoA = await anonB.page(`/san-pham/${SEEDED.bachDang.productSlug}`);
+    const crossBtoA = await anonB.page(`/products/${SEEDED.bachDang.productSlug}`);
     assert.equal(crossBtoA.status, 404, `Shop A PDP on Site B must return 404, got ${crossBtoA.status}`);
   });
 
@@ -373,8 +373,8 @@ describe("03. Cross-site isolation, IDOR, 401 guards, CSRF across hosts, body ta
     const bReadPaymentA = await buyer1B.get(`/api/payments/${encodeURIComponent(paymentA)}`);
     expectStatus(bReadPaymentA, 404, `GET ${SITE_B_HOST}/api/payments/${paymentA} (same user, cross-site)`);
 
-    const bOrderPageA = await buyer1B.page(`/don-hang/${encodeURIComponent(orderA.id)}`);
-    expectStatus(bOrderPageA, 404, `GET ${SITE_B_HOST}/don-hang/${orderA.id} (same user, cross-site)`);
+    const bOrderPageA = await buyer1B.page(`/orders/${encodeURIComponent(orderA.id)}`);
+    expectStatus(bOrderPageA, 404, `GET ${SITE_B_HOST}/orders/${orderA.id} (same user, cross-site)`);
 
     // Symmetric check on Site A: orderB from Site B must NOT appear or be readable on Site A!
     const listA = await listOrderIds(buyer1A);
@@ -405,8 +405,8 @@ describe("03. Cross-site isolation, IDOR, 401 guards, CSRF across hosts, body ta
       expectStatus(readPay, [403, 404], "Buyer 2 reading Buyer 1 paymentA on site A");
       assertNoInternalErrorLeak(readPay.text, "IDOR GET payment");
 
-      const orderPage = await buyer2A.page(`/don-hang/${encodeURIComponent(orderA.id)}`);
-      expectStatus(orderPage, [403, 404], "Buyer 2 viewing Buyer 1 /don-hang/[id] on site A");
+      const orderPage = await buyer2A.page(`/orders/${encodeURIComponent(orderA.id)}`);
+      expectStatus(orderPage, [403, 404], "Buyer 2 viewing Buyer 1 /orders/[id] on site A");
     } finally {
       await buyer2A.post("/api/auth/logout", {}).catch(() => {});
     }
@@ -538,7 +538,7 @@ describe("03. Cross-site isolation, IDOR, 401 guards, CSRF across hosts, body ta
 
     // Unauth redirect on site A ignores spoofed X-Forwarded-Host.
     const anonSpoof = new Browser("spoof-redir").at(SITE_A_HOST);
-    const redir = await anonSpoof.page("/don-hang", {
+    const redir = await anonSpoof.page("/orders", {
       headers: { "x-forwarded-host": "evil.example", "x-forwarded-proto": "https" },
     });
     expectStatus(redir, [302, 303, 307, 308], "unauth redirect with spoofed X-Forwarded-Host");

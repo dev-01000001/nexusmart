@@ -141,14 +141,14 @@ export function SellerShell({
           href: "/seller/site",
         });
       }
-      menu.push({ label: "Hồ sơ gian hàng", href: "/seller/ho-so" });
+      menu.push({ label: "Hồ sơ gian hàng", href: "/seller/profile" });
     }
     menu.push({ label: "Về trang chủ NexusMart", href: "/" });
     menu.push({
       label: "Đăng xuất",
       destructive: true,
       onSelect: () => {
-        void logout("/dang-nhap");
+        void logout("/login");
       },
     });
 
@@ -231,10 +231,10 @@ export function SellerShell({
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <Button size="sm" asChild>
-                <Link href="/seller/don-hang">Về đơn hàng</Link>
+                <Link href="/seller/orders">Về đơn hàng</Link>
               </Button>
               <Button size="sm" variant="outline" asChild>
-                <Link href="/seller/tra-hang">Xem trả hàng</Link>
+                <Link href="/seller/returns">Xem trả hàng</Link>
               </Button>
             </div>
           </div>

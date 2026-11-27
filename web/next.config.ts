@@ -35,11 +35,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/dat-lai-mat-khau",
+        source: "/reset-password",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
       {
-        source: "/s/:host/dat-lai-mat-khau",
+        source: "/s/:host/reset-password",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
     ];

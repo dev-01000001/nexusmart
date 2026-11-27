@@ -262,11 +262,11 @@ test("resolveCanonicalHostRedirect enforces 308 GET-only subdomain->custom rules
       primaryHost: "hanoi-knit.verified.test",
       rootDomain: "nexusmart.localhost",
       method: "GET",
-      pathname: "/san-pham/ao-len-merino",
+      pathname: "/products/ao-len-merino",
       search: "?color=den&size=m",
       proto: "http",
     }),
-    "http://hanoi-knit.verified.test:3300/san-pham/ao-len-merino?color=den&size=m"
+    "http://hanoi-knit.verified.test:3300/products/ao-len-merino?color=den&size=m"
   );
 
   // Dev with https + port: keeps https + port.
@@ -289,10 +289,10 @@ test("resolveCanonicalHostRedirect enforces 308 GET-only subdomain->custom rules
       primaryHost: "hanoi-knit.verified.test",
       rootDomain: "nexusmart.localhost",
       method: "GET",
-      pathname: "/gioi-thieu",
+      pathname: "/about",
       proto: "http",
     }),
-    "http://hanoi-knit.verified.test/gioi-thieu"
+    "http://hanoi-knit.verified.test/about"
   );
 
   // Production domain without dev port: always forces https:// even if incoming proto is http.
@@ -302,11 +302,11 @@ test("resolveCanonicalHostRedirect enforces 308 GET-only subdomain->custom rules
       primaryHost: "shop.brand.vn",
       rootDomain: "nexusmart.vn",
       method: "GET",
-      pathname: "/san-pham",
+      pathname: "/products",
       search: "?page=2&sort=newest",
       proto: "http",
     }),
-    "https://shop.brand.vn/san-pham?page=2&sort=newest"
+    "https://shop.brand.vn/products?page=2&sort=newest"
   );
 
   // Non-GET methods NEVER redirect.
@@ -317,7 +317,7 @@ test("resolveCanonicalHostRedirect enforces 308 GET-only subdomain->custom rules
         primaryHost: "hanoi-knit.verified.test",
         rootDomain: "nexusmart.localhost",
         method,
-        pathname: "/san-pham",
+        pathname: "/products",
         proto: "http",
       }),
       null,
@@ -399,11 +399,11 @@ test("resolveCanonicalHostRedirect enforces 308 GET-only subdomain->custom rules
 
 test("site vs root API routing, blocked paths, protected pages, and direct /s internal paths are strictly enforced", () => {
   // Direct /s/... is ALWAYS blocked on every host.
-  for (const p of ["/s", "/s/", "/s/bach-dang.nexusmart.localhost", "/s/foo/san-pham"]) {
+  for (const p of ["/s", "/s/", "/s/bach-dang.nexusmart.localhost", "/s/foo/products"]) {
     assert.equal(isDirectInternalSitePath(p), true, `expected direct /s blocked: ${p}`);
     assert.equal(isBlockedSitePath(p), true, `expected site blocked: ${p}`);
   }
-  assert.equal(isDirectInternalSitePath("/san-pham"), false);
+  assert.equal(isDirectInternalSitePath("/products"), false);
 
   // Blocked on site hosts: seller/admin pages & APIs, internal /s, site-templates, batch labels,
   // and broad user/notification endpoints that are not explicitly allowlisted.
@@ -548,15 +548,15 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
   // Site pages allowed (rewritten to /s/[host]/...)
   for (const allowed of [
     "/",
-    "/san-pham",
-    "/san-pham/ao-thun-cotton-compact-trang",
-    "/gio-hang",
-    "/thanh-toan",
-    "/thanh-toan/cho/pay-1",
-    "/don-hang",
-    "/tai-khoan",
-    "/chinh-sach",
-    "/gioi-thieu",
+    "/products",
+    "/products/ao-thun-cotton-compact-trang",
+    "/cart",
+    "/checkout",
+    "/checkout/pending/pay-1",
+    "/orders",
+    "/account",
+    "/policies",
+    "/about",
     "/robots.txt",
     "/sitemap.xml",
   ]) {
@@ -565,11 +565,11 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
 
   // Protected pages differ by host kind.
   for (const p of [
-    "/tai-khoan",
-    "/tai-khoan/dia-chi",
-    "/don-hang",
-    "/don-hang/o1",
-    "/thanh-toan/cho/p1",
+    "/account",
+    "/account/dia-chi",
+    "/orders",
+    "/orders/o1",
+    "/checkout/pending/p1",
   ]) {
     assert.equal(isProtectedPagePath(p, "site"), true, `expected protected on site: ${p}`);
     assert.equal(
@@ -578,7 +578,7 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
       `expected NOT protected-redirected on root: ${p}`
     );
   }
-  assert.equal(isProtectedPagePath("/thanh-toan", "site"), false);
+  assert.equal(isProtectedPagePath("/checkout", "site"), false);
   for (const p of ["/seller", "/seller/site", "/admin", "/admin/sites"]) {
     assert.equal(isProtectedPagePath(p, "root"), true, `expected protected on root: ${p}`);
     assert.equal(isProtectedPagePath(p, "site"), false);
@@ -912,7 +912,7 @@ test("WCAG contrast, safe URL sanitization, and CSS theme vars enforce security 
   // Safe URLs accepted
   assert.equal(sanitizeSafeUrl("/banners/vietnam-workshop.jpg"), "/banners/vietnam-workshop.jpg");
   assert.equal(sanitizeSafeUrl("/p/ok?a=1#b"), "/p/ok?a=1#b");
-  assert.equal(sanitizeSafeHref("/san-pham?cat=ao-thun"), "/san-pham?cat=ao-thun");
+  assert.equal(sanitizeSafeHref("/products?cat=ao-thun"), "/products?cat=ao-thun");
   assert.equal(
     sanitizeSafeUrl("https://cdn.nexusmart.vn/shops/logo.png"),
     "https://cdn.nexusmart.vn/shops/logo.png"
@@ -1056,23 +1056,23 @@ test("SEO helpers enforce noindex for empty/hidden sites and site-own canonical 
     config: richConfig,
     pageTitle: "Sản phẩm",
     siteOrigin: "https://hanoi-knit.verified.test",
-    pathname: "/san-pham",
+    pathname: "/products",
   });
   assert.equal(
     customCatalogMeta.alternates?.canonical,
-    "https://hanoi-knit.verified.test/san-pham"
+    "https://hanoi-knit.verified.test/products"
   );
 
   // Explicit canonicalUrl overrides the default derived from siteOrigin + pathname.
   const overrideMeta = buildSiteMetadata({
     config: richConfig,
     siteOrigin: "https://hanoi-knit.verified.test",
-    pathname: "/san-pham",
-    canonicalUrl: "https://hanoi-knit.verified.test/san-pham?cat=ao-len",
+    pathname: "/products",
+    canonicalUrl: "https://hanoi-knit.verified.test/products?cat=ao-len",
   });
   assert.equal(
     overrideMeta.alternates?.canonical,
-    "https://hanoi-knit.verified.test/san-pham?cat=ao-len"
+    "https://hanoi-knit.verified.test/products?cat=ao-len"
   );
 
   // Site PDP canonical MUST point to the site's OWN URL (custom primary_host when active), never root.
@@ -1084,7 +1084,7 @@ test("SEO helpers enforce noindex for empty/hidden sites and site-own canonical 
   });
   assert.equal(
     pdpMeta.alternates?.canonical,
-    "https://hanoi-knit.verified.test/san-pham/ao-thun-cotton-compact-trang"
+    "https://hanoi-knit.verified.test/products/ao-thun-cotton-compact-trang"
   );
   assert.equal(pdpMeta.title, "Áo thun Cotton Compact · Xưởng Dệt Bạch Đằng");
   assert.deepEqual(pdpMeta.robots, { index: true, follow: true });
@@ -1099,6 +1099,6 @@ test("SEO helpers enforce noindex for empty/hidden sites and site-own canonical 
   assert.deepEqual(emptyPdpMeta.robots, { index: false, follow: true });
   assert.equal(
     emptyPdpMeta.alternates?.canonical,
-    "http://bach-dang.nexusmart.localhost:3300/san-pham/ao-thun-cotton-compact-trang"
+    "http://bach-dang.nexusmart.localhost:3300/products/ao-thun-cotton-compact-trang"
   );
 });

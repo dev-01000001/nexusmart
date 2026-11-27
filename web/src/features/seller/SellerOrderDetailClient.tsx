@@ -187,7 +187,7 @@ export function SellerOrderDetailClient({
   if (loadError) {
     return (
       <div className="mx-auto max-w-[1000px] space-y-4">
-        <PageHeader title="Chi tiết đơn hàng" backHref="/seller/don-hang" />
+        <PageHeader title="Chi tiết đơn hàng" backHref="/seller/orders" />
         <ErrorState
           title="Không thể tải chi tiết đơn hàng"
           description={loadError}
@@ -200,14 +200,14 @@ export function SellerOrderDetailClient({
   if (!order) {
     return (
       <div className="mx-auto max-w-[1000px] space-y-4">
-        <PageHeader title="Chi tiết đơn hàng" backHref="/seller/don-hang" />
+        <PageHeader title="Chi tiết đơn hàng" backHref="/seller/orders" />
         <EmptyState
           icon={Package}
           title="Không tìm thấy đơn hàng"
           description="Đơn hàng không tồn tại hoặc không thuộc gian hàng của bạn."
           action={
             <Button size="sm" asChild>
-              <Link href="/seller/don-hang">Về danh sách đơn hàng</Link>
+              <Link href="/seller/orders">Về danh sách đơn hàng</Link>
             </Button>
           }
         />
@@ -395,7 +395,7 @@ export function SellerOrderDetailClient({
     <div className="mx-auto max-w-[1000px] space-y-4">
       <PageHeader
         title={order.order_code}
-        backHref="/seller/don-hang"
+        backHref="/seller/orders"
         badges={
           <>
             <Button
@@ -556,8 +556,8 @@ export function SellerOrderDetailClient({
               <Link
                 href={
                   order.return_request_id
-                    ? `/seller/tra-hang?selected=${encodeURIComponent(order.return_request_id)}`
-                    : "/seller/tra-hang"
+                    ? `/seller/returns?selected=${encodeURIComponent(order.return_request_id)}`
+                    : "/seller/returns"
                 }
               >
                 <span>Xử lý trả hàng</span>
@@ -597,7 +597,7 @@ export function SellerOrderDetailClient({
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <Link
-                        href={`/seller/san-pham/${item.product_id}`}
+                        href={`/seller/products/${item.product_id}`}
                         className="block font-medium text-foreground hover:text-brand hover:underline"
                       >
                         {item.product_name}

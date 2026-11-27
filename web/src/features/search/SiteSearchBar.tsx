@@ -199,7 +199,7 @@ export function SiteSearchBar({
         persistRecent(addRecentSearch(recentQueries, clean));
       }
 
-      const target = clean ? `/tim-kiem?q=${encodeURIComponent(clean)}` : "/tim-kiem";
+      const target = clean ? `/search?q=${encodeURIComponent(clean)}` : "/search";
       router.push(target);
       onNavigate?.(clean);
     },

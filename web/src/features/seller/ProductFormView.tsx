@@ -361,7 +361,7 @@ export function ProductFormView({
       <div className="space-y-4">
         <PageHeader
           title={mode === "create" ? "Thêm sản phẩm mới" : "Chỉnh sửa sản phẩm"}
-          backHref="/seller/san-pham"
+          backHref="/seller/products"
         />
         <ErrorState
           title="Không thể tải thông tin sản phẩm"
@@ -375,14 +375,14 @@ export function ProductFormView({
   if (mode === "edit" && !currentProduct) {
     return (
       <div className="space-y-4">
-        <PageHeader title="Không tìm thấy sản phẩm" backHref="/seller/san-pham" />
+        <PageHeader title="Không tìm thấy sản phẩm" backHref="/seller/products" />
         <EmptyState
           icon={Package}
           title="Mã sản phẩm không tồn tại trong gian hàng"
           description="Sản phẩm có thể đã bị gỡ hoặc không thuộc gian hàng của bạn."
           action={
             <Button size="sm" asChild>
-              <Link href="/seller/san-pham">Về danh sách sản phẩm</Link>
+              <Link href="/seller/products">Về danh sách sản phẩm</Link>
             </Button>
           }
         />
@@ -658,7 +658,7 @@ export function ProductFormView({
         method: "DELETE",
       });
       showToast(`Đã xóa sản phẩm "${currentProduct.name}".`);
-      router.push("/seller/san-pham");
+      router.push("/seller/products");
     } catch (err) {
       setErrorMsg(getErrorMessage(err, "Không thể xóa sản phẩm lúc này."));
     } finally {
@@ -764,7 +764,7 @@ export function ProductFormView({
         const msg = `Đã tạo sản phẩm "${res.product.name}" (${res.product.skus.length} SKU). Đang chờ quản trị duyệt hiển thị.`;
         showToast(msg);
         setSavedNotice(msg);
-        router.push(`/seller/san-pham/${res.product.id}`);
+        router.push(`/seller/products/${res.product.id}`);
       } else if (currentProduct) {
         const res = await api<{ product: GwSellerProduct }>(
           `/api/seller/products/${encodeURIComponent(currentProduct.id)}`,
@@ -832,7 +832,7 @@ export function ProductFormView({
 
       <PageHeader
         title={mode === "create" ? "Thêm sản phẩm mới" : currentProduct?.name || "Sản phẩm"}
-        backHref="/seller/san-pham"
+        backHref="/seller/products"
         badges={
           <StatusBadge tone={productStatusTone(productStatus)}>{statusMeta.label}</StatusBadge>
         }
@@ -865,7 +865,7 @@ export function ProductFormView({
           <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-foreground">
             <span>{savedNotice}</span>
-            <Link href="/seller/san-pham" className="font-medium text-brand hover:underline">
+            <Link href="/seller/products" className="font-medium text-brand hover:underline">
               Về danh sách sản phẩm
             </Link>
           </AlertDescription>
@@ -1790,7 +1790,7 @@ export function ProductFormView({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => router.push("/seller/san-pham")}
+                    onClick={() => router.push("/seller/products")}
                   >
                     Hủy
                   </Button>

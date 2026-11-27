@@ -284,7 +284,7 @@ describe("Legacy v1 -> v2 conversion for all 4 seeded sites", () => {
               subtitle: "Sản xuất trực tiếp tại xưởng Bạch Đằng, giao nhanh toàn quốc.",
               image_url: "/banners/campaign-everyday.jpg",
               cta_label: "Xem sản phẩm",
-              cta_href: "/san-pham",
+              cta_href: "/products",
             },
           },
           {
@@ -329,7 +329,7 @@ describe("Legacy v1 -> v2 conversion for all 4 seeded sites", () => {
               title: "Đồ tập Dry-Fit siêu nhẹ cho khí hậu nhiệt đới",
               image_url: "/banners/campaign-running.jpg",
               cta_label: "Chọn đồ tập",
-              cta_href: "/san-pham",
+              cta_href: "/products",
             },
           },
           {
@@ -365,7 +365,7 @@ describe("Legacy v1 -> v2 conversion for all 4 seeded sites", () => {
               title: "Sợi tự nhiên thoáng nhẹ cho ngày nắng miền Trung",
               image_url: "/banners/campaign-green-fiber.jpg",
               cta_label: "Khám phá chất liệu",
-              cta_href: "/san-pham",
+              cta_href: "/products",
             },
           },
           {
@@ -405,7 +405,7 @@ describe("Legacy v1 -> v2 conversion for all 4 seeded sites", () => {
               title: "Dệt kim chuẩn phom từ tay nghề Hà Nội",
               image_url: "/banners/campaign-office.jpg",
               cta_label: "Xem bộ sưu tập",
-              cta_href: "/san-pham",
+              cta_href: "/products",
             },
           },
           {
@@ -415,7 +415,7 @@ describe("Legacy v1 -> v2 conversion for all 4 seeded sites", () => {
             props: {
               title: "Bộ sưu tập Thu Đông dệt kim",
               cta_label: "Khám phá ngay",
-              cta_href: "/san-pham",
+              cta_href: "/products",
             },
           },
         ],

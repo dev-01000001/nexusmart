@@ -774,9 +774,9 @@ describe("Wave 3a web requirements — unit tests", () => {
     assert.equal(exactOwner?.id, "owner-42");
     assert.equal(exactOwner?.full_name, "Đúng Chủ Shop");
 
-    // /admin/gian-hang must never call admin/users without query= or bulk-load owners
+    // /admin/shops must never call admin/users without query= or bulk-load owners
     const gianHangSrc =
-      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/gian-hang/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/shops/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/admin/AdminShopsClient.tsx"), "utf8");
     assert.equal(gianHangSrc.includes("fetchShopOwnersById"), false);
@@ -794,7 +794,7 @@ describe("Wave 3a web requirements — unit tests", () => {
     assert.ok(/dữ liệu đã thay đổi/i.test(gianHangSrc));
   });
 
-  test("6. D11: 409 CHECKOUT_FAILED rotates key & guides to /don-hang (never on ambiguous/IDEMPOTENCY_KEY_CONFLICT); SHOP_PICKUP_ADDRESS_REQUIRED messages for buyer & seller", () => {
+  test("6. D11: 409 CHECKOUT_FAILED rotates key & guides to /orders (never on ambiguous/IDEMPOTENCY_KEY_CONFLICT); SHOP_PICKUP_ADDRESS_REQUIRED messages for buyer & seller", () => {
     // 6a. error-map normalizes CHECKOUT_FAILED (<reason>): ... even though message contains "idempotency_key"
     const checkoutFailedSanitized = errorMapMod.sanitizeGatewayError(409, {
       error: {
@@ -958,7 +958,7 @@ describe("Wave 3a web requirements — unit tests", () => {
     );
   });
 
-  test("12. [P1-2, P2-12, P2-17, P3-20] /admin/gian-hang clears mobileOpenId on desktop select, restricts review to PENDING only, guards per-ID seq/submitting, retries transient errors, and fixes duplicate IDs/loading/alert", () => {
+  test("12. [P1-2, P2-12, P2-17, P3-20] /admin/shops clears mobileOpenId on desktop select, restricts review to PENDING only, guards per-ID seq/submitting, retries transient errors, and fixes duplicate IDs/loading/alert", () => {
     assert.equal(
       typeof adminTypesMod.canReviewShopStatus,
       "function",
@@ -1253,7 +1253,7 @@ describe("Wave 3a web requirements — unit tests", () => {
     );
 
     const checkoutSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
       "utf8"
     );
     assert.ok(
@@ -1329,7 +1329,7 @@ describe("Wave 3a web requirements — unit tests", () => {
     assert.equal(fallbackLine.lineTotalVnd, 340_000);
 
     const checkoutSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
       "utf8"
     );
     assert.ok(checkoutSrc.includes("resolveDisplayedLinePricing"));
@@ -1771,19 +1771,19 @@ describe("Wave 3a web requirements — unit tests", () => {
       "AdminCategoriesPanel bps must not use step={50}"
     );
 
-    // P3: /admin/gian-hang maps 404 bank-account to empty state, not red error
+    // P3: /admin/shops maps 404 bank-account to empty state, not red error
     const adminShopsSrc = readFileSync(
       resolve(WEB_SRC, "features/admin/AdminShopsClient.tsx"),
       "utf8"
     );
     assert.ok(
       /err instanceof ApiError && err\.status === 404/.test(adminShopsSrc),
-      "/admin/gian-hang must treat 404 bank-account as empty state instead of error"
+      "/admin/shops must treat 404 bank-account as empty state instead of error"
     );
   });
 
   test("23. [P2-1 & P2-2] Cart clears stale preview on error; checkout blocks on 400/409 or promo preview failure; known SHOP voucher goes through previewFn; manual code probe uses seq guard and shared preview helper", async () => {
-    // P2-2 part 1: getCheckoutPreviewBlockReason blocks on 400/409 or any active promotion (flash/shop discount/voucher/coins)
+    // P2-2 part 1: getCheckoutPreviewBlockReason blocks on 400/409 or any active promotion (flash/shop discount/vouchers/coins)
     assert.ok(
       checkoutHelpersMod.getCheckoutPreviewBlockReason({
         preview: null,
@@ -2093,11 +2093,11 @@ describe("Wave 3a web requirements — unit tests", () => {
     assert.equal(
       adminShopSrc.includes("#e3e8eb"),
       false,
-      "/admin/gian-hang must not hardcode #e3e8eb inline"
+      "/admin/shops must not hardcode #e3e8eb inline"
     );
     assert.ok(
       adminShopSrc.includes("border-border"),
-      "/admin/gian-hang must use design system border-border token"
+      "/admin/shops must use design system border-border token"
     );
   });
 

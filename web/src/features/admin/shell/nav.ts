@@ -48,21 +48,21 @@ function getAdminNavSpecs(role: string, counts: AdminNavCounts): AdminNavSpec[] 
           keywords: ["tong quan", "overview", "dashboard", "hang doi", "suc khoe", "gmv"],
         },
         {
-          href: "/admin/gian-hang",
+          href: "/admin/shops",
           label: "Duyệt gian hàng",
           icon: Store,
           badge: counts.pendingShopApprovals > 0 ? counts.pendingShopApprovals : undefined,
           keywords: ["duyet gian hang", "shop", "ho so", "gpkd", "ngan hang", "tam khoa"],
         },
         {
-          href: "/admin/kiem-duyet",
+          href: "/admin/moderation",
           label: "Duyệt sản phẩm",
           icon: ShieldCheck,
           badge: counts.pendingProductReviews > 0 ? counts.pendingProductReviews : undefined,
           keywords: ["duyet san pham", "kiem duyet", "moderation", "sku", "tu khoa cam"],
         },
         {
-          href: "/admin/khieu-nai",
+          href: "/admin/disputes",
           label: "Khiếu nại",
           icon: Flag,
           badge: counts.openComplaintsCount > 0 ? counts.openComplaintsCount : undefined,
@@ -91,7 +91,7 @@ function getAdminNavSpecs(role: string, counts: AdminNavCounts): AdminNavSpec[] 
       groupTitle: "Hệ thống",
       items: [
         {
-          href: "/admin/doi-soat",
+          href: "/admin/reconciliation",
           label: "Đối soát & sổ cái",
           icon: Wallet,
           badge: counts.ledgerUnbalanced ? 1 : undefined,
@@ -106,7 +106,7 @@ function getAdminNavSpecs(role: string, counts: AdminNavCounts): AdminNavSpec[] 
           ],
         },
         {
-          href: "/admin/cau-hinh",
+          href: "/admin/settings",
           label: "Cấu hình sàn",
           icon: SlidersHorizontal,
           badge: approvalsBadge,

@@ -1,4 +1,5 @@
 // Pure account types & helpers (safe for client, server, and `node --test`).
+import { normalizeLegacyRelativeUrl, type LegacyHostKind } from "../../lib/legacyPaths.ts";
 import { sanitizeNextPath } from "../../lib/redirect.ts";
 
 export interface GwAddress {
@@ -75,23 +76,26 @@ export function safeInternalPath(raw: string | null | undefined, fallback = "/")
   return sanitizeNextPath(raw, fallback);
 }
 
+const AUTH_PAGE_PATHS = new Set(["/login", "/register", "/forgot-password", "/reset-password"]);
+
 /**
  * Validates a `?next=` query parameter to prevent open redirects and auth-page loops.
  * Only accepts same-origin relative paths starting with a single `/`.
+ * Normalizes legacy Vietnamese paths to their canonical English equivalents.
  */
-export function safeNextPath(raw: string | null | undefined, fallback = "/tai-khoan"): string {
+export function safeNextPath(
+  raw: string | null | undefined,
+  fallback = "/account",
+  hostKind: LegacyHostKind | "auto" = "auto"
+): string {
   const safe = safeInternalPath(raw, "");
   if (!safe) return fallback;
-  const pathname = safe.split(/[?#]/)[0] ?? "";
-  if (
-    pathname === "/dang-nhap" ||
-    pathname === "/dang-ky" ||
-    pathname === "/quen-mat-khau" ||
-    pathname === "/dat-lai-mat-khau"
-  ) {
+  const normalized = normalizeLegacyRelativeUrl(safe, hostKind);
+  const pathname = normalized.split(/[?#]/)[0] ?? "";
+  if (AUTH_PAGE_PATHS.has(pathname)) {
     return fallback;
   }
-  return safe;
+  return normalized;
 }
 
 /** Map backend numeric province codes to the storefront ETA/shipping preview table codes. */

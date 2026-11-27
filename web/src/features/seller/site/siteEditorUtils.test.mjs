@@ -76,7 +76,7 @@ test("validateSubdomainClient accepts valid shop subdomains and blocks reserved/
 test("validateSafeUrlClient allows empty, single-slash relative, and https URLs only", () => {
   assert.equal(validateSafeUrlClient(""), null);
   assert.equal(validateSafeUrlClient("/banners/campaign-everyday.jpg"), null);
-  assert.equal(validateSafeUrlClient("/san-pham?cat=ao-thun"), null);
+  assert.equal(validateSafeUrlClient("/products?cat=ao-thun"), null);
   assert.equal(validateSafeUrlClient("https://cdn.nexusmart.vn/logo.png"), null);
 
   assert.notEqual(validateSafeUrlClient("javascript:alert(1)"), null);

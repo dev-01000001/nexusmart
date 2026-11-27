@@ -182,7 +182,7 @@ export function PlatformAuthFrame({
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--home-border)] bg-[var(--home-glass)] px-4 py-3 text-xs text-[var(--home-ink-2)]">
                         <span>Mỗi cửa hàng giữ giỏ hàng và đơn hàng riêng.</span>
                         <Link
-                          href="/cua-hang"
+                          href="/shops"
                           className="inline-flex items-center gap-1 font-medium text-[var(--home-accent)] hover:underline"
                         >
                           Vào danh bạ gian hàng
@@ -205,20 +205,20 @@ export function PlatformAuthFrame({
 
             <div className="mx-auto mt-8 flex w-full max-w-[440px] flex-wrap items-center justify-between gap-2 border-t border-[var(--home-border)] pt-5 text-xs text-[var(--home-ink-3)]">
               <Link
-                href="/cua-hang"
+                href="/shops"
                 className="transition-colors hover:text-[var(--home-ink)] hover:underline motion-reduce:transition-none"
               >
                 Danh bạ gian hàng
               </Link>
               <div className="flex items-center gap-4">
                 <Link
-                  href="/tro-giup"
+                  href="/help"
                   className="transition-colors hover:text-[var(--home-ink)] hover:underline motion-reduce:transition-none"
                 >
                   Trợ giúp
                 </Link>
                 <Link
-                  href="/ve-nexusmart"
+                  href="/about"
                   className="transition-colors hover:text-[var(--home-ink)] hover:underline motion-reduce:transition-none"
                 >
                   Về NexusMart
@@ -287,7 +287,7 @@ export function PlatformRegisterFrame({
       <RegisterForm
         variant="platform"
         buyerHref="/"
-        loginHref="/dang-nhap"
+        loginHref="/login"
         afterRegisterHref={afterRegisterHref}
         onStepChange={handleStepChange}
       />

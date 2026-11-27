@@ -66,7 +66,7 @@ function positiveInt(value: unknown, fallback: number): number {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : fallback;
 }
 
-/** Parse the `?trang=` search param into a page number (1 when missing or invalid). */
+/** Parse the `?page=` (or legacy `?page=`) search param into a page number (1 when missing or invalid). */
 export function parseDirectoryPage(raw: string | string[] | undefined): number {
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (!value || !/^\d{1,4}$/.test(value)) return 1;

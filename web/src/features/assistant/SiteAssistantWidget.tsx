@@ -178,7 +178,7 @@ export function SiteAssistantWidget({
 
   const loginHref = useMemo(() => {
     const nextPath = pathname && pathname.startsWith("/") ? pathname : "/";
-    return `/dang-nhap?next=${encodeURIComponent(nextPath)}`;
+    return `/login?next=${encodeURIComponent(nextPath)}`;
   }, [pathname]);
 
   const starterPrompts = useMemo(() => {
@@ -879,7 +879,7 @@ export function SiteAssistantWidget({
                                   {action.statusMessage ?? "Đã thêm vào giỏ."}
                                 </span>
                                 <Link
-                                  href="/gio-hang"
+                                  href="/cart"
                                   className="font-semibold text-brand hover:underline"
                                 >
                                   Xem giỏ hàng

@@ -95,7 +95,7 @@ function buildCatalogUrl(params: {
   if (params.sort && params.sort !== "newest") sp.set("sort", params.sort);
   if (params.page && params.page > 1) sp.set("page", String(params.page));
   const qs = sp.toString();
-  return qs ? `/san-pham?${qs}` : "/san-pham";
+  return qs ? `/products?${qs}` : "/products";
 }
 
 function buildPageNumbers(current: number, total: number): Array<number | "ellipsis"> {
@@ -473,7 +473,7 @@ export function SiteCatalogView({
                   <span className="text-sm font-semibold text-brand">Chọn</span>
                 ) : (
                   <Link
-                    href={`/san-pham/${encodeURIComponent(row.product.slug)}`}
+                    href={`/products/${encodeURIComponent(row.product.slug)}`}
                     className="text-sm font-semibold text-brand underline-offset-4 hover:underline"
                   >
                     Đặt mua

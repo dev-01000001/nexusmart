@@ -1,4 +1,7 @@
 import { isAdminStaffRole } from "./admin-rbac.ts";
+import { normalizeLegacyRelativeUrl } from "./legacyPaths.ts";
+
+const AUTH_PAGE_PATHS = new Set(["/login", "/register", "/forgot-password", "/reset-password"]);
 
 const BASE_ORIGIN = "http://nexusmart.local";
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
@@ -93,20 +96,11 @@ export function resolvePostLoginRedirect(
 ): string {
   const normalizedRole = (role ?? "").trim().toLowerCase();
   const roleHome = getDefaultPathForRole(normalizedRole);
-  const explicitNext = sanitizeNextPath(rawNext, "");
+  const sanitized = sanitizeNextPath(rawNext, "");
+  const explicitNext = sanitized ? normalizeLegacyRelativeUrl(sanitized, "auto") : "";
+  const explicitPathname = explicitNext.split(/[?#]/)[0] ?? "";
 
-  if (
-    !explicitNext ||
-    explicitNext === "/" ||
-    explicitNext === "/dang-nhap" ||
-    explicitNext.startsWith("/dang-nhap?") ||
-    explicitNext === "/dang-ky" ||
-    explicitNext.startsWith("/dang-ky?") ||
-    explicitNext === "/quen-mat-khau" ||
-    explicitNext.startsWith("/quen-mat-khau?") ||
-    explicitNext === "/dat-lai-mat-khau" ||
-    explicitNext.startsWith("/dat-lai-mat-khau?")
-  ) {
+  if (!explicitNext || explicitNext === "/" || AUTH_PAGE_PATHS.has(explicitPathname)) {
     return roleHome;
   }
 

@@ -109,7 +109,7 @@ export function SiteSearchView({
     if (clean) params.set("q", clean);
     if (category) params.set("cat", category);
     const qs = params.toString();
-    router.replace(qs ? `/tim-kiem?${qs}` : "/tim-kiem", { scroll: false });
+    router.replace(qs ? `/search?${qs}` : "/search", { scroll: false });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -351,7 +351,7 @@ export function SiteSearchView({
                   Xóa bộ lọc tìm kiếm
                 </Button>
                 <Button variant="outline" className="min-h-10 shadow-none" asChild>
-                  <Link href="/san-pham">Xem tất cả sản phẩm</Link>
+                  <Link href="/products">Xem tất cả sản phẩm</Link>
                 </Button>
               </div>
             }

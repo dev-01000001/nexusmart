@@ -23,6 +23,7 @@ import {
   setAuthCookies,
   type TokenPair,
 } from "@/lib/server/tokens";
+import { buildLegacyRedirectUrl } from "@/lib/legacyPaths";
 import { resolveTraceContext, type TraceContext } from "@/lib/server/trace";
 import {
   classifyHost,
@@ -70,7 +71,7 @@ type Forward = (headers: Headers) => NextResponse;
 /**
  * Session upkeep for page requests on the CURRENT host only (cookies are host-only, so every
  * site and the root rotate their own refresh token independently). Protected pages without a
- * live session redirect to `/dang-nhap?next=…` on the same host.
+ * live session redirect to `/login?next=…` on the same host.
  */
 async function withSession(
   req: NextRequest,
@@ -239,6 +240,19 @@ export async function middleware(req: NextRequest) {
       return NextResponse.next({ request: { headers } });
     }
 
+    // Permanent 308 redirect from legacy Vietnamese storefront paths BEFORE session checks & rewrite
+    // (preserves query string and exact incoming host).
+    const siteLegacyRedirect = buildLegacyRedirectUrl({
+      pathname,
+      search,
+      hostKind: "site",
+      proto: resolveRequestProto(req.headers, req.url),
+      host: rawHost,
+    });
+    if (siteLegacyRedirect) {
+      return NextResponse.redirect(siteLegacyRedirect, 308);
+    }
+
     // Redirect GET page requests from a site's default subdomain to its active custom primary_host.
     const redirectTarget = resolveCanonicalHostRedirect({
       hostClass,
@@ -270,6 +284,20 @@ export async function middleware(req: NextRequest) {
   if (isApiPath(pathname) || isSiteMetadataPath(pathname) || isMediaPath(pathname)) {
     return NextResponse.next({ request: { headers } });
   }
+
+  // Permanent 308 redirect from legacy Vietnamese platform/seller/admin paths BEFORE session checks
+  // (keeps dynamic root handlers intact and preserves query string + incoming host).
+  const rootLegacyRedirect = buildLegacyRedirectUrl({
+    pathname,
+    search,
+    hostKind: "root",
+    proto: resolveRequestProto(req.headers, req.url),
+    host: rawHost,
+  });
+  if (rootLegacyRedirect) {
+    return NextResponse.redirect(rootLegacyRedirect, 308);
+  }
+
   return withPageCsp(
     await withSession(req, headers, isProtectedPagePath(pathname, "root"), trace, (h) =>
       NextResponse.next({ request: { headers: h } })
@@ -281,7 +309,7 @@ export const config = {
   runtime: "nodejs",
   matcher: [
     /*
-     * Match every app page, `/api/**`, `/s/**`, `/seller/**`, `/admin/**`, `/san-pham/**`,
+     * Match every app page, `/api/**`, `/s/**`, `/seller/**`, `/admin/**`, `/products/**`,
      * `/robots.txt`, and `/sitemap.xml` (including paths ending in static suffixes such as
      * `.json`/`.js`) so multi-tenant host isolation runs before any route handler.
      * Excludes ONLY Next internals (`_next/static/*` without traversal, `_next/image`), app

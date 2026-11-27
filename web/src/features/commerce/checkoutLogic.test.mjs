@@ -358,7 +358,7 @@ test("splitVariantParts and buildCheckoutPreviewKey normalize variant labels and
 test("CheckoutClient uses disclosure buttons (aria-expanded/aria-controls) on collapsed stages and keeps radiogroup only on real choice groups", () => {
   const webSrc = resolve(fileURLToPath(new URL("../..", import.meta.url)));
   const src = readFileSync(
-    resolve(webSrc, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+    resolve(webSrc, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
     "utf8"
   );
 
@@ -442,7 +442,7 @@ test("Item 6: 429 rate-limit errors return HTTP 429 with rate-limit message (nev
 test("Item 6 & 5: CheckoutClient wires pending-key F5 persistence, CHECKOUT_FAILED rotation, and flash opt-out recovery", () => {
   const webSrc = resolve(fileURLToPath(new URL("../..", import.meta.url)));
   const checkoutSrc = readFileSync(
-    resolve(webSrc, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+    resolve(webSrc, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
     "utf8"
   );
   assert.ok(checkoutSrc.includes("reduceCheckoutSubmitState"));

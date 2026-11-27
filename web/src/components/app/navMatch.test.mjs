@@ -11,21 +11,21 @@ function splitUrl(href) {
 
 test("isNavItemActive matches exact home, prefix paths, and query parameters accurately", () => {
   assert.equal(isNavItemActive("/seller", "", "/seller", "/seller"), true);
-  assert.equal(isNavItemActive("/seller/don-hang", "", "/seller", "/seller"), false);
-  assert.equal(isNavItemActive("/seller/don-hang/123", "", "/seller/don-hang", "/seller"), true);
+  assert.equal(isNavItemActive("/seller/orders", "", "/seller", "/seller"), false);
+  assert.equal(isNavItemActive("/seller/orders/123", "", "/seller/orders", "/seller"), true);
   assert.equal(isNavItemActive("/design/app", "?kieu=a1", "/design/app?kieu=a1", "/x"), true);
   assert.equal(isNavItemActive("/design/app", "?kieu=a2", "/design/app?kieu=a1", "/x"), false);
   assert.equal(
     isNavItemActive(
-      "/seller/san-pham",
+      "/seller/products",
       "?view=ton-kho&page=2",
-      "/seller/san-pham?view=ton-kho",
+      "/seller/products?view=ton-kho",
       "/seller"
     ),
     true
   );
   assert.equal(
-    isNavItemActive("/seller/san-pham", "", "/seller/san-pham?view=ton-kho", "/seller"),
+    isNavItemActive("/seller/products", "", "/seller/products?view=ton-kho", "/seller"),
     false
   );
 });
@@ -134,23 +134,23 @@ test("resolveActiveNav prefers more specific child query params (Phase 1 seller 
   const items = [
     { href: "/seller", match: "exact" },
     {
-      href: "/seller/san-pham",
-      children: [{ href: "/seller/san-pham" }, { href: "/seller/san-pham?view=ton-kho" }],
+      href: "/seller/products",
+      children: [{ href: "/seller/products" }, { href: "/seller/products?view=ton-kho" }],
     },
   ];
 
-  assert.deepEqual(resolveActiveNav(items, "/seller/san-pham", "?view=ton-kho", "/seller"), {
-    activeHref: "/seller/san-pham",
-    activeChildHref: "/seller/san-pham?view=ton-kho",
+  assert.deepEqual(resolveActiveNav(items, "/seller/products", "?view=ton-kho", "/seller"), {
+    activeHref: "/seller/products",
+    activeChildHref: "/seller/products?view=ton-kho",
   });
 
-  assert.deepEqual(resolveActiveNav(items, "/seller/san-pham", "", "/seller"), {
-    activeHref: "/seller/san-pham",
-    activeChildHref: "/seller/san-pham",
+  assert.deepEqual(resolveActiveNav(items, "/seller/products", "", "/seller"), {
+    activeHref: "/seller/products",
+    activeChildHref: "/seller/products",
   });
 
-  assert.deepEqual(resolveActiveNav(items, "/seller/san-pham/42", "", "/seller"), {
-    activeHref: "/seller/san-pham",
+  assert.deepEqual(resolveActiveNav(items, "/seller/products/42", "", "/seller"), {
+    activeHref: "/seller/products",
     activeChildHref: null,
   });
 });
@@ -158,22 +158,22 @@ test("resolveActiveNav prefers more specific child query params (Phase 1 seller 
 test("resolveActiveNav ranks longer paths higher and breaks ties in favor of earlier items", () => {
   const pathItems = [
     { href: "/seller" },
-    { href: "/seller/don-hang" },
-    { href: "/seller/don-hang/tra-hang" },
+    { href: "/seller/orders" },
+    { href: "/seller/orders/returns" },
   ];
-  assert.deepEqual(resolveActiveNav(pathItems, "/seller/don-hang/tra-hang", "", "/seller"), {
-    activeHref: "/seller/don-hang/tra-hang",
+  assert.deepEqual(resolveActiveNav(pathItems, "/seller/orders/returns", "", "/seller"), {
+    activeHref: "/seller/orders/returns",
     activeChildHref: null,
   });
 
   const tieItems = [
-    { href: "/seller/don-hang?tab=cho-duyet" },
-    { href: "/seller/don-hang?kieu=nhanh" },
+    { href: "/seller/orders?tab=cho-duyet" },
+    { href: "/seller/orders?kieu=nhanh" },
   ];
   assert.deepEqual(
-    resolveActiveNav(tieItems, "/seller/don-hang", "?tab=cho-duyet&kieu=nhanh", "/seller"),
+    resolveActiveNav(tieItems, "/seller/orders", "?tab=cho-duyet&kieu=nhanh", "/seller"),
     {
-      activeHref: "/seller/don-hang?tab=cho-duyet",
+      activeHref: "/seller/orders?tab=cho-duyet",
       activeChildHref: null,
     }
   );

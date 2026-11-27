@@ -157,19 +157,19 @@ test("extractToolCardData parses real search_products ProductHit & gateway searc
   });
 
   assert.equal(extracted.products.length, 3);
-  assert.equal(extracted.products[0].href, "/san-pham/11111111-1111-4111-8111-111111111111");
+  assert.equal(extracted.products[0].href, "/products/11111111-1111-4111-8111-111111111111");
   assert.equal(extracted.products[0].priceVnd, 199000);
   assert.equal(extracted.products[0].image, "/products/ao-thun-cotton-trang.png");
   assert.equal(extracted.products[0].stockLabel, "Còn hàng");
   assert.equal(extracted.products[0].skuId, "sku-cotton-m");
 
-  assert.equal(extracted.products[1].href, "/san-pham/ao-polo");
+  assert.equal(extracted.products[1].href, "/products/ao-polo");
   assert.equal(extracted.products[1].priceVnd, 289000);
   assert.equal(extracted.products[1].image, "/products/ao-polo-pique.png");
   assert.equal(extracted.products[1].stockLabel, "Tạm hết hàng");
   assert.equal(extracted.products[1].skuId, "sku-polo-1");
 
-  assert.equal(extracted.products[2].href, "/san-pham/ao-so-mi");
+  assert.equal(extracted.products[2].href, "/products/ao-so-mi");
   assert.equal(extracted.products[2].image, undefined);
   assert.equal(extracted.products[2].stockLabel, "Tạm hết hàng");
 });
@@ -302,12 +302,12 @@ test("extractToolCardData parses real gateway orderDTO with total_payable_vnd, c
   assert.equal(listResult.orders[0].totalVnd, 280000);
   assert.equal(listResult.orders[0].statusLabel, "Đang chuẩn bị hàng");
   assert.equal(listResult.orders[0].trackingCode, "GHN88291");
-  assert.equal(listResult.orders[0].href, "/don-hang/ord-42");
+  assert.equal(listResult.orders[0].href, "/orders/ord-42");
 
-  // Zero payable order (fully discounted) must display 0, not subtotal_vnd; fallback route must be real `/don-hang`.
+  // Zero payable order (fully discounted) must display 0, not subtotal_vnd; fallback route must be real `/orders`.
   assert.equal(listResult.orders[1].totalVnd, 0);
   assert.equal(listResult.orders[1].statusLabel, "Đã trả hàng");
-  assert.equal(listResult.orders[1].href, "/don-hang");
+  assert.equal(listResult.orders[1].href, "/orders");
 
   // Single order shape (`data.order`) with PENDING status
   const singleResult = extractToolCardData({
@@ -329,14 +329,14 @@ test("extractToolCardData parses real gateway orderDTO with total_payable_vnd, c
   assert.equal(singleResult.orders.length, 1);
   assert.equal(singleResult.orders[0].totalVnd, 475000);
   assert.equal(singleResult.orders[0].statusLabel, "Chờ thanh toán");
-  assert.equal(singleResult.orders[0].href, "/don-hang/ord-99");
+  assert.equal(singleResult.orders[0].href, "/orders/ord-99");
 
   assert.equal(getAssistantOrderStatusLabel("PENDING"), "Chờ thanh toán");
   assert.equal(getAssistantOrderStatusLabel("PREPARING"), "Đang chuẩn bị hàng");
   assert.equal(getAssistantOrderStatusLabel("RETURNED"), "Đã trả hàng");
 });
 
-test("extractToolCardData maps real search_policies /policies/* citations to real site /chinh-sach route", () => {
+test("extractToolCardData maps real search_policies /policies/* citations to real site /policies route", () => {
   // Real policy.Chunk + citations[] from services/assistant/internal/tools/registry.go (search_policies)
   // and services/assistant/internal/policy/rag.go.
   const policyResult = extractToolCardData({
@@ -382,9 +382,9 @@ test("extractToolCardData maps real search_policies /policies/* citations to rea
     },
   });
   assert.equal(policyResult.citations.length, 2);
-  assert.equal(policyResult.citations[0].href, "/chinh-sach#info-policies");
+  assert.equal(policyResult.citations[0].href, "/policies#info-policies");
   assert.equal(policyResult.citations[0].title, "Chính sách Đổi trả & Hoàn tiền");
-  assert.equal(policyResult.citations[1].href, "/chinh-sach#info-policies");
+  assert.equal(policyResult.citations[1].href, "/policies#info-policies");
   assert.equal(policyResult.citations[1].title, "Chính sách Vận chuyển & Địa chỉ");
 
   assert.equal(getToolActivityLabel("search_policies"), "Đang kiểm tra chính sách của cửa hàng...");
@@ -628,7 +628,7 @@ test("extractToolCardData handles gateway productDTO (images + skus stock) and n
   assert.equal(fromProductDto.products[0].image, "/products/quan-short.png");
   assert.equal(fromProductDto.products[0].stockLabel, "Còn hàng");
   assert.equal(fromProductDto.products[0].skuId, "sku-qs-1");
-  assert.equal(fromProductDto.products[0].href, "/san-pham/quan-short-the-thao");
+  assert.equal(fromProductDto.products[0].href, "/products/quan-short-the-thao");
   assert.equal(fromProductDto.products[1].stockLabel, "Tạm hết hàng");
 
   const firstPass = normalizeSellerReport({
@@ -768,8 +768,8 @@ test("renderAssistantMarkdown formats bold, bullet lists, plain inline code, and
 });
 
 test("renderAssistantMarkdown allows only internal /... links, preserves UUID in href, and renders https/XSS/javascript: as plain text", () => {
-  assert.equal(sanitizeAssistantLinkUrl("/san-pham/ao-thun"), "/san-pham/ao-thun");
-  assert.equal(sanitizeAssistantLinkUrl("/chinh-sach#doi-tra"), "/chinh-sach#doi-tra");
+  assert.equal(sanitizeAssistantLinkUrl("/products/ao-thun"), "/products/ao-thun");
+  assert.equal(sanitizeAssistantLinkUrl("/policies#returns"), "/policies#returns");
   assert.equal(sanitizeAssistantLinkUrl("/p/ok?a=1#b"), "/p/ok?a=1#b");
   // External URLs (including https), dot-normalization bypasses, and unsafe schemes are rejected
   for (const bad of [
@@ -792,9 +792,9 @@ test("renderAssistantMarkdown allows only internal /... links, preserves UUID in
   }
 
   const safeInput =
-    "Xem [Áo thun (Mã: `6b57d22d-1234-4567-89ab-cdef01234567`)](/san-pham/6b57d22d-1234-4567-89ab-cdef01234567) hoặc [Link ngoài](https://phish.example.com/login).";
+    "Xem [Áo thun (Mã: `6b57d22d-1234-4567-89ab-cdef01234567`)](/products/6b57d22d-1234-4567-89ab-cdef01234567) hoặc [Link ngoài](https://phish.example.com/login).";
   const safeHtml = renderToStaticMarkup(renderAssistantMarkdown(safeInput, { stripUuids: true }));
-  assert.match(safeHtml, /<a href="\/san-pham\/6b57d22d-1234-4567-89ab-cdef01234567">Áo thun<\/a>/);
+  assert.match(safeHtml, /<a href="\/products\/6b57d22d-1234-4567-89ab-cdef01234567">Áo thun<\/a>/);
   // https link rendered as plain text (no <a>, no URL leak)
   assert.match(safeHtml, /hoặc Link ngoài\.<\/p>/);
   assert.equal(safeHtml.includes("phish.example.com"), false);
@@ -904,7 +904,7 @@ test("SiteAssistantWidget & SellerAiReportClient share renderAssistantMarkdown s
   const dir = fileURLToPath(new URL(".", import.meta.url));
   const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
   const sellerReportSrc = readFileSync(
-    resolve(dir, "../../app/(seller)/seller/bao-cao-ai/SellerAiReportClient.tsx"),
+    resolve(dir, "../../app/(seller)/seller/ai-reports/SellerAiReportClient.tsx"),
     "utf8"
   );
 

@@ -138,7 +138,7 @@ describe("16. Wave 3a storefront security & correctness (D1, D6, D8/A3, D11, P2-
     const siteSearch = expectStatus(await anonA.get("/api/search?q=ao"), 200, "site /api/search");
     assert.equal(hasObjectKeyDeep(siteSearch, "commission_rate_bps"), false, "site /api/search leaked commission_rate_bps");
 
-    const sitePdp = await anonA.page(`/san-pham/${SEEDED.bachDang.productSlug}`);
+    const sitePdp = await anonA.page(`/products/${SEEDED.bachDang.productSlug}`);
     expectStatus(sitePdp, 200, "site PDP SSR");
     assert.equal(sitePdp.text.includes("commission_rate_bps"), false, "site PDP SSR leaked commission_rate_bps");
 

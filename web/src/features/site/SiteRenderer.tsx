@@ -248,7 +248,7 @@ function renderFeaturedProductsSection(
             )}
           </div>
           {!previewMode && (
-            <Link href="/san-pham" className={SITE_SECTION_LINK_CLS}>
+            <Link href="/products" className={SITE_SECTION_LINK_CLS}>
               Xem tất cả
             </Link>
           )}
@@ -305,8 +305,8 @@ function renderCollectionSection(
     sanitizeSafeImageUrl(items[0]?.onModelImage) ||
     "/banners/fabric-closeup.jpg";
   const viewHref = props.category_slug
-    ? `/san-pham?cat=${encodeURIComponent(props.category_slug)}`
-    : "/san-pham";
+    ? `/products?cat=${encodeURIComponent(props.category_slug)}`
+    : "/products";
   const gridClass = resolveProductGridClass(archetype, undefined, settings?.columns, items.length);
   const surf = sectionSurfaceAttr(section, "surface");
   const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
@@ -540,7 +540,7 @@ function renderBannerSection(
             </div>
             {props.cta_label?.trim() && (
               <SafeActionLink
-                href={sanitizeSafeHref(props.cta_href, "/san-pham")}
+                href={sanitizeSafeHref(props.cta_href, "/products")}
                 label={props.cta_label}
                 className={SITE_PRIMARY_BTN_CLS}
                 previewMode={previewMode}
@@ -557,7 +557,7 @@ function renderBannerSection(
             )}
             {props.cta_label?.trim() && (
               <SafeActionLink
-                href={sanitizeSafeHref(props.cta_href, "/san-pham")}
+                href={sanitizeSafeHref(props.cta_href, "/products")}
                 label={props.cta_label}
                 className={SITE_PRIMARY_BTN_CLS}
                 previewMode={previewMode}
@@ -589,7 +589,7 @@ function renderBannerSection(
               {props.cta_label?.trim() && (
                 <div className="mt-1 flex flex-wrap gap-3">
                   <SafeActionLink
-                    href={sanitizeSafeHref(props.cta_href, "/san-pham")}
+                    href={sanitizeSafeHref(props.cta_href, "/products")}
                     label={props.cta_label}
                     className={SITE_PRIMARY_BTN_CLS}
                     previewMode={previewMode}
@@ -611,7 +611,7 @@ function renderBannerSection(
               {props.cta_label?.trim() && (
                 <div className="mt-1 flex flex-wrap gap-3">
                   <SafeActionLink
-                    href={sanitizeSafeHref(props.cta_href, "/san-pham")}
+                    href={sanitizeSafeHref(props.cta_href, "/products")}
                     label={props.cta_label}
                     className={SITE_PRIMARY_BTN_CLS}
                     previewMode={previewMode}
@@ -683,7 +683,7 @@ function renderVoucherStripSection(
             )}
           </div>
           {!previewMode && shopOnlyVouchers.length > 0 && (
-            <Link href="/voucher" className={SITE_SECTION_LINK_CLS}>
+            <Link href="/vouchers" className={SITE_SECTION_LINK_CLS}>
               Tất cả mã giảm giá
             </Link>
           )}
@@ -711,7 +711,7 @@ function renderVoucherStripSection(
               {previewMode ? (
                 <span className={SITE_PRIMARY_BTN_CLS}>Lưu mã</span>
               ) : (
-                <Link href="/voucher" className={SITE_PRIMARY_BTN_CLS}>
+                <Link href="/vouchers" className={SITE_PRIMARY_BTN_CLS}>
                   Lưu mã
                 </Link>
               )}
@@ -740,7 +740,7 @@ function renderVoucherStripSection(
                   {previewMode ? (
                     <span className={SITE_SECTION_LINK_CLS}>Lưu</span>
                   ) : (
-                    <Link href="/voucher" className={SITE_SECTION_LINK_CLS}>
+                    <Link href="/vouchers" className={SITE_SECTION_LINK_CLS}>
                       Lưu
                     </Link>
                   )}
@@ -776,7 +776,7 @@ function renderVoucherStripSection(
                     {previewMode ? (
                       <span className={SITE_SECTION_LINK_CLS}>Lưu mã</span>
                     ) : (
-                      <Link href="/voucher" className={SITE_SECTION_LINK_CLS}>
+                      <Link href="/vouchers" className={SITE_SECTION_LINK_CLS}>
                         Lưu mã
                       </Link>
                     )}
@@ -978,7 +978,7 @@ function renderLookbookSection(
           </div>
           {props.cta_label?.trim() && (
             <SafeActionLink
-              href={sanitizeSafeHref(props.cta_href, "/san-pham")}
+              href={sanitizeSafeHref(props.cta_href, "/products")}
               label={props.cta_label}
               className={SITE_SECTION_LINK_CLS}
               previewMode={previewMode}
@@ -1167,7 +1167,7 @@ function renderSkuMatrixSection(
             )}
           </div>
           {!previewMode && (
-            <Link href="/san-pham" className={SITE_SECTION_LINK_CLS}>
+            <Link href="/products" className={SITE_SECTION_LINK_CLS}>
               Toàn bộ bảng SKU
             </Link>
           )}
@@ -1200,7 +1200,7 @@ function renderSkuMatrixSection(
                       <span className={SITE_SECTION_LINK_CLS}>Đặt mua</span>
                     ) : (
                       <Link
-                        href={`/san-pham/${encodeURIComponent(product.slug)}`}
+                        href={`/products/${encodeURIComponent(product.slug)}`}
                         className={SITE_SECTION_LINK_CLS}
                       >
                         Đặt mua
@@ -1262,7 +1262,7 @@ function renderSkuMatrixSection(
                         <span className={SITE_SECTION_LINK_CLS}>Chọn</span>
                       ) : (
                         <Link
-                          href={`/san-pham/${encodeURIComponent(row.product.slug)}`}
+                          href={`/products/${encodeURIComponent(row.product.slug)}`}
                           className={SITE_SECTION_LINK_CLS}
                         >
                           Đặt mua
@@ -1422,7 +1422,7 @@ export function SiteRenderer({
             )}
             <div className="mt-1 flex flex-wrap gap-3">
               <SafeActionLink
-                href="/san-pham"
+                href="/products"
                 label="Xem sản phẩm"
                 className={SITE_PRIMARY_BTN_CLS}
                 previewMode={previewMode}

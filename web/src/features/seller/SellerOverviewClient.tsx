@@ -347,12 +347,12 @@ export function SellerOverviewClient({
           ...step,
           primary: (
             <Button size="sm" asChild>
-              <Link href="/seller/san-pham/moi">Thêm sản phẩm</Link>
+              <Link href="/seller/products/new">Thêm sản phẩm</Link>
             </Button>
           ),
           secondary: (
             <Button size="sm" variant="ghost" asChild>
-              <Link href="/seller/san-pham">Nhập CSV</Link>
+              <Link href="/seller/products">Nhập CSV</Link>
             </Button>
           ),
           image: {
@@ -366,7 +366,7 @@ export function SellerOverviewClient({
           ...step,
           primary: (
             <Button size="sm" asChild>
-              <Link href="/seller/tai-chinh">Thêm tài khoản</Link>
+              <Link href="/seller/finance">Thêm tài khoản</Link>
             </Button>
           ),
           image: {
@@ -393,7 +393,7 @@ export function SellerOverviewClient({
         ...step,
         primary: (
           <Button size="sm" variant="outline" asChild>
-            <Link href="/seller/site/ten-mien">Thêm tên miền</Link>
+            <Link href="/seller/site/domains">Thêm tên miền</Link>
           </Button>
         ),
         image: {
@@ -462,28 +462,28 @@ export function SellerOverviewClient({
       key: "confirm",
       label: "Chờ xác nhận",
       count: pendingConfirmCount,
-      href: "/seller/don-hang?status=CONFIRMED",
+      href: "/seller/orders?status=CONFIRMED",
       urgent: pendingConfirmCount > 0,
     },
     {
       key: "ship",
       label: "Chờ bàn giao",
       count: packingCount,
-      href: "/seller/don-hang?status=PREPARING",
+      href: "/seller/orders?status=PREPARING",
       urgent: packingCount > 0,
     },
     {
       key: "returns",
       label: "Yêu cầu trả hàng",
       count: pendingReturnsCount,
-      href: "/seller/tra-hang",
+      href: "/seller/returns",
       urgent: pendingReturnsCount > 0,
     },
     {
       key: "stock",
       label: "Sắp hết tồn",
       count: lowStockAlerts.length,
-      href: "/seller/san-pham?filter=LOW_OOS",
+      href: "/seller/products?filter=LOW_OOS",
       urgent: lowStockAlerts.length > 0,
     },
   ];
@@ -496,7 +496,7 @@ export function SellerOverviewClient({
         title="Tổng quan"
         secondaryActions={
           <Button variant="secondary" size="sm" asChild>
-            <Link href="/seller/san-pham/moi">
+            <Link href="/seller/products/new">
               <Plus className="size-4" aria-hidden="true" />
               <span>Thêm sản phẩm</span>
             </Link>
@@ -505,9 +505,7 @@ export function SellerOverviewClient({
         primaryAction={
           <Button size="sm" asChild>
             <Link
-              href={
-                pendingConfirmCount > 0 ? "/seller/don-hang?status=CONFIRMED" : "/seller/don-hang"
-              }
+              href={pendingConfirmCount > 0 ? "/seller/orders?status=CONFIRMED" : "/seller/orders"}
             >
               {pendingConfirmCount > 0
                 ? `Xác nhận đơn (${formatInt(pendingConfirmCount)})`
@@ -556,7 +554,7 @@ export function SellerOverviewClient({
           description="Chia sẻ địa chỉ site gian hàng hoặc thêm sản phẩm mới để bắt đầu nhận đơn đầu tiên."
           action={
             <Button size="sm" asChild>
-              <Link href="/seller/san-pham/moi">Thêm sản phẩm</Link>
+              <Link href="/seller/products/new">Thêm sản phẩm</Link>
             </Button>
           }
         />
@@ -571,7 +569,7 @@ export function SellerOverviewClient({
                 Hôm nay cần làm gì?
               </h2>
               <Link
-                href="/seller/tai-chinh"
+                href="/seller/finance"
                 className="inline-flex flex-wrap items-baseline gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[13px] text-muted-foreground shadow-card transition-colors hover:border-brand/50 hover:text-foreground"
               >
                 <Wallet className="size-3.5 self-center text-brand" aria-hidden="true" />
@@ -941,7 +939,7 @@ export function SellerOverviewClient({
               <CardTitle id="recent-orders-heading">Đơn hàng mới</CardTitle>
               <CardAction>
                 <Button variant="link" size="xs" asChild className="text-brand">
-                  <Link href="/seller/don-hang">
+                  <Link href="/seller/orders">
                     <span>Tất cả ({formatInt(orders.length)})</span>
                     <ChevronRight className="size-3.5" aria-hidden="true" />
                   </Link>
@@ -1076,7 +1074,7 @@ export function SellerOverviewClient({
                                   </Button>
                                 ) : null}
                                 <Button variant="outline" size="xs" asChild>
-                                  <Link href={`/seller/don-hang/${order.id}`}>Chi tiết</Link>
+                                  <Link href={`/seller/orders/${order.id}`}>Chi tiết</Link>
                                 </Button>
                               </div>
                             </TableCell>
@@ -1135,7 +1133,7 @@ export function SellerOverviewClient({
                             </Button>
                           ) : null}
                           <Button variant="outline" size="xs" className="min-h-9" asChild>
-                            <Link href={`/seller/don-hang/${order.id}`}>Chi tiết</Link>
+                            <Link href={`/seller/orders/${order.id}`}>Chi tiết</Link>
                           </Button>
                         </div>
                       </div>
@@ -1155,7 +1153,7 @@ export function SellerOverviewClient({
                 </CardTitle>
                 <CardAction>
                   <Button variant="link" size="xs" asChild className="text-brand">
-                    <Link href="/seller/san-pham?filter=LOW_OOS">
+                    <Link href="/seller/products?filter=LOW_OOS">
                       <span>Kho sản phẩm</span>
                       <ChevronRight className="size-3.5" aria-hidden="true" />
                     </Link>
@@ -1185,7 +1183,7 @@ export function SellerOverviewClient({
                       )}
                       <div className="min-w-0 flex-1">
                         <Link
-                          href={`/seller/san-pham/${alert.productId}`}
+                          href={`/seller/products/${alert.productId}`}
                           className="block truncate text-sm font-medium text-foreground hover:text-brand hover:underline"
                         >
                           {alert.productName} ({alert.skuLabel})
@@ -1208,7 +1206,7 @@ export function SellerOverviewClient({
                           : `Còn ${formatInt(alert.availableStock)}`}
                       </span>
                       <Button variant="outline" size="xs" asChild>
-                        <Link href={`/seller/san-pham/${alert.productId}`}>Xem sản phẩm</Link>
+                        <Link href={`/seller/products/${alert.productId}`}>Xem sản phẩm</Link>
                       </Button>
                     </div>
                   </div>

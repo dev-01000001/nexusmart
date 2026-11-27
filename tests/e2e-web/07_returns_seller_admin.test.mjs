@@ -313,16 +313,16 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
     assert.equal(normalizeStatus(escData.return_request?.status), "ESCALATED");
   });
 
-  it("b) Seller real pages (/seller/chat, /ho-so, /tuong-tac, /bao-cao-ai) & Seller AI BFF on ROOT_HOST + RBAC/CSRF", async () => {
+  it("b) Seller real pages (/seller/chat, /seller/profile, /seller/engagement, /seller/ai-reports) & Seller AI BFF on ROOT_HOST + RBAC/CSRF", async () => {
     const anonRoot = new Browser("seller-pages-anon").at(ROOT_HOST);
-    const sellerPages = ["/seller/chat", "/seller/ho-so", "/seller/tuong-tac", "/seller/bao-cao-ai"];
+    const sellerPages = ["/seller/chat", "/seller/profile", "/seller/engagement", "/seller/ai-reports"];
 
-    // 1. Unauthenticated requests to seller pages redirect to /dang-nhap on ROOT_HOST.
+    // 1. Unauthenticated requests to seller pages redirect to /login on ROOT_HOST.
     for (const path of sellerPages) {
       const res = await anonRoot.page(path);
       expectStatus(res, [302, 303, 307, 308], `unauth GET ${ROOT_HOST}${path}`);
       const loc = new URL(res.location, `http://${ROOT_HOST}`);
-      assert.equal(loc.pathname, "/dang-nhap", `unauth ${path} must redirect to /dang-nhap, got ${res.location}`);
+      assert.equal(loc.pathname, "/login", `unauth ${path} must redirect to /login, got ${res.location}`);
       assert.ok(loc.searchParams.get("next"), `unauth ${path} redirect must include next=`);
       assert.equal(bare(loc.host), bare(ROOT_HOST), `unauth ${path} must stay on ROOT_HOST`);
     }
@@ -386,7 +386,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
       assert.ok(typeof s === "string" && s.trim().length > 0, "each reply suggestion must be a non-empty string");
     }
 
-    // Seller notifications BFF used by /seller/tuong-tac.
+    // Seller notifications BFF used by /seller/engagement.
     const notifRes = await sellerRoot.get("/api/seller/notifications");
     const notifData = expectStatus(notifRes, 200, "GET /api/seller/notifications");
     assert.ok(Array.isArray(notifData.items), "seller notifications must return items array");
@@ -451,13 +451,13 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
 
   it("c) Admin returns & config on ROOT_HOST: SSR 200, RBAC for buyer/seller, returns list & resolve, categories/users/vouchers, CSRF", async () => {
     const anonRoot = new Browser("admin-pages-anon").at(ROOT_HOST);
-    const adminPages = ["/admin/khieu-nai", "/admin/cau-hinh"];
+    const adminPages = ["/admin/disputes", "/admin/settings"];
 
-    // 1. Unauthenticated redirected to /dang-nhap; buyer & seller denied (never 200).
+    // 1. Unauthenticated redirected to /login; buyer & seller denied (never 200).
     for (const path of adminPages) {
       const anonRes = await anonRoot.page(path);
       expectStatus(anonRes, [302, 303, 307, 308], `anon GET ${ROOT_HOST}${path}`);
-      assert.ok(anonRes.location.includes("/dang-nhap"), `anon ${path} must redirect to /dang-nhap`);
+      assert.ok(anonRes.location.includes("/login"), `anon ${path} must redirect to /login`);
 
       const buyerPageRes = await buyer1Root.page(path);
       expectStatus(buyerPageRes, [302, 303, 307, 403, 404], `buyer GET ${ROOT_HOST}${path}`);
@@ -474,7 +474,7 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
       expectStatus(await sellerRoot.get(path), 403, `seller GET ${path}`);
     }
 
-    // 2. Logged-in admin SSR renders 200 on /admin/khieu-nai and /admin/cau-hinh.
+    // 2. Logged-in admin SSR renders 200 on /admin/disputes and /admin/settings.
     for (const path of adminPages) {
       const res = await adminRoot.page(path);
       expectStatus(res, 200, `admin GET ${ROOT_HOST}${path}`);

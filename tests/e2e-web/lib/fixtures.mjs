@@ -748,7 +748,7 @@ export function makeSiteConfig({ brandName, tagline, heroTitle, accentColor = "#
             subtitle: "Nội dung kiểm thử vòng đời xuất bản site riêng",
             image_url: "/banners/vietnam-workshop.jpg",
             cta_label: "Xem sản phẩm",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
         },
         {

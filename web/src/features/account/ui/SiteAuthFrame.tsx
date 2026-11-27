@@ -50,13 +50,13 @@ export function SiteAuthFrame({
         }}
         footer={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <Link href="/tra-cuu-don-hang" className="transition-colors hover:text-foreground">
+            <Link href="/track-order" className="transition-colors hover:text-foreground">
               Tra cứu đơn hàng
             </Link>
-            <Link href="/chinh-sach" className="transition-colors hover:text-foreground">
+            <Link href="/policies" className="transition-colors hover:text-foreground">
               Chính sách cửa hàng
             </Link>
-            <Link href="/san-pham" className="transition-colors hover:text-foreground">
+            <Link href="/products" className="transition-colors hover:text-foreground">
               Sản phẩm
             </Link>
           </div>

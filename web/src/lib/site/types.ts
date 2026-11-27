@@ -303,7 +303,7 @@ export function createDefaultSiteConfig(brandName = "Cửa hàng của bạn"): 
           subtitle: "Khám phá các sản phẩm tuyển chọn và tồn kho cập nhật trực tiếp tại cửa hàng.",
           image_url: "/banners/vietnam-workshop.jpg",
           cta_label: "Xem tất cả sản phẩm",
-          cta_href: "/san-pham",
+          cta_href: "/products",
         },
       },
       {

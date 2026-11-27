@@ -46,7 +46,7 @@ describe("12. Security, RBAC, CSRF, IDOR, page guards, refresh rotation/grace/de
     await resetRateLimitKeys();
   });
 
-  it("1. Cross-buyer IDOR on site host: /api/orders/[id], /api/payments/[id] & SSR /don-hang/[id] deny without PII leak", async () => {
+  it("1. Cross-buyer IDOR on site host: /api/orders/[id], /api/payments/[id] & SSR /orders/[id] deny without PII leak", async () => {
     const b1 = new Browser("sec-idor-b1").at(SITE_A_HOST);
     const b2 = new Browser("sec-idor-b2").at(SITE_A_HOST);
     let orderId = null;
@@ -87,8 +87,8 @@ describe("12. Security, RBAC, CSRF, IDOR, page guards, refresh rotation/grace/de
       expectStatus(idorPay, [403, 404], "buyer2 GET buyer1 payment");
       assertNoInternalErrorLeak(idorPay.text, "IDOR payment");
 
-      const idorSsr = await b2.page(`/don-hang/${encodeURIComponent(orderId)}`);
-      assert.equal(idorSsr.status, 404, `buyer2 SSR /don-hang/${orderId} must be strict 404, got ${idorSsr.status}`);
+      const idorSsr = await b2.page(`/orders/${encodeURIComponent(orderId)}`);
+      assert.equal(idorSsr.status, 404, `buyer2 SSR /orders/${orderId} must be strict 404, got ${idorSsr.status}`);
       for (const secret of ["BiMatNguoiMuaMot", "999 Hem Bi Mat IDOR", orderCode, buyer1.creds.phone]) {
         assert.equal(idorSsr.text.includes(secret), false, `SSR IDOR leaked "${secret}"`);
       }
@@ -148,36 +148,36 @@ describe("12. Security, RBAC, CSRF, IDOR, page guards, refresh rotation/grace/de
     const anonA = new Browser("sec-pg-a").at(SITE_A_HOST);
     const anonRoot = new Browser("sec-pg-root").at(ROOT_HOST);
 
-    for (const path of ["/tai-khoan", "/don-hang"]) {
+    for (const path of ["/account", "/orders"]) {
       const r = await anonA.page(path);
       expectStatus(r, [302, 303, 307, 308], `anon site ${path}`);
       const loc = new URL(r.location, `http://${SITE_A_HOST}`);
-      assert.equal(loc.pathname, "/dang-nhap");
+      assert.equal(loc.pathname, "/login");
       assert.equal(bare(loc.host), bare(SITE_A_HOST));
     }
     for (const path of ["/seller", "/admin"]) {
       const r = await anonRoot.page(path);
       expectStatus(r, [302, 303, 307, 308], `anon root ${path}`);
       const loc = new URL(r.location, `http://${ROOT_HOST}`);
-      assert.equal(loc.pathname, "/dang-nhap");
+      assert.equal(loc.pathname, "/login");
       assert.equal(bare(loc.host), bare(ROOT_HOST));
     }
 
     // Site PDP 200 & nonexistent PDP 404.
-    expectStatus(await anonA.page(`/san-pham/${SEEDED.bachDang.productSlug}`), 200, "site valid PDP");
-    assert.equal((await anonA.page("/san-pham/khong-ton-tai-e2e-404")).status, 404, "site unknown PDP must be 404");
+    expectStatus(await anonA.page(`/products/${SEEDED.bachDang.productSlug}`), 200, "site valid PDP");
+    assert.equal((await anonA.page("/products/khong-ton-tai-e2e-404")).status, 404, "site unknown PDP must be 404");
 
     // Removed shared-marketplace pages on root host return 404.
     for (const removed of [
       "/danh-muc",
-      "/san-pham",
+      "/products",
       "/flash-sale",
       "/hoi-vien",
       "/bo-suu-tap",
       "/tap-chi",
       "/chien-dich",
-      "/gio-hang",
-      "/thanh-toan",
+      "/cart",
+      "/checkout",
     ]) {
       const r = await anonRoot.page(removed);
       assert.equal(r.status, 404, `removed marketplace page ${ROOT_HOST}${removed} must return 404, got ${r.status}`);
@@ -274,7 +274,7 @@ describe("12. Security, RBAC, CSRF, IDOR, page guards, refresh rotation/grace/de
           {},
           { retry429: false, cookieOverride: `${before.rtName}=${before.rt}`, updateJar: false }
         ),
-        site.page("/tai-khoan", {
+        site.page("/account", {
           retry429: false,
           cookieOverride: `${before.rtName}=${before.rt}`,
           updateJar: false,
@@ -284,7 +284,7 @@ describe("12. Security, RBAC, CSRF, IDOR, page guards, refresh rotation/grace/de
         throw new RateLimitBlockError("concurrent refresh 429", 5_000);
       }
       assert.equal(r1.status, 200, `parallel API refresh expected 200, got ${r1.status}`);
-      assert.equal(r2.status, 200, `parallel SSR refresh on /tai-khoan expected 200, got ${r2.status}`);
+      assert.equal(r2.status, 200, `parallel SSR refresh on /account expected 200, got ${r2.status}`);
 
       // Apply the rotated cookies from r1, then log out.
       browser.store(SITE_A_HOST, r1.setCookie);

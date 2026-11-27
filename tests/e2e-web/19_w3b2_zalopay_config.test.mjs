@@ -25,7 +25,7 @@ const SITE_A_HOST = siteHost(SEEDED.bachDang.sub);
 function isAllowedPayUrl(rawUrl) {
   const v = String(rawUrl ?? "").trim();
   if (!v) return false;
-  if (v.startsWith("/thanh-toan/mock-zalopay")) return true;
+  if (v.startsWith("/checkout/mock-zalopay")) return true;
   try {
     const parsed = new URL(v);
     if (parsed.protocol !== "https:") return false;
@@ -60,10 +60,10 @@ describe("19. Wave 3b-2 A6 (ZaloPay checkout, pay_url, method switch, payment-me
     await resetRateLimitKeys();
   });
 
-  it("1. [A6/F6/F7] Admin /admin/cau-hinh config, optimistic lock 409 VERSION_CONFLICT, site public /api/payment-methods & audit log", async () => {
-    const configPage = await adminRoot.page("/admin/cau-hinh");
-    expectStatus(configPage, 200, "GET /admin/cau-hinh");
-    assert.equal(configPage.text.includes("Ví NexusPay"), false, "/admin/cau-hinh must not render legacy Ví NexusPay");
+  it("1. [A6/F6/F7] Admin /admin/settings config, optimistic lock 409 VERSION_CONFLICT, site public /api/payment-methods & audit log", async () => {
+    const configPage = await adminRoot.page("/admin/settings");
+    expectStatus(configPage, 200, "GET /admin/settings");
+    assert.equal(configPage.text.includes("Ví NexusPay"), false, "/admin/settings must not render legacy Ví NexusPay");
 
     const listRes = expectStatus(await adminRoot.get("/api/admin/payment-methods"), 200, "GET /api/admin/payment-methods");
     const byCode = new Map((listRes.methods ?? []).map((m) => [normalizeStatus(m.method), m]));
@@ -134,7 +134,7 @@ describe("19. Wave 3b-2 A6 (ZaloPay checkout, pay_url, method switch, payment-me
     }
   });
 
-  it("2. [A6/F1/F2/F3] ZaloPay checkout on site, pay_url allowlist, /thanh-toan/mock-zalopay notice & ZALOPAY->VIETQR->COD switch", async () => {
+  it("2. [A6/F1/F2/F3] ZaloPay checkout on site, pay_url allowlist, /checkout/mock-zalopay notice & ZALOPAY->VIETQR->COD switch", async () => {
     const buyerA = new Browser("zp19-switch").at(SITE_A_HOST);
     let orderId = null;
 
@@ -175,9 +175,9 @@ describe("19. Wave 3b-2 A6 (ZaloPay checkout, pay_url, method switch, payment-me
       const payUrl = pay1.payment?.pay_url ?? pay1.payment?.qr_url ?? "";
       assert.ok(isAllowedPayUrl(payUrl), `ZALOPAY pay_url must satisfy allowlist, got: ${payUrl}`);
 
-      expectStatus(await buyerA.page(`/thanh-toan/cho/${encodeURIComponent(zpPaymentId)}`), 200, "ZALOPAY wait page SSR");
+      expectStatus(await buyerA.page(`/checkout/pending/${encodeURIComponent(zpPaymentId)}`), 200, "ZALOPAY wait page SSR");
 
-      const mockPath = payUrl.startsWith("/") ? payUrl : "/thanh-toan/mock-zalopay";
+      const mockPath = payUrl.startsWith("/") ? payUrl : "/checkout/mock-zalopay";
       const mockPage = await buyerA.page(mockPath);
       expectStatus(mockPage, 200, `GET ${SITE_A_HOST}${mockPath}`);
       assert.ok(
@@ -465,7 +465,7 @@ describe("19. Wave 3b-2 A6 (ZaloPay checkout, pay_url, method switch, payment-me
 
       // Channel isolation: legacy MARKETPLACE order is not exposed on tenant site host (404).
       assert.equal(
-        (await buyerA.page(`/don-hang/${encodeURIComponent(mpOrderId)}`)).status,
+        (await buyerA.page(`/orders/${encodeURIComponent(mpOrderId)}`)).status,
         404,
         "MARKETPLACE 0 VND order must remain isolated (404) on tenant site host"
       );
@@ -523,7 +523,7 @@ describe("19. Wave 3b-2 A6 (ZaloPay checkout, pay_url, method switch, payment-me
     }
   });
 
-  it("5. [A6/web-r2] Late ZaloPay callback creates PENDING wallet refund and hides bank-account form on site /don-hang/[id]", async () => {
+  it("5. [A6/web-r2] Late ZaloPay callback creates PENDING wallet refund and hides bank-account form on site /orders/[id]", async () => {
     const buyerA = new Browser("zp19-walletrf").at(SITE_A_HOST);
     let orderId = null;
 
@@ -590,8 +590,8 @@ describe("19. Wave 3b-2 A6 (ZaloPay checkout, pay_url, method switch, payment-me
       assert.equal(normalizeStatus(walletRf.status), "PENDING");
       assert.ok(String(walletRf.provider_m_refund_id ?? "").trim().length > 0, "expected non-empty provider_m_refund_id");
 
-      const orderPage = await buyerA.page(`/don-hang/${encodeURIComponent(orderId)}`);
-      expectStatus(orderPage, 200, `SSR /don-hang/${orderId}`);
+      const orderPage = await buyerA.page(`/orders/${encodeURIComponent(orderId)}`);
+      expectStatus(orderPage, 200, `SSR /orders/${orderId}`);
       assert.ok(orderPage.text.includes("Hoàn tiền"), "order SSR must render refund section");
       assert.ok(orderPage.text.includes("Đang hoàn về ví ZaloPay"), "order SSR must label PENDING ZaloPay wallet refund");
       assert.ok(

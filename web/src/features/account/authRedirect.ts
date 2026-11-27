@@ -1,6 +1,7 @@
 // Pure post-login destination rules shared by the site and platform auth forms.
 // Safe for client, server and `node --test`.
 import { isAdminStaffRole } from "../../lib/admin-rbac.ts";
+import { ROOT_DYNAMIC_LEGACY_PREFIXES } from "../../lib/legacyPaths.ts";
 import { safeNextPath } from "./accountTypes.ts";
 
 export type AuthVariant = "site" | "platform";
@@ -29,14 +30,8 @@ export interface ResolvePostLoginOptions {
   hasShop?: boolean;
 }
 
-const BUYER_PLATFORM_EXACT_PATHS = new Set([
-  "/",
-  "/cua-hang",
-  "/ve-nexusmart",
-  "/tro-giup",
-  "/seller",
-]);
-const BUYER_PLATFORM_PREFIXES = ["/gian-hang", "/san-pham"] as const;
+const BUYER_PLATFORM_EXACT_PATHS = new Set(["/", "/shops", "/about", "/help", "/seller"]);
+const BUYER_PLATFORM_PREFIXES = ROOT_DYNAMIC_LEGACY_PREFIXES;
 
 function isAllowedBuyerPlatformNext(pathname: string): boolean {
   if (BUYER_PLATFORM_EXACT_PATHS.has(pathname)) return true;
@@ -45,7 +40,7 @@ function isAllowedBuyerPlatformNext(pathname: string): boolean {
 
 /**
  * Where to send a user right after a successful login, OTP verification, or when visiting
- * `/dang-nhap` while already authenticated.
+ * `/login` while already authenticated.
  *
  * - `site` (a shop's own host): the safe `next` path, else the buyer account page.
  * - `platform` (root host):
@@ -53,7 +48,7 @@ function isAllowedBuyerPlatformNext(pathname: string): boolean {
  *   - Sellers (or buyers with an active/pending/rejected shop onboarding) -> safe `/seller/*` next,
  *     else `/seller`.
  *   - Plain buyers -> safe same-host root-platform `next` (excluding `/admin*`, deep `/seller/*`,
- *     and site-only paths like `/tai-khoan`), else `buyerHref` (default `/`).
+ *     and site-only paths like `/account`), else `buyerHref` (default `/`).
  */
 export function resolvePostLoginPath(
   variant: AuthVariant,
@@ -63,10 +58,10 @@ export function resolvePostLoginPath(
   opts?: ResolvePostLoginOptions
 ): string {
   if (variant === "site") {
-    return safeNextPath(next, "/tai-khoan");
+    return safeNextPath(next, "/account", "site");
   }
 
-  const safe = safeNextPath(next, "");
+  const safe = safeNextPath(next, "", "root");
   const pathname = pathOf(safe);
   if (isAdminStaffRole(role)) {
     return safe && within(pathname, "/admin") ? safe : "/admin";

@@ -24,7 +24,7 @@ const OTP_SLOTS = [0, 1, 2, 3, 4, 5] as const;
 
 interface AuthFormBaseProps {
   /**
-   * `site`: a shop's own host (buyers; afterwards go to `next` or `/tai-khoan`).
+   * `site`: a shop's own host (buyers; afterwards go to `next` or `/account`).
    * `platform`: the NexusMart root host (sellers and admins; buyers are sent to `buyerHref`).
    */
   variant: AuthVariant;
@@ -123,7 +123,7 @@ function FormFallback({ title }: { title: string }) {
 type LoginFieldKey = "email" | "password";
 type RegFieldKey = "fullName" | "email" | "phone" | "password" | "confirmPassword" | "otp";
 
-function LoginFormInner({ variant, buyerHref = "/", registerHref = "/dang-ky" }: LoginFormProps) {
+function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }: LoginFormProps) {
   const searchParams = useSearchParams();
   const { user, isAuthenticated, loading, setUser, logout } = useSession();
 
@@ -263,7 +263,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/dang-ky" }:
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => void logout("/dang-nhap")}
+              onClick={() => void logout("/login")}
             >
               Đăng xuất
             </Button>
@@ -298,7 +298,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/dang-ky" }:
           <div className="flex items-center justify-between gap-2">
             <FieldLabel htmlFor="login-password">Mật khẩu</FieldLabel>
             <Link
-              href="/quen-mat-khau"
+              href="/forgot-password"
               className="text-xs font-medium text-brand underline-offset-4 hover:underline"
             >
               Quên mật khẩu?
@@ -352,7 +352,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/dang-ky" }:
             {needsVerificationEmail && (
               <Link
                 href={withNext(
-                  `/dang-ky?step=otp&email=${encodeURIComponent(needsVerificationEmail)}`,
+                  `/register?step=otp&email=${encodeURIComponent(needsVerificationEmail)}`,
                   nextParam
                 )}
                 className="inline-block font-medium text-brand underline underline-offset-4"
@@ -387,7 +387,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/dang-ky" }:
             </Link>
           </span>
           <Link
-            href="/tra-cuu-don-hang"
+            href="/track-order"
             className="font-medium text-brand underline-offset-4 hover:underline"
           >
             Tra cứu đơn
@@ -413,7 +413,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/dang-ky" }:
 function RegisterFormInner({
   variant,
   buyerHref = "/",
-  loginHref = "/dang-nhap",
+  loginHref = "/login",
   afterRegisterHref,
   onStepChange,
 }: RegisterFormProps) {
@@ -1021,8 +1021,8 @@ export interface ForgotPasswordFormProps {
 }
 
 function ForgotPasswordFormInner({
-  loginHref = "/dang-nhap",
-  registerHref = "/dang-ky",
+  loginHref = "/login",
+  registerHref = "/register",
 }: ForgotPasswordFormProps) {
   const formRef = useRef<HTMLFormElement | null>(null);
   const [email, setEmail] = useState("");
@@ -1178,8 +1178,8 @@ export interface ResetPasswordFormProps {
 }
 
 function ResetPasswordFormInner({
-  loginHref = "/dang-nhap",
-  forgotHref = "/quen-mat-khau",
+  loginHref = "/login",
+  forgotHref = "/forgot-password",
 }: ResetPasswordFormProps) {
   const searchParams = useSearchParams();
   const { setUser } = useSession();

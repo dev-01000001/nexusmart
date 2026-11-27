@@ -226,9 +226,9 @@ export type LegacyInteractionResolution =
   { kind: "redirect"; href: string } | { kind: "tab"; tab: "reviews" | "notifications" };
 
 /**
- * Resolves old `/seller/tuong-tac?tab=...` links cleanly:
- * - Legacy return/complaint tabs redirect to `/seller/tra-hang`.
- * - Legacy waiting/restock tab redirects to `/seller/san-pham?filter=LOW_OOS`.
+ * Resolves old `/seller/engagement?tab=...` links cleanly:
+ * - Legacy return/complaint tabs redirect to `/seller/returns`.
+ * - Legacy waiting/restock tab redirects to `/seller/products?filter=LOW_OOS`.
  * - `notifications` / `thong-bao` stays on notifications tab; everything else defaults to reviews.
  */
 export function resolveLegacyInteractionTab(
@@ -252,10 +252,10 @@ export function resolveLegacyInteractionTab(
       params.set("status", extraQuery.status.trim().toUpperCase());
     }
     const qs = params.toString();
-    return { kind: "redirect", href: qs ? `/seller/tra-hang?${qs}` : "/seller/tra-hang" };
+    return { kind: "redirect", href: qs ? `/seller/returns?${qs}` : "/seller/returns" };
   }
   if (key === "waiting" || key === "cho-hang") {
-    return { kind: "redirect", href: "/seller/san-pham?filter=LOW_OOS" };
+    return { kind: "redirect", href: "/seller/products?filter=LOW_OOS" };
   }
   if (key === "notifications" || key === "thong-bao") {
     return { kind: "tab", tab: "notifications" };
@@ -270,8 +270,8 @@ export function resolveLegacyInteractionTab(
 export function isSellerRouteAllowedWhenSuspended(pathname: string): boolean {
   const clean = pathname.split("?")[0]?.replace(/\/+$/, "") || "/";
   if (clean === "/seller") return true;
-  if (clean === "/seller/don-hang" || clean.startsWith("/seller/don-hang/")) return true;
-  if (clean === "/seller/tra-hang" || clean.startsWith("/seller/tra-hang/")) return true;
-  if (clean === "/seller/tai-chinh" || clean.startsWith("/seller/tai-chinh/")) return true;
+  if (clean === "/seller/orders" || clean.startsWith("/seller/orders/")) return true;
+  if (clean === "/seller/returns" || clean.startsWith("/seller/returns/")) return true;
+  if (clean === "/seller/finance" || clean.startsWith("/seller/finance/")) return true;
   return false;
 }

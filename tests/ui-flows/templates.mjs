@@ -593,7 +593,7 @@ async function applyAndPublishTemplate(
 
 async function clearCartViaUi(page, siteBaseUrl, tracker) {
   tracker.setStep("cart-clear");
-  await gotoSafe(page, `${siteBaseUrl}/gio-hang`, tracker);
+  await gotoSafe(page, `${siteBaseUrl}/cart`, tracker);
   const clearAll = page
     .getByRole("button", {
       name: /Xóa giỏ hàng|Xoá giỏ hàng|Xóa tất cả|Xoá tất cả/i,
@@ -625,9 +625,9 @@ async function navigateFromHomeToPdp(page, siteBaseUrl, tracker) {
     const link = card.getByRole("link").first();
     if (await link.isVisible().catch(() => false)) {
       const href = (await link.getAttribute("href").catch(() => "")) || "";
-      if (/^\/san-pham\/[^/]+/.test(href)) {
+      if (/^\/products\/[^/]+/.test(href)) {
         await link.click();
-        await page.waitForURL(/\/san-pham\/[^/]+/, { timeout: 20_000 });
+        await page.waitForURL(/\/products\/[^/]+/, { timeout: 20_000 });
         await page
           .waitForLoadState("networkidle", { timeout: 15_000 })
           .catch(() => {});
@@ -645,9 +645,9 @@ async function navigateFromHomeToPdp(page, siteBaseUrl, tracker) {
     if (!(await link.isVisible().catch(() => false))) continue;
     const href = (await link.getAttribute("href").catch(() => "")) || "";
     const txt = (await link.textContent().catch(() => "")) || "";
-    if (/^\/san-pham\/[^/?#]+/.test(href) && !/flash\s*sale/i.test(txt)) {
+    if (/^\/products\/[^/?#]+/.test(href) && !/flash\s*sale/i.test(txt)) {
       await link.click();
-      await page.waitForURL(/\/san-pham\/[^/]+/, { timeout: 20_000 });
+      await page.waitForURL(/\/products\/[^/]+/, { timeout: 20_000 });
       await page
         .waitForLoadState("networkidle", { timeout: 15_000 })
         .catch(() => {});
@@ -656,11 +656,11 @@ async function navigateFromHomeToPdp(page, siteBaseUrl, tracker) {
     }
   }
 
-  // 3. Fallback: open catalog /san-pham and pick the first non-flash-sale product.
-  await gotoSafe(page, `${siteBaseUrl}/san-pham`, tracker);
+  // 3. Fallback: open catalog /products and pick the first non-flash-sale product.
+  await gotoSafe(page, `${siteBaseUrl}/products`, tracker);
   const catalogArticles = page.getByRole("main").getByRole("article");
   const total = await catalogArticles.count();
-  assert(total > 0, "Danh mục /san-pham không có sản phẩm nào");
+  assert(total > 0, "Danh mục /products không có sản phẩm nào");
   let chosen = catalogArticles.first();
   for (let i = 0; i < Math.min(total, 10); i++) {
     const card = catalogArticles.nth(i);
@@ -671,7 +671,7 @@ async function navigateFromHomeToPdp(page, siteBaseUrl, tracker) {
     }
   }
   await chosen.getByRole("link").first().click();
-  await page.waitForURL(/\/san-pham\/[^/]+/, { timeout: 20_000 });
+  await page.waitForURL(/\/products\/[^/]+/, { timeout: 20_000 });
   await page
     .waitForLoadState("networkidle", { timeout: 15_000 })
     .catch(() => {});
@@ -764,14 +764,14 @@ async function addProductOnPdpAndOpenCart(page, siteBaseUrl, tracker) {
     .first();
   await viewCartLink.waitFor({ state: "visible", timeout: 6_000 });
   await viewCartLink.click();
-  await page.waitForURL(/\/gio-hang/, { timeout: 20_000 });
+  await page.waitForURL(/\/cart/, { timeout: 20_000 });
   await page
     .waitForLoadState("networkidle", { timeout: 15_000 })
     .catch(() => {});
   await page.waitForTimeout(350);
   if (await pageShowsRateLimit(page)) {
-    await waitForRateLimitCooldown(page, "GET /gio-hang", tracker, Date.now());
-    await gotoSafe(page, `${siteBaseUrl}/gio-hang`, tracker);
+    await waitForRateLimitCooldown(page, "GET /cart", tracker, Date.now());
+    await gotoSafe(page, `${siteBaseUrl}/cart`, tracker);
   }
 }
 
@@ -795,9 +795,9 @@ async function completeCodCheckout(
   if (await toCheckout.isVisible().catch(() => false)) {
     await toCheckout.click();
     await page
-      .waitForURL(/\/thanh-toan/, { timeout: 15_000 })
+      .waitForURL(/\/checkout/, { timeout: 15_000 })
       .catch(async () => {
-        await gotoSafe(page, `${siteBaseUrl}/thanh-toan`, tracker);
+        await gotoSafe(page, `${siteBaseUrl}/checkout`, tracker);
       });
     await page
       .waitForLoadState("networkidle", { timeout: 15_000 })
@@ -806,14 +806,14 @@ async function completeCodCheckout(
     if (await pageShowsRateLimit(page)) {
       await waitForRateLimitCooldown(
         page,
-        "GET /thanh-toan",
+        "GET /checkout",
         tracker,
         Date.now(),
       );
-      await gotoSafe(page, `${siteBaseUrl}/thanh-toan`, tracker);
+      await gotoSafe(page, `${siteBaseUrl}/checkout`, tracker);
     }
   } else {
-    await gotoSafe(page, `${siteBaseUrl}/thanh-toan`, tracker);
+    await gotoSafe(page, `${siteBaseUrl}/checkout`, tracker);
   }
 
   await page
@@ -898,7 +898,7 @@ async function completeCodCheckout(
     const attemptTs = Date.now();
     await placeOrderBtn.click();
     try {
-      await page.waitForURL(/\/don-hang/, { timeout: 25_000 });
+      await page.waitForURL(/\/orders/, { timeout: 25_000 });
       break;
     } catch (err) {
       const alertTxt =

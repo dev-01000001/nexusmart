@@ -30,8 +30,8 @@ export type PlatformRegisterRole = "seller" | "buyer";
 
 /**
  * Returns the post-registration destination on the root host after sign-up + OTP + auto-login:
- * - Seller intent (`/dang-ky?role=seller`) goes straight into `/seller` (inline shop onboarding form).
- * - Buyer intent uses RegisterForm's default platform `buyerHref` (`/#danh-ba-gian-hang`).
+ * - Seller intent (`/register?role=seller`) goes straight into `/seller` (inline shop onboarding form).
+ * - Buyer intent uses RegisterForm's default platform `buyerHref` (`/#shop-directory`).
  */
 export function resolveAfterRegisterHref(role: PlatformRegisterRole): string | undefined {
   return role === "seller" ? "/seller" : undefined;

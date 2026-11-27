@@ -1,4 +1,4 @@
-// Pure enrichment helpers mapping backend cart/voucher DTOs with catalog presentation metadata.
+// Pure enrichment helpers mapping backend cart/vouchers DTOs with catalog presentation metadata.
 // Backend remains the sole source of truth for prices, stock, totals, and voucher eligibility.
 import type { Product } from "@/data/products";
 import type { Shop } from "@/data/shops";

@@ -63,7 +63,7 @@ export function SiteProductCard({
         .map((s) => s.size)
     )
   );
-  const href = `/san-pham/${encodeURIComponent(product.slug)}`;
+  const href = `/products/${encodeURIComponent(product.slug)}`;
   const isSingleWide = layoutMode === "single-wide";
   const isCompactRow = !isSingleWide && cardStyle === "compact-row";
   const isLuxury = !isSingleWide && cardStyle === "luxury";
@@ -286,7 +286,7 @@ export function SiteProductCard({
           )}
         </div>
 
-        {/* Keep product title link as the LAST a[href^="/san-pham/"] inside article (buyer-flow E2E invariant). */}
+        {/* Keep product title link as the LAST a[href^="/products/"] inside article (buyer-flow E2E invariant). */}
         {previewMode ? (
           <h3 className={titleClass}>{product.name}</h3>
         ) : (

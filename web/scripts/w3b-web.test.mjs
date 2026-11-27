@@ -190,7 +190,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
   });
 
   test("4. [A4/E13/N] Discontinued PDP sets robots noindex and displays discontinued state", () => {
-    const slugPageSrc = readSrc("app/(site)/s/[host]/san-pham/[slug]/page.tsx");
+    const slugPageSrc = readSrc("app/(site)/s/[host]/products/[slug]/page.tsx");
     assert.ok(slugPageSrc.includes("generateMetadata"));
     assert.ok(slugPageSrc.includes("index: false"));
     assert.ok(slugPageSrc.includes("ngừng kinh doanh"));
@@ -326,9 +326,9 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
     );
 
     const kiemDuyetSrc =
-      readSrc("app/(admin)/admin/kiem-duyet/page.tsx") +
+      readSrc("app/(admin)/admin/moderation/page.tsx") +
       "\n" +
-      readSrc("app/(admin)/admin/kiem-duyet/AdminModerationClient.tsx");
+      readSrc("app/(admin)/admin/moderation/AdminModerationClient.tsx");
     assert.ok(
       kiemDuyetSrc.includes("/api/admin/banned-keywords?page=1&page_size=1") ||
         kiemDuyetSrc.includes("/api/v1/admin/banned-keywords"),
@@ -399,7 +399,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
     assert.equal(goneItem.unavailableReason, "SKU_INACTIVE");
     assert.equal(goneItem.isOutOfStock, false);
 
-    const cartPageSrc = readSrc("app/(site)/s/[host]/gio-hang/CartClient.tsx");
+    const cartPageSrc = readSrc("app/(site)/s/[host]/cart/CartClient.tsx");
     assert.ok(
       cartPageSrc.includes("availableItems") && cartPageSrc.includes("unavailableCount"),
       "CartClient must separate availableItems and unavailableCount"
@@ -661,7 +661,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
     );
 
     // B: CheckoutClient reads live session user and never client-blocks non-Flash COD in handlePlaceOrder
-    const checkoutSrc = readSrc("app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx");
+    const checkoutSrc = readSrc("app/(site)/s/[host]/checkout/CheckoutClient.tsx");
     assert.ok(
       checkoutSrc.includes("useSession()"),
       "CheckoutClient must sync phone_verified from useSession()"
@@ -858,7 +858,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
     assert.ok(adminTypes.RECONCILE_ITEM_STATUS_META.NOT_DELIVERED);
 
     const doiSoatSrc =
-      readSrc("app/(admin)/admin/doi-soat/page.tsx") +
+      readSrc("app/(admin)/admin/reconciliation/page.tsx") +
       "\n" +
       readSrc("features/admin/AdminReconciliationClient.tsx");
     assert.equal(doiSoatSrc.includes("phien_mau"), false);
@@ -930,7 +930,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
       "features/admin/AdminBannedKeywordsTab.tsx",
       "features/admin/AdminCategoriesPanel.tsx",
       "features/admin/AdminCarriersPanel.tsx",
-      "app/(admin)/admin/doi-soat/page.tsx",
+      "app/(admin)/admin/reconciliation/page.tsx",
       "features/account/OrderDetailClientView.tsx",
       "features/account/AccountClientView.tsx",
       "features/commerce/AddressForm.tsx",

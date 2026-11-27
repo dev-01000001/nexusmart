@@ -477,7 +477,7 @@ describe("Wave 2b web features — unit tests", () => {
 
     // Cart & Checkout shop discount + COD flash-sale wiring
     const cartSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/gio-hang/CartClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/cart/CartClient.tsx"),
       "utf8"
     );
     assert.ok(
@@ -486,7 +486,7 @@ describe("Wave 2b web features — unit tests", () => {
     );
 
     const checkoutSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
       "utf8"
     );
     assert.ok(
@@ -511,7 +511,7 @@ describe("Wave 2b web features — unit tests", () => {
 
   test("6. Seller portal Wave 2b wiring: vouchers, discount programs, flash items, freeship, bank+OTP, ledger, reports+CSV, mock cleanup", () => {
     // Chat & Tuong-tac are now real backend pages in phase-0b (covered by chat.test.mjs & sellerHelpers.test.mjs).
-    // Real backend order-ref cards link to /seller/don-hang/${encodeURIComponent(id)}; assert zero mock ord-*/prod-* IDs.
+    // Real backend order-ref cards link to /seller/orders/${encodeURIComponent(id)}; assert zero mock ord-*/prod-* IDs.
     const chatSrc =
       readFileSync(resolve(WEB_SRC, "app/(seller)/seller/chat/page.tsx"), "utf8") +
       "\n" +
@@ -523,10 +523,10 @@ describe("Wave 2b web features — unit tests", () => {
     );
 
     const tuongTacSrc =
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/tuong-tac/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/engagement/page.tsx"), "utf8") +
       "\n" +
       readFileSync(
-        resolve(WEB_SRC, "app/(seller)/seller/tuong-tac/SellerInteractionClient.tsx"),
+        resolve(WEB_SRC, "app/(seller)/seller/engagement/SellerInteractionClient.tsx"),
         "utf8"
       );
     assert.equal(
@@ -536,7 +536,7 @@ describe("Wave 2b web features — unit tests", () => {
     );
 
     const promoSrc =
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/khuyen-mai/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/promotions/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/seller/SellerPromotionsClient.tsx"), "utf8");
     assert.ok(promoSrc.includes("include_inactive=true"));
@@ -553,15 +553,15 @@ describe("Wave 2b web features — unit tests", () => {
     );
 
     const profileSrc =
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/ho-so/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/profile/page.tsx"), "utf8") +
       "\n" +
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/ho-so/SellerProfileClient.tsx"), "utf8");
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/profile/SellerProfileClient.tsx"), "utf8");
     assert.ok(profileSrc.includes("free_ship_enabled"));
     assert.ok(profileSrc.includes("free_ship_min_order_vnd"));
     assert.ok(profileSrc.includes("free_ship_max_vnd"));
 
     const financeSrc =
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/tai-chinh/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/finance/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/seller/SellerFinanceClient.tsx"), "utf8");
     assert.ok(financeSrc.includes("seller/bank-account"));
@@ -601,20 +601,20 @@ describe("Wave 2b web features — unit tests", () => {
     assert.ok(feesSrc.includes("admin/fees/payment"));
 
     const cauHinhSrc =
-      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/cau-hinh/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/settings/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/admin/AdminConfigClient.tsx"), "utf8");
     assert.ok(cauHinhSrc.includes("AdminFeesPanel"));
 
     const gianHangSrc =
-      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/gian-hang/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/shops/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/admin/AdminShopsClient.tsx"), "utf8");
     assert.ok(gianHangSrc.includes("/bank-account"));
     assert.ok(gianHangSrc.includes("/bank-account/review"));
 
     const doiSoatSrc =
-      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/doi-soat/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/reconciliation/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/admin/AdminReconciliationClient.tsx"), "utf8");
     assert.ok(doiSoatSrc.includes("admin/orders/needs-review"));
@@ -635,10 +635,10 @@ describe("Wave 2b web features — unit tests", () => {
     assert.ok(adminHomeSrc.includes("user_stats"));
 
     const kiemDuyetSrc =
-      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/kiem-duyet/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/moderation/page.tsx"), "utf8") +
       "\n" +
       readFileSync(
-        resolve(WEB_SRC, "app/(admin)/admin/kiem-duyet/AdminModerationClient.tsx"),
+        resolve(WEB_SRC, "app/(admin)/admin/moderation/AdminModerationClient.tsx"),
         "utf8"
       );
     assert.ok(kiemDuyetSrc.includes('title="Kiểm duyệt nội dung"'));
@@ -699,7 +699,7 @@ describe("Wave 2b web features — unit tests", () => {
 
     // Source checks: tenant checkout page passes shop_id filter to /shop-discounts/active
     const checkoutPageSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/page.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/page.tsx"),
       "utf8"
     );
     assert.ok(
@@ -802,7 +802,7 @@ describe("Wave 2b web features — unit tests", () => {
       "checkout helpers must check applied_shop_program_item_ids via isShopProgramItemApplied"
     );
     const checkoutSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
       "utf8"
     );
     assert.ok(
@@ -815,9 +815,9 @@ describe("Wave 2b web features — unit tests", () => {
   test("10. [Review R2 #4, #5, #6, #7] Freeship >0, admin bank_review_pending filter, strict contract DTO keys, buyer no commission/payment_fee", () => {
     // #4 Seller freeship max_vnd > 0
     const hoSoSrc =
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/ho-so/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/profile/page.tsx"), "utf8") +
       "\n" +
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/ho-so/SellerProfileClient.tsx"), "utf8");
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/profile/SellerProfileClient.tsx"), "utf8");
     assert.equal(
       hoSoSrc.includes("Nhập 0 để miễn toàn bộ phí giao hàng"),
       false,
@@ -839,7 +839,7 @@ describe("Wave 2b web features — unit tests", () => {
 
     // #5 Admin gian-hang bank_review_pending filter, label, no account_number
     const gianHangSrc =
-      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/gian-hang/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/shops/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/admin/AdminShopsClient.tsx"), "utf8");
     assert.ok(
@@ -892,10 +892,10 @@ describe("Wave 2b web features — unit tests", () => {
 
     // #7 Buyer UI does not reference commission_* or payment_fee_*
     for (const rel of [
-      "app/(site)/s/[host]/gio-hang/CartClient.tsx",
-      "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx",
-      "app/(site)/s/[host]/don-hang/page.tsx",
-      "app/(site)/s/[host]/don-hang/[id]/page.tsx",
+      "app/(site)/s/[host]/cart/CartClient.tsx",
+      "app/(site)/s/[host]/checkout/CheckoutClient.tsx",
+      "app/(site)/s/[host]/orders/page.tsx",
+      "app/(site)/s/[host]/orders/[id]/page.tsx",
       "lib/catalog-map.ts",
       "lib/catalog.ts",
     ]) {
@@ -1020,7 +1020,7 @@ describe("Wave 2b web features — unit tests", () => {
     );
 
     const checkoutSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
       "utf8"
     );
     assert.equal(
@@ -1035,7 +1035,7 @@ describe("Wave 2b web features — unit tests", () => {
     );
 
     const cartSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/gio-hang/CartClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/cart/CartClient.tsx"),
       "utf8"
     );
     assert.equal(
@@ -1082,17 +1082,17 @@ describe("Wave 2b web features — unit tests", () => {
       mockStorage
     );
 
-    // Readable by paymentId on /thanh-toan/cho/[paymentId]
+    // Readable by paymentId on /checkout/pending/[paymentId]
     assert.deepEqual(
       checkoutHelpersMod.readCheckoutWarnings({ paymentId: "pay-123" }, mockStorage),
       translated
     );
-    // Still readable by orderId after navigating to /don-hang/[id]
+    // Still readable by orderId after navigating to /orders/[id]
     assert.deepEqual(
       checkoutHelpersMod.readCheckoutWarnings({ orderId: "ord-2" }, mockStorage),
       translated
     );
-    // Readable on /don-hang list when matching recent orderIds
+    // Readable on /orders list when matching recent orderIds
     assert.deepEqual(
       checkoutHelpersMod.readCheckoutWarnings({ orderIds: ["ord-999", "ord-1"] }, mockStorage),
       translated
@@ -1119,7 +1119,7 @@ describe("Wave 2b web features — unit tests", () => {
     assert.ok(checkoutRespIface && checkoutRespIface[0].includes("warnings?: string[]"));
 
     const checkoutSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
       "utf8"
     );
     assert.ok(
@@ -1128,7 +1128,7 @@ describe("Wave 2b web features — unit tests", () => {
     );
 
     for (const rel of [
-      "app/(site)/s/[host]/thanh-toan/cho/[id]/PaymentWaitingClient.tsx",
+      "app/(site)/s/[host]/checkout/pending/[id]/PaymentWaitingClient.tsx",
       "features/account/OrderDetailClientView.tsx",
     ]) {
       const src = readFileSync(resolve(WEB_SRC, rel), "utf8");
@@ -1196,7 +1196,7 @@ describe("Wave 2b web features — unit tests", () => {
     assert.equal(disabled.maxVnd, 0);
 
     const hoSoSrc = readFileSync(
-      resolve(WEB_SRC, "app/(seller)/seller/ho-so/SellerProfileClient.tsx"),
+      resolve(WEB_SRC, "app/(seller)/seller/profile/SellerProfileClient.tsx"),
       "utf8"
     );
     assert.ok(
@@ -1392,8 +1392,8 @@ describe("Wave 2b web features — unit tests", () => {
 
     // #8 Buyer payment/order views never reference commission_vnd or payment_fee_vnd
     for (const rel of [
-      "app/(site)/s/[host]/thanh-toan/cho/[id]/page.tsx",
-      "app/(site)/s/[host]/thanh-toan/cho/[id]/PaymentWaitingClient.tsx",
+      "app/(site)/s/[host]/checkout/pending/[id]/page.tsx",
+      "app/(site)/s/[host]/checkout/pending/[id]/PaymentWaitingClient.tsx",
       "features/commerce/RetryPaymentBox.tsx",
       "features/account/OrderDetailClientView.tsx",
       "features/account/OrdersClientView.tsx",
@@ -1434,9 +1434,9 @@ describe("Wave 2b web features — unit tests", () => {
 
     // Verify Cart, Checkout, StoreContext removed 300g fallback and 100g floor
     for (const rel of [
-      "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx",
-      "app/(site)/s/[host]/thanh-toan/page.tsx",
-      "app/(site)/s/[host]/gio-hang/CartClient.tsx",
+      "app/(site)/s/[host]/checkout/CheckoutClient.tsx",
+      "app/(site)/s/[host]/checkout/page.tsx",
+      "app/(site)/s/[host]/cart/CartClient.tsx",
       "context/StoreContext.tsx",
     ]) {
       const src = readFileSync(resolve(WEB_SRC, rel), "utf8");
@@ -1784,7 +1784,7 @@ describe("Wave 2b web features — unit tests", () => {
 
     // P1-1 CheckoutClient must NOT auto-rotate key on IDEMPOTENCY_KEY_CONFLICT
     const checkoutSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
       "utf8"
     );
     assert.equal(
@@ -1940,7 +1940,7 @@ describe("Wave 2b web features — unit tests", () => {
     );
 
     const checkoutSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
       "utf8"
     );
     assert.equal(

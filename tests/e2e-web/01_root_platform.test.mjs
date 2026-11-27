@@ -123,9 +123,9 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
         PRICE_RE,
         `${host}/ must not render prices: ${strippedText.match(PRICE_RE)?.[0]}`
       );
-      assert.equal(/href="\/san-pham\//.test(res.text), false, `${host}/ must not link product pages`);
+      assert.equal(/href="\/products\//.test(res.text), false, `${host}/ must not link product pages`);
       assert.equal(
-        /href="\/(gio-hang|thanh-toan|tim-kiem|danh-muc|flash-sale|voucher)/.test(res.text),
+        /href="\/(cart|checkout|search|danh-muc|flash-sale|vouchers)/.test(res.text),
         false,
         `${host}/ must not link old marketplace buyer pages`
       );
@@ -153,8 +153,8 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
     let combinedHtml = page1.text;
     const totalPages = Math.min(5, Math.max(1, Math.ceil(directory.total / 24)));
     for (let p = 2; p <= totalPages; p += 1) {
-      const next = await root.page(`/?trang=${p}`);
-      expectStatus(next, 200, `GET ${ROOT_HOST}/?trang=${p}`);
+      const next = await root.page(`/?page=${p}`);
+      expectStatus(next, 200, `GET ${ROOT_HOST}/?page=${p}`);
       for (const h of linkedSiteHosts(next.text)) allLinked.add(h);
       combinedHtml += "\n" + next.text;
     }
@@ -166,32 +166,30 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
   });
 
   it("platform pages stay on root; every old marketplace buyer URL is 404", async () => {
-    for (const path of ["/dang-nhap", "/dang-ky", "/ve-nexusmart", "/tro-giup"]) {
+    for (const path of ["/login", "/register", "/about", "/help", "/shops"]) {
       expectStatus(await root.page(path), 200, `GET ${ROOT_HOST}${path}`);
     }
     const gone = [
       "/danh-muc",
       "/danh-muc?cat=ao-thun",
-      "/tim-kiem",
-      "/tim-kiem?q=ao",
-      "/san-pham",
+      "/search",
+      "/search?q=ao",
+      "/products",
       "/flash-sale",
       "/bo-suu-tap",
       "/bo-suu-tap/mua-he",
       "/chien-dich",
       "/chien-dich/sale-11-11",
-      "/gian-hang",
-      "/gio-hang",
-      "/thanh-toan",
-      "/don-hang",
-      `/don-hang/${FAKE_ID}`,
-      "/tai-khoan",
+      "/cart",
+      "/checkout",
+      "/orders",
+      `/orders/${FAKE_ID}`,
+      "/account",
       "/hoi-vien",
       "/the-qua-tang",
       "/tap-chi",
-      "/voucher",
-      "/tra-cuu-don",
-      "/tra-cuu-don-hang",
+      "/vouchers",
+      "/track-order",
     ];
     for (const path of gone) {
       const res = await root.page(path);
@@ -210,7 +208,7 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
     assert.equal(pdp.status, 308, `/san-pham/${SEEDED.saiGon.productSlug} must 308, got ${pdp.status}`);
     const pdpLoc = new URL(pdp.location, `http://${ROOT_HOST}`);
     assert.equal(pdpLoc.hostname, `${SEEDED.saiGon.sub}.${ROOT}`, `308 target host: ${pdp.location}`);
-    assert.equal(pdpLoc.pathname, `/san-pham/${SEEDED.saiGon.productSlug}`, `308 target path: ${pdp.location}`);
+    assert.equal(pdpLoc.pathname, `/products/${SEEDED.saiGon.productSlug}`, `308 target path: ${pdp.location}`);
 
     // The redirect target really serves the product.
     const landed = await new Browser("pdp-follow").at(siteHost(SEEDED.saiGon.sub)).page(pdpLoc.pathname);
@@ -265,12 +263,12 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
     }
   });
 
-  it("RBAC on root: anonymous redirected to /dang-nhap; buyer, seller, admin only reach their own area", async () => {
+  it("RBAC on root: anonymous redirected to /login; buyer, seller, admin only reach their own area", async () => {
     for (const path of ["/seller", "/admin"]) {
       const res = await root.page(path);
       expectStatus(res, [302, 303, 307, 308], `anonymous GET ${path}`);
       const loc = new URL(res.location, `http://${ROOT_HOST}`);
-      assert.equal(loc.pathname, "/dang-nhap", `anonymous ${path} must redirect to /dang-nhap, got ${res.location}`);
+      assert.equal(loc.pathname, "/login", `anonymous ${path} must redirect to /login, got ${res.location}`);
       assert.ok(loc.searchParams.get("next"), `anonymous ${path} redirect must carry next=`);
       assert.equal(bare(loc.host), bare(ROOT_HOST), `anonymous ${path} must stay on root host`);
     }
@@ -287,9 +285,9 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
         buyerSellerRes.text.includes("Đăng ký mở gian hàng") || buyerSellerRes.text.includes("gian hàng"),
         "buyer GET /seller must render shop onboarding, not seller dashboard"
       );
-      const buyerSellerOrdersPage = await buyerRoot.page("/seller/don-hang");
-      expectStatus(buyerSellerOrdersPage, [302, 303, 307, 403, 404], "buyer GET /seller/don-hang");
-      assert.notEqual(buyerSellerOrdersPage.status, 200, "buyer must not get 200 on /seller/don-hang");
+      const buyerSellerOrdersPage = await buyerRoot.page("/seller/orders");
+      expectStatus(buyerSellerOrdersPage, [302, 303, 307, 403, 404], "buyer GET /seller/orders");
+      assert.notEqual(buyerSellerOrdersPage.status, 200, "buyer must not get 200 on /seller/orders");
 
       const buyerAdminRes = await buyerRoot.page("/admin");
       expectStatus(buyerAdminRes, [302, 303, 307, 403, 404], "buyer GET /admin");
@@ -306,7 +304,7 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
       assert.equal(seller.user.role, "seller");
       expectStatus(await sellerRoot.page("/seller"), 200, "seller GET /seller");
       expectStatus(await sellerRoot.page("/seller/site"), 200, "seller GET /seller/site");
-      expectStatus(await sellerRoot.page("/seller/don-hang"), 200, "seller GET /seller/don-hang");
+      expectStatus(await sellerRoot.page("/seller/orders"), 200, "seller GET /seller/orders");
       const shop = expectStatus(await sellerRoot.get("/api/seller/shop"), 200, "seller GET /api/seller/shop");
       assert.ok(shop.shop?.id, "seller shop API must return the owned shop");
       expectStatus(await sellerRoot.get("/api/seller/orders?page=1&page_size=10"), 200, "seller GET /api/seller/orders");
@@ -322,7 +320,7 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
       assert.ok(["admin", "super_admin"].includes(admin.user.role), `admin role, got ${admin.user.role}`);
       expectStatus(await adminRoot.page("/admin"), 200, "admin GET /admin");
       expectStatus(await adminRoot.page("/admin/sites"), 200, "admin GET /admin/sites");
-      expectStatus(await adminRoot.page("/admin/doi-soat"), 200, "admin GET /admin/doi-soat");
+      expectStatus(await adminRoot.page("/admin/reconciliation"), 200, "admin GET /admin/reconciliation");
       const ledger = expectStatus(await adminRoot.get("/api/admin/ledger"), 200, "admin GET /api/admin/ledger");
       assert.equal(ledger.is_balanced, true, "double-entry ledger must be balanced");
       // Admin can still read legacy MARKETPLACE & STOREFRONT orders.
@@ -362,7 +360,7 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
       const expectedHost = primaryHostOf(shop, ROOT);
       assert.ok(sitemap.text.includes(expectedHost), `root sitemap must link site ${expectedHost}`);
     }
-    for (const removed of ["/san-pham/", "/danh-muc", "/flash-sale", "/voucher", "/bo-suu-tap"]) {
+    for (const removed of ["/products/", "/danh-muc", "/flash-sale", "/vouchers", "/bo-suu-tap"]) {
       assert.equal(sitemap.text.includes(removed), false, `root sitemap must not list removed marketplace URL ${removed}`);
     }
   });

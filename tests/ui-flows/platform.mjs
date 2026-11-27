@@ -40,7 +40,7 @@ export async function buildPlatformFlows({ browser, port }) {
     {
       name: "platform:login-valid-invalid",
       fn: async () => {
-        await gotoPage(page, `${origin}/dang-nhap`);
+        await gotoPage(page, `${origin}/login`);
         await page
           .getByRole("heading", { level: 1, name: /Đăng nhập/i })
           .waitFor({ state: "visible" });
@@ -74,7 +74,7 @@ export async function buildPlatformFlows({ browser, port }) {
       name: "platform:register-otp-mailpit",
       fn: async () => {
         const qaEmail = `qa-s9-${Date.now()}@example.com`;
-        await gotoPage(page, `${origin}/dang-ky`);
+        await gotoPage(page, `${origin}/register`);
         await page
           .getByRole("heading", { level: 1 })
           .first()
@@ -109,7 +109,7 @@ export async function buildPlatformFlows({ browser, port }) {
     {
       name: "platform:forgot-password",
       fn: async () => {
-        await gotoPage(page, `${origin}/quen-mat-khau`);
+        await gotoPage(page, `${origin}/forgot-password`);
         await page
           .getByRole("heading", { level: 1, name: /Quên mật khẩu/i })
           .waitFor({ state: "visible" });
@@ -138,7 +138,7 @@ export async function buildPlatformFlows({ browser, port }) {
           {
             from: "/san-pham/combo-3-quan-lot-boxer-modal",
             expectHost: "bach-dang.nexusmart.localhost",
-            expectPath: "/san-pham/combo-3-quan-lot-boxer-modal",
+            expectPath: "/products/combo-3-quan-lot-boxer-modal",
           },
         ];
         for (const c of cases) {
@@ -159,7 +159,7 @@ export async function buildPlatformFlows({ browser, port }) {
     {
       name: "platform:help-faq",
       fn: async () => {
-        await gotoPage(page, `${origin}/tro-giup`);
+        await gotoPage(page, `${origin}/help`);
         await page
           .getByRole("heading", { level: 1, name: /Trợ giúp/i })
           .waitFor({ state: "visible" });

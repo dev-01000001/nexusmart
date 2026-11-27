@@ -365,13 +365,13 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
 
             <div className="flex flex-wrap items-center gap-4 pt-1 [@media(max-width:640px)]:w-full [@media(max-width:640px)]:flex-col [@media(max-width:640px)]:items-stretch">
               <Link
-                href="/dang-ky?role=seller"
+                href="/register?role=seller"
                 className={`${BTN_HERO_BASE} bg-[var(--home-ink)] text-[var(--home-bg)] hover:bg-[#eff3f5]`}
               >
                 Mở gian hàng
               </Link>
               <a
-                href="#danh-ba-gian-hang"
+                href="#shop-directory"
                 className={`${BTN_HERO_BASE} [border:1.5px_solid_rgba(255,255,255,0.85)] bg-[rgba(2,9,10,0.24)] text-[var(--home-ink)] hover:border-[color:var(--home-ink)] hover:bg-[var(--home-glass-strong)]`}
               >
                 Xem các cửa hàng
@@ -824,7 +824,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
 
             <div className="flex justify-center pt-2">
               <Link
-                href="/dang-ky?role=seller"
+                href="/register?role=seller"
                 className="inline-flex min-h-[var(--home-btn-mid-h)] items-center justify-center whitespace-nowrap rounded-full [border:1.5px_solid_rgba(255,255,255,0.8)] bg-transparent px-8 py-3 text-[length:var(--home-fs-body)] font-medium text-[var(--home-ink)] [transition:background-color_200ms_cubic-bezier(0.22,1,0.36,1),border-color_200ms_cubic-bezier(0.22,1,0.36,1),transform_140ms_cubic-bezier(0.22,1,0.36,1)] hover:border-[color:var(--home-ink)] hover:bg-[var(--home-glass-strong)] active:scale-[0.98] [@media(max-width:640px)]:w-full"
               >
                 Mở gian hàng

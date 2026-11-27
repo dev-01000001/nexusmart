@@ -117,7 +117,7 @@ export function AdminShell({
       label: "Đăng xuất",
       destructive: true,
       onSelect: () => {
-        void logout("/dang-nhap");
+        void logout("/login");
       },
     });
 

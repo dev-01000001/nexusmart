@@ -100,12 +100,12 @@ export const getSession = cache(async (): Promise<Session | null> => {
 
 export function loginPath(next?: string): string {
   const safe = sanitizeNextPath(next, "");
-  return safe ? `/dang-nhap?next=${encodeURIComponent(safe)}` : "/dang-nhap";
+  return safe ? `/login?next=${encodeURIComponent(safe)}` : "/login";
 }
 
 // ---- Pages / layouts (server components): redirect or 404 ----
 
-/** Redirects to /dang-nhap?next=… when there is no session. */
+/** Redirects to /login?next=… when there is no session. */
 export async function requireSession(next?: string): Promise<Session> {
   const s = await getSession();
   if (!s) redirect(loginPath(next));

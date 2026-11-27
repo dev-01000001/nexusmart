@@ -140,11 +140,11 @@ describe("Wave 1 web audit fixes — unit tests", () => {
     });
 
     const cartSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/gio-hang/CartClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/cart/CartClient.tsx"),
       "utf8"
     );
     const checkoutSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
       "utf8"
     );
     const shippingQuoteBffSrc = readFileSync(
@@ -239,7 +239,7 @@ describe("Wave 1 web audit fixes — unit tests", () => {
     );
 
     const waitingSrc = readFileSync(
-      resolve(WEB_SRC, "app/(site)/s/[host]/thanh-toan/cho/[id]/PaymentWaitingClient.tsx"),
+      resolve(WEB_SRC, "app/(site)/s/[host]/checkout/pending/[id]/PaymentWaitingClient.tsx"),
       "utf8"
     );
     assert.ok(
@@ -375,21 +375,21 @@ describe("Wave 1 web audit fixes — unit tests", () => {
     assert.equal(redirectMod.resolvePostLoginRedirect("seller", null), "/seller");
     assert.equal(redirectMod.resolvePostLoginRedirect("seller", "/"), "/seller");
     assert.equal(
-      redirectMod.resolvePostLoginRedirect("seller", "/seller/don-hang"),
-      "/seller/don-hang"
+      redirectMod.resolvePostLoginRedirect("seller", "/seller/orders"),
+      "/seller/orders"
     );
     assert.equal(redirectMod.resolvePostLoginRedirect("seller", "//evil.com"), "/seller");
 
     assert.equal(redirectMod.resolvePostLoginRedirect("admin", null), "/admin");
     assert.equal(redirectMod.resolvePostLoginRedirect("super_admin", null), "/admin");
     assert.equal(
-      redirectMod.resolvePostLoginRedirect("admin", "/admin/doi-soat"),
-      "/admin/doi-soat"
+      redirectMod.resolvePostLoginRedirect("admin", "/admin/reconciliation"),
+      "/admin/reconciliation"
     );
     assert.equal(redirectMod.resolvePostLoginRedirect("admin", "/"), "/admin");
 
     assert.equal(redirectMod.resolvePostLoginRedirect("buyer", null), "/");
-    assert.equal(redirectMod.resolvePostLoginRedirect("buyer", "/thanh-toan"), "/thanh-toan");
+    assert.equal(redirectMod.resolvePostLoginRedirect("buyer", "/checkout"), "/checkout");
     assert.equal(redirectMod.resolvePostLoginRedirect("buyer", "/seller"), "/");
     assert.equal(redirectMod.resolvePostLoginRedirect("buyer", "/admin"), "/");
   });
@@ -857,8 +857,8 @@ describe("Wave 1 web audit fixes — unit tests", () => {
 
     // Tenant storefront checkout & waiting pages catch GatewayError gracefully
     for (const rel of [
-      "app/(site)/s/[host]/thanh-toan/page.tsx",
-      "app/(site)/s/[host]/thanh-toan/cho/[id]/page.tsx",
+      "app/(site)/s/[host]/checkout/page.tsx",
+      "app/(site)/s/[host]/checkout/pending/[id]/page.tsx",
     ]) {
       const src = readFileSync(resolve(WEB_SRC, rel), "utf8");
       assert.ok(src.includes("GatewayError"), `${rel} must catch GatewayError gracefully`);

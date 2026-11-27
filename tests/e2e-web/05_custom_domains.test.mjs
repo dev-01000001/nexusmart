@@ -64,11 +64,11 @@ describe("05. Phase 5 custom domains (Host routing, 308 primary redirect, cookie
         `${host}/ must render Ha Noi theme tokens (${SEEDED.haNoi.theme.mode}, ${SEEDED.haNoi.theme.bg}, ${SEEDED.haNoi.theme.accent})`
       );
 
-      const pdp = await client.page(`/san-pham/${SEEDED.haNoi.productSlug}`);
-      expectStatus(pdp, 200, `GET ${host}/san-pham/${SEEDED.haNoi.productSlug}`);
+      const pdp = await client.page(`/products/${SEEDED.haNoi.productSlug}`);
+      expectStatus(pdp, 200, `GET ${host}/products/${SEEDED.haNoi.productSlug}`);
       assert.ok(pdp.text.includes(SEEDED.haNoi.shopName), `${host} PDP must render ${SEEDED.haNoi.shopName}`);
 
-      const foreignPdp = await client.page(`/san-pham/${SEEDED.bachDang.productSlug}`);
+      const foreignPdp = await client.page(`/products/${SEEDED.bachDang.productSlug}`);
       assert.equal(
         foreignPdp.status,
         404,
@@ -106,7 +106,7 @@ describe("05. Phase 5 custom domains (Host routing, 308 primary redirect, cookie
         "/api/admin/sites",
         "/s",
         `/s/${HANOI_CUSTOM_BARE}`,
-        `/s/${HANOI_CUSTOM_BARE}/san-pham`,
+        `/s/${HANOI_CUSTOM_BARE}/products`,
       ];
       for (const path of blockedPaths) {
         const res = await client.get(path, { headers: { accept: "*/*" } });
@@ -132,21 +132,21 @@ describe("05. Phase 5 custom domains (Host routing, 308 primary redirect, cookie
       `308 href mismatch: ${rootRedir.location}`
     );
 
-    const queryRedir = await sub3300.page("/san-pham?q=jogger");
+    const queryRedir = await sub3300.page("/products?q=jogger");
     assert.equal(
       queryRedir.status,
       308,
-      `GET ${HANOI_SUB_3300}/san-pham?q=jogger must 308, got ${queryRedir.status}`
+      `GET ${HANOI_SUB_3300}/products?q=jogger must 308, got ${queryRedir.status}`
     );
     assert.match(queryRedir.location, /^https?:\/\//i, `308 Location must be absolute: ${queryRedir.location}`);
     const queryLoc = new URL(queryRedir.location);
     assert.equal(queryLoc.protocol, `${config.webProtocol}:`, `308 must preserve scheme: ${queryRedir.location}`);
     assert.equal(queryLoc.host, HANOI_CUSTOM_3300, `308 must preserve port :3300: ${queryRedir.location}`);
-    assert.equal(queryLoc.pathname, "/san-pham", `308 must preserve pathname: ${queryRedir.location}`);
+    assert.equal(queryLoc.pathname, "/products", `308 must preserve pathname: ${queryRedir.location}`);
     assert.equal(queryLoc.search, "?q=jogger", `308 must preserve query string: ${queryRedir.location}`);
     assert.equal(
       queryLoc.href,
-      `${config.webProtocol}://${HANOI_CUSTOM_3300}/san-pham?q=jogger`,
+      `${config.webProtocol}://${HANOI_CUSTOM_3300}/products?q=jogger`,
       `308 href mismatch: ${queryRedir.location}`
     );
 
@@ -200,7 +200,7 @@ describe("05. Phase 5 custom domains (Host routing, 308 primary redirect, cookie
   it("d) PENDING custom domain (danang.pending.test) returns 404 on pages & APIs while da-nang subdomain stays 200", async () => {
     for (const host of [DANANG_PENDING_BARE, DANANG_PENDING_3300]) {
       const client = new Browser(`pending-${host}`).at(host);
-      for (const path of ["/", "/san-pham", "/api/auth/me", "/api/cart"]) {
+      for (const path of ["/", "/products", "/api/auth/me", "/api/cart"]) {
         const res = await client.get(path, { headers: { accept: "*/*" } });
         assert.equal(
           res.status,
@@ -216,8 +216,8 @@ describe("05. Phase 5 custom domains (Host routing, 308 primary redirect, cookie
     expectStatus(daNangHome, 200, `GET ${DANANG_SUB_HOST}/`);
     assert.ok(daNangHome.text.includes(SEEDED.daNang.shopName), `${DANANG_SUB_HOST}/ must render ${SEEDED.daNang.shopName}`);
 
-    const daNangPdp = await daNangClient.page(`/san-pham/${SEEDED.daNang.productSlug}`);
-    expectStatus(daNangPdp, 200, `GET ${DANANG_SUB_HOST}/san-pham/${SEEDED.daNang.productSlug}`);
+    const daNangPdp = await daNangClient.page(`/products/${SEEDED.daNang.productSlug}`);
+    expectStatus(daNangPdp, 200, `GET ${DANANG_SUB_HOST}/products/${SEEDED.daNang.productSlug}`);
   });
 
   it("e) Unknown and malformed custom hosts return 404 for / and /api/cart", async () => {
@@ -336,7 +336,7 @@ describe("05. Phase 5 custom domains (Host routing, 308 primary redirect, cookie
     );
     assert.equal(homeCanonical.includes(HANOI_SUB_BARE), false, `Home canonical leaked subdomain: ${homeCanonical}`);
 
-    const pdpPath = `/san-pham/${SEEDED.haNoi.productSlug}`;
+    const pdpPath = `/products/${SEEDED.haNoi.productSlug}`;
     const pdp = await customClient.page(pdpPath);
     expectStatus(pdp, 200, `GET ${HANOI_CUSTOM_3300}${pdpPath}`);
     const pdpCanonical = extractCanonicalHref(pdp.text);
@@ -396,15 +396,16 @@ describe("05. Phase 5 custom domains (Host routing, 308 primary redirect, cookie
     );
     assert.equal(shopLoc.pathname, "/", `Root /gian-hang/${SEEDED.haNoi.shopSlug} 308 path: ${legacyShop.location}`);
 
-    const legacyPdp = await rootClient.page(pdpPath);
-    assert.equal(legacyPdp.status, 308, `GET ${ROOT_HOST}${pdpPath} must 308, got ${legacyPdp.status}`);
+    const legacyPdpPath = `/san-pham/${SEEDED.haNoi.productSlug}`;
+    const legacyPdp = await rootClient.page(legacyPdpPath);
+    assert.equal(legacyPdp.status, 308, `GET ${ROOT_HOST}${legacyPdpPath} must 308, got ${legacyPdp.status}`);
     const pdpLoc = new URL(legacyPdp.location, originOf(ROOT_HOST));
     assert.equal(
       pdpLoc.hostname.toLowerCase(),
       HANOI_CUSTOM_BARE,
-      `Root ${pdpPath} must 308 to ${HANOI_CUSTOM_BARE}, got ${legacyPdp.location}`
+      `Root ${legacyPdpPath} must 308 to ${HANOI_CUSTOM_BARE}, got ${legacyPdp.location}`
     );
-    assert.equal(pdpLoc.pathname, pdpPath, `Root ${pdpPath} 308 path: ${legacyPdp.location}`);
+    assert.equal(pdpLoc.pathname, pdpPath, `Root ${legacyPdpPath} 308 path: ${legacyPdp.location}`);
   });
 
   it("h) Seller and Admin domain management BFF routes on ROOT_HOST enforce RBAC, CSRF, and list ACTIVE custom domain", async () => {

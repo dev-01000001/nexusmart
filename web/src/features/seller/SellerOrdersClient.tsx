@@ -845,7 +845,7 @@ export function SellerOrdersClient({
           description="Khi người mua đặt hàng từ gian hàng, đơn sẽ xuất hiện tại đây."
           action={
             <Button size="sm" asChild>
-              <Link href="/seller/san-pham">Xem sản phẩm</Link>
+              <Link href="/seller/products">Xem sản phẩm</Link>
             </Button>
           }
         />
@@ -938,7 +938,7 @@ export function SellerOrdersClient({
                         <TableRow key={item.order_id}>
                           <TableCell>
                             <Link
-                              href={`/seller/don-hang/${item.order_id}`}
+                              href={`/seller/orders/${item.order_id}`}
                               className="font-semibold text-foreground hover:text-brand hover:underline"
                             >
                               {item.order_code || item.order_id.slice(0, 8)}
@@ -1471,7 +1471,7 @@ export function SellerOrdersClient({
                                     </Button>
                                   ) : null}
                                   <Button variant="outline" size="xs" asChild>
-                                    <Link href={`/seller/don-hang/${o.id}`}>Chi tiết</Link>
+                                    <Link href={`/seller/orders/${o.id}`}>Chi tiết</Link>
                                   </Button>
                                 </div>
                               </TableCell>
@@ -1647,7 +1647,7 @@ export function SellerOrdersClient({
                               </Button>
                             ) : null}
                             <Button variant="outline" size="xs" className="min-h-10" asChild>
-                              <Link href={`/seller/don-hang/${o.id}`}>Chi tiết</Link>
+                              <Link href={`/seller/orders/${o.id}`}>Chi tiết</Link>
                             </Button>
                           </div>
 

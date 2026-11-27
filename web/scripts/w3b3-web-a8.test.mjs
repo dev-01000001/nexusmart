@@ -98,7 +98,7 @@ describe("Wave 3b-3 web-a8 — 1. AdminApprovalsPanel effect re-run fix", () => 
   });
 });
 
-describe("Wave 3b-3 web-a8 — 2. UC-B08 /tra-cuu-don-hang (G7)", () => {
+describe("Wave 3b-3 web-a8 — 2. UC-B08 /track-order (G7)", () => {
   test("2.1 OrderLookupView removes guestOrderLookup mock and 4 fake NM-261120-* codes, wires POST /orders/lookup", () => {
     assert.equal(
       existsSync(resolve(WEB_SRC, "mock/guestOrderLookup.ts")),
@@ -412,7 +412,7 @@ describe("Wave 3b-3 web-a8 — 3. UC-B26 OrderDetailClient address update (G1–
       false,
       "must remove custom_address from a8-types"
     );
-    assert.ok(src.includes("/tai-khoan?tab=dia-chi"), "must link to saved address book");
+    assert.ok(src.includes("/account?tab=addresses"), "must link to saved address book");
     assert.ok(src.includes("Sửa địa chỉ"), "must include Sửa địa chỉ trigger");
     assert.ok(src.includes("/address"), "must call PATCH /orders/{id}/address");
     assert.ok(src.includes("preview_only"), "must run step-1 preview_only");
@@ -445,7 +445,7 @@ describe("Wave 3b-3 web-a8 — 3. UC-B26 OrderDetailClient address update (G1–
   });
 });
 
-describe("Wave 3b-3 web-a8 — 4. S04 & UC-S15 /seller/don-hang (G4–G5, G8)", () => {
+describe("Wave 3b-3 web-a8 — 4. S04 & UC-S15 /seller/orders (G4–G5, G8)", () => {
   test("4.1 buildSellerOrdersQuery, aggregateSellerOrderStatusCounts & batch helpers", async () => {
     const a8 = await import("../src/lib/a8-types.ts");
 
@@ -597,7 +597,7 @@ describe("Wave 3b-3 web-a8 — 4. S04 & UC-S15 /seller/don-hang (G4–G5, G8)", 
   });
 });
 
-describe("Wave 3b-3 web-a8 — 5. S03 & UC-S13 /seller/san-pham (G6, G8)", () => {
+describe("Wave 3b-3 web-a8 — 5. S03 & UC-S13 /seller/products (G6, G8)", () => {
   test("5.1 CSV file validation, import polling status & stock history query helpers", async () => {
     const a8 = await import("../src/lib/a8-types.ts");
 
@@ -1031,7 +1031,7 @@ describe("Wave 3b-3 Round 6 — W2–W6 real-browser QA fixes", () => {
     );
   });
 
-  test("W3–W6: seller/don-hang sticky actionCol + compact <=1340, single-line item summary, wrapped order codes & CSV 'Dòng dữ liệu'", () => {
+  test("W3–W6: seller/orders sticky actionCol + compact <=1340, single-line item summary, wrapped order codes & CSV 'Dòng dữ liệu'", () => {
     const donHangTsx = readSrc("features/seller/SellerOrdersClient.tsx");
     const sanPhamTsx = readSrc("features/seller/SellerProductsClient.tsx");
 

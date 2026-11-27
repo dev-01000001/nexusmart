@@ -192,22 +192,22 @@ export function canAccessAdminPath(
   if (clean === "/admin") {
     return true;
   }
-  if (clean === "/admin/gian-hang" || clean.startsWith("/admin/gian-hang/")) {
+  if (clean === "/admin/shops" || clean.startsWith("/admin/shops/")) {
     return roleHasCapability(normRole, "shops.read");
   }
   if (clean === "/admin/sites" || clean.startsWith("/admin/sites/")) {
     return roleHasCapability(normRole, "sites.read");
   }
-  if (clean === "/admin/kiem-duyet" || clean.startsWith("/admin/kiem-duyet/")) {
+  if (clean === "/admin/moderation" || clean.startsWith("/admin/moderation/")) {
     return roleHasAnyCapability(normRole, ["products.read", "banned_keywords.read"]);
   }
   if (clean === "/admin/flash-sale" || clean.startsWith("/admin/flash-sale/")) {
     return roleHasAnyCapability(normRole, ["flash_sales.read", "flash_sales.items.approve"]);
   }
-  if (clean === "/admin/khieu-nai" || clean.startsWith("/admin/khieu-nai/")) {
+  if (clean === "/admin/disputes" || clean.startsWith("/admin/disputes/")) {
     return roleHasCapability(normRole, "returns.read");
   }
-  if (clean === "/admin/doi-soat" || clean.startsWith("/admin/doi-soat/")) {
+  if (clean === "/admin/reconciliation" || clean.startsWith("/admin/reconciliation/")) {
     return roleHasAnyCapability(normRole, [
       "ledger.read",
       "orders.read",
@@ -215,7 +215,7 @@ export function canAccessAdminPath(
       "payouts.read",
     ]);
   }
-  if (clean === "/admin/cau-hinh" || clean.startsWith("/admin/cau-hinh/")) {
+  if (clean === "/admin/settings" || clean.startsWith("/admin/settings/")) {
     return roleHasAnyCapability(normRole, [
       "payment_methods.read",
       "approvals.read",

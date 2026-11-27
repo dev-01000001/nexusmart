@@ -143,7 +143,7 @@ export function OnePageLaunchHero({
   const HeadingTag = isFirstHeading ? "h1" : "h2";
   const buyHref =
     sanitizeSafeHref(ctaHref, "") ||
-    (product ? `/san-pham/${encodeURIComponent(product.slug)}` : "/san-pham");
+    (product ? `/products/${encodeURIComponent(product.slug)}` : "/products");
   const currentStage = stages[activeIdx] ?? stages[0];
 
   return (
@@ -259,7 +259,7 @@ export function OnePageLaunchHero({
         </div>
         <SafeActionLink
           href={buyHref}
-          fallbackHref="/san-pham"
+          fallbackHref="/products"
           label={ctaLabel}
           className={cn(
             buttonVariants({ variant: "default", size: "lg" }),

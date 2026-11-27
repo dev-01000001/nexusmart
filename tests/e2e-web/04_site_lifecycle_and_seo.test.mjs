@@ -72,26 +72,26 @@ describe("04. Seller/Admin site lifecycle on root, theme security, suspend (page
         assert.equal(res.status, 404, `DRAFT site ${testHost}${path} must return 404, got ${res.status}`);
       }
 
-      const previewOwner = await sellerA.client.page("/seller/site/xem-truoc");
-      expectStatus(previewOwner, 200, "GET /seller/site/xem-truoc (owner)");
+      const previewOwner = await sellerA.client.page("/seller/site/preview");
+      expectStatus(previewOwner, 200, "GET /seller/site/preview (owner)");
       const previewRobots = extractMetaContent(previewOwner.text, "robots") ?? "";
       assert.match(previewRobots, /noindex/i, `Owner preview must set noindex meta, got "${previewRobots}"`);
       assert.ok(previewOwner.text.includes(v1Hero), "Owner preview must render draft v1 hero title");
 
       expectStatus(await sellerA.client.page("/seller/site"), 200, "GET /seller/site (owner)");
 
-      // Unauthenticated preview redirects to /dang-nhap.
+      // Unauthenticated preview redirects to /login.
       const anonRoot = new Browser("anon-preview").at(ROOT_HOST);
-      const previewAnon = await anonRoot.page("/seller/site/xem-truoc");
-      expectStatus(previewAnon, [302, 303, 307, 308], "GET /seller/site/xem-truoc (unauthenticated)");
-      assert.ok(previewAnon.location.includes("/dang-nhap"), `Unauth preview must redirect to /dang-nhap, got ${previewAnon.location}`);
+      const previewAnon = await anonRoot.page("/seller/site/preview");
+      expectStatus(previewAnon, [302, 303, 307, 308], "GET /seller/site/preview (unauthenticated)");
+      assert.ok(previewAnon.location.includes("/login"), `Unauth preview must redirect to /login, got ${previewAnon.location}`);
 
       // Cross-seller RBAC: Seller B cannot view or preview Seller A's site (even with ?shop_id=).
       const sellerBSite = expectStatus(await sellerB.get("/api/seller/site"), 200, "Seller B GET /api/seller/site");
       assert.notEqual(sellerBSite.site?.id, createdSiteId, "Seller B must NEVER read Seller A's site");
       assert.equal(JSON.stringify(sellerBSite).includes(v1Hero), false, "Seller B leaked Seller A's draft");
 
-      const sellerBPreview = await sellerB.page(`/seller/site/xem-truoc?shop_id=${encodeURIComponent(sellerA.shopId)}`);
+      const sellerBPreview = await sellerB.page(`/seller/site/preview?shop_id=${encodeURIComponent(sellerA.shopId)}`);
       expectStatus(sellerBPreview, 200, "Seller B preview scoped to own shop");
       assert.equal(sellerBPreview.text.includes(v1Hero), false, "Seller B preview with ?shop_id= leaked Seller A's draft");
 
@@ -396,10 +396,10 @@ describe("04. Seller/Admin site lifecycle on root, theme security, suspend (page
       [SITE_A_SUB, SITE_A_HOST, anonA, SHOP_A_SLUG],
       [SITE_B_SUB, SITE_B_HOST, anonB, SHOP_B_SLUG],
     ]) {
-      const pdp = await client.page(`/san-pham/${slug}`);
-      expectStatus(pdp, 200, `GET ${host}/san-pham/${slug}`);
+      const pdp = await client.page(`/products/${slug}`);
+      expectStatus(pdp, 200, `GET ${host}/products/${slug}`);
       const canonical = extractCanonicalHref(pdp.text);
-      assert.ok(canonical, `${host}/san-pham/${slug} must emit <link rel="canonical">`);
+      assert.ok(canonical, `${host}/products/${slug} must emit <link rel="canonical">`);
       const canonicalUrl = new URL(canonical);
       assert.equal(
         canonicalUrl.hostname.toLowerCase(),
@@ -408,8 +408,8 @@ describe("04. Seller/Admin site lifecycle on root, theme security, suspend (page
       );
       assert.equal(
         canonicalUrl.pathname,
-        `/san-pham/${slug}`,
-        `Site PDP canonical pathname must be /san-pham/${slug}, got ${canonical}`
+        `/products/${slug}`,
+        `Site PDP canonical pathname must be /products/${slug}, got ${canonical}`
       );
     }
 
@@ -424,7 +424,7 @@ describe("04. Seller/Admin site lifecycle on root, theme security, suspend (page
     const sitemapA = await anonA.get("/sitemap.xml", { headers: { accept: "application/xml" } });
     expectStatus(sitemapA, 200, `GET ${SITE_A_HOST}/sitemap.xml`);
     assert.ok(
-      sitemapA.text.includes(`${SITE_A_SUB}.${ROOT}`) && sitemapA.text.includes(`/san-pham/${SHOP_A_SLUG}`),
+      sitemapA.text.includes(`${SITE_A_SUB}.${ROOT}`) && sitemapA.text.includes(`/products/${SHOP_A_SLUG}`),
       `Site A /sitemap.xml must include ${SITE_A_SUB}.${ROOT} and ${SHOP_A_SLUG}`
     );
     assert.equal(sitemapA.text.includes(SHOP_B_SLUG), false, "Site A /sitemap.xml leaked Shop B product slug!");
@@ -439,7 +439,7 @@ describe("04. Seller/Admin site lifecycle on root, theme security, suspend (page
     const sitemapB = await anonB.get("/sitemap.xml", { headers: { accept: "application/xml" } });
     expectStatus(sitemapB, 200, `GET ${SITE_B_HOST}/sitemap.xml`);
     assert.ok(
-      sitemapB.text.includes(`${SITE_B_SUB}.${ROOT}`) && sitemapB.text.includes(`/san-pham/${SHOP_B_SLUG}`),
+      sitemapB.text.includes(`${SITE_B_SUB}.${ROOT}`) && sitemapB.text.includes(`/products/${SHOP_B_SLUG}`),
       `Site B /sitemap.xml must include ${SITE_B_SUB}.${ROOT} and ${SHOP_B_SLUG}`
     );
     assert.equal(sitemapB.text.includes(SHOP_A_SLUG), false, "Site B /sitemap.xml leaked Shop A product slug!");

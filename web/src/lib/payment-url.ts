@@ -1,9 +1,12 @@
+import { ALLOWED_LOCAL_CHECKOUT_PREFIXES, normalizeLegacyRelativeUrl } from "./legacyPaths.ts";
+
 /**
  * Strict pay_url allowlist validator (Wave 3b-2 F8).
  * Allows ONLY:
  *   1. External HTTPS URLs on zalopay.vn or *.zalopay.vn (e.g. sb-openapi.zalopay.vn,
  *      qcgateway.zalopay.vn, sbgateway.zalopay.vn) with no embedded credentials and default port.
- *   2. Same-origin mock checkout pages under /thanh-toan/ (relative path or matching currentOrigin).
+ *   2. Same-origin mock/pending checkout pages under canonical `/checkout/` or legacy checkout
+ *      prefixes (relative path or matching currentOrigin), normalized to canonical English paths.
  * Rejects javascript:, data:, vbscript:, non-HTTPS external origins, spoofed hostnames,
  * protocol-relative URLs, dot-segment escapes, credentials in URL, and control characters.
  */
@@ -11,7 +14,6 @@
 const CONTROL_OR_SPACE_RE = /[\u0000-\u0020\u007f]/;
 const VALID_DNS_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const FALLBACK_ORIGIN = "http://nexusmart.local";
-const ALLOWED_LOCAL_PREFIX = "/thanh-toan/";
 
 export interface SafePayUrlResult {
   safe: boolean;
@@ -28,9 +30,13 @@ export function isAllowedZaloPayHost(rawHost: string | null | undefined): boolea
   return labels.every((label) => VALID_DNS_LABEL_RE.test(label));
 }
 
+function matchesAllowedLocalPrefix(pathname: string): boolean {
+  return ALLOWED_LOCAL_CHECKOUT_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
 function isSafeLocalCheckoutPath(pathname: string): boolean {
   return (
-    pathname.startsWith(ALLOWED_LOCAL_PREFIX) &&
+    matchesAllowedLocalPrefix(pathname) &&
     !pathname.startsWith("//") &&
     !pathname.includes("\\") &&
     !CONTROL_OR_SPACE_RE.test(pathname)
@@ -54,7 +60,7 @@ export function validateSafePayUrl(
     return { safe: false, href: null, isExternal: false, reason: "INVALID_CHARS" };
   }
 
-  // Case 1: Relative same-origin mock path (must start with single "/" and normalize under /thanh-toan/)
+  // Case 1: Relative same-origin mock/pending checkout path
   if (trimmed.startsWith("/")) {
     if (trimmed.startsWith("//")) {
       return { safe: false, href: null, isExternal: false, reason: "PROTOCOL_RELATIVE" };
@@ -67,8 +73,11 @@ export function validateSafePayUrl(
       if (!isSafeLocalCheckoutPath(parsed.pathname)) {
         return { safe: false, href: null, isExternal: false, reason: "DISALLOWED_LOCAL_PATH" };
       }
-      const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-      if (!normalized.startsWith(ALLOWED_LOCAL_PREFIX) || normalized.startsWith("//")) {
+      const normalized = normalizeLegacyRelativeUrl(
+        `${parsed.pathname}${parsed.search}${parsed.hash}`,
+        "site"
+      );
+      if (!matchesAllowedLocalPrefix(normalized) || normalized.startsWith("//")) {
         return { safe: false, href: null, isExternal: false, reason: "DISALLOWED_LOCAL_PATH" };
       }
       return { safe: true, href: normalized, isExternal: false };
@@ -77,7 +86,7 @@ export function validateSafePayUrl(
     }
   }
 
-  // Case 2: Absolute URL — either matching same-origin /thanh-toan/... or external https://(*.zalopay.vn)
+  // Case 2: Absolute URL — either matching same-origin checkout path or external https://(*.zalopay.vn)
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
@@ -99,7 +108,10 @@ export function validateSafePayUrl(
       ) {
         return {
           safe: true,
-          href: `${parsed.pathname}${parsed.search}${parsed.hash}`,
+          href: normalizeLegacyRelativeUrl(
+            `${parsed.pathname}${parsed.search}${parsed.hash}`,
+            "site"
+          ),
           isExternal: false,
         };
       }

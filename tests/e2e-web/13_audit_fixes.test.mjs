@@ -64,8 +64,8 @@ describe("13. Audit fixes (5a–5j) migrated to site host & root host", () => {
     assert.equal(fsPage.text.includes("Deal sốc"), false, "site /flash-sale must not render fake 'Deal sốc'");
     assertNoInternalErrorLeak(fsPage.text, "site /flash-sale");
 
-    const pdp = await anonA.page(`/san-pham/${SEEDED.bachDang.productSlug}`);
-    expectStatus(pdp, 200, `GET ${SITE_A_HOST}/san-pham/${SEEDED.bachDang.productSlug}`);
+    const pdp = await anonA.page(`/products/${SEEDED.bachDang.productSlug}`);
+    expectStatus(pdp, 200, `GET ${SITE_A_HOST}/products/${SEEDED.bachDang.productSlug}`);
     for (const bannedCopy of [
       "Mua 2 giảm",
       "Quà 499k",
@@ -256,8 +256,8 @@ describe("13. Audit fixes (5a–5j) migrated to site host & root host", () => {
       );
 
       // 5h: Waiting page SSR must not advise retrying an expired VietQR transfer.
-      const waitPage = await buyerA.page(`/thanh-toan/cho/${encodeURIComponent(paymentId)}`);
-      expectStatus(waitPage, 200, `GET ${SITE_A_HOST}/thanh-toan/cho/${paymentId}`);
+      const waitPage = await buyerA.page(`/checkout/pending/${encodeURIComponent(paymentId)}`);
+      expectStatus(waitPage, 200, `GET ${SITE_A_HOST}/checkout/pending/${paymentId}`);
       assert.equal(
         waitPage.text.includes("chuyển khoản lại"),
         false,
@@ -286,7 +286,7 @@ describe("13. Audit fixes (5a–5j) migrated to site host & root host", () => {
     }
   });
 
-  it("5f: Seller can edit PENDING product without breaking status or SSR /seller/san-pham", async () => {
+  it("5f: Seller can edit PENDING product without breaking status or SSR /seller/products", async () => {
     let productId = null;
     try {
       const cats = expectStatus(await sellerRoot.get("/api/seller/categories"), 200, "GET /api/seller/categories");
@@ -335,9 +335,9 @@ describe("13. Audit fixes (5a–5j) migrated to site host & root host", () => {
       assert.equal(updProd.name, updatedName);
       assert.equal(normalizeStatus(updProd.status), "PENDING");
 
-      const sellerProductsPage = await sellerRoot.page("/seller/san-pham");
-      expectStatus(sellerProductsPage, 200, "GET /seller/san-pham");
-      assertNoInternalErrorLeak(sellerProductsPage.text, "GET /seller/san-pham");
+      const sellerProductsPage = await sellerRoot.page("/seller/products");
+      expectStatus(sellerProductsPage, 200, "GET /seller/products");
+      assertNoInternalErrorLeak(sellerProductsPage.text, "GET /seller/products");
     } finally {
       await deleteProductBestEffort(sellerRoot, productId);
     }

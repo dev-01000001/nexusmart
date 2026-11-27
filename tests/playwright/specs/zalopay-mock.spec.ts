@@ -16,14 +16,14 @@ test.describe("Storefront ZaloPay Mock & Method Switching Flow", () => {
     await test.step("1. Register buyer and add an in-stock storefront product to cart", async () => {
       await registerBuyerViaUi(page, buyer);
 
-      await page.goto("/san-pham");
+      await page.goto("/products");
       const firstCard = page
-        .locator('article:has(a[href^="/san-pham/"])')
+        .locator('article:has(a[href^="/products/"])')
         .filter({ hasNotText: "Tạm hết hàng" })
         .first();
       await expect(firstCard).toBeVisible();
-      await firstCard.locator('a[href^="/san-pham/"]').last().click();
-      await expect(page).toHaveURL(/\/san-pham\/.+/);
+      await firstCard.locator('a[href^="/products/"]').last().click();
+      await expect(page).toHaveURL(/\/products\/.+/);
       const addBtn = page.getByRole("button", { name: /Thêm vào giỏ/i });
       await expect(addBtn).toBeVisible();
 
@@ -40,8 +40,8 @@ test.describe("Storefront ZaloPay Mock & Method Switching Flow", () => {
       await expect(page.getByRole("link", { name: "Xem giỏ hàng" })).toBeVisible();
     });
 
-    await test.step("2. Checkout on /thanh-toan with Ví điện tử ZaloPay", async () => {
-      await page.goto("/thanh-toan");
+    await test.step("2. Checkout on /checkout with Ví điện tử ZaloPay", async () => {
+      await page.goto("/checkout");
       await expect(page.locator("h1")).toContainText(/Thanh toán/i);
 
       await fillAndSaveCheckoutAddress(page, buyer);
@@ -56,20 +56,20 @@ test.describe("Storefront ZaloPay Mock & Method Switching Flow", () => {
       await expect(placeOrderBtn).toBeEnabled();
       await placeOrderBtn.click();
 
-      await expect(page).toHaveURL(/\/thanh-toan\/cho\/[^/?#]+(?:\?.*)?$/, { timeout: 30_000 });
+      await expect(page).toHaveURL(/\/checkout\/pending\/[^/?#]+(?:\?.*)?$/, { timeout: 30_000 });
       waitUrl = page.url();
     });
 
-    await test.step("3. Verify ZaloPay waiting page and neutral /thanh-toan/mock-zalopay simulation notice", async () => {
+    await test.step("3. Verify ZaloPay waiting page and neutral /checkout/mock-zalopay simulation notice", async () => {
       await expect(page.locator("h1")).toContainText("Thanh toán ZaloPay");
       await assertNoHorizontalOverflow(page, "thanh-toan/cho ZaloPay");
 
       const zpLink = page.getByRole("link", { name: /Thanh toán qua ZaloPay/i });
       await expect(zpLink).toBeVisible();
       const href = (await zpLink.getAttribute("href")) ?? "";
-      expect(href).toMatch(/^\/thanh-toan\/mock-zalopay|^https:\/\/([a-z0-9-]+\.)?zalopay\.vn/i);
+      expect(href).toMatch(/^\/checkout\/mock-zalopay|^https:\/\/([a-z0-9-]+\.)?zalopay\.vn/i);
 
-      if (href.startsWith("/thanh-toan/mock-zalopay")) {
+      if (href.startsWith("/checkout/mock-zalopay")) {
         await page.goto(href);
         await expect(
           page.getByText("Trang mô phỏng, không phải trang ZaloPay thật.")

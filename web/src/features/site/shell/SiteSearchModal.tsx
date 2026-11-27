@@ -52,13 +52,7 @@ export function SiteSearchModal({
             onNavigate={close}
           />
         ) : (
-          <form
-            action="/tim-kiem"
-            method="get"
-            role="search"
-            className="flex gap-2"
-            onSubmit={close}
-          >
+          <form action="/search" method="get" role="search" className="flex gap-2" onSubmit={close}>
             <label htmlFor="site-overlay-search" className="sr-only">
               Tìm sản phẩm trong {brandName}
             </label>
@@ -79,7 +73,7 @@ export function SiteSearchModal({
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-3 text-sm">
           <Link
-            href="/san-pham"
+            href="/products"
             onClick={close}
             className="py-1 font-medium text-muted-foreground transition-colors hover:text-brand"
           >
@@ -93,7 +87,7 @@ export function SiteSearchModal({
             Flash sale
           </Link>
           <Link
-            href="/voucher"
+            href="/vouchers"
             onClick={close}
             className="py-1 font-medium text-muted-foreground transition-colors hover:text-brand"
           >

@@ -171,7 +171,7 @@ export function SiteInfoView({
                 {previewMode ? (
                   <span className={SITE_PRIMARY_BTN_CLS}>Xem sản phẩm</span>
                 ) : (
-                  <Link href="/san-pham" className={SITE_PRIMARY_BTN_CLS}>
+                  <Link href="/products" className={SITE_PRIMARY_BTN_CLS}>
                     Xem sản phẩm
                   </Link>
                 )}
@@ -281,10 +281,10 @@ export function SiteInfoView({
                   <span className={SITE_PRIMARY_BTN_CLS}>Xem sản phẩm</span>
                 ) : (
                   <>
-                    <Link href="/san-pham" className={SITE_PRIMARY_BTN_CLS}>
+                    <Link href="/products" className={SITE_PRIMARY_BTN_CLS}>
                       Xem sản phẩm
                     </Link>
-                    <Link href="/chinh-sach" className={SITE_SECONDARY_BTN_CLS}>
+                    <Link href="/policies" className={SITE_SECONDARY_BTN_CLS}>
                       Chính sách
                     </Link>
                   </>
@@ -451,7 +451,7 @@ export function SiteInfoView({
               {previewMode ? (
                 <span className={SITE_SECTION_LINK_CLS}>Xem tất cả</span>
               ) : (
-                <Link href="/san-pham" className={SITE_SECTION_LINK_CLS}>
+                <Link href="/products" className={SITE_SECTION_LINK_CLS}>
                   Xem tất cả
                 </Link>
               )}

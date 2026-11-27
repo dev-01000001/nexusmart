@@ -92,7 +92,7 @@ export function CartConfirmSheet({
             asChild
             onClick={() => onOpenChange(false)}
           >
-            <Link href="/gio-hang">Xem giỏ hàng</Link>
+            <Link href="/cart">Xem giỏ hàng</Link>
           </Button>
           <Button
             variant="outline"
@@ -100,7 +100,7 @@ export function CartConfirmSheet({
             asChild
             onClick={() => onOpenChange(false)}
           >
-            <Link href="/thanh-toan">Thanh toán</Link>
+            <Link href="/checkout">Thanh toán</Link>
           </Button>
           <Button
             type="button"

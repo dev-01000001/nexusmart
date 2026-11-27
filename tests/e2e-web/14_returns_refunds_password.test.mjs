@@ -133,9 +133,9 @@ describe("14. Returns 10-state + refund settlement, password reset security, car
       const returnId = retCreate.return_request_id || retCreate.returnRequestId;
       assert.ok(returnId, "return_request_id required");
 
-      // Buyer SSR /don-hang/[id] renders return section + external evidence hostname + nofollow.
-      const orderPage = await buyerA.page(`/don-hang/${encodeURIComponent(orderId)}`);
-      expectStatus(orderPage, 200, `SSR /don-hang/${orderId}`);
+      // Buyer SSR /orders/[id] renders return section + external evidence hostname + nofollow.
+      const orderPage = await buyerA.page(`/orders/${encodeURIComponent(orderId)}`);
+      expectStatus(orderPage, 200, `SSR /orders/${orderId}`);
       const cleanHtml = orderPage.text.replace(/<!--[\s\S]*?-->/g, "");
       assert.ok(cleanHtml.includes("Yêu cầu đổi trả"), "SSR order detail must render return section");
       assert.ok(
@@ -261,23 +261,23 @@ describe("14. Returns 10-state + refund settlement, password reset security, car
       await buyerA.post("/api/auth/logout", {});
 
       for (const client of [buyerA, anonRoot]) {
-        expectStatus(await client.page("/quen-mat-khau"), 200, `GET ${client.host}/quen-mat-khau`);
-        const resetPage = await client.page("/dat-lai-mat-khau?token=dummy-header-check");
-        expectStatus(resetPage, 200, `GET ${client.host}/dat-lai-mat-khau`);
+        expectStatus(await client.page("/forgot-password"), 200, `GET ${client.host}/forgot-password`);
+        const resetPage = await client.page("/reset-password?token=dummy-header-check");
+        expectStatus(resetPage, 200, `GET ${client.host}/reset-password`);
         assert.equal(
           String(resetPage.headers["referrer-policy"] || "").toLowerCase(),
           "no-referrer",
-          `${client.host}/dat-lai-mat-khau must set Referrer-Policy: no-referrer`
+          `${client.host}/reset-password must set Referrer-Policy: no-referrer`
         );
         assert.equal(
           String(resetPage.headers["x-frame-options"] || "").toUpperCase(),
           "DENY",
-          `${client.host}/dat-lai-mat-khau must set X-Frame-Options: DENY`
+          `${client.host}/reset-password must set X-Frame-Options: DENY`
         );
         assert.equal(
           String(resetPage.headers["x-content-type-options"] || "").toLowerCase(),
           "nosniff",
-          `${client.host}/dat-lai-mat-khau must set X-Content-Type-Options: nosniff`
+          `${client.host}/reset-password must set X-Content-Type-Options: nosniff`
         );
       }
 
@@ -311,14 +311,14 @@ describe("14. Returns 10-state + refund settlement, password reset security, car
 
   it("6c & 6e: Seller/Admin carrier & reconciliation smoke + 2 MiB body limit (Content-Length & chunked) -> 413 nosniff", async () => {
     expectStatus(await sellerRoot.get("/api/seller/shipping-settings"), 200, "GET /api/seller/shipping-settings");
-    expectStatus(await sellerRoot.page("/seller/don-hang"), 200, "GET /seller/don-hang");
-    expectStatus(await sellerRoot.page("/seller/tra-hang"), 200, "GET /seller/tra-hang");
-    expectStatus(await sellerRoot.page("/seller/ho-so"), 200, "GET /seller/ho-so");
+    expectStatus(await sellerRoot.page("/seller/orders"), 200, "GET /seller/orders");
+    expectStatus(await sellerRoot.page("/seller/returns"), 200, "GET /seller/returns");
+    expectStatus(await sellerRoot.page("/seller/profile"), 200, "GET /seller/profile");
     expectStatus(await adminRoot.get("/api/admin/carriers"), 200, "GET /api/admin/carriers");
     expectStatus(await adminRoot.get("/api/admin/reconciliation/queue"), 200, "GET /api/admin/reconciliation/queue");
     expectStatus(await adminRoot.get("/api/admin/returns"), 200, "GET /api/admin/returns");
-    expectStatus(await adminRoot.page("/admin/doi-soat"), 200, "GET /admin/doi-soat");
-    expectStatus(await adminRoot.page("/admin/khieu-nai"), 200, "GET /admin/khieu-nai");
+    expectStatus(await adminRoot.page("/admin/reconciliation"), 200, "GET /admin/reconciliation");
+    expectStatus(await adminRoot.page("/admin/disputes"), 200, "GET /admin/disputes");
 
     // 6e: >2 MiB body on site BFF returns 413 + X-Content-Type-Options: nosniff for BOTH Content-Length and chunked.
     const buyerA = new Browser("ret14-bigbody").at(SITE_A_HOST);

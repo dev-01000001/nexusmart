@@ -1,10 +1,10 @@
 # Admin portal — đủ 9 trang /admin/** (chạy với --login admin trên host gốc)
 /admin
-/admin/gian-hang
-/admin/kiem-duyet
+/admin/shops
+/admin/moderation
 /admin/sites
 /admin/flash-sale
-/admin/doi-soat
-/admin/khieu-nai
-/admin/cau-hinh
+/admin/reconciliation
+/admin/disputes
+/admin/settings
 /admin/audit-log

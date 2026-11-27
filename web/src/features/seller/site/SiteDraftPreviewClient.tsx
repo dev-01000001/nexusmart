@@ -66,7 +66,7 @@ export function SiteDraftPreviewClient({
         <PreviewToolbar
           activePage={activeView}
           getPageHref={(page) =>
-            page === "home" ? "/seller/site/xem-truoc" : `/seller/site/xem-truoc?view=${page}`
+            page === "home" ? "/seller/site/preview" : `/seller/site/preview?view=${page}`
           }
           pageNavAriaLabel="Chuyển trang xem trước bản nháp"
           device={device}

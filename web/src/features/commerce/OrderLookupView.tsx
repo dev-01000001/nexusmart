@@ -240,7 +240,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             description="Nhập mã đơn hàng trong email xác nhận kèm số điện thoại người nhận để xem tiến trình giao hàng."
             action={
               <Button asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href="/tra-cuu-don-hang">Mở tra cứu đơn</Link>
+                <Link href="/track-order">Mở tra cứu đơn</Link>
               </Button>
             }
             className="border border-border shadow-none"
@@ -392,7 +392,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             description="Để bảo vệ quyền riêng tư, trang tra cứu công khai chỉ hiển thị thông tin người nhận đã che và khu vực giao hàng (Phường/Xã, Tỉnh/Thành phố)."
             action={
               <Button variant="outline" asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href="/don-hang">Mở đơn hàng của tôi</Link>
+                <Link href="/orders">Mở đơn hàng của tôi</Link>
               </Button>
             }
             className="border border-border shadow-none"
@@ -408,7 +408,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             description={lookupState.message}
             action={
               <Button variant="outline" asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href="/don-hang">Đăng nhập xem đơn của tôi</Link>
+                <Link href="/orders">Đăng nhập xem đơn của tôi</Link>
               </Button>
             }
             className="border border-border shadow-none"
@@ -419,7 +419,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
           <ErrorState
             title="Tạm giới hạn lượt tra cứu"
             description={lookupState.message}
-            retryHref="/don-hang"
+            retryHref="/orders"
             className="border border-border shadow-none"
           />
         )}
@@ -579,10 +579,10 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button asChild className="min-h-10 shadow-none sm:min-h-9">
-                    <Link href="/don-hang">Quản lý đơn hàng của tôi</Link>
+                    <Link href="/orders">Quản lý đơn hàng của tôi</Link>
                   </Button>
                   <Button variant="secondary" asChild className="min-h-10 sm:min-h-9">
-                    <Link href="/chinh-sach">Chính sách cửa hàng</Link>
+                    <Link href="/policies">Chính sách cửa hàng</Link>
                   </Button>
                 </div>
               </div>

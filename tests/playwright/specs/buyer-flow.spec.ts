@@ -20,8 +20,8 @@ test.describe("Storefront Buyer E2E Journey", () => {
       await assertNoHorizontalOverflow(page, "tai-khoan");
     });
 
-    await test.step("2. Search seeded storefront products on /tim-kiem and open a PDP", async () => {
-      await page.goto("/tim-kiem");
+    await test.step("2. Search seeded storefront products on /search and open a PDP", async () => {
+      await page.goto("/search");
       await assertNoHorizontalOverflow(page, "tim-kiem");
 
       const searchForm = page.getByRole("main").getByRole("search");
@@ -32,7 +32,7 @@ test.describe("Storefront Buyer E2E Journey", () => {
 
       await expect(page.locator("h1")).toContainText(/cotton/i);
 
-      const productCards = page.locator('article:has(a[href^="/san-pham/"])');
+      const productCards = page.locator('article:has(a[href^="/products/"])');
       await expect(productCards.first()).toBeVisible();
 
       const inStockCards = productCards.filter({ hasNotText: "Tạm hết hàng" });
@@ -48,17 +48,17 @@ test.describe("Storefront Buyer E2E Journey", () => {
         chosenCard = inStockCards.first();
       }
 
-      const productTitleLink = chosenCard.locator('a[href^="/san-pham/"]').last();
+      const productTitleLink = chosenCard.locator('a[href^="/products/"]').last();
       selectedProductName = (await productTitleLink.innerText()).trim();
       expect(selectedProductName.length).toBeGreaterThan(0);
 
       await productTitleLink.click();
-      await expect(page).toHaveURL(/\/san-pham\/.+/);
+      await expect(page).toHaveURL(/\/products\/.+/);
       await expect(page.locator("h1")).toContainText(selectedProductName);
       await assertNoHorizontalOverflow(page, "san-pham PDP");
     });
 
-    await test.step("3. Select an in-stock SKU, add to cart, and verify /gio-hang", async () => {
+    await test.step("3. Select an in-stock SKU, add to cart, and verify /cart", async () => {
       const sizeLabel = page.locator("span", { hasText: /^Kích cỡ:/ }).first();
       if (await sizeLabel.isVisible().catch(() => false)) {
         const enabledSizeBtn = sizeLabel.locator("..").locator("button:not([disabled])").first();
@@ -77,12 +77,12 @@ test.describe("Storefront Buyer E2E Journey", () => {
       await expect(openCartLink).toBeVisible();
       await openCartLink.click();
 
-      await expect(page).toHaveURL(/\/gio-hang\/?$/);
+      await expect(page).toHaveURL(/\/cart\/?$/);
       await expect(page.locator("h1")).toContainText(/Giỏ hàng/i);
       await assertNoHorizontalOverflow(page, "gio-hang");
 
       const cartItemLink = page
-        .locator('article ul li a[href^="/san-pham/"]')
+        .locator('article ul li a[href^="/products/"]')
         .filter({ hasText: selectedProductName })
         .last();
       await expect(cartItemLink).toBeVisible();
@@ -94,14 +94,14 @@ test.describe("Storefront Buyer E2E Journey", () => {
       await expect(summaryAside).toContainText(/₫/);
     });
 
-    await test.step("4. Proceed to /thanh-toan, add shipping address, select COD, and submit order", async () => {
+    await test.step("4. Proceed to /checkout, add shipping address, select COD, and submit order", async () => {
       const checkoutLink = page.locator(
-        'aside[aria-label="Tóm tắt đơn hàng và mã ưu đãi"] a[href="/thanh-toan"]'
+        'aside[aria-label="Tóm tắt đơn hàng và mã ưu đãi"] a[href="/checkout"]'
       );
       await expect(checkoutLink).toBeVisible();
       await checkoutLink.click();
 
-      await expect(page).toHaveURL(/\/thanh-toan\/?$/);
+      await expect(page).toHaveURL(/\/checkout\/?$/);
       await expect(page.locator("h1")).toContainText(/Thanh toán/i);
       await assertNoHorizontalOverflow(page, "thanh-toan");
 
@@ -142,7 +142,7 @@ test.describe("Storefront Buyer E2E Journey", () => {
       const checkoutAlert = reviewAside.locator('[role="alert"]').first();
       const navOutcome = await Promise.race([
         page
-          .waitForURL(/\/don-hang(?:\/[^/?#]+)?$/, { timeout: 30_000, waitUntil: "commit" })
+          .waitForURL(/\/orders(?:\/[^/?#]+)?$/, { timeout: 30_000, waitUntil: "commit" })
           .then(() => ({ kind: "navigated" as const }))
           .catch((error: unknown) => ({ kind: "nav_error" as const, error })),
         checkoutAlert
@@ -162,18 +162,18 @@ test.describe("Storefront Buyer E2E Journey", () => {
       }
     });
 
-    await test.step("5. Verify newly created COD order on /don-hang/<id> and /don-hang", async () => {
+    await test.step("5. Verify newly created COD order on /orders/<id> and /orders", async () => {
       const currentPath = new URL(page.url()).pathname;
-      const detailMatch = currentPath.match(/^\/don-hang\/([^/]+)$/);
+      const detailMatch = currentPath.match(/^\/orders\/([^/]+)$/);
 
       if (detailMatch) {
         createdOrderId = decodeURIComponent(detailMatch[1]);
       } else {
-        const firstOrderCard = page.locator('article:has(a[href^="/don-hang/"])').first();
+        const firstOrderCard = page.locator('article:has(a[href^="/orders/"])').first();
         await expect(firstOrderCard).toBeVisible();
         await firstOrderCard.getByRole("link", { name: "Xem chi tiết" }).click();
-        await expect(page).toHaveURL(/\/don-hang\/[^/?#]+$/);
-        createdOrderId = decodeURIComponent(new URL(page.url()).pathname.replace(/^\/don-hang\//, ""));
+        await expect(page).toHaveURL(/\/orders\/[^/?#]+$/);
+        createdOrderId = decodeURIComponent(new URL(page.url()).pathname.replace(/^\/orders\//, ""));
       }
 
       const detailHeading = page.locator("h1");
@@ -191,11 +191,11 @@ test.describe("Storefront Buyer E2E Journey", () => {
       await expect(page.getByRole("complementary").getByText(buyer.streetAddress)).toBeVisible();
       await expect(page.getByRole("complementary").getByText("Tổng thanh toán")).toBeVisible();
 
-      await page.locator('nav[aria-label="Đường dẫn đơn hàng"] a[href="/don-hang"]').click();
-      await expect(page).toHaveURL(/\/don-hang\/?$/);
+      await page.locator('nav[aria-label="Đường dẫn đơn hàng"] a[href="/orders"]').click();
+      await expect(page).toHaveURL(/\/orders\/?$/);
       await expect(page.locator("h1")).toContainText(/Đơn hàng tại/i);
 
-      const orderLinkSelector = `a[href="/don-hang/${createdOrderId}"]`;
+      const orderLinkSelector = `a[href="/orders/${createdOrderId}"]`;
       const orderCard = page.locator("article").filter({ has: page.locator(orderLinkSelector) }).first();
       await expect(orderCard).toBeVisible();
       await expect(orderCard).toContainText(createdOrderCode);

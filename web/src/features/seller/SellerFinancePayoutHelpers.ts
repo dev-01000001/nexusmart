@@ -1,4 +1,4 @@
-// Pure validation and view helpers for Seller Payouts (/seller/tai-chinh).
+// Pure validation and view helpers for Seller Payouts (/seller/finance).
 // Zero I/O, zero DOM — safe for client components, route handlers, and Node unit tests.
 
 export type SellerPayoutStatusTone = "attention" | "success" | "critical" | "neutral";

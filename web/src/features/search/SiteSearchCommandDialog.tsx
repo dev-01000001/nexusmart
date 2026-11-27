@@ -147,7 +147,7 @@ export function SiteSearchCommandDialog({
           <CommandItem
             value="tat-ca-san-pham"
             keywords={["san pham", "sản phẩm", "danh muc", trimmed]}
-            onSelect={() => onQuickLink("/san-pham")}
+            onSelect={() => onQuickLink("/products")}
           >
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span>Tất cả sản phẩm</span>
@@ -163,7 +163,7 @@ export function SiteSearchCommandDialog({
           <CommandItem
             value="ma-giam-gia"
             keywords={["voucher", "ma giam gia", "mã giảm giá", trimmed]}
-            onSelect={() => onQuickLink("/voucher")}
+            onSelect={() => onQuickLink("/vouchers")}
           >
             <Tag className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span>Mã giảm giá</span>

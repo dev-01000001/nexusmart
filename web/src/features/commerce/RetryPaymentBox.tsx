@@ -62,7 +62,7 @@ export interface RetryPaymentBoxProps {
   onSwitchedToCod?: (orders: GatewayOrder[]) => void;
   /** Optional close callback when displayed inline. */
   onCancel?: () => void;
-  /** Hide shortcut link to `/thanh-toan/cho/[paymentId]` when already on the waiting page. */
+  /** Hide shortcut link to `/checkout/pending/[paymentId]` when already on the waiting page. */
   hideWaitingPageLink?: boolean;
 }
 
@@ -483,10 +483,10 @@ export function RetryPaymentBox({
         } else {
           const nextHref =
             orders.length === 1
-              ? `/don-hang/${encodeURIComponent(orders[0].id)}`
+              ? `/orders/${encodeURIComponent(orders[0].id)}`
               : order?.id
-                ? `/don-hang/${encodeURIComponent(order.id)}`
-                : "/don-hang";
+                ? `/orders/${encodeURIComponent(order.id)}`
+                : "/orders";
           router.replace(nextHref);
         }
         return;
@@ -566,7 +566,7 @@ export function RetryPaymentBox({
         title="Không thể tải thông tin thanh toán"
         description={loadError ?? "Giao dịch không tồn tại hoặc không thuộc tài khoản của bạn."}
         onRetry={activePaymentId ? () => void fetchPayment(activePaymentId, false) : undefined}
-        retryHref={activePaymentId ? undefined : "/don-hang"}
+        retryHref={activePaymentId ? undefined : "/orders"}
         className="border border-border shadow-none"
       />
     );
@@ -591,7 +591,7 @@ export function RetryPaymentBox({
           ? [order.id]
           : [];
   const primaryOrderHref =
-    orderIds.length === 1 ? `/don-hang/${encodeURIComponent(orderIds[0])}` : "/don-hang";
+    orderIds.length === 1 ? `/orders/${encodeURIComponent(orderIds[0])}` : "/orders";
   const canRetry = canRetryPayment(normalizedStatus, countdownExpired);
   const isExpiredState = normalizedStatus === "EXPIRED" || countdownExpired;
   const currentOrigin = typeof window !== "undefined" ? window.location.origin : undefined;
@@ -614,8 +614,8 @@ export function RetryPaymentBox({
 
   const waitingHref =
     orderIds.length === 1
-      ? `/thanh-toan/cho/${encodeURIComponent(activePaymentId)}?order=${encodeURIComponent(orderIds[0])}`
-      : `/thanh-toan/cho/${encodeURIComponent(activePaymentId)}`;
+      ? `/checkout/pending/${encodeURIComponent(activePaymentId)}?order=${encodeURIComponent(orderIds[0])}`
+      : `/checkout/pending/${encodeURIComponent(activePaymentId)}`;
 
   return (
     <div
@@ -755,7 +755,7 @@ export function RetryPaymentBox({
             {retryFeedback.code === "COD_PHONE_NOT_VERIFIED" && (
               <div className="pt-2">
                 <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
-                  <Link href="/tai-khoan#xac-minh-sdt">Xác minh SĐT ngay</Link>
+                  <Link href="/account#verify-phone">Xác minh SĐT ngay</Link>
                 </Button>
               </div>
             )}
@@ -774,7 +774,7 @@ export function RetryPaymentBox({
               </Link>
             </Button>
             <Button asChild variant="outline" className="min-h-10 shadow-none">
-              <Link href="/san-pham">Tiếp tục mua sắm</Link>
+              <Link href="/products">Tiếp tục mua sắm</Link>
             </Button>
           </>
         ) : (
@@ -859,12 +859,12 @@ export function RetryPaymentBox({
             )}
             {isExpiredState && (
               <Button asChild className="min-h-10 shadow-none">
-                <Link href="/gio-hang">Đặt lại từ giỏ hàng</Link>
+                <Link href="/cart">Đặt lại từ giỏ hàng</Link>
               </Button>
             )}
             {(isExpiredState || normalizedStatus === "CANCELLED") && (
               <Button asChild variant="outline" className="min-h-10 shadow-none">
-                <Link href="/don-hang">Xem danh sách đơn hàng</Link>
+                <Link href="/orders">Xem danh sách đơn hàng</Link>
               </Button>
             )}
             {onCancel && (

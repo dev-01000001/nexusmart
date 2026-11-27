@@ -8,7 +8,7 @@ import {
   PRODUCT_MODERATION_STATUSES,
   createEmptyProductTabCounts,
   type ProductTabCounts,
-} from "@/app/(admin)/admin/kiem-duyet/moderationHelpers";
+} from "@/app/(admin)/admin/moderation/moderationHelpers";
 
 interface GwAdminProductsPage {
   items: GwAdminProductExtended[];

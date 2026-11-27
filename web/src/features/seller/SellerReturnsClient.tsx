@@ -319,7 +319,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
         title="Trả hàng & hoàn tiền"
         secondaryActions={
           <Button variant="secondary" size="sm" asChild>
-            <Link href="/seller/don-hang">
+            <Link href="/seller/orders">
               <span>Đơn hàng</span>
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </Link>
@@ -367,7 +367,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
           description="Khi người mua gửi yêu cầu trả hàng, hồ sơ sẽ hiển thị tại đây."
           action={
             <Button size="sm" asChild>
-              <Link href="/seller/don-hang">Xem đơn hàng</Link>
+              <Link href="/seller/orders">Xem đơn hàng</Link>
             </Button>
           }
         />
@@ -876,7 +876,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
               <SheetFooter className="flex-row items-center justify-between gap-2 border-t border-border bg-card px-5 py-3.5">
                 <Button variant="outline" size="sm" asChild>
                   <Link
-                    href={`/seller/don-hang/${encodeURIComponent(activeReturn.order_id)}`}
+                    href={`/seller/orders/${encodeURIComponent(activeReturn.order_id)}`}
                     onClick={closeDrawer}
                   >
                     <span>Mở chi tiết đơn</span>

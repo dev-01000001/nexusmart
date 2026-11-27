@@ -56,25 +56,25 @@ describe("02. Site A full buyer commerce & auth lifecycle (OTP, COD + SHOP vouch
     const anonA = new Browser("site-a-anon").at(SITE_A_HOST);
     for (const path of [
       "/",
-      "/san-pham",
-      `/san-pham/${SEEDED.bachDang.productSlug}`,
-      "/chinh-sach",
-      "/gioi-thieu",
-      "/tim-kiem",
+      "/products",
+      `/products/${SEEDED.bachDang.productSlug}`,
+      "/policies",
+      "/about",
+      "/search",
       "/flash-sale",
-      "/voucher",
-      "/dang-nhap",
-      "/dang-ky",
+      "/vouchers",
+      "/login",
+      "/register",
     ]) {
       const res = await anonA.page(path);
       expectStatus(res, 200, `anon GET ${SITE_A_HOST}${path}`);
     }
 
-    for (const path of ["/tai-khoan", "/don-hang"]) {
+    for (const path of ["/account", "/orders"]) {
       const res = await anonA.page(path);
       expectStatus(res, [302, 303, 307, 308], `anon GET ${SITE_A_HOST}${path}`);
       const loc = new URL(res.location, `http://${SITE_A_HOST}`);
-      assert.equal(loc.pathname, "/dang-nhap", `unauth ${path} must redirect to /dang-nhap, got ${res.location}`);
+      assert.equal(loc.pathname, "/login", `unauth ${path} must redirect to /login, got ${res.location}`);
       assert.ok(loc.searchParams.get("next"), `unauth ${path} redirect must carry next=`);
       assert.equal(
         bare(loc.host),
@@ -97,7 +97,7 @@ describe("02. Site A full buyer commerce & auth lifecycle (OTP, COD + SHOP vouch
     ]);
 
     // Authenticated buyer pages render 200 inside site A's own shell.
-    for (const path of ["/tai-khoan", "/don-hang", "/gio-hang", "/thanh-toan"]) {
+    for (const path of ["/account", "/orders", "/cart", "/checkout"]) {
       const res = await clientA.page(path);
       expectStatus(res, 200, `buyer GET ${SITE_A_HOST}${path}`);
       assert.ok(res.text.includes(SEEDED.bachDang.shopName), `${SITE_A_HOST}${path} must render Shop A brand`);
@@ -270,9 +270,9 @@ describe("02. Site A full buyer commerce & auth lifecycle (OTP, COD + SHOP vouch
 
     // Waiting page renders 200 on site A.
     expectStatus(
-      await clientA.page(`/thanh-toan/cho/${encodeURIComponent(vq.payment_id)}`),
+      await clientA.page(`/checkout/pending/${encodeURIComponent(vq.payment_id)}`),
       200,
-      `GET ${SITE_A_HOST}/thanh-toan/cho/${vq.payment_id}`
+      `GET ${SITE_A_HOST}/checkout/pending/${vq.payment_id}`
     );
 
     // External bank settles VietQR via HMAC-signed webhook.

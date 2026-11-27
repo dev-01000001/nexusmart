@@ -766,13 +766,13 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
 
           <div className="flex flex-col gap-1.5">
             <Button variant="outline" size="xs" className="justify-between bg-card" asChild>
-              <Link href="/seller/don-hang">
+              <Link href="/seller/orders">
                 <span>Đơn hàng gian hàng</span>
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </Link>
             </Button>
             <Button variant="outline" size="xs" className="justify-between bg-card" asChild>
-              <Link href="/seller/ho-so?tab=autoreply">
+              <Link href="/seller/profile?tab=autoreply">
                 <span>Trả lời tự động</span>
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </Link>
@@ -821,7 +821,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               {referencedEntities.orders.map((ord) => (
                 <Link
                   key={`ctx-ord-${ord.id}`}
-                  href={`/seller/don-hang/${encodeURIComponent(ord.id)}`}
+                  href={`/seller/orders/${encodeURIComponent(ord.id)}`}
                   className="flex items-center gap-2.5 rounded-lg border border-border bg-card p-2.5 transition-colors hover:border-brand/50"
                 >
                   <ShoppingBag className="size-4 shrink-0 text-brand" aria-hidden="true" />
@@ -834,7 +834,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               {referencedEntities.products.map((prod) => (
                 <Link
                   key={`ctx-prod-${prod.id}`}
-                  href={`/seller/san-pham/${encodeURIComponent(prod.id)}`}
+                  href={`/seller/products/${encodeURIComponent(prod.id)}`}
                   className="flex items-center gap-2.5 rounded-lg border border-border bg-card p-2.5 transition-colors hover:border-brand/50"
                 >
                   {prod.image ? (
@@ -931,7 +931,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           description="Khi người mua nhắn hỏi về sản phẩm, phân loại hoặc đơn hàng, hội thoại sẽ hiển thị tại đây."
           action={
             <Button size="sm" asChild>
-              <Link href="/seller/don-hang">Xem đơn hàng</Link>
+              <Link href="/seller/orders">Xem đơn hàng</Link>
             </Button>
           }
         />
@@ -1185,7 +1185,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                 const card = parseProductRefCard(msg);
                                 return (
                                   <Link
-                                    href={`/seller/san-pham/${encodeURIComponent(msg.ref_id)}`}
+                                    href={`/seller/products/${encodeURIComponent(msg.ref_id)}`}
                                     className="flex min-w-[190px] items-center gap-2.5"
                                   >
                                     {card.image ? (
@@ -1214,7 +1214,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                 const card = parseOrderRefCard(msg);
                                 return (
                                   <Link
-                                    href={`/seller/don-hang/${encodeURIComponent(msg.ref_id)}`}
+                                    href={`/seller/orders/${encodeURIComponent(msg.ref_id)}`}
                                     className="flex min-w-[190px] items-center gap-2.5"
                                   >
                                     <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-foreground/15">

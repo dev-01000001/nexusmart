@@ -30,7 +30,7 @@ export interface SessionContextValue {
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
-const PROTECTED_PREFIXES = ["/tai-khoan", "/don-hang", "/thanh-toan/cho", "/seller", "/admin"];
+const PROTECTED_PREFIXES = ["/account", "/orders", "/checkout/pending", "/seller", "/admin"];
 
 function normalizeRoutePathname(pathname: string | null): string {
   if (!pathname) return "/";
@@ -78,7 +78,7 @@ export function SessionProvider({
       const cleanPath = normalizeRoutePathname(pathname);
       if (isProtectedRoute(cleanPath)) {
         const nextPath = safeInternalPath(`${cleanPath}${window.location.search}`, "/");
-        window.location.assign(`/dang-nhap?expired=1&next=${encodeURIComponent(nextPath)}`);
+        window.location.assign(`/login?expired=1&next=${encodeURIComponent(nextPath)}`);
       }
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
@@ -112,7 +112,7 @@ export function SessionProvider({
         const cleanPath = normalizeRoutePathname(pathname);
         const currentSearch = typeof window !== "undefined" ? window.location.search : "";
         const fallback = isProtectedRoute(cleanPath)
-          ? "/dang-nhap"
+          ? "/login"
           : safeInternalPath(`${cleanPath}${currentSearch}`, "/");
         const target = safeInternalPath(redirectTo, fallback);
         if (typeof window !== "undefined") {

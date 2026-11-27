@@ -1681,7 +1681,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
                 "Dệt kim tròn chủ động, xử lý chống co rút trước khi cắt rập. Mặt vải mịn đứng vai và giữ form cổ áo bền bỉ qua hơn 40 lần giặt máy.",
               image_url: "/banners/campaign-everyday.jpg",
               cta_label: "Xem sản phẩm xưởng",
-              cta_href: "/san-pham",
+              cta_href: "/products",
             },
           },
           {
@@ -1730,7 +1730,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
                 "Mỗi lô vải mộc đều trải qua 3 chu kỳ giặt thử đo co rút, soi mật độ mũi kim và kiểm bền màu trước khi đóng gói.",
               image_url: "/banners/vietnam-workshop.jpg",
               cta_label: "Tìm hiểu xưởng dệt",
-              cta_href: "/gioi-thieu",
+              cta_href: "/about",
             },
           },
           {
@@ -1804,7 +1804,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
                 "Sợi Dry-Fit 145gsm khô nhanh sau 45 phút phơi gió cùng quần short chạy bộ 5 inch siêu nhẹ, thiết kế riêng cho thời tiết nắng nóng.",
               image_url: "/banners/campaign-running.jpg",
               cta_label: "Khám phá đồ thể thao",
-              cta_href: "/san-pham",
+              cta_href: "/products",
             },
           },
           {
@@ -1920,7 +1920,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
                 "Chất liệu sợi thực vật thoáng khí như lanh pha bông và sợi tre thiên nhiên, nhuộm tông trung tính dễ phối từ công sở đến cuối tuần.",
               image_url: "/banners/campaign-office.jpg",
               cta_label: "Xem đồ sợi tự nhiên",
-              cta_href: "/san-pham",
+              cta_href: "/products",
             },
           },
           {
@@ -2023,7 +2023,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
               subtitle: "Đứng phom cho tiết trời mát và môi trường điều hòa.",
               image_url: "/atmosphere/jacquard-loom-poster.jpg",
               cta_label: "Xem bộ sưu tập",
-              cta_href: "/san-pham",
+              cta_href: "/products",
             },
           },
           {

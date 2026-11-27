@@ -425,14 +425,14 @@ function OrderDetailInner({
           size: item.size || undefined,
         });
         if (res.unauthenticated) {
-          router.push(`/dang-nhap?next=${encodeURIComponent(`/don-hang/${order.id}`)}`);
+          router.push(`/login?next=${encodeURIComponent(`/orders/${order.id}`)}`);
           return;
         }
         if (res.ok) added += 1;
       }
       if (added > 0) {
         showToast(`Đã thêm ${added} sản phẩm vào giỏ hàng.`);
-        router.push("/gio-hang");
+        router.push("/cart");
       } else {
         showToast("Sản phẩm trong đơn hiện hết hàng.");
       }
@@ -989,7 +989,7 @@ function OrderDetailInner({
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link href="/don-hang">Đơn hàng của tôi</Link>
+            <Link href="/orders">Đơn hàng của tôi</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
@@ -1017,7 +1017,7 @@ function OrderDetailInner({
           <ErrorState
             title="Chưa thể tải chi tiết đơn hàng."
             description={initialError ?? "Thử lại sau ít giây."}
-            retryHref="/don-hang"
+            retryHref="/orders"
             className="border border-border shadow-none"
           />
         </div>
@@ -1036,7 +1036,7 @@ function OrderDetailInner({
             description="Đơn hàng không tồn tại hoặc không thuộc tài khoản đang đăng nhập."
             action={
               <Button asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href="/don-hang">Về danh sách đơn</Link>
+                <Link href="/orders">Về danh sách đơn</Link>
               </Button>
             }
             className="border border-border shadow-none"
@@ -1226,7 +1226,7 @@ function OrderDetailInner({
         </CardHeader>
         <CardContent className="divide-y divide-border">
           {order.items.map((item) => {
-            const productHref = `/san-pham/${item.productSlug || item.productId}`;
+            const productHref = `/products/${item.productSlug || item.productId}`;
             return (
               <div key={item.skuCode} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
                 <Link
@@ -2069,7 +2069,7 @@ function OrderDetailInner({
               <p className="text-xs text-muted-foreground">
                 Chọn từ sổ địa chỉ đã lưu. Cần thêm địa chỉ mới?{" "}
                 <Link
-                  href="/tai-khoan?tab=dia-chi"
+                  href="/account?tab=addresses"
                   className="font-medium text-brand hover:underline"
                 >
                   Quản lý sổ địa chỉ
@@ -2443,7 +2443,7 @@ function OrderDetailInner({
           {showOnlinePaymentBox && order.paymentId && (
             <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
               <Link
-                href={`/thanh-toan/cho/${encodeURIComponent(order.paymentId)}?order=${encodeURIComponent(order.id)}`}
+                href={`/checkout/pending/${encodeURIComponent(order.paymentId)}?order=${encodeURIComponent(order.id)}`}
               >
                 Tiếp tục thanh toán
               </Link>

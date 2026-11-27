@@ -26,8 +26,8 @@ export function SubdomainPreview({ rootDomain, value, onValueChange }: Subdomain
 
   const ctaHref =
     status === "ok" && shopName.trim()
-      ? `/dang-ky?role=seller&ten=${encodeURIComponent(shopName.trim())}`
-      : "/dang-ky?role=seller";
+      ? `/register?role=seller&name=${encodeURIComponent(shopName.trim())}`
+      : "/register?role=seller";
 
   const statusText =
     status === "empty"

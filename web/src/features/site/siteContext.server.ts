@@ -184,8 +184,8 @@ export interface SiteTemplateBundle {
 }
 
 /**
- * Full multi-template storefront bundle for public site pages (`/`, `/san-pham`, `/gio-hang`,
- * `/gioi-thieu`, `/chinh-sach`, `/tim-kiem`), preserving full v2 `SiteTemplateConfig`.
+ * Full multi-template storefront bundle for public site pages (`/`, `/products`, `/cart`,
+ * `/about`, `/policies`, `/search`), preserving full v2 `SiteTemplateConfig`.
  */
 export const loadSiteTemplateBundle = cache(
   async (hostParam: string): Promise<SiteTemplateBundle | null> => {

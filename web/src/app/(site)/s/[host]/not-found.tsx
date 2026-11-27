@@ -34,7 +34,7 @@ export default function SiteNotFound() {
                 <Link href="/">Về trang chủ</Link>
               </Button>
               <Button asChild variant="outline" size="lg" className="min-h-11 shadow-none">
-                <Link href="/san-pham">Xem sản phẩm</Link>
+                <Link href="/products">Xem sản phẩm</Link>
               </Button>
             </div>
           }

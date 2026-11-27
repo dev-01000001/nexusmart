@@ -255,13 +255,13 @@ test("SellerShopOnboarding enforces mandatory business_license_doc and handles R
 test("resolveLegacyInteractionTab redirects legacy return/complaint/waiting tabs cleanly", () => {
   assert.deepEqual(resolveLegacyInteractionTab("returns"), {
     kind: "redirect",
-    href: "/seller/tra-hang",
+    href: "/seller/returns",
   });
   assert.deepEqual(
     resolveLegacyInteractionTab("complaints", { selected: "ret-123", status: "DISPUTED" }),
     {
       kind: "redirect",
-      href: "/seller/tra-hang?selected=ret-123&status=DISPUTED",
+      href: "/seller/returns?selected=ret-123&status=DISPUTED",
     }
   );
   // Rejects invalid selected/status query values when redirecting
@@ -269,12 +269,12 @@ test("resolveLegacyInteractionTab redirects legacy return/complaint/waiting tabs
     resolveLegacyInteractionTab("khieu-nai", { selected: "../evil", status: "bad status!" }),
     {
       kind: "redirect",
-      href: "/seller/tra-hang",
+      href: "/seller/returns",
     }
   );
   assert.deepEqual(resolveLegacyInteractionTab("waiting"), {
     kind: "redirect",
-    href: "/seller/san-pham?filter=LOW_OOS",
+    href: "/seller/products?filter=LOW_OOS",
   });
   assert.deepEqual(resolveLegacyInteractionTab("notifications"), {
     kind: "tab",
@@ -293,17 +293,17 @@ test("resolveLegacyInteractionTab redirects legacy return/complaint/waiting tabs
 test("isSellerRouteAllowedWhenSuspended allows only overview, orders, returns, and finance", () => {
   assert.equal(isSellerRouteAllowedWhenSuspended("/seller"), true);
   assert.equal(isSellerRouteAllowedWhenSuspended("/seller/"), true);
-  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/don-hang"), true);
-  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/don-hang/ord-123"), true);
-  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/tra-hang"), true);
-  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/tai-chinh"), true);
+  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/orders"), true);
+  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/orders/ord-123"), true);
+  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/returns"), true);
+  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/finance"), true);
 
-  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/san-pham"), false);
-  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/khuyen-mai"), false);
-  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/ho-so"), false);
+  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/products"), false);
+  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/promotions"), false);
+  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/profile"), false);
   assert.equal(isSellerRouteAllowedWhenSuspended("/seller/site"), false);
   assert.equal(isSellerRouteAllowedWhenSuspended("/seller/chat"), false);
-  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/tuong-tac"), false);
+  assert.equal(isSellerRouteAllowedWhenSuspended("/seller/engagement"), false);
 });
 
 test("computeSellerNetReceivable deducts all 6 seller costs and prefers server field when present", () => {

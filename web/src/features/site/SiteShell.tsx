@@ -22,7 +22,7 @@ export interface SiteShellProps {
   shopId?: string;
   /** Origin of the NexusMart root host (footer "Vận hành trên NexusMart" link). */
   platformOrigin: string;
-  /** Set true inside Seller draft preview (`/seller/site/xem-truoc`): no live links or actions. */
+  /** Set true inside Seller draft preview (`/seller/site/preview`): no live links or actions. */
   previewMode?: boolean;
   /** Optional lazy-loaded toaster rendered inside `UiScope` on live site hosts. */
   toaster?: React.ReactNode;
@@ -31,14 +31,14 @@ export interface SiteShellProps {
 
 const FOOTER_LINKS: ReadonlyArray<{ label: string; href: string }> = [
   ...SITE_NAV_ITEMS.map(({ label, href }) => ({ label, href })),
-  { label: "Chính sách", href: "/chinh-sach" },
+  { label: "Chính sách", href: "/policies" },
 ];
 
 const BUYER_LINKS: ReadonlyArray<{ label: string; href: string }> = [
-  { label: "Giỏ hàng", href: "/gio-hang" },
-  { label: "Đơn hàng", href: "/don-hang" },
-  { label: "Tra cứu đơn", href: "/tra-cuu-don-hang" },
-  { label: "Tài khoản", href: "/tai-khoan" },
+  { label: "Giỏ hàng", href: "/cart" },
+  { label: "Đơn hàng", href: "/orders" },
+  { label: "Tra cứu đơn", href: "/track-order" },
+  { label: "Tài khoản", href: "/account" },
 ];
 
 function buildAnchorItems(sections: SiteSectionV2[]): Array<{ id: string; label: string }> {
@@ -247,7 +247,7 @@ export function SiteShell({
                 "Maison"
               ) : (
                 <Link
-                  href="/gioi-thieu"
+                  href="/about"
                   className="inline-flex min-h-10 items-center text-sm font-medium text-foreground transition-colors hover:text-brand"
                 >
                   Giới thiệu
@@ -317,7 +317,7 @@ export function SiteShell({
                 {previewMode ? (
                   <span className={anchorLinkCls}>Sản phẩm</span>
                 ) : (
-                  <Link href="/san-pham" className={anchorLinkCls}>
+                  <Link href="/products" className={anchorLinkCls}>
                     Sản phẩm
                   </Link>
                 )}
@@ -362,7 +362,7 @@ export function SiteShell({
               {previewMode ? (
                 <span className={quickBtnCls}>Bảng SKU</span>
               ) : (
-                <Link href="/san-pham" className={quickBtnCls}>
+                <Link href="/products" className={quickBtnCls}>
                   Bảng SKU
                 </Link>
               )}

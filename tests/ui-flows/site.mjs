@@ -32,7 +32,7 @@ async function chooseSelectOption(page, selectLoc, index = 1) {
 }
 
 async function addRegularProductToCart(page, canonicalOrigin) {
-  await gotoPage(page, `${canonicalOrigin}/san-pham`);
+  await gotoPage(page, `${canonicalOrigin}/products`);
   const articles = page.getByRole("article");
   const total = await articles.count();
   assert(total > 0, "Danh mục sản phẩm không có sản phẩm nào");
@@ -48,7 +48,7 @@ async function addRegularProductToCart(page, canonicalOrigin) {
     }
   }
   await chosen.getByRole("link").first().click();
-  await page.waitForURL(/\/san-pham\/[^/]+/, { timeout: 15_000 });
+  await page.waitForURL(/\/products\/[^/]+/, { timeout: 15_000 });
   await page
     .waitForLoadState("networkidle", { timeout: 10_000 })
     .catch(() => {});
@@ -119,7 +119,7 @@ async function addRegularProductToCart(page, canonicalOrigin) {
 }
 
 async function clearCartViaUi(page, canonicalOrigin) {
-  await gotoPage(page, `${canonicalOrigin}/gio-hang`);
+  await gotoPage(page, `${canonicalOrigin}/cart`);
   const clearAll = page
     .getByRole("button", {
       name: /Xóa giỏ hàng|Xoá giỏ hàng|Xóa tất cả|Xoá tất cả/i,
@@ -154,13 +154,13 @@ async function buildSingleSiteFlows({ browser, port, site }) {
     {
       name: `site:${site}:catalog-filter-sort-page`,
       fn: async () => {
-        await gotoPage(page, `${canonicalOrigin}/san-pham`);
+        await gotoPage(page, `${canonicalOrigin}/products`);
         await page
           .getByRole("heading", { level: 1 })
           .first()
           .waitFor({ state: "visible" });
         const countBefore = await page.getByRole("article").count();
-        assert(countBefore > 0, `Site ${site} không có sản phẩm ở /san-pham`);
+        assert(countBefore > 0, `Site ${site} không có sản phẩm ở /products`);
 
         // Sort
         const sortControl = page
@@ -214,7 +214,7 @@ async function buildSingleSiteFlows({ browser, port, site }) {
     {
       name: `site:${site}:search`,
       fn: async () => {
-        await gotoPage(page, `${canonicalOrigin}/tim-kiem`);
+        await gotoPage(page, `${canonicalOrigin}/search`);
         await page
           .getByRole("heading", { level: 1, name: /Tìm kiếm/i })
           .waitFor({ state: "visible" });
@@ -258,7 +258,7 @@ async function buildSingleSiteFlows({ browser, port, site }) {
     {
       name: `site:${site}:cart-qty-remove`,
       fn: async () => {
-        await gotoPage(page, `${canonicalOrigin}/gio-hang`);
+        await gotoPage(page, `${canonicalOrigin}/cart`);
         const findEnabledInc = async () => {
           const allInc = page.getByRole("button", { name: /Tăng số lượng/i });
           const n = await allInc.count();
@@ -279,7 +279,7 @@ async function buildSingleSiteFlows({ browser, port, site }) {
           // If cart is empty or existing item is already at stock cap, add a fresh multi-stock item.
           await clearCartViaUi(page, canonicalOrigin);
           await addRegularProductToCart(page, canonicalOrigin);
-          await gotoPage(page, `${canonicalOrigin}/gio-hang`);
+          await gotoPage(page, `${canonicalOrigin}/cart`);
           targetIdx = await findEnabledInc();
         }
         if (targetIdx >= 0) {
@@ -336,7 +336,7 @@ async function buildSingleSiteFlows({ browser, port, site }) {
       fn: async () => {
         await clearCartViaUi(page, canonicalOrigin);
         await addRegularProductToCart(page, canonicalOrigin);
-        await gotoPage(page, `${canonicalOrigin}/thanh-toan`);
+        await gotoPage(page, `${canonicalOrigin}/checkout`);
         await page
           .getByRole("heading", { level: 1, name: /Thanh toán/i })
           .waitFor({ state: "visible" });
@@ -424,7 +424,7 @@ async function buildSingleSiteFlows({ browser, port, site }) {
         for (let attempt = 0; attempt < 2; attempt++) {
           await placeOrderBtn.click();
           try {
-            await page.waitForURL(/\/don-hang/, { timeout: 20_000 });
+            await page.waitForURL(/\/orders/, { timeout: 20_000 });
             break;
           } catch (err) {
             const alertTxt =
@@ -461,7 +461,7 @@ async function buildSingleSiteFlows({ browser, port, site }) {
     {
       name: `site:${site}:orders-list`,
       fn: async () => {
-        await gotoPage(page, `${canonicalOrigin}/don-hang`);
+        await gotoPage(page, `${canonicalOrigin}/orders`);
         await page
           .getByRole("heading", { level: 1, name: /Đơn hàng/i })
           .waitFor({ state: "visible" });
@@ -469,12 +469,12 @@ async function buildSingleSiteFlows({ browser, port, site }) {
         if (lastCreatedOrderCode) {
           assert(
             mainTxt.includes(lastCreatedOrderCode),
-            `Không thấy đơn mới ${lastCreatedOrderCode} trong /don-hang`,
+            `Không thấy đơn mới ${lastCreatedOrderCode} trong /orders`,
           );
           return `thấy đơn ${lastCreatedOrderCode}`;
         }
         const m = mainTxt.match(/NM-\d{8}-[A-F0-9]{8}/);
-        assert(m, `Không thấy đơn hàng nào trong /don-hang của ${site}`);
+        assert(m, `Không thấy đơn hàng nào trong /orders của ${site}`);
         lastCreatedOrderCode = m[0];
         return `thấy đơn ${lastCreatedOrderCode}`;
       },
@@ -483,13 +483,13 @@ async function buildSingleSiteFlows({ browser, port, site }) {
       name: `site:${site}:order-lookup`,
       fn: async () => {
         if (!lastCreatedOrderCode) {
-          await gotoPage(page, `${canonicalOrigin}/don-hang`);
+          await gotoPage(page, `${canonicalOrigin}/orders`);
           const txt = (await page.getByRole("main").textContent()) || "";
           const m = txt.match(/NM-\d{8}-[A-F0-9]{8}/);
           assert(m, `Không tìm được mã đơn thật để tra cứu trên ${site}`);
           lastCreatedOrderCode = m[0];
         }
-        await gotoPage(page, `${canonicalOrigin}/tra-cuu-don-hang`);
+        await gotoPage(page, `${canonicalOrigin}/track-order`);
         await page
           .getByRole("heading", { level: 1, name: /Tra cứu đơn/i })
           .waitFor({ state: "visible" });
@@ -515,7 +515,7 @@ async function buildSingleSiteFlows({ browser, port, site }) {
     {
       name: `site:${site}:account-4-tabs`,
       fn: async () => {
-        await gotoPage(page, `${canonicalOrigin}/tai-khoan`);
+        await gotoPage(page, `${canonicalOrigin}/account`);
         await page
           .getByRole("heading", { level: 1 })
           .first()
@@ -541,7 +541,7 @@ async function buildSingleSiteFlows({ browser, port, site }) {
     {
       name: `site:${site}:voucher-flash-sale`,
       fn: async () => {
-        await gotoPage(page, `${canonicalOrigin}/voucher`);
+        await gotoPage(page, `${canonicalOrigin}/vouchers`);
         await page
           .getByRole("heading", { name: /Mã giảm giá|Voucher/i })
           .or(page.getByText(/Mã giảm giá|Voucher/i))
@@ -553,7 +553,7 @@ async function buildSingleSiteFlows({ browser, port, site }) {
           .or(page.getByText(/Flash sale/i))
           .first()
           .waitFor({ state: "visible", timeout: 10_000 });
-        return "/voucher + /flash-sale";
+        return "/vouchers + /flash-sale";
       },
     },
   ];

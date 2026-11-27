@@ -105,10 +105,11 @@ export function SiteDirectorySection({ directory }: SiteDirectorySectionProps) {
 
   return (
     <section
-      id="danh-ba-gian-hang"
+      id="shop-directory"
       className="relative z-[2] mt-[calc(var(--home-radius-band)*-1)] w-full scroll-mt-[var(--home-header-h)] rounded-t-[var(--home-radius-band)] bg-[var(--home-band)] pb-0 pt-[clamp(56px,7vw,96px)] text-[var(--home-ink)] [@media(max-width:960px)]:mt-[calc(var(--home-radius-band-sm)*-1)] [@media(max-width:960px)]:rounded-t-[var(--home-radius-band-sm)] [@media(max-width:960px)]:pt-12"
       aria-labelledby="platform-directory-heading"
     >
+      <span id="danh-ba-gian-hang" aria-hidden="true" className="sr-only" />
       <div className="mx-auto flex w-[min(var(--home-max),100%_-_2_*_var(--home-gutter))] flex-col gap-[var(--home-space-head)]">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <h2

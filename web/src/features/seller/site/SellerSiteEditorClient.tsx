@@ -790,7 +790,7 @@ export function SellerSiteEditorClient({
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {site ? (
             <Button variant="ghost" size="sm" asChild className="min-h-10 md:min-h-8">
-              <Link href="/seller/site/xem-truoc">Xem trước</Link>
+              <Link href="/seller/site/preview">Xem trước</Link>
             </Button>
           ) : (
             <Button
@@ -1523,7 +1523,7 @@ export function SellerSiteEditorClient({
                       {/* Catalog */}
                       <div className="space-y-2.5 rounded-lg border border-border bg-muted/35 p-3">
                         <h3 className="text-xs font-semibold text-foreground">
-                          Danh sách (/san-pham)
+                          Danh sách (/products)
                         </h3>
                         <div className="space-y-2.5">
                           <Field className="gap-1">
@@ -1734,9 +1734,7 @@ export function SellerSiteEditorClient({
 
                       {/* Cart */}
                       <div className="space-y-2.5 rounded-lg border border-border bg-muted/35 p-3">
-                        <h3 className="text-xs font-semibold text-foreground">
-                          Giỏ hàng (/gio-hang)
-                        </h3>
+                        <h3 className="text-xs font-semibold text-foreground">Giỏ hàng (/cart)</h3>
                         <Field className="gap-1">
                           <FieldLabel htmlFor="pg-cart-layout" className="text-xs font-medium">
                             Bố cục giỏ hàng
@@ -1795,7 +1793,7 @@ export function SellerSiteEditorClient({
                       {/* Info */}
                       <div className="space-y-2.5 rounded-lg border border-border bg-muted/35 p-3">
                         <h3 className="text-xs font-semibold text-foreground">
-                          Thông tin (/gioi-thieu)
+                          Thông tin (/about)
                         </h3>
                         <Field className="gap-1">
                           <FieldLabel htmlFor="pg-info-layout" className="text-xs font-medium">
@@ -2141,7 +2139,7 @@ export function SellerSiteEditorClient({
               action={
                 site ? (
                   <Button variant="outline" size="sm" asChild>
-                    <Link href="/seller/site/xem-truoc">Xem trước bản nháp</Link>
+                    <Link href="/seller/site/preview">Xem trước bản nháp</Link>
                   </Button>
                 ) : undefined
               }
@@ -2151,7 +2149,7 @@ export function SellerSiteEditorClient({
               toolbar={
                 site ? (
                   <Button variant="outline" size="sm" asChild>
-                    <Link href="/seller/site/xem-truoc">Xem trước bản nháp</Link>
+                    <Link href="/seller/site/preview">Xem trước bản nháp</Link>
                   </Button>
                 ) : undefined
               }

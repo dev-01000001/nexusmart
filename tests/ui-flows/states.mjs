@@ -256,7 +256,7 @@ async function runSafe(name, category, fn) {
 }
 
 async function clearCartViaUi(page, origin) {
-  await gotoSafe(page, `${origin}/gio-hang`);
+  await gotoSafe(page, `${origin}/cart`);
   const emptyText = page
     .getByText(/Giỏ hàng đang trống|Chưa có sản phẩm/i)
     .first();
@@ -349,7 +349,7 @@ async function runSellerStates(browser, rootUrl) {
   });
   const page = await ctx.newPage();
   try {
-    await loginSafe(page, `${rootUrl}/dang-nhap`, CREDS.seller);
+    await loginSafe(page, `${rootUrl}/login`, CREDS.seller);
 
     // Load /seller ONCE on desktop and reuse it across ⌘K, account menu, tooltip, and Tab×3 focus
     // so we avoid bursting redundant SSR gateway calls on /seller.
@@ -480,7 +480,7 @@ async function runSellerStates(browser, rootUrl) {
 
     await runSafe("seller-order-sheet-1440", "static", async () => {
       await page.setViewportSize(DESKTOP_VP);
-      await gotoSafe(page, `${rootUrl}/seller/don-hang`);
+      await gotoSafe(page, `${rootUrl}/seller/orders`);
       await page
         .getByRole("heading", { level: 1, name: /Đơn hàng/i })
         .waitFor({ state: "visible", timeout: 10_000 });
@@ -489,7 +489,7 @@ async function runSellerStates(browser, rootUrl) {
         !(await firstOrderBtn.isVisible({ timeout: 8_000 }).catch(() => false))
       ) {
         return {
-          skip: "Không có đơn NM- trên /seller/don-hang để mở Sheet xem nhanh",
+          skip: "Không có đơn NM- trên /seller/orders để mở Sheet xem nhanh",
         };
       }
       const code = ((await firstOrderBtn.textContent()) || "").trim();
@@ -552,7 +552,7 @@ async function runAdminStates(browser, rootUrl) {
   });
   const page = await ctx.newPage();
   try {
-    await loginSafe(page, `${rootUrl}/dang-nhap`, CREDS.admin);
+    await loginSafe(page, `${rootUrl}/login`, CREDS.admin);
 
     await runSafe("admin-cmdk-1440", "static", async () => {
       await page.setViewportSize(DESKTOP_VP);
@@ -582,7 +582,7 @@ async function runAdminStates(browser, rootUrl) {
       shouldRun("admin-confirm-dialog-1440");
     if (needShopSheet) {
       await page.setViewportSize(DESKTOP_VP);
-      await gotoSafe(page, `${rootUrl}/admin/gian-hang`);
+      await gotoSafe(page, `${rootUrl}/admin/shops`);
       await page
         .getByRole("heading", { level: 1, name: /gian hàng/i })
         .waitFor({ state: "visible", timeout: 10_000 });
@@ -794,7 +794,7 @@ async function runSingleSiteStates(browser, portNum, site) {
 
     if (needCartOrCheckout) {
       await page.setViewportSize(DESKTOP_VP);
-      await gotoSafe(page, `${origin}/san-pham`);
+      await gotoSafe(page, `${origin}/products`);
       const articles = page.getByRole("main").getByRole("article");
       const total = await articles.count();
       let pickedCard = articles.first();
@@ -808,7 +808,7 @@ async function runSingleSiteStates(browser, portNum, site) {
       }
       if (total > 0) {
         await pickedCard.getByRole("link").first().click();
-        await page.waitForURL(/\/san-pham\/[^/]+/, { timeout: 20_000 });
+        await page.waitForURL(/\/products\/[^/]+/, { timeout: 20_000 });
         await page
           .waitForLoadState("networkidle", { timeout: 15_000 })
           .catch(() => {});
@@ -881,7 +881,7 @@ async function runSingleSiteStates(browser, portNum, site) {
           `site-${site}-cart-sheet-toast-1440`,
           "static",
           async () => ({
-            skip: `Site ${site} không có sản phẩm ở /san-pham`,
+            skip: `Site ${site} không có sản phẩm ở /products`,
           }),
         );
       }
@@ -894,7 +894,7 @@ async function runSingleSiteStates(browser, portNum, site) {
             return { skip: `Chưa thêm được sản phẩm vào giỏ trên ${site}` };
           }
           await page.setViewportSize(DESKTOP_VP);
-          await gotoSafe(page, `${origin}/thanh-toan`);
+          await gotoSafe(page, `${origin}/checkout`);
           await page
             .getByRole("heading", { level: 1, name: /Thanh toán/i })
             .waitFor({ state: "visible", timeout: 15_000 });
@@ -928,7 +928,7 @@ async function runSingleSiteStates(browser, portNum, site) {
               .catch(() => false))
           ) {
             return {
-              skip: `Không thấy combobox Tỉnh/Thành phố trên /thanh-toan (${site})`,
+              skip: `Không thấy combobox Tỉnh/Thành phố trên /checkout (${site})`,
             };
           }
 
@@ -1022,17 +1022,17 @@ async function runPlatformAndFocusStates(browser, rootUrl, portNum) {
       const loginPage = await ctx.newPage();
       try {
         await loginPage.setViewportSize(DESKTOP_VP);
-        await gotoSafe(loginPage, `${rootUrl}/dang-nhap`);
+        await gotoSafe(loginPage, `${rootUrl}/login`);
         await loginPage.waitForTimeout(500);
         const emailInput = loginPage.getByLabel(/Email/i).first();
         if (!(await emailInput.isVisible().catch(() => false))) {
-          return { skip: "Không thấy ô Email trên /dang-nhap" };
+          return { skip: "Không thấy ô Email trên /login" };
         }
         await emailInput.click();
         await waitFiniteAnimations(loginPage);
         await loginPage.waitForTimeout(250);
         await snap(loginPage, "platform-login-focus-1440.png");
-        return "Ô Email trên /dang-nhap đang focus";
+        return "Ô Email trên /login đang focus";
       } finally {
         await loginPage.close().catch(() => {});
       }
@@ -1050,7 +1050,7 @@ async function runPlatformAndFocusStates(browser, rootUrl, portNum) {
     await runSafe("focus-tab3-login-1440", "static", async () => {
       return captureTabFocus3(
         page,
-        `${rootUrl}/dang-nhap`,
+        `${rootUrl}/login`,
         "focus-tab3-login-1440.png",
       );
     });

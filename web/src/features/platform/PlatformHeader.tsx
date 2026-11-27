@@ -26,9 +26,9 @@ interface NavItem {
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { label: "Cửa hàng", href: "/cua-hang", matchPath: "/cua-hang" },
-  { label: "Về NexusMart", href: "/ve-nexusmart", matchPath: "/ve-nexusmart" },
-  { label: "Trợ giúp", href: "/tro-giup", matchPath: "/tro-giup" },
+  { label: "Cửa hàng", href: "/shops", matchPath: "/shops" },
+  { label: "Về NexusMart", href: "/about", matchPath: "/about" },
+  { label: "Trợ giúp", href: "/help", matchPath: "/help" },
 ];
 
 function shortName(fullName: string, email: string): string {
@@ -115,7 +115,7 @@ export function PlatformHeader() {
   };
 
   const surfaceState = atTop && isHome ? "transparent" : atTop ? "flat" : "solid";
-  const isLoginRoute = pathname === "/dang-nhap";
+  const isLoginRoute = pathname === "/login";
 
   return (
     <UiScope>
@@ -262,7 +262,7 @@ export function PlatformHeader() {
                       asChild
                       className="cursor-pointer text-[var(--home-ink)] focus:bg-[var(--home-glass-strong)] focus:text-[var(--home-accent)]"
                     >
-                      <Link href="/cua-hang">
+                      <Link href="/shops">
                         <Store className="size-4" aria-hidden="true" />
                         Danh bạ gian hàng
                       </Link>
@@ -284,7 +284,7 @@ export function PlatformHeader() {
 
                 {!isSeller && !isAdmin && (
                   <Link
-                    href="/dang-ky?role=seller"
+                    href="/register?role=seller"
                     className="inline-flex min-h-[var(--home-btn-header-h)] items-center justify-center rounded-full bg-[var(--home-ink)] px-5 py-2 text-[length:var(--home-fs-body)] font-[550] whitespace-nowrap text-[var(--home-bg)] transition-[background-color,transform] duration-200 hover:bg-[#eff3f5] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
                   >
                     Mở gian hàng
@@ -294,7 +294,7 @@ export function PlatformHeader() {
             ) : (
               <>
                 <Link
-                  href="/dang-nhap"
+                  href="/login"
                   aria-current={isLoginRoute ? "page" : undefined}
                   className={cn(
                     "rounded-full px-3 py-2 text-[length:var(--home-fs-body)] font-[450] whitespace-nowrap transition-colors duration-200 hover:bg-[var(--home-glass-strong)] motion-reduce:transition-none",
@@ -306,7 +306,7 @@ export function PlatformHeader() {
                   Đăng nhập
                 </Link>
                 <Link
-                  href="/dang-ky?role=seller"
+                  href="/register?role=seller"
                   className="inline-flex min-h-[var(--home-btn-header-h)] items-center justify-center rounded-full bg-[var(--home-ink)] px-5 py-2 text-[length:var(--home-fs-body)] font-[550] whitespace-nowrap text-[var(--home-bg)] transition-[background-color,transform] duration-200 hover:bg-[#eff3f5] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
                 >
                   Mở gian hàng
@@ -317,7 +317,7 @@ export function PlatformHeader() {
 
           <div className="flex items-center justify-end gap-2 min-[961px]:hidden">
             <Link
-              href="/dang-ky?role=seller"
+              href="/register?role=seller"
               className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] bg-transparent px-2 text-[length:var(--home-fs-small)] font-medium whitespace-nowrap text-[var(--home-ink)] underline underline-offset-4 hover:bg-[var(--home-glass)]"
             >
               Mở gian hàng
@@ -428,7 +428,7 @@ export function PlatformHeader() {
                         className="min-h-11 w-full rounded-full bg-[var(--home-ink)] text-[var(--home-bg)] shadow-none hover:bg-[#eff3f5]"
                         asChild
                       >
-                        <Link href="/dang-ky?role=seller" onClick={() => setDrawerOpen(false)}>
+                        <Link href="/register?role=seller" onClick={() => setDrawerOpen(false)}>
                           Mở gian hàng
                         </Link>
                       </Button>
@@ -438,7 +438,7 @@ export function PlatformHeader() {
                         className="min-h-11 w-full rounded-full border-[var(--home-border-strong)] bg-[var(--home-glass-strong)] text-[var(--home-ink)] shadow-none hover:bg-[var(--home-border-strong)] hover:text-[var(--home-ink)]"
                         asChild
                       >
-                        <Link href="/dang-nhap" onClick={() => setDrawerOpen(false)}>
+                        <Link href="/login" onClick={() => setDrawerOpen(false)}>
                           Đăng nhập
                         </Link>
                       </Button>

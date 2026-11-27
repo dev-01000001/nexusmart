@@ -12,7 +12,7 @@ import {
 const QA_PRODUCT_NAME = "QA-S9-San-pham-kiem-thu";
 
 async function cleanupQaProducts(page, origin) {
-  await gotoPage(page, `${origin}/seller/san-pham`);
+  await gotoPage(page, `${origin}/seller/products`);
   const searchBox = page.getByRole("searchbox", {
     name: /Tìm sản phẩm hoặc mã SKU/i,
   });
@@ -66,13 +66,13 @@ export async function buildSellerFlows({ browser, port }) {
     reducedMotion: "reduce",
   });
   const page = await ctx.newPage();
-  await loginViaBrowser(page, `${origin}/dang-nhap`, CREDS.seller);
+  await loginViaBrowser(page, `${origin}/login`, CREDS.seller);
 
   const flows = [
     {
       name: "seller:orders-filter",
       fn: async () => {
-        await gotoPage(page, `${origin}/seller/don-hang`);
+        await gotoPage(page, `${origin}/seller/orders`);
         await page
           .getByRole("heading", { level: 1, name: /Đơn hàng/i })
           .waitFor({ state: "visible" });
@@ -101,7 +101,7 @@ export async function buildSellerFlows({ browser, port }) {
     {
       name: "seller:orders-quick-view",
       fn: async () => {
-        await gotoPage(page, `${origin}/seller/don-hang`);
+        await gotoPage(page, `${origin}/seller/orders`);
         const firstOrderBtn = page
           .getByRole("button", { name: /^NM-/ })
           .first();
@@ -126,13 +126,13 @@ export async function buildSellerFlows({ browser, port }) {
     {
       name: "seller:order-detail",
       fn: async () => {
-        await gotoPage(page, `${origin}/seller/don-hang`);
+        await gotoPage(page, `${origin}/seller/orders`);
         const detailLink = page
           .getByRole("link", { name: /^Chi tiết$/i })
           .first();
         await detailLink.waitFor({ state: "visible", timeout: 10_000 });
         await detailLink.click();
-        await page.waitForURL(/\/seller\/don-hang\/[0-9a-f-]+/i, {
+        await page.waitForURL(/\/seller\/orders\/[0-9a-f-]+/i, {
           timeout: 15_000,
         });
         await page
@@ -150,7 +150,7 @@ export async function buildSellerFlows({ browser, port }) {
     {
       name: "seller:products-filter-low-stock",
       fn: async () => {
-        await gotoPage(page, `${origin}/seller/san-pham`);
+        await gotoPage(page, `${origin}/seller/products`);
         await page
           .getByRole("heading", { level: 1, name: /Sản phẩm/i })
           .waitFor({ state: "visible" });
@@ -188,7 +188,7 @@ export async function buildSellerFlows({ browser, port }) {
     {
       name: "seller:products-edit-stock",
       fn: async () => {
-        await gotoPage(page, `${origin}/seller/san-pham`);
+        await gotoPage(page, `${origin}/seller/products`);
         const expandBtn = page
           .getByRole("button", { name: /Sửa tồn/i })
           .first();
@@ -214,7 +214,7 @@ export async function buildSellerFlows({ browser, port }) {
         await page.waitForTimeout(900);
 
         // Reload to confirm persistence
-        await gotoPage(page, `${origin}/seller/san-pham`);
+        await gotoPage(page, `${origin}/seller/products`);
         await page
           .getByRole("button", { name: /Sửa tồn/i })
           .first()
@@ -245,7 +245,7 @@ export async function buildSellerFlows({ browser, port }) {
       name: "seller:products-create-draft",
       fn: async () => {
         await cleanupQaProducts(page, origin);
-        await gotoPage(page, `${origin}/seller/san-pham/moi`);
+        await gotoPage(page, `${origin}/seller/products/new`);
         await page
           .getByRole("heading", { level: 1, name: /Thêm sản phẩm/i })
           .waitFor({ state: "visible" });
@@ -292,13 +292,13 @@ export async function buildSellerFlows({ browser, port }) {
           })
           .first();
         await submitBtn.click();
-        await page.waitForURL(/\/seller\/san-pham(?:$|\?|\/(?!moi))/, {
+        await page.waitForURL(/\/seller\/products(?:$|\?|\/(?!moi))/, {
           timeout: 20_000,
         });
         await page.waitForTimeout(600);
 
         // Verify created product is visible on list, then clean up via UI delete
-        await gotoPage(page, `${origin}/seller/san-pham`);
+        await gotoPage(page, `${origin}/seller/products`);
         const searchBox = page.getByRole("searchbox", {
           name: /Tìm sản phẩm hoặc mã SKU/i,
         });
@@ -316,7 +316,7 @@ export async function buildSellerFlows({ browser, port }) {
     {
       name: "seller:promotions-tabs",
       fn: async () => {
-        await gotoPage(page, `${origin}/seller/khuyen-mai`);
+        await gotoPage(page, `${origin}/seller/promotions`);
         await page
           .getByRole("heading", { level: 1, name: /Khuyến mãi/i })
           .waitFor({ state: "visible" });
@@ -340,7 +340,7 @@ export async function buildSellerFlows({ browser, port }) {
     {
       name: "seller:finance-ledger",
       fn: async () => {
-        await gotoPage(page, `${origin}/seller/tai-chinh`);
+        await gotoPage(page, `${origin}/seller/finance`);
         await page
           .getByRole("heading", { level: 1, name: /Tài chính/i })
           .waitFor({ state: "visible" });
@@ -370,7 +370,7 @@ export async function buildSellerFlows({ browser, port }) {
     {
       name: "seller:interaction-tabs",
       fn: async () => {
-        await gotoPage(page, `${origin}/seller/tuong-tac`);
+        await gotoPage(page, `${origin}/seller/engagement`);
         await page
           .getByRole("heading", { level: 1, name: /Tương tác/i })
           .waitFor({ state: "visible" });
@@ -422,7 +422,7 @@ export async function buildSellerFlows({ browser, port }) {
     {
       name: "seller:profile",
       fn: async () => {
-        await gotoPage(page, `${origin}/seller/ho-so`);
+        await gotoPage(page, `${origin}/seller/profile`);
         await page
           .getByRole("heading", { level: 1, name: /Hồ sơ/i })
           .waitFor({ state: "visible" });
@@ -461,7 +461,7 @@ export async function buildSellerFlows({ browser, port }) {
           .first();
         await option.waitFor({ state: "visible", timeout: 5_000 });
         await option.click();
-        await page.waitForURL(/\/seller\/tai-chinh/, { timeout: 10_000 });
+        await page.waitForURL(/\/seller\/finance/, { timeout: 10_000 });
         const heading = page.getByRole("heading", {
           level: 1,
           name: /Tài chính/i,
@@ -469,10 +469,10 @@ export async function buildSellerFlows({ browser, port }) {
         if (!(await heading.isVisible({ timeout: 8_000 }).catch(() => false))) {
           // Transient gateway 429 can render an error StateView without h1; retry once after backoff.
           await page.waitForTimeout(6_000);
-          await gotoPage(page, `${origin}/seller/tai-chinh`);
+          await gotoPage(page, `${origin}/seller/finance`);
         }
         await heading.waitFor({ state: "visible", timeout: 15_000 });
-        return "Ctrl+K -> /seller/tai-chinh";
+        return "Ctrl+K -> /seller/finance";
       },
     },
   ];

@@ -67,7 +67,7 @@ export function SiteSupportDock({
   const [handoffConversationId, setHandoffConversationId] = useState<string | null>(null);
   const launcherRef = useRef<HTMLButtonElement | null>(null);
   const chooserRef = useRef<HTMLElement | null>(null);
-  const aboveStickyBar = pathname.startsWith("/gio-hang") || pathname.startsWith("/thanh-toan");
+  const aboveStickyBar = pathname.startsWith("/cart") || pathname.startsWith("/checkout");
 
   const openMode = useCallback((next: Exclude<DockMode, "closed">) => {
     if (next === "assistant") setAssistantMounted(true);

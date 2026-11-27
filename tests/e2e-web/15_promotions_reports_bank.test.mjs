@@ -100,8 +100,8 @@ describe("15. Shop discount programs, flash sale rules, reports/CSV, seller bank
         `site /api/shop-discounts/active must include SKU ${sku.id}`
       );
 
-      const pdp = await buyerA.page(`/san-pham/${encodeURIComponent(product.slug)}`);
-      expectStatus(pdp, 200, `GET ${SITE_A_HOST}/san-pham/${product.slug}`);
+      const pdp = await buyerA.page(`/products/${encodeURIComponent(product.slug)}`);
+      expectStatus(pdp, 200, `GET ${SITE_A_HOST}/products/${product.slug}`);
       assert.ok(pdp.text.includes("250.000") || pdp.text.includes("250,000"), "PDP must show discounted price 250.000đ");
 
       await registerBuyer(buyerA, "promo15-disc", { verifyPhone: true });

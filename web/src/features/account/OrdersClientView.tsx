@@ -133,14 +133,14 @@ function OrdersClientInner({
           size: item.size || undefined,
         });
         if (res.unauthenticated) {
-          router.push("/dang-nhap?next=%2Fdon-hang");
+          router.push("/login?next=%2Forders");
           return;
         }
         if (res.ok) added += 1;
       }
       if (added > 0) {
         showToast(`Đã thêm ${added} sản phẩm vào giỏ hàng.`);
-        router.push("/gio-hang");
+        router.push("/cart");
       } else {
         showToast("Sản phẩm trong đơn hiện hết hàng.");
       }
@@ -161,10 +161,10 @@ function OrdersClientInner({
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" asChild className="min-h-10 shadow-none sm:min-h-9">
-          <Link href="/tra-cuu-don-hang">Tra cứu đơn</Link>
+          <Link href="/track-order">Tra cứu đơn</Link>
         </Button>
         <Button variant="secondary" size="sm" asChild className="min-h-10 sm:min-h-9">
-          <Link href="/tai-khoan">Tài khoản</Link>
+          <Link href="/account">Tài khoản</Link>
         </Button>
       </div>
     </header>
@@ -191,7 +191,7 @@ function OrdersClientInner({
         <ErrorState
           title="Chưa tải được danh sách đơn hàng."
           description={initialError ?? "Thử lại sau ít giây."}
-          retryHref="/don-hang"
+          retryHref="/orders"
           className="border border-border shadow-none"
         />
       </div>
@@ -208,7 +208,7 @@ function OrdersClientInner({
           description={`Các đơn đặt tại ${brandName} sẽ xuất hiện tại đây để bạn theo dõi giao vận và đổi trả.`}
           action={
             <Button asChild className="min-h-10 shadow-none sm:min-h-9">
-              <Link href="/san-pham">Xem sản phẩm</Link>
+              <Link href="/products">Xem sản phẩm</Link>
             </Button>
           }
           className="border border-border shadow-none"
@@ -294,7 +294,7 @@ function OrdersClientInner({
                       {visibleThumbs.map((item) => (
                         <Link
                           key={item.skuCode}
-                          href={`/don-hang/${order.id}`}
+                          href={`/orders/${order.id}`}
                           className={cn(
                             "block shrink-0 overflow-hidden rounded-md border border-border bg-muted",
                             visibleThumbs.length > 1 ? "h-16 w-12" : "h-20 w-16"
@@ -320,7 +320,7 @@ function OrdersClientInner({
                     <div className="min-w-0 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
-                          href={`/don-hang/${order.id}`}
+                          href={`/orders/${order.id}`}
                           className="text-sm font-semibold tracking-tight text-foreground tabular-nums hover:text-brand hover:underline"
                         >
                           {order.orderCode}
@@ -386,7 +386,7 @@ function OrdersClientInner({
                         {pendingOnline && order.paymentId && (
                           <Button size="sm" asChild className="min-h-10 shadow-none sm:min-h-8">
                             <Link
-                              href={`/thanh-toan/cho/${encodeURIComponent(order.paymentId)}?order=${encodeURIComponent(order.id)}`}
+                              href={`/checkout/pending/${encodeURIComponent(order.paymentId)}?order=${encodeURIComponent(order.id)}`}
                             >
                               {order.paymentMethod === "vi_sandbox"
                                 ? "Thanh toán ZaloPay"
@@ -400,7 +400,7 @@ function OrdersClientInner({
                           asChild
                           className="min-h-10 shadow-none sm:min-h-8"
                         >
-                          <Link href={`/don-hang/${order.id}`}>Xem chi tiết</Link>
+                          <Link href={`/orders/${order.id}`}>Xem chi tiết</Link>
                         </Button>
                         <Button
                           type="button"

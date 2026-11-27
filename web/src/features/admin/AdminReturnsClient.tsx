@@ -562,7 +562,7 @@ function ReturnsWorkspace({
               </p>
               {canOpenRefunds && (
                 <Link
-                  href="/admin/doi-soat?tab=refunds"
+                  href="/admin/reconciliation?tab=refunds"
                   className="inline-block font-medium text-brand hover:underline"
                 >
                   Theo dõi &amp; duyệt lệnh hoàn tiền tại Đối soát →

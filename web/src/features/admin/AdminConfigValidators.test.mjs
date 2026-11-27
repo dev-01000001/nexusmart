@@ -382,7 +382,7 @@ describe("AdminConfigValidators — banned-keywords rescan & search reindex", ()
     }
   });
 
-  test("search reindex BFF routes, status meta, error map, and /admin/cau-hinh capability gating", () => {
+  test("search reindex BFF routes, status meta, error map, and /admin/settings capability gating", () => {
     assert.equal(getSearchReindexStatusMeta("RUNNING").state, "RUNNING");
     assert.equal(getSearchReindexStatusMeta("COMPLETED").state, "COMPLETED");
     assert.equal(getSearchReindexStatusMeta("FAILED").state, "FAILED");

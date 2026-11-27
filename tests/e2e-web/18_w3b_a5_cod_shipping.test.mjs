@@ -86,7 +86,7 @@ describe("18. Wave 3b A5 (34 provinces, legacy map, public shipping quote, E19 C
     );
 
     // Site PDP must not display retired "NexusFast" carrier copy.
-    const pdp = await anonA.page(`/san-pham/${SEEDED.bachDang.productSlug}`);
+    const pdp = await anonA.page(`/products/${SEEDED.bachDang.productSlug}`);
     expectStatus(pdp, 200, "site PDP SSR");
     assert.equal(pdp.text.includes("NexusFast"), false, "site PDP must not contain legacy NexusFast text");
   });
@@ -137,15 +137,15 @@ describe("18. Wave 3b A5 (34 provinces, legacy map, public shipping quote, E19 C
     }
   });
 
-  it("E20/E21: Admin /admin/doi-soat (no mock tab), COD CSV import, runs, queue (cod_file), balanced ledger & carriers", async () => {
-    const reconPage = await adminRoot.page("/admin/doi-soat");
-    expectStatus(reconPage, 200, "GET /admin/doi-soat");
+  it("E20/E21: Admin /admin/reconciliation (no mock tab), COD CSV import, runs, queue (cod_file), balanced ledger & carriers", async () => {
+    const reconPage = await adminRoot.page("/admin/reconciliation");
+    expectStatus(reconPage, 200, "GET /admin/reconciliation");
     assert.equal(
       reconPage.text.includes("Chạy đối soát mô phỏng"),
       false,
-      "/admin/doi-soat must not render removed mock reconciliation tab"
+      "/admin/reconciliation must not render removed mock reconciliation tab"
     );
-    assertNoInternalErrorLeak(reconPage.text, "GET /admin/doi-soat");
+    assertNoInternalErrorLeak(reconPage.text, "GET /admin/reconciliation");
 
     const runDate = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
     const tracking = `GHN-W3B-MISS-${uid().toUpperCase()}`;

@@ -434,13 +434,13 @@ test("Mục 3: pending checkout key enforces 30-minute TTL, clears on logout/use
   const webSrc = resolve(fileURLToPath(new URL("../..", import.meta.url)));
   const storeSrc = readFileSync(resolve(webSrc, "context/StoreContext.tsx"), "utf8");
   const checkoutSrc = readFileSync(
-    resolve(webSrc, "app/(site)/s/[host]/thanh-toan/CheckoutClient.tsx"),
+    resolve(webSrc, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
     "utf8"
   );
   assert.ok(storeSrc.includes("prunePendingCheckoutKeyForUser"));
   assert.ok(checkoutSrc.includes("shouldClearPendingKeyOnConfirmedEmptyCart"));
   assert.ok(
-    checkoutSrc.includes("<EmptyState") && checkoutSrc.includes('href="/don-hang"'),
-    "CheckoutClient must render an EmptyState CTA linking to /don-hang when cart empties after uncertain checkout"
+    checkoutSrc.includes("<EmptyState") && checkoutSrc.includes('href="/orders"'),
+    "CheckoutClient must render an EmptyState CTA linking to /orders when cart empties after uncertain checkout"
   );
 });

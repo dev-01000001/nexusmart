@@ -430,12 +430,12 @@ export function SitePdpView({
         size: selectedVariantLabel || undefined,
       });
       if (res.unauthenticated) {
-        router.push(`/dang-nhap?next=${encodeURIComponent(pathname || "/san-pham")}`);
+        router.push(`/login?next=${encodeURIComponent(pathname || "/products")}`);
         return;
       }
       if (res.ok) {
         if (mode === "buy") {
-          router.push("/thanh-toan");
+          router.push("/checkout");
           return;
         }
         setAddedNotice(res.message || "Đã thêm vào giỏ hàng.");
@@ -795,7 +795,7 @@ export function SitePdpView({
 
           {!previewMode && (
             <Link
-              href="/chinh-sach"
+              href="/policies"
               className="inline-flex min-h-9 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline"
             >
               Xem chính sách đầy đủ
@@ -1138,7 +1138,7 @@ export function SitePdpView({
             <span className="text-[13px] font-semibold text-foreground">Mã ưu đãi {brandName}</span>
             {!previewMode && (
               <Link
-                href="/voucher"
+                href="/vouchers"
                 className="text-xs font-semibold text-brand underline-offset-4 hover:underline"
               >
                 Lưu mã
@@ -1204,7 +1204,7 @@ export function SitePdpView({
             <span>{addedNotice}</span>
             {!previewMode && (
               <Link
-                href="/gio-hang"
+                href="/cart"
                 className="font-semibold text-brand underline-offset-4 hover:underline"
               >
                 Xem giỏ hàng
@@ -1266,7 +1266,7 @@ export function SitePdpView({
                   <span>Sản phẩm</span>
                 ) : (
                   <BreadcrumbLink asChild>
-                    <Link href="/san-pham">Sản phẩm</Link>
+                    <Link href="/products">Sản phẩm</Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>
@@ -1349,7 +1349,7 @@ export function SitePdpView({
                 <span className="text-sm font-semibold text-brand">Xem tất cả</span>
               ) : (
                 <Link
-                  href="/san-pham"
+                  href="/products"
                   className="text-sm font-semibold text-brand underline-offset-4 hover:underline"
                 >
                   Xem tất cả

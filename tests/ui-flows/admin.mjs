@@ -16,13 +16,13 @@ export async function buildAdminFlows({ browser, port }) {
     reducedMotion: "reduce",
   });
   const page = await ctx.newPage();
-  await loginViaBrowser(page, `${origin}/dang-nhap`, CREDS.admin);
+  await loginViaBrowser(page, `${origin}/login`, CREDS.admin);
 
   const flows = [
     {
       name: "admin:shops-filter-detail-confirm-cancel",
       fn: async () => {
-        await gotoPage(page, `${origin}/admin/gian-hang`);
+        await gotoPage(page, `${origin}/admin/shops`);
         await page
           .getByRole("heading", { level: 1, name: /gian hàng/i })
           .waitFor({ state: "visible" });
@@ -105,7 +105,7 @@ export async function buildAdminFlows({ browser, port }) {
     {
       name: "admin:moderation-tabs",
       fn: async () => {
-        await gotoPage(page, `${origin}/admin/kiem-duyet`);
+        await gotoPage(page, `${origin}/admin/moderation`);
         await page
           .getByRole("heading", { level: 1, name: /Kiểm duyệt/i })
           .waitFor({ state: "visible" });
@@ -133,7 +133,7 @@ export async function buildAdminFlows({ browser, port }) {
     {
       name: "admin:config-7-tabs",
       fn: async () => {
-        await gotoPage(page, `${origin}/admin/cau-hinh`);
+        await gotoPage(page, `${origin}/admin/settings`);
         await page
           .getByRole("heading", { level: 1, name: /Cấu hình/i })
           .waitFor({ state: "visible" });
@@ -162,7 +162,7 @@ export async function buildAdminFlows({ browser, port }) {
     {
       name: "admin:reconciliation-tabs",
       fn: async () => {
-        await gotoPage(page, `${origin}/admin/doi-soat`);
+        await gotoPage(page, `${origin}/admin/reconciliation`);
         await page
           .getByRole("heading", { level: 1, name: /Đối soát/i })
           .waitFor({ state: "visible" });

@@ -231,7 +231,7 @@ describe("Wave 2a web features — unit tests", () => {
     );
   });
 
-  test("2. Seller new shipment flow, /seller/tra-hang, /seller/ho-so shipping settings, and PAY-B12 finance formula", () => {
+  test("2. Seller new shipment flow, /seller/returns, /seller/profile shipping settings, and PAY-B12 finance formula", () => {
     assert.equal(
       typeof sellerTypesMod.getSellerOrderDisplayMeta,
       "function",
@@ -284,7 +284,7 @@ describe("Wave 2a web features — unit tests", () => {
     assert.equal(sampleOrder.subtotal_vnd - deductions, net);
 
     const financeSrc =
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/tai-chinh/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/finance/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/seller/SellerFinanceClient.tsx"), "utf8");
     assert.ok(
@@ -301,9 +301,9 @@ describe("Wave 2a web features — unit tests", () => {
       "seller/tai-chinh pending_vnd must describe the 72-hour hold period"
     );
 
-    // /seller/tra-hang page exists and SellerShell links to it
-    const sellerReturnsPath = resolve(WEB_SRC, "app/(seller)/seller/tra-hang/page.tsx");
-    assert.equal(existsSync(sellerReturnsPath), true, "/seller/tra-hang/page.tsx must exist");
+    // /seller/returns page exists and SellerShell links to it
+    const sellerReturnsPath = resolve(WEB_SRC, "app/(seller)/seller/returns/page.tsx");
+    assert.equal(existsSync(sellerReturnsPath), true, "/seller/returns/page.tsx must exist");
     const sellerReturnsSrc =
       readFileSync(sellerReturnsPath, "utf8") +
       "\n" +
@@ -324,22 +324,22 @@ describe("Wave 2a web features — unit tests", () => {
       "utf8"
     );
     assert.ok(
-      sellerShellSrc.includes("/seller/tra-hang"),
-      "SellerShell navigation must include /seller/tra-hang"
+      sellerShellSrc.includes("/seller/returns"),
+      "SellerShell navigation must include /seller/returns"
     );
 
-    // /seller/ho-so wires real seller/shipping-settings
+    // /seller/profile wires real seller/shipping-settings
     const sellerProfileSrc =
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/ho-so/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/profile/page.tsx"), "utf8") +
       "\n" +
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/ho-so/SellerProfileClient.tsx"), "utf8");
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/profile/SellerProfileClient.tsx"), "utf8");
     assert.ok(
       sellerProfileSrc.includes("seller/shipping-settings"),
       "seller/ho-so must wire real GET/PUT seller/shipping-settings"
     );
   });
 
-  test("3. Admin /admin/khieu-nai real returns, /admin/doi-soat queues + VN date, /admin/cau-hinh carriers", () => {
+  test("3. Admin /admin/disputes real returns, /admin/reconciliation queues + VN date, /admin/settings carriers", () => {
     // VN date boundary (01:00 VN = 18:00 UTC previous day)
     assert.equal(
       formatMod.formatVnDayKey("2026-11-22T18:00:00Z"),
@@ -361,42 +361,42 @@ describe("Wave 2a web features — unit tests", () => {
       );
     }
 
-    // /admin/khieu-nai uses real admin/returns API, no mock disputes / NexusPay
+    // /admin/disputes uses real admin/returns API, no mock disputes / NexusPay
     const disputesSrc =
-      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/khieu-nai/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/disputes/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/admin/AdminReturnsClient.tsx"), "utf8");
-    assert.ok(disputesSrc.includes("admin/returns"), "/admin/khieu-nai must use admin/returns API");
+    assert.ok(disputesSrc.includes("admin/returns"), "/admin/disputes must use admin/returns API");
     assert.ok(
       disputesSrc.includes("/resolve"),
-      "/admin/khieu-nai must wire admin resolve endpoint"
+      "/admin/disputes must wire admin resolve endpoint"
     );
     assert.ok(
       disputesSrc.includes("return_fee_bearer"),
-      "/admin/khieu-nai must send return_fee_bearer"
+      "/admin/disputes must send return_fee_bearer"
     );
     assert.equal(
       disputesSrc.includes("NexusPay"),
       false,
-      "/admin/khieu-nai must not contain mock NexusPay copy"
+      "/admin/disputes must not contain mock NexusPay copy"
     );
 
-    // /admin/doi-soat includes reconciliation queue + pending refunds queue with Idempotency-Key
+    // /admin/reconciliation includes reconciliation queue + pending refunds queue with Idempotency-Key
     const doiSoatSrc =
-      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/doi-soat/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/reconciliation/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/admin/AdminReconciliationClient.tsx"), "utf8");
     assert.ok(
       doiSoatSrc.includes("admin/reconciliation/queue"),
-      "/admin/doi-soat must load admin/reconciliation/queue"
+      "/admin/reconciliation must load admin/reconciliation/queue"
     );
     assert.ok(
       doiSoatSrc.includes("admin/refunds"),
-      "/admin/doi-soat must load admin/refunds queue"
+      "/admin/reconciliation must load admin/refunds queue"
     );
-    assert.ok(doiSoatSrc.includes("/settle"), "/admin/doi-soat must wire refund settle endpoint");
+    assert.ok(doiSoatSrc.includes("/settle"), "/admin/reconciliation must wire refund settle endpoint");
 
-    // /admin/cau-hinh wires AdminCarriersPanel using real admin/carriers API
+    // /admin/settings wires AdminCarriersPanel using real admin/carriers API
     const carriersPanelPath = resolve(WEB_SRC, "features/admin/AdminCarriersPanel.tsx");
     assert.equal(existsSync(carriersPanelPath), true, "AdminCarriersPanel.tsx must exist");
     const carriersSrc = readFileSync(carriersPanelPath, "utf8");
@@ -407,16 +407,16 @@ describe("Wave 2a web features — unit tests", () => {
     assert.ok(carriersSrc.includes("/test"), "AdminCarriersPanel must wire carrier test endpoint");
 
     const cauHinhSrc =
-      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/cau-hinh/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/settings/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/admin/AdminConfigClient.tsx"), "utf8");
     assert.ok(
       cauHinhSrc.includes("AdminCarriersPanel"),
-      "/admin/cau-hinh must render AdminCarriersPanel"
+      "/admin/settings must render AdminCarriersPanel"
     );
   });
 
-  test("4. Account security: /quen-mat-khau, /dat-lai-mat-khau, locked reason, and 401 clean logout", () => {
+  test("4. Account security: /forgot-password, /reset-password, locked reason, and 401 clean logout", () => {
     assert.equal(
       existsSync(resolve(WEB_SRC, "app/api/auth/forgot-password/route.ts")),
       true,
@@ -428,30 +428,30 @@ describe("Wave 2a web features — unit tests", () => {
       "BFF route /api/auth/reset-password must exist"
     );
     assert.equal(
-      existsSync(resolve(WEB_SRC, "app/(shop)/quen-mat-khau/page.tsx")),
+      existsSync(resolve(WEB_SRC, "app/(shop)/forgot-password/page.tsx")),
       true,
-      "root /quen-mat-khau page must exist"
+      "root /forgot-password page must exist"
     );
     assert.equal(
-      existsSync(resolve(WEB_SRC, "app/(shop)/dat-lai-mat-khau/page.tsx")),
+      existsSync(resolve(WEB_SRC, "app/(shop)/reset-password/page.tsx")),
       true,
-      "root /dat-lai-mat-khau page must exist"
+      "root /reset-password page must exist"
     );
     assert.equal(
-      existsSync(resolve(WEB_SRC, "app/(site)/s/[host]/quen-mat-khau/page.tsx")),
+      existsSync(resolve(WEB_SRC, "app/(site)/s/[host]/forgot-password/page.tsx")),
       true,
-      "site /quen-mat-khau page must exist"
+      "site /forgot-password page must exist"
     );
     assert.equal(
-      existsSync(resolve(WEB_SRC, "app/(site)/s/[host]/dat-lai-mat-khau/page.tsx")),
+      existsSync(resolve(WEB_SRC, "app/(site)/s/[host]/reset-password/page.tsx")),
       true,
-      "site /dat-lai-mat-khau page must exist"
+      "site /reset-password page must exist"
     );
 
     const loginSrc = readFileSync(resolve(WEB_SRC, "features/account/AuthForms.tsx"), "utf8");
     assert.ok(
-      loginSrc.includes("/quen-mat-khau"),
-      "LoginForm must include a link to /quen-mat-khau"
+      loginSrc.includes("/forgot-password"),
+      "LoginForm must include a link to /forgot-password"
     );
 
     // Error mapping: account locked preserves reason, 409 carrier picked up gives clear Vietnamese message
@@ -485,11 +485,11 @@ describe("Wave 2a web features — unit tests", () => {
       `409 picked-up error must explain carrier already picked up parcel, got: ${pickedUpRes.message}`
     );
 
-    // Revoked token 401 triggers clean logout + redirect to /dang-nhap in SessionProvider
+    // Revoked token 401 triggers clean logout + redirect to /login in SessionProvider
     const sessionCtxSrc = readFileSync(resolve(WEB_SRC, "components/SessionProvider.tsx"), "utf8");
     assert.ok(
-      sessionCtxSrc.includes("/api/auth/logout") && sessionCtxSrc.includes("/dang-nhap"),
-      "SessionProvider must call /api/auth/logout and redirect to /dang-nhap on SESSION_EXPIRED_EVENT"
+      sessionCtxSrc.includes("/api/auth/logout") && sessionCtxSrc.includes("/login"),
+      "SessionProvider must call /api/auth/logout and redirect to /login on SESSION_EXPIRED_EVENT"
     );
   });
 
@@ -545,7 +545,7 @@ describe("Wave 2a web features — unit tests", () => {
       "orderView.ts must pass o.cancel_reason through localizeTimelineNote"
     );
     const sellerOrderDetailSrc =
-      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/don-hang/[id]/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(seller)/seller/orders/[id]/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/seller/SellerOrderDetailClient.tsx"), "utf8");
     assert.ok(
@@ -561,7 +561,7 @@ describe("Wave 2a web features — unit tests", () => {
       `return receipt confirmation must not map to order packing note: ${noteSellerRetRecv}`
     );
 
-    // ORD-B12 RETURNED filter tab on /don-hang
+    // ORD-B12 RETURNED filter tab on /orders
     assert.equal(
       orderMetaMod.ORDER_FILTER_TABS.some((t) => t.key === "RETURNED"),
       true,
@@ -572,7 +572,7 @@ describe("Wave 2a web features — unit tests", () => {
     assert.equal(
       sellerOrderDetailSrc.includes('src="/products/ao-thun-cotton-trang.png"'),
       false,
-      "/seller/don-hang/[id] must not hardcode /products/ao-thun-cotton-trang.png"
+      "/seller/orders/[id] must not hardcode /products/ao-thun-cotton-trang.png"
     );
 
     // USR-B10 super_admin in AdminUsersPanel + time filters in audit-log + redirect guards
@@ -596,13 +596,13 @@ describe("Wave 2a web features — unit tests", () => {
       "/admin/audit-log must support from_time and to_time filters"
     );
 
-    assert.equal(redirectMod.resolvePostLoginRedirect("seller", "/quen-mat-khau"), "/seller");
-    assert.equal(redirectMod.resolvePostLoginRedirect("admin", "/dat-lai-mat-khau"), "/admin");
-    assert.equal(orderMetaMod.normalizeNotificationHref("/verify-otp"), "/dang-ky");
+    assert.equal(redirectMod.resolvePostLoginRedirect("seller", "/forgot-password"), "/seller");
+    assert.equal(redirectMod.resolvePostLoginRedirect("admin", "/reset-password"), "/admin");
+    assert.equal(orderMetaMod.normalizeNotificationHref("/verify-otp"), "/register");
     assert.equal(orderMetaMod.normalizeNotificationHref("/seller/dashboard"), "/seller");
     assert.equal(
       orderMetaMod.normalizeNotificationHref("/seller/orders/abc"),
-      "/seller/don-hang/abc"
+      "/seller/orders/abc"
     );
   });
 
@@ -752,7 +752,7 @@ describe("Wave 2a web features — unit tests", () => {
     );
   });
 
-  test("9. [Review #4] next.config.ts security headers + /dat-lai-mat-khau strips token via history.replaceState", () => {
+  test("9. [Review #4] next.config.ts security headers + /reset-password strips token via history.replaceState", () => {
     const nextCfgSrc = readFileSync(resolve(WEB_ROOT, "next.config.ts"), "utf8");
     assert.ok(nextCfgSrc.includes("async headers()"), "next.config.ts must define async headers()");
     assert.ok(
@@ -769,8 +769,8 @@ describe("Wave 2a web features — unit tests", () => {
       "next.config.ts must set Referrer-Policy: strict-origin-when-cross-origin"
     );
     assert.ok(
-      nextCfgSrc.includes("/dat-lai-mat-khau") && nextCfgSrc.includes("no-referrer"),
-      "next.config.ts must set Referrer-Policy: no-referrer on /dat-lai-mat-khau"
+      nextCfgSrc.includes("/reset-password") && nextCfgSrc.includes("no-referrer"),
+      "next.config.ts must set Referrer-Policy: no-referrer on /reset-password"
     );
     assert.ok(
       nextCfgSrc.includes("Content-Security-Policy") &&
@@ -902,7 +902,7 @@ describe("Wave 2a web features — unit tests", () => {
     );
   });
 
-  test("12. [Edge #9] /dang-nhap?expired=1 waits for SessionProvider loading before calling /api/auth/logout", () => {
+  test("12. [Edge #9] /login?expired=1 waits for SessionProvider loading before calling /api/auth/logout", () => {
     const loginSrc = readFileSync(resolve(WEB_SRC, "features/account/AuthForms.tsx"), "utf8");
     assert.ok(
       /useSession\(\)/.test(loginSrc) && /loading/.test(loginSrc),
@@ -912,7 +912,7 @@ describe("Wave 2a web features — unit tests", () => {
       /if\s*\(\s*!expiredParam\s*\|\|\s*(?:loading|sessionLoading)\s*\|\|\s*isAuthenticated\s*\)\s*return;/.test(
         loginSrc
       ),
-      "/dang-nhap?expired=1 effect must guard with loading before calling /api/auth/logout"
+      "/login?expired=1 effect must guard with loading before calling /api/auth/logout"
     );
   });
 
@@ -961,7 +961,7 @@ describe("Wave 2a web features — unit tests", () => {
     );
   });
 
-  test("14. [Ponytail web] removes dead queue status aliases and duplicate mock carriers table in /admin/cau-hinh", () => {
+  test("14. [Ponytail web] removes dead queue status aliases and duplicate mock carriers table in /admin/settings", () => {
     // Dead aliases must fall back to neutral default instead of matching invented states
     for (const dead of ["open", "unresolved", "suspend", "assign", "resolved", "refund"]) {
       const meta = adminTypesMod.getReconciliationQueueStatusMeta(dead);
@@ -979,17 +979,17 @@ describe("Wave 2a web features — unit tests", () => {
     assert.equal(
       /s\s*===\s*"open"|s\s*===\s*"unresolved"|s\s*===\s*"suspend"/.test(doiSoatSrc),
       false,
-      "isQueueItemActionable in /admin/doi-soat must not check nonexistent status aliases"
+      "isQueueItemActionable in /admin/reconciliation must not check nonexistent status aliases"
     );
 
     const cauHinhSrc =
-      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/cau-hinh/page.tsx"), "utf8") +
+      readFileSync(resolve(WEB_SRC, "app/(admin)/admin/settings/page.tsx"), "utf8") +
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/admin/AdminConfigClient.tsx"), "utf8");
     assert.equal(
       cauHinhSrc.includes("cfg-carriers-heading") || cauHinhSrc.includes("carriersDraft"),
       false,
-      "/admin/cau-hinh must remove duplicate mock carriers section in tab dat_hang"
+      "/admin/settings must remove duplicate mock carriers section in tab dat_hang"
     );
   });
 });

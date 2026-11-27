@@ -615,7 +615,7 @@ test("runFallbackProductSearch filters by category, price, sort and paginates", 
 });
 
 test("buildSearchFilterUrl omits defaults and encodes query parameters", () => {
-  assert.equal(buildSearchFilterUrl({}), "/tim-kiem");
+  assert.equal(buildSearchFilterUrl({}), "/search");
   assert.equal(
     buildSearchFilterUrl({
       q: "áo thun",
@@ -625,7 +625,7 @@ test("buildSearchFilterUrl omits defaults and encodes query parameters", () => {
       sort: "price_asc",
       page: 2,
     }),
-    "/tim-kiem?q=%C3%A1o+thun&category=ao-thun&min_price=100000&max_price=300000&sort=price_asc&page=2"
+    "/search?q=%C3%A1o+thun&category=ao-thun&min_price=100000&max_price=300000&sort=price_asc&page=2"
   );
 });
 

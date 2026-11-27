@@ -33,12 +33,12 @@ export function PlatformFooter() {
                 <p className={COL_TITLE_CLASS}>NexusMart</p>
                 <ul className="flex flex-col gap-3">
                   <li>
-                    <Link href="/ve-nexusmart" className={LINK_CLASS}>
+                    <Link href="/about" className={LINK_CLASS}>
                       Về NexusMart
                     </Link>
                   </li>
                   <li>
-                    <Link href="/tro-giup" className={LINK_CLASS}>
+                    <Link href="/help" className={LINK_CLASS}>
                       Trợ giúp
                     </Link>
                   </li>
@@ -49,7 +49,7 @@ export function PlatformFooter() {
                 <p className={COL_TITLE_CLASS}>Người bán</p>
                 <ul className="flex flex-col gap-3">
                   <li>
-                    <Link href="/dang-ky?role=seller" className={LINK_CLASS}>
+                    <Link href="/register?role=seller" className={LINK_CLASS}>
                       Mở gian hàng
                     </Link>
                   </li>
@@ -59,7 +59,7 @@ export function PlatformFooter() {
                     </Link>
                   </li>
                   <li>
-                    <Link href="/dang-nhap" className={LINK_CLASS}>
+                    <Link href="/login" className={LINK_CLASS}>
                       Đăng nhập
                     </Link>
                   </li>
@@ -70,7 +70,7 @@ export function PlatformFooter() {
                 <p className={COL_TITLE_CLASS}>Mua sắm</p>
                 <ul className="flex flex-col gap-3">
                   <li>
-                    <Link href="/cua-hang" className={LINK_CLASS}>
+                    <Link href="/shops" className={LINK_CLASS}>
                       Các cửa hàng
                     </Link>
                   </li>

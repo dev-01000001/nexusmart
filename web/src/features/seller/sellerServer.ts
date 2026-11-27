@@ -68,7 +68,7 @@ export async function requireSellerPortalSession(nextPath = "/seller"): Promise<
 
 /**
  * Strict seller subpage guard:
- * - Unauthenticated users redirect to `/dang-nhap`.
+ * - Unauthenticated users redirect to `/login`.
  * - Non-seller, non-buyer roles (admin staff) receive 404.
  * - Buyers (or sellers without an assigned shopId) redirect to `/seller` to finish shop registration/approval.
  */

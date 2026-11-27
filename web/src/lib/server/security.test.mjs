@@ -245,13 +245,13 @@ test("assertSameOrigin rejects protocol mismatch between Origin and request", ()
 test("assertSameOrigin accepts same-origin Referer only when Origin header is absent", () => {
   const okReq = makeReq("http://bach-dang.nexusmart.localhost:3300/api/auth/logout", {
     host: "bach-dang.nexusmart.localhost:3300",
-    referer: "http://bach-dang.nexusmart.localhost:3300/tai-khoan",
+    referer: "http://bach-dang.nexusmart.localhost:3300/account",
   });
   assert.doesNotThrow(() => assertSameOrigin(okReq));
 
   const badReq = makeReq("http://bach-dang.nexusmart.localhost:3300/api/auth/logout", {
     host: "bach-dang.nexusmart.localhost:3300",
-    referer: "http://sai-gon.nexusmart.localhost:3300/tai-khoan",
+    referer: "http://sai-gon.nexusmart.localhost:3300/account",
   });
   assert.throws(
     () => assertSameOrigin(badReq),
@@ -449,7 +449,7 @@ test("buildLoginRedirectUrl always keeps Host (ignoring x-forwarded-host) and ho
   try {
     delete process.env.TRUST_PROXY_HEADERS;
     const req = makeReq(
-      "http://bach-dang.nexusmart.localhost:3300/thanh-toan/cho/pay-1?tab=qr",
+      "http://bach-dang.nexusmart.localhost:3300/checkout/pending/pay-1?tab=qr",
       {
         host: "bach-dang.nexusmart.localhost:3300",
         "x-forwarded-host": "evil.example",
@@ -465,7 +465,7 @@ test("buildLoginRedirectUrl always keeps Host (ignoring x-forwarded-host) and ho
     assert.equal(resolveForwardedClientIp(req.headers), null);
     assert.equal(
       buildLoginRedirectUrl(req).toString(),
-      "http://bach-dang.nexusmart.localhost:3300/dang-nhap?next=%2Fthanh-toan%2Fcho%2Fpay-1%3Ftab%3Dqr"
+      "http://bach-dang.nexusmart.localhost:3300/login?next=%2Fcheckout%2Fpending%2Fpay-1%3Ftab%3Dqr"
     );
 
     process.env.TRUST_PROXY_HEADERS = "true";
@@ -474,7 +474,7 @@ test("buildLoginRedirectUrl always keeps Host (ignoring x-forwarded-host) and ho
     assert.equal(resolveForwardedClientIp(req.headers), "203.0.113.9, 10.0.0.1");
     assert.equal(
       buildLoginRedirectUrl(req).toString(),
-      "https://bach-dang.nexusmart.localhost:3300/dang-nhap?next=%2Fthanh-toan%2Fcho%2Fpay-1%3Ftab%3Dqr"
+      "https://bach-dang.nexusmart.localhost:3300/login?next=%2Fcheckout%2Fpending%2Fpay-1%3Ftab%3Dqr"
     );
 
     // Invalid x-forwarded-proto is rejected even when TRUST_PROXY_HEADERS=true.
@@ -482,7 +482,7 @@ test("buildLoginRedirectUrl always keeps Host (ignoring x-forwarded-host) and ho
       host: "localhost:3300",
       "x-forwarded-proto": "javascript",
     });
-    assert.equal(resolveRequestProto(badProtoHeaders, "http://localhost:3300/tai-khoan"), "http");
+    assert.equal(resolveRequestProto(badProtoHeaders, "http://localhost:3300/account"), "http");
   } finally {
     if (prev === undefined) delete process.env.TRUST_PROXY_HEADERS;
     else process.env.TRUST_PROXY_HEADERS = prev;

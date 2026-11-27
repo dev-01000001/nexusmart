@@ -156,7 +156,7 @@ test("legacy redirect target stays on the site origin", () => {
   assert.equal(legacySiteTarget(origin), `${origin}/`);
   assert.equal(
     legacySiteTarget(origin, "ao-thun trắng"),
-    `${origin}/san-pham/ao-thun%20tr%E1%BA%AFng`
+    `${origin}/products/ao-thun%20tr%E1%BA%AFng`
   );
 });
 
@@ -174,7 +174,7 @@ test("legacy HTTP responses use 308/404 with no-store and safe decoding", () => 
   assert.equal(safeDecode("bad%ZZslug"), "bad%ZZslug");
 });
 
-test("platform seller registration routes /dang-ky?role=seller -> OTP -> /seller onboarding", () => {
+test("platform seller registration routes /register?role=seller -> OTP -> /seller onboarding", () => {
   assert.equal(resolveAfterRegisterHref("seller"), "/seller");
   assert.equal(resolveAfterRegisterHref("buyer"), undefined);
 
@@ -185,24 +185,24 @@ test("platform seller registration routes /dang-ky?role=seller -> OTP -> /seller
     "PlatformRegisterFrame must pass afterRegisterHref to RegisterForm for seller registration"
   );
 
-  const regPageSrc = readFileSync(resolve(__dirname, "../../app/(shop)/dang-ky/page.tsx"), "utf8");
+  const regPageSrc = readFileSync(resolve(__dirname, "../../app/(shop)/register/page.tsx"), "utf8");
   assert.ok(
     regPageSrc.includes('roleParam !== "buyer"') &&
       regPageSrc.includes('initialRole={isSellerIntent ? "seller" : "buyer"}'),
-    "/dang-ky?role=seller must pass initialRole='seller' to PlatformRegisterFrame"
+    "/register?role=seller must pass initialRole='seller' to PlatformRegisterFrame"
   );
 });
 
-test("directory pagination hrefs keep /#danh-ba-gian-hang on home and /cua-hang on directory page", () => {
-  assert.equal(homeDirectoryPageHref(0), "/#danh-ba-gian-hang");
-  assert.equal(homeDirectoryPageHref(1), "/#danh-ba-gian-hang");
-  assert.equal(homeDirectoryPageHref(2), "/?trang=2#danh-ba-gian-hang");
-  assert.equal(homeDirectoryPageHref(5), "/?trang=5#danh-ba-gian-hang");
+test("directory pagination hrefs keep /#shop-directory on home and /shops on directory page", () => {
+  assert.equal(homeDirectoryPageHref(0), "/#shop-directory");
+  assert.equal(homeDirectoryPageHref(1), "/#shop-directory");
+  assert.equal(homeDirectoryPageHref(2), "/?page=2#shop-directory");
+  assert.equal(homeDirectoryPageHref(5), "/?page=5#shop-directory");
 
-  assert.equal(storesDirectoryPageHref(0), "/cua-hang");
-  assert.equal(storesDirectoryPageHref(1), "/cua-hang");
-  assert.equal(storesDirectoryPageHref(2), "/cua-hang?trang=2");
-  assert.equal(storesDirectoryPageHref(5), "/cua-hang?trang=5");
+  assert.equal(storesDirectoryPageHref(0), "/shops");
+  assert.equal(storesDirectoryPageHref(1), "/shops");
+  assert.equal(storesDirectoryPageHref(2), "/shops?page=2");
+  assert.equal(storesDirectoryPageHref(5), "/shops?page=5");
 });
 
 test("directory response handles empty, out-of-range, and malformed gateway payloads safely", () => {
@@ -230,68 +230,68 @@ test("directory response handles empty, out-of-range, and malformed gateway payl
 
 test("platform role redirects route buyers to '/' (or safe same-host next) and sellers/admins to their areas", () => {
   const destNoNext = resolvePostLoginPath("platform", "buyer", null, "/");
-  const destWithSafeNext = resolvePostLoginPath("platform", "buyer", "/cua-hang", "/");
-  const destWithAdminNext = resolvePostLoginPath("platform", "buyer", "/admin/kiem-duyet", "/");
+  const destWithSafeNext = resolvePostLoginPath("platform", "buyer", "/shops", "/");
+  const destWithAdminNext = resolvePostLoginPath("platform", "buyer", "/admin/moderation", "/");
   const destOnboardingSeller = resolvePostLoginPath("platform", "buyer", null, "/", {
     hasShop: true,
   });
   assert.equal(destNoNext, "/");
-  assert.equal(destWithSafeNext, "/cua-hang");
+  assert.equal(destWithSafeNext, "/shops");
   assert.equal(destWithAdminNext, "/");
   assert.equal(destOnboardingSeller, "/seller");
-  assert.equal(sanitizeNextPath(destWithSafeNext, "/"), "/cua-hang");
-  assert.equal(sanitizeNextPath("/cua-hang?trang=2", "/"), "/cua-hang?trang=2");
+  assert.equal(sanitizeNextPath(destWithSafeNext, "/"), "/shops");
+  assert.equal(sanitizeNextPath("/shops?page=2", "/"), "/shops?page=2");
 });
 
-test("platform navigation keeps /cua-hang directory links while auth pages route buyers to '/'", () => {
+test("platform navigation keeps /shops directory links while auth pages route buyers to '/'", () => {
   const headerSrc = readFileSync(resolve(__dirname, "PlatformHeader.tsx"), "utf8");
   assert.ok(
-    headerSrc.includes('{ label: "Cửa hàng", href: "/cua-hang", matchPath: "/cua-hang" }') &&
-      headerSrc.includes('<Link href="/cua-hang">') &&
-      !headerSrc.includes("/#danh-ba-gian-hang"),
-    "PlatformHeader must point Cửa hàng and user menu directory link to /cua-hang"
+    headerSrc.includes('{ label: "Cửa hàng", href: "/shops", matchPath: "/shops" }') &&
+      headerSrc.includes('<Link href="/shops">') &&
+      !headerSrc.includes("/#shop-directory"),
+    "PlatformHeader must point Cửa hàng and user menu directory link to /shops"
   );
 
   const footerSrc = readFileSync(resolve(__dirname, "PlatformFooter.tsx"), "utf8");
   assert.ok(
-    footerSrc.includes('href="/cua-hang"') && !footerSrc.includes("/#danh-ba-gian-hang"),
-    "PlatformFooter must point Các cửa hàng to /cua-hang"
+    footerSrc.includes('href="/shops"') && !footerSrc.includes("/#shop-directory"),
+    "PlatformFooter must point Các cửa hàng to /shops"
   );
 
   const aboutSrc = readFileSync(
-    resolve(__dirname, "../../app/(shop)/(public)/ve-nexusmart/page.tsx"),
+    resolve(__dirname, "../../app/(shop)/(public)/about/page.tsx"),
     "utf8"
   );
   assert.ok(
-    aboutSrc.includes('redirect("/cua-hang")') &&
-      aboutSrc.includes('href="/cua-hang"') &&
-      !aboutSrc.includes("/#danh-ba-gian-hang"),
-    "/ve-nexusmart must redirect ?tab=stores and link Xem danh bạ to /cua-hang"
+    aboutSrc.includes('redirect("/shops")') &&
+      aboutSrc.includes('href="/shops"') &&
+      !aboutSrc.includes("/#shop-directory"),
+    "/about must redirect ?tab=stores and link Xem danh bạ to /shops"
   );
 
   const authFrameSrc = readFileSync(resolve(__dirname, "auth/PlatformAuthFrame.tsx"), "utf8");
   assert.ok(
     authFrameSrc.includes('buyerHref="/"') &&
-      authFrameSrc.includes('href="/cua-hang"') &&
-      !authFrameSrc.includes("/#danh-ba-gian-hang"),
-    "PlatformAuthFrame must keep directory links to /cua-hang and route buyers to '/'"
+      authFrameSrc.includes('href="/shops"') &&
+      !authFrameSrc.includes("/#shop-directory"),
+    "PlatformAuthFrame must keep directory links to /shops and route buyers to '/'"
   );
 
   const loginPageSrc = readFileSync(
-    resolve(__dirname, "../../app/(shop)/dang-nhap/page.tsx"),
+    resolve(__dirname, "../../app/(shop)/login/page.tsx"),
     "utf8"
   );
   assert.ok(
     loginPageSrc.includes('buyerHref="/"') &&
       loginPageSrc.includes("resolvePostLoginPath") &&
       loginPageSrc.includes("redirect(") &&
-      !loginPageSrc.includes("/cua-hang"),
-    "/dang-nhap must redirect signed-in users by role and pass buyerHref='/' to LoginForm"
+      !loginPageSrc.includes('"/shops"'),
+    "/login must redirect signed-in users by role and pass buyerHref='/' to LoginForm"
   );
 
   const homeSrc = readFileSync(resolve(__dirname, "PlatformHome.tsx"), "utf8");
   assert.ok(
-    homeSrc.includes('href="#danh-ba-gian-hang"'),
-    "PlatformHome hero CTA must keep in-page scroll to #danh-ba-gian-hang"
+    homeSrc.includes('href="#shop-directory"'),
+    "PlatformHome hero CTA must keep in-page scroll to #shop-directory"
   );
 });

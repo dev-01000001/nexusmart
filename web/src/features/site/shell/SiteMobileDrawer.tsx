@@ -68,12 +68,12 @@ export function SiteMobileDrawer({
             );
           })}
           <Link
-            href="/chinh-sach"
+            href="/policies"
             onClick={close}
-            aria-current={isActivePath(pathname, "/chinh-sach") ? "page" : undefined}
+            aria-current={isActivePath(pathname, "/policies") ? "page" : undefined}
             className={cn(
               "flex min-h-11 items-center rounded-md px-3.5 text-[15px] font-medium transition-colors",
-              isActivePath(pathname, "/chinh-sach")
+              isActivePath(pathname, "/policies")
                 ? "bg-primary text-primary-foreground"
                 : "bg-background text-foreground hover:bg-accent hover:text-accent-foreground"
             )}
@@ -88,12 +88,12 @@ export function SiteMobileDrawer({
           {isAuthenticated ? (
             <>
               <Button asChild className="min-h-11 w-full shadow-none">
-                <Link href="/don-hang" onClick={close}>
+                <Link href="/orders" onClick={close}>
                   Đơn hàng
                 </Link>
               </Button>
               <Button asChild variant="secondary" className="min-h-11 w-full shadow-none">
-                <Link href="/tai-khoan" onClick={close}>
+                <Link href="/account" onClick={close}>
                   Tài khoản
                 </Link>
               </Button>
@@ -106,14 +106,14 @@ export function SiteMobileDrawer({
                 </Link>
               </Button>
               <Button asChild variant="secondary" className="min-h-11 w-full shadow-none">
-                <Link href="/dang-ky" onClick={close}>
+                <Link href="/register" onClick={close}>
                   Tạo tài khoản
                 </Link>
               </Button>
             </>
           )}
           <Button asChild variant="outline" className="min-h-11 w-full shadow-none">
-            <Link href="/tra-cuu-don-hang" onClick={close}>
+            <Link href="/track-order" onClick={close}>
               Tra cứu đơn
             </Link>
           </Button>

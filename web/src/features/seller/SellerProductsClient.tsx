@@ -852,7 +852,7 @@ export function SellerProductsClient({
         }
         primaryAction={
           <Button size="sm" asChild>
-            <Link href="/seller/san-pham/moi">
+            <Link href="/seller/products/new">
               <Plus className="size-4" aria-hidden="true" />
               <span>Thêm sản phẩm</span>
             </Link>
@@ -903,7 +903,7 @@ export function SellerProductsClient({
           description="Nhấn Thêm sản phẩm hoặc Nhập file CSV để đăng bán sản phẩm đầu tiên."
           action={
             <Button size="sm" asChild>
-              <Link href="/seller/san-pham/moi">Thêm sản phẩm</Link>
+              <Link href="/seller/products/new">Thêm sản phẩm</Link>
             </Button>
           }
         />
@@ -1087,7 +1087,7 @@ export function SellerProductsClient({
                       !hasActiveFilters && tabCounts.all === 0 ? (
                         <div className="flex flex-wrap items-center justify-center gap-2">
                           <Button size="sm" asChild>
-                            <Link href="/seller/san-pham/moi">Thêm sản phẩm</Link>
+                            <Link href="/seller/products/new">Thêm sản phẩm</Link>
                           </Button>
                           <Button size="sm" variant="secondary" onClick={openImportModal}>
                             Nhập file CSV
@@ -1229,7 +1229,7 @@ export function SellerProductsClient({
                                 >
                                   <div className="inline-flex items-center justify-end gap-1">
                                     <Button variant="ghost" size="xs" asChild>
-                                      <Link href={`/seller/san-pham/${p.id}`}>Sửa</Link>
+                                      <Link href={`/seller/products/${p.id}`}>Sửa</Link>
                                     </Button>
                                     <Button
                                       type="button"
@@ -1410,7 +1410,7 @@ export function SellerProductsClient({
                                 {isExpanded ? "Đóng tồn" : "Sửa tồn"}
                               </Button>
                               <Button variant="ghost" size="sm" className="min-h-10" asChild>
-                                <Link href={`/seller/san-pham/${p.id}`}>Sửa</Link>
+                                <Link href={`/seller/products/${p.id}`}>Sửa</Link>
                               </Button>
                             </div>
                           </div>
@@ -1529,7 +1529,7 @@ export function SellerProductsClient({
                                 />
                                 <div className="min-w-0">
                                   <Link
-                                    href={`/seller/san-pham/${product.id}`}
+                                    href={`/seller/products/${product.id}`}
                                     className="line-clamp-1 font-medium text-foreground hover:text-brand hover:underline"
                                   >
                                     {product.name}
@@ -1576,7 +1576,7 @@ export function SellerProductsClient({
                                   Lịch sử tồn
                                 </Button>
                                 <Button variant="ghost" size="xs" asChild>
-                                  <Link href={`/seller/san-pham/${product.id}`}>Sửa</Link>
+                                  <Link href={`/seller/products/${product.id}`}>Sửa</Link>
                                 </Button>
                               </div>
                             </TableCell>
@@ -1595,7 +1595,7 @@ export function SellerProductsClient({
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <Link
-                              href={`/seller/san-pham/${product.id}`}
+                              href={`/seller/products/${product.id}`}
                               className="line-clamp-1 text-sm font-medium text-foreground"
                             >
                               {product.name} ({sku.name || sku.sku_code})
@@ -1640,7 +1640,7 @@ export function SellerProductsClient({
                               Lịch sử tồn
                             </Button>
                             <Button variant="ghost" size="sm" className="min-h-10" asChild>
-                              <Link href={`/seller/san-pham/${product.id}`}>Sửa</Link>
+                              <Link href={`/seller/products/${product.id}`}>Sửa</Link>
                             </Button>
                           </div>
                         </div>
@@ -1725,7 +1725,7 @@ export function SellerProductsClient({
                 </span>
                 <Button size="sm" asChild>
                   <Link
-                    href={`/seller/san-pham/${drawerProduct.id}`}
+                    href={`/seller/products/${drawerProduct.id}`}
                     onClick={() => setDrawerProductId(null)}
                   >
                     <span>Chỉnh sửa sản phẩm</span>
@@ -1922,7 +1922,7 @@ export function SellerProductsClient({
                                   <>
                                     {" · "}
                                     <Link
-                                      href={`/seller/don-hang/${item.order_id}`}
+                                      href={`/seller/orders/${item.order_id}`}
                                       className="font-medium text-brand hover:underline"
                                       onClick={closeStockHistory}
                                     >
@@ -1969,7 +1969,7 @@ export function SellerProductsClient({
                             <span>{formatStockHistoryReason(item.change_type, item.reason)}</span>
                             {item.order_id && (
                               <Link
-                                href={`/seller/don-hang/${item.order_id}`}
+                                href={`/seller/orders/${item.order_id}`}
                                 className="font-medium text-brand hover:underline"
                                 onClick={closeStockHistory}
                               >

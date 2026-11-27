@@ -17,7 +17,7 @@ test.describe("Storefront Verified Review Flow", () => {
     const fixture = await setupDeliveredSiteOrder(page, buyer);
 
     await test.step("1. Open delivered order on site and confirm receipt (DELIVERED -> COMPLETED)", async () => {
-      await page.goto(`/don-hang/${encodeURIComponent(fixture.orderId)}`);
+      await page.goto(`/orders/${encodeURIComponent(fixture.orderId)}`);
       await expect(page.locator("h1")).toContainText(/Chi tiết đơn/i);
       await assertNoHorizontalOverflow(page, "don-hang delivered before review");
 
@@ -30,7 +30,7 @@ test.describe("Storefront Verified Review Flow", () => {
       });
     });
 
-    await test.step("2. Submit 5-star verified review with safe image on /don-hang/<id>", async () => {
+    await test.step("2. Submit 5-star verified review with safe image on /orders/<id>", async () => {
       const reviewSection = page.getByRole("region", { name: "Đánh giá sản phẩm" });
       const fiveStarBtn = reviewSection.getByRole("radio", { name: "5 ★" }).first();
       await fiveStarBtn.click();
@@ -55,7 +55,7 @@ test.describe("Storefront Verified Review Flow", () => {
     });
 
     await test.step("3. Verify review appears publicly on site product detail page", async () => {
-      await page.goto(`/san-pham/${encodeURIComponent(fixture.productSlug)}`);
+      await page.goto(`/products/${encodeURIComponent(fixture.productSlug)}`);
       await expect(page.locator("h1")).toContainText(fixture.productName);
       await assertNoHorizontalOverflow(page, "san-pham PDP after review");
 

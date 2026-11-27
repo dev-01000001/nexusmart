@@ -77,7 +77,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
     await resetRateLimitKeys();
   });
 
-  it("a) Site host search (bach-dang) scopes strictly to shopId, matches accented & unaccented queries, SSR /tim-kiem 200, root host 404", async () => {
+  it("a) Site host search (bach-dang) scopes strictly to shopId, matches accented & unaccented queries, SSR /search 200, root host 404", async () => {
     const anonA = new Browser("search-anon-a").at(SITE_A_HOST);
     const anonRoot = new Browser("search-anon-root").at(ROOT_HOST);
 
@@ -158,11 +158,11 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
       }
     }
 
-    // 5. SSR GET /tim-kiem?q=... renders 200 on bach-dang host.
-    const ssrRes = await anonA.page(`/tim-kiem?q=${encodeURIComponent(accentedQuery)}`);
-    expectStatus(ssrRes, 200, `GET ${SITE_A_HOST}/tim-kiem?q=...`);
-    assert.ok(ssrRes.text.includes(SEEDED.bachDang.shopName), `/tim-kiem must render ${SEEDED.bachDang.shopName}`);
-    assertNoInternalErrorLeak(ssrRes.text, `GET ${SITE_A_HOST}/tim-kiem`);
+    // 5. SSR GET /search?q=... renders 200 on bach-dang host.
+    const ssrRes = await anonA.page(`/search?q=${encodeURIComponent(accentedQuery)}`);
+    expectStatus(ssrRes, 200, `GET ${SITE_A_HOST}/search?q=...`);
+    assert.ok(ssrRes.text.includes(SEEDED.bachDang.shopName), `/search must render ${SEEDED.bachDang.shopName}`);
+    assertNoInternalErrorLeak(ssrRes.text, `GET ${SITE_A_HOST}/search`);
   });
 
   it("b) Site host chat (bach-dang) & seller chat BFF on root: 401/404 guards, conversation/messages/ws-ticket, CSRF, cross-buyer & cross-seller isolation, auto-reply", async () => {

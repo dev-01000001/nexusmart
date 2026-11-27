@@ -55,7 +55,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             subtitle: "Đường nét tối giản, chất liệu chọn lọc và hoàn thiện chỉn chu.",
             image_url: "/models/model-ao-thun-trang.jpg",
             cta_label: "Xem bộ sưu tập",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
           blocks: [
             {
@@ -201,7 +201,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             subtitle: "Bộ sưu tập chọn lọc cho không gian sống và nhịp sống hiện đại.",
             image_url: "/banners/campaign-office.jpg",
             cta_label: "Xem ấn phẩm",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
           blocks: [
             {
@@ -225,7 +225,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             title: "Lookbook mùa này",
             subtitle: "",
             cta_label: "Xem danh mục",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
           blocks: [
             {
@@ -384,7 +384,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             subtitle: "Tìm nhanh theo tên sản phẩm, phân loại hoặc mã SKU.",
             image_url: "/banners/campaign-green-fiber.jpg",
             cta_label: "Mở kho hàng",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
         },
         {
@@ -542,7 +542,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             subtitle: "Nguyên liệu chọn lọc, hoàn thiện thủ công đồng đều từng lô.",
             image_url: "/banners/fabric-closeup.jpg",
             cta_label: "Xem sản phẩm xưởng",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
           blocks: [
             {
@@ -617,7 +617,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             subtitle: "Từ chọn lọc nguyên liệu đến kiểm định kỹ lưỡng trước đóng gói.",
             image_url: "/banners/vietnam-workshop.jpg",
             cta_label: "Xem giới thiệu xưởng",
-            cta_href: "/gioi-thieu",
+            cta_href: "/about",
           },
         },
         {
@@ -735,7 +735,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             subtitle: "Thiết kế gọn nhẹ, linh hoạt và bền bỉ cho mọi hoạt động.",
             image_url: "/banners/campaign-running.jpg",
             cta_label: "Xem sản phẩm",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
           blocks: [
             { id: "sp-h-b1", type: "badge", props: { label: "Bền nhẹ", tone: "accent" } },
@@ -811,7 +811,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             subtitle: "Kết hợp các dòng sản phẩm chủ lực để tối ưu chi phí vận chuyển.",
             image_url: "/banners/campaign-green-fiber.jpg",
             cta_label: "Xem danh mục",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
         },
       ],
@@ -901,7 +901,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             subtitle: "Sản xuất lô nhỏ, chăm chút từng đường nét hoàn thiện.",
             image_url: "/banners/fabric-closeup.jpg",
             cta_label: "Khám phá",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
         },
         {
@@ -927,7 +927,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             title: "Từ phòng mẫu",
             subtitle: "",
             cta_label: "Câu chuyện Maison",
-            cta_href: "/gioi-thieu",
+            cta_href: "/about",
           },
           blocks: [
             {
@@ -1075,13 +1075,13 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             subtitle: "Hoàn thiện chỉn chu, thông số minh bạch và hỗ trợ đổi trả.",
             image_url: "/models/model-ao-thun-xam-da.jpg",
             cta_label: "Mua ngay",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
           blocks: [
             {
               id: "op-h-b1",
               type: "cta",
-              props: { label: "Chính sách đổi trả", href: "/chinh-sach", style: "secondary" },
+              props: { label: "Chính sách đổi trả", href: "/policies", style: "secondary" },
             },
           ],
         },
@@ -1289,7 +1289,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             subtitle: "Tồn kho theo từng phân loại và đơn giá cập nhật trực tiếp.",
             image_url: "/banners/vietnam-workshop.jpg",
             cta_label: "Mở toàn bộ bảng SKU",
-            cta_href: "/san-pham",
+            cta_href: "/products",
           },
         },
         {

@@ -210,8 +210,8 @@ describe("17. Wave 3b reviews, banned-keyword moderation, prohibited category & 
       );
 
       // Site PDP SSR renders review stats & comment cleanly.
-      const pdp = await anonA.page(`/san-pham/${encodeURIComponent(product.slug)}`);
-      expectStatus(pdp, 200, `GET ${SITE_A_HOST}/san-pham/${product.slug}`);
+      const pdp = await anonA.page(`/products/${encodeURIComponent(product.slug)}`);
+      expectStatus(pdp, 200, `GET ${SITE_A_HOST}/products/${product.slug}`);
       assert.ok(pdp.text.includes(reviewComment), "site PDP SSR must display verified review comment");
     } finally {
       if (blockKwId) {
@@ -334,8 +334,8 @@ describe("17. Wave 3b reviews, banned-keyword moderation, prohibited category & 
       productId = null;
 
       // Site PDP returns 200 with discontinued notice & noindex meta.
-      const pdp = await buyerA.page(`/san-pham/${encodeURIComponent(product.slug)}`);
-      expectStatus(pdp, 200, `discontinued PDP ${SITE_A_HOST}/san-pham/${product.slug}`);
+      const pdp = await buyerA.page(`/products/${encodeURIComponent(product.slug)}`);
+      expectStatus(pdp, 200, `discontinued PDP ${SITE_A_HOST}/products/${product.slug}`);
       assert.ok(
         pdp.text.includes("Sản phẩm này đã ngừng kinh doanh."),
         "discontinued PDP must display 'Sản phẩm này đã ngừng kinh doanh.'"

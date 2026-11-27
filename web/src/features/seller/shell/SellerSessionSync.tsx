@@ -139,7 +139,7 @@ export function SellerSessionSync({ userId, shopName }: SellerSessionSyncProps) 
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => void logout("/dang-nhap")}
+                onClick={() => void logout("/login")}
               >
                 Đăng nhập lại
               </Button>

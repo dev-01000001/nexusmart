@@ -414,7 +414,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
 
   async function shipOrderViaUi(page, seg, orderId) {
     const sellerTok = await ensureSellerToken();
-    await gotoPage(page, `${origin}/seller/don-hang/${orderId}`);
+    await gotoPage(page, `${origin}/seller/orders/${orderId}`);
 
     const confirmBtn = page
       .getByRole("button", { name: /^Xác nhận đơn$/i })
@@ -519,7 +519,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
   ) {
     const buyerTok = await ensureBuyerToken();
     if (recordVideo) {
-      await gotoPage(page, `${st.siteUrl}/don-hang/${orderId}`);
+      await gotoPage(page, `${st.siteUrl}/orders/${orderId}`);
     }
 
     for (const [rawStatus, desc, caption] of [
@@ -577,7 +577,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         .waitForLoadState("networkidle", { timeout: 10_000 })
         .catch(() => {});
     } else {
-      await gotoPage(page, `${st.siteUrl}/don-hang/${orderId}`);
+      await gotoPage(page, `${st.siteUrl}/orders/${orderId}`);
     }
     await page
       .getByText(/Đã giao/i)
@@ -640,7 +640,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         seg.cap("[Người bán] Vào trang chủ nền tảng NexusMart");
         await gotoPage(page, `${origin}/`);
         seg.cap("[Người bán] Mở trang đăng ký tài khoản");
-        await gotoPage(page, `${origin}/dang-ky`);
+        await gotoPage(page, `${origin}/register`);
 
         const sellerRole = page
           .getByRole("radio", { name: /Người bán/i })
@@ -696,8 +696,8 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         ) {
           await verifyBtn.click();
         }
-        await page.waitForURL(/\/seller|\/dang-nhap/, { timeout: 30_000 });
-        if (/\/dang-nhap/.test(page.url())) {
+        await page.waitForURL(/\/seller|\/login/, { timeout: 30_000 });
+        if (/\/login/.test(page.url())) {
           seg.cap("[Người bán] Đăng nhập lần đầu");
           await page.getByLabel(/^Email$/i).fill(st.seller.email);
           await page
@@ -814,7 +814,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
       title: "Admin duyệt gian hàng",
       async fn(page, seg) {
         seg.cap("[Admin] Đăng nhập cổng quản trị");
-        await gotoPage(page, `${origin}/dang-nhap`);
+        await gotoPage(page, `${origin}/login`);
         await page.getByLabel(/^Email$/i).fill(CREDS.admin.email);
         await page
           .getByLabel(/Mật khẩu/i)
@@ -827,7 +827,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         await page.waitForURL(/\/admin/, { timeout: 30_000 });
 
         seg.cap("[Admin] Mở hàng đợi duyệt gian hàng");
-        await gotoPage(page, `${origin}/admin/gian-hang`);
+        await gotoPage(page, `${origin}/admin/shops`);
         const searchBox = page.getByRole("searchbox").first();
         await searchBox.waitFor({ state: "visible", timeout: 10_000 });
         await searchBox.fill(st.shopName);
@@ -925,7 +925,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         seg.cap(
           "[Người bán] Mở form thêm sản phẩm mới (trống, không còn SKU áo mẫu)",
         );
-        await gotoPage(page, `${origin}/seller/san-pham/moi`);
+        await gotoPage(page, `${origin}/seller/products/new`);
         await page
           .getByRole("heading", { level: 1, name: /Thêm sản phẩm mới/i })
           .waitFor({ state: "visible", timeout: 15_000 });
@@ -1043,7 +1043,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByRole("button", { name: "Đăng bán sản phẩm" })
           .first()
           .click();
-        await page.waitForURL(/\/seller\/san-pham\/(?!moi)[0-9a-f-]+/i, {
+        await page.waitForURL(/\/seller\/products\/(?!moi)[0-9a-f-]+/i, {
           timeout: 25_000,
         });
 
@@ -1113,7 +1113,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
       title: "Admin kiểm duyệt sản phẩm",
       async fn(page, seg) {
         seg.cap("[Admin] Mở hàng đợi kiểm duyệt sản phẩm");
-        await gotoPage(page, `${origin}/admin/kiem-duyet`);
+        await gotoPage(page, `${origin}/admin/moderation`);
         const searchBox = page.getByRole("searchbox", {
           name: /Tìm kiếm trong hàng đợi/i,
         });
@@ -1367,7 +1367,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         await gotoPage(page, `${st.siteUrl}/`);
 
         seg.cap("[Khách] Đăng ký tài khoản trên site");
-        await gotoPage(page, `${st.siteUrl}/dang-ky`);
+        await gotoPage(page, `${st.siteUrl}/register`);
         await page.getByLabel(/Họ và tên/i).fill(st.buyer.name);
         await page.getByLabel(/^Email$/i).fill(st.buyer.email);
         const phoneInput = page.getByLabel(/Số điện thoại/i);
@@ -1406,10 +1406,10 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         ) {
           await verifyBtn.click();
         }
-        await page.waitForURL((u) => !/\/dang-ky/.test(u.pathname), {
+        await page.waitForURL((u) => !/\/register/.test(u.pathname), {
           timeout: 30_000,
         });
-        if (/\/dang-nhap/.test(page.url())) {
+        if (/\/login/.test(page.url())) {
           await page.getByLabel(/^Email$/i).fill(st.buyer.email);
           await page
             .getByLabel(/Mật khẩu/i)
@@ -1419,14 +1419,14 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
             .getByRole("button", { name: /Đăng nhập/i })
             .last()
             .click();
-          await page.waitForURL((u) => !/\/dang-nhap/.test(u.pathname), {
+          await page.waitForURL((u) => !/\/login/.test(u.pathname), {
             timeout: 30_000,
           });
         }
         await ensureBuyerToken();
 
         seg.cap(`[Khách] Chọn sản phẩm “${st.productName}” biến thể Men lam`);
-        await gotoPage(page, `${st.siteUrl}/san-pham`);
+        await gotoPage(page, `${st.siteUrl}/products`);
         await page.getByRole("main").getByText(st.productName).first().click();
         await page
           .getByRole("heading", { level: 1 })
@@ -1457,8 +1457,8 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           `Thêm vào giỏ thất bại: HTTP ${addCartRes.status()}`,
         );
 
-        await gotoPage(page, `${st.siteUrl}/gio-hang`);
-        await gotoPage(page, `${st.siteUrl}/thanh-toan`);
+        await gotoPage(page, `${st.siteUrl}/cart`);
+        await gotoPage(page, `${st.siteUrl}/checkout`);
         await page
           .getByRole("heading", { level: 1, name: /Thanh toán/i })
           .waitFor({ state: "visible", timeout: 15_000 });
@@ -1547,7 +1547,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
             .first()
             .waitFor({ state: "visible", timeout: 15_000 });
 
-          await gotoPage(page, `${st.siteUrl}/thanh-toan`);
+          await gotoPage(page, `${st.siteUrl}/checkout`);
           await page
             .getByRole("heading", { level: 1, name: /Thanh toán/i })
             .waitFor({ state: "visible", timeout: 15_000 });
@@ -1565,8 +1565,8 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByRole("button", { name: /^Đặt hàng/i })
           .first()
           .click();
-        await page.waitForURL(/\/don-hang\/([0-9a-f-]+)/i, { timeout: 30_000 });
-        const m = page.url().match(/\/don-hang\/([^/?#]+)/);
+        await page.waitForURL(/\/orders\/([0-9a-f-]+)/i, { timeout: 30_000 });
+        const m = page.url().match(/\/orders\/([^/?#]+)/);
         assert(
           Boolean(m?.[1]),
           `Không tách được mã đơn COD từ URL: ${page.url()}`,
@@ -1713,7 +1713,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
       title: "Khách mua lần 2 bằng VietQR + webhook ngân hàng",
       async fn(page, seg) {
         seg.cap("[Khách] Mua biến thể Men rạn và thanh toán bằng VietQR");
-        await gotoPage(page, `${st.siteUrl}/san-pham`);
+        await gotoPage(page, `${st.siteUrl}/products`);
         await page.getByRole("main").getByText(st.productName).first().click();
         await page
           .getByRole("heading", { level: 1 })
@@ -1740,7 +1740,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           `Thêm Men rạn vào giỏ thất bại: HTTP ${addCartRes.status()}`,
         );
 
-        await gotoPage(page, `${st.siteUrl}/thanh-toan`);
+        await gotoPage(page, `${st.siteUrl}/checkout`);
         await page
           .getByRole("heading", { level: 1, name: /Thanh toán/i })
           .waitFor({ state: "visible", timeout: 15_000 });
@@ -1760,7 +1760,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByRole("button", { name: /^Đặt hàng/i })
           .first()
           .click();
-        await page.waitForURL(/\/thanh-toan\/cho\/([^/?#]+)/, {
+        await page.waitForURL(/\/checkout\/pending\/([^/?#]+)/, {
           timeout: 30_000,
         });
         const payIdMatch = page.url().match(/\/cho\/([^/?#]+)/);
@@ -1810,8 +1810,8 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           `Webhook payment VietQR trả HTTP ${wh.status}: ${wh.text}`,
         );
 
-        await page.waitForURL(/\/don-hang\//, { timeout: 30_000 });
-        const ordMatch = page.url().match(/\/don-hang\/([^/?#]+)/);
+        await page.waitForURL(/\/orders\//, { timeout: 30_000 });
+        const ordMatch = page.url().match(/\/orders\/([^/?#]+)/);
         st.qrOrderId = ordMatch?.[1] || orderQuery || "";
         assert(
           Boolean(st.qrOrderId),
@@ -1948,7 +1948,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
       title: "Người bán hoàn tiền ngay cho yêu cầu trả hàng",
       async fn(page, seg) {
         seg.cap("[Người bán] Mở danh sách Trả hàng → xem chi tiết");
-        await gotoPage(page, `${origin}/seller/tra-hang`);
+        await gotoPage(page, `${origin}/seller/returns`);
         const detailBtn = page
           .getByRole("button", { name: "Chi tiết" })
           .first();
@@ -1999,7 +1999,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
       title: "Admin mở đối soát và kiểm tra số dư + sổ cái trước giải ngân",
       async fn(page, seg) {
         seg.cap("[Admin] Mở trang Đối soát tài chính");
-        await gotoPage(page, `${origin}/admin/doi-soat`);
+        await gotoPage(page, `${origin}/admin/reconciliation`);
         await page
           .getByRole("heading", { level: 1, name: /Đối soát/i })
           .waitFor({ state: "visible", timeout: 15_000 });
@@ -2041,7 +2041,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
       title: "Người bán khai tài khoản ngân hàng + xác thực OTP Mailpit",
       async fn(page, seg) {
         seg.cap("[Người bán] Mở Tài chính → tab Tài khoản ngân hàng");
-        await gotoPage(page, `${origin}/seller/tai-chinh`);
+        await gotoPage(page, `${origin}/seller/finance`);
         await page
           .getByRole("heading", { level: 1, name: /Tài chính/i })
           .waitFor({ state: "visible", timeout: 15_000 });
@@ -2124,7 +2124,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         const beforePending = Number(beforeRes.data.pending_vnd);
 
         seg.cap("[Admin] Mở Đối soát → thẻ Giải ngân sớm");
-        await gotoPage(page, `${origin}/admin/doi-soat`);
+        await gotoPage(page, `${origin}/admin/reconciliation`);
         await page
           .getByRole("heading", { level: 2, name: "Giải ngân sớm" })
           .waitFor({ state: "visible", timeout: 15_000 });
@@ -2220,7 +2220,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         st.withdrawAmountVnd = avail;
 
         seg.cap(`[Người bán] Mở Tài chính → bấm Rút tiền (${avail}₫)`);
-        await gotoPage(page, `${origin}/seller/tai-chinh`);
+        await gotoPage(page, `${origin}/seller/finance`);
         await page
           .getByRole("button", { name: /^Rút tiền$/ })
           .first()
@@ -2276,7 +2276,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
       title: "Admin duyệt chi trả người bán và kiểm sổ dư cuối",
       async fn(page, seg) {
         seg.cap("[Admin] Mở Đối soát → tab Chi trả người bán");
-        await gotoPage(page, `${origin}/admin/doi-soat`);
+        await gotoPage(page, `${origin}/admin/reconciliation`);
         await page
           .getByRole("tab", { name: /Chi trả người bán/i })
           .first()

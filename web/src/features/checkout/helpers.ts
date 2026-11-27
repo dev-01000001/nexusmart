@@ -1157,7 +1157,7 @@ export interface StoredPendingCheckoutKey {
  * still restored and sent — letting the server replay or return 409 IDEMPOTENCY_KEY_CONFLICT.
  *
  * ponytail: chỉ lưu khoá đang chờ ở sessionStorage trong cùng 1 tab để chống tạo đơn trùng qua F5;
- * hai tab khác nhau cùng mở /thanh-toan chấp nhận dùng khoá riêng (không dựng lock/BroadcastChannel đa tab).
+ * hai tab khác nhau cùng mở /checkout chấp nhận dùng khoá riêng (không dựng lock/BroadcastChannel đa tab).
  */
 export function buildCheckoutIdempotencySignature(input: {
   userId: string;
@@ -1276,7 +1276,7 @@ export function prunePendingCheckoutKeyForUser(
 /**
  * Returns true ONLY once the server has authoritatively confirmed an empty available cart
  * (`cartLoaded && !cartLoading && !cartError && availableCartItemCount === 0`) while a stale
- * pending checkout key is hydrated, so CheckoutClient can show a `/don-hang` check reminder and
+ * pending checkout key is hydrated, so CheckoutClient can show a `/orders` check reminder and
  * evict the old key without weakening F5 duplicate-order protection while items remain in cart.
  */
 export function shouldClearPendingKeyOnConfirmedEmptyCart(input: {
@@ -1368,7 +1368,7 @@ export function getCheckoutPreviewBlockReason(input: {
 }
 
 /**
- * Shared manual voucher preview probe factory used by both /gio-hang and /thanh-toan.
+ * Shared manual voucher preview probe factory used by both /cart and /checkout.
  */
 export function createManualVoucherPreviewFn(input: {
   getShopItems: () => Array<{
@@ -1749,7 +1749,7 @@ export function evaluatePaymentMethodForCheckout(
  * Resolves the post-checkout destination route:
  * - Zero-VND orders (total_payable_vnd <= 0) or already-SUCCEEDED payments are immediately CONFIRMED
  *   by the backend and MUST go straight to the order detail/list page (never to VietQR/ZaloPay waiting).
- * - Positive-amount pending online payments (VietQR / ZaloPay) go to `/thanh-toan/cho/[paymentId]`.
+ * - Positive-amount pending online payments (VietQR / ZaloPay) go to `/checkout/pending/[paymentId]`.
  */
 export function resolvePostCheckoutHref(
   res: Pick<
@@ -1767,12 +1767,12 @@ export function resolvePostCheckoutHref(
   const payable = typeof res.total_payable_vnd === "number" ? res.total_payable_vnd : 0;
 
   if (isOnline && res.payment_id && payable > 0 && paymentStatus !== "SUCCEEDED") {
-    return `/thanh-toan/cho/${encodeURIComponent(res.payment_id)}`;
+    return `/checkout/pending/${encodeURIComponent(res.payment_id)}`;
   }
   if (Array.isArray(res.orders) && res.orders.length === 1 && res.orders[0]?.id) {
-    return `/don-hang/${encodeURIComponent(res.orders[0].id)}`;
+    return `/orders/${encodeURIComponent(res.orders[0].id)}`;
   }
-  return "/don-hang";
+  return "/orders";
 }
 
 const CHECKOUT_METHOD_ORDER: readonly GatewayPaymentMethod[] = ["COD", "VIETQR", "ZALOPAY"];

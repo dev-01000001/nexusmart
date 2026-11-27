@@ -210,7 +210,7 @@ export function SiteDirectoryEmpty() {
         <p className="text-[length:var(--home-fs-body)] leading-[1.5] text-[var(--home-ink-2)]">
           Chưa có cửa hàng nào xuất bản. Cửa hàng đầu tiên có thể là của bạn.
         </p>
-        <Link href="/dang-ky?role=seller" className={EMPTY_CTA_CLS}>
+        <Link href="/register?role=seller" className={EMPTY_CTA_CLS}>
           Mở gian hàng
         </Link>
       </div>

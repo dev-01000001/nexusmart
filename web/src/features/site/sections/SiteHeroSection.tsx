@@ -108,7 +108,7 @@ export function renderHeroSection(
     "/banners/vietnam-workshop.jpg";
 
   const ctaLabel = props.cta_label?.trim() || "Xem sản phẩm";
-  const ctaHref = sanitizeSafeHref(props.cta_href, "/san-pham");
+  const ctaHref = sanitizeSafeHref(props.cta_href, "/products");
   const titleText = props.title.trim() || brandName;
   const subtitleText = props.subtitle?.trim() || "";
   const HeadingTag = isFirstHeading ? "h1" : "h2";

@@ -58,25 +58,25 @@ describe("21. Wave 3b-3 A8 (Guest order lookup, pre-pickup address change, selle
     await resetRateLimitKeys();
   });
 
-  it("1. [B15 & UC-B08] Retired /hoi-vien 404 on root, site /tra-cuu-don-hang, /api/orders/lookup isolation & 429 Retry-After", async () => {
+  it("1. [B15 & UC-B08] Retired /hoi-vien 404 on root, site /track-order, /api/orders/lookup isolation & 429 Retry-After", async () => {
     const anonRoot = new Browser("a8-anon-root").at(ROOT_HOST);
     const anonA = new Browser("a8-anon-a").at(SITE_A_HOST);
     const anonB = new Browser("a8-anon-b").at(SITE_B_HOST);
 
     // Retired marketplace routes return 404 on root.
     assert.equal((await anonRoot.page("/hoi-vien")).status, 404, "root /hoi-vien must return 404");
-    assert.equal((await anonRoot.page("/tra-cuu-don-hang")).status, 404, "root /tra-cuu-don-hang must return 404");
+    assert.equal((await anonRoot.page("/track-order")).status, 404, "root /track-order must return 404");
     assert.equal(
       (await anonRoot.post("/api/orders/lookup", { order_code: "NM-NONE", phone: "0900000000" })).status,
       404,
       "root /api/orders/lookup must return 404"
     );
 
-    // Site /tra-cuu-don-hang renders 200 without fake static demo data.
-    const lookupPage = await anonA.page("/tra-cuu-don-hang");
-    expectStatus(lookupPage, 200, `GET ${SITE_A_HOST}/tra-cuu-don-hang`);
-    assert.equal(lookupPage.text.includes("NM-261120-"), false, "/tra-cuu-don-hang must not contain fake NM-261120- sample");
-    assert.equal(lookupPage.text.includes("guestOrderLookup"), false, "/tra-cuu-don-hang must not reference guestOrderLookup");
+    // Site /track-order renders 200 without fake static demo data.
+    const lookupPage = await anonA.page("/track-order");
+    expectStatus(lookupPage, 200, `GET ${SITE_A_HOST}/track-order`);
+    assert.equal(lookupPage.text.includes("NM-261120-"), false, "/track-order must not contain fake NM-261120- sample");
+    assert.equal(lookupPage.text.includes("guestOrderLookup"), false, "/track-order must not reference guestOrderLookup");
 
     // Place a real order on site A and test public lookup + cross-site isolation + rate limit.
     const buyerA = new Browser("a8-lookup-b").at(SITE_A_HOST);

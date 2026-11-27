@@ -1,5 +1,5 @@
-// Pure types, normalizers, and validators for Admin Complaints (/admin/khieu-nai)
-// and Admin Platform Configuration (/admin/cau-hinh).
+// Pure types, normalizers, and validators for Admin Complaints (/admin/disputes)
+// and Admin Platform Configuration (/admin/settings).
 // Zero I/O, zero DOM, safe for server components, route handlers, client components, and Node tests.
 import type { PillTone } from "./adminMeta.ts";
 import { sanitizeSafeUrl } from "../../lib/site/theme.ts";

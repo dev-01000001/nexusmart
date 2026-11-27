@@ -30,7 +30,7 @@ const AMBIGUOUS_CHECKOUT_ERROR_CODES = new Set<string>([
  * Gateway maps gRPC Unavailable -> 503 UNAVAILABLE, DeadlineExceeded -> 504 DEADLINE_EXCEEDED,
  * Aborted -> 409 ABORTED, Canceled -> 500 INTERNAL_ERROR (BFF -> 503 UNAVAILABLE) or 499 CANCELED.
  * Together with network/fetch rejections (non-HTTP errors), the order MAY already have been created
- * and will finish asynchronously. Callers must keep the same Idempotency-Key and guide users to /don-hang.
+ * and will finish asynchronously. Callers must keep the same Idempotency-Key and guide users to /orders.
  */
 export function isAmbiguousCheckoutSubmitError(err: unknown): boolean {
   if (!err || typeof err !== "object") return true;

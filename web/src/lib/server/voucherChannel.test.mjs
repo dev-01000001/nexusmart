@@ -71,7 +71,7 @@ registerHooks({
     if (specifier === "next/headers") return { shortCircuit: true, url: "virtual:next-headers" };
     if (specifier === "next/navigation")
       return { shortCircuit: true, url: "virtual:next-navigation" };
-    if (specifier === "./CheckoutClient" && context.parentURL?.includes("/thanh-toan/page.tsx")) {
+    if (specifier === "./CheckoutClient" && context.parentURL?.includes("/checkout/page.tsx")) {
       return { shortCircuit: true, url: "virtual:checkout-client" };
     }
     if (specifier.startsWith("@/")) {
@@ -113,7 +113,7 @@ const { loadShopSiteRenderData } = await import("./sites.ts");
 const { fetchAccountPageData } = await import("../../features/account/account.server.ts");
 const { loadSiteVouchers } = await import("../../features/site/siteContext.server.ts");
 const { default: SiteCheckoutPage } = await import(
-  "../../app/(site)/s/[host]/thanh-toan/page.tsx"
+  "../../app/(site)/s/[host]/checkout/page.tsx"
 );
 
 const SITE_HOST = "shop-a.nexusmart.localhost";

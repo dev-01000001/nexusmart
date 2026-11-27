@@ -19,7 +19,7 @@ test.describe("Storefront Buyer Return Request Flow", () => {
     const fixture = await setupDeliveredSiteOrder(page, buyer);
 
     await test.step("1. Open delivered order and submit return request via modal sheet", async () => {
-      await page.goto(`/don-hang/${encodeURIComponent(fixture.orderId)}`);
+      await page.goto(`/orders/${encodeURIComponent(fixture.orderId)}`);
       await expect(page.locator("h1")).toContainText(/Chi tiết đơn/i);
       await assertNoHorizontalOverflow(page, "don-hang delivered before return");
 
@@ -37,7 +37,7 @@ test.describe("Storefront Buyer Return Request Flow", () => {
       await expect(dialog).toBeHidden({ timeout: 15_000 });
     });
 
-    await test.step("2. Verify return status & external evidence link (example.com) on /don-hang/<id>", async () => {
+    await test.step("2. Verify return status & external evidence link (example.com) on /orders/<id>", async () => {
       const returnSection = page.getByRole("region", { name: "Yêu cầu đổi trả" });
       await expect(returnSection).toBeVisible();
       await expect(returnSection).toContainText(returnDetail);

@@ -1,6 +1,7 @@
 // Shared types, pure normalizers, and input validators for buyer & seller AI assistant features.
 // Zero React or Next.js imports so this module runs identically in BFF routes, UI, and Node 22 tests.
 import { formatInt, formatPercent, formatVnd } from "../../lib/format.ts";
+import { normalizeLegacyRelativeUrl } from "../../lib/legacyPaths.ts";
 import { sanitizeSafeUrl } from "../../lib/site/theme.ts";
 import type { AssistantSseEvent } from "./sseParser.ts";
 
@@ -265,22 +266,21 @@ export function sanitizeAssistantError(code?: string, rawMessage?: string): stri
 
 const SITE_STATIC_ROUTES = new Set([
   "/",
-  "/san-pham",
-  "/tim-kiem",
+  "/products",
+  "/search",
   "/flash-sale",
-  "/voucher",
-  "/gio-hang",
-  "/thanh-toan",
-  "/don-hang",
-  "/tra-cuu-don-hang",
-  "/tra-cuu-don",
-  "/tai-khoan",
-  "/gioi-thieu",
-  "/chinh-sach",
-  "/dang-nhap",
-  "/dang-ky",
-  "/quen-mat-khau",
-  "/dat-lai-mat-khau",
+  "/vouchers",
+  "/cart",
+  "/checkout",
+  "/orders",
+  "/track-order",
+  "/account",
+  "/about",
+  "/policies",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
 ]);
 
 function normalizeSiteRouteHref(rawHref: string): string {
@@ -288,9 +288,10 @@ function normalizeSiteRouteHref(rawHref: string): string {
   if (!safe) return "";
   if (safe.startsWith("https://")) return safe;
 
-  const hashIdx = safe.indexOf("#");
-  const withoutHash = hashIdx >= 0 ? safe.slice(0, hashIdx) : safe;
-  const hash = hashIdx >= 0 ? safe.slice(hashIdx) : "";
+  const canonical = normalizeLegacyRelativeUrl(safe, "site");
+  const hashIdx = canonical.indexOf("#");
+  const withoutHash = hashIdx >= 0 ? canonical.slice(0, hashIdx) : canonical;
+  const hash = hashIdx >= 0 ? canonical.slice(hashIdx) : "";
   const queryIdx = withoutHash.indexOf("?");
   const rawPath = queryIdx >= 0 ? withoutHash.slice(0, queryIdx) : withoutHash;
   const query = queryIdx >= 0 ? withoutHash.slice(queryIdx) : "";
@@ -304,17 +305,16 @@ function normalizeSiteRouteHref(rawHref: string): string {
     path === "/policy" ||
     path.startsWith("/policy/")
   ) {
-    return "/chinh-sach#info-policies";
+    return "/policies#info-policies";
   }
-  if (path === "/cart") return "/gio-hang";
-  if (path === "/orders" || path === "/tai-khoan/don-hang") return "/don-hang";
+  if (path === "/account/orders" || path === "/orders") return "/orders";
 
   if (SITE_STATIC_ROUTES.has(path)) {
     return `${path}${query}${hash}`;
   }
   if (
-    (path.startsWith("/san-pham/") && path.length > "/san-pham/".length) ||
-    (path.startsWith("/don-hang/") && path.length > "/don-hang/".length)
+    (path.startsWith("/products/") && path.length > "/products/".length) ||
+    (path.startsWith("/orders/") && path.length > "/orders/".length)
   ) {
     return `${path}${query}${hash}`;
   }
@@ -372,13 +372,14 @@ function parseProductCard(raw: unknown): AssistantProductCard | null {
   const safeImg = sanitizeSafeUrl(rawImg) || undefined;
 
   const rawHref = asString(raw.href ?? raw.url);
+  const normalizedExplicit = rawHref ? normalizeLegacyRelativeUrl(rawHref, "site") : "";
   const safeExplicitHref =
-    rawHref.startsWith("/san-pham/") &&
-    rawHref.length > "/san-pham/".length &&
-    !rawHref.includes("..")
-      ? sanitizeSafeUrl(rawHref)
+    normalizedExplicit.startsWith("/products/") &&
+    normalizedExplicit.length > "/products/".length &&
+    !normalizedExplicit.includes("..")
+      ? sanitizeSafeUrl(normalizedExplicit)
       : "";
-  const href = safeExplicitHref || `/san-pham/${encodeURIComponent(slug)}`;
+  const href = safeExplicitHref || `/products/${encodeURIComponent(slug)}`;
 
   const stockCount = asInt(raw.available_stock ?? raw.availableStock ?? raw.stock);
   const inStockFlag =
@@ -478,7 +479,7 @@ function parseOrderCard(raw: unknown): AssistantOrderCard | null {
   );
   const trackingCode = asString(raw.tracking_code ?? raw.trackingCode) || undefined;
   const updatedAt = asString(raw.updated_at ?? raw.updatedAt ?? raw.created_at) || undefined;
-  const href = id ? `/don-hang/${encodeURIComponent(id)}` : "/don-hang";
+  const href = id ? `/orders/${encodeURIComponent(id)}` : "/orders";
   return {
     id: id || undefined,
     orderCode,
@@ -502,7 +503,7 @@ function parseCitation(raw: unknown): AssistantCitation | null {
   if (!href && !rawHref) {
     const slug = asString(raw.doc_slug ?? raw.docSlug);
     if (slug && /^[a-z0-9-]+$/i.test(slug)) {
-      href = "/chinh-sach#info-policies";
+      href = "/policies#info-policies";
     }
   }
   if (!href || !title) return null;

@@ -606,7 +606,7 @@ export function SiteSearchResults({
                       </Button>
                     )}
                     <Button variant="outline" className="min-h-10 shadow-none" asChild>
-                      <Link href="/san-pham">Tất cả sản phẩm</Link>
+                      <Link href="/products">Tất cả sản phẩm</Link>
                     </Button>
                   </div>
                 }
@@ -617,7 +617,7 @@ export function SiteSearchResults({
                   className={cn(gridClass, loading && "opacity-60 transition-opacity duration-150")}
                 >
                   {result.items.map((item, idx) => {
-                    const href = `/san-pham/${encodeURIComponent(item.slug || item.id)}`;
+                    const href = `/products/${encodeURIComponent(item.slug || item.id)}`;
                     const primaryImg = sanitizeSearchImageUrl(item.image) || FALLBACK_IMAGE;
                     const secondaryImg =
                       item.images.map(sanitizeSearchImageUrl).find((u) => u && u !== primaryImg) ||
@@ -727,7 +727,7 @@ export function SiteSearchResults({
                             )}
                           </div>
 
-                          {/* Keep title link as the LAST a[href^="/san-pham/"] inside article */}
+                          {/* Keep title link as the LAST a[href^="/products/"] inside article */}
                           <Link
                             href={href}
                             className={cn(

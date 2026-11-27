@@ -17,8 +17,8 @@ interface MobilePrimaryTab {
 
 const MOBILE_PRIMARY_HREFS = new Set([
   "/seller",
-  "/seller/don-hang",
-  "/seller/san-pham",
+  "/seller/orders",
+  "/seller/products",
   "/seller/chat",
 ]);
 
@@ -54,12 +54,12 @@ export function SellerMobileNav({
   const primaryTabs: MobilePrimaryTab[] = [
     { href: "/seller", label: "Tổng quan", icon: Home },
     {
-      href: "/seller/don-hang",
+      href: "/seller/orders",
       label: "Đơn hàng",
       icon: ShoppingBag,
       badge: pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
     },
-    { href: "/seller/san-pham", label: "Sản phẩm", icon: Package },
+    { href: "/seller/products", label: "Sản phẩm", icon: Package },
     {
       href: "/seller/chat",
       label: "Tin nhắn",

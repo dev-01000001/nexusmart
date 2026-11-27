@@ -50,29 +50,29 @@ describe("20. Wave 3b-2 Admin Governance (RBAC 6 roles, passwordless staff onboa
     // Admin SSR guards: forbidden routes must either return 404 (notFound) OR 200 with AdminShell's
     // "Không đủ quyền truy cập" access-denied view and ZERO leaked operational data.
     expectStatus(await moderator.client.page("/admin"), 200, "moderator GET /admin");
-    expectStatus(await moderator.client.page("/admin/gian-hang"), 200, "moderator GET /admin/gian-hang");
-    expectStatus(await moderator.client.page("/admin/kiem-duyet"), 200, "moderator GET /admin/kiem-duyet");
+    expectStatus(await moderator.client.page("/admin/shops"), 200, "moderator GET /admin/shops");
+    expectStatus(await moderator.client.page("/admin/moderation"), 200, "moderator GET /admin/moderation");
 
-    const modRecon = await moderator.client.page("/admin/doi-soat");
+    const modRecon = await moderator.client.page("/admin/reconciliation");
     assert.ok(
       modRecon.status === 404 ||
         (modRecon.status === 200 && modRecon.text.includes("Không đủ quyền truy cập")),
-      `moderator GET /admin/doi-soat must return 404 or 200 access-denied shell, got HTTP ${modRecon.status}`
+      `moderator GET /admin/reconciliation must return 404 or 200 access-denied shell, got HTTP ${modRecon.status}`
     );
     for (const leaked of ["Tổng nợ", "Tổng có", "Hàng đợi đối soát", "Đối soát COD", "Chuyển khoản hoàn tiền"]) {
       assert.equal(
         modRecon.text.includes(leaked),
         false,
-        `moderator /admin/doi-soat leaked financial/reconciliation content: "${leaked}"`
+        `moderator /admin/reconciliation leaked financial/reconciliation content: "${leaked}"`
       );
     }
 
-    expectStatus(await accountant.client.page("/admin/doi-soat"), 200, "accountant GET /admin/doi-soat");
-    const accMod = await accountant.client.page("/admin/kiem-duyet");
+    expectStatus(await accountant.client.page("/admin/reconciliation"), 200, "accountant GET /admin/reconciliation");
+    const accMod = await accountant.client.page("/admin/moderation");
     assert.ok(
       accMod.status === 404 ||
         (accMod.status === 200 && accMod.text.includes("Không đủ quyền truy cập")),
-      `accountant GET /admin/kiem-duyet must return 404 or 200 access-denied shell, got HTTP ${accMod.status}`
+      `accountant GET /admin/moderation must return 404 or 200 access-denied shell, got HTTP ${accMod.status}`
     );
 
     // API capability enforcement: positive and negative 403.

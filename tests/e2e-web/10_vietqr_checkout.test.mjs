@@ -34,7 +34,7 @@ describe("10. VietQR checkout on site host + HMAC payment webhook + waiting page
     await resetRateLimitKeys();
   });
 
-  it("places VietQR order on site host, renders /thanh-toan/cho/[id], settles via signed webhook -> SUCCEEDED & CONFIRMED", async () => {
+  it("places VietQR order on site host, renders /checkout/pending/[id], settles via signed webhook -> SUCCEEDED & CONFIRMED", async () => {
     const browser = new Browser("vietqr-site-a");
     const buyerA = browser.at(SITE_A_HOST);
     const rootAnon = new Browser("vietqr-root-anon").at(ROOT_HOST);
@@ -76,8 +76,8 @@ describe("10. VietQR checkout on site host + HMAC payment webhook + waiting page
       assert.equal(normalizeStatus(payBefore.payment?.status), "PENDING");
 
       // Waiting page SSR on site host renders 200; root host returns 404.
-      const waitPage = await buyerA.page(`/thanh-toan/cho/${encodeURIComponent(paymentId)}`);
-      expectStatus(waitPage, 200, `GET ${SITE_A_HOST}/thanh-toan/cho/${paymentId}`);
+      const waitPage = await buyerA.page(`/checkout/pending/${encodeURIComponent(paymentId)}`);
+      expectStatus(waitPage, 200, `GET ${SITE_A_HOST}/checkout/pending/${paymentId}`);
       assert.ok(
         waitPage.text.includes("VietQR") || waitPage.text.includes("Chuyển khoản"),
         "waiting page must render VietQR payment instructions"
@@ -85,9 +85,9 @@ describe("10. VietQR checkout on site host + HMAC payment webhook + waiting page
       assertNoInternalErrorLeak(waitPage.text, "VietQR wait page SSR");
 
       assert.equal(
-        (await rootAnon.page(`/thanh-toan/cho/${encodeURIComponent(paymentId)}`)).status,
+        (await rootAnon.page(`/checkout/pending/${encodeURIComponent(paymentId)}`)).status,
         404,
-        "root host must return 404 for /thanh-toan/cho/[id]"
+        "root host must return 404 for /checkout/pending/[id]"
       );
       assert.equal(
         (await rootAnon.get(`/api/payments/${encodeURIComponent(paymentId)}`)).status,

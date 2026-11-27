@@ -27,12 +27,12 @@ describe("22. Wave 3b-3 B1 Search (site search & isolation, root search retired 
     await resetRateLimitKeys();
   });
 
-  it("1. Root host retires /danh-muc, /tim-kiem, /api/search*; site host serves /tim-kiem, /api/search, /api/search/suggest & static asset", async () => {
+  it("1. Root host retires /danh-muc, /search, /api/search*; site host serves /search, /api/search, /api/search/suggest & static asset", async () => {
     const anonRoot = new Browser("b1-root").at(ROOT_HOST);
     const anonA = new Browser("b1-site-a").at(SITE_A_HOST);
 
     // Root host must return 404 for removed marketplace catalog/search pages and APIs.
-    for (const path of ["/danh-muc", "/tim-kiem", "/api/search", "/api/search/suggest", "/api/search/history"]) {
+    for (const path of ["/danh-muc", "/search", "/api/search", "/api/search/suggest", "/api/search/history"]) {
       const r = await anonRoot.get(path, { headers: { accept: "*/*" } });
       assert.equal(r.status, 404, `root ${path} must return 404, got ${r.status}`);
     }
@@ -44,14 +44,14 @@ describe("22. Wave 3b-3 B1 Search (site search & isolation, root search retired 
       `site ${SITE_A_HOST}/api/search/history must return 404`
     );
 
-    // Site SSR /tim-kiem renders 200.
-    const ssr = await anonA.page("/tim-kiem?q=ao");
-    expectStatus(ssr, 200, `GET ${SITE_A_HOST}/tim-kiem?q=ao`);
-    assertNoInternalErrorLeak(ssr.text, "site /tim-kiem SSR");
+    // Site SSR /search renders 200.
+    const ssr = await anonA.page("/search?q=ao");
+    expectStatus(ssr, 200, `GET ${SITE_A_HOST}/search?q=ao`);
+    assertNoInternalErrorLeak(ssr.text, "site /search SSR");
 
     // Site PDP with ?color= query param renders 200 (quick-add multi-color resolution).
     expectStatus(
-      await anonA.page(`/san-pham/${SEEDED.bachDang.productSlug}?color=trang`),
+      await anonA.page(`/products/${SEEDED.bachDang.productSlug}?color=trang`),
       200,
       "site PDP with ?color="
     );
