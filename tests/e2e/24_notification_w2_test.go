@@ -43,7 +43,7 @@ type notifW2ForgotPasswordRequest struct {
 	Email string `json:"email"`
 }
 
-var notifW2ResetTokenRe = regexp.MustCompile(`/dat-lai-mat-khau\?token=([^\s&"']+)`)
+var notifW2ResetTokenRe = regexp.MustCompile(`/reset-password\?token=([^\s&"']+)`)
 
 func notifW2ListNotifications(t *testing.T, env *testEnv, token string) []NotificationDTO {
 	t.Helper()
@@ -173,9 +173,9 @@ func TestNotificationW2(t *testing.T) {
 	var deliveredOrder OrderDTO
 
 	t.Run("SellerReceivesNewOrderCancelAndUCB23Preferences", func(t *testing.T) {
-		// 1. Place COD order -> seller receives in-app notification (/seller/don-hang/<id>) and Vietnamese email.
+		// 1. Place COD order -> seller receives in-app notification (/seller/orders/<id>) and Vietnamese email.
 		ord := notifW2CreateCODOrder(t, env, buyer, seller, sku)
-		wantSellerLink := "/seller/don-hang/" + ord.ID
+		wantSellerLink := "/seller/orders/" + ord.ID
 
 		sellerNotif := notifW2WaitNotification(t, env, seller.AccessToken, "seller new order notification", func(n NotificationDTO) bool {
 			return n.Category == "ORDER" && n.Link == wantSellerLink && strings.Contains(n.Title+" "+n.Body, ord.OrderCode)
@@ -297,7 +297,7 @@ func TestNotificationW2(t *testing.T) {
 		}
 		notifW2SendShippingWebhook(t, env, carrierCode, shipFailOut.TrackingCode, ordFail.ID, "failed", "Khach khong nghe may")
 
-		wantFailSellerLink := "/seller/don-hang/" + ordFail.ID
+		wantFailSellerLink := "/seller/orders/" + ordFail.ID
 		notifW2WaitNotification(t, env, seller.AccessToken, "seller failed delivery notification", func(n NotificationDTO) bool {
 			return n.Category == "ORDER" && n.Link == wantFailSellerLink && strings.Contains(strings.ToLower(n.Title+" "+n.Body), "thất bại")
 		})
@@ -330,7 +330,7 @@ func TestNotificationW2(t *testing.T) {
 			t.Fatalf("POST %s did not return return_request_id; body=%s", retPath, string(resp.Body))
 		}
 
-		wantSellerLink := "/seller/don-hang/" + deliveredOrder.ID
+		wantSellerLink := "/seller/orders/" + deliveredOrder.ID
 
 		notifW2WaitNotification(t, env, seller.AccessToken, "seller return request notification", func(n NotificationDTO) bool {
 			return n.Category == "ORDER" && n.Link == wantSellerLink && strings.Contains(strings.ToLower(n.Title+" "+n.Body), "trả hàng")
@@ -356,13 +356,13 @@ func TestNotificationW2(t *testing.T) {
 			t.Fatalf("POST /api/v1/auth/forgot-password returned HTTP %d: %s", resp.StatusCode, string(resp.Body))
 		}
 
-		msg, err := env.mailpit.WaitForEmail(env.ctx(t), resetUser.Email, "/dat-lai-mat-khau?token=", env.cfg.PollTimeout)
+		msg, err := env.mailpit.WaitForEmail(env.ctx(t), resetUser.Email, "/reset-password?token=", env.cfg.PollTimeout)
 		if err != nil {
 			t.Fatalf("password reset email missing in Mailpit: %v", err)
 		}
 		matches := notifW2ResetTokenRe.FindStringSubmatch(msg.Text + "\n" + msg.HTML)
 		if len(matches) != 2 || matches[1] == "" {
-			t.Fatalf("password reset email did not contain /dat-lai-mat-khau?token=... link")
+			t.Fatalf("password reset email did not contain /reset-password?token=... link")
 		}
 		token := matches[1]
 		if strings.Contains(msg.Subject, token) {

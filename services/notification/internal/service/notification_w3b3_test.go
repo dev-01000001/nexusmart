@@ -89,8 +89,8 @@ func TestOrderAddressUpdatedNotificationsLabelReprintFeesAndIdempotency(t *testi
 		t.Fatalf("expected 1 unread ORDER notification for seller, got len=%d unread=%d total=%d err=%v", len(sellerNotifs), sellerUnread, sellerTotal, err)
 	}
 	sn := sellerNotifs[0]
-	if sn.Link != "/seller/don-hang/ord-addr-1" {
-		t.Errorf("seller link = %q, want /seller/don-hang/ord-addr-1", sn.Link)
+	if sn.Link != "/seller/orders/ord-addr-1" {
+		t.Errorf("seller link = %q, want /seller/orders/ord-addr-1", sn.Link)
 	}
 	snAll := sn.Title + " " + sn.Body
 	for _, want := range []string{"NM-2026-ADDR1", "Phường Bến Nghé", "TP. Hồ Chí Minh", "30.000₫", "45.000₫", "+15.000₫", "MOCK-NEW-01", "in lại nhãn"} {
@@ -104,8 +104,8 @@ func TestOrderAddressUpdatedNotificationsLabelReprintFeesAndIdempotency(t *testi
 		t.Fatalf("expected 1 unread ORDER notification for buyer, got len=%d unread=%d total=%d err=%v", len(buyerNotifs), buyerUnread, buyerTotal, err)
 	}
 	bn := buyerNotifs[0]
-	if bn.Link != "https://trang-an.nexusmart.vn/don-hang/ord-addr-1" {
-		t.Errorf("buyer link = %q, want https://trang-an.nexusmart.vn/don-hang/ord-addr-1", bn.Link)
+	if bn.Link != "https://trang-an.nexusmart.vn/orders/ord-addr-1" {
+		t.Errorf("buyer link = %q, want https://trang-an.nexusmart.vn/orders/ord-addr-1", bn.Link)
 	}
 	bnAll := bn.Title + " " + bn.Body
 	for _, want := range []string{"NM-2026-ADDR1", "Phường Bến Nghé", "TP. Hồ Chí Minh", "30.000₫", "45.000₫", "MOCK-NEW-01"} {
@@ -192,7 +192,7 @@ func TestOrderAddressUpdatedNotificationsLabelReprintFeesAndIdempotency(t *testi
 		t.Errorf("seller queued email must remind seller to reprint label: %+v", smQueued)
 	}
 	buyerNotifs, _, _, _ = svc.ListNotifications(context.Background(), "buyer-addr", store.CategoryOrder, false, 1, 20)
-	if len(buyerNotifs) != 2 || buyerNotifs[1].Link != "https://trang-an.nexusmart.vn/don-hang/ord-addr-2" {
+	if len(buyerNotifs) != 2 || buyerNotifs[1].Link != "https://trang-an.nexusmart.vn/orders/ord-addr-2" {
 		t.Fatalf("expected 2 buyer notifications after queued event, got %+v", buyerNotifs)
 	}
 

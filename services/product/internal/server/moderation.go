@@ -1002,11 +1002,11 @@ func buildMatchedTermsList(matched []string, isProhibitedCat bool) []string {
 func buildBlockRejectionReason(blockedTerms []string, isProhibitedCat bool) string {
 	switch {
 	case isProhibitedCat && len(blockedTerms) > 0:
-		return fmt.Sprintf("Danh mục thuộc diện cấm kinh doanh và nội dung chứa từ khoá cấm: %s", strings.Join(blockedTerms, ", "))
+		return fmt.Sprintf("Danh mục thuộc diện cấm kinh doanh và nội dung chứa từ khóa cấm: %s", strings.Join(blockedTerms, ", "))
 	case isProhibitedCat:
 		return "Danh mục thuộc diện cấm kinh doanh"
 	default:
-		return fmt.Sprintf("Nội dung chứa từ khoá cấm: %s", strings.Join(blockedTerms, ", "))
+		return fmt.Sprintf("Nội dung chứa từ khóa cấm: %s", strings.Join(blockedTerms, ", "))
 	}
 }
 

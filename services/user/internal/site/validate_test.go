@@ -409,7 +409,12 @@ func TestValidateSafeURL(t *testing.T) {
 	okURLs := []string{
 		"",
 		"/banners/vietnam-workshop.jpg",
+		"/products?category=ao-thun&sort=newest",
+		"/about",
+		"/policies",
 		"/san-pham?category=ao-thun&sort=newest",
+		"/gioi-thieu",
+		"/chinh-sach",
 		"https://cdn.example.com/a/b.png",
 		"https://example.com:8443/path?x=1#top",
 	}

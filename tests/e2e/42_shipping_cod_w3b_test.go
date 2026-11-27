@@ -1260,7 +1260,7 @@ func TestE2E_W3B_AsyncShipmentCreationFaultInjection(t *testing.T) {
 		})
 
 		// Verify seller receives Vietnamese in-app notification + email; buyer does NOT.
-		wantLink := "/seller/don-hang/" + ord.ID
+		wantLink := "/seller/orders/" + ord.ID
 		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "seller shipment.create_failed in-app notification", func() (bool, string) {
 			nResp := env.mustDoJSON(t, http.MethodGet, "/api/v1/notifications?page=1&page_size=30", seller.AccessToken, nil, nil, http.StatusOK)
 			var nOut NotificationsListResponse

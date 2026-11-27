@@ -720,7 +720,7 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 				"invalid return status transition: expected ESCALATED, got %s", agg.Request.Status)
 		}
 		if agg.Request.GoodsReceived {
-			return nil, status.Error(codes.FailedPrecondition, "Hàng hoàn trả đã được giao về shop, không thể yêu cầu gửi trả lại")
+			return nil, status.Error(codes.FailedPrecondition, "Hàng hoàn trả đã được giao về cửa hàng, không thể yêu cầu gửi trả lại")
 		}
 		// P1-3: Block RETURN_AND_REFUND when the previous RETURN shipment is still delivering/returning
 		// or failed (lost/damaged), or escalated from IN_TRANSIT timeout; admin must choose REFUND or REJECT.
@@ -746,7 +746,7 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 						"Vận đơn hoàn trả cũ gặp sự cố mất/hỏng ở đơn vị vận chuyển, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)")
 				case shippingv1.ShipmentStatus_SHIPMENT_STATUS_DELIVERED:
 					return nil, status.Error(codes.FailedPrecondition,
-						"Hàng hoàn trả đã được giao về shop, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)")
+						"Hàng hoàn trả đã được giao về cửa hàng, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)")
 				}
 			}
 		}
@@ -772,9 +772,9 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 		// P1-3 + P1-2(b): Allow admin REJECT with audit note when auto-escalated from 14-day IN_TRANSIT timeout
 		// or after 3 AWAITING_SHIPMENT deadline extensions because the return shipment could not be cancelled.
 		if agg.Request.EscalatedFromTransitTimeout {
-			rejectNote += " (vận đơn hoàn trả quá hạn vận chuyển 14 ngày, đã đóng mà không huỷ vận đơn đã lấy hàng)"
+			rejectNote += " (vận đơn hoàn trả quá hạn vận chuyển 14 ngày, đã đóng mà không hủy vận đơn đã lấy hàng)"
 		} else if agg.Request.EscalatedFromCancelFailure {
-			rejectNote += fmt.Sprintf(" (vận đơn hoàn trả không thể huỷ sau %d lần gia hạn, đã đóng mà không huỷ vận đơn)", maxReturnDeadlineExtensions)
+			rejectNote += fmt.Sprintf(" (vận đơn hoàn trả không thể hủy sau %d lần gia hạn, đã đóng mà không hủy vận đơn)", maxReturnDeadlineExtensions)
 		} else if strings.TrimSpace(agg.Request.ReturnTrackingCode) != "" &&
 			!agg.Request.GoodsReceived &&
 			!agg.Request.ReturnShipmentTerminal {

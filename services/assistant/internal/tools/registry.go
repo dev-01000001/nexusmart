@@ -102,12 +102,12 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 	defs := []llm.ToolDefinition{
 		{
 			Name:        ToolSearchProducts,
-			Description: "Tìm kiếm sản phẩm thực tế trên NexusMart (tự động giới hạn theo đúng gian hàng đang xem).",
+			Description: "Tìm kiếm sản phẩm thực tế trên NexusMart (tự động giới hạn theo đúng cửa hàng đang xem).",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"query":         map[string]any{"type": "string", "description": "Từ khoá hoặc mô tả nhu cầu sản phẩm"},
-					"shop_id":       map[string]any{"type": "string", "description": "Mã gian hàng (bị ghi đè bởi ngữ cảnh gian hàng nếu có)"},
+					"query":         map[string]any{"type": "string", "description": "Từ khóa hoặc mô tả nhu cầu sản phẩm"},
+					"shop_id":       map[string]any{"type": "string", "description": "Mã cửa hàng (bị ghi đè bởi ngữ cảnh cửa hàng nếu có)"},
 					"category":      map[string]any{"type": "string", "description": "Danh mục sản phẩm"},
 					"min_price_vnd": map[string]any{"type": "integer", "description": "Giá tối thiểu (VNĐ)"},
 					"max_price_vnd": map[string]any{"type": "integer", "description": "Giá tối đa (VNĐ)"},
@@ -118,7 +118,7 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolSearchPolicies,
-			Description: "Tra cứu tài liệu chính sách chính thức của NexusMart (đổi trả, vận chuyển, thanh toán, COD, phí sàn, voucher, flash sale, bảo mật).",
+			Description: "Tra cứu tài liệu chính sách chính thức của NexusMart (đổi trả, vận chuyển, thanh toán, COD, phí nền tảng, mã giảm giá, Flash Sale, bảo mật).",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []string{"query"},
@@ -130,7 +130,7 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolGetOrderStatus,
-			Description: "Tra cứu trạng thái đơn hàng của chính người mua đang đăng nhập.",
+			Description: "Tra cứu trạng thái đơn hàng của chính khách hàng đang đăng nhập.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -141,7 +141,7 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolAddToCart,
-			Description: "Thêm SKU sản phẩm vào giỏ hàng của người mua (yêu cầu đăng nhập và xác nhận rõ ràng trước khi thực thi).",
+			Description: "Thêm SKU sản phẩm vào giỏ hàng của khách hàng (yêu cầu đăng nhập và xác nhận rõ ràng trước khi thực thi).",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []string{"sku_id", "quantity"},
@@ -154,13 +154,13 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolHandoffToAgent,
-			Description: "Chuyển tiếp hội thoại sang nhân viên hỗ trợ hoặc tạo hội thoại chat với gian hàng.",
+			Description: "Chuyển tiếp hội thoại sang nhân viên hỗ trợ hoặc tạo hội thoại tin nhắn với cửa hàng.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"shop_id": map[string]any{"type": "string", "description": "Mã gian hàng cần liên hệ"},
+					"shop_id": map[string]any{"type": "string", "description": "Mã cửa hàng cần liên hệ"},
 					"reason":  map[string]any{"type": "string", "description": "Lý do chuyển tiếp"},
-					"summary": map[string]any{"type": "string", "description": "Tóm tắt vấn đề của người mua"},
+					"summary": map[string]any{"type": "string", "description": "Tóm tắt vấn đề của khách hàng"},
 				},
 			},
 		},
@@ -169,7 +169,7 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 	if strings.EqualFold(strings.TrimSpace(role), "seller") {
 		defs = append(defs, llm.ToolDefinition{
 			Name:        ToolGetSellerReport,
-			Description: "Xem báo cáo kinh doanh (doanh thu VNĐ, số đơn, tỷ lệ huỷ, số dư, sản phẩm bán chạy) của chính gian hàng người bán.",
+			Description: "Xem báo cáo kinh doanh (doanh thu VNĐ, số đơn, tỷ lệ hủy, số dư, sản phẩm bán chạy) của chính cửa hàng người bán.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -422,7 +422,7 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 				Name:    ToolAddToCart,
 				OK:      false,
 				Private: true,
-				Error:   "không thể xác minh sản phẩm của gian hàng lúc này",
+				Error:   "không thể xác minh sản phẩm của cửa hàng lúc này",
 			}
 		}
 		skuInfo, err := lookup.GetSKU(ctx, skuID)
@@ -432,7 +432,7 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 					Name:    ToolAddToCart,
 					OK:      false,
 					Private: true,
-					Error:   "sản phẩm không thuộc gian hàng này hoặc không còn đang bán",
+					Error:   "sản phẩm không thuộc cửa hàng này hoặc không còn đang bán",
 				}
 			}
 			r.log.Warn("add_to_cart sku verification failed", slog.String("sku_id", skuID), slog.String("error", err.Error()))
@@ -440,7 +440,7 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 				Name:    ToolAddToCart,
 				OK:      false,
 				Private: true,
-				Error:   "không thể xác minh sản phẩm của gian hàng lúc này",
+				Error:   "không thể xác minh sản phẩm của cửa hàng lúc này",
 			}
 		}
 		if skuInfo == nil || skuInfo.ShopID != scopedShop || !skuInfo.IsActive {
@@ -448,7 +448,7 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 				Name:    ToolAddToCart,
 				OK:      false,
 				Private: true,
-				Error:   "sản phẩm không thuộc gian hàng này hoặc không còn đang bán",
+				Error:   "sản phẩm không thuộc cửa hàng này hoặc không còn đang bán",
 			}
 		}
 	}
@@ -511,7 +511,7 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 			"quantity":         qty,
 			"cart":             scopeCartToShop(rawCart, strings.TrimSpace(cc.ShopID)),
 			"clamped_to_stock": clamped,
-			"cart_url":         "/gio-hang",
+			"cart_url":         "/cart",
 		},
 	}
 }
@@ -524,7 +524,7 @@ func (r *Registry) execGetSellerReport(ctx context.Context, cc CallContext, args
 			Name:    ToolGetSellerReport,
 			OK:      false,
 			Private: true,
-			Error:   "chỉ người bán đã xác thực gian hàng mới có quyền xem báo cáo kinh doanh",
+			Error:   "chỉ người bán đã xác thực cửa hàng mới có quyền xem báo cáo kinh doanh",
 		}
 	}
 
@@ -533,7 +533,7 @@ func (r *Registry) execGetSellerReport(ctx context.Context, cc CallContext, args
 			Name:    ToolGetSellerReport,
 			OK:      false,
 			Private: true,
-			Error:   "không có quyền xem báo cáo kinh doanh của gian hàng khác",
+			Error:   "không có quyền xem báo cáo kinh doanh của cửa hàng khác",
 		}
 	}
 
@@ -955,7 +955,7 @@ func mapSellerReportError(err error) Result {
 		case codes.Unauthenticated:
 			return Result{Name: ToolGetSellerReport, OK: false, RequiresAuth: true, Private: true, Error: "phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"}
 		case codes.PermissionDenied:
-			return Result{Name: ToolGetSellerReport, OK: false, Private: true, Error: "chỉ người bán đã xác thực gian hàng mới có quyền xem báo cáo kinh doanh"}
+			return Result{Name: ToolGetSellerReport, OK: false, Private: true, Error: "chỉ người bán đã xác thực cửa hàng mới có quyền xem báo cáo kinh doanh"}
 		}
 	}
 	var statusErr *resilience.HTTPStatusError
@@ -964,10 +964,10 @@ func mapSellerReportError(err error) Result {
 		case http.StatusUnauthorized:
 			return Result{Name: ToolGetSellerReport, OK: false, RequiresAuth: true, Private: true, Error: "phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"}
 		case http.StatusForbidden:
-			return Result{Name: ToolGetSellerReport, OK: false, Private: true, Error: "chỉ người bán đã xác thực gian hàng mới có quyền xem báo cáo kinh doanh"}
+			return Result{Name: ToolGetSellerReport, OK: false, Private: true, Error: "chỉ người bán đã xác thực cửa hàng mới có quyền xem báo cáo kinh doanh"}
 		}
 	}
-	return Result{Name: ToolGetSellerReport, OK: false, Private: true, Error: "không thể tải số liệu kinh doanh của gian hàng lúc này"}
+	return Result{Name: ToolGetSellerReport, OK: false, Private: true, Error: "không thể tải số liệu kinh doanh của cửa hàng lúc này"}
 }
 
 func extractConversationID(resp map[string]any) string {

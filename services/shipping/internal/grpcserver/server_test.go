@@ -890,7 +890,7 @@ func TestReview_GRPCMapsCarrierRejectedVsUnavailable(t *testing.T) {
 		if status.Code(err) != codes.FailedPrecondition {
 			t.Fatalf("expected FailedPrecondition for non-retryable carrier error, got %v", err)
 		}
-		if !strings.Contains(err.Error(), "hãng vận chuyển từ chối") {
+		if !strings.Contains(err.Error(), "đơn vị vận chuyển từ chối") {
 			t.Fatalf("expected clear Vietnamese message, got %q", err.Error())
 		}
 	})

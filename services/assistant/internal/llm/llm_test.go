@@ -345,7 +345,8 @@ func TestMockProvider_Turn0Routing(t *testing.T) {
 			if gotTool {
 				t.Errorf("expected NO tool call for out-of-scope prompt %q", prompt)
 			}
-			if !strings.Contains(strings.ToLower(out.String()), "xin lỗi") {
+			low := strings.ToLower(out.String())
+			if !strings.Contains(low, "chỉ hỗ trợ") && !strings.Contains(low, "không thể") {
 				t.Errorf("expected polite refusal for %q, got %q", prompt, out.String())
 			}
 		}
@@ -436,7 +437,7 @@ func TestMockProvider_Turn0Routing(t *testing.T) {
 					if got != nil {
 						t.Fatalf("expected no tool call, got %+v", got)
 					}
-					if !strings.Contains(text.String(), "chỉ người bán") {
+					if !strings.Contains(strings.ToLower(text.String()), "chỉ người bán") {
 						t.Errorf("expected seller-only explanation, got %q", text.String())
 					}
 					return
@@ -519,8 +520,8 @@ func TestMockProvider_Turn1GroundedRendering(t *testing.T) {
 			t.Errorf("expected confirmation prompt, got %q", confirmOut)
 		}
 		okOut := runTurn1("add_to_cart", `{"ok":true,"data":{"sku_id":"sku-bd-01-m","quantity":2}}`)
-		if !strings.Contains(okOut, "/gio-hang") || !strings.Contains(okOut, "không tự động thanh toán") {
-			t.Errorf("expected /gio-hang link and no-auto-checkout note, got %q", okOut)
+		if !strings.Contains(okOut, "/cart") || !strings.Contains(okOut, "không tự động thanh toán") {
+			t.Errorf("expected /cart link and no-auto-checkout note, got %q", okOut)
 		}
 	})
 

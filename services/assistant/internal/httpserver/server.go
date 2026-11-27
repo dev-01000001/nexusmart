@@ -242,7 +242,7 @@ func mapDomainError(err error) (statusCode int, code, message string, retryAfter
 		}
 		return http.StatusTooManyRequests, code, err.Error(), retryAfterSec
 	default:
-		return http.StatusBadGateway, "UPSTREAM_ERROR", "trợ lý AI tạm thời gặp sự cố, vui lòng thử lại sau", 0
+		return http.StatusBadGateway, "UPSTREAM_ERROR", "Trợ lý AI tạm thời gặp sự cố. Vui lòng thử lại sau.", 0
 	}
 }
 

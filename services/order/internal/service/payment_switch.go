@@ -101,7 +101,7 @@ func (s *OrderService) verifyShopsActive(ctx context.Context, shopIDs []string) 
 				if status.Code(err) == codes.NotFound {
 					notFoundErr := status.Errorf(
 						codes.FailedPrecondition,
-						"SHOP_NOT_ACTIVE: gian hàng %s không tồn tại hoặc không hoạt động",
+						"SHOP_NOT_ACTIVE: cửa hàng %s không tồn tại hoặc không hoạt động",
 						shopID,
 					)
 					outcomes[i] = checkOutcome{failReason: "SHOP_NOT_ACTIVE", err: notFoundErr}
@@ -127,7 +127,7 @@ func (s *OrderService) verifyShopsActive(ctx context.Context, shopIDs []string) 
 			if shop == nil {
 				nilErr := status.Errorf(
 					codes.FailedPrecondition,
-					"SHOP_NOT_ACTIVE: gian hàng %s không tồn tại hoặc không hoạt động",
+					"SHOP_NOT_ACTIVE: cửa hàng %s không tồn tại hoặc không hoạt động",
 					shopID,
 				)
 				outcomes[i] = checkOutcome{failReason: "SHOP_NOT_ACTIVE", err: nilErr}
@@ -136,7 +136,7 @@ func (s *OrderService) verifyShopsActive(ctx context.Context, shopIDs []string) 
 			if shop.GetStatus() == userv1.ShopStatus_SHOP_STATUS_SUSPENDED {
 				suspErr := status.Errorf(
 					codes.FailedPrecondition,
-					"SHOP_SUSPENDED: gian hàng %s đang tạm ngưng hoạt động",
+					"SHOP_SUSPENDED: cửa hàng %s đang tạm ngưng hoạt động",
 					shopID,
 				)
 				outcomes[i] = checkOutcome{failReason: "SHOP_SUSPENDED", err: suspErr}
@@ -145,7 +145,7 @@ func (s *OrderService) verifyShopsActive(ctx context.Context, shopIDs []string) 
 			if shop.GetStatus() != userv1.ShopStatus_SHOP_STATUS_ACTIVE {
 				inactErr := status.Errorf(
 					codes.FailedPrecondition,
-					"SHOP_NOT_ACTIVE: gian hàng %s hiện không ở trạng thái hoạt động (%s)",
+					"SHOP_NOT_ACTIVE: cửa hàng %s hiện không ở trạng thái hoạt động (%s)",
 					shopID,
 					shop.GetStatus().String(),
 				)
@@ -212,7 +212,7 @@ func (s *OrderService) assessCOD(
 		if !shopCODSupport[shopID] {
 			return "COD_AREA_NOT_SUPPORTED", status.Errorf(
 				codes.FailedPrecondition,
-				"COD_AREA_NOT_SUPPORTED: khu vực giao hàng hoặc đơn vị vận chuyển của shop %s không hỗ trợ thanh toán khi nhận hàng (COD)",
+				"COD_AREA_NOT_SUPPORTED: khu vực giao hàng hoặc đơn vị vận chuyển của cửa hàng %s không hỗ trợ thanh toán khi nhận hàng (COD)",
 				shopID,
 			)
 		}

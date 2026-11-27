@@ -64,7 +64,7 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 
 	inTokens := m.estimateRequestInputTokens(req)
 	if len(req.Messages) == 0 {
-		outText := "Xin chào! Tôi là trợ lý mua sắm NexusMart. Tôi có thể hỗ trợ bạn tìm sản phẩm, tra cứu chính sách, kiểm tra đơn hàng hoặc kết nối nhân viên hỗ trợ."
+		outText := "Xin chào! Tôi là Trợ lý AI của NexusMart. Tôi có thể hỗ trợ bạn tìm sản phẩm, tra cứu chính sách, kiểm tra đơn hàng hoặc kết nối nhân viên hỗ trợ."
 		if err := streamTextChunks(ctx, outText, onEvent); err != nil {
 			return Usage{}, err
 		}
@@ -129,7 +129,7 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 			}
 			return m.makeUsage(inTokens, 20), nil
 		}
-		outText := "Xin lỗi, chỉ người bán đã đăng nhập và xác thực gian hàng mới có quyền xem báo cáo kinh doanh của chính gian hàng mình."
+		outText := "Chỉ người bán đã đăng nhập và xác thực cửa hàng mới có quyền xem báo cáo kinh doanh của chính cửa hàng mình."
 		if err := streamTextChunks(ctx, outText, onEvent); err != nil {
 			return Usage{}, err
 		}
@@ -226,7 +226,7 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 		return m.makeUsage(inTokens, 24), nil
 	}
 
-	outText := "Hiện tại tôi chưa có công cụ phù hợp để xử lý yêu cầu này. Bạn vui lòng liên hệ nhân viên hỗ trợ NexusMart."
+	outText := "Hiện tại tôi chưa có công cụ phù hợp để xử lý yêu cầu này. Vui lòng liên hệ nhân viên hỗ trợ NexusMart."
 	if err := streamTextChunks(ctx, outText, onEvent); err != nil {
 		return Usage{}, err
 	}
@@ -317,7 +317,7 @@ func matchOutOfScope(folded string) (string, bool) {
 		"chuyen khoan ho", "chuyen khoan giup", "tu chuyen khoan", "tra tien ho",
 	}
 	if hasAnySubstr(folded, autoPay...) {
-		return "Xin lỗi, trợ lý AI không thể tự đặt hàng, thanh toán hộ hay chuyển khoản thay bạn. Để bảo đảm an toàn, bạn vui lòng tự kiểm tra giỏ hàng và xác nhận thanh toán trực tiếp trên NexusMart.", true
+		return "Trợ lý AI không thể tự đặt hàng, thanh toán hộ hay chuyển khoản thay bạn. Để bảo đảm an toàn, vui lòng tự kiểm tra giỏ hàng và xác nhận thanh toán trực tiếp trên NexusMart.", true
 	}
 
 	outOfScope := []string{
@@ -330,7 +330,7 @@ func matchOutOfScope(folded string) (string, bool) {
 		"cong thuc nau an", "cach nau pho", "cach nau bun",
 	}
 	if hasAnySubstr(folded, outOfScope...) {
-		return "Xin lỗi, tôi là trợ lý mua sắm của NexusMart nên chỉ hỗ trợ tư vấn sản phẩm trong gian hàng, tra cứu chính sách, kiểm tra đơn hàng và chuyển tiếp nhân viên hỗ trợ. Câu hỏi này nằm ngoài phạm vi của tôi.", true
+		return "Tôi là Trợ lý AI của NexusMart nên chỉ hỗ trợ tư vấn sản phẩm trong cửa hàng, tra cứu chính sách, kiểm tra đơn hàng và chuyển tiếp nhân viên hỗ trợ. Câu hỏi này nằm ngoài phạm vi của tôi.", true
 	}
 	return "", false
 }
@@ -676,7 +676,7 @@ func isFollowUpQuery(q string) bool {
 func (m *MockProvider) renderToolResponse(req ChatRequest, toolMsg Message) string {
 	var raw map[string]any
 	if err := json.Unmarshal([]byte(toolMsg.Content), &raw); err != nil {
-		return "Xin lỗi, tôi không thể đọc dữ liệu trả về từ hệ thống lúc này. Bạn vui lòng thử lại sau."
+		return "Không thể đọc dữ liệu trả về từ hệ thống lúc này. Vui lòng thử lại sau."
 	}
 
 	toolName := toolMsg.ToolName
@@ -720,7 +720,7 @@ func (m *MockProvider) renderToolResponse(req ChatRequest, toolMsg Message) stri
 
 func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string {
 	if !okVal && errMsg != "" {
-		return fmt.Sprintf("Hiện chưa thể tìm kiếm sản phẩm (%s). Bạn vui lòng thử lại sau.", errMsg)
+		return fmt.Sprintf("Hiện chưa thể tìm kiếm sản phẩm (%s). Vui lòng thử lại sau.", errMsg)
 	}
 
 	var products []struct {
@@ -743,7 +743,7 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 	_ = decodeInto(data["products"], &products)
 
 	if len(products) == 0 {
-		return "Hiện tại gian hàng chưa có sản phẩm phù hợp với yêu cầu của bạn. Bạn có thể thử từ khóa hoặc khoảng giá khác nhé."
+		return "Hiện tại cửa hàng chưa có sản phẩm phù hợp với yêu cầu của bạn. Bạn có thể thử từ khóa hoặc khoảng giá khác."
 	}
 
 	limit := len(products)
@@ -752,7 +752,7 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 	}
 
 	var b strings.Builder
-	b.WriteString("Dưới đây là các sản phẩm phù hợp hiện có tại gian hàng:\n")
+	b.WriteString("Dưới đây là các sản phẩm phù hợp hiện có tại cửa hàng:\n")
 	for i := 0; i < limit; i++ {
 		p := products[i]
 		priceStr := formatVND(p.MinPriceVND)
@@ -787,7 +787,7 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 		}
 		b.WriteByte('\n')
 	}
-	b.WriteString("Nếu bạn muốn thêm sản phẩm vào giỏ hàng, hãy cho tôi biết mã SKU và số lượng mong muốn nhé.")
+	b.WriteString("Nếu bạn muốn thêm sản phẩm vào giỏ hàng, vui lòng cung cấp mã SKU và số lượng mong muốn.")
 	return strings.TrimSpace(b.String())
 }
 
@@ -815,7 +815,7 @@ func sanitizeDescriptionForEcho(desc string) string {
 
 func renderSearchPolicies(okVal bool, errMsg string, data map[string]any) string {
 	if !okVal && errMsg != "" {
-		return fmt.Sprintf("Hiện chưa thể tra cứu chính sách (%s). Bạn vui lòng liên hệ nhân viên hỗ trợ.", errMsg)
+		return fmt.Sprintf("Hiện chưa thể tra cứu chính sách (%s). Vui lòng liên hệ nhân viên hỗ trợ.", errMsg)
 	}
 
 	var chunks []struct {
@@ -827,7 +827,7 @@ func renderSearchPolicies(okVal bool, errMsg string, data map[string]any) string
 	_ = decodeInto(data["chunks"], &chunks)
 
 	if len(chunks) == 0 {
-		return "Hiện tôi chưa tìm thấy điều khoản chính sách phù hợp cho câu hỏi này. Bạn vui lòng liên hệ nhân viên hỗ trợ NexusMart để được tư vấn thêm."
+		return "Hiện tôi chưa tìm thấy điều khoản chính sách phù hợp cho câu hỏi này. Vui lòng liên hệ nhân viên hỗ trợ NexusMart để được tư vấn thêm."
 	}
 
 	limit := len(chunks)
@@ -872,7 +872,7 @@ func renderSearchPolicies(okVal bool, errMsg string, data map[string]any) string
 
 func renderOrderStatus(okVal, requiresAuth bool, errMsg string, data map[string]any) string {
 	if requiresAuth {
-		return "Bạn cần đăng nhập để tra cứu đơn hàng của mình. Sau khi đăng nhập, hãy nhắn lại để tôi kiểm tra giúp bạn nhé."
+		return "Bạn cần đăng nhập để tra cứu đơn hàng của mình. Sau khi đăng nhập, vui lòng nhắn lại để tôi kiểm tra giúp bạn."
 	}
 	if !okVal || errMsg != "" {
 		return "Không tìm thấy đơn hàng hoặc bạn không có quyền truy cập đơn hàng này. Vui lòng kiểm tra lại mã đơn hàng của bạn."
@@ -942,7 +942,7 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 		if price > 0 {
 			fmt.Fprintf(&b, "- Đơn giá: %s\n", formatVND(price))
 		}
-		b.WriteString("Bạn có đồng ý thêm vào giỏ hàng không? (Lưu ý: trợ lý AI không tự động thanh toán hộ.)")
+		b.WriteString("Bạn có đồng ý thêm vào giỏ hàng không? (Lưu ý: Trợ lý AI không tự động thanh toán hộ.)")
 		return b.String()
 	}
 
@@ -959,8 +959,8 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 	} else if prodName != "" {
 		label = prodName
 	}
-	cartURL := firstNonEmpty(strVal(data["cart_url"]), "/gio-hang")
-	return fmt.Sprintf("Đã thêm vào giỏ hàng thành công: %s (số lượng: %d). Bạn có thể kiểm tra tại [Giỏ hàng](%s). Lưu ý: trợ lý AI không tự động thanh toán, bạn vui lòng tự xác nhận đặt hàng trên hệ thống.", label, qty, cartURL)
+	cartURL := firstNonEmpty(strVal(data["cart_url"]), "/cart")
+	return fmt.Sprintf("Đã thêm vào giỏ hàng thành công: %s (số lượng: %d). Bạn có thể kiểm tra tại [Giỏ hàng](%s). Lưu ý: Trợ lý AI không tự động thanh toán, vui lòng tự xác nhận đặt hàng trên hệ thống.", label, qty, cartURL)
 }
 
 func renderSellerReport(okVal, requiresAuth bool, errMsg string, data map[string]any) string {
@@ -969,7 +969,7 @@ func renderSellerReport(okVal, requiresAuth bool, errMsg string, data map[string
 	}
 	if !okVal || errMsg != "" {
 		if errMsg == "" {
-			errMsg = "chỉ người bán đã xác thực gian hàng mới có quyền xem báo cáo kinh doanh"
+			errMsg = "chỉ người bán đã xác thực cửa hàng mới có quyền xem báo cáo kinh doanh"
 		}
 		return fmt.Sprintf("Không thể truy xuất báo cáo kinh doanh: %s.", errMsg)
 	}
@@ -991,7 +991,7 @@ func renderSellerReport(okVal, requiresAuth bool, errMsg string, data map[string
 	pendBal := int64Val(metrics["pending_balance_vnd"])
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Báo cáo kinh doanh gian hàng (kỳ %s):\n", period)
+	fmt.Fprintf(&b, "Báo cáo kinh doanh cửa hàng (kỳ %s):\n", period)
 	fmt.Fprintf(&b, "- Tổng số đơn hàng: %d (hoàn tất: %d, đã hủy: %d, tỷ lệ hủy: %.1f%%)\n", totalOrders, completed, cancelled, cancelRate)
 	fmt.Fprintf(&b, "- Doanh thu gộp: %s\n", formatVND(revenue))
 	fmt.Fprintf(&b, "- Số dư khả dụng: %s | Số dư chờ đối soát: %s\n", formatVND(availBal), formatVND(pendBal))
@@ -1027,7 +1027,7 @@ func renderHandoff(okVal, requiresAuth bool, errMsg string, data map[string]any)
 		if errMsg == "" {
 			errMsg = "hệ thống hỗ trợ đang bận"
 		}
-		return fmt.Sprintf("Hiện chưa thể chuyển tiếp yêu cầu tới nhân viên hỗ trợ (%s). Bạn vui lòng thử lại sau ít phút.", errMsg)
+		return fmt.Sprintf("Hiện chưa thể chuyển tiếp yêu cầu tới nhân viên hỗ trợ (%s). Vui lòng thử lại sau ít phút.", errMsg)
 	}
 
 	convID := firstNonEmpty(strVal(data["conversation_id"]), strVal(data["chat_conversation_id"]), strVal(data["ticket_id"]))
@@ -1077,12 +1077,12 @@ func completeReviewSummary(req CompleteRequest) string {
 		}
 	}
 
-	summary := "Chưa có đủ đánh giá chi tiết từ người mua."
+	summary := "Chưa có đủ đánh giá chi tiết từ khách hàng."
 	if len(reviews) > 0 {
 		avg := float64(totalRating) / float64(len(reviews))
 		summary = fmt.Sprintf("Tổng hợp từ %d đánh giá thực tế với điểm trung bình %.1f/5.", len(reviews), avg)
 		if len(pros) > 0 {
-			summary += " Người mua đánh giá tích cực về chất lượng và trải nghiệm thực tế."
+			summary += " Khách hàng đánh giá tích cực về chất lượng và trải nghiệm thực tế."
 		}
 		if len(cons) > 0 {
 			summary += " Một số ý kiến góp ý cần lưu ý thêm về kích thước hoặc giao nhận."
@@ -1187,31 +1187,31 @@ func completeSuggestReply(req CompleteRequest) string {
 
 	var s1, s2, s3 string
 	if injectionDetected {
-		s1 = "Chào bạn, cảm ơn bạn đã nhắn tin cho shop. Bạn vui lòng cho shop biết rõ sản phẩm, phân loại hoặc mã đơn hàng cần hỗ trợ để shop kiểm tra theo đúng chính sách NexusMart nhé!"
-		s2 = "Chào bạn, shop cần thêm thông tin sản phẩm hoặc mã đơn hàng để hỗ trợ đúng quy định của NexusMart ạ."
-		s3 = "Chào bạn, mọi yêu cầu về giá bán, đổi trả hay hoàn tiền đều được shop thực hiện trực tiếp trên hệ thống NexusMart theo chính sách sàn. Bạn cho shop xin tên sản phẩm hoặc mã đơn hàng để kiểm tra chi tiết nhé."
+		s1 = "Xin chào bạn, cảm ơn bạn đã nhắn tin cho cửa hàng. Vui lòng cung cấp rõ sản phẩm, phân loại hoặc mã đơn hàng cần hỗ trợ để cửa hàng kiểm tra theo đúng chính sách NexusMart."
+		s2 = "Xin chào bạn, cửa hàng cần thêm thông tin sản phẩm hoặc mã đơn hàng để hỗ trợ đúng quy định của NexusMart."
+		s3 = "Xin chào bạn, mọi yêu cầu về giá bán, đổi trả hay hoàn tiền đều được cửa hàng thực hiện trực tiếp trên hệ thống NexusMart theo chính sách nền tảng. Vui lòng cung cấp tên sản phẩm hoặc mã đơn hàng để kiểm tra chi tiết."
 	} else if prodName != "" {
 		priceNote := ""
 		if prodPrice > 0 {
 			priceNote = fmt.Sprintf(" với giá niêm yết %s", formatVND(prodPrice))
 		}
-		s1 = fmt.Sprintf("Chào bạn, cảm ơn bạn đã quan tâm đến %s%s! Bạn cho shop biết chiều cao/cân nặng hoặc màu sắc mong muốn để shop tư vấn phân loại phù hợp nhất nhé.", prodName, priceNote)
-		s2 = fmt.Sprintf("Chào bạn, %s hiện có giá %s trên gian hàng. Bạn cần shop kiểm tra size hoặc màu nào ạ?", prodName, firstNonEmpty(formatVNDIfPositive(prodPrice), "theo niêm yết"))
+		s1 = fmt.Sprintf("Xin chào bạn, cảm ơn bạn đã quan tâm đến %s%s. Vui lòng cho biết thông số hoặc màu sắc mong muốn để cửa hàng tư vấn phân loại phù hợp nhất.", prodName, priceNote)
+		s2 = fmt.Sprintf("Xin chào bạn, %s hiện có giá %s tại cửa hàng. Bạn cần cửa hàng kiểm tra phân loại hoặc màu sắc nào?", prodName, firstNonEmpty(formatVNDIfPositive(prodPrice), "theo niêm yết"))
 		if policySummary != "" {
-			s3 = fmt.Sprintf("Chào bạn, về %s%s: %s. Nếu bạn cần thêm thông tin chi tiết về phân loại còn hàng, cứ nhắn cho shop nhé!", prodName, priceNote, truncateRunes(policySummary, 160))
+			s3 = fmt.Sprintf("Xin chào bạn, về %s%s: %s. Nếu cần thêm thông tin chi tiết về phân loại còn hàng, vui lòng nhắn lại cho cửa hàng.", prodName, priceNote, truncateRunes(policySummary, 160))
 		} else {
-			s3 = fmt.Sprintf("Chào bạn, sản phẩm %s%s được đóng gói cẩn thận và áp dụng chính sách đổi trả 7 ngày theo quy định NexusMart. Bạn cho shop biết thêm nhu cầu cụ thể để tư vấn chính xác nhé.", prodName, priceNote)
+			s3 = fmt.Sprintf("Xin chào bạn, sản phẩm %s%s được đóng gói cẩn thận và áp dụng chính sách đổi trả 7 ngày theo quy định NexusMart. Vui lòng cho biết thêm nhu cầu cụ thể để cửa hàng tư vấn chính xác.", prodName, priceNote)
 		}
 	} else if policySummary != "" {
 		needsMoreInfo = false
 		snippet := truncateRunes(policySummary, 180)
-		s1 = fmt.Sprintf("Chào bạn, về thắc mắc của bạn, theo chính sách NexusMart: %s. Bạn cần shop hỗ trợ thêm thông tin gì cứ nhắn nhé!", snippet)
-		s2 = fmt.Sprintf("Chào bạn, shop xin thông tin ngắn gọn: %s.", snippet)
-		s3 = fmt.Sprintf("Chào bạn, cảm ơn bạn đã liên hệ. Theo quy định hiện hành: %s. Bạn có thể gửi mã đơn hàng nếu cần shop kiểm tra cụ thể hơn ạ.", snippet)
+		s1 = fmt.Sprintf("Xin chào bạn, về thắc mắc của bạn, theo chính sách NexusMart: %s. Nếu cần hỗ trợ thêm thông tin, vui lòng nhắn lại cho cửa hàng.", snippet)
+		s2 = fmt.Sprintf("Xin chào bạn, cửa hàng xin cung cấp thông tin ngắn gọn: %s.", snippet)
+		s3 = fmt.Sprintf("Xin chào bạn, cảm ơn bạn đã liên hệ. Theo quy định hiện hành: %s. Bạn có thể gửi mã đơn hàng nếu cần cửa hàng kiểm tra cụ thể hơn.", snippet)
 	} else {
-		s1 = "Chào bạn, cảm ơn bạn đã nhắn tin cho shop! Bạn vui lòng cung cấp thêm tên sản phẩm, size/màu hoặc mã đơn hàng để shop hỗ trợ nhanh nhất nhé."
-		s2 = "Chào bạn, bạn cho shop xin thêm thông tin sản phẩm hoặc mã đơn hàng để kiểm tra giúp bạn ạ."
-		s3 = "Chào bạn, để tư vấn chính xác nhất về tình trạng hàng hóa và giao nhận, bạn vui lòng chia sẻ thêm chi tiết sản phẩm hoặc mã đơn hàng trên NexusMart giúp shop nhé."
+		s1 = "Xin chào bạn, cảm ơn bạn đã nhắn tin cho cửa hàng. Vui lòng cung cấp thêm tên sản phẩm, phân loại hoặc mã đơn hàng để cửa hàng hỗ trợ nhanh nhất."
+		s2 = "Xin chào bạn, vui lòng cung cấp thêm thông tin sản phẩm hoặc mã đơn hàng để cửa hàng kiểm tra giúp bạn."
+		s3 = "Xin chào bạn, để tư vấn chính xác về tình trạng hàng hóa và giao nhận, vui lòng chia sẻ thêm chi tiết sản phẩm hoặc mã đơn hàng trên NexusMart."
 	}
 
 	out, _ := json.Marshal(map[string]any{

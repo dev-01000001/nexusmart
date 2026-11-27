@@ -75,7 +75,7 @@ func TestReturnUpdatedNotificationsBuyerAndSellerAllStatuses(t *testing.T) {
 		t.Fatalf("retry of evt-ret-ooo after order.created failed: %v", err)
 	}
 
-	// 2. All 10 return statuses notify BOTH buyer (/don-hang/<id>) and seller (/seller/don-hang/<id>) in Vietnamese with zero raw enums.
+	// 2. All 10 return statuses notify BOTH buyer (/orders/<id>) and seller (/seller/orders/<id>) in Vietnamese with zero raw enums.
 	statuses := []struct {
 		status       string
 		wantBuyer    string
@@ -146,10 +146,10 @@ func TestReturnUpdatedNotificationsBuyerAndSellerAllStatuses(t *testing.T) {
 				sellerNotif = &newNotifs[i]
 			}
 		}
-		if buyerNotif == nil || buyerNotif.Link != "https://bach-dang.nexusmart.vn/don-hang/ord-ret-1" {
+		if buyerNotif == nil || buyerNotif.Link != "https://bach-dang.nexusmart.vn/orders/ord-ret-1" {
 			t.Fatalf("status %s: missing/wrong buyer notification: %+v", tc.status, buyerNotif)
 		}
-		if sellerNotif == nil || sellerNotif.Link != "/seller/don-hang/ord-ret-1" {
+		if sellerNotif == nil || sellerNotif.Link != "/seller/orders/ord-ret-1" {
 			t.Fatalf("status %s: missing/wrong seller notification: %+v", tc.status, sellerNotif)
 		}
 
@@ -214,8 +214,8 @@ func TestPaymentRefundSettledNotification(t *testing.T) {
 	if total != 1 || len(notifs) != 1 {
 		t.Fatalf("expected 1 in-app notification, got total=%d len=%d", total, len(notifs))
 	}
-	if notifs[0].Link != "https://bach-dang.nexusmart.vn/don-hang/ord-ref-1" {
-		t.Errorf("link = %q, want https://bach-dang.nexusmart.vn/don-hang/ord-ref-1", notifs[0].Link)
+	if notifs[0].Link != "https://bach-dang.nexusmart.vn/orders/ord-ref-1" {
+		t.Errorf("link = %q, want https://bach-dang.nexusmart.vn/orders/ord-ref-1", notifs[0].Link)
 	}
 	if !strings.Contains(notifs[0].Body, "450.000₫") || !strings.Contains(notifs[0].Body, "ref-settled-1") {
 		t.Errorf("unexpected body: %q", notifs[0].Body)
@@ -224,7 +224,7 @@ func TestPaymentRefundSettledNotification(t *testing.T) {
 		t.Errorf("expected Vietnamese settled refund email with 450.000₫, got %+v", mail.sent)
 	}
 
-	// Group-level refund_settled for multi-shop checkout resolves to <site>/don-hang (never /don-hang/<group_id>).
+	// Group-level refund_settled for multi-shop checkout resolves to <site>/orders (never /orders/<group_id>).
 	multiPayload, _ := json.Marshal(map[string]any{
 		"refund_id":  "ref-settled-2",
 		"payment_id": "pay-multi",
@@ -239,8 +239,8 @@ func TestPaymentRefundSettledNotification(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("multi payment.refund_settled failed: %v", err)
 	}
-	if repo.notifs[len(repo.notifs)-1].Link != "https://bach-dang.nexusmart.vn/don-hang" {
-		t.Errorf("multi-shop refund_settled link = %q, want https://bach-dang.nexusmart.vn/don-hang", repo.notifs[len(repo.notifs)-1].Link)
+	if repo.notifs[len(repo.notifs)-1].Link != "https://bach-dang.nexusmart.vn/orders" {
+		t.Errorf("multi-shop refund_settled link = %q, want https://bach-dang.nexusmart.vn/orders", repo.notifs[len(repo.notifs)-1].Link)
 	}
 }
 
@@ -289,7 +289,7 @@ func TestPasswordResetRequestedEmailAndSecurity(t *testing.T) {
 		t.Fatalf("retry failed: dup=%v err=%v", dup, err)
 	}
 
-	wantLink := "https://shop.nexusmart.vn/dat-lai-mat-khau?token=" + secretToken
+	wantLink := "https://shop.nexusmart.vn/reset-password?token=" + secretToken
 	if len(mail.sent) != 1 {
 		t.Fatalf("expected 1 password reset email, got %d", len(mail.sent))
 	}
@@ -363,8 +363,8 @@ func TestSellerNotificationsForOrderConfirmedCancelledAndShipments(t *testing.T)
 	}
 
 	sellerNotifs, _, _, _ := svc.ListNotifications(context.Background(), "seller-s", store.CategoryOrder, false, 1, 20)
-	if len(sellerNotifs) != 1 || sellerNotifs[0].Link != "/seller/don-hang/ord-s-1" {
-		t.Fatalf("expected 1 seller new-order notification with /seller/don-hang/ord-s-1, got %+v", sellerNotifs)
+	if len(sellerNotifs) != 1 || sellerNotifs[0].Link != "/seller/orders/ord-s-1" {
+		t.Fatalf("expected 1 seller new-order notification with /seller/orders/ord-s-1, got %+v", sellerNotifs)
 	}
 	if !strings.Contains(sellerNotifs[0].Body, "380.000₫") || strings.Contains(sellerNotifs[0].Body, "COD") {
 		t.Errorf("seller new-order body must format VND and localize method, got %q", sellerNotifs[0].Body)
@@ -392,7 +392,7 @@ func TestSellerNotificationsForOrderConfirmedCancelledAndShipments(t *testing.T)
 		t.Fatalf("expected GetShop cache hit (still 2 calls), got %d", resolver.getShopCalls)
 	}
 	sellerNotifs, _, _, _ = svc.ListNotifications(context.Background(), "seller-s", store.CategoryOrder, false, 1, 20)
-	if len(sellerNotifs) != 2 || sellerNotifs[1].Link != "/seller/don-hang/ord-s-1" {
+	if len(sellerNotifs) != 2 || sellerNotifs[1].Link != "/seller/orders/ord-s-1" {
 		t.Fatalf("expected seller cancel notification, got %+v", sellerNotifs)
 	}
 	if strings.Contains(sellerNotifs[1].Body, "seller_confirm_timeout") {
@@ -428,8 +428,8 @@ func TestSellerNotificationsForOrderConfirmedCancelledAndShipments(t *testing.T)
 			t.Fatalf("status %s: expected 1 new seller notification, got before=%d after=%d", st, len(beforeSellerNotifs), len(afterSellerNotifs))
 		}
 		gotSellerNotif := afterSellerNotifs[len(afterSellerNotifs)-1]
-		if gotSellerNotif.Link != "/seller/don-hang/ord-s-1" {
-			t.Errorf("status %s: seller link = %q, want /seller/don-hang/ord-s-1", st, gotSellerNotif.Link)
+		if gotSellerNotif.Link != "/seller/orders/ord-s-1" {
+			t.Errorf("status %s: seller link = %q, want /seller/orders/ord-s-1", st, gotSellerNotif.Link)
 		}
 		if strings.Contains(strings.ToLower(gotSellerNotif.Title+" "+gotSellerNotif.Body), st) {
 			t.Errorf("status %s: seller notification leaked raw enum %q: %+v", st, st, gotSellerNotif)

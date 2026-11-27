@@ -15,7 +15,7 @@ import (
 )
 
 // siteOrderPath is the buyer order detail route served on a shop site host.
-const siteOrderPath = "/don-hang/"
+const siteOrderPath = "/orders/"
 
 const defaultSiteLookupTimeout = 2 * time.Second
 
@@ -56,12 +56,12 @@ func WithSiteLinks(resolver userclient.SiteResolver, cfg SiteLinkConfig) Option 
 	}
 }
 
-// siteOrderURL builds "<scheme>://<host>[:port]/don-hang/<orderID>" or "" when host/order are unusable.
+// siteOrderURL builds "<scheme>://<host>[:port]/orders/<orderID>" or "" when host/order are unusable.
 func (c SiteLinkConfig) siteOrderURL(host, orderID string) string {
 	return c.sitePathURL(host, siteOrderPath, orderID)
 }
 
-// siteOrdersListURL builds "<scheme>://<host>[:port]/don-hang" for checkout-group payment notices.
+// siteOrdersListURL builds "<scheme>://<host>[:port]/orders" for checkout-group payment notices.
 func (c SiteLinkConfig) siteOrdersListURL(host string) string {
 	return c.sitePathURL(host, strings.TrimSuffix(siteOrderPath, "/"), "")
 }
@@ -99,7 +99,7 @@ func (c SiteLinkConfig) sitePathURL(host, basePath, orderID string) string {
 // resolveOrderURL returns the absolute order link on the site where the order was placed,
 // or "" for MARKETPLACE/legacy orders, shops without a PUBLISHED site, or lookup failures.
 // It preserves checkout_group_id resolution (single-shop group -> sub-order detail, multi-shop
-// or unseen checkout group -> "<site>/don-hang", never "/don-hang/<group_id>").
+// or unseen checkout group -> "<site>/orders", never "/orders/<group_id>").
 // Lookup errors are logged and never fail notification delivery.
 func (s *NotificationService) resolveOrderURL(ctx context.Context, orderID, orderGroupID, storefrontShopID string) string {
 	orderID = strings.TrimSpace(orderID)
@@ -151,7 +151,7 @@ func (s *NotificationService) resolveOrderURL(ctx context.Context, orderID, orde
 					shopID = strings.TrimSpace(parts[0].StorefrontShopID)
 				}
 			case 0:
-				// 4. Never emit /don-hang/<checkout_group_id> when orderID is missing or known to be checkout_group_id.
+				// 4. Never emit /orders/<checkout_group_id> when orderID is missing or known to be checkout_group_id.
 				if orderID == "" || (orderGroupID != "" && orderID == orderGroupID) {
 					listOnly = true
 				} else {

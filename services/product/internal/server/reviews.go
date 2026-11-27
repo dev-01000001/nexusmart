@@ -30,7 +30,7 @@ import (
 
 const (
 	// DefaultAnonymousBuyerName is the fallback reviewer display name when UserService.GetProfile fails or full_name is blank (E5).
-	DefaultAnonymousBuyerName = "Người mua đã xác thực"
+	DefaultAnonymousBuyerName = "Khách hàng đã xác thực"
 
 	maxReviewCommentRunes = 2000
 	maxReviewImageURLs    = 5

@@ -1049,7 +1049,7 @@ func TestGHNSandbox_MissingWardMapping_ZeroHTTPRequests(t *testing.T) {
 	if createErr == nil || !IsNonRetryable(createErr) {
 		t.Fatalf("GHN sandbox CreateShipment on unmapped ward must return NonRetryableError, got %v", createErr)
 	}
-	if !strings.Contains(createErr.Error(), "phường chưa có mã GHN, chọn hãng khác") {
+	if !strings.Contains(createErr.Error(), "phường chưa có mã GHN, chọn đơn vị vận chuyển khác") {
 		t.Fatalf("unexpected missing GHN mapping error message: %q", createErr.Error())
 	}
 	if httpCalls.Load() != 0 {

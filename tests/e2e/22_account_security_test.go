@@ -59,7 +59,7 @@ type usrW2ErrorEnvelope struct {
 	} `json:"error"`
 }
 
-var usrW2ResetTokenRe = regexp.MustCompile(`dat-lai-mat-khau\?token=([A-Za-z0-9_-]+)`)
+var usrW2ResetTokenRe = regexp.MustCompile(`reset-password\?token=([A-Za-z0-9_-]+)`)
 
 func usrW2ExtractResetToken(parts ...string) string {
 	combined := strings.Join(parts, "\n")
@@ -307,7 +307,7 @@ func TestUserW2AAccountSecurity(t *testing.T) {
 			t.Fatalf("forgot-password: err=%v sent=%v", err, fOut.Sent)
 		}
 
-		mailMsg, err := env.mailpit.WaitForEmail(env.ctx(t), u.Email, "dat-lai-mat-khau?token=", env.cfg.PollTimeout)
+		mailMsg, err := env.mailpit.WaitForEmail(env.ctx(t), u.Email, "reset-password?token=", env.cfg.PollTimeout)
 		if err != nil {
 			t.Fatalf("wait password reset email in Mailpit: %v", err)
 		}
@@ -436,7 +436,7 @@ func TestUserW2AAccountSecurity(t *testing.T) {
 		env.mustDoJSON(t, http.MethodPost, "/api/v1/auth/forgot-password", "", nil, usrW2EmailRequest{
 			Email: uReset.Email,
 		}, http.StatusOK)
-		mailMsg, err := env.mailpit.WaitForEmail(ctx, uReset.Email, "dat-lai-mat-khau?token=", env.cfg.PollTimeout)
+		mailMsg, err := env.mailpit.WaitForEmail(ctx, uReset.Email, "reset-password?token=", env.cfg.PollTimeout)
 		if err != nil {
 			t.Fatalf("wait password reset email: %v", err)
 		}

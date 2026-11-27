@@ -1382,9 +1382,9 @@ func FormatRedeliveryDescriptionVI(attempt int32, preferredDate, note string) st
 func formatCancelDescriptionVI(reason string) string {
 	r := strings.TrimSpace(reason)
 	if r == "" {
-		return "Vận đơn đã bị huỷ trước khi hãng lấy hàng"
+		return "Vận đơn đã bị hủy trước khi đơn vị vận chuyển lấy hàng"
 	}
-	return "Vận đơn đã bị huỷ: " + r
+	return "Vận đơn đã bị hủy: " + r
 }
 
 // ApplyWebhookEvent deduplicates by event_id, rejects stale out-of-order updates (UC-SHIP04),

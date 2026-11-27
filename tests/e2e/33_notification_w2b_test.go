@@ -237,7 +237,7 @@ func TestNotificationW2B(t *testing.T) {
 		prodID := "prod-w2b-" + uuid.NewString()
 		prodName := "Áo Len Cổ Lọ W2B " + env.runID
 		rejectReason := "Thiếu ảnh chụp tem mác sản phẩm thực tế"
-		wantLink := "/seller/san-pham/" + prodID
+		wantLink := "/seller/products/" + prodID
 
 		// 1. REJECT product.reviewed -> seller gets SYSTEM in-app + Vietnamese email with reason & product link.
 		notifW2BPublishJetStream(t, "product.reviewed", "evt-w2b-prod-rej-"+uuid.NewString(), map[string]any{
@@ -346,8 +346,8 @@ func TestNotificationW2B(t *testing.T) {
 		promoNotif := notifW2BWaitNotification(t, env, buyerA.AccessToken, "buyerA PROMOTION voucher expiring notification", func(n NotificationDTO) bool {
 			return n.Category == "PROMOTION" && strings.Contains(n.Title+" "+n.Body, voucherCode)
 		})
-		if promoNotif.Link != "/tai-khoan?tab=voucher" {
-			t.Errorf("voucher expiring link = %q, want /tai-khoan?tab=voucher", promoNotif.Link)
+		if promoNotif.Link != "/account?tab=vouchers" {
+			t.Errorf("voucher expiring link = %q, want /account?tab=vouchers", promoNotif.Link)
 		}
 		if _, err := env.mailpit.WaitForEmail(env.ctx(t), buyerA.Email, voucherCode, env.cfg.PollTimeout); err != nil {
 			t.Fatalf("buyerA voucher expiring email missing in Mailpit: %v", err)
@@ -519,7 +519,7 @@ func TestNotificationW2B(t *testing.T) {
 			Reason:   xsvcReason,
 		}, http.StatusOK)
 
-		wantProdLink := "/seller/san-pham/" + prodOut.Product.ID
+		wantProdLink := "/seller/products/" + prodOut.Product.ID
 		notifW2BWaitNotification(t, env, seller.AccessToken, "seller product.reviewed notification from AdminReviewProduct", func(n NotificationDTO) bool {
 			return n.Category == "SYSTEM" && n.Link == wantProdLink && strings.Contains(n.Body, xsvcReason)
 		})

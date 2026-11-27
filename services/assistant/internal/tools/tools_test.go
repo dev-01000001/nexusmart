@@ -693,7 +693,7 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 		t.Fatalf("missing SKU lookup on scoped storefront must fail closed: res=%+v calls=%d", rNoRet, gw.addCartCalls)
 	}
 
-	// 5. Valid own-shop active SKU with cc.Confirmed=true succeeds and returns cart_url "/gio-hang".
+	// 5. Valid own-shop active SKU with cc.Confirmed=true succeeds and returns cart_url "/cart".
 	rOK := reg.Execute(ctx, confirmedCC, tools.ToolAddToCart, map[string]any{
 		"sku_id":   "sku-a-active",
 		"quantity": 2,
@@ -701,8 +701,8 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 	if !rOK.OK || rOK.RequiresConfirmation || gw.addCartCalls != 1 {
 		t.Fatalf("expected valid own-shop add_to_cart to succeed once: res=%+v calls=%d", rOK, gw.addCartCalls)
 	}
-	if rOK.Data["cart_url"] != "/gio-hang" {
-		t.Fatalf("expected cart_url=/gio-hang, got %v", rOK.Data["cart_url"])
+	if rOK.Data["cart_url"] != "/cart" {
+		t.Fatalf("expected cart_url=/cart, got %v", rOK.Data["cart_url"])
 	}
 
 	// 6. handoff_to_agent ignores LLM shop_id when cc.ShopID is set.

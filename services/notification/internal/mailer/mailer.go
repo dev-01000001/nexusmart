@@ -175,7 +175,7 @@ func FormatShopBankAccountOTPEmail(to, fullName, otp, expiresAt, bankCode, accou
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Xin chào %s,\n\n", name)
-	b.WriteString("Bạn vừa yêu cầu thêm hoặc cập nhật tài khoản ngân hàng nhận tiền cho gian hàng trên NexusMart.\n")
+	b.WriteString("Bạn vừa yêu cầu thêm hoặc cập nhật tài khoản ngân hàng nhận tiền cho cửa hàng trên NexusMart.\n")
 	if bc := strings.TrimSpace(bankCode); bc != "" {
 		fmt.Fprintf(&b, "Ngân hàng: %s\n", bc)
 	}
@@ -190,7 +190,7 @@ func FormatShopBankAccountOTPEmail(to, fullName, otp, expiresAt, bankCode, accou
 
 	return Message{
 		To:      to,
-		Subject: "Mã xác thực tài khoản ngân hàng gian hàng NexusMart",
+		Subject: "Mã xác thực tài khoản ngân hàng cửa hàng NexusMart",
 		Body:    b.String(),
 	}
 }

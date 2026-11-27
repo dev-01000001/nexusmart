@@ -243,7 +243,7 @@ func TestNormalizeDirectionAndDescriptionsVI(t *testing.T) {
 	if got := FormatRedeliveryDescriptionVI(2, "2026-11-28", "Gọi trước"); !strings.Contains(got, "lần 2") || !strings.Contains(got, "2026-11-28") {
 		t.Fatalf("unexpected redelivery description: %q", got)
 	}
-	if got := formatCancelDescriptionVI(""); !strings.Contains(got, "huỷ") {
+	if got := formatCancelDescriptionVI(""); !strings.Contains(got, "hủy") {
 		t.Fatalf("expected Vietnamese cancel description, got %q", got)
 	}
 }

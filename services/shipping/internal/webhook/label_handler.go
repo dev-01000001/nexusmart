@@ -106,10 +106,10 @@ dd{margin:0;font-weight:600}
   <div class="code">%s</div>
   <dl>
     <dt>Chiều vận đơn</dt><dd>%s</dd>
-    <dt>Hãng / Dịch vụ</dt><dd>%s / %s</dd>
+    <dt>Đơn vị vận chuyển / Dịch vụ</dt><dd>%s / %s</dd>
     <dt>Trạng thái</dt><dd>%s</dd>
     <dt>Mã đơn hàng</dt><dd>%s</dd>
-    <dt>Mã gian hàng</dt><dd>%s</dd>
+    <dt>Mã cửa hàng</dt><dd>%s</dd>
     <dt>Tuyến (Tỉnh/Phường)</dt><dd>%s/%s &rarr; %s/%s</dd>
     <dt>Khối lượng</dt><dd>%d g</dd>
     <dt>Thu hộ (COD)</dt><dd>%d VND</dd>

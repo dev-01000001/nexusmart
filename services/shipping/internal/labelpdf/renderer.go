@@ -165,7 +165,7 @@ func renderA6Page(w *pageWriter, l LabelData, pageNum, totalPages int) error {
 	if err := w.setFont(8.0); err != nil {
 		return err
 	}
-	carrierLine := fmt.Sprintf("Hãng / Dịch vụ: %s  |  %s", formatCarrierService(l.CarrierCode, l.ServiceCode), formatDirectionVI(l.Direction))
+	carrierLine := fmt.Sprintf("Vận chuyển: %s | %s", formatCarrierService(l.CarrierCode, l.ServiceCode), formatDirectionVI(l.Direction))
 	if err := w.drawSingleLine(textX, 13.2, contentW, carrierLine); err != nil {
 		return err
 	}
@@ -295,7 +295,7 @@ func renderA6Page(w *pageWriter, l LabelData, pageNum, totalPages int) error {
 	if err := w.setFont(7.8); err != nil {
 		return err
 	}
-	if err := w.drawSingleLine(rightColX, 111.0, rightColW, "Phí ship: "+formatVND(l.FeeVND)); err != nil {
+	if err := w.drawSingleLine(rightColX, 111.0, rightColW, "Cước phí: "+formatVND(l.FeeVND)); err != nil {
 		return err
 	}
 	if err := w.setFont(7.5); err != nil {
@@ -316,7 +316,7 @@ func renderA6Page(w *pageWriter, l LabelData, pageNum, totalPages int) error {
 	if err := w.setFont(7.5); err != nil {
 		return err
 	}
-	if err := w.drawSingleLine(textX, 131.6, contentW, "Mã gian hàng: "+strings.TrimSpace(l.ShopID)); err != nil {
+	if err := w.drawSingleLine(textX, 131.6, contentW, "Mã cửa hàng: "+strings.TrimSpace(l.ShopID)); err != nil {
 		return err
 	}
 	footerRight := fmt.Sprintf("Trang %d / %d", pageNum, totalPages)

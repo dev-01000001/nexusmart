@@ -1041,7 +1041,7 @@ func TestA8_ImportErrorsCSV_VietnameseMessagesAndRawValuesE1E2(t *testing.T) {
 		"INVALID_SKU_CODE":      "Mã SKU không hợp lệ hoặc bị bỏ trống.",
 		"INVALID_SKU_TEXT":      "Tên phân loại SKU không hợp lệ.",
 		"DUPLICATE_SKU_IN_FILE": "Mã SKU bị trùng lặp trong cùng tệp CSV.",
-		"DUPLICATE_SKU_IN_SHOP": "Mã SKU đã tồn tại trong gian hàng.",
+		"DUPLICATE_SKU_IN_SHOP": "Mã SKU đã tồn tại trong cửa hàng.",
 		"INVALID_CATEGORY":      "Mã danh mục không hợp lệ hoặc bị bỏ trống.",
 		"CATEGORY_NOT_FOUND":    "Không tìm thấy danh mục tương ứng trên hệ thống.",
 		"PROHIBITED_CATEGORY":   "Danh mục này thuộc nhóm hạn chế hoặc cấm kinh doanh.",
@@ -1052,7 +1052,7 @@ func TestA8_ImportErrorsCSV_VietnameseMessagesAndRawValuesE1E2(t *testing.T) {
 		"DUPLICATE_SLUG":        "Đường dẫn (slug) sản phẩm đã tồn tại hoặc bị trùng lặp.",
 		"INVALID_ATTRIBUTES":    "Thuộc tính phân loại sản phẩm không đúng định dạng.",
 		"BANNED_CONTENT":        "Nội dung sản phẩm chứa từ khóa vi phạm quy định kiểm duyệt.",
-		"SHOP_SUSPENDED":        "Gian hàng đang tạm ngưng hoạt động nên không thể tạo sản phẩm mới.",
+		"SHOP_SUSPENDED":        "Cửa hàng đang tạm ngưng hoạt động nên không thể tạo sản phẩm mới.",
 		"INTERNAL_ERROR":        "Lỗi hệ thống tạm thời khi xử lý dòng này.",
 	}
 

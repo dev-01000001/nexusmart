@@ -104,7 +104,7 @@ func minimalFashionTemplate() PlatformTemplate {
 						Subtitle: "Đường nét tối giản, chất liệu chọn lọc và hoàn thiện chỉn chu.",
 						ImageURL: "/banners/campaign-everyday.jpg",
 						CTALabel: "Xem bộ sưu tập",
-						CTAHref:  "/san-pham",
+						CTAHref:  "/products",
 					},
 					Blocks: []SectionBlock{
 						{ID: "mf-hero-b1", Type: "badge", Props: BadgeBlockProps{Label: "Tuyển chọn", Tone: "neutral"}},
@@ -237,7 +237,7 @@ func editorialTemplate() PlatformTemplate {
 						Subtitle: "Bộ sưu tập chọn lọc cho không gian sống và nhịp sống hiện đại.",
 						ImageURL: "/banners/campaign-office.jpg",
 						CTALabel: "Xem ấn phẩm",
-						CTAHref:  "/san-pham",
+						CTAHref:  "/products",
 					},
 					Blocks: []SectionBlock{
 						{
@@ -261,7 +261,7 @@ func editorialTemplate() PlatformTemplate {
 						Title:    "Lookbook mùa này",
 						Subtitle: "",
 						CTALabel: "Xem danh mục",
-						CTAHref:  "/san-pham",
+						CTAHref:  "/products",
 					},
 					Blocks: []SectionBlock{
 						{ID: "ed-lb-1", Type: "image", Props: ImageBlockProps{ImageURL: "/banners/campaign-office.jpg", Alt: "Không gian trưng bày sản phẩm", Caption: "Thiết kế gọn gàng cho mỗi ngày", Aspect: "3:4"}},
@@ -351,7 +351,7 @@ func denseGridTemplate() PlatformTemplate {
 		Archetype:       "dense-grid",
 		Description:     "Vào thẳng ô tìm lớn, lọc dính và tường sản phẩm mật độ cao.",
 		PreviewImageURL: "/banners/campaign-green-fiber.jpg",
-		Tags:            []string{"Lưới 5 cột", "Mật độ cao", "Chốt đơn nhanh"},
+		Tags:            []string{"Lưới 5 cột", "Mật độ cao", "Đặt hàng nhanh"},
 		SortOrder:       3,
 		Config: ConfigV2{
 			SchemaVersion: 2,
@@ -393,7 +393,7 @@ func denseGridTemplate() PlatformTemplate {
 						Subtitle: "Tìm nhanh theo tên sản phẩm, phân loại hoặc mã hàng.",
 						ImageURL: "/banners/campaign-green-fiber.jpg",
 						CTALabel: "Mở kho hàng",
-						CTAHref:  "/san-pham",
+						CTAHref:  "/products",
 					},
 				},
 				{
@@ -475,7 +475,7 @@ func denseGridTemplate() PlatformTemplate {
 					Layout:       "compact-table",
 					ShowVouchers: true,
 					ShowAddons:   true,
-					TrustNote:    "Đồng kiểm COD, áp mã gian hàng tự động.",
+					TrustNote:    "Đồng kiểm COD, áp dụng mã giảm giá cửa hàng tự động.",
 				},
 				Info: InfoPageConfig{
 					Layout:             "compact-faq",
@@ -539,7 +539,7 @@ func craftAtelierTemplate() PlatformTemplate {
 						Subtitle: "Chất liệu chọn lọc, hoàn thiện thủ công đồng đều từng lô.",
 						ImageURL: "/banners/vietnam-workshop.jpg",
 						CTALabel: "Xem sản phẩm xưởng",
-						CTAHref:  "/san-pham",
+						CTAHref:  "/products",
 					},
 					Blocks: []SectionBlock{
 						{ID: "ca-h-b1", Type: "feature", Props: FeatureBlockProps{Title: "Sản xuất chủ động tại xưởng", Detail: "Kiểm soát nguyên liệu, độ hoàn thiện và chất lượng đồng đều.", Tag: "Xưởng nguồn"}},
@@ -586,7 +586,7 @@ func craftAtelierTemplate() PlatformTemplate {
 						Subtitle: "Từ chọn lọc nguyên liệu đến kiểm định kỹ lưỡng trước đóng gói.",
 						ImageURL: "/banners/fabric-closeup.jpg",
 						CTALabel: "Xem giới thiệu xưởng",
-						CTAHref:  "/gioi-thieu",
+						CTAHref:  "/about",
 					},
 				},
 				{
@@ -692,7 +692,7 @@ func sportActiveTemplate() PlatformTemplate {
 						Subtitle: "Thiết kế gọn nhẹ, linh hoạt và bền bỉ cho mọi hoạt động.",
 						ImageURL: "/banners/campaign-running.jpg",
 						CTALabel: "Xem sản phẩm",
-						CTAHref:  "/san-pham",
+						CTAHref:  "/products",
 					},
 					Blocks: []SectionBlock{
 						{ID: "sp-h-b1", Type: "badge", Props: BadgeBlockProps{Label: "Bền nhẹ", Tone: "accent"}},
@@ -752,7 +752,7 @@ func sportActiveTemplate() PlatformTemplate {
 						Subtitle: "Kết hợp các dòng sản phẩm chủ lực để tối ưu chi phí vận chuyển.",
 						ImageURL: "/banners/campaign-green-fiber.jpg",
 						CTALabel: "Xem danh mục",
-						CTAHref:  "/san-pham",
+						CTAHref:  "/products",
 					},
 				},
 			},
@@ -842,7 +842,7 @@ func luxuryMaisonTemplate() PlatformTemplate {
 						Subtitle: "Sản xuất lô nhỏ, chăm chút từng đường nét hoàn thiện.",
 						ImageURL: "/banners/fabric-closeup.jpg",
 						CTALabel: "Khám phá",
-						CTAHref:  "/san-pham",
+						CTAHref:  "/products",
 					},
 				},
 				{
@@ -868,7 +868,7 @@ func luxuryMaisonTemplate() PlatformTemplate {
 						Title:    "Từ phòng mẫu",
 						Subtitle: "",
 						CTALabel: "Câu chuyện Maison",
-						CTAHref:  "/gioi-thieu",
+						CTAHref:  "/about",
 					},
 					Blocks: []SectionBlock{
 						{ID: "lm-lb-1", Type: "image", Props: ImageBlockProps{ImageURL: "/banners/campaign-office.jpg", Alt: "Không gian trưng bày thanh lịch", Caption: "Đường nét tinh xảo, hoàn thiện chỉn chu", Aspect: "3:4"}},
@@ -989,10 +989,10 @@ func onePageLaunchTemplate() PlatformTemplate {
 						Subtitle: "Hoàn thiện chỉn chu, thông số minh bạch và hỗ trợ đổi trả.",
 						ImageURL: "/banners/campaign-everyday.jpg",
 						CTALabel: "Mua ngay",
-						CTAHref:  "/san-pham",
+						CTAHref:  "/products",
 					},
 					Blocks: []SectionBlock{
-						{ID: "op-h-b1", Type: "cta", Props: CTABlockProps{Label: "Chính sách đổi trả", Href: "/chinh-sach", Style: "secondary"}},
+						{ID: "op-h-b1", Type: "cta", Props: CTABlockProps{Label: "Chính sách đổi trả", Href: "/policies", Style: "secondary"}},
 					},
 				},
 				{
@@ -1089,7 +1089,7 @@ func onePageLaunchTemplate() PlatformTemplate {
 					Layout:       "express-bar",
 					ShowVouchers: true,
 					ShowAddons:   true,
-					TrustNote:    "Giữ tồn thực tế, áp mã gian hàng tự động.",
+					TrustNote:    "Giữ tồn kho thực tế, áp dụng mã giảm giá cửa hàng tự động.",
 				},
 				Info: InfoPageConfig{
 					Layout:             "compact-faq",
@@ -1153,7 +1153,7 @@ func multiSkuCatalogTemplate() PlatformTemplate {
 						Subtitle: "Tồn kho theo từng phân loại và đơn giá cập nhật trực tiếp.",
 						ImageURL: "/banners/vietnam-workshop.jpg",
 						CTALabel: "Mở toàn bộ bảng SKU",
-						CTAHref:  "/san-pham",
+						CTAHref:  "/products",
 					},
 				},
 				{

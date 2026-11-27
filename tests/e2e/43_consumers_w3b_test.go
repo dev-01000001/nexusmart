@@ -494,7 +494,7 @@ func TestE2E_W3B_ConsumerDuplicateEventIdempotency(t *testing.T) {
 		w3b43WaitConsumerDrained(t, env, "notification-events-v1")
 
 		fakeOrderID := uuid.NewString()
-		wantLink := "/seller/don-hang/" + fakeOrderID
+		wantLink := "/seller/orders/" + fakeOrderID
 		job1 := "job-1-" + uuid.NewString()
 		job2 := "job-2-" + uuid.NewString()
 

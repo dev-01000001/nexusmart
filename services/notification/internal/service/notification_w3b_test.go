@@ -191,8 +191,8 @@ func TestShipmentCreateFailedNotifiesSellerAndDedup(t *testing.T) {
 		t.Fatalf("expected 1 unread ORDER notification for seller, got len=%d unread=%d total=%d err=%v", len(sellerNotifs), unread, total, err)
 	}
 	sn := sellerNotifs[0]
-	if sn.Link != "/seller/don-hang/ord-sf-1" {
-		t.Errorf("seller link = %q, want /seller/don-hang/ord-sf-1", sn.Link)
+	if sn.Link != "/seller/orders/ord-sf-1" {
+		t.Errorf("seller link = %q, want /seller/orders/ord-sf-1", sn.Link)
 	}
 	if !strings.Contains(sn.Title+" "+sn.Body, "NM-2026-SF01") || !strings.Contains(sn.Body, "Giao Hàng Nhanh") || !strings.Contains(sn.Body, "8") {
 		t.Errorf("seller notification missing order code, carrier label, or attempts: title=%q body=%q", sn.Title, sn.Body)

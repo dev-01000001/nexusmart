@@ -147,7 +147,7 @@ type w3b45ReturnDetailResponse struct {
 	} `json:"return_request"`
 }
 
-var w3b45ResetTokenRe = regexp.MustCompile(`dat-lai-mat-khau\?token=([A-Za-z0-9_-]+)`)
+var w3b45ResetTokenRe = regexp.MustCompile(`reset-password\?token=([A-Za-z0-9_-]+)`)
 
 func w3b45ExtractResetToken(parts ...string) string {
 	combined := strings.Join(parts, "\n")
@@ -289,7 +289,7 @@ func w3b45ProvisionStaff(t, parentT *testing.T, env *testEnv, superTok, label, r
 		}
 	})
 
-	mailMsg, err := env.mailpit.WaitForEmail(env.ctx(t), email, "dat-lai-mat-khau?token=", env.cfg.PollTimeout)
+	mailMsg, err := env.mailpit.WaitForEmail(env.ctx(t), email, "reset-password?token=", env.cfg.PollTimeout)
 	if err != nil {
 		t.Fatalf("wait password-reset email for staff %s (%s): %v", label, email, err)
 	}

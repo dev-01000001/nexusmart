@@ -115,8 +115,8 @@ func TestZaloPayNotificationContentAndEmails(t *testing.T) {
 		t.Fatalf("expected 2 buyer notifications after payment.succeeded, got len=%d total=%d err=%v", len(buyerNotifs), total, err)
 	}
 	payNotif := buyerNotifs[1]
-	if payNotif.Link != "https://binh-minh.nexusmart.vn/don-hang/ord-zp-1" {
-		t.Errorf("ZALOPAY payment.succeeded link = %q, want https://binh-minh.nexusmart.vn/don-hang/ord-zp-1", payNotif.Link)
+	if payNotif.Link != "https://binh-minh.nexusmart.vn/orders/ord-zp-1" {
+		t.Errorf("ZALOPAY payment.succeeded link = %q, want https://binh-minh.nexusmart.vn/orders/ord-zp-1", payNotif.Link)
 	}
 	if payNotif.Title != "Thanh toán thành công" || !strings.Contains(payNotif.Body, "ví ZaloPay") || !strings.Contains(payNotif.Body, "450.000₫") || !strings.Contains(payNotif.Body, "261124000000123") {
 		t.Errorf("ZALOPAY payment.succeeded in-app mismatch: title=%q body=%q", payNotif.Title, payNotif.Body)
@@ -527,7 +527,7 @@ func TestStaffOnboardingPasswordResetNeverLogsOrPersistsToken(t *testing.T) {
 	if strings.Contains(mail.sent[0].Subject, secretToken) {
 		t.Fatalf("SECURITY: staff reset_token leaked into email Subject: %q", mail.sent[0].Subject)
 	}
-	if !strings.Contains(mail.sent[0].Body, "https://admin.nexusmart.vn/dat-lai-mat-khau?token="+secretToken) {
+	if !strings.Contains(mail.sent[0].Body, "https://admin.nexusmart.vn/reset-password?token="+secretToken) {
 		t.Fatalf("expected reset link in email body, got %q", mail.sent[0].Body)
 	}
 	for _, n := range repo.notifs {
@@ -712,7 +712,7 @@ func TestReturnUpdatedRefundApprovalAndRejectionNotifications(t *testing.T) {
 	if !strings.Contains(bN.Body, "Hệ thống đang tiến hành hoàn tiền cho bạn") || !strings.Contains(bM.Body, "Hệ thống đang tiến hành hoàn tiền cho bạn") {
 		t.Errorf("REFUNDING APPROVED buyer copy should keep legacy phrasing, got inApp=%q email=%q", bN.Body, bM.Body)
 	}
-	if !strings.Contains(sN.Body, "đang được xử lý hoàn tiền cho người mua") || !strings.Contains(sM.Body, "đang được xử lý hoàn tiền cho người mua") {
+	if !strings.Contains(sN.Body, "đang được xử lý hoàn tiền cho khách hàng") || !strings.Contains(sM.Body, "đang được xử lý hoàn tiền cho khách hàng") {
 		t.Errorf("REFUNDING APPROVED seller copy should keep legacy phrasing, got inApp=%q email=%q", sN.Body, sM.Body)
 	}
 

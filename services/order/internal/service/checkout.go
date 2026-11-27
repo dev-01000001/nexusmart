@@ -2093,7 +2093,7 @@ func applyDiscountsAndTotals(
 			if p.flashSaleDiscountVND != computedFlashDiscount {
 				return status.Errorf(
 					codes.FailedPrecondition,
-					"FLASH_SALE_PRICE_CHANGED: giá Flash Sale của shop %s đã thay đổi hoặc không khớp (dự tính %d VND, thực tế %d VND); vui lòng đặt lại đơn",
+					"FLASH_SALE_PRICE_CHANGED: giá Flash Sale của cửa hàng %s đã thay đổi hoặc không khớp (dự tính %d VND, thực tế %d VND); vui lòng đặt lại đơn",
 					p.shopID,
 					computedFlashDiscount,
 					p.flashSaleDiscountVND,
@@ -2125,7 +2125,7 @@ func applyDiscountsAndTotals(
 					if id == "" || !sentProgByID[id] {
 						return status.Errorf(
 							codes.FailedPrecondition,
-							"SHOP_PROGRAM_ITEM_UNKNOWN: promotion trả về mã chương trình giảm giá %q không thuộc danh sách sản phẩm đã gửi cho shop %s",
+							"SHOP_PROGRAM_ITEM_UNKNOWN: promotion trả về mã chương trình giảm giá %q không thuộc danh sách sản phẩm đã gửi cho cửa hàng %s",
 							id,
 							p.shopID,
 						)
@@ -2150,7 +2150,7 @@ func applyDiscountsAndTotals(
 			if p.shopProgramDiscountVND != computedShopProgramDiscount {
 				return status.Errorf(
 					codes.FailedPrecondition,
-					"SHOP_PROGRAM_PRICE_CHANGED: giá chương trình giảm giá của shop %s đã thay đổi hoặc không còn hiệu lực (dự tính %d VND, thực tế %d VND); vui lòng đặt lại đơn",
+					"SHOP_PROGRAM_PRICE_CHANGED: giá chương trình giảm giá của cửa hàng %s đã thay đổi hoặc không còn hiệu lực (dự tính %d VND, thực tế %d VND); vui lòng đặt lại đơn",
 					p.shopID,
 					computedShopProgramDiscount,
 					p.shopProgramDiscountVND,

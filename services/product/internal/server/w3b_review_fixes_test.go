@@ -183,8 +183,8 @@ func TestW3B_ReviewFix_2_AttributesAndSlugModeration(t *testing.T) {
 		t.Fatalf("attrProd status = %v, want REJECTED", afterAttr.GetProduct().GetStatus())
 	}
 	// Item 9: Vietnamese rejection_reason for seller email/UI.
-	if !strings.Contains(afterAttr.GetProduct().GetRejectionReason(), "Nội dung chứa từ khoá cấm: nhập lậu") {
-		t.Fatalf("rejection_reason = %q, want Vietnamese 'Nội dung chứa từ khoá cấm: nhập lậu'", afterAttr.GetProduct().GetRejectionReason())
+	if !strings.Contains(afterAttr.GetProduct().GetRejectionReason(), "Nội dung chứa từ khóa cấm: nhập lậu") {
+		t.Fatalf("rejection_reason = %q, want Vietnamese 'Nội dung chứa từ khóa cấm: nhập lậu'", afterAttr.GetProduct().GetRejectionReason())
 	}
 }
 

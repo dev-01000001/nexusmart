@@ -780,7 +780,7 @@ func TestFormatOTPEmailHidesOTPFromSubjectAndUsesVietnamese(t *testing.T) {
 
 func TestFormatPasswordResetEmailVietnameseAndHidesTokenFromSubject(t *testing.T) {
 	token := "secret-reset-tok-9988776655"
-	link := "https://shop.nexusmart.vn/dat-lai-mat-khau?token=" + token
+	link := "https://shop.nexusmart.vn/reset-password?token=" + token
 
 	msg := FormatPasswordResetEmail("user@nexusmart.local", "Trần Minh Quân", link, "2026-11-23T10:30:00Z")
 	if msg.To != "user@nexusmart.local" {

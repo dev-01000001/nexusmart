@@ -84,7 +84,7 @@ func TestStorefrontOrderLinksToSiteHost(t *testing.T) {
 		"payment_method": "COD", "total_payable_vnd": 150000,
 	})
 
-	want := "https://bach-dang.nexusmart.vn/don-hang/" + siteOrder
+	want := "https://bach-dang.nexusmart.vn/orders/" + siteOrder
 	if got := lastNotification(t, repo).Link; got != want {
 		t.Fatalf("in-app link = %q, want %q", got, want)
 	}
@@ -108,14 +108,14 @@ func TestStorefrontOrderLinksToSiteHost(t *testing.T) {
 	}
 
 	// Checkout-group payment.succeeded (order_id == order_group_id, carrying storefront_shop_id)
-	// links to the site's order list rather than a non-existent /don-hang/<groupID>.
+	// links to the site's order list rather than a non-existent /orders/<groupID>.
 	groupID := "33333333-3333-3333-3333-333333333333"
 	processOrderEvent(t, svc, "evt-site-paid-group", "payment.succeeded", map[string]any{
 		"payment_id": "pay-2", "order_group_id": groupID, "order_id": groupID,
 		"user_id": "buyer-site", "amount_vnd": 150000, "method": "COD",
 		"provider_tx_id": "tx-2", "storefront_shop_id": siteShopID,
 	})
-	wantList := "https://bach-dang.nexusmart.vn/don-hang"
+	wantList := "https://bach-dang.nexusmart.vn/orders"
 	if got := lastNotification(t, repo).Link; got != wantList {
 		t.Fatalf("group payment in-app link = %q, want %q", got, wantList)
 	}
@@ -142,7 +142,7 @@ func TestSiteLinkSchemeAndPortFromConfig(t *testing.T) {
 		"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
 		"storefront_shop_id": siteShopID, "carrier_code": "ghn", "tracking_code": "GHN-1",
 	})
-	want := "http://sai-gon.nexusmart.localhost:3300/don-hang/" + siteOrder
+	want := "http://sai-gon.nexusmart.localhost:3300/orders/" + siteOrder
 	if got := lastNotification(t, repo).Link; got != want {
 		t.Fatalf("link = %q, want %q", got, want)
 	}
@@ -250,10 +250,10 @@ func TestSiteOrderURL(t *testing.T) {
 	cases := map[string]struct {
 		host, order, want string
 	}{
-		"plain":                  {"ha-noi.nexusmart.vn", "abc", "https://ha-noi.nexusmart.vn/don-hang/abc"},
-		"custom domain":          {"shop.hanoiknit.vn", "abc", "https://shop.hanoiknit.vn/don-hang/abc"},
-		"punycode custom domain": {"xn--ca-hng-9ta87a.vn", "abc", "https://xn--ca-hng-9ta87a.vn/don-hang/abc"},
-		"stored port":            {"ha-noi.nexusmart.vn:8443", "abc", "https://ha-noi.nexusmart.vn/don-hang/abc"},
+		"plain":                  {"ha-noi.nexusmart.vn", "abc", "https://ha-noi.nexusmart.vn/orders/abc"},
+		"custom domain":          {"shop.hanoiknit.vn", "abc", "https://shop.hanoiknit.vn/orders/abc"},
+		"punycode custom domain": {"xn--ca-hng-9ta87a.vn", "abc", "https://xn--ca-hng-9ta87a.vn/orders/abc"},
+		"stored port":            {"ha-noi.nexusmart.vn:8443", "abc", "https://ha-noi.nexusmart.vn/orders/abc"},
 		"empty host":             {"", "abc", ""},
 		"single label":           {"localhost", "abc", ""},
 		"userinfo":               {"user@evil.com", "abc", ""},
@@ -277,7 +277,7 @@ func TestStorefrontOrderLinksToCustomPrimaryHost(t *testing.T) {
 		"payment_method": "VIETQR", "total_payable_vnd": 250000,
 	})
 
-	want := "https://shop.hanoiknit.vn/don-hang/" + siteOrder
+	want := "https://shop.hanoiknit.vn/orders/" + siteOrder
 	if got := lastNotification(t, repo).Link; got != want {
 		t.Fatalf("custom primary_host in-app link = %q, want %q", got, want)
 	}
@@ -291,7 +291,7 @@ func TestStorefrontOrderLinksToCustomPrimaryHost(t *testing.T) {
 		"user_id": "buyer-site", "amount_vnd": 250000, "method": "VIETQR",
 		"provider_tx_id": "tx-custom-1", "storefront_shop_id": siteShopID,
 	})
-	wantList := "https://shop.hanoiknit.vn/don-hang"
+	wantList := "https://shop.hanoiknit.vn/orders"
 	if got := lastNotification(t, repo).Link; got != wantList {
 		t.Fatalf("custom primary_host group payment link = %q, want %q", got, wantList)
 	}
@@ -310,10 +310,10 @@ func TestBuyerSiteLinksPreserveSellerLinksAcrossOrderAndShipmentEvents(t *testin
 	svc := NewNotificationService(repo, mail, nil, slog.New(slog.NewTextHandler(io.Discard, nil)),
 		WithSiteLinks(resolver, SiteLinkConfig{}))
 
-	wantBuyer := "https://bach-dang.nexusmart.vn/don-hang/" + siteOrder
-	wantSeller := "/seller/don-hang/" + siteOrder
+	wantBuyer := "https://bach-dang.nexusmart.vn/orders/" + siteOrder
+	wantSeller := "/seller/orders/" + siteOrder
 
-	// 1. order.confirmed with storefront_shop_id: buyer gets site URL + email link; seller keeps /seller/don-hang/<id>.
+	// 1. order.confirmed with storefront_shop_id: buyer gets site URL + email link; seller keeps /seller/orders/<id>.
 	processOrderEvent(t, svc, "evt-both-confirm", "order.confirmed", map[string]any{
 		"order_id": siteOrder, "order_code": "NM-BOTH-1", "buyer_id": "buyer-both",
 		"shop_id": siteShopID, "storefront_shop_id": siteShopID,
@@ -334,7 +334,7 @@ func TestBuyerSiteLinksPreserveSellerLinksAcrossOrderAndShipmentEvents(t *testin
 		t.Fatalf("buyer email must contain site link and seller email must not: %+v", mail.sent)
 	}
 
-	// 2. shipment.updated (failed): omits storefront_shop_id -> inherits from cached order_participants for buyer; seller keeps /seller/don-hang/<id>.
+	// 2. shipment.updated (failed): omits storefront_shop_id -> inherits from cached order_participants for buyer; seller keeps /seller/orders/<id>.
 	processOrderEvent(t, svc, "evt-both-ship-fail", "shipment.updated", map[string]any{
 		"shipment_id": "sh-1", "order_id": siteOrder, "carrier_code": "ghn",
 		"tracking_code": "GHN-FAIL-1", "status": "failed", "direction": "FORWARD",
@@ -348,7 +348,7 @@ func TestBuyerSiteLinksPreserveSellerLinksAcrossOrderAndShipmentEvents(t *testin
 		t.Fatalf("shipment.updated seller link = %+v, want %q", sellerNotifs, wantSeller)
 	}
 
-	// 3. order.address_updated without storefront_shop_id: inherits from cached order_participants for buyer; seller keeps /seller/don-hang/<id>.
+	// 3. order.address_updated without storefront_shop_id: inherits from cached order_participants for buyer; seller keeps /seller/orders/<id>.
 	processOrderEvent(t, svc, "evt-both-addr", "order.address_updated", map[string]any{
 		"order_id": siteOrder, "shop_id": siteShopID, "province_name": "Hà Nội",
 	})
@@ -361,7 +361,7 @@ func TestBuyerSiteLinksPreserveSellerLinksAcrossOrderAndShipmentEvents(t *testin
 		t.Fatalf("order.address_updated seller link = %+v, want %q", sellerNotifs, wantSeller)
 	}
 
-	// 4. Marketplace order (no storefront_shop_id): buyer gets empty link "", seller STILL gets /seller/don-hang/<id>.
+	// 4. Marketplace order (no storefront_shop_id): buyer gets empty link "", seller STILL gets /seller/orders/<id>.
 	mktOrder := "55555555-5555-5555-5555-555555555555"
 	processOrderEvent(t, svc, "evt-mkt-confirm", "order.confirmed", map[string]any{
 		"order_id": mktOrder, "order_code": "NM-MKT-1", "buyer_id": "buyer-both",
@@ -372,8 +372,8 @@ func TestBuyerSiteLinksPreserveSellerLinksAcrossOrderAndShipmentEvents(t *testin
 	if buyerNotifs[3].Link != "" {
 		t.Fatalf("marketplace buyer link must be empty, got %q", buyerNotifs[3].Link)
 	}
-	if sellerNotifs[3].Link != "/seller/don-hang/"+mktOrder {
-		t.Fatalf("marketplace seller link = %q, want /seller/don-hang/%s", sellerNotifs[3].Link, mktOrder)
+	if sellerNotifs[3].Link != "/seller/orders/"+mktOrder {
+		t.Fatalf("marketplace seller link = %q, want /seller/orders/%s", sellerNotifs[3].Link, mktOrder)
 	}
 	if mail.calledInTx {
 		t.Fatal("external SMTP/gRPC must never run inside Postgres tx")

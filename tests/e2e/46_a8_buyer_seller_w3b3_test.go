@@ -942,7 +942,7 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		// Seller notification (in-app + Mailpit email) on order.address_updated:
 		// Emitted ONCE at Step 4 (before Step 5 recreates the shipment) with shipment_queued=true,
 		// shipment_recreated=false, tracking_code=""; reminds seller to reprint label, ZERO PII!
-		sellerNotif := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/don-hang/"+ord.ID, ord.OrderCode)
+		sellerNotif := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/orders/"+ord.ID, ord.OrderCode)
 		notifText := sellerNotif.Title + "\n" + sellerNotif.Body
 		if !strings.Contains(strings.ToLower(notifText), "in lại nhãn") {
 			t.Fatalf("G3 seller notification missing label-reprint reminder: %q", notifText)
@@ -1092,7 +1092,7 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		}
 
 		// Seller1 notification & email must NOT remind to reprint shipping label (no shipment existed).
-		n1 := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/don-hang/"+ord1.ID, ord1.OrderCode)
+		n1 := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/orders/"+ord1.ID, ord1.OrderCode)
 		if strings.Contains(strings.ToLower(n1.Title+"\n"+n1.Body), "in lại nhãn") {
 			t.Fatalf("notification-r0 ca #2: CONFIRMED order without shipment should not ask to reprint label: %+v", n1)
 		}
@@ -1454,7 +1454,7 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		}
 
 		// Seller still receives reprint-label reminder when shipment_queued=true (notification-r0 ca #3).
-		n := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/don-hang/"+ord.ID, "in lại nhãn")
+		n := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/orders/"+ord.ID, "in lại nhãn")
 		if strings.Contains(n.Body, secretSame2Street) || strings.Contains(n.Body, secretPhone) {
 			t.Fatalf("G3 queued notification leaked PII: %+v", n)
 		}

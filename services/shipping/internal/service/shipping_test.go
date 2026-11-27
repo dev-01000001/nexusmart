@@ -361,9 +361,9 @@ func (m *memRepo) CancelShipmentByID(_ context.Context, shipmentID, reason strin
 	sh.UpdatedAt = time.Now().UTC()
 	desc := strings.TrimSpace(reason)
 	if desc == "" {
-		desc = "Vận đơn đã bị huỷ trước khi hãng lấy hàng"
+		desc = "Vận đơn đã bị hủy trước khi đơn vị vận chuyển lấy hàng"
 	} else {
-		desc = "Vận đơn đã bị huỷ: " + desc
+		desc = "Vận đơn đã bị hủy: " + desc
 	}
 	m.events[sh.ID] = append(m.events[sh.ID], store.ShipmentEvent{
 		ID:          uuid.NewString(),

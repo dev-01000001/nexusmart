@@ -1014,15 +1014,15 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		return repo.notifs[len(repo.notifs)-1]
 	}
 
-	// 1. user.registered -> /dang-ky (not /verify-otp)
+	// 1. user.registered -> /register (not /verify-otp)
 	nReg := mustSend("evt-link-reg", "user.registered", map[string]any{
 		"user_id":   "u-link-1",
 		"email":     "link@nexusmart.local",
 		"full_name": "Link Buyer",
 		"otp":       "112233",
 	})
-	if nReg.Link != "/dang-ky" {
-		t.Errorf("PRM-B6/USR-B9: user.registered link = %q, want /dang-ky", nReg.Link)
+	if nReg.Link != "/register" {
+		t.Errorf("PRM-B6/USR-B9: user.registered link = %q, want /register", nReg.Link)
 	}
 
 	// 2. user.shop_reviewed APPROVE/REJECT/REQUEST_INFO -> /seller (SellerShopOnboarding handles PENDING/REQUEST_INFO/REJECTED resubmission on /seller).
@@ -1048,7 +1048,7 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 
 	const siteBase = "https://shop-1.nexusmart.vn"
 
-	// 3. Single-shop checkout: order.created -> <site>/don-hang/<order_id>, then payment.succeeded carrying checkout_group_id -> MUST resolve to <site>/don-hang/<order_id>!
+	// 3. Single-shop checkout: order.created -> <site>/orders/<order_id>, then payment.succeeded carrying checkout_group_id -> MUST resolve to <site>/orders/<order_id>!
 	nSingleOrder := mustSend("evt-link-single-ord", "order.created", map[string]any{
 		"checkout_group_id":  "grp-single-1",
 		"order_id":           "ord-real-1",
@@ -1059,8 +1059,8 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"payment_method":     "VIETQR",
 		"total_payable_vnd":  200000,
 	})
-	if nSingleOrder.Link != siteBase+"/don-hang/ord-real-1" {
-		t.Errorf("PRM-B6: order.created link = %q, want %s/don-hang/ord-real-1", nSingleOrder.Link, siteBase)
+	if nSingleOrder.Link != siteBase+"/orders/ord-real-1" {
+		t.Errorf("PRM-B6: order.created link = %q, want %s/orders/ord-real-1", nSingleOrder.Link, siteBase)
 	}
 	nSinglePay := mustSend("evt-link-single-pay", "payment.succeeded", map[string]any{
 		"payment_id":     "pay-single-1",
@@ -1071,11 +1071,11 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"method":         "VIETQR",
 		"provider_tx_id": "TX-1",
 	})
-	if nSinglePay.Link != siteBase+"/don-hang/ord-real-1" {
-		t.Errorf("ORD-B10/PRM-B6: single-shop payment.succeeded link = %q, want %s/don-hang/ord-real-1 (must resolve order_id, not checkout_group_id)", nSinglePay.Link, siteBase)
+	if nSinglePay.Link != siteBase+"/orders/ord-real-1" {
+		t.Errorf("ORD-B10/PRM-B6: single-shop payment.succeeded link = %q, want %s/orders/ord-real-1 (must resolve order_id, not checkout_group_id)", nSinglePay.Link, siteBase)
 	}
 
-	// 4. Multi-shop checkout: payment.succeeded carrying checkout_group_id -> <site>/don-hang (never /don-hang/<checkout_group_id>).
+	// 4. Multi-shop checkout: payment.succeeded carrying checkout_group_id -> <site>/orders (never /orders/<checkout_group_id>).
 	_ = mustSend("evt-link-multi-1", "order.created", map[string]any{
 		"checkout_group_id":  "grp-multi-1",
 		"order_id":           "ord-multi-1",
@@ -1105,11 +1105,11 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"method":         "VIETQR",
 		"provider_tx_id": "TX-MULTI",
 	})
-	if nMultiPay.Link != siteBase+"/don-hang" {
-		t.Errorf("ORD-B10/PRM-B6: multi-shop payment.succeeded link = %q, want %s/don-hang", nMultiPay.Link, siteBase)
+	if nMultiPay.Link != siteBase+"/orders" {
+		t.Errorf("ORD-B10/PRM-B6: multi-shop payment.succeeded link = %q, want %s/orders", nMultiPay.Link, siteBase)
 	}
 
-	// 5. Unseen group race: payment.failed with order_id == order_group_id -> <site>/don-hang (never /don-hang/<group_id>).
+	// 5. Unseen group race: payment.failed with order_id == order_group_id -> <site>/orders (never /orders/<group_id>).
 	nRace := mustSend("evt-link-race", "payment.failed", map[string]any{
 		"payment_id":         "pay-race-1",
 		"order_group_id":     "grp-unseen-99",
@@ -1118,11 +1118,11 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"storefront_shop_id": "shop-1",
 		"reason":             "payment_timeout_expired",
 	})
-	if nRace.Link != siteBase+"/don-hang" {
-		t.Errorf("ORD-B10: payment.failed for unseen checkout_group_id link = %q, want %s/don-hang", nRace.Link, siteBase)
+	if nRace.Link != siteBase+"/orders" {
+		t.Errorf("ORD-B10: payment.failed for unseen checkout_group_id link = %q, want %s/orders", nRace.Link, siteBase)
 	}
 
-	// 6. Per-sub-order COD payment.succeeded (distinct order_id != order_group_id) -> <site>/don-hang/<order_id>.
+	// 6. Per-sub-order COD payment.succeeded (distinct order_id != order_group_id) -> <site>/orders/<order_id>.
 	nSubCOD := mustSend("evt-link-sub-cod", "payment.succeeded", map[string]any{
 		"payment_id":     "pay-cod-multi",
 		"order_group_id": "grp-multi-1",
@@ -1132,11 +1132,11 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"method":         "COD",
 		"provider_tx_id": "COD-M2",
 	})
-	if nSubCOD.Link != siteBase+"/don-hang/ord-multi-2" {
-		t.Errorf("ORD-B10: per-sub-order COD payment.succeeded link = %q, want %s/don-hang/ord-multi-2", nSubCOD.Link, siteBase)
+	if nSubCOD.Link != siteBase+"/orders/ord-multi-2" {
+		t.Errorf("ORD-B10: per-sub-order COD payment.succeeded link = %q, want %s/orders/ord-multi-2", nSubCOD.Link, siteBase)
 	}
 
-	// 7. Per-sub-order payment.refunded -> <site>/don-hang/<order_id>.
+	// 7. Per-sub-order payment.refunded -> <site>/orders/<order_id>.
 	nRefund := mustSend("evt-link-refund", "payment.refunded", map[string]any{
 		"refund_id":  "ref-1",
 		"payment_id": "pay-single-1",
@@ -1145,11 +1145,11 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"amount_vnd": 50000,
 		"reason":     "Hoàn một phần",
 	})
-	if nRefund.Link != siteBase+"/don-hang/ord-real-1" {
-		t.Errorf("PRM-B6: payment.refunded link = %q, want %s/don-hang/ord-real-1", nRefund.Link, siteBase)
+	if nRefund.Link != siteBase+"/orders/ord-real-1" {
+		t.Errorf("PRM-B6: payment.refunded link = %q, want %s/orders/ord-real-1", nRefund.Link, siteBase)
 	}
 
-	// 8. Group-level payment.refunded (single-shop group ID in order_id) -> resolves to <site>/don-hang/<order_id>.
+	// 8. Group-level payment.refunded (single-shop group ID in order_id) -> resolves to <site>/orders/<order_id>.
 	nGroupRefundSingle := mustSend("evt-link-grp-refund-1", "payment.refunded", map[string]any{
 		"refund_id":  "ref-grp-1",
 		"payment_id": "pay-single-1",
@@ -1157,11 +1157,11 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"user_id":    "u-link-1",
 		"amount_vnd": 200000,
 	})
-	if nGroupRefundSingle.Link != siteBase+"/don-hang/ord-real-1" {
-		t.Errorf("ORD-B10: group-level single-shop payment.refunded link = %q, want %s/don-hang/ord-real-1", nGroupRefundSingle.Link, siteBase)
+	if nGroupRefundSingle.Link != siteBase+"/orders/ord-real-1" {
+		t.Errorf("ORD-B10: group-level single-shop payment.refunded link = %q, want %s/orders/ord-real-1", nGroupRefundSingle.Link, siteBase)
 	}
 
-	// 9. Group-level payment.refunded (multi-shop group ID in order_id) -> <site>/don-hang.
+	// 9. Group-level payment.refunded (multi-shop group ID in order_id) -> <site>/orders.
 	nGroupRefundMulti := mustSend("evt-link-grp-refund-2", "payment.refunded", map[string]any{
 		"refund_id":  "ref-grp-2",
 		"payment_id": "pay-multi-1",
@@ -1169,8 +1169,8 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"user_id":    "u-link-1",
 		"amount_vnd": 250000,
 	})
-	if nGroupRefundMulti.Link != siteBase+"/don-hang" {
-		t.Errorf("ORD-B10: group-level multi-shop payment.refunded link = %q, want %s/don-hang", nGroupRefundMulti.Link, siteBase)
+	if nGroupRefundMulti.Link != siteBase+"/orders" {
+		t.Errorf("ORD-B10: group-level multi-shop payment.refunded link = %q, want %s/orders", nGroupRefundMulti.Link, siteBase)
 	}
 
 	// 10. user.shop_reviewed REQUEST_INFO -> /seller (real resubmission route via SellerShopOnboarding).
@@ -1185,7 +1185,7 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		t.Errorf("USR-B9: shop REQUEST_INFO link = %q, want /seller", nReqInfo.Link)
 	}
 
-	// 10b. user.password_reset_requested -> empty in-app link (no /tai-khoan on root host); email still has /dat-lai-mat-khau?token=...
+	// 10b. user.password_reset_requested -> empty in-app link (no /account on root host); email still has /reset-password?token=...
 	nPwdReset := mustSend("evt-link-pwd-reset", "user.password_reset_requested", map[string]any{
 		"user_id":     "u-link-1",
 		"email":       "link@nexusmart.local",
@@ -1193,13 +1193,13 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"reset_token": "tok-reset-verify-123",
 	})
 	if nPwdReset.Link != "" {
-		t.Errorf("user.password_reset_requested in-app link = %q, want empty string (must not 404 on /tai-khoan)", nPwdReset.Link)
+		t.Errorf("user.password_reset_requested in-app link = %q, want empty string (must not 404 on /account)", nPwdReset.Link)
 	}
-	if len(mail.sent) == 0 || !strings.Contains(mail.sent[len(mail.sent)-1].Body, "/dat-lai-mat-khau?token=tok-reset-verify-123") {
-		t.Errorf("user.password_reset_requested email must still contain /dat-lai-mat-khau?token=..., got %+v", mail.sent)
+	if len(mail.sent) == 0 || !strings.Contains(mail.sent[len(mail.sent)-1].Body, "/reset-password?token=tok-reset-verify-123") {
+		t.Errorf("user.password_reset_requested email must still contain /reset-password?token=..., got %+v", mail.sent)
 	}
 
-	// 11. order.returned -> <site>/don-hang/<order_id> and preserves checkout_group_id/storefront_shop_id.
+	// 11. order.returned -> <site>/orders/<order_id> and preserves checkout_group_id/storefront_shop_id.
 	nReturned := mustSend("evt-link-returned", "order.returned", map[string]any{
 		"order_id":          "ord-real-1",
 		"order_code":        "NM-SINGLE-1",
@@ -1208,8 +1208,8 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"shop_id":           "shop-1",
 		"reason":            "Khách từ chối nhận hàng",
 	})
-	if nReturned.Link != siteBase+"/don-hang/ord-real-1" {
-		t.Errorf("order.returned link = %q, want %s/don-hang/ord-real-1", nReturned.Link, siteBase)
+	if nReturned.Link != siteBase+"/orders/ord-real-1" {
+		t.Errorf("order.returned link = %q, want %s/orders/ord-real-1", nReturned.Link, siteBase)
 	}
 }
 

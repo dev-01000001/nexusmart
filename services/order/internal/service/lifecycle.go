@@ -454,7 +454,7 @@ func (s *OrderService) cancelOrderInternal(ctx context.Context, agg *store.Order
 			break
 		}
 		if attempt == maxCancelShipmentAttempts-1 {
-			return nil, status.Error(codes.FailedPrecondition, "vận đơn đang được tạo, thử lại")
+			return nil, status.Error(codes.FailedPrecondition, "vận đơn đang được tạo, vui lòng thử lại")
 		}
 		// Refresh observed tracking/queued state before retrying CancelShipment.
 		if latest, gErr := s.store.GetOrderWithDetails(ctx, agg.Order.ID); gErr == nil {

@@ -242,7 +242,7 @@ func (s *Service) selectProvider(ctx context.Context) (llm.Provider, string, err
 			return nil, "", newDomainErr(
 				ErrBudgetExceeded,
 				"BUDGET_EXCEEDED",
-				"Hệ thống trợ lý AI đã đạt giới hạn ngân sách ngày hôm nay. Vui lòng thử lại sau.",
+				"Hệ thống Trợ lý AI đã đạt giới hạn ngân sách ngày hôm nay. Vui lòng thử lại sau.",
 				dec.RetryAfterSec,
 			)
 		}
@@ -270,7 +270,7 @@ func (s *Service) checkAndReserveQuota(ctx context.Context, subject string, esti
 		return newDomainErr(
 			ErrRateLimited,
 			"RATE_LIMITED",
-			"Bạn đã đạt hạn mức sử dụng trợ lý AI trong ngày. Vui lòng thử lại sau.",
+			"Bạn đã đạt hạn mức sử dụng Trợ lý AI trong ngày. Vui lòng thử lại sau.",
 			dec.RetryAfterSec,
 		)
 	}

@@ -574,7 +574,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				Category:  store.CategorySystem,
 				Title:     "Chào mừng đến với NexusMart",
 				Body:      "Tài khoản của bạn đã được đăng ký. Vui lòng kiểm tra email để nhập mã xác minh OTP.",
-				Link:      "/dang-ky",
+				Link:      "/register",
 				CreatedAt: now,
 			}
 		}
@@ -608,7 +608,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			strings.TrimSpace(p.ResetToken) == "" {
 			return nil, fmt.Errorf("%w: invalid user.password_reset_requested payload", ErrMalformedPayload)
 		}
-		resetLink := fmt.Sprintf("%s/dat-lai-mat-khau?token=%s",
+		resetLink := fmt.Sprintf("%s/reset-password?token=%s",
 			strings.TrimRight(s.webBaseURL, "/"),
 			url.QueryEscape(strings.TrimSpace(p.ResetToken)),
 		)
@@ -649,19 +649,19 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		}
 		decision := strings.ToUpper(strings.TrimSpace(p.Decision))
 		decisionLabel := shopReviewDecisionLabel(decision)
-		title := fmt.Sprintf("Kết quả duyệt gian hàng %s", p.ShopName)
+		title := fmt.Sprintf("Kết quả duyệt cửa hàng %s", p.ShopName)
 		// /seller serves both active seller dashboard and SellerShopOnboarding resubmission for PENDING (REQUEST_INFO) / REJECTED shops.
 		link := "/seller"
 		var body string
 		switch decision {
 		case "APPROVE", "APPROVED":
-			body = fmt.Sprintf("Gian hàng %s đã được phê duyệt. Bạn có thể quản lý sản phẩm và đơn hàng trên Kênh Người Bán.", p.ShopName)
+			body = fmt.Sprintf("Cửa hàng %s đã được phê duyệt. Bạn có thể quản lý sản phẩm và đơn hàng trên Kênh Người Bán.", p.ShopName)
 		case "REJECT", "REJECTED":
-			body = fmt.Sprintf("Hồ sơ gian hàng %s chưa được duyệt.", p.ShopName)
+			body = fmt.Sprintf("Hồ sơ cửa hàng %s chưa được duyệt.", p.ShopName)
 		case "REQUEST_INFO":
-			body = fmt.Sprintf("Hồ sơ gian hàng %s cần bổ sung thông tin.", p.ShopName)
+			body = fmt.Sprintf("Hồ sơ cửa hàng %s cần bổ sung thông tin.", p.ShopName)
 		default:
-			body = fmt.Sprintf("Gian hàng %s có cập nhật trạng thái duyệt: %s.", p.ShopName, decisionLabel)
+			body = fmt.Sprintf("Cửa hàng %s có cập nhật trạng thái duyệt: %s.", p.ShopName, decisionLabel)
 		}
 		if reason := strings.TrimSpace(p.Reason); reason != "" {
 			if decision == "REQUEST_INFO" {
@@ -692,7 +692,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					CreatedAt: now,
 				},
 				email: &mailer.Message{
-					Subject: fmt.Sprintf("NexusMart - Kết quả duyệt gian hàng %s: %s", p.ShopName, decisionLabel),
+					Subject: fmt.Sprintf("NexusMart - Kết quả duyệt cửa hàng %s: %s", p.ShopName, decisionLabel),
 					Body:    body + "\n",
 				},
 			}},
@@ -880,7 +880,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		voucherID := strings.TrimSpace(p.VoucherID)
 		code := strings.TrimSpace(p.Code)
 		dedupKey := voucherExpiringDedupKey(userID, voucherID)
-		title := fmt.Sprintf("Voucher %s sắp hết hạn", code)
+		title := fmt.Sprintf("Mã giảm giá %s sắp hết hạn", code)
 		var body string
 		if endsAt := formatVietnamTime(p.EndsAt); endsAt != "" {
 			body = fmt.Sprintf("Mã giảm giá %s trong ví của bạn sẽ hết hạn vào %s. Hãy sử dụng trước khi ưu đãi kết thúc.", code, endsAt)
@@ -897,12 +897,12 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					Category:  store.CategoryPromotion,
 					Title:     title,
 					Body:      body,
-					Link:      "/tai-khoan?tab=voucher",
+					Link:      "/account?tab=vouchers",
 					DedupKey:  dedupKey,
 					CreatedAt: now,
 				},
 				email: &mailer.Message{
-					Subject: fmt.Sprintf("NexusMart - Voucher %s sắp hết hạn", code),
+					Subject: fmt.Sprintf("NexusMart - Mã giảm giá %s sắp hết hạn", code),
 					Body:    body + "\n",
 				},
 			}},
@@ -987,11 +987,11 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		var buyerBody, sellerBody string
 		if isCOD(p.PaymentMethod) {
 			buyerBody = fmt.Sprintf("Đơn hàng %s đã được xác nhận (thanh toán khi nhận hàng: %s) và đang chờ người bán chuẩn bị.", code, amount)
-			sellerBody = fmt.Sprintf("Gian hàng có đơn hàng mới %s (thanh toán khi nhận hàng: %s). Vui lòng xác nhận và chuẩn bị hàng.", code, amount)
+			sellerBody = fmt.Sprintf("Cửa hàng có đơn hàng mới %s (thanh toán khi nhận hàng: %s). Vui lòng xác nhận và chuẩn bị hàng.", code, amount)
 		} else {
 			methodLabel := paymentMethodLabel(p.PaymentMethod)
 			buyerBody = fmt.Sprintf("Đơn hàng %s đã được xác nhận (%s, tổng thanh toán %s) và đang chờ người bán chuẩn bị.", code, methodLabel, amount)
-			sellerBody = fmt.Sprintf("Gian hàng có đơn hàng mới %s (%s, tổng thanh toán %s). Vui lòng xác nhận và chuẩn bị hàng.", code, methodLabel, amount)
+			sellerBody = fmt.Sprintf("Cửa hàng có đơn hàng mới %s (%s, tổng thanh toán %s). Vui lòng xác nhận và chuẩn bị hàng.", code, methodLabel, amount)
 		}
 		deliveries := []recipientDelivery{{
 			role:               "buyer",
@@ -1063,7 +1063,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			reasonSuffix = fmt.Sprintf(" Lý do: %s", reason)
 		}
 		buyerBody := fmt.Sprintf("Đơn hàng %s đã bị hủy.%s", code, reasonSuffix)
-		sellerBody := fmt.Sprintf("Đơn hàng %s của gian hàng đã bị hủy.%s", code, reasonSuffix)
+		sellerBody := fmt.Sprintf("Đơn hàng %s của cửa hàng đã bị hủy.%s", code, reasonSuffix)
 		deliveries := []recipientDelivery{{
 			role:               "buyer",
 			userID:             p.BuyerID,
@@ -1573,24 +1573,24 @@ func buildShopStatusChangedPlan(raw json.RawMessage, envOccurredAt string, now t
 	var title, body, emailSubject string
 	switch toStatus {
 	case "SUSPENDED":
-		title = fmt.Sprintf("Gian hàng %s đã bị tạm khóa", shopName)
-		body = fmt.Sprintf("Gian hàng %s đã bị tạm khóa.", shopName)
+		title = fmt.Sprintf("Cửa hàng %s đã bị tạm khóa", shopName)
+		body = fmt.Sprintf("Cửa hàng %s đã bị tạm khóa.", shopName)
 		if reason != "" {
 			body += fmt.Sprintf(" Lý do: %s.", strings.TrimSuffix(reason, "."))
 		}
-		body += " Các đơn hàng đang xử lý vẫn tiếp tục được thực hiện bình thường, tuy nhiên gian hàng tạm thời không thể nhận đơn hàng mới hoặc tạo/chỉnh sửa sản phẩm."
-		emailSubject = fmt.Sprintf("NexusMart - Gian hàng %s đã bị tạm khóa", shopName)
+		body += " Các đơn hàng đang xử lý vẫn tiếp tục được thực hiện bình thường, tuy nhiên cửa hàng tạm thời không thể nhận đơn hàng mới hoặc tạo/chỉnh sửa sản phẩm."
+		emailSubject = fmt.Sprintf("NexusMart - Cửa hàng %s đã bị tạm khóa", shopName)
 	case "ACTIVE":
 		if fromStatus != "" && fromStatus != "SUSPENDED" {
 			return &eventPlan{cacheShop: cacheShop}, nil
 		}
-		title = fmt.Sprintf("Gian hàng %s đã được mở khóa", shopName)
-		body = fmt.Sprintf("Gian hàng %s đã được mở khóa và hoạt động trở lại trên NexusMart.", shopName)
+		title = fmt.Sprintf("Cửa hàng %s đã được mở khóa", shopName)
+		body = fmt.Sprintf("Cửa hàng %s đã được mở khóa và hoạt động trở lại trên NexusMart.", shopName)
 		if reason != "" {
 			body += fmt.Sprintf(" Ghi chú: %s.", strings.TrimSuffix(reason, "."))
 		}
-		body += " Sản phẩm đủ điều kiện sẽ hiển thị trở lại và gian hàng có thể tiếp tục nhận đơn hàng mới."
-		emailSubject = fmt.Sprintf("NexusMart - Gian hàng %s đã được mở khóa", shopName)
+		body += " Sản phẩm đủ điều kiện sẽ hiển thị trở lại và cửa hàng có thể tiếp tục nhận đơn hàng mới."
+		emailSubject = fmt.Sprintf("NexusMart - Cửa hàng %s đã được mở khóa", shopName)
 	default:
 		return nil, fmt.Errorf("%w: invalid user.shop_status_changed to_status %q", ErrMalformedPayload, p.ToStatus)
 	}
@@ -1680,9 +1680,9 @@ func buildOrderAddressUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPla
 
 		var sellerBody strings.Builder
 		if area != "" {
-			fmt.Fprintf(&sellerBody, "Người mua đã cập nhật địa chỉ giao hàng cho đơn hàng %s sang khu vực %s.", code, area)
+			fmt.Fprintf(&sellerBody, "Khách hàng đã cập nhật địa chỉ giao hàng cho đơn hàng %s sang khu vực %s.", code, area)
 		} else {
-			fmt.Fprintf(&sellerBody, "Người mua đã cập nhật địa chỉ giao hàng cho đơn hàng %s.", code)
+			fmt.Fprintf(&sellerBody, "Khách hàng đã cập nhật địa chỉ giao hàng cho đơn hàng %s.", code)
 		}
 		if feeDiff != 0 {
 			fmt.Fprintf(&sellerBody, " Phí vận chuyển thay đổi từ %s thành %s (%s).", FormatVND(p.OldFeeVND), FormatVND(p.NewFeeVND), feeDelta)
@@ -1908,7 +1908,7 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 		buyerSubj = fmt.Sprintf("NexusMart - Đã gửi yêu cầu trả hàng đơn %s", code)
 
 		sellerTitle = fmt.Sprintf("Yêu cầu trả hàng mới cho đơn %s", code)
-		sellerBody = fmt.Sprintf("Người mua đã gửi yêu cầu trả hàng cho đơn %s. Vui lòng xem xét và phản hồi đúng hạn.", code)
+		sellerBody = fmt.Sprintf("Khách hàng đã gửi yêu cầu trả hàng cho đơn %s. Vui lòng xem xét và phản hồi đúng hạn.", code)
 		sellerSubj = fmt.Sprintf("NexusMart - Yêu cầu trả hàng mới đơn %s", code)
 
 	case "AWAITING_SHIPMENT":
@@ -1916,8 +1916,8 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 		buyerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đã được chấp nhận. Vui lòng gửi hàng trả về cho người bán đúng hạn.", code)
 		buyerSubj = fmt.Sprintf("NexusMart - Chấp nhận trả hàng đơn %s", code)
 
-		sellerTitle = fmt.Sprintf("Đơn %s đang chờ người mua gửi hàng trả", code)
-		sellerBody = fmt.Sprintf("Yêu cầu trả hàng đơn %s đã chuyển sang trạng thái chờ người mua gửi hàng trả về kho.", code)
+		sellerTitle = fmt.Sprintf("Đơn %s đang chờ khách hàng gửi hàng trả", code)
+		sellerBody = fmt.Sprintf("Yêu cầu trả hàng đơn %s đã chuyển sang trạng thái chờ khách hàng gửi hàng trả về kho.", code)
 		sellerSubj = fmt.Sprintf("NexusMart - Chờ hàng trả về đơn %s", code)
 
 	case "IN_TRANSIT":
@@ -1972,7 +1972,7 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 		buyerSubj = fmt.Sprintf("NexusMart - Yêu cầu bổ sung bằng chứng đơn %s", code)
 
 		sellerTitle = fmt.Sprintf("Khiếu nại đơn %s đang chờ bổ sung bằng chứng", code)
-		sellerBody = fmt.Sprintf("Quản trị viên đã yêu cầu người mua bổ sung bằng chứng cho khiếu nại trả hàng đơn %s.", code)
+		sellerBody = fmt.Sprintf("Quản trị viên đã yêu cầu khách hàng bổ sung bằng chứng cho khiếu nại trả hàng đơn %s.", code)
 		sellerSubj = fmt.Sprintf("NexusMart - Cập nhật khiếu nại đơn %s", code)
 
 	case "REFUNDING":
@@ -1983,7 +1983,7 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 			buyerSubj = fmt.Sprintf("NexusMart - Chờ phê duyệt hoàn tiền đơn %s", code)
 
 			sellerTitle = fmt.Sprintf("Đơn %s đang chờ phê duyệt hoàn tiền trả hàng", code)
-			sellerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đã được chấp thuận và khoản hoàn đang chờ phê duyệt hoàn tiền cho người mua.", code)
+			sellerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đã được chấp thuận và khoản hoàn đang chờ phê duyệt hoàn tiền cho khách hàng.", code)
 			sellerSubj = fmt.Sprintf("NexusMart - Chờ phê duyệt hoàn tiền trả hàng đơn %s", code)
 		case "APPROVED":
 			buyerTitle = fmt.Sprintf("Đơn %s đang được hoàn tiền", code)
@@ -1991,7 +1991,7 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 			buyerSubj = fmt.Sprintf("NexusMart - Đang hoàn tiền đơn %s", code)
 
 			sellerTitle = fmt.Sprintf("Đơn %s đang xử lý hoàn tiền trả hàng", code)
-			sellerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đang được xử lý hoàn tiền cho người mua.", code)
+			sellerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đang được xử lý hoàn tiền cho khách hàng.", code)
 			sellerSubj = fmt.Sprintf("NexusMart - Đang hoàn tiền trả hàng đơn %s", code)
 		default:
 			buyerTitle = fmt.Sprintf("Đơn %s đang xử lý hoàn tiền", code)
@@ -1999,7 +1999,7 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 			buyerSubj = fmt.Sprintf("NexusMart - Đang xử lý hoàn tiền đơn %s", code)
 
 			sellerTitle = fmt.Sprintf("Đơn %s đang xử lý hoàn tiền trả hàng", code)
-			sellerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đã được chấp thuận, khoản hoàn đang được xử lý cho người mua.", code)
+			sellerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đã được chấp thuận, khoản hoàn đang được xử lý cho khách hàng.", code)
 			sellerSubj = fmt.Sprintf("NexusMart - Đang xử lý hoàn tiền trả hàng đơn %s", code)
 		}
 
@@ -2307,7 +2307,7 @@ func buildShipmentCreateFailedPlan(raw json.RawMessage, envOccurredAt string, no
 		} else {
 			body = fmt.Sprintf("Hệ thống không thể tạo vận đơn qua %s cho đơn hàng %s.", carrier, orderRef)
 		}
-		body += " Vui lòng kiểm tra và bấm tạo lại vận đơn trong chi tiết đơn hàng."
+		body += " Vui lòng kiểm tra và chọn tạo lại vận đơn trong chi tiết đơn hàng."
 
 		return []recipientDelivery{{
 			role:          "seller",
@@ -2565,7 +2565,7 @@ func localizeReason(raw string) string {
 	case "delivery_failed":
 		return "Giao hàng không thành công"
 	case "buyer_cancelled":
-		return "Người mua hủy đơn hàng"
+		return "Khách hàng hủy đơn hàng"
 	case "seller_cancelled":
 		return "Người bán hủy đơn hàng"
 	case "admin_cancelled":
@@ -2585,15 +2585,15 @@ func orderLabel(code, id string) string {
 func sellerOrderLink(orderID string) string {
 	orderID = strings.TrimSpace(orderID)
 	if orderID == "" {
-		return "/seller/don-hang"
+		return "/seller/orders"
 	}
-	return "/seller/don-hang/" + orderID
+	return "/seller/orders/" + orderID
 }
 
 func sellerProductLink(productID string) string {
 	productID = strings.TrimSpace(productID)
 	if productID == "" {
-		return "/seller/san-pham"
+		return "/seller/products"
 	}
-	return "/seller/san-pham/" + productID
+	return "/seller/products/" + productID
 }

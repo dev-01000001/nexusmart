@@ -54,7 +54,7 @@ func TestProductReviewedNotificationsApproveAndReject(t *testing.T) {
 		t.Fatalf("failed product.reviewed must NOT record processed_events")
 	}
 
-	// 2. Recover UserService -> REJECT delivers SYSTEM in-app (/seller/san-pham/prod-101) + Vietnamese email with reason, zero raw enum.
+	// 2. Recover UserService -> REJECT delivers SYSTEM in-app (/seller/products/prod-101) + Vietnamese email with reason, zero raw enum.
 	resolver.shopErr = nil
 	if dup, err := svc.ProcessEvent(context.Background(), "product.reviewed", rejectEnv); err != nil || dup {
 		t.Fatalf("retry product.reviewed REJECT failed: dup=%v err=%v", dup, err)
@@ -64,8 +64,8 @@ func TestProductReviewedNotificationsApproveAndReject(t *testing.T) {
 		t.Fatalf("expected 1 unread SYSTEM notification for rejected product, got len=%d unread=%d total=%d err=%v", len(notifs), unread, total, err)
 	}
 	rejNotif := notifs[0]
-	if rejNotif.Link != "/seller/san-pham/prod-101" {
-		t.Errorf("rejected product link = %q, want /seller/san-pham/prod-101", rejNotif.Link)
+	if rejNotif.Link != "/seller/products/prod-101" {
+		t.Errorf("rejected product link = %q, want /seller/products/prod-101", rejNotif.Link)
 	}
 	if !strings.Contains(rejNotif.Title+" "+rejNotif.Body, "Áo Khoác Gió 2 Lớp") || !strings.Contains(rejNotif.Body, "Thiếu ảnh chụp tem mác thực tế") {
 		t.Errorf("rejected product notification missing product name or reason: title=%q body=%q", rejNotif.Title, rejNotif.Body)
@@ -80,7 +80,7 @@ func TestProductReviewedNotificationsApproveAndReject(t *testing.T) {
 		t.Errorf("rejected product email must include reason in Vietnamese without raw enum, got %+v", mail.sent[0])
 	}
 
-	// 3. APPROVE delivers Vietnamese in-app (/seller/san-pham/prod-101) + email without raw enum APPROVE.
+	// 3. APPROVE delivers Vietnamese in-app (/seller/products/prod-101) + email without raw enum APPROVE.
 	approvePayload, _ := json.Marshal(map[string]any{
 		"product_id":   "prod-101",
 		"product_name": "Áo Khoác Gió 2 Lớp",
@@ -101,8 +101,8 @@ func TestProductReviewedNotificationsApproveAndReject(t *testing.T) {
 		t.Fatalf("expected 2 SYSTEM notifications after approve, got len=%d unread=%d total=%d", len(notifs), unread, total)
 	}
 	appNotif := notifs[1]
-	if appNotif.Link != "/seller/san-pham/prod-101" {
-		t.Errorf("approved product link = %q, want /seller/san-pham/prod-101", appNotif.Link)
+	if appNotif.Link != "/seller/products/prod-101" {
+		t.Errorf("approved product link = %q, want /seller/products/prod-101", appNotif.Link)
 	}
 	if strings.Contains(appNotif.Title+"\n"+appNotif.Body, "APPROVE") {
 		t.Errorf("approved product notification leaked raw enum APPROVE: title=%q body=%q", appNotif.Title, appNotif.Body)
@@ -180,7 +180,7 @@ func TestPromotionVoucherExpiringPreferencesAndDedup(t *testing.T) {
 	if err != nil || total != 1 || unread != 1 || len(notifs) != 1 {
 		t.Fatalf("expected 1 PROMOTION notification, got len=%d unread=%d total=%d err=%v", len(notifs), unread, total, err)
 	}
-	if notifs[0].Category != store.CategoryPromotion || notifs[0].Link != "/tai-khoan?tab=voucher" {
+	if notifs[0].Category != store.CategoryPromotion || notifs[0].Link != "/account?tab=vouchers" {
 		t.Errorf("unexpected category/link: %+v", notifs[0])
 	}
 	if !strings.Contains(notifs[0].Title+" "+notifs[0].Body, "GIAM50K") || !strings.Contains(notifs[0].Body, "19:00 ngày 24/11/2026 (GMT+7)") {

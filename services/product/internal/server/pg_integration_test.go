@@ -2020,7 +2020,7 @@ func TestPGStore_W2BIntegration(t *testing.T) {
 			}
 			// Item 9 on real Postgres: Vietnamese rejection_reason recorded on product & outbox.
 			pBlockAfter, _ := srv.GetProduct(adminCtx, &productv1.GetProductRequest{Id: pBlock.GetProduct().GetId()})
-			wantVietReason := "Nội dung chứa từ khoá cấm: " + runPrefix + " độc hại xyz"
+			wantVietReason := "Nội dung chứa từ khóa cấm: " + runPrefix + " độc hại xyz"
 			if pBlockAfter.GetProduct().GetRejectionReason() != wantVietReason {
 				t.Fatalf("PG Rescan rejection_reason = %q, want %q", pBlockAfter.GetProduct().GetRejectionReason(), wantVietReason)
 			}

@@ -33,7 +33,7 @@ var ErrInvalidCarrierToken = errors.New("invalid carrier API token")
 // ErrMissingGHNMapping indicates a ward lacks a GHN district/ward code mapping in sandbox mode.
 // Aggregator treats it as fallback-eligible in CalculateFee (not out-of-service-area),
 // while CreateShipment rejects it immediately as non-retryable without calling GHN.
-var ErrMissingGHNMapping = errors.New("phường chưa có mã GHN, chọn hãng khác")
+var ErrMissingGHNMapping = errors.New("phường chưa có mã GHN, chọn đơn vị vận chuyển khác")
 
 // ErrRedeliveryUnsupported indicates the carrier does not expose an API endpoint for redelivery requests.
 var ErrRedeliveryUnsupported = errors.New("carrier does not support redelivery API")
@@ -209,7 +209,7 @@ func StatusDescriptionVI(status string) string {
 	case StatusReturned:
 		return "Đã hoàn hàng về người bán"
 	case StatusCancelled:
-		return "Vận đơn đã bị huỷ"
+		return "Vận đơn đã bị hủy"
 	default:
 		return "Cập nhật trạng thái vận đơn"
 	}
