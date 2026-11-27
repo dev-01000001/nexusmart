@@ -1,6 +1,7 @@
 // Shared DTO types and pure display helpers for Admin Portal backend integration.
 import type { PillTone } from "./adminMeta.ts";
-import { GATEWAY_ORDER_STATUS_LABELS } from "../../lib/format.ts";
+import { USER_ROLE_LABELS } from "../../lib/admin-rbac.ts";
+import { GATEWAY_ORDER_STATUS_LABELS, GATEWAY_PAYMENT_METHOD_LABELS } from "../../lib/format.ts";
 import {
   normalizeSalesChannel,
   normalizeStorefrontShopId,
@@ -201,9 +202,9 @@ export function getAdminShopStatusMeta(status: string): { label: string; tone: P
     case "PENDING":
       return { label: "Chờ duyệt", tone: "warning" };
     case "ACTIVE":
-      return { label: "Đã duyệt", tone: "positive" };
+      return { label: "Đang hoạt động", tone: "positive" };
     case "REJECTED":
-      return { label: "Từ chối", tone: "negative" };
+      return { label: "Đã từ chối", tone: "negative" };
     case "SUSPENDED":
       return { label: "Tạm khóa", tone: "negative" };
     default:
@@ -214,13 +215,13 @@ export function getAdminShopStatusMeta(status: string): { label: string; tone: P
 export function getReconItemStatusMeta(status: string): { label: string; tone: PillTone } {
   switch (status.toUpperCase()) {
     case "MATCHED":
-      return { label: "Đã khớp", tone: "positive" };
+      return { label: "Khớp", tone: "positive" };
     case "AMOUNT_MISMATCH":
       return { label: "Lệch số tiền", tone: "negative" };
     case "MISSING_LOCAL":
-      return { label: "Thiếu ở hệ thống", tone: "negative" };
+      return { label: "Thiếu trên hệ thống", tone: "negative" };
     case "MISSING_PROVIDER":
-      return { label: "Thiếu ở cổng TT", tone: "warning" };
+      return { label: "Thiếu ở đối tác", tone: "warning" };
     default:
       return { label: status || "Đang kiểm tra", tone: "neutral" };
   }
@@ -283,27 +284,43 @@ export function getAuditActionLabelVi(action: string): string {
   }
 }
 
-export function getActorRoleLabelVi(role: string): string {
-  switch (role.toLowerCase()) {
-    case "super_admin":
-      return "Quản trị tối cao";
-    case "admin":
-      return "Quản trị viên";
-    case "seller":
-      return "Người bán";
-    case "buyer":
-      return "Khách hàng";
+export function getAdminPaymentMethodLabelVi(method: string | null | undefined): string {
+  const key = (method ?? "").trim().toUpperCase();
+  if (!key) return "Khác";
+  return (GATEWAY_PAYMENT_METHOD_LABELS as Record<string, string>)[key] ?? "Khác";
+}
+
+export function getReconciliationRunStatusMeta(status: string | null | undefined): {
+  label: string;
+  tone: PillTone;
+} {
+  switch ((status ?? "").trim().toUpperCase()) {
+    case "COMPLETED":
+      return { label: "Hoàn tất", tone: "positive" };
+    case "RUNNING":
+      return { label: "Đang chạy", tone: "warning" };
+    case "PENDING":
+    case "QUEUED":
+      return { label: "Chờ xử lý", tone: "warning" };
+    case "FAILED":
+      return { label: "Thất bại", tone: "negative" };
     default:
-      return role || "Hệ thống";
+      return { label: "Khác", tone: "neutral" };
   }
+}
+
+export function getActorRoleLabelVi(role: string | null | undefined): string {
+  const key = (role ?? "").trim().toLowerCase();
+  if (!key || key === "system") return "Hệ thống";
+  return (USER_ROLE_LABELS as Record<string, string>)[key] ?? "Khác";
 }
 
 export function getProductReviewStatusMeta(status: string): { label: string; tone: PillTone } {
   switch (status.toUpperCase()) {
     case "PENDING":
-      return { label: "Chờ kiểm duyệt", tone: "warning" };
+      return { label: "Chờ duyệt", tone: "warning" };
     case "APPROVED":
-      return { label: "Đã duyệt bán", tone: "positive" };
+      return { label: "Đã duyệt", tone: "positive" };
     case "REJECTED":
       return { label: "Đã từ chối", tone: "negative" };
     case "OUT_OF_STOCK":
@@ -324,9 +341,9 @@ export function getSearchReindexStatusMeta(status: string | null | undefined): {
     case "RUNNING":
       return { label: "Đang chạy", tone: "warning", state: "RUNNING" };
     case "COMPLETED":
-      return { label: "Xong", tone: "positive", state: "COMPLETED" };
+      return { label: "Hoàn tất", tone: "positive", state: "COMPLETED" };
     case "FAILED":
-      return { label: "Lỗi", tone: "negative", state: "FAILED" };
+      return { label: "Thất bại", tone: "negative", state: "FAILED" };
     default:
       return { label: "Đang xử lý", tone: "neutral", state: "UNKNOWN" };
   }

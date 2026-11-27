@@ -161,7 +161,7 @@ function AuditLogContent({
         setTotal(res.total ?? (res.items ?? []).length);
       } catch (err) {
         if (controller.signal.aborted) return;
-        setLoadError(getErrorMessage(err, "Không thể tải nhật ký hoạt động lúc này."));
+        setLoadError(getErrorMessage(err, "Không thể tải nhật ký hoạt động. Vui lòng thử lại."));
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -251,7 +251,7 @@ function AuditLogContent({
                 type="text"
                 value={actorId}
                 onChange={(e) => setActorId(e.target.value)}
-                placeholder="UUID người thao tác..."
+                placeholder="Nhập mã người thực hiện..."
                 className="bg-card"
               />
             </Field>
@@ -285,7 +285,7 @@ function AuditLogContent({
                 type="text"
                 value={targetId}
                 onChange={(e) => setTargetId(e.target.value)}
-                placeholder="UUID cửa hàng, đơn hàng, hoàn tiền..."
+                placeholder="Nhập mã cửa hàng, đơn hàng, hoàn tiền..."
                 className="bg-card"
               />
             </Field>

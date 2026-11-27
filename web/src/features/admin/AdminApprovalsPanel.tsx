@@ -46,7 +46,7 @@ function getShopApprovalStatusMeta(status: string): { label: string; tone: Statu
   const upper = status.toUpperCase();
   switch (upper) {
     case "PENDING":
-      return { label: "Chờ duyệt 2 người", tone: approvalStatusTone(upper) };
+      return { label: "Chờ phê duyệt 2 người", tone: approvalStatusTone(upper) };
     case "APPROVED":
       return { label: "Đã phê duyệt", tone: approvalStatusTone(upper) };
     case "REJECTED":
@@ -60,17 +60,17 @@ function getRefundApprovalStatusMeta(status: string): { label: string; tone: Sta
   const upper = status.toUpperCase();
   switch (upper) {
     case "PENDING_APPROVAL":
-      return { label: "Chờ duyệt 2 người", tone: refundStatusTone(upper) };
+      return { label: "Chờ phê duyệt 2 người", tone: refundStatusTone(upper) };
     case "PENDING":
-      return { label: "Đã duyệt (chờ chuyển tiền)", tone: refundStatusTone(upper) };
+      return { label: "Chờ chuyển khoản", tone: refundStatusTone(upper) };
     case "DONE":
-      return { label: "Đã hoàn tất", tone: refundStatusTone(upper) };
+      return { label: "Đã hoàn tiền", tone: refundStatusTone(upper) };
     case "REJECTED":
       return { label: "Đã từ chối", tone: refundStatusTone(upper) };
     case "MANUAL_REVIEW":
-      return { label: "Cần xử lý tay", tone: refundStatusTone(upper) };
+      return { label: "Cần xử lý thủ công", tone: refundStatusTone(upper) };
     case "FAILED":
-      return { label: "Thất bại", tone: refundStatusTone(upper) };
+      return { label: "Hoàn tiền thất bại", tone: refundStatusTone(upper) };
     default:
       return { label: status || "Đang xử lý", tone: "neutral" };
   }
@@ -113,7 +113,9 @@ export function AdminApprovalsPanel() {
       setRefundApprovals(Array.isArray(res?.refund_approvals) ? res.refund_approvals : []);
     } catch (err) {
       if (loadSeqRef.current !== seq) return;
-      setErrorMsg(getErrorMessage(err, "Không thể tải hàng đợi chờ duyệt 2 người lúc này."));
+      setErrorMsg(
+        getErrorMessage(err, "Không thể tải hàng đợi phê duyệt 2 người. Vui lòng thử lại.")
+      );
     } finally {
       if (loadSeqRef.current === seq) {
         setLoading(false);
@@ -215,13 +217,16 @@ export function AdminApprovalsPanel() {
       showToast(
         decision === "APPROVE"
           ? "Đã phê duyệt tạm khóa cửa hàng."
-          : "Đã từ chối yêu cầu khóa cửa hàng."
+          : "Đã từ chối yêu cầu tạm khóa cửa hàng."
       );
       await loadApprovals();
     } catch (err) {
       setActionErrorById((prev) => ({
         ...prev,
-        [item.id]: getErrorMessage(err, "Không thể xử lý phê duyệt yêu cầu khóa cửa hàng."),
+        [item.id]: getErrorMessage(
+          err,
+          "Không thể xử lý yêu cầu tạm khóa cửa hàng. Vui lòng thử lại."
+        ),
       }));
     } finally {
       setBusyId(null);
@@ -257,7 +262,10 @@ export function AdminApprovalsPanel() {
     } catch (err) {
       setActionErrorById((prev) => ({
         ...prev,
-        [rf.refund_id]: getErrorMessage(err, "Không thể xử lý phê duyệt hoàn tiền."),
+        [rf.refund_id]: getErrorMessage(
+          err,
+          "Không thể xử lý phê duyệt lệnh hoàn tiền. Vui lòng thử lại."
+        ),
       }));
     } finally {
       setBusyId(null);
@@ -269,7 +277,7 @@ export function AdminApprovalsPanel() {
 
   const typeOptions = [
     { value: "", label: "Tất cả loại yêu cầu" },
-    ...(canReadShopApprovals ? [{ value: "shop", label: "Khóa cửa hàng" }] : []),
+    ...(canReadShopApprovals ? [{ value: "shop", label: "Tạm khóa cửa hàng" }] : []),
     ...(canReadRefunds ? [{ value: "refund", label: "Hoàn tiền giá trị lớn" }] : []),
   ];
 
@@ -284,7 +292,7 @@ export function AdminApprovalsPanel() {
               onValueChange={(v) => setStatusFilter(v as ApprovalStatusFilter)}
               ariaLabel="Lọc theo trạng thái phê duyệt"
               options={[
-                { value: "PENDING", label: "Đang chờ duyệt" },
+                { value: "PENDING", label: "Chờ phê duyệt 2 người" },
                 { value: "APPROVED", label: "Đã phê duyệt" },
                 { value: "REJECTED", label: "Đã từ chối" },
               ]}
@@ -315,7 +323,7 @@ export function AdminApprovalsPanel() {
         <TableLoadingSkeleton rows={4} label="Đang tải hàng đợi phê duyệt 2 người..." />
       ) : errorMsg ? (
         <ErrorState
-          title="Không thể tải hàng đợi duyệt 2 người"
+          title="Không thể tải hàng đợi phê duyệt 2 người"
           description={errorMsg}
           onRetry={() => void loadApprovals()}
         />
@@ -331,7 +339,7 @@ export function AdminApprovalsPanel() {
               <CardContent className="space-y-3">
                 {shopApprovals.length === 0 ? (
                   <p className="rounded-lg border border-border bg-muted/35 p-4 text-center text-[13px] text-muted-foreground">
-                    Không có yêu cầu khóa cửa hàng nào khớp bộ lọc.
+                    Không có yêu cầu tạm khóa cửa hàng nào phù hợp bộ lọc.
                   </p>
                 ) : (
                   shopApprovals.map((item) => {
@@ -427,7 +435,7 @@ export function AdminApprovalsPanel() {
                                 disabled={isBusy}
                                 onClick={() => void handleDecideShop(item, "APPROVE")}
                               >
-                                {isBusy ? "Đang xử lý..." : "Duyệt khóa cửa hàng"}
+                                {isBusy ? "Đang xử lý..." : "Phê duyệt tạm khóa"}
                               </Button>
                               <Button
                                 type="button"
@@ -473,7 +481,7 @@ export function AdminApprovalsPanel() {
                   </Alert>
                 ) : refundApprovals.length === 0 ? (
                   <p className="rounded-lg border border-border bg-muted/35 p-4 text-center text-[13px] text-muted-foreground">
-                    Không có yêu cầu hoàn tiền lớn nào khớp bộ lọc.
+                    Không có yêu cầu hoàn tiền giá trị lớn nào phù hợp bộ lọc.
                   </p>
                 ) : (
                   refundApprovals.map((rf) => {

@@ -151,7 +151,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
       setUsers(res.items ?? []);
       setTotal(res.total ?? (res.items ?? []).length);
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách người dùng lúc này."));
+      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách người dùng. Vui lòng thử lại."));
     } finally {
       setLoading(false);
     }
@@ -174,7 +174,9 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
       setActivities(res);
     } catch (err) {
       setActivities(null);
-      setActivitiesError(getErrorMessage(err, "Không thể tải lịch sử hoạt động tài khoản này."));
+      setActivitiesError(
+        getErrorMessage(err, "Không thể tải lịch sử hoạt động tài khoản này. Vui lòng thử lại.")
+      );
     } finally {
       setActivitiesLoading(false);
     }
@@ -236,7 +238,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
       showToast("Đã tạo tài khoản nhân viên và gửi email đặt mật khẩu.");
       await loadUsers();
     } catch (err) {
-      setStaffError(getErrorMessage(err, "Không thể tạo tài khoản nhân viên lúc này."));
+      setStaffError(getErrorMessage(err, "Không thể tạo tài khoản nhân viên. Vui lòng thử lại."));
     } finally {
       setStaffBusy(false);
     }
@@ -278,7 +280,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
       );
       void loadUserActivities(user.id, activityCategory);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể cập nhật trạng thái tài khoản."));
+      showToast(getErrorMessage(err, "Không thể cập nhật trạng thái tài khoản. Vui lòng thử lại."));
     } finally {
       setActionBusy(false);
     }
@@ -327,7 +329,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
       );
       void loadUserActivities(user.id, activityCategory);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể cập nhật vai trò người dùng."));
+      showToast(getErrorMessage(err, "Không thể cập nhật vai trò người dùng. Vui lòng thử lại."));
     } finally {
       setActionBusy(false);
     }
@@ -495,7 +497,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
               type="search"
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
-              placeholder="Tìm họ tên, email, SĐT..."
+              placeholder="Tìm họ tên, email, số điện thoại..."
               aria-label="Tìm người dùng"
               className="h-9 bg-card pl-8"
             />
@@ -529,7 +531,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
               ariaLabel="Lọc trạng thái tài khoản"
               options={[
                 { value: "", label: "Tất cả trạng thái" },
-                { value: "ACTIVE", label: "Hoạt động" },
+                { value: "ACTIVE", label: "Đang hoạt động" },
                 { value: "PENDING_VERIFICATION", label: "Chờ xác thực" },
                 { value: "LOCKED", label: "Đã khóa" },
               ]}
@@ -610,7 +612,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                             </span>
                           </button>
                         </TableCell>
-                        <TableCell>{ADMIN_USER_ROLE_LABELS[u.role] ?? u.role}</TableCell>
+                        <TableCell>{ADMIN_USER_ROLE_LABELS[u.role] ?? "Khác"}</TableCell>
                         <TableCell>
                           <StatusBadge tone={adminUserStatusTone(u.status)}>
                             {stMeta.label}
@@ -629,7 +631,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                               handleOpenUser(u);
                             }}
                           >
-                            Chi tiết
+                            Xem chi tiết
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -653,7 +655,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                       <>
                         <span>{u.email}</span>
                         <span>·</span>
-                        <span>{ADMIN_USER_ROLE_LABELS[u.role] ?? u.role}</span>
+                        <span>{ADMIN_USER_ROLE_LABELS[u.role] ?? "Khác"}</span>
                       </>
                     }
                     onClick={() => handleOpenUser(u)}
@@ -678,8 +680,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                   </StatusBadge>
                 </div>
                 <SheetDescription>
-                  {selectedUser.email} ·{" "}
-                  {ADMIN_USER_ROLE_LABELS[selectedUser.role] ?? selectedUser.role}
+                  {selectedUser.email} · {ADMIN_USER_ROLE_LABELS[selectedUser.role] ?? "Khác"}
                 </SheetDescription>
               </SheetHeader>
 
@@ -697,7 +698,8 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                   <DetailItem label="Từ chối nhận COD" numeric>
                     {formatInt(
                       activities?.cod_rejected_count ?? selectedUser.cod_rejected_count ?? 0
-                    )}
+                    )}{" "}
+                    lần
                   </DetailItem>
                 </DetailGrid>
 
@@ -757,7 +759,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                           disabled={actionBusy}
                           onClick={() => void handleUpdateRole(selectedUser)}
                         >
-                          Lưu vai trò mới
+                          Lưu vai trò
                         </Button>
                       ) : null}
                       {canModifySelectedStatus ? (
@@ -792,7 +794,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                         ? "Không thể tự thay đổi vai trò hoặc khóa chính tài khoản đang đăng nhập."
                         : !canActOnTargetRole(currentRole, selectedUser.role)
                           ? "Không thể thao tác với tài khoản có vai trò ngang cấp hoặc cao hơn."
-                          : "Chỉ có quyền xem hồ sơ và nhật ký hoạt động."}
+                          : "Tài khoản hiện tại chỉ có quyền xem hồ sơ và nhật ký hoạt động."}
                     </AlertDescription>
                   </Alert>
                 )}
@@ -830,7 +832,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                         size="xs"
                         onClick={() => void loadUserActivities(selectedUser.id, activityCategory)}
                       >
-                        Tải lại
+                        Làm mới
                       </Button>
                     </div>
                   </div>
@@ -853,7 +855,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                             <TableRow>
                               <TableHead>Thời điểm</TableHead>
                               <TableHead>Sự kiện</TableHead>
-                              <TableHead>IP</TableHead>
+                              <TableHead>Địa chỉ IP</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>

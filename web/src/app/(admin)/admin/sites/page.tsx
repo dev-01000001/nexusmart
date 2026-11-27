@@ -18,7 +18,7 @@ export default async function AdminSitesPage() {
         <div className="space-y-5">
           <PageHeader title="Website cửa hàng" />
           <ErrorState
-            title="Chưa thể xác minh phiên quản trị"
+            title="Không thể xác minh phiên quản trị"
             description={SAFE_MESSAGES[err.kind]}
             retryHref="/admin/sites"
           />

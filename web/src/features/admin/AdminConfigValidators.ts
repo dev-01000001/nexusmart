@@ -338,7 +338,7 @@ export function validatePaymentMethodConfigInput(
     return {
       ok: false,
       code: "INVALID_EXPIRY_MINUTES",
-      message: "Thời hạn giữ đơn phải là số nguyên từ 0 đến 1440 phút.",
+      message: "Thời hạn giữ đơn phải là số nguyên từ 0 đến 1.440 phút.",
     };
   }
   if (
@@ -393,7 +393,7 @@ export function validateAdminCategoryPayload(
     return {
       ok: false,
       code: "INVALID_CATEGORY_SLUG",
-      message: "Slug danh mục chỉ gồm chữ thường không dấu, số và dấu gạch ngang.",
+      message: "Đường dẫn danh mục chỉ gồm chữ thường không dấu, số và dấu gạch ngang.",
     };
   }
   const rawParentId = asTrimmedString(rec.parent_id);
@@ -567,7 +567,7 @@ export function validateCarrierUpdateInput(
     return {
       ok: false,
       code: "INVALID_FALLBACK_RATES",
-      message: "Bảng cước dự phòng không hợp lệ.",
+      message: "Biểu phí dự phòng không hợp lệ.",
     };
   }
   const fallbackRates: ValidatedCarrierFallbackRate[] = [];
@@ -578,7 +578,7 @@ export function validateCarrierUpdateInput(
       return {
         ok: false,
         code: "INVALID_REGION",
-        message: "Tuyến vận chuyển trong bảng cước dự phòng không hợp lệ.",
+        message: "Tuyến vận chuyển trong biểu phí dự phòng không hợp lệ.",
       };
     }
     if (
@@ -595,7 +595,7 @@ export function validateCarrierUpdateInput(
       return {
         ok: false,
         code: "INVALID_FALLBACK_RATE_VALUES",
-        message: "Cước dự phòng phải là số nguyên VND không âm và mốc khối lượng lớn hơn 0g.",
+        message: "Phí dự phòng phải là số nguyên VND không âm và mốc khối lượng lớn hơn 0g.",
       };
     }
     fallbackRates.push({

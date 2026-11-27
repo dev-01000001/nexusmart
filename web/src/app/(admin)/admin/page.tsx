@@ -32,9 +32,9 @@ export default async function AdminOverviewPage() {
     if (err instanceof GatewayError) {
       return (
         <div className="space-y-5">
-          <PageHeader title="Tổng quan quản trị" />
+          <PageHeader title="Tổng quan" />
           <ErrorState
-            title="Chưa thể xác minh phiên quản trị"
+            title="Không thể xác minh phiên quản trị"
             description={SAFE_MESSAGES[err.kind]}
             retryHref="/admin"
           />
@@ -138,7 +138,7 @@ export default async function AdminOverviewPage() {
       initialReport={reportRes}
       initialReportFrom={defaultFromDate}
       initialReportTo={defaultToDate}
-      loadError={anyError ? "Không thể tải số liệu tổng quan quản trị lúc này." : null}
+      loadError={anyError ? "Không thể tải số liệu tổng quan. Vui lòng thử lại." : null}
       serverNowMs={serverNowMs}
     />
   );

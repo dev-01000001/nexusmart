@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   buildAdminMoneyFingerprint,
   computePendingPayoutTotalVnd,
+  filterAdminLedgerAccounts,
   formatEscrowReleaseToastMessage,
   isDefinitiveAdminMoneyError,
   mapEscrowReleaseErrorMessage,
@@ -23,7 +24,12 @@ import {
 import {
   buildCodCarrierOptions,
   DEFAULT_COD_FALLBACK_CARRIER_CODES,
+  formatReconciliationNote,
+  formatReconciliationReason,
+  getReconciliationSourceTypeLabelVi,
 } from "./codReconciliationHelper.ts";
+import { getAdminPaymentMethodLabelVi, getReconciliationRunStatusMeta } from "./adminApiTypes.ts";
+import { GATEWAY_PAYMENT_METHOD_LABELS } from "../../lib/format.ts";
 import { getOptionalSalesChannelMeta } from "../../lib/salesChannel.ts";
 
 const WEB_SRC = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -332,18 +338,18 @@ test("validateEscrowReleaseOrderId, formatEscrowReleaseToastMessage, mapEscrowRe
       { released: true, released_amount_vnd: 250000, already_released: false },
       fmt
     ),
-    "Đã giải ngân 250.000₫"
+    "Đã giải ngân 250.000₫."
   );
   assert.equal(
     formatEscrowReleaseToastMessage(
       { released: true, released_amount_vnd: 0, already_released: true },
       fmt
     ),
-    "Đơn này đã được giải ngân trước đó"
+    "Đơn hàng này đã được giải ngân trước đó."
   );
   assert.equal(
     mapEscrowReleaseErrorMessage({ status: 409, code: "FAILED_PRECONDITION" }, "fallback"),
-    "Đơn chưa hoàn tất nên chưa thể giải ngân"
+    "Đơn hàng chưa hoàn tất nên chưa thể giải ngân."
   );
   assert.equal(
     mapEscrowReleaseErrorMessage({ status: 503, code: "UNAVAILABLE" }, "Lỗi hệ thống"),
@@ -362,4 +368,123 @@ test("validateEscrowReleaseOrderId, formatEscrowReleaseToastMessage, mapEscrowRe
   assert.ok(clientSrc.includes("Mã đơn hàng"), "must render label 'Mã đơn hàng'");
   assert.ok(clientSrc.includes("Xác nhận giải ngân sớm"), "must render AlertDialog confirmation");
   assert.ok(clientSrc.includes("/escrow-release"), "must call BFF /escrow-release route");
+});
+
+test("formatReconciliationReason and formatReconciliationNote localize known codes and never leak raw English fallbacks", () => {
+  assert.equal(formatReconciliationReason(""), "—");
+  assert.equal(
+    formatReconciliationReason("cod_missing_local"),
+    "Không tìm thấy đơn COD trên hệ thống"
+  );
+  assert.equal(formatReconciliationReason("amount_mismatch"), "Lệch số tiền thanh toán");
+  assert.equal(formatReconciliationReason("unknown_backend_code"), "Khác");
+  assert.equal(formatReconciliationReason("provider timeout error"), "Khác");
+  assert.equal(formatReconciliationReason("Sai mã đối soát"), "Sai mã đối soát");
+
+  assert.equal(formatReconciliationNote(""), "");
+  assert.equal(
+    formatReconciliationNote("auto_closed:webhook_confirm"),
+    "Tự đóng: đã xác nhận từ cổng thanh toán"
+  );
+  assert.equal(
+    formatReconciliationNote("COD amount mismatch: local=150000 VND vs carrier=120000 VND"),
+    "Lệch tiền COD: trên hệ thống 150.000₫ · tệp đơn vị vận chuyển 120.000₫"
+  );
+  assert.equal(
+    formatReconciliationNote(
+      "carrier mismatch: allocation carrier='ghn' vs file carrier='mock_express'"
+    ),
+    "Sai đơn vị vận chuyển: trên đơn là Giao Hàng Nhanh (GHN) · tệp tải lên là Chuyển phát Nexus"
+  );
+  assert.equal(
+    formatReconciliationNote("Đã kiểm tra sao kê ngân hàng"),
+    "Đã kiểm tra sao kê ngân hàng"
+  );
+  assert.equal(
+    formatReconciliationNote("auto_closed:unexpected_provider_rule"),
+    "Ghi chú từ hệ thống đối soát"
+  );
+  assert.equal(
+    formatReconciliationNote("provider gateway timeout"),
+    "Ghi chú từ hệ thống đối soát"
+  );
+});
+
+test("getReconciliationRunStatusMeta, getReconciliationSourceTypeLabelVi, and getAdminPaymentMethodLabelVi translate backend codes safely", () => {
+  assert.deepEqual(getReconciliationRunStatusMeta("COMPLETED"), {
+    label: "Hoàn tất",
+    tone: "positive",
+  });
+  assert.deepEqual(getReconciliationRunStatusMeta("running"), {
+    label: "Đang chạy",
+    tone: "warning",
+  });
+  assert.deepEqual(getReconciliationRunStatusMeta("PENDING"), {
+    label: "Chờ xử lý",
+    tone: "warning",
+  });
+  assert.deepEqual(getReconciliationRunStatusMeta("FAILED"), {
+    label: "Thất bại",
+    tone: "negative",
+  });
+  assert.deepEqual(getReconciliationRunStatusMeta("UNKNOWN_STATE"), {
+    label: "Khác",
+    tone: "neutral",
+  });
+  assert.deepEqual(getReconciliationRunStatusMeta(""), {
+    label: "Khác",
+    tone: "neutral",
+  });
+
+  assert.equal(getReconciliationSourceTypeLabelVi("webhook"), "Cổng thanh toán");
+  assert.equal(getReconciliationSourceTypeLabelVi("reconciliation"), "Đối soát định kỳ");
+  assert.equal(getReconciliationSourceTypeLabelVi("cod_file"), "Tệp COD CSV");
+  assert.equal(getReconciliationSourceTypeLabelVi(""), "");
+  assert.equal(getReconciliationSourceTypeLabelVi("mystery_source"), "Khác");
+
+  assert.equal(getAdminPaymentMethodLabelVi("COD"), GATEWAY_PAYMENT_METHOD_LABELS.COD);
+  assert.equal(getAdminPaymentMethodLabelVi("vietqr"), GATEWAY_PAYMENT_METHOD_LABELS.VIETQR);
+  assert.equal(getAdminPaymentMethodLabelVi(" ZALOPAY "), GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY);
+  assert.equal(getAdminPaymentMethodLabelVi("CRYPTO"), "Khác");
+  assert.equal(getAdminPaymentMethodLabelVi(""), "Khác");
+});
+
+test("filterAdminLedgerAccounts matches Vietnamese account/type labels as well as raw codes", () => {
+  const accounts = [
+    { account_code: "gateway_clearing", account_type: "ASSET" },
+    { account_code: "cod_receivable", account_type: "ASSET" },
+    { account_code: "seller_pending:shop-alpha", account_type: "LIABILITY" },
+    { account_code: "seller_pending:shop-beta", account_type: "LIABILITY" },
+    { account_code: "platform_fee_revenue", account_type: "REVENUE" },
+  ];
+
+  // Match by Vietnamese ledger account label
+  assert.deepEqual(
+    filterAdminLedgerAccounts(accounts, "Tạm giữ", "all").map((a) => a.account_code),
+    ["seller_pending:shop-alpha", "seller_pending:shop-beta"]
+  );
+  assert.deepEqual(
+    filterAdminLedgerAccounts(accounts, "trung gian thanh toán", "all").map((a) => a.account_code),
+    ["gateway_clearing"]
+  );
+  assert.deepEqual(
+    filterAdminLedgerAccounts(accounts, "phải thu cod", "ASSET").map((a) => a.account_code),
+    ["cod_receivable"]
+  );
+
+  // Match by Vietnamese account type label
+  assert.deepEqual(
+    filterAdminLedgerAccounts(accounts, "doanh thu nền tảng", "all").map((a) => a.account_code),
+    ["platform_fee_revenue"]
+  );
+
+  // Still matches raw account_code (including shop_id disambiguation) and respects type filter
+  assert.deepEqual(
+    filterAdminLedgerAccounts(accounts, "shop-beta", "all").map((a) => a.account_code),
+    ["seller_pending:shop-beta"]
+  );
+  assert.deepEqual(
+    filterAdminLedgerAccounts(accounts, "tạm giữ", "ASSET").map((a) => a.account_code),
+    []
+  );
 });

@@ -6,6 +6,8 @@ import {
   resolveStableReferenceKey,
   type StableReferenceCache,
 } from "../checkout/helpers.ts";
+import { formatLedgerAccountLabel } from "../seller/SellerFinancePayoutHelpers.ts";
+import { getAccountTypeLabelVi } from "./adminApiTypes.ts";
 import type { ValidationResult } from "./adminComplaintsTypes.ts";
 import { isValidAdminPathId } from "./AdminReturnsHelpers.ts";
 
@@ -307,7 +309,7 @@ export function validateSellerPayoutDecisionInput(
     return {
       ok: false,
       code: "INVALID_ARGUMENT",
-      message: "Quyết định chi trả chỉ chấp nhận APPROVE hoặc REJECT.",
+      message: "Quyết định chi trả không hợp lệ.",
     };
   }
   const reason = asString(rec.reason);
@@ -364,7 +366,7 @@ export function validateEscrowReleaseOrderId(input: unknown): ValidationResult<s
     return {
       ok: false,
       code: "INVALID_ORDER_ID",
-      message: "Mã đơn hàng phải đúng định dạng UUID.",
+      message: "Mã đơn hàng phải đúng định dạng mã hệ thống (UUID).",
     };
   }
   return { ok: true, value: clean };
@@ -375,10 +377,10 @@ export function formatEscrowReleaseToastMessage(
   formatVndFn: (amountVnd: number) => string
 ): string {
   if (result.already_released) {
-    return "Đơn này đã được giải ngân trước đó";
+    return "Đơn hàng này đã được giải ngân trước đó.";
   }
   if (result.released) {
-    return `Đã giải ngân ${formatVndFn(result.released_amount_vnd)}`;
+    return `Đã giải ngân ${formatVndFn(result.released_amount_vnd)}.`;
   }
   return "Không tìm thấy khoản chờ giải ngân cho mã đơn hàng này.";
 }
@@ -388,8 +390,28 @@ export function mapEscrowReleaseErrorMessage(err: unknown, fallback: string): st
     const rec = err as { status?: unknown; code?: unknown };
     const code = typeof rec.code === "string" ? rec.code.trim().toUpperCase() : "";
     if (rec.status === 409 || code === "FAILED_PRECONDITION" || code === "ALREADY_EXISTS") {
-      return "Đơn chưa hoàn tất nên chưa thể giải ngân";
+      return "Đơn hàng chưa hoàn tất nên chưa thể giải ngân.";
     }
   }
   return fallback;
+}
+
+export function filterAdminLedgerAccounts<T extends { account_code: string; account_type: string }>(
+  accounts: readonly T[],
+  query: string,
+  accountTypeFilter: string
+): T[] {
+  const q = query.trim().toLowerCase();
+  return accounts.filter((acc) => {
+    if (accountTypeFilter !== "all" && acc.account_type.toUpperCase() !== accountTypeFilter) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      formatLedgerAccountLabel(acc.account_code).toLowerCase().includes(q) ||
+      getAccountTypeLabelVi(acc.account_type).toLowerCase().includes(q) ||
+      acc.account_code.toLowerCase().includes(q) ||
+      acc.account_type.toLowerCase().includes(q)
+    );
+  });
 }

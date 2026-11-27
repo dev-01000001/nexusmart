@@ -64,7 +64,7 @@ const KEYWORD_CATEGORIES: Array<{ value: string; label: string }> = [
   { value: "COUNTERFEIT", label: "Hàng giả / vi phạm bản quyền" },
   { value: "PROHIBITED", label: "Hàng cấm kinh doanh" },
   { value: "OFF_PLATFORM", label: "Dẫn giao dịch ngoài nền tảng" },
-  { value: "SPAM", label: "Spam / nội dung vi phạm" },
+  { value: "SPAM", label: "Tin rác / nội dung vi phạm" },
   { value: "OTHER", label: "Nhóm khác" },
 ];
 
@@ -75,9 +75,9 @@ function formatCategoryLabel(category: string): string {
 
 function formatActionLabel(action: string): string {
   if (action.toUpperCase() === "BLOCK") {
-    return "Chặn (BLOCK)";
+    return "Chặn";
   }
-  return "Gắn cờ duyệt (REVIEW)";
+  return "Chuyển duyệt thủ công";
 }
 
 export function AdminBannedKeywordsTab({ onMutated }: Props) {
@@ -168,7 +168,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       setTotal(res?.total ?? list.length);
     } catch (err) {
       if (controller.signal.aborted || loadSeqRef.current !== seq) return;
-      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách từ khóa cấm lúc này."));
+      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách từ khóa cấm. Vui lòng thử lại."));
     } finally {
       if (!controller.signal.aborted && loadSeqRef.current === seq) {
         setLoading(false);
@@ -198,7 +198,9 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       );
       setPreviewResult(res);
     } catch (err) {
-      setFormError(getErrorMessage(err, "Không thể xem trước sản phẩm bị ảnh hưởng."));
+      setFormError(
+        getErrorMessage(err, "Không thể xem trước sản phẩm bị ảnh hưởng. Vui lòng thử lại.")
+      );
     } finally {
       setPreviewLoading(false);
     }
@@ -232,7 +234,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       onMutated?.();
       showToast(`Đã thêm từ khóa cấm "${clean}".`);
     } catch (err) {
-      setFormError(getErrorMessage(err, "Không thể thêm từ khóa cấm."));
+      setFormError(getErrorMessage(err, "Không thể thêm từ khóa cấm. Vui lòng thử lại."));
     } finally {
       setSubmitting(false);
     }
@@ -273,7 +275,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       onMutated?.();
       showToast(`Đã cập nhật từ khóa cấm "${clean}".`);
     } catch (err) {
-      setEditError(getErrorMessage(err, "Không thể cập nhật từ khóa cấm."));
+      setEditError(getErrorMessage(err, "Không thể cập nhật từ khóa cấm. Vui lòng thử lại."));
     } finally {
       setBusyId(null);
     }
@@ -302,7 +304,9 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
           : `Đã tạm tắt quy tắc từ khóa "${kw.term}".`
       );
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể thay đổi trạng thái từ khóa cấm."));
+      showToast(
+        getErrorMessage(err, "Không thể thay đổi trạng thái từ khóa cấm. Vui lòng thử lại.")
+      );
     } finally {
       setBusyId(null);
     }
@@ -320,7 +324,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       showToast(`Đã xóa từ khóa cấm "${kw.term}".`);
     } catch (err) {
       setConfirmDeleteKeyword(null);
-      showToast(getErrorMessage(err, "Không thể xóa từ khóa cấm."));
+      showToast(getErrorMessage(err, "Không thể xóa từ khóa cấm. Vui lòng thử lại."));
     } finally {
       setBusyId(null);
     }
@@ -361,8 +365,8 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
         if (!dryRun) onMutated?.();
         showToast(
           dryRun
-            ? `Đã chạy thử quét ${formatInt(result.scannedCount)} sản phẩm (${formatInt(result.blockedCount)} chặn, ${formatInt(result.flaggedCount)} gắn cờ).`
-            : `Hoàn tất quét ${formatInt(result.scannedCount)} sản phẩm (${formatInt(result.blockedCount)} từ chối, ${formatInt(result.flaggedCount)} đưa về chờ duyệt).`
+            ? `Đã chạy thử trên ${formatInt(result.scannedCount)} sản phẩm (${formatInt(result.blockedCount)} bị chặn, ${formatInt(result.flaggedCount)} gắn cờ).`
+            : `Đã quét ${formatInt(result.scannedCount)} sản phẩm (${formatInt(result.blockedCount)} bị từ chối, ${formatInt(result.flaggedCount)} chuyển chờ duyệt).`
         );
       }
     } catch (err) {
@@ -380,7 +384,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
       } else {
         setRescanStatus("interrupted");
         setRescanFailedBatch((prev) => prev ?? 1);
-        setRescanError(getErrorMessage(err, "Quá trình quét lại sản phẩm gặp lỗi."));
+        setRescanError(getErrorMessage(err, "Không thể quét lại sản phẩm. Vui lòng thử lại."));
       }
     } finally {
       if (rescanAbortRef.current === controller) {
@@ -447,14 +451,12 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                 >
                   <SelectTrigger id="kw-new-action" className="w-full bg-card">
                     <SelectValue>
-                      {newAction === "BLOCK"
-                        ? "Chặn đăng bán & đánh giá (BLOCK)"
-                        : "Gắn cờ chuyển duyệt thủ công (REVIEW)"}
+                      {newAction === "BLOCK" ? "Chặn đăng bán & đánh giá" : "Chuyển duyệt thủ công"}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="BLOCK">Chặn đăng bán &amp; đánh giá (BLOCK)</SelectItem>
-                    <SelectItem value="REVIEW">Gắn cờ chuyển duyệt thủ công (REVIEW)</SelectItem>
+                    <SelectItem value="BLOCK">Chặn đăng bán &amp; đánh giá</SelectItem>
+                    <SelectItem value="REVIEW">Chuyển duyệt thủ công</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
@@ -489,7 +491,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                     hưởng
                   </h3>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    Hiển thị tối đa {formatInt(previewResult.samples?.length ?? 0)} mẫu
+                    Hiển thị {formatInt(previewResult.samples?.length ?? 0)} sản phẩm mẫu
                   </span>
                 </div>
                 {(previewResult.samples?.length ?? 0) === 0 ? (
@@ -576,7 +578,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
           </CardHeader>
           <CardContent className="space-y-4 pt-4">
             <p className="text-[13px] text-muted-foreground">
-              Quy tắc BLOCK chuyển sản phẩm sang từ chối; quy tắc REVIEW chuyển về hàng đợi chờ
+              Quy tắc chặn sẽ tự động từ chối sản phẩm; quy tắc gắn cờ sẽ chuyển về hàng đợi chờ
               duyệt.
             </p>
 
@@ -635,8 +637,8 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                     {formatInt(rescanProgress.scannedCount)} sản phẩm
                   </AdminDetailField>
                   <AdminDetailField label="Chặn / gắn cờ duyệt" mono>
-                    {formatInt(rescanProgress.blockedCount)} chặn ·{" "}
-                    {formatInt(rescanProgress.flaggedCount)} gắn cờ
+                    {formatInt(rescanProgress.blockedCount)} sản phẩm bị chặn ·{" "}
+                    {formatInt(rescanProgress.flaggedCount)} sản phẩm gắn cờ
                   </AdminDetailField>
                 </AdminDetailGrid>
 
@@ -752,8 +754,8 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">Tất cả hành động</SelectItem>
-                  <SelectItem value="BLOCK">Chặn (BLOCK)</SelectItem>
-                  <SelectItem value="REVIEW">Gắn cờ duyệt (REVIEW)</SelectItem>
+                  <SelectItem value="BLOCK">Chặn</SelectItem>
+                  <SelectItem value="REVIEW">Chuyển duyệt thủ công</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -877,8 +879,8 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                                   <SelectValue>{formatActionLabel(editAction)}</SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="BLOCK">Chặn (BLOCK)</SelectItem>
-                                  <SelectItem value="REVIEW">Gắn cờ duyệt (REVIEW)</SelectItem>
+                                  <SelectItem value="BLOCK">Chặn</SelectItem>
+                                  <SelectItem value="REVIEW">Chuyển duyệt thủ công</SelectItem>
                                 </SelectContent>
                               </Select>
                             ) : (
@@ -935,7 +937,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                                       disabled={isBusy}
                                       onClick={() => void handleSaveEdit(kw.id)}
                                     >
-                                      {isBusy ? "Lưu..." : "Lưu"}
+                                      {isBusy ? "Đang lưu..." : "Lưu"}
                                     </Button>
                                     <Button
                                       type="button"
@@ -1028,8 +1030,8 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                                 <SelectValue>{formatActionLabel(editAction)}</SelectValue>
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="BLOCK">Chặn (BLOCK)</SelectItem>
-                                <SelectItem value="REVIEW">Gắn cờ duyệt (REVIEW)</SelectItem>
+                                <SelectItem value="BLOCK">Chặn</SelectItem>
+                                <SelectItem value="REVIEW">Chuyển duyệt thủ công</SelectItem>
                               </SelectContent>
                             </Select>
                           </Field>
@@ -1054,7 +1056,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                               disabled={isBusy}
                               onClick={() => void handleSaveEdit(kw.id)}
                             >
-                              {isBusy ? "Lưu..." : "Lưu"}
+                              {isBusy ? "Đang lưu..." : "Lưu"}
                             </Button>
                             <Button
                               type="button"
@@ -1148,7 +1150,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
             : ""
         }
         confirmLabel="Xác nhận xóa"
-        cancelLabel="Giữ lại"
+        cancelLabel="Hủy"
         confirmVariant="destructive"
         busy={Boolean(confirmDeleteKeyword && busyId === confirmDeleteKeyword.id)}
         onCancel={() => setConfirmDeleteKeyword(null)}

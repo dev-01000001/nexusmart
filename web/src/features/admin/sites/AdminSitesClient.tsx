@@ -203,7 +203,7 @@ function AdminSitesContent({
       const msg =
         err instanceof ApiError
           ? err.message
-          : "Không thể tải danh sách tên miền của website lúc này.";
+          : "Không thể tải danh sách tên miền của website. Vui lòng thử lại.";
       setDomainsByShopId((prev) => ({
         ...prev,
         [shopId]: {
@@ -261,7 +261,9 @@ function AdminSitesContent({
       showToast(`Đã gỡ tên miền riêng "${domain.host}" khỏi ${resolveShopName(site)}.`);
       router.refresh();
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : "Không thể gỡ tên miền riêng lúc này.");
+      showToast(
+        err instanceof ApiError ? err.message : "Không thể gỡ tên miền riêng. Vui lòng thử lại."
+      );
     } finally {
       setRemovingDomainKey(null);
     }
@@ -282,9 +284,13 @@ function AdminSitesContent({
       if (drawerOpen && activeSite?.shop_id) {
         void loadShopDomains(activeSite.shop_id, true);
       }
-      showToast("Đã đồng bộ danh sách website cửa hàng.");
+      showToast("Đã làm mới danh sách website cửa hàng.");
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : "Không thể tải lại danh sách website.");
+      showToast(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể tải lại danh sách website. Vui lòng thử lại."
+      );
     } finally {
       setRefreshing(false);
     }
@@ -340,7 +346,7 @@ function AdminSitesContent({
       showToast(
         err instanceof ApiError
           ? err.message
-          : "Không thể cập nhật trạng thái website cửa hàng lúc này."
+          : "Không thể cập nhật trạng thái website cửa hàng. Vui lòng thử lại."
       );
     } finally {
       setBusyId(null);
@@ -438,7 +444,7 @@ function AdminSitesContent({
                 className={cn("size-3.5", domainsLoading && "animate-spin")}
                 aria-hidden="true"
               />
-              <span>{domainsLoading ? "Đang tải..." : "Tải lại"}</span>
+              <span>{domainsLoading ? "Đang tải..." : "Làm mới"}</span>
             </Button>
           </div>
 
@@ -545,7 +551,7 @@ function AdminSitesContent({
                   }}
                   placeholder={
                     isSuspended
-                      ? "Nhập ghi chú mở khóa cho nhật ký quản trị..."
+                      ? "Nhập ghi chú mở khóa cho nhật ký hoạt động..."
                       : "Nhập lý do cụ thể trước khi tạm khóa..."
                   }
                 />
@@ -741,7 +747,7 @@ function AdminSitesContent({
                             {canSuspendSite
                               ? isSuspended
                                 ? "Mở khóa"
-                                : "Quản lý / Khóa"
+                                : "Xem chi tiết"
                               : "Xem chi tiết"}
                           </Button>
                         </TableCell>
@@ -802,7 +808,7 @@ function AdminSitesContent({
         title="Xác nhận gỡ tên miền riêng"
         description={
           confirmRemoveDomain
-            ? `Gỡ tên miền "${confirmRemoveDomain.domain.host}" khỏi ${resolveShopName(confirmRemoveDomain.site)}? Lưu lượng sẽ quay về tên miền phụ mặc định.`
+            ? `Gỡ tên miền "${confirmRemoveDomain.domain.host}" khỏi ${resolveShopName(confirmRemoveDomain.site)}? Truy cập sẽ tự động chuyển về tên miền phụ mặc định.`
             : ""
         }
         confirmLabel="Xác nhận gỡ"
@@ -821,7 +827,7 @@ function AdminSitesContent({
         title="Xác nhận tạm khóa website"
         description={
           confirmSuspendSite
-            ? `Tạm khóa website "${resolveSiteHost(confirmSuspendSite)}" của ${resolveShopName(confirmSuspendSite)}? Khách hàng sẽ không thể truy cập cho tới khi mở khóa lại.`
+            ? `Tạm khóa website "${resolveSiteHost(confirmSuspendSite)}" của ${resolveShopName(confirmSuspendSite)}? Khách hàng sẽ không thể truy cập website cho đến khi được mở khóa.`
             : ""
         }
         confirmLabel="Xác nhận tạm khóa"

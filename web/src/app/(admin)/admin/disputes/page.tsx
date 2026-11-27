@@ -33,7 +33,7 @@ export default async function AdminComplaintsPage() {
     escalatedCount = escRes?.total ?? 0;
     evidenceCount = eviRes?.total ?? 0;
   } catch {
-    loadError = "Không thể tải danh sách yêu cầu trả hàng và khiếu nại lúc này.";
+    loadError = "Không thể tải danh sách khiếu nại và trả hàng/hoàn tiền. Vui lòng thử lại.";
   }
 
   return (

@@ -55,7 +55,7 @@ export function CodCsvImportDialog({
         <DialogHeader>
           <DialogTitle>Nhập tệp CSV đối soát COD từ đơn vị vận chuyển</DialogTitle>
           <DialogDescription>
-            Tải lên bảng kê thu hộ COD (.csv UTF-8, tối đa 2 MiB và 5.000 dòng) để tự động khớp vận
+            Tải lên bảng kê thu hộ COD (.csv UTF-8, tối đa 2 MB và 5.000 dòng) để tự động khớp vận
             đơn và phát hiện sai lệch.
           </DialogDescription>
         </DialogHeader>
@@ -100,7 +100,7 @@ export function CodCsvImportDialog({
               <FieldDescription>
                 {codFile
                   ? `Đã chọn: ${codFile.name} (${Math.max(1, Math.round(codFile.size / 1024))} KB)`
-                  : "Tối đa 2 MiB · 5.000 dòng. Cột bắt buộc: mã vận đơn và số tiền thu hộ."}
+                  : "Tối đa 2 MB · 5.000 dòng. Cột bắt buộc: mã vận đơn và số tiền thu hộ."}
               </FieldDescription>
               <FieldError>{codError}</FieldError>
             </Field>

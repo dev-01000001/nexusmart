@@ -21,7 +21,7 @@ export default async function AdminAuditLogPage() {
     initialLogs = res.items ?? [];
     initialTotal = res.total ?? initialLogs.length;
   } catch {
-    loadError = "Không thể tải nhật ký hoạt động lúc này.";
+    loadError = "Không thể tải nhật ký hoạt động. Vui lòng thử lại.";
   }
 
   return (

@@ -387,7 +387,7 @@ export function validateCategoryInput(input: unknown): ValidationResult<Validate
     return {
       ok: false,
       code: "INVALID_CATEGORY_SLUG",
-      message: "Slug danh mục chỉ gồm chữ thường không dấu, số và dấu gạch ngang.",
+      message: "Đường dẫn danh mục chỉ gồm chữ thường không dấu, số và dấu gạch ngang.",
     };
   }
 
@@ -456,7 +456,7 @@ export function validateAdminVoucherInput(
     return {
       ok: false,
       code: "INVALID_VOUCHER_SCOPE",
-      message: "Phạm vi mã giảm giá quản trị chỉ hỗ trợ PLATFORM hoặc FREESHIP.",
+      message: "Phạm vi mã giảm giá chỉ hỗ trợ toàn nền tảng hoặc miễn phí vận chuyển.",
     };
   }
   const scope: AdminVoucherScope = rawScope;
@@ -466,7 +466,7 @@ export function validateAdminVoucherInput(
     return {
       ok: false,
       code: "INVALID_DISCOUNT_TYPE",
-      message: "Loại giảm giá phải là FIXED hoặc PERCENT.",
+      message: "Loại giảm giá chỉ hỗ trợ số tiền cố định hoặc phần trăm.",
     };
   }
   const discountType: AdminVoucherDiscountType = rawDiscountType;
@@ -631,7 +631,7 @@ export function canModifyUserAccount(
       reason:
         action === "role"
           ? "Không thể tự thay đổi vai trò của tài khoản đang đăng nhập."
-          : "Không thể tự khóa hoặc thay đổi trạng thái tài khoản của chính bạn.",
+          : "Không thể tự khóa hoặc thay đổi trạng thái tài khoản đang đăng nhập.",
     };
   }
   return { allowed: true };
@@ -644,7 +644,7 @@ export function getUserStatusMeta(status: string): { label: string; tone: PillTo
     case "LOCKED":
       return { label: "Đã khóa", tone: "negative" };
     case "SUSPENDED":
-      return { label: "Tạm đình chỉ", tone: "negative" };
+      return { label: "Tạm khóa", tone: "negative" };
     case "PENDING_VERIFICATION":
       return { label: "Chờ xác thực", tone: "warning" };
     default:

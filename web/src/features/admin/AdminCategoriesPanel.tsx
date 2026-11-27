@@ -87,7 +87,9 @@ export function AdminCategoriesPanel({
       const res = await api<{ categories: GatewayCategory[] }>("/api/admin/categories");
       setCategories(res.categories ?? []);
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách danh mục ngành hàng."));
+      setErrorMsg(
+        getErrorMessage(err, "Không thể tải danh sách danh mục ngành hàng. Vui lòng thử lại.")
+      );
     } finally {
       setLoading(false);
     }
@@ -131,7 +133,7 @@ export function AdminCategoriesPanel({
       await loadCategories();
       showToast(`Đã tạo danh mục "${cleanName}".`);
     } catch (err) {
-      const msg = getErrorMessage(err, "Không thể tạo danh mục mới.");
+      const msg = getErrorMessage(err, "Không thể tạo danh mục mới. Vui lòng thử lại.");
       setCreateError(msg);
       showToast(msg);
     } finally {
@@ -180,7 +182,7 @@ export function AdminCategoriesPanel({
       await loadCategories();
       showToast(`Đã cập nhật danh mục "${cleanName}".`);
     } catch (err) {
-      const msg = getErrorMessage(err, "Không thể cập nhật danh mục.");
+      const msg = getErrorMessage(err, "Không thể cập nhật danh mục. Vui lòng thử lại.");
       setEditError(msg);
       showToast(msg);
     } finally {
@@ -244,7 +246,7 @@ export function AdminCategoriesPanel({
                   </Field>
 
                   <Field className="gap-1.5">
-                    <FieldLabel htmlFor="cat-new-slug">Đường dẫn (slug)</FieldLabel>
+                    <FieldLabel htmlFor="cat-new-slug">Đường dẫn</FieldLabel>
                     <Input
                       id="cat-new-slug"
                       type="text"
@@ -270,7 +272,7 @@ export function AdminCategoriesPanel({
                   </Field>
 
                   <Field className="gap-1.5">
-                    <FieldLabel htmlFor="cat-new-bps">Hoa hồng (bps, VD: 500 = 5%)</FieldLabel>
+                    <FieldLabel htmlFor="cat-new-bps">Hoa hồng (bps, ví dụ: 500 = 5%)</FieldLabel>
                     <Input
                       id="cat-new-bps"
                       type="number"
@@ -390,7 +392,7 @@ export function AdminCategoriesPanel({
                                   type="text"
                                   value={editSlug}
                                   onChange={(e) => setEditSlug(e.target.value)}
-                                  aria-label="Slug danh mục"
+                                  aria-label="Đường dẫn danh mục"
                                   className="h-8 max-w-44 bg-card"
                                 />
                               </div>
@@ -433,7 +435,7 @@ export function AdminCategoriesPanel({
                             ) : (
                               <span>
                                 {formatCommissionBps(cat.commission_rate_bps ?? 0)} (
-                                {cat.commission_rate_bps ?? 0} bps)
+                                {formatInt(cat.commission_rate_bps ?? 0)} bps)
                               </span>
                             )}
                           </TableCell>
@@ -525,9 +527,7 @@ export function AdminCategoriesPanel({
                             />
                           </Field>
                           <Field className="gap-1">
-                            <FieldLabel htmlFor={`m-cat-slug-${cat.id}`}>
-                              Đường dẫn (slug)
-                            </FieldLabel>
+                            <FieldLabel htmlFor={`m-cat-slug-${cat.id}`}>Đường dẫn</FieldLabel>
                             <Input
                               id={`m-cat-slug-${cat.id}`}
                               type="text"
@@ -603,7 +603,7 @@ export function AdminCategoriesPanel({
                             <div className="min-w-0">
                               <div className="font-medium text-foreground">{cat.name}</div>
                               <div className="text-xs text-muted-foreground tabular-nums">
-                                /{cat.slug} · {cat.commission_rate_bps ?? 0} bps · Thứ tự{" "}
+                                /{cat.slug} · {formatInt(cat.commission_rate_bps ?? 0)} bps · Thứ tự{" "}
                                 {formatInt(cat.sort_order)}
                               </div>
                             </div>
@@ -654,7 +654,7 @@ export function AdminCategoriesPanel({
         title="Xác nhận xóa danh mục"
         description={
           confirmDeleteCat
-            ? `Xóa danh mục "${confirmDeleteCat.name}" (/${confirmDeleteCat.slug})? Thao tác không thể hoàn tác.`
+            ? `Xóa danh mục "${confirmDeleteCat.name}" (/${confirmDeleteCat.slug})? Thao tác này không thể hoàn tác.`
             : ""
         }
         confirmLabel="Xác nhận xóa"

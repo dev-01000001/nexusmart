@@ -154,7 +154,7 @@ function ConfigWorkspace({
           className="space-y-5"
         >
           <div className="max-w-full overflow-x-auto pb-0.5">
-            <TabsList aria-label="Nhóm cấu hình nền tảng">
+            <TabsList aria-label="Nhóm cài đặt nền tảng">
               {tabs.map((t) => (
                 <TabsTrigger key={t.id} value={t.id}>
                   <span>{t.label}</span>
@@ -210,18 +210,18 @@ function ConfigWorkspace({
           {/* Read-only history for Platform Vouchers & Coins (zero create/credit actions) */}
           {canReadVouchers ? (
             <TabsContent value="voucher_san">
-              <section className="space-y-4" aria-label="Lịch sử mã giảm giá nền tảng và Xu">
+              <section className="space-y-4" aria-label="Lịch sử mã giảm giá của nền tảng và Xu">
                 <Alert role="note">
                   <Info className="size-4" aria-hidden="true" />
                   <AlertDescription>
-                    Chế độ chỉ đọc lịch sử. Mã giảm giá nền tảng và chương trình cấp Xu đã ngừng
+                    Chế độ chỉ đọc lịch sử. Mã giảm giá của nền tảng và chương trình cấp Xu đã ngừng
                     phát hành mới.
                   </AlertDescription>
                 </Alert>
 
                 {vouchersError ? (
                   <ErrorState
-                    title="Không thể tải lịch sử mã giảm giá nền tảng"
+                    title="Không thể tải lịch sử mã giảm giá của nền tảng"
                     description={vouchersError}
                     onRetry={() => router.refresh()}
                   />
@@ -244,7 +244,7 @@ function ConfigWorkspace({
                           value={voucherQuery}
                           onChange={(e) => setVoucherQuery(e.target.value)}
                           placeholder="Tìm mã hoặc tên chương trình giảm giá..."
-                          aria-label="Tìm lịch sử mã giảm giá nền tảng"
+                          aria-label="Tìm lịch sử mã giảm giá của nền tảng"
                           className="h-9 bg-card pl-8"
                         />
                       </div>
@@ -268,7 +268,7 @@ function ConfigWorkspace({
                       <div className="p-4">
                         <EmptyState
                           icon={Ticket}
-                          title="Chưa có lịch sử mã giảm giá nền tảng phù hợp"
+                          title="Chưa có mã giảm giá nào của nền tảng phù hợp"
                           className="shadow-none"
                         />
                       </div>
@@ -359,7 +359,7 @@ function ConfigWorkspace({
                                     </TableCell>
                                     <TableCell>
                                       <StatusBadge tone={v.is_active ? "success" : "neutral"}>
-                                        {v.is_active ? "Đang hoạt động" : "Tạm ngưng"}
+                                        {v.is_active ? "Đang hoạt động" : "Tạm dừng"}
                                       </StatusBadge>
                                     </TableCell>
                                   </TableRow>
@@ -396,7 +396,7 @@ function ConfigWorkspace({
                                     </span>
                                     <span>·</span>
                                     <span className="tabular-nums">
-                                      đơn từ {formatVnd(v.min_order_vnd)}
+                                      Đơn từ {formatVnd(v.min_order_vnd)}
                                     </span>
                                   </>
                                 }
@@ -430,7 +430,7 @@ function ConfigWorkspace({
                 <div className="flex flex-wrap items-center gap-2 pr-6">
                   <SheetTitle>{drawerVoucher.code}</SheetTitle>
                   <StatusBadge tone={drawerVoucher.is_active ? "success" : "neutral"}>
-                    {drawerVoucher.is_active ? "Đang hoạt động" : "Tạm ngưng"}
+                    {drawerVoucher.is_active ? "Đang hoạt động" : "Tạm dừng"}
                   </StatusBadge>
                 </div>
                 {drawerVoucher.name ? (
@@ -483,10 +483,10 @@ export function AdminConfigClient(props: AdminConfigClientProps) {
     <Suspense fallback={<AdminSuspenseFallback title="Cài đặt nền tảng" />}>
       <AdminStateGate
         title="Cài đặt nền tảng"
-        emptyTitle="Chưa có dữ liệu cấu hình"
-        emptyMessage="Không có mục cấu hình khả dụng cho vai trò hiện tại."
-        errorTitle="Không thể tải cấu hình nền tảng"
-        errorMessage="Dịch vụ cấu hình tạm gián đoạn. Vui lòng thử lại."
+        emptyTitle="Chưa có dữ liệu cài đặt"
+        emptyMessage="Không có mục cài đặt khả dụng cho vai trò hiện tại."
+        errorTitle="Không thể tải cài đặt nền tảng"
+        errorMessage="Không thể tải cài đặt nền tảng. Vui lòng thử lại."
         loadingRows={5}
       >
         {({ initialQuery }) => <ConfigWorkspace {...props} initialQuery={initialQuery} />}

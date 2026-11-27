@@ -59,13 +59,18 @@ export function AdminSearchReindexBlock() {
         } else if (nextMeta.state === "COMPLETED") {
           showToast(`Đã dựng lại chỉ mục (${formatInt(next.products_indexed)} sản phẩm).`);
         } else if (nextMeta.state === "FAILED") {
-          showToast("Dựng lại chỉ mục thất bại.");
+          showToast("Không thể dựng lại chỉ mục tìm kiếm. Vui lòng thử lại.");
         }
       } catch (err) {
         if (cancelled) return;
         consecutiveErrors += 1;
         if (consecutiveErrors >= MAX_POLL_ERRORS) {
-          setErrorMsg(getErrorMessage(err, "Không thể cập nhật trạng thái dựng lại chỉ mục."));
+          setErrorMsg(
+            getErrorMessage(
+              err,
+              "Không thể cập nhật trạng thái dựng lại chỉ mục. Vui lòng thử lại."
+            )
+          );
           return;
         }
         timerId = window.setTimeout(() => void poll(), POLL_INTERVAL_MS);
@@ -104,7 +109,7 @@ export function AdminSearchReindexBlock() {
       setConfirmOpen(false);
       showToast("Đã bắt đầu dựng lại chỉ mục tìm kiếm.");
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, "Không thể bắt đầu dựng lại chỉ mục lúc này."));
+      setErrorMsg(getErrorMessage(err, "Không thể dựng lại chỉ mục tìm kiếm. Vui lòng thử lại."));
       setConfirmOpen(false);
     } finally {
       setStarting(false);
@@ -160,8 +165,8 @@ export function AdminSearchReindexBlock() {
               <p className="text-[13px] text-muted-foreground tabular-nums">
                 {statusMeta.state === "RUNNING"
                   ? job.products_indexed > 0
-                    ? `Đang đồng bộ ${formatInt(job.products_indexed)} sản phẩm…`
-                    : "Đang chạy nền…"
+                    ? `Đang đồng bộ ${formatInt(job.products_indexed)} sản phẩm...`
+                    : "Đang chạy nền..."
                   : null}
                 {statusMeta.state === "COMPLETED"
                   ? `Đã đồng bộ ${formatInt(job.products_indexed)} sản phẩm${
@@ -169,7 +174,7 @@ export function AdminSearchReindexBlock() {
                     }`
                   : null}
                 {statusMeta.state === "FAILED"
-                  ? job.error_message || "Dựng lại chỉ mục thất bại. Vui lòng thử lại sau."
+                  ? job.error_message || "Không thể dựng lại chỉ mục tìm kiếm. Vui lòng thử lại."
                   : null}
               </p>
             ) : null}
@@ -201,7 +206,7 @@ export function AdminSearchReindexBlock() {
 
       <ConfirmActionDialog
         open={confirmOpen}
-        title="Dựng lại chỉ mục tìm kiếm?"
+        title="Xác nhận dựng lại chỉ mục tìm kiếm"
         description="Tiến trình chạy nền để đồng bộ lại dữ liệu tìm kiếm. Không thể khởi chạy thêm khi đang xử lý."
         confirmLabel="Dựng lại chỉ mục"
         confirmVariant="default"

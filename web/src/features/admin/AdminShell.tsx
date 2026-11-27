@@ -162,7 +162,7 @@ export function AdminShell({
                 </p>
                 <div className="mt-4">
                   <Button variant="outline" size="sm" asChild>
-                    <Link href="/admin">Về Tổng quan</Link>
+                    <Link href="/admin">Về tổng quan</Link>
                   </Button>
                 </div>
               </div>

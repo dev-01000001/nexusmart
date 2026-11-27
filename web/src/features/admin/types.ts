@@ -7,6 +7,7 @@ import type {
   UserRole,
   UserStatus,
 } from "@/lib/gateway-types";
+import { USER_ROLE_LABELS } from "../../lib/admin-rbac.ts";
 import { getErrorMessage } from "../../lib/api.ts";
 import { GATEWAY_ORDER_STATUS_LABELS } from "../../lib/format.ts";
 import { getAdminOrderStatusMeta as getCanonicalAdminOrderStatusMeta } from "./adminApiTypes.ts";
@@ -18,8 +19,8 @@ export const ADMIN_SHOP_STATUS_META: Record<
 > = {
   PENDING: { label: "Chờ duyệt", tone: "warning" },
   ACTIVE: { label: "Đang hoạt động", tone: "positive" },
-  REJECTED: { label: "Từ chối", tone: "negative" },
-  SUSPENDED: { label: "Tạm ngưng", tone: "negative" },
+  REJECTED: { label: "Đã từ chối", tone: "negative" },
+  SUSPENDED: { label: "Tạm khóa", tone: "negative" },
 };
 
 export const ADMIN_PRODUCT_STATUS_META: Record<
@@ -28,7 +29,7 @@ export const ADMIN_PRODUCT_STATUS_META: Record<
 > = {
   PENDING: { label: "Chờ duyệt", tone: "warning" },
   APPROVED: { label: "Đã duyệt", tone: "positive" },
-  REJECTED: { label: "Từ chối", tone: "negative" },
+  REJECTED: { label: "Đã từ chối", tone: "negative" },
   HIDDEN: { label: "Đang ẩn", tone: "neutral" },
   OUT_OF_STOCK: { label: "Hết hàng", tone: "negative" },
 };
@@ -37,20 +38,13 @@ export const ADMIN_USER_STATUS_META: Record<
   UserStatus | string,
   { label: string; tone: PillTone }
 > = {
-  ACTIVE: { label: "Hoạt động", tone: "positive" },
+  ACTIVE: { label: "Đang hoạt động", tone: "positive" },
   PENDING_VERIFICATION: { label: "Chờ xác thực", tone: "warning" },
   LOCKED: { label: "Đã khóa", tone: "negative" },
 };
 
 export const ADMIN_USER_ROLE_LABELS: Record<UserRole | string, string> = {
-  buyer: "Khách hàng",
-  seller: "Người bán",
-  moderator: "Kiểm duyệt viên",
-  cskh: "Chăm sóc khách hàng",
-  accountant: "Kế toán",
-  ops: "Vận hành",
-  admin: "Quản trị viên",
-  super_admin: "Siêu quản trị",
+  ...USER_ROLE_LABELS,
 };
 
 export const ADMIN_ORDER_STATUS_META: Record<string, { label: string; tone: PillTone }> = {
@@ -101,7 +95,7 @@ export const ADMIN_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
   site: "Website cửa hàng",
   domain: "Tên miền riêng",
   shop_bank_account: "Tài khoản ngân hàng cửa hàng",
-  shop_suspension_approval: "Phê duyệt khóa cửa hàng",
+  shop_suspension_approval: "Phê duyệt tạm khóa cửa hàng",
   user: "Người dùng & nhân sự",
   product: "Sản phẩm",
   category: "Danh mục",
@@ -115,18 +109,18 @@ export const ADMIN_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
   refund: "Hoàn tiền",
   reconciliation_item: "Đối soát giao dịch",
   reconciliation_run: "Phiên đối soát COD",
-  return_request: "Trả hàng / khiếu nại",
+  return_request: "Trả hàng/Hoàn tiền & khiếu nại",
   carrier: "Đơn vị vận chuyển",
   payment_method_config: "Phương thức thanh toán",
   category_fee_schedule: "Biểu phí ngành hàng",
   payment_fee_config: "Cấu hình phí thanh toán",
-  search_reindex: "Đồng bộ chỉ mục tìm kiếm",
+  search_reindex: "Dựng lại chỉ mục tìm kiếm",
   admin: "Trang quản trị",
 };
 
 const LEGACY_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
   payment_method: "Phương thức thanh toán",
-  shop_approval: "Phê duyệt khóa cửa hàng",
+  shop_approval: "Phê duyệt tạm khóa cửa hàng",
   staff: "Nhân sự nội bộ",
 };
 
@@ -145,11 +139,11 @@ export function getAdminReturnStatusMeta(status: string): { label: string; tone:
     .replace(/^RETURN_STATUS_/, "");
   switch (key) {
     case "PENDING":
-      return { label: "Chờ cửa hàng", tone: "warning" };
+      return { label: "Chờ cửa hàng phản hồi", tone: "warning" };
     case "AWAITING_SHIPMENT":
-      return { label: "Chờ gửi trả", tone: "warning" };
+      return { label: "Chờ gửi trả hàng", tone: "warning" };
     case "IN_TRANSIT":
-      return { label: "Đang hoàn về", tone: "neutral" };
+      return { label: "Đang vận chuyển hàng trả", tone: "neutral" };
     case "RECEIVED":
       return { label: "Cửa hàng đã nhận", tone: "neutral" };
     case "REFUNDING":
@@ -159,9 +153,9 @@ export function getAdminReturnStatusMeta(status: string): { label: string; tone:
     case "REJECTED":
       return { label: "Cửa hàng từ chối", tone: "negative" };
     case "ESCALATED":
-      return { label: "Cần phân xử", tone: "negative" };
+      return { label: "Đang khiếu nại", tone: "negative" };
     case "EVIDENCE_REQUESTED":
-      return { label: "Chờ bằng chứng", tone: "warning" };
+      return { label: "Cần bổ sung bằng chứng", tone: "warning" };
     case "CLOSED":
       return { label: "Đã đóng", tone: "neutral" };
     default:
@@ -217,23 +211,23 @@ export function getAdminRefundStatusMeta(
     if (wallet && !settledViaBank) {
       return { label: "Đã hoàn về ví ZaloPay", tone: "positive" };
     }
-    return { label: "Đã tất toán", tone: "positive" };
+    return { label: "Đã hoàn tiền", tone: "positive" };
   }
   if (key === "FAILED") {
-    return { label: "Thất bại", tone: "negative" };
+    return { label: "Hoàn tiền thất bại", tone: "negative" };
   }
   if (key === "PENDING_APPROVAL") {
-    return { label: "Chờ duyệt 2 người", tone: "warning" };
+    return { label: "Chờ phê duyệt 2 người", tone: "warning" };
   }
   if (key === "REJECTED") {
-    return { label: "Từ chối duyệt", tone: "negative" };
+    return { label: "Đã từ chối", tone: "negative" };
   }
   if (key === "MANUAL_REVIEW") {
-    return { label: "Cần xử lý tay", tone: "warning" };
+    return { label: "Cần xử lý thủ công", tone: "warning" };
   }
   if (key === "PENDING") {
     if (wallet) {
-      return { label: "ZaloPay đang hoàn tự động", tone: "warning" };
+      return { label: "Đang hoàn về ví ZaloPay", tone: "warning" };
     }
     return { label: "Chờ chuyển khoản", tone: "warning" };
   }
@@ -247,15 +241,17 @@ export const SHIPPING_REGION_LABELS: Record<string, string> = {
 };
 
 export function getAdminShopStatusMeta(status: string): { label: string; tone: PillTone } {
-  return ADMIN_SHOP_STATUS_META[status] ?? { label: status || "Chưa rõ", tone: "neutral" };
+  return ADMIN_SHOP_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" };
 }
 
 export function getAdminProductStatusMeta(status: string): { label: string; tone: PillTone } {
-  return ADMIN_PRODUCT_STATUS_META[status] ?? { label: status || "Chưa rõ", tone: "neutral" };
+  return (
+    ADMIN_PRODUCT_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" }
+  );
 }
 
 export function getAdminUserStatusMeta(status: string): { label: string; tone: PillTone } {
-  return ADMIN_USER_STATUS_META[status] ?? { label: status || "Chưa rõ", tone: "neutral" };
+  return ADMIN_USER_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" };
 }
 
 export function getAdminOrderStatusMeta(status: string): { label: string; tone: PillTone } {
@@ -436,8 +432,8 @@ export const USER_ACTIVITY_EVENT_LABELS: Record<string, string> = {
   logout: "Đăng xuất",
   password_changed: "Đổi mật khẩu",
   password_reset_requested: "Yêu cầu đặt lại mật khẩu",
-  password_reset_sent: "Đã gửi thư đặt lại mật khẩu",
-  password_reset_failed: "Gửi thư đặt lại mật khẩu thất bại",
+  password_reset_sent: "Đã gửi email đặt lại mật khẩu",
+  password_reset_failed: "Gửi email đặt lại mật khẩu thất bại",
   password_reset_completed: "Hoàn tất đặt lại mật khẩu",
   profile_updated: "Cập nhật hồ sơ",
   phone_otp_requested: "Yêu cầu mã OTP xác minh số điện thoại",
@@ -447,7 +443,7 @@ export const USER_ACTIVITY_EVENT_LABELS: Record<string, string> = {
   status_changed: "Thay đổi trạng thái tài khoản",
   role_changed: "Thay đổi vai trò",
   staff_created: "Tạo tài khoản nhân viên",
-  shop_suspended: "Tạm ngưng cửa hàng",
+  shop_suspended: "Tạm khóa cửa hàng",
   shop_unsuspended: "Mở khóa cửa hàng",
 };
 
@@ -479,7 +475,7 @@ export function formatApprovalActorDisplay(
   const resolved = userById?.[cleanId] ?? null;
   const resolvedRole = (roleHint ?? resolved?.role ?? "").trim().toLowerCase();
   const roleLabel = resolvedRole
-    ? (ADMIN_USER_ROLE_LABELS[resolvedRole] ?? roleHint ?? resolved?.role ?? "")
+    ? ((USER_ROLE_LABELS as Record<string, string>)[resolvedRole] ?? "Khác")
     : "";
 
   const displayName = (resolved?.full_name ?? "").trim() || (resolved?.email ?? "").trim();

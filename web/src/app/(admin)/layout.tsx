@@ -24,7 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               Trang quản trị NexusMart
             </h1>
             <ErrorState
-              title="Chưa thể xác minh phiên quản trị"
+              title="Không thể xác minh phiên quản trị"
               description={SAFE_MESSAGES[err.kind]}
               retryHref="/admin"
             />

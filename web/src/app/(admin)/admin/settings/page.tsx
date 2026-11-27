@@ -27,7 +27,7 @@ export default async function AdminConfigPage() {
         <div className="space-y-5">
           <PageHeader title="Cài đặt nền tảng" />
           <ErrorState
-            title="Chưa thể xác minh phiên quản trị"
+            title="Không thể xác minh phiên quản trị"
             description={SAFE_MESSAGES[err.kind]}
             retryHref="/admin/settings"
           />

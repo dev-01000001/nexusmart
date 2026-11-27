@@ -244,7 +244,9 @@ function ModerationContent({
         return nextItems;
       } catch (err) {
         if (controller.signal.aborted || seq !== fetchSeqRef.current) return null;
-        setListError(getErrorMessage(err, "Không thể tải danh sách sản phẩm kiểm duyệt lúc này."));
+        setListError(
+          getErrorMessage(err, "Không thể tải danh sách sản phẩm kiểm duyệt. Vui lòng thử lại.")
+        );
         return null;
       } finally {
         if (seq === fetchSeqRef.current) {
@@ -472,7 +474,9 @@ function ModerationContent({
       router.refresh();
     } catch (err) {
       setConfirmDecision(null);
-      showToast(getErrorMessage(err, "Không thể cập nhật kiểm duyệt sản phẩm lúc này."));
+      showToast(
+        getErrorMessage(err, "Không thể cập nhật kết quả kiểm duyệt sản phẩm. Vui lòng thử lại.")
+      );
     } finally {
       setBusyProductId(null);
       setBusyDecision(null);
@@ -510,7 +514,7 @@ function ModerationContent({
             <AdminDetailField label="Khoảng giá bán" mono>
               {item.min_price_vnd === item.max_price_vnd
                 ? formatVnd(item.min_price_vnd)
-                : `${formatVnd(item.min_price_vnd)} đến ${formatVnd(item.max_price_vnd)}`}
+                : `${formatVnd(item.min_price_vnd)} – ${formatVnd(item.max_price_vnd)}`}
             </AdminDetailField>
             <AdminDetailField label="Biến thể & tồn khả dụng" mono>
               {formatInt(item.skus.length)} SKU, tồn {formatInt(totalStock)} sản phẩm
@@ -519,7 +523,7 @@ function ModerationContent({
               {item.shop_id}
             </AdminDetailField>
             <AdminDetailField label="Ngày tạo" mono>
-              {item.created_at ? formatDateTimeVi(item.created_at) : "Mới cập nhật"}
+              {item.created_at ? formatDateTimeVi(item.created_at) : "Chưa có"}
             </AdminDetailField>
           </AdminDetailGrid>
         </div>
@@ -631,7 +635,7 @@ function ModerationContent({
   const statusTabs = [
     { key: "all", label: "Tất cả", count: tabCounts.all },
     { key: "PENDING", label: "Chờ duyệt", count: tabCounts.PENDING },
-    { key: "APPROVED", label: "Đã duyệt bán", count: tabCounts.APPROVED },
+    { key: "APPROVED", label: "Đã duyệt", count: tabCounts.APPROVED },
     { key: "REJECTED", label: "Đã từ chối", count: tabCounts.REJECTED },
     { key: "OUT_OF_STOCK", label: "Hết hàng", count: tabCounts.OUT_OF_STOCK },
     { key: "HIDDEN", label: "Đang ẩn", count: tabCounts.HIDDEN },
@@ -787,7 +791,7 @@ function ModerationContent({
                                   : "text-foreground"
                               }
                             >
-                              {formatInt(totalStock)} còn
+                              Tồn {formatInt(totalStock)} sản phẩm
                             </span>
                             <span className="text-muted-foreground">
                               {" · "}
@@ -840,7 +844,7 @@ function ModerationContent({
                           <span className="tabular-nums">{formatVnd(item.min_price_vnd)}</span>
                           <span>·</span>
                           <span className="tabular-nums">
-                            {formatInt(item.skus.length)} SKU, tồn {formatInt(totalStock)}
+                            {formatInt(item.skus.length)} SKU · tồn {formatInt(totalStock)} sản phẩm
                           </span>
                           {flagged.length > 0 && (
                             <span className="font-medium text-badge-warning-ink">

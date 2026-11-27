@@ -222,7 +222,12 @@ function ReturnsWorkspace({
       setSelectedId((prev) => (prev && list.some((r) => r.id === prev) ? prev : null));
     } catch (err) {
       if (controller.signal.aborted) return;
-      setLoadError(getErrorMessage(err, "Không thể tải danh sách yêu cầu trả hàng lúc này."));
+      setLoadError(
+        getErrorMessage(
+          err,
+          "Không thể tải danh sách khiếu nại và trả hàng/hoàn tiền. Vui lòng thử lại."
+        )
+      );
     } finally {
       if (!controller.signal.aborted) {
         setLoading(false);
@@ -395,7 +400,7 @@ function ReturnsWorkspace({
       );
       router.refresh();
     } catch (err) {
-      const msg = getErrorMessage(err, "Không thể gửi quyết định phân xử lúc này.");
+      const msg = getErrorMessage(err, "Không thể gửi quyết định phân xử. Vui lòng thử lại.");
       setFormError(msg);
       showToast(msg);
     } finally {
@@ -498,9 +503,9 @@ function ReturnsWorkspace({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-medium text-brand hover:underline"
-                    title="Mở nhãn vận đơn ở tab mới — dùng Ctrl+P để in"
+                    title="Mở nhãn vận đơn ở thẻ mới để in"
                   >
-                    In nhãn vận đơn (Ctrl+P)
+                    In nhãn vận đơn
                   </a>
                 </>
               )}
@@ -557,15 +562,15 @@ function ReturnsWorkspace({
             <Info className="size-4 text-brand" aria-hidden="true" />
             <AlertDescription className="space-y-1.5">
               <p>
-                Các lệnh hoàn tiền giá trị lớn tự động chuyển sang quy trình duyệt 2 người trước khi
-                tất toán.
+                Các lệnh hoàn tiền giá trị lớn tự động chuyển sang quy trình phê duyệt 2 người trước
+                khi tất toán.
               </p>
               {canOpenRefunds && (
                 <Link
                   href="/admin/reconciliation?tab=refunds"
                   className="inline-block font-medium text-brand hover:underline"
                 >
-                  Theo dõi &amp; duyệt lệnh hoàn tiền tại Đối soát →
+                  Theo dõi &amp; duyệt lệnh hoàn tiền tại Đối soát &amp; sổ cái →
                 </Link>
               )}
             </AlertDescription>
@@ -662,7 +667,8 @@ function ReturnsWorkspace({
                     </SelectContent>
                   </Select>
                   <FieldDescription>
-                    Lệnh hoàn tiền vượt ngưỡng tự động chuyển duyệt 2 người tại màn hình Đối soát.
+                    Lệnh hoàn tiền vượt ngưỡng tự động chuyển phê duyệt 2 người tại mục Đối soát
+                    &amp; sổ cái.
                   </FieldDescription>
                 </Field>
               )}
@@ -705,7 +711,7 @@ function ReturnsWorkspace({
 
         {resolvable && !canResolve && (
           <p className="text-xs text-muted-foreground">
-            Tài khoản của bạn chỉ có quyền xem hồ sơ khiếu nại.
+            Tài khoản hiện tại chỉ có quyền xem hồ sơ khiếu nại.
           </p>
         )}
       </div>
@@ -715,9 +721,9 @@ function ReturnsWorkspace({
   const tabs = [
     { key: "", label: "Tất cả", count: statusTab === "" ? total : undefined },
     { key: "ESCALATED", label: "Cần phân xử", count: escalatedCount },
-    { key: "EVIDENCE_REQUESTED", label: "Chờ bằng chứng", count: evidenceCount },
-    { key: "PENDING", label: "Chờ cửa hàng" },
-    { key: "AWAITING_SHIPMENT", label: "Chờ gửi trả" },
+    { key: "EVIDENCE_REQUESTED", label: "Cần bổ sung bằng chứng", count: evidenceCount },
+    { key: "PENDING", label: "Chờ cửa hàng phản hồi" },
+    { key: "AWAITING_SHIPMENT", label: "Chờ gửi trả hàng" },
     { key: "RECEIVED", label: "Cửa hàng đã nhận" },
     { key: "REFUNDING", label: "Đang hoàn tiền" },
     { key: "REFUNDED", label: "Đã hoàn tiền" },

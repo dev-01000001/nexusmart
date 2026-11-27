@@ -11,12 +11,12 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ApiError, api, getErrorMessage } from "@/lib/api";
-import { GATEWAY_PAYMENT_METHOD_LABELS, formatDateTimeVi, formatVnd } from "@/lib/format";
+import { formatDateTimeVi, formatVnd } from "@/lib/format";
 import type {
-  GatewayPaymentMethod,
   GatewayPaymentMethodConfig,
   GatewayPaymentMethodsResponse,
 } from "@/lib/gateway-types";
+import { getAdminPaymentMethodLabelVi } from "./adminApiTypes";
 import { useAdminContext } from "./AdminShell";
 import { useAdminCapability } from "./AdminUserContext";
 import { TableLoadingSkeleton } from "./config/adminUiHelpers";
@@ -30,8 +30,7 @@ interface MethodDraft {
 }
 
 function getMethodTitle(method: string): string {
-  const key = method.trim().toUpperCase() as GatewayPaymentMethod;
-  return GATEWAY_PAYMENT_METHOD_LABELS[key] ?? method;
+  return getAdminPaymentMethodLabelVi(method);
 }
 
 function buildDraftFromConfig(cfg: GatewayPaymentMethodConfig): MethodDraft {
@@ -88,7 +87,9 @@ export function AdminPaymentMethodsPanel() {
       setDrafts(buildDraftMap(list));
       setMethodErrors({});
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, "Không thể tải cấu hình phương thức thanh toán lúc này."));
+      setErrorMsg(
+        getErrorMessage(err, "Không thể tải cấu hình phương thức thanh toán. Vui lòng thử lại.")
+      );
     } finally {
       setLoading(false);
     }
@@ -153,7 +154,7 @@ export function AdminPaymentMethodsPanel() {
     if (!Number.isFinite(expiryMinutes) || expiryMinutes < 0 || expiryMinutes > 1440) {
       setMethodErrors((prev) => ({
         ...prev,
-        [cfg.method]: "Thời hạn giữ đơn phải từ 0 đến 1440 phút.",
+        [cfg.method]: "Thời hạn giữ đơn phải từ 0 đến 1.440 phút.",
       }));
       return false;
     }
@@ -218,7 +219,10 @@ export function AdminPaymentMethodsPanel() {
       } else {
         setMethodErrors((prev) => ({
           ...prev,
-          [cfg.method]: getErrorMessage(err, "Không thể lưu cấu hình phương thức thanh toán."),
+          [cfg.method]: getErrorMessage(
+            err,
+            "Không thể lưu cấu hình phương thức thanh toán. Vui lòng thử lại."
+          ),
         }));
       }
       return false;
@@ -297,7 +301,9 @@ export function AdminPaymentMethodsPanel() {
       {!canWrite ? (
         <Alert>
           <Info className="size-4" aria-hidden="true" />
-          <AlertDescription>Chỉ có quyền xem cấu hình phương thức thanh toán.</AlertDescription>
+          <AlertDescription>
+            Tài khoản hiện tại chỉ có quyền xem cấu hình phương thức thanh toán.
+          </AlertDescription>
         </Alert>
       ) : null}
 
@@ -352,9 +358,9 @@ export function AdminPaymentMethodsPanel() {
                   ) : null}
 
                   <p className="text-xs leading-[18px] text-muted-foreground tabular-nums">
-                    Phiên bản v{cfg.version}
+                    Phiên bản {cfg.version}
                     {cfg.updated_at ? ` · Cập nhật ${formatDateTimeVi(cfg.updated_at)}` : ""}
-                    {cfg.credential_preview ? ` · Chứng thực: ${cfg.credential_preview}` : ""}
+                    {cfg.credential_preview ? ` · Khóa: ${cfg.credential_preview}` : ""}
                   </p>
                 </div>
 
@@ -371,7 +377,7 @@ export function AdminPaymentMethodsPanel() {
                         <div className="min-w-0">
                           <div className="text-sm font-medium text-foreground">Trạng thái</div>
                           <div className="text-xs text-muted-foreground">
-                            {draft.enabled ? "Cho phép đặt đơn" : "Tạm tắt"}
+                            {draft.enabled ? "Cho phép đặt hàng" : "Tạm tắt"}
                           </div>
                         </div>
                         <Switch
@@ -388,7 +394,7 @@ export function AdminPaymentMethodsPanel() {
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                           <Field className="gap-1.5">
                             <FieldLabel htmlFor={`pm-min-${cfg.method}`}>
-                              Đơn tối thiểu (VND)
+                              Đơn tối thiểu (₫)
                             </FieldLabel>
                             <Input
                               id={`pm-min-${cfg.method}`}
@@ -411,7 +417,7 @@ export function AdminPaymentMethodsPanel() {
 
                           <Field className="gap-1.5">
                             <FieldLabel htmlFor={`pm-max-${cfg.method}`}>
-                              Đơn tối đa (VND, 0 = không giới hạn)
+                              Đơn tối đa (₫, 0 = không giới hạn)
                             </FieldLabel>
                             <Input
                               id={`pm-max-${cfg.method}`}
@@ -474,7 +480,7 @@ export function AdminPaymentMethodsPanel() {
                     {canWrite ? (
                       <CardFooter className="justify-end border-t border-border pt-3.5">
                         <Button type="submit" size="sm" disabled={isSaving || savingAll}>
-                          {isSaving ? "Đang lưu..." : `Lưu cấu hình ${cfg.method}`}
+                          {isSaving ? "Đang lưu..." : `Lưu cấu hình ${getMethodTitle(cfg.method)}`}
                         </Button>
                       </CardFooter>
                     ) : null}

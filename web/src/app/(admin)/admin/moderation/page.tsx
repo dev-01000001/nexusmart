@@ -39,7 +39,7 @@ export default async function AdminModerationPage() {
           .catch(() => ({
             items: [] as GwAdminProductExtended[],
             total: 0,
-            error: "Không thể tải danh sách sản phẩm kiểm duyệt lúc này.",
+            error: "Không thể tải danh sách sản phẩm kiểm duyệt. Vui lòng thử lại.",
           }))
       : Promise.resolve({
           items: [] as GwAdminProductExtended[],

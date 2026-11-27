@@ -94,7 +94,7 @@ export function validateReturnResolveInput(
     return {
       ok: false,
       code: "INVALID_DECISION",
-      message: "Quyết định phân xử yêu cầu trả hàng không hợp lệ.",
+      message: "Quyết định phân xử yêu cầu trả hàng/hoàn tiền không hợp lệ.",
     };
   }
   const decision = rawDecision as ReturnAdminDecision;

@@ -36,7 +36,7 @@ export default async function AdminFlashSalePage() {
           .then((d) => ({ items: d.items ?? [], error: null as string | null }))
           .catch(() => ({
             items: [] as GwAdminFlashSaleExtended[],
-            error: "Không thể tải danh sách khung giờ Flash Sale lúc này.",
+            error: "Không thể tải danh sách khung giờ Flash Sale. Vui lòng thử lại.",
           }))
       : Promise.resolve({ items: [] as GwAdminFlashSaleExtended[], error: null as string | null }),
     canReadFlashSales

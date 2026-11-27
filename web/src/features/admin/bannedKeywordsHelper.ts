@@ -49,7 +49,7 @@ export function validateRescanBannedKeywordsInput(
     return {
       ok: false,
       code: "INVALID_ARGUMENT",
-      message: "Chế độ chạy thử quét lại phải là giá trị đúng/sai hợp lệ.",
+      message: "Chế độ chạy thử không hợp lệ.",
     };
   }
 

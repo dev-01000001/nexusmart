@@ -24,7 +24,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { api, getErrorMessage } from "@/lib/api";
-import { formatBpsPercent, formatDateTimeVi, formatInt, formatVnIsoDate } from "@/lib/format";
+import {
+  GATEWAY_PAYMENT_METHOD_LABELS,
+  formatBpsPercent,
+  formatDateTimeVi,
+  formatInt,
+  formatVnIsoDate,
+} from "@/lib/format";
 import type {
   GatewayCategory,
   GatewayCategoryFeeSchedule,
@@ -33,6 +39,7 @@ import type {
   GatewayPaymentMethod,
   PaginatedResponse,
 } from "@/lib/gateway-types";
+import { getAdminPaymentMethodLabelVi } from "./adminApiTypes";
 import { EMPTY_DASH, localVnInputToIso } from "./adminMeta";
 import { useAdminContext } from "./AdminShell";
 import { useAdminCapability } from "./AdminUserContext";
@@ -130,7 +137,7 @@ export function AdminFeesPanel() {
       setPaymentFees(mergedList);
     } catch (err) {
       setErrorMsg(
-        getErrorMessage(err, "Không thể tải biểu phí nền tảng và phí thanh toán lúc này.")
+        getErrorMessage(err, "Không thể tải biểu phí nền tảng và phí thanh toán. Vui lòng thử lại.")
       );
     } finally {
       setLoading(false);
@@ -157,7 +164,7 @@ export function AdminFeesPanel() {
       return;
     }
     if (!Number.isFinite(bps) || bps < 0 || bps > 5000) {
-      setCatFormError("Phí hoa hồng hợp lệ từ 0 đến 5000 bps (0% – 50%).");
+      setCatFormError("Phí hoa hồng phải từ 0 đến 5.000 bps (0% – 50%).");
       return;
     }
     const effIso = localVnInputToIso(catEffectiveFrom);
@@ -185,7 +192,9 @@ export function AdminFeesPanel() {
         `Đã lên lịch phí hoa hồng ${formatBpsPercent(bps)} cho danh mục ${categoryNameById.get(catId) ?? catId}.`
       );
     } catch (err) {
-      setCatFormError(getErrorMessage(err, "Không thể lưu lịch phí danh mục."));
+      setCatFormError(
+        getErrorMessage(err, "Không thể lưu lịch biểu phí danh mục. Vui lòng thử lại.")
+      );
     } finally {
       setCatSaving(false);
     }
@@ -195,7 +204,7 @@ export function AdminFeesPanel() {
     e.preventDefault();
     const bps = Math.trunc(Number(payBpsStr));
     if (!Number.isFinite(bps) || bps < 0 || bps > 2000) {
-      setPayFormError("Phí phương thức thanh toán hợp lệ từ 0 đến 2000 bps (0% – 20%).");
+      setPayFormError("Phí thanh toán phải từ 0 đến 2.000 bps (0% – 20%).");
       return;
     }
     const effIso = localVnInputToIso(payEffectiveFrom);
@@ -217,9 +226,11 @@ export function AdminFeesPanel() {
       });
       setPayNote("");
       await loadFees();
-      showToast(`Đã lên lịch phí thanh toán ${payMethod}: ${formatBpsPercent(bps)}.`);
+      showToast(
+        `Đã lên lịch phí thanh toán ${getAdminPaymentMethodLabelVi(payMethod)}: ${formatBpsPercent(bps)}.`
+      );
     } catch (err) {
-      setPayFormError(getErrorMessage(err, "Không thể lưu lịch phí thanh toán."));
+      setPayFormError(getErrorMessage(err, "Không thể lưu lịch phí thanh toán. Vui lòng thử lại."));
     } finally {
       setPaySaving(false);
     }
@@ -322,7 +333,9 @@ export function AdminFeesPanel() {
                         </Field>
 
                         <Field className="gap-1.5">
-                          <FieldLabel htmlFor="fee-cat-eff">Bắt đầu hiệu lực (giờ VN)</FieldLabel>
+                          <FieldLabel htmlFor="fee-cat-eff">
+                            Bắt đầu hiệu lực (giờ Việt Nam)
+                          </FieldLabel>
                           <Input
                             id="fee-cat-eff"
                             type="datetime-local"
@@ -340,7 +353,7 @@ export function AdminFeesPanel() {
                             type="text"
                             value={catNote}
                             onChange={(e) => setCatNote(e.target.value)}
-                            placeholder="VD: Điều chỉnh biểu phí ngành hàng Quý 4..."
+                            placeholder="Ví dụ: Điều chỉnh biểu phí ngành hàng quý 4..."
                             className="bg-card"
                           />
                         </Field>
@@ -407,7 +420,7 @@ export function AdminFeesPanel() {
                           </TableCell>
                           <TableCell>
                             <StatusBadge tone={upcoming ? "attention" : "success"}>
-                              {upcoming ? "Chờ hiệu lực" : "Đang / đã hiệu lực"}
+                              {upcoming ? "Chờ hiệu lực" : "Đang áp dụng"}
                             </StatusBadge>
                           </TableCell>
                           <TableCell className="max-w-[260px] whitespace-normal text-muted-foreground">
@@ -433,7 +446,7 @@ export function AdminFeesPanel() {
                       }
                       badge={
                         <StatusBadge tone={upcoming ? "attention" : "success"}>
-                          {upcoming ? "Chờ hiệu lực" : "Hiệu lực"}
+                          {upcoming ? "Chờ hiệu lực" : "Đang áp dụng"}
                         </StatusBadge>
                       }
                       meta={
@@ -475,7 +488,7 @@ export function AdminFeesPanel() {
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-foreground">Lên lịch phí thanh toán</h3>
                 <p className="text-[13px] text-muted-foreground">
-                  Mức phí hợp lệ từ 0 đến 2000 bps (0% – 20%).
+                  Mức phí hợp lệ từ 0 đến 2.000 bps (0% – 20%).
                 </p>
               </div>
               <Card>
@@ -493,9 +506,15 @@ export function AdminFeesPanel() {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="VIETQR">Chuyển khoản VietQR</SelectItem>
-                              <SelectItem value="ZALOPAY">Ví điện tử ZaloPay</SelectItem>
-                              <SelectItem value="COD">Thu hộ khi nhận hàng (COD)</SelectItem>
+                              <SelectItem value="VIETQR">
+                                {GATEWAY_PAYMENT_METHOD_LABELS.VIETQR}
+                              </SelectItem>
+                              <SelectItem value="ZALOPAY">
+                                {GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY}
+                              </SelectItem>
+                              <SelectItem value="COD">
+                                {GATEWAY_PAYMENT_METHOD_LABELS.COD}
+                              </SelectItem>
                             </SelectContent>
                           </Select>
                         </Field>
@@ -518,7 +537,9 @@ export function AdminFeesPanel() {
                         </Field>
 
                         <Field className="gap-1.5">
-                          <FieldLabel htmlFor="fee-pay-eff">Bắt đầu hiệu lực (giờ VN)</FieldLabel>
+                          <FieldLabel htmlFor="fee-pay-eff">
+                            Bắt đầu hiệu lực (giờ Việt Nam)
+                          </FieldLabel>
                           <Input
                             id="fee-pay-eff"
                             type="datetime-local"
@@ -538,7 +559,7 @@ export function AdminFeesPanel() {
                             type="text"
                             value={payNote}
                             onChange={(e) => setPayNote(e.target.value)}
-                            placeholder="VD: Biểu phí xử lý giao dịch ngân hàng..."
+                            placeholder="Ví dụ: Biểu phí xử lý giao dịch ngân hàng..."
                             className="bg-card"
                           />
                         </Field>
@@ -583,12 +604,14 @@ export function AdminFeesPanel() {
                         ? "Đang áp dụng"
                         : upcoming
                           ? "Chờ hiệu lực"
-                          : "Lịch sử";
+                          : "Hết hiệu lực";
                       const statusTone = isActive ? "success" : upcoming ? "attention" : "neutral";
                       return (
                         <TableRow key={cfg.id}>
                           <TableCell className="whitespace-normal">
-                            <div className="font-medium text-foreground">{cfg.payment_method}</div>
+                            <div className="font-medium text-foreground">
+                              {getAdminPaymentMethodLabelVi(cfg.payment_method)}
+                            </div>
                             {cfg.created_at ? (
                               <div className="text-xs text-muted-foreground tabular-nums">
                                 Tạo lúc {formatDateTimeVi(cfg.created_at)}
@@ -627,12 +650,12 @@ export function AdminFeesPanel() {
                     ? "Đang áp dụng"
                     : upcoming
                       ? "Chờ hiệu lực"
-                      : "Lịch sử";
+                      : "Hết hiệu lực";
                   const statusTone = isActive ? "success" : upcoming ? "attention" : "neutral";
                   return (
                     <IndexRowCard
                       key={cfg.id}
-                      title={cfg.payment_method}
+                      title={getAdminPaymentMethodLabelVi(cfg.payment_method)}
                       badge={<StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>}
                       meta={
                         <>

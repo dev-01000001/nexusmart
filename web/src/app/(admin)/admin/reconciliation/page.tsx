@@ -58,7 +58,7 @@ export default async function AdminReconciliationPage({ searchParams }: PageProp
             .then((data) => ({ data, error: null as string | null }))
             .catch(() => ({
               data: null as GwLedgerSummary | null,
-              error: "Không thể tải số liệu sổ cái đối soát lúc này.",
+              error: "Không thể tải số liệu sổ cái đối soát. Vui lòng thử lại.",
             }))
         : Promise.resolve({ data: null as GwLedgerSummary | null, error: null as string | null }),
       canReadLedger

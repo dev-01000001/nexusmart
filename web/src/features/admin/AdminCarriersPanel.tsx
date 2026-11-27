@@ -99,7 +99,9 @@ export function AdminCarriersPanel() {
       }
       setDrafts(nextDrafts);
     } catch (err) {
-      setErrorMsg(getErrorMessage(err, "Không thể tải danh sách đơn vị vận chuyển lúc này."));
+      setErrorMsg(
+        getErrorMessage(err, "Không thể tải danh sách đơn vị vận chuyển. Vui lòng thử lại.")
+      );
     } finally {
       setLoading(false);
     }
@@ -190,7 +192,7 @@ export function AdminCarriersPanel() {
     } catch (err) {
       setRowErrors((prev) => ({
         ...prev,
-        [code]: getErrorMessage(err, "Không thể lưu cấu hình đơn vị vận chuyển lúc này."),
+        [code]: getErrorMessage(err, "Không thể lưu cấu hình đơn vị vận chuyển. Vui lòng thử lại."),
       }));
     } finally {
       setSavingCode(null);
@@ -211,10 +213,15 @@ export function AdminCarriersPanel() {
       setTestResults((prev) => ({ ...prev, [code]: res }));
       const displayName = formatCarrierLabel(code, carrier.name);
       showToast(
-        res.ok ? `Kết nối ${displayName} thành công.` : `Kiểm tra ${displayName} chưa thành công.`
+        res.ok
+          ? `Đã kết nối thành công với ${displayName}.`
+          : `Không thể kết nối tới ${displayName}. Vui lòng kiểm tra khóa API và thử lại.`
       );
     } catch (err) {
-      const msg = getErrorMessage(err, "Không thể kiểm tra kết nối đơn vị vận chuyển lúc này.");
+      const msg = getErrorMessage(
+        err,
+        "Không thể kiểm tra kết nối đơn vị vận chuyển. Vui lòng thử lại."
+      );
       setTestResults((prev) => ({ ...prev, [code]: { ok: false, message: msg } }));
     } finally {
       setTestingCode(null);
@@ -285,7 +292,7 @@ export function AdminCarriersPanel() {
                   {carrier.token_configured ? "Đã cấu hình" : "Chưa cấu hình"}
                 </p>
                 <p className="text-xs leading-[18px] text-muted-foreground tabular-nums">
-                  Nội tỉnh dự phòng: {formatVnd(draft.fallback_rates[0]?.base_fee_vnd ?? 0)}
+                  Phí nội tỉnh dự phòng: {formatVnd(draft.fallback_rates[0]?.base_fee_vnd ?? 0)}
                   {carrier.updated_at ? ` · ${formatDateTimeVi(carrier.updated_at)}` : ""}
                 </p>
               </div>
@@ -307,7 +314,7 @@ export function AdminCarriersPanel() {
 
                     <Field className="gap-1.5">
                       <FieldLabel htmlFor={`carrier-token-${code}`}>
-                        API token đối tác (chỉ ghi mới)
+                        Khóa API đối tác (chỉ nhập khi thay đổi)
                       </FieldLabel>
                       <Input
                         id={`carrier-token-${code}`}
@@ -320,7 +327,7 @@ export function AdminCarriersPanel() {
                         placeholder={
                           carrier.token_configured
                             ? "Đã cấu hình — để trống để giữ nguyên"
-                            : "Nhập API token đối tác..."
+                            : "Nhập khóa API đối tác..."
                         }
                         disabled={!canWrite || isSaving}
                         className="bg-card"
@@ -333,8 +340,8 @@ export function AdminCarriersPanel() {
                         <TableHeader>
                           <TableRow>
                             <TableHead>Tuyến vận chuyển</TableHead>
-                            <TableHead className="text-right">Cước cơ bản (₫)</TableHead>
-                            <TableHead className="text-right">Mốc KL (g)</TableHead>
+                            <TableHead className="text-right">Phí cơ bản (₫)</TableHead>
+                            <TableHead className="text-right">Mốc khối lượng (g)</TableHead>
                             <TableHead className="text-right">Phụ phí / 500g (₫)</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -361,7 +368,7 @@ export function AdminCarriersPanel() {
                                         e.target.value
                                       )
                                     }
-                                    aria-label={`Cước cơ bản ${regionLabel} của ${displayName}`}
+                                    aria-label={`Phí cơ bản ${regionLabel} của ${displayName}`}
                                     disabled={!canWrite || isSaving}
                                     className="ml-auto h-8 w-28 bg-card text-right tabular-nums"
                                   />
@@ -430,7 +437,7 @@ export function AdminCarriersPanel() {
                             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                               <Field className="gap-1">
                                 <FieldLabel htmlFor={baseId} className="text-xs">
-                                  Cước cơ bản (₫)
+                                  Phí cơ bản (₫)
                                 </FieldLabel>
                                 <Input
                                   id={baseId}
@@ -447,7 +454,7 @@ export function AdminCarriersPanel() {
                               </Field>
                               <Field className="gap-1">
                                 <FieldLabel htmlFor={weightId} className="text-xs">
-                                  Mốc KL (g)
+                                  Mốc khối lượng (g)
                                 </FieldLabel>
                                 <Input
                                   id={weightId}

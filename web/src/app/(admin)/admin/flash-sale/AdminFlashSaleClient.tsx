@@ -116,7 +116,7 @@ function getItemStatusMeta(status: string): { label: string; tone: StatusTone } 
   const upper = status.toUpperCase();
   switch (upper) {
     case "APPROVED":
-      return { label: "Đã duyệt suất", tone: flashItemStatusTone(upper) };
+      return { label: "Đã duyệt", tone: flashItemStatusTone(upper) };
     case "REJECTED":
       return { label: "Đã từ chối", tone: flashItemStatusTone(upper) };
     case "PENDING":
@@ -128,9 +128,9 @@ function getItemStatusMeta(status: string): { label: string; tone: StatusTone } 
 
 function getVoucherStatusBadge(v: GatewayVoucher): { label: string; tone: StatusTone } {
   const st = (v.status ?? "").toUpperCase();
-  if (st === "DELETED") return { label: "Đã gỡ", tone: "critical" };
+  if (st === "DELETED") return { label: "Đã xóa", tone: "critical" };
   if (st === "PAUSED" || !v.is_active) return { label: "Tạm dừng", tone: "neutral" };
-  return { label: "Đang hiệu lực", tone: "success" };
+  return { label: "Đang hoạt động", tone: "success" };
 }
 
 type SheetState =
@@ -260,7 +260,7 @@ function FlashSaleWorkspace({
           setItemsError(
             getErrorMessage(
               itemsSettled.reason,
-              "Không thể tải danh sách suất đăng ký Flash Sale lúc này."
+              "Không thể tải danh sách suất đăng ký Flash Sale. Vui lòng thử lại."
             )
           );
         }
@@ -272,7 +272,10 @@ function FlashSaleWorkspace({
           );
         } else {
           showToast(
-            getErrorMessage(salesSettled.reason, "Không thể tải danh sách khung giờ Flash Sale.")
+            getErrorMessage(
+              salesSettled.reason,
+              "Không thể tải danh sách khung giờ Flash Sale. Vui lòng thử lại."
+            )
           );
           if (itemsLoaded && itemsLoaded.items.length > 0) {
             setFlashSales((prev) => mergeFlashSaleItems(prev, itemsLoaded.items));
@@ -294,7 +297,9 @@ function FlashSaleWorkspace({
       );
       setVouchers(res.vouchers ?? []);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể tải danh sách mã giảm giá của nền tảng."));
+      showToast(
+        getErrorMessage(err, "Không thể tải danh sách mã giảm giá của nền tảng. Vui lòng thử lại.")
+      );
     } finally {
       setVouchersLoading(false);
     }
@@ -447,7 +452,7 @@ function FlashSaleWorkspace({
       setActiveTab("windows");
       showToast(`Đã mở khung giờ "${created.name}".`);
     } catch (err) {
-      const msg = getErrorMessage(err, "Không thể tạo khung giờ Flash Sale lúc này.");
+      const msg = getErrorMessage(err, "Không thể tạo khung giờ Flash Sale. Vui lòng thử lại.");
       setSubmitError(msg);
       showToast(msg);
     } finally {
@@ -493,7 +498,7 @@ function FlashSaleWorkspace({
       setConfirmEndWindow(null);
       router.refresh();
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể kết thúc sớm khung giờ lúc này."));
+      showToast(getErrorMessage(err, "Không thể kết thúc sớm khung giờ. Vui lòng thử lại."));
     } finally {
       setEndingWindow(false);
     }
@@ -526,7 +531,9 @@ function FlashSaleWorkspace({
           : `Đã từ chối suất của ${shopLabel(item.shop_id)}.`
       );
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể cập nhật trạng thái suất Flash Sale."));
+      showToast(
+        getErrorMessage(err, "Không thể cập nhật trạng thái suất Flash Sale. Vui lòng thử lại.")
+      );
     } finally {
       setBusyItemId(null);
       setBusyAction(null);
@@ -625,7 +632,7 @@ function FlashSaleWorkspace({
                             }
                             if (submitError) setSubmitError(null);
                           }}
-                          placeholder="VD: Flash Sale trưa 12h đến 14h"
+                          placeholder="Ví dụ: Flash Sale trưa 12:00 – 14:00"
                           className="bg-card"
                         />
                         <FieldError>{fieldErrors.name}</FieldError>
@@ -792,7 +799,7 @@ function FlashSaleWorkspace({
                       <span className="text-right">
                         {selectedCategoryIds.length > 0
                           ? `${formatInt(selectedCategoryIds.length)} danh mục`
-                          : "Mọi danh mục"}
+                          : "Tất cả danh mục"}
                       </span>
                     </div>
                   </div>
@@ -874,7 +881,7 @@ function FlashSaleWorkspace({
     <div className="space-y-5">
       <PageHeader
         title="Flash Sale"
-        subtitle="Giờ Việt Nam (GMT+7) — quản lý khung giờ, thẩm định suất đăng ký và đối chiếu khuyến mãi chỉ đọc."
+        subtitle="Quản lý khung giờ, duyệt suất đăng ký và đối chiếu khuyến mãi theo giờ Việt Nam (GMT+7)."
         primaryAction={
           canWriteFlashSales ? (
             <Button type="button" size="sm" onClick={openCreateView}>
@@ -905,7 +912,7 @@ function FlashSaleWorkspace({
           {
             label: "Suất từ chối",
             value: formatInt(counts.REJECTED),
-            hint: `Trên ${formatInt(counts.all)} đăng ký`,
+            hint: `Trên tổng ${formatInt(counts.all)} suất`,
           },
         ]}
       />
@@ -932,7 +939,7 @@ function FlashSaleWorkspace({
               </TabsTrigger>
               {canReadVouchers ? (
                 <TabsTrigger value="vouchers">
-                  <span>Mã giảm giá nền tảng (chỉ đọc)</span>
+                  <span>Mã giảm giá của nền tảng (chỉ đọc)</span>
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {formatInt(vouchers.length)}
                   </span>
@@ -976,7 +983,7 @@ function FlashSaleWorkspace({
               { key: "all", label: "Tất cả", count: counts.all },
               { key: "PENDING", label: "Chờ duyệt", count: counts.PENDING },
               { key: "APPROVED", label: "Đã duyệt", count: counts.APPROVED },
-              { key: "REJECTED", label: "Từ chối", count: counts.REJECTED },
+              { key: "REJECTED", label: "Đã từ chối", count: counts.REJECTED },
             ]}
             activeTab={itemFilter}
             onTabChange={(k) => setItemFilter(k as ItemFilter)}
@@ -1078,8 +1085,8 @@ function FlashSaleWorkspace({
                                   {shopLabel(item.shop_id)}
                                 </span>
                                 <span className="text-xs text-muted-foreground tabular-nums">
-                                  SKU {item.sku_id.slice(0, 8)}, tối đa{" "}
-                                  {formatInt(item.per_user_limit)}/người
+                                  SKU {item.sku_id.slice(0, 8)} · tối đa{" "}
+                                  {formatInt(item.per_user_limit)} sản phẩm/người
                                 </span>
                               </button>
                             </TableCell>
@@ -1123,7 +1130,7 @@ function FlashSaleWorkspace({
                             <span>{flashSale.name}</span>
                             <span>·</span>
                             <span className="tabular-nums">
-                              còn {formatInt(item.remaining_slots)}/{formatInt(item.total_slots)}{" "}
+                              Còn {formatInt(item.remaining_slots)}/{formatInt(item.total_slots)}{" "}
                               suất
                             </span>
                           </>
@@ -1247,7 +1254,7 @@ function FlashSaleWorkspace({
                                   Giảm tối thiểu {formatInt(fs.min_discount_percent ?? 0)}%
                                   {catNames.length > 0
                                     ? ` · ${catNames.join(", ")}`
-                                    : " · Mọi danh mục"}
+                                    : " · Tất cả danh mục"}
                                 </span>
                               </button>
                             </TableCell>
@@ -1256,7 +1263,7 @@ function FlashSaleWorkspace({
                                 {fs.starts_at ? formatDateTimeVi(fs.starts_at) : "Chưa có"}
                               </div>
                               <div className="text-xs text-muted-foreground">
-                                đến {fs.ends_at ? formatDateTimeVi(fs.ends_at) : "chưa có"}
+                                {fs.ends_at ? `đến ${formatDateTimeVi(fs.ends_at)}` : "Chưa có"}
                               </div>
                             </TableCell>
                             <TableCell>
@@ -1281,7 +1288,7 @@ function FlashSaleWorkspace({
                                   Kết thúc sớm
                                 </Button>
                               ) : (
-                                <span className="text-xs text-muted-foreground">Chi tiết</span>
+                                <span className="text-xs text-muted-foreground">Xem chi tiết</span>
                               )}
                             </TableCell>
                           </TableRow>
@@ -1328,7 +1335,7 @@ function FlashSaleWorkspace({
             <Alert>
               <Info className="size-4" aria-hidden="true" />
               <AlertDescription>
-                Mã giảm giá toàn nền tảng và Miễn phí vận chuyển đang ở chế độ chỉ đọc để đối chiếu
+                Mã giảm giá của nền tảng và Miễn phí vận chuyển đang ở chế độ chỉ đọc để đối chiếu
                 lịch sử khuyến mãi.
               </AlertDescription>
             </Alert>
@@ -1446,7 +1453,7 @@ function FlashSaleWorkspace({
                               <span>{formatVoucherBenefit(v)}</span>
                               <span>·</span>
                               <span className="tabular-nums">
-                                {formatInt(v.used_count)}/{formatInt(v.quota)}
+                                {formatInt(v.used_count)}/{formatInt(v.quota)} lượt
                               </span>
                             </>
                           }
@@ -1471,8 +1478,8 @@ function FlashSaleWorkspace({
               <Alert>
                 <Info className="size-4" aria-hidden="true" />
                 <AlertDescription>
-                  Chức năng cộng Xu thành viên thủ công từ trang quản trị đã tạm khóa theo chính
-                  sách vận hành hiện tại. Lịch sử biến động Xu được ghi nhận trong nhật ký hoạt
+                  Chức năng cộng Xu thành viên thủ công từ Trang quản trị đã tạm khóa theo chính
+                  sách vận hành hiện tại. Lịch sử biến động Xu được ghi nhận trong Nhật ký hoạt
                   động.
                 </AlertDescription>
               </Alert>
@@ -1563,7 +1570,7 @@ function FlashSaleWorkspace({
                         onClick={() => void handleDecision(sheetSlotData.item, false, rejectDraft)}
                       >
                         {busyItemId === sheetSlotData.item.id && busyAction === "reject"
-                          ? "Đang xử lý..."
+                          ? "Đang từ chối..."
                           : "Từ chối"}
                       </Button>
                     </div>
@@ -1665,10 +1672,10 @@ function FlashSaleWorkspace({
 
       <ConfirmActionDialog
         open={Boolean(confirmEndWindow)}
-        title="Kết thúc sớm khung giờ Flash Sale"
+        title="Xác nhận kết thúc sớm khung giờ Flash Sale"
         description={
           confirmEndWindow
-            ? `Khung giờ "${confirmEndWindow.name}" sẽ dừng ngay lập tức và giải phóng các suất còn lại. Bạn có chắc muốn tiếp tục?`
+            ? `Khung giờ "${confirmEndWindow.name}" sẽ dừng ngay lập tức và giải phóng các suất còn lại. Tiếp tục kết thúc sớm khung giờ này?`
             : ""
         }
         confirmLabel="Kết thúc sớm"

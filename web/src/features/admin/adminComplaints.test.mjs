@@ -4,8 +4,22 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { formatAdminOrderPaymentDisplay, getAdminOrderStatusMeta } from "./adminApiTypes.ts";
-import { getAdminOrderStatusMeta as getAdminOrderStatusMetaFromTypes } from "./types.ts";
+import {
+  formatAdminOrderPaymentDisplay,
+  getActorRoleLabelVi,
+  getAdminOrderStatusMeta,
+  getAdminShopStatusMeta,
+  getProductReviewStatusMeta,
+  getReconItemStatusMeta,
+  getSearchReindexStatusMeta,
+} from "./adminApiTypes.ts";
+import {
+  formatApprovalActorDisplay,
+  getAdminOrderStatusMeta as getAdminOrderStatusMetaFromTypes,
+  getAdminRefundStatusMeta,
+  getAdminReturnStatusMeta,
+} from "./types.ts";
+import { USER_ROLE_LABELS } from "../../lib/admin-rbac.ts";
 import { GATEWAY_ORDER_STATUS_LABELS } from "../../lib/format.ts";
 import { localVnInputToIso } from "./adminMeta.ts";
 import {
@@ -13,6 +27,7 @@ import {
   formatCommissionBps,
   getComplaintResolutionLabelVi,
   getComplaintStatusMeta,
+  getUserStatusMeta,
   isComplaintResolved,
   normalizeComplaint,
   normalizeComplaintsListResponse,
@@ -405,7 +420,7 @@ test("getAdminOrderStatusMeta localizes every proto OrderStatus enum value into 
     DELIVERED: { label: "Đã giao", tone: "positive" },
     COMPLETED: { label: "Hoàn tất", tone: "positive" },
     CANCELLED: { label: "Đã hủy", tone: "negative" },
-    RETURN_REQUESTED: { label: "Yêu cầu trả hàng", tone: "warning" },
+    RETURN_REQUESTED: { label: "Yêu cầu trả hàng/hoàn tiền", tone: "warning" },
     RETURN_APPROVED: { label: "Đã duyệt trả hàng", tone: "warning" },
     RETURN_REJECTED: { label: "Từ chối trả hàng", tone: "negative" },
     RETURNING: { label: "Đang hoàn hàng", tone: "warning" },
@@ -568,4 +583,55 @@ test("localVnInputToIso converts UTC+7 datetime-local inputs to UTC ISO timestam
   assert.equal(localVnInputToIso("  2026-11-25T07:00  "), "2026-11-25T00:00:00.000Z");
   assert.equal(localVnInputToIso(""), "");
   assert.equal(localVnInputToIso("not-a-date"), "");
+});
+
+test("getActorRoleLabelVi reuses USER_ROLE_LABELS for all roles and maps unknown codes to Khác", () => {
+  for (const [role, expectedLabel] of Object.entries(USER_ROLE_LABELS)) {
+    assert.equal(getActorRoleLabelVi(role), expectedLabel, `role ${role}`);
+    assert.equal(getActorRoleLabelVi(role.toUpperCase()), expectedLabel, `UPPER ${role}`);
+  }
+  assert.equal(getActorRoleLabelVi(""), "Hệ thống");
+  assert.equal(getActorRoleLabelVi("system"), "Hệ thống");
+  assert.equal(getActorRoleLabelVi("unknown_staff_role"), "Khác");
+
+  assert.equal(
+    formatApprovalActorDisplay("usr-1", "unknown_role", {
+      "usr-1": { full_name: "Nguyễn Văn A" },
+    }),
+    "Nguyễn Văn A (Khác)"
+  );
+});
+
+test("canonical admin status helpers match manager decisions and r-status matrix", () => {
+  assert.equal(getAdminShopStatusMeta("ACTIVE").label, "Đang hoạt động");
+  assert.equal(getAdminShopStatusMeta("REJECTED").label, "Đã từ chối");
+  assert.equal(getAdminShopStatusMeta("SUSPENDED").label, "Tạm khóa");
+  assert.equal(getUserStatusMeta("SUSPENDED").label, "Tạm khóa");
+
+  assert.equal(getProductReviewStatusMeta("PENDING").label, "Chờ duyệt");
+  assert.equal(getProductReviewStatusMeta("APPROVED").label, "Đã duyệt");
+  assert.equal(getProductReviewStatusMeta("REJECTED").label, "Đã từ chối");
+
+  assert.equal(getReconItemStatusMeta("MATCHED").label, "Khớp");
+  assert.equal(getReconItemStatusMeta("MISSING_LOCAL").label, "Thiếu trên hệ thống");
+  assert.equal(getReconItemStatusMeta("MISSING_PROVIDER").label, "Thiếu ở đối tác");
+
+  assert.equal(getSearchReindexStatusMeta("COMPLETED").label, "Hoàn tất");
+  assert.equal(getSearchReindexStatusMeta("FAILED").label, "Thất bại");
+
+  assert.equal(getAdminReturnStatusMeta("ESCALATED").label, "Đang khiếu nại");
+  assert.equal(getAdminReturnStatusMeta("EVIDENCE_REQUESTED").label, "Cần bổ sung bằng chứng");
+  assert.equal(getAdminReturnStatusMeta("PENDING").label, "Chờ cửa hàng phản hồi");
+  assert.equal(getAdminReturnStatusMeta("AWAITING_SHIPMENT").label, "Chờ gửi trả hàng");
+  assert.equal(getAdminReturnStatusMeta("IN_TRANSIT").label, "Đang vận chuyển hàng trả");
+
+  assert.equal(getAdminRefundStatusMeta("DONE").label, "Đã hoàn tiền");
+  assert.equal(getAdminRefundStatusMeta("FAILED").label, "Hoàn tiền thất bại");
+  assert.equal(getAdminRefundStatusMeta("PENDING_APPROVAL").label, "Chờ phê duyệt 2 người");
+  assert.equal(getAdminRefundStatusMeta("REJECTED").label, "Đã từ chối");
+  assert.equal(getAdminRefundStatusMeta("MANUAL_REVIEW").label, "Cần xử lý thủ công");
+  assert.equal(
+    getAdminRefundStatusMeta("PENDING", { provider_m_refund_id: "zp-1" }).label,
+    "Đang hoàn về ví ZaloPay"
+  );
 });

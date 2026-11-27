@@ -43,6 +43,7 @@ import {
   buildVnPastDays,
   formatBpsPercent,
   formatCompactVnd,
+  formatDateVi,
   formatDayMonthVi,
   formatInt,
   formatSignedVnd,
@@ -77,6 +78,7 @@ import {
 } from "./adminApiTypes";
 import { getAdminAuditTargetTypeLabel } from "./types";
 import { getAdminAuditActionLabelVi } from "./AdminAuditHelpers";
+import { formatLedgerAccountLabel } from "@/features/seller/SellerFinancePayoutHelpers";
 
 type QueueCategory = "all" | "shop" | "product" | "return" | "needs-review" | "ledger";
 
@@ -360,7 +362,7 @@ function AdminOverviewContent({
       const res = await api<GatewayPlatformReportResponse>(`/api/admin/reports?${qs.toString()}`);
       setReport(res.report ?? null);
     } catch (err) {
-      const msg = getErrorMessage(err, "Không thể tải báo cáo nền tảng lúc này.");
+      const msg = getErrorMessage(err, "Không thể tải báo cáo nền tảng. Vui lòng thử lại.");
       setReportError(msg);
       showToast(msg);
     } finally {
@@ -402,7 +404,7 @@ function AdminOverviewContent({
       URL.revokeObjectURL(url);
       showToast("Đã xuất tệp CSV báo cáo nền tảng.");
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể xuất tệp CSV báo cáo lúc này."));
+      showToast(getErrorMessage(err, "Không thể xuất tệp CSV báo cáo. Vui lòng thử lại."));
     } finally {
       setReportExporting(false);
     }
@@ -453,7 +455,7 @@ function AdminOverviewContent({
   const rangeFooter =
     dailySeries.length > 0
       ? `${dailySeries[0].label} – ${dailySeries[dailySeries.length - 1].label}`
-      : `${reportFrom} – ${reportTo}`;
+      : `${formatDateVi(reportFrom)} – ${formatDateVi(reportTo)}`;
 
   const orderBarSeries = dailySeries.slice(-7);
   const orderBarRange =
@@ -543,7 +545,7 @@ function AdminOverviewContent({
                         : "text-badge-success-ink"
                   }
                 >
-                  {canLedger ? (isBalanced ? "0₫ lệch" : formatSignedVnd(ledgerDiff)) : "—"}
+                  {canLedger ? (isBalanced ? "Khớp 0₫" : formatSignedVnd(ledgerDiff)) : "—"}
                 </span>
               ),
               hint: canLedger
@@ -648,23 +650,25 @@ function AdminOverviewContent({
                     </div>
                   </div>
                   <div className="rounded-lg border border-border bg-muted/40 p-3.5">
-                    <div className="text-[13px] text-muted-foreground">Hoa hồng &amp; phí TT</div>
+                    <div className="text-[13px] text-muted-foreground">
+                      Hoa hồng &amp; phí thanh toán
+                    </div>
                     <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
                       {formatVnd(report.commission_vnd)}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      Phí TT {formatVnd(report.payment_fee_vnd)}
+                      Phí thanh toán {formatVnd(report.payment_fee_vnd)}
                     </div>
                   </div>
                   <div className="rounded-lg border border-border bg-muted/40 p-3.5">
-                    <div className="text-[13px] text-muted-foreground">Tỉ lệ hủy / trả hàng</div>
+                    <div className="text-[13px] text-muted-foreground">Tỷ lệ hủy / trả hàng</div>
                     <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
                       {formatBpsPercent(report.cancel_rate_bps)} /{" "}
                       {formatBpsPercent(report.return_rate_bps)}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      {formatInt(report.cancelled_orders)} hủy · {formatInt(report.returned_orders)}{" "}
-                      trả
+                      {formatInt(report.cancelled_orders)} đơn hủy ·{" "}
+                      {formatInt(report.returned_orders)} đơn trả
                     </div>
                   </div>
                   <div className="rounded-lg border border-border bg-muted/40 p-3.5">
@@ -726,7 +730,7 @@ function AdminOverviewContent({
         <KpiChartCard
           title="Xu hướng số đơn"
           tooltip="Số lượng đơn hàng hợp lệ phát sinh mỗi ngày (7 ngày gần nhất trong kỳ)."
-          value={formatInt(totalOrdersCount)}
+          value={`${formatInt(totalOrdersCount)} đơn`}
           chart={
             <BarChart
               labels={orderBarSeries.map((p) => p.label)}
@@ -786,7 +790,8 @@ function AdminOverviewContent({
                     <span>Cửa hàng</span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
-                    {formatInt(pendingShops.length)} chờ · {formatInt(activeShopsCount)} chạy
+                    {formatInt(pendingShops.length)} chờ duyệt · {formatInt(activeShopsCount)} đang
+                    hoạt động
                   </div>
                 </Link>
               )}
@@ -839,7 +844,7 @@ function AdminOverviewContent({
                   href="/admin/reconciliation"
                   className="text-xs font-medium text-brand hover:underline"
                 >
-                  Mở đối soát →
+                  Mở Đối soát &amp; sổ cái →
                 </Link>
               </div>
             )}
@@ -940,14 +945,14 @@ function AdminOverviewContent({
       {canReports && report && (report.top_products?.length ?? 0) > 0 && (
         <Card>
           <CardHeader className="border-b border-border pb-3">
-            <CardTitle>Top sản phẩm bán chạy</CardTitle>
+            <CardTitle>Sản phẩm bán chạy nhất</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <div className="hidden md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Top sản phẩm bán chạy</TableHead>
+                    <TableHead>Sản phẩm</TableHead>
                     <TableHead className="text-right">Số lượng bán</TableHead>
                     <TableHead className="text-right">Doanh thu</TableHead>
                   </TableRow>
@@ -975,7 +980,7 @@ function AdminOverviewContent({
                   key={tp.product_id}
                   title={tp.product_name}
                   badge={<Money vnd={tp.revenue_vnd} size="sm" />}
-                  meta={<span>Đã bán {formatInt(tp.units_sold)}</span>}
+                  meta={<span>Đã bán {formatInt(tp.units_sold)} sản phẩm</span>}
                 />
               ))}
             </div>
@@ -1156,10 +1161,13 @@ function AdminOverviewContent({
                             <TableRow key={acc.account_code}>
                               <TableCell className="px-3">
                                 <div className="text-[13px] font-medium text-foreground">
-                                  {acc.account_code}
+                                  {formatLedgerAccountLabel(acc.account_code)}
                                 </div>
                                 <div className="text-xs text-muted-foreground">
-                                  {getAccountTypeLabelVi(acc.account_type)}
+                                  {getAccountTypeLabelVi(acc.account_type)} ·{" "}
+                                  <span className="font-mono text-xs text-muted-foreground">
+                                    {acc.account_code}
+                                  </span>
                                 </div>
                               </TableCell>
                               <TableCell className="hidden px-3 text-right text-[13px] tabular-nums lg:table-cell">
@@ -1200,10 +1208,14 @@ function AdminOverviewContent({
                       {ledger.accounts.slice(0, 5).map((acc) => (
                         <IndexRowCard
                           key={acc.account_code}
-                          title={acc.account_code}
+                          title={formatLedgerAccountLabel(acc.account_code)}
                           badge={<Money vnd={acc.balance_vnd} size="sm" />}
                           meta={
                             <>
+                              <span className="font-mono text-xs text-muted-foreground">
+                                {acc.account_code}
+                              </span>
+                              <span>·</span>
                               <span>{getAccountTypeLabelVi(acc.account_type)}</span>
                               <span>·</span>
                               <span className="tabular-nums">
@@ -1277,7 +1289,7 @@ export function AdminOverviewClient(props: AdminOverviewClientProps) {
         emptyTitle="Chưa có dữ liệu tổng quan"
         emptyMessage="Hệ thống chưa ghi nhận giao dịch hoặc cửa hàng nào."
         errorTitle="Không thể tải số liệu tổng quan"
-        errorMessage="Dịch vụ đối soát tạm gián đoạn. Thử tải lại."
+        errorMessage="Không thể tải số liệu tổng quan. Vui lòng thử lại."
         loadingRows={5}
       >
         {() => <AdminOverviewContent {...props} />}

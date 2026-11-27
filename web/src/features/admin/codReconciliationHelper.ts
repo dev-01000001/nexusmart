@@ -53,7 +53,7 @@ export function validateCodCsvFile(file: { name: string; size: number } | null |
     return { error: "Tệp CSV đang trống, không có dữ liệu đối soát." };
   }
   if (file.size > MAX_COD_CSV_BYTES) {
-    return { error: "Dung lượng tệp CSV vượt quá giới hạn tối đa 2 MiB." };
+    return { error: "Dung lượng tệp CSV vượt quá giới hạn tối đa 2 MB." };
   }
   return { error: null };
 }
@@ -126,7 +126,7 @@ const RECONCILIATION_REASON_LABELS: Record<string, string> = {
 const RECONCILIATION_NOTE_LABELS: Record<string, string> = {
   "auto_closed:cod_file_matched": "Tự đóng: đã khớp đối soát COD từ tệp đơn vị vận chuyển",
   "auto_closed:cod_already_reconciled": "Tự đóng: đơn COD đã được đối soát trước đó",
-  "auto_closed:webhook_confirm": "Tự đóng: đã xác nhận qua webhook thanh toán",
+  "auto_closed:webhook_confirm": "Tự đóng: đã xác nhận từ cổng thanh toán",
   "auto_closed:webhook_late_refund": "Tự đóng: đã tạo hoàn tiền cho thanh toán trễ",
   "auto_closed:expiry_scan_confirm": "Tự đóng: đã xác nhận khi quét đơn hết hạn",
   "auto_closed:expiry_scan_late_refund": "Tự đóng: đã hoàn tiền thanh toán trễ khi quét hết hạn",
@@ -146,10 +146,26 @@ const RECONCILIATION_NOTE_LABELS: Record<string, string> = {
     "Lệch số tiền giữa hệ thống và cổng thanh toán",
 };
 
+const VN_DIACRITIC_RE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+const RECONCILIATION_SOURCE_TYPE_LABELS: Record<string, string> = {
+  webhook: "Cổng thanh toán",
+  reconciliation: "Đối soát định kỳ",
+  cod_file: "Tệp COD CSV",
+};
+
+export function getReconciliationSourceTypeLabelVi(sourceType: string | null | undefined): string {
+  const trimmed = (sourceType ?? "").trim().toLowerCase();
+  if (!trimmed) return "";
+  return RECONCILIATION_SOURCE_TYPE_LABELS[trimmed] ?? "Khác";
+}
+
 export function formatReconciliationReason(reason: string | undefined): string {
   const trimmed = (reason ?? "").trim();
   if (!trimmed) return "—";
-  return RECONCILIATION_REASON_LABELS[trimmed.toLowerCase()] ?? trimmed;
+  const exact = RECONCILIATION_REASON_LABELS[trimmed.toLowerCase()];
+  if (exact) return exact;
+  return VN_DIACRITIC_RE.test(trimmed) ? trimmed : "Khác";
 }
 
 export function formatReconciliationNote(note: string | undefined): string {
@@ -173,5 +189,5 @@ export function formatReconciliationNote(note: string | undefined): string {
     return `Sai đơn vị vận chuyển: trên đơn là ${formatCarrierLabel(carrierMatch[1])} · tệp tải lên là ${formatCarrierLabel(carrierMatch[2])}`;
   }
 
-  return trimmed;
+  return VN_DIACRITIC_RE.test(trimmed) ? trimmed : "Ghi chú từ hệ thống đối soát";
 }
