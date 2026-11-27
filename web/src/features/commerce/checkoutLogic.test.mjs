@@ -262,7 +262,7 @@ test("voucher formatting and eligibility reasons handle fixed, percent, exhauste
 });
 
 test("formatCarrierLabel and formatServiceLabel replace internal Mock Express copy with natural Vietnamese", () => {
-  assert.equal(formatCarrierLabel("MOCK", "Mock Express"), "Giao hàng NexusFast");
+  assert.equal(formatCarrierLabel("MOCK", "Mock Express"), "Chuyển phát Nexus");
   assert.equal(formatCarrierLabel("GHN", "Giao Hàng Nhanh"), "Giao Hàng Nhanh");
   assert.equal(formatServiceLabel("STD", "Mock Express Tiêu Chuẩn"), "Giao tiêu chuẩn");
   assert.equal(formatServiceLabel("EXP", "Mock Express Nhanh"), "Giao nhanh");
@@ -592,4 +592,48 @@ test("mapCheckoutError maps SHOP_NOT_ACTIVE to 409 with clean Vietnamese message
   const suspended = mapCheckoutError("SHOP_SUSPENDED", "SHOP_SUSPENDED: shop is suspended");
   assert.equal(suspended.code, "SHOP_SUSPENDED");
   assert.equal(suspended.status, 409);
+});
+
+test("enrichCartGroups maps raw SKU sentinel Default to Mặc định and COD restriction omits ZaloPay", () => {
+  const enriched = enrichCartGroups(
+    [
+      {
+        shop_id: "shop-1",
+        shop_name: "Cửa hàng thử nghiệm",
+        subtotal_vnd: 150000,
+        total_weight_grams: 300,
+        items: [
+          {
+            sku_id: "sku-default",
+            product_id: "prod-1",
+            shop_id: "shop-1",
+            product_name: "Cốc gốm",
+            sku_name: "Default",
+            image_url: "/products/coc.png",
+            price_vnd: 150000,
+            added_price_vnd: 150000,
+            price_changed: false,
+            quantity: 1,
+            available_stock: 5,
+            weight_grams: 300,
+            selected: true,
+          },
+        ],
+      },
+    ],
+    [],
+    []
+  );
+  assert.equal(enriched[0].items[0].variantLabel, "Mặc định");
+  assert.equal(enriched[0].items[0].variantLabel.includes("Default"), false);
+
+  const codRestricted = mapCheckoutError(
+    "COD_REJECTED_LIMIT_EXCEEDED",
+    "cod_rejected_limit_exceeded"
+  );
+  assert.equal(
+    codRestricted.message,
+    "Tài khoản tạm hạn chế thanh toán khi nhận hàng (COD). Vui lòng chọn chuyển khoản VietQR để tiếp tục."
+  );
+  assert.equal(/ZaloPay/i.test(codRestricted.message), false);
 });

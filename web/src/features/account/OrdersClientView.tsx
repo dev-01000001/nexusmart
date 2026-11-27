@@ -142,7 +142,7 @@ function OrdersClientInner({
         showToast(`Đã thêm ${added} sản phẩm vào giỏ hàng.`);
         router.push("/cart");
       } else {
-        showToast("Sản phẩm trong đơn hiện hết hàng.");
+        showToast("Sản phẩm trong đơn hàng hiện đã hết hàng.");
       }
     } finally {
       setReorderingId(null);
@@ -189,7 +189,7 @@ function OrdersClientInner({
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
         {renderHeader()}
         <ErrorState
-          title="Không thể tải danh sách đơn hàng."
+          title="Không thể tải danh sách đơn hàng"
           description={initialError ?? "Vui lòng thử lại sau."}
           retryHref="/orders"
           className="border border-border shadow-none"
@@ -204,7 +204,7 @@ function OrdersClientInner({
         {renderHeader()}
         <EmptyState
           icon={Package}
-          title="Chưa có đơn hàng nào."
+          title="Chưa có đơn hàng nào"
           description={`Các đơn hàng đặt tại ${brandName} sẽ xuất hiện tại đây để bạn theo dõi vận chuyển và trả hàng/hoàn tiền.`}
           action={
             <Button asChild className="min-h-10 shadow-none sm:min-h-9">
@@ -250,7 +250,7 @@ function OrdersClientInner({
         {filteredOrders.length === 0 ? (
           <EmptyState
             icon={PackageSearch}
-            title="Không có đơn hàng ở trạng thái này."
+            title="Không có đơn hàng ở trạng thái này"
             description="Chọn mục Tất cả để xem toàn bộ lịch sử đơn hàng của bạn."
             action={
               <Button

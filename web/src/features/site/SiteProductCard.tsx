@@ -50,7 +50,7 @@ export function SiteProductCard({
 
   const totalStock = product.skus.reduce((sum, sku) => sum + Math.max(0, sku.stock), 0);
   const stockNotice =
-    totalStock <= 0 ? "Tạm hết hàng" : totalStock <= 5 ? `Còn ${formatInt(totalStock)}` : "";
+    totalStock <= 0 ? "Hết hàng" : totalStock <= 5 ? `Còn ${formatInt(totalStock)}` : "";
 
   const realColors = product.colors.filter((c) => c.code !== "mac-dinh" && c.name !== "Mặc định");
   const availableSizes = Array.from(

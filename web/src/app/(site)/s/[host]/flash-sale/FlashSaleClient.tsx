@@ -427,7 +427,7 @@ export function FlashSaleClient({
                     <StatusBadge tone={slotStatusTone(slot.status)}>{slot.statusLabel}</StatusBadge>
                   </span>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {slot.items.length} sản phẩm, tối đa {slot.maxItemsPerOrder ?? 3}/đơn
+                    {slot.items.length} sản phẩm, tối đa {slot.maxItemsPerOrder ?? 3} sản phẩm/đơn
                   </span>
                 </button>
               );
@@ -548,7 +548,7 @@ export function FlashSaleClient({
                         </StatusBadge>
                         {limitPerBuyer > 0 && (
                           <Badge variant="outline" className="rounded-sm text-[11px] tabular-nums">
-                            Tối đa {limitPerBuyer}/mẫu
+                            Tối đa {limitPerBuyer} suất/sản phẩm
                           </Badge>
                         )}
                       </div>
@@ -638,7 +638,7 @@ export function FlashSaleClient({
                               {liveRemaining <= 0
                                 ? "Đã hết suất"
                                 : skuOutOfStock
-                                  ? "Tạm hết hàng"
+                                  ? "Hết hàng"
                                   : busyKey === item.id
                                     ? "Đang thêm..."
                                     : `Mua ưu đãi (${chosenOption?.label ?? ""})`}

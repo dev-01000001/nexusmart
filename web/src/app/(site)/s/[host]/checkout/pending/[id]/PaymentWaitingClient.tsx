@@ -74,13 +74,13 @@ export function PaymentWaitingClient({
   const isPaid = paidRedirecting || (snapshot?.status ?? "").toUpperCase() === "SUCCEEDED";
   const pageTitle = isZaloPay ? "Thanh toán ZaloPay" : "Thanh toán VietQR";
   const pageLead = isZaloPay
-    ? `Hoàn tất thanh toán qua Ví ZaloPay trong thời gian chờ thanh toán tại ${brandName}`
+    ? `Hoàn tất thanh toán qua ví ZaloPay trong thời hạn quy định tại ${brandName}`
     : `Quét mã bằng ứng dụng ngân hàng tại ${brandName}`;
 
   const handlePaid = useCallback(() => {
     void refreshCart();
     setPaidRedirecting(true);
-    showToast("Đã nhận thanh toán thành công.");
+    showToast("Đã xác nhận thanh toán.");
     if (redirectTimerRef.current !== null) {
       window.clearTimeout(redirectTimerRef.current);
     }
@@ -107,7 +107,7 @@ export function PaymentWaitingClient({
   const handleSwitchedToCod = useCallback(
     (orders: GatewayOrder[]) => {
       void refreshCart();
-      showToast("Đã chuyển đơn sang thanh toán khi nhận hàng (COD).");
+      showToast("Đã chuyển đơn hàng sang thanh toán khi nhận hàng (COD).");
       const nextHref =
         orders.length === 1 ? `/orders/${encodeURIComponent(orders[0].id)}` : orderDetailHref;
       router.replace(nextHref);
@@ -121,7 +121,7 @@ export function PaymentWaitingClient({
         <SitePageHeader title="Chờ thanh toán" subtitle={brandName} centered />
         <div className="space-y-4">
           <ErrorState
-            title="Chưa thể hiển thị thông tin thanh toán."
+            title="Không thể tải thông tin thanh toán"
             description={initialError}
             retryHref={orderDetailHref}
             className="border border-border shadow-none"
@@ -200,7 +200,7 @@ export function PaymentWaitingClient({
                       <span className="font-medium text-foreground">{brandName}</span>
                       <Button asChild variant="link" size="sm" className="h-auto px-0 text-brand">
                         <Link href={`/orders/${encodeURIComponent(alloc.order_id)}`}>
-                          <span>Mở đơn</span>
+                          <span>Xem đơn hàng</span>
                           <ExternalLink className="size-3.5" aria-hidden="true" />
                         </Link>
                       </Button>

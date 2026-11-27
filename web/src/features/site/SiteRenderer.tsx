@@ -271,7 +271,7 @@ function renderFeaturedProductsSection(
         ) : (
           <EmptyState
             icon={Package}
-            title="Cửa hàng đang cập nhật sản phẩm mới."
+            title="Cửa hàng đang cập nhật sản phẩm mới"
             className="border border-border shadow-none"
           />
         )}
@@ -703,7 +703,7 @@ function renderVoucherStripSection(
               <p className="text-sm leading-[1.5] text-muted-foreground tabular-nums">
                 {shopOnlyVouchers[0].minOrderValue > 0
                   ? `Đơn từ ${formatVnd(shopOnlyVouchers[0].minOrderValue)}`
-                  : "Áp dụng mọi đơn tại cửa hàng"}
+                  : "Áp dụng toàn cửa hàng"}
                 {`, còn ${formatInt(shopOnlyVouchers[0].remainingUses)} lượt`}
               </p>
             </div>
@@ -738,10 +738,10 @@ function renderVoucherStripSection(
                     </p>
                   </div>
                   {previewMode ? (
-                    <span className={SITE_SECTION_LINK_CLS}>Lưu</span>
+                    <span className={SITE_SECTION_LINK_CLS}>Lưu mã</span>
                   ) : (
                     <Link href="/vouchers" className={SITE_SECTION_LINK_CLS}>
-                      Lưu
+                      Lưu mã
                     </Link>
                   )}
                 </article>
@@ -788,7 +788,7 @@ function renderVoucherStripSection(
         ) : (
           <EmptyState
             icon={Ticket}
-            title="Chưa có mã giảm giá đang mở."
+            title="Chưa có mã giảm giá đang mở"
             className="border border-border shadow-none"
           />
         )}
@@ -964,7 +964,7 @@ function renderLookbookSection(
       <div className={containerWidthClass(tpl.layout.container_width)}>
         <div className="mb-[clamp(24px,3vw,38px)] flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="flex min-w-0 flex-col gap-2">
-            {renderMaskedHeading("h2", props.title || "Lookbook", titleCls)}
+            {renderMaskedHeading("h2", props.title || "Bộ ảnh", titleCls)}
             {props.subtitle?.trim() && (
               <p
                 className={cn(
@@ -1110,15 +1110,18 @@ function renderSkuMatrixSection(
   ): string => {
     const color = colorMapByProduct.get(productId)?.get(sku.colorCode);
     const isRealColor = Boolean(color && sku.colorCode !== "mac-dinh" && color.name !== "Mặc định");
+    const isRealSize = Boolean(
+      sku.size && sku.size !== "Mặc định" && !/^default$/i.test(sku.size.trim())
+    );
     const attrs = isRealColor
       ? {
           color: color!.name,
-          ...(sku.size && sku.size !== "Mặc định" ? { size: sku.size } : {}),
+          ...(isRealSize ? { size: sku.size } : {}),
         }
       : undefined;
     return formatVariantLabel({
       attributes: attrs,
-      skuName: sku.size && sku.size !== "Mặc định" ? sku.size : "",
+      skuName: isRealSize ? sku.size : "",
       fallback: "Mặc định",
     });
   };
@@ -1176,7 +1179,7 @@ function renderSkuMatrixSection(
         {rows.length === 0 ? (
           <EmptyState
             icon={TableProperties}
-            title="Chưa có biến thể SKU hiển thị."
+            title="Chưa có biến thể SKU hiển thị"
             className="border border-border shadow-none"
           />
         ) : variant === "grouped" ? (
@@ -1234,7 +1237,7 @@ function renderSkuMatrixSection(
                   <TableHead>SKU</TableHead>
                   <TableHead>Phân loại</TableHead>
                   <TableHead>Đơn giá</TableHead>
-                  <TableHead>Tồn</TableHead>
+                  <TableHead>Tồn kho</TableHead>
                   <TableHead>Đặt nhanh</TableHead>
                 </TableRow>
               </TableHeader>
@@ -1353,7 +1356,7 @@ function renderTestimonialsSection(
         ) : (
           <EmptyState
             icon={MessageSquareQuote}
-            title="Chưa có nhận xét nào."
+            title="Chưa có nhận xét nào"
             className="border border-border shadow-none"
           />
         )}

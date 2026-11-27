@@ -37,7 +37,7 @@ const FOOTER_LINKS: ReadonlyArray<{ label: string; href: string }> = [
 const BUYER_LINKS: ReadonlyArray<{ label: string; href: string }> = [
   { label: "Giỏ hàng", href: "/cart" },
   { label: "Đơn hàng", href: "/orders" },
-  { label: "Tra cứu đơn", href: "/track-order" },
+  { label: "Tra cứu đơn hàng", href: "/track-order" },
   { label: "Tài khoản", href: "/account" },
 ];
 
@@ -47,7 +47,7 @@ function buildAnchorItems(sections: SiteSectionV2[]): Array<{ id: string; label:
     testimonials: "Đánh giá",
     voucher_strip: "Ưu đãi",
     policies: "Cam kết",
-    lookbook: "Lookbook",
+    lookbook: "Bộ ảnh",
     sku_matrix: "Bảng SKU",
     collection: "Bộ sưu tập",
     text: "Câu chuyện",

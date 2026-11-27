@@ -718,7 +718,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
       return fallback;
     }
     if (val < min || val > max) {
-      addIssue(path, "OUT_OF_RANGE", `Giá trị phải nằm trong khoảng ${min}..${max}.`);
+      addIssue(path, "OUT_OF_RANGE", `Giá trị phải nằm trong khoảng từ ${min} đến ${max}.`);
       return fallback;
     }
     return val;
@@ -726,7 +726,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
 
   function validateBlock(raw: unknown, path: string): SiteSectionBlock | null {
     if (!isRecord(raw)) {
-      addIssue(path, "INVALID_TYPE", "Mỗi block phải là một đối tượng JSON.");
+      addIssue(path, "INVALID_TYPE", "Mỗi thành phần phải là một đối tượng JSON.");
       return null;
     }
     checkAllowedKeys(raw, path, ["id", "type", "props"]);
@@ -830,7 +830,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
 
   function validateSection(raw: unknown, path: string): SiteSectionV2 | null {
     if (!isRecord(raw)) {
-      addIssue(path, "INVALID_TYPE", "Mỗi section phải là một đối tượng JSON.");
+      addIssue(path, "INVALID_TYPE", "Mỗi khối phải là một đối tượng JSON.");
       return null;
     }
     checkAllowedKeys(raw, path, [
@@ -884,7 +884,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
           addIssue(
             `${path}.blocks`,
             "TOO_MANY_BLOCKS",
-            `Mỗi section tối đa ${MAX_BLOCKS_PER_SECTION} block.`
+            `Mỗi khối tối đa ${MAX_BLOCKS_PER_SECTION} thành phần.`
           );
         }
         blocks = [];
@@ -1129,7 +1129,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
       return [];
     }
     if (raw.length > maxLen) {
-      addIssue(path, "TOO_MANY_SECTIONS", `Tối đa ${maxLen} section được phép tại đây.`);
+      addIssue(path, "TOO_MANY_SECTIONS", `Tối đa ${maxLen} khối được phép tại đây.`);
     }
     const out: SiteSectionV2[] = [];
     for (let i = 0; i < Math.min(raw.length, maxLen); i++) {
@@ -1140,7 +1140,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
   }
 
   if (!isRecord(rootVal)) {
-    addIssue("$", "INVALID_TYPE", "Cấu hình template phải là đối tượng JSON.");
+    addIssue("$", "INVALID_TYPE", "Cấu hình giao diện phải là đối tượng JSON.");
     return { ok: false, config: null, issues };
   }
 
@@ -1527,7 +1527,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     addIssue(
       "sections",
       "TOO_MANY_SECTIONS",
-      `Tổng số section trên toàn website (${totalSections}) vượt quá giới hạn tối đa ${MAX_TOTAL_SECTIONS}.`
+      `Tổng số khối trên toàn website (${totalSections}) vượt quá giới hạn tối đa ${MAX_TOTAL_SECTIONS}.`
     );
   }
 

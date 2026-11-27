@@ -58,7 +58,7 @@ export function SearchFilterSheet({
                 onOpenChange(false);
               }}
             >
-              Xóa lọc
+              Xóa bộ lọc
             </Button>
           )}
           <Button

@@ -240,7 +240,7 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
   }
 
   if (err.code === "IDEMPOTENCY_KEY_CONFLICT") {
-    return "Lần đặt trước có thể đã tạo đơn hàng rồi. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại.";
+    return "Lần đặt hàng trước có thể đã tạo đơn hàng. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại.";
   }
 
   if (err.code === "COD_PHONE_NOT_VERIFIED") {
@@ -252,7 +252,7 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
   }
 
   if (err.code === "SHOP_SUSPENDED") {
-    return "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể đặt đơn từ cửa hàng này.";
+    return "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể đặt hàng từ cửa hàng này.";
   }
 
   if (err.code === "PAYMENT_METHOD_DISABLED") {
@@ -264,7 +264,7 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
   }
 
   if (err.code === "CART_NO_AVAILABLE_ITEMS") {
-    return "Không còn sản phẩm khả dụng trong giỏ hàng để đặt đơn.";
+    return "Không còn sản phẩm khả dụng trong giỏ hàng để đặt hàng.";
   }
 
   if (err.code === "COD_REJECTED_LIMIT_EXCEEDED") {
@@ -349,12 +349,12 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
       ) {
         return `Đơn hàng vượt quá hạn mức thanh toán khi nhận hàng (tối đa ${formatVnd(ctx.codMaxVnd)}). Vui lòng chọn thanh toán trực tuyến.`;
       }
-      return "Không thể đặt đơn COD lúc này (có thể do vượt hạn mức COD, tồn kho thay đổi hoặc ưu đãi không còn hiệu lực). Bạn có thể thử chọn phương thức thanh toán trực tuyến hoặc kiểm tra lại ưu đãi.";
+      return "Không thể đặt hàng COD lúc này (có thể do vượt hạn mức COD, tồn kho thay đổi hoặc ưu đãi không còn hiệu lực). Bạn có thể thử chọn phương thức thanh toán trực tuyến hoặc kiểm tra lại ưu đãi.";
     }
     if (ctx?.hasVouchers) {
       return "Mã giảm giá hoặc số lượng sản phẩm không còn đủ điều kiện đặt hàng. Vui lòng kiểm tra lại.";
     }
-    return "Không thể tạo đơn ở trạng thái hiện tại. Vui lòng kiểm tra lại địa chỉ, tồn kho và ưu đãi.";
+    return "Không thể tạo đơn hàng ở trạng thái hiện tại. Vui lòng kiểm tra lại địa chỉ, tồn kho và ưu đãi.";
   }
 
   if (err.code === "NOT_FOUND") {
@@ -377,8 +377,7 @@ export function getPaymentStatusView(rawStatus: string, method?: string): Paymen
       return {
         label: "Đã thanh toán",
         tone: "pos",
-        description:
-          "Thanh toán đã được ghi nhận thành công. Đơn hàng đang được chuyển tới cửa hàng để chuẩn bị.",
+        description: "Đã xác nhận thanh toán. Đơn hàng đang được chuyển tới cửa hàng để chuẩn bị.",
       };
     case "PENDING":
       return {
@@ -393,18 +392,18 @@ export function getPaymentStatusView(rawStatus: string, method?: string): Paymen
         label: "Hết hạn thanh toán",
         tone: "neg",
         description:
-          "Giao dịch thanh toán đã quá thời hạn giữ đơn và đơn hàng đã tự động hủy. Vui lòng đặt lại đơn mới từ giỏ hàng hoặc trang sản phẩm.",
+          "Giao dịch thanh toán đã quá thời hạn giữ đơn và đơn hàng đã tự động hủy. Vui lòng đặt đơn hàng mới từ giỏ hàng hoặc trang sản phẩm.",
       };
     case "FAILED":
       return {
-        label: "Thanh toán chưa thành công",
+        label: "Thanh toán thất bại",
         tone: "neg",
         description:
           "Giao dịch trước đó chưa hoàn tất. Bạn có thể thử thanh toán lại hoặc đổi phương thức thanh toán mà không cần đặt lại giỏ hàng.",
       };
     case "CANCELLED":
       return {
-        label: "Đã hủy giao dịch",
+        label: "Đã hủy thanh toán",
         tone: "neutral",
         description: "Giao dịch thanh toán này đã được hủy hoặc thay thế bằng giao dịch mới.",
       };

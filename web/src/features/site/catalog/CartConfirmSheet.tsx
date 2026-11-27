@@ -46,7 +46,7 @@ export function CartConfirmSheet({
         <SheetHeader className="border-b border-border bg-muted/40 px-5 py-4">
           <SheetTitle className="flex items-center gap-2 text-base font-semibold text-brand">
             <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
-            <span>Đã thêm vào giỏ</span>
+            <span>Đã thêm vào giỏ hàng</span>
           </SheetTitle>
           <SheetDescription className="text-xs text-muted-foreground">{brandName}</SheetDescription>
         </SheetHeader>

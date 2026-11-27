@@ -237,7 +237,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
         <Alert role="status" className="border-border bg-badge-success-bg/40 shadow-none">
           <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
           <AlertDescription className="text-foreground">
-            Mật khẩu đã được đặt lại thành công. Vui lòng nhập mật khẩu mới để đăng nhập.
+            Đã đặt lại mật khẩu. Vui lòng nhập mật khẩu mới để đăng nhập.
           </AlertDescription>
         </Alert>
       )}
@@ -770,7 +770,7 @@ function RegisterFormInner({
                 <span>Đang gửi lại...</span>
               </>
             ) : resendCooldown > 0 ? (
-              `Gửi lại sau ${resendCooldown}s`
+              `Gửi lại sau ${resendCooldown} giây`
             ) : (
               "Gửi lại mã"
             )}
@@ -1275,8 +1275,8 @@ function ResetPasswordFormInner({
         <Alert role="status" className="border-border bg-badge-success-bg/40 shadow-none">
           <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
           <AlertDescription className="text-foreground">
-            Mật khẩu đã được đặt lại thành công. Toàn bộ phiên đăng nhập cũ đã được đăng xuất để bảo
-            mật. Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ.
+            Đã đặt lại mật khẩu. Toàn bộ phiên đăng nhập cũ đã được đăng xuất để bảo mật. Bạn có thể
+            đăng nhập bằng mật khẩu mới ngay bây giờ.
           </AlertDescription>
         </Alert>
         <Button size="lg" className="w-full" asChild>
@@ -1407,7 +1407,7 @@ function ResetPasswordFormInner({
         {submitting ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            <span>Đang cập nhật mật khẩu...</span>
+            <span>Đang lưu mật khẩu...</span>
           </>
         ) : (
           "Lưu mật khẩu mới"

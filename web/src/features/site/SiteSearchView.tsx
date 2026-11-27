@@ -136,7 +136,7 @@ export function SiteSearchView({
         <p className="max-w-[64ch] text-[15px] text-muted-foreground">
           {appliedQuery.trim()
             ? `Tìm thấy ${matched.length} sản phẩm đang bán tại ${brandName}.`
-            : `Tìm nhanh theo tên sản phẩm, chất liệu hoặc kiểu dáng trong ${products.length} mẫu của ${brandName}.`}
+            : `Tìm nhanh theo tên sản phẩm hoặc danh mục trong ${products.length} sản phẩm của ${brandName}.`}
         </p>
       </section>
 
@@ -334,7 +334,7 @@ export function SiteSearchView({
         ) : (
           <EmptyState
             icon={SearchX}
-            title="Chưa tìm thấy sản phẩm khớp yêu cầu"
+            title="Không tìm thấy sản phẩm phù hợp"
             description={`Thử đổi từ khóa ngắn hơn hoặc bỏ bớt bộ lọc để xem toàn bộ sản phẩm của ${brandName}.`}
             className="rounded-lg border border-border shadow-none"
             action={

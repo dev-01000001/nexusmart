@@ -14,7 +14,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
     archetype: "minimal-fashion",
     description: "Ảnh đứng giữa, chữ tinh gọn, lưới 3 cột so le độ cao.",
     preview_image_url: "/banners/campaign-everyday.jpg",
-    tags: ["Tối giản", "Lưới 3 cột", "Gallery thoáng"],
+    tags: ["Tối giản", "Lưới 3 cột", "Trưng bày thoáng"],
     config: {
       schema_version: 2,
       template_id: "minimal-fashion",
@@ -156,11 +156,11 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
     id: "editorial",
     slug: "editorial",
     name: "Tạp chí Editorial",
-    category: "Biên tập & Lookbook",
+    category: "Biên tập & Bộ ảnh",
     archetype: "editorial",
-    description: "Đầu trang masthead, tiêu đề lớn chồng ảnh lệch tầng, lưới tạp chí.",
+    description: "Đầu trang tạp chí căn giữa, tiêu đề lớn chồng ảnh lệch tầng, lưới tạp chí.",
     preview_image_url: "/banners/campaign-office.jpg",
-    tags: ["Tạp chí", "Lookbook bất đối xứng", "Đầu trang căn giữa"],
+    tags: ["Tạp chí", "Bộ ảnh bất đối xứng", "Đầu trang căn giữa"],
     config: {
       schema_version: 2,
       template_id: "editorial",
@@ -222,7 +222,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
           variant: "asym-3",
           settings: { surface: "surface", padding: "generous" },
           props: {
-            title: "Lookbook mùa này",
+            title: "Bộ ảnh mùa này",
             subtitle: "",
             cta_label: "Xem danh mục",
             cta_href: "/products",
@@ -341,7 +341,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
     name: "Lưới dày hiệu suất",
     category: "Bán lẻ nhanh",
     archetype: "dense-grid",
-    description: "Vào thẳng ô tìm lớn, lọc dính và tường sản phẩm 5 cột.",
+    description: "Vào thẳng ô tìm kiếm lớn, bộ lọc cố định và lưới sản phẩm 5 cột.",
     preview_image_url: "/banners/campaign-green-fiber.jpg",
     tags: ["Lưới 5 cột", "Mật độ cao", "Đặt hàng nhanh"],
     config: {
@@ -357,7 +357,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
         logo_url: "",
         banner_url: "/banners/campaign-green-fiber.jpg",
         brand_name: "Kho Sẵn Giao Nhanh",
-        tagline: "Đầy đủ phân loại sẵn kho, cập nhật tồn thực tế.",
+        tagline: "Đầy đủ phân loại sẵn kho, cập nhật tồn kho thực tế.",
         radius: "sm",
         density: "compact",
       },
@@ -368,7 +368,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
         container_width: "full",
         card_style: "dense",
         show_announcement: true,
-        announcement_text: "Đặt trước 17h giao trong ngày, đồng kiểm toàn quốc",
+        announcement_text: "Đặt trước 17:00 giao trong ngày, đồng kiểm toàn quốc",
         slots: { search: true, chat: true, assistant: true },
       },
       sections: [
@@ -438,7 +438,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             items: [
               {
                 heading: "Xuất kho trong ngày",
-                detail: "Đơn trước 17h bàn giao vận chuyển ngay.",
+                detail: "Đơn hàng đặt trước 17:00 bàn giao vận chuyển trong ngày.",
               },
               {
                 heading: "Tồn kho đồng bộ",
@@ -573,13 +573,13 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
               props: {
                 value: "100%",
                 label: "Kiểm từng sản phẩm",
-                note: "Đạt chuẩn trước đóng gói",
+                note: "Đạt chuẩn trước khi đóng gói",
               },
             },
             {
               id: "ca-m2",
               type: "stat",
-              props: { value: "24h", label: "Đóng gói xuất xưởng", note: "Bàn giao đúng hẹn" },
+              props: { value: "24 giờ", label: "Đóng gói xuất xưởng", note: "Bàn giao đúng hẹn" },
             },
             {
               id: "ca-m3",
@@ -589,7 +589,11 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             {
               id: "ca-m4",
               type: "stat",
-              props: { value: "COD", label: "Đồng kiểm toàn quốc", note: "Kiểm hàng trước nhận" },
+              props: {
+                value: "COD",
+                label: "Đồng kiểm toàn quốc",
+                note: "Kiểm hàng trước khi nhận",
+              },
             },
           ],
         },
@@ -614,7 +618,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
           settings: { surface: "band", padding: "normal" },
           props: {
             title: "Quy trình chế tác và hoàn thiện",
-            subtitle: "Từ chọn lọc nguyên liệu đến kiểm định kỹ lưỡng trước đóng gói.",
+            subtitle: "Từ chọn lọc nguyên liệu đến kiểm định kỹ lưỡng trước khi đóng gói.",
             image_url: "/banners/vietnam-workshop.jpg",
             cta_label: "Xem giới thiệu xưởng",
             cta_href: "/about",
@@ -692,9 +696,9 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
     name: "Thể thao năng động",
     category: "Thể thao & Vận động",
     archetype: "sport-active",
-    description: "Nền tối, tiêu đề nén cao giọng poster, ảnh cắt chéo mở theo cuộn.",
+    description: "Nền tối, tiêu đề đậm kiểu áp phích, ảnh cắt chéo mở theo cuộn.",
     preview_image_url: "/banners/campaign-running.jpg",
-    tags: ["Nền tối", "Poster nén", "Thể thao"],
+    tags: ["Nền tối", "Tiêu đề áp phích", "Thể thao"],
     config: {
       schema_version: 2,
       template_id: "sport-active",
@@ -719,7 +723,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
         container_width: "wide",
         card_style: "sport",
         show_announcement: true,
-        announcement_text: "Giao nhanh 2 đến 4 giờ nội thành cho đơn đặt trước 17h",
+        announcement_text: "Giao nhanh 2–4 giờ nội thành cho đơn hàng đặt trước 17:00",
         slots: { search: true, chat: true, assistant: true },
       },
       sections: [
@@ -756,7 +760,11 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             {
               id: "sp-t1",
               type: "stat",
-              props: { value: "2–4 giờ", label: "Giao nhanh nội thành", note: "Đơn đặt trước 17h" },
+              props: {
+                value: "2–4 giờ",
+                label: "Giao nhanh nội thành",
+                note: "Đơn hàng đặt trước 17:00",
+              },
             },
             {
               id: "sp-t2",
@@ -856,11 +864,11 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
     id: "luxury-maison",
     slug: "luxury-maison",
     name: "Cao cấp Maison",
-    category: "Cao cấp & Boutique",
+    category: "Cao cấp & Tuyển chọn",
     archetype: "luxury-maison",
-    description: "Ảnh đóng khung giữa khoảng lặng rộng, mở chậm 1200ms, lưới 2 cột lớn.",
+    description: "Ảnh đóng khung giữa khoảng trống rộng, hiệu ứng mở chậm, lưới 2 cột lớn.",
     preview_image_url: "/banners/fabric-closeup.jpg",
-    tags: ["Boutique", "Lưới 2 cột", "Khung tĩnh"],
+    tags: ["Cao cấp", "Lưới 2 cột", "Khung tĩnh"],
     config: {
       schema_version: 2,
       template_id: "luxury-maison",
@@ -1029,12 +1037,12 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
   {
     id: "one-page-launch",
     slug: "one-page-launch",
-    name: "Một trang (Landing)",
+    name: "Một trang ra mắt",
     category: "Ra mắt sản phẩm",
     archetype: "one-page-launch",
     description: "Một sản phẩm giữ chân giữa màn, 3 chặng cuộn đổi góc, nút mua luôn thấy.",
     preview_image_url: "/banners/campaign-everyday.jpg",
-    tags: ["Một trang", "3 chặng cuộn", "Nút mua dính"],
+    tags: ["Một trang", "3 chặng cuộn", "Nút mua cố định"],
     config: {
       schema_version: 2,
       template_id: "one-page-launch",
@@ -1243,10 +1251,10 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
   {
     id: "multi-sku-catalog",
     slug: "multi-sku-catalog",
-    name: "Catalog nhiều SKU",
+    name: "Danh mục nhiều SKU",
     category: "Kho sỉ & Đa biến thể",
     archetype: "multi-sku-catalog",
-    description: "Mục lục chữ từng hàng hover neo ảnh kèm bảng SKU đặt nhanh.",
+    description: "Danh sách từng hàng di chuột xem ảnh kèm bảng SKU đặt nhanh.",
     preview_image_url: "/banners/vietnam-workshop.jpg",
     tags: ["Mục lục neo ảnh", "Ma trận SKU", "Đặt nhanh"],
     config: {
@@ -1330,7 +1338,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
             items: [
               {
                 heading: "Tồn kho thời gian thực",
-                detail: "Khóa tồn theo từng SKU ngay khi xác nhận đơn.",
+                detail: "Giữ tồn kho theo từng SKU ngay khi xác nhận đơn hàng.",
               },
               {
                 heading: "Đóng gói đúng mã SKU",
@@ -1351,7 +1359,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
           show_filters: true,
           show_search: true,
           show_sku_matrix: true,
-          intro_title: "Catalog đầy đủ theo SKU",
+          intro_title: "Danh mục đầy đủ theo SKU",
           intro_subtitle: "",
           sections: [],
         },
@@ -1368,7 +1376,7 @@ export const PLATFORM_TEMPLATES: readonly PlatformTemplateDTO[] = [
           layout: "compact-table",
           show_vouchers: true,
           show_addons: false,
-          trust_note: "Kiểm tra giới hạn tồn từng SKU tự động.",
+          trust_note: "Tự động kiểm tra tồn kho từng SKU.",
           sections: [],
         },
         info: {

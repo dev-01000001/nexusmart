@@ -325,7 +325,7 @@ export function AddressForm({
           <span>
             {legacyPanelOpen
               ? "Ẩn công cụ quy đổi địa chỉ cũ"
-              : "Quy đổi địa chỉ cũ (Tỉnh / Quận / Phường)"}
+              : "Quy đổi địa chỉ cũ (tỉnh/quận/phường)"}
           </span>
           {legacyPanelOpen ? (
             <ChevronUp className="size-3.5 shrink-0" aria-hidden="true" />
@@ -343,7 +343,7 @@ export function AddressForm({
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field className="gap-1.5">
-              <FieldLabel htmlFor="addr-legacy-province">Tỉnh / Thành phố cũ</FieldLabel>
+              <FieldLabel htmlFor="addr-legacy-province">Tỉnh/thành phố cũ</FieldLabel>
               <Input
                 id="addr-legacy-province"
                 type="text"
@@ -355,7 +355,7 @@ export function AddressForm({
               />
             </Field>
             <Field className="gap-1.5">
-              <FieldLabel htmlFor="addr-legacy-district">Quận / Huyện cũ</FieldLabel>
+              <FieldLabel htmlFor="addr-legacy-district">Quận/huyện cũ</FieldLabel>
               <Input
                 id="addr-legacy-district"
                 type="text"
@@ -367,7 +367,7 @@ export function AddressForm({
               />
             </Field>
             <Field className="gap-1.5">
-              <FieldLabel htmlFor="addr-legacy-ward">Phường / Xã cũ</FieldLabel>
+              <FieldLabel htmlFor="addr-legacy-ward">Phường/xã cũ</FieldLabel>
               <Input
                 id="addr-legacy-ward"
                 type="text"
@@ -437,7 +437,7 @@ export function AddressForm({
       minStreetLength={4}
       formClassName="rounded-xl border border-border bg-card p-4 sm:p-5"
       submitVariant="ink"
-      submitLabel={submitLabel ?? (isEditing ? "Cập nhật địa chỉ" : "Lưu địa chỉ nhận hàng")}
+      submitLabel={submitLabel ?? (isEditing ? "Lưu thay đổi" : "Lưu địa chỉ")}
       loadingLabel="Đang lưu..."
       submitDisabled={loadingProvinces || loadingWards}
       submitting={submitting}

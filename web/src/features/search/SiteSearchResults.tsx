@@ -215,7 +215,7 @@ export function SiteSearchResults({
           setErrorMessage(null);
           setHasLoadedOnce(true);
         } else {
-          setErrorMessage("Không thể kết nối tìm kiếm lúc này. Vui lòng thử lại.");
+          setErrorMessage("Không thể tải kết quả tìm kiếm lúc này. Vui lòng thử lại.");
           setHasLoadedOnce(true);
         }
       } finally {
@@ -384,7 +384,7 @@ export function SiteSearchResults({
             brandName={brandName}
             shopId={shopId}
             initialQuery={query}
-            placeholder={`Tìm tên mẫu, chất liệu tại ${brandName}...`}
+            placeholder={`Tìm tên sản phẩm, danh mục tại ${brandName}...`}
             onNavigate={handleSearchNavigate}
           />
         </div>
@@ -406,7 +406,7 @@ export function SiteSearchResults({
                 className="h-auto p-0 text-xs font-semibold text-brand"
                 onClick={handleResetSheetFilters}
               >
-                Xóa lọc
+                Xóa bộ lọc
               </Button>
             )}
           </div>
@@ -515,7 +515,7 @@ export function SiteSearchResults({
                 >
                   <span>
                     {minPrice !== undefined ? formatVnd(minPrice) : "0₫"} đến{" "}
-                    {maxPrice !== undefined ? formatVnd(maxPrice) : "∞"}
+                    {maxPrice !== undefined ? formatVnd(maxPrice) : "không giới hạn"}
                   </span>
                   <X className="size-3.5" aria-hidden="true" />
                 </Button>
@@ -583,7 +583,7 @@ export function SiteSearchResults({
               </div>
             ) : errorMessage ? (
               <ErrorState
-                title="Chưa tải được kết quả"
+                title="Không thể tải kết quả tìm kiếm"
                 description={errorMessage}
                 onRetry={() => setRetryTick((t) => t + 1)}
                 className="rounded-lg border border-border shadow-none"
@@ -591,7 +591,7 @@ export function SiteSearchResults({
             ) : result.items.length === 0 ? (
               <EmptyState
                 icon={SearchX}
-                title="Không có sản phẩm khớp yêu cầu"
+                title="Không tìm thấy sản phẩm phù hợp"
                 description="Thử đổi từ khóa ngắn hơn hoặc bỏ bớt bộ lọc."
                 className="rounded-lg border border-border shadow-none"
                 action={
@@ -626,7 +626,7 @@ export function SiteSearchResults({
                       typeof item.originalPriceVnd === "number" &&
                       item.originalPriceVnd > item.priceVnd;
                     const stockNotice = !item.inStock
-                      ? "Tạm hết hàng"
+                      ? "Hết hàng"
                       : item.totalStock > 0 && item.totalStock <= 5
                         ? `Còn ${formatInt(item.totalStock)}`
                         : "";

@@ -263,15 +263,18 @@ export function SiteCatalogView({
           color && color.code !== "mac-dinh" && color.name !== "Mặc định"
         );
         const skuSize = String(sku.size ?? "").trim();
+        const isRealSize = Boolean(
+          skuSize && skuSize !== "Mặc định" && !/^default$/i.test(skuSize)
+        );
         const attrs = isRealColor
           ? {
               color: color!.name,
-              ...(skuSize && skuSize !== "Mặc định" ? { size: skuSize } : {}),
+              ...(isRealSize ? { size: skuSize } : {}),
             }
           : undefined;
         const variantLabel = formatVariantLabel({
           attributes: attrs,
-          skuName: skuSize && skuSize !== "Mặc định" ? skuSize : "",
+          skuName: isRealSize ? skuSize : "",
           fallback: "Mặc định",
         });
         return {
@@ -428,7 +431,7 @@ export function SiteCatalogView({
           className="min-h-9 px-2 text-[13px] font-semibold text-brand"
           onClick={resetFilters}
         >
-          Xóa lọc
+          Xóa bộ lọc
         </Button>
       </div>
     );
@@ -443,7 +446,7 @@ export function SiteCatalogView({
             <TableHead>SKU</TableHead>
             <TableHead>Phân loại</TableHead>
             <TableHead>Đơn giá</TableHead>
-            <TableHead>Tồn</TableHead>
+            <TableHead>Tồn kho</TableHead>
             <TableHead>Đặt mua</TableHead>
           </TableRow>
         </TableHeader>
@@ -465,7 +468,7 @@ export function SiteCatalogView({
                   variant={row.sku.stock > 0 ? "success" : "neutral"}
                   className="rounded-sm tabular-nums"
                 >
-                  {row.sku.stock > 0 ? `Còn ${formatInt(row.sku.stock)}` : "Hết"}
+                  {row.sku.stock > 0 ? `Còn ${formatInt(row.sku.stock)}` : "Hết hàng"}
                 </Badge>
               </TableCell>
               <TableCell>
@@ -493,7 +496,7 @@ export function SiteCatalogView({
         <EmptyState
           icon={PackageOpen}
           title="Không tìm thấy sản phẩm"
-          description={`Thử bỏ bộ lọc để xem toàn bộ mẫu của ${brandName}.`}
+          description={`Thử xóa bộ lọc để xem toàn bộ sản phẩm của ${brandName}.`}
           className="rounded-lg border border-border shadow-none"
           action={
             <Button type="button" className="min-h-10 shadow-none" onClick={resetFilters}>
@@ -664,7 +667,7 @@ export function SiteCatalogView({
                     )}
                     <span className="text-sm text-muted-foreground tabular-nums">
                       {viewMode === "sku-table" && showSkuMatrix
-                        ? `${formatInt(skuMatrixRows.length)} SKU (${formatInt(filteredProducts.length)} mẫu)`
+                        ? `${formatInt(skuMatrixRows.length)} SKU (${formatInt(filteredProducts.length)} sản phẩm)`
                         : `${formatInt(filteredProducts.length)} sản phẩm`}
                     </span>
                   </div>
@@ -749,7 +752,7 @@ export function SiteCatalogView({
                         id="site-catalog-topbar-search"
                         type="search"
                         className="h-10 w-52 bg-card"
-                        placeholder="Lọc tên, chất liệu..."
+                        placeholder="Lọc theo tên, danh mục..."
                         value={query}
                         onChange={(e) => {
                           setQuery(e.target.value);

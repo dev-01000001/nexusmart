@@ -438,7 +438,7 @@ function OrderDetailInner({
         showToast(`Đã thêm ${added} sản phẩm vào giỏ hàng.`);
         router.push("/cart");
       } else {
-        showToast("Sản phẩm trong đơn hiện hết hàng.");
+        showToast("Sản phẩm trong đơn hàng hiện đã hết hàng.");
       }
     } finally {
       setReordering(false);
@@ -633,7 +633,7 @@ function OrderDetailInner({
       }
       setEscalateReason("");
       setEscalateFeedback({ ok: true, message: "Đã gửi khiếu nại lên NexusMart." });
-      showToast("Đã gửi khiếu nại trả hàng.");
+      showToast("Đã gửi khiếu nại trả hàng/hoàn tiền.");
       router.refresh();
     } catch (err) {
       setEscalateFeedback({
@@ -688,7 +688,7 @@ function OrderDetailInner({
       setExtraEvidenceNote("");
       setExtraEvidenceUrls([]);
       setExtraEvidenceInput("");
-      setExtraEvidenceFeedback({ ok: true, message: "Đã bổ sung bằng chứng thành công." });
+      setExtraEvidenceFeedback({ ok: true, message: "Đã bổ sung bằng chứng." });
       showToast("Đã gửi bằng chứng bổ sung.");
       router.refresh();
     } catch (err) {
@@ -997,7 +997,7 @@ function OrderDetailInner({
       }
       setAddrPreview(null);
       setAddrPreviewForId("");
-      setAddrUpdateFeedback({ ok: true, message: "Đã cập nhật địa chỉ nhận hàng cho đơn." });
+      setAddrUpdateFeedback({ ok: true, message: "Đã cập nhật địa chỉ nhận hàng cho đơn hàng." });
       showToast("Đã cập nhật địa chỉ nhận hàng.");
       router.refresh();
     } catch (err) {
@@ -1052,7 +1052,7 @@ function OrderDetailInner({
         {renderBreadcrumb()}
         <div className="mx-auto max-w-[1000px]">
           <ErrorState
-            title="Không thể tải chi tiết đơn hàng."
+            title="Không thể tải chi tiết đơn hàng"
             description={initialError ?? "Vui lòng thử lại sau."}
             retryHref="/orders"
             className="border border-border shadow-none"
@@ -1069,7 +1069,7 @@ function OrderDetailInner({
         <div className="mx-auto max-w-[1000px]">
           <EmptyState
             icon={PackageSearch}
-            title="Không tìm thấy đơn hàng này."
+            title="Không tìm thấy đơn hàng này"
             description="Đơn hàng không tồn tại hoặc không thuộc tài khoản đang đăng nhập."
             action={
               <Button asChild className="min-h-10 shadow-none sm:min-h-9">
@@ -1502,7 +1502,9 @@ function OrderDetailInner({
             {returnRequest.refund_amount_vnd > 0 && (
               <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm">
                 <span className="text-muted-foreground">
-                  {returnStatusNorm === "REFUNDED" ? "Đã tạo hoàn tiền" : "Hoàn dự kiến"}
+                  {returnStatusNorm === "REFUNDED"
+                    ? "Đã tạo lệnh hoàn tiền"
+                    : "Số tiền hoàn dự kiến"}
                 </span>
                 <Money vnd={returnRequest.refund_amount_vnd} size="md" />
               </div>
@@ -1530,7 +1532,7 @@ function OrderDetailInner({
                       rel="noopener noreferrer"
                       className="font-medium text-brand hover:underline"
                     >
-                      Mở phiếu hoàn hàng (Ctrl+P để in)
+                      Xem phiếu hoàn hàng (Ctrl+P để in)
                     </a>
                   </>
                 )}
@@ -1566,7 +1568,7 @@ function OrderDetailInner({
                   </FieldLabel>
                   <Textarea
                     id="escalate-return-reason"
-                    aria-label="Lý do khiếu nại trả hàng"
+                    aria-label="Lý do khiếu nại trả hàng/hoàn tiền"
                     value={escalateReason}
                     onChange={(e) => setEscalateReason(e.target.value)}
                     placeholder="Trình bày rõ lý do bạn yêu cầu NexusMart xem xét phân xử (tối thiểu 10 ký tự)..."
@@ -1588,7 +1590,7 @@ function OrderDetailInner({
                   disabled={escalating}
                   className="min-h-10 shadow-none sm:min-h-8"
                 >
-                  {escalating ? "Đang gửi..." : "Mở khiếu nại lên NexusMart"}
+                  {escalating ? "Đang gửi..." : "Gửi khiếu nại lên NexusMart"}
                 </Button>
               </form>
             )}
@@ -1779,7 +1781,7 @@ function OrderDetailInner({
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={`refund-acct-${rf.refund_id}`}>
-                            Số tài khoản (6–19 số)
+                            Số tài khoản (6–19 chữ số)
                           </FieldLabel>
                           <Input
                             id={`refund-acct-${rf.refund_id}`}
@@ -1975,7 +1977,7 @@ function OrderDetailInner({
 
                       <Field>
                         <FieldLabel htmlFor={`rev-img-${orderItemId}`}>
-                          Liên kết ảnh thực tế (tùy chọn, tối đa {MAX_REVIEW_IMAGES}, https://)
+                          Liên kết ảnh thực tế (tùy chọn, tối đa {MAX_REVIEW_IMAGES} ảnh)
                         </FieldLabel>
                         <div className="flex flex-col gap-2 sm:flex-row">
                           <Input
@@ -2306,7 +2308,7 @@ function OrderDetailInner({
                   disabled={cancelling}
                   className="min-h-10 shadow-none sm:min-h-9"
                 >
-                  {cancelling ? "Đang hủy..." : "Xác nhận hủy đơn"}
+                  {cancelling ? "Đang hủy..." : "Xác nhận hủy đơn hàng"}
                 </Button>
               </form>
             </CollapsibleContent>
@@ -2645,7 +2647,7 @@ function OrderDetailInner({
                   <Field>
                     {/* ponytail: buyer direct media upload is deferred (current POST /api/v1/seller/media is seller-only; ceiling: return evidence accepts pasted https:// links until a dedicated buyer upload endpoint with quota/moderation is added). */}
                     <FieldLabel htmlFor="return-evidence-url">
-                      Liên kết bằng chứng (tối đa {MAX_EVIDENCE_URLS})
+                      Liên kết bằng chứng (tối đa {MAX_EVIDENCE_URLS} liên kết)
                     </FieldLabel>
                     <FieldDescription>
                       Hiện chưa hỗ trợ tải ảnh trực tiếp; vui lòng dán đường dẫn https:// của ảnh

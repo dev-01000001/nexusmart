@@ -271,7 +271,11 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
                         disabled={exhausted || savingCode === v.code}
                         onClick={() => void handleApplyToCart(v)}
                       >
-                        {exhausted ? "Đã hết lượt" : applied ? "Đã chọn cho giỏ" : "Dùng cho giỏ"}
+                        {exhausted
+                          ? "Đã hết lượt"
+                          : applied
+                            ? "Đã chọn cho giỏ hàng"
+                            : "Dùng cho giỏ hàng"}
                       </Button>
 
                       <div className="grid grid-cols-2 gap-2">
@@ -307,7 +311,7 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
                           ) : (
                             <Copy className="size-3.5" aria-hidden="true" />
                           )}
-                          <span>{copiedCode === v.code ? "Đã chép" : "Sao chép"}</span>
+                          <span>{copiedCode === v.code ? "Đã sao chép" : "Sao chép"}</span>
                         </Button>
                       </div>
                     </div>

@@ -106,7 +106,7 @@ export function OnePageLaunchHero({
             : "Hoàn thiện",
         detail: product?.origin
           ? `Hoàn thiện tại ${product.origin}.`
-          : "Kiểm tra kỹ trước đóng gói, hỗ trợ đổi trả minh bạch.",
+          : "Kiểm tra kỹ trước khi đóng gói, hỗ trợ đổi trả minh bạch.",
         image: sanitizeSafeImageUrl(img2) || img0,
         swatchHex:
           color2 && color2.code !== "mac-dinh" && color2.name !== "Mặc định"

@@ -92,7 +92,7 @@ export function CatalogFilterControls({
             id={`${idPrefix}-search`}
             type="search"
             className="h-10 w-full bg-background"
-            placeholder="Tên, chất liệu..."
+            placeholder="Tên sản phẩm, danh mục..."
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
           />

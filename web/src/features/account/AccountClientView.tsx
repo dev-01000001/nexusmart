@@ -303,7 +303,7 @@ function AccountClientInner({
       setOtpExpiresSec(Math.max(60, Math.trunc(res.expires_in_seconds ?? 300)));
       setOtpFeedback({
         ok: true,
-        message: `Đã gửi mã xác minh 6 chữ số tới ${res.phone_masked || cleanPhone}. Vui lòng nhập mã bên dưới để hoàn tất.`,
+        message: `Đã gửi mã OTP 6 chữ số tới email tài khoản để xác minh số ${res.phone_masked || cleanPhone}. Vui lòng nhập mã bên dưới để hoàn tất.`,
       });
     } catch (err) {
       setOtpFeedback({
@@ -352,7 +352,7 @@ function AccountClientInner({
       }
       setOtpCodeInput("");
       setOtpSent(false);
-      setOtpFeedback({ ok: true, message: "Đã xác minh số điện thoại thành công." });
+      setOtpFeedback({ ok: true, message: "Đã xác minh số điện thoại." });
       showToast("Đã xác minh số điện thoại.");
       router.refresh();
     } catch (err) {
@@ -589,7 +589,7 @@ function AccountClientInner({
         </header>
         <div className="mx-auto max-w-[960px]">
           <ErrorState
-            title="Không thể tải hồ sơ tài khoản."
+            title="Không thể tải hồ sơ tài khoản"
             description={initialError ?? "Vui lòng thử lại sau."}
             retryHref="/account"
             className="border border-border shadow-none"
@@ -815,7 +815,7 @@ function AccountClientInner({
                       </p>
 
                       <Field>
-                        <FieldLabel htmlFor="acc-otp-phone">Số điện thoại nhận mã OTP</FieldLabel>
+                        <FieldLabel htmlFor="acc-otp-phone">Số điện thoại cần xác minh</FieldLabel>
                         <div className="flex flex-col gap-2 sm:flex-row">
                           <Input
                             id="acc-otp-phone"
@@ -837,7 +837,7 @@ function AccountClientInner({
                             {sendingOtp
                               ? "Đang gửi..."
                               : otpCooldown > 0
-                                ? `Gửi lại (${otpCooldown}s)`
+                                ? `Gửi lại (${otpCooldown} giây)`
                                 : "Gửi mã OTP"}
                           </Button>
                         </div>
@@ -850,7 +850,7 @@ function AccountClientInner({
                             {otpExpiresSec > 0 && (
                               <span className="font-normal text-muted-foreground tabular-nums">
                                 {" "}
-                                (còn {otpExpiresSec}s)
+                                (còn {otpExpiresSec} giây)
                               </span>
                             )}
                           </FieldLabel>
@@ -1015,7 +1015,7 @@ function AccountClientInner({
               {recentOrders.length === 0 ? (
                 <EmptyState
                   icon={Package}
-                  title="Chưa có đơn hàng nào."
+                  title="Chưa có đơn hàng nào"
                   description="Bắt đầu mua sắm để theo dõi tiến trình giao hàng tại đây."
                   action={
                     <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
@@ -1100,7 +1100,7 @@ function AccountClientInner({
             {addresses.length === 0 ? (
               <EmptyState
                 icon={MapPin}
-                title="Chưa có địa chỉ nhận hàng."
+                title="Chưa có địa chỉ nhận hàng"
                 description="Thêm địa chỉ giao hàng mặc định để tiết kiệm thời gian khi đặt hàng."
                 action={
                   <Button
@@ -1213,7 +1213,7 @@ function AccountClientInner({
             {vouchers.length === 0 ? (
               <EmptyState
                 icon={Ticket}
-                title="Chưa có mã giảm giá khả dụng."
+                title="Chưa có mã giảm giá khả dụng"
                 description={`Theo dõi trang mã giảm giá của ${brandName} để lưu các mã giảm giá mới nhất.`}
                 action={
                   <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
@@ -1297,7 +1297,7 @@ function AccountClientInner({
               {wishlistedProducts.length === 0 ? (
                 <EmptyState
                   icon={Heart}
-                  title="Chưa có sản phẩm yêu thích."
+                  title="Chưa có sản phẩm yêu thích"
                   description="Chọn biểu tượng yêu thích trên trang sản phẩm để lưu lại các sản phẩm bạn quan tâm."
                   action={
                     <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
@@ -1345,7 +1345,7 @@ function AccountClientInner({
                             {totalStock === 0 ? (
                               <StatusBadge tone="critical">Hết hàng</StatusBadge>
                             ) : totalStock <= 5 ? (
-                              <StatusBadge tone="warning">Còn {totalStock}</StatusBadge>
+                              <StatusBadge tone="warning">Còn {totalStock} sản phẩm</StatusBadge>
                             ) : null}
                           </div>
                           <div className="flex flex-wrap items-center gap-2 pt-1">

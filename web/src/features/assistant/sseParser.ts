@@ -160,12 +160,12 @@ function toAssistantEvent(rawEventName: string, rawData: string): AssistantSseEv
       const message =
         pickString(nestedErr, "message") ??
         pickString(parsed, "message", "error") ??
-        "Trợ lý tạm thời không thể phản hồi lúc này.";
+        "Trợ lý AI hiện không thể phản hồi. Vui lòng thử lại.";
       return { type: "error", code, message };
     }
     return {
       type: "error",
-      message: rawData.trim() || "Trợ lý tạm thời không thể phản hồi lúc này.",
+      message: rawData.trim() || "Trợ lý AI hiện không thể phản hồi. Vui lòng thử lại.",
     };
   }
 

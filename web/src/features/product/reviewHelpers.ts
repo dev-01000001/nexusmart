@@ -66,7 +66,7 @@ export function validateReviewImageUrls(rawUrls: readonly string[]): {
     if (!safe) {
       return {
         urls: [],
-        error: `Liên kết ảnh không hợp lệ: chỉ chấp nhận đường dẫn https:// hoặc ảnh nội bộ /products/... (tối đa ${MAX_REVIEW_IMAGE_URL_LEN} ký tự).`,
+        error: `Liên kết ảnh không hợp lệ. Vui lòng nhập đường dẫn bắt đầu bằng https:// (tối đa ${MAX_REVIEW_IMAGE_URL_LEN} ký tự).`,
       };
     }
     urls.push(safe);

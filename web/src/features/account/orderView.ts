@@ -343,17 +343,17 @@ function timelineText(
       return { title: "Đơn hàng hoàn tất", note: "Đơn hàng đã hoàn tất. Cảm ơn bạn đã mua sắm." };
     case "CANCELLED":
       return {
-        title: ev.actor_role === "buyer" ? "Bạn đã hủy đơn" : "Đơn hàng đã hủy",
+        title: ev.actor_role === "buyer" ? "Bạn đã hủy đơn hàng" : "Đơn hàng đã hủy",
         note:
           ev.actor_role === "buyer" && ev.note.trim()
             ? `Lý do: ${ev.note.trim()}`
             : from === "PENDING" && isOnline
-              ? "Đơn tự hủy do chưa hoàn tất thanh toán trong thời hạn."
+              ? "Đơn hàng tự động hủy do quá hạn thanh toán."
               : "Đơn hàng đã được hủy trước khi bàn giao vận chuyển.",
       };
     case "RETURN_REQUESTED":
       return {
-        title: "Đã gửi yêu cầu trả hàng",
+        title: "Đã gửi yêu cầu trả hàng/hoàn tiền",
         note: ev.note.startsWith(RETURN_NOTE_PREFIX)
           ? ev.note.slice(RETURN_NOTE_PREFIX.length)
           : "Cửa hàng đang xem xét yêu cầu của bạn.",
@@ -371,18 +371,22 @@ function mapLine(item: GwOrderItem, lookups: OrderLookups): OrderViewLineItem {
   const color = sku ? product?.colors.find((c) => c.code === sku.colorCode) : undefined;
   const isSyntheticColor = !color || color.code === "mac-dinh" || color.name === "Mặc định";
   const explicitAttrs = lookups.skuAttributes?.(item.sku_id);
+  const skuSize = String(sku?.size ?? "").trim();
+  const isRealSize = Boolean(skuSize && skuSize !== "Mặc định" && !/^default$/i.test(skuSize));
+  const cleanItemSkuName = (item.sku_name ?? "").trim();
+  const visibleSkuName = /^default$/i.test(cleanItemSkuName) ? "" : cleanItemSkuName;
   const inferredAttrs =
     explicitAttrs !== undefined
       ? explicitAttrs
       : !isSyntheticColor
         ? {
             color: color.name,
-            ...(sku?.size && sku.size !== "Mặc định" ? { size: sku.size } : {}),
+            ...(isRealSize ? { size: skuSize } : {}),
           }
         : undefined;
   const variantLabel = formatVariantLabel({
     attributes: inferredAttrs,
-    skuName: item.sku_name,
+    skuName: visibleSkuName,
     fallback: "Mặc định",
   });
   return {
@@ -390,8 +394,8 @@ function mapLine(item: GwOrderItem, lookups: OrderLookups): OrderViewLineItem {
     productId: item.product_id,
     productSlug: product?.slug ?? "",
     productName: product?.name ?? item.product_name,
-    colorName: !isSyntheticColor ? color.name : item.sku_name,
-    size: !isSyntheticColor && sku?.size && sku.size !== "Mặc định" ? sku.size : "",
+    colorName: !isSyntheticColor ? color.name : visibleSkuName || "Mặc định",
+    size: !isSyntheticColor && isRealSize ? skuSize : "",
     variantLabel,
     image: color?.image ?? product?.image ?? "",
     unitPrice: item.effective_unit_price_vnd || item.unit_price_vnd,

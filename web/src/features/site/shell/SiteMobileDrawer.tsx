@@ -114,7 +114,7 @@ export function SiteMobileDrawer({
           )}
           <Button asChild variant="outline" className="min-h-11 w-full shadow-none">
             <Link href="/track-order" onClick={close}>
-              Tra cứu đơn
+              Tra cứu đơn hàng
             </Link>
           </Button>
         </div>

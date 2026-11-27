@@ -21,11 +21,11 @@ export default function SiteNotFound() {
           id="site-not-found-title"
           className="mb-4 text-center text-2xl font-semibold tracking-tight text-foreground"
         >
-          Trang này không tồn tại.
+          Trang này không tồn tại
         </h1>
         <EmptyState
           icon={FileQuestion}
-          title="Không tìm thấy nội dung (404)"
+          title="Không tìm thấy nội dung"
           description="Liên kết bạn truy cập có thể đã thay đổi hoặc sản phẩm hiện không còn hiển thị tại cửa hàng."
           className="border border-border shadow-none"
           action={

@@ -205,7 +205,7 @@ export function validateVoucher(
 ): VoucherValidationResult {
   const cleanCode = code.trim().toUpperCase();
   if (!cleanCode) {
-    return { valid: false, code: cleanCode, discount: 0, reason: "Vui lòng nhập mã ưu đãi." };
+    return { valid: false, code: cleanCode, discount: 0, reason: "Vui lòng nhập mã giảm giá." };
   }
   const voucher = getVoucherByCode(cleanCode);
   if (!voucher) {
@@ -232,7 +232,7 @@ export function validateVoucher(
       code: voucher.code,
       discount: 0,
       voucher,
-      reason: `Mã ${voucher.code} chỉ áp dụng cho ${ownerShop?.name ?? "gian hàng tương ứng"}.`,
+      reason: `Mã ${voucher.code} chỉ áp dụng cho ${ownerShop?.name ?? "cửa hàng tương ứng"}.`,
     };
   }
   if (voucher.eduOnly && !context.eduVerified) {
@@ -241,7 +241,7 @@ export function validateVoucher(
       code: voucher.code,
       discount: 0,
       voucher,
-      reason: "Mã ưu đãi sinh viên yêu cầu xác thực email đuôi .edu trước khi áp dụng.",
+      reason: "Mã giảm giá sinh viên yêu cầu xác thực email đuôi .edu trước khi áp dụng.",
     };
   }
   if (voucher.minTierRequired) {

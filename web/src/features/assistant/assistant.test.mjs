@@ -166,12 +166,12 @@ test("extractToolCardData parses real search_products ProductHit & gateway searc
   assert.equal(extracted.products[1].href, "/products/ao-polo");
   assert.equal(extracted.products[1].priceVnd, 289000);
   assert.equal(extracted.products[1].image, "/products/ao-polo-pique.png");
-  assert.equal(extracted.products[1].stockLabel, "Tạm hết hàng");
+  assert.equal(extracted.products[1].stockLabel, "Hết hàng");
   assert.equal(extracted.products[1].skuId, "sku-polo-1");
 
   assert.equal(extracted.products[2].href, "/products/ao-so-mi");
   assert.equal(extracted.products[2].image, undefined);
-  assert.equal(extracted.products[2].stockLabel, "Tạm hết hàng");
+  assert.equal(extracted.products[2].stockLabel, "Hết hàng");
 });
 
 test("extractToolCardData handles real add_to_cart confirmation, completed cartDTO, and errors", () => {
@@ -300,7 +300,7 @@ test("extractToolCardData parses real gateway orderDTO with total_payable_vnd, c
   assert.equal(listResult.requiresAuth, true);
   assert.equal(listResult.orders.length, 2);
   assert.equal(listResult.orders[0].totalVnd, 280000);
-  assert.equal(listResult.orders[0].statusLabel, "Đang chuẩn bị hàng");
+  assert.equal(listResult.orders[0].statusLabel, "Đang chuẩn bị");
   assert.equal(listResult.orders[0].trackingCode, "GHN88291");
   assert.equal(listResult.orders[0].href, "/orders/ord-42");
 
@@ -332,7 +332,7 @@ test("extractToolCardData parses real gateway orderDTO with total_payable_vnd, c
   assert.equal(singleResult.orders[0].href, "/orders/ord-99");
 
   assert.equal(getAssistantOrderStatusLabel("PENDING"), "Chờ thanh toán");
-  assert.equal(getAssistantOrderStatusLabel("PREPARING"), "Đang chuẩn bị hàng");
+  assert.equal(getAssistantOrderStatusLabel("PREPARING"), "Đang chuẩn bị");
   assert.equal(getAssistantOrderStatusLabel("RETURNED"), "Đã trả hàng");
 });
 
@@ -582,6 +582,41 @@ test("validators reject malformed inputs and sanitizeAssistantError hides techni
   const sanitized = sanitizeAssistantError("INTERNAL", "pgvector RAG SSE token error");
   assert.equal(/jwt|sse|rag|pgvector|token/i.test(sanitized), false);
   assert.match(sanitizeAssistantError("BUDGET_EXCEEDED"), /giới hạn/);
+
+  // Non-Vietnamese raw SSE/backend error strings (no Vietnamese diacritics) must fall back to Vietnamese.
+  const englishErr = sanitizeAssistantError("UPSTREAM_ERROR", "context deadline exceeded");
+  assert.equal(
+    englishErr,
+    "Trợ lý AI hiện không thể trả lời. Vui lòng hỏi lại hoặc nhắn trực tiếp với nhân viên cửa hàng."
+  );
+  assert.equal(
+    sanitizeAssistantError("INTERNAL", "upstream service unavailable"),
+    "Trợ lý AI hiện không thể trả lời. Vui lòng hỏi lại hoặc nhắn trực tiếp với nhân viên cửa hàng."
+  );
+  // Clean Vietnamese error message passes through intact.
+  assert.equal(
+    sanitizeAssistantError("BAD_REQUEST", "Cửa hàng hiện tạm ngừng nhận đơn."),
+    "Cửa hàng hiện tạm ngừng nhận đơn."
+  );
+
+  // Raw SKU sentinel "Default" must never surface in assistant cart confirmation cards.
+  const defaultSkuCart = extractToolCardData({
+    type: "tool_result",
+    id: "tc_cart_default",
+    name: "add_to_cart",
+    ok: true,
+    requiresConfirmation: true,
+    data: {
+      sku_id: "sku-def",
+      quantity: 1,
+      product_name: "Bình giữ nhiệt",
+      sku_name: "Default",
+      size: "Default",
+    },
+  });
+  assert.equal(defaultSkuCart.pendingCartActions.length, 1);
+  assert.equal(defaultSkuCart.pendingCartActions[0].variantLabel, undefined);
+  assert.equal(defaultSkuCart.pendingCartActions[0].size, undefined);
 });
 
 test("extractToolCardData handles gateway productDTO (images + skus stock) and normalizeSellerReport preserves genericRows on double-normalization", () => {
@@ -629,7 +664,7 @@ test("extractToolCardData handles gateway productDTO (images + skus stock) and n
   assert.equal(fromProductDto.products[0].stockLabel, "Còn hàng");
   assert.equal(fromProductDto.products[0].skuId, "sku-qs-1");
   assert.equal(fromProductDto.products[0].href, "/products/quan-short-the-thao");
-  assert.equal(fromProductDto.products[1].stockLabel, "Tạm hết hàng");
+  assert.equal(fromProductDto.products[1].stockLabel, "Hết hàng");
 
   const firstPass = normalizeSellerReport({
     period: "30d",

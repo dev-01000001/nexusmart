@@ -50,7 +50,7 @@ export function DenseGridHeroSearch({
           {subtitle?.trim() && <p className="text-sm text-muted-foreground">{subtitle}</p>}
         </div>
         <span className="text-[13px] font-semibold text-muted-foreground tabular-nums">
-          {productCount} mẫu sẵn kho
+          {productCount} sản phẩm sẵn kho
         </span>
       </div>
 
@@ -62,7 +62,7 @@ export function DenseGridHeroSearch({
           >
             <Search className="size-[18px] shrink-0" />
             <span className="min-w-0 truncate">
-              Tìm nhanh tên mẫu, chất liệu, mã SKU tại {brandName}...
+              Tìm nhanh tên sản phẩm, danh mục, mã SKU tại {brandName}...
             </span>
             <span className="ml-auto shrink-0 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
               Tìm kiếm
@@ -72,7 +72,7 @@ export function DenseGridHeroSearch({
           <SiteSearchBar
             brandName={brandName}
             shopId={shopId}
-            placeholder={`Tìm nhanh trong ${productCount} mẫu của ${brandName}...`}
+            placeholder={`Tìm nhanh trong ${productCount} sản phẩm của ${brandName}...`}
           />
         )}
       </div>

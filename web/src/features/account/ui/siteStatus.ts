@@ -129,9 +129,9 @@ export interface ReturnLifecycleStep {
 
 /** Main 6 progression milestones of the 10-status return machine (dispute/closed branches shown separately). */
 export const RETURN_MAIN_MILESTONES: readonly ReturnLifecycleStep[] = [
-  { key: "PENDING", label: "Gửi yêu cầu" },
-  { key: "AWAITING_SHIPMENT", label: "Chờ gửi hoàn" },
-  { key: "IN_TRANSIT", label: "Đang chuyển về" },
+  { key: "PENDING", label: "Chờ cửa hàng phản hồi" },
+  { key: "AWAITING_SHIPMENT", label: "Chờ gửi trả hàng" },
+  { key: "IN_TRANSIT", label: "Đang vận chuyển hàng trả" },
   { key: "RECEIVED", label: "Cửa hàng đã nhận" },
   { key: "REFUNDING", label: "Đang hoàn tiền" },
   { key: "REFUNDED", label: "Đã hoàn tiền" },

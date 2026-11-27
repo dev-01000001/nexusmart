@@ -242,7 +242,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             description="Nhập mã đơn hàng trong email xác nhận kèm số điện thoại người nhận để xem tiến trình giao hàng."
             action={
               <Button asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href="/track-order">Mở tra cứu đơn hàng</Link>
+                <Link href="/track-order">Tra cứu đơn hàng</Link>
               </Button>
             }
             className="border border-border shadow-none"
@@ -394,7 +394,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             description="Để bảo vệ quyền riêng tư, trang tra cứu công khai chỉ hiển thị thông tin người nhận đã che và khu vực giao hàng (phường/xã, tỉnh/thành phố)."
             action={
               <Button variant="outline" asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href="/orders">Mở đơn hàng của tôi</Link>
+                <Link href="/orders">Xem đơn hàng của tôi</Link>
               </Button>
             }
             className="border border-border shadow-none"
@@ -547,7 +547,9 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                               {item.product_name}
                             </p>
                             <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                              {item.sku_name ? <span>{item.sku_name}</span> : null}
+                              {item.sku_name && !/^default$/i.test(item.sku_name.trim()) ? (
+                                <span>{item.sku_name}</span>
+                              ) : null}
                               <span>Số lượng: {item.quantity}</span>
                             </p>
                           </div>

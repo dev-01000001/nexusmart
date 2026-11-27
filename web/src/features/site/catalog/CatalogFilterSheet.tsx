@@ -58,7 +58,7 @@ export function CatalogFilterSheet({
                 onOpenChange(false);
               }}
             >
-              Xóa lọc
+              Xóa bộ lọc
             </Button>
           )}
           <Button
@@ -66,7 +66,7 @@ export function CatalogFilterSheet({
             className="min-h-10 shadow-none"
             onClick={() => onOpenChange(false)}
           >
-            Xem {formatInt(matchedCount)} mẫu
+            Xem {formatInt(matchedCount)} sản phẩm
           </Button>
         </SheetFooter>
       </SheetContent>

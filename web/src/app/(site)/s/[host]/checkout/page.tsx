@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return buildSiteMetadata({
     config: ctx.payload.config,
     pageTitle: "Thanh toán",
-    description: `Thanh toán đơn hàng COD, VietQR hoặc Ví ZaloPay tại ${ctx.brandName}.`,
+    description: `Thanh toán đơn hàng COD, VietQR hoặc ví ZaloPay tại ${ctx.brandName}.`,
     siteOrigin: ctx.siteOrigin,
     pathname: "/checkout",
   });

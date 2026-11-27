@@ -2,6 +2,8 @@
 // Converts internal gateway details into clean Vietnamese buyer-facing messages so raw
 // gateway internals never reach the browser.
 
+import { formatVnd } from "../../lib/format.ts";
+
 export interface MappedClientError {
   code: string;
   message: string;
@@ -75,7 +77,7 @@ export function translatePromotionWarning(raw: string): string {
     if (match) {
       const amount = Number(match[1].replace(/,/g, ""));
       if (Number.isFinite(amount) && amount > 0) {
-        return `Đơn hàng cần tối thiểu ${amount.toLocaleString("vi-VN")}₫ để dùng mã này.`;
+        return `Đơn hàng cần tối thiểu ${formatVnd(amount)} để dùng mã này.`;
       }
     }
     return "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã này.";
@@ -260,7 +262,7 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
     return {
       code: "CART_NO_AVAILABLE_ITEMS",
       status: 409,
-      message: "Không còn sản phẩm khả dụng trong giỏ hàng để đặt đơn.",
+      message: "Không còn sản phẩm khả dụng trong giỏ hàng để đặt hàng.",
     };
   }
   if (
@@ -307,7 +309,8 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
     return {
       code: "COD_REJECTED_LIMIT_EXCEEDED",
       status: 409,
-      message: "Tài khoản tạm hạn chế đặt COD. Vui lòng chọn chuyển khoản VietQR để tiếp tục.",
+      message:
+        "Tài khoản tạm hạn chế thanh toán khi nhận hàng (COD). Vui lòng chọn chuyển khoản VietQR để tiếp tục.",
     };
   }
   if (d.includes("shopping cart is empty") || d.includes("at least one item")) {
@@ -358,7 +361,7 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
       code: "CHECKOUT_IN_PROGRESS",
       status: 409,
       message:
-        "Đơn hàng của bạn đang được xử lý. Vui lòng đợi vài giây rồi kiểm tra danh sách đơn.",
+        "Đơn hàng của bạn đang được xử lý. Vui lòng đợi vài giây rồi kiểm tra danh sách đơn hàng.",
     };
   }
   if (d.includes("buyer account is not active")) {

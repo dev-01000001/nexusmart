@@ -63,7 +63,7 @@ export function MultiSkuDirectory({
             variant="secondary"
             className="rounded-sm px-2.5 py-1 text-xs font-semibold tabular-nums"
           >
-            {formatInt(products.length)} mẫu · {formatInt(totalSkus)} SKU
+            {formatInt(products.length)} sản phẩm · {formatInt(totalSkus)} SKU
           </Badge>
           <SafeActionLink
             href={ctaHref}
@@ -104,7 +104,7 @@ export function MultiSkuDirectory({
                   <span className="col-span-full flex flex-wrap items-center gap-3 text-xs text-muted-foreground md:col-span-1 md:flex-nowrap">
                     <span>{prod.colors.length} màu</span>
                     <span>{sizeRange}</span>
-                    <span className="tabular-nums">{formatInt(totalStock)} kho</span>
+                    <span className="tabular-nums">Tồn kho: {formatInt(totalStock)}</span>
                   </span>
                   <Money vnd={prod.price} size="sm" className="justify-self-end" />
                 </>

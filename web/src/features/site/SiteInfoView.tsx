@@ -64,7 +64,7 @@ export function SiteInfoView({
 
   const fallbackPolicies: PolicyItem[] = [
     {
-      heading: "Đổi trả và hoàn tiền",
+      heading: "Chính sách đổi trả",
       detail:
         shopProfile?.returnPolicy ||
         "Hỗ trợ đổi trả trong thời hạn quy định với sản phẩm còn nguyên vẹn bao bì và phụ kiện.",
@@ -81,7 +81,7 @@ export function SiteInfoView({
     },
     {
       heading: "Kho xuất hàng",
-      detail: shopProfile?.warehouseAddress || `Xuất trực tiếp từ kho chính hãng ${brandName}.`,
+      detail: shopProfile?.warehouseAddress || `Xuất trực tiếp từ kho của ${brandName}.`,
     },
   ];
 
@@ -97,7 +97,7 @@ export function SiteInfoView({
       ? templateConfig.theme.tagline?.trim() ||
         shop.description ||
         shopProfile?.story ||
-        `${brandName} cung cấp sản phẩm chính hãng, minh bạch thông tin và tồn kho.`
+        `${brandName} cung cấp sản phẩm với thông tin và tồn kho minh bạch.`
       : `Giao nhận, đổi trả và bảo vệ đơn hàng tại ${brandName}.`;
 
   const titleCopy = mode === "about" ? `Về ${brandName}` : `Chính sách ${brandName}`;

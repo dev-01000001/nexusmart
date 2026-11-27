@@ -64,7 +64,7 @@ export const ORDER_STATUS_INFO: Record<GatewayOrderStatus, StatusMeta> = {
     label: GATEWAY_ORDER_STATUS_LABELS.DELIVERED,
     tone: "pos",
     description:
-      "Đơn hàng đã được giao thành công. Bạn có thể xác nhận đã nhận hoặc gửi yêu cầu trả hàng trong 7 ngày.",
+      "Đơn hàng đã được giao thành công. Bạn có thể xác nhận đã nhận hoặc gửi yêu cầu trả hàng/hoàn tiền trong 7 ngày.",
   },
   COMPLETED: {
     label: GATEWAY_ORDER_STATUS_LABELS.COMPLETED,
@@ -79,7 +79,7 @@ export const ORDER_STATUS_INFO: Record<GatewayOrderStatus, StatusMeta> = {
   RETURN_REQUESTED: {
     label: GATEWAY_ORDER_STATUS_LABELS.RETURN_REQUESTED,
     tone: "warn",
-    description: "Yêu cầu trả hàng của bạn đã được gửi và đang chờ cửa hàng xử lý.",
+    description: "Yêu cầu trả hàng/hoàn tiền của bạn đã được gửi và đang chờ cửa hàng xử lý.",
   },
   RETURNED: {
     label: GATEWAY_ORDER_STATUS_LABELS.RETURNED,
@@ -266,7 +266,7 @@ export function resolveUnpaidVietQrCancelGroup<
  * Natural Vietnamese confirmation copy when cancelling an unpaid multi-shop VietQR order.
  */
 export function formatUnpaidGroupCancelWarning(shopCount: number): string {
-  return `Hủy đơn chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm ${shopCount} cửa hàng`;
+  return `Hủy đơn hàng chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm ${shopCount} cửa hàng.`;
 }
 
 export function needsVietQrPayment(
@@ -316,8 +316,8 @@ function formatTimelinePaymentMethod(rawMethod: string): string {
 
 function formatCancelActorPrefix(rawActor: string): string {
   const actor = rawActor.trim().toLowerCase();
-  if (actor === "buyer") return "Khách hàng hủy đơn";
-  if (actor === "seller") return "Cửa hàng hủy đơn";
+  if (actor === "buyer") return "Khách hàng hủy đơn hàng";
+  if (actor === "seller") return "Cửa hàng hủy đơn hàng";
   if (
     actor === "admin" ||
     actor === "super_admin" ||
@@ -326,7 +326,7 @@ function formatCancelActorPrefix(rawActor: string): string {
     actor === "moderator" ||
     actor === "accountant"
   ) {
-    return "Quản trị viên hủy đơn";
+    return "Quản trị viên hủy đơn hàng";
   }
   return "Hủy đơn hàng";
 }
@@ -371,7 +371,7 @@ export function localizeRefundReason(raw: string | null | undefined): string {
     return "Xung đột đồng bộ khi đổi phương thức thanh toán";
   }
   if (lower === "reconciliation_refund") {
-    return "Hoàn tiền từ hàng đợi đối soát thanh toán";
+    return "Hoàn tiền từ đối soát thanh toán";
   }
   if (lower === "reconciliation_overpayment") {
     return "Hoàn tiền chênh lệch thanh toán dư (đối soát)";
@@ -388,9 +388,9 @@ export function localizeRefundReason(raw: string | null | undefined): string {
     const detail = (cancelledMatch[2] ?? "").trim();
     return detail ? `${prefix}: ${detail}` : prefix;
   }
-  if (lower === "buyer_cancelled") return "Khách hàng hủy đơn";
-  if (lower === "seller_cancelled") return "Cửa hàng hủy đơn";
-  if (lower === "admin_cancelled") return "Quản trị viên hủy đơn";
+  if (lower === "buyer_cancelled") return "Khách hàng hủy đơn hàng";
+  if (lower === "seller_cancelled") return "Cửa hàng hủy đơn hàng";
+  if (lower === "admin_cancelled") return "Quản trị viên hủy đơn hàng";
 
   return trimmed;
 }
@@ -517,7 +517,7 @@ function localizeCoreTimelineNote(trimmed: string): string {
     return "Khách hàng đã đổi sang thanh toán khi nhận hàng (COD) và đơn hàng được xác nhận.";
   }
   if (lower.includes("payment succeeded")) {
-    return "Hệ thống đã xác nhận thanh toán thành công.";
+    return "Hệ thống đã xác nhận thanh toán.";
   }
   if (lower.includes("payment_timeout_expired") || lower.includes("payment expired")) {
     return "Đơn hàng tự động hủy do quá hạn thanh toán.";
@@ -823,33 +823,33 @@ export const RETURN_STATUS_INFO: Record<string, StatusMeta> = {
     label: "Chờ cửa hàng phản hồi",
     tone: "warn",
     description:
-      "Cửa hàng có 3 ngày để phản hồi. Nếu quá hạn chưa phản hồi, hệ thống tự động chấp nhận yêu cầu trả hàng.",
+      "Cửa hàng có 3 ngày để phản hồi. Nếu quá hạn chưa phản hồi, hệ thống tự động chấp thuận yêu cầu trả hàng/hoàn tiền.",
   },
   AWAITING_SHIPMENT: {
-    label: "Chờ gửi hàng trả về",
+    label: "Chờ gửi trả hàng",
     tone: "warn",
     description:
       "Vui lòng đóng gói và bàn giao kiện hàng trả theo mã vận đơn trong vòng 5 ngày để tiếp tục hoàn tiền.",
   },
   IN_TRANSIT: {
-    label: "Hàng trả đang vận chuyển",
+    label: "Đang vận chuyển hàng trả",
     tone: "neutral",
     description: "Đơn vị vận chuyển đã lấy hàng trả và đang chuyển về kho cửa hàng.",
   },
   RECEIVED: {
-    label: "Cửa hàng đã nhận hàng trả",
+    label: "Cửa hàng đã nhận",
     tone: "neutral",
     description:
       "Cửa hàng có 3 ngày để kiểm tra hàng trả và xác nhận hoàn tiền. Nếu quá hạn, hệ thống tự động xác nhận.",
   },
   REFUNDING: {
-    label: "Đang xử lý hoàn tiền",
+    label: "Đang hoàn tiền",
     tone: "warn",
     description:
-      "Yêu cầu trả hàng đã được duyệt. Hệ thống đang tạo lệnh hoàn tiền cho đơn hàng của bạn.",
+      "Yêu cầu trả hàng/hoàn tiền đã được duyệt. Hệ thống đang tạo lệnh hoàn tiền cho đơn hàng của bạn.",
   },
   REFUNDED: {
-    label: "Đã tạo hoàn tiền",
+    label: "Đã hoàn tiền",
     tone: "pos",
     description:
       "Đơn hàng đã hoàn tất thủ tục trả hàng và ghi nhận lệnh hoàn tiền. Theo dõi tiến trình chuyển khoản bên dưới.",
@@ -858,10 +858,10 @@ export const RETURN_STATUS_INFO: Record<string, StatusMeta> = {
     label: "Cửa hàng từ chối",
     tone: "neg",
     description:
-      "Cửa hàng đã từ chối yêu cầu. Bạn có 3 ngày để mở khiếu nại lên NexusMart nếu không đồng ý.",
+      "Cửa hàng đã từ chối yêu cầu. Bạn có 3 ngày để gửi khiếu nại lên NexusMart nếu không đồng ý.",
   },
   ESCALATED: {
-    label: "Đang khiếu nại lên nền tảng",
+    label: "Đang khiếu nại",
     tone: "warn",
     description:
       "Quản trị viên NexusMart đang xem xét chứng từ hai bên để đưa ra quyết định phân xử.",
@@ -873,9 +873,9 @@ export const RETURN_STATUS_INFO: Record<string, StatusMeta> = {
       "Quản trị viên yêu cầu bổ sung thêm thông tin hoặc liên kết bằng chứng trong vòng 3 ngày.",
   },
   CLOSED: {
-    label: "Đã đóng yêu cầu",
+    label: "Đã đóng",
     tone: "neutral",
-    description: "Yêu cầu trả hàng đã đóng và đơn hàng được chuyển sang trạng thái Hoàn tất.",
+    description: "Yêu cầu trả hàng/hoàn tiền đã đóng và đơn hàng chuyển sang trạng thái Hoàn tất.",
   },
 };
 
@@ -885,7 +885,7 @@ export function getReturnStatusInfo(rawStatus: string | undefined): StatusMeta {
     RETURN_STATUS_INFO[key] ?? {
       label: "Đang xử lý trả hàng",
       tone: "neutral",
-      description: "Yêu cầu trả hàng đang được hệ thống cập nhật.",
+      description: "Yêu cầu trả hàng/hoàn tiền đang được hệ thống cập nhật.",
     }
   );
 }
@@ -934,7 +934,7 @@ export function getRefundStatusInfo(
     if (wallet && !settledViaBank) {
       return { label: "Đã hoàn về ví ZaloPay", tone: "pos" };
     }
-    return { label: "Đã chuyển khoản hoàn tiền", tone: "pos" };
+    return { label: "Đã hoàn tiền", tone: "pos" };
   }
   if (key === "FAILED") {
     return { label: "Hoàn tiền thất bại", tone: "neg" };
@@ -943,7 +943,7 @@ export function getRefundStatusInfo(
     return { label: "Chờ phê duyệt hoàn tiền", tone: "warn" };
   }
   if (key === "REJECTED") {
-    return { label: "Từ chối phê duyệt hoàn tiền", tone: "neg" };
+    return { label: "Từ chối hoàn tiền", tone: "neg" };
   }
   if (key === "MANUAL_REVIEW") {
     return { label: "Cần cung cấp tài khoản ngân hàng hoàn tiền", tone: "warn" };
@@ -952,7 +952,7 @@ export function getRefundStatusInfo(
     if (wallet) {
       return { label: "Đang hoàn về ví ZaloPay", tone: "warn" };
     }
-    return { label: "Chờ chuyển khoản hoàn tiền", tone: "warn" };
+    return { label: "Chờ chuyển khoản", tone: "warn" };
   }
   return { label: "Đang cập nhật hoàn tiền", tone: "neutral" };
 }
@@ -1054,7 +1054,7 @@ export function getTimelineEventTitle(
     case "CANCELLED":
       return "Đơn hàng đã hủy";
     case "RETURN_REQUESTED":
-      return "Đã gửi yêu cầu trả hàng";
+      return "Đã gửi yêu cầu trả hàng/hoàn tiền";
     case "RETURNED":
       return "Hoàn tất trả hàng";
     default:
@@ -1113,7 +1113,7 @@ export function getShopStatusInfo(status: string, rejectionReason?: string): Sta
         };
       }
       return {
-        label: "Đang chờ duyệt",
+        label: "Chờ duyệt",
         tone: "warn",
         description:
           "Hồ sơ đăng ký cửa hàng của bạn đã được gửi và đang chờ quản trị viên xét duyệt.",
@@ -1127,16 +1127,16 @@ export function getShopStatusInfo(status: string, rejectionReason?: string): Sta
       };
     case "REJECTED":
       return {
-        label: "Chưa được duyệt",
+        label: "Đã từ chối",
         tone: "neg",
         description:
           "Hồ sơ cửa hàng chưa đạt yêu cầu. Vui lòng xem lý do và cập nhật hồ sơ đăng ký mới.",
       };
     case "SUSPENDED":
       return {
-        label: "Tạm ngưng",
+        label: "Tạm khóa",
         tone: "neg",
-        description: "Cửa hàng hiện đang tạm ngưng hoạt động. Vui lòng liên hệ bộ phận hỗ trợ.",
+        description: "Cửa hàng hiện đang tạm khóa. Vui lòng liên hệ bộ phận hỗ trợ.",
       };
     default:
       return {
@@ -1185,7 +1185,7 @@ export function getVoucherScopeLabel(scope: string, shopName?: string): string {
     case "PLATFORM":
       return "Nền tảng";
     case "FREESHIP":
-      return "Vận chuyển";
+      return "Miễn phí vận chuyển";
     case "SHOP":
       return shopName || "Cửa hàng";
     default:

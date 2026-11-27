@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
   if (data.discontinued) {
     return {
-      title: `${data.discontinuedName} — Ngừng kinh doanh`,
+      title: `${data.discontinuedName} · Ngừng kinh doanh`,
       description: `Sản phẩm ${data.discontinuedName} hiện đã ngừng kinh doanh tại ${ctx.brandName}.`,
       robots: { index: false, follow: true },
     };
@@ -75,7 +75,7 @@ export default async function SubdomainSiteProductDetailPage({ params }: PagePro
         <section>
           <EmptyState
             icon={PackageX}
-            title="Sản phẩm này đã ngừng kinh doanh."
+            title="Sản phẩm này đã ngừng kinh doanh"
             description="Bạn có thể xem các sản phẩm đang mở bán khác của cửa hàng bên dưới."
             className="rounded-lg border border-border shadow-none"
             action={

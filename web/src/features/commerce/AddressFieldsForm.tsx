@@ -273,7 +273,7 @@ export function AddressFieldsForm({
           data-shake-target=""
         >
           <FieldLabel htmlFor={provId}>
-            Tỉnh / Thành phố ({provinces.length > 0 ? `${provinces.length} tỉnh/thành` : "mới"})
+            Tỉnh/thành phố ({provinces.length > 0 ? `${provinces.length} tỉnh/thành` : "mới"})
           </FieldLabel>
           <input type="hidden" name={fieldNames.province} value={provinceCode} />
           <LocationCombobox
@@ -300,7 +300,7 @@ export function AddressFieldsForm({
         >
           <div className="flex items-center justify-between gap-2">
             <FieldLabel htmlFor={wardId}>
-              Phường / Xã
+              Phường/xã
               {!loadingWards && wards.length > 0 && (
                 <span className="font-normal text-muted-foreground tabular-nums" aria-live="polite">
                   {" "}

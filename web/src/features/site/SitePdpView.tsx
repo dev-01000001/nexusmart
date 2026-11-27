@@ -184,7 +184,7 @@ export function SitePdpView({
           if (color.hex) attributes.color_hex = color.hex;
         }
         const skuSize = String(sku.size ?? "").trim();
-        if (skuSize && skuSize !== "Mặc định") {
+        if (skuSize && skuSize !== "Mặc định" && !/^default$/i.test(skuSize)) {
           attributes.size = skuSize;
         }
       }
@@ -346,7 +346,7 @@ export function SitePdpView({
         if (!active) return;
         setShipQuotes([]);
         setShipQuoteError(
-          "Không thể ước tính phí vận chuyển cho khu vực này lúc này. Vui lòng thử lại sau."
+          "Không thể ước tính phí vận chuyển cho khu vực này. Vui lòng thử lại sau."
         );
       })
       .finally(() => {
@@ -416,7 +416,7 @@ export function SitePdpView({
       setAddedNotice(
         mode === "buy"
           ? "Xem trước: nút Mua ngay sẽ đưa tới thanh toán khi xuất bản."
-          : "Xem trước: sản phẩm sẽ được thêm vào giỏ khi xuất bản."
+          : "Xem trước: sản phẩm sẽ được thêm vào giỏ hàng khi xuất bản."
       );
       return;
     }
@@ -594,7 +594,7 @@ export function SitePdpView({
                 <TableHead>Mã SKU</TableHead>
                 <TableHead>Phân loại</TableHead>
                 <TableHead>Giá</TableHead>
-                <TableHead>Tồn</TableHead>
+                <TableHead>Tồn kho</TableHead>
                 <TableHead>Chọn</TableHead>
               </TableRow>
             </TableHeader>
@@ -629,7 +629,7 @@ export function SitePdpView({
                         variant={isSelected ? "default" : available ? "secondary" : "neutral"}
                         className="rounded-sm"
                       >
-                        {isSelected ? "Đang chọn" : available ? "Chọn" : "Hết"}
+                        {isSelected ? "Đang chọn" : available ? "Chọn" : "Hết hàng"}
                       </Badge>
                     </TableCell>
                   </TableRow>
@@ -742,7 +742,7 @@ export function SitePdpView({
         <AccordionContent className="space-y-3.5 pb-4 text-sm leading-6 text-foreground/90">
           <p className="max-w-[66ch]">
             Hỗ trợ đổi trả theo chính sách cửa hàng. Thanh toán linh hoạt qua COD, chuyển khoản
-            VietQR hoặc Ví ZaloPay trực tiếp tại {brandName}.
+            VietQR hoặc ví ZaloPay trực tiếp tại {brandName}.
           </p>
 
           {!previewMode && provinces.length > 0 && skuId && (
@@ -884,7 +884,7 @@ export function SitePdpView({
                                 {rev.created_at ? ` · ${formatDateVi(rev.created_at)}` : ""}
                               </span>
                             </div>
-                            {rev.sku_name && (
+                            {rev.sku_name && !/^default$/i.test(rev.sku_name.trim()) && (
                               <span className="text-xs text-muted-foreground">
                                 Phân loại: {rev.sku_name}
                               </span>
@@ -1196,7 +1196,7 @@ export function SitePdpView({
           </div>
         ) : (
           <Button type="button" size="lg" className="min-h-11 w-full shadow-none" disabled>
-            Tạm hết hàng
+            Hết hàng
           </Button>
         )}
 
@@ -1234,7 +1234,9 @@ export function SitePdpView({
           : "grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6";
 
   const mobileVariantLabel = selectedVariantLabel;
-  const drawerVariantLabel = [selectedVariantLabel, `SL ${clampedQty}`].filter(Boolean).join(" · ");
+  const drawerVariantLabel = [selectedVariantLabel, `Số lượng: ${clampedQty}`]
+    .filter(Boolean)
+    .join(" · ");
 
   const storyColsClass =
     storySpecs.length === 1

@@ -208,15 +208,15 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   PENDING_PAYMENT: "Chờ thanh toán",
   PAID: "Đã thanh toán",
   CONFIRMED: "Đã xác nhận",
-  PREPARING: "Đang chuẩn bị hàng",
-  PROCESSING: "Đang chuẩn bị hàng",
+  PREPARING: "Đang chuẩn bị",
+  PROCESSING: "Đang chuẩn bị",
   PACKING: "Đang đóng gói",
-  SHIPPING: "Đang giao hàng",
-  SHIPPED: "Đang giao hàng",
-  DELIVERED: "Đã giao hàng",
-  COMPLETED: "Hoàn thành",
+  SHIPPING: "Đang giao",
+  SHIPPED: "Đang giao",
+  DELIVERED: "Đã giao",
+  COMPLETED: "Hoàn tất",
   CANCELLED: "Đã hủy",
-  RETURN_REQUESTED: "Đang yêu cầu trả hàng",
+  RETURN_REQUESTED: "Yêu cầu trả hàng",
   RETURN_APPROVED: "Đã duyệt trả hàng",
   RETURNED: "Đã trả hàng",
   REFUNDED: "Đã hoàn tiền",
@@ -243,6 +243,8 @@ export function getToolActivityLabel(toolName: string): string {
 }
 
 const TECHNICAL_JARGON_RE = /\b(jwt|sse|rag|pgvector|token|sandbox|grpc|sql|redis|nats)\b/i;
+const VIETNAMESE_DIACRITIC_RE =
+  /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
 
 export function sanitizeAssistantError(code?: string, rawMessage?: string): string {
   const normalizedCode = (code ?? "").trim().toUpperCase();
@@ -256,8 +258,8 @@ export function sanitizeAssistantError(code?: string, rawMessage?: string): stri
     return "Lượt hỗ trợ tự động hôm nay đã đạt giới hạn. Bạn có thể nhắn trực tiếp với nhân viên cửa hàng.";
   }
   const clean = (rawMessage ?? "").trim();
-  if (!clean || TECHNICAL_JARGON_RE.test(clean)) {
-    return "Trợ lý tạm thời chưa thể trả lời lúc này. Vui lòng hỏi lại hoặc nhắn trực tiếp với nhân viên cửa hàng.";
+  if (!clean || TECHNICAL_JARGON_RE.test(clean) || !VIETNAMESE_DIACRITIC_RE.test(clean)) {
+    return "Trợ lý AI hiện không thể trả lời. Vui lòng hỏi lại hoặc nhắn trực tiếp với nhân viên cửa hàng.";
   }
   return clean;
 }
@@ -390,18 +392,18 @@ function parseProductCard(raw: unknown): AssistantProductCard | null {
         : undefined;
   let stockLabel: string | undefined;
   if (typeof stockCount === "number") {
-    stockLabel = stockCount > 0 ? "Còn hàng" : "Tạm hết hàng";
+    stockLabel = stockCount > 0 ? "Còn hàng" : "Hết hàng";
   } else if (typeof inStockFlag === "boolean") {
-    stockLabel = inStockFlag ? "Còn hàng" : "Tạm hết hàng";
+    stockLabel = inStockFlag ? "Còn hàng" : "Hết hàng";
   } else if (candidateSkus.length > 0) {
     const skuStocks = candidateSkus
       .map((s) => asInt(s.available_stock ?? s.stock))
       .filter((v): v is number => typeof v === "number");
     if (skuStocks.length > 0) {
-      stockLabel = skuStocks.some((v) => v > 0) ? "Còn hàng" : "Tạm hết hàng";
+      stockLabel = skuStocks.some((v) => v > 0) ? "Còn hàng" : "Hết hàng";
     }
   } else if (asString(raw.status).toUpperCase() === "OUT_OF_STOCK") {
-    stockLabel = "Tạm hết hàng";
+    stockLabel = "Hết hàng";
   }
 
   const skuIds = Array.isArray(raw.sku_ids) ? raw.sku_ids : [];
@@ -439,12 +441,13 @@ function parsePendingCartAction(
     asString(raw.product_name ?? raw.productName ?? raw.name ?? raw.title) || "Sản phẩm đã chọn";
   const quantity = Math.max(1, Math.min(999, asInt(raw.quantity ?? raw.qty) ?? 1));
   const priceVnd = asInt(raw.price_vnd ?? raw.priceVnd ?? raw.unit_price_vnd);
-  const size = asString(raw.size) || undefined;
-  const color = asString(raw.color ?? raw.color_name);
-  const variantLabel =
-    asString(raw.variant_label ?? raw.variantLabel ?? raw.sku_name ?? raw.skuName) ||
-    [color, size].filter(Boolean).join(" / ") ||
-    undefined;
+  const rawSize = asString(raw.size);
+  const size = rawSize && !/^default$/i.test(rawSize) ? rawSize : undefined;
+  const rawColor = asString(raw.color ?? raw.color_name);
+  const color = rawColor && !/^default$/i.test(rawColor) ? rawColor : "";
+  const rawVariant = asString(raw.variant_label ?? raw.variantLabel ?? raw.sku_name ?? raw.skuName);
+  const cleanVariant = rawVariant && !/^default$/i.test(rawVariant) ? rawVariant : "";
+  const variantLabel = cleanVariant || [color, size].filter(Boolean).join(" / ") || undefined;
   const safeImage = sanitizeSafeUrl(asString(raw.image ?? raw.image_url ?? raw.imageUrl));
 
   return {
@@ -798,7 +801,7 @@ export function normalizeSellerReport(
           label: "Tổng số đơn",
           value: formatInt(totalOrders),
           ...(typeof completedOrders === "number"
-            ? { caption: `${formatInt(completedOrders)} đơn hoàn thành` }
+            ? { caption: `${formatInt(completedOrders)} đơn hoàn tất` }
             : {}),
           tone: "neutral",
         });

@@ -18,7 +18,7 @@ const SiteAssistantWidget = dynamic(
         aria-live="polite"
         className="flex h-[120px] w-[min(360px,calc(100vw-24px))] items-center justify-center rounded-xl border border-border bg-card px-4 text-sm text-muted-foreground shadow-overlay"
       >
-        Đang mở trợ lý mua sắm…
+        Đang mở Trợ lý AI…
       </div>
     ),
   }
@@ -196,9 +196,9 @@ export function SiteSupportDock({
                   <Sparkles className="size-[18px]" />
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-sm leading-tight font-semibold">Trợ lý mua sắm AI</span>
+                  <span className="text-sm leading-tight font-semibold">Trợ lý AI</span>
                   <span className="text-[13px] leading-snug text-muted-foreground">
-                    Tư vấn sản phẩm, chọn kích cỡ, tra cứu đơn hàng
+                    Tư vấn sản phẩm, phân loại, tra cứu đơn hàng
                   </span>
                 </span>
               </button>

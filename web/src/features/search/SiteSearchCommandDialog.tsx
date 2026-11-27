@@ -66,7 +66,7 @@ export function SiteSearchCommandDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Tìm sản phẩm tại ${brandName}`}
-      description="Nhập tên sản phẩm, chất liệu hoặc chọn gợi ý bên dưới."
+      description="Nhập tên sản phẩm, danh mục hoặc chọn gợi ý bên dưới."
     >
       <CommandInput
         placeholder={`Tìm sản phẩm tại ${brandName}...`}
@@ -75,7 +75,9 @@ export function SiteSearchCommandDialog({
       />
       <CommandList>
         <CommandEmpty>
-          {loading ? "Đang tìm gợi ý..." : "Không có gợi ý khớp. Nhấn Enter để tìm trong cửa hàng."}
+          {loading
+            ? "Đang tìm gợi ý..."
+            : "Không có gợi ý phù hợp. Nhấn Enter để tìm trong cửa hàng."}
         </CommandEmpty>
 
         {!isShowingRecent && (

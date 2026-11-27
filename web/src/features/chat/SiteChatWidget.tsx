@@ -79,7 +79,7 @@ function connectionStatusMeta(status: ChatConnectionStatus): {
     case "connecting":
       return { label: "Đang kết nối", tone: "sync" };
     case "reconnecting":
-      return { label: "Đang đồng bộ", tone: "sync" };
+      return { label: "Đang kết nối lại", tone: "sync" };
     default:
       return { label: "Sẵn sàng", tone: "idle" };
   }
@@ -534,7 +534,7 @@ export function SiteChatWidget({
                 Nhắn trực tiếp cho {brandName}
               </p>
               <p className="max-w-xs text-[13px] leading-5 text-muted-foreground">
-                Đăng nhập để hỏi kích cỡ, chất liệu hoặc kiểm tra nhanh đơn hàng.
+                Đăng nhập để hỏi về sản phẩm, phân loại hoặc kiểm tra nhanh đơn hàng.
               </p>
               <Button asChild size="sm" className="mt-1 min-h-10 shadow-none">
                 <Link href={loginHref}>Đăng nhập để nhắn tin</Link>
@@ -573,7 +573,7 @@ export function SiteChatWidget({
                         onClick={handleSendProductContext}
                         disabled={sending || !conversationId}
                       >
-                        Gửi mẫu
+                        Gửi sản phẩm
                       </Button>
                     </div>
                   )}
@@ -634,7 +634,7 @@ export function SiteChatWidget({
                   </div>
                 ) : messages.length === 0 ? (
                   <p className="py-8 text-center text-xs leading-5 text-muted-foreground">
-                    Nhắn cho {brandName} khi bạn cần tư vấn mẫu, kích cỡ hoặc đơn hàng.
+                    Nhắn cho {brandName} khi bạn cần tư vấn sản phẩm, phân loại hoặc đơn hàng.
                   </p>
                 ) : (
                   messages.map((msg) => {
@@ -658,7 +658,7 @@ export function SiteChatWidget({
                               if (!safeImg) {
                                 return (
                                   <span className="text-xs opacity-75">
-                                    Ảnh đính kèm không hiển thị được.
+                                    Không thể hiển thị ảnh đính kèm.
                                   </span>
                                 );
                               }
@@ -731,7 +731,7 @@ export function SiteChatWidget({
                                       {card.label}
                                     </span>
                                     <span className="text-[11px] font-medium text-brand">
-                                      Xem chi tiết đơn
+                                      Xem chi tiết đơn hàng
                                     </span>
                                   </span>
                                 </Link>
@@ -759,7 +759,7 @@ export function SiteChatWidget({
                 >
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                   <span>
-                    Không chia sẻ số điện thoại hoặc giao dịch ngoài NexusMart để giữ quyền đổi trả
+                    Không chia sẻ số điện thoại hoặc giao dịch ngoài NexusMart để giữ quyền trả hàng
                     và hoàn tiền.
                   </span>
                 </div>
@@ -784,7 +784,7 @@ export function SiteChatWidget({
                     className="h-9 flex-1 bg-background text-xs"
                     value={imageUrl}
                     onChange={(e) => setImageUrl(e.target.value)}
-                    placeholder="Dán liên kết ảnh (/... hoặc https://...)"
+                    placeholder="Dán liên kết ảnh (https://...)"
                     aria-label="Liên kết ảnh cần gửi"
                   />
                   <Button

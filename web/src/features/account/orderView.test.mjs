@@ -9,7 +9,12 @@ import {
   mapOrderStatus,
   mapPaymentStatus,
 } from "./orderView.ts";
-import { getOrderStatusInfo, getPaymentStatusInfo, getTimelineEventTitle } from "./orderMeta.ts";
+import {
+  getOrderStatusInfo,
+  getPaymentStatusInfo,
+  getShopStatusInfo,
+  getTimelineEventTitle,
+} from "./orderMeta.ts";
 
 const lookups = {
   product: (id) =>
@@ -630,4 +635,29 @@ test("timeline titles distinguish switched-to-COD confirmations and shipment cre
   );
   const buyerOnline = mapGatewayOrder(paidOnline, lookups);
   assert.equal(buyerOnline.timeline[1].title, "Đã nhận thanh toán");
+});
+
+test("mapGatewayOrder never exposes raw SKU sentinel Default and getShopStatusInfo follows canonical labels", () => {
+  const orderWithDefaultSku = gwOrder({
+    items: [
+      {
+        sku_id: "sku-def",
+        product_id: "prod-unlisted",
+        product_name: "Đèn bàn",
+        sku_name: "Default",
+        quantity: 1,
+        unit_price_vnd: 250000,
+        effective_unit_price_vnd: 250000,
+        line_total_vnd: 250000,
+      },
+    ],
+  });
+  const view = mapGatewayOrder(orderWithDefaultSku, lookups);
+  assert.equal(view.items[0].variantLabel, "Mặc định");
+  assert.equal(view.items[0].colorName, "Mặc định");
+  assert.equal(view.items[0].variantLabel.includes("Default"), false);
+
+  assert.equal(getShopStatusInfo("PENDING", "").label, "Chờ duyệt");
+  assert.equal(getShopStatusInfo("REJECTED").label, "Đã từ chối");
+  assert.equal(getShopStatusInfo("SUSPENDED").label, "Tạm khóa");
 });

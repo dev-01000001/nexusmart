@@ -328,7 +328,7 @@ export function AccountAddressForm({
         >
           {legacyPanelOpen
             ? "Ẩn công cụ quy đổi địa chỉ cũ"
-            : "Quy đổi địa chỉ cũ (Tỉnh / Quận / Phường)"}
+            : "Quy đổi địa chỉ cũ (tỉnh/quận/phường)"}
         </Button>
       </div>
       {legacyPanelOpen && (
@@ -338,7 +338,7 @@ export function AccountAddressForm({
           </FieldDescription>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field>
-              <FieldLabel htmlFor="acc-legacy-province">Tỉnh / Thành phố cũ</FieldLabel>
+              <FieldLabel htmlFor="acc-legacy-province">Tỉnh/thành phố cũ</FieldLabel>
               <Input
                 id="acc-legacy-province"
                 type="text"
@@ -350,7 +350,7 @@ export function AccountAddressForm({
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="acc-legacy-district">Quận / Huyện cũ</FieldLabel>
+              <FieldLabel htmlFor="acc-legacy-district">Quận/huyện cũ</FieldLabel>
               <Input
                 id="acc-legacy-district"
                 type="text"
@@ -362,7 +362,7 @@ export function AccountAddressForm({
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="acc-legacy-ward">Phường / Xã cũ</FieldLabel>
+              <FieldLabel htmlFor="acc-legacy-ward">Phường/xã cũ</FieldLabel>
               <Input
                 id="acc-legacy-ward"
                 type="text"

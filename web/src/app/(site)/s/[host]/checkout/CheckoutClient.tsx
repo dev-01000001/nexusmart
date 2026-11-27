@@ -126,14 +126,14 @@ const PAYMENT_METHOD_COPY: Record<
   { title: string; shortLabel: string; description: string }
 > = {
   VIETQR: {
-    title: "Chuyển khoản nhanh VietQR",
+    title: "Chuyển khoản VietQR",
     shortLabel: "VietQR",
     description: "Quét mã bằng ứng dụng ngân hàng, xác nhận tự động.",
   },
   ZALOPAY: {
     title: "Ví điện tử ZaloPay",
     shortLabel: "ZaloPay",
-    description: "Thanh toán qua ứng dụng hoặc cổng thanh toán Ví ZaloPay.",
+    description: "Thanh toán qua ứng dụng hoặc cổng thanh toán ví ZaloPay.",
   },
   COD: {
     title: "Thanh toán khi nhận hàng (COD)",
@@ -645,7 +645,10 @@ export function CheckoutClient({
             status: "error",
             breakdown: null,
             rejectedFlashSaleItemIds: [],
-            error: err instanceof ApiError ? err.message : "Chưa cập nhật được ưu đãi.",
+            error:
+              err instanceof ApiError
+                ? err.message
+                : "Không thể cập nhật ưu đãi. Vui lòng thử lại.",
           });
         }
       });
@@ -777,7 +780,7 @@ export function CheckoutClient({
     e.preventDefault();
     const clean = promoCodeInput.trim().toUpperCase();
     if (!clean) {
-      setPromoFeedback({ ok: false, message: "Nhập mã giảm giá trước khi áp dụng." });
+      setPromoFeedback({ ok: false, message: "Vui lòng nhập mã giảm giá trước khi áp dụng." });
       return;
     }
     if (promoValidating) return;
@@ -840,14 +843,17 @@ export function CheckoutClient({
         ok: true,
         message:
           res.discount_vnd > 0
-            ? `Đã áp mã ${res.voucher.code} (-${formatVnd(res.discount_vnd)}).`
+            ? `Đã áp dụng mã ${res.voucher.code} (-${formatVnd(res.discount_vnd)}).`
             : `Đã chọn mã ${res.voucher.code}.`,
       });
       setPromoCodeInput("");
     } catch (err) {
       setPromoFeedback({
         ok: false,
-        message: err instanceof ApiError ? err.message : "Chưa kiểm tra được mã giảm giá.",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Không thể kiểm tra mã giảm giá. Vui lòng thử lại.",
       });
     } finally {
       setPromoValidating(false);
@@ -883,7 +889,7 @@ export function CheckoutClient({
     if (isSubmitting || submittingRef.current) return;
     if (!selectedAddress) {
       setOpenStage("address");
-      setFormError("Chọn hoặc thêm địa chỉ nhận hàng trước khi đặt.");
+      setFormError("Vui lòng chọn hoặc thêm địa chỉ nhận hàng trước khi đặt hàng.");
       return;
     }
     if (!activeGroup || cartItems.length === 0) {
@@ -986,8 +992,8 @@ export function CheckoutClient({
       if (isOnlinePending) {
         showToast(
           resMethod === "ZALOPAY"
-            ? "Đã tạo đơn. Hoàn tất thanh toán qua Ví ZaloPay."
-            : "Đã tạo đơn. Quét mã VietQR để thanh toán."
+            ? "Đã tạo đơn hàng. Hoàn tất thanh toán qua ví ZaloPay."
+            : "Đã tạo đơn hàng. Quét mã VietQR để thanh toán."
         );
         const q = firstOrderId ? `?order=${encodeURIComponent(firstOrderId)}` : "";
         router.push(`/checkout/pending/${encodeURIComponent(res.payment_id)}${q}`);
@@ -1075,7 +1081,7 @@ export function CheckoutClient({
         {renderHeader()}
         <EmptyState
           icon={LogIn}
-          title="Đăng nhập để hoàn tất đơn hàng."
+          title="Đăng nhập để hoàn tất đơn hàng"
           description={`Đăng nhập để chọn địa chỉ nhận hàng và phương thức thanh toán tại ${brandName}.`}
           className="border border-border shadow-none"
           action={
@@ -1093,7 +1099,7 @@ export function CheckoutClient({
       <SitePageFrame>
         {renderHeader()}
         <ErrorState
-          title="Chưa kết nối được trang thanh toán."
+          title="Không thể tải trang thanh toán"
           description={cartError}
           onRetry={() => void refreshCart()}
           className="border border-border shadow-none"
@@ -1110,7 +1116,7 @@ export function CheckoutClient({
         {showOrderCheckNotice ? (
           <EmptyState
             icon={ShoppingBag}
-            title="Đơn hàng trước có thể đã được tạo."
+            title="Đơn hàng trước có thể đã được tạo"
             description="Giỏ hàng hiện đã trống. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại."
             className="border border-border shadow-none"
             action={
@@ -1122,7 +1128,7 @@ export function CheckoutClient({
         ) : (
           <EmptyState
             icon={ShoppingBag}
-            title="Chưa có sản phẩm nào để thanh toán."
+            title="Chưa có sản phẩm nào để thanh toán"
             description={`Chọn sản phẩm tại ${brandName} rồi quay lại hoàn tất đơn hàng.`}
             className="border border-border shadow-none"
             action={
@@ -1285,7 +1291,7 @@ export function CheckoutClient({
             aria-describedby={promoFeedback ? `${inputIdPrefix}-code-feedback` : undefined}
             value={promoCodeInput}
             onChange={(e) => setPromoCodeInput(e.target.value)}
-            placeholder="Nhập mã"
+            placeholder="Nhập mã giảm giá"
           />
           <Button
             type="submit"
@@ -1296,7 +1302,7 @@ export function CheckoutClient({
             {promoValidating ? (
               <>
                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                <span>Đang kiểm tra</span>
+                <span>Đang kiểm tra...</span>
               </>
             ) : (
               "Áp dụng"
@@ -1373,7 +1379,7 @@ export function CheckoutClient({
       <dl className="space-y-2 text-sm">
         <div className="flex items-baseline justify-between gap-3">
           <dt className="text-muted-foreground">
-            Tạm tính (<span className="tabular-nums">{totalQty}</span>)
+            Tạm tính (<span className="tabular-nums">{totalQty}</span> sản phẩm)
           </dt>
           <dd className="font-medium text-foreground tabular-nums">{formatVnd(subtotal)}</dd>
         </div>
@@ -1414,7 +1420,7 @@ export function CheckoutClient({
               {formatVnd(shippingFeeTotal)}
             </dd>
           ) : (
-            <dd className="text-xs text-muted-foreground">Phí tính khi đặt</dd>
+            <dd className="text-xs text-muted-foreground">Tính khi đặt hàng</dd>
           )}
         </div>
         {shopFreeshipDiscount > 0 && (
@@ -1462,7 +1468,7 @@ export function CheckoutClient({
                 disabled={isSubmitting}
                 onClick={handleStartNewOrderAttempt}
               >
-                Đặt đơn mới
+                Tạo đơn hàng mới
               </Button>
             </div>
           </AlertDescription>
@@ -1501,7 +1507,7 @@ export function CheckoutClient({
                   disabled={isSubmitting}
                   onClick={handleStartNewOrderAttempt}
                 >
-                  Đặt đơn mới
+                  Tạo đơn hàng mới
                 </Button>
               </div>
             )}
@@ -1540,7 +1546,7 @@ export function CheckoutClient({
         {isSubmitting ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            <span>Đang tạo đơn hàng</span>
+            <span>Đang tạo đơn hàng...</span>
           </>
         ) : isCalculating ? (
           "Đang tính…"
@@ -1572,7 +1578,7 @@ export function CheckoutClient({
                     </span>
                   </span>
                   <Badge variant="secondary" className="rounded-full tabular-nums">
-                    {totalQty} SP
+                    {totalQty} sản phẩm
                   </Badge>
                 </span>
               </AccordionTrigger>
@@ -1856,7 +1862,9 @@ export function CheckoutClient({
                       </button>
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        {quotesFailed ? "Phí tính khi đặt." : "Tính phí theo địa chỉ nhận hàng."}
+                        {quotesFailed
+                          ? "Phí vận chuyển được tính khi đặt hàng."
+                          : "Tính phí theo địa chỉ nhận hàng."}
                       </p>
                     )
                   ) : null}
@@ -2119,9 +2127,7 @@ export function CheckoutClient({
                         size="sm"
                         className="h-auto min-h-9 px-0 text-brand"
                       >
-                        <Link href="/account#verify-phone">
-                          Xác minh số điện thoại ngay để bật COD
-                        </Link>
+                        <Link href="/account#verify-phone">Xác minh số điện thoại để bật COD</Link>
                       </Button>
                     </div>
                   )}

@@ -40,7 +40,7 @@ export function SiteSearchModal({
             Tìm trong {brandName}
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
-            Nhập tên mẫu, chất liệu hoặc màu sắc cần tìm.
+            Nhập tên sản phẩm, danh mục hoặc phân loại cần tìm.
           </DialogDescription>
         </DialogHeader>
 
@@ -48,7 +48,7 @@ export function SiteSearchModal({
           <SiteSearchBar
             brandName={brandName}
             shopId={shopId}
-            placeholder="Tên mẫu, chất liệu, màu sắc..."
+            placeholder="Tên sản phẩm, danh mục, phân loại..."
             onNavigate={close}
           />
         ) : (
@@ -60,7 +60,7 @@ export function SiteSearchModal({
               id="site-overlay-search"
               name="q"
               type="search"
-              placeholder="Tên mẫu, chất liệu..."
+              placeholder="Tên sản phẩm, danh mục..."
               className="min-h-11 flex-1"
               enterKeyHint="search"
               autoFocus

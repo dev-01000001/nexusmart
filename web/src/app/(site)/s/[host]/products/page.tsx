@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return buildSiteMetadata({
     config: ctx.payload.config,
     pageTitle: "Sản phẩm",
-    description: `Danh sách sản phẩm chính hãng của ${ctx.brandName}.`,
+    description: `Danh sách sản phẩm của ${ctx.brandName}.`,
     siteOrigin: ctx.siteOrigin,
     pathname: "/products",
   });

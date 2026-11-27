@@ -26,7 +26,7 @@ export interface FlashSaleSlot {
 
 export const FLASH_SALE_RULES = {
   maxItemsPerOrder: 3,
-  note: "Mỗi đơn Flash sale chọn tối đa 3 sản phẩm ưu đãi.",
+  note: "Mỗi đơn Flash Sale chọn tối đa 3 sản phẩm ưu đãi.",
 } as const;
 
 export const FLASH_SALE_SLOTS: FlashSaleSlot[] = [
@@ -83,7 +83,7 @@ export const FLASH_SALE_SLOTS: FlashSaleSlot[] = [
     startTime: "12:00",
     endTime: "18:00",
     status: "live",
-    statusLabel: "Đang mở bán",
+    statusLabel: "Đang diễn ra",
     maxItemsPerOrder: 3,
     items: [
       {
@@ -166,7 +166,7 @@ export const FLASH_SALE_SLOTS: FlashSaleSlot[] = [
     startTime: "18:00",
     endTime: "21:00",
     status: "upcoming",
-    statusLabel: "Sắp mở bán",
+    statusLabel: "Sắp diễn ra",
     maxItemsPerOrder: 3,
     items: [
       {
@@ -213,7 +213,7 @@ export const FLASH_SALE_SLOTS: FlashSaleSlot[] = [
     startTime: "21:00",
     endTime: "23:59",
     status: "upcoming",
-    statusLabel: "Sắp mở bán",
+    statusLabel: "Sắp diễn ra",
     maxItemsPerOrder: 3,
     items: [
       {

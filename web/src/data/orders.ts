@@ -20,7 +20,7 @@ export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
   cho_xac_nhan: {
     label: "Chờ xác nhận",
     tone: "warn",
-    description: "Gian hàng đang kiểm tra hàng sẵn có và xác nhận đơn.",
+    description: "Cửa hàng đang kiểm tra hàng sẵn có và xác nhận đơn.",
   },
   dang_chuan_bi: {
     label: "Đang chuẩn bị",
@@ -28,19 +28,19 @@ export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
     description: "Đang đóng gói tại kho và chờ đơn vị vận chuyển lấy hàng.",
   },
   dang_giao: {
-    label: "Đang giao hàng",
+    label: "Đang giao",
     tone: "neutral",
     description: "Kiện hàng đang trên tuyến giao đến địa chỉ người nhận.",
   },
   da_giao: {
     label: "Đã giao",
     tone: "pos",
-    description: "Giao thành công. Có thể yêu cầu đổi size 2 chiều hoặc trả hàng trong 7 ngày.",
+    description: "Giao thành công. Có thể gửi yêu cầu trả hàng/hoàn tiền trong 7 ngày.",
   },
   yeu_cau_tra_hang: {
     label: "Yêu cầu trả hàng",
     tone: "warn",
-    description: "Đang xác minh lý do đổi trả 7 ngày và điều phối bưu tá 2 chiều.",
+    description: "Đang xác minh yêu cầu trả hàng/hoàn tiền.",
   },
   da_huy: {
     label: "Đã hủy",
@@ -51,9 +51,9 @@ export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
 
 export const PAYMENT_STATUS_META: Record<PaymentStatus, { label: string; tone: StatusTone }> = {
   cho_thanh_toan: { label: "Chờ thanh toán", tone: "warn" },
-  thanh_toan_that_bai: { label: "Thanh toán gián đoạn", tone: "neg" },
+  thanh_toan_that_bai: { label: "Thanh toán thất bại", tone: "neg" },
   da_thanh_toan: { label: "Đã thanh toán", tone: "pos" },
-  cod_cho_thu: { label: "Thu hộ khi nhận hàng", tone: "neutral" },
+  cod_cho_thu: { label: "Thu hộ khi giao", tone: "neutral" },
   da_hoan_tien: { label: "Đã hoàn tiền", tone: "pos" },
 };
 
@@ -68,7 +68,7 @@ export const ALLOWED_ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cod: "Thanh toán khi nhận hàng (COD)",
-  vietqr: "Chuyển khoản nhanh VietQR",
+  vietqr: "Chuyển khoản VietQR",
   vi_sandbox: "Ví điện tử ZaloPay",
 };
 

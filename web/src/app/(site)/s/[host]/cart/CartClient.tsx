@@ -326,7 +326,11 @@ export function CartClient({
       })
       .catch((err) => {
         if (!cancelled) {
-          setPreviewError(err instanceof ApiError ? err.message : "Chưa tính được ưu đãi lúc này.");
+          setPreviewError(
+            err instanceof ApiError
+              ? err.message
+              : "Không thể tính ưu đãi lúc này. Vui lòng thử lại."
+          );
         }
       })
       .finally(() => {
@@ -471,7 +475,7 @@ export function CartClient({
       if (ok && mountedRef.current) {
         setConfirmClear(false);
         dismissUndo();
-        showToast("Đã làm trống giỏ hàng.");
+        showToast("Đã xóa toàn bộ sản phẩm trong giỏ hàng.");
       }
     } finally {
       if (mountedRef.current) setClearing(false);
@@ -495,7 +499,7 @@ export function CartClient({
     e.preventDefault();
     const clean = manualCode.trim().toUpperCase();
     if (!clean) {
-      setCodeFeedback({ ok: false, message: "Nhập mã giảm giá trước khi áp dụng." });
+      setCodeFeedback({ ok: false, message: "Vui lòng nhập mã giảm giá trước khi áp dụng." });
       return;
     }
     if (validatingCode) return;
@@ -538,13 +542,16 @@ export function CartClient({
       const discText = res.discount_vnd > 0 ? ` (-${formatVnd(res.discount_vnd)})` : "";
       setCodeFeedback({
         ok: true,
-        message: `Đã áp mã ${res.voucher.code}${discText}.`,
+        message: `Đã áp dụng mã ${res.voucher.code}${discText}.`,
       });
       setManualCode("");
     } catch (err) {
       setCodeFeedback({
         ok: false,
-        message: err instanceof ApiError ? err.message : "Chưa kiểm tra được mã giảm giá.",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Không thể kiểm tra mã giảm giá. Vui lòng thử lại.",
       });
     } finally {
       setValidatingCode(false);
@@ -604,7 +611,7 @@ export function CartClient({
       subtitle={note}
       action={
         <Button asChild variant="outline" className="min-h-10 shadow-none">
-          <Link href="/products">Tiếp tục mua</Link>
+          <Link href="/products">Tiếp tục mua sắm</Link>
         </Button>
       }
     />
@@ -625,7 +632,7 @@ export function CartClient({
         {renderHeader(brandName)}
         <EmptyState
           icon={LogIn}
-          title="Đăng nhập để xem giỏ hàng của bạn."
+          title="Đăng nhập để xem giỏ hàng của bạn"
           description={`Đăng nhập tài khoản của bạn để đồng bộ sản phẩm, mã giảm giá và thanh toán tại ${brandName}.`}
           className="border border-border shadow-none"
           action={
@@ -647,7 +654,7 @@ export function CartClient({
       <SitePageFrame data-cart-layout={cartLayout}>
         {renderHeader(brandName)}
         <ErrorState
-          title="Chưa thể tải giỏ hàng."
+          title="Không thể tải giỏ hàng"
           description={cartError}
           onRetry={() => void refreshCart()}
           className="border border-border shadow-none"
@@ -663,7 +670,7 @@ export function CartClient({
         {renderUndoBar()}
         <EmptyState
           icon={ShoppingBag}
-          title="Giỏ hàng đang trống."
+          title="Giỏ hàng đang trống"
           description={`Chọn sản phẩm yêu thích tại ${brandName} để thêm vào giỏ hàng.`}
           className="border border-border shadow-none"
           action={
@@ -987,7 +994,7 @@ export function CartClient({
                       {clearing ? (
                         <>
                           <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                          <span>Đang xóa</span>
+                          <span>Đang xóa...</span>
                         </>
                       ) : (
                         "Xóa tất cả"
@@ -1069,10 +1076,10 @@ export function CartClient({
                           {validatingCode ? (
                             <>
                               <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                              <span>Đang kiểm tra</span>
+                              <span>Đang kiểm tra...</span>
                             </>
                           ) : (
-                            "Áp mã"
+                            "Áp dụng"
                           )}
                         </Button>
                       </div>
@@ -1161,7 +1168,7 @@ export function CartClient({
                                   disabled={Boolean(savingVoucherId)}
                                   onClick={() => void handleSaveVoucher(voucher)}
                                 >
-                                  {savingThis ? "Đang lưu" : "Lưu mã"}
+                                  {savingThis ? "Đang lưu..." : "Lưu mã"}
                                 </Button>
                               )}
                             </div>
@@ -1236,7 +1243,7 @@ export function CartClient({
               <div className="space-y-3 border-t border-border bg-muted/40 px-4 py-4 md:px-5">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-medium text-muted-foreground">
-                    {previewLoading ? "Đang tính…" : "Tạm tính"}
+                    {previewLoading ? "Đang tính…" : "Tổng tạm tính"}
                   </span>
                   <span className="text-2xl font-bold text-foreground tabular-nums">
                     {formatVnd(grandTotal)}
@@ -1297,7 +1304,7 @@ export function CartClient({
       >
         <div className="min-w-0">
           <span className="block text-xs text-muted-foreground">
-            Tạm tính (<span className="tabular-nums">{totalItemQty}</span>)
+            Tạm tính (<span className="tabular-nums">{totalItemQty}</span> sản phẩm)
           </span>
           <span className="block text-lg font-bold text-foreground tabular-nums">
             {formatVnd(grandTotal)}
@@ -1305,7 +1312,7 @@ export function CartClient({
         </div>
         {!canProceedCheckout ? (
           <Button type="button" className="min-h-10 shrink-0 shadow-none" disabled>
-            {availableItems.length === 0 ? "Không khả dụng" : "Kiểm tra tồn"}
+            {availableItems.length === 0 ? "Không khả dụng" : "Kiểm tra tồn kho"}
           </Button>
         ) : isCartMutating ? (
           <Button type="button" className="min-h-10 shrink-0 shadow-none" disabled>

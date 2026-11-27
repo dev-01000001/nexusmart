@@ -384,7 +384,7 @@ export function validateOutgoingMessage(
       return {
         ok: false,
         code: "INVALID_IMAGE_URL",
-        message: "Đường dẫn ảnh không hợp lệ. Chỉ chấp nhận ảnh nội bộ hoặc liên kết HTTPS.",
+        message: "Đường dẫn ảnh không hợp lệ. Chỉ chấp nhận liên kết bắt đầu bằng https://.",
       };
     }
     return {
@@ -686,7 +686,7 @@ export function parseWsIncomingEvent(raw: unknown): WsIncomingEvent | null {
     return {
       type: "error",
       code: readStr(obj.code, "WS_ERROR").trim() || "WS_ERROR",
-      message: readStr(obj.message, "Không thể xử lý tin nhắn lúc này.").trim(),
+      message: readStr(obj.message, "Không thể xử lý tin nhắn lúc này. Vui lòng thử lại.").trim(),
     };
   }
 

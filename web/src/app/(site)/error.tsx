@@ -22,11 +22,11 @@ export default function SiteError({ reset }: SiteErrorProps) {
           id="site-error-title"
           className="mb-4 text-center text-2xl font-semibold tracking-tight text-foreground"
         >
-          Hệ thống đang tạm bận.
+          Hệ thống đang tạm bận
         </h1>
         <ErrorState
-          title="Chưa thể tải nội dung cửa hàng"
-          description="Cửa hàng tạm thời chưa thể tải nội dung lúc này. Vui lòng thử lại sau ít phút."
+          title="Không thể tải nội dung cửa hàng"
+          description="Không thể tải nội dung cửa hàng lúc này. Vui lòng thử lại sau ít phút."
           onRetry={() => reset()}
           className="border border-border shadow-none"
         />

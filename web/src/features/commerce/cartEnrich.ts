@@ -63,18 +63,21 @@ export function enrichCartGroups(
           ? skuAttributesById[item.sku_id]
           : undefined;
       const skuSize = String(sku?.size ?? "").trim();
+      const isRealSize = Boolean(skuSize && skuSize !== "Mặc định" && !/^default$/i.test(skuSize));
+      const cleanItemSkuName = (item.sku_name ?? "").trim();
+      const visibleSkuName = /^default$/i.test(cleanItemSkuName) ? "" : cleanItemSkuName;
       const inferredAttrs =
         explicitAttrs !== undefined
           ? explicitAttrs
           : color && color.code !== "mac-dinh" && color.name !== "Mặc định"
             ? {
                 color: color.name,
-                ...(skuSize && skuSize !== "Mặc định" ? { size: skuSize } : {}),
+                ...(isRealSize ? { size: skuSize } : {}),
               }
             : undefined;
       const variantLabel = formatVariantLabel({
         attributes: inferredAttrs,
-        skuName: item.sku_name,
+        skuName: visibleSkuName,
         fallback: "Mặc định",
       });
       const isUnavailable = Boolean(item.unavailable);
@@ -108,11 +111,10 @@ export function enrichCartGroups(
 
 export function formatVoucherHeadline(v: GwVoucher): string {
   if (v.discount_type.toUpperCase() === "PERCENT") {
-    const cap =
-      v.max_discount_vnd > 0 ? ` (tối đa ${v.max_discount_vnd.toLocaleString("vi-VN")}₫)` : "";
+    const cap = v.max_discount_vnd > 0 ? ` (tối đa ${formatVnd(v.max_discount_vnd)})` : "";
     return `Giảm ${v.discount_percent}%${cap}`;
   }
-  return `Giảm ${v.value_vnd.toLocaleString("vi-VN")}₫`;
+  return `Giảm ${formatVnd(v.value_vnd)}`;
 }
 
 export function formatVoucherIneligibleReason(
@@ -126,7 +128,7 @@ export function formatVoucherIneligibleReason(
   if (v.ends_at && Date.parse(v.ends_at) < referenceNow) return "Mã giảm giá đã hết hạn sử dụng.";
   if (v.min_order_vnd > 0 && currentAmount < v.min_order_vnd) {
     const missing = v.min_order_vnd - currentAmount;
-    return `Mua thêm ${missing.toLocaleString("vi-VN")}₫ để đạt mức tối thiểu ${v.min_order_vnd.toLocaleString("vi-VN")}₫.`;
+    return `Mua thêm ${formatVnd(missing)} để đạt mức tối thiểu ${formatVnd(v.min_order_vnd)}.`;
   }
   const raw = (v.ineligible_reason ?? "").toLowerCase();
   if (raw.includes("limit") || raw.includes("per-user")) {
@@ -218,7 +220,7 @@ export function formatCarrierLabel(carrierCode?: string, carrierName?: string): 
   const rawName = (carrierName ?? "").trim();
   const rawCode = (carrierCode ?? "").trim();
   if (/mock|sandbox|test/i.test(rawName) || /mock|sandbox|test/i.test(rawCode)) {
-    return "Giao hàng NexusFast";
+    return "Chuyển phát Nexus";
   }
   return rawName || rawCode || "Đơn vị vận chuyển";
 }

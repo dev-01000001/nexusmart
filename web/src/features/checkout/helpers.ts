@@ -1362,7 +1362,7 @@ export function getCheckoutPreviewBlockReason(input: {
     Boolean(input.hasShopDiscountItem) ||
     (input.useCoins && input.coinBalance > 0);
   if (hasAnyPromotion) {
-    return "Chưa thể xác thực ưu đãi hoặc số Xu áp dụng từ hệ thống nên tạm ngừng đặt hàng để tránh sai lệch số tiền. Vui lòng chọn Thử lại hoặc điều chỉnh ưu đãi.";
+    return "Không thể xác thực ưu đãi áp dụng lúc này nên tạm dừng đặt hàng để tránh sai lệch số tiền. Vui lòng thử lại hoặc điều chỉnh ưu đãi.";
   }
   return null;
 }

@@ -184,7 +184,7 @@ export function SiteAssistantWidget({
   const starterPrompts = useMemo(() => {
     if (productContext?.name) {
       return [
-        `Chọn kích cỡ cho ${productContext.name}`,
+        `Tư vấn phân loại cho ${productContext.name}`,
         "Gợi ý sản phẩm dưới 300.000₫",
         "Chính sách đổi trả",
         "Kiểm tra đơn gần nhất",
@@ -430,7 +430,7 @@ export function SiteAssistantWidget({
             ...m,
             streaming: false,
             toolStatus: null,
-            error: "Không kết nối được tới trợ lý. Vui lòng thử lại.",
+            error: "Không thể kết nối tới Trợ lý AI. Vui lòng thử lại.",
           }));
         }
       } finally {
@@ -484,7 +484,8 @@ export function SiteAssistantWidget({
       } else {
         updateAction({
           status: "error",
-          statusMessage: result.message || "Chưa thể thêm sản phẩm lúc này.",
+          statusMessage:
+            result.message || "Không thể thêm sản phẩm vào giỏ hàng. Vui lòng thử lại.",
         });
       }
     },
@@ -567,7 +568,7 @@ export function SiteAssistantWidget({
         const msg =
           err instanceof ApiError
             ? sanitizeAssistantError(err.code, err.message)
-            : "Chưa kết nối được nhân viên lúc này. Bạn có thể mở mục nhắn tin trực tiếp.";
+            : "Không thể kết nối với nhân viên lúc này. Bạn có thể mở mục nhắn tin trực tiếp.";
         setHandoffError(msg);
       }
     } finally {
@@ -618,7 +619,7 @@ export function SiteAssistantWidget({
               </span>
               <div className="min-w-0">
                 <h2 className="truncate text-sm leading-5 font-semibold text-foreground">
-                  Trợ lý mua sắm
+                  Trợ lý AI
                 </h2>
                 <p className="truncate text-xs text-muted-foreground">{brandName}</p>
               </div>
@@ -672,7 +673,7 @@ export function SiteAssistantWidget({
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-foreground">Hỏi nhanh tại {brandName}</p>
                   <p className="text-xs leading-5 text-muted-foreground">
-                    Tìm sản phẩm phù hợp, chọn kích cỡ, xem chính sách hoặc tra cứu đơn hàng.
+                    Tìm sản phẩm phù hợp, tư vấn phân loại, xem chính sách hoặc tra cứu đơn hàng.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -855,15 +856,15 @@ export function SiteAssistantWidget({
                               <ShoppingBag className="size-3.5 text-brand" aria-hidden="true" />
                               <span>
                                 {action.status === "added"
-                                  ? "Đã thêm vào giỏ"
-                                  : "Xác nhận thêm vào giỏ"}
+                                  ? "Đã thêm vào giỏ hàng"
+                                  : "Xác nhận thêm vào giỏ hàng"}
                               </span>
                             </div>
                             <div className="space-y-0.5">
                               <p className="font-medium text-foreground">{action.productName}</p>
                               <p className="text-muted-foreground tabular-nums">
                                 {action.variantLabel ? `${action.variantLabel}, ` : ""}
-                                SL: {action.quantity}
+                                Số lượng: {action.quantity}
                                 {action.priceVnd ? `, ${formatVnd(action.priceVnd)}` : ""}
                               </p>
                             </div>
@@ -876,7 +877,7 @@ export function SiteAssistantWidget({
                             {action.status === "added" ? (
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-medium text-badge-success-ink">
-                                  {action.statusMessage ?? "Đã thêm vào giỏ."}
+                                  {action.statusMessage ?? "Đã thêm vào giỏ hàng."}
                                 </span>
                                 <Link
                                   href="/cart"
@@ -910,7 +911,9 @@ export function SiteAssistantWidget({
                                     disabled={action.status === "adding"}
                                     onClick={() => void handleConfirmCartAction(msg.id, action)}
                                   >
-                                    {action.status === "adding" ? "Đang thêm..." : "Thêm vào giỏ"}
+                                    {action.status === "adding"
+                                      ? "Đang thêm..."
+                                      : "Thêm vào giỏ hàng"}
                                   </Button>
                                   <Button
                                     type="button"
@@ -1062,7 +1065,7 @@ export function SiteAssistantWidget({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Hỏi về sản phẩm, kích cỡ, đổi trả..."
+                placeholder="Hỏi về sản phẩm, phân loại, đổi trả..."
                 maxLength={2000}
                 disabled={streaming}
                 aria-label="Nhập câu hỏi cho trợ lý mua sắm"

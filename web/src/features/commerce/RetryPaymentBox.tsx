@@ -700,7 +700,7 @@ export function RetryPaymentBox({
           )}
           <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
             {countdownExpired
-              ? "Hạn giữ đơn đã qua và đơn hàng sẽ tự động hủy. Vui lòng kiểm tra trạng thái đơn hoặc đặt lại đơn mới từ giỏ hàng."
+              ? "Hạn giữ đơn đã qua và đơn hàng sẽ tự động hủy. Vui lòng kiểm tra trạng thái đơn hoặc đặt đơn hàng mới từ giỏ hàng."
               : "Đang tự động theo dõi trạng thái thanh toán từ ví ZaloPay..."}
           </p>
         </div>
@@ -728,7 +728,7 @@ export function RetryPaymentBox({
             )}
             <span>
               {countdownExpired
-                ? "Hạn giữ đơn đã qua và đơn hàng sẽ tự động hủy. Vui lòng kiểm tra trạng thái đơn hoặc đặt lại đơn mới từ giỏ hàng."
+                ? "Hạn giữ đơn đã qua và đơn hàng sẽ tự động hủy. Vui lòng kiểm tra trạng thái đơn hoặc đặt đơn hàng mới từ giỏ hàng."
                 : "Đang tự động theo dõi trạng thái chuyển khoản từ ngân hàng..."}
             </span>
           </p>
@@ -897,7 +897,7 @@ export function RetryPaymentBox({
           <AlertDialogHeader>
             <AlertDialogTitle>Xác nhận đổi sang thanh toán khi nhận hàng (COD)</AlertDialogTitle>
             <AlertDialogDescription>
-              Sau khi xác nhận, đơn hàng sẽ được chuyển ngay sang trạng thái{" "}
+              Sau khi xác nhận, đơn hàng sẽ chuyển sang trạng thái{" "}
               <strong className="font-semibold text-foreground">Đã xác nhận</strong> với hình thức
               thanh toán khi nhận hàng và không thể quay lại thanh toán trực tuyến.
             </AlertDialogDescription>

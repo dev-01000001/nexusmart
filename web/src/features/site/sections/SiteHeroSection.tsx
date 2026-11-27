@@ -341,7 +341,7 @@ export function renderHeroSection(
             >
               <img
                 src={photoB}
-                alt={`Chi tiết chất liệu ${brandName}`}
+                alt={`Chi tiết sản phẩm ${brandName}`}
                 width={900}
                 height={900}
                 className="block size-full object-cover object-[center_22%]"
