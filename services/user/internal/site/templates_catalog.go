@@ -190,7 +190,7 @@ func editorialTemplate() PlatformTemplate {
 	return PlatformTemplate{
 		ID:              "editorial",
 		Slug:            "editorial",
-		Name:            "Tạp chí biên tập",
+		Name:            "Tạp chí Editorial",
 		Category:        "Biên tập & Bộ ảnh",
 		Archetype:       "editorial",
 		Description:     "Đầu trang tạp chí căn giữa, tiêu đề lớn, lưới tạp chí bất đối xứng.",

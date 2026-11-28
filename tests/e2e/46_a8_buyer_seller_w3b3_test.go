@@ -952,7 +952,7 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		}
 		sellerMail := w3b46WaitNewMailpitEmail(t, env, seller1.Email, sellerMailSeen, ord.OrderCode)
 		mailAll := sellerMail.Subject + "\n" + sellerMail.Text + "\n" + sellerMail.HTML
-		if !strings.Contains(strings.ToLower(mailAll), "in lại nhãn") || !strings.Contains(mailAll, ord.OrderCode) {
+		if !strings.Contains(strings.ToLower(mailAll), "in lại phiếu vận đơn") || !strings.Contains(mailAll, ord.OrderCode) {
 			t.Fatalf("G3 seller email missing reprint reminder or order code %s: subject=%q body=%q", ord.OrderCode, sellerMail.Subject, sellerMail.Text)
 		}
 		if strings.Contains(mailAll, secretFarStreet) || strings.Contains(mailAll, secretPhone) {
@@ -1093,11 +1093,11 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 
 		// Seller1 notification & email must NOT remind to reprint shipping label (no shipment existed).
 		n1 := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/orders/"+ord1.ID, ord1.OrderCode)
-		if strings.Contains(strings.ToLower(n1.Title+"\n"+n1.Body), "in lại nhãn") {
+		if strings.Contains(strings.ToLower(n1.Title+"\n"+n1.Body), "in lại phiếu vận đơn") {
 			t.Fatalf("notification-r0 ca #2: CONFIRMED order without shipment should not ask to reprint label: %+v", n1)
 		}
 		m1 := w3b46WaitNewMailpitEmail(t, env, seller1.Email, seller1MailSeen, ord1.OrderCode)
-		if strings.Contains(strings.ToLower(m1.Subject+"\n"+m1.Text), "in lại nhãn") {
+		if strings.Contains(strings.ToLower(m1.Subject+"\n"+m1.Text), "in lại phiếu vận đơn") {
 			t.Fatalf("notification-r0 ca #2: email without shipment should not ask to reprint label: subject=%q body=%q", m1.Subject, m1.Text)
 		}
 
@@ -1454,12 +1454,12 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		}
 
 		// Seller still receives reprint-label reminder when shipment_queued=true (notification-r0 ca #3).
-		n := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/orders/"+ord.ID, "in lại nhãn")
+		n := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/orders/"+ord.ID, "in lại phiếu vận đơn")
 		if strings.Contains(n.Body, secretSame2Street) || strings.Contains(n.Body, secretPhone) {
 			t.Fatalf("G3 queued notification leaked PII: %+v", n)
 		}
 		m := w3b46WaitNewMailpitEmail(t, env, seller1.Email, sellerMailSeen, ord.OrderCode)
-		if !strings.Contains(strings.ToLower(m.Subject+"\n"+m.Text), "in lại nhãn") {
+		if !strings.Contains(strings.ToLower(m.Subject+"\n"+m.Text), "in lại phiếu vận đơn") {
 			t.Fatalf("G3 queued email missing reprint reminder: subject=%q body=%q", m.Subject, m.Text)
 		}
 

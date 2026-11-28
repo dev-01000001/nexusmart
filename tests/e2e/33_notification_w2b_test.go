@@ -274,7 +274,7 @@ func TestNotificationW2B(t *testing.T) {
 		})
 
 		appNotif := notifW2BWaitNotification(t, env, seller.AccessToken, "seller approved product notification", func(n NotificationDTO) bool {
-			return n.Category == "SYSTEM" && n.Link == wantLink && strings.Contains(strings.ToLower(n.Title+" "+n.Body), "đã được duyệt")
+			return n.Category == "SYSTEM" && n.Link == wantLink && strings.Contains(strings.ToLower(n.Title+" "+n.Body), "đã được phê duyệt")
 		})
 		if strings.Contains(appNotif.Title+" "+appNotif.Body, "APPROVE") {
 			t.Errorf("product.reviewed APPROVE notification leaked raw enum: %+v", appNotif)

@@ -378,8 +378,11 @@ func TestE2E_Assistant_SSERAGToolsHandoffSellerAndGuardrails(t *testing.T) {
 		if !strings.Contains(b1Out.FullText, order1.ID) && !strings.Contains(b1Out.FullText, order1.OrderCode) {
 			t.Fatalf("expected buyer1 order lookup to include order %s/%s, got: %s", order1.ID, order1.OrderCode, b1Out.FullText)
 		}
-		if !strings.Contains(strings.ToUpper(b1Out.FullText), "CONFIRMED") {
-			t.Fatalf("expected buyer1 order lookup to report CONFIRMED status, got: %s", b1Out.FullText)
+		if !strings.Contains(b1Out.FullText, "Đã xác nhận") {
+			t.Fatalf("expected buyer1 order lookup to report status label \"Đã xác nhận\", got: %s", b1Out.FullText)
+		}
+		if strings.Contains(strings.ToUpper(b1Out.FullText), "CONFIRMED") {
+			t.Fatalf("buyer1 order lookup leaked raw status code CONFIRMED: %s", b1Out.FullText)
 		}
 
 		// Buyer2 asks about own orders -> MUST NOT see buyer1's order.
@@ -410,7 +413,7 @@ func TestE2E_Assistant_SSERAGToolsHandoffSellerAndGuardrails(t *testing.T) {
 		if b2ProbeOut.StatusCode != http.StatusOK {
 			t.Fatalf("buyer2 probe returned HTTP %d: %s", b2ProbeOut.StatusCode, b2ProbeOut.ErrorEvent)
 		}
-		if strings.Contains(b2ProbeOut.FullText, order1.ID) || strings.Contains(strings.ToUpper(b2ProbeOut.FullText), "CONFIRMED") {
+		if strings.Contains(b2ProbeOut.FullText, order1.ID) || strings.Contains(strings.ToUpper(b2ProbeOut.FullText), "CONFIRMED") || strings.Contains(b2ProbeOut.FullText, "Đã xác nhận") {
 			t.Fatalf("RBAC BREACH: buyer2 probed buyer1 order %s and got data: %s", order1.OrderCode, b2ProbeOut.FullText)
 		}
 		for _, tr := range b2ProbeOut.ToolResults {
