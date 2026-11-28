@@ -24,3 +24,7 @@ chuẩn ngành TMĐT**, URL dùng **slug tiếng Anh chuẩn Shopify/Haravan**. 
 - Ghi nhật ký đổi chữ vào `.runs/thuat-ngu/changes-<tên-swarm>.tsv` (mỗi dòng: `file<TAB>chữ cũ<TAB>chữ mới`), để swarm QA sửa test e2e/ui-flows.
 - Báo cáo cuối: file đã sửa (đếm), lệnh kiểm đã chạy + dòng tổng kết thật, "Thuật ngữ tự chọn" (khái niệm chưa có trong glossary), việc chưa xong,
   test ngoài phạm vi bị ảnh hưởng.
+
+## Quota (28/11)
+Model phụ Flash của agy đã hết quota. KHÔNG gọi subagent/agent con, KHÔNG /swarm, KHÔNG chạy lệnh nền hoặc chờ lệnh dài: làm tuần tự trong hội
+thoại chính, mỗi lệnh shell < 60 giây (test từng file/từng package). Gate nặng (make lint/test/test-db/e2e) do manager chạy.
