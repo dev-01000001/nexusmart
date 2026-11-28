@@ -170,6 +170,29 @@ type Site struct {
 	TemplateID         *string    `json:"template_id"`
 }
 
+type SitePage struct {
+	ID                       string     `json:"id"`
+	SiteID                   string     `json:"site_id"`
+	ShopID                   string     `json:"shop_id"`
+	Slug                     string     `json:"slug"`
+	IsSystem                 bool       `json:"is_system"`
+	Status                   string     `json:"status"`
+	DraftTitle               string     `json:"draft_title"`
+	DraftMetaTitle           string     `json:"draft_meta_title"`
+	DraftMetaDescription     string     `json:"draft_meta_description"`
+	DraftOgImageUrl          string     `json:"draft_og_image_url"`
+	DraftBlocks              []byte     `json:"draft_blocks"`
+	PublishedTitle           string     `json:"published_title"`
+	PublishedMetaTitle       string     `json:"published_meta_title"`
+	PublishedMetaDescription string     `json:"published_meta_description"`
+	PublishedOgImageUrl      string     `json:"published_og_image_url"`
+	PublishedBlocks          []byte     `json:"published_blocks"`
+	PublishedBy              *string    `json:"published_by"`
+	PublishedAt              *time.Time `json:"published_at"`
+	CreatedAt                time.Time  `json:"created_at"`
+	UpdatedAt                time.Time  `json:"updated_at"`
+}
+
 type SiteTemplate struct {
 	ID              string    `json:"id"`
 	Slug            string    `json:"slug"`

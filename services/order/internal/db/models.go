@@ -250,3 +250,11 @@ type ReturnRequest struct {
 	RefundApprovalStatus        string     `json:"refund_approval_status"`
 	RefundAttempt               int32      `json:"refund_attempt"`
 }
+
+type ShopCustomerNote struct {
+	ShopID    string    `json:"shop_id"`
+	BuyerID   string    `json:"buyer_id"`
+	Note      string    `json:"note"`
+	Tags      []string  `json:"tags"`
+	UpdatedAt time.Time `json:"updated_at"`
+}

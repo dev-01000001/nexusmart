@@ -167,6 +167,29 @@ type ProductReview struct {
 	UpdatedAt   time.Time
 }
 
+type ShopCollection struct {
+	ID            string
+	ShopID        string
+	Title         string
+	Slug          string
+	Description   string
+	CoverImageUrl string
+	Kind          string
+	RulesJson     []byte
+	SortOrder     string
+	IsVisible     bool
+	Position      int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type ShopCollectionProduct struct {
+	CollectionID string
+	ProductID    string
+	Position     int32
+	CreatedAt    time.Time
+}
+
 type ShopSuspensionState struct {
 	ShopID    string
 	Suspended bool
