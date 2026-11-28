@@ -337,8 +337,8 @@ describe("17. Wave 3b reviews, banned-keyword moderation, prohibited category & 
       const pdp = await buyerA.page(`/products/${encodeURIComponent(product.slug)}`);
       expectStatus(pdp, 200, `discontinued PDP ${SITE_A_HOST}/products/${product.slug}`);
       assert.ok(
-        pdp.text.includes("Sản phẩm này đã ngừng kinh doanh."),
-        "discontinued PDP must display 'Sản phẩm này đã ngừng kinh doanh.'"
+        pdp.text.includes("Sản phẩm này đã ngừng kinh doanh"),
+        "discontinued PDP must display 'Sản phẩm này đã ngừng kinh doanh'"
       );
       assert.match(pdp.text, /noindex/i, "discontinued PDP must emit noindex robots meta");
 

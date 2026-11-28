@@ -233,7 +233,7 @@ func TestNotificationW2(t *testing.T) {
 		notifW2WaitNotification(t, env, seller.AccessToken, "seller order cancelled notification", func(n NotificationDTO) bool {
 			return n.Category == "ORDER" && n.Link == wantSellerLink && strings.Contains(strings.ToLower(n.Title+" "+n.Body), "hủy")
 		})
-		if _, err := env.mailpit.WaitForEmail(env.ctx(t), seller.Email, "đã bị hủy", env.cfg.PollTimeout); err != nil {
+		if _, err := env.mailpit.WaitForEmail(env.ctx(t), seller.Email, "đã hủy", env.cfg.PollTimeout); err != nil {
 			t.Fatalf("seller order cancelled email missing in Mailpit: %v", err)
 		}
 	})

@@ -73,12 +73,12 @@ export function translateVoucherReason(rawReason?: string): string {
 
   if (lower.includes("shop_suspended") || lower.includes("is suspended")) {
     if (lower.includes("flash sale")) {
-      return "Cửa hàng hiện đang tạm ngưng hoạt động nên ưu đãi Flash Sale không được áp dụng.";
+      return "Cửa hàng hiện đang tạm khóa nên ưu đãi Flash Sale không được áp dụng.";
     }
     if (lower.includes("shop discount") || lower.includes("discount program")) {
-      return "Cửa hàng hiện đang tạm ngưng hoạt động nên chương trình giảm giá không được áp dụng.";
+      return "Cửa hàng hiện đang tạm khóa nên chương trình giảm giá không được áp dụng.";
     }
-    return "Cửa hàng hiện đang tạm ngưng hoạt động nên mã giảm giá của cửa hàng không thể áp dụng.";
+    return "Cửa hàng hiện đang tạm khóa nên mã giảm giá của cửa hàng không thể áp dụng.";
   }
 
   if (lower.includes("not found")) {
@@ -164,13 +164,12 @@ export type PromotionActionContext =
   "save_voucher" | "seller_voucher" | "seller_discount_program" | "seller_flash_sale";
 
 const SHOP_SUSPENDED_PROMOTION_MESSAGES: Record<PromotionActionContext, string> = {
-  save_voucher: "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể lưu mã giảm giá này.",
+  save_voucher: "Cửa hàng hiện đang tạm khóa nên không thể lưu mã giảm giá này.",
   seller_voucher:
-    "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể tạo, chỉnh sửa hoặc thay đổi trạng thái mã giảm giá.",
+    "Cửa hàng hiện đang tạm khóa nên không thể tạo, chỉnh sửa hoặc thay đổi trạng thái mã giảm giá.",
   seller_discount_program:
-    "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể tạo hoặc cập nhật chương trình giảm giá.",
-  seller_flash_sale:
-    "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể đăng ký suất Flash Sale.",
+    "Cửa hàng hiện đang tạm khóa nên không thể tạo hoặc cập nhật chương trình giảm giá.",
+  seller_flash_sale: "Cửa hàng hiện đang tạm khóa nên không thể đăng ký suất Flash Sale.",
 };
 
 export function isShopSuspendedError(err: unknown): boolean {
@@ -252,7 +251,7 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
   }
 
   if (err.code === "SHOP_SUSPENDED") {
-    return "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể đặt hàng từ cửa hàng này.";
+    return "Cửa hàng hiện đang tạm khóa nên không thể đặt hàng từ cửa hàng này.";
   }
 
   if (err.code === "PAYMENT_METHOD_DISABLED") {

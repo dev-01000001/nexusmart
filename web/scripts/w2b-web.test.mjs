@@ -1806,7 +1806,7 @@ describe("Wave 2b web features — unit tests", () => {
     assert.equal(payNotInitSanitized.code, "PAYMENT_NOT_INITIALIZED");
     assert.equal(
       payNotInitSanitized.message,
-      "Đơn đang khởi tạo thanh toán, vui lòng thử lại sau ít phút."
+      "Đơn hàng đang khởi tạo thanh toán. Vui lòng thử lại sau ít phút."
     );
 
     assert.equal(typeof sellerTypesMod.translateSellerShipError, "function");
@@ -1814,7 +1814,7 @@ describe("Wave 2b web features — unit tests", () => {
       sellerTypesMod.translateSellerShipError(
         new apiMod.ApiError(409, "PAYMENT_NOT_INITIALIZED", "raw fallback")
       ),
-      "Đơn đang khởi tạo thanh toán, vui lòng thử lại sau ít phút."
+      "Đơn hàng đang khởi tạo thanh toán. Vui lòng thử lại sau ít phút."
     );
 
     for (const rel of [
@@ -1851,14 +1851,18 @@ describe("Wave 2b web features — unit tests", () => {
       new apiMod.ApiError(
         503,
         "UNAVAILABLE",
-        "Hệ thống đang tạm bận, vui lòng thử lại sau ít phút."
+        "Hệ thống đang tạm bận. Vui lòng thử lại sau ít phút."
       ),
       new apiMod.ApiError(
         504,
         "DEADLINE_EXCEEDED",
-        "Hệ thống đang tạm bận, vui lòng thử lại sau ít phút."
+        "Hệ thống đang tạm bận. Vui lòng thử lại sau ít phút."
       ),
-      new apiMod.ApiError(409, "ABORTED", "Dữ liệu vừa thay đổi, vui lòng tải lại và thử lại."),
+      new apiMod.ApiError(
+        409,
+        "ABORTED",
+        "Dữ liệu vừa thay đổi. Vui lòng tải lại trang và thử lại."
+      ),
       new apiMod.ApiError(500, "INTERNAL_ERROR", "internal server error"),
       new apiMod.ApiError(499, "CANCELED", "request canceled"),
       new apiMod.ApiError(499, "CANCELLED", "request cancelled"),

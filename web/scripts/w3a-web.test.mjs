@@ -1269,7 +1269,7 @@ describe("Wave 3a web requirements — unit tests", () => {
         message: "bank_account_id is required",
       },
     });
-    assert.match(missingId.message, /Thiếu mã bản ghi tài khoản ngân hàng/i);
+    assert.match(missingId.message, /Thiếu mã tài khoản ngân hàng cần thẩm định/i);
     assert.equal(missingId.message.includes("6–19"), false);
 
     const badNumber = errorMapMod.sanitizeGatewayError(400, {

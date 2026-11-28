@@ -19,7 +19,7 @@ test.describe("Storefront ZaloPay Mock & Method Switching Flow", () => {
       await page.goto("/products");
       const firstCard = page
         .locator('article:has(a[href^="/products/"])')
-        .filter({ hasNotText: "Tạm hết hàng" })
+        .filter({ hasNotText: "Hết hàng" })
         .first();
       await expect(firstCard).toBeVisible();
       await firstCard.locator('a[href^="/products/"]').last().click();
@@ -40,13 +40,13 @@ test.describe("Storefront ZaloPay Mock & Method Switching Flow", () => {
       await expect(page.getByRole("link", { name: "Xem giỏ hàng" })).toBeVisible();
     });
 
-    await test.step("2. Checkout on /checkout with Ví điện tử ZaloPay", async () => {
+    await test.step("2. Checkout on /checkout with Ví ZaloPay", async () => {
       await page.goto("/checkout");
       await expect(page.locator("h1")).toContainText(/Thanh toán/i);
 
       await fillAndSaveCheckoutAddress(page, buyer);
 
-      const zpRadio = page.getByRole("radio", { name: /Ví điện tử ZaloPay/i });
+      const zpRadio = page.getByRole("radio", { name: /Ví ZaloPay/i });
       await expect(zpRadio).toBeVisible();
       await zpRadio.click();
       await expect(zpRadio).toHaveAttribute("aria-checked", "true");

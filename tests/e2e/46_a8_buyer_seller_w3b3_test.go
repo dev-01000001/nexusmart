@@ -944,7 +944,7 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		// shipment_recreated=false, tracking_code=""; reminds seller to reprint label, ZERO PII!
 		sellerNotif := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/orders/"+ord.ID, ord.OrderCode)
 		notifText := sellerNotif.Title + "\n" + sellerNotif.Body
-		if !strings.Contains(strings.ToLower(notifText), "in lại nhãn") {
+		if !strings.Contains(strings.ToLower(notifText), "in lại phiếu vận đơn") {
 			t.Fatalf("G3 seller notification missing label-reprint reminder: %q", notifText)
 		}
 		if strings.Contains(notifText, secretFarStreet) || strings.Contains(notifText, secretPhone) {

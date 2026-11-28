@@ -610,7 +610,10 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
       },
     });
     assert.ok(csvAmountErr.message.startsWith("Dòng 2:"), `got: ${csvAmountErr.message}`);
-    assert.ok(csvAmountErr.message.includes("số nguyên VND"), `got: ${csvAmountErr.message}`);
+    assert.ok(
+      csvAmountErr.message.includes("số tiền VND không âm"),
+      `got: ${csvAmountErr.message}`
+    );
 
     const csvTrackErr = errMap.sanitizeGatewayError(400, {
       error: { code: "INVALID_ARGUMENT", message: "line 7: invalid tracking_code" },
@@ -705,7 +708,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
       tracking_code: "",
       shipment_job_status: "QUEUED",
     });
-    assert.equal(queuedMeta.label, "Đang chờ tạo lại vận đơn");
+    assert.equal(queuedMeta.label, "Đang chờ tạo vận đơn");
     assert.equal(queuedMeta.tone, "warn");
 
     const sellerDetailSrc = readSrc("features/seller/SellerOrderDetailClient.tsx");
@@ -792,10 +795,7 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
       codHelper.formatReconciliationReason("cod_invalid_row"),
       "Dòng CSV thiếu mã vận đơn"
     );
-    assert.equal(
-      codHelper.formatReconciliationReason("unknown_custom_code"),
-      "unknown_custom_code"
-    );
+    assert.equal(codHelper.formatReconciliationReason("unknown_custom_code"), "Khác");
     assert.ok(
       codHelper
         .formatReconciliationNote("matched and cleared cod_receivable into gateway_clearing")

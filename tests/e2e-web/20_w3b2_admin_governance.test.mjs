@@ -135,7 +135,7 @@ describe("20. Wave 3b-2 Admin Governance (RBAC 6 roles, passwordless staff onboa
       const decided = expectStatus(
         await ops2.client.post(`/api/admin/approvals/shop/${encodeURIComponent(approvalId)}/decide`, {
           decision: "APPROVE",
-          note: "Checker ops2 xác nhận tạm ngưng gian hàng",
+          note: "Checker ops2 xác nhận tạm khóa cửa hàng",
         }),
         200,
         "ops2 approve shop suspension"

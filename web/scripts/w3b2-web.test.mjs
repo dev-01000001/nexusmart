@@ -127,7 +127,7 @@ describe("Wave 3b-2 web — A6 ZaloPay & Payment Method Config", () => {
     const errMap = await import("../src/lib/server/error-map.ts");
 
     // Label for ZALOPAY
-    assert.equal(formatMod.GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY, "Ví điện tử ZaloPay");
+    assert.equal(formatMod.GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY, "Ví ZaloPay");
 
     // Dynamic limits from GET /payment-methods (no hardcoded 5M cap when max_order_vnd === 0)
     const methods = [
@@ -255,7 +255,7 @@ describe("Wave 3b-2 web — A6 ZaloPay & Payment Method Config", () => {
       },
     });
     assert.equal(shopSusp.code, "SHOP_SUSPENDED");
-    assert.ok(shopSusp.message.includes("tạm ngưng"), `got: ${shopSusp.message}`);
+    assert.ok(shopSusp.message.includes("tạm khóa"), `got: ${shopSusp.message}`);
 
     const pmDisabled = errMap.sanitizeGatewayError(409, {
       error: {
@@ -827,7 +827,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       provider_m_refund_id: "261124_2553_abc",
       bank_code: "VCB",
     });
-    assert.equal(zpDoneManual.label, "Đã chuyển khoản hoàn tiền");
+    assert.equal(zpDoneManual.label, "Đã hoàn tiền");
 
     // MANUAL_REVIEW (both wallet and non-wallet) -> opens bank account form
     assert.equal(
@@ -849,7 +849,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
 
     // VietQR/COD PENDING unchanged
     const vqrPending = orderMeta.getRefundStatusInfo("PENDING", { provider_m_refund_id: "" });
-    assert.equal(vqrPending.label, "Chờ chuyển khoản hoàn tiền");
+    assert.equal(vqrPending.label, "Chờ chuyển khoản");
     assert.equal(
       orderMeta.canSubmitBuyerRefundBankAccount({ status: "PENDING", provider_m_refund_id: "" }),
       true
@@ -914,7 +914,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       adminTypes.getAdminRefundStatusMeta("PENDING", {
         provider_m_refund_id: "261124_2553_abc",
       }).label,
-      "ZaloPay đang hoàn tự động"
+      "Đang hoàn về ví ZaloPay"
     );
 
     const doiSoatSrc =
@@ -935,7 +935,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     const usersPanelSrc = readSrc("features/admin/AdminUsersPanel.tsx");
     assert.equal(
       adminTypes.formatUserActivityEventType("password_reset_failed"),
-      "Gửi thư đặt lại mật khẩu thất bại",
+      "Gửi email đặt lại mật khẩu thất bại",
       "USER_ACTIVITY_EVENT_LABELS must map password_reset_failed to Vietnamese label"
     );
     assert.ok(
@@ -952,19 +952,19 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     });
     assert.equal(sanSusp.code, "SHOP_SUSPENDED");
     assert.equal(sanSusp.message.includes("SHOP_SUSPENDED"), false);
-    assert.ok(sanSusp.message.includes("tạm ngưng"));
+    assert.ok(sanSusp.message.includes("tạm khóa"));
 
     const warnVoucher = checkoutMsgs.translateVoucherReason(
       "SHOP_SUSPENDED: shop for voucher SAVE10 is suspended"
     );
     assert.equal(warnVoucher.includes("SHOP_SUSPENDED"), false);
-    assert.ok(warnVoucher.includes("tạm ngưng"));
+    assert.ok(warnVoucher.includes("tạm khóa"));
 
     const warnFlash = checkoutMsgs.translateVoucherReason(
       "SHOP_SUSPENDED: shop for flash sale item fi-1 is suspended"
     );
     assert.equal(warnFlash.includes("SHOP_SUSPENDED"), false);
-    assert.ok(warnFlash.includes("tạm ngưng") && warnFlash.includes("Flash Sale"));
+    assert.ok(warnFlash.includes("tạm khóa") && warnFlash.includes("Flash Sale"));
 
     const errRaw = new apiMod.ApiError(
       409,
@@ -980,7 +980,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       const msg = checkoutMsgs.formatPromotionErrorMessage(errRaw, action, "fallback");
       assert.equal(msg.includes("SHOP_SUSPENDED"), false, `raw code leaked for ${action}: ${msg}`);
       assert.ok(
-        msg.includes("tạm ngưng"),
+        msg.includes("tạm khóa"),
         `expected Vietnamese suspended message for ${action}: ${msg}`
       );
     }
@@ -1096,17 +1096,17 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     const timelineCases = [
       {
         input: "Switched payment method from ZALOPAY to VIETQR",
-        mustInclude: ["Ví điện tử ZaloPay", "Chuyển khoản VietQR"],
+        mustInclude: ["Ví ZaloPay", "Chuyển khoản VietQR"],
         mustExclude: ["Switched payment method", "from ZALOPAY"],
       },
       {
         input: "Switched payment method from VIETQR to ZALOPAY",
-        mustInclude: ["Chuyển khoản VietQR", "Ví điện tử ZaloPay"],
+        mustInclude: ["Chuyển khoản VietQR", "Ví ZaloPay"],
         mustExclude: ["Switched payment method"],
       },
       {
         input: "Switched payment method from ZALOPAY to COD; order confirmed",
-        mustInclude: ["Ví điện tử ZaloPay", "COD", "xác nhận"],
+        mustInclude: ["Ví ZaloPay", "COD", "xác nhận"],
         mustExclude: ["Switched payment method", "order confirmed"],
       },
       {
@@ -1323,8 +1323,8 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       ["Order return refund", "trả hàng"],
       ["Order returned to seller", "cửa hàng"],
       ["order_cancelled_auto_refund", "hủy"],
-      ["Cancelled by buyer", "Khách hàng hủy đơn"],
-      ["Cancelled by seller: Hết hàng trong kho", "Cửa hàng hủy đơn: Hết hàng trong kho"],
+      ["Cancelled by buyer", "Khách hàng hủy đơn hàng"],
+      ["Cancelled by seller: Hết hàng trong kho", "Cửa hàng hủy đơn hàng: Hết hàng trong kho"],
       ["reconciliation_overpayment", "đối soát"],
       ["reconciliation_refund", "đối soát"],
       ["payment_timeout_expired", "hạn thanh toán"],
@@ -1467,7 +1467,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
         message: "a pending suspension approval already exists for this shop",
       },
     });
-    assert.equal(dupSusp.message, "Cửa hàng này đã có yêu cầu khóa đang chờ duyệt.");
+    assert.equal(dupSusp.message, "Cửa hàng này đã có yêu cầu tạm khóa đang chờ duyệt.");
     const genericDup = errorMap.sanitizeGatewayError(409, {
       error: { code: "ALREADY_EXISTS", message: "duplicate record" },
     });
@@ -1493,8 +1493,8 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
       "PaymentWaitingClient must switch total label to 'Tổng đã thanh toán' when paid"
     );
     assert.ok(
-      waitClientSrc.includes("thời gian chờ thanh toán"),
-      "PaymentWaitingClient must use 'thời gian chờ thanh toán' for ZaloPay"
+      waitClientSrc.includes("thời hạn quy định"),
+      "PaymentWaitingClient must use 'thời hạn quy định' for ZaloPay"
     );
 
     // #8: OrderDetailClient header CTA must be neutral "Tiếp tục thanh toán"

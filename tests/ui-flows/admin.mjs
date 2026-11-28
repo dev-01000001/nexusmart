@@ -78,7 +78,7 @@ export async function buildAdminFlows({ browser, port }) {
         await reasonInput.fill("QA-S9 kiểm thử mở hộp xác nhận rồi huỷ");
 
         const reqBtn = page
-          .getByRole("button", { name: /Yêu cầu khóa cửa hàng/i })
+          .getByRole("button", { name: /Đề xuất tạm khóa cửa hàng/i })
           .first();
         await reqBtn.click();
 

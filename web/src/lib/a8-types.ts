@@ -1052,24 +1052,24 @@ export function translateProductImportError(
  * Vietnamese error descriptions for per-row CSV product import error codes (W7).
  */
 export const PRODUCT_IMPORT_ROW_ERROR_LABELS: Record<string, string> = {
-  INVALID_PRODUCT_NAME: "Tên sản phẩm không hợp lệ hoặc bị bỏ trống.",
-  INVALID_PRODUCT_TEXT: "Mô tả hoặc thông tin văn bản của sản phẩm không hợp lệ.",
-  INVALID_SKU_CODE: "Mã SKU không hợp lệ hoặc bị bỏ trống.",
+  INVALID_PRODUCT_NAME: "Tên sản phẩm không hợp lệ hoặc để trống.",
+  INVALID_PRODUCT_TEXT: "Mô tả hoặc nội dung sản phẩm không hợp lệ.",
+  INVALID_SKU_CODE: "Mã SKU không hợp lệ hoặc để trống.",
   INVALID_SKU_TEXT: "Tên phân loại SKU không hợp lệ.",
-  DUPLICATE_SKU_IN_FILE: "Mã SKU bị trùng lặp trong cùng tệp CSV.",
+  DUPLICATE_SKU_IN_FILE: "Mã SKU trùng lặp trong tệp CSV.",
   DUPLICATE_SKU_IN_SHOP: "Mã SKU đã tồn tại trong cửa hàng.",
-  INVALID_CATEGORY: "Mã danh mục không hợp lệ hoặc bị bỏ trống.",
-  CATEGORY_NOT_FOUND: "Không tìm thấy danh mục tương ứng trên hệ thống.",
+  INVALID_CATEGORY: "Mã danh mục không hợp lệ hoặc để trống.",
+  CATEGORY_NOT_FOUND: "Không tìm thấy danh mục tương ứng.",
   PROHIBITED_CATEGORY: "Danh mục này thuộc nhóm hạn chế hoặc cấm kinh doanh.",
-  INVALID_PRICE: "Giá bán không hợp lệ (phải là số tiền VND lớn hơn 0).",
+  INVALID_PRICE: "Giá bán không hợp lệ (phải là số nguyên VND lớn hơn 0).",
   INVALID_STOCK: "Số lượng tồn kho không hợp lệ (phải là số nguyên không âm).",
-  INVALID_WEIGHT: "Khối lượng sản phẩm (gram) không hợp lệ.",
+  INVALID_WEIGHT: "Khối lượng sản phẩm (g) không hợp lệ.",
   INVALID_SLUG: "Đường dẫn sản phẩm không hợp lệ.",
-  DUPLICATE_SLUG: "Đường dẫn sản phẩm đã tồn tại hoặc bị trùng lặp.",
+  DUPLICATE_SLUG: "Đường dẫn sản phẩm đã tồn tại hoặc trùng lặp.",
   INVALID_ATTRIBUTES: "Thuộc tính phân loại sản phẩm không đúng định dạng.",
   BANNED_CONTENT: "Nội dung sản phẩm chứa từ khóa vi phạm quy định kiểm duyệt.",
   SHOP_SUSPENDED: "Cửa hàng đang tạm khóa nên không thể tạo sản phẩm mới.",
-  INTERNAL_ERROR: "Lỗi hệ thống tạm thời khi xử lý dòng này.",
+  INTERNAL_ERROR: "Không thể xử lý dòng này do lỗi hệ thống. Vui lòng thử lại.",
 };
 
 function matchKnownImportErrorCode(rawText: string): string | null {
@@ -1112,7 +1112,7 @@ export function translateProductImportRowError(
       return rawMsg;
     }
   }
-  return "Dữ liệu dòng không hợp lệ.";
+  return "Dữ liệu dòng này không hợp lệ. Vui lòng kiểm tra và thử lại.";
 }
 
 /**

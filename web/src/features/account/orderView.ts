@@ -267,6 +267,15 @@ export function backendStatusesFor(status: OrderStatus): string[] {
 
 const RETURN_NOTE_PREFIX = "Return requested: ";
 
+/** Lý do hủy mặc định do backend tự điền (mã vai trò hoặc dạng cũ "Cancelled by …"): không phải lý do người mua nhập. */
+const DEFAULT_CANCEL_REASON_RE = /^(?:(?:buyer|seller|admin)_cancelled|cancelled\s+by\b.*)$/i;
+
+function buyerCancelReason(note: string): string {
+  const trimmed = note.trim();
+  if (!trimmed || DEFAULT_CANCEL_REASON_RE.test(trimmed)) return "";
+  return localizeTimelineNote(trimmed);
+}
+
 function timelineText(
   ev: GwTimelineEvent,
   order: GwOrder
@@ -341,16 +350,17 @@ function timelineText(
       };
     case "COMPLETED":
       return { title: "Đơn hàng hoàn tất", note: "Đơn hàng đã hoàn tất. Cảm ơn bạn đã mua sắm." };
-    case "CANCELLED":
+    case "CANCELLED": {
+      const reason = ev.actor_role === "buyer" ? buyerCancelReason(ev.note) : "";
       return {
         title: ev.actor_role === "buyer" ? "Bạn đã hủy đơn hàng" : "Đơn hàng đã hủy",
-        note:
-          ev.actor_role === "buyer" && ev.note.trim()
-            ? `Lý do: ${ev.note.trim()}`
-            : from === "PENDING" && isOnline
-              ? "Đơn hàng tự động hủy do quá hạn thanh toán."
-              : "Đơn hàng đã được hủy trước khi bàn giao vận chuyển.",
+        note: reason
+          ? `Lý do: ${reason}`
+          : from === "PENDING" && isOnline
+            ? "Đơn hàng tự động hủy do quá hạn thanh toán."
+            : "Đơn hàng đã được hủy trước khi bàn giao vận chuyển.",
       };
+    }
     case "RETURN_REQUESTED":
       return {
         title: "Đã gửi yêu cầu trả hàng/hoàn tiền",

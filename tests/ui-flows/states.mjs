@@ -426,7 +426,7 @@ async function runSellerStates(browser, rootUrl) {
 
     await runSafe("seller-account-menu-1440", "static", async () => {
       const trigger = page
-        .getByRole("button", { name: /Menu tài khoản/i })
+        .getByRole("button", { name: /Trình đơn tài khoản/i })
         .first();
       if (!(await trigger.isVisible().catch(() => false))) {
         return { skip: "Không thấy nút Menu tài khoản ở topbar người bán" };
@@ -445,7 +445,7 @@ async function runSellerStates(browser, rootUrl) {
 
     await runSafe("seller-sidebar-tooltip-1440", "static", async () => {
       const toggleBtn = page
-        .getByRole("button", { name: /Mở hoặc thu gọn menu điều hướng/i })
+        .getByRole("button", { name: /Mở hoặc thu gọn thanh điều hướng/i })
         .first();
       if (!(await toggleBtn.isVisible().catch(() => false))) {
         return { skip: "Không thấy nút thu gọn sidebar người bán" };
@@ -515,7 +515,7 @@ async function runSellerStates(browser, rootUrl) {
         await gotoSafe(mobilePage, `${rootUrl}/seller`);
         await mobilePage.waitForTimeout(450);
         const menuBtn = mobilePage
-          .getByRole("button", { name: /Mở hoặc thu gọn menu điều hướng/i })
+          .getByRole("button", { name: /Mở hoặc thu gọn thanh điều hướng/i })
           .first();
         if (!(await menuBtn.isVisible().catch(() => false))) {
           return { skip: "Không thấy nút mở menu mobile 390 ở người bán" };
@@ -659,7 +659,7 @@ async function runAdminStates(browser, rootUrl) {
           .first();
         await reasonInput.fill("QA-S9d kiểm thử hộp xác nhận rồi Esc");
         const reqBtn = page
-          .getByRole("button", { name: /Yêu cầu khóa cửa hàng/i })
+          .getByRole("button", { name: /Đề xuất tạm khóa cửa hàng/i })
           .first();
         await reqBtn.click();
         const confirmDialog = await waitAnyVisible(
@@ -689,7 +689,7 @@ async function runAdminStates(browser, rootUrl) {
         await gotoSafe(mobilePage, `${rootUrl}/admin`);
         await mobilePage.waitForTimeout(450);
         const menuBtn = mobilePage
-          .getByRole("button", { name: /Mở hoặc thu gọn menu điều hướng/i })
+          .getByRole("button", { name: /Mở hoặc thu gọn thanh điều hướng/i })
           .first();
         if (!(await menuBtn.isVisible().catch(() => false))) {
           return { skip: "Không thấy nút mở menu mobile 390 ở quản trị" };

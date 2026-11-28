@@ -513,9 +513,9 @@ describe("Wave 3b-3 web-a8 — 4. S04 & UC-S15 /seller/orders (G4–G5, G8)", ()
     assert.ok(a8.translateBatchShipReasonCode("ORDER_CANCELLED").includes("hủy"));
     assert.equal(
       a8.translateBatchShipReasonCode("UNKNOWN_BACKEND_CODE"),
-      "Chưa thể tạo vận đơn cho đơn này"
+      "Không thể tạo vận đơn cho đơn hàng này"
     );
-    assert.equal(a8.translateBatchShipReasonCode(""), "Chưa thể tạo vận đơn cho đơn này");
+    assert.equal(a8.translateBatchShipReasonCode(""), "Không thể tạo vận đơn cho đơn hàng này");
 
     // R7: Off-page batch-ship polling selects up to maxPerTick round-robin & skips on-page/settled/failed/terminal
     const twentyResults = Array.from({ length: 20 }, (_, i) => ({
@@ -592,7 +592,7 @@ describe("Wave 3b-3 web-a8 — 4. S04 & UC-S15 /seller/orders (G4–G5, G8)", ()
       "R7: must poll off-page QUEUED batch-ship orders via GET seller/orders/{id}"
     );
     assert.ok(src.includes("Tạo vận đơn hàng loạt"));
-    assert.ok(src.includes("In danh sách nhặt hàng"));
+    assert.ok(src.includes("In danh sách soạn hàng"));
     assert.ok(src.includes("In nhãn gộp PDF"));
   });
 });
@@ -640,7 +640,7 @@ describe("Wave 3b-3 web-a8 — 5. S03 & UC-S13 /seller/products (G6, G8)", () =>
     assert.ok(
       a8
         .translateProductImportError({ status: 409, code: "IMPORT_JOB_IN_PROGRESS" })
-        .includes("Cửa hàng đang có một tệp nhập đang xử lý")
+        .includes("Cửa hàng đang có một đợt nhập chưa hoàn tất")
     );
 
     // W7: all 18 CSV row error codes map to Vietnamese (error_message is last resort only)
@@ -670,16 +670,20 @@ describe("Wave 3b-3 web-a8 — 5. S03 & UC-S13 /seller/products (G6, G8)", () =>
       assert.ok(vi.length >= 10, `W7: ${code} Vietnamese message must be descriptive`);
     }
     assert.equal(
+      a8.translateProductImportRowError("UNKNOWN_CODE", "Dòng này thiếu ảnh đại diện."),
+      "Dòng này thiếu ảnh đại diện."
+    );
+    assert.equal(
       a8.translateProductImportRowError("UNKNOWN_CODE", "Fallback custom text"),
-      "Fallback custom text"
+      "Dữ liệu dòng này không hợp lệ. Vui lòng kiểm tra và thử lại."
     );
     assert.ok(
       a8
         .translateProductImportJobError("IMPORT_JOB_IN_PROGRESS: shop busy")
-        .includes("Cửa hàng đang có một tệp nhập đang xử lý")
+        .includes("Cửa hàng đang có một đợt nhập chưa hoàn tất")
     );
     assert.ok(
-      a8.translateProductImportJobError("SHOP_SUSPENDED: shop suspended").includes("tạm ngưng")
+      a8.translateProductImportJobError("SHOP_SUSPENDED: shop suspended").includes("tạm khóa")
     );
 
     // R6: Stock history backend technical English reasons translate cleanly to Vietnamese
@@ -745,7 +749,7 @@ describe("Wave 3b-3 web-a8 — 5. S03 & UC-S13 /seller/products (G6, G8)", () =>
     assert.equal(settledOk.LOW_OOS, 4);
     assert.equal(
       a8.formatSellerProductsHeaderSummary("Shop A", settledOk),
-      "Shop A · 18 sản phẩm · 12 đang bán · 2 chờ duyệt · 4 hết / sắp hết"
+      "Shop A · 18 sản phẩm · 12 đang bán · 2 chờ duyệt · 4 hết/sắp hết hàng"
     );
 
     const settledLowFailed = a8.settleSellerProductTabCounts([
@@ -814,7 +818,7 @@ describe("Wave 3b-3 web-a8 — 5. S03 & UC-S13 /seller/products (G6, G8)", () =>
       src.includes("shouldResetImportJobOnModalOpen"),
       "R10: reopening CSV modal after COMPLETED/FAILED must reset to Step 1"
     );
-    assert.ok(src.includes("Lịch sử tồn"), "must have Lịch sử tồn drawer trigger");
+    assert.ok(src.includes("Lịch sử tồn kho"), "must have Lịch sử tồn kho drawer trigger");
     assert.ok(src.includes("Nhập tệp CSV"), "must have Nhập tệp CSV modal trigger");
     assert.ok(src.includes("seller/products/import/template"), "must support template download");
     assert.ok(src.includes("errors.csv"), "must support errors.csv download endpoint");

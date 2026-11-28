@@ -417,7 +417,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
     await gotoPage(page, `${origin}/seller/orders/${orderId}`);
 
     const confirmBtn = page
-      .getByRole("button", { name: /^Xác nhận đơn$/i })
+      .getByRole("button", { name: /^Xác nhận đơn hàng$/i })
       .first();
     if (await confirmBtn.isVisible().catch(() => false)) {
       seg.cap("[Người bán] Xác nhận đơn hàng");
@@ -760,12 +760,12 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         seg.cap("[Người bán] Thêm địa chỉ kho lấy hàng");
         await radixSelect(
           page,
-          whForm.getByRole("combobox", { name: "Tỉnh / thành phố" }),
+          whForm.getByRole("combobox", { name: "Tỉnh/Thành phố" }),
           /Hà Nội/,
         );
         await radixSelect(
           page,
-          whForm.getByRole("combobox", { name: "Phường / xã" }),
+          whForm.getByRole("combobox", { name: "Phường/Xã" }),
           null,
           0,
         );
@@ -1293,7 +1293,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         }
         await pubDlg
           .getByRole("button", {
-            name: /Xác nhận xuất bản|Lưu nháp & xuất bản/i,
+            name: /^(Xuất bản|Lưu nháp & xuất bản)$/i,
           })
           .click();
         await pubDlg.waitFor({ state: "hidden", timeout: 25_000 });
@@ -1522,7 +1522,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           });
           await reg.waitFor({ state: "visible", timeout: 10_000 });
           await reg
-            .getByRole("textbox", { name: "Số điện thoại nhận mã OTP" })
+            .getByRole("textbox", { name: "Số điện thoại cần xác minh" })
             .fill(st.buyer.phone);
           const sendBtn = reg.getByRole("button", { name: /^Gửi/i });
           await pollUntil(
@@ -2050,7 +2050,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByRole("tab", { name: /Tài khoản ngân hàng/i })
           .first()
           .click();
-        await page.getByRole("button", { name: "Liên kết ngân hàng" }).click();
+        await page.getByRole("button", { name: "Liên kết tài khoản ngân hàng" }).click();
 
         const bankForm = page.getByRole("form", {
           name: "Biểu mẫu liên kết tài khoản ngân hàng",

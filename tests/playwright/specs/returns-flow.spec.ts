@@ -58,7 +58,7 @@ test.describe("Storefront Buyer Return Request Flow", () => {
 
       if (accepted.returnTrackingCode) {
         await expect(returnSection).toContainText(accepted.returnTrackingCode);
-        const labelLink = returnSection.getByRole("link", { name: /Mở phiếu hoàn hàng/i });
+        const labelLink = returnSection.getByRole("link", { name: /Xem phiếu hoàn hàng/i });
         await expect(labelLink).toBeVisible();
         await expect(labelLink).toHaveAttribute(
           "href",

@@ -35,7 +35,7 @@ test.describe("Storefront Buyer E2E Journey", () => {
       const productCards = page.locator('article:has(a[href^="/products/"])');
       await expect(productCards.first()).toBeVisible();
 
-      const inStockCards = productCards.filter({ hasNotText: "Tạm hết hàng" });
+      const inStockCards = productCards.filter({ hasNotText: "Hết hàng" });
       const nonFlashCards = inStockCards.filter({ hasNotText: /Flash Sale/i });
       const preferredNonFlashCards = nonFlashCards.filter({ hasText: /Xám đá/i });
 
@@ -185,13 +185,13 @@ test.describe("Storefront Buyer E2E Journey", () => {
 
       await expect(page.getByText("Thanh toán khi nhận hàng (COD)", { exact: true })).toBeVisible();
       await expect(
-        page.getByText(/Chờ xác nhận|Đang chuẩn bị|Đang giao hàng|Đã giao/).first()
+        page.getByText(/Chờ xác nhận|Đang chuẩn bị|Đang giao|Đã giao/).first()
       ).toBeVisible();
       await expect(page.getByText(selectedProductName).first()).toBeVisible();
       await expect(page.getByRole("complementary").getByText(buyer.streetAddress)).toBeVisible();
       await expect(page.getByRole("complementary").getByText("Tổng thanh toán")).toBeVisible();
 
-      await page.locator('nav[aria-label="Đường dẫn đơn hàng"] a[href="/orders"]').click();
+      await page.locator('nav[aria-label="Điều hướng phân cấp"] a[href="/orders"]').click();
       await expect(page).toHaveURL(/\/orders\/?$/);
       await expect(page.locator("h1")).toContainText(/Đơn hàng tại/i);
 

@@ -25,8 +25,8 @@ export const SITE_TEMPLATES = [
   { id: "craft-atelier", name: "Xưởng thủ công", expectedMode: "light" },
   { id: "sport-active", name: "Thể thao năng động", expectedMode: "dark" },
   { id: "luxury-maison", name: "Cao cấp Maison", expectedMode: "dark" },
-  { id: "one-page-launch", name: "Một trang (Landing)", expectedMode: "light" },
-  { id: "multi-sku-catalog", name: "Catalog nhiều SKU", expectedMode: "light" },
+  { id: "one-page-launch", name: "Một trang ra mắt", expectedMode: "light" },
+  { id: "multi-sku-catalog", name: "Danh mục nhiều SKU", expectedMode: "light" },
 ];
 
 const OUT_DIR = path.resolve(
@@ -459,7 +459,7 @@ async function applyAndPublishTemplate(
     const alertDialog = sellerPage.getByRole("alertdialog");
     await alertDialog.waitFor({ state: "visible", timeout: 10_000 });
     const confirmBtn = alertDialog.getByRole("button", {
-      name: /Xác nhận áp dụng nháp/i,
+      name: /Áp dụng vào bản nháp/i,
     });
 
     const applyResPromise = sellerPage
@@ -526,7 +526,7 @@ async function applyAndPublishTemplate(
     }
 
     const confirmPublishBtn = publishDialog
-      .getByRole("button", { name: /Xác nhận xuất bản|Lưu nháp & xuất bản/i })
+      .getByRole("button", { name: /^(Xuất bản|Lưu nháp & xuất bản)$/i })
       .first();
     const pubResPromise = sellerPage
       .waitForResponse(

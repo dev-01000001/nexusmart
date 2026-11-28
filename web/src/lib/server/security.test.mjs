@@ -1774,6 +1774,15 @@ test("error-map §4.2 matcher bugs #1-#11 & #13 map backend errors accurately wi
       "Vận đơn hoàn trả cũ đã quá hạn vận chuyển 14 ngày, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)",
       /quá hạn vận chuyển 14 ngày/,
     ],
+    // Current order wording (thuật ngữ chuẩn).
+    [
+      "Hàng trả đã giao về cửa hàng nên không thể yêu cầu gửi trả thêm lần nữa.",
+      /Cửa hàng đã nhận hàng trả/,
+    ],
+    [
+      "Vận đơn hoàn trả cũ gặp sự cố mất/hỏng ở đơn vị vận chuyển, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền trực tiếp hoặc từ chối khiếu nại",
+      /gặp sự cố mất hoặc hỏng/,
+    ],
   ];
   for (const [msg, re] of r9Cases) {
     const out = sanitizeGatewayError(409, { error: { code: "FAILED_PRECONDITION", message: msg } });
@@ -2026,6 +2035,13 @@ test("error-map §4.3 maps all newly added backend domain codes and business mes
       409,
       "FAILED_PRECONDITION",
       "lượt tạo vận đơn đã quá hạn xử lý",
+      "FAILED_PRECONDITION",
+      /Lượt tạo vận đơn trước đã quá hạn/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "Yêu cầu tạo vận đơn đã quá hạn. Vui lòng thử lại.",
       "FAILED_PRECONDITION",
       /Lượt tạo vận đơn trước đã quá hạn/,
     ],

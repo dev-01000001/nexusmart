@@ -693,7 +693,15 @@ describe("Wave 2a web features — unit tests", () => {
         false,
         `${rel} must never link directly to gateway label_url`
       );
-      assert.ok(src.includes("Ctrl+P"), `${rel} must include Ctrl+P print instruction`);
+      if (rel === "features/admin/AdminReturnsClient.tsx") {
+        assert.ok(
+          src.includes("Mở nhãn vận đơn ở thẻ mới để in"),
+          `${rel} must include new-tab print instruction`
+        );
+        assert.ok(src.includes("In nhãn vận đơn"), `${rel} must include print label action`);
+      } else {
+        assert.ok(src.includes("Ctrl+P"), `${rel} must include Ctrl+P print instruction`);
+      }
     }
   });
 

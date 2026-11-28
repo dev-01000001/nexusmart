@@ -377,7 +377,7 @@ function resolveSpecificVietnameseMessage(
   if (code === "SHIPPING_QUOTE_UNAVAILABLE" || lower.includes("shipping_quote_unavailable")) {
     return "Không thể tính phí vận chuyển cho địa chỉ này. Vui lòng thử lại sau.";
   }
-  if (lower.includes("lượt tạo vận đơn đã quá hạn")) {
+  if (lower.includes("tạo vận đơn đã quá hạn")) {
     return "Lượt tạo vận đơn trước đã quá hạn. Vui lòng thử tạo lại vận đơn.";
   }
   if (lower.includes("vận đơn đang được tạo")) {
@@ -407,7 +407,8 @@ function resolveSpecificVietnameseMessage(
     lower.includes("goods already received") ||
     lower.includes("already received") ||
     lower.includes("hàng hoàn trả đã được giao") ||
-    lower.includes("đã được giao về cửa hàng")
+    lower.includes("đã được giao về cửa hàng") ||
+    lower.includes("hàng trả đã giao về cửa hàng")
   ) {
     return "Cửa hàng đã nhận hàng trả nên không thể gửi yêu cầu trả hàng lại.";
   }

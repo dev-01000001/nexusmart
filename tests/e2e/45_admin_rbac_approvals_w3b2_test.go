@@ -1399,8 +1399,8 @@ func TestE2E_W3B2_A7_AdminRBACApprovalsAndAudit(t *testing.T) {
 			}
 			return false, fmt.Sprintf("checked %d ORDER notifications for order_code=%s refund_rejected title", len(nList.Items), ordRetCode)
 		})
-		if !strings.Contains(refundRejNotif.Body, "hiện chưa được hoàn tiền") {
-			t.Fatalf("refund_rejected notification body missing expected copy 'hiện chưa được hoàn tiền': title=%q body=%q",
+		if !strings.Contains(refundRejNotif.Body, "chưa thể xử lý tự động") {
+			t.Fatalf("refund_rejected notification body missing expected copy 'chưa thể xử lý tự động': title=%q body=%q",
 				refundRejNotif.Title, refundRejNotif.Body)
 		}
 		if strings.Contains(refundRejNotif.Body, "chuyển tới quản trị viên") {

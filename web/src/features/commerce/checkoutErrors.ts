@@ -45,7 +45,7 @@ export function translatePromotionWarning(raw: string): string {
   // Match Flash Sale warnings BEFORE generic voucher rules (not found / per-user / limit / shop mismatch)
   if (s.includes("flash sale")) {
     if (s.includes("shop_suspended") || s.includes("is suspended")) {
-      return "Cửa hàng hiện đang tạm ngưng hoạt động nên ưu đãi Flash Sale không được áp dụng.";
+      return "Cửa hàng hiện đang tạm khóa nên ưu đãi Flash Sale không được áp dụng.";
     }
     if (s.includes("takes precedence")) {
       return "Ưu đãi Flash Sale đang được ưu tiên áp dụng thay cho chương trình giảm giá của cửa hàng.";
@@ -229,7 +229,7 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
     return {
       code: "SHOP_SUSPENDED",
       status: 409,
-      message: "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể tiếp tục đặt hàng.",
+      message: "Cửa hàng hiện đang tạm khóa nên không thể tiếp tục đặt hàng.",
     };
   }
   if (code === "SHOP_NOT_ACTIVE" || d.includes("shop_not_active")) {

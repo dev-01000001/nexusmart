@@ -447,7 +447,7 @@ export function translateShopDiscountWarning(
 }
 
 export const PAYMENT_NOT_INITIALIZED_SHIP_MESSAGE =
-  "Đơn đang khởi tạo thanh toán, vui lòng thử lại sau ít phút.";
+  "Đơn hàng đang khởi tạo thanh toán. Vui lòng thử lại sau ít phút.";
 
 export const SHOP_PICKUP_ADDRESS_REQUIRED_SELLER_MESSAGE =
   "Cửa hàng chưa thiết lập địa chỉ lấy hàng hợp lệ. Vui lòng cập nhật địa chỉ lấy hàng trong Hồ sơ cửa hàng trước khi tạo vận đơn.";

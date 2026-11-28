@@ -234,7 +234,7 @@ describe("Wave 1 web audit fixes — unit tests", () => {
       `EXPIRED description must not suggest retrying QR: ${expiredView.description}`
     );
     assert.ok(
-      /đặt lại|đơn mới/i.test(expiredView.description),
+      /đặt lại|đơn hàng mới/i.test(expiredView.description),
       `EXPIRED description must guide user to reorder: ${expiredView.description}`
     );
 
@@ -538,7 +538,7 @@ describe("Wave 1 web audit fixes — unit tests", () => {
     const requestInfoMeta = orderMetaMod.getShopStatusInfo("PENDING", "Bổ sung GPKD");
     assert.equal(requestInfoMeta.label, "Yêu cầu bổ sung");
     const plainPendingMeta = orderMetaMod.getShopStatusInfo("PENDING", "");
-    assert.equal(plainPendingMeta.label, "Đang chờ duyệt");
+    assert.equal(plainPendingMeta.label, "Chờ duyệt");
 
     const accountSrc = readFileSync(
       resolve(WEB_SRC, "features/account/AccountClientView.tsx"),
@@ -799,11 +799,11 @@ describe("Wave 1 web audit fixes — unit tests", () => {
 
     assert.equal(
       orderMetaMod.formatUnpaidGroupCancelWarning(2),
-      "Hủy đơn chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm 2 cửa hàng"
+      "Hủy đơn hàng chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm 2 cửa hàng."
     );
     assert.equal(
       orderMetaMod.formatUnpaidGroupCancelWarning(3),
-      "Hủy đơn chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm 3 cửa hàng"
+      "Hủy đơn hàng chưa thanh toán sẽ hủy toàn bộ lần đặt hàng gồm 3 cửa hàng."
     );
   });
 

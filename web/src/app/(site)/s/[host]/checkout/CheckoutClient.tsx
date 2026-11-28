@@ -25,7 +25,13 @@ import type {
   GatewayPaymentMethodConfig,
 } from "@/lib/gateway-types";
 import { ApiError, api } from "@/lib/api";
-import { formatInt, formatSignedVnd, formatVnd } from "@/lib/format";
+import {
+  GATEWAY_PAYMENT_METHOD_LABELS,
+  PAYMENT_METHOD_SHORT_LABELS,
+  formatInt,
+  formatSignedVnd,
+  formatVnd,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/context/StoreContext";
 import { useSession } from "@/components/SessionProvider";
@@ -126,18 +132,18 @@ const PAYMENT_METHOD_COPY: Record<
   { title: string; shortLabel: string; description: string }
 > = {
   VIETQR: {
-    title: "Chuyển khoản VietQR",
-    shortLabel: "VietQR",
+    title: GATEWAY_PAYMENT_METHOD_LABELS.VIETQR,
+    shortLabel: PAYMENT_METHOD_SHORT_LABELS.VIETQR,
     description: "Quét mã bằng ứng dụng ngân hàng, xác nhận tự động.",
   },
   ZALOPAY: {
-    title: "Ví điện tử ZaloPay",
-    shortLabel: "ZaloPay",
+    title: GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY,
+    shortLabel: PAYMENT_METHOD_SHORT_LABELS.ZALOPAY,
     description: "Thanh toán qua ứng dụng hoặc cổng thanh toán ví ZaloPay.",
   },
   COD: {
-    title: "Thanh toán khi nhận hàng (COD)",
-    shortLabel: "COD",
+    title: GATEWAY_PAYMENT_METHOD_LABELS.COD,
+    shortLabel: PAYMENT_METHOD_SHORT_LABELS.COD,
     description: "Trả tiền trực tiếp cho bưu tá khi nhận hàng.",
   },
 };

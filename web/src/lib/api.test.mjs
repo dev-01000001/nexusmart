@@ -330,7 +330,7 @@ test("a8-types CSV product import helpers never leak raw English backend errors 
   // Known code maps to clean Vietnamese
   assert.equal(
     translateProductImportRowError("INVALID_PRICE", "raw english"),
-    "Giá bán không hợp lệ (phải là số tiền VND lớn hơn 0)."
+    "Giá bán không hợp lệ (phải là số nguyên VND lớn hơn 0)."
   );
   assert.equal(
     translateProductImportRowError("SHOP_SUSPENDED", ""),
@@ -340,7 +340,7 @@ test("a8-types CSV product import helpers never leak raw English backend errors 
   // Unknown raw English fallback must NOT leak
   assert.equal(
     translateProductImportRowError("UNKNOWN_CODE", "pq: duplicate key value violates constraint"),
-    "Dữ liệu dòng không hợp lệ."
+    "Dữ liệu dòng này không hợp lệ. Vui lòng kiểm tra và thử lại."
   );
   assert.equal(
     translateProductImportJobError("missing raw CSV payload"),

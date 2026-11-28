@@ -1,3 +1,5 @@
+import { GATEWAY_PAYMENT_METHOD_LABELS } from "../lib/format.ts";
+
 export type OrderStatus =
   "cho_xac_nhan" | "dang_chuan_bi" | "dang_giao" | "da_giao" | "yeu_cau_tra_hang" | "da_huy";
 
@@ -67,9 +69,9 @@ export const ALLOWED_ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 };
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  cod: "Thanh toán khi nhận hàng (COD)",
-  vietqr: "Chuyển khoản VietQR",
-  vi_sandbox: "Ví điện tử ZaloPay",
+  cod: GATEWAY_PAYMENT_METHOD_LABELS.COD,
+  vietqr: GATEWAY_PAYMENT_METHOD_LABELS.VIETQR,
+  vi_sandbox: GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY,
 };
 
 export const DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {

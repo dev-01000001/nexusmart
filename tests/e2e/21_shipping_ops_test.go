@@ -367,8 +367,8 @@ func TestE2E_ShippingW2AOps(t *testing.T) {
 		if !StatusEquals(shB.Shipment.Status, "DELIVERING") {
 			t.Fatalf("picked must map to DELIVERING, got %q", shB.Shipment.Status)
 		}
-		if len(shB.Events) == 0 || shB.Events[len(shB.Events)-1].Description != "Đang giao hàng" {
-			t.Fatalf("expected Vietnamese description 'Đang giao hàng' for picked, got %+v", shB.Events)
+		if len(shB.Events) == 0 || shB.Events[len(shB.Events)-1].Description != "Đang vận chuyển" {
+			t.Fatalf("expected Vietnamese description 'Đang vận chuyển' for picked, got %+v", shB.Events)
 		}
 
 		cancelBPath := fmt.Sprintf("/api/v1/orders/%s/cancel", url.PathEscape(ordB.ID))

@@ -308,9 +308,6 @@ export function getShipmentStatusInfo(status: string): { label: string; tone: Ba
 
 function formatTimelinePaymentMethod(rawMethod: string): string {
   const key = rawMethod.trim().toUpperCase();
-  if (key === "COD") return "Thanh toán khi nhận hàng (COD)";
-  if (key === "VIETQR") return "Chuyển khoản VietQR";
-  if (key === "ZALOPAY") return "Ví điện tử ZaloPay";
   return (GATEWAY_PAYMENT_METHOD_LABELS as Record<string, string>)[key] ?? rawMethod.trim();
 }
 
@@ -667,6 +664,10 @@ function localizeCoreTimelineNote(trimmed: string): string {
   }
   if (lower.startsWith("return shipment update:")) {
     const st = trimmed.slice("return shipment update:".length).trim();
+    return `Cập nhật vận đơn hoàn trả: ${getShipmentStatusInfo(st).label}.`;
+  }
+  if (lower.startsWith("cập nhật vận đơn trả hàng:")) {
+    const st = trimmed.slice("cập nhật vận đơn trả hàng:".length).trim();
     return `Cập nhật vận đơn hoàn trả: ${getShipmentStatusInfo(st).label}.`;
   }
   if (lower.startsWith("shipment update:") || lower.startsWith("shipment status:")) {

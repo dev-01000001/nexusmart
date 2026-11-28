@@ -14,6 +14,7 @@ import {
   getPaymentStatusInfo,
   getShopStatusInfo,
   getTimelineEventTitle,
+  localizeTimelineNote,
 } from "./orderMeta.ts";
 
 const lookups = {
@@ -223,6 +224,30 @@ test("cancel reason is shown only when the buyer cancelled", () => {
     lookups
   );
   assert.doesNotMatch(system.cancelReason, /payment expired/);
+});
+
+test("buyer cancel with a backend default reason code hides the raw code", () => {
+  for (const note of [
+    "buyer_cancelled",
+    "seller_cancelled",
+    "admin_cancelled",
+    "Cancelled by buyer",
+  ]) {
+    const v = mapGatewayOrder(
+      gwOrder({
+        status: "CANCELLED",
+        timeline: [
+          { id: "t", from_status: "CONFIRMED", to_status: "CANCELLED", actor_role: "buyer", note },
+        ],
+      }),
+      lookups
+    );
+    assert.equal(v.cancelReason, "Đơn hàng đã được hủy trước khi bàn giao vận chuyển.", note);
+    assert.doesNotMatch(
+      v.timeline.map((e) => e.note ?? "").join(" "),
+      /Lý do|_cancelled|Cancelled by/
+    );
+  }
 });
 
 test("return request reason strips the backend prefix; delivered allows confirm/return", () => {
@@ -660,4 +685,16 @@ test("mapGatewayOrder never exposes raw SKU sentinel Default and getShopStatusIn
   assert.equal(getShopStatusInfo("PENDING", "").label, "Chờ duyệt");
   assert.equal(getShopStatusInfo("REJECTED").label, "Đã từ chối");
   assert.equal(getShopStatusInfo("SUSPENDED").label, "Tạm khóa");
+});
+
+test("return shipment update note (new Vietnamese and legacy English) shows the shipment status label, never the raw code", () => {
+  assert.equal(
+    localizeTimelineNote("Cập nhật vận đơn trả hàng: DELIVERING"),
+    "Cập nhật vận đơn hoàn trả: Đang vận chuyển."
+  );
+  assert.equal(
+    localizeTimelineNote("Return shipment update: DELIVERING"),
+    "Cập nhật vận đơn hoàn trả: Đang vận chuyển."
+  );
+  assert.doesNotMatch(localizeTimelineNote("Cập nhật vận đơn trả hàng: IN_TRANSIT"), /IN_TRANSIT/);
 });

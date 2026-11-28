@@ -261,7 +261,7 @@ export function getErrorMessage(
 ): string {
   if (err instanceof ApiError && err.message) {
     if (err.code === "SHOP_SUSPENDED" && /\bSHOP_SUSPENDED\b/i.test(err.message)) {
-      return "Cửa hàng hiện đang tạm ngưng hoạt động nên không thể tiếp tục thao tác.";
+      return "Cửa hàng hiện đang tạm khóa nên không thể tiếp tục thao tác.";
     }
     return err.message;
   }

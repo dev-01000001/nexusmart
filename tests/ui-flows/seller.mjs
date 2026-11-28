@@ -81,7 +81,7 @@ export async function buildSellerFlows({ browser, port }) {
           /Đang chuẩn bị/i,
           /Đang giao/i,
           /Đã giao \/ Hoàn tất/i,
-          /Chờ TT \/ Hủy \/ Trả|Chờ TT \/ Huỷ \/ Trả/i,
+          /Chờ thanh toán \/ Hủy \/ Trả/i,
           /Tất cả/i,
         ];
         for (const label of groups) {
@@ -190,7 +190,7 @@ export async function buildSellerFlows({ browser, port }) {
       fn: async () => {
         await gotoPage(page, `${origin}/seller/products`);
         const expandBtn = page
-          .getByRole("button", { name: /Sửa tồn/i })
+          .getByRole("button", { name: /Sửa tồn kho/i })
           .first();
         await expandBtn.waitFor({ state: "visible", timeout: 10_000 });
         await expandBtn.click();
@@ -216,7 +216,7 @@ export async function buildSellerFlows({ browser, port }) {
         // Reload to confirm persistence
         await gotoPage(page, `${origin}/seller/products`);
         await page
-          .getByRole("button", { name: /Sửa tồn/i })
+          .getByRole("button", { name: /Sửa tồn kho/i })
           .first()
           .click();
         const reloadedInput = page
