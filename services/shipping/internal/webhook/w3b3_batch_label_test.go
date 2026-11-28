@@ -250,10 +250,10 @@ func TestBatchLabelHandler_W3B3_G5_SecurityValidationAndVietnamesePDF(t *testing
 			}
 			extracted := extractPDFUnicodeText(pdfBytes)
 			for _, want := range []string{
-				"GHN-SHOPA-1", "Nguyễn Văn Ánh", "Phường Hoàn Kiếm", "Thành phố Hà Nội", "250.000 VND",
+				"GHN-SHOPA-1", "Nguyễn Văn Ánh", "Phường Hoàn Kiếm", "Thành phố Hà Nội", "250.000₫",
 				"GHN-SHOPA-2", "Trần Thị Bích Ngọc", "Phường Hải Châu", "Thành phố Đà Nẵng",
 				"GHN-SHOPA-3", "Lê Hoàng Phúc", "Phường Bến Thành", "Thành phố Hồ Chí Minh",
-				"GHN-SHOPA-4", "Phạm Minh Đức", "Phường Hồng Bàng", "Thành phố Hải Phòng", "420.000 VND",
+				"GHN-SHOPA-4", "Phạm Minh Đức", "Phường Hồng Bàng", "Thành phố Hải Phòng", "420.000₫",
 				"Xưởng Áo Thun Việt", "Phường Sài Gòn",
 			} {
 				if !strings.Contains(extracted, want) {

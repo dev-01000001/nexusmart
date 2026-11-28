@@ -21,12 +21,12 @@ import (
 
 const (
 	CodeGHTK               = "ghtk"
-	NameGHTK               = "Giao Hang Tiet Kiem (GHTK)"
+	NameGHTK               = "Giao Hàng Tiết Kiệm (GHTK)"
 	defaultGHTKBaseURL     = "https://services-staging.ghtklab.com"
 	placeholderGHTKToken   = "sandbox-ghtk-token"
 	ghtkServiceRoad        = "ROAD"
 	ghtkServiceXFast       = "XFAST"
-	ghtkServiceRoadName    = "GHTK Đường Bộ"
+	ghtkServiceRoadName    = "GHTK Đường bộ"
 	ghtkServiceXFastName   = "GHTK Nhanh"
 	ghtkTimestampFormatSQL = "2006-01-02 15:04:05"
 )
@@ -157,7 +157,7 @@ func (g *GHTKAdapter) getToken() string {
 // a non-retryable ErrRedeliveryUnsupported in non-mock modes because GHTK has no redelivery API endpoint.
 func (g *GHTKAdapter) RequestRedelivery(_ context.Context, trackingCode, _, _ string) error {
 	if !g.IsMock() {
-		return &NonRetryableError{Err: fmt.Errorf("%w: GHTK không hỗ trợ API yêu cầu giao lại", ErrRedeliveryUnsupported)}
+		return &NonRetryableError{Err: fmt.Errorf("%w: GHTK không hỗ trợ yêu cầu giao lại trực tuyến", ErrRedeliveryUnsupported)}
 	}
 	if strings.TrimSpace(trackingCode) == "" {
 		return &NonRetryableError{Err: errors.New("ghtk redelivery requires tracking code")}
@@ -577,7 +577,7 @@ func (g *GHTKAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentReq
 
 	itemName := strings.TrimSpace(req.ItemsSummary)
 	if itemName == "" {
-		itemName = "NexusMart Order"
+		itemName = "Đơn hàng NexusMart"
 	}
 	svc := strings.ToUpper(strings.TrimSpace(req.ServiceCode))
 	if svc == "" {

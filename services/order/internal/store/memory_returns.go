@@ -279,7 +279,7 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 						return nil, err
 					}
 				}
-				m.completeOrderLocked(ord, params.ActorID, params.ActorRole, "Partial return refunded; order completed for remaining items", completedOutbox, now)
+				m.completeOrderLocked(ord, params.ActorID, params.ActorRole, "Đã hoàn tiền phần trả hàng; đơn hàng hoàn tất cho các sản phẩm còn lại.", completedOutbox, now)
 			} else {
 				if params.RequirePromoReleasedOnFullReturn && !rr.PromoReleased {
 					return nil, ErrReturnNeedsPromoRelease
@@ -513,7 +513,7 @@ func (m *MemoryStore) SaveReturnShipmentInfo(_ context.Context, params SaveRetur
 			checkoutGroupID = ord.CheckoutGroupID
 			storefrontShopID = ord.StorefrontShopID
 		}
-		ob, obErr := buildReturnUpdatedOutbox(rr, checkoutGroupID, storefrontShopID, rr.Status, "Return shipping label created", "system", params.TraceID, params.Traceparent)
+		ob, obErr := buildReturnUpdatedOutbox(rr, checkoutGroupID, storefrontShopID, rr.Status, "Đã tạo phiếu vận đơn trả hàng.", "system", params.TraceID, params.Traceparent)
 		if obErr != nil {
 			return nil, false, obErr
 		}
@@ -651,7 +651,7 @@ func (m *MemoryStore) ApplyReturnShipmentUpdate(_ context.Context, params Return
 	shipStatus := strings.ToLower(strings.TrimSpace(params.ShipmentStatus))
 	note := strings.TrimSpace(params.Description)
 	if note == "" {
-		note = fmt.Sprintf("Return shipment update: %s", shipStatus)
+		note = fmt.Sprintf("Cập nhật vận đơn trả hàng: %s", shipStatus)
 	}
 
 	var targetStatus orderv1.ReturnStatus

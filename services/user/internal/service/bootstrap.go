@@ -54,7 +54,7 @@ func BootstrapAdmin(ctx context.Context, store db.Store, hasher *password.Hasher
 	userID := uuid.NewString()
 	created, err := store.CreateUser(ctx, db.CreateUserParams{
 		ID:            userID,
-		FullName:      "NexusMart Super Admin",
+		FullName:      "Quản trị viên cấp cao NexusMart",
 		Email:         email,
 		Phone:         canonicalizeAccountPhone(""),
 		PasswordHash:  hash,

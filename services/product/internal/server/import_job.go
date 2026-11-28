@@ -504,7 +504,7 @@ func (s *Server) processClaimedImportJob(ctx context.Context, job store.ProductI
 
 func (s *Server) processValidatingImportJob(ctx context.Context, job store.ProductImportJob, claimToken string) error {
 	if len(job.RawCSV) == 0 {
-		_, _, err := s.store.MarkProductImportJobFailed(ctx, job.ID, claimToken, "missing raw CSV payload")
+		_, _, err := s.store.MarkProductImportJobFailed(ctx, job.ID, claimToken, "INTERNAL_ERROR: missing raw CSV payload")
 		return err
 	}
 

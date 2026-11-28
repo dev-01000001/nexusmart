@@ -285,7 +285,7 @@ func (s *OrderService) CancelOrder(ctx context.Context, req *orderv1.CancelOrder
 
 	reason := strings.TrimSpace(req.GetReason())
 	if reason == "" {
-		reason = "Cancelled by " + fallbackStr(caller.Role, "user")
+		reason = defaultCancelReason(caller.Role)
 	}
 
 	cancelledAgg, err := s.cancelOrderInternal(ctx, agg, caller.UserID, fallbackStr(caller.Role, "buyer"), reason, cancelOrderOptions{})
@@ -301,6 +301,19 @@ func (s *OrderService) CancelOrder(ctx context.Context, req *orderv1.CancelOrder
 type cancelOrderOptions struct {
 	expectedStatus         orderv1.OrderStatus
 	requireConfirmedBefore *time.Time
+}
+
+func defaultCancelReason(role string) string {
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "buyer":
+		return "buyer_cancelled"
+	case "seller":
+		return "seller_cancelled"
+	case "admin", "super_admin", "ops", "cskh", "accountant", "moderator":
+		return "admin_cancelled"
+	default:
+		return "buyer_cancelled"
+	}
 }
 
 func (s *OrderService) cancelForwardShipment(ctx context.Context, orderID, reason string) (cancelledTracking string, notFound bool, err error) {
@@ -454,7 +467,7 @@ func (s *OrderService) cancelOrderInternal(ctx context.Context, agg *store.Order
 			break
 		}
 		if attempt == maxCancelShipmentAttempts-1 {
-			return nil, status.Error(codes.FailedPrecondition, "vận đơn đang được tạo, vui lòng thử lại")
+			return nil, status.Error(codes.FailedPrecondition, "Vận đơn đang được tạo. Vui lòng thử lại sau.")
 		}
 		// Refresh observed tracking/queued state before retrying CancelShipment.
 		if latest, gErr := s.store.GetOrderWithDetails(ctx, agg.Order.ID); gErr == nil {
@@ -822,7 +835,7 @@ func (s *OrderService) SellerShipOrder(ctx context.Context, req *orderv1.SellerS
 		clearCtx, clearCancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 		defer clearCancel()
 		_ = s.store.ClearOrderPendingShipmentCancelByToken(clearCtx, agg.Order.ID, creatingToken)
-		return nil, status.Error(codes.FailedPrecondition, "lượt tạo vận đơn đã quá hạn, vui lòng thử lại")
+		return nil, status.Error(codes.FailedPrecondition, "Yêu cầu tạo vận đơn đã quá hạn. Vui lòng thử lại.")
 	}
 
 	// Always call CreateShipment (idempotent on shipping side: returns live shipment or creates
@@ -1014,7 +1027,7 @@ func (s *OrderService) resolveShopPickupAddressFromShop(ctx context.Context, sho
 	}
 
 	res := &shippingv1.ShipmentAddress{
-		Name:          fallbackStr(strings.TrimSpace(a.GetRecipientName()), fallbackStr(strings.TrimSpace(shop.GetName()), "Shop "+shopID)),
+		Name:          fallbackStr(strings.TrimSpace(a.GetRecipientName()), fallbackStr(strings.TrimSpace(shop.GetName()), "Cửa hàng "+shopID)),
 		Phone:         fallbackStr(strings.TrimSpace(a.GetRecipientPhone()), strings.TrimSpace(shop.GetContactPhone())),
 		ProvinceCode:  strings.TrimSpace(a.GetProvinceCode()),
 		WardCode:      strings.TrimSpace(a.GetWardCode()),

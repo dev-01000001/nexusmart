@@ -62,7 +62,7 @@ func minimalFashionTemplate() PlatformTemplate {
 		Archetype:       "minimal-fashion",
 		Description:     "Ảnh đứng giữa, chữ tinh gọn, lưới 3 cột so le độ cao.",
 		PreviewImageURL: "/banners/campaign-everyday.jpg",
-		Tags:            []string{"Tối giản", "Lưới 3 cột", "Gallery thoáng"},
+		Tags:            []string{"Tối giản", "Lưới 3 cột", "Trưng bày thoáng"},
 		SortOrder:       1,
 		Config: ConfigV2{
 			SchemaVersion: 2,
@@ -190,12 +190,12 @@ func editorialTemplate() PlatformTemplate {
 	return PlatformTemplate{
 		ID:              "editorial",
 		Slug:            "editorial",
-		Name:            "Tạp chí Editorial",
-		Category:        "Biên tập & Lookbook",
+		Name:            "Tạp chí biên tập",
+		Category:        "Biên tập & Bộ ảnh",
 		Archetype:       "editorial",
-		Description:     "Đầu trang masthead, tiêu đề lớn, lưới tạp chí bất đối xứng.",
+		Description:     "Đầu trang tạp chí căn giữa, tiêu đề lớn, lưới tạp chí bất đối xứng.",
 		PreviewImageURL: "/banners/campaign-office.jpg",
-		Tags:            []string{"Tạp chí", "Lookbook bất đối xứng", "Đầu trang căn giữa"},
+		Tags:            []string{"Tạp chí", "Bộ ảnh bất đối xứng", "Đầu trang căn giữa"},
 		SortOrder:       2,
 		Config: ConfigV2{
 			SchemaVersion: 2,
@@ -258,7 +258,7 @@ func editorialTemplate() PlatformTemplate {
 					Variant:  "asym-3",
 					Settings: &SectionSettings{Surface: "surface", Padding: "generous"},
 					Props: LookbookProps{
-						Title:    "Lookbook mùa này",
+						Title:    "Bộ ảnh mùa này",
 						Subtitle: "",
 						CTALabel: "Xem danh mục",
 						CTAHref:  "/products",
@@ -349,7 +349,7 @@ func denseGridTemplate() PlatformTemplate {
 		Name:            "Lưới dày hiệu suất",
 		Category:        "Bán lẻ nhanh",
 		Archetype:       "dense-grid",
-		Description:     "Vào thẳng ô tìm lớn, lọc dính và tường sản phẩm mật độ cao.",
+		Description:     "Vào thẳng ô tìm kiếm lớn, bộ lọc cố định và lưới sản phẩm mật độ cao.",
 		PreviewImageURL: "/banners/campaign-green-fiber.jpg",
 		Tags:            []string{"Lưới 5 cột", "Mật độ cao", "Đặt hàng nhanh"},
 		SortOrder:       3,
@@ -366,7 +366,7 @@ func denseGridTemplate() PlatformTemplate {
 				LogoURL:         "",
 				BannerURL:       "/banners/campaign-green-fiber.jpg",
 				BrandName:       "Kho Sẵn Giao Nhanh",
-				Tagline:         "Đầy đủ phân loại sẵn kho, cập nhật tồn thực tế.",
+				Tagline:         "Đầy đủ phân loại sẵn kho, cập nhật tồn kho thực tế.",
 				Radius:          "sm",
 				Density:         "compact",
 			},
@@ -377,7 +377,7 @@ func denseGridTemplate() PlatformTemplate {
 				ContainerWidth:   "full",
 				CardStyle:        "dense",
 				ShowAnnouncement: true,
-				AnnouncementText: "Đặt trước 17h giao trong ngày, đồng kiểm toàn quốc",
+				AnnouncementText: "Đặt trước 17:00 giao trong ngày, đồng kiểm toàn quốc",
 				Slots:            defaultSlots(),
 			},
 			Sections: []SectionV2{
@@ -445,7 +445,7 @@ func denseGridTemplate() PlatformTemplate {
 					Props: PoliciesProps{
 						Title: "Quy chuẩn giao nhận",
 						Items: []PolicyItem{
-							{Heading: "Xuất kho trong ngày", Detail: "Đơn trước 17h bàn giao vận chuyển ngay."},
+							{Heading: "Xuất kho trong ngày", Detail: "Đơn hàng đặt trước 17:00 bàn giao vận chuyển trong ngày."},
 							{Heading: "Tồn kho đồng bộ", Detail: "Hiển thị đúng số lượng sẵn từng phân loại."},
 							{Heading: "Đổi trả linh hoạt", Detail: "Hỗ trợ đổi trả nhanh khi sản phẩm còn nguyên bao bì."},
 							{Heading: "COD & VietQR", Detail: "Đồng kiểm khi nhận hoặc chuyển khoản nhanh."},
@@ -556,7 +556,7 @@ func craftAtelierTemplate() PlatformTemplate {
 						Subtitle: "",
 					},
 					Blocks: []SectionBlock{
-						{ID: "ca-m1", Type: "stat", Props: StatBlockProps{Value: "100%", Label: "Kiểm từng sản phẩm", Note: "Đạt chuẩn trước đóng gói"}},
+						{ID: "ca-m1", Type: "stat", Props: StatBlockProps{Value: "100%", Label: "Kiểm từng sản phẩm", Note: "Đạt chuẩn trước khi đóng gói"}},
 						{ID: "ca-m2", Type: "stat", Props: StatBlockProps{Value: "24 giờ", Label: "Đóng gói xuất xưởng", Note: "Bàn giao đúng hẹn"}},
 						{ID: "ca-m3", Type: "stat", Props: StatBlockProps{Value: "Minh bạch", Label: "Hỗ trợ đổi trả", Note: "Xử lý nhanh gọn"}},
 						{ID: "ca-m4", Type: "stat", Props: StatBlockProps{Value: "COD", Label: "Đồng kiểm toàn quốc", Note: "Kiểm hàng trước khi nhận"}},
@@ -583,7 +583,7 @@ func craftAtelierTemplate() PlatformTemplate {
 					Settings: &SectionSettings{Surface: "band", Padding: "normal"},
 					Props: BannerProps{
 						Title:    "Quy trình chế tác và hoàn thiện",
-						Subtitle: "Từ chọn lọc nguyên liệu đến kiểm định kỹ lưỡng trước đóng gói.",
+						Subtitle: "Từ chọn lọc nguyên liệu đến kiểm định kỹ lưỡng trước khi đóng gói.",
 						ImageURL: "/banners/fabric-closeup.jpg",
 						CTALabel: "Xem giới thiệu xưởng",
 						CTAHref:  "/about",
@@ -648,9 +648,9 @@ func sportActiveTemplate() PlatformTemplate {
 		Name:            "Thể thao năng động",
 		Category:        "Thể thao & Vận động",
 		Archetype:       "sport-active",
-		Description:     "Nền tối, tiêu đề nén cao giọng poster, ảnh cắt chéo mở theo cuộn.",
+		Description:     "Nền tối, tiêu đề đậm kiểu áp phích, ảnh cắt chéo mở theo cuộn.",
 		PreviewImageURL: "/banners/campaign-running.jpg",
-		Tags:            []string{"Nền tối", "Poster nén", "Thể thao"},
+		Tags:            []string{"Nền tối", "Tiêu đề áp phích", "Thể thao"},
 		SortOrder:       5,
 		Config: ConfigV2{
 			SchemaVersion: 2,
@@ -676,7 +676,7 @@ func sportActiveTemplate() PlatformTemplate {
 				ContainerWidth:   "wide",
 				CardStyle:        "sport",
 				ShowAnnouncement: true,
-				AnnouncementText: "Giao nhanh 2 đến 4 giờ nội thành cho đơn đặt trước 17h",
+				AnnouncementText: "Giao nhanh 2–4 giờ nội thành cho đơn hàng đặt trước 17:00",
 				Slots:            defaultSlots(),
 			},
 			Sections: []SectionV2{
@@ -710,7 +710,7 @@ func sportActiveTemplate() PlatformTemplate {
 						Subtitle: "",
 					},
 					Blocks: []SectionBlock{
-						{ID: "sp-t1", Type: "stat", Props: StatBlockProps{Value: "2–4 giờ", Label: "Giao nhanh nội thành", Note: "Đơn đặt trước 17h"}},
+						{ID: "sp-t1", Type: "stat", Props: StatBlockProps{Value: "2–4 giờ", Label: "Giao nhanh nội thành", Note: "Đơn hàng đặt trước 17:00"}},
 						{ID: "sp-t2", Type: "stat", Props: StatBlockProps{Value: "100%", Label: "Kiểm định chất lượng", Note: "Đóng gói chuẩn kho"}},
 						{ID: "sp-t3", Type: "stat", Props: StatBlockProps{Value: "COD", Label: "Đồng kiểm khi nhận", Note: "Thanh toán linh hoạt"}},
 						{ID: "sp-t4", Type: "stat", Props: StatBlockProps{Value: "Trực tiếp", Label: "Hỗ trợ tận tâm", Note: "Phản hồi nhanh chóng"}},
@@ -796,11 +796,11 @@ func luxuryMaisonTemplate() PlatformTemplate {
 		ID:              "luxury-maison",
 		Slug:            "luxury-maison",
 		Name:            "Cao cấp Maison",
-		Category:        "Cao cấp & Boutique",
+		Category:        "Cao cấp & Tuyển chọn",
 		Archetype:       "luxury-maison",
 		Description:     "Ảnh đóng khung giữa khoảng lặng rộng, mở chậm, lưới 2 cột lớn.",
 		PreviewImageURL: "/banners/fabric-closeup.jpg",
-		Tags:            []string{"Boutique", "Lưới 2 cột", "Khung tĩnh"},
+		Tags:            []string{"Cao cấp", "Lưới 2 cột", "Khung tĩnh"},
 		SortOrder:       6,
 		Config: ConfigV2{
 			SchemaVersion: 2,
@@ -942,12 +942,12 @@ func onePageLaunchTemplate() PlatformTemplate {
 	return PlatformTemplate{
 		ID:              "one-page-launch",
 		Slug:            "one-page-launch",
-		Name:            "Một trang (Landing)",
+		Name:            "Một trang ra mắt",
 		Category:        "Ra mắt sản phẩm",
 		Archetype:       "one-page-launch",
 		Description:     "Một sản phẩm giữ chân giữa màn, ba góc độ, nút mua luôn thấy.",
 		PreviewImageURL: "/banners/campaign-everyday.jpg",
-		Tags:            []string{"Một trang", "Sản phẩm chủ lực", "Nút mua dính"},
+		Tags:            []string{"Một trang", "Sản phẩm chủ lực", "Nút mua cố định"},
 		SortOrder:       7,
 		Config: ConfigV2{
 			SchemaVersion: 2,
@@ -1106,7 +1106,7 @@ func multiSkuCatalogTemplate() PlatformTemplate {
 	return PlatformTemplate{
 		ID:              "multi-sku-catalog",
 		Slug:            "multi-sku-catalog",
-		Name:            "Catalog nhiều SKU",
+		Name:            "Danh mục nhiều SKU",
 		Category:        "Kho sỉ & Đa biến thể",
 		Archetype:       "multi-sku-catalog",
 		Description:     "Mục lục chữ từng hàng neo ảnh kèm bảng SKU đặt nhanh.",
@@ -1192,7 +1192,7 @@ func multiSkuCatalogTemplate() PlatformTemplate {
 					Props: PoliciesProps{
 						Title: "Chính sách kho vận",
 						Items: []PolicyItem{
-							{Heading: "Tồn kho thời gian thực", Detail: "Khóa tồn theo từng SKU ngay khi xác nhận đơn."},
+							{Heading: "Tồn kho thời gian thực", Detail: "Giữ tồn kho theo từng SKU ngay khi xác nhận đơn hàng."},
 							{Heading: "Đóng gói đúng mã SKU", Detail: "Dán nhãn mã phân loại giúp kiểm nhận nhanh."},
 							{Heading: "Đổi trả minh bạch", Detail: "Hỗ trợ xử lý nhanh nếu sản phẩm lỗi hoặc giao sai phân loại."},
 						},
@@ -1206,7 +1206,7 @@ func multiSkuCatalogTemplate() PlatformTemplate {
 					ShowFilters:   true,
 					ShowSearch:    true,
 					ShowSkuMatrix: true,
-					IntroTitle:    "Catalog đầy đủ theo SKU",
+					IntroTitle:    "Danh mục đầy đủ theo SKU",
 					IntroSubtitle: "",
 				},
 				PDP: PDPPageConfig{
@@ -1221,7 +1221,7 @@ func multiSkuCatalogTemplate() PlatformTemplate {
 					Layout:       "compact-table",
 					ShowVouchers: true,
 					ShowAddons:   false,
-					TrustNote:    "Kiểm tra giới hạn tồn từng SKU tự động.",
+					TrustNote:    "Tự động kiểm tra tồn kho từng SKU.",
 				},
 				Info: InfoPageConfig{
 					Layout:             "b2b-catalog-sheet",

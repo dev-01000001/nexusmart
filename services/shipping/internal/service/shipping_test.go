@@ -1736,7 +1736,7 @@ func TestW2A_ReturnShipmentIdempotentAndIsolatedFromForward(t *testing.T) {
 	if err := json.Unmarshal(repo.outbox[len(repo.outbox)-1].Payload, &lastPayload); err != nil {
 		t.Fatalf("unmarshal return outbox payload: %v", err)
 	}
-	if lastPayload.Direction != store.DirectionReturn || lastPayload.ReturnRequestID != "rr-100" || lastPayload.Description != "Giao hàng thành công" {
+	if lastPayload.Direction != store.DirectionReturn || lastPayload.ReturnRequestID != "rr-100" || lastPayload.Description != "Giao thành công" {
 		t.Fatalf("unexpected return shipment.updated payload: %+v", lastPayload)
 	}
 
@@ -1913,8 +1913,8 @@ func TestW2A_ShopSettingsCarrierFilterDefaultWeightAndAdminControls(t *testing.T
 	}
 	// Verify raw English "delivering" was replaced with Vietnamese description.
 	evList, _ := repo.ListShipmentEvents(context.Background(), sh.ID)
-	if len(evList) == 0 || evList[len(evList)-1].Description != "Đang giao hàng" {
-		t.Fatalf("expected Vietnamese description 'Đang giao hàng', got %+v", evList)
+	if len(evList) == 0 || evList[len(evList)-1].Description != "Đang vận chuyển" {
+		t.Fatalf("expected Vietnamese description 'Đang vận chuyển', got %+v", evList)
 	}
 
 	// 4. Re-enabling ghn with a bad token fails and leaves ghn disabled!

@@ -145,7 +145,7 @@ func (s *OrderService) verifyShopsActive(ctx context.Context, shopIDs []string) 
 			if shop.GetStatus() != userv1.ShopStatus_SHOP_STATUS_ACTIVE {
 				inactErr := status.Errorf(
 					codes.FailedPrecondition,
-					"SHOP_NOT_ACTIVE: cửa hàng %s hiện không ở trạng thái hoạt động (%s)",
+					"SHOP_NOT_ACTIVE: cửa hàng %s hiện không hoạt động (%s).",
 					shopID,
 					shop.GetStatus().String(),
 				)
@@ -205,7 +205,7 @@ func (s *OrderService) assessCOD(
 	if s.cfg.CODRequirePhoneVerified && !valResp.GetPhoneVerified() {
 		return "COD_PHONE_NOT_VERIFIED", status.Error(
 			codes.FailedPrecondition,
-			"COD_PHONE_NOT_VERIFIED: vui lòng xác minh số điện thoại trước khi đặt hàng thanh toán khi nhận hàng (COD)",
+			"COD_PHONE_NOT_VERIFIED: vui lòng xác thực số điện thoại trước khi chọn thanh toán khi nhận hàng (COD).",
 		)
 	}
 	for _, shopID := range orderedShopIDs {

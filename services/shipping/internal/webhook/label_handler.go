@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/nexusmart/core/pkg/common/auth"
@@ -17,6 +17,38 @@ import (
 )
 
 const labelContentSecurityPolicy = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'"
+
+func formatVNDLabel(amount int64) string {
+	neg := amount < 0
+	var digits string
+	if neg {
+		digits = strconv.FormatUint(uint64(-amount), 10)
+	} else {
+		digits = strconv.FormatUint(uint64(amount), 10)
+	}
+	n := len(digits)
+	if n <= 3 {
+		if neg {
+			return "-" + digits + "₫"
+		}
+		return digits + "₫"
+	}
+	var b strings.Builder
+	if neg {
+		b.WriteByte('-')
+	}
+	rem := n % 3
+	if rem == 0 {
+		rem = 3
+	}
+	b.WriteString(digits[:rem])
+	for i := rem; i < n; i += 3 {
+		b.WriteByte('.')
+		b.WriteString(digits[i : i+3])
+	}
+	b.WriteString("₫")
+	return b.String()
+}
 
 // LabelHandler renders a printable HTML shipping label with JWT object-level authorization (SHP-B8).
 type LabelHandler struct {
@@ -72,9 +104,9 @@ func (h *LabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	dirLabel := "Giao hàng (Chiều đi)"
+	dirLabel := "Giao hàng (chiều đi)"
 	if store.NormalizeDirection(sh.Direction) == store.DirectionReturn {
-		dirLabel = "Trả hàng (Chiều về)"
+		dirLabel = "Trả hàng (chiều về)"
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -87,7 +119,7 @@ func (h *LabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Nhãn vận đơn %s</title>
+<title>Phiếu vận đơn %s</title>
 <style>
 body{font-family:system-ui,sans-serif;max-width:560px;margin:24px auto;padding:16px;color:#111}
 .card{border:2px solid #111;padding:20px}
@@ -106,25 +138,24 @@ dd{margin:0;font-weight:600}
   <div class="code">%s</div>
   <dl>
     <dt>Chiều vận đơn</dt><dd>%s</dd>
-    <dt>Đơn vị vận chuyển / Dịch vụ</dt><dd>%s / %s</dd>
+    <dt>Đơn vị vận chuyển / dịch vụ</dt><dd>%s</dd>
     <dt>Trạng thái</dt><dd>%s</dd>
     <dt>Mã đơn hàng</dt><dd>%s</dd>
     <dt>Mã cửa hàng</dt><dd>%s</dd>
-    <dt>Tuyến (Tỉnh/Phường)</dt><dd>%s/%s &rarr; %s/%s</dd>
+    <dt>Tuyến (tỉnh/phường)</dt><dd>%s/%s &rarr; %s/%s</dd>
     <dt>Khối lượng</dt><dd>%d g</dd>
-    <dt>Thu hộ (COD)</dt><dd>%d VND</dd>
-    <dt>Phí vận chuyển</dt><dd>%d VND</dd>
+    <dt>Thu hộ COD</dt><dd>%s</dd>
+    <dt>Cước phí</dt><dd>%s</dd>
     <dt>Ngày tạo</dt><dd>%s</dd>
   </dl>
-  <p class="hint no-print">Sử dụng chức năng in của trình duyệt (Ctrl+P / Cmd+P) để in nhãn.</p>
+  <p class="hint no-print">Sử dụng chức năng in của trình duyệt (Ctrl+P / Cmd+P) để in phiếu vận đơn.</p>
 </div>
 </body>
 </html>`,
 		html.EscapeString(sh.TrackingCode),
 		html.EscapeString(sh.TrackingCode),
 		html.EscapeString(dirLabel),
-		html.EscapeString(strings.ToUpper(sh.CarrierCode)),
-		html.EscapeString(sh.ServiceCode),
+		html.EscapeString(carrier.FormatCarrierService(sh.CarrierCode, sh.ServiceCode)),
 		html.EscapeString(carrier.StatusDescriptionVI(sh.Status)),
 		html.EscapeString(sh.OrderID),
 		html.EscapeString(sh.ShopID),
@@ -133,8 +164,8 @@ dd{margin:0;font-weight:600}
 		html.EscapeString(sh.ToProvinceCode),
 		html.EscapeString(sh.ToWardCode),
 		sh.WeightGrams,
-		sh.CODAmountVND,
-		sh.FeeVND,
-		html.EscapeString(sh.CreatedAt.UTC().Format(time.RFC3339)),
+		html.EscapeString(formatVNDLabel(sh.CODAmountVND)),
+		html.EscapeString(formatVNDLabel(sh.FeeVND)),
+		html.EscapeString(sh.CreatedAt.In(vietnamLocation).Format("02/01/2006 15:04")),
 	)
 }

@@ -1084,7 +1084,7 @@ func (s *PostgresStore) TransitionOrdersPaymentResult(ctx context.Context, param
 	default:
 		targetStatus = orderv1.OrderStatus_ORDER_STATUS_CANCELLED
 		paymentStatusStr = "FAILED"
-		defaultNote = "Payment failed"
+		defaultNote = "Thanh toán thất bại."
 	}
 	if override := strings.TrimSpace(params.PaymentStatusOverride); override != "" {
 		paymentStatusStr = override
@@ -2749,7 +2749,7 @@ func (s *PostgresStore) ApplyShipmentUpdate(ctx context.Context, params Shipment
 
 	case "delivered":
 		if curStatus == orderv1.OrderStatus_ORDER_STATUS_CONFIRMED || curStatus == orderv1.OrderStatus_ORDER_STATUS_PREPARING {
-			updated, err := transitionOrderToShippingInTx(ctx, q, ord, evCarrier, evService, params.TrackingCode, "Shipment picked up and in transit", params.TraceID, params.Traceparent)
+			updated, err := transitionOrderToShippingInTx(ctx, q, ord, evCarrier, evService, params.TrackingCode, "Đơn vị vận chuyển đã lấy hàng và đang giao.", params.TraceID, params.Traceparent)
 			if err != nil {
 				return nil, err
 			}
@@ -2811,7 +2811,7 @@ func (s *PostgresStore) ApplyShipmentUpdate(ctx context.Context, params Shipment
 
 	case "returned":
 		if curStatus == orderv1.OrderStatus_ORDER_STATUS_CONFIRMED || curStatus == orderv1.OrderStatus_ORDER_STATUS_PREPARING {
-			updated, err := transitionOrderToShippingInTx(ctx, q, ord, evCarrier, evService, params.TrackingCode, "Shipment picked up and in transit", params.TraceID, params.Traceparent)
+			updated, err := transitionOrderToShippingInTx(ctx, q, ord, evCarrier, evService, params.TrackingCode, "Đơn vị vận chuyển đã lấy hàng và đang giao.", params.TraceID, params.Traceparent)
 			if err != nil {
 				return nil, err
 			}

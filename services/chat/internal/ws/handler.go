@@ -179,12 +179,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if msgType != websocket.MessageText {
-			h.sendError(client, "", "INVALID_ARGUMENT", "only text JSON frames are supported")
+			h.sendError(client, "", "INVALID_ARGUMENT", "Định dạng tin nhắn không được hỗ trợ.")
 			continue
 		}
 		var frame ClientFrame
 		if unmarshalErr := json.Unmarshal(raw, &frame); unmarshalErr != nil {
-			h.sendError(client, "", "INVALID_ARGUMENT", "malformed JSON frame")
+			h.sendError(client, "", "INVALID_ARGUMENT", "Dữ liệu tin nhắn không hợp lệ. Vui lòng thử lại.")
 			continue
 		}
 		h.dispatchClientFrame(connCtx, claims, client, frame)
@@ -341,7 +341,7 @@ func (h *Handler) dispatchClientFrame(ctx context.Context, claims *auth.Claims, 
 		h.handleSync(opCtx, claims, client, frame.RequestID, frame.ConversationID, frame.After, frame.Limit)
 
 	default:
-		h.sendError(client, frame.RequestID, "INVALID_ARGUMENT", "unsupported frame type")
+		h.sendError(client, frame.RequestID, "INVALID_ARGUMENT", "Yêu cầu không được hỗ trợ.")
 	}
 }
 
@@ -395,18 +395,18 @@ func enqueueJSON(client *hub.Client, payload any) {
 func classifyFrameError(err error) (string, string) {
 	switch {
 	case errors.Is(err, service.ErrUnauthenticated):
-		return "UNAUTHENTICATED", err.Error()
+		return "UNAUTHENTICATED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
 	case errors.Is(err, service.ErrForbidden):
-		return "FORBIDDEN", err.Error()
+		return "FORBIDDEN", "Bạn không có quyền thao tác trên hội thoại này."
 	case errors.Is(err, service.ErrNotFound), errors.Is(err, store.ErrNotFound):
-		return "NOT_FOUND", err.Error()
+		return "NOT_FOUND", "Không tìm thấy hội thoại hoặc tin nhắn tương ứng."
 	case errors.Is(err, service.ErrInvalidArgument),
 		errors.Is(err, store.ErrInvalidArgument),
 		errors.Is(err, store.ErrInvalidCursor),
 		errors.Is(err, validator.ErrInvalidImage):
-		return "INVALID_ARGUMENT", err.Error()
+		return "INVALID_ARGUMENT", "Dữ liệu tin nhắn hoặc ảnh đính kèm không hợp lệ. Vui lòng kiểm tra và thử lại."
 	default:
-		return "INTERNAL", "internal server error"
+		return "INTERNAL", "Không thể gửi tin nhắn. Vui lòng thử lại."
 	}
 }
 

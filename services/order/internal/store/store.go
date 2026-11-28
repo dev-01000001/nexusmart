@@ -508,7 +508,7 @@ type UpdateCheckoutPaymentParams struct {
 
 func buildOrderCancelledOutbox(ord db.Order, reason, traceID, traceparent string) (db.InsertOutboxEventParams, error) {
 	if strings.TrimSpace(reason) == "" {
-		reason = "Order cancelled before payment creation"
+		reason = "Đơn hàng đã hủy trước khi khởi tạo thanh toán."
 	}
 	payloadBytes, err := json.Marshal(events.OrderCancelledPayload{
 		OrderID:          ord.ID,

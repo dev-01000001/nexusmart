@@ -1152,7 +1152,7 @@ func (m *MemoryStore) TransitionOrdersPaymentResult(_ context.Context, params Pa
 	default:
 		targetStatus = orderv1.OrderStatus_ORDER_STATUS_CANCELLED
 		paymentStatusStr = "FAILED"
-		defaultNote = "Payment failed"
+		defaultNote = "Thanh toán thất bại."
 	}
 	if override := strings.TrimSpace(params.PaymentStatusOverride); override != "" {
 		paymentStatusStr = override
@@ -2405,7 +2405,7 @@ func (m *MemoryStore) ApplyShipmentUpdate(_ context.Context, params ShipmentUpda
 
 	case "delivered":
 		if cur == orderv1.OrderStatus_ORDER_STATUS_CONFIRMED || cur == orderv1.OrderStatus_ORDER_STATUS_PREPARING {
-			ord = m.transitionOrderToShippingLocked(ord, evCarrier, evService, params.TrackingCode, "Shipment picked up and in transit", params.TraceID, params.Traceparent, now)
+			ord = m.transitionOrderToShippingLocked(ord, evCarrier, evService, params.TrackingCode, "Đơn vị vận chuyển đã lấy hàng và đang giao.", params.TraceID, params.Traceparent, now)
 			cur = orderv1.OrderStatus_ORDER_STATUS_SHIPPING
 			outcome.EmittedOutbox = true
 		}
@@ -2460,7 +2460,7 @@ func (m *MemoryStore) ApplyShipmentUpdate(_ context.Context, params ShipmentUpda
 
 	case "returned":
 		if cur == orderv1.OrderStatus_ORDER_STATUS_CONFIRMED || cur == orderv1.OrderStatus_ORDER_STATUS_PREPARING {
-			ord = m.transitionOrderToShippingLocked(ord, evCarrier, evService, params.TrackingCode, "Shipment picked up and in transit", params.TraceID, params.Traceparent, now)
+			ord = m.transitionOrderToShippingLocked(ord, evCarrier, evService, params.TrackingCode, "Đơn vị vận chuyển đã lấy hàng và đang giao.", params.TraceID, params.Traceparent, now)
 			cur = orderv1.OrderStatus_ORDER_STATUS_SHIPPING
 			outcome.EmittedOutbox = true
 		}

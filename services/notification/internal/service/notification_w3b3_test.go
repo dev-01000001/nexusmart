@@ -93,7 +93,7 @@ func TestOrderAddressUpdatedNotificationsLabelReprintFeesAndIdempotency(t *testi
 		t.Errorf("seller link = %q, want /seller/orders/ord-addr-1", sn.Link)
 	}
 	snAll := sn.Title + " " + sn.Body
-	for _, want := range []string{"NM-2026-ADDR1", "Phường Bến Nghé", "TP. Hồ Chí Minh", "30.000₫", "45.000₫", "+15.000₫", "MOCK-NEW-01", "in lại nhãn"} {
+	for _, want := range []string{"NM-2026-ADDR1", "Phường Bến Nghé", "TP. Hồ Chí Minh", "30.000₫", "45.000₫", "+15.000₫", "MOCK-NEW-01", "in lại phiếu vận đơn"} {
 		if !strings.Contains(strings.ToLower(snAll), strings.ToLower(want)) {
 			t.Errorf("seller recreated in-app missing %q: title=%q body=%q", want, sn.Title, sn.Body)
 		}
@@ -120,7 +120,7 @@ func TestOrderAddressUpdatedNotificationsLabelReprintFeesAndIdempotency(t *testi
 	}
 	sm := mail.sent[0]
 	smAll := sm.Subject + " " + sm.Body
-	for _, want := range []string{"NM-2026-ADDR1", "Phường Bến Nghé", "TP. Hồ Chí Minh", "30.000₫", "45.000₫", "+15.000₫", "MOCK-NEW-01", "in lại nhãn"} {
+	for _, want := range []string{"NM-2026-ADDR1", "Phường Bến Nghé", "TP. Hồ Chí Minh", "30.000₫", "45.000₫", "+15.000₫", "MOCK-NEW-01", "in lại phiếu vận đơn"} {
 		if !strings.Contains(strings.ToLower(smAll), strings.ToLower(want)) {
 			t.Errorf("seller recreated email missing %q: subject=%q body=%q", want, sm.Subject, sm.Body)
 		}
@@ -179,7 +179,7 @@ func TestOrderAddressUpdatedNotificationsLabelReprintFeesAndIdempotency(t *testi
 	}
 	snQueued := sellerNotifs[1]
 	snQueuedAll := strings.ToLower(snQueued.Title + " " + snQueued.Body)
-	for _, want := range []string{"nm-2026-addr2", "phường ba đình", "hà nội", "45.000₫", "25.000₫", "-20.000₫", "in lại nhãn"} {
+	for _, want := range []string{"nm-2026-addr2", "phường ba đình", "hà nội", "45.000₫", "25.000₫", "-20.000₫", "in lại phiếu vận đơn"} {
 		if !strings.Contains(snQueuedAll, want) {
 			t.Errorf("seller queued in-app missing %q: title=%q body=%q", want, snQueued.Title, snQueued.Body)
 		}
@@ -188,7 +188,7 @@ func TestOrderAddressUpdatedNotificationsLabelReprintFeesAndIdempotency(t *testi
 		t.Fatalf("expected 1 seller email for queued event, got %+v", mail.sent[beforeMails:])
 	}
 	smQueued := mail.sent[beforeMails]
-	if !strings.Contains(strings.ToLower(smQueued.Subject+" "+smQueued.Body), "in lại nhãn") {
+	if !strings.Contains(strings.ToLower(smQueued.Subject+" "+smQueued.Body), "in lại phiếu vận đơn") {
 		t.Errorf("seller queued email must remind seller to reprint label: %+v", smQueued)
 	}
 	buyerNotifs, _, _, _ = svc.ListNotifications(context.Background(), "buyer-addr", store.CategoryOrder, false, 1, 20)
@@ -229,7 +229,7 @@ func TestOrderAddressUpdatedNotificationsLabelReprintFeesAndIdempotency(t *testi
 	if !strings.Contains(snNoShipAll, "phường hải châu") || !strings.Contains(snNoShipAll, "đà nẵng") {
 		t.Errorf("seller no-shipment in-app missing area: title=%q body=%q", snNoShip.Title, snNoShip.Body)
 	}
-	for _, forbidden := range []string{"in lại nhãn", "nhãn vận đơn", "phí vận chuyển", "30.000₫"} {
+	for _, forbidden := range []string{"in lại nhãn", "nhãn vận đơn", "in lại phiếu vận đơn", "phiếu vận đơn", "phí vận chuyển", "30.000₫"} {
 		if strings.Contains(snNoShipAll, forbidden) {
 			t.Errorf("seller no-shipment/unchanged-fee in-app must NOT contain %q: title=%q body=%q", forbidden, snNoShip.Title, snNoShip.Body)
 		}
@@ -239,7 +239,7 @@ func TestOrderAddressUpdatedNotificationsLabelReprintFeesAndIdempotency(t *testi
 	}
 	smNoShip := mail.sent[beforeMails]
 	smNoShipAll := strings.ToLower(smNoShip.Subject + " " + smNoShip.Body)
-	for _, forbidden := range []string{"in lại nhãn", "nhãn vận đơn", "phí vận chuyển", "30.000₫"} {
+	for _, forbidden := range []string{"in lại nhãn", "nhãn vận đơn", "in lại phiếu vận đơn", "phiếu vận đơn", "phí vận chuyển", "30.000₫"} {
 		if strings.Contains(smNoShipAll, forbidden) {
 			t.Errorf("seller no-shipment/unchanged-fee email must NOT contain %q: %+v", forbidden, smNoShip)
 		}

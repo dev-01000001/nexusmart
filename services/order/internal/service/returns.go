@@ -720,7 +720,7 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 				"invalid return status transition: expected ESCALATED, got %s", agg.Request.Status)
 		}
 		if agg.Request.GoodsReceived {
-			return nil, status.Error(codes.FailedPrecondition, "Hàng hoàn trả đã được giao về cửa hàng, không thể yêu cầu gửi trả lại")
+			return nil, status.Error(codes.FailedPrecondition, "Hàng trả đã giao về cửa hàng nên không thể yêu cầu gửi trả thêm lần nữa.")
 		}
 		// P1-3: Block RETURN_AND_REFUND when the previous RETURN shipment is still delivering/returning
 		// or failed (lost/damaged), or escalated from IN_TRANSIT timeout; admin must choose REFUND or REJECT.
@@ -728,31 +728,33 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 			shResp, shErr := s.getReturnShipment(ctx, agg.Request.OrderID, agg.Request.ReturnTrackingCode)
 			if shErr != nil {
 				if status.Code(shErr) != codes.NotFound {
-					return nil, status.Errorf(codes.Unavailable,
-						"Không thể kiểm tra trạng thái vận đơn hoàn trả cũ, vui lòng thử lại sau: %v", shErr)
+					s.logger.WarnContext(ctx, "failed to inspect previous return shipment status",
+						"return_request_id", retID, "order_id", agg.Request.OrderID, "error", shErr)
+					return nil, status.Error(codes.Unavailable,
+						"Không thể kiểm tra trạng thái vận đơn trả hàng trước đó. Vui lòng thử lại sau.")
 				}
 			} else if shResp.GetShipment() != nil {
 				switch shResp.GetShipment().GetStatus() {
 				case shippingv1.ShipmentStatus_SHIPMENT_STATUS_CREATED,
 					shippingv1.ShipmentStatus_SHIPMENT_STATUS_PICKING:
 					return nil, status.Error(codes.FailedPrecondition,
-						"Vận đơn hoàn trả cũ vẫn đang hoạt động ở đơn vị vận chuyển, không thể tạo vận đơn mới; vui lòng chờ xử lý hoặc chọn hoàn tiền (REFUND) / từ chối (REJECT)")
+						"Vận đơn hoàn trả cũ vẫn đang hoạt động ở đơn vị vận chuyển, không thể tạo vận đơn mới; vui lòng chờ xử lý hoặc chọn hoàn tiền trực tiếp hoặc từ chối khiếu nại")
 				case shippingv1.ShipmentStatus_SHIPMENT_STATUS_DELIVERING,
 					shippingv1.ShipmentStatus_SHIPMENT_STATUS_RETURNING:
 					return nil, status.Error(codes.FailedPrecondition,
-						"Vận đơn hoàn trả cũ vẫn đang vận chuyển, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)")
+						"Vận đơn hoàn trả cũ vẫn đang vận chuyển, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền trực tiếp hoặc từ chối khiếu nại")
 				case shippingv1.ShipmentStatus_SHIPMENT_STATUS_FAILED:
 					return nil, status.Error(codes.FailedPrecondition,
-						"Vận đơn hoàn trả cũ gặp sự cố mất/hỏng ở đơn vị vận chuyển, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)")
+						"Vận đơn hoàn trả cũ gặp sự cố mất/hỏng ở đơn vị vận chuyển, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền trực tiếp hoặc từ chối khiếu nại")
 				case shippingv1.ShipmentStatus_SHIPMENT_STATUS_DELIVERED:
 					return nil, status.Error(codes.FailedPrecondition,
-						"Hàng hoàn trả đã được giao về cửa hàng, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)")
+						"Hàng hoàn trả đã được giao về cửa hàng, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền trực tiếp hoặc từ chối khiếu nại")
 				}
 			}
 		}
 		if agg.Request.EscalatedFromTransitTimeout {
 			return nil, status.Error(codes.FailedPrecondition,
-				"Vận đơn hoàn trả cũ đã quá hạn vận chuyển 14 ngày, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền (REFUND) hoặc từ chối (REJECT)")
+				"Vận đơn hoàn trả cũ đã quá hạn vận chuyển 14 ngày, không thể tạo vận đơn mới; vui lòng chọn hoàn tiền trực tiếp hoặc từ chối khiếu nại")
 		}
 		dl := now.Add(s.returnShipDuration())
 		params.TargetStatus = orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT
@@ -772,9 +774,9 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 		// P1-3 + P1-2(b): Allow admin REJECT with audit note when auto-escalated from 14-day IN_TRANSIT timeout
 		// or after 3 AWAITING_SHIPMENT deadline extensions because the return shipment could not be cancelled.
 		if agg.Request.EscalatedFromTransitTimeout {
-			rejectNote += " (vận đơn hoàn trả quá hạn vận chuyển 14 ngày, đã đóng mà không hủy vận đơn đã lấy hàng)"
+			rejectNote += " (vận đơn trả hàng đã quá thời hạn vận chuyển 14 ngày; yêu cầu được đóng và giữ nguyên vận đơn đã lấy hàng)"
 		} else if agg.Request.EscalatedFromCancelFailure {
-			rejectNote += fmt.Sprintf(" (vận đơn hoàn trả không thể hủy sau %d lần gia hạn, đã đóng mà không hủy vận đơn)", maxReturnDeadlineExtensions)
+			rejectNote += fmt.Sprintf(" (vận đơn trả hàng không thể hủy sau %d lần gia hạn; yêu cầu được đóng và giữ nguyên vận đơn)", maxReturnDeadlineExtensions)
 		} else if strings.TrimSpace(agg.Request.ReturnTrackingCode) != "" &&
 			!agg.Request.GoodsReceived &&
 			!agg.Request.ReturnShipmentTerminal {

@@ -369,9 +369,9 @@ func formatVND(amount int64) string {
 	n := len(raw)
 	if n <= 3 {
 		if neg {
-			return "-" + raw + "đ"
+			return "-" + raw + "₫"
 		}
-		return raw + "đ"
+		return raw + "₫"
 	}
 	var b strings.Builder
 	if neg {
@@ -388,6 +388,6 @@ func formatVND(amount int64) string {
 		}
 		b.WriteString(raw[i : i+3])
 	}
-	b.WriteString("đ")
+	b.WriteString("₫")
 	return b.String()
 }

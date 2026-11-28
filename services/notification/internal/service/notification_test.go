@@ -666,7 +666,7 @@ func TestCODVsVietQRNotificationContentAndSubjects(t *testing.T) {
 		t.Fatalf("expected 1 COD notification, got %d", len(codNotifs))
 	}
 	codText := codNotifs[0].Title + " | " + codNotifs[0].Body
-	if !strings.Contains(codText, "Đặt hàng thành công, thanh toán khi nhận hàng") {
+	if !strings.Contains(codText, "Đã đặt hàng (thanh toán khi nhận hàng)") {
 		t.Errorf("PRM-B5: COD order.created must announce COD order placement cleanly, got %q", codText)
 	}
 	if strings.Contains(codText, "qua COD thành công") || strings.Contains(codText, "256500 VND") {
@@ -757,7 +757,7 @@ func TestCODVsVietQRNotificationContentAndSubjects(t *testing.T) {
 	if strings.Contains(qrNotifs[0].Body, "VIETQR") || !strings.Contains(qrNotifs[0].Body, "chuyển khoản VietQR") || !strings.Contains(qrNotifs[0].Body, "1.250.000₫") {
 		t.Errorf("PRM-B7: VIETQR order.created must localize method & currency, got %q", qrNotifs[0].Body)
 	}
-	if qrNotifs[1].Title != "Thanh toán thành công" || strings.Contains(qrNotifs[1].Body, "VIETQR") || !strings.Contains(qrNotifs[1].Body, "chuyển khoản VietQR") || !strings.Contains(qrNotifs[1].Body, "1.250.000₫") {
+	if qrNotifs[1].Title != "Đã thanh toán đơn hàng" || strings.Contains(qrNotifs[1].Body, "VIETQR") || !strings.Contains(qrNotifs[1].Body, "chuyển khoản VietQR") || !strings.Contains(qrNotifs[1].Body, "1.250.000₫") {
 		t.Errorf("PRM-B7: VIETQR payment.succeeded must localize method & currency, got title=%q body=%q", qrNotifs[1].Title, qrNotifs[1].Body)
 	}
 	if strings.Contains(mail.sent[3].Subject, "Payment Succeeded") || !strings.Contains(mail.sent[3].Subject, "1.250.000₫") {
@@ -818,7 +818,7 @@ func TestVietnameseEmailsAndNoRawEnumsAcrossEvents(t *testing.T) {
 				"tracking_code": "MOCK-10",
 			},
 			forbidden: []string{"Order Shipped", "mock_express"},
-			required:  []string{"Vận chuyển tiêu chuẩn NexusMart", "MOCK-10"},
+			required:  []string{"Chuyển phát Nexus", "MOCK-10"},
 		},
 		{
 			eventID:   "evt-ship-upd",
@@ -927,7 +927,7 @@ func TestVietnameseEmailsAndNoRawEnumsAcrossEvents(t *testing.T) {
 				"coins_reward": 2000,
 			},
 			forbidden: []string{"Order Completed", "2000 xu"},
-			required:  []string{"Đơn hàng NM-16 đã hoàn tất", "2.000 xu"},
+			required:  []string{"Đơn hàng NM-16 đã hoàn tất", "2.000 Xu"},
 		},
 		{
 			eventID:   "evt-completed-zero",

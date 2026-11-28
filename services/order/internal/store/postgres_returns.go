@@ -377,7 +377,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 						return nil, err
 					}
 				}
-				if _, err := completeOrderInTx(ctx, q, ord, params.ActorID, params.ActorRole, "Partial return refunded; order completed for remaining items", completedOutbox); err != nil {
+				if _, err := completeOrderInTx(ctx, q, ord, params.ActorID, params.ActorRole, "Đã hoàn tiền phần trả hàng; đơn hàng hoàn tất cho các sản phẩm còn lại.", completedOutbox); err != nil {
 					return nil, err
 				}
 			} else {
@@ -631,7 +631,7 @@ func (s *PostgresStore) SaveReturnShipmentInfo(ctx context.Context, params SaveR
 		}
 		updated = true
 		// P2-3: emit order.return_updated once return tracking code is persisted so notification delivers it to buyer.
-		ob, obErr := buildReturnUpdatedOutbox(rr, ord.CheckoutGroupID, ord.StorefrontShopID, rr.Status, "Return shipping label created", "system", params.TraceID, params.Traceparent)
+		ob, obErr := buildReturnUpdatedOutbox(rr, ord.CheckoutGroupID, ord.StorefrontShopID, rr.Status, "Đã tạo phiếu vận đơn trả hàng.", "system", params.TraceID, params.Traceparent)
 		if obErr != nil {
 			return nil, false, obErr
 		}
@@ -856,7 +856,7 @@ func (s *PostgresStore) ApplyReturnShipmentUpdate(ctx context.Context, params Re
 	}
 	note := strings.TrimSpace(params.Description)
 	if note == "" {
-		note = fmt.Sprintf("Return shipment update: %s", shipStatus)
+		note = fmt.Sprintf("Cập nhật vận đơn trả hàng: %s", shipStatus)
 	}
 
 	var targetStatus orderv1.ReturnStatus

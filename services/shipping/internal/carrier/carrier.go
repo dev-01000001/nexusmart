@@ -33,7 +33,7 @@ var ErrInvalidCarrierToken = errors.New("invalid carrier API token")
 // ErrMissingGHNMapping indicates a ward lacks a GHN district/ward code mapping in sandbox mode.
 // Aggregator treats it as fallback-eligible in CalculateFee (not out-of-service-area),
 // while CreateShipment rejects it immediately as non-retryable without calling GHN.
-var ErrMissingGHNMapping = errors.New("phường chưa có mã GHN, chọn đơn vị vận chuyển khác")
+var ErrMissingGHNMapping = errors.New("Phường/xã này chưa hỗ trợ GHN. Vui lòng chọn đơn vị vận chuyển khác.")
 
 // ErrRedeliveryUnsupported indicates the carrier does not expose an API endpoint for redelivery requests.
 var ErrRedeliveryUnsupported = errors.New("carrier does not support redelivery API")
@@ -191,25 +191,78 @@ func MapCarrierStatus(raw string) (string, bool) {
 	}
 }
 
+// DisplayName returns the customer-facing Vietnamese display name for a carrier code,
+// never exposing raw internal codes such as mock_express or fallback.
+func DisplayName(code string) string {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case CodeGHN:
+		return NameGHN
+	case CodeGHTK:
+		return NameGHTK
+	case CodeMockExpress:
+		return NameMockExpress
+	case CodeFallback:
+		return NameFallback
+	case "":
+		return ""
+	default:
+		return "Đơn vị vận chuyển"
+	}
+}
+
+// ServiceDisplayName returns the customer-facing Vietnamese label for a carrier service code.
+func ServiceDisplayName(serviceCode string) string {
+	switch strings.ToUpper(strings.TrimSpace(serviceCode)) {
+	case "":
+		return ""
+	case "STANDARD", "FALLBACK_STD":
+		return "Tiêu chuẩn"
+	case "FAST", "XFAST", "FLY":
+		return "Nhanh"
+	case "EXPRESS":
+		return "Hỏa tốc"
+	case "ROAD":
+		return "Đường bộ"
+	default:
+		return "Tiêu chuẩn"
+	}
+}
+
+// FormatCarrierService formats a customer-facing carrier and service label for shipping labels.
+func FormatCarrierService(carrierCode, serviceCode string) string {
+	c := DisplayName(carrierCode)
+	s := ServiceDisplayName(serviceCode)
+	switch {
+	case c != "" && s != "":
+		return c + " / " + s
+	case c != "":
+		return c
+	case s != "":
+		return s
+	default:
+		return "—"
+	}
+}
+
 // StatusDescriptionVI returns a natural Vietnamese status description for timeline events and notifications (SHP-B8).
 func StatusDescriptionVI(status string) string {
 	switch status {
 	case StatusCreated:
-		return "Vận đơn đã được tạo"
+		return "Đã tạo vận đơn"
 	case StatusPicking:
 		return "Đang lấy hàng"
 	case StatusDelivering:
-		return "Đang giao hàng"
+		return "Đang vận chuyển"
 	case StatusDelivered:
-		return "Giao hàng thành công"
+		return "Giao thành công"
 	case StatusFailed:
-		return "Giao hàng thất bại"
+		return "Giao thất bại"
 	case StatusReturning:
-		return "Đang hoàn hàng về người bán"
+		return "Đang hoàn hàng"
 	case StatusReturned:
-		return "Đã hoàn hàng về người bán"
+		return "Đã hoàn về kho"
 	case StatusCancelled:
-		return "Vận đơn đã bị hủy"
+		return "Đã hủy vận đơn"
 	default:
 		return "Cập nhật trạng thái vận đơn"
 	}

@@ -77,7 +77,7 @@ func TestPhoneOTPRequestedEmailOnlyAndSecurity(t *testing.T) {
 	if len(m) != 2 || m[1] != secretOTP {
 		t.Errorf("phone OTP email body must allow E2E regex extraction of %s, got %q", secretOTP, sent.Body)
 	}
-	if !strings.Contains(sent.Body, "090****789") || !strings.Contains(sent.Body, "Lê Hoàng Nam") || !strings.Contains(sent.Body, "18:05 ngày 24/11/2026 (GMT+7)") {
+	if !strings.Contains(sent.Body, "090****789") || !strings.Contains(sent.Body, "Lê Hoàng Nam") || !strings.Contains(sent.Body, "24/11/2026 18:05 (GMT+7)") {
 		t.Errorf("phone OTP email body missing expected greeting/phone_masked/expiry: %q", sent.Body)
 	}
 

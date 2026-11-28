@@ -43,11 +43,11 @@ func TestZaloPayNotificationContentAndEmails(t *testing.T) {
 		in   string
 		want string
 	}{
-		{"ZALOPAY", "ví ZaloPay"},
-		{"zalopay", "ví ZaloPay"},
-		{" ZaloPay ", "ví ZaloPay"},
+		{"ZALOPAY", "ví điện tử ZaloPay"},
+		{"zalopay", "ví điện tử ZaloPay"},
+		{" ZaloPay ", "ví điện tử ZaloPay"},
 		{"VIETQR", "chuyển khoản VietQR"},
-		{"COD", "thanh toán khi nhận hàng"},
+		{"COD", "thanh toán khi nhận hàng (COD)"},
 		{"UNKNOWN", "thanh toán trực tuyến"},
 	}
 	for _, tc := range labelCases {
@@ -79,8 +79,8 @@ func TestZaloPayNotificationContentAndEmails(t *testing.T) {
 	if err != nil || total != 1 || len(buyerNotifs) != 1 {
 		t.Fatalf("expected 1 buyer order.created notification, got len=%d total=%d err=%v", len(buyerNotifs), total, err)
 	}
-	if !strings.Contains(buyerNotifs[0].Body, "ví ZaloPay") || !strings.Contains(buyerNotifs[0].Body, "450.000₫") {
-		t.Errorf("ZALOPAY order.created in-app body must contain 'ví ZaloPay' and '450.000₫', got %q", buyerNotifs[0].Body)
+	if !strings.Contains(buyerNotifs[0].Body, "ví điện tử ZaloPay") || !strings.Contains(buyerNotifs[0].Body, "450.000₫") {
+		t.Errorf("ZALOPAY order.created in-app body must contain 'ví điện tử ZaloPay' and '450.000₫', got %q", buyerNotifs[0].Body)
 	}
 	if strings.Contains(buyerNotifs[0].Title+"\n"+buyerNotifs[0].Body, "ZALOPAY") {
 		t.Errorf("ZALOPAY order.created in-app leaked raw enum ZALOPAY: %+v", buyerNotifs[0])
@@ -88,8 +88,8 @@ func TestZaloPayNotificationContentAndEmails(t *testing.T) {
 	if len(mail.sent) != 1 || mail.sent[0].To != "buyer-zp@nexusmart.local" {
 		t.Fatalf("expected 1 buyer order.created email, got %+v", mail.sent)
 	}
-	if !strings.Contains(mail.sent[0].Body, "ví ZaloPay") || !strings.Contains(mail.sent[0].Body, "450.000₫") || strings.Contains(mail.sent[0].Subject+"\n"+mail.sent[0].Body, "ZALOPAY") {
-		t.Errorf("ZALOPAY order.created email must contain 'ví ZaloPay' without raw enum, got %+v", mail.sent[0])
+	if !strings.Contains(mail.sent[0].Body, "ví điện tử ZaloPay") || !strings.Contains(mail.sent[0].Body, "450.000₫") || strings.Contains(mail.sent[0].Subject+"\n"+mail.sent[0].Body, "ZALOPAY") {
+		t.Errorf("ZALOPAY order.created email must contain 'ví điện tử ZaloPay' without raw enum, got %+v", mail.sent[0])
 	}
 
 	// 2. payment.succeeded with method = "ZALOPAY" -> in-app + email show "ví ZaloPay", formatted VND, tx id, and order link.
@@ -118,7 +118,7 @@ func TestZaloPayNotificationContentAndEmails(t *testing.T) {
 	if payNotif.Link != "https://binh-minh.nexusmart.vn/orders/ord-zp-1" {
 		t.Errorf("ZALOPAY payment.succeeded link = %q, want https://binh-minh.nexusmart.vn/orders/ord-zp-1", payNotif.Link)
 	}
-	if payNotif.Title != "Thanh toán thành công" || !strings.Contains(payNotif.Body, "ví ZaloPay") || !strings.Contains(payNotif.Body, "450.000₫") || !strings.Contains(payNotif.Body, "261124000000123") {
+	if payNotif.Title != "Đã thanh toán đơn hàng" || !strings.Contains(payNotif.Body, "ví điện tử ZaloPay") || !strings.Contains(payNotif.Body, "450.000₫") || !strings.Contains(payNotif.Body, "261124000000123") {
 		t.Errorf("ZALOPAY payment.succeeded in-app mismatch: title=%q body=%q", payNotif.Title, payNotif.Body)
 	}
 	if strings.Contains(payNotif.Title+"\n"+payNotif.Body, "ZALOPAY") {
@@ -127,7 +127,7 @@ func TestZaloPayNotificationContentAndEmails(t *testing.T) {
 	if len(mail.sent) != 2 || mail.sent[1].To != "buyer-zp@nexusmart.local" {
 		t.Fatalf("expected 2 emails after payment.succeeded, got %+v", mail.sent)
 	}
-	if !strings.Contains(mail.sent[1].Body, "ví ZaloPay") || !strings.Contains(mail.sent[1].Subject, "450.000₫") || strings.Contains(mail.sent[1].Subject+"\n"+mail.sent[1].Body, "ZALOPAY") {
+	if !strings.Contains(mail.sent[1].Body, "ví điện tử ZaloPay") || !strings.Contains(mail.sent[1].Subject, "450.000₫") || strings.Contains(mail.sent[1].Subject+"\n"+mail.sent[1].Body, "ZALOPAY") {
 		t.Errorf("ZALOPAY payment.succeeded email mismatch: %+v", mail.sent[1])
 	}
 
@@ -154,17 +154,17 @@ func TestZaloPayNotificationContentAndEmails(t *testing.T) {
 	if len(buyerNotifs) != 3 || len(sellerNotifs) != 1 {
 		t.Fatalf("expected 3 buyer and 1 seller notifications, got buyer=%d seller=%d", len(buyerNotifs), len(sellerNotifs))
 	}
-	if !strings.Contains(buyerNotifs[2].Body, "ví ZaloPay") || strings.Contains(buyerNotifs[2].Body, "ZALOPAY") {
+	if !strings.Contains(buyerNotifs[2].Body, "ví điện tử ZaloPay") || strings.Contains(buyerNotifs[2].Body, "ZALOPAY") {
 		t.Errorf("ZALOPAY order.confirmed buyer body mismatch: %q", buyerNotifs[2].Body)
 	}
-	if !strings.Contains(sellerNotifs[0].Body, "ví ZaloPay") || strings.Contains(sellerNotifs[0].Body, "ZALOPAY") {
+	if !strings.Contains(sellerNotifs[0].Body, "ví điện tử ZaloPay") || strings.Contains(sellerNotifs[0].Body, "ZALOPAY") {
 		t.Errorf("ZALOPAY order.confirmed seller body mismatch: %q", sellerNotifs[0].Body)
 	}
 	if len(mail.sent)-beforeMails != 2 {
 		t.Fatalf("expected 2 emails (buyer+seller) on order.confirmed, got %d", len(mail.sent)-beforeMails)
 	}
 	for _, m := range mail.sent[beforeMails:] {
-		if !strings.Contains(m.Body, "ví ZaloPay") || strings.Contains(m.Subject+"\n"+m.Body, "ZALOPAY") {
+		if !strings.Contains(m.Body, "ví điện tử ZaloPay") || strings.Contains(m.Subject+"\n"+m.Body, "ZALOPAY") {
 			t.Errorf("ZALOPAY order.confirmed email mismatch: %+v", m)
 		}
 	}
@@ -677,7 +677,7 @@ func TestReturnUpdatedRefundApprovalAndRejectionNotifications(t *testing.T) {
 		{"seller-email", sM.Subject + " " + sM.Body},
 	} {
 		lower := strings.ToLower(pair.text)
-		if !strings.Contains(lower, "đã được chấp thuận") || !strings.Contains(lower, "chờ phê duyệt hoàn tiền") {
+		if !strings.Contains(lower, "đã được chấp nhận") || !strings.Contains(lower, "chờ phê duyệt") {
 			t.Errorf("%s (PENDING_APPROVAL) missing expected wording: %q", pair.who, pair.text)
 		}
 		if strings.Contains(lower, "đang tiến hành hoàn tiền") {
@@ -757,7 +757,7 @@ func TestReturnUpdatedRefundApprovalAndRejectionNotifications(t *testing.T) {
 		if strings.Contains(lower, "chuyển tới quản trị viên") || strings.Contains(lower, "khiếu nại trả hàng") {
 			t.Errorf("%s (refund_rejected) must NOT use generic dispute copy: %q", pair.who, pair.text)
 		}
-		if !strings.Contains(lower, "xem xét lại") || !strings.Contains(lower, "chưa được hoàn tiền") || !strings.Contains(lower, "kiểm tra lại") {
+		if !strings.Contains(lower, "xem xét") || !strings.Contains(lower, "chưa thể xử lý tự động") || !strings.Contains(lower, "kiểm tra thêm") {
 			t.Errorf("%s (refund_rejected) missing re-review / not-refunded / team follow-up wording: %q", pair.who, pair.text)
 		}
 		if strings.Contains(pair.text, "Nguyễn Văn Z") || strings.Contains(pair.text, "Ghi chú nội bộ") {
@@ -873,7 +873,7 @@ func TestReturnUpdatedRefundApprovalAndRejectionNotifications(t *testing.T) {
 		t.Fatalf("retry of out-of-order refund_rejected failed: dup=%v err=%v", dup, err)
 	}
 	bN, sN, _, _ = splitByRole(t, repo.notifs[beforeN:], mail.sent[beforeM:])
-	if !strings.Contains(bN.Body, "NM-2026-OOO1") || !strings.Contains(sN.Body, "NM-2026-OOO1") || !strings.Contains(strings.ToLower(bN.Body), "chưa được hoàn tiền") {
+	if !strings.Contains(bN.Body, "NM-2026-OOO1") || !strings.Contains(sN.Body, "NM-2026-OOO1") || !strings.Contains(strings.ToLower(bN.Body), "chưa thể xử lý tự động") {
 		t.Errorf("out-of-order retry copy mismatch: buyer=%q seller=%q", bN.Body, sN.Body)
 	}
 	// Late REFUNDING(PENDING_APPROVAL) arriving after ESCALATED(refund_rejected) with a distinct event_id processes once cleanly; replaying either stays idempotent.
@@ -893,5 +893,50 @@ func TestReturnUpdatedRefundApprovalAndRejectionNotifications(t *testing.T) {
 	}
 	if resolver.calledInTx || mail.calledInTx {
 		t.Fatalf("external gRPC/SMTP I/O must never run inside DB tx")
+	}
+}
+
+func TestLocalizeReasonReturnAndCancelNotes(t *testing.T) {
+	cases := []struct {
+		in        string
+		wantPart  string
+		forbidden []string
+	}{
+		{"Seller accepted refund without return shipment", "Cửa hàng chấp nhận hoàn tiền", []string{"Seller", "refund"}},
+		{"Seller accepted return; awaiting buyer return shipment", "Cửa hàng chấp nhận yêu cầu trả hàng/hoàn tiền", []string{"Seller", "buyer"}},
+		{"Buyer submitted additional evidence", "Khách hàng đã bổ sung bằng chứng", []string{"Buyer"}},
+		{"Seller confirmed returned goods received in good condition", "nhận đủ hàng trả nguyên vẹn", []string{"Seller"}},
+		{"Admin requested additional evidence from buyer", "Quản trị viên yêu cầu khách hàng bổ sung bằng chứng", []string{"Admin"}},
+		{"Admin approved refund", "Quản trị viên chấp thuận hoàn tiền", []string{"Admin"}},
+		{"Admin approved return and refund", "Quản trị viên chấp thuận trả hàng và hoàn tiền", []string{"Admin"}},
+		{"Admin rejected return dispute", "Quản trị viên từ chối khiếu nại trả hàng/hoàn tiền", []string{"Admin"}},
+		{"Admin rejected return dispute (vận đơn trả hàng đã quá thời hạn vận chuyển 14 ngày; yêu cầu được đóng và giữ nguyên vận đơn đã lấy hàng)", "Quản trị viên từ chối khiếu nại trả hàng/hoàn tiền (vận đơn trả hàng", []string{"Admin"}},
+		{"Return refund and compensations completed", "Đã hoàn tất hoàn tiền và xử lý trả hàng", []string{"Return"}},
+		{"Auto-accepted return after seller response deadline expired", "tự động chấp nhận", []string{"Auto-accepted"}},
+		{"Closed automatically: buyer did not ship return within deadline", "Tự động đóng", []string{"Closed"}},
+		{"Closed automatically: buyer did not escalate rejection within deadline", "không gửi khiếu nại đúng hạn", []string{"Closed"}},
+		{"Auto-confirmed returned goods after seller inspection deadline expired", "tự động xác nhận hàng trả", []string{"Auto-confirmed"}},
+		{"Closed automatically: buyer did not provide requested evidence within deadline", "không bổ sung bằng chứng đúng hạn", []string{"Closed"}},
+		{"Return shipping label created", "Đã tạo phiếu vận đơn trả hàng", []string{"Return"}},
+		{"Escalated automatically: unable to create return shipment before deadline", "không thể tạo vận đơn trả hàng trước thời hạn", []string{"Escalated"}},
+		{"Escalated automatically: return shipment exceeded transit deadline (14 days)", "quá thời hạn vận chuyển 14 ngày", []string{"Escalated"}},
+		{"Escalated automatically: return shipment could not be cancelled and remained unsynced after 3 deadline extensions", "không thể hủy vận đơn trả hàng sau nhiều lần gia hạn", []string{"Escalated"}},
+		{"Synced return shipment status from shipping service: DELIVERED", "Cập nhật vận đơn trả hàng: Hàng trả đã về kho cửa hàng", []string{"Synced", "DELIVERED"}},
+		{"Return shipment update: DELIVERING", "Cập nhật vận đơn trả hàng: Hàng trả đang vận chuyển về cửa hàng", []string{"Return", "DELIVERING"}},
+		{"Cancelled by buyer", "Khách hàng hủy đơn hàng", []string{"Cancelled"}},
+		{"Cancelled by seller", "Cửa hàng hủy đơn hàng", []string{"Cancelled"}},
+		{"Cancelled by ops", "Quản trị viên hủy đơn hàng", []string{"Cancelled"}},
+		{"Payment failed", "Giao dịch không thành công", []string{"Payment"}},
+	}
+	for _, tc := range cases {
+		got := localizeReason(tc.in)
+		if !strings.Contains(got, tc.wantPart) {
+			t.Errorf("localizeReason(%q) = %q, want substring %q", tc.in, got, tc.wantPart)
+		}
+		for _, f := range tc.forbidden {
+			if strings.Contains(got, f) {
+				t.Errorf("localizeReason(%q) = %q leaked forbidden token %q", tc.in, got, f)
+			}
+		}
 	}
 }

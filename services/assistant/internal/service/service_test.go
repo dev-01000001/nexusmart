@@ -483,7 +483,7 @@ func TestSellerEndpointsAndRBAC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SellerReport: %v", err)
 	}
-	if rep.Metrics.GrossRevenueVND != 12500000 || !strings.Contains(rep.Answer, "12.500.000đ") {
+	if rep.Metrics.GrossRevenueVND != 12500000 || !strings.Contains(rep.Answer, "12.500.000₫") {
 		t.Fatalf("unexpected report: %+v", rep)
 	}
 
@@ -739,7 +739,7 @@ func TestSellerReportEndToEndMatchesOrderServiceFields(t *testing.T) {
 		res.Metrics.TopProducts[0].RevenueVND != 11400000 {
 		t.Fatalf("SellerReportResult fields do not match OrderService.GetSellerReport: %+v", res)
 	}
-	if !strings.Contains(res.Answer, "24.680.000đ") || !strings.Contains(res.Answer, "Áo Sơ Mi Oxford") {
+	if !strings.Contains(res.Answer, "24.680.000₫") || !strings.Contains(res.Answer, "Áo Sơ Mi Oxford") {
 		t.Fatalf("SellerReport narrative missing grounded OrderService metrics: %q", res.Answer)
 	}
 }

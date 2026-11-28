@@ -730,8 +730,8 @@ func TestIndepReview_P1_3_AdminResolveReturnDeliveringFailedAndTransitTimeout(t 
 		if status.Code(err) != codes.FailedPrecondition {
 			t.Fatalf("AdminResolveReturn(RETURN_AND_REFUND) on lost shipment = %v, want FailedPrecondition", err)
 		}
-		if !strings.Contains(err.Error(), "REFUND") || !strings.Contains(err.Error(), "REJECT") {
-			t.Fatalf("expected Vietnamese guidance mentioning REFUND/REJECT, got %q", err.Error())
+		if !strings.Contains(err.Error(), "hoàn tiền trực tiếp") || !strings.Contains(err.Error(), "từ chối khiếu nại") {
+			t.Fatalf("expected Vietnamese guidance mentioning hoàn tiền trực tiếp/từ chối khiếu nại, got %q", err.Error())
 		}
 	})
 

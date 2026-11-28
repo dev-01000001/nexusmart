@@ -169,7 +169,7 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 	if strings.EqualFold(strings.TrimSpace(role), "seller") {
 		defs = append(defs, llm.ToolDefinition{
 			Name:        ToolGetSellerReport,
-			Description: "Xem báo cáo kinh doanh (doanh thu VNĐ, số đơn, tỷ lệ hủy, số dư, sản phẩm bán chạy) của chính cửa hàng người bán.",
+			Description: "Xem báo cáo kinh doanh (doanh thu tính bằng đồng, số đơn, tỷ lệ hủy, số dư, sản phẩm bán chạy) của chính cửa hàng người bán.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -243,7 +243,7 @@ func (r *Registry) execSearchProducts(ctx context.Context, cc CallContext, args 
 	hits, total, err := r.productRet.Search(ctx, q)
 	if err != nil {
 		r.log.Warn("search_products failed", slog.String("error", err.Error()))
-		return Result{Name: ToolSearchProducts, OK: false, Error: "không thể tìm kiếm sản phẩm lúc này, vui lòng thử lại sau"}
+		return Result{Name: ToolSearchProducts, OK: false, Error: "Không thể tìm kiếm sản phẩm lúc này. Vui lòng thử lại sau."}
 	}
 
 	// Defense-in-depth post-filter & description sanitization even if upstream retriever is a custom stub.
@@ -432,7 +432,7 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 					Name:    ToolAddToCart,
 					OK:      false,
 					Private: true,
-					Error:   "sản phẩm không thuộc cửa hàng này hoặc không còn đang bán",
+					Error:   "Sản phẩm không thuộc cửa hàng này hoặc đã ngừng bán.",
 				}
 			}
 			r.log.Warn("add_to_cart sku verification failed", slog.String("sku_id", skuID), slog.String("error", err.Error()))
@@ -448,7 +448,7 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 				Name:    ToolAddToCart,
 				OK:      false,
 				Private: true,
-				Error:   "sản phẩm không thuộc cửa hàng này hoặc không còn đang bán",
+				Error:   "Sản phẩm không thuộc cửa hàng này hoặc đã ngừng bán.",
 			}
 		}
 	}
@@ -486,7 +486,7 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 		if errors.As(err, &statusErr) {
 			switch statusErr.StatusCode {
 			case http.StatusUnauthorized:
-				return Result{Name: ToolAddToCart, OK: false, RequiresAuth: true, Private: true, Error: "phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"}
+				return Result{Name: ToolAddToCart, OK: false, RequiresAuth: true, Private: true, Error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."}
 			case http.StatusConflict, http.StatusUnprocessableEntity:
 				return Result{Name: ToolAddToCart, OK: false, Private: true, Error: "sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ"}
 			case http.StatusNotFound, http.StatusBadRequest:
@@ -640,7 +640,7 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 				"shop_id": shopID,
 				"reason":  reason,
 				"summary": summary,
-				"message": "Yêu cầu hỗ trợ của bạn đã được ghi nhận vào hàng đợi chăm sóc khách hàng.",
+				"message": "Đã ghi nhận yêu cầu hỗ trợ của bạn. Nhân viên chăm sóc khách hàng sẽ sớm phản hồi.",
 			},
 		}
 	}
@@ -668,7 +668,7 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 				OK:           false,
 				RequiresAuth: true,
 				Private:      true,
-				Error:        "phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại",
+				Error:        "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
 			}
 		}
 		r.log.Warn("handoff chat service unavailable, degrading to queued_offline", slog.String("error", err.Error()))
@@ -681,7 +681,7 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 				"shop_id": shopID,
 				"reason":  reason,
 				"summary": summary,
-				"message": "Hệ thống chat trực tiếp tạm thời bận, yêu cầu hỗ trợ đã được lưu vào hàng đợi.",
+				"message": "Hệ thống nhắn tin trực tiếp đang tạm bận. Yêu cầu hỗ trợ của bạn đã được ghi nhận.",
 			},
 		}
 	}
@@ -938,22 +938,22 @@ func mapOrderError(toolName string, err error) Result {
 	if errors.As(err, &statusErr) {
 		switch statusErr.StatusCode {
 		case http.StatusUnauthorized:
-			return Result{Name: toolName, OK: false, RequiresAuth: true, Private: true, Error: "phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"}
+			return Result{Name: toolName, OK: false, RequiresAuth: true, Private: true, Error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."}
 		case http.StatusForbidden, http.StatusNotFound:
 			return Result{Name: toolName, OK: false, Private: true, Error: errOrderNotFoundOrForbidden}
 		}
 	}
-	return Result{Name: toolName, OK: false, Private: true, Error: "không thể tra cứu đơn hàng lúc này, vui lòng thử lại sau"}
+	return Result{Name: toolName, OK: false, Private: true, Error: "Không thể tra cứu đơn hàng lúc này. Vui lòng thử lại sau."}
 }
 
 func mapSellerReportError(err error) Result {
 	if errors.Is(err, ErrMissingBearerToken) {
-		return Result{Name: ToolGetSellerReport, OK: false, RequiresAuth: true, Private: true, Error: "phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"}
+		return Result{Name: ToolGetSellerReport, OK: false, RequiresAuth: true, Private: true, Error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."}
 	}
 	if st, ok := status.FromError(err); ok {
 		switch st.Code() {
 		case codes.Unauthenticated:
-			return Result{Name: ToolGetSellerReport, OK: false, RequiresAuth: true, Private: true, Error: "phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"}
+			return Result{Name: ToolGetSellerReport, OK: false, RequiresAuth: true, Private: true, Error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."}
 		case codes.PermissionDenied:
 			return Result{Name: ToolGetSellerReport, OK: false, Private: true, Error: "chỉ người bán đã xác thực cửa hàng mới có quyền xem báo cáo kinh doanh"}
 		}
@@ -962,7 +962,7 @@ func mapSellerReportError(err error) Result {
 	if errors.As(err, &statusErr) {
 		switch statusErr.StatusCode {
 		case http.StatusUnauthorized:
-			return Result{Name: ToolGetSellerReport, OK: false, RequiresAuth: true, Private: true, Error: "phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"}
+			return Result{Name: ToolGetSellerReport, OK: false, RequiresAuth: true, Private: true, Error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."}
 		case http.StatusForbidden:
 			return Result{Name: ToolGetSellerReport, OK: false, Private: true, Error: "chỉ người bán đã xác thực cửa hàng mới có quyền xem báo cáo kinh doanh"}
 		}

@@ -12,7 +12,7 @@ import (
 
 const (
 	CodeMockExpress = "mock_express"
-	NameMockExpress = "Mock Express"
+	NameMockExpress = "Chuyển phát Nexus"
 )
 
 type mockCreateFault struct {
@@ -161,7 +161,7 @@ func (m *MockExpressAdapter) CalculateFee(_ context.Context, req FeeRequest) ([]
 			CarrierCode:   CodeMockExpress,
 			CarrierName:   NameMockExpress,
 			ServiceCode:   "STANDARD",
-			ServiceName:   "Mock Express Tiêu Chuẩn",
+			ServiceName:   "Chuyển phát Nexus tiêu chuẩn",
 			FeeVND:        stdTotal,
 			EstimatedDays: stdDays,
 			IsFallback:    false,
@@ -170,7 +170,7 @@ func (m *MockExpressAdapter) CalculateFee(_ context.Context, req FeeRequest) ([]
 			CarrierCode:   CodeMockExpress,
 			CarrierName:   NameMockExpress,
 			ServiceCode:   "FAST",
-			ServiceName:   "Mock Express Nhanh",
+			ServiceName:   "Chuyển phát Nexus nhanh",
 			FeeVND:        stdTotal + 10000,
 			EstimatedDays: fastDays,
 			IsFallback:    false,

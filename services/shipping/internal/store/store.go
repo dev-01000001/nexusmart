@@ -1371,7 +1371,7 @@ func FormatRedeliveryDescriptionVI(attempt int32, preferredDate, note string) st
 	var b strings.Builder
 	fmt.Fprintf(&b, "Khách hàng yêu cầu giao lại lần %d", attempt)
 	if d := strings.TrimSpace(preferredDate); d != "" {
-		fmt.Fprintf(&b, " (ngày mong muốn: %s)", d)
+		fmt.Fprintf(&b, " (ngày mong muốn: %s)", formatVNDate(d))
 	}
 	if n := strings.TrimSpace(note); n != "" {
 		fmt.Fprintf(&b, " — %s", n)
@@ -1379,12 +1379,20 @@ func FormatRedeliveryDescriptionVI(attempt int32, preferredDate, note string) st
 	return b.String()
 }
 
+func formatVNDate(d string) string {
+	s := strings.TrimSpace(d)
+	if t, err := time.Parse("2006-01-02", s); err == nil {
+		return t.Format("02/01/2006")
+	}
+	return s
+}
+
 func formatCancelDescriptionVI(reason string) string {
 	r := strings.TrimSpace(reason)
 	if r == "" {
-		return "Vận đơn đã bị hủy trước khi đơn vị vận chuyển lấy hàng"
+		return "Vận đơn đã hủy trước khi đơn vị vận chuyển lấy hàng"
 	}
-	return "Vận đơn đã bị hủy: " + r
+	return "Vận đơn đã hủy: " + r
 }
 
 // ApplyWebhookEvent deduplicates by event_id, rejects stale out-of-order updates (UC-SHIP04),

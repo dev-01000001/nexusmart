@@ -183,7 +183,7 @@ func TestPromotionVoucherExpiringPreferencesAndDedup(t *testing.T) {
 	if notifs[0].Category != store.CategoryPromotion || notifs[0].Link != "/account?tab=vouchers" {
 		t.Errorf("unexpected category/link: %+v", notifs[0])
 	}
-	if !strings.Contains(notifs[0].Title+" "+notifs[0].Body, "GIAM50K") || !strings.Contains(notifs[0].Body, "19:00 ngày 24/11/2026 (GMT+7)") {
+	if !strings.Contains(notifs[0].Title+" "+notifs[0].Body, "GIAM50K") || !strings.Contains(notifs[0].Body, "24/11/2026 19:00 (GMT+7)") {
 		t.Errorf("expected voucher code and GMT+7 expiry in Vietnamese copy, got title=%q body=%q", notifs[0].Title, notifs[0].Body)
 	}
 	if len(mail.sent) != 1 || mail.sent[0].To != "promo1@nexusmart.local" || !strings.Contains(mail.sent[0].Subject, "GIAM50K") {

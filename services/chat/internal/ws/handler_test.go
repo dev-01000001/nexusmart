@@ -3,6 +3,8 @@ package ws
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -17,6 +19,7 @@ import (
 	"github.com/nexusmart/core/services/chat/internal/service"
 	"github.com/nexusmart/core/services/chat/internal/store"
 	"github.com/nexusmart/core/services/chat/internal/ticket"
+	"github.com/nexusmart/core/services/chat/internal/validator"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -488,4 +491,75 @@ func TestWebSocketRevokedBeforeBlocksOldTokensAndAllowsFreshTokens(t *testing.T)
 	}
 	_ = readJSONFrame(ctx, t, connOK)
 	_ = connOK.CloseNow()
+}
+
+func TestClassifyFrameErrorSanitizesInternalDetails(t *testing.T) {
+	cases := []struct {
+		name      string
+		err       error
+		wantCode  string
+		wantMsg   string
+		forbidden []string
+	}{
+		{
+			name:      "unauthenticated hides internal detail",
+			err:       fmt.Errorf("%w: token sub=usr-999111 expired", service.ErrUnauthenticated),
+			wantCode:  "UNAUTHENTICATED",
+			wantMsg:   "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+			forbidden: []string{"usr-999111", "expired", "token"},
+		},
+		{
+			name:      "forbidden hides conversation uuid",
+			err:       fmt.Errorf("%w: user not in conversation 123e4567-e89b-12d3-a456-426614174000", service.ErrForbidden),
+			wantCode:  "FORBIDDEN",
+			wantMsg:   "Bạn không có quyền thao tác trên hội thoại này.",
+			forbidden: []string{"123e4567", "conversation"},
+		},
+		{
+			name:      "not found hides store uuid",
+			err:       fmt.Errorf("%w: conversation 550e8400-e29b-41d4-a716-446655440000 missing", store.ErrNotFound),
+			wantCode:  "NOT_FOUND",
+			wantMsg:   "Không tìm thấy hội thoại hoặc tin nhắn tương ứng.",
+			forbidden: []string{"550e8400", "missing"},
+		},
+		{
+			name:      "ssrf and dns error from image validator never leaks",
+			err:       fmt.Errorf("%w: ssrf blocked host 169.254.169.254 dns lookup internal.local failed", validator.ErrInvalidImage),
+			wantCode:  "INVALID_ARGUMENT",
+			wantMsg:   "Dữ liệu tin nhắn hoặc ảnh đính kèm không hợp lệ. Vui lòng kiểm tra và thử lại.",
+			forbidden: []string{"169.254.169.254", "ssrf", "dns", "internal.local"},
+		},
+		{
+			name:      "invalid cursor hides internal syntax",
+			err:       fmt.Errorf("%w: malformed cursor base64", store.ErrInvalidCursor),
+			wantCode:  "INVALID_ARGUMENT",
+			wantMsg:   "Dữ liệu tin nhắn hoặc ảnh đính kèm không hợp lệ. Vui lòng kiểm tra và thử lại.",
+			forbidden: []string{"cursor", "base64"},
+		},
+		{
+			name:      "unknown db error falls back to safe Vietnamese message",
+			err:       errors.New("pq: relation chat_messages does not exist at 10.0.0.5:5432"),
+			wantCode:  "INTERNAL",
+			wantMsg:   "Không thể gửi tin nhắn. Vui lòng thử lại.",
+			forbidden: []string{"pq:", "chat_messages", "10.0.0.5"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			code, msg := classifyFrameError(tc.err)
+			if code != tc.wantCode {
+				t.Errorf("code = %q, want %q", code, tc.wantCode)
+			}
+			if msg != tc.wantMsg {
+				t.Errorf("msg = %q, want %q", msg, tc.wantMsg)
+			}
+			low := strings.ToLower(msg)
+			for _, bad := range tc.forbidden {
+				if strings.Contains(low, strings.ToLower(bad)) {
+					t.Errorf("sanitized error leaked %q in %q", bad, msg)
+				}
+			}
+		})
+	}
 }

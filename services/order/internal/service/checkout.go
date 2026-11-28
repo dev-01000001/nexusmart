@@ -338,7 +338,7 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 			failGroupBeforePersist("FLASH_SALE_COD_NOT_ALLOWED")
 			return nil, status.Error(
 				codes.FailedPrecondition,
-				"FLASH_SALE_COD_NOT_ALLOWED: đơn hàng có sản phẩm Flash Sale không hỗ trợ thanh toán khi nhận hàng (COD), vui lòng chọn phương thức thanh toán trực tuyến",
+				"FLASH_SALE_COD_NOT_ALLOWED: đơn hàng có sản phẩm Flash Sale không hỗ trợ thanh toán khi nhận hàng (COD). Vui lòng chọn phương thức thanh toán trực tuyến.",
 			)
 		}
 		flashPriceByItemID, earliestFlashEndsAt, err = s.resolveActiveFlashSales(ctx, flashSaleItems, skuByID, checkNow)
@@ -477,7 +477,7 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 			}
 			if !exp.After(now) {
 				s.compensateBeforePersistAndFail(ctx, checkoutGroupID, true, promoReserved, "FLASH_SALE_NOT_ACTIVE")
-				return nil, status.Error(codes.FailedPrecondition, "FLASH_SALE_NOT_ACTIVE: khung giờ Flash Sale đã kết thúc")
+				return nil, status.Error(codes.FailedPrecondition, "FLASH_SALE_NOT_ACTIVE: khung giờ Flash Sale đã kết thúc.")
 			}
 		}
 		paymentExpiresAt = &exp
@@ -632,7 +632,7 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 		defer cancel()
 		cancelRes, cancelErr := s.store.CancelCheckoutGroupOrders(compCtx, store.CancelGroupOrdersParams{
 			CheckoutGroupID: checkoutGroupID,
-			Reason:          "Payment initialization failed",
+			Reason:          "Không thể khởi tạo thanh toán.",
 			ActorID:         "order-service",
 			ActorRole:       "system",
 			PaymentStatus:   "FAILED",
@@ -1889,7 +1889,7 @@ func (s *OrderService) resolveActiveFlashSales(
 		if !ok {
 			return nil, nil, status.Errorf(
 				codes.FailedPrecondition,
-				"FLASH_SALE_NOT_ACTIVE: suất Flash Sale %s hiện không đang diễn ra hoặc chưa được duyệt",
+				"FLASH_SALE_NOT_ACTIVE: suất Flash Sale %s hiện không diễn ra hoặc chưa khả dụng.",
 				reqFI.GetFlashSaleItemId(),
 			)
 		}
@@ -2093,7 +2093,7 @@ func applyDiscountsAndTotals(
 			if p.flashSaleDiscountVND != computedFlashDiscount {
 				return status.Errorf(
 					codes.FailedPrecondition,
-					"FLASH_SALE_PRICE_CHANGED: giá Flash Sale của cửa hàng %s đã thay đổi hoặc không khớp (dự tính %d VND, thực tế %d VND); vui lòng đặt lại đơn",
+					"FLASH_SALE_PRICE_CHANGED: giá Flash Sale của cửa hàng %s đã thay đổi (dự tính %d₫, thực tế %d₫). Vui lòng kiểm tra và đặt hàng lại.",
 					p.shopID,
 					computedFlashDiscount,
 					p.flashSaleDiscountVND,
@@ -2125,7 +2125,7 @@ func applyDiscountsAndTotals(
 					if id == "" || !sentProgByID[id] {
 						return status.Errorf(
 							codes.FailedPrecondition,
-							"SHOP_PROGRAM_ITEM_UNKNOWN: promotion trả về mã chương trình giảm giá %q không thuộc danh sách sản phẩm đã gửi cho cửa hàng %s",
+							"SHOP_PROGRAM_ITEM_UNKNOWN: chương trình khuyến mãi %q không khớp với danh sách sản phẩm của cửa hàng %s.",
 							id,
 							p.shopID,
 						)
@@ -2150,7 +2150,7 @@ func applyDiscountsAndTotals(
 			if p.shopProgramDiscountVND != computedShopProgramDiscount {
 				return status.Errorf(
 					codes.FailedPrecondition,
-					"SHOP_PROGRAM_PRICE_CHANGED: giá chương trình giảm giá của cửa hàng %s đã thay đổi hoặc không còn hiệu lực (dự tính %d VND, thực tế %d VND); vui lòng đặt lại đơn",
+					"SHOP_PROGRAM_PRICE_CHANGED: giá khuyến mãi của cửa hàng %s đã thay đổi hoặc không còn hiệu lực (dự tính %d₫, thực tế %d₫). Vui lòng kiểm tra và đặt hàng lại.",
 					p.shopID,
 					computedShopProgramDiscount,
 					p.shopProgramDiscountVND,

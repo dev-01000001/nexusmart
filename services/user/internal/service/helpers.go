@@ -671,9 +671,9 @@ func effectiveSellerShopID(u db.User) string {
 func lockedAccountMessage(reason string) string {
 	reason = strings.TrimSpace(reason)
 	if reason != "" {
-		return fmt.Sprintf("Tài khoản đã bị khóa. Lý do: %s. Vui lòng liên hệ hỗ trợ support@nexusmart.vn để được giải quyết.", reason)
+		return fmt.Sprintf("Tài khoản đã bị khóa. Lý do: %s. Vui lòng liên hệ support@nexusmart.vn để được hỗ trợ.", reason)
 	}
-	return "Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ support@nexusmart.vn để được giải quyết."
+	return "Tài khoản đã bị khóa. Vui lòng liên hệ support@nexusmart.vn để được hỗ trợ."
 }
 
 func auditShopSnapshot(s db.Shop) map[string]any {

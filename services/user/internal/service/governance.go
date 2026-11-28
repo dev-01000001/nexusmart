@@ -466,7 +466,7 @@ func (s *Server) CreateStaffUser(ctx context.Context, input CreateStaffUserInput
 			TargetID:   created.ID,
 			BeforeJSON: "{}",
 			AfterJSON:  marshalAuditJSON(auditUserSnapshot(created)),
-			Reason:     "staff onboarding",
+			Reason:     "Tạo tài khoản nhân viên mới",
 			IPAddress:  rawIP,
 		}); txErr != nil {
 			return txErr

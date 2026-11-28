@@ -707,7 +707,7 @@ func (s *OrderService) handleExpiredGroupObservedPayment(ctx context.Context, ch
 			CheckoutGroupID: checkoutGroupID,
 			PaymentID:       pay.GetPaymentId(),
 			Status:          orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_SUCCEEDED,
-			Reason:          "Payment confirmed by expiry watchdog",
+			Reason:          "Hệ thống đã xác nhận thanh toán thành công.",
 			ActorID:         "order-expiry-watchdog",
 			ActorRole:       "system",
 		})
@@ -719,7 +719,7 @@ func (s *OrderService) handleExpiredGroupObservedPayment(ctx context.Context, ch
 			PaymentID:             fallbackStr(candPaymentID, pay.GetPaymentId()),
 			Status:                orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_EXPIRED,
 			PaymentStatusOverride: "REFUNDED",
-			Reason:                "Payment already refunded before order confirmation",
+			Reason:                "Thanh toán đã được hoàn tiền trước khi đơn hàng được xác nhận.",
 			ActorID:               "order-expiry-watchdog",
 			ActorRole:             "system",
 		})
@@ -964,7 +964,7 @@ func (s *OrderService) reconcileIncompleteCheckoutGroup(ctx context.Context, gro
 		// group closes FAILED once zero live orders remain and never loops infinitely.
 		cancelRes, cErr := s.store.CancelCheckoutGroupOrders(compCtx, store.CancelGroupOrdersParams{
 			CheckoutGroupID: groupID,
-			Reason:          "Checkout payment was never initialized before timeout",
+			Reason:          "Quá thời hạn khởi tạo thanh toán cho đơn hàng.",
 			ActorID:         "order-checkout-recovery",
 			ActorRole:       "system",
 			PaymentStatus:   "FAILED",
@@ -984,7 +984,7 @@ func (s *OrderService) reconcileIncompleteCheckoutGroup(ctx context.Context, gro
 
 	cancelRes, cancelErr := s.store.CancelCheckoutGroupOrders(compCtx, store.CancelGroupOrdersParams{
 		CheckoutGroupID: groupID,
-		Reason:          "Checkout payment was never initialized before timeout",
+		Reason:          "Quá thời hạn khởi tạo thanh toán cho đơn hàng.",
 		ActorID:         "order-checkout-recovery",
 		ActorRole:       "system",
 		PaymentStatus:   "FAILED",
@@ -1051,7 +1051,7 @@ func (s *OrderService) reconcileObservedPaymentStatus(ctx context.Context, group
 			CheckoutGroupID: groupID,
 			PaymentID:       paymentID,
 			Status:          orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_SUCCEEDED,
-			Reason:          "Payment confirmed during checkout recovery",
+			Reason:          "Hệ thống đã xác nhận thanh toán thành công.",
 			ActorID:         "order-checkout-recovery",
 			ActorRole:       "system",
 		})
@@ -1060,7 +1060,7 @@ func (s *OrderService) reconcileObservedPaymentStatus(ctx context.Context, group
 			CheckoutGroupID: groupID,
 			PaymentID:       paymentID,
 			Status:          orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_FAILED,
-			Reason:          "Payment failed before checkout finalization",
+			Reason:          "Thanh toán thất bại trước khi hoàn tất đặt hàng.",
 			ActorID:         "order-checkout-recovery",
 			ActorRole:       "system",
 		})
@@ -1069,7 +1069,7 @@ func (s *OrderService) reconcileObservedPaymentStatus(ctx context.Context, group
 			CheckoutGroupID: groupID,
 			PaymentID:       paymentID,
 			Status:          orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_EXPIRED,
-			Reason:          "Payment expired before checkout finalization",
+			Reason:          "Thanh toán đã hết hạn trước khi hoàn tất đặt hàng.",
 			ActorID:         "order-checkout-recovery",
 			ActorRole:       "system",
 		})
@@ -1079,7 +1079,7 @@ func (s *OrderService) reconcileObservedPaymentStatus(ctx context.Context, group
 			PaymentID:             paymentID,
 			Status:                orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_FAILED,
 			PaymentStatusOverride: "CANCELLED",
-			Reason:                "Payment cancelled before checkout finalization",
+			Reason:                "Thanh toán đã hủy trước khi hoàn tất đặt hàng.",
 			ActorID:               "order-checkout-recovery",
 			ActorRole:             "system",
 		})
@@ -1089,7 +1089,7 @@ func (s *OrderService) reconcileObservedPaymentStatus(ctx context.Context, group
 			PaymentID:             paymentID,
 			Status:                orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_EXPIRED,
 			PaymentStatusOverride: "REFUNDED",
-			Reason:                "Payment refunded before checkout finalization",
+			Reason:                "Thanh toán đã được hoàn tiền trước khi hoàn tất đặt hàng.",
 			ActorID:               "order-checkout-recovery",
 			ActorRole:             "system",
 		})
@@ -1312,7 +1312,7 @@ func (s *OrderService) ScanStalePendingShipmentCancels(ctx context.Context) (int
 				TrackingCode: strings.TrimSpace(sh.GetTrackingCode()),
 				LabelURL:     strings.TrimSpace(sh.GetLabelUrl()),
 				Status:       shipStatusStr,
-				Description:  "Synced live forward shipment status from shipping service",
+				Description:  "Đã đồng bộ trạng thái vận đơn mới nhất từ đơn vị vận chuyển.",
 			})
 		}
 		handled++

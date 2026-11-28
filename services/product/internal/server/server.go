@@ -234,7 +234,7 @@ func (s *Server) CreateCategory(ctx context.Context, req *productv1.CreateCatego
 			CommissionRateBps: cat.CommissionRateBps,
 			EffectiveFrom:     now,
 			CreatedBy:         claims.UserID(),
-			Note:              "initial category commission rate",
+			Note:              "Mức hoa hồng khởi tạo khi tạo danh mục",
 			CreatedAt:         now,
 		}); schedErr != nil {
 			return schedErr
@@ -368,7 +368,7 @@ func (s *Server) UpdateCategory(ctx context.Context, req *productv1.UpdateCatego
 				CommissionRateBps: commissionRateBps,
 				EffectiveFrom:     now,
 				CreatedBy:         claims.UserID(),
-				Note:              "updated via category edit",
+				Note:              "Cập nhật khi chỉnh sửa danh mục",
 				CreatedAt:         now,
 			}); schedErr != nil {
 				return schedErr

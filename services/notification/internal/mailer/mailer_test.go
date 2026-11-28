@@ -320,7 +320,7 @@ func TestFormatOTPEmailAndHeaderSanitization(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode Subject header: %v", err)
 	}
-	if decodedSubject != "Mã xác minh tài khoản NexusMart" {
+	if decodedSubject != "NexusMart - Mã xác thực tài khoản" {
 		t.Fatalf("expected Vietnamese Subject header, got %q", decodedSubject)
 	}
 	if !strings.Contains(raw, "Content-Type: text/plain; charset=UTF-8\r\n") {
@@ -399,7 +399,7 @@ func TestSMTPMailerSendsToLocalSMTPServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode captured Subject: %v", err)
 	}
-	if decodedSubject != "Mã xác minh tài khoản NexusMart" || strings.Contains(parsed.Header.Get("Subject"), "654321") {
+	if decodedSubject != "NexusMart - Mã xác thực tài khoản" || strings.Contains(parsed.Header.Get("Subject"), "654321") {
 		t.Fatalf("unexpected captured Subject header raw=%q decoded=%q", parsed.Header.Get("Subject"), decodedSubject)
 	}
 	if !strings.Contains(srv.captured, "654321") {
@@ -792,7 +792,7 @@ func TestFormatPasswordResetEmailVietnameseAndHidesTokenFromSubject(t *testing.T
 	if !strings.Contains(msg.Body, link) {
 		t.Errorf("password reset Body must contain reset link %q, got %q", link, msg.Body)
 	}
-	if !strings.Contains(msg.Body, "Trần Minh Quân") || !strings.Contains(msg.Body, "17:30 ngày 23/11/2026 (GMT+7)") {
+	if !strings.Contains(msg.Body, "Trần Minh Quân") || !strings.Contains(msg.Body, "23/11/2026 17:30 (GMT+7)") {
 		t.Errorf("password reset Body must greet user and format GMT+7 expiry, got %q", msg.Body)
 	}
 
@@ -833,7 +833,7 @@ func TestFormatShopBankAccountOTPEmailHidesOTPFromSubjectAndUsesVietnamese(t *te
 	if !strings.Contains(msg.Body, "Nguyễn Thị Hoa") || !strings.Contains(msg.Body, "VCB") || !strings.Contains(msg.Body, "******7890") {
 		t.Errorf("shop bank OTP body must include greeting, bank code, and masked account, got %q", msg.Body)
 	}
-	if !strings.Contains(msg.Body, "17:45 ngày 23/11/2026 (GMT+7)") {
+	if !strings.Contains(msg.Body, "23/11/2026 17:45 (GMT+7)") {
 		t.Errorf("shop bank OTP body must format GMT+7 expiry, got %q", msg.Body)
 	}
 
@@ -884,8 +884,11 @@ func TestFormatPhoneOTPEmailHidesOTPFromSubjectAndUsesVietnamese(t *testing.T) {
 	if !strings.Contains(msg.Body, "Nguyễn Văn B") || !strings.Contains(msg.Body, "090****789") {
 		t.Errorf("phone OTP body must include greeting and masked phone, got %q", msg.Body)
 	}
-	if !strings.Contains(msg.Body, "18:05 ngày 24/11/2026 (GMT+7)") {
+	if !strings.Contains(msg.Body, "24/11/2026 18:05 (GMT+7)") {
 		t.Errorf("phone OTP body must format GMT+7 expiry, got %q", msg.Body)
+	}
+	if strings.Contains(msg.Subject, "mô phỏng") || strings.Contains(msg.Body, "mô phỏng") {
+		t.Errorf("phone OTP email must not expose mock SMS phrasing, subject=%q body=%q", msg.Subject, msg.Body)
 	}
 
 	raw := FormatMessage("no-reply@nexusmart.local", msg, time.Date(2026, 11, 24, 11, 0, 0, 0, time.UTC))

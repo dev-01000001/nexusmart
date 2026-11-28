@@ -374,7 +374,7 @@ func TestRenderBatchA6_MultiPageVietnameseDiacriticsAndA6Dimensions(t *testing.T
 	for _, want := range []string{
 		"GHN-VIET-0001",
 		"ord-viet-0001",
-		"GHN / STANDARD",
+		"Giao Hàng Nhanh (GHN) / Tiêu chuẩn",
 		"Xưởng Thời Trang Ánh Dương",
 		"0901234567",
 		"Phường Bến Nghé",
@@ -383,7 +383,7 @@ func TestRenderBatchA6_MultiPageVietnameseDiacriticsAndA6Dimensions(t *testing.T
 		"0987654321",
 		"Phường Hàng Trống",
 		"Thành phố Hà Nội",
-		"350.000 VND",
+		"350.000₫",
 		"750 g",
 	} {
 		if !strings.Contains(page1, want) {
@@ -391,20 +391,24 @@ func TestRenderBatchA6_MultiPageVietnameseDiacriticsAndA6Dimensions(t *testing.T
 		}
 	}
 
-	// Page 2 Vietnamese diacritics (Đắk Lắk, Đà Nẵng, Buôn Ma Thuột, Trần Đức Mạnh).
+	// Page 2 Vietnamese diacritics (Đắk Lắk, Đà Nẵng, Buôn Ma Thuột, Trần Đức Mạnh) and display carrier name.
 	page2 := info.ExtractedTexts[1]
 	for _, want := range []string{
 		"MOCK-VIET-0002",
+		"Chuyển phát Nexus / Nhanh",
 		"Cửa Hàng Đắk Lắk Đặc Sản",
 		"Tỉnh Đắk Lắk",
 		"Trần Đức Mạnh",
 		"Thành phố Đà Nẵng",
 		"1250 g",
-		"0 VND",
+		"0₫",
 	} {
 		if !strings.Contains(page2, want) {
 			t.Fatalf("page 2 missing Vietnamese string %q;\nextracted text:\n%s", want, page2)
 		}
+	}
+	if strings.Contains(page2, "MOCK_EXPRESS") {
+		t.Fatalf("page 2 must not expose raw carrier code MOCK_EXPRESS:\n%s", page2)
 	}
 
 	// Page 3 legacy empty sender + long wrapped recipient stays on 1 page with diacritics intact.
@@ -414,7 +418,7 @@ func TestRenderBatchA6_MultiPageVietnameseDiacriticsAndA6Dimensions(t *testing.T
 		"Thành phố Cần Thơ",
 		"Võ Thị Kiều Oanh",
 		"Phường Bến Thành",
-		"1.250.000 VND",
+		"1.250.000₫",
 	} {
 		if !strings.Contains(page3, want) {
 			t.Fatalf("page 3 missing Vietnamese string %q;\nextracted text:\n%s", want, page3)
@@ -518,22 +522,22 @@ func TestFormatCreatedAtVN(t *testing.T) {
 		{
 			name: "afternoon_vietnam_from_utc",
 			in:   time.Date(2026, 11, 25, 7, 40, 0, 0, time.UTC),
-			want: "14:40 25/11/2026",
+			want: "25/11/2026 14:40",
 		},
 		{
 			name: "midnight_day_rollover",
 			in:   time.Date(2026, 11, 25, 19, 5, 0, 0, time.UTC),
-			want: "02:05 26/11/2026",
+			want: "26/11/2026 02:05",
 		},
 		{
 			name: "year_rollover",
 			in:   time.Date(2026, 12, 31, 17, 0, 0, 0, time.UTC),
-			want: "00:00 01/01/2027",
+			want: "01/01/2027 00:00",
 		},
 		{
 			name: "non_utc_input_zone",
 			in:   time.Date(2026, 11, 25, 2, 40, 0, 0, time.FixedZone("EST", -5*60*60)),
-			want: "14:40 25/11/2026",
+			want: "25/11/2026 14:40",
 		},
 		{
 			name: "zero_time",
@@ -575,14 +579,14 @@ func TestRenderBatchA6_LayoutNoLineIntersectionsNoOverlapAndVietnamTime(t *testi
 				t.Errorf("page %d must NOT contain 'UTC'", i+1)
 			}
 		}
-		if !strings.Contains(info.ExtractedTexts[0], "Ngày tạo: 14:40 25/11/2026") {
-			t.Errorf("page 1 missing VN time 'Ngày tạo: 14:40 25/11/2026':\n%s", info.ExtractedTexts[0])
+		if !strings.Contains(info.ExtractedTexts[0], "Ngày tạo: 25/11/2026 14:40") {
+			t.Errorf("page 1 missing VN time 'Ngày tạo: 25/11/2026 14:40':\n%s", info.ExtractedTexts[0])
 		}
-		if !strings.Contains(info.ExtractedTexts[1], "Ngày tạo: 02:05 26/11/2026") {
-			t.Errorf("page 2 missing VN time 'Ngày tạo: 02:05 26/11/2026' (UTC+7 rollover):\n%s", info.ExtractedTexts[1])
+		if !strings.Contains(info.ExtractedTexts[1], "Ngày tạo: 26/11/2026 02:05") {
+			t.Errorf("page 2 missing VN time 'Ngày tạo: 26/11/2026 02:05' (UTC+7 rollover):\n%s", info.ExtractedTexts[1])
 		}
 		// Verify 9-digit COD/fee, 60-char sender/recipient phones, and footer page indicator are preserved.
-		for _, want := range []string{"999.999.999 VND", "123.456.789 VND", "0987654321", "0901234567", "Trang 2 / 2"} {
+		for _, want := range []string{"999.999.999₫", "123.456.789₫", "0987654321", "0901234567", "Trang 2 / 2"} {
 			if !strings.Contains(info.ExtractedTexts[1], want) {
 				t.Errorf("page 2 missing %q:\n%s", want, info.ExtractedTexts[1])
 			}

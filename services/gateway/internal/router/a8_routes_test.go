@@ -1008,8 +1008,9 @@ func TestA8_SellerStockHistoryAndCSVImportG6G8(t *testing.T) {
 			t.Fatalf("errors.csv row %d product_name = %q, want %q", idx+1, got, want)
 		}
 	}
-	if got := records[1][errMsgCol]; got != "'=CMD|' /C calc'!A0" {
-		t.Fatalf("errors.csv row 1 error_message = %q, want formula-prefixed", got)
+	// Unknown error_code: the raw (formula-like) backend message is never echoed; a generic Vietnamese sentence is exported.
+	if got := records[1][errMsgCol]; got != "Dữ liệu dòng này không hợp lệ. Vui lòng kiểm tra và thử lại." {
+		t.Fatalf("errors.csv row 1 error_message = %q, want generic Vietnamese message (no raw echo)", got)
 	}
 
 	// 7. Confirm job (200) & buyer blocked (403).
@@ -1036,24 +1037,24 @@ func TestA8_ImportErrorsCSV_VietnameseMessagesAndRawValuesE1E2(t *testing.T) {
 
 	// 1. Verify all 18 known error_codes from docs/contracts.md produce the exact Vietnamese labels from web/src/lib/a8-types.ts.
 	wantByCode := map[string]string{
-		"INVALID_PRODUCT_NAME":  "Tên sản phẩm không hợp lệ hoặc bị bỏ trống.",
-		"INVALID_PRODUCT_TEXT":  "Mô tả hoặc thông tin văn bản của sản phẩm không hợp lệ.",
-		"INVALID_SKU_CODE":      "Mã SKU không hợp lệ hoặc bị bỏ trống.",
+		"INVALID_PRODUCT_NAME":  "Tên sản phẩm không hợp lệ hoặc để trống.",
+		"INVALID_PRODUCT_TEXT":  "Mô tả hoặc nội dung sản phẩm không hợp lệ.",
+		"INVALID_SKU_CODE":      "Mã SKU không hợp lệ hoặc để trống.",
 		"INVALID_SKU_TEXT":      "Tên phân loại SKU không hợp lệ.",
-		"DUPLICATE_SKU_IN_FILE": "Mã SKU bị trùng lặp trong cùng tệp CSV.",
+		"DUPLICATE_SKU_IN_FILE": "Mã SKU trùng lặp trong tệp CSV.",
 		"DUPLICATE_SKU_IN_SHOP": "Mã SKU đã tồn tại trong cửa hàng.",
-		"INVALID_CATEGORY":      "Mã danh mục không hợp lệ hoặc bị bỏ trống.",
-		"CATEGORY_NOT_FOUND":    "Không tìm thấy danh mục tương ứng trên hệ thống.",
+		"INVALID_CATEGORY":      "Mã danh mục không hợp lệ hoặc để trống.",
+		"CATEGORY_NOT_FOUND":    "Không tìm thấy danh mục tương ứng.",
 		"PROHIBITED_CATEGORY":   "Danh mục này thuộc nhóm hạn chế hoặc cấm kinh doanh.",
 		"INVALID_PRICE":         "Giá bán không hợp lệ (phải là số nguyên VND lớn hơn 0).",
 		"INVALID_STOCK":         "Số lượng tồn kho không hợp lệ (phải là số nguyên không âm).",
-		"INVALID_WEIGHT":        "Khối lượng sản phẩm (gram) không hợp lệ.",
-		"INVALID_SLUG":          "Đường dẫn (slug) sản phẩm không hợp lệ.",
-		"DUPLICATE_SLUG":        "Đường dẫn (slug) sản phẩm đã tồn tại hoặc bị trùng lặp.",
+		"INVALID_WEIGHT":        "Khối lượng sản phẩm (g) không hợp lệ.",
+		"INVALID_SLUG":          "Đường dẫn sản phẩm không hợp lệ.",
+		"DUPLICATE_SLUG":        "Đường dẫn sản phẩm đã tồn tại hoặc trùng lặp.",
 		"INVALID_ATTRIBUTES":    "Thuộc tính phân loại sản phẩm không đúng định dạng.",
 		"BANNED_CONTENT":        "Nội dung sản phẩm chứa từ khóa vi phạm quy định kiểm duyệt.",
-		"SHOP_SUSPENDED":        "Cửa hàng đang tạm ngưng hoạt động nên không thể tạo sản phẩm mới.",
-		"INTERNAL_ERROR":        "Lỗi hệ thống tạm thời khi xử lý dòng này.",
+		"SHOP_SUSPENDED":        "Cửa hàng đang tạm khóa nên không thể tạo sản phẩm mới.",
+		"INTERNAL_ERROR":        "Không thể xử lý dòng này do lỗi hệ thống. Vui lòng thử lại.",
 	}
 
 	testRows := []*productv1.ProductImportRow{
@@ -1073,7 +1074,7 @@ func TestA8_ImportErrorsCSV_VietnameseMessagesAndRawValuesE1E2(t *testing.T) {
 			WeightGrams:  0,
 			RawRowJson:   `{"product_name":"Áo thun gốc","sku_code":"SKU-GOC-1","category_id":"cat-goc","price_vnd":"abc","stock":"-5","weight_grams":"nang"}`,
 		},
-		// Unknown error_code -> preserves raw error_message verbatim (and JSON /rows also stays unchanged).
+		// Unknown error_code -> CSV exports a generic Vietnamese message (JSON /rows still keeps the raw message unchanged).
 		{
 			Id:           "e1-unknown",
 			JobId:        "imp-job-1",
@@ -1220,9 +1221,9 @@ func TestA8_ImportErrorsCSV_VietnameseMessagesAndRawValuesE1E2(t *testing.T) {
 		t.Fatalf("row 1 weight_grams = %q, want raw \"nang\"", got)
 	}
 
-	// Row 2 (e1-unknown): unknown code preserves raw error_message verbatim.
-	if got := cell(2, "error_message"); got != "raw technical message preserved" {
-		t.Fatalf("row 2 unknown code error_message = %q, want verbatim fallback", got)
+	// Row 2 (e1-unknown): unknown code exports the generic Vietnamese message, never the raw technical text.
+	if got := cell(2, "error_message"); got != "Dữ liệu dòng này không hợp lệ. Vui lòng kiểm tra và thử lại." {
+		t.Fatalf("row 2 unknown code error_message = %q, want generic Vietnamese fallback", got)
 	}
 
 	// Row 3 (e2-formula): known Vietnamese message + formula cells from raw_row_json neutralized with '.

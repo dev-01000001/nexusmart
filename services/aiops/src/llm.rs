@@ -351,7 +351,7 @@ fn classify_from_evidence(req: &RcaRequest) -> RcaResult {
                 deploy.deployed_at.to_rfc3339()
             ));
             let reason = if deploy.has_db_migration {
-                "Recent deploy includes a database migration; automatic rollback is prohibited (UC-OPS06) — perform manual forward-fix or DB-safe rollback.".to_string()
+                "Recent deploy includes a database migration; automatic rollback is prohibited — perform manual forward-fix or DB-safe rollback.".to_string()
             } else {
                 format!(
                     "Deployment '{}' correlates closely with error/latency jump; consider rolling back '{}' to previous stable image.",
@@ -502,7 +502,7 @@ fn classify_from_evidence(req: &RcaRequest) -> RcaResult {
     RcaResult {
         root_cause_service: primary_service,
         category: "unknown".to_string(),
-        summary: "Insufficient corroborating log, trace, or dependency evidence to conclusively determine root cause (UC-OPS03).".to_string(),
+        summary: "Insufficient corroborating log, trace, or dependency evidence to conclusively determine root cause.".to_string(),
         confidence: 0.25,
         evidence,
         recommended_action: None,

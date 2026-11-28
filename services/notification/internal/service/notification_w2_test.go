@@ -83,7 +83,7 @@ func TestReturnUpdatedNotificationsBuyerAndSellerAllStatuses(t *testing.T) {
 		trackingCode string
 		reason       string
 	}{
-		{"PENDING", "yêu cầu trả hàng", "Yêu cầu trả hàng mới", "", "Sản phẩm lỗi đường may"},
+		{"PENDING", "yêu cầu trả hàng", "Yêu cầu trả hàng/hoàn tiền mới", "", "Sản phẩm lỗi đường may"},
 		{"AWAITING_SHIPMENT", "đã được chấp nhận", "chờ", "RET-GHN-001", ""},
 		{"IN_TRANSIT", "đang được vận chuyển về", "đang trên đường về kho", "RET-GHN-001", ""},
 		{"RECEIVED", "đã nhận hàng trả", "đã về kho", "RET-GHN-001", ""},

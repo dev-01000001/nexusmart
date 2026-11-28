@@ -47,13 +47,13 @@ var (
 	ErrCarrierAuthFailed          = errors.New("carrier authentication failed")
 	ErrCarrierRejected            = errors.New("đơn vị vận chuyển từ chối tạo vận đơn")
 	ErrCarrierUnavailable         = errors.New("carrier temporarily unavailable")
-	ErrReturnShipmentFailed       = errors.New("vận đơn trả hàng hiện tại đang ở trạng thái giao thất bại, cần xử lý hoàn hàng hoặc hủy trước khi tạo vận đơn trả hàng mới")
+	ErrReturnShipmentFailed       = errors.New("Vận đơn trả hàng hiện tại đang giao thất bại. Vui lòng xử lý hoàn hàng hoặc hủy trước khi tạo vận đơn trả hàng mới.")
 	ErrUnknownStatus              = errors.New("unsupported carrier status")
 	ErrPermissionDenied           = errors.New("permission denied")
 	ErrLegacyShipmentNoBuyer      = errors.New("legacy shipment has no recorded buyer_id")
 	ErrRedeliveryNotAllowed       = errors.New("shipment is not in failed status for redelivery")
-	ErrRedeliveryUnsupported      = errors.New("đơn vị vận chuyển không hỗ trợ yêu cầu giao lại qua API")
-	ErrRedeliveryAlreadyRequested = errors.New("đã có yêu cầu giao lại cho lần giao thất bại hiện tại")
+	ErrRedeliveryUnsupported      = errors.New("Đơn vị vận chuyển không hỗ trợ yêu cầu giao lại trực tuyến.")
+	ErrRedeliveryAlreadyRequested = errors.New("Đã có yêu cầu giao lại cho lần giao thất bại hiện tại.")
 	ErrMaxRedeliveryExceeded      = errors.New("maximum redelivery attempts reached")
 )
 
@@ -968,7 +968,7 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 		ShipmentID:  sh.ID,
 		Status:      carrier.StatusCreated,
 		RawStatus:   carrier.StatusCreated,
-		Description: "Vận đơn trả hàng đã được tạo",
+		Description: "Đã tạo vận đơn trả hàng",
 		OccurredAt:  now.Truncate(time.Second),
 	}
 
@@ -1512,11 +1512,11 @@ func (s *ShippingService) AdminTestCarrier(ctx context.Context, carrierCode stri
 	var token string
 	if cfg, err := s.repo.GetCarrierConfig(ctx, code); err == nil && cfg != nil && len(cfg.EncryptedToken) > 0 {
 		if s.tokenCipher == nil {
-			return false, "Khóa mã hóa cấu hình đơn vị vận chuyển chưa được thiết lập", nil
+			return false, "Chưa thiết lập khóa mã hóa cấu hình đơn vị vận chuyển.", nil
 		}
 		plain, decErr := s.tokenCipher.Decrypt(cfg.EncryptedToken)
 		if decErr != nil {
-			return false, "Không thể giải mã API token đã lưu", nil
+			return false, "Không thể giải mã mã kết nối đã lưu.", nil
 		}
 		token = plain
 	} else if err != nil && !errors.Is(err, store.ErrNotFound) {
@@ -1525,11 +1525,11 @@ func (s *ShippingService) AdminTestCarrier(ctx context.Context, carrierCode stri
 
 	if err := provider.TestConnection(ctx, token); err != nil {
 		if errors.Is(err, carrier.ErrInvalidCarrierToken) {
-			return false, "API token không hợp lệ hoặc bị đơn vị vận chuyển từ chối", nil
+			return false, "Mã kết nối không hợp lệ hoặc bị đơn vị vận chuyển từ chối.", nil
 		}
-		return false, "Không thể kết nối tới đơn vị vận chuyển", nil
+		return false, "Không thể kết nối tới đơn vị vận chuyển. Vui lòng thử lại.", nil
 	}
-	return true, "Kết nối đơn vị vận chuyển thành công", nil
+	return true, "Kết nối đơn vị vận chuyển thành công.", nil
 }
 
 // WebhookInput represents a normalized incoming carrier webhook payload.
@@ -1774,23 +1774,27 @@ func (s *ShippingService) classifyCarrierCreateError(ctx context.Context, carrie
 			slog.String("carrier", carrierCode),
 			slog.String("error", err.Error()),
 		)
-		return fmt.Errorf("%w: lỗi cấu hình kết nối đơn vị vận chuyển, vui lòng liên hệ quản trị viên", ErrCarrierUnavailable)
+		return fmt.Errorf("%w: Lỗi cấu hình kết nối đơn vị vận chuyển. Vui lòng liên hệ quản trị viên.", ErrCarrierUnavailable)
 	}
 	if errors.Is(err, carrier.ErrMissingGHNMapping) {
 		s.logger.WarnContext(ctx, "ghn sandbox ward missing GHN mapping during shipment creation",
 			slog.String("carrier", carrierCode),
 			slog.String("error", err.Error()),
 		)
-		return fmt.Errorf("%w: phường chưa có mã GHN, chọn đơn vị vận chuyển khác", ErrCarrierRejected)
+		return fmt.Errorf("%w: Phường/xã này chưa hỗ trợ GHN. Vui lòng chọn đơn vị vận chuyển khác.", ErrCarrierRejected)
 	}
 	if carrier.IsNonRetryable(err) {
 		s.logger.WarnContext(ctx, "carrier rejected shipment creation (non-retryable)",
 			slog.String("carrier", carrierCode),
 			slog.String("error", err.Error()),
 		)
-		return fmt.Errorf("%w: đơn vị vận chuyển từ chối địa chỉ hoặc thông tin kiện hàng, vui lòng kiểm tra lại địa chỉ giao/nhận", ErrCarrierRejected)
+		return fmt.Errorf("%w: Đơn vị vận chuyển từ chối địa chỉ hoặc thông tin kiện hàng. Vui lòng kiểm tra lại địa chỉ giao/nhận.", ErrCarrierRejected)
 	}
-	return fmt.Errorf("%w: đơn vị vận chuyển tạm thời không phản hồi, vui lòng thử lại sau: %w", ErrCarrierUnavailable, err)
+	s.logger.WarnContext(ctx, "carrier temporarily unavailable during shipment creation",
+		slog.String("carrier", carrierCode),
+		slog.String("error", err.Error()),
+	)
+	return fmt.Errorf("%w: Đơn vị vận chuyển tạm thời không phản hồi. Vui lòng thử lại sau.", ErrCarrierUnavailable)
 }
 
 func (s *ShippingService) defaultEnabledCarrier(ctx context.Context) (carrier.Carrier, error) {

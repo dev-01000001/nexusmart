@@ -13,7 +13,7 @@ import (
 
 const (
 	CodeFallback = "fallback"
-	NameFallback = "NexusMart Standard Fallback"
+	NameFallback = "Vận chuyển tiêu chuẩn NexusMart"
 
 	RegionSameProvince = "SAME_PROVINCE"
 	RegionSameRegion   = "SAME_REGION"
@@ -200,7 +200,7 @@ func FallbackQuotesWithRates(req FeeRequest, rates []FallbackRate) []Quote {
 			CarrierCode:   CodeFallback,
 			CarrierName:   NameFallback,
 			ServiceCode:   "FALLBACK_STD",
-			ServiceName:   "Vận chuyển tiêu chuẩn (Bảng phí dự phòng)",
+			ServiceName:   "Giao hàng tiêu chuẩn (tạm tính)",
 			FeeVND:        chosen.BaseFeeVND + weightSurcharge,
 			EstimatedDays: days + 1,
 			IsFallback:    true,

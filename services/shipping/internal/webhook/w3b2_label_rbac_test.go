@@ -141,4 +141,54 @@ func TestLabelHandler_W3B2_StaffRoleMatrixAndServiceTokenRejected(t *testing.T) 
 			t.Fatalf("direct LabelHandler with service claims: status=%d, want 401", rec.Code)
 		}
 	})
+
+	t.Run("html_label_uses_display_carrier_vnd_and_vn_datetime", func(t *testing.T) {
+		_, _, _ = repo.CreateShipment(context.Background(), &store.Shipment{
+			ID:               uuid.NewString(),
+			OrderID:          "ord-label-fmt-1",
+			ShopID:           "shop-1",
+			BuyerID:          "buyer-owner",
+			Direction:        store.DirectionReturn,
+			CarrierCode:      carrier.CodeMockExpress,
+			ServiceCode:      "FAST",
+			TrackingCode:     "MOCK-LBL-FMT-1",
+			Status:           carrier.StatusReturning,
+			FeeVND:           24000,
+			CODAmountVND:     1250000,
+			WeightGrams:      650,
+			FromProvinceCode: "79",
+			FromWardCode:     "26740",
+			ToProvinceCode:   "01",
+			ToWardCode:       "00070",
+			CreatedAt:        time.Date(2026, 11, 24, 10, 5, 0, 0, time.UTC), // 17:05 ICT
+		}, nil)
+
+		req := httptest.NewRequest(http.MethodGet, "/labels/MOCK-LBL-FMT-1", nil)
+		req.Header.Set("Authorization", "Bearer "+sign("seller-1", auth.RoleSeller, "shop-1"))
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /labels/MOCK-LBL-FMT-1 status=%d, want 200", rec.Code)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{
+			"<title>Phiếu vận đơn MOCK-LBL-FMT-1</title>",
+			"Trả hàng (chiều về)",
+			"Chuyển phát Nexus / Nhanh",
+			"Đang hoàn hàng",
+			"1.250.000₫",
+			"24.000₫",
+			"24/11/2026 17:05",
+			"in phiếu vận đơn",
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("HTML label missing %q:\n%s", want, body)
+			}
+		}
+		for _, forbidden := range []string{"MOCK_EXPRESS", "VND", "T10:05:00Z", "Nhãn vận đơn"} {
+			if strings.Contains(body, forbidden) {
+				t.Errorf("HTML label must not contain %q:\n%s", forbidden, body)
+			}
+		}
+	})
 }

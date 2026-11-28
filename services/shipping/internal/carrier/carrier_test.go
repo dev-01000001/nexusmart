@@ -477,14 +477,14 @@ func containsDotLocal(u string) bool {
 }
 
 func TestStatusDescriptionVIAndResolve(t *testing.T) {
-	if got := ResolveDescriptionVI(StatusDelivering, ""); got != "Đang giao hàng" {
-		t.Fatalf("empty desc -> %q, want Đang giao hàng", got)
+	if got := ResolveDescriptionVI(StatusDelivering, ""); got != "Đang vận chuyển" {
+		t.Fatalf("empty desc -> %q, want Đang vận chuyển", got)
 	}
-	if got := ResolveDescriptionVI(StatusDelivering, "picked"); got != "Đang giao hàng" {
-		t.Fatalf("raw English 'picked' -> %q, want Đang giao hàng", got)
+	if got := ResolveDescriptionVI(StatusDelivering, "picked"); got != "Đang vận chuyển" {
+		t.Fatalf("raw English 'picked' -> %q, want Đang vận chuyển", got)
 	}
-	if got := ResolveDescriptionVI(StatusFailed, "delivery_fail"); got != "Giao hàng thất bại" {
-		t.Fatalf("raw English 'delivery_fail' -> %q, want Giao hàng thất bại", got)
+	if got := ResolveDescriptionVI(StatusFailed, "delivery_fail"); got != "Giao thất bại" {
+		t.Fatalf("raw English 'delivery_fail' -> %q, want Giao thất bại", got)
 	}
 	if got := ResolveDescriptionVI(StatusDelivered, "Giao thành công cho lễ tân"); got != "Giao thành công cho lễ tân" {
 		t.Fatalf("custom Vietnamese desc should be preserved, got %q", got)
@@ -1049,7 +1049,7 @@ func TestGHNSandbox_MissingWardMapping_ZeroHTTPRequests(t *testing.T) {
 	if createErr == nil || !IsNonRetryable(createErr) {
 		t.Fatalf("GHN sandbox CreateShipment on unmapped ward must return NonRetryableError, got %v", createErr)
 	}
-	if !strings.Contains(createErr.Error(), "phường chưa có mã GHN, chọn đơn vị vận chuyển khác") {
+	if !strings.Contains(createErr.Error(), "Phường/xã này chưa hỗ trợ GHN. Vui lòng chọn đơn vị vận chuyển khác.") {
 		t.Fatalf("unexpected missing GHN mapping error message: %q", createErr.Error())
 	}
 	if httpCalls.Load() != 0 {
@@ -1113,7 +1113,7 @@ func TestGHTKAdapterMockMode(t *testing.T) {
 	if err != nil || len(intraQuotes) != 2 {
 		t.Fatalf("expected 2 GHTK mock quotes, got %+v err=%v", intraQuotes, err)
 	}
-	if intraQuotes[0].ServiceCode != "ROAD" || intraQuotes[0].ServiceName != "GHTK Đường Bộ" || intraQuotes[0].FeeVND != 20000 {
+	if intraQuotes[0].ServiceCode != "ROAD" || intraQuotes[0].ServiceName != "GHTK Đường bộ" || intraQuotes[0].FeeVND != 20000 {
 		t.Fatalf("unexpected ROAD intra quote: %+v", intraQuotes[0])
 	}
 	if intraQuotes[1].ServiceCode != "XFAST" || intraQuotes[1].ServiceName != "GHTK Nhanh" || intraQuotes[1].FeeVND != 31000 {
@@ -1950,4 +1950,46 @@ func TestGHTKAdapter_SandboxTestConnectionRejectsPlaceholderAndEmptyToken(t *tes
 			t.Fatalf("mock TestConnection must send 0 HTTP calls, got %d", httpCalls.Load())
 		}
 	})
+}
+
+func TestCarrierDisplayNamesAndStatusDescriptions(t *testing.T) {
+	for code, want := range map[string]string{
+		CodeGHN:         "Giao Hàng Nhanh (GHN)",
+		CodeGHTK:        "Giao Hàng Tiết Kiệm (GHTK)",
+		CodeMockExpress: "Chuyển phát Nexus",
+		CodeFallback:    "Vận chuyển tiêu chuẩn NexusMart",
+		"MOCK_EXPRESS":  "Chuyển phát Nexus",
+		"unknown_code":  "Đơn vị vận chuyển",
+		"":              "",
+	} {
+		if got := DisplayName(code); got != want {
+			t.Errorf("DisplayName(%q) = %q, want %q", code, got, want)
+		}
+	}
+
+	if got := FormatCarrierService("mock_express", "FAST"); got != "Chuyển phát Nexus / Nhanh" {
+		t.Errorf("FormatCarrierService(mock_express, FAST) = %q", got)
+	}
+	if got := FormatCarrierService("ghn", "STANDARD"); got != "Giao Hàng Nhanh (GHN) / Tiêu chuẩn" {
+		t.Errorf("FormatCarrierService(ghn, STANDARD) = %q", got)
+	}
+	if got := FormatCarrierService("", ""); got != "—" {
+		t.Errorf("FormatCarrierService('', '') = %q, want —", got)
+	}
+
+	wantStatuses := map[string]string{
+		StatusCreated:    "Đã tạo vận đơn",
+		StatusPicking:    "Đang lấy hàng",
+		StatusDelivering: "Đang vận chuyển",
+		StatusDelivered:  "Giao thành công",
+		StatusFailed:     "Giao thất bại",
+		StatusReturning:  "Đang hoàn hàng",
+		StatusReturned:   "Đã hoàn về kho",
+		StatusCancelled:  "Đã hủy vận đơn",
+	}
+	for status, want := range wantStatuses {
+		if got := StatusDescriptionVI(status); got != want {
+			t.Errorf("StatusDescriptionVI(%q) = %q, want %q", status, got, want)
+		}
+	}
 }

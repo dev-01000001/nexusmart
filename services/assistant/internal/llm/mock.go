@@ -64,7 +64,7 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 
 	inTokens := m.estimateRequestInputTokens(req)
 	if len(req.Messages) == 0 {
-		outText := "Xin chào! Tôi là Trợ lý AI của NexusMart. Tôi có thể hỗ trợ bạn tìm sản phẩm, tra cứu chính sách, kiểm tra đơn hàng hoặc kết nối nhân viên hỗ trợ."
+		outText := "Xin chào, tôi là Trợ lý AI của NexusMart. Tôi có thể hỗ trợ bạn tìm sản phẩm, tra cứu chính sách, kiểm tra đơn hàng hoặc kết nối nhân viên hỗ trợ."
 		if err := streamTextChunks(ctx, outText, onEvent); err != nil {
 			return Usage{}, err
 		}
@@ -761,7 +761,7 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 		}
 		stockStr := "Còn hàng"
 		if !p.InStock {
-			stockStr = "Tạm hết hàng"
+			stockStr = "Hết hàng"
 		}
 		fmt.Fprintf(&b, "- **%s** (Mã: `%s`) — Giá: %s (%s)", p.Name, p.ID, priceStr, stockStr)
 
@@ -900,7 +900,7 @@ func renderOrderStatus(okVal, requiresAuth bool, errMsg string, data map[string]
 			break
 		}
 		id := firstNonEmpty(strVal(o["order_number"]), strVal(o["order_id"]), strVal(o["id"]))
-		status := firstNonEmpty(strVal(o["status"]), "unknown")
+		status := formatOrderStatusVI(strVal(o["status"]))
 		total := firstPositiveInt64(int64Val(o["total_vnd"]), int64Val(o["total_amount_vnd"]), int64Val(o["grand_total_vnd"]))
 		tracking := strVal(o["tracking_code"])
 
@@ -960,7 +960,7 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 		label = prodName
 	}
 	cartURL := firstNonEmpty(strVal(data["cart_url"]), "/cart")
-	return fmt.Sprintf("Đã thêm vào giỏ hàng thành công: %s (số lượng: %d). Bạn có thể kiểm tra tại [Giỏ hàng](%s). Lưu ý: Trợ lý AI không tự động thanh toán, vui lòng tự xác nhận đặt hàng trên hệ thống.", label, qty, cartURL)
+	return fmt.Sprintf("Đã thêm vào giỏ hàng: %s (số lượng: %d). Bạn có thể kiểm tra tại [Giỏ hàng](%s). Lưu ý: Trợ lý AI không tự động thanh toán, vui lòng tự xác nhận đặt hàng trên hệ thống.", label, qty, cartURL)
 }
 
 func renderSellerReport(okVal, requiresAuth bool, errMsg string, data map[string]any) string {
@@ -991,7 +991,7 @@ func renderSellerReport(okVal, requiresAuth bool, errMsg string, data map[string
 	pendBal := int64Val(metrics["pending_balance_vnd"])
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Báo cáo kinh doanh cửa hàng (kỳ %s):\n", period)
+	fmt.Fprintf(&b, "Báo cáo kinh doanh cửa hàng (%s):\n", localizeMockPeriod(period))
 	fmt.Fprintf(&b, "- Tổng số đơn hàng: %d (hoàn tất: %d, đã hủy: %d, tỷ lệ hủy: %.1f%%)\n", totalOrders, completed, cancelled, cancelRate)
 	fmt.Fprintf(&b, "- Doanh thu gộp: %s\n", formatVND(revenue))
 	fmt.Fprintf(&b, "- Số dư khả dụng: %s | Số dư chờ đối soát: %s\n", formatVND(availBal), formatVND(pendBal))
@@ -1032,7 +1032,7 @@ func renderHandoff(okVal, requiresAuth bool, errMsg string, data map[string]any)
 
 	convID := firstNonEmpty(strVal(data["conversation_id"]), strVal(data["chat_conversation_id"]), strVal(data["ticket_id"]))
 	est := firstNonEmpty(strVal(data["estimated_response"]), "trong khung giờ làm việc 08:00 – 22:00")
-	status := firstNonEmpty(strVal(data["status"]), "handed_off")
+	status := formatHandoffStatusVI(strVal(data["status"]))
 
 	if convID != "" {
 		return fmt.Sprintf("Tôi đã chuyển tiếp yêu cầu của bạn tới nhân viên hỗ trợ (mã hội thoại: `%s`, trạng thái: %s). Thời gian phản hồi dự kiến: %s.", convID, status, est)
@@ -1120,7 +1120,7 @@ func completeDescribeProduct(req CompleteRequest) string {
 
 	title := name
 	if category != "" && !strings.Contains(foldVI(name), foldVI(category)) {
-		title = fmt.Sprintf("%s - %s chính hãng", name, category)
+		title = fmt.Sprintf("%s — %s", name, category)
 	}
 
 	var highlights []string
@@ -1308,7 +1308,7 @@ func formatVND(amount int64) string {
 		}
 		b.WriteString(s[i : i+3])
 	}
-	b.WriteString("đ")
+	b.WriteString("₫")
 	return b.String()
 }
 
@@ -1459,6 +1459,63 @@ func firstPositiveInt64(vals ...int64) int64 {
 		}
 	}
 	return 0
+}
+
+func formatOrderStatusVI(raw string) string {
+	s := strings.ToUpper(strings.TrimSpace(raw))
+	s = strings.TrimPrefix(s, "ORDER_STATUS_")
+	switch s {
+	case "PENDING", "PENDING_PAYMENT":
+		return "Chờ thanh toán"
+	case "CONFIRMED":
+		return "Đã xác nhận"
+	case "PREPARING":
+		return "Đang chuẩn bị"
+	case "SHIPPING":
+		return "Đang giao"
+	case "DELIVERED":
+		return "Đã giao"
+	case "COMPLETED":
+		return "Hoàn tất"
+	case "CANCELLED":
+		return "Đã hủy"
+	case "RETURN_REQUESTED":
+		return "Yêu cầu trả hàng/hoàn tiền"
+	case "RETURNED":
+		return "Đã trả hàng"
+	default:
+		return "Khác"
+	}
+}
+
+func formatHandoffStatusVI(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "handed_off":
+		return "Đã chuyển tiếp"
+	case "connected", "open":
+		return "Đã kết nối"
+	case "queued_offline", "queued", "pending":
+		return "Đã ghi nhận chờ phản hồi"
+	case "closed", "resolved":
+		return "Đã đóng"
+	default:
+		return "Khác"
+	}
+}
+
+func localizeMockPeriod(period string) string {
+	switch strings.ToLower(strings.TrimSpace(period)) {
+	case "today":
+		return "hôm nay"
+	case "7d", "":
+		return "7 ngày qua"
+	case "30d":
+		return "30 ngày qua"
+	case "90d":
+		return "90 ngày qua"
+	default:
+		return "Khác"
+	}
 }
 
 func truncateRunes(s string, max int) string {

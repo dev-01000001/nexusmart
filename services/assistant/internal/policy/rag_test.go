@@ -105,7 +105,7 @@ func TestRAGSearchAllSixEmbeddedPolicies(t *testing.T) {
 			name:           "promotions voucher stacking and flash sale",
 			query:          "thu tu ap dung voucher gian hang voucher san freeship xu thuong",
 			wantDocSlug:    "promotions",
-			wantTextSubstr: "Voucher gian hàng",
+			wantTextSubstr: "Mã giảm giá của cửa hàng",
 		},
 		{
 			name:           "privacy argon2id jwt and 30 day delete",
@@ -203,5 +203,38 @@ func TestRAGOffTopicReturnsEmpty(t *testing.T) {
 	}
 	if len(chunks) != 0 {
 		t.Errorf("expected 0 policy chunks for off-topic weather query, got %d (top=%s)", len(chunks), chunks[0].Citation)
+	}
+}
+
+func TestRAGSearchSynonymQueriesReturnCleanDocs(t *testing.T) {
+	t.Parallel()
+
+	rag, err := policy.NewRAG("", "mock")
+	if err != nil {
+		t.Fatalf("NewRAG failed: %v", err)
+	}
+
+	cases := []struct {
+		query       string
+		wantDocSlug string
+	}{
+		{"số dư escrow khi nào chuyển sang khả dụng", "seller-fees"},
+		{"tôi có thể dùng voucher và freeship cùng lúc không", "promotions"},
+		{"mật khẩu bảo mật argon2id và access token jwt", "privacy-security"},
+		{"khách bom hàng COD quá 3 lần thì sao", "payment"},
+		{"vận đơn chiều ngược khi đổi trả hàng", "returns"},
+	}
+	for _, tc := range cases {
+		chunks, err := rag.Search(context.Background(), tc.query, 3)
+		if err != nil {
+			t.Fatalf("Search(%q) error: %v", tc.query, err)
+		}
+		if len(chunks) == 0 || chunks[0].DocSlug != tc.wantDocSlug {
+			top := "<none>"
+			if len(chunks) > 0 {
+				top = chunks[0].DocSlug
+			}
+			t.Errorf("Search(%q) top DocSlug = %s, want %s", tc.query, top, tc.wantDocSlug)
+		}
 	}
 }

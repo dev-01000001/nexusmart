@@ -186,23 +186,23 @@ func BuildMessagePreview(kind, body, refID string) string {
 	trimmed := strings.TrimSpace(body)
 	switch kind {
 	case KindImage:
-		return "[Image]"
+		return "[Hình ảnh]"
 	case KindProduct:
 		if trimmed != "" {
 			return truncateRunes(trimmed, MaxPreviewRunes)
 		}
 		if strings.TrimSpace(refID) != "" {
-			return "[Product] " + strings.TrimSpace(refID)
+			return "[Sản phẩm] " + strings.TrimSpace(refID)
 		}
-		return "[Product]"
+		return "[Sản phẩm]"
 	case KindOrder:
 		if trimmed != "" {
 			return truncateRunes(trimmed, MaxPreviewRunes)
 		}
 		if strings.TrimSpace(refID) != "" {
-			return "[Order] " + strings.TrimSpace(refID)
+			return "[Đơn hàng] " + strings.TrimSpace(refID)
 		}
-		return "[Order]"
+		return "[Đơn hàng]"
 	default:
 		return truncateRunes(trimmed, MaxPreviewRunes)
 	}

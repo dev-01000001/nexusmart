@@ -378,7 +378,7 @@ func (s *OrderService) ResolveOrderReview(ctx context.Context, req *orderv1.Reso
 
 	note := strings.TrimSpace(req.GetNote())
 	if note == "" {
-		note = "MANUAL_REVIEW_RESOLVED: admin marked orphan shipment issue resolved"
+		note = "MANUAL_REVIEW_RESOLVED: Quản trị viên đã xác nhận xử lý xong sự cố vận đơn."
 	} else {
 		note = "MANUAL_REVIEW_RESOLVED: " + note
 	}

@@ -440,7 +440,7 @@ func formatCreatedAtVN(t time.Time) string {
 	if t.IsZero() {
 		return "—"
 	}
-	return t.In(vietnamLocation).Format("15:04 02/01/2006")
+	return t.In(vietnamLocation).Format("02/01/2006 15:04")
 }
 
 func splitToWidth(pdf *gopdf.GoPdf, text string, maxWidth float64) ([]string, error) {
@@ -506,25 +506,14 @@ func sanitizePDFText(s string) string {
 }
 
 func formatCarrierService(carrierCode, serviceCode string) string {
-	c := strings.ToUpper(strings.TrimSpace(carrierCode))
-	s := strings.TrimSpace(serviceCode)
-	switch {
-	case c != "" && s != "":
-		return c + " / " + s
-	case c != "":
-		return c
-	case s != "":
-		return s
-	default:
-		return "—"
-	}
+	return carrier.FormatCarrierService(carrierCode, serviceCode)
 }
 
 func formatDirectionVI(direction string) string {
 	if store.NormalizeDirection(direction) == store.DirectionReturn {
-		return "Trả hàng (Chiều về)"
+		return "Trả hàng (chiều về)"
 	}
-	return "Giao hàng (Chiều đi)"
+	return "Giao hàng (chiều đi)"
 }
 
 func formatContact(name, phone string) string {
@@ -569,9 +558,9 @@ func formatVND(amount int64) string {
 	n := len(digits)
 	if n <= 3 {
 		if neg {
-			return "-" + digits + " VND"
+			return "-" + digits + "₫"
 		}
-		return digits + " VND"
+		return digits + "₫"
 	}
 	var b strings.Builder
 	if neg {
@@ -586,6 +575,6 @@ func formatVND(amount int64) string {
 		b.WriteByte('.')
 		b.WriteString(digits[i : i+3])
 	}
-	b.WriteString(" VND")
+	b.WriteString("₫")
 	return b.String()
 }

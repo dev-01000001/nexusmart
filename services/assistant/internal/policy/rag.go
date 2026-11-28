@@ -173,11 +173,12 @@ func (r *RAG) Search(ctx context.Context, query string, topK int) ([]Chunk, erro
 	if normQuery == "" {
 		return []Chunk{}, nil
 	}
+	expandedQuery := expandPolicyQuery(normQuery)
 
-	rawQueryTokens := TokenizeVietnamese(normQuery)
+	rawQueryTokens := TokenizeVietnamese(expandedQuery)
 	queryTokens := filterPolicyQueryTokens(rawQueryTokens)
 	queryBigrams := buildBigrams(rawQueryTokens)
-	queryVec := HashEmbed256(normQuery)
+	queryVec := HashEmbed256(expandedQuery)
 
 	r.mu.RLock()
 	chunks := r.chunks
@@ -543,6 +544,56 @@ var policyStopWords = map[string]struct{}{
 	"chinh": {}, "sach": {}, "quy": {}, "dinh": {}, "cac": {}, "mot": {}, "khi": {},
 	"da": {}, "se": {}, "dang": {}, "tai": {}, "tu": {}, "den": {}, "o": {}, "nay": {},
 	"mai": {}, "hom": {}, "cung": {}, "nhung": {}, "hay": {}, "neu": {}, "ma": {}, "vi": {},
+}
+
+var policyQuerySynonyms = []struct {
+	needle    string
+	expansion string
+}{
+	{"voucher gian hang", "ma giam gia cua cua hang"},
+	{"voucher san", "ma giam gia cua nen tang"},
+	{"voucher", "ma giam gia"},
+	{"freeship", "mien phi van chuyen"},
+	{"free ship", "mien phi van chuyen"},
+	{"phi hoa hong san", "phi hoa hong nen tang"},
+	{"phi san", "phi nen tang"},
+	{"500 bps", "phi hoa hong nen tang 5"},
+	{"gian hang", "cua hang"},
+	{"nguoi ban", "cua hang"},
+	{"seller dashboard", "kenh nguoi ban"},
+	{"hang van chuyen", "don vi van chuyen"},
+	{"escrow", "ky quy so du cho doi soat"},
+	{"bom hang", "tu choi nhan don cod"},
+	{"shipper", "nhan vien giao hang"},
+	{"argon2id", "ma hoa mat khau bao mat mot chieu"},
+	{"jwt", "phien dang nhap phien truy cap"},
+	{"access token", "phien truy cap ngan han 15 phut"},
+	{"refresh token", "lam moi phien an toan"},
+	{"checkout", "thanh toan dat hang"},
+	{"doi tra", "tra hang hoan tien"},
+	{"van don chieu nguoc", "van don tra hang"},
+	{"khieu nai len san", "khieu nai len nen tang phan xu"},
+	{"audit log", "nhat ky hoat dong"},
+	{"lua script", "kiem soat so suat flash sale"},
+	{"webhook", "xac nhan giao dich cong thanh toan"},
+	{"pii", "du lieu ca nhan"},
+	{"prompt injection", "can thiep noi dung trai phep"},
+}
+
+// expandPolicyQuery appends canonical Vietnamese glossary equivalents for common
+// user-entered terms (e.g. voucher, freeship, escrow, argon2id) on the query side
+// only so retrieval stays accurate after removing internal jargon from policy docs.
+func expandPolicyQuery(normQuery string) string {
+	padded := " " + normQuery + " "
+	var b strings.Builder
+	b.WriteString(normQuery)
+	for _, syn := range policyQuerySynonyms {
+		if strings.Contains(padded, " "+syn.needle+" ") {
+			b.WriteByte(' ')
+			b.WriteString(syn.expansion)
+		}
+	}
+	return b.String()
 }
 
 func filterPolicyQueryTokens(tokens []string) []string {

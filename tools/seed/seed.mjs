@@ -404,7 +404,7 @@ const DEMO_ORDER_SPECS = [
     targetStatus: "RETURNED",
     returnReason: "Sản phẩm bị lỗi đường may bo gấu, yêu cầu hoàn tiền.",
     returnEvidenceUrls: [`${WEB_BASE_URL}/products/quan-jogger-tech-den.png`],
-    sellerReturnNote: "Gian hàng xác nhận hoàn tiền ngay cho khách hàng.",
+    sellerReturnNote: "Cửa hàng xác nhận hoàn tiền ngay cho khách hàng.",
   },
 ];
 
@@ -1565,7 +1565,7 @@ export async function seedDemoOrders({
             token: sellerEntry.token,
             body: {
               decision: "ACCEPT_REFUND",
-              note: spec.sellerReturnNote || "Gian hàng chấp nhận hoàn tiền đơn mẫu.",
+              note: spec.sellerReturnNote || "Cửa hàng chấp nhận hoàn tiền đơn mẫu.",
             },
           }
         );
@@ -1702,7 +1702,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             visible: true,
             props: {
               title: "Ưu đãi riêng của Xưởng Dệt Bạch Đằng",
-              subtitle: "Lưu mã giảm giá gian hàng và áp dụng trực tiếp khi đặt mua từ cửa hàng.",
+              subtitle: "Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi mua hàng.",
               limit: 4,
             },
           },
@@ -1838,7 +1838,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             type: "voucher_strip",
             visible: true,
             props: {
-              title: "Mã ưu đãi Kho Basic Sài Gòn",
+              title: "Mã giảm giá Kho Basic Sài Gòn",
               subtitle:
                 "Nhận ngay mã giảm trực tiếp trên giỏ hàng của xưởng khi đặt trang phục chạy bộ và đồ basic.",
               limit: 4,
@@ -1963,7 +1963,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             visible: true,
             props: {
               title: "Ưu đãi của Sợi Tự Nhiên",
-              subtitle: "Lưu mã của gian hàng và áp dụng ngay ở bước thanh toán.",
+              subtitle: "Lưu mã giảm giá của cửa hàng và áp dụng ngay tại bước thanh toán.",
               limit: 3,
             },
           },
@@ -1983,8 +1983,8 @@ function buildShowcaseSiteSpecs(productByStaticId) {
                   detail: "Giao nhanh nội thành Đà Nẵng trong 3 giờ, gửi từ kho số 76 đường Bạch Đằng, Phường Hải Châu.",
                 },
                 {
-                  heading: "Miễn phí vận chuyển từ 229.000đ",
-                  detail: "Đơn hàng của gian hàng từ 229.000đ được miễn phí giao tiêu chuẩn.",
+                  heading: "Miễn phí vận chuyển từ 229.000₫",
+                  detail: "Đơn hàng của cửa hàng từ 229.000₫ được miễn phí giao tiêu chuẩn.",
                 },
               ],
             },
@@ -2043,7 +2043,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             visible: true,
             props: {
               title: "Mã giảm giá Dệt Kim Hà Nội",
-              subtitle: "Áp dụng cho đơn đặt trực tiếp tại gian hàng.",
+              subtitle: "Áp dụng cho đơn hàng đặt trực tiếp tại cửa hàng.",
               limit: 2,
             },
           },
@@ -2075,7 +2075,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             type: "policies",
             visible: true,
             props: {
-              title: "Chính sách của gian hàng",
+              title: "Chính sách của cửa hàng",
               items: [
                 {
                   heading: "Đổi trả miễn phí 45 ngày",
@@ -2086,8 +2086,8 @@ function buildShowcaseSiteSpecs(productByStaticId) {
                   detail: "Giao nhanh nội thành Hà Nội trong 2 đến 4 giờ với đơn đặt trước 17:00.",
                 },
                 {
-                  heading: "Miễn phí vận chuyển từ 199.000đ",
-                  detail: "Đơn hàng của gian hàng từ 199.000đ được miễn phí giao tiêu chuẩn.",
+                  heading: "Miễn phí vận chuyển từ 199.000₫",
+                  detail: "Đơn hàng của cửa hàng từ 199.000₫ được miễn phí giao tiêu chuẩn.",
                 },
               ],
             },

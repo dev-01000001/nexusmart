@@ -18,7 +18,7 @@ import (
 
 const (
 	CodeGHN = "ghn"
-	NameGHN = "Giao Hang Nhanh (GHN)"
+	NameGHN = "Giao Hàng Nhanh (GHN)"
 )
 
 // GHNConfig configures the GHN carrier adapter.

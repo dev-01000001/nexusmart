@@ -110,7 +110,7 @@ func TestReview2_P0_1_CancelVsSellerShipOrderAllInterleavings(t *testing.T) {
 		if status.Code(err) != codes.FailedPrecondition {
 			t.Fatalf("CancelOrder while shipment creating = %v, want FailedPrecondition", err)
 		}
-		if !strings.Contains(err.Error(), "vận đơn đang được tạo") {
+		if !strings.Contains(strings.ToLower(err.Error()), "vận đơn đang được tạo") {
 			t.Fatalf("expected Vietnamese retry message, got %q", err.Error())
 		}
 		got, _ := h.svc.GetOrder(buyerCtx, &orderv1.GetOrderRequest{OrderId: ordID})

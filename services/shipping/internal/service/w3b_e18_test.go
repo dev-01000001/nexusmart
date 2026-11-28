@@ -1193,7 +1193,7 @@ func TestGHNSandbox_ServiceCalculateCreateAndReturn_UnmappedWardZeroHTTP(t *test
 		FromAddress: carrier.Address{ProvinceCode: "79", WardCode: "26740"},
 		ToAddress:   carrier.Address{ProvinceCode: "96", WardCode: "31825"},
 	})
-	if !errors.Is(createErr, ErrCarrierRejected) || !strings.Contains(createErr.Error(), "phường chưa có mã GHN, chọn đơn vị vận chuyển khác") {
+	if !errors.Is(createErr, ErrCarrierRejected) || !strings.Contains(createErr.Error(), "Phường/xã này chưa hỗ trợ GHN. Vui lòng chọn đơn vị vận chuyển khác.") {
 		t.Fatalf("expected ErrCarrierRejected with missing GHN message, got %v", createErr)
 	}
 	if len(repo.jobs) != 0 {
@@ -1210,7 +1210,7 @@ func TestGHNSandbox_ServiceCalculateCreateAndReturn_UnmappedWardZeroHTTP(t *test
 		FromAddress: carrier.Address{ProvinceCode: "79", WardCode: "26740"},
 		ToAddress:   carrier.Address{ProvinceCode: "96", WardCode: "31825"},
 	})
-	if !errors.Is(retErr, ErrCarrierRejected) || !strings.Contains(retErr.Error(), "phường chưa có mã GHN, chọn đơn vị vận chuyển khác") {
+	if !errors.Is(retErr, ErrCarrierRejected) || !strings.Contains(retErr.Error(), "Phường/xã này chưa hỗ trợ GHN. Vui lòng chọn đơn vị vận chuyển khác.") {
 		t.Fatalf("expected ErrCarrierRejected on CreateReturnShipment with missing GHN message, got %v", retErr)
 	}
 	if httpCalls.Load() != 0 {

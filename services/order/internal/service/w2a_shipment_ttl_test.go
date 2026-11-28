@@ -54,7 +54,7 @@ func TestShipmentCancelTTL_FakeClock(t *testing.T) {
 
 		// At t+4m59s (within 5m TTL): CancelOrder MUST still return 409 "vận đơn đang được tạo, thử lại"!
 		now = now.Add(4*time.Minute + 59*time.Second)
-		if _, err := h.svc.CancelOrder(buyerCtx, &orderv1.CancelOrderRequest{OrderId: ordID, Reason: "try within TTL"}); status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "vận đơn đang được tạo") {
+		if _, err := h.svc.CancelOrder(buyerCtx, &orderv1.CancelOrderRequest{OrderId: ordID, Reason: "try within TTL"}); status.Code(err) != codes.FailedPrecondition || !strings.Contains(strings.ToLower(err.Error()), "vận đơn đang được tạo") {
 			t.Fatalf("CancelOrder at 4m59s = %v, want 409 'vận đơn đang được tạo'", err)
 		}
 

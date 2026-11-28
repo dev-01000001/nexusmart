@@ -218,7 +218,7 @@ func canActAsBuyer(caller callerIdentity, ord db.Order, reqBuyerID string) bool 
 	return caller.UserID != "" && caller.UserID == ord.BuyerID
 }
 
-const paymentNotInitializedMsg = "PAYMENT_NOT_INITIALIZED: đơn đang khởi tạo thanh toán, vui lòng thử lại sau ít phút"
+const paymentNotInitializedMsg = "PAYMENT_NOT_INITIALIZED: đơn hàng đang khởi tạo thanh toán. Vui lòng thử lại sau ít phút."
 
 // requireCheckoutPaymentInitialized blocks shipping / post-shipping transitions while the order's
 // checkout_group is still IN_PROGRESS (payment not yet created & attached). Because checkout_groups

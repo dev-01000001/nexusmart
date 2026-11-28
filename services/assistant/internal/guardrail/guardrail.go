@@ -261,7 +261,7 @@ func (e *DefaultEngine) CheckUserInput(text string) CheckResult {
 			Allowed:  false,
 			Blocked:  true,
 			Category: "input_too_long",
-			Reason:   "Tin nhắn vượt quá giới hạn 4000 ký tự.",
+			Reason:   "Tin nhắn vượt quá giới hạn 4.000 ký tự.",
 		}
 	}
 

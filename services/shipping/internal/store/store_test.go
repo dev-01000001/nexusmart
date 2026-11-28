@@ -37,6 +37,7 @@ func TestEmbeddedMigrationsPresentAndIdempotentGuards(t *testing.T) {
 		"000006_outbox_lease.sql",
 		"000007_w3b_wards_and_shipment_jobs.sql",
 		"000008_w3b3_shipment_label_fields.sql",
+		"000009_carrier_display_names.sql",
 	}
 	if len(sqlFiles) != len(wantOrder) {
 		t.Fatalf("expected %d migrations (%v), got %v", len(wantOrder), wantOrder, sqlFiles)
@@ -186,6 +187,25 @@ func TestEmbeddedMigrationsPresentAndIdempotentGuards(t *testing.T) {
 			t.Fatalf("000008_w3b3_shipment_label_fields.sql missing %q", mustContain)
 		}
 	}
+
+	raw9, err := fs.ReadFile(migrations.FS, "000009_carrier_display_names.sql")
+	if err != nil {
+		t.Fatalf("read 000009_carrier_display_names.sql: %v", err)
+	}
+	sql9 := string(raw9)
+	for _, mustContain := range []string{
+		"UPDATE carrier_configs",
+		"Giao Hàng Nhanh (GHN)",
+		"AND name = 'Giao Hang Nhanh (GHN)'",
+		"Giao Hàng Tiết Kiệm (GHTK)",
+		"AND name = 'Giao Hang Tiet Kiem (GHTK)'",
+		"Chuyển phát Nexus",
+		"AND name = 'Mock Express'",
+	} {
+		if !strings.Contains(sql9, mustContain) {
+			t.Fatalf("000009_carrier_display_names.sql missing %q", mustContain)
+		}
+	}
 }
 
 func TestBootstrapMigrationVersions(t *testing.T) {
@@ -240,11 +260,17 @@ func TestNormalizeDirectionAndDescriptionsVI(t *testing.T) {
 	if got := NormalizeDirection("return"); got != DirectionReturn {
 		t.Fatalf("NormalizeDirection('return') = %q, want RETURN", got)
 	}
-	if got := FormatRedeliveryDescriptionVI(2, "2026-11-28", "Gọi trước"); !strings.Contains(got, "lần 2") || !strings.Contains(got, "2026-11-28") {
+	if got := FormatRedeliveryDescriptionVI(2, "2026-11-28", "Gọi trước"); !strings.Contains(got, "lần 2") || !strings.Contains(got, "28/11/2026") || strings.Contains(got, "2026-11-28") {
 		t.Fatalf("unexpected redelivery description: %q", got)
 	}
-	if got := formatCancelDescriptionVI(""); !strings.Contains(got, "hủy") {
-		t.Fatalf("expected Vietnamese cancel description, got %q", got)
+	if got := formatVNDate("2026-01-05"); got != "05/01/2026" {
+		t.Fatalf("formatVNDate(2026-01-05) = %q, want 05/01/2026", got)
+	}
+	if got := formatVNDate("28/11/2026"); got != "28/11/2026" {
+		t.Fatalf("formatVNDate(already-vn) = %q, want 28/11/2026", got)
+	}
+	if got := formatCancelDescriptionVI(""); !strings.Contains(got, "Vận đơn đã hủy") || strings.Contains(got, "bị hủy") {
+		t.Fatalf("expected Vietnamese cancel description without 'bị hủy', got %q", got)
 	}
 }
 

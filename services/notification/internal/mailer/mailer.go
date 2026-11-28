@@ -127,7 +127,7 @@ var vietnamZone = time.FixedZone("GMT+7", 7*3600)
 func FormatOTPEmail(to, fullName, otp, expiresAt string) Message {
 	name := strings.TrimSpace(fullName)
 	if name == "" {
-		name = "Quý khách"
+		name = "bạn"
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Xin chào %s,\n\n", name)
@@ -140,7 +140,7 @@ func FormatOTPEmail(to, fullName, otp, expiresAt string) Message {
 
 	return Message{
 		To:      to,
-		Subject: "Mã xác minh tài khoản NexusMart",
+		Subject: "NexusMart - Mã xác thực tài khoản",
 		Body:    b.String(),
 	}
 }
@@ -149,7 +149,7 @@ func FormatOTPEmail(to, fullName, otp, expiresAt string) Message {
 func FormatPasswordResetEmail(to, fullName, resetLink, expiresAt string) Message {
 	name := strings.TrimSpace(fullName)
 	if name == "" {
-		name = "Quý khách"
+		name = "bạn"
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Xin chào %s,\n\n", name)
@@ -158,11 +158,11 @@ func FormatPasswordResetEmail(to, fullName, resetLink, expiresAt string) Message
 	if exp := formatOTPExpiry(expiresAt); exp != "" {
 		fmt.Fprintf(&b, "\nLiên kết có hiệu lực đến: %s\n", exp)
 	}
-	b.WriteString("\nVui lòng không chia sẻ liên kết này cho bất kỳ ai. Nếu bạn không gửi yêu cầu này, hãy bỏ qua email và kiểm tra bảo mật tài khoản của bạn.\n")
+	b.WriteString("\nVui lòng không chia sẻ liên kết này cho bất kỳ ai. Nếu bạn không gửi yêu cầu này, vui lòng bỏ qua email này và kiểm tra bảo mật tài khoản của bạn.\n")
 
 	return Message{
 		To:      to,
-		Subject: "Đặt lại mật khẩu tài khoản NexusMart",
+		Subject: "NexusMart - Đặt lại mật khẩu tài khoản",
 		Body:    b.String(),
 	}
 }
@@ -171,7 +171,7 @@ func FormatPasswordResetEmail(to, fullName, resetLink, expiresAt string) Message
 func FormatShopBankAccountOTPEmail(to, fullName, otp, expiresAt, bankCode, accountNumberMasked string) Message {
 	name := strings.TrimSpace(fullName)
 	if name == "" {
-		name = "Quý khách"
+		name = "bạn"
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Xin chào %s,\n\n", name)
@@ -186,24 +186,24 @@ func FormatShopBankAccountOTPEmail(to, fullName, otp, expiresAt, bankCode, accou
 	if exp := formatOTPExpiry(expiresAt); exp != "" {
 		fmt.Fprintf(&b, "Mã có hiệu lực đến: %s\n", exp)
 	}
-	b.WriteString("\nVui lòng không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, hãy kiểm tra bảo mật tài khoản ngay lập tức.\n")
+	b.WriteString("\nVui lòng không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, vui lòng kiểm tra bảo mật tài khoản ngay.\n")
 
 	return Message{
 		To:      to,
-		Subject: "Mã xác thực tài khoản ngân hàng cửa hàng NexusMart",
+		Subject: "NexusMart - Mã xác thực tài khoản ngân hàng cửa hàng",
 		Body:    b.String(),
 	}
 }
 
-// FormatPhoneOTPEmail formats a Vietnamese SMS-mock phone verification OTP email without leaking OTP in Subject.
+// FormatPhoneOTPEmail formats a Vietnamese phone verification OTP email without leaking OTP in Subject.
 func FormatPhoneOTPEmail(to, fullName, phoneMasked, otp, expiresAt string) Message {
 	name := strings.TrimSpace(fullName)
 	if name == "" {
-		name = "Quý khách"
+		name = "bạn"
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Xin chào %s,\n\n", name)
-	b.WriteString("Bạn vừa yêu cầu xác minh số điện thoại cho tài khoản NexusMart (tin nhắn SMS mô phỏng).\n")
+	b.WriteString("Bạn vừa yêu cầu xác thực số điện thoại cho tài khoản NexusMart.\n")
 	if masked := strings.TrimSpace(phoneMasked); masked != "" {
 		fmt.Fprintf(&b, "Số điện thoại: %s\n", masked)
 	}
@@ -211,11 +211,11 @@ func FormatPhoneOTPEmail(to, fullName, phoneMasked, otp, expiresAt string) Messa
 	if exp := formatOTPExpiry(expiresAt); exp != "" {
 		fmt.Fprintf(&b, "Mã có hiệu lực đến: %s\n", exp)
 	}
-	b.WriteString("\nVui lòng không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua thông báo này.\n")
+	b.WriteString("\nVui lòng không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này.\n")
 
 	return Message{
 		To:      to,
-		Subject: "Mã xác minh số điện thoại NexusMart (SMS mô phỏng)",
+		Subject: "NexusMart - Mã xác thực số điện thoại",
 		Body:    b.String(),
 	}
 }
@@ -226,7 +226,7 @@ func formatOTPExpiry(raw string) string {
 		return ""
 	}
 	if parsed, err := time.Parse(time.RFC3339, trimmed); err == nil {
-		return parsed.In(vietnamZone).Format("15:04 ngày 02/01/2006 (GMT+7)")
+		return parsed.In(vietnamZone).Format("02/01/2006 15:04 (GMT+7)")
 	}
 	return trimmed
 }

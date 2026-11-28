@@ -1484,31 +1484,31 @@ func (h *handler) handleSellerListProductImportRows(w http.ResponseWriter, r *ht
 // productImportRowErrorLabelsVN mirrors web/src/lib/a8-types.ts PRODUCT_IMPORT_ROW_ERROR_LABELS
 // for every per-row ProductImportRow.error_code listed in docs/contracts.md §7.
 var productImportRowErrorLabelsVN = map[string]string{
-	"INVALID_PRODUCT_NAME":  "Tên sản phẩm không hợp lệ hoặc bị bỏ trống.",
-	"INVALID_PRODUCT_TEXT":  "Mô tả hoặc thông tin văn bản của sản phẩm không hợp lệ.",
-	"INVALID_SKU_CODE":      "Mã SKU không hợp lệ hoặc bị bỏ trống.",
+	"INVALID_PRODUCT_NAME":  "Tên sản phẩm không hợp lệ hoặc để trống.",
+	"INVALID_PRODUCT_TEXT":  "Mô tả hoặc nội dung sản phẩm không hợp lệ.",
+	"INVALID_SKU_CODE":      "Mã SKU không hợp lệ hoặc để trống.",
 	"INVALID_SKU_TEXT":      "Tên phân loại SKU không hợp lệ.",
-	"DUPLICATE_SKU_IN_FILE": "Mã SKU bị trùng lặp trong cùng tệp CSV.",
+	"DUPLICATE_SKU_IN_FILE": "Mã SKU trùng lặp trong tệp CSV.",
 	"DUPLICATE_SKU_IN_SHOP": "Mã SKU đã tồn tại trong cửa hàng.",
-	"INVALID_CATEGORY":      "Mã danh mục không hợp lệ hoặc bị bỏ trống.",
-	"CATEGORY_NOT_FOUND":    "Không tìm thấy danh mục tương ứng trên hệ thống.",
+	"INVALID_CATEGORY":      "Mã danh mục không hợp lệ hoặc để trống.",
+	"CATEGORY_NOT_FOUND":    "Không tìm thấy danh mục tương ứng.",
 	"PROHIBITED_CATEGORY":   "Danh mục này thuộc nhóm hạn chế hoặc cấm kinh doanh.",
 	"INVALID_PRICE":         "Giá bán không hợp lệ (phải là số nguyên VND lớn hơn 0).",
 	"INVALID_STOCK":         "Số lượng tồn kho không hợp lệ (phải là số nguyên không âm).",
-	"INVALID_WEIGHT":        "Khối lượng sản phẩm (gram) không hợp lệ.",
-	"INVALID_SLUG":          "Đường dẫn (slug) sản phẩm không hợp lệ.",
-	"DUPLICATE_SLUG":        "Đường dẫn (slug) sản phẩm đã tồn tại hoặc bị trùng lặp.",
+	"INVALID_WEIGHT":        "Khối lượng sản phẩm (g) không hợp lệ.",
+	"INVALID_SLUG":          "Đường dẫn sản phẩm không hợp lệ.",
+	"DUPLICATE_SLUG":        "Đường dẫn sản phẩm đã tồn tại hoặc trùng lặp.",
 	"INVALID_ATTRIBUTES":    "Thuộc tính phân loại sản phẩm không đúng định dạng.",
 	"BANNED_CONTENT":        "Nội dung sản phẩm chứa từ khóa vi phạm quy định kiểm duyệt.",
-	"SHOP_SUSPENDED":        "Cửa hàng đang tạm ngưng hoạt động nên không thể tạo sản phẩm mới.",
-	"INTERNAL_ERROR":        "Lỗi hệ thống tạm thời khi xử lý dòng này.",
+	"SHOP_SUSPENDED":        "Cửa hàng đang tạm khóa nên không thể tạo sản phẩm mới.",
+	"INTERNAL_ERROR":        "Không thể xử lý dòng này do lỗi hệ thống. Vui lòng thử lại.",
 }
 
 func productImportRowErrorCSVMessage(errorCode, rawMessage string) string {
 	if label, ok := productImportRowErrorLabelsVN[strings.ToUpper(strings.TrimSpace(errorCode))]; ok {
 		return label
 	}
-	return rawMessage
+	return "Dữ liệu dòng này không hợp lệ. Vui lòng kiểm tra và thử lại."
 }
 
 func parseImportRawRowFields(rawJSON string) map[string]string {

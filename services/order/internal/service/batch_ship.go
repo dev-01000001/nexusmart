@@ -222,7 +222,7 @@ func (s *OrderService) BatchShipOrders(ctx context.Context, req *orderv1.BatchSh
 				ExpectedCreatingToken: prep.CreatingToken,
 				ActorID:               caller.UserID,
 				ActorRole:             fallbackStr(caller.Role, auth.RoleSeller),
-				Note:                  "Batch shipment creation queued",
+				Note:                  "Đã đưa yêu cầu tạo vận đơn hàng loạt vào xử lý.",
 				Now:                   s.nowFn(),
 			})
 			qCancel()
@@ -278,7 +278,7 @@ func (s *OrderService) BatchShipOrders(ctx context.Context, req *orderv1.BatchSh
 			ExpectedCreatingToken: prep.CreatingToken,
 			ActorID:               caller.UserID,
 			ActorRole:             fallbackStr(caller.Role, auth.RoleSeller),
-			Note:                  "Existing shipment synced during batch ship",
+			Note:                  "Đã đồng bộ vận đơn hiện có khi tạo vận đơn hàng loạt.",
 			Now:                   s.nowFn(),
 		})
 		updCancel()

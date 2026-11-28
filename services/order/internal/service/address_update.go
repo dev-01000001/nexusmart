@@ -209,7 +209,7 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 	}
 	quotes := feeResp.GetQuotes()
 	if len(quotes) == 0 {
-		return nil, status.Error(codes.FailedPrecondition, "SHIPPING_QUOTE_UNAVAILABLE: không có báo giá vận chuyển cho địa chỉ mới")
+		return nil, status.Error(codes.FailedPrecondition, "SHIPPING_QUOTE_UNAVAILABLE: chưa có đơn vị vận chuyển hỗ trợ giao đến địa chỉ mới.")
 	}
 	quotePayMethod := ""
 	if isCOD {
@@ -220,10 +220,10 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 		ServiceCode: agg.Order.ServiceCode,
 	}, quotePayMethod)
 	if quote == nil {
-		return nil, status.Error(codes.FailedPrecondition, "SHIPPING_QUOTE_UNAVAILABLE: không có báo giá vận chuyển phù hợp")
+		return nil, status.Error(codes.FailedPrecondition, "SHIPPING_QUOTE_UNAVAILABLE: chưa có đơn vị vận chuyển phù hợp cho địa chỉ mới.")
 	}
 	if isCOD && !quote.GetCodSupported() {
-		return nil, status.Error(codes.FailedPrecondition, "COD_AREA_NOT_SUPPORTED: địa chỉ mới không hỗ trợ thanh toán COD")
+		return nil, status.Error(codes.FailedPrecondition, "COD_AREA_NOT_SUPPORTED: địa chỉ mới không hỗ trợ thanh toán khi nhận hàng (COD).")
 	}
 
 	oldShippingFee := agg.Order.ShippingFeeVND
@@ -247,7 +247,7 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 		newTotalPayable = oldTotalPayable + feeDelta
 		if newTotalPayable < 0 {
 			return nil, status.Error(codes.FailedPrecondition,
-				"ADDRESS_UPDATE_NOT_ALLOWED: phí vận chuyển mới thấp hơn phần giảm giá đã áp dụng cho đơn")
+				"ADDRESS_UPDATE_NOT_ALLOWED: phí vận chuyển mới thấp hơn mức giảm giá đã áp dụng cho đơn hàng.")
 		}
 		feeAdjusted = feeDelta != 0
 		needsCODAdjust = feeAdjusted
@@ -261,7 +261,7 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 			if !req.GetPreviewOnly() {
 				if !req.GetAcceptFeeIncrease() {
 					return nil, status.Error(codes.FailedPrecondition,
-						"ADDRESS_FEE_CONFIRMATION_REQUIRED: phí vận chuyển tăng, vui lòng xác nhận phí mới")
+						"ADDRESS_FEE_CONFIRMATION_REQUIRED: phí vận chuyển mới cao hơn phí hiện tại. Vui lòng xác nhận mức phí mới.")
 				}
 				if req.GetExpectedNewShippingFeeVnd() != appliedShippingFee {
 					return nil, status.Errorf(codes.FailedPrecondition,
@@ -276,7 +276,7 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 			blockedPrepaidIncrease = true
 			if !req.GetPreviewOnly() {
 				return nil, status.Error(codes.FailedPrecondition,
-					"ADDRESS_FEE_INCREASE_PREPAID: đơn đã thanh toán trước không hỗ trợ đổi địa chỉ làm tăng phí vận chuyển")
+					"ADDRESS_FEE_INCREASE_PREPAID: đơn hàng đã thanh toán trước không hỗ trợ đổi địa chỉ có phí vận chuyển cao hơn.")
 			}
 		}
 	}

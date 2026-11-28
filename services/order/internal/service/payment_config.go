@@ -96,7 +96,7 @@ func ValidatePaymentMethodConfigStructure(method string, cfg *PaymentMethodConfi
 	if !cfg.Enabled {
 		return "PAYMENT_METHOD_DISABLED", status.Errorf(
 			codes.FailedPrecondition,
-			"PAYMENT_METHOD_DISABLED: phương thức thanh toán %s hiện đang tạm tắt",
+			"PAYMENT_METHOD_DISABLED: phương thức thanh toán %s hiện đang tạm ngưng hỗ trợ.",
 			norm,
 		)
 	}

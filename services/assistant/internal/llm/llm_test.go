@@ -492,7 +492,7 @@ func TestMockProvider_Turn1GroundedRendering(t *testing.T) {
 	t.Run("search_products grounded list", func(t *testing.T) {
 		payload := `{"ok":true,"data":{"products":[{"id":"prod-bd-01","shop_id":"shop-bach-dang","name":"Áo Thun Compact Đen","min_price_vnd":249000,"max_price_vnd":249000,"in_stock":true,"skus":[{"id":"sku-bd-01-m","name":"Đen - M","price_vnd":249000,"available_stock":12}]}]}}`
 		out := runTurn1("search_products", payload)
-		for _, want := range []string{"Áo Thun Compact Đen", "prod-bd-01", "249.000đ", "sku-bd-01-m"} {
+		for _, want := range []string{"Áo Thun Compact Đen", "prod-bd-01", "249.000₫", "sku-bd-01-m"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("expected %q in %q", want, out)
 			}
@@ -528,22 +528,36 @@ func TestMockProvider_Turn1GroundedRendering(t *testing.T) {
 	t.Run("get_seller_report renders exact VND metrics (flat and nested)", func(t *testing.T) {
 		payload := `{"ok":true,"data":{"period":"7d","total_orders":42,"completed_orders":38,"cancelled_orders":2,"cancel_rate_pct":4.8,"gross_revenue_vnd":18500000,"available_balance_vnd":12000000,"pending_balance_vnd":3500000,"top_products":[{"product_id":"prod-bd-01","product_name":"Áo Thun Compact","units_sold":20,"revenue_vnd":4980000}]}}`
 		out := runTurn1("get_seller_report", payload)
-		for _, want := range []string{"18.500.000đ", "12.000.000đ", "4.8%", "Áo Thun Compact"} {
+		for _, want := range []string{"18.500.000₫", "12.000.000₫", "4.8%", "Áo Thun Compact", "7 ngày qua"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("expected %q in %q", want, out)
 			}
 		}
 		nested := `{"ok":true,"data":{"period":"30d","metrics":{"total_orders":10,"completed_orders":9,"cancelled_orders":1,"cancel_rate_pct":10.0,"gross_revenue_vnd":5000000,"available_balance_vnd":4000000,"pending_balance_vnd":1000000}}}`
 		nestedOut := runTurn1("get_seller_report", nested)
-		if !strings.Contains(nestedOut, "5.000.000đ") || !strings.Contains(nestedOut, "30d") {
+		if !strings.Contains(nestedOut, "5.000.000₫") || !strings.Contains(nestedOut, "30 ngày qua") {
 			t.Errorf("expected nested metrics rendered, got %q", nestedOut)
 		}
 	})
 
-	t.Run("handoff_to_agent renders conversation id", func(t *testing.T) {
+	t.Run("get_order_status translates status codes and falls back to Khác", func(t *testing.T) {
+		out := runTurn1("get_order_status", `{"ok":true,"data":{"orders":[{"order_number":"NM-1","status":"SHIPPING","total_vnd":250000},{"order_number":"NM-2","status":"WEIRD_INTERNAL_STATE"}]}}`)
+		if !strings.Contains(out, "**Đang giao**") || !strings.Contains(out, "250.000₫") {
+			t.Errorf("expected Vietnamese shipping status and formatted VND, got %q", out)
+		}
+		if !strings.Contains(out, "**Khác**") || strings.Contains(out, "WEIRD_INTERNAL_STATE") || strings.Contains(out, "SHIPPING") {
+			t.Errorf("expected unknown status mapped to Khác without raw code leak, got %q", out)
+		}
+	})
+
+	t.Run("handoff_to_agent renders conversation id and localized status", func(t *testing.T) {
 		out := runTurn1("handoff_to_agent", `{"ok":true,"data":{"conversation_id":"chat-999","status":"handed_off","estimated_response":"trong 15 phút"}}`)
-		if !strings.Contains(out, "chat-999") {
-			t.Errorf("expected conversation id in %q", out)
+		if !strings.Contains(out, "chat-999") || !strings.Contains(out, "Đã chuyển tiếp") || strings.Contains(out, "handed_off") {
+			t.Errorf("expected conversation id and localized status in %q", out)
+		}
+		outUnknown := runTurn1("handoff_to_agent", `{"ok":true,"data":{"status":"mystery_state"}}`)
+		if !strings.Contains(outUnknown, "Khác") || strings.Contains(outUnknown, "mystery_state") {
+			t.Errorf("expected unknown handoff status mapped to Khác, got %q", outUnknown)
 		}
 	})
 }
@@ -656,13 +670,56 @@ func TestMockProvider_CompleteTasks(t *testing.T) {
 	})
 
 	// Ensure formatVND covers negative and large amounts.
-	if got := formatVND(1250000); got != "1.250.000đ" {
+	if got := formatVND(1250000); got != "1.250.000₫" {
 		t.Errorf("formatVND(1250000) = %q", got)
 	}
-	if got := formatVND(0); got != "0đ" {
+	if got := formatVND(0); got != "0₫" {
 		t.Errorf("formatVND(0) = %q", got)
 	}
-	if got := fmt.Sprint(formatVND(-50000)); got != "-50.000đ" {
+	if got := fmt.Sprint(formatVND(-50000)); got != "-50.000₫" {
 		t.Errorf("formatVND(-50000) = %q", got)
+	}
+
+	// Verify status and period formatters cover known enums and map unknown values to "Khác".
+	for raw, want := range map[string]string{
+		"PENDING":                   "Chờ thanh toán",
+		"ORDER_STATUS_CONFIRMED":    "Đã xác nhận",
+		"PREPARING":                 "Đang chuẩn bị",
+		"SHIPPING":                  "Đang giao",
+		"DELIVERED":                 "Đã giao",
+		"COMPLETED":                 "Hoàn tất",
+		"CANCELLED":                 "Đã hủy",
+		"RETURN_REQUESTED":          "Yêu cầu trả hàng/hoàn tiền",
+		"RETURNED":                  "Đã trả hàng",
+		"":                          "Khác",
+		"UNKNOWN_INTERNAL_CODE_999": "Khác",
+	} {
+		if got := formatOrderStatusVI(raw); got != want {
+			t.Errorf("formatOrderStatusVI(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	for raw, want := range map[string]string{
+		"":               "Đã chuyển tiếp",
+		"handed_off":     "Đã chuyển tiếp",
+		"connected":      "Đã kết nối",
+		"queued_offline": "Đã ghi nhận chờ phản hồi",
+		"closed":         "Đã đóng",
+		"weird_code":     "Khác",
+	} {
+		if got := formatHandoffStatusVI(raw); got != want {
+			t.Errorf("formatHandoffStatusVI(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	for raw, want := range map[string]string{
+		"today":   "hôm nay",
+		"7d":      "7 ngày qua",
+		"30d":     "30 ngày qua",
+		"90d":     "90 ngày qua",
+		"180d":    "Khác",
+		"unknown": "Khác",
+	} {
+		if got := localizeMockPeriod(raw); got != want {
+			t.Errorf("localizeMockPeriod(%q) = %q, want %q", raw, got, want)
+		}
 	}
 }
