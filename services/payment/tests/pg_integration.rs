@@ -2554,9 +2554,11 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
         led_all.entries.iter().map(|e| e.delta_vnd).sum::<i64>(),
         bal_after_po.pending_vnd + bal_after_po.available_vnd
     );
-    assert!(led_all.entries.iter().any(
-        |e| e.reference_type == "escrow_settle" && e.description.contains("phí nền tảng 10000")
-    ));
+    assert!(led_all
+        .entries
+        .iter()
+        .any(|e| e.reference_type == "escrow_settle"
+            && e.description.contains("phí nền tảng 10.000₫")));
 
     // --- Part B: Multi-shop COD lifecycle (deliver sub1, fail-deliver return sub2, post-delivery return collect COD) ---
     let grp_cod = format!("grp-cod-{}", Uuid::new_v4());

@@ -281,7 +281,7 @@ impl VietQrAdapter {
         match self.mode {
             VietQrMode::Mock => Ok(Vec::new()),
             VietQrMode::PayOs => Err(PaymentError::ProviderUnsupported(
-                "Cổng chưa có dữ liệu: payOS chưa hỗ trợ API liệt kê giao dịch để đối soát."
+                "Cổng chưa có dữ liệu: payOS chưa hỗ trợ truy vấn danh sách giao dịch để đối soát."
                     .to_string(),
             )),
             VietQrMode::Sepay => {

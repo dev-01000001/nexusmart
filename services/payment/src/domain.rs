@@ -1333,6 +1333,23 @@ pub struct ListSellerLedgerResult {
     pub total: i64,
 }
 
+/// Formats integer VND for display, e.g. `1234567` -> `1.234.567₫` (money stays `i64`).
+pub fn format_vnd(amount_vnd: i64) -> String {
+    let digits = amount_vnd.unsigned_abs().to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3 + 4);
+    if amount_vnd < 0 {
+        out.push('-');
+    }
+    for (i, ch) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push('.');
+        }
+        out.push(ch);
+    }
+    out.push('₫');
+    out
+}
+
 /// Formats a human-readable Vietnamese ledger description for seller accounts
 /// (`seller_pending:<shop>` / `seller_available:<shop>`) by `reference_type`.
 pub fn format_seller_ledger_description(
@@ -1345,7 +1362,10 @@ pub fn format_seller_ledger_description(
     match reference_type.trim() {
         "escrow_settle" => {
             if platform_fee_vnd > 0 {
-                format!("Tiền đơn hàng {ref_id} (đã trừ phí nền tảng {platform_fee_vnd} VND)")
+                format!(
+                    "Tiền đơn hàng {ref_id} (đã trừ phí nền tảng {})",
+                    format_vnd(platform_fee_vnd)
+                )
             } else {
                 format!("Tiền đơn hàng {ref_id}")
             }
@@ -1358,10 +1378,10 @@ pub fn format_seller_ledger_description(
             }
         }
         "refund" => format!("Hoàn tiền cho giao dịch {ref_id}"),
-        "payout_hold" => format!("Tạm giữ tiền chờ duyệt rút tiền ({ref_id})"),
+        "payout_hold" => format!("Tạm giữ tiền chờ phê duyệt rút tiền ({ref_id})"),
         "payout_reject" => format!("Hoàn số dư khả dụng do từ chối rút tiền ({ref_id})"),
         "payout" => format!("Rút tiền về tài khoản ngân hàng ({ref_id})"),
-        other => format!("Giao dịch {other} ({ref_id})"),
+        _ => format!("Giao dịch khác ({ref_id})"),
     }
 }
 
@@ -1715,8 +1735,8 @@ pub fn format_settlement_note_with_masked_account(
     let code = bank_code.map(str::trim).filter(|s| !s.is_empty());
 
     let snapshot = match (code, masked) {
-        (Some(c), Some(m)) => Some(format!("[settled_to: {c} {m}]")),
-        (None, Some(m)) => Some(format!("[settled_to: {m}]")),
+        (Some(c), Some(m)) => Some(format!("[Chuyển về: {c} {m}]")),
+        (None, Some(m)) => Some(format!("[Chuyển về: {m}]")),
         _ => None,
     };
 
@@ -3922,11 +3942,11 @@ mod tests {
         // Point 5: settlement_note snapshots masked destination bank account
         assert_eq!(
             format_settlement_note_with_masked_account("Manual FT", Some("VCB"), Some("****0123")),
-            Some("Manual FT [settled_to: VCB ****0123]".to_string())
+            Some("Manual FT [Chuyển về: VCB ****0123]".to_string())
         );
         assert_eq!(
             format_settlement_note_with_masked_account("  ", Some("MB"), Some("****9999")),
-            Some("[settled_to: MB ****9999]".to_string())
+            Some("[Chuyển về: MB ****9999]".to_string())
         );
         assert_eq!(
             format_settlement_note_with_masked_account("Cash counter", None, None),
@@ -4110,7 +4130,10 @@ mod tests {
         let settle_with_fee =
             format_seller_ledger_description("escrow_settle", "ord-1", "seller_pending:s1", 15_000);
         assert!(settle_with_fee.contains("Tiền đơn hàng ord-1"));
-        assert!(settle_with_fee.contains("phí nền tảng 15000"));
+        assert_eq!(
+            settle_with_fee,
+            "Tiền đơn hàng ord-1 (đã trừ phí nền tảng 15.000₫)"
+        );
 
         let settle_no_fee =
             format_seller_ledger_description("escrow_settle", "ord-2", "seller_pending:s1", 0);
@@ -4133,7 +4156,22 @@ mod tests {
 
         let fallback_desc =
             format_seller_ledger_description("adjustment", "adj-3", "seller_available:s1", 0);
-        assert_eq!(fallback_desc, "Giao dịch adjustment (adj-3)");
+        assert_eq!(fallback_desc, "Giao dịch khác (adj-3)");
+
+        let hold_desc =
+            format_seller_ledger_description("payout_hold", "po-2", "seller_available:s1", 0);
+        assert_eq!(hold_desc, "Tạm giữ tiền chờ phê duyệt rút tiền (po-2)");
+    }
+
+    #[test]
+    fn test_format_vnd_groups_thousands_with_dots() {
+        assert_eq!(format_vnd(0), "0₫");
+        assert_eq!(format_vnd(999), "999₫");
+        assert_eq!(format_vnd(1_000), "1.000₫");
+        assert_eq!(format_vnd(15_000), "15.000₫");
+        assert_eq!(format_vnd(1_234_567), "1.234.567₫");
+        assert_eq!(format_vnd(-250_000), "-250.000₫");
+        assert_eq!(format_vnd(i64::MIN), "-9.223.372.036.854.775.808₫");
     }
 
     #[test]

@@ -3804,6 +3804,7 @@ impl PaymentService {
                 self.finalize_zalopay_refund_manual_review(
                     row,
                     lease_token,
+                    "Không tìm thấy mã giao dịch ZaloPay để hoàn tiền tự động; cần kế toán xử lý thủ công.",
                     "missing zp_trans_id for ZaloPay wallet refund",
                 )
                 .await?;
@@ -3918,6 +3919,10 @@ impl PaymentService {
                         }
                         Ok(q_resp) => {
                             let note = format!(
+                                "Hoàn tiền tự động qua ZaloPay không thành công (mã phản hồi {}); cần kế toán xử lý thủ công.",
+                                resp.return_code
+                            );
+                            let detail = format!(
                                 "zalopay refund permanent error (verified via query_refund rc={} sub={}): return_code={} sub_return_code={} msg={}",
                                 q_resp.return_code,
                                 q_resp.sub_return_code,
@@ -3925,8 +3930,13 @@ impl PaymentService {
                                 resp.sub_return_code,
                                 resp.return_message
                             );
-                            self.finalize_zalopay_refund_manual_review(row, lease_token, &note)
-                                .await?;
+                            self.finalize_zalopay_refund_manual_review(
+                                row,
+                                lease_token,
+                                &note,
+                                &detail,
+                            )
+                            .await?;
                         }
                     }
                 }
@@ -4013,10 +4023,14 @@ impl PaymentService {
             }
             _ => {
                 let note = format!(
+                    "Không thể xác nhận hoàn tiền tự động qua ZaloPay (mã phản hồi {}); cần kế toán xử lý thủ công.",
+                    q_resp.return_code
+                );
+                let detail = format!(
                     "zalopay query_refund permanent error: return_code={} sub_return_code={} msg={}",
                     q_resp.return_code, q_resp.sub_return_code, q_resp.return_message
                 );
-                self.finalize_zalopay_refund_manual_review(row, lease_token, &note)
+                self.finalize_zalopay_refund_manual_review(row, lease_token, &note, &detail)
                     .await?;
             }
         }
@@ -4076,7 +4090,7 @@ impl PaymentService {
         .bind(REFUND_PROVIDER_STATUS_SUCCEEDED)
         .bind(effective_provider_refund_id)
         .bind(&settle_key)
-        .bind(format!("ZaloPay wallet refund settled ({m_refund_id})"))
+        .bind(format!("Đã hoàn tiền về ví ZaloPay ({m_refund_id})"))
         .bind(refund.id)
         .fetch_optional(&mut *tx)
         .await?;
@@ -4129,6 +4143,7 @@ impl PaymentService {
         row: &ZaloPayRefundClaimRow,
         lease_token: Uuid,
         note: &str,
+        detail: &str,
     ) -> Result<()> {
         let mut tx = self.pool.begin().await?;
         let _locked_group =
@@ -4163,6 +4178,7 @@ impl PaymentService {
                 refund_id = %row.id,
                 payment_id = %row.payment_id,
                 note = %note,
+                detail = %detail,
                 "ZaloPay wallet refund moved to manual_review (0 settlement ledger postings)"
             );
         }
@@ -7197,7 +7213,7 @@ impl PaymentService {
                                 Some(&ptx.provider_tx_id),
                                 None,
                                 Some(ptx.amount_vnd),
-                                "already accounted for via manual reconciliation or refund",
+                                "Đã hạch toán qua đối soát thủ công hoặc hoàn tiền",
                                 "",
                                 "",
                             )
@@ -7214,7 +7230,7 @@ impl PaymentService {
                                 Some(&ptx.provider_tx_id),
                                 None,
                                 Some(ptx.amount_vnd),
-                                "present in provider feed but missing in local payments",
+                                "Có trên sao kê cổng thanh toán nhưng thiếu giao dịch trên hệ thống",
                                 "",
                                 "",
                             )
@@ -7277,9 +7293,9 @@ impl PaymentService {
                         matched_count += 1;
                         let detail =
                             if matches_local_confirmed_tx && current.amount_vnd == ptx.amount_vnd {
-                                "matched"
+                                "Khớp giao dịch"
                             } else {
-                                "already accounted for (manual reconciliation or refund)"
+                                "Đã hạch toán (đối soát thủ công hoặc hoàn tiền)"
                             };
                         items.push(
                             insert_reconciliation_item(
@@ -7384,7 +7400,7 @@ impl PaymentService {
                                     Some(&ptx.provider_tx_id),
                                     Some(current.amount_vnd),
                                     Some(ptx.amount_vnd),
-                                    "auto-healed missing webhook callback",
+                                    "Hệ thống tự đồng bộ giao dịch bị thiếu thông báo từ cổng thanh toán",
                                     local_ch.sales_channel.as_str(),
                                     &local_ch.storefront_shop_id,
                                 )
@@ -7422,7 +7438,7 @@ impl PaymentService {
                                     Some(&ptx.provider_tx_id),
                                     Some(current.amount_vnd),
                                     Some(ptx.amount_vnd),
-                                    "late, duplicate, or terminal unpaid payment in provider feed; queued automatic late_payment refund",
+                                    "Thanh toán trễ, trùng lặp hoặc đơn hàng đã đóng; đã tự động tạo yêu cầu hoàn tiền",
                                     local_ch.sales_channel.as_str(),
                                     &local_ch.storefront_shop_id,
                                 )
@@ -7440,7 +7456,7 @@ impl PaymentService {
                                     Some(&ptx.provider_tx_id),
                                     Some(current.amount_vnd),
                                     Some(ptx.amount_vnd),
-                                    "matched",
+                                    "Khớp giao dịch",
                                     local_ch.sales_channel.as_str(),
                                     &local_ch.storefront_shop_id,
                                 )
@@ -7475,7 +7491,7 @@ impl PaymentService {
                         local.provider_tx_id.as_deref(),
                         Some(local.amount_vnd),
                         None,
-                        "local succeeded/refunded payment absent from provider report",
+                        "Giao dịch đã thành công/hoàn tiền trên hệ thống nhưng thiếu trên sao kê cổng thanh toán",
                         local_ch.sales_channel.as_str(),
                         &local_ch.storefront_shop_id,
                     )
@@ -7749,7 +7765,7 @@ impl PaymentService {
                     missing_local_count += 1;
                     let fallback_tx_id =
                         format!("cod:{carrier_code}:row-error:{run_id}:{line_number}");
-                    let details = format!("row processing error: {row_err}");
+                    let details = "Lỗi xử lý dòng dữ liệu; đã chuyển kiểm tra thủ công";
                     if let Ok(mut err_tx) = self.pool.begin().await {
                         let _ = enqueue_cod_reconciliation_item_tx(
                             &mut err_tx,
@@ -7772,7 +7788,7 @@ impl PaymentService {
                             Some(&fallback_tx_id),
                             None,
                             Some(row.cod_amount_vnd),
-                            &details,
+                            details,
                             row.tracking_code.trim(),
                             row.order_code.trim(),
                             line_number,
@@ -8335,7 +8351,7 @@ impl PaymentService {
                         Some(&cod_tx_id),
                         Some(expected_payable_vnd),
                         Some(row.cod_amount_vnd),
-                        "COD ledger entry already posted previously",
+                        "Đơn COD đã được ghi nhận đối soát trước đó",
                         tracking_code,
                         &primary_order_id,
                         line_number,
