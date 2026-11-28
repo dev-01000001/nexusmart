@@ -15,6 +15,7 @@ const Toaster = ({ position = "bottom-right", toastOptions, ...props }: ToasterP
       theme="light"
       position={position}
       className="toaster group"
+      containerAriaLabel="Thông báo"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -23,6 +24,7 @@ const Toaster = ({ position = "bottom-right", toastOptions, ...props }: ToasterP
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
       toastOptions={{
+        closeButtonAriaLabel: "Đóng thông báo",
         ...toastOptions,
         classNames: {
           toast:

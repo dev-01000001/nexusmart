@@ -1213,7 +1213,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .click();
         const confirmTpl = page
           .getByRole("alertdialog")
-          .getByRole("button", { name: /Xác nhận/i });
+          .getByRole("button", { name: /Áp dụng vào bản nháp|Xác nhận/i });
         if (
           await confirmTpl
             .first()
@@ -1763,7 +1763,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         await page.waitForURL(/\/checkout\/pending\/([^/?#]+)/, {
           timeout: 30_000,
         });
-        const payIdMatch = page.url().match(/\/cho\/([^/?#]+)/);
+        const payIdMatch = page.url().match(/\/checkout\/pending\/([^/?#]+)/);
         const orderQuery = new URL(page.url()).searchParams.get("order");
         assert(
           Boolean(payIdMatch?.[1]),
