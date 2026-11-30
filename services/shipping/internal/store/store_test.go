@@ -631,9 +631,9 @@ func TestPGStorePhase0bUpgradeAndDoubleRun(t *testing.T) {
 		t.Fatalf("recreating FORWARD shipment after phase-0b cancelled row must succeed: sh=%+v existed=%v err=%v", recreated, existed, err)
 	}
 
-	// Verify schema_migrations recorded all 8 migrations.
+	// Verify schema_migrations recorded all 9 migrations.
 	var migCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil || migCount != 8 {
-		t.Fatalf("schema_migrations count = (%d, %v), want 8", migCount, err)
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil || migCount != 9 {
+		t.Fatalf("schema_migrations count = (%d, %v), want 9", migCount, err)
 	}
 }
