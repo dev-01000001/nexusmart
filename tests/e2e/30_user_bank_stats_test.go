@@ -246,7 +246,7 @@ func TestUserW2BDirectGRPC(t *testing.T) {
 	env := getEnv()
 	adminTok := env.adminLogin(t)
 	userClient := usrW2BDialUserGRPC(t)
-	svcTok := usrW2BMintServiceToken(usrW2BServiceJWTSecret(), "payment")
+	svcTok := usrW2BMintServiceToken(usrW2BServiceJWTSecret(), "payment-service")
 
 	// Set seller1 full_name BEFORE shop approval so shops.verified_owner_name captures the accented name.
 	seller1 := usrW2BCreateApprovedSellerWithName(t, env, "usrw2bgrpc1", "Nguyễn Văn Ánh Đạt")
@@ -289,7 +289,7 @@ func TestUserW2BDirectGRPC(t *testing.T) {
 			t.Fatalf("cross-shop VerifyShopBankAccountOTP: want PermissionDenied, got %v", err)
 		}
 
-		// GetShopBankAccountForPayout: anonymous -> Unauthenticated; buyer/seller/admin JWT -> PermissionDenied.
+		// GetShopBankAccountForPayout: anonymous -> Unauthenticated; buyer/seller/admin JWT and non-payment service token -> PermissionDenied.
 		if _, err := userClient.GetShopBankAccountForPayout(ctx, &userv1.GetShopBankAccountForPayoutRequest{
 			ShopId: seller1.ShopID,
 		}); status.Code(err) != codes.Unauthenticated {
@@ -305,6 +305,12 @@ func TestUserW2BDirectGRPC(t *testing.T) {
 			}); status.Code(err) != codes.PermissionDenied {
 				t.Fatalf("%s JWT GetShopBankAccountForPayout: want PermissionDenied, got %v", role, err)
 			}
+		}
+		otherSvcTok := usrW2BMintServiceToken(usrW2BServiceJWTSecret(), "order-service")
+		if _, err := userClient.GetShopBankAccountForPayout(usrW2BWithBearer(ctx, otherSvcTok), &userv1.GetShopBankAccountForPayoutRequest{
+			ShopId: seller1.ShopID,
+		}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("order-service token GetShopBankAccountForPayout: want PermissionDenied, got %v", err)
 		}
 
 		// Service token against shop with no verified account -> NotFound (proving service token auth succeeded).
@@ -675,7 +681,7 @@ func TestUserW2BBankAccountGatewayAndMailpit(t *testing.T) {
 	env := getEnv()
 	adminTok := env.adminLogin(t)
 	userClient := usrW2BDialUserGRPC(t)
-	svcTok := usrW2BMintServiceToken(usrW2BServiceJWTSecret(), "payment")
+	svcTok := usrW2BMintServiceToken(usrW2BServiceJWTSecret(), "payment-service")
 
 	// Set seller1 full_name BEFORE shop approval so shops.verified_owner_name captures the Vietnamese accented name.
 	seller1 := usrW2BCreateApprovedSellerWithName(t, env, "usrw2bbank1", "Nguyễn Văn Ánh Đạt")

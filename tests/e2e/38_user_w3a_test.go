@@ -222,7 +222,7 @@ func TestUserW3A_D5D6_BankAccountReviewAndOwnerNameGuard(t *testing.T) {
 	env := getEnv()
 	adminTok := env.adminLogin(t)
 	userClient := usrW3ADialUserGRPC(t)
-	svcTok := usrW3AMintServiceToken(usrW3AServiceJWTSecret(), "payment")
+	svcTok := usrW3AMintServiceToken(usrW3AServiceJWTSecret(), "payment-service")
 
 	t.Run("BankAccountReview_MissingID400_StaleVersion409_PayoutDecrypt", func(t *testing.T) {
 		seller := usrW3ACreateApprovedSellerWithName(t, env, "usrw3abank", "Nguyễn Văn Ba A")
