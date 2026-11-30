@@ -1,10 +1,12 @@
-// Full end-to-end NexusMart Shopify-model browser journey (18 steps: s01..s18).
+// Full end-to-end NexusMart Shopify-model browser journey (22 steps: s01..s22).
 // Covers: seller register + OTP -> shop onboarding -> admin approve -> F1 auto session sync +
 // media upload + Shopify-style 2-variant product -> admin approve -> Site Studio + logo upload +
 // publish -> buyer register + phone OTP + COD order -> seller confirm/ship -> HMAC shipping
 // webhooks + confirm received + 5-star review -> VietQR order + HMAC payment webhook -> ship ->
 // deliver -> 3-step return wizard (F6 check) -> seller immediate refund -> admin reconciliation ->
-// seller bank account + OTP -> admin early escrow release -> seller withdraw -> admin payout approve.
+// seller bank account + OTP -> admin early escrow release -> seller withdraw -> admin payout approve ->
+// Wave 2: seller customers CRM (s19) -> collections + Site Studio wiring (s20) ->
+// site pages + navigation + SEO (s21) -> buyer storefront verification + sitemap (s22).
 //
 // Locator policy (lib.mjs): ONLY role + Vietnamese visible text (getByRole, getByLabel, getByText).
 // Optional --video <dir> records per-step .webm + .srt subtitles compatible with render.sh.
@@ -168,8 +170,9 @@ class Seg {
 }
 
 // ---------- Gateway API, HMAC webhook & Mailpit helpers ----------
-async function gwJson(method, apiPath, { token, body } = {}) {
-  for (let attempt = 0; attempt < 3; attempt++) {
+async function gwJson(method, apiPath, { token, body, retry429 = true } = {}) {
+  const maxAttempts = retry429 ? 3 : 1;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const res = await fetch(`${GATEWAY_URL}${apiPath}`, {
       method,
       headers: {
@@ -178,7 +181,7 @@ async function gwJson(method, apiPath, { token, body } = {}) {
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-    if (res.status === 429 && attempt < 2) {
+    if (retry429 && res.status === 429 && attempt < maxAttempts - 1) {
       await sleep(5_000 * (attempt + 1));
       continue;
     }
@@ -189,9 +192,83 @@ async function gwJson(method, apiPath, { token, body } = {}) {
     } catch {
       // Non-JSON response
     }
-    return { status: res.status, data, text: text.slice(0, 400) };
+    return {
+      status: res.status,
+      data,
+      text: text.slice(0, 400),
+      headers: Object.fromEntries(res.headers.entries()),
+    };
   }
   throw new Error(`Gateway ${method} ${apiPath} bị 429 quá 3 lần`);
+}
+
+async function waitUserRateHeadroom(token, min = 80, seg = null) {
+  const STEP_MS = 5_000;
+  const MAX_WAIT_MS = 90_000;
+  const startedAt = Date.now();
+  const deadline = startedAt + MAX_WAIT_MS;
+  let waited = false;
+
+  while (true) {
+    const res = await gwJson("GET", "/api/v1/seller/shop", {
+      token,
+      retry429: false,
+    });
+    const hdrs = res.headers || {};
+    const limit = Number.parseInt(hdrs["x-ratelimit-limit"] ?? "", 10);
+    const remaining = Number.parseInt(hdrs["x-ratelimit-remaining"] ?? "", 10);
+    const retryAfter = Number.parseInt(hdrs["retry-after"] ?? "", 10);
+
+    if (res.status >= 400 && res.status !== 429) {
+      console.warn(
+        `[journey][rate-headroom] Probe GET /api/v1/seller/shop trả HTTP ${res.status}, bỏ qua chờ hạn mức`,
+      );
+      return { status: res.status, limit, remaining };
+    }
+
+    const effectiveMin =
+      Number.isFinite(limit) && limit > 0
+        ? Math.min(min, Math.max(1, limit - 1))
+        : min;
+
+    if (
+      res.status !== 429 &&
+      (!Number.isFinite(remaining) || remaining >= effectiveMin)
+    ) {
+      if (waited) {
+        const elapsedSec = Math.round((Date.now() - startedAt) / 1_000);
+        console.log(
+          `[journey][rate-headroom] Đủ hạn mức sau ${elapsedSec}s (HTTP ${res.status}, remaining=${Number.isFinite(remaining) ? remaining : "?"}/${Number.isFinite(limit) ? limit : "?"}, min=${effectiveMin})`,
+        );
+      }
+      return { status: res.status, limit, remaining };
+    }
+
+    const leftMs = deadline - Date.now();
+    if (leftMs <= 0) {
+      console.warn(
+        `[journey][rate-headroom] Hết thời gian chờ ${MAX_WAIT_MS / 1_000}s (HTTP ${res.status}, remaining=${Number.isFinite(remaining) ? remaining : "?"}/${Number.isFinite(limit) ? limit : "?"}, retry-after=${Number.isFinite(retryAfter) ? retryAfter : "?"}s)`,
+      );
+      return { status: res.status, limit, remaining };
+    }
+
+    if (!waited) {
+      waited = true;
+      if (seg && typeof seg.cap === "function") {
+        seg.cap("[Hệ thống] Chờ hạn mức yêu cầu của người bán");
+      }
+    }
+
+    const waitMs =
+      res.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(Math.max(STEP_MS, retryAfter * 1_000), leftMs)
+        : Math.min(STEP_MS, leftMs);
+
+    console.log(
+      `[journey][rate-headroom] HTTP ${res.status} remaining=${Number.isFinite(remaining) ? remaining : "?"}/${Number.isFinite(limit) ? limit : "?"} (< ${effectiveMin})${Number.isFinite(retryAfter) ? ` retry-after=${retryAfter}s` : ""} — chờ ${Math.ceil(waitMs / 1_000)}s`,
+    );
+    await sleep(waitMs);
+  }
 }
 
 async function gwLogin(email, password) {
@@ -337,6 +414,12 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
     releasedAmountVnd: 0,
     withdrawAmountVnd: 0,
     payoutId: "",
+    buyerId: "",
+    collectionCoverUrl: "",
+    aboutStoryText: `Xưởng gốm gia truyền ba đời tại Bát Tràng (${tag.toUpperCase()}), nung thủ công ở 1280 độ C.`,
+    seoMetaTitle: `Gốm Bát Tràng ${tag.toUpperCase()} — Thủ Công Chính Hãng`,
+    seoMetaDesc: `Bộ ấm chén và sản phẩm gốm thủ công Bát Tràng (${tag.toUpperCase()}), giao nhanh toàn quốc.`,
+    seoOgImageUrl: "",
   };
 
   const tokens = {
@@ -507,6 +590,49 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
       return resp;
     }
     throw new Error(`${method} ${urlPart} vẫn bị 429 sau 3 lần thử`);
+  }
+
+  async function saveAndPublishSiteStudio(page, noteText) {
+    const draftBtn = page
+      .getByRole("button", { name: /^Lưu nháp$/i })
+      .first();
+    if (
+      (await draftBtn.isVisible().catch(() => false)) &&
+      (await draftBtn.isEnabled().catch(() => false))
+    ) {
+      const draftResp = await clickAndAwaitBff(
+        page,
+        draftBtn,
+        "/api/seller/site/draft",
+        "PUT",
+      );
+      assert(
+        draftResp.ok(),
+        `PUT /api/seller/site/draft thất bại: HTTP ${draftResp.status()} ${(await draftResp.text().catch(() => "")).slice(0, 250)}`,
+      );
+    }
+
+    await page.getByRole("button", { name: /^Xuất bản$/i }).first().click();
+    const pubDlg = page.getByRole("dialog", { name: /Xuất bản/i });
+    await pubDlg.waitFor({ state: "visible", timeout: 10_000 });
+    const noteInput = pubDlg.getByRole("textbox", { name: /Ghi chú/i }).first();
+    if (await noteInput.isVisible().catch(() => false)) {
+      await noteInput.fill(noteText);
+    }
+    const confirmPubBtn = pubDlg.getByRole("button", {
+      name: /^(Xuất bản|Lưu nháp & xuất bản)$/i,
+    });
+    const pubResp = await clickAndAwaitBff(
+      page,
+      confirmPubBtn,
+      "/api/seller/site/publish",
+      "POST",
+    );
+    assert(
+      pubResp.ok(),
+      `POST /api/seller/site/publish thất bại: HTTP ${pubResp.status()} ${(await pubResp.text().catch(() => "")).slice(0, 250)}`,
+    );
+    await pubDlg.waitFor({ state: "hidden", timeout: 25_000 });
   }
 
   async function deliverViaSignedWebhook(
@@ -2364,6 +2490,863 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
 
         seg.cap(`[Admin] Chi trả COMPLETED (${completed.transfer_ref})`);
         return `payout=${st.payoutId} ref=${completed.transfer_ref} payoutPending=0`;
+      },
+    },
+    {
+      id: "s19",
+      name: "journey:s19-seller-customers-crm",
+      actor: "seller",
+      title: "Người bán quản lý khách hàng, ghi chú, gắn tag và lọc theo tag",
+      async fn(page, seg) {
+        const sellerTok = await ensureSellerToken();
+        const codOrdRes = await gwJson(
+          "GET",
+          `/api/v1/seller/orders/${encodeURIComponent(st.codOrderId)}`,
+          { token: sellerTok },
+        );
+        assert(
+          codOrdRes.status === 200,
+          `GET seller/orders/${st.codOrderId} thất bại: ${codOrdRes.text}`,
+        );
+        const codOrder = codOrdRes.data?.order ?? codOrdRes.data ?? {};
+        const expectedSpentVnd = Number(codOrder.total_payable_vnd ?? 0);
+        assert(
+          expectedSpentVnd > 0,
+          `Không xác định được total_payable_vnd đơn COD: ${codOrdRes.text}`,
+        );
+
+        const listApi = await gwJson("GET", "/api/v1/seller/customers", {
+          token: sellerTok,
+        });
+        assert(
+          listApi.status === 200,
+          `GET /api/v1/seller/customers thất bại: ${listApi.text}`,
+        );
+        const cust = (listApi.data?.items || []).find(
+          (c) => c.display_name === st.buyer.name,
+        );
+        assert(
+          Boolean(cust?.buyer_id),
+          `Không thấy khách hàng "${st.buyer.name}" trong GET /api/v1/seller/customers: ${listApi.text}`,
+        );
+        assert(
+          Number(cust.orders_count) === 2,
+          `Số đơn của ${st.buyer.name} kỳ vọng 2 (COD + VietQR), nhận ${cust.orders_count}`,
+        );
+        assert(
+          Number(cust.total_spent_vnd) === expectedSpentVnd,
+          `Tổng chi tiêu kỳ vọng chỉ tính đơn COD hoàn tất (${expectedSpentVnd}₫), nhận ${cust.total_spent_vnd}₫`,
+        );
+        assert(
+          typeof cust.phone_masked === "string" &&
+            cust.phone_masked.includes("*") &&
+            !cust.phone_masked.includes(st.buyer.phone),
+          `SĐT khách hàng chưa được che đúng: ${cust.phone_masked}`,
+        );
+        st.buyerId = cust.buyer_id;
+
+        seg.cap("[Người bán] Mở Danh sách khách hàng");
+        await gotoPage(page, `${origin}/seller/customers`);
+        await page
+          .getByRole("heading", {
+            level: 1,
+            name: "Danh sách khách hàng",
+            exact: true,
+          })
+          .waitFor({ state: "visible", timeout: 15_000 });
+
+        const custRow = page
+          .getByRole("row", { name: new RegExp(escapeRe(st.buyer.name)) })
+          .first();
+        await custRow.waitFor({ state: "visible", timeout: 12_000 });
+        const rowText = (await custRow.textContent()) || "";
+        assert(
+          rowText.includes(cust.phone_masked) &&
+            !rowText.includes(st.buyer.phone),
+          `Dòng khách hàng phải hiện SĐT đã che (${cust.phone_masked}), không lộ SĐT gốc`,
+        );
+
+        seg.cap(`[Người bán] Mở hồ sơ khách hàng ${st.buyer.name}`);
+        await custRow
+          .getByRole("link", { name: "Xem hồ sơ", exact: true })
+          .click();
+        await page.waitForURL(
+          new RegExp(`/seller/customers/${escapeRe(st.buyerId)}`),
+          { timeout: 15_000 },
+        );
+        await page
+          .getByRole("heading", { level: 1, name: st.buyer.name, exact: true })
+          .waitFor({ state: "visible", timeout: 15_000 });
+
+        const noteText = "Khách thân thiết, ưu tiên đóng gói chống sốc";
+        seg.cap("[Người bán] Nhập ghi chú chăm sóc và gắn tag vip");
+        await page
+          .getByRole("textbox", { name: "Ghi chú", exact: true })
+          .fill(noteText);
+        await page
+          .getByRole("textbox", { name: "Tag", exact: true })
+          .fill("vip");
+        await page.getByRole("button", { name: "Thêm", exact: true }).click();
+        await page
+          .getByRole("button", { name: "Xóa tag vip", exact: true })
+          .waitFor({ state: "visible", timeout: 8_000 });
+
+        const saveBar = page.getByRole("region", {
+          name: "Thanh lưu thay đổi",
+          exact: true,
+        });
+        await saveBar.waitFor({ state: "visible", timeout: 8_000 });
+        const patchResp = await clickAndAwaitBff(
+          page,
+          saveBar.getByRole("button", { name: /^Lưu$/ }),
+          `/api/seller/customers/${st.buyerId}`,
+          "PATCH",
+        );
+        assert(
+          patchResp.ok(),
+          `PATCH /api/seller/customers/${st.buyerId} trả HTTP ${patchResp.status()}`,
+        );
+        await saveBar.waitFor({ state: "hidden", timeout: 15_000 });
+
+        // Reload and verify note + tag persisted.
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page
+          .waitForLoadState("networkidle", { timeout: 10_000 })
+          .catch(() => {});
+        const reloadedNote = await page
+          .getByRole("textbox", { name: "Ghi chú", exact: true })
+          .inputValue();
+        assert(
+          reloadedNote === noteText,
+          `Ghi chú sau khi tải lại không khớp: "${reloadedNote}"`,
+        );
+        await page
+          .getByRole("button", { name: "Xóa tag vip", exact: true })
+          .waitFor({ state: "visible", timeout: 10_000 });
+
+        // Back to customer list -> filter by tag "vip" -> exactly 1 customer row.
+        seg.cap("[Người bán] Quay lại danh sách khách hàng và lọc theo tag vip");
+        await gotoPage(page, `${origin}/seller/customers`);
+        const tagFilterTrigger = page.getByRole("combobox", {
+          name: "Lọc theo tag",
+          exact: true,
+        });
+        await radixSelect(page, tagFilterTrigger, /^vip$/i);
+        await pollUntil(
+          'Bộ lọc tag "vip" hiển thị đúng 1 dòng khách hàng',
+          async () => {
+            const rows = page.getByRole("row");
+            const count = await rows.count();
+            const hasBuyer = await page
+              .getByRole("row", { name: new RegExp(escapeRe(st.buyer.name)) })
+              .first()
+              .isVisible()
+              .catch(() => false);
+            return {
+              ok: count === 2 && hasBuyer,
+              value: count,
+              detail: `rows=${count} hasBuyer=${hasBuyer}`,
+            };
+          },
+          12_000,
+          400,
+        );
+
+        // Verify order detail customer link navigates directly to /seller/customers/[buyerId].
+        seg.cap("[Người bán] Kiểm tra liên kết hồ sơ khách hàng từ chi tiết đơn COD");
+        await gotoPage(page, `${origin}/seller/orders/${st.codOrderId}`);
+        const profileLink = page
+          .getByRole("link", { name: "Xem hồ sơ khách hàng", exact: true })
+          .first();
+        await profileLink.waitFor({ state: "visible", timeout: 12_000 });
+        await profileLink.click();
+        await page.waitForURL(
+          new RegExp(`/seller/customers/${escapeRe(st.buyerId)}`),
+          { timeout: 15_000 },
+        );
+        await page
+          .getByRole("heading", { level: 1, name: st.buyer.name, exact: true })
+          .waitFor({ state: "visible", timeout: 12_000 });
+
+        seg.cap("[Người bán] Hoàn tất CRM khách hàng (tag vip + liên kết từ đơn)");
+        return `buyerId=${st.buyerId} orders=2 spent=${expectedSpentVnd} tag=vip`;
+      },
+    },
+    {
+      id: "s20",
+      name: "journey:s20-seller-collections-studio",
+      actor: "seller",
+      title: "Người bán tạo bộ sưu tập thủ công/tự động và gắn lên trang chủ website",
+      async fn(page, seg) {
+        const mediaRe = new RegExp(
+          `^/media/shops/${escapeRe(st.shopId)}/[0-9a-f]{64}\\.(png|jpg|jpeg|webp)$`,
+        );
+
+        // 1. Create MANUAL collection "Gốm tuyển chọn" (slug: gom-tuyen-chon) with uploaded cover + st.productName.
+        seg.cap("[Người bán] Tạo bộ sưu tập Thủ công “Gốm tuyển chọn”");
+        await gotoPage(page, `${origin}/seller/products/collections/new`);
+        await page
+          .getByRole("heading", {
+            level: 1,
+            name: "Tạo bộ sưu tập",
+            exact: true,
+          })
+          .waitFor({ state: "visible", timeout: 15_000 });
+
+        await page
+          .getByRole("textbox", { name: "Tên bộ sưu tập", exact: true })
+          .fill("Gốm tuyển chọn");
+        await page
+          .getByRole("textbox", { name: "Đường dẫn (slug)", exact: true })
+          .fill("gom-tuyen-chon");
+        await page
+          .getByRole("textbox", { name: "Mô tả", exact: true })
+          .fill("Tuyển chọn những sản phẩm gốm thủ công nổi bật nhất của xưởng.");
+
+        const coverUrlInput = page.getByRole("textbox", {
+          name: "Đường dẫn ảnh bìa (tùy chọn)",
+          exact: true,
+        });
+        await coverUrlInput.scrollIntoViewIfNeeded();
+        const coverField = coverUrlInput.locator(
+          "xpath=ancestor::*[.//input[@type='file']][1]",
+        );
+        await coverField
+          .locator('input[type="file"]')
+          .first()
+          .setInputFiles(prodImg2Path);
+        st.collectionCoverUrl = await pollUntil(
+          "Ảnh bìa bộ sưu tập cập nhật sang /media/shops/<shop_id>/<sha256>",
+          async () => {
+            const val = (await coverUrlInput.inputValue()).trim();
+            return {
+              ok: mediaRe.test(val),
+              value: val,
+              detail: `cover_image_url="${val}"`,
+            };
+          },
+          20_000,
+          400,
+        );
+
+        const addProdBtn = page
+          .getByRole("button", { name: `Thêm ${st.productName}`, exact: true })
+          .first();
+        await addProdBtn.scrollIntoViewIfNeeded();
+        await addProdBtn.waitFor({ state: "visible", timeout: 12_000 });
+        await addProdBtn.click();
+        await page
+          .getByText("Đã chọn", { exact: true })
+          .first()
+          .waitFor({ state: "visible", timeout: 8_000 });
+
+        const createManualBtn = page
+          .getByRole("button", { name: "Tạo bộ sưu tập", exact: true })
+          .first();
+        const manualResp = await clickAndAwaitBff(
+          page,
+          createManualBtn,
+          "/api/seller/collections",
+          "POST",
+        );
+        assert(
+          manualResp.status() === 201 || manualResp.ok(),
+          `POST /api/seller/collections (MANUAL) trả HTTP ${manualResp.status()}`,
+        );
+        await page.waitForURL(/\/seller\/products\/collections\/[^/]+$/, {
+          timeout: 15_000,
+        });
+
+        // 2. Create SMART collection "Sản phẩm sẵn hàng" (slug: san-pham-san-hang, in_stock_only=true).
+        seg.cap("[Người bán] Tạo bộ sưu tập Tự động “Sản phẩm sẵn hàng”");
+        await gotoPage(page, `${origin}/seller/products/collections/new`);
+        await page
+          .getByRole("textbox", { name: "Tên bộ sưu tập", exact: true })
+          .fill("Sản phẩm sẵn hàng");
+        await page
+          .getByRole("textbox", { name: "Đường dẫn (slug)", exact: true })
+          .fill("san-pham-san-hang");
+        await page.getByRole("radio", { name: /Tự động/i }).click();
+
+        const inStockSwitch = page.getByRole("switch", {
+          name: "Còn hàng",
+          exact: true,
+        });
+        await inStockSwitch.waitFor({ state: "visible", timeout: 10_000 });
+        await inStockSwitch.click();
+        assert(
+          (await inStockSwitch.getAttribute("aria-checked")) === "true",
+          "Công tắc Còn hàng phải ở trạng thái bật",
+        );
+
+        const smartResp = await clickAndAwaitBff(
+          page,
+          page
+            .getByRole("button", { name: "Tạo bộ sưu tập", exact: true })
+            .first(),
+          "/api/seller/collections",
+          "POST",
+        );
+        assert(
+          smartResp.status() === 201 || smartResp.ok(),
+          `POST /api/seller/collections (SMART) trả HTTP ${smartResp.status()}`,
+        );
+        await page.waitForURL(/\/seller\/products\/collections\/[^/]+$/, {
+          timeout: 15_000,
+        });
+
+        // 3. Open Site Studio -> tab Tùy chỉnh -> select/add Bộ sưu tập section -> pick "Gốm tuyển chọn" -> save & publish.
+        const sellerTok = await ensureSellerToken();
+        await waitUserRateHeadroom(sellerTok, 80, seg);
+        seg.cap("[Người bán] Gắn bộ sưu tập “Gốm tuyển chọn” vào trình chỉnh sửa giao diện");
+        await gotoPage(page, `${origin}/seller/site`);
+        await page
+          .getByRole("tab", { name: /^Tùy chỉnh/i })
+          .first()
+          .click();
+
+        const sectionsTrigger = page
+          .getByRole("button", { name: /Khối & thành phần/i })
+          .first();
+        await sectionsTrigger.scrollIntoViewIfNeeded();
+        if (
+          (await sectionsTrigger.getAttribute("aria-expanded")) !== "true"
+        ) {
+          await sectionsTrigger.click();
+        }
+
+        const existingColSec = page
+          .getByRole("button", { name: /Bộ sưu tập \/ danh mục/i })
+          .first();
+        if (
+          await existingColSec.isVisible({ timeout: 2_000 }).catch(() => false)
+        ) {
+          await existingColSec.click();
+        } else {
+          const addTypeSelect = page.getByRole("combobox", {
+            name: "Chọn loại khối nội dung muốn thêm",
+            exact: true,
+          });
+          await radixSelect(page, addTypeSelect, /Bộ sưu tập \/ danh mục/i);
+          await page
+            .getByRole("button", { name: /^Thêm$/ })
+            .first()
+            .click();
+        }
+
+        const colTitleInput = page.getByRole("textbox", {
+          name: "Tiêu đề bộ sưu tập",
+          exact: true,
+        });
+        await colTitleInput.waitFor({ state: "visible", timeout: 10_000 });
+        await colTitleInput.fill("Gốm tuyển chọn");
+
+        // Ensure legacy garment suggestion chips are completely gone.
+        assert(
+          (await page.getByText(/co-ban-hang-ngay|Cơ bản hằng ngày/i).count()) ===
+            0,
+          "SectionEditorPanel vẫn còn gợi ý bộ sưu tập mẫu cũ",
+        );
+
+        const colSelect = page.getByRole("combobox", {
+          name: "Bộ sưu tập",
+          exact: true,
+        });
+        await radixSelect(page, colSelect, /Gốm tuyển chọn/i);
+
+        await saveAndPublishSiteStudio(page, "Gắn bộ sưu tập Gốm tuyển chọn");
+
+        // 4. Verify public collection APIs & cover media serving.
+        for (const slug of ["gom-tuyen-chon", "san-pham-san-hang"]) {
+          const res = await gwJson(
+            "GET",
+            `/api/v1/collections/slug/${encodeURIComponent(slug)}?shop_id=${encodeURIComponent(st.shopId)}`,
+          );
+          assert(
+            res.status === 200 &&
+              (res.data?.products || []).some(
+                (p) => p.name === st.productName,
+              ),
+            `GET /api/v1/collections/slug/${slug} kỳ vọng 200 kèm "${st.productName}": HTTP ${res.status} ${res.text}`,
+          );
+        }
+        await assertMediaServed(
+          page,
+          `${st.siteUrl}${st.collectionCoverUrl}`,
+          "s20 collection cover image on site host",
+        );
+
+        seg.cap("[Người bán] Đã tạo 2 bộ sưu tập và xuất bản lên website");
+        return `collections=gom-tuyen-chon,san-pham-san-hang cover=${st.collectionCoverUrl}`;
+      },
+    },
+    {
+      id: "s21",
+      name: "journey:s21-seller-pages-nav-seo",
+      actor: "seller",
+      title: "Người bán tạo trang nội dung, tùy chỉnh Giới thiệu, menu điều hướng và SEO",
+      async fn(page, seg) {
+        const mediaRe = new RegExp(
+          `^/media/shops/${escapeRe(st.shopId)}/[0-9a-f]{64}\\.(png|jpg|jpeg|webp)$`,
+        );
+        const sellerTok = await ensureSellerToken();
+
+        // 1. Create custom page "Hướng dẫn bảo quản" (slug: huong-dan-bao-quan) with 4 blocks -> Save draft -> Publish.
+        await waitUserRateHeadroom(sellerTok, 80, seg);
+        seg.cap("[Người bán] Tạo trang nội dung “Hướng dẫn bảo quản”");
+        await gotoPage(page, `${origin}/seller/site/pages/new`);
+        await page
+          .getByRole("heading", {
+            level: 1,
+            name: "Tạo trang nội dung mới",
+            exact: true,
+          })
+          .waitFor({ state: "visible", timeout: 15_000 });
+
+        await page
+          .getByRole("textbox", { name: "Tiêu đề trang", exact: true })
+          .fill("Hướng dẫn bảo quản");
+        await page
+          .getByRole("textbox", { name: "Đường dẫn (slug)", exact: true })
+          .fill("huong-dan-bao-quan");
+
+        const toolbar = page.getByRole("toolbar", {
+          name: "Thêm khối nội dung",
+          exact: true,
+        });
+        await toolbar
+          .getByRole("button", { name: "Tiêu đề", exact: true })
+          .click();
+        await page
+          .getByRole("textbox", { name: "Nội dung tiêu đề", exact: true })
+          .last()
+          .fill("Quy trình vệ sinh gốm men lam");
+
+        await toolbar
+          .getByRole("button", { name: "Đoạn văn", exact: true })
+          .click();
+        await page
+          .getByRole("textbox", { name: "Nội dung đoạn văn", exact: true })
+          .last()
+          .fill(
+            "Rửa nhẹ sản phẩm bằng nước ấm và khăn mềm để giữ lớp men bền màu theo thời gian.",
+          );
+
+        await toolbar
+          .getByRole("button", { name: "Danh sách", exact: true })
+          .click();
+        await page
+          .getByRole("textbox", { name: "Mục danh sách 1", exact: true })
+          .last()
+          .fill("Tránh thay đổi nhiệt độ đột ngột");
+        await page
+          .getByRole("button", { name: "Thêm mục danh sách", exact: true })
+          .last()
+          .click();
+        await page
+          .getByRole("textbox", { name: "Mục danh sách 2", exact: true })
+          .last()
+          .fill("Để ráo tự nhiên nơi thoáng mát");
+
+        await toolbar
+          .getByRole("button", { name: "Hỏi đáp (FAQ)", exact: true })
+          .click();
+        await page
+          .getByRole("textbox", {
+            name: "Tiêu đề mục hỏi đáp (tùy chọn)",
+            exact: true,
+          })
+          .last()
+          .fill("Câu hỏi thường gặp");
+        await page
+          .getByRole("textbox", { name: "Câu hỏi", exact: true })
+          .last()
+          .fill("Sản phẩm có dùng được với máy rửa bát không?");
+        await page
+          .getByRole("textbox", { name: "Câu trả lời", exact: true })
+          .last()
+          .fill("Khuyến nghị rửa tay bằng nước ấm để giữ lớp men sáng bóng.");
+
+        const draftPageResp = await clickAndAwaitBff(
+          page,
+          page.getByRole("button", { name: /^Lưu nháp$/ }).first(),
+          "/api/seller/site/pages",
+          "POST",
+        );
+        assert(
+          draftPageResp.status() === 201 || draftPageResp.ok(),
+          `POST /api/seller/site/pages thất bại: HTTP ${draftPageResp.status()}`,
+        );
+        await page.waitForURL(/\/seller\/site\/pages\/(?!new)[^/?]+/, {
+          timeout: 15_000,
+        });
+        await page
+          .getByRole("button", { name: /^Lưu nháp$/ })
+          .first()
+          .waitFor({ state: "visible", timeout: 10_000 });
+
+        const pubPageResp = await clickAndAwaitBff(
+          page,
+          page.getByRole("button", { name: /^Xuất bản$/ }).first(),
+          "/publish",
+          "POST",
+        );
+        assert(
+          pubPageResp.ok(),
+          `POST publish trang huong-dan-bao-quan thất bại: HTTP ${pubPageResp.status()}`,
+        );
+
+        // 2. Customize system page "Giới thiệu" (about) -> Publish.
+        await waitUserRateHeadroom(sellerTok, 80, seg);
+        seg.cap("[Người bán] Tùy chỉnh trang hệ thống Giới thiệu (/about)");
+        await gotoPage(page, `${origin}/seller/site/pages`);
+        const sysRegion = page.getByRole("region", {
+          name: "Trang hệ thống cố định",
+          exact: true,
+        });
+        await sysRegion.waitFor({ state: "visible", timeout: 12_000 });
+        await sysRegion
+          .getByRole("link", { name: /^(Tùy chỉnh|Chỉnh sửa)$/i })
+          .first()
+          .click();
+        await page.waitForURL(/\/seller\/site\/pages\//, { timeout: 15_000 });
+
+        await page
+          .getByRole("textbox", { name: "Tiêu đề trang", exact: true })
+          .fill("Về xưởng gốm Bát Tràng");
+        const aboutPara = page
+          .getByRole("textbox", { name: "Nội dung đoạn văn", exact: true })
+          .first();
+        if (!(await aboutPara.isVisible({ timeout: 2_000 }).catch(() => false))) {
+          await page
+            .getByRole("toolbar", { name: "Thêm khối nội dung", exact: true })
+            .getByRole("button", { name: "Đoạn văn", exact: true })
+            .click();
+        }
+        await page
+          .getByRole("textbox", { name: "Nội dung đoạn văn", exact: true })
+          .first()
+          .fill(st.aboutStoryText);
+
+        const pubAboutResp = await clickAndAwaitBff(
+          page,
+          page.getByRole("button", { name: /^Xuất bản$/ }).first(),
+          "/publish",
+          "POST",
+        );
+        assert(
+          pubAboutResp.ok(),
+          `POST publish trang about thất bại: HTTP ${pubAboutResp.status()}`,
+        );
+
+        // 3. Open /seller/site?tab=navigation -> add "Bộ sưu tập" & "Bảo quản" header items + 1 footer column.
+        await waitUserRateHeadroom(sellerTok, 80, seg);
+        seg.cap("[Người bán] Cấu hình Menu điều hướng đầu trang và chân trang");
+        await gotoPage(page, `${origin}/seller/site?tab=navigation`);
+        await page
+          .getByText("Menu đầu trang", { exact: true })
+          .waitFor({ state: "visible", timeout: 15_000 });
+
+        const initDefaultNavBtn = page.getByRole("button", {
+          name: "Khởi tạo từ mặc định",
+          exact: true,
+        });
+        if (
+          await initDefaultNavBtn
+            .isVisible({ timeout: 3_000 })
+            .catch(() => false)
+        ) {
+          await initDefaultNavBtn.click();
+        }
+
+        // Add header link -> Collection "gom-tuyen-chon" labeled "Bộ sưu tập"
+        await page
+          .getByRole("button", { name: "Thêm mục menu", exact: true })
+          .first()
+          .click();
+        await radixSelect(
+          page,
+          page
+            .getByRole("combobox", { name: "Loại liên kết", exact: true })
+            .last(),
+          /^Bộ sưu tập$/,
+        );
+        await radixSelect(
+          page,
+          page
+            .getByRole("combobox", { name: "Bộ sưu tập đích", exact: true })
+            .last(),
+          /gom-tuyen-chon/i,
+        );
+        await page
+          .getByRole("textbox", { name: "Tên hiển thị", exact: true })
+          .last()
+          .fill("Bộ sưu tập");
+
+        // Add header link -> Page "huong-dan-bao-quan" labeled "Bảo quản"
+        await page
+          .getByRole("button", { name: "Thêm mục menu", exact: true })
+          .first()
+          .click();
+        await radixSelect(
+          page,
+          page
+            .getByRole("combobox", { name: "Loại liên kết", exact: true })
+            .last(),
+          /^Trang nội dung$/,
+        );
+        await radixSelect(
+          page,
+          page
+            .getByRole("combobox", { name: "Trang nội dung đích", exact: true })
+            .last(),
+          /huong-dan-bao-quan/i,
+        );
+        await page
+          .getByRole("textbox", { name: "Tên hiển thị", exact: true })
+          .last()
+          .fill("Bảo quản");
+
+        // Add 1 footer column
+        const addFooterColBtn = page
+          .getByRole("button", { name: "Thêm cột chân trang", exact: true })
+          .first();
+        await addFooterColBtn.scrollIntoViewIfNeeded();
+        await addFooterColBtn.click();
+        await page
+          .getByRole("textbox", { name: "Tiêu đề cột", exact: true })
+          .first()
+          .fill("Thông tin xưởng");
+
+        // 4. Switch to SEO tab -> fill meta_title, meta_description, upload og_image_url -> Save draft & Publish.
+        seg.cap("[Người bán] Thiết lập SEO trang chủ và xuất bản website");
+        await page.getByRole("tab", { name: /^SEO$/i }).first().click();
+        const seoTitleInput = page.getByRole("textbox", {
+          name: "Tiêu đề SEO (Meta title)",
+          exact: true,
+        });
+        await seoTitleInput.waitFor({ state: "visible", timeout: 10_000 });
+        await seoTitleInput.fill(st.seoMetaTitle);
+        await page
+          .getByRole("textbox", {
+            name: "Mô tả SEO (Meta description)",
+            exact: true,
+          })
+          .fill(st.seoMetaDesc);
+
+        const ogInput = page.getByRole("textbox", {
+          name: "Ảnh chia sẻ (OG Image)",
+          exact: true,
+        });
+        const ogField = ogInput.locator(
+          "xpath=ancestor::*[.//input[@type='file']][1]",
+        );
+        await ogField
+          .locator('input[type="file"]')
+          .first()
+          .setInputFiles(logoImgPath);
+        st.seoOgImageUrl = await pollUntil(
+          "Ảnh chia sẻ OG Image cập nhật sang /media/shops/<shop_id>/<sha256>",
+          async () => {
+            const val = (await ogInput.inputValue()).trim();
+            return {
+              ok: mediaRe.test(val),
+              value: val,
+              detail: `og_image_url="${val}"`,
+            };
+          },
+          20_000,
+          400,
+        );
+
+        await saveAndPublishSiteStudio(page, "Xuất bản menu điều hướng và SEO");
+
+        // 5. Verify public /sites/by-host/pages lists both about and huong-dan-bao-quan.
+        const siteHostName = new URL(st.siteUrl).hostname;
+        const pubPagesRes = await gwJson(
+          "GET",
+          `/api/v1/sites/by-host/pages?host=${encodeURIComponent(siteHostName)}`,
+        );
+        const slugs = (pubPagesRes.data?.pages || []).map((p) => p.slug);
+        assert(
+          pubPagesRes.status === 200 &&
+            slugs.includes("about") &&
+            slugs.includes("huong-dan-bao-quan"),
+          `GET /api/v1/sites/by-host/pages thiếu trang đã xuất bản: HTTP ${pubPagesRes.status} slugs=${JSON.stringify(slugs)}`,
+        );
+
+        seg.cap("[Người bán] Đã xuất bản trang nội dung, menu và SEO");
+        return `pages=${slugs.join(",")} og=${st.seoOgImageUrl}`;
+      },
+    },
+    {
+      id: "s22",
+      name: "journey:s22-buyer-verify-wave2-site",
+      actor: "buyer",
+      title: "Khách kiểm tra SEO, menu mới, bộ sưu tập, trang nội dung và sitemap.xml",
+      async fn(page, seg) {
+        // 1. Homepage: check SEO meta tags + custom header nav + collection section link.
+        seg.cap("[Khách] Mở trang chủ website cửa hàng kiểm tra SEO và menu mới");
+        await gotoPage(page, `${st.siteUrl}/`);
+
+        const pageTitle = await page.title();
+        assert(
+          pageTitle.includes(st.seoMetaTitle),
+          `<title> kỳ vọng chứa "${st.seoMetaTitle}", nhận "${pageTitle}"`,
+        );
+        const metaDesc = await page
+          .locator('meta[name="description"]')
+          .first()
+          .getAttribute("content");
+        assert(
+          metaDesc === st.seoMetaDesc,
+          `<meta name="description"> kỳ vọng "${st.seoMetaDesc}", nhận "${metaDesc}"`,
+        );
+        const ogImage = await page
+          .locator('meta[property="og:image"]')
+          .first()
+          .getAttribute("content");
+        assert(
+          Boolean(ogImage && ogImage.endsWith(st.seoOgImageUrl)),
+          `meta[property="og:image"] kỳ vọng kết thúc bằng "${st.seoOgImageUrl}", nhận "${ogImage}"`,
+        );
+
+        const nav = page
+          .getByRole("navigation", { name: "Điều hướng cửa hàng", exact: true })
+          .first();
+        await nav.waitFor({ state: "visible", timeout: 12_000 });
+        await nav
+          .getByRole("link", { name: "Bộ sưu tập", exact: true })
+          .first()
+          .waitFor({ state: "visible", timeout: 10_000 });
+        await nav
+          .getByRole("link", { name: "Bảo quản", exact: true })
+          .first()
+          .waitFor({ state: "visible", timeout: 10_000 });
+
+        // Click into "Gốm tuyển chọn" collection from homepage collection section -> /collections/gom-tuyen-chon.
+        seg.cap("[Khách] Chọn khối bộ sưu tập “Gốm tuyển chọn” trên trang chủ");
+        const colHeading = page
+          .getByRole("heading", { name: "Gốm tuyển chọn", exact: true })
+          .first();
+        await colHeading.scrollIntoViewIfNeeded();
+        await colHeading.waitFor({ state: "visible", timeout: 10_000 });
+        const colSection = colHeading.locator("xpath=ancestor::section[1]");
+        await colSection
+          .getByRole("link", { name: /^(Khám phá|Xem tất cả)$/i })
+          .first()
+          .click();
+        await page.waitForURL(/\/collections\/gom-tuyen-chon/, {
+          timeout: 15_000,
+        });
+        await page
+          .getByRole("heading", {
+            level: 1,
+            name: "Gốm tuyển chọn",
+            exact: true,
+          })
+          .waitFor({ state: "visible", timeout: 12_000 });
+        await page
+          .getByText(st.productName)
+          .first()
+          .waitFor({ state: "visible", timeout: 12_000 });
+
+        // 2. Smart collection /collections/san-pham-san-hang shows st.productName.
+        seg.cap("[Khách] Xem bộ sưu tập tự động “Sản phẩm sẵn hàng”");
+        await gotoPage(page, `${st.siteUrl}/collections/san-pham-san-hang`);
+        await page
+          .getByRole("heading", {
+            level: 1,
+            name: "Sản phẩm sẵn hàng",
+            exact: true,
+          })
+          .waitFor({ state: "visible", timeout: 12_000 });
+        await page
+          .getByText(st.productName)
+          .first()
+          .waitFor({ state: "visible", timeout: 12_000 });
+
+        // 3. Custom content page /pages/huong-dan-bao-quan: check blocks, expand FAQ, 0 <script> inside article.
+        seg.cap("[Khách] Mở trang “Hướng dẫn bảo quản” và mở câu hỏi FAQ");
+        await gotoPage(page, `${st.siteUrl}/pages/huong-dan-bao-quan`);
+        await page
+          .getByRole("heading", {
+            level: 1,
+            name: "Hướng dẫn bảo quản",
+            exact: true,
+          })
+          .waitFor({ state: "visible", timeout: 12_000 });
+        await page
+          .getByRole("heading", {
+            level: 2,
+            name: "Quy trình vệ sinh gốm men lam",
+            exact: true,
+          })
+          .waitFor({ state: "visible", timeout: 10_000 });
+        await page
+          .getByText("Tránh thay đổi nhiệt độ đột ngột")
+          .waitFor({ state: "visible", timeout: 10_000 });
+
+        const faqBtn = page
+          .getByRole("button", {
+            name: "Sản phẩm có dùng được với máy rửa bát không?",
+            exact: true,
+          })
+          .first();
+        await faqBtn.scrollIntoViewIfNeeded();
+        await faqBtn.click();
+        await page
+          .getByText(
+            "Khuyến nghị rửa tay bằng nước ấm để giữ lớp men sáng bóng.",
+          )
+          .waitFor({ state: "visible", timeout: 10_000 });
+
+        const customScripts = await page.locator("article script").count();
+        assert(
+          customScripts === 0,
+          `Trang nội dung không được phép chứa thẻ <script> trong <article> (thấy ${customScripts})`,
+        );
+
+        // 4. System page /about renders customized story instead of default SiteInfoView.
+        seg.cap("[Khách] Kiểm tra trang Giới thiệu (/about) đã thay bằng nội dung tùy chỉnh");
+        await gotoPage(page, `${st.siteUrl}/about`);
+        await page
+          .getByRole("heading", {
+            level: 1,
+            name: "Về xưởng gốm Bát Tràng",
+            exact: true,
+          })
+          .waitFor({ state: "visible", timeout: 12_000 });
+        await page
+          .getByText(st.aboutStoryText)
+          .waitFor({ state: "visible", timeout: 10_000 });
+        const aboutScripts = await page.locator("article script").count();
+        assert(
+          aboutScripts === 0,
+          `Trang /about không được phép chứa thẻ <script> trong <article> (thấy ${aboutScripts})`,
+        );
+
+        // 5. Verify /sitemap.xml includes both collections and custom page.
+        seg.cap("[Khách] Kiểm tra sitemap.xml chứa bộ sưu tập và trang nội dung mới");
+        const smRes = await page.request.get(`${st.siteUrl}/sitemap.xml`);
+        assert(
+          smRes.status() === 200,
+          `GET ${st.siteUrl}/sitemap.xml trả HTTP ${smRes.status()}, mong đợi 200`,
+        );
+        const smXml = await smRes.text();
+        for (const expectedPath of [
+          "/collections/gom-tuyen-chon",
+          "/collections/san-pham-san-hang",
+          "/pages/huong-dan-bao-quan",
+        ]) {
+          assert(
+            smXml.includes(expectedPath),
+            `sitemap.xml thiếu đường dẫn ${expectedPath}`,
+          );
+        }
+
+        seg.cap("[Khách] Xác minh trọn vẹn tính năng Đợt 2 trên website cửa hàng");
+        return "seo=ok nav=ok collections=2 pages=about,huong-dan-bao-quan sitemap=ok";
       },
     },
   ];

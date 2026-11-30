@@ -2203,6 +2203,53 @@ func TestE2E_W3B3_A8_S03_S04_B15_StockHistoryPaginationAndVouchers(t *testing.T)
 // and later tests are completely unaffected.
 // =================================================================================================
 
+// w3b46WaitGlobalIPRateLimitHeadroom probes a cheap /api/v1 endpoint without consuming the
+// /orders/lookup bucket and waits until the shared per-IP sliding window has at least
+// minRemaining slots left so the exact-count G7 lookup sequence never trips RateLimitByIP (300/min).
+func w3b46WaitGlobalIPRateLimitHeadroom(t *testing.T, env *testEnv, minRemaining int) {
+	t.Helper()
+	ctx := env.ctx(t)
+	deadline := time.Now().Add(90 * time.Second)
+	for {
+		resp, err := env.client.DoJSONNoRetry(ctx, http.MethodGet, "/api/v1/shipping/provinces", "", nil, nil)
+		if err != nil {
+			t.Fatalf("probe global IP rate limit headroom: %v", err)
+		}
+		lim, limErr := strconv.Atoi(strings.TrimSpace(resp.Headers.Get("X-RateLimit-Limit")))
+		rem, remErr := strconv.Atoi(strings.TrimSpace(resp.Headers.Get("X-RateLimit-Remaining")))
+		if resp.StatusCode != http.StatusTooManyRequests && (limErr != nil || lim <= 0) {
+			return
+		}
+		needed := minRemaining
+		if lim > 1 && needed >= lim {
+			needed = lim - 1
+		}
+		if resp.StatusCode != http.StatusTooManyRequests && remErr == nil && rem >= needed {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for global IP rate-limit headroom >= %d (last status=%d limit=%q remaining=%q retry_after=%q)",
+				needed, resp.StatusCode, resp.Headers.Get("X-RateLimit-Limit"), resp.Headers.Get("X-RateLimit-Remaining"), resp.Headers.Get("Retry-After"))
+		}
+
+		wait := 5 * time.Second
+		if resp.StatusCode == http.StatusTooManyRequests {
+			if ra := parseRetryAfter(resp.Headers.Get("Retry-After")) + 500*time.Millisecond; ra > wait {
+				wait = ra
+			}
+		}
+		t.Logf("G7 waiting %s for shared /api/v1 IP bucket headroom (status=%d limit=%d remaining=%d need>=%d)",
+			wait.Round(time.Millisecond), resp.StatusCode, lim, rem, needed)
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			t.Fatalf("context cancelled while waiting for global IP rate-limit headroom: %v", ctx.Err())
+		case <-timer.C:
+		}
+	}
+}
+
 func TestE2E_W3B3_A8_Z_UC_B08_GuestOrderLookupAndRateLimits(t *testing.T) {
 	env := getEnv()
 	adminTok := env.adminLogin(t)
@@ -2237,6 +2284,10 @@ func TestE2E_W3B3_A8_Z_UC_B08_GuestOrderLookupAndRateLimits(t *testing.T) {
 		b, _ := json.Marshal(map[string]string{"order_code": code, "phone": phone})
 		return lookupRaw(b)
 	}
+
+	// Ensure the shared /api/v1 IP bucket (300/min across the whole e2e suite) has ample headroom
+	// before starting the exact-count 11-call lookup sequence so Calls #1..#11 only measure G7 limits.
+	w3b46WaitGlobalIPRateLimitHeadroom(t, env, 20)
 
 	totalIPCalls := 0
 
