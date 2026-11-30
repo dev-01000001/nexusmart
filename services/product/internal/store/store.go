@@ -566,6 +566,25 @@ type Queries interface {
 	SetProductsShopSuspendedByShop(ctx context.Context, shopID string, suspended bool) error
 	TryInsertProcessedEvent(ctx context.Context, eventID, eventType string) (bool, error)
 	InsertDeadLetterEvent(ctx context.Context, ev DeadLetterEvent) error
+
+	LockShopCollections(ctx context.Context, shopID string) error
+	CountShopCollections(ctx context.Context, shopID string) (int64, error)
+	CreateCollection(ctx context.Context, c Collection) (Collection, error)
+	GetCollectionByID(ctx context.Context, id string, forUpdate bool) (Collection, error)
+	GetCollectionBySlug(ctx context.Context, shopID, slug string) (Collection, error)
+	UpdateCollection(ctx context.Context, c Collection) (Collection, error)
+	DeleteCollection(ctx context.Context, id, shopID string) (bool, error)
+	// ReplaceCollectionProducts deletes the manual product list and re-inserts productIDs in order (call inside a tx).
+	ReplaceCollectionProducts(ctx context.Context, collectionID string, productIDs []string) error
+	ListCollectionManualProductIDs(ctx context.Context, collectionID string) ([]string, error)
+	// CountOwnedProducts counts non-deleted products of shopID among productIDs.
+	CountOwnedProducts(ctx context.Context, shopID string, productIDs []string) (int64, error)
+	ListCollections(ctx context.Context, filter ListCollectionsFilter) ([]Collection, int64, error)
+	// CountCollectionProducts returns publicly visible product counts keyed by collection id (missing = 0).
+	CountCollectionProducts(ctx context.Context, collectionIDs []string) (map[string]int32, error)
+	// ListCollectionProducts returns publicly visible products of a collection.
+	// sortBy: manual | newest | price_asc | price_desc | rating_desc.
+	ListCollectionProducts(ctx context.Context, collectionID, sortBy string, limit, offset int32) ([]Product, int64, error)
 }
 
 // Store is the top-level persistence interface supporting transactions, outbox relay, and health pings.

@@ -3,24 +3,10 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 
 	"github.com/nexusmart/core/services/product/internal/db"
 )
-
-var _ CollectionStore = (*PgStore)(nil)
-
-// WithCollectionTx runs fn inside one PostgreSQL transaction with collection-capable queries.
-func (s *PgStore) WithCollectionTx(ctx context.Context, fn func(q CollectionQueries) error) error {
-	return s.WithTx(ctx, func(q Queries) error {
-		cq, ok := q.(CollectionQueries)
-		if !ok {
-			return errors.New("collection queries unavailable in transaction")
-		}
-		return fn(cq)
-	})
-}
 
 func (p *pgQueries) LockShopCollections(ctx context.Context, shopID string) error {
 	return mapPgError(p.q.LockShopCollections(ctx, shopID))

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -2649,18 +2650,50 @@ func validateProductText(name, description string, images []string) error {
 	return nil
 }
 
-var productMediaFilenamePattern = regexp.MustCompile(`^[0-9a-f]{64}\.(jpg|png|webp)$`)
+var (
+	productMediaFilenamePattern = regexp.MustCompile(`^[0-9a-f]{64}\.(jpg|png|webp)$`)
+	staticImageFilenamePattern  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*\.(jpg|jpeg|png|webp)$`)
 
-var allowedStaticProductImagePrefixes = []string{"/products/", "/models/"}
+	allowedStaticProductImagePrefixes    = []string{"/products/", "/models/"}
+	allowedStaticCollectionImagePrefixes = []string{"/banners/", "/products/", "/models/"}
+)
 
 // validateProductImageURL restricts product/SKU image URLs strictly to the owning shop's uploaded media
 // (/media/shops/<shop_id>/<sha256>.<jpg|png|webp>) or single-segment bundled static paths
 // (/products/<file>.<ext>, /models/<file>.<ext>).
 func validateProductImageURL(shopID, field, raw string, allowEmpty bool) error {
-	return validateProductImageURLWithExisting(shopID, field, raw, allowEmpty, nil)
+	return validateProductImageURLWithOptions(shopID, field, raw, allowEmpty, nil, allowedStaticProductImagePrefixes)
 }
 
 func validateProductImageURLWithExisting(shopID, field, raw string, allowEmpty bool, existing map[string]bool) error {
+	return validateProductImageURLWithOptions(shopID, field, raw, allowEmpty, existing, allowedStaticProductImagePrefixes)
+}
+
+// validateSafeImageURLSchemeAndChars enforces percent-encoding, traversal, dangerous path character,
+// and safe scheme ("/" single-slash relative path or "https://") checks before the legacy
+// existing-URL allowlist runs (SEC-02, SEC-10).
+func validateSafeImageURLSchemeAndChars(field, raw string) error {
+	if strings.Contains(raw, "%") || strings.Contains(raw, "..") || strings.Contains(raw, "\\") || strings.Contains(raw, "#") {
+		return status.Errorf(codes.InvalidArgument, "%s contains invalid path characters", field)
+	}
+	if strings.HasPrefix(raw, "/") {
+		if strings.HasPrefix(raw, "//") || strings.Contains(raw, "//") || strings.Contains(raw, "?") {
+			return status.Errorf(codes.InvalidArgument, "%s contains invalid path characters", field)
+		}
+		return nil
+	}
+	if strings.HasPrefix(raw, "https://") {
+		afterScheme := strings.TrimPrefix(raw, "https://")
+		parsed, err := url.Parse(raw)
+		if err != nil || parsed.Scheme != "https" || strings.TrimSpace(parsed.Hostname()) == "" || parsed.User != nil || strings.Contains(afterScheme, "//") {
+			return status.Errorf(codes.InvalidArgument, "%s is not a valid image URL", field)
+		}
+		return nil
+	}
+	return status.Errorf(codes.InvalidArgument, "%s has an unsupported URL scheme", field)
+}
+
+func validateProductImageURLWithOptions(shopID, field, raw string, allowEmpty bool, existing map[string]bool, staticPrefixes []string) error {
 	if err := checkText(field, raw, maxProductImageURLRunes); err != nil {
 		return err
 	}
@@ -2673,11 +2706,11 @@ func validateProductImageURLWithExisting(shopID, field, raw string, allowEmpty b
 	if hasControlOrWhitespace(raw) {
 		return status.Errorf(codes.InvalidArgument, "%s must not contain whitespace or control characters", field)
 	}
+	if err := validateSafeImageURLSchemeAndChars(field, raw); err != nil {
+		return err
+	}
 	if existing[raw] {
 		return nil
-	}
-	if strings.Contains(raw, "..") || strings.Contains(raw, "\\") || strings.Contains(raw, "//") || strings.ContainsAny(raw, "?#") {
-		return status.Errorf(codes.InvalidArgument, "%s contains invalid path characters", field)
 	}
 
 	const mediaPrefix = "/media/shops/"
@@ -2697,18 +2730,13 @@ func validateProductImageURLWithExisting(shopID, field, raw string, allowEmpty b
 		return nil
 	}
 
-	for _, prefix := range allowedStaticProductImagePrefixes {
+	for _, prefix := range staticPrefixes {
 		if !strings.HasPrefix(raw, prefix) {
 			continue
 		}
 		rest := strings.TrimPrefix(raw, prefix)
-		if rest == "" || strings.Contains(rest, "/") || strings.HasPrefix(rest, ".") {
+		if !staticImageFilenamePattern.MatchString(rest) {
 			return status.Errorf(codes.InvalidArgument, "%s is not a valid %s image path", field, prefix)
-		}
-		lower := strings.ToLower(rest)
-		if !strings.HasSuffix(lower, ".jpg") && !strings.HasSuffix(lower, ".jpeg") &&
-			!strings.HasSuffix(lower, ".png") && !strings.HasSuffix(lower, ".webp") {
-			return status.Errorf(codes.InvalidArgument, "%s must end with .jpg, .jpeg, .png, or .webp", field)
 		}
 		return nil
 	}
@@ -2724,6 +2752,9 @@ func collectExistingProductImageURLs(prod store.Product, skus []store.SKU) map[s
 		}
 	}
 	for _, sk := range skus {
+		if sk.Status == store.SKUStatusInactive {
+			continue
+		}
 		if u := strings.TrimSpace(sk.ImageURL); u != "" {
 			urls[u] = true
 		}

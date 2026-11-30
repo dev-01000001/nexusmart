@@ -41,16 +41,6 @@ var shopCustomerSorts = map[string]bool{
 
 const shopCustomerNotFoundMsg = "không tìm thấy khách hàng này tại cửa hàng"
 
-// customerStore exposes the CRM reads/writes only PostgresStore implements.
-// ponytail: bridge P2, gộp vào store.Store ở P3.
-func (s *OrderService) customerStore() (store.CustomerStore, error) {
-	cs, ok := s.store.(store.CustomerStore)
-	if !ok {
-		return nil, status.Error(codes.Unimplemented, "shop customers require the PostgreSQL store")
-	}
-	return cs, nil
-}
-
 // resolveShopCustomerShopID scopes reads: sellers always get their verified JWT shop_id (client value ignored),
 // staff with orders.read must pass shop_id explicitly, everyone else is denied.
 func resolveShopCustomerShopID(caller callerIdentity, reqShopID string) (string, error) {
@@ -256,11 +246,7 @@ func (s *OrderService) ListShopCustomers(ctx context.Context, req *orderv1.ListS
 	if err != nil {
 		return nil, err
 	}
-	cs, err := s.customerStore()
-	if err != nil {
-		return nil, err
-	}
-	rows, total, tags, err := cs.ListShopCustomers(ctx, params)
+	rows, total, tags, err := s.store.ListShopCustomers(ctx, params)
 	if err != nil {
 		return nil, mapShopCustomerError(err)
 	}
@@ -287,15 +273,11 @@ func (s *OrderService) GetShopCustomer(ctx context.Context, req *orderv1.GetShop
 		return nil, status.Error(codes.InvalidArgument, "buyer_id is required")
 	}
 	_, limit, offset := shopCustomerPage(req.GetOrdersPage(), req.GetOrdersPageSize(), shopCustomerOrdersDefaultPageSize, shopCustomerOrdersMaxPageSize)
-	cs, err := s.customerStore()
-	if err != nil {
-		return nil, err
-	}
-	row, err := cs.GetShopCustomer(ctx, shopID, buyerID)
+	row, err := s.store.GetShopCustomer(ctx, shopID, buyerID)
 	if err != nil {
 		return nil, mapShopCustomerError(err)
 	}
-	orders, err := cs.ListShopCustomerOrders(ctx, db.ListShopCustomerOrdersParams{
+	orders, err := s.store.ListShopCustomerOrders(ctx, db.ListShopCustomerOrdersParams{
 		ShopID: shopID, BuyerID: buyerID, PageLimit: limit, PageOffset: offset,
 	})
 	if err != nil {
@@ -349,14 +331,10 @@ func (s *OrderService) UpdateShopCustomerCRM(ctx context.Context, req *orderv1.U
 			return nil, err
 		}
 	}
-	cs, err := s.customerStore()
-	if err != nil {
-		return nil, err
-	}
-	if err := cs.UpsertShopCustomerNotes(ctx, params); err != nil {
+	if err := s.store.UpsertShopCustomerNotes(ctx, params); err != nil {
 		return nil, mapShopCustomerError(err)
 	}
-	row, err := cs.GetShopCustomer(ctx, shopID, buyerID)
+	row, err := s.store.GetShopCustomer(ctx, shopID, buyerID)
 	if err != nil {
 		return nil, mapShopCustomerError(err)
 	}

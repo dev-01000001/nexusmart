@@ -31,18 +31,6 @@ const (
 	maxCollectionIDLen          = 64
 )
 
-// collectionStore returns the collection-capable store.
-//
-// ponytail: bridge P2, gộp vào store.Store ở P3 (store.Store/Queries are frozen during P2;
-// PgStore implements store.CollectionStore, MemoryStore does not ⇒ Unimplemented).
-func (s *Server) collectionStore() (store.CollectionStore, error) {
-	cs, ok := s.store.(store.CollectionStore)
-	if !ok {
-		return nil, status.Error(codes.Unimplemented, "collections are not supported by this store")
-	}
-	return cs, nil
-}
-
 // --- Write RPCs (seller owning shop only) ---
 
 func (s *Server) CreateCollection(ctx context.Context, req *productv1.CreateCollectionRequest) (*productv1.CreateCollectionResponse, error) {
@@ -102,13 +90,9 @@ func (s *Server) CreateCollection(ctx context.Context, req *productv1.CreateColl
 	if err := s.checkCollectionModeration(ctx, title, desc, explicitSlug, rawSlug); err != nil {
 		return nil, err
 	}
-	cs, err := s.collectionStore()
-	if err != nil {
-		return nil, err
-	}
 
 	var created store.Collection
-	err = cs.WithCollectionTx(ctx, func(q store.CollectionQueries) error {
+	err = s.store.WithTx(ctx, func(q store.Queries) error {
 		if err := s.lockCollectionShopActive(ctx, q, shopID); err != nil {
 			return err
 		}
@@ -162,7 +146,7 @@ func (s *Server) CreateCollection(ctx context.Context, req *productv1.CreateColl
 	if err != nil {
 		return nil, collectionWriteError(err, "create collection")
 	}
-	pc, err := s.sellerCollectionProto(ctx, cs, created)
+	pc, err := s.sellerCollectionProto(ctx, created)
 	if err != nil {
 		return nil, err
 	}
@@ -217,13 +201,9 @@ func (s *Server) UpdateCollection(ctx context.Context, req *productv1.UpdateColl
 	if err := s.checkCollectionModeration(ctx, title, desc, newSlug, rawSlug); err != nil {
 		return nil, err
 	}
-	cs, err := s.collectionStore()
-	if err != nil {
-		return nil, err
-	}
 
 	var updated store.Collection
-	err = cs.WithCollectionTx(ctx, func(q store.CollectionQueries) error {
+	err = s.store.WithTx(ctx, func(q store.Queries) error {
 		if err := s.lockCollectionShopActive(ctx, q, shopID); err != nil {
 			return err
 		}
@@ -260,7 +240,7 @@ func (s *Server) UpdateCollection(ctx context.Context, req *productv1.UpdateColl
 	if err != nil {
 		return nil, collectionWriteError(err, "update collection")
 	}
-	pc, err := s.sellerCollectionProto(ctx, cs, updated)
+	pc, err := s.sellerCollectionProto(ctx, updated)
 	if err != nil {
 		return nil, err
 	}
@@ -279,11 +259,7 @@ func (s *Server) DeleteCollection(ctx context.Context, req *productv1.DeleteColl
 	if err := s.ensureCollectionShopActive(ctx, s.store, shopID); err != nil {
 		return nil, err
 	}
-	cs, err := s.collectionStore()
-	if err != nil {
-		return nil, err
-	}
-	err = cs.WithCollectionTx(ctx, func(q store.CollectionQueries) error {
+	err = s.store.WithTx(ctx, func(q store.Queries) error {
 		if err := s.lockCollectionShopActive(ctx, q, shopID); err != nil {
 			return err
 		}
@@ -321,12 +297,8 @@ func (s *Server) SetCollectionProducts(ctx context.Context, req *productv1.SetCo
 	if err := s.ensureCollectionShopActive(ctx, s.store, shopID); err != nil {
 		return nil, err
 	}
-	cs, err := s.collectionStore()
-	if err != nil {
-		return nil, err
-	}
 	var updated store.Collection
-	err = cs.WithCollectionTx(ctx, func(q store.CollectionQueries) error {
+	err = s.store.WithTx(ctx, func(q store.Queries) error {
 		if err := s.lockCollectionShopActive(ctx, q, shopID); err != nil {
 			return err
 		}
@@ -349,7 +321,7 @@ func (s *Server) SetCollectionProducts(ctx context.Context, req *productv1.SetCo
 	if err != nil {
 		return nil, collectionWriteError(err, "set collection products")
 	}
-	pc, err := s.sellerCollectionProto(ctx, cs, updated)
+	pc, err := s.sellerCollectionProto(ctx, updated)
 	if err != nil {
 		return nil, err
 	}
@@ -377,16 +349,12 @@ func (s *Server) GetCollection(ctx context.Context, req *productv1.GetCollection
 	if err != nil {
 		return nil, err
 	}
-	cs, err := s.collectionStore()
-	if err != nil {
-		return nil, err
-	}
 
 	var c store.Collection
 	if id != "" {
-		c, err = cs.GetCollectionByID(ctx, id, false)
+		c, err = s.store.GetCollectionByID(ctx, id, false)
 	} else {
-		c, err = cs.GetCollectionBySlug(ctx, shopID, slug)
+		c, err = s.store.GetCollectionBySlug(ctx, shopID, slug)
 	}
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -398,13 +366,13 @@ func (s *Server) GetCollection(ctx context.Context, req *productv1.GetCollection
 		return nil, status.Error(codes.NotFound, "collection not found")
 	}
 
-	counts, err := cs.CountCollectionProducts(ctx, []string{c.ID})
+	counts, err := s.store.CountCollectionProducts(ctx, []string{c.ID})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "count collection products: %v", err)
 	}
 	var manualIDs []string
 	if c.Kind == store.CollectionKindManual && isCollectionOwner(ctx, c.ShopID) {
-		if manualIDs, err = cs.ListCollectionManualProductIDs(ctx, c.ID); err != nil {
+		if manualIDs, err = s.store.ListCollectionManualProductIDs(ctx, c.ID); err != nil {
 			return nil, status.Errorf(codes.Internal, "list collection products: %v", err)
 		}
 	}
@@ -417,7 +385,7 @@ func (s *Server) GetCollection(ctx context.Context, req *productv1.GetCollection
 	}
 
 	ctx = store.WithAsOf(ctx, s.now())
-	prods, total, err := cs.ListCollectionProducts(ctx, c.ID, collectionSortBy(c, req.GetSortBy()), limit, offset)
+	prods, total, err := s.store.ListCollectionProducts(ctx, c.ID, collectionSortBy(c, req.GetSortBy()), limit, offset)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "list collection products: %v", err)
 	}
@@ -467,11 +435,7 @@ func (s *Server) ListCollections(ctx context.Context, req *productv1.ListCollect
 	if err != nil {
 		return nil, err
 	}
-	cs, err := s.collectionStore()
-	if err != nil {
-		return nil, err
-	}
-	list, total, err := cs.ListCollections(ctx, store.ListCollectionsFilter{
+	list, total, err := s.store.ListCollections(ctx, store.ListCollectionsFilter{
 		ShopID:        shopID,
 		Keyword:       keyword,
 		IncludeHidden: req.GetIncludeHidden() && canViewHiddenCollections(ctx, shopID),
@@ -485,7 +449,7 @@ func (s *Server) ListCollections(ctx context.Context, req *productv1.ListCollect
 	for i, c := range list {
 		ids[i] = c.ID
 	}
-	counts, err := cs.CountCollectionProducts(ctx, ids)
+	counts, err := s.store.CountCollectionProducts(ctx, ids)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "count collection products: %v", err)
 	}
@@ -571,7 +535,7 @@ func (s *Server) checkCollectionModeration(ctx context.Context, fields ...string
 }
 
 // loadOwnedCollection returns NotFound for collections of other shops (no existence leak).
-func loadOwnedCollection(ctx context.Context, q store.CollectionQueries, id, shopID string, forUpdate bool) (store.Collection, error) {
+func loadOwnedCollection(ctx context.Context, q store.Queries, id, shopID string, forUpdate bool) (store.Collection, error) {
 	c, err := q.GetCollectionByID(ctx, id, forUpdate)
 	if err != nil {
 		return store.Collection{}, err
@@ -582,7 +546,7 @@ func loadOwnedCollection(ctx context.Context, q store.CollectionQueries, id, sho
 	return c, nil
 }
 
-func ensureProductsOwned(ctx context.Context, q store.CollectionQueries, shopID string, productIDs []string) error {
+func ensureProductsOwned(ctx context.Context, q store.Queries, shopID string, productIDs []string) error {
 	if len(productIDs) == 0 {
 		return nil
 	}
@@ -612,14 +576,14 @@ func collectionWriteError(err error, op string) error {
 	}
 }
 
-func (s *Server) sellerCollectionProto(ctx context.Context, cs store.CollectionStore, c store.Collection) (*productv1.Collection, error) {
-	counts, err := cs.CountCollectionProducts(ctx, []string{c.ID})
+func (s *Server) sellerCollectionProto(ctx context.Context, c store.Collection) (*productv1.Collection, error) {
+	counts, err := s.store.CountCollectionProducts(ctx, []string{c.ID})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "count collection products: %v", err)
 	}
 	var manualIDs []string
 	if c.Kind == store.CollectionKindManual {
-		if manualIDs, err = cs.ListCollectionManualProductIDs(ctx, c.ID); err != nil {
+		if manualIDs, err = s.store.ListCollectionManualProductIDs(ctx, c.ID); err != nil {
 			return nil, status.Errorf(codes.Internal, "list collection products: %v", err)
 		}
 	}
@@ -717,8 +681,6 @@ func collectionSlugWithSuffix(base, suffix string) string {
 	return prefix + "-" + suffix
 }
 
-var allowedStaticCollectionCoverPrefixes = []string{"/banners/"}
-
 // validateCollectionCoverURL allows empty, the owning shop's media (/media/shops/<own>/<sha256>.<ext>),
 // and single-segment static /banners/, /products/, /models/ images (contract §3.2, §9.1). No external URLs.
 func validateCollectionCoverURL(shopID, raw string) (string, error) {
@@ -726,21 +688,7 @@ func validateCollectionCoverURL(shopID, raw string) (string, error) {
 	if len(u) > maxCollectionCoverURLLen {
 		return "", status.Errorf(codes.InvalidArgument, "cover_image_url exceeds %d characters", maxCollectionCoverURLLen)
 	}
-	for _, prefix := range allowedStaticCollectionCoverPrefixes {
-		if !strings.HasPrefix(u, prefix) {
-			continue
-		}
-		rest := strings.TrimPrefix(u, prefix)
-		lower := strings.ToLower(rest)
-		if hasControlOrWhitespace(u) || strings.ContainsAny(rest, "/\\?#") || strings.Contains(rest, "..") ||
-			rest == "" || strings.HasPrefix(rest, ".") ||
-			(!strings.HasSuffix(lower, ".jpg") && !strings.HasSuffix(lower, ".jpeg") &&
-				!strings.HasSuffix(lower, ".png") && !strings.HasSuffix(lower, ".webp")) {
-			return "", status.Errorf(codes.InvalidArgument, "cover_image_url is not a valid %s image path", prefix)
-		}
-		return u, nil
-	}
-	if err := validateProductImageURL(shopID, "cover_image_url", u, true); err != nil {
+	if err := validateProductImageURLWithOptions(shopID, "cover_image_url", u, true, nil, allowedStaticCollectionImagePrefixes); err != nil {
 		return "", err
 	}
 	return u, nil

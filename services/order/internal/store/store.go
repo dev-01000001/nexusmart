@@ -1285,6 +1285,8 @@ type Store interface {
 	ResolveOrderManualReview(ctx context.Context, orderID, actorID, actorRole, note string, now time.Time) (*OrderAggregate, error)
 	QueryOrderReport(ctx context.Context, params OrderReportParams) (*OrderReportData, error)
 
+	CustomerStore
+
 	Ping(ctx context.Context) error
 }
 

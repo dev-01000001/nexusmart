@@ -37,6 +37,8 @@ type MemoryStore struct {
 	deadLetterEvents     []DeadLetterEvent
 	importJobs           map[string]ProductImportJob
 	importRows           map[string]ProductImportRow
+	collections          map[string]Collection
+	collectionProducts   map[string][]string
 	shopLocksMu          sync.Mutex
 	shopLocks            map[string]*sync.Mutex
 	jobLocksMu           sync.Mutex
@@ -68,6 +70,8 @@ func NewMemoryStore() *MemoryStore {
 		processedEvents:      make(map[string]string),
 		importJobs:           make(map[string]ProductImportJob),
 		importRows:           make(map[string]ProductImportRow),
+		collections:          make(map[string]Collection),
+		collectionProducts:   make(map[string][]string),
 		shopLocks:            make(map[string]*sync.Mutex),
 		jobLocks:             make(map[string]*sync.Mutex),
 		outboxLease:          jetstream.DefaultOutboxLease,
@@ -497,6 +501,9 @@ func (m *MemoryStore) WithTx(ctx context.Context, fn func(q Queries) error) erro
 		stagedImportJobs:       make(map[string]ProductImportJob),
 		stagedImportRows:       make(map[string]ProductImportRow),
 		deletedImportRowsByJob: make(map[string]bool),
+		stagedCollections:      make(map[string]Collection),
+		deletedCollections:     make(map[string]bool),
+		stagedColProducts:      make(map[string][]string),
 		lockedShopSet:          make(map[string]bool),
 		lockedJobSet:           make(map[string]bool),
 	}
@@ -1726,6 +1733,9 @@ type memTx struct {
 	stagedImportJobs       map[string]ProductImportJob
 	stagedImportRows       map[string]ProductImportRow
 	deletedImportRowsByJob map[string]bool
+	stagedCollections      map[string]Collection
+	deletedCollections     map[string]bool
+	stagedColProducts      map[string][]string
 	lockedShopSet          map[string]bool
 	lockedShops            []string
 	lockedJobSet           map[string]bool
@@ -2043,6 +2053,25 @@ func (t *memTx) commit() error {
 		}
 	}
 
+	if len(t.stagedCollections) > 0 {
+		effCols := make(map[string]Collection, len(t.store.collections)+len(t.stagedCollections))
+		for id, c := range t.store.collections {
+			if !t.deletedCollections[id] {
+				effCols[id] = c
+			}
+		}
+		for id, c := range t.stagedCollections {
+			effCols[id] = c
+		}
+		for id, c := range t.stagedCollections {
+			for otherID, other := range effCols {
+				if otherID != id && other.ShopID == c.ShopID && other.Slug == c.Slug {
+					return ErrAlreadyExists
+				}
+			}
+		}
+	}
+
 	// 5. Apply all mutations atomically
 	for id := range t.deletedCats {
 		delete(t.store.categories, id)
@@ -2174,6 +2203,18 @@ func (t *memTx) commit() error {
 	}
 	for id, j := range t.stagedImportJobs {
 		t.store.importJobs[id] = cloneImportJob(j)
+	}
+	for id := range t.deletedCollections {
+		delete(t.store.collections, id)
+		delete(t.store.collectionProducts, id)
+	}
+	for id, c := range t.stagedCollections {
+		t.store.collections[id] = cloneCollection(c)
+	}
+	for id, prodIDs := range t.stagedColProducts {
+		if _, exists := t.store.collections[id]; exists {
+			t.store.collectionProducts[id] = append([]string(nil), prodIDs...)
+		}
 	}
 	for _, ev := range t.stagedOutbox {
 		ev.PayloadJSON = append([]byte(nil), ev.PayloadJSON...)

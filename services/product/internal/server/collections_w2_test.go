@@ -118,6 +118,15 @@ func TestW2Collections_CoverURL(t *testing.T) {
 		"/banners/../x.jpg",
 		"/banners/x.svg",
 		"/banners/",
+		"/banners/%2e%2e%2fmedia.jpg",
+		"/banners/a%2fb.jpg",
+		"/banners/a%5cb.jpg",
+		"/banners/he 2026.webp",
+		"/banners/he@2026.webp",
+		"/banners/-bad.jpg",
+		"/banners/a..b.jpg",
+		"/products/%2e%2e%2fx.jpg",
+		"/models/x%5cy.png",
 		"/media/shops/shop-w2/not-a-hash.jpg",
 		"/banners/" + strings.Repeat("a", 500) + ".jpg",
 	}
@@ -228,14 +237,21 @@ func TestW2Collections_CreateValidation(t *testing.T) {
 		}
 	}
 
-	// Valid input reaches the P2 bridge: MemoryStore does not implement store.CollectionStore.
-	_, err := srv.CreateCollection(seller, &productv1.CreateCollectionRequest{Title: "Hàng mới", Type: manual, CoverImageUrl: w2OwnMedia})
-	w2Code(t, err, codes.Unimplemented, "")
-	if _, err := srv.GetCollection(context.Background(), &productv1.GetCollectionRequest{Id: "c1"}); status.Code(err) != codes.Unimplemented {
-		t.Fatalf("GetCollection on memory store: want Unimplemented, got %v", err)
+	// Valid input succeeds directly against MemoryStore (CollectionQueries merged into store.Queries).
+	created, err := srv.CreateCollection(seller, &productv1.CreateCollectionRequest{Title: "Hàng mới", Type: manual, CoverImageUrl: w2OwnMedia, IsVisible: true})
+	if err != nil || created.GetCollection().GetSlug() != "hang-moi" || created.GetCollection().GetCoverImageUrl() != w2OwnMedia {
+		t.Fatalf("CreateCollection on memory store: got %+v err=%v", created.GetCollection(), err)
 	}
-	if _, err := srv.ListCollections(context.Background(), &productv1.ListCollectionsRequest{ShopId: "shop-w2"}); status.Code(err) != codes.Unimplemented {
-		t.Fatalf("ListCollections on memory store: want Unimplemented, got %v", err)
+	if _, err := srv.GetCollection(context.Background(), &productv1.GetCollectionRequest{Id: "c1"}); status.Code(err) != codes.NotFound {
+		t.Fatalf("GetCollection missing id on memory store: want NotFound, got %v", err)
+	}
+	got, err := srv.GetCollection(context.Background(), &productv1.GetCollectionRequest{ShopId: "shop-w2", Slug: "hang-moi"})
+	if err != nil || got.GetCollection().GetId() != created.GetCollection().GetId() {
+		t.Fatalf("GetCollection by slug on memory store: got %+v err=%v", got.GetCollection(), err)
+	}
+	list, err := srv.ListCollections(context.Background(), &productv1.ListCollectionsRequest{ShopId: "shop-w2"})
+	if err != nil || list.GetTotal() != 1 || len(list.GetCollections()) != 1 {
+		t.Fatalf("ListCollections on memory store: got %+v err=%v", list, err)
 	}
 }
 

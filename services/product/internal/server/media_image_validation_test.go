@@ -313,17 +313,34 @@ func TestProductImageURLModelsAndLegacyUpdate(t *testing.T) {
 		t.Fatalf("seed legacy product: %v", err)
 	}
 
-	// 4. UpdateProduct keeping existing legacy product & SKU URLs (and adding valid own media / /models/) -> OK.
+	// 4. UpdateProduct keeping existing legacy product & active SKU URLs (and adding valid own media / /models/) -> OK.
+	// SEC-10: legacy URLs on INACTIVE SKUs are NOT reusable once deactivated.
+	if _, err := srv.UpdateProduct(sellerACtx, &productv1.UpdateProductRequest{
+		Id:     legacyProdID,
+		Images: []string{legacyInactiveSKUImg},
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("UpdateProduct promoting inactive SKU legacy URL to product images: want InvalidArgument, got %v", err)
+	}
+	if _, err := srv.UpdateProduct(sellerACtx, &productv1.UpdateProductRequest{
+		Id: legacyProdID,
+		Skus: []*productv1.SKUInput{
+			{Id: legacySKUID, SkuCode: "LEG-1", Name: "Mac dinh", PriceVnd: 220000, Stock: 15, ImageUrl: legacySKUImg},
+			{SkuCode: "LEG-INACT", Name: "Kich hoat lai", PriceVnd: 230000, Stock: 3, ImageUrl: legacyInactiveSKUImg},
+		},
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("UpdateProduct keeping inactive SKU legacy URL: want InvalidArgument, got %v", err)
+	}
+
 	updResp, err := srv.UpdateProduct(sellerACtx, &productv1.UpdateProductRequest{
 		Id:     legacyProdID,
 		Images: []string{legacyProdImg, "/models/model-ao-thun-oversize.jpg", shopAMedia},
 		Skus: []*productv1.SKUInput{
 			{Id: legacySKUID, SkuCode: "LEG-1", Name: "Mac dinh", PriceVnd: 220000, Stock: 15, ImageUrl: legacySKUImg},
-			{SkuCode: "LEG-INACT", Name: "Kich hoat lai", PriceVnd: 230000, Stock: 3, ImageUrl: legacyInactiveSKUImg},
+			{SkuCode: "LEG-INACT", Name: "Kich hoat lai", PriceVnd: 230000, Stock: 3, ImageUrl: shopAMedia},
 		},
 	})
 	if err != nil {
-		t.Fatalf("UpdateProduct keeping legacy product & SKU images failed: %v", err)
+		t.Fatalf("UpdateProduct keeping legacy product & active SKU images failed: %v", err)
 	}
 	if len(updResp.GetProduct().GetImages()) != 3 || updResp.GetProduct().GetImages()[0] != legacyProdImg {
 		t.Fatalf("unexpected updated images: %v", updResp.GetProduct().GetImages())
@@ -435,5 +452,232 @@ func TestProductImageURLModelsAndLegacyUpdate(t *testing.T) {
 		Images: []string{legacyProdImg},
 	}); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("UpdateProduct re-adding removed legacy URL: want InvalidArgument, got %v", err)
+	}
+}
+
+func TestProductImageURL_SEC02_StaticFilenameAndPercentEncoding(t *testing.T) {
+	st := store.NewMemoryStore()
+	srv := New(st, nil)
+
+	const (
+		shopA = "11111111-2222-4333-8444-555555555555"
+		shopB = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+	)
+	hash := strings.Repeat("a", 64)
+	adminCtx := ctxWithRole("admin-sec02", auth.RoleAdmin, "")
+	sellerACtx := ctxWithRole("seller-sec02", auth.RoleSeller, shopA)
+
+	catResp, err := srv.CreateCategory(adminCtx, &productv1.CreateCategoryRequest{
+		Name:              "SEC02 Cat",
+		Slug:              "sec02-cat",
+		CommissionRateBps: 500,
+	})
+	if err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	catID := catResp.GetCategory().GetId()
+
+	validURLs := []string{
+		"/products/ao-thun_01.v2.jpg",
+		"/products/ItemA9.jpeg",
+		"/products/pic.png",
+		"/models/Model_1-a.webp",
+	}
+	for _, okURL := range validURLs {
+		if err := validateProductImageURL(shopA, "images[0]", okURL, false); err != nil {
+			t.Fatalf("validateProductImageURL(%q): unexpected %v", okURL, err)
+		}
+	}
+
+	badURLs := []string{
+		// Percent-encoding traversal / separators / query / fragment
+		fmt.Sprintf("/products/%%2e%%2e%%2fmedia%%2fshops%%2f%s%%2f%s.jpg", shopB, hash),
+		"/products/%2e%2e/secret.jpg",
+		"/products/foo%2fbar.jpg",
+		"/products/foo%5cbar.jpg",
+		"/products/foo%3fbar.jpg",
+		"/products/foo%23bar.jpg",
+		"/products/photo%20name.jpg",
+		"/models/%2e%2e%2fsecret.webp",
+		"/models/a%2fb.png",
+		"/models/a%5cb.jpeg",
+		fmt.Sprintf("/media/shops/%s/%%2e%%2e.jpg", shopA),
+		// Whitespace, special characters, bad leading chars, double dot, uppercase extension
+		"/products/ao thun.jpg",
+		"/products/ao\tthun.jpg",
+		"/products/ao$thun.jpg",
+		"/products/ao;thun.jpg",
+		"/products/ao'thun.jpg",
+		"/products/ao<script>.jpg",
+		"/products/ao@1x.png",
+		"/products/ảnh-đẹp.jpg",
+		"/products/-leading-dash.jpg",
+		"/products/_leading-underscore.jpg",
+		"/products/a..b.jpg",
+		"/products/photo.JPG",
+		"/models/model name.webp",
+		"/models/model!1.png",
+		"/models/-bad.jpg",
+		"/models/a..b.png",
+	}
+	for _, bad := range badURLs {
+		if err := validateProductImageURL(shopA, "images[0]", bad, false); status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("validateProductImageURL(%q): want InvalidArgument, got %v", bad, err)
+		}
+		if _, err := srv.CreateProduct(sellerACtx, &productv1.CreateProductRequest{
+			CategoryId: catID,
+			Name:       "SEC02 Bad Image",
+			Images:     []string{bad},
+			Skus:       []*productv1.SKUInput{{SkuCode: "SEC02-1", PriceVnd: 100000, Stock: 1}},
+		}); status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("CreateProduct images=[%q]: want InvalidArgument, got %v", bad, err)
+		}
+		if _, err := srv.CreateProduct(sellerACtx, &productv1.CreateProductRequest{
+			CategoryId: catID,
+			Name:       "SEC02 Bad SKU Image",
+			Skus:       []*productv1.SKUInput{{SkuCode: "SEC02-2", PriceVnd: 100000, Stock: 1, ImageUrl: bad}},
+		}); status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("CreateProduct sku.image_url=%q: want InvalidArgument, got %v", bad, err)
+		}
+	}
+}
+
+func TestProductImageURL_SEC10_LegacyDangerousURLsAndActiveSKUsOnly(t *testing.T) {
+	st := store.NewMemoryStore()
+	srv := New(st, nil)
+
+	const shopA = "11111111-2222-4333-8444-555555555555"
+	adminCtx := ctxWithRole("admin-sec10", auth.RoleAdmin, "")
+	sellerACtx := ctxWithRole("seller-sec10", auth.RoleSeller, shopA)
+
+	catResp, err := srv.CreateCategory(adminCtx, &productv1.CreateCategoryRequest{
+		Name:              "SEC10 Cat",
+		Slug:              "sec10-cat",
+		CommissionRateBps: 500,
+	})
+	if err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	catID := catResp.GetCategory().GetId()
+
+	validLegacyProd := "https://legacy.nexusmart.local/catalog/valid-prod.jpg?w=800"
+	validLegacyActiveSKU := "https://legacy.nexusmart.local/catalog/valid-active-sku.jpg"
+	validLegacyOOSSKU := "https://legacy.nexusmart.local/catalog/valid-oos-sku.jpg"
+	inactiveLegacySKU := "https://legacy.nexusmart.local/catalog/inactive-sku.jpg"
+
+	dangerousExisting := []string{
+		"javascript:alert(1)",
+		"JAVASCRIPT:alert(1)",
+		"data:image/svg+xml,<svg></svg>",
+		"//evil.example/a.jpg",
+		"http://evil.example/a.jpg",
+		"/products/%2e%2e%2fsecret.jpg",
+		"/products/../secret.jpg",
+		"/products/a.jpg?q=1",
+		"/products/a.jpg#frag",
+		"https://evil.example/%2e%2e/a.jpg",
+		"https://evil.example/a..b.jpg",
+		`https://evil.example/a\b.jpg`,
+		"https://evil.example/a.jpg#frag",
+		"https://evil.example//a.jpg",
+		"https://user:pass@evil.example/a.jpg",
+	}
+
+	seededImages := append([]string{validLegacyProd}, dangerousExisting...)
+	prodID := uuid.NewString()
+	activeSKUID := uuid.NewString()
+	oosSKUID := uuid.NewString()
+
+	if err := st.WithTx(context.Background(), func(q store.Queries) error {
+		if _, err := q.CreateProduct(context.Background(), store.Product{
+			ID:          prodID,
+			ShopID:      shopA,
+			CategoryID:  catID,
+			Name:        "SEC10 Legacy Product",
+			Slug:        "sec10-legacy-product",
+			Images:      seededImages,
+			Status:      store.ProductStatusApproved,
+			MinPriceVND: 100000,
+			MaxPriceVND: 100000,
+		}); err != nil {
+			return err
+		}
+		for _, sk := range []store.SKU{
+			{
+				ID: activeSKUID, ProductID: prodID, ShopID: shopA, ProductName: "SEC10 Legacy Product",
+				SKUCode: "SEC10-ACT", Name: "Active", PriceVND: 100000, MinPrice30dVND: 100000, Stock: 5,
+				ImageURL: validLegacyActiveSKU, CategoryID: catID, CommissionRateBps: 500,
+				Status: store.SKUStatusActive, ProductStatus: store.ProductStatusApproved,
+			},
+			{
+				ID: oosSKUID, ProductID: prodID, ShopID: shopA, ProductName: "SEC10 Legacy Product",
+				SKUCode: "SEC10-OOS", Name: "OOS", PriceVND: 110000, MinPrice30dVND: 110000, Stock: 0,
+				ImageURL: validLegacyOOSSKU, CategoryID: catID, CommissionRateBps: 500,
+				Status: store.SKUStatusOutOfStock, ProductStatus: store.ProductStatusApproved,
+			},
+			{
+				ID: uuid.NewString(), ProductID: prodID, ShopID: shopA, ProductName: "SEC10 Legacy Product",
+				SKUCode: "SEC10-INACT", Name: "Inactive", PriceVND: 120000, MinPrice30dVND: 120000, Stock: 0,
+				ImageURL: inactiveLegacySKU, CategoryID: catID, CommissionRateBps: 500,
+				Status: store.SKUStatusInactive, ProductStatus: store.ProductStatusApproved,
+			},
+		} {
+			if _, err := q.CreateSKU(context.Background(), sk); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("seed SEC10 product: %v", err)
+	}
+
+	// Unit check: collectExistingProductImageURLs includes active & OOS SKUs, excludes INACTIVE SKU.
+	existingSet := collectExistingProductImageURLs(
+		store.Product{Images: []string{validLegacyProd}},
+		[]store.SKU{
+			{Status: store.SKUStatusActive, ImageURL: validLegacyActiveSKU},
+			{Status: store.SKUStatusOutOfStock, ImageURL: validLegacyOOSSKU},
+			{Status: store.SKUStatusInactive, ImageURL: inactiveLegacySKU},
+		},
+	)
+	if !existingSet[validLegacyProd] || !existingSet[validLegacyActiveSKU] || !existingSet[validLegacyOOSSKU] {
+		t.Fatalf("collectExistingProductImageURLs missing valid active URLs: %v", existingSet)
+	}
+	if existingSet[inactiveLegacySKU] {
+		t.Fatalf("collectExistingProductImageURLs must exclude INACTIVE SKU image URL: %v", existingSet)
+	}
+
+	// Dangerous legacy URLs already persisted on the product are still rejected before existing[raw].
+	for _, bad := range dangerousExisting {
+		if _, err := srv.UpdateProduct(sellerACtx, &productv1.UpdateProductRequest{
+			Id:     prodID,
+			Images: []string{bad},
+		}); status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("UpdateProduct keeping dangerous legacy image %q: want InvalidArgument, got %v", bad, err)
+		}
+	}
+
+	// Inactive SKU legacy URL cannot be reused on UpdateProduct.
+	if _, err := srv.UpdateProduct(sellerACtx, &productv1.UpdateProductRequest{
+		Id:     prodID,
+		Images: []string{inactiveLegacySKU},
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("UpdateProduct reusing INACTIVE SKU image: want InvalidArgument, got %v", err)
+	}
+
+	// Valid legacy URLs on product + active/OOS SKUs are still preserved on UpdateProduct.
+	upd, err := srv.UpdateProduct(sellerACtx, &productv1.UpdateProductRequest{
+		Id:     prodID,
+		Images: []string{validLegacyProd},
+		Skus: []*productv1.SKUInput{
+			{Id: activeSKUID, SkuCode: "SEC10-ACT", Name: "Active", PriceVnd: 105000, Stock: 5, ImageUrl: validLegacyActiveSKU},
+			{Id: oosSKUID, SkuCode: "SEC10-OOS", Name: "OOS", PriceVnd: 115000, Stock: 2, ImageUrl: validLegacyOOSSKU},
+		},
+	})
+	if err != nil {
+		t.Fatalf("UpdateProduct preserving valid legacy URLs failed: %v", err)
+	}
+	if len(upd.GetProduct().GetImages()) != 1 || upd.GetProduct().GetImages()[0] != validLegacyProd {
+		t.Fatalf("unexpected preserved images: %v", upd.GetProduct().GetImages())
 	}
 }

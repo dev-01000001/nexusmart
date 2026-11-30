@@ -12,7 +12,6 @@ import (
 type ShopCustomerRow = db.ListShopCustomersRow
 
 // CustomerStore reads shop customers computed from orders and writes seller CRM notes/tags (W2-A).
-// ponytail: bridge P2, gộp vào store.Store ở P3 (chỉ *PostgresStore cài; MemoryStore trả Unimplemented ở service).
 type CustomerStore interface {
 	// ListShopCustomers returns one page of customers, the filtered total and up to 50 distinct tags of the shop.
 	ListShopCustomers(ctx context.Context, arg db.ListShopCustomersParams) ([]ShopCustomerRow, int64, []string, error)
@@ -23,7 +22,10 @@ type CustomerStore interface {
 	UpsertShopCustomerNotes(ctx context.Context, arg db.UpsertShopCustomerNotesParams) error
 }
 
-var _ CustomerStore = (*PostgresStore)(nil)
+var (
+	_ CustomerStore = (*PostgresStore)(nil)
+	_ CustomerStore = (*MemoryStore)(nil)
+)
 
 func (s *PostgresStore) ListShopCustomers(ctx context.Context, arg db.ListShopCustomersParams) ([]ShopCustomerRow, int64, []string, error) {
 	rows, err := s.queries.ListShopCustomers(ctx, arg)
@@ -73,4 +75,22 @@ func (s *PostgresStore) UpsertShopCustomerNotes(ctx context.Context, arg db.Upse
 		return ErrNotFound
 	}
 	return s.queries.UpsertShopCustomerNotes(ctx, arg)
+}
+
+// MemoryStore CRM stubs: compute-on-read customer aggregation runs in PostgresStore (tested in
+// shop_customers_pg_w2_test.go); MemoryStore returns empty lists / ErrNotFound for unit tests.
+func (m *MemoryStore) ListShopCustomers(_ context.Context, _ db.ListShopCustomersParams) ([]ShopCustomerRow, int64, []string, error) {
+	return []ShopCustomerRow{}, 0, []string{}, nil
+}
+
+func (m *MemoryStore) GetShopCustomer(_ context.Context, _, _ string) (ShopCustomerRow, error) {
+	return ShopCustomerRow{}, ErrNotFound
+}
+
+func (m *MemoryStore) ListShopCustomerOrders(_ context.Context, _ db.ListShopCustomerOrdersParams) ([]db.ListShopCustomerOrdersRow, error) {
+	return []db.ListShopCustomerOrdersRow{}, nil
+}
+
+func (m *MemoryStore) UpsertShopCustomerNotes(_ context.Context, _ db.UpsertShopCustomerNotesParams) error {
+	return ErrNotFound
 }

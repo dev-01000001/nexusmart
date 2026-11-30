@@ -16,7 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// fakeCustomerStore is a MemoryStore that also implements store.CustomerStore, keyed by shop_id|buyer_id.
+// fakeCustomerStore wraps MemoryStore with canned CRM customer rows keyed by shop_id|buyer_id.
 type fakeCustomerStore struct {
 	*store.MemoryStore
 	rows        map[string]store.ShopCustomerRow
@@ -279,13 +279,18 @@ func TestW2Customers_Permissions(t *testing.T) {
 	}
 }
 
-func TestW2Customers_MemoryStoreUnimplemented(t *testing.T) {
+func TestW2Customers_MemoryStore(t *testing.T) {
 	h := newTestHarness()
 	seller := ctxWithUser("seller-a", "seller", "shop-a")
-	_, err := h.svc.ListShopCustomers(seller, &orderv1.ListShopCustomersRequest{})
-	requireCode(t, err, codes.Unimplemented)
+	res, err := h.svc.ListShopCustomers(seller, &orderv1.ListShopCustomersRequest{})
+	if err != nil {
+		t.Fatalf("ListShopCustomers on MemoryStore: unexpected %v", err)
+	}
+	if res.GetTotal() != 0 || len(res.GetCustomers()) != 0 || len(res.GetAvailableTags()) != 0 {
+		t.Fatalf("ListShopCustomers on MemoryStore: want empty, got %+v", res)
+	}
 	_, err = h.svc.GetShopCustomer(seller, &orderv1.GetShopCustomerRequest{BuyerId: "b"})
-	requireCode(t, err, codes.Unimplemented)
+	requireCode(t, err, codes.NotFound)
 	_, err = h.svc.UpdateShopCustomerCRM(seller, &orderv1.UpdateShopCustomerCRMRequest{BuyerId: "b", HasNote: true})
-	requireCode(t, err, codes.Unimplemented)
+	requireCode(t, err, codes.NotFound)
 }
