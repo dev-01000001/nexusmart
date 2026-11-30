@@ -6157,6 +6157,279 @@ async fn test_pg_sec2_escrow_release_suborder_scope_and_not_found() {
 }
 
 #[tokio::test]
+async fn test_pg_sec2b_release_escrow_cancelled_payment_returns_conflict() {
+    let Some(db) = TestDb::setup(
+        "test_pg_sec2b_release_escrow_cancelled_payment_returns_conflict",
+        8,
+    )
+    .await
+    else {
+        return;
+    };
+    let svc = db.service();
+    let grpc = PaymentGrpcServer::new(svc.clone(), db.auth());
+    let admin_tok = sign_test_jwt(
+        TEST_USER_SECRET,
+        json!({
+            "sub": "admin-sec2b",
+            "role": "admin",
+            "shop_id": "",
+            "exp": Utc::now().timestamp() + 300,
+        }),
+    );
+
+    // 1. Sub-order with real allocation whose VietQR payment is cancelled -> Conflict, 0 ledger postings.
+    let grp_can = Uuid::new_v4().to_string();
+    let ord_can = Uuid::new_v4().to_string();
+    let shop_can = format!("shop-sec2b-can-{}", Uuid::new_v4());
+    let pwa_can = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_can.clone(),
+            order_id: grp_can.clone(),
+            user_id: "buyer-sec2b-can".into(),
+            amount_vnd: 120_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![ShopAllocationInput {
+                order_id: Some(ord_can.clone()),
+                shop_id: shop_can.clone(),
+                subtotal_vnd: 100_000,
+                commission_vnd: 5_000,
+                shipping_fee_vnd: 20_000,
+                platform_discount_vnd: 0,
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: shop_can.clone(),
+            }],
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("idem-sec2b-can-{}", Uuid::new_v4())),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_can.clone(),
+            trace_id: "tr-sec2b-can".into(),
+        })
+        .await
+        .expect("create VietQR payment to cancel");
+
+    let cancelled = svc
+        .cancel_payment(
+            Some(pwa_can.payment.id),
+            None,
+            "buyer_cancelled",
+            "tr-sec2b-can",
+        )
+        .await
+        .expect("cancel VietQR payment");
+    assert_eq!(cancelled.payment.status, "cancelled");
+
+    let ledger_cnt_before: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+
+    let can_err = svc.release_escrow(&ord_can, None).await.unwrap_err();
+    assert!(
+        matches!(
+            &can_err,
+            PaymentError::Conflict(msg)
+                if msg == &format!("cannot release escrow for order {ord_can}: payment is cancelled")
+        ),
+        "cancelled payment allocation must return Conflict with status, got: {can_err:?}"
+    );
+    let can_scoped_err = svc
+        .release_escrow(&ord_can, Some(&shop_can))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(can_scoped_err, PaymentError::Conflict(_)),
+        "cancelled payment with matching shop filter must return Conflict, got: {can_scoped_err:?}"
+    );
+    let can_grpc_err = grpc
+        .release_escrow(grpc_req_with_token(
+            pb::ReleaseEscrowRequest {
+                order_id: ord_can.clone(),
+                shop_id: String::new(),
+            },
+            &admin_tok,
+        ))
+        .await
+        .unwrap_err();
+    assert_eq!(can_grpc_err.code(), tonic::Code::AlreadyExists);
+
+    let ledger_cnt_after: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        ledger_cnt_after, ledger_cnt_before,
+        "rejected release_escrow on cancelled payment must post 0 ledger transactions"
+    );
+    let bal_can = svc.get_seller_balance(&shop_can).await.unwrap();
+    assert_eq!(bal_can.pending_vnd, 0);
+    assert_eq!(bal_can.available_vnd, 0);
+    let pay_status_after: String = sqlx::query_scalar("SELECT status FROM payments WHERE id = $1")
+        .bind(pwa_can.payment.id)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(pay_status_after, "cancelled");
+
+    // Checkout group ID, mismatched shop filter, and unknown order ID MUST still return NotFound.
+    assert!(matches!(
+        svc.release_escrow(&grp_can, None).await,
+        Err(PaymentError::NotFound(_))
+    ));
+    assert!(matches!(
+        svc.release_escrow(&ord_can, Some("shop-sec2b-other")).await,
+        Err(PaymentError::NotFound(_))
+    ));
+    assert!(matches!(
+        svc.release_escrow(&Uuid::new_v4().to_string(), None).await,
+        Err(PaymentError::NotFound(_))
+    ));
+
+    // 2. 0 VND order cancelled via failed delivery (`order.returned` from SHIPPING, E2E P2-6) -> Conflict, 0 ledger postings.
+    let grp_zero = Uuid::new_v4().to_string();
+    let ord_zero = Uuid::new_v4().to_string();
+    let shop_zero = format!("shop-sec2b-zero-{}", Uuid::new_v4());
+    let pwa_zero = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_zero.clone(),
+            order_id: grp_zero.clone(),
+            user_id: "buyer-sec2b-zero".into(),
+            amount_vnd: 0,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![ShopAllocationInput {
+                order_id: Some(ord_zero.clone()),
+                shop_id: shop_zero.clone(),
+                subtotal_vnd: 200_000,
+                commission_vnd: 10_000,
+                shipping_fee_vnd: 20_000,
+                platform_discount_vnd: 220_000,
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: shop_zero.clone(),
+            }],
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("idem-sec2b-zero-{}", Uuid::new_v4())),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_zero.clone(),
+            trace_id: "tr-sec2b-zero".into(),
+        })
+        .await
+        .expect("create 0 VND VietQR payment");
+
+    svc.process_order_returned_event(
+        &format!("evt-sec2b-zero-{}", Uuid::new_v4()),
+        &ord_zero,
+        Some("SHIPPING"),
+        "tr-sec2b-zero",
+    )
+    .await
+    .expect("process failed delivery return on 0 VND order");
+
+    let zero_status: String = sqlx::query_scalar("SELECT status FROM payments WHERE id = $1")
+        .bind(pwa_zero.payment.id)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(zero_status, "cancelled");
+
+    let ledger_cnt_before_zero: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    let zero_err = svc
+        .release_escrow(&ord_zero, Some(&shop_zero))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            &zero_err,
+            PaymentError::Conflict(msg)
+                if msg == &format!("cannot release escrow for order {ord_zero}: payment is cancelled")
+        ),
+        "failed-delivery 0 VND order must return Conflict, got: {zero_err:?}"
+    );
+    let ledger_cnt_after_zero: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(ledger_cnt_after_zero, ledger_cnt_before_zero);
+    let bal_zero = svc.get_seller_balance(&shop_zero).await.unwrap();
+    assert_eq!(bal_zero.pending_vnd, 0);
+    assert_eq!(bal_zero.available_vnd, 0);
+
+    // 3. Expired VietQR payment -> Conflict with `payment is expired`, 0 ledger postings; group ID -> NotFound.
+    let grp_exp = Uuid::new_v4().to_string();
+    let ord_exp = Uuid::new_v4().to_string();
+    let shop_exp = format!("shop-sec2b-exp-{}", Uuid::new_v4());
+    let pwa_exp = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_exp.clone(),
+            order_id: grp_exp.clone(),
+            user_id: "buyer-sec2b-exp".into(),
+            amount_vnd: 150_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![ShopAllocationInput {
+                order_id: Some(ord_exp.clone()),
+                shop_id: shop_exp.clone(),
+                subtotal_vnd: 130_000,
+                commission_vnd: 6_500,
+                shipping_fee_vnd: 20_000,
+                platform_discount_vnd: 0,
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: shop_exp.clone(),
+            }],
+            expires_at: Some(Utc::now() - ChronoDuration::minutes(1)),
+            idempotency_key: Some(format!("idem-sec2b-exp-{}", Uuid::new_v4())),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_exp.clone(),
+            trace_id: "tr-sec2b-exp".into(),
+        })
+        .await
+        .expect("create overdue VietQR payment");
+    let expired_cnt = svc.scan_expired_payments().await.unwrap();
+    assert_eq!(expired_cnt, 1);
+    let exp_status: String = sqlx::query_scalar("SELECT status FROM payments WHERE id = $1")
+        .bind(pwa_exp.payment.id)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(exp_status, "expired");
+
+    let ledger_cnt_before_exp: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    let exp_err = svc.release_escrow(&ord_exp, None).await.unwrap_err();
+    assert!(
+        matches!(
+            &exp_err,
+            PaymentError::Conflict(msg)
+                if msg == &format!("cannot release escrow for order {ord_exp}: payment is expired")
+        ),
+        "expired payment allocation must return Conflict with status, got: {exp_err:?}"
+    );
+    let ledger_cnt_after_exp: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(ledger_cnt_after_exp, ledger_cnt_before_exp);
+    assert!(matches!(
+        svc.release_escrow(&grp_exp, None).await,
+        Err(PaymentError::NotFound(_))
+    ));
+
+    db.cleanup().await;
+}
+
+#[tokio::test]
 async fn test_pg_sec2_payout_per_shop_idempotency_and_self_decision_guard() {
     let Some(db) = TestDb::setup(
         "test_pg_sec2_payout_per_shop_idempotency_and_self_decision_guard",

@@ -1327,16 +1327,35 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 			return g.GetPayment().GetStatus() == paymentv1.PaymentStatus_PAYMENT_STATUS_CANCELLED, g.GetPayment().GetStatus().String()
 		})
 
-		// ReleaseEscrow MUST NOT settle platform_promo_expense to seller for failed delivery.
-		relResp, err := payClient.ReleaseEscrow(payFixAuthCtx(ctx, adminTok), &paymentv1.ReleaseEscrowRequest{
+		// SEC2b: ReleaseEscrow on a cancelled payment MUST return AlreadyExists (Conflict)
+		// and MUST NOT settle platform_promo_expense to the seller for failed delivery.
+		sumBefore := env.getLedgerSummary(t)
+		promoBefore, _ := payFixFindAccount(sumBefore, "platform_promo_expense")
+		_, err = payClient.ReleaseEscrow(payFixAuthCtx(ctx, adminTok), &paymentv1.ReleaseEscrowRequest{
 			OrderId: ordID,
 			ShopId:  shopID,
 		})
-		if err != nil {
-			t.Fatalf("ReleaseEscrow failed: %v", err)
+		if status.Code(err) != codes.AlreadyExists {
+			t.Fatalf("P2-6: expected ReleaseEscrow on cancelled 0 VND order to return AlreadyExists (Conflict), got %v", err)
 		}
-		if relResp.GetReleased() || relResp.GetReleasedAmountVnd() != 0 {
-			t.Fatalf("P2-6: failed-delivery 0 VND order must not release escrow, got %+v", relResp)
+
+		sumAfter := env.getLedgerSummary(t)
+		if !sumAfter.IsBalanced {
+			t.Fatalf("P2-6: ledger imbalanced after rejected ReleaseEscrow: %+v", sumAfter)
+		}
+		promoAfter, _ := payFixFindAccount(sumAfter, "platform_promo_expense")
+		if promoAfter.DebitTotalVND != promoBefore.DebitTotalVND {
+			t.Fatalf("P2-6: failed-delivery 0 VND order must not post platform_promo_expense (before=%+v after=%+v)", promoBefore, promoAfter)
+		}
+
+		balResp, err := payClient.GetSellerBalance(payFixAuthCtx(ctx, adminTok), &paymentv1.GetSellerBalanceRequest{
+			ShopId: shopID,
+		})
+		if err != nil {
+			t.Fatalf("GetSellerBalance failed: %v", err)
+		}
+		if balResp.GetAvailableVnd() != 0 || balResp.GetPendingVnd() != 0 {
+			t.Fatalf("P2-6: failed-delivery 0 VND order must not release funds to seller, got %+v", balResp)
 		}
 	})
 
