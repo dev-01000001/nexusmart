@@ -1,8 +1,8 @@
 import React from "react";
 import Link from "next/link";
-import type { SiteConfig } from "@/lib/site/types";
+import type { SiteConfig, SiteNavigationLink } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
-import { SiteHeaderActions, SiteNav } from "./SiteChrome";
+import { SiteHeaderActions, SiteNav, type ResolvedSiteNavItem } from "./SiteChrome";
 import { SiteSupportDock } from "./SiteSupportDock";
 import { SiteThemeRoot } from "./shell/SiteThemeRoot";
 import { containerWidthClass, SITE_PX } from "./shell/siteStyleVars";
@@ -12,6 +12,7 @@ import {
   createDefaultLayoutConfig,
   createDefaultPagesConfig,
   normalizeSiteTemplateConfig,
+  resolveNavigationLinkHref,
   sanitizeSafeImageUrl,
 } from "./templateValidator";
 
@@ -64,10 +65,32 @@ function buildAnchorItems(sections: SiteSectionV2[]): Array<{ id: string; label:
   return out;
 }
 
+function resolveNavLinks(
+  links: ReadonlyArray<SiteNavigationLink> | undefined
+): ResolvedSiteNavItem[] {
+  if (!links || links.length === 0) return [];
+  const out: ResolvedSiteNavItem[] = [];
+  for (const link of links) {
+    const label = link.label.trim();
+    if (!label) continue;
+    const resolved = resolveNavigationLinkHref(link);
+    if (!resolved) continue;
+    out.push({
+      id: link.id || `${link.kind}-${out.length}`,
+      label,
+      href: resolved.href,
+      external: resolved.external,
+      openInNewTab: Boolean(link.open_in_new_tab),
+    });
+  }
+  return out;
+}
+
 /**
  * Multi-template storefront shell supporting all 8 layout archetypes, 8 header styles,
- * 6 footer styles, unified floating support dock, lazy search & mobile sheet,
- * scoped `--ui-*` + `--site-*` theme vars via `UiScope`, and lossless v1 compatibility.
+ * 6 footer styles, custom navigation (header & footer columns), unified floating support dock,
+ * lazy search & mobile sheet, scoped `--ui-*` + `--site-*` theme vars via `UiScope`,
+ * and lossless v1 compatibility.
  */
 export function SiteShell({
   config,
@@ -85,6 +108,8 @@ export function SiteShell({
     layout: createDefaultLayoutConfig(),
     sections: [],
     pages: createDefaultPagesConfig(),
+    ...(config.navigation ? { navigation: config.navigation } : {}),
+    ...(config.seo ? { seo: config.seo } : {}),
   };
 
   const { theme, layout } = tpl;
@@ -98,6 +123,16 @@ export function SiteShell({
   const showSearchSlot = layout.slots?.search !== false;
   const showChatSlot = layout.slots?.chat !== false;
   const showAssistantSlot = layout.slots?.assistant !== false;
+
+  const customHeaderItems = resolveNavLinks(tpl.navigation?.header);
+  const headerNavItems = customHeaderItems.length > 0 ? customHeaderItems : undefined;
+  const customFooterColumns = (tpl.navigation?.footer_columns ?? [])
+    .map((col, idx) => ({
+      key: `footer-col-${idx}`,
+      title: col.title.trim(),
+      links: resolveNavLinks(col.links),
+    }))
+    .filter((col) => col.title.length > 0 && col.links.length > 0);
 
   const containerCls = containerWidthClass(layout.container_width);
 
@@ -175,16 +210,46 @@ export function SiteShell({
   const footerLinkCls =
     "inline-flex min-h-7 w-fit items-center py-0.5 text-[15px] text-inherit transition-opacity hover:opacity-75";
 
-  const footerLink = (item: { label: string; href: string }) =>
-    previewMode ? (
-      <span key={item.href} className={footerLinkCls}>
-        {item.label}
-      </span>
-    ) : (
-      <Link key={item.href} href={item.href} className={footerLinkCls}>
+  const footerLink = (item: {
+    id?: string;
+    label: string;
+    href: string;
+    external?: boolean;
+    openInNewTab?: boolean;
+  }) => {
+    const key = item.id || item.href;
+    if (previewMode) {
+      return (
+        <span key={key} className={footerLinkCls}>
+          {item.label}
+        </span>
+      );
+    }
+    if (item.external) {
+      return (
+        <a
+          key={key}
+          href={item.href}
+          target={item.openInNewTab ? "_blank" : undefined}
+          rel="noopener noreferrer"
+          className={footerLinkCls}
+        >
+          {item.label}
+        </a>
+      );
+    }
+    return (
+      <Link
+        key={key}
+        href={item.href}
+        target={item.openInNewTab ? "_blank" : undefined}
+        rel={item.openInNewTab ? "noopener noreferrer" : undefined}
+        className={footerLinkCls}
+      >
         {item.label}
       </Link>
     );
+  };
 
   const renderHeader = () => {
     if (headerStyle === "centered-masthead") {
@@ -212,6 +277,7 @@ export function SiteShell({
                   brandName={brandName}
                   shopId={shopId}
                   showSearchSlot={showSearchSlot}
+                  navItems={headerNavItems}
                 />
               )}
             </div>
@@ -223,7 +289,7 @@ export function SiteShell({
               previewMode ? "flex" : "hidden lg:flex"
             )}
           >
-            <SiteNav previewMode={previewMode} />
+            <SiteNav previewMode={previewMode} items={headerNavItems} />
           </div>
         </header>
       );
@@ -261,6 +327,7 @@ export function SiteShell({
                   brandName={brandName}
                   shopId={shopId}
                   showSearchSlot={showSearchSlot}
+                  navItems={headerNavItems}
                 />
               )}
             </div>
@@ -272,7 +339,7 @@ export function SiteShell({
               previewMode ? "flex" : "hidden lg:flex"
             )}
           >
-            <SiteNav previewMode={previewMode} />
+            <SiteNav previewMode={previewMode} items={headerNavItems} />
           </div>
         </header>
       );
@@ -295,7 +362,7 @@ export function SiteShell({
             )}
           >
             {wrapBrand(renderBrandMark())}
-            {anchors.length >= 2 ? (
+            {!headerNavItems && anchors.length >= 2 ? (
               <nav
                 className={cn(
                   "items-center gap-x-5 gap-y-2",
@@ -323,13 +390,14 @@ export function SiteShell({
                 )}
               </nav>
             ) : (
-              <SiteNav previewMode={previewMode} />
+              <SiteNav previewMode={previewMode} items={headerNavItems} />
             )}
             {!previewMode && (
               <SiteHeaderActions
                 brandName={brandName}
                 shopId={shopId}
                 showSearchSlot={showSearchSlot}
+                navItems={headerNavItems}
               />
             )}
           </div>
@@ -366,13 +434,14 @@ export function SiteShell({
                   Bảng SKU
                 </Link>
               )}
-              <SiteNav previewMode={previewMode} />
+              <SiteNav previewMode={previewMode} items={headerNavItems} />
             </div>
             {!previewMode && (
               <SiteHeaderActions
                 brandName={brandName}
                 shopId={shopId}
                 showSearchSlot={showSearchSlot}
+                navItems={headerNavItems}
               />
             )}
           </div>
@@ -404,12 +473,13 @@ export function SiteShell({
           )}
         >
           {wrapBrand(renderBrandMark())}
-          <SiteNav previewMode={previewMode} />
+          <SiteNav previewMode={previewMode} items={headerNavItems} />
           {!previewMode && (
             <SiteHeaderActions
               brandName={brandName}
               shopId={shopId}
               showSearchSlot={showSearchSlot}
+              navItems={headerNavItems}
             />
           )}
         </div>
@@ -449,6 +519,68 @@ export function SiteShell({
   const footerColTitleCls = "text-sm font-semibold text-inherit opacity-70";
 
   const renderFooter = () => {
+    if (customFooterColumns.length > 0) {
+      const isCardSurface = footerStyle === "minimal-row" || footerStyle === "maison-minimal";
+      const footerSurfaceCls = isCardSurface
+        ? "mt-auto border-t border-border bg-card text-card-foreground"
+        : "mt-auto bg-[var(--site-band-bg)] text-[var(--site-band-ink)]";
+      const brandSpan =
+        customFooterColumns.length === 1
+          ? "lg:col-span-5"
+          : customFooterColumns.length === 2
+            ? "lg:col-span-4"
+            : "lg:col-span-3";
+      const colSpan =
+        customFooterColumns.length === 1
+          ? "lg:col-span-4"
+          : customFooterColumns.length === 2
+            ? "lg:col-span-3"
+            : "lg:col-span-2";
+      const buyerSpan = customFooterColumns.length === 2 ? "lg:col-span-2" : "lg:col-span-3";
+
+      return (
+        <footer className={footerSurfaceCls} data-site-footer={footerStyle}>
+          <div
+            className={cn(
+              containerCls,
+              SITE_PX,
+              "grid grid-cols-1 gap-7 pt-[clamp(32px,4.5vw,52px)] pb-[clamp(24px,3vw,36px)] sm:grid-cols-2 lg:grid-cols-12"
+            )}
+          >
+            <div className={cn("flex min-w-0 flex-col gap-2", brandSpan)}>
+              <p
+                className={
+                  footerStyle === "maison-minimal"
+                    ? "text-[clamp(20px,2vw,26px)] font-normal tracking-[0.16em] text-inherit"
+                    : footerStyle === "editorial-cols"
+                      ? "text-[clamp(24px,2.5vw,32px)] leading-[1.06] font-bold tracking-[-0.02em] text-inherit"
+                      : footerStyle === "bold-dark"
+                        ? "text-[clamp(26px,3vw,40px)] leading-[1.04] font-extrabold tracking-[-0.02em] text-inherit"
+                        : footerBrandNameCls
+                }
+              >
+                {brandName}
+              </p>
+              {tagline && <p className={footerTaglineCls}>{tagline}</p>}
+            </div>
+
+            {customFooterColumns.map((col) => (
+              <div key={col.key} className={cn("flex min-w-0 flex-col gap-2", colSpan)}>
+                <p className={footerColTitleCls}>{col.title}</p>
+                {col.links.map(footerLink)}
+              </div>
+            ))}
+
+            <div className={cn("flex min-w-0 flex-col gap-2", buyerSpan)}>
+              <p className={footerColTitleCls}>Khách hàng</p>
+              {BUYER_LINKS.map(footerLink)}
+            </div>
+          </div>
+          {renderFooterBottom()}
+        </footer>
+      );
+    }
+
     if (footerStyle === "minimal-row") {
       return (
         <footer

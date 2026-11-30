@@ -804,9 +804,26 @@ export function SellerOrderDetailClient({
                 <CardTitle>Khách hàng</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-[13px]">
-                <div className="font-medium text-foreground">
-                  {order.shipping_address?.recipient_name || EMPTY_DASH}
-                </div>
+                {order.buyer_id ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Link
+                      href={`/seller/customers/${encodeURIComponent(order.buyer_id)}`}
+                      className="font-medium text-foreground underline-offset-4 hover:text-brand hover:underline"
+                    >
+                      {order.shipping_address?.recipient_name || EMPTY_DASH}
+                    </Link>
+                    <Link
+                      href={`/seller/customers/${encodeURIComponent(order.buyer_id)}`}
+                      className="text-xs font-medium text-brand underline-offset-4 hover:underline"
+                    >
+                      Xem hồ sơ khách hàng
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="font-medium text-foreground">
+                    {order.shipping_address?.recipient_name || EMPTY_DASH}
+                  </div>
+                )}
 
                 <Separator />
 

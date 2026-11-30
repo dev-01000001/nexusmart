@@ -159,6 +159,8 @@ import { SectionEditorPanel } from "./SectionEditorPanel";
 import { SellerSiteDomainsSection } from "./SellerSiteDomainsSection";
 import { SitePreviewContent } from "./SitePreviewContent";
 import { SitePreviewFrame, type DevicePreviewWidth } from "./SitePreviewFrame";
+import { SiteNavigationEditor } from "./SiteNavigationEditor";
+import { SiteSeoEditor } from "./SiteSeoEditor";
 import { TemplateCodeEditorTab } from "./TemplateCodeEditorTab";
 import { TemplateGalleryTab } from "./TemplateGalleryTab";
 import { buildPublicSiteUrl } from "./siteSummary";
@@ -210,6 +212,7 @@ export function SellerSiteEditorClient({
   products,
   categories,
   collections = [],
+  sitePages = [],
   collectionProductsBySlug,
   rootDomain,
   requestHost,
@@ -280,6 +283,10 @@ export function SellerSiteEditorClient({
   useEffect(() => {
     setDomains(initialDomains);
   }, [initialDomains]);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   const [subdomain, setSubdomain] = useState<string>(
     initialSite?.subdomain || suggestSubdomainFromShopName(activeShop?.name ?? "")
@@ -516,11 +523,15 @@ export function SellerSiteEditorClient({
         setSite(res.site);
         const appliedCfg =
           res.site.draft_config ??
-          cloneTemplateConfigForShop(template, {
-            brandName: config.theme.brand_name || activeShop?.name,
-            tagline: config.theme.tagline || activeShop?.description,
-            logoUrl: config.theme.logo_url,
-          });
+          ({
+            ...cloneTemplateConfigForShop(template, {
+              brandName: config.theme.brand_name || activeShop?.name,
+              tagline: config.theme.tagline || activeShop?.description,
+              logoUrl: config.theme.logo_url,
+            }),
+            ...(config.navigation ? { navigation: config.navigation } : {}),
+            ...(config.seo ? { seo: config.seo } : {}),
+          } as SiteTemplateConfig);
         setConfig(appliedCfg);
         setSubdomain(res.site.subdomain || cleanSub);
         setSectionPageKey("home");
@@ -874,6 +885,12 @@ export function SellerSiteEditorClient({
           <TabsTrigger value="customize" className="min-h-10 shrink-0 md:min-h-8">
             <span>Tùy chỉnh</span>
             <span className="text-xs text-muted-foreground tabular-nums">{totalSectionsCount}</span>
+          </TabsTrigger>
+          <TabsTrigger value="navigation" className="min-h-10 shrink-0 md:min-h-8">
+            <span>Điều hướng</span>
+          </TabsTrigger>
+          <TabsTrigger value="seo" className="min-h-10 shrink-0 md:min-h-8">
+            <span>SEO</span>
           </TabsTrigger>
           <TabsTrigger value="code" className="min-h-10 shrink-0 md:min-h-8">
             Mã JSON
@@ -2095,6 +2112,71 @@ export function SellerSiteEditorClient({
               </div>
             </Card>
           </div>
+        </TabsContent>
+
+        {/* MODE 2b: Điều hướng (Menu đầu trang & cột chân trang) */}
+        <TabsContent value="navigation">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(420px,0.95fr)]">
+            <SiteNavigationEditor
+              navigation={config.navigation}
+              onChange={(nextNav) => {
+                setConfig((prev) => ({ ...prev, navigation: nextNav }));
+                setDirty(true);
+                setFormError(null);
+              }}
+              sitePages={sitePages}
+              collections={collections}
+              products={products}
+              disabled={savingDraft || publishing}
+            />
+
+            <Card
+              aria-label="Xem trước điều hướng website"
+              className="gap-0 overflow-hidden py-0 xl:sticky xl:top-[72px]"
+            >
+              <div className="border-b border-border px-4 py-2.5 text-xs font-medium text-muted-foreground">
+                Xem trước trực tiếp thanh điều hướng và chân trang
+              </div>
+              <div className="overflow-hidden bg-muted/60 p-3 sm:p-4">
+                <SitePreviewFrame
+                  device="1440"
+                  title="Xem trước điều hướng website"
+                  hostLabel={activeHostDisplay}
+                  showChromeBar={true}
+                  resetScrollKey={`nav:${config.template_id}`}
+                  viewportHeight={560}
+                >
+                  <SitePreviewContent
+                    config={config}
+                    page="home"
+                    shop={previewDataset.shop}
+                    products={previewDataset.products}
+                    categories={previewDataset.categories}
+                    vouchers={previewDataset.vouchers}
+                    skuAttributesById={previewDataset.skuAttributesById}
+                    collectionProductsBySlug={collectionProductsBySlug}
+                    platformOrigin={platformOrigin}
+                  />
+                </SitePreviewFrame>
+              </div>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* MODE 2c: SEO trang chủ */}
+        <TabsContent value="seo">
+          <SiteSeoEditor
+            seo={config.seo}
+            brandName={config.theme.brand_name || activeShop?.name || ""}
+            tagline={config.theme.tagline || activeShop?.description || ""}
+            hostDisplay={activeHostDisplay}
+            onChange={(nextSeo) => {
+              setConfig((prev) => ({ ...prev, seo: nextSeo }));
+              setDirty(true);
+              setFormError(null);
+            }}
+            disabled={savingDraft || publishing}
+          />
         </TabsContent>
 
         {/* MODE 3: Mã JSON */}

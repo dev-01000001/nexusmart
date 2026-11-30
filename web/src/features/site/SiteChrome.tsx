@@ -32,13 +32,36 @@ export function useSitePathname(): string {
   return stripInternalSitePrefix(usePathname());
 }
 
+export interface ResolvedSiteNavItem {
+  id: string;
+  label: string;
+  href: string;
+  external?: boolean;
+  openInNewTab?: boolean;
+}
+
+const DEFAULT_NAV_ITEMS: ReadonlyArray<ResolvedSiteNavItem> = SITE_NAV_ITEMS.map((item) => ({
+  id: item.key,
+  label: item.label,
+  href: item.href,
+  external: false,
+  openInNewTab: false,
+}));
+
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SiteNav({ previewMode = false }: { previewMode?: boolean }) {
+export function SiteNav({
+  previewMode = false,
+  items,
+}: {
+  previewMode?: boolean;
+  items?: ReadonlyArray<ResolvedSiteNavItem>;
+}) {
   const pathname = useSitePathname();
+  const navItems = items && items.length > 0 ? items : DEFAULT_NAV_ITEMS;
   return (
     <nav
       className={cn(
@@ -47,8 +70,8 @@ export function SiteNav({ previewMode = false }: { previewMode?: boolean }) {
       )}
       aria-label="Điều hướng cửa hàng"
     >
-      {SITE_NAV_ITEMS.map((item) => {
-        const active = !previewMode && isActive(pathname, item.href);
+      {navItems.map((item) => {
+        const active = !previewMode && !item.external && isActive(pathname, item.href);
         const linkCls = cn(
           "relative inline-flex items-center py-1.5 text-[15px] font-medium whitespace-nowrap transition-colors",
           active
@@ -58,15 +81,30 @@ export function SiteNav({ previewMode = false }: { previewMode?: boolean }) {
         );
         if (previewMode) {
           return (
-            <span key={item.key} className={linkCls}>
+            <span key={item.id} className={linkCls}>
               {item.label}
             </span>
           );
         }
+        if (item.external) {
+          return (
+            <a
+              key={item.id}
+              href={item.href}
+              target={item.openInNewTab ? "_blank" : undefined}
+              rel="noopener noreferrer"
+              className={linkCls}
+            >
+              {item.label}
+            </a>
+          );
+        }
         return (
           <Link
-            key={item.key}
+            key={item.id}
             href={item.href}
+            target={item.openInNewTab ? "_blank" : undefined}
+            rel={item.openInNewTab ? "noopener noreferrer" : undefined}
             className={linkCls}
             aria-current={active ? "page" : undefined}
           >
@@ -83,6 +121,8 @@ export interface SiteHeaderActionsProps {
   shopId?: string;
   /** When true (default), renders Swarm G `SiteSearchBar` inside search modal; when false, plain form. */
   showSearchSlot?: boolean;
+  /** Optional custom header navigation items resolved from `ConfigV2.navigation.header`. */
+  navItems?: ReadonlyArray<ResolvedSiteNavItem>;
 }
 
 /**
@@ -93,6 +133,7 @@ export function SiteHeaderActions({
   brandName = "Cửa hàng",
   shopId,
   showSearchSlot = true,
+  navItems,
 }: SiteHeaderActionsProps) {
   const pathname = useSitePathname();
   const { user, isAuthenticated } = useSession();
@@ -259,6 +300,7 @@ export function SiteHeaderActions({
           pathname={pathname}
           isAuthenticated={Boolean(isAuthenticated && user)}
           loginHref={loginHref}
+          navItems={navItems}
         />
       )}
     </>

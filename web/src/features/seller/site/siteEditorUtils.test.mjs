@@ -281,3 +281,47 @@ test("stripPreviewJsClass removes only standalone js token while keeping font an
   assert.equal(stripPreviewJsClass("jsx my-js js-ready js"), "jsx my-js js-ready");
   assert.equal(stripPreviewJsClass(""), "");
 });
+
+test("Wave 2: createSectionTemplate(collection) leaves collection_slug empty and buildCleanTemplateConfigPayload preserves navigation & seo", () => {
+  const colSec = createSectionTemplate("collection", 0);
+  assert.equal(colSec.type, "collection");
+  if (colSec.type === "collection") {
+    assert.equal(colSec.props.collection_slug, "");
+  }
+
+  const base = createDefaultTemplateConfig("Gốm Sứ Bát Tràng");
+  base.navigation = {
+    header: [
+      { id: "nav-1", label: "  Bộ sưu tập  ", kind: "collection", target: "  gom-tuyen-chon " },
+      { id: "nav-2", label: "Bảo quản", kind: "page", target: "huong-dan-bao-quan" },
+    ],
+    footer_columns: [
+      {
+        title: "  Chính sách  ",
+        links: [{ id: "ft-1", label: "Giới thiệu", kind: "page", target: "about" }],
+      },
+    ],
+  };
+  base.seo = {
+    meta_title: "  Gốm Sứ Bát Tràng Chính Hãng  ",
+    meta_description: "  Đồ gốm thủ công giao toàn quốc. ",
+    og_image_url: " /banners/vietnam-workshop.jpg ",
+  };
+
+  const cleaned = buildCleanTemplateConfigPayload(base);
+  assert.equal(validateTemplateDraftClient("gom-bat-trang", cleaned), null);
+  assert.equal(cleaned.navigation?.header[0].label, "Bộ sưu tập");
+  assert.equal(cleaned.navigation?.header[0].target, "gom-tuyen-chon");
+  assert.equal(cleaned.navigation?.footer_columns[0].title, "Chính sách");
+  assert.equal(cleaned.seo?.meta_title, "Gốm Sứ Bát Tràng Chính Hãng");
+  assert.equal(cleaned.seo?.og_image_url, "/banners/vietnam-workshop.jpg");
+
+  // Clearing navigation and seo omits empty blocks cleanly
+  const cleared = buildCleanTemplateConfigPayload({
+    ...base,
+    navigation: { header: [], footer_columns: [] },
+    seo: { meta_title: "   ", meta_description: "", og_image_url: "" },
+  });
+  assert.equal(cleared.navigation, undefined);
+  assert.equal(cleared.seo, undefined);
+});

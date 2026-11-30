@@ -143,7 +143,7 @@ function mapSellerProductToStorefront(
     highlights: ["Đồng kiểm khi nhận hàng"],
     description: prod.description?.trim() || "",
     sizeChart: [],
-    collectionSlugs: ["co-ban-hang-ngay"],
+    collectionSlugs: [],
   };
 }
 

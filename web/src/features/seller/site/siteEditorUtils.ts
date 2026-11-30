@@ -26,6 +26,13 @@ import type {
   SiteTheme,
   TemplatePageKey,
 } from "./siteEditorTypes";
+import type {
+  SiteFooterColumn,
+  SiteNavigationConfig,
+  SiteNavigationLink,
+  SiteNavigationLinkKind,
+  SiteSeoConfig,
+} from "../../../lib/site/types.ts";
 import {
   ALLOWED_BLOCK_TYPES,
   ALLOWED_V2_SECTION_TYPES,
@@ -38,10 +45,20 @@ import {
   SITE_SCHEMA_VERSION_V2,
 } from "../../site/templateTypes.ts";
 import {
+  ALLOWED_BUILTIN_NAV_TARGETS,
+  MAX_NAV_COLUMN_TITLE_RUNES,
+  MAX_NAV_FOOTER_COLUMNS,
+  MAX_NAV_FOOTER_LINKS_PER_COLUMN,
+  MAX_NAV_HEADER_LINKS,
+  MAX_NAV_LABEL_RUNES,
+  MAX_SEO_META_DESC_RUNES,
+  MAX_SEO_META_TITLE_RUNES,
   checkUnsafeText,
   createDefaultLayoutConfig,
   createDefaultPagesConfig,
   normalizeSiteTemplateConfig,
+  resolveNavigationLinkHref,
+  validateExternalNavUrlStrict,
   validateImageUrlStrict,
   validateSafeHrefStrict,
   validateSiteTemplateJson,
@@ -49,11 +66,19 @@ import {
 
 export {
   ALLOWED_BLOCK_TYPES,
+  ALLOWED_BUILTIN_NAV_TARGETS,
   ALLOWED_V2_SECTION_TYPES,
   MAX_BLOCKS_PER_SECTION,
   MAX_CONFIG_BYTES,
   MAX_HOME_SECTIONS,
+  MAX_NAV_COLUMN_TITLE_RUNES,
+  MAX_NAV_FOOTER_COLUMNS,
+  MAX_NAV_FOOTER_LINKS_PER_COLUMN,
+  MAX_NAV_HEADER_LINKS,
+  MAX_NAV_LABEL_RUNES,
   MAX_PAGE_SECTIONS,
+  MAX_SEO_META_DESC_RUNES,
+  MAX_SEO_META_TITLE_RUNES,
   MAX_TOTAL_SECTIONS,
   SECTION_VARIANTS_BY_TYPE,
   SITE_SCHEMA_VERSION_V2,
@@ -61,10 +86,82 @@ export {
   createDefaultLayoutConfig,
   createDefaultPagesConfig,
   normalizeSiteTemplateConfig,
+  resolveNavigationLinkHref,
+  validateExternalNavUrlStrict,
   validateImageUrlStrict,
   validateSafeHrefStrict,
   validateSiteTemplateJson,
 };
+
+export const BUILTIN_NAV_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "/", label: "Trang chủ (/)" },
+  { value: "/products", label: "Sản phẩm (/products)" },
+  { value: "/flash-sale", label: "Flash Sale (/flash-sale)" },
+  { value: "/vouchers", label: "Mã giảm giá (/vouchers)" },
+  { value: "/about", label: "Giới thiệu (/about)" },
+  { value: "/policies", label: "Chính sách bán hàng (/policies)" },
+  { value: "/track-order", label: "Tra cứu đơn hàng (/track-order)" },
+];
+
+export const NAV_LINK_KIND_OPTIONS: ReadonlyArray<{
+  value: SiteNavigationLinkKind;
+  label: string;
+}> = [
+  { value: "builtin", label: "Trang có sẵn" },
+  { value: "page", label: "Trang nội dung" },
+  { value: "collection", label: "Bộ sưu tập" },
+  { value: "product", label: "Sản phẩm" },
+  { value: "external", label: "Liên kết ngoài (https://)" },
+];
+
+export function createDefaultNavigationLink(
+  existingIds: ReadonlySet<string> | number,
+  kind: SiteNavigationLinkKind = "builtin"
+): SiteNavigationLink {
+  const used = typeof existingIds === "number" ? new Set<string>() : new Set<string>(existingIds);
+  let seq = typeof existingIds === "number" ? existingIds + 1 : used.size + 1;
+  let id = `nav-${seq}`;
+  while (used.has(id)) {
+    seq += 1;
+    id = `nav-${seq}`;
+  }
+  switch (kind) {
+    case "page":
+      return { id, label: "Trang nội dung", kind: "page", target: "" };
+    case "collection":
+      return { id, label: "Bộ sưu tập", kind: "collection", target: "" };
+    case "product":
+      return { id, label: "Sản phẩm", kind: "product", target: "" };
+    case "external":
+      return { id, label: "Liên kết ngoài", kind: "external", target: "", open_in_new_tab: true };
+    case "builtin":
+    default:
+      return { id, label: "Sản phẩm", kind: "builtin", target: "/products" };
+  }
+}
+
+export function createDefaultHeaderNavigation(): SiteNavigationLink[] {
+  return [
+    { id: "nav-products", label: "Sản phẩm", kind: "builtin", target: "/products" },
+    { id: "nav-flash-sale", label: "Flash Sale", kind: "builtin", target: "/flash-sale" },
+    { id: "nav-vouchers", label: "Mã giảm giá", kind: "builtin", target: "/vouchers" },
+    { id: "nav-about", label: "Giới thiệu", kind: "builtin", target: "/about" },
+  ];
+}
+
+export function createDefaultFooterColumn(existingCount: number): SiteFooterColumn {
+  return {
+    title: existingCount === 0 ? "Thông tin" : `Cột liên kết ${existingCount + 1}`,
+    links: [
+      {
+        id: `ft-${existingCount + 1}-1`,
+        label: "Chính sách bán hàng",
+        kind: "builtin",
+        target: "/policies",
+      },
+    ],
+  };
+}
 
 export const MAX_SECTIONS = 20;
 export const MIN_WCAG_CONTRAST = 4.5;
@@ -800,7 +897,7 @@ export function createSectionTemplate(type: SiteSectionType, existingCount: numb
         props: {
           title: "Dòng sản phẩm chủ lực",
           subtitle: "Nhóm sản phẩm nổi bật của cửa hàng, sẵn sàng giao ngay.",
-          collection_slug: "co-ban-hang-ngay",
+          collection_slug: "",
           category_slug: "",
           image_url: "/banners/fabric-closeup.jpg",
           limit: 4,
@@ -1416,8 +1513,51 @@ function cleanSectionV2Payload(sec: SiteSectionV2): SiteSectionV2 {
   }
 }
 
+function cleanNavigationLinkPayload(link: SiteNavigationLink): SiteNavigationLink {
+  return {
+    id: link.id.trim(),
+    label: link.label.trim(),
+    kind: link.kind,
+    target: link.target.trim(),
+    ...(link.open_in_new_tab ? { open_in_new_tab: true } : {}),
+  };
+}
+
+function cleanNavigationPayload(
+  nav: SiteNavigationConfig | undefined
+): SiteNavigationConfig | undefined {
+  if (!nav) return undefined;
+  const header = (nav.header ?? []).map(cleanNavigationLinkPayload);
+  const footer_columns = (nav.footer_columns ?? []).map((col) => ({
+    title: col.title.trim(),
+    links: (col.links ?? []).map(cleanNavigationLinkPayload),
+  }));
+  if (header.length === 0 && footer_columns.length === 0) {
+    return undefined;
+  }
+  return { header, footer_columns };
+}
+
+function cleanSeoPayload(seo: SiteSeoConfig | undefined): SiteSeoConfig | undefined {
+  if (!seo) return undefined;
+  const meta_title = (seo.meta_title ?? "").trim();
+  const meta_description = (seo.meta_description ?? "").trim();
+  const og_image_url = (seo.og_image_url ?? "").trim();
+  if (!meta_title && !meta_description && !og_image_url) {
+    return undefined;
+  }
+  return {
+    ...(meta_title ? { meta_title } : {}),
+    ...(meta_description ? { meta_description } : {}),
+    ...(og_image_url ? { og_image_url } : {}),
+  };
+}
+
 /** Clean v2 template payload before sending to strict DisallowUnknownFields backend validator. */
 export function buildCleanTemplateConfigPayload(config: SiteTemplateConfig): SiteTemplateConfig {
+  const cleanedNavigation = cleanNavigationPayload(config.navigation);
+  const cleanedSeo = cleanSeoPayload(config.seo);
+
   return {
     schema_version: SITE_SCHEMA_VERSION_V2,
     template_id: (config.template_id || "custom").trim().toLowerCase(),
@@ -1485,6 +1625,8 @@ export function buildCleanTemplateConfigPayload(config: SiteTemplateConfig): Sit
         sections: (config.pages.info.sections ?? []).map(cleanSectionV2Payload),
       },
     },
+    ...(cleanedNavigation ? { navigation: cleanedNavigation } : {}),
+    ...(cleanedSeo ? { seo: cleanedSeo } : {}),
   };
 }
 

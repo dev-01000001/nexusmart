@@ -114,23 +114,26 @@ function selectCollectionProducts(
   allProducts: Product[],
   categorySlug: string | undefined,
   collectionSlug: string | undefined,
-  limit: number
+  limit: number,
+  collectionProductsBySlug?: Record<string, Product[]>
 ): Product[] {
   const cap = Math.max(1, Math.min(24, limit > 0 ? limit : 4));
+  const cleanCol = (collectionSlug || "").trim();
+  const cleanColLower = cleanCol.toLowerCase();
+
+  if (cleanCol && collectionProductsBySlug) {
+    const resolved = collectionProductsBySlug[cleanCol] ?? collectionProductsBySlug[cleanColLower];
+    if (Array.isArray(resolved)) {
+      return resolved.slice(0, cap);
+    }
+  }
+
   let filtered = allProducts;
 
   const cleanCat = (categorySlug || "").trim().toLowerCase();
   if (cleanCat) {
     const byCat = filtered.filter((p) => p.categorySlug.toLowerCase() === cleanCat);
     if (byCat.length > 0) filtered = byCat;
-  }
-
-  const cleanCol = (collectionSlug || "").trim().toLowerCase();
-  if (cleanCol) {
-    const byCol = filtered.filter((p) =>
-      (p.collectionSlugs ?? []).some((slug) => slug.toLowerCase() === cleanCol)
-    );
-    if (byCol.length > 0) filtered = byCol;
   }
 
   return filtered.slice(0, cap);
@@ -291,7 +294,8 @@ function renderCollectionSection(
   tpl: SiteTemplateConfig,
   products: Product[],
   cardStyle: SiteCardStyle,
-  previewMode: boolean
+  previewMode: boolean,
+  collectionProductsBySlug?: Record<string, Product[]>
 ) {
   const { props, variant, settings, blocks } = section;
   const archetype = tpl.layout.archetype;
@@ -301,16 +305,20 @@ function renderCollectionSection(
     products,
     props.category_slug,
     props.collection_slug,
-    maxItems
+    maxItems,
+    collectionProductsBySlug
   );
   const bannerImg =
     sanitizeSafeImageUrl(props.image_url) ||
     sanitizeSafeImageUrl(tpl.theme.banner_url) ||
     sanitizeSafeImageUrl(items[0]?.onModelImage) ||
     "/banners/fabric-closeup.jpg";
-  const viewHref = props.category_slug
-    ? `/products?cat=${encodeURIComponent(props.category_slug)}`
-    : "/products";
+  const cleanCollectionSlug = (props.collection_slug ?? "").trim();
+  const viewHref = cleanCollectionSlug
+    ? `/collections/${encodeURIComponent(cleanCollectionSlug)}`
+    : props.category_slug
+      ? `/products?cat=${encodeURIComponent(props.category_slug)}`
+      : "/products";
   const gridClass = resolveProductGridClass(archetype, undefined, settings?.columns, items.length);
   const surf = sectionSurfaceAttr(section, "surface");
   const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
@@ -1384,6 +1392,7 @@ export function SiteRenderer({
   categories = [],
   previewMode = false,
   sectionsOverride,
+  collectionProductsBySlug,
 }: SiteRendererProps) {
   const tpl: SiteTemplateConfig = normalizeSiteTemplateConfig(config, shop.name) ?? {
     schema_version: 2,
@@ -1486,7 +1495,14 @@ export function SiteRenderer({
           case "featured_products":
             return renderFeaturedProductsSection(section, tpl, products, cardStyle, previewMode);
           case "collection":
-            return renderCollectionSection(section, tpl, products, cardStyle, previewMode);
+            return renderCollectionSection(
+              section,
+              tpl,
+              products,
+              cardStyle,
+              previewMode,
+              collectionProductsBySlug
+            );
           case "text":
             return renderTextSection(section, tpl, previewMode);
           case "banner":

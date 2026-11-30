@@ -143,6 +143,35 @@ export function revalidateSiteCache(
 }
 
 /**
+ * Best-effort cache invalidation after Seller Site Page publish / unpublish / delete mutations.
+ * Looks up the seller's active site hosts so `site-host:<host>`, `/s/[host]` layouts, and
+ * `sitemap.xml` reflect changes immediately.
+ */
+export async function revalidateSellerSitePagesCache(
+  shopId: string,
+  siteId?: string
+): Promise<void> {
+  try {
+    const res = await gw<{ site?: RawGwSite | null }>("/api/v1/seller/site");
+    const site = normalizeGwSite(res.site);
+    if (site) {
+      revalidateSiteCache(site);
+      return;
+    }
+  } catch {
+    // Fall through to shop/site-level tag invalidation.
+  }
+  revalidateDomainCaches({ shopId });
+  try {
+    if (siteId) {
+      revalidateTag(`site:${siteId}`);
+    }
+  } catch {
+    // Revalidation is best-effort outside static-cache contexts.
+  }
+}
+
+/**
  * Inspect gateway error detail on the server (never leaking raw backend strings) to choose a
  * helpful Vietnamese validation message for the seller or admin UI.
  */
@@ -157,6 +186,16 @@ export function resolveSiteErrorMessage(err: unknown): {
   const detail = err.detail.toLowerCase();
   const code = err.code.toUpperCase();
 
+  if (err.safeMessageSpecific && err.safeMessage) {
+    return { status: err.status, code: err.code, message: err.safeMessage };
+  }
+  if (detail.includes("thư viện ảnh của cửa hàng")) {
+    return {
+      status: 400,
+      code: "UNSAFE_IMAGE_URL",
+      message: "Ảnh phải thuộc thư viện ảnh của cửa hàng bạn.",
+    };
+  }
   if (
     code === "ALREADY_EXISTS" ||
     detail.includes("subdomain already") ||

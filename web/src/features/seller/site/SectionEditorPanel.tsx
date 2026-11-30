@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { SingleMediaUploadButton } from "@/components/app/MediaUploader";
 import { Badge } from "@/components/ui/badge";
@@ -55,13 +56,6 @@ export interface SectionEditorPanelProps {
 
 const DEFAULT_SELECT_VALUE = "__default__";
 
-const COLLECTION_SUGGESTIONS: ReadonlyArray<{ slug: string; label: string }> = [
-  { slug: "co-ban-hang-ngay", label: "Cơ bản hằng ngày" },
-  { slug: "cong-so-gon-gang", label: "Công sở gọn gàng" },
-  { slug: "chay-bo-tap-luyen", label: "Chạy bộ & Tập luyện" },
-  { slug: "soi-xanh-nexus", label: "Sợi Xanh Nexus" },
-];
-
 const INTERNAL_HREF_SUGGESTIONS: ReadonlyArray<{ href: string; label: string }> = [
   { href: "/products", label: "Tất cả sản phẩm" },
   { href: "/flash-sale", label: "Flash Sale của cửa hàng" },
@@ -74,6 +68,7 @@ export function SectionEditorPanel({
   section,
   products,
   categories,
+  collections = [],
   onChange,
 }: SectionEditorPanelProps) {
   const [newBlockType, setNewBlockType] = useState<SiteBlockType>("badge");
@@ -1133,48 +1128,64 @@ export function SectionEditorPanel({
             </Field>
 
             <Field className="gap-1.5">
-              <FieldLabel htmlFor="sec-col-slug" className="text-xs font-medium">
-                Mã bộ sưu tập (tùy chọn)
-              </FieldLabel>
-              <Input
-                id="sec-col-slug"
-                type="text"
-                value={section.props.collection_slug ?? ""}
-                maxLength={80}
-                onChange={(e) =>
-                  onChange({
-                    ...section,
-                    props: { ...section.props, collection_slug: e.target.value },
-                  })
-                }
-                placeholder="co-ban-hang-ngay"
-                className="h-8 bg-card text-[13px]"
-              />
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {COLLECTION_SUGGESTIONS.map((col) => {
-                  const active = section.props.collection_slug === col.slug;
-                  return (
-                    <button
-                      key={col.slug}
-                      type="button"
-                      onClick={() =>
+              <div className="flex items-center justify-between gap-2">
+                <FieldLabel htmlFor="sec-col-slug" className="text-xs font-medium">
+                  Bộ sưu tập
+                </FieldLabel>
+                <Link
+                  href="/seller/products/collections/new"
+                  className="text-xs font-medium text-brand hover:underline"
+                >
+                  Tạo bộ sưu tập mới
+                </Link>
+              </div>
+              {(() => {
+                const currentSlug = (section.props.collection_slug ?? "").trim();
+                const hasCurrentInList =
+                  !currentSlug || collections.some((col) => col.slug === currentSlug);
+                return (
+                  <>
+                    <Select
+                      value={currentSlug || DEFAULT_SELECT_VALUE}
+                      onValueChange={(v) =>
                         onChange({
                           ...section,
-                          props: { ...section.props, collection_slug: col.slug },
+                          props: {
+                            ...section.props,
+                            collection_slug: v === DEFAULT_SELECT_VALUE ? "" : v,
+                          },
                         })
                       }
-                      className={cn(
-                        "inline-flex min-h-7 items-center rounded-sm border px-2 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        active
-                          ? "border-brand/40 bg-badge-info-bg text-badge-info-ink"
-                          : "border-border bg-muted/60 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                      )}
                     >
-                      {col.label}
-                    </button>
-                  );
-                })}
-              </div>
+                      <SelectTrigger id="sec-col-slug" size="sm" className="w-full bg-card">
+                        <SelectValue placeholder="Chọn bộ sưu tập của cửa hàng" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={DEFAULT_SELECT_VALUE}>Không chọn bộ sưu tập</SelectItem>
+                        {!hasCurrentInList ? (
+                          <SelectItem value={currentSlug}>{currentSlug} (không tồn tại)</SelectItem>
+                        ) : null}
+                        {collections.map((col) => (
+                          <SelectItem key={col.id} value={col.slug}>
+                            {col.title} ({col.product_count} sản phẩm
+                            {!col.is_visible ? ", đang ẩn" : ""})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {!hasCurrentInList ? (
+                      <FieldDescription className="text-xs text-muted-foreground">
+                        Bộ sưu tập đang gán không còn tồn tại. Vui lòng chọn bộ sưu tập khác hoặc bỏ
+                        chọn.
+                      </FieldDescription>
+                    ) : collections.length === 0 ? (
+                      <FieldDescription className="text-xs text-muted-foreground">
+                        Cửa hàng chưa có bộ sưu tập nào. Chọn Tạo bộ sưu tập mới để bắt đầu.
+                      </FieldDescription>
+                    ) : null}
+                  </>
+                );
+              })()}
             </Field>
 
             <Field className="gap-1.5">

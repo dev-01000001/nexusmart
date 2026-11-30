@@ -1,5 +1,5 @@
-// Server-only sitemap loader stub for Wave 2 site pages (W2-0b).
-// W2-C replaces this stub with real Gateway calls to GET /api/v1/sites/by-host/pages?host=...
+// Server-only sitemap loader for published storefront content pages.
+import { loadPublicSitePagesByHostServer } from "./sitePages";
 
 export interface SitemapSitePageEntry {
   slug: string;
@@ -10,6 +10,12 @@ export interface SitemapSitePageEntry {
 }
 
 export async function loadSitemapSitePages(host: string): Promise<SitemapSitePageEntry[]> {
-  void host;
-  return [];
+  const pages = await loadPublicSitePagesByHostServer(host);
+  return pages.map((page) => ({
+    slug: page.slug,
+    is_system: Boolean(page.is_system),
+    status: "PUBLISHED",
+    published_at: page.published_at,
+    updated_at: page.updated_at,
+  }));
 }

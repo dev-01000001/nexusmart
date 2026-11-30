@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import type { ResolvedSiteNavItem } from "../SiteChrome";
 import { SITE_NAV_ITEMS } from "../siteNav";
 
 export interface SiteMobileDrawerProps {
@@ -14,6 +15,7 @@ export interface SiteMobileDrawerProps {
   pathname: string;
   isAuthenticated: boolean;
   loginHref: string;
+  navItems?: ReadonlyArray<ResolvedSiteNavItem>;
 }
 
 function isActivePath(pathname: string, href: string): boolean {
@@ -28,8 +30,28 @@ export function SiteMobileDrawer({
   pathname,
   isAuthenticated,
   loginHref,
+  navItems,
 }: SiteMobileDrawerProps) {
   const close = () => onOpenChange(false);
+  const hasCustomNav = Boolean(navItems && navItems.length > 0);
+  const resolvedItems: ReadonlyArray<ResolvedSiteNavItem> = hasCustomNav
+    ? (navItems ?? [])
+    : [
+        ...SITE_NAV_ITEMS.map((item) => ({
+          id: item.key,
+          label: item.label,
+          href: item.href,
+          external: false,
+          openInNewTab: false,
+        })),
+        {
+          id: "policies",
+          label: "Chính sách",
+          href: "/policies",
+          external: false,
+          openInNewTab: false,
+        },
+      ];
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -48,38 +70,42 @@ export function SiteMobileDrawer({
           className="flex flex-1 flex-col gap-1.5 overflow-y-auto px-4 py-4"
           aria-label="Điều hướng di động"
         >
-          {SITE_NAV_ITEMS.map((item) => {
-            const active = isActivePath(pathname, item.href);
+          {resolvedItems.map((item) => {
+            const active = !item.external && isActivePath(pathname, item.href);
+            const itemCls = cn(
+              "flex min-h-11 items-center rounded-md px-3.5 text-[15px] font-medium transition-colors",
+              active
+                ? "bg-primary text-primary-foreground"
+                : "bg-background text-foreground hover:bg-accent hover:text-accent-foreground"
+            );
+            if (item.external) {
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  target={item.openInNewTab ? "_blank" : undefined}
+                  rel="noopener noreferrer"
+                  onClick={close}
+                  className={itemCls}
+                >
+                  {item.label}
+                </a>
+              );
+            }
             return (
               <Link
-                key={item.key}
+                key={item.id}
                 href={item.href}
+                target={item.openInNewTab ? "_blank" : undefined}
+                rel={item.openInNewTab ? "noopener noreferrer" : undefined}
                 onClick={close}
                 aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex min-h-11 items-center rounded-md px-3.5 text-[15px] font-medium transition-colors",
-                  active
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-background text-foreground hover:bg-accent hover:text-accent-foreground"
-                )}
+                className={itemCls}
               >
                 {item.label}
               </Link>
             );
           })}
-          <Link
-            href="/policies"
-            onClick={close}
-            aria-current={isActivePath(pathname, "/policies") ? "page" : undefined}
-            className={cn(
-              "flex min-h-11 items-center rounded-md px-3.5 text-[15px] font-medium transition-colors",
-              isActivePath(pathname, "/policies")
-                ? "bg-primary text-primary-foreground"
-                : "bg-background text-foreground hover:bg-accent hover:text-accent-foreground"
-            )}
-          >
-            Chính sách
-          </Link>
         </nav>
 
         <Separator />

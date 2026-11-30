@@ -3,9 +3,15 @@
 // Pure TS (zero DOM/Node-only APIs) — safe for RSC, client components, and Node 22 unit tests.
 
 import {
+  ALLOWED_NAVIGATION_LINK_KINDS,
   ALLOWED_SITE_FONTS,
   DEFAULT_SITE_THEME,
   type SiteFontFamily,
+  type SiteFooterColumn,
+  type SiteNavigationConfig,
+  type SiteNavigationLink,
+  type SiteNavigationLinkKind,
+  type SiteSeoConfig,
 } from "../../lib/site/types.ts";
 import { checkThemeContrast, isValidHexColor } from "../../lib/site/theme.ts";
 import {
@@ -55,6 +61,29 @@ import {
 const TEMPLATE_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const CONTROL_CHAR_NO_NL_RE = /[\u0000-\u001F\u007F]/;
 const CONTROL_CHAR_ALLOW_NL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+export const ALLOWED_BUILTIN_NAV_TARGETS = [
+  "/",
+  "/products",
+  "/flash-sale",
+  "/vouchers",
+  "/about",
+  "/policies",
+  "/track-order",
+] as const;
+
+export const MAX_NAV_HEADER_LINKS = 8;
+export const MAX_NAV_FOOTER_COLUMNS = 3;
+export const MAX_NAV_FOOTER_LINKS_PER_COLUMN = 8;
+export const MAX_NAV_ID_RUNES = 64;
+export const MAX_NAV_LABEL_RUNES = 40;
+export const MAX_NAV_COLUMN_TITLE_RUNES = 40;
+export const MAX_NAV_SLUG_LENGTH = 80;
+export const MAX_SEO_META_TITLE_RUNES = 70;
+export const MAX_SEO_META_DESC_RUNES = 160;
+
+const NAV_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SHOP_MEDIA_FILE_RE = /^[0-9a-f]{64}\.(jpg|png|webp)$/;
 
 // Explicit save-time XSS, style injection, and SVG payload patterns.
 const UNSAFE_TEXT_PATTERNS: ReadonlyArray<{ re: RegExp; reason: string }> = [
@@ -510,6 +539,117 @@ export function validateImageUrlStrict(raw: unknown, required = false): string |
     }
   }
   return null;
+}
+
+/** Validates an external navigation URL (https:// only, no userinfo, no SSRF/private/IP host). */
+export function validateExternalNavUrlStrict(raw: unknown): string | null {
+  if (typeof raw !== "string") return "Đường dẫn ngoài phải là chuỗi ký tự.";
+  const s = raw.trim();
+  if (!s) return "Đường dẫn ngoài là bắt buộc.";
+  const hrefErr = validateSafeHrefStrict(raw);
+  if (hrefErr) return hrefErr;
+  if (s.startsWith("/")) {
+    return "Liên kết ngoài phải bắt đầu bằng https://.";
+  }
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) {
+      return "Liên kết ngoài chỉ chấp nhận https:// hợp lệ và không chứa thông tin đăng nhập.";
+    }
+    if (isPrivateOrInternalHost(parsed.hostname)) {
+      return "Liên kết ngoài không được trỏ tới địa chỉ IP hoặc máy chủ nội bộ.";
+    }
+    return null;
+  } catch {
+    return "Đường dẫn ngoài không hợp lệ.";
+  }
+}
+
+/**
+ * Enforces `/media/shops/<own_shop_id>/<64-hex>.(jpg|png|webp)` ownership whenever an image URL
+ * points into `/media/shops/`, matching Go `ValidateShopMediaOwnership`.
+ */
+export function validateShopMediaOwnership(raw: string, shopId: string): string | null {
+  const s = raw.trim();
+  if (!s) return null;
+  let path = s;
+  let hasQueryOrFragment = false;
+  if (!s.startsWith("/")) {
+    try {
+      const parsed = new URL(s);
+      path = parsed.pathname;
+      hasQueryOrFragment = Boolean(parsed.search || parsed.hash);
+    } catch {
+      return "Đường dẫn ảnh không hợp lệ.";
+    }
+  }
+  let decoded = path;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const next = decodeURIComponent(decoded);
+      if (next === decoded) break;
+      decoded = next;
+    } catch {
+      return "Đường dẫn ảnh chứa mã hóa không hợp lệ.";
+    }
+  }
+  if (decoded.includes("..") || decoded.includes("//") || decoded.includes("\\")) {
+    return 'Đường dẫn ảnh không được chứa "..", "//" hoặc "\\".';
+  }
+  if (!decoded.toLowerCase().startsWith("/media/shops/")) {
+    return null;
+  }
+  const owner = shopId.trim().toLowerCase();
+  if (!path.startsWith("/media/shops/") || !owner || hasQueryOrFragment || /[%?#;]/.test(path)) {
+    return "Ảnh phải thuộc thư viện ảnh của cửa hàng bạn.";
+  }
+  const rest = path.slice("/media/shops/".length);
+  const slashIdx = rest.indexOf("/");
+  if (slashIdx <= 0) {
+    return "Ảnh phải thuộc thư viện ảnh của cửa hàng bạn.";
+  }
+  const mediaShopId = rest.slice(0, slashIdx);
+  const filename = rest.slice(slashIdx + 1);
+  if (mediaShopId !== owner || !SHOP_MEDIA_FILE_RE.test(filename)) {
+    return "Ảnh phải thuộc thư viện ảnh của cửa hàng bạn.";
+  }
+  return null;
+}
+
+/**
+ * Resolves a validated `SiteNavigationLink` into its public storefront `href` and external flag.
+ * Returns `null` if the link fails defensive runtime checks.
+ */
+export function resolveNavigationLinkHref(
+  link: Pick<SiteNavigationLink, "kind" | "target">
+): { href: string; external: boolean } | null {
+  const kind = typeof link.kind === "string" ? link.kind.trim() : "";
+  const target = typeof link.target === "string" ? link.target.trim() : "";
+  if (!target || CONTROL_CHAR_NO_NL_RE.test(target)) return null;
+
+  switch (kind) {
+    case "builtin":
+      if ((ALLOWED_BUILTIN_NAV_TARGETS as readonly string[]).includes(target)) {
+        return { href: target, external: false };
+      }
+      return null;
+    case "page":
+      if (target.length > MAX_NAV_SLUG_LENGTH || !NAV_SLUG_RE.test(target)) return null;
+      if (target === "about") return { href: "/about", external: false };
+      if (target === "policies") return { href: "/policies", external: false };
+      return { href: `/pages/${encodeURIComponent(target)}`, external: false };
+    case "collection":
+      if (target.length > MAX_NAV_SLUG_LENGTH || !NAV_SLUG_RE.test(target)) return null;
+      return { href: `/collections/${encodeURIComponent(target)}`, external: false };
+    case "product":
+      if (target.length > MAX_NAV_SLUG_LENGTH || !NAV_SLUG_RE.test(target)) return null;
+      return { href: `/products/${encodeURIComponent(target)}`, external: false };
+    case "external":
+      if (validateExternalNavUrlStrict(target) !== null) return null;
+      return { href: target, external: true };
+    default:
+      return null;
+  }
 }
 
 /** Defensive runtime sanitizer for image URLs in React renderers. */
@@ -1164,6 +1304,8 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
       "layout",
       "sections",
       "pages",
+      "navigation",
+      "seo",
     ]);
   }
 
@@ -1517,6 +1659,242 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     }
   }
 
+  function validateNavLink(
+    raw: unknown,
+    path: string,
+    seenIds: Set<string>
+  ): SiteNavigationLink | null {
+    if (!isRecord(raw)) {
+      addIssue(path, "INVALID_TYPE", "Mỗi mục điều hướng phải là một đối tượng JSON.");
+      return null;
+    }
+    checkAllowedKeys(raw, path, ["id", "label", "kind", "target", "open_in_new_tab"]);
+    const id = checkText(raw.id, `${path}.id`, 1, MAX_NAV_ID_RUNES, false);
+    if (id) {
+      if (seenIds.has(id)) {
+        addIssue(`${path}.id`, "DUPLICATE_ID", `Mã mục điều hướng "${id}" bị trùng lặp.`);
+      } else {
+        seenIds.add(id);
+      }
+    }
+    const label = checkText(raw.label, `${path}.label`, 1, MAX_NAV_LABEL_RUNES, false);
+    const kind = checkEnum<SiteNavigationLinkKind>(
+      raw.kind,
+      `${path}.kind`,
+      ALLOWED_NAVIGATION_LINK_KINDS,
+      "builtin",
+      true
+    );
+
+    let target = "";
+    if (typeof raw.target !== "string") {
+      addIssue(`${path}.target`, "INVALID_TYPE", "Đích liên kết phải là chuỗi ký tự.");
+    } else if (CONTROL_CHAR_NO_NL_RE.test(raw.target)) {
+      addIssue(
+        `${path}.target`,
+        "INVALID_CHARS",
+        "Đích liên kết chứa ký tự điều khiển không hợp lệ."
+      );
+    } else {
+      const trimmedTarget = raw.target.trim();
+      switch (kind) {
+        case "builtin":
+          if (!(ALLOWED_BUILTIN_NAV_TARGETS as readonly string[]).includes(trimmedTarget)) {
+            addIssue(
+              `${path}.target`,
+              "INVALID_TARGET",
+              `Đường dẫn có sẵn "${trimmedTarget}" không được hỗ trợ.`
+            );
+          } else {
+            target = trimmedTarget;
+          }
+          break;
+        case "page":
+        case "collection":
+        case "product":
+          if (
+            trimmedTarget.length === 0 ||
+            trimmedTarget.length > MAX_NAV_SLUG_LENGTH ||
+            !NAV_SLUG_RE.test(trimmedTarget)
+          ) {
+            addIssue(
+              `${path}.target`,
+              "INVALID_TARGET",
+              `Đường dẫn (slug) cần dài 1–${MAX_NAV_SLUG_LENGTH} ký tự gồm chữ thường, số và dấu gạch ngang.`
+            );
+          } else {
+            target = trimmedTarget;
+          }
+          break;
+        case "external": {
+          const extErr = validateExternalNavUrlStrict(raw.target);
+          if (extErr) {
+            addIssue(`${path}.target`, "UNSAFE_URL", extErr);
+          } else {
+            target = trimmedTarget;
+          }
+          break;
+        }
+      }
+    }
+
+    const open_in_new_tab = checkBool(raw.open_in_new_tab, `${path}.open_in_new_tab`, false);
+    return {
+      id,
+      label,
+      kind,
+      target,
+      ...(open_in_new_tab ? { open_in_new_tab: true } : {}),
+    };
+  }
+
+  let navigation: SiteNavigationConfig | undefined;
+  if (!isV1 && rootVal.navigation !== undefined && rootVal.navigation !== null) {
+    if (!isRecord(rootVal.navigation)) {
+      addIssue("navigation", "INVALID_TYPE", "Khối navigation phải là một đối tượng JSON.");
+    } else {
+      const rn = rootVal.navigation;
+      checkAllowedKeys(rn, "navigation", ["header", "footer_columns"]);
+
+      const header: SiteNavigationLink[] = [];
+      if (rn.header !== undefined && rn.header !== null) {
+        if (!Array.isArray(rn.header)) {
+          addIssue("navigation.header", "INVALID_TYPE", "navigation.header phải là một mảng.");
+        } else {
+          if (rn.header.length > MAX_NAV_HEADER_LINKS) {
+            addIssue(
+              "navigation.header",
+              "TOO_MANY_ITEMS",
+              `Menu đầu trang hỗ trợ tối đa ${MAX_NAV_HEADER_LINKS} mục.`
+            );
+          }
+          const seenHeaderIds = new Set<string>();
+          for (let i = 0; i < Math.min(rn.header.length, MAX_NAV_HEADER_LINKS); i++) {
+            const link = validateNavLink(rn.header[i], `navigation.header[${i}]`, seenHeaderIds);
+            if (link) header.push(link);
+          }
+        }
+      }
+
+      const footer_columns: SiteFooterColumn[] = [];
+      if (rn.footer_columns !== undefined && rn.footer_columns !== null) {
+        if (!Array.isArray(rn.footer_columns)) {
+          addIssue(
+            "navigation.footer_columns",
+            "INVALID_TYPE",
+            "navigation.footer_columns phải là một mảng."
+          );
+        } else {
+          if (rn.footer_columns.length > MAX_NAV_FOOTER_COLUMNS) {
+            addIssue(
+              "navigation.footer_columns",
+              "TOO_MANY_ITEMS",
+              `Chân trang hỗ trợ tối đa ${MAX_NAV_FOOTER_COLUMNS} cột liên kết.`
+            );
+          }
+          const seenColIds = new Set<string>();
+          for (let i = 0; i < Math.min(rn.footer_columns.length, MAX_NAV_FOOTER_COLUMNS); i++) {
+            const rawCol = rn.footer_columns[i];
+            const colPath = `navigation.footer_columns[${i}]`;
+            if (!isRecord(rawCol)) {
+              addIssue(colPath, "INVALID_TYPE", "Mỗi cột chân trang phải là đối tượng JSON.");
+              continue;
+            }
+            checkAllowedKeys(rawCol, colPath, ["id", "title", "links"]);
+            if (rawCol.id !== undefined && rawCol.id !== "") {
+              const colId = checkText(rawCol.id, `${colPath}.id`, 1, MAX_NAV_ID_RUNES, false);
+              if (colId) {
+                if (seenColIds.has(colId)) {
+                  addIssue(
+                    `${colPath}.id`,
+                    "DUPLICATE_ID",
+                    `Mã cột chân trang "${colId}" bị trùng lặp.`
+                  );
+                } else {
+                  seenColIds.add(colId);
+                }
+              }
+            }
+            const title = checkText(
+              rawCol.title,
+              `${colPath}.title`,
+              1,
+              MAX_NAV_COLUMN_TITLE_RUNES,
+              false
+            );
+            const links: SiteNavigationLink[] = [];
+            if (!Array.isArray(rawCol.links)) {
+              addIssue(
+                `${colPath}.links`,
+                "INVALID_TYPE",
+                "Danh sách liên kết trong cột phải là một mảng."
+              );
+            } else {
+              if (
+                rawCol.links.length < 1 ||
+                rawCol.links.length > MAX_NAV_FOOTER_LINKS_PER_COLUMN
+              ) {
+                addIssue(
+                  `${colPath}.links`,
+                  "INVALID_LENGTH",
+                  `Mỗi cột chân trang cần từ 1 đến ${MAX_NAV_FOOTER_LINKS_PER_COLUMN} liên kết.`
+                );
+              }
+              const seenLinkIds = new Set<string>();
+              for (
+                let j = 0;
+                j < Math.min(rawCol.links.length, MAX_NAV_FOOTER_LINKS_PER_COLUMN);
+                j++
+              ) {
+                const link = validateNavLink(
+                  rawCol.links[j],
+                  `${colPath}.links[${j}]`,
+                  seenLinkIds
+                );
+                if (link) links.push(link);
+              }
+            }
+            footer_columns.push({ title, links });
+          }
+        }
+      }
+
+      navigation = { header, footer_columns };
+    }
+  }
+
+  let seo: SiteSeoConfig | undefined;
+  if (!isV1 && rootVal.seo !== undefined && rootVal.seo !== null) {
+    if (!isRecord(rootVal.seo)) {
+      addIssue("seo", "INVALID_TYPE", "Khối seo phải là một đối tượng JSON.");
+    } else {
+      const rs = rootVal.seo;
+      checkAllowedKeys(rs, "seo", ["meta_title", "meta_description", "og_image_url"]);
+      const meta_title = checkText(
+        rs.meta_title,
+        "seo.meta_title",
+        0,
+        MAX_SEO_META_TITLE_RUNES,
+        false
+      );
+      const meta_description = checkText(
+        rs.meta_description,
+        "seo.meta_description",
+        0,
+        MAX_SEO_META_DESC_RUNES,
+        false
+      );
+      const ogErr = validateImageUrlStrict(rs.og_image_url, false);
+      if (ogErr) addIssue("seo.og_image_url", "UNSAFE_IMAGE_URL", ogErr);
+      const og_image_url = typeof rs.og_image_url === "string" ? rs.og_image_url.trim() : "";
+      seo = {
+        ...(meta_title ? { meta_title } : {}),
+        ...(meta_description ? { meta_description } : {}),
+        ...(og_image_url ? { og_image_url } : {}),
+      };
+    }
+  }
+
   const totalSections =
     sections.length +
     (pages.catalog.sections?.length ?? 0) +
@@ -1544,6 +1922,8 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
       layout,
       sections,
       pages,
+      ...(navigation ? { navigation } : {}),
+      ...(seo ? { seo } : {}),
     },
     issues: [],
   };
@@ -1675,6 +2055,70 @@ export function normalizeSiteTemplateConfig(
         )
     : [];
 
+  let fallbackNavigation: SiteNavigationConfig | undefined;
+  if (isRecord(obj.navigation)) {
+    const parseLink = (raw: unknown): SiteNavigationLink | null => {
+      if (!isRecord(raw)) return null;
+      const id = typeof raw.id === "string" ? raw.id.trim() : "";
+      const label = typeof raw.label === "string" ? raw.label.trim() : "";
+      const kind =
+        typeof raw.kind === "string"
+          ? (raw.kind.trim() as SiteNavigationLinkKind)
+          : ("" as SiteNavigationLinkKind);
+      const target = typeof raw.target === "string" ? raw.target.trim() : "";
+      if (!id || !label || !target) return null;
+      if (!resolveNavigationLinkHref({ kind, target })) return null;
+      return {
+        id,
+        label,
+        kind,
+        target,
+        ...(raw.open_in_new_tab === true ? { open_in_new_tab: true } : {}),
+      };
+    };
+    const header = Array.isArray(obj.navigation.header)
+      ? obj.navigation.header
+          .slice(0, MAX_NAV_HEADER_LINKS)
+          .map(parseLink)
+          .filter((item): item is SiteNavigationLink => item !== null)
+      : [];
+    const footer_columns = Array.isArray(obj.navigation.footer_columns)
+      ? obj.navigation.footer_columns
+          .slice(0, MAX_NAV_FOOTER_COLUMNS)
+          .filter(isRecord)
+          .map((col) => ({
+            title: typeof col.title === "string" ? col.title.trim() : "",
+            links: Array.isArray(col.links)
+              ? col.links
+                  .slice(0, MAX_NAV_FOOTER_LINKS_PER_COLUMN)
+                  .map(parseLink)
+                  .filter((item): item is SiteNavigationLink => item !== null)
+              : [],
+          }))
+          .filter((col) => col.title.length > 0 && col.links.length > 0)
+      : [];
+    if (header.length > 0 || footer_columns.length > 0) {
+      fallbackNavigation = { header, footer_columns };
+    }
+  }
+
+  let fallbackSeo: SiteSeoConfig | undefined;
+  if (isRecord(obj.seo)) {
+    const meta_title = typeof obj.seo.meta_title === "string" ? obj.seo.meta_title.trim() : "";
+    const meta_description =
+      typeof obj.seo.meta_description === "string" ? obj.seo.meta_description.trim() : "";
+    const og_image_url = sanitizeSafeImageUrl(
+      typeof obj.seo.og_image_url === "string" ? obj.seo.og_image_url : ""
+    );
+    if (meta_title || meta_description || og_image_url) {
+      fallbackSeo = {
+        ...(meta_title ? { meta_title } : {}),
+        ...(meta_description ? { meta_description } : {}),
+        ...(og_image_url ? { og_image_url } : {}),
+      };
+    }
+  }
+
   return {
     schema_version: SITE_SCHEMA_VERSION_V2,
     template_id:
@@ -1685,6 +2129,8 @@ export function normalizeSiteTemplateConfig(
     layout,
     sections,
     pages: createDefaultPagesConfig(),
+    ...(fallbackNavigation ? { navigation: fallbackNavigation } : {}),
+    ...(fallbackSeo ? { seo: fallbackSeo } : {}),
   };
 }
 

@@ -6,9 +6,12 @@ import { MAX_BLOCKS_PER_SECTION, MAX_CONFIG_BYTES, MAX_HOME_SECTIONS } from "./t
 import {
   convertV1ToV2,
   normalizeSiteTemplateConfig,
+  resolveNavigationLinkHref,
   sanitizeSafeImageUrl,
+  validateExternalNavUrlStrict,
   validateImageUrlStrict,
   validateSafeHrefStrict,
+  validateShopMediaOwnership,
   validateSiteTemplateJson,
 } from "./templateValidator.ts";
 
@@ -456,4 +459,174 @@ describe("Legacy v1 -> v2 conversion for all 4 seeded sites", () => {
       assert.equal(normalized.sections.length, seed.config.sections.length);
     });
   }
+});
+
+describe("Wave 2 ConfigV2 navigation & seo parity with Go validator", () => {
+  it("accepts valid header links, footer columns (with optional column id), and seo metadata", () => {
+    const cfg = cloneBaseTemplate();
+    cfg.navigation = {
+      header: [
+        { id: "h-1", label: "Sản phẩm", kind: "builtin", target: "/products" },
+        { id: "h-2", label: "Bộ sưu tập", kind: "collection", target: "gom-tuyen-chon" },
+        { id: "h-3", label: "Bảo quản", kind: "page", target: "huong-dan-bao-quan" },
+        { id: "h-4", label: "Bình hoa", kind: "product", target: "binh-hoa-men-ngoc" },
+        {
+          id: "h-5",
+          label: "Blog gốm",
+          kind: "external",
+          target: "https://example.com/blog",
+          open_in_new_tab: true,
+        },
+      ],
+      footer_columns: [
+        {
+          id: "col-support",
+          title: "Hỗ trợ",
+          links: [
+            { id: "f-1", label: "Giới thiệu", kind: "page", target: "about" },
+            { id: "f-2", label: "Chính sách", kind: "page", target: "policies" },
+            { id: "f-3", label: "Tra cứu đơn", kind: "builtin", target: "/track-order" },
+          ],
+        },
+      ],
+    };
+    cfg.seo = {
+      meta_title: "Gốm Bát Tràng Chính Hãng",
+      meta_description: "Sản phẩm gốm thủ công, minh bạch tồn kho và giao toàn quốc.",
+      og_image_url: "/banners/vietnam-workshop.jpg",
+    };
+
+    const res = validateSiteTemplateJson(JSON.stringify(cfg, null, 2));
+    assert.equal(res.ok, true, `unexpected issues: ${JSON.stringify(res.issues)}`);
+    assert.equal(res.config?.navigation?.header.length, 5);
+    assert.equal(res.config?.navigation?.footer_columns.length, 1);
+    assert.equal(res.config?.seo?.meta_title, "Gốm Bát Tràng Chính Hãng");
+    assert.equal(res.config?.seo?.og_image_url, "/banners/vietnam-workshop.jpg");
+  });
+
+  it("rejects navigation limits, invalid targets, duplicate IDs, http://, and SSRF hosts", () => {
+    const tooManyHeader = cloneBaseTemplate();
+    tooManyHeader.navigation = {
+      header: Array.from({ length: 9 }, (_, i) => ({
+        id: `nav-${i}`,
+        label: `Mục ${i}`,
+        kind: "builtin",
+        target: "/products",
+      })),
+    };
+    assert.equal(validateSiteTemplateJson(tooManyHeader).ok, false);
+
+    const dupIds = cloneBaseTemplate();
+    dupIds.navigation = {
+      header: [
+        { id: "dup", label: "A", kind: "builtin", target: "/products" },
+        { id: "dup", label: "B", kind: "builtin", target: "/about" },
+      ],
+    };
+    const dupRes = validateSiteTemplateJson(dupIds);
+    assert.equal(dupRes.ok, false);
+    assert.ok(dupRes.issues.some((i) => i.code === "DUPLICATE_ID"));
+
+    const emptyFooterCol = cloneBaseTemplate();
+    emptyFooterCol.navigation = {
+      footer_columns: [{ title: "Rỗng", links: [] }],
+    };
+    assert.equal(validateSiteTemplateJson(emptyFooterCol).ok, false);
+
+    const badBuiltin = cloneBaseTemplate();
+    badBuiltin.navigation = {
+      header: [{ id: "h1", label: "Admin", kind: "builtin", target: "/admin" }],
+    };
+    assert.equal(validateSiteTemplateJson(badBuiltin).ok, false);
+
+    for (const badExt of [
+      "http://example.com",
+      "/relative-path",
+      "javascript:alert(1)",
+      "https://user:pass@example.com",
+      "https://127.0.0.1/admin",
+      "https://localhost/internal",
+      "https://169.254.169.254/latest/meta-data",
+      "https://metadata.google.internal/x",
+    ]) {
+      assert.notEqual(
+        validateExternalNavUrlStrict(badExt),
+        null,
+        `expected external URL rejected: ${badExt}`
+      );
+      const extCfg = cloneBaseTemplate();
+      extCfg.navigation = {
+        header: [{ id: "ext-1", label: "Ngoài", kind: "external", target: badExt }],
+      };
+      assert.equal(validateSiteTemplateJson(extCfg).ok, false);
+    }
+  });
+
+  it("rejects SEO length overflows, XSS payloads, SVG, and SSRF og_image_url", () => {
+    const longTitle = cloneBaseTemplate();
+    longTitle.seo = { meta_title: "a".repeat(71) };
+    assert.equal(validateSiteTemplateJson(longTitle).ok, false);
+
+    const longDesc = cloneBaseTemplate();
+    longDesc.seo = { meta_description: "a".repeat(161) };
+    assert.equal(validateSiteTemplateJson(longDesc).ok, false);
+
+    const xssSeo = cloneBaseTemplate();
+    xssSeo.seo = { meta_title: "<script>alert(1)</script>" };
+    const xssRes = validateSiteTemplateJson(xssSeo);
+    assert.equal(xssRes.ok, false);
+    assert.ok(xssRes.issues.some((i) => i.code === "XSS_REJECTED"));
+
+    const svgSeo = cloneBaseTemplate();
+    svgSeo.seo = { og_image_url: "/icons/logo.svg" };
+    assert.equal(validateSiteTemplateJson(svgSeo).ok, false);
+
+    const ssrfSeo = cloneBaseTemplate();
+    ssrfSeo.seo = { og_image_url: "https://169.254.169.254/latest/meta-data" };
+    assert.equal(validateSiteTemplateJson(ssrfSeo).ok, false);
+  });
+
+  it("resolves navigation link hrefs and enforces /media/shops/<own_shop_id>/ ownership", () => {
+    assert.deepEqual(resolveNavigationLinkHref({ kind: "page", target: "about" }), {
+      href: "/about",
+      external: false,
+    });
+    assert.deepEqual(resolveNavigationLinkHref({ kind: "page", target: "policies" }), {
+      href: "/policies",
+      external: false,
+    });
+    assert.deepEqual(resolveNavigationLinkHref({ kind: "page", target: "huong-dan-bao-quan" }), {
+      href: "/pages/huong-dan-bao-quan",
+      external: false,
+    });
+    assert.deepEqual(resolveNavigationLinkHref({ kind: "collection", target: "gom-tuyen-chon" }), {
+      href: "/collections/gom-tuyen-chon",
+      external: false,
+    });
+    assert.deepEqual(resolveNavigationLinkHref({ kind: "product", target: "binh-gom-xanh" }), {
+      href: "/products/binh-gom-xanh",
+      external: false,
+    });
+    assert.deepEqual(
+      resolveNavigationLinkHref({ kind: "external", target: "https://example.com" }),
+      {
+        href: "https://example.com",
+        external: true,
+      }
+    );
+    assert.equal(resolveNavigationLinkHref({ kind: "builtin", target: "/seller" }), null);
+    assert.equal(
+      resolveNavigationLinkHref({ kind: "external", target: "http://example.com" }),
+      null
+    );
+
+    const sha = "a".repeat(64);
+    assert.equal(validateShopMediaOwnership(`/media/shops/shop-1/${sha}.jpg`, "shop-1"), null);
+    assert.notEqual(validateShopMediaOwnership(`/media/shops/shop-2/${sha}.jpg`, "shop-1"), null);
+    assert.notEqual(
+      validateShopMediaOwnership(`/media/shops/shop-1/../shop-2/${sha}.jpg`, "shop-1"),
+      null
+    );
+    assert.equal(validateShopMediaOwnership("/banners/vietnam-workshop.jpg", "shop-1"), null);
+  });
 });
