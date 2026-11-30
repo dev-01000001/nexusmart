@@ -357,4 +357,15 @@ func TestSellerAndAdminPayoutRoutesAndPermissions(t *testing.T) {
 	if recTwice.Code != http.StatusConflict || !strings.Contains(recTwice.Body.String(), `"FAILED_PRECONDITION"`) {
 		t.Fatalf("decide twice: want 409 FAILED_PRECONDITION, got %d (%s)", recTwice.Code, recTwice.Body.String())
 	}
+
+	// SEC-03: Maker-checker self-decision -> 403 MAKER_CHECKER_CONFLICT without audit log.
+	auditsBefore := len(userMock.auditReqs)
+	payMock.decideErr = status.Error(codes.PermissionDenied, "MAKER_CHECKER_CONFLICT: payout requester cannot approve or reject their own request")
+	recMaker := do(http.MethodPost, "/api/v1/admin/payouts/po-111/decision", accountantTok, `{"decision":"APPROVE","reason":""}`, nil)
+	if recMaker.Code != http.StatusForbidden || !strings.Contains(recMaker.Body.String(), `"code":"MAKER_CHECKER_CONFLICT"`) {
+		t.Fatalf("maker-checker conflict: want 403 MAKER_CHECKER_CONFLICT, got %d (%s)", recMaker.Code, recMaker.Body.String())
+	}
+	if len(userMock.auditReqs) != auditsBefore {
+		t.Fatalf("maker-checker conflict must not write audit log: before=%d after=%d", auditsBefore, len(userMock.auditReqs))
+	}
 }

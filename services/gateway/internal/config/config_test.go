@@ -152,3 +152,31 @@ func TestLoadRateLimitBFFPerMin(t *testing.T) {
 		}
 	})
 }
+
+func TestLoadMediaUploadMaxConcurrency(t *testing.T) {
+	t.Run("DefaultIs4", func(t *testing.T) {
+		t.Setenv("MEDIA_UPLOAD_MAX_CONCURRENCY", "")
+		if DefaultMediaUploadMaxConcurrency != 4 {
+			t.Fatalf("DefaultMediaUploadMaxConcurrency = %d, want 4", DefaultMediaUploadMaxConcurrency)
+		}
+		if got := LoadMediaUploadMaxConcurrency(); got != 4 {
+			t.Fatalf("LoadMediaUploadMaxConcurrency default = %d, want 4", got)
+		}
+	})
+
+	t.Run("EnvOverride", func(t *testing.T) {
+		t.Setenv("MEDIA_UPLOAD_MAX_CONCURRENCY", "12")
+		if got := LoadMediaUploadMaxConcurrency(); got != 12 {
+			t.Fatalf("LoadMediaUploadMaxConcurrency override = %d, want 12", got)
+		}
+	})
+
+	t.Run("NonPositiveFallsBackToDefault", func(t *testing.T) {
+		for _, raw := range []string{"0", "-4"} {
+			t.Setenv("MEDIA_UPLOAD_MAX_CONCURRENCY", raw)
+			if got := LoadMediaUploadMaxConcurrency(); got != DefaultMediaUploadMaxConcurrency {
+				t.Fatalf("raw=%q got=%d want=%d", raw, got, DefaultMediaUploadMaxConcurrency)
+			}
+		}
+	})
+}

@@ -1973,13 +1973,18 @@ func (h *handler) handleAdminReleaseEscrow(w http.ResponseWriter, r *http.Reques
 		OrderId: orderID,
 	})
 	if err != nil {
-		// services/payment ReleaseEscrow maps PaymentError::Conflict (order not yet completed / pending-approval refund)
-		// to gRPC codes.AlreadyExists; normalize to 409 FAILED_PRECONDITION per REST contract.
+		// SEC-06: services/payment ReleaseEscrow returns gRPC NotFound for unknown/group IDs (404)
+		// and PaymentError::Conflict -> gRPC AlreadyExists when the allocation is not releasable (409).
+		// Normalize AlreadyExists to 409 FAILED_PRECONDITION per REST contract; audit is only written on 2xx.
 		if st, ok := status.FromError(err); ok && st.Code() == codes.AlreadyExists {
 			httpx.WriteError(w, r, http.StatusConflict, "FAILED_PRECONDITION", st.Message())
 			return
 		}
 		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	if !resp.GetReleased() && !resp.GetAlreadyReleased() {
+		httpx.WriteError(w, r, http.StatusNotFound, "NOT_FOUND", "escrow allocation not found for order")
 		return
 	}
 

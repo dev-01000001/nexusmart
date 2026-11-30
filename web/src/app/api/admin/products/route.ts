@@ -10,6 +10,8 @@ import {
   type ProductTabCounts,
 } from "@/app/(admin)/admin/moderation/moderationHelpers";
 
+const ALLOWED_PRODUCT_STATUSES: ReadonlySet<string> = new Set(PRODUCT_MODERATION_STATUSES);
+
 interface GwAdminProductsPage {
   items: GwAdminProductExtended[];
   page: number;
@@ -66,9 +68,14 @@ export const GET = apiRoute(
       return Response.json({ tab_counts: tabCounts }, { headers: { "Cache-Control": "no-store" } });
     }
 
+    const rawStatus = (q.get("status") ?? "").trim().toUpperCase();
+    if (rawStatus && !ALLOWED_PRODUCT_STATUSES.has(rawStatus)) {
+      throw new GatewayError("invalid", "INVALID_FILTER");
+    }
+
     const data = await gw<GwAdminProductsPage>("/api/v1/admin/products", {
       query: {
-        status: (q.get("status") ?? "").trim() || undefined,
+        status: rawStatus || undefined,
         keyword: (q.get("keyword") ?? "").trim().slice(0, 120) || undefined,
         category_id: categoryId || undefined,
         shop_id: shopId || undefined,

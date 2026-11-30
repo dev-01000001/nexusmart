@@ -1,6 +1,8 @@
 import { cookies, headers } from "next/headers";
 import {
   MEDIA_MAX_BYTES,
+  createBoundedMediaStream,
+  isMediaStreamTooLargeError,
   mapMediaUploadError,
   normalizeMediaContentType,
   validateContentLengthHeader,
@@ -34,8 +36,8 @@ function mediaErrorJson(status: number, code: string, message?: string): Respons
 /**
  * Seller media upload BFF (`POST /api/seller/media`).
  * Enforces CSRF (`apiRoute` same-origin check), seller session + shop ownership, Content-Type
- * allowlist, and <= 5 MiB Content-Length cap, then streams `req.body` directly to gateway
- * (`duplex: "half"`) without buffering the image into Node.js memory.
+ * allowlist, and <= 5 MiB cap (both Content-Length header and byte-counted stream wrapper for
+ * chunked/unknown-length bodies), streaming to gateway (`duplex: "half"`) without buffering.
  */
 export const POST = apiRoute(async (req) => {
   await assertSellerSession();
@@ -81,10 +83,14 @@ export const POST = apiRoute(async (req) => {
     upstreamHeaders["Content-Length"] = String(lenCheck.length);
   }
 
+  // Always wrap the request body with a 5 MiB counting stream (SEC-04) so chunked uploads
+  // without Content-Length (or mismatched Content-Length) are cut off immediately with 413.
+  const bounded = createBoundedMediaStream(req.body, MEDIA_MAX_BYTES);
+
   const init: RequestInit & { duplex: "half" } = {
     method: "POST",
     headers: upstreamHeaders,
-    body: req.body,
+    body: bounded.stream,
     duplex: "half",
     cache: "no-store",
     signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
@@ -93,9 +99,17 @@ export const POST = apiRoute(async (req) => {
   let upstream: Response;
   try {
     upstream = await fetch(`${GATEWAY_URL}/api/v1/seller/media`, init);
-  } catch {
+  } catch (err) {
+    if (bounded.isExceeded() || isMediaStreamTooLargeError(err)) {
+      return mediaErrorJson(413, "PAYLOAD_TOO_LARGE");
+    }
     logServer("warn", "bff_media_upload_gateway_unavailable", { trace_id: trace.traceId });
     return mediaErrorJson(503, "UNAVAILABLE");
+  }
+
+  if (bounded.isExceeded()) {
+    await upstream.body?.cancel().catch(() => {});
+    return mediaErrorJson(413, "PAYLOAD_TOO_LARGE");
   }
 
   if (upstream.ok) {

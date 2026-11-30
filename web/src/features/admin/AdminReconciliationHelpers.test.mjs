@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  ESCROW_RELEASE_CONFLICT_MESSAGE,
+  ESCROW_RELEASE_NOT_FOUND_MESSAGE,
   buildAdminMoneyFingerprint,
   computePendingPayoutTotalVnd,
   filterAdminLedgerAccounts,
@@ -348,12 +350,58 @@ test("validateEscrowReleaseOrderId, formatEscrowReleaseToastMessage, mapEscrowRe
     "Đơn hàng này đã được giải ngân trước đó."
   );
   assert.equal(
+    mapEscrowReleaseErrorMessage({ status: 404, code: "NOT_FOUND" }, "fallback"),
+    ESCROW_RELEASE_NOT_FOUND_MESSAGE
+  );
+  assert.equal(
+    ESCROW_RELEASE_NOT_FOUND_MESSAGE,
+    "Không tìm thấy đơn hàng con. Vui lòng nhập mã đơn hàng, không nhập mã thanh toán nhóm."
+  );
+  assert.equal(
     mapEscrowReleaseErrorMessage({ status: 409, code: "FAILED_PRECONDITION" }, "fallback"),
-    "Đơn hàng chưa hoàn tất nên chưa thể giải ngân."
+    ESCROW_RELEASE_CONFLICT_MESSAGE
+  );
+  assert.equal(
+    mapEscrowReleaseErrorMessage(
+      {
+        status: 409,
+        code: "FAILED_PRECONDITION",
+        message: "Không thể giải ngân do đơn hàng đang có lệnh hoàn tiền chờ phê duyệt.",
+      },
+      "fallback"
+    ),
+    "Không thể giải ngân do đơn hàng đang có lệnh hoàn tiền chờ phê duyệt."
   );
   assert.equal(
     mapEscrowReleaseErrorMessage({ status: 503, code: "UNAVAILABLE" }, "Lỗi hệ thống"),
     "Lỗi hệ thống"
+  );
+
+  const escrowRouteSrc = readFileSync(
+    resolve(WEB_SRC, "app/api/admin/orders/[id]/escrow-release/route.ts"),
+    "utf8"
+  );
+  assert.ok(escrowRouteSrc.includes("ESCROW_RELEASE_NOT_FOUND_MESSAGE"));
+  assert.ok(escrowRouteSrc.includes("ESCROW_RELEASE_CONFLICT_MESSAGE"));
+
+  const payoutDecisionRouteSrc = readFileSync(
+    resolve(WEB_SRC, "app/api/admin/payouts/[id]/decision/route.ts"),
+    "utf8"
+  );
+  assert.ok(
+    payoutDecisionRouteSrc.includes(
+      'MAKER_CHECKER_CONFLICT: "Người tạo yêu cầu rút tiền không thể tự duyệt."'
+    ),
+    "payout decision BFF route must map 403 MAKER_CHECKER_CONFLICT to Vietnamese message"
+  );
+
+  const adminProductsRouteSrc = readFileSync(
+    resolve(WEB_SRC, "app/api/admin/products/route.ts"),
+    "utf8"
+  );
+  assert.ok(
+    adminProductsRouteSrc.includes("ALLOWED_PRODUCT_STATUSES"),
+    "admin products BFF route must allowlist query status"
   );
 
   const clientSrc = readFileSync(

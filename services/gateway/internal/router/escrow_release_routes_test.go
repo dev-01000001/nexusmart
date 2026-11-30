@@ -189,8 +189,12 @@ func TestAdminReleaseEscrowRoutePermissionsValidationAndAudit(t *testing.T) {
 		t.Fatalf("already released: want 200 already_released=true, got %d (%s)", recAlready.Code, recAlready.Body.String())
 	}
 
-	// 6. Conflict from payment (codes.AlreadyExists) -> 409 FAILED_PRECONDITION (and codes.FailedPrecondition too).
+	// 6. Conflict from payment (codes.AlreadyExists / codes.FailedPrecondition) -> 409 FAILED_PRECONDITION, no audit log.
 	for _, grpcCode := range []codes.Code{codes.AlreadyExists, codes.FailedPrecondition} {
+		userMock.mu.Lock()
+		userMock.auditReqs = nil
+		userMock.mu.Unlock()
+
 		payMock.mu.Lock()
 		payMock.err = status.Error(grpcCode, "cannot release escrow for order: allocation is in status 'held'")
 		payMock.mu.Unlock()
@@ -199,5 +203,48 @@ func TestAdminReleaseEscrowRoutePermissionsValidationAndAudit(t *testing.T) {
 		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"code":"FAILED_PRECONDITION"`) {
 			t.Fatalf("grpcCode=%s: want 409 FAILED_PRECONDITION, got %d (%s)", grpcCode, rec.Code, rec.Body.String())
 		}
+		userMock.mu.Lock()
+		auditCount := len(userMock.auditReqs)
+		userMock.mu.Unlock()
+		if auditCount != 0 {
+			t.Fatalf("grpcCode=%s: expected 0 audit logs on 409, got %d", grpcCode, auditCount)
+		}
 	}
+
+	// 7. SEC-06: NotFound from payment (e.g. checkout_group_id or unknown ID) -> 404 NOT_FOUND, no audit log.
+	userMock.mu.Lock()
+	userMock.auditReqs = nil
+	userMock.mu.Unlock()
+	payMock.mu.Lock()
+	payMock.err = status.Error(codes.NotFound, "escrow allocation not found for order "+validOrderID)
+	payMock.mu.Unlock()
+
+	recNotFound := do(validPath, accountantTok)
+	if recNotFound.Code != http.StatusNotFound || !strings.Contains(recNotFound.Body.String(), `"code":"NOT_FOUND"`) {
+		t.Fatalf("NotFound: want 404 NOT_FOUND, got %d (%s)", recNotFound.Code, recNotFound.Body.String())
+	}
+	userMock.mu.Lock()
+	if len(userMock.auditReqs) != 0 {
+		t.Fatalf("NotFound: expected 0 audit logs on 404, got %d", len(userMock.auditReqs))
+	}
+	userMock.mu.Unlock()
+
+	// 8. SEC-06 defense-in-depth: never return 200 released:false or write audit log.
+	payMock.mu.Lock()
+	payMock.err = nil
+	payMock.resp = &paymentv1.ReleaseEscrowResponse{
+		Released:          false,
+		ReleasedAmountVnd: 0,
+		AlreadyReleased:   false,
+	}
+	payMock.mu.Unlock()
+	recNoop := do(validPath, accountantTok)
+	if recNoop.Code != http.StatusNotFound || !strings.Contains(recNoop.Body.String(), `"code":"NOT_FOUND"`) {
+		t.Fatalf("released=false: want 404 NOT_FOUND, got %d (%s)", recNoop.Code, recNoop.Body.String())
+	}
+	userMock.mu.Lock()
+	if len(userMock.auditReqs) != 0 {
+		t.Fatalf("released=false: expected 0 audit logs, got %d", len(userMock.auditReqs))
+	}
+	userMock.mu.Unlock()
 }

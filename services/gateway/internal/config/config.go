@@ -48,6 +48,19 @@ type Config struct {
 	LogLevel                         string
 }
 
+// DefaultMediaUploadMaxConcurrency caps simultaneous in-flight media uploads per gateway process (SEC-04).
+// Kept at 4 because full-image decode/re-encode (up to 6000x6000) can allocate ~100 MB per upload.
+const DefaultMediaUploadMaxConcurrency = 4
+
+// LoadMediaUploadMaxConcurrency reads MEDIA_UPLOAD_MAX_CONCURRENCY with a safe positive default.
+func LoadMediaUploadMaxConcurrency() int {
+	v := env.EnvInt("MEDIA_UPLOAD_MAX_CONCURRENCY", DefaultMediaUploadMaxConcurrency)
+	if v <= 0 {
+		return DefaultMediaUploadMaxConcurrency
+	}
+	return v
+}
+
 // Load reads gateway configuration from environment variables.
 func Load() Config {
 	searchFallbackMS := env.EnvInt("SEARCH_FALLBACK_TIMEOUT_MS", 1500)

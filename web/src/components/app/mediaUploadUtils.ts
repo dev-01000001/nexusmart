@@ -3,6 +3,7 @@
 
 export const MEDIA_MAX_BYTES = 5 * 1024 * 1024; // 5 MiB (matches gateway mediaMaxUploadBytes)
 export const MEDIA_MAX_PRODUCT_IMAGES = 9;
+export const MEDIA_MAX_IF_NONE_MATCH_LENGTH = 256; // SEC-11 cap on forwarded If-None-Match header
 
 export const MEDIA_ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type AllowedMediaMime = (typeof MEDIA_ALLOWED_MIME_TYPES)[number];
@@ -124,6 +125,119 @@ export function validateContentLengthHeader(
     return { ok: false, status: 413 };
   }
   return { ok: true, length: parsed };
+}
+
+const HEADER_CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+
+/**
+ * Validates and bounds `If-None-Match` before forwarding to gateway (SEC-11).
+ * Oversized (> 256 chars) or control-character values return null so the header is ignored.
+ */
+export function sanitizeIfNoneMatchHeader(
+  rawHeader: string | null | undefined,
+  maxLength: number = MEDIA_MAX_IF_NONE_MATCH_LENGTH
+): string | null {
+  if (!rawHeader) return null;
+  const trimmed = rawHeader.trim();
+  if (!trimmed || trimmed.length > maxLength || HEADER_CONTROL_CHAR_RE.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
+export class MediaStreamTooLargeError extends Error {
+  readonly code = "PAYLOAD_TOO_LARGE";
+
+  constructor(maxBytes: number = MEDIA_MAX_BYTES) {
+    super(`Media upload stream exceeded ${maxBytes} bytes`);
+    this.name = "MediaStreamTooLargeError";
+  }
+}
+
+export function isMediaStreamTooLargeError(err: unknown): boolean {
+  if (err instanceof MediaStreamTooLargeError) return true;
+  if (err && typeof err === "object" && "cause" in err) {
+    return (err as { cause?: unknown }).cause instanceof MediaStreamTooLargeError;
+  }
+  return false;
+}
+
+export interface BoundedMediaStream {
+  stream: ReadableStream<Uint8Array>;
+  isExceeded: () => boolean;
+  bytesRead: () => number;
+}
+
+/**
+ * Wraps an upload request body stream with a strict byte counter (SEC-04).
+ * Streams chunks without buffering the full file in RAM, and immediately cancels
+ * the upstream reader + errors the stream as soon as total bytes exceed `maxBytes`.
+ */
+export function createBoundedMediaStream(
+  source: ReadableStream<Uint8Array>,
+  maxBytes: number = MEDIA_MAX_BYTES
+): BoundedMediaStream {
+  let total = 0;
+  let exceeded = false;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+
+  const releaseReader = async (reason?: unknown) => {
+    const active = reader;
+    reader = null;
+    if (!active) return;
+    if (reason !== undefined) {
+      await active.cancel(reason).catch(() => {});
+    }
+    try {
+      active.releaseLock();
+    } catch {
+      // Already released.
+    }
+  };
+
+  const stream = new ReadableStream<Uint8Array>({
+    start() {
+      reader = source.getReader();
+    },
+    async pull(controller) {
+      if (!reader) {
+        controller.close();
+        return;
+      }
+      let result: ReadableStreamReadResult<Uint8Array>;
+      try {
+        result = await reader.read();
+      } catch (err) {
+        await releaseReader();
+        controller.error(err);
+        return;
+      }
+      const { done, value } = result;
+      if (done) {
+        await releaseReader();
+        controller.close();
+        return;
+      }
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      total += chunk.byteLength;
+      if (total > maxBytes) {
+        exceeded = true;
+        await releaseReader("payload_too_large");
+        controller.error(new MediaStreamTooLargeError(maxBytes));
+        return;
+      }
+      controller.enqueue(chunk);
+    },
+    async cancel(reason) {
+      await releaseReader(reason ?? "cancelled");
+    },
+  });
+
+  return {
+    stream,
+    isExceeded: () => exceeded,
+    bytesRead: () => total,
+  };
 }
 
 export function appendUniqueMediaUrl(

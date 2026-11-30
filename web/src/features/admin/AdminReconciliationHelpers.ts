@@ -372,6 +372,12 @@ export function validateEscrowReleaseOrderId(input: unknown): ValidationResult<s
   return { ok: true, value: clean };
 }
 
+export const ESCROW_RELEASE_NOT_FOUND_MESSAGE =
+  "Không tìm thấy đơn hàng con. Vui lòng nhập mã đơn hàng, không nhập mã thanh toán nhóm.";
+
+export const ESCROW_RELEASE_CONFLICT_MESSAGE =
+  "Đơn hàng hiện không ở trạng thái chờ giải ngân tiền ký quỹ (chưa hoàn tất, đã hủy hoặc đã hoàn tiền).";
+
 export function formatEscrowReleaseToastMessage(
   result: AdminEscrowReleaseResponse,
   formatVndFn: (amountVnd: number) => string
@@ -379,18 +385,21 @@ export function formatEscrowReleaseToastMessage(
   if (result.already_released) {
     return "Đơn hàng này đã được giải ngân trước đó.";
   }
-  if (result.released) {
-    return `Đã giải ngân ${formatVndFn(result.released_amount_vnd)}.`;
-  }
-  return "Không tìm thấy khoản chờ giải ngân cho mã đơn hàng này.";
+  return `Đã giải ngân ${formatVndFn(result.released_amount_vnd)}.`;
 }
 
 export function mapEscrowReleaseErrorMessage(err: unknown, fallback: string): string {
   if (err && typeof err === "object") {
-    const rec = err as { status?: unknown; code?: unknown };
+    const rec = err as { status?: unknown; code?: unknown; message?: unknown };
     const code = typeof rec.code === "string" ? rec.code.trim().toUpperCase() : "";
+    if (rec.status === 404 || code === "NOT_FOUND") {
+      return ESCROW_RELEASE_NOT_FOUND_MESSAGE;
+    }
     if (rec.status === 409 || code === "FAILED_PRECONDITION" || code === "ALREADY_EXISTS") {
-      return "Đơn hàng chưa hoàn tất nên chưa thể giải ngân.";
+      if (typeof rec.message === "string" && rec.message.includes("hoàn tiền chờ phê duyệt")) {
+        return rec.message.trim();
+      }
+      return ESCROW_RELEASE_CONFLICT_MESSAGE;
     }
   }
   return fallback;

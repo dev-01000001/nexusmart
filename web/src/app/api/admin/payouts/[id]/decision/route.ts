@@ -40,6 +40,7 @@ export const POST = apiRoute<RouteCtx>(
     messages: {
       INVALID_PAYOUT_ID: "Mã yêu cầu rút tiền không hợp lệ.",
       FAILED_PRECONDITION: "Yêu cầu rút tiền này không còn ở trạng thái chờ duyệt.",
+      MAKER_CHECKER_CONFLICT: "Người tạo yêu cầu rút tiền không thể tự duyệt.",
     },
   }
 );

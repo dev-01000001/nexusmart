@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import {
   buildGatewayMediaPath,
   normalizeMediaContentType,
+  sanitizeIfNoneMatchHeader,
 } from "@/components/app/mediaUploadUtils";
 import { GATEWAY_URL } from "@/lib/server/config";
 import { logServer } from "@/lib/server/errors";
@@ -13,7 +14,7 @@ export const runtime = "nodejs";
 
 const MEDIA_FETCH_TIMEOUT_MS = 30_000;
 const FALLBACK_CACHE_CONTROL = "public, max-age=31536000, immutable";
-const MEDIA_CSP = "default-src 'none'";
+const MEDIA_CSP = "default-src 'none'; frame-ancestors 'none'";
 
 type RouteCtx = { params: Promise<{ key: string[] }> };
 
@@ -39,6 +40,7 @@ function buildMediaResponseHeaders(upstreamHeaders: Headers, gatewayPath: string
         : "image/jpeg");
 
   out.set("Content-Type", safeCt);
+  out.set("Content-Disposition", "inline");
   out.set("Cache-Control", upstreamHeaders.get("cache-control")?.trim() || FALLBACK_CACHE_CONTROL);
   out.set("X-Content-Type-Options", "nosniff");
   out.set("Content-Security-Policy", MEDIA_CSP);
@@ -73,7 +75,7 @@ export async function GET(req: NextRequest, { params }: RouteCtx): Promise<Respo
   };
   if (trace.tracestate) reqHeaders["tracestate"] = trace.tracestate;
   if (clientIp) reqHeaders["X-Forwarded-For"] = clientIp;
-  const ifNoneMatch = req.headers.get("if-none-match")?.trim();
+  const ifNoneMatch = sanitizeIfNoneMatchHeader(req.headers.get("if-none-match"));
   if (ifNoneMatch) reqHeaders["If-None-Match"] = ifNoneMatch;
 
   let upstream: Response;

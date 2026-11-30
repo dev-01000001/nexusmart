@@ -3,6 +3,8 @@ import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
 import { assertCapability } from "@/lib/server/session";
 import {
+  ESCROW_RELEASE_CONFLICT_MESSAGE,
+  ESCROW_RELEASE_NOT_FOUND_MESSAGE,
   validateEscrowReleaseOrderId,
   type AdminEscrowReleaseResponse,
 } from "@/features/admin/AdminReconciliationHelpers";
@@ -28,13 +30,19 @@ export const POST = apiRoute<RouteCtx>(
         method: "POST",
       }
     );
+    if (!data.released && !data.already_released) {
+      throw new GatewayError("not_found", "NOT_FOUND");
+    }
     return Response.json(data, { headers: { "Cache-Control": "no-store" } });
   },
   {
     messages: {
       INVALID_ORDER_ID: "Mã đơn hàng không hợp lệ.",
-      FAILED_PRECONDITION: "Đơn hàng chưa hoàn tất nên không thể giải ngân.",
-      ALREADY_EXISTS: "Đơn hàng này đã được giải ngân.",
+      NOT_FOUND: ESCROW_RELEASE_NOT_FOUND_MESSAGE,
+      not_found: ESCROW_RELEASE_NOT_FOUND_MESSAGE,
+      FAILED_PRECONDITION: ESCROW_RELEASE_CONFLICT_MESSAGE,
+      ALREADY_EXISTS: ESCROW_RELEASE_CONFLICT_MESSAGE,
+      conflict: ESCROW_RELEASE_CONFLICT_MESSAGE,
     },
   }
 );
