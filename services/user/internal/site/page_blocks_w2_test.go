@@ -34,6 +34,51 @@ func TestW2PageBlocks_AllFiveTypesCanonical(t *testing.T) {
 	}
 }
 
+func TestW2PageBlocks_OptionalID(t *testing.T) {
+	id40 := strings.Repeat("a", 40)
+	in := `[
+	 {"id":"blk-1","type":"heading","props":{"text":"Tiêu đề","level":"h2"}},
+	 {"type":"paragraph","props":{"text":"Không có id"}},
+	 {"id":"` + id40 + `","type":"paragraph","props":{"text":"Có id 40 ký tự"}},
+	 {"type":"paragraph","props":{"text":"Khối thứ hai không có id"}}
+	]`
+	out, err := ValidatePageBlocks([]byte(in), w2ShopID)
+	if err != nil {
+		t.Fatalf("ValidatePageBlocks with optional id: %v", err)
+	}
+	var got []map[string]any
+	if err := json.Unmarshal(out, &got); err != nil || len(got) != 4 {
+		t.Fatalf("canonical output %s: %v", out, err)
+	}
+	if got[0]["id"] != "blk-1" || got[2]["id"] != id40 {
+		t.Fatalf("expected valid ids preserved, got %s", out)
+	}
+	if _, has := got[1]["id"]; has {
+		t.Fatalf("omitted id should be omitted in canonical JSON, got %s", out)
+	}
+	if _, has := got[3]["id"]; has {
+		t.Fatalf("second omitted id should be omitted in canonical JSON, got %s", out)
+	}
+
+	rejectCases := map[string]string{
+		"uppercase id":          `[{"id":"Blk-1","type":"paragraph","props":{"text":"x"}}]`,
+		"underscore id":         `[{"id":"blk_1","type":"paragraph","props":{"text":"x"}}]`,
+		"space in id":           `[{"id":"blk 1","type":"paragraph","props":{"text":"x"}}]`,
+		"whitespace only id":    `[{"id":"   ","type":"paragraph","props":{"text":"x"}}]`,
+		"id too long 41":        `[{"id":"` + strings.Repeat("a", 41) + `","type":"paragraph","props":{"text":"x"}}]`,
+		"special char id":       `[{"id":"blk.1","type":"paragraph","props":{"text":"x"}}]`,
+		"duplicate id":          `[{"id":"blk-1","type":"paragraph","props":{"text":"x"}},{"id":"blk-1","type":"heading","props":{"text":"y","level":"h2"}}]`,
+		"unknown field with id": `[{"id":"blk-1","type":"paragraph","props":{"text":"x"},"unknown":true}]`,
+	}
+	for name, payload := range rejectCases {
+		t.Run(name, func(t *testing.T) {
+			if out, err := ValidatePageBlocks([]byte(payload), w2ShopID); err == nil {
+				t.Fatalf("expected rejection for %s, got %s", name, out)
+			}
+		})
+	}
+}
+
 func TestW2PageBlocks_Rejects(t *testing.T) {
 	block := func(typ, props string) string { return `[{"type":"` + typ + `","props":` + props + `}]` }
 	many := make([]string, MaxPageBlocks+1)
@@ -53,7 +98,7 @@ func TestW2PageBlocks_Rejects(t *testing.T) {
 		"bad aspect":                block("image", `{"image_url":"`+w2OwnImage+`","alt":"","caption":"","aspect":"2:1"}`),
 		"unknown type":              block("html", `{"text":"x"}`),
 		"unknown prop":              block("paragraph", `{"text":"x","html":"<b>"}`),
-		"unknown block field":       `[{"type":"paragraph","props":{"text":"x"},"id":"b1"}]`,
+		"unknown block field":       `[{"type":"paragraph","props":{"text":"x"},"extra":"nope"}]`,
 		"duplicate key":             `[{"type":"paragraph","type":"heading","props":{"text":"x"}}]`,
 		"duplicate nested key":      block("paragraph", `{"text":"x","text":"y"}`),
 		"heading level h1":          block("heading", `{"text":"x","level":"h1"}`),

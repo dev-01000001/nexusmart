@@ -499,9 +499,11 @@ WHERE id = $1
 RETURNING *;
 
 -- name: GetVerifiedShopBankAccountByShopID :one
-SELECT * FROM shop_bank_accounts
-WHERE shop_id = $1
-  AND status = 'VERIFIED'
+SELECT sba.* FROM shop_bank_accounts sba
+INNER JOIN shops s ON s.id = sba.shop_id
+WHERE sba.shop_id = $1
+  AND sba.status = 'VERIFIED'
+  AND s.status = 'ACTIVE'
 LIMIT 1;
 
 -- name: SupersedeShopBankAccount :exec

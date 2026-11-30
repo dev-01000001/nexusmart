@@ -231,7 +231,7 @@ func (s *Server) ApplySiteTemplate(ctx context.Context, req *userv1.ApplySiteTem
 			existingDraft = existing.DraftConfig
 		}
 
-		mergedJSON, applyErr := site.ApplyTemplateToConfig(tmpl.Config, existingDraft, shop.Name, shop.Description)
+		mergedJSON, applyErr := site.ApplyTemplateToConfigForShop(tmpl.Config, existingDraft, shop.Name, shop.Description, shopID)
 		if applyErr != nil {
 			return status.Error(codes.InvalidArgument, applyErr.Error())
 		}

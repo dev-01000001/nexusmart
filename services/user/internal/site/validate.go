@@ -20,14 +20,23 @@ import (
 )
 
 const (
-	MaxConfigBytes      = 128 * 1024
-	MaxJSONDepth        = 8
-	MaxSections         = 20
-	MaxPageSections     = 8
-	MaxTotalSections    = 32
-	MaxBlocksPerSection = 12
-	MaxURLLength        = 500
-	MinContrastRatio    = 4.5
+	MaxConfigBytes             = 128 * 1024
+	MaxJSONDepth               = 8
+	MaxSections                = 20
+	MaxPageSections            = 8
+	MaxTotalSections           = 32
+	MaxBlocksPerSection        = 12
+	MaxURLLength               = 500
+	MinContrastRatio           = 4.5
+	MaxNavHeaderLinks          = 8
+	MaxNavFooterColumns        = 3
+	MaxNavFooterLinksPerColumn = 8
+	MaxNavIDRunes              = 64
+	MaxNavLabelRunes           = 40
+	MaxNavColumnTitleRunes     = 40
+	MaxNavSlugLength           = 80
+	MaxSEOMetaTitleRunes       = 70
+	MaxSEOMetaDescRunes        = 160
 )
 
 var (
@@ -100,6 +109,16 @@ var allowedFonts = map[string]struct{}{
 	"inter":             {},
 	"ibm-plex-sans":     {},
 	"plus-jakarta-sans": {},
+}
+
+var allowedBuiltinNavTargets = map[string]struct{}{
+	"/":            {},
+	"/products":    {},
+	"/flash-sale":  {},
+	"/vouchers":    {},
+	"/about":       {},
+	"/policies":    {},
+	"/track-order": {},
 }
 
 // Config is the validated, canonical site configuration stored as JSONB.
@@ -708,6 +727,12 @@ func validateJSONStructure(raw []byte) error {
 // Supports both legacy v1 (schema_version omitted or 1) and Declarative Theme JSON v2 (schema_version == 2).
 // Unknown fields, duplicate keys, excessive nesting depth, and trailing tokens are rejected at every level.
 func ValidateAndCanonicalizeConfig(raw []byte) (*Config, []byte, error) {
+	return ValidateAndCanonicalizeConfigForShop(raw, "")
+}
+
+// ValidateAndCanonicalizeConfigForShop validates a SiteConfig (v1 or v2) for shopID, enforcing
+// /media/shops/<shopID>/ ownership on all image URL fields.
+func ValidateAndCanonicalizeConfigForShop(raw []byte, shopID string) (*Config, []byte, error) {
 	if err := validateJSONStructure(raw); err != nil {
 		return nil, nil, err
 	}
@@ -719,9 +744,9 @@ func ValidateAndCanonicalizeConfig(raw []byte) (*Config, []byte, error) {
 	}
 	switch version {
 	case 0, 1:
-		return validateAndCanonicalizeConfigV1(trimmed)
+		return validateAndCanonicalizeConfigV1(trimmed, shopID)
 	case 2:
-		v2, canonical, err := ValidateAndCanonicalizeConfigV2(trimmed)
+		v2, canonical, err := ValidateAndCanonicalizeConfigV2ForShop(trimmed, shopID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -755,7 +780,7 @@ func peekSchemaVersion(trimmed []byte) (int, error) {
 	return ver, nil
 }
 
-func validateAndCanonicalizeConfigV1(trimmed []byte) (*Config, []byte, error) {
+func validateAndCanonicalizeConfigV1(trimmed []byte, shopID string) (*Config, []byte, error) {
 	var rc rawConfig
 	if err := decodeStrictJSON(trimmed, &rc); err != nil {
 		return nil, nil, fmt.Errorf("INVALID_SITE_CONFIG: %w", err)
@@ -767,7 +792,7 @@ func validateAndCanonicalizeConfigV1(trimmed []byte) (*Config, []byte, error) {
 		return nil, nil, errors.New("INVALID_SITE_CONFIG: theme is required")
 	}
 
-	theme, err := validateTheme(*rc.Theme)
+	theme, err := validateTheme(*rc.Theme, shopID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -778,7 +803,7 @@ func validateAndCanonicalizeConfigV1(trimmed []byte) (*Config, []byte, error) {
 
 	sections := make([]Section, 0, len(rc.Sections))
 	for i, rs := range rc.Sections {
-		sec, err := validateSection(i, rs)
+		sec, err := validateSection(i, rs, shopID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -796,7 +821,7 @@ func validateAndCanonicalizeConfigV1(trimmed []byte) (*Config, []byte, error) {
 	return cfg, canonical, nil
 }
 
-func validateTheme(t ThemeConfig) (ThemeConfig, error) {
+func validateTheme(t ThemeConfig, shopID string) (ThemeConfig, error) {
 	colors := []struct {
 		name string
 		val  *string
@@ -838,11 +863,11 @@ func validateTheme(t ThemeConfig) (ThemeConfig, error) {
 	}
 
 	var err error
-	if t.LogoURL, err = ValidateImageURL(t.LogoURL); err != nil {
-		return ThemeConfig{}, fmt.Errorf("theme.logo_url: %w", err)
+	if t.LogoURL, err = ValidateShopImageURL("theme.logo_url", t.LogoURL, shopID); err != nil {
+		return ThemeConfig{}, err
 	}
-	if t.BannerURL, err = ValidateImageURL(t.BannerURL); err != nil {
-		return ThemeConfig{}, fmt.Errorf("theme.banner_url: %w", err)
+	if t.BannerURL, err = ValidateShopImageURL("theme.banner_url", t.BannerURL, shopID); err != nil {
+		return ThemeConfig{}, err
 	}
 	if t.BrandName, err = validateText("theme.brand_name", t.BrandName, 1, 80, false); err != nil {
 		return ThemeConfig{}, err
@@ -853,7 +878,7 @@ func validateTheme(t ThemeConfig) (ThemeConfig, error) {
 	return t, nil
 }
 
-func validateSection(idx int, rs rawSection) (Section, error) {
+func validateSection(idx int, rs rawSection, shopID string) (Section, error) {
 	prefix := fmt.Sprintf("sections[%d]", idx)
 	id, err := validateText(prefix+".id", rs.ID, 1, 64, false)
 	if err != nil {
@@ -887,8 +912,8 @@ func validateSection(idx int, rs rawSection) (Section, error) {
 		if p.Subtitle, err = validateText(prefix+".props.subtitle", p.Subtitle, 0, 400, true); err != nil {
 			return Section{}, err
 		}
-		if p.ImageURL, err = ValidateImageURL(p.ImageURL); err != nil {
-			return Section{}, fmt.Errorf("%s.props.image_url: %w", prefix, err)
+		if p.ImageURL, err = ValidateShopImageURL(prefix+".props.image_url", p.ImageURL, shopID); err != nil {
+			return Section{}, err
 		}
 		if p.CTALabel, err = validateText(prefix+".props.cta_label", p.CTALabel, 0, 40, false); err != nil {
 			return Section{}, err
@@ -943,8 +968,8 @@ func validateSection(idx int, rs rawSection) (Section, error) {
 		if p.CategorySlug, err = validateText(prefix+".props.category_slug", p.CategorySlug, 0, 80, false); err != nil {
 			return Section{}, err
 		}
-		if p.ImageURL, err = ValidateImageURL(p.ImageURL); err != nil {
-			return Section{}, fmt.Errorf("%s.props.image_url: %w", prefix, err)
+		if p.ImageURL, err = ValidateShopImageURL(prefix+".props.image_url", p.ImageURL, shopID); err != nil {
+			return Section{}, err
 		}
 		if p.Limit < 0 || p.Limit > 12 {
 			return Section{}, fmt.Errorf("INVALID_SITE_CONFIG: %s.props.limit must be between 0 and 12", prefix)
@@ -979,8 +1004,8 @@ func validateSection(idx int, rs rawSection) (Section, error) {
 		if p.Subtitle, err = validateText(prefix+".props.subtitle", p.Subtitle, 0, 300, true); err != nil {
 			return Section{}, err
 		}
-		if p.ImageURL, err = ValidateImageURL(p.ImageURL); err != nil {
-			return Section{}, fmt.Errorf("%s.props.image_url: %w", prefix, err)
+		if p.ImageURL, err = ValidateShopImageURL(prefix+".props.image_url", p.ImageURL, shopID); err != nil {
+			return Section{}, err
 		}
 		if p.CTALabel, err = validateText(prefix+".props.cta_label", p.CTALabel, 0, 40, false); err != nil {
 			return Section{}, err
@@ -1102,4 +1127,171 @@ func decodeStrictJSON(data []byte, dst any) error {
 		return fmt.Errorf("unexpected trailing JSON content: %w", err)
 	}
 	return nil
+}
+
+func validateNavigation(in NavigationConfig) (NavigationConfig, error) {
+	if len(in.Header) > MaxNavHeaderLinks {
+		return NavigationConfig{}, fmt.Errorf("INVALID_SITE_CONFIG: navigation.header cannot exceed %d items", MaxNavHeaderLinks)
+	}
+	var header []NavigationLink
+	if len(in.Header) > 0 {
+		header = make([]NavigationLink, 0, len(in.Header))
+		seenHeaderIDs := make(map[string]struct{}, len(in.Header))
+		for i, rawLink := range in.Header {
+			link, err := validateNavLink(fmt.Sprintf("navigation.header[%d]", i), rawLink, seenHeaderIDs)
+			if err != nil {
+				return NavigationConfig{}, err
+			}
+			header = append(header, link)
+		}
+	}
+
+	if len(in.FooterColumns) > MaxNavFooterColumns {
+		return NavigationConfig{}, fmt.Errorf("INVALID_SITE_CONFIG: navigation.footer_columns cannot exceed %d columns", MaxNavFooterColumns)
+	}
+	var footerCols []FooterColumn
+	if len(in.FooterColumns) > 0 {
+		footerCols = make([]FooterColumn, 0, len(in.FooterColumns))
+		seenColIDs := make(map[string]struct{}, len(in.FooterColumns))
+		for i, rawCol := range in.FooterColumns {
+			colPrefix := fmt.Sprintf("navigation.footer_columns[%d]", i)
+			var colID string
+			if rawCol.ID != "" {
+				var err error
+				colID, err = validateText(colPrefix+".id", rawCol.ID, 1, MaxNavIDRunes, false)
+				if err != nil {
+					return NavigationConfig{}, err
+				}
+				if _, dup := seenColIDs[colID]; dup {
+					return NavigationConfig{}, fmt.Errorf("INVALID_SITE_CONFIG: duplicate footer column id %q", colID)
+				}
+				seenColIDs[colID] = struct{}{}
+			}
+			title, err := validateText(colPrefix+".title", rawCol.Title, 1, MaxNavColumnTitleRunes, false)
+			if err != nil {
+				return NavigationConfig{}, err
+			}
+			if len(rawCol.Links) < 1 || len(rawCol.Links) > MaxNavFooterLinksPerColumn {
+				return NavigationConfig{}, fmt.Errorf("INVALID_SITE_CONFIG: %s.links must have between 1 and %d items", colPrefix, MaxNavFooterLinksPerColumn)
+			}
+			links := make([]NavigationLink, 0, len(rawCol.Links))
+			seenLinkIDs := make(map[string]struct{}, len(rawCol.Links))
+			for j, rawLink := range rawCol.Links {
+				link, err := validateNavLink(fmt.Sprintf("%s.links[%d]", colPrefix, j), rawLink, seenLinkIDs)
+				if err != nil {
+					return NavigationConfig{}, err
+				}
+				links = append(links, link)
+			}
+			footerCols = append(footerCols, FooterColumn{
+				ID:    colID,
+				Title: title,
+				Links: links,
+			})
+		}
+	}
+
+	return NavigationConfig{
+		Header:        header,
+		FooterColumns: footerCols,
+	}, nil
+}
+
+func validateNavLink(prefix string, raw NavigationLink, seenIDs map[string]struct{}) (NavigationLink, error) {
+	id, err := validateText(prefix+".id", raw.ID, 1, MaxNavIDRunes, false)
+	if err != nil {
+		return NavigationLink{}, err
+	}
+	if _, dup := seenIDs[id]; dup {
+		return NavigationLink{}, fmt.Errorf("INVALID_SITE_CONFIG: duplicate navigation link id %q", id)
+	}
+	seenIDs[id] = struct{}{}
+
+	label, err := validateText(prefix+".label", raw.Label, 1, MaxNavLabelRunes, false)
+	if err != nil {
+		return NavigationLink{}, err
+	}
+
+	kind := strings.TrimSpace(raw.Kind)
+	var target string
+	switch kind {
+	case "builtin":
+		if hasControlChar(raw.Target) {
+			return NavigationLink{}, fmt.Errorf("INVALID_SITE_CONFIG: %s.target contains invalid control character", prefix)
+		}
+		target = strings.TrimSpace(raw.Target)
+		if _, ok := allowedBuiltinNavTargets[target]; !ok {
+			return NavigationLink{}, fmt.Errorf("INVALID_SITE_CONFIG: %s.target %q is not an allowed builtin path", prefix, raw.Target)
+		}
+	case "page", "collection", "product":
+		if hasControlChar(raw.Target) {
+			return NavigationLink{}, fmt.Errorf("INVALID_SITE_CONFIG: %s.target contains invalid control character", prefix)
+		}
+		target = strings.TrimSpace(raw.Target)
+		if len(target) == 0 || len(target) > MaxNavSlugLength || !pageSlugRe.MatchString(target) {
+			return NavigationLink{}, fmt.Errorf("INVALID_SITE_CONFIG: %s.target must be a valid slug (1-%d lowercase ASCII letters, digits, hyphens)", prefix, MaxNavSlugLength)
+		}
+	case "external":
+		target, err = validateExternalNavURL(prefix+".target", raw.Target)
+		if err != nil {
+			return NavigationLink{}, err
+		}
+	default:
+		return NavigationLink{}, fmt.Errorf("INVALID_SITE_CONFIG: %s.kind %q is not supported", prefix, raw.Kind)
+	}
+
+	return NavigationLink{
+		ID:           id,
+		Label:        label,
+		Kind:         kind,
+		Target:       target,
+		OpenInNewTab: raw.OpenInNewTab,
+	}, nil
+}
+
+func hasControlChar(s string) bool {
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+func validateExternalNavURL(field, raw string) (string, error) {
+	if hasControlChar(raw) {
+		return "", fmt.Errorf("INVALID_SITE_CONFIG: %s: UNSAFE_URL: control characters are not allowed in url", field)
+	}
+	s, err := ValidateSafeURL(raw)
+	if err != nil {
+		return "", fmt.Errorf("INVALID_SITE_CONFIG: %s: %w", field, err)
+	}
+	if s == "" || strings.HasPrefix(s, "/") {
+		return "", fmt.Errorf("INVALID_SITE_CONFIG: %s: UNSAFE_URL: external navigation target must be an https:// url", field)
+	}
+	u, err := url.Parse(s)
+	if err != nil || !strings.EqualFold(u.Scheme, "https") || u.Host == "" || u.Hostname() == "" || u.User != nil {
+		return "", fmt.Errorf("INVALID_SITE_CONFIG: %s: UNSAFE_URL: external navigation target must be an https:// url without userinfo", field)
+	}
+	if isDisallowedImageHost(u.Hostname()) {
+		return "", fmt.Errorf("INVALID_SITE_CONFIG: %s: UNSAFE_URL: external navigation host is not allowed (SSRF protection)", field)
+	}
+	return s, nil
+}
+
+func validateSEO(in SEOConfig, shopID string) (SEOConfig, error) {
+	var (
+		out SEOConfig
+		err error
+	)
+	if out.MetaTitle, err = validateText("seo.meta_title", in.MetaTitle, 0, MaxSEOMetaTitleRunes, false); err != nil {
+		return SEOConfig{}, err
+	}
+	if out.MetaDescription, err = validateText("seo.meta_description", in.MetaDescription, 0, MaxSEOMetaDescRunes, false); err != nil {
+		return SEOConfig{}, err
+	}
+	if out.OGImageURL, err = ValidateShopImageURL("seo.og_image_url", in.OGImageURL, shopID); err != nil {
+		return SEOConfig{}, err
+	}
+	return out, nil
 }

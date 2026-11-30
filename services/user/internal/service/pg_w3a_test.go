@@ -283,7 +283,7 @@ func TestPG_W3A_D5_BankAccountEncryptionAndBackfill(t *testing.T) {
 		// GetShopBankAccountForPayout returns decrypted number; GetShopBankAccount returns masked only.
 		srv, _, _ := newPGServerWithLog(t, pool, box1, nil)
 		verifiedSeed := seeds[0]
-		payoutResp, err := srv.GetShopBankAccountForPayout(ctxWithService("payment"), &userv1.GetShopBankAccountForPayoutRequest{
+		payoutResp, err := srv.GetShopBankAccountForPayout(ctxWithService("payment-service"), &userv1.GetShopBankAccountForPayoutRequest{
 			ShopId: verifiedSeed.shopID,
 		})
 		if err != nil || payoutResp.GetBankAccount().GetAccountNumber() != verifiedSeed.rawNum {
@@ -449,7 +449,7 @@ func TestPG_W3A_D5_BankAccountEncryptionAndBackfill(t *testing.T) {
 
 		// Also verify wrong-key server rejects payout with generic Internal while GetShopBankAccount still succeeds.
 		wrongSrv, _, logBuf := newPGServerWithLog(t, pool, box2, nil)
-		if _, err := wrongSrv.GetShopBankAccountForPayout(ctxWithService("payment"), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop1}); status.Code(err) != codes.Internal ||
+		if _, err := wrongSrv.GetShopBankAccountForPayout(ctxWithService("payment-service"), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop1}); status.Code(err) != codes.Internal ||
 			status.Convert(err).Message() != "failed to load verified shop bank account" {
 			t.Fatalf("wrong-key payout: want generic Internal, got %v", err)
 		}
@@ -525,9 +525,19 @@ func TestPG_W3A_D5_BankAccountEncryptionAndBackfill(t *testing.T) {
 			t.Fatalf("new row ciphertext invalid (len=%d)", len(encCol))
 		}
 
-		payoutResp, err := srv.GetShopBankAccountForPayout(ctxWithService("payment"), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shopID})
+		payoutResp, err := srv.GetShopBankAccountForPayout(ctxWithService("payment-service"), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shopID})
 		if err != nil || payoutResp.GetBankAccount().GetAccountNumber() != rawAcc {
 			t.Fatalf("GetShopBankAccountForPayout new row: err=%v resp=%+v", err, payoutResp)
+		}
+		// SEC-08: non-payment-service token rejected; suspended shop rejected in SQL query.
+		if _, err := srv.GetShopBankAccountForPayout(ctxWithService("order-service"), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shopID}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("GetShopBankAccountForPayout wrong service: want PermissionDenied, got %v", err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE shops SET status = 'SUSPENDED' WHERE id = $1`, shopID); err != nil {
+			t.Fatalf("suspend shop: %v", err)
+		}
+		if _, err := srv.GetShopBankAccountForPayout(ctxWithService("payment-service"), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shopID}); status.Code(err) != codes.NotFound {
+			t.Fatalf("GetShopBankAccountForPayout suspended shop: want NotFound, got %v", err)
 		}
 		assertNoSensitiveLeak(t, "new row logs", logBuf.String(),
 			rawAcc, string(encCol), base64.StdEncoding.EncodeToString(encCol), hex.EncodeToString(encCol),

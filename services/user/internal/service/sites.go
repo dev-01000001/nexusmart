@@ -220,7 +220,7 @@ func (s *Server) SaveSiteDraft(ctx context.Context, req *userv1.SaveSiteDraftReq
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	_, canonicalJSON, err := site.ValidateAndCanonicalizeConfig([]byte(req.GetConfigJson()))
+	_, canonicalJSON, err := site.ValidateAndCanonicalizeConfigForShop([]byte(req.GetConfigJson()), shopID)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
@@ -449,7 +449,7 @@ func (s *Server) PublishSite(ctx context.Context, req *userv1.PublishSiteRequest
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	if _, _, err := site.ValidateAndCanonicalizeConfig(preSite.DraftConfig); err != nil {
+	if _, _, err := site.ValidateAndCanonicalizeConfigForShop(preSite.DraftConfig, shopID); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
@@ -519,7 +519,7 @@ func (s *Server) PublishSite(ctx context.Context, req *userv1.PublishSiteRequest
 		if vErr != nil {
 			return status.Error(codes.InvalidArgument, vErr.Error())
 		}
-		_, canonicalJSON, vErr := site.ValidateAndCanonicalizeConfig(existing.DraftConfig)
+		_, canonicalJSON, vErr := site.ValidateAndCanonicalizeConfigForShop(existing.DraftConfig, shopID)
 		if vErr != nil {
 			return status.Error(codes.InvalidArgument, vErr.Error())
 		}

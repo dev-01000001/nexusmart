@@ -378,7 +378,7 @@ func TestW2B_ShopBankAccount_MismatchAdminReviewAndChangeLock(t *testing.T) {
 
 	sellerCtx := ctxWithUser(owner.ID, RoleSeller, shop.ID)
 	adminCtx := ctxWithUser(admin.ID, RoleAdmin, "")
-	svcCtx := ctxWithService("payment")
+	svcCtx := ctxWithService("payment-service")
 
 	// 1. Mismatched holder name -> OTP verified -> PENDING_ADMIN_REVIEW.
 	add1, err := srv.AddShopBankAccount(sellerCtx, &userv1.AddShopBankAccountRequest{
@@ -542,7 +542,7 @@ func TestW2B_ShopBankAccount_ForPayoutAuthAndMasking(t *testing.T) {
 	superAdmin, _ := seedUserAndShop(store, "Super P", "super-payout@example.com", RoleSuperAdmin, StatusActive, "", clk.Now())
 
 	sellerCtx := ctxWithUser(owner.ID, RoleSeller, shop.ID)
-	svcCtx := ctxWithService("payment")
+	svcCtx := ctxWithService("payment-service")
 
 	// Before any verified account -> NotFound.
 	if _, err := srv.GetShopBankAccountForPayout(svcCtx, &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop.ID}); status.Code(err) != codes.NotFound {
@@ -592,6 +592,61 @@ func TestW2B_ShopBankAccount_ForPayoutAuthAndMasking(t *testing.T) {
 	}
 	if strings.Contains(logBuf.String(), rawAcc) {
 		t.Fatalf("raw account number leaked in logs on GetShopBankAccountForPayout")
+	}
+}
+
+func TestBankAccount_ForPayoutSEC08_OnlyPaymentServiceAndActiveShop(t *testing.T) {
+	clk := newW2BClock(time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC))
+	srv, store, _, pub, _ := newW2BHarness(t, Options{Now: clk.Now})
+
+	owner, shop := seedUserAndShop(store, "Nguyễn Minh Khôi", "seller-sec08@example.com", RoleSeller, StatusActive, ShopStatusActive, clk.Now())
+	sellerCtx := ctxWithUser(owner.ID, RoleSeller, shop.ID)
+	rawAcc := "11223344556677"
+
+	if _, err := srv.AddShopBankAccount(sellerCtx, &userv1.AddShopBankAccountRequest{
+		BankCode: "VCB", BankName: "Vietcombank", AccountNumber: rawAcc, AccountHolderName: "NGUYEN MINH KHOI",
+	}); err != nil {
+		t.Fatalf("AddShopBankAccount: %v", err)
+	}
+	otp := pub.shopBankAccountOTP[len(pub.shopBankAccountOTP)-1].OTP
+	if _, err := srv.VerifyShopBankAccountOTP(sellerCtx, &userv1.VerifyShopBankAccountOTPRequest{Otp: otp}); err != nil {
+		t.Fatalf("VerifyShopBankAccountOTP: %v", err)
+	}
+
+	// SEC-08 (1): Only exact claims.Service == "payment-service" is accepted.
+	for _, badSvc := range []string{"payment", "order-service", "product-service", "gateway", "PAYMENT-SERVICE", "payment-service "} {
+		if _, err := srv.GetShopBankAccountForPayout(ctxWithService(badSvc), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop.ID}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("GetShopBankAccountForPayout with service=%q: want PermissionDenied, got %v", badSvc, err)
+		}
+	}
+
+	paymentCtx := ctxWithService("payment-service")
+	resp, err := srv.GetShopBankAccountForPayout(paymentCtx, &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop.ID})
+	if err != nil || resp.GetBankAccount().GetAccountNumber() != rawAcc {
+		t.Fatalf("GetShopBankAccountForPayout as payment-service on ACTIVE shop: err=%v resp=%+v", err, resp)
+	}
+
+	// SEC-08 (2): Non-ACTIVE shops must NOT return a payout bank account even if VERIFIED.
+	for _, st := range []string{ShopStatusSuspended, ShopStatusPending, ShopStatusRejected} {
+		store.mu.Lock()
+		sh := store.shops[shop.ID]
+		sh.Status = st
+		store.shops[shop.ID] = sh
+		store.mu.Unlock()
+
+		if _, err := srv.GetShopBankAccountForPayout(paymentCtx, &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop.ID}); status.Code(err) != codes.NotFound {
+			t.Fatalf("GetShopBankAccountForPayout with shop status=%q: want NotFound, got %v", st, err)
+		}
+	}
+
+	// Reactivating shop restores payout lookup.
+	store.mu.Lock()
+	sh := store.shops[shop.ID]
+	sh.Status = ShopStatusActive
+	store.shops[shop.ID] = sh
+	store.mu.Unlock()
+	if _, err := srv.GetShopBankAccountForPayout(paymentCtx, &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop.ID}); err != nil {
+		t.Fatalf("GetShopBankAccountForPayout after shop reactivated: %v", err)
 	}
 }
 

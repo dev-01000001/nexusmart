@@ -1547,9 +1547,11 @@ func (q *Queries) GetUserPlatformCounts(ctx context.Context) (GetUserPlatformCou
 }
 
 const getVerifiedShopBankAccountByShopID = `-- name: GetVerifiedShopBankAccountByShopID :one
-SELECT id, shop_id, bank_code, bank_name, account_number, account_number_masked, account_holder_name, holder_name_matched, status, review_note, otp_hash, otp_expires_at, otp_attempts, payout_locked_until, verified_at, created_at, updated_at, otp_publish_failed, account_number_enc FROM shop_bank_accounts
-WHERE shop_id = $1
-  AND status = 'VERIFIED'
+SELECT sba.id, sba.shop_id, sba.bank_code, sba.bank_name, sba.account_number, sba.account_number_masked, sba.account_holder_name, sba.holder_name_matched, sba.status, sba.review_note, sba.otp_hash, sba.otp_expires_at, sba.otp_attempts, sba.payout_locked_until, sba.verified_at, sba.created_at, sba.updated_at, sba.otp_publish_failed, sba.account_number_enc FROM shop_bank_accounts sba
+INNER JOIN shops s ON s.id = sba.shop_id
+WHERE sba.shop_id = $1
+  AND sba.status = 'VERIFIED'
+  AND s.status = 'ACTIVE'
 LIMIT 1
 `
 

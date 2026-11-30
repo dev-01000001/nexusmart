@@ -25,6 +25,7 @@ const (
 
 var (
 	pageSlugRe       = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	pageBlockIDRe    = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
 	shopMediaFileRe  = regexp.MustCompile(`^[0-9a-f]{64}\.(jpg|png|webp)$`)
 	pageImageAspects = map[string]struct{}{"": {}, "16:9": {}, "4:3": {}, "3:4": {}, "1:1": {}}
 )
@@ -153,6 +154,7 @@ func ValidateShopMediaOwnership(raw, shopID string) error {
 
 // PageBlock is one canonical content block. Props is one of the *BlockProps types below.
 type PageBlock struct {
+	ID    string `json:"id,omitempty"`
 	Type  string `json:"type"`
 	Props any    `json:"props"`
 }
@@ -189,14 +191,16 @@ type PageFAQBlockProps struct {
 }
 
 type rawPageBlock struct {
+	ID    string          `json:"id"`
 	Type  string          `json:"type"`
 	Props json.RawMessage `json:"props"`
 }
 
-// ValidatePageBlocks validates a blocks_json payload (JSON array of {type, props}) and returns the
+// ValidatePageBlocks validates a blocks_json payload (JSON array of {id?, type, props}) and returns the
 // canonical JSON to store. Empty input means no blocks ("[]"). Checks happen before decoding:
 // size <= 64 KiB, depth <= 6, no duplicate keys; then strict decode (unknown fields rejected),
-// <= 40 blocks, 5 allowed types, every string through validateText, images through ValidateShopImageURL.
+// <= 40 blocks, optional unique id matching ^[a-z0-9-]{1,40}$, 5 allowed types, every string
+// through validateText, images through ValidateShopImageURL.
 func ValidatePageBlocks(raw []byte, shopID string) ([]byte, error) {
 	if len(raw) > MaxPageBlocksBytes {
 		return nil, fmt.Errorf("%s: Nội dung trang vượt quá %d KiB.", pageBlockErrorPrefix, MaxPageBlocksBytes/1024)
@@ -221,13 +225,23 @@ func ValidatePageBlocks(raw []byte, shopID string) ([]byte, error) {
 	}
 
 	out := make([]PageBlock, 0, len(rawBlocks))
+	seenIDs := make(map[string]struct{}, len(rawBlocks))
 	for i, rb := range rawBlocks {
 		prefix := fmt.Sprintf("blocks[%d]", i)
+		if rb.ID != "" {
+			if !pageBlockIDRe.MatchString(rb.ID) {
+				return nil, fmt.Errorf("%s: %s.id must match ^[a-z0-9-]{1,40}$", pageBlockErrorPrefix, prefix)
+			}
+			if _, dup := seenIDs[rb.ID]; dup {
+				return nil, fmt.Errorf("%s: duplicate block id %q", pageBlockErrorPrefix, rb.ID)
+			}
+			seenIDs[rb.ID] = struct{}{}
+		}
 		props, err := validatePageBlock(prefix, rb, shopID)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, PageBlock{Type: rb.Type, Props: props})
+		out = append(out, PageBlock{ID: rb.ID, Type: rb.Type, Props: props})
 	}
 	canonical, err := json.Marshal(out)
 	if err != nil {

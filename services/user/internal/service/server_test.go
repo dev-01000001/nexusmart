@@ -1754,6 +1754,10 @@ func (m *memStore) RecordShopBankAccountOTPFailure(_ context.Context, arg db.Rec
 func (m *memStore) GetVerifiedShopBankAccountByShopID(_ context.Context, shopID string) (db.ShopBankAccount, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	shop, ok := m.shops[shopID]
+	if !ok || shop.Status != ShopStatusActive {
+		return db.ShopBankAccount{}, pgx.ErrNoRows
+	}
 	for _, acc := range m.shopBankAccounts {
 		if acc.ShopID == shopID && acc.Status == "VERIFIED" {
 			return acc, nil

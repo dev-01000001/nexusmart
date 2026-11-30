@@ -236,12 +236,43 @@ var (
 
 // ConfigV2 is the Declarative Theme JSON v2 configuration stored in JSONB.
 type ConfigV2 struct {
-	SchemaVersion int           `json:"schema_version"`
-	TemplateID    string        `json:"template_id"`
-	Theme         ThemeConfigV2 `json:"theme"`
-	Layout        LayoutConfig  `json:"layout"`
-	Sections      []SectionV2   `json:"sections"`
-	Pages         PagesConfig   `json:"pages"`
+	SchemaVersion int               `json:"schema_version"`
+	TemplateID    string            `json:"template_id"`
+	Theme         ThemeConfigV2     `json:"theme"`
+	Layout        LayoutConfig      `json:"layout"`
+	Sections      []SectionV2       `json:"sections"`
+	Pages         PagesConfig       `json:"pages"`
+	Navigation    *NavigationConfig `json:"navigation,omitempty"`
+	SEO           *SEOConfig        `json:"seo,omitempty"`
+}
+
+// NavigationConfig configures custom storefront header links and footer columns.
+type NavigationConfig struct {
+	Header        []NavigationLink `json:"header,omitempty"`
+	FooterColumns []FooterColumn   `json:"footer_columns,omitempty"`
+}
+
+// FooterColumn groups links under a column title in the storefront footer.
+type FooterColumn struct {
+	ID    string           `json:"id,omitempty"`
+	Title string           `json:"title"`
+	Links []NavigationLink `json:"links"`
+}
+
+// NavigationLink is a single validated link in the storefront header or footer.
+type NavigationLink struct {
+	ID           string `json:"id"`
+	Label        string `json:"label"`
+	Kind         string `json:"kind"`
+	Target       string `json:"target"`
+	OpenInNewTab bool   `json:"open_in_new_tab,omitempty"`
+}
+
+// SEOConfig configures storefront homepage search and social sharing metadata.
+type SEOConfig struct {
+	MetaTitle       string `json:"meta_title,omitempty"`
+	MetaDescription string `json:"meta_description,omitempty"`
+	OGImageURL      string `json:"og_image_url,omitempty"`
 }
 
 // ThemeConfigV2 extends v1 ThemeConfig with optional radius and density tokens.
@@ -469,12 +500,14 @@ func (c *ConfigV2) ToSummaryConfig() *Config {
 }
 
 type rawConfigV2 struct {
-	SchemaVersion int            `json:"schema_version"`
-	TemplateID    string         `json:"template_id"`
-	Theme         *ThemeConfigV2 `json:"theme"`
-	Layout        *LayoutConfig  `json:"layout"`
-	Sections      []rawSectionV2 `json:"sections"`
-	Pages         *rawPagesV2    `json:"pages"`
+	SchemaVersion int               `json:"schema_version"`
+	TemplateID    string            `json:"template_id"`
+	Theme         *ThemeConfigV2    `json:"theme"`
+	Layout        *LayoutConfig     `json:"layout"`
+	Sections      []rawSectionV2    `json:"sections"`
+	Pages         *rawPagesV2       `json:"pages"`
+	Navigation    *NavigationConfig `json:"navigation"`
+	SEO           *SEOConfig        `json:"seo"`
 }
 
 type rawSectionV2 struct {
@@ -539,6 +572,12 @@ type rawInfoPageV2 struct {
 
 // ValidateAndCanonicalizeConfigV2 strictly decodes, validates, and re-marshals a Declarative Theme JSON v2 payload.
 func ValidateAndCanonicalizeConfigV2(raw []byte) (*ConfigV2, []byte, error) {
+	return ValidateAndCanonicalizeConfigV2ForShop(raw, "")
+}
+
+// ValidateAndCanonicalizeConfigV2ForShop validates a Declarative Theme JSON v2 payload and enforces
+// /media/shops/<shopID>/ ownership on all image URL fields (theme, sections, image blocks, and seo).
+func ValidateAndCanonicalizeConfigV2ForShop(raw []byte, shopID string) (*ConfigV2, []byte, error) {
 	if err := validateJSONStructure(raw); err != nil {
 		return nil, nil, err
 	}
@@ -566,7 +605,7 @@ func ValidateAndCanonicalizeConfigV2(raw []byte) (*ConfigV2, []byte, error) {
 		return nil, nil, errors.New("INVALID_SITE_CONFIG: pages is required")
 	}
 
-	theme, err := validateThemeV2(*rc.Theme)
+	theme, err := validateThemeV2(*rc.Theme, shopID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -580,19 +619,37 @@ func ValidateAndCanonicalizeConfigV2(raw []byte) (*ConfigV2, []byte, error) {
 	}
 	sections := make([]SectionV2, 0, len(rc.Sections))
 	for i, rs := range rc.Sections {
-		sec, err := validateSectionV2(fmt.Sprintf("sections[%d]", i), rs)
+		sec, err := validateSectionV2(fmt.Sprintf("sections[%d]", i), rs, shopID)
 		if err != nil {
 			return nil, nil, err
 		}
 		sections = append(sections, sec)
 	}
 
-	pages, pageSectionCount, err := validatePagesV2(*rc.Pages)
+	pages, pageSectionCount, err := validatePagesV2(*rc.Pages, shopID)
 	if err != nil {
 		return nil, nil, err
 	}
 	if len(sections)+pageSectionCount > MaxTotalSections {
 		return nil, nil, fmt.Errorf("TOO_MANY_SECTIONS: total sections across home and pages cannot exceed %d", MaxTotalSections)
+	}
+
+	var navigation *NavigationConfig
+	if rc.Navigation != nil {
+		nav, err := validateNavigation(*rc.Navigation)
+		if err != nil {
+			return nil, nil, err
+		}
+		navigation = &nav
+	}
+
+	var seo *SEOConfig
+	if rc.SEO != nil {
+		s, err := validateSEO(*rc.SEO, shopID)
+		if err != nil {
+			return nil, nil, err
+		}
+		seo = &s
 	}
 
 	cfg := &ConfigV2{
@@ -602,6 +659,8 @@ func ValidateAndCanonicalizeConfigV2(raw []byte) (*ConfigV2, []byte, error) {
 		Layout:        layout,
 		Sections:      sections,
 		Pages:         pages,
+		Navigation:    navigation,
+		SEO:           seo,
 	}
 	canonical, err := json.Marshal(cfg)
 	if err != nil {
@@ -613,8 +672,8 @@ func ValidateAndCanonicalizeConfigV2(raw []byte) (*ConfigV2, []byte, error) {
 	return cfg, canonical, nil
 }
 
-func validateThemeV2(t ThemeConfigV2) (ThemeConfigV2, error) {
-	base, err := validateTheme(t.ToV1())
+func validateThemeV2(t ThemeConfigV2, shopID string) (ThemeConfigV2, error) {
+	base, err := validateTheme(t.ToV1(), shopID)
 	if err != nil {
 		return ThemeConfigV2{}, err
 	}
@@ -670,7 +729,7 @@ func validateLayoutV2(l LayoutConfig) (LayoutConfig, error) {
 	return l, nil
 }
 
-func validateSectionV2(prefix string, rs rawSectionV2) (SectionV2, error) {
+func validateSectionV2(prefix string, rs rawSectionV2, shopID string) (SectionV2, error) {
 	id, err := validateText(prefix+".id", rs.ID, 1, 64, false)
 	if err != nil {
 		return SectionV2{}, err
@@ -707,7 +766,7 @@ func validateSectionV2(prefix string, rs rawSectionV2) (SectionV2, error) {
 	if len(rs.Blocks) > 0 {
 		blocks = make([]SectionBlock, 0, len(rs.Blocks))
 		for j, rb := range rs.Blocks {
-			blk, err := validateBlockV2(fmt.Sprintf("%s.blocks[%d]", prefix, j), rb)
+			blk, err := validateBlockV2(fmt.Sprintf("%s.blocks[%d]", prefix, j), rb, shopID)
 			if err != nil {
 				return SectionV2{}, err
 			}
@@ -720,7 +779,7 @@ func validateSectionV2(prefix string, rs rawSectionV2) (SectionV2, error) {
 		return SectionV2{}, fmt.Errorf("INVALID_SITE_CONFIG: %s.props must be a JSON object", prefix)
 	}
 
-	props, err := validateSectionPropsV2(prefix, secType, rawProps, blocks)
+	props, err := validateSectionPropsV2(prefix, secType, rawProps, blocks, shopID)
 	if err != nil {
 		return SectionV2{}, err
 	}
@@ -758,7 +817,7 @@ func validateSectionSettings(prefix string, st SectionSettings) (SectionSettings
 	return st, nil
 }
 
-func validateSectionPropsV2(prefix, secType string, rawProps []byte, blocks []SectionBlock) (any, error) {
+func validateSectionPropsV2(prefix, secType string, rawProps []byte, blocks []SectionBlock, shopID string) (any, error) {
 	var err error
 	switch secType {
 	case "hero", "featured_products", "collection", "text", "banner", "voucher_strip":
@@ -769,7 +828,7 @@ func validateSectionPropsV2(prefix, secType string, rawProps []byte, blocks []Se
 			Type:    secType,
 			Visible: &vis,
 			Props:   rawProps,
-		})
+		}, shopID)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", prefix, err)
 		}
@@ -873,7 +932,7 @@ func validateSectionPropsV2(prefix, secType string, rawProps []byte, blocks []Se
 	}
 }
 
-func validateBlockV2(prefix string, rb rawBlockV2) (SectionBlock, error) {
+func validateBlockV2(prefix string, rb rawBlockV2, shopID string) (SectionBlock, error) {
 	id, err := validateText(prefix+".id", rb.ID, 1, 64, false)
 	if err != nil {
 		return SectionBlock{}, err
@@ -949,8 +1008,8 @@ func validateBlockV2(prefix string, rb rawBlockV2) (SectionBlock, error) {
 		if err := decodeStrictJSON(rawProps, &p); err != nil {
 			return SectionBlock{}, fmt.Errorf("INVALID_SITE_CONFIG: %s.props: %w", prefix, err)
 		}
-		if p.ImageURL, err = ValidateImageURL(p.ImageURL); err != nil {
-			return SectionBlock{}, fmt.Errorf("%s.props.image_url: %w", prefix, err)
+		if p.ImageURL, err = ValidateShopImageURL(prefix+".props.image_url", p.ImageURL, shopID); err != nil {
+			return SectionBlock{}, err
 		}
 		if p.ImageURL == "" {
 			return SectionBlock{}, fmt.Errorf("INVALID_SITE_CONFIG: %s.props.image_url is required", prefix)
@@ -1039,7 +1098,7 @@ func validateBlockV2(prefix string, rb rawBlockV2) (SectionBlock, error) {
 	}, nil
 }
 
-func validatePageSectionsV2(pageName string, rawSecs []rawSectionV2) ([]SectionV2, error) {
+func validatePageSectionsV2(pageName string, rawSecs []rawSectionV2, shopID string) ([]SectionV2, error) {
 	if len(rawSecs) > MaxPageSections {
 		return nil, fmt.Errorf("TOO_MANY_SECTIONS: pages.%s.sections cannot exceed %d items", pageName, MaxPageSections)
 	}
@@ -1048,7 +1107,7 @@ func validatePageSectionsV2(pageName string, rawSecs []rawSectionV2) ([]SectionV
 	}
 	out := make([]SectionV2, 0, len(rawSecs))
 	for i, rs := range rawSecs {
-		sec, err := validateSectionV2(fmt.Sprintf("pages.%s.sections[%d]", pageName, i), rs)
+		sec, err := validateSectionV2(fmt.Sprintf("pages.%s.sections[%d]", pageName, i), rs, shopID)
 		if err != nil {
 			return nil, err
 		}
@@ -1057,7 +1116,7 @@ func validatePageSectionsV2(pageName string, rawSecs []rawSectionV2) ([]SectionV
 	return out, nil
 }
 
-func validatePagesV2(rp rawPagesV2) (PagesConfig, int, error) {
+func validatePagesV2(rp rawPagesV2, shopID string) (PagesConfig, int, error) {
 	if rp.Catalog == nil {
 		return PagesConfig{}, 0, errors.New("INVALID_SITE_CONFIG: pages.catalog is required")
 	}
@@ -1086,7 +1145,7 @@ func validatePagesV2(rp rawPagesV2) (PagesConfig, int, error) {
 	if err != nil {
 		return PagesConfig{}, 0, err
 	}
-	catSecs, err := validatePageSectionsV2("catalog", rp.Catalog.Sections)
+	catSecs, err := validatePageSectionsV2("catalog", rp.Catalog.Sections, shopID)
 	if err != nil {
 		return PagesConfig{}, 0, err
 	}
@@ -1099,7 +1158,7 @@ func validatePagesV2(rp rawPagesV2) (PagesConfig, int, error) {
 	if _, ok := allowedGalleryStyles[galleryStyle]; !ok {
 		return PagesConfig{}, 0, fmt.Errorf("INVALID_SITE_CONFIG: pages.pdp.gallery_style %q is not allowed", rp.PDP.GalleryStyle)
 	}
-	pdpSecs, err := validatePageSectionsV2("pdp", rp.PDP.Sections)
+	pdpSecs, err := validatePageSectionsV2("pdp", rp.PDP.Sections, shopID)
 	if err != nil {
 		return PagesConfig{}, 0, err
 	}
@@ -1112,7 +1171,7 @@ func validatePagesV2(rp rawPagesV2) (PagesConfig, int, error) {
 	if err != nil {
 		return PagesConfig{}, 0, err
 	}
-	cartSecs, err := validatePageSectionsV2("cart", rp.Cart.Sections)
+	cartSecs, err := validatePageSectionsV2("cart", rp.Cart.Sections, shopID)
 	if err != nil {
 		return PagesConfig{}, 0, err
 	}
@@ -1121,7 +1180,7 @@ func validatePagesV2(rp rawPagesV2) (PagesConfig, int, error) {
 	if _, ok := allowedInfoLayouts[infoLayout]; !ok {
 		return PagesConfig{}, 0, fmt.Errorf("INVALID_SITE_CONFIG: pages.info.layout %q is not allowed", rp.Info.Layout)
 	}
-	infoSecs, err := validatePageSectionsV2("info", rp.Info.Sections)
+	infoSecs, err := validatePageSectionsV2("info", rp.Info.Sections, shopID)
 	if err != nil {
 		return PagesConfig{}, 0, err
 	}
@@ -1180,7 +1239,7 @@ func ConvertV1ToV2(raw []byte) (*ConfigV2, []byte, error) {
 		return ValidateAndCanonicalizeConfigV2(trimmed)
 	}
 
-	v1, _, err := validateAndCanonicalizeConfigV1(trimmed)
+	v1, _, err := validateAndCanonicalizeConfigV1(trimmed, "")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1268,15 +1327,25 @@ func ConvertV1ToV2(raw []byte) (*ConfigV2, []byte, error) {
 }
 
 // ApplyTemplateToConfig applies a platform template's v2 config structure while preserving the
-// seller's brand identity (brand_name, customized tagline, and logo_url) from existingRaw or
-// shop metadata, returning strictly validated canonical v2 JSON.
+// seller's brand identity (brand_name, customized tagline, logo_url), navigation, and seo from
+// existingRaw or shop metadata, returning strictly validated canonical v2 JSON.
 func ApplyTemplateToConfig(templateConfigJSON []byte, existingRaw []byte, shopName, shopDescription string) ([]byte, error) {
+	return ApplyTemplateToConfigForShop(templateConfigJSON, existingRaw, shopName, shopDescription, "")
+}
+
+// ApplyTemplateToConfigForShop applies a platform template's v2 config structure for shopID,
+// preserving valid brand identity, navigation, and seo (enforcing /media/shops/<shopID>/ ownership).
+func ApplyTemplateToConfigForShop(templateConfigJSON []byte, existingRaw []byte, shopName, shopDescription, shopID string) ([]byte, error) {
 	tmplCfg, _, err := ValidateAndCanonicalizeConfigV2(templateConfigJSON)
 	if err != nil {
 		return nil, fmt.Errorf("invalid template config: %w", err)
 	}
 
-	var existingBrand, existingTagline, existingLogo string
+	var (
+		existingBrand, existingTagline, existingLogo string
+		existingNav                                  *NavigationConfig
+		existingSEO                                  *SEOConfig
+	)
 	if len(bytes.TrimSpace(existingRaw)) > 0 {
 		var prev struct {
 			Theme struct {
@@ -1284,11 +1353,15 @@ func ApplyTemplateToConfig(templateConfigJSON []byte, existingRaw []byte, shopNa
 				Tagline   string `json:"tagline"`
 				LogoURL   string `json:"logo_url"`
 			} `json:"theme"`
+			Navigation *NavigationConfig `json:"navigation"`
+			SEO        *SEOConfig        `json:"seo"`
 		}
 		if json.Unmarshal(existingRaw, &prev) == nil {
 			existingBrand = strings.TrimSpace(prev.Theme.BrandName)
 			existingTagline = strings.TrimSpace(prev.Theme.Tagline)
 			existingLogo = strings.TrimSpace(prev.Theme.LogoURL)
+			existingNav = prev.Navigation
+			existingSEO = prev.SEO
 		}
 	}
 
@@ -1313,8 +1386,20 @@ func ApplyTemplateToConfig(templateConfigJSON []byte, existingRaw []byte, shopNa
 	}
 
 	if existingLogo != "" {
-		if clean, err := ValidateImageURL(existingLogo); err == nil && clean != "" {
+		if clean, err := ValidateShopImageURL("theme.logo_url", existingLogo, shopID); err == nil && clean != "" {
 			tmplCfg.Theme.LogoURL = clean
+		}
+	}
+
+	if existingNav != nil {
+		if cleanNav, err := validateNavigation(*existingNav); err == nil {
+			tmplCfg.Navigation = &cleanNav
+		}
+	}
+
+	if existingSEO != nil {
+		if cleanSEO, err := validateSEO(*existingSEO, shopID); err == nil {
+			tmplCfg.SEO = &cleanSEO
 		}
 	}
 
@@ -1322,7 +1407,7 @@ func ApplyTemplateToConfig(templateConfigJSON []byte, existingRaw []byte, shopNa
 	if err != nil {
 		return nil, fmt.Errorf("marshal applied template config: %w", err)
 	}
-	_, canonical, err := ValidateAndCanonicalizeConfigV2(merged)
+	_, canonical, err := ValidateAndCanonicalizeConfigV2ForShop(merged, shopID)
 	if err != nil {
 		return nil, err
 	}

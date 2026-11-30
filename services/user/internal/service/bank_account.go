@@ -766,8 +766,8 @@ func (s *Server) GetShopBankAccountForPayout(ctx context.Context, req *userv1.Ge
 	if err != nil {
 		return nil, err
 	}
-	if claims.Service == "" {
-		return nil, status.Error(codes.PermissionDenied, "service token required")
+	if claims.Service != "payment-service" {
+		return nil, status.Error(codes.PermissionDenied, "only payment-service token is allowed")
 	}
 
 	shopID := strings.TrimSpace(req.GetShopId())

@@ -186,7 +186,7 @@ func TestW3A_D6_AdminReviewShopBankAccount_RequiresIDAndRaceStale409(t *testing.
 	}); status.Code(err) != codes.FailedPrecondition {
 		t.Fatalf("approve stale C after matching D verified: want FailedPrecondition, got %v", err)
 	}
-	payoutD, err := srv.GetShopBankAccountForPayout(ctxWithService("payment"), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop.ID})
+	payoutD, err := srv.GetShopBankAccountForPayout(ctxWithService("payment-service"), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop.ID})
 	if err != nil || payoutD.GetBankAccount().GetId() != addD.GetBankAccount().GetId() || payoutD.GetBankAccount().GetAccountNumber() != "19034567894444" {
 		t.Fatalf("expected D to remain sole verified payout account, got err=%v resp=%+v", err, payoutD)
 	}
@@ -367,7 +367,7 @@ func TestW3A_D5_NewBankAccountNotStoredPlaintext(t *testing.T) {
 	if _, err := srv.VerifyShopBankAccountOTP(sellerCtx, &userv1.VerifyShopBankAccountOTPRequest{Otp: otp}); err != nil {
 		t.Fatalf("VerifyShopBankAccountOTP: %v", err)
 	}
-	payoutResp, err := srv.GetShopBankAccountForPayout(ctxWithService("payment"), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop.ID})
+	payoutResp, err := srv.GetShopBankAccountForPayout(ctxWithService("payment-service"), &userv1.GetShopBankAccountForPayoutRequest{ShopId: shop.ID})
 	if err != nil || payoutResp.GetBankAccount().GetAccountNumber() != rawAcc {
 		t.Fatalf("GetShopBankAccountForPayout: err=%v got len=%d want len=%d", err, len(payoutResp.GetBankAccount().GetAccountNumber()), len(rawAcc))
 	}
@@ -391,7 +391,7 @@ func TestW3A_D5_OnlyPayoutDecryptsAndDecryptFailureGenericInternal(t *testing.T)
 	owner, shop := seedUserAndShop(store, "Trần Thị Giải Mã", "seller-dec@example.com", RoleSeller, StatusActive, ShopStatusActive, clk.Now())
 	adminCtx := ctxWithUser(admin.ID, RoleAdmin, "")
 	sellerCtx := ctxWithUser(owner.ID, RoleSeller, shop.ID)
-	svcCtx := ctxWithService("payment")
+	svcCtx := ctxWithService("payment-service")
 
 	rawAcc := "88112233445566"
 	addResp, err := srv.AddShopBankAccount(sellerCtx, &userv1.AddShopBankAccountRequest{
@@ -493,7 +493,7 @@ func TestW3A_D5_NoPlaintextOrCiphertextInLogsAuditEventsErrors(t *testing.T) {
 	owner, shop := seedUserAndShop(store, "Phạm Văn An Toàn", "seller-leak@example.com", RoleSeller, StatusActive, ShopStatusActive, clk.Now())
 	adminCtx := ctxWithUser(admin.ID, RoleAdmin, "")
 	sellerCtx := ctxWithUser(owner.ID, RoleSeller, shop.ID)
-	svcCtx := ctxWithService("payment")
+	svcCtx := ctxWithService("payment-service")
 
 	rawAcc := "77665544332211"
 

@@ -293,3 +293,110 @@ func TestSiteTemplates_ListGetApplyRBACBrandAndDraftPreservation(t *testing.T) {
 		t.Fatalf("expected site.apply_template audit log entry, got %+v", auditResp.GetLogs())
 	}
 }
+
+func TestSiteConfig_NavSEOAndMediaOwnership_TemplatePreserves(t *testing.T) {
+	client, store, users, _ := startSiteBufconn(t)
+	log := logger.New("user-config-nav-seo-test", logger.WithWriter(io.Discard))
+	if err := BootstrapSiteTemplates(context.Background(), store, log); err != nil {
+		t.Fatalf("BootstrapSiteTemplates: %v", err)
+	}
+
+	ownerA := uuid.NewString()
+	shopA := seedActiveShop(t, store, ownerA, "Gốm Làng Nghề", ShopStatusActive)
+	sellerATok, _, _, _ := users.SignAccessToken(ownerA, RoleSeller, shopA.ID)
+	sellerCtx := ctxWithBearer(t, sellerATok)
+
+	ownImg := "/media/shops/" + shopA.ID + "/" + strings.Repeat("a", 64) + ".webp"
+	otherImg := "/media/shops/" + uuid.NewString() + "/" + strings.Repeat("b", 64) + ".webp"
+
+	baseRaw, err := site.BuiltInTemplates()[0].ConfigJSON()
+	if err != nil {
+		t.Fatalf("base template json: %v", err)
+	}
+	var cfgMap map[string]any
+	if err := json.Unmarshal(baseRaw, &cfgMap); err != nil {
+		t.Fatalf("unmarshal base template: %v", err)
+	}
+	cfgMap["theme"].(map[string]any)["logo_url"] = ownImg
+	cfgMap["navigation"] = map[string]any{
+		"header": []any{
+			map[string]any{"id": "h1", "label": "Sản phẩm", "kind": "builtin", "target": "/products"},
+			map[string]any{"id": "h2", "label": "Bộ sưu tập", "kind": "collection", "target": "gom-tuyen-chon"},
+		},
+		"footer_columns": []any{
+			map[string]any{
+				"id":    "col-1",
+				"title": "Hỗ trợ",
+				"links": []any{
+					map[string]any{"id": "f1", "label": "Bảo quản", "kind": "page", "target": "huong-dan-bao-quan"},
+				},
+			},
+		},
+	}
+	cfgMap["seo"] = map[string]any{
+		"meta_title":       "Gốm Làng Nghề — Chính hãng",
+		"meta_description": "Sản phẩm thủ công giao toàn quốc.",
+		"og_image_url":     ownImg,
+	}
+	validBytes, err := json.Marshal(cfgMap)
+	if err != nil {
+		t.Fatalf("marshal valid config: %v", err)
+	}
+
+	// 1. SaveSiteDraft accepts own shop media in theme.logo_url & seo.og_image_url.
+	if _, err := client.SaveSiteDraft(sellerCtx, &userv1.SaveSiteDraftRequest{
+		Subdomain:  "gom-lang-nghe",
+		ConfigJson: string(validBytes),
+	}); err != nil {
+		t.Fatalf("SaveSiteDraft valid nav+seo+own media: %v", err)
+	}
+
+	// 2. SaveSiteDraft rejects other shop's /media/shops/ in seo.og_image_url and theme.logo_url.
+	badSEOMap := make(map[string]any)
+	_ = json.Unmarshal(validBytes, &badSEOMap)
+	badSEOMap["seo"].(map[string]any)["og_image_url"] = otherImg
+	badSEOBytes, _ := json.Marshal(badSEOMap)
+	if _, err := client.SaveSiteDraft(sellerCtx, &userv1.SaveSiteDraftRequest{
+		Subdomain:  "gom-lang-nghe",
+		ConfigJson: string(badSEOBytes),
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("SaveSiteDraft with other shop seo.og_image_url: want InvalidArgument, got %v", err)
+	}
+
+	badLogoMap := make(map[string]any)
+	_ = json.Unmarshal(validBytes, &badLogoMap)
+	badLogoMap["theme"].(map[string]any)["logo_url"] = otherImg
+	badLogoBytes, _ := json.Marshal(badLogoMap)
+	if _, err := client.SaveSiteDraft(sellerCtx, &userv1.SaveSiteDraftRequest{
+		Subdomain:  "gom-lang-nghe",
+		ConfigJson: string(badLogoBytes),
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("SaveSiteDraft with other shop theme.logo_url: want InvalidArgument, got %v", err)
+	}
+
+	// 3. ApplySiteTemplate preserves navigation, seo (including own og_image_url), and own logo_url.
+	applyResp, err := client.ApplySiteTemplate(sellerCtx, &userv1.ApplySiteTemplateRequest{
+		TemplateId: "editorial",
+	})
+	if err != nil {
+		t.Fatalf("ApplySiteTemplate(editorial): %v", err)
+	}
+	var merged site.ConfigV2
+	if err := json.Unmarshal([]byte(applyResp.GetSite().GetConfigJson()), &merged); err != nil {
+		t.Fatalf("unmarshal merged draft: %v", err)
+	}
+	if merged.TemplateID != "editorial" || merged.Theme.LogoURL != ownImg {
+		t.Fatalf("unexpected template/logo after switch: tmpl=%q logo=%q", merged.TemplateID, merged.Theme.LogoURL)
+	}
+	if merged.Navigation == nil || len(merged.Navigation.Header) != 2 || len(merged.Navigation.FooterColumns) != 1 {
+		t.Fatalf("ApplySiteTemplate lost navigation: %+v", merged.Navigation)
+	}
+	if merged.SEO == nil || merged.SEO.MetaTitle != "Gốm Làng Nghề — Chính hãng" || merged.SEO.OGImageURL != ownImg {
+		t.Fatalf("ApplySiteTemplate lost seo: %+v", merged.SEO)
+	}
+
+	// 4. PublishSite validates with shopID and succeeds.
+	if _, err := client.PublishSite(sellerCtx, &userv1.PublishSiteRequest{Note: "nav+seo live"}); err != nil {
+		t.Fatalf("PublishSite after template switch: %v", err)
+	}
+}
