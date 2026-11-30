@@ -829,6 +829,7 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                     note: req.note,
                     idempotency_key: req.idempotency_key,
                     trace_id: trace_id.clone(),
+                    resolved_by: caller.caller.user_id.clone(),
                 })
                 .await
                 .map_err(|e| e.to_tonic_status())?;

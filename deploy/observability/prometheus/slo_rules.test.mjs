@@ -1,0 +1,103 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SLO_RULES_PATH = path.join(__dirname, "rules", "slo.yml");
+const RED_DASHBOARD_PATH = path.join(
+  __dirname,
+  "..",
+  "grafana",
+  "dashboards",
+  "service-red-overview.json"
+);
+const AIOPS_DETECTOR_PATH = path.join(
+  __dirname,
+  "..",
+  "..",
+  "..",
+  "services",
+  "aiops",
+  "src",
+  "detector.rs"
+);
+
+const SERVER_ERROR_CODE_REGEX =
+  "Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted";
+
+function extractMetricSelectors(text, metricName) {
+  const re = new RegExp(`\\b${metricName}(?:\\{([^}]*)\\})?`, "g");
+  const matches = [];
+  for (const m of text.matchAll(re)) {
+    matches.push({ full: m[0], labels: m[1] ?? "" });
+  }
+  return matches;
+}
+
+describe("UC-OPS07 SLO Prometheus rules & error ratio dashboard", () => {
+  const sloText = fs
+    .readFileSync(SLO_RULES_PATH, "utf8")
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .join("\n");
+
+  it("matches AIOps detector server-side gRPC error code filter", () => {
+    const detectorText = fs.readFileSync(AIOPS_DETECTOR_PATH, "utf8");
+    assert.ok(
+      detectorText.includes(`code=~"${SERVER_ERROR_CODE_REGEX}"`),
+      "AIOps detector should still define the canonical server error code regex"
+    );
+  });
+
+  it("filters every grpc_errors_total selector in slo.yml to server-side codes and job=nexusmart-services", () => {
+    const selectors = extractMetricSelectors(sloText, "grpc_errors_total");
+    assert.equal(selectors.length, 7, "expected 7 grpc_errors_total selectors in slo.yml");
+    for (const sel of selectors) {
+      assert.ok(
+        sel.labels.includes(`code=~"${SERVER_ERROR_CODE_REGEX}"`),
+        `grpc_errors_total selector missing server-side code filter: ${sel.full}`
+      );
+      assert.ok(
+        sel.labels.includes('job="nexusmart-services"'),
+        `grpc_errors_total selector missing job="nexusmart-services" (prevents OTel double-count): ${sel.full}`
+      );
+    }
+  });
+
+  it("filters all HTTP and gRPC RED recording selectors in slo.yml to job=nexusmart-services", () => {
+    for (const metric of [
+      "http_requests_total",
+      "http_request_duration_seconds_bucket",
+      "grpc_requests_total",
+      "grpc_request_duration_seconds_bucket",
+    ]) {
+      const selectors = extractMetricSelectors(sloText, metric);
+      assert.ok(selectors.length > 0, `expected ${metric} selectors in slo.yml`);
+      for (const sel of selectors) {
+        assert.ok(
+          sel.labels.includes('job="nexusmart-services"'),
+          `${metric} selector missing job="nexusmart-services": ${sel.full}`
+        );
+      }
+    }
+  });
+
+  it("filters gRPC Error Ratio panel in service-red-overview.json to server-side codes and job=nexusmart-services", () => {
+    const dashboard = JSON.parse(fs.readFileSync(RED_DASHBOARD_PATH, "utf8"));
+    const panel = dashboard.panels.find((p) => p.title === "gRPC Error Ratio");
+    assert.ok(panel, "gRPC Error Ratio panel must exist in service-red-overview.json");
+    const expr = panel.targets[0].expr;
+    const selectors = extractMetricSelectors(expr, "grpc_errors_total");
+    assert.equal(selectors.length, 1);
+    assert.ok(
+      selectors[0].labels.includes(`code=~"${SERVER_ERROR_CODE_REGEX}"`),
+      `dashboard gRPC Error Ratio missing server-side code filter: ${expr}`
+    );
+    assert.ok(
+      selectors[0].labels.includes('job="nexusmart-services"'),
+      `dashboard gRPC Error Ratio missing job="nexusmart-services": ${expr}`
+    );
+  });
+});

@@ -11,20 +11,20 @@ use uuid::Uuid;
 
 use crate::config::{Config, VietQrMode, ZaloPayMode};
 use crate::domain::{
-    allocation_buyer_payable_vnd, cod_reconcile_mismatch_provider_tx_id,
-    cod_reconcile_provider_tx_id, compute_capped_escrow_release_vnd,
-    compute_post_settlement_clawback, compute_reconciliation_assign_split,
-    compute_settlement_split, compute_suborder_refund_amount, decide_cod_allocation_reconciliation,
-    decide_reconciliation_match_action, decide_return_allocation_action,
-    decide_zalopay_window_exhausted, find_cod_carrier_mismatch, format_seller_ledger_description,
-    format_settlement_note_with_masked_account, is_online_method,
+    allocation_buyer_payable_vnd, build_reconciliation_resolved_event_payload,
+    cod_reconcile_mismatch_provider_tx_id, cod_reconcile_provider_tx_id,
+    compute_capped_escrow_release_vnd, compute_post_settlement_clawback,
+    compute_reconciliation_assign_split, compute_settlement_split, compute_suborder_refund_amount,
+    decide_cod_allocation_reconciliation, decide_reconciliation_match_action,
+    decide_return_allocation_action, decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
+    format_seller_ledger_description, format_settlement_note_with_masked_account, is_online_method,
     is_payment_already_cancelled_terminal, late_payment_refund_key, normalize_cod_carrier_code,
     order_cancel_refund_key, order_expiry_candidate_indices, plan_cod_shipping_fee_adjustment,
-    plan_initial_payment, reconciliation_channel_matches, reconciliation_overpay_key,
-    reconciliation_provider_matches_method, reconciliation_refund_key, resolve_cod_payment_status,
-    select_payment_for_group_action, should_require_large_refund_approval, utc_to_vn_date,
-    validate_adjust_cod_shipping_fee_input, validate_allocations_sum,
-    validate_cod_fee_adjustment_replay, validate_cod_reconciliation_rows,
+    plan_initial_payment, plan_reconciliation_refund, reconciliation_channel_matches,
+    reconciliation_overpay_key, reconciliation_provider_matches_method, reconciliation_refund_key,
+    resolve_cod_payment_status, select_payment_for_group_action,
+    should_require_large_refund_approval, utc_to_vn_date, validate_adjust_cod_shipping_fee_input,
+    validate_allocations_sum, validate_cod_fee_adjustment_replay, validate_cod_reconciliation_rows,
     validate_group_can_create_payment, validate_payment_idempotency_match,
     validate_payment_method_eligibility, validate_payout_decision_actor,
     validate_payout_decision_input, validate_payout_idempotency_match,
@@ -43,17 +43,18 @@ use crate::domain::{
     ListSellerPayoutsResult, PaymentFeeConfigRecord, PaymentMethod, PaymentMethodConfigRecord,
     PaymentRecord, PaymentSseEvent, PaymentWithAllocations, PayoutDecision,
     ProviderTxAccountingState, ReconciliationActionKind, ReconciliationDecision,
-    ReconciliationItemRecord, ReconciliationQueueItem, ReconciliationReport,
-    ReconciliationRunRecord, RefundRecord, RequestSellerPayoutInput, ResolveReconciliationInput,
-    ResolveReconciliationOutput, ReturnAllocationAction, SalesChannel, SellerLedgerAccountFilter,
-    SellerLedgerEntryRecord, SellerPayoutRecord, SetFeeConfigInput, SettleRefundInput,
-    SettleRefundOutput, ShopAllocationRecord, SubmitRefundBankAccountInput,
+    ReconciliationItemRecord, ReconciliationQueueItem, ReconciliationRefundPlan,
+    ReconciliationReport, ReconciliationRunRecord, RefundRecord, RequestSellerPayoutInput,
+    ResolveReconciliationInput, ResolveReconciliationOutput, ReturnAllocationAction, SalesChannel,
+    SellerLedgerAccountFilter, SellerLedgerEntryRecord, SellerPayoutRecord, SetFeeConfigInput,
+    SettleRefundInput, SettleRefundOutput, ShopAllocationRecord, SubmitRefundBankAccountInput,
     UpdatePaymentMethodConfigInput, ZaloPayWindowExhaustedDecision, ERR_COD_ALREADY_COLLECTED,
-    PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH, PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED,
-    PROVIDER_FINAL_STATUS_MANUAL_REVIEW, PROVIDER_FINAL_STATUS_NOT_PAID,
-    PROVIDER_FINAL_STATUS_PAID_CONFIRMED, REFUND_PROVIDER_STATUS_FAILED,
-    REFUND_PROVIDER_STATUS_PENDING, REFUND_PROVIDER_STATUS_PROCESSING,
-    REFUND_PROVIDER_STATUS_SUCCEEDED, ZALOPAY_DEFAULT_EXPIRY_MINUTES,
+    EVENT_PAYMENT_RECONCILIATION_RESOLVED, PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH,
+    PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED, PROVIDER_FINAL_STATUS_MANUAL_REVIEW,
+    PROVIDER_FINAL_STATUS_NOT_PAID, PROVIDER_FINAL_STATUS_PAID_CONFIRMED,
+    REFUND_PROVIDER_STATUS_FAILED, REFUND_PROVIDER_STATUS_PENDING,
+    REFUND_PROVIDER_STATUS_PROCESSING, REFUND_PROVIDER_STATUS_SUCCEEDED,
+    ZALOPAY_DEFAULT_EXPIRY_MINUTES,
 };
 use crate::error::{PaymentError, Result};
 use crate::ledger::{
@@ -5546,8 +5547,13 @@ impl PaymentService {
     /// - `ASSIGN`: validates payment group (same rules/lock order as webhook), rejects underpayment
     ///   or cancelled/already-paid group with 409, confirms exact amount, or confirms + creates a
     ///   pending excess refund (`Debit gateway_clearing / Credit refund_payable`) on overpayment.
-    /// - `REFUND`: requires target `payment_id` (explicit or `expected_payment_id`), posts
-    ///   `Debit gateway_clearing / Credit refund_payable` and creates a `pending` refund.
+    /// - `REFUND`:
+    ///   - With target `payment_id` (explicit or `expected_payment_id`): posts
+    ///     `Debit gateway_clearing / Credit refund_payable` and creates a `pending` refund.
+    ///   - Without any linked payment (unmatched transfer never posted to the double-entry ledger):
+    ///     requires a non-empty `note` (manual transfer reference), marks the item `refunded`
+    ///     without creating a `refunds` row or ledger posting, and writes one
+    ///     `payment.reconciliation.resolved` outbox event in the same transaction.
     /// - `SUSPEND`: marks item `suspended` with required note; may be resolved again later.
     ///
     /// Idempotent by `idempotency_key`; finalized (`assigned`/`refunded`) items reject new attempts with 409.
@@ -5928,15 +5934,8 @@ impl PaymentService {
             }
 
             ReconciliationActionKind::Refund => {
-                let target_payment_id =
-                    input
-                        .payment_id
-                        .or(item.expected_payment_id)
-                        .ok_or_else(|| {
-                            PaymentError::Validation(
-                                "payment_id is required for REFUND".to_string(),
-                            )
-                        })?;
+                let refund_plan =
+                    plan_reconciliation_refund(input.payment_id, item.expected_payment_id, note)?;
                 if item.actual_amount_vnd <= 0 {
                     return Err(PaymentError::Conflict(
                         "cannot refund reconciliation item with non-positive actual_amount_vnd"
@@ -5944,8 +5943,11 @@ impl PaymentService {
                     ));
                 }
 
-                let target_payment =
-                    sqlx::query_as::<_, PaymentRecord>("SELECT * FROM payments WHERE id = $1")
+                match refund_plan {
+                    ReconciliationRefundPlan::LinkedPayment(target_payment_id) => {
+                        let target_payment = sqlx::query_as::<_, PaymentRecord>(
+                            "SELECT * FROM payments WHERE id = $1",
+                        )
                         .bind(target_payment_id)
                         .fetch_optional(&mut *tx)
                         .await?
@@ -5953,89 +5955,159 @@ impl PaymentService {
                             PaymentError::NotFound("target payment not found".to_string())
                         })?;
 
-                let rf_key = reconciliation_refund_key(&item.provider_tx_id);
-                let rf_reason = if note.is_empty() {
-                    "reconciliation_refund".to_string()
-                } else {
-                    note.to_string()
-                };
-                let channel = ChannelAttribution::from_db(
-                    &target_payment.sales_channel,
-                    &target_payment.storefront_shop_id,
-                );
-                let draft = build_reconciliation_refund_tx(
-                    &rf_key,
-                    &item.provider_tx_id,
-                    item.actual_amount_vnd,
-                    &format!(
-                        "Mismatched transfer {} booked to refund_payable via reconciliation item {}",
-                        item.provider_tx_id, item.id
-                    ),
-                    channel,
-                );
-                if ledger::post_transaction(&mut tx, &draft).await?.is_some() {
-                    self.metrics.record_ledger_tx("reconciliation_refund");
+                        let rf_key = reconciliation_refund_key(&item.provider_tx_id);
+                        let rf_reason = if note.is_empty() {
+                            "reconciliation_refund".to_string()
+                        } else {
+                            note.to_string()
+                        };
+                        let channel = ChannelAttribution::from_db(
+                            &target_payment.sales_channel,
+                            &target_payment.storefront_shop_id,
+                        );
+                        let draft = build_reconciliation_refund_tx(
+                            &rf_key,
+                            &item.provider_tx_id,
+                            item.actual_amount_vnd,
+                            &format!(
+                                "Mismatched transfer {} booked to refund_payable via reconciliation item {}",
+                                item.provider_tx_id, item.id
+                            ),
+                            channel,
+                        );
+                        if ledger::post_transaction(&mut tx, &draft).await?.is_some() {
+                            self.metrics.record_ledger_tx("reconciliation_refund");
+                        }
+
+                        let refund = sqlx::query_as::<_, RefundRecord>(
+                            r#"
+                            INSERT INTO refunds (
+                                payment_id, order_id, amount_vnd, reason, status, idempotency_key,
+                                is_late_payment, affects_escrow
+                            )
+                            VALUES ($1, $2, $3, $4, 'pending', $5, FALSE, FALSE)
+                            ON CONFLICT (idempotency_key) DO UPDATE SET updated_at = NOW()
+                            RETURNING *
+                            "#,
+                        )
+                        .bind(target_payment.id)
+                        .bind(&target_payment.order_id)
+                        .bind(item.actual_amount_vnd)
+                        .bind(&rf_reason)
+                        .bind(&rf_key)
+                        .fetch_one(&mut *tx)
+                        .await?;
+
+                        let updated_item = sqlx::query_as::<_, ReconciliationQueueItem>(
+                            r#"
+                            UPDATE reconciliation_queue
+                            SET resolution_status = 'refunded',
+                                expected_payment_id = $1,
+                                notes = COALESCE(NULLIF($2, ''), notes),
+                                resolution_idempotency_key = $3,
+                                resolution_refund_id = $4,
+                                resolution_action = $5,
+                                resolution_payment_id = $6,
+                                resolved_at = NOW()
+                            WHERE id = $7
+                            RETURNING *
+                            "#,
+                        )
+                        .bind(target_payment.id)
+                        .bind(note)
+                        .bind(idempotency_key)
+                        .bind(refund.id)
+                        .bind(input.action.as_str())
+                        .bind(input.payment_id)
+                        .bind(item.id)
+                        .fetch_one(&mut *tx)
+                        .await
+                        .map_err(map_recon_idempotency_conflict)?;
+
+                        tx.commit().await?;
+                        info!(
+                            trace_id = %input.trace_id,
+                            item_id = %updated_item.id,
+                            payment_id = %target_payment.id,
+                            refund_id = %refund.id,
+                            amount_vnd = refund.amount_vnd,
+                            "reconciliation queue item resolved via REFUND"
+                        );
+                        Ok(ResolveReconciliationOutput {
+                            item: updated_item,
+                            refund: Some(refund),
+                            already_resolved: false,
+                        })
+                    }
+
+                    ReconciliationRefundPlan::MarkManualRefund {
+                        note: manual_refund_note,
+                    } => {
+                        // UC-A14: Unmatched incoming transfer (no linked payment_id or
+                        // expected_payment_id) was never posted to the double-entry ledger on
+                        // webhook/reconciliation ingestion, so marking it as manually refunded
+                        // creates neither a `refunds` row nor a ledger entry.
+                        let updated_item = sqlx::query_as::<_, ReconciliationQueueItem>(
+                            r#"
+                            UPDATE reconciliation_queue
+                            SET resolution_status = 'refunded',
+                                notes = $1,
+                                resolution_idempotency_key = $2,
+                                resolution_refund_id = NULL,
+                                resolution_action = $3,
+                                resolution_payment_id = NULL,
+                                resolved_at = NOW()
+                            WHERE id = $4
+                            RETURNING *
+                            "#,
+                        )
+                        .bind(manual_refund_note)
+                        .bind(idempotency_key)
+                        .bind(input.action.as_str())
+                        .bind(item.id)
+                        .fetch_one(&mut *tx)
+                        .await
+                        .map_err(map_recon_idempotency_conflict)?;
+
+                        let event_id = Uuid::new_v4();
+                        let resolved_at = updated_item.resolved_at.unwrap_or_else(Utc::now);
+                        let event_payload = build_reconciliation_resolved_event_payload(
+                            event_id,
+                            &updated_item,
+                            input.action,
+                            manual_refund_note,
+                            &input.resolved_by,
+                            resolved_at,
+                        );
+                        // Row `updated_item.id` is already locked FOR UPDATE under
+                        // `lock_provider_tx_xact` before inserting into `outbox_events`.
+                        insert_outbox_event_with_id(
+                            &mut tx,
+                            event_id,
+                            EVENT_PAYMENT_RECONCILIATION_RESOLVED,
+                            &updated_item.id.to_string(),
+                            &input.trace_id,
+                            event_payload,
+                        )
+                        .await?;
+
+                        tx.commit().await?;
+                        info!(
+                            trace_id = %input.trace_id,
+                            item_id = %updated_item.id,
+                            provider_tx_id = %updated_item.provider_tx_id,
+                            event_id = %event_id,
+                            amount_vnd = updated_item.actual_amount_vnd,
+                            resolved_by = %input.resolved_by,
+                            "unmatched reconciliation queue item marked manually refunded"
+                        );
+                        Ok(ResolveReconciliationOutput {
+                            item: updated_item,
+                            refund: None,
+                            already_resolved: false,
+                        })
+                    }
                 }
-
-                let refund = sqlx::query_as::<_, RefundRecord>(
-                    r#"
-                    INSERT INTO refunds (
-                        payment_id, order_id, amount_vnd, reason, status, idempotency_key,
-                        is_late_payment, affects_escrow
-                    )
-                    VALUES ($1, $2, $3, $4, 'pending', $5, FALSE, FALSE)
-                    ON CONFLICT (idempotency_key) DO UPDATE SET updated_at = NOW()
-                    RETURNING *
-                    "#,
-                )
-                .bind(target_payment.id)
-                .bind(&target_payment.order_id)
-                .bind(item.actual_amount_vnd)
-                .bind(&rf_reason)
-                .bind(&rf_key)
-                .fetch_one(&mut *tx)
-                .await?;
-
-                let updated_item = sqlx::query_as::<_, ReconciliationQueueItem>(
-                    r#"
-                    UPDATE reconciliation_queue
-                    SET resolution_status = 'refunded',
-                        expected_payment_id = $1,
-                        notes = COALESCE(NULLIF($2, ''), notes),
-                        resolution_idempotency_key = $3,
-                        resolution_refund_id = $4,
-                        resolution_action = $5,
-                        resolution_payment_id = $6,
-                        resolved_at = NOW()
-                    WHERE id = $7
-                    RETURNING *
-                    "#,
-                )
-                .bind(target_payment.id)
-                .bind(note)
-                .bind(idempotency_key)
-                .bind(refund.id)
-                .bind(input.action.as_str())
-                .bind(input.payment_id)
-                .bind(item.id)
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(map_recon_idempotency_conflict)?;
-
-                tx.commit().await?;
-                info!(
-                    trace_id = %input.trace_id,
-                    item_id = %updated_item.id,
-                    payment_id = %target_payment.id,
-                    refund_id = %refund.id,
-                    amount_vnd = refund.amount_vnd,
-                    "reconciliation queue item resolved via REFUND"
-                );
-                Ok(ResolveReconciliationOutput {
-                    item: updated_item,
-                    refund: Some(refund),
-                    already_resolved: false,
-                })
             }
         }
     }
@@ -10796,13 +10868,33 @@ async fn insert_outbox_event(
     trace_id: &str,
     payload: serde_json::Value,
 ) -> Result<Uuid> {
+    insert_outbox_event_with_id(
+        tx,
+        Uuid::new_v4(),
+        event_type,
+        aggregate_id,
+        trace_id,
+        payload,
+    )
+    .await
+}
+
+async fn insert_outbox_event_with_id(
+    tx: &mut Transaction<'_, Postgres>,
+    event_id: Uuid,
+    event_type: &str,
+    aggregate_id: &str,
+    trace_id: &str,
+    payload: serde_json::Value,
+) -> Result<Uuid> {
     let row = sqlx::query(
         r#"
-        INSERT INTO outbox_events (event_type, aggregate_id, trace_id, payload)
-        VALUES ($1, $2, $3, $4)
+        INSERT INTO outbox_events (id, event_type, aggregate_id, trace_id, payload)
+        VALUES ($1, $2, $3, $4, $5)
         RETURNING id
         "#,
     )
+    .bind(event_id)
     .bind(event_type)
     .bind(aggregate_id)
     .bind(trace_id)

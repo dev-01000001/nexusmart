@@ -1437,6 +1437,7 @@ async fn test_pg_p4_item_g_h_i_k_collision_method_match_mock_recon_and_supersede
             note: "wrong method assign".into(),
             idempotency_key: "res-p4-h-mismatch".into(),
             trace_id: "tr-p4-h-res".into(),
+            resolved_by: "admin-p4".into(),
         })
         .await
         .unwrap_err();

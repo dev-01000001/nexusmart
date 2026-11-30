@@ -2696,6 +2696,7 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
             note: "bad".into(),
             idempotency_key: format!("rq-assign-u-{}", Uuid::new_v4()),
             trace_id: "tr-u".into(),
+            resolved_by: "admin-rec".into(),
         })
         .await,
         Err(PaymentError::Conflict(_))
@@ -2709,6 +2710,7 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
             note: "checking with buyer".into(),
             idempotency_key: format!("rq-susp-u-{}", Uuid::new_v4()),
             trace_id: "tr-u".into(),
+            resolved_by: "admin-rec".into(),
         })
         .await
         .unwrap();
@@ -2723,6 +2725,7 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
             note: "refund underpay".into(),
             idempotency_key: rq_rf_key.clone(),
             trace_id: "tr-u".into(),
+            resolved_by: "admin-rec".into(),
         })
         .await
         .unwrap();
@@ -2736,6 +2739,7 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
             note: "replay".into(),
             idempotency_key: rq_rf_key,
             trace_id: "tr-u".into(),
+            resolved_by: "admin-rec".into(),
         })
         .await
         .unwrap();
@@ -2778,6 +2782,7 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
             note: "assign overpay".into(),
             idempotency_key: format!("rq-as-o-{}", Uuid::new_v4()),
             trace_id: "tr-o".into(),
+            resolved_by: "admin-rec".into(),
         })
         .await
         .unwrap();
@@ -3713,6 +3718,7 @@ async fn test_pg_w3b_e20_cod_reconciliation_lifecycle_race_and_list_runs() {
             note: "must reject".into(),
             idempotency_key: format!("cod-q-ref-{}", Uuid::new_v4()),
             trace_id: "tr-cod-q".into(),
+            resolved_by: "admin-cod".into(),
         })
         .await
         .unwrap_err();
@@ -3728,6 +3734,7 @@ async fn test_pg_w3b_e20_cod_reconciliation_lifecycle_race_and_list_runs() {
             note: "waiting for carrier confirmation".into(),
             idempotency_key: format!("cod-q-susp-{}", Uuid::new_v4()),
             trace_id: "tr-cod-q".into(),
+            resolved_by: "admin-cod".into(),
         })
         .await
         .unwrap();
@@ -6621,6 +6628,263 @@ async fn test_pg_sec2_payout_per_shop_idempotency_and_self_decision_guard() {
     assert_eq!(approved_a.status, "COMPLETED");
     assert_eq!(approved_a.decided_by, "admin-checker-1");
     assert!(approved_a.transfer_ref.starts_with("MOCKBANK-"));
+
+    db.cleanup().await;
+}
+
+/// UC-A14: Resolving an unmatched transfer (`expected_payment_id IS NULL`) via REFUND without
+/// `payment_id` marks it manually refunded with required transfer reference note, creates NO
+/// refund row and NO ledger transaction (since the incoming transfer was never booked), emits
+/// strictly ONE `payment.reconciliation.resolved` outbox event in the same TX, and stays
+/// idempotent on replay while preserving the existing REFUND path when `expected_payment_id` exists.
+#[tokio::test]
+async fn pg_a14_resolve_unmatched_reconciliation_refund_and_idempotency() {
+    let Some(db) = TestDb::setup("pg_a14_resolve_unmatched_reconciliation_refund", 4).await else {
+        return;
+    };
+    let svc = db.service();
+
+    // 1. Unmatched VietQR webhook (wrong transfer content -> order_not_found, 0 ledger postings).
+    let tx_unmatched = format!("TX-A14-UNMATCHED-{}", Uuid::new_v4());
+    let raw_unmatched = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": tx_unmatched,
+        "amount_vnd": 310_000,
+        "status": "SUCCEEDED",
+        "reference": "CHUYEN KHOAN SAI NOI DUNG",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    let payload_unmatched: IncomingWebhookPayload =
+        serde_json::from_value(raw_unmatched.clone()).unwrap();
+    let wh_res = svc
+        .process_verified_webhook(payload_unmatched, raw_unmatched, "vietqr_mock", "tr-a14-1")
+        .await
+        .unwrap();
+    assert_eq!(wh_res.status, "queued_for_reconciliation:order_not_found");
+
+    let ledger_count_before: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        ledger_count_before, 0,
+        "unmatched webhook must write 0 ledger entries"
+    );
+
+    let q_unmatched = svc
+        .list_reconciliation_queue(Some("pending"), 1, 50)
+        .await
+        .unwrap()
+        .items
+        .into_iter()
+        .find(|i| i.provider_tx_id == tx_unmatched)
+        .expect("unmatched item queued");
+    assert!(q_unmatched.expected_payment_id.is_none());
+
+    // 2. Empty/whitespace note -> Validation error in Vietnamese, no side effects.
+    let empty_note_err = svc
+        .resolve_reconciliation_item(ResolveReconciliationInput {
+            item_id: q_unmatched.id,
+            action: ReconciliationActionKind::Refund,
+            payment_id: None,
+            note: "   ".into(),
+            idempotency_key: format!("a14-empty-{}", Uuid::new_v4()),
+            trace_id: "tr-a14-empty".into(),
+            resolved_by: "admin-a14".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&empty_note_err, PaymentError::Validation(msg) if msg.contains("Nhập mã giao dịch chuyển trả cho người gửi")),
+        "expected Vietnamese Validation error, got: {empty_note_err:?}"
+    );
+
+    // 3. Valid manual refund mark (payment_id: None, non-empty note) -> resolved, 0 refund rows,
+    //    0 ledger rows, exactly 1 payment.reconciliation.resolved outbox event.
+    let idem_manual = format!("a14-manual-{}", Uuid::new_v4());
+    let resolved = svc
+        .resolve_reconciliation_item(ResolveReconciliationInput {
+            item_id: q_unmatched.id,
+            action: ReconciliationActionKind::Refund,
+            payment_id: None,
+            note: "FT261201-RETURN-001".into(),
+            idempotency_key: idem_manual.clone(),
+            trace_id: "tr-a14-ok".into(),
+            resolved_by: "admin-a14".into(),
+        })
+        .await
+        .unwrap();
+    assert!(!resolved.already_resolved);
+    assert!(resolved.refund.is_none());
+    assert_eq!(resolved.item.resolution_status, "refunded");
+    assert_eq!(resolved.item.resolution_action.as_deref(), Some("REFUND"));
+    assert_eq!(resolved.item.notes.as_deref(), Some("FT261201-RETURN-001"));
+    assert!(resolved.item.expected_payment_id.is_none());
+    assert!(resolved.item.resolution_refund_id.is_none());
+    assert!(resolved.item.resolved_at.is_some());
+
+    let refund_count: i64 = sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM refunds")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    let ledger_count_after: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        refund_count, 0,
+        "manual unmatched refund must create 0 refund rows"
+    );
+    assert_eq!(
+        ledger_count_after, 0,
+        "manual unmatched refund must post 0 ledger transactions"
+    );
+
+    let outbox_rows: Vec<(Uuid, String, String, Value)> = sqlx::query_as(
+        r#"
+        SELECT id, event_type, aggregate_id, payload
+        FROM outbox_events
+        WHERE event_type = 'payment.reconciliation.resolved'
+        ORDER BY seq ASC
+        "#,
+    )
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(outbox_rows.len(), 1);
+    let (ev_id, ev_type, agg_id, ev_payload) = &outbox_rows[0];
+    assert_eq!(ev_type, "payment.reconciliation.resolved");
+    assert_eq!(agg_id, &q_unmatched.id.to_string());
+    assert_eq!(ev_payload["event_id"], ev_id.to_string());
+    assert_eq!(ev_payload["item_id"], q_unmatched.id.to_string());
+    assert_eq!(ev_payload["provider_tx_id"], tx_unmatched);
+    assert_eq!(ev_payload["action"], "REFUND");
+    assert_eq!(ev_payload["actual_amount_vnd"], 310_000);
+    assert_eq!(ev_payload["note"], "FT261201-RETURN-001");
+    assert_eq!(ev_payload["resolved_by"], "admin-a14");
+    assert!(
+        DateTime::parse_from_rfc3339(ev_payload["resolved_at"].as_str().unwrap_or("")).is_ok(),
+        "resolved_at must be valid RFC3339: {ev_payload}"
+    );
+
+    // 4. Replay with same idempotency_key -> already_resolved=true, still 1 outbox event.
+    let replay = svc
+        .resolve_reconciliation_item(ResolveReconciliationInput {
+            item_id: q_unmatched.id,
+            action: ReconciliationActionKind::Refund,
+            payment_id: None,
+            note: "FT261201-RETURN-001".into(),
+            idempotency_key: idem_manual,
+            trace_id: "tr-a14-replay".into(),
+            resolved_by: "admin-a14".into(),
+        })
+        .await
+        .unwrap();
+    assert!(replay.already_resolved);
+    assert!(replay.refund.is_none());
+    assert_eq!(replay.item.resolution_status, "refunded");
+
+    // New idempotency_key on already-finalized item -> Conflict, still 1 outbox event.
+    let conflict_err = svc
+        .resolve_reconciliation_item(ResolveReconciliationInput {
+            item_id: q_unmatched.id,
+            action: ReconciliationActionKind::Refund,
+            payment_id: None,
+            note: "FT261201-DUP".into(),
+            idempotency_key: format!("a14-new-key-{}", Uuid::new_v4()),
+            trace_id: "tr-a14-dup".into(),
+            resolved_by: "admin-a14".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(conflict_err, PaymentError::Conflict(_)));
+
+    let outbox_count_after_replay: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::BIGINT FROM outbox_events WHERE event_type = 'payment.reconciliation.resolved'",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        outbox_count_after_replay, 1,
+        "replay must not emit a second event"
+    );
+
+    // 5. Regression: item WITH expected_payment_id resolved via REFUND (input payment_id: None)
+    //    still runs the existing linked-payment refund path (creates refund + ledger, 0 new recon events).
+    let grp_linked = format!("grp-a14-linked-{}", Uuid::new_v4());
+    let p_linked = svc
+        .create_payment(sample_vietqr_input(
+            &grp_linked,
+            &grp_linked,
+            "buyer-a14",
+            "shop-a14",
+            200_000,
+            10_000,
+            0,
+            0,
+            Some(format!("idem-a14-pay-{}", Uuid::new_v4())),
+        ))
+        .await
+        .unwrap();
+    let tx_linked = format!("TX-A14-LINKED-{}", Uuid::new_v4());
+    let (w_linked, r_linked) =
+        succeeded_webhook(p_linked.payment.id, &grp_linked, &tx_linked, 120_000);
+    svc.process_verified_webhook(w_linked, r_linked, "vietqr_mock", "tr-a14-linked")
+        .await
+        .unwrap();
+    let q_linked = svc
+        .list_reconciliation_queue(Some("pending"), 1, 50)
+        .await
+        .unwrap()
+        .items
+        .into_iter()
+        .find(|i| i.provider_tx_id == tx_linked)
+        .expect("linked mismatched item queued");
+    assert_eq!(q_linked.expected_payment_id, Some(p_linked.payment.id));
+
+    let linked_res = svc
+        .resolve_reconciliation_item(ResolveReconciliationInput {
+            item_id: q_linked.id,
+            action: ReconciliationActionKind::Refund,
+            payment_id: None,
+            note: String::new(),
+            idempotency_key: format!("a14-linked-rf-{}", Uuid::new_v4()),
+            trace_id: "tr-a14-linked-rf".into(),
+            resolved_by: "admin-a14".into(),
+        })
+        .await
+        .unwrap();
+    assert!(!linked_res.already_resolved);
+    assert_eq!(linked_res.item.resolution_status, "refunded");
+    assert_eq!(linked_res.refund.as_ref().unwrap().amount_vnd, 120_000);
+    assert_eq!(
+        linked_res.refund.as_ref().unwrap().payment_id,
+        p_linked.payment.id
+    );
+
+    let ledger_count_linked: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        ledger_count_linked, 1,
+        "linked REFUND must still post 1 ledger tx"
+    );
+
+    let recon_event_count_final: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::BIGINT FROM outbox_events WHERE event_type = 'payment.reconciliation.resolved'",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        recon_event_count_final, 1,
+        "linked REFUND must NOT emit payment.reconciliation.resolved"
+    );
 
     db.cleanup().await;
 }

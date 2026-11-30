@@ -688,6 +688,8 @@ pub struct ListReconciliationQueueResult {
     pub total: i64,
 }
 
+pub const EVENT_PAYMENT_RECONCILIATION_RESOLVED: &str = "payment.reconciliation.resolved";
+
 #[derive(Debug, Clone)]
 pub struct ResolveReconciliationInput {
     pub item_id: Uuid,
@@ -696,6 +698,7 @@ pub struct ResolveReconciliationInput {
     pub note: String,
     pub idempotency_key: String,
     pub trace_id: String,
+    pub resolved_by: String,
 }
 
 #[derive(Debug, Clone)]
@@ -1717,6 +1720,58 @@ pub fn validate_resolve_reconciliation_idempotency_match(
         ));
     }
     Ok(())
+}
+
+/// Resolution plan for `ReconciliationActionKind::Refund` (UC-A14):
+/// - `LinkedPayment`: item has an explicit or expected `payment_id` -> keep the existing path
+///   (book `Debit gateway_clearing / Credit refund_payable` and create a `pending` refund row).
+/// - `MarkManualRefund`: unmatched transfer without a linked payment (never posted to the
+///   double-entry ledger on webhook/reconciliation ingestion) -> mark as `refunded` with a
+///   required manual transfer reference note, without creating a refund row or ledger posting,
+///   and emit `payment.reconciliation.resolved` in the same DB transaction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReconciliationRefundPlan<'a> {
+    LinkedPayment(Uuid),
+    MarkManualRefund { note: &'a str },
+}
+
+pub fn plan_reconciliation_refund<'a>(
+    input_payment_id: Option<Uuid>,
+    expected_payment_id: Option<Uuid>,
+    note: &'a str,
+) -> Result<ReconciliationRefundPlan<'a>> {
+    if let Some(target_payment_id) = input_payment_id.or(expected_payment_id) {
+        return Ok(ReconciliationRefundPlan::LinkedPayment(target_payment_id));
+    }
+    let trimmed = note.trim();
+    if trimmed.is_empty() {
+        return Err(PaymentError::Validation(
+            "Nhập mã giao dịch chuyển trả cho người gửi".to_string(),
+        ));
+    }
+    Ok(ReconciliationRefundPlan::MarkManualRefund { note: trimmed })
+}
+
+/// Builds the canonical `payment.reconciliation.resolved` outbox payload for manually refunded
+/// unmatched reconciliation queue items (UC-A14).
+pub fn build_reconciliation_resolved_event_payload(
+    event_id: Uuid,
+    item: &ReconciliationQueueItem,
+    action: ReconciliationActionKind,
+    note: &str,
+    resolved_by: &str,
+    resolved_at: DateTime<Utc>,
+) -> serde_json::Value {
+    serde_json::json!({
+        "event_id": event_id.to_string(),
+        "item_id": item.id.to_string(),
+        "provider_tx_id": item.provider_tx_id,
+        "action": action.as_str(),
+        "actual_amount_vnd": item.actual_amount_vnd,
+        "note": note.trim(),
+        "resolved_by": resolved_by.trim(),
+        "resolved_at": resolved_at.to_rfc3339(),
+    })
 }
 
 /// Snapshots the buyer's masked bank account into `settlement_note` at settlement time so
@@ -3952,6 +4007,77 @@ mod tests {
             format_settlement_note_with_masked_account("Cash counter", None, None),
             Some("Cash counter".to_string())
         );
+    }
+
+    #[test]
+    fn test_a14_plan_reconciliation_refund_and_event_payload() {
+        let p_in = Uuid::new_v4();
+        let p_exp = Uuid::new_v4();
+
+        // Explicit input payment_id wins over expected_payment_id; note optional.
+        assert_eq!(
+            plan_reconciliation_refund(Some(p_in), Some(p_exp), "").unwrap(),
+            ReconciliationRefundPlan::LinkedPayment(p_in)
+        );
+        // Expected payment_id preserves existing linked-payment refund flow.
+        assert_eq!(
+            plan_reconciliation_refund(None, Some(p_exp), "").unwrap(),
+            ReconciliationRefundPlan::LinkedPayment(p_exp)
+        );
+        // Unmatched item (neither payment_id nor expected_payment_id) requires non-empty note.
+        let err = plan_reconciliation_refund(None, None, "   ").unwrap_err();
+        assert!(
+            matches!(&err, PaymentError::Validation(msg) if msg == "Nhập mã giao dịch chuyển trả cho người gửi"),
+            "expected Vietnamese Validation message, got: {err:?}"
+        );
+        assert_eq!(
+            plan_reconciliation_refund(None, None, "  FT261201-9988  ").unwrap(),
+            ReconciliationRefundPlan::MarkManualRefund {
+                note: "FT261201-9988"
+            }
+        );
+
+        let now = Utc::now();
+        let event_id = Uuid::new_v4();
+        let item_id = Uuid::new_v4();
+        let item = ReconciliationQueueItem {
+            id: item_id,
+            webhook_event_id: None,
+            provider: "vietqr_mock".into(),
+            provider_tx_id: "TX-UNMATCHED-01".into(),
+            expected_payment_id: None,
+            order_ref: Some("SAI-NOI-DUNG".into()),
+            expected_amount_vnd: None,
+            actual_amount_vnd: 250_000,
+            reason: "order_not_found".into(),
+            resolution_status: "refunded".into(),
+            notes: Some("FT261201-9988".into()),
+            resolution_idempotency_key: Some("idem-a14-1".into()),
+            resolution_refund_id: None,
+            resolution_action: Some("REFUND".into()),
+            resolution_payment_id: None,
+            occurred_at: Some(now),
+            source_type: "webhook".into(),
+            tracking_code: String::new(),
+            created_at: now,
+            resolved_at: Some(now),
+        };
+        let payload = build_reconciliation_resolved_event_payload(
+            event_id,
+            &item,
+            ReconciliationActionKind::Refund,
+            "  FT261201-9988 ",
+            " admin-a14 ",
+            now,
+        );
+        assert_eq!(payload["event_id"], event_id.to_string());
+        assert_eq!(payload["item_id"], item_id.to_string());
+        assert_eq!(payload["provider_tx_id"], "TX-UNMATCHED-01");
+        assert_eq!(payload["action"], "REFUND");
+        assert_eq!(payload["actual_amount_vnd"], 250_000);
+        assert_eq!(payload["note"], "FT261201-9988");
+        assert_eq!(payload["resolved_by"], "admin-a14");
+        assert_eq!(payload["resolved_at"], now.to_rfc3339());
     }
 
     #[test]

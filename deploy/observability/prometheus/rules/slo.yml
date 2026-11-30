@@ -3,120 +3,122 @@ groups:
     interval: 10s
     rules:
       # HTTP RED recording rules (always derive 5xx from http_requests_total{status=~"5.."}
-      # for cross-language consistency between Go and Rust services).
+      # for cross-language consistency between Go and Rust services; filter job="nexusmart-services"
+      # to avoid double-counting metrics re-exported by otel-collector:8889).
       - record: nexusmart:http_requests:rate5m
-        expr: sum by (service) (rate(http_requests_total[5m]))
+        expr: sum by (service) (rate(http_requests_total{job="nexusmart-services"}[5m]))
 
       - record: nexusmart:http_errors_5xx:rate5m
         expr: >-
-          sum by (service) (rate(http_requests_total{status=~"5.."}[5m]))
-          or (0 * sum by (service) (rate(http_requests_total[5m])))
+          sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[5m]))
+          or (0 * sum by (service) (rate(http_requests_total{job="nexusmart-services"}[5m])))
 
       - record: nexusmart:http_error_ratio:5m
         expr: >-
           (
-            sum by (service) (rate(http_requests_total{status=~"5.."}[5m]))
-            or (0 * sum by (service) (rate(http_requests_total[5m])))
+            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[5m]))
+            or (0 * sum by (service) (rate(http_requests_total{job="nexusmart-services"}[5m])))
           )
-          / clamp_min(sum by (service) (rate(http_requests_total[5m])), 1e-9)
+          / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[5m])), 1e-9)
 
       - record: nexusmart:http_error_ratio:30m
         expr: >-
           (
-            sum by (service) (rate(http_requests_total{status=~"5.."}[30m]))
-            or (0 * sum by (service) (rate(http_requests_total[30m])))
+            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[30m]))
+            or (0 * sum by (service) (rate(http_requests_total{job="nexusmart-services"}[30m])))
           )
-          / clamp_min(sum by (service) (rate(http_requests_total[30m])), 1e-9)
+          / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[30m])), 1e-9)
 
       - record: nexusmart:http_error_ratio:1h
         expr: >-
           (
-            sum by (service) (rate(http_requests_total{status=~"5.."}[1h]))
-            or (0 * sum by (service) (rate(http_requests_total[1h])))
+            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[1h]))
+            or (0 * sum by (service) (rate(http_requests_total{job="nexusmart-services"}[1h])))
           )
-          / clamp_min(sum by (service) (rate(http_requests_total[1h])), 1e-9)
+          / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[1h])), 1e-9)
 
       - record: nexusmart:http_error_ratio:6h
         expr: >-
           (
-            sum by (service) (rate(http_requests_total{status=~"5.."}[6h]))
-            or (0 * sum by (service) (rate(http_requests_total[6h])))
+            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[6h]))
+            or (0 * sum by (service) (rate(http_requests_total{job="nexusmart-services"}[6h])))
           )
-          / clamp_min(sum by (service) (rate(http_requests_total[6h])), 1e-9)
+          / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[6h])), 1e-9)
 
       - record: nexusmart:http_latency_p95:5m
         expr: >-
           histogram_quantile(
             0.95,
-            sum by (service, le) (rate(http_request_duration_seconds_bucket[5m]))
+            sum by (service, le) (rate(http_request_duration_seconds_bucket{job="nexusmart-services"}[5m]))
           )
 
-      # gRPC RED recording rules
+      # gRPC RED recording rules (count only server-side gRPC error codes matching aiops detector,
+      # excluding client 4xx codes such as NotFound/InvalidArgument/PermissionDenied).
       - record: nexusmart:grpc_requests:rate5m
-        expr: sum by (service) (rate(grpc_requests_total[5m]))
+        expr: sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[5m]))
 
       - record: nexusmart:grpc_errors:rate5m
         expr: >-
-          sum by (service) (rate(grpc_errors_total[5m]))
-          or (0 * sum by (service) (rate(grpc_requests_total[5m])))
+          sum by (service) (rate(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[5m]))
+          or (0 * sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[5m])))
 
       - record: nexusmart:grpc_error_ratio:5m
         expr: >-
           (
-            sum by (service) (rate(grpc_errors_total[5m]))
-            or (0 * sum by (service) (rate(grpc_requests_total[5m])))
+            sum by (service) (rate(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[5m]))
+            or (0 * sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[5m])))
           )
-          / clamp_min(sum by (service) (rate(grpc_requests_total[5m])), 1e-9)
+          / clamp_min(sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[5m])), 1e-9)
 
       - record: nexusmart:grpc_error_ratio:30m
         expr: >-
           (
-            sum by (service) (rate(grpc_errors_total[30m]))
-            or (0 * sum by (service) (rate(grpc_requests_total[30m])))
+            sum by (service) (rate(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[30m]))
+            or (0 * sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[30m])))
           )
-          / clamp_min(sum by (service) (rate(grpc_requests_total[30m])), 1e-9)
+          / clamp_min(sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[30m])), 1e-9)
 
       - record: nexusmart:grpc_error_ratio:1h
         expr: >-
           (
-            sum by (service) (rate(grpc_errors_total[1h]))
-            or (0 * sum by (service) (rate(grpc_requests_total[1h])))
+            sum by (service) (rate(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[1h]))
+            or (0 * sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[1h])))
           )
-          / clamp_min(sum by (service) (rate(grpc_requests_total[1h])), 1e-9)
+          / clamp_min(sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[1h])), 1e-9)
 
       - record: nexusmart:grpc_error_ratio:6h
         expr: >-
           (
-            sum by (service) (rate(grpc_errors_total[6h]))
-            or (0 * sum by (service) (rate(grpc_requests_total[6h])))
+            sum by (service) (rate(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[6h]))
+            or (0 * sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[6h])))
           )
-          / clamp_min(sum by (service) (rate(grpc_requests_total[6h])), 1e-9)
+          / clamp_min(sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[6h])), 1e-9)
 
       - record: nexusmart:grpc_latency_p95:5m
         expr: >-
           histogram_quantile(
             0.95,
-            sum by (service, le) (rate(grpc_request_duration_seconds_bucket[5m]))
+            sum by (service, le) (rate(grpc_request_duration_seconds_bucket{job="nexusmart-services"}[5m]))
           )
 
       # 30-day availability SLO = 99.5% (error budget = 0.005)
       - record: nexusmart:slo_requests:increase30d
         expr: >-
           (
-            sum by (service) (increase(http_requests_total[30d]))
-            + sum by (service) (increase(grpc_requests_total[30d]))
+            sum by (service) (increase(http_requests_total{job="nexusmart-services"}[30d]))
+            + sum by (service) (increase(grpc_requests_total{job="nexusmart-services"}[30d]))
           )
-          or sum by (service) (increase(http_requests_total[30d]))
-          or sum by (service) (increase(grpc_requests_total[30d]))
+          or sum by (service) (increase(http_requests_total{job="nexusmart-services"}[30d]))
+          or sum by (service) (increase(grpc_requests_total{job="nexusmart-services"}[30d]))
 
       - record: nexusmart:slo_errors:increase30d
         expr: >-
           (
-            sum by (service) (increase(http_requests_total{status=~"5.."}[30d]))
-            + sum by (service) (increase(grpc_errors_total[30d]))
+            sum by (service) (increase(http_requests_total{job="nexusmart-services",status=~"5.."}[30d]))
+            + sum by (service) (increase(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[30d]))
           )
-          or sum by (service) (increase(http_requests_total{status=~"5.."}[30d]))
-          or sum by (service) (increase(grpc_errors_total[30d]))
+          or sum by (service) (increase(http_requests_total{job="nexusmart-services",status=~"5.."}[30d]))
+          or sum by (service) (increase(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[30d]))
           or (0 * nexusmart:slo_requests:increase30d)
 
       - record: nexusmart:slo_error_budget_remaining_ratio
