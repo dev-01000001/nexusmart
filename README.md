@@ -50,7 +50,7 @@ claude plugin install context7@claude-plugins-official --scope project
 claude plugin install commit-commands@claude-plugins-official --scope project
 ```
 
-3. MCP Postgres chỉ đọc (`.mcp.json`): cần Docker; chạy `export POSTGRES_PASSWORD=...` (giá trị dev trong `.env.example`) trước khi mở Claude Code và khởi động stack bằng `make up`. Lần đầu mở, Claude Code sẽ hỏi duyệt 7 server (`pg-user` … `pg-notification`).
+3. MCP Postgres chỉ đọc (`.mcp.json`): cần Docker; sau `make up`, chạy **một lần** `scripts/mcp-pg-up.sh` để dựng 7 server SSE dùng chung (cổng `127.0.0.1:8101`–`8107`, tự chạy lại khi khởi động máy); chạy lại khi đổi `POSTGRES_PORT` hoặc mật khẩu. Lần đầu mở, Claude Code sẽ hỏi duyệt 7 server (`pg-user` … `pg-notification`).
 
 4. Hook trong `.claude/settings.json`:
    - `.claude/hooks/format.sh` tự format file vừa sửa (`.go`, `.rs`, và `web/` — cần `cd web && npm ci` để có Prettier).

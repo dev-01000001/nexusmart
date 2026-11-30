@@ -1,123 +1,32 @@
 {
   "mcpServers": {
     "pg-user": {
-      "type": "stdio",
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--network=host",
-        "-e",
-        "DATABASE_URI",
-        "crystaldba/postgres-mcp",
-        "--access-mode=restricted"
-      ],
-      "env": {
-        "DATABASE_URI": "postgresql://${POSTGRES_USER:-nexusmart}:${POSTGRES_PASSWORD:-}@127.0.0.1:${POSTGRES_PORT:-5432}/user_db"
-      }
+      "type": "sse",
+      "url": "http://127.0.0.1:8101/sse"
     },
     "pg-product": {
-      "type": "stdio",
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--network=host",
-        "-e",
-        "DATABASE_URI",
-        "crystaldba/postgres-mcp",
-        "--access-mode=restricted"
-      ],
-      "env": {
-        "DATABASE_URI": "postgresql://${POSTGRES_USER:-nexusmart}:${POSTGRES_PASSWORD:-}@127.0.0.1:${POSTGRES_PORT:-5432}/product_db"
-      }
+      "type": "sse",
+      "url": "http://127.0.0.1:8102/sse"
     },
     "pg-promotion": {
-      "type": "stdio",
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--network=host",
-        "-e",
-        "DATABASE_URI",
-        "crystaldba/postgres-mcp",
-        "--access-mode=restricted"
-      ],
-      "env": {
-        "DATABASE_URI": "postgresql://${POSTGRES_USER:-nexusmart}:${POSTGRES_PASSWORD:-}@127.0.0.1:${POSTGRES_PORT:-5432}/promotion_db"
-      }
+      "type": "sse",
+      "url": "http://127.0.0.1:8103/sse"
     },
     "pg-order": {
-      "type": "stdio",
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--network=host",
-        "-e",
-        "DATABASE_URI",
-        "crystaldba/postgres-mcp",
-        "--access-mode=restricted"
-      ],
-      "env": {
-        "DATABASE_URI": "postgresql://${POSTGRES_USER:-nexusmart}:${POSTGRES_PASSWORD:-}@127.0.0.1:${POSTGRES_PORT:-5432}/order_db"
-      }
+      "type": "sse",
+      "url": "http://127.0.0.1:8104/sse"
     },
     "pg-payment": {
-      "type": "stdio",
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--network=host",
-        "-e",
-        "DATABASE_URI",
-        "crystaldba/postgres-mcp",
-        "--access-mode=restricted"
-      ],
-      "env": {
-        "DATABASE_URI": "postgresql://${POSTGRES_USER:-nexusmart}:${POSTGRES_PASSWORD:-}@127.0.0.1:${POSTGRES_PORT:-5432}/payment_db"
-      }
+      "type": "sse",
+      "url": "http://127.0.0.1:8105/sse"
     },
     "pg-shipping": {
-      "type": "stdio",
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--network=host",
-        "-e",
-        "DATABASE_URI",
-        "crystaldba/postgres-mcp",
-        "--access-mode=restricted"
-      ],
-      "env": {
-        "DATABASE_URI": "postgresql://${POSTGRES_USER:-nexusmart}:${POSTGRES_PASSWORD:-}@127.0.0.1:${POSTGRES_PORT:-5432}/shipping_db"
-      }
+      "type": "sse",
+      "url": "http://127.0.0.1:8106/sse"
     },
     "pg-notification": {
-      "type": "stdio",
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--network=host",
-        "-e",
-        "DATABASE_URI",
-        "crystaldba/postgres-mcp",
-        "--access-mode=restricted"
-      ],
-      "env": {
-        "DATABASE_URI": "postgresql://${POSTGRES_USER:-nexusmart}:${POSTGRES_PASSWORD:-}@127.0.0.1:${POSTGRES_PORT:-5432}/notification_db"
-      }
+      "type": "sse",
+      "url": "http://127.0.0.1:8107/sse"
     }
   }
 }
