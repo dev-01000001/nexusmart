@@ -4617,6 +4617,8 @@ impl PaymentService {
     /// SEC-06: strictly matches `payment_shop_allocations.order_id = $1` (never parent `payments.order_id`
     /// or `payments.order_group_id`) so passing a checkout group ID returns `NotFound` and never releases
     /// sibling shops in a multi-shop MARKETPLACE checkout.
+    /// SEC2b: when no active payment matches, distinguishes a real allocation whose payment is
+    /// `cancelled|expired|failed|superseded` (`Conflict`) from an unknown or group ID (`NotFound`).
     pub async fn release_escrow(
         &self,
         order_id: &str,
@@ -4651,9 +4653,9 @@ impl PaymentService {
         .fetch_optional(&mut *tx)
         .await?;
         let Some((pay_order_id, pay_group_id)) = group_keys else {
-            return Err(PaymentError::NotFound(format!(
-                "escrow allocation not found for order {order_id}"
-            )));
+            return Err(
+                classify_missing_escrow_allocation_tx(&mut tx, order_id, shop_filter).await?,
+            );
         };
         let _locked_group = lock_payment_group_tx(&mut tx, &pay_order_id, &pay_group_id).await?;
 
@@ -4675,9 +4677,9 @@ impl PaymentService {
         .await?;
 
         if active_allocs.is_empty() {
-            return Err(PaymentError::NotFound(format!(
-                "escrow allocation not found for order {order_id}"
-            )));
+            return Err(
+                classify_missing_escrow_allocation_tx(&mut tx, order_id, shop_filter).await?,
+            );
         }
 
         if let Some(unsettled) = active_allocs
@@ -10467,6 +10469,45 @@ async fn sum_suborder_refunded_tx(
     .fetch_one(&mut **tx)
     .await?;
     Ok(sum)
+}
+
+/// SEC2b: When `release_escrow` finds no active payment for `(order_id, shop_filter)`,
+/// performs a lightweight unlocked check for an allocation belonging to an inactive payment
+/// (`cancelled|expired|failed|superseded`). Returns `Conflict` if found, otherwise `NotFound`.
+async fn classify_missing_escrow_allocation_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    order_id: &str,
+    shop_filter: Option<&str>,
+) -> Result<PaymentError> {
+    let inactive_status: Option<String> = sqlx::query_scalar(
+        r#"
+        SELECT p.status
+        FROM payments p
+        JOIN payment_shop_allocations a ON a.payment_id = p.id
+        WHERE a.order_id = $1
+          AND ($2::TEXT IS NULL OR a.shop_id = $2)
+          AND p.status IN ('cancelled', 'expired', 'failed', 'superseded')
+        ORDER BY CASE WHEN p.status = 'superseded' THEN 1 ELSE 0 END ASC,
+                 p.updated_at DESC,
+                 p.created_at DESC,
+                 p.id DESC
+        LIMIT 1
+        "#,
+    )
+    .bind(order_id)
+    .bind(shop_filter)
+    .fetch_optional(&mut **tx)
+    .await?;
+
+    if let Some(status) = inactive_status {
+        Ok(PaymentError::Conflict(format!(
+            "cannot release escrow for order {order_id}: payment is {status}"
+        )))
+    } else {
+        Ok(PaymentError::NotFound(format!(
+            "escrow allocation not found for order {order_id}"
+        )))
+    }
 }
 
 /// Shared release helper for a single locked `pending_release` allocation:
