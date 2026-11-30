@@ -425,6 +425,7 @@ const stats = {
   categoryFeeSchedules: { created: 0, existing: 0 },
   paymentFeeSchedules: { created: 0, existing: 0 },
   demoOrders: { created: 0, existing: 0 },
+  collections: { created: 0, existing: 0, updated: 0 },
   sites: { created: 0, existing: 0 },
   chatThreads: { created: 0, existing: 0 },
 };
@@ -2275,6 +2276,173 @@ async function ensureCustomDomain(sellerToken, { hostname, expectStatus }, apiFn
   return { created, domain, primaryHost: null };
 }
 
+export function buildShowcaseCollectionSpecs(productByStaticId) {
+  const productUuid = (mockId) => productByStaticId.get(mockId)?.id ?? "";
+  return [
+    {
+      mockShopId: "shop-bach-dang",
+      slug: "cotton-220gsm-bach-dang",
+      title: "Dòng áo thun Cotton Compact 220gsm",
+      description:
+        "Ba tông màu cơ bản trắng tinh, xám đá và xanh than dễ phối đồ đi làm lẫn dạo phố.",
+      coverImageUrl: "/banners/fabric-closeup.jpg",
+      productIds: [
+        productUuid("prod-at-trang"),
+        productUuid("prod-at-xamda"),
+        productUuid("prod-at-xanhthan"),
+      ].filter(Boolean),
+    },
+    {
+      mockShopId: "shop-sai-gon",
+      slug: "chay-bo-sai-gon",
+      title: "Quần short chạy bộ và mặc hằng ngày",
+      description:
+        "Cạp giấu dây rút chắc chắn, túi khóa kéo sau lưng giữ gọn điện thoại và chìa khóa khi vận động.",
+      coverImageUrl: "/banners/campaign-green-fiber.jpg",
+      productIds: [
+        productUuid("prod-short-run"),
+        productUuid("prod-short-daily"),
+        productUuid("prod-at-dryfit"),
+        productUuid("prod-aokhoac-gio"),
+      ].filter(Boolean),
+    },
+    {
+      mockShopId: "shop-da-nang",
+      slug: "cong-so-soi-tu-nhien",
+      title: "Polo Pique và Short Linen",
+      description: "Thoáng nhẹ cho công sở mùa nóng và du lịch cuối tuần.",
+      coverImageUrl: "/banners/campaign-green-fiber.jpg",
+      productIds: [
+        productUuid("prod-polo-kem"),
+        productUuid("prod-polo-xanhda"),
+        productUuid("prod-short-linen"),
+      ].filter(Boolean),
+    },
+    {
+      mockShopId: "shop-ha-noi",
+      slug: "combo-tat-cotton-ha-noi",
+      title: "Tất cotton gân và thể thao",
+      description: "Nối mũi liền mạch, áp dụng chính sách bù lẻ chiếc thất lạc.",
+      coverImageUrl: "/models/model-tat-co-trung.jpg",
+      productIds: [
+        productUuid("prod-tat-cotrung"),
+        productUuid("prod-tat-cothap"),
+      ].filter(Boolean),
+    },
+  ];
+}
+
+async function ensureShopCollection(sellerToken, spec, apiFn) {
+  const listRes = await apiFn("GET", "/api/v1/seller/collections?page=1&page_size=100", {
+    token: sellerToken,
+  });
+  const items = Array.isArray(listRes.data?.items) ? listRes.data.items : [];
+  const existing =
+    items.find((c) => String(c?.slug ?? "").trim().toLowerCase() === spec.slug) ?? null;
+
+  if (!existing) {
+    const createRes = await apiFn("POST", "/api/v1/seller/collections", {
+      token: sellerToken,
+      body: {
+        title: spec.title,
+        slug: spec.slug,
+        description: spec.description,
+        cover_image_url: spec.coverImageUrl,
+        type: "MANUAL",
+        sort_order: "MANUAL",
+        is_visible: true,
+        position: 0,
+        manual_product_ids: spec.productIds,
+      },
+      allowStatuses: [409],
+    });
+    if (createRes.status === 409) {
+      return { created: false, updated: false, collection: { slug: spec.slug } };
+    }
+    return {
+      created: true,
+      updated: false,
+      collection: createRes.data?.collection ?? { slug: spec.slug },
+    };
+  }
+
+  let updated = false;
+  let current = existing;
+  const needsMetaUpdate =
+    !existing.is_visible ||
+    existing.title !== spec.title ||
+    (existing.description ?? "") !== spec.description ||
+    (existing.cover_image_url ?? "") !== spec.coverImageUrl;
+
+  if (needsMetaUpdate) {
+    const updRes = await apiFn(
+      "PUT",
+      `/api/v1/seller/collections/${encodeURIComponent(existing.id)}`,
+      {
+        token: sellerToken,
+        body: {
+          title: spec.title,
+          slug: spec.slug,
+          description: spec.description,
+          cover_image_url: spec.coverImageUrl,
+          sort_order: "MANUAL",
+          is_visible: true,
+          position: typeof existing.position === "number" ? existing.position : 0,
+        },
+      }
+    );
+    current = updRes.data?.collection ?? current;
+    updated = true;
+  }
+
+  const isManual = String(current.type || existing.type || "").toUpperCase() === "MANUAL";
+  if (isManual && spec.productIds.length > 0 && Number(current.product_count ?? 0) === 0) {
+    const prodRes = await apiFn(
+      "PUT",
+      `/api/v1/seller/collections/${encodeURIComponent(existing.id)}/products`,
+      {
+        token: sellerToken,
+        body: { product_ids: spec.productIds },
+      }
+    );
+    current = prodRes.data?.collection ?? current;
+    updated = true;
+  }
+
+  return { created: false, updated, collection: current };
+}
+
+/**
+ * Ensures the 4 public shop collections referenced by showcase site `collection` sections exist
+ * with matching products of each shop (idempotent across reruns).
+ */
+export async function seedShowcaseCollections({
+  sellerByStaticShopId,
+  productByStaticId,
+  apiFn = apiRequest,
+}) {
+  const specs = buildShowcaseCollectionSpecs(productByStaticId);
+  const result = { created: 0, existing: 0, updated: 0, collections: {} };
+
+  for (const spec of specs) {
+    const sellerEntry = sellerByStaticShopId.get(spec.mockShopId);
+    if (!sellerEntry) {
+      throw new Error(
+        `Missing seeded shop for collection ${spec.slug} (${spec.mockShopId})`
+      );
+    }
+    const res = await ensureShopCollection(sellerEntry.token, spec, apiFn);
+    if (res.created) result.created += 1;
+    else {
+      result.existing += 1;
+      if (res.updated) result.updated += 1;
+    }
+    result.collections[spec.slug] = res.collection;
+  }
+
+  return result;
+}
+
 /**
  * Seeds the 4 published storefront subdomain sites, upgrades them to schema_version=2 templates
  * when available, and configures custom domains on ha-noi (ACTIVE) and da-nang (PENDING).
@@ -3277,6 +3445,17 @@ async function main() {
   });
   stats.demoOrders = { created: demoOrderResult.created, existing: demoOrderResult.existing };
 
+  // 10b. Showcase Shop Collections (F-01: ensure collection slugs referenced by showcase sites exist & are visible).
+  const collectionResult = await seedShowcaseCollections({
+    sellerByStaticShopId,
+    productByStaticId,
+  });
+  stats.collections = {
+    created: collectionResult.created,
+    existing: collectionResult.existing,
+    updated: collectionResult.updated,
+  };
+
   // 11. 4 Published Showcase Subdomain Sites (+ v2 templates + custom domains).
   const siteResult = await seedShowcaseSites({
     sellerByStaticShopId,
@@ -3336,6 +3515,7 @@ async function main() {
     ["Category fee scheds", stats.categoryFeeSchedules],
     ["Payment fee scheds", stats.paymentFeeSchedules],
     ["Demo orders", stats.demoOrders],
+    ["Shop collections", stats.collections],
     ["Published sites", stats.sites],
     ["Chat sample threads", stats.chatThreads],
   ];

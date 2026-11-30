@@ -21,6 +21,7 @@ import {
   type GwLedgerSummary,
 } from "@/features/admin/adminApiTypes";
 import { AdminOverviewClient } from "@/features/admin/AdminOverviewClient";
+import { computeAdminOverviewCounts } from "@/features/admin/AdminOverviewHelpers";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,8 @@ export default async function AdminOverviewPage() {
 
   const [
     shopsRes,
+    activeShopsRes,
+    pendingShopsRes,
     productsRes,
     returnsRes,
     ordersRes,
@@ -73,20 +76,34 @@ export default async function AdminOverviewPage() {
           .then((d) => ({ items: d.items ?? [], err: false }))
           .catch(() => ({ items: [] as GwAdminShop[], err: true }))
       : Promise.resolve({ items: [] as GwAdminShop[], err: false }),
+    canShops
+      ? gw<PaginatedResponse<GwAdminShop>>("/api/v1/admin/shops", {
+          query: { status: "ACTIVE", page: 1, page_size: 1 },
+        })
+          .then((d) => ({ total: d.total, err: false }))
+          .catch(() => ({ total: 0, err: true }))
+      : Promise.resolve({ total: 0, err: false }),
+    canShops
+      ? gw<PaginatedResponse<GwAdminShop>>("/api/v1/admin/shops", {
+          query: { status: "PENDING", page: 1, page_size: 20 },
+        })
+          .then((d) => ({ items: d.items ?? [], total: d.total, err: false }))
+          .catch(() => ({ items: [] as GwAdminShop[], total: 0, err: true }))
+      : Promise.resolve({ items: [] as GwAdminShop[], total: 0, err: false }),
     canProducts
       ? gw<PaginatedResponse<GwAdminProductExtended>>("/api/v1/admin/products", {
           query: { status: "PENDING", page: 1, page_size: 20 },
         })
-          .then((d) => ({ items: d.items ?? [], err: false }))
-          .catch(() => ({ items: [] as GwAdminProductExtended[], err: true }))
-      : Promise.resolve({ items: [] as GwAdminProductExtended[], err: false }),
+          .then((d) => ({ items: d.items ?? [], total: d.total, err: false }))
+          .catch(() => ({ items: [] as GwAdminProductExtended[], total: 0, err: true }))
+      : Promise.resolve({ items: [] as GwAdminProductExtended[], total: 0, err: false }),
     canReturns
       ? gw<PaginatedResponse<GatewayReturnRequest>>("/api/v1/admin/returns", {
           query: { status: "ESCALATED", page: 1, page_size: 20 },
         })
-          .then((d) => ({ items: d.items ?? [], err: false }))
-          .catch(() => ({ items: [] as GatewayReturnRequest[], err: true }))
-      : Promise.resolve({ items: [] as GatewayReturnRequest[], err: false }),
+          .then((d) => ({ items: d.items ?? [], total: d.total, err: false }))
+          .catch(() => ({ items: [] as GatewayReturnRequest[], total: 0, err: true }))
+      : Promise.resolve({ items: [] as GatewayReturnRequest[], total: 0, err: false }),
     canOrders
       ? gw<PaginatedResponse<GwAdminOrder>>("/api/v1/admin/orders", {
           query: { page: 1, page_size: 50 },
@@ -98,7 +115,7 @@ export default async function AdminOverviewPage() {
       ? gw<PaginatedResponse<GatewayOrder>>("/api/v1/admin/orders/needs-review", {
           query: { page: 1, page_size: 20 },
         })
-          .then((d) => ({ items: d.items ?? [], total: d.total ?? 0 }))
+          .then((d) => ({ items: d.items ?? [], total: d.total }))
           .catch(() => ({ items: [] as GatewayOrder[], total: 0 }))
       : Promise.resolve({ items: [] as GatewayOrder[], total: 0 }),
     canLedger
@@ -110,9 +127,9 @@ export default async function AdminOverviewPage() {
       ? gw<PaginatedResponse<GwAuditLog>>("/api/v1/admin/audit-logs", {
           query: { page: 1, page_size: 20 },
         })
-          .then((d) => ({ items: d.items ?? [], err: false }))
-          .catch(() => ({ items: [] as GwAuditLog[], err: true }))
-      : Promise.resolve({ items: [] as GwAuditLog[], err: false }),
+          .then((d) => ({ items: d.items ?? [], total: d.total, err: false }))
+          .catch(() => ({ items: [] as GwAuditLog[], total: 0, err: true }))
+      : Promise.resolve({ items: [] as GwAuditLog[], total: 0, err: false }),
     canReports
       ? gw<GatewayPlatformReportResponse>("/api/v1/admin/reports", {
           query: { from_date: defaultFromDate, to_date: defaultToDate, top_limit: 5 },
@@ -125,14 +142,31 @@ export default async function AdminOverviewPage() {
   const anyError =
     canShops && shopsRes.err && canOrders && ordersRes.err && canLedger && ledgerRes.err;
 
+  const ledgerDiff = ledgerRes.data
+    ? ledgerRes.data.total_debits_vnd - ledgerRes.data.total_credits_vnd
+    : 0;
+  const isLedgerBalanced = ledgerRes.data ? ledgerRes.data.is_balanced && ledgerDiff === 0 : true;
+
+  const overviewCounts = computeAdminOverviewCounts({
+    activeShops: activeShopsRes,
+    pendingShops: pendingShopsRes,
+    pendingProducts: productsRes,
+    escalatedReturns: returnsRes,
+    needsReviewOrders: needsReviewRes,
+    auditLogs: auditRes,
+    isLedgerBalanced,
+    capabilities: { canShops, canProducts, canReturns, canOrders, canLedger, canAudit },
+  });
+
   return (
     <AdminOverviewClient
       shops={shopsRes.items}
+      pendingShops={pendingShopsRes.items}
       pendingProducts={productsRes.items}
       escalatedReturns={returnsRes.items}
       orders={ordersRes.items}
       needsReviewOrders={needsReviewRes.items}
-      needsReviewTotal={needsReviewRes.total}
+      overviewCounts={overviewCounts}
       ledger={ledgerRes.data}
       auditLogs={auditRes.items}
       initialReport={reportRes}

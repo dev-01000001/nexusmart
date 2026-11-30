@@ -11,7 +11,9 @@ import {
   computePendingPayoutTotalVnd,
   filterAdminLedgerAccounts,
   formatEscrowReleaseToastMessage,
+  formatReconciliationQueueResolveToast,
   isDefinitiveAdminMoneyError,
+  isUnmatchedReconciliationRefund,
   mapEscrowReleaseErrorMessage,
   nextAdminMoneyIdempotencyCacheAfterError,
   resolveAdminMoneyIdempotencyKey,
@@ -31,6 +33,7 @@ import {
   getReconciliationSourceTypeLabelVi,
 } from "./codReconciliationHelper.ts";
 import { getAdminPaymentMethodLabelVi, getReconciliationRunStatusMeta } from "./adminApiTypes.ts";
+import { getReconciliationQueueStatusMeta } from "./types.ts";
 import { GATEWAY_PAYMENT_METHOD_LABELS } from "../../lib/format.ts";
 import { getOptionalSalesChannelMeta } from "../../lib/salesChannel.ts";
 
@@ -534,5 +537,86 @@ test("filterAdminLedgerAccounts matches Vietnamese account/type labels as well a
   assert.deepEqual(
     filterAdminLedgerAccounts(accounts, "tạm giữ", "ASSET").map((a) => a.account_code),
     []
+  );
+});
+
+test("A14: validateReconciliationQueueResolveInput requires transfer reference note for unmatched REFUND only", () => {
+  // Unmatched item (no expected_payment_id) + REFUND + blank/whitespace note => distinct validation error.
+  const emptyNote = validateReconciliationQueueResolveInput(
+    { action: "REFUND", payment_id: "", note: "" },
+    { hasExpectedPayment: false }
+  );
+  assert.equal(emptyNote.ok, false);
+  if (!emptyNote.ok) {
+    assert.equal(emptyNote.code, "REFUND_TRANSFER_REF_REQUIRED");
+  }
+
+  const wsNote = validateReconciliationQueueResolveInput(
+    { action: "REFUND", payment_id: "", note: "   " },
+    { hasExpectedPayment: false }
+  );
+  assert.equal(wsNote.ok, false);
+  if (!wsNote.ok) {
+    assert.equal(wsNote.code, "REFUND_TRANSFER_REF_REQUIRED");
+  }
+
+  // Unmatched item + REFUND + transfer reference note => valid, payment_id stays empty.
+  const withRef = validateReconciliationQueueResolveInput(
+    { action: "REFUND", payment_id: "", note: "  FT261201000888  " },
+    { hasExpectedPayment: false }
+  );
+  assert.equal(withRef.ok, true);
+  if (withRef.ok) {
+    assert.deepEqual(withRef.value, {
+      action: "REFUND",
+      payment_id: "",
+      note: "FT261201000888",
+    });
+  }
+
+  // Matched item (has expected_payment_id) + REFUND + empty note => keeps existing flow.
+  const matchedNoNote = validateReconciliationQueueResolveInput(
+    { action: "REFUND", payment_id: "", note: "" },
+    { hasExpectedPayment: true }
+  );
+  assert.equal(matchedNoNote.ok, true);
+
+  // Unmatched item + SUSPEND + empty note => still valid (requirement applies only to REFUND).
+  const suspendNoNote = validateReconciliationQueueResolveInput(
+    { action: "SUSPEND", payment_id: "", note: "" },
+    { hasExpectedPayment: false }
+  );
+  assert.equal(suspendNoNote.ok, true);
+
+  // Helper & UI status/toast messages match unmatched vs matched refund semantics.
+  assert.equal(isUnmatchedReconciliationRefund("REFUND", ""), true);
+  assert.equal(isUnmatchedReconciliationRefund("refund", "   "), true);
+  assert.equal(isUnmatchedReconciliationRefund("REFUND", "pay-123"), false);
+  assert.equal(isUnmatchedReconciliationRefund("ASSIGN", ""), false);
+
+  assert.equal(
+    formatReconciliationQueueResolveToast({
+      action: "REFUND",
+      hasExpectedPayment: false,
+      hasRefund: false,
+    }),
+    "Đã đánh dấu hoàn tiền."
+  );
+  assert.equal(
+    formatReconciliationQueueResolveToast({
+      action: "REFUND",
+      hasExpectedPayment: true,
+      hasRefund: true,
+    }),
+    "Đã cập nhật xử lý giao dịch không khớp."
+  );
+
+  assert.equal(
+    getReconciliationQueueStatusMeta("refunded", { expectedPaymentId: "" }).label,
+    "Đã đánh dấu hoàn tiền"
+  );
+  assert.equal(
+    getReconciliationQueueStatusMeta("refunded", { expectedPaymentId: "pay-123" }).label,
+    "Đã tạo hoàn tiền"
   );
 });

@@ -78,6 +78,7 @@ import {
 } from "@/features/assistant/assistantTypes";
 import { useSellerContext } from "./SellerShell";
 import {
+  buildDescribeProductAttributes,
   buildSkuPayloadName,
   clampWeightGrams,
   DEFAULT_VARIANT_NAME,
@@ -583,16 +584,7 @@ export function ProductFormView({
     setAiError(null);
     setAiLoading(true);
     try {
-      const colors: string[] = [];
-      const sizes: string[] = [];
-      const attrSummary: Record<string, string> = { sku_count: String(skuRows.length) };
-
-      for (const opt of previewOptionSummary) {
-        attrSummary[opt.label] = opt.values.join(", ");
-        if (opt.label === "Màu sắc") colors.push(...opt.values);
-        if (opt.label === "Kích cỡ") sizes.push(...opt.values);
-      }
-
+      const attrSummary = buildDescribeProductAttributes(skuRows);
       const prices = skuRows.map((r) => Math.trunc(r.priceVnd)).filter((p) => p > 0);
       const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
 
@@ -602,8 +594,6 @@ export function ProductFormView({
           name: cleanName,
           category_name: categories.find((c) => c.id === categoryId)?.name ?? "",
           attributes: attrSummary,
-          colors,
-          sizes,
           price_vnd: minPrice,
           tone: aiTone,
         },

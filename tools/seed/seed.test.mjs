@@ -1192,3 +1192,142 @@ test("Merge: seedShowcaseSites and seedChatSampleData publish idempotently and s
   assert.equal(c2.existing, 2);
   assert.equal(c2.messagesSent, 0);
 });
+
+test("F-01: seedShowcaseCollections creates 4 visible showcase collections idempotently with valid cover URLs and products", async () => {
+  const { buildShowcaseCollectionSpecs, seedShowcaseCollections } = await import(
+    `./seed.mjs?f01=${Date.now()}`
+  );
+  assert.equal(typeof buildShowcaseCollectionSpecs, "function");
+  assert.equal(typeof seedShowcaseCollections, "function");
+
+  const sellerByStaticShopId = new Map([
+    ["shop-bach-dang", { token: "tok-bd", backendShop: { id: "s-bd" } }],
+    ["shop-sai-gon", { token: "tok-sg", backendShop: { id: "s-sg" } }],
+    ["shop-da-nang", { token: "tok-dn", backendShop: { id: "s-dn" } }],
+    ["shop-ha-noi", { token: "tok-hn", backendShop: { id: "s-hn" } }],
+  ]);
+
+  const staticIds = [
+    "prod-at-trang",
+    "prod-at-xamda",
+    "prod-at-xanhthan",
+    "prod-short-run",
+    "prod-short-daily",
+    "prod-at-dryfit",
+    "prod-aokhoac-gio",
+    "prod-polo-kem",
+    "prod-polo-xanhda",
+    "prod-short-linen",
+    "prod-tat-cotrung",
+    "prod-tat-cothap",
+  ];
+  const productByStaticId = new Map(staticIds.map((id) => [id, { id: `uuid-${id}` }]));
+
+  const specs = buildShowcaseCollectionSpecs(productByStaticId);
+  assert.deepEqual(
+    specs.map((s) => s.slug),
+    [
+      "cotton-220gsm-bach-dang",
+      "chay-bo-sai-gon",
+      "cong-so-soi-tu-nhien",
+      "combo-tat-cotton-ha-noi",
+    ]
+  );
+  for (const spec of specs) {
+    assert.ok(spec.productIds.length >= 2, `collection ${spec.slug} must have products`);
+    assert.match(
+      spec.coverImageUrl,
+      /^\/(banners|products|models)\/[^/]+$/,
+      `collection ${spec.slug} cover_image_url must match backend static prefix allowlist`
+    );
+  }
+
+  const byToken = new Map();
+  let postCount = 0;
+  let putMetaCount = 0;
+  let putProductsCount = 0;
+
+  const colApi = async (method, path, { token, body } = {}) => {
+    const list = byToken.get(token) || [];
+    if (method === "GET" && path.startsWith("/api/v1/seller/collections?")) {
+      return { status: 200, ok: true, data: { items: list, page: 1, page_size: 100, total: list.length } };
+    }
+    if (method === "POST" && path === "/api/v1/seller/collections") {
+      postCount += 1;
+      const col = {
+        id: `col-${postCount}`,
+        title: body.title,
+        slug: body.slug,
+        description: body.description,
+        cover_image_url: body.cover_image_url,
+        type: body.type,
+        sort_order: body.sort_order,
+        is_visible: body.is_visible,
+        position: body.position,
+        product_count: (body.manual_product_ids || []).length,
+        manual_product_ids: [...(body.manual_product_ids || [])],
+      };
+      list.push(col);
+      byToken.set(token, list);
+      return { status: 201, ok: true, data: { collection: col } };
+    }
+    if (method === "PUT" && path.startsWith("/api/v1/seller/collections/") && path.endsWith("/products")) {
+      putProductsCount += 1;
+      const id = path.split("/")[5];
+      const col = list.find((c) => c.id === id);
+      col.manual_product_ids = [...body.product_ids];
+      col.product_count = body.product_ids.length;
+      return { status: 200, ok: true, data: { collection: col } };
+    }
+    if (method === "PUT" && path.startsWith("/api/v1/seller/collections/")) {
+      putMetaCount += 1;
+      const id = path.split("/")[5];
+      const col = list.find((c) => c.id === id);
+      Object.assign(col, {
+        title: body.title,
+        slug: body.slug,
+        description: body.description,
+        cover_image_url: body.cover_image_url,
+        is_visible: body.is_visible,
+        position: body.position,
+      });
+      return { status: 200, ok: true, data: { collection: col } };
+    }
+    throw new Error(`unexpected colApi call: ${method} ${path}`);
+  };
+
+  // 1st run creates all 4 visible collections with products.
+  const r1 = await seedShowcaseCollections({ sellerByStaticShopId, productByStaticId, apiFn: colApi });
+  assert.equal(r1.created, 4);
+  assert.equal(r1.existing, 0);
+  assert.equal(r1.updated, 0);
+  assert.equal(postCount, 4);
+  assert.equal(r1.collections["cotton-220gsm-bach-dang"].is_visible, true);
+  assert.equal(r1.collections["cotton-220gsm-bach-dang"].product_count, 3);
+  assert.equal(r1.collections["chay-bo-sai-gon"].product_count, 4);
+  assert.equal(r1.collections["cong-so-soi-tu-nhien"].product_count, 3);
+  assert.equal(r1.collections["combo-tat-cotton-ha-noi"].product_count, 2);
+
+  // 2nd run is fully idempotent: no duplicates, no writes.
+  const r2 = await seedShowcaseCollections({ sellerByStaticShopId, productByStaticId, apiFn: colApi });
+  assert.equal(r2.created, 0);
+  assert.equal(r2.existing, 4);
+  assert.equal(r2.updated, 0);
+  assert.equal(postCount, 4);
+  assert.equal(putMetaCount, 0);
+  assert.equal(putProductsCount, 0);
+
+  // If a collection was hidden and emptied, rerunning restores visibility and products without creating duplicates.
+  const hnCol = byToken.get("tok-hn")[0];
+  hnCol.is_visible = false;
+  hnCol.product_count = 0;
+  const r3 = await seedShowcaseCollections({ sellerByStaticShopId, productByStaticId, apiFn: colApi });
+  assert.equal(r3.created, 0);
+  assert.equal(r3.existing, 4);
+  assert.equal(r3.updated, 1);
+  assert.equal(postCount, 4);
+  assert.equal(putMetaCount, 1);
+  assert.equal(putProductsCount, 1);
+  assert.equal(hnCol.is_visible, true);
+  assert.equal(hnCol.product_count, 2);
+});

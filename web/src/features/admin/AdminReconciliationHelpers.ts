@@ -87,6 +87,28 @@ export interface ValidatedQueueResolveInput {
   note: string;
 }
 
+export interface ReconciliationQueueResolveOptions {
+  hasExpectedPayment?: boolean;
+}
+
+export function isUnmatchedReconciliationRefund(
+  action: string,
+  expectedPaymentId?: string | null
+): boolean {
+  return action.trim().toUpperCase() === "REFUND" && !(expectedPaymentId ?? "").trim();
+}
+
+export function formatReconciliationQueueResolveToast(input: {
+  action: GatewayReconciliationAction;
+  hasExpectedPayment: boolean;
+  hasRefund: boolean;
+}): string {
+  if (input.action === "REFUND" && !input.hasExpectedPayment && !input.hasRefund) {
+    return "Đã đánh dấu hoàn tiền.";
+  }
+  return "Đã cập nhật xử lý giao dịch không khớp.";
+}
+
 export interface ValidatedManualRefundInput {
   payment_id: string;
   order_id: string;
@@ -121,7 +143,8 @@ export function validateIdempotencyKeyHeader(raw: string | null | undefined): st
 }
 
 export function validateReconciliationQueueResolveInput(
-  input: unknown
+  input: unknown,
+  options?: ReconciliationQueueResolveOptions
 ): ValidationResult<ValidatedQueueResolveInput> {
   const rec = asRecord(input);
   const rawAction = asString(rec.action).toUpperCase();
@@ -150,6 +173,13 @@ export function validateReconciliationQueueResolveInput(
   }
 
   const note = asString(rec.note);
+  if (action === "REFUND" && options?.hasExpectedPayment === false && !note) {
+    return {
+      ok: false,
+      code: "REFUND_TRANSFER_REF_REQUIRED",
+      message: "Vui lòng nhập mã giao dịch chuyển trả trước khi đánh dấu hoàn tiền.",
+    };
+  }
   if (note.length > 1000) {
     return {
       ok: false,

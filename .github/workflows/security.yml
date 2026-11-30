@@ -185,16 +185,18 @@ jobs:
           fi
       - name: Trivy config scan on deploy/helm
         if: steps.deploy.outputs.helm_exists == 'true'
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: "v0.76.2"
           scan-type: "config"
           scan-ref: "deploy/helm"
           format: "table"
           exit-code: "1"
           severity: "CRITICAL,HIGH"
       - name: Trivy config and secret scan on Dockerfiles and repo
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: "v0.76.2"
           scan-type: "fs"
           scan-ref: "."
           scanners: "misconfig,secret"
@@ -276,8 +278,9 @@ jobs:
           tags: nexusmart/${{ matrix.service }}:trivy
       - name: Scan ${{ matrix.service }} image with Trivy
         if: steps.df.outputs.exists == 'true'
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: "v0.76.2"
           scan-type: "image"
           image-ref: "nexusmart/${{ matrix.service }}:trivy"
           format: "table"

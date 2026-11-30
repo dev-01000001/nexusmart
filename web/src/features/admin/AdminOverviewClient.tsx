@@ -78,6 +78,7 @@ import {
 } from "./adminApiTypes";
 import { getAdminAuditTargetTypeLabel } from "./types";
 import { getAdminAuditActionLabelVi } from "./AdminAuditHelpers";
+import type { AdminOverviewCounts } from "./AdminOverviewHelpers";
 import { formatLedgerAccountLabel } from "@/features/seller/SellerFinancePayoutHelpers";
 
 type QueueCategory = "all" | "shop" | "product" | "return" | "needs-review" | "ledger";
@@ -123,11 +124,12 @@ function buildDailySeries(orders: GwAdminOrder[], nowMs: number): DailyPoint[] {
 
 export interface AdminOverviewClientProps {
   shops: GwAdminShop[];
+  pendingShops?: GwAdminShop[];
   pendingProducts?: GwAdminProductExtended[];
   escalatedReturns?: GatewayReturnRequest[];
   orders: GwAdminOrder[];
   needsReviewOrders?: GatewayOrder[];
-  needsReviewTotal?: number;
+  overviewCounts: AdminOverviewCounts;
   ledger: GwLedgerSummary | null;
   auditLogs: GwAuditLog[];
   initialReport?: GatewayPlatformReport | null;
@@ -139,11 +141,12 @@ export interface AdminOverviewClientProps {
 
 function AdminOverviewContent({
   shops,
+  pendingShops = [],
   pendingProducts = [],
   escalatedReturns = [],
   orders,
   needsReviewOrders = [],
-  needsReviewTotal = 0,
+  overviewCounts,
   ledger,
   auditLogs,
   initialReport = null,
@@ -182,8 +185,9 @@ function AdminOverviewContent({
   const shopNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const sh of shops) map.set(sh.id, sh.name);
+    for (const sh of pendingShops) map.set(sh.id, sh.name);
     return map;
-  }, [shops]);
+  }, [shops, pendingShops]);
 
   const filteredRecentOrders = useMemo(() => {
     const list = orderChannelFilter
@@ -225,15 +229,6 @@ function AdminOverviewContent({
     }
     return buildDailySeries(validOrders, anchorNowMs);
   }, [report, validOrders, anchorNowMs]);
-
-  const pendingShops = useMemo(
-    () => shops.filter((s) => s.status.toUpperCase() === "PENDING"),
-    [shops]
-  );
-  const activeShopsCount = useMemo(
-    () => shops.filter((s) => s.status.toUpperCase() === "ACTIVE").length,
-    [shops]
-  );
 
   const ledgerDiff = ledger ? ledger.total_debits_vnd - ledger.total_credits_vnd : 0;
   const isBalanced = ledger ? ledger.is_balanced && ledgerDiff === 0 : true;
@@ -424,18 +419,28 @@ function AdminOverviewContent({
   }
 
   const queueChips: Array<{ id: QueueCategory; label: string; count: number }> = [
-    { id: "all", label: "Tất cả", count: actionQueue.length },
+    { id: "all", label: "Tất cả", count: overviewCounts.pendingQueueTotal },
     ...(canOrders
-      ? [{ id: "needs-review" as const, label: "Cần rà soát", count: needsReviewOrders.length }]
+      ? [
+          {
+            id: "needs-review" as const,
+            label: "Cần rà soát",
+            count: overviewCounts.needsReviewTotal,
+          },
+        ]
       : []),
     ...(canReturns
-      ? [{ id: "return" as const, label: "Khiếu nại", count: escalatedReturns.length }]
+      ? [{ id: "return" as const, label: "Khiếu nại", count: overviewCounts.escalatedReturnsTotal }]
       : []),
-    ...(canShops ? [{ id: "shop" as const, label: "Cửa hàng", count: pendingShops.length }] : []),
+    ...(canShops
+      ? [{ id: "shop" as const, label: "Cửa hàng", count: overviewCounts.pendingShopsTotal }]
+      : []),
     ...(canProducts
-      ? [{ id: "product" as const, label: "Sản phẩm", count: pendingProducts.length }]
+      ? [{ id: "product" as const, label: "Sản phẩm", count: overviewCounts.pendingProductsTotal }]
       : []),
-    ...(canLedger ? [{ id: "ledger" as const, label: "Đối soát", count: isBalanced ? 0 : 1 }] : []),
+    ...(canLedger
+      ? [{ id: "ledger" as const, label: "Đối soát", count: overviewCounts.ledgerIssueCount }]
+      : []),
   ];
 
   const queueIcon = (cat: ActionQueueItem["category"]) => {
@@ -509,15 +514,19 @@ function AdminOverviewContent({
               label: "Hàng đợi cần xử lý",
               value: (
                 <span
-                  className={actionQueue.length > 0 ? "text-destructive" : "text-badge-success-ink"}
+                  className={
+                    overviewCounts.pendingQueueTotal > 0
+                      ? "text-destructive"
+                      : "text-badge-success-ink"
+                  }
                 >
-                  {formatInt(actionQueue.length)}
+                  {formatInt(overviewCounts.pendingQueueTotal)}
                 </span>
               ),
               hint:
-                canOrders && needsReviewTotal > 0
-                  ? `${formatInt(needsReviewTotal)} đơn cần rà soát`
-                  : `${formatInt(activeShopsCount)} cửa hàng hoạt động`,
+                canOrders && overviewCounts.needsReviewTotal > 0
+                  ? `${formatInt(overviewCounts.needsReviewTotal)} đơn cần rà soát`
+                  : `${formatInt(overviewCounts.activeShopsTotal)} cửa hàng hoạt động`,
             },
             {
               label: report ? "GMV kỳ báo cáo" : "GMV đơn hàng",
@@ -758,7 +767,7 @@ function AdminOverviewContent({
                 ? isBalanced
                   ? "Khớp 0₫"
                   : formatSignedVnd(ledgerDiff)
-                : `${formatInt(activeShopsCount)} cửa hàng`}
+                : `${formatInt(overviewCounts.activeShopsTotal)} cửa hàng`}
             </div>
           </CardHeader>
           <CardContent className="space-y-2.5 pt-0 text-[13px]">
@@ -790,8 +799,8 @@ function AdminOverviewContent({
                     <span>Cửa hàng</span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
-                    {formatInt(pendingShops.length)} chờ duyệt · {formatInt(activeShopsCount)} đang
-                    hoạt động
+                    {formatInt(overviewCounts.pendingShopsTotal)} chờ duyệt ·{" "}
+                    {formatInt(overviewCounts.activeShopsTotal)} đang hoạt động
                   </div>
                 </Link>
               )}
@@ -805,7 +814,7 @@ function AdminOverviewContent({
                     <span>Sản phẩm</span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
-                    {formatInt(pendingProducts.length)} chờ duyệt
+                    {formatInt(overviewCounts.pendingProductsTotal)} chờ duyệt
                   </div>
                 </Link>
               )}
@@ -819,7 +828,7 @@ function AdminOverviewContent({
                     <span>Khiếu nại trả hàng</span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
-                    {formatInt(escalatedReturns.length)} cần phân xử
+                    {formatInt(overviewCounts.escalatedReturnsTotal)} cần phân xử
                   </div>
                 </Link>
               )}
@@ -833,7 +842,7 @@ function AdminOverviewContent({
                     <span>Đơn cần rà soát</span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
-                    {formatInt(needsReviewTotal)} đơn
+                    {formatInt(overviewCounts.needsReviewTotal)} đơn
                   </div>
                 </Link>
               )}
@@ -1242,7 +1251,7 @@ function AdminOverviewContent({
                     href="/admin/audit-log"
                     className="text-xs font-medium text-brand hover:underline"
                   >
-                    Xem tất cả ({formatInt(auditLogs.length)})
+                    Xem tất cả ({formatInt(overviewCounts.auditLogsTotal)})
                   </Link>
                 </CardAction>
               </CardHeader>

@@ -319,8 +319,9 @@ jobs:
           tags: nexusmart/${{ matrix.target.service }}:ci
       - name: Scan ${{ matrix.target.service }} image (Trivy)
         if: steps.df.outputs.exists == 'true'
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: v0.76.2
           scan-type: image
           image-ref: nexusmart/${{ matrix.target.service }}:ci
           format: table

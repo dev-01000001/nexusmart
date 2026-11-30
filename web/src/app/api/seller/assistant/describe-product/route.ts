@@ -2,6 +2,7 @@ import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { assertSellerSession } from "@/features/seller/sellerServer";
+import { stripInternalDescribeAttributes } from "@/features/seller/ProductFormView.variants";
 import {
   normalizeDescribeProduct,
   validateDescribeProductInput,
@@ -22,6 +23,7 @@ export const POST = apiRoute(
       method: "POST",
       body: {
         ...validated.data,
+        attributes: stripInternalDescribeAttributes(validated.data.attributes),
         category: validated.data.category_name,
         shop_id: session.user.shopId,
       },

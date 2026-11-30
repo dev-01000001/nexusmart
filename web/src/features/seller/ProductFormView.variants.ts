@@ -8,6 +8,9 @@ import type { GwSellerProduct } from "./sellerApiTypes";
 
 export const MAX_VARIANT_OPTIONS = 3;
 export const MAX_VARIANT_COMBINATIONS = 100;
+export const MAX_DESCRIBE_ATTRIBUTES = 20;
+export const MAX_DESCRIBE_ATTR_KEY_LEN = 60;
+export const MAX_DESCRIBE_ATTR_VALUE_LEN = 200;
 export const DEFAULT_WEIGHT_GRAMS = 250;
 export const MIN_WEIGHT_GRAMS = 1;
 export const DEFAULT_VARIANT_NAME = "Mặc định";
@@ -423,4 +426,99 @@ export function generateVariantCombinations(
     truncated: totalPossible > maxCombos,
     totalPossible,
   };
+}
+
+const INTERNAL_DESCRIBE_ATTR_KEYS = new Set([
+  "sku_count",
+  "sku_id",
+  "sku_code",
+  "product_id",
+  "shop_id",
+  "version",
+  "reserved_stock",
+  "available_stock",
+  "weight_grams",
+]);
+
+function isInternalDescribeAttributeKey(key: string): boolean {
+  const normalized = key.trim().toLowerCase();
+  return !normalized || normalized.startsWith("_") || INTERNAL_DESCRIBE_ATTR_KEYS.has(normalized);
+}
+
+/**
+ * Strips internal/technical keys (such as `sku_count`) and enforces the describe-product BFF limits.
+ */
+export function stripInternalDescribeAttributes(
+  attributes: Record<string, string>
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [rawKey, rawVal] of Object.entries(attributes)) {
+    if (isInternalDescribeAttributeKey(rawKey)) continue;
+    const key = rawKey.trim().slice(0, MAX_DESCRIBE_ATTR_KEY_LEN);
+    const val = rawVal.trim().slice(0, MAX_DESCRIBE_ATTR_VALUE_LEN);
+    if (!key || !val) continue;
+    out[key] = val;
+    count += 1;
+    if (count >= MAX_DESCRIBE_ATTRIBUTES) break;
+  }
+  return out;
+}
+
+/**
+ * Builds buyer-facing attributes for AI product description strictly from variant options
+ * (e.g. `{"Màu sắc": "Trắng, Đen", "Kích cỡ": "M, L"}`), never emitting internal keys like `sku_count`,
+ * while honoring the BFF route's attribute count and length limits.
+ */
+export function buildDescribeProductAttributes(
+  skuRows: ReadonlyArray<{ attributes?: Record<string, string> | null }>
+): Record<string, string> {
+  const byLabel = new Map<string, { values: string[]; seenLower: Set<string> }>();
+
+  for (const row of skuRows) {
+    for (const entry of normalizeVariantEntries(row.attributes)) {
+      if (
+        isInternalDescribeAttributeKey(entry.key) ||
+        isInternalDescribeAttributeKey(entry.label)
+      ) {
+        continue;
+      }
+      const cleanLabel = entry.label.trim().slice(0, MAX_DESCRIBE_ATTR_KEY_LEN);
+      const cleanVal = entry.value.trim();
+      if (!cleanLabel || !cleanVal) continue;
+      let bucket = byLabel.get(cleanLabel);
+      if (!bucket) {
+        if (byLabel.size >= MAX_DESCRIBE_ATTRIBUTES) continue;
+        bucket = { values: [], seenLower: new Set<string>() };
+        byLabel.set(cleanLabel, bucket);
+      }
+      const valKey = cleanVal.toLowerCase();
+      if (!bucket.seenLower.has(valKey)) {
+        bucket.seenLower.add(valKey);
+        bucket.values.push(cleanVal);
+      }
+    }
+  }
+
+  const out: Record<string, string> = {};
+  for (const [label, bucket] of byLabel.entries()) {
+    const joinedParts: string[] = [];
+    let totalLen = 0;
+    for (const val of bucket.values) {
+      const sepLen = joinedParts.length > 0 ? 2 : 0;
+      if (totalLen + sepLen + val.length > MAX_DESCRIBE_ATTR_VALUE_LEN) {
+        if (joinedParts.length === 0) {
+          joinedParts.push(val.slice(0, MAX_DESCRIBE_ATTR_VALUE_LEN));
+        }
+        break;
+      }
+      joinedParts.push(val);
+      totalLen += sepLen + val.length;
+    }
+    const joined = joinedParts.join(", ").trim();
+    if (joined) {
+      out[label] = joined;
+    }
+  }
+  return out;
 }

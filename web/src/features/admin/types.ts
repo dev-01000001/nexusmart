@@ -68,7 +68,10 @@ export const RECONCILE_ITEM_STATUS_META: Record<string, { label: string; tone: P
   NOT_DELIVERED: { label: "Chưa giao hàng", tone: "warning" },
 };
 
-export function getReconciliationQueueStatusMeta(status: string): {
+export function getReconciliationQueueStatusMeta(
+  status: string,
+  opts?: { expectedPaymentId?: string | null }
+): {
   label: string;
   tone: PillTone;
 } {
@@ -80,6 +83,9 @@ export function getReconciliationQueueStatusMeta(status: string): {
     case "assigned":
       return { label: "Đã gán khớp", tone: "positive" };
     case "refunded":
+      if (opts && !(opts.expectedPaymentId ?? "").trim()) {
+        return { label: "Đã đánh dấu hoàn tiền", tone: "positive" };
+      }
       return { label: "Đã tạo hoàn tiền", tone: "positive" };
     default:
       return { label: "Đang cập nhật", tone: "neutral" };

@@ -134,6 +134,8 @@ import {
   computePendingPayoutTotalVnd,
   filterAdminLedgerAccounts,
   formatEscrowReleaseToastMessage,
+  formatReconciliationQueueResolveToast,
+  isUnmatchedReconciliationRefund,
   mapEscrowReleaseErrorMessage,
   nextAdminMoneyIdempotencyCacheAfterError,
   resolveAdminMoneyIdempotencyKey,
@@ -715,11 +717,15 @@ function ReconciliationContent({
   ) => {
     e.preventDefault();
     if (queueSubmitting || !canWriteRecon) return;
-    const validated = validateReconciliationQueueResolveInput({
-      action: queueAction,
-      payment_id: queuePaymentId,
-      note: queueNote,
-    });
+    const hasExpectedPayment = Boolean(item.expected_payment_id?.trim());
+    const validated = validateReconciliationQueueResolveInput(
+      {
+        action: queueAction,
+        payment_id: queuePaymentId,
+        note: queueNote,
+      },
+      { hasExpectedPayment }
+    );
     if (!validated.ok) {
       setQueueFormError(validated.message);
       return;
@@ -753,7 +759,13 @@ function ReconciliationContent({
       setQueueItems((prev) => prev.map((q) => (q.id === item.id ? res.item : q)));
       setDrawerTarget({ kind: "queue", item: res.item });
       setQueueNote("");
-      showToast("Đã cập nhật xử lý giao dịch không khớp.");
+      showToast(
+        formatReconciliationQueueResolveToast({
+          action: validated.value.action,
+          hasExpectedPayment,
+          hasRefund: Boolean(res.refund),
+        })
+      );
       void loadQueue(queueStatus, queuePage);
       if (res.refund && canReadRefunds) {
         void loadRefunds(refundStatus, refundOrderFilter, 1);
@@ -1904,7 +1916,9 @@ function ReconciliationContent({
                       </TableHeader>
                       <TableBody>
                         {queueItems.map((item) => {
-                          const meta = getReconciliationQueueStatusMeta(item.resolution_status);
+                          const meta = getReconciliationQueueStatusMeta(item.resolution_status, {
+                            expectedPaymentId: item.expected_payment_id,
+                          });
                           const openQueueSheet = () => {
                             setQueueAction("ASSIGN");
                             setQueuePaymentId(item.expected_payment_id || "");
@@ -1965,7 +1979,9 @@ function ReconciliationContent({
 
                   <div className="md:hidden">
                     {queueItems.map((item) => {
-                      const meta = getReconciliationQueueStatusMeta(item.resolution_status);
+                      const meta = getReconciliationQueueStatusMeta(item.resolution_status, {
+                        expectedPaymentId: item.expected_payment_id,
+                      });
                       return (
                         <IndexRowCard
                           key={item.id}
@@ -2890,10 +2906,16 @@ function ReconciliationContent({
                   ) : drawerTarget.kind === "queue" ? (
                     <StatusBadge
                       tone={pillToneToStatusTone(
-                        getReconciliationQueueStatusMeta(drawerTarget.item.resolution_status).tone
+                        getReconciliationQueueStatusMeta(drawerTarget.item.resolution_status, {
+                          expectedPaymentId: drawerTarget.item.expected_payment_id,
+                        }).tone
                       )}
                     >
-                      {getReconciliationQueueStatusMeta(drawerTarget.item.resolution_status).label}
+                      {
+                        getReconciliationQueueStatusMeta(drawerTarget.item.resolution_status, {
+                          expectedPaymentId: drawerTarget.item.expected_payment_id,
+                        }).label
+                      }
                     </StatusBadge>
                   ) : drawerTarget.kind === "refund" ? (
                     <StatusBadge tone={refundStatusTone(drawerTarget.refund.status)}>
@@ -3013,78 +3035,127 @@ function ReconciliationContent({
                     {canWriteRecon &&
                     ["pending", "suspended"].includes(
                       drawerTarget.item.resolution_status.toLowerCase()
-                    ) ? (
-                      <form
-                        className="space-y-4 rounded-xl border border-border bg-card p-4"
-                        onSubmit={(e) => void handleResolveQueueItem(e, drawerTarget.item)}
-                        noValidate
-                      >
-                        <h3 className="text-sm font-semibold text-foreground">
-                          Xử lý giao dịch lệch
-                        </h3>
-                        <FieldGroup className="gap-3">
-                          <Field className="gap-1.5">
-                            <FieldLabel htmlFor="q-action">Hướng xử lý</FieldLabel>
-                            <Select
-                              value={queueAction}
-                              disabled={queueSubmitting}
-                              onValueChange={(v) => {
-                                setQueueAction(v as GatewayReconciliationAction);
-                                setQueueFormError(null);
-                              }}
+                    )
+                      ? (() => {
+                          const hasExpectedPayment = Boolean(
+                            drawerTarget.item.expected_payment_id?.trim()
+                          );
+                          const isUnmatchedRefund = isUnmatchedReconciliationRefund(
+                            queueAction,
+                            drawerTarget.item.expected_payment_id
+                          );
+                          return (
+                            <form
+                              className="space-y-4 rounded-xl border border-border bg-card p-4"
+                              onSubmit={(e) => void handleResolveQueueItem(e, drawerTarget.item)}
+                              noValidate
                             >
-                              <SelectTrigger id="q-action" className="w-full bg-card">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="ASSIGN">
-                                  Gán khớp vào giao dịch nội bộ
-                                </SelectItem>
-                                <SelectItem value="REFUND">Tạo lệnh hoàn tiền</SelectItem>
-                                <SelectItem value="SUSPEND">Tạm treo chờ xác minh</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </Field>
+                              <h3 className="text-sm font-semibold text-foreground">
+                                Xử lý giao dịch lệch
+                              </h3>
+                              <FieldGroup className="gap-3">
+                                <Field className="gap-1.5">
+                                  <FieldLabel htmlFor="q-action">Hướng xử lý</FieldLabel>
+                                  <Select
+                                    value={queueAction}
+                                    disabled={queueSubmitting}
+                                    onValueChange={(v) => {
+                                      setQueueAction(v as GatewayReconciliationAction);
+                                      setQueueFormError(null);
+                                    }}
+                                  >
+                                    <SelectTrigger id="q-action" className="w-full bg-card">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="ASSIGN">
+                                        Gán khớp vào giao dịch nội bộ
+                                      </SelectItem>
+                                      <SelectItem value="REFUND">
+                                        {hasExpectedPayment
+                                          ? "Tạo lệnh hoàn tiền"
+                                          : "Đánh dấu hoàn tiền"}
+                                      </SelectItem>
+                                      <SelectItem value="SUSPEND">Tạm treo chờ xác minh</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </Field>
 
-                          {queueAction === "ASSIGN" ? (
-                            <Field className="gap-1.5">
-                              <FieldLabel htmlFor="q-payment-id">Mã thanh toán nội bộ</FieldLabel>
-                              <Input
-                                id="q-payment-id"
-                                type="text"
-                                value={queuePaymentId}
-                                disabled={queueSubmitting}
-                                onChange={(e) => {
-                                  setQueuePaymentId(e.target.value);
-                                  setQueueFormError(null);
-                                }}
-                                placeholder="Nhập mã thanh toán cần gán khớp..."
-                                className="bg-card"
-                              />
-                            </Field>
-                          ) : null}
+                                {queueAction === "ASSIGN" ? (
+                                  <Field className="gap-1.5">
+                                    <FieldLabel htmlFor="q-payment-id">
+                                      Mã thanh toán nội bộ
+                                    </FieldLabel>
+                                    <Input
+                                      id="q-payment-id"
+                                      type="text"
+                                      value={queuePaymentId}
+                                      disabled={queueSubmitting}
+                                      onChange={(e) => {
+                                        setQueuePaymentId(e.target.value);
+                                        setQueueFormError(null);
+                                      }}
+                                      placeholder="Nhập mã thanh toán cần gán khớp..."
+                                      className="bg-card"
+                                    />
+                                  </Field>
+                                ) : null}
 
-                          <Field className="gap-1.5">
-                            <FieldLabel htmlFor="q-note">Ghi chú xử lý</FieldLabel>
-                            <Textarea
-                              id="q-note"
-                              rows={3}
-                              value={queueNote}
-                              disabled={queueSubmitting}
-                              onChange={(e) => setQueueNote(e.target.value)}
-                              placeholder="Ghi rõ lý do gán khớp, hoàn tiền hoặc tạm treo..."
-                              className="bg-card"
-                            />
-                          </Field>
+                                {isUnmatchedRefund ? (
+                                  <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                                    Giao dịch chưa khớp đơn hàng trên hệ thống. Quản trị viên tự
+                                    chuyển trả tiền cho người gửi rồi ghi mã giao dịch chuyển trả
+                                    vào ô bên dưới.
+                                  </p>
+                                ) : null}
 
-                          <FieldError>{queueFormError}</FieldError>
-                        </FieldGroup>
+                                <Field className="gap-1.5">
+                                  <FieldLabel htmlFor="q-note">
+                                    {isUnmatchedRefund ? (
+                                      <>
+                                        Mã giao dịch chuyển trả{" "}
+                                        <span className="text-destructive" aria-hidden="true">
+                                          *
+                                        </span>
+                                      </>
+                                    ) : (
+                                      "Ghi chú xử lý"
+                                    )}
+                                  </FieldLabel>
+                                  <Textarea
+                                    id="q-note"
+                                    rows={3}
+                                    required={isUnmatchedRefund}
+                                    aria-required={isUnmatchedRefund || undefined}
+                                    value={queueNote}
+                                    disabled={queueSubmitting}
+                                    onChange={(e) => {
+                                      setQueueNote(e.target.value);
+                                      setQueueFormError(null);
+                                    }}
+                                    placeholder={
+                                      isUnmatchedRefund
+                                        ? "Nhập mã giao dịch chuyển trả cho người gửi..."
+                                        : "Ghi rõ lý do gán khớp, hoàn tiền hoặc tạm treo..."
+                                    }
+                                    className="bg-card"
+                                  />
+                                </Field>
 
-                        <Button type="submit" size="sm" disabled={queueSubmitting}>
-                          {queueSubmitting ? "Đang xử lý..." : "Xác nhận xử lý"}
-                        </Button>
-                      </form>
-                    ) : null}
+                                <FieldError>{queueFormError}</FieldError>
+                              </FieldGroup>
+
+                              <Button type="submit" size="sm" disabled={queueSubmitting}>
+                                {queueSubmitting
+                                  ? "Đang xử lý..."
+                                  : isUnmatchedRefund
+                                    ? "Đánh dấu hoàn tiền"
+                                    : "Xác nhận xử lý"}
+                              </Button>
+                            </form>
+                          );
+                        })()
+                      : null}
                   </>
                 ) : null}
 

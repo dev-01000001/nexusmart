@@ -3,12 +3,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_VARIANT_NAME,
+  MAX_DESCRIBE_ATTRIBUTES,
+  MAX_DESCRIBE_ATTR_KEY_LEN,
+  MAX_DESCRIBE_ATTR_VALUE_LEN,
   MAX_VARIANT_OPTIONS,
+  buildDescribeProductAttributes,
   buildSkuPayloadName,
   createEmptyDefaultSkuRow,
   extractOptionsFromSkus,
   generateVariantCombinations,
   parseOptionValuesInput,
+  stripInternalDescribeAttributes,
   toEditableFormState,
 } from "./ProductFormView.variants.ts";
 
@@ -167,10 +172,7 @@ test("editing a legacy product preserves color/color_code/color_hex/size keys", 
   assert.equal(hydrated.options[1].name, "Kích cỡ");
 
   // Adding a new size L keeps legacy storage keys (`color`, `color_name`, `color_code`, `color_hex`, `size`)
-  const updatedOptions = [
-    hydrated.options[0],
-    { ...hydrated.options[1], values: ["M", "L"] },
-  ];
+  const updatedOptions = [hydrated.options[0], { ...hydrated.options[1], values: ["M", "L"] }];
   const next = generateVariantCombinations({
     options: updatedOptions,
     existingRows: hydrated.skuRows,
@@ -188,4 +190,86 @@ test("editing a legacy product preserves color/color_code/color_hex/size keys", 
   assert.equal(next.rows[1].attributes.size, "L");
   assert.equal(buildSkuPayloadName({}), DEFAULT_VARIANT_NAME);
   assert.equal(extractOptionsFromSkus([{ attributes: {} }]).length, 0);
+});
+
+test("AI06: buildDescribeProductAttributes emits only buyer-facing variant options, omits sku_count, and enforces BFF limits", () => {
+  // Single default SKU with no variant options must return empty object (never sku_count: "1").
+  const defaultOnly = buildDescribeProductAttributes([createEmptyDefaultSkuRow("2026")]);
+  assert.deepEqual(defaultOnly, {});
+  assert.equal("sku_count" in defaultOnly, false);
+
+  // Legacy color/size + custom option rows map cleanly to Vietnamese labels without internal metadata.
+  const apparelAttrs = buildDescribeProductAttributes([
+    {
+      attributes: {
+        color: "trang",
+        color_name: "Trắng",
+        color_code: "TRANG",
+        color_hex: "#FFFFFF",
+        size: "M",
+        sku_count: "4",
+        _internal: "secret",
+      },
+    },
+    {
+      attributes: {
+        color: "den",
+        color_name: "Đen",
+        color_code: "DEN",
+        color_hex: "#000000",
+        size: "L",
+      },
+    },
+    {
+      attributes: {
+        color: "trang",
+        color_name: "Trắng",
+        size: "L",
+      },
+    },
+  ]);
+  assert.deepEqual(apparelAttrs, {
+    "Màu sắc": "Trắng, Đen",
+    "Kích cỡ": "M, L",
+  });
+
+  // Custom non-apparel options preserve seller-defined option labels & values.
+  const ceramicAttrs = buildDescribeProductAttributes([
+    { attributes: { "Màu men": "Men lam", "Quy cách": "Bộ 7 món" } },
+    { attributes: { "Màu men": "Men rạn", "Quy cách": "Bộ 12 món" } },
+  ]);
+  assert.deepEqual(ceramicAttrs, {
+    "Màu men": "Men lam, Men rạn",
+    "Quy cách": "Bộ 7 món, Bộ 12 món",
+  });
+
+  // Enforces BFF limits: <= 20 attributes, key <= 60 chars, value <= 200 chars.
+  const manyAttrs = {};
+  for (let i = 1; i <= 25; i += 1) {
+    manyAttrs[`Thuộc tính ${i} ${"x".repeat(70)}`] = `Giá trị ${i}`;
+  }
+  const capped = buildDescribeProductAttributes([{ attributes: manyAttrs }]);
+  assert.equal(Object.keys(capped).length, MAX_DESCRIBE_ATTRIBUTES);
+  for (const [k, v] of Object.entries(capped)) {
+    assert.ok(k.length <= MAX_DESCRIBE_ATTR_KEY_LEN);
+    assert.ok(v.length <= MAX_DESCRIBE_ATTR_VALUE_LEN);
+  }
+
+  const manyValues = Array.from({ length: 40 }, (_, i) => ({
+    attributes: { "Hương vị": `Hương vị đặc trưng số ${i + 1}` },
+  }));
+  const longVal = buildDescribeProductAttributes(manyValues)["Hương vị"];
+  assert.ok(longVal.length > 0 && longVal.length <= MAX_DESCRIBE_ATTR_VALUE_LEN);
+  assert.equal(longVal.endsWith(","), false);
+
+  // BFF route sanitizer strips sku_count and internal keys if sent by stale/direct clients.
+  assert.deepEqual(
+    stripInternalDescribeAttributes({
+      sku_count: "1",
+      sku_code: "NM-1",
+      _debug: "true",
+      "Màu sắc": "Trắng, Đen",
+    }),
+    { "Màu sắc": "Trắng, Đen" }
+  );
 });
