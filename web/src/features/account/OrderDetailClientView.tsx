@@ -90,9 +90,12 @@ import {
   MAX_REVIEW_COMMENT_LEN,
   MAX_REVIEW_IMAGES,
   canReviewOrderStatus,
+  createEmptyReviewDraft,
   isOrderItemReviewed,
+  isReviewRatingSelected,
   parseSafeReviewImageUrl,
-  validateReviewImageUrls,
+  validateReviewDraft,
+  type ReviewDraft,
 } from "@/features/product/reviewHelpers";
 import { cn } from "@/lib/utils";
 import {
@@ -378,9 +381,7 @@ function OrderDetailInner({
   >({});
 
   // Product reviews (keyed by order_item_id)
-  const [reviewDraftByItem, setReviewDraftByItem] = useState<
-    Record<string, { rating: number; comment: string; imageInput: string; imageUrls: string[] }>
-  >({});
+  const [reviewDraftByItem, setReviewDraftByItem] = useState<Record<string, ReviewDraft>>({});
   const [submittingReviewItemId, setSubmittingReviewItemId] = useState<string | null>(null);
   const [reviewErrorByItem, setReviewErrorByItem] = useState<Record<string, string>>({});
 
@@ -825,29 +826,13 @@ function OrderDetailInner({
   const handleSubmitReview = async (e: React.FormEvent, orderItemId: string) => {
     e.preventDefault();
     if (!order || submittingReviewItemId) return;
-    const draft = reviewDraftByItem[orderItemId] ?? {
-      rating: 5,
-      comment: "",
-      imageInput: "",
-      imageUrls: [],
-    };
-    if (draft.rating < 1 || draft.rating > 5) {
+    const draft = reviewDraftByItem[orderItemId] ?? createEmptyReviewDraft();
+    const validated = validateReviewDraft(draft);
+    if (!validated.ok) {
       setReviewErrorByItem((prev) => ({
         ...prev,
-        [orderItemId]: "Vui lòng chọn số sao từ 1 đến 5.",
+        [orderItemId]: validated.error,
       }));
-      return;
-    }
-    if (draft.comment.trim().length > MAX_REVIEW_COMMENT_LEN) {
-      setReviewErrorByItem((prev) => ({
-        ...prev,
-        [orderItemId]: `Nội dung đánh giá tối đa ${MAX_REVIEW_COMMENT_LEN} ký tự.`,
-      }));
-      return;
-    }
-    const imgCheck = validateReviewImageUrls(draft.imageUrls);
-    if (imgCheck.error) {
-      setReviewErrorByItem((prev) => ({ ...prev, [orderItemId]: imgCheck.error! }));
       return;
     }
 
@@ -864,9 +849,9 @@ function OrderDetailInner({
           method: "POST",
           body: {
             order_item_id: orderItemId,
-            rating: draft.rating,
-            comment: draft.comment.trim(),
-            image_urls: imgCheck.urls,
+            rating: validated.rating,
+            comment: validated.comment,
+            image_urls: validated.imageUrls,
           },
         }
       );
@@ -1863,12 +1848,8 @@ function OrderDetailInner({
               if (!orderItemId) return null;
               const alreadyReviewed = isOrderItemReviewed(orderItemId, reviews);
               const existingReview = reviews.find((r) => r.order_item_id === orderItemId);
-              const draft = reviewDraftByItem[orderItemId] ?? {
-                rating: 5,
-                comment: "",
-                imageInput: "",
-                imageUrls: [],
-              };
+              const draft = reviewDraftByItem[orderItemId] ?? createEmptyReviewDraft();
+              const ratingSelected = isReviewRatingSelected(draft.rating);
               const itemError = reviewErrorByItem[orderItemId];
 
               return (
@@ -1922,37 +1903,50 @@ function OrderDetailInner({
                       onSubmit={(e) => void handleSubmitReview(e, orderItemId)}
                       className="space-y-3"
                     >
-                      <div
-                        className="flex flex-wrap gap-1.5"
-                        role="radiogroup"
-                        aria-label="Chọn số sao"
-                      >
-                        {[1, 2, 3, 4, 5].map((star) => {
-                          const selected = draft.rating >= star;
-                          return (
-                            <Button
-                              key={star}
-                              type="button"
-                              role="radio"
-                              aria-checked={draft.rating === star}
-                              variant={selected ? "default" : "outline"}
-                              size="sm"
-                              className="min-h-10 shadow-none sm:min-h-8"
-                              onClick={() =>
-                                setReviewDraftByItem((prev) => ({
-                                  ...prev,
-                                  [orderItemId]: { ...draft, rating: star },
-                                }))
-                              }
-                            >
-                              <Star
-                                className={cn("size-3.5", selected && "fill-current")}
-                                aria-hidden="true"
-                              />
-                              <span>{star} ★</span>
-                            </Button>
-                          );
-                        })}
+                      <div className="space-y-1.5">
+                        <div
+                          className="flex flex-wrap gap-1.5"
+                          role="radiogroup"
+                          aria-label="Chọn số sao"
+                        >
+                          {[1, 2, 3, 4, 5].map((star) => {
+                            const selected = draft.rating !== null && draft.rating >= star;
+                            return (
+                              <Button
+                                key={star}
+                                type="button"
+                                role="radio"
+                                aria-checked={draft.rating === star}
+                                variant={selected ? "default" : "outline"}
+                                size="sm"
+                                className="min-h-10 shadow-none sm:min-h-8"
+                                onClick={() => {
+                                  setReviewDraftByItem((prev) => ({
+                                    ...prev,
+                                    [orderItemId]: { ...draft, rating: star },
+                                  }));
+                                  setReviewErrorByItem((prev) => {
+                                    if (!prev[orderItemId]) return prev;
+                                    const next = { ...prev };
+                                    delete next[orderItemId];
+                                    return next;
+                                  });
+                                }}
+                              >
+                                <Star
+                                  className={cn("size-3.5", selected && "fill-current")}
+                                  aria-hidden="true"
+                                />
+                                <span>{star} ★</span>
+                              </Button>
+                            );
+                          })}
+                        </div>
+                        {!ratingSelected && (
+                          <p className="text-xs text-muted-foreground">
+                            Vui lòng chọn số sao (1–5 sao) trước khi gửi đánh giá.
+                          </p>
+                        )}
                       </div>
 
                       <Field>
@@ -2068,7 +2062,7 @@ function OrderDetailInner({
                       <Button
                         type="submit"
                         size="sm"
-                        disabled={submittingReviewItemId === orderItemId}
+                        disabled={submittingReviewItemId === orderItemId || !ratingSelected}
                         className="min-h-10 shadow-none sm:min-h-8"
                       >
                         {submittingReviewItemId === orderItemId ? "Đang gửi..." : "Gửi đánh giá"}

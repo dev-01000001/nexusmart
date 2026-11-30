@@ -25,8 +25,10 @@ import { cn } from "@/lib/utils";
 import {
   extractToolCardData,
   getToolActivityLabel,
+  MAX_CHAT_MESSAGES,
   sanitizeAssistantError,
   shouldRefreshCartAfterToolResult,
+  truncateAssistantHistoryMessage,
   type AssistantChatInputMessage,
   type AssistantCitation,
   type AssistantMessage,
@@ -165,6 +167,7 @@ export function SiteAssistantWidget({
   const restoreFocusOnCloseRef = useRef(true);
   const lastShopIdRef = useRef(shopId);
   const conversationIdRef = useRef<string>("");
+  const feedbackLockedIdsRef = useRef<Set<string>>(new Set());
 
   const effectiveOpen = embedded ? active : open;
 
@@ -198,6 +201,7 @@ export function SiteAssistantWidget({
     if (lastShopIdRef.current !== shopId) {
       lastShopIdRef.current = shopId;
       conversationIdRef.current = "";
+      feedbackLockedIdsRef.current.clear();
       abortRef.current?.abort();
       setMessages([]);
       setStreaming(false);
@@ -290,9 +294,13 @@ export function SiteAssistantWidget({
       const historyForApi: AssistantChatInputMessage[] = [
         ...messages
           .filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim())
-          .map((m): AssistantChatInputMessage => ({ role: m.role, content: m.content.trim() })),
+          .map((m): AssistantChatInputMessage =>
+            m.role === "assistant"
+              ? { role: "assistant", content: truncateAssistantHistoryMessage(m.content.trim()) }
+              : { role: "user", content: m.content.trim() }
+          ),
         { role: "user" as const, content: trimmed },
-      ].slice(-30);
+      ].slice(-MAX_CHAT_MESSAGES);
 
       setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
       setStreaming(true);
@@ -377,10 +385,15 @@ export function SiteAssistantWidget({
             if (ev.conversationId) {
               conversationIdRef.current = ev.conversationId;
             }
+            const resolvedConversationId =
+              ev.conversationId || conversationIdRef.current || undefined;
+            const resolvedMessageId = ev.messageId || undefined;
             patchAssistant((m) => ({
               ...m,
               streaming: false,
               toolStatus: null,
+              serverMessageId: resolvedMessageId ?? m.serverMessageId,
+              conversationId: resolvedConversationId ?? m.conversationId,
             }));
           } else if (ev.type === "error") {
             patchAssistant((m) => ({
@@ -506,17 +519,99 @@ export function SiteAssistantWidget({
     );
   }, []);
 
-  const handleFeedback = useCallback((messageId: string, choice: "helpful" | "unhelpful") => {
-    setMessages((prev) =>
-      prev.map((m) => {
-        if (m.id !== messageId) return m;
-        return {
-          ...m,
-          feedback: m.feedback === choice ? null : choice,
-        };
-      })
-    );
-  }, []);
+  const handleFeedback = useCallback(
+    async (messageId: string, choice: "helpful" | "unhelpful") => {
+      if (feedbackLockedIdsRef.current.has(messageId)) return;
+      const target = messages.find((m) => m.id === messageId);
+      if (
+        !target ||
+        target.role !== "assistant" ||
+        target.feedbackStatus === "sending" ||
+        target.feedbackStatus === "sent"
+      ) {
+        return;
+      }
+
+      const serverMessageId = (target.serverMessageId ?? "").trim();
+      const conversationId = (target.conversationId ?? conversationIdRef.current ?? "").trim();
+      if (!serverMessageId || !conversationId) {
+        return;
+      }
+
+      if (!isAuthenticated) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === messageId
+              ? {
+                  ...m,
+                  feedbackStatus: "error",
+                  feedbackError: "Vui lòng đăng nhập để gửi phản hồi.",
+                }
+              : m
+          )
+        );
+        return;
+      }
+
+      feedbackLockedIdsRef.current.add(messageId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                feedback: choice,
+                feedbackStatus: "sending",
+                feedbackError: null,
+              }
+            : m
+        )
+      );
+
+      try {
+        await api<{ ok: boolean }>("/api/assistant/feedback", {
+          method: "POST",
+          body: {
+            conversation_id: conversationId,
+            message_id: serverMessageId,
+            helpful: choice === "helpful",
+          },
+        });
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === messageId
+              ? {
+                  ...m,
+                  feedback: choice,
+                  feedbackStatus: "sent",
+                  feedbackError: null,
+                }
+              : m
+          )
+        );
+      } catch (err) {
+        feedbackLockedIdsRef.current.delete(messageId);
+        const errorText =
+          err instanceof ApiError && err.status === 401
+            ? "Vui lòng đăng nhập để gửi phản hồi."
+            : err instanceof ApiError
+              ? sanitizeAssistantError(err.code, err.message)
+              : "Không thể gửi phản hồi lúc này. Vui lòng thử lại.";
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === messageId
+              ? {
+                  ...m,
+                  feedback: null,
+                  feedbackStatus: "error",
+                  feedbackError: errorText,
+                }
+              : m
+          )
+        );
+      }
+    },
+    [isAuthenticated, messages]
+  );
 
   const handleHandoff = useCallback(async () => {
     setHandoffError(null);
@@ -531,8 +626,12 @@ export function SiteAssistantWidget({
     try {
       const history: AssistantChatInputMessage[] = messages
         .filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim())
-        .map((m) => ({ role: m.role, content: m.content.trim() }))
-        .slice(-30);
+        .map((m): AssistantChatInputMessage =>
+          m.role === "assistant"
+            ? { role: "assistant", content: truncateAssistantHistoryMessage(m.content.trim()) }
+            : { role: "user", content: m.content.trim() }
+        )
+        .slice(-MAX_CHAT_MESSAGES);
 
       const res = await api<HandoffApiResponse>("/api/assistant/handoff", {
         method: "POST",
@@ -934,71 +1033,73 @@ export function SiteAssistantWidget({
                     )}
 
                     {msg.citations && msg.citations.length > 0 && (
-                      <div className="space-y-1 border-t border-border pt-2 text-xs">
-                        <span className="block font-medium text-muted-foreground">
-                          Nguồn tham khảo:
-                        </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {msg.citations.map((cit) => {
-                            const safeHref = sanitizeSafeUrl(cit.href);
-                            if (!safeHref) return null;
-                            const isExternal = safeHref.startsWith("https://");
-                            const cls =
-                              "inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-brand hover:underline";
-                            return isExternal ? (
-                              <a
-                                key={`${cit.href}-${cit.title}`}
-                                href={safeHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className={cls}
-                              >
-                                {cit.title}
-                                {cit.section ? ` (${cit.section})` : ""}
-                              </a>
-                            ) : (
-                              <Link
-                                key={`${cit.href}-${cit.title}`}
-                                href={safeHref}
-                                className={cls}
-                              >
-                                {cit.title}
-                                {cit.section ? ` (${cit.section})` : ""}
-                              </Link>
-                            );
-                          })}
-                        </div>
+                      <div className="space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+                        <span className="block font-medium">Nguồn:</span>
+                        <ul className="space-y-0.5">
+                          {msg.citations.map((cit) => (
+                            <li key={`${cit.href}-${cit.title}-${cit.section ?? ""}`}>
+                              {cit.title}
+                              {cit.section ? ` – ${cit.section}` : ""}
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     )}
                   </div>
 
-                  {msg.role === "assistant" && !msg.streaming && !msg.error && msg.content && (
-                    <div className="flex items-center gap-1.5 px-1">
-                      <Button
-                        type="button"
-                        variant={msg.feedback === "helpful" ? "secondary" : "ghost"}
-                        size="xs"
-                        aria-pressed={msg.feedback === "helpful"}
-                        onClick={() => handleFeedback(msg.id, "helpful")}
-                      >
-                        <ThumbsUp className="size-3" aria-hidden="true" />
-                        <span>Hữu ích</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant={msg.feedback === "unhelpful" ? "secondary" : "ghost"}
-                        size="xs"
-                        aria-pressed={msg.feedback === "unhelpful"}
-                        onClick={() => handleFeedback(msg.id, "unhelpful")}
-                      >
-                        <ThumbsDown className="size-3" aria-hidden="true" />
-                        <span>Chưa đúng</span>
-                      </Button>
-                      {msg.feedback && (
-                        <span className="text-[11px] text-muted-foreground">Đã ghi nhận.</span>
-                      )}
-                    </div>
-                  )}
+                  {msg.role === "assistant" &&
+                    !msg.streaming &&
+                    !msg.error &&
+                    msg.content &&
+                    Boolean(
+                      msg.serverMessageId && (msg.conversationId || conversationIdRef.current)
+                    ) && (
+                      <div className="space-y-1 px-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant={msg.feedback === "helpful" ? "secondary" : "ghost"}
+                            size="xs"
+                            aria-pressed={msg.feedback === "helpful"}
+                            disabled={
+                              msg.feedbackStatus === "sending" || msg.feedbackStatus === "sent"
+                            }
+                            onClick={() => void handleFeedback(msg.id, "helpful")}
+                          >
+                            <ThumbsUp className="size-3" aria-hidden="true" />
+                            <span>Hữu ích</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant={msg.feedback === "unhelpful" ? "secondary" : "ghost"}
+                            size="xs"
+                            aria-pressed={msg.feedback === "unhelpful"}
+                            disabled={
+                              msg.feedbackStatus === "sending" || msg.feedbackStatus === "sent"
+                            }
+                            onClick={() => void handleFeedback(msg.id, "unhelpful")}
+                          >
+                            <ThumbsDown className="size-3" aria-hidden="true" />
+                            <span>Chưa đúng</span>
+                          </Button>
+                          {msg.feedbackStatus === "sending" && (
+                            <span className="text-[11px] text-muted-foreground" role="status">
+                              Đang gửi...
+                            </span>
+                          )}
+                          {msg.feedbackStatus === "sent" && (
+                            <span className="text-[11px] text-muted-foreground" role="status">
+                              Đã gửi phản hồi.
+                            </span>
+                          )}
+                        </div>
+                        {msg.feedbackError && (
+                          <p className="m-0 text-[11px] text-destructive" role="alert">
+                            {msg.feedbackError}
+                          </p>
+                        )}
+                      </div>
+                    )}
                 </div>
               ))
             )}

@@ -13,14 +13,17 @@ import {
 } from "./checkoutErrors.ts";
 import {
   buildCheckoutPreviewKey,
+  canSubmitCheckoutOrder,
   enrichCartGroups,
   formatAddressLine,
   formatCarrierLabel,
   formatServiceLabel,
+  formatUnavailableReason,
   formatVoucherHeadline,
   formatVoucherIneligibleReason,
   shortVoucherHint,
   splitVariantParts,
+  summarizeCheckoutUnavailableItems,
 } from "./cartEnrich.ts";
 
 test("translatePromotionWarning maps English promotion warnings to clean Vietnamese without raw internals", () => {
@@ -636,4 +639,105 @@ test("enrichCartGroups maps raw SKU sentinel Default to Mặc định and COD re
     "Tài khoản tạm hạn chế thanh toán khi nhận hàng (COD). Vui lòng chọn chuyển khoản VietQR để tiếp tục."
   );
   assert.equal(/ZaloPay/i.test(codRestricted.message), false);
+});
+
+test("B06: summarizeCheckoutUnavailableItems & canSubmitCheckoutOrder block checkout while unavailable items remain", () => {
+  const groups = enrichCartGroups(
+    [
+      {
+        shop_id: "shop-1",
+        shop_name: "Cửa hàng thử nghiệm",
+        subtotal_vnd: 199000,
+        total_weight_grams: 400,
+        items: [
+          {
+            sku_id: "sku-active",
+            product_id: "prod-1",
+            shop_id: "shop-1",
+            product_name: "Áo thun Cotton",
+            sku_name: "Trắng / M",
+            image_url: "/products/ao.png",
+            price_vnd: 199000,
+            added_price_vnd: 199000,
+            price_changed: false,
+            quantity: 1,
+            available_stock: 10,
+            weight_grams: 200,
+            selected: true,
+          },
+          {
+            sku_id: "sku-inactive",
+            product_id: "prod-2",
+            shop_id: "shop-1",
+            product_name: "Quần short cũ",
+            sku_name: "Đen / L",
+            image_url: "/products/quan.png",
+            price_vnd: 0,
+            added_price_vnd: 250000,
+            price_changed: false,
+            quantity: 1,
+            available_stock: 0,
+            weight_grams: 200,
+            selected: true,
+            unavailable: true,
+            unavailable_reason: "SKU_INACTIVE",
+          },
+        ],
+      },
+    ],
+    [],
+    []
+  );
+
+  const summary = summarizeCheckoutUnavailableItems(groups[0].items);
+  assert.equal(summary.hasUnavailableItems, true);
+  assert.equal(summary.placeOrderBlocked, true);
+  assert.deepEqual(summary.unavailableSkuIds, ["sku-inactive"]);
+  assert.equal(summary.unavailableItems.length, 1);
+  assert.equal(summary.unavailableItems[0].productName, "Quần short cũ");
+  assert.equal(summary.unavailableItems[0].reasonLabel, "Đã ngừng bán");
+  assert.equal(/SKU_INACTIVE/i.test(summary.unavailableItems[0].reasonLabel), false);
+  assert.equal(formatUnavailableReason("SKU_NOT_FOUND"), "Không còn tồn tại");
+
+  assert.equal(
+    canSubmitCheckoutOrder({
+      isSubmitting: false,
+      isCalculating: false,
+      hasStockIssue: false,
+      hasUnavailableItems: summary.hasUnavailableItems,
+      availableItemCount: 1,
+      hasSelectedAddress: true,
+      paymentAllowed: true,
+    }),
+    false
+  );
+
+  const cleanSummary = summarizeCheckoutUnavailableItems([groups[0].items[0]]);
+  assert.equal(cleanSummary.hasUnavailableItems, false);
+  assert.equal(cleanSummary.placeOrderBlocked, false);
+  assert.equal(
+    canSubmitCheckoutOrder({
+      isSubmitting: false,
+      isCalculating: false,
+      hasStockIssue: false,
+      hasUnavailableItems: cleanSummary.hasUnavailableItems,
+      availableItemCount: 1,
+      hasSelectedAddress: true,
+      paymentAllowed: true,
+    }),
+    true
+  );
+
+  const webSrc = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+  const checkoutSrc = readFileSync(
+    resolve(webSrc, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
+    "utf8"
+  );
+  assert.equal(
+    checkoutSrc.includes("đã được bỏ qua"),
+    false,
+    "CheckoutClient must not claim unavailable items were silently skipped"
+  );
+  assert.ok(checkoutSrc.includes("summarizeCheckoutUnavailableItems"));
+  assert.ok(checkoutSrc.includes("canSubmitCheckoutOrder"));
 });

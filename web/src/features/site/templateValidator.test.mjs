@@ -6,6 +6,7 @@ import { MAX_BLOCKS_PER_SECTION, MAX_CONFIG_BYTES, MAX_HOME_SECTIONS } from "./t
 import {
   convertV1ToV2,
   normalizeSiteTemplateConfig,
+  resolveCollectionSectionHref,
   resolveNavigationLinkHref,
   sanitizeSafeImageUrl,
   validateExternalNavUrlStrict,
@@ -628,5 +629,42 @@ describe("Wave 2 ConfigV2 navigation & seo parity with Go validator", () => {
       null
     );
     assert.equal(validateShopMediaOwnership("/banners/vietnam-workshop.jpg", "shop-1"), null);
+  });
+
+  it("F-01: resolveCollectionSectionHref links to /collections/<slug> only when public collection exists", () => {
+    const loaded = {
+      "bst-mua-he": [{ id: "p1" }],
+      "bst-rong": [],
+    };
+    // Existing public collection (with products or empty array) -> /collections/<slug>
+    assert.equal(
+      resolveCollectionSectionHref("bst-mua-he", "ao-thun", loaded),
+      "/collections/bst-mua-he"
+    );
+    assert.equal(
+      resolveCollectionSectionHref("BST-MUA-HE", "ao-thun", loaded),
+      "/collections/bst-mua-he"
+    );
+    assert.equal(
+      resolveCollectionSectionHref("bst-rong", "ao-thun", loaded),
+      "/collections/bst-rong"
+    );
+
+    // Missing/unpublished collection slug -> falls back to category_slug or /products (never 404)
+    assert.equal(
+      resolveCollectionSectionHref("khong-ton-tai", "ao-thun", loaded),
+      "/products?cat=ao-thun"
+    );
+    assert.equal(resolveCollectionSectionHref("khong-ton-tai", "", loaded), "/products");
+    assert.equal(
+      resolveCollectionSectionHref("khong-ton-tai", "ao-thun", undefined),
+      "/products?cat=ao-thun"
+    );
+    assert.equal(resolveCollectionSectionHref("toString", undefined, loaded), "/products");
+    assert.equal(
+      resolveCollectionSectionHref("", "quan-short", loaded),
+      "/products?cat=quan-short"
+    );
+    assert.equal(resolveCollectionSectionHref("", "", loaded), "/products");
   });
 });

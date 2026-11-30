@@ -18,6 +18,7 @@ import {
   sanitizeAssistantError,
   shouldDisplayReviewSummary,
   shouldRefreshCartAfterToolResult,
+  validateAssistantFeedbackInput,
   validateAssistantMessages,
   validateDescribeProductInput,
   validateSellerReportInput,
@@ -554,11 +555,31 @@ test("validators reject malformed inputs and sanitizeAssistantError hides techni
   assert.equal(validateAssistantMessages([]).ok, false);
   assert.equal(validateAssistantMessages([{ role: "system", content: "hack" }]).ok, false);
   assert.equal(validateAssistantMessages([{ role: "user", content: "   " }]).ok, false);
-  assert.equal(validateAssistantMessages([{ role: "user", content: "a".repeat(2001) }]).ok, false);
+  const longUser = validateAssistantMessages([{ role: "user", content: "a".repeat(2001) }]);
+  assert.equal(longUser.ok, false);
+  if (!longUser.ok) {
+    assert.equal(longUser.code, "INVALID_MESSAGES");
+  }
   const okMsgs = validateAssistantMessages([{ role: "user", content: "  Áo nào mặc mát? " }]);
   assert.equal(okMsgs.ok, true);
   if (okMsgs.ok) {
     assert.equal(okMsgs.messages[0].content, "Áo nào mặc mát?");
+  }
+
+  // F-03: long assistant reply in history (>2000 chars) must be truncated instead of blocking follow-up turns.
+  const longAssistantReply = "Chính sách đổi trả: " + "a".repeat(5000);
+  const followUp = validateAssistantMessages([
+    { role: "user", content: "Chính sách đổi trả thế nào?" },
+    { role: "assistant", content: longAssistantReply },
+    { role: "user", content: "Đổi size có mất phí không?" },
+  ]);
+  assert.equal(followUp.ok, true);
+  if (followUp.ok) {
+    assert.equal(followUp.messages.length, 3);
+    assert.equal(followUp.messages[1].role, "assistant");
+    assert.ok(followUp.messages[1].content.length <= 2000);
+    assert.ok(followUp.messages[1].content.startsWith("Chính sách đổi trả: "));
+    assert.equal(followUp.messages[2].content, "Đổi size có mất phí không?");
   }
 
   assert.equal(validateDescribeProductInput({ name: "Áo" }).ok, false);
@@ -802,10 +823,36 @@ test("renderAssistantMarkdown formats bold, bullet lists, plain inline code, and
   );
 });
 
-test("renderAssistantMarkdown allows only internal /... links, preserves UUID in href, and renders https/XSS/javascript: as plain text", () => {
+test("renderAssistantMarkdown allows only real site internal links, preserves UUID in href, and renders /policies/<slug>, unknown routes, and https/XSS/javascript: as plain text", () => {
   assert.equal(sanitizeAssistantLinkUrl("/products/ao-thun"), "/products/ao-thun");
+  assert.equal(sanitizeAssistantLinkUrl("/products/ao-thun?a=1#b"), "/products/ao-thun?a=1#b");
+  assert.equal(sanitizeAssistantLinkUrl("/collections/bst-he"), "/collections/bst-he");
+  assert.equal(sanitizeAssistantLinkUrl("/orders/ord-123"), "/orders/ord-123");
+  assert.equal(sanitizeAssistantLinkUrl("/cart"), "/cart");
+  assert.equal(sanitizeAssistantLinkUrl("/gio-hang"), "/cart");
+  assert.equal(
+    sanitizeAssistantLinkUrl("/pages/huong-dan-chon-size"),
+    "/pages/huong-dan-chon-size"
+  );
   assert.equal(sanitizeAssistantLinkUrl("/policies#returns"), "/policies#returns");
-  assert.equal(sanitizeAssistantLinkUrl("/p/ok?a=1#b"), "/p/ok?a=1#b");
+  // Non-existent internal routes (including /policies/<slug>#<anchor> from RAG) must render as plain text
+  for (const nonSiteInternal of [
+    "/policies/returns#thoi-han-va-dieu-kien-doi-tra",
+    "/policies/shipping#ghn",
+    "/p/ok?a=1#b",
+    "/products/a/b/c",
+    "/seller/orders",
+    "/admin/sites",
+    "/s/bach-dang/products",
+    "/api/cart",
+    "/unknown-route",
+  ]) {
+    assert.equal(
+      sanitizeAssistantLinkUrl(nonSiteInternal),
+      "",
+      `expected non-site route rejected: ${nonSiteInternal}`
+    );
+  }
   // External URLs (including https), dot-normalization bypasses, and unsafe schemes are rejected
   for (const bad of [
     "https://nexusmart.vn/huong-dan?a=1#size",
@@ -860,6 +907,14 @@ test("renderAssistantMarkdown allows only internal /... links, preserves UUID in
   );
   assert.match(xssHtml, /<li>HTTPS ngoài và Proto-rel<\/li>/);
   assert.match(xssHtml, /<li>Chuẩn hoá lách<\/li>/);
+
+  // F-08: Policy RAG citation markdown links (/policies/<slug>#<anchor>) must render as plain text, not 404 <a> links
+  const policyMd =
+    "Nguồn tham khảo: [Chính sách đổi trả – Điều kiện đổi trả](/policies/returns#dieu-kien-doi-tra). Xem thêm tại [Giỏ hàng](/cart).";
+  const policyHtml = renderToStaticMarkup(renderAssistantMarkdown(policyMd));
+  assert.equal(policyHtml.includes("/policies/returns"), false);
+  assert.match(policyHtml, /Chính sách đổi trả – Điều kiện đổi trả\./);
+  assert.match(policyHtml, /<a href="\/cart">Giỏ hàng<\/a>/);
 });
 
 test("renderAssistantMarkdown runs in linear time (< 500ms) on 20,000-char adversarial ReDoS inputs", () => {
@@ -950,4 +1005,79 @@ test("SiteAssistantWidget & SellerAiReportClient share renderAssistantMarkdown s
   // Raw msg.content still passed unchanged to backend history and aria-live="polite" preserved
   assert.match(widgetSrc, /aria-live="polite"/);
   assert.match(widgetSrc, /content:\s*m\.content\.trim\(\)/);
+});
+
+test("AI13: validateAssistantFeedbackInput enforces required fields, types, and 1000-char comment cap", () => {
+  // Missing or empty required fields -> rejected
+  assert.equal(validateAssistantFeedbackInput(null).ok, false);
+  assert.equal(validateAssistantFeedbackInput({}).ok, false);
+  assert.equal(validateAssistantFeedbackInput({ message_id: "msg-1", helpful: true }).ok, false);
+  assert.equal(
+    validateAssistantFeedbackInput({ conversation_id: "conv-1", helpful: true }).ok,
+    false
+  );
+  assert.equal(
+    validateAssistantFeedbackInput({ conversation_id: "   ", message_id: "msg-1", helpful: true })
+      .ok,
+    false
+  );
+  assert.equal(
+    validateAssistantFeedbackInput({ conversation_id: "conv-1", message_id: "msg-1" }).ok,
+    false
+  );
+  // Wrong types -> rejected
+  assert.equal(
+    validateAssistantFeedbackInput({
+      conversation_id: "conv-1",
+      message_id: "msg-1",
+      helpful: "true",
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAssistantFeedbackInput({
+      conversation_id: "conv-1",
+      message_id: "msg-1",
+      helpful: true,
+      comment: 123,
+    }).ok,
+    false
+  );
+  // Comment > 1000 chars -> rejected
+  const overComment = validateAssistantFeedbackInput({
+    conversation_id: "conv-1",
+    message_id: "msg-1",
+    helpful: false,
+    comment: "x".repeat(1001),
+  });
+  assert.equal(overComment.ok, false);
+
+  // Valid without comment
+  const okNoComment = validateAssistantFeedbackInput({
+    conversation_id: " conv-1 ",
+    message_id: " msg-1 ",
+    helpful: true,
+  });
+  assert.equal(okNoComment.ok, true);
+  if (okNoComment.ok) {
+    assert.deepEqual(okNoComment.data, {
+      conversation_id: "conv-1",
+      message_id: "msg-1",
+      helpful: true,
+      comment: "",
+    });
+  }
+
+  // Valid with 1000-char comment
+  const okWithComment = validateAssistantFeedbackInput({
+    conversation_id: "conv-2",
+    message_id: "msg-2",
+    helpful: false,
+    comment: "  " + "a".repeat(1000) + "  ",
+  });
+  assert.equal(okWithComment.ok, true);
+  if (okWithComment.ok) {
+    assert.equal(okWithComment.data.helpful, false);
+    assert.equal(okWithComment.data.comment.length, 1000);
+  }
 });

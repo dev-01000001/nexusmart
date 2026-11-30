@@ -82,6 +82,7 @@ import {
 } from "@/features/checkout/messages";
 import {
   buildCheckoutPreviewKey,
+  canSubmitCheckoutOrder,
   enrichCartGroups,
   formatAddressLine,
   formatCarrierLabel,
@@ -89,6 +90,7 @@ import {
   formatVoucherHeadline,
   formatVoucherIneligibleReason,
   splitVariantParts,
+  summarizeCheckoutUnavailableItems,
 } from "@/features/commerce/cartEnrich";
 import type {
   GwAddress,
@@ -196,6 +198,7 @@ export function CheckoutClient({
     cartLoading,
     cartError,
     refreshCart,
+    clearCart,
     selectedVoucherId,
     flashSaleItemBySku,
     optedOutFlashSkus,
@@ -260,6 +263,7 @@ export function CheckoutClient({
   const [formError, setFormError] = useState<string | null>(initialError);
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [removingUnavailable, setRemovingUnavailable] = useState<boolean>(false);
 
   const [idempotencyKey, setIdempotencyKey] = useState<string>(initialIdempotencyKey);
   const [submitGuard, setSubmitGuard] = useState<CheckoutSubmitGuardState>(
@@ -298,7 +302,10 @@ export function CheckoutClient({
   const activeGroup = enrichedGroups[0] ?? null;
   const allCartItems = useMemo(() => activeGroup?.items ?? [], [activeGroup]);
   const cartItems = useMemo(() => allCartItems.filter((it) => !it.isUnavailable), [allCartItems]);
-  const unavailableCount = allCartItems.length - cartItems.length;
+  const unavailableState = useMemo(
+    () => summarizeCheckoutUnavailableItems(allCartItems),
+    [allCartItems]
+  );
 
   // When server authoritatively confirms the cart is now empty after an ambiguous/F5 checkout,
   // remind the buyer to check /orders and evict the old pending key so future orders never replay it.
@@ -891,6 +898,23 @@ export function CheckoutClient({
     setSubmitGuard(nextState);
   };
 
+  const handleRemoveUnavailableItems = async () => {
+    if (removingUnavailable || unavailableState.unavailableSkuIds.length === 0) return;
+    setRemovingUnavailable(true);
+    try {
+      const ok = await clearCart(unavailableState.unavailableSkuIds);
+      if (ok) {
+        if (formErrorCode === "SKU_INACTIVE" || formErrorCode === "SKU_NOT_ACTIVE") {
+          setFormError(null);
+          setFormErrorCode(null);
+        }
+        showToast("Đã xóa sản phẩm không khả dụng khỏi giỏ hàng.");
+      }
+    } finally {
+      setRemovingUnavailable(false);
+    }
+  };
+
   const handlePlaceOrder = async () => {
     if (isSubmitting || submittingRef.current) return;
     if (!selectedAddress) {
@@ -900,6 +924,12 @@ export function CheckoutClient({
     }
     if (!activeGroup || cartItems.length === 0) {
       setFormError("Giỏ hàng đang trống.");
+      return;
+    }
+    if (unavailableState.hasUnavailableItems) {
+      setFormError(
+        "Giỏ hàng có sản phẩm không khả dụng. Vui lòng xóa các sản phẩm này khỏi giỏ trước khi đặt hàng."
+      );
       return;
     }
     if (hasStockIssue) {
@@ -1046,6 +1076,7 @@ export function CheckoutClient({
           err.code === "OUT_OF_STOCK" ||
           err.code === "INSUFFICIENT_STOCK" ||
           err.code === "SKU_INACTIVE" ||
+          err.code === "SKU_NOT_ACTIVE" ||
           err.code === "EMPTY_CART" ||
           err.code === "CART_NO_AVAILABLE_ITEMS"
         ) {
@@ -1114,12 +1145,76 @@ export function CheckoutClient({
     );
   }
 
+  const renderUnavailableItemsAlert = () => {
+    if (!unavailableState.hasUnavailableItems) return null;
+    return (
+      <Alert
+        variant="destructive"
+        className="border-badge-warning-ink/30 bg-badge-warning-bg py-3 text-badge-warning-ink shadow-none"
+        role="alert"
+      >
+        <AlertTriangle className="size-4 text-badge-warning-ink" aria-hidden="true" />
+        <AlertDescription className="space-y-2 text-xs text-badge-warning-ink">
+          <p>
+            Có{" "}
+            <strong className="font-semibold tabular-nums">
+              {unavailableState.unavailableItems.length}
+            </strong>{" "}
+            sản phẩm không khả dụng trong giỏ hàng. Vui lòng xóa khỏi giỏ trước khi đặt hàng:
+          </p>
+          <ul className="list-disc space-y-1 pl-4">
+            {unavailableState.unavailableItems.map((item) => (
+              <li key={item.skuId} className="leading-snug">
+                <strong className="font-semibold">{item.productName}</strong>
+                {item.variantLabel ? ` (${item.variantLabel})` : ""} — {item.reasonLabel}
+              </li>
+            ))}
+          </ul>
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9 border-badge-warning-ink/35 bg-card text-foreground shadow-none hover:bg-accent"
+              disabled={removingUnavailable || isSubmitting}
+              onClick={() => void handleRemoveUnavailableItems()}
+            >
+              {removingUnavailable ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  <span>Đang xóa...</span>
+                </>
+              ) : (
+                "Xóa các sản phẩm này khỏi giỏ"
+              )}
+            </Button>
+          </div>
+        </AlertDescription>
+      </Alert>
+    );
+  };
+
   if (!activeGroup || cartItems.length === 0) {
     const showOrderCheckNotice = pendingOrderCheckHint || submitGuard.keyUncertainty !== "none";
     return (
       <SitePageFrame>
         {renderHeader()}
-        {showOrderCheckNotice ? (
+        {unavailableState.hasUnavailableItems ? (
+          <div className="space-y-4">
+            {renderUnavailableItemsAlert()}
+            <EmptyState
+              icon={ShoppingBag}
+              title="Chưa có sản phẩm khả dụng để thanh toán"
+              description={`Xóa các sản phẩm không khả dụng hoặc chọn sản phẩm khác tại ${brandName}.`}
+              className="border border-border shadow-none"
+              action={
+                <Button asChild className="min-h-10 shadow-none">
+                  <Link href="/products">Xem sản phẩm</Link>
+                </Button>
+              }
+            />
+          </div>
+        ) : showOrderCheckNotice ? (
           <EmptyState
             icon={ShoppingBag}
             title="Đơn hàng trước có thể đã được tạo"
@@ -1160,13 +1255,15 @@ export function CheckoutClient({
 
   const payLabel = PAYMENT_METHOD_COPY[paymentMethod].shortLabel;
   const ctaLabel = `Đặt hàng ${formatVnd(finalPayable)} (${payLabel})`;
-  const canPlaceOrder =
-    !isSubmitting &&
-    !isCalculating &&
-    !hasStockIssue &&
-    cartItems.length > 0 &&
-    Boolean(selectedAddress) &&
-    activePaymentEval.allowed;
+  const canPlaceOrder = canSubmitCheckoutOrder({
+    isSubmitting,
+    isCalculating,
+    hasStockIssue,
+    hasUnavailableItems: unavailableState.hasUnavailableItems,
+    availableItemCount: cartItems.length,
+    hasSelectedAddress: Boolean(selectedAddress),
+    paymentAllowed: activePaymentEval.allowed,
+  });
 
   const renderOrderSummaryBody = (inputIdPrefix: string) => (
     <div className="space-y-4">
@@ -1266,18 +1363,7 @@ export function CheckoutClient({
         })}
       </div>
 
-      {unavailableCount > 0 && (
-        <Alert
-          className="border-badge-warning-ink/25 bg-badge-warning-bg py-2.5 text-badge-warning-ink shadow-none"
-          role="status"
-        >
-          <AlertTriangle className="size-4" aria-hidden="true" />
-          <AlertDescription className="text-xs text-badge-warning-ink">
-            <strong className="font-semibold tabular-nums">{unavailableCount}</strong> sản phẩm
-            không khả dụng trong giỏ hàng đã được bỏ qua.
-          </AlertDescription>
-        </Alert>
-      )}
+      {renderUnavailableItemsAlert()}
 
       <Separator />
 
@@ -1540,6 +1626,10 @@ export function CheckoutClient({
             )}
           </AlertDescription>
         </Alert>
+      )}
+
+      {unavailableState.hasUnavailableItems && (
+        <div className="lg:hidden">{renderUnavailableItemsAlert()}</div>
       )}
 
       <Button

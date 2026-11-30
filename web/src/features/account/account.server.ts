@@ -3,14 +3,19 @@ import type { Product } from "@/data/products";
 import type { Shop } from "@/data/shops";
 import { VOUCHERS, type Voucher } from "@/data/vouchers";
 import { buildCatalogLookups, mergeVouchers, type GwVoucher } from "@/lib/catalog-map";
-import type { GatewayNotificationPreferences } from "@/lib/gateway-types";
+import type {
+  GatewayNotificationPreferences,
+  GatewayNotificationsResponse,
+} from "@/lib/gateway-types";
 import { gw } from "@/lib/server/gateway";
 import type { GatewayUser, Session } from "@/lib/server/session";
 import { STOREFRONT_CHANNEL, belongsToStorefront } from "@/lib/server/storefront";
 import {
   mapGatewayAddress,
+  normalizeBuyerNotificationsResponse,
   type AccountProfile,
   type AddressView,
+  type BuyerNotificationsState,
   type GwAddress,
   type GwProvince,
   type GwWard,
@@ -32,6 +37,8 @@ export interface AccountPageData {
   initialProvinceCode: string;
   catalogProducts: Product[];
   notificationPrefs: GatewayNotificationPreferences | null;
+  notifications: BuyerNotificationsState;
+  notificationsError: string | null;
 }
 
 export async function fetchAccountPageData(
@@ -44,7 +51,7 @@ export async function fetchAccountPageData(
 ): Promise<AccountPageData> {
   const { shopId, siteProducts, siteShop } = opts;
 
-  const [meRes, addrRes, ordersRes, provRes, vouchersRes, prefsRes] = await Promise.all([
+  const [meRes, addrRes, ordersRes, provRes, vouchersRes, prefsRes, notifsRes] = await Promise.all([
     gw<{ user?: FullGatewayUser | null }>("/api/v1/users/me").catch(() => ({ user: null })),
     gw<{ addresses?: GwAddress[] | null }>("/api/v1/users/me/addresses"),
     gw<{ items?: GwOrder[] | null; total?: number }>("/api/v1/orders", {
@@ -65,6 +72,14 @@ export async function fetchAccountPageData(
     gw<{ preferences?: GatewayNotificationPreferences | null }>(
       "/api/v1/notifications/preferences"
     ).catch(() => ({ preferences: null })),
+    gw<GatewayNotificationsResponse>("/api/v1/notifications", {
+      query: { page: 1, page_size: 20 },
+    })
+      .then((data) => ({ data, error: null as string | null }))
+      .catch(() => ({
+        data: null as GatewayNotificationsResponse | null,
+        error: "Không thể tải danh sách thông báo lúc này. Vui lòng thử lại.",
+      })),
   ]);
 
   const u = meRes.user;
@@ -129,5 +144,7 @@ export async function fetchAccountPageData(
     initialProvinceCode: defaultProv.code,
     catalogProducts: siteProducts,
     notificationPrefs: prefsRes.preferences ?? null,
+    notifications: normalizeBuyerNotificationsResponse(notifsRes.data),
+    notificationsError: notifsRes.error,
   };
 }

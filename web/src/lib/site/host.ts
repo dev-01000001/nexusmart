@@ -276,7 +276,7 @@ const SITE_ALLOWED_API_PREFIXES = [
   "/api/chat",
   "/api/checkout",
   "/api/collections",
-  "/api/notifications/preferences",
+  "/api/notifications",
   "/api/orders",
   "/api/payment-methods",
   "/api/payments",
@@ -323,6 +323,7 @@ const BUYER_API_PREFIXES = [
   "/api/chat",
   "/api/checkout",
   "/api/collections",
+  "/api/notifications",
   "/api/orders",
   "/api/payment-methods",
   "/api/payments",
@@ -339,6 +340,9 @@ const BUYER_API_PREFIXES = [
 
 /** Buyer commerce APIs: served only on a PUBLISHED site host, 404 on the root host. */
 export function isBuyerApiPath(pathname: string): boolean {
+  if (matchesPrefix(pathname, "/api/notifications/preferences")) {
+    return false;
+  }
   return BUYER_API_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix));
 }
 

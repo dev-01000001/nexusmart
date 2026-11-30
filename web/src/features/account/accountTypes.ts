@@ -143,3 +143,264 @@ export function toStorefrontProvinceCode(code: string): string {
   }
   return code;
 }
+
+export type BuyerNotificationCategory = "ORDER" | "PROMOTION" | "SYSTEM";
+
+export interface BuyerNotificationItem {
+  id: string;
+  category: BuyerNotificationCategory;
+  title: string;
+  body: string;
+  /** Sanitized relative storefront link, or `null` when missing/external/non-site route. */
+  link: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface BuyerNotificationsState {
+  items: BuyerNotificationItem[];
+  unreadCount: number;
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+const SITE_EXACT_NOTIFICATION_ROUTES = new Set([
+  "/",
+  "/about",
+  "/account",
+  "/cart",
+  "/checkout",
+  "/flash-sale",
+  "/forgot-password",
+  "/login",
+  "/policies",
+  "/register",
+  "/reset-password",
+  "/search",
+  "/track-order",
+  "/vouchers",
+]);
+
+const SITE_OPTIONAL_CHILD_NOTIFICATION_ROUTES = new Set(["/products", "/orders"]);
+const SITE_REQUIRED_CHILD_NOTIFICATION_PREFIXES = [
+  "/collections/",
+  "/pages/",
+  "/checkout/pending/",
+] as const;
+
+function isRealSitePathname(pathname: string): boolean {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (SITE_EXACT_NOTIFICATION_ROUTES.has(normalized)) {
+    return true;
+  }
+  for (const base of SITE_OPTIONAL_CHILD_NOTIFICATION_ROUTES) {
+    if (normalized === base) return true;
+    if (normalized.startsWith(`${base}/`)) {
+      const rest = normalized.slice(base.length + 1);
+      return rest.length > 0 && !rest.includes("/");
+    }
+  }
+  for (const prefix of SITE_REQUIRED_CHILD_NOTIFICATION_PREFIXES) {
+    if (normalized.startsWith(prefix)) {
+      const rest = normalized.slice(prefix.length);
+      return rest.length > 0 && !rest.includes("/");
+    }
+  }
+  return false;
+}
+
+/**
+ * Validates that a notification `link` is a safe relative path targeting a real storefront route
+ * on the current site host. Rejects external URLs, protocol-relative URLs, `/seller/*`, `/admin/*`,
+ * `/s/*`, `/api/*`, and unknown sub-routes (e.g. `/policies/<slug>`).
+ */
+export function sanitizeNotificationSiteLink(raw: string | null | undefined): string | null {
+  const safe = sanitizeNextPath(raw, "");
+  if (!safe) return null;
+  const normalized = normalizeLegacyRelativeUrl(safe, "site");
+  const pathname = normalized.split(/[?#]/)[0] ?? "";
+  if (!isRealSitePathname(pathname)) {
+    return null;
+  }
+  return normalized;
+}
+
+function normalizeNotificationCategory(raw: unknown): BuyerNotificationCategory {
+  const clean = typeof raw === "string" ? raw.trim().toUpperCase() : "";
+  if (clean === "ORDER" || clean === "NOTIFICATION_CATEGORY_ORDER") return "ORDER";
+  if (clean === "PROMOTION" || clean === "NOTIFICATION_CATEGORY_PROMOTION") return "PROMOTION";
+  return "SYSTEM";
+}
+
+export function getNotificationCategoryLabel(category: BuyerNotificationCategory): string {
+  switch (category) {
+    case "ORDER":
+      return "Đơn hàng";
+    case "PROMOTION":
+      return "Khuyến mãi";
+    default:
+      return "Hệ thống";
+  }
+}
+
+function parseTimestampMs(iso: string): number {
+  if (!iso) return Number.NEGATIVE_INFINITY;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY;
+}
+
+function toNonNegativeInt(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return Math.max(0, Math.trunc(raw));
+  }
+  if (typeof raw === "string" && /^\d+$/.test(raw.trim())) {
+    return Math.max(0, Number.parseInt(raw.trim(), 10));
+  }
+  return null;
+}
+
+/**
+ * Normalizes gateway `GET /api/notifications` payloads into newest-first buyer notification items
+ * with safe storefront links and non-negative unread/total counts.
+ */
+export function normalizeBuyerNotificationsResponse(raw: unknown): BuyerNotificationsState {
+  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const rawList = Array.isArray(obj.items)
+    ? obj.items
+    : Array.isArray(obj.notifications)
+      ? obj.notifications
+      : [];
+
+  const parsed: Array<{ item: BuyerNotificationItem; index: number; ts: number }> = [];
+  const seenIds = new Set<string>();
+  for (let i = 0; i < rawList.length; i += 1) {
+    const entry = rawList[i];
+    if (!entry || typeof entry !== "object") continue;
+    const rec = entry as Record<string, unknown>;
+    const id = typeof rec.id === "string" ? rec.id.trim() : "";
+    if (!id || seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const title = typeof rec.title === "string" ? rec.title.trim() : "";
+    const body = typeof rec.body === "string" ? rec.body.trim() : "";
+    const createdAt =
+      typeof rec.created_at === "string"
+        ? rec.created_at.trim()
+        : typeof rec.createdAt === "string"
+          ? rec.createdAt.trim()
+          : "";
+    const isRead = Boolean(rec.is_read ?? rec.isRead);
+    const link = sanitizeNotificationSiteLink(typeof rec.link === "string" ? rec.link : null);
+
+    parsed.push({
+      item: {
+        id,
+        category: normalizeNotificationCategory(rec.category),
+        title: title || "Thông báo mới",
+        body,
+        link,
+        isRead,
+        createdAt,
+      },
+      index: i,
+      ts: parseTimestampMs(createdAt),
+    });
+  }
+
+  parsed.sort((a, b) => {
+    if (b.ts !== a.ts) return b.ts - a.ts;
+    return a.index - b.index;
+  });
+
+  const items = parsed.map((p) => p.item);
+  const unreadFromPayload = toNonNegativeInt(obj.unread_count ?? obj.unreadCount);
+  const totalFromPayload = toNonNegativeInt(obj.total);
+  const pageFromPayload = toNonNegativeInt(obj.page);
+  const pageSizeFromPayload = toNonNegativeInt(obj.page_size ?? obj.pageSize);
+
+  const unreadCount =
+    unreadFromPayload !== null ? unreadFromPayload : items.filter((item) => !item.isRead).length;
+  const total = totalFromPayload !== null ? Math.max(totalFromPayload, items.length) : items.length;
+
+  return {
+    items,
+    unreadCount,
+    total,
+    page: pageFromPayload && pageFromPayload >= 1 ? pageFromPayload : 1,
+    pageSize: pageSizeFromPayload && pageSizeFromPayload >= 1 ? pageSizeFromPayload : 20,
+  };
+}
+
+export function applyMarkReadLocally(
+  state: BuyerNotificationsState,
+  opts: {
+    notificationIds?: readonly string[];
+    markAll?: boolean;
+    serverUnreadCount?: number;
+  }
+): BuyerNotificationsState {
+  const idSet = new Set((opts.notificationIds ?? []).map((id) => id.trim()).filter(Boolean));
+  let newlyRead = 0;
+  const items = state.items.map((item) => {
+    const shouldMark = Boolean(opts.markAll) || idSet.has(item.id);
+    if (!shouldMark || item.isRead) return item;
+    newlyRead += 1;
+    return { ...item, isRead: true };
+  });
+
+  const unreadCount =
+    typeof opts.serverUnreadCount === "number" && Number.isFinite(opts.serverUnreadCount)
+      ? Math.max(0, Math.trunc(opts.serverUnreadCount))
+      : opts.markAll
+        ? 0
+        : Math.max(0, state.unreadCount - newlyRead);
+
+  return {
+    ...state,
+    items,
+    unreadCount,
+  };
+}
+
+export interface ProfileUpdatePatch {
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string;
+  phoneVerified?: boolean;
+}
+
+/**
+ * Merges a `PATCH /api/auth/me` response user into local `AccountProfile` state.
+ * Authoritatively reflects backend `phoneVerified` and defensively clears verification whenever
+ * the normalized phone number changes.
+ */
+export function mergeUpdatedAccountProfile(
+  prev: AccountProfile,
+  updatedUser: ProfileUpdatePatch | null | undefined,
+  submitted?: { fullName?: string; phone?: string }
+): { profile: AccountProfile; phoneChanged: boolean } {
+  const nextFullName = (updatedUser?.fullName ?? submitted?.fullName ?? prev.fullName).trim();
+  const nextPhone = (updatedUser?.phone ?? submitted?.phone ?? prev.phone).trim();
+  const prevNormPhone = prev.phone.replace(/\s+/g, "").trim();
+  const nextNormPhone = nextPhone.replace(/\s+/g, "").trim();
+  const phoneChanged = prevNormPhone !== nextNormPhone;
+
+  const nextPhoneVerified =
+    typeof updatedUser?.phoneVerified === "boolean"
+      ? updatedUser.phoneVerified
+      : phoneChanged
+        ? false
+        : prev.phoneVerified;
+
+  return {
+    profile: {
+      ...prev,
+      fullName: nextFullName,
+      phone: nextPhone,
+      avatarUrl: updatedUser?.avatarUrl ?? prev.avatarUrl,
+      phoneVerified: nextPhoneVerified,
+    },
+    phoneChanged,
+  };
+}

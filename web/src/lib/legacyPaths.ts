@@ -72,10 +72,11 @@ export const ROOT_LEGACY_PATH_RULES: readonly LegacyPathRule[] = [
 /** Local checkout path prefixes allowed by `validateSafePayUrl` (canonical + legacy DB rows). */
 export const ALLOWED_LOCAL_CHECKOUT_PREFIXES = ["/checkout/", "/thanh-toan/"] as const;
 
-export type AccountTabKey = "overview" | "addresses" | "vouchers" | "wishlist";
+export type AccountTabKey = "overview" | "notifications" | "addresses" | "vouchers" | "wishlist";
 
 const CANONICAL_ACCOUNT_TABS = new Set<AccountTabKey>([
   "overview",
+  "notifications",
   "addresses",
   "vouchers",
   "wishlist",
@@ -83,6 +84,7 @@ const CANONICAL_ACCOUNT_TABS = new Set<AccountTabKey>([
 
 export const LEGACY_ACCOUNT_TAB_MAP: Readonly<Record<string, AccountTabKey>> = {
   "tong-quan": "overview",
+  "thong-bao": "notifications",
   "dia-chi": "addresses",
   voucher: "vouchers",
   "yeu-thich": "wishlist",

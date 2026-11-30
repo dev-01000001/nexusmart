@@ -223,7 +223,7 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
   }
 
   if (err.code === "SKU_INACTIVE" || err.code === "SKU_NOT_ACTIVE") {
-    return "Một hoặc nhiều phân loại sản phẩm đã ngừng kinh doanh. Vui lòng kiểm tra lại giỏ hàng.";
+    return "Có sản phẩm trong giỏ hàng vừa ngừng bán. Giỏ hàng đã được cập nhật, vui lòng xóa sản phẩm đó khỏi giỏ trước khi đặt lại.";
   }
 
   if (err.code === "STOCK_VERSION_CONFLICT") {

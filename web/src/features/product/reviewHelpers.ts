@@ -88,3 +88,45 @@ export function isOrderItemReviewed(
 ): boolean {
   return reviews.some((r) => r.order_item_id === orderItemId);
 }
+
+export interface ReviewDraft {
+  rating: number | null;
+  comment: string;
+  imageInput: string;
+  imageUrls: string[];
+}
+
+export function createEmptyReviewDraft(): ReviewDraft {
+  return {
+    rating: null,
+    comment: "",
+    imageInput: "",
+    imageUrls: [],
+  };
+}
+
+export function isReviewRatingSelected(rating: number | null | undefined): rating is number {
+  return typeof rating === "number" && Number.isInteger(rating) && rating >= 1 && rating <= 5;
+}
+
+export function validateReviewDraft(
+  draft: Pick<ReviewDraft, "rating" | "comment" | "imageUrls">
+):
+  | { ok: true; rating: number; comment: string; imageUrls: string[] }
+  | { ok: false; error: string } {
+  if (!isReviewRatingSelected(draft.rating)) {
+    return { ok: false, error: "Vui lòng chọn số sao từ 1 đến 5 trước khi gửi đánh giá." };
+  }
+  const comment = draft.comment.trim();
+  if (comment.length > MAX_REVIEW_COMMENT_LEN) {
+    return {
+      ok: false,
+      error: `Nội dung đánh giá tối đa ${MAX_REVIEW_COMMENT_LEN} ký tự.`,
+    };
+  }
+  const imgCheck = validateReviewImageUrls(draft.imageUrls);
+  if (imgCheck.error) {
+    return { ok: false, error: imgCheck.error };
+  }
+  return { ok: true, rating: draft.rating, comment, imageUrls: imgCheck.urls };
+}

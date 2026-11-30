@@ -3,15 +3,28 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Heart, LogOut, MapPin, Package, Plus, Ticket } from "lucide-react";
+import {
+  Bell,
+  CheckCheck,
+  Heart,
+  LogOut,
+  MapPin,
+  Package,
+  Plus,
+  RefreshCw,
+  Ticket,
+} from "lucide-react";
 import type { Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
 import { MODEL_SHOTS } from "@/data/media";
 import { ApiError, api } from "@/lib/api";
-import type { GatewayNotificationPreferences } from "@/lib/gateway-types";
+import type {
+  GatewayNotificationPreferences,
+  GatewayNotificationsResponse,
+} from "@/lib/gateway-types";
 import { normalizeAccountTab, normalizeLegacyHash, type AccountTabKey } from "@/lib/legacyPaths";
 import { getProvinceByCode } from "@/lib/provinces";
-import { formatDateVi, formatVnd } from "@/lib/format";
+import { formatDateTimeVi, formatDateVi, formatVnd } from "@/lib/format";
 import { useSession, type SessionUser } from "@/components/SessionProvider";
 import { useStore } from "@/context/StoreContext";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -42,9 +55,15 @@ import { cn } from "@/lib/utils";
 import { getOrderStatusInfo, isValidVietnamesePhone, normalizeVietnamesePhone } from "./orderMeta";
 import { AccountAddressForm } from "./AccountAddressForm";
 import {
+  applyMarkReadLocally,
+  getNotificationCategoryLabel,
+  mergeUpdatedAccountProfile,
+  normalizeBuyerNotificationsResponse,
   toStorefrontProvinceCode,
   type AccountProfile,
   type AddressView,
+  type BuyerNotificationCategory,
+  type BuyerNotificationsState,
   type GwProvince,
   type GwWard,
 } from "./accountTypes";
@@ -53,10 +72,24 @@ import { SITE_PAGE_CONTAINER, orderStatusTone } from "./ui/siteStatus";
 
 const ACCOUNT_TABS: Array<{ key: AccountTabKey; label: string }> = [
   { key: "overview", label: "Hồ sơ" },
+  { key: "notifications", label: "Thông báo" },
   { key: "addresses", label: "Sổ địa chỉ" },
   { key: "vouchers", label: "Mã giảm giá" },
   { key: "wishlist", label: "Yêu thích" },
 ];
+
+function notificationCategoryTone(
+  category: BuyerNotificationCategory
+): "info" | "attention" | "neutral" {
+  switch (category) {
+    case "ORDER":
+      return "info";
+    case "PROMOTION":
+      return "attention";
+    default:
+      return "neutral";
+  }
+}
 
 const VALID_TABS = new Set<AccountTabKey>(ACCOUNT_TABS.map((t) => t.key));
 
@@ -79,6 +112,8 @@ export interface AccountClientViewProps {
   initialProvinceCode: string;
   catalogProducts: Product[];
   initialNotificationPrefs?: GatewayNotificationPreferences | null;
+  initialNotifications?: BuyerNotificationsState;
+  initialNotificationsError?: string | null;
   initialError?: string | null;
 }
 
@@ -166,6 +201,8 @@ function AccountClientInner({
   initialProvinceCode,
   catalogProducts,
   initialNotificationPrefs = null,
+  initialNotifications,
+  initialNotificationsError = null,
   initialError = null,
 }: AccountClientViewProps) {
   const router = useRouter();
@@ -251,6 +288,131 @@ function AccountClientInner({
   );
   const [savingNotifPrefs, setSavingNotifPrefs] = useState<boolean>(false);
   const [notifFeedback, setNotifFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+
+  // Buyer notifications center state
+  const [notifState, setNotifState] = useState<BuyerNotificationsState>(
+    () =>
+      initialNotifications ?? {
+        items: [],
+        unreadCount: 0,
+        total: 0,
+        page: 1,
+        pageSize: 20,
+      }
+  );
+  const [notifsLoading, setNotifsLoading] = useState<boolean>(false);
+  const [notifsLoadingMore, setNotifsLoadingMore] = useState<boolean>(false);
+  const [notifsError, setNotifsError] = useState<string | null>(initialNotificationsError);
+  const [notifActionError, setNotifActionError] = useState<string | null>(null);
+  const [markingNotifId, setMarkingNotifId] = useState<string | null>(null);
+  const [markingAllNotifs, setMarkingAllNotifs] = useState<boolean>(false);
+
+  const loadNotifications = useCallback(async (page = 1, append = false) => {
+    setNotifActionError(null);
+    if (append) {
+      setNotifsLoadingMore(true);
+    } else {
+      setNotifsLoading(true);
+      setNotifsError(null);
+    }
+    try {
+      const res = await api<GatewayNotificationsResponse>(
+        `/api/notifications?page=${encodeURIComponent(String(page))}&page_size=20`
+      );
+      const next = normalizeBuyerNotificationsResponse(res);
+      setNotifState((prev) => {
+        if (!append) return next;
+        const existingIds = new Set(prev.items.map((item) => item.id));
+        const mergedItems = [
+          ...prev.items,
+          ...next.items.filter((item) => !existingIds.has(item.id)),
+        ];
+        return {
+          ...next,
+          items: mergedItems,
+          total: Math.max(next.total, mergedItems.length),
+        };
+      });
+    } catch (err) {
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : "Không thể tải danh sách thông báo lúc này. Vui lòng thử lại.";
+      if (append) {
+        setNotifActionError(message);
+      } else {
+        setNotifsError(message);
+      }
+    } finally {
+      if (append) {
+        setNotifsLoadingMore(false);
+      } else {
+        setNotifsLoading(false);
+      }
+    }
+  }, []);
+
+  const handleMarkNotificationRead = useCallback(
+    async (notificationId: string) => {
+      if (!notificationId || markingNotifId || markingAllNotifs) return;
+      setNotifActionError(null);
+      setMarkingNotifId(notificationId);
+      try {
+        const res = await api<{ updated_count?: number; unread_count?: number }>(
+          "/api/notifications/read",
+          {
+            method: "POST",
+            body: { notification_ids: [notificationId], mark_all: false },
+          }
+        );
+        setNotifState((prev) =>
+          applyMarkReadLocally(prev, {
+            notificationIds: [notificationId],
+            serverUnreadCount: typeof res.unread_count === "number" ? res.unread_count : undefined,
+          })
+        );
+      } catch (err) {
+        setNotifActionError(
+          err instanceof ApiError
+            ? err.message
+            : "Không thể đánh dấu đã đọc lúc này. Vui lòng thử lại."
+        );
+      } finally {
+        setMarkingNotifId(null);
+      }
+    },
+    [markingAllNotifs, markingNotifId]
+  );
+
+  const handleMarkAllNotificationsRead = useCallback(async () => {
+    if (markingAllNotifs || notifState.unreadCount === 0) return;
+    setNotifActionError(null);
+    setMarkingAllNotifs(true);
+    try {
+      const res = await api<{ updated_count?: number; unread_count?: number }>(
+        "/api/notifications/read",
+        {
+          method: "POST",
+          body: { notification_ids: [], mark_all: true },
+        }
+      );
+      setNotifState((prev) =>
+        applyMarkReadLocally(prev, {
+          markAll: true,
+          serverUnreadCount: typeof res.unread_count === "number" ? res.unread_count : 0,
+        })
+      );
+      showToast("Đã đánh dấu tất cả thông báo là đã đọc.");
+    } catch (err) {
+      setNotifActionError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể đánh dấu tất cả là đã đọc lúc này. Vui lòng thử lại."
+      );
+    } finally {
+      setMarkingAllNotifs(false);
+    }
+  }, [markingAllNotifs, notifState.unreadCount, showToast]);
 
   const otpTimerActive = otpCooldown > 0 || otpExpiresSec > 0;
   useEffect(() => {
@@ -460,14 +622,26 @@ function AccountClientInner({
         method: "PATCH",
         body: { fullName: cleanName, phone: cleanPhone },
       });
-      setProfile((prev) => ({
-        ...prev,
-        fullName: res.user.fullName || cleanName,
-        phone: res.user.phone || cleanPhone,
-      }));
+      const { profile: nextProfile, phoneChanged } = mergeUpdatedAccountProfile(profile, res.user, {
+        fullName: cleanName,
+        phone: cleanPhone,
+      });
+      setProfile(nextProfile);
       setUser(res.user);
+      if (phoneChanged) {
+        setOtpPhoneInput(nextProfile.phone);
+        setOtpCodeInput("");
+        setOtpSent(false);
+        setOtpCooldown(0);
+        setOtpExpiresSec(0);
+        setOtpFeedback(null);
+      }
       setEditingProfile(false);
-      showToast("Đã cập nhật hồ sơ.");
+      showToast(
+        phoneChanged && !nextProfile.phoneVerified
+          ? "Đã cập nhật số điện thoại. Vui lòng xác minh lại bằng mã OTP."
+          : "Đã cập nhật hồ sơ."
+      );
       router.refresh();
     } catch (err) {
       setProfileError(
@@ -643,13 +817,17 @@ function AccountClientInner({
             >
               {ACCOUNT_TABS.map((tab) => {
                 const count =
-                  tab.key === "addresses"
-                    ? addresses.length
-                    : tab.key === "vouchers"
-                      ? vouchers.length
-                      : tab.key === "wishlist"
-                        ? wishlistedProducts.length
-                        : null;
+                  tab.key === "notifications"
+                    ? notifState.unreadCount > 0
+                      ? notifState.unreadCount
+                      : null
+                    : tab.key === "addresses"
+                      ? addresses.length
+                      : tab.key === "vouchers"
+                        ? vouchers.length
+                        : tab.key === "wishlist"
+                          ? wishlistedProducts.length
+                          : null;
                 return (
                   <TabsTrigger
                     key={tab.key}
@@ -658,7 +836,14 @@ function AccountClientInner({
                   >
                     <span>{tab.label}</span>
                     {count !== null && (
-                      <span className="ml-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground tabular-nums">
+                      <span
+                        className={cn(
+                          "ml-1 rounded-full px-1.5 py-0.5 text-[11px] leading-none tabular-nums",
+                          tab.key === "notifications"
+                            ? "bg-brand font-semibold text-brand-foreground"
+                            : "bg-muted text-muted-foreground"
+                        )}
+                      >
                         {count}
                       </span>
                     )}
@@ -765,8 +950,16 @@ function AccountClientInner({
                       </div>
                       <div>
                         <dt className="text-xs font-medium text-muted-foreground">Số điện thoại</dt>
-                        <dd className="mt-1 text-sm font-medium text-foreground tabular-nums">
-                          {profile.phone || "Chưa cập nhật"}
+                        <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-foreground tabular-nums">
+                          <span>{profile.phone || "Chưa cập nhật"}</span>
+                          {profile.phone && !profile.phoneVerified && (
+                            <a
+                              href="#verify-phone"
+                              className="text-xs font-medium text-brand hover:underline"
+                            >
+                              Chưa xác minh · Xác minh OTP
+                            </a>
+                          )}
                         </dd>
                       </div>
                       <div>
@@ -911,19 +1104,16 @@ function AccountClientInner({
                             title: "Đơn hàng & vận chuyển",
                             inApp: "order_in_app",
                             email: "order_email",
-                            push: "order_push",
                           },
                           {
                             title: "Khuyến mãi & mã giảm giá",
                             inApp: "promotion_in_app",
                             email: "promotion_email",
-                            push: "promotion_push",
                           },
                           {
                             title: "Hệ thống & bảo mật",
                             inApp: "system_in_app",
                             email: "system_email",
-                            push: "system_push",
                           },
                         ] as const
                       ).map((row) => (
@@ -955,19 +1145,6 @@ function AccountClientInner({
                                 }
                               />
                               <span>Email</span>
-                            </label>
-                            <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-foreground">
-                              <Checkbox
-                                checked={notifPrefs[row.push]}
-                                disabled={savingNotifPrefs}
-                                onCheckedChange={(checked) =>
-                                  setNotifPrefs((prev) => ({
-                                    ...prev,
-                                    [row.push]: checked === true,
-                                  }))
-                                }
-                              />
-                              <span>Thông báo đẩy</span>
                             </label>
                           </div>
                         </div>
@@ -1068,7 +1245,183 @@ function AccountClientInner({
             </AccountSettingsRow>
           </TabsContent>
 
-          {/* Tab 2: Sổ địa chỉ (A5 + Sheet) */}
+          {/* Tab 2: Thông báo */}
+          <TabsContent value="notifications" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Thông báo</h2>
+                <p className="text-[13px] text-muted-foreground tabular-nums">
+                  {notifState.unreadCount > 0
+                    ? `Bạn có ${notifState.unreadCount} thông báo chưa đọc.`
+                    : "Tất cả thông báo đã được đọc."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-10 shadow-none sm:min-h-9"
+                  disabled={notifsLoading || markingAllNotifs}
+                  onClick={() => void loadNotifications(1, false)}
+                >
+                  <RefreshCw
+                    className={cn("size-4", notifsLoading && "animate-spin")}
+                    aria-hidden="true"
+                  />
+                  <span>Làm mới</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="min-h-10 sm:min-h-9"
+                  disabled={notifState.unreadCount === 0 || markingAllNotifs || notifsLoading}
+                  onClick={() => void handleMarkAllNotificationsRead()}
+                >
+                  <CheckCheck className="size-4" aria-hidden="true" />
+                  <span>{markingAllNotifs ? "Đang cập nhật..." : "Đánh dấu tất cả đã đọc"}</span>
+                </Button>
+              </div>
+            </div>
+
+            {notifActionError && (
+              <Alert variant="destructive" className="shadow-none" role="alert">
+                <AlertDescription>{notifActionError}</AlertDescription>
+              </Alert>
+            )}
+
+            {notifsLoading && notifState.items.length === 0 ? (
+              <div className="space-y-3" aria-busy="true" aria-label="Đang tải thông báo">
+                <Skeleton className="h-24 w-full rounded-xl" />
+                <Skeleton className="h-24 w-full rounded-xl" />
+                <Skeleton className="h-24 w-full rounded-xl" />
+              </div>
+            ) : notifsError && notifState.items.length === 0 ? (
+              <ErrorState
+                title="Không thể tải thông báo"
+                description={notifsError}
+                onRetry={() => void loadNotifications(1, false)}
+                className="border border-border shadow-none"
+              />
+            ) : notifState.items.length === 0 ? (
+              <EmptyState
+                icon={Bell}
+                title="Chưa có thông báo nào"
+                description="Các cập nhật về đơn hàng, khuyến mãi và tài khoản sẽ hiển thị tại đây."
+                className="border border-border shadow-none"
+              />
+            ) : (
+              <div className="space-y-3">
+                <Card className="overflow-hidden border border-border py-0 shadow-none">
+                  <ul className="divide-y divide-border" aria-label="Danh sách thông báo">
+                    {notifState.items.map((item) => {
+                      const isBusy = markingNotifId === item.id || markingAllNotifs;
+                      return (
+                        <li
+                          key={item.id}
+                          className={cn(
+                            "flex flex-col gap-3 px-4 py-4 transition-colors sm:flex-row sm:items-start sm:justify-between md:px-5",
+                            item.isRead ? "bg-card" : "bg-accent/45"
+                          )}
+                        >
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {!item.isRead && (
+                                <span
+                                  className="size-2 shrink-0 rounded-full bg-brand"
+                                  aria-label="Chưa đọc"
+                                />
+                              )}
+                              <StatusBadge tone={notificationCategoryTone(item.category)}>
+                                {getNotificationCategoryLabel(item.category)}
+                              </StatusBadge>
+                              {!item.isRead ? (
+                                <span className="text-xs font-medium text-brand">Chưa đọc</span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">Đã đọc</span>
+                              )}
+                              {item.createdAt && (
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                  · {formatDateTimeVi(item.createdAt)}
+                                </span>
+                              )}
+                            </div>
+                            <p
+                              className={cn(
+                                "text-sm leading-5 text-foreground",
+                                item.isRead ? "font-medium" : "font-semibold"
+                              )}
+                            >
+                              {item.title}
+                            </p>
+                            {item.body && (
+                              <p className="text-[13px] leading-5 text-muted-foreground">
+                                {item.body}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
+                            {item.link && (
+                              <Button
+                                asChild
+                                variant="outline"
+                                size="sm"
+                                className="min-h-10 shadow-none sm:min-h-8"
+                              >
+                                <Link
+                                  href={item.link}
+                                  onClick={() => {
+                                    if (!item.isRead) {
+                                      void handleMarkNotificationRead(item.id);
+                                    }
+                                  }}
+                                >
+                                  Xem chi tiết
+                                </Link>
+                              </Button>
+                            )}
+                            {!item.isRead && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="min-h-10 text-brand hover:text-brand sm:min-h-8"
+                                disabled={isBusy}
+                                onClick={() => void handleMarkNotificationRead(item.id)}
+                              >
+                                {markingNotifId === item.id
+                                  ? "Đang cập nhật..."
+                                  : "Đánh dấu đã đọc"}
+                              </Button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Card>
+
+                {notifState.items.length < notifState.total && (
+                  <div className="flex justify-center pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-10 shadow-none sm:min-h-9"
+                      disabled={notifsLoadingMore || notifsLoading}
+                      onClick={() => void loadNotifications(notifState.page + 1, true)}
+                    >
+                      {notifsLoadingMore ? "Đang tải thêm..." : "Xem thêm thông báo"}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Tab 3: Sổ địa chỉ (A5 + Sheet) */}
           <TabsContent value="addresses" className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>

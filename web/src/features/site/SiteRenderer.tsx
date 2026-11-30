@@ -48,6 +48,7 @@ import {
   createDefaultLayoutConfig,
   createDefaultPagesConfig,
   normalizeSiteTemplateConfig,
+  resolveCollectionSectionHref,
   sanitizeSafeImageUrl,
 } from "./templateValidator";
 
@@ -313,12 +314,11 @@ function renderCollectionSection(
     sanitizeSafeImageUrl(tpl.theme.banner_url) ||
     sanitizeSafeImageUrl(items[0]?.onModelImage) ||
     "/banners/fabric-closeup.jpg";
-  const cleanCollectionSlug = (props.collection_slug ?? "").trim();
-  const viewHref = cleanCollectionSlug
-    ? `/collections/${encodeURIComponent(cleanCollectionSlug)}`
-    : props.category_slug
-      ? `/products?cat=${encodeURIComponent(props.category_slug)}`
-      : "/products";
+  const viewHref = resolveCollectionSectionHref(
+    props.collection_slug,
+    props.category_slug,
+    collectionProductsBySlug
+  );
   const gridClass = resolveProductGridClass(archetype, undefined, settings?.columns, items.length);
   const surf = sectionSurfaceAttr(section, "surface");
   const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));

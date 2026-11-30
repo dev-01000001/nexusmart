@@ -1,5 +1,6 @@
 // Safe, zero-dependency markdown renderer for buyer & seller AI text (no dangerouslySetInnerHTML).
 import { createElement as h, Fragment, type ComponentType, type ReactNode } from "react";
+import { normalizeLegacyRelativeUrl } from "../../lib/legacyPaths.ts";
 import { sanitizeSafeUrl } from "../../lib/site/theme.ts";
 
 export type AssistantLinkComponent = ComponentType<{
@@ -33,10 +34,62 @@ const UUID_RE = new RegExp(
 );
 const STREAM_ID_RE = new RegExp(`\\(${SP}${ID_LBL}${SP}[:：]${SP}\`?[0-9a-f-]{0,36}\`?$`, "i");
 
-/** Allows ONLY safe internal paths starting with a single `/` (validated by sanitizeSafeUrl). */
+const ALLOWED_SITE_EXACT_ROUTES = new Set([
+  "/",
+  "/about",
+  "/account",
+  "/cart",
+  "/checkout",
+  "/flash-sale",
+  "/forgot-password",
+  "/login",
+  "/policies",
+  "/register",
+  "/reset-password",
+  "/search",
+  "/track-order",
+  "/vouchers",
+]);
+
+const ALLOWED_SITE_OPTIONAL_CHILD_ROUTES = new Set(["/products", "/orders"]);
+const ALLOWED_SITE_REQUIRED_CHILD_PREFIXES = [
+  "/collections/",
+  "/pages/",
+  "/checkout/pending/",
+] as const;
+
+function isRealSiteMarkdownPath(pathname: string): boolean {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (ALLOWED_SITE_EXACT_ROUTES.has(normalized)) {
+    return true;
+  }
+  for (const base of ALLOWED_SITE_OPTIONAL_CHILD_ROUTES) {
+    if (normalized === base) return true;
+    if (normalized.startsWith(`${base}/`)) {
+      const rest = normalized.slice(base.length + 1);
+      return rest.length > 0 && !rest.includes("/");
+    }
+  }
+  for (const prefix of ALLOWED_SITE_REQUIRED_CHILD_PREFIXES) {
+    if (normalized.startsWith(prefix)) {
+      const rest = normalized.slice(prefix.length);
+      return rest.length > 0 && !rest.includes("/");
+    }
+  }
+  return false;
+}
+
+/**
+ * Allows ONLY safe internal paths targeting real storefront routes on `(site)/s/[host]`.
+ * Non-existent internal paths (including `/policies/<slug>#<anchor>` from policy RAG),
+ * external URLs, and unsafe schemes return `""` so markdown renders them as plain text.
+ */
 export function sanitizeAssistantLinkUrl(raw: string): string {
   const safe = sanitizeSafeUrl(raw);
-  return safe.startsWith("/") ? safe : "";
+  if (!safe.startsWith("/")) return "";
+  const canonical = normalizeLegacyRelativeUrl(safe, "site");
+  const pathname = canonical.split(/[?#]/)[0] ?? "";
+  return isRealSiteMarkdownPath(pathname) ? canonical : "";
 }
 
 function stripUuidsFromLine(line: string, isTail: boolean): string {

@@ -88,12 +88,16 @@ export interface AssistantMessage {
   content: string;
   streaming?: boolean;
   toolStatus?: string | null;
+  serverMessageId?: string;
+  conversationId?: string;
   products?: AssistantProductCard[];
   pendingCartActions?: AssistantPendingCartAction[];
   orders?: AssistantOrderCard[];
   citations?: AssistantCitation[];
   requiresAuthPrompt?: boolean;
   feedback?: "helpful" | "unhelpful" | null;
+  feedbackStatus?: "idle" | "sending" | "sent" | "error";
+  feedbackError?: string | null;
   error?: string | null;
 }
 
@@ -972,41 +976,157 @@ export function normalizeSuggestReply(raw: unknown): SuggestReplyResult {
 
 export const MAX_CHAT_MESSAGES = 30;
 export const MAX_CHAT_MESSAGE_LENGTH = 2000;
+/** Matches backend `maxAssistantMsgRunes` in services/assistant/internal/service/chat.go. */
+export const MAX_ASSISTANT_MESSAGE_LENGTH = 2000;
+
+/**
+ * Truncate an assistant history message to at most `maxLength` UTF-16 code units
+ * (which also guarantees Unicode rune count <= maxLength) without splitting surrogate pairs.
+ */
+export function truncateAssistantHistoryMessage(
+  content: string,
+  maxLength = MAX_ASSISTANT_MESSAGE_LENGTH
+): string {
+  const trimmed = content.trim();
+  if (trimmed.length <= maxLength) return trimmed;
+  let cut = maxLength;
+  const lastCode = trimmed.charCodeAt(cut - 1);
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    cut -= 1;
+  }
+  return trimmed.slice(0, cut).trimEnd();
+}
 
 export function validateAssistantMessages(
   raw: unknown
-): { ok: true; messages: AssistantChatInputMessage[] } | { ok: false; reason: string } {
+):
+  | { ok: true; messages: AssistantChatInputMessage[] }
+  | { ok: false; code: "INVALID_MESSAGES"; reason: string } {
   if (!Array.isArray(raw) || raw.length === 0) {
-    return { ok: false, reason: "Vui lòng nhập nội dung câu hỏi." };
+    return { ok: false, code: "INVALID_MESSAGES", reason: "Vui lòng nhập nội dung câu hỏi." };
   }
   if (raw.length > MAX_CHAT_MESSAGES) {
-    return { ok: false, reason: `Hội thoại tối đa ${MAX_CHAT_MESSAGES} lượt tin nhắn.` };
+    return {
+      ok: false,
+      code: "INVALID_MESSAGES",
+      reason: `Hội thoại tối đa ${MAX_CHAT_MESSAGES} lượt tin nhắn.`,
+    };
   }
   const messages: AssistantChatInputMessage[] = [];
   for (const item of raw) {
     if (!isRecord(item)) {
-      return { ok: false, reason: "Định dạng tin nhắn không hợp lệ." };
+      return { ok: false, code: "INVALID_MESSAGES", reason: "Định dạng tin nhắn không hợp lệ." };
     }
     const role = item.role;
     if (role !== "user" && role !== "assistant") {
-      return { ok: false, reason: "Vai trò tin nhắn không hợp lệ." };
+      return { ok: false, code: "INVALID_MESSAGES", reason: "Vai trò tin nhắn không hợp lệ." };
     }
     if (typeof item.content !== "string") {
-      return { ok: false, reason: "Nội dung tin nhắn không hợp lệ." };
+      return { ok: false, code: "INVALID_MESSAGES", reason: "Nội dung tin nhắn không hợp lệ." };
     }
     const content = item.content.trim();
     if (!content) {
-      return { ok: false, reason: "Nội dung tin nhắn không được để trống." };
+      return {
+        ok: false,
+        code: "INVALID_MESSAGES",
+        reason: "Nội dung tin nhắn không được để trống.",
+      };
+    }
+    if (role === "assistant") {
+      messages.push({
+        role,
+        content: truncateAssistantHistoryMessage(content, MAX_ASSISTANT_MESSAGE_LENGTH),
+      });
+      continue;
     }
     if (content.length > MAX_CHAT_MESSAGE_LENGTH) {
       return {
         ok: false,
-        reason: `Mỗi tin nhắn tối đa ${MAX_CHAT_MESSAGE_LENGTH} ký tự.`,
+        code: "INVALID_MESSAGES",
+        reason: `Câu hỏi tối đa ${MAX_CHAT_MESSAGE_LENGTH} ký tự.`,
       };
     }
     messages.push({ role, content });
   }
   return { ok: true, messages };
+}
+
+export const MAX_FEEDBACK_COMMENT_LENGTH = 1000;
+const MAX_FEEDBACK_ID_LENGTH = 128;
+
+export interface ValidatedAssistantFeedbackInput {
+  conversation_id: string;
+  message_id: string;
+  helpful: boolean;
+  comment: string;
+}
+
+export function validateAssistantFeedbackInput(
+  raw: unknown
+):
+  | { ok: true; data: ValidatedAssistantFeedbackInput }
+  | { ok: false; code: "INVALID_FEEDBACK"; reason: string } {
+  if (!isRecord(raw)) {
+    return {
+      ok: false,
+      code: "INVALID_FEEDBACK",
+      reason: "Dữ liệu phản hồi không hợp lệ.",
+    };
+  }
+  if (typeof raw.conversation_id !== "string" || typeof raw.message_id !== "string") {
+    return {
+      ok: false,
+      code: "INVALID_FEEDBACK",
+      reason: "Thiếu mã cuộc trò chuyện hoặc mã tin nhắn.",
+    };
+  }
+  const conversationId = raw.conversation_id.trim();
+  const messageId = raw.message_id.trim();
+  if (!conversationId || conversationId.length > MAX_FEEDBACK_ID_LENGTH) {
+    return {
+      ok: false,
+      code: "INVALID_FEEDBACK",
+      reason: "Mã cuộc trò chuyện không hợp lệ.",
+    };
+  }
+  if (!messageId || messageId.length > MAX_FEEDBACK_ID_LENGTH) {
+    return {
+      ok: false,
+      code: "INVALID_FEEDBACK",
+      reason: "Mã tin nhắn không hợp lệ.",
+    };
+  }
+  if (typeof raw.helpful !== "boolean") {
+    return {
+      ok: false,
+      code: "INVALID_FEEDBACK",
+      reason: "Vui lòng chọn đánh giá Hữu ích hoặc Chưa đúng.",
+    };
+  }
+  if (raw.comment !== undefined && raw.comment !== null && typeof raw.comment !== "string") {
+    return {
+      ok: false,
+      code: "INVALID_FEEDBACK",
+      reason: "Nội dung góp ý không hợp lệ.",
+    };
+  }
+  const comment = typeof raw.comment === "string" ? raw.comment.trim() : "";
+  if (comment.length > MAX_FEEDBACK_COMMENT_LENGTH) {
+    return {
+      ok: false,
+      code: "INVALID_FEEDBACK",
+      reason: `Nội dung góp ý tối đa ${MAX_FEEDBACK_COMMENT_LENGTH} ký tự.`,
+    };
+  }
+  return {
+    ok: true,
+    data: {
+      conversation_id: conversationId,
+      message_id: messageId,
+      helpful: raw.helpful,
+      comment,
+    },
+  };
 }
 
 export interface ValidatedDescribeProductInput {

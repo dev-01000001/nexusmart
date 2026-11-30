@@ -61,6 +61,8 @@ export default async function SiteAccountPage({ params }: PageProps) {
         initialProvinceCode={data.initialProvinceCode}
         catalogProducts={data.catalogProducts}
         initialNotificationPrefs={data.notificationPrefs}
+        initialNotifications={data.notifications}
+        initialNotificationsError={data.notificationsError}
       />
     );
   } catch (err) {

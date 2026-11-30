@@ -244,3 +244,87 @@ export function formatServiceLabel(serviceCode?: string, serviceName?: string): 
   }
   return stripped || "Giao tiêu chuẩn";
 }
+
+export interface CheckoutUnavailableItemSummary {
+  skuId: string;
+  productName: string;
+  variantLabel: string;
+  reasonLabel: string;
+}
+
+export interface CheckoutUnavailableState {
+  unavailableItems: CheckoutUnavailableItemSummary[];
+  unavailableSkuIds: string[];
+  hasUnavailableItems: boolean;
+  placeOrderBlocked: boolean;
+}
+
+/** Map raw cart `unavailable_reason` (e.g. `SKU_INACTIVE`, `SKU_NOT_FOUND`) to buyer-safe Vietnamese. */
+export function formatUnavailableReason(rawReason?: string): string {
+  const raw = (rawReason ?? "").trim();
+  const upper = raw.toUpperCase();
+  if (!raw || upper === "SKU_INACTIVE" || upper === "SKU_NOT_ACTIVE") {
+    return "Đã ngừng bán";
+  }
+  if (upper === "SKU_NOT_FOUND") {
+    return "Không còn tồn tại";
+  }
+  if (/^[A-Z0-9_:\s-]+$/.test(raw)) {
+    return "Không khả dụng";
+  }
+  return raw;
+}
+
+/**
+ * Extract unavailable cart items that would cause backend checkout (`from_cart: true`) to reject
+ * the order with 409 `SKU_INACTIVE`, and determine whether Place Order must stay locked.
+ */
+export function summarizeCheckoutUnavailableItems(
+  allItems: readonly EnrichedCartItem[]
+): CheckoutUnavailableState {
+  const unavailableItems: CheckoutUnavailableItemSummary[] = [];
+  const unavailableSkuIds: string[] = [];
+  const seen = new Set<string>();
+  for (const item of allItems) {
+    if (!item.isUnavailable) continue;
+    const skuId = (item.raw.sku_id ?? "").trim();
+    if (!skuId || seen.has(skuId)) continue;
+    seen.add(skuId);
+    unavailableSkuIds.push(skuId);
+    unavailableItems.push({
+      skuId,
+      productName: item.productName || "Sản phẩm không khả dụng",
+      variantLabel: item.variantLabel && item.variantLabel !== "Mặc định" ? item.variantLabel : "",
+      reasonLabel: formatUnavailableReason(item.unavailableReason),
+    });
+  }
+  const hasUnavailableItems = unavailableItems.length > 0;
+  return {
+    unavailableItems,
+    unavailableSkuIds,
+    hasUnavailableItems,
+    placeOrderBlocked: hasUnavailableItems,
+  };
+}
+
+export interface CanSubmitCheckoutOrderInput {
+  isSubmitting: boolean;
+  isCalculating: boolean;
+  hasStockIssue: boolean;
+  hasUnavailableItems: boolean;
+  availableItemCount: number;
+  hasSelectedAddress: boolean;
+  paymentAllowed: boolean;
+}
+
+export function canSubmitCheckoutOrder(input: CanSubmitCheckoutOrderInput): boolean {
+  return (
+    !input.isSubmitting &&
+    !input.isCalculating &&
+    !input.hasStockIssue &&
+    !input.hasUnavailableItems &&
+    input.availableItemCount > 0 &&
+    input.hasSelectedAddress &&
+    input.paymentAllowed
+  );
+}

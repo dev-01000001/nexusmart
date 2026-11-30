@@ -660,6 +660,40 @@ export function sanitizeSafeImageUrl(raw: string | undefined | null): string {
   return validateImageUrlStrict(trimmed, false) === null ? trimmed : "";
 }
 
+/**
+ * Resolves the CTA href for a storefront `collection` section:
+ * links to `/collections/<slug>` only when the server confirmed the collection exists and is
+ * publicly visible (present as an array in `collectionProductsBySlug`); otherwise falls back to
+ * `category_slug` (`/products?cat=...`) or `/products`.
+ */
+export function resolveCollectionSectionHref(
+  collectionSlug: string | undefined,
+  categorySlug: string | undefined,
+  collectionProductsBySlug?: Record<string, readonly unknown[]>
+): string {
+  const cleanCol = (collectionSlug ?? "").trim();
+  if (cleanCol && collectionProductsBySlug) {
+    const cleanColLower = cleanCol.toLowerCase();
+    if (
+      Object.prototype.hasOwnProperty.call(collectionProductsBySlug, cleanCol) &&
+      Array.isArray(collectionProductsBySlug[cleanCol])
+    ) {
+      return `/collections/${encodeURIComponent(cleanCol)}`;
+    }
+    if (
+      Object.prototype.hasOwnProperty.call(collectionProductsBySlug, cleanColLower) &&
+      Array.isArray(collectionProductsBySlug[cleanColLower])
+    ) {
+      return `/collections/${encodeURIComponent(cleanColLower)}`;
+    }
+  }
+  const cleanCat = (categorySlug ?? "").trim();
+  if (cleanCat) {
+    return `/products?cat=${encodeURIComponent(cleanCat)}`;
+  }
+  return "/products";
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }

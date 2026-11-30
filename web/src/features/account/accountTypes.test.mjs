@@ -2,9 +2,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyMarkReadLocally,
   mapGatewayAddress,
+  mergeUpdatedAccountProfile,
+  normalizeBuyerNotificationsResponse,
   safeInternalPath,
   safeNextPath,
+  sanitizeNotificationSiteLink,
   toStorefrontProvinceCode,
 } from "./accountTypes.ts";
 
@@ -79,4 +83,153 @@ test("toStorefrontProvinceCode maps numeric backend province codes", () => {
   assert.equal(toStorefrontProvinceCode("01"), "HN");
   assert.equal(toStorefrontProvinceCode("48"), "DN");
   assert.equal(toStorefrontProvinceCode("HCM"), "HCM");
+});
+
+test("F-07: sanitizeNotificationSiteLink allows only real relative site routes and blocks seller/admin/external links", () => {
+  assert.equal(sanitizeNotificationSiteLink("/orders/ord-123"), "/orders/ord-123");
+  assert.equal(sanitizeNotificationSiteLink("/don-hang/ord-123"), "/orders/ord-123");
+  assert.equal(sanitizeNotificationSiteLink("/account?tab=vouchers"), "/account?tab=vouchers");
+  assert.equal(sanitizeNotificationSiteLink("/products/ao-thun"), "/products/ao-thun");
+  assert.equal(sanitizeNotificationSiteLink("/collections/bst-he"), "/collections/bst-he");
+  assert.equal(sanitizeNotificationSiteLink("/policies"), "/policies");
+
+  assert.equal(sanitizeNotificationSiteLink("/policies/doi-tra"), null);
+  assert.equal(sanitizeNotificationSiteLink("/seller/orders/ord-123"), null);
+  assert.equal(sanitizeNotificationSiteLink("/admin/disputes"), null);
+  assert.equal(sanitizeNotificationSiteLink("/s/bach-dang/orders"), null);
+  assert.equal(sanitizeNotificationSiteLink("/api/orders"), null);
+  assert.equal(sanitizeNotificationSiteLink("https://evil.example/orders"), null);
+  assert.equal(sanitizeNotificationSiteLink("//evil.example/orders"), null);
+  assert.equal(sanitizeNotificationSiteLink("javascript:alert(1)"), null);
+  assert.equal(sanitizeNotificationSiteLink(""), null);
+});
+
+test("F-07: normalizeBuyerNotificationsResponse sorts newest-first, computes unread count, and applyMarkReadLocally updates state", () => {
+  const state = normalizeBuyerNotificationsResponse({
+    items: [
+      {
+        id: "n-old",
+        user_id: "u-1",
+        category: "SYSTEM",
+        title: "Cập nhật hệ thống",
+        body: "Tài khoản đã được kích hoạt.",
+        link: "/seller/orders/1",
+        is_read: true,
+        created_at: "2026-11-28T08:00:00Z",
+      },
+      {
+        id: "n-new",
+        user_id: "u-1",
+        category: "ORDER",
+        title: "Đơn hàng đã xác nhận",
+        body: "Cửa hàng đang chuẩn bị đơn hàng của bạn.",
+        link: "/orders/ord-99",
+        is_read: false,
+        created_at: "2026-11-30T10:00:00Z",
+      },
+      {
+        id: "n-mid",
+        user_id: "u-1",
+        category: "PROMOTION",
+        title: "Mã giảm giá mới",
+        body: "Giảm 20.000₫ cho đơn từ 200.000₫.",
+        link: "/account?tab=vouchers",
+        is_read: false,
+        created_at: "2026-11-29T12:00:00Z",
+      },
+    ],
+    unread_count: 2,
+    total: 3,
+    page: 1,
+    page_size: 20,
+  });
+
+  assert.equal(state.unreadCount, 2);
+  assert.equal(state.total, 3);
+  assert.deepEqual(
+    state.items.map((i) => i.id),
+    ["n-new", "n-mid", "n-old"]
+  );
+  assert.equal(state.items[0].link, "/orders/ord-99");
+  assert.equal(state.items[1].link, "/account?tab=vouchers");
+  assert.equal(state.items[2].link, null);
+
+  const afterSingle = applyMarkReadLocally(state, {
+    notificationIds: ["n-new"],
+    serverUnreadCount: 1,
+  });
+  assert.equal(afterSingle.unreadCount, 1);
+  assert.equal(afterSingle.items[0].isRead, true);
+  assert.equal(afterSingle.items[1].isRead, false);
+
+  const afterAll = applyMarkReadLocally(afterSingle, { markAll: true });
+  assert.equal(afterAll.unreadCount, 0);
+  assert.equal(
+    afterAll.items.every((i) => i.isRead),
+    true
+  );
+
+  // Fallback unread count when gateway omits unread_count
+  const inferred = normalizeBuyerNotificationsResponse({
+    items: [
+      { id: "a", category: "ORDER", title: "A", body: "B", is_read: false },
+      { id: "b", category: "ORDER", title: "C", body: "D", is_read: true },
+    ],
+  });
+  assert.equal(inferred.unreadCount, 1);
+  assert.equal(inferred.total, 2);
+});
+
+test("F-06: mergeUpdatedAccountProfile immediately clears phoneVerified when phone changes and preserves it when unchanged", () => {
+  const verifiedProfile = {
+    id: "u-1",
+    fullName: "Nguyễn Minh Quân",
+    email: "quan@example.com",
+    phone: "0912345678",
+    role: "buyer",
+    shopId: "",
+    avatarUrl: "",
+    phoneVerified: true,
+    memberSince: "2026-10-01T00:00:00Z",
+    coins: 0,
+  };
+
+  // Changing phone -> backend returns phoneVerified: false -> state immediately reflects unverified
+  const afterPhoneChange = mergeUpdatedAccountProfile(
+    verifiedProfile,
+    { fullName: "Nguyễn Minh Quân", phone: "0987654321", phoneVerified: false },
+    { fullName: "Nguyễn Minh Quân", phone: "0987654321" }
+  );
+  assert.equal(afterPhoneChange.phoneChanged, true);
+  assert.equal(afterPhoneChange.profile.phone, "0987654321");
+  assert.equal(afterPhoneChange.profile.phoneVerified, false);
+
+  // Even if API omitted phoneVerified, changing phone defensively clears verification
+  const afterPhoneChangeNoFlag = mergeUpdatedAccountProfile(
+    verifiedProfile,
+    { fullName: "Nguyễn Minh Quân", phone: "0987654321" },
+    { fullName: "Nguyễn Minh Quân", phone: "0987654321" }
+  );
+  assert.equal(afterPhoneChangeNoFlag.phoneChanged, true);
+  assert.equal(afterPhoneChangeNoFlag.profile.phoneVerified, false);
+
+  // Changing only fullName with same phone -> stays verified
+  const afterNameOnly = mergeUpdatedAccountProfile(
+    verifiedProfile,
+    { fullName: "Nguyễn Minh Quân Mới", phone: "0912345678", phoneVerified: true },
+    { fullName: "Nguyễn Minh Quân Mới", phone: "0912345678" }
+  );
+  assert.equal(afterNameOnly.phoneChanged, false);
+  assert.equal(afterNameOnly.profile.fullName, "Nguyễn Minh Quân Mới");
+  assert.equal(afterNameOnly.profile.phoneVerified, true);
+
+  // Clearing phone to empty string -> unverified
+  const afterClearPhone = mergeUpdatedAccountProfile(
+    verifiedProfile,
+    { fullName: "Nguyễn Minh Quân", phone: "", phoneVerified: false },
+    { fullName: "Nguyễn Minh Quân", phone: "" }
+  );
+  assert.equal(afterClearPhone.phoneChanged, true);
+  assert.equal(afterClearPhone.profile.phone, "");
+  assert.equal(afterClearPhone.profile.phoneVerified, false);
 });

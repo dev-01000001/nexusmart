@@ -50,7 +50,14 @@ test("SITE_LEGACY_PATH_RULES maps every legacy storefront path cleanly without r
   }
 
   // Unchanged / root-only routes on site return null
-  for (const untouched of ["/", "/flash-sale", "/vouchers", "/ve-nexusmart", "/cua-hang", "/api/cart"]) {
+  for (const untouched of [
+    "/",
+    "/flash-sale",
+    "/vouchers",
+    "/ve-nexusmart",
+    "/cua-hang",
+    "/api/cart",
+  ]) {
     assert.equal(resolveLegacyPathname(untouched, "site"), null, `site untouched: ${untouched}`);
   }
 });
@@ -104,7 +111,11 @@ test("ROOT_LEGACY_PATH_RULES maps every legacy root, seller, and admin path with
     "/admin/audit-log",
     "/gio-hang",
   ]) {
-    assert.equal(resolveLegacyPathname(dynamicLegacy, "root"), null, `root preserved: ${dynamicLegacy}`);
+    assert.equal(
+      resolveLegacyPathname(dynamicLegacy, "root"),
+      null,
+      `root preserved: ${dynamicLegacy}`
+    );
   }
 
   assert.deepEqual(ROOT_DYNAMIC_LEGACY_PREFIXES, ["/gian-hang", "/san-pham"]);
@@ -165,6 +176,8 @@ test("normalizeAccountTab, normalizeLegacyHash, and normalizeLegacyRelativeUrl m
   assert.equal(normalizeAccountTab("voucher"), "vouchers");
   assert.equal(normalizeAccountTab("yeu-thich"), "wishlist");
   assert.equal(normalizeAccountTab("overview"), "overview");
+  assert.equal(normalizeAccountTab("notifications"), "notifications");
+  assert.equal(normalizeAccountTab("thong-bao"), "notifications");
   assert.equal(normalizeAccountTab("vouchers"), "vouchers");
   assert.equal(normalizeAccountTab("unknown"), null);
 
@@ -187,14 +200,8 @@ test("normalizeAccountTab, normalizeLegacyHash, and normalizeLegacyRelativeUrl m
     normalizeLegacyRelativeUrl("/tai-khoan#xac-minh-sdt", "site"),
     "/account#verify-phone"
   );
-  assert.equal(
-    normalizeLegacyRelativeUrl("/chinh-sach#doi-tra", "site"),
-    "/policies#returns"
-  );
-  assert.equal(
-    normalizeLegacyRelativeUrl("/cua-hang?trang=2", "root"),
-    "/shops?page=2"
-  );
+  assert.equal(normalizeLegacyRelativeUrl("/chinh-sach#doi-tra", "site"), "/policies#returns");
+  assert.equal(normalizeLegacyRelativeUrl("/cua-hang?trang=2", "root"), "/shops?page=2");
   assert.equal(
     normalizeLegacyRelativeUrl("/?trang=3#danh-ba-gian-hang", "root"),
     "/?page=3#shop-directory"
@@ -203,10 +210,7 @@ test("normalizeAccountTab, normalizeLegacyHash, and normalizeLegacyRelativeUrl m
     normalizeLegacyRelativeUrl("/dang-ky?role=seller&ten=X%C6%B0%E1%BB%9Fng", "root"),
     "/register?role=seller&name=X%C6%B0%E1%BB%9Fng"
   );
-  assert.equal(
-    normalizeLegacyRelativeUrl("/seller/san-pham/moi", "root"),
-    "/seller/products/new"
-  );
+  assert.equal(normalizeLegacyRelativeUrl("/seller/san-pham/moi", "root"), "/seller/products/new");
   assert.equal(
     normalizeLegacyRelativeUrl("/admin/doi-soat?tab=refunds", "root"),
     "/admin/reconciliation?tab=refunds"
@@ -227,15 +231,33 @@ test("safeNextPath, post-login resolvers, notification hrefs, and validateSafePa
   assert.equal(safeNextPath("/dat-lai-mat-khau?token=abc"), "/account");
   assert.equal(safeNextPath("/tai-khoan/../dang-nhap"), "/account");
 
-  assert.equal(resolvePostLoginPath("site", "buyer", "/tai-khoan?tab=voucher"), "/account?tab=vouchers");
-  assert.equal(resolvePostLoginPath("site", "buyer", "/tai-khoan#xac-minh-sdt"), "/account#verify-phone");
+  assert.equal(
+    resolvePostLoginPath("site", "buyer", "/tai-khoan?tab=voucher"),
+    "/account?tab=vouchers"
+  );
+  assert.equal(
+    resolvePostLoginPath("site", "buyer", "/tai-khoan#xac-minh-sdt"),
+    "/account#verify-phone"
+  );
   assert.equal(resolvePostLoginPath("site", "buyer", "/san-pham/ao-thun"), "/products/ao-thun");
-  assert.equal(resolvePostLoginPath("platform", "seller", "/seller/don-hang/ord-1"), "/seller/orders/ord-1");
-  assert.equal(resolvePostLoginPath("platform", "seller", "/seller/san-pham/moi"), "/seller/products/new");
-  assert.equal(resolvePostLoginPath("platform", "admin", "/admin/doi-soat?tab=refunds"), "/admin/reconciliation?tab=refunds");
+  assert.equal(
+    resolvePostLoginPath("platform", "seller", "/seller/don-hang/ord-1"),
+    "/seller/orders/ord-1"
+  );
+  assert.equal(
+    resolvePostLoginPath("platform", "seller", "/seller/san-pham/moi"),
+    "/seller/products/new"
+  );
+  assert.equal(
+    resolvePostLoginPath("platform", "admin", "/admin/doi-soat?tab=refunds"),
+    "/admin/reconciliation?tab=refunds"
+  );
   assert.equal(resolvePostLoginPath("platform", "buyer", "/cua-hang?trang=2"), "/shops?page=2");
   assert.equal(resolvePostLoginPath("platform", "buyer", "/ve-nexusmart"), "/about");
-  assert.equal(resolvePostLoginPath("platform", "buyer", "/gian-hang/bach-dang"), "/gian-hang/bach-dang");
+  assert.equal(
+    resolvePostLoginPath("platform", "buyer", "/gian-hang/bach-dang"),
+    "/gian-hang/bach-dang"
+  );
   assert.equal(resolvePostLoginPath("platform", "buyer", "/san-pham/ao-thun"), "/san-pham/ao-thun");
 
   assert.equal(resolvePostLoginRedirect("seller", "/seller/don-hang"), "/seller/orders");
@@ -255,14 +277,20 @@ test("safeNextPath, post-login resolvers, notification hrefs, and validateSafePa
   assert.equal(normalizeNotificationHref("/verify-otp"), "/register");
 
   // Payment URL allowlist accepts BOTH new /checkout/* and legacy /thanh-toan/* (normalized to /checkout/*)
-  const newMock = validateSafePayUrl("/checkout/mock-zalopay?app_trans_id=1", "http://localhost:3000");
+  const newMock = validateSafePayUrl(
+    "/checkout/mock-zalopay?app_trans_id=1",
+    "http://localhost:3000"
+  );
   assert.deepEqual(newMock, {
     safe: true,
     href: "/checkout/mock-zalopay?app_trans_id=1",
     isExternal: false,
   });
 
-  const legacyMock = validateSafePayUrl("/thanh-toan/mock-zalopay?app_trans_id=1", "http://localhost:3000");
+  const legacyMock = validateSafePayUrl(
+    "/thanh-toan/mock-zalopay?app_trans_id=1",
+    "http://localhost:3000"
+  );
   assert.deepEqual(legacyMock, {
     safe: true,
     href: "/checkout/mock-zalopay?app_trans_id=1",
@@ -280,6 +308,12 @@ test("safeNextPath, post-login resolvers, notification hrefs, and validateSafePa
   });
 
   // Path traversal under both prefixes stays rejected
-  assert.equal(validateSafePayUrl("/thanh-toan/../../admin/settings", "http://localhost:3000").safe, false);
-  assert.equal(validateSafePayUrl("/checkout/../../admin/settings", "http://localhost:3000").safe, false);
+  assert.equal(
+    validateSafePayUrl("/thanh-toan/../../admin/settings", "http://localhost:3000").safe,
+    false
+  );
+  assert.equal(
+    validateSafePayUrl("/checkout/../../admin/settings", "http://localhost:3000").safe,
+    false
+  );
 });
