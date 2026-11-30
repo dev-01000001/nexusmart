@@ -2334,6 +2334,71 @@ test("error-map §4.3 maps all newly added backend domain codes and business mes
       "NOT_FOUND",
       /Không tìm thấy sản phẩm trong chỉ mục tìm kiếm/,
     ],
+    // Wave 2: Collections & Site Pages domain codes (§4.4)
+    [
+      400,
+      "SITE_PAGE_RESERVED_SLUG",
+      "SITE_PAGE_RESERVED_SLUG: reserved",
+      "SITE_PAGE_RESERVED_SLUG",
+      /^Đường dẫn này trùng với trang hệ thống\. Vui lòng chọn đường dẫn khác\.$/,
+    ],
+    [
+      409,
+      "COLLECTION_SLUG_TAKEN",
+      "COLLECTION_SLUG_TAKEN: duplicate",
+      "COLLECTION_SLUG_TAKEN",
+      /^Đường dẫn bộ sưu tập đã tồn tại trong cửa hàng\. Vui lòng chọn đường dẫn khác\.$/,
+    ],
+    [
+      409,
+      "SITE_PAGE_SLUG_TAKEN",
+      "SITE_PAGE_SLUG_TAKEN: duplicate",
+      "SITE_PAGE_SLUG_TAKEN",
+      /^Đường dẫn trang nội dung đã tồn tại trên website\. Vui lòng chọn đường dẫn khác\.$/,
+    ],
+    [
+      409,
+      "COLLECTION_LIMIT_EXCEEDED",
+      "COLLECTION_LIMIT_EXCEEDED: max 100",
+      "COLLECTION_LIMIT_EXCEEDED",
+      /^Cửa hàng đã đạt giới hạn tối đa 100 bộ sưu tập\.$/,
+    ],
+    [
+      409,
+      "SITE_PAGE_LIMIT_EXCEEDED",
+      "SITE_PAGE_LIMIT_EXCEEDED: max 30",
+      "SITE_PAGE_LIMIT_EXCEEDED",
+      /^Website đã đạt giới hạn tối đa 30 trang nội dung\.$/,
+    ],
+    [
+      409,
+      "SITE_PAGE_SYSTEM_PROTECTED",
+      "SITE_PAGE_SYSTEM_PROTECTED: system page",
+      "SITE_PAGE_SYSTEM_PROTECTED",
+      /^Trang hệ thống không thể xóa\. Bạn có thể ẩn trang nếu không muốn hiển thị\.$/,
+    ],
+    [
+      409,
+      "SITE_SUSPENDED",
+      "SITE_SUSPENDED: suspended",
+      "SITE_SUSPENDED",
+      /^Website cửa hàng hiện đang bị tạm khóa nên không thể chỉnh sửa hoặc xuất bản\.$/,
+    ],
+    // Prefix extraction fallback when gateway returns generic ALREADY_EXISTS / FAILED_PRECONDITION
+    [
+      409,
+      "ALREADY_EXISTS",
+      "COLLECTION_SLUG_TAKEN: slug exists",
+      "COLLECTION_SLUG_TAKEN",
+      /Đường dẫn bộ sưu tập đã tồn tại trong cửa hàng/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "SITE_SUSPENDED: locked",
+      "SITE_SUSPENDED",
+      /Website cửa hàng hiện đang bị tạm khóa/,
+    ],
   ];
 
   for (const [status, code, msg, expectedCode, expectedRe] of cases) {

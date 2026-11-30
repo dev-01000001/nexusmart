@@ -10,6 +10,7 @@ import {
   Sparkles,
   Store,
   Tag,
+  Users,
   Wallet,
 } from "lucide-react";
 import type { AppCommandItem, AppNavGroup } from "@/components/app";
@@ -54,6 +55,9 @@ export function buildSellerNavGroups({
       label: "Thiết kế website",
       icon: LayoutTemplate,
       children: [
+        { href: "/seller/site/pages", label: "Trang nội dung" },
+        { href: "/seller/site?tab=navigation", label: "Menu điều hướng" },
+        { href: "/seller/site?tab=seo", label: "SEO trang chủ" },
         { href: "/seller/site/domains", label: "Tên miền riêng" },
         { href: "/seller/site/preview", label: "Xem trước" },
       ],
@@ -113,7 +117,10 @@ export function buildSellerNavGroups({
           href: "/seller/products",
           label: "Sản phẩm",
           icon: Package,
-          children: [{ href: "/seller/products/new", label: "Thêm sản phẩm mới" }],
+          children: [
+            { href: "/seller/products/new", label: "Thêm sản phẩm mới" },
+            { href: "/seller/products/collections", label: "Bộ sưu tập" },
+          ],
         },
         {
           href: "/seller/promotions",
@@ -125,6 +132,11 @@ export function buildSellerNavGroups({
     {
       title: "Khách hàng",
       items: [
+        {
+          href: "/seller/customers",
+          label: "Danh sách khách hàng",
+          icon: Users,
+        },
         {
           href: "/seller/chat",
           label: "Tin nhắn",
@@ -193,10 +205,22 @@ export function buildSellerCommandItems({
       keywords: ["san pham", "sku", "ton kho", "nhap hang", "bien the", "csv"],
     },
     {
+      label: "Bộ sưu tập",
+      group: "Vận hành",
+      href: "/seller/products/collections",
+      keywords: ["bo suu tap", "collection", "nhom san pham", "tu dong", "thu cong"],
+    },
+    {
       label: "Khuyến mãi",
       group: "Vận hành",
       href: "/seller/promotions",
       keywords: ["khuyen mai", "ma giam gia", "voucher", "flash sale", "chuong trinh"],
+    },
+    {
+      label: "Danh sách khách hàng",
+      group: "Khách hàng",
+      href: "/seller/customers",
+      keywords: ["danh sach khach hang", "khach hang", "ho so khach", "crm", "ghi chu", "tag"],
     },
     {
       label: "Tin nhắn",
@@ -223,6 +247,24 @@ export function buildSellerCommandItems({
         "ten mien",
         "xuat ban",
       ],
+    },
+    {
+      label: "Trang nội dung",
+      group: "Cửa hàng",
+      href: "/seller/site/pages",
+      keywords: ["trang noi dung", "trang tinh", "gioi thieu", "chinh sach", "pages"],
+    },
+    {
+      label: "Menu điều hướng",
+      group: "Cửa hàng",
+      href: "/seller/site?tab=navigation",
+      keywords: ["menu dieu huong", "dieu huong", "navigation", "header", "footer"],
+    },
+    {
+      label: "SEO trang chủ",
+      group: "Cửa hàng",
+      href: "/seller/site?tab=seo",
+      keywords: ["seo trang chu", "seo", "meta title", "meta description", "og image"],
     },
     {
       label: "Tài chính",
@@ -256,6 +298,12 @@ export function buildSellerCommandItems({
       group: "Thao tác nhanh",
       href: "/seller/products/new",
       keywords: ["them san pham moi", "tao sku", "dang ban"],
+    },
+    {
+      label: "Tạo bộ sưu tập mới",
+      group: "Thao tác nhanh",
+      href: "/seller/products/collections/new",
+      keywords: ["tao bo suu tap moi", "them bo suu tap", "collection"],
     },
     {
       label: "Đơn chờ xác nhận",

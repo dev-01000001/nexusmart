@@ -162,9 +162,45 @@ export type SiteSection =
   | VoucherStripSection
   | PoliciesSection;
 
+export const ALLOWED_NAVIGATION_LINK_KINDS = [
+  "builtin",
+  "page",
+  "collection",
+  "product",
+  "external",
+] as const;
+
+export type SiteNavigationLinkKind = (typeof ALLOWED_NAVIGATION_LINK_KINDS)[number];
+
+export interface SiteNavigationLink {
+  id: string;
+  label: string;
+  kind: SiteNavigationLinkKind;
+  target: string;
+  open_in_new_tab?: boolean;
+}
+
+export interface SiteFooterColumn {
+  title: string;
+  links: SiteNavigationLink[];
+}
+
+export interface SiteNavigationConfig {
+  header: SiteNavigationLink[];
+  footer_columns: SiteFooterColumn[];
+}
+
+export interface SiteSeoConfig {
+  meta_title?: string;
+  meta_description?: string;
+  og_image_url?: string;
+}
+
 export interface SiteConfig {
   theme: SiteTheme;
   sections: SiteSection[];
+  navigation?: SiteNavigationConfig;
+  seo?: SiteSeoConfig;
 }
 
 export interface SitePublicShopDTO {
@@ -478,6 +514,71 @@ function normalizeSection(raw: unknown, index: number): SiteSection | null {
   }
 }
 
+function normalizeNavigationLink(raw: unknown): SiteNavigationLink | null {
+  if (!isObjectRecord(raw)) return null;
+  const id = asString(raw.id).trim();
+  const label = asString(raw.label).trim();
+  const kind = asString(raw.kind).trim() as SiteNavigationLinkKind;
+  const target = asString(raw.target).trim();
+  if (
+    !id ||
+    !label ||
+    !target ||
+    !(ALLOWED_NAVIGATION_LINK_KINDS as readonly string[]).includes(kind)
+  ) {
+    return null;
+  }
+  const link: SiteNavigationLink = { id, label, kind, target };
+  if (typeof raw.open_in_new_tab === "boolean") {
+    link.open_in_new_tab = raw.open_in_new_tab;
+  }
+  return link;
+}
+
+function normalizeSiteNavigation(raw: unknown): SiteNavigationConfig | undefined {
+  if (!isObjectRecord(raw)) return undefined;
+  const header: SiteNavigationLink[] = Array.isArray(raw.header)
+    ? raw.header
+        .slice(0, 8)
+        .map((it) => normalizeNavigationLink(it))
+        .filter((it): it is SiteNavigationLink => it !== null)
+    : [];
+  const footer_columns: SiteFooterColumn[] = Array.isArray(raw.footer_columns)
+    ? raw.footer_columns
+        .slice(0, 3)
+        .filter(isObjectRecord)
+        .map((col) => ({
+          title: asString(col.title).trim(),
+          links: Array.isArray(col.links)
+            ? col.links
+                .slice(0, 8)
+                .map((it) => normalizeNavigationLink(it))
+                .filter((it): it is SiteNavigationLink => it !== null)
+            : [],
+        }))
+        .filter((col) => col.title.length > 0 && col.links.length > 0)
+    : [];
+  if (header.length === 0 && footer_columns.length === 0) {
+    return undefined;
+  }
+  return { header, footer_columns };
+}
+
+function normalizeSiteSeo(raw: unknown): SiteSeoConfig | undefined {
+  if (!isObjectRecord(raw)) return undefined;
+  const meta_title = asOptionalString(raw.meta_title);
+  const meta_description = asOptionalString(raw.meta_description);
+  const og_image_url = asOptionalString(raw.og_image_url);
+  if (!meta_title && !meta_description && !og_image_url) {
+    return undefined;
+  }
+  const seo: SiteSeoConfig = {};
+  if (meta_title) seo.meta_title = meta_title;
+  if (meta_description) seo.meta_description = meta_description;
+  if (og_image_url) seo.og_image_url = og_image_url;
+  return seo;
+}
+
 /**
  * Safely parse and normalize a `SiteConfig` from either a JSON string (`config_json`)
  * or an already-parsed object (`config`). Returns null if structurally invalid.
@@ -517,5 +618,11 @@ export function parseSiteConfig(raw: unknown, fallbackBrandName = ""): SiteConfi
         .filter((sec): sec is SiteSection => sec !== null)
     : [];
 
-  return { theme, sections };
+  const out: SiteConfig = { theme, sections };
+  const navigation = normalizeSiteNavigation(obj.navigation);
+  if (navigation) out.navigation = navigation;
+  const seo = normalizeSiteSeo(obj.seo);
+  if (seo) out.seo = seo;
+
+  return out;
 }

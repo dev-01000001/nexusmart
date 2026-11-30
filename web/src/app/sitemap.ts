@@ -6,6 +6,8 @@ import {
 } from "@/features/platform/directory.server";
 import { APP_ORIGINS, getSiteRootDomain } from "@/lib/server/config";
 import { resolveRequestHost, resolveRequestProto } from "@/lib/server/http";
+import { loadSitemapCollections } from "@/lib/server/sitemapCollections";
+import { loadSitemapSitePages } from "@/lib/server/sitemapPages";
 import { loadPublicSitePageBundle } from "@/lib/server/sites";
 import {
   classifyHost,
@@ -69,6 +71,45 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.8,
       });
     }
+
+    const [collections, sitePages] = await Promise.all([
+      loadSitemapCollections(bundle.payload.site.shop_id).catch(() => []),
+      loadSitemapSitePages(cls.hostname).catch(() => []),
+    ]);
+
+    for (const collection of collections) {
+      if (!collection.slug) continue;
+      entries.push({
+        url: `${siteOrigin}/collections/${encodeURIComponent(collection.slug)}`,
+        lastModified: collection.updated_at ? new Date(collection.updated_at) : lastModified,
+        changeFrequency: "daily",
+        priority: 0.8,
+      });
+    }
+
+    for (const page of sitePages) {
+      if (
+        !page.slug ||
+        page.is_system ||
+        page.slug === "about" ||
+        page.slug === "policies" ||
+        (page.status && page.status !== "PUBLISHED")
+      ) {
+        continue;
+      }
+      const pageLastMod = page.updated_at
+        ? new Date(page.updated_at)
+        : page.published_at
+          ? new Date(page.published_at)
+          : lastModified;
+      entries.push({
+        url: `${siteOrigin}/pages/${encodeURIComponent(page.slug)}`,
+        lastModified: pageLastMod,
+        changeFrequency: "weekly",
+        priority: 0.7,
+      });
+    }
+
     return entries;
   }
 

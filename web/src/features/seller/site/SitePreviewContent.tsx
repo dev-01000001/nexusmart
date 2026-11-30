@@ -23,6 +23,7 @@ export interface SitePreviewContentProps {
   vouchers: Voucher[];
   platformOrigin: string;
   skuAttributesById?: Record<string, Record<string, string>>;
+  collectionProductsBySlug?: Record<string, Product[]>;
 }
 
 function labelForOption<T extends string>(
@@ -41,6 +42,7 @@ export function SitePreviewContent({
   vouchers,
   platformOrigin,
   skuAttributesById,
+  collectionProductsBySlug,
 }: SitePreviewContentProps) {
   const brandName = config.theme.brand_name?.trim() || shop.name || "Cửa hàng của bạn";
   const primaryProduct = products[0];
@@ -167,6 +169,7 @@ export function SitePreviewContent({
             categories={categories}
             previewMode={true}
             sectionsOverride={cartCfg.sections}
+            collectionProductsBySlug={collectionProductsBySlug}
           />
         )}
       </div>
@@ -316,6 +319,7 @@ export function SitePreviewContent({
             categories={categories}
             previewMode={true}
             sectionsOverride={infoCfg.sections}
+            collectionProductsBySlug={collectionProductsBySlug}
           />
         )}
       </div>
@@ -338,6 +342,7 @@ export function SitePreviewContent({
           vouchers={vouchers}
           categories={categories}
           previewMode={true}
+          collectionProductsBySlug={collectionProductsBySlug}
         />
       )}
 

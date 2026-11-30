@@ -19,6 +19,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatVnd } from "@/lib/format";
+import type { GatewayCollection } from "@/lib/gateway-types";
 import { cn } from "@/lib/utils";
 import type { GwCategory, GwSellerProduct } from "@/features/seller/sellerApiTypes";
 import type {
@@ -48,6 +49,7 @@ export interface SectionEditorPanelProps {
   section: SiteSectionV2 | null;
   products: GwSellerProduct[];
   categories: GwCategory[];
+  collections?: GatewayCollection[];
   onChange: (updated: SiteSectionV2) => void;
 }
 

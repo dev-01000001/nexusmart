@@ -1434,3 +1434,244 @@ export interface GatewaySellerPayoutListResponse {
   page_size: number;
   total: number;
 }
+
+// --- Wave 2: Shop Customers CRM (Section 4.5, order service) ---
+
+export type GatewayShopCustomerSortBy =
+  "last_order_desc" | "total_spent_desc" | "orders_count_desc" | "first_order_desc";
+
+export interface GatewayShopCustomer {
+  shop_id: string;
+  buyer_id: string;
+  display_name: string;
+  phone_masked: string;
+  orders_count: number;
+  completed_orders_count: number;
+  cancelled_orders_count: number;
+  returned_orders_count: number;
+  total_spent_vnd: number;
+  last_order_id: string;
+  last_order_code: string;
+  last_order_status: GatewayOrderStatus | string;
+  last_order_at?: string;
+  first_order_at?: string;
+  last_shipping_address?: GatewayOrderAddressSnapshot | null;
+  note: string;
+  tags: string[];
+  note_updated_at?: string;
+}
+
+export interface GatewayShopCustomerOrderSummary {
+  order_id: string;
+  order_code: string;
+  status: GatewayOrderStatus | string;
+  total_payable_vnd: number;
+  refunded_vnd: number;
+  created_at?: string;
+}
+
+export interface GatewayListShopCustomersResponse {
+  items: GatewayShopCustomer[];
+  available_tags: string[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+export interface GatewayGetShopCustomerResponse {
+  customer: GatewayShopCustomer;
+  orders: GatewayShopCustomerOrderSummary[];
+  orders_page: number;
+  orders_page_size: number;
+  orders_total: number;
+}
+
+export interface GatewayUpdateShopCustomerCRMRequest {
+  note?: string;
+  tags?: string[];
+}
+
+export interface GatewayUpdateShopCustomerCRMResponse {
+  customer: GatewayShopCustomer;
+}
+
+// --- Wave 2: Shop Collections (Section 4.2, product service) ---
+
+export type GatewayCollectionType = "MANUAL" | "SMART";
+export type GatewayCollectionRuleMatch = "ALL" | "ANY";
+export type GatewayCollectionSortOrder =
+  "MANUAL" | "NEWEST" | "PRICE_ASC" | "PRICE_DESC" | "RATING_DESC";
+
+export interface GatewayCollectionSmartRules {
+  match: GatewayCollectionRuleMatch | string;
+  category_ids: string[];
+  min_price_vnd: number;
+  max_price_vnd: number;
+  in_stock_only: boolean;
+}
+
+export interface GatewayCollection {
+  id: string;
+  shop_id: string;
+  title: string;
+  slug: string;
+  description: string;
+  cover_image_url: string;
+  type: GatewayCollectionType | string;
+  smart_rules?: GatewayCollectionSmartRules | null;
+  sort_order: GatewayCollectionSortOrder | string;
+  is_visible: boolean;
+  position: number;
+  product_count: number;
+  manual_product_ids?: string[];
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface GatewayListCollectionsResponse {
+  items: GatewayCollection[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+export interface GatewayGetCollectionResponse {
+  collection: GatewayCollection;
+  products: GatewayProduct[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+export interface GatewayCollectionMutationResponse {
+  collection: GatewayCollection;
+}
+
+export interface GatewayCreateCollectionRequest {
+  title: string;
+  slug?: string;
+  description?: string;
+  cover_image_url?: string;
+  type: GatewayCollectionType;
+  smart_rules?: GatewayCollectionSmartRules;
+  sort_order?: GatewayCollectionSortOrder;
+  is_visible?: boolean;
+  position?: number;
+  manual_product_ids?: string[];
+}
+
+export interface GatewayUpdateCollectionRequest {
+  title?: string;
+  slug?: string;
+  description: string;
+  cover_image_url: string;
+  smart_rules?: GatewayCollectionSmartRules;
+  sort_order?: GatewayCollectionSortOrder;
+  is_visible?: boolean;
+  position?: number;
+}
+
+export interface GatewaySetCollectionProductsRequest {
+  product_ids: string[];
+}
+
+export interface GatewayDeleteCollectionResponse {
+  ok: boolean;
+}
+
+// --- Wave 2: Site Content Pages (Section 4.1a, user service) ---
+
+export type GatewaySitePageStatus = "DRAFT" | "PUBLISHED" | "HIDDEN";
+
+export interface GatewaySitePageHeadingBlockProps {
+  text: string;
+  level: "h2" | "h3";
+}
+
+export interface GatewaySitePageParagraphBlockProps {
+  text: string;
+}
+
+export interface GatewaySitePageListBlockProps {
+  style: "bullet" | "ordered";
+  items: string[];
+}
+
+export interface GatewaySitePageImageBlockProps {
+  image_url: string;
+  alt: string;
+  caption: string;
+  aspect: "" | "16:9" | "4:3" | "3:4" | "1:1";
+}
+
+export interface GatewaySitePageFaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface GatewaySitePageFaqBlockProps {
+  title: string;
+  items: GatewaySitePageFaqItem[];
+}
+
+export type GatewaySitePageBlock =
+  | { id?: string; type: "heading"; props: GatewaySitePageHeadingBlockProps }
+  | { id?: string; type: "paragraph"; props: GatewaySitePageParagraphBlockProps }
+  | { id?: string; type: "list"; props: GatewaySitePageListBlockProps }
+  | { id?: string; type: "image"; props: GatewaySitePageImageBlockProps }
+  | { id?: string; type: "faq"; props: GatewaySitePageFaqBlockProps };
+
+export interface GatewayPublicSitePageSummary {
+  id: string;
+  slug: string;
+  is_system: boolean;
+  title: string;
+  published_at?: string;
+  updated_at?: string;
+}
+
+export interface GatewaySitePage {
+  id: string;
+  site_id: string;
+  shop_id: string;
+  slug: string;
+  is_system: boolean;
+  status: GatewaySitePageStatus | string;
+  title: string;
+  meta_title: string;
+  meta_description: string;
+  og_image_url: string;
+  blocks: GatewaySitePageBlock[];
+  has_unpublished_changes?: boolean;
+  published_at?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface GatewayListPublicSitePagesResponse {
+  pages: GatewayPublicSitePageSummary[];
+}
+
+export interface GatewayListSellerSitePagesResponse {
+  pages: GatewaySitePage[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+export interface GatewaySitePageResponse {
+  page: GatewaySitePage;
+}
+
+export interface GatewayUpsertSitePageRequest {
+  slug: string;
+  title: string;
+  meta_title?: string;
+  meta_description?: string;
+  og_image_url?: string;
+  blocks: GatewaySitePageBlock[];
+}
+
+export interface GatewayDeleteSitePageResponse {
+  ok: boolean;
+}

@@ -99,6 +99,13 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "IMPORT_EMPTY_FILE",
   "RATE_LIMIT_EXCEEDED",
   "EXPORT_TOO_LARGE",
+  "SITE_PAGE_RESERVED_SLUG",
+  "COLLECTION_SLUG_TAKEN",
+  "SITE_PAGE_SLUG_TAKEN",
+  "COLLECTION_LIMIT_EXCEEDED",
+  "SITE_PAGE_LIMIT_EXCEEDED",
+  "SITE_PAGE_SYSTEM_PROTECTED",
+  "SITE_SUSPENDED",
 ]);
 
 const PRODUCT_IMPORT_CODES = new Set<string>([
@@ -848,6 +855,29 @@ function resolveSpecificVietnameseMessage(
   }
   if (rawCodeLower === "domain_limit") {
     return "Cửa hàng đã đạt giới hạn số tên miền riêng cho phép.";
+  }
+
+  // Wave 2: Collections & Site Pages domain mappings (contract §4.4)
+  if (code === "SITE_PAGE_RESERVED_SLUG" || lower.includes("site_page_reserved_slug")) {
+    return "Đường dẫn này trùng với trang hệ thống. Vui lòng chọn đường dẫn khác.";
+  }
+  if (code === "COLLECTION_SLUG_TAKEN" || lower.includes("collection_slug_taken")) {
+    return "Đường dẫn bộ sưu tập đã tồn tại trong cửa hàng. Vui lòng chọn đường dẫn khác.";
+  }
+  if (code === "SITE_PAGE_SLUG_TAKEN" || lower.includes("site_page_slug_taken")) {
+    return "Đường dẫn trang nội dung đã tồn tại trên website. Vui lòng chọn đường dẫn khác.";
+  }
+  if (code === "COLLECTION_LIMIT_EXCEEDED" || lower.includes("collection_limit_exceeded")) {
+    return "Cửa hàng đã đạt giới hạn tối đa 100 bộ sưu tập.";
+  }
+  if (code === "SITE_PAGE_LIMIT_EXCEEDED" || lower.includes("site_page_limit_exceeded")) {
+    return "Website đã đạt giới hạn tối đa 30 trang nội dung.";
+  }
+  if (code === "SITE_PAGE_SYSTEM_PROTECTED" || lower.includes("site_page_system_protected")) {
+    return "Trang hệ thống không thể xóa. Bạn có thể ẩn trang nếu không muốn hiển thị.";
+  }
+  if (code === "SITE_SUSPENDED" || lower.includes("site_suspended")) {
+    return "Website cửa hàng hiện đang bị tạm khóa nên không thể chỉnh sửa hoặc xuất bản.";
   }
 
   // Commerce domain mappings (prioritize normalized domain codes from services/order, promotion, product)

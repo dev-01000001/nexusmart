@@ -11,6 +11,11 @@ import type {
   PolicyItem,
   SiteConfig,
   SiteFontFamily,
+  SiteFooterColumn,
+  SiteNavigationConfig,
+  SiteNavigationLink,
+  SiteNavigationLinkKind,
+  SiteSeoConfig,
   SiteTheme,
   TextSectionProps,
   VoucherStripSectionProps,
@@ -374,6 +379,8 @@ export interface SiteTemplateConfig {
   layout: SiteLayoutConfig;
   sections: SiteSectionV2[];
   pages: SitePagesConfig;
+  navigation?: SiteNavigationConfig;
+  seo?: SiteSeoConfig;
 }
 
 export interface PlatformTemplateDTO {
@@ -413,6 +420,11 @@ export type {
   PolicyItem,
   SiteConfig,
   SiteFontFamily,
+  SiteFooterColumn,
+  SiteNavigationConfig,
+  SiteNavigationLink,
+  SiteNavigationLinkKind,
+  SiteSeoConfig,
   SiteTheme,
   TextSectionProps,
   VoucherStripSectionProps,

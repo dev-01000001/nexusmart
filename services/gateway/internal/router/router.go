@@ -205,8 +205,12 @@ func New(deps Dependencies) http.Handler {
 			api.Get("/products/slug/{slug}", h.handleGetProductBySlug)
 			api.Get("/products/{id}", h.handleGetProduct)
 			api.Get("/products/{id}/reviews", h.handleListProductReviews)
+			api.Get("/collections", h.handleListPublicCollections)
+			api.Get("/collections/slug/{slug}", h.handleGetPublicCollectionBySlug)
 			api.Get("/sites", h.handleListPublishedSites)
 			api.Get("/sites/by-host", h.handleGetSiteByHost)
+			api.Get("/sites/by-host/pages", h.handleListPublicSitePagesByHost)
+			api.Get("/sites/by-host/pages/{slug}", h.handleGetPublicSitePageByHost)
 			api.Get("/sites/by-shop/{shop_id}", h.handleGetSiteByShop)
 			h.mountSiteTemplatePublicRoutes(api)
 
@@ -377,11 +381,24 @@ func New(deps Dependencies) http.Handler {
 					seller.Post("/site/domains", h.handleSellerAddCustomDomain)
 					seller.Post("/site/domains/{id}/check", h.handleSellerCheckCustomDomain)
 					seller.Delete("/site/domains/{id}", h.handleSellerRemoveCustomDomain)
+					seller.Get("/site/pages", h.handleSellerListSitePages)
+					seller.Post("/site/pages", h.handleSellerCreateSitePage)
+					seller.Get("/site/pages/{id}", h.handleSellerGetSitePage)
+					seller.Put("/site/pages/{id}", h.handleSellerUpdateSitePage)
+					seller.Post("/site/pages/{id}/publish", h.handleSellerPublishSitePage)
+					seller.Post("/site/pages/{id}/unpublish", h.handleSellerUnpublishSitePage)
+					seller.Delete("/site/pages/{id}", h.handleSellerDeleteSitePage)
 					h.mountSiteTemplateSellerRoutes(seller)
 
-					// Section 4.2 Seller Categories, Products & Stock
+					// Section 4.2 Seller Categories, Products, Collections & Stock
 					seller.Post("/media", h.handleSellerUploadMedia)
 					seller.Get("/categories", h.handleListCategoriesWithCommission)
+					seller.Get("/collections", h.handleSellerListCollections)
+					seller.Post("/collections", h.handleSellerCreateCollection)
+					seller.Get("/collections/{id}", h.handleSellerGetCollection)
+					seller.Put("/collections/{id}", h.handleSellerUpdateCollection)
+					seller.Put("/collections/{id}/products", h.handleSellerSetCollectionProducts)
+					seller.Delete("/collections/{id}", h.handleSellerDeleteCollection)
 					seller.Get("/products", h.handleSellerListProducts)
 					seller.Get("/products/{id}", h.handleSellerGetProduct)
 					seller.Post("/products", h.handleSellerCreateProduct)
@@ -412,7 +429,10 @@ func New(deps Dependencies) http.Handler {
 					seller.Put("/discount-programs/{id}", h.handleSellerUpdateDiscountProgram)
 					seller.Post("/discount-programs/{id}/end", h.handleSellerEndDiscountProgram)
 
-					// Section 4.5 Seller Orders, Returns & Reports
+					// Section 4.5 Seller Orders, Customers, Returns & Reports
+					seller.Get("/customers", h.handleSellerListCustomers)
+					seller.Get("/customers/{buyer_id}", h.handleSellerGetCustomer)
+					seller.Patch("/customers/{buyer_id}", h.handleSellerUpdateCustomerCRM)
 					seller.Get("/orders", h.handleSellerListOrders)
 					seller.Post("/orders/batch-ship", h.handleSellerBatchShipOrders)
 					seller.Post("/orders/picking-list", h.handleSellerPickingList)

@@ -16,7 +16,7 @@ import type { Voucher } from "@/data/vouchers";
 import { formatInt, formatVnd } from "@/lib/format";
 import { formatVariantLabel } from "@/lib/formatVariant";
 import { sanitizeSafeHref } from "@/lib/site/theme";
-import type { SiteConfig, SitePublicShopDTO } from "@/lib/site/types";
+import type { SiteConfig, SitePublicShopDTO, SiteSeoConfig } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import { SafeActionLink } from "./SafeActionLink";
 import { SiteProductCard } from "./SiteProductCard";
@@ -60,6 +60,10 @@ export interface SiteRendererProps {
   previewMode?: boolean;
   /** Optional override section list (used by Catalog, PDP, Cart, and Info sub-pages). */
   sectionsOverride?: SiteSectionV2[];
+  /** Optional map of collection products keyed by collection slug (wired in W2-0b, filled by W2-B). */
+  collectionProductsBySlug?: Record<string, Product[]>;
+  /** Optional storefront SEO config (wired in W2-0b, filled by W2-C). */
+  seo?: SiteSeoConfig;
 }
 
 const CRAFT_FILMSTRIP_IMAGES: readonly string[] = [

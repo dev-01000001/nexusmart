@@ -411,6 +411,9 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
     "/api",
     "/api/seller",
     "/api/seller/site",
+    "/api/seller/site/pages",
+    "/api/seller/customers",
+    "/api/seller/collections",
     "/api/seller/orders",
     "/api/seller/orders/ord-1/returns",
     "/api/seller/returns/ret-1/approve",
@@ -462,6 +465,8 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
     "/api/checkout",
     "/api/checkout/shipping-quote",
     "/api/checkout/locations",
+    "/api/collections",
+    "/api/collections/gom-tuyen-chon",
     "/api/notifications/preferences",
     "/api/orders",
     "/api/orders/lookup",
@@ -487,6 +492,8 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
     "/api/shipping/labels/TRK123",
     "/api/shipping/shipments/ord-1",
     "/api/shop-discounts/active",
+    "/api/site-pages",
+    "/api/site-pages/huong-dan-bao-quan",
     "/api/users/me/phone/otp",
     "/api/users/me/phone/verify",
     "/api/vouchers",
@@ -508,6 +515,8 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
     "/api/chat/ws-ticket",
     "/api/checkout",
     "/api/checkout/addresses",
+    "/api/collections",
+    "/api/collections/gom-tuyen-chon",
     "/api/orders",
     "/api/orders/lookup",
     "/api/orders/ord-1",
@@ -521,6 +530,8 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
     "/api/search",
     "/api/search/suggest",
     "/api/shop-discounts/active",
+    "/api/site-pages",
+    "/api/site-pages/huong-dan-bao-quan",
     "/api/vouchers",
     "/api/vouchers/validate",
   ]) {
@@ -535,6 +546,9 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
     "/api/shipping/labels/TRK123",
     "/api/users/me/phone/otp",
     "/api/seller/site",
+    "/api/seller/site/pages",
+    "/api/seller/customers",
+    "/api/seller/collections",
     "/api/seller/chat/conversations",
     "/api/seller/assistant/report",
     "/api/seller/returns/ret-1/approve",
@@ -550,6 +564,8 @@ test("site vs root API routing, blocked paths, protected pages, and direct /s in
     "/",
     "/products",
     "/products/ao-thun-cotton-compact-trang",
+    "/collections/gom-tuyen-chon",
+    "/pages/huong-dan-bao-quan",
     "/cart",
     "/checkout",
     "/checkout/pending/pay-1",
@@ -1015,6 +1031,31 @@ test("WCAG contrast, safe URL sanitization, and CSS theme vars enforce security 
   if (parsed.sections[0].type === "text") {
     assert.equal(parsed.sections[0].props.body, "<script>alert(1)</script>");
   }
+
+  // parseSiteConfig preserves optional Wave 2 navigation & seo fields when present
+  const parsedWithNavSeo = parseSiteConfig({
+    theme: createDefaultSiteConfig("Shop B").theme,
+    sections: [],
+    navigation: {
+      header: [{ id: "nav-1", label: "Bộ sưu tập", kind: "collection", target: "gom-tuyen-chon" }],
+      footer_columns: [
+        {
+          title: "Hỗ trợ",
+          links: [{ id: "ft-1", label: "Bảo quản", kind: "page", target: "huong-dan-bao-quan" }],
+        },
+      ],
+    },
+    seo: {
+      meta_title: "Gốm Bát Tràng",
+      meta_description: "Sản phẩm thủ công chính hãng",
+      og_image_url: "/banners/vietnam-workshop.jpg",
+    },
+  });
+  assert.ok(parsedWithNavSeo);
+  assert.equal(parsedWithNavSeo.navigation?.header.length, 1);
+  assert.equal(parsedWithNavSeo.navigation?.footer_columns.length, 1);
+  assert.equal(parsedWithNavSeo.seo?.meta_title, "Gốm Bát Tràng");
+  assert.equal(parsedWithNavSeo.seo?.og_image_url, "/banners/vietnam-workshop.jpg");
 });
 
 test("SEO helpers enforce noindex for empty/hidden sites and site-own canonical on site PDP", () => {

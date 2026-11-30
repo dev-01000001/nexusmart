@@ -275,6 +275,7 @@ const SITE_ALLOWED_API_PREFIXES = [
   "/api/cart",
   "/api/chat",
   "/api/checkout",
+  "/api/collections",
   "/api/notifications/preferences",
   "/api/orders",
   "/api/payment-methods",
@@ -287,6 +288,7 @@ const SITE_ALLOWED_API_PREFIXES = [
   "/api/shipping/labels",
   "/api/shipping/shipments",
   "/api/shop-discounts",
+  "/api/site-pages",
   "/api/users/me/phone",
   "/api/vouchers",
 ] as const;
@@ -320,6 +322,7 @@ const BUYER_API_PREFIXES = [
   "/api/cart",
   "/api/chat",
   "/api/checkout",
+  "/api/collections",
   "/api/orders",
   "/api/payment-methods",
   "/api/payments",
@@ -330,6 +333,7 @@ const BUYER_API_PREFIXES = [
   "/api/shipping/addresses",
   "/api/shipping/shipments",
   "/api/shop-discounts",
+  "/api/site-pages",
   "/api/vouchers",
 ] as const;
 

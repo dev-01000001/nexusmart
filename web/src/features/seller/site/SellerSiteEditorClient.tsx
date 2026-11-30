@@ -75,8 +75,10 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import type { Product } from "@/data/products";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi } from "@/lib/format";
+import type { GatewayCollection, GatewaySitePage } from "@/lib/gateway-types";
 import type { SiteDomainDTO } from "@/lib/site/domains";
 import { SITE_UI_FONT_STACKS } from "@/lib/site/theme";
 import { SITE_FONT_LABELS } from "@/lib/site/types";
@@ -161,7 +163,8 @@ import { TemplateCodeEditorTab } from "./TemplateCodeEditorTab";
 import { TemplateGalleryTab } from "./TemplateGalleryTab";
 import { buildPublicSiteUrl } from "./siteSummary";
 
-export type EditorTab = "templates" | "customize" | "code" | "domains" | "versions";
+export type EditorTab =
+  "templates" | "customize" | "navigation" | "seo" | "code" | "domains" | "versions";
 
 const DEFAULT_SELECT_VALUE = "__default__";
 
@@ -186,6 +189,9 @@ export interface SellerSiteEditorClientProps {
   initialCustomizeSection?: "theme" | "sections";
   products: GwSellerProduct[];
   categories: GwCategory[];
+  collections?: GatewayCollection[];
+  sitePages?: GatewaySitePage[];
+  collectionProductsBySlug?: Record<string, Product[]>;
   rootDomain: string;
   requestHost: string;
   requestProto: string;
@@ -203,6 +209,8 @@ export function SellerSiteEditorClient({
   initialCustomizeSection = "theme",
   products,
   categories,
+  collections = [],
+  collectionProductsBySlug,
   rootDomain,
   requestHost,
   requestProto,
@@ -2033,6 +2041,7 @@ export function SellerSiteEditorClient({
                         section={selectedSection}
                         products={products}
                         categories={categories}
+                        collections={collections}
                         onChange={(updated) =>
                           updateActivePageSections((prev) =>
                             prev.map((item) => (item.id === updated.id ? updated : item))
@@ -2079,6 +2088,7 @@ export function SellerSiteEditorClient({
                     categories={previewDataset.categories}
                     vouchers={previewDataset.vouchers}
                     skuAttributesById={previewDataset.skuAttributesById}
+                    collectionProductsBySlug={collectionProductsBySlug}
                     platformOrigin={platformOrigin}
                   />
                 </SitePreviewFrame>

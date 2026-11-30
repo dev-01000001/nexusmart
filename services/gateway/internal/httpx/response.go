@@ -116,6 +116,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"IMPORT_TOO_MANY_ROWS",
 			"IMPORT_FILE_TOO_LARGE",
 			"IMPORT_INVALID_UTF8",
+			"SITE_PAGE_RESERVED_SLUG",
 		); code != "" {
 			return http.StatusBadRequest, code, msg
 		}
@@ -133,6 +134,12 @@ func MapGRPCError(err error) (int, string, string) {
 		}
 		return http.StatusNotFound, "NOT_FOUND", msg
 	case codes.AlreadyExists:
+		if code := extractDomainCode(msg,
+			"COLLECTION_SLUG_TAKEN",
+			"SITE_PAGE_SLUG_TAKEN",
+		); code != "" {
+			return http.StatusConflict, code, msg
+		}
 		return http.StatusConflict, "ALREADY_EXISTS", msg
 	case codes.Aborted:
 		return http.StatusConflict, "ABORTED", msg
@@ -162,6 +169,10 @@ func MapGRPCError(err error) (int, string, string) {
 			"REINDEX_ALREADY_RUNNING",
 			"INSUFFICIENT_BALANCE",
 			"PAYOUT_PENDING_EXISTS",
+			"COLLECTION_LIMIT_EXCEEDED",
+			"SITE_PAGE_LIMIT_EXCEEDED",
+			"SITE_PAGE_SYSTEM_PROTECTED",
+			"SITE_SUSPENDED",
 		); code != "" {
 			return http.StatusConflict, code, msg
 		}

@@ -864,6 +864,11 @@ describe("Wave 2b web features — unit tests", () => {
 
     // #6 Strict contract keys removed from gateway-types and pages
     const gwTypesSrc = readFileSync(resolve(WEB_SRC, "lib/gateway-types.ts"), "utf8");
+    // Wave 2 (§4.1) defines `orders_count` on `GatewayShopCustomer`; exclude only Wave 2
+    // shop-customer DTO blocks so legacy DTOs remain guarded against fallback keys.
+    const gwTypesWithoutWave2Customers = gwTypesSrc
+      .replace(/export\s+interface\s+GatewayShopCustomer\w*\s*\{[\s\S]*?\}/g, "")
+      .replace(/export\s+type\s+GatewayShopCustomer\w*\s*=[\s\S]*?;/g, "");
     for (const deadKey of [
       "program_item_id",
       "orders_count",
@@ -872,7 +877,7 @@ describe("Wave 2b web features — unit tests", () => {
       "entry_id",
     ]) {
       assert.equal(
-        new RegExp(`\\b${deadKey}\\b`).test(gwTypesSrc),
+        new RegExp(`\\b${deadKey}\\b`).test(gwTypesWithoutWave2Customers),
         false,
         `gateway-types.ts must remove non-contract fallback key ${deadKey}`
       );

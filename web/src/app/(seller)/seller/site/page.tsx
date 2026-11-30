@@ -1,7 +1,9 @@
 import React from "react";
 import { headers } from "next/headers";
+import { loadSellerCollectionsServer } from "@/lib/server/collections";
 import { loadSellerSiteDomainsServer } from "@/lib/server/domains";
 import { resolveRequestHost, resolveRequestProto } from "@/lib/server/http";
+import { loadSellerSitePagesServer } from "@/lib/server/sitePages";
 import {
   loadCategories,
   loadSellerProducts,
@@ -29,6 +31,10 @@ function resolveTabQuery(rawTab: string | undefined): {
       return { tab: "customize", customizeSection: "theme" };
     case "sections":
       return { tab: "customize", customizeSection: "sections" };
+    case "navigation":
+      return { tab: "navigation", customizeSection: "theme" };
+    case "seo":
+      return { tab: "seo", customizeSection: "theme" };
     case "code":
     case "json":
       return { tab: "code", customizeSection: "theme" };
@@ -50,17 +56,29 @@ interface SellerSitePageProps {
 export default async function SellerSitePage({ searchParams }: SellerSitePageProps) {
   await requireSellerPage();
 
-  const [siteRes, versionsRes, domainsRes, templatesRes, productsRes, categoriesRes, h, sp] =
-    await Promise.all([
-      loadSellerSiteServer(),
-      loadSellerSiteVersionsServer(50),
-      loadSellerSiteDomainsServer(),
-      loadPlatformTemplatesServer(),
-      loadSellerProducts(100),
-      loadCategories(),
-      headers(),
-      searchParams ?? Promise.resolve<{ tab?: string | string[] }>({}),
-    ]);
+  const [
+    siteRes,
+    versionsRes,
+    domainsRes,
+    templatesRes,
+    productsRes,
+    categoriesRes,
+    collections,
+    sitePages,
+    h,
+    sp,
+  ] = await Promise.all([
+    loadSellerSiteServer(),
+    loadSellerSiteVersionsServer(50),
+    loadSellerSiteDomainsServer(),
+    loadPlatformTemplatesServer(),
+    loadSellerProducts(100),
+    loadCategories(),
+    loadSellerCollectionsServer(),
+    loadSellerSitePagesServer(),
+    headers(),
+    searchParams ?? Promise.resolve<{ tab?: string | string[] }>({}),
+  ]);
 
   const requestHost = resolveRequestHost(h, "");
   const requestProto = resolveRequestProto(h, `http://${requestHost || "localhost"}`);
@@ -79,6 +97,8 @@ export default async function SellerSitePage({ searchParams }: SellerSitePagePro
       initialCustomizeSection={customizeSection}
       products={productsRes.data?.items ?? []}
       categories={categoriesRes.data ?? []}
+      collections={collections}
+      sitePages={sitePages}
       rootDomain={siteRes.rootDomain}
       requestHost={requestHost}
       requestProto={requestProto}

@@ -1,6 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { loadPublicCollectionProductsBySlug } from "@/lib/server/collections";
 import { buildSiteMetadata } from "@/lib/site/seo";
 import { SiteRenderer } from "@/features/site/SiteRenderer";
 import { loadSiteContext, loadSiteTemplateBundle } from "@/features/site/siteContext.server";
@@ -31,6 +32,14 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
   if (!bundle) notFound();
 
   const { payload, templateConfig, products, vouchers, categories } = bundle;
+  const collectionSlugs = templateConfig.sections
+    .filter((sec) => sec.visible !== false && sec.type === "collection")
+    .map((sec) => (sec.type === "collection" ? (sec.props.collection_slug ?? "").trim() : ""))
+    .filter((slug) => slug.length > 0);
+  const collectionProductsBySlug = await loadPublicCollectionProductsBySlug(
+    payload.site.shop_id,
+    collectionSlugs
+  );
 
   return (
     <SiteRenderer
@@ -39,6 +48,8 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
       products={products}
       vouchers={vouchers}
       categories={categories}
+      collectionProductsBySlug={collectionProductsBySlug}
+      seo={templateConfig.seo ?? payload.config.seo}
     />
   );
 }
