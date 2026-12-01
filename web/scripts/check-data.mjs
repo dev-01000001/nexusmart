@@ -9,12 +9,17 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { validateSiteTemplateJson } from "../src/features/site/templateValidator.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const PUBLIC_DIR = resolve(__dirname, "../public");
 const SEED_DATA_DIR = resolve(__dirname, "../../tools/seed/data");
+const ADMIN_2025_PATH = resolve(
+  __dirname,
+  "../../services/shipping/internal/address/data/vn_admin_2025.json.gz"
+);
 
 export const DEMO_SHOP_LABEL_PREFIX = "Cửa hàng mẫu minh hoạ nền tảng NexusMart.";
 
@@ -24,11 +29,12 @@ export const DEMO_SHOP_LABEL_PREFIX = "Cửa hàng mẫu minh hoạ nền tảng
 export const PRICE_PATTERN =
   /\d{1,3}(?:[.,]\d{3})+\s?(?:₫|đ(?![\p{L}])|đồng(?![\p{L}])|VND(?![\p{L}]))|\b\d+\s?(?:₫|VND(?![\p{L}]))|\b\d+(?:[.,]\d+)?\s?k\s?(?:₫|đ(?![\p{L}])|VND(?![\p{L}]))/iu;
 
+// 7 templates allowed for new showcase shops (craft-atelier is excluded because its default
+// policies timeline hardcodes cotton-workshop images in SiteRenderer.tsx).
 export const ALLOWED_TEMPLATE_KEYS = new Set([
   "minimal-fashion",
   "editorial",
   "dense-grid",
-  "craft-atelier",
   "sport-active",
   "luxury-maison",
   "one-page-launch",
@@ -54,8 +60,90 @@ const ALLOWED_OPENVERSE_LICENSES = new Set(["cc0", "pdm"]);
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SUBDOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const IMAGE_KEY_RE = /^[a-z0-9-]+(?:\/[a-z0-9-]+)+$/;
+const VOUCHER_CODE_RE = /^[A-Z0-9_-]{3,32}$/;
 const DEFAULT_STATIC_IMG_RE = /^\/(?:banners|models|atmosphere|products)\//;
 const DUMMY_SHOP_MEDIA_URL = `/media/shops/00000000-0000-4000-8000-000000000000/${"0".repeat(64)}.webp`;
+
+let cachedAdmin2025 = null;
+
+function normalizeAdminText(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function stripProvincePrefix(norm) {
+  return norm.replace(/^(?:thanh pho|tinh|tp\.?\s*)/, "").trim();
+}
+
+function normalizeProvinceAlias(norm) {
+  if (norm === "tp.hcm" || norm === "tp hcm" || norm === "tphcm" || norm === "hcm") {
+    return "ho chi minh";
+  }
+  return stripProvincePrefix(norm);
+}
+
+function stripWardPrefix(norm) {
+  return norm.replace(/^(?:phuong|xa|thi tran|dac khu)\s+/, "").trim();
+}
+
+function loadAdmin2025() {
+  if (cachedAdmin2025) return cachedAdmin2025;
+  if (!existsSync(ADMIN_2025_PATH)) {
+    throw new Error(`Thiếu dữ liệu hành chính 2025 tại ${ADMIN_2025_PATH}`);
+  }
+  const raw = JSON.parse(gunzipSync(readFileSync(ADMIN_2025_PATH)).toString("utf8"));
+  const wardsByProvince = new Map();
+  for (const w of raw.wards || []) {
+    const list = wardsByProvince.get(w.province_code) || [];
+    list.push({ name: w.name, norm: normalizeAdminText(w.name) });
+    wardsByProvince.set(w.province_code, list);
+  }
+  cachedAdmin2025 = {
+    provinces: (raw.provinces || []).map((p) => ({
+      code: p.code,
+      name: p.name,
+      norm: normalizeAdminText(p.name),
+      bare: stripProvincePrefix(normalizeAdminText(p.name)),
+    })),
+    wardsByProvince,
+  };
+  return cachedAdmin2025;
+}
+
+function validateAdminLocation(provinceHint, wardHint, label, errors) {
+  const dir = loadAdmin2025();
+  const targetProv = normalizeAdminText(provinceHint);
+  const bareTargetProv = normalizeProvinceAlias(targetProv);
+  const province =
+    dir.provinces.find((p) => p.norm === targetProv) ||
+    dir.provinces.find((p) => p.bare === bareTargetProv) ||
+    (bareTargetProv.length >= 3
+      ? dir.provinces.find((p) => p.norm.includes(bareTargetProv))
+      : null);
+
+  if (!province) {
+    errors.push(`${label}: tỉnh/thành "${provinceHint}" không khớp danh mục hành chính 2025`);
+    return;
+  }
+
+  const wards = dir.wardsByProvince.get(province.code) || [];
+  const normWard = normalizeAdminText(wardHint);
+  const bareWard = stripWardPrefix(normWard);
+  const matchedWard =
+    wards.find((w) => w.norm === normWard) ||
+    wards.find((w) => stripWardPrefix(w.norm) === bareWard);
+
+  if (!matchedWard) {
+    errors.push(
+      `${label}: phường/xã "${wardHint}" không tồn tại trong "${province.name}" (danh mục hành chính 2025)`
+    );
+  }
+}
 
 export function normalizeForModeration(text) {
   return String(text ?? "")
@@ -138,6 +226,8 @@ function validateProductRecord(prod, ctx) {
     leafCategories,
     seenSkuCodes,
     legacySkuCodes,
+    skuMetaByCode,
+    shopSlug,
     compiledBanned,
     checkBanned,
     errors,
@@ -193,12 +283,21 @@ function validateProductRecord(prod, ctx) {
         errors.push(`${sp}: trùng sku_code "${sku.sku_code}"`);
       } else {
         seenSkuCodes.add(sku.sku_code);
+        if (skuMetaByCode && shopSlug) {
+          skuMetaByCode.set(sku.sku_code, {
+            shopSlug,
+            priceVnd: sku.price_vnd,
+            stock: sku.stock,
+          });
+        }
       }
       if (typeof sku.name !== "string" || !sku.name.trim()) {
         errors.push(`${sp}: thiếu name`);
       }
       if (!Number.isInteger(sku.price_vnd) || sku.price_vnd <= 0) {
-        errors.push(`${sp}: price_vnd phải là số nguyên dương (nhận ${JSON.stringify(sku.price_vnd)})`);
+        errors.push(
+          `${sp}: price_vnd phải là số nguyên dương (nhận ${JSON.stringify(sku.price_vnd)})`
+        );
       }
       if (!Number.isInteger(sku.stock) || sku.stock < 0) {
         errors.push(`${sp}: stock phải là số nguyên >= 0 (nhận ${JSON.stringify(sku.stock)})`);
@@ -230,6 +329,26 @@ export function validateSeedDataDir(dataDir, opts = {}) {
   const legacySkuCodes = opts.legacySkuCodes instanceof Set ? opts.legacySkuCodes : new Set();
   const legacyShopSlugs = opts.legacyShopSlugs instanceof Set ? opts.legacyShopSlugs : new Set();
   const legacyProducts = Array.isArray(opts.legacyProducts) ? opts.legacyProducts : [];
+  const legacyShopSlugById =
+    opts.legacyShopSlugById instanceof Map ? opts.legacyShopSlugById : new Map();
+  const legacyVoucherCodes =
+    opts.legacyVoucherCodes instanceof Set ? opts.legacyVoucherCodes : new Set();
+  const legacyShopVouchersBySlug =
+    opts.legacyShopVouchersBySlug instanceof Map ? opts.legacyShopVouchersBySlug : new Map();
+
+  const skuMetaByCode = new Map();
+  for (const prod of legacyProducts) {
+    const shopSlug = legacyShopSlugById.get(prod.shopId) || "";
+    for (const sku of prod.skus || []) {
+      if (sku?.skuCode) {
+        skuMetaByCode.set(sku.skuCode, {
+          shopSlug,
+          priceVnd: sku.price,
+          stock: sku.stock,
+        });
+      }
+    }
+  }
 
   // 1. images.json
   const imagesRaw = readJsonFile(join(dataDir, "images.json"), errors);
@@ -255,7 +374,10 @@ export function validateSeedDataDir(dataDir, opts = {}) {
           if (typeof entry.id !== "string" || !entry.id.trim()) {
             errors.push(`images.json["${key}"]: thiếu id Openverse`);
           }
-          if (typeof entry.download_url !== "string" || !entry.download_url.startsWith("https://")) {
+          if (
+            typeof entry.download_url !== "string" ||
+            !entry.download_url.startsWith("https://")
+          ) {
             errors.push(`images.json["${key}"]: thiếu download_url https:// của Openverse`);
           }
           if (
@@ -265,7 +387,9 @@ export function validateSeedDataDir(dataDir, opts = {}) {
             errors.push(`images.json["${key}"]: giấy phép Openverse phải là CC0 hoặc PDM`);
           }
         } else {
-          errors.push(`images.json["${key}"]: source không hợp lệ (${JSON.stringify(entry.source)})`);
+          errors.push(
+            `images.json["${key}"]: source không hợp lệ (${JSON.stringify(entry.source)})`
+          );
         }
         if (typeof entry.page_url !== "string" || !entry.page_url.startsWith("https://")) {
           errors.push(`images.json["${key}"]: thiếu page_url https://`);
@@ -285,7 +409,11 @@ export function validateSeedDataDir(dataDir, opts = {}) {
   const allCategories = new Set();
   const leafCategories = new Set();
   if (categoriesRaw !== null) {
-    if (!isPlainObject(categoriesRaw) || !Array.isArray(categoriesRaw.roots) || categoriesRaw.roots.length === 0) {
+    if (
+      !isPlainObject(categoriesRaw) ||
+      !Array.isArray(categoriesRaw.roots) ||
+      categoriesRaw.roots.length === 0
+    ) {
       errors.push("categories.json phải có mảng roots không rỗng");
     } else {
       const walkCategory = (node, isRoot, pathLabel) => {
@@ -379,6 +507,11 @@ export function validateSeedDataDir(dataDir, opts = {}) {
   const seenSubdomains = new Set();
   const seenEmailLocals = new Set();
   const seenSkuCodes = new Set();
+  const seenVoucherCodes = new Set();
+  const shopVouchersBySlug = new Map();
+  for (const [slug, map] of legacyShopVouchersBySlug.entries()) {
+    shopVouchersBySlug.set(slug, new Map(map));
+  }
 
   if (!existsSync(shopsDir)) {
     errors.push(`Thiếu thư mục cửa hàng: ${shopsDir}`);
@@ -415,7 +548,10 @@ export function validateSeedDataDir(dataDir, opts = {}) {
         seenSubdomains.add(shop.subdomain);
       }
 
-      if (typeof shop.description !== "string" || !shop.description.startsWith(DEMO_SHOP_LABEL_PREFIX)) {
+      if (
+        typeof shop.description !== "string" ||
+        !shop.description.startsWith(DEMO_SHOP_LABEL_PREFIX)
+      ) {
         errors.push(
           `${prefix}: description phải mở đầu bằng đúng chuỗi "${DEMO_SHOP_LABEL_PREFIX}"`
         );
@@ -455,6 +591,19 @@ export function validateSeedDataDir(dataDir, opts = {}) {
             errors.push(`${prefix}: pickup_address.${f} bắt buộc`);
           }
         }
+        if (
+          typeof shop.pickup_address.province === "string" &&
+          shop.pickup_address.province.trim() &&
+          typeof shop.pickup_address.ward === "string" &&
+          shop.pickup_address.ward.trim()
+        ) {
+          validateAdminLocation(
+            shop.pickup_address.province,
+            shop.pickup_address.ward,
+            `${prefix}.pickup_address`,
+            errors
+          );
+        }
       }
 
       if (typeof shop.logo_image !== "string" || !imageKeys.has(shop.logo_image)) {
@@ -484,6 +633,8 @@ export function validateSeedDataDir(dataDir, opts = {}) {
             leafCategories,
             seenSkuCodes,
             legacySkuCodes,
+            skuMetaByCode,
+            shopSlug: typeof shop.slug === "string" ? shop.slug : "",
             compiledBanned,
             checkBanned: true,
             errors,
@@ -532,13 +683,81 @@ export function validateSeedDataDir(dataDir, opts = {}) {
         }
       }
 
+      const shopVoucherMap = new Map();
+      if (!Array.isArray(shop.vouchers) || shop.vouchers.length === 0) {
+        errors.push(`${prefix}: thiếu danh sách vouchers cửa hàng`);
+      } else {
+        for (let i = 0; i < shop.vouchers.length; i += 1) {
+          const v = shop.vouchers[i];
+          const vp = `${prefix}.vouchers[${i}]`;
+          if (!isPlainObject(v)) {
+            errors.push(`${vp}: voucher phải là object`);
+            continue;
+          }
+          const rawCode = typeof v.code === "string" ? v.code.trim().toUpperCase() : "";
+          if (!rawCode || !VOUCHER_CODE_RE.test(rawCode)) {
+            errors.push(`${vp}: mã voucher không hợp lệ (${JSON.stringify(v.code)})`);
+          } else if (seenVoucherCodes.has(rawCode) || legacyVoucherCodes.has(rawCode)) {
+            errors.push(`${vp}: trùng mã voucher "${rawCode}"`);
+          } else {
+            seenVoucherCodes.add(rawCode);
+            shopVoucherMap.set(rawCode, v);
+          }
+          if (typeof v.name !== "string" || !v.name.trim()) {
+            errors.push(`${vp}: thiếu name`);
+          }
+          if (v.discount_type === "PERCENT") {
+            if (!Number.isInteger(v.value) || v.value < 1 || v.value > 90) {
+              errors.push(
+                `${vp}: voucher PERCENT phải có value nguyên 1..90 (nhận ${JSON.stringify(v.value)})`
+              );
+            }
+            if (!Number.isInteger(v.max_discount_vnd) || v.max_discount_vnd <= 0) {
+              errors.push(`${vp}: voucher PERCENT phải có max_discount_vnd nguyên dương`);
+            }
+          } else if (v.discount_type === "FIXED") {
+            if (!Number.isInteger(v.value) || v.value <= 0) {
+              errors.push(
+                `${vp}: voucher FIXED phải có value nguyên dương (nhận ${JSON.stringify(v.value)})`
+              );
+            }
+            if (
+              v.max_discount_vnd !== undefined &&
+              (!Number.isInteger(v.max_discount_vnd) || v.max_discount_vnd < 0)
+            ) {
+              errors.push(`${vp}: max_discount_vnd phải là số nguyên >= 0`);
+            }
+          } else {
+            errors.push(`${vp}: discount_type phải là PERCENT hoặc FIXED`);
+          }
+          if (!Number.isInteger(v.min_order_vnd) || v.min_order_vnd < 0) {
+            errors.push(`${vp}: min_order_vnd phải là số nguyên >= 0`);
+          }
+          if (!Number.isInteger(v.quota) || v.quota <= 0) {
+            errors.push(`${vp}: quota phải là số nguyên dương`);
+          }
+          if (!Number.isInteger(v.days) || v.days <= 0) {
+            errors.push(`${vp}: days phải là số nguyên dương`);
+          }
+        }
+      }
+      if (typeof shop.slug === "string") {
+        shopVouchersBySlug.set(shop.slug, shopVoucherMap);
+      }
+
       if (!isPlainObject(shop.site)) {
         errors.push(`${prefix}: thiếu site`);
       } else {
         if (!ALLOWED_TEMPLATE_KEYS.has(shop.site.template_key)) {
           errors.push(
-            `${prefix}: site.template_key "${shop.site.template_key}" không thuộc 8 mẫu hợp lệ`
+            `${prefix}: site.template_key "${shop.site.template_key}" không thuộc 7 mẫu hợp lệ (cấm craft-atelier cho shop mới)`
           );
+        }
+        if (
+          shop.site.config?.template_id === "craft-atelier" ||
+          shop.site.config?.layout?.archetype === "craft-atelier"
+        ) {
+          errors.push(`${prefix}: site.config không được dùng mẫu craft-atelier cho shop mới`);
         }
         if (!isPlainObject(shop.site.config)) {
           errors.push(`${prefix}: thiếu site.config`);
@@ -550,7 +769,9 @@ export function validateSeedDataDir(dataDir, opts = {}) {
             shop.site.config,
             (imgKey, loc) => {
               if (!imageKeys.has(imgKey)) {
-                errors.push(`${prefix}: ${loc} tham chiếu khóa ảnh "${imgKey}" không có trong images.json`);
+                errors.push(
+                  `${prefix}: ${loc} tham chiếu khóa ảnh "${imgKey}" không có trong images.json`
+                );
               }
             },
             (staticPath, loc) => {
@@ -568,22 +789,33 @@ export function validateSeedDataDir(dataDir, opts = {}) {
               );
             }
           }
-          const sections = Array.isArray(shop.site.config.sections) ? shop.site.config.sections : [];
+          const sections = Array.isArray(shop.site.config.sections)
+            ? shop.site.config.sections
+            : [];
           const heroText = sections
             .filter((s) => s?.type === "hero")
-            .map((s) => `${s?.props?.eyebrow ?? ""} ${s?.props?.title ?? ""} ${s?.props?.subtitle ?? ""}`)
+            .map(
+              (s) =>
+                `${s?.props?.eyebrow ?? ""} ${s?.props?.title ?? ""} ${s?.props?.subtitle ?? ""}`
+            )
             .join(" ");
           if (!/cửa hàng mẫu/i.test(heroText)) {
-            errors.push(`${prefix}: khối đầu trang (hero) của site.config thiếu nhãn "Cửa hàng mẫu"`);
+            errors.push(
+              `${prefix}: khối đầu trang (hero) của site.config thiếu nhãn "Cửa hàng mẫu"`
+            );
           }
           const aboutText = [
-            ...sections.filter((s) => s?.type === "text").map((s) => `${s?.props?.title ?? ""} ${s?.props?.body ?? ""}`),
+            ...sections
+              .filter((s) => s?.type === "text")
+              .map((s) => `${s?.props?.title ?? ""} ${s?.props?.body ?? ""}`),
             ...(Array.isArray(shop.site.config.pages?.info?.sections)
               ? shop.site.config.pages.info.sections.map((s) => JSON.stringify(s?.props ?? ""))
               : []),
           ].join(" ");
           if (!/cửa hàng mẫu/i.test(aboutText)) {
-            errors.push(`${prefix}: trang Giới thiệu (section text/info) thiếu nhãn "Cửa hàng mẫu"`);
+            errors.push(
+              `${prefix}: trang Giới thiệu (section text/info) thiếu nhãn "Cửa hàng mẫu"`
+            );
           }
           if (!/ảnh minh ho[ạa]:/i.test(aboutText)) {
             errors.push(`${prefix}: trang Giới thiệu thiếu dòng ghi nguồn "Ảnh minh hoạ: ..."`);
@@ -616,6 +848,12 @@ export function validateSeedDataDir(dataDir, opts = {}) {
         const buyerKeys = new Set();
         const buyerEmails = new Set();
 
+        if ("shop_vouchers" in activity) {
+          errors.push(
+            "activity.json không còn trường shop_vouchers (voucher cửa hàng đặt trong trường vouchers của từng file shops/*.json)"
+          );
+        }
+
         if (Array.isArray(activity.buyers)) {
           for (let i = 0; i < activity.buyers.length; i += 1) {
             const b = activity.buyers[i];
@@ -638,40 +876,31 @@ export function validateSeedDataDir(dataDir, opts = {}) {
             } else {
               buyerEmails.add(b.email_local);
             }
+            if (typeof b.full_name !== "string" || !b.full_name.trim()) {
+              errors.push(`${bp}: thiếu full_name`);
+            }
+            if (typeof b.phone !== "string" || !b.phone.trim()) {
+              errors.push(`${bp}: thiếu phone`);
+            }
             if (!Number.isInteger(b.coins) || b.coins < 0) {
               errors.push(`${bp}: coins phải là số nguyên >= 0`);
             }
-          }
-        }
-
-        if (Array.isArray(activity.shop_vouchers)) {
-          for (let i = 0; i < activity.shop_vouchers.length; i += 1) {
-            const v = activity.shop_vouchers[i];
-            const vp = `activity.shop_vouchers[${i}]`;
-            if (!isPlainObject(v)) {
-              errors.push(`${vp}: phải là object`);
-              continue;
-            }
-            if (!knownShopSlugs.has(v.shop_slug)) {
-              errors.push(`${vp}: shop_slug "${v.shop_slug}" không tồn tại`);
-            }
-            if (v.discount_type !== "PERCENT" && v.discount_type !== "FIXED") {
-              errors.push(`${vp}: discount_type phải là PERCENT hoặc FIXED`);
-            }
-            if (!Number.isInteger(v.value) || v.value <= 0) {
-              errors.push(`${vp}: value phải là số nguyên dương`);
-            }
-            if (!Number.isInteger(v.max_discount_vnd) || v.max_discount_vnd < 0) {
-              errors.push(`${vp}: max_discount_vnd phải là số nguyên >= 0`);
-            }
-            if (!Number.isInteger(v.min_order_vnd) || v.min_order_vnd < 0) {
-              errors.push(`${vp}: min_order_vnd phải là số nguyên >= 0`);
-            }
-            if (!Number.isInteger(v.quota) || v.quota <= 0) {
-              errors.push(`${vp}: quota phải là số nguyên dương`);
-            }
-            if (!Number.isInteger(v.days) || v.days <= 0) {
-              errors.push(`${vp}: days phải là số nguyên dương`);
+            if (!isPlainObject(b.address)) {
+              errors.push(`${bp}: thiếu address`);
+            } else {
+              for (const f of ["recipient_name", "phone", "province", "ward", "street"]) {
+                if (typeof b.address[f] !== "string" || !b.address[f].trim()) {
+                  errors.push(`${bp}: address.${f} bắt buộc`);
+                }
+              }
+              if (
+                typeof b.address.province === "string" &&
+                b.address.province.trim() &&
+                typeof b.address.ward === "string" &&
+                b.address.ward.trim()
+              ) {
+                validateAdminLocation(b.address.province, b.address.ward, `${bp}.address`, errors);
+              }
             }
           }
         }
@@ -686,6 +915,9 @@ export function validateSeedDataDir(dataDir, opts = {}) {
             }
             if (!ALLOWED_MODERATION_STATUSES.has(mp.status)) {
               errors.push(`${label}: status "${mp.status}" không hợp lệ`);
+            }
+            if (mp.status === "REJECTED" && (typeof mp.reason !== "string" || !mp.reason.trim())) {
+              errors.push(`${label}: trạng thái REJECTED bắt buộc có reason`);
             }
             if (typeof mp.shop_slug !== "string" || !knownShopSlugs.has(mp.shop_slug)) {
               errors.push(`${label}: shop_slug "${mp.shop_slug}" không tồn tại`);
@@ -705,6 +937,7 @@ export function validateSeedDataDir(dataDir, opts = {}) {
         }
 
         const allKnownSkuCodes = new Set([...seenSkuCodes, ...legacySkuCodes]);
+        const orderedQtyBySku = new Map();
         if (Array.isArray(activity.orders)) {
           const seenOrderKeys = new Set();
           for (let i = 0; i < activity.orders.length; i += 1) {
@@ -733,16 +966,52 @@ export function validateSeedDataDir(dataDir, opts = {}) {
             if (!ALLOWED_ORDER_TARGET_STATUSES.has(o.target_status)) {
               errors.push(`${op}: target_status "${o.target_status}" không hợp lệ`);
             }
+            let subtotalVnd = 0;
             if (!Array.isArray(o.items) || o.items.length === 0) {
               errors.push(`${op}: thiếu items`);
             } else {
               for (const item of o.items) {
-                if (!allKnownSkuCodes.has(item?.sku_code)) {
-                  errors.push(`${op}: sku_code "${item?.sku_code}" không tồn tại`);
+                const code = item?.sku_code;
+                const qty = item?.quantity;
+                if (!allKnownSkuCodes.has(code)) {
+                  errors.push(`${op}: sku_code "${code}" không tồn tại`);
+                } else {
+                  const meta = skuMetaByCode.get(code);
+                  if (meta && meta.shopSlug && o.shop_slug && meta.shopSlug !== o.shop_slug) {
+                    errors.push(
+                      `${op}: sku_code "${code}" thuộc cửa hàng "${meta.shopSlug}", không phải "${o.shop_slug}"`
+                    );
+                  }
+                  if (meta && Number.isInteger(meta.priceVnd) && Number.isInteger(qty) && qty > 0) {
+                    subtotalVnd += meta.priceVnd * qty;
+                  }
+                  if (
+                    o.target_status !== "CANCELLED" &&
+                    o.target_status !== "RETURNED" &&
+                    Number.isInteger(qty) &&
+                    qty > 0
+                  ) {
+                    orderedQtyBySku.set(code, (orderedQtyBySku.get(code) || 0) + qty);
+                  }
                 }
-                if (!Number.isInteger(item?.quantity) || item.quantity <= 0) {
+                if (!Number.isInteger(qty) || qty <= 0) {
                   errors.push(`${op}: quantity phải là số nguyên dương`);
                 }
+              }
+            }
+            if (o.voucher_code !== undefined) {
+              const code =
+                typeof o.voucher_code === "string" ? o.voucher_code.trim().toUpperCase() : "";
+              const shopVoucherMap = shopVouchersBySlug.get(o.shop_slug);
+              const voucher = shopVoucherMap?.get(code);
+              if (!code || !voucher) {
+                errors.push(
+                  `${op}: voucher_code "${o.voucher_code}" không tồn tại ở cửa hàng "${o.shop_slug}"`
+                );
+              } else if (subtotalVnd < voucher.min_order_vnd) {
+                errors.push(
+                  `${op}: tổng tiền đơn (${subtotalVnd}) nhỏ hơn min_order_vnd (${voucher.min_order_vnd}) của voucher "${code}"`
+                );
               }
             }
             if (o.review !== undefined) {
@@ -762,6 +1031,14 @@ export function validateSeedDataDir(dataDir, opts = {}) {
               if (typeof o.review?.comment !== "string" || !o.review.comment.trim()) {
                 errors.push(`${op}: review.comment bắt buộc`);
               }
+            }
+          }
+          for (const [skuCode, usedQty] of orderedQtyBySku.entries()) {
+            const meta = skuMetaByCode.get(skuCode);
+            if (meta && Number.isInteger(meta.stock) && usedQty > meta.stock) {
+              errors.push(
+                `activity.orders: tổng số lượng đặt SKU "${skuCode}" (${usedQty}) vượt tồn kho (${meta.stock})`
+              );
             }
           }
         }
@@ -1024,7 +1301,10 @@ async function runCliChecks() {
       assert.ok(p.material && p.materialLabel, `Missing material on ${p.id}`);
       assert.ok(p.fitType, `Missing fitType on ${p.id}`);
       assert.ok(p.occasion && p.occasion.length > 0, `Missing occasion on ${p.id}`);
-      assert.ok(p.fabricFeatures && p.fabricFeatures.length > 0, `Missing fabricFeatures on ${p.id}`);
+      assert.ok(
+        p.fabricFeatures && p.fabricFeatures.length > 0,
+        `Missing fabricFeatures on ${p.id}`
+      );
       assert.ok(p.slaText, `Missing slaText on ${p.id}`);
       assert.ok(p.modelInfo && p.modelInfo.length > 0, `Missing modelInfo on ${p.id}`);
       assert.ok(p.faqs && p.faqs.length > 0, `Missing faqs on ${p.id}`);
@@ -1097,7 +1377,10 @@ async function runCliChecks() {
       ...Object.values(MODEL_SHOTS),
     ];
     for (const asset of allMedia) {
-      assert.ok(asset.src && asset.alt && asset.alt.length >= 10, `Invalid media asset ${asset.src}`);
+      assert.ok(
+        asset.src && asset.alt && asset.alt.length >= 10,
+        `Invalid media asset ${asset.src}`
+      );
       assert.ok(
         Number.isInteger(asset.width) &&
           asset.width > 0 &&
@@ -1166,10 +1449,27 @@ async function runCliChecks() {
   check("tools/seed/data contract (categories, banned keywords, images, shops, activity)", () => {
     const legacySkuCodes = new Set(PRODUCTS.flatMap((p) => p.skus.map((s) => s.skuCode)));
     const legacyShopSlugs = new Set(SHOPS.map((s) => s.slug));
+    const legacyShopSlugById = new Map(SHOPS.map((s) => [s.id, s.slug]));
+    const legacyVoucherCodes = new Set(VOUCHERS.map((v) => v.code.trim().toUpperCase()));
+    const legacyShopVouchersBySlug = new Map();
+    for (const v of VOUCHERS) {
+      if (v.scope !== "shop" || !v.shopId) continue;
+      const slug = legacyShopSlugById.get(v.shopId);
+      if (!slug) continue;
+      const map = legacyShopVouchersBySlug.get(slug) || new Map();
+      map.set(v.code.trim().toUpperCase(), {
+        code: v.code.trim().toUpperCase(),
+        min_order_vnd: v.minOrderValue,
+      });
+      legacyShopVouchersBySlug.set(slug, map);
+    }
     const result = validateSeedDataDir(SEED_DATA_DIR, {
       legacySkuCodes,
       legacyProducts: PRODUCTS,
       legacyShopSlugs,
+      legacyShopSlugById,
+      legacyVoucherCodes,
+      legacyShopVouchersBySlug,
     });
     assert.equal(
       result.ok,
@@ -1181,8 +1481,7 @@ async function runCliChecks() {
   console.log(`\nALL ${passed} DATA INTEGRITY CHECKS PASSED.`);
 }
 
-const isEntrypoint =
-  typeof process.argv[1] === "string" && resolve(process.argv[1]) === __filename;
+const isEntrypoint = typeof process.argv[1] === "string" && resolve(process.argv[1]) === __filename;
 if (isEntrypoint) {
   await runCliChecks();
 }

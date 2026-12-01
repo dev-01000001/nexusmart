@@ -546,6 +546,28 @@
       ]
     }
   ],
+  "vouchers": [
+    {
+      "code": "GOMMENLAM10",
+      "name": "Giảm 10% tối đa 60.000₫ cho đơn gốm từ 400.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 60000,
+      "min_order_vnd": 400000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "GOMBATRANG30",
+      "name": "Giảm 30.000₫ cho đơn từ 250.000₫ tại Gốm Men Lam Bát Tràng",
+      "discount_type": "FIXED",
+      "value": 30000,
+      "max_discount_vnd": 30000,
+      "min_order_vnd": 250000,
+      "quota": 200,
+      "days": 365
+    }
+  ],
   "site": {
     "template_key": "editorial",
     "config": {

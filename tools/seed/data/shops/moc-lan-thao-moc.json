@@ -1,0 +1,508 @@
+{
+  "slug": "moc-lan-thao-moc",
+  "name": "Mộc Lan Thảo Mộc",
+  "subdomain": "moc-lan-thao-moc",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Cửa hàng mỹ phẩm và chăm sóc cá nhân chiết xuất thảo mộc, tinh dầu thiên nhiên và xà phòng thủ công từ cao nguyên Đà Lạt, Lâm Đồng.",
+  "tagline": "Tinh dầu, xà phòng thủ công và dưỡng da thảo mộc dịu nhẹ từ Đà Lạt",
+  "seller": {
+    "full_name": "Đặng Thảo Phương",
+    "phone": "0919745820",
+    "email_local": "moc-lan-thao-moc"
+  },
+  "pickup_address": {
+    "recipient_name": "Xưởng Mộc Lan Thảo Mộc",
+    "phone": "0919745820",
+    "province": "Tỉnh Lâm Đồng",
+    "ward": "Phường Xuân Hương - Đà Lạt",
+    "street": "Số 32 đường Trần Phú"
+  },
+  "logo_image": "thao-moc/logo",
+  "banner_image": "thao-moc/banner",
+  "products": [
+    {
+      "key": "tinh-dau-sa-chanh-thien-nhien",
+      "name": "Tinh dầu sả chanh nguyên chất lọ thủy tinh tối màu",
+      "category_slug": "cham-soc-co-the-toc",
+      "description": "Tinh dầu chưng cất lôi cuốn hơi nước từ thân lá sả chanh tươi vùng cao nguyên Lâm Đồng, đóng chai thủy tinh tối màu có ống nhỏ giọt tiện định lượng. Hương thơm sả chanh thanh mát giúp làm thơm phòng khách, phòng làm việc hoặc kết hợp cùng máy khuếch tán và đèn xông tinh dầu để tạo cảm giác thư thái. Có thể nhỏ 3–5 giọt vào nước lau sàn giúp nhà cửa thơm dịu tự nhiên. Lưu ý không uống trực tiếp và pha loãng với dầu nền trước khi thoa lên da.",
+      "images": ["thao-moc/tinh-dau-hong", "thao-moc/tinh-dau-canh", "thao-moc/tinh-dau-la"],
+      "skus": [
+        {
+          "sku_code": "MLT-TD01-10",
+          "name": "Lọ 10 ml — Nắp nhỏ giọt",
+          "attributes": { "Dung tích": "10 ml", "Hương thơm": "Sả chanh thanh mát" },
+          "price_vnd": 95000,
+          "stock": 40,
+          "weight_grams": 70,
+          "image": "thao-moc/tinh-dau-hong"
+        },
+        {
+          "sku_code": "MLT-TD01-30",
+          "name": "Lọ 30 ml — Dùng cho máy khuếch tán",
+          "attributes": { "Dung tích": "30 ml", "Hương thơm": "Sả chanh thanh mát" },
+          "price_vnd": 225000,
+          "stock": 22,
+          "weight_grams": 130,
+          "image": "thao-moc/tinh-dau-canh"
+        }
+      ]
+    },
+    {
+      "key": "tinh-dau-oai-huong-da-lat",
+      "name": "Tinh dầu hoa oải hương Đà Lạt xông phòng thư giãn",
+      "category_slug": "cham-soc-co-the-toc",
+      "description": "Tinh dầu chiết xuất từ nụ hoa oải hương canh tác tại cao nguyên Đà Lạt, mang hương thảo mộc dịu ngọt và dễ chịu cho không gian phòng ngủ vào buổi tối. Sản phẩm đóng chai thủy tinh dày bảo vệ tinh dầu khỏi ánh sáng, dễ sử dụng với máy khuếch tán siêu âm, đá khuếch tán hoặc nhỏ 1–2 giọt vào nước ấm ngâm chân sau ngày làm việc. Tránh để tinh dầu nguyên chất rơi vào mắt và đậy nắp kín sau mỗi lần sử dụng.",
+      "images": ["thao-moc/oai-huong-lo", "thao-moc/oai-huong-hoa", "thao-moc/oai-huong-nen"],
+      "skus": [
+        {
+          "sku_code": "MLT-OH02-10",
+          "name": "Lọ 10 ml — Nguyên chất",
+          "attributes": { "Dung tích": "10 ml", "Hương thơm": "Oải hương dịu nhẹ" },
+          "price_vnd": 135000,
+          "stock": 30,
+          "weight_grams": 70,
+          "image": "thao-moc/oai-huong-lo"
+        },
+        {
+          "sku_code": "MLT-OH02-30",
+          "name": "Lọ 30 ml — Gia đình",
+          "attributes": { "Dung tích": "30 ml", "Hương thơm": "Oải hương dịu nhẹ" },
+          "price_vnd": 320000,
+          "stock": 14,
+          "weight_grams": 130,
+          "image": "thao-moc/oai-huong-hoa"
+        }
+      ]
+    },
+    {
+      "key": "xa-phong-thao-moc-thu-cong",
+      "name": "Xà phòng thảo mộc làm tay dầu ô liu và bơ hạt mỡ",
+      "category_slug": "cham-soc-co-the-toc",
+      "description": "Bánh xà phòng chế tác theo phương pháp lạnh thủ công từ dầu ô liu, dầu dừa và bơ hạt mỡ, ủ chín tự nhiên 4 tuần giúp giữ lại lượng glycerin dịu nhẹ cho da khi tắm và rửa tay hằng ngày. Sản phẩm tạo bọt mịn vừa phải, không gây cảm giác khô căng sau khi xả sạch với nước, có ba mùi hương thảo mộc tự nhiên từ tinh dầu oải hương, hoa hồng và trà xanh. Nên đặt bánh xà phòng trên khay thoát nước khô ráo sau mỗi lần dùng để dùng được lâu hơn.",
+      "images": ["thao-moc/xa-phong-moc", "thao-moc/xa-phong-hoa", "thao-moc/xa-phong-goi"],
+      "skus": [
+        {
+          "sku_code": "MLT-XP03-OM",
+          "name": "Bánh 100 g — Mộc yến mạch & mật ong",
+          "attributes": { "Khối lượng": "100 g", "Hương thơm": "Yến mạch dịu nhẹ" },
+          "price_vnd": 85000,
+          "stock": 38,
+          "weight_grams": 120,
+          "image": "thao-moc/xa-phong-moc"
+        },
+        {
+          "sku_code": "MLT-XP03-HH",
+          "name": "Bánh 100 g — Đất sét hồng & hoa hồng",
+          "attributes": { "Khối lượng": "100 g", "Hương thơm": "Hoa hồng thảo mộc" },
+          "price_vnd": 89000,
+          "stock": 26,
+          "weight_grams": 120,
+          "image": "thao-moc/xa-phong-hoa"
+        },
+        {
+          "sku_code": "MLT-XP03-B3",
+          "name": "Hộp quà 3 bánh thảo mộc tổng hợp",
+          "attributes": { "Khối lượng": "300 g (3 bánh)", "Quy cách": "Hộp giấy kraft" },
+          "price_vnd": 235000,
+          "stock": 12,
+          "weight_grams": 380,
+          "image": "thao-moc/xa-phong-goi"
+        }
+      ]
+    },
+    {
+      "key": "dau-goi-duong-toc-tinh-dau-dua-buoi",
+      "name": "Dầu gội thảo mộc dầu dừa và tinh dầu vỏ bưởi",
+      "category_slug": "cham-soc-co-the-toc",
+      "description": "Dầu gội làm sạch dịu nhẹ kết hợp chiết xuất thảo mộc truyền thống, dầu dừa ép lạnh và tinh dầu vỏ bưởi thơm mát, giúp loại bỏ bụi bẩn và bã nhờn trên da đầu mà vẫn giữ độ mềm mượt tự nhiên cho sợi tóc. Công thức không chứa silicone nặng tóc, phù hợp dùng hằng ngày cho tóc thường đến tóc khô xơ nhẹ. Làm ướt tóc, lấy lượng vừa đủ tạo bọt nhẹ trên tay rồi mát xa da đầu 2 phút và xả sạch với nước mát.",
+      "images": ["thao-moc/dau-goi-dua", "thao-moc/thao-duoc-la"],
+      "skus": [
+        {
+          "sku_code": "MLT-DG04-300",
+          "name": "Chai 300 ml — Vòi nhấn tiện lợi",
+          "attributes": { "Dung tích": "300 ml", "Loại tóc": "Tóc thường & tóc khô nhẹ" },
+          "price_vnd": 185000,
+          "stock": 30,
+          "weight_grams": 370,
+          "image": "thao-moc/dau-goi-dua"
+        },
+        {
+          "sku_code": "MLT-DG04-500",
+          "name": "Chai 500 ml — Gia đình",
+          "attributes": { "Dung tích": "500 ml", "Loại tóc": "Tóc thường & tóc khô nhẹ" },
+          "price_vnd": 275000,
+          "stock": 15,
+          "weight_grams": 590,
+          "image": "thao-moc/dau-goi-dua"
+        }
+      ]
+    },
+    {
+      "key": "muoi-tam-thao-moc-hoa-kho",
+      "name": "Muối tắm khoáng hồng trộn cánh hoa khô",
+      "category_slug": "cham-soc-co-the-toc",
+      "description": "Muối khoáng hạt mịn phối trộn cánh hoa hồng, nụ oải hương sấy khô và dầu thực vật dưỡng ẩm nhẹ, thích hợp pha bồn tắm nước ấm hoặc dùng ngâm chân thư giãn buổi tối tại nhà. Hạt muối tan đều trong nước ấm, tỏa hương thảo mộc thanh dịu và giúp làn da mềm mịn sau khi tắm. Đóng gói hũ thủy tinh nắp gỗ có muỗng múc riêng sạch sẽ. Tránh dùng trên vùng da đang có vết thương hở và đậy nắp kín sau mỗi lần sử dụng.",
+      "images": ["thao-moc/muoi-tam-hoa", "thao-moc/muoi-tam-hong"],
+      "skus": [
+        {
+          "sku_code": "MLT-MT05-250",
+          "name": "Hũ 250 g — Hoa hồng & muối khoáng",
+          "attributes": { "Khối lượng": "250 g", "Hương thơm": "Hoa hồng thảo mộc" },
+          "price_vnd": 145000,
+          "stock": 27,
+          "weight_grams": 420,
+          "image": "thao-moc/muoi-tam-hong"
+        },
+        {
+          "sku_code": "MLT-MT05-450",
+          "name": "Hũ 450 g — Oải hương & hoa khô",
+          "attributes": { "Khối lượng": "450 g", "Hương thơm": "Oải hương & thảo mộc" },
+          "price_vnd": 235000,
+          "stock": 14,
+          "weight_grams": 690,
+          "image": "thao-moc/muoi-tam-hoa"
+        }
+      ]
+    },
+    {
+      "key": "kem-duong-am-hoa-hong-da-lat",
+      "name": "Kem dưỡng ẩm mềm da chiết xuất hoa hồng và bơ hạt mỡ",
+      "category_slug": "cham-soc-da",
+      "description": "Kem dưỡng ẩm kết cấu mềm mịn thấm nhanh, phối hợp nước cất hoa hồng Đà Lạt, bơ hạt mỡ và vitamin E giúp bổ sung độ ẩm cho làn da khô ráp do ngồi điều hòa hoặc tiết trời hanh khô. Chất kem không gây nhờn rít bí da, hương hoa nhẹ dịu và không chứa cồn khô. Dùng một lượng bằng hạt đậu sau bước làm sạch và cân bằng da vào buổi sáng và buổi tối. Bảo quản nơi mát mẻ, đậy nắp kỹ sau mỗi lần lấy kem.",
+      "images": ["thao-moc/kem-duong-hong", "thao-moc/kem-duong-bo", "thao-moc/kem-duong-trang"],
+      "skus": [
+        {
+          "sku_code": "MLT-KD06-50",
+          "name": "Hũ 50 ml — Dưỡng ẩm dịu nhẹ hằng ngày",
+          "attributes": { "Dung tích": "50 ml", "Loại da": "Da thường & da khô" },
+          "price_vnd": 245000,
+          "stock": 28,
+          "weight_grams": 180,
+          "image": "thao-moc/kem-duong-hong"
+        },
+        {
+          "sku_code": "MLT-KD06-100",
+          "name": "Hũ 100 ml — Cấp ẩm chuyên sâu mùa hanh khô",
+          "attributes": { "Dung tích": "100 ml", "Loại da": "Da khô & hỗn hợp khô" },
+          "price_vnd": 395000,
+          "stock": 11,
+          "weight_grams": 290,
+          "image": "thao-moc/kem-duong-bo"
+        }
+      ]
+    },
+    {
+      "key": "serum-duong-am-thao-moc-lo-nho-giot",
+      "name": "Tinh chất dưỡng ẩm thảo mộc lọ thủy tinh nhỏ giọt",
+      "category_slug": "cham-soc-da",
+      "description": "Tinh chất dưỡng da dạng lỏng nhẹ chứa chiết xuất rau má, hoa cúc La Mã và thành phần giữ ẩm thực vật giúp làm dịu và cấp nước tức thì cho bề mặt da thiếu ẩm. Kết cấu lỏng trong thẩm thấu gọn sau vài giây vỗ nhẹ, dễ kết hợp cùng kem dưỡng ẩm trong chu trình chăm sóc da sáng và tối. Chai thủy tinh nâu có ống bóp giúp lấy đúng 2–3 giọt mỗi lần, hạn chế tiếp xúc không khí. Kiểm tra thử ở vùng da cổ tay nếu bạn có làn da nhạy cảm.",
+      "images": ["thao-moc/serum-thuy-tinh", "thao-moc/serum-hoa", "thao-moc/tinh-dau-la"],
+      "skus": [
+        {
+          "sku_code": "MLT-SR07-30",
+          "name": "Chai 30 ml — Cấp ẩm & làm dịu da",
+          "attributes": { "Dung tích": "30 ml", "Kết cấu": "Lỏng nhẹ thấm nhanh" },
+          "price_vnd": 295000,
+          "stock": 24,
+          "weight_grams": 140,
+          "image": "thao-moc/serum-thuy-tinh"
+        },
+        {
+          "sku_code": "MLT-SR07-50",
+          "name": "Chai 50 ml — Tiết kiệm",
+          "attributes": { "Dung tích": "50 ml", "Kết cấu": "Lỏng nhẹ thấm nhanh" },
+          "price_vnd": 430000,
+          "stock": 4,
+          "weight_grams": 190,
+          "image": "thao-moc/serum-hoa"
+        }
+      ]
+    },
+    {
+      "key": "son-duong-moi-sap-ong-mat-ong",
+      "name": "Son dưỡng môi sáp ong và dầu hạnh nhân không màu",
+      "category_slug": "cham-soc-da",
+      "description": "Son dưỡng môi thành phần đơn giản từ sáp ong nguyên chất, bơ ca cao, dầu hạnh nhân và vitamin E giúp làm mềm môi khô nẻ trong phòng máy lạnh hoặc mùa lạnh. Chất sáp êm mượt không bóng dính, hoàn toàn không hương liệu tổng hợp và không màu, phù hợp dùng riêng hằng ngày cho cả nam và nữ hoặc làm lớp lót trước khi thoa son màu. Bảo quản nơi khô thoáng, tránh để trong cốp xe nhiệt độ cao.",
+      "images": ["thao-moc/son-sap-ong", "thao-moc/sap-ong-tho"],
+      "skus": [
+        {
+          "sku_code": "MLT-SD08-1T",
+          "name": "Hũ 15 g — Sáp ong & bơ ca cao",
+          "attributes": { "Khối lượng": "15 g", "Loại": "Không màu, mùi mật ong tự nhiên" },
+          "price_vnd": 79000,
+          "stock": 45,
+          "weight_grams": 65,
+          "image": "thao-moc/son-sap-ong"
+        },
+        {
+          "sku_code": "MLT-SD08-B2",
+          "name": "Bộ 2 hũ 15 g — Dưỡng sáng & tối",
+          "attributes": { "Khối lượng": "2 x 15 g", "Loại": "Không màu, mùi mật ong tự nhiên" },
+          "price_vnd": 145000,
+          "stock": 20,
+          "weight_grams": 120,
+          "image": "thao-moc/son-sap-ong"
+        }
+      ]
+    },
+    {
+      "key": "tay-te-bao-chet-ca-phe-mat-ong",
+      "name": "Tẩy tế bào chết toàn thân cà phê rang và mật ong",
+      "category_slug": "cham-soc-co-the-toc",
+      "description": "Hỗn hợp tẩy tế bào chết cơ thể từ bột cà phê Đắk Lắk xay mịn vừa, mật ong rừng và dầu dừa ép lạnh giúp nhẹ nhàng làm sạch lớp da chết khô sần ở khuỷu tay, đầu gối và toàn thân mà không gây trầy rát. Hương cà phê rang hòa quyện mật ong ấm áp, để lại làn da mềm mại ngay sau khi xả nước. Sử dụng 1–2 lần mỗi tuần trên da ướt, mát xa nhẹ theo vòng tròn khoảng 2 phút rồi tắm sạch lại bằng nước ấm.",
+      "images": ["thao-moc/tay-da-ca-phe", "thao-moc/mat-ong-thao-moc", "thao-moc/hu-thao-moc"],
+      "skus": [
+        {
+          "sku_code": "MLT-TC09-200",
+          "name": "Hũ 200 g — Cà phê & dầu dừa",
+          "attributes": { "Khối lượng": "200 g", "Công dụng": "Làm sạch da chết cơ thể" },
+          "price_vnd": 155000,
+          "stock": 32,
+          "weight_grams": 290,
+          "image": "thao-moc/tay-da-ca-phe"
+        },
+        {
+          "sku_code": "MLT-TC09-400",
+          "name": "Hũ 400 g — Cà phê & mật ong",
+          "attributes": { "Khối lượng": "400 g", "Công dụng": "Làm sạch da chết cơ thể" },
+          "price_vnd": 275000,
+          "stock": 0,
+          "weight_grams": 520,
+          "image": "thao-moc/mat-ong-thao-moc"
+        }
+      ]
+    },
+    {
+      "key": "nen-thom-sap-dau-nanh-tinh-dau",
+      "name": "Nến thơm sáp đậu nành pha tinh dầu thảo mộc",
+      "category_slug": "cham-soc-co-the-toc",
+      "description": "Nến thơm rót tay hoàn toàn từ sáp đậu nành thực vật kết hợp bấc cotton không chì và tinh dầu thảo mộc Đà Lạt, cho ngọn lửa êm ít khói và thời gian cháy lên đến 35 giờ cho hũ 180 g. Đựng trong hũ thủy tinh nắp vặn giữ hương lâu khi không đốt, phù hợp đặt ở phòng ngủ, bàn làm việc hoặc góc tắm thư giãn. Nên cắt bấc còn khoảng 5 mm trước mỗi lần đốt và để bề mặt sáp chảy đều trong lần đốt đầu tiên.",
+      "images": ["thao-moc/nen-thom-hu", "thao-moc/oai-huong-nen"],
+      "skus": [
+        {
+          "sku_code": "MLT-NT10-OH",
+          "name": "Hũ 180 g — Hương oải hương & gỗ tuyết tùng",
+          "attributes": { "Khối lượng sáp": "180 g", "Thời gian cháy": "Khoảng 35 giờ" },
+          "price_vnd": 195000,
+          "stock": 25,
+          "weight_grams": 410,
+          "image": "thao-moc/nen-thom-hu"
+        },
+        {
+          "sku_code": "MLT-NT10-SC",
+          "name": "Hũ 180 g — Hương sả chanh & cam ngọt",
+          "attributes": { "Khối lượng sáp": "180 g", "Thời gian cháy": "Khoảng 35 giờ" },
+          "price_vnd": 195000,
+          "stock": 18,
+          "weight_grams": 410,
+          "image": "thao-moc/oai-huong-nen"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "duong-da-diu-nhe-thao-moc",
+      "title": "Dưỡng Da Dịu Nhẹ Chiết Xuất Thảo Mộc",
+      "description": "Kem dưỡng ẩm hoa hồng, tinh chất cấp ẩm lọ nhỏ giọt, son dưỡng sáp ong và tẩy tế bào chết cà phê mật ong.",
+      "cover_image": "thao-moc/kem-duong-hong",
+      "product_keys": [
+        "kem-duong-am-hoa-hong-da-lat",
+        "serum-duong-am-thao-moc-lo-nho-giot",
+        "son-duong-moi-sap-ong-mat-ong",
+        "tay-te-bao-chet-ca-phe-mat-ong"
+      ]
+    },
+    {
+      "slug": "tinh-dau-va-cham-soc-co-the",
+      "title": "Tinh Dầu, Xà Phòng & Chăm Sóc Cơ Thể",
+      "description": "Tinh dầu sả chanh, oải hương Đà Lạt, xà phòng làm tay, dầu gội vỏ bưởi, muối tắm hoa khô và nến thơm sáp đậu nành.",
+      "cover_image": "thao-moc/banner",
+      "product_keys": [
+        "tinh-dau-sa-chanh-thien-nhien",
+        "tinh-dau-oai-huong-da-lat",
+        "xa-phong-thao-moc-thu-cong",
+        "dau-goi-duong-toc-tinh-dau-dua-buoi",
+        "muoi-tam-thao-moc-hoa-kho",
+        "nen-thom-sap-dau-nanh-tinh-dau"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "MOCLAN10",
+      "name": "Giảm 10% tối đa 50.000₫ cho đơn thảo mộc từ 300.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 50000,
+      "min_order_vnd": 300000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "DALAT25",
+      "name": "Giảm 25.000₫ cho đơn từ 180.000₫ tại Mộc Lan Thảo Mộc",
+      "discount_type": "FIXED",
+      "value": 25000,
+      "max_discount_vnd": 25000,
+      "min_order_vnd": 180000,
+      "quota": 200,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "minimal-fashion",
+    "config": {
+      "schema_version": 2,
+      "template_id": "minimal-fashion",
+      "theme": {
+        "bg_color": "#FBF9F7",
+        "surface_color": "#FFFFFF",
+        "text_color": "#231E21",
+        "accent_color": "#5C4B6E",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "inter",
+        "logo_url": "img:thao-moc/logo",
+        "banner_url": "img:thao-moc/banner",
+        "brand_name": "Mộc Lan Thảo Mộc",
+        "tagline": "Tinh dầu, xà phòng thủ công và dưỡng da thảo mộc dịu nhẹ từ Đà Lạt",
+        "radius": "none",
+        "density": "airy"
+      },
+      "layout": {
+        "archetype": "minimal-fashion",
+        "header_style": "minimal-split",
+        "footer_style": "minimal-row",
+        "container_width": "standard",
+        "card_style": "minimal",
+        "show_announcement": false,
+        "announcement_text": "",
+        "slots": { "search": true, "chat": true, "assistant": true }
+      },
+      "sections": [
+        {
+          "id": "ml-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "centered",
+          "settings": { "surface": "bg", "padding": "generous", "align": "center" },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Cao nguyên Đà Lạt",
+            "title": "Chăm sóc da và cơ thể dịu nhẹ từ thảo mộc",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Tinh dầu chưng cất, xà phòng làm tay và kem dưỡng chiết xuất thực vật tối giản.",
+            "image_url": "img:thao-moc/banner",
+            "cta_label": "Khám phá sản phẩm",
+            "cta_href": "/products"
+          },
+          "blocks": [
+            {
+              "id": "ml-hero-b1",
+              "type": "badge",
+              "props": { "label": "Thảo mộc Đà Lạt", "tone": "neutral" }
+            }
+          ]
+        },
+        {
+          "id": "ml-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "grid-3",
+          "settings": { "surface": "surface", "padding": "generous", "columns": 3 },
+          "props": {
+            "title": "Tuyển chọn dưỡng da & hương thơm",
+            "subtitle": "Công thức tối giản, công bố rõ thành phần và hướng dẫn sử dụng trên từng chai lọ.",
+            "product_ids": [],
+            "limit": 6
+          }
+        },
+        {
+          "id": "ml-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "grid",
+          "settings": { "surface": "bg", "padding": "normal" },
+          "props": {
+            "title": "Mã giảm giá Mộc Lan Thảo Mộc",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng ngay trong giỏ hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "ml-story",
+          "type": "text",
+          "visible": true,
+          "variant": "centered",
+          "settings": { "surface": "surface", "padding": "generous", "align": "center" },
+          "props": {
+            "title": "Hương thơm và dưỡng chất từ nguồn hoa lá Đà Lạt",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Mộc Lan Thảo Mộc chưng cất tinh dầu và bào chế lô nhỏ các dòng xà phòng làm tay, muối tắm, son sáp ong và kem dưỡng ẩm tại phường Xuân Hương - Đà Lạt, tỉnh Lâm Đồng.\n\nMỗi chai lọ thủy tinh đều bọc xốp khí chống vỡ, niêm phong nắp kỹ lưỡng và in rõ ngày sản xuất, hạn sử dụng.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "center"
+          }
+        },
+        {
+          "id": "ml-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "grid",
+          "settings": { "surface": "bg", "padding": "normal", "columns": 3 },
+          "props": {
+            "title": "Cam kết chất lượng và giao nhận",
+            "items": [
+              {
+                "heading": "Đóng gói chống vỡ chai thủy tinh",
+                "detail": "Bọc xốp khí dày từng lọ tinh dầu, serum và hũ kem dưỡng khi giao đi toàn quốc."
+              },
+              {
+                "heading": "Thành phần minh bạch",
+                "detail": "Công bố đầy đủ nguyên liệu thảo mộc, dung tích và hạn sử dụng rõ ràng."
+              },
+              {
+                "heading": "Đổi trả minh bạch 7 ngày",
+                "detail": "Hỗ trợ yêu cầu trả hàng/hoàn tiền nếu sản phẩm rò rỉ, vỡ nắp hoặc giao sai mùi hương."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "minimal-gallery",
+          "columns": 3,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Danh mục mỹ phẩm & tinh dầu thảo mộc",
+          "intro_subtitle": "Tinh dầu nguyên chất, xà phòng thủ công, dưỡng da và chăm sóc cơ thể.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "classic-split",
+          "gallery_style": "thumbnails",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "split-summary",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Đóng gói chống vỡ lọ thủy tinh, đồng kiểm khi nhận.",
+          "sections": []
+        },
+        "info": {
+          "layout": "split-hero",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Mộc Lan Thảo Mộc — Tinh dầu & dưỡng da thảo mộc Đà Lạt",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Tinh dầu sả chanh, oải hương, xà phòng làm tay và dưỡng ẩm dịu nhẹ từ Đà Lạt.",
+        "og_image_url": "img:thao-moc/banner"
+      }
+    }
+  }
+}

@@ -1,0 +1,561 @@
+{
+  "slug": "bep-nho-tien-ich",
+  "name": "Bếp Nhỏ Tiện Ích",
+  "subdomain": "bep-nho-tien-ich",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Thiết bị gia dụng điện nhỏ gọn cho căn bếp gia đình và căn hộ tại Đà Nẵng, đầy đủ thông số công suất và dung tích theo từng SKU.",
+  "tagline": "Gia dụng điện nhỏ gọn, tiết kiệm diện tích và bền bỉ cho gian bếp mỗi ngày",
+  "seller": {
+    "full_name": "Trần Minh Khang",
+    "phone": "0905673419",
+    "email_local": "bep-nho-tien-ich"
+  },
+  "pickup_address": {
+    "recipient_name": "Kho Bếp Nhỏ Tiện Ích",
+    "phone": "0905673419",
+    "province": "Thành phố Đà Nẵng",
+    "ward": "Phường Hải Châu",
+    "street": "Số 148 đường Nguyễn Văn Linh"
+  },
+  "logo_image": "bep-nho/logo",
+  "banner_image": "bep-nho/banner",
+  "products": [
+    {
+      "key": "am-sieu-toc-thuy-tinh-den-led-18l",
+      "name": "Ấm siêu tốc thủy tinh borosilicate có đèn LED báo sôi",
+      "category_slug": "gia-dung-dien-nho",
+      "description": "Ấm đun nước siêu tốc thân thủy tinh borosilicate chịu sốc nhiệt cao kết hợp mâm nhiệt inox 304 tiếp xúc nước an toàn không bám cặn mùi kim loại. Vòng đèn LED xanh dịu sáng tự động khi đun giúp quan sát mực nước dễ dàng qua vạch chia bên hông, đi kèm rơ-le tự ngắt ngay khi nước sôi hoặc cạn nước. Đế tiếp điện xoay 360 độ có rãnh cuộn dây gọn gàng dưới đáy, nắp bật một chạm có lưới lọc cặn tháo rửa nhanh. Điện áp dân dụng 220V/50Hz tiết kiệm thời gian chuẩn bị trà, cà phê mỗi sáng.",
+      "images": [
+        "bep-nho/am-thuy-tinh-1",
+        "bep-nho/am-thuy-tinh-2",
+        "bep-nho/am-thuy-tinh-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-AS01-15L",
+          "name": "Dung tích 1,5 lít — Công suất 1500W (Viền inox bạc)",
+          "attributes": { "Dung tích": "1,5 lít", "Công suất": "1500 W" },
+          "price_vnd": 385000,
+          "stock": 28,
+          "weight_grams": 1150,
+          "image": "bep-nho/am-thuy-tinh-1"
+        },
+        {
+          "sku_code": "BNT-AS01-18L",
+          "name": "Dung tích 1,8 lít — Công suất 1850W (Viền inox đậm)",
+          "attributes": { "Dung tích": "1,8 lít", "Công suất": "1850 W" },
+          "price_vnd": 445000,
+          "stock": 19,
+          "weight_grams": 1320,
+          "image": "bep-nho/am-thuy-tinh-2"
+        },
+        {
+          "sku_code": "BNT-AS01-12L",
+          "name": "Dung tích 1,2 lít — Mini căn hộ (Đen trắng)",
+          "attributes": { "Dung tích": "1,2 lít", "Công suất": "1200 W" },
+          "price_vnd": 345000,
+          "stock": 5,
+          "weight_grams": 980,
+          "image": "bep-nho/am-thuy-tinh-3"
+        }
+      ]
+    },
+    {
+      "key": "may-xay-sinh-to-de-ban-coi-thuy-tinh",
+      "name": "Máy xay sinh tố để bàn cối thủy tinh lưỡi inox 6 cánh",
+      "category_slug": "gia-dung-dien-nho",
+      "description": "Máy xay sinh tố gia đình công suất 500W sử dụng bộ lưỡi dao thép không gỉ 6 cánh răng cưa xay nhuyễn trái cây tươi, rau củ và đá viên nhỏ chỉ trong 30 giây. Cối xay dung tích 1,5 lít làm từ thủy tinh dày chịu lực, không bám màu thực phẩm và dễ tháo rời phần cụm dao để rửa sạch sau khi dùng. Núm vặn cơ 2 tốc độ kèm chế độ nhồi giúp kiểm soát độ mịn linh hoạt, chân đế cao su hút chặt mặt bàn giảm rung ồn khi vận hành. Có khóa an toàn chỉ chạy khi lắp khớp cối.",
+      "images": [
+        "bep-nho/may-xay-den",
+        "bep-nho/may-xay-trang",
+        "bep-nho/may-xay-sinh-to"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-MX02-DEN",
+          "name": "1 cối sinh tố 1,5 L — Đen nhám (500W)",
+          "attributes": { "Màu sắc": "Đen nhám", "Phụ kiện": "1 cối 1,5 L" },
+          "price_vnd": 690000,
+          "stock": 22,
+          "weight_grams": 2650,
+          "image": "bep-nho/may-xay-den"
+        },
+        {
+          "sku_code": "BNT-MX02-TRANG",
+          "name": "Bộ 2 cối (1,5 L + cối xay hạt khô) — Trắng kem (600W)",
+          "attributes": { "Màu sắc": "Trắng kem", "Phụ kiện": "1 cối 1,5 L + 1 cối khô" },
+          "price_vnd": 845000,
+          "stock": 14,
+          "weight_grams": 3100,
+          "image": "bep-nho/may-xay-trang"
+        }
+      ]
+    },
+    {
+      "key": "am-pha-ca-phe-espresso-moka-va-bo-rot",
+      "name": "Ấm pha cà phê Moka áp suất hơi và bộ bình rót nhỏ giọt",
+      "category_slug": "gia-dung-dien-nho",
+      "description": "Dụng cụ pha cà phê tại nhà gọn nhẹ cho người yêu vị cà phê đậm đà chuẩn quán mà không tốn diện tích mặt bếp. Phiên bản ấm Moka đúc hợp kim dày dẫn nhiệt đều tạo áp suất hơi chiết xuất cà phê đậm thơm chỉ sau 4 phút trên bếp ga hoặc bếp hồng ngoại, trang bị van xả áp an toàn và tay cầm cách nhiệt. Phiên bản bộ bình rót cổ ngỗng kèm phễu thủy tinh phù hợp chiết xuất cà phê lọc giấy sạch vị. Rửa sạch bằng nước ấm không dùng chất tẩy mạnh.",
+      "images": [
+        "bep-nho/am-moka-espresso",
+        "bep-nho/bo-pha-ca-phe-rot",
+        "bep-nho/chiec-xuat-espresso"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-CP03-MOKA3",
+          "name": "Ấm Moka 3 tách (150 ml) — Hợp kim bạc",
+          "attributes": { "Phiên bản": "Ấm Moka 3 tách", "Dung tích": "150 ml" },
+          "price_vnd": 325000,
+          "stock": 26,
+          "weight_grams": 540,
+          "image": "bep-nho/am-moka-espresso"
+        },
+        {
+          "sku_code": "BNT-CP03-MOKA6",
+          "name": "Ấm Moka 6 tách (300 ml) — Hợp kim bạc",
+          "attributes": { "Phiên bản": "Ấm Moka 6 tách", "Dung tích": "300 ml" },
+          "price_vnd": 435000,
+          "stock": 16,
+          "weight_grams": 760,
+          "image": "bep-nho/am-moka-espresso"
+        },
+        {
+          "sku_code": "BNT-CP03-DRIP",
+          "name": "Bộ bình rót cổ ngỗng 600 ml + phễu thủy tinh",
+          "attributes": { "Phiên bản": "Bộ pha rót thủ công", "Dung tích": "600 ml" },
+          "price_vnd": 560000,
+          "stock": 11,
+          "weight_grams": 980,
+          "image": "bep-nho/bo-pha-ca-phe-rot"
+        }
+      ]
+    },
+    {
+      "key": "may-nuong-banh-mi-2-lat-6-muc-nhiet",
+      "name": "Máy nướng bánh mì sandwich 2 lát 6 mức nhiệt tự bật",
+      "category_slug": "gia-dung-dien-nho",
+      "description": "Máy nướng bánh mì gối 2 khe rộng công suất 750W giúp chuẩn bị bữa sáng giòn thơm đều hai mặt chỉ trong 2 phút. Núm vặn điều chỉnh 6 mức độ giòn từ vàng nhẹ đến giòn rụm kèm nút hủy nướng tức thì, nút hâm nóng và chế độ rã đông bánh mì để tủ lạnh. Cơ chế tự động đẩy lát bánh lên và ngắt điện khi hoàn tất, đi kèm khay hứng vụn bánh kéo trượt phía dưới thuận tiện vệ sinh hằng ngày. Vỏ cách nhiệt gọn gàng dễ đặt trên góc bàn ăn nhỏ.",
+      "images": [
+        "bep-nho/may-nuong-banh-trang",
+        "bep-nho/may-nuong-banh-inox",
+        "bep-nho/banh-mi-nuong"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-NB04-TRANG",
+          "name": "2 khe nướng 750W — Trắng tối giản",
+          "attributes": { "Màu sắc": "Trắng nhám", "Công suất": "750 W" },
+          "price_vnd": 465000,
+          "stock": 25,
+          "weight_grams": 1280,
+          "image": "bep-nho/may-nuong-banh-trang"
+        },
+        {
+          "sku_code": "BNT-NB04-INOX",
+          "name": "2 khe nướng 850W — Vỏ thép không gỉ",
+          "attributes": { "Màu sắc": "Thép không gỉ", "Công suất": "850 W" },
+          "price_vnd": 545000,
+          "stock": 15,
+          "weight_grams": 1460,
+          "image": "bep-nho/may-nuong-banh-inox"
+        }
+      ]
+    },
+    {
+      "key": "may-nuong-banh-waffle-chong-dinh-mini",
+      "name": "Máy nướng bánh waffle và sandwich khuôn chống dính 2 mặt",
+      "category_slug": "gia-dung-dien-nho",
+      "description": "Máy làm bánh waffle và kẹp bánh mì nóng sử dụng hai mặt khuôn gia nhiệt đồng đều công suất 650W giúp bánh chín vàng ruộm bên ngoài mà vẫn mềm xốp bên trong chỉ sau 3–4 phút. Bề mặt khuôn phủ lớp chống dính an toàn thực phẩm hạn chế dùng dầu bơ và dễ lau sạch bằng khăn giấy ẩm sau khi máy nguội. Trang bị đèn báo nguồn và đèn báo đủ nhiệt độ, tay cầm khóa chốt cách nhiệt cùng chân đứng dựng thẳng tiết kiệm chỗ cất trong tủ bếp.",
+      "images": [
+        "bep-nho/may-nuong-waffle-tron",
+        "bep-nho/may-nuong-waffle-vuong",
+        "bep-nho/may-nuong-waffle-tim"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-WF05-TRON",
+          "name": "Khuôn tròn tổ ong 16 cm — 650W",
+          "attributes": { "Kiểu khuôn": "Tròn tổ ong", "Công suất": "650 W" },
+          "price_vnd": 420000,
+          "stock": 24,
+          "weight_grams": 1350,
+          "image": "bep-nho/may-nuong-waffle-tron"
+        },
+        {
+          "sku_code": "BNT-WF05-VUONG",
+          "name": "Khuôn vuông 2 ngăn (waffle + sandwich) — 750W",
+          "attributes": { "Kiểu khuôn": "Vuông 2 ngăn tháo rời", "Công suất": "750 W" },
+          "price_vnd": 565000,
+          "stock": 13,
+          "weight_grams": 1680,
+          "image": "bep-nho/may-nuong-waffle-vuong"
+        }
+      ]
+    },
+    {
+      "key": "may-tron-bot-va-danh-trung-de-ban-45l",
+      "name": "Máy trộn bột và đánh trứng để bàn tô inox 4,5 lít 6 tốc độ",
+      "category_slug": "gia-dung-dien-nho",
+      "description": "Máy nhào bột để bàn dành cho người làm bánh gia đình với động cơ đồng bền bỉ 800W và cơ chế xoay hành tinh giúp trộn đều nguyên liệu sát thành tô. Đi kèm đầy đủ 3 đầu phụ kiện tháo lắp nhanh gồm phới lồng đánh bông lòng trắng trứng và kem tươi, phới dẹt trộn bơ đường làm bánh quy, cùng móc câu nhào bột bánh mì mịn dai. Tô inox 304 dung tích 4,5 lít có tay cầm và nắp chắn bắn bột trong suốt, chân đế giác hút giữ máy đứng vững khi nhào mẻ bột nặng.",
+      "images": ["bep-nho/may-danh-trung-1", "bep-nho/may-danh-trung-2"],
+      "skus": [
+        {
+          "sku_code": "BNT-TB06-BAC",
+          "name": "Tô inox 4,5 L — 800W (Bạc xám)",
+          "attributes": { "Dung tích tô": "4,5 lít", "Công suất": "800 W" },
+          "price_vnd": 1890000,
+          "stock": 10,
+          "weight_grams": 4650,
+          "image": "bep-nho/may-danh-trung-1"
+        },
+        {
+          "sku_code": "BNT-TB06-DO",
+          "name": "Tô inox 5,0 L — 1000W (Đỏ rượu vang)",
+          "attributes": { "Dung tích tô": "5,0 lít", "Công suất": "1000 W" },
+          "price_vnd": 2290000,
+          "stock": 0,
+          "weight_grams": 5200,
+          "image": "bep-nho/may-danh-trung-2"
+        }
+      ]
+    },
+    {
+      "key": "dung-cu-vat-cam-chanh-inox-304-co-loc-hat",
+      "name": "Dụng cụ vắt cam chanh inox 304 có khay lọc hạt và ca hứng",
+      "category_slug": "gia-dung-dien-nho",
+      "description": "Dụng cụ vắt cam chanh thủ công gia công từ thép không gỉ 304 dày dặn, không phản ứng với axit trái cây giúp giữ nguyên vị tươi tự nhiên của nước ép mà không lo gỉ sét hay ám mùi nhựa. Đầu múi vắt thiết kế rãnh sâu kiệt nước cho cả cam sành, quýt lẫn chanh vàng, khay lọc khe mảnh giữ trọn hạt và tép xơ lớn. Toàn bộ chi tiết tháo rời gọn nhẹ, rửa sạch nhanh dưới vòi nước hoặc dùng an toàn trong máy rửa chén.",
+      "images": [
+        "bep-nho/may-vat-cam-inox",
+        "bep-nho/may-vat-cam-cam",
+        "bep-nho/vat-cam-thuy-tinh"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-VC07-INOX",
+          "name": "Bản inox 304 kèm khay hứng 400 ml",
+          "attributes": { "Chất liệu": "Inox 304", "Dung tích hứng": "400 ml" },
+          "price_vnd": 185000,
+          "stock": 38,
+          "weight_grams": 380,
+          "image": "bep-nho/may-vat-cam-inox"
+        },
+        {
+          "sku_code": "BNT-VC07-TT",
+          "name": "Bản thủy tinh dày có tay cầm 350 ml",
+          "attributes": { "Chất liệu": "Thủy tinh dày", "Dung tích hứng": "350 ml" },
+          "price_vnd": 145000,
+          "stock": 26,
+          "weight_grams": 520,
+          "image": "bep-nho/vat-cam-thuy-tinh"
+        }
+      ]
+    },
+    {
+      "key": "can-dien-tu-nha-bep-5kg-kem-to-dong",
+      "name": "Cân điện tử nhà bếp tải trọng 5 kg chia vạch 1 g kèm tô đong",
+      "category_slug": "gia-dung-dien-nho",
+      "description": "Cân tiểu ly điện tử độ chính xác cao chia vạch từng 1 gram với tải trọng tối đa 5 kg, hỗ trợ đong bột làm bánh, pha cà phê thủ công và chia khẩu phần ăn hằng ngày. Màn hình LCD hiển thị rõ nét, chuyển đổi linh hoạt các đơn vị gram, mililít và ounce cùng nút trừ bì (Tare) giúp cân liên tiếp nhiều nguyên liệu trong cùng một tô. Đi kèm tô cân rời tháo rửa dễ dàng và chế độ tự tắt sau 2 phút không dùng để tiết kiệm pin AAA.",
+      "images": ["bep-nho/can-dien-tu-inox", "bep-nho/can-dien-tu-nhua"],
+      "skus": [
+        {
+          "sku_code": "BNT-CD08-INOX",
+          "name": "Kèm tô inox 2,0 L — Tải trọng 5 kg / 1 g",
+          "attributes": { "Loại tô": "Tô inox 2,0 L", "Tải trọng": "5 kg (sai số 1 g)" },
+          "price_vnd": 265000,
+          "stock": 34,
+          "weight_grams": 680,
+          "image": "bep-nho/can-dien-tu-inox"
+        },
+        {
+          "sku_code": "BNT-CD08-NHUA",
+          "name": "Kèm tô trong suốt 1,8 L — Tải trọng 5 kg / 1 g",
+          "attributes": { "Loại tô": "Tô trong suốt 1,8 L", "Tải trọng": "5 kg (sai số 1 g)" },
+          "price_vnd": 215000,
+          "stock": 29,
+          "weight_grams": 560,
+          "image": "bep-nho/can-dien-tu-nhua"
+        }
+      ]
+    },
+    {
+      "key": "noi-ap-suat-va-noi-ham-inox-day-tu",
+      "name": "Nồi áp suất cơ và nồi hầm inox 304 đáy từ 3 lớp",
+      "category_slug": "gia-dung-dien-nho",
+      "description": "Dòng nồi hầm và nồi áp suất chế tạo từ thép không gỉ 304 sáng bóng kết cấu đáy 3 lớp truyền nhiệt nhanh và bắt từ hiệu quả trên bếp từ, bếp ga lẫn bếp hồng ngoại. Phiên bản nồi áp suất trang bị 2 van xả an toàn, gioăng silicon kín hơi giúp hầm xương, nấu cháo và kho thịt mềm nhừ nhanh gấp đôi mà vẫn giữ ngọt nước dùng. Phiên bản nồi hầm nắp kính cường lực có lỗ thoát hơi giúp quan sát món ăn tiện lợi. Quai cầm tán đinh chắc chắn dễ nâng nhấc.",
+      "images": [
+        "bep-nho/noi-ap-suat-inox",
+        "bep-nho/noi-ham-day-tu",
+        "bep-nho/bo-noi-inox-bep-tu"
+      ],
+      "skus": [
+        {
+          "sku_code": "BNT-NH09-AP4L",
+          "name": "Nồi áp suất cơ 4 lít — Đáy từ 3 lớp",
+          "attributes": { "Loại nồi": "Nồi áp suất 2 van", "Dung tích": "4 lít" },
+          "price_vnd": 1180000,
+          "stock": 14,
+          "weight_grams": 2450,
+          "image": "bep-nho/noi-ap-suat-inox"
+        },
+        {
+          "sku_code": "BNT-NH09-HAM24",
+          "name": "Nồi hầm nắp kính Ø 24 cm (5 lít) — Đáy từ",
+          "attributes": { "Loại nồi": "Nồi hầm nắp kính", "Dung tích": "5 lít" },
+          "price_vnd": 695000,
+          "stock": 20,
+          "weight_grams": 1950,
+          "image": "bep-nho/noi-ham-day-tu"
+        },
+        {
+          "sku_code": "BNT-NH09-BO2",
+          "name": "Bộ 2 nồi inox đáy từ Ø 18 cm & Ø 22 cm",
+          "attributes": { "Loại nồi": "Bộ 2 nồi nắp kính", "Dung tích": "2,5 L + 4,2 L" },
+          "price_vnd": 985000,
+          "stock": 11,
+          "weight_grams": 2850,
+          "image": "bep-nho/bo-noi-inox-bep-tu"
+        }
+      ]
+    },
+    {
+      "key": "coi-xay-hat-ca-phe-co-dien-luoi-gang",
+      "name": "Cối xay hạt cà phê thủ công thân gỗ sồi lưỡi gang chỉnh cỡ",
+      "category_slug": "gia-dung-dien-nho",
+      "description": "Cối xay cà phê quay tay phong cách cổ điển với thân gỗ cứng phủ dầu bóng mờ, phễu đồng và bộ lưỡi nghiền gang sắc bén giúp xay đều cỡ hạt từ mịn pha Moka đến thô pha phin hoặc pha lạnh Cold Brew mà không sinh nhiệt làm mất hương tinh dầu cà phê. Ngăn kéo hứng bột phía dưới tháo trượt nhẹ nhàng, dung tích mỗi mẻ xay 25–30 g đủ cho hai tách cà phê thơm mới mỗi sáng. Dùng chổi lông mềm quét sạch bột cà phê sau khi xay, không ngâm rửa phần thân gỗ.",
+      "images": ["bep-nho/coi-xay-ca-phe-go", "bep-nho/coi-xay-ca-phe-ban"],
+      "skus": [
+        {
+          "sku_code": "BNT-CX10-GO",
+          "name": "Cối gỗ nâu cổ điển — Lưỡi gang chỉnh cỡ",
+          "attributes": { "Chất liệu": "Gỗ cứng + phễu đồng", "Dung tích mẻ": "30 g hạt" },
+          "price_vnd": 455000,
+          "stock": 18,
+          "weight_grams": 740,
+          "image": "bep-nho/coi-xay-ca-phe-go"
+        },
+        {
+          "sku_code": "BNT-CX10-KEM",
+          "name": "Cối gỗ phủ sơn kem — Kèm chổi vệ sinh",
+          "attributes": { "Chất liệu": "Gỗ cứng + phễu đồng", "Dung tích mẻ": "30 g hạt" },
+          "price_vnd": 485000,
+          "stock": 9,
+          "weight_grams": 780,
+          "image": "bep-nho/coi-xay-ca-phe-ban"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "bua-sang-va-pha-che-nhanh",
+      "title": "Bữa Sáng & Pha Chế Nhanh",
+      "description": "Ấm siêu tốc thủy tinh, máy xay sinh tố, ấm Moka, cối xay cà phê, máy nướng bánh mì và máy làm bánh waffle.",
+      "cover_image": "bep-nho/am-thuy-tinh-1",
+      "product_keys": [
+        "am-sieu-toc-thuy-tinh-den-led-18l",
+        "may-xay-sinh-to-de-ban-coi-thuy-tinh",
+        "am-pha-ca-phe-espresso-moka-va-bo-rot",
+        "may-nuong-banh-mi-2-lat-6-muc-nhiet",
+        "may-nuong-banh-waffle-chong-dinh-mini",
+        "coi-xay-hat-ca-phe-co-dien-luoi-gang"
+      ]
+    },
+    {
+      "slug": "nau-nuong-va-lam-banh-tai-nha",
+      "title": "Nấu Nướng & Làm Bánh Tại Nhà",
+      "description": "Máy trộn bột đánh trứng 4,5 L, cân điện tử 5 kg, nồi áp suất inox đáy từ và dụng cụ vắt cam inox 304.",
+      "cover_image": "bep-nho/banner",
+      "product_keys": [
+        "may-tron-bot-va-danh-trung-de-ban-45l",
+        "dung-cu-vat-cam-chanh-inox-304-co-loc-hat",
+        "can-dien-tu-nha-bep-5kg-kem-to-dong",
+        "noi-ap-suat-va-noi-ham-inox-day-tu"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "BEPNHO10",
+      "name": "Giảm 10% tối đa 70.000₫ cho đơn gia dụng bếp từ 350.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 70000,
+      "min_order_vnd": 350000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "GIADUNG40",
+      "name": "Giảm 40.000₫ cho đơn từ 280.000₫ tại Bếp Nhỏ Tiện Ích",
+      "discount_type": "FIXED",
+      "value": 40000,
+      "max_discount_vnd": 40000,
+      "min_order_vnd": 280000,
+      "quota": 200,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "multi-sku-catalog",
+    "config": {
+      "schema_version": 2,
+      "template_id": "multi-sku-catalog",
+      "theme": {
+        "bg_color": "#F5F7FA",
+        "surface_color": "#FFFFFF",
+        "text_color": "#17212B",
+        "accent_color": "#0F5288",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "ibm-plex-sans",
+        "logo_url": "img:bep-nho/logo",
+        "banner_url": "img:bep-nho/banner",
+        "brand_name": "Bếp Nhỏ Tiện Ích",
+        "tagline": "Gia dụng điện nhỏ gọn, tiết kiệm diện tích và bền bỉ cho gian bếp mỗi ngày",
+        "radius": "sm",
+        "density": "compact"
+      },
+      "layout": {
+        "archetype": "multi-sku-catalog",
+        "header_style": "catalog-rail",
+        "footer_style": "compact-bar",
+        "container_width": "full",
+        "card_style": "compact-row",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Tra tồn kho từng dung tích & công suất tại Đà Nẵng",
+        "slots": { "search": true, "chat": true, "assistant": true }
+      },
+      "sections": [
+        {
+          "id": "bnt-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "compact-bar",
+          "settings": { "surface": "surface", "padding": "compact" },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Hải Châu, Đà Nẵng",
+            "title": "Danh mục gia dụng bếp nhỏ gọn theo từng mức công suất",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Tra cứu nhanh dung tích, công suất, tồn kho từng mã SKU và đặt mua trực tiếp.",
+            "image_url": "img:bep-nho/banner",
+            "cta_label": "Mở bảng SKU sẵn kho",
+            "cta_href": "/products"
+          }
+        },
+        {
+          "id": "bnt-sku-matrix",
+          "type": "sku_matrix",
+          "visible": true,
+          "variant": "compact-table",
+          "settings": { "surface": "surface", "padding": "normal", "max_items": 16 },
+          "props": {
+            "title": "Bảng SKU gia dụng đặt nhanh",
+            "subtitle": "So sánh nhanh dung tích, công suất và đơn giá từng phiên bản.",
+            "category_slug": "",
+            "limit": 16,
+            "show_out_of_stock": true
+          }
+        },
+        {
+          "id": "bnt-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "list-sku",
+          "settings": { "surface": "bg", "padding": "compact", "columns": 4 },
+          "props": {
+            "title": "Thiết bị bữa sáng & làm bánh nổi bật",
+            "subtitle": "Đầy đủ ấm siêu tốc, máy xay, máy nướng bánh mì, cân điện tử và nồi áp suất.",
+            "product_ids": [],
+            "limit": 8
+          }
+        },
+        {
+          "id": "bnt-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "compact-bar",
+          "settings": { "surface": "accent-soft", "padding": "compact" },
+          "props": {
+            "title": "Mã giảm giá Bếp Nhỏ Tiện Ích",
+            "subtitle": "",
+            "limit": 4
+          }
+        },
+        {
+          "id": "bnt-story",
+          "type": "text",
+          "visible": true,
+          "variant": "split",
+          "settings": { "surface": "surface", "padding": "normal" },
+          "props": {
+            "title": "Thiết bị điện 220V kiểm tra an toàn trước khi xuất kho",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Bếp Nhỏ Tiện Ích vận hành kho hàng tại phường Hải Châu, thành phố Đà Nẵng, cung cấp đồ gia dụng điện nhỏ dùng điện áp dân dụng 220V/50Hz phù hợp căn hộ và gia đình.\n\nTất cả đơn hàng đều được thử nguồn, đóng chèn xốp góc chống va đập và dán rõ mã SKU ngoài kiện hàng.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "left"
+          }
+        },
+        {
+          "id": "bnt-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "compact-list",
+          "settings": { "surface": "bg", "padding": "compact", "columns": 3 },
+          "props": {
+            "title": "Chính sách bảo hành & giao nhận",
+            "items": [
+              {
+                "heading": "Bảo hành động cơ 12 tháng",
+                "detail": "Hỗ trợ sửa chữa hoặc đổi mới khi phát sinh lỗi kỹ thuật từ nhà sản xuất."
+              },
+              {
+                "heading": "Đóng gói chống vỡ thủy tinh",
+                "detail": "Bọc xốp định hình hai lớp cho ấm thủy tinh và cối xay khi vận chuyển liên tỉnh."
+              },
+              {
+                "heading": "Đồng kiểm & đổi trả 7 ngày",
+                "detail": "Mở kiểm ngoại quan và phụ kiện đi kèm trước khi thanh toán đơn hàng COD."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "sku-table",
+          "columns": 4,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": true,
+          "intro_title": "Danh mục gia dụng điện nhỏ theo SKU",
+          "intro_subtitle": "Lọc theo công suất, dung tích và tình trạng tồn kho thực tế.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "sku-order-matrix",
+          "gallery_style": "compact",
+          "show_vouchers": true,
+          "show_sku_table": true,
+          "show_story_band": false,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "compact-table",
+          "show_vouchers": true,
+          "show_addons": false,
+          "trust_note": "Kiểm tra tồn kho và đóng gói chống sốc từng mã SKU.",
+          "sections": []
+        },
+        "info": {
+          "layout": "b2b-catalog-sheet",
+          "show_factory_profile": true,
+          "show_toc": true,
+          "show_showcase": false,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Bếp Nhỏ Tiện Ích — Gia dụng điện nhỏ gọn chuẩn 220V tại Đà Nẵng",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Ấm siêu tốc thủy tinh, máy xay sinh tố, máy nướng bánh mì, cân điện tử và nồi áp suất đáy từ.",
+        "og_image_url": "img:bep-nho/banner"
+      }
+    }
+  }
+}

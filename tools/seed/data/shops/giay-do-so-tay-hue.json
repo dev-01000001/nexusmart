@@ -1,0 +1,571 @@
+{
+  "slug": "giay-do-so-tay-hue",
+  "name": "Giấy Dó & Sổ Tay Huế",
+  "subdomain": "giay-do-so-tay-hue",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng đóng sổ tay khâu gáy giấy dó thủ công, bút máy, dấu sáp niêm phong và thiệp hoa khô ép tại Huế.",
+  "tagline": "Sổ tay khâu gáy thủ công, giấy viết thư mộc mạc và quà tặng văn phòng phẩm từ Huế",
+  "seller": {
+    "full_name": "Tôn Nữ Minh Châu",
+    "phone": "0948215736",
+    "email_local": "giay-do-so-tay-hue"
+  },
+  "pickup_address": {
+    "recipient_name": "Xưởng Giấy Dó & Sổ Tay Huế",
+    "phone": "0948215736",
+    "province": "Thành phố Huế",
+    "ward": "Phường Thuận Hóa",
+    "street": "Số 42 đường Lê Lợi"
+  },
+  "logo_image": "giay-do/logo",
+  "banner_image": "giay-do/banner",
+  "products": [
+    {
+      "key": "so-tay-khau-gay-giay-do-thu-cong",
+      "name": "Sổ tay khâu gáy mở phẳng giấy dó thủ công bìa mộc",
+      "category_slug": "so-tay-but-viet",
+      "description": "Sổ tay đóng gáy khâu chỉ thủ công cho phép mở phẳng 180 độ trên mặt bàn mà không bung trang. Ruột sổ gồm 160 trang giấy dó pha sợi bông tự nhiên sắc kem ngà êm mắt, bề mặt hơi nhám nhẹ ăn mực tốt với cả bút máy, bút mực gel lẫn bút chì phác thảo mà không thấm lem sang mặt sau. Bìa giấy bồi dày hoặc bìa da thực vật dập hoa văn cổ điển có dây cài gọn gàng, phù hợp ghi chép nhật ký, lưu bút du lịch hay phác họa màu nước nhẹ. Bảo quản nơi khô thoáng tránh ẩm mốc.",
+      "images": [
+        "giay-do/so-khau-gay-1",
+        "giay-do/so-khau-gay-2",
+        "giay-do/so-khau-gay-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-SK01-A5",
+          "name": "Khổ A5 (14,8×21 cm) — Bìa giấy dó mộc trơn",
+          "attributes": { "Khổ giấy": "A5 (160 trang)", "Loại ruột": "Giấy trơn 120 gsm" },
+          "price_vnd": 185000,
+          "stock": 32,
+          "weight_grams": 290,
+          "image": "giay-do/so-khau-gay-1"
+        },
+        {
+          "sku_code": "GDH-SK01-A6",
+          "name": "Khổ A6 bỏ túi — Bìa cam đất khóa đồng",
+          "attributes": { "Khổ giấy": "A6 (160 trang)", "Loại ruột": "Giấy trơn 120 gsm" },
+          "price_vnd": 155000,
+          "stock": 21,
+          "weight_grams": 210,
+          "image": "giay-do/so-khau-gay-2"
+        },
+        {
+          "sku_code": "GDH-SK01-HOA",
+          "name": "Khổ A5 — Bìa nâu dập nổi hoa văn cổ điển",
+          "attributes": { "Khổ giấy": "A5 (192 trang)", "Loại ruột": "Giấy kem chấm bi 120 gsm" },
+          "price_vnd": 265000,
+          "stock": 14,
+          "weight_grams": 380,
+          "image": "giay-do/so-khau-gay-3"
+        }
+      ]
+    },
+    {
+      "key": "so-bia-da-may-tay-co-dien",
+      "name": "Sổ bìa da bò sáp may tay thay ruột được kèm vòng cài bút",
+      "category_slug": "so-tay-but-viet",
+      "description": "Sổ tay bìa da bò thuộc thảo mộc dày 2 mm được cắt tay, đánh cạnh sáp ong và gắn dây thun giữ lõi giúp thay mới tập ruột sổ dễ dàng sau khi viết đầy. Càng sử dụng lâu, bề mặt da càng lên màu bóng ấm tự nhiên mang dấu ấn riêng của chủ nhân. Bên trong sẵn hai tập ruột giấy kem 100 gsm (một tập kẻ ngang và một tập chấm bi) cùng vòng da kẹp vừa hầu hết thân bút máy thông dụng. Thích hợp làm quà tặng đồng nghiệp hoặc bạn bè yêu viết tay.",
+      "images": [
+        "giay-do/so-bia-da-1",
+        "giay-do/so-bia-da-2",
+        "giay-do/so-bia-da-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-SD02-NAU",
+          "name": "Khổ A5 — Da bò nâu mật ong (kèm 2 ruột)",
+          "attributes": { "Màu da": "Nâu mật ong", "Khổ sổ": "A5 thay ruột" },
+          "price_vnd": 465000,
+          "stock": 19,
+          "weight_grams": 450,
+          "image": "giay-do/so-bia-da-1"
+        },
+        {
+          "sku_code": "GDH-SD02-B6",
+          "name": "Khổ B6 gọn tay — Da nâu cà phê + ví kẹp thẻ",
+          "attributes": { "Màu da": "Nâu cà phê", "Khổ sổ": "B6 thay ruột" },
+          "price_vnd": 420000,
+          "stock": 12,
+          "weight_grams": 390,
+          "image": "giay-do/so-bia-da-2"
+        }
+      ]
+    },
+    {
+      "key": "but-may-ngoi-f-va-bo-but-cham-muc",
+      "name": "Bút máy ngòi thép mạ vàng nét F kèm ống bơm mực piston",
+      "category_slug": "so-tay-but-viet",
+      "description": "Bút máy thân kim loại phủ sơn mài bóng sâu đầm tay, nắp vặn kín chống bay hơi mực và ngòi thép mạ vàng cỡ F (0,5 mm) cho nét chữ thanh thoát, ra mực đều mượt trên giấy viết hằng ngày. Bút kèm sẵn ống bơm mực piston dùng với mọi lọ mực bút máy thông dụng và hai ống mực đen thay nhanh. Phiên bản bộ bút chấm mực lông vũ kèm lọ mực đen dành cho người luyện viết chữ nghệ thuật hoặc ký thiệp trang trọng. Vệ sinh ngòi bằng nước ấm sạch mỗi 1–2 tháng.",
+      "images": ["giay-do/but-may-1", "giay-do/but-may-2", "giay-do/but-cham-muc"],
+      "skus": [
+        {
+          "sku_code": "GDH-BM03-F",
+          "name": "Bút máy đen viền vàng — Ngòi F (0,5 mm)",
+          "attributes": { "Loại bút": "Bút máy piston", "Cỡ ngòi": "F (0,5 mm)" },
+          "price_vnd": 345000,
+          "stock": 25,
+          "weight_grams": 160,
+          "image": "giay-do/but-may-1"
+        },
+        {
+          "sku_code": "GDH-BM03-EF",
+          "name": "Bút máy đen viền vàng — Ngòi EF (0,38 mm)",
+          "attributes": { "Loại bút": "Bút máy piston", "Cỡ ngòi": "EF (0,38 mm)" },
+          "price_vnd": 345000,
+          "stock": 17,
+          "weight_grams": 160,
+          "image": "giay-do/but-may-2"
+        },
+        {
+          "sku_code": "GDH-BM03-CALLI",
+          "name": "Bộ bút chấm mực cổ điển + lọ mực 30 ml",
+          "attributes": { "Loại bút": "Bút chấm mực", "Cỡ ngòi": "Ngòi nhọn luyện chữ" },
+          "price_vnd": 295000,
+          "stock": 4,
+          "weight_grams": 320,
+          "image": "giay-do/but-cham-muc"
+        }
+      ]
+    },
+    {
+      "key": "bo-co-va-giay-ve-mau-nuoc-van-tho",
+      "name": "Bộ cọ vẽ cán gỗ 6 cỡ kèm tập giấy màu nước 300 gsm vân thô",
+      "category_slug": "dung-cu-hoc-tap-van-phong",
+      "description": "Bộ dụng cụ vẽ màu nước cho người mới bắt đầu và người vẽ ký họa phong cảnh, gồm 6 cây cọ đầu tròn và đầu dẹt sợi tổng hợp đàn hồi tốt, ngậm nước đều không rụng lông cùng 1 tập 20 tờ giấy vẽ cotton pha định lượng 300 gsm vân cold-press chịu nhiều lớp chồng màu mà ít cong vênh. Cán cọ gỗ sơn bóng vừa tay dễ điều khiển nét mảnh lẫn mảng loang rộng. Rửa cọ ngay bằng nước sạch sau khi vẽ và phơi nằm ngang để giữ dáng đầu lông bền lâu.",
+      "images": ["giay-do/co-mau-nuoc-1", "giay-do/co-mau-nuoc-2"],
+      "skus": [
+        {
+          "sku_code": "GDH-MN04-A5",
+          "name": "6 cọ + tập 20 tờ giấy A5 (300 gsm)",
+          "attributes": { "Khổ giấy": "A5 — 300 gsm", "Số cọ": "6 cây nhiều cỡ" },
+          "price_vnd": 225000,
+          "stock": 26,
+          "weight_grams": 380,
+          "image": "giay-do/co-mau-nuoc-1"
+        },
+        {
+          "sku_code": "GDH-MN04-A4",
+          "name": "6 cọ + tập 20 tờ giấy A4 (300 gsm) + khay pha",
+          "attributes": { "Khổ giấy": "A4 — 300 gsm", "Số cọ": "6 cây + khay pha" },
+          "price_vnd": 315000,
+          "stock": 14,
+          "weight_grams": 620,
+          "image": "giay-do/co-mau-nuoc-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-giay-viet-thu-va-phong-bi-thu-cong",
+      "name": "Bộ giấy viết thư xé mép tự nhiên và phong bì giấy thủ công",
+      "category_slug": "qua-tang-thu-cong",
+      "description": "Bộ giấy viết thư mang nét mộc mạc từ những tờ giấy thủ công định lượng 140 gsm có mép xé sợi tự nhiên, đi kèm phong bì gập tay cùng dây cói mảnh buộc trang trí. Bề mặt giấy có độ nhám nhẹ dịu tay, hợp viết thư tay gửi người thân, thư cảm ơn khách hàng hoặc làm thiệp mời sự kiện nhỏ ấm cúng. Không dùng chất tẩy trắng gắt nên giữ trọn sắc ngà ấm áp của sợi giấy thiên nhiên. Đóng hộp giấy kraft phẳng tránh gãy nếp khi vận chuyển.",
+      "images": [
+        "giay-do/phong-bi-thu-cong-1",
+        "giay-do/phong-bi-thu-cong-2",
+        "giay-do/phong-bi-do"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-PB05-KEM",
+          "name": "Bộ 10 phong bì + 20 tờ giấy thư — Sắc kem mộc",
+          "attributes": { "Tông màu": "Kem mộc", "Quy cách": "10 phong bì + 20 tờ A5" },
+          "price_vnd": 145000,
+          "stock": 38,
+          "weight_grams": 260,
+          "image": "giay-do/phong-bi-thu-cong-1"
+        },
+        {
+          "sku_code": "GDH-PB05-DO",
+          "name": "Bộ 10 phong bì + 20 tờ giấy thư — Đỏ son & vàng nghệ",
+          "attributes": { "Tông màu": "Đỏ son Huế", "Quy cách": "10 phong bì + 20 tờ A5" },
+          "price_vnd": 165000,
+          "stock": 22,
+          "weight_grams": 270,
+          "image": "giay-do/phong-bi-do"
+        }
+      ]
+    },
+    {
+      "key": "bo-con-dau-sap-niem-phong-go-dong",
+      "name": "Bộ con dấu sáp niêm phong mặt đồng cán gỗ kèm thanh sáp",
+      "category_slug": "qua-tang-thu-cong",
+      "description": "Bộ con dấu sáp cổ điển gồm đầu khắc bằng đồng thau nguyên khối đường kính 25 mm sắc nét, tay cầm gỗ hồng đào tiện tròn êm tay và bộ thanh sáp màu đỏ rượu vang dẻo bóng ít vỡ vụn khi gửi bưu điện. Đầu dấu vặn ren tháo rời dễ thay đổi nhiều họa tiết hoa sen, cành nguyệt quế hoặc chữ lồng khi đóng niêm phong thiệp mời, phong bì thư tay và hộp quà thủ công. Kèm muỗng đồng nung sáp tiện lợi để người mới thao tác gọn gàng ngay lần đầu.",
+      "images": ["giay-do/dau-sap-1", "giay-do/dau-sap-2", "giay-do/dau-sap-3"],
+      "skus": [
+        {
+          "sku_code": "GDH-DS06-COBAN",
+          "name": "1 con dấu đồng 25 mm + 3 thanh sáp đỏ rượu",
+          "attributes": { "Quy cách": "1 dấu + 3 thanh sáp", "Đường kính mặt": "25 mm" },
+          "price_vnd": 195000,
+          "stock": 29,
+          "weight_grams": 240,
+          "image": "giay-do/dau-sap-1"
+        },
+        {
+          "sku_code": "GDH-DS06-HOPQUA",
+          "name": "Hộp quà đầy đủ (1 dấu + muỗng nung + 5 thanh sáp + nến)",
+          "attributes": { "Quy cách": "Hộp quà đầy đủ 5 màu sáp", "Đường kính mặt": "25 mm" },
+          "price_vnd": 325000,
+          "stock": 15,
+          "weight_grams": 460,
+          "image": "giay-do/dau-sap-2"
+        }
+      ]
+    },
+    {
+      "key": "ong-cam-but-de-ban-kem-bo-chi-go",
+      "name": "Ống cắm bút để bàn men gốm kèm bộ 24 bút chì gỗ tự nhiên",
+      "category_slug": "dung-cu-hoc-tap-van-phong",
+      "description": "Bộ trang trí góc học tập và làm việc gọn gàng gồm một ống cắm bút trụ đứng đầm chắc đi kèm 24 cây bút chì gỗ chuốt sẵn sắc nét. Phiên bản ống gốm men kem cổ điển có quai cầm chắc tay giữ được tới 30 cây bút, kéo và thước kẻ mà không nghiêng đổ; phiên bản ống lưới kim loại đen thoáng bụi hợp bàn làm việc tối giản. Ruột chì đều màu ít gãy vụn khi chuốt, thích hợp ghi chú đánh dấu trang sổ tay hoặc phác họa nhanh.",
+      "images": [
+        "giay-do/ong-cam-but-1",
+        "giay-do/ong-cam-but-2",
+        "giay-do/ong-cam-but-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-OB07-GOM",
+          "name": "Ống gốm men kem + 24 bút chì gỗ",
+          "attributes": { "Chất liệu ống": "Gốm tráng men", "Phụ kiện": "24 bút chì gỗ" },
+          "price_vnd": 175000,
+          "stock": 27,
+          "weight_grams": 480,
+          "image": "giay-do/ong-cam-but-1"
+        },
+        {
+          "sku_code": "GDH-OB07-LUOI",
+          "name": "Ống lưới kim loại đen + 24 bút chì gỗ + tập ghi chú",
+          "attributes": { "Chất liệu ống": "Lưới thép sơn tĩnh điện", "Phụ kiện": "24 chì + giấy nhớ" },
+          "price_vnd": 155000,
+          "stock": 31,
+          "weight_grams": 390,
+          "image": "giay-do/ong-cam-but-2"
+        }
+      ]
+    },
+    {
+      "key": "bang-kep-go-va-bo-kep-giay-van-phong",
+      "name": "Bảng kẹp tài liệu gỗ ép A4 và bộ kẹp bướm thép sơn màu",
+      "category_slug": "dung-cu-hoc-tap-van-phong",
+      "description": "Bộ phụ kiện sắp xếp hồ sơ bàn làm việc gồm bảng kẹp gỗ ép bề mặt nhẵn mịn kèm lò xo kẹp thép chắc lực giữ gọn đến 80 tờ giấy khổ A4 khi đứng ghi chép, đi kèm hộp kẹp bướm thép sơn tĩnh điện nhiều màu sắc giúp phân nhóm chứng từ và tài liệu theo dự án rõ ràng. Móc treo ẩn trên đầu kẹp thuận tiện treo tường góc học tập hoặc xưởng thiết kế. Thép lò xo đàn hồi bền bỉ không để lại vết rỉ trên mép giấy.",
+      "images": ["giay-do/kep-giay-1", "giay-do/kep-giay-2", "giay-do/kep-giay-3"],
+      "skus": [
+        {
+          "sku_code": "GDH-KG08-A4",
+          "name": "Bảng kẹp gỗ A4 + hộp 24 kẹp bướm đủ cỡ",
+          "attributes": { "Quy cách": "1 bảng A4 + 24 kẹp", "Kích thước": "Khổ A4" },
+          "price_vnd": 135000,
+          "stock": 40,
+          "weight_grams": 420,
+          "image": "giay-do/kep-giay-1"
+        },
+        {
+          "sku_code": "GDH-KG08-KEP",
+          "name": "Hộp 48 kẹp bướm thép nhiều màu (19 mm & 25 mm)",
+          "attributes": { "Quy cách": "48 kẹp thép hộp thiếc", "Kích thước": "19 mm & 25 mm" },
+          "price_vnd": 95000,
+          "stock": 45,
+          "weight_grams": 280,
+          "image": "giay-do/kep-giay-2"
+        }
+      ]
+    },
+    {
+      "key": "thiep-giay-thu-cong-ep-hoa-kho-tu-nhien",
+      "name": "Bộ thiệp chúc mừng giấy thủ công đính hoa khô ép tự nhiên",
+      "category_slug": "qua-tang-thu-cong",
+      "description": "Thiệp chúc mừng làm hoàn toàn thủ công trên nền giấy kraft nâu ấm và giấy bông trắng định lượng 250 gsm, trang trí những cánh hoa khô sấy ép giữ nguyên sắc tím oải hương, hồng nhung và lá mảnh tự nhiên. Bên trong để trắng hoàn toàn để người tặng tự viết lời chúc chân thành cho dịp sinh nhật, ngày nhà giáo, lễ cưới hoặc kèm theo bó hoa quà tặng. Mỗi thiệp đi kèm phong bì đồng màu và bao giấy bóng kính bảo vệ cánh hoa khỏi độ ẩm.",
+      "images": [
+        "giay-do/thiep-hoa-kho-1",
+        "giay-do/thiep-hoa-kho-2",
+        "giay-do/thiep-hoa-kho-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "GDH-TH09-SET5",
+          "name": "Bộ 5 thiệp hoa khô + 5 phong bì (Ngẫu nhiên mẫu)",
+          "attributes": { "Quy cách": "5 thiệp + 5 phong bì", "Kích thước": "11×16 cm" },
+          "price_vnd": 145000,
+          "stock": 34,
+          "weight_grams": 180,
+          "image": "giay-do/thiep-hoa-kho-1"
+        },
+        {
+          "sku_code": "GDH-TH09-SET10",
+          "name": "Hộp quà 10 thiệp hoa khô + 10 phong bì",
+          "attributes": { "Quy cách": "10 thiệp + 10 phong bì", "Kích thước": "11×16 cm" },
+          "price_vnd": 265000,
+          "stock": 0,
+          "weight_grams": 340,
+          "image": "giay-do/thiep-hoa-kho-2"
+        }
+      ]
+    },
+    {
+      "key": "so-ke-hoach-tuan-gay-xoan-giay-kem",
+      "name": "Sổ kế hoạch tuần không ghi sẵn ngày gáy lò xo giấy 120 gsm",
+      "category_slug": "so-tay-but-viet",
+      "description": "Sổ lập kế hoạch tuần dạng không điền sẵn thứ ngày giúp bạn bắt đầu sử dụng vào bất kỳ thời điểm nào trong năm mà không lãng phí trang trống. Bố cục gồm trang tổng quan mục tiêu tháng, 54 tuần chi tiết theo khung giờ và vùng ghi chú tự do cuối tuần, in sắc nét trên giấy kem chống lóa 120 gsm hạn chế in hằn mực bút đánh dấu. Gáy lò xo kép kim loại lật gọn 360 độ kết hợp bìa cứng chống thấm nhẹ bảo vệ trang sổ suốt cả năm làm việc.",
+      "images": ["giay-do/so-ke-hoach-1", "giay-do/so-ke-hoach-2"],
+      "skus": [
+        {
+          "sku_code": "GDH-KH10-A5",
+          "name": "Khổ A5 — Gáy lò xo kép (54 tuần)",
+          "attributes": { "Khổ sổ": "A5 — 168 trang", "Kiểu gáy": "Lò xo kép lật 360°" },
+          "price_vnd": 165000,
+          "stock": 36,
+          "weight_grams": 340,
+          "image": "giay-do/so-ke-hoach-1"
+        },
+        {
+          "sku_code": "GDH-KH10-B5",
+          "name": "Khổ B5 rộng rãi — Bìa cứng tối giản (54 tuần)",
+          "attributes": { "Khổ sổ": "B5 — 168 trang", "Kiểu gáy": "Khâu chỉ mở phẳng" },
+          "price_vnd": 205000,
+          "stock": 18,
+          "weight_grams": 460,
+          "image": "giay-do/so-ke-hoach-2"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "so-tay-thu-cong-va-but-viet",
+      "title": "Sổ Tay Thủ Công & Bút Viết",
+      "description": "Sổ khâu gáy giấy dó, sổ bìa da may tay thay ruột, sổ kế hoạch tuần 120 gsm và bút máy ngòi F.",
+      "cover_image": "giay-do/so-khau-gay-1",
+      "product_keys": [
+        "so-tay-khau-gay-giay-do-thu-cong",
+        "so-bia-da-may-tay-co-dien",
+        "but-may-ngoi-f-va-bo-but-cham-muc",
+        "so-ke-hoach-tuan-gay-xoan-giay-kem"
+      ]
+    },
+    {
+      "slug": "qua-tang-giay-va-goc-ban-viet",
+      "title": "Quà Tặng Giấy & Góc Bàn Viết",
+      "description": "Giấy viết thư xé mép, con dấu sáp đồng, thiệp hoa khô ép, bộ cọ màu nước, ống cắm bút và bảng kẹp gỗ.",
+      "cover_image": "giay-do/dau-sap-1",
+      "product_keys": [
+        "bo-co-va-giay-ve-mau-nuoc-van-tho",
+        "bo-giay-viet-thu-va-phong-bi-thu-cong",
+        "bo-con-dau-sap-niem-phong-go-dong",
+        "ong-cam-but-de-ban-kem-bo-chi-go",
+        "bang-kep-go-va-bo-kep-giay-van-phong",
+        "thiep-giay-thu-cong-ep-hoa-kho-tu-nhien"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "GIAYDO10",
+      "name": "Giảm 10% tối đa 40.000₫ cho đơn sổ tay & văn phòng phẩm từ 200.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 40000,
+      "min_order_vnd": 200000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "SOTAYHUE20",
+      "name": "Giảm 20.000₫ cho đơn từ 150.000₫ tại Giấy Dó & Sổ Tay Huế",
+      "discount_type": "FIXED",
+      "value": 20000,
+      "max_discount_vnd": 20000,
+      "min_order_vnd": 150000,
+      "quota": 200,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "editorial",
+    "config": {
+      "schema_version": 2,
+      "template_id": "editorial",
+      "theme": {
+        "bg_color": "#FBF9F4",
+        "surface_color": "#FFFFFF",
+        "text_color": "#231C16",
+        "accent_color": "#8C2D23",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "plus-jakarta-sans",
+        "logo_url": "img:giay-do/logo",
+        "banner_url": "img:giay-do/banner",
+        "brand_name": "Giấy Dó & Sổ Tay Huế",
+        "tagline": "Sổ tay khâu gáy thủ công, giấy viết thư mộc mạc và quà tặng văn phòng phẩm từ Huế",
+        "radius": "none",
+        "density": "airy"
+      },
+      "layout": {
+        "archetype": "editorial",
+        "header_style": "centered-masthead",
+        "footer_style": "editorial-cols",
+        "container_width": "standard",
+        "card_style": "editorial",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Xưởng đóng sổ khâu gáy thủ công tại Huế",
+        "slots": { "search": true, "chat": true, "assistant": true }
+      },
+      "sections": [
+        {
+          "id": "gdh-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "editorial",
+          "settings": { "surface": "bg", "padding": "generous" },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Thuận Hóa, Huế",
+            "title": "Nét mực chậm rãi trên trang giấy thủ công xứ Huế",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Sổ tay khâu chỉ mở phẳng, bìa da may tay, con dấu sáp đồng và thiệp hoa khô ép từng tờ tại xưởng nhỏ bên sông Hương.",
+            "image_url": "img:giay-do/banner",
+            "cta_label": "Mở danh mục sổ & giấy",
+            "cta_href": "/products"
+          }
+        },
+        {
+          "id": "gdh-lookbook",
+          "type": "lookbook",
+          "visible": true,
+          "variant": "asym-3",
+          "settings": { "surface": "surface", "padding": "generous" },
+          "props": {
+            "title": "Từ bàn đóng sổ đến góc viết mỗi ngày",
+            "subtitle": "Chất giấy mộc định lượng cao, dấu sáp thủ công và họa cụ chọn lọc cho người yêu viết tay.",
+            "cta_label": "Câu chuyện xưởng giấy",
+            "cta_href": "/about"
+          },
+          "blocks": [
+            {
+              "id": "gdh-lb-1",
+              "type": "image",
+              "props": {
+                "image_url": "img:giay-do/so-khau-gay-1",
+                "alt": "Sổ tay giấy dó khâu gáy thủ công đặt trên bàn gỗ",
+                "caption": "Sổ khâu gáy mở phẳng 180 độ không lem mực",
+                "aspect": "3:4"
+              }
+            },
+            {
+              "id": "gdh-lb-2",
+              "type": "image",
+              "props": {
+                "image_url": "img:giay-do/dau-sap-1",
+                "alt": "Bộ con dấu sáp đồng và phong bì thư thủ công",
+                "caption": "Con dấu sáp đồng và giấy viết thư xé mép tự nhiên",
+                "aspect": "3:4"
+              }
+            },
+            {
+              "id": "gdh-lb-3",
+              "type": "image",
+              "props": {
+                "image_url": "img:giay-do/co-mau-nuoc-1",
+                "alt": "Bộ cọ gỗ và giấy vẽ màu nước 300 gsm trên bàn",
+                "caption": "Giấy màu nước vân thô 300 gsm cho tranh ký họa",
+                "aspect": "3:4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "gdh-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "editorial-asym",
+          "settings": { "surface": "bg", "padding": "generous", "columns": 2 },
+          "props": {
+            "title": "Tuyển chọn cho bàn viết & quà tặng",
+            "subtitle": "Sổ tay thủ công, bút máy ngòi F, bộ dấu sáp và thiệp hoa khô ép.",
+            "product_ids": [],
+            "limit": 6
+          }
+        },
+        {
+          "id": "gdh-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "cards",
+          "settings": { "surface": "surface", "padding": "normal" },
+          "props": {
+            "title": "Mã giảm giá Giấy Dó & Sổ Tay Huế",
+            "subtitle": "Lưu mã giảm giá cửa hàng trước khi đặt hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "gdh-essay",
+          "type": "text",
+          "visible": true,
+          "variant": "pullquote",
+          "settings": { "surface": "bg", "padding": "generous" },
+          "props": {
+            "title": "Gìn giữ cảm giác chạm giấy mộc trong từng trang ghi chép",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Giấy Dó & Sổ Tay Huế là xưởng đóng sổ nhỏ tại phường Thuận Hóa, thành phố Huế, thực hiện thủ công các công đoạn gấp tệp, khâu chỉ gáy, ép bìa và làm thiệp hoa khô theo từng mẻ nhỏ.\n\nMỗi đơn hàng đều được lót bìa cứng chống cong góc, bọc giấy chống ẩm và gửi kèm hướng dẫn bảo quản giấy thủ công.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "left"
+          }
+        },
+        {
+          "id": "gdh-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "grid",
+          "settings": { "surface": "surface", "padding": "normal", "columns": 2 },
+          "props": {
+            "title": "Đóng gói chống cong góc & đổi trả",
+            "items": [
+              {
+                "heading": "Đóng hộp phẳng bảo vệ gáy sổ",
+                "detail": "Mọi cuốn sổ và bộ thiệp đều kẹp carton cứng hai mặt, giao toàn quốc 2–3 ngày."
+              },
+              {
+                "heading": "Đổi trả trong 7 ngày",
+                "detail": "Hỗ trợ đổi mới nếu giấy bị ẩm, gãy góc do vận chuyển hoặc sai phân loại đặt mua."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "editorial-magazine",
+          "columns": 2,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Danh mục sổ tay & quà tặng giấy",
+          "intro_subtitle": "Sổ khâu gáy, sổ bìa da, bút máy, họa cụ màu nước và thiệp hoa khô ép.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "editorial-tall",
+          "gallery_style": "stacked",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "editorial-ledger",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Đóng gói bìa cứng chống cong góc, kèm giấy lụa bọc sổ.",
+          "sections": []
+        },
+        "info": {
+          "layout": "editorial-essay",
+          "show_factory_profile": true,
+          "show_toc": true,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Giấy Dó & Sổ Tay Huế — Sổ khâu gáy thủ công & quà tặng giấy",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Sổ tay giấy dó khâu gáy, sổ bìa da may tay, bút máy, dấu sáp đồng và thiệp hoa khô tại Huế.",
+        "og_image_url": "img:giay-do/banner"
+      }
+    }
+  }
+}

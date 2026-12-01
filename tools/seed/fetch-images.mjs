@@ -25,10 +25,10 @@ const DEFAULT_MANIFEST = resolve(__dirname, "data/images.json");
 const DEFAULT_IMAGE_DIR = resolve(__dirname, ".cache/images");
 
 const MAX_RETRIES = 6;
-const RETRY_DELAYS_SEC = [5, 8, 12, 18, 25, 35];
+const RETRY_DELAYS_SEC = [5, 6, 8, 10, 14, 20];
 const MAX_IMAGE_BYTES = 200_000; // <= 200 KB (strictly under both 200 KB and 200 KiB)
 const MAX_TOTAL_BYTES = 80 * 1024 * 1024; // <= 80 MB
-const PIXABAY_PACE_MS = 1200;
+const PIXABAY_PACE_MS = 1000;
 const IMAGE_KEY_RE = /^[a-z0-9-]+(?:\/[a-z0-9-]+)+$/;
 const USER_AGENT = "NexusMartSeedImageFetcher/1.0 (+https://nexusmartai.store)";
 
@@ -322,24 +322,47 @@ async function main() {
 
   let fetchedCount = 0;
   let lastPixabayAt = 0;
-  for (const [key, entry, destPath] of pending) {
-    if (entry.source === "pixabay" && lastPixabayAt > 0) {
-      const elapsed = Date.now() - lastPixabayAt;
-      if (elapsed < PIXABAY_PACE_MS) {
-        await sleep(PIXABAY_PACE_MS - elapsed);
+
+  async function processQueue(items) {
+    const failed = [];
+    for (const [key, entry, destPath] of items) {
+      if (entry.source === "pixabay" && lastPixabayAt > 0) {
+        const elapsed = Date.now() - lastPixabayAt;
+        if (elapsed < PIXABAY_PACE_MS) {
+          await sleep(PIXABAY_PACE_MS - elapsed);
+        }
+      }
+      if (entry.source === "pixabay") {
+        lastPixabayAt = Date.now();
+      }
+
+      try {
+        const { imageUrl, label } = await resolveDownloadUrl(key, entry, pixabayKey);
+        const bytes = await fetchImageBytesWithRetry(imageUrl, label);
+        const out = convertToWebp(bytes, destPath, label);
+        fetchedCount += 1;
+        console.log(
+          `OK   ${key}.webp (${(out.size / 1024).toFixed(1)} KB, <=${out.maxDim}px, q=${out.quality})`
+        );
+      } catch (err) {
+        console.error(`ERR  ${key}: ${err?.message || err}`);
+        failed.push([key, entry, destPath]);
       }
     }
-    if (entry.source === "pixabay") {
-      lastPixabayAt = Date.now();
-    }
+    return failed;
+  }
 
-    const { imageUrl, label } = await resolveDownloadUrl(key, entry, pixabayKey);
-    const bytes = await fetchImageBytesWithRetry(imageUrl, label);
-    const out = convertToWebp(bytes, destPath, label);
-    fetchedCount += 1;
-    console.log(
-      `OK   ${key}.webp (${(out.size / 1024).toFixed(1)} KB, <=${out.maxDim}px, q=${out.quality})`
+  let remaining = await processQueue(pending);
+  if (remaining.length > 0) {
+    console.warn(`WARN  Thử lại ${remaining.length} ảnh gặp lỗi tạm sau 10s...`);
+    await sleep(10_000);
+    remaining = await processQueue(remaining);
+  }
+  if (remaining.length > 0) {
+    console.error(
+      `ERR  Không tải được ${remaining.length} ảnh: ${remaining.map(([k]) => k).join(", ")}`
     );
+    process.exit(1);
   }
 
   let totalBytes = 0;

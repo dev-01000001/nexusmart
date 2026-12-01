@@ -1,0 +1,527 @@
+{
+  "slug": "do-go-moc-dong-ky",
+  "name": "Đồ Gỗ Mộc Đồng Kỵ",
+  "subdomain": "do-go-dong-ky",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng mộc thủ công tại Bắc Ninh chuyên nội thất nhỏ gỗ tự nhiên, khay thớt nguyên tấm và đồ gỗ trang trí hoàn thiện dầu lau thực vật.",
+  "tagline": "Nội thất nhỏ và đồ gia dụng gỗ tự nhiên hoàn thiện thủ công tại Đồng Kỵ, Bắc Ninh",
+  "seller": {
+    "full_name": "Trần Quang Dũng",
+    "phone": "0916478293",
+    "email_local": "do-go-dong-ky"
+  },
+  "pickup_address": {
+    "recipient_name": "Xưởng Đồ Gỗ Mộc Đồng Kỵ",
+    "phone": "0916478293",
+    "province": "Thành phố Bắc Ninh",
+    "ward": "Phường Đồng Nguyên",
+    "street": "Số 64 đường Nguyễn Văn Cừ, khu phố Đồng Kỵ"
+  },
+  "logo_image": "do-go/logo",
+  "banner_image": "do-go/banner",
+  "products": [
+    {
+      "key": "ghe-don-go-soi-toi-gian",
+      "name": "Ghế đôn gỗ sồi chân thon tối giản",
+      "category_slug": "do-go-noi-that-nho",
+      "description": "Ghế đôn cao chế tác từ gỗ sồi tự nhiên sấy đạt độ ẩm chuẩn 10–12% giúp hạn chế cong vênh theo mùa nồm ẩm miền Bắc. Mặt ghế tiện tròn bo mép êm, kết cấu mộng gỗ chốt âm chắc chắn kèm thanh giằng để chân thoải mái cho quầy đảo bếp, bàn ăn sáng hoặc quầy pha chế tại gia. Bề mặt chà nhám mịn nhiều cấp độ và hoàn thiện bằng dầu lau gốc thực vật giữ nguyên đường vân gỗ sáng ấm. Lau sạch bằng khăn mềm hơi ẩm và tránh đặt nơi đọng nước.",
+      "images": ["do-go/ghe-don", "do-go/noi-that-go"],
+      "skus": [
+        {
+          "sku_code": "DGK-GD01-65",
+          "name": "Cao 65 cm — Quầy đảo bếp",
+          "attributes": { "Chiều cao": "65 cm", "Chất liệu": "Gỗ sồi tự nhiên" },
+          "price_vnd": 890000,
+          "stock": 14,
+          "weight_grams": 4200,
+          "image": "do-go/ghe-don"
+        },
+        {
+          "sku_code": "DGK-GD01-75",
+          "name": "Cao 75 cm — Quầy bar cao",
+          "attributes": { "Chiều cao": "75 cm", "Chất liệu": "Gỗ sồi tự nhiên" },
+          "price_vnd": 960000,
+          "stock": 8,
+          "weight_grams": 4600,
+          "image": "do-go/ghe-don"
+        }
+      ]
+    },
+    {
+      "key": "ke-go-treo-tuong-thanh-ngang",
+      "name": "Bộ 2 kệ gỗ sồi treo tường thanh ngang",
+      "category_slug": "do-go-noi-that-nho",
+      "description": "Bộ 2 thanh kệ gỗ nguyên tấm thiết kế lắp dấu chân sắt âm tường gọn gàng, giúp trưng bày khung ảnh, bình gốm nhỏ, nến thơm hoặc sách yêu thích mà không chiếm diện tích sàn. Gỗ sồi dày 2,8 cm xử lý chống ẩm và bo vát nhẹ mặt cạnh an toàn khi sử dụng ở phòng khách, hành lang hay bàn làm việc. Kèm đầy đủ tắc kê, ty ren thép chịu lực tới 12 kg mỗi thanh và hướng dẫn khoan lắp chi tiết. Lau bụi định kỳ bằng khăn cotton khô.",
+      "images": ["do-go/ke-treo-tuong", "do-go/ke-tuong-phong"],
+      "skus": [
+        {
+          "sku_code": "DGK-KT02-60",
+          "name": "Dài 60 cm x sâu 18 cm — Bộ 2 thanh",
+          "attributes": { "Kích thước": "60 x 18 x 2,8 cm", "Quy cách": "Bộ 2 thanh" },
+          "price_vnd": 460000,
+          "stock": 20,
+          "weight_grams": 2800,
+          "image": "do-go/ke-treo-tuong"
+        },
+        {
+          "sku_code": "DGK-KT02-80",
+          "name": "Dài 80 cm x sâu 20 cm — Bộ 2 thanh",
+          "attributes": { "Kích thước": "80 x 20 x 2,8 cm", "Quy cách": "Bộ 2 thanh" },
+          "price_vnd": 580000,
+          "stock": 11,
+          "weight_grams": 3600,
+          "image": "do-go/ke-tuong-phong"
+        }
+      ]
+    },
+    {
+      "key": "ban-tra-go-tu-nhien-chan-thap",
+      "name": "Bàn trà gỗ tự nhiên chân thấp phòng khách",
+      "category_slug": "do-go-noi-that-nho",
+      "description": "Bàn trà dáng thấp mặt gỗ ghép thanh tuyển vân đều, chân gỗ tiện vát nhẹ mang phong cách tối giản ấm cúng cho căn hộ chung cư và phòng khách gia đình. Mặt bàn phủ lớp dầu cứng mờ chống thấm vết trà cà phê, dễ lau sạch mà vẫn giữ cảm giác chạm gỗ thật tay. Bốn chân bàn lắp ren thép chắc chắn, tháo lắp gọn gàng khi chuyển nhà và có đệm nỉ chống trầy sàn gỗ. Tránh đặt nồi quá nóng trực tiếp lên mặt bàn khi không có đế lót.",
+      "images": ["do-go/ban-tra-sang", "do-go/banner", "do-go/phong-khach-go"],
+      "skus": [
+        {
+          "sku_code": "DGK-BT03-90",
+          "name": "Mặt 90 x 55 cm, cao 42 cm — Gỗ sồi sáng",
+          "attributes": { "Kích thước": "90 x 55 x 42 cm", "Màu gỗ": "Sồi sáng tự nhiên" },
+          "price_vnd": 2150000,
+          "stock": 9,
+          "weight_grams": 9500,
+          "image": "do-go/ban-tra-sang"
+        },
+        {
+          "sku_code": "DGK-BT03-110",
+          "name": "Mặt 110 x 60 cm, cao 42 cm — Gỗ óc chó nâu",
+          "attributes": { "Kích thước": "110 x 60 x 42 cm", "Màu gỗ": "Nâu óc chó" },
+          "price_vnd": 2650000,
+          "stock": 3,
+          "weight_grams": 11800,
+          "image": "do-go/phong-khach-go"
+        }
+      ]
+    },
+    {
+      "key": "thot-go-nguyen-tam-nha-bep",
+      "name": "Thớt gỗ nguyên tấm cắt bánh và thái thực phẩm",
+      "category_slug": "do-go-noi-that-nho",
+      "description": "Thớt gỗ nguyên khối xẻ từ gỗ keo và gỗ tần bì già, không ghép keo hóa học ở bề mặt tiếp xúc thực phẩm. Độ dày 2,5 cm êm lưỡi dao, hạn chế dăm gỗ khi cắt bánh mì, trái cây, phô mai hay sơ chế món ăn hằng ngày. Bề mặt xử lý dầu khoáng cấp thực phẩm và sáp ong tự nhiên giúp chống thấm nước tốt hơn. Rửa sạch bằng nước ấm sau khi dùng, dựng nghiêng nơi thoáng gió và thoa lại dầu dưỡng mỗi tháng một lần; không cho vào máy rửa bát.",
+      "images": ["do-go/thot-banh-mi", "do-go/thot-bep-rau", "do-go/thot-tron-go"],
+      "skus": [
+        {
+          "sku_code": "DGK-TG04-CN",
+          "name": "Dáng chữ nhật có tay cầm — 38 x 22 cm",
+          "attributes": { "Kích thước": "38 x 22 x 2,5 cm", "Kiểu dáng": "Chữ nhật có tay cầm" },
+          "price_vnd": 245000,
+          "stock": 26,
+          "weight_grams": 1150,
+          "image": "do-go/thot-banh-mi"
+        },
+        {
+          "sku_code": "DGK-TG04-TR",
+          "name": "Dáng tròn bày bánh — Đường kính 30 cm",
+          "attributes": { "Kích thước": "Đường kính 30 cm, dày 2,4 cm", "Kiểu dáng": "Tròn nguyên tấm" },
+          "price_vnd": 275000,
+          "stock": 18,
+          "weight_grams": 1080,
+          "image": "do-go/thot-tron-go"
+        }
+      ]
+    },
+    {
+      "key": "khay-go-phuc-vu-hai-tay-cam",
+      "name": "Khay gỗ phục vụ trà bánh hai tay cầm",
+      "category_slug": "do-go-noi-that-nho",
+      "description": "Khay gỗ nguyên tấm hoàn thiện tông nâu trầm cổ điển, trang bị hai tay cầm kim loại phủ sơn tĩnh điện chắc chắn giúp bưng bộ ấm trà, ly cà phê hay bữa sáng tận bàn an toàn. Thành khay cao 3,5 cm giữ vật dụng không trượt rơi, đáy gỗ phẳng và chắc tay. Phiên bản khay trà phẳng bề mặt tối màu còn phù hợp làm khay đặt ấm chén bàn trà phòng khách. Lau sạch bằng khăn ẩm ngay sau khi đổ nước trà để giữ bề mặt gỗ luôn mịn đẹp.",
+      "images": ["do-go/khay-go-tay-cam", "do-go/khay-tra-go"],
+      "skus": [
+        {
+          "sku_code": "DGK-KG05-TC",
+          "name": "Khay nâu mộc hai tay cầm — 42 x 28 cm",
+          "attributes": { "Kích thước": "42 x 28 x 3,5 cm", "Kiểu dáng": "Hai tay cầm kim loại" },
+          "price_vnd": 340000,
+          "stock": 19,
+          "weight_grams": 1280,
+          "image": "do-go/khay-go-tay-cam"
+        },
+        {
+          "sku_code": "DGK-KG05-TRA",
+          "name": "Khay bàn trà nguyên tấm — 40 x 26 cm",
+          "attributes": { "Kích thước": "40 x 26 x 3 cm", "Kiểu dáng": "Khay trà tối giản" },
+          "price_vnd": 390000,
+          "stock": 10,
+          "weight_grams": 1350,
+          "image": "do-go/khay-tra-go"
+        }
+      ]
+    },
+    {
+      "key": "bat-go-van-tu-nhien-tien-tay",
+      "name": "Bát gỗ vân tự nhiên tiện thủ công",
+      "category_slug": "trang-tri-nha-cua",
+      "description": "Bát gỗ tiện liền khối từ gỗ vân xoáy tự nhiên, giữ trọn hoa văn thớ gỗ độc bản trên từng chiếc bát. Sản phẩm hoàn thiện bằng sáp ong và dầu thực vật an toàn, thích hợp đựng trái cây tươi, hạt khô, salad nguội hoặc bày trang trí trên bàn trà và kệ sách. Thành bát dày vừa phải, cầm nhẹ và không vỡ như gốm thủy tinh. Vệ sinh bằng tay với nước ấm và lau khô ngay, không ngâm nước lâu hoặc dùng trong lò vi sóng.",
+      "images": ["do-go/logo", "do-go/bat-go-xep"],
+      "skus": [
+        {
+          "sku_code": "DGK-BG06-16",
+          "name": "Đường kính 16 cm — Đựng hạt & salad",
+          "attributes": { "Kích thước": "Đường kính 16 cm, sâu 7 cm" },
+          "price_vnd": 195000,
+          "stock": 25,
+          "weight_grams": 360,
+          "image": "do-go/logo"
+        },
+        {
+          "sku_code": "DGK-BG06-22",
+          "name": "Đường kính 22 cm — Bát trộn & bày trái cây",
+          "attributes": { "Kích thước": "Đường kính 22 cm, sâu 9 cm" },
+          "price_vnd": 295000,
+          "stock": 12,
+          "weight_grams": 580,
+          "image": "do-go/bat-go-xep"
+        }
+      ]
+    },
+    {
+      "key": "coi-chay-go-gia-gia-vi",
+      "name": "Bộ cối chày gỗ tự nhiên giã gia vị",
+      "category_slug": "do-go-noi-that-nho",
+      "description": "Bộ cối chày tiện từ gỗ cứng nguyên khúc không nối ghép, mặt lòng cối sâu giúp giã tỏi, ớt, tiêu hạt và muối vừng không bị văng ra ngoài. Chày cầm dài 16 cm bo tròn vừa lòng bàn tay, thao tác nhẹ nhàng và êm tiếng hơn cối đá khi nấu ăn trong căn hộ chung cư. Bề mặt đánh mịn tự nhiên, không sơn phủ màu. Rửa nhanh bằng nước ấm sau khi giã gia vị, lau khô hoàn toàn và cất nơi thoáng khí.",
+      "images": ["do-go/coi-chay-go", "do-go/bat-go-xep"],
+      "skus": [
+        {
+          "sku_code": "DGK-CC07-M",
+          "name": "Cỡ vừa — Đường kính miệng 12 cm",
+          "attributes": { "Kích thước": "Miệng 12 cm, cao 11 cm", "Phụ kiện": "Gồm 1 cối + 1 chày" },
+          "price_vnd": 215000,
+          "stock": 23,
+          "weight_grams": 740,
+          "image": "do-go/coi-chay-go"
+        },
+        {
+          "sku_code": "DGK-CC07-L",
+          "name": "Cỡ lớn — Đường kính miệng 15 cm",
+          "attributes": { "Kích thước": "Miệng 15 cm, cao 13 cm", "Phụ kiện": "Gồm 1 cối + 1 chày" },
+          "price_vnd": 275000,
+          "stock": 11,
+          "weight_grams": 980,
+          "image": "do-go/coi-chay-go"
+        }
+      ]
+    },
+    {
+      "key": "hop-go-moc-khoa-dong-dung-trang-suc",
+      "name": "Hộp gỗ mộc khóa đồng đựng trang sức và kỷ vật",
+      "category_slug": "trang-tri-nha-cua",
+      "description": "Hộp gỗ thủ công ghép góc mộng vuông sắc nét, trang bị bản lề và móc khóa hợp kim màu đồng cổ điển cho bàn trang điểm hoặc bàn làm việc. Phiên bản gỗ thông mộc tông sáng giữ vân gỗ thanh nhã, còn phiên bản rương gỗ nâu sẫm mang phong cách cổ điển thích hợp làm hộp quà tặng hoặc cất giữ đồng hồ, nhẫn, thư tay và phụ kiện nhỏ. Mở nắp êm ái, góc cạnh bo nhẹ mịn tay. Bảo quản nơi khô ráo, lau bụi bằng khăn mềm.",
+      "images": ["do-go/hop-go-sang", "do-go/hop-go-mo", "do-go/ruong-go-nau"],
+      "skus": [
+        {
+          "sku_code": "DGK-HG08-SANG",
+          "name": "Gỗ thông sáng — 20 x 14 x 10 cm",
+          "attributes": { "Màu gỗ": "Gỗ thông mộc sáng", "Kích thước": "20 x 14 x 10 cm" },
+          "price_vnd": 235000,
+          "stock": 21,
+          "weight_grams": 560,
+          "image": "do-go/hop-go-sang"
+        },
+        {
+          "sku_code": "DGK-HG08-NAU",
+          "name": "Rương gỗ nâu cổ điển — 22 x 15 x 12 cm",
+          "attributes": { "Màu gỗ": "Gỗ nâu trầm cổ điển", "Kích thước": "22 x 15 x 12 cm" },
+          "price_vnd": 360000,
+          "stock": 7,
+          "weight_grams": 790,
+          "image": "do-go/ruong-go-nau"
+        }
+      ]
+    },
+    {
+      "key": "dong-ho-go-treo-tuong-co-dien",
+      "name": "Đồng hồ gỗ treo tường mặt số cổ điển",
+      "category_slug": "trang-tri-nha-cua",
+      "description": "Đồng hồ treo tường khung gỗ tự nhiên tiện tròn và bản quả lắc chạm khắc tinh tế, mang lại điểm nhấn ấm áp cho phòng khách, phòng ăn hoặc thư phòng. Sử dụng bộ máy kim trôi vận hành êm ái không gây tiếng tích tắc vào ban đêm, mặt kính trong bảo vệ kim và chữ số rõ nét dễ nhìn từ xa. Khung gỗ sơn phủ bóng mờ chống ẩm mốc, phía sau có móc treo thép chắc chắn. Dùng pin AA phổ thông dễ thay thế định kỳ.",
+      "images": ["do-go/dong-ho-tron", "do-go/dong-ho-lac"],
+      "skus": [
+        {
+          "sku_code": "DGK-DH09-TRON",
+          "name": "Khung gỗ tròn — Đường kính 32 cm",
+          "attributes": { "Kiểu dáng": "Tròn tối giản", "Kích thước": "Đường kính 32 cm" },
+          "price_vnd": 540000,
+          "stock": 13,
+          "weight_grams": 1350,
+          "image": "do-go/dong-ho-tron"
+        },
+        {
+          "sku_code": "DGK-DH09-LAC",
+          "name": "Đồng hồ quả lắc cổ điển — Cao 58 cm",
+          "attributes": { "Kiểu dáng": "Quả lắc chạm gỗ", "Kích thước": "26 x 12 x 58 cm" },
+          "price_vnd": 1490000,
+          "stock": 4,
+          "weight_grams": 3200,
+          "image": "do-go/dong-ho-lac"
+        }
+      ]
+    },
+    {
+      "key": "den-ban-go-anh-sang-am",
+      "name": "Đèn bàn đọc sách chân gỗ ánh sáng vàng ấm",
+      "category_slug": "trang-tri-nha-cua",
+      "description": "Đèn bàn phòng ngủ kết hợp thân gỗ tự nhiên tiện tròn và chao đan tỏa ánh sáng vàng ấm dịu mắt, phù hợp đặt đầu giường, bàn đọc sách hoặc góc thư giãn buổi tối. Công tắc bật tắt tiện lợi trên dây nguồn, đui đèn chuẩn E27 dễ thay bóng LED tiết kiệm điện theo nhu cầu độ sáng. Đế gỗ nặng có lót mút chống trượt giữ đèn đứng vững trên tab đầu giường. Tặng kèm một bóng LED ánh sáng vàng 2700K để dùng ngay khi nhận hàng.",
+      "images": ["do-go/den-ban-am", "do-go/tu-ke-go-nho"],
+      "skus": [
+        {
+          "sku_code": "DGK-DB10-STD",
+          "name": "Đèn bàn cao 34 cm — Kèm bóng LED 2700K",
+          "attributes": { "Kích thước": "Cao 34 cm, chao rộng 20 cm", "Ánh sáng": "Vàng ấm 2700K" },
+          "price_vnd": 490000,
+          "stock": 15,
+          "weight_grams": 1250,
+          "image": "do-go/den-ban-am"
+        },
+        {
+          "sku_code": "DGK-DB10-XL",
+          "name": "Đèn bàn cao 42 cm — Kèm bóng LED 2700K",
+          "attributes": { "Kích thước": "Cao 42 cm, chao rộng 24 cm", "Ánh sáng": "Vàng ấm 2700K" },
+          "price_vnd": 620000,
+          "stock": 0,
+          "weight_grams": 1580,
+          "image": "do-go/den-ban-am"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "noi-that-nho-go-tu-nhien",
+      "title": "Nội Thất Nhỏ Gỗ Tự Nhiên",
+      "description": "Ghế đôn gỗ sồi, kệ treo tường, bàn trà chân thấp, đèn bàn và đồng hồ gỗ hoàn thiện thủ công tại Đồng Kỵ.",
+      "cover_image": "do-go/ban-tra-sang",
+      "product_keys": [
+        "ghe-don-go-soi-toi-gian",
+        "ke-go-treo-tuong-thanh-ngang",
+        "ban-tra-go-tu-nhien-chan-thap",
+        "dong-ho-go-treo-tuong-co-dien",
+        "den-ban-go-anh-sang-am"
+      ]
+    },
+    {
+      "slug": "do-bep-va-trang-tri-go-moc",
+      "title": "Đồ Bếp & Trang Trí Gỗ Mộc",
+      "description": "Thớt gỗ nguyên tấm, khay phục vụ hai tay cầm, bát gỗ vân tự nhiên, cối chày gỗ và hộp gỗ khóa đồng.",
+      "cover_image": "do-go/khay-go-tay-cam",
+      "product_keys": [
+        "thot-go-nguyen-tam-nha-bep",
+        "khay-go-phuc-vu-hai-tay-cam",
+        "bat-go-van-tu-nhien-tien-tay",
+        "coi-chay-go-gia-gia-vi",
+        "hop-go-moc-khoa-dong-dung-trang-suc"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "DONGKY10",
+      "name": "Giảm 10% tối đa 150.000₫ cho đơn đồ gỗ từ 600.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 150000,
+      "min_order_vnd": 600000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "GOMOC50",
+      "name": "Giảm 50.000₫ cho đơn từ 350.000₫ tại Đồ Gỗ Mộc Đồng Kỵ",
+      "discount_type": "FIXED",
+      "value": 50000,
+      "max_discount_vnd": 50000,
+      "min_order_vnd": 350000,
+      "quota": 200,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "luxury-maison",
+    "config": {
+      "schema_version": 2,
+      "template_id": "luxury-maison",
+      "theme": {
+        "bg_color": "#161311",
+        "surface_color": "#211C18",
+        "text_color": "#F5F0E8",
+        "accent_color": "#D4A853",
+        "accent_text_color": "#161311",
+        "font_family": "plus-jakarta-sans",
+        "logo_url": "img:do-go/logo",
+        "banner_url": "img:do-go/banner",
+        "brand_name": "Đồ Gỗ Mộc Đồng Kỵ",
+        "tagline": "Nội thất nhỏ và đồ gia dụng gỗ tự nhiên hoàn thiện thủ công tại Đồng Kỵ, Bắc Ninh",
+        "radius": "none",
+        "density": "airy"
+      },
+      "layout": {
+        "archetype": "luxury-maison",
+        "header_style": "maison-centered",
+        "footer_style": "maison-minimal",
+        "container_width": "narrow",
+        "card_style": "luxury",
+        "show_announcement": false,
+        "announcement_text": "",
+        "slots": { "search": true, "chat": true, "assistant": true }
+      },
+      "sections": [
+        {
+          "id": "dg-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "luxury-framed",
+          "settings": { "surface": "bg", "padding": "generous", "align": "center" },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Làng mộc Đồng Kỵ",
+            "title": "Vẻ trầm ấm của thớ gỗ tự nhiên",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Nội thất nhỏ, khay thớt nguyên tấm và vật dụng gỗ hoàn thiện bằng dầu lau thực vật.",
+            "image_url": "img:do-go/banner",
+            "cta_label": "Khám phá bộ sưu tập",
+            "cta_href": "/products"
+          }
+        },
+        {
+          "id": "dg-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "grid-2",
+          "settings": { "surface": "surface", "padding": "generous", "columns": 2 },
+          "props": {
+            "title": "Tuyển tập đồ gỗ thủ công",
+            "subtitle": "Gỗ sồi, gỗ keo và gỗ vân tự nhiên sấy chuẩn độ ẩm, chà nhám mịn và đánh sáp ong.",
+            "product_ids": [],
+            "limit": 4
+          }
+        },
+        {
+          "id": "dg-lookbook",
+          "type": "lookbook",
+          "visible": true,
+          "variant": "duo-split",
+          "settings": { "surface": "bg", "padding": "generous" },
+          "props": {
+            "title": "Từ xưởng mộc đến không gian sống",
+            "subtitle": "Đường mộng kín khít và vân gỗ tự nhiên không lặp lại trên từng sản phẩm.",
+            "cta_label": "Xem giới thiệu xưởng",
+            "cta_href": "/about"
+          },
+          "blocks": [
+            {
+              "id": "dg-lb-1",
+              "type": "image",
+              "props": {
+                "image_url": "img:do-go/ban-tra-sang",
+                "alt": "Bàn trà gỗ tự nhiên bày trong phòng khách sáng thoáng",
+                "caption": "Bàn trà và kệ gỗ tối giản cho căn hộ hiện đại",
+                "aspect": "3:4"
+              }
+            },
+            {
+              "id": "dg-lb-2",
+              "type": "image",
+              "props": {
+                "image_url": "img:do-go/khay-go-tay-cam",
+                "alt": "Khay gỗ mộc hai tay cầm hoàn thiện tông nâu trầm",
+                "caption": "Khay thớt và đồ gỗ bàn ăn lau dầu thực vật an toàn",
+                "aspect": "3:4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dg-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "cards",
+          "settings": { "surface": "surface", "padding": "normal" },
+          "props": {
+            "title": "Mã giảm giá Đồ Gỗ Mộc Đồng Kỵ",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi đặt hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "dg-philosophy",
+          "type": "text",
+          "visible": true,
+          "variant": "monograph",
+          "settings": { "surface": "bg", "padding": "generous", "align": "center" },
+          "props": {
+            "title": "Nghề mộc bền bỉ từ Đồng Kỵ, Bắc Ninh",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đồ Gỗ Mộc Đồng Kỵ đặt xưởng tại phường Đồng Nguyên, Thành phố Bắc Ninh, tập trung vào các dòng nội thất nhỏ gọn, bàn trà, kệ treo tường, thớt nguyên tấm và vật dụng gỗ hoàn thiện bằng sáp ong, dầu lau gốc thực vật.\n\nMỗi phôi gỗ đều được sấy ổn định độ ẩm, kiểm tra mặt phẳng và góc bo trước khi bọc xốp góc và đóng thùng bìa cứng nhiều lớp.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "center"
+          }
+        },
+        {
+          "id": "dg-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "cards",
+          "settings": { "surface": "surface", "padding": "normal", "columns": 3 },
+          "props": {
+            "title": "Cam kết chế tác và giao nhận",
+            "items": [
+              {
+                "heading": "Gỗ tự nhiên sấy chuẩn độ ẩm",
+                "detail": "Kiểm soát độ ẩm phôi gỗ 10–12% giúp hạn chế cong vênh, nứt răm theo thời tiết."
+              },
+              {
+                "heading": "Bọc góc chống va đập",
+                "detail": "Gia cố nẹp góc xốp dày cho bàn trà, đồng hồ và kệ gỗ khi giao liên tỉnh."
+              },
+              {
+                "heading": "Đổi trả minh bạch 7 ngày",
+                "detail": "Hỗ trợ yêu cầu trả hàng/hoàn tiền nếu sản phẩm trầy xước do vận chuyển hoặc lỗi kỹ thuật."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "luxury-curated",
+          "columns": 2,
+          "show_filters": true,
+          "show_search": false,
+          "show_sku_matrix": false,
+          "intro_title": "Bộ sưu tập đồ gỗ Đồng Kỵ",
+          "intro_subtitle": "Nội thất nhỏ gọn, thớt khay gỗ nguyên tấm và đồ gỗ trang trí hoàn thiện thủ công.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "luxury-framed",
+          "gallery_style": "framed",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "luxury-folio",
+          "show_vouchers": true,
+          "show_addons": false,
+          "trust_note": "Đóng gói chống trầy góc gỗ và hỗ trợ đồng kiểm khi nhận.",
+          "sections": []
+        },
+        "info": {
+          "layout": "luxury-maison",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Đồ Gỗ Mộc Đồng Kỵ — Nội thất nhỏ và đồ gỗ thủ công Bắc Ninh",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Ghế đôn, kệ gỗ, bàn trà, thớt khay nguyên tấm và đồ gỗ trang trí thủ công từ Bắc Ninh.",
+        "og_image_url": "img:do-go/banner"
+      }
+    }
+  }
+}

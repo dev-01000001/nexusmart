@@ -1,0 +1,1398 @@
+{
+  "buyers": [
+    {
+      "key": "b01",
+      "full_name": "Nguyễn Minh Quân",
+      "email_local": "b01",
+      "phone": "0912340101",
+      "coins": 35000,
+      "address": {
+        "recipient_name": "Nguyễn Minh Quân",
+        "phone": "0912340101",
+        "province": "Thành phố Hà Nội",
+        "ward": "Phường Hoàn Kiếm",
+        "street": "Số 28 phố Hàng Trống"
+      }
+    },
+    {
+      "key": "b02",
+      "full_name": "Trần Thị Thu Hà",
+      "email_local": "b02",
+      "phone": "0903450202",
+      "coins": 45000,
+      "address": {
+        "recipient_name": "Trần Thị Thu Hà",
+        "phone": "0903450202",
+        "province": "Thành phố Hồ Chí Minh",
+        "ward": "Phường Sài Gòn",
+        "street": "Số 74 đường Lê Thánh Tôn"
+      }
+    },
+    {
+      "key": "b03",
+      "full_name": "Lê Hoàng Phúc",
+      "email_local": "b03",
+      "phone": "0905120303",
+      "coins": 20000,
+      "address": {
+        "recipient_name": "Lê Hoàng Phúc",
+        "phone": "0905120303",
+        "province": "Thành phố Đà Nẵng",
+        "ward": "Phường Hải Châu",
+        "street": "Số 55 đường Trần Phú"
+      }
+    },
+    {
+      "key": "b04",
+      "full_name": "Phạm Ngọc Anh",
+      "email_local": "b04",
+      "phone": "0913880404",
+      "coins": 15000,
+      "address": {
+        "recipient_name": "Phạm Ngọc Anh",
+        "phone": "0913880404",
+        "province": "Thành phố Hải Phòng",
+        "ward": "Phường Ngô Quyền",
+        "street": "Số 112 đường Lạch Tray"
+      }
+    },
+    {
+      "key": "b05",
+      "full_name": "Võ Thanh Tùng",
+      "email_local": "b05",
+      "phone": "0939210505",
+      "coins": 30000,
+      "address": {
+        "recipient_name": "Võ Thanh Tùng",
+        "phone": "0939210505",
+        "province": "Thành phố Cần Thơ",
+        "ward": "Phường Ninh Kiều",
+        "street": "Số 64 đường Hai Bà Trưng"
+      }
+    },
+    {
+      "key": "b06",
+      "full_name": "Đặng Thị Mai Lan",
+      "email_local": "b06",
+      "phone": "0945110606",
+      "coins": 25000,
+      "address": {
+        "recipient_name": "Đặng Thị Mai Lan",
+        "phone": "0945110606",
+        "province": "Thành phố Huế",
+        "ward": "Phường Thuận Hóa",
+        "street": "Số 19 đường Hùng Vương"
+      }
+    },
+    {
+      "key": "b07",
+      "full_name": "Bùi Quang Huy",
+      "email_local": "b07",
+      "phone": "0978220707",
+      "coins": 10000,
+      "address": {
+        "recipient_name": "Bùi Quang Huy",
+        "phone": "0978220707",
+        "province": "Thành phố Bắc Ninh",
+        "ward": "Phường Kinh Bắc",
+        "street": "Số 88 đường Lý Thái Tổ"
+      }
+    },
+    {
+      "key": "b08",
+      "full_name": "Hoàng Thị Bích Ngọc",
+      "email_local": "b08",
+      "phone": "0935660808",
+      "coins": 40000,
+      "address": {
+        "recipient_name": "Hoàng Thị Bích Ngọc",
+        "phone": "0935660808",
+        "province": "Tỉnh Khánh Hòa",
+        "ward": "Phường Nha Trang",
+        "street": "Số 41 đường Quang Trung"
+      }
+    },
+    {
+      "key": "b09",
+      "full_name": "Đỗ Hữu Nghĩa",
+      "email_local": "b09",
+      "phone": "0918770909",
+      "coins": 18000,
+      "address": {
+        "recipient_name": "Đỗ Hữu Nghĩa",
+        "phone": "0918770909",
+        "province": "Tỉnh Lâm Đồng",
+        "ward": "Phường Xuân Hương - Đà Lạt",
+        "street": "Số 32 đường Ba Tháng Hai"
+      }
+    },
+    {
+      "key": "b10",
+      "full_name": "Ngô Khánh Linh",
+      "email_local": "b10",
+      "phone": "0984121010",
+      "coins": 22000,
+      "address": {
+        "recipient_name": "Ngô Khánh Linh",
+        "phone": "0984121010",
+        "province": "Tỉnh Nghệ An",
+        "ward": "Phường Trường Vinh",
+        "street": "Số 105 đường Lê Lợi"
+      }
+    },
+    {
+      "key": "b11",
+      "full_name": "Dương Quốc Việt",
+      "email_local": "b11",
+      "phone": "0912991111",
+      "coins": 50000,
+      "address": {
+        "recipient_name": "Dương Quốc Việt",
+        "phone": "0912991111",
+        "province": "Thành phố Quảng Ninh",
+        "ward": "Phường Hạ Long",
+        "street": "Số 24 đường Trần Hưng Đạo"
+      }
+    },
+    {
+      "key": "b12",
+      "full_name": "Vũ Thị Thanh Thảo",
+      "email_local": "b12",
+      "phone": "0937441212",
+      "coins": 12000,
+      "address": {
+        "recipient_name": "Vũ Thị Thanh Thảo",
+        "phone": "0937441212",
+        "province": "Thành phố Đồng Nai",
+        "ward": "Phường Biên Hòa",
+        "street": "Số 160 đường Phạm Văn Thuận"
+      }
+    },
+    {
+      "key": "b13",
+      "full_name": "Huỳnh Tấn Đạt",
+      "email_local": "b13",
+      "phone": "0919331313",
+      "coins": 28000,
+      "address": {
+        "recipient_name": "Huỳnh Tấn Đạt",
+        "phone": "0919331313",
+        "province": "Tỉnh An Giang",
+        "ward": "Phường Long Xuyên",
+        "street": "Số 79 đường Hà Hoàng Hổ"
+      }
+    },
+    {
+      "key": "b14",
+      "full_name": "Trịnh Mỹ Duyên",
+      "email_local": "b14",
+      "phone": "0948551414",
+      "coins": 16000,
+      "address": {
+        "recipient_name": "Trịnh Mỹ Duyên",
+        "phone": "0948551414",
+        "province": "Tỉnh Đắk Lắk",
+        "ward": "Phường Buôn Ma Thuột",
+        "street": "Số 67 đường Nguyễn Tất Thành"
+      }
+    },
+    {
+      "key": "b15",
+      "full_name": "Lý Anh Tuấn",
+      "email_local": "b15",
+      "phone": "0986771515",
+      "coins": 24000,
+      "address": {
+        "recipient_name": "Lý Anh Tuấn",
+        "phone": "0986771515",
+        "province": "Tỉnh Thanh Hóa",
+        "ward": "Phường Hạc Thành",
+        "street": "Số 93 đại lộ Lê Lợi"
+      }
+    },
+    {
+      "key": "b16",
+      "full_name": "Mai Phương Thảo",
+      "email_local": "b16",
+      "phone": "0975881616",
+      "coins": 32000,
+      "address": {
+        "recipient_name": "Mai Phương Thảo",
+        "phone": "0975881616",
+        "province": "Tỉnh Thái Nguyên",
+        "ward": "Phường Phan Đình Phùng",
+        "street": "Số 45 đường Hoàng Văn Thụ"
+      }
+    },
+    {
+      "key": "b17",
+      "full_name": "Trương Gia Bảo",
+      "email_local": "b17",
+      "phone": "0934991717",
+      "coins": 0,
+      "address": {
+        "recipient_name": "Trương Gia Bảo",
+        "phone": "0934991717",
+        "province": "Tỉnh Gia Lai",
+        "ward": "Phường Pleiku",
+        "street": "Số 18 đường Hùng Vương"
+      }
+    },
+    {
+      "key": "b18",
+      "full_name": "Phan Thị Quỳnh Như",
+      "email_local": "b18",
+      "phone": "0915221818",
+      "coins": 19000,
+      "address": {
+        "recipient_name": "Phan Thị Quỳnh Như",
+        "phone": "0915221818",
+        "province": "Tỉnh Ninh Bình",
+        "ward": "Phường Hoa Lư",
+        "street": "Số 52 đường Trần Hưng Đạo"
+      }
+    },
+    {
+      "key": "b19",
+      "full_name": "Nguyễn Đình Khôi",
+      "email_local": "b19",
+      "phone": "0963141919",
+      "coins": 26000,
+      "address": {
+        "recipient_name": "Nguyễn Đình Khôi",
+        "phone": "0963141919",
+        "province": "Thành phố Hà Nội",
+        "ward": "Phường Cầu Giấy",
+        "street": "Số 126 đường Xuân Thủy"
+      }
+    },
+    {
+      "key": "b20",
+      "full_name": "Trần Bảo Trân",
+      "email_local": "b20",
+      "phone": "0908332020",
+      "coins": 38000,
+      "address": {
+        "recipient_name": "Trần Bảo Trân",
+        "phone": "0908332020",
+        "province": "Thành phố Hồ Chí Minh",
+        "ward": "Phường Bình Thạnh",
+        "street": "Số 209 đường Điện Biên Phủ"
+      }
+    }
+  ],
+  "orders": [
+    {
+      "key": "o01",
+      "buyer": "b01",
+      "shop_slug": "gom-men-lam-bat-trang",
+      "items": [{ "sku_code": "GML-AT02-B4", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "GOMMENLAM10",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Bộ ấm chén vẽ tay sắc nét, nước men trong và không bị rạn. Shop bọc hai lớp xốp hơi rất cẩn thận nên về tay nguyên vẹn."
+      }
+    },
+    {
+      "key": "o02",
+      "buyer": "b02",
+      "shop_slug": "gom-men-lam-bat-trang",
+      "items": [{ "sku_code": "GML-BH01-S", "quantity": 1 }],
+      "payment_method": "COD",
+      "voucher_code": "GOMBATRANG30",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 4,
+        "comment": "Bình dáng đẹp, cắm hoa cúc hay hoa sen đều hợp. Màu lam ngoài đời hơi trầm hơn ảnh chụp một chút nhưng tổng thể rất ưng."
+      }
+    },
+    {
+      "key": "o03",
+      "buyer": "b03",
+      "shop_slug": "gom-men-lam-bat-trang",
+      "items": [{ "sku_code": "GML-AS03-220", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 1,
+        "comment": "Miệng ấm bị mẻ một vết nhỏ ở vành nắp khi nhận hàng, dù hộp ngoài không rách. Rất tiếc vì dáng ấm khá xinh, mong cửa hàng kiểm kỹ hơn trước khi đóng gói."
+      }
+    },
+    {
+      "key": "o04",
+      "buyer": "b04",
+      "shop_slug": "gom-men-lam-bat-trang",
+      "items": [{ "sku_code": "GML-LH04-NGOC", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "DELIVERED"
+    },
+    {
+      "key": "o05",
+      "buyer": "b05",
+      "shop_slug": "gom-men-lam-bat-trang",
+      "items": [{ "sku_code": "GML-LT05-10", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "target_status": "SHIPPING"
+    },
+    {
+      "key": "o06",
+      "buyer": "b06",
+      "shop_slug": "gom-men-lam-bat-trang",
+      "items": [{ "sku_code": "GML-BS08-2C", "quantity": 2 }],
+      "payment_method": "COD",
+      "voucher_code": "GOMBATRANG30",
+      "target_status": "RETURN_REQUESTED",
+      "return_reason": "Một chiếc bát bị lệch men ở đáy, muốn đổi sang bộ khác."
+    },
+
+    {
+      "key": "o07",
+      "buyer": "b07",
+      "shop_slug": "may-tre-phu-vinh",
+      "items": [{ "sku_code": "MTP-GV01-M", "quantity": 1 }],
+      "payment_method": "COD",
+      "voucher_code": "PHUVINH25",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Giỏ đan chắc tay, nan mây mịn không bị dằm xước. Đựng đồ phòng khách nhìn ấm cúng và gọn hẳn."
+      }
+    },
+    {
+      "key": "o08",
+      "buyer": "b08",
+      "shop_slug": "may-tre-phu-vinh",
+      "items": [{ "sku_code": "MTP-TC06-M", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "MAYTRE10",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Khay tròn viền đan đều, màu tre tự nhiên thơm nhẹ. Đặt bộ ấm trà lên rất vừa vặn."
+      }
+    },
+    {
+      "key": "o09",
+      "buyer": "b09",
+      "shop_slug": "may-tre-phu-vinh",
+      "items": [{ "sku_code": "MTP-GT02-24", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 3,
+        "comment": "Đan đẹp và chắc chắn nhưng giao hàng lên Đà Lạt hơi lâu hơn dự kiến hai ngày, thùng carton bị móp nhẹ góc."
+      }
+    },
+    {
+      "key": "o10",
+      "buyer": "b10",
+      "shop_slug": "may-tre-phu-vinh",
+      "items": [{ "sku_code": "MTP-HC04-XANH", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "target_status": "SHIPPING_REDELIVERY"
+    },
+    {
+      "key": "o11",
+      "buyer": "b11",
+      "shop_slug": "may-tre-phu-vinh",
+      "items": [{ "sku_code": "MTP-QV03-M", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "PREPARING"
+    },
+    {
+      "key": "o12",
+      "buyer": "b12",
+      "shop_slug": "may-tre-phu-vinh",
+      "items": [{ "sku_code": "MTP-LB07-B2", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "CANCELLED",
+      "cancel_reason": "Đổi ý muốn đặt sang kích thước lớn hơn."
+    },
+
+    {
+      "key": "o13",
+      "buyer": "b13",
+      "shop_slug": "do-go-moc-dong-ky",
+      "items": [{ "sku_code": "DGK-GD01-65", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "DONGKY10",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Ghế đôn gỗ hoàn thiện cực kỹ, vân gỗ đẹp và ngồi rất đầm chắc không hề rung lắc."
+      }
+    },
+    {
+      "key": "o14",
+      "buyer": "b14",
+      "shop_slug": "do-go-moc-dong-ky",
+      "items": [{ "sku_code": "DGK-KT02-60", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "voucher_code": "GOMOC50",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 4,
+        "comment": "Kệ treo tường gỗ mịn, kèm sẵn tắc kê và ốc vít dễ khoan lắp. Nếu có thêm hướng dẫn căn ngang sẽ tiện hơn nữa."
+      }
+    },
+    {
+      "key": "o15",
+      "buyer": "b15",
+      "shop_slug": "do-go-moc-dong-ky",
+      "items": [{ "sku_code": "DGK-TG04-CN", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Thớt gỗ nguyên tấm dày dặn, không có mùi keo hay sơn bóng. Rất đáng tiền cho gian bếp."
+      }
+    },
+    {
+      "key": "o16",
+      "buyer": "b16",
+      "shop_slug": "do-go-moc-dong-ky",
+      "items": [{ "sku_code": "DGK-DH09-TRON", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "GOMOC50",
+      "target_status": "DELIVERED"
+    },
+    {
+      "key": "o17",
+      "buyer": "b17",
+      "shop_slug": "do-go-moc-dong-ky",
+      "items": [{ "sku_code": "DGK-KG05-TC", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "CONFIRMED"
+    },
+    {
+      "key": "o18",
+      "buyer": "b18",
+      "shop_slug": "do-go-moc-dong-ky",
+      "items": [{ "sku_code": "DGK-CC07-M", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "RETURNED",
+      "return_reason": "Kích thước chậu hơi nhỏ so với góc ban công nhà mình.",
+      "seller_return_note": "Cửa hàng đã nhận lại sản phẩm nguyên vẹn và hoàn tiền đầy đủ."
+    },
+
+    {
+      "key": "o19",
+      "buyer": "b19",
+      "shop_slug": "tra-ca-phe-cao-nguyen",
+      "items": [
+        { "sku_code": "TCN-RB01-250", "quantity": 1 },
+        { "sku_code": "TCN-AR02-250", "quantity": 1 }
+      ],
+      "payment_method": "VIETQR",
+      "voucher_code": "CAONGUYEN10",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Cà phê rang mới đúng như mô tả, mở túi van một chiều mùi thơm dậy lên ngay. Pha phin buổi sáng rất đậm và sạch vị."
+      }
+    },
+    {
+      "key": "o20",
+      "buyer": "b20",
+      "shop_slug": "tra-ca-phe-cao-nguyen",
+      "items": [{ "sku_code": "TCN-OL06-150", "quantity": 2 }],
+      "payment_method": "ZALOPAY",
+      "voucher_code": "CAPHEBMT25",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Trà ô long nước xanh vàng trong, thơm mùi hoa nhẹ và hãm được tới nước thứ năm vẫn ngọt hậu."
+      }
+    },
+    {
+      "key": "o21",
+      "buyer": "b01",
+      "shop_slug": "tra-ca-phe-cao-nguyen",
+      "items": [{ "sku_code": "TCN-PO04-300", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 4,
+        "comment": "Bộ phễu Pour-Over thủy tinh dày, vạch chia dễ nhìn, có tặng kèm giấy lọc rất chu đáo."
+      }
+    },
+    {
+      "key": "o22",
+      "buyer": "b02",
+      "shop_slug": "tra-ca-phe-cao-nguyen",
+      "items": [{ "sku_code": "TCN-HC08-50", "quantity": 2 }],
+      "payment_method": "COD",
+      "voucher_code": "CAPHEBMT25",
+      "target_status": "SHIPPING"
+    },
+    {
+      "key": "o23",
+      "buyer": "b03",
+      "shop_slug": "tra-ca-phe-cao-nguyen",
+      "items": [{ "sku_code": "TCN-BP03-250", "quantity": 2 }],
+      "payment_method": "VIETQR",
+      "target_status": "PREPARING"
+    },
+    {
+      "key": "o24",
+      "buyer": "b04",
+      "shop_slug": "tra-ca-phe-cao-nguyen",
+      "items": [{ "sku_code": "TCN-HT07-150", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "CONFIRMED"
+    },
+
+    {
+      "key": "o25",
+      "buyer": "b05",
+      "shop_slug": "dac-san-miet-vuon",
+      "items": [
+        { "sku_code": "DMV-HD01-250", "quantity": 2 },
+        { "sku_code": "DMV-XS02-200", "quantity": 1 }
+      ],
+      "payment_method": "COD",
+      "voucher_code": "MIETVUON10",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Hạt điều rang củi giòn bùi không bị hôi dầu, xoài sấy dẻo vị chua ngọt tự nhiên ăn rất cuốn."
+      }
+    },
+    {
+      "key": "o26",
+      "buyer": "b06",
+      "shop_slug": "dac-san-miet-vuon",
+      "items": [{ "sku_code": "DMV-TK06-200", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "CANTHO20",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 4,
+        "comment": "Tôm khô con đều, thịt chắc và ngọt nước khi nấu canh. Đóng gói hút chân không sạch sẽ."
+      }
+    },
+    {
+      "key": "o27",
+      "buyer": "b07",
+      "shop_slug": "dac-san-miet-vuon",
+      "items": [{ "sku_code": "DMV-CS03-250", "quantity": 2 }],
+      "payment_method": "COD",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 2,
+        "comment": "Chuối sấy hơi cứng và có một số lát bị vụn ở đáy túi, mong shop chọn lát dày hơn và đóng túi đệm khí."
+      }
+    },
+    {
+      "key": "o28",
+      "buyer": "b08",
+      "shop_slug": "dac-san-miet-vuon",
+      "items": [{ "sku_code": "DMV-MO05-350", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "target_status": "DELIVERED"
+    },
+    {
+      "key": "o29",
+      "buyer": "b09",
+      "shop_slug": "dac-san-miet-vuon",
+      "items": [{ "sku_code": "DMV-MC04-250", "quantity": 2 }],
+      "payment_method": "COD",
+      "voucher_code": "CANTHO20",
+      "target_status": "SHIPPING_REDELIVERY"
+    },
+    {
+      "key": "o30",
+      "buyer": "b10",
+      "shop_slug": "dac-san-miet-vuon",
+      "items": [{ "sku_code": "DMV-BQ08-250", "quantity": 2 }],
+      "payment_method": "VIETQR",
+      "target_status": "CANCELLED",
+      "cancel_reason": "Đặt nhầm địa chỉ nhận hàng ở quê, sẽ đặt lại đơn mới."
+    },
+
+    {
+      "key": "o31",
+      "buyer": "b11",
+      "shop_slug": "moc-lan-thao-moc",
+      "items": [{ "sku_code": "MLT-SR07-30", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "DALAT25",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Serum thấm nhanh không bết dính, mùi thảo mộc nhẹ dịu. Giao từ Đà Lạt đóng gói chống vỡ rất kỹ."
+      }
+    },
+    {
+      "key": "o32",
+      "buyer": "b12",
+      "shop_slug": "moc-lan-thao-moc",
+      "items": [
+        { "sku_code": "MLT-DG04-300", "quantity": 1 },
+        { "sku_code": "MLT-XP03-OM", "quantity": 2 }
+      ],
+      "payment_method": "COD",
+      "voucher_code": "MOCLAN10",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Dầu gội bồ kết thơm dễ chịu, gội xong tóc tơi nhẹ. Xà phòng bánh ít hao và không làm khô tay."
+      }
+    },
+    {
+      "key": "o33",
+      "buyer": "b13",
+      "shop_slug": "moc-lan-thao-moc",
+      "items": [{ "sku_code": "MLT-OH02-10", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 3,
+        "comment": "Tinh dầu oải hương mùi dễ chịu nhưng độ tỏa hương trong phòng rộng hơi nhẹ, hợp dùng phòng ngủ nhỏ hơn."
+      }
+    },
+    {
+      "key": "o34",
+      "buyer": "b14",
+      "shop_slug": "moc-lan-thao-moc",
+      "items": [{ "sku_code": "MLT-KD06-50", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "SHIPPING"
+    },
+    {
+      "key": "o35",
+      "buyer": "b15",
+      "shop_slug": "moc-lan-thao-moc",
+      "items": [{ "sku_code": "MLT-MT05-250", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "RETURN_REQUESTED",
+      "return_reason": "Nắp lọ bị rò nhẹ phần nước bên ngoài trong quá trình vận chuyển."
+    },
+    {
+      "key": "o36",
+      "buyer": "b16",
+      "shop_slug": "moc-lan-thao-moc",
+      "items": [{ "sku_code": "MLT-TD01-10", "quantity": 2 }],
+      "payment_method": "COD",
+      "voucher_code": "DALAT25",
+      "target_status": "CONFIRMED"
+    },
+
+    {
+      "key": "o37",
+      "buyer": "b17",
+      "shop_slug": "nha-co-be",
+      "items": [{ "sku_code": "NCB-XH01-36", "quantity": 1 }],
+      "payment_method": "COD",
+      "voucher_code": "MEVABE25",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Khối gỗ mài nhẵn không có cạnh sắc, màu sơn dịu mắt không mùi. Bé nhà mình 2 tuổi chơi mê tít cả buổi."
+      }
+    },
+    {
+      "key": "o38",
+      "buyer": "b18",
+      "shop_slug": "nha-co-be",
+      "items": [
+        { "sku_code": "NCB-KX06-SET2", "quantity": 1 },
+        { "sku_code": "NCB-AD08-SET2", "quantity": 1 }
+      ],
+      "payment_method": "VIETQR",
+      "voucher_code": "NHACOBE10",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Khăn xô cotton rất mềm, giặt xong càng xốp. Bộ bát sứ và thìa gỗ cầm vừa tay mẹ đút bé ăn dặm."
+      }
+    },
+    {
+      "key": "o39",
+      "buyer": "b19",
+      "shop_slug": "nha-co-be",
+      "items": [{ "sku_code": "NCB-GD07-115", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 4,
+        "comment": "Giày đế mềm và bám sàn tốt. Gợi ý các mẹ đo chân bé dư 0,5 cm để đi thoải mái hơn."
+      }
+    },
+    {
+      "key": "o40",
+      "buyer": "b20",
+      "shop_slug": "nha-co-be",
+      "items": [{ "sku_code": "NCB-GB05-XAM", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "voucher_code": "MEVABE25",
+      "target_status": "DELIVERED"
+    },
+    {
+      "key": "o41",
+      "buyer": "b01",
+      "shop_slug": "nha-co-be",
+      "items": [{ "sku_code": "NCB-CC02-28", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "PREPARING"
+    },
+    {
+      "key": "o42",
+      "buyer": "b02",
+      "shop_slug": "nha-co-be",
+      "items": [{ "sku_code": "NCB-TH03-XANH", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "RETURNED",
+      "return_reason": "Bé được người nhà tặng trùng mẫu tàu gỗ nên xin trả lại.",
+      "seller_return_note": "Đã xác nhận hàng còn nguyên hộp chưa khui và hoàn tiền."
+    },
+
+    {
+      "key": "o43",
+      "buyer": "b03",
+      "shop_slug": "linh-kien-so-pho-hue",
+      "items": [{ "sku_code": "LKS-TN01-DEN", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "PHOHUE10",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Tai nghe chống ồn khá tốt khi ngồi quán cà phê làm việc, đệm tai êm không bị đau vành tai sau hai tiếng đeo."
+      }
+    },
+    {
+      "key": "o44",
+      "buyer": "b04",
+      "shop_slug": "linh-kien-so-pho-hue",
+      "items": [{ "sku_code": "LKS-PD07-10K", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "voucher_code": "SOHANOI35",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 4,
+        "comment": "Pin dự phòng gọn nhẹ, sạc nhanh PD ổn định không nóng máy. Bề mặt nhám ít bám dấu vân tay."
+      }
+    },
+    {
+      "key": "o45",
+      "buyer": "b05",
+      "shop_slug": "linh-kien-so-pho-hue",
+      "items": [{ "sku_code": "LKS-TW02-DEN", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 2,
+        "comment": "Nghe nhạc ổn nhưng mic lọc ồn ngoài đường lớn chỉ ở mức trung bình, hợp nghe trong văn phòng hơn."
+      }
+    },
+    {
+      "key": "o46",
+      "buyer": "b06",
+      "shop_slug": "linh-kien-so-pho-hue",
+      "items": [{ "sku_code": "LKS-BP05-TRANG", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "PHOHUE10",
+      "target_status": "SHIPPING"
+    },
+    {
+      "key": "o47",
+      "buyer": "b07",
+      "shop_slug": "linh-kien-so-pho-hue",
+      "items": [{ "sku_code": "LKS-CS06-1M", "quantity": 2 }],
+      "payment_method": "COD",
+      "target_status": "SHIPPING_REDELIVERY"
+    },
+    {
+      "key": "o48",
+      "buyer": "b08",
+      "shop_slug": "linh-kien-so-pho-hue",
+      "items": [{ "sku_code": "LKS-QI08-DEN", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "RETURN_REQUESTED",
+      "return_reason": "Ốp lưng điện thoại mình khá dày nên sạc chập chờn, xin hỗ trợ trả hàng."
+    },
+
+    {
+      "key": "o49",
+      "buyer": "b09",
+      "shop_slug": "bep-nho-tien-ich",
+      "items": [{ "sku_code": "BNT-AS01-15L", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "BEPNHO10",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Ấm thủy tinh đun sôi nhanh, vòng đèn LED buổi tối nhìn rất đẹp. Không hề có mùi nhựa hay mùi kim loại."
+      }
+    },
+    {
+      "key": "o50",
+      "buyer": "b10",
+      "shop_slug": "bep-nho-tien-ich",
+      "items": [{ "sku_code": "BNT-NB04-TRANG", "quantity": 1 }],
+      "payment_method": "COD",
+      "voucher_code": "GIADUNG40",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Máy nướng bánh mì gọn, nướng mức 3 bánh vàng đều hai mặt. Có khay hứng vụn bên dưới dễ vệ sinh."
+      }
+    },
+    {
+      "key": "o51",
+      "buyer": "b11",
+      "shop_slug": "bep-nho-tien-ich",
+      "items": [{ "sku_code": "BNT-CD08-INOX", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 4,
+        "comment": "Cân nhạy, trừ bì nhanh, tô inox rộng dễ đong bột làm bánh. Pin lắp sẵn mở lên dùng được ngay."
+      }
+    },
+    {
+      "key": "o52",
+      "buyer": "b12",
+      "shop_slug": "bep-nho-tien-ich",
+      "items": [{ "sku_code": "BNT-MX02-DEN", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "BEPNHO10",
+      "target_status": "DELIVERED"
+    },
+    {
+      "key": "o53",
+      "buyer": "b13",
+      "shop_slug": "bep-nho-tien-ich",
+      "items": [{ "sku_code": "BNT-WF05-TRON", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "PREPARING"
+    },
+    {
+      "key": "o54",
+      "buyer": "b14",
+      "shop_slug": "bep-nho-tien-ich",
+      "items": [{ "sku_code": "BNT-CP03-MOKA3", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "target_status": "CANCELLED",
+      "cancel_reason": "Nhà dùng bếp từ nên chuyển sang chọn bộ pha rót khác."
+    },
+
+    {
+      "key": "o55",
+      "buyer": "b15",
+      "shop_slug": "giay-do-so-tay-hue",
+      "items": [{ "sku_code": "GDH-SD02-NAU", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "GIAYDO10",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Sổ bìa da may tay thơm mùi da thật, giấy kem dày viết bút máy ngòi F không hề bị thấm sang mặt sau."
+      }
+    },
+    {
+      "key": "o56",
+      "buyer": "b16",
+      "shop_slug": "giay-do-so-tay-hue",
+      "items": [{ "sku_code": "GDH-DS06-COBAN", "quantity": 1 }],
+      "payment_method": "COD",
+      "voucher_code": "SOTAYHUE20",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Con dấu đồng khắc rất sắc nét, đóng sáp lên phong bì giấy thủ công nhìn cực kỳ sang trọng."
+      }
+    },
+    {
+      "key": "o57",
+      "buyer": "b17",
+      "shop_slug": "giay-do-so-tay-hue",
+      "items": [{ "sku_code": "GDH-SK01-A5", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 3,
+        "comment": "Giấy đẹp, mở phẳng dễ viết nhưng bìa giấy mộc dễ bám bẩn nếu bỏ chung ba lô, nên có thêm bao vải."
+      }
+    },
+    {
+      "key": "o58",
+      "buyer": "b18",
+      "shop_slug": "giay-do-so-tay-hue",
+      "items": [{ "sku_code": "GDH-BM03-F", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "voucher_code": "GIAYDO10",
+      "target_status": "SHIPPING"
+    },
+    {
+      "key": "o59",
+      "buyer": "b19",
+      "shop_slug": "giay-do-so-tay-hue",
+      "items": [{ "sku_code": "GDH-MN04-A5", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "CONFIRMED"
+    },
+    {
+      "key": "o60",
+      "buyer": "b20",
+      "shop_slug": "giay-do-so-tay-hue",
+      "items": [{ "sku_code": "GDH-PB05-KEM", "quantity": 2 }],
+      "payment_method": "COD",
+      "target_status": "RETURN_REQUESTED",
+      "return_reason": "Hộp giấy bị cong nhẹ ở mép khi vận chuyển, muốn đổi hộp phẳng để làm thiệp cưới."
+    },
+
+    {
+      "key": "o61",
+      "buyer": "b01",
+      "shop_slug": "xuong-det-bach-dang",
+      "items": [{ "sku_code": "BD-AT01-TRANG-L", "quantity": 2 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "BACHDANG20",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Áo cotton dày dặn 220gsm mặc đứng phom, giặt máy không bị bai cổ áo."
+      }
+    },
+    {
+      "key": "o62",
+      "buyer": "b05",
+      "shop_slug": "xuong-det-bach-dang",
+      "items": [{ "sku_code": "BD-AT02-XAMDA-M", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "DELIVERED"
+    },
+    {
+      "key": "o63",
+      "buyer": "b09",
+      "shop_slug": "xuong-det-bach-dang",
+      "items": [{ "sku_code": "BD-AT03-XANHTHAN-L", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "RETURNED",
+      "return_reason": "Mặc cỡ L hơi rộng vai, muốn hoàn đơn để đặt lại cỡ M.",
+      "seller_return_note": "Cửa hàng đã nhận hàng còn nguyên tem mác và hoàn tiền."
+    },
+
+    {
+      "key": "o64",
+      "buyer": "b02",
+      "shop_slug": "kho-basic-sai-gon",
+      "items": [{ "sku_code": "SG-AK18-XAMTRO-L", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "voucher_code": "SAIGON25",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 5,
+        "comment": "Áo khoác gió nhẹ, gấp gọn bỏ cốp xe rất tiện đi nắng mưa nhẹ ở Sài Gòn."
+      }
+    },
+    {
+      "key": "o65",
+      "buyer": "b06",
+      "shop_slug": "kho-basic-sai-gon",
+      "items": [{ "sku_code": "SG-OS05-THANCHI-L", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "PREPARING"
+    },
+    {
+      "key": "o66",
+      "buyer": "b10",
+      "shop_slug": "kho-basic-sai-gon",
+      "items": [{ "sku_code": "SG-SD09-BE-M", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "CANCELLED",
+      "cancel_reason": "Chọn nhầm màu be, đặt lại sang màu khác."
+    },
+
+    {
+      "key": "o67",
+      "buyer": "b03",
+      "shop_slug": "soi-tu-nhien-da-nang",
+      "items": [{ "sku_code": "DN-PL06-KEM-L", "quantity": 2 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "DANANG30",
+      "target_status": "COMPLETED",
+      "review": {
+        "rating": 4,
+        "comment": "Vải polo mắt chim thoáng khí, màu kem nhã nhặn dễ phối quần tây đi làm."
+      }
+    },
+    {
+      "key": "o68",
+      "buyer": "b07",
+      "shop_slug": "soi-tu-nhien-da-nang",
+      "items": [{ "sku_code": "DN-SL11-XAMDA-L", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "SHIPPING"
+    },
+    {
+      "key": "o69",
+      "buyer": "b11",
+      "shop_slug": "soi-tu-nhien-da-nang",
+      "items": [{ "sku_code": "DN-PL07-XANHDA-M", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "CONFIRMED"
+    },
+
+    {
+      "key": "o70",
+      "buyer": "b04",
+      "shop_slug": "det-kim-ha-noi",
+      "items": [{ "sku_code": "HN-PK08-DEN-L", "quantity": 1 }],
+      "payment_method": "VIETQR",
+      "voucher_code": "HANOI15",
+      "target_status": "COMPLETED"
+    },
+    {
+      "key": "o71",
+      "buyer": "b08",
+      "shop_slug": "det-kim-ha-noi",
+      "items": [{ "sku_code": "HN-JT12-XAM-L", "quantity": 1 }],
+      "payment_method": "COD",
+      "target_status": "SHIPPING_REDELIVERY"
+    },
+    {
+      "key": "o72",
+      "buyer": "b12",
+      "shop_slug": "det-kim-ha-noi",
+      "items": [{ "sku_code": "HN-JK13-DEN-M", "quantity": 1 }],
+      "payment_method": "ZALOPAY",
+      "target_status": "RETURN_REQUESTED",
+      "return_reason": "Ống quần hơi dài so với chiều cao, xin hỗ trợ đổi trả."
+    }
+  ],
+  "chats": [
+    {
+      "shop_slug": "gom-men-lam-bat-trang",
+      "buyer": "b01",
+      "messages": [
+        { "from": "buyer", "text": "Chào cửa hàng, bộ ấm chén men lam có dùng được với khay gỗ trà đạo cỡ 30 cm không ạ?" },
+        { "from": "seller", "text": "Chào anh Quân, đường kính đĩa lót bộ 4 chén là 18 cm nên đặt rất gọn trên khay trà 30 cm ạ. Xưởng có bọc xốp hai lớp khi giao đi xa." },
+        { "from": "buyer", "text": "Cảm ơn cửa hàng, mình đặt ngay một bộ dùng mã giảm giá nhé." }
+      ]
+    },
+    {
+      "shop_slug": "gom-men-lam-bat-trang",
+      "buyer": "b06",
+      "messages": [
+        { "from": "buyer", "text": "Bát ăn cơm men lam có cho vào máy rửa chén được không shop?" },
+        { "from": "seller", "text": "Dạ được ạ, sản phẩm nung khử ở nhiệt độ cao nên chịu nhiệt tốt và không phai họa tiết vẽ dưới men khi rửa máy." }
+      ]
+    },
+    {
+      "shop_slug": "may-tre-phu-vinh",
+      "buyer": "b07",
+      "messages": [
+        { "from": "buyer", "text": "Giỏ mây đan có bị mốc vào mùa nồm miền Bắc không cửa hàng?" },
+        { "from": "seller", "text": "Chào anh Huy, nan mây Phú Vinh bên em đã xử lý sấy khô và phủ lớp dầu tự nhiên bảo vệ. Anh chỉ cần đặt nơi khô thoáng và lau khăn khô là bền nhiều năm ạ." }
+      ]
+    },
+    {
+      "shop_slug": "may-tre-phu-vinh",
+      "buyer": "b11",
+      "messages": [
+        { "from": "buyer", "text": "Đơn giỏ quai vòm của mình khoảng mấy ngày thì về tới Hạ Long vậy shop?" },
+        { "from": "seller", "text": "Dạ đơn đã chuẩn bị xong, dự kiến đơn vị vận chuyển giao tới Hạ Long trong 2 ngày ạ." }
+      ]
+    },
+    {
+      "shop_slug": "do-go-moc-dong-ky",
+      "buyer": "b13",
+      "messages": [
+        { "from": "buyer", "text": "Ghế đôn gỗ có chịu tải được người nặng khoảng 85 kg không ạ?" },
+        { "from": "seller", "text": "Chào anh Đạt, ghế ghép mộng gỗ tự nhiên dày nên chịu tải tốt trên 100 kg, ngồi rất đầm và vững ạ." }
+      ]
+    },
+    {
+      "shop_slug": "do-go-moc-dong-ky",
+      "buyer": "b14",
+      "messages": [
+        { "from": "buyer", "text": "Kệ treo tường 60 cm có kèm sẵn ốc vít gắn tường gạch không shop?" },
+        { "from": "seller", "text": "Dạ có sẵn đầy đủ bộ tắc kê nở và vít thép không gỉ trong hộp ạ." }
+      ]
+    },
+    {
+      "shop_slug": "tra-ca-phe-cao-nguyen",
+      "buyer": "b19",
+      "messages": [
+        { "from": "buyer", "text": "Chào cửa hàng, cà phê Robusta nguyên hạt mẻ hiện tại mới rang ngày nào vậy?" },
+        { "from": "seller", "text": "Chào anh Khôi, xưởng vừa rang mẻ mới cách đây 3 ngày, đóng túi van một chiều có in rõ ngày rang trên nhãn ạ." }
+      ]
+    },
+    {
+      "shop_slug": "tra-ca-phe-cao-nguyen",
+      "buyer": "b20",
+      "messages": [
+        { "from": "buyer", "text": "Trà ô long tứ quý có ủ lạnh để tủ mát uống ban ngày được không ạ?" },
+        { "from": "seller", "text": "Rất hợp ạ! Chị dùng 8 g trà cho 1 lít nước lọc, ủ ngăn mát 6–8 tiếng sẽ ra vị ngọt thanh không bị chát." }
+      ]
+    },
+    {
+      "shop_slug": "dac-san-miet-vuon",
+      "buyer": "b05",
+      "messages": [
+        { "from": "buyer", "text": "Xoài sấy dẻo bên shop có tẩm đường thêm nhiều không ạ?" },
+        { "from": "seller", "text": "Chào anh Tùng, xoài sấy dẻo vị chua ngọt tự nhiên từ quả chín, chỉ phủ rất ít đường mía để không dính lát, ăn không bị gắt cổ ạ." }
+      ]
+    },
+    {
+      "shop_slug": "dac-san-miet-vuon",
+      "buyer": "b08",
+      "messages": [
+        { "from": "buyer", "text": "Mật ong hoa nhãn đóng chai thủy tinh giao ra Nha Trang có sợ vỡ không shop?" },
+        { "from": "seller", "text": "Bên em bọc cột khí chống sốc riêng từng chai và chèn thùng carton 5 lớp, chị yên tâm đồng kiểm khi nhận hàng ạ." }
+      ]
+    },
+    {
+      "shop_slug": "moc-lan-thao-moc",
+      "buyer": "b11",
+      "messages": [
+        { "from": "buyer", "text": "Da hỗn hợp thiên dầu dùng serum chiết xuất thảo mộc có bị bí lỗ chân lông không shop?" },
+        { "from": "seller", "text": "Dạ kết cấu dạng nước mỏng nhẹ thấm nhanh, không chứa dầu khoáng nên hợp cả da hỗn hợp thiên dầu ạ." }
+      ]
+    },
+    {
+      "shop_slug": "moc-lan-thao-moc",
+      "buyer": "b12",
+      "messages": [
+        { "from": "buyer", "text": "Dầu gội bồ kết thảo mộc có cần dùng thêm dầu xả riêng không ạ?" },
+        { "from": "seller", "text": "Tóc thẳng tự nhiên chỉ cần gội sạch là đủ mềm; nếu tóc uốn nhuộm khô xơ chị có thể dùng thêm chút dưỡng ngọn tóc sau khi lau ráo nước ạ." }
+      ]
+    },
+    {
+      "shop_slug": "nha-co-be",
+      "buyer": "b17",
+      "messages": [
+        { "from": "buyer", "text": "Bộ xếp hình 36 chi tiết bé 20 tháng cầm có sợ kích thước nhỏ quá không shop?" },
+        { "from": "seller", "text": "Chào anh Bảo, mỗi khối gỗ cạnh tối thiểu 3,5 cm và đã bo tròn nhẵn cạnh, dùng sơn gốc nước nên rất an toàn cho bé từ 18 tháng ạ." }
+      ]
+    },
+    {
+      "shop_slug": "nha-co-be",
+      "buyer": "b18",
+      "messages": [
+        { "from": "buyer", "text": "Bát ăn dặm sứ có hâm được trong lò vi sóng không ạ?" },
+        { "from": "seller", "text": "Dạ bát sứ dùng an toàn trong lò vi sóng và máy tiệt trùng; riêng thìa gỗ chị rửa tay và lau khô giúp em nhé." }
+      ]
+    },
+    {
+      "shop_slug": "linh-kien-so-pho-hue",
+      "buyer": "b03",
+      "messages": [
+        { "from": "buyer", "text": "Tai nghe chụp tai Bluetooth 5.3 có kết nối được đồng thời với máy tính xách tay và điện thoại không shop?" },
+        { "from": "seller", "text": "Chào anh Phúc, tai nghe hỗ trợ kết nối đa điểm hai thiết bị cùng lúc và có kèm dây 3,5 mm dự phòng khi hết pin ạ." }
+      ]
+    },
+    {
+      "shop_slug": "linh-kien-so-pho-hue",
+      "buyer": "b06",
+      "messages": [
+        { "from": "buyer", "text": "Bộ phím chuột không dây dùng pin rời hay pin sạc USB-C vậy ạ?" },
+        { "from": "seller", "text": "Cả bàn phím và chuột đều tích hợp pin sạc cổng USB-C tiện lợi, sạc đầy một lần dùng khoảng 60 ngày ạ." }
+      ]
+    },
+    {
+      "shop_slug": "bep-nho-tien-ich",
+      "buyer": "b09",
+      "messages": [
+        { "from": "buyer", "text": "Ấm siêu tốc thủy tinh 1,5 lít có bộ lọc cặn ở vòi rót không cửa hàng?" },
+        { "from": "seller", "text": "Chào anh Nghĩa, vòi rót có lưới lọc inox tháo rửa dễ dàng và rơ-le tự ngắt khi nước sôi hoặc cạn nước ạ." }
+      ]
+    },
+    {
+      "shop_slug": "bep-nho-tien-ich",
+      "buyer": "b12",
+      "messages": [
+        { "from": "buyer", "text": "Máy xay sinh tố cối thủy tinh có xay được đá bi nhỏ làm sinh tố không shop?" },
+        { "from": "seller", "text": "Dạ động cơ 500W với lưỡi 6 cánh xay tốt đá bi nhỏ cùng trái cây ạ, chị chỉ cần cho thêm ít nước hoặc sữa để xay mịn đều." }
+      ]
+    },
+    {
+      "shop_slug": "giay-do-so-tay-hue",
+      "buyer": "b15",
+      "messages": [
+        { "from": "buyer", "text": "Sổ bìa da bò sáp sau này viết hết ruột có mua riêng tệp giấy thay thế được không ạ?" },
+        { "from": "seller", "text": "Chào anh Tuấn, sổ dùng cỡ chuẩn A5/B6 phổ thông nên anh có thể thay ruột mới bất cứ lúc nào rất dễ dàng ạ." }
+      ]
+    },
+    {
+      "shop_slug": "giay-do-so-tay-hue",
+      "buyer": "b18",
+      "messages": [
+        { "from": "buyer", "text": "Bút máy ngòi F có kèm sẵn ống bơm mực hay phải mua riêng vậy shop?" },
+        { "from": "seller", "text": "Bút đã lắp sẵn ống bơm mực piston kèm 2 ống mực đen trong hộp quà để chị dùng ngay ạ." }
+      ]
+    },
+    {
+      "shop_slug": "xuong-det-bach-dang",
+      "buyer": "b01",
+      "messages": [
+        { "from": "buyer", "text": "Mình cao 1m74 nặng 69 kg mặc áo thun Cotton Compact cỡ L có thoải mái không shop?" },
+        { "from": "seller", "text": "Chào anh Quân, thông số đó mặc cỡ L lên phom vừa vặn đẹp nhất ạ." }
+      ]
+    },
+    {
+      "shop_slug": "kho-basic-sai-gon",
+      "buyer": "b02",
+      "messages": [
+        { "from": "buyer", "text": "Áo khoác gió gấp gọn có túi khóa kéo bên trong đựng điện thoại không ạ?" },
+        { "from": "seller", "text": "Dạ áo có 2 túi ngoài khóa kéo và 2 túi trong sâu rất tiện để ví và điện thoại ạ." }
+      ]
+    },
+    {
+      "shop_slug": "soi-tu-nhien-da-nang",
+      "buyer": "b03",
+      "messages": [
+        { "from": "buyer", "text": "Áo polo Pique Cotton màu kem nhạt giặt máy có bị xù lông không cửa hàng?" },
+        { "from": "seller", "text": "Chào anh Phúc, vải cotton mắt chim đã xử lý bề mặt nên giặt máy chế độ thường vẫn giữ mặt vải mịn, anh lộn trái áo trước khi giặt để bền màu lâu hơn ạ." }
+      ]
+    },
+    {
+      "shop_slug": "det-kim-ha-noi",
+      "buyer": "b04",
+      "messages": [
+        { "from": "buyer", "text": "Quần jogger nỉ chân cua 320gsm có bị dày nóng nếu mặc tiết trời se lạnh mùa thu không shop?" },
+        { "from": "seller", "text": "Chào chị Ngọc Anh, vải nỉ chân cua cotton thoáng khí mặc rất êm vào mùa thu đông miền Bắc, không gây bí da ạ." }
+      ]
+    }
+  ],
+  "moderation_products": [
+    {
+      "shop_slug": "gom-men-lam-bat-trang",
+      "status": "PENDING",
+      "product": {
+        "key": "binh-gom-men-ran-phien-ban-mua-dong",
+        "name": "Bình gốm men rạn cổ phiên bản thử nghiệm mùa đông",
+        "category_slug": "gom-su-my-nghe",
+        "description": "Mẫu bình gốm men rạn dáng trụ cao đang trong quá trình chờ duyệt niêm yết của xưởng Gốm Men Lam Bát Tràng. Phối men rạn xanh tro cổ điển, cao 26 cm, phù hợp cắm cành khô hoặc trưng bày phòng khách. Đóng gói hộp carton lót mút định hình chống va đập khi giao toàn quốc.",
+        "images": ["gom-men-lam/lo-men-ran-ngoc", "gom-men-lam/lo-men-tro-moc"],
+        "skus": [
+          {
+            "sku_code": "MOD-GML-PD01",
+            "name": "Bình trụ cao 26 cm — Men rạn tro",
+            "attributes": { "Chiều cao": "26 cm", "Màu men": "Men rạn tro" },
+            "price_vnd": 490000,
+            "stock": 6,
+            "weight_grams": 1400,
+            "image": "gom-men-lam/lo-men-ran-ngoc"
+          }
+        ]
+      }
+    },
+    {
+      "shop_slug": "linh-kien-so-pho-hue",
+      "status": "PENDING",
+      "product": {
+        "key": "bo-chia-cong-usb-c-5-trong-1-nhom",
+        "name": "Bộ chuyển đổi đa cổng USB-C vỏ hợp kim nhôm tản nhiệt",
+        "category_slug": "phu-kien-dien-thoai-may-tinh",
+        "description": "Thiết bị mở rộng cổng kết nối từ một cổng USB-C ra cổng xuất hình ảnh, 3 cổng USB-A tốc độ cao và cổng sạc truyền qua PD 65W cho máy tính xách tay văn phòng. Thân nhôm nguyên khối tản nhiệt nhanh và dây ngắn bọc dù hạn chế gãy cổ cáp. Đang chờ kiểm duyệt trước khi mở bán.",
+        "images": ["linh-kien/ban-may-tinh-nhom", "linh-kien/cap-sac-den"],
+        "skus": [
+          {
+            "sku_code": "MOD-LKS-PD02",
+            "name": "Hub USB-C 5 trong 1 — Xám nhôm",
+            "attributes": { "Số cổng": "5 trong 1", "Vỏ ngoài": "Hợp kim nhôm" },
+            "price_vnd": 480000,
+            "stock": 12,
+            "weight_grams": 140,
+            "image": "linh-kien/ban-may-tinh-nhom"
+          }
+        ]
+      }
+    },
+    {
+      "shop_slug": "moc-lan-thao-moc",
+      "status": "REJECTED",
+      "reason": "Thiếu thông tin bảng thành phần chi tiết và số lô/hạn sử dụng trên mô tả sản phẩm; vui lòng bổ sung trước khi gửi duyệt lại.",
+      "product": {
+        "key": "dau-duong-thao-moc-tong-hop-nhap-thu",
+        "name": "Dầu dưỡng cơ thể thảo mộc ép lạnh bản thử nghiệm",
+        "category_slug": "cham-soc-co-the-toc",
+        "description": "Sản phẩm dầu dưỡng da cơ thể chiết xuất thảo mộc bản thử nghiệm chưa hoàn thiện phần công bố thành phần đầy đủ và hướng dẫn bảo quản chi tiết theo quy chuẩn hiển thị trên nền tảng.",
+        "images": ["thao-moc/tinh-dau-hong", "thao-moc/oai-huong-lo"],
+        "skus": [
+          {
+            "sku_code": "MOD-MLT-RJ01",
+            "name": "Chai 50 ml — Bản thử nghiệm",
+            "attributes": { "Dung tích": "50 ml" },
+            "price_vnd": 195000,
+            "stock": 5,
+            "weight_grams": 180,
+            "image": "thao-moc/tinh-dau-hong"
+          }
+        ]
+      }
+    },
+    {
+      "shop_slug": "bep-nho-tien-ich",
+      "status": "REJECTED",
+      "reason": "Chưa ghi rõ điện áp định mức, công suất tiêu thụ (W) và điều kiện bảo hành theo yêu cầu ngành hàng Gia dụng điện nhỏ.",
+      "product": {
+        "key": "may-danh-bot-cam-tay-ban-nhap",
+        "name": "Máy đánh bột cầm tay đa tốc độ bản nháp",
+        "category_slug": "gia-dung-dien-nho",
+        "description": "Mẫu máy đánh trứng và trộn bột nhỏ gọn dành cho bếp gia đình, đang thiếu thông số công suất, điện áp 220V và chính sách bảo hành trong hồ sơ đăng bán.",
+        "images": ["bep-nho/may-danh-trung-1", "bep-nho/may-danh-trung-2"],
+        "skus": [
+          {
+            "sku_code": "MOD-BNT-RJ02",
+            "name": "Thân bạc kèm 2 que đánh",
+            "attributes": { "Màu sắc": "Bạc" },
+            "price_vnd": 310000,
+            "stock": 8,
+            "weight_grams": 850,
+            "image": "bep-nho/may-danh-trung-1"
+          }
+        ]
+      }
+    },
+    {
+      "shop_slug": "tra-ca-phe-cao-nguyen",
+      "status": "HIDDEN",
+      "product": {
+        "key": "ca-phe-hat-thu-hoach-vu-cu-tam-ngung",
+        "name": "Cà phê hạt Arabica vụ thu hoạch mùa trước (tạm ẩn)",
+        "category_slug": "tra-ca-phe",
+        "description": "Lô cà phê hạt Arabica thu hoạch từ vụ mùa trước được cửa hàng chủ động tạm ẩn khỏi gian trưng bày để chuyển sang mẻ thu hoạch mới trong mùa hiện tại. Đóng túi van một chiều 250 g, rang vừa phù hợp pha giấy lọc.",
+        "images": ["tra-ca-phe/arabica-bao", "tra-ca-phe/arabica-hat"],
+        "skus": [
+          {
+            "sku_code": "MOD-TCN-HD01",
+            "name": "Túi 250 g — Lô mùa trước",
+            "attributes": { "Khối lượng": "250 g" },
+            "price_vnd": 140000,
+            "stock": 4,
+            "weight_grams": 280,
+            "image": "tra-ca-phe/arabica-bao"
+          }
+        ]
+      }
+    },
+    {
+      "shop_slug": "giay-do-so-tay-hue",
+      "status": "HIDDEN",
+      "product": {
+        "key": "bo-thiep-tet-thu-cong-het-mua",
+        "name": "Bộ thiệp chúc mừng giấy thủ công phiên bản theo mùa (tạm ẩn)",
+        "category_slug": "qua-tang-thu-cong",
+        "description": "Bộ thiệp giấy dó in họa tiết theo mùa được xưởng Giấy Dó & Sổ Tay Huế tạm ẩn ngoài mùa lễ hội, dự kiến mở bán trở lại khi chuẩn bị bộ sưu tập cuối năm. Gồm 5 thiệp và 5 phong bì giấy thủ công.",
+        "images": ["giay-do/thiep-hoa-kho-1", "giay-do/phong-bi-do"],
+        "skus": [
+          {
+            "sku_code": "MOD-GDH-HD02",
+            "name": "Bộ 5 thiệp phiên bản theo mùa",
+            "attributes": { "Quy cách": "5 thiệp + 5 phong bì" },
+            "price_vnd": 155000,
+            "stock": 7,
+            "weight_grams": 190,
+            "image": "giay-do/thiep-hoa-kho-1"
+          }
+        ]
+      }
+    }
+  ]
+}

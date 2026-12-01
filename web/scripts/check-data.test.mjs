@@ -58,7 +58,7 @@ function makeValidFixture() {
   };
 
   const bannedKeywords = [
-    { term: "hàng giả", category: "COUNTERFEIT", action: "BLOCK" },
+    { term: "hàng giả mạo", category: "COUNTERFEIT", action: "BLOCK" },
     { term: "chữa khỏi", category: "MEDICAL_CLAIM", action: "REVIEW" },
   ];
 
@@ -111,31 +111,53 @@ function makeValidFixture() {
         product_keys: ["binh-hoa-men-lam"],
       },
     ],
+    vouchers: [
+      {
+        code: "TESTGOM10",
+        name: "Giảm 10% cho đơn gốm từ 300.000₫",
+        discount_type: "PERCENT",
+        value: 10,
+        max_discount_vnd: 50000,
+        min_order_vnd: 300000,
+        quota: 200,
+        days: 365,
+      },
+      {
+        code: "TESTGOM25",
+        name: "Giảm 25.000₫ cho đơn từ 200.000₫",
+        discount_type: "FIXED",
+        value: 25000,
+        max_discount_vnd: 25000,
+        min_order_vnd: 200000,
+        quota: 150,
+        days: 365,
+      },
+    ],
     site: {
-      template_key: "craft-atelier",
+      template_key: "editorial",
       config: {
         schema_version: 2,
-        template_id: "craft-atelier",
+        template_id: "editorial",
         theme: {
           bg_color: "#F6F4EF",
           surface_color: "#FFFFFF",
           text_color: "#1B2430",
           accent_color: "#1D4E89",
           accent_text_color: "#FFFFFF",
-          font_family: "be-vietnam-pro",
+          font_family: "plus-jakarta-sans",
           logo_url: "img:test-shop/logo",
           banner_url: "img:test-shop/banner",
           brand_name: "Gốm Thử Nghiệm",
           tagline: "Gốm men lam thủ công nung 1.250 độ C cho bàn trà",
-          radius: "sm",
-          density: "balanced",
+          radius: "none",
+          density: "airy",
         },
         layout: {
-          archetype: "craft-atelier",
-          header_style: "atelier-framed",
-          footer_style: "atelier-footer",
-          container_width: "standard",
-          card_style: "atelier",
+          archetype: "editorial",
+          header_style: "centered-masthead",
+          footer_style: "editorial-cols",
+          container_width: "wide",
+          card_style: "editorial",
           show_announcement: false,
           announcement_text: "",
           slots: { search: true, chat: true, assistant: true },
@@ -145,7 +167,7 @@ function makeValidFixture() {
             id: "tg-hero",
             type: "hero",
             visible: true,
-            variant: "atelier",
+            variant: "editorial",
             props: {
               eyebrow: "Cửa hàng mẫu",
               title: "Gốm men lam thủ công",
@@ -168,8 +190,8 @@ function makeValidFixture() {
         ],
         pages: {
           catalog: {
-            layout: "sidebar-left",
-            columns: 3,
+            layout: "editorial-magazine",
+            columns: 2,
             show_filters: true,
             show_search: true,
             show_sku_matrix: false,
@@ -178,8 +200,8 @@ function makeValidFixture() {
             sections: [],
           },
           pdp: {
-            layout: "atelier-story",
-            gallery_style: "thumbnails",
+            layout: "editorial-tall",
+            gallery_style: "stacked",
             show_vouchers: true,
             show_sku_table: false,
             show_story_band: true,
@@ -187,16 +209,16 @@ function makeValidFixture() {
             sections: [],
           },
           cart: {
-            layout: "atelier-bag",
+            layout: "editorial-ledger",
             show_vouchers: true,
             show_addons: true,
             trust_note: "Đóng gói chống sốc hai lớp.",
             sections: [],
           },
           info: {
-            layout: "craft-timeline",
+            layout: "editorial-essay",
             show_factory_profile: true,
-            show_toc: false,
+            show_toc: true,
             show_showcase: true,
             sections: [],
           },
@@ -222,7 +244,6 @@ function makeValidFixture() {
         },
       },
     ],
-    shop_vouchers: [],
     orders: [
       {
         key: "o01",
@@ -230,11 +251,21 @@ function makeValidFixture() {
         shop_slug: "test-gom",
         items: [{ sku_code: "TG-BH01-M", quantity: 1 }],
         payment_method: "COD",
+        voucher_code: "TESTGOM10",
         target_status: "COMPLETED",
         review: { rating: 5, comment: "Men gốm sáng đẹp, đóng gói rất cẩn thận." },
       },
     ],
-    chats: [],
+    chats: [
+      {
+        shop_slug: "test-gom",
+        buyer: "b01",
+        messages: [
+          { from: "buyer", text: "Bình cỡ vừa cao 24 cm còn hàng không cửa hàng?" },
+          { from: "seller", text: "Sản phẩm hiện còn sẵn kho, đóng gói chống sốc hai lớp." },
+        ],
+      },
+    ],
     moderation_products: [],
   };
 
@@ -376,8 +407,7 @@ describe("check:data — tools/seed/data validation", () => {
     assert.match(r1.errors.join("\n"), /giá|price/i);
 
     const f2 = makeValidFixture();
-    f2.shops["test-gom.json"].description =
-      `${DEMO_SHOP_LABEL_PREFIX} Bộ ấm trà từ 450,000 VND.`;
+    f2.shops["test-gom.json"].description = `${DEMO_SHOP_LABEL_PREFIX} Bộ ấm trà từ 450,000 VND.`;
     const r2 = withFixtureDir(f2, (dir) => validateSeedDataDir(dir));
     assert.equal(r2.ok, false);
     assert.match(r2.errors.join("\n"), /giá|price/i);
@@ -396,5 +426,81 @@ describe("check:data — tools/seed/data validation", () => {
     const res = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
     assert.equal(res.ok, false);
     assert.match(res.errors.join("\n"), /vietnam-workshop\.jpg/);
+  });
+
+  it("rejects craft-atelier template for new shops", () => {
+    const fixture = makeValidFixture();
+    fixture.shops["test-gom.json"].site.template_key = "craft-atelier";
+    const res = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(res.ok, false);
+    assert.match(res.errors.join("\n"), /craft-atelier/);
+  });
+
+  it("validates shop vouchers (unique code vs shops & legacy, PERCENT 1..90, FIXED > 0, min_order_vnd >= 0)", () => {
+    const dupLegacy = makeValidFixture();
+    dupLegacy.shops["test-gom.json"].vouchers[0].code = "BACHDANG20";
+    const rLegacy = withFixtureDir(dupLegacy, (dir) =>
+      validateSeedDataDir(dir, { legacyVoucherCodes: new Set(["BACHDANG20"]) })
+    );
+    assert.equal(rLegacy.ok, false);
+    assert.match(rLegacy.errors.join("\n"), /BACHDANG20/);
+
+    const badPct = makeValidFixture();
+    badPct.shops["test-gom.json"].vouchers[0].value = 95;
+    const rPct = withFixtureDir(badPct, (dir) => validateSeedDataDir(dir));
+    assert.equal(rPct.ok, false);
+    assert.match(rPct.errors.join("\n"), /PERCENT/i);
+
+    const badFixed = makeValidFixture();
+    badFixed.shops["test-gom.json"].vouchers[1].value = 0;
+    const rFixed = withFixtureDir(badFixed, (dir) => validateSeedDataDir(dir));
+    assert.equal(rFixed.ok, false);
+    assert.match(rFixed.errors.join("\n"), /FIXED/i);
+
+    const badMin = makeValidFixture();
+    badMin.shops["test-gom.json"].vouchers[0].min_order_vnd = -1;
+    const rMin = withFixtureDir(badMin, (dir) => validateSeedDataDir(dir));
+    assert.equal(rMin.ok, false);
+    assert.match(rMin.errors.join("\n"), /min_order_vnd/);
+  });
+
+  it("rejects unknown 2025 province/ward in shop pickup_address and activity buyers", () => {
+    const badShopAddr = makeValidFixture();
+    badShopAddr.shops["test-gom.json"].pickup_address = {
+      recipient_name: "Xưởng",
+      phone: "0912345678",
+      province: "Thành phố Hồ Chí Minh",
+      ward: "Phường Thảo Điền",
+      street: "Số 1",
+    };
+    const rShop = withFixtureDir(badShopAddr, (dir) => validateSeedDataDir(dir));
+    assert.equal(rShop.ok, false);
+    assert.match(rShop.errors.join("\n"), /Thảo Điền/);
+
+    const badBuyerAddr = makeValidFixture();
+    badBuyerAddr.activity.buyers[0].address.ward = "Phường Không Tồn Tại";
+    const rBuyer = withFixtureDir(badBuyerAddr, (dir) => validateSeedDataDir(dir));
+    assert.equal(rBuyer.ok, false);
+    assert.match(rBuyer.errors.join("\n"), /Không Tồn Tại/);
+  });
+
+  it("rejects legacy shop_vouchers key in activity.json and bad order voucher/sku references", () => {
+    const withOldKey = makeValidFixture();
+    withOldKey.activity.shop_vouchers = [];
+    const rOld = withFixtureDir(withOldKey, (dir) => validateSeedDataDir(dir));
+    assert.equal(rOld.ok, false);
+    assert.match(rOld.errors.join("\n"), /shop_vouchers/);
+
+    const badVoucher = makeValidFixture();
+    badVoucher.activity.orders[0].voucher_code = "NO_SUCH_CODE";
+    const rVoucher = withFixtureDir(badVoucher, (dir) => validateSeedDataDir(dir));
+    assert.equal(rVoucher.ok, false);
+    assert.match(rVoucher.errors.join("\n"), /NO_SUCH_CODE/);
+
+    const lowSubtotal = makeValidFixture();
+    lowSubtotal.shops["test-gom.json"].vouchers[0].min_order_vnd = 900000;
+    const rLow = withFixtureDir(lowSubtotal, (dir) => validateSeedDataDir(dir));
+    assert.equal(rLow.ok, false);
+    assert.match(rLow.errors.join("\n"), /min_order_vnd|tối thiểu/i);
   });
 });

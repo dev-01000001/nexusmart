@@ -1,0 +1,548 @@
+{
+  "slug": "linh-kien-so-pho-hue",
+  "name": "Linh Kiện Số Phố Huế",
+  "subdomain": "linh-kien-so-pho-hue",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Chuyên phụ kiện công nghệ chuẩn USB-C, thiết bị âm thanh Bluetooth 5.3, micro thu âm và đồ sắp xếp bàn làm việc tại Hà Nội.",
+  "tagline": "Phụ kiện sạc nhanh chuẩn USB-C, thiết bị âm thanh Bluetooth 5.3 và góc làm việc gọn gàng",
+  "seller": {
+    "full_name": "Phạm Đức Anh",
+    "phone": "0983146720",
+    "email_local": "linh-kien-so-pho-hue"
+  },
+  "pickup_address": {
+    "recipient_name": "Kho Linh Kiện Số Phố Huế",
+    "phone": "0983146720",
+    "province": "Thành phố Hà Nội",
+    "ward": "Phường Hai Bà Trưng",
+    "street": "Số 214 Phố Huế"
+  },
+  "logo_image": "linh-kien/logo",
+  "banner_image": "linh-kien/banner",
+  "products": [
+    {
+      "key": "tai-nghe-chup-tai-bluetooth-chong-on",
+      "name": "Tai nghe chụp tai Bluetooth 5.3 chống ồn chủ động",
+      "category_slug": "thiet-bi-am-thanh",
+      "description": "Tai nghe chụp tai không dây trang bị màng loa 40 mm cân bằng âm trầm và giọng nói rõ nét, kết hợp công nghệ chống ồn chủ động giúp tập trung làm việc hoặc di chuyển trên phương tiện công cộng. Kết nối Bluetooth 5.3 ổn định đồng thời hai thiết bị, kèm cổng cắm dây 3,5 mm và cổng sạc USB-C dùng liên tục tới 38 giờ cho mỗi lần sạc đầy. Đệm tai mút nhớ bọc da mềm ôm êm vành tai, gọng thép gập gọn bỏ túi chống sốc đi kèm.",
+      "images": [
+        "linh-kien/tai-nghe-chup-den",
+        "linh-kien/tai-nghe-chup-bac",
+        "linh-kien/tai-nghe-chup-kem"
+      ],
+      "skus": [
+        {
+          "sku_code": "LKS-TN01-DEN",
+          "name": "Màu đen nhám — Bluetooth 5.3 + USB-C",
+          "attributes": { "Màu sắc": "Đen nhám", "Kết nối": "Bluetooth 5.3 / AUX 3,5 mm" },
+          "price_vnd": 890000,
+          "stock": 24,
+          "weight_grams": 360,
+          "image": "linh-kien/tai-nghe-chup-den"
+        },
+        {
+          "sku_code": "LKS-TN01-BAC",
+          "name": "Màu bạc sáng — Bluetooth 5.3 + USB-C",
+          "attributes": { "Màu sắc": "Bạc sáng", "Kết nối": "Bluetooth 5.3 / AUX 3,5 mm" },
+          "price_vnd": 920000,
+          "stock": 14,
+          "weight_grams": 360,
+          "image": "linh-kien/tai-nghe-chup-bac"
+        },
+        {
+          "sku_code": "LKS-TN01-KEM",
+          "name": "Màu cát ấm — Bluetooth 5.3 + USB-C",
+          "attributes": { "Màu sắc": "Cát ấm", "Kết nối": "Bluetooth 5.3 / AUX 3,5 mm" },
+          "price_vnd": 920000,
+          "stock": 5,
+          "weight_grams": 360,
+          "image": "linh-kien/tai-nghe-chup-kem"
+        }
+      ]
+    },
+    {
+      "key": "tai-nghe-nhet-tai-khong-day-tws-53",
+      "name": "Tai nghe nhét tai không dây TWS Bluetooth 5.3 hộp sạc USB-C",
+      "category_slug": "thiet-bi-am-thanh",
+      "description": "Tai nghe không dây hoàn toàn thiết kế công thái học nhẹ 4,2 g mỗi bên, đi kèm 3 cỡ nút silicon êm tai phù hợp nghe nhạc, gọi điện họp trực tuyến và tập thể thao nhẹ nhờ chuẩn kháng mồ hôi IPX4. Tích hợp 4 micro lọc ồn môi trường khi đàm thoại và chế độ độ trễ thấp khi xem video. Hộp sạc nhỏ gọn cổng USB-C nâng tổng thời gian sử dụng lên 28 giờ, mở nắp tự động kết nối lại thiết bị đã ghép nối trước đó.",
+      "images": [
+        "linh-kien/tai-nghe-tws-den",
+        "linh-kien/tai-nghe-tws-trang",
+        "linh-kien/tai-nghe-tws-go"
+      ],
+      "skus": [
+        {
+          "sku_code": "LKS-TW02-DEN",
+          "name": "Hộp đen nhám — Kháng nước IPX4",
+          "attributes": { "Màu sắc": "Đen nhám", "Chuẩn sạc": "USB-C" },
+          "price_vnd": 495000,
+          "stock": 35,
+          "weight_grams": 140,
+          "image": "linh-kien/tai-nghe-tws-den"
+        },
+        {
+          "sku_code": "LKS-TW02-TRANG",
+          "name": "Hộp trắng ngọc — Kháng nước IPX4",
+          "attributes": { "Màu sắc": "Trắng ngọc", "Chuẩn sạc": "USB-C" },
+          "price_vnd": 495000,
+          "stock": 27,
+          "weight_grams": 140,
+          "image": "linh-kien/tai-nghe-tws-trang"
+        }
+      ]
+    },
+    {
+      "key": "loa-bluetooth-di-dong-chong-nuoc-ipx5",
+      "name": "Loa Bluetooth di động công suất 20W kháng nước IPX5",
+      "category_slug": "thiet-bi-am-thanh",
+      "description": "Loa không dây di động trang bị hai củ loa toàn dải kết hợp màng cộng hưởng trầm cho âm lượng rõ ràng trong phòng làm việc, ban công hoặc chuyến dã ngoại ngoài trời. Vỏ bọc vải dệt chống bụi và khung cao su giảm chấn đạt chuẩn kháng nước tia bắn IPX5, tích hợp Bluetooth 5.3 và tính năng ghép đôi hai loa phát âm thanh nổi. Pin dung lượng lớn phát nhạc liên tục 14 giờ ở mức âm lượng trung bình, sạc lại qua cổng USB-C.",
+      "images": ["linh-kien/loa-di-dong", "linh-kien/loa-tru-doi"],
+      "skus": [
+        {
+          "sku_code": "LKS-LO03-DEN",
+          "name": "Dạng hộp ngang 15W — Đen nhám",
+          "attributes": { "Công suất": "15 W", "Màu sắc": "Đen nhám" },
+          "price_vnd": 645000,
+          "stock": 21,
+          "weight_grams": 540,
+          "image": "linh-kien/loa-di-dong"
+        },
+        {
+          "sku_code": "LKS-LO03-TRU",
+          "name": "Dạng trụ 360 độ 20W — Xanh navy",
+          "attributes": { "Công suất": "20 W", "Màu sắc": "Xanh navy" },
+          "price_vnd": 850000,
+          "stock": 12,
+          "weight_grams": 680,
+          "image": "linh-kien/loa-tru-doi"
+        }
+      ]
+    },
+    {
+      "key": "micro-thu-am-usb-condenser-kem-chan-de",
+      "name": "Micro thu âm USB Condenser hướng cardioid kèm giá chống rung",
+      "category_slug": "thiet-bi-am-thanh",
+      "description": "Micro thu âm tụ điện cổng USB cắm là chạy không cần soundcard rời, sử dụng hướng thu cardioid tập trung giọng nói phía trước và giảm tiếng ồn quạt hay bàn phím xung quanh. Phù hợp thu podcast, giảng dạy trực tuyến, họp trực tuyến chất lượng cao và lồng tiếng video. Thân kim loại đầm tay có núm chỉnh độ lợi, nút tắt tiếng một chạm và cổng tai nghe 3,5 mm kiểm âm không độ trễ. Tặng kèm dây USB-C sang USB-A dài 1,8 mét.",
+      "images": [
+        "linh-kien/micro-thu-am-1",
+        "linh-kien/micro-thu-am-2",
+        "linh-kien/micro-thu-am-3"
+      ],
+      "skus": [
+        {
+          "sku_code": "LKS-MC04-DEBAN",
+          "name": "Bản để bàn kèm shock-mount — Đen xám",
+          "attributes": { "Phụ kiện": "Chân đế bàn + shock-mount", "Kết nối": "USB-C / USB-A" },
+          "price_vnd": 1150000,
+          "stock": 16,
+          "weight_grams": 820,
+          "image": "linh-kien/micro-thu-am-1"
+        },
+        {
+          "sku_code": "LKS-MC04-BOOM",
+          "name": "Bản kèm tay kẹp bàn boom-arm — Đen",
+          "attributes": { "Phụ kiện": "Tay kẹp boom-arm + lọc âm", "Kết nối": "USB-C / USB-A" },
+          "price_vnd": 1480000,
+          "stock": 8,
+          "weight_grams": 1350,
+          "image": "linh-kien/micro-thu-am-2"
+        }
+      ]
+    },
+    {
+      "key": "bo-ban-phim-va-chuot-khong-day-mong-nhe",
+      "name": "Bộ bàn phím và chuột không dây siêu mỏng kết nối 2 chế độ",
+      "category_slug": "phu-kien-dien-thoai-may-tinh",
+      "description": "Bộ bàn phím gọn không phím số kết hợp chuột công thái học nhấn êm, hỗ trợ đồng thời kết nối đầu thu USB 2,4 GHz và Bluetooth 5.1 giúp chuyển nhanh giữa máy tính xách tay, máy tính bảng và máy để bàn chỉ bằng một tổ hợp phím. Cơ chế phím cắt kéo hành trình thấp cho cảm giác gõ nhẹ êm tay trong môi trường văn phòng yên tĩnh. Cả bàn phím và chuột đều dùng pin sạc tích hợp qua cổng USB-C dùng tới 60 ngày mỗi lần sạc.",
+      "images": ["linh-kien/bo-phim-chuot-1", "linh-kien/bo-phim-chuot-2"],
+      "skus": [
+        {
+          "sku_code": "LKS-BP05-TRANG",
+          "name": "Bộ phím + chuột — Trắng bạc tối giản",
+          "attributes": { "Màu sắc": "Trắng bạc", "Kết nối": "Bluetooth 5.1 & 2,4 GHz" },
+          "price_vnd": 560000,
+          "stock": 30,
+          "weight_grams": 620,
+          "image": "linh-kien/bo-phim-chuot-1"
+        },
+        {
+          "sku_code": "LKS-BP05-COMBO",
+          "name": "Bộ phím + chuột + lót bàn — Trắng kem",
+          "attributes": { "Màu sắc": "Trắng kem", "Kết nối": "Bluetooth 5.1 & 2,4 GHz" },
+          "price_vnd": 640000,
+          "stock": 13,
+          "weight_grams": 860,
+          "image": "linh-kien/bo-phim-chuot-2"
+        }
+      ]
+    },
+    {
+      "key": "cap-sac-nhanh-boc-du-usb-c-65w",
+      "name": "Cáp sạc nhanh bọc dù USB-C sang USB-C công suất 65W",
+      "category_slug": "phu-kien-dien-thoai-may-tinh",
+      "description": "Cáp sạc nhanh chuẩn Power Delivery hỗ trợ công suất tối đa 65W (20V/3,25A), sạc ổn định cho điện thoại, máy tính bảng và máy tính xách tay văn phòng hỗ trợ cổng USB-C. Lõi đồng dày bọc nhiều lớp chống nhiễu cùng vỏ sợi nylon đan mật độ cao chống rối và chịu hơn 10.000 lần uốn gập tại cổ đầu cắm. Tích hợp chip điều tiết dòng điện bảo vệ thiết bị khi sạc qua đêm và hỗ trợ truyền dữ liệu chuẩn USB 2.0 tốc độ 480 Mbps.",
+      "images": [
+        "linh-kien/cap-sac-boc-du-mau",
+        "linh-kien/cap-sac-den",
+        "linh-kien/cap-sac-cong"
+      ],
+      "skus": [
+        {
+          "sku_code": "LKS-CS06-1M",
+          "name": "Dài 1 mét — USB-C to USB-C 65W (Phối màu)",
+          "attributes": { "Chiều dài": "1 m", "Chuẩn cổng": "USB-C to USB-C 65W" },
+          "price_vnd": 115000,
+          "stock": 55,
+          "weight_grams": 80,
+          "image": "linh-kien/cap-sac-boc-du-mau"
+        },
+        {
+          "sku_code": "LKS-CS06-2M",
+          "name": "Dài 2 mét — USB-C to USB-C 100W (Đen nhám)",
+          "attributes": { "Chiều dài": "2 m", "Chuẩn cổng": "USB-C to USB-C 100W" },
+          "price_vnd": 165000,
+          "stock": 32,
+          "weight_grams": 120,
+          "image": "linh-kien/cap-sac-den"
+        }
+      ]
+    },
+    {
+      "key": "pin-sac-du-phong-pd-20w-nhieu-cong",
+      "name": "Pin sạc dự phòng mỏng nhẹ chuẩn PD 20W 2 cổng USB-C & USB-A",
+      "category_slug": "phu-kien-dien-thoai-may-tinh",
+      "description": "Pin sạc dự phòng dùng cell lithium-polymer mật độ cao đạt quy chuẩn mang lên máy bay, hỗ trợ sạc nhanh hai chiều USB-C PD 20W và hai cổng USB-A cho phép nạp cùng lúc ba thiết bị. Vỏ nhựa chống cháy phủ nhám chống bám vân tay, đèn LED 4 nấc báo dung lượng rõ ràng và mạch bảo vệ nhiều lớp chống quá dòng, quá nhiệt, đoản mạch. Thiết kế mỏng gọn dễ bỏ túi quần hoặc ngăn phụ ba lô khi đi công tác.",
+      "images": ["linh-kien/pin-du-phong-bac", "linh-kien/pin-du-phong-nho"],
+      "skus": [
+        {
+          "sku_code": "LKS-PD07-10K",
+          "name": "Dung lượng 10.000 mAh — PD 20W (Trắng nhám)",
+          "attributes": { "Dung lượng": "10.000 mAh", "Công suất tối đa": "20 W" },
+          "price_vnd": 385000,
+          "stock": 38,
+          "weight_grams": 240,
+          "image": "linh-kien/pin-du-phong-nho"
+        },
+        {
+          "sku_code": "LKS-PD07-20K",
+          "name": "Dung lượng 20.000 mAh — PD 30W (Trắng bạc)",
+          "attributes": { "Dung lượng": "20.000 mAh", "Công suất tối đa": "30 W" },
+          "price_vnd": 595000,
+          "stock": 19,
+          "weight_grams": 410,
+          "image": "linh-kien/pin-du-phong-bac"
+        }
+      ]
+    },
+    {
+      "key": "de-sac-khong-day-chuan-qi-15w-sieu-mong",
+      "name": "Đế sạc không dây chuẩn Qi công suất 15W mặt chống trượt",
+      "category_slug": "phu-kien-dien-thoai-may-tinh",
+      "description": "Đế sạc không dây tương thích rộng rãi với các mẫu điện thoại và hộp tai nghe hỗ trợ chuẩn Qi, tự nhận diện công suất 5W / 7,5W / 10W / 15W và truyền điện ổn định ngay cả qua ốp lưng mỏng dưới 4 mm. Bề mặt phủ vòng silicon chống trượt giữ máy cố định khi có cuộc gọi rung, đèn báo dịu nhẹ không gây chói mắt đặt trên tủ đầu giường. Cảm biến phát hiện vật lạ kim loại giúp ngắt nhiệt an toàn. Kèm dây nguồn USB-C dài 1,2 mét.",
+      "images": ["linh-kien/de-sac-qi", "linh-kien/cap-sac-cong"],
+      "skus": [
+        {
+          "sku_code": "LKS-QI08-DEN",
+          "name": "Đế tròn 15W — Đen nhám kèm cáp USB-C",
+          "attributes": { "Công suất": "Tối đa 15 W (chuẩn Qi)", "Màu sắc": "Đen nhám" },
+          "price_vnd": 265000,
+          "stock": 29,
+          "weight_grams": 160,
+          "image": "linh-kien/de-sac-qi"
+        },
+        {
+          "sku_code": "LKS-QI08-COMBO",
+          "name": "Đế tròn 15W + củ sạc nhanh PD 20W",
+          "attributes": { "Công suất": "15 W + củ PD 20 W", "Màu sắc": "Đen nhám" },
+          "price_vnd": 395000,
+          "stock": 0,
+          "weight_grams": 240,
+          "image": "linh-kien/de-sac-qi"
+        }
+      ]
+    },
+    {
+      "key": "ke-nang-man-hinh-va-sap-xep-ban-lam-viec",
+      "name": "Kệ nâng màn hình gỗ sồi chân nhôm giúp gọn bàn làm việc",
+      "category_slug": "phu-kien-dien-thoai-may-tinh",
+      "description": "Kệ nâng màn hình cao 10 cm giúp đưa màn hình máy tính lên đúng tầm mắt, giảm mỏi cổ vai gáy khi làm việc lâu và tạo thêm khoảng trống bên dưới để cất gọn bàn phím, sổ tay hay bộ hub chia cổng USB-C. Mặt gỗ sồi ghép thanh phủ dầu bảo vệ chịu tải lên đến 20 kg, chân hợp kim nhôm có đệm cao su chống trầy mặt bàn. Lắp ráp trong 2 phút không cần khoan đục, phù hợp mọi phong cách bàn làm việc tối giản.",
+      "images": [
+        "linh-kien/ke-nang-man-hinh",
+        "linh-kien/ban-may-tinh-nhom",
+        "linh-kien/bang-ve-ban-lam-viec"
+      ],
+      "skus": [
+        {
+          "sku_code": "LKS-KN09-60",
+          "name": "Dài 60 cm — Cho 1 màn hình hoặc laptop",
+          "attributes": { "Chiều dài": "60 cm", "Chất liệu": "Gỗ sồi + nhôm" },
+          "price_vnd": 490000,
+          "stock": 18,
+          "weight_grams": 1850,
+          "image": "linh-kien/ke-nang-man-hinh"
+        },
+        {
+          "sku_code": "LKS-KN09-100",
+          "name": "Dài 100 cm — Cho 2 màn hình kèm ngăn phụ",
+          "attributes": { "Chiều dài": "100 cm", "Chất liệu": "Gỗ sồi + nhôm" },
+          "price_vnd": 790000,
+          "stock": 9,
+          "weight_grams": 2950,
+          "image": "linh-kien/ban-may-tinh-nhom"
+        }
+      ]
+    },
+    {
+      "key": "den-ban-led-chong-choi-khop-gap-gon",
+      "name": "Đèn bàn LED chống chói 3 mức nhiệt màu cổng nguồn USB-C",
+      "category_slug": "phu-kien-dien-thoai-may-tinh",
+      "description": "Đèn bàn LED thiết kế trục xoay linh hoạt góc 180 độ chiếu sáng tập trung vùng bàn phím và tài liệu mà không hắt lóa lên màn hình máy tính. Chỉ số hoàn màu CRI trên 90 cho ánh sáng trung thực không nhấp nháy, chuyển nhanh 3 chế độ nhiệt màu trắng lạnh 5500K, trung tính 4000K và vàng ấm 3000K cùng cảm ứng tăng giảm độ sáng mượt mà. Chân đế kim loại đầm chắc kèm miếng chống trượt, dùng nguồn USB-C 5V/2A tiết kiệm điện.",
+      "images": ["linh-kien/den-ban-led-1", "linh-kien/den-ban-led-2"],
+      "skus": [
+        {
+          "sku_code": "LKS-DB10-DEN",
+          "name": "Thân hợp kim đen nhám — 10W CRI > 90",
+          "attributes": { "Màu sắc": "Đen nhám", "Chế độ sáng": "3 nhiệt màu cảm ứng" },
+          "price_vnd": 420000,
+          "stock": 23,
+          "weight_grams": 920,
+          "image": "linh-kien/den-ban-led-1"
+        },
+        {
+          "sku_code": "LKS-DB10-XANH",
+          "name": "Thân khớp gấp xanh bạc hà — 10W CRI > 90",
+          "attributes": { "Màu sắc": "Xanh bạc hà", "Chế độ sáng": "3 nhiệt màu cảm ứng" },
+          "price_vnd": 445000,
+          "stock": 11,
+          "weight_grams": 950,
+          "image": "linh-kien/den-ban-led-2"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "am-thanh-bluetooth-va-thu-am",
+      "title": "Âm Thanh Bluetooth & Thu Âm",
+      "description": "Tai nghe chụp tai chống ồn, tai nghe nhét tai TWS, loa Bluetooth kháng nước IPX5 và micro USB Condenser.",
+      "cover_image": "linh-kien/banner",
+      "product_keys": [
+        "tai-nghe-chup-tai-bluetooth-chong-on",
+        "tai-nghe-nhet-tai-khong-day-tws-53",
+        "loa-bluetooth-di-dong-chong-nuoc-ipx5",
+        "micro-thu-am-usb-condenser-kem-chan-de"
+      ]
+    },
+    {
+      "slug": "sac-nhanh-usb-c-va-ban-lam-viec",
+      "title": "Sạc Nhanh USB-C & Bàn Làm Việc",
+      "description": "Cáp sạc nhanh 65W, pin dự phòng PD, đế sạc không dây Qi, bộ phím chuột không dây, kệ màn hình và đèn LED.",
+      "cover_image": "linh-kien/den-ban-led-1",
+      "product_keys": [
+        "bo-ban-phim-va-chuot-khong-day-mong-nhe",
+        "cap-sac-nhanh-boc-du-usb-c-65w",
+        "pin-sac-du-phong-pd-20w-nhieu-cong",
+        "de-sac-khong-day-chuan-qi-15w-sieu-mong",
+        "ke-nang-man-hinh-va-sap-xep-ban-lam-viec",
+        "den-ban-led-chong-choi-khop-gap-gon"
+      ]
+    }
+  ],
+  "vouchers": [
+    {
+      "code": "PHOHUE10",
+      "name": "Giảm 10% tối đa 60.000₫ cho đơn phụ kiện số từ 300.000₫",
+      "discount_type": "PERCENT",
+      "value": 10,
+      "max_discount_vnd": 60000,
+      "min_order_vnd": 300000,
+      "quota": 200,
+      "days": 365
+    },
+    {
+      "code": "SOHANOI35",
+      "name": "Giảm 35.000₫ cho đơn từ 220.000₫ tại Linh Kiện Số Phố Huế",
+      "discount_type": "FIXED",
+      "value": 35000,
+      "max_discount_vnd": 35000,
+      "min_order_vnd": 220000,
+      "quota": 200,
+      "days": 365
+    }
+  ],
+  "site": {
+    "template_key": "sport-active",
+    "config": {
+      "schema_version": 2,
+      "template_id": "sport-active",
+      "theme": {
+        "bg_color": "#11161C",
+        "surface_color": "#1A222C",
+        "text_color": "#F1F5F9",
+        "accent_color": "#F59E0B",
+        "accent_text_color": "#111418",
+        "font_family": "be-vietnam-pro",
+        "logo_url": "img:linh-kien/logo",
+        "banner_url": "img:linh-kien/banner",
+        "brand_name": "Linh Kiện Số Phố Huế",
+        "tagline": "Phụ kiện sạc nhanh chuẩn USB-C, thiết bị âm thanh Bluetooth 5.3 và góc làm việc gọn gàng",
+        "radius": "none",
+        "density": "balanced"
+      },
+      "layout": {
+        "archetype": "sport-active",
+        "header_style": "bold-dark",
+        "footer_style": "bold-dark",
+        "container_width": "wide",
+        "card_style": "sport",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Bảo hành 1 đổi 1 kỹ thuật trong 12 tháng tại Hà Nội",
+        "slots": { "search": true, "chat": true, "assistant": true }
+      },
+      "sections": [
+        {
+          "id": "lks-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "sport-diagonal",
+          "settings": { "surface": "bg", "padding": "generous" },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Hai Bà Trưng, Hà Nội",
+            "title": "Nâng cấp hiệu năng bàn làm việc chuẩn USB-C",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Tai nghe Bluetooth 5.3, micro thu âm USB, sạc nhanh PD và phụ kiện tối ưu góc làm việc kiểm thử 100% trước khi giao.",
+            "image_url": "img:linh-kien/banner",
+            "cta_label": "Xem toàn bộ thiết bị",
+            "cta_href": "/products"
+          },
+          "blocks": [
+            { "id": "lks-h-b1", "type": "badge", "props": { "label": "Chuẩn USB-C PD", "tone": "accent" } },
+            { "id": "lks-h-b2", "type": "badge", "props": { "label": "Bluetooth 5.3", "tone": "neutral" } }
+          ]
+        },
+        {
+          "id": "lks-telemetry",
+          "type": "metrics_strip",
+          "visible": true,
+          "variant": "telemetry",
+          "settings": { "surface": "surface", "padding": "normal", "columns": 4 },
+          "props": {
+            "title": "Cam kết kỹ thuật",
+            "subtitle": ""
+          },
+          "blocks": [
+            {
+              "id": "lks-t1",
+              "type": "stat",
+              "props": { "value": "12 tháng", "label": "Bảo hành lỗi kỹ thuật", "note": "Kiểm tra nhanh tại kho" }
+            },
+            {
+              "id": "lks-t2",
+              "type": "stat",
+              "props": { "value": "100%", "label": "Đo dòng trước khi gói", "note": "Đúng công suất công bố" }
+            },
+            {
+              "id": "lks-t3",
+              "type": "stat",
+              "props": { "value": "Chống sốc", "label": "Hộp carton 3 lớp", "note": "Bọc xốp hơi từng món" }
+            },
+            {
+              "id": "lks-t4",
+              "type": "stat",
+              "props": { "value": "COD", "label": "Đồng kiểm khi nhận", "note": "Hỗ trợ VietQR & ZaloPay" }
+            }
+          ]
+        },
+        {
+          "id": "lks-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "grid-4",
+          "settings": { "surface": "bg", "padding": "normal", "columns": 4 },
+          "props": {
+            "title": "Thiết bị âm thanh & phụ kiện nổi bật",
+            "subtitle": "Thông số công suất, chuẩn cổng và trọng lượng ghi minh bạch từng SKU.",
+            "product_ids": [],
+            "limit": 8
+          }
+        },
+        {
+          "id": "lks-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "grid",
+          "settings": { "surface": "surface", "padding": "normal" },
+          "props": {
+            "title": "Mã giảm giá Linh Kiện Số Phố Huế",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng ngay tại bước đặt hàng.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "lks-banner",
+          "type": "banner",
+          "visible": true,
+          "variant": "band",
+          "settings": { "surface": "band", "padding": "normal" },
+          "props": {
+            "title": "Đồng bộ góc làm việc với sạc nhanh PD và đèn chống chói",
+            "subtitle": "Kết hợp kệ màn hình, bộ phím chuột không dây và cáp USB-C bọc dù trong một đơn giao nhanh.",
+            "image_url": "img:linh-kien/den-ban-led-1",
+            "cta_label": "Mở danh mục phụ kiện",
+            "cta_href": "/products"
+          }
+        },
+        {
+          "id": "lks-story",
+          "type": "text",
+          "visible": true,
+          "variant": "split",
+          "settings": { "surface": "surface", "padding": "normal" },
+          "props": {
+            "title": "Kiểm thử thông số thật cho từng phụ kiện số",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Linh Kiện Số Phố Huế hoạt động tại phường Hai Bà Trưng, Hà Nội, tập trung các dòng tai nghe, loa di động, micro thu âm USB và phụ kiện sạc nhanh theo tiêu chuẩn mở USB-C và Qi.\n\nToàn bộ thiết bị đều ghi rõ chuẩn kết nối, công suất thực tế và đi kèm phiếu bảo hành kỹ thuật 12 tháng.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "left"
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "top-bar",
+          "columns": 4,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Danh mục phụ kiện số & âm thanh",
+          "intro_subtitle": "Lọc nhanh theo phân loại tai nghe, loa, micro và phụ kiện sạc chuẩn USB-C.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "sport-telemetry",
+          "gallery_style": "thumbnails",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "express-bar",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Kiểm thử kỹ thuật trước khi xuất kho, hỗ trợ đổi mới 7 ngày.",
+          "sections": []
+        },
+        "info": {
+          "layout": "athletic-manifesto",
+          "show_factory_profile": true,
+          "show_toc": false,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Linh Kiện Số Phố Huế — Phụ kiện USB-C & thiết bị âm thanh Bluetooth",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Tai nghe chống ồn, loa Bluetooth 5.3, micro thu âm USB và sạc nhanh PD tại Hà Nội.",
+        "og_image_url": "img:linh-kien/banner"
+      }
+    }
+  }
+}
