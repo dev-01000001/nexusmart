@@ -24,6 +24,7 @@ import (
 const (
 	unavailableReasonSKUInactive = "SKU_INACTIVE"
 	unavailableReasonSKUNotFound = "SKU_NOT_FOUND"
+	maxSelectionSKUIDs           = 200
 )
 
 // ProductClient is the subset of productv1.ProductServiceClient required by CartService.
@@ -317,6 +318,89 @@ func (s *Server) ClearItems(ctx context.Context, req *cartv1.ClearItemsRequest) 
 	return &cartv1.ClearItemsResponse{Ok: true}, nil
 }
 
+func (s *Server) SetItemsSelected(ctx context.Context, req *cartv1.SetItemsSelectedRequest) (*cartv1.SetItemsSelectedResponse, error) {
+	userID, err := resolveUserID(ctx, req.GetUserId())
+	if err != nil {
+		return nil, err
+	}
+
+	rawIDs := req.GetSkuIds()
+	if len(rawIDs) > maxSelectionSKUIDs {
+		return nil, status.Errorf(codes.InvalidArgument, "sku_ids must not exceed %d items", maxSelectionSKUIDs)
+	}
+
+	shopID := strings.TrimSpace(req.GetShopId())
+	hasRawIDs := len(rawIDs) > 0
+	cleanIDs := make([]string, 0, len(rawIDs))
+	seen := make(map[string]struct{}, len(rawIDs))
+	for _, id := range rawIDs {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		cleanIDs = append(cleanIDs, id)
+	}
+
+	if hasRawIDs && len(cleanIDs) == 0 {
+		cart, err := s.buildCart(ctx, userID, shopID)
+		if err != nil {
+			return nil, err
+		}
+		return &cartv1.SetItemsSelectedResponse{Cart: cart}, nil
+	}
+
+	storedItems, err := s.store.GetAll(ctx, userID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "load cart from redis: %v", err)
+	}
+
+	var candidates []string
+	if hasRawIDs {
+		candidates = make([]string, 0, len(cleanIDs))
+		for _, id := range cleanIDs {
+			if _, exists := storedItems[id]; exists {
+				candidates = append(candidates, id)
+			}
+		}
+	} else {
+		candidates = make([]string, 0, len(storedItems))
+		for id := range storedItems {
+			candidates = append(candidates, id)
+		}
+		sort.Strings(candidates)
+	}
+
+	targetSKUs := candidates
+	if len(candidates) > 0 && shopID != "" {
+		skuMap, err := s.fetchSKUsBatch(ctx, candidates)
+		if err != nil {
+			return nil, err
+		}
+		targetSKUs = make([]string, 0, len(candidates))
+		for _, id := range candidates {
+			if sk, ok := skuMap[id]; ok && sk.GetShopId() == shopID {
+				targetSKUs = append(targetSKUs, id)
+			}
+		}
+	}
+
+	if len(targetSKUs) > 0 {
+		if err := s.store.SetSelected(ctx, userID, targetSKUs, req.GetSelected()); err != nil {
+			return nil, status.Errorf(codes.Internal, "update cart item selection: %v", err)
+		}
+	}
+
+	cart, err := s.buildCart(ctx, userID, shopID)
+	if err != nil {
+		return nil, err
+	}
+	return &cartv1.SetItemsSelectedResponse{Cart: cart}, nil
+}
+
 // --- Internal helpers ---
 
 func (s *Server) fetchSKUsBatch(ctx context.Context, skuIDs []string) (map[string]*productv1.SKU, error) {
@@ -521,6 +605,8 @@ func (s *Server) buildCart(ctx context.Context, userID, shopFilter string) (*car
 	shopGroups := make([]*cartv1.CartShopGroup, 0, len(shopIDs))
 	var totalItems int32
 	var totalVND int64
+	var selectedTotalItems int32
+	var selectedSubtotalVND int64
 	for _, shopID := range shopIDs {
 		grp := groupsByShop[shopID]
 		sort.Slice(grp.Items, func(i, j int) bool {
@@ -529,6 +615,10 @@ func (s *Server) buildCart(ctx context.Context, userID, shopFilter string) (*car
 		for _, it := range grp.Items {
 			if !it.Unavailable {
 				totalItems += it.Quantity
+				if it.Selected {
+					selectedTotalItems += it.Quantity
+					selectedSubtotalVND += it.PriceVnd * int64(it.Quantity)
+				}
 			}
 		}
 		totalVND += grp.SubtotalVnd
@@ -536,10 +626,12 @@ func (s *Server) buildCart(ctx context.Context, userID, shopFilter string) (*car
 	}
 
 	return &cartv1.Cart{
-		UserId:     userID,
-		ShopGroups: shopGroups,
-		TotalItems: totalItems,
-		TotalVnd:   totalVND,
+		UserId:              userID,
+		ShopGroups:          shopGroups,
+		TotalItems:          totalItems,
+		TotalVnd:            totalVND,
+		SelectedTotalItems:  selectedTotalItems,
+		SelectedSubtotalVnd: selectedSubtotalVND,
 	}, nil
 }
 

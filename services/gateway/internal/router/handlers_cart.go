@@ -39,10 +39,12 @@ type cartShopGroupDTO struct {
 }
 
 type cartDTO struct {
-	UserID     string              `json:"user_id"`
-	ShopGroups []*cartShopGroupDTO `json:"shop_groups"`
-	TotalItems int32               `json:"total_items"`
-	TotalVND   int64               `json:"total_vnd"`
+	UserID              string              `json:"user_id"`
+	ShopGroups          []*cartShopGroupDTO `json:"shop_groups"`
+	TotalItems          int32               `json:"total_items"`
+	TotalVND            int64               `json:"total_vnd"`
+	SelectedTotalItems  int32               `json:"selected_total_items"`
+	SelectedSubtotalVND int64               `json:"selected_subtotal_vnd"`
 }
 
 func mapCart(c *cartv1.Cart) *cartDTO {
@@ -80,10 +82,12 @@ func mapCart(c *cartv1.Cart) *cartDTO {
 		})
 	}
 	return &cartDTO{
-		UserID:     c.GetUserId(),
-		ShopGroups: groups,
-		TotalItems: c.GetTotalItems(),
-		TotalVND:   c.GetTotalVnd(),
+		UserID:              c.GetUserId(),
+		ShopGroups:          groups,
+		TotalItems:          c.GetTotalItems(),
+		TotalVND:            c.GetTotalVnd(),
+		SelectedTotalItems:  c.GetSelectedTotalItems(),
+		SelectedSubtotalVND: c.GetSelectedSubtotalVnd(),
 	}
 }
 
@@ -225,4 +229,45 @@ func (h *handler) handleClearCart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": resp.GetOk()})
+}
+
+const maxCartSelectionSKUIDs = 200
+
+func (h *handler) handleSetCartSelection(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		SKUIDs   []string `json:"sku_ids"`
+		Selected *bool    `json:"selected"`
+		ShopID   string   `json:"shop_id"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	if body.Selected == nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "selected is required")
+		return
+	}
+	if len(body.SKUIDs) > maxCartSelectionSKUIDs {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", fmt.Sprintf("sku_ids must not exceed %d items", maxCartSelectionSKUIDs))
+		return
+	}
+	shopID := strings.TrimSpace(body.ShopID)
+	if shopID == "" {
+		shopID = strings.TrimSpace(r.URL.Query().Get("shop_id"))
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Cart.SetItemsSelected(ctx, &cartv1.SetItemsSelectedRequest{
+		UserId:   auth.UserIDFromContext(r.Context()),
+		ShopId:   shopID,
+		SkuIds:   body.SKUIDs,
+		Selected: *body.Selected,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"cart": mapCart(resp.GetCart())})
 }

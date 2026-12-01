@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
+	"github.com/nexusmart/core/services/assistant/internal/retriever"
 	"github.com/nexusmart/core/services/assistant/internal/store"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
 )
@@ -23,6 +25,9 @@ const (
 	maxAssistantMsgRunes      = 2000
 	maxToolRounds             = 5
 	maxCachedToolResultsBytes = 64 * 1024
+	keywordFallbackModel      = "keyword-fallback"
+	keywordFallbackHitsText   = "Trợ lý đang bận, đây là các sản phẩm khớp từ khóa của bạn."
+	keywordFallbackNoHitsText = "Xin lỗi, Trợ lý AI hiện đang bận và chưa tìm thấy sản phẩm khớp với từ khóa của bạn. Bạn vui lòng thử tìm trực tiếp tại [Tìm kiếm](/search) với từ khóa ngắn gọn hơn hoặc liên hệ nhân viên hỗ trợ của cửa hàng."
 	redactedHistoryUserText   = "[tin nhắn trước đã được lược bỏ]"
 	safeRefusalText           = "Tôi không thể thực hiện yêu cầu này vì nằm ngoài phạm vi an toàn được phép của NexusMart. Tôi có thể hỗ trợ bạn tìm kiếm sản phẩm trong cửa hàng, giải đáp chính sách, tra cứu đơn hàng của bạn hoặc chuyển tiếp sang nhân viên hỗ trợ."
 )
@@ -365,6 +370,12 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			roundUsage, streamErr = provider.StreamChat(ctx, chatReq, onEvent)
 		}
 		if streamErr != nil {
+			if !emittedAnyToken && !errors.Is(ctx.Err(), context.Canceled) {
+				return s.streamKeywordFallback(
+					ctx, start, convID, msgID, subject, estimatedTokens, totalUsage,
+					cc, latestUserText, streamErr, emit,
+				)
+			}
 			s.reconcileQuota(ctx, subject, estimatedTokens, totalUsage)
 			s.recordUsageLog(ctx, cc.UserID, cc.ShopID, "chat", modelName, totalUsage, time.Since(start).Milliseconds(), maxInt64(ttftMs, 0), false, "llm_error")
 			return streamErr
@@ -518,6 +529,132 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			CacheHit:       false,
 			Citations:      citations,
 			Products:       retrievedProducts,
+		},
+	})
+}
+
+// streamKeywordFallback degrades gracefully to shop-scoped keyword product search when
+// LLM providers fail or time out before streaming tokens (UC-AI01). It never pretends
+// to be an LLM answer and never caches the fallback response.
+func (s *Service) streamKeywordFallback(
+	ctx context.Context,
+	start time.Time,
+	convID, msgID, subject string,
+	estimatedTokens int64,
+	totalUsage llm.Usage,
+	cc tools.CallContext,
+	query string,
+	llmErr error,
+	emit func(SSEEvent) error,
+) error {
+	s.logger.WarnContext(ctx, "LLM stream failed; falling back to keyword product search",
+		slog.String("shop_id", cc.ShopID),
+		slog.String("error", llmErr.Error()),
+	)
+
+	var (
+		safeHits []retriever.ProductHit
+		total    int64
+	)
+	if s.products != nil && strings.TrimSpace(query) != "" {
+		var (
+			searchCtx context.Context
+			cancel    context.CancelFunc
+		)
+		if ctx.Err() != nil {
+			searchCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		} else {
+			searchCtx, cancel = context.WithTimeout(ctx, 3*time.Second)
+		}
+		hits, rawTotal, searchErr := s.products.Search(searchCtx, retriever.SearchQuery{
+			Query:    query,
+			ShopID:   cc.ShopID,
+			Page:     1,
+			PageSize: 6,
+		})
+		cancel()
+		if searchErr != nil {
+			s.logger.WarnContext(ctx, "keyword fallback product search failed",
+				slog.String("shop_id", cc.ShopID),
+				slog.String("error", searchErr.Error()),
+			)
+		} else {
+			total = rawTotal
+			safeHits = make([]retriever.ProductHit, 0, len(hits))
+			for _, h := range hits {
+				if cc.ShopID != "" && h.ShopID != cc.ShopID {
+					continue
+				}
+				if s.guardrail != nil && h.Description != "" {
+					san := s.guardrail.SanitizeUntrustedData("product_description", h.Description)
+					if san.InjectionFound || san.SanitizedText != "" {
+						h.Description = san.SanitizedText
+					}
+				}
+				safeHits = append(safeHits, h)
+			}
+			if cc.ShopID != "" && int64(len(safeHits)) < total && len(safeHits) != len(hits) {
+				total = int64(len(safeHits))
+			}
+		}
+	}
+
+	var grounded []guardrail.GroundedProduct
+	fallbackText := keywordFallbackNoHitsText
+	if len(safeHits) > 0 {
+		fallbackText = keywordFallbackHitsText
+		grounded = make([]guardrail.GroundedProduct, 0, len(safeHits))
+		for _, h := range safeHits {
+			if h.ID == "" {
+				continue
+			}
+			grounded = append(grounded, guardrail.GroundedProduct{
+				ID:     h.ID,
+				ShopID: h.ShopID,
+				Name:   h.Name,
+			})
+		}
+		if err := emit(SSEEvent{
+			Type: "tool_result",
+			Data: ToolResultEventData{
+				ID:   "fallback_search",
+				Name: tools.ToolSearchProducts,
+				OK:   true,
+				Data: map[string]any{
+					"shop_id":  cc.ShopID,
+					"products": safeHits,
+					"total":    total,
+					"count":    len(safeHits),
+					"fallback": true,
+				},
+			},
+		}); err != nil {
+			return err
+		}
+	}
+
+	ttftMs := time.Since(start).Milliseconds()
+	if err := emit(SSEEvent{Type: "token", Data: TokenEventData{Text: fallbackText}}); err != nil {
+		return err
+	}
+	latencyMs := time.Since(start).Milliseconds()
+
+	s.reconcileQuota(ctx, subject, estimatedTokens, totalUsage)
+	s.metrics.ObserveTTFT("chat", false, keywordFallbackModel, time.Duration(ttftMs)*time.Millisecond)
+	s.persistChatTurn(ctx, convID, msgID, cc, query, fallbackText, nil, grounded)
+	s.recordUsageLog(ctx, cc.UserID, cc.ShopID, "chat", keywordFallbackModel, totalUsage, latencyMs, ttftMs, false, "llm_error_keyword_fallback")
+
+	return emit(SSEEvent{
+		Type: "done",
+		Data: DoneEventData{
+			ConversationID: convID,
+			MessageID:      msgID,
+			Model:          keywordFallbackModel,
+			Usage:          totalUsage,
+			TTFTMs:         ttftMs,
+			LatencyMs:      latencyMs,
+			CacheHit:       false,
+			Products:       grounded,
 		},
 	})
 }

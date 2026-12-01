@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CartService_GetCart_FullMethodName       = "/nexusmart.cart.v1.CartService/GetCart"
-	CartService_AddItem_FullMethodName       = "/nexusmart.cart.v1.CartService/AddItem"
-	CartService_UpdateItemQty_FullMethodName = "/nexusmart.cart.v1.CartService/UpdateItemQty"
-	CartService_RemoveItem_FullMethodName    = "/nexusmart.cart.v1.CartService/RemoveItem"
-	CartService_ClearItems_FullMethodName    = "/nexusmart.cart.v1.CartService/ClearItems"
+	CartService_GetCart_FullMethodName          = "/nexusmart.cart.v1.CartService/GetCart"
+	CartService_AddItem_FullMethodName          = "/nexusmart.cart.v1.CartService/AddItem"
+	CartService_UpdateItemQty_FullMethodName    = "/nexusmart.cart.v1.CartService/UpdateItemQty"
+	CartService_RemoveItem_FullMethodName       = "/nexusmart.cart.v1.CartService/RemoveItem"
+	CartService_ClearItems_FullMethodName       = "/nexusmart.cart.v1.CartService/ClearItems"
+	CartService_SetItemsSelected_FullMethodName = "/nexusmart.cart.v1.CartService/SetItemsSelected"
 )
 
 // CartServiceClient is the client API for CartService service.
@@ -35,6 +36,7 @@ type CartServiceClient interface {
 	UpdateItemQty(ctx context.Context, in *UpdateItemQtyRequest, opts ...grpc.CallOption) (*UpdateItemQtyResponse, error)
 	RemoveItem(ctx context.Context, in *RemoveItemRequest, opts ...grpc.CallOption) (*RemoveItemResponse, error)
 	ClearItems(ctx context.Context, in *ClearItemsRequest, opts ...grpc.CallOption) (*ClearItemsResponse, error)
+	SetItemsSelected(ctx context.Context, in *SetItemsSelectedRequest, opts ...grpc.CallOption) (*SetItemsSelectedResponse, error)
 }
 
 type cartServiceClient struct {
@@ -95,6 +97,16 @@ func (c *cartServiceClient) ClearItems(ctx context.Context, in *ClearItemsReques
 	return out, nil
 }
 
+func (c *cartServiceClient) SetItemsSelected(ctx context.Context, in *SetItemsSelectedRequest, opts ...grpc.CallOption) (*SetItemsSelectedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetItemsSelectedResponse)
+	err := c.cc.Invoke(ctx, CartService_SetItemsSelected_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CartServiceServer is the server API for CartService service.
 // All implementations must embed UnimplementedCartServiceServer
 // for forward compatibility.
@@ -104,6 +116,7 @@ type CartServiceServer interface {
 	UpdateItemQty(context.Context, *UpdateItemQtyRequest) (*UpdateItemQtyResponse, error)
 	RemoveItem(context.Context, *RemoveItemRequest) (*RemoveItemResponse, error)
 	ClearItems(context.Context, *ClearItemsRequest) (*ClearItemsResponse, error)
+	SetItemsSelected(context.Context, *SetItemsSelectedRequest) (*SetItemsSelectedResponse, error)
 	mustEmbedUnimplementedCartServiceServer()
 }
 
@@ -128,6 +141,9 @@ func (UnimplementedCartServiceServer) RemoveItem(context.Context, *RemoveItemReq
 }
 func (UnimplementedCartServiceServer) ClearItems(context.Context, *ClearItemsRequest) (*ClearItemsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ClearItems not implemented")
+}
+func (UnimplementedCartServiceServer) SetItemsSelected(context.Context, *SetItemsSelectedRequest) (*SetItemsSelectedResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetItemsSelected not implemented")
 }
 func (UnimplementedCartServiceServer) mustEmbedUnimplementedCartServiceServer() {}
 func (UnimplementedCartServiceServer) testEmbeddedByValue()                     {}
@@ -240,6 +256,24 @@ func _CartService_ClearItems_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CartService_SetItemsSelected_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetItemsSelectedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CartServiceServer).SetItemsSelected(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CartService_SetItemsSelected_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CartServiceServer).SetItemsSelected(ctx, req.(*SetItemsSelectedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CartService_ServiceDesc is the grpc.ServiceDesc for CartService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -266,6 +300,10 @@ var CartService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ClearItems",
 			Handler:    _CartService_ClearItems_Handler,
+		},
+		{
+			MethodName: "SetItemsSelected",
+			Handler:    _CartService_SetItemsSelected_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

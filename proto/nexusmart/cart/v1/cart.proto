@@ -38,6 +38,8 @@ message Cart {
   repeated CartShopGroup shop_groups = 2;
   int32 total_items = 3;
   int64 total_vnd = 4;
+  int32 selected_total_items = 5;
+  int64 selected_subtotal_vnd = 6;
 }
 
 message GetCartRequest {
@@ -92,10 +94,24 @@ message ClearItemsResponse {
   bool ok = 1;
 }
 
+message SetItemsSelectedRequest {
+  string user_id = 1;
+  // Optional shop filter: empty = all shops; non-empty = only items belonging to shop_id.
+  string shop_id = 2;
+  // Optional SKU list: empty = all items within the shop_id scope; unknown SKUs are ignored.
+  repeated string sku_ids = 3;
+  bool selected = 4;
+}
+
+message SetItemsSelectedResponse {
+  Cart cart = 1;
+}
+
 service CartService {
   rpc GetCart(GetCartRequest) returns (GetCartResponse);
   rpc AddItem(AddItemRequest) returns (AddItemResponse);
   rpc UpdateItemQty(UpdateItemQtyRequest) returns (UpdateItemQtyResponse);
   rpc RemoveItem(RemoveItemRequest) returns (RemoveItemResponse);
   rpc ClearItems(ClearItemsRequest) returns (ClearItemsResponse);
+  rpc SetItemsSelected(SetItemsSelectedRequest) returns (SetItemsSelectedResponse);
 }

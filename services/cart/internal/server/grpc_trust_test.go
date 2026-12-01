@@ -114,9 +114,12 @@ func TestGRPCTrust_CartService_B1(t *testing.T) {
 		if _, err := client.ClearItems(ctx, &cartv1.ClearItemsRequest{UserId: "buyer-a"}); status.Code(err) != codes.Unauthenticated {
 			t.Fatalf("ClearItems(%s): want Unauthenticated, got %v", name, err)
 		}
+		if _, err := client.SetItemsSelected(ctx, &cartv1.SetItemsSelectedRequest{UserId: "buyer-a", Selected: false}); status.Code(err) != codes.Unauthenticated {
+			t.Fatalf("SetItemsSelected(%s): want Unauthenticated, got %v", name, err)
+		}
 	}
 
-	// 2. Service token is rejected with PermissionDenied on all 5 Cart RPCs (internalRPCs=false).
+	// 2. Service token is rejected with PermissionDenied on all Cart RPCs (internalRPCs=false).
 	if _, err := client.GetCart(bearer(svcTok), &cartv1.GetCartRequest{UserId: "buyer-a"}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("GetCart(service token): want PermissionDenied, got %v", err)
 	}

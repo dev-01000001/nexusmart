@@ -36,17 +36,18 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "product service exited with error: %v\n", err)
+	serviceName := env.EnvString("SERVICE_NAME", "product")
+	log := logger.New(serviceName, logger.WithLevel(parseLogLevel(env.EnvString("LOG_LEVEL", "info"))))
+	if err := run(serviceName, log); err != nil {
+		log.Error("product service exited with error", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(serviceName string, log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	serviceName := env.EnvString("SERVICE_NAME", "product")
 	grpcPort := env.EnvString("GRPC_PORT", "50052")
 	httpPort := env.EnvString("HTTP_PORT", "8082")
 	databaseURL := env.EnvString("DATABASE_URL", "")
@@ -59,11 +60,8 @@ func run() error {
 	servicePublicJWKS := env.EnvString("SERVICE_PUBLIC_JWKS", "")
 	allowDevKeys := auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", ""))
 	otelEndpoint := env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", "")
-	logLevel := parseLogLevel(env.EnvString("LOG_LEVEL", "info"))
 	importMaxBytes := env.EnvInt("PRODUCT_IMPORT_MAX_BYTES", server.DefaultProductImportMaxBytes)
 	importMaxRows := env.EnvInt("PRODUCT_IMPORT_MAX_ROWS", server.DefaultProductImportMaxRows)
-
-	log := logger.New(serviceName, logger.WithLevel(logLevel))
 
 	if databaseURL == "" {
 		return errors.New("DATABASE_URL is required")

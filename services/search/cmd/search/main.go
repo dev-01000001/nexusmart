@@ -40,8 +40,10 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "search service exited with error: %v\n", err)
+	cfg := config.Load()
+	log := logger.New(cfg.ServiceName, logger.WithLevel(cfg.LogLevel))
+	if err := run(cfg, log); err != nil {
+		log.Error("search service exited with error", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 }
@@ -70,10 +72,7 @@ func buildReadyCheck(pgPing, redisPing func(context.Context) error, natsConnecte
 	}
 }
 
-func run() error {
-	cfg := config.Load()
-	log := logger.New(cfg.ServiceName, logger.WithLevel(cfg.LogLevel))
-
+func run(cfg config.Config, log *slog.Logger) error {
 	if err := cfg.Validate(); err != nil {
 		log.Error("invalid search configuration", slog.String("error", err.Error()))
 		return err

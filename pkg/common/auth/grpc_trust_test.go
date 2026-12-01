@@ -329,6 +329,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.cart.v1.CartService/UpdateItemQty",
 		"/nexusmart.cart.v1.CartService/RemoveItem",
 		"/nexusmart.cart.v1.CartService/ClearItems",
+		"/nexusmart.cart.v1.CartService/SetItemsSelected",
 		// PromotionService
 		"/nexusmart.promotion.v1.PromotionService/CreditCoins",
 		"/nexusmart.promotion.v1.PromotionService/CreateVoucher",

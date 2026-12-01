@@ -129,11 +129,12 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.product.v1.ProductService/DeleteCollection":               nil,
 	"/nexusmart.product.v1.ProductService/SetCollectionProducts":          nil,
 	// CartService (all RPCs require forwarded end-user JWT)
-	"/nexusmart.cart.v1.CartService/GetCart":       nil,
-	"/nexusmart.cart.v1.CartService/AddItem":       nil,
-	"/nexusmart.cart.v1.CartService/UpdateItemQty": nil,
-	"/nexusmart.cart.v1.CartService/RemoveItem":    nil,
-	"/nexusmart.cart.v1.CartService/ClearItems":    nil,
+	"/nexusmart.cart.v1.CartService/GetCart":          nil,
+	"/nexusmart.cart.v1.CartService/AddItem":          nil,
+	"/nexusmart.cart.v1.CartService/UpdateItemQty":    nil,
+	"/nexusmart.cart.v1.CartService/RemoveItem":       nil,
+	"/nexusmart.cart.v1.CartService/ClearItems":       nil,
+	"/nexusmart.cart.v1.CartService/SetItemsSelected": nil,
 	// PromotionService (public: ListAvailableVouchers, ListActiveFlashSales, ListActiveShopDiscounts)
 	"/nexusmart.promotion.v1.PromotionService/ReleasePromotion":          {"order-service"},
 	"/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop":      {"order-service"},

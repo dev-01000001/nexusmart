@@ -293,6 +293,7 @@ func New(deps Dependencies) http.Handler {
 				authed.Get("/cart", h.handleGetCart)
 				authed.Post("/cart/items", h.handleAddCartItem)
 				authed.Patch("/cart/items/{sku_id}", h.handleUpdateCartItem)
+				authed.Patch("/cart/selection", h.handleSetCartSelection)
 				authed.Delete("/cart/items/{sku_id}", h.handleRemoveCartItem)
 				authed.Delete("/cart", h.handleClearCart)
 

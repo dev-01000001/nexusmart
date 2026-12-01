@@ -27,10 +27,37 @@ type Store interface {
 	GetAll(ctx context.Context, userID string) (map[string]Item, error)
 	Get(ctx context.Context, userID, skuID string) (Item, bool, error)
 	Set(ctx context.Context, userID, skuID string, item Item) error
+	SetSelected(ctx context.Context, userID string, skuIDs []string, selected bool) error
 	Delete(ctx context.Context, userID string, skuIDs ...string) error
 	ClearAll(ctx context.Context, userID string) error
 	Ping(ctx context.Context) error
 }
+
+// setItemsSelectedScript atomically updates the `selected` flag on existing cart items
+// inside Redis hash `cart:<user_id>` without clobbering concurrent quantity/price updates
+// and silently ignoring SKUs not present in the hash.
+var setItemsSelectedScript = redis.NewScript(`
+local key = KEYS[1]
+local selected = ARGV[1] == "1"
+local ttl = tonumber(ARGV[2])
+local updated = 0
+for i = 3, #ARGV do
+	local sku = ARGV[i]
+	local raw = redis.call("HGET", key, sku)
+	if raw then
+		local ok, obj = pcall(cjson.decode, raw)
+		if ok and type(obj) == "table" and tonumber(obj.quantity or 0) > 0 then
+			obj.selected = selected
+			redis.call("HSET", key, sku, cjson.encode(obj))
+			updated = updated + 1
+		end
+	end
+end
+if updated > 0 and ttl and ttl > 0 then
+	redis.call("EXPIRE", key, ttl)
+end
+return updated
+`)
 
 // RedisStore stores buyer carts in Redis hashes keyed by cart:<user_id>.
 type RedisStore struct {
@@ -102,6 +129,26 @@ func (s *RedisStore) Set(ctx context.Context, userID, skuID string, item Item) e
 	pipe.Expire(ctx, key, s.ttl)
 	if _, err := pipe.Exec(ctx); err != nil {
 		return fmt.Errorf("redis hset cart item: %w", err)
+	}
+	return nil
+}
+
+func (s *RedisStore) SetSelected(ctx context.Context, userID string, skuIDs []string, selected bool) error {
+	if len(skuIDs) == 0 {
+		return nil
+	}
+	flag := "0"
+	if selected {
+		flag = "1"
+	}
+	ttlSecs := int64(s.ttl / time.Second)
+	args := make([]any, 0, 2+len(skuIDs))
+	args = append(args, flag, ttlSecs)
+	for _, skuID := range skuIDs {
+		args = append(args, skuID)
+	}
+	if err := setItemsSelectedScript.Run(ctx, s.client, []string{cartKey(userID)}, args...).Err(); err != nil {
+		return fmt.Errorf("redis lua set cart items selected: %w", err)
 	}
 	return nil
 }

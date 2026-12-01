@@ -504,6 +504,16 @@ func (m *rawMemoryStore) Set(_ context.Context, userID, skuID string, item store
 	return nil
 }
 
+func (m *rawMemoryStore) SetSelected(_ context.Context, userID string, skuIDs []string, selected bool) error {
+	for _, skuID := range skuIDs {
+		if it, ok := m.items[userID][skuID]; ok && it.Quantity > 0 {
+			it.Selected = selected
+			m.items[userID][skuID] = it
+		}
+	}
+	return nil
+}
+
 func (m *rawMemoryStore) Delete(_ context.Context, userID string, skuIDs ...string) error {
 	for _, id := range skuIDs {
 		delete(m.items[userID], id)
@@ -820,6 +830,11 @@ func (s *writeCountingStore) Get(ctx context.Context, userID, skuID string) (sto
 func (s *writeCountingStore) Set(ctx context.Context, userID, skuID string, item store.Item) error {
 	s.writes.Add(1)
 	return s.inner.Set(ctx, userID, skuID, item)
+}
+
+func (s *writeCountingStore) SetSelected(ctx context.Context, userID string, skuIDs []string, selected bool) error {
+	s.writes.Add(1)
+	return s.inner.SetSelected(ctx, userID, skuIDs, selected)
 }
 
 func (s *writeCountingStore) Delete(ctx context.Context, userID string, skuIDs ...string) error {
