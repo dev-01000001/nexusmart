@@ -49,6 +49,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.user.v1.UserService/GetShopInternal":             {"order-service", "shipping-service", "notification-service", "search-service"},
 	"/nexusmart.user.v1.UserService/WriteAuditLog":               nil,
 	"/nexusmart.user.v1.UserService/Logout":                      nil,
+	"/nexusmart.user.v1.UserService/ChangePassword":              nil,
 	"/nexusmart.user.v1.UserService/UpdateProfile":               nil,
 	"/nexusmart.user.v1.UserService/ValidateUser":                nil,
 	"/nexusmart.user.v1.UserService/AdminListUsers":              nil,

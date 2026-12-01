@@ -2344,11 +2344,21 @@ func (s *Server) ListAuditLogs(ctx context.Context, req *userv1.ListAuditLogsReq
 	}
 	targetType := strings.TrimSpace(req.GetTargetType())
 	targetID := strings.TrimSpace(req.GetTargetId())
+	action := strings.TrimSpace(req.GetAction())
+	if utf8.RuneCountInString(action) > 100 {
+		return nil, status.Error(codes.InvalidArgument, "action filter must not exceed 100 characters")
+	}
+	actorRole := strings.ToLower(strings.TrimSpace(req.GetActorRole()))
+	if actorRole != "" && !isValidAuditActorRole(actorRole) {
+		return nil, status.Error(codes.InvalidArgument, "invalid actor_role")
+	}
 
 	logs, err := s.store.ListAuditLogs(ctx, db.ListAuditLogsParams{
 		ActorID:    actorID,
 		TargetType: targetType,
 		TargetID:   targetID,
+		Action:     action,
+		ActorRole:  actorRole,
 		FromTime:   fromTime,
 		ToTime:     toTime,
 		PageLimit:  pageSize,
@@ -2361,6 +2371,8 @@ func (s *Server) ListAuditLogs(ctx context.Context, req *userv1.ListAuditLogsReq
 		ActorID:    actorID,
 		TargetType: targetType,
 		TargetID:   targetID,
+		Action:     action,
+		ActorRole:  actorRole,
 		FromTime:   fromTime,
 		ToTime:     toTime,
 	})
@@ -2376,4 +2388,8 @@ func (s *Server) ListAuditLogs(ctx context.Context, req *userv1.ListAuditLogsReq
 		Logs:  out,
 		Total: total,
 	}, nil
+}
+
+func isValidAuditActorRole(role string) bool {
+	return auth.IsStaffRole(role) || role == RoleSeller || role == RoleBuyer
 }

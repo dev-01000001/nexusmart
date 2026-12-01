@@ -1668,6 +1668,7 @@ func (m *memStore) InsertAuditLog(_ context.Context, arg db.InsertAuditLogParams
 func (m *memStore) ListAuditLogs(_ context.Context, arg db.ListAuditLogsParams) ([]db.AuditLog, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	actionPrefix := strings.ToLower(arg.Action)
 	var res []db.AuditLog
 	for _, l := range m.auditLogs {
 		if arg.ActorID != "" && l.ActorID != arg.ActorID {
@@ -1677,6 +1678,12 @@ func (m *memStore) ListAuditLogs(_ context.Context, arg db.ListAuditLogsParams) 
 			continue
 		}
 		if arg.TargetID != "" && l.TargetID != arg.TargetID {
+			continue
+		}
+		if actionPrefix != "" && !strings.HasPrefix(strings.ToLower(l.Action), actionPrefix) {
+			continue
+		}
+		if arg.ActorRole != "" && !strings.EqualFold(l.ActorRole, arg.ActorRole) {
 			continue
 		}
 		res = append(res, l)
@@ -1689,6 +1696,8 @@ func (m *memStore) CountAuditLogs(ctx context.Context, arg db.CountAuditLogsPara
 		ActorID:    arg.ActorID,
 		TargetType: arg.TargetType,
 		TargetID:   arg.TargetID,
+		Action:     arg.Action,
+		ActorRole:  arg.ActorRole,
 	})
 	return int64(len(list)), err
 }

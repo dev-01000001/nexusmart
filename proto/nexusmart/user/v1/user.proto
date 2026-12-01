@@ -426,6 +426,8 @@ message ListAuditLogsRequest {
   google.protobuf.Timestamp to_time = 5;
   int32 page = 6;
   int32 page_size = 7;
+  string action = 8;
+  string actor_role = 9;
 }
 
 message ListAuditLogsResponse {
@@ -460,6 +462,16 @@ message ResetPasswordRequest {
 
 message ResetPasswordResponse {
   bool ok = 1;
+}
+
+message ChangePasswordRequest {
+  string current_password = 1;
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {
+  bool ok = 1;
+  bool reauth_required = 2;
 }
 
 message ShopBankAccount {
@@ -1075,6 +1087,7 @@ service UserService {
   rpc RecordCODRejection(RecordCODRejectionRequest) returns (RecordCODRejectionResponse);
   rpc ForgotPassword(ForgotPasswordRequest) returns (ForgotPasswordResponse);
   rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
   rpc AddShopBankAccount(AddShopBankAccountRequest) returns (AddShopBankAccountResponse);
   rpc VerifyShopBankAccountOTP(VerifyShopBankAccountOTPRequest) returns (VerifyShopBankAccountOTPResponse);
   rpc GetShopBankAccount(GetShopBankAccountRequest) returns (GetShopBankAccountResponse);

@@ -441,9 +441,11 @@ SELECT * FROM audit_logs
 WHERE (sqlc.arg(actor_id)::text = '' OR actor_id = sqlc.arg(actor_id)::text)
   AND (sqlc.arg(target_type)::text = '' OR target_type = sqlc.arg(target_type)::text)
   AND (sqlc.arg(target_id)::text = '' OR target_id = sqlc.arg(target_id)::text)
+  AND (sqlc.arg(action)::text = '' OR action ILIKE replace(replace(replace(sqlc.arg(action)::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+  AND (sqlc.arg(actor_role)::text = '' OR LOWER(actor_role) = LOWER(sqlc.arg(actor_role)::text))
   AND (sqlc.narg(from_time)::timestamptz IS NULL OR created_at >= sqlc.narg(from_time)::timestamptz)
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR created_at <= sqlc.narg(to_time)::timestamptz)
-ORDER BY created_at DESC
+ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: CountAuditLogs :one
@@ -451,6 +453,8 @@ SELECT COUNT(*)::bigint FROM audit_logs
 WHERE (sqlc.arg(actor_id)::text = '' OR actor_id = sqlc.arg(actor_id)::text)
   AND (sqlc.arg(target_type)::text = '' OR target_type = sqlc.arg(target_type)::text)
   AND (sqlc.arg(target_id)::text = '' OR target_id = sqlc.arg(target_id)::text)
+  AND (sqlc.arg(action)::text = '' OR action ILIKE replace(replace(replace(sqlc.arg(action)::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+  AND (sqlc.arg(actor_role)::text = '' OR LOWER(actor_role) = LOWER(sqlc.arg(actor_role)::text))
   AND (sqlc.narg(from_time)::timestamptz IS NULL OR created_at >= sqlc.narg(from_time)::timestamptz)
   AND (sqlc.narg(to_time)::timestamptz IS NULL OR created_at <= sqlc.narg(to_time)::timestamptz);
 

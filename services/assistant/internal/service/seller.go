@@ -183,10 +183,55 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		tone = "chuyen_nghiep"
 	}
 
+	subject := s.subjectKey(cc, "")
+	if s.quota != nil {
+		abuseDec, err := s.quota.CheckAbuse(ctx, subject)
+		if err != nil {
+			s.logger.WarnContext(ctx, "abuse check failed; continuing", slog.String("error", err.Error()))
+		} else if abuseDec.Locked {
+			s.metrics.IncGuardrailBlock("abuse_locked", "input")
+			s.logger.WarnContext(ctx, "assistant describe_product rejected: subject locked for repeated abuse",
+				slog.String("subject_type", subjectKind(cc)),
+				slog.Int64("strikes", abuseDec.Strikes),
+			)
+			s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
+			return nil, newDomainErr(
+				ErrAbuseLocked,
+				"ABUSE_LOCKED",
+				"Tài khoản tạm thời bị khóa tính năng Trợ lý AI do phát hiện yêu cầu vi phạm chính sách lặp lại. Vui lòng thử lại sau.",
+				abuseDec.RetryAfterSec,
+			)
+		}
+	}
+
 	if s.guardrail != nil {
-		if chk := s.guardrail.CheckUserInput(name); chk.Blocked || !chk.Allowed {
+		checkInput := func(fieldVal, errMsg string) error {
+			if fieldVal == "" {
+				return nil
+			}
+			chk := s.guardrail.CheckUserInput(fieldVal)
+			if !chk.Blocked && chk.Allowed {
+				return nil
+			}
 			s.metrics.IncGuardrailBlock(chk.Category, "input")
-			return nil, newDomainErr(ErrInvalidArgument, "GUARDRAIL_BLOCKED", "Tên sản phẩm chứa nội dung không hợp lệ.", 0)
+			if s.quota != nil {
+				if strikeDec, strikeErr := s.quota.RecordAbuseStrike(ctx, subject); strikeErr == nil && strikeDec.Locked {
+					s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
+					return newDomainErr(
+						ErrAbuseLocked,
+						"ABUSE_LOCKED",
+						"Tài khoản tạm thời bị khóa tính năng Trợ lý AI do phát hiện yêu cầu vi phạm chính sách lặp lại. Vui lòng thử lại sau.",
+						strikeDec.RetryAfterSec,
+					)
+				}
+			}
+			return newDomainErr(ErrInvalidArgument, "GUARDRAIL_BLOCKED", errMsg, 0)
+		}
+		if err := checkInput(name, "Tên sản phẩm chứa nội dung không hợp lệ."); err != nil {
+			return nil, err
+		}
+		if err := checkInput(category, "Danh mục sản phẩm chứa nội dung không hợp lệ."); err != nil {
+			return nil, err
 		}
 		for k, v := range cleanAttrs {
 			san := s.guardrail.SanitizeUntrustedData("product_description", v)
@@ -218,7 +263,6 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		s.metrics.IncCache("describe_product", false)
 	}
 
-	subject := s.subjectKey(cc, "")
 	estimatedTokens := int64(350 + llm.EstimateTokens(name))
 	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
 		return nil, err

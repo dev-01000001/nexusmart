@@ -361,14 +361,18 @@ SELECT COUNT(*)::bigint FROM audit_logs
 WHERE ($1::text = '' OR actor_id = $1::text)
   AND ($2::text = '' OR target_type = $2::text)
   AND ($3::text = '' OR target_id = $3::text)
-  AND ($4::timestamptz IS NULL OR created_at >= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR created_at <= $5::timestamptz)
+  AND ($4::text = '' OR action ILIKE replace(replace(replace($4::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+  AND ($5::text = '' OR LOWER(actor_role) = LOWER($5::text))
+  AND ($6::timestamptz IS NULL OR created_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR created_at <= $7::timestamptz)
 `
 
 type CountAuditLogsParams struct {
 	ActorID    string     `json:"actor_id"`
 	TargetType string     `json:"target_type"`
 	TargetID   string     `json:"target_id"`
+	Action     string     `json:"action"`
+	ActorRole  string     `json:"actor_role"`
 	FromTime   *time.Time `json:"from_time"`
 	ToTime     *time.Time `json:"to_time"`
 }
@@ -378,6 +382,8 @@ func (q *Queries) CountAuditLogs(ctx context.Context, arg CountAuditLogsParams) 
 		arg.ActorID,
 		arg.TargetType,
 		arg.TargetID,
+		arg.Action,
+		arg.ActorRole,
 		arg.FromTime,
 		arg.ToTime,
 	)
@@ -1888,16 +1894,20 @@ SELECT id, actor_id, actor_role, action, target_type, target_id, before_json, af
 WHERE ($1::text = '' OR actor_id = $1::text)
   AND ($2::text = '' OR target_type = $2::text)
   AND ($3::text = '' OR target_id = $3::text)
-  AND ($4::timestamptz IS NULL OR created_at >= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR created_at <= $5::timestamptz)
-ORDER BY created_at DESC
-LIMIT $7 OFFSET $6
+  AND ($4::text = '' OR action ILIKE replace(replace(replace($4::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+  AND ($5::text = '' OR LOWER(actor_role) = LOWER($5::text))
+  AND ($6::timestamptz IS NULL OR created_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR created_at <= $7::timestamptz)
+ORDER BY created_at DESC, id DESC
+LIMIT $9 OFFSET $8
 `
 
 type ListAuditLogsParams struct {
 	ActorID    string     `json:"actor_id"`
 	TargetType string     `json:"target_type"`
 	TargetID   string     `json:"target_id"`
+	Action     string     `json:"action"`
+	ActorRole  string     `json:"actor_role"`
 	FromTime   *time.Time `json:"from_time"`
 	ToTime     *time.Time `json:"to_time"`
 	PageOffset int32      `json:"page_offset"`
@@ -1909,6 +1919,8 @@ func (q *Queries) ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([
 		arg.ActorID,
 		arg.TargetType,
 		arg.TargetID,
+		arg.Action,
+		arg.ActorRole,
 		arg.FromTime,
 		arg.ToTime,
 		arg.PageOffset,

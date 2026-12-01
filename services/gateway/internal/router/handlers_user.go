@@ -731,6 +731,41 @@ func (h *handler) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": mapUser(resp.GetUser())})
 }
 
+func (h *handler) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	if body.CurrentPassword == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "current_password is required")
+		return
+	}
+	if body.NewPassword == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "new_password is required")
+		return
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.ChangePassword(ctx, &userv1.ChangePasswordRequest{
+		CurrentPassword: body.CurrentPassword,
+		NewPassword:     body.NewPassword,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":              resp.GetOk(),
+		"reauth_required": resp.GetReauthRequired(),
+	})
+}
+
 func (h *handler) handleRequestPhoneOTP(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Phone string `json:"phone"`
@@ -1290,6 +1325,16 @@ func (h *handler) handleAdminListAuditLogs(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid to_time format")
 		return
 	}
+	action := strings.TrimSpace(q.Get("action"))
+	if utf8.RuneCountInString(action) > 100 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "action filter must not exceed 100 characters")
+		return
+	}
+	actorRole := strings.ToLower(strings.TrimSpace(q.Get("actor_role")))
+	if utf8.RuneCountInString(actorRole) > 32 || (actorRole != "" && !auth.IsStaffRole(actorRole) && actorRole != auth.RoleSeller && actorRole != auth.RoleBuyer) {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid actor_role")
+		return
+	}
 
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
@@ -1298,6 +1343,8 @@ func (h *handler) handleAdminListAuditLogs(w http.ResponseWriter, r *http.Reques
 		ActorId:    q.Get("actor_id"),
 		TargetType: q.Get("target_type"),
 		TargetId:   q.Get("target_id"),
+		Action:     action,
+		ActorRole:  actorRole,
 		FromTime:   fromTS,
 		ToTime:     toTS,
 		Page:       page,

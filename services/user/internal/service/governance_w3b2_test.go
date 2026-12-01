@@ -773,11 +773,11 @@ func TestW3B2_F13_ActivityLogsCoverageNoSecretsAndRetention(t *testing.T) {
 	}
 	oldTokCtx := ctxWithClientIP(ctxWithToken(t, authMgr, loginAfterReset.GetAccessToken()), rawClientIP)
 	const changedPass = "ChangedPass#2026!"
-	if err := srv.ChangePassword(oldTokCtx, ChangePasswordInput{
+	if resp, err := srv.ChangePassword(oldTokCtx, &userv1.ChangePasswordRequest{
 		CurrentPassword: resetNewPass,
 		NewPassword:     changedPass,
-	}); err != nil {
-		t.Fatalf("ChangePassword: %v", err)
+	}); err != nil || !resp.GetOk() || !resp.GetReauthRequired() {
+		t.Fatalf("ChangePassword: err=%v resp=%+v", err, resp)
 	}
 	// Old token must be immediately revoked by ChangePassword.
 	if _, err := srv.GetProfile(oldTokCtx, &userv1.GetProfileRequest{}); status.Code(err) != codes.Unauthenticated {

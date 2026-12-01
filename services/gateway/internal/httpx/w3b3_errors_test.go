@@ -27,6 +27,7 @@ func TestMapGRPCError_W3B3CanonicalDomainCodes(t *testing.T) {
 		{"ImportTooManyRows", status.Error(codes.InvalidArgument, "IMPORT_TOO_MANY_ROWS: max 1000 rows"), http.StatusBadRequest, "IMPORT_TOO_MANY_ROWS"},
 		{"ImportFileTooLarge", status.Error(codes.InvalidArgument, "IMPORT_FILE_TOO_LARGE: exceeds 1 MiB"), http.StatusBadRequest, "IMPORT_FILE_TOO_LARGE"},
 		{"ImportInvalidUTF8", status.Error(codes.InvalidArgument, "IMPORT_INVALID_UTF8: invalid utf-8 byte"), http.StatusBadRequest, "IMPORT_INVALID_UTF8"},
+		{"InvalidCurrentPassword", status.Error(codes.InvalidArgument, "INVALID_CURRENT_PASSWORD: current password is incorrect"), http.StatusBadRequest, "INVALID_CURRENT_PASSWORD"},
 
 		// 403 Forbidden (PermissionDenied) — 1 code
 		{"MakerCheckerConflict", status.Error(codes.PermissionDenied, "MAKER_CHECKER_CONFLICT: maker cannot approve own request"), http.StatusForbidden, "MAKER_CHECKER_CONFLICT"},

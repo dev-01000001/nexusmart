@@ -272,6 +272,10 @@ func New(deps Dependencies) http.Handler {
 				authed.Post("/auth/logout", h.handleLogout)
 				authed.Get("/users/me", h.handleGetMe)
 				authed.Patch("/users/me", h.handleUpdateMe)
+				authed.Group(func(pwChange chi.Router) {
+					pwChange.Use(middleware.RateLimitAuth(deps.RateLimiter, deps.RateLimitAuthPerMin, deps.Logger, deps.TrustedProxies))
+					pwChange.Post("/users/me/password", h.handleChangePassword)
+				})
 				authed.Group(func(phoneOTP chi.Router) {
 					phoneOTP.Use(middleware.RateLimitPhoneOTP(deps.RateLimiter, deps.RateLimitPhoneOTPPerMin, deps.Logger))
 					phoneOTP.Post("/users/me/phone/otp", h.handleRequestPhoneOTP)

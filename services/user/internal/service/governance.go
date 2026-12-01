@@ -649,9 +649,9 @@ func (s *Server) UpdateUserRole(ctx context.Context, input UpdateUserRoleInput) 
 	return updated, nil
 }
 
-// ChangePassword allows an authenticated user to change their own password, revoking active sessions
+// changePassword allows an authenticated user to change their own password, revoking active sessions
 // and recording a password_changed activity log without sensitive fields (F13).
-func (s *Server) ChangePassword(ctx context.Context, input ChangePasswordInput) error {
+func (s *Server) changePassword(ctx context.Context, input ChangePasswordInput) error {
 	claims, err := s.requireAuthClaims(ctx)
 	if err != nil {
 		return err
@@ -686,7 +686,7 @@ func (s *Server) ChangePassword(ctx context.Context, input ChangePasswordInput) 
 
 	ok, err := s.hasher.Verify(input.CurrentPassword, existing.PasswordHash)
 	if err != nil || !ok {
-		return status.Error(codes.Unauthenticated, "current password is incorrect")
+		return status.Error(codes.InvalidArgument, "INVALID_CURRENT_PASSWORD: current password is incorrect")
 	}
 
 	newHash, err := s.hasher.Hash(input.NewPassword)
@@ -710,7 +710,7 @@ func (s *Server) ChangePassword(ctx context.Context, input ChangePasswordInput) 
 			return status.Error(codes.FailedPrecondition, "account is not active")
 		}
 		if u.PasswordHash != existing.PasswordHash {
-			return status.Error(codes.Unauthenticated, "current password is incorrect")
+			return status.Error(codes.InvalidArgument, "INVALID_CURRENT_PASSWORD: current password is incorrect")
 		}
 
 		if _, txErr = q.UpdateUserPassword(ctx, db.UpdateUserPasswordParams{
@@ -755,6 +755,21 @@ func (s *Server) ChangePassword(ctx context.Context, input ChangePasswordInput) 
 
 	s.log.InfoContext(ctx, "user password changed", slog.String("user_id", userID))
 	return nil
+}
+
+// ChangePassword implements UserService.ChangePassword (UC-B19 / F13).
+// Revokes all active sessions (per-user revoked_before + all refresh tokens) and signals reauth_required=true.
+func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordRequest) (*userv1.ChangePasswordResponse, error) {
+	if err := s.changePassword(ctx, ChangePasswordInput{
+		CurrentPassword: req.GetCurrentPassword(),
+		NewPassword:     req.GetNewPassword(),
+	}); err != nil {
+		return nil, err
+	}
+	return &userv1.ChangePasswordResponse{
+		Ok:             true,
+		ReauthRequired: true,
+	}, nil
 }
 
 // RequestShopSuspension creates a PENDING two-person approval request to suspend an ACTIVE shop (F11).

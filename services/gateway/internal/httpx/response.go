@@ -117,6 +117,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"IMPORT_FILE_TOO_LARGE",
 			"IMPORT_INVALID_UTF8",
 			"SITE_PAGE_RESERVED_SLUG",
+			"INVALID_CURRENT_PASSWORD",
 		); code != "" {
 			return http.StatusBadRequest, code, msg
 		}
