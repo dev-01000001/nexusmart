@@ -4,7 +4,13 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { MessageCircle, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { OPEN_SITE_CHAT_EVENT, type OpenSiteChatDetail } from "@/features/chat/chatTypes";
+import {
+  OPEN_SITE_CHAT_EVENT,
+  applyOpenSiteChatContext,
+  pruneSiteChatContextForPath,
+  type ActiveSiteChatContext,
+  type OpenSiteChatDetail,
+} from "@/features/chat/chatTypes";
 import { cn } from "@/lib/utils";
 import { useSitePathname } from "./SiteChrome";
 
@@ -65,6 +71,9 @@ export function SiteSupportDock({
   const [assistantMounted, setAssistantMounted] = useState(false);
   const [chatMounted, setChatMounted] = useState(false);
   const [handoffConversationId, setHandoffConversationId] = useState<string | null>(null);
+  const [chatContext, setChatContext] = useState<ActiveSiteChatContext | null>(null);
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const launcherRef = useRef<HTMLButtonElement | null>(null);
   const chooserRef = useRef<HTMLElement | null>(null);
   const aboveStickyBar = pathname.startsWith("/cart") || pathname.startsWith("/checkout");
@@ -94,6 +103,7 @@ export function SiteSupportDock({
       if (convId) {
         setHandoffConversationId(convId);
       }
+      setChatContext((prev) => applyOpenSiteChatContext(prev, custom.detail, pathnameRef.current));
       if (showChat) {
         openMode("chat");
       } else {
@@ -103,6 +113,10 @@ export function SiteSupportDock({
     window.addEventListener(OPEN_SITE_CHAT_EVENT, onOpenChat);
     return () => window.removeEventListener(OPEN_SITE_CHAT_EVENT, onOpenChat);
   }, [closeDock, openMode, showChat]);
+
+  useEffect(() => {
+    setChatContext((prev) => pruneSiteChatContextForPath(prev, pathname));
+  }, [pathname]);
 
   useEffect(() => {
     if (mode !== "chooser") return;
@@ -257,6 +271,8 @@ export function SiteSupportDock({
           <SiteChatWidget
             shopId={shopId}
             brandName={brandName}
+            productContext={chatContext?.productContext}
+            orderContext={chatContext?.orderContext}
             externalConversationId={handoffConversationId}
             defaultOpen
             embedded

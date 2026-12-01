@@ -1,6 +1,7 @@
 "use client";
 
-import React, { Suspense, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,7 +10,9 @@ import {
   ChevronDown,
   Copy,
   ExternalLink,
+  MessageCircle,
   PackageSearch,
+  Plus,
   Star,
   Trash2,
 } from "lucide-react";
@@ -39,6 +42,7 @@ import {
   isAddressUpdateInProgressError,
   translateAddressUpdateError,
 } from "@/lib/a8-types";
+import { dispatchOpenSiteChat } from "@/features/chat/chatTypes";
 import { readCheckoutWarnings } from "@/features/checkout/helpers";
 import { useStore } from "@/context/StoreContext";
 import { DetailLayout } from "@/components/app/DetailLayout";
@@ -99,6 +103,12 @@ import {
 } from "@/features/product/reviewHelpers";
 import { cn } from "@/lib/utils";
 import {
+  shouldAutoOpenNewAddressForm,
+  upsertOrderAddressOption,
+  type AddressView,
+  type GwProvince,
+} from "./accountTypes";
+import {
   resolveListMutation,
   resolveReturnRequest,
   resolveReturnWizardSubmitAction,
@@ -135,6 +145,19 @@ import {
   returnStatusTone,
   shipmentStatusTone,
 } from "./ui/siteStatus";
+
+const AccountAddressForm = dynamic(
+  () => import("./AccountAddressForm").then((mod) => mod.AccountAddressForm),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="space-y-3 py-2" aria-busy="true" aria-label="Đang tải biểu mẫu địa chỉ">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    ),
+  }
+);
 
 function buildOrderSteps(backendStatus: string): Array<{ key: string; label: string }> {
   const norm = backendStatus.toUpperCase();
@@ -236,6 +259,7 @@ export interface OrderDetailClientViewProps {
   initialReviews?: GatewayProductReview[];
   initialAddresses?: GatewayAddress[];
   initialError?: string | null;
+  chatEnabled?: boolean;
 }
 
 function OrderDetailInner({
@@ -251,6 +275,7 @@ function OrderDetailInner({
   initialReviews = [],
   initialAddresses = [],
   initialError = null,
+  chatEnabled = true,
 }: OrderDetailClientViewProps) {
   const router = useRouter();
   const viewState = usePageStateParam();
@@ -268,6 +293,7 @@ function OrderDetailInner({
   );
   const [refunds, setRefunds] = useState<GatewayRefund[]>(initialRefunds);
   const [reviews, setReviews] = useState<GatewayProductReview[]>(initialReviews);
+  const [addresses, setAddresses] = useState<GatewayAddress[]>(initialAddresses);
 
   const prevOrderIdRef = useRef(orderId);
   const prevInitialOrderRef = useRef(initialOrder);
@@ -277,6 +303,7 @@ function OrderDetailInner({
   const prevInitialReturnRequestRef = useRef(initialReturnRequest);
   const prevInitialRefundsRef = useRef(initialRefunds);
   const prevInitialReviewsRef = useRef(initialReviews);
+  const prevInitialAddressesRef = useRef(initialAddresses);
 
   useEffect(() => {
     const orderChanged = prevOrderIdRef.current !== orderId;
@@ -316,6 +343,17 @@ function OrderDetailInner({
       prevInitialReviewsRef.current = initialReviews;
       setReviews((prev) => (orderChanged || initialReviews.length > 0 ? initialReviews : prev));
     }
+    if (orderChanged || prevInitialAddressesRef.current !== initialAddresses) {
+      prevInitialAddressesRef.current = initialAddresses;
+      setAddresses((prev) =>
+        orderChanged || initialAddresses.length > 0 ? initialAddresses : prev
+      );
+      if (orderChanged) {
+        setSelectedNewAddrId(initialAddresses[0]?.id ?? "");
+      } else {
+        setSelectedNewAddrId((prev) => prev || initialAddresses[0]?.id || "");
+      }
+    }
   }, [
     orderId,
     initialOrder,
@@ -325,6 +363,7 @@ function OrderDetailInner({
     initialReturnRequest,
     initialRefunds,
     initialReviews,
+    initialAddresses,
   ]);
 
   // Cancel & confirm
@@ -387,6 +426,10 @@ function OrderDetailInner({
 
   // Pre-pickup shipping address update
   const [addressEditOpen, setAddressEditOpen] = useState(false);
+  const [addAddressOpen, setAddAddressOpen] = useState(false);
+  const [provinces, setProvinces] = useState<GwProvince[]>([]);
+  const [loadingProvinces, setLoadingProvinces] = useState(false);
+  const [provincesError, setProvincesError] = useState<string | null>(null);
   const [selectedNewAddrId, setSelectedNewAddrId] = useState<string>(initialAddresses[0]?.id ?? "");
   const [addrPreview, setAddrPreview] = useState<UpdateOrderAddressResponse | null>(null);
   const [addrPreviewForId, setAddrPreviewForId] = useState<string>("");
@@ -399,6 +442,50 @@ function OrderDetailInner({
     ok: boolean;
     message: string;
   } | null>(null);
+
+  const loadProvincesForAddressForm = useCallback(async () => {
+    setLoadingProvinces(true);
+    setProvincesError(null);
+    try {
+      const res = await api<{ provinces?: GwProvince[] }>("/api/checkout/locations", {
+        retryOn401: false,
+      });
+      setProvinces(res.provinces ?? []);
+    } catch (err) {
+      setProvincesError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể tải danh sách tỉnh/thành phố lúc này. Vui lòng thử lại."
+      );
+    } finally {
+      setLoadingProvinces(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!addressEditOpen || !addAddressOpen) return;
+    if (provinces.length > 0 || loadingProvinces || provincesError) return;
+    void loadProvincesForAddressForm();
+  }, [
+    addressEditOpen,
+    addAddressOpen,
+    provinces.length,
+    loadingProvinces,
+    provincesError,
+    loadProvincesForAddressForm,
+  ]);
+
+  const handleOrderAddressAdded = (saved: AddressView) => {
+    const merged = upsertOrderAddressOption(addresses, saved);
+    setAddresses(merged.addresses);
+    setSelectedNewAddrId(merged.selectedAddressId);
+    setAddrPreview(null);
+    setAddrPreviewForId("");
+    setAcceptFeeIncrease(false);
+    setAddrUpdateFeedback(null);
+    setAddAddressOpen(false);
+    showToast("Đã lưu địa chỉ mới. Bấm Xem trước phí vận chuyển mới để cập nhật đơn hàng.");
+  };
 
   useEffect(() => {
     if (order?.id) {
@@ -1106,11 +1193,10 @@ function OrderDetailInner({
   const returnProgress = returnRequest ? getReturnLifecycleProgress(returnRequest.status) : null;
   const canRedeliver = canRequestRedelivery(shipment);
   const canReview = canReviewOrderStatus(order.backendStatus);
-  const canUpdateAddress =
-    canBuyerUpdateOrderAddress({
-      status: order.backendStatus,
-      shipment_job_status: order.shipmentJobStatus,
-    }) && initialAddresses.length > 0;
+  const canUpdateAddress = canBuyerUpdateOrderAddress({
+    status: order.backendStatus,
+    shipment_job_status: order.shipmentJobStatus,
+  });
   const addrPreviewCls = addrPreview
     ? classifyAddressUpdatePreview(order.paymentMethodRaw, addrPreview)
     : null;
@@ -2083,7 +2169,13 @@ function OrderDetailInner({
             open={addressEditOpen}
             onOpenChange={(open) => {
               setAddressEditOpen(open);
-              if (!open) setAddressInProgressLock(false);
+              if (open && shouldAutoOpenNewAddressForm(addresses)) {
+                setAddAddressOpen(true);
+              }
+              if (!open) {
+                setAddressInProgressLock(false);
+                setAddAddressOpen(false);
+              }
             }}
           >
             <CollapsibleTrigger asChild>
@@ -2102,54 +2194,124 @@ function OrderDetailInner({
               </button>
             </CollapsibleTrigger>
             <CollapsibleContent className="space-y-4 border-t border-border px-4 py-4 md:px-5">
-              <p className="text-xs text-muted-foreground">
-                Chọn từ sổ địa chỉ đã lưu. Cần thêm địa chỉ mới?{" "}
-                <Link
-                  href="/account?tab=addresses"
-                  className="font-medium text-brand hover:underline"
-                >
-                  Quản lý sổ địa chỉ
-                </Link>
-                .
-              </p>
-              <Field>
-                <FieldLabel htmlFor="order-new-address">Chọn địa chỉ từ sổ địa chỉ</FieldLabel>
-                <Select
-                  value={selectedNewAddrId}
-                  onValueChange={(value) => {
-                    setSelectedNewAddrId(value);
-                    setAddrPreview(null);
-                    setAddrPreviewForId("");
-                    setAcceptFeeIncrease(false);
-                    setAddrUpdateFeedback(null);
-                  }}
-                >
-                  <SelectTrigger id="order-new-address" className="h-10 w-full bg-background">
-                    <SelectValue placeholder="Chọn địa chỉ" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {initialAddresses.map((addr) => (
-                      <SelectItem key={addr.id} value={addr.id}>
-                        {addr.recipient_name} · {addr.recipient_phone} —{" "}
-                        {formatAddressLine(addr.street_address, addr.ward_name, addr.province_name)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-
-              <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  {addresses.length > 0
+                    ? "Chọn từ sổ địa chỉ đã lưu hoặc thêm địa chỉ mới ngay tại đây. "
+                    : "Sổ địa chỉ hiện đang trống. Thêm địa chỉ mới bên dưới để cập nhật cho đơn hàng. "}
+                  <Link
+                    href="/account?tab=addresses"
+                    className="font-medium text-brand hover:underline"
+                  >
+                    Quản lý sổ địa chỉ
+                  </Link>
+                  .
+                </p>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
-                  disabled={loadingAddrPreview}
-                  onClick={() => void handlePreviewAddressUpdate()}
-                  className="min-h-10 sm:min-h-8"
+                  className="min-h-10 shadow-none sm:min-h-8"
+                  onClick={() => {
+                    setProvincesError(null);
+                    setAddAddressOpen((v) => !v);
+                  }}
                 >
-                  {loadingAddrPreview ? "Đang kiểm tra phí..." : "Xem trước phí vận chuyển mới"}
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  <span>{addAddressOpen ? "Đóng biểu mẫu thêm địa chỉ" : "Thêm địa chỉ mới"}</span>
                 </Button>
               </div>
+
+              {addAddressOpen && (
+                <div className="space-y-3 rounded-lg border border-border bg-background p-4">
+                  <p className="text-sm font-semibold text-foreground">
+                    Thêm địa chỉ nhận hàng mới
+                  </p>
+                  {loadingProvinces ? (
+                    <div
+                      className="space-y-3 py-1"
+                      aria-busy="true"
+                      aria-label="Đang tải danh sách tỉnh/thành phố"
+                    >
+                      <Skeleton className="h-10 w-full" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                  ) : provincesError ? (
+                    <Alert variant="destructive" className="shadow-none">
+                      <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                        <span>{provincesError}</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="min-h-9 shadow-none"
+                          onClick={() => void loadProvincesForAddressForm()}
+                        >
+                          Thử lại
+                        </Button>
+                      </AlertDescription>
+                    </Alert>
+                  ) : (
+                    <AccountAddressForm
+                      defaultRecipientName={order.buyerName || ""}
+                      defaultPhone={order.buyerPhone || ""}
+                      provinces={provinces}
+                      initialProvinceCode={provinces[0]?.code || "79"}
+                      initialWards={[]}
+                      submitLabel="Lưu và chọn địa chỉ này"
+                      onSaved={handleOrderAddressAdded}
+                      onCancel={addresses.length > 0 ? () => setAddAddressOpen(false) : undefined}
+                    />
+                  )}
+                </div>
+              )}
+
+              {addresses.length > 0 && (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor="order-new-address">Chọn địa chỉ từ sổ địa chỉ</FieldLabel>
+                    <Select
+                      value={selectedNewAddrId}
+                      onValueChange={(value) => {
+                        setSelectedNewAddrId(value);
+                        setAddrPreview(null);
+                        setAddrPreviewForId("");
+                        setAcceptFeeIncrease(false);
+                        setAddrUpdateFeedback(null);
+                      }}
+                    >
+                      <SelectTrigger id="order-new-address" className="h-10 w-full bg-background">
+                        <SelectValue placeholder="Chọn địa chỉ" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {addresses.map((addr) => (
+                          <SelectItem key={addr.id} value={addr.id}>
+                            {addr.recipient_name} · {addr.recipient_phone} —{" "}
+                            {formatAddressLine(
+                              addr.street_address,
+                              addr.ward_name,
+                              addr.province_name
+                            )}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+
+                  <div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={!selectedNewAddrId || loadingAddrPreview}
+                      onClick={() => void handlePreviewAddressUpdate()}
+                      className="min-h-10 sm:min-h-8"
+                    >
+                      {loadingAddrPreview ? "Đang kiểm tra phí..." : "Xem trước phí vận chuyển mới"}
+                    </Button>
+                  </div>
+                </>
+              )}
 
               {addrPreview && (
                 <div className="space-y-3 rounded-lg border border-border bg-background p-4">
@@ -2510,6 +2672,25 @@ function OrderDetailInner({
               }}
             >
               Yêu cầu trả hàng/hoàn tiền
+            </Button>
+          )}
+          {chatEnabled && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                dispatchOpenSiteChat({
+                  orderContext: {
+                    id: order.id,
+                    orderCode: order.orderCode,
+                  },
+                })
+              }
+              className="min-h-10 shadow-none sm:min-h-9"
+            >
+              <MessageCircle className="size-4" aria-hidden="true" />
+              <span>Chat với cửa hàng</span>
             </Button>
           )}
           <Button

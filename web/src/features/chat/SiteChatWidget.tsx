@@ -7,6 +7,7 @@ import { AlertTriangle, ImagePlus, MessageCircle, Package, RefreshCw, Send, X } 
 import { useSession } from "@/components/SessionProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { stripInternalSitePrefix } from "@/features/site/siteNav";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi, formatVnd } from "@/lib/format";
 import { sanitizeSafeUrl } from "@/lib/site/theme";
@@ -99,7 +100,7 @@ export function SiteChatWidget({
   onClose,
 }: SiteChatWidgetComponentProps) {
   const { user, isAuthenticated } = useSession();
-  const pathname = usePathname();
+  const pathname = stripInternalSitePrefix(usePathname());
 
   const [isOpen, setIsOpen] = useState(embedded ? true : defaultOpen);
   const [conversationId, setConversationId] = useState<string>(externalConversationId ?? "");

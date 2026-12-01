@@ -241,33 +241,258 @@ export interface CategoryIndex {
   slugById: Map<string, CategorySlug>;
 }
 
-/** Keeps only backend categories that the storefront knows how to present (and their child subcategories). */
+/**
+ * Keeps backend categories matching storefront `content` slugs plus their real descendant
+ * subcategories (preserving `parentSlug` instead of flattening children into parents).
+ */
 export function mergeCategories(gw: GwCategory[], content: CategoryInfo[]): CategoryIndex {
   const slugById = new Map<string, CategorySlug>();
-  const byslug = new Map(gw.map((c) => [c.slug, c]));
-  const categories: CategoryInfo[] = [];
-  for (const info of content) {
-    const real = byslug.get(info.slug);
-    if (!real) continue;
-    slugById.set(real.id, info.slug);
-    categories.push({ ...info, name: real.name || info.name });
-  }
+  const bySlug = new Map(gw.map((c) => [c.slug, c]));
   const byId = new Map(gw.map((c) => [c.id, c]));
-  for (const c of gw) {
-    if (slugById.has(c.id)) continue;
-    let cur: GwCategory | undefined = c;
-    const visited = new Set<string>();
-    while (cur?.parent_id && !visited.has(cur.id)) {
-      visited.add(cur.id);
-      const parentSlug = slugById.get(cur.parent_id);
-      if (parentSlug) {
-        slugById.set(c.id, parentSlug);
-        break;
-      }
-      cur = byId.get(cur.parent_id);
+  const contentBySlug = new Map(content.map((info) => [info.slug, info]));
+  const subMetaBySlug = new Map<string, string>();
+  for (const info of content) {
+    for (const sub of info.subCategories ?? []) {
+      if (sub.slug && sub.benefit) subMetaBySlug.set(sub.slug, sub.benefit);
     }
   }
-  return { categories, slugById };
+
+  const keptIds = new Set<string>();
+  const categoriesBySlug = new Map<string, CategoryInfo>();
+
+  for (const info of content) {
+    const real = bySlug.get(info.slug);
+    if (!real) continue;
+    keptIds.add(real.id);
+    slugById.set(real.id, info.slug);
+    categoriesBySlug.set(info.slug, { ...info, name: real.name || info.name });
+  }
+
+  // Keep descendants of matched content categories as distinct subcategories (preserving tree).
+  for (const c of gw) {
+    if (keptIds.has(c.id)) continue;
+    const chain: GwCategory[] = [c];
+    let cur: GwCategory | undefined = c;
+    const visited = new Set<string>();
+    let matchedContentAncestor = false;
+    while (cur?.parent_id && !visited.has(cur.id)) {
+      visited.add(cur.id);
+      if (keptIds.has(cur.parent_id)) {
+        matchedContentAncestor = true;
+        break;
+      }
+      const parent = byId.get(cur.parent_id);
+      if (!parent) break;
+      chain.push(parent);
+      cur = parent;
+    }
+    if (!matchedContentAncestor) continue;
+    for (let i = chain.length - 1; i >= 0; i -= 1) {
+      const node = chain[i];
+      if (keptIds.has(node.id)) continue;
+      keptIds.add(node.id);
+      const catSlug = (node.slug?.trim() || node.id) as CategorySlug;
+      slugById.set(node.id, catSlug);
+      if (!categoriesBySlug.has(catSlug)) {
+        const matchedContent = contentBySlug.get(catSlug);
+        categoriesBySlug.set(catSlug, {
+          slug: catSlug,
+          name: node.name?.trim() || matchedContent?.name || catSlug,
+          description: matchedContent?.description || subMetaBySlug.get(catSlug) || "",
+          featuredImage: matchedContent?.featuredImage || "",
+          ...(matchedContent?.benefitSummary
+            ? { benefitSummary: matchedContent.benefitSummary }
+            : {}),
+          ...(matchedContent?.subCategories ? { subCategories: matchedContent.subCategories } : {}),
+        });
+      }
+    }
+  }
+
+  // Wire parentSlug for every kept category whose backend parent is also kept.
+  for (const id of keptIds) {
+    const gwCat = byId.get(id);
+    const slug = slugById.get(id);
+    if (!gwCat?.parent_id || !slug) continue;
+    const parentSlug = slugById.get(gwCat.parent_id);
+    if (!parentSlug || parentSlug === slug) continue;
+    const existing = categoriesBySlug.get(slug);
+    if (existing) {
+      categoriesBySlug.set(slug, { ...existing, parentSlug });
+    }
+  }
+
+  return { categories: [...categoriesBySlug.values()], slugById };
+}
+
+/**
+ * Filters a shop's category index to categories that have direct products OR at least one
+ * descendant category with products, preserving parent->child links.
+ */
+export function pruneCategoryTreeForProducts(
+  categories: ReadonlyArray<CategoryInfo>,
+  products: ReadonlyArray<{ categorySlug: string }>
+): CategoryInfo[] {
+  if (categories.length === 0 || products.length === 0) return [];
+  const bySlug = new Map<string, CategoryInfo>(categories.map((c) => [c.slug, c]));
+  const keptSlugs = new Set<string>();
+
+  for (const p of products) {
+    let curSlug: string | undefined = p.categorySlug;
+    const visited = new Set<string>();
+    while (curSlug && !visited.has(curSlug)) {
+      visited.add(curSlug);
+      const node = bySlug.get(curSlug);
+      if (!node) break;
+      keptSlugs.add(node.slug);
+      curSlug = node.parentSlug;
+    }
+  }
+
+  return categories
+    .filter((c) => keptSlugs.has(c.slug))
+    .map((c) => {
+      if (c.parentSlug && keptSlugs.has(c.parentSlug) && c.parentSlug !== c.slug) {
+        return c;
+      }
+      if (!c.parentSlug) return c;
+      const copy: CategoryInfo = { ...c };
+      delete copy.parentSlug;
+      return copy;
+    });
+}
+
+/**
+ * Returns the set containing `rootSlug` and all descendant category slugs (mirrors backend
+ * PostgreSQL `WITH RECURSIVE` category branch filtering).
+ */
+export function collectCategoryBranchSlugs(
+  categories: ReadonlyArray<CategoryInfo>,
+  rootSlug: string
+): Set<string> {
+  const clean = rootSlug.trim();
+  const branch = new Set<string>();
+  if (!clean) return branch;
+
+  const childrenByParent = new Map<string, string[]>();
+  for (const cat of categories) {
+    if (!cat.parentSlug || cat.parentSlug === cat.slug) continue;
+    const list = childrenByParent.get(cat.parentSlug) ?? [];
+    list.push(cat.slug);
+    childrenByParent.set(cat.parentSlug, list);
+  }
+
+  const stack = [clean];
+  while (stack.length > 0) {
+    const slug = stack.pop()!;
+    if (branch.has(slug)) continue;
+    branch.add(slug);
+    const children = childrenByParent.get(slug);
+    if (children) {
+      for (const childSlug of children) {
+        if (!branch.has(childSlug)) stack.push(childSlug);
+      }
+    }
+  }
+  return branch;
+}
+
+/**
+ * Returns the breadcrumb path from the top ancestor down to `slug` (inclusive).
+ */
+export function getCategoryAncestors(
+  categories: ReadonlyArray<CategoryInfo>,
+  slug: string
+): CategoryInfo[] {
+  const clean = slug.trim();
+  if (!clean) return [];
+  const bySlug = new Map<string, CategoryInfo>(categories.map((c) => [c.slug, c]));
+  const trail: CategoryInfo[] = [];
+  const visited = new Set<string>();
+  let cur = bySlug.get(clean);
+  while (cur && !visited.has(cur.slug)) {
+    visited.add(cur.slug);
+    trail.push(cur);
+    cur = cur.parentSlug ? bySlug.get(cur.parentSlug) : undefined;
+  }
+  trail.reverse();
+  return trail;
+}
+
+/**
+ * Returns direct child categories of `parentSlug`, or root categories when `parentSlug` is empty.
+ */
+export function getCategoryChildren(
+  categories: ReadonlyArray<CategoryInfo>,
+  parentSlug?: string | null
+): CategoryInfo[] {
+  const cleanParent = (parentSlug ?? "").trim();
+  const slugSet = new Set<string>(categories.map((c) => c.slug));
+  if (!cleanParent) {
+    return categories.filter((c) => !c.parentSlug || !slugSet.has(c.parentSlug));
+  }
+  return categories.filter((c) => c.parentSlug === cleanParent);
+}
+
+/**
+ * Counts products matching each category's entire branch (direct + all descendants).
+ */
+export function buildCategoryProductCounts(
+  categories: ReadonlyArray<CategoryInfo>,
+  products: ReadonlyArray<{ categorySlug: string }>
+): Map<string, number> {
+  const direct = new Map<string, number>();
+  for (const p of products) {
+    direct.set(p.categorySlug, (direct.get(p.categorySlug) ?? 0) + 1);
+  }
+  const counts = new Map<string, number>();
+  for (const cat of categories) {
+    const branch = collectCategoryBranchSlugs(categories, cat.slug);
+    let total = 0;
+    for (const slug of branch) {
+      total += direct.get(slug) ?? 0;
+    }
+    counts.set(cat.slug, total);
+  }
+  return counts;
+}
+
+export interface CategoryTreeNode {
+  category: CategoryInfo;
+  depth: number;
+}
+
+/**
+ * Produces a depth-first ordered list of categories with depth levels (0 = root, 1 = child, ...)
+ * for sidebar and filter sheet trees.
+ */
+export function flattenCategoryTree(categories: ReadonlyArray<CategoryInfo>): CategoryTreeNode[] {
+  const roots = getCategoryChildren(categories, null);
+  const childrenByParent = new Map<string, CategoryInfo[]>();
+  for (const cat of categories) {
+    if (!cat.parentSlug || cat.parentSlug === cat.slug) continue;
+    const list = childrenByParent.get(cat.parentSlug) ?? [];
+    list.push(cat);
+    childrenByParent.set(cat.parentSlug, list);
+  }
+  const result: CategoryTreeNode[] = [];
+  const visited = new Set<string>();
+  const walk = (node: CategoryInfo, depth: number) => {
+    if (visited.has(node.slug)) return;
+    visited.add(node.slug);
+    result.push({ category: node, depth });
+    const children = childrenByParent.get(node.slug) ?? [];
+    for (const child of children) {
+      walk(child, depth + 1);
+    }
+  };
+  for (const root of roots) {
+    walk(root, 0);
+  }
+  for (const cat of categories) {
+    if (!visited.has(cat.slug)) walk(cat, 0);
+  }
+  return result;
 }
 
 /** Shops are matched to their presentation profile by display name. */
@@ -930,41 +1155,66 @@ export function isPublicSellableShopProduct(
 
 /**
  * Ensures already shop-verified products in custom/non-seeded categories preserve their real
- * backend category slug & name instead of being dropped on single-shop views (home, catalog, PDP, flash sale).
+ * backend category slug, name, and ancestor chain (`parent_id` -> `parentSlug`) instead of
+ * flattening or dropping categories on single-shop views (home, catalog, PDP, flash sale).
  */
 export function extendCategoryIndexForShopProducts(
   base: CategoryIndex,
   gwCats: GwCategory[],
   products: GwProduct[]
 ): CategoryIndex {
-  const missing = products.filter((p) => p.category_id && !base.slugById.has(p.category_id));
-  if (missing.length === 0) return base;
   const fallbackSlug: CategorySlug = base.categories[0]?.slug ?? "ao-thun";
   const slugById = new Map(base.slugById);
-  const categories = [...base.categories];
-  const seenSlugs = new Set<string>(categories.map((c) => c.slug));
+  const categoriesBySlug = new Map<string, CategoryInfo>(
+    base.categories.map((c) => [c.slug, { ...c }])
+  );
   const gwById = new Map(gwCats.map((c) => [c.id, c]));
-  for (const p of missing) {
-    if (slugById.has(p.category_id)) continue;
-    const real = gwById.get(p.category_id);
-    if (real) {
-      const catSlug = (real.slug?.trim() || real.id) as CategorySlug;
-      slugById.set(p.category_id, catSlug);
-      if (!seenSlugs.has(catSlug)) {
-        seenSlugs.add(catSlug);
-        categories.push({
+
+  const ensureNodeWithAncestors = (leafId: string) => {
+    const leaf = gwById.get(leafId);
+    if (!leaf) return false;
+    const chain: GwCategory[] = [];
+    let cur: GwCategory | undefined = leaf;
+    const visited = new Set<string>();
+    while (cur && !visited.has(cur.id)) {
+      visited.add(cur.id);
+      chain.push(cur);
+      cur = cur.parent_id ? gwById.get(cur.parent_id) : undefined;
+    }
+    // Insert top-down (root -> ... -> leaf) so parent order stays natural.
+    for (let i = chain.length - 1; i >= 0; i -= 1) {
+      const node = chain[i];
+      const catSlug = (slugById.get(node.id) ?? (node.slug?.trim() || node.id)) as CategorySlug;
+      slugById.set(node.id, catSlug);
+      const parentNode = node.parent_id ? gwById.get(node.parent_id) : undefined;
+      const parentSlug = parentNode
+        ? (slugById.get(parentNode.id) ?? (parentNode.slug?.trim() || parentNode.id))
+        : undefined;
+      const existing = categoriesBySlug.get(catSlug);
+      if (existing) {
+        if (parentSlug && parentSlug !== catSlug && !existing.parentSlug) {
+          categoriesBySlug.set(catSlug, { ...existing, parentSlug });
+        }
+      } else {
+        categoriesBySlug.set(catSlug, {
           slug: catSlug,
-          name: real.name?.trim() || catSlug,
+          name: node.name?.trim() || catSlug,
           description: "",
           featuredImage: "",
+          ...(parentSlug && parentSlug !== catSlug ? { parentSlug } : {}),
         });
       }
-      continue;
     }
+    return true;
+  };
+
+  for (const p of products) {
+    if (!p.category_id) continue;
+    if (ensureNodeWithAncestors(p.category_id)) continue;
+    if (slugById.has(p.category_id)) continue;
     slugById.set(p.category_id, fallbackSlug);
-    if (!seenSlugs.has(fallbackSlug)) {
-      seenSlugs.add(fallbackSlug);
-      categories.push({
+    if (!categoriesBySlug.has(fallbackSlug)) {
+      categoriesBySlug.set(fallbackSlug, {
         slug: fallbackSlug,
         name: "Sản phẩm",
         description: "",
@@ -972,7 +1222,7 @@ export function extendCategoryIndexForShopProducts(
       });
     }
   }
-  return { categories, slugById };
+  return { categories: [...categoriesBySlug.values()], slugById };
 }
 
 export interface SiteSlugLookupResult {

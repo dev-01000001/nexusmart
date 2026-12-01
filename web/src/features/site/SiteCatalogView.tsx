@@ -3,7 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { LayoutGrid, PackageOpen, SlidersHorizontal, TableProperties, X } from "lucide-react";
+import {
+  ChevronRight,
+  LayoutGrid,
+  PackageOpen,
+  SlidersHorizontal,
+  TableProperties,
+  X,
+} from "lucide-react";
 import type { CategoryInfo, Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -36,6 +43,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  buildCategoryProductCounts,
+  collectCategoryBranchSlugs,
+  getCategoryAncestors,
+  getCategoryChildren,
+} from "@/lib/catalog-map";
 import { formatInt } from "@/lib/format";
 import { formatVariantLabel } from "@/lib/formatVariant";
 import type { SitePublicShopDTO } from "@/lib/site/types";
@@ -205,10 +218,46 @@ export function SiteCatalogView({
     [categories]
   );
 
+  const categoryCounts = useMemo(
+    () => buildCategoryProductCounts(categories, products),
+    [categories, products]
+  );
+
+  const rootCategories = useMemo(() => getCategoryChildren(categories, null), [categories]);
+
+  const categoryTrail = useMemo(
+    () => (selectedCategory ? getCategoryAncestors(categories, selectedCategory) : []),
+    [categories, selectedCategory]
+  );
+
+  const activeCategoryNode = categoryTrail[categoryTrail.length - 1] ?? null;
+  const activeRootSlug = categoryTrail[0]?.slug ?? selectedCategory;
+
+  const directChildCategories = useMemo(
+    () => (activeCategoryNode ? getCategoryChildren(categories, activeCategoryNode.slug) : []),
+    [categories, activeCategoryNode]
+  );
+
+  const subChipParent = useMemo(() => {
+    if (!activeCategoryNode) return null;
+    if (directChildCategories.length > 0) return activeCategoryNode;
+    return categoryTrail.length >= 2 ? (categoryTrail[categoryTrail.length - 2] ?? null) : null;
+  }, [activeCategoryNode, directChildCategories.length, categoryTrail]);
+
+  const subCategoryChips = useMemo(
+    () => (subChipParent ? getCategoryChildren(categories, subChipParent.slug) : []),
+    [categories, subChipParent]
+  );
+
+  const activeBranchSlugs = useMemo(
+    () => (selectedCategory ? collectCategoryBranchSlugs(categories, selectedCategory) : null),
+    [categories, selectedCategory]
+  );
+
   const filteredProducts = useMemo(() => {
     const foldedQuery = foldVietnamese(query);
     const list = products.filter((product) => {
-      if (selectedCategory && product.categorySlug !== selectedCategory) {
+      if (activeBranchSlugs && !activeBranchSlugs.has(product.categorySlug)) {
         return false;
       }
       if (!foldedQuery) return true;
@@ -225,7 +274,7 @@ export function SiteCatalogView({
       sorted.sort((a, b) => b.price - a.price);
     }
     return sorted;
-  }, [products, selectedCategory, query, sort]);
+  }, [products, activeBranchSlugs, query, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -322,6 +371,7 @@ export function SiteCatalogView({
     showFilters,
     showSearch,
     categories,
+    categoryCounts,
     totalProductCount: products.length,
     selectedCategory,
     onSelectCategory: (slug: string) => {
@@ -613,10 +663,61 @@ export function SiteCatalogView({
       >
         <div
           className={cn(
-            "mx-auto flex w-full max-w-[var(--site-max-w,1260px)] flex-col gap-2 px-[clamp(1rem,2.2vw,2rem)]",
+            "mx-auto flex w-full max-w-[var(--site-max-w,1260px)] flex-col gap-2.5 px-[clamp(1rem,2.2vw,2rem)]",
             isCenteredHead && "items-center text-center"
           )}
         >
+          {categoryTrail.length > 0 && (
+            <nav aria-label="Đường dẫn danh mục">
+              <ol
+                className={cn(
+                  "flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground",
+                  isCenteredHead && "justify-center"
+                )}
+              >
+                <li>
+                  <button
+                    type="button"
+                    className="inline-flex min-h-8 items-center rounded px-1 text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                    onClick={() => {
+                      setSelectedCategory("");
+                      setPage(1);
+                    }}
+                  >
+                    Tất cả sản phẩm
+                  </button>
+                </li>
+                {categoryTrail.map((crumb, idx) => {
+                  const isCurrent = idx === categoryTrail.length - 1;
+                  return (
+                    <li key={crumb.slug} className="inline-flex items-center gap-1.5">
+                      <ChevronRight
+                        className="size-3.5 shrink-0 text-muted-foreground/70"
+                        aria-hidden="true"
+                      />
+                      {isCurrent ? (
+                        <span aria-current="page" className="font-medium text-foreground">
+                          {crumb.name}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="inline-flex min-h-8 items-center rounded px-1 text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                          onClick={() => {
+                            setSelectedCategory(crumb.slug);
+                            setPage(1);
+                          }}
+                        >
+                          {crumb.name}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          )}
+
           <h1
             id="site-catalog-heading"
             className={cn(
@@ -624,12 +725,67 @@ export function SiteCatalogView({
               layout === "luxury-curated" ? "font-normal tracking-[0.02em]" : "font-semibold"
             )}
           >
-            {introTitle}
+            {activeCategoryNode ? activeCategoryNode.name : introTitle}
           </h1>
-          {introSubtitle && (
+          {(activeCategoryNode?.description || introSubtitle) && (
             <p className="max-w-[62ch] text-[15px] leading-6 text-muted-foreground">
-              {introSubtitle}
+              {activeCategoryNode?.description || introSubtitle}
             </p>
+          )}
+
+          {subChipParent && subCategoryChips.length > 0 && (
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-2 pt-1.5",
+                isCenteredHead && "justify-center"
+              )}
+              role="group"
+              aria-label={`Danh mục con của ${subChipParent.name}`}
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant={selectedCategory === subChipParent.slug ? "default" : "outline"}
+                aria-pressed={selectedCategory === subChipParent.slug}
+                className="min-h-9 rounded-full px-3.5 text-[13px] shadow-none"
+                onClick={() => {
+                  setSelectedCategory(subChipParent.slug);
+                  setPage(1);
+                }}
+              >
+                <span>Tất cả {subChipParent.name}</span>
+                {typeof categoryCounts.get(subChipParent.slug) === "number" && (
+                  <span className="text-xs opacity-80 tabular-nums">
+                    ({formatInt(categoryCounts.get(subChipParent.slug)!)})
+                  </span>
+                )}
+              </Button>
+              {subCategoryChips.map((child) => {
+                const isChildActive = selectedCategory === child.slug;
+                const childCount = categoryCounts.get(child.slug);
+                return (
+                  <Button
+                    key={child.slug}
+                    type="button"
+                    size="sm"
+                    variant={isChildActive ? "default" : "outline"}
+                    aria-pressed={isChildActive}
+                    className="min-h-9 rounded-full px-3.5 text-[13px] shadow-none"
+                    onClick={() => {
+                      setSelectedCategory(child.slug);
+                      setPage(1);
+                    }}
+                  >
+                    <span>{child.name}</span>
+                    {typeof childCount === "number" && (
+                      <span className="text-xs opacity-80 tabular-nums">
+                        ({formatInt(childCount)})
+                      </span>
+                    )}
+                  </Button>
+                );
+              })}
+            </div>
           )}
         </div>
       </section>
@@ -719,21 +875,24 @@ export function SiteCatalogView({
                       >
                         Tất cả ({products.length})
                       </Button>
-                      {categories.map((cat) => (
-                        <Button
-                          key={cat.slug}
-                          type="button"
-                          size="sm"
-                          variant={selectedCategory === cat.slug ? "default" : "outline"}
-                          className="min-h-9 shadow-none"
-                          onClick={() => {
-                            setSelectedCategory(cat.slug);
-                            setPage(1);
-                          }}
-                        >
-                          {cat.name}
-                        </Button>
-                      ))}
+                      {rootCategories.map((cat) => {
+                        const isActiveRoot = selectedCategory !== "" && activeRootSlug === cat.slug;
+                        return (
+                          <Button
+                            key={cat.slug}
+                            type="button"
+                            size="sm"
+                            variant={isActiveRoot ? "default" : "outline"}
+                            className="min-h-9 shadow-none"
+                            onClick={() => {
+                              setSelectedCategory(cat.slug);
+                              setPage(1);
+                            }}
+                          >
+                            {cat.name}
+                          </Button>
+                        );
+                      })}
                     </div>
                   )}
 

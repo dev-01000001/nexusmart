@@ -2,6 +2,8 @@
 
 import React from "react";
 import type { CategoryInfo } from "@/data/products";
+import { flattenCategoryTree } from "@/lib/catalog-map";
+import { formatInt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,6 +22,7 @@ export interface CatalogFilterControlsProps {
   showFilters: boolean;
   showSearch: boolean;
   categories: CategoryInfo[];
+  categoryCounts?: ReadonlyMap<string, number>;
   totalProductCount: number;
   selectedCategory: string;
   onSelectCategory: (slug: string) => void;
@@ -34,6 +37,7 @@ export function CatalogFilterControls({
   showFilters,
   showSearch,
   categories,
+  categoryCounts,
   totalProductCount,
   selectedCategory,
   onSelectCategory,
@@ -42,12 +46,14 @@ export function CatalogFilterControls({
   sort,
   onSortChange,
 }: CatalogFilterControlsProps) {
+  const categoryTree = flattenCategoryTree(categories);
+
   return (
     <div className="flex flex-col gap-5">
       {showFilters && (
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-semibold text-muted-foreground">Danh mục</span>
-          <div className="flex flex-col gap-1.5" role="group" aria-label="Lọc theo danh mục">
+          <div className="flex flex-col gap-1" role="group" aria-label="Lọc theo danh mục">
             <Button
               type="button"
               variant={selectedCategory === "" ? "default" : "ghost"}
@@ -57,22 +63,34 @@ export function CatalogFilterControls({
               )}
               onClick={() => onSelectCategory("")}
             >
-              <span>Tất cả ({totalProductCount})</span>
+              <span>Tất cả</span>
+              <span className="text-xs opacity-75 tabular-nums">
+                {formatInt(totalProductCount)}
+              </span>
             </Button>
-            {categories.map((cat) => {
+            {categoryTree.map(({ category: cat, depth }) => {
               const active = selectedCategory === cat.slug;
+              const count = categoryCounts?.get(cat.slug);
               return (
                 <Button
                   key={cat.slug}
                   type="button"
                   variant={active ? "default" : "ghost"}
                   className={cn(
-                    "min-h-10 w-full justify-between px-3 font-medium shadow-none",
+                    "min-h-10 w-full justify-between pr-3 shadow-none",
+                    depth === 0 && "pl-3 font-medium",
+                    depth === 1 && "pl-6 text-[13px] font-normal",
+                    depth >= 2 && "pl-9 text-[13px] font-normal",
                     !active && "bg-background hover:bg-accent"
                   )}
                   onClick={() => onSelectCategory(cat.slug)}
                 >
                   <span className="truncate">{cat.name}</span>
+                  {typeof count === "number" && (
+                    <span className="shrink-0 text-xs opacity-75 tabular-nums">
+                      {formatInt(count)}
+                    </span>
+                  )}
                 </Button>
               );
             })}

@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { collectCategoryBranchSlugs } from "@/lib/catalog-map";
 import { searchProducts, suggestSpelling } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { SiteProductCard } from "./SiteProductCard";
@@ -74,8 +75,9 @@ export function SiteSearchView({
 
   const matched = useMemo(() => {
     const byQuery = appliedQuery.trim() ? searchProducts(appliedQuery, products) : products;
+    const branch = category ? collectCategoryBranchSlugs(categories, category) : null;
     const filtered = byQuery.filter((p) => {
-      if (category && p.categorySlug !== category) return false;
+      if (branch && !branch.has(p.categorySlug)) return false;
       if (selectedSize) {
         const hasStock = p.skus.some((s) => s.size === selectedSize && s.stock > 0);
         if (!hasStock) return false;
@@ -86,7 +88,7 @@ export function SiteSearchView({
     if (sort === "price_asc") out.sort((a, b) => a.price - b.price);
     else if (sort === "price_desc") out.sort((a, b) => b.price - a.price);
     return out;
-  }, [products, appliedQuery, category, selectedSize, sort]);
+  }, [products, categories, appliedQuery, category, selectedSize, sort]);
 
   const suggestion = useMemo(() => {
     if (!appliedQuery.trim() || matched.length > 0) return null;

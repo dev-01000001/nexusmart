@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   OPEN_SITE_CHAT_EVENT,
   SELLER_AUTO_REPLY_GATEWAY_PATH,
+  applyOpenSiteChatContext,
   buildGatewayAutoReplyBody,
   buildGatewaySendMessageBody,
   computeReconnectDelayMs,
@@ -17,6 +18,7 @@ import {
   parseOrderRefCard,
   parseProductRefCard,
   parseWsIncomingEvent,
+  pruneSiteChatContextForPath,
   validateAutoReplyInput,
   validateOutgoingMessage,
 } from "./chatTypes.ts";
@@ -697,5 +699,65 @@ describe("QA-01 gateway chat REST contract (fixtures from router_chat_test.go)",
         `${fileUrl.pathname} must read gateway items, not res.messages`
       );
     }
+  });
+
+  it("UC-B14: applyOpenSiteChatContext and pruneSiteChatContextForPath carry product/order context cleanly across PDP, Order detail, and navigation", () => {
+    const withProd = applyOpenSiteChatContext(
+      null,
+      {
+        productContext: {
+          id: "  prod-1  ",
+          slug: "bo-am-chen",
+          name: " Bộ ấm chén men lam ",
+          priceVnd: 980000,
+          image: "/products/gom.jpg",
+        },
+      },
+      "/products/bo-am-chen"
+    );
+    assert.deepEqual(withProd, {
+      productContext: {
+        id: "prod-1",
+        slug: "bo-am-chen",
+        name: "Bộ ấm chén men lam",
+        priceVnd: 980000,
+        image: "/products/gom.jpg",
+      },
+      pathname: "/products/bo-am-chen",
+    });
+
+    // Assistant handoff on same path preserves existing product context
+    const afterHandoffSamePath = applyOpenSiteChatContext(
+      withProd,
+      { conversationId: "conv-9" },
+      "/products/bo-am-chen"
+    );
+    assert.deepEqual(afterHandoffSamePath, withProd);
+
+    // Opening from order detail replaces productContext with orderContext (no stale product)
+    const withOrder = applyOpenSiteChatContext(
+      withProd,
+      { orderContext: { id: "ord-1", orderCode: "ORD-2026-001" } },
+      "/orders/ord-1"
+    );
+    assert.deepEqual(withOrder, {
+      orderContext: { id: "ord-1", orderCode: "ORD-2026-001" },
+      pathname: "/orders/ord-1",
+    });
+    assert.equal(withOrder?.productContext, undefined);
+
+    // Blank / invalid contexts are ignored
+    assert.equal(
+      applyOpenSiteChatContext(null, { productContext: { id: " ", name: "X", priceVnd: 0 } }, "/products/x"),
+      null
+    );
+    assert.equal(
+      applyOpenSiteChatContext(null, { orderContext: { id: "ord-1", orderCode: " " } }, "/orders/ord-1"),
+      null
+    );
+
+    // Navigating away prunes stale context while staying on same path keeps it
+    assert.deepEqual(pruneSiteChatContextForPath(withOrder, "/orders/ord-1"), withOrder);
+    assert.equal(pruneSiteChatContextForPath(withOrder, "/cart"), null);
   });
 });

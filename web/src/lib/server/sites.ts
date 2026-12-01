@@ -20,6 +20,7 @@ import {
   mergeProducts,
   mergeShops,
   mergeVouchers,
+  pruneCategoryTreeForProducts,
   resolveSiteProductEntry,
   type GwCategory,
   type GwFlashSale,
@@ -464,9 +465,8 @@ export async function loadShopSiteRenderData(
     (v) => v.scope === "shop" && v.shopId === (shopProfile?.id ?? shop.id)
   );
 
-  // Only list categories that actually have products in this shop
-  const usedCategorySlugs = new Set(products.map((p) => p.categorySlug));
-  const categories = categoryIndex.categories.filter((c) => usedCategorySlugs.has(c.slug));
+  // Keep categories with direct products plus their parent/ancestor branches for hierarchy browsing.
+  const categories = pruneCategoryTreeForProducts(categoryIndex.categories, products);
 
   return {
     shopProfile,

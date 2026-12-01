@@ -34,12 +34,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SiteOrderDetailPage({ params }: PageProps) {
   const { host, id } = await params;
   const decodedHost = decodeURIComponent(host);
-  const bundle = await loadPublicSitePageBundle(decodedHost);
+  const [ctx, bundle] = await Promise.all([
+    loadSiteContext(host),
+    loadPublicSitePageBundle(decodedHost),
+  ]);
   if (!bundle) notFound();
 
   const session = await requireSession(`/orders/${encodeURIComponent(id)}`);
   const brandName = bundle.payload.config.theme.brand_name?.trim() || bundle.payload.shop.name;
   const shopId = bundle.payload.site.shop_id;
+  const chatEnabled = ctx ? ctx.templateConfig.layout.slots?.chat !== false : true;
 
   try {
     const skuAttributesById = await loadShopSkuAttributesMap(shopId);
@@ -61,6 +65,7 @@ export default async function SiteOrderDetailPage({ params }: PageProps) {
         initialRefunds={res.refunds}
         initialReviews={res.reviews}
         initialAddresses={res.addresses}
+        chatEnabled={chatEnabled}
       />
     );
   } catch (err) {

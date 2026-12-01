@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Minus, Plus, ShoppingBag, Star } from "lucide-react";
+import { Heart, MessageCircle, Minus, Plus, ShoppingBag, Star } from "lucide-react";
 import type { FlashSaleItem } from "@/data/flash-sale";
 import type { Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
@@ -58,6 +58,7 @@ import { buildDynamicOptionGroups, formatVariantLabel, getSkuOptionMap } from "@
 import type { SitePublicShopDTO } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import { ProductReviewSummary } from "@/features/assistant/ProductReviewSummary";
+import { dispatchOpenSiteChat } from "@/features/chat/chatTypes";
 import { resolveSkuEffectivePromotion } from "@/features/checkout/helpers";
 import { formatServiceLabel } from "@/features/commerce/cartEnrich";
 import { parseSafeReviewImageUrl } from "@/features/product/reviewHelpers";
@@ -128,6 +129,7 @@ export function SitePdpView({
   const showStoryBand =
     pageConfig?.show_story_band ?? templateConfig?.pages.pdp.show_story_band ?? true;
   const showRelated = pageConfig?.show_related ?? templateConfig?.pages.pdp.show_related ?? true;
+  const showChatAction = !previewMode && templateConfig?.layout.slots?.chat !== false;
   const extraSections = pageConfig?.sections ?? templateConfig?.pages.pdp.sections ?? [];
   const cardStyle: SiteCardStyle = templateConfig?.layout.card_style ?? "minimal";
 
@@ -1222,6 +1224,29 @@ export function SitePdpView({
         ) : (
           <Button type="button" size="lg" className="min-h-11 w-full shadow-none" disabled>
             Hết hàng
+          </Button>
+        )}
+
+        {showChatAction && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="min-h-10 w-full justify-center gap-2 border border-border bg-background text-foreground shadow-none hover:bg-accent hover:text-accent-foreground"
+            onClick={() =>
+              dispatchOpenSiteChat({
+                productContext: {
+                  id: backendProductId,
+                  slug: product.slug,
+                  name: product.name,
+                  priceVnd: displayPrice,
+                  image: activeImage,
+                },
+              })
+            }
+          >
+            <MessageCircle className="size-4" aria-hidden="true" />
+            <span>Chat với cửa hàng</span>
           </Button>
         )}
 

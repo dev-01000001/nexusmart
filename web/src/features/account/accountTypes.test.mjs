@@ -9,8 +9,12 @@ import {
   safeInternalPath,
   safeNextPath,
   sanitizeNotificationSiteLink,
+  shouldAutoOpenNewAddressForm,
+  toOrderAddressBookItem,
   toStorefrontProvinceCode,
+  upsertOrderAddressOption,
 } from "./accountTypes.ts";
+import { canBuyerUpdateOrderAddress } from "../../lib/a8-types.ts";
 
 test("safeNextPath allows safe relative paths and rejects open redirects or auth loops", () => {
   assert.equal(safeNextPath("/orders"), "/orders");
@@ -232,4 +236,72 @@ test("F-06: mergeUpdatedAccountProfile immediately clears phoneVerified when pho
   assert.equal(afterClearPhone.phoneChanged, true);
   assert.equal(afterClearPhone.profile.phone, "");
   assert.equal(afterClearPhone.profile.phoneVerified, false);
+});
+
+test("UC-B26: order address update allows adding a new address when address book is empty and enforces backend status gate", () => {
+  // Backend allows CONFIRMED/PREPARING (not PENDING, not SHIPPING, not QUEUED shipment job)
+  assert.equal(canBuyerUpdateOrderAddress({ status: "CONFIRMED" }), true);
+  assert.equal(canBuyerUpdateOrderAddress({ status: "PREPARING" }), true);
+  assert.equal(canBuyerUpdateOrderAddress({ status: "PENDING" }), false);
+  assert.equal(canBuyerUpdateOrderAddress({ status: "SHIPPING" }), false);
+  assert.equal(
+    canBuyerUpdateOrderAddress({ status: "CONFIRMED", shipment_job_status: "QUEUED" }),
+    false
+  );
+
+  // Empty address book auto-opens the inline new-address form
+  assert.equal(shouldAutoOpenNewAddressForm([]), true);
+  assert.equal(shouldAutoOpenNewAddressForm([{ id: "addr-1" }]), false);
+
+  // Adding first address into empty address book populates & selects it immediately
+  const savedFirst = {
+    id: "addr-new-1",
+    recipientName: "Nguyễn Minh Quân",
+    phone: "0912345678",
+    provinceCode: "79",
+    provinceName: "TP. Hồ Chí Minh",
+    wardCode: "26734",
+    wardName: "Phường Bến Nghé",
+    streetDetail: "120 Lê Lợi",
+    isDefault: true,
+  };
+  const converted = toOrderAddressBookItem(savedFirst);
+  assert.equal(converted.recipient_name, "Nguyễn Minh Quân");
+  assert.equal(converted.street_address, "120 Lê Lợi");
+
+  const firstResult = upsertOrderAddressOption([], savedFirst);
+  assert.equal(firstResult.selectedAddressId, "addr-new-1");
+  assert.equal(firstResult.addresses.length, 1);
+  assert.equal(firstResult.addresses[0]?.id, "addr-new-1");
+  assert.equal(firstResult.addresses[0]?.is_default, true);
+
+  // Adding second default address prepends, selects it, and unsets old default
+  const secondResult = upsertOrderAddressOption(firstResult.addresses, {
+    ...savedFirst,
+    id: "addr-new-2",
+    streetDetail: "45 Nguyễn Huệ",
+    isDefault: true,
+  });
+  assert.equal(secondResult.selectedAddressId, "addr-new-2");
+  assert.deepEqual(
+    secondResult.addresses.map((a) => ({ id: a.id, isDefault: a.is_default })),
+    [
+      { id: "addr-new-2", isDefault: true },
+      { id: "addr-new-1", isDefault: false },
+    ]
+  );
+
+  // Upserting existing id replaces in place without duplicating
+  const updatedSame = upsertOrderAddressOption(secondResult.addresses, {
+    ...savedFirst,
+    id: "addr-new-1",
+    streetDetail: "120 Lê Lợi (tầng 2)",
+    isDefault: false,
+  });
+  assert.equal(updatedSame.addresses.length, 2);
+  assert.equal(updatedSame.selectedAddressId, "addr-new-1");
+  assert.equal(
+    updatedSame.addresses.find((a) => a.id === "addr-new-1")?.street_address,
+    "120 Lê Lợi (tầng 2)"
+  );
 });

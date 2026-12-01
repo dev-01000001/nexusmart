@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import type { CategoryInfo, Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
+import { collectCategoryBranchSlugs } from "@/lib/catalog-map";
 import { formatInt, formatVnd } from "@/lib/format";
 import { formatVariantLabel } from "@/lib/formatVariant";
 import { sanitizeSafeHref } from "@/lib/site/theme";
@@ -116,7 +117,8 @@ function selectCollectionProducts(
   categorySlug: string | undefined,
   collectionSlug: string | undefined,
   limit: number,
-  collectionProductsBySlug?: Record<string, Product[]>
+  collectionProductsBySlug?: Record<string, Product[]>,
+  categories: CategoryInfo[] = []
 ): Product[] {
   const cap = Math.max(1, Math.min(24, limit > 0 ? limit : 4));
   const cleanCol = (collectionSlug || "").trim();
@@ -133,7 +135,10 @@ function selectCollectionProducts(
 
   const cleanCat = (categorySlug || "").trim().toLowerCase();
   if (cleanCat) {
-    const byCat = filtered.filter((p) => p.categorySlug.toLowerCase() === cleanCat);
+    const branch = new Set(
+      [...collectCategoryBranchSlugs(categories, cleanCat)].map((s) => s.toLowerCase())
+    );
+    const byCat = filtered.filter((p) => branch.has(p.categorySlug.toLowerCase()));
     if (byCat.length > 0) filtered = byCat;
   }
 
@@ -296,7 +301,8 @@ function renderCollectionSection(
   products: Product[],
   cardStyle: SiteCardStyle,
   previewMode: boolean,
-  collectionProductsBySlug?: Record<string, Product[]>
+  collectionProductsBySlug?: Record<string, Product[]>,
+  categories: CategoryInfo[] = []
 ) {
   const { props, variant, settings, blocks } = section;
   const archetype = tpl.layout.archetype;
@@ -307,7 +313,8 @@ function renderCollectionSection(
     props.category_slug,
     props.collection_slug,
     maxItems,
-    collectionProductsBySlug
+    collectionProductsBySlug,
+    categories
   );
   const bannerImg =
     sanitizeSafeImageUrl(props.image_url) ||
@@ -1088,13 +1095,17 @@ function renderSkuMatrixSection(
   section: Extract<SiteSectionV2, { type: "sku_matrix" }>,
   tpl: SiteTemplateConfig,
   products: Product[],
-  previewMode: boolean
+  previewMode: boolean,
+  categories: CategoryInfo[] = []
 ) {
   const { props, variant, settings, blocks } = section;
   const archetype = tpl.layout.archetype;
   const cleanCat = (props.category_slug || "").trim().toLowerCase();
-  const matchingProducts = cleanCat
-    ? products.filter((p) => p.categorySlug.toLowerCase() === cleanCat)
+  const branch = cleanCat
+    ? new Set([...collectCategoryBranchSlugs(categories, cleanCat)].map((s) => s.toLowerCase()))
+    : null;
+  const matchingProducts = branch
+    ? products.filter((p) => branch.has(p.categorySlug.toLowerCase()))
     : products;
   const showOos = props.show_out_of_stock !== false;
   const maxRows = Math.max(
@@ -1501,7 +1512,8 @@ export function SiteRenderer({
               products,
               cardStyle,
               previewMode,
-              collectionProductsBySlug
+              collectionProductsBySlug,
+              categories
             );
           case "text":
             return renderTextSection(section, tpl, previewMode);
@@ -1516,7 +1528,7 @@ export function SiteRenderer({
           case "metrics_strip":
             return renderMetricsStripSection(section, tpl, previewMode);
           case "sku_matrix":
-            return renderSkuMatrixSection(section, tpl, products, previewMode);
+            return renderSkuMatrixSection(section, tpl, products, previewMode, categories);
           case "testimonials":
             return renderTestimonialsSection(section, tpl, previewMode);
         }

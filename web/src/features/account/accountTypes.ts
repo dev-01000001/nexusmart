@@ -67,6 +67,63 @@ export function mapGatewayAddress(a: GwAddress): AddressView {
   };
 }
 
+export interface OrderAddressBookItem extends GwAddress {
+  user_id: string;
+  legacy_province_code: string;
+  legacy_district_code: string;
+  legacy_ward_code: string;
+}
+
+/** Converts an `AddressView` saved by `AccountAddressForm` into the gateway address shape used by order detail. */
+export function toOrderAddressBookItem(view: AddressView): OrderAddressBookItem {
+  return {
+    id: view.id,
+    user_id: "",
+    recipient_name: view.recipientName,
+    recipient_phone: view.phone,
+    province_code: view.provinceCode,
+    province_name: view.provinceName,
+    ward_code: view.wardCode,
+    ward_name: view.wardName,
+    street_address: view.streetDetail,
+    legacy_province_code: "",
+    legacy_district_code: "",
+    legacy_ward_code: "",
+    is_default: Boolean(view.isDefault),
+  };
+}
+
+/**
+ * Merges a newly created address into the order detail's local address book and selects it
+ * immediately so the buyer can preview shipping fees and confirm the order address update.
+ */
+export function upsertOrderAddressOption<T extends GwAddress>(
+  current: readonly T[],
+  saved: AddressView
+): { addresses: T[]; selectedAddressId: string } {
+  const nextEntry = toOrderAddressBookItem(saved) as unknown as T;
+  let replaced = false;
+  const updated = current.map((item) => {
+    if (item.id === saved.id) {
+      replaced = true;
+      return { ...item, ...nextEntry };
+    }
+    if (saved.isDefault && item.is_default) {
+      return { ...item, is_default: false };
+    }
+    return item;
+  });
+  return {
+    addresses: replaced ? updated : [nextEntry, ...updated],
+    selectedAddressId: saved.id,
+  };
+}
+
+/** Auto-opens the inline new-address form when the buyer's address book is empty (UC-B26). */
+export function shouldAutoOpenNewAddressForm(addresses: readonly { id: string }[]): boolean {
+  return addresses.length === 0;
+}
+
 /**
  * Validates that a redirect target is a same-origin relative path starting with a single `/`.
  * Normalizes dot-segments via `new URL()` (blocking `/..//evil.com`, `/%2e%2e//evil.com`),

@@ -7,13 +7,18 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildCatalogLookups,
+  buildCategoryProductCounts,
   buildFlashSlots,
   checkLiveVoucher,
+  collectCategoryBranchSlugs,
   createTtlCache,
   extendCategoryIndexForShopProducts,
   filterStorefrontShops,
   findProductByParam,
   findShopByParam,
+  flattenCategoryTree,
+  getCategoryAncestors,
+  getCategoryChildren,
   getFlashSaleSkuDetail,
   listFlashSaleSkuOptions,
   markFlashProducts,
@@ -22,6 +27,7 @@ import {
   mergeShops,
   mergeVouchers,
   pickDefaultFlashSlot,
+  pruneCategoryTreeForProducts,
   resolveFreshShopFlashSales,
   resolveSiteProductEntry,
   resolveVoucherDescription,
@@ -1170,4 +1176,135 @@ test("Item 7: custom categories and arbitrary/missing sizes appear across shop c
   );
   const pdpSrc = readFileSync(resolve(webSrc, "features/site/SitePdpView.tsx"), "utf8");
   assert.ok(pdpSrc.includes("getFlashSaleSkuDetail"));
+});
+
+test("UC-B20: category tree preserves parent->child hierarchy, prunes unused branches, builds breadcrumbs, and filters recursively", () => {
+  const gwCats = [
+    { id: "c-home", slug: "nha-cua-doi-song", name: "Nhà cửa & Đời sống" },
+    { id: "c-gom-bep", slug: "gom-su-do-bep", name: "Gốm sứ & Đồ bếp", parent_id: "c-home" },
+    { id: "c-decor", slug: "trang-tri-nha-cua", name: "Trang trí nhà cửa", parent_id: "c-home" },
+    { id: "c-unused-sub", slug: "do-go-nho", name: "Đồ gỗ nhỏ", parent_id: "c-home" },
+    { id: "c-fashion", slug: "thoi-trang", name: "Thời trang" },
+    { id: "c-tee", slug: "ao-thun", name: "Áo thun", parent_id: "c-fashion" },
+    { id: "c-compact", slug: "cotton-compact", name: "Cotton Compact 220gsm", parent_id: "c-tee" },
+    { id: "c-dryfit", slug: "the-thao-dryfit", name: "Thể thao Dry-Fit", parent_id: "c-tee" },
+    { id: "c-elec", slug: "dien-tu", name: "Điện tử" },
+    { id: "c-audio", slug: "am-thanh", name: "Âm thanh", parent_id: "c-elec" },
+  ];
+
+  const shopRawProducts = [
+    {
+      id: "p-1",
+      shop_id: "u-1",
+      category_id: "c-gom-bep",
+      name: "Ấm chén men lam",
+      slug: "am-chen-men-lam",
+      status: "APPROVED",
+      skus: [sku("sk-1", "GML-1", 450000, 5)],
+    },
+    {
+      id: "p-2",
+      shop_id: "u-1",
+      category_id: "c-decor",
+      name: "Bình hoa gốm",
+      slug: "binh-hoa-gom",
+      status: "APPROVED",
+      skus: [sku("sk-2", "GML-2", 320000, 3)],
+    },
+    {
+      id: "p-3",
+      shop_id: "u-1",
+      category_id: "c-compact",
+      name: "Áo thun Cotton Compact",
+      slug: "ao-thun-compact",
+      status: "APPROVED",
+      skus: [sku("sk-3", "AT-1", 199000, 10)],
+    },
+  ];
+
+  const baseIdx = mergeCategories(gwCats, contentCategories);
+  const fullIdx = extendCategoryIndexForShopProducts(baseIdx, gwCats, shopRawProducts);
+  const mappedProducts = mergeProducts(shopRawProducts, {
+    content: [],
+    categories: fullIdx,
+    shopIdByBackend: new Map([["u-1", "shop-1"]]),
+  });
+
+  // Pruned tree keeps used leaves AND their ancestors, drops unused siblings & unused roots
+  const pruned = pruneCategoryTreeForProducts(fullIdx.categories, mappedProducts);
+  const prunedSlugs = new Set(pruned.map((c) => c.slug));
+  assert.equal(prunedSlugs.has("nha-cua-doi-song"), true);
+  assert.equal(prunedSlugs.has("gom-su-do-bep"), true);
+  assert.equal(prunedSlugs.has("trang-tri-nha-cua"), true);
+  assert.equal(prunedSlugs.has("do-go-nho"), false);
+  assert.equal(prunedSlugs.has("thoi-trang"), true);
+  assert.equal(prunedSlugs.has("ao-thun"), true);
+  assert.equal(prunedSlugs.has("cotton-compact"), true);
+  assert.equal(prunedSlugs.has("the-thao-dryfit"), false);
+  assert.equal(prunedSlugs.has("dien-tu"), false);
+  assert.equal(prunedSlugs.has("am-thanh"), false);
+
+  // Breadcrumb cha > con (2-level and 3-level)
+  assert.deepEqual(
+    getCategoryAncestors(pruned, "gom-su-do-bep").map((c) => c.slug),
+    ["nha-cua-doi-song", "gom-su-do-bep"]
+  );
+  assert.deepEqual(
+    getCategoryAncestors(pruned, "cotton-compact").map((c) => c.slug),
+    ["thoi-trang", "ao-thun", "cotton-compact"]
+  );
+
+  // Direct children & roots
+  assert.deepEqual(
+    getCategoryChildren(pruned, null).map((c) => c.slug).sort(),
+    ["nha-cua-doi-song", "thoi-trang"]
+  );
+  assert.deepEqual(
+    getCategoryChildren(pruned, "nha-cua-doi-song").map((c) => c.slug).sort(),
+    ["gom-su-do-bep", "trang-tri-nha-cua"]
+  );
+
+  // Recursive branch filtering (mirrors backend WITH RECURSIVE)
+  const homeBranch = collectCategoryBranchSlugs(pruned, "nha-cua-doi-song");
+  assert.equal(homeBranch.has("nha-cua-doi-song"), true);
+  assert.equal(homeBranch.has("gom-su-do-bep"), true);
+  assert.equal(homeBranch.has("trang-tri-nha-cua"), true);
+  assert.equal(homeBranch.has("cotton-compact"), false);
+  assert.equal(
+    mappedProducts.filter((p) => homeBranch.has(p.categorySlug)).length,
+    2
+  );
+
+  const fashionBranch = collectCategoryBranchSlugs(pruned, "thoi-trang");
+  assert.equal(fashionBranch.has("cotton-compact"), true);
+  assert.equal(
+    mappedProducts.filter((p) => fashionBranch.has(p.categorySlug)).length,
+    1
+  );
+
+  const leafBranch = collectCategoryBranchSlugs(pruned, "gom-su-do-bep");
+  assert.deepEqual([...leafBranch], ["gom-su-do-bep"]);
+
+  // Recursive branch counts & DFS flatten depths
+  const counts = buildCategoryProductCounts(pruned, mappedProducts);
+  assert.equal(counts.get("nha-cua-doi-song"), 2);
+  assert.equal(counts.get("gom-su-do-bep"), 1);
+  assert.equal(counts.get("trang-tri-nha-cua"), 1);
+  assert.equal(counts.get("thoi-trang"), 1);
+  assert.equal(counts.get("ao-thun"), 1);
+  assert.equal(counts.get("cotton-compact"), 1);
+
+  const flattened = flattenCategoryTree(pruned);
+  const depthBySlug = new Map(flattened.map((n) => [n.category.slug, n.depth]));
+  assert.equal(depthBySlug.get("thoi-trang"), 0);
+  assert.equal(depthBySlug.get("ao-thun"), 1);
+  assert.equal(depthBySlug.get("cotton-compact"), 2);
+
+  // Cycle safety guard
+  const cyclic = [
+    { slug: "a", name: "A", description: "", featuredImage: "", parentSlug: "b" },
+    { slug: "b", name: "B", description: "", featuredImage: "", parentSlug: "a" },
+  ];
+  assert.equal(collectCategoryBranchSlugs(cyclic, "a").size, 2);
+  assert.equal(getCategoryAncestors(cyclic, "a").length, 2);
 });

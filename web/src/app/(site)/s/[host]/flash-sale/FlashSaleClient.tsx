@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bell, BellRing, Clock, Flame, Loader2, ShoppingBag, Tag, Zap } from "lucide-react";
+import { Clock, Flame, Loader2, ShoppingBag, Tag, Zap } from "lucide-react";
 import { FLASH_SALE_RULES, type FlashSaleSlot } from "@/data/flash-sale";
 import type { Product } from "@/data/products";
 import {
@@ -29,6 +29,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { SiteLoadingSkeleton } from "@/features/commerce/ui/SiteLoadingSkeleton";
 import { SitePageFrame, SitePageHeader } from "@/features/commerce/ui/SitePageFrame";
+import {
+  formatUpcomingFlashOpenLabel,
+  resolveFlashBuyNextStep,
+  validateFlashBuyAttempt,
+  vnDayKey,
+  vnShortDate,
+} from "@/features/commerce/flashSaleHelpers";
 
 export interface FlashSaleClientProps {
   brandName: string;
@@ -38,21 +45,9 @@ export interface FlashSaleClientProps {
   serverNowMs: number;
 }
 
-const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-
 function twoDigit(n: number): string {
   const safe = Math.max(0, Math.trunc(n));
   return safe < 10 ? `0${safe}` : `${safe}`;
-}
-
-function vnDayKey(ms: number): string {
-  const d = new Date(ms + VN_OFFSET_MS);
-  return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
-}
-
-function vnShortDate(ms: number): string {
-  const d = new Date(ms + VN_OFFSET_MS);
-  return `${twoDigit(d.getUTCDate())}/${twoDigit(d.getUTCMonth() + 1)}`;
 }
 
 function formatSlotWindowLabel(slot: FlashSaleSlot, nowMs: number): string {
@@ -110,7 +105,6 @@ export function FlashSaleClient({
   const [activeSlotId, setActiveSlotId] = useState<string>(defaultSlot?.id ?? "");
   const [nowOffsetSec, setNowOffsetSec] = useState<number>(0);
   const [claimedCounts, setClaimedCounts] = useState<Record<string, number>>({});
-  const [remindedIds, setRemindedIds] = useState<Record<string, boolean>>({});
   const [selectedSkuIds, setSelectedSkuIds] = useState<Record<string, string>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -218,30 +212,24 @@ export function FlashSaleClient({
     if (busyKey) return;
     const product = productById.get(item.productId);
     if (!product) return;
-    if (!option || !option.skuId || !option.detail.id) {
-      showToast("Phân loại này không nằm trong suất Flash Sale.");
+
+    const flashItemId = option?.detail.id ?? "";
+    const already = flashItemId ? (claimedCounts[flashItemId] ?? 0) : 0;
+    const guard = validateFlashBuyAttempt({
+      hasOption: Boolean(option && option.skuId && flashItemId),
+      flashCountInCart,
+      maxItemsPerOrder: FLASH_SALE_RULES.maxItemsPerOrder,
+      limitPerBuyer: option?.detail.limitPerBuyer ?? 0,
+      alreadyClaimed: already,
+      liveRemaining,
+      skuStock: option?.sku.stock ?? 0,
+      optionLabel: option?.label ?? "",
+    });
+    if (!guard.ok) {
+      showToast(guard.message);
       return;
     }
-    if (flashCountInCart >= FLASH_SALE_RULES.maxItemsPerOrder) {
-      showToast(
-        `Mỗi đơn Flash Sale chỉ chọn tối đa ${FLASH_SALE_RULES.maxItemsPerOrder} sản phẩm ưu đãi.`
-      );
-      return;
-    }
-    const flashItemId = option.detail.id;
-    const already = claimedCounts[flashItemId] ?? 0;
-    if (option.detail.limitPerBuyer > 0 && already >= option.detail.limitPerBuyer) {
-      showToast(`Bạn đã chọn tối đa ${option.detail.limitPerBuyer} suất cho phân loại này.`);
-      return;
-    }
-    if (liveRemaining <= 0) {
-      showToast("Suất ưu đãi của phân loại này đã hết.");
-      return;
-    }
-    if (option.sku.stock <= 0) {
-      showToast(`Phân loại ${option.label} hiện đã hết hàng.`);
-      return;
-    }
+    if (!option) return;
 
     setBusyKey(item.id);
     try {
@@ -251,29 +239,20 @@ export function FlashSaleClient({
         flashSaleItemId: flashItemId,
         productName: product.shortName,
         size: option.label,
+        silentSuccessToast: true,
       });
-      if (res.unauthenticated) {
-        router.push(`/login?next=${encodeURIComponent("/flash-sale")}`);
+      const step = resolveFlashBuyNextStep(res);
+      if (step.kind === "login") {
+        router.push(step.href);
         return;
       }
-      if (res.ok) {
+      if (step.kind === "checkout") {
         setClaimedCounts((prev) => ({ ...prev, [flashItemId]: already + 1 }));
+        router.push(step.href);
       }
     } finally {
       setBusyKey(null);
     }
-  };
-
-  const handleToggleRemind = (itemId: string, productShortName: string, slotStart: string) => {
-    setRemindedIds((prev) => {
-      const nextVal = !prev[itemId];
-      showToast(
-        nextVal
-          ? `Đã bật nhắc mở bán ${productShortName} lúc ${slotStart}.`
-          : `Đã tắt nhắc mở bán cho ${productShortName}.`
-      );
-      return { ...prev, [itemId]: nextVal };
-    });
   };
 
   const renderableItems = activeSlot.items
@@ -483,7 +462,7 @@ export function FlashSaleClient({
                   : 100;
 
               const skuOutOfStock = !chosenOption || chosenOption.sku.stock <= 0;
-              const isReminded = Boolean(remindedIds[item.id]);
+              const upcomingOpenLabel = formatUpcomingFlashOpenLabel(activeSlot, liveNowMs);
               const hoverImage = product.onModelImage ?? product.gallery[1];
               const discountTag = formatDiscountPercent(originalPrice, flashPrice);
               const singleLayout = renderableItems.length === 1;
@@ -640,7 +619,7 @@ export function FlashSaleClient({
                                 : skuOutOfStock
                                   ? "Hết hàng"
                                   : busyKey === item.id
-                                    ? "Đang thêm..."
+                                    ? "Đang chuyển..."
                                     : `Mua ưu đãi (${chosenOption?.label ?? ""})`}
                             </span>
                           </Button>
@@ -648,25 +627,15 @@ export function FlashSaleClient({
                       )}
 
                       {activeSlot.status === "upcoming" && (
-                        <Button
-                          type="button"
-                          variant={isReminded ? "default" : "outline"}
-                          className="min-h-10 w-full shadow-none"
-                          onClick={() =>
-                            handleToggleRemind(item.id, product.shortName, activeSlot.startTime)
-                          }
-                        >
-                          {isReminded ? (
-                            <BellRing className="size-4" aria-hidden="true" />
-                          ) : (
-                            <Bell className="size-4" aria-hidden="true" />
-                          )}
-                          <span>
-                            {isReminded
-                              ? `Đã bật nhắc lúc ${activeSlot.startTime}`
-                              : `Nhắc tôi lúc ${activeSlot.startTime}`}
-                          </span>
-                        </Button>
+                        <div className="space-y-2">
+                          <div className="flex min-h-10 items-center justify-center gap-2 rounded-md border border-border bg-muted/45 px-3 py-2 text-center text-xs font-medium text-foreground tabular-nums">
+                            <Clock className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
+                            <span>{upcomingOpenLabel}</span>
+                          </div>
+                          <Button asChild variant="outline" className="min-h-10 w-full shadow-none">
+                            <Link href={`/products/${product.slug}`}>Xem sản phẩm</Link>
+                          </Button>
+                        </div>
                       )}
 
                       {activeSlot.status === "ended" && (

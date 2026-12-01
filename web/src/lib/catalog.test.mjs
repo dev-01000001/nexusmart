@@ -61,8 +61,12 @@ registerHooks({
 });
 
 const { loadCatalogLookups } = await import("./catalog.ts");
-const { extendCategoryIndexForShopProducts, mergeCategories, mergeProducts } =
-  await import("./catalog-map.ts");
+const {
+  collectCategoryBranchSlugs,
+  extendCategoryIndexForShopProducts,
+  mergeCategories,
+  mergeProducts,
+} = await import("./catalog-map.ts");
 const { CATEGORIES, PRODUCTS } = await import("../data/products.ts");
 
 function jsonRes(body, status = 200) {
@@ -222,8 +226,14 @@ test("mergeProducts uses backend-resolved category for content-enriched products
   });
 
   assert.ok(mapped);
-  assert.equal(mapped.categorySlug, "ao-khoac");
-  assert.equal(mapped.categoryName, "Áo khoác");
+  assert.equal(mapped.categorySlug, "ao-khoac-gio");
+  assert.equal(mapped.categoryName, "Áo khoác gió gấp gọn");
+  const leafCat = categoryIndex.categories.find((c) => c.slug === "ao-khoac-gio");
+  const midCat = categoryIndex.categories.find((c) => c.slug === "ao-khoac");
+  assert.equal(leafCat?.parentSlug, "ao-khoac");
+  assert.equal(midCat?.parentSlug, "thoi-trang");
+  assert.equal(collectCategoryBranchSlugs(categoryIndex.categories, "ao-khoac").has("ao-khoac-gio"), true);
+  assert.equal(collectCategoryBranchSlugs(categoryIndex.categories, "thoi-trang").has("ao-khoac-gio"), true);
 });
 
 test("mergeProducts preserves maxPrice when active SKUs have distinct prices", () => {

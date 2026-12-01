@@ -47,6 +47,7 @@ export interface CategoryInfo {
   description: string;
   featuredImage: string;
   benefitSummary?: string;
+  parentSlug?: string;
   subCategories?: Array<{ slug: string; name: string; benefit: string }>;
 }
 
