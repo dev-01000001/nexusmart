@@ -96,7 +96,36 @@ export interface AdminOverviewDailyPoint {
 export interface AdminReportDailyInput {
   date: string;
   gmv_vnd: number;
+  net_revenue_vnd?: number;
   order_count: number;
+  completed_count?: number;
+  cancelled_count?: number;
+  returned_count?: number;
+  commission_vnd?: number;
+  payment_fee_vnd?: number;
+}
+
+export interface AdminDailyTableRow {
+  date: string;
+  dateLabel: string;
+  orderCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  gmvVnd: number;
+  netRevenueVnd: number;
+  commissionVnd: number;
+  paymentFeeVnd: number;
+}
+
+export interface AdminDailyTableSummary {
+  rows: AdminDailyTableRow[];
+  totalOrders: number;
+  totalCompleted: number;
+  totalCancelled: number;
+  totalGmvVnd: number;
+  totalNetRevenueVnd: number;
+  totalCommissionVnd: number;
+  totalPaymentFeeVnd: number;
 }
 
 /** Max daily points rendered as discrete vertical bars before switching to a dense line chart. */
@@ -106,6 +135,16 @@ function formatIsoDayMonth(isoDate: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
   if (!m) return isoDate;
   return `${m[3]}/${m[2]}`;
+}
+
+function formatIsoFullDateVi(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!m) return isoDate;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function safeInt(v: number | null | undefined): number {
+  return typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : 0;
 }
 
 /**
@@ -121,6 +160,76 @@ export function buildAdminReportDailySeries(
     gmv: d.gmv_vnd,
     orderCount: d.order_count,
   }));
+}
+
+/**
+ * Builds newest-first daily breakdown rows and integer totals for the UC-A06 daily stats table.
+ */
+export function buildAdminDailyTableSummary(
+  daily: readonly AdminReportDailyInput[] | null | undefined
+): AdminDailyTableSummary {
+  if (!daily || daily.length === 0) {
+    return {
+      rows: [],
+      totalOrders: 0,
+      totalCompleted: 0,
+      totalCancelled: 0,
+      totalGmvVnd: 0,
+      totalNetRevenueVnd: 0,
+      totalCommissionVnd: 0,
+      totalPaymentFeeVnd: 0,
+    };
+  }
+
+  const sorted = [...daily].sort((a, b) => b.date.localeCompare(a.date));
+  let totalOrders = 0;
+  let totalCompleted = 0;
+  let totalCancelled = 0;
+  let totalGmvVnd = 0;
+  let totalNetRevenueVnd = 0;
+  let totalCommissionVnd = 0;
+  let totalPaymentFeeVnd = 0;
+
+  const rows: AdminDailyTableRow[] = sorted.map((d) => {
+    const orderCount = safeInt(d.order_count);
+    const completedCount = safeInt(d.completed_count);
+    const cancelledCount = safeInt(d.cancelled_count);
+    const gmvVnd = safeInt(d.gmv_vnd);
+    const netRevenueVnd = safeInt(d.net_revenue_vnd);
+    const commissionVnd = safeInt(d.commission_vnd);
+    const paymentFeeVnd = safeInt(d.payment_fee_vnd);
+
+    totalOrders += orderCount;
+    totalCompleted += completedCount;
+    totalCancelled += cancelledCount;
+    totalGmvVnd += gmvVnd;
+    totalNetRevenueVnd += netRevenueVnd;
+    totalCommissionVnd += commissionVnd;
+    totalPaymentFeeVnd += paymentFeeVnd;
+
+    return {
+      date: d.date,
+      dateLabel: formatIsoFullDateVi(d.date),
+      orderCount,
+      completedCount,
+      cancelledCount,
+      gmvVnd,
+      netRevenueVnd,
+      commissionVnd,
+      paymentFeeVnd,
+    };
+  });
+
+  return {
+    rows,
+    totalOrders,
+    totalCompleted,
+    totalCancelled,
+    totalGmvVnd,
+    totalNetRevenueVnd,
+    totalCommissionVnd,
+    totalPaymentFeeVnd,
+  };
 }
 
 export function shouldUseOrderBarChart(pointCount: number): boolean {

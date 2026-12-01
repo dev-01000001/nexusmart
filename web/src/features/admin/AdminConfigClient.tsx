@@ -457,8 +457,11 @@ function ConfigWorkspace({
                   <DetailItem label="Giới hạn mỗi tài khoản" numeric>
                     {formatInt(drawerVoucher.per_user_limit)} lượt
                   </DetailItem>
-                  <DetailItem label="Ngân sách tối đa" numeric>
-                    {formatVnd(drawerVoucher.budget_vnd)}
+                  <DetailItem label="Ngân sách đã dùng / tối đa" numeric>
+                    {formatVnd(drawerVoucher.used_budget_vnd ?? 0)}
+                    {drawerVoucher.budget_vnd > 0
+                      ? ` / ${formatVnd(drawerVoucher.budget_vnd)}`
+                      : " (không giới hạn)"}
                   </DetailItem>
                   <DetailItem label="Bắt đầu" numeric>
                     {drawerVoucher.starts_at

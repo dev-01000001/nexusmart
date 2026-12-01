@@ -691,3 +691,34 @@ export function validateSearchReindexInput(
   }
   return { ok: true, value: payload };
 }
+
+export interface PaymentMethodCredentialBadge {
+  label: string;
+  tone: "success" | "neutral" | "warning";
+}
+
+const PAYMENT_MOCK_MODE_RE = /\bmode=mock\b/i;
+
+/**
+ * Resolves the credential status badge for non-COD payment methods (UC-A13).
+ * Inspects `credential_preview` first so `mode=mock` always shows "Chế độ mô phỏng"
+ * even when backend reports `credentials_configured = true`.
+ */
+export function resolvePaymentMethodCredentialBadge(cfg: {
+  method: string;
+  credentials_configured?: boolean | null;
+  credential_preview?: string | null;
+}): PaymentMethodCredentialBadge | null {
+  if (cfg.method.trim().toUpperCase() === "COD") return null;
+  const preview = (cfg.credential_preview ?? "").trim();
+  if (PAYMENT_MOCK_MODE_RE.test(preview)) {
+    return { label: "Chế độ mô phỏng", tone: "neutral" };
+  }
+  if (typeof cfg.credentials_configured !== "boolean") {
+    return null;
+  }
+  if (cfg.credentials_configured) {
+    return { label: "Đã cấu hình khóa", tone: "success" };
+  }
+  return { label: "Chưa cấu hình khóa", tone: "warning" };
+}

@@ -78,6 +78,7 @@ import {
 import { getAdminAuditTargetTypeLabel } from "./types";
 import { getAdminAuditActionLabelVi } from "./AdminAuditHelpers";
 import {
+  buildAdminDailyTableSummary,
   buildAdminReportDailySeries,
   shouldUseOrderBarChart,
   type AdminOverviewCounts,
@@ -225,6 +226,8 @@ function AdminOverviewContent({
     }
     return buildDailySeries(validOrders, anchorNowMs);
   }, [report, validOrders, anchorNowMs]);
+
+  const dailyTable = useMemo(() => buildAdminDailyTableSummary(report?.daily), [report]);
 
   const ledgerDiff = ledger ? ledger.total_debits_vnd - ledger.total_credits_vnd : 0;
   const isBalanced = ledger ? ledger.is_balanced && ledgerDiff === 0 : true;
@@ -869,6 +872,122 @@ function AdminOverviewContent({
           </CardContent>
         </Card>
       </section>
+
+      {/* UC-A06 Daily Platform Breakdown Table */}
+      {canReports && dailyTable.rows.length > 0 && (
+        <Card
+          aria-labelledby="admin-daily-breakdown-heading"
+          className="gap-0 overflow-hidden py-0"
+        >
+          <CardHeader className="border-b border-border py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <CardTitle id="admin-daily-breakdown-heading" className="text-sm font-semibold">
+                  Số liệu chi tiết theo ngày
+                </CardTitle>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {formatDateVi(reportFrom)} – {formatDateVi(reportTo)} ·{" "}
+                  {formatInt(dailyTable.rows.length)} ngày (mới nhất trước)
+                </p>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="hidden max-h-[360px] overflow-y-auto md:block">
+              <Table aria-label="Bảng số liệu vận hành theo ngày">
+                <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_0_var(--border)]">
+                  <TableRow>
+                    <TableHead>Ngày</TableHead>
+                    <TableHead className="text-right">Tổng đơn</TableHead>
+                    <TableHead className="text-right">Hoàn tất</TableHead>
+                    <TableHead className="text-right">Đã hủy</TableHead>
+                    <TableHead className="text-right">GMV</TableHead>
+                    <TableHead className="text-right">Doanh thu ròng</TableHead>
+                    <TableHead className="hidden text-right lg:table-cell">Hoa hồng sàn</TableHead>
+                    <TableHead className="hidden text-right xl:table-cell">
+                      Phí thanh toán
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {dailyTable.rows.map((row) => (
+                    <TableRow key={row.date}>
+                      <TableCell className="font-medium tabular-nums">{row.dateLabel}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatInt(row.orderCount)}
+                      </TableCell>
+                      <TableCell className="text-right text-badge-success-ink tabular-nums">
+                        {formatInt(row.completedCount)}
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground tabular-nums">
+                        {formatInt(row.cancelledCount)}
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {formatVnd(row.gmvVnd)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatVnd(row.netRevenueVnd)}
+                      </TableCell>
+                      <TableCell className="hidden text-right tabular-nums lg:table-cell">
+                        {formatVnd(row.commissionVnd)}
+                      </TableCell>
+                      <TableCell className="hidden text-right tabular-nums xl:table-cell">
+                        {formatVnd(row.paymentFeeVnd)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+                <TableFooter className="sticky bottom-0 bg-muted/95">
+                  <TableRow>
+                    <TableCell className="font-semibold">Tổng kỳ</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {formatInt(dailyTable.totalOrders)}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold text-badge-success-ink tabular-nums">
+                      {formatInt(dailyTable.totalCompleted)}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {formatInt(dailyTable.totalCancelled)}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {formatVnd(dailyTable.totalGmvVnd)}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      {formatVnd(dailyTable.totalNetRevenueVnd)}
+                    </TableCell>
+                    <TableCell className="hidden text-right font-semibold tabular-nums lg:table-cell">
+                      {formatVnd(dailyTable.totalCommissionVnd)}
+                    </TableCell>
+                    <TableCell className="hidden text-right font-semibold tabular-nums xl:table-cell">
+                      {formatVnd(dailyTable.totalPaymentFeeVnd)}
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+              </Table>
+            </div>
+            <div className="max-h-[360px] divide-y divide-border overflow-y-auto md:hidden">
+              {dailyTable.rows.map((row) => (
+                <IndexRowCard
+                  key={row.date}
+                  title={<span className="tabular-nums">{row.dateLabel}</span>}
+                  badge={<Money vnd={row.gmvVnd} size="sm" />}
+                  meta={
+                    <>
+                      <span className="tabular-nums">{formatInt(row.orderCount)} đơn</span>
+                      <span>·</span>
+                      <span className="tabular-nums">Hoàn tất {formatInt(row.completedCount)}</span>
+                      <span>·</span>
+                      <span className="tabular-nums">Hủy {formatInt(row.cancelledCount)}</span>
+                      <span>·</span>
+                      <span className="tabular-nums">Ròng {formatVnd(row.netRevenueVnd)}</span>
+                    </>
+                  }
+                />
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Actionable Pending Queue */}
       <Card>

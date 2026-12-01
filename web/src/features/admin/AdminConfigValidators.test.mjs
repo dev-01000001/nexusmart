@@ -9,6 +9,7 @@ import {
   parseEntityId,
   parseOptionalPositiveInt,
   parsePaymentMethodCode,
+  resolvePaymentMethodCredentialBadge,
   validateAdminCategoryPayload,
   validateAdminShopReviewInput,
   validateCarrierUpdateInput,
@@ -432,5 +433,62 @@ describe("AdminConfigValidators — banned-keywords rescan & search reindex", ()
       "AdminSearchReindexBlock must require confirmation dialog before triggering reindex"
     );
     assert.ok(reindexBlockSrc.includes("Dựng lại chỉ mục"));
+  });
+
+  test("UC-A13: resolvePaymentMethodCredentialBadge shows mock mode accurately even when credentials_configured=true", () => {
+    assert.equal(
+      resolvePaymentMethodCredentialBadge({
+        method: "COD",
+        credentials_configured: true,
+        credential_preview: "",
+      }),
+      null
+    );
+    assert.deepEqual(
+      resolvePaymentMethodCredentialBadge({
+        method: "VIETQR",
+        credentials_configured: true,
+        credential_preview: "mode=mock bank=970436 acc=***1234",
+      }),
+      { label: "Chế độ mô phỏng", tone: "neutral" }
+    );
+    assert.deepEqual(
+      resolvePaymentMethodCredentialBadge({
+        method: "ZALOPAY",
+        credentials_configured: true,
+        credential_preview: "mode=mock app_id=1 key1=*** key2=***",
+      }),
+      { label: "Chế độ mô phỏng", tone: "neutral" }
+    );
+    assert.deepEqual(
+      resolvePaymentMethodCredentialBadge({
+        method: "VIETQR",
+        credentials_configured: true,
+        credential_preview: "mode=payos client_id=***89ab",
+      }),
+      { label: "Đã cấu hình khóa", tone: "success" }
+    );
+    assert.deepEqual(
+      resolvePaymentMethodCredentialBadge({
+        method: "VIETQR",
+        credentials_configured: false,
+        credential_preview: "mode=sepay (unconfigured)",
+      }),
+      { label: "Chưa cấu hình khóa", tone: "warning" }
+    );
+    assert.deepEqual(
+      resolvePaymentMethodCredentialBadge({
+        method: "ZALOPAY",
+        credentials_configured: false,
+        credential_preview: "mode=sandbox (unconfigured)",
+      }),
+      { label: "Chưa cấu hình khóa", tone: "warning" }
+    );
+
+    const panelSrc = readFileSync(
+      resolve(WEB_SRC, "features/admin/AdminPaymentMethodsPanel.tsx"),
+      "utf8"
+    );
+    assert.ok(panelSrc.includes("resolvePaymentMethodCredentialBadge(cfg)"));
   });
 });

@@ -58,7 +58,7 @@ export function PageHeader({
             variant="ghost"
             size="icon-sm"
             asChild
-            className="mt-0.5 shrink-0 text-muted-foreground hover:text-foreground"
+            className="mt-0.5 shrink-0 text-muted-foreground hover:text-foreground max-md:size-10"
           >
             <Link href={backHref} aria-label="Quay lại">
               <ArrowLeft className="size-4" aria-hidden="true" />
@@ -81,7 +81,7 @@ export function PageHeader({
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:[&_[data-slot=button]]:min-h-10 max-md:[&_[data-slot=button]]:min-w-10">
         {/* Desktop secondary + more + pager */}
         <div className="hidden items-center gap-2 md:flex">
           {secondaryActions}
@@ -168,7 +168,12 @@ export function PageHeader({
           <div className="md:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="secondary" size="sm">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="max-md:min-h-10 max-md:min-w-10"
+                >
                   <span>Thêm thao tác</span>
                   <ChevronDown className="size-4" aria-hidden="true" />
                 </Button>

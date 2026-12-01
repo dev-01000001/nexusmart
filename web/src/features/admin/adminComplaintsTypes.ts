@@ -113,6 +113,20 @@ export interface ValidatedAdminVoucherInput {
   ends_at: string;
 }
 
+export interface ValidatedAdminVoucherUpdateInput {
+  name: string;
+  discount_type?: AdminVoucherDiscountType;
+  value_vnd?: number;
+  discount_percent?: number;
+  max_discount_vnd?: number;
+  min_order_vnd?: number;
+  quota: number;
+  per_user_limit?: number;
+  budget_vnd: number;
+  starts_at?: string;
+  ends_at: string;
+}
+
 export type AdminUserStatus = "ACTIVE" | "LOCKED" | "SUSPENDED" | "PENDING_VERIFICATION";
 export type AdminUserRole = "buyer" | "seller" | "admin" | "super_admin";
 
@@ -478,7 +492,7 @@ export function validateAdminVoucherInput(
   if (discountType === "FIXED") {
     if (
       typeof rec.value_vnd !== "number" ||
-      !Number.isInteger(rec.value_vnd) ||
+      !Number.isSafeInteger(rec.value_vnd) ||
       rec.value_vnd <= 0
     ) {
       return {
@@ -491,7 +505,7 @@ export function validateAdminVoucherInput(
     if (rec.max_discount_vnd !== undefined && rec.max_discount_vnd !== null) {
       if (
         typeof rec.max_discount_vnd !== "number" ||
-        !Number.isInteger(rec.max_discount_vnd) ||
+        !Number.isSafeInteger(rec.max_discount_vnd) ||
         rec.max_discount_vnd < 0
       ) {
         return {
@@ -505,7 +519,7 @@ export function validateAdminVoucherInput(
   } else {
     if (
       typeof rec.discount_percent !== "number" ||
-      !Number.isInteger(rec.discount_percent) ||
+      !Number.isSafeInteger(rec.discount_percent) ||
       rec.discount_percent < 1 ||
       rec.discount_percent > 100
     ) {
@@ -518,7 +532,7 @@ export function validateAdminVoucherInput(
     discountPercent = rec.discount_percent;
     if (
       typeof rec.max_discount_vnd !== "number" ||
-      !Number.isInteger(rec.max_discount_vnd) ||
+      !Number.isSafeInteger(rec.max_discount_vnd) ||
       rec.max_discount_vnd <= 0
     ) {
       return {
@@ -531,7 +545,7 @@ export function validateAdminVoucherInput(
   }
 
   const rawMinOrder = rec.min_order_vnd ?? 0;
-  if (typeof rawMinOrder !== "number" || !Number.isInteger(rawMinOrder) || rawMinOrder < 0) {
+  if (typeof rawMinOrder !== "number" || !Number.isSafeInteger(rawMinOrder) || rawMinOrder < 0) {
     return {
       ok: false,
       code: "INVALID_MIN_ORDER_VND",
@@ -539,7 +553,7 @@ export function validateAdminVoucherInput(
     };
   }
 
-  if (typeof rec.quota !== "number" || !Number.isInteger(rec.quota) || rec.quota < 1) {
+  if (typeof rec.quota !== "number" || !Number.isSafeInteger(rec.quota) || rec.quota < 1) {
     return {
       ok: false,
       code: "INVALID_QUOTA",
@@ -550,7 +564,7 @@ export function validateAdminVoucherInput(
   const rawPerUser = rec.per_user_limit ?? 1;
   if (
     typeof rawPerUser !== "number" ||
-    !Number.isInteger(rawPerUser) ||
+    !Number.isSafeInteger(rawPerUser) ||
     rawPerUser < 1 ||
     rawPerUser > rec.quota
   ) {
@@ -562,7 +576,7 @@ export function validateAdminVoucherInput(
   }
 
   const rawBudget = rec.budget_vnd ?? 0;
-  if (typeof rawBudget !== "number" || !Number.isInteger(rawBudget) || rawBudget < 0) {
+  if (typeof rawBudget !== "number" || !Number.isSafeInteger(rawBudget) || rawBudget < 0) {
     return {
       ok: false,
       code: "INVALID_BUDGET_VND",
@@ -607,6 +621,207 @@ export function validateAdminVoucherInput(
       ends_at: new Date(endMs).toISOString(),
     },
   };
+}
+
+/**
+ * Validates PUT /api/admin/vouchers/[id] payloads (UC-A07).
+ * Supports both full edits (unused voucher) and restricted edits (used voucher: name, quota, budget_vnd, ends_at).
+ */
+export function validateAdminVoucherUpdateInput(
+  input: unknown,
+  opts?: { existingStartsAt?: string | null; minQuota?: number; minBudgetVnd?: number }
+): ValidationResult<ValidatedAdminVoucherUpdateInput> {
+  const rec = asRecord(input);
+  const name = asString(rec.name);
+  if (name.length < 2 || name.length > 160) {
+    return {
+      ok: false,
+      code: "INVALID_VOUCHER_NAME",
+      message: "Tên chương trình mã giảm giá cần từ 2 đến 160 ký tự.",
+    };
+  }
+
+  if (typeof rec.quota !== "number" || !Number.isSafeInteger(rec.quota) || rec.quota < 1) {
+    return {
+      ok: false,
+      code: "INVALID_QUOTA",
+      message: "Tổng số lượt sử dụng phải là số nguyên lớn hơn hoặc bằng 1.",
+    };
+  }
+  if (typeof opts?.minQuota === "number" && rec.quota < opts.minQuota) {
+    return {
+      ok: false,
+      code: "INVALID_QUOTA",
+      message: `Tổng số lượt không được nhỏ hơn mức hiện tại (${opts.minQuota}) khi mã đã có lượt sử dụng.`,
+    };
+  }
+
+  const rawBudget = rec.budget_vnd ?? 0;
+  if (typeof rawBudget !== "number" || !Number.isSafeInteger(rawBudget) || rawBudget < 0) {
+    return {
+      ok: false,
+      code: "INVALID_BUDGET_VND",
+      message: "Ngân sách tối đa phải là số nguyên VND không âm.",
+    };
+  }
+  if (
+    typeof opts?.minBudgetVnd === "number" &&
+    opts.minBudgetVnd > 0 &&
+    rawBudget > 0 &&
+    rawBudget < opts.minBudgetVnd
+  ) {
+    return {
+      ok: false,
+      code: "INVALID_BUDGET_VND",
+      message: "Ngân sách tối đa không được giảm thấp hơn mức cũ khi mã đã có lượt sử dụng.",
+    };
+  }
+
+  const endsAt = asString(rec.ends_at);
+  const endMs = Date.parse(endsAt);
+  if (!endsAt || Number.isNaN(endMs)) {
+    return {
+      ok: false,
+      code: "INVALID_VOUCHER_WINDOW",
+      message: "Thời gian kết thúc mã giảm giá chưa hợp lệ.",
+    };
+  }
+
+  const startsAtRaw = asString(rec.starts_at);
+  let normalizedStartsAt: string | undefined;
+  const compareStartIso = startsAtRaw || (opts?.existingStartsAt ?? "").trim();
+  if (startsAtRaw) {
+    const sMs = Date.parse(startsAtRaw);
+    if (Number.isNaN(sMs)) {
+      return {
+        ok: false,
+        code: "INVALID_VOUCHER_WINDOW",
+        message: "Thời gian bắt đầu mã giảm giá chưa hợp lệ.",
+      };
+    }
+    if (endMs <= sMs) {
+      return {
+        ok: false,
+        code: "INVALID_VOUCHER_WINDOW",
+        message: "Thời gian kết thúc phải sau thời gian bắt đầu.",
+      };
+    }
+    normalizedStartsAt = new Date(sMs).toISOString();
+  } else if (compareStartIso) {
+    const sMs = Date.parse(compareStartIso);
+    if (!Number.isNaN(sMs) && endMs <= sMs) {
+      return {
+        ok: false,
+        code: "INVALID_VOUCHER_WINDOW",
+        message: "Thời gian kết thúc phải sau thời gian bắt đầu.",
+      };
+    }
+  }
+
+  const out: ValidatedAdminVoucherUpdateInput = {
+    name,
+    quota: rec.quota,
+    budget_vnd: rawBudget,
+    ...(normalizedStartsAt ? { starts_at: normalizedStartsAt } : {}),
+    ends_at: new Date(endMs).toISOString(),
+  };
+
+  if (rec.discount_type !== undefined) {
+    const rawDiscountType = asString(rec.discount_type).toUpperCase();
+    if (rawDiscountType !== "FIXED" && rawDiscountType !== "PERCENT") {
+      return {
+        ok: false,
+        code: "INVALID_DISCOUNT_TYPE",
+        message: "Loại giảm giá chỉ hỗ trợ số tiền cố định hoặc phần trăm.",
+      };
+    }
+    out.discount_type = rawDiscountType;
+
+    if (rawDiscountType === "FIXED") {
+      if (
+        typeof rec.value_vnd !== "number" ||
+        !Number.isSafeInteger(rec.value_vnd) ||
+        rec.value_vnd <= 0
+      ) {
+        return {
+          ok: false,
+          code: "INVALID_VALUE_VND",
+          message: "Mức giảm cố định phải là số nguyên VND lớn hơn 0.",
+        };
+      }
+      out.value_vnd = rec.value_vnd;
+      out.discount_percent = 0;
+      const maxDisc = rec.max_discount_vnd ?? 0;
+      if (typeof maxDisc !== "number" || !Number.isSafeInteger(maxDisc) || maxDisc < 0) {
+        return {
+          ok: false,
+          code: "INVALID_MAX_DISCOUNT_VND",
+          message: "Giảm tối đa phải là số nguyên VND không âm.",
+        };
+      }
+      out.max_discount_vnd = maxDisc;
+    } else {
+      if (
+        typeof rec.discount_percent !== "number" ||
+        !Number.isSafeInteger(rec.discount_percent) ||
+        rec.discount_percent < 1 ||
+        rec.discount_percent > 100
+      ) {
+        return {
+          ok: false,
+          code: "INVALID_DISCOUNT_PERCENT",
+          message: "Phần trăm giảm giá phải là số nguyên từ 1 đến 100.",
+        };
+      }
+      if (
+        typeof rec.max_discount_vnd !== "number" ||
+        !Number.isSafeInteger(rec.max_discount_vnd) ||
+        rec.max_discount_vnd <= 0
+      ) {
+        return {
+          ok: false,
+          code: "INVALID_MAX_DISCOUNT_VND",
+          message: "Mã giảm giá theo phần trăm cần mức giảm tối đa là số nguyên VND lớn hơn 0.",
+        };
+      }
+      out.value_vnd = 0;
+      out.discount_percent = rec.discount_percent;
+      out.max_discount_vnd = rec.max_discount_vnd;
+    }
+  }
+
+  if (rec.min_order_vnd !== undefined) {
+    if (
+      typeof rec.min_order_vnd !== "number" ||
+      !Number.isSafeInteger(rec.min_order_vnd) ||
+      rec.min_order_vnd < 0
+    ) {
+      return {
+        ok: false,
+        code: "INVALID_MIN_ORDER_VND",
+        message: "Giá trị đơn tối thiểu phải là số nguyên VND không âm.",
+      };
+    }
+    out.min_order_vnd = rec.min_order_vnd;
+  }
+
+  if (rec.per_user_limit !== undefined) {
+    if (
+      typeof rec.per_user_limit !== "number" ||
+      !Number.isSafeInteger(rec.per_user_limit) ||
+      rec.per_user_limit < 1 ||
+      rec.per_user_limit > rec.quota
+    ) {
+      return {
+        ok: false,
+        code: "INVALID_PER_USER_LIMIT",
+        message: "Giới hạn mỗi người phải là số nguyên từ 1 đến tổng số lượt.",
+      };
+    }
+    out.per_user_limit = rec.per_user_limit;
+  }
+
+  return { ok: true, value: out };
 }
 
 /**

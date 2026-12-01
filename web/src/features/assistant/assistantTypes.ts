@@ -832,6 +832,12 @@ export function normalizeSellerReport(
       }
     }
 
+    const uuidLikeRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const cleanSubLabel = (raw: unknown): string | undefined => {
+      const value = asString(raw);
+      return value && !uuidLikeRe.test(value) ? value : undefined;
+    };
+
     const topProducts = Array.isArray(metrics.top_products)
       ? metrics.top_products
       : Array.isArray(metrics.topProducts)
@@ -843,7 +849,7 @@ export function normalizeSellerReport(
       if (!label) continue;
       rows.push({
         label,
-        subLabel: asString(item.product_id ?? item.productId ?? item.sku_code) || undefined,
+        subLabel: cleanSubLabel(item.sku_code ?? item.skuCode),
         unitsSold: asInt(item.units_sold ?? item.unitsSold ?? item.quantity),
         revenueVnd: asInt(item.revenue_vnd ?? item.revenueVnd),
       });
@@ -853,6 +859,7 @@ export function normalizeSellerReport(
   let tableColumns: string[] | undefined;
   let genericRows: Array<Record<string, string | number>> | undefined;
   if (rows.length === 0 && Array.isArray(src.rows) && src.rows.length > 0) {
+    const uuidLikeRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const parsedGeneric: Array<Record<string, string | number>> = [];
     const colSet = new Set<string>();
     for (const row of src.rows) {
@@ -864,10 +871,10 @@ export function normalizeSellerReport(
       const rev = asInt(row.revenue_vnd ?? row.revenueVnd ?? row.amount_vnd ?? row.revenue);
       if (label && (typeof units === "number" || typeof rev === "number")) {
         const extra = asString(row.status ?? row.note ?? row.extra) || undefined;
+        const rawSub = asString(row.sku_code ?? row.category ?? row.sub_label ?? row.subLabel);
         rows.push({
           label,
-          subLabel:
-            asString(row.sku_code ?? row.category ?? row.sub_label ?? row.subLabel) || undefined,
+          subLabel: rawSub && !uuidLikeRe.test(rawSub) ? rawSub : undefined,
           unitsSold: units,
           revenueVnd: rev,
           ...(extra ? { extra } : {}),

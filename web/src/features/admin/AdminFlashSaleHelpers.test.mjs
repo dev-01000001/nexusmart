@@ -16,6 +16,11 @@ import {
   validateCreateFlashSaleInput,
   validateFlashSaleItemStatusFilter,
 } from "./AdminFlashSaleHelpers.ts";
+import {
+  validateAdminVoucherInput,
+  validateAdminVoucherUpdateInput,
+} from "./adminComplaintsTypes.ts";
+import { isoToVnLocalInput, localVnInputToIso } from "./adminMeta.ts";
 
 const WEB_SRC = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
@@ -102,7 +107,10 @@ test("validateApproveFlashSaleItemInput requires a real boolean approve and rout
   const approved = validateApproveFlashSaleItemInput({ approve: true });
   assert.deepEqual(approved, { ok: true, value: { approve: true, reason: "" } });
 
-  const rejected = validateApproveFlashSaleItemInput({ approve: false, reason: "  Chưa đạt mức giảm  " });
+  const rejected = validateApproveFlashSaleItemInput({
+    approve: false,
+    reason: "  Chưa đạt mức giảm  ",
+  });
   assert.deepEqual(rejected, {
     ok: true,
     value: { approve: false, reason: "Chưa đạt mức giảm" },
@@ -254,13 +262,16 @@ test("mergeFlashSaleItems attaches PENDING and REJECTED items from ListFlashSale
 
 test("collectPaginatedFlashSaleItems loads multiple pages and validateFlashSaleItemStatusFilter guards query values", async () => {
   const seenPages = [];
-  const collected = await collectPaginatedFlashSaleItems(async (page, pageSize) => {
-    seenPages.push([page, pageSize]);
-    if (page === 1) {
-      return { items: [{ id: "a" }, { id: "b" }], page: 1, page_size: 2, total: 3 };
-    }
-    return { items: [{ id: "c" }], page: 2, page_size: 2, total: 3 };
-  }, { pageSize: 2, maxPages: 5 });
+  const collected = await collectPaginatedFlashSaleItems(
+    async (page, pageSize) => {
+      seenPages.push([page, pageSize]);
+      if (page === 1) {
+        return { items: [{ id: "a" }, { id: "b" }], page: 1, page_size: 2, total: 3 };
+      }
+      return { items: [{ id: "c" }], page: 2, page_size: 2, total: 3 };
+    },
+    { pageSize: 2, maxPages: 5 }
+  );
 
   assert.deepEqual(seenPages, [
     [1, 2],
@@ -279,17 +290,11 @@ test("collectPaginatedFlashSaleItems loads multiple pages and validateFlashSaleI
 });
 
 test("admin flash-sale BFF, SSR page, and client wire GET /flash-sale-items and mergeFlashSaleItems", () => {
-  const bffSrc = readFileSync(
-    resolve(WEB_SRC, "app/api/admin/flash-sale-items/route.ts"),
-    "utf8"
-  );
+  const bffSrc = readFileSync(resolve(WEB_SRC, "app/api/admin/flash-sale-items/route.ts"), "utf8");
   assert.ok(bffSrc.includes('assertCapability("flash_sales.read")'));
   assert.ok(bffSrc.includes('"/api/v1/admin/flash-sale-items"'));
 
-  const pageSrc = readFileSync(
-    resolve(WEB_SRC, "app/(admin)/admin/flash-sale/page.tsx"),
-    "utf8"
-  );
+  const pageSrc = readFileSync(resolve(WEB_SRC, "app/(admin)/admin/flash-sale/page.tsx"), "utf8");
   assert.ok(pageSrc.includes("/api/v1/admin/flash-sale-items"));
   assert.ok(pageSrc.includes("mergeFlashSaleItems"));
   assert.ok(pageSrc.includes("loadAdminFlashSaleItems"));
@@ -412,4 +417,121 @@ test("loadAdminFlashSaleItems fetches all status=PENDING pages separately, repor
   });
   assert.deepEqual(failed.items, []);
   assert.ok(failed.error && failed.error.length > 0);
+});
+
+test("UC-A07: admin platform voucher create/update validation, VN datetime round-trip, and UI wiring", () => {
+  // Valid FIXED platform voucher
+  const okCreate = validateAdminVoucherInput({
+    code: "san20k",
+    name: "Giảm 20k toàn nền tảng",
+    scope: "PLATFORM",
+    discount_type: "FIXED",
+    value_vnd: 20_000,
+    min_order_vnd: 100_000,
+    quota: 500,
+    per_user_limit: 2,
+    budget_vnd: 10_000_000,
+    starts_at: "2026-12-03T05:00:00.000Z",
+    ends_at: "2026-12-10T16:59:00.000Z",
+  });
+  assert.equal(okCreate.ok, true);
+  if (okCreate.ok) {
+    assert.equal(okCreate.value.code, "SAN20K");
+    assert.equal(okCreate.value.value_vnd, 20_000);
+  }
+
+  // Rejects float VND, zero quota, inverted window, and per_user_limit > quota
+  assert.equal(
+    validateAdminVoucherInput({
+      code: "BADFLOAT",
+      name: "Sai số thực",
+      scope: "PLATFORM",
+      discount_type: "FIXED",
+      value_vnd: 19999.5,
+      quota: 10,
+      starts_at: "2026-12-03T05:00:00Z",
+      ends_at: "2026-12-05T05:00:00Z",
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAdminVoucherInput({
+      code: "ZEROQUOTA",
+      name: "Quota bằng 0",
+      scope: "FREESHIP",
+      discount_type: "FIXED",
+      value_vnd: 15_000,
+      quota: 0,
+      starts_at: "2026-12-03T05:00:00Z",
+      ends_at: "2026-12-05T05:00:00Z",
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateAdminVoucherInput({
+      code: "BADWIN",
+      name: "Sai khung giờ",
+      scope: "PLATFORM",
+      discount_type: "PERCENT",
+      discount_percent: 10,
+      max_discount_vnd: 50_000,
+      quota: 20,
+      starts_at: "2026-12-10T05:00:00Z",
+      ends_at: "2026-12-03T05:00:00Z",
+    }).ok,
+    false
+  );
+
+  // Update validator: full edit on unused voucher + restricted edit on used voucher
+  const okUpdateFull = validateAdminVoucherUpdateInput({
+    name: "Cập nhật tên mới",
+    discount_type: "PERCENT",
+    discount_percent: 15,
+    max_discount_vnd: 40_000,
+    min_order_vnd: 150_000,
+    quota: 200,
+    per_user_limit: 1,
+    budget_vnd: 8_000_000,
+    starts_at: "2026-12-03T05:00:00Z",
+    ends_at: "2026-12-15T05:00:00Z",
+  });
+  assert.equal(okUpdateFull.ok, true);
+
+  const okUpdateUsed = validateAdminVoucherUpdateInput(
+    {
+      name: "Gia hạn đợt cuối năm",
+      quota: 600,
+      budget_vnd: 12_000_000,
+      ends_at: "2026-12-20T05:00:00Z",
+    },
+    { existingStartsAt: "2026-12-03T05:00:00Z", minQuota: 500, minBudgetVnd: 10_000_000 }
+  );
+  assert.equal(okUpdateUsed.ok, true);
+
+  const badQuotaShrink = validateAdminVoucherUpdateInput(
+    {
+      name: "Giảm quota trái phép",
+      quota: 400,
+      budget_vnd: 10_000_000,
+      ends_at: "2026-12-20T05:00:00Z",
+    },
+    { existingStartsAt: "2026-12-03T05:00:00Z", minQuota: 500 }
+  );
+  assert.equal(badQuotaShrink.ok, false);
+
+  // VN datetime-local round-trip
+  const localStr = "2026-12-05T14:30";
+  const iso = localVnInputToIso(localStr);
+  assert.equal(iso, "2026-12-05T07:30:00.000Z");
+  assert.equal(isoToVnLocalInput(iso), localStr);
+
+  // AdminFlashSaleClient wires POST/PUT /api/admin/vouchers, vouchers.write, and used_budget_vnd
+  const clientSrc = readFileSync(
+    resolve(WEB_SRC, "app/(admin)/admin/flash-sale/AdminFlashSaleClient.tsx"),
+    "utf8"
+  );
+  assert.ok(clientSrc.includes("vouchers.write"));
+  assert.ok(clientSrc.includes('"/api/admin/vouchers"'));
+  assert.ok(clientSrc.includes("/api/admin/vouchers/"));
+  assert.ok(clientSrc.includes("used_budget_vnd"));
 });

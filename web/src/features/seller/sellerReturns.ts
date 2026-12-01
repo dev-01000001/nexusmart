@@ -709,3 +709,70 @@ export function formatSellerAddressLine(
   }
   return parts.join(", ");
 }
+
+/**
+ * Builds the BFF URL for listing seller chat conversations with optional `unreplied_only=true` (UC-S09).
+ */
+export function buildSellerChatConversationsUrl(opts?: { unrepliedOnly?: boolean }): string {
+  return opts?.unrepliedOnly
+    ? "/api/seller/chat/conversations?unreplied_only=true"
+    : "/api/seller/chat/conversations";
+}
+
+export interface ChatProductContext {
+  productId: string;
+  productName?: string;
+}
+
+/**
+ * Finds the most recent product card in a seller chat thread so AI suggest-reply
+ * can load live product context via `product_id` (UC-AI10).
+ */
+export function extractLatestProductContextFromMessages(
+  messages: ReadonlyArray<{
+    kind?: string | null;
+    ref_id?: string | null;
+    body?: string | null;
+    metadata?: Record<string, unknown> | null;
+  }>
+): ChatProductContext | null {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i];
+    if (!msg || (msg.kind ?? "").trim().toLowerCase() !== "product") continue;
+
+    let parsedBody: Record<string, unknown> | null = null;
+    const rawBody = typeof msg.body === "string" ? msg.body.trim() : "";
+    if (rawBody.startsWith("{")) {
+      try {
+        const parsed: unknown = JSON.parse(rawBody);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          parsedBody = parsed as Record<string, unknown>;
+        }
+      } catch {
+        parsedBody = null;
+      }
+    }
+
+    const meta = msg.metadata && typeof msg.metadata === "object" ? msg.metadata : null;
+    const productId = (
+      (typeof msg.ref_id === "string" ? msg.ref_id : "") ||
+      (typeof meta?.product_id === "string" ? meta.product_id : "") ||
+      (typeof parsedBody?.product_id === "string" ? parsedBody.product_id : "")
+    ).trim();
+    if (!productId) continue;
+
+    const rawName = (
+      (typeof meta?.name === "string" ? meta.name : "") ||
+      (typeof meta?.product_name === "string" ? meta.product_name : "") ||
+      (typeof parsedBody?.name === "string" ? parsedBody.name : "") ||
+      (typeof parsedBody?.product_name === "string" ? parsedBody.product_name : "") ||
+      (!rawBody.startsWith("{") ? rawBody : "")
+    ).trim();
+
+    return {
+      productId,
+      ...(rawName ? { productName: rawName } : {}),
+    };
+  }
+  return null;
+}

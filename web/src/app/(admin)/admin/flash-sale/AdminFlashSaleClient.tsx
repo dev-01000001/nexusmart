@@ -50,12 +50,18 @@ import {
   formatVoucherBenefit,
 } from "@/lib/format";
 import type { GatewayCategory, GatewayVoucher, PaginatedResponse } from "@/lib/gateway-types";
-import { localVnInputToIso } from "@/features/admin/adminMeta";
+import { isoToVnLocalInput, localVnInputToIso } from "@/features/admin/adminMeta";
 import type {
   GwAdminFlashSaleExtended,
   GwAdminFlashSaleItemExtended,
 } from "@/features/admin/adminApiTypes";
-import { getVoucherScopeMeta } from "@/features/admin/adminComplaintsTypes";
+import {
+  getVoucherScopeMeta,
+  validateAdminVoucherInput,
+  validateAdminVoucherUpdateInput,
+  type AdminVoucherDiscountType,
+  type AdminVoucherScope,
+} from "@/features/admin/adminComplaintsTypes";
 import {
   canEndFlashSaleEarly,
   computeFlashDiscountPercent,
@@ -112,6 +118,39 @@ function defaultWindowRange(baseMs: number): { startLocal: string; endLocal: str
   };
 }
 
+function defaultVoucherRange(baseMs: number): { startLocal: string; endLocal: string } {
+  const startDate = formatVnIsoDate(baseMs);
+  const endDate = formatVnIsoDate(baseMs + 7 * 24 * 3600_000);
+  return {
+    startLocal: `${startDate}T00:00`,
+    endLocal: `${endDate}T23:59`,
+  };
+}
+
+function parseStrictWholeNumber(raw: string): number {
+  const clean = raw.trim();
+  if (!clean) return Number.NaN;
+  if (!/^\d+$/.test(clean)) return Number.NaN;
+  const n = Number(clean);
+  return Number.isSafeInteger(n) ? n : Number.NaN;
+}
+
+interface VoucherFormState {
+  code: string;
+  name: string;
+  scope: AdminVoucherScope;
+  discountType: AdminVoucherDiscountType;
+  valueVnd: string;
+  discountPercent: string;
+  maxDiscountVnd: string;
+  minOrderVnd: string;
+  quota: string;
+  perUserLimit: string;
+  budgetVnd: string;
+  startLocal: string;
+  endLocal: string;
+}
+
 function getItemStatusMeta(status: string): { label: string; tone: StatusTone } {
   const upper = status.toUpperCase();
   switch (upper) {
@@ -155,12 +194,38 @@ function FlashSaleWorkspace({
   const canWriteFlashSales = roleHasCapability(user.role, "flash_sales.write");
   const canApproveItems = roleHasCapability(user.role, "flash_sales.items.approve");
   const canReadVouchers = roleHasCapability(user.role, "vouchers.read");
+  const canWriteVouchers = roleHasCapability(user.role, "vouchers.write");
 
   const [flashSales, setFlashSales] = useState<GwAdminFlashSaleExtended[]>(initialFlashSales);
   const [itemsError, setItemsError] = useState<string | null>(initialItemsError);
   const [itemsMeta, setItemsMeta] = useState<FlashSaleItemsLoadMeta | null>(initialItemsMeta);
   const [vouchers, setVouchers] = useState<GatewayVoucher[]>(initialVouchers);
   const [vouchersLoading, setVouchersLoading] = useState(false);
+
+  // Platform voucher create / edit sheet state (UC-A07)
+  const [voucherSheetOpen, setVoucherSheetOpen] = useState(false);
+  const [editingVoucher, setEditingVoucher] = useState<GatewayVoucher | null>(null);
+  const [voucherForm, setVoucherForm] = useState<VoucherFormState>(() => {
+    const range = defaultVoucherRange(serverNowMs ?? Date.now());
+    return {
+      code: "",
+      name: "",
+      scope: "PLATFORM",
+      discountType: "FIXED",
+      valueVnd: "20000",
+      discountPercent: "10",
+      maxDiscountVnd: "50000",
+      minOrderVnd: "0",
+      quota: "100",
+      perUserLimit: "1",
+      budgetVnd: "0",
+      startLocal: range.startLocal,
+      endLocal: range.endLocal,
+    };
+  });
+  const [voucherFormError, setVoucherFormError] = useState<string | null>(null);
+  const [voucherSaving, setVoucherSaving] = useState(false);
+  const [togglingVoucherId, setTogglingVoucherId] = useState<string | null>(null);
 
   const initialTotalItems = initialFlashSales.reduce((s, f) => s + (f.items?.length ?? 0), 0);
   const [activeTab, setActiveTab] = useState<FlashTab>(
@@ -304,6 +369,211 @@ function FlashSaleWorkspace({
       setVouchersLoading(false);
     }
   }, [canReadVouchers, showToast]);
+
+  const openCreateVoucherSheet = () => {
+    const range = defaultVoucherRange(Date.now());
+    setEditingVoucher(null);
+    setVoucherForm({
+      code: "",
+      name: "",
+      scope: "PLATFORM",
+      discountType: "FIXED",
+      valueVnd: "20000",
+      discountPercent: "10",
+      maxDiscountVnd: "50000",
+      minOrderVnd: "0",
+      quota: "100",
+      perUserLimit: "1",
+      budgetVnd: "0",
+      startLocal: range.startLocal,
+      endLocal: range.endLocal,
+    });
+    setVoucherFormError(null);
+    setVoucherSheetOpen(true);
+  };
+
+  const openEditVoucherSheet = (v: GatewayVoucher) => {
+    const range = defaultVoucherRange(Date.now());
+    const scopeUpper = v.scope.toUpperCase();
+    const dtUpper = v.discount_type.toUpperCase();
+    setEditingVoucher(v);
+    setVoucherForm({
+      code: v.code,
+      name: v.name,
+      scope: scopeUpper === "FREESHIP" ? "FREESHIP" : "PLATFORM",
+      discountType: dtUpper === "PERCENT" ? "PERCENT" : "FIXED",
+      valueVnd: String(Math.max(0, Math.trunc(v.value_vnd || 0))),
+      discountPercent: String(Math.max(0, Math.trunc(v.discount_percent || 0))),
+      maxDiscountVnd: String(Math.max(0, Math.trunc(v.max_discount_vnd || 0))),
+      minOrderVnd: String(Math.max(0, Math.trunc(v.min_order_vnd || 0))),
+      quota: String(Math.max(1, Math.trunc(v.quota || 1))),
+      perUserLimit: String(Math.max(1, Math.trunc(v.per_user_limit || 1))),
+      budgetVnd: String(Math.max(0, Math.trunc(v.budget_vnd || 0))),
+      startLocal: isoToVnLocalInput(v.starts_at) || range.startLocal,
+      endLocal: isoToVnLocalInput(v.ends_at) || range.endLocal,
+    });
+    setVoucherFormError(null);
+    setVoucherSheetOpen(true);
+  };
+
+  const handleSubmitVoucher = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canWriteVouchers || voucherSaving) return;
+
+    const startsIso = localVnInputToIso(voucherForm.startLocal);
+    const endsIso = localVnInputToIso(voucherForm.endLocal);
+    const quota = parseStrictWholeNumber(voucherForm.quota);
+    const budgetVnd =
+      voucherForm.budgetVnd.trim() === "" ? 0 : parseStrictWholeNumber(voucherForm.budgetVnd);
+
+    if (!editingVoucher) {
+      const minOrderVnd =
+        voucherForm.minOrderVnd.trim() === "" ? 0 : parseStrictWholeNumber(voucherForm.minOrderVnd);
+      const perUserLimit = parseStrictWholeNumber(voucherForm.perUserLimit);
+      const rawPayload = {
+        code: voucherForm.code.trim().toUpperCase(),
+        name: voucherForm.name.trim(),
+        scope: voucherForm.scope,
+        discount_type: voucherForm.discountType,
+        value_vnd:
+          voucherForm.discountType === "FIXED" ? parseStrictWholeNumber(voucherForm.valueVnd) : 0,
+        discount_percent:
+          voucherForm.discountType === "PERCENT"
+            ? parseStrictWholeNumber(voucherForm.discountPercent)
+            : 0,
+        max_discount_vnd:
+          voucherForm.discountType === "PERCENT"
+            ? parseStrictWholeNumber(voucherForm.maxDiscountVnd)
+            : voucherForm.maxDiscountVnd.trim() === ""
+              ? 0
+              : parseStrictWholeNumber(voucherForm.maxDiscountVnd),
+        min_order_vnd: minOrderVnd,
+        quota,
+        per_user_limit: perUserLimit,
+        budget_vnd: budgetVnd,
+        starts_at: startsIso,
+        ends_at: endsIso,
+      };
+      const check = validateAdminVoucherInput(rawPayload);
+      if (!check.ok) {
+        setVoucherFormError(check.message);
+        return;
+      }
+
+      setVoucherSaving(true);
+      setVoucherFormError(null);
+      try {
+        await api<{ voucher: GatewayVoucher }>("/api/admin/vouchers", {
+          method: "POST",
+          body: check.value,
+        });
+        showToast(`Đã tạo mã giảm giá ${check.value.code}.`);
+        setVoucherSheetOpen(false);
+        await reloadVouchers();
+        router.refresh();
+      } catch (err) {
+        setVoucherFormError(
+          getErrorMessage(err, "Không thể tạo mã giảm giá của nền tảng. Vui lòng thử lại.")
+        );
+      } finally {
+        setVoucherSaving(false);
+      }
+      return;
+    }
+
+    const isUsed = editingVoucher.used_count > 0;
+    const rawUpdate = isUsed
+      ? {
+          name: voucherForm.name.trim(),
+          quota,
+          budget_vnd: budgetVnd,
+          ends_at: endsIso,
+        }
+      : {
+          name: voucherForm.name.trim(),
+          discount_type: voucherForm.discountType,
+          value_vnd:
+            voucherForm.discountType === "FIXED" ? parseStrictWholeNumber(voucherForm.valueVnd) : 0,
+          discount_percent:
+            voucherForm.discountType === "PERCENT"
+              ? parseStrictWholeNumber(voucherForm.discountPercent)
+              : 0,
+          max_discount_vnd:
+            voucherForm.discountType === "PERCENT"
+              ? parseStrictWholeNumber(voucherForm.maxDiscountVnd)
+              : voucherForm.maxDiscountVnd.trim() === ""
+                ? 0
+                : parseStrictWholeNumber(voucherForm.maxDiscountVnd),
+          min_order_vnd:
+            voucherForm.minOrderVnd.trim() === ""
+              ? 0
+              : parseStrictWholeNumber(voucherForm.minOrderVnd),
+          quota,
+          per_user_limit: parseStrictWholeNumber(voucherForm.perUserLimit),
+          budget_vnd: budgetVnd,
+          starts_at: startsIso,
+          ends_at: endsIso,
+        };
+
+    const check = validateAdminVoucherUpdateInput(rawUpdate, {
+      existingStartsAt: editingVoucher.starts_at,
+      minQuota: isUsed ? editingVoucher.quota : undefined,
+      minBudgetVnd: isUsed ? editingVoucher.budget_vnd : undefined,
+    });
+    if (!check.ok) {
+      setVoucherFormError(check.message);
+      return;
+    }
+
+    setVoucherSaving(true);
+    setVoucherFormError(null);
+    try {
+      await api<{ voucher: GatewayVoucher }>(
+        `/api/admin/vouchers/${encodeURIComponent(editingVoucher.id)}`,
+        {
+          method: "PUT",
+          body: check.value,
+        }
+      );
+      showToast(`Đã cập nhật mã giảm giá ${editingVoucher.code}.`);
+      setVoucherSheetOpen(false);
+      setEditingVoucher(null);
+      await reloadVouchers();
+      router.refresh();
+    } catch (err) {
+      setVoucherFormError(
+        getErrorMessage(err, "Không thể cập nhật mã giảm giá. Vui lòng thử lại.")
+      );
+    } finally {
+      setVoucherSaving(false);
+    }
+  };
+
+  const handleToggleVoucherStatus = async (v: GatewayVoucher) => {
+    if (!canWriteVouchers || togglingVoucherId) return;
+    const isCurrentlyActive = (v.status ?? "").toUpperCase() !== "PAUSED" && v.is_active;
+    const nextStatus = isCurrentlyActive ? "PAUSED" : "ACTIVE";
+    setTogglingVoucherId(v.id);
+    try {
+      await api<{ voucher: GatewayVoucher }>(
+        `/api/admin/vouchers/${encodeURIComponent(v.id)}/status`,
+        {
+          method: "PATCH",
+          body: { status: nextStatus },
+        }
+      );
+      showToast(
+        nextStatus === "PAUSED"
+          ? `Đã tạm dừng mã giảm giá ${v.code}.`
+          : `Đã kích hoạt lại mã giảm giá ${v.code}.`
+      );
+      await reloadVouchers();
+    } catch (err) {
+      showToast(getErrorMessage(err, "Không thể đổi trạng thái mã giảm giá. Vui lòng thử lại."));
+    } finally {
+      setTogglingVoucherId(null);
+    }
+  };
 
   const entries = useMemo(
     () => flashSales.flatMap((fs) => (fs.items ?? []).map((item) => ({ flashSale: fs, item }))),
@@ -1329,29 +1599,38 @@ function FlashSaleWorkspace({
           </IndexTable>
         </TabsContent>
 
-        {/* TAB 3: PLATFORM VOUCHERS (READ-ONLY) */}
+        {/* TAB 3: PLATFORM VOUCHERS (UC-A07) */}
         {canReadVouchers ? (
           <TabsContent value="vouchers" className="space-y-3">
-            <Alert>
-              <Info className="size-4" aria-hidden="true" />
-              <AlertDescription>
-                Mã giảm giá của nền tảng và Miễn phí vận chuyển đang ở chế độ chỉ đọc để đối chiếu
-                lịch sử khuyến mãi.
-              </AlertDescription>
-            </Alert>
+            {!canWriteVouchers ? (
+              <Alert>
+                <Info className="size-4" aria-hidden="true" />
+                <AlertDescription>
+                  Tài khoản hiện tại chỉ có quyền xem mã giảm giá của nền tảng.
+                </AlertDescription>
+              </Alert>
+            ) : null}
 
             <IndexTable
               toolbar={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  disabled={vouchersLoading}
-                  onClick={() => void reloadVouchers()}
-                >
-                  <RefreshCw className="size-3.5" aria-hidden="true" />
-                  <span>{vouchersLoading ? "Đang tải..." : "Làm mới"}</span>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {canWriteVouchers ? (
+                    <Button type="button" size="xs" onClick={openCreateVoucherSheet}>
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>Tạo mã giảm giá</span>
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={vouchersLoading}
+                    onClick={() => void reloadVouchers()}
+                  >
+                    <RefreshCw className="size-3.5" aria-hidden="true" />
+                    <span>{vouchersLoading ? "Đang tải..." : "Làm mới"}</span>
+                  </Button>
+                </div>
               }
             >
               <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/35 px-4 py-2.5">
@@ -1379,6 +1658,19 @@ function FlashSaleWorkspace({
                   <EmptyState
                     icon={Ticket}
                     title="Chưa có mã giảm giá nào của nền tảng"
+                    description={
+                      canWriteVouchers
+                        ? "Tạo mã giảm giá toàn nền tảng hoặc miễn phí vận chuyển đầu tiên."
+                        : undefined
+                    }
+                    action={
+                      canWriteVouchers ? (
+                        <Button type="button" size="sm" onClick={openCreateVoucherSheet}>
+                          <Plus className="size-4" aria-hidden="true" />
+                          <span>Tạo mã giảm giá</span>
+                        </Button>
+                      ) : undefined
+                    }
                     className="shadow-none"
                   />
                 </div>
@@ -1392,14 +1684,25 @@ function FlashSaleWorkspace({
                           <TableHead>Phạm vi</TableHead>
                           <TableHead>Ưu đãi</TableHead>
                           <TableHead className="text-right">Đã dùng / tổng</TableHead>
+                          <TableHead className="text-right">Ngân sách đã dùng</TableHead>
                           <TableHead>Hiệu lực</TableHead>
                           <TableHead>Trạng thái</TableHead>
+                          {canWriteVouchers ? (
+                            <TableHead className="text-right">Thao tác</TableHead>
+                          ) : null}
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {visibleVouchers.map((v) => {
                           const scopeMeta = getVoucherScopeMeta(v.scope);
                           const statusMeta = getVoucherStatusBadge(v);
+                          const isDeleted = (v.status ?? "").toUpperCase() === "DELETED";
+                          const isPlatformEditable =
+                            !isDeleted &&
+                            (v.scope.toUpperCase() === "PLATFORM" ||
+                              v.scope.toUpperCase() === "FREESHIP");
+                          const isPaused =
+                            (v.status ?? "").toUpperCase() === "PAUSED" || !v.is_active;
                           return (
                             <TableRow key={v.id}>
                               <TableCell className="whitespace-normal">
@@ -1424,6 +1727,16 @@ function FlashSaleWorkspace({
                               <TableCell className="text-right tabular-nums">
                                 {formatInt(v.used_count)} / {formatInt(v.quota)}
                               </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                <div className="font-medium text-foreground">
+                                  {formatVnd(v.used_budget_vnd ?? 0)}
+                                </div>
+                                <div className="text-xs text-muted-foreground">
+                                  {v.budget_vnd > 0
+                                    ? `/ ${formatVnd(v.budget_vnd)}`
+                                    : "Không giới hạn"}
+                                </div>
+                              </TableCell>
                               <TableCell className="text-xs text-muted-foreground tabular-nums">
                                 <div>{v.starts_at ? formatDateTimeVi(v.starts_at) : "—"}</div>
                                 <div>đến {v.ends_at ? formatDateTimeVi(v.ends_at) : "—"}</div>
@@ -1431,6 +1744,37 @@ function FlashSaleWorkspace({
                               <TableCell>
                                 <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
                               </TableCell>
+                              {canWriteVouchers ? (
+                                <TableCell className="text-right">
+                                  {isPlatformEditable ? (
+                                    <div className="inline-flex items-center justify-end gap-1.5">
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="xs"
+                                        onClick={() => openEditVoucherSheet(v)}
+                                      >
+                                        Sửa
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="xs"
+                                        disabled={togglingVoucherId === v.id}
+                                        onClick={() => void handleToggleVoucherStatus(v)}
+                                      >
+                                        {togglingVoucherId === v.id
+                                          ? "Đang lưu..."
+                                          : isPaused
+                                            ? "Kích hoạt"
+                                            : "Tạm dừng"}
+                                      </Button>
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground">—</span>
+                                  )}
+                                </TableCell>
+                              ) : null}
                             </TableRow>
                           );
                         })}
@@ -1441,6 +1785,12 @@ function FlashSaleWorkspace({
                   <div className="md:hidden">
                     {visibleVouchers.map((v) => {
                       const statusMeta = getVoucherStatusBadge(v);
+                      const isDeleted = (v.status ?? "").toUpperCase() === "DELETED";
+                      const isPlatformEditable =
+                        canWriteVouchers &&
+                        !isDeleted &&
+                        (v.scope.toUpperCase() === "PLATFORM" ||
+                          v.scope.toUpperCase() === "FREESHIP");
                       return (
                         <IndexRowCard
                           key={v.id}
@@ -1455,8 +1805,14 @@ function FlashSaleWorkspace({
                               <span className="tabular-nums">
                                 {formatInt(v.used_count)}/{formatInt(v.quota)} lượt
                               </span>
+                              <span>·</span>
+                              <span className="tabular-nums">
+                                Đã dùng {formatVnd(v.used_budget_vnd ?? 0)}
+                                {v.budget_vnd > 0 ? ` / ${formatVnd(v.budget_vnd)}` : ""}
+                              </span>
                             </>
                           }
+                          onClick={isPlatformEditable ? () => openEditVoucherSheet(v) : undefined}
                         />
                       );
                     })}
@@ -1667,6 +2023,314 @@ function FlashSaleWorkspace({
               </div>
             </>
           ) : null}
+        </SheetContent>
+      </Sheet>
+
+      {/* Sheet: Create / Edit Platform Voucher (UC-A07) */}
+      <Sheet
+        open={voucherSheetOpen}
+        onOpenChange={(open) => {
+          if (!open && !voucherSaving) {
+            setVoucherSheetOpen(false);
+            setEditingVoucher(null);
+            setVoucherFormError(null);
+          }
+        }}
+      >
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+          <SheetHeader className="border-b border-border pb-4">
+            <SheetTitle>
+              {editingVoucher
+                ? `Sửa mã giảm giá ${editingVoucher.code}`
+                : "Tạo mã giảm giá của nền tảng"}
+            </SheetTitle>
+            <SheetDescription>
+              {editingVoucher
+                ? editingVoucher.used_count > 0
+                  ? `Mã đã có ${formatInt(editingVoucher.used_count)} lượt dùng (${formatVnd(editingVoucher.used_budget_vnd ?? 0)}). Chỉ được đổi tên, tăng lượt/ngân sách và gia hạn kết thúc.`
+                  : "Cập nhật điều kiện áp dụng, số lượt và thời gian hiệu lực của mã giảm giá."
+                : "Thiết lập mã giảm giá toàn nền tảng hoặc miễn phí vận chuyển với số tiền VND nguyên."}
+            </SheetDescription>
+          </SheetHeader>
+
+          <form
+            className="space-y-4 px-4 pb-6"
+            onSubmit={(e) => void handleSubmitVoucher(e)}
+            noValidate
+          >
+            {(() => {
+              const lockCoreFields = Boolean(editingVoucher && editingVoucher.used_count > 0);
+              return (
+                <FieldGroup className="gap-3.5">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="admin-voucher-code">Mã giảm giá</FieldLabel>
+                      <Input
+                        id="admin-voucher-code"
+                        type="text"
+                        value={voucherForm.code}
+                        disabled={Boolean(editingVoucher) || voucherSaving}
+                        onChange={(e) =>
+                          setVoucherForm((prev) => ({
+                            ...prev,
+                            code: e.target.value.toUpperCase(),
+                          }))
+                        }
+                        placeholder="VD: SAN20K"
+                        className="bg-card uppercase"
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="admin-voucher-scope">Phạm vi</FieldLabel>
+                      <FilterSelect
+                        ariaLabel="Phạm vi mã giảm giá"
+                        value={voucherForm.scope}
+                        onValueChange={(val) => {
+                          if (editingVoucher) return;
+                          setVoucherForm((prev) => ({
+                            ...prev,
+                            scope: val === "FREESHIP" ? "FREESHIP" : "PLATFORM",
+                          }));
+                        }}
+                        options={[
+                          { value: "PLATFORM", label: "Toàn nền tảng" },
+                          { value: "FREESHIP", label: "Miễn phí vận chuyển" },
+                        ]}
+                      />
+                    </Field>
+                  </div>
+
+                  <Field>
+                    <FieldLabel htmlFor="admin-voucher-name">Tên chương trình</FieldLabel>
+                    <Input
+                      id="admin-voucher-name"
+                      type="text"
+                      value={voucherForm.name}
+                      disabled={voucherSaving}
+                      onChange={(e) =>
+                        setVoucherForm((prev) => ({ ...prev, name: e.target.value }))
+                      }
+                      placeholder="VD: Ưu đãi cuối tuần toàn nền tảng"
+                      className="bg-card"
+                    />
+                  </Field>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="admin-voucher-type">Loại giảm giá</FieldLabel>
+                      <FilterSelect
+                        ariaLabel="Loại giảm giá"
+                        value={voucherForm.discountType}
+                        onValueChange={(val) => {
+                          if (lockCoreFields) return;
+                          setVoucherForm((prev) => ({
+                            ...prev,
+                            discountType: val === "PERCENT" ? "PERCENT" : "FIXED",
+                          }));
+                        }}
+                        options={[
+                          { value: "FIXED", label: "Số tiền cố định (VND)" },
+                          { value: "PERCENT", label: "Phần trăm (%)" },
+                        ]}
+                      />
+                    </Field>
+
+                    {voucherForm.discountType === "FIXED" ? (
+                      <Field>
+                        <FieldLabel htmlFor="admin-voucher-value">Mức giảm (VND)</FieldLabel>
+                        <Input
+                          id="admin-voucher-value"
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={voucherForm.valueVnd}
+                          disabled={lockCoreFields || voucherSaving}
+                          onChange={(e) =>
+                            setVoucherForm((prev) => ({ ...prev, valueVnd: e.target.value }))
+                          }
+                          className="bg-card tabular-nums"
+                        />
+                      </Field>
+                    ) : (
+                      <Field>
+                        <FieldLabel htmlFor="admin-voucher-percent">Phần trăm giảm (%)</FieldLabel>
+                        <Input
+                          id="admin-voucher-percent"
+                          type="number"
+                          min={1}
+                          max={100}
+                          step={1}
+                          value={voucherForm.discountPercent}
+                          disabled={lockCoreFields || voucherSaving}
+                          onChange={(e) =>
+                            setVoucherForm((prev) => ({
+                              ...prev,
+                              discountPercent: e.target.value,
+                            }))
+                          }
+                          className="bg-card tabular-nums"
+                        />
+                      </Field>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {voucherForm.discountType === "PERCENT" ? (
+                      <Field>
+                        <FieldLabel htmlFor="admin-voucher-max-disc">Giảm tối đa (VND)</FieldLabel>
+                        <Input
+                          id="admin-voucher-max-disc"
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={voucherForm.maxDiscountVnd}
+                          disabled={lockCoreFields || voucherSaving}
+                          onChange={(e) =>
+                            setVoucherForm((prev) => ({
+                              ...prev,
+                              maxDiscountVnd: e.target.value,
+                            }))
+                          }
+                          className="bg-card tabular-nums"
+                        />
+                      </Field>
+                    ) : null}
+                    <Field>
+                      <FieldLabel htmlFor="admin-voucher-min-order">Đơn tối thiểu (VND)</FieldLabel>
+                      <Input
+                        id="admin-voucher-min-order"
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={voucherForm.minOrderVnd}
+                        disabled={lockCoreFields || voucherSaving}
+                        onChange={(e) =>
+                          setVoucherForm((prev) => ({ ...prev, minOrderVnd: e.target.value }))
+                        }
+                        className="bg-card tabular-nums"
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <Field>
+                      <FieldLabel htmlFor="admin-voucher-quota">Tổng lượt</FieldLabel>
+                      <Input
+                        id="admin-voucher-quota"
+                        type="number"
+                        min={
+                          editingVoucher && editingVoucher.used_count > 0 ? editingVoucher.quota : 1
+                        }
+                        step={1}
+                        value={voucherForm.quota}
+                        disabled={voucherSaving}
+                        onChange={(e) =>
+                          setVoucherForm((prev) => ({ ...prev, quota: e.target.value }))
+                        }
+                        className="bg-card tabular-nums"
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="admin-voucher-per-user">Mỗi người</FieldLabel>
+                      <Input
+                        id="admin-voucher-per-user"
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={voucherForm.perUserLimit}
+                        disabled={lockCoreFields || voucherSaving}
+                        onChange={(e) =>
+                          setVoucherForm((prev) => ({ ...prev, perUserLimit: e.target.value }))
+                        }
+                        className="bg-card tabular-nums"
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="admin-voucher-budget">Ngân sách tối đa (VND)</FieldLabel>
+                      <Input
+                        id="admin-voucher-budget"
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={voucherForm.budgetVnd}
+                        disabled={voucherSaving}
+                        onChange={(e) =>
+                          setVoucherForm((prev) => ({ ...prev, budgetVnd: e.target.value }))
+                        }
+                        className="bg-card tabular-nums"
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="admin-voucher-start">Bắt đầu (giờ VN)</FieldLabel>
+                      <Input
+                        id="admin-voucher-start"
+                        type="datetime-local"
+                        value={voucherForm.startLocal}
+                        disabled={lockCoreFields || voucherSaving}
+                        onChange={(e) =>
+                          setVoucherForm((prev) => ({ ...prev, startLocal: e.target.value }))
+                        }
+                        className="bg-card tabular-nums"
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="admin-voucher-end">Kết thúc (giờ VN)</FieldLabel>
+                      <Input
+                        id="admin-voucher-end"
+                        type="datetime-local"
+                        value={voucherForm.endLocal}
+                        disabled={voucherSaving}
+                        onChange={(e) =>
+                          setVoucherForm((prev) => ({ ...prev, endLocal: e.target.value }))
+                        }
+                        className="bg-card tabular-nums"
+                      />
+                    </Field>
+                  </div>
+
+                  {editingVoucher ? (
+                    <div className="rounded-lg border border-border bg-muted/35 p-3 text-xs text-muted-foreground tabular-nums">
+                      Đã dùng:{" "}
+                      <strong className="text-foreground">
+                        {formatInt(editingVoucher.used_count)}
+                      </strong>{" "}
+                      / {formatInt(editingVoucher.quota)} lượt · Ngân sách đã chi:{" "}
+                      <strong className="text-foreground">
+                        {formatVnd(editingVoucher.used_budget_vnd ?? 0)}
+                      </strong>
+                    </div>
+                  ) : null}
+
+                  {voucherFormError ? <FieldError>{voucherFormError}</FieldError> : null}
+
+                  <div className="flex items-center justify-end gap-2 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={voucherSaving}
+                      onClick={() => {
+                        setVoucherSheetOpen(false);
+                        setEditingVoucher(null);
+                      }}
+                    >
+                      Hủy
+                    </Button>
+                    <Button type="submit" size="sm" disabled={voucherSaving}>
+                      {voucherSaving
+                        ? "Đang lưu..."
+                        : editingVoucher
+                          ? "Lưu thay đổi"
+                          : "Tạo mã giảm giá"}
+                    </Button>
+                  </div>
+                </FieldGroup>
+              );
+            })()}
+          </form>
         </SheetContent>
       </Sheet>
 

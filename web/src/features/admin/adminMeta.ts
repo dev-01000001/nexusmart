@@ -25,4 +25,17 @@ export function localVnInputToIso(value: string): string {
   return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString();
 }
 
+/**
+ * Converts a UTC ISO-8601 timestamp into a `<input type="datetime-local">` string in Vietnam time (UTC+7).
+ */
+export function isoToVnLocalInput(iso: string | null | undefined): string {
+  const trimmed = (iso ?? "").trim();
+  if (!trimmed) return "";
+  const ms = Date.parse(trimmed);
+  if (Number.isNaN(ms)) return "";
+  const vn = new Date(ms + 7 * 3600_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${vn.getUTCFullYear()}-${pad(vn.getUTCMonth() + 1)}-${pad(vn.getUTCDate())}T${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())}`;
+}
+
 export { formatShortTimeDateVi };

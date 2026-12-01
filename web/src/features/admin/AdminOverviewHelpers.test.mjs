@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  buildAdminDailyTableSummary,
   buildAdminReportDailySeries,
   computeAdminOverviewCounts,
   extractPaginatedTotal,
@@ -125,4 +126,57 @@ test("AdminOverviewClient renders full selected range without slicing 14d/7d (qa
   assert.equal(src.includes("dailySeries.slice(-7)"), false);
   assert.ok(src.includes("buildAdminReportDailySeries("));
   assert.ok(src.includes("shouldUseOrderBarChart("));
+});
+
+test("buildAdminDailyTableSummary sorts newest-first, sums integer VND totals, and wires daily table (UC-A06)", () => {
+  const summary = buildAdminDailyTableSummary([
+    {
+      date: "2026-11-30",
+      gmv_vnd: 500_000,
+      net_revenue_vnd: 450_000,
+      order_count: 2,
+      completed_count: 1,
+      cancelled_count: 0,
+      commission_vnd: 25_000,
+      payment_fee_vnd: 10_000,
+    },
+    {
+      date: "2026-12-02",
+      gmv_vnd: 1_200_000,
+      net_revenue_vnd: 1_000_000,
+      order_count: 5,
+      completed_count: 4,
+      cancelled_count: 1,
+      commission_vnd: 60_000,
+      payment_fee_vnd: 24_000,
+    },
+    {
+      date: "2026-12-01",
+      gmv_vnd: 0,
+      net_revenue_vnd: 0,
+      order_count: 0,
+      completed_count: 0,
+      cancelled_count: 0,
+      commission_vnd: 0,
+      payment_fee_vnd: 0,
+    },
+  ]);
+
+  assert.deepEqual(
+    summary.rows.map((r) => r.dateLabel),
+    ["02/12/2026", "01/12/2026", "30/11/2026"]
+  );
+  assert.equal(summary.totalOrders, 7);
+  assert.equal(summary.totalCompleted, 5);
+  assert.equal(summary.totalCancelled, 1);
+  assert.equal(summary.totalGmvVnd, 1_700_000);
+  assert.equal(summary.totalNetRevenueVnd, 1_450_000);
+  assert.equal(summary.totalCommissionVnd, 85_000);
+  assert.equal(summary.totalPaymentFeeVnd, 34_000);
+
+  assert.equal(buildAdminDailyTableSummary([]).rows.length, 0);
+
+  const src = readFileSync(resolve(__dirname, "AdminOverviewClient.tsx"), "utf8");
+  assert.ok(src.includes("buildAdminDailyTableSummary("));
+  assert.ok(src.includes("Số liệu chi tiết theo ngày"));
 });

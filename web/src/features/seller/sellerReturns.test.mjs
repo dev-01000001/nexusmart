@@ -8,7 +8,9 @@ import { readBoundedBody } from "../../lib/server/proxy-security.ts";
 import {
   SELLER_CHAT_READ_EVENT,
   applySellerChatReadDelta,
+  buildSellerChatConversationsUrl,
   countPendingReturns,
+  extractLatestProductContextFromMessages,
   extractSellerChatReadDelta,
   formatSellerAddressLine,
   getNotificationCategoryLabel,
@@ -26,7 +28,7 @@ import {
   validateMarkReadPayload,
   validateRejectReason,
 } from "./sellerReturns.ts";
-import { normalizeReviewSummary } from "../assistant/assistantTypes.ts";
+import { normalizeReviewSummary, normalizeSellerReport } from "../assistant/assistantTypes.ts";
 
 const WEB_SRC = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
@@ -554,4 +556,105 @@ test("qa-ops-15: formatSellerAddressLine avoids duplicating ward/province when s
     ),
     false
   );
+});
+
+test("qa-ops-11: normalizeSellerReport never leaks product_id UUID in top_products subLabel and keeps sku_code", () => {
+  const report = normalizeSellerReport({
+    period: "30d",
+    answer: "Báo cáo doanh thu 30 ngày.",
+    metrics: {
+      total_orders: 4,
+      gross_revenue_vnd: 778640,
+      top_products: [
+        {
+          product_id: "641e6ea6-25f9-4e3d-a445-589413332388",
+          product_name: "Áo thun Cotton Compact 220gsm Trắng",
+          units_sold: 2,
+          revenue_vnd: 358000,
+        },
+        {
+          product_id: "11111111-2222-4333-8444-555555555555",
+          sku_code: "BD-TEE-220-WHT-L",
+          product_name: "Áo thun Cotton Compact Trắng L",
+          units_sold: 1,
+          revenue_vnd: 179000,
+        },
+      ],
+    },
+  });
+
+  assert.equal(report.rows.length, 2);
+  assert.equal(report.rows[0].subLabel, undefined, "must not fall back to product_id UUID");
+  assert.equal(report.rows[1].subLabel, "BD-TEE-220-WHT-L", "should keep human-readable sku_code");
+
+  // Generic rows with a leaked UUID in sub_label must also strip it
+  const genericWithUuid = normalizeSellerReport({
+    period: "30d",
+    narrative: "Chi tiết sản phẩm",
+    rows: [
+      {
+        name: "Sản phẩm A",
+        sub_label: "641e6ea6-25f9-4e3d-a445-589413332388",
+        units_sold: 3,
+        revenue_vnd: 500000,
+      },
+    ],
+  });
+  assert.equal(genericWithUuid.rows[0].subLabel, undefined);
+});
+
+test("UC-S09 & UC-AI10: unreplied_only filter URL, latest product_id extraction, and SellerChatClient wiring", () => {
+  assert.equal(buildSellerChatConversationsUrl(), "/api/seller/chat/conversations");
+  assert.equal(
+    buildSellerChatConversationsUrl({ unrepliedOnly: false }),
+    "/api/seller/chat/conversations"
+  );
+  assert.equal(
+    buildSellerChatConversationsUrl({ unrepliedOnly: true }),
+    "/api/seller/chat/conversations?unreplied_only=true"
+  );
+
+  // Extracts the MOST RECENT product card, ignoring orders/text/product cards without ref_id
+  assert.deepEqual(
+    extractLatestProductContextFromMessages([
+      { kind: "product", ref_id: "prod-old", body: "Áo cũ", metadata: { name: "Áo thun cũ" } },
+      { kind: "text", body: "Shop còn size L không?" },
+      { kind: "product", ref_id: "   ", body: "Thiếu mã" },
+      {
+        kind: "product",
+        ref_id: "prod-latest",
+        body: "Áo mới",
+        metadata: { name: "Áo Polo Linen" },
+      },
+      { kind: "order", ref_id: "ord-1", body: "NM-001" },
+    ]),
+    { productId: "prod-latest", productName: "Áo Polo Linen" }
+  );
+
+  // Supports JSON body fallback when metadata is absent
+  assert.deepEqual(
+    extractLatestProductContextFromMessages([
+      { kind: "product", ref_id: "prod-json", body: JSON.stringify({ name: "Quần Short 5 inch" }) },
+    ]),
+    { productId: "prod-json", productName: "Quần Short 5 inch" }
+  );
+
+  // Returns null when thread has no product cards
+  assert.equal(
+    extractLatestProductContextFromMessages([
+      { kind: "text", body: "Chào shop" },
+      { kind: "order", ref_id: "ord-9", body: "NM-009" },
+    ]),
+    null
+  );
+
+  const chatSrc = readFileSync(
+    resolve(WEB_SRC, "app/(seller)/seller/chat/SellerChatClient.tsx"),
+    "utf8"
+  );
+  assert.ok(chatSrc.includes("buildSellerChatConversationsUrl"));
+  assert.ok(chatSrc.includes('"unreplied"'));
+  assert.ok(chatSrc.includes("Chưa trả lời"));
+  assert.ok(chatSrc.includes("extractLatestProductContextFromMessages(activeMessages)"));
+  assert.ok(chatSrc.includes("product_id:"));
 });

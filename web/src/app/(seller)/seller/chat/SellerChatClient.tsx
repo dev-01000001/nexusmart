@@ -39,6 +39,8 @@ import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import {
   SELLER_CHAT_READ_EVENT,
+  buildSellerChatConversationsUrl,
+  extractLatestProductContextFromMessages,
   markSellerConversationRead,
   shouldClearUnreadAfterReadSync,
   type ReadSyncResult,
@@ -83,7 +85,7 @@ const AVATAR_TONE_CLASSES = [
 ];
 
 type AttachMode = "none" | "image" | "product" | "order";
-type ThreadFilter = "all" | "unread";
+type ThreadFilter = "all" | "unread" | "unreplied";
 type MobilePane = "list" | "thread";
 
 interface ConversationsApiResponse {
@@ -162,6 +164,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const shopDisplayName = shop?.name ?? "Cửa hàng";
 
   const [conversations, setConversations] = useState<ChatConversationDTO[]>([]);
+  const [unrepliedConversations, setUnrepliedConversations] = useState<ChatConversationDTO[]>([]);
   const [loadingConversations, setLoadingConversations] = useState(true);
   const [conversationsError, setConversationsError] = useState<string | null>(null);
 
@@ -216,17 +219,28 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       setConversationsError(null);
     }
     try {
-      const res = await api<ConversationsApiResponse>("/api/seller/chat/conversations");
-      const list = (res.conversations ?? [])
-        .map((item) => normalizeConversation(item))
-        .filter((c): c is ChatConversationDTO => c !== null)
-        .sort(
-          (a, b) =>
-            Date.parse(b.last_message_at || b.updated_at || "") -
-            Date.parse(a.last_message_at || a.updated_at || "")
-        );
+      const [allSettled, unrepliedSettled] = await Promise.allSettled([
+        api<ConversationsApiResponse>(buildSellerChatConversationsUrl()),
+        api<ConversationsApiResponse>(buildSellerChatConversationsUrl({ unrepliedOnly: true })),
+      ]);
+      if (allSettled.status !== "fulfilled") {
+        throw allSettled.reason;
+      }
+      const normalizeList = (rawItems: unknown[] | undefined) =>
+        (rawItems ?? [])
+          .map((item) => normalizeConversation(item))
+          .filter((c): c is ChatConversationDTO => c !== null)
+          .sort(
+            (a, b) =>
+              Date.parse(b.last_message_at || b.updated_at || "") -
+              Date.parse(a.last_message_at || a.updated_at || "")
+          );
+      const list = normalizeList(allSettled.value.conversations);
       conversationsRef.current = list;
       setConversations(list);
+      if (unrepliedSettled.status === "fulfilled") {
+        setUnrepliedConversations(normalizeList(unrepliedSettled.value.conversations));
+      }
       setConversationsError(null);
       setSelectedId((prev) => {
         if (prev && list.some((c) => c.id === prev)) return prev;
@@ -400,6 +414,25 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               Date.parse(a.last_message_at || a.updated_at || "")
           );
         });
+        if (fromSeller) {
+          setUnrepliedConversations((prev) => prev.filter((c) => c.id !== convId));
+        } else {
+          void api<ConversationsApiResponse>(
+            buildSellerChatConversationsUrl({ unrepliedOnly: true })
+          )
+            .then((res) => {
+              const nextUnreplied = (res.conversations ?? [])
+                .map((item) => normalizeConversation(item))
+                .filter((c): c is ChatConversationDTO => c !== null)
+                .sort(
+                  (a, b) =>
+                    Date.parse(b.last_message_at || b.updated_at || "") -
+                    Date.parse(a.last_message_at || a.updated_at || "")
+                );
+              setUnrepliedConversations(nextUnreplied);
+            })
+            .catch(() => null);
+        }
         if (active && !fromSeller) {
           void syncAndClearUnread(convId, ev.message.seq, ev.message.id, preWsUnread);
         }
@@ -465,7 +498,8 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
 
   const filteredConversations = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return conversations.filter((c) => {
+    const source = threadFilter === "unreplied" ? unrepliedConversations : conversations;
+    return source.filter((c) => {
       if (threadFilter === "unread" && c.unread_count <= 0) return false;
       if (!q) return true;
       return (
@@ -474,7 +508,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         c.id.toLowerCase().includes(q)
       );
     });
-  }, [conversations, query, threadFilter]);
+  }, [conversations, unrepliedConversations, query, threadFilter]);
 
   const activeConv = useMemo(
     () =>
@@ -576,6 +610,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               : c
           )
         );
+        setUnrepliedConversations((prev) => prev.filter((c) => c.id !== activeConv.id));
         return true;
       }
 
@@ -612,6 +647,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               : c
           )
         );
+        setUnrepliedConversations((prev) => prev.filter((c) => c.id !== activeConv.id));
         return true;
       } catch (err) {
         setSendError(
@@ -684,12 +720,19 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         content: m.body,
         body: m.body,
       }));
+      const latestProduct = extractLatestProductContextFromMessages(activeMessages);
       const res = await api<SuggestReplyApiResponse>("/api/seller/assistant/suggest-reply", {
         method: "POST",
         body: {
           conversation_id: activeConv.id,
           messages: recent,
           shop_name: shopDisplayName,
+          ...(latestProduct
+            ? {
+                product_id: latestProduct.productId,
+                ...(latestProduct.productName ? { product_name: latestProduct.productName } : {}),
+              }
+            : {}),
         },
       });
       const list = extractSuggestionStrings(res.suggestions);
@@ -965,7 +1008,11 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                 />
               </div>
 
-              <div role="tablist" aria-label="Lọc hội thoại" className="flex items-center gap-1.5">
+              <div
+                role="tablist"
+                aria-label="Lọc hội thoại"
+                className="flex flex-wrap items-center gap-1.5"
+              >
                 <Button
                   type="button"
                   role="tab"
@@ -987,6 +1034,20 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   className="tabular-nums"
                 >
                   Chưa đọc ({formatInt(unreadTotal)})
+                </Button>
+                <Button
+                  type="button"
+                  role="tab"
+                  aria-selected={threadFilter === "unreplied"}
+                  size="xs"
+                  variant={threadFilter === "unreplied" ? "default" : "secondary"}
+                  onClick={() => {
+                    setThreadFilter("unreplied");
+                    void loadConversations({ silent: true });
+                  }}
+                  className="tabular-nums"
+                >
+                  Chưa trả lời ({formatInt(unrepliedConversations.length)})
                 </Button>
               </div>
             </div>

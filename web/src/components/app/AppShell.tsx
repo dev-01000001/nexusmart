@@ -411,7 +411,7 @@ function AppShellInner({
 
         <main
           className={cn(
-            "min-w-0 flex-1 bg-background p-4 md:p-6 xl:p-8 max-md:[&>div>header_[data-slot=button]]:min-h-10 max-md:[&>div>header_[data-slot=button]]:min-w-10 max-md:[&>header_[data-slot=button]]:min-h-10 max-md:[&>header_[data-slot=button]]:min-w-10",
+            "min-w-0 flex-1 bg-background p-4 md:p-6 xl:p-8",
             mobileNav ? "pb-20 md:pb-6 xl:pb-8" : ""
           )}
         >

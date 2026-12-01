@@ -17,6 +17,7 @@ import type {
   GatewayPaymentMethodsResponse,
 } from "@/lib/gateway-types";
 import { getAdminPaymentMethodLabelVi } from "./adminApiTypes";
+import { resolvePaymentMethodCredentialBadge } from "./AdminConfigValidators";
 import { useAdminContext } from "./AdminShell";
 import { useAdminCapability } from "./AdminUserContext";
 import { TableLoadingSkeleton } from "./config/adminUiHelpers";
@@ -328,6 +329,7 @@ export function AdminPaymentMethodsPanel() {
           const isSaving = savingMethod === cfg.method;
           const errText = methodErrors[cfg.method];
           const isCod = cfg.method.toUpperCase() === "COD";
+          const credentialBadge = resolvePaymentMethodCredentialBadge(cfg);
 
           return (
             <React.Fragment key={cfg.method}>
@@ -349,11 +351,9 @@ export function AdminPaymentMethodsPanel() {
                     </StatusBadge>
                   </div>
 
-                  {typeof cfg.credentials_configured === "boolean" && !isCod ? (
+                  {credentialBadge ? (
                     <div>
-                      <StatusBadge tone={cfg.credentials_configured ? "success" : "neutral"}>
-                        {cfg.credentials_configured ? "Đã cấu hình khóa" : "Chế độ mô phỏng"}
-                      </StatusBadge>
+                      <StatusBadge tone={credentialBadge.tone}>{credentialBadge.label}</StatusBadge>
                     </div>
                   ) : null}
 
