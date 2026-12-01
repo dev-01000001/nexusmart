@@ -137,8 +137,9 @@ func MintIsolatedTokens(userPrivateKey, userKID, userPublicJWKS string, allowDev
 	return adminTok, adminUserID, shops, shopTokens, nil
 }
 
-// ListCategories discovers categories via ProductService.ListCategories.
-// If autoSeedDefaults is true and 0 categories exist (e.g., fresh isolated container benchmark),
+// ListCategories discovers non-prohibited categories via ProductService.ListCategories,
+// excluding prohibited categories and any of their descendants.
+// If autoSeedDefaults is true and 0 allowed categories exist (e.g., fresh isolated container benchmark),
 // it creates the 6 default categories via ProductService.CreateCategory using the admin token.
 func (c *GRPCClient) ListCategories(ctx context.Context, autoSeedDefaults bool) ([]generator.CategoryTarget, error) {
 	callCtx, cancel := context.WithTimeout(ctx, c.callTimeout)
@@ -148,17 +149,17 @@ func (c *GRPCClient) ListCategories(ctx context.Context, autoSeedDefaults bool) 
 	if err != nil {
 		return nil, fmt.Errorf("grpc ListCategories: %w", err)
 	}
-	cats := make([]generator.CategoryTarget, 0, len(resp.GetCategories()))
+	raw := make([]rawCategory, 0, len(resp.GetCategories()))
 	for _, cat := range resp.GetCategories() {
-		if cat.GetId() == "" {
-			continue
-		}
-		cats = append(cats, generator.CategoryTarget{
-			ID:   cat.GetId(),
-			Slug: cat.GetSlug(),
-			Name: cat.GetName(),
+		raw = append(raw, rawCategory{
+			ID:           cat.GetId(),
+			Slug:         cat.GetSlug(),
+			Name:         cat.GetName(),
+			ParentID:     cat.GetParentId(),
+			IsProhibited: cat.GetIsProhibited(),
 		})
 	}
+	cats := filterAllowedCategories(raw)
 	if len(cats) > 0 || !autoSeedDefaults || c.adminToken == "" {
 		return cats, nil
 	}

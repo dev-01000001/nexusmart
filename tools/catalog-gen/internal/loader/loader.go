@@ -191,3 +191,74 @@ func sleepContext(ctx context.Context, d time.Duration) error {
 		return nil
 	}
 }
+
+type rawCategory struct {
+	ID           string
+	Slug         string
+	Name         string
+	ParentID     string
+	IsProhibited bool
+}
+
+// filterAllowedCategories drops categories with empty IDs, prohibited categories,
+// and any descendant whose ancestor chain includes a prohibited category.
+func filterAllowedCategories(raw []rawCategory) []generator.CategoryTarget {
+	byID := make(map[string]rawCategory, len(raw))
+	for _, cat := range raw {
+		if cat.ID == "" {
+			continue
+		}
+		if existing, ok := byID[cat.ID]; ok {
+			cat.IsProhibited = cat.IsProhibited || existing.IsProhibited
+		}
+		byID[cat.ID] = cat
+	}
+
+	resolved := make(map[string]bool, len(byID))
+	isProhibited := func(startID string) bool {
+		if res, ok := resolved[startID]; ok {
+			return res
+		}
+		var path []string
+		seen := make(map[string]struct{})
+		prohibited := false
+		curr := startID
+		for curr != "" {
+			if res, ok := resolved[curr]; ok {
+				prohibited = res
+				break
+			}
+			if _, dup := seen[curr]; dup {
+				break
+			}
+			cat, ok := byID[curr]
+			if !ok {
+				break
+			}
+			seen[curr] = struct{}{}
+			path = append(path, curr)
+			if cat.IsProhibited {
+				prohibited = true
+				break
+			}
+			curr = cat.ParentID
+		}
+		for _, id := range path {
+			resolved[id] = prohibited
+		}
+		return prohibited
+	}
+
+	out := make([]generator.CategoryTarget, 0, len(raw))
+	for _, cat := range raw {
+		if cat.ID == "" || isProhibited(cat.ID) {
+			continue
+		}
+		out = append(out, generator.CategoryTarget{
+			ID:   cat.ID,
+			Slug: cat.Slug,
+			Name: cat.Name,
+		})
+	}
+	return out
+}

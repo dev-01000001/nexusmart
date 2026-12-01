@@ -141,13 +141,16 @@ func (c *RESTClient) GetSellerShop(ctx context.Context, token, fallbackSlug stri
 	}, nil
 }
 
-// ListCategories discovers all categories via GET /api/v1/categories.
+// ListCategories discovers non-prohibited categories via GET /api/v1/categories,
+// excluding prohibited categories and any of their descendants.
 func (c *RESTClient) ListCategories(ctx context.Context) ([]generator.CategoryTarget, error) {
 	var resp struct {
 		Categories []struct {
-			ID   string `json:"id"`
-			Name string `json:"name"`
-			Slug string `json:"slug"`
+			ID           string `json:"id"`
+			Name         string `json:"name"`
+			Slug         string `json:"slug"`
+			ParentID     string `json:"parent_id"`
+			IsProhibited bool   `json:"is_prohibited"`
 		} `json:"categories"`
 	}
 	statusCode, raw, err := c.doJSON(ctx, http.MethodGet, "/api/v1/categories", "", nil, &resp)
@@ -157,18 +160,17 @@ func (c *RESTClient) ListCategories(ctx context.Context) ([]generator.CategoryTa
 	if statusCode != http.StatusOK {
 		return nil, fmt.Errorf("GET /api/v1/categories failed: HTTP %d: %s", statusCode, truncateBody(raw))
 	}
-	out := make([]generator.CategoryTarget, 0, len(resp.Categories))
+	cats := make([]rawCategory, 0, len(resp.Categories))
 	for _, cat := range resp.Categories {
-		if cat.ID == "" {
-			continue
-		}
-		out = append(out, generator.CategoryTarget{
-			ID:   cat.ID,
-			Slug: cat.Slug,
-			Name: cat.Name,
+		cats = append(cats, rawCategory{
+			ID:           cat.ID,
+			Slug:         cat.Slug,
+			Name:         cat.Name,
+			ParentID:     cat.ParentID,
+			IsProhibited: cat.IsProhibited,
 		})
 	}
-	return out, nil
+	return filterAllowedCategories(cats), nil
 }
 
 // Discover logs in admin (if needAdmin) and available seeded sellers, discovers shop IDs via
