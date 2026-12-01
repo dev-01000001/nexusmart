@@ -90,6 +90,8 @@ Chủ dự án yêu cầu (2026-11-21): tối ưu swarm, chạy nhiều swarm c�
 
 Toolchain cài user-local trong `~/.local` (`go 1.22.2`, `buf 1.45.0`, `protoc 28.3`, `golangci-lint 1.60.3`, `sqlc 1.27.0`), `~/go/bin` (`protoc-gen-go`, `protoc-gen-go-grpc`, `gopls`, `goimports`) và `~/.cargo/bin` (`cargo`, `rustc`); `Makefile` tự thêm vào `PATH` (gọi ngoài `make` thì export `PATH` trước).
 
+**Stack dev chạy trên Mac (từ 2026-12-01).** Code vẫn sửa ở máy này; stack audit (`nexusmart-audit`) chạy trên Mac `tychicuss-mac-2` qua `nm-mac` (`~/.local/bin/nm-mac`, ngoài repo): `nm-mac up|seed|e2e|e2e-web|test-db` = rsync working tree sang Mac rồi `make <target>` trên đó; `nm-mac sh '<lệnh>'` chạy lệnh tuỳ ý trong repo trên Mac; `NM_MAC_NOSYNC=1` khi không muốn gửi code đang sửa dở. Tunnel systemd `nm-mac-tunnel` đưa các cổng 43000, 48080, 45432, 48025, 46379, 44222 về `127.0.0.1` máy này, nên `http://nexusmart.localhost:43000`, Playwright và MCP `pg-*` dùng như cũ. Đừng `make up`/`e2e` stack audit ở máy này (đã `stop`, đĩa còn ít). `make lint`/`make test` vẫn chạy ở máy này. Bàn giao: `_ledgers/2026-12-01-mac-dev-runner/`.
+
 ```bash
 make lint           # buf lint, gofmt + golangci-lint mọi module Go, cargo fmt --check + clippy -D warnings (payment & aiops)
 make test           # go test -race từng module Go + cargo test (payment & aiops; unit, không cần hạ tầng)
