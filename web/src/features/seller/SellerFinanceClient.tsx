@@ -95,8 +95,8 @@ import {
   validateWithdrawAmountInput,
 } from "./SellerFinancePayoutHelpers";
 import {
-  BANK_ACCOUNT_STATUS_META,
   EMPTY_DASH,
+  getBankAccountStatusMeta,
   isTerminalBankOtpError,
   parseUiState,
   validateBankAccountInput,
@@ -416,12 +416,7 @@ export function SellerFinanceClient({
   const payoutPendingVnd = balance?.payout_pending_vnd ?? 0;
   const totalEarnedVnd = balance?.total_earned_vnd ?? 0;
 
-  const bankStatusMeta = bankAccount
-    ? (BANK_ACCOUNT_STATUS_META[bankAccount.status] ?? {
-        label: bankAccount.status,
-        tone: "neutral" as const,
-      })
-    : null;
+  const bankStatusMeta = bankAccount ? getBankAccountStatusMeta(bankAccount.status) : null;
 
   const isPayoutLocked = useMemo(() => {
     if (!bankAccount?.payout_locked_until) return false;

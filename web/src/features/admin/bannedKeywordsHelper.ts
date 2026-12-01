@@ -14,7 +14,12 @@ export interface BannedKeywordCategoryOption {
   label: string;
 }
 
+export const DEFAULT_BANNED_KEYWORD_CATEGORY = "GENERAL";
+const MAX_BANNED_KEYWORD_CATEGORY_LENGTH = 64;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+
 export const BANNED_KEYWORD_CATEGORIES: readonly BannedKeywordCategoryOption[] = [
+  { value: "GENERAL", label: "Vi phạm chung" },
   { value: "COUNTERFEIT", label: "Hàng giả / vi phạm bản quyền" },
   { value: "PROHIBITED", label: "Hàng cấm kinh doanh" },
   { value: "WEAPONS", label: "Vũ khí / vật liệu nổ" },
@@ -34,6 +39,46 @@ export const ALLOWED_BANNED_KEYWORD_CATEGORIES: ReadonlySet<string> = new Set(
 const BANNED_KEYWORD_CATEGORY_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
   BANNED_KEYWORD_CATEGORIES.map((c) => [c.value, c.label])
 );
+
+/**
+ * Validates banned keyword category matching `services/product/internal/server/moderation.go`:
+ * - CreateBannedKeyword trims category and defaults empty to "GENERAL".
+ * - UpdateBannedKeyword trims category and keeps existing.Category when empty.
+ * - Backend has no fixed enum whitelist, so any safe non-empty string (<= 64 chars, no control
+ *   chars) is accepted; known category codes are normalized to canonical uppercase.
+ */
+export function validateBannedKeywordCategory(
+  raw: unknown,
+  opts?: { defaultOnEmpty?: string }
+): ValidationResult<string> {
+  const defaultOnEmpty = opts?.defaultOnEmpty ?? DEFAULT_BANNED_KEYWORD_CATEGORY;
+  if (raw === undefined || raw === null) {
+    return { ok: true, value: defaultOnEmpty };
+  }
+  if (typeof raw !== "string") {
+    return {
+      ok: false,
+      code: "INVALID_CATEGORY",
+      message: "Nhóm vi phạm không hợp lệ.",
+    };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: true, value: defaultOnEmpty };
+  }
+  if (trimmed.length > MAX_BANNED_KEYWORD_CATEGORY_LENGTH || CONTROL_CHAR_RE.test(trimmed)) {
+    return {
+      ok: false,
+      code: "INVALID_CATEGORY",
+      message: "Nhóm vi phạm không hợp lệ.",
+    };
+  }
+  const upper = trimmed.toUpperCase();
+  return {
+    ok: true,
+    value: ALLOWED_BANNED_KEYWORD_CATEGORIES.has(upper) ? upper : trimmed,
+  };
+}
 
 /**
  * Translates backend banned keyword category enum codes to Vietnamese labels.

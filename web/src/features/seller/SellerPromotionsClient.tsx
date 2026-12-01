@@ -71,7 +71,7 @@ import type {
 } from "./sellerApiTypes";
 import {
   canEditVoucherField,
-  FLASH_ITEM_STATUS_META,
+  getFlashItemStatusMeta,
   parseUiState,
   VOUCHER_STATUS_META,
 } from "./types";
@@ -1093,12 +1093,7 @@ export function SellerPromotionsClient({
                         </TableHeader>
                         <TableBody>
                           {filteredFlashRows.map((row) => {
-                            const stMeta = FLASH_ITEM_STATUS_META[
-                              row.item.status.toUpperCase()
-                            ] ?? {
-                              label: row.item.status,
-                              tone: "neutral" as const,
-                            };
+                            const stMeta = getFlashItemStatusMeta(row.item.status);
                             const used = Math.max(
                               0,
                               row.item.total_slots - row.item.remaining_slots
@@ -1184,10 +1179,7 @@ export function SellerPromotionsClient({
 
                     <div className="md:hidden">
                       {filteredFlashRows.map((row) => {
-                        const stMeta = FLASH_ITEM_STATUS_META[row.item.status.toUpperCase()] ?? {
-                          label: row.item.status,
-                          tone: "neutral" as const,
-                        };
+                        const stMeta = getFlashItemStatusMeta(row.item.status);
                         return (
                           <IndexRowCard
                             key={row.item.id}

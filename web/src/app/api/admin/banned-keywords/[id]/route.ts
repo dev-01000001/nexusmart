@@ -4,7 +4,7 @@ import { gw } from "@/lib/server/gateway";
 import { assertCapability } from "@/lib/server/session";
 import type { GatewayBannedKeyword } from "@/lib/gateway-types";
 import { isValidAdminPathId } from "@/features/admin/AdminReturnsHelpers";
-import { ALLOWED_BANNED_KEYWORD_CATEGORIES } from "@/features/admin/bannedKeywordsHelper";
+import { validateBannedKeywordCategory } from "@/features/admin/bannedKeywordsHelper";
 
 const ALLOWED_ACTIONS = new Set(["BLOCK", "REVIEW"]);
 
@@ -29,7 +29,9 @@ export const PUT = apiRoute<RouteCtx>(
 
     const raw = await readJson<UpdateBannedKeywordBody>(req);
     const term = typeof raw.term === "string" ? raw.term.trim() : "";
-    const category = typeof raw.category === "string" ? raw.category.trim().toUpperCase() : "OTHER";
+    const categoryResult = validateBannedKeywordCategory(raw.category, {
+      defaultOnEmpty: "",
+    });
     const action = typeof raw.action === "string" ? raw.action.trim().toUpperCase() : "";
 
     if (!term || term.length > 120) {
@@ -38,8 +40,8 @@ export const PUT = apiRoute<RouteCtx>(
     if (!ALLOWED_ACTIONS.has(action)) {
       throw new GatewayError("invalid", "INVALID_ACTION");
     }
-    if (category && !ALLOWED_BANNED_KEYWORD_CATEGORIES.has(category)) {
-      throw new GatewayError("invalid", "INVALID_CATEGORY");
+    if (!categoryResult.ok) {
+      throw new GatewayError("invalid", categoryResult.code);
     }
     if (typeof raw.is_active !== "boolean") {
       throw new GatewayError("invalid", "INVALID_ACTIVE_FLAG");
@@ -51,7 +53,7 @@ export const PUT = apiRoute<RouteCtx>(
         method: "PUT",
         body: {
           term,
-          category: category || "OTHER",
+          category: categoryResult.value,
           action,
           is_active: raw.is_active,
         },

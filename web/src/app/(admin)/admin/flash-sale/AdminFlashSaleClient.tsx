@@ -161,7 +161,7 @@ function getItemStatusMeta(status: string): { label: string; tone: StatusTone } 
     case "PENDING":
       return { label: "Chờ duyệt", tone: flashItemStatusTone(upper) };
     default:
-      return { label: status || "Đang xử lý", tone: "neutral" };
+      return { label: "Đang xử lý", tone: "neutral" };
   }
 }
 

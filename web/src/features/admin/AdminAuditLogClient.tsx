@@ -431,7 +431,7 @@ function AuditLogContent({
                             {getAdminAuditActionLabelVi(log.action)}
                           </span>
                           <span className="line-clamp-2 text-xs text-muted-foreground">
-                            {log.reason || log.action}
+                            {log.reason || EMPTY_DASH}
                           </span>
                         </button>
                       </TableCell>

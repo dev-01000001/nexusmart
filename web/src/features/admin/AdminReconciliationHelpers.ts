@@ -538,3 +538,95 @@ export function filterAdminLedgerAccounts<T extends { account_code: string; acco
     );
   });
 }
+
+export interface ReconciliationQueueSearchable {
+  id: string;
+  provider?: string | null;
+  provider_tx_id?: string | null;
+  expected_payment_id?: string | null;
+  order_ref?: string | null;
+  expected_amount_vnd?: number | null;
+  actual_amount_vnd?: number | null;
+  notes?: string | null;
+  tracking_code?: string | null;
+}
+
+function normalizeQueueSearchText(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .trim();
+}
+
+function stripQueueSearchSeparators(raw: string): string {
+  return normalizeQueueSearchText(raw).replace(/[^a-z0-9]/g, "");
+}
+
+/**
+ * Client-side filter for the loaded page of reconciliation mismatch items (UC-A14).
+ * Gateway `GET /api/v1/admin/reconciliation/queue` currently only filters by `status`,
+ * so UI filters loaded rows by amount (formatted/raw VND), Vietnamese phone (0 / +84),
+ * or approximate order / tracking / provider reference code.
+ */
+export function filterReconciliationQueueItems<T extends ReconciliationQueueSearchable>(
+  items: readonly T[],
+  query: string
+): T[] {
+  const trimmed = query.trim();
+  if (!trimmed) return [...items];
+
+  const normalizedQuery = normalizeQueueSearchText(trimmed);
+  const compactQuery = stripQueueSearchSeparators(trimmed);
+  const queryDigits = trimmed.replace(/\D/g, "");
+  const isNumericLike = queryDigits.length > 0 && /^[\d\s.,+\-()đ₫vnd]+$/i.test(trimmed);
+
+  const phoneVariants: string[] = [];
+  if (queryDigits.length >= 6) {
+    phoneVariants.push(queryDigits);
+    if (queryDigits.startsWith("84") && queryDigits.length >= 9) {
+      phoneVariants.push(`0${queryDigits.slice(2)}`);
+    } else if (queryDigits.startsWith("0") && queryDigits.length >= 9) {
+      phoneVariants.push(`84${queryDigits.slice(1)}`);
+    }
+  }
+
+  return items.filter((item) => {
+    const textFields = [
+      item.order_ref,
+      item.tracking_code,
+      item.provider_tx_id,
+      item.expected_payment_id,
+      item.notes,
+      item.provider,
+      item.id,
+    ].filter((v): v is string => typeof v === "string" && v.trim().length > 0);
+
+    for (const field of textFields) {
+      const normalizedField = normalizeQueueSearchText(field);
+      if (normalizedField.includes(normalizedQuery)) return true;
+      if (compactQuery.length >= 2 && stripQueueSearchSeparators(field).includes(compactQuery)) {
+        return true;
+      }
+      if (phoneVariants.length > 0) {
+        const fieldDigits = field.replace(/\D/g, "");
+        if (fieldDigits && phoneVariants.some((variant) => fieldDigits.includes(variant))) {
+          return true;
+        }
+      }
+    }
+
+    if (isNumericLike) {
+      const expectedStr =
+        typeof item.expected_amount_vnd === "number" ? String(item.expected_amount_vnd) : "";
+      const actualStr =
+        typeof item.actual_amount_vnd === "number" ? String(item.actual_amount_vnd) : "";
+      if (expectedStr.includes(queryDigits) || actualStr.includes(queryDigits)) {
+        return true;
+      }
+    }
+
+    return false;
+  });
+}

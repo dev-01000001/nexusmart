@@ -149,3 +149,70 @@ export function validateReturnResolveInput(
     },
   };
 }
+
+export interface DisputeOrderItemInput {
+  id?: string | null;
+  product_name?: string | null;
+  sku_name?: string | null;
+  quantity?: number | null;
+  unit_price_vnd?: number | null;
+  effective_unit_price_vnd?: number | null;
+  line_total_vnd?: number | null;
+}
+
+export interface DisputeOrderItemView {
+  id: string;
+  productName: string;
+  variantName: string;
+  quantity: number;
+  unitPriceVnd: number;
+  lineTotalVnd: number;
+}
+
+/**
+ * Normalizes order line items returned by `/api/admin/orders/[id]` for the dispute detail Sheet
+ * (UC-A05), using effective unit price when discounted and computing integer VND line totals.
+ */
+export function normalizeDisputeOrderItems(
+  order: { items?: readonly DisputeOrderItemInput[] | null } | null | undefined
+): DisputeOrderItemView[] {
+  const rawItems = Array.isArray(order?.items) ? order.items : [];
+  return rawItems.map((item, idx) => {
+    const id = (item.id ?? "").trim() || `item-${idx}-fallback`;
+    const productName = (item.product_name ?? "").trim() || "Sản phẩm";
+    const variantName = (item.sku_name ?? "").trim();
+    const quantity =
+      typeof item.quantity === "number" && Number.isFinite(item.quantity) && item.quantity > 0
+        ? Math.trunc(item.quantity)
+        : 1;
+    const effective =
+      typeof item.effective_unit_price_vnd === "number" &&
+      Number.isFinite(item.effective_unit_price_vnd) &&
+      item.effective_unit_price_vnd > 0
+        ? Math.trunc(item.effective_unit_price_vnd)
+        : 0;
+    const base =
+      typeof item.unit_price_vnd === "number" &&
+      Number.isFinite(item.unit_price_vnd) &&
+      item.unit_price_vnd > 0
+        ? Math.trunc(item.unit_price_vnd)
+        : 0;
+    const unitPriceVnd = effective > 0 ? effective : base;
+    const rawLineTotal =
+      typeof item.line_total_vnd === "number" &&
+      Number.isFinite(item.line_total_vnd) &&
+      item.line_total_vnd > 0
+        ? Math.trunc(item.line_total_vnd)
+        : 0;
+    const lineTotalVnd = rawLineTotal > 0 ? rawLineTotal : unitPriceVnd * quantity;
+
+    return {
+      id,
+      productName,
+      variantName,
+      quantity,
+      unitPriceVnd,
+      lineTotalVnd,
+    };
+  });
+}

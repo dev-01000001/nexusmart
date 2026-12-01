@@ -6,18 +6,25 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   formatAdminOrderPaymentDisplay,
+  getAccountTypeLabelVi,
   getActorRoleLabelVi,
   getAdminOrderStatusMeta,
   getAdminShopStatusMeta,
+  getAuditActionLabelVi,
+  getAuditTargetLabelVi,
   getProductReviewStatusMeta,
   getReconItemStatusMeta,
   getSearchReindexStatusMeta,
 } from "./adminApiTypes.ts";
 import {
   formatApprovalActorDisplay,
+  formatUserActivityEventType,
   getAdminOrderStatusMeta as getAdminOrderStatusMetaFromTypes,
+  getAdminProductStatusMeta,
   getAdminRefundStatusMeta,
   getAdminReturnStatusMeta,
+  getAdminShopStatusMeta as getAdminShopStatusMetaFromTypes,
+  getAdminUserStatusMeta,
 } from "./types.ts";
 import { USER_ROLE_LABELS } from "../../lib/admin-rbac.ts";
 import { GATEWAY_ORDER_STATUS_LABELS } from "../../lib/format.ts";
@@ -28,6 +35,7 @@ import {
   getComplaintResolutionLabelVi,
   getComplaintStatusMeta,
   getUserStatusMeta,
+  getVoucherScopeMeta,
   isComplaintResolved,
   normalizeComplaint,
   normalizeComplaintsListResponse,
@@ -634,4 +642,35 @@ test("canonical admin status helpers match manager decisions and r-status matrix
     getAdminRefundStatusMeta("PENDING", { provider_m_refund_id: "zp-1" }).label,
     "Đang hoàn về ví ZaloPay"
   );
+
+  // Item 31: added Vietnamese labels and safe fallbacks (no raw UPPER_SNAKE_CASE enum leaks)
+  assert.equal(getAdminOrderStatusMeta("EXPIRED").label, "Hết hạn thanh toán");
+  assert.equal(getAdminOrderStatusMeta("PAYMENT_FAILED").label, "Thanh toán thất bại");
+  assert.equal(getAdminOrderStatusMeta("UNKNOWN_ORDER_CODE").label, "Đang xử lý");
+
+  assert.equal(getReconItemStatusMeta("ALREADY_RECONCILED").label, "Đã đối soát trước đó");
+  assert.equal(getReconItemStatusMeta("NOT_DELIVERED").label, "Chưa giao hàng");
+  assert.equal(getReconItemStatusMeta("UNKNOWN_RECON_CODE").label, "Đang kiểm tra");
+
+  assert.equal(getAccountTypeLabelVi("EQUITY"), "Vốn chủ sở hữu");
+  assert.equal(getAccountTypeLabelVi("UNKNOWN_ACCOUNT_TYPE"), "Tài khoản sổ cái");
+  assert.equal(getAuditTargetLabelVi("payout"), "Yêu cầu rút tiền");
+  assert.equal(getAuditTargetLabelVi("UNKNOWN_TARGET"), "Hệ thống");
+  assert.equal(getAuditActionLabelVi("UNKNOWN_AUDIT_ACTION"), "Thao tác quản trị");
+
+  assert.equal(getProductReviewStatusMeta("DRAFT").label, "Bản nháp");
+  assert.equal(getProductReviewStatusMeta("SUSPENDED").label, "Tạm khóa");
+  assert.equal(getProductReviewStatusMeta("UNKNOWN_PRODUCT_CODE").label, "Đang xử lý");
+
+  assert.equal(getAdminShopStatusMeta("UNKNOWN_SHOP_CODE").label, "Đang xử lý");
+  assert.equal(getAdminShopStatusMetaFromTypes("UNKNOWN_SHOP_CODE").label, "Không xác định");
+  assert.equal(getAdminProductStatusMeta("UNKNOWN_PRODUCT_CODE").label, "Không xác định");
+  assert.equal(getAdminUserStatusMeta("SUSPENDED").label, "Tạm khóa");
+  assert.equal(getAdminUserStatusMeta("INACTIVE").label, "Ngưng hoạt động");
+  assert.equal(getAdminUserStatusMeta("UNKNOWN_USER_CODE").label, "Không xác định");
+  assert.equal(formatUserActivityEventType("UNKNOWN_EVENT_TYPE"), "Hoạt động tài khoản");
+
+  assert.equal(getUserStatusMeta("INACTIVE").label, "Ngưng hoạt động");
+  assert.equal(getUserStatusMeta("UNKNOWN_USER_CODE").label, "Không xác định");
+  assert.equal(getVoucherScopeMeta("UNKNOWN_SCOPE_CODE").label, "Khuyến mãi");
 });

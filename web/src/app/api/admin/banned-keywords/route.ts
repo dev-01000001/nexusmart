@@ -3,7 +3,10 @@ import { apiRoute, readJson } from "@/lib/server/http";
 import { gw } from "@/lib/server/gateway";
 import { assertCapability } from "@/lib/server/session";
 import type { GatewayBannedKeyword, PaginatedResponse } from "@/lib/gateway-types";
-import { ALLOWED_BANNED_KEYWORD_CATEGORIES } from "@/features/admin/bannedKeywordsHelper";
+import {
+  DEFAULT_BANNED_KEYWORD_CATEGORY,
+  validateBannedKeywordCategory,
+} from "@/features/admin/bannedKeywordsHelper";
 
 const ALLOWED_ACTIONS = new Set(["BLOCK", "REVIEW"]);
 
@@ -52,7 +55,9 @@ export const POST = apiRoute(
     await assertCapability("banned_keywords.write");
     const raw = await readJson<CreateBannedKeywordBody>(req);
     const term = typeof raw.term === "string" ? raw.term.trim() : "";
-    const category = typeof raw.category === "string" ? raw.category.trim().toUpperCase() : "OTHER";
+    const categoryResult = validateBannedKeywordCategory(raw.category, {
+      defaultOnEmpty: DEFAULT_BANNED_KEYWORD_CATEGORY,
+    });
     const action = typeof raw.action === "string" ? raw.action.trim().toUpperCase() : "";
 
     if (!term || term.length > 120) {
@@ -61,15 +66,15 @@ export const POST = apiRoute(
     if (!ALLOWED_ACTIONS.has(action)) {
       throw new GatewayError("invalid", "INVALID_ACTION");
     }
-    if (category && !ALLOWED_BANNED_KEYWORD_CATEGORIES.has(category)) {
-      throw new GatewayError("invalid", "INVALID_CATEGORY");
+    if (!categoryResult.ok) {
+      throw new GatewayError("invalid", categoryResult.code);
     }
 
     const data = await gw<{ keyword: GatewayBannedKeyword }>("/api/v1/admin/banned-keywords", {
       method: "POST",
       body: {
         term,
-        category: category || "OTHER",
+        category: categoryResult.value,
         action,
       },
     });

@@ -2,7 +2,11 @@
 // Zero I/O, zero DOM — safe for client components and Node unit tests.
 
 import {
+  IMPORT_ROW_STATUS_META,
+  STOCK_HISTORY_CHANGE_META,
   deriveSellerProductTabCountsFromCompleteList,
+  formatStockHistoryReason as formatBaseStockHistoryReason,
+  translateProductImportRowError,
   type SellerProductFilterKey,
   type SellerProductTabCounts,
 } from "../../lib/a8-types.ts";
@@ -78,4 +82,178 @@ export function applyStockUpdateToProducts(input: StockUpdateStateInput): StockU
     ? deriveSellerProductTabCountsFromCompleteList(nextProducts, totalProducts)
     : null;
   return { nextProducts, nextTabCounts };
+}
+
+export type StockHistoryMetaTone = "neutral" | "warn" | "pos" | "neg";
+
+export interface StockHistoryChangeMeta {
+  label: string;
+  tone: StockHistoryMetaTone;
+}
+
+const STOCK_HISTORY_CHANGE_ALIASES: Readonly<Record<string, string>> = {
+  ORDER_RESERVE: "RESERVE",
+  STOCK_RESERVE: "RESERVE",
+  ORDER_RELEASE: "RELEASE",
+  CANCEL_RELEASE: "RELEASE",
+  STOCK_RELEASE: "RELEASE",
+  ORDER_CONFIRM: "CONFIRM",
+  STOCK_CONFIRM: "CONFIRM",
+  RETURN_RESTOCK: "RESTOCK",
+  ORDER_RESTOCK: "RESTOCK",
+  MANUAL_ADJUST: "MANUAL_UPDATE",
+  MANUAL: "MANUAL_UPDATE",
+  ADJUST: "MANUAL_UPDATE",
+};
+
+const EXTRA_STOCK_HISTORY_CHANGE_META: Readonly<Record<string, StockHistoryChangeMeta>> = {
+  IMPORT_CREATE: { label: "Nhập từ tệp CSV", tone: "pos" },
+  CSV_IMPORT: { label: "Nhập từ tệp CSV", tone: "pos" },
+  INITIAL_STOCK: { label: "Khởi tạo tồn kho", tone: "neutral" },
+  CREATE_SKU: { label: "Khởi tạo tồn kho", tone: "neutral" },
+};
+
+const EXTRA_STOCK_HISTORY_REASONS: Readonly<Record<string, string>> = {
+  IMPORT_CREATE: "Khởi tạo tồn kho từ nhập hàng loạt CSV",
+  CSV_IMPORT: "Khởi tạo tồn kho từ nhập hàng loạt CSV",
+  INITIAL_STOCK: "Khởi tạo tồn kho biến thể",
+  CREATE_SKU: "Khởi tạo tồn kho biến thể",
+};
+
+function normalizeStockHistoryChangeType(raw: string | null | undefined): string {
+  const upper = (raw ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/^STOCK_CHANGE_TYPE_/, "");
+  return STOCK_HISTORY_CHANGE_ALIASES[upper] ?? upper;
+}
+
+/**
+ * Resolves stock history `change_type` (including prefixed aliases like `ORDER_RESERVE`,
+ * `RETURN_RESTOCK`, `MANUAL_ADJUST`) into a Vietnamese badge label and tone without
+ * ever leaking raw enum codes into the UI (UC-S03).
+ */
+export function getStockHistoryChangeMeta(
+  changeType: string | null | undefined
+): StockHistoryChangeMeta {
+  const canonical = normalizeStockHistoryChangeType(changeType);
+  if (canonical && STOCK_HISTORY_CHANGE_META[canonical]) {
+    return STOCK_HISTORY_CHANGE_META[canonical];
+  }
+  if (canonical && EXTRA_STOCK_HISTORY_CHANGE_META[canonical]) {
+    return EXTRA_STOCK_HISTORY_CHANGE_META[canonical];
+  }
+  return { label: "Biến động khác", tone: "neutral" };
+}
+
+/**
+ * Translates stock history reason strings (including raw enum codes such as `ORDER_RESERVE`)
+ * into Vietnamese using the shared `formatStockHistoryReason` helper (UC-S03).
+ */
+export function formatStockHistoryReason(
+  changeType?: string | null,
+  rawReason?: string | null
+): string {
+  const canonicalType = normalizeStockHistoryChangeType(changeType);
+  const cleanReason = (rawReason ?? "").trim();
+  const canonicalReasonCode = cleanReason ? normalizeStockHistoryChangeType(cleanReason) : "";
+
+  if (canonicalReasonCode && EXTRA_STOCK_HISTORY_REASONS[canonicalReasonCode]) {
+    return EXTRA_STOCK_HISTORY_REASONS[canonicalReasonCode];
+  }
+  if (canonicalReasonCode && STOCK_HISTORY_CHANGE_META[canonicalReasonCode]) {
+    return formatBaseStockHistoryReason(canonicalReasonCode, "");
+  }
+  if (canonicalType && EXTRA_STOCK_HISTORY_REASONS[canonicalType] && !cleanReason) {
+    return EXTRA_STOCK_HISTORY_REASONS[canonicalType];
+  }
+  return formatBaseStockHistoryReason(canonicalType, cleanReason);
+}
+
+/**
+ * Safe wrapper over `IMPORT_ROW_STATUS_META` so unknown row statuses never leak raw enums.
+ */
+export function getImportRowStatusMeta(status: string | null | undefined): StockHistoryChangeMeta {
+  const key = (status ?? "").trim().toUpperCase();
+  return IMPORT_ROW_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
+}
+
+const IMPORT_ERROR_COLUMN_LABELS: Readonly<Record<string, string>> = {
+  INVALID_PRODUCT_NAME: "Tên sản phẩm (product_name)",
+  INVALID_PRODUCT_TEXT: "Mô tả / ảnh sản phẩm",
+  INVALID_SKU_CODE: "Mã SKU (sku_code)",
+  DUPLICATE_SKU_IN_FILE: "Mã SKU (sku_code)",
+  DUPLICATE_SKU_IN_SHOP: "Mã SKU (sku_code)",
+  INVALID_SKU_TEXT: "Phân loại SKU (sku_name)",
+  INVALID_CATEGORY: "Danh mục (category_id)",
+  CATEGORY_NOT_FOUND: "Danh mục (category_id)",
+  PROHIBITED_CATEGORY: "Danh mục (category_id)",
+  INVALID_PRICE: "Giá bán (price_vnd)",
+  INVALID_STOCK: "Tồn kho (stock)",
+  INVALID_WEIGHT: "Khối lượng (weight_grams)",
+  INVALID_SLUG: "Đường dẫn (slug)",
+  DUPLICATE_SLUG: "Đường dẫn (slug)",
+  INVALID_ATTRIBUTES: "Thuộc tính (attributes)",
+  BANNED_CONTENT: "Nội dung sản phẩm",
+  SHOP_SUSPENDED: "Trạng thái cửa hàng",
+};
+
+const IMPORT_MESSAGE_COLUMN_PATTERNS: ReadonlyArray<{ re: RegExp; column: string }> = [
+  { re: /\bproduct_name\b/i, column: "Tên sản phẩm (product_name)" },
+  { re: /\bsku_code\b/i, column: "Mã SKU (sku_code)" },
+  { re: /\bsku_name\b|\bvariant_name\b/i, column: "Phân loại SKU (sku_name)" },
+  { re: /\bcategory_id\b|\bcategory\b/i, column: "Danh mục (category_id)" },
+  { re: /\bprice_vnd\b|\bprice\b/i, column: "Giá bán (price_vnd)" },
+  { re: /\bstock\b/i, column: "Tồn kho (stock)" },
+  { re: /\bweight_grams\b|\bweight\b/i, column: "Khối lượng (weight_grams)" },
+  { re: /\bslug\b/i, column: "Đường dẫn (slug)" },
+  { re: /\battributes(?:_json)?\b/i, column: "Thuộc tính (attributes)" },
+  { re: /\bimage(?:_urls?)?\b|\bdescription\b/i, column: "Mô tả / ảnh sản phẩm" },
+];
+
+export interface CsvImportRowErrorDetail {
+  rowLabel: string;
+  columnLabel: string;
+  reason: string;
+  summary: string;
+}
+
+/**
+ * Formats a CSV import row failure into clear Vietnamese row number, affected column,
+ * and human-readable reason (UC-S13).
+ */
+export function formatCsvImportRowErrorDetail(row: {
+  row_number: number;
+  error_code?: string | null;
+  error_message?: string | null;
+}): CsvImportRowErrorDetail {
+  const rowNum =
+    typeof row.row_number === "number" && Number.isFinite(row.row_number) && row.row_number > 0
+      ? Math.trunc(row.row_number)
+      : 0;
+  const rowLabel = rowNum > 0 ? `Dòng ${rowNum}` : "Dòng dữ liệu";
+
+  const cleanCode = (row.error_code ?? "").trim().toUpperCase();
+  const rawMsg = (row.error_message ?? "").trim();
+
+  let columnLabel = cleanCode ? (IMPORT_ERROR_COLUMN_LABELS[cleanCode] ?? "") : "";
+  if (!columnLabel && rawMsg) {
+    for (const pattern of IMPORT_MESSAGE_COLUMN_PATTERNS) {
+      if (pattern.re.test(rawMsg)) {
+        columnLabel = pattern.column;
+        break;
+      }
+    }
+  }
+  if (!columnLabel) {
+    columnLabel = "Dữ liệu dòng";
+  }
+
+  const reason = translateProductImportRowError(cleanCode, rawMsg);
+  return {
+    rowLabel,
+    columnLabel,
+    reason,
+    summary: `${rowLabel} · Cột ${columnLabel}: ${reason}`,
+  };
 }

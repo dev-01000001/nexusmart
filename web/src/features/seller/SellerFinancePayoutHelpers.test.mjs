@@ -120,6 +120,22 @@ test("getSellerPayoutStatusMeta and mintClientPayoutIdempotencyKey", () => {
     label: "Đã từ chối",
     tone: "critical",
   });
+  assert.deepEqual(getSellerPayoutStatusMeta("PROCESSING"), {
+    label: "Đang xử lý",
+    tone: "attention",
+  });
+  assert.deepEqual(getSellerPayoutStatusMeta("APPROVED"), {
+    label: "Đã duyệt",
+    tone: "success",
+  });
+  assert.deepEqual(getSellerPayoutStatusMeta("FAILED"), {
+    label: "Chi trả thất bại",
+    tone: "critical",
+  });
+  assert.deepEqual(getSellerPayoutStatusMeta("UNKNOWN_PAYOUT_STATE"), {
+    label: "Không xác định",
+    tone: "neutral",
+  });
   assert.equal(
     mintClientPayoutIdempotencyKey(() => "abc-123"),
     "payout-abc-123"

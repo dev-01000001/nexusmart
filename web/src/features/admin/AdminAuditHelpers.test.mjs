@@ -243,4 +243,28 @@ test("getAdminAuditActionLabelVi localizes real gateway METHOD /api/v1/admin/...
       .length,
     1
   );
+
+  // Item 31: newer gateway mutating routes & unknown action fallback never leak raw codes
+  const extraGatewayActions = [
+    "POST /api/v1/admin/payouts/{id}/decision",
+    "POST /api/v1/admin/orders/{id}/escrow/release",
+    "POST /api/v1/admin/approvals/shop/{id}/decide",
+    "DELETE /api/v1/admin/sites/{shop_id}/domains/{id}",
+    "POST /api/v1/admin/sites/{site_id}/suspend",
+    "POST /api/v1/admin/staff",
+    "PATCH /api/v1/admin/users/{id}/status",
+    "PATCH /api/v1/admin/users/{id}/role",
+    "POST /api/v1/admin/shops/{id}/review",
+    "POST /api/v1/admin/shops/{id}/suspend",
+    "POST /api/v1/admin/shops/{id}/unsuspend",
+    "POST /api/v1/admin/shops/{id}/bank-account/review",
+  ];
+  for (const act of extraGatewayActions) {
+    const label = getAdminAuditActionLabelVi(act);
+    assert.notEqual(label, act);
+    assert.notEqual(label, "Thao tác quản trị");
+    assert.equal(label.includes("/api/v1/"), false);
+  }
+  assert.equal(getAdminAuditActionLabelVi("UNKNOWN_ACTION_CODE"), "Thao tác quản trị");
+  assert.equal(getAdminAuditTargetTypeLabel("payout"), "Yêu cầu rút tiền");
 });

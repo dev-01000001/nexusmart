@@ -90,6 +90,16 @@ export const ADMIN_AUDIT_ACTION_LABELS: Record<string, string> = {
   "user.phone.verify_otp": "Người dùng xác minh số điện thoại",
 
   // Real gateway middleware AdminAudit actions (`METHOD /api/v1/admin/...`)
+  "POST /api/v1/admin/staff": "Tạo tài khoản nhân viên nội bộ",
+  "PATCH /api/v1/admin/users/{id}/status": "Cập nhật trạng thái tài khoản",
+  "PATCH /api/v1/admin/users/{id}/role": "Thay đổi phân quyền tài khoản",
+  "POST /api/v1/admin/shops/{id}/review": "Thẩm định hồ sơ cửa hàng",
+  "POST /api/v1/admin/shops/{id}/suspend": "Tạm khóa cửa hàng",
+  "POST /api/v1/admin/shops/{id}/unsuspend": "Mở khóa cửa hàng",
+  "POST /api/v1/admin/shops/{id}/bank-account/review": "Duyệt tài khoản ngân hàng cửa hàng",
+  "DELETE /api/v1/admin/sites/{shop_id}/domains/{id}": "Gỡ tên miền riêng của cửa hàng",
+  "POST /api/v1/admin/sites/{site_id}/suspend": "Tạm khóa / mở khóa website cửa hàng",
+  "POST /api/v1/admin/approvals/shop/{id}/decide": "Phê duyệt tạm khóa cửa hàng (2 người)",
   "POST /api/v1/admin/approvals/refund/{id}/decide": "Phê duyệt lệnh hoàn tiền (2 người)",
   "POST /api/v1/admin/categories": "Tạo danh mục ngành hàng",
   "PUT /api/v1/admin/categories/{id}": "Cập nhật danh mục ngành hàng",
@@ -110,11 +120,13 @@ export const ADMIN_AUDIT_ACTION_LABELS: Record<string, string> = {
   "POST /api/v1/admin/flash-sale-items/{item_id}/approve": "Duyệt suất Flash Sale",
   "POST /api/v1/admin/coins/credit": "Cộng Xu thành viên",
   "POST /api/v1/admin/orders/{id}/resolve-review": "Xử lý đơn cần rà soát",
+  "POST /api/v1/admin/orders/{id}/escrow/release": "Giải ngân sớm đơn hàng",
   "POST /api/v1/admin/returns/{id}/resolve": "Phân xử yêu cầu trả hàng/hoàn tiền",
   "PUT /api/v1/admin/payment-methods/{method}": "Cập nhật phương thức thanh toán",
   "POST /api/v1/admin/fees/payment": "Cập nhật cấu hình phí thanh toán",
   "POST /api/v1/admin/payments/{id}/refund": "Tạo lệnh hoàn tiền thủ công",
   "POST /api/v1/admin/refunds/{id}/settle": "Tất toán chuyển khoản hoàn tiền",
+  "POST /api/v1/admin/payouts/{id}/decision": "Duyệt yêu cầu rút tiền cửa hàng",
   "POST /api/v1/admin/payments/reconcile": "Chạy đối soát giao dịch",
   "POST /api/v1/admin/reconciliation/cod/import": "Nhập tệp CSV đối soát COD",
   "POST /api/v1/admin/reconciliation/queue/{id}/resolve": "Xử lý giao dịch không khớp",
@@ -163,7 +175,7 @@ export function getAdminAuditActionLabelVi(action: string): string {
       return ADMIN_AUDIT_ACTION_LABELS[normalized];
     }
   }
-  return key;
+  return "Thao tác quản trị";
 }
 
 export function filterAuditLogsClientSide(

@@ -285,7 +285,7 @@ export function getReturnStatusMeta(status: string): ReturnStatusMeta {
       return { label: "Đã hủy", tone: "neutral", canDecide: false };
     default:
       return {
-        label: status ? status.trim() : "Đang xử lý",
+        label: "Đang xử lý",
         tone: "neutral",
         canDecide: false,
       };

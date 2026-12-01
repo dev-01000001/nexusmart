@@ -11,6 +11,7 @@ import {
   computePendingPayoutTotalVnd,
   extractLedgerAccountShopId,
   filterAdminLedgerAccounts,
+  filterReconciliationQueueItems,
   formatAdminLedgerAccountDisplay,
   formatAdminShopDisplay,
   formatEscrowReleaseToastMessage,
@@ -696,4 +697,90 @@ test("qa-ops-10: ledger accounts, payouts shop names, and early escrow release h
   assert.equal(reconSrc.includes("Nhập mã đơn hàng (UUID)"), false);
   assert.ok(reconSrc.includes("formatAdminLedgerAccountDisplay("));
   assert.ok(reconSrc.includes("formatAdminShopDisplay("));
+});
+
+test("filterReconciliationQueueItems matches amount, phone, and approximate order code; UI shows timestamp & page-scope note (UC-A14)", () => {
+  const sampleItems = [
+    {
+      id: "q-1",
+      provider: "vietqr",
+      provider_tx_id: "VCB-990011",
+      expected_payment_id: "pay-111",
+      order_ref: "CK NM-2026-102 SDT 0912345678",
+      expected_amount_vnd: 229000,
+      actual_amount_vnd: 220000,
+      reason: "UNDERPAYMENT",
+      notes: "Khách chuyển thiếu 9.000đ",
+      tracking_code: "",
+      created_at: "2026-12-01T08:30:00Z",
+    },
+    {
+      id: "q-2",
+      provider: "ghn",
+      provider_tx_id: "GHN-882200",
+      expected_payment_id: "",
+      order_ref: "ORD_2026_999",
+      expected_amount_vnd: 550000,
+      actual_amount_vnd: 550000,
+      reason: "UNMATCHED_PAYMENT",
+      notes: "Lien he +84987654321",
+      tracking_code: "GHN-TRACK-77",
+      created_at: "2026-12-01T14:15:00Z",
+    },
+  ];
+
+  // Empty query returns all items
+  assert.equal(filterReconciliationQueueItems(sampleItems, "   ").length, 2);
+
+  // Amount search (formatted VND with dots/currency or raw digits)
+  assert.deepEqual(
+    filterReconciliationQueueItems(sampleItems, "229.000₫").map((i) => i.id),
+    ["q-1"]
+  );
+  assert.deepEqual(
+    filterReconciliationQueueItems(sampleItems, "220000").map((i) => i.id),
+    ["q-1"]
+  );
+  assert.deepEqual(
+    filterReconciliationQueueItems(sampleItems, "550,000").map((i) => i.id),
+    ["q-2"]
+  );
+
+  // Vietnamese phone search (spaces/dots/+84/0 normalization)
+  assert.deepEqual(
+    filterReconciliationQueueItems(sampleItems, "0912.345.678").map((i) => i.id),
+    ["q-1"]
+  );
+  assert.deepEqual(
+    filterReconciliationQueueItems(sampleItems, "+84 912 345 678").map((i) => i.id),
+    ["q-1"]
+  );
+  assert.deepEqual(
+    filterReconciliationQueueItems(sampleItems, "0987654321").map((i) => i.id),
+    ["q-2"]
+  );
+
+  // Approximate order code / tracking / provider tx search (separator-insensitive)
+  assert.deepEqual(
+    filterReconciliationQueueItems(sampleItems, "NM2026102").map((i) => i.id),
+    ["q-1"]
+  );
+  assert.deepEqual(
+    filterReconciliationQueueItems(sampleItems, "ord-2026-999").map((i) => i.id),
+    ["q-2"]
+  );
+  assert.deepEqual(
+    filterReconciliationQueueItems(sampleItems, "GHNTRACK77").map((i) => i.id),
+    ["q-2"]
+  );
+  assert.deepEqual(filterReconciliationQueueItems(sampleItems, "khong-ton-tai"), []);
+
+  // UI wiring checks for UC-A14
+  const reconSrc = readFileSync(
+    resolve(WEB_SRC, "features/admin/AdminReconciliationClient.tsx"),
+    "utf8"
+  );
+  assert.ok(reconSrc.includes("filterReconciliationQueueItems("));
+  assert.ok(reconSrc.includes("Lọc trong trang hiện tại"));
+  assert.ok(reconSrc.includes("Thời gian giao dịch"));
 });

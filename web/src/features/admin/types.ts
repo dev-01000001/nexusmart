@@ -41,6 +41,8 @@ export const ADMIN_USER_STATUS_META: Record<
   ACTIVE: { label: "Đang hoạt động", tone: "positive" },
   PENDING_VERIFICATION: { label: "Chờ xác thực", tone: "warning" },
   LOCKED: { label: "Đã khóa", tone: "negative" },
+  SUSPENDED: { label: "Tạm khóa", tone: "negative" },
+  INACTIVE: { label: "Ngưng hoạt động", tone: "neutral" },
 };
 
 export const ADMIN_USER_ROLE_LABELS: Record<UserRole | string, string> = {
@@ -113,6 +115,7 @@ export const ADMIN_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
   order: "Đơn hàng",
   payment: "Thanh toán",
   refund: "Hoàn tiền",
+  payout: "Yêu cầu rút tiền",
   reconciliation_item: "Đối soát giao dịch",
   reconciliation_run: "Phiên đối soát COD",
   return_request: "Trả hàng/Hoàn tiền & khiếu nại",
@@ -254,17 +257,17 @@ export function getAdminShopStatusMeta(
   if (key === "PENDING" && Boolean((rejectionReason ?? "").trim())) {
     return { label: "Yêu cầu bổ sung", tone: "warning" };
   }
-  return ADMIN_SHOP_STATUS_META[key] ?? { label: status || "Không xác định", tone: "neutral" };
+  return ADMIN_SHOP_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
 }
 
 export function getAdminProductStatusMeta(status: string): { label: string; tone: PillTone } {
-  return (
-    ADMIN_PRODUCT_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" }
-  );
+  const key = (status ?? "").trim().toUpperCase();
+  return ADMIN_PRODUCT_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
 }
 
 export function getAdminUserStatusMeta(status: string): { label: string; tone: PillTone } {
-  return ADMIN_USER_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" };
+  const key = (status ?? "").trim().toUpperCase();
+  return ADMIN_USER_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
 }
 
 export function getAdminOrderStatusMeta(status: string): { label: string; tone: PillTone } {
@@ -463,7 +466,7 @@ export const USER_ACTIVITY_EVENT_LABELS: Record<string, string> = {
 export function formatUserActivityEventType(raw: string | null | undefined): string {
   const key = (raw ?? "").trim().toLowerCase();
   if (!key) return "Hoạt động tài khoản";
-  return USER_ACTIVITY_EVENT_LABELS[key] ?? (raw || "Hoạt động tài khoản");
+  return USER_ACTIVITY_EVENT_LABELS[key] ?? "Hoạt động tài khoản";
 }
 
 export interface ApprovalActorLookupEntry {

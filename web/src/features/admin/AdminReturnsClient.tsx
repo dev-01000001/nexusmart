@@ -72,6 +72,7 @@ import {
   parseSafeEvidenceUrl,
 } from "@/features/account/orderMeta";
 import { EMPTY_DASH, formatShortTimeDateVi } from "./adminMeta";
+import type { GwAdminOrder } from "./adminApiTypes";
 import { AdminStateGate, AdminSuspenseFallback } from "./AdminStateGate";
 import { useAdminContext } from "./AdminShell";
 import { getAdminReturnStatusMeta } from "./types";
@@ -79,6 +80,7 @@ import {
   canAdminResolveReturn,
   getReturnDecisionLabelVi,
   getReturnFeeBearerLabelVi,
+  normalizeDisputeOrderItems,
   validateReturnResolveInput,
 } from "./AdminReturnsHelpers";
 import {
@@ -162,6 +164,7 @@ function ReturnsWorkspace({
 
   const canResolve = roleHasCapability(user.role, "returns.resolve");
   const canOpenRefunds = roleHasCapability(user.role, "refunds.read");
+  const canReadOrders = roleHasCapability(user.role, "orders.read");
 
   const [items, setItems] = useState<GatewayReturnRequest[]>(initialItems);
   const [total, setTotal] = useState(initialTotal);
@@ -176,6 +179,9 @@ function ReturnsWorkspace({
   const [selectedId, setSelectedId] = useState<string | null>(initialSelected);
   const [detailById, setDetailById] = useState<Record<string, GatewayReturnRequest>>({});
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
+  const [orderById, setOrderById] = useState<Record<string, GwAdminOrder>>({});
+  const [loadingOrderId, setLoadingOrderId] = useState<string | null>(null);
+  const [orderErrorById, setOrderErrorById] = useState<Record<string, string>>({});
   const [drawerOpen, setDrawerOpen] = useState(
     Boolean(initialSelected && initialItems.some((r) => r.id === initialSelected))
   );
@@ -188,11 +194,13 @@ function ReturnsWorkspace({
 
   const listAbortRef = useRef<AbortController | null>(null);
   const detailAbortRef = useRef<AbortController | null>(null);
+  const orderAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     return () => {
       listAbortRef.current?.abort();
       detailAbortRef.current?.abort();
+      orderAbortRef.current?.abort();
     };
   }, []);
 
@@ -260,6 +268,40 @@ function ReturnsWorkspace({
     }
   }, []);
 
+  const fetchOrderDetail = useCallback(async (orderId: string) => {
+    const cleanId = orderId.trim();
+    if (!cleanId) return;
+    orderAbortRef.current?.abort();
+    const controller = new AbortController();
+    orderAbortRef.current = controller;
+
+    setLoadingOrderId(cleanId);
+    setOrderErrorById((prev) => {
+      if (!(cleanId in prev)) return prev;
+      const next = { ...prev };
+      delete next[cleanId];
+      return next;
+    });
+    try {
+      const res = await api<{ order: GwAdminOrder }>(
+        `/api/admin/orders/${encodeURIComponent(cleanId)}`,
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted || !res?.order) return;
+      setOrderById((prev) => ({ ...prev, [cleanId]: res.order }));
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setOrderErrorById((prev) => ({
+        ...prev,
+        [cleanId]: getErrorMessage(err, "Không thể tải danh sách sản phẩm của đơn hàng."),
+      }));
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoadingOrderId((cur) => (cur === cleanId ? null : cur));
+      }
+    }
+  }, []);
+
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;
@@ -300,7 +342,24 @@ function ReturnsWorkspace({
     if (!detailById[activeListItem.id]) {
       void fetchDetail(activeListItem.id);
     }
-  }, [activeListItem, detailById, drawerOpen, fetchDetail]);
+    if (
+      canReadOrders &&
+      activeListItem.order_id &&
+      !orderById[activeListItem.order_id] &&
+      !orderErrorById[activeListItem.order_id]
+    ) {
+      void fetchOrderDetail(activeListItem.order_id);
+    }
+  }, [
+    activeListItem,
+    canReadOrders,
+    detailById,
+    drawerOpen,
+    fetchDetail,
+    fetchOrderDetail,
+    orderById,
+    orderErrorById,
+  ]);
 
   useEffect(() => {
     setFormError(null);
@@ -449,6 +508,11 @@ function ReturnsWorkspace({
     const noteId = `ret-note-drawer-${ret.id}`;
     const feeId = `ret-fee-drawer-${ret.id}`;
 
+    const linkedOrder = ret.order_id ? orderById[ret.order_id] : undefined;
+    const orderItems = normalizeDisputeOrderItems(linkedOrder);
+    const orderError = ret.order_id ? orderErrorById[ret.order_id] : undefined;
+    const isLoadingOrder = Boolean(ret.order_id && loadingOrderId === ret.order_id);
+
     const timelineItems = (ret.events ?? []).map((ev) => {
       const evMeta = getAdminReturnStatusMeta(ev.to_status);
       const title = isAddressUpdatedTimelineNote(ev.note)
@@ -512,6 +576,70 @@ function ReturnsWorkspace({
             </AdminDetailField>
           )}
         </AdminDetailGrid>
+
+        {/* Order line items (UC-A05) */}
+        {canReadOrders && ret.order_id && (
+          <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-foreground">Sản phẩm trong đơn hàng</h3>
+              {linkedOrder ? (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {formatInt(orderItems.length)} dòng
+                  {linkedOrder.total_payable_vnd > 0
+                    ? ` · Tổng đơn ${formatVnd(linkedOrder.total_payable_vnd)}`
+                    : ""}
+                </span>
+              ) : null}
+            </div>
+            {isLoadingOrder ? (
+              <div className="space-y-2" aria-label="Đang tải danh sách sản phẩm trong đơn">
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            ) : orderError ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>{orderError}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => void fetchOrderDetail(ret.order_id)}
+                >
+                  Thử lại
+                </Button>
+              </div>
+            ) : orderItems.length > 0 ? (
+              <ul className="divide-y divide-border">
+                {orderItems.map((line) => (
+                  <li
+                    key={line.id}
+                    className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-medium text-foreground [overflow-wrap:anywhere]">
+                        {line.productName}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                        {line.variantName ? <span>Phân loại: {line.variantName}</span> : null}
+                        <span className="tabular-nums">SL: {formatInt(line.quantity)}</span>
+                        <span className="tabular-nums">
+                          Đơn giá: {formatVnd(line.unitPriceVnd)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right text-[13px] font-medium text-foreground tabular-nums">
+                      {formatVnd(line.lineTotalVnd)}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : linkedOrder ? (
+              <p className="text-xs text-muted-foreground">
+                Đơn hàng không có thông tin dòng sản phẩm.
+              </p>
+            ) : null}
+          </div>
+        )}
 
         {/* Statements */}
         <div className="space-y-2.5">

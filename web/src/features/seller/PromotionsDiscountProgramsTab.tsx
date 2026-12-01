@@ -54,7 +54,7 @@ import { api, getErrorMessage } from "@/lib/api";
 import { formatDateTimeVi, formatDiscountPercent, formatInt, formatVnd } from "@/lib/format";
 import { formatPromotionErrorMessage } from "@/features/checkout/messages";
 import type { GwSellerProduct, GwSellerSku, GwShopDiscountProgram } from "./sellerApiTypes";
-import { DISCOUNT_PROGRAM_STATUS_META, translateShopDiscountWarning } from "./types";
+import { getDiscountProgramStatusMeta, translateShopDiscountWarning } from "./types";
 
 interface Props {
   shopName: string;
@@ -491,10 +491,7 @@ export function PromotionsDiscountProgramsTab({
                   </TableHeader>
                   <TableBody>
                     {filteredPrograms.map((program) => {
-                      const meta = DISCOUNT_PROGRAM_STATUS_META[program.status] ?? {
-                        label: program.status,
-                        tone: "neutral" as const,
-                      };
+                      const meta = getDiscountProgramStatusMeta(program.status);
                       const canModify =
                         program.status === "ACTIVE" || program.status === "SCHEDULED";
                       const hasInflationFlag = (program.items ?? []).some(
@@ -610,10 +607,7 @@ export function PromotionsDiscountProgramsTab({
 
               <div className="divide-y divide-border md:hidden">
                 {filteredPrograms.map((program) => {
-                  const meta = DISCOUNT_PROGRAM_STATUS_META[program.status] ?? {
-                    label: program.status,
-                    tone: "neutral" as const,
-                  };
+                  const meta = getDiscountProgramStatusMeta(program.status);
                   const canModify = program.status === "ACTIVE" || program.status === "SCHEDULED";
                   return (
                     <div key={program.id} className="space-y-2 px-4 py-3">

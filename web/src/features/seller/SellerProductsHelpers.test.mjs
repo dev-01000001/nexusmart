@@ -7,6 +7,10 @@ import { fileURLToPath } from "node:url";
 import {
   applyStockUpdateToProducts,
   buildSellerProductsListContextKey,
+  formatCsvImportRowErrorDetail,
+  formatStockHistoryReason,
+  getImportRowStatusMeta,
+  getStockHistoryChangeMeta,
   shouldApplyStockUpdateToList,
   updateStockDraftForSavedSku,
 } from "./SellerProductsHelpers.ts";
@@ -301,4 +305,71 @@ test("qa-ops-16: CSV import READY with 0 valid rows shows error status, disables
   assert.ok(src.includes("getImportJobStatusMeta(importJob)"));
   assert.ok(src.includes("canConfirmImportJob(importJob)"));
   assert.equal(src.includes("Mã đợt nhập: {importJob.id}"), false);
+});
+
+test("UC-S03: getStockHistoryChangeMeta and formatStockHistoryReason localize all codes and never leak raw enums", () => {
+  assert.equal(getStockHistoryChangeMeta("RESERVE").label, "Giữ tồn đặt hàng");
+  assert.equal(getStockHistoryChangeMeta("ORDER_RESERVE").label, "Giữ tồn đặt hàng");
+  assert.equal(getStockHistoryChangeMeta("order_release").label, "Hoàn tồn hủy đơn");
+  assert.equal(getStockHistoryChangeMeta("ORDER_CONFIRM").label, "Xuất kho xác nhận");
+  assert.equal(getStockHistoryChangeMeta("RETURN_RESTOCK").label, "Nhập lại kho");
+  assert.equal(getStockHistoryChangeMeta("MANUAL_ADJUST").label, "Cập nhật thủ công");
+  assert.equal(getStockHistoryChangeMeta("IMPORT_CREATE").label, "Nhập từ tệp CSV");
+  assert.equal(getStockHistoryChangeMeta("UNKNOWN_FUTURE_CODE").label, "Biến động khác");
+  assert.equal(getStockHistoryChangeMeta("UNKNOWN_FUTURE_CODE").label.includes("UNKNOWN"), false);
+
+  assert.equal(
+    formatStockHistoryReason("ORDER_RESERVE", "ORDER_RESERVE"),
+    "Giữ tồn kho cho đơn hàng"
+  );
+  assert.equal(
+    formatStockHistoryReason("ORDER_RELEASE", "order stock release"),
+    "Hoàn tồn kho khi hủy đơn hàng"
+  );
+  assert.equal(formatStockHistoryReason("RETURN_RESTOCK", ""), "Nhập lại kho từ đơn trả hàng");
+  assert.equal(
+    formatStockHistoryReason("MANUAL_UPDATE", "Nhập thêm 50 áo từ xưởng"),
+    "Nhập thêm 50 áo từ xưởng"
+  );
+});
+
+test("UC-S13: formatCsvImportRowErrorDetail formats row number, column label, and Vietnamese reason; UI wired", () => {
+  const priceErr = formatCsvImportRowErrorDetail({
+    row_number: 4,
+    error_code: "INVALID_PRICE",
+    error_message: "price_vnd must be > 0",
+  });
+  assert.equal(priceErr.rowLabel, "Dòng 4");
+  assert.equal(priceErr.columnLabel, "Giá bán (price_vnd)");
+  assert.ok(priceErr.reason.includes("Giá bán không hợp lệ"));
+  assert.ok(priceErr.summary.startsWith("Dòng 4 · Cột Giá bán (price_vnd): "));
+
+  const skuDup = formatCsvImportRowErrorDetail({
+    row_number: 12,
+    error_code: "DUPLICATE_SKU_IN_FILE",
+    error_message: 'duplicate sku_code "AO-01" in CSV file',
+  });
+  assert.equal(skuDup.rowLabel, "Dòng 12");
+  assert.equal(skuDup.columnLabel, "Mã SKU (sku_code)");
+  assert.ok(skuDup.reason.includes("trùng lặp"));
+
+  const inferredCol = formatCsvImportRowErrorDetail({
+    row_number: 7,
+    error_code: "",
+    error_message: "weight_grams must be an integer >= 0",
+  });
+  assert.equal(inferredCol.columnLabel, "Khối lượng (weight_grams)");
+  assert.equal(inferredCol.reason.includes("weight_grams"), false);
+
+  assert.equal(getImportRowStatusMeta("INVALID").label, "Dữ liệu lỗi");
+  assert.equal(getImportRowStatusMeta("UNKNOWN_ROW_STATE").label, "Không xác định");
+
+  const src = readFileSync(resolve(__dirname, "SellerProductsClient.tsx"), "utf8");
+  assert.ok(src.includes("getStockHistoryChangeMeta("));
+  assert.ok(src.includes("formatStockHistoryReason("));
+  assert.ok(src.includes("formatCsvImportRowErrorDetail("));
+  assert.ok(src.includes("translateProductImportRowError("));
+  assert.ok(src.includes("getImportRowStatusMeta("));
+  assert.equal(src.includes("label: item.change_type"), false);
+  assert.equal(src.includes("label: row.status"), false);
 });

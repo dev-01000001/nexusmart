@@ -52,7 +52,7 @@ function getShopApprovalStatusMeta(status: string): { label: string; tone: Statu
     case "REJECTED":
       return { label: "Đã từ chối", tone: approvalStatusTone(upper) };
     default:
-      return { label: status || "Đang xử lý", tone: "neutral" };
+      return { label: "Đang xử lý", tone: "neutral" };
   }
 }
 
@@ -64,6 +64,7 @@ function getRefundApprovalStatusMeta(status: string): { label: string; tone: Sta
     case "PENDING":
       return { label: "Chờ chuyển khoản", tone: refundStatusTone(upper) };
     case "DONE":
+    case "COMPLETED":
       return { label: "Đã hoàn tiền", tone: refundStatusTone(upper) };
     case "REJECTED":
       return { label: "Đã từ chối", tone: refundStatusTone(upper) };
@@ -72,7 +73,7 @@ function getRefundApprovalStatusMeta(status: string): { label: string; tone: Sta
     case "FAILED":
       return { label: "Hoàn tiền thất bại", tone: refundStatusTone(upper) };
     default:
-      return { label: status || "Đang xử lý", tone: "neutral" };
+      return { label: "Đang xử lý", tone: "neutral" };
   }
 }
 

@@ -78,11 +78,9 @@ import {
 } from "@/components/ui/table";
 import { api, apiBlob, ApiError, getErrorMessage } from "@/lib/api";
 import {
-  IMPORT_ROW_STATUS_META,
   MAX_IMPORT_CSV_ROWS,
   SELLER_PRODUCTS_PAGE_SIZE,
   SELLER_PRODUCT_TAB_FILTER_KEYS,
-  STOCK_HISTORY_CHANGE_META,
   STOCK_HISTORY_PAGE_SIZE,
   buildSellerProductsQuery,
   buildStockHistoryQuery,
@@ -90,7 +88,6 @@ import {
   createInitialSellerProductTabCounts,
   deriveSellerProductTabCountsFromCompleteList,
   formatSellerProductsHeaderSummary,
-  formatStockHistoryReason,
   getImportJobStatusMeta,
   isImportJobPollingStatus,
   resolveClampedPageOnEmpty,
@@ -120,6 +117,10 @@ import {
 import {
   applyStockUpdateToProducts,
   buildSellerProductsListContextKey,
+  formatCsvImportRowErrorDetail,
+  formatStockHistoryReason,
+  getImportRowStatusMeta,
+  getStockHistoryChangeMeta,
   shouldApplyStockUpdateToList,
   updateStockDraftForSavedSku,
 } from "./SellerProductsHelpers";
@@ -1860,17 +1861,7 @@ export function SellerProductsClient({
                     <SelectValue>
                       {historyChangeType === "all"
                         ? "Mọi loại biến động"
-                        : historyChangeType === "MANUAL_UPDATE"
-                          ? "Cập nhật thủ công"
-                          : historyChangeType === "RESERVE"
-                            ? "Giữ tồn đặt hàng"
-                            : historyChangeType === "RELEASE"
-                              ? "Hoàn tồn hủy đơn"
-                              : historyChangeType === "CONFIRM"
-                                ? "Xuất kho xác nhận"
-                                : historyChangeType === "RESTOCK"
-                                  ? "Nhập lại kho"
-                                  : historyChangeType}
+                        : getStockHistoryChangeMeta(historyChangeType).label}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -1962,10 +1953,7 @@ export function SellerProductsClient({
                       </TableHeader>
                       <TableBody>
                         {historyItems.map((item) => {
-                          const meta = STOCK_HISTORY_CHANGE_META[item.change_type] ?? {
-                            label: item.change_type,
-                            tone: "neutral" as const,
-                          };
+                          const meta = getStockHistoryChangeMeta(item.change_type);
                           return (
                             <TableRow key={item.id}>
                               <TableCell className="text-xs text-muted-foreground tabular-nums">
@@ -2021,10 +2009,7 @@ export function SellerProductsClient({
 
                   <div className="divide-y divide-border rounded-lg border border-border md:hidden">
                     {historyItems.map((item) => {
-                      const meta = STOCK_HISTORY_CHANGE_META[item.change_type] ?? {
-                        label: item.change_type,
-                        tone: "neutral" as const,
-                      };
+                      const meta = getStockHistoryChangeMeta(item.change_type);
                       return (
                         <div key={item.id} className="space-y-1.5 p-3">
                           <div className="flex items-center justify-between gap-2">
@@ -2364,27 +2349,30 @@ export function SellerProductsClient({
                     </p>
                   ) : (
                     <>
-                      <div className="overflow-hidden rounded-lg border border-border">
+                      <div className="overflow-x-auto rounded-lg border border-border">
                         <Table>
                           <TableHeader>
                             <TableRow>
                               <TableHead>Dòng dữ liệu</TableHead>
                               <TableHead>Tên sản phẩm</TableHead>
                               <TableHead>Mã SKU</TableHead>
+                              <TableHead>Cột lỗi</TableHead>
                               <TableHead>Trạng thái</TableHead>
                               <TableHead>Chi tiết lỗi</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
                             {importErrorRows.map((row) => {
-                              const rowMeta = IMPORT_ROW_STATUS_META[row.status] ?? {
-                                label: row.status,
-                                tone: "neg" as const,
-                              };
+                              const rowMeta = getImportRowStatusMeta(row.status);
+                              const errDetail = formatCsvImportRowErrorDetail(row);
+                              const reasonText = translateProductImportRowError(
+                                row.error_code,
+                                row.error_message
+                              );
                               return (
                                 <TableRow key={row.id || `${row.row_number}-${row.sku_code}`}>
-                                  <TableCell className="tabular-nums">
-                                    {formatInt(row.row_number)}
+                                  <TableCell className="whitespace-nowrap font-medium tabular-nums">
+                                    {errDetail.rowLabel}
                                   </TableCell>
                                   <TableCell className="whitespace-normal">
                                     {row.product_name || "—"}
@@ -2392,16 +2380,19 @@ export function SellerProductsClient({
                                   <TableCell className="font-mono text-xs">
                                     {row.sku_code || "—"}
                                   </TableCell>
+                                  <TableCell className="whitespace-normal text-xs font-medium text-foreground">
+                                    {errDetail.columnLabel}
+                                  </TableCell>
                                   <TableCell>
                                     <StatusBadge tone={mapLegacyTone(rowMeta.tone)}>
                                       {rowMeta.label}
                                     </StatusBadge>
                                   </TableCell>
-                                  <TableCell className="whitespace-normal text-xs text-destructive">
-                                    {translateProductImportRowError(
-                                      row.error_code,
-                                      row.error_message
-                                    )}
+                                  <TableCell
+                                    className="whitespace-normal text-xs text-destructive"
+                                    title={errDetail.summary}
+                                  >
+                                    {reasonText}
                                   </TableCell>
                                 </TableRow>
                               );

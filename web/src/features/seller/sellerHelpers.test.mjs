@@ -35,7 +35,16 @@ import {
   normalizeSellerShipmentResponse,
   resolveSellerShipmentFeeVnd,
 } from "./sellerApiTypes.ts";
-import { PAYMENT_METHOD_TEXT, canSellerConfirmOrder } from "./types.ts";
+import {
+  PAYMENT_METHOD_TEXT,
+  canSellerConfirmOrder,
+  getBankAccountStatusMeta,
+  getDiscountProgramStatusMeta,
+  getFlashItemStatusMeta,
+  getOrderStatusMeta,
+  getProductStatusMeta,
+  getShopStatusMeta,
+} from "./types.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -560,4 +569,36 @@ test("extractSellerUnreadChatCount reads gateway total_unread and SellerLayout u
     false,
     "SellerLayout must not pass ignored query param role=seller"
   );
+});
+
+test("Item 31: seller status and payment method helpers localize extended enums and never leak raw codes", () => {
+  assert.equal(getSellerOrderStatusMeta("PAID").label, "Đã thanh toán");
+  assert.equal(getSellerOrderStatusMeta("RETURN_APPROVED").label, "Đã duyệt trả hàng");
+  assert.equal(getSellerOrderStatusMeta("RETURN_REJECTED").label, "Từ chối trả hàng");
+  assert.equal(getSellerOrderStatusMeta("RETURNING").label, "Đang hoàn hàng");
+  assert.equal(getSellerOrderStatusMeta("EXPIRED").label, "Hết hạn thanh toán");
+  assert.equal(getSellerOrderStatusMeta("PAYMENT_FAILED").label, "Thanh toán thất bại");
+  assert.equal(getSellerOrderStatusMeta("UNKNOWN_ORDER_ENUM").label, "Không xác định");
+
+  assert.equal(getSellerProductStatusMeta("DRAFT").label, "Bản nháp");
+  assert.equal(getSellerProductStatusMeta("SUSPENDED").label, "Tạm khóa");
+  assert.equal(getSellerProductStatusMeta("UNKNOWN_PRODUCT_ENUM").label, "Đang cập nhật");
+  assert.equal(getShopStatusLabel("UNKNOWN_SHOP_ENUM").label, "Đang xử lý");
+
+  assert.equal(formatPaymentMethodVi("MOMO"), "Ví MoMo");
+  assert.equal(formatPaymentMethodVi("VNPAY"), "VNPay");
+  assert.equal(formatPaymentMethodVi("BANK_TRANSFER"), "Chuyển khoản ngân hàng");
+  assert.equal(formatPaymentMethodVi("WALLET"), "Ví điện tử");
+  assert.equal(formatPaymentMethodVi("UNKNOWN_PAY_METHOD"), "Khác");
+
+  assert.equal(getOrderStatusMeta("ORDER_STATUS_RETURN_APPROVED").label, "Đã duyệt trả hàng");
+  assert.equal(getOrderStatusMeta("UNKNOWN_ORDER_ENUM").label, "Không xác định");
+  assert.equal(getShopStatusMeta("UNKNOWN_SHOP_ENUM").label, "Không xác định");
+  assert.equal(getProductStatusMeta("UNKNOWN_PRODUCT_ENUM").label, "Không xác định");
+  assert.equal(getDiscountProgramStatusMeta("ACTIVE").label, "Đang diễn ra");
+  assert.equal(getDiscountProgramStatusMeta("UNKNOWN_PROGRAM_ENUM").label, "Không xác định");
+  assert.equal(getFlashItemStatusMeta("PENDING").label, "Chờ duyệt");
+  assert.equal(getFlashItemStatusMeta("UNKNOWN_FLASH_ENUM").label, "Không xác định");
+  assert.equal(getBankAccountStatusMeta("PENDING_ADMIN_REVIEW").label, "Chờ duyệt");
+  assert.equal(getBankAccountStatusMeta("UNKNOWN_BANK_ENUM").label, "Chờ cập nhật");
 });

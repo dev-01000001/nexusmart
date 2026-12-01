@@ -16,12 +16,18 @@ export function getSellerPayoutStatusMeta(
   switch ((status ?? "").trim().toUpperCase()) {
     case "PENDING":
       return { label: "Chờ duyệt", tone: "attention" };
+    case "PROCESSING":
+      return { label: "Đang xử lý", tone: "attention" };
+    case "APPROVED":
+      return { label: "Đã duyệt", tone: "success" };
     case "COMPLETED":
       return { label: "Đã chi trả", tone: "success" };
     case "REJECTED":
       return { label: "Đã từ chối", tone: "critical" };
+    case "FAILED":
+      return { label: "Chi trả thất bại", tone: "critical" };
     default:
-      return { label: status?.trim() || "Không xác định", tone: "neutral" };
+      return { label: "Không xác định", tone: "neutral" };
   }
 }
 

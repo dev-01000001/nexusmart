@@ -902,16 +902,17 @@ function ShopApprovalContent({
     const bankState = bankByShopId[shop.id];
     const bankAcc = bankState?.account ?? null;
     const bankBusy = Boolean(bankSubmittingByShopId[shop.id]);
+    const normalizedBankStatus = (bankAcc?.status ?? "").trim().toUpperCase();
     const bankStatusLabel =
-      bankAcc?.status === "VERIFIED"
+      normalizedBankStatus === "VERIFIED"
         ? "Đã xác minh"
-        : bankAcc?.status === "PENDING_ADMIN_REVIEW"
+        : normalizedBankStatus === "PENDING_ADMIN_REVIEW"
           ? "Chờ duyệt"
-          : bankAcc?.status === "PENDING_OTP"
+          : normalizedBankStatus === "PENDING_OTP"
             ? "Chờ xác thực OTP"
-            : bankAcc?.status === "REJECTED"
+            : normalizedBankStatus === "REJECTED"
               ? "Đã từ chối"
-              : (bankAcc?.status ?? "");
+              : "Chờ cập nhật";
 
     return (
       <div key={shop.id} className="space-y-5 px-4 pb-6">

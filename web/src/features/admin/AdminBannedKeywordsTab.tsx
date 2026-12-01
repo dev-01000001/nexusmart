@@ -45,6 +45,7 @@ import { formatDateTimeVi, formatInt } from "@/lib/format";
 import {
   ALLOWED_BANNED_KEYWORD_CATEGORIES,
   BANNED_KEYWORD_CATEGORIES,
+  DEFAULT_BANNED_KEYWORD_CATEGORY,
   formatBannedKeywordCategoryLabel,
   type RescanAggregateProgress,
   RescanBatchInterruptedError,
@@ -88,7 +89,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
   const loadAbortRef = useRef<AbortController | null>(null);
 
   const [newTerm, setNewTerm] = useState("");
-  const [newCategory, setNewCategory] = useState("COUNTERFEIT");
+  const [newCategory, setNewCategory] = useState(DEFAULT_BANNED_KEYWORD_CATEGORY);
   const [newAction, setNewAction] = useState<GatewayBannedKeywordAction>("BLOCK");
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -100,7 +101,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTerm, setEditTerm] = useState("");
-  const [editCategory, setEditCategory] = useState("COUNTERFEIT");
+  const [editCategory, setEditCategory] = useState(DEFAULT_BANNED_KEYWORD_CATEGORY);
   const [editAction, setEditAction] = useState<GatewayBannedKeywordAction>("BLOCK");
   const [editActive, setEditActive] = useState(true);
   const [editError, setEditError] = useState<string | null>(null);
@@ -231,10 +232,15 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
   };
 
   const startEdit = (kw: GatewayBannedKeyword) => {
-    const normalizedCat = (kw.category ?? "").trim().toUpperCase();
+    const trimmedCat = (kw.category ?? "").trim();
+    const normalizedCat = trimmedCat.toUpperCase();
     setEditingId(kw.id);
     setEditTerm(kw.term);
-    setEditCategory(ALLOWED_BANNED_KEYWORD_CATEGORIES.has(normalizedCat) ? normalizedCat : "OTHER");
+    setEditCategory(
+      ALLOWED_BANNED_KEYWORD_CATEGORIES.has(normalizedCat)
+        ? normalizedCat
+        : trimmedCat || DEFAULT_BANNED_KEYWORD_CATEGORY
+    );
     setEditAction(kw.action.toUpperCase() === "REVIEW" ? "REVIEW" : "BLOCK");
     setEditActive(kw.is_active);
     setEditError(null);
@@ -846,6 +852,14 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                                   </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
+                                  {editCategory &&
+                                    !ALLOWED_BANNED_KEYWORD_CATEGORIES.has(
+                                      editCategory.toUpperCase()
+                                    ) && (
+                                      <SelectItem value={editCategory}>
+                                        {formatBannedKeywordCategoryLabel(editCategory)}
+                                      </SelectItem>
+                                    )}
                                   {BANNED_KEYWORD_CATEGORIES.map((c) => (
                                     <SelectItem key={c.value} value={c.value}>
                                       {c.label}
@@ -1005,6 +1019,14 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
+                                {editCategory &&
+                                  !ALLOWED_BANNED_KEYWORD_CATEGORIES.has(
+                                    editCategory.toUpperCase()
+                                  ) && (
+                                    <SelectItem value={editCategory}>
+                                      {formatBannedKeywordCategoryLabel(editCategory)}
+                                    </SelectItem>
+                                  )}
                                 {BANNED_KEYWORD_CATEGORIES.map((c) => (
                                   <SelectItem key={c.value} value={c.value}>
                                     {c.label}

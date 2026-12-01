@@ -128,13 +128,13 @@ import {
   getReconciliationQueueStatusMeta,
   isAdminRefundManuallySettleable,
   isAdminWalletRefundAutoPending,
-  RECONCILE_ITEM_STATUS_META,
 } from "./types";
 import {
   buildAdminMoneyFingerprint,
   computePendingPayoutTotalVnd,
   extractLedgerAccountShopId,
   filterAdminLedgerAccounts,
+  filterReconciliationQueueItems,
   formatAdminLedgerAccountDisplay,
   formatAdminShopDisplay,
   formatEscrowReleaseToastMessage,
@@ -327,8 +327,13 @@ function ReconciliationContent({
   const [queueItems, setQueueItems] = useState<GatewayReconciliationQueueItem[]>(initialQueueItems);
   const [queueTotal, setQueueTotal] = useState(initialQueueTotal);
   const [queueStatus, setQueueStatus] = useState<string>("pending");
+  const [queueSearch, setQueueSearch] = useState("");
   const [queuePage, setQueuePage] = useState(1);
   const [queueLoading, setQueueLoading] = useState(false);
+  const filteredQueueItems = useMemo(
+    () => filterReconciliationQueueItems(queueItems, queueSearch),
+    [queueItems, queueSearch]
+  );
   const [queueAction, setQueueAction] = useState<GatewayReconciliationAction>("ASSIGN");
   const [queuePaymentId, setQueuePaymentId] = useState("");
   const [queueNote, setQueueNote] = useState("");
@@ -1636,10 +1641,7 @@ function ReconciliationContent({
                         </TableHeader>
                         <TableBody>
                           {codPaged.slice.map((item, idx) => {
-                            const meta = RECONCILE_ITEM_STATUS_META[item.status] ?? {
-                              label: item.status,
-                              tone: "neutral" as const,
-                            };
+                            const meta = getReconItemStatusMeta(item.status);
                             return (
                               <TableRow
                                 key={`${item.tracking_code ?? idx}-${item.line_number ?? idx}`}
@@ -1673,10 +1675,7 @@ function ReconciliationContent({
 
                     <div className="md:hidden">
                       {codPaged.slice.map((item, idx) => {
-                        const meta = RECONCILE_ITEM_STATUS_META[item.status] ?? {
-                          label: item.status,
-                          tone: "neutral" as const,
-                        };
+                        const meta = getReconItemStatusMeta(item.status);
                         const lineNo = item.line_number ?? codPaged.startIndex + idx + 1;
                         const noteText = formatReconciliationNote(item.note);
                         return (
@@ -1918,7 +1917,9 @@ function ReconciliationContent({
               toolbar={
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {formatInt(queueTotal)} mục
+                    {queueSearch.trim()
+                      ? `${formatInt(filteredQueueItems.length)} / ${formatInt(queueItems.length)} mục`
+                      : `${formatInt(queueTotal)} mục`}
                   </span>
                   <Button
                     type="button"
@@ -1931,6 +1932,20 @@ function ReconciliationContent({
                     <span>Làm mới</span>
                   </Button>
                 </div>
+              }
+              footer={
+                Math.ceil(queueTotal / PAGE_SIZE) > 1 ? (
+                  <TablePagination
+                    page={queuePage}
+                    totalPages={Math.max(1, Math.ceil(queueTotal / PAGE_SIZE))}
+                    summary={`Trang ${formatInt(queuePage)} / ${formatInt(Math.max(1, Math.ceil(queueTotal / PAGE_SIZE)))}`}
+                    disabled={queueLoading}
+                    onPageChange={(nextPage) => {
+                      setQueuePage(nextPage);
+                      void loadQueue(queueStatus, nextPage);
+                    }}
+                  />
+                ) : undefined
               }
             >
               <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/35 px-4 py-2.5">
@@ -1952,6 +1967,21 @@ function ReconciliationContent({
                     ]}
                   />
                 </div>
+                <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
+                  <Search
+                    className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    type="search"
+                    value={queueSearch}
+                    onChange={(e) => setQueueSearch(e.target.value)}
+                    placeholder="Tìm số tiền, SĐT, mã đơn gần đúng..."
+                    aria-label="Tìm giao dịch không khớp theo số tiền, SĐT hoặc mã đơn"
+                    className="h-9 bg-card pl-8"
+                  />
+                </div>
+                <span className="text-xs text-muted-foreground">Lọc trong trang hiện tại</span>
               </div>
 
               {queueLoading ? (
@@ -1966,6 +1996,25 @@ function ReconciliationContent({
                     className="shadow-none"
                   />
                 </div>
+              ) : filteredQueueItems.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    icon={Search}
+                    title="Không có giao dịch khớp từ khóa trong trang hiện tại"
+                    description="Thử nhập số tiền (ví dụ 229000), số điện thoại, mã đơn gần đúng hoặc chuyển sang trang khác."
+                    action={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setQueueSearch("")}
+                      >
+                        Xóa từ khóa lọc
+                      </Button>
+                    }
+                    className="shadow-none"
+                  />
+                </div>
               ) : (
                 <>
                   <div className="hidden md:block">
@@ -1973,6 +2022,7 @@ function ReconciliationContent({
                       <TableHeader>
                         <TableRow>
                           <TableHead>Mã tham chiếu / vận đơn</TableHead>
+                          <TableHead>Thời gian</TableHead>
                           <TableHead>Nguyên nhân</TableHead>
                           <TableHead className="text-right">Kỳ vọng</TableHead>
                           <TableHead className="text-right">Thực nhận</TableHead>
@@ -1981,7 +2031,7 @@ function ReconciliationContent({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {queueItems.map((item) => {
+                        {filteredQueueItems.map((item) => {
                           const meta = getReconciliationQueueStatusMeta(item.resolution_status, {
                             expectedPaymentId: item.expected_payment_id,
                           });
@@ -2008,6 +2058,9 @@ function ReconciliationContent({
                                   {item.provider}
                                   {item.order_ref ? ` · ${item.order_ref}` : ""}
                                 </div>
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                                {item.created_at ? formatDateTimeVi(item.created_at) : EMPTY_DASH}
                               </TableCell>
                               <TableCell className="whitespace-normal">
                                 {formatReconciliationReason(item.reason)}
@@ -2044,7 +2097,7 @@ function ReconciliationContent({
                   </div>
 
                   <div className="md:hidden">
-                    {queueItems.map((item) => {
+                    {filteredQueueItems.map((item) => {
                       const meta = getReconciliationQueueStatusMeta(item.resolution_status, {
                         expectedPaymentId: item.expected_payment_id,
                       });
@@ -2064,6 +2117,14 @@ function ReconciliationContent({
                               </span>
                               <span>·</span>
                               <span>{formatReconciliationReason(item.reason)}</span>
+                              {item.created_at ? (
+                                <>
+                                  <span>·</span>
+                                  <span className="tabular-nums">
+                                    {formatDateTimeVi(item.created_at)}
+                                  </span>
+                                </>
+                              ) : null}
                             </>
                           }
                           onClick={() => {
@@ -3045,6 +3106,10 @@ function ReconciliationContent({
                   <SheetDescription className="tabular-nums">
                     Phiên {drawerTarget.runId.slice(0, 12)}
                   </SheetDescription>
+                ) : drawerTarget.kind === "queue" && drawerTarget.item.created_at ? (
+                  <SheetDescription className="tabular-nums">
+                    {formatDateTimeVi(drawerTarget.item.created_at)}
+                  </SheetDescription>
                 ) : drawerTarget.kind === "refund" ? (
                   <SheetDescription className="tabular-nums">
                     Mã {drawerTarget.refund.refund_id}
@@ -3128,6 +3193,16 @@ function ReconciliationContent({
                       <DetailItem label="Nguyên nhân">
                         {formatReconciliationReason(drawerTarget.item.reason)}
                       </DetailItem>
+                      <DetailItem label="Thời gian giao dịch" numeric>
+                        {drawerTarget.item.created_at
+                          ? formatDateTimeVi(drawerTarget.item.created_at)
+                          : EMPTY_DASH}
+                      </DetailItem>
+                      {drawerTarget.item.resolved_at ? (
+                        <DetailItem label="Thời gian xử lý" numeric>
+                          {formatDateTimeVi(drawerTarget.item.resolved_at)}
+                        </DetailItem>
+                      ) : null}
                       <DetailItem label="Số tiền kỳ vọng" numeric>
                         {formatVnd(drawerTarget.item.expected_amount_vnd)}
                       </DetailItem>

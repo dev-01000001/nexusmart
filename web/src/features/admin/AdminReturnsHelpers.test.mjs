@@ -1,13 +1,19 @@
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/admin/AdminReturnsHelpers.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   canAdminResolveReturn,
   getReturnDecisionLabelVi,
   getReturnFeeBearerLabelVi,
   isValidAdminPathId,
+  normalizeDisputeOrderItems,
   validateReturnResolveInput,
 } from "./AdminReturnsHelpers.ts";
+
+const WEB_SRC = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
 test("isValidAdminPathId accepts UUIDs/safe IDs and rejects traversal, slashes, spaces, and empty strings", () => {
   assert.equal(isValidAdminPathId("550e8400-e29b-41d4-a716-446655440000"), true);
@@ -119,4 +125,60 @@ test("validateReturnResolveInput validates all 4 decisions, fee bearer, goods_re
     getReturnDecisionLabelVi("REQUEST_EVIDENCE"),
     "Yêu cầu khách hàng bổ sung bằng chứng"
   );
+});
+
+test("normalizeDisputeOrderItems extracts product name, variant, quantity, and VND prices; BFF + UI wired (UC-A05)", () => {
+  assert.deepEqual(normalizeDisputeOrderItems(null), []);
+  assert.deepEqual(normalizeDisputeOrderItems({ items: [] }), []);
+
+  const items = normalizeDisputeOrderItems({
+    items: [
+      {
+        id: "item-1",
+        product_name: "  Áo thun cotton  ",
+        sku_name: "  Đen / L ",
+        quantity: 2,
+        unit_price_vnd: 199000,
+        effective_unit_price_vnd: 159000,
+        line_total_vnd: 318000,
+      },
+      {
+        id: "",
+        product_name: "   ",
+        sku_name: "",
+        quantity: 3,
+        unit_price_vnd: 50000,
+        line_total_vnd: 0,
+      },
+    ],
+  });
+
+  assert.deepEqual(items, [
+    {
+      id: "item-1",
+      productName: "Áo thun cotton",
+      variantName: "Đen / L",
+      quantity: 2,
+      unitPriceVnd: 159000,
+      lineTotalVnd: 318000,
+    },
+    {
+      id: "item-1-fallback",
+      productName: "Sản phẩm",
+      variantName: "",
+      quantity: 3,
+      unitPriceVnd: 50000,
+      lineTotalVnd: 150000,
+    },
+  ]);
+
+  const routeSrc = readFileSync(resolve(WEB_SRC, "app/api/admin/orders/[id]/route.ts"), "utf8");
+  assert.ok(routeSrc.includes('assertCapability("orders.read")'));
+  assert.ok(routeSrc.includes("isValidAdminPathId("));
+  assert.ok(routeSrc.includes("/api/v1/orders/"));
+
+  const clientSrc = readFileSync(resolve(WEB_SRC, "features/admin/AdminReturnsClient.tsx"), "utf8");
+  assert.ok(clientSrc.includes("/api/admin/orders/"));
+  assert.ok(clientSrc.includes("normalizeDisputeOrderItems("));
+  assert.ok(clientSrc.includes("Sản phẩm trong đơn hàng"));
 });

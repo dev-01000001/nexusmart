@@ -853,22 +853,24 @@ export function canModifyUserAccount(
 }
 
 export function getUserStatusMeta(status: string): { label: string; tone: PillTone } {
-  switch (status.trim().toUpperCase()) {
+  switch ((status ?? "").trim().toUpperCase()) {
     case "ACTIVE":
       return { label: "Đang hoạt động", tone: "positive" };
     case "LOCKED":
       return { label: "Đã khóa", tone: "negative" };
     case "SUSPENDED":
       return { label: "Tạm khóa", tone: "negative" };
+    case "INACTIVE":
+      return { label: "Ngưng hoạt động", tone: "neutral" };
     case "PENDING_VERIFICATION":
       return { label: "Chờ xác thực", tone: "warning" };
     default:
-      return { label: status || "Không xác định", tone: "neutral" };
+      return { label: "Không xác định", tone: "neutral" };
   }
 }
 
 export function getVoucherScopeMeta(scope: string): { label: string; tone: PillTone } {
-  switch (scope.trim().toUpperCase()) {
+  switch ((scope ?? "").trim().toUpperCase()) {
     case "PLATFORM":
       return { label: "Mã giảm giá nền tảng", tone: "positive" };
     case "FREESHIP":
@@ -876,6 +878,6 @@ export function getVoucherScopeMeta(scope: string): { label: string; tone: PillT
     case "SHOP":
       return { label: "Mã giảm giá cửa hàng", tone: "warning" };
     default:
-      return { label: scope || "Khuyến mãi", tone: "neutral" };
+      return { label: "Khuyến mãi", tone: "neutral" };
   }
 }

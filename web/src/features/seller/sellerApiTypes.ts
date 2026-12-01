@@ -635,11 +635,35 @@ export function getSellerOrderStatusMeta(
         tone: "pos",
         description: "Đơn hàng đã hoàn tất đối soát và giải ngân.",
       };
+    case "PAID":
+      return {
+        label: "Đã thanh toán",
+        tone: "pos",
+        description: "Đơn hàng đã thanh toán thành công.",
+      };
     case "RETURN_REQUESTED":
       return {
         label: GATEWAY_ORDER_STATUS_LABELS.RETURN_REQUESTED,
         tone: "warn",
         description: "Khách hàng đã gửi yêu cầu trả hàng/hoàn tiền.",
+      };
+    case "RETURN_APPROVED":
+      return {
+        label: "Đã duyệt trả hàng",
+        tone: "warn",
+        description: "Yêu cầu trả hàng đã được duyệt, chờ nhận lại hàng.",
+      };
+    case "RETURN_REJECTED":
+      return {
+        label: "Từ chối trả hàng",
+        tone: "neg",
+        description: "Yêu cầu trả hàng đã bị từ chối.",
+      };
+    case "RETURNING":
+      return {
+        label: "Đang hoàn hàng",
+        tone: "warn",
+        description: "Đơn hàng đang trên đường hoàn trả về cửa hàng.",
       };
     case "RETURNED":
       return {
@@ -654,14 +678,27 @@ export function getSellerOrderStatusMeta(
         description: "Đơn hàng đã được hoàn tiền cho khách hàng.",
       };
     case "CANCELLED":
+    case "CANCELED":
       return {
         label: GATEWAY_ORDER_STATUS_LABELS.CANCELLED,
         tone: "neg",
         description: "Đơn hàng đã hủy và hoàn lại tồn kho SKU.",
       };
+    case "EXPIRED":
+      return {
+        label: "Hết hạn thanh toán",
+        tone: "neg",
+        description: "Đơn hàng tự hủy do quá thời hạn thanh toán.",
+      };
+    case "PAYMENT_FAILED":
+      return {
+        label: "Thanh toán thất bại",
+        tone: "neg",
+        description: "Giao dịch thanh toán không thành công.",
+      };
     default:
       return {
-        label: status || "Không xác định",
+        label: "Không xác định",
         tone: "neutral",
         description: "Trạng thái đơn hàng từ hệ thống.",
       };
@@ -709,8 +746,12 @@ export function getSellerProductStatusMeta(status: string): {
       return { label: "Đang ẩn", tone: "neutral" };
     case "OUT_OF_STOCK":
       return { label: "Hết hàng", tone: "neg" };
+    case "DRAFT":
+      return { label: "Bản nháp", tone: "neutral" };
+    case "SUSPENDED":
+      return { label: "Tạm khóa", tone: "neg" };
     default:
-      return { label: status || "Chờ duyệt", tone: "neutral" };
+      return { label: "Đang cập nhật", tone: "neutral" };
   }
 }
 
@@ -718,7 +759,7 @@ export function getShopStatusLabel(status: string): {
   label: string;
   tone: PillTone;
 } {
-  switch ((status ?? "").toUpperCase()) {
+  switch ((status ?? "").trim().toUpperCase()) {
     case "ACTIVE":
       return { label: "Đang hoạt động", tone: "pos" };
     case "PENDING":
@@ -728,20 +769,28 @@ export function getShopStatusLabel(status: string): {
     case "SUSPENDED":
       return { label: "Tạm khóa", tone: "neg" };
     default:
-      return { label: status || "Đang xử lý", tone: "neutral" };
+      return { label: "Đang xử lý", tone: "neutral" };
   }
 }
 
 export function formatPaymentMethodVi(method: string): string {
-  switch ((method ?? "").toUpperCase()) {
+  switch ((method ?? "").trim().toUpperCase()) {
     case "VIETQR":
       return GATEWAY_PAYMENT_METHOD_LABELS.VIETQR;
     case "ZALOPAY":
       return GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY;
     case "COD":
       return GATEWAY_PAYMENT_METHOD_LABELS.COD;
+    case "MOMO":
+      return "Ví MoMo";
+    case "VNPAY":
+      return "VNPay";
+    case "BANK_TRANSFER":
+      return "Chuyển khoản ngân hàng";
+    case "WALLET":
+      return "Ví điện tử";
     default:
-      return method || "Khác";
+      return "Khác";
   }
 }
 

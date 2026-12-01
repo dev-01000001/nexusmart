@@ -74,6 +74,19 @@ export interface GwAuditLog {
   created_at?: string;
 }
 
+export interface GwAdminOrderItem {
+  id: string;
+  order_id?: string;
+  sku_id?: string;
+  product_id?: string;
+  product_name: string;
+  sku_name?: string;
+  unit_price_vnd: number;
+  effective_unit_price_vnd?: number;
+  quantity: number;
+  line_total_vnd: number;
+}
+
 export interface GwAdminOrder {
   id: string;
   order_code: string;
@@ -85,6 +98,7 @@ export interface GwAdminOrder {
   subtotal_vnd: number;
   commission_vnd: number;
   total_payable_vnd: number;
+  items?: GwAdminOrderItem[];
   sales_channel?: SalesChannel | string;
   storefront_shop_id?: string;
   created_at?: string;
@@ -138,11 +152,14 @@ export function getAdminOrderStatusMeta(status: string): { label: string; tone: 
     case "CANCELLED":
     case "CANCELED":
       return { label: GATEWAY_ORDER_STATUS_LABELS.CANCELLED, tone: "negative" };
+    case "EXPIRED":
+      return { label: "Hết hạn thanh toán", tone: "negative" };
+    case "PAYMENT_FAILED":
+      return { label: "Thanh toán thất bại", tone: "negative" };
     case "UNSPECIFIED":
     case "":
-      return { label: "Đang xử lý", tone: "neutral" };
     default:
-      return { label: status.trim() || "Đang xử lý", tone: "neutral" };
+      return { label: "Đang xử lý", tone: "neutral" };
   }
 }
 
@@ -214,56 +231,100 @@ export function getAdminShopStatusMeta(
     case "SUSPENDED":
       return { label: "Tạm khóa", tone: "negative" };
     default:
-      return { label: status || "Đang xử lý", tone: "neutral" };
+      return { label: "Đang xử lý", tone: "neutral" };
   }
 }
 
 export function getReconItemStatusMeta(status: string): { label: string; tone: PillTone } {
-  switch (status.toUpperCase()) {
+  switch ((status ?? "").trim().toUpperCase()) {
     case "MATCHED":
       return { label: "Khớp", tone: "positive" };
+    case "ALREADY_RECONCILED":
+      return { label: "Đã đối soát trước đó", tone: "neutral" };
     case "AMOUNT_MISMATCH":
       return { label: "Lệch số tiền", tone: "negative" };
     case "MISSING_LOCAL":
       return { label: "Thiếu trên hệ thống", tone: "negative" };
     case "MISSING_PROVIDER":
       return { label: "Thiếu ở đối tác", tone: "warning" };
+    case "NOT_DELIVERED":
+      return { label: "Chưa giao hàng", tone: "warning" };
     default:
-      return { label: status || "Đang kiểm tra", tone: "neutral" };
+      return { label: "Đang kiểm tra", tone: "neutral" };
   }
 }
 
 export function getAccountTypeLabelVi(accountType: string): string {
-  switch (accountType.toUpperCase()) {
+  switch ((accountType ?? "").trim().toUpperCase()) {
     case "ASSET":
       return "Tài sản";
     case "LIABILITY":
       return "Công nợ phải trả";
+    case "EQUITY":
+      return "Vốn chủ sở hữu";
     case "REVENUE":
       return "Doanh thu nền tảng";
     case "EXPENSE":
       return "Chi phí / hoàn trả";
     default:
-      return accountType || "Tài khoản sổ cái";
+      return "Tài khoản sổ cái";
   }
 }
 
 export function getAuditTargetLabelVi(targetType: string): string {
-  switch (targetType.toLowerCase()) {
+  switch ((targetType ?? "").trim().toLowerCase()) {
     case "shop":
       return "Cửa hàng";
     case "site":
       return "Website cửa hàng";
+    case "domain":
+      return "Tên miền riêng";
+    case "shop_bank_account":
+      return "Tài khoản ngân hàng cửa hàng";
+    case "shop_suspension_approval":
+      return "Phê duyệt tạm khóa cửa hàng";
     case "user":
       return "Tài khoản";
     case "product":
       return "Sản phẩm";
+    case "category":
+      return "Danh mục";
+    case "banned_keyword":
+      return "Từ khóa cấm";
+    case "voucher":
+      return "Mã giảm giá";
+    case "flash_sale":
+      return "Flash Sale";
+    case "flash_sale_item":
+      return "Sản phẩm Flash Sale";
+    case "coin":
+      return "Xu thành viên";
     case "order":
       return "Đơn hàng";
     case "payment":
       return "Đối soát";
+    case "refund":
+      return "Hoàn tiền";
+    case "payout":
+      return "Yêu cầu rút tiền";
+    case "reconciliation_item":
+      return "Đối soát giao dịch";
+    case "reconciliation_run":
+      return "Phiên đối soát COD";
+    case "return_request":
+      return "Trả hàng/Hoàn tiền & khiếu nại";
+    case "carrier":
+      return "Đơn vị vận chuyển";
+    case "payment_method_config":
+      return "Phương thức thanh toán";
+    case "category_fee_schedule":
+      return "Biểu phí ngành hàng";
+    case "payment_fee_config":
+      return "Cấu hình phí thanh toán";
+    case "search_reindex":
+      return "Dựng lại chỉ mục tìm kiếm";
     default:
-      return targetType || "Hệ thống";
+      return "Hệ thống";
   }
 }
 
@@ -286,7 +347,7 @@ export function getAuditActionLabelVi(action: string): string {
     case "site.rollback":
       return "Khôi phục phiên bản website";
     default:
-      return action || "Thao tác quản trị";
+      return "Thao tác quản trị";
   }
 }
 
@@ -333,8 +394,12 @@ export function getProductReviewStatusMeta(status: string): { label: string; ton
       return { label: "Hết hàng", tone: "neutral" };
     case "HIDDEN":
       return { label: "Đang ẩn", tone: "neutral" };
+    case "DRAFT":
+      return { label: "Bản nháp", tone: "neutral" };
+    case "SUSPENDED":
+      return { label: "Tạm khóa", tone: "negative" };
     default:
-      return { label: status || "Đang xử lý", tone: "neutral" };
+      return { label: "Đang xử lý", tone: "neutral" };
   }
 }
 

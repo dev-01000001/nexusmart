@@ -46,6 +46,7 @@ export const SELLER_PRODUCT_STATUS_META: Record<ProductStatus | string, StatusMe
 
 export const SELLER_ORDER_STATUS_META: Record<GatewayOrderStatus | string, StatusMeta> = {
   PENDING: { label: GATEWAY_ORDER_STATUS_LABELS.PENDING, tone: "warn" },
+  PAID: { label: "Đã thanh toán", tone: "pos" },
   CONFIRMED: { label: GATEWAY_ORDER_STATUS_LABELS.CONFIRMED, tone: "warn" },
   PREPARING: { label: GATEWAY_ORDER_STATUS_LABELS.PREPARING, tone: "neutral" },
   SHIPPING: { label: GATEWAY_ORDER_STATUS_LABELS.SHIPPING, tone: "neutral" },
@@ -53,7 +54,13 @@ export const SELLER_ORDER_STATUS_META: Record<GatewayOrderStatus | string, Statu
   COMPLETED: { label: GATEWAY_ORDER_STATUS_LABELS.COMPLETED, tone: "pos" },
   CANCELLED: { label: GATEWAY_ORDER_STATUS_LABELS.CANCELLED, tone: "neg" },
   RETURN_REQUESTED: { label: GATEWAY_ORDER_STATUS_LABELS.RETURN_REQUESTED, tone: "warn" },
+  RETURN_APPROVED: { label: "Đã duyệt trả hàng", tone: "warn" },
+  RETURN_REJECTED: { label: "Từ chối trả hàng", tone: "neg" },
+  RETURNING: { label: "Đang hoàn hàng", tone: "warn" },
   RETURNED: { label: GATEWAY_ORDER_STATUS_LABELS.RETURNED, tone: "neg" },
+  REFUNDED: { label: "Đã hoàn tiền", tone: "pos" },
+  EXPIRED: { label: "Hết hạn thanh toán", tone: "neg" },
+  PAYMENT_FAILED: { label: "Thanh toán thất bại", tone: "neg" },
 };
 
 export const SHIPMENT_STATUS_LABELS = GATEWAY_SHIPMENT_STATUS_LABELS;
@@ -188,17 +195,21 @@ export function buildCarrierSelectOptions(
 }
 
 export function getShopStatusMeta(status: string): StatusMeta {
-  return SELLER_SHOP_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" };
+  const key = (status ?? "").trim().toUpperCase();
+  return SELLER_SHOP_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
 }
 
 export function getProductStatusMeta(status: string): StatusMeta {
-  return (
-    SELLER_PRODUCT_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" }
-  );
+  const key = (status ?? "").trim().toUpperCase();
+  return SELLER_PRODUCT_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
 }
 
 export function getOrderStatusMeta(status: string): StatusMeta {
-  return SELLER_ORDER_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" };
+  const key = (status ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/^ORDER_STATUS_/, "");
+  return SELLER_ORDER_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
 }
 
 /**
@@ -498,6 +509,21 @@ export const BANK_ACCOUNT_STATUS_META: Record<string, StatusMeta> = {
   VERIFIED: { label: "Đã xác minh", tone: "pos" },
   REJECTED: { label: "Đã từ chối", tone: "neg" },
 };
+
+export function getDiscountProgramStatusMeta(status: string | null | undefined): StatusMeta {
+  const key = (status ?? "").trim().toUpperCase();
+  return DISCOUNT_PROGRAM_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
+}
+
+export function getFlashItemStatusMeta(status: string | null | undefined): StatusMeta {
+  const key = (status ?? "").trim().toUpperCase();
+  return FLASH_ITEM_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
+}
+
+export function getBankAccountStatusMeta(status: string | null | undefined): StatusMeta {
+  const key = (status ?? "").trim().toUpperCase();
+  return BANK_ACCOUNT_STATUS_META[key] ?? { label: "Chờ cập nhật", tone: "neutral" };
+}
 
 /**
  * Returns true when verify-otp fails with a terminal 409/FAILED_PRECONDITION

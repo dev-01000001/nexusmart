@@ -152,7 +152,11 @@ test("getReturnStatusMeta maps every return lifecycle status accurately", () => 
     tone: "pos",
     canDecide: false,
   });
-  assert.equal(getReturnStatusMeta("CUSTOM_STATE").canDecide, false);
+  assert.deepEqual(getReturnStatusMeta("CUSTOM_STATE"), {
+    label: "Đang xử lý",
+    tone: "neutral",
+    canDecide: false,
+  });
 });
 
 test("validateRejectReason enforces trimmed length between 5 and 500 chars", () => {
