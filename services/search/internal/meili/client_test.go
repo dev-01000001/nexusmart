@@ -741,3 +741,155 @@ func TestMeiliClient_SearchCircuitBreakerFastFailAndRecovery(t *testing.T) {
 		t.Fatalf("expected circuit breaker Closed after recovery, got %s", client.SearchCircuitState())
 	}
 }
+
+func TestMeiliClient_SyncProductsBatch_EnqueuesBeforeWaitingAndPropagatesFailure(t *testing.T) {
+	t.Run("enqueues both upsert and delete before waiting for tasks", func(t *testing.T) {
+		var (
+			mu          sync.Mutex
+			eventsOrder []string
+			gotUpserts  []ProductDoc
+			gotDeletes  []string
+			upsertCalls atomic.Int32
+			deleteCalls atomic.Int32
+		)
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch {
+			case r.Method == http.MethodGet && r.URL.Path == "/health":
+				_, _ = w.Write([]byte(`{"status":"available"}`))
+			case r.Method == http.MethodPost && r.URL.Path == "/indexes":
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = w.Write([]byte(`{"taskUid":1,"indexUid":"products","status":"enqueued","type":"indexCreation"}`))
+			case r.Method == http.MethodPatch && r.URL.Path == "/indexes/products/settings":
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = w.Write([]byte(`{"taskUid":2,"indexUid":"products","status":"enqueued","type":"settingsUpdate"}`))
+			case r.Method == http.MethodPost && r.URL.Path == "/indexes/products/documents":
+				upsertCalls.Add(1)
+				var docs []ProductDoc
+				_ = json.NewDecoder(r.Body).Decode(&docs)
+				mu.Lock()
+				gotUpserts = docs
+				eventsOrder = append(eventsOrder, "upsert")
+				mu.Unlock()
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = w.Write([]byte(`{"taskUid":101,"indexUid":"products","status":"enqueued","type":"documentAdditionOrUpdate"}`))
+			case r.Method == http.MethodPost && r.URL.Path == "/indexes/products/documents/delete-batch":
+				deleteCalls.Add(1)
+				var ids []string
+				_ = json.NewDecoder(r.Body).Decode(&ids)
+				mu.Lock()
+				gotDeletes = ids
+				eventsOrder = append(eventsOrder, "delete")
+				mu.Unlock()
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = w.Write([]byte(`{"taskUid":102,"indexUid":"products","status":"enqueued","type":"documentDeletion"}`))
+			case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/tasks/"):
+				if r.URL.Path == "/tasks/101" || r.URL.Path == "/tasks/102" {
+					mu.Lock()
+					eventsOrder = append(eventsOrder, "wait:"+r.URL.Path)
+					mu.Unlock()
+				}
+				_, _ = w.Write([]byte(`{"uid":1,"indexUid":"products","status":"succeeded","type":"documentAdditionOrUpdate"}`))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+
+		client := NewClient(Options{URL: srv.URL, Timeout: 500 * time.Millisecond})
+		if err := client.EnsureConfigured(context.Background()); err != nil {
+			t.Fatalf("EnsureConfigured: %v", err)
+		}
+
+		var syncer BatchSyncer = client
+		if err := syncer.SyncProductsBatch(context.Background(), nil, nil, true); err != nil {
+			t.Fatalf("empty SyncProductsBatch failed: %v", err)
+		}
+		if upsertCalls.Load() != 0 || deleteCalls.Load() != 0 {
+			t.Fatalf("empty SyncProductsBatch must make 0 HTTP calls")
+		}
+
+		err := syncer.SyncProductsBatch(
+			context.Background(),
+			[]ProductDoc{{ID: "p-1", Name: "Ao 1"}, {ID: "p-2", Name: "Ao 2"}},
+			[]string{"p-3", "p-4"},
+			true,
+		)
+		if err != nil {
+			t.Fatalf("SyncProductsBatch failed: %v", err)
+		}
+		if upsertCalls.Load() != 1 || deleteCalls.Load() != 1 {
+			t.Fatalf("want 1 upsert and 1 delete HTTP call, got upsert=%d delete=%d", upsertCalls.Load(), deleteCalls.Load())
+		}
+		mu.Lock()
+		order := append([]string(nil), eventsOrder...)
+		upserts := append([]ProductDoc(nil), gotUpserts...)
+		deletes := append([]string(nil), gotDeletes...)
+		mu.Unlock()
+		if len(upserts) != 2 || upserts[0].ID != "p-1" || upserts[1].ID != "p-2" {
+			t.Fatalf("unexpected upserts: %+v", upserts)
+		}
+		if !slices.Equal(deletes, []string{"p-3", "p-4"}) {
+			t.Fatalf("unexpected deletes: %v", deletes)
+		}
+		if len(order) < 4 || order[0] != "upsert" || order[1] != "delete" {
+			t.Fatalf("expected both upsert and delete enqueued before polling tasks, got order=%v", order)
+		}
+	})
+
+	t.Run("task failure and wait timeout propagate errors", func(t *testing.T) {
+		var failTask atomic.Bool
+		failTask.Store(true)
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch {
+			case r.Method == http.MethodGet && r.URL.Path == "/health":
+				_, _ = w.Write([]byte(`{"status":"available"}`))
+			case r.Method == http.MethodPost && r.URL.Path == "/indexes":
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = w.Write([]byte(`{"taskUid":1,"indexUid":"products","status":"enqueued","type":"indexCreation"}`))
+			case r.Method == http.MethodPatch && r.URL.Path == "/indexes/products/settings":
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = w.Write([]byte(`{"taskUid":2,"indexUid":"products","status":"enqueued","type":"settingsUpdate"}`))
+			case r.Method == http.MethodPost && r.URL.Path == "/indexes/products/documents":
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = w.Write([]byte(`{"taskUid":201,"indexUid":"products","status":"enqueued","type":"documentAdditionOrUpdate"}`))
+			case r.Method == http.MethodPost && r.URL.Path == "/indexes/products/documents/delete-batch":
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = w.Write([]byte(`{"taskUid":202,"indexUid":"products","status":"enqueued","type":"documentDeletion"}`))
+			case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/tasks/"):
+				if r.URL.Path == "/tasks/1" || r.URL.Path == "/tasks/2" {
+					_, _ = w.Write([]byte(`{"uid":1,"indexUid":"products","status":"succeeded","type":"settingsUpdate"}`))
+					return
+				}
+				if failTask.Load() {
+					_, _ = w.Write([]byte(`{"uid":201,"indexUid":"products","status":"failed","type":"documentAdditionOrUpdate","error":{"code":"invalid_document_id","message":"bad id"}}`))
+					return
+				}
+				_, _ = w.Write([]byte(`{"uid":201,"indexUid":"products","status":"processing","type":"documentAdditionOrUpdate"}`))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+
+		client := NewClient(Options{URL: srv.URL, Timeout: 500 * time.Millisecond})
+		if err := client.EnsureConfigured(context.Background()); err != nil {
+			t.Fatalf("EnsureConfigured: %v", err)
+		}
+
+		err := client.SyncProductsBatch(context.Background(), []ProductDoc{{ID: "bad"}}, []string{"p-2"}, true)
+		if err == nil || !strings.Contains(err.Error(), "invalid_document_id") {
+			t.Fatalf("expected failed Meili task error, got %v", err)
+		}
+
+		failTask.Store(false)
+		tCtx := WithTaskWaitTimeout(context.Background(), 100*time.Millisecond)
+		err = client.SyncProductsBatch(tCtx, []ProductDoc{{ID: "p-1"}}, []string{"p-2"}, true)
+		if err == nil || !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("expected DeadlineExceeded on hanging batch wait, got %v", err)
+		}
+	})
+}

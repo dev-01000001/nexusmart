@@ -123,6 +123,12 @@ type Engine interface {
 	DeleteProducts(ctx context.Context, productIDs []string, wait bool) error
 }
 
+// BatchSyncer is an optional interface implemented by Client to enqueue coalesced batch upserts
+// and deletes together and wait across one shared Meilisearch task timeout budget.
+type BatchSyncer interface {
+	SyncProductsBatch(ctx context.Context, upserts []ProductDoc, deletes []string, wait bool) error
+}
+
 // Client wraps meilisearch-go with auto-configuration, timeout enforcement, circuit breaking, and
 // resilient startup/reconnect behavior (G13/K3/K4).
 type Client struct {
@@ -641,13 +647,74 @@ func (c *Client) DeleteProducts(ctx context.Context, productIDs []string, wait b
 	return nil
 }
 
+// SyncProductsBatch enqueues at most one AddDocuments call and one DeleteDocuments call for a
+// coalesced product batch before waiting for task completion under one shared timeout budget.
+func (c *Client) SyncProductsBatch(ctx context.Context, upserts []ProductDoc, deletes []string, wait bool) error {
+	if len(upserts) == 0 && len(deletes) == 0 {
+		return nil
+	}
+	if !c.configured.Load() {
+		if err := c.EnsureConfigured(ctx); err != nil {
+			return err
+		}
+	}
+
+	taskUIDs := make([]int64, 0, 2)
+	writeTimeout := maxDuration(c.timeout*2, httpWriteTimeout)
+
+	if len(upserts) > 0 {
+		pk := "id"
+		callCtx, cancel := context.WithTimeout(ctx, writeTimeout)
+		task, err := c.svc.Index(c.indexUID).AddDocuments(callCtx, upserts, &meilisearch.DocumentOptions{PrimaryKey: &pk})
+		cancel()
+		if err != nil {
+			c.markUnconfiguredOnError(err)
+			return fmt.Errorf("meilisearch add documents: %w", err)
+		}
+		if task != nil {
+			taskUIDs = append(taskUIDs, task.TaskUID)
+		}
+	}
+
+	if len(deletes) > 0 {
+		callCtx, cancel := context.WithTimeout(ctx, writeTimeout)
+		task, err := c.svc.Index(c.indexUID).DeleteDocuments(callCtx, deletes, nil)
+		cancel()
+		if err != nil {
+			c.markUnconfiguredOnError(err)
+			return fmt.Errorf("meilisearch delete documents: %w", err)
+		}
+		if task != nil {
+			taskUIDs = append(taskUIDs, task.TaskUID)
+		}
+	}
+
+	if wait && len(taskUIDs) > 0 {
+		waitTimeout := taskWaitTimeoutFromContext(ctx, EventTaskWaitTimeout)
+		if waitTimeout <= 0 {
+			waitTimeout = EventTaskWaitTimeout
+		}
+		waitCtx, cancel := context.WithTimeout(ctx, waitTimeout)
+		defer cancel()
+		for _, uid := range taskUIDs {
+			if err := c.waitTaskWithContext(waitCtx, uid); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (c *Client) waitTask(ctx context.Context, taskUID int64, maxWait time.Duration) error {
 	if maxWait <= 0 {
 		maxWait = EventTaskWaitTimeout
 	}
 	waitCtx, cancel := context.WithTimeout(ctx, maxWait)
 	defer cancel()
+	return c.waitTaskWithContext(waitCtx, taskUID)
+}
 
+func (c *Client) waitTaskWithContext(waitCtx context.Context, taskUID int64) error {
 	task, err := c.svc.WaitForTask(waitCtx, taskUID, defaultTaskPollInterval)
 	if err != nil {
 		return fmt.Errorf("wait meilisearch task %d: %w", taskUID, err)

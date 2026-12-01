@@ -127,6 +127,7 @@ type ShopStatusChangedInput struct {
 // across live NATS events and asynchronous background ReindexAll jobs (G9–G12, S1–S4, S12, S14).
 type Indexer struct {
 	store         *store.Store
+	batchRepo     productBatchRepo
 	meili         meili.Engine
 	embedder      embedder.Embedder
 	productClient ProductIndexClient
@@ -157,8 +158,13 @@ func New(
 		logger = slog.Default()
 	}
 	ctx, cancel := context.WithCancel(baseCtx)
+	var repo productBatchRepo
+	if st != nil {
+		repo = &pgProductBatchRepo{store: st}
+	}
 	return &Indexer{
 		store:         st,
+		batchRepo:     repo,
 		meili:         meiliEngine,
 		embedder:      emb,
 		productClient: productClient,
@@ -298,16 +304,13 @@ func ComputeCategoryAncestors(categoryID string, cats map[string]db.SearchCatego
 	return out
 }
 
-// HandleProductUpserted processes a live product.upserted NATS event with idempotency,
-// source_updated_at out-of-order protection, and synchronous Meilisearch sync inside the DB TX (G9/G11/S1/S3/S12/S14).
-// If Meilisearch fails, the transaction rolls back (including processed_events) so NATS redelivers.
-func (idx *Indexer) HandleProductUpserted(ctx context.Context, eventID string, in ProductUpsertInput) error {
+func normalizeProductUpsertInput(in ProductUpsertInput) (ProductUpsertInput, error) {
 	productID := strings.TrimSpace(in.ProductID)
 	if productID == "" {
-		return fmt.Errorf("%w: missing product_id in product.upserted", ErrPermanentPayload)
+		return ProductUpsertInput{}, fmt.Errorf("%w: missing product_id in product.upserted", ErrPermanentPayload)
 	}
 	if in.MinPriceVND < 0 || in.MaxPriceVND < 0 {
-		return fmt.Errorf("%w: negative price in product.upserted", ErrPermanentPayload)
+		return ProductUpsertInput{}, fmt.Errorf("%w: negative price in product.upserted", ErrPermanentPayload)
 	}
 	in.ProductID = productID
 	in.ShopID = strings.TrimSpace(in.ShopID)
@@ -325,6 +328,29 @@ func (idx *Indexer) HandleProductUpserted(ctx context.Context, eventID string, i
 	if in.ReviewCount < 0 {
 		in.ReviewCount = 0
 	}
+	return in, nil
+}
+
+func normalizeProductDeleteInput(productID, shopID string, updatedAt time.Time) (string, string, time.Time, error) {
+	productID = strings.TrimSpace(productID)
+	if productID == "" {
+		return "", "", time.Time{}, fmt.Errorf("%w: missing product_id in product.deleted", ErrPermanentPayload)
+	}
+	if updatedAt.IsZero() {
+		updatedAt = time.Now().UTC()
+	}
+	return productID, strings.TrimSpace(shopID), updatedAt.UTC(), nil
+}
+
+// HandleProductUpserted processes a live product.upserted NATS event with idempotency,
+// source_updated_at out-of-order protection, and synchronous Meilisearch sync inside the DB TX (G9/G11/S1/S3/S12/S14).
+// If Meilisearch fails, the transaction rolls back (including processed_events) so NATS redelivers.
+func (idx *Indexer) HandleProductUpserted(ctx context.Context, eventID string, in ProductUpsertInput) error {
+	in, err := normalizeProductUpsertInput(in)
+	if err != nil {
+		return err
+	}
+	productID := in.ProductID
 
 	// Never index non-public products; treat non-public status as tombstone/removal.
 	if !IsPublicProductStatus(in.Status) {
@@ -440,12 +466,9 @@ func (idx *Indexer) HandleProductUpserted(ctx context.Context, eventID string, i
 // HandleProductDeleted tombstones a product in product_embeddings and deletes it from Meilisearch
 // inside the same DB transaction so Meilisearch failures roll back processed_events and retry (G11/S1).
 func (idx *Indexer) HandleProductDeleted(ctx context.Context, eventID, productID, shopID string, updatedAt time.Time) error {
-	productID = strings.TrimSpace(productID)
-	if productID == "" {
-		return fmt.Errorf("%w: missing product_id in product.deleted", ErrPermanentPayload)
-	}
-	if updatedAt.IsZero() {
-		updatedAt = time.Now().UTC()
+	productID, shopID, updatedAt, err := normalizeProductDeleteInput(productID, shopID, updatedAt)
+	if err != nil {
+		return err
 	}
 
 	return idx.store.WithTx(ctx, func(q *db.Queries, _ pgx.Tx) error {
@@ -464,8 +487,8 @@ func (idx *Indexer) HandleProductDeleted(ctx context.Context, eventID, productID
 
 		rows, delErr := q.TombstoneProduct(ctx, db.TombstoneProductParams{
 			ProductID:       productID,
-			ShopID:          strings.TrimSpace(shopID),
-			SourceUpdatedAt: updatedAt.UTC(),
+			ShopID:          shopID,
+			SourceUpdatedAt: updatedAt,
 		})
 		if delErr != nil {
 			return delErr

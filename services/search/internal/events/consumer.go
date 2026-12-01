@@ -34,6 +34,14 @@ const (
 	maxAckPending  = 4
 	processTimeout = 25 * time.Second
 	ackWait        = 120 * time.Second
+
+	// Product batching defaults: coalesce up to 100 events or 200ms (low-load latency << 5s SLA)
+	// before submitting one Meilisearch batch round-trip.
+	defaultProductBatchSize = 100
+	defaultProductBatchWait = 200 * time.Millisecond
+	batchProcessTimeout     = 30 * time.Second
+	fallbackAckWaitReserve  = processTimeout + 10*time.Second
+	fallbackOutageStreak    = 3
 )
 
 func nakDelay(numDelivered uint64) time.Duration {
@@ -59,6 +67,13 @@ type EventHandler interface {
 	HandleShopStatusChanged(ctx context.Context, eventID string, in indexer.ShopStatusChangedInput) error
 }
 
+// ProductBatchHandler is optionally implemented by an EventHandler (such as *indexer.Indexer)
+// to index a stream-ordered batch of product.upserted / product.deleted events with one
+// Meilisearch batch round-trip.
+type ProductBatchHandler interface {
+	HandleProductBatch(ctx context.Context, events []indexer.ProductBatchEvent) error
+}
+
 // DeadLetterStore persists dead-lettered messages locally alongside NEXUSMART_DLQ.
 type DeadLetterStore interface {
 	InsertDeadLetterEvent(ctx context.Context, arg db.InsertDeadLetterEventParams) error
@@ -74,17 +89,20 @@ type SubscriptionSpec struct {
 // Consumer subscribes to product.> and user.> with E1 shutdown/DLQ hygiene, idempotency,
 // and out-of-order / version protections (G10/G11).
 type Consumer struct {
-	js          nats.JetStreamContext
-	dlqPub      Publisher
-	dlqStore    DeadLetterStore
-	handler     EventHandler
-	logger      *slog.Logger
-	streamName  string
-	maxAttempts uint64
-	specs       []SubscriptionSpec
+	js           nats.JetStreamContext
+	dlqPub       Publisher
+	dlqStore     DeadLetterStore
+	handler      EventHandler
+	logger       *slog.Logger
+	streamName   string
+	maxAttempts  uint64
+	specs        []SubscriptionSpec
+	batchMaxSize int
+	batchMaxWait time.Duration
 
 	mu       sync.Mutex
 	stopping bool
+	stopCh   chan struct{}
 	wg       sync.WaitGroup
 }
 
@@ -104,13 +122,15 @@ func NewConsumer(
 		streamName = jetstream.DefaultPrimaryStream
 	}
 	return &Consumer{
-		js:          js,
-		dlqPub:      dlqPub,
-		dlqStore:    dlqStore,
-		handler:     handler,
-		logger:      logger,
-		streamName:  streamName,
-		maxAttempts: defaultMaxDeliverAttempts,
+		js:           js,
+		dlqPub:       dlqPub,
+		dlqStore:     dlqStore,
+		handler:      handler,
+		logger:       logger,
+		streamName:   streamName,
+		maxAttempts:  defaultMaxDeliverAttempts,
+		batchMaxSize: defaultProductBatchSize,
+		batchMaxWait: defaultProductBatchWait,
 		specs: []SubscriptionSpec{
 			{Subject: "product.>", Durable: DefaultProductDurable, Queue: DefaultProductQueue},
 			{Subject: "user.>", Durable: DefaultUserDurable, Queue: DefaultUserQueue},
@@ -125,6 +145,16 @@ func (c *Consumer) SetMaxAttempts(n uint64) {
 	}
 }
 
+// SetBatchConfig overrides the product event batch size and max wait duration (must be called before Start).
+func (c *Consumer) SetBatchConfig(maxSize int, maxWait time.Duration) {
+	if maxSize > 0 {
+		c.batchMaxSize = maxSize
+	}
+	if maxWait > 0 {
+		c.batchMaxWait = maxWait
+	}
+}
+
 // SetSubscriptions overrides default durable subscription specs (useful in isolated NATS tests).
 func (c *Consumer) SetSubscriptions(specs []SubscriptionSpec) {
 	if len(specs) > 0 {
@@ -136,22 +166,51 @@ func (c *Consumer) SetSubscriptions(specs []SubscriptionSpec) {
 func (c *Consumer) Start(ctx context.Context) error {
 	c.mu.Lock()
 	c.stopping = false
+	stopCh := make(chan struct{})
+	c.stopCh = stopCh
 	c.mu.Unlock()
 
+	desiredMaxDeliver := int(c.maxAttempts) + 1
 	for _, sp := range c.specs {
+		batchHandler, useBatch := c.batchHandlerForSpec(sp)
+		desiredMaxAckPending := maxAckPending
+		if useBatch {
+			desiredMaxAckPending = c.batchMaxSize
+		}
+
+		if err := c.ensureConsumerConfig(ctx, sp, desiredMaxAckPending, desiredMaxDeliver); err != nil {
+			_ = c.Stop()
+			return err
+		}
+
+		var cb nats.MsgHandler
+		if useBatch {
+			msgCh := make(chan deliveryMsg, desiredMaxAckPending)
+			c.wg.Add(1)
+			go func(ch <-chan deliveryMsg, bh ProductBatchHandler) {
+				defer c.wg.Done()
+				c.runBatchLoop(ctx, stopCh, ch, bh)
+			}(msgCh, batchHandler)
+			cb = func(msg *nats.Msg) {
+				c.onBatchMessage(ctx, stopCh, msgCh, msg)
+			}
+		} else {
+			cb = func(msg *nats.Msg) {
+				c.onMessage(ctx, msg)
+			}
+		}
+
 		_, err := c.js.QueueSubscribe(
 			sp.Subject,
 			sp.Queue,
-			func(msg *nats.Msg) {
-				c.onMessage(ctx, msg)
-			},
+			cb,
 			nats.BindStream(c.streamName),
 			nats.Durable(sp.Durable),
 			nats.ManualAck(),
 			nats.AckExplicit(),
 			nats.AckWait(ackWait),
-			nats.MaxDeliver(int(c.maxAttempts)+1),
-			nats.MaxAckPending(maxAckPending),
+			nats.MaxDeliver(desiredMaxDeliver),
+			nats.MaxAckPending(desiredMaxAckPending),
 			nats.DeliverAll(),
 		)
 		if err != nil {
@@ -162,30 +221,17 @@ func (c *Consumer) Start(ctx context.Context) error {
 	return nil
 }
 
-func (c *Consumer) isStopping() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.stopping
-}
-
-func (c *Consumer) onMessage(ctx context.Context, msg *nats.Msg) {
-	c.mu.Lock()
-	if c.stopping || ctx.Err() != nil {
-		c.mu.Unlock()
-		// E1: Do NOT Nak while shutting down; AckWait redelivers cleanly without burning MaxDeliver.
-		return
-	}
-	c.wg.Add(1)
-	c.mu.Unlock()
-	defer c.wg.Done()
-	c.handleNATSMessage(ctx, msg)
-}
-
 // Stop prevents new callbacks and waits for every in-flight handler to finish (safe to call repeatedly).
 // E1: Intentionally does NOT call sub.Drain() or sub.Unsubscribe() on durable consumers.
 func (c *Consumer) Stop() error {
 	c.mu.Lock()
-	c.stopping = true
+	if !c.stopping {
+		c.stopping = true
+		if c.stopCh != nil {
+			close(c.stopCh)
+			c.stopCh = nil
+		}
+	}
 	c.mu.Unlock()
 	c.wg.Wait()
 	return nil
@@ -276,94 +322,127 @@ func (c *Consumer) ProcessRawMessage(
 	return ActionNak, handleErr
 }
 
-func (c *Consumer) handleNATSMessage(baseCtx context.Context, msg *nats.Msg) {
-	if baseCtx.Err() != nil || c.isStopping() {
+func (c *Consumer) isStopping() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.stopping
+}
+
+func (c *Consumer) onMessage(ctx context.Context, msg *nats.Msg) {
+	c.mu.Lock()
+	if c.stopping || ctx.Err() != nil {
+		c.mu.Unlock()
+		// E1: Do NOT Nak while shutting down; AckWait redelivers cleanly without burning MaxDeliver.
 		return
 	}
+	c.wg.Add(1)
+	c.mu.Unlock()
+	defer c.wg.Done()
+	c.handleNATSMessage(ctx, msg)
+}
 
-	var numDelivered uint64 = 1
-	if meta, err := msg.Metadata(); err == nil && meta != nil && meta.NumDelivered > 0 {
-		numDelivered = meta.NumDelivered
+func (c *Consumer) handleNATSMessage(baseCtx context.Context, msg *nats.Msg) {
+	c.handleDeliveryMessage(baseCtx, natsDeliveryMsg{msg: msg})
+}
+
+func (c *Consumer) handleDeliveryMessage(baseCtx context.Context, msg deliveryMsg) DeliveryAction {
+	if baseCtx.Err() != nil || c.isStopping() {
+		return ActionNak
 	}
 
-	headers := make(map[string]string, len(msg.Header))
-	for k, vals := range msg.Header {
-		if len(vals) > 0 {
-			headers[strings.ToLower(k)] = vals[0]
-		}
+	numDelivered := msg.NumDelivered()
+	if numDelivered == 0 {
+		numDelivered = 1
 	}
 
 	procCtx, cancel := context.WithTimeout(baseCtx, processTimeout)
 	defer cancel()
 
-	action, _ := c.ProcessRawMessage(procCtx, msg.Subject, msg.Data, headers, numDelivered)
+	action, _ := c.ProcessRawMessage(procCtx, msg.Subject(), msg.Data(), msg.Headers(), numDelivered)
 	if baseCtx.Err() != nil || c.isStopping() {
 		if action == ActionAck {
 			if err := msg.AckSync(); err != nil {
-				c.logger.WarnContext(procCtx, "failed to ack NATS message", "subject", msg.Subject, "error", err)
+				c.logger.WarnContext(procCtx, "failed to ack NATS message", "subject", msg.Subject(), "error", err)
 			}
 		}
-		return
+		return action
 	}
 	switch action {
 	case ActionAck, ActionDLQ:
 		if err := msg.AckSync(); err != nil {
-			c.logger.WarnContext(procCtx, "failed to ack NATS message", "subject", msg.Subject, "error", err)
+			c.logger.WarnContext(procCtx, "failed to ack NATS message", "subject", msg.Subject(), "error", err)
 		}
 	case ActionNak:
 		delay := nakDelay(numDelivered)
 		if err := msg.NakWithDelay(delay); err != nil {
-			c.logger.WarnContext(procCtx, "failed to nak NATS message", "subject", msg.Subject, "error", err)
+			c.logger.WarnContext(procCtx, "failed to nak NATS message", "subject", msg.Subject(), "error", err)
 		}
 	}
+	return action
+}
+
+func decodeProductUpsertedPayload(rawPayload json.RawMessage, occurredAt time.Time) (indexer.ProductUpsertInput, error) {
+	var p ProductUpsertedPayload
+	if err := json.Unmarshal(rawPayload, &p); err != nil {
+		return indexer.ProductUpsertInput{}, fmt.Errorf("%w: unmarshal product.upserted payload: %w", indexer.ErrPermanentPayload, err)
+	}
+	ts, err := parseTimestamp(p.UpdatedAt, occurredAt)
+	if err != nil {
+		return indexer.ProductUpsertInput{}, fmt.Errorf("%w: invalid updated_at in product.upserted: %w", indexer.ErrPermanentPayload, err)
+	}
+	return indexer.ProductUpsertInput{
+		ProductID:           p.ProductID,
+		ShopID:              p.ShopID,
+		CategoryID:          p.CategoryID,
+		CategoryAncestorIDs: p.CategoryAncestorIDs,
+		Name:                p.Name,
+		Slug:                p.Slug,
+		Description:         p.Description,
+		ThumbnailURL:        p.ThumbnailURL,
+		MinPriceVND:         p.MinPriceVND,
+		MaxPriceVND:         p.MaxPriceVND,
+		Status:              p.Status,
+		SKUCodes:            p.SKUCodes,
+		SKUAttributesText:   p.SKUAttributesText,
+		TotalStock:          p.TotalStock,
+		SKUCount:            p.SKUCount,
+		SKUIDs:              p.SKUIDs,
+		DefaultSKUID:        p.DefaultSKUID,
+		Colors:              p.Colors,
+		ColorCodes:          p.ColorCodes,
+		Sizes:               p.Sizes,
+		RatingAvgX100:       p.RatingAvgX100,
+		ReviewCount:         p.ReviewCount,
+		ShopSuspended:       p.ShopSuspended,
+		UpdatedAt:           ts,
+	}, nil
+}
+
+func decodeProductDeletedPayload(rawPayload json.RawMessage, occurredAt time.Time) (ProductDeletedPayload, time.Time, error) {
+	var p ProductDeletedPayload
+	if err := json.Unmarshal(rawPayload, &p); err != nil {
+		return ProductDeletedPayload{}, time.Time{}, fmt.Errorf("%w: unmarshal product.deleted payload: %w", indexer.ErrPermanentPayload, err)
+	}
+	ts, err := parseTimestamp(p.UpdatedAt, occurredAt)
+	if err != nil {
+		return ProductDeletedPayload{}, time.Time{}, fmt.Errorf("%w: invalid updated_at in product.deleted: %w", indexer.ErrPermanentPayload, err)
+	}
+	return p, ts, nil
 }
 
 func (c *Consumer) dispatch(ctx context.Context, eventType, eventID string, occurredAt time.Time, rawPayload json.RawMessage) error {
 	switch eventType {
 	case SubjectProductUpserted:
-		var p ProductUpsertedPayload
-		if err := json.Unmarshal(rawPayload, &p); err != nil {
-			return fmt.Errorf("%w: unmarshal product.upserted payload: %w", indexer.ErrPermanentPayload, err)
-		}
-		ts, err := parseTimestamp(p.UpdatedAt, occurredAt)
+		in, err := decodeProductUpsertedPayload(rawPayload, occurredAt)
 		if err != nil {
-			return fmt.Errorf("%w: invalid updated_at in product.upserted: %w", indexer.ErrPermanentPayload, err)
+			return err
 		}
-		return c.handler.HandleProductUpserted(ctx, eventID, indexer.ProductUpsertInput{
-			ProductID:           p.ProductID,
-			ShopID:              p.ShopID,
-			CategoryID:          p.CategoryID,
-			CategoryAncestorIDs: p.CategoryAncestorIDs,
-			Name:                p.Name,
-			Slug:                p.Slug,
-			Description:         p.Description,
-			ThumbnailURL:        p.ThumbnailURL,
-			MinPriceVND:         p.MinPriceVND,
-			MaxPriceVND:         p.MaxPriceVND,
-			Status:              p.Status,
-			SKUCodes:            p.SKUCodes,
-			SKUAttributesText:   p.SKUAttributesText,
-			TotalStock:          p.TotalStock,
-			SKUCount:            p.SKUCount,
-			SKUIDs:              p.SKUIDs,
-			DefaultSKUID:        p.DefaultSKUID,
-			Colors:              p.Colors,
-			ColorCodes:          p.ColorCodes,
-			Sizes:               p.Sizes,
-			RatingAvgX100:       p.RatingAvgX100,
-			ReviewCount:         p.ReviewCount,
-			ShopSuspended:       p.ShopSuspended,
-			UpdatedAt:           ts,
-		})
+		return c.handler.HandleProductUpserted(ctx, eventID, in)
 
 	case SubjectProductDeleted:
-		var p ProductDeletedPayload
-		if err := json.Unmarshal(rawPayload, &p); err != nil {
-			return fmt.Errorf("%w: unmarshal product.deleted payload: %w", indexer.ErrPermanentPayload, err)
-		}
-		ts, err := parseTimestamp(p.UpdatedAt, occurredAt)
+		p, ts, err := decodeProductDeletedPayload(rawPayload, occurredAt)
 		if err != nil {
-			return fmt.Errorf("%w: invalid updated_at in product.deleted: %w", indexer.ErrPermanentPayload, err)
+			return err
 		}
 		return c.handler.HandleProductDeleted(ctx, eventID, p.ProductID, p.ShopID, ts)
 
