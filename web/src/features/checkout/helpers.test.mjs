@@ -254,6 +254,12 @@ test("Item 6: CHECKOUT_FAILED rotates idempotency key; ambiguous error preserves
   assert.equal(cfTr.state.keyUncertainty, "none");
   assert.equal(cfTr.state.checkoutFailedPrior, true);
   assert.equal(translateCheckoutError(errCheckoutFailed), CHECKOUT_FAILED_BUYER_MESSAGE);
+
+  const errNoSelected = new ApiError(409, "NO_SELECTED_ITEMS", "no selected items in cart");
+  assert.equal(
+    translateCheckoutError(errNoSelected),
+    "Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng."
+  );
   clearPendingCheckoutKey(storage);
   assert.equal(readPendingCheckoutKey(sig, storage), null);
 

@@ -93,7 +93,7 @@ import {
   splitVariantParts,
   summarizeCheckoutUnavailableItems,
 } from "@/features/commerce/cartEnrich";
-import { isCartItemSelected } from "@/features/commerce/cartSelection";
+import { isCartItemSelected, resolveCheckoutCartGate } from "@/features/commerce/cartSelection";
 import type {
   GwAddress,
   GwCarrierQuote,
@@ -307,10 +307,16 @@ export function CheckoutClient({
     () => allCartItems.filter((it) => isCartItemSelected(it.raw)),
     [allCartItems]
   );
-  const hasUnselectedAvailableItems = useMemo(
-    () => allCartItems.some((it) => !it.isUnavailable && it.raw.selected === false),
-    [allCartItems]
+  const checkoutCartGate = useMemo(
+    () =>
+      resolveCheckoutCartGate({
+        items: allCartItems.map((it) => it.raw),
+        selectedTotalItems: cart?.selected_total_items,
+        showOrderCheckNotice: pendingOrderCheckHint || submitGuard.keyUncertainty !== "none",
+      }),
+    [allCartItems, cart?.selected_total_items, pendingOrderCheckHint, submitGuard.keyUncertainty]
   );
+  const effectiveSelectedCount = cart?.selected_total_items === 0 ? 0 : cartItems.length;
   const unavailableState = useMemo(
     () => summarizeCheckoutUnavailableItems(allCartItems),
     [allCartItems]
@@ -319,7 +325,7 @@ export function CheckoutClient({
   // When server authoritatively confirms the cart is now empty after an ambiguous/F5 checkout,
   // remind the buyer to check /orders and evict the old pending key so future orders never replay it.
   useEffect(() => {
-    if (cartItems.length > 0) {
+    if (effectiveSelectedCount > 0) {
       setPendingOrderCheckHint(false);
       return;
     }
@@ -331,7 +337,7 @@ export function CheckoutClient({
         cartLoading,
         cartError,
         cartLoaded: cart !== null,
-        availableCartItemCount: cartItems.length,
+        availableCartItemCount: effectiveSelectedCount,
         isSubmitting,
       })
     ) {
@@ -350,7 +356,7 @@ export function CheckoutClient({
     cartLoading,
     cartError,
     cart,
-    cartItems.length,
+    effectiveSelectedCount,
     isSubmitting,
   ]);
 
@@ -936,8 +942,12 @@ export function CheckoutClient({
       setFormError("Vui lòng chọn hoặc thêm địa chỉ nhận hàng trước khi đặt hàng.");
       return;
     }
-    if (!activeGroup || cartItems.length === 0) {
-      setFormError("Giỏ hàng đang trống.");
+    if (!activeGroup || checkoutCartGate !== "ready") {
+      setFormError(
+        checkoutCartGate === "no_selected_items"
+          ? "Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng."
+          : "Giỏ hàng đang trống."
+      );
       return;
     }
     if (unavailableState.hasUnavailableItems) {
@@ -1092,7 +1102,8 @@ export function CheckoutClient({
           err.code === "SKU_INACTIVE" ||
           err.code === "SKU_NOT_ACTIVE" ||
           err.code === "EMPTY_CART" ||
-          err.code === "CART_NO_AVAILABLE_ITEMS"
+          err.code === "CART_NO_AVAILABLE_ITEMS" ||
+          err.code === "NO_SELECTED_ITEMS"
         ) {
           void refreshCart();
         }
@@ -1208,12 +1219,38 @@ export function CheckoutClient({
     );
   };
 
-  if (!activeGroup || cartItems.length === 0) {
-    const showOrderCheckNotice = pendingOrderCheckHint || submitGuard.keyUncertainty !== "none";
+  if (!activeGroup || checkoutCartGate !== "ready") {
     return (
       <SitePageFrame>
         {renderHeader()}
-        {unavailableState.hasUnavailableItems ? (
+        {checkoutCartGate === "order_check_notice" ? (
+          <EmptyState
+            icon={ShoppingBag}
+            title="Đơn hàng trước có thể đã được tạo"
+            description="Giỏ hàng hiện đã trống. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại."
+            className="border border-border shadow-none"
+            action={
+              <Button asChild className="min-h-10 shadow-none">
+                <Link href="/orders">Đơn hàng của tôi</Link>
+              </Button>
+            }
+          />
+        ) : checkoutCartGate === "no_selected_items" ? (
+          <div className="space-y-4">
+            {renderUnavailableItemsAlert()}
+            <EmptyState
+              icon={ShoppingBag}
+              title="Bạn chưa chọn sản phẩm nào để thanh toán"
+              description="Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng."
+              className="border border-border shadow-none"
+              action={
+                <Button asChild className="min-h-10 shadow-none">
+                  <Link href="/cart">Quay lại giỏ hàng</Link>
+                </Button>
+              }
+            />
+          </div>
+        ) : checkoutCartGate === "only_unavailable" ? (
           <div className="space-y-4">
             {renderUnavailableItemsAlert()}
             <EmptyState
@@ -1228,30 +1265,6 @@ export function CheckoutClient({
               }
             />
           </div>
-        ) : showOrderCheckNotice ? (
-          <EmptyState
-            icon={ShoppingBag}
-            title="Đơn hàng trước có thể đã được tạo"
-            description="Giỏ hàng hiện đã trống. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại."
-            className="border border-border shadow-none"
-            action={
-              <Button asChild className="min-h-10 shadow-none">
-                <Link href="/orders">Đơn hàng của tôi</Link>
-              </Button>
-            }
-          />
-        ) : hasUnselectedAvailableItems ? (
-          <EmptyState
-            icon={ShoppingBag}
-            title="Bạn chưa chọn sản phẩm nào để thanh toán"
-            description="Quay lại giỏ hàng và chọn ít nhất 1 sản phẩm để tiếp tục đặt hàng."
-            className="border border-border shadow-none"
-            action={
-              <Button asChild className="min-h-10 shadow-none">
-                <Link href="/cart">Quay lại giỏ hàng</Link>
-              </Button>
-            }
-          />
         ) : (
           <EmptyState
             icon={ShoppingBag}
@@ -1286,7 +1299,7 @@ export function CheckoutClient({
     isCalculating,
     hasStockIssue,
     hasUnavailableItems: unavailableState.hasUnavailableItems,
-    availableItemCount: cartItems.length,
+    availableItemCount: effectiveSelectedCount,
     hasSelectedAddress: Boolean(selectedAddress),
     paymentAllowed: activePaymentEval.allowed,
   });
@@ -1614,6 +1627,13 @@ export function CheckoutClient({
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
                   <Link href="/login?next=%2Fcheckout">Đăng nhập lại</Link>
+                </Button>
+              </div>
+            )}
+            {formErrorCode === "NO_SELECTED_ITEMS" && (
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
+                  <Link href="/cart">Quay lại giỏ hàng</Link>
                 </Button>
               </div>
             )}

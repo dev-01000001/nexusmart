@@ -109,6 +109,7 @@ const {
   applyOptimisticCartSelection,
   computeCartSelectionSummary,
   isCartItemSelected,
+  resolveCheckoutCartGate,
 } = SELECTION_MODULE;
 const { isPreviewableCartItem, scopeCartToShop } = STOREFRONT_MODULE;
 const { enrichCartGroups, summarizeCheckoutUnavailableItems } = ENRICH_MODULE;
@@ -573,4 +574,93 @@ test("isPreviewableCartItem, scopeCartToShop, and summarizeCheckoutUnavailableIt
   );
   assert.equal(cleanScoped.selected_total_items, 1);
   assert.equal(cleanScoped.selected_subtotal_vnd, 200000);
+});
+
+test("Item 37 (b)/(c): resolveCheckoutCartGate blocks checkout when 0 items are selected and handles mixed/stale cart states", () => {
+  assert.equal(typeof resolveCheckoutCartGate, "function");
+
+  // Direct URL / stale tab with available cart items all unselected -> block checkout & link to /cart
+  assert.equal(
+    resolveCheckoutCartGate({
+      items: [
+        { selected: false, unavailable: false },
+        { selected: false, unavailable: false },
+      ],
+      selectedTotalItems: 0,
+    }),
+    "no_selected_items"
+  );
+
+  // Unselected available item + unavailable item -> still no_selected_items (must not misroute to /products)
+  assert.equal(
+    resolveCheckoutCartGate({
+      items: [
+        { selected: false, unavailable: false },
+        { selected: true, unavailable: true },
+      ],
+      selectedTotalItems: 0,
+    }),
+    "no_selected_items"
+  );
+
+  // Authoritative server selected_total_items=0 blocks checkout even if legacy item omits `selected`
+  assert.equal(
+    resolveCheckoutCartGate({
+      items: [{ unavailable: false }],
+      selectedTotalItems: 0,
+    }),
+    "no_selected_items"
+  );
+  const serverZeroCart = computeCartSelectionSummary({ selected_total_items: 0 }, [
+    { price_vnd: 120000, quantity: 1, unavailable: false },
+  ]);
+  assert.equal(serverZeroCart.canCheckout, false);
+
+  // At least one selected available item -> ready to place order
+  assert.equal(
+    resolveCheckoutCartGate({
+      items: [
+        { selected: true, unavailable: false },
+        { selected: false, unavailable: false },
+      ],
+      selectedTotalItems: 1,
+    }),
+    "ready"
+  );
+
+  // Legacy payload without selected_total_items and without explicit `selected` defaults to selected
+  assert.equal(
+    resolveCheckoutCartGate({
+      items: [{ unavailable: false }],
+    }),
+    "ready"
+  );
+
+  // Only unavailable items -> only_unavailable
+  assert.equal(
+    resolveCheckoutCartGate({
+      items: [{ selected: true, unavailable: true }],
+      selectedTotalItems: 0,
+    }),
+    "only_unavailable"
+  );
+
+  // Empty cart -> empty_cart
+  assert.equal(
+    resolveCheckoutCartGate({
+      items: [],
+      selectedTotalItems: 0,
+    }),
+    "empty_cart"
+  );
+
+  // Uncertain pending checkout whose selected items were cleared -> order_check_notice takes precedence
+  assert.equal(
+    resolveCheckoutCartGate({
+      items: [{ selected: false, unavailable: false }],
+      selectedTotalItems: 0,
+      showOrderCheckNotice: true,
+    }),
+    "order_check_notice"
+  );
 });

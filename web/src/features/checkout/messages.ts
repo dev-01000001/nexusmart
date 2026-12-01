@@ -266,6 +266,10 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
     return "Không còn sản phẩm khả dụng trong giỏ hàng để đặt hàng.";
   }
 
+  if (err.code === "NO_SELECTED_ITEMS") {
+    return "Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng.";
+  }
+
   if (err.code === "COD_REJECTED_LIMIT_EXCEEDED") {
     return "Tài khoản tạm không áp dụng thanh toán khi nhận hàng (COD) do vượt giới hạn từ chối nhận hàng. Vui lòng chọn thanh toán trực tuyến.";
   }

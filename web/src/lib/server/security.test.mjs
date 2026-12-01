@@ -2094,6 +2094,20 @@ test("error-map §4.3 maps all newly added backend domain codes and business mes
     ],
     [
       409,
+      "NO_SELECTED_ITEMS",
+      "no selected items in cart",
+      "NO_SELECTED_ITEMS",
+      /^Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng\.$/,
+    ],
+    [
+      409,
+      "FAILED_PRECONDITION",
+      "NO_SELECTED_ITEMS: shopping cart has no selected items",
+      "NO_SELECTED_ITEMS",
+      /^Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng\.$/,
+    ],
+    [
+      409,
       "FAILED_PRECONDITION",
       "vận đơn đang được tạo bởi tiến trình khác",
       "FAILED_PRECONDITION",

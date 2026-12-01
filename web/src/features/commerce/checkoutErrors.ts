@@ -265,6 +265,13 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
       message: "Không còn sản phẩm khả dụng trong giỏ hàng để đặt hàng.",
     };
   }
+  if (code === "NO_SELECTED_ITEMS" || d.includes("no_selected_items")) {
+    return {
+      code: "NO_SELECTED_ITEMS",
+      status: 409,
+      message: "Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng.",
+    };
+  }
   if (
     code === "SHOP_PROGRAM_UNAVAILABLE_ON_COMMIT" ||
     code === "SHOP_PROGRAM_PRICE_CHANGED" ||

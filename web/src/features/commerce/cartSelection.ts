@@ -108,16 +108,69 @@ export function computeCartSelectionSummary(
 
   const serverItems = nonNegativeInt(cart?.selected_total_items);
   const serverSubtotal = nonNegativeInt(cart?.selected_subtotal_vnd);
+  const selectedItemCount = serverItems ?? computedItems;
 
   return {
-    selectedItemCount: serverItems ?? computedItems,
+    selectedItemCount,
     selectedSubtotalVnd: serverSubtotal ?? computedSubtotalVnd,
     selectedLineCount,
     selectableLineCount,
     allSelected: selectableLineCount > 0 && selectedLineCount === selectableLineCount,
     someSelected: selectedLineCount > 0 && selectedLineCount < selectableLineCount,
-    canCheckout: selectedLineCount > 0,
+    canCheckout: selectedLineCount > 0 && (serverItems === null || serverItems > 0),
   };
+}
+
+export type CheckoutCartGateState =
+  "ready" | "order_check_notice" | "no_selected_items" | "only_unavailable" | "empty_cart";
+
+export interface CheckoutCartGateInput {
+  /** Authoritative shop-scoped cart items (available + unavailable). */
+  items: readonly Pick<GwCartItem, "selected" | "unavailable">[];
+  /** Optional server-provided `cart.selected_total_items`. */
+  selectedTotalItems?: number | null;
+  /** True when an uncertain/F5 checkout attempt may already have created an order. */
+  showOrderCheckNotice?: boolean;
+}
+
+/**
+ * Pure decision helper for `/checkout`: determines whether the buyer can place an order
+ * or must be blocked (e.g. direct URL / stale tab with 0 selected items -> prompt + `/cart` link).
+ */
+export function resolveCheckoutCartGate(input: CheckoutCartGateInput): CheckoutCartGateState {
+  const items = input.items ?? [];
+  let availableCount = 0;
+  let selectedAvailableCount = 0;
+  let unavailableCount = 0;
+
+  for (const item of items) {
+    if (item.unavailable) {
+      unavailableCount += 1;
+      continue;
+    }
+    availableCount += 1;
+    if (item.selected !== false) {
+      selectedAvailableCount += 1;
+    }
+  }
+
+  const serverSelected = nonNegativeInt(input.selectedTotalItems);
+  const hasSelectedItems =
+    selectedAvailableCount > 0 && (serverSelected === null || serverSelected > 0);
+
+  if (hasSelectedItems) {
+    return "ready";
+  }
+  if (input.showOrderCheckNotice) {
+    return "order_check_notice";
+  }
+  if (availableCount > 0) {
+    return "no_selected_items";
+  }
+  if (unavailableCount > 0) {
+    return "only_unavailable";
+  }
+  return "empty_cart";
 }
 
 /**

@@ -231,3 +231,38 @@ test("Mục 2: POST /api/checkout preserves 429 + Retry-After for real gateway r
     restoreFlash();
   }
 });
+
+test("Item 37 (a): POST /api/checkout maps gateway 409 NO_SELECTED_ITEMS to clean Vietnamese message", async () => {
+  const expectedMsg = "Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng.";
+  const cases = [
+    {
+      code: "NO_SELECTED_ITEMS",
+      message: "no selected items in cart",
+    },
+    {
+      code: "FAILED_PRECONDITION",
+      message: "NO_SELECTED_ITEMS: no selected items in cart",
+    },
+  ];
+  for (const gwErr of cases) {
+    const restore = installGatewayMock(() =>
+      jsonRes({ error: { code: gwErr.code, message: gwErr.message, trace_id: "t-nosel" } }, 409)
+    );
+    try {
+      const res = await checkoutRoute.POST(
+        makeCheckoutReq({
+          address_id: "addr-1",
+          from_cart: true,
+          payment_method: "VIETQR",
+        }),
+        {}
+      );
+      assert.equal(res.status, 409, `expected 409 for ${gwErr.code}, got ${res.status}`);
+      const data = await res.json();
+      assert.equal(data.error.code, "NO_SELECTED_ITEMS");
+      assert.equal(data.error.message, expectedMsg);
+    } finally {
+      restore();
+    }
+  }
+});

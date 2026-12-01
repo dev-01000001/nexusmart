@@ -46,6 +46,7 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "STOREFRONT_FLASH_SALE_SHOP_MISMATCH",
   "STOREFRONT_SHOP_PROGRAM_MISMATCH",
   "CART_NO_AVAILABLE_ITEMS",
+  "NO_SELECTED_ITEMS",
   "INVALID_PRICE",
   "BANNED_CONTENT",
   "PROHIBITED_CATEGORY",
@@ -715,6 +716,9 @@ function resolveSpecificVietnameseMessage(
   }
   if (code === "CART_NO_AVAILABLE_ITEMS" || lower.includes("cart_no_available_items")) {
     return "Không còn sản phẩm khả dụng trong giỏ hàng để đặt hàng.";
+  }
+  if (code === "NO_SELECTED_ITEMS" || lower.includes("no_selected_items")) {
+    return "Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng.";
   }
   if (
     lower.includes("shopping cart is empty") ||
