@@ -30,6 +30,14 @@ REST. Ảnh lấy từ Pixabay/Openverse vào cache gitignored `tools/seed/.cach
   `tools/catalog-gen/**` (trừ Task 4), `tools/keys/**`, `docker-compose.yml`, `.env.example`, `tests/e2e/**`, `tests/load/**`,
   `web/src/features/seller/**`, `web/src/app/(seller)/**`, `evals/**`, `deploy/**`, `docs/contracts.md`.
 
+## Luật an toàn cho worker (chép nguyên vào mọi prompt)
+
+Cùng working tree có ~190 file CHƯA commit của phiên khác. Cấm: `git stash|checkout|restore|reset|clean|add|commit`;
+formatter/sinh mã toàn repo (`npm run format`, `prettier --write` ngoài file mình sở hữu, `gofmt -w .`, `go mod tidy`,
+`make proto`, `sqlc generate`); `make up|seed|e2e|e2e-web`, `nm-mac`, `docker`. Chỉ sửa file trong danh sách Files của task.
+Test/lint/build đỏ ở file mình không sở hữu → báo lại, không sửa. Build web với `NEXT_DIST_DIR`: chép `web/tsconfig.json`
+ra chỗ khác trước khi build và chép lại sau (không dùng git để hoàn nguyên).
+
 ## Review Focus
 
 1. **Chạy seed mới trên DB đã seed bằng bản cũ** (danh mục phẳng, lịch phí +365 ngày, 4 shop cũ): phải hội tụ — đổi cha danh
@@ -38,8 +46,9 @@ REST. Ảnh lấy từ Pixabay/Openverse vào cache gitignored `tools/seed/.cach
    → Task 2, test `aborts shop when image keys missing`; Task 3 `check:data` bắt khoá không có trong manifest.
 3. **Prod lỡ chạy lớp Hoạt động hoặc mật khẩu dev**: `SEED_PROFILE=prod` từ chối `hoat-dong` và từ chối chạy khi thiếu file
    mật khẩu/không tạo được. → Task 2, test `prod profile rejects activity layer`.
-4. **Từ khoá cấm khớp chữ của SP trưng bày** (lần quét lại sẽ ẩn SP): seed gọi preview, `affected_count > 0` trên SP của 14 shop
-   thì dừng. → Task 2 test `banned keyword preview guard`; Task 3 `check:data` so khớp tĩnh.
+4. **Từ khoá cấm khớp chữ của SP trưng bày** (lần quét lại sẽ ẩn SP): chốt chặn chính là so khớp tĩnh trong `check:data`
+   (Task 3). Preview là lớp phụ: dừng khi `samples` có SP của 14 shop, hoặc khi `affected_count` > số `samples` (tối đa 20,
+   có thể bị 20k SP che). → Task 2 test `banned keyword preview guard`.
 5. **Gateway/Media trả 429** (180 req/phút/user; media `Retry-After: 5`): chờ rồi thử lại, không bỏ bước. → Task 2 test
    `retries 429 honoring Retry-After`.
 
@@ -93,12 +102,14 @@ Chứa toàn bộ cây §6.3 của design (gồm 6 slug may mặc + 15 slug con 
   "orders": [ { "key": "o01", "buyer": "b01", "shop_slug": "…", "items": [ { "sku_code": "…", "quantity": 1 } ],
       "payment_method": "COD"|"VIETQR"|"ZALOPAY", "voucher_code"?: "…",
       "target_status": "CONFIRMED"|"PREPARING"|"SHIPPING"|"SHIPPING_REDELIVERY"|"DELIVERED"|"COMPLETED"|"CANCELLED"|"RETURN_REQUESTED"|"RETURNED",
-      "review"?: { "rating": 1..5, "comment": "…", "image"?: "<image key>" } } ],
+      "review"?: { "rating": 1..5, "comment": "…" } } ],
   "chats": [ { "shop_slug": "…", "buyer": "b01", "messages": [ { "from": "buyer"|"seller", "text": "…" } ] } ],
   "moderation_products": [ { "shop_slug": "…", "status": "PENDING"|"REJECTED"|"HIDDEN", "reason"?: "…",
       "product": { /* cùng dạng một phần tử products[] của shop */ } } ] }
 ```
 - Email buyer `<email_local>@nexusmart.local`, mật khẩu dev `BuyerDemo123!`. `review` chỉ hợp lệ khi `target_status = COMPLETED`.
+  Đánh giá không kèm ảnh: `image_urls` chỉ nhận `/products/…` hoặc `https://` (`services/product/internal/server/reviews.go:143`),
+  không nhận `/media/shops/…`.
   `SHIPPING_REDELIVERY` = đơn đang giao có một lần giao thất bại rồi giao lại (đơn vẫn `SHIPPING`).
 
 ---
@@ -107,7 +118,9 @@ Chứa toàn bộ cây §6.3 của design (gồm 6 slug may mặc + 15 slug con 
 
 | Đợt | Task | Swarm | Chạy khi |
 |---|---|---|---|
-| A | 1 Web, 2 Seed, 3 Dữ liệu + ảnh | 3 swarm song song | ngay |
+| A1 | 1 Web; 2 Seed **lượt 1** (lớp, profile prod, 429, địa chỉ, danh mục, từ khoá, `media.mjs`, `verticals.mjs`); 3 Dữ liệu **lượt 1** (`.gitignore` trước tiên, `categories.json`, `banned-keywords.json`, `fetch-images.mjs`, `check:data`, đúng 1 shop `gom-men-lam-bat-trang` đủ ảnh) | 3 swarm song song | ngay |
+| A2 | Claude chạy thí điểm 1 shop trên dev (Nền + Trưng bày) → sửa | Claude | A1 xong |
+| A3 | 2 Seed **lượt 2** (`activity.mjs`, `demo-reset`); 3 Dữ liệu **lượt 2** (9 shop còn lại + `activity.json`) — nối đúng conversation lượt 1 | 2 swarm | thí điểm đạt |
 | B | 4 catalog-gen | 1 swarm | phiên kien-truc-3-4-6 đã commit `tools/catalog-gen` VÀ Task 2 xong |
 | C | 5 Gate dev + nghiệm thu | Claude | A + B xong |
 | D | 6 Diễn tập prod trên dev → prod | Claude, hỏi từng bước | C xanh, người dùng đồng ý |
@@ -219,6 +232,7 @@ liệu tỉnh/phường trong `services/shipping` hoặc `web/src/lib/provinces.
 Chọn ảnh: một truy vấn Pixabay cho mỗi SP (`image_type=photo&safesearch=true`), chọn tay theo nội dung, không quét hàng loạt;
 lưu kết quả vào `images.json` ngay để không gọi lại. Gọi API bằng `curl`/`fetch` với key từ env, không in URL có key.
 
+- [ ] **Step 0:** thêm `tools/seed/.cache/` vào `.gitignore` trước khi tải bất kỳ ảnh nào.
 - [ ] **Step 1: Test hỏng** cho `check:data` mở rộng: thêm vào test sẵn có (hoặc `web/scripts/check-data.test.mjs`) các ca:
   khoá ảnh không có trong manifest → lỗi; `price_vnd` không nguyên → lỗi; SKU code trùng → lỗi; `category_slug` không có trong
   `categories.json` hoặc không phải lá → lỗi; `review` ở đơn không `COMPLETED` → lỗi; mô tả shop thiếu nhãn → lỗi; chữ SP khớp

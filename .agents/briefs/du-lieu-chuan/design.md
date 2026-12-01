@@ -198,7 +198,7 @@ Văn phòng phẩm & Sách › Sổ tay & Bút viết · Dụng cụ học tập
   `SHIPPING` (có ca giao thất bại → giao lại), `DELIVERED`, `COMPLETED`, `CANCELLED`, `RETURN_REQUESTED`, `RETURNED`),
   COD/VietQR/ZaloPay (webhook ký thật), voucher shop. Không seed đơn `PENDING` (tự huỷ sau 15 phút, phá tính idempotent).
   Không có `created_at` trong API → thời điểm thật.
-- Đánh giá: chỉ cho đơn `COMPLETED` (đúng luật nghiệp vụ), sao trải 1–5 nghiêng về 4–5, có cả đánh giá chê, vài đánh giá có ảnh.
+- Đánh giá: chỉ cho đơn `COMPLETED` (đúng luật nghiệp vụ), sao trải 1–5 nghiêng về 4–5, có cả đánh giá chê (không kèm ảnh: API đánh giá không nhận ảnh `/media`).
 - Chat: 1–3 hội thoại/shop với nội dung hỏi đáp tự nhiên. Voucher sàn + shop, 3 khung flash sale, chương trình giảm giá shop
   (giữ dữ liệu hiện có, thêm cho shop mới).
 - Giữ nguyên 6 đơn của `buyer@nexusmart.local` và mọi thứ E2E web/journey đang dựa vào.
