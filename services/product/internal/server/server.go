@@ -2654,13 +2654,13 @@ var (
 	productMediaFilenamePattern = regexp.MustCompile(`^[0-9a-f]{64}\.(jpg|png|webp)$`)
 	staticImageFilenamePattern  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*\.(jpg|jpeg|png|webp)$`)
 
-	allowedStaticProductImagePrefixes    = []string{"/products/", "/models/"}
+	allowedStaticProductImagePrefixes    = []string{"/products/", "/models/", "/atmosphere/"}
 	allowedStaticCollectionImagePrefixes = []string{"/banners/", "/products/", "/models/"}
 )
 
 // validateProductImageURL restricts product/SKU image URLs strictly to the owning shop's uploaded media
 // (/media/shops/<shop_id>/<sha256>.<jpg|png|webp>) or single-segment bundled static paths
-// (/products/<file>.<ext>, /models/<file>.<ext>).
+// (/products/<file>.<ext>, /models/<file>.<ext>, /atmosphere/<file>.<ext>).
 func validateProductImageURL(shopID, field, raw string, allowEmpty bool) error {
 	return validateProductImageURLWithOptions(shopID, field, raw, allowEmpty, nil, allowedStaticProductImagePrefixes)
 }
@@ -2741,7 +2741,7 @@ func validateProductImageURLWithOptions(shopID, field, raw string, allowEmpty bo
 		return nil
 	}
 
-	return status.Errorf(codes.InvalidArgument, "%s must be a /media/shops/<shop_id>/..., /products/..., or /models/... image path", field)
+	return status.Errorf(codes.InvalidArgument, "%s must be a /media/shops/<shop_id>/..., /products/..., /models/..., or /atmosphere/... image path", field)
 }
 
 func collectExistingProductImageURLs(prod store.Product, skus []store.SKU) map[string]bool {

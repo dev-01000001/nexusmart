@@ -206,16 +206,16 @@ func TestProductImageURLModelsAndLegacyUpdate(t *testing.T) {
 	}
 	catID := catResp.GetCategory().GetId()
 
-	// 1. /models/<file>.<ext> is accepted just like /products/<file>.<ext> on CreateProduct and CSV import.
+	// 1. /models/<file>.<ext> and /atmosphere/<file>.<ext> are accepted just like /products/<file>.<ext> on CreateProduct and CSV import.
 	if _, err := srv.CreateProduct(sellerACtx, &productv1.CreateProductRequest{
 		CategoryId: catID,
 		Name:       "Ao thun mau",
-		Images:     []string{"/models/x.jpg", "/models/model-ao-thun-oversize.webp"},
+		Images:     []string{"/models/x.jpg", "/models/model-ao-thun-oversize.webp", "/atmosphere/cotton-jersey-drape.webp"},
 		Skus: []*productv1.SKUInput{
 			{SkuCode: "MOD-1", Name: "M", PriceVnd: 199000, Stock: 10, ImageUrl: "/models/model-ao-thun-oversize.jpg"},
 		},
 	}); err != nil {
-		t.Fatalf("CreateProduct with /models/ images failed: %v", err)
+		t.Fatalf("CreateProduct with /models/ and /atmosphere/ images failed: %v", err)
 	}
 
 	// 2. Reject traversal, nested paths, invalid extensions, and query/fragment under /models/ and /products/.
@@ -482,6 +482,7 @@ func TestProductImageURL_SEC02_StaticFilenameAndPercentEncoding(t *testing.T) {
 		"/products/ItemA9.jpeg",
 		"/products/pic.png",
 		"/models/Model_1-a.webp",
+		"/atmosphere/cotton-jersey-drape.webp",
 	}
 	for _, okURL := range validURLs {
 		if err := validateProductImageURL(shopA, "images[0]", okURL, false); err != nil {
@@ -519,6 +520,9 @@ func TestProductImageURL_SEC02_StaticFilenameAndPercentEncoding(t *testing.T) {
 		"/models/model!1.png",
 		"/models/-bad.jpg",
 		"/models/a..b.png",
+		"/atmosphere/a/b.webp",
+		"/atmosphere/../x.png",
+		"/atmosphere/x.svg",
 	}
 	for _, bad := range badURLs {
 		if err := validateProductImageURL(shopA, "images[0]", bad, false); status.Code(err) != codes.InvalidArgument {
