@@ -1,0 +1,4 @@
+[  391668ms] [ERROR] Failed to load resource: net::ERR_INCOMPLETE_CHUNKED_ENCODING @ http://sai-gon.nexusmart.localhost:43000/api/payments/d31c0c3b-7b8a-4059-b525-8242d3994b7f/events:1
+[  516718ms] [ERROR] Failed to load resource: net::ERR_INCOMPLETE_CHUNKED_ENCODING @ http://sai-gon.nexusmart.localhost:43000/api/payments/d31c0c3b-7b8a-4059-b525-8242d3994b7f/events:1
+[  641807ms] [ERROR] Failed to load resource: net::ERR_INCOMPLETE_CHUNKED_ENCODING @ http://sai-gon.nexusmart.localhost:43000/api/payments/d31c0c3b-7b8a-4059-b525-8242d3994b7f/events:1
+[  766852ms] [ERROR] Failed to load resource: net::ERR_INCOMPLETE_CHUNKED_ENCODING @ http://sai-gon.nexusmart.localhost:43000/api/payments/d31c0c3b-7b8a-4059-b525-8242d3994b7f/events:1

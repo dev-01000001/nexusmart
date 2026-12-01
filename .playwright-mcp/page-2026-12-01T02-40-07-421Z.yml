@@ -1,0 +1,300 @@
+- generic [ref=f10e1]:
+  - generic [ref=f10e2]:
+    - banner [ref=f10e3]:
+      - generic [ref=f10e4]:
+        - link "Logo Xưởng Dệt Bạch Đằng Xưởng Dệt Bạch Đằng" [ref=f10e5] [cursor=pointer]:
+          - /url: /
+          - img "Logo Xưởng Dệt Bạch Đằng" [ref=f10e7]
+          - generic [ref=f10e8]: Xưởng Dệt Bạch Đằng
+        - navigation "Điều hướng cửa hàng" [ref=f10e10]:
+          - link "Sản phẩm" [ref=f10e11] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f10e12] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f10e13] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f10e14] [cursor=pointer]:
+            - /url: /about
+        - generic [ref=f10e15]:
+          - button "Tìm kiếm tại Xưởng Dệt Bạch Đằng" [ref=f10e16] [cursor=pointer]
+          - link "Đơn hàng" [ref=f10e17] [cursor=pointer]:
+            - /url: /orders
+          - link "Tài khoản" [ref=f10e18] [cursor=pointer]:
+            - /url: /account
+          - link "Giỏ hàng" [ref=f10e19] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f10e20]: Giỏ
+    - main [ref=f10e21]:
+      - generic [ref=f10e24]:
+        - generic [ref=f10e25]:
+          - generic [ref=f10e26]:
+            - heading "Tài khoản" [level=1] [ref=f10e27]
+            - paragraph [ref=f10e28]: Nguyễn Minh Quân · Xưởng Dệt Bạch Đằng
+          - generic [ref=f10e29]:
+            - link "Đơn hàng 24" [ref=f10e30] [cursor=pointer]:
+              - /url: /orders
+              - generic [ref=f10e31]: Đơn hàng
+              - generic [ref=f10e32]: "24"
+            - button "Đăng xuất" [ref=f10e33] [cursor=pointer]
+        - generic [ref=f10e35]:
+          - tablist "Danh mục tài khoản" [ref=f10e37]:
+            - tab "Hồ sơ" [ref=f10e38] [cursor=pointer]
+            - tab "Thông báo 377" [active] [selected] [ref=f10e40] [cursor=pointer]:
+              - generic [ref=f10e41]: Thông báo
+              - generic [ref=f10e42]: "377"
+            - tab "Sổ địa chỉ 2" [ref=f10e43] [cursor=pointer]:
+              - generic [ref=f10e44]: Sổ địa chỉ
+              - generic [ref=f10e45]: "2"
+            - tab "Mã giảm giá 1" [ref=f10e46] [cursor=pointer]:
+              - generic [ref=f10e47]: Mã giảm giá
+              - generic [ref=f10e48]: "1"
+            - tab "Yêu thích 0" [ref=f10e49] [cursor=pointer]:
+              - generic [ref=f10e50]: Yêu thích
+              - generic [ref=f10e51]: "0"
+          - tabpanel "Thông báo 377" [ref=f10e208]:
+            - generic [ref=f10e209]:
+              - generic [ref=f10e210]:
+                - heading "Thông báo" [level=2] [ref=f10e211]
+                - paragraph [ref=f10e212]: Bạn có 377 thông báo chưa đọc.
+              - generic [ref=f10e213]:
+                - button "Làm mới" [ref=f10e214] [cursor=pointer]
+                - button "Đánh dấu tất cả đã đọc" [ref=f10e216] [cursor=pointer]
+            - generic [ref=f10e218]:
+              - list "Danh sách thông báo" [ref=f10e220]:
+                - listitem [ref=f10e221]:
+                  - generic [ref=f10e222]:
+                    - generic [ref=f10e223]:
+                      - generic "Chưa đọc" [ref=f10e224]
+                      - generic [ref=f10e225]: Đơn hàng
+                      - generic [ref=f10e227]: Chưa đọc
+                      - generic [ref=f10e228]: · 08:17, 30/11/2026
+                    - paragraph [ref=f10e229]: Đơn hàng NM-20261128-80FA70A2 đã hủy
+                    - paragraph [ref=f10e230]: "Đơn hàng NM-20261128-80FA70A2 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e232] [cursor=pointer]
+                - listitem [ref=f10e233]:
+                  - generic [ref=f10e234]:
+                    - generic [ref=f10e235]:
+                      - generic "Chưa đọc" [ref=f10e236]
+                      - generic [ref=f10e237]: Đơn hàng
+                      - generic [ref=f10e239]: Chưa đọc
+                      - generic [ref=f10e240]: · 08:16, 30/11/2026
+                    - paragraph [ref=f10e241]: Đơn hàng NM-20261128-C34934DA đã hủy
+                    - paragraph [ref=f10e242]: "Đơn hàng NM-20261128-C34934DA đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e244] [cursor=pointer]
+                - listitem [ref=f10e245]:
+                  - generic [ref=f10e246]:
+                    - generic [ref=f10e247]:
+                      - generic "Chưa đọc" [ref=f10e248]
+                      - generic [ref=f10e249]: Đơn hàng
+                      - generic [ref=f10e251]: Chưa đọc
+                      - generic [ref=f10e252]: · 08:15, 30/11/2026
+                    - paragraph [ref=f10e253]: Đơn hàng NM-20261128-7F76ECDE đã hủy
+                    - paragraph [ref=f10e254]: "Đơn hàng NM-20261128-7F76ECDE đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e256] [cursor=pointer]
+                - listitem [ref=f10e257]:
+                  - generic [ref=f10e258]:
+                    - generic [ref=f10e259]:
+                      - generic "Chưa đọc" [ref=f10e260]
+                      - generic [ref=f10e261]: Đơn hàng
+                      - generic [ref=f10e263]: Chưa đọc
+                      - generic [ref=f10e264]: · 08:15, 30/11/2026
+                    - paragraph [ref=f10e265]: Đơn hàng NM-20261128-73051FCC đã hủy
+                    - paragraph [ref=f10e266]: "Đơn hàng NM-20261128-73051FCC đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e268] [cursor=pointer]
+                - listitem [ref=f10e269]:
+                  - generic [ref=f10e270]:
+                    - generic [ref=f10e271]:
+                      - generic "Chưa đọc" [ref=f10e272]
+                      - generic [ref=f10e273]: Đơn hàng
+                      - generic [ref=f10e275]: Chưa đọc
+                      - generic [ref=f10e276]: · 08:14, 30/11/2026
+                    - paragraph [ref=f10e277]: Đơn hàng NM-20261128-EC69C122 đã hủy
+                    - paragraph [ref=f10e278]: "Đơn hàng NM-20261128-EC69C122 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e280] [cursor=pointer]
+                - listitem [ref=f10e281]:
+                  - generic [ref=f10e282]:
+                    - generic [ref=f10e283]:
+                      - generic "Chưa đọc" [ref=f10e284]
+                      - generic [ref=f10e285]: Đơn hàng
+                      - generic [ref=f10e287]: Chưa đọc
+                      - generic [ref=f10e288]: · 08:14, 30/11/2026
+                    - paragraph [ref=f10e289]: Đơn hàng NM-20261128-8922DB13 đã hủy
+                    - paragraph [ref=f10e290]: "Đơn hàng NM-20261128-8922DB13 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e292] [cursor=pointer]
+                - listitem [ref=f10e293]:
+                  - generic [ref=f10e294]:
+                    - generic [ref=f10e295]:
+                      - generic "Chưa đọc" [ref=f10e296]
+                      - generic [ref=f10e297]: Đơn hàng
+                      - generic [ref=f10e299]: Chưa đọc
+                      - generic [ref=f10e300]: · 08:13, 30/11/2026
+                    - paragraph [ref=f10e301]: Đơn hàng NM-20261128-B1DFB810 đã hủy
+                    - paragraph [ref=f10e302]: "Đơn hàng NM-20261128-B1DFB810 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e304] [cursor=pointer]
+                - listitem [ref=f10e305]:
+                  - generic [ref=f10e306]:
+                    - generic [ref=f10e307]:
+                      - generic "Chưa đọc" [ref=f10e308]
+                      - generic [ref=f10e309]: Đơn hàng
+                      - generic [ref=f10e311]: Chưa đọc
+                      - generic [ref=f10e312]: · 08:13, 30/11/2026
+                    - paragraph [ref=f10e313]: Đơn hàng NM-20261128-F93B7DEA đã hủy
+                    - paragraph [ref=f10e314]: "Đơn hàng NM-20261128-F93B7DEA đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e316] [cursor=pointer]
+                - listitem [ref=f10e317]:
+                  - generic [ref=f10e318]:
+                    - generic [ref=f10e319]:
+                      - generic "Chưa đọc" [ref=f10e320]
+                      - generic [ref=f10e321]: Đơn hàng
+                      - generic [ref=f10e323]: Chưa đọc
+                      - generic [ref=f10e324]: · 08:09, 30/11/2026
+                    - paragraph [ref=f10e325]: Đơn hàng NM-20261128-668D7464 đã hủy
+                    - paragraph [ref=f10e326]: "Đơn hàng NM-20261128-668D7464 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e328] [cursor=pointer]
+                - listitem [ref=f10e329]:
+                  - generic [ref=f10e330]:
+                    - generic [ref=f10e331]:
+                      - generic "Chưa đọc" [ref=f10e332]
+                      - generic [ref=f10e333]: Đơn hàng
+                      - generic [ref=f10e335]: Chưa đọc
+                      - generic [ref=f10e336]: · 08:09, 30/11/2026
+                    - paragraph [ref=f10e337]: Đơn hàng NM-20261128-48E867D7 đã hủy
+                    - paragraph [ref=f10e338]: "Đơn hàng NM-20261128-48E867D7 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e340] [cursor=pointer]
+                - listitem [ref=f10e341]:
+                  - generic [ref=f10e342]:
+                    - generic [ref=f10e343]:
+                      - generic "Chưa đọc" [ref=f10e344]
+                      - generic [ref=f10e345]: Đơn hàng
+                      - generic [ref=f10e347]: Chưa đọc
+                      - generic [ref=f10e348]: · 08:08, 30/11/2026
+                    - paragraph [ref=f10e349]: Đơn hàng NM-20261128-A9F662BF đã hủy
+                    - paragraph [ref=f10e350]: "Đơn hàng NM-20261128-A9F662BF đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e352] [cursor=pointer]
+                - listitem [ref=f10e353]:
+                  - generic [ref=f10e354]:
+                    - generic [ref=f10e355]:
+                      - generic "Chưa đọc" [ref=f10e356]
+                      - generic [ref=f10e357]: Đơn hàng
+                      - generic [ref=f10e359]: Chưa đọc
+                      - generic [ref=f10e360]: · 08:08, 30/11/2026
+                    - paragraph [ref=f10e361]: Đơn hàng NM-20261128-CF182721 đã hủy
+                    - paragraph [ref=f10e362]: "Đơn hàng NM-20261128-CF182721 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e364] [cursor=pointer]
+                - listitem [ref=f10e365]:
+                  - generic [ref=f10e366]:
+                    - generic [ref=f10e367]:
+                      - generic "Chưa đọc" [ref=f10e368]
+                      - generic [ref=f10e369]: Đơn hàng
+                      - generic [ref=f10e371]: Chưa đọc
+                      - generic [ref=f10e372]: · 08:07, 30/11/2026
+                    - paragraph [ref=f10e373]: Đơn hàng NM-20261128-D7DA98D3 đã hủy
+                    - paragraph [ref=f10e374]: "Đơn hàng NM-20261128-D7DA98D3 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e376] [cursor=pointer]
+                - listitem [ref=f10e377]:
+                  - generic [ref=f10e378]:
+                    - generic [ref=f10e379]:
+                      - generic "Chưa đọc" [ref=f10e380]
+                      - generic [ref=f10e381]: Đơn hàng
+                      - generic [ref=f10e383]: Chưa đọc
+                      - generic [ref=f10e384]: · 08:07, 30/11/2026
+                    - paragraph [ref=f10e385]: Đơn hàng NM-20261128-48386680 đã hủy
+                    - paragraph [ref=f10e386]: "Đơn hàng NM-20261128-48386680 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e388] [cursor=pointer]
+                - listitem [ref=f10e389]:
+                  - generic [ref=f10e390]:
+                    - generic [ref=f10e391]:
+                      - generic "Chưa đọc" [ref=f10e392]
+                      - generic [ref=f10e393]: Đơn hàng
+                      - generic [ref=f10e395]: Chưa đọc
+                      - generic [ref=f10e396]: · 08:06, 30/11/2026
+                    - paragraph [ref=f10e397]: Đơn hàng NM-20261128-78F49002 đã hủy
+                    - paragraph [ref=f10e398]: "Đơn hàng NM-20261128-78F49002 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e400] [cursor=pointer]
+                - listitem [ref=f10e401]:
+                  - generic [ref=f10e402]:
+                    - generic [ref=f10e403]:
+                      - generic "Chưa đọc" [ref=f10e404]
+                      - generic [ref=f10e405]: Đơn hàng
+                      - generic [ref=f10e407]: Chưa đọc
+                      - generic [ref=f10e408]: · 08:03, 30/11/2026
+                    - paragraph [ref=f10e409]: Đơn hàng NM-20261128-CF67759D đã hủy
+                    - paragraph [ref=f10e410]: "Đơn hàng NM-20261128-CF67759D đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e412] [cursor=pointer]
+                - listitem [ref=f10e413]:
+                  - generic [ref=f10e414]:
+                    - generic [ref=f10e415]:
+                      - generic "Chưa đọc" [ref=f10e416]
+                      - generic [ref=f10e417]: Đơn hàng
+                      - generic [ref=f10e419]: Chưa đọc
+                      - generic [ref=f10e420]: · 08:03, 30/11/2026
+                    - paragraph [ref=f10e421]: Đơn hàng NM-20261128-F1B94EBB đã hủy
+                    - paragraph [ref=f10e422]: "Đơn hàng NM-20261128-F1B94EBB đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e424] [cursor=pointer]
+                - listitem [ref=f10e425]:
+                  - generic [ref=f10e426]:
+                    - generic [ref=f10e427]:
+                      - generic "Chưa đọc" [ref=f10e428]
+                      - generic [ref=f10e429]: Đơn hàng
+                      - generic [ref=f10e431]: Chưa đọc
+                      - generic [ref=f10e432]: · 08:02, 30/11/2026
+                    - paragraph [ref=f10e433]: Đơn hàng NM-20261128-B33470D3 đã hủy
+                    - paragraph [ref=f10e434]: "Đơn hàng NM-20261128-B33470D3 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e436] [cursor=pointer]
+                - listitem [ref=f10e437]:
+                  - generic [ref=f10e438]:
+                    - generic [ref=f10e439]:
+                      - generic "Chưa đọc" [ref=f10e440]
+                      - generic [ref=f10e441]: Đơn hàng
+                      - generic [ref=f10e443]: Chưa đọc
+                      - generic [ref=f10e444]: · 08:01, 30/11/2026
+                    - paragraph [ref=f10e445]: Đơn hàng NM-20261128-12B2472C đã hủy
+                    - paragraph [ref=f10e446]: "Đơn hàng NM-20261128-12B2472C đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e448] [cursor=pointer]
+                - listitem [ref=f10e449]:
+                  - generic [ref=f10e450]:
+                    - generic [ref=f10e451]:
+                      - generic "Chưa đọc" [ref=f10e452]
+                      - generic [ref=f10e453]: Đơn hàng
+                      - generic [ref=f10e455]: Chưa đọc
+                      - generic [ref=f10e456]: · 23:25, 29/11/2026
+                    - paragraph [ref=f10e457]: Đơn hàng NM-20261127-3E5038F5 đã hủy
+                    - paragraph [ref=f10e458]: "Đơn hàng NM-20261127-3E5038F5 đã hủy. Lý do: Cửa hàng quá thời hạn xác nhận đơn hàng"
+                  - button "Đánh dấu đã đọc" [ref=f10e460] [cursor=pointer]
+              - button "Xem thêm thông báo" [ref=f10e462] [cursor=pointer]
+    - contentinfo [ref=f10e179]:
+      - generic [ref=f10e180]:
+        - generic [ref=f10e181]:
+          - paragraph [ref=f10e182]: Xưởng Dệt Bạch Đằng
+          - paragraph [ref=f10e183]: Áo thun Cotton Compact 220gsm may trực tiếp tại xưởng Hải Phòng
+        - generic [ref=f10e184]:
+          - paragraph [ref=f10e185]: Cửa hàng
+          - link "Sản phẩm" [ref=f10e186] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f10e187] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f10e188] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f10e189] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f10e190] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f10e191]:
+          - paragraph [ref=f10e192]: Đơn hàng
+          - link "Giỏ hàng" [ref=f10e193] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f10e194] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f10e195] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f10e196] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f10e198]:
+        - generic [ref=f10e199]: © Xưởng Dệt Bạch Đằng
+        - generic [ref=f10e200]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f10e201] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f10e203] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert [ref=f10e207]

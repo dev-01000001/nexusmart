@@ -1,0 +1,473 @@
+- generic [ref=f1e3]:
+  - banner [ref=f1e4]:
+    - generic [ref=f1e5]:
+      - button "Mở hoặc thu gọn thanh điều hướng" [ref=f1e6] [cursor=pointer]
+      - link "NexusMart Người bán" [ref=f1e7] [cursor=pointer]:
+        - /url: /seller
+        - generic [ref=f1e10]: NexusMart
+        - generic [ref=f1e11]: Người bán
+    - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f1e13] [cursor=pointer]:
+      - generic [ref=f1e14]: Tìm kiếm hoặc thao tác…
+      - generic [ref=f1e19]: ⌘K
+    - button "Trình đơn tài khoản" [ref=f1e21] [cursor=pointer]:
+      - generic [ref=f1e22]: XĐ
+      - generic [ref=f1e24]: Xưởng Dệt Bạch Đằng
+  - generic [ref=f1e27]:
+    - navigation "Điều hướng chính" [ref=f1e32]:
+      - generic [ref=f1e33]:
+        - generic [ref=f1e34]: Vận hành
+        - list [ref=f1e36]:
+          - listitem [ref=f1e37]:
+            - link "Tổng quan" [ref=f1e38] [cursor=pointer]:
+              - /url: /seller
+          - listitem [ref=f1e43]:
+            - link "Đơn hàng 81" [ref=f1e44] [cursor=pointer]:
+              - /url: /seller/orders
+              - generic [ref=f1e48]: Đơn hàng
+              - generic [ref=f1e49]: "81"
+          - listitem [ref=f1e50]:
+            - link "Trả hàng/Hoàn tiền" [ref=f1e51] [cursor=pointer]:
+              - /url: /seller/returns
+          - listitem [ref=f1e56]:
+            - link "Sản phẩm" [ref=f1e57] [cursor=pointer]:
+              - /url: /seller/products
+          - listitem [ref=f1e63]:
+            - link "Khuyến mãi" [ref=f1e64] [cursor=pointer]:
+              - /url: /seller/promotions
+      - generic [ref=f1e69]:
+        - generic [ref=f1e70]: Khách hàng
+        - list [ref=f1e72]:
+          - listitem [ref=f1e73]:
+            - link "Tin nhắn 28" [ref=f1e74] [cursor=pointer]:
+              - /url: /seller/chat
+              - generic [ref=f1e77]: Tin nhắn
+              - generic [ref=f1e78]: "28"
+          - listitem [ref=f1e79]:
+            - link "Thông báo & đánh giá" [ref=f1e80] [cursor=pointer]:
+              - /url: /seller/engagement
+      - generic [ref=f1e85]:
+        - generic [ref=f1e86]: Cửa hàng
+        - list [ref=f1e88]:
+          - listitem [ref=f1e89]:
+            - link "Thiết kế website" [ref=f1e90] [cursor=pointer]:
+              - /url: /seller/site
+          - listitem [ref=f1e96]:
+            - link "Xem website" [ref=f1e97] [cursor=pointer]:
+              - /url: http://bach-dang.nexusmart.localhost:43000
+          - listitem [ref=f1e107]:
+            - link "Tài chính" [ref=f1e108] [cursor=pointer]:
+              - /url: /seller/finance
+          - listitem [ref=f1e113]:
+            - link "Báo cáo AI" [ref=f1e114] [cursor=pointer]:
+              - /url: /seller/ai-reports
+          - listitem [ref=f1e119]:
+            - link "Hồ sơ cửa hàng" [ref=f1e120] [cursor=pointer]:
+              - /url: /seller/profile
+    - main [ref=f1e125]:
+      - generic [ref=f1e127]:
+        - generic [ref=f1e128]:
+          - heading "Tổng quan" [level=1] [ref=f1e132]
+          - generic [ref=f1e133]:
+            - link "Thêm sản phẩm" [ref=f1e135] [cursor=pointer]:
+              - /url: /seller/products/new
+            - link "Xác nhận đơn (18)" [ref=f1e137] [cursor=pointer]:
+              - /url: /seller/orders?status=CONFIRMED
+        - generic [ref=f1e139]:
+          - generic [ref=f1e141]:
+            - generic [ref=f1e142]:
+              - generic [ref=f1e143]: Hướng dẫn thiết lập
+              - generic [ref=f1e144]:
+                - generic [ref=f1e145]: 2 / 3 bước hoàn thành
+                - progressbar "Tiến độ thiết lập" [ref=f1e146]
+            - button "Thu gọn hướng dẫn thiết lập" [expanded] [ref=f1e148] [cursor=pointer]
+          - generic [ref=f1e151]:
+            - button "Đã hoàn thành Thêm sản phẩm đầu tiên" [ref=f1e153] [cursor=pointer]:
+              - img "Đã hoàn thành" [ref=f1e155]
+              - generic [ref=f1e158]: Thêm sản phẩm đầu tiên
+            - generic [ref=f1e160]:
+              - button "Chưa hoàn thành Thêm tài khoản ngân hàng nhận tiền" [expanded] [ref=f1e161] [cursor=pointer]:
+                - img "Chưa hoàn thành" [ref=f1e163]
+                - generic [ref=f1e172]: Thêm tài khoản ngân hàng nhận tiền
+              - generic [ref=f1e175]:
+                - generic [ref=f1e176]:
+                  - paragraph [ref=f1e177]: Liên kết và xác thực OTP tài khoản ngân hàng để nhận đối soát VietQR và thu hộ COD.
+                  - link "Thêm tài khoản" [ref=f1e179] [cursor=pointer]:
+                    - /url: /seller/finance
+                - img "Tài khoản ngân hàng nhận tiền đối soát" [ref=f1e181]
+            - button "Đã hoàn thành Chọn mẫu và xuất bản website" [ref=f1e183] [cursor=pointer]:
+              - img "Đã hoàn thành" [ref=f1e185]
+              - generic [ref=f1e188]: Chọn mẫu và xuất bản website
+            - button "Chưa hoàn thành Kết nối tên miền riêng Tùy chọn" [ref=f1e191] [cursor=pointer]:
+              - img "Chưa hoàn thành" [ref=f1e193]
+              - generic [ref=f1e202]:
+                - generic [ref=f1e203]: Kết nối tên miền riêng
+                - generic [ref=f1e204]: Tùy chọn
+        - generic [ref=f1e207]:
+          - generic [ref=f1e208]:
+            - generic [ref=f1e209]: Đang hoạt động
+            - heading "bach-dang.nexusmart.localhost" [level=2] [ref=f1e215]
+          - generic [ref=f1e216]:
+            - link "Chỉnh sửa website" [ref=f1e217] [cursor=pointer]:
+              - /url: /seller/site
+            - link "Xem website" [ref=f1e218] [cursor=pointer]:
+              - /url: http://bach-dang.nexusmart.localhost:43000
+        - region "Hôm nay cần làm gì?" [ref=f1e220]:
+          - generic [ref=f1e221]:
+            - heading "Hôm nay cần làm gì?" [level=2] [ref=f1e222]
+            - link "Khả dụng 0₫ (Tạm giữ 7.688.042₫)" [ref=f1e223] [cursor=pointer]:
+              - /url: /seller/finance
+              - generic [ref=f1e227]: Khả dụng
+              - strong [ref=f1e228]: 0₫
+              - generic [ref=f1e229]: (Tạm giữ 7.688.042₫)
+          - generic [ref=f1e230]:
+            - link "Đơn mới cần xử lý 18" [ref=f1e231] [cursor=pointer]:
+              - /url: /seller/orders?status=CONFIRMED
+              - generic [ref=f1e232]: Đơn mới cần xử lý
+              - strong [ref=f1e236]: "18"
+            - link "Đang chuẩn bị 0" [ref=f1e237] [cursor=pointer]:
+              - /url: /seller/orders?status=PREPARING
+              - generic [ref=f1e238]: Đang chuẩn bị
+              - strong [ref=f1e242]: "0"
+            - link "Yêu cầu trả hàng 0" [ref=f1e243] [cursor=pointer]:
+              - /url: /seller/returns
+              - generic [ref=f1e244]: Yêu cầu trả hàng
+              - strong [ref=f1e248]: "0"
+            - link "Sắp hết hàng 10" [ref=f1e249] [cursor=pointer]:
+              - /url: /seller/products?filter=LOW_OOS
+              - generic [ref=f1e250]: Sắp hết hàng
+              - strong [ref=f1e254]: "10"
+        - generic "Bộ lọc kỳ báo cáo cửa hàng" [ref=f1e255]:
+          - generic [ref=f1e257]:
+            - generic [ref=f1e258]:
+              - group "Chọn nhanh kỳ báo cáo" [ref=f1e259]:
+                - button "7 ngày" [ref=f1e260] [cursor=pointer]
+                - button "30 ngày" [ref=f1e261] [cursor=pointer]
+                - button "90 ngày" [ref=f1e262] [cursor=pointer]
+              - generic [ref=f1e263]:
+                - generic [ref=f1e264]:
+                  - generic [ref=f1e265]: Từ
+                  - textbox "Từ" [ref=f1e266]: 2026-10-30
+                - generic [ref=f1e267]:
+                  - generic [ref=f1e268]: Đến
+                  - textbox "Đến" [ref=f1e269]: 2026-11-28
+            - button "Xuất CSV" [ref=f1e270] [cursor=pointer]
+        - region "Tổng hợp báo cáo kỳ đã chọn" [ref=f1e272]:
+          - generic [ref=f1e273]:
+            - generic [ref=f1e274]:
+              - button "Doanh thu thuần" [ref=f1e276] [cursor=pointer]
+              - generic [ref=f1e280]: 7.688.042₫
+            - img "Biểu đồ doanh thu thuần từ 30/10/2026 đến 28/11/2026" [ref=f1e283]:
+              - generic [ref=f1e284]: 0₫
+              - generic [ref=f1e286]: 2 tr₫
+              - generic [ref=f1e288]: 4 tr₫
+              - generic [ref=f1e290]: 6 tr₫
+              - generic [ref=f1e292]: 30/10
+              - generic [ref=f1e294]: 04/11
+              - generic [ref=f1e296]: 09/11
+              - generic [ref=f1e298]: 14/11
+              - generic [ref=f1e300]: 19/11
+              - generic [ref=f1e302]: 24/11
+            - generic [ref=f1e309]: 36 đơn hoàn tất · 30/10/2026 → 28/11/2026
+          - generic [ref=f1e310]:
+            - generic [ref=f1e311]:
+              - button "Tổng giá trị đơn hàng" [ref=f1e313] [cursor=pointer]
+              - generic [ref=f1e317]: 37.907.160₫
+            - img "Biểu đồ tổng giá trị đơn hàng từ 30/10/2026 đến 28/11/2026" [ref=f1e320]:
+              - generic [ref=f1e321]: 0₫
+              - generic [ref=f1e323]: 10 tr₫
+              - generic [ref=f1e325]: 20 tr₫
+              - generic [ref=f1e327]: 30 tr₫
+              - generic [ref=f1e329]: 30/10
+              - generic [ref=f1e331]: 04/11
+              - generic [ref=f1e333]: 09/11
+              - generic [ref=f1e335]: 14/11
+              - generic [ref=f1e337]: 19/11
+              - generic [ref=f1e339]: 24/11
+            - generic [ref=f1e346]: 458 đơn trong kỳ · 30/10/2026 → 28/11/2026
+          - generic [ref=f1e347]:
+            - generic [ref=f1e348]:
+              - button "Số đơn hàng" [ref=f1e350] [cursor=pointer]
+              - generic [ref=f1e354]: "458"
+            - img "Biểu đồ số đơn hàng từ 30/10/2026 đến 28/11/2026" [ref=f1e357]:
+              - generic [ref=f1e358]: "0"
+              - generic [ref=f1e360]: "100"
+              - generic [ref=f1e362]: "200"
+              - generic [ref=f1e364]: "300"
+              - generic [ref=f1e366]: 30/10
+              - generic [ref=f1e368]: 04/11
+              - generic [ref=f1e370]: 09/11
+              - generic [ref=f1e372]: 14/11
+              - generic [ref=f1e374]: 19/11
+              - generic [ref=f1e376]: 24/11
+            - generic [ref=f1e382]: Hoàn tất 36 · Hủy 305 · Trả 14
+        - generic [ref=f1e383]:
+          - generic [ref=f1e384]:
+            - generic [ref=f1e385]: Phí nền tảng & thanh toán
+            - generic [ref=f1e386]:
+              - generic [ref=f1e387]: 427.278₫
+              - generic [ref=f1e388]: Hoa hồng 424.086₫ · Thanh toán 3.192₫
+          - generic [ref=f1e389]:
+            - generic [ref=f1e390]: Tỷ lệ hủy / trả hàng
+            - generic [ref=f1e391]:
+              - generic [ref=f1e392]: 66,59% / 3,05%
+              - generic [ref=f1e393]: 305 hủy · 14 trả hàng
+        - generic "Biểu đồ báo cáo doanh thu" [ref=f1e394]:
+          - generic [ref=f1e396]:
+            - generic [ref=f1e397]:
+              - generic [ref=f1e398]: Doanh thu thuần (30/10/2026 → 28/11/2026)
+              - paragraph [ref=f1e399]: Tối đa 366 ngày
+            - tablist "Chỉ số theo ngày" [ref=f1e401]:
+              - tab "Doanh thu thuần" [selected] [ref=f1e402] [cursor=pointer]
+              - tab "Tổng giá trị đơn hàng" [ref=f1e403] [cursor=pointer]
+              - tab "Số đơn hàng" [ref=f1e404] [cursor=pointer]
+          - generic [ref=f1e405]:
+            - img "Doanh thu thuần (30/10/2026 → 28/11/2026)" [ref=f1e407]:
+              - generic [ref=f1e408]: 0₫
+              - generic [ref=f1e410]: 2 tr₫
+              - generic [ref=f1e412]: 4 tr₫
+              - generic [ref=f1e414]: 6 tr₫
+              - generic [ref=f1e416]: 30/10
+              - generic [ref=f1e418]: 04/11
+              - generic [ref=f1e420]: 09/11
+              - generic [ref=f1e422]: 14/11
+              - generic [ref=f1e424]: 19/11
+              - generic [ref=f1e426]: 24/11
+            - generic [ref=f1e433]:
+              - generic [ref=f1e434]: "Đã xác nhận: 76"
+              - generic [ref=f1e436]: "Đang chuẩn bị: 5"
+              - generic [ref=f1e438]: "Hoàn tất: 36"
+              - generic [ref=f1e440]: "Đã hủy: 305"
+              - generic [ref=f1e442]: "Yêu cầu trả hàng/hoàn tiền: 22"
+              - generic [ref=f1e444]: "Đã trả hàng: 14"
+        - generic "Sản phẩm bán chạy (10)" [ref=f1e446]:
+          - generic [ref=f1e447]:
+            - generic [ref=f1e448]: Sản phẩm bán chạy (10)
+            - generic [ref=f1e449]: 30/10/2026 → 28/11/2026
+          - generic [ref=f1e452]:
+            - generic [ref=f1e454]:
+              - generic [ref=f1e455]:
+                - generic [ref=f1e456]: Combo 3 Quần lót Boxer Sợi Modal
+                - generic [ref=f1e457]: 16 sản phẩm đã bán
+              - generic [ref=f1e458]: 3.664.000₫
+            - generic [ref=f1e463]:
+              - generic [ref=f1e464]:
+                - generic [ref=f1e465]: Áo thun Cotton Compact 220gsm Xanh than
+                - generic [ref=f1e466]: 3 sản phẩm đã bán
+              - generic [ref=f1e467]: 567.000₫
+            - generic [ref=f1e472]:
+              - generic [ref=f1e473]:
+                - generic [ref=f1e474]: Áo thun Cotton Compact 220gsm Trắng
+                - generic [ref=f1e475]: 2 sản phẩm đã bán
+              - generic [ref=f1e476]: 358.000₫
+            - generic [ref=f1e481]:
+              - generic [ref=f1e482]:
+                - generic [ref=f1e483]: W3B Review SP mwx2cvieslj1pv
+                - generic [ref=f1e484]: 1 sản phẩm đã bán
+              - generic [ref=f1e485]: 240.000₫
+            - generic [ref=f1e490]:
+              - generic [ref=f1e491]:
+                - generic [ref=f1e492]: W3B Review SP mwzonzqj9emd79
+                - generic [ref=f1e493]: 1 sản phẩm đã bán
+              - generic [ref=f1e494]: 240.000₫
+            - generic [ref=f1e499]:
+              - generic [ref=f1e500]:
+                - generic [ref=f1e501]: W3B Review SP mwwnd903cqviym
+                - generic [ref=f1e502]: 1 sản phẩm đã bán
+              - generic [ref=f1e503]: 240.000₫
+            - generic [ref=f1e508]:
+              - generic [ref=f1e509]:
+                - generic [ref=f1e510]: W3B Review SP mwx24arcrkmfuq
+                - generic [ref=f1e511]: 1 sản phẩm đã bán
+              - generic [ref=f1e512]: 240.000₫
+            - generic [ref=f1e517]:
+              - generic [ref=f1e518]:
+                - generic [ref=f1e519]: W3B Review SP mwyrdrgzq3b62f
+                - generic [ref=f1e520]: 1 sản phẩm đã bán
+              - generic [ref=f1e521]: 240.000₫
+            - generic [ref=f1e526]:
+              - generic [ref=f1e527]:
+                - generic [ref=f1e528]: W3B Review SP mwwoz9rkf5npkz
+                - generic [ref=f1e529]: 1 sản phẩm đã bán
+              - generic [ref=f1e530]: 240.000₫
+            - generic [ref=f1e535]:
+              - generic [ref=f1e536]:
+                - generic [ref=f1e537]: W3B Review SP mwz5lw2ohi1if8
+                - generic [ref=f1e538]: 1 sản phẩm đã bán
+              - generic [ref=f1e539]: 240.000₫
+        - generic "Đơn hàng mới" [ref=f1e543]:
+          - generic [ref=f1e544]:
+            - generic [ref=f1e545]: Đơn hàng mới
+            - link "Tất cả (100)" [ref=f1e547] [cursor=pointer]:
+              - /url: /seller/orders
+          - table [ref=f1e551]:
+            - rowgroup [ref=f1e552]:
+              - row [ref=f1e553]:
+                - columnheader "Đơn hàng" [ref=f1e554]
+                - columnheader "Người nhận" [ref=f1e555]
+                - columnheader "Kênh" [ref=f1e556]
+                - columnheader "Tiền hàng" [ref=f1e557]
+                - columnheader "Trạng thái" [ref=f1e558]
+                - columnheader "Thao tác" [ref=f1e559]
+            - rowgroup [ref=f1e560]:
+              - row [ref=f1e561] [cursor=pointer]:
+                - cell "Áo thun Cotton Compact 220gsm Xanh than NM-20261128-12B2472C Áo thun Cotton Compact 220gsm Xanh than (Xám đá / M) x1" [ref=f1e562]:
+                  - generic [ref=f1e563]:
+                    - img "Áo thun Cotton Compact 220gsm Xanh than" [ref=f1e564]
+                    - generic [ref=f1e565]:
+                      - button "NM-20261128-12B2472C" [ref=f1e566]
+                      - generic [ref=f1e567]: Áo thun Cotton Compact 220gsm Xanh than (Xám đá / M) x1
+                - cell "QA-S4c Nguyen Minh Thành phố Hồ Chí Minh" [ref=f1e568]:
+                  - generic "QA-S4c Nguyen Minh" [ref=f1e569]
+                  - generic "Thành phố Hồ Chí Minh" [ref=f1e570]
+                - cell "Website cửa hàng" [ref=f1e571]
+                - cell "189.000₫" [ref=f1e573]
+                - cell "Đã xác nhận" [ref=f1e576]
+                - cell [ref=f1e579]:
+                  - generic [ref=f1e580]:
+                    - button "Xác nhận" [ref=f1e581]
+                    - link "Chi tiết" [ref=f1e582]:
+                      - /url: /seller/orders/cc0ebbdc-0f63-4982-aef8-6c72d7f25faa
+              - row [ref=f1e583] [cursor=pointer]:
+                - cell "Combo 3 Quần lót Boxer Sợi Modal NM-20261128-04936444 Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / L) x1" [ref=f1e584]:
+                  - generic [ref=f1e585]:
+                    - img "Combo 3 Quần lót Boxer Sợi Modal" [ref=f1e586]
+                    - generic [ref=f1e587]:
+                      - button "NM-20261128-04936444" [ref=f1e588]
+                      - generic [ref=f1e589]: Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / L) x1
+                - cell "Người nhận vietqr-10 Thành phố Hà Nội" [ref=f1e590]:
+                  - generic "Người nhận vietqr-10" [ref=f1e591]
+                  - generic "Thành phố Hà Nội" [ref=f1e592]
+                - cell "Website cửa hàng" [ref=f1e593]
+                - cell "229.000₫" [ref=f1e595]
+                - cell "Đã xác nhận" [ref=f1e598]
+                - cell [ref=f1e601]:
+                  - generic [ref=f1e602]:
+                    - button "Xác nhận" [ref=f1e603]
+                    - link "Chi tiết" [ref=f1e604]:
+                      - /url: /seller/orders/adfe76de-1434-49b5-b05d-cd2481500f08
+              - row [ref=f1e605] [cursor=pointer]:
+                - cell "Combo 3 Quần lót Boxer Sợi Modal NM-20261128-9BF332B6 Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / L) x1" [ref=f1e606]:
+                  - generic [ref=f1e607]:
+                    - img "Combo 3 Quần lót Boxer Sợi Modal" [ref=f1e608]
+                    - generic [ref=f1e609]:
+                      - button "NM-20261128-9BF332B6" [ref=f1e610]
+                      - generic [ref=f1e611]: Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / L) x1
+                - cell "Người nhận buyer1-a Thành phố Hà Nội" [ref=f1e612]:
+                  - generic "Người nhận buyer1-a" [ref=f1e613]
+                  - generic "Thành phố Hà Nội" [ref=f1e614]
+                - cell "Website cửa hàng" [ref=f1e615]
+                - cell "229.000₫" [ref=f1e617]
+                - cell "Đã xác nhận" [ref=f1e620]
+                - cell [ref=f1e623]:
+                  - generic [ref=f1e624]:
+                    - button "Xác nhận" [ref=f1e625]
+                    - link "Chi tiết" [ref=f1e626]:
+                      - /url: /seller/orders/d0911452-10ff-4524-b488-84c9da60cad6
+              - row [ref=f1e627] [cursor=pointer]:
+                - cell "Combo 3 Quần lót Boxer Sợi Modal NM-20261128-EC92C205 Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / L) x1" [ref=f1e628]:
+                  - generic [ref=f1e629]:
+                    - img "Combo 3 Quần lót Boxer Sợi Modal" [ref=f1e630]
+                    - generic [ref=f1e631]:
+                      - button "NM-20261128-EC92C205" [ref=f1e632]
+                      - generic [ref=f1e633]: Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / L) x1
+                - cell "Người nhận site-a Thành phố Hà Nội" [ref=f1e634]:
+                  - generic "Người nhận site-a" [ref=f1e635]
+                  - generic "Thành phố Hà Nội" [ref=f1e636]
+                - cell "Website cửa hàng" [ref=f1e637]
+                - cell "229.000₫" [ref=f1e639]
+                - cell "Đã xác nhận" [ref=f1e642]
+                - cell [ref=f1e645]:
+                  - generic [ref=f1e646]:
+                    - button "Xác nhận" [ref=f1e647]
+                    - link "Chi tiết" [ref=f1e648]:
+                      - /url: /seller/orders/ddd840b7-1384-4f95-82c9-716b3cd06643
+              - row [ref=f1e649] [cursor=pointer]:
+                - cell "Combo 3 Quần lót Boxer Sợi Modal NM-20261128-AF987898 Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / L) x1" [ref=f1e650]:
+                  - generic [ref=f1e651]:
+                    - img "Combo 3 Quần lót Boxer Sợi Modal" [ref=f1e652]
+                    - generic [ref=f1e653]:
+                      - button "NM-20261128-AF987898" [ref=f1e654]
+                      - generic [ref=f1e655]: Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / L) x1
+                - cell "Người nhận site-a Thành phố Hà Nội" [ref=f1e656]:
+                  - generic "Người nhận site-a" [ref=f1e657]
+                  - generic "Thành phố Hà Nội" [ref=f1e658]
+                - cell "Website cửa hàng" [ref=f1e659]
+                - cell "229.000₫" [ref=f1e661]
+                - cell "Đã xác nhận" [ref=f1e664]
+                - cell [ref=f1e667]:
+                  - generic [ref=f1e668]:
+                    - button "Xác nhận" [ref=f1e669]
+                    - link "Chi tiết" [ref=f1e670]:
+                      - /url: /seller/orders/27cb16d1-e43a-4b29-9ac3-e6d5ee0973b5
+              - row [ref=f1e671] [cursor=pointer]:
+                - cell "Combo 3 Quần lót Boxer Sợi Modal NM-20261128-3F39960C Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / L) x2" [ref=f1e672]:
+                  - generic [ref=f1e673]:
+                    - img "Combo 3 Quần lót Boxer Sợi Modal" [ref=f1e674]
+                    - generic [ref=f1e675]:
+                      - button "NM-20261128-3F39960C" [ref=f1e676]
+                      - generic [ref=f1e677]: Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / L) x2
+                - cell "Người nhận site-a Thành phố Hà Nội" [ref=f1e678]:
+                  - generic "Người nhận site-a" [ref=f1e679]
+                  - generic "Thành phố Hà Nội" [ref=f1e680]
+                - cell "Website cửa hàng" [ref=f1e681]
+                - cell "458.000₫" [ref=f1e683]
+                - cell "Đã xác nhận" [ref=f1e686]
+                - cell [ref=f1e689]:
+                  - generic [ref=f1e690]:
+                    - button "Xác nhận" [ref=f1e691]
+                    - link "Chi tiết" [ref=f1e692]:
+                      - /url: /seller/orders/5eb36bf1-2214-4364-8aa1-7c227d6247b6
+        - generic "SKU sắp hết hàng (10)" [ref=f1e693]:
+          - generic [ref=f1e694]:
+            - generic [ref=f1e695]: SKU sắp hết hàng (10)
+            - link "Kho sản phẩm" [ref=f1e697] [cursor=pointer]:
+              - /url: /seller/products?filter=LOW_OOS
+          - generic [ref=f1e699]:
+            - generic [ref=f1e700]:
+              - generic [ref=f1e701]:
+                - img "Áo thun Cotton Compact 220gsm Xanh than" [ref=f1e702]
+                - generic [ref=f1e703]:
+                  - link "Áo thun Cotton Compact 220gsm Xanh than (Xám đá / S)" [ref=f1e704] [cursor=pointer]:
+                    - /url: /seller/products/49361062-d4ff-45b5-96f6-61d742b56f13
+                  - generic [ref=f1e705]: BD-AT03-XAMDA-S, 189.000₫
+              - generic [ref=f1e706]:
+                - generic [ref=f1e707]: Hết hàng
+                - link "Xem sản phẩm" [ref=f1e708] [cursor=pointer]:
+                  - /url: /seller/products/49361062-d4ff-45b5-96f6-61d742b56f13
+            - generic [ref=f1e709]:
+              - generic [ref=f1e710]:
+                - img "Áo thun Cotton Compact 220gsm Trắng" [ref=f1e711]
+                - generic [ref=f1e712]:
+                  - link "Áo thun Cotton Compact 220gsm Trắng (Xanh than / 2XL)" [ref=f1e713] [cursor=pointer]:
+                    - /url: /seller/products/6b57d22d-33a6-4263-987c-b53eaad7d345
+                  - generic [ref=f1e714]: BD-AT01-XANHTHAN-2XL, 179.000₫
+              - generic [ref=f1e715]:
+                - generic [ref=f1e716]: Hết hàng
+                - link "Xem sản phẩm" [ref=f1e717] [cursor=pointer]:
+                  - /url: /seller/products/6b57d22d-33a6-4263-987c-b53eaad7d345
+            - generic [ref=f1e718]:
+              - generic [ref=f1e719]:
+                - img "Combo 3 Quần lót Boxer Sợi Modal" [ref=f1e720]
+                - generic [ref=f1e721]:
+                  - link "Combo 3 Quần lót Boxer Sợi Modal (Combo Xám / Than / Đen / S)" [ref=f1e722] [cursor=pointer]:
+                    - /url: /seller/products/773a9474-156c-4d89-8bff-7a66296410e5
+                  - generic [ref=f1e723]: BD-DL14-COMBO-TRUNGTINH-S, 229.000₫
+              - generic [ref=f1e724]:
+                - generic [ref=f1e725]: Còn 1 sản phẩm
+                - link "Xem sản phẩm" [ref=f1e726] [cursor=pointer]:
+                  - /url: /seller/products/773a9474-156c-4d89-8bff-7a66296410e5
+            - generic [ref=f1e727]:
+              - generic [ref=f1e728]:
+                - img "Áo thun Cotton Compact 220gsm Xám đá" [ref=f1e729]
+                - generic [ref=f1e730]:
+                  - link "Áo thun Cotton Compact 220gsm Xám đá (Xanh than / 2XL)" [ref=f1e731] [cursor=pointer]:
+                    - /url: /seller/products/c34c146d-5c90-4bdc-b2aa-ec64e19d8a79
+                  - generic [ref=f1e732]: BD-AT02-XANHTHAN-2XL, 189.000₫
+              - generic [ref=f1e733]:
+                - generic [ref=f1e734]: Còn 2 sản phẩm
+                - link "Xem sản phẩm" [ref=f1e735] [cursor=pointer]:
+                  - /url: /seller/products/c34c146d-5c90-4bdc-b2aa-ec64e19d8a79
+      - region "Notifications alt+T"
+  - generic [ref=f1e736]:
+    - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f1e737]
+    - paragraph [ref=f1e738]: Nhập tên trang hoặc thao tác trong khu vực làm việc.

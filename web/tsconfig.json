@@ -37,6 +37,7 @@
     ".next-catalog/types/**/*.ts",
     ".next-checkout/types/**/*.ts",
     ".next-coordinator/types/**/*.ts",
+    ".next-dev-shared/types/**/*.ts",
     ".next-gateway/types/**/*.ts",
     ".next-platform/types/**/*.ts",
     ".next-qa/types/**/*.ts",

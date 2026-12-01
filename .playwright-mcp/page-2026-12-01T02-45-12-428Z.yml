@@ -1,0 +1,110 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - note [ref=e3]: Giao nhanh 2–4 giờ nội thành cho đơn hàng đặt trước 17:00
+    - banner [ref=e4]:
+      - generic [ref=e5]:
+        - link "Logo Kho Basic Sài Gòn Kho Basic Sài Gòn" [ref=e6] [cursor=pointer]:
+          - /url: /
+          - img "Logo Kho Basic Sài Gòn" [ref=e8]
+          - generic [ref=e9]: Kho Basic Sài Gòn
+        - navigation "Điều hướng cửa hàng" [ref=e11]:
+          - link "Sản phẩm" [ref=e12] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=e13] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=e14] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=e15] [cursor=pointer]:
+            - /url: /about
+        - generic [ref=e16]:
+          - button "Tìm kiếm tại Kho Basic Sài Gòn" [ref=e17] [cursor=pointer]
+          - link "Đăng nhập" [ref=e18] [cursor=pointer]:
+            - /url: /login
+          - link "Giỏ hàng" [ref=e19] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=e20]: Giỏ
+    - main [ref=e21]:
+      - generic [ref=e24]:
+        - generic [ref=e25]:
+          - generic [ref=e26]:
+            - link "Kho Basic Sài Gòn" [ref=e27] [cursor=pointer]:
+              - /url: /
+            - generic [ref=e31]:
+              - heading "Tạo tài khoản" [level=1] [ref=e32]
+              - generic [ref=e33]: Xác thực email một lần tại Kho Basic Sài Gòn.
+              - generic [ref=e35]:
+                - generic [ref=e36]:
+                  - group [ref=e37]:
+                    - generic [ref=e38]: Họ và tên
+                    - textbox "Họ và tên" [ref=e39]:
+                      - /placeholder: Nguyễn Văn An
+                  - group [ref=e40]:
+                    - generic [ref=e41]: Email
+                    - textbox "Email" [ref=e42]:
+                      - /placeholder: tenban@nexusmart.vn
+                  - group [ref=e43]:
+                    - generic [ref=e44]: Số điện thoại (tùy chọn)
+                    - textbox "Số điện thoại (tùy chọn)" [ref=e45]:
+                      - /placeholder: "0901234567"
+                  - group [ref=e46]:
+                    - generic [ref=e47]: Mật khẩu (≥ 8 ký tự)
+                    - generic [ref=e48]:
+                      - textbox "Mật khẩu (≥ 8 ký tự)" [ref=e49]:
+                        - /placeholder: Tối thiểu 8 ký tự
+                      - button "Hiện mật khẩu" [ref=e50] [cursor=pointer]
+                    - generic [ref=e51]:
+                      - progressbar "Độ mạnh mật khẩu" [ref=e52]
+                      - paragraph [ref=e54]: "Độ mạnh mật khẩu: Chưa nhập"
+                  - group [ref=e55]:
+                    - generic [ref=e56]: Nhập lại mật khẩu
+                    - generic [ref=e57]:
+                      - textbox "Nhập lại mật khẩu" [ref=e58]
+                      - button "Hiện mật khẩu nhập lại" [ref=e59] [cursor=pointer]
+                - button "Tạo tài khoản" [ref=e60] [cursor=pointer]
+                - paragraph [ref=e61]:
+                  - text: Đã có tài khoản?
+                  - link "Đăng nhập" [ref=e62] [cursor=pointer]:
+                    - /url: /login
+          - generic [ref=e64]:
+            - link "Tra cứu đơn hàng" [ref=e65] [cursor=pointer]:
+              - /url: /track-order
+            - link "Chính sách cửa hàng" [ref=e66] [cursor=pointer]:
+              - /url: /policies
+            - link "Sản phẩm" [ref=e67] [cursor=pointer]:
+              - /url: /products
+        - paragraph [ref=e71]: Đồ chạy bộ Dry-Fit siêu nhẹ và trang phục vận động cho khí hậu miền Nam
+    - contentinfo [ref=e72]:
+      - generic [ref=e73]:
+        - generic [ref=e74]:
+          - paragraph [ref=e75]: Kho Basic Sài Gòn
+          - paragraph [ref=e76]: Đồ chạy bộ Dry-Fit siêu nhẹ và trang phục vận động cho khí hậu miền Nam
+        - generic [ref=e77]:
+          - paragraph [ref=e78]: Cửa hàng
+          - link "Sản phẩm" [ref=e79] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=e80] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=e81] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=e82] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=e83] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=e84]:
+          - paragraph [ref=e85]: Khách hàng
+          - link "Giỏ hàng" [ref=e86] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=e87] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=e88] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=e89] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=e91]:
+        - generic [ref=e92]: © Kho Basic Sài Gòn
+        - generic [ref=e93]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=e94] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=e96] [cursor=pointer]
+  - alert [ref=e100]

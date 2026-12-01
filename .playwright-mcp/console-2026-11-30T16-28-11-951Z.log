@@ -1,0 +1,1 @@
+[ 1832898ms] [ERROR] Failed to load resource: the server responded with a status of 429 (Too Many Requests) @ http://nexusmart.localhost:43000/api/admin/products/78375c73-8518-46c9-b690-459d7f835455/review:1

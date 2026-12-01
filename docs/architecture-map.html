@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bản đồ kiến trúc NexusMart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: tài liệu kỹ thuật để đọc kỹ, không trang trí
+   IDEA bản đồ thời tiết của hệ thống: nền navy, mỗi màu là một loại dòng chảy (gọi đồng bộ, event, tiền, bù trừ)
+   PICTURE bản đồ toàn cảnh: vùng người dùng, biên, 11 service, bus NATS, kho dữ liệu, nhà cung cấp, giám sát
+   COLOUR navy #0b1433, mực #eef1ff, lam #7d8cff (gọi đồng bộ), ngọc #4fc1c6 (event), vàng #f7e463 (tiền), đỏ cam #ff6a4d (bù trừ, lỗi)
+   TYPE Be Vietnam Pro 800 cho tiêu đề, Be Vietnam Pro 400 cho chữ, JetBrains Mono cho định danh trong code
+   LAYOUT tiêu đề + số liệu, bản đồ rộng hết khung; từng mục: luận điểm, sơ đồ, ghi chú 2-3 cột; điện thoại: sơ đồ cuộn ngang */
+:root{color-scheme:dark;--bg:#0b1433;--panel:#101a42;--chip:#16225a;--line:#26357040;--rule:#24336e;--ink:#eef1ff;--mute:#a9b3dc;--blue:#7d8cff;--teal:#4fc1c6;--yel:#f7e463;--red:#ff6a4d}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font:16px/1.6 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(34px,4.6vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px}
+h2{font-weight:800;font-size:clamp(24px,2.6vw,32px);line-height:1.12;letter-spacing:-.015em;margin:0 0 10px;max-width:30ch}
+h3{font-weight:600;font-size:18px;margin:28px 0 10px}
+p{margin:0 0 12px}
+.lede{font-size:18px;color:var(--mute);max-width:70ch}
+.intro{color:var(--mute);max-width:72ch;margin-bottom:20px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:14px 24px;margin:26px 0 6px}
+.figs b{display:block;font-size:clamp(28px,3.2vw,40px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.figs span{color:var(--mute);font-size:14px}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--mute);margin:18px 0 0}
+.key i{display:inline-block;width:24px;height:3px;border-radius:2px;vertical-align:middle;margin-right:8px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.map{min-width:980px}
+.map svg{display:block;width:100%;height:auto}
+.zone{fill:#0f1946;stroke:#22306c}
+.zl{fill:var(--mute);font-size:13px;font-weight:600}
+.bx rect{fill:var(--chip);stroke:#3a4b98;stroke-width:1.2}
+.bx.y rect{stroke:var(--yel)}
+.bx.b rect{stroke:var(--blue);stroke-width:2.2}
+.bx.d rect{fill:#121a3c;stroke:#5a6496}
+.t{fill:var(--ink);font-size:14px;font-weight:700}
+.s{fill:var(--mute);font-size:12px}
+.ar{fill:none;stroke-width:1.7}
+.ar.n{stroke:#8b97d1}.ar.b{stroke:var(--blue)}.ar.t{stroke:var(--teal)}.ar.y{stroke:var(--yel);stroke-dasharray:5 4}
+.mk.n{fill:#8b97d1}.mk.b{fill:var(--blue)}.mk.t{fill:var(--teal)}.mk.y{fill:var(--yel)}
+.al{fill:var(--mute);font-size:12px;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.bus{fill:#0d2f3c;stroke:var(--teal);stroke-width:1.5}
+.bust{fill:var(--teal);font-size:13px;font-weight:700}
+.note{fill:var(--mute);font-size:12px;font-style:italic}
+.flow{stroke-dasharray:7 6;animation:dash 1.1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-13}}
+@media (prefers-reduced-motion:reduce){.flow{animation:none}}
+.cap{color:var(--mute);font-size:14px;margin-top:10px}
+nav.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:6px 24px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:16px 0}
+nav.toc a{color:var(--ink);text-decoration:none;font-size:15px;padding:4px 0}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--yel);text-decoration:underline}
+section.sec{border-top:1px solid var(--rule)}
+.dg{overflow-x:auto;-webkit-overflow-scrolling:touch;background:var(--panel);border:1px solid #1f2c60;border-radius:12px;padding:18px 12px;margin:6px 0 0}
+.dg pre.mmd{min-width:var(--mw,720px);margin:0;text-align:center;font:14px/1.4 Helvetica,Arial,sans-serif;color:var(--mute);background:transparent;white-space:pre}
+.lg td:last-child code{white-space:nowrap;overflow-wrap:normal}
+.dg svg{white-space:normal;line-height:1.5;text-align:center}
+.dg svg p{margin:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px 30px;margin-top:20px}
+.notes p{font-size:15px;color:#d8ddf5;margin:0}
+.notes b{color:var(--ink)}
+code{font:13px/1.4 "JetBrains Mono",ui-monospace,monospace;color:#d3daff;background:#1a2558;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600;white-space:nowrap}
+td code{font-size:12.5px}
+.tbl{min-width:760px}
+.mx td.c,.mx th.c{text-align:center;width:72px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--teal)}
+.ack{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid var(--mute)}
+.grp td{color:var(--yel);font-weight:600;padding-top:16px}
+.rb td.c{text-align:center;white-space:nowrap}
+.on{color:var(--teal);font-weight:600}
+.off{color:#5f6a9c}
+.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:6px 0 0;padding:0;list-style:none}
+.steps li{background:var(--chip);border:1px solid #3a4b98;border-radius:10px;padding:10px 14px;font-size:15px;position:relative}
+.steps li small{display:block;color:var(--mute);font-size:13px}
+.steps li.arrow{background:none;border:0;padding:10px 0;color:var(--mute)}
+.money{color:var(--yel)}
+footer{color:var(--mute);font-size:14px}
+footer a{color:var(--ink)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.lede{font-size:17px}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>Bản đồ kiến trúc NexusMart</h1>
+  <p class="lede">Trình duyệt chỉ nói chuyện với web BFF; web gọi một gateway; sau gateway là 11 service, mỗi service giữ kho dữ liệu riêng, gọi nhau bằng gRPC và báo tin cho nhau qua NATS. Người mua chỉ mua trên website riêng của từng cửa hàng.</p>
+  <div class="figs">
+   <div><b>13</b><span>service (11 Go, 2 Rust)</span></div>
+   <div><b>10</b><span>DB PostgreSQL tách biệt</span></div>
+   <div><b>32</b><span>subject event NATS</span></div>
+   <div><b>183</b><span>route BFF tường minh</span></div>
+   <div><b>9</b><span>trạng thái đơn hàng</span></div>
+   <div><b>10</b><span>trạng thái trả hàng</span></div>
+  </div>
+  <div class="key">
+   <span><i style="background:var(--blue)"></i>Gọi đồng bộ (HTTP, gRPC)</span>
+   <span><i style="background:var(--teal)"></i>Event bất đồng bộ (NATS)</span>
+   <span><i style="background:var(--yel)"></i>Tiền, thanh toán</span>
+   <span><i style="background:var(--red)"></i>Bù trừ, lỗi, chặn</span>
+  </div>
+ </div>
+</header>
+
+<section class="band" id="toan-canh" style="padding-top:0">
+ <div class="wrap">
+  <figure style="margin:0">
+   <div class="scroll"><div class="map"><svg id="map" viewBox="0 44 1240 736" role="img" aria-label="Toàn cảnh: người dùng đi qua web BFF tới gateway, gateway gọi gRPC tới 11 service; các service trao đổi event qua NATS, mỗi service có kho dữ liệu riêng, một số gọi nhà cung cấp ngoài; toàn bộ đẩy log, metric, trace sang stack giám sát và aiops."></svg></div></div>
+   <figcaption class="cap">Nét đứt chạy là đường đi của một request từ người dùng tới service. Webhook của cổng thanh toán và hãng vận chuyển vào gateway rồi được chuyển nguyên raw body sang cổng HTTP của <code>payment</code> (:8086) và <code>shipping</code> (:8087), không qua gRPC.</figcaption>
+  </figure>
+  <div class="notes">
+   <p><b>Một lối vào duy nhất.</b> web gọi gateway qua mạng Docker nội bộ <code>bff</code> (<code>172.31.250.0/28</code>, alias <code>gateway-bff:8080</code>), nên gateway không cần bật CORS.</p>
+   <p><b>Hai instance Postgres.</b> <code>postgres</code> chứa 9 DB; <code>search-postgres</code> (pgvector) chỉ chứa <code>search_db</code>. <code>cart</code> và <code>gateway</code> chỉ dùng Redis, <code>aiops</code> không có DB.</p>
+   <p><b>aiops nằm ngoài luồng mua hàng.</b> Chỉ chạy khi <code>make obs-up</code>, nghe <code>127.0.0.1:8092</code>, gateway không proxy tới nó.</p>
+  </div>
+ </div>
+</section>
+
+<div class="band" style="padding-block:0 8px">
+ <div class="wrap">
+  <nav class="toc" aria-label="Mục lục">
+   <a href="#dinh-tuyen">Định tuyến theo Host</a>
+   <a href="#request">Một request đi qua những lớp nào</a>
+   <a href="#phien">Đăng nhập, xoay token, thu hồi</a>
+   <a href="#checkout">Saga checkout</a>
+   <a href="#don-hang">Máy trạng thái đơn hàng</a>
+   <a href="#tra-hang">Máy trạng thái trả hàng</a>
+   <a href="#thanh-toan">Webhook thanh toán</a>
+   <a href="#so-cai">Sổ cái ghi kép và escrow</a>
+   <a href="#event">Outbox, NATS, DLQ và bản đồ event</a>
+   <a href="#van-chuyen">Vận chuyển</a>
+   <a href="#khuyen-mai">Khuyến mãi và flash sale</a>
+   <a href="#tim-kiem">Tìm kiếm hybrid</a>
+   <a href="#chat-ai">Chat thời gian thực và trợ lý AI</a>
+   <a href="#website">Website cửa hàng</a>
+   <a href="#phan-quyen">Ma trận quyền quản trị</a>
+   <a href="#giam-sat">Giám sát và AIOps</a>
+   <a href="#build">Monorepo, build và triển khai</a>
+  </nav>
+ </div>
+</div>
+
+<section class="band sec" id="dinh-tuyen">
+ <div class="wrap">
+  <h2>Host quyết định bạn đang ở nền tảng hay ở một cửa hàng</h2>
+  <p class="intro">Cùng một app Next.js phục vụ hai thế giới. <code>web/src/middleware.ts</code> đọc header Host: host gốc là nền tảng (giới thiệu, Kênh Người Bán, quản trị); subdomain hoặc tên miền riêng là website một cửa hàng, được rewrite nội bộ sang <code>/s/[host]</code>.</p>
+  <div class="dg" style="--mw:720px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","secondaryColor":"#0d2f3c","tertiaryColor":"#141d4a","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","clusterBkg":"#0f1946","clusterBorder":"#2a3a78","titleColor":"#eef1ff","nodeBorder":"#5b6ff0","mainBkg":"#16225a"},"flowchart":{"curve":"basis"}}}%%
+flowchart TB
+  B["Trình duyệt"] --> MW{"middleware.ts đọc Host"}
+  MW -->|"host gốc"| ROOT["(shop) giới thiệu, /shops, đăng nhập"]
+  ROOT --> SEL["(seller) /seller/**"]
+  ROOT --> ADM["(admin) /admin/**"]
+  MW -->|"subdomain hoặc tên miền riêng"| LOOK["siteLookup: site PUBLISHED của shop ACTIVE?"]
+  LOOK -->|"có"| RW["rewrite nội bộ sang /s/[host]/**"]
+  LOOK -->|"không"| NF["404"]
+  MW -->|"đã có tên miền chính"| R308["308 sang primary_host"]
+  MW -->|"URL tiếng Việt cũ"| LEG["308 sang slug tiếng Anh"]
+  MW -->|"gọi thẳng /s/* từ ngoài"| NF
+  RW --> BFF["BFF /api/*: shop_id suy từ Host, ép STOREFRONT"]
+  BFF -->|"mạng bff"| GW["gateway-bff:8080"]
+  ROOT -.->|"API mua hàng trên host gốc"| NF
+  classDef bad fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  classDef ok fill:#16225a,stroke:#7d8cff,color:#eef1ff
+  class NF bad
+  class BFF,GW ok
+</pre></div>
+  <div class="notes">
+   <p><b>Tenant lấy từ Host, không lấy từ client.</b> <code>src/lib/server/siteLookup.ts</code> và <code>storefront.ts</code> gắn <code>sales_channel=STOREFRONT</code> + <code>storefront_shop_id</code> vào mọi thao tác mua; web không bao giờ gửi <code>MARKETPLACE</code>.</p>
+   <p><b>Hai thế giới chặn nhau.</b> <code>/seller*</code>, <code>/admin*</code> trả 404 trên host cửa hàng; API mua hàng (giỏ, checkout, đơn…) trả 404 trên host gốc.</p>
+   <p><b>Mỗi site một phiên.</b> Cookie <code>__Host-nm_at</code>, <code>__Host-nm_rt</code> là HttpOnly, SameSite=Lax, không có <code>Domain=</code>, nên đăng nhập ở cửa hàng A không mang sang cửa hàng B.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="request">
+ <div class="wrap">
+  <h2>Mỗi request bị kiểm hai lần: ở gateway và lại ở service</h2>
+  <p class="intro">Gateway lọc thô (rate limit, JWT, thu hồi, vai trò, capability) rồi chỉ chuyển header <code>Authorization: Bearer</code> xuống gRPC. Service không tin gateway: nó xác minh lại JWT và tự kiểm quyền theo từng đối tượng.</p>
+  <div class="dg" style="--mw:900px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","actorBkg":"#16225a","actorBorder":"#7d8cff","actorTextColor":"#eef1ff","actorLineColor":"#3a4a8c","signalColor":"#c8d0f5","signalTextColor":"#eef1ff","labelBoxBkgColor":"#16225a","labelBoxBorderColor":"#7d8cff","labelTextColor":"#eef1ff","loopTextColor":"#eef1ff","noteBkgColor":"#2a2914","noteTextColor":"#f7e463","noteBorderColor":"#8a7f2a","activationBkgColor":"#23306e","sequenceNumberColor":"#0b1433"},"sequence":{"mirrorActors":false,"wrap":true,"width":140,"actorMargin":28,"messageFontSize":14,"noteFontSize":14,"actorFontSize":14}}}%%
+sequenceDiagram
+  autonumber
+  participant B as Trình duyệt
+  participant W as web BFF
+  participant G as gateway
+  participant R as Redis
+  participant S as service, vd. order
+  participant D as DB riêng
+  B->>W: POST /api/checkout, cookie host-only
+  W->>W: kiểm Origin chống CSRF, suy shop_id từ Host
+  W->>G: POST /api/v1/checkout, Bearer + Idempotency-Key
+  G->>G: SecurityHeaders, trace OTel, log, giới hạn body
+  G->>R: rate limit theo IP
+  G->>G: xác minh JWT HS256
+  G->>R: MGET revoked_jti + revoked_before
+  Note over G,R: Redis lỗi thì trả 503, không cho qua
+  G->>G: rate limit theo user, RequireRoles hoặc RequireCapability
+  G->>S: gRPC, chỉ mang Authorization Bearer
+  S->>S: interceptor xác minh lại JWT, bỏ qua x-user-*
+  S->>S: kiểm quyền theo đối tượng, vd. đơn của chính buyer
+  S->>D: đọc, ghi
+  S-->>G: kết quả gRPC
+  G-->>W: JSON + X-Trace-Id
+  W-->>B: JSON
+</pre></div>
+  <h3>Ai được gọi RPC nào</h3>
+  <div class="dg" style="--mw:860px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a"},"flowchart":{"curve":"basis"}}}%%
+flowchart LR
+  U["JWT người dùng, 15 phút, ký JWT_SECRET"] --> I{"interceptor gRPC của service"}
+  T["Token service, ký SERVICE_JWT_SECRET, dùng cho saga, consumer, watchdog"] --> I
+  I -->|"RPC trong publicRPCs"| P["cho người ẩn danh, từ chối token service"]
+  I -->|"RPC trong internalRPCs"| A["nhận cả token service, handler vẫn kiểm quyền"]
+  I -->|"mọi RPC khác"| N["chỉ JWT người dùng"]
+  A --> PAY["payment: chỉ nhận order-service, 7 RPC"]
+  A --> PRO["ReservePromotion: chỉ order-service"]
+  classDef bad fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  class PAY,PRO bad
+</pre></div>
+  <div class="notes">
+   <p><b>Thứ tự middleware.</b> SecurityHeaders → Recoverer → trace → RED metrics → log → giới hạn body → rate limit IP → Auth → rate limit user → RequireRoles / RequireCapability, nhóm admin thêm AdminAudit. Xem <code>services/gateway/internal/router/router.go</code>.</p>
+   <p><b>Một nguồn quyền.</b> <code>pkg/common/auth/capabilities.json</code> được nhúng vào Go (<code>go:embed</code>) và đọc thẳng bởi Rust <code>services/payment/src/auth.rs</code>.</p>
+   <p><b>RPC nội bộ mới</b> phải thêm vào <code>internalRPCs</code> (Go) hoặc <code>SERVICE_METHOD_ALLOWLIST</code> (Rust), nếu không sẽ bị từ chối.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="phien">
+ <div class="wrap">
+  <h2>Access token sống 15 phút, refresh xoay vòng, thu hồi tức thì qua Redis</h2>
+  <p class="intro">Token không lưu trong <code>localStorage</code>: BFF giữ chúng trong cookie HttpOnly. Khi cần đá một người ra ngay (khóa tài khoản, đổi vai trò, đặt lại mật khẩu, khóa shop), <code>user</code> ghi một mốc thời gian vào Redis và gateway từ chối mọi token cấp trước mốc đó.</p>
+  <div class="dg" style="--mw:900px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","actorBkg":"#16225a","actorBorder":"#7d8cff","actorTextColor":"#eef1ff","actorLineColor":"#3a4a8c","signalColor":"#c8d0f5","signalTextColor":"#eef1ff","labelBoxBkgColor":"#16225a","labelBoxBorderColor":"#7d8cff","labelTextColor":"#eef1ff","loopTextColor":"#eef1ff","noteBkgColor":"#2a2914","noteTextColor":"#f7e463","noteBorderColor":"#8a7f2a","activationBkgColor":"#23306e","sequenceNumberColor":"#0b1433"},"sequence":{"mirrorActors":false,"wrap":true,"width":140,"actorMargin":28,"messageFontSize":14,"noteFontSize":14,"actorFontSize":14}}}%%
+sequenceDiagram
+  participant B as Trình duyệt
+  participant W as web BFF
+  participant G as gateway
+  participant U as user
+  participant R as Redis
+  participant N as notification
+  B->>W: Đăng ký
+  W->>G: POST /auth/register
+  G->>U: Register
+  U--)N: NATS user.registered, kèm OTP
+  N-->>B: email OTP
+  B->>W: nhập OTP, rồi đăng nhập
+  W->>G: POST /auth/login
+  G->>U: Login, so mật khẩu argon2id
+  U-->>W: access 15 phút + refresh
+  W-->>B: Set-Cookie __Host-nm_at, __Host-nm_rt
+  Note over W: middleware chủ động xoay refresh khi access sắp hết hạn
+  W->>G: POST /auth/refresh
+  G->>U: RefreshToken: thu hồi refresh cũ, cấp cặp mới
+  Note over U,R: khóa tài khoản, đổi vai trò, đặt lại mật khẩu, khóa shop
+  U->>R: SET user:revoked_before:id, TTL 16 phút
+  G->>R: mỗi request so iat với revoked_before
+</pre></div>
+  <div class="notes">
+   <p><b>Chống dò email.</b> Email không tồn tại vẫn chạy một lần hash argon2id giả; quên mật khẩu và gửi lại OTP trả cùng một câu trả lời.</p>
+   <p><b>Vì sao TTL 16 phút.</b> Bằng thời gian sống của access token cộng 1 phút: hết mốc thì mọi token cũ đã tự hết hạn, Redis không phải nhớ mãi.</p>
+   <p><b>Bí mật không vào log.</b> OTP và token đặt lại mật khẩu không bao giờ ghi log, không nằm trong tiêu đề email, bị che trước khi vào DLQ.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="checkout">
+ <div class="wrap">
+  <h2>Checkout là một saga do order điều phối, mỗi bước có đường bù trừ</h2>
+  <p class="intro">Giữ hàng và khuyến mãi trước, ghi đơn trong một transaction, rồi mới tạo thanh toán. Lỗi ở bước nào thì nhả những gì đã giữ ở bước trước. Kết quả thanh toán về sau qua NATS.</p>
+  <div class="dg" style="--mw:1000px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","actorBkg":"#16225a","actorBorder":"#7d8cff","actorTextColor":"#eef1ff","actorLineColor":"#3a4a8c","signalColor":"#c8d0f5","signalTextColor":"#eef1ff","labelBoxBkgColor":"#16225a","labelBoxBorderColor":"#7d8cff","labelTextColor":"#eef1ff","loopTextColor":"#eef1ff","noteBkgColor":"#2a2914","noteTextColor":"#f7e463","noteBorderColor":"#8a7f2a","activationBkgColor":"#23306e","sequenceNumberColor":"#0b1433"},"sequence":{"mirrorActors":false,"wrap":true,"width":140,"actorMargin":28,"messageFontSize":14,"noteFontSize":14,"actorFontSize":14}}}%%
+sequenceDiagram
+  autonumber
+  participant G as gateway
+  participant O as order
+  participant U as user
+  participant C as cart
+  participant P as product
+  participant PR as promotion
+  participant PA as payment
+  G->>O: CreateCheckout, JWT buyer, Idempotency-Key
+  O->>O: tra checkout_groups theo buyer_id + key + request_hash
+  alt đã COMPLETED, cùng hash
+    O-->>G: 200, idempotent_replay
+  end
+  O->>U: ValidateUser, GetAddress, bắt buộc tỉnh + phường
+  O->>C: GetCart khi from_cart
+  O->>P: SKU, giá, phí danh mục
+  O->>O: kiểm flash sale và rủi ro COD
+  O->>P: ReserveStock theo checkout_group_id
+  O->>PR: ReservePromotion bằng token order-service
+  rect rgba(255,106,77,0.13)
+  alt khuyến mãi lỗi
+    O->>P: ReleaseStock
+  end
+  end
+  O->>O: một transaction: checkout_group + đơn con theo shop + outbox
+  O->>PA: CreatePayment, context tách rời, shop_allocations
+  rect rgba(255,106,77,0.13)
+  alt lỗi mơ hồ
+    O->>PA: GetPayment để dò, rồi đi tiếp hoặc bù trừ
+  else lỗi chắc chắn
+    O->>PA: CancelPayment
+    O->>PR: ReleasePromotion
+    O->>P: ReleaseStock
+  end
+  end
+  O->>C: ClearItems, chỉ khi from_cart
+  O-->>G: 201, đơn con + QR hoặc pay_url
+  Note over O,PA: về sau, qua NATS
+  PA--)O: payment.succeeded → CONFIRMED, ConfirmStock
+  PA--)O: payment.failed hoặc expired → CANCELLED, nhả hàng và khuyến mãi
+</pre></div>
+  <div class="notes">
+   <p><b>Idempotency.</b> Cùng key + cùng hash sau khi COMPLETED → 200 replay; khác payload → 409; đang IN_PROGRESS → chờ tối đa 15 giây rồi 409 ABORTED. FAILED mà chưa ghi đơn nào thì được dùng lại key.</p>
+   <p><b>Trạng thái đầu của đơn con</b> (một đơn mỗi shop, chung <code>checkout_group_id</code>): VietQR / ZaloPay → PENDING, hết hạn sau 15 phút (5 phút nếu có flash sale); COD → CONFIRMED ngay; 0 VND → CONFIRMED + đã thanh toán.</p>
+   <p><b>Watchdog có cờ bền trong DB</b> và chạy lại tới khi xong: <code>ScanStaleCheckoutGroups</code>, <code>ScanIncompleteCheckoutGroups</code>, <code>ScanExpiredPendingOrders</code>, <code>ScanPendingStockConfirms</code>, <code>ScanPendingCancelCompensations</code>. Code ở <code>services/order/internal/service</code>.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="don-hang">
+ <div class="wrap">
+  <h2>Đơn hàng có 9 trạng thái, điểm vào phụ thuộc cách thanh toán</h2>
+  <p class="intro">Đơn trả trước bắt đầu ở PENDING; đơn COD và đơn 0 VND bắt đầu thẳng ở CONFIRMED. Phần lớn bước chuyển sau CONFIRMED đến từ event <code>shipment.updated</code> của <code>shipping</code>, không phải từ người bấm nút.</p>
+  <div class="dg" style="--mw:720px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#7d8cff","lineColor":"#8b97d1","textColor":"#eef1ff","transitionColor":"#8b97d1","transitionLabelColor":"#c8d0f5","stateLabelColor":"#eef1ff","stateBkg":"#16225a","compositeBackground":"#0f1946","labelColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#7d8cff","mainBkg":"#16225a"}}}%%
+stateDiagram-v2
+  direction TB
+  [*] --> PENDING: VietQR, ZaloPay
+  [*] --> CONFIRMED: COD hoặc 0 VND
+  PENDING --> CONFIRMED: payment.succeeded
+  PENDING --> CANCELLED: thanh toán lỗi, hết hạn, buyer hủy
+  CONFIRMED --> PREPARING: seller xác nhận hoặc tạo vận đơn
+  CONFIRMED --> CANCELLED: hủy trước lấy hàng, quá 48h chưa xác nhận
+  PREPARING --> SHIPPING: hãng đã lấy hàng
+  PREPARING --> CANCELLED: hủy trước lấy hàng
+  SHIPPING --> DELIVERED: giao thành công
+  SHIPPING --> RETURNED: giao thất bại, hoàn về
+  DELIVERED --> COMPLETED: buyer xác nhận hoặc tự động sau 7 ngày
+  DELIVERED --> RETURN_REQUESTED: yêu cầu trả trong 7 ngày
+  RETURN_REQUESTED --> RETURNED: yêu cầu trả vào REFUNDING
+  RETURN_REQUESTED --> COMPLETED: yêu cầu trả CLOSED
+  RETURNED --> RETURN_REQUESTED: hoàn tiền lớn bị từ chối
+  COMPLETED --> [*]
+  CANCELLED --> [*]
+  classDef bad fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  classDef done fill:#0d2f3c,stroke:#4fc1c6,color:#dff7f8
+  class CANCELLED,RETURNED bad
+  class COMPLETED done
+</pre></div>
+  <div class="notes">
+   <p><b>CONFIRMED không nhảy thẳng sang SHIPPING.</b> Nếu webhook "delivered" đến khi đơn còn CONFIRMED hoặc PREPARING, order đi qua SHIPPING trong cùng transaction, ghi đủ timeline và outbox.</p>
+   <p><b>Hủy khi đã có vận đơn.</b> order gọi <code>ShippingService.CancelShipment</code> đồng bộ trước; hãng đã lấy hàng thì trả 409 và đơn giữ nguyên.</p>
+   <p><b>Trạng thái vận đơn chỉ tiến.</b> Webhook cũ hoặc lùi (vd. delivering về picking) bị bỏ qua, không phát event. Máy trạng thái ở <code>services/order/internal/statemachine</code>.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="tra-hang">
+ <div class="wrap">
+  <h2>Trả hàng có máy trạng thái riêng, mọi hạn chót đều có watchdog</h2>
+  <p class="intro">Mỗi đơn có tối đa một yêu cầu trả hàng (<code>UNIQUE(order_id)</code>). Mọi bước chuyển khóa dòng <code>FOR UPDATE</code>, ghi <code>return_events</code> và outbox <code>order.return_updated</code>. Quá hạn mà không ai làm gì thì watchdog tự đẩy sang bước kế.</p>
+  <div class="dg" style="--mw:900px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#7d8cff","lineColor":"#8b97d1","textColor":"#eef1ff","transitionColor":"#8b97d1","transitionLabelColor":"#c8d0f5","stateLabelColor":"#eef1ff","stateBkg":"#16225a","compositeBackground":"#0f1946","labelColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#7d8cff","mainBkg":"#16225a"}}}%%
+stateDiagram-v2
+  direction TB
+  [*] --> PENDING: buyer yêu cầu, trong 7 ngày
+  PENDING --> REFUNDING: seller hoàn tiền ngay
+  PENDING --> AWAITING_SHIPMENT: seller nhận trả, quá 3 ngày
+  PENDING --> REJECTED: seller từ chối
+  REJECTED --> ESCALATED: buyer khiếu nại
+  REJECTED --> CLOSED: quá 3 ngày
+  AWAITING_SHIPMENT --> IN_TRANSIT: hàng trả đang giao
+  AWAITING_SHIPMENT --> RECEIVED: seller nhận được
+  AWAITING_SHIPMENT --> ESCALATED: quá 5 ngày, thất lạc
+  AWAITING_SHIPMENT --> CLOSED: quá hạn, hủy vận đơn
+  IN_TRANSIT --> RECEIVED: seller nhận được
+  IN_TRANSIT --> ESCALATED: quá 14 ngày, thất lạc
+  RECEIVED --> REFUNDING: seller xác nhận, quá 3 ngày
+  RECEIVED --> ESCALATED: seller tranh chấp
+  ESCALATED --> EVIDENCE_REQUESTED: admin đòi bằng chứng
+  EVIDENCE_REQUESTED --> ESCALATED: buyer bổ sung
+  EVIDENCE_REQUESTED --> CLOSED: quá 3 ngày
+  ESCALATED --> REFUNDING: admin hoàn tiền
+  ESCALATED --> AWAITING_SHIPMENT: admin bắt trả hàng
+  ESCALATED --> CLOSED: admin từ chối
+  REFUNDING --> ESCALATED: hoàn tiền lớn bị từ chối
+  REFUNDING --> REFUNDED: CreateRefund xong
+  REFUNDED --> [*]
+  CLOSED --> [*]
+  classDef bad fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  classDef money fill:#2a2914,stroke:#f7e463,color:#fbf3b0
+  class ESCALATED bad
+  class REFUNDING,REFUNDED money
+</pre></div>
+  <div class="notes">
+   <p><b>Vào REFUNDING</b> thì trong cùng transaction đơn chuyển RETURN_REQUESTED → RETURNED; sau commit order gọi <code>PaymentService.CreateRefund</code> với key <code>order-return-refund:&lt;order_id&gt;</code>, watchdog gọi lại tới khi REFUNDED.</p>
+   <p><b>Vào CLOSED</b> thì đơn chuyển sang COMPLETED qua đúng đường của "buyer xác nhận đã nhận" (cộng Xu, tất toán cho seller).</p>
+   <p><b>Hạn mặc định:</b> seller trả lời 3 ngày, gửi hàng trả 5 ngày, vận chuyển 14 ngày, kiểm hàng 3 ngày. Hãng đã lấy hàng mà hết hạn gửi thì gia hạn 24h, tối đa 3 lần, rồi ESCALATED.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="thanh-toan">
+ <div class="wrap">
+  <h2>Webhook thanh toán chỉ được tin sau chữ ký, dấu thời gian và mã giao dịch</h2>
+  <p class="intro"><code>payment</code> (Rust) nhận webhook qua gateway, giữ nguyên từng byte của body để kiểm chữ ký. Một <code>provider_tx_id</code> chỉ được ghi sổ một lần, gửi lại 10 lần vẫn ra đúng một bút toán.</p>
+  <div class="dg" style="--mw:720px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a"},"flowchart":{"curve":"basis"}}}%%
+flowchart TB
+  PV["VietQR qua payOS, SePay"] -->|"POST /webhooks/vietqr"| GW["gateway, giữ raw body"]
+  ZP["ZaloPay"] -->|"POST /webhooks/zalopay"| GW
+  GW -->|"VietQR"| V{"X-Signature: HMAC-SHA256 so hằng thời gian, X-Timestamp lệch tối đa 300s"}
+  GW -->|"ZaloPay"| ZV{"MAC của trường data bằng ZALOPAY_KEY2"}
+  V -->|"sai"| E401["401, không ghi DB"]
+  ZV -->|"sai"| E401
+  ZV -->|"đúng, server_time lệch quá 300s"| Q["không tin body, gọi /v2/query"]
+  ZV -->|"đúng, server_time trong 300s"| DUP
+  Q --> DUP
+  V -->|"đúng"| DUP{"provider_tx_id đã có trong webhook_events?"}
+  DUP -->|"có"| D200["200 duplicate, không ghi sổ lần hai"]
+  DUP -->|"chưa"| ACT{"decide_webhook_action"}
+  ACT -->|"đúng số tiền"| CF["xác nhận: bút toán + outbox payment.succeeded"]
+  ACT -->|"lệch số tiền"| RQ["reconciliation_queue, chờ người xử lý"]
+  ACT -->|"thanh toán đã hết hạn hoặc bị thay"| LATE["tiền đến muộn → refund_payable"]
+  ACT -->|"pending, processing"| IGN["200 ignored, chưa ghi provider_tx_id"]
+  classDef bad fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  classDef money fill:#2a2914,stroke:#f7e463,color:#fbf3b0
+  class E401 bad
+  class CF,LATE,RQ money
+</pre></div>
+  <div class="notes">
+   <p><b>ZaloPay</b> kiểm MAC bằng <code>ZALOPAY_KEY2</code>; trả <code>return_code</code> 1 (xong, kể cả trùng), -1 (sai) hoặc 0 (lỗi tạm thời, để ZaloPay gửi lại). Xem <code>services/payment/src/zalopay.rs</code>.</p>
+   <p><b>Gọi ra ngoài</b> đi qua <code>execute_with_retry</code>: timeout, backoff mũ, circuit breaker. Chế độ <code>VIETQR_MODE=mock|payos|sepay</code>, <code>ZALOPAY_MODE=mock|sandbox</code>.</p>
+   <p><b>Trang chờ thanh toán</b> nghe SSE <code>/api/v1/payments/{id}/events</code>; server đóng stream khi trạng thái cuối hoặc khi JWT hết hạn.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="so-cai">
+ <div class="wrap">
+  <h2>Tiền của người mua nằm ở escrow cho tới khi đơn hoàn tất</h2>
+  <p class="intro">Sổ cái ghi kép trong <code>payment</code>, mọi số là <code>i64</code> VND. Sơ đồ đọc theo câu hỏi "khoản tiền này đang nợ ai": mỗi mũi tên là một bút toán, nhãn là sự kiện kích hoạt nó. Bảng dưới ghi đúng vế Nợ / Có trong <code>services/payment/src/ledger.rs</code>.</p>
+  <div class="dg" style="--mw:760px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#2a2914","primaryTextColor":"#fbf3b0","primaryBorderColor":"#f7e463","lineColor":"#c9bf6a","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#f7e463","mainBkg":"#2a2914","clusterBkg":"#0f1946","clusterBorder":"#2a3a78"},"flowchart":{"curve":"basis"}}}%%
+flowchart TB
+  BUY["Người mua trả online"] -->|"webhook xác nhận"| ESC["escrow_liability: nền tảng giữ hộ"]
+  COD["Người mua trả COD, hãng giữ tiền: cod_receivable"] -->|"order.delivered"| ESC
+  ESC -->|"order.completed: tất toán"| SP["seller_pending:shop"]
+  ESC -->|"hoa hồng + phí thanh toán"| FEE["platform_fee_revenue"]
+  ESC -->|"phí vận chuyển"| SHIP["shipping_fee_payable"]
+  PROMO["platform_promo_expense"] -->|"nền tảng bù giảm giá"| SP
+  SP -->|"hết PAYMENT_SELLER_HOLD_HOURS, worker 60s"| SA["seller_available:shop"]
+  SA -->|"seller yêu cầu rút"| PH["seller_payout_hold:shop"]
+  PH -->|"admin duyệt chi"| OUT["chi ra: gateway_clearing"]
+  PH -.->|"admin từ chối"| SA
+  ESC -->|"hoàn tiền"| RP["refund_payable"]
+  RP -->|"đã chuyển cho người mua"| OUT
+  classDef rev fill:#0d2f3c,stroke:#4fc1c6,color:#dff7f8
+  classDef out fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  class FEE rev
+  class OUT out
+</pre></div>
+  <div class="scroll" style="margin-top:18px"><table class="tbl lg">
+   <thead><tr><th>Khi nào</th><th>Nợ (Dr)</th><th>Có (Cr)</th><th>Hàm</th></tr></thead>
+   <tbody id="ledger"></tbody>
+  </table></div>
+  <div class="notes">
+   <p><b>Không thể lệch.</b> Code kiểm tổng Nợ = tổng Có, trigger DB <code>trg_ledger_entries_balanced</code> chặn thêm một lớp, bút toán đã ghi không sửa được.</p>
+   <p><b>order không gọi ReleaseEscrow.</b> payment tự tất toán khi nhận <code>order.completed</code>; admin có quyền <code>escrow.release</code> để giải phóng sớm.</p>
+   <p><b>Hoàn tiền lớn cần hai người</b> (người đề nghị khác người duyệt). Bị từ chối thì phát <code>payment.refund_rejected</code>, yêu cầu trả hàng quay về ESCALATED.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="event">
+ <div class="wrap">
+  <h2>Event đi qua outbox nên không mất, và được xử lý đúng một lần nhờ processed_events</h2>
+  <p class="intro">Service ghi event vào bảng <code>outbox_events</code> trong cùng transaction với thay đổi nghiệp vụ; một relay đẩy lên NATS. Phía nhận ghi <code>event_id</code> đã xử lý trong cùng transaction với thay đổi của mình, nên nhận lại tin cũ cũng vô hại.</p>
+  <div class="dg" style="--mw:720px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#0d2f3c","primaryTextColor":"#dff7f8","primaryBorderColor":"#4fc1c6","lineColor":"#4fc1c6","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#4fc1c6","mainBkg":"#0d2f3c","clusterBkg":"#0f1946","clusterBorder":"#2a3a78","titleColor":"#a9b3dc"},"flowchart":{"curve":"basis"}}}%%
+flowchart TB
+  subgraph PUB["Service phát: order, payment, shipping, product, user"]
+    TX["transaction nghiệp vụ"] --> OB[("outbox_events")]
+  end
+  OB -->|"relay theo lease, FOR UPDATE SKIP LOCKED"| JS["NATS JetStream NEXUSMART, Nats-Msg-Id = event_id, chống trùng 2 phút"]
+  JS -->|"durable consumer"| C1{"event_id đã có trong processed_events?"}
+  C1 -->|"có"| ACK["Ack, bỏ qua"]
+  C1 -->|"chưa"| H["xử lý + ghi processed_events, cùng một transaction"]
+  H -->|"lỗi quá 5 lần hoặc envelope hỏng"| DLQ["dead_letter_events + dlq.subject trên NEXUSMART_DLQ"]
+  DLQ -->|"ghi được ít nhất một nơi"| ACK2["Ack"]
+  DLQ -->|"cả hai nơi đều lỗi"| NAK["NakWithDelay, tin không mất"]
+  classDef bad fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  class DLQ,NAK bad
+</pre></div>
+  <h3>Ai phát, ai nghe</h3>
+  <p class="intro" style="margin-bottom:10px">Chấm đặc: service xử lý event. Vòng rỗng: nhận rồi bỏ qua an toàn.</p>
+  <div class="scroll"><table class="tbl mx">
+   <thead><tr><th>Subject</th><th class="c">order</th><th class="c">payment</th><th class="c">shipping</th><th class="c">notification</th><th class="c">promotion</th><th class="c">product</th><th class="c">search</th><th class="c">assistant</th><th>Ghi chú</th></tr></thead>
+   <tbody id="events"></tbody>
+  </table></div>
+  <div class="notes">
+   <p><b>Stream.</b> <code>NEXUSMART</code> nhận <code>user.&gt; order.&gt; payment.&gt; shipment.&gt; product.&gt; promotion.&gt; review.&gt;</code>, lưu file. Service cập nhật stream phải gộp thêm subject còn thiếu, không ghi đè (<code>pkg/common/jetstream/stream.go</code>).</p>
+   <p><b>8 service tiêu thụ</b>: order, payment, shipping, notification, promotion, product, search, assistant. <code>MaxDeliver</code> luôn lớn hơn ngưỡng DLQ để còn lượt gửi lại khi DLQ lỗi tạm thời.</p>
+   <p><b>notification</b> dựng link sâu về đúng website cửa hàng của người mua qua <code>UserService.GetSiteByShop</code> (<code>sitelink.go</code>), gửi email qua SMTP và lưu thông báo trong app.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="van-chuyen">
+ <div class="wrap">
+  <h2>Tạo vận đơn có hàng đợi dự phòng, trạng thái về qua webhook</h2>
+  <p class="intro"><code>shipping</code> gọi hãng qua một interface <code>Carrier</code> (GHN, GHTK, <code>mock_express</code>). Hãng lỗi tạm thời thì việc tạo vận đơn vào hàng đợi; kết quả cuối cùng luôn về order qua event.</p>
+  <div class="dg" style="--mw:720px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a"},"flowchart":{"curve":"basis"}}}%%
+flowchart TB
+  S["seller bấm giao hàng, hoặc giao loạt tối đa 50 đơn"] --> O["order"]
+  O -->|"gRPC CreateShipment"| SH["shipping"]
+  SH -->|"timeout, retry, circuit breaker"| CA["GHN, GHTK, mock_express"]
+  CA -->|"có tracking_code"| OK["đơn sang PREPARING"]
+  CA -->|"5xx, timeout, CB mở"| Q["shipment_create_jobs QUEUED, worker thử lại"]
+  Q -->|"thành công"| EV
+  Q -->|"hết lượt thử"| F["shipment.create_failed"]
+  CA -->|"webhook trạng thái, HMAC + X-Timestamp"| WH["POST /webhooks/shipping/carrier"]
+  WH -->|"idempotent theo event_id, chỉ cho trạng thái tiến"| EV["outbox shipment.updated"]
+  EV --> NO["order: PREPARING → SHIPPING → DELIVERED hoặc RETURNED"]
+  EV --> NT["notification"]
+  F --> NO
+  classDef bad fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  classDef ev fill:#0d2f3c,stroke:#4fc1c6,color:#dff7f8
+  class F bad
+  class EV ev
+</pre></div>
+  <div class="notes">
+   <p><b>Địa chỉ 2 cấp</b> theo QĐ 19/2025: 34 tỉnh, 3.321 phường, kèm bảng ánh xạ địa chỉ cũ; mỗi phường có cờ hỗ trợ COD.</p>
+   <p><b>Thời gian từ hãng.</b> Chuỗi có múi giờ thì đổi sang UTC; chuỗi kiểu GHTK không có múi giờ được hiểu là UTC+7.</p>
+   <p><b>Trả hàng</b> dùng vận đơn chiều <code>RETURN</code> riêng, do order luôn gọi bằng token service (<code>CreateReturnShipment</code>).</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="khuyen-mai">
+ <div class="wrap">
+  <h2>Giảm giá áp theo một thứ tự cố định, suất được trừ nguyên tử trên Redis</h2>
+  <p class="intro">Mỗi món chỉ hưởng một giá: flash sale thắng chương trình giảm giá của shop. Sau đó lần lượt trừ các lớp còn lại.</p>
+  <ol class="steps" aria-label="Thứ tự áp giảm giá">
+   <li>Giá món<small>flash sale HOẶC chương trình shop</small></li><li class="arrow" aria-hidden="true">→</li>
+   <li>Voucher shop</li><li class="arrow" aria-hidden="true">→</li>
+   <li>Freeship shop</li><li class="arrow" aria-hidden="true">→</li>
+   <li>Voucher nền tảng</li><li class="arrow" aria-hidden="true">→</li>
+   <li>Freeship nền tảng</li><li class="arrow" aria-hidden="true">→</li>
+   <li class="money">Xu</li>
+  </ol>
+  <div class="dg" style="--mw:900px;margin-top:18px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a"},"flowchart":{"curve":"basis"}}}%%
+flowchart LR
+  O["order, token order-service"] -->|"ReservePromotion theo checkout_group_id"| P["promotion"]
+  P -->|"Lua script nguyên tử"| R["Redis: suất flash sale, quota voucher, giới hạn mỗi người"]
+  P -->|"Postgres là nguồn đúng"| DB[("promotion_db")]
+  O -.->|"hủy cả nhóm: ReleasePromotion"| P
+  O -.->|"hủy một đơn con: ReleasePromotionShop"| P
+  E["NATS order.completed"] -->|"cộng Xu, idempotent"| P
+  ST["NATS user.shop_status_changed"] -->|"shop bị khóa thì ngừng khuyến mãi"| P
+  classDef bad fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  classDef ev fill:#0d2f3c,stroke:#4fc1c6,color:#dff7f8
+  class E,ST ev
+</pre></div>
+  <div class="notes">
+   <p><b>Flash sale</b> phải đang diễn ra, không cho COD, phải thanh toán trong 5 phút (không quá giờ kết thúc phiên).</p>
+   <p><b>Release để lại tombstone.</b> Nếu ReleasePromotion chạy trước khi ReservePromotion kịp tới, lần reserve đến muộn bị từ chối.</p>
+   <p><b>Chỉ order được giữ suất.</b> JWT người dùng, kể cả admin, gọi ReservePromotion đều bị PermissionDenied.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="tim-kiem">
+ <div class="wrap">
+  <h2>Tìm kiếm trộn từ khóa và vector, mọi kết quả lọc theo cửa hàng</h2>
+  <p class="intro"><code>search</code> không đọc DB của <code>product</code>: nó tự giữ bản sao từ event. Lúc truy vấn, Meilisearch và pgvector cùng trả top-k rồi được trộn bằng Reciprocal Rank Fusion.</p>
+  <div class="two">
+  <div><h3 style="margin-top:0">Đánh chỉ mục</h3><div class="dg" style="--mw:420px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a","clusterBkg":"#0f1946","clusterBorder":"#2a3a78","titleColor":"#a9b3dc"},"flowchart":{"curve":"basis"}}}%%
+flowchart TB
+  PR["product ghi outbox"] -->|"product.upserted, deleted, category_updated"| NS["NATS"]
+  NS -->|"durable search-product-events"| SE["search"]
+  SE --> ME[("Meilisearch")]
+  SE --> PG[("search_db + pgvector")]
+  classDef ev fill:#0d2f3c,stroke:#4fc1c6,color:#dff7f8
+  class NS ev
+</pre></div></div>
+  <div><h3 style="margin-top:0">Truy vấn</h3><div class="dg" style="--mw:420px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a","clusterBkg":"#0f1946","clusterBorder":"#2a3a78","titleColor":"#a9b3dc"},"flowchart":{"curve":"basis"}}}%%
+flowchart TB
+  U["GET /search, có shop_id"] --> SN["bỏ dấu tiếng Việt, textnorm"]
+  SN --> MK["Meilisearch: từ khóa, lỗi gõ, facet"]
+  SN --> VK["pgvector: gần nghĩa"]
+  MK --> RRF["Reciprocal Rank Fusion"]
+  VK --> RRF
+  RRF --> RES["kết quả + facet"]
+</pre></div></div>
+  </div>
+  <div class="notes">
+   <p><b>Không hồi sinh hàng đã xóa.</b> <code>product.deleted</code> để lại tombstone có mốc thời gian; upsert cũ hay reindex đều không đưa sản phẩm trở lại.</p>
+   <p><b>Meilisearch sập không kéo cả service.</b> <code>/readyz</code> của search chỉ hỏng khi mất Postgres, Redis hoặc NATS; gợi ý tìm kiếm còn có đường dự phòng qua <code>ProductService.ListProducts</code>.</p>
+   <p><b>Reindex</b> chạy nền dưới advisory lock của Postgres; gọi lần hai khi đang chạy nhận 409. Lịch sử tìm kiếm tối đa 50 mục mỗi người, chỉ khi đăng nhập.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="chat-ai">
+ <div class="wrap">
+  <h2>Chat dùng vé WebSocket một lần; trợ lý AI chỉ có quyền của chính người hỏi</h2>
+  <div>
+   <div>
+    <h3 style="margin-top:0">Mở kết nối chat</h3>
+    <div class="dg" style="--mw:620px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","actorBkg":"#16225a","actorBorder":"#7d8cff","actorTextColor":"#eef1ff","actorLineColor":"#3a4a8c","signalColor":"#c8d0f5","signalTextColor":"#eef1ff","noteBkgColor":"#2a2914","noteTextColor":"#f7e463","noteBorderColor":"#8a7f2a","sequenceNumberColor":"#0b1433"},"sequence":{"mirrorActors":false,"wrap":true,"width":140,"actorMargin":28,"messageFontSize":14,"noteFontSize":14,"actorFontSize":14}}}%%
+sequenceDiagram
+  participant B as Trình duyệt
+  participant G as gateway
+  participant C as chat
+  participant R as Redis
+  B->>G: POST /chat/ws-ticket, Bearer
+  G->>C: CreateWSTicket
+  C->>R: ticket 256 bit, TTL 60s
+  C-->>B: ticket
+  B->>G: WebSocket /api/v1/chat/ws?ticket=...
+  G->>C: ExchangeWSTicket, RPC công khai
+  C->>R: GETDEL, vé chỉ dùng một lần
+  G->>C: proxy WebSocket tới chat:8090/ws
+  Note over C,R: Pub/Sub để mọi instance chat cùng phát tin
+</pre></div>
+   </div>
+   <div>
+    <h3>Trợ lý AI</h3>
+    <div class="dg" style="--mw:600px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a"},"flowchart":{"curve":"basis"}}}%%
+flowchart TB
+  B["người mua trên site"] -->|"POST /assistant/chat, SSE"| G["gateway kiểm JWT + thu hồi"]
+  G -->|"Bearer của chính người dùng"| A["assistant"]
+  A -->|"RAG: HybridSearch, lọc shop_id"| S["search"]
+  A -->|"tool gọi service bằng JWT người dùng"| O["order, product"]
+  A -->|"LLM_MODE mock hoặc anthropic"| L["LLM"]
+  A -->|"quota, cache"| R[("Redis")]
+  A -->|"handoff"| C["chat: chuyển cho người bán"]
+  RV["NATS review.created"] -->|"assistant-review-summarizer"| A
+  classDef ev fill:#0d2f3c,stroke:#4fc1c6,color:#dff7f8
+  class RV ev
+</pre></div>
+   </div>
+  </div>
+  <div class="notes">
+   <p><b>Vì sao ExchangeWSTicket công khai.</b> Gateway không giữ <code>SERVICE_JWT_SECRET</code>, nên không gọi được RPC nội bộ. Vé 256 bit, sống 60 giây, <code>GETDEL</code> nên chỉ dùng được một lần.</p>
+   <p><b>Không có quyền riêng.</b> Mọi tool của assistant chạy bằng JWT người hỏi; seller hỏi báo cáo thì số liệu lấy qua <code>OrderService.GetSellerReport</code> dưới JWT của chính seller.</p>
+   <p><b>Được chấm định lượng.</b> <code>make eval-assistant</code>: 100 ca tiếng Việt và 36 ca prompt-injection (<code>evals/assistant/</code>).</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="website">
+ <div class="wrap">
+  <h2>Website cửa hàng là cấu hình JSON có phiên bản, không phải code riêng</h2>
+  <p class="intro">Seller chọn một trong 8 mẫu Template JSON v2, sửa bản nháp, rồi xuất bản thành một phiên bản bất biến. <code>user</code> giữ site, phiên bản, trang và tên miền; web chỉ đọc cấu hình đã xuất bản để dựng trang.</p>
+  <div class="dg" style="--mw:720px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a"},"flowchart":{"curve":"basis"}}}%%
+flowchart TB
+  T["8 mẫu Template JSON v2"] -->|"apply-template, giữ navigation và seo"| D["bản nháp ConfigV2"]
+  D -->|"PUT draft: tối đa 128 KiB, sâu 8 tầng, tương phản 4.5:1, chặn XSS, SSRF"| D
+  D -->|"publish"| V["site_versions bất biến"]
+  V -->|"rollback về phiên bản cũ"| V
+  V --> LIVE["site PUBLISHED trên subdomain"]
+  PG["site_pages, tối đa 30 trang, nháp và bản xuất bản"] --> LIVE
+  DOM["tên miền riêng"] -->|"Cloudflare Custom Hostname, kiểm xác minh"| LIVE
+  ADM["admin khóa site hoặc khóa shop"] -.->|"ẩn site"| LIVE
+  classDef bad fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  classDef ok fill:#0d2f3c,stroke:#4fc1c6,color:#dff7f8
+  class ADM bad
+  class LIVE ok
+</pre></div>
+  <div class="notes">
+   <p><b>Chỉ site đã xuất bản của shop đang hoạt động</b> mới hiện ra ngoài (<code>GET /api/v1/sites/by-host</code>); shop bị khóa thì không sửa nháp, không thêm tên miền được.</p>
+   <p><b>Trang hệ thống</b> <code>about</code> và <code>policies</code> không xóa được, không đổi slug. Trang không có lịch sử phiên bản, chỉ có cột nháp và cột đã xuất bản.</p>
+   <p><b>Giao diện site</b> dùng 5 font thật và biến <code>--ui-*</code>; trang chủ và trang sản phẩm giữ First Load JS tối đa 296 kB.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="phan-quyen">
+ <div class="wrap">
+  <h2>Sáu vai trò quản trị đọc chung một ma trận quyền</h2>
+  <p class="intro"><code>super_admin</code> có mọi quyền; <code>buyer</code>, <code>seller</code> và token service không có capability nào. Bảng sinh từ <code>pkg/common/auth/capabilities.json</code>; gateway và service đều kiểm theo cùng file này.</p>
+  <div class="scroll"><table class="tbl rb">
+   <thead><tr><th>Capability</th><th>Việc</th><th class="c">admin</th><th class="c">moderator</th><th class="c">cskh</th><th class="c">accountant</th><th class="c">ops</th></tr></thead>
+   <tbody id="rbac"></tbody>
+  </table></div>
+  <div class="notes">
+   <p><b>Không ai sửa được người ngang hoặc cao hơn mình:</b> mọi thao tác trên tài khoản staff đòi <code>RoleRank(actor) &gt; RoleRank(target)</code>; super_admin cuối cùng được bảo vệ.</p>
+   <p><b>Maker-checker.</b> Khóa shop: một người đề nghị, người khác quyết (kiểm ở app và CHECK trong DB). Hoàn tiền lớn cũng hai bước.</p>
+   <p><b>Web dùng cùng ma trận</b> để ẩn hiện menu quản trị (<code>web/src/lib/admin-rbac.ts</code>), nhưng quyết định cuối luôn ở backend.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="giam-sat">
+ <div class="wrap">
+  <h2>Mỗi service để lại log, metric và trace; aiops đọc chúng để báo sự cố</h2>
+  <p class="intro">Mọi service có <code>/healthz</code>, <code>/readyz</code>, <code>/metrics</code> (RED: số request, số lỗi, độ trễ) và log JSON có <code>trace_id</code>, che PII. Stack giám sát là profile tùy chọn của compose.</p>
+  <div class="dg" style="--mw:720px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a"},"flowchart":{"curve":"basis"}}}%%
+flowchart TB
+  SV["13 service: log JSON, /metrics, trace OTLP"] -->|"trace OTLP"| OC["OTel Collector"]
+  OC -->|"scrape /metrics cổng 8080 đến 8092"| SV
+  OC -->|"trace"| TE["Tempo"]
+  OC -->|"metric :8889"| PM["Prometheus"]
+  SV -->|"log container qua Promtail"| LK["Loki"]
+  PM --> AM["Alertmanager"]
+  AM --> TG["telegram-relay → Telegram"]
+  PM --> GF["Grafana"]
+  LK --> GF
+  TE --> GF
+  AI["aiops, Rust, 127.0.0.1:8092"] -->|"poll"| PM
+  AI -->|"poll"| LK
+  AI -->|"poll"| TE
+  AI -->|"Z-score, EWMA → sự cố, dry-run hoặc tự khắc phục"| TG
+  classDef bad fill:#3a1611,stroke:#ff6a4d,color:#ffd9d1
+  class AI bad
+</pre></div>
+  <div class="notes">
+   <p><b>Trace xuyên suốt.</b> Gateway nhận hoặc tạo <code>traceparent</code>, truyền qua gRPC, HTTP và NATS, trả lại <code>X-Trace-Id</code> trên mọi response; lỗi JSON cũng mang <code>trace_id</code>.</p>
+   <p><b>Bật stack:</b> <code>make obs-up</code>. Phiên bản trong compose hiện tại cũ hơn bản ADR-0007 nhắm tới; xem <code>docker-compose.yml</code>.</p>
+   <p><b>aiops</b> cũng nghe NATS và nhận cảnh báo qua <code>POST /api/v1/alerts/webhook</code>; tự khắc phục mặc định ở chế độ dry-run.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band sec" id="build">
+ <div class="wrap">
+  <h2>Hợp đồng sinh code, một Dockerfile mỗi service, hai nơi chạy</h2>
+  <p class="intro">Sửa API bắt đầu từ <code>proto/</code>; Go dùng code sinh sẵn trong <code>gen/go</code>, Rust tự biên dịch proto trong <code>build.rs</code>. Mọi image build từ gốc repo và chạy bằng user không phải root.</p>
+  <div class="dg" style="--mw:720px"><pre class="mmd">
+%%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a","clusterBkg":"#0f1946","clusterBorder":"#2a3a78","titleColor":"#a9b3dc"},"flowchart":{"curve":"basis"}}}%%
+flowchart LR
+  PROTO["proto/, 11 miền"] -->|"buf generate"| GEN["gen/go, có commit"]
+  PROTO -->|"tonic-build"| PAY["payment, Rust"]
+  CAP["capabilities.json"] --> COMMON["pkg/common"]
+  CAP --> PAY
+  SQL["queries/*.sql"] -->|"sqlc generate"| GO["11 service Go"]
+  GEN --> GO
+  COMMON --> GO
+  WEB["web/, Next.js"] --> IMG["image Docker nhiều giai đoạn"]
+  GO --> IMG
+  PAY --> IMG
+  GATE["gate local: make lint, test, e2e"] --> IMG
+  CI["GitHub Actions: chỉ chạy tay"] -.-> IMG
+  IMG --> DEV["dev: docker compose"]
+  IMG --> PROD["đang chạy: compose trên máy riêng + Cloudflare Tunnel"]
+  IMG -.-> K3D["đích ADR-0008: k3d + Helm"]
+  classDef ok fill:#0d2f3c,stroke:#4fc1c6,color:#dff7f8
+  class PROD ok
+</pre></div>
+  <div class="notes">
+   <p><b>Không sửa tay code sinh.</b> <code>gen/go</code> và file sqlc (<code>internal/db</code>) sinh lại từ nguồn; đổi API thì cập nhật <code>docs/contracts.md</code> trong cùng thay đổi.</p>
+   <p><b>Migration chỉ tiến.</b> Nhúng vào binary và tự chạy khi khởi động; không sửa file đã merge, luôn thêm file mới theo kiểu đánh số của service.</p>
+   <p><b>Hai nơi chạy.</b> Production hiện là compose trên máy riêng, deploy bằng <code>git archive</code> một commit; k3d + Helm (<code>deploy/</code>) là đích đã chốt, chưa chuyển sang.</p>
+  </div>
+ </div>
+</section>
+
+<footer class="band sec">
+ <div class="wrap">
+  <p>Soạn từ nhánh <code>main</code> (2d2f936c) ngày 01/12/2026. Nguồn: <code>docs/contracts.md</code>, <code>docs/adr/</code>, <code>services/payment/src/ledger.rs</code>, <code>services/gateway/internal/router/router.go</code>, <code>web/CLAUDE.md</code>. Khi lệch với code, tin code và <code>docs/contracts.md</code>.</p>
+ </div>
+</footer>
+
+<script>
+{
+const svg=document.getElementById('map');
+const Z=(x,y,w,h,l)=>`<rect class="zone" x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/><text class="zl" x="${x+14}" y="${y+22}">${l}</text>`;
+const B=(x,y,w,h,t,sub,c,mid)=>{const subs=[].concat(sub||[]);const tx=mid?x+w/2:x+12;const an=mid?' text-anchor="middle"':'';const sy=subs.length>1?y+50:y+43;return `<g class="bx ${c||''}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><text class="t" x="${tx}" y="${y+24}"${an}>${t}</text>${subs.map((s,i)=>`<text class="s" x="${tx}" y="${sy+i*17}"${an}>${s}</text>`).join('')}</g>`};
+const A=(d,c,flow)=>`<path class="ar ${c}${flow?' flow':''}" d="${d}" marker-end="url(#h${c})"/>`;
+const L=(x,y,t,an)=>`<text class="al" x="${x}" y="${y}" text-anchor="${an||'middle'}">${t}</text>`;
+let o=`<defs>${['n','b','t','y'].map(k=>`<marker id="h${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk ${k}" d="M0,0L10,5L0,10z"/></marker>`).join('')}</defs>`;
+o+=Z(16,56,176,508,'Người dùng')+Z(204,56,200,508,'Biên')+Z(420,56,548,380,'Service nghiệp vụ')+Z(420,448,548,116,'Kho dữ liệu')+Z(984,56,240,508,'Nhà cung cấp ngoài')+Z(16,584,1208,180,'Giám sát · profile obs, bật bằng make obs-up');
+o+=B(30,92,148,54,'Người mua','website cửa hàng')+B(30,160,148,54,'Người bán','Kênh Người Bán')+B(30,228,148,54,'Quản trị','6 vai trò nội bộ')+B(30,392,148,58,'Webhook đến','từ nhà cung cấp','y');
+o+=B(220,84,168,50,'Cloudflare (prod)','Tunnel, tên miền riêng');
+o+=B(220,158,168,116,'web · Next.js 15',['định tuyến theo Host','183 route BFF /api/*','cookie host-only']);
+o+=B(220,300,168,150,'gateway · Go chi',['JWT, token bị thu hồi','RBAC, rate limit, Redis','proxy webhook, SSE, WS','upload ảnh lên S3'],'b');
+o+=A('M178,119L218,190','b',1)+A('M178,187L218,214','b',1)+A('M178,255L218,238','b',1);
+o+=A('M304,134V156','b',1)+A('M304,274V298','b',1)+L(296,291,'mạng bff','end');
+o+=A('M178,421H218','y');
+o+=`<path class="ar b" d="M436,96H428V356H436"/>`+A('M388,330H426','b',1)+L(407,322,'gRPC');
+const SV=[['user','user_db · Redis'],['product','product_db'],['payment','payment_db · Rust','y'],['cart','chỉ Redis'],['promotion','promotion_db · Redis'],['shipping','shipping_db · Redis'],['order','order_db · saga','b'],['search','search_db · Meili'],['notification','notification_db'],['chat','chat_db · Redis'],null,['assistant','assistant_db · Redis']];
+SV.forEach((s,i)=>{const x=436+(i%3)*176,y=92+Math.floor(i/3)*70;o+=s?B(x,y,164,58,s[0],s[1],s[2]):`<text class="note" x="${x+82}" y="${y+25}" text-anchor="middle">Không service nào đọc</text><text class="note" x="${x+82}" y="${y+43}" text-anchor="middle">DB của service khác</text>`});
+o+=`<rect class="bus" x="436" y="376" width="516" height="44" rx="22"/><text class="bust" x="694" y="403" text-anchor="middle">NATS JetStream · NEXUSMART + NEXUSMART_DLQ</text>`;
+[518,694,870].forEach(x=>{o+=`<path class="ar t" d="M${x},362V374"/>`});
+const DS=[['Postgres 16','9 DB'],['pgvector','search_db'],['Meilisearch','từ khóa'],['Redis 7','giỏ, Lua'],['SeaweedFS','ảnh S3']];
+DS.forEach((d,i)=>{o+=B(436+i*105,478,95,66,d[0],d[1],'d',1)});
+const EX=[['Cổng thanh toán','VietQR (payOS, SePay), ZaloPay','y'],['Hãng vận chuyển','GHN, GHTK, mock_express'],['Email','SMTP: Mailpit, Resend'],['LLM','mock hoặc Anthropic'],['Cloudflare API','tên miền riêng, gọi từ user']];
+EX.forEach((e,i)=>{const y=92+i*70;o+=B(1000,y,208,58,e[0],e[1],e[2]);if(i<4)o+=A(`M952,${y+29}H996`,i?'n':'y')});
+o+=`<text class="note" x="1104" y="470" text-anchor="middle">Cổng thanh toán và hãng</text><text class="note" x="1104" y="488" text-anchor="middle">gọi ngược webhook về gateway</text>`;
+o+=B(32,622,170,56,'13 service','log JSON, /metrics')+B(242,622,170,56,'OTel Collector','trace OTLP, scrape')+B(452,622,230,56,'Prometheus · Loki · Tempo','metric · log · trace')+B(722,622,220,56,'Grafana · Alertmanager','dashboard, cảnh báo')+B(982,622,226,56,'Telegram','báo sự cố cho người trực');
+o+=A('M202,650H240','n')+A('M412,650H450','n')+A('M682,650H720','n')+A('M942,650H980','n');
+o+=B(722,698,220,54,'aiops · Rust','127.0.0.1, Z-score, EWMA','',0);
+o+=A('M722,725H600V680','n')+L(661,718,'poll')+A('M942,725H1095V680','n')+L(1018,718,'sự cố');
+svg.innerHTML=o;
+
+const LG=[
+['Xác nhận VietQR, ZaloPay','gateway_clearing','escrow_liability','build_vietqr_confirm_tx + build_zalopay_confirm_tx'],
+['Giao COD thành công (order.delivered)','cod_receivable','escrow_liability','build_cod_collect_tx'],
+['Đối soát COD, tiền về từ hãng','gateway_clearing','cod_receivable','build_cod_reconcile_tx'],
+['Đơn hoàn tất (order.completed)','escrow_liability (P trừ đã hoàn) + platform_promo_expense (D)','seller_pending:shop + platform_fee_revenue + shipping_fee_payable','build_escrow_settle_tx'],
+['Hết thời gian giữ tiền','seller_pending:shop','seller_available:shop','build_escrow_release_tx'],
+['Seller yêu cầu rút','seller_available:shop','seller_payout_hold:shop','build_seller_payout_hold_tx'],
+['Admin duyệt chi','seller_payout_hold:shop','gateway_clearing','build_seller_payout_approve_tx'],
+['Admin từ chối rút','seller_payout_hold:shop','seller_available:shop','build_seller_payout_reject_tx'],
+['Tạo hoàn tiền','escrow_liability','refund_payable','build_refund_tx'],
+['Đã chuyển tiền hoàn','refund_payable','gateway_clearing','build_refund_settle_tx'],
+['Tiền đến cho thanh toán đã hết hạn','gateway_clearing','refund_payable','build_late_payment_refund_tx']];
+const code=s=>s.split(' + ').map(p=>`<code>${p}</code>`).join(' + ');
+document.getElementById('ledger').innerHTML=LG.map(r=>`<tr><td>${r[0]}</td><td>${code(r[1])}</td><td>${code(r[2])}</td><td>${code(r[3])}</td></tr>`).join('');
+
+const CONS=['order','payment','shipping','notification','promotion','product','search','assistant'];
+const EV=[
+['user','user.registered','notification','OTP đăng ký'],
+['user','user.password_reset_requested','notification','token không bao giờ ghi log'],
+['user','user.shop_reviewed','notification search','duyệt hoặc từ chối shop'],
+['user','user.shop_status_changed','product promotion notification search','khóa, mở shop; version tăng dần'],
+['user','user.shop_bank_account_otp','notification',''],
+['user','user.phone_otp_requested','notification',''],
+['product','product.created · updated · stock_changed','~notification',''],
+['product','product.reviewed','notification','kết quả kiểm duyệt'],
+['product','product.upserted','search','bản ghi đủ để đánh chỉ mục'],
+['product','product.deleted','search','tombstone'],
+['product','product.category_updated','search',''],
+['product','review.created','assistant ~notification','tóm tắt đánh giá bằng AI'],
+['promotion','promotion.voucher_expiring','notification','24 giờ trước khi hết hạn'],
+['order','order.created','notification',''],
+['order','order.confirmed','notification',''],
+['order','order.address_updated','notification','không chứa PII'],
+['order','order.cancelled','notification shipping payment',''],
+['order','order.shipped','notification',''],
+['order','order.delivered','notification payment','payment ghi thu COD'],
+['order','order.returned','payment notification',''],
+['order','order.return_updated','notification',''],
+['order','order.completed','notification promotion payment','tất toán escrow, cộng Xu'],
+['payment','payment.succeeded','order notification',''],
+['payment','payment.failed','order notification',''],
+['payment','payment.expired','order notification',''],
+['payment','payment.refunded','order notification',''],
+['payment','payment.refund_rejected','order','trả hàng về ESCALATED'],
+['payment','payment.refund_settled','notification',''],
+['shipping','shipment.updated','order notification','chỉ trạng thái tiến'],
+['shipping','shipment.create_failed','order notification','hết lượt tạo vận đơn']];
+let last='',h='';
+EV.forEach(e=>{if(e[0]!==last){last=e[0];h+=`<tr class="grp"><td colspan="10">Phát bởi ${e[0]}</td></tr>`}const set=e[2].split(' ');h+=`<tr><td><code>${e[1]}</code></td>${CONS.map(c=>`<td class="c">${set.includes(c)?'<span class="dot" title="xử lý"></span>':set.includes('~'+c)?'<span class="ack" title="nhận, bỏ qua"></span>':''}</td>`).join('')}<td>${e[3]}</td></tr>`});
+document.getElementById('events').innerHTML=h;
+
+const RB=[
+['users.read','Xem người dùng',1,1,1,1,1],
+['users.status.write','Khóa, mở tài khoản',1,0,'buyer, seller',0,'buyer, seller'],
+['shops.read','Xem cửa hàng',1,1,1,1,1],
+['shops.review · suspend.request','Duyệt shop, đề nghị khóa',1,1,0,0,1],
+['shops.suspend.decide · unsuspend','Quyết khóa, mở shop',1,0,0,0,1],
+['shops.bank.read / review','Tài khoản ngân hàng shop','đọc, duyệt',0,0,'đọc, duyệt','đọc'],
+['categories.read / write','Danh mục','đọc, ghi','đọc',0,'đọc','đọc, ghi'],
+['fees.category.read / write','Phí theo danh mục','đọc, ghi',0,0,'đọc, ghi','đọc'],
+['products.read / review','Sản phẩm, kiểm duyệt','đọc, duyệt','đọc, duyệt','đọc',0,'đọc'],
+['banned_keywords.read / write','Từ khóa cấm','đọc, ghi','đọc, ghi',0,0,'đọc'],
+['vouchers.read / write','Voucher nền tảng','đọc, ghi',0,'đọc','đọc','đọc, ghi'],
+['flash_sales.read / write / items.approve','Flash sale','đọc, ghi, duyệt','đọc, duyệt',0,0,'đọc, ghi, duyệt'],
+['coins.credit','Cộng Xu',1,0,0,1,0],
+['orders.read / review.resolve','Đơn hàng','đọc, xử lý',0,'đọc','đọc','đọc, xử lý'],
+['reports.read','Báo cáo',1,0,0,1,1],
+['returns.read / resolve','Trả hàng','đọc, xử lý',0,'đọc, xử lý','đọc','đọc, xử lý'],
+['fees.payment.read / write','Phí thanh toán','đọc, ghi',0,0,'đọc, ghi','đọc'],
+['ledger.read / reconciliation.write / escrow.release','Sổ cái, đối soát, escrow','đủ 3',0,0,'đủ 3','đọc'],
+['refunds.read / create / approve / settle','Hoàn tiền','đủ 4',0,'đọc, tạo','đủ 4','đọc'],
+['payouts.read / decide','Rút tiền của seller','đọc, quyết',0,0,'đọc, quyết','đọc'],
+['carriers.read / write','Nhà vận chuyển','đọc, ghi',0,0,0,'đọc, ghi'],
+['payment_methods.read / write','Phương thức thanh toán','đọc, ghi',0,0,'đọc','đọc, ghi'],
+['search.reindex','Reindex tìm kiếm',1,0,0,0,1],
+['sites.read / suspend / domains.write','Website cửa hàng','đọc, khóa, xóa miền','đọc, khóa','đọc',0,'đọc, khóa, xóa miền'],
+['audit_logs.read · approvals.read','Nhật ký, hàng chờ duyệt',1,1,1,1,1],
+['users.role.write · staff.create','Đổi vai trò, tạo staff (chỉ super_admin)',0,0,0,0,0]];
+const cell=v=>v===1?'<span class="on">có</span>':v===0?'<span class="off">—</span>':`<span class="on">${v}</span>`;
+document.getElementById('rbac').innerHTML=RB.map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td>${r.slice(2).map(v=>`<td class="c">${cell(v)}</td>`).join('')}</tr>`).join('');
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>{try{mermaid.initialize({startOnLoad:false});mermaid.run({querySelector:'pre.mmd'}).then(()=>{document.body.dataset.done=1}).catch(()=>{document.body.dataset.done='err'})}catch(e){}}</script>
+</body>
+</html>

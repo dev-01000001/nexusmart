@@ -1,0 +1,200 @@
+- generic [ref=e2]:
+  - note [ref=e3]: Giao nhanh 2 đến 4 giờ nội thành cho đơn đặt trước 17h
+  - banner [ref=e4]:
+    - generic [ref=e5]:
+      - link "Logo Kho Basic Sài Gòn Kho Basic Sài Gòn" [ref=e6] [cursor=pointer]:
+        - /url: /
+        - img "Logo Kho Basic Sài Gòn" [ref=e8]
+        - generic [ref=e9]: Kho Basic Sài Gòn
+      - generic [ref=e11]:
+        - button "Tìm kiếm tại Kho Basic Sài Gòn" [ref=e12] [cursor=pointer]
+        - link "Giỏ hàng" [ref=e13] [cursor=pointer]:
+          - /url: /cart
+        - button "Mở trình đơn cửa hàng" [ref=e14] [cursor=pointer]
+  - main [ref=e15]:
+    - generic [ref=e17]:
+      - generic [ref=e19]:
+        - navigation "Điều hướng phân cấp" [ref=e20]:
+          - list [ref=e21]:
+            - listitem [ref=e22]:
+              - link "Trang chủ" [ref=e23] [cursor=pointer]:
+                - /url: /
+            - listitem [aria-hidden] [ref=e24]
+            - listitem [ref=e27]:
+              - link "Sản phẩm" [ref=e28] [cursor=pointer]:
+                - /url: /products
+            - listitem [aria-hidden] [ref=e29]
+            - listitem [ref=e32]:
+              - link "Áo khoác Gió nhẹ gấp gọn Xám tro" [disabled] [ref=e33]
+        - generic [ref=e34]:
+          - generic [ref=e35]:
+            - img "Áo khoác Gió nhẹ gấp gọn Xám tro" [ref=e37]
+            - generic [ref=e38]:
+              - button "Xem ảnh 1" [pressed] [ref=e39] [cursor=pointer]
+              - button "Xem ảnh 2" [ref=e40] [cursor=pointer]
+              - button "Xem ảnh 3" [ref=e41] [cursor=pointer]
+              - button "Xem ảnh 4" [ref=e42] [cursor=pointer]
+          - generic [ref=e43]:
+            - generic [ref=e44]:
+              - heading "Áo khoác Gió nhẹ gấp gọn Xám tro" [level=1] [ref=e45]
+              - generic [ref=e46]:
+                - generic [ref=e47]:
+                  - generic [ref=e48]: 429.000₫
+                  - generic [ref=e49]: 499.000₫
+                - generic [ref=e50]: "-14%"
+            - generic [ref=e51]:
+              - generic [ref=e52]:
+                - generic [ref=e53]: Định lượng
+                - generic [ref=e54]: 95gsm
+              - generic [ref=e55]:
+                - generic [ref=e56]: Phom dáng
+                - generic [ref=e57]: Relaxed layering mặc ngoài áo thun
+              - generic [ref=e58]:
+                - generic [ref=e59]: Sẵn kho
+                - generic [ref=e60]: "4"
+            - generic [ref=e61]:
+              - generic [ref=e62]: "Màu sắc: Xám tro"
+              - radiogroup "Chọn màu sắc" [ref=e63]:
+                - radio "Xám tro" [checked] [ref=e64] [cursor=pointer]
+            - generic [ref=e67]:
+              - generic [ref=e68]: "Kích cỡ: S"
+              - radiogroup "Chọn kích cỡ" [ref=e69]:
+                - radio "S" [checked] [ref=e70] [cursor=pointer]
+                - radio "M" [disabled]
+                - radio "L" [ref=e72] [cursor=pointer]
+                - radio "XL" [ref=e74] [cursor=pointer]
+                - radio "2XL" [disabled]
+            - generic [ref=e76]:
+              - generic [ref=e77]:
+                - button "Giảm số lượng" [disabled]
+                - generic [ref=e78]: "1"
+                - button "Tăng số lượng" [ref=e79] [cursor=pointer]
+              - generic [ref=e80]: Còn 4 sản phẩm sẵn giao
+            - generic [ref=e81]:
+              - generic [ref=e82]:
+                - generic [ref=e83]: Mã giảm giá Kho Basic Sài Gòn
+                - link "Lưu mã" [ref=e84] [cursor=pointer]:
+                  - /url: /vouchers
+              - generic [ref=e87]:
+                - strong [ref=e88]: SAIGON25
+                - text: ", giảm 25.000₫ (đơn từ 350.000₫)"
+            - generic [ref=e90]:
+              - button "Thêm vào giỏ" [ref=e91] [cursor=pointer]
+              - button "Mua ngay (429.000₫)" [ref=e92] [cursor=pointer]
+            - generic [ref=e93]:
+              - generic [ref=e94]:
+                - heading [level=3] [ref=e95]:
+                  - button "Thông tin sản phẩm" [expanded] [ref=e96] [cursor=pointer]
+                - region "Thông tin sản phẩm" [ref=e97]:
+                  - generic [ref=e98]:
+                    - paragraph [ref=e99]: Áo khoác gió siêu nhẹ chỉ khoảng 210 gram toàn áo, lớp vải lì không sột soạt mạnh, dùng linh hoạt cả mùa nắng lẫn mưa nhẹ.
+                    - list [ref=e100]:
+                      - listitem [ref=e101]: Chắn gió và chống nắng nhẹ, có thể gấp gọn vào chính túi áo mang theo balo.
+                      - listitem [ref=e102]: Hai túi sườn khóa kéo giấu kín và túi trong đựng ví, điện thoại.
+              - heading [level=3] [ref=e104]:
+                - button "Đổi trả & giao hàng" [ref=e105] [cursor=pointer]
+              - heading [level=3] [ref=e107]:
+                - button "Đánh giá khách hàng" [ref=e108] [cursor=pointer]
+        - generic [ref=e110]:
+          - generic [ref=e111]:
+            - generic [ref=e112]: Chất liệu
+            - generic [ref=e113]: 100% Nylon Ripstop mờ trượt nước nhẹ (PFC-free)
+          - generic [ref=e114]:
+            - generic [ref=e115]: Xuất xứ
+            - generic [ref=e116]: TP. Hồ Chí Minh, Việt Nam
+      - region "Sản phẩm cùng cửa hàng" [ref=e117]:
+        - generic [ref=e118]:
+          - generic [ref=e119]:
+            - heading "Sản phẩm cùng cửa hàng" [level=2] [ref=e120]
+            - link "Xem tất cả" [ref=e121] [cursor=pointer]:
+              - /url: /products
+          - generic [ref=e122]:
+            - article [ref=e123]:
+              - link [aria-hidden] [ref=e124] [cursor=pointer]:
+                - /url: /products/quan-short-chay-bo-5-inch-xam-dam
+                - generic: "-22%"
+              - generic [ref=e127]:
+                - generic "1 màu" [ref=e129]:
+                  - generic "Xám đậm" [ref=e130]
+                - generic [ref=e132]:
+                  - generic [ref=e133]: 219.000₫
+                  - generic [ref=e134]: 279.000₫
+                - link "Quần Short Chạy bộ 5 inch Xám đậm" [ref=e135] [cursor=pointer]:
+                  - /url: /products/quan-short-chay-bo-5-inch-xam-dam
+            - article [ref=e136]:
+              - link [aria-hidden] [ref=e137] [cursor=pointer]:
+                - /url: /products/quan-short-daily-cotton-7-inch-be
+                - generic: Flash Sale
+              - generic [ref=e140]:
+                - generic "2 màu" [ref=e142]:
+                  - generic "Be cát" [ref=e143]
+                  - generic "Xám đá" [ref=e144]
+                - generic [ref=e146]:
+                  - generic [ref=e147]: 249.000₫
+                  - generic [ref=e148]: 289.000₫
+                - link "Quần Short Daily Cotton 7 inch Be cát" [ref=e149] [cursor=pointer]:
+                  - /url: /products/quan-short-daily-cotton-7-inch-be
+            - article [ref=e150]:
+              - link [aria-hidden] [ref=e151] [cursor=pointer]:
+                - /url: /products/ao-thun-oversize-heavyweight-than-chi
+              - generic [ref=e154]:
+                - generic "2 màu" [ref=e156]:
+                  - generic "Than chì" [ref=e157]
+                  - generic "Trắng ngà lạnh" [ref=e158]
+                - generic [ref=e159]: 239.000₫
+                - link "Áo thun Oversize 260gsm Than chì" [ref=e162] [cursor=pointer]:
+                  - /url: /products/ao-thun-oversize-heavyweight-than-chi
+            - article [ref=e163]:
+              - link [aria-hidden] [ref=e164] [cursor=pointer]:
+                - /url: /products/ao-thun-the-thao-dryfit-xanh-co-vit
+                - generic: Flash Sale
+              - generic [ref=e167]:
+                - generic "2 màu" [ref=e169]:
+                  - generic "Xanh cổ vịt" [ref=e170]
+                  - generic "Than chì" [ref=e171]
+                - generic [ref=e173]:
+                  - generic [ref=e174]: 159.000₫
+                  - generic [ref=e175]: 199.000₫
+                - link "Áo thun Thể thao Dry-Fit Xanh cổ vịt" [ref=e176] [cursor=pointer]:
+                  - /url: /products/ao-thun-the-thao-dryfit-xanh-co-vit
+      - generic [ref=e177]:
+        - generic [ref=e178]:
+          - generic [ref=e179]: 429.000₫
+          - generic [ref=e181]: "Màu sắc: Xám tro · Kích cỡ: S"
+        - generic [ref=e182]:
+          - button "Thêm vào giỏ hàng" [ref=e183] [cursor=pointer]
+          - button "Mua ngay" [ref=e184] [cursor=pointer]
+  - contentinfo [ref=e185]:
+    - generic [ref=e186]:
+      - generic [ref=e187]:
+        - paragraph [ref=e188]: Kho Basic Sài Gòn
+        - paragraph [ref=e189]: Đồ chạy bộ Dry-Fit siêu nhẹ và trang phục vận động cho khí hậu miền Nam
+      - generic [ref=e190]:
+        - paragraph [ref=e191]: Cửa hàng
+        - link "Sản phẩm" [ref=e192] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=e193] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=e194] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Giới thiệu" [ref=e195] [cursor=pointer]:
+          - /url: /about
+        - link "Chính sách" [ref=e196] [cursor=pointer]:
+          - /url: /policies
+      - generic [ref=e197]:
+        - paragraph [ref=e198]: Khách hàng
+        - link "Giỏ hàng" [ref=e199] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=e200] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=e201] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=e202] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=e204]:
+      - generic [ref=e205]: © Kho Basic Sài Gòn
+      - generic [ref=e206]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=e207] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=e209] [cursor=pointer]

@@ -1,0 +1,35 @@
+- generic [active] [ref=f4e1]:
+  - generic [ref=f4e4]:
+    - generic [ref=f4e5]:
+      - generic [ref=f4e6]:
+        - link "NexusMart" [ref=f4e7] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f4e12]:
+          - heading "Quên mật khẩu" [level=1] [ref=f4e13]
+          - paragraph [ref=f4e16]: Nhận liên kết đặt lại mật khẩu qua email đã đăng ký tài khoản NexusMart.
+          - generic [ref=f4e19]:
+            - status [ref=f4e20]:
+              - generic [ref=f4e23]: Nhập địa chỉ email đã đăng ký để nhận liên kết đặt lại mật khẩu (hiệu lực 15 phút, dùng một lần).
+            - group [ref=f4e24]:
+              - generic [ref=f4e25]: Địa chỉ email đã đăng ký
+              - textbox "Địa chỉ email đã đăng ký" [ref=f4e26]:
+                - /placeholder: tenban@nexusmart.vn
+            - button "Gửi liên kết đặt lại mật khẩu" [ref=f4e27] [cursor=pointer]
+            - generic [ref=f4e28]:
+              - generic [ref=f4e29]:
+                - text: Nhớ mật khẩu rồi?
+                - link "Quay lại đăng nhập" [ref=f4e30] [cursor=pointer]:
+                  - /url: /dang-nhap
+              - link "Tạo tài khoản" [ref=f4e31] [cursor=pointer]:
+                - /url: /dang-ky
+      - generic [ref=f4e33]:
+        - link "Danh bạ gian hàng" [ref=f4e34] [cursor=pointer]:
+          - /url: /#danh-ba-gian-hang
+        - generic [ref=f4e35]:
+          - link "Trợ giúp" [ref=f4e36] [cursor=pointer]:
+            - /url: /tro-giup
+          - link "Về NexusMart" [ref=f4e37] [cursor=pointer]:
+            - /url: /ve-nexusmart
+    - paragraph [ref=f4e41]: Cửa hàng mang tên bạn, tồn kho đồng bộ theo từng SKU, thanh toán COD và VietQR minh bạch.
+  - region "Notifications alt+T"
+  - alert [ref=f4e42]

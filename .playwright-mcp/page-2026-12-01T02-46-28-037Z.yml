@@ -1,0 +1,180 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - note [ref=f1e3]: Giao nhanh 2–4 giờ nội thành cho đơn hàng đặt trước 17:00
+    - banner [ref=f1e4]:
+      - generic [ref=f1e5]:
+        - link "Logo Kho Basic Sài Gòn Kho Basic Sài Gòn" [ref=f1e6] [cursor=pointer]:
+          - /url: /
+          - img "Logo Kho Basic Sài Gòn" [ref=f1e8]
+          - generic [ref=f1e9]: Kho Basic Sài Gòn
+        - navigation "Điều hướng cửa hàng" [ref=f1e11]:
+          - link "Sản phẩm" [ref=f1e12] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f1e13] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f1e14] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f1e15] [cursor=pointer]:
+            - /url: /about
+        - generic [ref=f1e16]:
+          - button "Tìm kiếm tại Kho Basic Sài Gòn" [ref=f1e17] [cursor=pointer]
+          - link "Đơn hàng" [ref=f1e18] [cursor=pointer]:
+            - /url: /orders
+          - link "Tài khoản" [ref=f1e19] [cursor=pointer]:
+            - /url: /account
+          - link "Giỏ hàng" [ref=f1e20] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f1e21]: Giỏ
+    - main [ref=f1e22]:
+      - generic [ref=f1e25]:
+        - generic [ref=f1e26]:
+          - generic [ref=f1e27]:
+            - heading "Tài khoản" [level=1] [ref=f1e28]
+            - paragraph [ref=f1e29]: Kiểm Nghiệm Sáu · Kho Basic Sài Gòn
+          - generic [ref=f1e30]:
+            - link "Đơn hàng 0" [ref=f1e31] [cursor=pointer]:
+              - /url: /orders
+              - generic [ref=f1e32]: Đơn hàng
+              - generic [ref=f1e33]: "0"
+            - button "Đăng xuất" [ref=f1e34] [cursor=pointer]
+        - generic [ref=f1e36]:
+          - tablist "Danh mục tài khoản" [ref=f1e38]:
+            - tab "Hồ sơ" [selected] [ref=f1e39] [cursor=pointer]
+            - tab "Thông báo 1" [ref=f1e41] [cursor=pointer]:
+              - generic [ref=f1e42]: Thông báo
+              - generic [ref=f1e43]: "1"
+            - tab "Sổ địa chỉ 0" [ref=f1e44] [cursor=pointer]:
+              - generic [ref=f1e45]: Sổ địa chỉ
+              - generic [ref=f1e46]: "0"
+            - tab "Mã giảm giá 1" [ref=f1e47] [cursor=pointer]:
+              - generic [ref=f1e48]: Mã giảm giá
+              - generic [ref=f1e49]: "1"
+            - tab "Yêu thích 0" [ref=f1e50] [cursor=pointer]:
+              - generic [ref=f1e51]: Yêu thích
+              - generic [ref=f1e52]: "0"
+          - tabpanel "Hồ sơ" [ref=f1e53]:
+            - region "Hồ sơ" [ref=f1e54]:
+              - generic [ref=f1e55]:
+                - heading "Hồ sơ" [level=2] [ref=f1e57]
+                - paragraph [ref=f1e58]: Thông tin liên hệ được dùng khi đặt hàng và nhận thông báo giao hàng.
+              - generic [ref=f1e60]:
+                - generic [ref=f1e61]:
+                  - generic [ref=f1e62]: Thông tin tài khoản
+                  - button "Sửa" [ref=f1e64] [cursor=pointer]
+                - generic [ref=f1e66]:
+                  - generic [ref=f1e67]:
+                    - term [ref=f1e68]: Họ và tên
+                    - definition [ref=f1e69]: Kiểm Nghiệm Sáu
+                  - generic [ref=f1e70]:
+                    - term [ref=f1e71]: Email
+                    - definition [ref=f1e72]: f06-check-3122313@example.com
+                  - generic [ref=f1e73]:
+                    - term [ref=f1e74]: Số điện thoại
+                    - definition [ref=f1e75]:
+                      - generic [ref=f1e76]: "0933122313"
+                  - generic [ref=f1e78]:
+                    - term [ref=f1e79]: Tham gia
+                    - definition [ref=f1e80]: 01/12/2026
+            - region "Xác minh số điện thoại" [ref=f1e81]:
+              - generic [ref=f1e82]:
+                - generic [ref=f1e83]:
+                  - heading "Xác minh số điện thoại" [level=2] [ref=f1e84]
+                  - generic [ref=f1e85]: Đã xác minh
+                - paragraph [ref=f1e87]: Cần thiết khi thanh toán khi nhận hàng (COD) và nhận thông báo giao hàng.
+              - generic [ref=f1e90]:
+                - paragraph [ref=f1e191]:
+                  - text: Số điện thoại
+                  - strong [ref=f1e192]: "0933122313"
+                  - text: đã được xác minh. Tài khoản đủ điều kiện xác thực khi đặt hàng thanh toán khi nhận hàng (COD).
+                - alert [ref=f1e193]:
+                  - generic [ref=f1e194]: Đã xác minh số điện thoại.
+            - region "Cài đặt thông báo" [ref=f1e105]:
+              - generic [ref=f1e106]:
+                - heading "Cài đặt thông báo" [level=2] [ref=f1e108]
+                - paragraph [ref=f1e109]: Chọn kênh nhận cập nhật về đơn hàng, ưu đãi và bảo mật tài khoản.
+              - generic [ref=f1e113]:
+                - generic [ref=f1e114]:
+                  - generic [ref=f1e115]:
+                    - paragraph [ref=f1e116]: Đơn hàng & vận chuyển
+                    - generic [ref=f1e117]:
+                      - generic [ref=f1e118] [cursor=pointer]:
+                        - checkbox "Trong ứng dụng" [checked] [ref=f1e119]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f1e120]: Trong ứng dụng
+                      - generic [ref=f1e121] [cursor=pointer]:
+                        - checkbox "Email" [checked] [ref=f1e122]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f1e123]: Email
+                  - generic [ref=f1e124]:
+                    - paragraph [ref=f1e125]: Khuyến mãi & mã giảm giá
+                    - generic [ref=f1e126]:
+                      - generic [ref=f1e127] [cursor=pointer]:
+                        - checkbox "Trong ứng dụng" [checked] [ref=f1e128]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f1e129]: Trong ứng dụng
+                      - generic [ref=f1e130] [cursor=pointer]:
+                        - checkbox "Email" [checked] [ref=f1e131]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f1e132]: Email
+                  - generic [ref=f1e133]:
+                    - paragraph [ref=f1e134]: Hệ thống & bảo mật
+                    - generic [ref=f1e135]:
+                      - generic [ref=f1e136] [cursor=pointer]:
+                        - checkbox "Trong ứng dụng" [checked] [ref=f1e137]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f1e138]: Trong ứng dụng
+                      - generic [ref=f1e139] [cursor=pointer]:
+                        - checkbox "Email" [checked] [ref=f1e140]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f1e141]: Email
+                - button "Lưu cài đặt thông báo" [ref=f1e142] [cursor=pointer]
+            - region "Đơn hàng gần đây" [ref=f1e143]:
+              - generic [ref=f1e144]:
+                - heading "Đơn hàng gần đây" [level=2] [ref=f1e146]
+                - paragraph [ref=f1e147]: Tổng cộng 0 đơn hàng đã đặt tại Kho Basic Sài Gòn.
+                - link "Xem tất cả (0)" [ref=f1e149] [cursor=pointer]:
+                  - /url: /orders
+              - generic [ref=f1e151]:
+                - heading "Chưa có đơn hàng nào" [level=3] [ref=f1e157]
+                - paragraph [ref=f1e158]: Bắt đầu mua sắm để theo dõi tiến trình giao hàng tại đây.
+                - link "Xem sản phẩm" [ref=f1e160] [cursor=pointer]:
+                  - /url: /products
+    - contentinfo [ref=f1e161]:
+      - generic [ref=f1e162]:
+        - generic [ref=f1e163]:
+          - paragraph [ref=f1e164]: Kho Basic Sài Gòn
+          - paragraph [ref=f1e165]: Đồ chạy bộ Dry-Fit siêu nhẹ và trang phục vận động cho khí hậu miền Nam
+        - generic [ref=f1e166]:
+          - paragraph [ref=f1e167]: Cửa hàng
+          - link "Sản phẩm" [ref=f1e168] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f1e169] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f1e170] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f1e171] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f1e172] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f1e173]:
+          - paragraph [ref=f1e174]: Khách hàng
+          - link "Giỏ hàng" [ref=f1e175] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f1e176] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f1e177] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f1e178] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f1e180]:
+        - generic [ref=f1e181]: © Kho Basic Sài Gòn
+        - generic [ref=f1e182]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f1e183] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f1e185] [cursor=pointer]
+    - region "Thông báo alt+T":
+      - list:
+        - listitem [ref=f1e195]:
+          - generic [ref=f1e196]: Đã xác minh số điện thoại.
+  - alert [ref=f1e189]

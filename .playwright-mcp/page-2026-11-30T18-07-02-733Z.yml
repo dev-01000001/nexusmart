@@ -1,0 +1,1888 @@
+- generic [active] [ref=f8e1]:
+  - banner [ref=f8e2]:
+    - generic [ref=f8e3]:
+      - heading "Bản đồ kiến trúc NexusMart" [level=1] [ref=f8e4]
+      - paragraph [ref=f8e5]: Trình duyệt chỉ nói chuyện với web BFF; web gọi một gateway; sau gateway là 11 service, mỗi service giữ kho dữ liệu riêng, gọi nhau bằng gRPC và báo tin cho nhau qua NATS. Người mua chỉ mua trên website riêng của từng cửa hàng.
+      - generic [ref=f8e6]:
+        - generic [ref=f8e7]:
+          - generic [ref=f8e8]: "13"
+          - text: service (11 Go, 2 Rust)
+        - generic [ref=f8e9]:
+          - generic [ref=f8e10]: "10"
+          - text: DB PostgreSQL tách biệt
+        - generic [ref=f8e11]:
+          - generic [ref=f8e12]: "32"
+          - text: subject event NATS
+        - generic [ref=f8e13]:
+          - generic [ref=f8e14]: "183"
+          - text: route BFF tường minh
+        - generic [ref=f8e15]:
+          - generic [ref=f8e16]: "9"
+          - text: trạng thái đơn hàng
+        - generic [ref=f8e17]:
+          - generic [ref=f8e18]: "10"
+          - text: trạng thái trả hàng
+      - generic [ref=f8e19]:
+        - generic [ref=f8e20]: Gọi đồng bộ (HTTP, gRPC)
+        - generic [ref=f8e22]: Event bất đồng bộ (NATS)
+        - generic [ref=f8e24]: Tiền, thanh toán
+        - generic [ref=f8e26]: Bù trừ, lỗi, chặn
+  - generic [ref=f8e29]:
+    - figure "Nét đứt chạy là đường đi của một request từ người dùng tới service. Webhook của cổng thanh toán và hãng vận chuyển vào gateway rồi được chuyển nguyên raw body sang cổng HTTP của payment (:8086) và shipping (:8087), không qua gRPC." [ref=f8e30]:
+      - 'img "Toàn cảnh: người dùng đi qua web BFF tới gateway, gateway gọi gRPC tới 11 service; các service trao đổi event qua NATS, mỗi service có kho dữ liệu riêng, một số gọi nhà cung cấp ngoài; toàn bộ đẩy log, metric, trace sang stack giám sát và aiops." [ref=f8e33]':
+        - generic [ref=f8e35]: Người dùng
+        - generic [ref=f8e37]: Biên
+        - generic [ref=f8e39]: Service nghiệp vụ
+        - generic [ref=f8e41]: Kho dữ liệu
+        - generic [ref=f8e43]: Nhà cung cấp ngoài
+        - generic [ref=f8e45]: Giám sát · profile obs, bật bằng make obs-up
+        - generic [ref=f8e46]:
+          - generic [ref=f8e48]: Người mua
+          - generic [ref=f8e49]: website cửa hàng
+        - generic [ref=f8e50]:
+          - generic [ref=f8e52]: Người bán
+          - generic [ref=f8e53]: Kênh Người Bán
+        - generic [ref=f8e54]:
+          - generic [ref=f8e56]: Quản trị
+          - generic [ref=f8e57]: 6 vai trò nội bộ
+        - generic [ref=f8e58]:
+          - generic [ref=f8e60]: Webhook đến
+          - generic [ref=f8e61]: từ nhà cung cấp
+        - generic [ref=f8e62]:
+          - generic [ref=f8e64]: Cloudflare (prod)
+          - generic [ref=f8e65]: Tunnel, tên miền riêng
+        - generic [ref=f8e66]:
+          - generic [ref=f8e68]: web · Next.js 15
+          - generic [ref=f8e69]: định tuyến theo Host
+          - generic [ref=f8e70]: 183 route BFF /api/*
+          - generic [ref=f8e71]: cookie host-only
+        - generic [ref=f8e72]:
+          - generic [ref=f8e74]: gateway · Go chi
+          - generic [ref=f8e75]: JWT, token bị thu hồi
+          - generic [ref=f8e76]: RBAC, rate limit, Redis
+          - generic [ref=f8e77]: proxy webhook, SSE, WS
+          - generic [ref=f8e78]: upload ảnh lên S3
+        - generic [ref=f8e82]: mạng bff
+        - generic [ref=f8e84]: gRPC
+        - generic [ref=f8e85]:
+          - generic [ref=f8e87]: user
+          - generic [ref=f8e88]: user_db · Redis
+        - generic [ref=f8e89]:
+          - generic [ref=f8e91]: product
+          - generic [ref=f8e92]: product_db
+        - generic [ref=f8e93]:
+          - generic [ref=f8e95]: payment
+          - generic [ref=f8e96]: payment_db · Rust
+        - generic [ref=f8e97]:
+          - generic [ref=f8e99]: cart
+          - generic [ref=f8e100]: chỉ Redis
+        - generic [ref=f8e101]:
+          - generic [ref=f8e103]: promotion
+          - generic [ref=f8e104]: promotion_db · Redis
+        - generic [ref=f8e105]:
+          - generic [ref=f8e107]: shipping
+          - generic [ref=f8e108]: shipping_db · Redis
+        - generic [ref=f8e109]:
+          - generic [ref=f8e111]: order
+          - generic [ref=f8e112]: order_db · saga
+        - generic [ref=f8e113]:
+          - generic [ref=f8e115]: search
+          - generic [ref=f8e116]: search_db · Meili
+        - generic [ref=f8e117]:
+          - generic [ref=f8e119]: notification
+          - generic [ref=f8e120]: notification_db
+        - generic [ref=f8e121]:
+          - generic [ref=f8e123]: chat
+          - generic [ref=f8e124]: chat_db · Redis
+        - generic [ref=f8e125]: Không service nào đọc
+        - generic [ref=f8e126]: DB của service khác
+        - generic [ref=f8e127]:
+          - generic [ref=f8e129]: assistant
+          - generic [ref=f8e130]: assistant_db · Redis
+        - generic [ref=f8e132]: NATS JetStream · NEXUSMART + NEXUSMART_DLQ
+        - generic [ref=f8e133]:
+          - generic [ref=f8e135]: Postgres 16
+          - generic [ref=f8e136]: 9 DB
+        - generic [ref=f8e137]:
+          - generic [ref=f8e139]: pgvector
+          - generic [ref=f8e140]: search_db
+        - generic [ref=f8e141]:
+          - generic [ref=f8e143]: Meilisearch
+          - generic [ref=f8e144]: từ khóa
+        - generic [ref=f8e145]:
+          - generic [ref=f8e147]: Redis 7
+          - generic [ref=f8e148]: giỏ, Lua
+        - generic [ref=f8e149]:
+          - generic [ref=f8e151]: SeaweedFS
+          - generic [ref=f8e152]: ảnh S3
+        - generic [ref=f8e153]:
+          - generic [ref=f8e155]: Cổng thanh toán
+          - generic [ref=f8e156]: VietQR (payOS, SePay), ZaloPay
+        - generic [ref=f8e157]:
+          - generic [ref=f8e159]: Hãng vận chuyển
+          - generic [ref=f8e160]: GHN, GHTK, mock_express
+        - generic [ref=f8e161]:
+          - generic [ref=f8e163]: Email
+          - generic [ref=f8e164]: "SMTP: Mailpit, Resend"
+        - generic [ref=f8e165]:
+          - generic [ref=f8e167]: LLM
+          - generic [ref=f8e168]: mock hoặc Anthropic
+        - generic [ref=f8e169]:
+          - generic [ref=f8e171]: Cloudflare API
+          - generic [ref=f8e172]: tên miền riêng, gọi từ user
+        - generic [ref=f8e173]: Cổng thanh toán và hãng
+        - generic [ref=f8e174]: gọi ngược webhook về gateway
+        - generic [ref=f8e175]:
+          - generic [ref=f8e177]: 13 service
+          - generic [ref=f8e178]: log JSON, /metrics
+        - generic [ref=f8e179]:
+          - generic [ref=f8e181]: OTel Collector
+          - generic [ref=f8e182]: trace OTLP, scrape
+        - generic [ref=f8e183]:
+          - generic [ref=f8e185]: Prometheus · Loki · Tempo
+          - generic [ref=f8e186]: metric · log · trace
+        - generic [ref=f8e187]:
+          - generic [ref=f8e189]: Grafana · Alertmanager
+          - generic [ref=f8e190]: dashboard, cảnh báo
+        - generic [ref=f8e191]:
+          - generic [ref=f8e193]: Telegram
+          - generic [ref=f8e194]: báo sự cố cho người trực
+        - generic [ref=f8e195]:
+          - generic [ref=f8e197]: aiops · Rust
+          - generic [ref=f8e198]: 127.0.0.1, Z-score, EWMA
+        - generic [ref=f8e200]: poll
+        - generic [ref=f8e202]: sự cố
+      - generic [ref=f8e203]:
+        - text: Nét đứt chạy là đường đi của một request từ người dùng tới service. Webhook của cổng thanh toán và hãng vận chuyển vào gateway rồi được chuyển nguyên raw body sang cổng HTTP của
+        - code [ref=f8e204]: payment
+        - text: (:8086) và
+        - code [ref=f8e205]: shipping
+        - text: (:8087), không qua gRPC.
+    - generic [ref=f8e206]:
+      - paragraph [ref=f8e207]:
+        - text: Một lối vào duy nhất. web gọi gateway qua mạng Docker nội bộ
+        - code [ref=f8e208]: bff
+        - text: (
+        - code [ref=f8e209]: 172.31.250.0/28
+        - text: ", alias"
+        - code [ref=f8e210]: gateway-bff:8080
+        - text: ), nên gateway không cần bật CORS.
+      - paragraph [ref=f8e211]:
+        - text: Hai instance Postgres.
+        - code [ref=f8e212]: postgres
+        - text: chứa 9 DB;
+        - code [ref=f8e213]: search-postgres
+        - text: (pgvector) chỉ chứa
+        - code [ref=f8e214]: search_db
+        - text: .
+        - code [ref=f8e215]: cart
+        - text: và
+        - code [ref=f8e216]: gateway
+        - text: chỉ dùng Redis,
+        - code [ref=f8e217]: aiops
+        - text: không có DB.
+      - paragraph [ref=f8e218]:
+        - text: aiops nằm ngoài luồng mua hàng. Chỉ chạy khi
+        - code [ref=f8e219]: make obs-up
+        - text: ", nghe"
+        - code [ref=f8e220]: 127.0.0.1:8092
+        - text: ", gateway không proxy tới nó."
+  - navigation "Mục lục" [ref=f8e223]:
+    - link "Định tuyến theo Host" [ref=f8e224] [cursor=pointer]:
+      - /url: "#dinh-tuyen"
+    - link "Một request đi qua những lớp nào" [ref=f8e225] [cursor=pointer]:
+      - /url: "#request"
+    - link "Đăng nhập, xoay token, thu hồi" [ref=f8e226] [cursor=pointer]:
+      - /url: "#phien"
+    - link "Saga checkout" [ref=f8e227] [cursor=pointer]:
+      - /url: "#checkout"
+    - link "Máy trạng thái đơn hàng" [ref=f8e228] [cursor=pointer]:
+      - /url: "#don-hang"
+    - link "Máy trạng thái trả hàng" [ref=f8e229] [cursor=pointer]:
+      - /url: "#tra-hang"
+    - link "Webhook thanh toán" [ref=f8e230] [cursor=pointer]:
+      - /url: "#thanh-toan"
+    - link "Sổ cái ghi kép và escrow" [ref=f8e231] [cursor=pointer]:
+      - /url: "#so-cai"
+    - link "Outbox, NATS, DLQ và bản đồ event" [ref=f8e232] [cursor=pointer]:
+      - /url: "#event"
+    - link "Vận chuyển" [ref=f8e233] [cursor=pointer]:
+      - /url: "#van-chuyen"
+    - link "Khuyến mãi và flash sale" [ref=f8e234] [cursor=pointer]:
+      - /url: "#khuyen-mai"
+    - link "Tìm kiếm hybrid" [ref=f8e235] [cursor=pointer]:
+      - /url: "#tim-kiem"
+    - link "Chat thời gian thực và trợ lý AI" [ref=f8e236] [cursor=pointer]:
+      - /url: "#chat-ai"
+    - link "Website cửa hàng" [ref=f8e237] [cursor=pointer]:
+      - /url: "#website"
+    - link "Ma trận quyền quản trị" [ref=f8e238] [cursor=pointer]:
+      - /url: "#phan-quyen"
+    - link "Giám sát và AIOps" [ref=f8e239] [cursor=pointer]:
+      - /url: "#giam-sat"
+    - link "Monorepo, build và triển khai" [ref=f8e240] [cursor=pointer]:
+      - /url: "#build"
+  - generic [ref=f8e242]:
+    - heading "Host quyết định bạn đang ở nền tảng hay ở một cửa hàng" [level=2] [ref=f8e243]
+    - paragraph [ref=f8e244]:
+      - text: Cùng một app Next.js phục vụ hai thế giới.
+      - code [ref=f8e245]: web/src/middleware.ts
+      - text: "đọc header Host: host gốc là nền tảng (giới thiệu, Kênh Người Bán, quản trị); subdomain hoặc tên miền riêng là website một cửa hàng, được rewrite nội bộ sang"
+      - code [ref=f8e246]: /s/[host]
+      - text: .
+    - document [ref=f8e249]:
+      - generic [ref=f8e251]:
+        - generic [ref=f8e264]:
+          - paragraph [ref=f8e270]: host gốc
+          - paragraph [ref=f8e276]: subdomain hoặc tên miền riêng
+          - paragraph [ref=f8e282]: có
+          - paragraph [ref=f8e288]: không
+          - paragraph [ref=f8e294]: đã có tên miền chính
+          - paragraph [ref=f8e300]: URL tiếng Việt cũ
+          - paragraph [ref=f8e306]: gọi thẳng /s/* từ ngoài
+          - paragraph [ref=f8e312]: mạng bff
+          - paragraph [ref=f8e318]: API mua hàng trên host gốc
+        - generic [ref=f8e319]:
+          - paragraph [ref=f8e326]: Trình duyệt
+          - paragraph [ref=f8e333]: middleware.ts đọc Host
+          - paragraph [ref=f8e340]: (shop) giới thiệu, /shops, đăng nhập
+          - paragraph [ref=f8e347]: (seller) /seller/**
+          - paragraph [ref=f8e354]: (admin) /admin/**
+          - paragraph [ref=f8e361]: "siteLookup: site PUBLISHED của shop ACTIVE?"
+          - paragraph [ref=f8e368]: rewrite nội bộ sang /s/[host]/**
+          - paragraph [ref=f8e375]: "404"
+          - paragraph [ref=f8e382]: 308 sang primary_host
+          - paragraph [ref=f8e389]: 308 sang slug tiếng Anh
+          - paragraph [ref=f8e396]: "BFF /api/*: shop_id suy từ Host, ép STOREFRONT"
+          - paragraph [ref=f8e403]: gateway-bff:8080
+    - generic [ref=f8e404]:
+      - paragraph [ref=f8e405]:
+        - text: Tenant lấy từ Host, không lấy từ client.
+        - code [ref=f8e406]: src/lib/server/siteLookup.ts
+        - text: và
+        - code [ref=f8e407]: storefront.ts
+        - text: gắn
+        - code [ref=f8e408]: sales_channel=STOREFRONT
+        - text: +
+        - code [ref=f8e409]: storefront_shop_id
+        - text: vào mọi thao tác mua; web không bao giờ gửi
+        - code [ref=f8e410]: MARKETPLACE
+        - text: .
+      - paragraph [ref=f8e411]:
+        - text: Hai thế giới chặn nhau.
+        - code [ref=f8e412]: /seller*
+        - text: ","
+        - code [ref=f8e413]: /admin*
+        - text: trả 404 trên host cửa hàng; API mua hàng (giỏ, checkout, đơn…) trả 404 trên host gốc.
+      - paragraph [ref=f8e414]:
+        - text: Mỗi site một phiên. Cookie
+        - code [ref=f8e415]: __Host-nm_at
+        - text: ","
+        - code [ref=f8e416]: __Host-nm_rt
+        - text: là HttpOnly, SameSite=Lax, không có
+        - code [ref=f8e417]: Domain=
+        - text: ", nên đăng nhập ở cửa hàng A không mang sang cửa hàng B."
+  - generic [ref=f8e419]:
+    - 'heading "Mỗi request bị kiểm hai lần: ở gateway và lại ở service" [level=2] [ref=f8e420]'
+    - paragraph [ref=f8e421]:
+      - text: Gateway lọc thô (rate limit, JWT, thu hồi, vai trò, capability) rồi chỉ chuyển header
+      - code [ref=f8e422]: "Authorization: Bearer"
+      - text: "xuống gRPC. Service không tin gateway: nó xác minh lại JWT và tự kiểm quyền theo từng đối tượng."
+    - document [ref=f8e425]:
+      - generic [ref=f8e426]: DB riêng
+      - generic [ref=f8e430]: service, vd. order
+      - generic [ref=f8e434]: Redis
+      - generic [ref=f8e438]: gateway
+      - generic [ref=f8e442]: web BFF
+      - generic [ref=f8e446]: Trình duyệt
+      - generic [ref=f8e450]:
+        - generic [ref=f8e452]: Redis lỗi thì trả 503,
+        - generic [ref=f8e453]: không cho qua
+      - generic [ref=f8e454]: POST /api/checkout,
+      - generic [ref=f8e455]: cookie host-only
+      - generic [ref=f8e456]: "1"
+      - generic [ref=f8e457]: kiểm Origin chống
+      - generic [ref=f8e458]: CSRF, suy shop_id
+      - generic [ref=f8e459]: từ Host
+      - generic [ref=f8e461]: "2"
+      - generic [ref=f8e462]: POST /api/v1/checkout,
+      - generic [ref=f8e463]: Bearer + Idempotency-Key
+      - generic [ref=f8e464]: "3"
+      - generic [ref=f8e465]: SecurityHeaders,
+      - generic [ref=f8e466]: trace OTel, log, giới
+      - generic [ref=f8e467]: hạn body
+      - generic [ref=f8e469]: "4"
+      - generic [ref=f8e470]: rate limit theo IP
+      - generic [ref=f8e471]: "5"
+      - generic [ref=f8e472]: xác minh JWT
+      - generic [ref=f8e473]: HS256
+      - generic [ref=f8e475]: "6"
+      - generic [ref=f8e476]: MGET revoked_jti +
+      - generic [ref=f8e477]: revoked_before
+      - generic [ref=f8e478]: "7"
+      - generic [ref=f8e479]: rate limit theo user,
+      - generic [ref=f8e480]: RequireRoles hoặc
+      - generic [ref=f8e481]: RequireCapability
+      - generic [ref=f8e483]: "8"
+      - generic [ref=f8e484]: gRPC, chỉ mang Authorization Bearer
+      - generic [ref=f8e485]: "9"
+      - generic [ref=f8e486]: interceptor xác
+      - generic [ref=f8e487]: minh lại JWT, bỏ
+      - generic [ref=f8e488]: qua x-user-*
+      - generic [ref=f8e490]: "10"
+      - generic [ref=f8e491]: kiểm quyền theo đối
+      - generic [ref=f8e492]: tượng, vd. đơn của
+      - generic [ref=f8e493]: chính buyer
+      - generic [ref=f8e495]: "11"
+      - generic [ref=f8e496]: đọc, ghi
+      - generic [ref=f8e497]: "12"
+      - generic [ref=f8e498]: kết quả gRPC
+      - generic [ref=f8e499]: "13"
+      - generic [ref=f8e500]: JSON + X-Trace-Id
+      - generic [ref=f8e501]: "14"
+      - generic [ref=f8e502]: JSON
+      - generic [ref=f8e503]: "15"
+    - heading "Ai được gọi RPC nào" [level=3] [ref=f8e504]
+    - document [ref=f8e507]:
+      - generic [ref=f8e509]:
+        - generic [ref=f8e518]:
+          - paragraph [ref=f8e524]: RPC trong publicRPCs
+          - paragraph [ref=f8e530]: RPC trong internalRPCs
+          - paragraph [ref=f8e536]: mọi RPC khác
+        - generic [ref=f8e537]:
+          - paragraph [ref=f8e544]: JWT người dùng, 15 phút, ký JWT_SECRET
+          - paragraph [ref=f8e551]: interceptor gRPC của service
+          - paragraph [ref=f8e558]: Token service, ký SERVICE_JWT_SECRET, dùng cho saga, consumer, watchdog
+          - paragraph [ref=f8e565]: cho người ẩn danh, từ chối token service
+          - paragraph [ref=f8e572]: nhận cả token service, handler vẫn kiểm quyền
+          - paragraph [ref=f8e579]: chỉ JWT người dùng
+          - paragraph [ref=f8e586]: "payment: chỉ nhận order-service, 7 RPC"
+          - paragraph [ref=f8e593]: "ReservePromotion: chỉ order-service"
+    - generic [ref=f8e594]:
+      - paragraph [ref=f8e595]:
+        - text: Thứ tự middleware. SecurityHeaders → Recoverer → trace → RED metrics → log → giới hạn body → rate limit IP → Auth → rate limit user → RequireRoles / RequireCapability, nhóm admin thêm AdminAudit. Xem
+        - code [ref=f8e596]: services/gateway/internal/router/router.go
+        - text: .
+      - paragraph [ref=f8e597]:
+        - text: Một nguồn quyền.
+        - code [ref=f8e598]: pkg/common/auth/capabilities.json
+        - text: được nhúng vào Go (
+        - code [ref=f8e599]: go:embed
+        - text: ) và đọc thẳng bởi Rust
+        - code [ref=f8e600]: services/payment/src/auth.rs
+        - text: .
+      - paragraph [ref=f8e601]:
+        - text: RPC nội bộ mới phải thêm vào
+        - code [ref=f8e602]: internalRPCs
+        - text: (Go) hoặc
+        - code [ref=f8e603]: SERVICE_METHOD_ALLOWLIST
+        - text: (Rust), nếu không sẽ bị từ chối.
+  - generic [ref=f8e605]:
+    - heading "Access token sống 15 phút, refresh xoay vòng, thu hồi tức thì qua Redis" [level=2] [ref=f8e606]
+    - paragraph [ref=f8e607]:
+      - text: Token không lưu trong
+      - code [ref=f8e608]: localStorage
+      - text: ": BFF giữ chúng trong cookie HttpOnly. Khi cần đá một người ra ngay (khóa tài khoản, đổi vai trò, đặt lại mật khẩu, khóa shop),"
+      - code [ref=f8e609]: user
+      - text: ghi một mốc thời gian vào Redis và gateway từ chối mọi token cấp trước mốc đó.
+    - document [ref=f8e612]:
+      - generic [ref=f8e613]: notification
+      - generic [ref=f8e617]: Redis
+      - generic [ref=f8e621]: user
+      - generic [ref=f8e625]: gateway
+      - generic [ref=f8e629]: web BFF
+      - generic [ref=f8e633]: Trình duyệt
+      - generic [ref=f8e637]:
+        - generic [ref=f8e639]: middleware chủ
+        - generic [ref=f8e640]: động xoay
+        - generic [ref=f8e641]: refresh khi
+        - generic [ref=f8e642]: access sắp hết
+        - generic [ref=f8e643]: hạn
+      - generic [ref=f8e644]:
+        - generic [ref=f8e646]: khóa tài khoản, đổi vai trò,
+        - generic [ref=f8e647]: đặt lại mật khẩu, khóa
+        - generic [ref=f8e648]: shop
+      - generic [ref=f8e649]: Đăng ký
+      - generic [ref=f8e650]: POST /auth/register
+      - generic [ref=f8e651]: Register
+      - generic [ref=f8e652]: NATS user.registered, kèm OTP
+      - generic [ref=f8e653]: email OTP
+      - generic [ref=f8e654]: nhập OTP, rồi đăng nhập
+      - generic [ref=f8e655]: POST /auth/login
+      - generic [ref=f8e656]: Login, so mật khẩu
+      - generic [ref=f8e657]: argon2id
+      - generic [ref=f8e658]: access 15 phút + refresh
+      - generic [ref=f8e659]: Set-Cookie
+      - generic [ref=f8e660]: __Host-nm_at,
+      - generic [ref=f8e661]: __Host-nm_rt
+      - generic [ref=f8e662]: POST /auth/refresh
+      - generic [ref=f8e663]: "RefreshToken: thu hồi"
+      - generic [ref=f8e664]: refresh cũ, cấp cặp mới
+      - generic [ref=f8e665]: SET
+      - generic [ref=f8e666]: user:revoked_before:id,
+      - generic [ref=f8e667]: TTL 16 phút
+      - generic [ref=f8e668]: mỗi request so iat với revoked_before
+    - generic [ref=f8e669]:
+      - paragraph [ref=f8e670]: Chống dò email. Email không tồn tại vẫn chạy một lần hash argon2id giả; quên mật khẩu và gửi lại OTP trả cùng một câu trả lời.
+      - paragraph [ref=f8e671]: "Vì sao TTL 16 phút. Bằng thời gian sống của access token cộng 1 phút: hết mốc thì mọi token cũ đã tự hết hạn, Redis không phải nhớ mãi."
+      - paragraph [ref=f8e672]: Bí mật không vào log. OTP và token đặt lại mật khẩu không bao giờ ghi log, không nằm trong tiêu đề email, bị che trước khi vào DLQ.
+  - generic [ref=f8e674]:
+    - heading "Checkout là một saga do order điều phối, mỗi bước có đường bù trừ" [level=2] [ref=f8e675]
+    - paragraph [ref=f8e676]: Giữ hàng và khuyến mãi trước, ghi đơn trong một transaction, rồi mới tạo thanh toán. Lỗi ở bước nào thì nhả những gì đã giữ ở bước trước. Kết quả thanh toán về sau qua NATS.
+    - document [ref=f8e679]:
+      - generic [ref=f8e682]: payment
+      - generic [ref=f8e686]: promotion
+      - generic [ref=f8e690]: product
+      - generic [ref=f8e694]: cart
+      - generic [ref=f8e698]: user
+      - generic [ref=f8e702]: order
+      - generic [ref=f8e706]: gateway
+      - generic [ref=f8e710]:
+        - generic [ref=f8e712]: alt
+        - generic [ref=f8e713]: "[đã"
+        - generic [ref=f8e714]: COMPLETED,
+        - generic [ref=f8e715]: cùng hash]
+      - generic [ref=f8e716]:
+        - generic [ref=f8e718]: alt
+        - generic [ref=f8e719]: "[khuyến mãi lỗi]"
+      - generic [ref=f8e720]:
+        - generic [ref=f8e722]: alt
+        - generic [ref=f8e723]: "[lỗi mơ hồ]"
+        - generic [ref=f8e724]: "[lỗi chắc chắn]"
+      - generic [ref=f8e725]: về sau, qua NATS
+      - generic [ref=f8e728]: CreateCheckout, JWT
+      - generic [ref=f8e729]: buyer, Idempotency-Key
+      - generic [ref=f8e730]: "1"
+      - generic [ref=f8e731]: tra
+      - generic [ref=f8e732]: checkout_groups
+      - generic [ref=f8e733]: theo buyer_id + key
+      - generic [ref=f8e734]: + request_hash
+      - generic [ref=f8e736]: "2"
+      - generic [ref=f8e737]: 200, idempotent_replay
+      - generic [ref=f8e738]: "3"
+      - generic [ref=f8e739]: ValidateUser,
+      - generic [ref=f8e740]: GetAddress, bắt buộc tỉnh
+      - generic [ref=f8e741]: + phường
+      - generic [ref=f8e742]: "4"
+      - generic [ref=f8e743]: GetCart khi from_cart
+      - generic [ref=f8e744]: "5"
+      - generic [ref=f8e745]: SKU, giá, phí danh mục
+      - generic [ref=f8e746]: "6"
+      - generic [ref=f8e747]: kiểm flash sale và
+      - generic [ref=f8e748]: rủi ro COD
+      - generic [ref=f8e750]: "7"
+      - generic [ref=f8e751]: ReserveStock theo checkout_group_id
+      - generic [ref=f8e752]: "8"
+      - generic [ref=f8e753]: ReservePromotion bằng token order-service
+      - generic [ref=f8e754]: "9"
+      - generic [ref=f8e755]: ReleaseStock
+      - generic [ref=f8e756]: "10"
+      - generic [ref=f8e757]: "một transaction:"
+      - generic [ref=f8e758]: checkout_group +
+      - generic [ref=f8e759]: đơn con theo shop
+      - generic [ref=f8e760]: + outbox
+      - generic [ref=f8e762]: "11"
+      - generic [ref=f8e763]: CreatePayment, context tách rời, shop_allocations
+      - generic [ref=f8e764]: "12"
+      - generic [ref=f8e765]: GetPayment để dò, rồi đi tiếp hoặc bù trừ
+      - generic [ref=f8e766]: "13"
+      - generic [ref=f8e767]: CancelPayment
+      - generic [ref=f8e768]: "14"
+      - generic [ref=f8e769]: ReleasePromotion
+      - generic [ref=f8e770]: "15"
+      - generic [ref=f8e771]: ReleaseStock
+      - generic [ref=f8e772]: "16"
+      - generic [ref=f8e773]: ClearItems, chỉ khi from_cart
+      - generic [ref=f8e774]: "17"
+      - generic [ref=f8e775]: 201, đơn con + QR hoặc
+      - generic [ref=f8e776]: pay_url
+      - generic [ref=f8e777]: "18"
+      - generic [ref=f8e778]: payment.succeeded → CONFIRMED, ConfirmStock
+      - generic [ref=f8e779]: "19"
+      - generic [ref=f8e780]: payment.failed hoặc expired → CANCELLED, nhả hàng và khuyến mãi
+      - generic [ref=f8e781]: "20"
+    - generic [ref=f8e782]:
+      - paragraph [ref=f8e783]: Idempotency. Cùng key + cùng hash sau khi COMPLETED → 200 replay; khác payload → 409; đang IN_PROGRESS → chờ tối đa 15 giây rồi 409 ABORTED. FAILED mà chưa ghi đơn nào thì được dùng lại key.
+      - paragraph [ref=f8e784]:
+        - text: Trạng thái đầu của đơn con (một đơn mỗi shop, chung
+        - code [ref=f8e785]: checkout_group_id
+        - text: "): VietQR / ZaloPay → PENDING, hết hạn sau 15 phút (5 phút nếu có flash sale); COD → CONFIRMED ngay; 0 VND → CONFIRMED + đã thanh toán."
+      - paragraph [ref=f8e786]:
+        - text: "Watchdog có cờ bền trong DB và chạy lại tới khi xong:"
+        - code [ref=f8e787]: ScanStaleCheckoutGroups
+        - text: ","
+        - code [ref=f8e788]: ScanIncompleteCheckoutGroups
+        - text: ","
+        - code [ref=f8e789]: ScanExpiredPendingOrders
+        - text: ","
+        - code [ref=f8e790]: ScanPendingStockConfirms
+        - text: ","
+        - code [ref=f8e791]: ScanPendingCancelCompensations
+        - text: . Code ở
+        - code [ref=f8e792]: services/order/internal/service
+        - text: .
+  - generic [ref=f8e794]:
+    - heading "Đơn hàng có 9 trạng thái, điểm vào phụ thuộc cách thanh toán" [level=2] [ref=f8e795]
+    - paragraph [ref=f8e796]:
+      - text: Đơn trả trước bắt đầu ở PENDING; đơn COD và đơn 0 VND bắt đầu thẳng ở CONFIRMED. Phần lớn bước chuyển sau CONFIRMED đến từ event
+      - code [ref=f8e797]: shipment.updated
+      - text: của
+      - code [ref=f8e798]: shipping
+      - text: ", không phải từ người bấm nút."
+    - document [ref=f8e801]:
+      - generic [ref=f8e803]:
+        - generic [ref=f8e822]:
+          - paragraph [ref=f8e828]: VietQR, ZaloPay
+          - paragraph [ref=f8e834]: COD hoặc 0 VND
+          - paragraph [ref=f8e840]: payment.succeeded
+          - paragraph [ref=f8e846]: thanh toán lỗi, hết hạn, buyer hủy
+          - paragraph [ref=f8e852]: seller xác nhận hoặc tạo vận đơn
+          - paragraph [ref=f8e858]: hủy trước lấy hàng, quá 48h chưa xác nhận
+          - paragraph [ref=f8e864]: hãng đã lấy hàng
+          - paragraph [ref=f8e870]: hủy trước lấy hàng
+          - paragraph [ref=f8e876]: giao thành công
+          - paragraph [ref=f8e882]: giao thất bại, hoàn về
+          - paragraph [ref=f8e888]: buyer xác nhận hoặc tự động sau 7 ngày
+          - paragraph [ref=f8e894]: yêu cầu trả trong 7 ngày
+          - paragraph [ref=f8e900]: yêu cầu trả vào REFUNDING
+          - paragraph [ref=f8e906]: yêu cầu trả CLOSED
+          - paragraph [ref=f8e912]: hoàn tiền lớn bị từ chối
+        - generic [ref=f8e913]:
+          - paragraph [ref=f8e922]: PENDING
+          - paragraph [ref=f8e929]: CONFIRMED
+          - paragraph [ref=f8e936]: CANCELLED
+          - paragraph [ref=f8e943]: PREPARING
+          - paragraph [ref=f8e950]: SHIPPING
+          - paragraph [ref=f8e957]: DELIVERED
+          - paragraph [ref=f8e964]: RETURNED
+          - paragraph [ref=f8e971]: COMPLETED
+          - paragraph [ref=f8e978]: RETURN_REQUESTED
+    - generic [ref=f8e986]:
+      - paragraph [ref=f8e987]: CONFIRMED không nhảy thẳng sang SHIPPING. Nếu webhook "delivered" đến khi đơn còn CONFIRMED hoặc PREPARING, order đi qua SHIPPING trong cùng transaction, ghi đủ timeline và outbox.
+      - paragraph [ref=f8e988]:
+        - text: Hủy khi đã có vận đơn. order gọi
+        - code [ref=f8e989]: ShippingService.CancelShipment
+        - text: đồng bộ trước; hãng đã lấy hàng thì trả 409 và đơn giữ nguyên.
+      - paragraph [ref=f8e990]:
+        - text: Trạng thái vận đơn chỉ tiến. Webhook cũ hoặc lùi (vd. delivering về picking) bị bỏ qua, không phát event. Máy trạng thái ở
+        - code [ref=f8e991]: services/order/internal/statemachine
+        - text: .
+  - generic [ref=f8e993]:
+    - heading "Trả hàng có máy trạng thái riêng, mọi hạn chót đều có watchdog" [level=2] [ref=f8e994]
+    - paragraph [ref=f8e995]:
+      - text: Mỗi đơn có tối đa một yêu cầu trả hàng (
+      - code [ref=f8e996]: UNIQUE(order_id)
+      - text: ). Mọi bước chuyển khóa dòng
+      - code [ref=f8e997]: FOR UPDATE
+      - text: ", ghi"
+      - code [ref=f8e998]: return_events
+      - text: và outbox
+      - code [ref=f8e999]: order.return_updated
+      - text: . Quá hạn mà không ai làm gì thì watchdog tự đẩy sang bước kế.
+    - document [ref=f8e1002]:
+      - generic [ref=f8e1004]:
+        - generic [ref=f8e1029]:
+          - paragraph [ref=f8e1035]: buyer yêu cầu, trong 7 ngày
+          - paragraph [ref=f8e1041]: seller hoàn tiền ngay
+          - paragraph [ref=f8e1047]: seller nhận trả, quá 3 ngày
+          - paragraph [ref=f8e1053]: seller từ chối
+          - paragraph [ref=f8e1059]: buyer khiếu nại
+          - paragraph [ref=f8e1065]: quá 3 ngày
+          - paragraph [ref=f8e1071]: hàng trả đang giao
+          - paragraph [ref=f8e1077]: seller nhận được
+          - paragraph [ref=f8e1083]: quá 5 ngày, thất lạc
+          - paragraph [ref=f8e1089]: quá hạn, hủy vận đơn
+          - paragraph [ref=f8e1095]: seller nhận được
+          - paragraph [ref=f8e1101]: quá 14 ngày, thất lạc
+          - paragraph [ref=f8e1107]: seller xác nhận, quá 3 ngày
+          - paragraph [ref=f8e1113]: seller tranh chấp
+          - paragraph [ref=f8e1119]: admin đòi bằng chứng
+          - paragraph [ref=f8e1125]: buyer bổ sung
+          - paragraph [ref=f8e1131]: quá 3 ngày
+          - paragraph [ref=f8e1137]: admin hoàn tiền
+          - paragraph [ref=f8e1143]: admin bắt trả hàng
+          - paragraph [ref=f8e1149]: admin từ chối
+          - paragraph [ref=f8e1155]: hoàn tiền lớn bị từ chối
+          - paragraph [ref=f8e1161]: CreateRefund xong
+        - generic [ref=f8e1162]:
+          - paragraph [ref=f8e1171]: PENDING
+          - paragraph [ref=f8e1178]: REFUNDING
+          - paragraph [ref=f8e1185]: AWAITING_SHIPMENT
+          - paragraph [ref=f8e1192]: REJECTED
+          - paragraph [ref=f8e1199]: ESCALATED
+          - paragraph [ref=f8e1206]: CLOSED
+          - paragraph [ref=f8e1213]: IN_TRANSIT
+          - paragraph [ref=f8e1220]: RECEIVED
+          - paragraph [ref=f8e1227]: EVIDENCE_REQUESTED
+          - paragraph [ref=f8e1234]: REFUNDED
+    - generic [ref=f8e1242]:
+      - paragraph [ref=f8e1243]:
+        - text: Vào REFUNDING thì trong cùng transaction đơn chuyển RETURN_REQUESTED → RETURNED; sau commit order gọi
+        - code [ref=f8e1244]: PaymentService.CreateRefund
+        - text: với key
+        - code [ref=f8e1245]: order-return-refund:<order_id>
+        - text: ", watchdog gọi lại tới khi REFUNDED."
+      - paragraph [ref=f8e1246]: Vào CLOSED thì đơn chuyển sang COMPLETED qua đúng đường của "buyer xác nhận đã nhận" (cộng Xu, tất toán cho seller).
+      - paragraph [ref=f8e1247]: "Hạn mặc định: seller trả lời 3 ngày, gửi hàng trả 5 ngày, vận chuyển 14 ngày, kiểm hàng 3 ngày. Hãng đã lấy hàng mà hết hạn gửi thì gia hạn 24h, tối đa 3 lần, rồi ESCALATED."
+  - generic [ref=f8e1249]:
+    - heading "Webhook thanh toán chỉ được tin sau chữ ký, dấu thời gian và mã giao dịch" [level=2] [ref=f8e1250]
+    - paragraph [ref=f8e1251]:
+      - code [ref=f8e1252]: payment
+      - text: (Rust) nhận webhook qua gateway, giữ nguyên từng byte của body để kiểm chữ ký. Một
+      - code [ref=f8e1253]: provider_tx_id
+      - text: chỉ được ghi sổ một lần, gửi lại 10 lần vẫn ra đúng một bút toán.
+    - document [ref=f8e1256]:
+      - generic [ref=f8e1258]:
+        - generic [ref=f8e1276]:
+          - paragraph [ref=f8e1282]: POST /webhooks/vietqr
+          - paragraph [ref=f8e1288]: POST /webhooks/zalopay
+          - paragraph [ref=f8e1294]: VietQR
+          - paragraph [ref=f8e1300]: ZaloPay
+          - paragraph [ref=f8e1306]: sai
+          - paragraph [ref=f8e1312]: sai
+          - paragraph [ref=f8e1318]: đúng, server_time lệch quá 300s
+          - paragraph [ref=f8e1324]: đúng, server_time trong 300s
+          - paragraph [ref=f8e1330]: đúng
+          - paragraph [ref=f8e1336]: có
+          - paragraph [ref=f8e1342]: chưa
+          - paragraph [ref=f8e1348]: đúng số tiền
+          - paragraph [ref=f8e1354]: lệch số tiền
+          - paragraph [ref=f8e1360]: thanh toán đã hết hạn hoặc bị thay
+          - paragraph [ref=f8e1366]: pending, processing
+        - generic [ref=f8e1367]:
+          - paragraph [ref=f8e1374]: VietQR qua payOS, SePay
+          - paragraph [ref=f8e1381]: gateway, giữ raw body
+          - paragraph [ref=f8e1388]: ZaloPay
+          - paragraph [ref=f8e1395]: "X-Signature: HMAC-SHA256 so hằng thời gian, X-Timestamp lệch tối đa 300s"
+          - paragraph [ref=f8e1402]: MAC của trường data bằng ZALOPAY_KEY2
+          - paragraph [ref=f8e1409]: 401, không ghi DB
+          - paragraph [ref=f8e1416]: không tin body, gọi /v2/query
+          - paragraph [ref=f8e1423]: provider_tx_id đã có trong webhook_events?
+          - paragraph [ref=f8e1430]: 200 duplicate, không ghi sổ lần hai
+          - paragraph [ref=f8e1437]: decide_webhook_action
+          - paragraph [ref=f8e1444]: "xác nhận: bút toán + outbox payment.succeeded"
+          - paragraph [ref=f8e1451]: reconciliation_queue, chờ người xử lý
+          - paragraph [ref=f8e1458]: tiền đến muộn → refund_payable
+          - paragraph [ref=f8e1465]: 200 ignored, chưa ghi provider_tx_id
+    - generic [ref=f8e1466]:
+      - paragraph [ref=f8e1467]:
+        - text: ZaloPay kiểm MAC bằng
+        - code [ref=f8e1468]: ZALOPAY_KEY2
+        - text: ; trả
+        - code [ref=f8e1469]: return_code
+        - text: 1 (xong, kể cả trùng), -1 (sai) hoặc 0 (lỗi tạm thời, để ZaloPay gửi lại). Xem
+        - code [ref=f8e1470]: services/payment/src/zalopay.rs
+        - text: .
+      - paragraph [ref=f8e1471]:
+        - text: Gọi ra ngoài đi qua
+        - code [ref=f8e1472]: execute_with_retry
+        - text: ": timeout, backoff mũ, circuit breaker. Chế độ"
+        - code [ref=f8e1473]: VIETQR_MODE=mock|payos|sepay
+        - text: ","
+        - code [ref=f8e1474]: ZALOPAY_MODE=mock|sandbox
+        - text: .
+      - paragraph [ref=f8e1475]:
+        - text: Trang chờ thanh toán nghe SSE
+        - code [ref=f8e1476]: "/api/v1/payments/{id}/events"
+        - text: ; server đóng stream khi trạng thái cuối hoặc khi JWT hết hạn.
+  - generic [ref=f8e1478]:
+    - heading "Tiền của người mua nằm ở escrow cho tới khi đơn hoàn tất" [level=2] [ref=f8e1479]
+    - paragraph [ref=f8e1480]:
+      - text: Sổ cái ghi kép trong
+      - code [ref=f8e1481]: payment
+      - text: ", mọi số là"
+      - code [ref=f8e1482]: i64
+      - text: "VND. Sơ đồ đọc theo câu hỏi \"khoản tiền này đang nợ ai\": mỗi mũi tên là một bút toán, nhãn là sự kiện kích hoạt nó. Bảng dưới ghi đúng vế Nợ / Có trong"
+      - code [ref=f8e1483]: services/payment/src/ledger.rs
+      - text: .
+    - document [ref=f8e1486]:
+      - generic [ref=f8e1488]:
+        - generic [ref=f8e1501]:
+          - paragraph [ref=f8e1507]: webhook xác nhận
+          - paragraph [ref=f8e1513]: order.delivered
+          - paragraph [ref=f8e1519]: "order.completed: tất toán"
+          - paragraph [ref=f8e1525]: hoa hồng + phí thanh toán
+          - paragraph [ref=f8e1531]: phí vận chuyển
+          - paragraph [ref=f8e1537]: nền tảng bù giảm giá
+          - paragraph [ref=f8e1543]: hết PAYMENT_SELLER_HOLD_HOURS, worker 60s
+          - paragraph [ref=f8e1549]: seller yêu cầu rút
+          - paragraph [ref=f8e1555]: admin duyệt chi
+          - paragraph [ref=f8e1561]: admin từ chối
+          - paragraph [ref=f8e1567]: hoàn tiền
+          - paragraph [ref=f8e1573]: đã chuyển cho người mua
+        - generic [ref=f8e1574]:
+          - paragraph [ref=f8e1581]: Người mua trả online
+          - paragraph [ref=f8e1588]: "escrow_liability: nền tảng giữ hộ"
+          - paragraph [ref=f8e1595]: "Người mua trả COD, hãng giữ tiền: cod_receivable"
+          - paragraph [ref=f8e1602]: seller_pending:shop
+          - paragraph [ref=f8e1609]: platform_fee_revenue
+          - paragraph [ref=f8e1616]: shipping_fee_payable
+          - paragraph [ref=f8e1623]: platform_promo_expense
+          - paragraph [ref=f8e1630]: seller_available:shop
+          - paragraph [ref=f8e1637]: seller_payout_hold:shop
+          - paragraph [ref=f8e1644]: "chi ra: gateway_clearing"
+          - paragraph [ref=f8e1651]: refund_payable
+    - table [ref=f8e1653]:
+      - rowgroup [ref=f8e1654]:
+        - row [ref=f8e1655]:
+          - columnheader "Khi nào" [ref=f8e1656]
+          - columnheader "Nợ (Dr)" [ref=f8e1657]
+          - columnheader "Có (Cr)" [ref=f8e1658]
+          - columnheader "Hàm" [ref=f8e1659]
+      - rowgroup [ref=f8e1660]:
+        - row [ref=f8e1661]:
+          - cell "Xác nhận VietQR, ZaloPay" [ref=f8e1662]
+          - cell [ref=f8e1663]:
+            - code [ref=f8e1664]: gateway_clearing
+          - cell [ref=f8e1665]:
+            - code [ref=f8e1666]: escrow_liability
+          - cell [ref=f8e1667]:
+            - code [ref=f8e1668]: build_vietqr_confirm_tx
+            - text: +
+            - code [ref=f8e1669]: build_zalopay_confirm_tx
+        - row [ref=f8e1670]:
+          - cell "Giao COD thành công (order.delivered)" [ref=f8e1671]
+          - cell [ref=f8e1672]:
+            - code [ref=f8e1673]: cod_receivable
+          - cell [ref=f8e1674]:
+            - code [ref=f8e1675]: escrow_liability
+          - cell [ref=f8e1676]:
+            - code [ref=f8e1677]: build_cod_collect_tx
+        - row [ref=f8e1678]:
+          - cell "Đối soát COD, tiền về từ hãng" [ref=f8e1679]
+          - cell [ref=f8e1680]:
+            - code [ref=f8e1681]: gateway_clearing
+          - cell [ref=f8e1682]:
+            - code [ref=f8e1683]: cod_receivable
+          - cell [ref=f8e1684]:
+            - code [ref=f8e1685]: build_cod_reconcile_tx
+        - row [ref=f8e1686]:
+          - cell "Đơn hoàn tất (order.completed)" [ref=f8e1687]
+          - cell [ref=f8e1688]:
+            - code [ref=f8e1689]: escrow_liability (P trừ đã hoàn)
+            - text: +
+            - code [ref=f8e1690]: platform_promo_expense (D)
+          - cell [ref=f8e1691]:
+            - code [ref=f8e1692]: seller_pending:shop
+            - text: +
+            - code [ref=f8e1693]: platform_fee_revenue
+            - text: +
+            - code [ref=f8e1694]: shipping_fee_payable
+          - cell [ref=f8e1695]:
+            - code [ref=f8e1696]: build_escrow_settle_tx
+        - row [ref=f8e1697]:
+          - cell "Hết thời gian giữ tiền" [ref=f8e1698]
+          - cell [ref=f8e1699]:
+            - code [ref=f8e1700]: seller_pending:shop
+          - cell [ref=f8e1701]:
+            - code [ref=f8e1702]: seller_available:shop
+          - cell [ref=f8e1703]:
+            - code [ref=f8e1704]: build_escrow_release_tx
+        - row [ref=f8e1705]:
+          - cell "Seller yêu cầu rút" [ref=f8e1706]
+          - cell [ref=f8e1707]:
+            - code [ref=f8e1708]: seller_available:shop
+          - cell [ref=f8e1709]:
+            - code [ref=f8e1710]: seller_payout_hold:shop
+          - cell [ref=f8e1711]:
+            - code [ref=f8e1712]: build_seller_payout_hold_tx
+        - row [ref=f8e1713]:
+          - cell "Admin duyệt chi" [ref=f8e1714]
+          - cell [ref=f8e1715]:
+            - code [ref=f8e1716]: seller_payout_hold:shop
+          - cell [ref=f8e1717]:
+            - code [ref=f8e1718]: gateway_clearing
+          - cell [ref=f8e1719]:
+            - code [ref=f8e1720]: build_seller_payout_approve_tx
+        - row [ref=f8e1721]:
+          - cell "Admin từ chối rút" [ref=f8e1722]
+          - cell [ref=f8e1723]:
+            - code [ref=f8e1724]: seller_payout_hold:shop
+          - cell [ref=f8e1725]:
+            - code [ref=f8e1726]: seller_available:shop
+          - cell [ref=f8e1727]:
+            - code [ref=f8e1728]: build_seller_payout_reject_tx
+        - row [ref=f8e1729]:
+          - cell "Tạo hoàn tiền" [ref=f8e1730]
+          - cell [ref=f8e1731]:
+            - code [ref=f8e1732]: escrow_liability
+          - cell [ref=f8e1733]:
+            - code [ref=f8e1734]: refund_payable
+          - cell [ref=f8e1735]:
+            - code [ref=f8e1736]: build_refund_tx
+        - row [ref=f8e1737]:
+          - cell "Đã chuyển tiền hoàn" [ref=f8e1738]
+          - cell [ref=f8e1739]:
+            - code [ref=f8e1740]: refund_payable
+          - cell [ref=f8e1741]:
+            - code [ref=f8e1742]: gateway_clearing
+          - cell [ref=f8e1743]:
+            - code [ref=f8e1744]: build_refund_settle_tx
+        - row [ref=f8e1745]:
+          - cell "Tiền đến cho thanh toán đã hết hạn" [ref=f8e1746]
+          - cell [ref=f8e1747]:
+            - code [ref=f8e1748]: gateway_clearing
+          - cell [ref=f8e1749]:
+            - code [ref=f8e1750]: refund_payable
+          - cell [ref=f8e1751]:
+            - code [ref=f8e1752]: build_late_payment_refund_tx
+    - generic [ref=f8e1753]:
+      - paragraph [ref=f8e1754]:
+        - text: Không thể lệch. Code kiểm tổng Nợ = tổng Có, trigger DB
+        - code [ref=f8e1755]: trg_ledger_entries_balanced
+        - text: chặn thêm một lớp, bút toán đã ghi không sửa được.
+      - paragraph [ref=f8e1756]:
+        - text: order không gọi ReleaseEscrow. payment tự tất toán khi nhận
+        - code [ref=f8e1757]: order.completed
+        - text: ; admin có quyền
+        - code [ref=f8e1758]: escrow.release
+        - text: để giải phóng sớm.
+      - paragraph [ref=f8e1759]:
+        - text: Hoàn tiền lớn cần hai người (người đề nghị khác người duyệt). Bị từ chối thì phát
+        - code [ref=f8e1760]: payment.refund_rejected
+        - text: ", yêu cầu trả hàng quay về ESCALATED."
+  - generic [ref=f8e1762]:
+    - heading "Event đi qua outbox nên không mất, và được xử lý đúng một lần nhờ processed_events" [level=2] [ref=f8e1763]
+    - paragraph [ref=f8e1764]:
+      - text: Service ghi event vào bảng
+      - code [ref=f8e1765]: outbox_events
+      - text: trong cùng transaction với thay đổi nghiệp vụ; một relay đẩy lên NATS. Phía nhận ghi
+      - code [ref=f8e1766]: event_id
+      - text: đã xử lý trong cùng transaction với thay đổi của mình, nên nhận lại tin cũ cũng vô hại.
+    - document [ref=f8e1769]:
+      - generic [ref=f8e1771]:
+        - paragraph [ref=f8e1779]: "Service phát: order, payment, shipping, product, user"
+        - generic [ref=f8e1786]:
+          - paragraph [ref=f8e1792]: relay theo lease, FOR UPDATE SKIP LOCKED
+          - paragraph [ref=f8e1798]: durable consumer
+          - paragraph [ref=f8e1804]: có
+          - paragraph [ref=f8e1810]: chưa
+          - paragraph [ref=f8e1816]: lỗi quá 5 lần hoặc envelope hỏng
+          - paragraph [ref=f8e1822]: ghi được ít nhất một nơi
+          - paragraph [ref=f8e1828]: cả hai nơi đều lỗi
+        - generic [ref=f8e1829]:
+          - paragraph [ref=f8e1836]: transaction nghiệp vụ
+          - paragraph [ref=f8e1843]: outbox_events
+          - paragraph [ref=f8e1850]: NATS JetStream NEXUSMART, Nats-Msg-Id = event_id, chống trùng 2 phút
+          - paragraph [ref=f8e1857]: event_id đã có trong processed_events?
+          - paragraph [ref=f8e1864]: Ack, bỏ qua
+          - paragraph [ref=f8e1871]: xử lý + ghi processed_events, cùng một transaction
+          - paragraph [ref=f8e1878]: dead_letter_events + dlq.subject trên NEXUSMART_DLQ
+          - paragraph [ref=f8e1885]: Ack
+          - paragraph [ref=f8e1892]: NakWithDelay, tin không mất
+    - heading "Ai phát, ai nghe" [level=3] [ref=f8e1893]
+    - paragraph [ref=f8e1894]: "Chấm đặc: service xử lý event. Vòng rỗng: nhận rồi bỏ qua an toàn."
+    - table [ref=f8e1896]:
+      - rowgroup [ref=f8e1897]:
+        - row [ref=f8e1898]:
+          - columnheader "Subject" [ref=f8e1899]
+          - columnheader "order" [ref=f8e1900]
+          - columnheader "payment" [ref=f8e1901]
+          - columnheader "shipping" [ref=f8e1902]
+          - columnheader "notification" [ref=f8e1903]
+          - columnheader "promotion" [ref=f8e1904]
+          - columnheader "product" [ref=f8e1905]
+          - columnheader "search" [ref=f8e1906]
+          - columnheader "assistant" [ref=f8e1907]
+          - columnheader "Ghi chú" [ref=f8e1908]
+      - rowgroup [ref=f8e1909]:
+        - row [ref=f8e1910]:
+          - cell "Phát bởi user" [ref=f8e1911]
+        - row [ref=f8e1912]:
+          - cell [ref=f8e1913]:
+            - code [ref=f8e1914]: user.registered
+          - cell [ref=f8e1915]
+          - cell [ref=f8e1916]
+          - cell [ref=f8e1917]
+          - cell "xử lý" [ref=f8e1918]
+          - cell [ref=f8e1920]
+          - cell [ref=f8e1921]
+          - cell [ref=f8e1922]
+          - cell [ref=f8e1923]
+          - cell "OTP đăng ký" [ref=f8e1924]
+        - row [ref=f8e1925]:
+          - cell [ref=f8e1926]:
+            - code [ref=f8e1927]: user.password_reset_requested
+          - cell [ref=f8e1928]
+          - cell [ref=f8e1929]
+          - cell [ref=f8e1930]
+          - cell "xử lý" [ref=f8e1931]
+          - cell [ref=f8e1933]
+          - cell [ref=f8e1934]
+          - cell [ref=f8e1935]
+          - cell [ref=f8e1936]
+          - cell "token không bao giờ ghi log" [ref=f8e1937]
+        - row [ref=f8e1938]:
+          - cell [ref=f8e1939]:
+            - code [ref=f8e1940]: user.shop_reviewed
+          - cell [ref=f8e1941]
+          - cell [ref=f8e1942]
+          - cell [ref=f8e1943]
+          - cell "xử lý" [ref=f8e1944]
+          - cell [ref=f8e1946]
+          - cell [ref=f8e1947]
+          - cell "xử lý" [ref=f8e1948]
+          - cell [ref=f8e1950]
+          - cell "duyệt hoặc từ chối shop" [ref=f8e1951]
+        - row [ref=f8e1952]:
+          - cell [ref=f8e1953]:
+            - code [ref=f8e1954]: user.shop_status_changed
+          - cell [ref=f8e1955]
+          - cell [ref=f8e1956]
+          - cell [ref=f8e1957]
+          - cell "xử lý" [ref=f8e1958]
+          - cell "xử lý" [ref=f8e1960]
+          - cell "xử lý" [ref=f8e1962]
+          - cell "xử lý" [ref=f8e1964]
+          - cell [ref=f8e1966]
+          - cell "khóa, mở shop; version tăng dần" [ref=f8e1967]
+        - row [ref=f8e1968]:
+          - cell [ref=f8e1969]:
+            - code [ref=f8e1970]: user.shop_bank_account_otp
+          - cell [ref=f8e1971]
+          - cell [ref=f8e1972]
+          - cell [ref=f8e1973]
+          - cell "xử lý" [ref=f8e1974]
+          - cell [ref=f8e1976]
+          - cell [ref=f8e1977]
+          - cell [ref=f8e1978]
+          - cell [ref=f8e1979]
+          - cell [ref=f8e1980]
+        - row [ref=f8e1981]:
+          - cell [ref=f8e1982]:
+            - code [ref=f8e1983]: user.phone_otp_requested
+          - cell [ref=f8e1984]
+          - cell [ref=f8e1985]
+          - cell [ref=f8e1986]
+          - cell "xử lý" [ref=f8e1987]
+          - cell [ref=f8e1989]
+          - cell [ref=f8e1990]
+          - cell [ref=f8e1991]
+          - cell [ref=f8e1992]
+          - cell [ref=f8e1993]
+        - row [ref=f8e1994]:
+          - cell "Phát bởi product" [ref=f8e1995]
+        - row [ref=f8e1996]:
+          - cell [ref=f8e1997]:
+            - code [ref=f8e1998]: product.created · updated · stock_changed
+          - cell [ref=f8e1999]
+          - cell [ref=f8e2000]
+          - cell [ref=f8e2001]
+          - cell "nhận, bỏ qua" [ref=f8e2002]
+          - cell [ref=f8e2004]
+          - cell [ref=f8e2005]
+          - cell [ref=f8e2006]
+          - cell [ref=f8e2007]
+          - cell [ref=f8e2008]
+        - row [ref=f8e2009]:
+          - cell [ref=f8e2010]:
+            - code [ref=f8e2011]: product.reviewed
+          - cell [ref=f8e2012]
+          - cell [ref=f8e2013]
+          - cell [ref=f8e2014]
+          - cell "xử lý" [ref=f8e2015]
+          - cell [ref=f8e2017]
+          - cell [ref=f8e2018]
+          - cell [ref=f8e2019]
+          - cell [ref=f8e2020]
+          - cell "kết quả kiểm duyệt" [ref=f8e2021]
+        - row [ref=f8e2022]:
+          - cell [ref=f8e2023]:
+            - code [ref=f8e2024]: product.upserted
+          - cell [ref=f8e2025]
+          - cell [ref=f8e2026]
+          - cell [ref=f8e2027]
+          - cell [ref=f8e2028]
+          - cell [ref=f8e2029]
+          - cell [ref=f8e2030]
+          - cell "xử lý" [ref=f8e2031]
+          - cell [ref=f8e2033]
+          - cell "bản ghi đủ để đánh chỉ mục" [ref=f8e2034]
+        - row [ref=f8e2035]:
+          - cell [ref=f8e2036]:
+            - code [ref=f8e2037]: product.deleted
+          - cell [ref=f8e2038]
+          - cell [ref=f8e2039]
+          - cell [ref=f8e2040]
+          - cell [ref=f8e2041]
+          - cell [ref=f8e2042]
+          - cell [ref=f8e2043]
+          - cell "xử lý" [ref=f8e2044]
+          - cell [ref=f8e2046]
+          - cell "tombstone" [ref=f8e2047]
+        - row [ref=f8e2048]:
+          - cell [ref=f8e2049]:
+            - code [ref=f8e2050]: product.category_updated
+          - cell [ref=f8e2051]
+          - cell [ref=f8e2052]
+          - cell [ref=f8e2053]
+          - cell [ref=f8e2054]
+          - cell [ref=f8e2055]
+          - cell [ref=f8e2056]
+          - cell "xử lý" [ref=f8e2057]
+          - cell [ref=f8e2059]
+          - cell [ref=f8e2060]
+        - row [ref=f8e2061]:
+          - cell [ref=f8e2062]:
+            - code [ref=f8e2063]: review.created
+          - cell [ref=f8e2064]
+          - cell [ref=f8e2065]
+          - cell [ref=f8e2066]
+          - cell "nhận, bỏ qua" [ref=f8e2067]
+          - cell [ref=f8e2069]
+          - cell [ref=f8e2070]
+          - cell [ref=f8e2071]
+          - cell "xử lý" [ref=f8e2072]
+          - cell "tóm tắt đánh giá bằng AI" [ref=f8e2074]
+        - row [ref=f8e2075]:
+          - cell "Phát bởi promotion" [ref=f8e2076]
+        - row [ref=f8e2077]:
+          - cell [ref=f8e2078]:
+            - code [ref=f8e2079]: promotion.voucher_expiring
+          - cell [ref=f8e2080]
+          - cell [ref=f8e2081]
+          - cell [ref=f8e2082]
+          - cell "xử lý" [ref=f8e2083]
+          - cell [ref=f8e2085]
+          - cell [ref=f8e2086]
+          - cell [ref=f8e2087]
+          - cell [ref=f8e2088]
+          - cell "24 giờ trước khi hết hạn" [ref=f8e2089]
+        - row [ref=f8e2090]:
+          - cell "Phát bởi order" [ref=f8e2091]
+        - row [ref=f8e2092]:
+          - cell [ref=f8e2093]:
+            - code [ref=f8e2094]: order.created
+          - cell [ref=f8e2095]
+          - cell [ref=f8e2096]
+          - cell [ref=f8e2097]
+          - cell "xử lý" [ref=f8e2098]
+          - cell [ref=f8e2100]
+          - cell [ref=f8e2101]
+          - cell [ref=f8e2102]
+          - cell [ref=f8e2103]
+          - cell [ref=f8e2104]
+        - row [ref=f8e2105]:
+          - cell [ref=f8e2106]:
+            - code [ref=f8e2107]: order.confirmed
+          - cell [ref=f8e2108]
+          - cell [ref=f8e2109]
+          - cell [ref=f8e2110]
+          - cell "xử lý" [ref=f8e2111]
+          - cell [ref=f8e2113]
+          - cell [ref=f8e2114]
+          - cell [ref=f8e2115]
+          - cell [ref=f8e2116]
+          - cell [ref=f8e2117]
+        - row [ref=f8e2118]:
+          - cell [ref=f8e2119]:
+            - code [ref=f8e2120]: order.address_updated
+          - cell [ref=f8e2121]
+          - cell [ref=f8e2122]
+          - cell [ref=f8e2123]
+          - cell "xử lý" [ref=f8e2124]
+          - cell [ref=f8e2126]
+          - cell [ref=f8e2127]
+          - cell [ref=f8e2128]
+          - cell [ref=f8e2129]
+          - cell "không chứa PII" [ref=f8e2130]
+        - row [ref=f8e2131]:
+          - cell [ref=f8e2132]:
+            - code [ref=f8e2133]: order.cancelled
+          - cell [ref=f8e2134]
+          - cell "xử lý" [ref=f8e2135]
+          - cell "xử lý" [ref=f8e2137]
+          - cell "xử lý" [ref=f8e2139]
+          - cell [ref=f8e2141]
+          - cell [ref=f8e2142]
+          - cell [ref=f8e2143]
+          - cell [ref=f8e2144]
+          - cell [ref=f8e2145]
+        - row [ref=f8e2146]:
+          - cell [ref=f8e2147]:
+            - code [ref=f8e2148]: order.shipped
+          - cell [ref=f8e2149]
+          - cell [ref=f8e2150]
+          - cell [ref=f8e2151]
+          - cell "xử lý" [ref=f8e2152]
+          - cell [ref=f8e2154]
+          - cell [ref=f8e2155]
+          - cell [ref=f8e2156]
+          - cell [ref=f8e2157]
+          - cell [ref=f8e2158]
+        - row [ref=f8e2159]:
+          - cell [ref=f8e2160]:
+            - code [ref=f8e2161]: order.delivered
+          - cell [ref=f8e2162]
+          - cell "xử lý" [ref=f8e2163]
+          - cell [ref=f8e2165]
+          - cell "xử lý" [ref=f8e2166]
+          - cell [ref=f8e2168]
+          - cell [ref=f8e2169]
+          - cell [ref=f8e2170]
+          - cell [ref=f8e2171]
+          - cell "payment ghi thu COD" [ref=f8e2172]
+        - row [ref=f8e2173]:
+          - cell [ref=f8e2174]:
+            - code [ref=f8e2175]: order.returned
+          - cell [ref=f8e2176]
+          - cell "xử lý" [ref=f8e2177]
+          - cell [ref=f8e2179]
+          - cell "xử lý" [ref=f8e2180]
+          - cell [ref=f8e2182]
+          - cell [ref=f8e2183]
+          - cell [ref=f8e2184]
+          - cell [ref=f8e2185]
+          - cell [ref=f8e2186]
+        - row [ref=f8e2187]:
+          - cell [ref=f8e2188]:
+            - code [ref=f8e2189]: order.return_updated
+          - cell [ref=f8e2190]
+          - cell [ref=f8e2191]
+          - cell [ref=f8e2192]
+          - cell "xử lý" [ref=f8e2193]
+          - cell [ref=f8e2195]
+          - cell [ref=f8e2196]
+          - cell [ref=f8e2197]
+          - cell [ref=f8e2198]
+          - cell [ref=f8e2199]
+        - row [ref=f8e2200]:
+          - cell [ref=f8e2201]:
+            - code [ref=f8e2202]: order.completed
+          - cell [ref=f8e2203]
+          - cell "xử lý" [ref=f8e2204]
+          - cell [ref=f8e2206]
+          - cell "xử lý" [ref=f8e2207]
+          - cell "xử lý" [ref=f8e2209]
+          - cell [ref=f8e2211]
+          - cell [ref=f8e2212]
+          - cell [ref=f8e2213]
+          - cell "tất toán escrow, cộng Xu" [ref=f8e2214]
+        - row [ref=f8e2215]:
+          - cell "Phát bởi payment" [ref=f8e2216]
+        - row [ref=f8e2217]:
+          - cell [ref=f8e2218]:
+            - code [ref=f8e2219]: payment.succeeded
+          - cell "xử lý" [ref=f8e2220]
+          - cell [ref=f8e2222]
+          - cell [ref=f8e2223]
+          - cell "xử lý" [ref=f8e2224]
+          - cell [ref=f8e2226]
+          - cell [ref=f8e2227]
+          - cell [ref=f8e2228]
+          - cell [ref=f8e2229]
+          - cell [ref=f8e2230]
+        - row [ref=f8e2231]:
+          - cell [ref=f8e2232]:
+            - code [ref=f8e2233]: payment.failed
+          - cell "xử lý" [ref=f8e2234]
+          - cell [ref=f8e2236]
+          - cell [ref=f8e2237]
+          - cell "xử lý" [ref=f8e2238]
+          - cell [ref=f8e2240]
+          - cell [ref=f8e2241]
+          - cell [ref=f8e2242]
+          - cell [ref=f8e2243]
+          - cell [ref=f8e2244]
+        - row [ref=f8e2245]:
+          - cell [ref=f8e2246]:
+            - code [ref=f8e2247]: payment.expired
+          - cell "xử lý" [ref=f8e2248]
+          - cell [ref=f8e2250]
+          - cell [ref=f8e2251]
+          - cell "xử lý" [ref=f8e2252]
+          - cell [ref=f8e2254]
+          - cell [ref=f8e2255]
+          - cell [ref=f8e2256]
+          - cell [ref=f8e2257]
+          - cell [ref=f8e2258]
+        - row [ref=f8e2259]:
+          - cell [ref=f8e2260]:
+            - code [ref=f8e2261]: payment.refunded
+          - cell "xử lý" [ref=f8e2262]
+          - cell [ref=f8e2264]
+          - cell [ref=f8e2265]
+          - cell "xử lý" [ref=f8e2266]
+          - cell [ref=f8e2268]
+          - cell [ref=f8e2269]
+          - cell [ref=f8e2270]
+          - cell [ref=f8e2271]
+          - cell [ref=f8e2272]
+        - row [ref=f8e2273]:
+          - cell [ref=f8e2274]:
+            - code [ref=f8e2275]: payment.refund_rejected
+          - cell "xử lý" [ref=f8e2276]
+          - cell [ref=f8e2278]
+          - cell [ref=f8e2279]
+          - cell [ref=f8e2280]
+          - cell [ref=f8e2281]
+          - cell [ref=f8e2282]
+          - cell [ref=f8e2283]
+          - cell [ref=f8e2284]
+          - cell "trả hàng về ESCALATED" [ref=f8e2285]
+        - row [ref=f8e2286]:
+          - cell [ref=f8e2287]:
+            - code [ref=f8e2288]: payment.refund_settled
+          - cell [ref=f8e2289]
+          - cell [ref=f8e2290]
+          - cell [ref=f8e2291]
+          - cell "xử lý" [ref=f8e2292]
+          - cell [ref=f8e2294]
+          - cell [ref=f8e2295]
+          - cell [ref=f8e2296]
+          - cell [ref=f8e2297]
+          - cell [ref=f8e2298]
+        - row [ref=f8e2299]:
+          - cell "Phát bởi shipping" [ref=f8e2300]
+        - row [ref=f8e2301]:
+          - cell [ref=f8e2302]:
+            - code [ref=f8e2303]: shipment.updated
+          - cell "xử lý" [ref=f8e2304]
+          - cell [ref=f8e2306]
+          - cell [ref=f8e2307]
+          - cell "xử lý" [ref=f8e2308]
+          - cell [ref=f8e2310]
+          - cell [ref=f8e2311]
+          - cell [ref=f8e2312]
+          - cell [ref=f8e2313]
+          - cell "chỉ trạng thái tiến" [ref=f8e2314]
+        - row [ref=f8e2315]:
+          - cell [ref=f8e2316]:
+            - code [ref=f8e2317]: shipment.create_failed
+          - cell "xử lý" [ref=f8e2318]
+          - cell [ref=f8e2320]
+          - cell [ref=f8e2321]
+          - cell "xử lý" [ref=f8e2322]
+          - cell [ref=f8e2324]
+          - cell [ref=f8e2325]
+          - cell [ref=f8e2326]
+          - cell [ref=f8e2327]
+          - cell "hết lượt tạo vận đơn" [ref=f8e2328]
+    - generic [ref=f8e2329]:
+      - paragraph [ref=f8e2330]:
+        - text: Stream.
+        - code [ref=f8e2331]: NEXUSMART
+        - text: nhận
+        - code [ref=f8e2332]: user.> order.> payment.> shipment.> product.> promotion.> review.>
+        - text: ", lưu file. Service cập nhật stream phải gộp thêm subject còn thiếu, không ghi đè ("
+        - code [ref=f8e2333]: pkg/common/jetstream/stream.go
+        - text: ).
+      - paragraph [ref=f8e2334]:
+        - text: "8 service tiêu thụ: order, payment, shipping, notification, promotion, product, search, assistant."
+        - code [ref=f8e2335]: MaxDeliver
+        - text: luôn lớn hơn ngưỡng DLQ để còn lượt gửi lại khi DLQ lỗi tạm thời.
+      - paragraph [ref=f8e2336]:
+        - text: notification dựng link sâu về đúng website cửa hàng của người mua qua
+        - code [ref=f8e2337]: UserService.GetSiteByShop
+        - text: (
+        - code [ref=f8e2338]: sitelink.go
+        - text: ), gửi email qua SMTP và lưu thông báo trong app.
+  - generic [ref=f8e2340]:
+    - heading "Tạo vận đơn có hàng đợi dự phòng, trạng thái về qua webhook" [level=2] [ref=f8e2341]
+    - paragraph [ref=f8e2342]:
+      - code [ref=f8e2343]: shipping
+      - text: gọi hãng qua một interface
+      - code [ref=f8e2344]: Carrier
+      - text: (GHN, GHTK,
+      - code [ref=f8e2345]: mock_express
+      - text: ). Hãng lỗi tạm thời thì việc tạo vận đơn vào hàng đợi; kết quả cuối cùng luôn về order qua event.
+    - document [ref=f8e2348]:
+      - generic [ref=f8e2350]:
+        - generic [ref=f8e2358]:
+          - paragraph [ref=f8e2364]: gRPC CreateShipment
+          - paragraph [ref=f8e2370]: timeout, retry, circuit breaker
+          - paragraph [ref=f8e2376]: có tracking_code
+          - paragraph [ref=f8e2382]: 5xx, timeout, CB mở
+          - paragraph [ref=f8e2388]: thành công
+          - paragraph [ref=f8e2394]: hết lượt thử
+          - paragraph [ref=f8e2400]: webhook trạng thái, HMAC + X-Timestamp
+          - paragraph [ref=f8e2406]: idempotent theo event_id, chỉ cho trạng thái tiến
+        - generic [ref=f8e2407]:
+          - paragraph [ref=f8e2414]: seller bấm giao hàng, hoặc giao loạt tối đa 50 đơn
+          - paragraph [ref=f8e2421]: order
+          - paragraph [ref=f8e2428]: shipping
+          - paragraph [ref=f8e2435]: GHN, GHTK, mock_express
+          - paragraph [ref=f8e2442]: đơn sang PREPARING
+          - paragraph [ref=f8e2449]: shipment_create_jobs QUEUED, worker thử lại
+          - paragraph [ref=f8e2456]: outbox shipment.updated
+          - paragraph [ref=f8e2463]: shipment.create_failed
+          - paragraph [ref=f8e2470]: POST /webhooks/shipping/carrier
+          - paragraph [ref=f8e2477]: "order: PREPARING → SHIPPING → DELIVERED hoặc RETURNED"
+          - paragraph [ref=f8e2484]: notification
+    - generic [ref=f8e2485]:
+      - paragraph [ref=f8e2486]: "Địa chỉ 2 cấp theo QĐ 19/2025: 34 tỉnh, 3.321 phường, kèm bảng ánh xạ địa chỉ cũ; mỗi phường có cờ hỗ trợ COD."
+      - paragraph [ref=f8e2487]: Thời gian từ hãng. Chuỗi có múi giờ thì đổi sang UTC; chuỗi kiểu GHTK không có múi giờ được hiểu là UTC+7.
+      - paragraph [ref=f8e2488]:
+        - text: Trả hàng dùng vận đơn chiều
+        - code [ref=f8e2489]: RETURN
+        - text: riêng, do order luôn gọi bằng token service (
+        - code [ref=f8e2490]: CreateReturnShipment
+        - text: ).
+  - generic [ref=f8e2492]:
+    - heading "Giảm giá áp theo một thứ tự cố định, suất được trừ nguyên tử trên Redis" [level=2] [ref=f8e2493]
+    - paragraph [ref=f8e2494]: "Mỗi món chỉ hưởng một giá: flash sale thắng chương trình giảm giá của shop. Sau đó lần lượt trừ các lớp còn lại."
+    - list "Thứ tự áp giảm giá" [ref=f8e2495]:
+      - listitem [ref=f8e2496]:
+        - text: Giá món
+        - generic [ref=f8e2497]: flash sale HOẶC chương trình shop
+      - listitem [aria-hidden] [ref=f8e2498]: →
+      - listitem [ref=f8e2499]: Voucher shop
+      - listitem [aria-hidden] [ref=f8e2500]: →
+      - listitem [ref=f8e2501]: Freeship shop
+      - listitem [aria-hidden] [ref=f8e2502]: →
+      - listitem [ref=f8e2503]: Voucher nền tảng
+      - listitem [aria-hidden] [ref=f8e2504]: →
+      - listitem [ref=f8e2505]: Freeship nền tảng
+      - listitem [aria-hidden] [ref=f8e2506]: →
+      - listitem [ref=f8e2507]: Xu
+    - document [ref=f8e2510]:
+      - generic [ref=f8e2512]:
+        - generic [ref=f8e2521]:
+          - paragraph [ref=f8e2527]: ReservePromotion theo checkout_group_id
+          - paragraph [ref=f8e2533]: Lua script nguyên tử
+          - paragraph [ref=f8e2539]: Postgres là nguồn đúng
+          - paragraph [ref=f8e2545]: "hủy cả nhóm: ReleasePromotion"
+          - paragraph [ref=f8e2551]: "hủy một đơn con: ReleasePromotionShop"
+          - paragraph [ref=f8e2557]: cộng Xu, idempotent
+          - paragraph [ref=f8e2563]: shop bị khóa thì ngừng khuyến mãi
+        - generic [ref=f8e2564]:
+          - paragraph [ref=f8e2571]: order, token order-service
+          - paragraph [ref=f8e2578]: promotion
+          - paragraph [ref=f8e2585]: "Redis: suất flash sale, quota voucher, giới hạn mỗi người"
+          - paragraph [ref=f8e2592]: promotion_db
+          - paragraph [ref=f8e2599]: NATS order.completed
+          - paragraph [ref=f8e2606]: NATS user.shop_status_changed
+    - generic [ref=f8e2607]:
+      - paragraph [ref=f8e2608]: Flash sale phải đang diễn ra, không cho COD, phải thanh toán trong 5 phút (không quá giờ kết thúc phiên).
+      - paragraph [ref=f8e2609]: Release để lại tombstone. Nếu ReleasePromotion chạy trước khi ReservePromotion kịp tới, lần reserve đến muộn bị từ chối.
+      - paragraph [ref=f8e2610]: Chỉ order được giữ suất. JWT người dùng, kể cả admin, gọi ReservePromotion đều bị PermissionDenied.
+  - generic [ref=f8e2612]:
+    - heading "Tìm kiếm trộn từ khóa và vector, mọi kết quả lọc theo cửa hàng" [level=2] [ref=f8e2613]
+    - paragraph [ref=f8e2614]:
+      - code [ref=f8e2615]: search
+      - text: không đọc DB của
+      - code [ref=f8e2616]: product
+      - text: ": nó tự giữ bản sao từ event. Lúc truy vấn, Meilisearch và pgvector cùng trả top-k rồi được trộn bằng Reciprocal Rank Fusion."
+    - generic [ref=f8e2617]:
+      - generic [ref=f8e2618]:
+        - heading "Đánh chỉ mục" [level=3] [ref=f8e2619]
+        - document [ref=f8e2622]:
+          - generic [ref=f8e2624]:
+            - generic [ref=f8e2628]:
+              - paragraph [ref=f8e2634]: product.upserted, deleted, category_updated
+              - paragraph [ref=f8e2640]: durable search-product-events
+            - generic [ref=f8e2641]:
+              - paragraph [ref=f8e2648]: product ghi outbox
+              - paragraph [ref=f8e2655]: NATS
+              - paragraph [ref=f8e2662]: search
+              - paragraph [ref=f8e2669]: Meilisearch
+              - paragraph [ref=f8e2676]: search_db + pgvector
+      - generic [ref=f8e2677]:
+        - heading "Truy vấn" [level=3] [ref=f8e2678]
+        - document [ref=f8e2681]:
+          - generic [ref=f8e2689]:
+            - paragraph [ref=f8e2696]: GET /search, có shop_id
+            - paragraph [ref=f8e2703]: bỏ dấu tiếng Việt, textnorm
+            - paragraph [ref=f8e2710]: "Meilisearch: từ khóa, lỗi gõ, facet"
+            - paragraph [ref=f8e2717]: "pgvector: gần nghĩa"
+            - paragraph [ref=f8e2724]: Reciprocal Rank Fusion
+            - paragraph [ref=f8e2731]: kết quả + facet
+    - generic [ref=f8e2732]:
+      - paragraph [ref=f8e2733]:
+        - text: Không hồi sinh hàng đã xóa.
+        - code [ref=f8e2734]: product.deleted
+        - text: để lại tombstone có mốc thời gian; upsert cũ hay reindex đều không đưa sản phẩm trở lại.
+      - paragraph [ref=f8e2735]:
+        - text: Meilisearch sập không kéo cả service.
+        - code [ref=f8e2736]: /readyz
+        - text: của search chỉ hỏng khi mất Postgres, Redis hoặc NATS; gợi ý tìm kiếm còn có đường dự phòng qua
+        - code [ref=f8e2737]: ProductService.ListProducts
+        - text: .
+      - paragraph [ref=f8e2738]: Reindex chạy nền dưới advisory lock của Postgres; gọi lần hai khi đang chạy nhận 409. Lịch sử tìm kiếm tối đa 50 mục mỗi người, chỉ khi đăng nhập.
+  - generic [ref=f8e2740]:
+    - heading "Chat dùng vé WebSocket một lần; trợ lý AI chỉ có quyền của chính người hỏi" [level=2] [ref=f8e2741]
+    - generic [ref=f8e2742]:
+      - generic [ref=f8e2743]:
+        - heading "Mở kết nối chat" [level=3] [ref=f8e2744]
+        - document [ref=f8e2747]:
+          - generic [ref=f8e2748]: Redis
+          - generic [ref=f8e2752]: chat
+          - generic [ref=f8e2756]: gateway
+          - generic [ref=f8e2760]: Trình duyệt
+          - generic [ref=f8e2764]:
+            - generic [ref=f8e2766]: Pub/Sub để mọi instance
+            - generic [ref=f8e2767]: chat cùng phát tin
+          - generic [ref=f8e2768]: POST /chat/ws-ticket,
+          - generic [ref=f8e2769]: Bearer
+          - generic [ref=f8e2770]: CreateWSTicket
+          - generic [ref=f8e2771]: ticket 256 bit, TTL 60s
+          - generic [ref=f8e2772]: ticket
+          - generic [ref=f8e2773]: WebSocket
+          - generic [ref=f8e2774]: /api/v1/chat/ws?ticket=...
+          - generic [ref=f8e2775]: ExchangeWSTicket, RPC
+          - generic [ref=f8e2776]: công khai
+          - generic [ref=f8e2777]: GETDEL, vé chỉ dùng một
+          - generic [ref=f8e2778]: lần
+          - generic [ref=f8e2779]: proxy WebSocket tới
+          - generic [ref=f8e2780]: chat:8090/ws
+      - generic [ref=f8e2781]:
+        - heading "Trợ lý AI" [level=3] [ref=f8e2782]
+        - document [ref=f8e2785]:
+          - generic [ref=f8e2787]:
+            - generic [ref=f8e2795]:
+              - paragraph [ref=f8e2801]: POST /assistant/chat, SSE
+              - paragraph [ref=f8e2807]: Bearer của chính người dùng
+              - paragraph [ref=f8e2813]: "RAG: HybridSearch, lọc shop_id"
+              - paragraph [ref=f8e2819]: tool gọi service bằng JWT người dùng
+              - paragraph [ref=f8e2825]: LLM_MODE mock hoặc anthropic
+              - paragraph [ref=f8e2831]: quota, cache
+              - paragraph [ref=f8e2837]: handoff
+              - paragraph [ref=f8e2843]: assistant-review-summarizer
+            - generic [ref=f8e2844]:
+              - paragraph [ref=f8e2851]: người mua trên site
+              - paragraph [ref=f8e2858]: gateway kiểm JWT + thu hồi
+              - paragraph [ref=f8e2865]: assistant
+              - paragraph [ref=f8e2872]: search
+              - paragraph [ref=f8e2879]: order, product
+              - paragraph [ref=f8e2886]: LLM
+              - paragraph [ref=f8e2893]: Redis
+              - paragraph [ref=f8e2900]: "chat: chuyển cho người bán"
+              - paragraph [ref=f8e2907]: NATS review.created
+    - generic [ref=f8e2908]:
+      - paragraph [ref=f8e2909]:
+        - text: Vì sao ExchangeWSTicket công khai. Gateway không giữ
+        - code [ref=f8e2910]: SERVICE_JWT_SECRET
+        - text: ", nên không gọi được RPC nội bộ. Vé 256 bit, sống 60 giây,"
+        - code [ref=f8e2911]: GETDEL
+        - text: nên chỉ dùng được một lần.
+      - paragraph [ref=f8e2912]:
+        - text: Không có quyền riêng. Mọi tool của assistant chạy bằng JWT người hỏi; seller hỏi báo cáo thì số liệu lấy qua
+        - code [ref=f8e2913]: OrderService.GetSellerReport
+        - text: dưới JWT của chính seller.
+      - paragraph [ref=f8e2914]:
+        - text: Được chấm định lượng.
+        - code [ref=f8e2915]: make eval-assistant
+        - text: ": 100 ca tiếng Việt và 36 ca prompt-injection ("
+        - code [ref=f8e2916]: evals/assistant/
+        - text: ).
+  - generic [ref=f8e2918]:
+    - heading "Website cửa hàng là cấu hình JSON có phiên bản, không phải code riêng" [level=2] [ref=f8e2919]
+    - paragraph [ref=f8e2920]:
+      - text: Seller chọn một trong 8 mẫu Template JSON v2, sửa bản nháp, rồi xuất bản thành một phiên bản bất biến.
+      - code [ref=f8e2921]: user
+      - text: giữ site, phiên bản, trang và tên miền; web chỉ đọc cấu hình đã xuất bản để dựng trang.
+    - document [ref=f8e2924]:
+      - generic [ref=f8e2926]:
+        - generic [ref=f8e2938]:
+          - paragraph [ref=f8e2944]: apply-template, giữ navigation và seo
+          - paragraph [ref=f8e2950]: "PUT draft: tối đa 128 KiB, sâu 8 tầng, tương phản 4.5:1, chặn XSS, SSRF"
+          - paragraph [ref=f8e2956]: publish
+          - paragraph [ref=f8e2962]: rollback về phiên bản cũ
+          - paragraph [ref=f8e2968]: Cloudflare Custom Hostname, kiểm xác minh
+          - paragraph [ref=f8e2974]: ẩn site
+        - generic [ref=f8e2975]:
+          - paragraph [ref=f8e2982]: 8 mẫu Template JSON v2
+          - paragraph [ref=f8e2989]: bản nháp ConfigV2
+          - paragraph [ref=f8e2996]: site_versions bất biến
+          - paragraph [ref=f8e3003]: site PUBLISHED trên subdomain
+          - paragraph [ref=f8e3010]: site_pages, tối đa 30 trang, nháp và bản xuất bản
+          - paragraph [ref=f8e3017]: tên miền riêng
+          - paragraph [ref=f8e3024]: admin khóa site hoặc khóa shop
+    - generic [ref=f8e3033]:
+      - paragraph [ref=f8e3034]:
+        - text: Chỉ site đã xuất bản của shop đang hoạt động mới hiện ra ngoài (
+        - code [ref=f8e3035]: GET /api/v1/sites/by-host
+        - text: ); shop bị khóa thì không sửa nháp, không thêm tên miền được.
+      - paragraph [ref=f8e3036]:
+        - text: Trang hệ thống
+        - code [ref=f8e3037]: about
+        - text: và
+        - code [ref=f8e3038]: policies
+        - text: không xóa được, không đổi slug. Trang không có lịch sử phiên bản, chỉ có cột nháp và cột đã xuất bản.
+      - paragraph [ref=f8e3039]:
+        - text: Giao diện site dùng 5 font thật và biến
+        - code [ref=f8e3040]: "--ui-*"
+        - text: ; trang chủ và trang sản phẩm giữ First Load JS tối đa 296 kB.
+  - generic [ref=f8e3042]:
+    - heading "Sáu vai trò quản trị đọc chung một ma trận quyền" [level=2] [ref=f8e3043]
+    - paragraph [ref=f8e3044]:
+      - code [ref=f8e3045]: super_admin
+      - text: có mọi quyền;
+      - code [ref=f8e3046]: buyer
+      - text: ","
+      - code [ref=f8e3047]: seller
+      - text: và token service không có capability nào. Bảng sinh từ
+      - code [ref=f8e3048]: pkg/common/auth/capabilities.json
+      - text: ; gateway và service đều kiểm theo cùng file này.
+    - table [ref=f8e3050]:
+      - rowgroup [ref=f8e3051]:
+        - row [ref=f8e3052]:
+          - columnheader "Capability" [ref=f8e3053]
+          - columnheader "Việc" [ref=f8e3054]
+          - columnheader "admin" [ref=f8e3055]
+          - columnheader "moderator" [ref=f8e3056]
+          - columnheader "cskh" [ref=f8e3057]
+          - columnheader "accountant" [ref=f8e3058]
+          - columnheader "ops" [ref=f8e3059]
+      - rowgroup [ref=f8e3060]:
+        - row [ref=f8e3061]:
+          - cell [ref=f8e3062]:
+            - code [ref=f8e3063]: users.read
+          - cell "Xem người dùng" [ref=f8e3064]
+          - cell "có" [ref=f8e3065]
+          - cell "có" [ref=f8e3066]
+          - cell "có" [ref=f8e3067]
+          - cell "có" [ref=f8e3068]
+          - cell "có" [ref=f8e3069]
+        - row [ref=f8e3070]:
+          - cell [ref=f8e3071]:
+            - code [ref=f8e3072]: users.status.write
+          - cell "Khóa, mở tài khoản" [ref=f8e3073]
+          - cell "có" [ref=f8e3074]
+          - cell "—" [ref=f8e3075]
+          - cell "buyer, seller" [ref=f8e3076]
+          - cell "—" [ref=f8e3077]
+          - cell "buyer, seller" [ref=f8e3078]
+        - row [ref=f8e3079]:
+          - cell [ref=f8e3080]:
+            - code [ref=f8e3081]: shops.read
+          - cell "Xem cửa hàng" [ref=f8e3082]
+          - cell "có" [ref=f8e3083]
+          - cell "có" [ref=f8e3084]
+          - cell "có" [ref=f8e3085]
+          - cell "có" [ref=f8e3086]
+          - cell "có" [ref=f8e3087]
+        - row [ref=f8e3088]:
+          - cell [ref=f8e3089]:
+            - code [ref=f8e3090]: shops.review · suspend.request
+          - cell "Duyệt shop, đề nghị khóa" [ref=f8e3091]
+          - cell "có" [ref=f8e3092]
+          - cell "có" [ref=f8e3093]
+          - cell "—" [ref=f8e3094]
+          - cell "—" [ref=f8e3095]
+          - cell "có" [ref=f8e3096]
+        - row [ref=f8e3097]:
+          - cell [ref=f8e3098]:
+            - code [ref=f8e3099]: shops.suspend.decide · unsuspend
+          - cell "Quyết khóa, mở shop" [ref=f8e3100]
+          - cell "có" [ref=f8e3101]
+          - cell "—" [ref=f8e3102]
+          - cell "—" [ref=f8e3103]
+          - cell "—" [ref=f8e3104]
+          - cell "có" [ref=f8e3105]
+        - row [ref=f8e3106]:
+          - cell [ref=f8e3107]:
+            - code [ref=f8e3108]: shops.bank.read / review
+          - cell "Tài khoản ngân hàng shop" [ref=f8e3109]
+          - cell "đọc, duyệt" [ref=f8e3110]
+          - cell "—" [ref=f8e3111]
+          - cell "—" [ref=f8e3112]
+          - cell "đọc, duyệt" [ref=f8e3113]
+          - cell "đọc" [ref=f8e3114]
+        - row [ref=f8e3115]:
+          - cell [ref=f8e3116]:
+            - code [ref=f8e3117]: categories.read / write
+          - cell "Danh mục" [ref=f8e3118]
+          - cell "đọc, ghi" [ref=f8e3119]
+          - cell "đọc" [ref=f8e3120]
+          - cell "—" [ref=f8e3121]
+          - cell "đọc" [ref=f8e3122]
+          - cell "đọc, ghi" [ref=f8e3123]
+        - row [ref=f8e3124]:
+          - cell [ref=f8e3125]:
+            - code [ref=f8e3126]: fees.category.read / write
+          - cell "Phí theo danh mục" [ref=f8e3127]
+          - cell "đọc, ghi" [ref=f8e3128]
+          - cell "—" [ref=f8e3129]
+          - cell "—" [ref=f8e3130]
+          - cell "đọc, ghi" [ref=f8e3131]
+          - cell "đọc" [ref=f8e3132]
+        - row [ref=f8e3133]:
+          - cell [ref=f8e3134]:
+            - code [ref=f8e3135]: products.read / review
+          - cell "Sản phẩm, kiểm duyệt" [ref=f8e3136]
+          - cell "đọc, duyệt" [ref=f8e3137]
+          - cell "đọc, duyệt" [ref=f8e3138]
+          - cell "đọc" [ref=f8e3139]
+          - cell "—" [ref=f8e3140]
+          - cell "đọc" [ref=f8e3141]
+        - row [ref=f8e3142]:
+          - cell [ref=f8e3143]:
+            - code [ref=f8e3144]: banned_keywords.read / write
+          - cell "Từ khóa cấm" [ref=f8e3145]
+          - cell "đọc, ghi" [ref=f8e3146]
+          - cell "đọc, ghi" [ref=f8e3147]
+          - cell "—" [ref=f8e3148]
+          - cell "—" [ref=f8e3149]
+          - cell "đọc" [ref=f8e3150]
+        - row [ref=f8e3151]:
+          - cell [ref=f8e3152]:
+            - code [ref=f8e3153]: vouchers.read / write
+          - cell "Voucher nền tảng" [ref=f8e3154]
+          - cell "đọc, ghi" [ref=f8e3155]
+          - cell "—" [ref=f8e3156]
+          - cell "đọc" [ref=f8e3157]
+          - cell "đọc" [ref=f8e3158]
+          - cell "đọc, ghi" [ref=f8e3159]
+        - row [ref=f8e3160]:
+          - cell [ref=f8e3161]:
+            - code [ref=f8e3162]: flash_sales.read / write / items.approve
+          - cell "Flash sale" [ref=f8e3163]
+          - cell "đọc, ghi, duyệt" [ref=f8e3164]
+          - cell "đọc, duyệt" [ref=f8e3165]
+          - cell "—" [ref=f8e3166]
+          - cell "—" [ref=f8e3167]
+          - cell "đọc, ghi, duyệt" [ref=f8e3168]
+        - row [ref=f8e3169]:
+          - cell [ref=f8e3170]:
+            - code [ref=f8e3171]: coins.credit
+          - cell "Cộng Xu" [ref=f8e3172]
+          - cell "có" [ref=f8e3173]
+          - cell "—" [ref=f8e3174]
+          - cell "—" [ref=f8e3175]
+          - cell "có" [ref=f8e3176]
+          - cell "—" [ref=f8e3177]
+        - row [ref=f8e3178]:
+          - cell [ref=f8e3179]:
+            - code [ref=f8e3180]: orders.read / review.resolve
+          - cell "Đơn hàng" [ref=f8e3181]
+          - cell "đọc, xử lý" [ref=f8e3182]
+          - cell "—" [ref=f8e3183]
+          - cell "đọc" [ref=f8e3184]
+          - cell "đọc" [ref=f8e3185]
+          - cell "đọc, xử lý" [ref=f8e3186]
+        - row [ref=f8e3187]:
+          - cell [ref=f8e3188]:
+            - code [ref=f8e3189]: reports.read
+          - cell "Báo cáo" [ref=f8e3190]
+          - cell "có" [ref=f8e3191]
+          - cell "—" [ref=f8e3192]
+          - cell "—" [ref=f8e3193]
+          - cell "có" [ref=f8e3194]
+          - cell "có" [ref=f8e3195]
+        - row [ref=f8e3196]:
+          - cell [ref=f8e3197]:
+            - code [ref=f8e3198]: returns.read / resolve
+          - cell "Trả hàng" [ref=f8e3199]
+          - cell "đọc, xử lý" [ref=f8e3200]
+          - cell "—" [ref=f8e3201]
+          - cell "đọc, xử lý" [ref=f8e3202]
+          - cell "đọc" [ref=f8e3203]
+          - cell "đọc, xử lý" [ref=f8e3204]
+        - row [ref=f8e3205]:
+          - cell [ref=f8e3206]:
+            - code [ref=f8e3207]: fees.payment.read / write
+          - cell "Phí thanh toán" [ref=f8e3208]
+          - cell "đọc, ghi" [ref=f8e3209]
+          - cell "—" [ref=f8e3210]
+          - cell "—" [ref=f8e3211]
+          - cell "đọc, ghi" [ref=f8e3212]
+          - cell "đọc" [ref=f8e3213]
+        - row [ref=f8e3214]:
+          - cell [ref=f8e3215]:
+            - code [ref=f8e3216]: ledger.read / reconciliation.write / escrow.release
+          - cell "Sổ cái, đối soát, escrow" [ref=f8e3217]
+          - cell "đủ 3" [ref=f8e3218]
+          - cell "—" [ref=f8e3219]
+          - cell "—" [ref=f8e3220]
+          - cell "đủ 3" [ref=f8e3221]
+          - cell "đọc" [ref=f8e3222]
+        - row [ref=f8e3223]:
+          - cell [ref=f8e3224]:
+            - code [ref=f8e3225]: refunds.read / create / approve / settle
+          - cell "Hoàn tiền" [ref=f8e3226]
+          - cell "đủ 4" [ref=f8e3227]
+          - cell "—" [ref=f8e3228]
+          - cell "đọc, tạo" [ref=f8e3229]
+          - cell "đủ 4" [ref=f8e3230]
+          - cell "đọc" [ref=f8e3231]
+        - row [ref=f8e3232]:
+          - cell [ref=f8e3233]:
+            - code [ref=f8e3234]: payouts.read / decide
+          - cell "Rút tiền của seller" [ref=f8e3235]
+          - cell "đọc, quyết" [ref=f8e3236]
+          - cell "—" [ref=f8e3237]
+          - cell "—" [ref=f8e3238]
+          - cell "đọc, quyết" [ref=f8e3239]
+          - cell "đọc" [ref=f8e3240]
+        - row [ref=f8e3241]:
+          - cell [ref=f8e3242]:
+            - code [ref=f8e3243]: carriers.read / write
+          - cell "Nhà vận chuyển" [ref=f8e3244]
+          - cell "đọc, ghi" [ref=f8e3245]
+          - cell "—" [ref=f8e3246]
+          - cell "—" [ref=f8e3247]
+          - cell "—" [ref=f8e3248]
+          - cell "đọc, ghi" [ref=f8e3249]
+        - row [ref=f8e3250]:
+          - cell [ref=f8e3251]:
+            - code [ref=f8e3252]: payment_methods.read / write
+          - cell "Phương thức thanh toán" [ref=f8e3253]
+          - cell "đọc, ghi" [ref=f8e3254]
+          - cell "—" [ref=f8e3255]
+          - cell "—" [ref=f8e3256]
+          - cell "đọc" [ref=f8e3257]
+          - cell "đọc, ghi" [ref=f8e3258]
+        - row [ref=f8e3259]:
+          - cell [ref=f8e3260]:
+            - code [ref=f8e3261]: search.reindex
+          - cell "Reindex tìm kiếm" [ref=f8e3262]
+          - cell "có" [ref=f8e3263]
+          - cell "—" [ref=f8e3264]
+          - cell "—" [ref=f8e3265]
+          - cell "—" [ref=f8e3266]
+          - cell "có" [ref=f8e3267]
+        - row [ref=f8e3268]:
+          - cell [ref=f8e3269]:
+            - code [ref=f8e3270]: sites.read / suspend / domains.write
+          - cell "Website cửa hàng" [ref=f8e3271]
+          - cell "đọc, khóa, xóa miền" [ref=f8e3272]
+          - cell "đọc, khóa" [ref=f8e3273]
+          - cell "đọc" [ref=f8e3274]
+          - cell "—" [ref=f8e3275]
+          - cell "đọc, khóa, xóa miền" [ref=f8e3276]
+        - row [ref=f8e3277]:
+          - cell [ref=f8e3278]:
+            - code [ref=f8e3279]: audit_logs.read · approvals.read
+          - cell "Nhật ký, hàng chờ duyệt" [ref=f8e3280]
+          - cell "có" [ref=f8e3281]
+          - cell "có" [ref=f8e3282]
+          - cell "có" [ref=f8e3283]
+          - cell "có" [ref=f8e3284]
+          - cell "có" [ref=f8e3285]
+        - row [ref=f8e3286]:
+          - cell [ref=f8e3287]:
+            - code [ref=f8e3288]: users.role.write · staff.create
+          - cell "Đổi vai trò, tạo staff (chỉ super_admin)" [ref=f8e3289]
+          - cell "—" [ref=f8e3290]
+          - cell "—" [ref=f8e3291]
+          - cell "—" [ref=f8e3292]
+          - cell "—" [ref=f8e3293]
+          - cell "—" [ref=f8e3294]
+    - generic [ref=f8e3295]:
+      - paragraph [ref=f8e3296]:
+        - text: "Không ai sửa được người ngang hoặc cao hơn mình: mọi thao tác trên tài khoản staff đòi"
+        - code [ref=f8e3297]: RoleRank(actor) > RoleRank(target)
+        - text: ; super_admin cuối cùng được bảo vệ.
+      - paragraph [ref=f8e3298]: "Maker-checker. Khóa shop: một người đề nghị, người khác quyết (kiểm ở app và CHECK trong DB). Hoàn tiền lớn cũng hai bước."
+      - paragraph [ref=f8e3299]:
+        - text: Web dùng cùng ma trận để ẩn hiện menu quản trị (
+        - code [ref=f8e3300]: web/src/lib/admin-rbac.ts
+        - text: ), nhưng quyết định cuối luôn ở backend.
+  - generic [ref=f8e3302]:
+    - heading "Mỗi service để lại log, metric và trace; aiops đọc chúng để báo sự cố" [level=2] [ref=f8e3303]
+    - paragraph [ref=f8e3304]:
+      - text: Mọi service có
+      - code [ref=f8e3305]: /healthz
+      - text: ","
+      - code [ref=f8e3306]: /readyz
+      - text: ","
+      - code [ref=f8e3307]: /metrics
+      - text: "(RED: số request, số lỗi, độ trễ) và log JSON có"
+      - code [ref=f8e3308]: trace_id
+      - text: ", che PII. Stack giám sát là profile tùy chọn của compose."
+    - document [ref=f8e3311]:
+      - generic [ref=f8e3313]:
+        - generic [ref=f8e3328]:
+          - paragraph [ref=f8e3334]: trace OTLP
+          - paragraph [ref=f8e3340]: scrape /metrics cổng 8080 đến 8092
+          - paragraph [ref=f8e3346]: trace
+          - paragraph [ref=f8e3352]: metric :8889
+          - paragraph [ref=f8e3358]: log container qua Promtail
+          - paragraph [ref=f8e3364]: poll
+          - paragraph [ref=f8e3370]: poll
+          - paragraph [ref=f8e3376]: poll
+          - paragraph [ref=f8e3382]: Z-score, EWMA → sự cố, dry-run hoặc tự khắc phục
+        - generic [ref=f8e3383]:
+          - paragraph [ref=f8e3390]: "13 service: log JSON, /metrics, trace OTLP"
+          - paragraph [ref=f8e3397]: OTel Collector
+          - paragraph [ref=f8e3404]: Tempo
+          - paragraph [ref=f8e3411]: Prometheus
+          - paragraph [ref=f8e3418]: Loki
+          - paragraph [ref=f8e3425]: Alertmanager
+          - paragraph [ref=f8e3432]: telegram-relay → Telegram
+          - paragraph [ref=f8e3439]: Grafana
+          - paragraph [ref=f8e3446]: aiops, Rust, 127.0.0.1:8092
+    - generic [ref=f8e3447]:
+      - paragraph [ref=f8e3448]:
+        - text: Trace xuyên suốt. Gateway nhận hoặc tạo
+        - code [ref=f8e3449]: traceparent
+        - text: ", truyền qua gRPC, HTTP và NATS, trả lại"
+        - code [ref=f8e3450]: X-Trace-Id
+        - text: trên mọi response; lỗi JSON cũng mang
+        - code [ref=f8e3451]: trace_id
+        - text: .
+      - paragraph [ref=f8e3452]:
+        - text: "Bật stack:"
+        - code [ref=f8e3453]: make obs-up
+        - text: . Phiên bản trong compose hiện tại cũ hơn bản ADR-0007 nhắm tới; xem
+        - code [ref=f8e3454]: docker-compose.yml
+        - text: .
+      - paragraph [ref=f8e3455]:
+        - text: aiops cũng nghe NATS và nhận cảnh báo qua
+        - code [ref=f8e3456]: POST /api/v1/alerts/webhook
+        - text: ; tự khắc phục mặc định ở chế độ dry-run.
+  - generic [ref=f8e3458]:
+    - heading "Hợp đồng sinh code, một Dockerfile mỗi service, hai nơi chạy" [level=2] [ref=f8e3459]
+    - paragraph [ref=f8e3460]:
+      - text: Sửa API bắt đầu từ
+      - code [ref=f8e3461]: proto/
+      - text: ; Go dùng code sinh sẵn trong
+      - code [ref=f8e3462]: gen/go
+      - text: ", Rust tự biên dịch proto trong"
+      - code [ref=f8e3463]: build.rs
+      - text: . Mọi image build từ gốc repo và chạy bằng user không phải root.
+    - document [ref=f8e3466]:
+      - generic [ref=f8e3468]:
+        - generic [ref=f8e3483]:
+          - paragraph [ref=f8e3489]: buf generate
+          - paragraph [ref=f8e3495]: tonic-build
+          - paragraph [ref=f8e3501]: sqlc generate
+        - generic [ref=f8e3502]:
+          - paragraph [ref=f8e3509]: proto/, 11 miền
+          - paragraph [ref=f8e3516]: gen/go, có commit
+          - paragraph [ref=f8e3523]: payment, Rust
+          - paragraph [ref=f8e3530]: capabilities.json
+          - paragraph [ref=f8e3537]: pkg/common
+          - paragraph [ref=f8e3544]: queries/*.sql
+          - paragraph [ref=f8e3551]: 11 service Go
+          - paragraph [ref=f8e3558]: web/, Next.js
+          - paragraph [ref=f8e3565]: image Docker nhiều giai đoạn
+          - paragraph [ref=f8e3572]: "gate local: make lint, test, e2e"
+          - paragraph [ref=f8e3579]: "GitHub Actions: chỉ chạy tay"
+          - paragraph [ref=f8e3586]: "dev: docker compose"
+          - paragraph [ref=f8e3593]: "đang chạy: compose trên máy riêng + Cloudflare Tunnel"
+          - paragraph [ref=f8e3600]: "đích ADR-0008: k3d + Helm"
+    - generic [ref=f8e3601]:
+      - paragraph [ref=f8e3602]:
+        - text: Không sửa tay code sinh.
+        - code [ref=f8e3603]: gen/go
+        - text: và file sqlc (
+        - code [ref=f8e3604]: internal/db
+        - text: ) sinh lại từ nguồn; đổi API thì cập nhật
+        - code [ref=f8e3605]: docs/contracts.md
+        - text: trong cùng thay đổi.
+      - paragraph [ref=f8e3606]: Migration chỉ tiến. Nhúng vào binary và tự chạy khi khởi động; không sửa file đã merge, luôn thêm file mới theo kiểu đánh số của service.
+      - paragraph [ref=f8e3607]:
+        - text: Hai nơi chạy. Production hiện là compose trên máy riêng, deploy bằng
+        - code [ref=f8e3608]: git archive
+        - text: một commit; k3d + Helm (
+        - code [ref=f8e3609]: deploy/
+        - text: ) là đích đã chốt, chưa chuyển sang.
+  - contentinfo [ref=f8e3610]:
+    - paragraph [ref=f8e3612]:
+      - text: Soạn từ nhánh
+      - code [ref=f8e3613]: main
+      - text: "(2d2f936c) ngày 01/12/2026. Nguồn:"
+      - code [ref=f8e3614]: docs/contracts.md
+      - text: ","
+      - code [ref=f8e3615]: docs/adr/
+      - text: ","
+      - code [ref=f8e3616]: services/payment/src/ledger.rs
+      - text: ","
+      - code [ref=f8e3617]: services/gateway/internal/router/router.go
+      - text: ","
+      - code [ref=f8e3618]: web/CLAUDE.md
+      - text: . Khi lệch với code, tin code và
+      - code [ref=f8e3619]: docs/contracts.md
+      - text: .

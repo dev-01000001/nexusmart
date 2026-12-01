@@ -1,0 +1,88 @@
+- generic [active] [ref=f4e1]:
+  - generic [ref=f4e2]:
+    - note [ref=f4e3]: Giao nhanh 2 đến 4 giờ nội thành cho đơn đặt trước 17h
+    - banner [ref=f4e4]:
+      - generic [ref=f4e5]:
+        - link "Logo Kho Basic Sài Gòn Kho Basic Sài Gòn" [ref=f4e6] [cursor=pointer]:
+          - /url: /
+          - img "Logo Kho Basic Sài Gòn" [ref=f4e8]
+          - generic [ref=f4e9]: Kho Basic Sài Gòn
+        - generic [ref=f4e11]:
+          - button "Tìm kiếm tại Kho Basic Sài Gòn" [ref=f4e12] [cursor=pointer]
+          - link "Giỏ hàng" [ref=f4e13] [cursor=pointer]:
+            - /url: /cart
+          - button "Mở trình đơn cửa hàng" [ref=f4e14] [cursor=pointer]
+    - main [ref=f4e15]:
+      - generic [ref=f4e19]:
+        - generic [ref=f4e20]:
+          - link "Kho Basic Sài Gòn" [ref=f4e21] [cursor=pointer]:
+            - /url: /
+          - generic [ref=f4e25]:
+            - heading "Đăng nhập" [level=1] [ref=f4e26]
+            - generic [ref=f4e27]: Theo dõi đơn hàng, sổ địa chỉ và mã giảm giá tại Kho Basic Sài Gòn.
+            - generic [ref=f4e29]:
+              - generic [ref=f4e30]:
+                - group [ref=f4e31]:
+                  - generic [ref=f4e32]: Email
+                  - textbox "Email" [ref=f4e33]:
+                    - /placeholder: tenban@nexusmart.vn
+                - group [ref=f4e34]:
+                  - generic [ref=f4e35]:
+                    - generic [ref=f4e36]: Mật khẩu
+                    - link "Quên mật khẩu?" [ref=f4e37] [cursor=pointer]:
+                      - /url: /forgot-password
+                  - generic [ref=f4e38]:
+                    - textbox "Mật khẩu" [ref=f4e39]:
+                      - /placeholder: Nhập mật khẩu
+                    - button "Hiện mật khẩu" [ref=f4e40] [cursor=pointer]
+              - button "Đăng nhập" [ref=f4e41] [cursor=pointer]
+              - generic [ref=f4e42]:
+                - generic [ref=f4e43]:
+                  - text: Chưa có tài khoản?
+                  - link "Tạo tài khoản" [ref=f4e44] [cursor=pointer]:
+                    - /url: /register?next=%2Fcart
+                - link "Tra cứu đơn hàng" [ref=f4e45] [cursor=pointer]:
+                  - /url: /track-order
+        - generic [ref=f4e47]:
+          - link "Tra cứu đơn hàng" [ref=f4e48] [cursor=pointer]:
+            - /url: /track-order
+          - link "Chính sách cửa hàng" [ref=f4e49] [cursor=pointer]:
+            - /url: /policies
+          - link "Sản phẩm" [ref=f4e50] [cursor=pointer]:
+            - /url: /products
+    - contentinfo [ref=f4e51]:
+      - generic [ref=f4e52]:
+        - generic [ref=f4e53]:
+          - paragraph [ref=f4e54]: Kho Basic Sài Gòn
+          - paragraph [ref=f4e55]: Đồ chạy bộ Dry-Fit siêu nhẹ và trang phục vận động cho khí hậu miền Nam
+        - generic [ref=f4e56]:
+          - paragraph [ref=f4e57]: Cửa hàng
+          - link "Sản phẩm" [ref=f4e58] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f4e59] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f4e60] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f4e61] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f4e62] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f4e63]:
+          - paragraph [ref=f4e64]: Khách hàng
+          - link "Giỏ hàng" [ref=f4e65] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f4e66] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f4e67] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f4e68] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f4e70]:
+        - generic [ref=f4e71]: © Kho Basic Sài Gòn
+        - generic [ref=f4e72]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f4e73] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f4e75] [cursor=pointer]
+    - region "Notifications alt+T"
+  - alert [ref=f4e78]

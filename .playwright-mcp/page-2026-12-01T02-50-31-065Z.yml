@@ -1,0 +1,407 @@
+- generic:
+  - generic:
+    - generic:
+      - generic [aria-hidden]:
+        - banner:
+          - generic:
+            - button
+            - link:
+              - /url: /admin
+              - generic: NexusMart
+              - generic: Quản trị
+          - generic:
+            - button:
+              - generic: Tìm kiếm hoặc thao tác…
+              - generic: ⌘K
+          - generic:
+            - button:
+              - generic: NA
+              - generic: NexusMart Super Admin
+        - generic:
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - navigation:
+                    - generic:
+                      - generic: Điều hành
+                      - generic:
+                        - list:
+                          - listitem:
+                            - link:
+                              - /url: /admin
+                              - generic: Tổng quan
+                          - listitem:
+                            - link:
+                              - /url: /admin/shops
+                              - generic: Duyệt cửa hàng
+                              - generic: "12"
+                          - listitem:
+                            - link:
+                              - /url: /admin/moderation
+                              - generic: Kiểm duyệt sản phẩm
+                              - generic: "5949"
+                          - listitem:
+                            - link:
+                              - /url: /admin/disputes
+                              - generic: Khiếu nại
+                              - generic: "12"
+                    - generic:
+                      - generic: Kinh doanh
+                      - generic:
+                        - list:
+                          - listitem:
+                            - link:
+                              - /url: /admin/sites
+                              - generic: Website cửa hàng
+                          - listitem:
+                            - link:
+                              - /url: /admin/flash-sale
+                              - generic: Flash Sale
+                    - generic:
+                      - generic: Hệ thống
+                      - generic:
+                        - list:
+                          - listitem:
+                            - link:
+                              - /url: /admin/reconciliation
+                              - generic: Đối soát & sổ cái
+                          - listitem:
+                            - link:
+                              - /url: /admin/settings
+                              - generic: Cài đặt nền tảng
+                          - listitem:
+                            - link:
+                              - /url: /admin/audit-log
+                              - generic: Nhật ký hoạt động
+          - main:
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic:
+                        - heading [level=1]: Đối soát & sổ cái
+                      - generic: Theo dõi sổ cái ghi kép, đối soát VietQR và COD CSV, xử lý giao dịch lệch và hoàn tiền phê duyệt 2 người.
+                - generic:
+                  - generic:
+                    - tablist:
+                      - tab:
+                        - generic: Sổ cái & đối soát ngày
+                      - tab:
+                        - generic: COD & lịch sử
+                      - tab [selected]:
+                        - generic: Giao dịch lệch
+                        - generic: "58"
+                      - tab:
+                        - generic: Hoàn tiền
+                        - generic: "1.071"
+                      - tab:
+                        - generic: Chi trả người bán
+                        - generic: "0"
+                      - tab:
+                        - generic: Đơn cần rà soát
+                        - generic: "0"
+                  - tabpanel:
+                    - generic:
+                      - generic:
+                        - generic:
+                          - generic:
+                            - generic: 58 mục
+                            - button:
+                              - generic: Làm mới
+                      - generic:
+                        - generic:
+                          - generic:
+                            - combobox:
+                              - generic: Chờ xử lý
+                        - generic:
+                          - generic:
+                            - table:
+                              - rowgroup:
+                                - row:
+                                  - columnheader: Mã tham chiếu / vận đơn
+                                  - columnheader: Nguyên nhân
+                                  - columnheader: Kỳ vọng
+                                  - columnheader: Thực nhận
+                                  - columnheader: Trạng thái
+                                  - columnheader: Thao tác
+                              - rowgroup:
+                                - row:
+                                  - cell:
+                                    - generic: A14-BROWSER-0DCF29625677
+                                    - generic: vietqr_mock
+                                  - cell: Khác
+                                  - cell: 0₫
+                                  - cell: 175.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: "1796089416763815"
+                                    - generic: zalopay_mock · 261201_af7dc674dd014487be9f0387d09f9dd7
+                                  - cell: Lệch số tiền thanh toán
+                                  - cell: 172.000₫
+                                  - cell: 182.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: UNKNOWN-C3023813
+                                    - generic: ghn
+                                  - cell: Không tìm thấy đơn COD trên hệ thống
+                                  - cell: 0₫
+                                  - cell: 123.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: GHN-EB6575DE5F98
+                                    - generic: ghn · c4f0b9d0-0c9e-47d1-b972-fe3e2816dc52
+                                  - cell: Lệch số tiền COD giữa hệ thống và tệp đơn vị vận chuyển
+                                  - cell: 234.000₫
+                                  - cell: 234.001₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: GHN-W3B-MISS-MX3NWTTTQS22FH
+                                    - generic: ghn
+                                  - cell: Không tìm thấy đơn COD trên hệ thống
+                                  - cell: 0₫
+                                  - cell: 250.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: GHN-W3B-MISS-MX3ISO64ZK6OO8
+                                    - generic: ghn
+                                  - cell: Không tìm thấy đơn COD trên hệ thống
+                                  - cell: 0₫
+                                  - cell: 250.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: "1796057994692815"
+                                    - generic: zalopay_mock · 261130_4ece170d0db34375b3a18dde456ad18e
+                                  - cell: Lệch số tiền thanh toán
+                                  - cell: 172.000₫
+                                  - cell: 182.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: UNKNOWN-120AABA5
+                                    - generic: ghn
+                                  - cell: Không tìm thấy đơn COD trên hệ thống
+                                  - cell: 0₫
+                                  - cell: 123.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: GHN-D387426E4FC1
+                                    - generic: ghn · 06bfb0fa-0266-458f-be0a-7bce15f70784
+                                  - cell: Lệch số tiền COD giữa hệ thống và tệp đơn vị vận chuyển
+                                  - cell: 234.000₫
+                                  - cell: 234.001₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: GHN-W3B-MISS-MX3A3N5AZ0CAHM
+                                    - generic: ghn
+                                  - cell: Không tìm thấy đơn COD trên hệ thống
+                                  - cell: 0₫
+                                  - cell: 250.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: "1796043092697815"
+                                    - generic: zalopay_mock · 261130_736fed155880494caf46612c2683442d
+                                  - cell: Lệch số tiền thanh toán
+                                  - cell: 172.000₫
+                                  - cell: 182.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: UNKNOWN-D705278E
+                                    - generic: ghn
+                                  - cell: Không tìm thấy đơn COD trên hệ thống
+                                  - cell: 0₫
+                                  - cell: 123.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: GHN-671D90F86D24
+                                    - generic: ghn · c4ea5782-c3fd-4f03-9247-47ec6bacd747
+                                  - cell: Lệch số tiền COD giữa hệ thống và tệp đơn vị vận chuyển
+                                  - cell: 234.000₫
+                                  - cell: 234.001₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: GHN-W3B-MISS-MX37YYTUOAOR0X
+                                    - generic: ghn
+                                  - cell: Không tìm thấy đơn COD trên hệ thống
+                                  - cell: 0₫
+                                  - cell: 250.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: "1796039994613131"
+                                    - generic: zalopay_mock · 261130_d6375b3cae8d4808b41988fc4121a818
+                                  - cell: Lệch số tiền thanh toán
+                                  - cell: 172.000₫
+                                  - cell: 182.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: GHN-W3B-MISS-MX37AIAJE73BUM
+                                    - generic: ghn
+                                  - cell: Không tìm thấy đơn COD trên hệ thống
+                                  - cell: 0₫
+                                  - cell: 250.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: "1796038156601815"
+                                    - generic: zalopay_mock · 261130_d0ba649b41fa43e28883b3b049191661
+                                  - cell: Lệch số tiền thanh toán
+                                  - cell: 172.000₫
+                                  - cell: 182.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: UNKNOWN-992220DB
+                                    - generic: ghn
+                                  - cell: Không tìm thấy đơn COD trên hệ thống
+                                  - cell: 0₫
+                                  - cell: 123.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: GHN-5D707D0CEE3D
+                                    - generic: ghn · ffde4356-1bc9-4d43-b567-3b67cd3287a7
+                                  - cell: Lệch số tiền COD giữa hệ thống và tệp đơn vị vận chuyển
+                                  - cell: 234.000₫
+                                  - cell: 234.001₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                                - row:
+                                  - cell:
+                                    - generic: "1795827284671815"
+                                    - generic: zalopay_mock · 261128_8d778bc17fd5461dbf0e6fc2d34620c5
+                                  - cell: Lệch số tiền thanh toán
+                                  - cell: 172.000₫
+                                  - cell: 182.000₫
+                                  - cell:
+                                    - generic: Chờ xử lý
+                                  - cell:
+                                    - button: Xem chi tiết
+                - generic:
+                  - generic:
+                    - generic:
+                      - heading [level=2]: Giải ngân sớm
+                    - generic: Chuyển ngay tiền ký quỹ của đơn hàng đã hoàn tất vào số dư khả dụng của người bán mà không chờ hết thời gian giữ tiền.
+                  - generic:
+                    - generic:
+                      - group:
+                        - generic: Mã đơn hàng
+                        - textbox:
+                          - /placeholder: Nhập mã đơn hàng (UUID)...
+                      - button: Giải ngân
+        - generic:
+          - heading [level=2]: Tìm kiếm hoặc mở thao tác nhanh
+          - paragraph: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+      - dialog "A14-BROWSER-0DCF29625677" [ref=f4e5694]:
+        - generic [ref=f4e5696]:
+          - heading "A14-BROWSER-0DCF29625677" [level=2] [ref=f4e5697]
+          - generic [ref=f4e5698]: Chờ xử lý
+        - generic [ref=f4e5700]:
+          - generic [ref=f4e5701]:
+            - generic [ref=f4e5702]:
+              - term [ref=f4e5703]: Đối tác / nguồn
+              - definition [ref=f4e5704]: vietqr_mock (Cổng thanh toán)
+            - generic [ref=f4e5705]:
+              - term [ref=f4e5706]: Nguyên nhân
+              - definition [ref=f4e5707]: Khác
+            - generic [ref=f4e5708]:
+              - term [ref=f4e5709]: Số tiền kỳ vọng
+              - definition [ref=f4e5710]: 0₫
+            - generic [ref=f4e5711]:
+              - term [ref=f4e5712]: Số tiền thực nhận
+              - definition [ref=f4e5713]: 175.000₫
+            - generic [ref=f4e5714]:
+              - term [ref=f4e5715]: Mã giao dịch dự kiến
+              - definition [ref=f4e5716]: Chưa có
+            - generic [ref=f4e5717]:
+              - term [ref=f4e5718]: Tham chiếu đơn
+              - definition [ref=f4e5719]: Chưa có
+          - generic [ref=f4e5720]:
+            - heading "Xử lý giao dịch lệch" [level=3] [ref=f4e5721]
+            - generic [ref=f4e5722]:
+              - group [ref=f4e5723]:
+                - generic [ref=f4e5724]: Hướng xử lý
+                - combobox "Hướng xử lý" [active] [ref=f4e5725] [cursor=pointer]:
+                  - generic: Đánh dấu hoàn tiền
+                - combobox [aria-hidden] [ref=f4e5726]
+              - paragraph [ref=f4e5750]: Giao dịch chưa khớp đơn hàng trên hệ thống. Quản trị viên tự chuyển trả tiền cho người gửi rồi ghi mã giao dịch chuyển trả vào ô bên dưới.
+              - group [ref=f4e5730]:
+                - generic [ref=f4e5731]:
+                  - text: Mã giao dịch chuyển trả
+                  - generic [aria-hidden] [ref=f4e5751]: "*"
+                - textbox "Mã giao dịch chuyển trả" [ref=f4e5752]:
+                  - /placeholder: Nhập mã giao dịch chuyển trả cho người gửi...
+            - button "Đánh dấu hoàn tiền" [ref=f4e5753] [cursor=pointer]
+        - button "Đóng" [ref=f4e5734] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert

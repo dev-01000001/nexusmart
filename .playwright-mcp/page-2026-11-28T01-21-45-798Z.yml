@@ -1,0 +1,110 @@
+- generic [ref=f6e2]:
+  - note [ref=f6e3]: Giao nhanh 2 đến 4 giờ nội thành cho đơn đặt trước 17h
+  - banner [ref=f6e4]:
+    - generic [ref=f6e5]:
+      - link "Logo Kho Basic Sài Gòn Kho Basic Sài Gòn" [ref=f6e6] [cursor=pointer]:
+        - /url: /
+        - img "Logo Kho Basic Sài Gòn" [ref=f6e8]
+        - generic [ref=f6e9]: Kho Basic Sài Gòn
+      - generic [ref=f6e11]:
+        - button "Tìm kiếm tại Kho Basic Sài Gòn" [ref=f6e12] [cursor=pointer]
+        - link "Giỏ hàng" [ref=f6e13] [cursor=pointer]:
+          - /url: /cart
+        - button "Mở trình đơn cửa hàng" [ref=f6e14] [cursor=pointer]
+  - main [ref=f6e15]:
+    - generic [ref=f6e17]:
+      - generic [ref=f6e18]:
+        - generic [ref=f6e19]:
+          - heading "Giỏ hàng" [level=1] [ref=f6e20]
+          - paragraph [ref=f6e21]: Kho Basic Sài Gòn
+        - link "Tiếp tục mua sắm" [ref=f6e23] [cursor=pointer]:
+          - /url: /products
+      - generic [ref=f6e24]:
+        - heading "Giỏ hàng đang trống" [level=3] [ref=f6e29]
+        - paragraph [ref=f6e30]: Chọn sản phẩm yêu thích tại Kho Basic Sài Gòn để thêm vào giỏ hàng.
+        - link "Xem sản phẩm" [ref=f6e32] [cursor=pointer]:
+          - /url: /products
+      - region "Gợi ý từ Kho Basic Sài Gòn" [ref=f6e33]:
+        - heading "Gợi ý từ Kho Basic Sài Gòn" [level=2] [ref=f6e35]
+        - generic [ref=f6e36]:
+          - article [ref=f6e37]:
+            - link [aria-hidden] [ref=f6e38] [cursor=pointer]:
+              - /url: /products/ao-khoac-gio-nhe-gap-gon-xam-tro
+              - generic: "-14%"
+            - generic [ref=f6e41]:
+              - generic "1 màu" [ref=f6e43]:
+                - generic "Xám tro" [ref=f6e44]
+              - generic [ref=f6e46]:
+                - generic [ref=f6e47]: 429.000₫
+                - generic [ref=f6e48]: 499.000₫
+              - link "Áo khoác Gió nhẹ gấp gọn Xám tro" [ref=f6e49] [cursor=pointer]:
+                - /url: /products/ao-khoac-gio-nhe-gap-gon-xam-tro
+          - article [ref=f6e50]:
+            - link [aria-hidden] [ref=f6e51] [cursor=pointer]:
+              - /url: /products/quan-short-chay-bo-5-inch-xam-dam
+              - generic: "-22%"
+            - generic [ref=f6e54]:
+              - generic "1 màu" [ref=f6e56]:
+                - generic "Xám đậm" [ref=f6e57]
+              - generic [ref=f6e59]:
+                - generic [ref=f6e60]: 219.000₫
+                - generic [ref=f6e61]: 279.000₫
+              - link "Quần Short Chạy bộ 5 inch Xám đậm" [ref=f6e62] [cursor=pointer]:
+                - /url: /products/quan-short-chay-bo-5-inch-xam-dam
+          - article [ref=f6e63]:
+            - link [aria-hidden] [ref=f6e64] [cursor=pointer]:
+              - /url: /products/quan-short-daily-cotton-7-inch-be
+              - generic: Flash Sale
+            - generic [ref=f6e67]:
+              - generic "2 màu" [ref=f6e69]:
+                - generic "Be cát" [ref=f6e70]
+                - generic "Xám đá" [ref=f6e71]
+              - generic [ref=f6e73]:
+                - generic [ref=f6e74]: 249.000₫
+                - generic [ref=f6e75]: 289.000₫
+              - link "Quần Short Daily Cotton 7 inch Be cát" [ref=f6e76] [cursor=pointer]:
+                - /url: /products/quan-short-daily-cotton-7-inch-be
+          - article [ref=f6e77]:
+            - link [aria-hidden] [ref=f6e78] [cursor=pointer]:
+              - /url: /products/ao-thun-oversize-heavyweight-than-chi
+            - generic [ref=f6e81]:
+              - generic "2 màu" [ref=f6e83]:
+                - generic "Than chì" [ref=f6e84]
+                - generic "Trắng ngà lạnh" [ref=f6e85]
+              - generic [ref=f6e86]: 239.000₫
+              - link "Áo thun Oversize 260gsm Than chì" [ref=f6e89] [cursor=pointer]:
+                - /url: /products/ao-thun-oversize-heavyweight-than-chi
+  - contentinfo [ref=f6e90]:
+    - generic [ref=f6e91]:
+      - generic [ref=f6e92]:
+        - paragraph [ref=f6e93]: Kho Basic Sài Gòn
+        - paragraph [ref=f6e94]: Đồ chạy bộ Dry-Fit siêu nhẹ và trang phục vận động cho khí hậu miền Nam
+      - generic [ref=f6e95]:
+        - paragraph [ref=f6e96]: Cửa hàng
+        - link "Sản phẩm" [ref=f6e97] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=f6e98] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=f6e99] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Giới thiệu" [ref=f6e100] [cursor=pointer]:
+          - /url: /about
+        - link "Chính sách" [ref=f6e101] [cursor=pointer]:
+          - /url: /policies
+      - generic [ref=f6e102]:
+        - paragraph [ref=f6e103]: Khách hàng
+        - link "Giỏ hàng" [ref=f6e104] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=f6e105] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=f6e106] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=f6e107] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=f6e109]:
+      - generic [ref=f6e110]: © Kho Basic Sài Gòn
+      - generic [ref=f6e111]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=f6e112] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=f6e114] [cursor=pointer]

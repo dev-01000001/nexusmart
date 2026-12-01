@@ -1,0 +1,205 @@
+- generic [active] [ref=f10e1]:
+  - generic [ref=f10e2]:
+    - banner [ref=f10e3]:
+      - generic [ref=f10e4]:
+        - link "Logo Xưởng Dệt Bạch Đằng Xưởng Dệt Bạch Đằng" [ref=f10e5] [cursor=pointer]:
+          - /url: /
+          - img "Logo Xưởng Dệt Bạch Đằng" [ref=f10e7]
+          - generic [ref=f10e8]: Xưởng Dệt Bạch Đằng
+        - navigation "Điều hướng cửa hàng" [ref=f10e10]:
+          - link "Sản phẩm" [ref=f10e11] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f10e12] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f10e13] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f10e14] [cursor=pointer]:
+            - /url: /about
+        - generic [ref=f10e15]:
+          - button "Tìm kiếm tại Xưởng Dệt Bạch Đằng" [ref=f10e16] [cursor=pointer]
+          - link "Đơn hàng" [ref=f10e17] [cursor=pointer]:
+            - /url: /orders
+          - link "Tài khoản" [ref=f10e18] [cursor=pointer]:
+            - /url: /account
+          - link "Giỏ hàng" [ref=f10e19] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f10e20]: Giỏ
+    - main [ref=f10e21]:
+      - generic [ref=f10e24]:
+        - generic [ref=f10e25]:
+          - generic [ref=f10e26]:
+            - heading "Tài khoản" [level=1] [ref=f10e27]
+            - paragraph [ref=f10e28]: Nguyễn Minh Quân · Xưởng Dệt Bạch Đằng
+          - generic [ref=f10e29]:
+            - link "Đơn hàng 24" [ref=f10e30] [cursor=pointer]:
+              - /url: /orders
+              - generic [ref=f10e31]: Đơn hàng
+              - generic [ref=f10e32]: "24"
+            - button "Đăng xuất" [ref=f10e33] [cursor=pointer]
+        - generic [ref=f10e35]:
+          - tablist "Danh mục tài khoản" [ref=f10e37]:
+            - tab "Hồ sơ" [selected] [ref=f10e38] [cursor=pointer]
+            - tab "Thông báo 377" [ref=f10e40] [cursor=pointer]:
+              - generic [ref=f10e41]: Thông báo
+              - generic [ref=f10e42]: "377"
+            - tab "Sổ địa chỉ 2" [ref=f10e43] [cursor=pointer]:
+              - generic [ref=f10e44]: Sổ địa chỉ
+              - generic [ref=f10e45]: "2"
+            - tab "Mã giảm giá 1" [ref=f10e46] [cursor=pointer]:
+              - generic [ref=f10e47]: Mã giảm giá
+              - generic [ref=f10e48]: "1"
+            - tab "Yêu thích 0" [ref=f10e49] [cursor=pointer]:
+              - generic [ref=f10e50]: Yêu thích
+              - generic [ref=f10e51]: "0"
+          - tabpanel "Hồ sơ" [ref=f10e52]:
+            - region "Hồ sơ" [ref=f10e53]:
+              - generic [ref=f10e54]:
+                - heading "Hồ sơ" [level=2] [ref=f10e56]
+                - paragraph [ref=f10e57]: Thông tin liên hệ được dùng khi đặt hàng và nhận thông báo giao hàng.
+              - generic [ref=f10e59]:
+                - generic [ref=f10e60]:
+                  - generic [ref=f10e61]: Thông tin tài khoản
+                  - button "Sửa" [ref=f10e63] [cursor=pointer]
+                - generic [ref=f10e65]:
+                  - generic [ref=f10e66]:
+                    - term [ref=f10e67]: Họ và tên
+                    - definition [ref=f10e68]: Nguyễn Minh Quân
+                  - generic [ref=f10e69]:
+                    - term [ref=f10e70]: Email
+                    - definition [ref=f10e71]: buyer@nexusmart.local
+                  - generic [ref=f10e72]:
+                    - term [ref=f10e73]: Số điện thoại
+                    - definition [ref=f10e74]:
+                      - generic [ref=f10e75]: "0912486305"
+                  - generic [ref=f10e76]:
+                    - term [ref=f10e77]: Tham gia
+                    - definition [ref=f10e78]: 26/11/2026
+            - region "Xác minh số điện thoại" [ref=f10e79]:
+              - generic [ref=f10e80]:
+                - generic [ref=f10e81]:
+                  - heading "Xác minh số điện thoại" [level=2] [ref=f10e82]
+                  - generic [ref=f10e83]: Đã xác minh
+                - paragraph [ref=f10e85]: Cần thiết khi thanh toán khi nhận hàng (COD) và nhận thông báo giao hàng.
+              - paragraph [ref=f10e89]:
+                - text: Số điện thoại
+                - strong [ref=f10e90]: "0912486305"
+                - text: đã được xác minh. Tài khoản đủ điều kiện xác thực khi đặt hàng thanh toán khi nhận hàng (COD).
+            - region "Cài đặt thông báo" [ref=f10e91]:
+              - generic [ref=f10e92]:
+                - heading "Cài đặt thông báo" [level=2] [ref=f10e94]
+                - paragraph [ref=f10e95]: Chọn kênh nhận cập nhật về đơn hàng, ưu đãi và bảo mật tài khoản.
+              - generic [ref=f10e99]:
+                - generic [ref=f10e100]:
+                  - generic [ref=f10e101]:
+                    - paragraph [ref=f10e102]: Đơn hàng & vận chuyển
+                    - generic [ref=f10e103]:
+                      - generic [ref=f10e104] [cursor=pointer]:
+                        - checkbox "Trong ứng dụng" [checked] [ref=f10e105]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f10e106]: Trong ứng dụng
+                      - generic [ref=f10e107] [cursor=pointer]:
+                        - checkbox "Email" [checked] [ref=f10e108]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f10e109]: Email
+                  - generic [ref=f10e110]:
+                    - paragraph [ref=f10e111]: Khuyến mãi & mã giảm giá
+                    - generic [ref=f10e112]:
+                      - generic [ref=f10e113] [cursor=pointer]:
+                        - checkbox "Trong ứng dụng" [checked] [ref=f10e114]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f10e115]: Trong ứng dụng
+                      - generic [ref=f10e116] [cursor=pointer]:
+                        - checkbox "Email" [checked] [ref=f10e117]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f10e118]: Email
+                  - generic [ref=f10e119]:
+                    - paragraph [ref=f10e120]: Hệ thống & bảo mật
+                    - generic [ref=f10e121]:
+                      - generic [ref=f10e122] [cursor=pointer]:
+                        - checkbox "Trong ứng dụng" [checked] [ref=f10e123]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f10e124]: Trong ứng dụng
+                      - generic [ref=f10e125] [cursor=pointer]:
+                        - checkbox "Email" [checked] [ref=f10e126]
+                        - checkbox [checked] [aria-hidden]
+                        - generic [ref=f10e127]: Email
+                - button "Lưu cài đặt thông báo" [ref=f10e128] [cursor=pointer]
+            - region "Đơn hàng gần đây" [ref=f10e129]:
+              - generic [ref=f10e130]:
+                - heading "Đơn hàng gần đây" [level=2] [ref=f10e132]
+                - paragraph [ref=f10e133]: Tổng cộng 24 đơn hàng đã đặt tại Xưởng Dệt Bạch Đằng.
+                - link "Xem tất cả (24)" [ref=f10e135] [cursor=pointer]:
+                  - /url: /orders
+              - generic [ref=f10e138]:
+                - link "Áo thun Cotton Compact 220gsm Xanh than NM-20261128-12B2472C 1 sản phẩm · 28/11/2026 224.500₫ Đã hủy" [ref=f10e139] [cursor=pointer]:
+                  - /url: /orders/cc0ebbdc-0f63-4982-aef8-6c72d7f25faa
+                  - img "Áo thun Cotton Compact 220gsm Xanh than" [ref=f10e140]
+                  - generic [ref=f10e141]:
+                    - paragraph [ref=f10e142]: NM-20261128-12B2472C
+                    - paragraph [ref=f10e143]: 1 sản phẩm · 28/11/2026
+                  - generic [ref=f10e144]:
+                    - generic [ref=f10e145]: 224.500₫
+                    - generic [ref=f10e147]: Đã hủy
+                - link "Áo thun Cotton Compact 220gsm Xanh than NM-20261127-C5D219DC 1 sản phẩm · 27/11/2026 224.500₫ Đã hủy" [ref=f10e149] [cursor=pointer]:
+                  - /url: /orders/013393dc-aff2-408a-9773-ad0b6ed6ba3b
+                  - img "Áo thun Cotton Compact 220gsm Xanh than" [ref=f10e150]
+                  - generic [ref=f10e151]:
+                    - paragraph [ref=f10e152]: NM-20261127-C5D219DC
+                    - paragraph [ref=f10e153]: 1 sản phẩm · 27/11/2026
+                  - generic [ref=f10e154]:
+                    - generic [ref=f10e155]: 224.500₫
+                    - generic [ref=f10e157]: Đã hủy
+                - link "Áo thun Cotton Compact 220gsm Xanh than NM-20261127-B44B2597 1 sản phẩm · 27/11/2026 224.500₫ Đã hủy" [ref=f10e159] [cursor=pointer]:
+                  - /url: /orders/5ac60185-1495-4064-bc17-b46c09ba0ecc
+                  - img "Áo thun Cotton Compact 220gsm Xanh than" [ref=f10e160]
+                  - generic [ref=f10e161]:
+                    - paragraph [ref=f10e162]: NM-20261127-B44B2597
+                    - paragraph [ref=f10e163]: 1 sản phẩm · 27/11/2026
+                  - generic [ref=f10e164]:
+                    - generic [ref=f10e165]: 224.500₫
+                    - generic [ref=f10e167]: Đã hủy
+                - link "Áo thun Cotton Compact 220gsm Xanh than NM-20261127-3709C91E 1 sản phẩm · 27/11/2026 224.500₫ Đã hủy" [ref=f10e169] [cursor=pointer]:
+                  - /url: /orders/686121aa-0e71-4991-9713-8583e71af6e7
+                  - img "Áo thun Cotton Compact 220gsm Xanh than" [ref=f10e170]
+                  - generic [ref=f10e171]:
+                    - paragraph [ref=f10e172]: NM-20261127-3709C91E
+                    - paragraph [ref=f10e173]: 1 sản phẩm · 27/11/2026
+                  - generic [ref=f10e174]:
+                    - generic [ref=f10e175]: 224.500₫
+                    - generic [ref=f10e177]: Đã hủy
+    - contentinfo [ref=f10e179]:
+      - generic [ref=f10e180]:
+        - generic [ref=f10e181]:
+          - paragraph [ref=f10e182]: Xưởng Dệt Bạch Đằng
+          - paragraph [ref=f10e183]: Áo thun Cotton Compact 220gsm may trực tiếp tại xưởng Hải Phòng
+        - generic [ref=f10e184]:
+          - paragraph [ref=f10e185]: Cửa hàng
+          - link "Sản phẩm" [ref=f10e186] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f10e187] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f10e188] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f10e189] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f10e190] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f10e191]:
+          - paragraph [ref=f10e192]: Đơn hàng
+          - link "Giỏ hàng" [ref=f10e193] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f10e194] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f10e195] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f10e196] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f10e198]:
+        - generic [ref=f10e199]: © Xưởng Dệt Bạch Đằng
+        - generic [ref=f10e200]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f10e201] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f10e203] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert [ref=f10e207]

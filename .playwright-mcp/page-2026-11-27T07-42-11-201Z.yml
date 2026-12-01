@@ -1,0 +1,60 @@
+- generic [active] [ref=f2e1]:
+  - generic [ref=f2e4]:
+    - generic [ref=f2e5]:
+      - generic [ref=f2e6]:
+        - link "NexusMart" [ref=f2e7] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f2e12]:
+          - heading "Mở gian hàng" [level=1] [ref=f2e13]
+          - paragraph [ref=f2e16]: Mở cửa hàng mang tên riêng miễn phí, tồn kho cập nhật theo thời gian thực.
+          - generic [ref=f2e18]:
+            - generic [ref=f2e19]:
+              - generic [ref=f2e20]: Vai trò sử dụng
+              - radiogroup "Chọn vai trò" [ref=f2e21]:
+                - radio "Người bán" [checked] [ref=f2e22] [cursor=pointer]
+                - radio "Khách mua" [ref=f2e23] [cursor=pointer]
+            - generic [ref=f2e24]:
+              - generic [ref=f2e25]:
+                - group [ref=f2e26]:
+                  - generic [ref=f2e27]: Họ và tên
+                  - textbox "Họ và tên" [ref=f2e28]:
+                    - /placeholder: Nguyễn Văn An
+                - group [ref=f2e29]:
+                  - generic [ref=f2e30]: Email
+                  - textbox "Email" [ref=f2e31]:
+                    - /placeholder: tenban@nexusmart.vn
+                    - text: nguyentychicus@gmail.com
+                - group [ref=f2e32]:
+                  - generic [ref=f2e33]: Số điện thoại (tùy chọn)
+                  - textbox "Số điện thoại (tùy chọn)" [ref=f2e34]:
+                    - /placeholder: "0901234567"
+                - group [ref=f2e35]:
+                  - generic [ref=f2e36]: Mật khẩu (≥ 8 ký tự)
+                  - generic [ref=f2e37]:
+                    - textbox "Mật khẩu (≥ 8 ký tự)" [ref=f2e38]:
+                      - /placeholder: Tối thiểu 8 ký tự
+                    - button "Hiện mật khẩu" [ref=f2e39] [cursor=pointer]
+                  - generic [ref=f2e40]:
+                    - progressbar "Độ mạnh mật khẩu" [ref=f2e41]
+                    - paragraph [ref=f2e43]: "Độ mạnh mật khẩu: Chưa nhập"
+                - group [ref=f2e44]:
+                  - generic [ref=f2e45]: Nhập lại mật khẩu
+                  - generic [ref=f2e46]:
+                    - textbox "Nhập lại mật khẩu" [ref=f2e47]
+                    - button "Hiện mật khẩu nhập lại" [ref=f2e48] [cursor=pointer]
+              - button "Tạo tài khoản" [ref=f2e49] [cursor=pointer]
+              - paragraph [ref=f2e50]:
+                - text: Đã có tài khoản?
+                - link "Đăng nhập" [ref=f2e51] [cursor=pointer]:
+                  - /url: /dang-nhap
+      - generic [ref=f2e53]:
+        - link "Danh bạ gian hàng" [ref=f2e54] [cursor=pointer]:
+          - /url: /#danh-ba-gian-hang
+        - generic [ref=f2e55]:
+          - link "Trợ giúp" [ref=f2e56] [cursor=pointer]:
+            - /url: /tro-giup
+          - link "Về NexusMart" [ref=f2e57] [cursor=pointer]:
+            - /url: /ve-nexusmart
+    - paragraph [ref=f2e61]: Cửa hàng mang tên bạn, tồn kho đồng bộ theo từng SKU, thanh toán COD và VietQR minh bạch.
+  - region "Notifications alt+T"
+  - alert [ref=f2e62]

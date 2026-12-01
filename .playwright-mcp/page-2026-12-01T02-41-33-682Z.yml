@@ -1,0 +1,295 @@
+- generic [ref=f13e1]:
+  - generic [ref=f13e2]:
+    - note [ref=f13e3]: Giao nhanh 2–4 giờ nội thành cho đơn hàng đặt trước 17:00
+    - banner [ref=f13e4]:
+      - generic [ref=f13e5]:
+        - link "Logo Kho Basic Sài Gòn Kho Basic Sài Gòn" [ref=f13e6] [cursor=pointer]:
+          - /url: /
+          - img "Logo Kho Basic Sài Gòn" [ref=f13e8]
+          - generic [ref=f13e9]: Kho Basic Sài Gòn
+        - navigation "Điều hướng cửa hàng" [ref=f13e11]:
+          - link "Sản phẩm" [ref=f13e12] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f13e13] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f13e14] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f13e15] [cursor=pointer]:
+            - /url: /about
+        - generic [ref=f13e16]:
+          - button "Tìm kiếm tại Kho Basic Sài Gòn" [ref=f13e17] [cursor=pointer]
+          - link "Đơn hàng" [ref=f13e18] [cursor=pointer]:
+            - /url: /orders
+          - link "Tài khoản" [ref=f13e19] [cursor=pointer]:
+            - /url: /account
+          - link "Giỏ hàng" [ref=f13e20] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f13e21]: Giỏ
+    - main [ref=f13e22]:
+      - generic [ref=f13e24]:
+        - navigation "Điều hướng phân cấp" [ref=f13e25]:
+          - list [ref=f13e26]:
+            - listitem [ref=f13e27]:
+              - link "Đơn hàng của tôi" [ref=f13e28] [cursor=pointer]:
+                - /url: /orders
+            - listitem [aria-hidden] [ref=f13e29]
+            - listitem [ref=f13e32]:
+              - link "NM-20261125-47881D25" [disabled] [ref=f13e33]
+        - generic [ref=f13e34]:
+          - generic [ref=f13e35]:
+            - generic [ref=f13e36]:
+              - heading "Chi tiết đơn hàng NM-20261125-47881D25" [level=1] [ref=f13e37]
+              - generic [ref=f13e38]: Hoàn tất
+              - generic [ref=f13e40]: Đã thanh toán
+            - paragraph [ref=f13e42]: Kho Basic Sài Gòn · 00:43, 26/11/2026
+          - button "Mua lại" [ref=f13e44] [cursor=pointer]
+        - generic [ref=f13e45]:
+          - generic [ref=f13e46]:
+            - generic [ref=f13e47]:
+              - generic [ref=f13e48]:
+                - generic [ref=f13e49]: Trạng thái đơn hàng
+                - generic [ref=f13e50]: 00:43, 26/11/2026
+              - generic [ref=f13e52]:
+                - progressbar "Tiến trình giao hàng" [ref=f13e53]
+                - list "Các bước xử lý đơn hàng" [ref=f13e55]:
+                  - listitem [ref=f13e56]:
+                    - generic [ref=f13e60]: Đã xác nhận
+                  - listitem [ref=f13e61]:
+                    - generic [ref=f13e65]: Đang chuẩn bị
+                  - listitem [ref=f13e66]:
+                    - generic [ref=f13e70]: Đang giao
+                  - listitem [ref=f13e71]:
+                    - generic [ref=f13e75]: Hoàn tất
+            - generic [ref=f13e76]:
+              - generic [ref=f13e77]:
+                - generic [ref=f13e78]: Sản phẩm
+                - generic [ref=f13e79]: 1 mục
+              - generic [ref=f13e82]:
+                - link [ref=f13e83] [cursor=pointer]:
+                  - /url: /products/quan-short-chay-bo-5-inch-xam-dam
+                  - img "Quần Short Chạy bộ 5 inch Xám đậm" [ref=f13e84]
+                - generic [ref=f13e85]:
+                  - link "Quần Short Chạy bộ 5 inch Xám đậm" [ref=f13e86] [cursor=pointer]:
+                    - /url: /products/quan-short-chay-bo-5-inch-xam-dam
+                  - generic [ref=f13e87]:
+                    - generic [ref=f13e88]: "Màu sắc: Xám đậm"
+                    - generic [ref=f13e89]: "Kích cỡ: L"
+                    - generic [ref=f13e90]: 186.000₫ × 1
+                - generic [ref=f13e91]: 186.000₫
+            - generic "Thông tin vận đơn" [ref=f13e93]:
+              - generic [ref=f13e94]:
+                - generic [ref=f13e95]: Vận đơn giao hàng
+                - generic [ref=f13e96]: Giao thành công
+              - generic [ref=f13e99]:
+                - generic [ref=f13e100]:
+                  - paragraph [ref=f13e101]:
+                    - text: "Đơn vị vận chuyển:"
+                    - strong [ref=f13e102]: Giao Hàng Nhanh (GHN)
+                    - text: "· Mã vận đơn:"
+                    - strong [ref=f13e103]: GHN-D21143916471
+                  - link "Xem phiếu vận đơn (Ctrl+P để in)" [ref=f13e104] [cursor=pointer]:
+                    - /url: /api/shipping/labels/GHN-D21143916471?order_id=be8b7691-218b-4399-90e3-28daffc74722
+                - list [ref=f13e111]:
+                  - listitem [ref=f13e113]:
+                    - generic [ref=f13e115]:
+                      - generic [ref=f13e116]: Đã tạo vận đơn
+                      - time [ref=f13e117]: 00:43, 26/11/2026
+                    - paragraph [ref=f13e118]: Vận đơn đã được tạo
+                  - listitem [ref=f13e119]:
+                    - generic [ref=f13e121]:
+                      - generic [ref=f13e122]: Giao thành công
+                      - time [ref=f13e123]: 00:43, 26/11/2026
+                    - paragraph [ref=f13e124]: Giao hàng thành công (đơn mẫu).
+            - generic "Đánh giá sản phẩm" [ref=f13e125]:
+              - generic [ref=f13e126]:
+                - generic [ref=f13e127]: Đánh giá sản phẩm
+                - generic [ref=f13e128]: 1/1
+              - article [ref=f13e131]:
+                - generic [ref=f13e132]:
+                  - strong [ref=f13e133]: Quần Short Chạy bộ 5 inch Xám đậm
+                  - generic [ref=f13e134]: "Màu sắc: Xám đậm · Kích cỡ: L"
+                - generic [ref=f13e336]:
+                  - paragraph [ref=f13e337]:
+                    - strong [ref=f13e338]: 4/5 ★
+                    - generic [ref=f13e339]: · 09:41, 01/12/2026
+                  - paragraph [ref=f13e340]: "Kiểm nghiệm F-05: áo đẹp, vải mát."
+            - generic [ref=f13e157]:
+              - generic [ref=f13e158]:
+                - generic [ref=f13e159]: Nhật ký hành trình
+                - generic [ref=f13e160]: 7 mốc
+              - list [ref=f13e163]:
+                - listitem [ref=f13e165]:
+                  - generic [ref=f13e167]:
+                    - generic [ref=f13e168]: Đơn hàng hoàn tất
+                    - time [ref=f13e169]: 00:43, 26/11/2026
+                  - paragraph [ref=f13e170]: Đơn hàng đã hoàn tất. Cảm ơn bạn đã mua sắm.
+                - listitem [ref=f13e171]:
+                  - generic [ref=f13e173]:
+                    - generic [ref=f13e174]: Đã bàn giao vận chuyển
+                    - time [ref=f13e175]: 00:43, 26/11/2026
+                  - paragraph [ref=f13e176]: Kiện hàng đang trên đường giao, mã vận đơn GHN-D21143916471.
+                - listitem [ref=f13e177]:
+                  - generic [ref=f13e179]:
+                    - generic [ref=f13e180]: Giao hàng thành công
+                    - time [ref=f13e181]: 00:43, 26/11/2026
+                  - paragraph [ref=f13e182]: Kiện hàng đã được giao tới người nhận.
+                - listitem [ref=f13e183]:
+                  - generic [ref=f13e185]:
+                    - generic [ref=f13e186]: Đã tạo vận đơn
+                    - time [ref=f13e187]: 00:43, 26/11/2026
+                  - paragraph [ref=f13e188]: "Cửa hàng đã tạo vận đơn qua Giao Hàng Nhanh (GHN) (mã vận đơn: GHN-D21143916471)."
+                - listitem [ref=f13e189]:
+                  - generic [ref=f13e191]:
+                    - generic [ref=f13e192]: Cửa hàng đã xác nhận
+                    - time [ref=f13e193]: 00:43, 26/11/2026
+                  - paragraph [ref=f13e194]: Cửa hàng đang đóng gói và chuẩn bị bàn giao vận chuyển.
+                - listitem [ref=f13e195]:
+                  - generic [ref=f13e197]:
+                    - generic [ref=f13e198]: Đã nhận thanh toán
+                    - time [ref=f13e199]: 00:43, 26/11/2026
+                  - paragraph [ref=f13e200]: Thanh toán thành công, đơn hàng đã chuyển tới cửa hàng chuẩn bị.
+                - listitem [ref=f13e201]:
+                  - generic [ref=f13e203]:
+                    - generic [ref=f13e204]: Đặt hàng thành công
+                    - time [ref=f13e205]: 00:43, 26/11/2026
+                  - paragraph [ref=f13e206]: Đơn hàng đang chờ bạn hoàn tất chuyển khoản VietQR.
+          - complementary [ref=f13e207]:
+            - generic [ref=f13e208]:
+              - generic [ref=f13e209]:
+                - generic [ref=f13e210]: Địa chỉ nhận hàng
+                - button "Sao chép địa chỉ nhận hàng" [ref=f13e212] [cursor=pointer]
+              - generic [ref=f13e213]:
+                - generic [ref=f13e214]:
+                  - generic [ref=f13e215]: Nguyễn Minh Quân
+                  - generic [ref=f13e216]:
+                    - generic [ref=f13e217]: "0912486305"
+                    - button "Sao chép số điện thoại" [ref=f13e218] [cursor=pointer]
+                - paragraph [ref=f13e219]: Số 248 đường Võ Văn Tần, Phường Xuân Hòa, Thành phố Hồ Chí Minh
+                - generic [ref=f13e220]:
+                  - generic [ref=f13e221]:
+                    - text: "Giao Hàng Nhanh (GHN) · Vận đơn:"
+                    - strong [ref=f13e222]: GHN-D21143916471
+                  - button "Sao chép mã vận đơn" [ref=f13e223] [cursor=pointer]
+            - generic [ref=f13e224]:
+              - generic [ref=f13e225]:
+                - generic [ref=f13e226]: Thanh toán
+                - generic [ref=f13e227]: Đã thanh toán
+              - generic [ref=f13e230]:
+                - paragraph [ref=f13e231]: Chuyển khoản VietQR
+                - generic [ref=f13e232]:
+                  - generic [ref=f13e233]:
+                    - term [ref=f13e234]: Tạm tính
+                    - definition [ref=f13e235]: 219.000₫
+                  - generic [ref=f13e236]:
+                    - term [ref=f13e237]: Giảm giá chương trình cửa hàng
+                    - definition [ref=f13e238]: −33.000₫
+                  - generic [ref=f13e239]:
+                    - term [ref=f13e240]: Mã giảm giá
+                    - definition [ref=f13e241]: 0₫
+                  - generic [ref=f13e242]:
+                    - term [ref=f13e243]: Phí vận chuyển
+                    - definition [ref=f13e244]: 22.000₫
+                - generic [ref=f13e245]:
+                  - generic [ref=f13e246]: Tổng thanh toán
+                  - generic [ref=f13e247]: 208.000₫
+        - region "Gợi ý từ Kho Basic Sài Gòn" [ref=f13e250]:
+          - heading "Gợi ý từ Kho Basic Sài Gòn" [level=2] [ref=f13e252]
+          - generic [ref=f13e253]:
+            - article [ref=f13e254]:
+              - link [aria-hidden] [ref=f13e255] [cursor=pointer]:
+                - /url: /products/ao-khoac-gio-nhe-gap-gon-xam-tro
+                - generic: "-14%"
+              - generic [ref=f13e258]:
+                - generic "1 màu" [ref=f13e260]:
+                  - generic "Xám tro" [ref=f13e261]
+                - generic [ref=f13e263]:
+                  - generic [ref=f13e264]: 429.000₫
+                  - generic [ref=f13e265]: 499.000₫
+                - link "Áo khoác Gió nhẹ gấp gọn Xám tro" [ref=f13e266] [cursor=pointer]:
+                  - /url: /products/ao-khoac-gio-nhe-gap-gon-xam-tro
+            - article [ref=f13e267]:
+              - link [aria-hidden] [ref=f13e268] [cursor=pointer]:
+                - /url: /products/quan-short-chay-bo-5-inch-xam-dam
+                - generic: "-22%"
+              - generic [ref=f13e271]:
+                - generic "1 màu" [ref=f13e273]:
+                  - generic "Xám đậm" [ref=f13e274]
+                - generic [ref=f13e276]:
+                  - generic [ref=f13e277]: 219.000₫
+                  - generic [ref=f13e278]: 279.000₫
+                - link "Quần Short Chạy bộ 5 inch Xám đậm" [ref=f13e279] [cursor=pointer]:
+                  - /url: /products/quan-short-chay-bo-5-inch-xam-dam
+            - article [ref=f13e280]:
+              - link [aria-hidden] [ref=f13e281] [cursor=pointer]:
+                - /url: /products/quan-short-daily-cotton-7-inch-be
+                - generic: Flash Sale
+              - generic [ref=f13e284]:
+                - generic "2 màu" [ref=f13e286]:
+                  - generic "Be cát" [ref=f13e287]
+                  - generic "Xám đá" [ref=f13e288]
+                - generic [ref=f13e290]:
+                  - generic [ref=f13e291]: 249.000₫
+                  - generic [ref=f13e292]: 289.000₫
+                - link "Quần Short Daily Cotton 7 inch Be cát" [ref=f13e293] [cursor=pointer]:
+                  - /url: /products/quan-short-daily-cotton-7-inch-be
+            - article [ref=f13e294]:
+              - link [aria-hidden] [ref=f13e295] [cursor=pointer]:
+                - /url: /products/ao-thun-oversize-heavyweight-than-chi
+              - generic [ref=f13e298]:
+                - generic "2 màu" [ref=f13e300]:
+                  - generic "Than chì" [ref=f13e301]
+                  - generic "Trắng ngà lạnh" [ref=f13e302]
+                - generic [ref=f13e303]: 239.000₫
+                - link "Áo thun Oversize 260gsm Than chì" [ref=f13e306] [cursor=pointer]:
+                  - /url: /products/ao-thun-oversize-heavyweight-than-chi
+    - contentinfo [ref=f13e307]:
+      - generic [ref=f13e308]:
+        - generic [ref=f13e309]:
+          - paragraph [ref=f13e310]: Kho Basic Sài Gòn
+          - paragraph [ref=f13e311]: Đồ chạy bộ Dry-Fit siêu nhẹ và trang phục vận động cho khí hậu miền Nam
+        - generic [ref=f13e312]:
+          - paragraph [ref=f13e313]: Cửa hàng
+          - link "Sản phẩm" [ref=f13e314] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f13e315] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f13e316] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f13e317] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f13e318] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f13e319]:
+          - paragraph [ref=f13e320]: Khách hàng
+          - link "Giỏ hàng" [ref=f13e321] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f13e322] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f13e323] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f13e324] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f13e326]:
+        - generic [ref=f13e327]: © Kho Basic Sài Gòn
+        - generic [ref=f13e328]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f13e329] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - generic [ref=f13e330]:
+      - dialog "Chọn kênh hỗ trợ Kho Basic Sài Gòn" [ref=f13e341]:
+        - banner [ref=f13e342]:
+          - generic [ref=f13e343]: Hỗ trợ Kho Basic Sài Gòn
+          - button "Đóng bảng chọn hỗ trợ" [active] [ref=f13e344] [cursor=pointer]
+        - generic [ref=f13e345]:
+          - button "Trợ lý AI Tư vấn sản phẩm, phân loại, tra cứu đơn hàng" [ref=f13e346] [cursor=pointer]:
+            - generic [ref=f13e351]:
+              - generic [ref=f13e352]: Trợ lý AI
+              - generic [ref=f13e353]: Tư vấn sản phẩm, phân loại, tra cứu đơn hàng
+          - button "Nhắn tin cửa hàng Trao đổi trực tiếp với nhân viên" [ref=f13e354] [cursor=pointer]:
+            - generic [ref=f13e358]:
+              - generic [ref=f13e359]: Nhắn tin cửa hàng
+              - generic [ref=f13e360]: Trao đổi trực tiếp với nhân viên
+      - button "Đóng hỗ trợ" [expanded] [ref=f13e361] [cursor=pointer]:
+        - generic [ref=f13e334]: Đóng
+    - region "Thông báo alt+T"
+  - alert [ref=f13e335]

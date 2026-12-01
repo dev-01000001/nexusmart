@@ -1,0 +1,99 @@
+- generic [active] [ref=f9e1]:
+  - generic [ref=f9e2]:
+    - banner [ref=f9e3]:
+      - generic [ref=f9e4]:
+        - link "Logo Xưởng Dệt Bạch Đằng Xưởng Dệt Bạch Đằng" [ref=f9e5] [cursor=pointer]:
+          - /url: /
+          - img "Logo Xưởng Dệt Bạch Đằng" [ref=f9e7]
+          - generic [ref=f9e8]: Xưởng Dệt Bạch Đằng
+        - navigation "Điều hướng cửa hàng" [ref=f9e10]:
+          - link "Sản phẩm" [ref=f9e11] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f9e12] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f9e13] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f9e14] [cursor=pointer]:
+            - /url: /about
+        - generic [ref=f9e15]:
+          - button "Tìm kiếm tại Xưởng Dệt Bạch Đằng" [ref=f9e16] [cursor=pointer]
+          - link "Đăng nhập" [ref=f9e17] [cursor=pointer]:
+            - /url: /login
+          - link "Giỏ hàng" [ref=f9e18] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f9e19]: Giỏ
+    - main [ref=f9e20]:
+      - generic [ref=f9e23]:
+        - generic [ref=f9e24]:
+          - generic [ref=f9e25]:
+            - link "Xưởng Dệt Bạch Đằng" [ref=f9e26] [cursor=pointer]:
+              - /url: /
+            - generic [ref=f9e30]:
+              - heading "Đăng nhập" [level=1] [ref=f9e31]
+              - generic [ref=f9e32]: Theo dõi đơn hàng, sổ địa chỉ và mã giảm giá tại Xưởng Dệt Bạch Đằng.
+              - generic [ref=f9e34]:
+                - generic [ref=f9e35]:
+                  - group [ref=f9e36]:
+                    - generic [ref=f9e37]: Email
+                    - textbox "Email" [ref=f9e38]:
+                      - /placeholder: tenban@nexusmart.vn
+                  - group [ref=f9e39]:
+                    - generic [ref=f9e40]:
+                      - generic [ref=f9e41]: Mật khẩu
+                      - link "Quên mật khẩu?" [ref=f9e42] [cursor=pointer]:
+                        - /url: /forgot-password
+                    - generic [ref=f9e43]:
+                      - textbox "Mật khẩu" [ref=f9e44]:
+                        - /placeholder: Nhập mật khẩu
+                      - button "Hiện mật khẩu" [ref=f9e45] [cursor=pointer]
+                - button "Đăng nhập" [ref=f9e46] [cursor=pointer]
+                - generic [ref=f9e47]:
+                  - generic [ref=f9e48]:
+                    - text: Chưa có tài khoản?
+                    - link "Tạo tài khoản" [ref=f9e49] [cursor=pointer]:
+                      - /url: /register
+                  - link "Tra cứu đơn hàng" [ref=f9e50] [cursor=pointer]:
+                    - /url: /track-order
+          - generic [ref=f9e52]:
+            - link "Tra cứu đơn hàng" [ref=f9e53] [cursor=pointer]:
+              - /url: /track-order
+            - link "Chính sách cửa hàng" [ref=f9e54] [cursor=pointer]:
+              - /url: /policies
+            - link "Sản phẩm" [ref=f9e55] [cursor=pointer]:
+              - /url: /products
+        - paragraph [ref=f9e59]: Áo thun Cotton Compact 220gsm may trực tiếp tại xưởng Hải Phòng
+    - contentinfo [ref=f9e60]:
+      - generic [ref=f9e61]:
+        - generic [ref=f9e62]:
+          - paragraph [ref=f9e63]: Xưởng Dệt Bạch Đằng
+          - paragraph [ref=f9e64]: Áo thun Cotton Compact 220gsm may trực tiếp tại xưởng Hải Phòng
+        - generic [ref=f9e65]:
+          - paragraph [ref=f9e66]: Cửa hàng
+          - link "Sản phẩm" [ref=f9e67] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f9e68] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f9e69] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f9e70] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f9e71] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f9e72]:
+          - paragraph [ref=f9e73]: Đơn hàng
+          - link "Giỏ hàng" [ref=f9e74] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f9e75] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f9e76] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f9e77] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f9e79]:
+        - generic [ref=f9e80]: © Xưởng Dệt Bạch Đằng
+        - generic [ref=f9e81]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f9e82] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f9e84] [cursor=pointer]
+  - alert [ref=f9e88]
