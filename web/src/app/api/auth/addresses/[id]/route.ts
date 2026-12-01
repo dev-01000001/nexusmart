@@ -7,7 +7,7 @@ import {
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -15,7 +15,7 @@ interface RouteContext {
 
 const updateHandler = apiRoute<RouteContext>(
   async (req, ctx) => {
-    await assertSession();
+    await assertSessionCookie();
     const { id } = await ctx.params;
     const cleanId = id?.trim();
     if (!cleanId) throw new GatewayError("invalid", "INVALID_ARGUMENT");
@@ -48,7 +48,7 @@ export const PATCH = updateHandler;
 
 export const DELETE = apiRoute<RouteContext>(
   async (_req, ctx) => {
-    await assertSession();
+    await assertSessionCookie();
     const { id } = await ctx.params;
     const cleanId = id?.trim();
     if (!cleanId) throw new GatewayError("invalid", "INVALID_ARGUMENT");

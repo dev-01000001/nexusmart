@@ -1,11 +1,11 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import type { GwSellerShop } from "@/features/seller/sellerApiTypes";
 
 export const GET = apiRoute(async () => {
-  await assertSession();
+  await assertSessionCookie();
   try {
     const data = await gw<{ shop: GwSellerShop | null }>("/api/v1/shops/me");
     return Response.json({ shop: data.shop ?? null }, { headers: { "Cache-Control": "no-store" } });

@@ -1,7 +1,7 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { scopeCartToShop } from "@/lib/server/storefront";
 import { mapCartError } from "@/features/commerce/checkoutErrors";
@@ -16,7 +16,7 @@ interface AddCartBody {
 export const POST = apiRoute(
   async (req) => {
     const site = await requireRequestSite(req);
-    await assertSession();
+    await assertSessionCookie();
     const body = await readJson<AddCartBody>(req);
     const skuId = (typeof body.sku_id === "string" ? body.sku_id : "").trim();
     const quantity = body.quantity === undefined ? 1 : Math.trunc(Number(body.quantity));

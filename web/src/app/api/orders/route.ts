@@ -1,7 +1,7 @@
 import { loadCatalogLookups } from "@/lib/catalog";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { STOREFRONT_CHANNEL, belongsToStorefront } from "@/lib/server/storefront";
 import { mapGatewayOrder, type GwOrder } from "@/features/account/orderView";
@@ -9,7 +9,7 @@ import { mapGatewayOrder, type GwOrder } from "@/features/account/orderView";
 /** Buyer's orders placed on THIS site's shop only (filtered at backend by storefront_shop_id). */
 export const GET = apiRoute(async (req) => {
   const site = await requireRequestSite(req);
-  await assertSession();
+  await assertSessionCookie();
 
   const { searchParams } = req.nextUrl;
   const status = searchParams.get("status")?.trim() || undefined;

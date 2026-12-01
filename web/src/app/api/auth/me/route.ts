@@ -4,7 +4,7 @@ import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import {
   type GatewayUser,
-  assertSession,
+  assertSessionCookie,
   getSession,
   refreshStaleSessionCookiesOnce,
   toSessionUser,
@@ -36,7 +36,7 @@ export const GET = apiRoute(async () => {
 
 export const PATCH = apiRoute(
   async (req) => {
-    await assertSession();
+    await assertSessionCookie();
     const body = await readJson<UpdateMeInput>(req);
     const payload = {
       full_name: (body.fullName ?? body.full_name ?? "").trim(),

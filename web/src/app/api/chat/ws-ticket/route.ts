@@ -2,7 +2,7 @@ import { buildChatWsUrl } from "@/lib/server/config";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 
 interface RawWsTicketResponse {
@@ -12,7 +12,7 @@ interface RawWsTicketResponse {
 
 export const POST = apiRoute(async (req) => {
   await requireRequestSite(req);
-  await assertSession();
+  await assertSessionCookie();
 
   const res = await gw<RawWsTicketResponse>("/api/v1/chat/ws-ticket", {
     method: "POST",

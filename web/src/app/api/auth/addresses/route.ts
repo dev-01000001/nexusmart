@@ -7,10 +7,10 @@ import {
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 
 export const GET = apiRoute(async () => {
-  await assertSession();
+  await assertSessionCookie();
   const res = await gw<{ addresses?: GatewayAddress[] }>("/api/v1/users/me/addresses");
   const addresses = (res.addresses ?? []).map(toAddressItem);
   return Response.json({ addresses }, { headers: { "Cache-Control": "no-store" } });
@@ -18,7 +18,7 @@ export const GET = apiRoute(async () => {
 
 export const POST = apiRoute(
   async (req) => {
-    await assertSession();
+    await assertSessionCookie();
     const input = await readJson<AddressPayloadInput>(req);
     const body = toGatewayAddressBody(input);
     if (

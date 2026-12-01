@@ -1,7 +1,7 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import {
   buildGatewaySendMessageBody,
@@ -24,7 +24,7 @@ interface RawSendMessageResponse {
 export const GET = apiRoute<RouteCtx>(
   async (req, ctx) => {
     const site = await requireRequestSite(req);
-    await assertSession();
+    await assertSessionCookie();
     const { id } = await ctx.params;
     const convId = parseConversationId(id);
 
@@ -52,7 +52,7 @@ export const GET = apiRoute<RouteCtx>(
 export const POST = apiRoute<RouteCtx>(
   async (req, ctx) => {
     const site = await requireRequestSite(req);
-    await assertSession();
+    await assertSessionCookie();
     const { id } = await ctx.params;
     const convId = parseConversationId(id);
 

@@ -1,7 +1,7 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import type { GwAddress } from "@/features/commerce/types";
 
@@ -21,7 +21,7 @@ interface CreateAddressBody {
 
 export const GET = apiRoute(async (req) => {
   await requireRequestSite(req);
-  await assertSession();
+  await assertSessionCookie();
   const data = await gw<{ addresses: GwAddress[] }>("/api/v1/users/me/addresses");
   return Response.json(
     { addresses: data.addresses ?? [] },
@@ -32,7 +32,7 @@ export const GET = apiRoute(async (req) => {
 export const POST = apiRoute(
   async (req) => {
     await requireRequestSite(req);
-    await assertSession();
+    await assertSessionCookie();
     const body = await readJson<CreateAddressBody>(req);
     const recipientName = (body.recipient_name ?? "").trim();
     const recipientPhone = (body.recipient_phone ?? "").trim();

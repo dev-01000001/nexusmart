@@ -202,6 +202,19 @@ export async function refreshStaleSessionCookiesOnce(
 
 // ---- Route handlers: throw GatewayError (apiRoute turns it into 401/403 JSON) ----
 
+/**
+ * Cookie-only session guard for route handlers that discard the session object and whose
+ * downstream gateway calls all enforce user JWT authentication. Skips `/api/v1/users/me` while
+ * preserving fast 401 when neither auth cookie is present; never use before public or
+ * optional-auth gateway endpoints.
+ */
+export async function assertSessionCookie(): Promise<void> {
+  const store = await cookies();
+  if (!store.get(ACCESS_COOKIE)?.value && !store.get(REFRESH_COOKIE)?.value) {
+    throw new GatewayError("unauthenticated");
+  }
+}
+
 export async function assertSession(): Promise<Session> {
   const s = await getSession();
   if (!s) throw new GatewayError("unauthenticated");

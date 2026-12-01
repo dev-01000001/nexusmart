@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { resolveCheckoutRouteError } from "@/features/commerce/checkoutErrors";
 import {
@@ -15,7 +15,7 @@ export const POST = apiRoute(
   async (req) => {
     // Fresh lookup: a site suspended a moment ago can no longer take orders.
     const site = await requireRequestSite(req, { fresh: true });
-    await assertSession();
+    await assertSessionCookie();
     const body = await readJson<CheckoutBody>(req);
 
     // STOREFRONT + storefront_shop_id of the Host's site; client channel/shop fields are ignored.

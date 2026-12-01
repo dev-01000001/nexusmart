@@ -1,7 +1,7 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite, type RequestSite } from "@/lib/server/sites";
 import { cartHasSku, scopeCartToShop } from "@/lib/server/storefront";
 import { mapCartError } from "@/features/commerce/checkoutErrors";
@@ -18,7 +18,7 @@ const NOT_IN_SITE_CART = "Sản phẩm này không có trong giỏ hàng của c
 /** The line must already be in THIS site's cart; lines of other sites are invisible (404). */
 async function requireSiteLine(req: Request, params: RouteCtx["params"]) {
   const site = await requireRequestSite(req);
-  await assertSession();
+  await assertSessionCookie();
   const { skuId } = await params;
   const cleanSkuId = skuId.trim();
   if (!cleanSkuId) throw new GatewayError("invalid", "INVALID_ARGUMENT");

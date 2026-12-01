@@ -1,7 +1,7 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import {
   validateAssistantMessages,
@@ -28,7 +28,7 @@ interface UpstreamHandoffResponse {
 export const POST = apiRoute(
   async (req) => {
     const site = await requireRequestSite(req);
-    await assertSession();
+    await assertSessionCookie();
 
     const body = await readJson<HandoffRequestBody>(req);
     let messages: AssistantChatInputMessage[] = [];

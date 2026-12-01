@@ -1,12 +1,12 @@
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import type { GatewayNotificationPreferences } from "@/lib/gateway-types";
 
 export const dynamic = "force-dynamic";
 
 export const GET = apiRoute(async () => {
-  await assertSession();
+  await assertSessionCookie();
   const data = await gw<{ preferences: GatewayNotificationPreferences }>(
     "/api/v1/notifications/preferences"
   );
@@ -14,7 +14,7 @@ export const GET = apiRoute(async () => {
 });
 
 export const PUT = apiRoute(async (req) => {
-  await assertSession();
+  await assertSessionCookie();
   const body = await readJson<Partial<GatewayNotificationPreferences>>(req);
   const data = await gw<{ preferences: GatewayNotificationPreferences }>(
     "/api/v1/notifications/preferences",

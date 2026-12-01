@@ -170,7 +170,7 @@ test("POST /api/cart/items sends storefront_shop_id to gateway without scanning 
   };
 
   try {
-    // 1. Add product #501 SKU without product_id -> 200, passes storefront_shop_id, zero /api/v1/products scans!
+    // 1. Add product #501 SKU without product_id -> 200, passes storefront_shop_id, zero /api/v1/products scans and zero /api/v1/users/me calls!
     const req = new Request(`http://${SITE_A_HOST}/api/cart/items`, {
       method: "POST",
       headers: {
@@ -191,6 +191,11 @@ test("POST /api/cart/items sends storefront_shop_id to gateway without scanning 
       false,
       "must not scan /api/v1/products from BFF"
     );
+    assert.equal(
+      calls.some((c) => c.pathname === "/api/v1/users/me"),
+      false,
+      "must not call /api/v1/users/me before /api/v1/cart/items"
+    );
     const cartCall = calls.find((c) => c.pathname === "/api/v1/cart/items");
     assert.deepEqual(cartCall?.body, {
       sku_id: "sku-501",
@@ -198,7 +203,44 @@ test("POST /api/cart/items sends storefront_shop_id to gateway without scanning 
       storefront_shop_id: "shop-a",
     });
 
-    // 2. Foreign shop SKU rejected by gateway with 404 NOT_FOUND -> BFF returns 404 NOT_FOUND.
+    // 2. Subsequent POST with warmed host cache makes exactly 1 gateway call (POST /api/v1/cart/items) and 0 /api/v1/users/me calls.
+    calls.length = 0;
+    const warmReq = new Request(`http://${SITE_A_HOST}/api/cart/items`, {
+      method: "POST",
+      headers: {
+        host: SITE_A_HOST,
+        origin: `http://${SITE_A_HOST}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ sku_id: "sku-502", quantity: 1 }),
+    });
+    const warmRes = await POST(warmReq, {});
+    assert.equal(warmRes.status, 200);
+    assert.equal(calls.length, 1, `expected exactly 1 gateway call, got ${JSON.stringify(calls)}`);
+    assert.equal(calls[0].method, "POST");
+    assert.equal(calls[0].pathname, "/api/v1/cart/items");
+
+    // 3. Without cookies -> 401 with 0 gateway calls.
+    calls.length = 0;
+    mockState.accessToken = "";
+    try {
+      const anonReq = new Request(`http://${SITE_A_HOST}/api/cart/items`, {
+        method: "POST",
+        headers: {
+          host: SITE_A_HOST,
+          origin: `http://${SITE_A_HOST}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ sku_id: "sku-501", quantity: 1 }),
+      });
+      const anonRes = await POST(anonReq, {});
+      assert.equal(anonRes.status, 401);
+      assert.equal(calls.length, 0);
+    } finally {
+      mockState.accessToken = "buyer-token";
+    }
+
+    // 4. Foreign shop SKU rejected by gateway with 404 NOT_FOUND -> BFF returns 404 NOT_FOUND.
     const foreignReq = new Request(`http://${SITE_A_HOST}/api/cart/items`, {
       method: "POST",
       headers: {
@@ -213,7 +255,7 @@ test("POST /api/cart/items sends storefront_shop_id to gateway without scanning 
     const foreignBody = await foreignRes.json();
     assert.equal(foreignBody.error.code, "NOT_FOUND");
 
-    // 3. Obsolete 5-page scan helper assertSkuOfShop is removed from sites.ts.
+    // 5. Obsolete 5-page scan helper assertSkuOfShop is removed from sites.ts.
     assert.equal("assertSkuOfShop" in sitesModule, false);
   } finally {
     globalThis.fetch = origFetch;

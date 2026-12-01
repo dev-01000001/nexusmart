@@ -1,6 +1,6 @@
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import type { GatewayNotificationsResponse } from "@/lib/gateway-types";
 
@@ -10,7 +10,7 @@ const VALID_CATEGORIES = new Set(["ORDER", "PROMOTION", "SYSTEM"]);
 
 export const GET = apiRoute(async (req) => {
   await requireRequestSite(req);
-  await assertSession();
+  await assertSessionCookie();
 
   const params = req.nextUrl.searchParams;
   const rawCategory = (params.get("category") ?? "").trim().toUpperCase();

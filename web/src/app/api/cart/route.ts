@@ -1,7 +1,7 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { scopeCartToShop } from "@/lib/server/storefront";
 import type { GwCart } from "@/features/commerce/types";
@@ -11,7 +11,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
 /** The buyer's cart lines of THIS site's shop only (shop derived from Host). */
 export const GET = apiRoute(async (req) => {
   const site = await requireRequestSite(req);
-  await assertSession();
+  await assertSessionCookie();
   const data = await gw<{ cart: GwCart }>("/api/v1/cart", { query: { shop_id: site.shopId } });
   return Response.json({ cart: scopeCartToShop(data.cart, site.shopId) }, { headers: NO_STORE });
 });
@@ -19,7 +19,7 @@ export const GET = apiRoute(async (req) => {
 /** Clear this site's lines (all, or the listed `sku_ids`). Lines of other sites are untouched. */
 export const DELETE = apiRoute(async (req) => {
   const site = await requireRequestSite(req);
-  await assertSession();
+  await assertSessionCookie();
 
   let skuIds: string[] = [];
   const raw = await req.text();

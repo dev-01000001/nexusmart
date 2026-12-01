@@ -1,7 +1,7 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { validateAssistantFeedbackInput } from "@/features/assistant/assistantTypes";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const POST = apiRoute(
   async (req) => {
     await requireRequestSite(req);
-    await assertSession();
+    await assertSessionCookie();
 
     const body = await readJson<unknown>(req);
     const validated = validateAssistantFeedbackInput(body);

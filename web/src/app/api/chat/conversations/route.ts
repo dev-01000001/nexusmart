@@ -1,7 +1,7 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
-import { assertSession } from "@/lib/server/session";
+import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import {
   normalizeConversation,
@@ -15,7 +15,7 @@ interface RawCreateConversationResponse {
 
 export const GET = apiRoute(async (req) => {
   const site = await requireRequestSite(req);
-  await assertSession();
+  await assertSessionCookie();
 
   const res = await gw<unknown>("/api/v1/chat/conversations", {
     query: { shop_id: site.shopId, scope: "buyer" },
@@ -29,7 +29,7 @@ export const GET = apiRoute(async (req) => {
 
 export const POST = apiRoute(async (req) => {
   const site = await requireRequestSite(req);
-  await assertSession();
+  await assertSessionCookie();
 
   let initialMessage = "";
   try {
