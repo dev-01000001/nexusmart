@@ -15,7 +15,13 @@ import { focusAndShakeInvalid } from "@/features/commerce/formFeedback";
 import { ApiError, api } from "@/lib/api";
 import { parseOptionalVietnamesePhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
-import { safeNextPath } from "./accountTypes";
+import {
+  PASSWORD_CHANGED_NOTICE,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MIN_LENGTH_MESSAGE,
+  calcPasswordStrength,
+  safeNextPath,
+} from "./accountTypes";
 import {
   resolvePostLoginPath,
   resolvePostRegisterPath,
@@ -51,60 +57,6 @@ export interface RegisterFormProps extends AuthFormBaseProps {
   onStepChange?: (step: "register" | "otp") => void;
 }
 
-interface PasswordStrength {
-  score: number;
-  label: string;
-  indicatorClass: string;
-  textClass: string;
-}
-
-function calcPasswordStrength(pw: string): PasswordStrength {
-  if (!pw) {
-    return {
-      score: 0,
-      label: "Chưa nhập",
-      indicatorClass: "[&>[data-slot=progress-indicator]]:bg-muted-foreground",
-      textClass: "text-muted-foreground",
-    };
-  }
-  let points = 0;
-  if (pw.length >= 8) points += 25;
-  if (pw.length >= 12) points += 15;
-  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) points += 20;
-  if (/\d/.test(pw)) points += 20;
-  if (/[^a-zA-Z0-9]/.test(pw)) points += 20;
-  if (points >= 80) {
-    return {
-      score: 100,
-      label: "Mạnh",
-      indicatorClass: "[&>[data-slot=progress-indicator]]:bg-badge-success-ink",
-      textClass: "text-badge-success-ink",
-    };
-  }
-  if (points >= 55) {
-    return {
-      score: 65,
-      label: "Tốt",
-      indicatorClass: "[&>[data-slot=progress-indicator]]:bg-brand",
-      textClass: "text-brand",
-    };
-  }
-  if (points >= 35) {
-    return {
-      score: 40,
-      label: "Trung bình",
-      indicatorClass: "[&>[data-slot=progress-indicator]]:bg-badge-warning-ink",
-      textClass: "text-badge-warning-ink",
-    };
-  }
-  return {
-    score: 20,
-    label: "Yếu",
-    indicatorClass: "[&>[data-slot=progress-indicator]]:bg-destructive",
-    textClass: "text-destructive",
-  };
-}
-
 function withNext(href: string, nextParam: string | null): string {
   if (!nextParam) return href;
   const sep = href.includes("?") ? "&" : "?";
@@ -137,6 +89,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
   const nextParam = searchParams.get("next");
   const verifiedNotice = searchParams.get("verified") === "1";
   const resetNotice = searchParams.get("reset") === "1";
+  const passwordChangedNotice = searchParams.get("passwordChanged") === "1";
   const expiredParam = searchParams.get("expired") === "1";
 
   useEffect(() => {
@@ -253,6 +206,12 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
           <AlertDescription className="text-foreground">
             Đã đặt lại mật khẩu. Vui lòng nhập mật khẩu mới để đăng nhập.
           </AlertDescription>
+        </Alert>
+      )}
+      {passwordChangedNotice && (
+        <Alert role="status" className="border-border bg-badge-success-bg/40 shadow-none">
+          <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
+          <AlertDescription className="text-foreground">{PASSWORD_CHANGED_NOTICE}</AlertDescription>
         </Alert>
       )}
       {expiredParam && !isAuthenticated && (
@@ -526,8 +485,8 @@ function RegisterFormInner({
     if (!phoneCheck.ok) {
       nextErrors.phone = phoneCheck.error;
     }
-    if (password.length < 8) {
-      nextErrors.password = "Mật khẩu cần tối thiểu 8 ký tự.";
+    if (password.length < PASSWORD_MIN_LENGTH) {
+      nextErrors.password = PASSWORD_MIN_LENGTH_MESSAGE;
     }
     if (password !== confirmPassword) {
       nextErrors.confirmPassword = "Mật khẩu nhập lại chưa khớp.";

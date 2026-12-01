@@ -634,3 +634,130 @@ export function mergeUpdatedAccountProfile(
     phoneChanged,
   };
 }
+
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MIN_LENGTH_MESSAGE = "Mật khẩu cần tối thiểu 8 ký tự.";
+export const PASSWORD_CHANGED_LOGIN_HREF = "/login?passwordChanged=1";
+export const PASSWORD_CHANGED_NOTICE = "Đã đổi mật khẩu. Vui lòng đăng nhập lại.";
+
+export interface PasswordStrength {
+  score: number;
+  label: string;
+  indicatorClass: string;
+  textClass: string;
+}
+
+export function calcPasswordStrength(pw: string): PasswordStrength {
+  if (!pw) {
+    return {
+      score: 0,
+      label: "Chưa nhập",
+      indicatorClass: "[&>[data-slot=progress-indicator]]:bg-muted-foreground",
+      textClass: "text-muted-foreground",
+    };
+  }
+  let points = 0;
+  if (pw.length >= 8) points += 25;
+  if (pw.length >= 12) points += 15;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) points += 20;
+  if (/\d/.test(pw)) points += 20;
+  if (/[^a-zA-Z0-9]/.test(pw)) points += 20;
+  if (points >= 80) {
+    return {
+      score: 100,
+      label: "Mạnh",
+      indicatorClass: "[&>[data-slot=progress-indicator]]:bg-badge-success-ink",
+      textClass: "text-badge-success-ink",
+    };
+  }
+  if (points >= 55) {
+    return {
+      score: 65,
+      label: "Tốt",
+      indicatorClass: "[&>[data-slot=progress-indicator]]:bg-brand",
+      textClass: "text-brand",
+    };
+  }
+  if (points >= 35) {
+    return {
+      score: 40,
+      label: "Trung bình",
+      indicatorClass: "[&>[data-slot=progress-indicator]]:bg-badge-warning-ink",
+      textClass: "text-badge-warning-ink",
+    };
+  }
+  return {
+    score: 20,
+    label: "Yếu",
+    indicatorClass: "[&>[data-slot=progress-indicator]]:bg-destructive",
+    textClass: "text-destructive",
+  };
+}
+
+export type ChangePasswordFieldKey = "currentPassword" | "newPassword" | "confirmPassword";
+
+export interface ChangePasswordFormValues {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export type ChangePasswordValidationResult =
+  { ok: true } | { ok: false; errors: Partial<Record<ChangePasswordFieldKey, string>> };
+
+/**
+ * Validates the buyer "Đổi mật khẩu" form without trimming passwords, matching Register strength rules.
+ */
+export function validateChangePasswordForm(
+  values: ChangePasswordFormValues
+): ChangePasswordValidationResult {
+  const errors: Partial<Record<ChangePasswordFieldKey, string>> = {};
+  if (values.currentPassword.length === 0) {
+    errors.currentPassword = "Vui lòng nhập mật khẩu hiện tại.";
+  }
+  if (values.newPassword.length === 0) {
+    errors.newPassword = "Vui lòng nhập mật khẩu mới.";
+  } else if (values.newPassword.length < PASSWORD_MIN_LENGTH) {
+    errors.newPassword = PASSWORD_MIN_LENGTH_MESSAGE;
+  }
+  if (values.confirmPassword !== values.newPassword) {
+    errors.confirmPassword = "Mật khẩu nhập lại chưa khớp.";
+  }
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true };
+}
+
+export interface ChangePasswordRequestPayload {
+  current_password: string;
+  new_password: string;
+}
+
+export type ChangePasswordParseResult =
+  { ok: true; payload: ChangePasswordRequestPayload } | { ok: false; error: string };
+
+/**
+ * Parses a BFF `POST /api/auth/password` body strictly: keeps only `current_password` and
+ * `new_password` as verbatim untrimmed strings (never forwards `user_id` or extra client fields).
+ */
+export function parseChangePasswordRequest(raw: unknown): ChangePasswordParseResult {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới." };
+  }
+  const body = raw as Record<string, unknown>;
+  const currentPassword = body.current_password;
+  const newPassword = body.new_password;
+  if (
+    typeof currentPassword !== "string" ||
+    currentPassword.length === 0 ||
+    typeof newPassword !== "string" ||
+    newPassword.length === 0
+  ) {
+    return { ok: false, error: "Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới." };
+  }
+  return {
+    ok: true,
+    payload: {
+      current_password: currentPassword,
+      new_password: newPassword,
+    },
+  };
+}

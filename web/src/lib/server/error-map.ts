@@ -107,6 +107,7 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "SITE_PAGE_LIMIT_EXCEEDED",
   "SITE_PAGE_SYSTEM_PROTECTED",
   "SITE_SUSPENDED",
+  "INVALID_CURRENT_PASSWORD",
 ]);
 
 const PRODUCT_IMPORT_CODES = new Set<string>([
@@ -219,6 +220,9 @@ function resolveSpecificVietnameseMessage(
   const lower = rawMessage.toLowerCase();
 
   // Auth, lock reason, password reset & OTP domain mappings (services/user)
+  if (code === "INVALID_CURRENT_PASSWORD") {
+    return "Mật khẩu hiện tại không đúng.";
+  }
   if (lower.includes("current password is incorrect")) {
     return "Mật khẩu hiện tại chưa chính xác.";
   }
@@ -286,8 +290,8 @@ function resolveSpecificVietnameseMessage(
   if (lower.includes("otp resend limit")) {
     return "Bạn đã yêu cầu gửi lại mã quá nhiều lần. Vui lòng thử lại sau ít phút.";
   }
-  if (lower.includes("password must be at least")) {
-    return "Mật khẩu cần có tối thiểu 8 ký tự.";
+  if (lower.includes("password must be at least") || lower.includes("weak password")) {
+    return "Mật khẩu cần tối thiểu 8 ký tự.";
   }
   if (lower.includes("valid email is required")) {
     return "Địa chỉ email chưa đúng định dạng.";

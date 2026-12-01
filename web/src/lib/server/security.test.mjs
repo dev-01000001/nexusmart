@@ -2107,6 +2107,20 @@ test("error-map §4.3 maps all newly added backend domain codes and business mes
       /^Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng\.$/,
     ],
     [
+      400,
+      "INVALID_CURRENT_PASSWORD",
+      "current password is incorrect",
+      "INVALID_CURRENT_PASSWORD",
+      /^Mật khẩu hiện tại không đúng\.$/,
+    ],
+    [
+      400,
+      "INVALID_ARGUMENT",
+      "INVALID_CURRENT_PASSWORD: current password is incorrect",
+      "INVALID_CURRENT_PASSWORD",
+      /^Mật khẩu hiện tại không đúng\.$/,
+    ],
+    [
       409,
       "FAILED_PRECONDITION",
       "vận đơn đang được tạo bởi tiến trình khác",

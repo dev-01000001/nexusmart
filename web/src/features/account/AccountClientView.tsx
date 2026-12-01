@@ -4,9 +4,13 @@ import React, { Suspense, useCallback, useEffect, useMemo, useState } from "reac
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertCircle,
   Bell,
   CheckCheck,
+  Eye,
+  EyeOff,
   Heart,
+  Loader2,
   LogOut,
   MapPin,
   Package,
@@ -36,8 +40,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
@@ -61,17 +66,21 @@ import { cn } from "@/lib/utils";
 import { getOrderStatusInfo } from "./orderMeta";
 import { AccountAddressForm } from "./AccountAddressForm";
 import {
+  PASSWORD_CHANGED_LOGIN_HREF,
   applyMarkReadLocally,
+  calcPasswordStrength,
   getNotificationCategoryLabel,
   mergeUpdatedAccountProfile,
   normalizeBuyerNotificationsResponse,
   parseOptionalHttpsAvatarUrl,
   partitionAccountVouchers,
   toStorefrontProvinceCode,
+  validateChangePasswordForm,
   type AccountProfile,
   type AddressView,
   type BuyerNotificationCategory,
   type BuyerNotificationsState,
+  type ChangePasswordFieldKey,
   type GwProvince,
   type GwWard,
 } from "./accountTypes";
@@ -104,6 +113,7 @@ const VALID_TABS = new Set<AccountTabKey>(ACCOUNT_TABS.map((t) => t.key));
 const OVERVIEW_SECTION_ANCHORS = new Set([
   "profile-info",
   "verify-phone",
+  "change-password",
   "notification-settings",
   "recent-orders",
 ]);
@@ -280,6 +290,20 @@ function AccountClientInner({
   const [sendingOtp, setSendingOtp] = useState<boolean>(false);
   const [verifyingOtp, setVerifyingOtp] = useState<boolean>(false);
   const [otpFeedback, setOtpFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+
+  // Change password state (#change-password)
+  const [currentPassword, setCurrentPassword] = useState<string>("");
+  const [newPassword, setNewPassword] = useState<string>("");
+  const [confirmPassword, setConfirmPassword] = useState<string>("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState<boolean>(false);
+  const [showNewPassword, setShowNewPassword] = useState<boolean>(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
+  const [changingPassword, setChangingPassword] = useState<boolean>(false);
+  const [passwordFieldErrors, setPasswordFieldErrors] = useState<
+    Partial<Record<ChangePasswordFieldKey, string>>
+  >({});
+  const [passwordFormError, setPasswordFormError] = useState<string | null>(null);
+  const newPasswordStrength = useMemo(() => calcPasswordStrength(newPassword), [newPassword]);
 
   // Notification preferences state
   const [notifPrefs, setNotifPrefs] = useState<Omit<GatewayNotificationPreferences, "user_id">>(
@@ -737,6 +761,66 @@ function AccountClientInner({
       );
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const clearPasswordFieldError = (key: ChangePasswordFieldKey) => {
+    setPasswordFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (changingPassword) return;
+
+    const validation = validateChangePasswordForm({
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    });
+    if (!validation.ok) {
+      setPasswordFieldErrors(validation.errors);
+      setPasswordFormError(null);
+      return;
+    }
+
+    setPasswordFieldErrors({});
+    setPasswordFormError(null);
+    setChangingPassword(true);
+    let navigating = false;
+    try {
+      await api<{ ok?: boolean; reauth_required?: boolean }>("/api/auth/password", {
+        method: "POST",
+        body: {
+          current_password: currentPassword,
+          new_password: newPassword,
+        },
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setUser(null);
+      navigating = true;
+      window.location.assign(PASSWORD_CHANGED_LOGIN_HREF);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.code === "INVALID_CURRENT_PASSWORD") {
+          setPasswordFieldErrors({ currentPassword: err.message });
+          setPasswordFormError(null);
+        } else {
+          setPasswordFormError(err.message);
+        }
+      } else {
+        setPasswordFormError("Không thể đổi mật khẩu lúc này. Vui lòng thử lại sau.");
+      }
+    } finally {
+      if (!navigating) {
+        setChangingPassword(false);
+      }
     }
   };
 
@@ -1229,6 +1313,222 @@ function AccountClientInner({
                       <AlertDescription>{otpFeedback.message}</AlertDescription>
                     </Alert>
                   )}
+                </CardContent>
+              </Card>
+            </AccountSettingsRow>
+
+            <Separator />
+
+            <AccountSettingsRow
+              id="change-password"
+              title="Đổi mật khẩu"
+              description="Cập nhật mật khẩu để bảo vệ tài khoản. Mọi phiên đăng nhập hiện có sẽ tự động đăng xuất sau khi đổi."
+            >
+              <Card className="border border-border shadow-none">
+                <CardContent>
+                  <form
+                    method="post"
+                    onSubmit={handleChangePassword}
+                    noValidate
+                    className="space-y-4"
+                  >
+                    <FieldGroup className="gap-4">
+                      <Field
+                        data-invalid={Boolean(passwordFieldErrors.currentPassword) || undefined}
+                      >
+                        <FieldLabel htmlFor="acc-current-password">Mật khẩu hiện tại</FieldLabel>
+                        <div className="relative">
+                          <Input
+                            id="acc-current-password"
+                            name="currentPassword"
+                            type={showCurrentPassword ? "text" : "password"}
+                            autoComplete="current-password"
+                            placeholder="Nhập mật khẩu hiện tại"
+                            className="h-10 bg-background pr-11"
+                            aria-invalid={Boolean(passwordFieldErrors.currentPassword) || undefined}
+                            aria-describedby={
+                              passwordFieldErrors.currentPassword
+                                ? "acc-current-password-error"
+                                : undefined
+                            }
+                            value={currentPassword}
+                            onChange={(e) => {
+                              setCurrentPassword(e.target.value);
+                              clearPasswordFieldError("currentPassword");
+                              if (passwordFormError) setPasswordFormError(null);
+                            }}
+                            disabled={changingPassword}
+                            required
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-pressed={showCurrentPassword}
+                            aria-label={
+                              showCurrentPassword
+                                ? "Ẩn mật khẩu hiện tại"
+                                : "Hiện mật khẩu hiện tại"
+                            }
+                            onClick={() => setShowCurrentPassword((v) => !v)}
+                            className="absolute top-0 right-0 size-10 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                          >
+                            {showCurrentPassword ? (
+                              <EyeOff className="size-4" aria-hidden="true" />
+                            ) : (
+                              <Eye className="size-4" aria-hidden="true" />
+                            )}
+                          </Button>
+                        </div>
+                        {passwordFieldErrors.currentPassword && (
+                          <FieldError id="acc-current-password-error">
+                            {passwordFieldErrors.currentPassword}
+                          </FieldError>
+                        )}
+                      </Field>
+
+                      <Field data-invalid={Boolean(passwordFieldErrors.newPassword) || undefined}>
+                        <FieldLabel htmlFor="acc-new-password">Mật khẩu mới (≥ 8 ký tự)</FieldLabel>
+                        <div className="relative">
+                          <Input
+                            id="acc-new-password"
+                            name="newPassword"
+                            type={showNewPassword ? "text" : "password"}
+                            autoComplete="new-password"
+                            placeholder="Tối thiểu 8 ký tự"
+                            className="h-10 bg-background pr-11"
+                            aria-invalid={Boolean(passwordFieldErrors.newPassword) || undefined}
+                            aria-describedby={
+                              passwordFieldErrors.newPassword
+                                ? "acc-new-password-error"
+                                : "acc-new-password-strength"
+                            }
+                            value={newPassword}
+                            onChange={(e) => {
+                              setNewPassword(e.target.value);
+                              clearPasswordFieldError("newPassword");
+                              if (passwordFormError) setPasswordFormError(null);
+                            }}
+                            disabled={changingPassword}
+                            required
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-pressed={showNewPassword}
+                            aria-label={showNewPassword ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
+                            onClick={() => setShowNewPassword((v) => !v)}
+                            className="absolute top-0 right-0 size-10 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                          >
+                            {showNewPassword ? (
+                              <EyeOff className="size-4" aria-hidden="true" />
+                            ) : (
+                              <Eye className="size-4" aria-hidden="true" />
+                            )}
+                          </Button>
+                        </div>
+                        <div id="acc-new-password-strength" className="space-y-1 pt-0.5">
+                          <Progress
+                            value={newPasswordStrength.score}
+                            className={cn("h-1.5", newPasswordStrength.indicatorClass)}
+                            aria-label="Độ mạnh mật khẩu mới"
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Độ mạnh mật khẩu:{" "}
+                            <span className={cn("font-medium", newPasswordStrength.textClass)}>
+                              {newPasswordStrength.label}
+                            </span>
+                          </p>
+                        </div>
+                        {passwordFieldErrors.newPassword && (
+                          <FieldError id="acc-new-password-error">
+                            {passwordFieldErrors.newPassword}
+                          </FieldError>
+                        )}
+                      </Field>
+
+                      <Field
+                        data-invalid={Boolean(passwordFieldErrors.confirmPassword) || undefined}
+                      >
+                        <FieldLabel htmlFor="acc-confirm-password">
+                          Nhập lại mật khẩu mới
+                        </FieldLabel>
+                        <div className="relative">
+                          <Input
+                            id="acc-confirm-password"
+                            name="confirmPassword"
+                            type={showConfirmPassword ? "text" : "password"}
+                            autoComplete="new-password"
+                            placeholder="Nhập lại mật khẩu mới"
+                            className="h-10 bg-background pr-11"
+                            aria-invalid={Boolean(passwordFieldErrors.confirmPassword) || undefined}
+                            aria-describedby={
+                              passwordFieldErrors.confirmPassword
+                                ? "acc-confirm-password-error"
+                                : undefined
+                            }
+                            value={confirmPassword}
+                            onChange={(e) => {
+                              setConfirmPassword(e.target.value);
+                              clearPasswordFieldError("confirmPassword");
+                              if (passwordFormError) setPasswordFormError(null);
+                            }}
+                            disabled={changingPassword}
+                            required
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-pressed={showConfirmPassword}
+                            aria-label={
+                              showConfirmPassword
+                                ? "Ẩn mật khẩu nhập lại"
+                                : "Hiện mật khẩu nhập lại"
+                            }
+                            onClick={() => setShowConfirmPassword((v) => !v)}
+                            className="absolute top-0 right-0 size-10 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                          >
+                            {showConfirmPassword ? (
+                              <EyeOff className="size-4" aria-hidden="true" />
+                            ) : (
+                              <Eye className="size-4" aria-hidden="true" />
+                            )}
+                          </Button>
+                        </div>
+                        {passwordFieldErrors.confirmPassword && (
+                          <FieldError id="acc-confirm-password-error">
+                            {passwordFieldErrors.confirmPassword}
+                          </FieldError>
+                        )}
+                      </Field>
+                    </FieldGroup>
+
+                    {passwordFormError && (
+                      <Alert variant="destructive" className="shadow-none">
+                        <AlertCircle className="size-4" aria-hidden="true" />
+                        <AlertDescription>{passwordFormError}</AlertDescription>
+                      </Alert>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="submit"
+                        disabled={changingPassword}
+                        className="min-h-10 shadow-none"
+                      >
+                        {changingPassword ? (
+                          <>
+                            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                            <span>Đang đổi mật khẩu...</span>
+                          </>
+                        ) : (
+                          "Đổi mật khẩu"
+                        )}
+                      </Button>
+                    </div>
+                  </form>
                 </CardContent>
               </Card>
             </AccountSettingsRow>
