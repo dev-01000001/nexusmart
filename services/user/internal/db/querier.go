@@ -140,6 +140,7 @@ type Querier interface {
 	UpdateDomainError(ctx context.Context, arg UpdateDomainErrorParams) (Domain, error)
 	UpdateDomainVerificationState(ctx context.Context, arg UpdateDomainVerificationStateParams) (Domain, error)
 	UpdateShopBankAccountAdminReview(ctx context.Context, arg UpdateShopBankAccountAdminReviewParams) (ShopBankAccount, error)
+	UpdateShopPickupAddress(ctx context.Context, arg UpdateShopPickupAddressParams) (Shop, error)
 	UpdateShopReview(ctx context.Context, arg UpdateShopReviewParams) (Shop, error)
 	UpdateSiteDraft(ctx context.Context, arg UpdateSiteDraftParams) (Site, error)
 	UpdateSitePageDraft(ctx context.Context, arg UpdateSitePageDraftParams) (SitePage, error)

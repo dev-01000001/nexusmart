@@ -356,6 +356,14 @@ WHERE id = $1
   AND status = 'SUSPENDED'
 RETURNING *;
 
+-- name: UpdateShopPickupAddress :one
+UPDATE shops
+SET pickup_address_id = $2,
+    updated_at = $3
+WHERE id = $1
+  AND status = 'ACTIVE'
+RETURNING *;
+
 -- name: ExistsPendingBankReviewByShopID :one
 SELECT EXISTS (
     SELECT 1 FROM shop_bank_accounts

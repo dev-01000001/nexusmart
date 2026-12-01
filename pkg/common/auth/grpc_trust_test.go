@@ -255,6 +255,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/AdminUpdateUserStatus",
 		"/nexusmart.user.v1.UserService/AdminUpdateUserRole",
 		"/nexusmart.user.v1.UserService/RegisterShop",
+		"/nexusmart.user.v1.UserService/UpdateShopPickupAddress",
 		"/nexusmart.user.v1.UserService/AdminListShops",
 		"/nexusmart.user.v1.UserService/AdminReviewShop",
 		"/nexusmart.user.v1.UserService/CreateAddress",

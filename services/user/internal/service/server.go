@@ -1373,6 +1373,101 @@ func (s *Server) RegisterShop(ctx context.Context, req *userv1.RegisterShopReque
 	return &userv1.RegisterShopResponse{Shop: toProtoShop(saved)}, nil
 }
 
+// UpdateShopPickupAddress updates an ACTIVE shop's pickup_address_id to an address owned by the shop owner (UC-SHIP06).
+func (s *Server) UpdateShopPickupAddress(ctx context.Context, req *userv1.UpdateShopPickupAddressRequest) (*userv1.UpdateShopPickupAddressResponse, error) {
+	claims, err := s.requireAuthClaims(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if claims.Service != "" {
+		return nil, status.Error(codes.PermissionDenied, "service identity not allowed for seller pickup address endpoint")
+	}
+	shopID := strings.TrimSpace(claims.ShopID)
+	if !auth.HasRole(claims, RoleSeller) || shopID == "" {
+		return nil, status.Error(codes.PermissionDenied, "seller role with active shop required")
+	}
+	if !isValidUUID(shopID) {
+		return nil, status.Error(codes.NotFound, "shop not found")
+	}
+
+	addressID := strings.TrimSpace(req.GetAddressId())
+	if addressID == "" {
+		return nil, status.Error(codes.InvalidArgument, "address_id is required")
+	}
+	if !isValidUUID(addressID) {
+		return nil, status.Error(codes.InvalidArgument, "invalid address_id")
+	}
+
+	now := s.now()
+	var updated db.Shop
+	err = s.store.WithTx(ctx, func(q db.Querier) error {
+		shop, txErr := q.GetShopByIDForUpdate(ctx, shopID)
+		if txErr != nil {
+			if isNotFoundErr(txErr) {
+				return status.Error(codes.NotFound, "shop not found")
+			}
+			return txErr
+		}
+		if shop.OwnerUserID != claims.UserID() {
+			return status.Error(codes.PermissionDenied, "caller is not the owner of this shop")
+		}
+		if shop.Status != ShopStatusActive {
+			return status.Error(codes.FailedPrecondition, "only ACTIVE shops can update pickup address")
+		}
+
+		addr, txErr := q.GetAddressByID(ctx, addressID)
+		if txErr != nil {
+			if isNotFoundErr(txErr) {
+				return status.Error(codes.NotFound, "pickup address not found")
+			}
+			return txErr
+		}
+		if addr.UserID != shop.OwnerUserID {
+			return status.Error(codes.PermissionDenied, "pickup address does not belong to shop owner")
+		}
+
+		updated, txErr = q.UpdateShopPickupAddress(ctx, db.UpdateShopPickupAddressParams{
+			ID:              shop.ID,
+			PickupAddressID: addr.ID,
+			UpdatedAt:       now,
+		})
+		if txErr != nil {
+			if isNotFoundErr(txErr) {
+				return status.Error(codes.FailedPrecondition, "only ACTIVE shops can update pickup address")
+			}
+			return txErr
+		}
+
+		_, txErr = q.InsertAuditLog(ctx, db.InsertAuditLogParams{
+			ID:         uuid.NewString(),
+			ActorID:    claims.UserID(),
+			ActorRole:  claims.Role,
+			Action:     "seller.shop.pickup_address.update",
+			TargetType: "shop",
+			TargetID:   updated.ID,
+			BeforeJSON: marshalAuditJSON(map[string]any{
+				"shop_id":           shop.ID,
+				"pickup_address_id": shop.PickupAddressID,
+			}),
+			AfterJSON: marshalAuditJSON(map[string]any{
+				"shop_id":           updated.ID,
+				"pickup_address_id": updated.PickupAddressID,
+			}),
+			Reason:    "",
+			IPAddress: auditIPFromContext(ctx, claims, ""),
+		})
+		return txErr
+	})
+	if err != nil {
+		if _, ok := status.FromError(err); ok {
+			return nil, err
+		}
+		return nil, status.Error(codes.Internal, "failed to update shop pickup address")
+	}
+
+	return &userv1.UpdateShopPickupAddressResponse{Shop: toProtoShop(updated)}, nil
+}
+
 func (s *Server) loadShopByRequest(ctx context.Context, shopID, slug, ownerID string) (db.Shop, error) {
 	if shopID == "" && slug == "" && ownerID == "" {
 		return db.Shop{}, status.Error(codes.InvalidArgument, "shop_id, slug, or owner_user_id is required")

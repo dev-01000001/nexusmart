@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	paymentv1 "github.com/nexusmart/core/gen/go/nexusmart/payment/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
@@ -1049,6 +1050,41 @@ func (h *handler) handleSellerGetShop(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := h.clients.User.GetShop(ctx, &userv1.GetShopRequest{
 		ShopId: shopID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"shop": mapShop(resp.GetShop())})
+}
+
+// handleSellerUpdateShopPickupAddress updates the caller's ACTIVE shop pickup_address_id; shop_id comes strictly from the JWT.
+func (h *handler) handleSellerUpdateShopPickupAddress(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	var body struct {
+		AddressID string `json:"address_id"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	addressID := strings.TrimSpace(body.AddressID)
+	if addressID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "address_id is required")
+		return
+	}
+	if _, err := uuid.Parse(addressID); err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid address_id")
+		return
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.UpdateShopPickupAddress(ctx, &userv1.UpdateShopPickupAddressRequest{
+		AddressId: addressID,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

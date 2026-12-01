@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -237,4 +239,127 @@ func TestConsumer_K2_MaxAckPendingBudget(t *testing.T) {
 		t.Fatalf("K2 invariant violated: maxAckPending(%d) * processTimeout(%v) = %v must be < ackWait(%v)",
 			maxAckPending, processTimeout, budget, ackWait)
 	}
+}
+
+type capturedLogRecord struct {
+	level slog.Level
+	msg   string
+}
+
+type captureLogHandler struct {
+	mu      sync.Mutex
+	records []capturedLogRecord
+}
+
+func (h *captureLogHandler) Enabled(_ context.Context, _ slog.Level) bool { return true }
+
+func (h *captureLogHandler) Handle(_ context.Context, r slog.Record) error {
+	h.mu.Lock()
+	h.records = append(h.records, capturedLogRecord{level: r.Level, msg: r.Message})
+	h.mu.Unlock()
+	return nil
+}
+
+func (h *captureLogHandler) WithAttrs(_ []slog.Attr) slog.Handler { return h }
+func (h *captureLogHandler) WithGroup(_ string) slog.Handler      { return h }
+
+func TestConsumer_IgnoresUnrelatedSubjectsWithoutDLQ(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("unrelated subjects with malformed or non-envelope payloads Ack at debug level without DLQ", func(t *testing.T) {
+		dlqPub := &stubDLQPub{}
+		dlqStore := &stubDLQStore{}
+		h := &stubEventHandler{}
+		logCap := &captureLogHandler{}
+		c := NewConsumer(nil, dlqPub, dlqStore, h, slog.New(logCap), "NEXUSMART")
+
+		cases := []struct {
+			name    string
+			subject string
+			data    []byte
+		}{
+			{
+				name:    "user.phone_otp_requested malformed JSON with otp",
+				subject: "user.phone_otp_requested",
+				data:    []byte(`{"otp":"741928",corrupt-json`),
+			},
+			{
+				name:    "user.phone_otp_requested missing event_id",
+				subject: "user.phone_otp_requested",
+				data:    []byte(`{"event_type":"user.phone_otp_requested","payload":{"otp":"654321"}}`),
+			},
+			{
+				name:    "user.registered empty payload",
+				subject: "user.registered",
+				data:    nil,
+			},
+			{
+				name:    "user.password_reset_requested non-canonical schema",
+				subject: "user.password_reset_requested",
+				data:    []byte(`{"occurred_at":"not-a-timestamp"}`),
+			},
+			{
+				name:    "product.reviewed malformed JSON",
+				subject: "product.reviewed",
+				data:    []byte(`{bad`),
+			},
+			{
+				name:    "order.created unrelated domain",
+				subject: "order.created",
+				data:    []byte(`not-json`),
+			},
+		}
+
+		for _, tc := range cases {
+			act, err := c.ProcessRawMessage(ctx, tc.subject, tc.data, nil, 1)
+			if err != nil || act != ActionAck {
+				t.Fatalf("%s: got action=%v err=%v, want ActionAck + nil", tc.name, act, err)
+			}
+		}
+
+		if len(dlqStore.rows) != 0 || len(dlqPub.msgs) != 0 {
+			t.Fatalf("unrelated subjects must never route to DLQ, got db=%d nats=%d", len(dlqStore.rows), len(dlqPub.msgs))
+		}
+		if h.upserts != 0 {
+			t.Fatalf("unrelated subjects must not invoke handlers, got upserts=%d", h.upserts)
+		}
+		logCap.mu.Lock()
+		recs := append([]capturedLogRecord(nil), logCap.records...)
+		logCap.mu.Unlock()
+		if len(recs) != len(cases) {
+			t.Fatalf("expected %d debug log entries, got %d (%+v)", len(cases), len(recs), recs)
+		}
+		for i, r := range recs {
+			if r.level != slog.LevelDebug {
+				t.Fatalf("record %d logged at %v (%q), want LevelDebug", i, r.level, r.msg)
+			}
+		}
+	})
+
+	t.Run("valid handled product.upserted event still processes normally", func(t *testing.T) {
+		dlqPub := &stubDLQPub{}
+		dlqStore := &stubDLQStore{}
+		h := &stubEventHandler{}
+		c := NewConsumer(nil, dlqPub, dlqStore, h, nil, "NEXUSMART")
+
+		raw, err := json.Marshal(Envelope{
+			EventID:    "ev-product-ok-1",
+			EventType:  SubjectProductUpserted,
+			OccurredAt: time.Now().UTC(),
+			Payload:    json.RawMessage(`{"product_id":"p-ok-1","shop_id":"shop-1","name":"Ao thun","status":"APPROVED"}`),
+		})
+		if err != nil {
+			t.Fatalf("marshal envelope: %v", err)
+		}
+		act, err := c.ProcessRawMessage(ctx, SubjectProductUpserted, raw, nil, 1)
+		if err != nil || act != ActionAck {
+			t.Fatalf("valid product.upserted got action=%v err=%v, want ActionAck + nil", act, err)
+		}
+		if h.upserts != 1 {
+			t.Fatalf("expected HandleProductUpserted called once, got %d", h.upserts)
+		}
+		if len(dlqStore.rows) != 0 || len(dlqPub.msgs) != 0 {
+			t.Fatalf("valid product.upserted must not write DLQ, got db=%d nats=%d", len(dlqStore.rows), len(dlqPub.msgs))
+		}
+	})
 }

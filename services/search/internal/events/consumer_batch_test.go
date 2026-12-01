@@ -743,4 +743,47 @@ func TestConsumer_PermanentPayloadAndMalformedJSONAndShutdownHygiene(t *testing.
 			t.Fatalf("E1 shutdown violation: must never write DLQ on shutdown")
 		}
 	})
+
+	t.Run("unrelated product subject with malformed payload is Acked without DLQ while valid product events still batch", func(t *testing.T) {
+		dlqPub := &stubDLQPub{}
+		dlqStore := &stubDLQStore{}
+		h := newRecordingBatchHandler()
+		c := NewConsumer(nil, dlqPub, dlqStore, h, nil, "NEXUSMART")
+		c.SetBatchConfig(10, 40*time.Millisecond)
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		stopCh := make(chan struct{})
+		ch := make(chan deliveryMsg, 8)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			c.runBatchLoop(ctx, stopCh, ch, h)
+		}()
+
+		m1 := makeProductUpsertMsg(t, "ev-unrel-1", "p-unrel-1", "Good 1", 1)
+		mUnrelated := newFakeDeliveryMsg("product.reviewed", []byte(`{corrupt-not-for-search`), 1)
+		m2 := makeProductUpsertMsg(t, "ev-unrel-2", "p-unrel-2", "Good 2", 1)
+		ch <- m1
+		ch <- mUnrelated
+		ch <- m2
+
+		waitMsgDone(t, mUnrelated, time.Second)
+		waitMsgDone(t, m1, time.Second)
+		waitMsgDone(t, m2, time.Second)
+		close(stopCh)
+		<-done
+
+		if !mUnrelated.isAcked() || mUnrelated.nakCount() != 0 {
+			t.Fatalf("unrelated product.reviewed must be Acked without Nak: acked=%v naks=%d", mUnrelated.isAcked(), mUnrelated.nakCount())
+		}
+		if len(dlqStore.rows) != 0 || len(dlqPub.msgs) != 0 {
+			t.Fatalf("unrelated product.reviewed must never route to DLQ, got db=%d nats=%d", len(dlqStore.rows), len(dlqPub.msgs))
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if len(h.batches) != 1 || len(h.batches[0]) != 2 {
+			t.Fatalf("expected 2 valid product.upserted events flushed in 1 batch, got %d batches", len(h.batches))
+		}
+	})
 }

@@ -32,6 +32,7 @@ const (
 	UserService_AdminUpdateUserStatus_FullMethodName       = "/nexusmart.user.v1.UserService/AdminUpdateUserStatus"
 	UserService_AdminUpdateUserRole_FullMethodName         = "/nexusmart.user.v1.UserService/AdminUpdateUserRole"
 	UserService_RegisterShop_FullMethodName                = "/nexusmart.user.v1.UserService/RegisterShop"
+	UserService_UpdateShopPickupAddress_FullMethodName     = "/nexusmart.user.v1.UserService/UpdateShopPickupAddress"
 	UserService_GetShop_FullMethodName                     = "/nexusmart.user.v1.UserService/GetShop"
 	UserService_GetShopInternal_FullMethodName             = "/nexusmart.user.v1.UserService/GetShopInternal"
 	UserService_ListPublicShops_FullMethodName             = "/nexusmart.user.v1.UserService/ListPublicShops"
@@ -106,6 +107,7 @@ type UserServiceClient interface {
 	AdminUpdateUserStatus(ctx context.Context, in *AdminUpdateUserStatusRequest, opts ...grpc.CallOption) (*AdminUpdateUserStatusResponse, error)
 	AdminUpdateUserRole(ctx context.Context, in *AdminUpdateUserRoleRequest, opts ...grpc.CallOption) (*AdminUpdateUserRoleResponse, error)
 	RegisterShop(ctx context.Context, in *RegisterShopRequest, opts ...grpc.CallOption) (*RegisterShopResponse, error)
+	UpdateShopPickupAddress(ctx context.Context, in *UpdateShopPickupAddressRequest, opts ...grpc.CallOption) (*UpdateShopPickupAddressResponse, error)
 	GetShop(ctx context.Context, in *GetShopRequest, opts ...grpc.CallOption) (*GetShopResponse, error)
 	GetShopInternal(ctx context.Context, in *GetShopInternalRequest, opts ...grpc.CallOption) (*GetShopInternalResponse, error)
 	ListPublicShops(ctx context.Context, in *ListPublicShopsRequest, opts ...grpc.CallOption) (*ListPublicShopsResponse, error)
@@ -295,6 +297,16 @@ func (c *userServiceClient) RegisterShop(ctx context.Context, in *RegisterShopRe
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RegisterShopResponse)
 	err := c.cc.Invoke(ctx, UserService_RegisterShop_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) UpdateShopPickupAddress(ctx context.Context, in *UpdateShopPickupAddressRequest, opts ...grpc.CallOption) (*UpdateShopPickupAddressResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateShopPickupAddressResponse)
+	err := c.cc.Invoke(ctx, UserService_UpdateShopPickupAddress_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -868,6 +880,7 @@ type UserServiceServer interface {
 	AdminUpdateUserStatus(context.Context, *AdminUpdateUserStatusRequest) (*AdminUpdateUserStatusResponse, error)
 	AdminUpdateUserRole(context.Context, *AdminUpdateUserRoleRequest) (*AdminUpdateUserRoleResponse, error)
 	RegisterShop(context.Context, *RegisterShopRequest) (*RegisterShopResponse, error)
+	UpdateShopPickupAddress(context.Context, *UpdateShopPickupAddressRequest) (*UpdateShopPickupAddressResponse, error)
 	GetShop(context.Context, *GetShopRequest) (*GetShopResponse, error)
 	GetShopInternal(context.Context, *GetShopInternalRequest) (*GetShopInternalResponse, error)
 	ListPublicShops(context.Context, *ListPublicShopsRequest) (*ListPublicShopsResponse, error)
@@ -971,6 +984,9 @@ func (UnimplementedUserServiceServer) AdminUpdateUserRole(context.Context, *Admi
 }
 func (UnimplementedUserServiceServer) RegisterShop(context.Context, *RegisterShopRequest) (*RegisterShopResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RegisterShop not implemented")
+}
+func (UnimplementedUserServiceServer) UpdateShopPickupAddress(context.Context, *UpdateShopPickupAddressRequest) (*UpdateShopPickupAddressResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateShopPickupAddress not implemented")
 }
 func (UnimplementedUserServiceServer) GetShop(context.Context, *GetShopRequest) (*GetShopResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetShop not implemented")
@@ -1388,6 +1404,24 @@ func _UserService_RegisterShop_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(UserServiceServer).RegisterShop(ctx, req.(*RegisterShopRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_UpdateShopPickupAddress_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateShopPickupAddressRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).UpdateShopPickupAddress(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_UpdateShopPickupAddress_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).UpdateShopPickupAddress(ctx, req.(*UpdateShopPickupAddressRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2440,6 +2474,10 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RegisterShop",
 			Handler:    _UserService_RegisterShop_Handler,
+		},
+		{
+			MethodName: "UpdateShopPickupAddress",
+			Handler:    _UserService_UpdateShopPickupAddress_Handler,
 		},
 		{
 			MethodName: "GetShop",

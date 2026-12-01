@@ -201,6 +201,22 @@ func (t *memTx) UnsuspendShop(ctx context.Context, arg db.UnsuspendShopParams) (
 	return sh, err
 }
 
+func (t *memTx) UpdateShopPickupAddress(ctx context.Context, arg db.UpdateShopPickupAddressParams) (db.Shop, error) {
+	t.lockShop(arg.ID)
+	t.mu.Lock()
+	prev, hadPrev := t.shops[arg.ID]
+	t.mu.Unlock()
+	sh, err := t.memStore.UpdateShopPickupAddress(ctx, arg)
+	if err == nil && hadPrev {
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			t.shops[arg.ID] = prev
+			t.mu.Unlock()
+		})
+	}
+	return sh, err
+}
+
 func (t *memTx) CreateShopSuspensionApproval(ctx context.Context, arg db.CreateShopSuspensionApprovalParams) (db.ShopSuspensionApproval, error) {
 	a, err := t.memStore.CreateShopSuspensionApproval(ctx, arg)
 	if err == nil {
@@ -1507,6 +1523,19 @@ func (m *memStore) UnsuspendShop(_ context.Context, arg db.UnsuspendShopParams) 
 		sh.StatusVersion = 1
 	}
 	sh.StatusVersion++
+	sh.UpdatedAt = arg.UpdatedAt
+	m.shops[sh.ID] = sh
+	return sh, nil
+}
+
+func (m *memStore) UpdateShopPickupAddress(_ context.Context, arg db.UpdateShopPickupAddressParams) (db.Shop, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sh, ok := m.shops[arg.ID]
+	if !ok || sh.Status != ShopStatusActive {
+		return db.Shop{}, pgx.ErrNoRows
+	}
+	sh.PickupAddressID = arg.PickupAddressID
 	sh.UpdatedAt = arg.UpdatedAt
 	m.shops[sh.ID] = sh
 	return sh, nil

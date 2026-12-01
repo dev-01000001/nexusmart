@@ -151,6 +151,9 @@ const (
 )
 
 func classifyProductMessage(msg deliveryMsg) (productMsgClass, indexer.ProductBatchEvent) {
+	if !isHandledSubject(msg.Subject()) {
+		return msgClassSingle, indexer.ProductBatchEvent{}
+	}
 	var env Envelope
 	if err := json.Unmarshal(msg.Data(), &env); err != nil {
 		return msgClassSingle, indexer.ProductBatchEvent{}

@@ -2875,6 +2875,45 @@ func (q *Queries) UpdateShopBankAccountAdminReview(ctx context.Context, arg Upda
 	return i, err
 }
 
+const updateShopPickupAddress = `-- name: UpdateShopPickupAddress :one
+UPDATE shops
+SET pickup_address_id = $2,
+    updated_at = $3
+WHERE id = $1
+  AND status = 'ACTIVE'
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version
+`
+
+type UpdateShopPickupAddressParams struct {
+	ID              string    `json:"id"`
+	PickupAddressID string    `json:"pickup_address_id"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+func (q *Queries) UpdateShopPickupAddress(ctx context.Context, arg UpdateShopPickupAddressParams) (Shop, error) {
+	row := q.db.QueryRow(ctx, updateShopPickupAddress, arg.ID, arg.PickupAddressID, arg.UpdatedAt)
+	var i Shop
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerUserID,
+		&i.Name,
+		&i.Description,
+		&i.PickupAddressID,
+		&i.ContactPhone,
+		&i.BusinessLicenseDoc,
+		&i.Status,
+		&i.RejectionReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Slug,
+		&i.VerifiedOwnerName,
+		&i.SuspendedAt,
+		&i.SuspendedReason,
+		&i.StatusVersion,
+	)
+	return i, err
+}
+
 const updateShopReview = `-- name: UpdateShopReview :one
 UPDATE shops
 SET status = $2,

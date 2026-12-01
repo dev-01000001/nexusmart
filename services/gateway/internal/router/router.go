@@ -369,6 +369,7 @@ func New(deps Dependencies) http.Handler {
 					// Section 4.1 Seller Shell, Shop, Bank Account, Sites & Custom Domains
 					seller.Get("/shell", h.handleSellerShell)
 					seller.Get("/shop", h.handleSellerGetShop)
+					seller.Patch("/shop/pickup-address", h.handleSellerUpdateShopPickupAddress)
 					seller.Get("/bank-account", h.handleSellerGetBankAccount)
 					seller.Group(func(bankOTP chi.Router) {
 						bankOTP.Use(middleware.RateLimitBankOTP(deps.RateLimiter, deps.RateLimitBankOTPPerMin, deps.Logger))

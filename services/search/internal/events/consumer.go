@@ -260,6 +260,10 @@ func (c *Consumer) ProcessRawMessage(
 	if errors.Is(ctx.Err(), context.Canceled) || c.isStopping() {
 		return ActionNak, ctx.Err()
 	}
+	if !isHandledSubject(subject) {
+		c.logger.DebugContext(ctx, "ignoring unrelated NATS subject", "subject", subject)
+		return ActionAck, nil
+	}
 
 	if len(headers) > 0 {
 		ctx = telemetry.ExtractTraceHeaders(ctx, headers)
@@ -320,6 +324,19 @@ func (c *Consumer) ProcessRawMessage(
 		return ActionNak, handleErr
 	}
 	return ActionNak, handleErr
+}
+
+func isHandledSubject(subject string) bool {
+	switch strings.TrimSpace(subject) {
+	case SubjectProductUpserted,
+		SubjectProductDeleted,
+		SubjectProductCategoryUpdated,
+		SubjectUserShopReviewed,
+		SubjectUserShopStatusChanged:
+		return true
+	default:
+		return false
+	}
 }
 
 func (c *Consumer) isStopping() bool {
