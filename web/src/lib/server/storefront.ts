@@ -396,6 +396,19 @@ export async function executeSiteOrderLookup(opts: {
     throw new GatewayError("not_found", "ORDER_LOOKUP_NOT_FOUND");
   }
 
+  const posInt = (val: unknown): number | undefined => {
+    if (typeof val !== "number" || !Number.isFinite(val)) return undefined;
+    const n = Math.trunc(val);
+    return n > 0 ? n : undefined;
+  };
+  const flashSaleDiscount = posInt(ord.flash_sale_discount_vnd);
+  const shopProgramDiscount = posInt(ord.shop_program_discount_vnd);
+  const shopVoucherDiscount = posInt(ord.shop_voucher_discount_vnd);
+  const shopFreeshipDiscount = posInt(ord.shop_freeship_discount_vnd);
+  const platformDiscount = posInt(ord.platform_discount_vnd);
+  const freeshipDiscount = posInt(ord.freeship_discount_vnd);
+  const coinsDiscount = posInt(ord.coins_discount_vnd);
+
   return {
     order: {
       order_code: ord.order_code,
@@ -404,6 +417,19 @@ export async function executeSiteOrderLookup(opts: {
       payment_status: ord.payment_status,
       subtotal_vnd: Math.trunc(ord.subtotal_vnd ?? 0),
       shipping_fee_vnd: Math.trunc(ord.shipping_fee_vnd ?? 0),
+      ...(flashSaleDiscount !== undefined ? { flash_sale_discount_vnd: flashSaleDiscount } : {}),
+      ...(shopProgramDiscount !== undefined
+        ? { shop_program_discount_vnd: shopProgramDiscount }
+        : {}),
+      ...(shopVoucherDiscount !== undefined
+        ? { shop_voucher_discount_vnd: shopVoucherDiscount }
+        : {}),
+      ...(shopFreeshipDiscount !== undefined
+        ? { shop_freeship_discount_vnd: shopFreeshipDiscount }
+        : {}),
+      ...(platformDiscount !== undefined ? { platform_discount_vnd: platformDiscount } : {}),
+      ...(freeshipDiscount !== undefined ? { freeship_discount_vnd: freeshipDiscount } : {}),
+      ...(coinsDiscount !== undefined ? { coins_discount_vnd: coinsDiscount } : {}),
       total_payable_vnd: Math.trunc(ord.total_payable_vnd ?? 0),
       carrier_code: ord.carrier_code ?? "",
       tracking_code: ord.tracking_code ?? "",

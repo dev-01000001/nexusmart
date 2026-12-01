@@ -637,6 +637,28 @@ function isFallbackSearchDegradedMode(degradedMode?: string | null): boolean {
 }
 
 /**
+ * Decides whether prop changes from server-rendered URL params should update client search state.
+ * Returns `{}` on initial mount / StrictMode re-runs so direct links like `/search?page=2`
+ * are never reset back to page 1.
+ */
+export function resolveSearchPropSync(input: {
+  prevInitialQuery: string;
+  nextInitialQuery: string;
+  prevInitialPage: number;
+  nextInitialPage: number;
+}): { nextQuery?: string; nextPage?: number } {
+  const safePrevPage = Math.max(1, Math.trunc(input.prevInitialPage || 1));
+  const safeNextPage = Math.max(1, Math.trunc(input.nextInitialPage || 1));
+  if (input.prevInitialQuery !== input.nextInitialQuery) {
+    return { nextQuery: input.nextInitialQuery, nextPage: safeNextPage };
+  }
+  if (safePrevPage !== safeNextPage) {
+    return { nextPage: safeNextPage };
+  }
+  return {};
+}
+
+/**
  * Picks the spelling suggestion shown when search returns 0 results:
  * - Always prefers non-empty server `did_you_mean`.
  * - Falls back to the static dictionary ONLY when results came from a degraded fallback path

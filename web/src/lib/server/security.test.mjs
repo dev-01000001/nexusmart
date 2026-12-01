@@ -47,6 +47,7 @@ import {
   setAuthCookies,
 } from "./tokens.ts";
 import { toAddressItem, toGatewayAddressBody } from "./address.ts";
+import { buildPublicOrderDiscountLines } from "../a8-types.ts";
 import { lookupPublishedSiteHost, parsePublishedSiteHost } from "./siteLookup.ts";
 import {
   assertBuyerOrderInStorefront,
@@ -1331,6 +1332,73 @@ test("W2: executeSiteOrderLookup always sends storefront_shop_id to gateway and 
   assert.equal(res.order.order_code, "NM-1001");
   assert.equal("street_address" in res.order, false);
   assert.equal("label_url" in res.order, false);
+
+  // qa-buyer-08: BFF whitelists optional discount fields without leaking PII, and helper computes breakdown/fallback.
+  const discRes = await executeSiteOrderLookup({
+    orderCode: "NM-20261201-D206C87F",
+    phone: "0903450202",
+    storefrontShopId: "shop-a",
+    postLookup: async () => ({
+      order: {
+        order_code: "NM-20261201-D206C87F",
+        status: "SHIPPING",
+        payment_method: "COD",
+        payment_status: "PENDING",
+        subtotal_vnd: 250000,
+        shipping_fee_vnd: 40000,
+        shop_voucher_discount_vnd: 25000,
+        total_payable_vnd: 265000,
+        carrier_code: "GHN",
+        tracking_code: "GHN-2",
+        province_name: "Thành phố Hồ Chí Minh",
+        ward_name: "Phường Sài Gòn",
+        recipient_name_masked: "T*** H***",
+        recipient_phone_masked: "090***0202",
+        items: [],
+        timeline: [],
+        street_address: "Secret 99",
+      },
+    }),
+  });
+  assert.equal(discRes.order.shop_voucher_discount_vnd, 25000);
+  assert.equal("street_address" in discRes.order, false);
+
+  assert.deepEqual(buildPublicOrderDiscountLines(discRes.order), [
+    { key: "shop_voucher", label: "Mã giảm giá", amountVnd: 25000 },
+  ]);
+  assert.deepEqual(
+    buildPublicOrderDiscountLines({
+      subtotal_vnd: 250000,
+      shipping_fee_vnd: 40000,
+      total_payable_vnd: 265000,
+    }),
+    [{ key: "discount", label: "Giảm giá", amountVnd: 25000 }]
+  );
+  assert.deepEqual(
+    buildPublicOrderDiscountLines({
+      subtotal_vnd: 250000,
+      shipping_fee_vnd: 40000,
+      total_payable_vnd: 290000,
+    }),
+    []
+  );
+  assert.deepEqual(
+    buildPublicOrderDiscountLines({
+      subtotal_vnd: 300000,
+      shipping_fee_vnd: 30000,
+      flash_sale_discount_vnd: 20000,
+      shop_program_discount_vnd: 10000,
+      shop_voucher_discount_vnd: 15000,
+      shop_freeship_discount_vnd: 15000,
+      total_payable_vnd: 270000,
+    }),
+    [
+      { key: "flash_sale", label: "Giảm giá Flash Sale", amountVnd: 20000 },
+      { key: "shop_program", label: "Giảm giá chương trình cửa hàng", amountVnd: 10000 },
+      { key: "shop_voucher", label: "Mã giảm giá", amountVnd: 15000 },
+      { key: "shop_freeship", label: "Cửa hàng hỗ trợ phí vận chuyển", amountVnd: 15000 },
+    ]
+  );
 });
 
 test("W5: verifySiteShippingLabelAccess enforces order_id, shop isolation, ownership, and FORWARD/RETURN tracking match with 404", async () => {

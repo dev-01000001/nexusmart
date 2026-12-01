@@ -1,7 +1,11 @@
 // Chạy: node --test web/src/features/account/ (Node 22, type stripping).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolvePostLoginPath } from "./authRedirect.ts";
+import {
+  resolvePostLoginPath,
+  resolvePostRegisterPath,
+  shouldProbeMyShopAfterLogin,
+} from "./authRedirect.ts";
 
 test("site variant keeps a safe next path and falls back to the account page", () => {
   assert.equal(resolvePostLoginPath("site", "buyer", "/checkout"), "/checkout");
@@ -50,4 +54,85 @@ test("platform variant sends buyers to valid same-host root next or home '/' ins
   assert.equal(resolvePostLoginPath("platform", "buyer", "/about"), "/about");
   assert.equal(resolvePostLoginPath("platform", "buyer", "/seller"), "/seller");
   assert.equal(resolvePostLoginPath("platform", "buyer", null, "/#cua-hang"), "/#cua-hang");
+});
+
+test("shouldProbeMyShopAfterLogin only probes for platform buyer sessions without a shopId or explicit /seller next", () => {
+  assert.equal(
+    shouldProbeMyShopAfterLogin({ variant: "site", role: "buyer", shopId: null, next: null }),
+    false
+  );
+  assert.equal(
+    shouldProbeMyShopAfterLogin({ variant: "platform", role: "seller", shopId: null, next: null }),
+    false
+  );
+  assert.equal(
+    shouldProbeMyShopAfterLogin({ variant: "platform", role: "admin", shopId: null, next: null }),
+    false
+  );
+  assert.equal(
+    shouldProbeMyShopAfterLogin({
+      variant: "platform",
+      role: "buyer",
+      shopId: "shop-1",
+      next: null,
+    }),
+    false
+  );
+  assert.equal(
+    shouldProbeMyShopAfterLogin({
+      variant: "platform",
+      role: "buyer",
+      shopId: null,
+      next: "/seller",
+    }),
+    false
+  );
+  assert.equal(
+    shouldProbeMyShopAfterLogin({ variant: "platform", role: "buyer", shopId: null, next: null }),
+    true
+  );
+  assert.equal(
+    shouldProbeMyShopAfterLogin({
+      variant: "platform",
+      role: "buyer",
+      shopId: null,
+      next: "/shops",
+    }),
+    true
+  );
+});
+
+test("resolvePostRegisterPath preserves suggested shop name onto /seller and rejects unsafe redirects", () => {
+  assert.equal(
+    resolvePostRegisterPath({
+      afterRegisterHref: "/seller",
+      fallbackDest: "/",
+      suggestedShopName: "Cửa Hàng Gốm QA dff446",
+    }),
+    "/seller?name=C%E1%BB%ADa+H%C3%A0ng+G%E1%BB%91m+QA+dff446"
+  );
+  assert.equal(
+    resolvePostRegisterPath({
+      afterRegisterHref: "/seller?name=G%E1%BB%91m+S%E1%BB%A9",
+      fallbackDest: "/",
+      suggestedShopName: "Khác",
+    }),
+    "/seller?name=G%E1%BB%91m+S%E1%BB%A9"
+  );
+  assert.equal(
+    resolvePostRegisterPath({
+      afterRegisterHref: undefined,
+      fallbackDest: "/",
+      suggestedShopName: "Cửa Hàng Gốm QA",
+    }),
+    "/"
+  );
+  assert.equal(
+    resolvePostRegisterPath({
+      afterRegisterHref: "https://evil.example/seller",
+      fallbackDest: "/",
+      suggestedShopName: "Cửa Hàng Gốm QA",
+    }),
+    "/"
+  );
 });

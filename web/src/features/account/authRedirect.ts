@@ -50,6 +50,50 @@ function isAllowedBuyerPlatformNext(pathname: string): boolean {
  *   - Plain buyers -> safe same-host root-platform `next` (excluding `/admin*`, deep `/seller/*`,
  *     and site-only paths like `/account`), else `buyerHref` (default `/`).
  */
+export interface ShouldProbeMyShopInput {
+  variant: AuthVariant;
+  role: AuthRole;
+  shopId?: string | null;
+  next?: string | null;
+}
+
+/**
+ * Returns true only when we need to probe `/api/shops/me` after platform login to
+ * detect an onboarding buyer with a pending/rejected shop application.
+ * Skips the probe on site hosts, for roles/sessions that already know their area,
+ * and when `next` already routes to `/seller`.
+ */
+export function shouldProbeMyShopAfterLogin(input: ShouldProbeMyShopInput): boolean {
+  if (input.variant !== "platform") return false;
+  if (input.role !== "buyer") return false;
+  if (input.shopId && input.shopId.trim().length > 0) return false;
+  const safe = safeNextPath(input.next, "", "root");
+  if (safe && pathOf(safe) === "/seller") return false;
+  return true;
+}
+
+export interface ResolvePostRegisterInput {
+  afterRegisterHref?: string | null;
+  fallbackDest: string;
+  suggestedShopName?: string | null;
+}
+
+/**
+ * Resolves the post-OTP redirect path while preserving an optional `?name=` shop name
+ * carried into `/register?role=seller&name=...` so seller onboarding can prefill it.
+ */
+export function resolvePostRegisterPath(input: ResolvePostRegisterInput): string {
+  const dest = safeNextPath(input.afterRegisterHref, input.fallbackDest);
+  const cleanName =
+    typeof input.suggestedShopName === "string" ? input.suggestedShopName.trim().slice(0, 64) : "";
+  if (!cleanName || pathOf(dest) !== "/seller") return dest;
+  const parsed = new URL(dest, "http://local.invalid");
+  if (!parsed.searchParams.has("name")) {
+    parsed.searchParams.set("name", cleanName);
+  }
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+}
+
 export function resolvePostLoginPath(
   variant: AuthVariant,
   role: AuthRole,

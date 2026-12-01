@@ -1646,7 +1646,8 @@ function AccountClientInner({
                 <div>
                   <h2 className="text-base font-semibold text-foreground">Yêu thích</h2>
                   <p className="text-[13px] text-muted-foreground">
-                    Sản phẩm bạn đã lưu để xem lại hoặc thêm nhanh vào giỏ hàng.
+                    Sản phẩm bạn đã lưu để xem lại hoặc thêm nhanh vào giỏ hàng. Danh sách yêu thích
+                    được lưu trên thiết bị này.
                   </p>
                 </div>
                 <Link href="/products" className="text-xs font-medium text-brand hover:underline">
@@ -1658,7 +1659,7 @@ function AccountClientInner({
                 <EmptyState
                   icon={Heart}
                   title="Chưa có sản phẩm yêu thích"
-                  description="Chọn biểu tượng yêu thích trên trang sản phẩm để lưu lại các sản phẩm bạn quan tâm."
+                  description="Chọn biểu tượng yêu thích trên trang sản phẩm để lưu lại các sản phẩm bạn quan tâm. Danh sách này được lưu trên thiết bị hiện tại."
                   action={
                     <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
                       <Link href="/products">Xem sản phẩm</Link>
@@ -1729,7 +1730,7 @@ function AccountClientInner({
                               variant="outline"
                               size="sm"
                               className="min-h-10 shadow-none sm:min-h-8"
-                              onClick={() => toggleWishlist(prod.id)}
+                              onClick={() => toggleWishlist(entry.productId)}
                             >
                               Xóa
                             </Button>

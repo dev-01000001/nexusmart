@@ -11,10 +11,7 @@ export const GET = apiRoute(async () => {
     return Response.json({ shop: data.shop ?? null }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     if (err instanceof GatewayError && err.kind === "not_found") {
-      return Response.json(
-        { error: { code: "NOT_FOUND", message: "Tài khoản chưa đăng ký cửa hàng." } },
-        { status: 404, headers: { "Cache-Control": "no-store" } }
-      );
+      return Response.json({ shop: null }, { headers: { "Cache-Control": "no-store" } });
     }
     throw err;
   }

@@ -39,6 +39,7 @@ import {
   normalizeSearchSort,
   parseMinRatingX100,
   parseNonNegativeInt,
+  resolveSearchPropSync,
   resolveSpellingSuggestion,
   runFallbackProductSearch,
   sanitizeSearchImageUrl,
@@ -90,6 +91,8 @@ export function SiteSearchResults({
 }: SiteSearchResultsProps) {
   const router = useRouter();
   const hasMountedRef = useRef(false);
+  const prevInitialQueryRef = useRef(initialQuery);
+  const prevInitialPageRef = useRef(Math.max(1, Math.trunc(initialPage || 1)));
 
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
@@ -150,9 +153,21 @@ export function SiteSearchResults({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    setQuery(initialQuery);
-    setPage(1);
-  }, [initialQuery]);
+    const sync = resolveSearchPropSync({
+      prevInitialQuery: prevInitialQueryRef.current,
+      nextInitialQuery: initialQuery,
+      prevInitialPage: prevInitialPageRef.current,
+      nextInitialPage: initialPage,
+    });
+    prevInitialQueryRef.current = initialQuery;
+    prevInitialPageRef.current = Math.max(1, Math.trunc(initialPage || 1));
+    if (sync.nextQuery !== undefined) {
+      setQuery(sync.nextQuery);
+    }
+    if (sync.nextPage !== undefined) {
+      setPage(sync.nextPage);
+    }
+  }, [initialQuery, initialPage]);
 
   // Preserve scroll position on every filter/page change
   useEffect(() => {

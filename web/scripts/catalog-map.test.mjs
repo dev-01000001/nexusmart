@@ -24,6 +24,7 @@ import {
   pickDefaultFlashSlot,
   resolveFreshShopFlashSales,
   resolveSiteProductEntry,
+  resolveVoucherDescription,
   secondsUntilSlotEdge,
 } from "../src/lib/catalog-map.ts";
 
@@ -290,6 +291,30 @@ test("mergeVouchers keeps copy for known codes and real quota", () => {
   assert.equal(vouchers[1].scope, "shop");
   assert.equal(vouchers[1].shopId, "shop-bach-dang");
   assert.equal(vouchers[1].maxDiscount, undefined);
+  assert.equal(vouchers[1].title, "Giảm 5.000₫");
+  assert.equal(vouchers[1].description, "");
+
+  assert.equal(
+    resolveVoucherDescription(
+      "Giảm 30.000₫ cho đơn từ 250.000₫ tại Gốm Men Lam Bát Tràng",
+      "Giảm 30.000₫ cho đơn từ 250.000₫ tại Gốm Men Lam Bát Tràng"
+    ),
+    null
+  );
+  assert.equal(
+    resolveVoucherDescription(
+      "Giảm 30.000₫",
+      "  giảm   30.000₫  "
+    ),
+    null
+  );
+  assert.equal(
+    resolveVoucherDescription(
+      "Giảm 30.000₫",
+      "Áp dụng cho đơn hàng gốm thủ công từ 250.000₫"
+    ),
+    "Áp dụng cho đơn hàng gốm thủ công từ 250.000₫"
+  );
 });
 
 test("buildFlashSlots groups SKU items per product with VN clock and status", () => {

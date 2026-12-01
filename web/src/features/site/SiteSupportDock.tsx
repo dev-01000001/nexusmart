@@ -149,10 +149,13 @@ export function SiteSupportDock({
   return (
     <div
       className={cn(
-        "fixed right-3 bottom-4 z-[64] flex flex-col items-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
-        mode !== "closed" && "z-[70]",
+        "fixed right-3 bottom-4 z-[45] flex flex-col items-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
+        mode !== "closed" && "z-[48]",
         aboveStickyBar && "max-md:bottom-[calc(88px+env(safe-area-inset-bottom,0px))]",
-        "[[data-site-root]:has([data-mobile-buybar])_&]:max-md:bottom-[calc(88px+env(safe-area-inset-bottom,0px))]"
+        "[[data-site-root]:has([data-mobile-buybar])_&]:max-md:bottom-[calc(88px+env(safe-area-inset-bottom,0px))]",
+        "[[data-site-root]:has([data-slot=sheet-overlay])_&]:invisible",
+        "[[data-site-root]:has([data-slot=dialog-overlay])_&]:invisible",
+        "[[data-site-root]:has([data-slot=alert-dialog-overlay])_&]:invisible"
       )}
       data-ui="site-support-dock"
       data-open={mode !== "closed"}

@@ -13,6 +13,7 @@ import {
   parseSearchQueryParams,
   parseSuggestQuery,
   recentSearchStorageKey,
+  resolveSearchPropSync,
   resolveSpellingSuggestion,
   runFallbackProductSearch,
   sanitizeSearchImageUrl,
@@ -875,4 +876,48 @@ test("runFallbackProductSearch filters by min_rating_x100 when scores exist and 
   );
   assert.equal(unratedRes.degradedMode, "local_fallback");
   assert.equal(unratedRes.ratingFilterUnavailable, true);
+});
+
+test("resolveSearchPropSync preserves initialPage=2 on mount and only resets when query or page prop actually changes", () => {
+  // Initial mount / StrictMode re-run on /search?page=2: no-op, must NOT reset to page 1.
+  assert.deepEqual(
+    resolveSearchPropSync({
+      prevInitialQuery: "",
+      nextInitialQuery: "",
+      prevInitialPage: 2,
+      nextInitialPage: 2,
+    }),
+    {}
+  );
+  assert.deepEqual(
+    resolveSearchPropSync({
+      prevInitialQuery: "ao",
+      nextInitialQuery: "ao",
+      prevInitialPage: 3,
+      nextInitialPage: 3,
+    }),
+    {}
+  );
+
+  // Navigating to a new query resets to the new URL's page (default 1).
+  assert.deepEqual(
+    resolveSearchPropSync({
+      prevInitialQuery: "ao",
+      nextInitialQuery: "quan",
+      prevInitialPage: 2,
+      nextInitialPage: 1,
+    }),
+    { nextQuery: "quan", nextPage: 1 }
+  );
+
+  // Browser back/forward changing only page syncs to the new page.
+  assert.deepEqual(
+    resolveSearchPropSync({
+      prevInitialQuery: "",
+      nextInitialQuery: "",
+      prevInitialPage: 2,
+      nextInitialPage: 1,
+    }),
+    { nextPage: 1 }
+  );
 });

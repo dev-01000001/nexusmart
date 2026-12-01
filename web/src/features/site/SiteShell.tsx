@@ -487,13 +487,16 @@ export function SiteShell({
     );
   };
 
+  const hasSupportDock = !previewMode && Boolean(shopId) && (showAssistantSlot || showChatSlot);
+
   const renderFooterBottom = () => (
     <div className="w-full border-t border-current/10">
       <div
         className={cn(
           containerCls,
           SITE_PX,
-          "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 text-[13px]"
+          "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 text-[13px]",
+          hasSupportDock && "pb-20"
         )}
       >
         <span>© {brandName}</span>

@@ -341,7 +341,7 @@ export function PlatformHeader() {
               >
                 <div>
                   <SheetHeader className="flex-row items-center justify-between p-0">
-                    <SheetTitle asChild>
+                    <SheetTitle asChild className="text-[var(--home-ink)]">
                       <Link
                         href="/"
                         className="inline-flex min-h-10 items-center gap-2.5 text-base font-semibold tracking-tight text-[var(--home-ink)]"

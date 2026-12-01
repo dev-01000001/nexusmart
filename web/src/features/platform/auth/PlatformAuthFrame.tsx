@@ -272,7 +272,7 @@ export function PlatformRegisterFrame({
     setStep(nextStep);
   }, []);
 
-  const afterRegisterHref = resolveAfterRegisterHref(selectedRole);
+  const afterRegisterHref = resolveAfterRegisterHref(selectedRole, suggestedShopName);
 
   return (
     <PlatformAuthFrame

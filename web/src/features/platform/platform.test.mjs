@@ -176,13 +176,19 @@ test("legacy HTTP responses use 308/404 with no-store and safe decoding", () => 
 
 test("platform seller registration routes /register?role=seller -> OTP -> /seller onboarding", () => {
   assert.equal(resolveAfterRegisterHref("seller"), "/seller");
+  assert.equal(resolveAfterRegisterHref("seller", "   "), "/seller");
+  assert.equal(
+    resolveAfterRegisterHref("seller", "Cửa Hàng Gốm QA dff446"),
+    "/seller?name=C%E1%BB%ADa%20H%C3%A0ng%20G%E1%BB%91m%20QA%20dff446"
+  );
   assert.equal(resolveAfterRegisterHref("buyer"), undefined);
+  assert.equal(resolveAfterRegisterHref("buyer", "Cửa Hàng Gốm QA"), undefined);
 
   const shellSrc = readFileSync(resolve(__dirname, "auth/PlatformAuthFrame.tsx"), "utf8");
   assert.ok(
-    shellSrc.includes("resolveAfterRegisterHref") &&
+    shellSrc.includes("resolveAfterRegisterHref(selectedRole, suggestedShopName)") &&
       shellSrc.includes("afterRegisterHref={afterRegisterHref}"),
-    "PlatformRegisterFrame must pass afterRegisterHref to RegisterForm for seller registration"
+    "PlatformRegisterFrame must pass suggestedShopName into resolveAfterRegisterHref for seller registration"
   );
 
   const regPageSrc = readFileSync(resolve(__dirname, "../../app/(shop)/register/page.tsx"), "utf8");

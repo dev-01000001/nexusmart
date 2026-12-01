@@ -10,6 +10,15 @@ import {
   saveOptedOutFlashSkus,
 } from "@/features/checkout/helpers";
 import type { GwCart, GwCartItem } from "@/features/commerce/types";
+import {
+  VIEWER_PREFS_STORAGE_KEY,
+  isProductWishlisted,
+  parseStoredViewerPrefs,
+  serializeViewerPrefs,
+  shouldShowAddToCartSuccessToast,
+  toggleWishlistEntries,
+  type WishlistEntry,
+} from "./storeHelpers";
 
 /**
  * Viewer-only browser convenience preferences.
@@ -18,13 +27,7 @@ import type { GwCart, GwCartItem } from "@/features/commerce/types";
  * - wishlist: local product bookmarks (no backend wishlist service)
  * - recentlyViewed: last 12 visited product IDs
  */
-const VIEWER_PREFS_STORAGE_KEY = "nexusmart_viewer_prefs_v1";
-
-export interface WishlistEntry {
-  productId: string;
-  skuCode?: string;
-  addedAt: string;
-}
+export type { WishlistEntry };
 
 export interface AddToCartInput {
   /** Real backend SKU UUID (`ProductSku.skuId`). */
@@ -35,6 +38,8 @@ export interface AddToCartInput {
   /** Optional display metadata for confirmation toast. */
   productName?: string;
   size?: string;
+  /** Suppress the global success toast when caller opens its own confirmation sheet. */
+  silentSuccessToast?: boolean;
 }
 
 export interface CartMutationResult {
@@ -136,23 +141,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       const raw = window.localStorage.getItem(VIEWER_PREFS_STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as Partial<{
-          wishlist: WishlistEntry[];
-          recentlyViewed: string[];
-        }>;
-        if (Array.isArray(parsed.wishlist)) {
-          setWishlist(
-            parsed.wishlist.filter(
-              (w): w is WishlistEntry =>
-                Boolean(w) && typeof w.productId === "string" && typeof w.addedAt === "string"
-            )
-          );
-        }
-        if (Array.isArray(parsed.recentlyViewed)) {
-          setRecentlyViewed(
-            parsed.recentlyViewed.filter((id): id is string => typeof id === "string").slice(0, 12)
-          );
-        }
+        const parsed = parseStoredViewerPrefs(raw);
+        if (parsed.wishlist.length > 0) setWishlist(parsed.wishlist);
+        if (parsed.recentlyViewed.length > 0) setRecentlyViewed(parsed.recentlyViewed);
       }
       // Clean up legacy mock store key if present from pre-integration visits
       window.localStorage.removeItem("nexusmart_store_v2");
@@ -168,7 +159,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       window.localStorage.setItem(
         VIEWER_PREFS_STORAGE_KEY,
-        JSON.stringify({
+        serializeViewerPrefs({
           wishlist,
           recentlyViewed,
         })
@@ -331,7 +322,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const message = data.clamped_to_stock
           ? `Đã thêm ${label} vào giỏ hàng (đã điều chỉnh theo tồn kho hiện có).`
           : `Đã thêm ${label} vào giỏ hàng.`;
-        showToast(message);
+        if (shouldShowAddToCartSuccessToast(input)) {
+          showToast(message);
+        }
         return {
           ok: true,
           clampedToStock: Boolean(data.clamped_to_stock),
@@ -513,33 +506,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Viewer-only preference actions
   const toggleWishlist = useCallback(
     (productId: string, skuCode?: string): boolean => {
-      let added = false;
-      setWishlist((prev) => {
-        const exists = prev.some(
-          (w) => w.productId === productId && (skuCode ? w.skuCode === skuCode : true)
-        );
-        if (exists) {
-          added = false;
-          return prev.filter(
-            (w) => !(w.productId === productId && (skuCode ? w.skuCode === skuCode : true))
-          );
-        }
-        added = true;
-        return [{ productId, skuCode, addedAt: new Date().toISOString() }, ...prev];
-      });
+      const next = toggleWishlistEntries(wishlist, productId, skuCode);
+      setWishlist(next.entries);
       showToast(
-        added
+        next.added
           ? "Đã thêm sản phẩm vào danh sách yêu thích."
           : "Đã xóa sản phẩm khỏi danh sách yêu thích."
       );
-      return added;
+      return next.added;
     },
-    [showToast]
+    [wishlist, showToast]
   );
 
   const isWishlisted = useCallback(
     (productId: string, skuCode?: string): boolean =>
-      wishlist.some((w) => w.productId === productId && (skuCode ? w.skuCode === skuCode : true)),
+      isProductWishlisted(wishlist, productId, skuCode),
     [wishlist]
   );
 

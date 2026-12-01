@@ -5,11 +5,12 @@ import Link from "next/link";
 import { PackageSearch, Search, Truck } from "lucide-react";
 import type { Product } from "@/data/products";
 import { api } from "@/lib/api";
-import { formatCarrierLabel, formatDateTimeVi, formatVnd } from "@/lib/format";
+import { formatCarrierLabel, formatDateTimeVi, formatSignedVnd, formatVnd } from "@/lib/format";
 import {
   ORDER_LOOKUP_NOT_FOUND_MESSAGE,
   type OrderLookupResponse,
   type PublicOrderSummary,
+  buildPublicOrderDiscountLines,
   formatLookupRateLimitMessage,
   formatPublicOrderArea,
   translateOrderLookupError,
@@ -509,9 +510,27 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                     <dd className="mt-1 text-sm font-medium text-foreground">
                       {getPaymentMethodLabel(foundOrder.payment_method)}
                     </dd>
-                    <dd className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      Tiền hàng: {formatVnd(foundOrder.subtotal_vnd)} · Phí vận chuyển:{" "}
-                      {formatVnd(foundOrder.shipping_fee_vnd)}
+                    <dd className="mt-1 space-y-0.5 text-xs text-muted-foreground tabular-nums">
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Tiền hàng</span>
+                        <span className="text-foreground">
+                          {formatVnd(foundOrder.subtotal_vnd)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Phí vận chuyển</span>
+                        <span className="text-foreground">
+                          {formatVnd(foundOrder.shipping_fee_vnd)}
+                        </span>
+                      </div>
+                      {buildPublicOrderDiscountLines(foundOrder).map((line) => (
+                        <div key={line.key} className="flex items-center justify-between gap-2">
+                          <span>{line.label}</span>
+                          <span className="font-medium text-badge-success-ink">
+                            {formatSignedVnd(-line.amountVnd)}
+                          </span>
+                        </div>
+                      ))}
                     </dd>
                   </div>
 

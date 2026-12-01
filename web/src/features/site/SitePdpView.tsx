@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, ShoppingBag, Star } from "lucide-react";
+import { Heart, Minus, Plus, ShoppingBag, Star } from "lucide-react";
 import type { FlashSaleItem } from "@/data/flash-sale";
 import type { Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
@@ -112,7 +112,8 @@ export function SitePdpView({
   const router = useRouter();
   const pathname = useSitePathname();
   const { isAuthenticated } = useSession();
-  const { addToCart, recordProductView } = useStore();
+  const { addToCart, recordProductView, toggleWishlist, isWishlisted } = useStore();
+  const wishlisted = isWishlisted(product.id);
 
   const layout = pageConfig?.layout ?? templateConfig?.pages.pdp.layout ?? "classic-split";
   const galleryStyle =
@@ -430,6 +431,7 @@ export function SitePdpView({
         flashSaleItemId,
         productName: product.shortName || product.name,
         size: selectedVariantLabel || undefined,
+        silentSuccessToast: mode === "add",
       });
       if (res.unauthenticated) {
         router.push(`/login?next=${encodeURIComponent(pathname || "/products")}`);
@@ -972,14 +974,37 @@ export function SitePdpView({
   const renderBuyboxContent = () => (
     <>
       <div className="flex flex-col gap-2.5">
-        <h1
-          className={cn(
-            "text-[clamp(24px,2.8vw,34px)] leading-[1.14] tracking-[-0.02em] text-foreground",
-            layout === "luxury-framed" ? "font-normal tracking-[0.015em]" : "font-semibold"
+        <div className="flex items-start justify-between gap-3">
+          <h1
+            className={cn(
+              "min-w-0 flex-1 text-[clamp(24px,2.8vw,34px)] leading-[1.14] tracking-[-0.02em] text-foreground",
+              layout === "luxury-framed" ? "font-normal tracking-[0.015em]" : "font-semibold"
+            )}
+          >
+            {product.name}
+          </h1>
+          {!previewMode && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className={cn(
+                "size-10 shrink-0 rounded-full shadow-none",
+                wishlisted &&
+                  "border-brand/40 bg-accent text-brand hover:bg-accent/80 hover:text-brand"
+              )}
+              aria-pressed={wishlisted}
+              aria-label={wishlisted ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
+              title={wishlisted ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
+              onClick={() => toggleWishlist(product.id)}
+            >
+              <Heart
+                className={cn("size-[18px]", wishlisted && "fill-current")}
+                aria-hidden="true"
+              />
+            </Button>
           )}
-        >
-          {product.name}
-        </h1>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Money

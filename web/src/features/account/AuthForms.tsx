@@ -16,7 +16,12 @@ import { ApiError, api } from "@/lib/api";
 import { parseOptionalVietnamesePhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { safeNextPath } from "./accountTypes";
-import { resolvePostLoginPath, type AuthVariant } from "./authRedirect";
+import {
+  resolvePostLoginPath,
+  resolvePostRegisterPath,
+  shouldProbeMyShopAfterLogin,
+  type AuthVariant,
+} from "./authRedirect";
 
 export type { AuthVariant };
 
@@ -199,7 +204,14 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
       });
       setUser(res.user);
       let hasShop = Boolean(res.user.shopId);
-      if (variant === "platform" && !hasShop && res.user.role === "buyer") {
+      if (
+        shouldProbeMyShopAfterLogin({
+          variant,
+          role: res.user.role,
+          shopId: res.user.shopId,
+          next: nextParam,
+        })
+      ) {
         const myShop = await api<{ shop?: { id?: string } | null }>("/api/shops/me", {
           retryOn401: false,
         })
@@ -423,6 +435,9 @@ function RegisterFormInner({
   const { setUser } = useSession();
 
   const nextParam = searchParams.get("next");
+  const registerShopName = (searchParams.get("name") || searchParams.get("ten") || "")
+    .trim()
+    .slice(0, 64);
   const initialEmail = searchParams.get("email") ?? "";
   const initialStep = searchParams.get("step") === "otp" && initialEmail ? "otp" : "register";
 
@@ -598,7 +613,11 @@ function RegisterFormInner({
             nextParam,
             buyerHref
           );
-          const dest = safeNextPath(afterRegisterHref, fallbackDest);
+          const dest = resolvePostRegisterPath({
+            afterRegisterHref,
+            fallbackDest,
+            suggestedShopName: registerShopName,
+          });
           navigating = true;
           window.location.assign(dest);
           return;
@@ -608,7 +627,16 @@ function RegisterFormInner({
       }
 
       const params = new URLSearchParams({ verified: "1", email: cleanEmail });
-      if (nextParam) params.set("next", nextParam);
+      const postVerifyNext =
+        nextParam ||
+        (afterRegisterHref
+          ? resolvePostRegisterPath({
+              afterRegisterHref,
+              fallbackDest: "",
+              suggestedShopName: registerShopName,
+            })
+          : "");
+      if (postVerifyNext) params.set("next", postVerifyNext);
       router.push(`${loginHref}?${params.toString()}`);
     } catch (err) {
       setFieldErrors({

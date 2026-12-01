@@ -315,7 +315,8 @@ export function SiteSearchBar({
             maxLength={200}
             className={cn(
               "w-full min-w-0 rounded-md border border-input bg-card text-foreground transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none",
-              compact ? "h-10 pr-20 pl-9 text-sm" : "h-11 pr-24 pl-10 text-[15px]"
+              compact ? "h-10 pl-9 text-sm" : "h-11 pl-10 text-[15px]",
+              value.length > 0 ? "pr-11 sm:pr-[100px]" : "pr-3 sm:pr-14"
             )}
             placeholder={placeholder ?? `Tìm sản phẩm tại ${brandName}...`}
             value={value}
@@ -327,13 +328,13 @@ export function SiteSearchBar({
             onKeyDown={handleKeyDown}
           />
 
-          <div className="absolute right-1.5 flex items-center gap-0.5">
+          <div className="absolute right-0.5 flex items-center">
             {value.length > 0 && (
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
-                className="size-8 text-muted-foreground hover:text-foreground"
+                size="icon"
+                className="size-10 text-muted-foreground hover:text-foreground"
                 onClick={handleClearInput}
                 aria-label="Xóa từ khóa"
               >
@@ -345,13 +346,13 @@ export function SiteSearchBar({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="hidden h-10 min-w-10 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground sm:inline-flex [@media(pointer:coarse)]:hidden"
               onClick={handleOpenCommand}
               aria-label={`Mở hộp thoại tìm nhanh tại ${brandName}`}
               title="Tìm nhanh (⌘K)"
             >
               <Command className="size-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">K</span>
+              <span>K</span>
             </Button>
           </div>
         </div>

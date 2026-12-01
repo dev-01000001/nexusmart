@@ -467,7 +467,7 @@ test("middleware returns 503 + Retry-After: 5 + no-store on site lookup error an
     assert.equal(resNet.headers.get("cache-control"), "no-store");
     assert.equal(await resNet.text(), "Hệ thống đang tạm bận. Vui lòng thử lại sau ít phút.");
 
-    // 3. Upstream 404 (not_found) -> 404 as before
+    // 3. Upstream 404 (not_found) -> 404 Vietnamese unavailable page with link to root /shops
     globalThis.fetch = async () =>
       new Response(JSON.stringify({ error: { code: "NOT_FOUND", message: "not found" } }), {
         status: 404,
@@ -475,19 +475,29 @@ test("middleware returns 503 + Retry-After: 5 + no-store on site lookup error an
       });
     const res404 = await middleware(
       makeNextRequest(
-        "http://missing-shop.nexusmart.localhost/",
-        "missing-shop.nexusmart.localhost"
+        "http://missing-shop.nexusmart.localhost:3401/",
+        "missing-shop.nexusmart.localhost:3401"
       )
     );
     assert.equal(res404.status, 404);
     assert.equal(res404.headers.get("cache-control"), "no-store");
-    assert.equal(await res404.text(), "Not Found");
+    assert.match(res404.headers.get("content-type") ?? "", /^text\/html;\s*charset=utf-8/i);
+    assert.ok(res404.headers.get("content-security-policy"), "HTML 404 page must include CSP");
+    const missingHtml = await res404.text();
+    assert.ok(missingHtml.includes("Cửa hàng tạm ngưng hoạt động"));
+    assert.ok(missingHtml.includes('href="http://nexusmart.localhost:3401/shops"'));
+    assert.ok(!missingHtml.includes("Not Found"));
 
-    // 4. Upstream 200 with SUSPENDED site -> 404 (not 503)
+    // 4. Upstream 200 with SUSPENDED site -> identical 404 Vietnamese page (not 503, no reason leaked)
     globalThis.fetch = async () =>
       new Response(
         JSON.stringify({
-          site: { id: "s1", shop_id: "sh1", status: "SUSPENDED" },
+          site: {
+            id: "s1",
+            shop_id: "sh1",
+            status: "SUSPENDED",
+            suspend_reason: "Vi phạm bí mật nội bộ",
+          },
           shop: { status: "ACTIVE" },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
@@ -499,6 +509,22 @@ test("middleware returns 503 + Retry-After: 5 + no-store on site lookup error an
       )
     );
     assert.equal(resSuspended.status, 404);
+    assert.equal(resSuspended.headers.get("cache-control"), "no-store");
+    assert.match(resSuspended.headers.get("content-type") ?? "", /^text\/html;\s*charset=utf-8/i);
+    const suspendedHtml = await resSuspended.text();
+    assert.ok(suspendedHtml.includes("Cửa hàng tạm ngưng hoạt động"));
+    assert.ok(suspendedHtml.includes('href="http://nexusmart.localhost/shops"'));
+    assert.ok(!suspendedHtml.includes("Vi phạm bí mật nội bộ"));
+
+    // 5. API path on suspended/missing site stays plain 404 (not HTML)
+    const resSuspendedApi = await middleware(
+      makeNextRequest(
+        "http://suspended-shop.nexusmart.localhost/api/cart",
+        "suspended-shop.nexusmart.localhost"
+      )
+    );
+    assert.equal(resSuspendedApi.status, 404);
+    assert.match(resSuspendedApi.headers.get("content-type") ?? "", /^text\/plain/i);
   } finally {
     globalThis.fetch = origFetch;
     publishedSiteHostCache.clear();

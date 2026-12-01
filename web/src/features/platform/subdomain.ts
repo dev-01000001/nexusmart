@@ -33,6 +33,12 @@ export type PlatformRegisterRole = "seller" | "buyer";
  * - Seller intent (`/register?role=seller`) goes straight into `/seller` (inline shop onboarding form).
  * - Buyer intent uses RegisterForm's default platform `buyerHref` (`/#shop-directory`).
  */
-export function resolveAfterRegisterHref(role: PlatformRegisterRole): string | undefined {
-  return role === "seller" ? "/seller" : undefined;
+export function resolveAfterRegisterHref(
+  role: PlatformRegisterRole,
+  suggestedShopName?: string | null
+): string | undefined {
+  if (role !== "seller") return undefined;
+  const cleanName =
+    typeof suggestedShopName === "string" ? suggestedShopName.trim().slice(0, 64) : "";
+  return cleanName ? `/seller?name=${encodeURIComponent(cleanName)}` : "/seller";
 }

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Bookmark, BookmarkCheck, Check, Copy, Loader2, ShoppingBag, Ticket } from "lucide-react";
 import type { Voucher } from "@/data/vouchers";
 import { useStore } from "@/context/StoreContext";
+import { resolveVoucherDescription } from "@/lib/catalog-map";
 import { formatDateVi, formatVnd } from "@/lib/format";
 import { EmptyState } from "@/components/app/EmptyState";
 import { ErrorState } from "@/components/app/ErrorState";
@@ -183,6 +184,7 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
               const isSaved = Boolean(savedKeys[v.code] || (v.id && savedKeys[v.id]));
               const applied = isApplied(v);
               const exhausted = v.remainingUses <= 0;
+              const subtitle = resolveVoucherDescription(v.title, v.description);
               const usedRatio =
                 v.totalUses > 0
                   ? Math.min(100, Math.round(((v.totalUses - v.remainingUses) / v.totalUses) * 100))
@@ -218,9 +220,9 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
                         <h3 className="text-base leading-snug font-semibold text-foreground">
                           {v.title}
                         </h3>
-                        {v.description ? (
+                        {subtitle ? (
                           <p className="text-xs leading-relaxed text-muted-foreground">
-                            {v.description}
+                            {subtitle}
                           </p>
                         ) : null}
                       </div>

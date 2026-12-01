@@ -528,6 +528,26 @@ function scopeOf(v: string): VoucherScope {
   return s === "shop" || s === "freeship" ? s : "platform";
 }
 
+function normalizeCopyForCompare(text: string): string {
+  return text.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * Returns voucher description only when it provides distinct copy beyond the
+ * voucher title, preventing duplicate text lines on voucher cards.
+ */
+export function resolveVoucherDescription(
+  title: string,
+  description?: string | null
+): string | null {
+  const clean = typeof description === "string" ? description.trim() : "";
+  if (!clean) return null;
+  if (normalizeCopyForCompare(clean) === normalizeCopyForCompare(title)) {
+    return null;
+  }
+  return clean;
+}
+
 /** Live vouchers from promotion, keeping marketing copy for known codes. */
 export function mergeVouchers(
   gw: GwVoucher[],
@@ -564,7 +584,7 @@ export function mergeVouchers(
     };
     const voucher: Voucher = copy
       ? { ...copy, ...real }
-      : { ...real, title: v.name, description: v.name };
+      : { ...real, title: v.name, description: "" };
     mapped.push({ voucher, order: known ? known.idx : Number.MAX_SAFE_INTEGER });
   }
   mapped.sort((a, b) => a.order - b.order);

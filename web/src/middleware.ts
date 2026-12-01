@@ -15,6 +15,7 @@ import {
   resolveRequestProto,
 } from "@/lib/server/http";
 import { lookupPublishedSiteHost, publishedSiteHostCache } from "@/lib/server/siteLookup";
+import { renderSiteUnavailableHtml } from "@/lib/server/siteUnavailableHtml";
 import {
   accessExpiresSoon,
   applyAuthCookiesToHeader,
@@ -27,6 +28,7 @@ import { buildLegacyRedirectUrl } from "@/lib/legacyPaths";
 import { resolveTraceContext, type TraceContext } from "@/lib/server/trace";
 import {
   classifyHost,
+  deriveMarketplaceOrigin,
   isApiPath,
   isBlockedSitePath,
   isBuyerApiPath,
@@ -56,6 +58,29 @@ function notFoundResponse(): NextResponse {
       "Cache-Control": "no-store",
     },
   });
+}
+
+function siteUnavailableResponse(
+  req: NextRequest,
+  rawHost: string,
+  rootDomain: string
+): NextResponse {
+  const rootOrigin = deriveMarketplaceOrigin({
+    rawHost,
+    proto: resolveRequestProto(req.headers, req.url),
+    rootDomain,
+    appOrigin: getAppOrigins()[0],
+  });
+  const body = req.method.toUpperCase() === "HEAD" ? null : renderSiteUnavailableHtml(rootOrigin);
+  return withPageCsp(
+    new NextResponse(body, {
+      status: 404,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    })
+  );
 }
 
 function strippedHeaders(req: NextRequest): Headers {
@@ -228,7 +253,12 @@ export async function middleware(req: NextRequest) {
       });
     }
     // 404 BEFORE any rewrite (prevents host cache poisoning & hides draft/suspended/unknown sites).
-    if (lookup.status !== "found") return notFoundResponse();
+    if (lookup.status !== "found") {
+      if (isApiPath(pathname) || isSiteMetadataPath(pathname) || isMediaPath(pathname)) {
+        return notFoundResponse();
+      }
+      return siteUnavailableResponse(req, rawHost, rootDomain);
+    }
 
     headers.set("x-site-host", hostClass.hostname);
     headers.set("x-site-id", lookup.siteId);
