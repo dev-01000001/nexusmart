@@ -1333,11 +1333,18 @@ impl OrderEventProcessor for PaymentService {
         trace_id: &str,
     ) -> anyhow::Result<()> {
         match event_type {
-            "order.completed" => self
-                .process_order_completed_event(&envelope.event_id, order_id, trace_id)
+            "order.completed" => {
+                let order_code = envelope.payload.get("order_code").and_then(|v| v.as_str());
+                self.process_order_completed_event_with_order_code(
+                    &envelope.event_id,
+                    order_id,
+                    order_code,
+                    trace_id,
+                )
                 .await
                 .map(|_| ())
-                .map_err(anyhow::Error::from),
+                .map_err(anyhow::Error::from)
+            }
             "order.cancelled" => self
                 .process_order_cancelled_event(&envelope.event_id, order_id, trace_id)
                 .await

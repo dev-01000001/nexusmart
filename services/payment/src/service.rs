@@ -17,15 +17,16 @@ use crate::domain::{
     compute_post_settlement_clawback, compute_reconciliation_assign_split,
     compute_settlement_split, compute_suborder_refund_amount, decide_cod_allocation_reconciliation,
     decide_reconciliation_match_action, decide_return_allocation_action,
-    decide_zalopay_window_exhausted, find_cod_carrier_mismatch, format_seller_ledger_description,
-    format_settlement_note_with_masked_account, is_online_method,
-    is_payment_already_cancelled_terminal, late_payment_refund_key, normalize_cod_carrier_code,
-    order_cancel_refund_key, order_expiry_candidate_indices, plan_cod_shipping_fee_adjustment,
-    plan_initial_payment, plan_reconciliation_refund, reconciliation_channel_matches,
-    reconciliation_overpay_key, reconciliation_provider_matches_method, reconciliation_refund_key,
-    resolve_cod_payment_status, select_payment_for_group_action,
-    should_require_large_refund_approval, utc_to_vn_date, validate_adjust_cod_shipping_fee_input,
-    validate_allocations_sum, validate_cod_fee_adjustment_replay, validate_cod_reconciliation_rows,
+    decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
+    format_seller_ledger_description_with_order_code, format_settlement_note_with_masked_account,
+    is_online_method, is_payment_already_cancelled_terminal, late_payment_refund_key,
+    normalize_cod_carrier_code, order_cancel_refund_key, order_expiry_candidate_indices,
+    plan_cod_shipping_fee_adjustment, plan_initial_payment, plan_reconciliation_refund,
+    reconciliation_channel_matches, reconciliation_overpay_key,
+    reconciliation_provider_matches_method, reconciliation_refund_key, resolve_cod_payment_status,
+    select_payment_for_group_action, should_require_large_refund_approval, utc_to_vn_date,
+    validate_adjust_cod_shipping_fee_input, validate_allocations_sum,
+    validate_cod_fee_adjustment_replay, validate_cod_reconciliation_rows,
     validate_group_can_create_payment, validate_payment_idempotency_match,
     validate_payment_method_eligibility, validate_payout_decision_actor,
     validate_payout_decision_input, validate_payout_idempotency_match,
@@ -5452,7 +5453,32 @@ impl PaymentService {
                     FROM ledger_entries fe
                     WHERE fe.transaction_id = pe.transaction_id
                       AND fe.account_id = 'platform_fee_revenue'
-                ), 0)::BIGINT AS platform_fee_vnd
+                ), 0)::BIGINT AS platform_fee_vnd,
+                COALESCE(
+                    CASE
+                        WHEN pe.reference_type IN ('escrow_settle', 'escrow_release') THEN (
+                            SELECT NULLIF(BTRIM(psa.order_code), '')
+                            FROM payment_shop_allocations psa
+                            WHERE psa.order_id = pe.reference_id
+                              AND psa.order_code IS NOT NULL
+                              AND BTRIM(psa.order_code) <> ''
+                            ORDER BY psa.created_at DESC
+                            LIMIT 1
+                        )
+                        WHEN pe.reference_type = 'refund' THEN (
+                            SELECT NULLIF(BTRIM(psa.order_code), '')
+                            FROM refunds r
+                            JOIN payment_shop_allocations psa ON psa.order_id = r.order_id
+                            WHERE r.id::TEXT = pe.reference_id
+                              AND psa.order_code IS NOT NULL
+                              AND BTRIM(psa.order_code) <> ''
+                            ORDER BY psa.created_at DESC
+                            LIMIT 1
+                        )
+                        ELSE NULL
+                    END,
+                    ''
+                ) AS order_code
             FROM page_entries pe
             ORDER BY pe.created_at DESC, pe.id DESC
             "#,
@@ -5476,9 +5502,12 @@ impl PaymentService {
             let credit_vnd: i64 = row.try_get("credit_vnd")?;
             let created_at: DateTime<Utc> = row.try_get("created_at")?;
             let platform_fee_vnd: i64 = row.try_get("platform_fee_vnd")?;
-            let description = format_seller_ledger_description(
+            let order_code: String = row.try_get("order_code")?;
+            let order_code_opt = (!order_code.trim().is_empty()).then_some(order_code.as_str());
+            let description = format_seller_ledger_description_with_order_code(
                 &reference_type,
                 &reference_id,
+                order_code_opt,
                 &account_code,
                 platform_fee_vnd,
             );
@@ -8567,6 +8596,17 @@ impl PaymentService {
         order_id: &str,
         trace_id: &str,
     ) -> Result<bool> {
+        self.process_order_completed_event_with_order_code(event_id, order_id, None, trace_id)
+            .await
+    }
+
+    pub async fn process_order_completed_event_with_order_code(
+        &self,
+        event_id: &str,
+        order_id: &str,
+        order_code: Option<&str>,
+        trace_id: &str,
+    ) -> Result<bool> {
         let mut tx = self.pool.begin().await?;
         if !claim_nats_event_tx(&mut tx, event_id, "order.completed").await? {
             tx.commit().await?;
@@ -8582,6 +8622,7 @@ impl PaymentService {
             &self.metrics,
         )
         .await?;
+        backfill_allocation_order_code_tx(&mut tx, order_id, order_code).await?;
         let _ = settle_order_to_pending_tx(&mut tx, order_id, None, &self.metrics).await?;
         tx.commit().await?;
         if let Some(ref u) = cod_sse {
@@ -8622,6 +8663,7 @@ impl PaymentService {
             &self.metrics,
         )
         .await?;
+        backfill_allocation_order_code_tx(&mut tx, order_id, order_code).await?;
 
         tx.commit().await?;
         if let Some(ref u) = sse_updated {
@@ -10747,6 +10789,32 @@ async fn release_pending_allocation_tx(
     .await?;
 
     Ok(release_amount)
+}
+
+/// Persists the short human-readable `order_code` (e.g. `NM-YYYYMMDD-XXXXXXXX`) from incoming
+/// `order.delivered` / `order.completed` events onto `payment_shop_allocations` for all payment
+/// methods (COD, VietQR, ZaloPay) when not already populated (qa-ops-09).
+async fn backfill_allocation_order_code_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    order_id: &str,
+    order_code: Option<&str>,
+) -> Result<()> {
+    let Some(code) = order_code.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(());
+    };
+    sqlx::query(
+        r#"
+        UPDATE payment_shop_allocations
+        SET order_code = $2
+        WHERE order_id = $1
+          AND (order_code IS NULL OR BTRIM(order_code) = '')
+        "#,
+    )
+    .bind(order_id)
+    .bind(code)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
 }
 
 async fn settle_order_to_pending_tx(

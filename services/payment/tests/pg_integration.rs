@@ -7079,3 +7079,129 @@ async fn pg_pay05_decide_seller_payout_outbox_events() {
 
     db.cleanup().await;
 }
+
+/// qa-ops-09: `list_seller_ledger` displays the short `order_code` (`NM-...`) persisted from
+/// `order.delivered` / `order.completed` events instead of the raw order UUID, while preserving
+/// the machine-readable `reference_id` and falling back gracefully when `order_code` is absent.
+#[tokio::test]
+async fn pg_qa_ops_09_seller_ledger_uses_order_code_from_events() {
+    let Some(db) = TestDb::setup("pg_qa_ops_09_seller_ledger_order_code", 4).await else {
+        return;
+    };
+    let svc = db.service();
+
+    let shop_id = format!("shop-qa09-{}", Uuid::new_v4());
+    let ord_with_code = Uuid::new_v4().to_string();
+    let short_code = "NM-20261202-QA090001";
+
+    let p1 = svc
+        .create_payment(sample_vietqr_input(
+            &ord_with_code,
+            &ord_with_code,
+            "buyer-qa09",
+            &shop_id,
+            200_000,
+            17_900,
+            0,
+            0,
+            Some(format!("idem-qa09-1-{}", Uuid::new_v4())),
+        ))
+        .await
+        .unwrap();
+    let (wh1, raw1) = succeeded_webhook(
+        p1.payment.id,
+        &ord_with_code,
+        &format!("TX-QA09-1-{}", Uuid::new_v4()),
+        200_000,
+    );
+    svc.process_verified_webhook(wh1, raw1, "vietqr_mock", "tr-qa09-1")
+        .await
+        .unwrap();
+    svc.process_order_completed_event_with_order_code(
+        &format!("evt-qa09-comp-{}", Uuid::new_v4()),
+        &ord_with_code,
+        Some(short_code),
+        "tr-qa09-1",
+    )
+    .await
+    .unwrap();
+    svc.release_escrow(&ord_with_code, Some(&shop_id))
+        .await
+        .unwrap();
+
+    // Second order settled without order_code -> falls back to reference_id cleanly.
+    let ord_no_code = Uuid::new_v4().to_string();
+    let p2 = svc
+        .create_payment(sample_vietqr_input(
+            &ord_no_code,
+            &ord_no_code,
+            "buyer-qa09",
+            &shop_id,
+            150_000,
+            0,
+            0,
+            0,
+            Some(format!("idem-qa09-2-{}", Uuid::new_v4())),
+        ))
+        .await
+        .unwrap();
+    let (wh2, raw2) = succeeded_webhook(
+        p2.payment.id,
+        &ord_no_code,
+        &format!("TX-QA09-2-{}", Uuid::new_v4()),
+        150_000,
+    );
+    svc.process_verified_webhook(wh2, raw2, "vietqr_mock", "tr-qa09-2")
+        .await
+        .unwrap();
+    svc.settle_order_to_pending(&ord_no_code).await.unwrap();
+
+    let ledger = svc
+        .list_seller_ledger(ListSellerLedgerFilter {
+            shop_id: Some(shop_id.clone()),
+            account_filter: None,
+            reference_type: None,
+            page: 1,
+            page_size: 50,
+        })
+        .await
+        .unwrap();
+
+    let settle_code = ledger
+        .entries
+        .iter()
+        .find(|e| e.reference_type == "escrow_settle" && e.reference_id == ord_with_code)
+        .expect("escrow_settle entry for ord_with_code");
+    assert_eq!(
+        settle_code.description,
+        "Tiền đơn hàng NM-20261202-QA090001 (đã trừ phí nền tảng 17.900₫)"
+    );
+    assert!(!settle_code.description.contains(&ord_with_code));
+
+    let release_avail = ledger
+        .entries
+        .iter()
+        .find(|e| {
+            e.reference_type == "escrow_release"
+                && e.reference_id == ord_with_code
+                && e.account_code.starts_with("seller_available:")
+        })
+        .expect("escrow_release available entry for ord_with_code");
+    assert_eq!(
+        release_avail.description,
+        "Giải ngân đơn hàng NM-20261202-QA090001 vào số dư khả dụng"
+    );
+    assert!(!release_avail.description.contains(&ord_with_code));
+
+    let settle_fallback = ledger
+        .entries
+        .iter()
+        .find(|e| e.reference_type == "escrow_settle" && e.reference_id == ord_no_code)
+        .expect("escrow_settle entry for ord_no_code");
+    assert_eq!(
+        settle_fallback.description,
+        format!("Tiền đơn hàng {ord_no_code}")
+    );
+
+    db.cleanup().await;
+}

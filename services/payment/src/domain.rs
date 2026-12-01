@@ -1389,6 +1389,25 @@ pub fn format_seller_ledger_description(
     }
 }
 
+/// Formats a human-readable Vietnamese seller ledger description, preferring the short human-readable
+/// `order_code` (e.g. `NM-YYYYMMDD-XXXXXXXX`) over the raw order/refund UUID when available (qa-ops-09).
+pub fn format_seller_ledger_description_with_order_code(
+    reference_type: &str,
+    reference_id: &str,
+    order_code: Option<&str>,
+    account_code: &str,
+    platform_fee_vnd: i64,
+) -> String {
+    let display_ref = match reference_type.trim() {
+        "escrow_settle" | "escrow_release" | "refund" => order_code
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| reference_id.trim()),
+        _ => reference_id.trim(),
+    };
+    format_seller_ledger_description(reference_type, display_ref, account_code, platform_fee_vnd)
+}
+
 /// Validates that an existing payment matched by `idempotency_key` belongs to the exact same
 /// caller and parameters (`user_id`, `order_group_id`, `amount_vnd`, `method`).
 /// Prevents cross-user IDOR and cross-order payment corruption on `idempotency_key` collisions (review-B P0-2).
@@ -5215,5 +5234,89 @@ mod tests {
         assert_eq!(rejected["decision"], "REJECTED");
         assert_eq!(rejected["reason"], "Sai tên chủ tài khoản");
         assert!(rejected.get("bank_account_masked").is_none());
+    }
+
+    #[test]
+    fn test_qa_ops_09_format_seller_ledger_description_prefers_order_code() {
+        let ord_uuid = "e243dd48-5554-42e5-919f-9250cf5d9d9f";
+        let code = "NM-20261201-75856BE3";
+
+        let settle_fee = format_seller_ledger_description_with_order_code(
+            "escrow_settle",
+            ord_uuid,
+            Some(code),
+            "seller_pending:shop-1",
+            17_900,
+        );
+        assert_eq!(
+            settle_fee,
+            "Tiền đơn hàng NM-20261201-75856BE3 (đã trừ phí nền tảng 17.900₫)"
+        );
+        assert!(!settle_fee.contains(ord_uuid));
+
+        let release_avail = format_seller_ledger_description_with_order_code(
+            "escrow_release",
+            ord_uuid,
+            Some(code),
+            "seller_available:shop-1",
+            0,
+        );
+        assert_eq!(
+            release_avail,
+            "Giải ngân đơn hàng NM-20261201-75856BE3 vào số dư khả dụng"
+        );
+        assert!(!release_avail.contains(ord_uuid));
+
+        let release_pending = format_seller_ledger_description_with_order_code(
+            "escrow_release",
+            ord_uuid,
+            Some("  NM-20261201-75856BE3  "),
+            "seller_pending:shop-1",
+            0,
+        );
+        assert_eq!(
+            release_pending,
+            "Giải ngân đơn hàng NM-20261201-75856BE3 (chuyển sang số dư khả dụng)"
+        );
+
+        let refund_desc = format_seller_ledger_description_with_order_code(
+            "refund",
+            "rf-uuid-1",
+            Some(code),
+            "seller_available:shop-1",
+            0,
+        );
+        assert_eq!(refund_desc, "Hoàn tiền cho giao dịch NM-20261201-75856BE3");
+
+        // Fallback to reference_id when order_code is missing or blank.
+        let fallback_none = format_seller_ledger_description_with_order_code(
+            "escrow_settle",
+            ord_uuid,
+            None,
+            "seller_pending:shop-1",
+            0,
+        );
+        assert_eq!(fallback_none, format!("Tiền đơn hàng {ord_uuid}"));
+        let fallback_blank = format_seller_ledger_description_with_order_code(
+            "escrow_release",
+            ord_uuid,
+            Some("   "),
+            "seller_available:shop-1",
+            0,
+        );
+        assert_eq!(
+            fallback_blank,
+            format!("Giải ngân đơn hàng {ord_uuid} vào số dư khả dụng")
+        );
+
+        // Payout entries ignore order_code.
+        let payout_desc = format_seller_ledger_description_with_order_code(
+            "payout",
+            "po-1",
+            Some(code),
+            "seller_available:shop-1",
+            0,
+        );
+        assert_eq!(payout_desc, "Rút tiền về tài khoản ngân hàng (po-1)");
     }
 }

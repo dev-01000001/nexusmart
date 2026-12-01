@@ -2535,12 +2535,14 @@ func voucherToProto(
 	if usedCount < 0 {
 		usedCount = 0
 	}
-	var usedBudget int64
+	usedBudget := v.UsedBudgetVND
 	if v.BudgetVND > 0 {
-		usedBudget = v.BudgetVND - remBudget
-		if usedBudget < 0 {
-			usedBudget = 0
+		if liveUsed := v.BudgetVND - remBudget; liveUsed > usedBudget {
+			usedBudget = liveUsed
 		}
+	}
+	if usedBudget < 0 {
+		usedBudget = 0
 	}
 
 	st := v.EffectiveStatus()
