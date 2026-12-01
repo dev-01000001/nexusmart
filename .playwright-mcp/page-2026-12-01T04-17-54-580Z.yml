@@ -1,0 +1,127 @@
+- generic [active] [ref=f11e1]:
+  - generic [ref=f11e3]:
+    - banner [ref=f11e4]:
+      - generic [ref=f11e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f11e6] [cursor=pointer]
+        - link "NexusMart Người bán" [ref=f11e7] [cursor=pointer]:
+          - /url: /seller
+          - generic [ref=f11e10]: NexusMart
+          - generic [ref=f11e11]: Người bán
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f11e13] [cursor=pointer]:
+        - generic [ref=f11e14]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f11e19]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f11e21] [cursor=pointer]:
+        - generic [ref=f11e22]: GN
+        - generic [ref=f11e24]: Gốm Bát Tràng NTFK7CB5
+    - generic [ref=f11e27]:
+      - navigation "Điều hướng chính" [ref=f11e32]:
+        - generic [ref=f11e33]:
+          - generic [ref=f11e34]: Vận hành
+          - list [ref=f11e36]:
+            - listitem [ref=f11e37]:
+              - link "Tổng quan" [ref=f11e38] [cursor=pointer]:
+                - /url: /seller
+            - listitem [ref=f11e43]:
+              - link "Đơn hàng" [ref=f11e44] [cursor=pointer]:
+                - /url: /seller/orders
+            - listitem [ref=f11e49]:
+              - link "Trả hàng/Hoàn tiền" [ref=f11e50] [cursor=pointer]:
+                - /url: /seller/returns
+            - listitem [ref=f11e55]:
+              - link "Sản phẩm" [ref=f11e56] [cursor=pointer]:
+                - /url: /seller/products
+            - listitem [ref=f11e62]:
+              - link "Khuyến mãi" [ref=f11e63] [cursor=pointer]:
+                - /url: /seller/promotions
+        - generic [ref=f11e68]:
+          - generic [ref=f11e69]: Khách hàng
+          - list [ref=f11e71]:
+            - listitem [ref=f11e72]:
+              - link "Danh sách khách hàng" [ref=f11e73] [cursor=pointer]:
+                - /url: /seller/customers
+            - listitem [ref=f11e80]:
+              - link "Tin nhắn" [ref=f11e81] [cursor=pointer]:
+                - /url: /seller/chat
+            - listitem [ref=f11e85]:
+              - link "Thông báo & đánh giá" [ref=f11e86] [cursor=pointer]:
+                - /url: /seller/engagement
+        - generic [ref=f11e91]:
+          - generic [ref=f11e92]: Cửa hàng
+          - list [ref=f11e94]:
+            - listitem [ref=f11e95]:
+              - link "Thiết kế website" [ref=f11e96] [cursor=pointer]:
+                - /url: /seller/site
+            - listitem [ref=f11e102]:
+              - link "Xem website" [ref=f11e103] [cursor=pointer]:
+                - /url: http://gom-ntfk7cb5.nexusmart.localhost:43000
+            - listitem [ref=f11e113]:
+              - link "Tài chính" [ref=f11e114] [cursor=pointer]:
+                - /url: /seller/finance
+            - listitem [ref=f11e119]:
+              - link "Báo cáo AI" [ref=f11e120] [cursor=pointer]:
+                - /url: /seller/ai-reports
+            - listitem [ref=f11e125]:
+              - link "Hồ sơ cửa hàng" [ref=f11e126] [cursor=pointer]:
+                - /url: /seller/profile
+      - main [ref=f11e131]:
+        - generic [ref=f11e133]:
+          - generic [ref=f11e134]:
+            - generic [ref=f11e136]:
+              - heading "Danh sách khách hàng" [level=1] [ref=f11e138]
+              - generic [ref=f11e139]: Theo dõi lịch sử mua hàng, tổng chi tiêu và ghi chú chăm sóc khách hàng của cửa hàng.
+            - button "Làm mới" [ref=f11e142] [cursor=pointer]
+          - generic [ref=f11e144]:
+            - generic [ref=f11e145]: Hiển thị 1–1 / 1 khách hàng
+            - generic [ref=f11e148]:
+              - generic [ref=f11e150]:
+                - searchbox "Tìm theo tên hoặc 4 số cuối số điện thoại" [ref=f11e152]
+                - combobox "Lọc theo tag" [ref=f11e153] [cursor=pointer]:
+                  - generic: Tất cả tag
+                - spinbutton "Chi tiêu tối thiểu (₫)" [ref=f11e154]
+                - spinbutton "Số đơn tối thiểu" [ref=f11e155]
+                - combobox "Sắp xếp khách hàng" [ref=f11e156] [cursor=pointer]:
+                  - generic: Mua gần nhất
+              - table [ref=f11e159]:
+                - rowgroup [ref=f11e160]:
+                  - row [ref=f11e161]:
+                    - columnheader "Khách hàng" [ref=f11e162]
+                    - columnheader "Tag" [ref=f11e163]
+                    - columnheader "Số đơn" [ref=f11e164]
+                    - columnheader "Tổng chi tiêu" [ref=f11e165]
+                    - columnheader "Đơn gần nhất" [ref=f11e166]
+                    - columnheader "Thao tác" [ref=f11e167]
+                - rowgroup [ref=f11e168]:
+                  - row [ref=f11e169]:
+                    - cell "Lê Thu Hà 084****614 Phường Thủ Dầu Một, Thành phố Hồ Chí Minh" [ref=f11e170]:
+                      - generic [ref=f11e171]:
+                        - link "Lê Thu Hà" [ref=f11e172] [cursor=pointer]:
+                          - /url: /seller/customers/de45b402-5d99-4a29-ab61-c06aea169c5b
+                        - generic [ref=f11e173]:
+                          - generic [ref=f11e174]: 084****614
+                          - generic [ref=f11e175]: Phường Thủ Dầu Một, Thành phố Hồ Chí Minh
+                    - cell "vip" [ref=f11e176]
+                    - cell "2 1 hoàn tất, 1 trả hàng" [ref=f11e179]:
+                      - generic [ref=f11e180]: "2"
+                      - generic [ref=f11e181]: 1 hoàn tất, 1 trả hàng
+                    - cell "489.500₫" [ref=f11e182]
+                    - cell "NM-20261201-E9DD439B Đã trả hàng 11:15, 01/12/2026" [ref=f11e185]:
+                      - generic [ref=f11e186]:
+                        - generic [ref=f11e187]:
+                          - link "NM-20261201-E9DD439B" [ref=f11e188] [cursor=pointer]:
+                            - /url: /seller/orders/43f68d86-901b-4e4b-815f-1d08bf797386
+                          - generic [ref=f11e189]: Đã trả hàng
+                        - generic [ref=f11e191]: 11:15, 01/12/2026
+                    - cell [ref=f11e192]:
+                      - link "Xem hồ sơ" [ref=f11e193] [cursor=pointer]:
+                        - /url: /seller/customers/de45b402-5d99-4a29-ab61-c06aea169c5b
+            - generic [ref=f11e194]:
+              - generic [ref=f11e195]: Trang 1 / 1 — Tổng 1 khách hàng
+              - generic "Phân trang danh sách khách hàng" [ref=f11e196]:
+                - button "Trang trước" [disabled]
+                - button "1" [ref=f11e197] [cursor=pointer]
+                - button "Trang sau" [disabled]
+        - region "Thông báo alt+T"
+    - generic [ref=f11e198]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f11e199]
+      - paragraph [ref=f11e200]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f11e201]

@@ -1,0 +1,175 @@
+- generic [ref=f5e1]:
+  - generic [ref=f5e2]:
+    - note [ref=f5e3]: Cửa hàng mẫu minh hoạ nền tảng NexusMart · Hàng mới đóng gói mỗi ngày tại Cần Thơ
+    - banner [ref=f5e4]:
+      - generic [ref=f5e5]:
+        - link "Logo Đặc Sản Miệt Vườn Đặc Sản Miệt Vườn" [ref=f5e6] [cursor=pointer]:
+          - /url: /
+          - img "Logo Đặc Sản Miệt Vườn" [ref=f5e8]
+          - generic [ref=f5e9]: Đặc Sản Miệt Vườn
+        - generic [ref=f5e11]:
+          - button "Tìm kiếm tại Đặc Sản Miệt Vườn" [ref=f5e12] [cursor=pointer]
+          - link "Giỏ hàng" [ref=f5e13] [cursor=pointer]:
+            - /url: /cart
+          - button "Mở trình đơn cửa hàng" [ref=f5e14] [cursor=pointer]
+    - main [ref=f5e15]:
+      - generic [ref=f5e17]:
+        - generic [ref=f5e19]:
+          - navigation "Điều hướng phân cấp" [ref=f5e20]:
+            - list [ref=f5e21]:
+              - listitem [ref=f5e22]:
+                - link "Trang chủ" [ref=f5e23] [cursor=pointer]:
+                  - /url: /
+              - listitem [aria-hidden] [ref=f5e24]
+              - listitem [ref=f5e27]:
+                - link "Sản phẩm" [ref=f5e28] [cursor=pointer]:
+                  - /url: /products
+              - listitem [aria-hidden] [ref=f5e29]
+              - listitem [ref=f5e32]:
+                - link "Khô bò miếng tẩm gia vị sả ớt đậm đà" [disabled] [ref=f5e33]
+          - generic [ref=f5e34]:
+            - generic [ref=f5e35]:
+              - img "Khô bò miếng tẩm gia vị sả ớt đậm đà" [ref=f5e197]
+              - generic [ref=f5e38]:
+                - button "Xem ảnh 1" [ref=f5e39] [cursor=pointer]
+                - button "Xem ảnh 2" [pressed] [ref=f5e40] [cursor=pointer]
+            - generic [ref=f5e41]:
+              - generic [ref=f5e42]:
+                - heading "Khô bò miếng tẩm gia vị sả ớt đậm đà" [level=1] [ref=f5e43]
+                - generic [ref=f5e44]: 185.000₫
+              - generic [ref=f5e47]:
+                - generic [ref=f5e48]: "Khối lượng: 200 g"
+                - radiogroup "Chọn khối lượng" [ref=f5e49]:
+                  - radio "500 g" [ref=f5e50] [cursor=pointer]
+                  - radio "200 g" [checked] [active] [ref=f5e52] [cursor=pointer]
+              - generic [ref=f5e54]:
+                - generic [ref=f5e55]: "Độ cay: Cay vừa"
+                - radiogroup "Chọn độ cay" [ref=f5e56]:
+                  - radio "Cay vừa" [checked] [ref=f5e57] [cursor=pointer]
+              - generic [ref=f5e59]:
+                - generic [ref=f5e60]:
+                  - button "Giảm số lượng" [disabled]
+                  - generic [ref=f5e61]: "1"
+                  - button "Tăng số lượng" [ref=f5e62] [cursor=pointer]
+                - generic [ref=f5e63]: Còn 25 sản phẩm sẵn giao
+              - generic [ref=f5e64]:
+                - generic [ref=f5e65]:
+                  - generic [ref=f5e66]: Mã giảm giá Đặc Sản Miệt Vườn
+                  - link "Lưu mã" [ref=f5e67] [cursor=pointer]:
+                    - /url: /vouchers
+                - generic [ref=f5e68]:
+                  - generic [ref=f5e70]:
+                    - strong [ref=f5e71]: CANTHO20
+                    - text: ", giảm 20.000₫ (đơn từ 150.000₫)"
+                  - generic [ref=f5e73]:
+                    - strong [ref=f5e74]: MIETVUON10
+                    - text: ", giảm 10% (đơn từ 250.000₫)"
+              - generic [ref=f5e76]:
+                - button "Thêm vào giỏ" [ref=f5e77] [cursor=pointer]
+                - button "Mua ngay (185.000₫)" [ref=f5e198] [cursor=pointer]
+              - generic [ref=f5e79]:
+                - generic [ref=f5e80]:
+                  - heading [level=3] [ref=f5e81]:
+                    - button "Thông tin sản phẩm" [expanded] [ref=f5e82] [cursor=pointer]
+                  - region "Thông tin sản phẩm" [ref=f5e83]:
+                    - paragraph [ref=f5e85]: Thịt bò thăn tươi lọc gân thái bản vừa, tẩm ướp sả băm, tỏi, ngũ vị hương và ớt khô rồi sấy chậm để từng thớ thịt giữ được độ dai mềm ngọt tự nhiên, không khô cứng. Hương vị cay ấm vừa phải, thích hợp vắt thêm chút chanh tươi làm món nhâm nhi cuối tuần hoặc xé sợi trộn gỏi đu đủ. Sản phẩm đóng túi hút chân không đạt chuẩn vệ sinh an toàn thực phẩm, ghi rõ ngày sản xuất và hạn dùng 4 tháng.
+                - heading [level=3] [ref=f5e87]:
+                  - button "Đổi trả & giao hàng" [ref=f5e88] [cursor=pointer]
+                - heading [level=3] [ref=f5e90]:
+                  - button "Đánh giá khách hàng" [ref=f5e91] [cursor=pointer]
+          - region "Bảng biến thể SKU" [ref=f5e93]:
+            - heading "Bảng biến thể SKU" [level=2] [ref=f5e94]
+            - table [ref=f5e97]:
+              - rowgroup [ref=f5e98]:
+                - row [ref=f5e99]:
+                  - columnheader "Mã SKU" [ref=f5e100]
+                  - columnheader "Phân loại" [ref=f5e101]
+                  - columnheader "Giá" [ref=f5e102]
+                  - columnheader "Tồn kho" [ref=f5e103]
+                  - columnheader "Chọn" [ref=f5e104]
+              - rowgroup [ref=f5e105]:
+                - row [ref=f5e199] [cursor=pointer]:
+                  - cell "DMV-KB09-500" [ref=f5e107]
+                  - 'cell "Khối lượng: 500 g · Độ cay: Cay vừa" [ref=f5e108]'
+                  - cell "435.000₫" [ref=f5e109]
+                  - cell "4" [ref=f5e112]
+                  - cell "Chọn" [ref=f5e200]
+                - row [ref=f5e201] [cursor=pointer]:
+                  - cell "DMV-KB09-200" [ref=f5e116]
+                  - 'cell "Khối lượng: 200 g · Độ cay: Cay vừa" [ref=f5e117]'
+                  - cell "185.000₫" [ref=f5e118]
+                  - cell "25" [ref=f5e121]
+                  - cell "Đang chọn" [ref=f5e202]
+        - region "Sản phẩm cùng cửa hàng" [ref=f5e124]:
+          - generic [ref=f5e125]:
+            - generic [ref=f5e126]:
+              - heading "Sản phẩm cùng cửa hàng" [level=2] [ref=f5e127]
+              - link "Xem tất cả" [ref=f5e128] [cursor=pointer]:
+                - /url: /products
+            - generic [ref=f5e129]:
+              - article [ref=f5e130]:
+                - link [aria-hidden] [ref=f5e131] [cursor=pointer]:
+                  - /url: /products/thanh-hat-ngu-coc-yen-mach
+                - generic [ref=f5e134]:
+                  - generic [ref=f5e135]: 129.000₫
+                  - link "Thanh hạt ngũ cốc yến mạch & cacao nướng giòn" [ref=f5e138] [cursor=pointer]:
+                    - /url: /products/thanh-hat-ngu-coc-yen-mach
+              - article [ref=f5e139]:
+                - link [aria-hidden] [ref=f5e140] [cursor=pointer]:
+                  - /url: /products/banh-quy-yen-mach-hat-oc-cho
+                - generic [ref=f5e143]:
+                  - generic [ref=f5e144]: 98.000₫
+                  - link "Bánh quy yến mạch hạt óc chó nướng giòn" [ref=f5e147] [cursor=pointer]:
+                    - /url: /products/banh-quy-yen-mach-hat-oc-cho
+              - article [ref=f5e148]:
+                - link [aria-hidden] [ref=f5e149] [cursor=pointer]:
+                  - /url: /products/dua-say-gion-ben-tre
+                - generic [ref=f5e152]:
+                  - generic [ref=f5e153]: 72.000₫
+                  - link "Cơm dừa sấy giòn nguyên vị miền Tây" [ref=f5e156] [cursor=pointer]:
+                    - /url: /products/dua-say-gion-ben-tre
+              - article [ref=f5e157]:
+                - link [aria-hidden] [ref=f5e158] [cursor=pointer]:
+                  - /url: /products/tom-kho-dat-mien-tay
+                - generic [ref=f5e161]:
+                  - generic [ref=f5e162]: 235.000₫
+                  - link "Tôm đất khô phơi nắng tự nhiên đóng túi hút chân không" [ref=f5e165] [cursor=pointer]:
+                    - /url: /products/tom-kho-dat-mien-tay
+        - generic [ref=f5e166]:
+          - generic [ref=f5e167]:
+            - generic [ref=f5e168]: 185.000₫
+            - generic [ref=f5e170]: "Khối lượng: 200 g · Độ cay: Cay vừa"
+          - generic [ref=f5e171]:
+            - button "Thêm vào giỏ hàng" [ref=f5e172] [cursor=pointer]
+            - button "Mua ngay" [ref=f5e173] [cursor=pointer]
+    - contentinfo [ref=f5e174]:
+      - generic [ref=f5e176]:
+        - paragraph [ref=f5e177]: Đặc Sản Miệt Vườn
+        - generic [ref=f5e178]:
+          - link "Sản phẩm" [ref=f5e179] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f5e180] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f5e181] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f5e182] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f5e183] [cursor=pointer]:
+            - /url: /policies
+          - link "Giỏ hàng" [ref=f5e184] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f5e185] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f5e186] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f5e187] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f5e189]:
+        - generic [ref=f5e190]: © Đặc Sản Miệt Vườn
+        - generic [ref=f5e191]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f5e192] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f5e194] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert [ref=f5e203]

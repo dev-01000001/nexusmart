@@ -1,0 +1,161 @@
+- generic [active] [ref=f5e1]:
+  - generic [ref=f5e3]:
+    - banner [ref=f5e4]:
+      - generic [ref=f5e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f5e6] [cursor=pointer]
+        - link "NexusMart Người bán" [ref=f5e7] [cursor=pointer]:
+          - /url: /seller
+          - generic [ref=f5e10]: NexusMart
+          - generic [ref=f5e11]: Người bán
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f5e13] [cursor=pointer]:
+        - generic [ref=f5e14]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f5e19]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f5e21] [cursor=pointer]:
+        - generic [ref=f5e22]: XĐ
+        - generic [ref=f5e24]: Xưởng Dệt Bạch Đằng
+    - generic [ref=f5e27]:
+      - navigation "Điều hướng chính" [ref=f5e32]:
+        - generic [ref=f5e33]:
+          - generic [ref=f5e34]: Vận hành
+          - list [ref=f5e36]:
+            - listitem [ref=f5e37]:
+              - link "Tổng quan" [ref=f5e38] [cursor=pointer]:
+                - /url: /seller
+            - listitem [ref=f5e43]:
+              - link "Đơn hàng 6" [ref=f5e44] [cursor=pointer]:
+                - /url: /seller/orders
+                - generic [ref=f5e48]: Đơn hàng
+                - generic [ref=f5e49]: "6"
+            - listitem [ref=f5e50]:
+              - link "Trả hàng/Hoàn tiền" [ref=f5e51] [cursor=pointer]:
+                - /url: /seller/returns
+            - listitem [ref=f5e56]:
+              - link "Sản phẩm" [ref=f5e57] [cursor=pointer]:
+                - /url: /seller/products
+            - listitem [ref=f5e63]:
+              - link "Khuyến mãi" [ref=f5e64] [cursor=pointer]:
+                - /url: /seller/promotions
+        - generic [ref=f5e69]:
+          - generic [ref=f5e70]: Khách hàng
+          - list [ref=f5e72]:
+            - listitem [ref=f5e73]:
+              - link "Danh sách khách hàng" [ref=f5e74] [cursor=pointer]:
+                - /url: /seller/customers
+            - listitem [ref=f5e81]:
+              - link "Tin nhắn 4" [ref=f5e82] [cursor=pointer]:
+                - /url: /seller/chat
+                - generic [ref=f5e85]: Tin nhắn
+                - generic [ref=f5e86]: "4"
+            - listitem [ref=f5e87]:
+              - link "Thông báo & đánh giá" [ref=f5e88] [cursor=pointer]:
+                - /url: /seller/engagement
+        - generic [ref=f5e93]:
+          - generic [ref=f5e94]: Cửa hàng
+          - list [ref=f5e96]:
+            - listitem [ref=f5e97]:
+              - link "Thiết kế website" [ref=f5e98] [cursor=pointer]:
+                - /url: /seller/site
+            - listitem [ref=f5e104]:
+              - link "Xem website" [ref=f5e105] [cursor=pointer]:
+                - /url: http://bach-dang.nexusmart.localhost:43000
+            - listitem [ref=f5e115]:
+              - link "Tài chính" [ref=f5e116] [cursor=pointer]:
+                - /url: /seller/finance
+            - listitem [ref=f5e121]:
+              - link "Báo cáo AI" [ref=f5e122] [cursor=pointer]:
+                - /url: /seller/ai-reports
+            - listitem [ref=f5e127]:
+              - link "Hồ sơ cửa hàng" [ref=f5e128] [cursor=pointer]:
+                - /url: /seller/profile
+      - main [ref=f5e133]:
+        - generic [ref=f5e639]:
+          - generic [ref=f5e640]:
+            - generic [ref=f5e641]:
+              - link "Quay lại" [ref=f5e642] [cursor=pointer]:
+                - /url: /seller/customers
+              - generic [ref=f5e643]:
+                - heading "Người nhận a8-bship" [level=1] [ref=f5e645]
+                - generic [ref=f5e646]: Khách hàng từ 01/12/2026, mua gần nhất lúc 11:08, 01/12/2026
+            - button "Làm mới" [ref=f5e649] [cursor=pointer]
+          - generic [ref=f5e651]:
+            - generic [ref=f5e652]:
+              - generic [ref=f5e653]: Tổng chi tiêu
+              - generic [ref=f5e654]:
+                - generic [ref=f5e655]: 0₫
+                - generic [ref=f5e658]: Trừ đơn chờ thanh toán, hủy và trả hàng
+            - generic [ref=f5e659]:
+              - generic [ref=f5e660]: Tổng số đơn
+              - generic [ref=f5e661]:
+                - generic [ref=f5e662]: "1"
+                - generic [ref=f5e663]: 0 hoàn tất
+            - generic [ref=f5e664]:
+              - generic [ref=f5e665]: Đơn hủy / trả hàng
+              - generic [ref=f5e666]:
+                - generic [ref=f5e667]: 1 / 0
+                - generic [ref=f5e668]: Đã hủy / Đã trả
+            - generic [ref=f5e669]:
+              - generic [ref=f5e670]: Đơn gần nhất
+              - generic [ref=f5e671]:
+                - generic [ref=f5e672]: 01/12/2026
+                - generic [ref=f5e673]: NM-20261201-A6CE6348
+          - generic [ref=f5e674]:
+            - generic "Lịch sử đơn hàng tại cửa hàng" [ref=f5e676]:
+              - generic [ref=f5e677]:
+                - generic [ref=f5e678]: Đơn hàng tại cửa hàng
+                - generic [ref=f5e679]: Hiển thị 1–1 trên tổng 1 đơn hàng (mới nhất trước).
+              - table [ref=f5e683]:
+                - rowgroup [ref=f5e684]:
+                  - row [ref=f5e685]:
+                    - columnheader "Mã đơn hàng" [ref=f5e686]
+                    - columnheader "Ngày đặt" [ref=f5e687]
+                    - columnheader "Trạng thái" [ref=f5e688]
+                    - columnheader "Thanh toán" [ref=f5e689]
+                    - columnheader "Đã hoàn tiền" [ref=f5e690]
+                - rowgroup [ref=f5e691]:
+                  - row [ref=f5e692]:
+                    - cell [ref=f5e693]:
+                      - link "NM-20261201-A6CE6348" [ref=f5e694] [cursor=pointer]:
+                        - /url: /seller/orders/e7a954b5-55d7-4253-bd3d-051559a204aa
+                    - cell "11:08, 01/12/2026" [ref=f5e695]
+                    - cell "Đã hủy" [ref=f5e696]
+                    - cell "256.500₫" [ref=f5e699]
+                    - cell "—" [ref=f5e702]
+            - complementary [ref=f5e703]:
+              - generic "Thông tin liên hệ khách hàng" [ref=f5e704]:
+                - generic [ref=f5e705]: Thông tin liên hệ
+                - generic [ref=f5e707]:
+                  - generic [ref=f5e708]:
+                    - generic [ref=f5e709]: Số điện thoại
+                    - generic [ref=f5e710]: 097****582
+                    - paragraph [ref=f5e711]: Số điện thoại đã được che một phần để bảo vệ thông tin khách hàng.
+                  - generic [ref=f5e712]:
+                    - generic [ref=f5e713]: Địa chỉ giao hàng gần nhất
+                    - generic [ref=f5e714]: Số 18 Đường E2E juvi, Phường Ba Đình, Thành phố Hà Nội
+                    - generic [ref=f5e715]:
+                      - generic [ref=f5e716]: "Người nhận: Người nhận a8-bship"
+                      - generic [ref=f5e717]: "Số điện thoại nhận hàng: 097****582"
+              - generic "Ghi chú và tag khách hàng" [ref=f5e718]:
+                - generic [ref=f5e719]: Ghi chú & tag
+                - generic [ref=f5e721]:
+                  - group [ref=f5e722]:
+                    - generic [ref=f5e723]: Ghi chú
+                    - textbox "Ghi chú" [ref=f5e724]:
+                      - /placeholder: "Ví dụ: Khách thân thiết, ưu tiên đóng gói chống sốc..."
+                    - generic [ref=f5e725]:
+                      - generic [ref=f5e726]: Chỉ hiển thị nội bộ trong cửa hàng.
+                      - generic [ref=f5e727]: 0 / 2.000
+                  - group [ref=f5e728]:
+                    - generic [ref=f5e729]: Tag
+                    - generic [ref=f5e730]:
+                      - textbox "Tag" [ref=f5e731]:
+                        - /placeholder: "Nhập tag (ví dụ: vip) rồi chọn Thêm"
+                      - button "Thêm" [disabled]
+                    - generic [ref=f5e732]:
+                      - generic [ref=f5e733]: Tối đa 20 tag, mỗi tag 1–32 ký tự.
+                      - generic [ref=f5e734]: 0 / 20
+                    - paragraph [ref=f5e735]: Chưa gắn tag nào.
+        - region "Thông báo alt+T"
+    - generic [ref=f5e635]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f5e636]
+      - paragraph [ref=f5e637]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f5e638]

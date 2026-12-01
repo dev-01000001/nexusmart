@@ -1,0 +1,86 @@
+- generic [ref=f7e2]:
+  - note [ref=f7e3]: Cửa hàng mẫu minh hoạ nền tảng NexusMart · Hàng mới đóng gói mỗi ngày tại Cần Thơ
+  - banner [ref=f7e4]:
+    - generic [ref=f7e5]:
+      - link "Logo Đặc Sản Miệt Vườn Đặc Sản Miệt Vườn" [ref=f7e6] [cursor=pointer]:
+        - /url: /
+        - img "Logo Đặc Sản Miệt Vườn" [ref=f7e8]
+        - generic [ref=f7e9]: Đặc Sản Miệt Vườn
+      - generic [ref=f7e11]:
+        - button "Tìm kiếm tại Đặc Sản Miệt Vườn" [ref=f7e12] [cursor=pointer]
+        - link "Giỏ hàng" [ref=f7e13] [cursor=pointer]:
+          - /url: /cart
+        - button "Mở trình đơn cửa hàng" [ref=f7e14] [cursor=pointer]
+  - main [ref=f7e15]:
+    - generic [ref=f7e17]:
+      - generic [ref=f7e18]:
+        - generic [ref=f7e19]:
+          - heading "Giỏ hàng" [level=1] [ref=f7e20]
+          - paragraph [ref=f7e21]: Đặc Sản Miệt Vườn
+        - link "Tiếp tục mua sắm" [ref=f7e23] [cursor=pointer]:
+          - /url: /products
+      - generic [ref=f7e24]:
+        - heading "Giỏ hàng đang trống" [level=3] [ref=f7e29]
+        - paragraph [ref=f7e30]: Chọn sản phẩm yêu thích tại Đặc Sản Miệt Vườn để thêm vào giỏ hàng.
+        - link "Xem sản phẩm" [ref=f7e32] [cursor=pointer]:
+          - /url: /products
+      - region "Gợi ý từ Đặc Sản Miệt Vườn" [ref=f7e33]:
+        - heading "Gợi ý từ Đặc Sản Miệt Vườn" [level=2] [ref=f7e35]
+        - generic [ref=f7e36]:
+          - article [ref=f7e37]:
+            - link [aria-hidden] [ref=f7e38] [cursor=pointer]:
+              - /url: /products/thanh-hat-ngu-coc-yen-mach
+            - generic [ref=f7e41]:
+              - generic [ref=f7e42]: 129.000₫
+              - link "Thanh hạt ngũ cốc yến mạch & cacao nướng giòn" [ref=f7e45] [cursor=pointer]:
+                - /url: /products/thanh-hat-ngu-coc-yen-mach
+          - article [ref=f7e46]:
+            - link [aria-hidden] [ref=f7e47] [cursor=pointer]:
+              - /url: /products/kho-bo-mieng-tam-gia-vi
+            - generic [ref=f7e50]:
+              - generic [ref=f7e51]: 185.000₫
+              - link "Khô bò miếng tẩm gia vị sả ớt đậm đà" [ref=f7e54] [cursor=pointer]:
+                - /url: /products/kho-bo-mieng-tam-gia-vi
+          - article [ref=f7e55]:
+            - link [aria-hidden] [ref=f7e56] [cursor=pointer]:
+              - /url: /products/banh-quy-yen-mach-hat-oc-cho
+            - generic [ref=f7e59]:
+              - generic [ref=f7e60]: 98.000₫
+              - link "Bánh quy yến mạch hạt óc chó nướng giòn" [ref=f7e63] [cursor=pointer]:
+                - /url: /products/banh-quy-yen-mach-hat-oc-cho
+          - article [ref=f7e64]:
+            - link [aria-hidden] [ref=f7e65] [cursor=pointer]:
+              - /url: /products/dua-say-gion-ben-tre
+            - generic [ref=f7e68]:
+              - generic [ref=f7e69]: 72.000₫
+              - link "Cơm dừa sấy giòn nguyên vị miền Tây" [ref=f7e72] [cursor=pointer]:
+                - /url: /products/dua-say-gion-ben-tre
+  - contentinfo [ref=f7e73]:
+    - generic [ref=f7e75]:
+      - paragraph [ref=f7e76]: Đặc Sản Miệt Vườn
+      - generic [ref=f7e77]:
+        - link "Sản phẩm" [ref=f7e78] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=f7e79] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=f7e80] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Giới thiệu" [ref=f7e81] [cursor=pointer]:
+          - /url: /about
+        - link "Chính sách" [ref=f7e82] [cursor=pointer]:
+          - /url: /policies
+        - link "Giỏ hàng" [ref=f7e83] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=f7e84] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=f7e85] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=f7e86] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=f7e88]:
+      - generic [ref=f7e89]: © Đặc Sản Miệt Vườn
+      - generic [ref=f7e90]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=f7e91] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=f7e93] [cursor=pointer]

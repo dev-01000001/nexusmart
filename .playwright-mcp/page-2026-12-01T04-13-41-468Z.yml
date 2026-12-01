@@ -1,0 +1,565 @@
+- generic [active] [ref=f5e1]:
+  - generic [ref=f5e3]:
+    - banner [ref=f5e4]:
+      - generic [ref=f5e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f5e6] [cursor=pointer]
+        - link "NexusMart Người bán" [ref=f5e7] [cursor=pointer]:
+          - /url: /seller
+          - generic [ref=f5e10]: NexusMart
+          - generic [ref=f5e11]: Người bán
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f5e13] [cursor=pointer]:
+        - generic [ref=f5e14]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f5e19]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f5e21] [cursor=pointer]:
+        - generic [ref=f5e22]: XĐ
+        - generic [ref=f5e24]: Xưởng Dệt Bạch Đằng
+    - generic [ref=f5e27]:
+      - navigation "Điều hướng chính" [ref=f5e32]:
+        - generic [ref=f5e33]:
+          - generic [ref=f5e34]: Vận hành
+          - list [ref=f5e36]:
+            - listitem [ref=f5e37]:
+              - link "Tổng quan" [ref=f5e38] [cursor=pointer]:
+                - /url: /seller
+            - listitem [ref=f5e43]:
+              - link "Đơn hàng 6" [ref=f5e44] [cursor=pointer]:
+                - /url: /seller/orders
+                - generic [ref=f5e48]: Đơn hàng
+                - generic [ref=f5e49]: "6"
+            - listitem [ref=f5e50]:
+              - link "Trả hàng/Hoàn tiền" [ref=f5e51] [cursor=pointer]:
+                - /url: /seller/returns
+            - listitem [ref=f5e56]:
+              - link "Sản phẩm" [ref=f5e57] [cursor=pointer]:
+                - /url: /seller/products
+            - listitem [ref=f5e63]:
+              - link "Khuyến mãi" [ref=f5e64] [cursor=pointer]:
+                - /url: /seller/promotions
+        - generic [ref=f5e69]:
+          - generic [ref=f5e70]: Khách hàng
+          - list [ref=f5e72]:
+            - listitem [ref=f5e73]:
+              - link "Danh sách khách hàng" [ref=f5e74] [cursor=pointer]:
+                - /url: /seller/customers
+            - listitem [ref=f5e81]:
+              - link "Tin nhắn 4" [ref=f5e82] [cursor=pointer]:
+                - /url: /seller/chat
+                - generic [ref=f5e85]: Tin nhắn
+                - generic [ref=f5e86]: "4"
+            - listitem [ref=f5e87]:
+              - link "Thông báo & đánh giá" [ref=f5e88] [cursor=pointer]:
+                - /url: /seller/engagement
+        - generic [ref=f5e93]:
+          - generic [ref=f5e94]: Cửa hàng
+          - list [ref=f5e96]:
+            - listitem [ref=f5e97]:
+              - link "Thiết kế website" [ref=f5e98] [cursor=pointer]:
+                - /url: /seller/site
+            - listitem [ref=f5e104]:
+              - link "Xem website" [ref=f5e105] [cursor=pointer]:
+                - /url: http://bach-dang.nexusmart.localhost:43000
+            - listitem [ref=f5e115]:
+              - link "Tài chính" [ref=f5e116] [cursor=pointer]:
+                - /url: /seller/finance
+            - listitem [ref=f5e121]:
+              - link "Báo cáo AI" [ref=f5e122] [cursor=pointer]:
+                - /url: /seller/ai-reports
+            - listitem [ref=f5e127]:
+              - link "Hồ sơ cửa hàng" [ref=f5e128] [cursor=pointer]:
+                - /url: /seller/profile
+      - main [ref=f5e133]:
+        - generic [ref=f5e135]:
+          - generic [ref=f5e136]:
+            - generic [ref=f5e138]:
+              - heading "Danh sách khách hàng" [level=1] [ref=f5e140]
+              - generic [ref=f5e141]: Theo dõi lịch sử mua hàng, tổng chi tiêu và ghi chú chăm sóc khách hàng của cửa hàng.
+            - button "Làm mới" [ref=f5e144] [cursor=pointer]
+          - generic [ref=f5e146]:
+            - generic [ref=f5e147]: Hiển thị 1–20 / 22 khách hàng
+            - generic [ref=f5e150]:
+              - generic [ref=f5e152]:
+                - searchbox "Tìm theo tên hoặc 4 số cuối số điện thoại" [ref=f5e154]
+                - combobox "Lọc theo tag" [ref=f5e155] [cursor=pointer]:
+                  - generic: Tất cả tag
+                - spinbutton "Chi tiêu tối thiểu (₫)" [ref=f5e156]
+                - spinbutton "Số đơn tối thiểu" [ref=f5e157]
+                - combobox "Sắp xếp khách hàng" [ref=f5e158] [cursor=pointer]:
+                  - generic: Mua gần nhất
+              - table [ref=f5e161]:
+                - rowgroup [ref=f5e162]:
+                  - row [ref=f5e163]:
+                    - columnheader "Khách hàng" [ref=f5e164]
+                    - columnheader "Tag" [ref=f5e165]
+                    - columnheader "Số đơn" [ref=f5e166]
+                    - columnheader "Tổng chi tiêu" [ref=f5e167]
+                    - columnheader "Đơn gần nhất" [ref=f5e168]
+                    - columnheader "Thao tác" [ref=f5e169]
+                - rowgroup [ref=f5e170]:
+                  - row [ref=f5e171]:
+                    - cell "Người nhận a8-bship 097****582 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e172]:
+                      - generic [ref=f5e173]:
+                        - link "Người nhận a8-bship" [ref=f5e174] [cursor=pointer]:
+                          - /url: /seller/customers/668a511f-24ad-42e8-b554-d16bede30a69
+                        - generic [ref=f5e175]:
+                          - generic [ref=f5e176]: 097****582
+                          - generic [ref=f5e177]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e178]
+                    - cell "1 1 đã hủy" [ref=f5e179]:
+                      - generic [ref=f5e180]: "1"
+                      - generic [ref=f5e181]: 1 đã hủy
+                    - cell "0₫" [ref=f5e182]
+                    - cell "NM-20261201-A6CE6348 Đã hủy 11:08, 01/12/2026" [ref=f5e185]:
+                      - generic [ref=f5e186]:
+                        - generic [ref=f5e187]:
+                          - link "NM-20261201-A6CE6348" [ref=f5e188] [cursor=pointer]:
+                            - /url: /seller/orders/e7a954b5-55d7-4253-bd3d-051559a204aa
+                          - generic [ref=f5e189]: Đã hủy
+                        - generic [ref=f5e191]: 11:08, 01/12/2026
+                    - cell [ref=f5e192]:
+                      - link "Xem hồ sơ" [ref=f5e193] [cursor=pointer]:
+                        - /url: /seller/customers/668a511f-24ad-42e8-b554-d16bede30a69
+                  - row [ref=f5e194]:
+                    - cell "Người nhận a8-low2 097****349 Phường Thành Đông, Thành phố Hải Phòng" [ref=f5e195]:
+                      - generic [ref=f5e196]:
+                        - link "Người nhận a8-low2" [ref=f5e197] [cursor=pointer]:
+                          - /url: /seller/customers/5a0153aa-2199-492b-9a02-01ce2b6b9e6d
+                        - generic [ref=f5e198]:
+                          - generic [ref=f5e199]: 097****349
+                          - generic [ref=f5e200]: Phường Thành Đông, Thành phố Hải Phòng
+                    - cell "—" [ref=f5e201]
+                    - cell "2 2 đã hủy" [ref=f5e202]:
+                      - generic [ref=f5e203]: "2"
+                      - generic [ref=f5e204]: 2 đã hủy
+                    - cell "0₫" [ref=f5e205]
+                    - cell "NM-20261201-69E724A1 Đã hủy 11:08, 01/12/2026" [ref=f5e208]:
+                      - generic [ref=f5e209]:
+                        - generic [ref=f5e210]:
+                          - link "NM-20261201-69E724A1" [ref=f5e211] [cursor=pointer]:
+                            - /url: /seller/orders/2b7334d0-78e7-48b1-93aa-fba59a6486bb
+                          - generic [ref=f5e212]: Đã hủy
+                        - generic [ref=f5e214]: 11:08, 01/12/2026
+                    - cell [ref=f5e215]:
+                      - link "Xem hồ sơ" [ref=f5e216] [cursor=pointer]:
+                        - /url: /seller/customers/5a0153aa-2199-492b-9a02-01ce2b6b9e6d
+                  - row [ref=f5e217]:
+                    - cell "Người nhận a8-lk 097****470 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e218]:
+                      - generic [ref=f5e219]:
+                        - link "Người nhận a8-lk" [ref=f5e220] [cursor=pointer]:
+                          - /url: /seller/customers/f9c0d349-38ac-4fb1-babd-24eed20d1d81
+                        - generic [ref=f5e221]:
+                          - generic [ref=f5e222]: 097****470
+                          - generic [ref=f5e223]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e224]
+                    - cell "1 1 đã hủy" [ref=f5e225]:
+                      - generic [ref=f5e226]: "1"
+                      - generic [ref=f5e227]: 1 đã hủy
+                    - cell "0₫" [ref=f5e228]
+                    - cell "NM-20261201-6EA9D7DD Đã hủy 11:08, 01/12/2026" [ref=f5e231]:
+                      - generic [ref=f5e232]:
+                        - generic [ref=f5e233]:
+                          - link "NM-20261201-6EA9D7DD" [ref=f5e234] [cursor=pointer]:
+                            - /url: /seller/orders/68a8a5fd-e8eb-4e52-8c0a-f77e9ad4ea8a
+                          - generic [ref=f5e235]: Đã hủy
+                        - generic [ref=f5e237]: 11:08, 01/12/2026
+                    - cell [ref=f5e238]:
+                      - link "Xem hồ sơ" [ref=f5e239] [cursor=pointer]:
+                        - /url: /seller/customers/f9c0d349-38ac-4fb1-babd-24eed20d1d81
+                  - row [ref=f5e240]:
+                    - cell "Người nhận zp19-rf 097****960 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e241]:
+                      - generic [ref=f5e242]:
+                        - link "Người nhận zp19-rf" [ref=f5e243] [cursor=pointer]:
+                          - /url: /seller/customers/9a30ed99-b07f-4644-a33e-598027386469
+                        - generic [ref=f5e244]:
+                          - generic [ref=f5e245]: 097****960
+                          - generic [ref=f5e246]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e247]
+                    - cell "1 1 đã hủy" [ref=f5e248]:
+                      - generic [ref=f5e249]: "1"
+                      - generic [ref=f5e250]: 1 đã hủy
+                    - cell "0₫" [ref=f5e251]
+                    - cell "NM-20261201-4155F5FF Đã hủy 11:08, 01/12/2026" [ref=f5e254]:
+                      - generic [ref=f5e255]:
+                        - generic [ref=f5e256]:
+                          - link "NM-20261201-4155F5FF" [ref=f5e257] [cursor=pointer]:
+                            - /url: /seller/orders/58e2c073-6dbe-4d19-96e4-64af8ecae77e
+                          - generic [ref=f5e258]: Đã hủy
+                        - generic [ref=f5e260]: 11:08, 01/12/2026
+                    - cell [ref=f5e261]:
+                      - link "Xem hồ sơ" [ref=f5e262] [cursor=pointer]:
+                        - /url: /seller/customers/9a30ed99-b07f-4644-a33e-598027386469
+                  - row [ref=f5e263]:
+                    - cell "Người nhận zp19-zero 097****401 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e264]:
+                      - generic [ref=f5e265]:
+                        - link "Người nhận zp19-zero" [ref=f5e266] [cursor=pointer]:
+                          - /url: /seller/customers/390510d9-9417-4984-b44c-d643ca5288a5
+                        - generic [ref=f5e267]:
+                          - generic [ref=f5e268]: 097****401
+                          - generic [ref=f5e269]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e270]
+                    - cell "1 1 đã hủy" [ref=f5e271]:
+                      - generic [ref=f5e272]: "1"
+                      - generic [ref=f5e273]: 1 đã hủy
+                    - cell "0₫" [ref=f5e274]
+                    - cell "NM-20261201-09047551 Đã hủy 11:08, 01/12/2026" [ref=f5e277]:
+                      - generic [ref=f5e278]:
+                        - generic [ref=f5e279]:
+                          - link "NM-20261201-09047551" [ref=f5e280] [cursor=pointer]:
+                            - /url: /seller/orders/86dad8a8-08df-48b7-be86-555532002e5a
+                          - generic [ref=f5e281]: Đã hủy
+                        - generic [ref=f5e283]: 11:08, 01/12/2026
+                    - cell [ref=f5e284]:
+                      - link "Xem hồ sơ" [ref=f5e285] [cursor=pointer]:
+                        - /url: /seller/customers/390510d9-9417-4984-b44c-d643ca5288a5
+                  - row [ref=f5e286]:
+                    - cell "Người nhận zp19-sw 097****262 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e287]:
+                      - generic [ref=f5e288]:
+                        - link "Người nhận zp19-sw" [ref=f5e289] [cursor=pointer]:
+                          - /url: /seller/customers/d91c52d8-e333-4996-9760-1db33872fa56
+                        - generic [ref=f5e290]:
+                          - generic [ref=f5e291]: 097****262
+                          - generic [ref=f5e292]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e293]
+                    - cell "1 1 đã hủy" [ref=f5e294]:
+                      - generic [ref=f5e295]: "1"
+                      - generic [ref=f5e296]: 1 đã hủy
+                    - cell "0₫" [ref=f5e297]
+                    - cell "NM-20261201-2FF015BA Đã hủy 11:08, 01/12/2026" [ref=f5e300]:
+                      - generic [ref=f5e301]:
+                        - generic [ref=f5e302]:
+                          - link "NM-20261201-2FF015BA" [ref=f5e303] [cursor=pointer]:
+                            - /url: /seller/orders/57c3cbce-8a27-49c0-a3ae-b60a2ab8dc15
+                          - generic [ref=f5e304]: Đã hủy
+                        - generic [ref=f5e306]: 11:08, 01/12/2026
+                    - cell [ref=f5e307]:
+                      - link "Xem hồ sơ" [ref=f5e308] [cursor=pointer]:
+                        - /url: /seller/customers/d91c52d8-e333-4996-9760-1db33872fa56
+                  - row [ref=f5e309]:
+                    - cell "Người nhận a5-e19 097****665 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e310]:
+                      - generic [ref=f5e311]:
+                        - link "Người nhận a5-e19" [ref=f5e312] [cursor=pointer]:
+                          - /url: /seller/customers/e7b7cd94-2605-4d85-9bce-1950d9deacc7
+                        - generic [ref=f5e313]:
+                          - generic [ref=f5e314]: 097****665
+                          - generic [ref=f5e315]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e316]
+                    - cell "1 1 đã hủy" [ref=f5e317]:
+                      - generic [ref=f5e318]: "1"
+                      - generic [ref=f5e319]: 1 đã hủy
+                    - cell "0₫" [ref=f5e320]
+                    - cell "NM-20261201-9C211FF7 Đã hủy 11:08, 01/12/2026" [ref=f5e323]:
+                      - generic [ref=f5e324]:
+                        - generic [ref=f5e325]:
+                          - link "NM-20261201-9C211FF7" [ref=f5e326] [cursor=pointer]:
+                            - /url: /seller/orders/98cbd42d-2132-43e7-8313-bd9d9ff0f004
+                          - generic [ref=f5e327]: Đã hủy
+                        - generic [ref=f5e329]: 11:08, 01/12/2026
+                    - cell [ref=f5e330]:
+                      - link "Xem hồ sơ" [ref=f5e331] [cursor=pointer]:
+                        - /url: /seller/customers/e7b7cd94-2605-4d85-9bce-1950d9deacc7
+                  - row [ref=f5e332]:
+                    - cell "Người nhận w3b17-rev 097****835 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e333]:
+                      - generic [ref=f5e334]:
+                        - link "Người nhận w3b17-rev" [ref=f5e335] [cursor=pointer]:
+                          - /url: /seller/customers/ec7397bd-a550-45f7-9d4f-8cc89e2970d0
+                        - generic [ref=f5e336]:
+                          - generic [ref=f5e337]: 097****835
+                          - generic [ref=f5e338]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e339]
+                    - cell "1 1 hoàn tất" [ref=f5e340]:
+                      - generic [ref=f5e341]: "1"
+                      - generic [ref=f5e342]: 1 hoàn tất
+                    - cell "266.000₫" [ref=f5e343]
+                    - cell "NM-20261201-0E7A995E Hoàn tất 11:08, 01/12/2026" [ref=f5e346]:
+                      - generic [ref=f5e347]:
+                        - generic [ref=f5e348]:
+                          - link "NM-20261201-0E7A995E" [ref=f5e349] [cursor=pointer]:
+                            - /url: /seller/orders/1e70c531-5535-4180-ad02-4e8e5f571acd
+                          - generic [ref=f5e350]: Hoàn tất
+                        - generic [ref=f5e352]: 11:08, 01/12/2026
+                    - cell [ref=f5e353]:
+                      - link "Xem hồ sơ" [ref=f5e354] [cursor=pointer]:
+                        - /url: /seller/customers/ec7397bd-a550-45f7-9d4f-8cc89e2970d0
+                  - row [ref=f5e355]:
+                    - cell "Người nhận w3a-d11 097****839 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e356]:
+                      - generic [ref=f5e357]:
+                        - link "Người nhận w3a-d11" [ref=f5e358] [cursor=pointer]:
+                          - /url: /seller/customers/3d3edde3-e4fa-4b91-8953-d88be9042fc0
+                        - generic [ref=f5e359]:
+                          - generic [ref=f5e360]: 097****839
+                          - generic [ref=f5e361]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e362]
+                    - cell "1 1 đã hủy" [ref=f5e363]:
+                      - generic [ref=f5e364]: "1"
+                      - generic [ref=f5e365]: 1 đã hủy
+                    - cell "0₫" [ref=f5e366]
+                    - cell "NM-20261201-61A03B9A Đã hủy 11:08, 01/12/2026" [ref=f5e369]:
+                      - generic [ref=f5e370]:
+                        - generic [ref=f5e371]:
+                          - link "NM-20261201-61A03B9A" [ref=f5e372] [cursor=pointer]:
+                            - /url: /seller/orders/5c834ebf-1a2a-4811-a7a9-a39f5c83a070
+                          - generic [ref=f5e373]: Đã hủy
+                        - generic [ref=f5e375]: 11:08, 01/12/2026
+                    - cell [ref=f5e376]:
+                      - link "Xem hồ sơ" [ref=f5e377] [cursor=pointer]:
+                        - /url: /seller/customers/3d3edde3-e4fa-4b91-8953-d88be9042fc0
+                  - row [ref=f5e378]:
+                    - cell "Người nhận promo15-fs 097****337 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e379]:
+                      - generic [ref=f5e380]:
+                        - link "Người nhận promo15-fs" [ref=f5e381] [cursor=pointer]:
+                          - /url: /seller/customers/4f5b527b-dd6e-4e19-a7df-5976ed10d016
+                        - generic [ref=f5e382]:
+                          - generic [ref=f5e383]: 097****337
+                          - generic [ref=f5e384]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e385]
+                    - cell "2 2 đã hủy" [ref=f5e386]:
+                      - generic [ref=f5e387]: "2"
+                      - generic [ref=f5e388]: 2 đã hủy
+                    - cell "0₫" [ref=f5e389]
+                    - cell "NM-20261201-469C1D80 Đã hủy 11:07, 01/12/2026" [ref=f5e392]:
+                      - generic [ref=f5e393]:
+                        - generic [ref=f5e394]:
+                          - link "NM-20261201-469C1D80" [ref=f5e395] [cursor=pointer]:
+                            - /url: /seller/orders/82077886-a86b-4c60-b733-ba7706220dae
+                          - generic [ref=f5e396]: Đã hủy
+                        - generic [ref=f5e398]: 11:07, 01/12/2026
+                    - cell [ref=f5e399]:
+                      - link "Xem hồ sơ" [ref=f5e400] [cursor=pointer]:
+                        - /url: /seller/customers/4f5b527b-dd6e-4e19-a7df-5976ed10d016
+                  - row [ref=f5e401]:
+                    - cell "Người nhận promo15-disc 097****278 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e402]:
+                      - generic [ref=f5e403]:
+                        - link "Người nhận promo15-disc" [ref=f5e404] [cursor=pointer]:
+                          - /url: /seller/customers/ba2edb88-d2c0-453a-96a2-058db928c763
+                        - generic [ref=f5e405]:
+                          - generic [ref=f5e406]: 097****278
+                          - generic [ref=f5e407]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e408]
+                    - cell "2 2 đã hủy" [ref=f5e409]:
+                      - generic [ref=f5e410]: "2"
+                      - generic [ref=f5e411]: 2 đã hủy
+                    - cell "0₫" [ref=f5e412]
+                    - cell "NM-20261201-5B1E6237 Đã hủy 11:07, 01/12/2026" [ref=f5e415]:
+                      - generic [ref=f5e416]:
+                        - generic [ref=f5e417]:
+                          - link "NM-20261201-5B1E6237" [ref=f5e418] [cursor=pointer]:
+                            - /url: /seller/orders/a434bc3c-d539-4351-8261-89d7164c6dc6
+                          - generic [ref=f5e419]: Đã hủy
+                        - generic [ref=f5e421]: 11:07, 01/12/2026
+                    - cell [ref=f5e422]:
+                      - link "Xem hồ sơ" [ref=f5e423] [cursor=pointer]:
+                        - /url: /seller/customers/ba2edb88-d2c0-453a-96a2-058db928c763
+                  - row [ref=f5e424]:
+                    - cell "Người nhận ret14-full 097****433 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e425]:
+                      - generic [ref=f5e426]:
+                        - link "Người nhận ret14-full" [ref=f5e427] [cursor=pointer]:
+                          - /url: /seller/customers/d296a95b-a1a4-4f06-8268-272a5d94a3b2
+                        - generic [ref=f5e428]:
+                          - generic [ref=f5e429]: 097****433
+                          - generic [ref=f5e430]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e431]
+                    - cell "1 1 trả hàng" [ref=f5e432]:
+                      - generic [ref=f5e433]: "1"
+                      - generic [ref=f5e434]: 1 trả hàng
+                    - cell "0₫" [ref=f5e435]
+                    - cell "NM-20261201-FA248CC1 Đã trả hàng 11:07, 01/12/2026" [ref=f5e438]:
+                      - generic [ref=f5e439]:
+                        - generic [ref=f5e440]:
+                          - link "NM-20261201-FA248CC1" [ref=f5e441] [cursor=pointer]:
+                            - /url: /seller/orders/6c8f377a-063d-4663-b4fe-42ebc2f7faa0
+                          - generic [ref=f5e442]: Đã trả hàng
+                        - generic [ref=f5e444]: 11:07, 01/12/2026
+                    - cell [ref=f5e445]:
+                      - link "Xem hồ sơ" [ref=f5e446] [cursor=pointer]:
+                        - /url: /seller/customers/d296a95b-a1a4-4f06-8268-272a5d94a3b2
+                  - row [ref=f5e447]:
+                    - cell "Người nhận audit-5eghj 097****513 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e448]:
+                      - generic [ref=f5e449]:
+                        - link "Người nhận audit-5eghj" [ref=f5e450] [cursor=pointer]:
+                          - /url: /seller/customers/12424c4c-8e4e-4afb-9335-0be5fe0e0038
+                        - generic [ref=f5e451]:
+                          - generic [ref=f5e452]: 097****513
+                          - generic [ref=f5e453]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e454]
+                    - cell "1 1 đã hủy" [ref=f5e455]:
+                      - generic [ref=f5e456]: "1"
+                      - generic [ref=f5e457]: 1 đã hủy
+                    - cell "0₫" [ref=f5e458]
+                    - cell "NM-20261201-867E1ED3 Đã hủy 11:07, 01/12/2026" [ref=f5e461]:
+                      - generic [ref=f5e462]:
+                        - generic [ref=f5e463]:
+                          - link "NM-20261201-867E1ED3" [ref=f5e464] [cursor=pointer]:
+                            - /url: /seller/orders/bbe6297f-1999-41e6-af20-d7b696a83b6b
+                          - generic [ref=f5e465]: Đã hủy
+                        - generic [ref=f5e467]: 11:07, 01/12/2026
+                    - cell [ref=f5e468]:
+                      - link "Xem hồ sơ" [ref=f5e469] [cursor=pointer]:
+                        - /url: /seller/customers/12424c4c-8e4e-4afb-9335-0be5fe0e0038
+                  - row [ref=f5e470]:
+                    - cell "Người nhận audit-5d 097****217 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e471]:
+                      - generic [ref=f5e472]:
+                        - link "Người nhận audit-5d" [ref=f5e473] [cursor=pointer]:
+                          - /url: /seller/customers/23670f07-0ba5-4203-afe5-cfc8a3df29e2
+                        - generic [ref=f5e474]:
+                          - generic [ref=f5e475]: 097****217
+                          - generic [ref=f5e476]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e477]
+                    - cell "1 1 đã hủy" [ref=f5e478]:
+                      - generic [ref=f5e479]: "1"
+                      - generic [ref=f5e480]: 1 đã hủy
+                    - cell "0₫" [ref=f5e481]
+                    - cell "NM-20261201-5745B8FB Đã hủy 11:07, 01/12/2026" [ref=f5e484]:
+                      - generic [ref=f5e485]:
+                        - generic [ref=f5e486]:
+                          - link "NM-20261201-5745B8FB" [ref=f5e487] [cursor=pointer]:
+                            - /url: /seller/orders/a3c6ceb9-41e5-4cdc-8bfe-a43d3c0297fe
+                          - generic [ref=f5e488]: Đã hủy
+                        - generic [ref=f5e490]: 11:07, 01/12/2026
+                    - cell [ref=f5e491]:
+                      - link "Xem hồ sơ" [ref=f5e492] [cursor=pointer]:
+                        - /url: /seller/customers/23670f07-0ba5-4203-afe5-cfc8a3df29e2
+                  - row [ref=f5e493]:
+                    - cell "BiMatNguoiMuaMot 097****346 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e494]:
+                      - generic [ref=f5e495]:
+                        - link "BiMatNguoiMuaMot" [ref=f5e496] [cursor=pointer]:
+                          - /url: /seller/customers/d751ecf6-86f4-4959-9757-fb7117e057d6
+                        - generic [ref=f5e497]:
+                          - generic [ref=f5e498]: 097****346
+                          - generic [ref=f5e499]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e500]
+                    - cell "1 1 đã hủy" [ref=f5e501]:
+                      - generic [ref=f5e502]: "1"
+                      - generic [ref=f5e503]: 1 đã hủy
+                    - cell "0₫" [ref=f5e504]
+                    - cell "NM-20261201-6DDF17BF Đã hủy 11:07, 01/12/2026" [ref=f5e507]:
+                      - generic [ref=f5e508]:
+                        - generic [ref=f5e509]:
+                          - link "NM-20261201-6DDF17BF" [ref=f5e510] [cursor=pointer]:
+                            - /url: /seller/orders/07804ed2-b1b4-4a3d-92e4-6195ba8fb73f
+                          - generic [ref=f5e511]: Đã hủy
+                        - generic [ref=f5e513]: 11:07, 01/12/2026
+                    - cell [ref=f5e514]:
+                      - link "Xem hồ sơ" [ref=f5e515] [cursor=pointer]:
+                        - /url: /seller/customers/d751ecf6-86f4-4959-9757-fb7117e057d6
+                  - row [ref=f5e516]:
+                    - cell "Người nhận idem-11 097****678 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e517]:
+                      - generic [ref=f5e518]:
+                        - link "Người nhận idem-11" [ref=f5e519] [cursor=pointer]:
+                          - /url: /seller/customers/0b6f5c1e-687a-4bc2-8959-cb69d865271d
+                        - generic [ref=f5e520]:
+                          - generic [ref=f5e521]: 097****678
+                          - generic [ref=f5e522]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e523]
+                    - cell "1 1 đã hủy" [ref=f5e524]:
+                      - generic [ref=f5e525]: "1"
+                      - generic [ref=f5e526]: 1 đã hủy
+                    - cell "0₫" [ref=f5e527]
+                    - cell "NM-20261201-CF9215ED Đã hủy 11:07, 01/12/2026" [ref=f5e530]:
+                      - generic [ref=f5e531]:
+                        - generic [ref=f5e532]:
+                          - link "NM-20261201-CF9215ED" [ref=f5e533] [cursor=pointer]:
+                            - /url: /seller/orders/f0b13c97-e1b6-4dfb-88da-b5eb557adf6f
+                          - generic [ref=f5e534]: Đã hủy
+                        - generic [ref=f5e536]: 11:07, 01/12/2026
+                    - cell [ref=f5e537]:
+                      - link "Xem hồ sơ" [ref=f5e538] [cursor=pointer]:
+                        - /url: /seller/customers/0b6f5c1e-687a-4bc2-8959-cb69d865271d
+                  - row [ref=f5e539]:
+                    - cell "Người nhận vietqr-10 097****640 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e540]:
+                      - generic [ref=f5e541]:
+                        - link "Người nhận vietqr-10" [ref=f5e542] [cursor=pointer]:
+                          - /url: /seller/customers/8fa70990-0d1e-42fd-82b1-61464f42c584
+                        - generic [ref=f5e543]:
+                          - generic [ref=f5e544]: 097****640
+                          - generic [ref=f5e545]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e546]
+                    - cell "1" [ref=f5e547]
+                    - cell "205.000₫" [ref=f5e549]
+                    - cell "NM-20261201-9885C839 Đã xác nhận 11:07, 01/12/2026" [ref=f5e552]:
+                      - generic [ref=f5e553]:
+                        - generic [ref=f5e554]:
+                          - link "NM-20261201-9885C839" [ref=f5e555] [cursor=pointer]:
+                            - /url: /seller/orders/fc1db95e-565f-47ed-a2bc-a38c64248fac
+                          - generic [ref=f5e556]: Đã xác nhận
+                        - generic [ref=f5e558]: 11:07, 01/12/2026
+                    - cell [ref=f5e559]:
+                      - link "Xem hồ sơ" [ref=f5e560] [cursor=pointer]:
+                        - /url: /seller/customers/8fa70990-0d1e-42fd-82b1-61464f42c584
+                  - row [ref=f5e561]:
+                    - cell "Người nhận cod-v1 097****924 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e562]:
+                      - generic [ref=f5e563]:
+                        - link "Người nhận cod-v1" [ref=f5e564] [cursor=pointer]:
+                          - /url: /seller/customers/0e0ea89f-8866-4acd-a3de-54c2f2ad3ee1
+                        - generic [ref=f5e565]:
+                          - generic [ref=f5e566]: 097****924
+                          - generic [ref=f5e567]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e568]
+                    - cell "1 1 đã hủy" [ref=f5e569]:
+                      - generic [ref=f5e570]: "1"
+                      - generic [ref=f5e571]: 1 đã hủy
+                    - cell "0₫" [ref=f5e572]
+                    - cell "NM-20261201-6FE82BAD Đã hủy 11:07, 01/12/2026" [ref=f5e575]:
+                      - generic [ref=f5e576]:
+                        - generic [ref=f5e577]:
+                          - link "NM-20261201-6FE82BAD" [ref=f5e578] [cursor=pointer]:
+                            - /url: /seller/orders/a758a864-de71-4fcb-bdf8-49887f219ea6
+                          - generic [ref=f5e579]: Đã hủy
+                        - generic [ref=f5e581]: 11:07, 01/12/2026
+                    - cell [ref=f5e582]:
+                      - link "Xem hồ sơ" [ref=f5e583] [cursor=pointer]:
+                        - /url: /seller/customers/0e0ea89f-8866-4acd-a3de-54c2f2ad3ee1
+                  - row [ref=f5e584]:
+                    - cell "Người nhận ret-b1 097****839 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e585]:
+                      - generic [ref=f5e586]:
+                        - link "Người nhận ret-b1" [ref=f5e587] [cursor=pointer]:
+                          - /url: /seller/customers/96ce6b0e-26c7-41b9-aa70-647821e5afb4
+                        - generic [ref=f5e588]:
+                          - generic [ref=f5e589]: 097****839
+                          - generic [ref=f5e590]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e591]
+                    - cell "2 1 hoàn tất" [ref=f5e592]:
+                      - generic [ref=f5e593]: "2"
+                      - generic [ref=f5e594]: 1 hoàn tất
+                    - cell "513.000₫" [ref=f5e595]
+                    - cell "NM-20261201-BAF90EAC Hoàn tất 11:07, 01/12/2026" [ref=f5e598]:
+                      - generic [ref=f5e599]:
+                        - generic [ref=f5e600]:
+                          - link "NM-20261201-BAF90EAC" [ref=f5e601] [cursor=pointer]:
+                            - /url: /seller/orders/6e0c72f0-8024-46b3-ae56-fdc25fca3491
+                          - generic [ref=f5e602]: Hoàn tất
+                        - generic [ref=f5e604]: 11:07, 01/12/2026
+                    - cell [ref=f5e605]:
+                      - link "Xem hồ sơ" [ref=f5e606] [cursor=pointer]:
+                        - /url: /seller/customers/96ce6b0e-26c7-41b9-aa70-647821e5afb4
+                  - row [ref=f5e607]:
+                    - cell "Người nhận buyer1-a 097****793 Phường Ba Đình, Thành phố Hà Nội" [ref=f5e608]:
+                      - generic [ref=f5e609]:
+                        - link "Người nhận buyer1-a" [ref=f5e610] [cursor=pointer]:
+                          - /url: /seller/customers/7cdb98e3-b59f-4e67-9028-95fe4e7531d0
+                        - generic [ref=f5e611]:
+                          - generic [ref=f5e612]: 097****793
+                          - generic [ref=f5e613]: Phường Ba Đình, Thành phố Hà Nội
+                    - cell "—" [ref=f5e614]
+                    - cell "2" [ref=f5e615]
+                    - cell "206.500₫" [ref=f5e617]
+                    - cell "NM-20261201-94EC56A2 Đã xác nhận 11:07, 01/12/2026" [ref=f5e620]:
+                      - generic [ref=f5e621]:
+                        - generic [ref=f5e622]:
+                          - link "NM-20261201-94EC56A2" [ref=f5e623] [cursor=pointer]:
+                            - /url: /seller/orders/597d040d-bfd7-4872-b966-5b73d5e340ab
+                          - generic [ref=f5e624]: Đã xác nhận
+                        - generic [ref=f5e626]: 11:07, 01/12/2026
+                    - cell [ref=f5e627]:
+                      - link "Xem hồ sơ" [ref=f5e628] [cursor=pointer]:
+                        - /url: /seller/customers/7cdb98e3-b59f-4e67-9028-95fe4e7531d0
+            - generic [ref=f5e629]:
+              - generic [ref=f5e630]: Trang 1 / 2 — Tổng 22 khách hàng
+              - generic "Phân trang danh sách khách hàng" [ref=f5e631]:
+                - button "Trang trước" [disabled]
+                - button "1" [ref=f5e632] [cursor=pointer]
+                - button "2" [ref=f5e633] [cursor=pointer]
+                - button "Trang sau" [ref=f5e634] [cursor=pointer]
+        - region "Thông báo alt+T"
+    - generic [ref=f5e635]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f5e636]
+      - paragraph [ref=f5e637]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f5e638]

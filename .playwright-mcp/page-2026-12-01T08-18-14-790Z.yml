@@ -1,0 +1,122 @@
+- generic [ref=f1e2]:
+  - banner [ref=f1e3]:
+    - generic [ref=f1e4]:
+      - link "Logo Gốm Bát Tràng U3VTC5C3 Gốm Bát Tràng U3VTC5C3" [ref=f1e5] [cursor=pointer]:
+        - /url: /
+        - img "Logo Gốm Bát Tràng U3VTC5C3" [ref=f1e7]
+        - generic [ref=f1e8]: Gốm Bát Tràng U3VTC5C3
+      - navigation "Điều hướng cửa hàng" [ref=f1e10]:
+        - link "Sản phẩm" [ref=f1e11] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=f1e12] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=f1e13] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Giới thiệu" [ref=f1e14] [cursor=pointer]:
+          - /url: /about
+        - link "Bộ sưu tập" [ref=f1e15] [cursor=pointer]:
+          - /url: /collections/gom-tuyen-chon
+        - link "Bảo quản" [ref=f1e16] [cursor=pointer]:
+          - /url: /pages/huong-dan-bao-quan
+      - generic [ref=f1e17]:
+        - button "Tìm kiếm tại Gốm Bát Tràng U3VTC5C3" [ref=f1e18] [cursor=pointer]
+        - link "Đăng nhập" [ref=f1e19] [cursor=pointer]:
+          - /url: /login?next=%2Fproducts%2Fbo-am-chen-men-lam-u3vtc5c3
+        - link "Giỏ hàng" [ref=f1e20] [cursor=pointer]:
+          - /url: /cart
+          - generic [ref=f1e21]: Giỏ
+  - main [ref=f1e22]:
+    - generic [ref=f1e26]:
+      - navigation "Điều hướng phân cấp" [ref=f1e27]:
+        - list [ref=f1e28]:
+          - listitem [ref=f1e29]:
+            - link "Trang chủ" [ref=f1e30] [cursor=pointer]:
+              - /url: /
+          - listitem [aria-hidden] [ref=f1e31]
+          - listitem [ref=f1e34]:
+            - link "Sản phẩm" [ref=f1e35] [cursor=pointer]:
+              - /url: /products
+          - listitem [aria-hidden] [ref=f1e36]
+          - listitem [ref=f1e39]:
+            - link "Bộ ấm chén men lam U3VTC5C3" [disabled] [ref=f1e40]
+      - generic [ref=f1e41]:
+        - generic [ref=f1e42]:
+          - img "Bộ ấm chén men lam U3VTC5C3" [ref=f1e44]
+          - generic [ref=f1e45]:
+            - button "Xem ảnh 1" [pressed] [ref=f1e46] [cursor=pointer]
+            - button "Xem ảnh 2" [ref=f1e47] [cursor=pointer]
+        - generic [ref=f1e48]:
+          - generic [ref=f1e49]:
+            - heading "Bộ ấm chén men lam U3VTC5C3" [level=1] [ref=f1e50]
+            - generic [ref=f1e51]: 450.000₫
+          - generic [ref=f1e54]:
+            - generic [ref=f1e55]: "Màu men: Men lam"
+            - radiogroup "Chọn màu men" [ref=f1e56]:
+              - radio "Men lam" [checked] [ref=f1e57] [cursor=pointer]
+              - radio "Men rạn" [ref=f1e59] [cursor=pointer]
+          - generic [ref=f1e61]:
+            - generic [ref=f1e62]:
+              - button "Giảm số lượng" [disabled]
+              - generic [ref=f1e63]: "1"
+              - button "Tăng số lượng" [ref=f1e64] [cursor=pointer]
+            - generic [ref=f1e65]: Còn 29 sản phẩm sẵn giao
+          - generic [ref=f1e67]:
+            - button "Thêm vào giỏ" [ref=f1e68] [cursor=pointer]
+            - button "Mua ngay (450.000₫)" [ref=f1e69] [cursor=pointer]
+          - generic [ref=f1e70]:
+            - generic [ref=f1e71]:
+              - heading [level=3] [ref=f1e72]:
+                - button "Thông tin sản phẩm" [expanded] [ref=f1e73] [cursor=pointer]
+              - region "Thông tin sản phẩm" [ref=f1e74]:
+                - paragraph [ref=f1e76]: Bộ ấm chén men lam vẽ tay, gồm 1 ấm 6 chén, nung 1.250°C tại Bát Tràng.
+            - heading [level=3] [ref=f1e78]:
+              - button "Đổi trả & giao hàng" [ref=f1e79] [cursor=pointer]
+            - generic [ref=f1e80]:
+              - heading [level=3] [ref=f1e81]:
+                - button "Đánh giá khách hàng (5,0 ★ · 1)" [expanded] [ref=f1e82] [cursor=pointer]:
+                  - generic [ref=f1e83]:
+                    - text: Đánh giá khách hàng
+                    - generic [ref=f1e84]: (5,0 ★ · 1)
+              - region "Đánh giá khách hàng (5,0 ★ · 1)" [ref=f1e85]:
+                - generic [ref=f1e88]:
+                  - group "Lọc đánh giá theo số sao" [ref=f1e89]:
+                    - button "Tất cả" [pressed] [ref=f1e90] [cursor=pointer]
+                    - button "5 ★" [ref=f1e91] [cursor=pointer]
+                    - button "4 ★" [ref=f1e92] [cursor=pointer]
+                    - button "3 ★" [ref=f1e93] [cursor=pointer]
+                    - button "2 ★" [ref=f1e94] [cursor=pointer]
+                    - button "1 ★" [ref=f1e95] [cursor=pointer]
+                  - article [ref=f1e97]:
+                    - generic [ref=f1e98]:
+                      - strong [ref=f1e99]: L. Hà
+                      - generic [ref=f1e100]:
+                        - generic [ref=f1e103]: 5/5
+                        - text: · 01/12/2026
+                    - generic [ref=f1e104]: "Phân loại: Màu men: Men lam"
+                    - paragraph [ref=f1e105]: Men lam rất đẹp, đóng gói cẩn thận, giao nhanh.
+  - contentinfo [ref=f1e106]:
+    - generic [ref=f1e107]:
+      - generic [ref=f1e108]:
+        - paragraph [ref=f1e109]: Gốm Bát Tràng U3VTC5C3
+        - paragraph [ref=f1e110]: "Gốm sứ thủ công Bát Tràng: ấm chén, bình hoa, bát đĩa men lam."
+      - generic [ref=f1e111]:
+        - paragraph [ref=f1e112]: Thông tin xưởng
+        - link "Chính sách bán hàng" [ref=f1e113] [cursor=pointer]:
+          - /url: /policies
+      - generic [ref=f1e114]:
+        - paragraph [ref=f1e115]: Khách hàng
+        - link "Giỏ hàng" [ref=f1e116] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=f1e117] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=f1e118] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=f1e119] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=f1e121]:
+      - generic [ref=f1e122]: © Gốm Bát Tràng U3VTC5C3
+      - generic [ref=f1e123]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=f1e124] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=f1e126] [cursor=pointer]

@@ -1,0 +1,83 @@
+- generic [active] [ref=f4e1]:
+  - generic [ref=f4e2]:
+    - note [ref=f4e3]: Cửa hàng mẫu minh hoạ nền tảng NexusMart · Hàng mới đóng gói mỗi ngày tại Cần Thơ
+    - banner [ref=f4e4]:
+      - generic [ref=f4e5]:
+        - link "Logo Đặc Sản Miệt Vườn Đặc Sản Miệt Vườn" [ref=f4e6] [cursor=pointer]:
+          - /url: /
+          - img "Logo Đặc Sản Miệt Vườn" [ref=f4e8]
+          - generic [ref=f4e9]: Đặc Sản Miệt Vườn
+        - generic [ref=f4e11]:
+          - button "Tìm kiếm tại Đặc Sản Miệt Vườn" [ref=f4e12] [cursor=pointer]
+          - link "Giỏ hàng" [ref=f4e13] [cursor=pointer]:
+            - /url: /cart
+          - button "Mở trình đơn cửa hàng" [ref=f4e14] [cursor=pointer]
+    - main [ref=f4e15]:
+      - generic [ref=f4e207]:
+        - generic [ref=f4e208]:
+          - link "Đặc Sản Miệt Vườn" [ref=f4e209] [cursor=pointer]:
+            - /url: /
+          - generic [ref=f4e213]:
+            - heading "Đăng nhập" [level=1] [ref=f4e214]
+            - generic [ref=f4e215]: Theo dõi đơn hàng, sổ địa chỉ và mã giảm giá tại Đặc Sản Miệt Vườn.
+            - generic [ref=f4e217]:
+              - generic [ref=f4e218]:
+                - group [ref=f4e219]:
+                  - generic [ref=f4e220]: Email
+                  - textbox "Email" [ref=f4e221]:
+                    - /placeholder: tenban@nexusmart.vn
+                - group [ref=f4e222]:
+                  - generic [ref=f4e223]:
+                    - generic [ref=f4e224]: Mật khẩu
+                    - link "Quên mật khẩu?" [ref=f4e225] [cursor=pointer]:
+                      - /url: /forgot-password
+                  - generic [ref=f4e226]:
+                    - textbox "Mật khẩu" [ref=f4e227]:
+                      - /placeholder: Nhập mật khẩu
+                    - button "Hiện mật khẩu" [ref=f4e228] [cursor=pointer]
+              - button "Đăng nhập" [ref=f4e229] [cursor=pointer]
+              - generic [ref=f4e230]:
+                - generic [ref=f4e231]:
+                  - text: Chưa có tài khoản?
+                  - link "Tạo tài khoản" [ref=f4e232] [cursor=pointer]:
+                    - /url: /register?next=%2Fproducts%2Fkho-bo-mieng-tam-gia-vi
+                - link "Tra cứu đơn hàng" [ref=f4e233] [cursor=pointer]:
+                  - /url: /track-order
+        - generic [ref=f4e235]:
+          - link "Tra cứu đơn hàng" [ref=f4e236] [cursor=pointer]:
+            - /url: /track-order
+          - link "Chính sách cửa hàng" [ref=f4e237] [cursor=pointer]:
+            - /url: /policies
+          - link "Sản phẩm" [ref=f4e238] [cursor=pointer]:
+            - /url: /products
+    - contentinfo [ref=f4e174]:
+      - generic [ref=f4e176]:
+        - paragraph [ref=f4e177]: Đặc Sản Miệt Vườn
+        - generic [ref=f4e178]:
+          - link "Sản phẩm" [ref=f4e179] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f4e180] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f4e181] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f4e182] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f4e183] [cursor=pointer]:
+            - /url: /policies
+          - link "Giỏ hàng" [ref=f4e184] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f4e185] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f4e186] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f4e187] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f4e189]:
+        - generic [ref=f4e190]: © Đặc Sản Miệt Vườn
+        - generic [ref=f4e191]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f4e192] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f4e194] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert [ref=f4e197]: Đăng nhập · Đặc Sản Miệt Vườn · NexusMart

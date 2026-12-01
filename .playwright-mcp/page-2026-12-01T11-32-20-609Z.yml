@@ -1,0 +1,109 @@
+- generic [active] [ref=f7e1]:
+  - generic [ref=f7e2]:
+    - note [ref=f7e3]: Cửa hàng mẫu minh hoạ nền tảng NexusMart · Hàng mới đóng gói mỗi ngày tại Cần Thơ
+    - banner [ref=f7e4]:
+      - generic [ref=f7e5]:
+        - link "Logo Đặc Sản Miệt Vườn Đặc Sản Miệt Vườn" [ref=f7e6] [cursor=pointer]:
+          - /url: /
+          - img "Logo Đặc Sản Miệt Vườn" [ref=f7e8]
+          - generic [ref=f7e9]: Đặc Sản Miệt Vườn
+        - generic [ref=f7e11]:
+          - button "Tìm kiếm tại Đặc Sản Miệt Vườn" [ref=f7e12] [cursor=pointer]
+          - link "Giỏ hàng, 1 sản phẩm" [ref=f7e96] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f7e97]: "1"
+          - button "Mở trình đơn cửa hàng" [ref=f7e14] [cursor=pointer]
+    - main [ref=f7e15]:
+      - generic [ref=f7e227]:
+        - generic [ref=f7e228]:
+          - generic [ref=f7e229]:
+            - heading "Thanh toán" [level=1] [ref=f7e230]
+            - paragraph [ref=f7e231]: Đặc Sản Miệt Vườn
+          - link "Giỏ hàng" [ref=f7e233] [cursor=pointer]:
+            - /url: /cart
+        - heading [level=3] [ref=f7e238]:
+          - button "Xem đơn hàng · 199.000₫ 1 sản phẩm" [ref=f7e239] [cursor=pointer]:
+            - generic [ref=f7e240]:
+              - generic [ref=f7e241]: Xem đơn hàng · 199.000₫
+              - generic [ref=f7e246]: 1 sản phẩm
+        - generic [ref=f7e248]:
+          - generic [ref=f7e250]:
+            - generic [ref=f7e256]:
+              - paragraph [ref=f7e257]: Liên hệ
+              - paragraph [ref=f7e258]:
+                - text: Đặng Thị Mai Lan
+                - generic [ref=f7e259]: · b06@nexusmart.local
+            - generic [ref=f7e260]: "0945110606"
+          - generic [ref=f7e262]:
+            - generic [ref=f7e267]:
+              - heading "Địa chỉ nhận hàng" [level=2] [ref=f7e268]
+              - button "Đặng Thị Mai Lan 0945110606 Số 19 đường Hùng Vương, Phường Thuận Hóa, Thành phố Huế" [ref=f7e269] [cursor=pointer]:
+                - generic [ref=f7e270]:
+                  - strong [ref=f7e271]: Đặng Thị Mai Lan
+                  - generic [ref=f7e272]: "0945110606"
+                - generic [ref=f7e273]: Số 19 đường Hùng Vương, Phường Thuận Hóa, Thành phố Huế
+            - button "Sửa địa chỉ nhận hàng" [ref=f7e274] [cursor=pointer]: Sửa
+          - generic [ref=f7e276]:
+            - generic [ref=f7e281]:
+              - heading "Giao hàng" [level=2] [ref=f7e282]
+              - button "Chuyển phát Nexus Chuyển phát Nexus tiêu chuẩn 34.000₫" [ref=f7e283] [cursor=pointer]:
+                - strong [ref=f7e284]: Chuyển phát Nexus
+                - generic [ref=f7e285]: Chuyển phát Nexus tiêu chuẩn
+                - generic [ref=f7e286]: 34.000₫
+            - button "Sửa đơn vị vận chuyển" [ref=f7e287] [cursor=pointer]: Sửa
+          - generic [ref=f7e288]:
+            - heading "Thanh toán" [level=2] [ref=f7e295]
+            - radiogroup "Chọn phương thức thanh toán" [ref=f7e298]:
+              - generic [ref=f7e299] [cursor=pointer]:
+                - radio "Chuyển khoản VietQR Đang chọn Quét mã bằng ứng dụng ngân hàng, xác nhận tự động." [checked] [ref=f7e300]
+                - generic [ref=f7e303]:
+                  - generic [ref=f7e304]:
+                    - generic [ref=f7e305]: Chuyển khoản VietQR
+                    - generic [ref=f7e306]: Đang chọn
+                  - generic [ref=f7e308]: Quét mã bằng ứng dụng ngân hàng, xác nhận tự động.
+              - generic [ref=f7e309] [cursor=pointer]:
+                - radio "Ví ZaloPay Thanh toán qua ứng dụng hoặc cổng thanh toán ví ZaloPay." [ref=f7e310]
+                - generic [ref=f7e311]:
+                  - generic [ref=f7e312]: Ví ZaloPay
+                  - generic [ref=f7e314]: Thanh toán qua ứng dụng hoặc cổng thanh toán ví ZaloPay.
+              - generic [ref=f7e315] [cursor=pointer]:
+                - radio "Thanh toán khi nhận hàng (COD) Trả tiền trực tiếp cho bưu tá khi nhận hàng. Tối đa 5.000.000₫." [ref=f7e316]
+                - generic [ref=f7e317]:
+                  - generic [ref=f7e318]: Thanh toán khi nhận hàng (COD)
+                  - generic [ref=f7e320]: Trả tiền trực tiếp cho bưu tá khi nhận hàng. Tối đa 5.000.000₫.
+          - generic [ref=f7e322]:
+            - generic [ref=f7e323]:
+              - generic [ref=f7e324]: Tổng thanh toán
+              - generic [ref=f7e325]: 199.000₫
+            - button "Đặt hàng 199.000₫ (VietQR)" [ref=f7e326] [cursor=pointer]
+    - contentinfo [ref=f7e73]:
+      - generic [ref=f7e75]:
+        - paragraph [ref=f7e76]: Đặc Sản Miệt Vườn
+        - generic [ref=f7e77]:
+          - link "Sản phẩm" [ref=f7e78] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f7e79] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f7e80] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f7e81] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f7e82] [cursor=pointer]:
+            - /url: /policies
+          - link "Giỏ hàng" [ref=f7e83] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f7e84] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f7e85] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f7e86] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f7e88]:
+        - generic [ref=f7e89]: © Đặc Sản Miệt Vườn
+        - generic [ref=f7e90]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f7e91] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f7e93] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert [ref=f7e218]: Thanh toán · Đặc Sản Miệt Vườn · NexusMart

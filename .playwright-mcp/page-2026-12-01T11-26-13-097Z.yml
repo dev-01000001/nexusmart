@@ -1,0 +1,173 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic:
+      - link "Chuyển đến nội dung chính" [ref=e3] [cursor=pointer]:
+        - /url: "#main-content"
+      - banner [ref=e4]:
+        - generic [ref=e5]:
+          - link "NexusMart trang chủ" [ref=e6] [cursor=pointer]:
+            - /url: /
+            - generic [ref=e9]: NexusMart
+          - navigation "Điều hướng nền tảng" [ref=e10]:
+            - link "Cửa hàng" [ref=e11] [cursor=pointer]:
+              - /url: /shops
+            - link "Về NexusMart" [ref=e12] [cursor=pointer]:
+              - /url: /about
+            - link "Trợ giúp" [ref=e13] [cursor=pointer]:
+              - /url: /help
+          - generic [ref=e14]:
+            - link "Đăng nhập" [ref=e15] [cursor=pointer]:
+              - /url: /login
+            - link "Mở cửa hàng" [ref=e16] [cursor=pointer]:
+              - /url: /register?role=seller
+    - main [ref=e18]:
+      - generic [ref=e19]:
+        - region "Cửa hàng trên NexusMart" [ref=e20]:
+          - generic [ref=e21]:
+            - generic [ref=e22]:
+              - generic [ref=e23]:
+                - heading "Cửa hàng trên NexusMart" [level=1] [ref=e24]
+                - paragraph [ref=e25]: Chọn thương hiệu để truy cập trực tiếp website cửa hàng với giao diện, giỏ hàng và thanh toán tách bạch.
+              - paragraph [ref=e27]: 14 cửa hàng đang mở
+            - generic [ref=e29]:
+              - link [ref=e30] [cursor=pointer]:
+                - /url: http://tra-ca-phe-cao-nguyen.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Trà Cà Phê Cao Nguyên" [ref=e32]
+                - generic [ref=e33]:
+                  - heading "Trà Cà Phê Cao Nguyên" [level=3] [ref=e37]
+                  - paragraph [ref=e42]: tra-ca-phe-cao-nguyen.nexusmart.localhost
+              - link [ref=e43] [cursor=pointer]:
+                - /url: http://nha-co-be.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Nhà Có Bé" [ref=e45]
+                - generic [ref=e46]:
+                  - heading "Nhà Có Bé" [level=3] [ref=e50]
+                  - paragraph [ref=e55]: nha-co-be.nexusmart.localhost
+              - link [ref=e56] [cursor=pointer]:
+                - /url: http://moc-lan-thao-moc.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Mộc Lan Thảo Mộc" [ref=e58]
+                - generic [ref=e59]:
+                  - heading "Mộc Lan Thảo Mộc" [level=3] [ref=e63]
+                  - paragraph [ref=e68]: moc-lan-thao-moc.nexusmart.localhost
+              - link [ref=e69] [cursor=pointer]:
+                - /url: http://may-tre-phu-vinh.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Mây Tre Phú Vinh" [ref=e71]
+                - generic [ref=e72]:
+                  - heading "Mây Tre Phú Vinh" [level=3] [ref=e76]
+                  - paragraph [ref=e81]: may-tre-phu-vinh.nexusmart.localhost
+              - link [ref=e82] [cursor=pointer]:
+                - /url: http://linh-kien-so-pho-hue.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Linh Kiện Số Phố Huế" [ref=e84]
+                - generic [ref=e85]:
+                  - heading "Linh Kiện Số Phố Huế" [level=3] [ref=e89]
+                  - paragraph [ref=e94]: linh-kien-so-pho-hue.nexusmart.localhost
+              - link [ref=e95] [cursor=pointer]:
+                - /url: http://gom-men-lam.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Gốm Men Lam Bát Tràng" [ref=e97]
+                - generic [ref=e98]:
+                  - heading "Gốm Men Lam Bát Tràng" [level=3] [ref=e102]
+                  - paragraph [ref=e107]: gom-men-lam.nexusmart.localhost
+              - link [ref=e108] [cursor=pointer]:
+                - /url: http://giay-do-so-tay-hue.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Giấy Dó & Sổ Tay Huế" [ref=e110]
+                - generic [ref=e111]:
+                  - heading "Giấy Dó & Sổ Tay Huế" [level=3] [ref=e115]
+                  - paragraph [ref=e120]: giay-do-so-tay-hue.nexusmart.localhost
+              - link [ref=e121] [cursor=pointer]:
+                - /url: http://do-go-dong-ky.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Đồ Gỗ Mộc Đồng Kỵ" [ref=e123]
+                - generic [ref=e124]:
+                  - heading "Đồ Gỗ Mộc Đồng Kỵ" [level=3] [ref=e128]
+                  - paragraph [ref=e133]: do-go-dong-ky.nexusmart.localhost
+              - link [ref=e134] [cursor=pointer]:
+                - /url: http://dac-san-miet-vuon.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Đặc Sản Miệt Vườn" [ref=e136]
+                - generic [ref=e137]:
+                  - heading "Đặc Sản Miệt Vườn" [level=3] [ref=e141]
+                  - paragraph [ref=e146]: dac-san-miet-vuon.nexusmart.localhost
+              - link [ref=e147] [cursor=pointer]:
+                - /url: http://bep-nho-tien-ich.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Bếp Nhỏ Tiện Ích" [ref=e149]
+                - generic [ref=e150]:
+                  - heading "Bếp Nhỏ Tiện Ích" [level=3] [ref=e154]
+                  - paragraph [ref=e159]: bep-nho-tien-ich.nexusmart.localhost
+              - link [ref=e160] [cursor=pointer]:
+                - /url: http://hanoi-knit.verified.test:43000
+                - img "Ảnh bìa cửa hàng Dệt Kim Hà Nội" [ref=e162]
+                - generic [ref=e163]:
+                  - heading "Dệt Kim Hà Nội" [level=3] [ref=e167]
+                  - paragraph [ref=e172]: hanoi-knit.verified.test
+              - link [ref=e173] [cursor=pointer]:
+                - /url: http://da-nang.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Sợi Tự Nhiên Đà Nẵng" [ref=e175]
+                - generic [ref=e176]:
+                  - heading "Sợi Tự Nhiên Đà Nẵng" [level=3] [ref=e180]
+                  - paragraph [ref=e185]: da-nang.nexusmart.localhost
+              - link [ref=e186] [cursor=pointer]:
+                - /url: http://sai-gon.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Kho Basic Sài Gòn" [ref=e188]
+                - generic [ref=e189]:
+                  - heading "Kho Basic Sài Gòn" [level=3] [ref=e193]
+                  - paragraph [ref=e198]: sai-gon.nexusmart.localhost
+              - link [ref=e199] [cursor=pointer]:
+                - /url: http://bach-dang.nexusmart.localhost:43000
+                - img "Ảnh bìa cửa hàng Xưởng Dệt Bạch Đằng" [ref=e201]
+                - generic [ref=e202]:
+                  - heading "Xưởng Dệt Bạch Đằng" [level=3] [ref=e206]
+                  - paragraph [ref=e211]: bach-dang.nexusmart.localhost
+        - region "Mở cửa hàng mang tên thương hiệu của bạn." [ref=e212]:
+          - generic [ref=e214]:
+            - generic [ref=e215]:
+              - generic [ref=e216]:
+                - heading "Mở cửa hàng mang tên thương hiệu của bạn." [level=2] [ref=e217]
+                - paragraph [ref=e218]: Tên miền riêng, giao diện tùy biến, tồn kho đồng bộ và thanh toán COD và VietQR sẵn sàng.
+              - generic [ref=e219]:
+                - link "Mở cửa hàng" [ref=e220] [cursor=pointer]:
+                  - /url: /register?role=seller
+                - link "Về NexusMart" [ref=e221] [cursor=pointer]:
+                  - /url: /about
+                - link "Trợ giúp" [ref=e222] [cursor=pointer]:
+                  - /url: /help
+            - figure [ref=e223]:
+              - img "Quả bông cotton tự nhiên, cuộn chỉ thô và các cuộn vải lanh bông nhuộm màu trung tính trên bàn xưởng sáng nắng" [ref=e224]
+    - contentinfo [ref=e226]:
+      - generic [ref=e227]:
+        - generic [ref=e228]:
+          - link "NexusMart trang chủ" [ref=e230] [cursor=pointer]:
+            - /url: /
+          - navigation "Liên kết chân trang" [ref=e233]:
+            - generic [ref=e234]:
+              - paragraph [ref=e235]: NexusMart
+              - list [ref=e236]:
+                - listitem [ref=e237]:
+                  - link "Về NexusMart" [ref=e238] [cursor=pointer]:
+                    - /url: /about
+                - listitem [ref=e239]:
+                  - link "Trợ giúp" [ref=e240] [cursor=pointer]:
+                    - /url: /help
+            - generic [ref=e241]:
+              - paragraph [ref=e242]: Người bán
+              - list [ref=e243]:
+                - listitem [ref=e244]:
+                  - link "Mở cửa hàng" [ref=e245] [cursor=pointer]:
+                    - /url: /register?role=seller
+                - listitem [ref=e246]:
+                  - link "Kênh Người Bán" [ref=e247] [cursor=pointer]:
+                    - /url: /seller
+                - listitem [ref=e248]:
+                  - link "Đăng nhập" [ref=e249] [cursor=pointer]:
+                    - /url: /login
+            - generic [ref=e250]:
+              - paragraph [ref=e251]: Mua sắm
+              - list [ref=e252]:
+                - listitem [ref=e253]:
+                  - link "Danh sách cửa hàng" [ref=e254] [cursor=pointer]:
+                    - /url: /shops
+            - generic [ref=e255]:
+              - paragraph [ref=e256]: Liên hệ
+              - list [ref=e257]:
+                - listitem [ref=e258]:
+                  - link "hotro@nexusmart.vn" [ref=e259] [cursor=pointer]:
+                    - /url: mailto:hotro@nexusmart.vn
+        - paragraph [ref=e261]: © 2026 NexusMart · Nền tảng cửa hàng độc lập
+    - region "Thông báo alt+T"
+  - alert [ref=e262]

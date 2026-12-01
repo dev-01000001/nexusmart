@@ -1,0 +1,174 @@
+- generic [active] [ref=f7e1]:
+  - generic [ref=f7e2]:
+    - note [ref=f7e3]: Cửa hàng mẫu minh hoạ nền tảng NexusMart · Hàng mới đóng gói mỗi ngày tại Cần Thơ
+    - banner [ref=f7e4]:
+      - generic [ref=f7e5]:
+        - link "Logo Đặc Sản Miệt Vườn Đặc Sản Miệt Vườn" [ref=f7e6] [cursor=pointer]:
+          - /url: /
+          - img "Logo Đặc Sản Miệt Vườn" [ref=f7e8]
+          - generic [ref=f7e9]: Đặc Sản Miệt Vườn
+        - generic [ref=f7e11]:
+          - button "Tìm kiếm tại Đặc Sản Miệt Vườn" [ref=f7e12] [cursor=pointer]
+          - link "Giỏ hàng" [ref=f7e343] [cursor=pointer]:
+            - /url: /cart
+          - button "Mở trình đơn cửa hàng" [ref=f7e14] [cursor=pointer]
+    - main [ref=f7e15]:
+      - generic [ref=f7e345]:
+        - navigation "Điều hướng phân cấp" [ref=f7e346]:
+          - list [ref=f7e347]:
+            - listitem [ref=f7e348]:
+              - link "Đơn hàng của tôi" [ref=f7e349] [cursor=pointer]:
+                - /url: /orders
+            - listitem [aria-hidden] [ref=f7e350]
+            - listitem [ref=f7e353]:
+              - link "NM-20261201-2BC9CA58" [disabled] [ref=f7e354]
+        - generic [ref=f7e355]:
+          - generic [ref=f7e356]:
+            - generic [ref=f7e357]:
+              - heading "Chi tiết đơn hàng NM-20261201-2BC9CA58" [level=1] [ref=f7e358]
+              - generic [ref=f7e359]: Đã xác nhận
+              - generic [ref=f7e361]: Thu hộ khi giao
+            - paragraph [ref=f7e363]: Đặc Sản Miệt Vườn · 18:32, 01/12/2026
+          - button "Mua lại" [ref=f7e365] [cursor=pointer]
+        - generic [ref=f7e366]:
+          - generic [ref=f7e367]:
+            - generic [ref=f7e368]:
+              - generic [ref=f7e369]:
+                - generic [ref=f7e370]: Trạng thái đơn hàng
+                - generic [ref=f7e371]: 18:32, 01/12/2026
+              - generic [ref=f7e373]:
+                - progressbar "Tiến trình giao hàng" [ref=f7e374]
+                - list "Các bước xử lý đơn hàng" [ref=f7e376]:
+                  - listitem [ref=f7e377]:
+                    - generic [aria-hidden] [ref=f7e378]: "1"
+                    - generic [ref=f7e379]: Đã xác nhận
+                  - listitem [ref=f7e380]:
+                    - generic [aria-hidden] [ref=f7e381]: "2"
+                    - generic [ref=f7e382]: Đang chuẩn bị
+                  - listitem [ref=f7e383]:
+                    - generic [aria-hidden] [ref=f7e384]: "3"
+                    - generic [ref=f7e385]: Đang giao
+                  - listitem [ref=f7e386]:
+                    - generic [aria-hidden] [ref=f7e387]: "4"
+                    - generic [ref=f7e388]: Đã giao
+            - generic [ref=f7e389]:
+              - generic [ref=f7e390]:
+                - generic [ref=f7e391]: Sản phẩm
+                - generic [ref=f7e392]: 1 mục
+              - generic [ref=f7e395]:
+                - link [ref=f7e396] [cursor=pointer]:
+                  - /url: /products/kho-bo-mieng-tam-gia-vi
+                  - img "Khô bò miếng tẩm gia vị sả ớt đậm đà" [ref=f7e397]
+                - generic [ref=f7e398]:
+                  - link "Khô bò miếng tẩm gia vị sả ớt đậm đà" [ref=f7e399] [cursor=pointer]:
+                    - /url: /products/kho-bo-mieng-tam-gia-vi
+                  - generic [ref=f7e400]:
+                    - generic [ref=f7e401]: "Khối lượng: 200 g"
+                    - generic [ref=f7e402]: "Độ cay: Cay vừa"
+                    - generic [ref=f7e403]: 185.000₫ × 1
+                - generic [ref=f7e404]: 185.000₫
+            - button "Sửa địa chỉ nhận hàng (trước khi lấy hàng)" [ref=f7e408] [cursor=pointer]
+            - generic [ref=f7e412]:
+              - generic [ref=f7e413]:
+                - generic [ref=f7e414]: Nhật ký hành trình
+                - generic [ref=f7e415]: 1 mốc
+              - list [ref=f7e418]:
+                - listitem [ref=f7e420]:
+                  - generic [ref=f7e422]:
+                    - generic [ref=f7e423]: Đặt hàng thành công
+                    - time [ref=f7e424]: 18:32, 01/12/2026
+                  - paragraph [ref=f7e425]: Thanh toán khi nhận hàng (COD), cửa hàng sẽ xác nhận đơn hàng sớm.
+            - button "Hủy đơn hàng" [ref=f7e428] [cursor=pointer]
+          - complementary [ref=f7e432]:
+            - generic [ref=f7e433]:
+              - generic [ref=f7e434]:
+                - generic [ref=f7e435]: Địa chỉ nhận hàng
+                - button "Sao chép địa chỉ nhận hàng" [ref=f7e437] [cursor=pointer]
+              - generic [ref=f7e438]:
+                - generic [ref=f7e439]:
+                  - generic [ref=f7e440]: Đặng Thị Mai Lan
+                  - generic [ref=f7e441]:
+                    - generic [ref=f7e442]: "0945110606"
+                    - button "Sao chép số điện thoại" [ref=f7e443] [cursor=pointer]
+                - paragraph [ref=f7e444]: Số 19 đường Hùng Vương, Phường Thuận Hóa, Thành phố Huế
+            - generic [ref=f7e445]:
+              - generic [ref=f7e446]:
+                - generic [ref=f7e447]: Thanh toán
+                - generic [ref=f7e448]: Thu hộ khi giao
+              - generic [ref=f7e451]:
+                - paragraph [ref=f7e452]: Thanh toán khi nhận hàng (COD)
+                - generic [ref=f7e453]:
+                  - generic [ref=f7e454]:
+                    - term [ref=f7e455]: Tạm tính
+                    - definition [ref=f7e456]: 185.000₫
+                  - generic [ref=f7e457]:
+                    - term [ref=f7e458]: Mã giảm giá
+                    - definition [ref=f7e459]: −20.000₫
+                  - generic [ref=f7e460]:
+                    - term [ref=f7e461]: Phí vận chuyển
+                    - definition [ref=f7e462]: 35.500₫
+                - generic [ref=f7e463]:
+                  - generic [ref=f7e464]: Tổng thanh toán
+                  - generic [ref=f7e465]: 200.500₫
+        - region "Gợi ý từ Đặc Sản Miệt Vườn" [ref=f7e468]:
+          - heading "Gợi ý từ Đặc Sản Miệt Vườn" [level=2] [ref=f7e470]
+          - generic [ref=f7e471]:
+            - article [ref=f7e472]:
+              - link [aria-hidden] [ref=f7e473] [cursor=pointer]:
+                - /url: /products/thanh-hat-ngu-coc-yen-mach
+              - generic [ref=f7e476]:
+                - generic [ref=f7e477]: 129.000₫
+                - link "Thanh hạt ngũ cốc yến mạch & cacao nướng giòn" [ref=f7e480] [cursor=pointer]:
+                  - /url: /products/thanh-hat-ngu-coc-yen-mach
+            - article [ref=f7e481]:
+              - link [aria-hidden] [ref=f7e482] [cursor=pointer]:
+                - /url: /products/kho-bo-mieng-tam-gia-vi
+              - generic [ref=f7e485]:
+                - generic [ref=f7e486]: 185.000₫
+                - link "Khô bò miếng tẩm gia vị sả ớt đậm đà" [ref=f7e489] [cursor=pointer]:
+                  - /url: /products/kho-bo-mieng-tam-gia-vi
+            - article [ref=f7e490]:
+              - link [aria-hidden] [ref=f7e491] [cursor=pointer]:
+                - /url: /products/banh-quy-yen-mach-hat-oc-cho
+              - generic [ref=f7e494]:
+                - generic [ref=f7e495]: 98.000₫
+                - link "Bánh quy yến mạch hạt óc chó nướng giòn" [ref=f7e498] [cursor=pointer]:
+                  - /url: /products/banh-quy-yen-mach-hat-oc-cho
+            - article [ref=f7e499]:
+              - link [aria-hidden] [ref=f7e500] [cursor=pointer]:
+                - /url: /products/dua-say-gion-ben-tre
+              - generic [ref=f7e503]:
+                - generic [ref=f7e504]: 72.000₫
+                - link "Cơm dừa sấy giòn nguyên vị miền Tây" [ref=f7e507] [cursor=pointer]:
+                  - /url: /products/dua-say-gion-ben-tre
+    - contentinfo [ref=f7e73]:
+      - generic [ref=f7e75]:
+        - paragraph [ref=f7e76]: Đặc Sản Miệt Vườn
+        - generic [ref=f7e77]:
+          - link "Sản phẩm" [ref=f7e78] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f7e79] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f7e80] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f7e81] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f7e82] [cursor=pointer]:
+            - /url: /policies
+          - link "Giỏ hàng" [ref=f7e83] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f7e84] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f7e85] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f7e86] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f7e88]:
+        - generic [ref=f7e89]: © Đặc Sản Miệt Vườn
+        - generic [ref=f7e90]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f7e91] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f7e93] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert [ref=f7e218]: Chi tiết đơn hàng · Đặc Sản Miệt Vườn · NexusMart

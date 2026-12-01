@@ -1,0 +1,232 @@
+- generic [ref=f2e2]:
+  - note [ref=f2e3]: Cửa hàng mẫu minh hoạ nền tảng NexusMart · Hàng mới đóng gói mỗi ngày tại Cần Thơ
+  - banner [ref=f2e4]:
+    - generic [ref=f2e5]:
+      - link "Logo Đặc Sản Miệt Vườn Đặc Sản Miệt Vườn" [ref=f2e6] [cursor=pointer]:
+        - /url: /
+        - img "Logo Đặc Sản Miệt Vườn" [ref=f2e8]
+        - generic [ref=f2e9]: Đặc Sản Miệt Vườn
+      - generic [ref=f2e11]:
+        - button "Tìm kiếm tại Đặc Sản Miệt Vườn" [ref=f2e12] [cursor=pointer]
+        - link "Giỏ hàng" [ref=f2e13] [cursor=pointer]:
+          - /url: /cart
+        - button "Mở trình đơn cửa hàng" [ref=f2e14] [cursor=pointer]
+  - main [ref=f2e15]:
+    - generic [ref=f2e16]:
+      - generic [ref=f2e19]:
+        - generic [ref=f2e20]:
+          - generic [ref=f2e21]:
+            - heading "Kho đặc sản khô & trái cây sấy miệt vườn" [level=1] [ref=f2e22]
+            - paragraph [ref=f2e23]: Cửa hàng mẫu minh hoạ nền tảng NexusMart. Tìm nhanh hạt điều, xoài sấy, mật ong hoa nhãn và tôm khô hút chân không.
+          - generic [ref=f2e24]: 10 sản phẩm sẵn kho
+        - search "Tìm kiếm tại Đặc Sản Miệt Vườn" [ref=f2e27]:
+          - generic [ref=f2e28]: Tìm kiếm sản phẩm tại Đặc Sản Miệt Vườn
+          - generic [ref=f2e29]:
+            - combobox "Tìm kiếm sản phẩm tại Đặc Sản Miệt Vườn" [ref=f2e30]
+            - button "Mở hộp thoại tìm nhanh tại Đặc Sản Miệt Vườn" [ref=f2e32] [cursor=pointer]
+          - button "Tìm kiếm" [ref=f2e33] [cursor=pointer]
+        - navigation "Danh mục nhanh" [ref=f2e34]:
+          - link "Tất cả (10)" [ref=f2e35] [cursor=pointer]:
+            - /url: /products
+          - link "Bánh kẹo & Đồ ăn vặt" [ref=f2e36] [cursor=pointer]:
+            - /url: /products?cat=banh-keo-do-an-vat
+          - link "Đặc sản khô" [ref=f2e37] [cursor=pointer]:
+            - /url: /products?cat=dac-san-kho
+      - generic [ref=f2e39]:
+        - generic [ref=f2e40]:
+          - generic [ref=f2e41]:
+            - heading "Mã giảm giá Đặc Sản Miệt Vườn" [level=2] [ref=f2e42]
+            - paragraph [ref=f2e45]: Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi đặt hàng.
+          - link "Tất cả mã giảm giá" [ref=f2e46] [cursor=pointer]:
+            - /url: /vouchers
+        - generic [ref=f2e47]:
+          - article [ref=f2e48]:
+            - generic [ref=f2e49]:
+              - paragraph [ref=f2e50]: CANTHO20
+              - paragraph [ref=f2e51]: Giảm 20.000₫
+            - link "Lưu mã" [ref=f2e52] [cursor=pointer]:
+              - /url: /vouchers
+          - article [ref=f2e53]:
+            - generic [ref=f2e54]:
+              - paragraph [ref=f2e55]: MIETVUON10
+              - paragraph [ref=f2e56]: Giảm 10% (tối đa 40.000₫)
+            - link "Lưu mã" [ref=f2e57] [cursor=pointer]:
+              - /url: /vouchers
+      - generic [ref=f2e59]:
+        - generic [ref=f2e60]:
+          - generic [ref=f2e61]:
+            - heading "Đặc sản bán chạy mỗi ngày" [level=2] [ref=f2e62]
+            - paragraph [ref=f2e65]: Tồn kho cập nhật thực tế theo từng quy cách đóng gói.
+          - link "Xem tất cả" [ref=f2e66] [cursor=pointer]:
+            - /url: /products
+        - generic [ref=f2e67]:
+          - article [ref=f2e68]:
+            - link [aria-hidden] [ref=f2e69] [cursor=pointer]:
+              - /url: /products/thanh-hat-ngu-coc-yen-mach
+            - generic [ref=f2e72]:
+              - generic [ref=f2e73]: 129.000₫
+              - link "Thanh hạt ngũ cốc yến mạch & cacao nướng giòn" [ref=f2e76] [cursor=pointer]:
+                - /url: /products/thanh-hat-ngu-coc-yen-mach
+          - article [ref=f2e77]:
+            - link [aria-hidden] [ref=f2e78] [cursor=pointer]:
+              - /url: /products/kho-bo-mieng-tam-gia-vi
+            - generic [ref=f2e81]:
+              - generic [ref=f2e82]: 185.000₫
+              - link "Khô bò miếng tẩm gia vị sả ớt đậm đà" [ref=f2e85] [cursor=pointer]:
+                - /url: /products/kho-bo-mieng-tam-gia-vi
+          - article [ref=f2e86]:
+            - link [aria-hidden] [ref=f2e87] [cursor=pointer]:
+              - /url: /products/banh-quy-yen-mach-hat-oc-cho
+            - generic [ref=f2e90]:
+              - generic [ref=f2e91]: 98.000₫
+              - link "Bánh quy yến mạch hạt óc chó nướng giòn" [ref=f2e94] [cursor=pointer]:
+                - /url: /products/banh-quy-yen-mach-hat-oc-cho
+          - article [ref=f2e95]:
+            - link [aria-hidden] [ref=f2e96] [cursor=pointer]:
+              - /url: /products/dua-say-gion-ben-tre
+            - generic [ref=f2e99]:
+              - generic [ref=f2e100]: 72.000₫
+              - link "Cơm dừa sấy giòn nguyên vị miền Tây" [ref=f2e103] [cursor=pointer]:
+                - /url: /products/dua-say-gion-ben-tre
+          - article [ref=f2e104]:
+            - link [aria-hidden] [ref=f2e105] [cursor=pointer]:
+              - /url: /products/tom-kho-dat-mien-tay
+            - generic [ref=f2e108]:
+              - generic [ref=f2e109]: 235.000₫
+              - link "Tôm đất khô phơi nắng tự nhiên đóng túi hút chân không" [ref=f2e112] [cursor=pointer]:
+                - /url: /products/tom-kho-dat-mien-tay
+          - article [ref=f2e113]:
+            - link [aria-hidden] [ref=f2e114] [cursor=pointer]:
+              - /url: /products/mat-ong-hoa-nhan-nguyen-chat
+            - generic [ref=f2e117]:
+              - generic [ref=f2e118]: 145.000₫
+              - link "Mật ong hoa nhãn nguyên chất đóng hũ thủy tinh" [ref=f2e121] [cursor=pointer]:
+                - /url: /products/mat-ong-hoa-nhan-nguyen-chat
+          - article [ref=f2e122]:
+            - link [aria-hidden] [ref=f2e123] [cursor=pointer]:
+              - /url: /products/hat-mac-ca-say-nut-vo
+            - generic [ref=f2e126]:
+              - generic [ref=f2e127]: 105.000₫
+              - link "Hạt mắc ca sấy nứt vỏ kèm dụng cụ tách" [ref=f2e130] [cursor=pointer]:
+                - /url: /products/hat-mac-ca-say-nut-vo
+          - article [ref=f2e131]:
+            - link [aria-hidden] [ref=f2e132] [cursor=pointer]:
+              - /url: /products/chuoi-su-say-gion-tu-nhien
+            - generic [ref=f2e135]:
+              - generic [ref=f2e136]: 65.000₫
+              - link "Chuối sứ sấy giòn không tẩm đường" [ref=f2e139] [cursor=pointer]:
+                - /url: /products/chuoi-su-say-gion-tu-nhien
+          - article [ref=f2e140]:
+            - link [aria-hidden] [ref=f2e141] [cursor=pointer]:
+              - /url: /products/xoai-say-deo-tu-nhien
+            - generic [ref=f2e144]:
+              - generic [ref=f2e145]: 78.000₫
+              - link "Trái cây nhiệt đới & xoài sấy dẻo tự nhiên" [ref=f2e148] [cursor=pointer]:
+                - /url: /products/xoai-say-deo-tu-nhien
+          - article [ref=f2e149]:
+            - link [aria-hidden] [ref=f2e150] [cursor=pointer]:
+              - /url: /products/hat-dieu-rang-muoi-nguyen-hat
+            - generic [ref=f2e153]:
+              - generic [ref=f2e154]: 115.000₫
+              - link "Hạt điều rang muối nguyên hạt giòn bùi" [ref=f2e157] [cursor=pointer]:
+                - /url: /products/hat-dieu-rang-muoi-nguyen-hat
+      - generic [ref=f2e159]:
+        - generic [ref=f2e160]:
+          - generic [ref=f2e161]:
+            - heading "Trái Cây Sấy & Bánh Hạt Dinh Dưỡng" [level=2] [ref=f2e162]
+            - paragraph [ref=f2e165]: Đồ ăn vặt văn phòng và quà biếu đóng túi khóa kéo kín khí.
+          - link "Xem tất cả" [ref=f2e166] [cursor=pointer]:
+            - /url: /collections/an-vat-trai-cay-say-va-banh-hat
+        - generic [ref=f2e167]:
+          - article [ref=f2e168]:
+            - link [aria-hidden] [ref=f2e169] [cursor=pointer]:
+              - /url: /products/hat-dieu-rang-muoi-nguyen-hat
+            - generic [ref=f2e172]:
+              - generic [ref=f2e173]: 115.000₫
+              - link "Hạt điều rang muối nguyên hạt giòn bùi" [ref=f2e176] [cursor=pointer]:
+                - /url: /products/hat-dieu-rang-muoi-nguyen-hat
+          - article [ref=f2e177]:
+            - link [aria-hidden] [ref=f2e178] [cursor=pointer]:
+              - /url: /products/xoai-say-deo-tu-nhien
+            - generic [ref=f2e181]:
+              - generic [ref=f2e182]: 78.000₫
+              - link "Trái cây nhiệt đới & xoài sấy dẻo tự nhiên" [ref=f2e185] [cursor=pointer]:
+                - /url: /products/xoai-say-deo-tu-nhien
+          - article [ref=f2e186]:
+            - link [aria-hidden] [ref=f2e187] [cursor=pointer]:
+              - /url: /products/chuoi-su-say-gion-tu-nhien
+            - generic [ref=f2e190]:
+              - generic [ref=f2e191]: 65.000₫
+              - link "Chuối sứ sấy giòn không tẩm đường" [ref=f2e194] [cursor=pointer]:
+                - /url: /products/chuoi-su-say-gion-tu-nhien
+          - article [ref=f2e195]:
+            - link [aria-hidden] [ref=f2e196] [cursor=pointer]:
+              - /url: /products/dua-say-gion-ben-tre
+            - generic [ref=f2e199]:
+              - generic [ref=f2e200]: 72.000₫
+              - link "Cơm dừa sấy giòn nguyên vị miền Tây" [ref=f2e203] [cursor=pointer]:
+                - /url: /products/dua-say-gion-ben-tre
+          - article [ref=f2e204]:
+            - link [aria-hidden] [ref=f2e205] [cursor=pointer]:
+              - /url: /products/banh-quy-yen-mach-hat-oc-cho
+            - generic [ref=f2e208]:
+              - generic [ref=f2e209]: 98.000₫
+              - link "Bánh quy yến mạch hạt óc chó nướng giòn" [ref=f2e212] [cursor=pointer]:
+                - /url: /products/banh-quy-yen-mach-hat-oc-cho
+          - article [ref=f2e213]:
+            - link [aria-hidden] [ref=f2e214] [cursor=pointer]:
+              - /url: /products/thanh-hat-ngu-coc-yen-mach
+            - generic [ref=f2e217]:
+              - generic [ref=f2e218]: 129.000₫
+              - link "Thanh hạt ngũ cốc yến mạch & cacao nướng giòn" [ref=f2e221] [cursor=pointer]:
+                - /url: /products/thanh-hat-ngu-coc-yen-mach
+      - generic [ref=f2e224]:
+        - heading "Tuyển chọn nông sản miệt vườn đóng gói sạch" [level=2] [ref=f2e226]
+        - generic [ref=f2e229]:
+          - paragraph [ref=f2e230]: Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đặc Sản Miệt Vườn đặt kho đóng gói tại phường Ninh Kiều, Thành phố Cần Thơ, tuyển chọn hạt điều, mắc ca, trái cây sấy dẻo, mật ong hoa nhãn và tôm khô phơi nắng theo từng vụ thu hoạch.
+          - paragraph [ref=f2e231]: Tất cả mặt hàng đều niêm phong kín khí, ghi rõ ngày đóng gói và hạn sử dụng trên nhãn trước khi xuất kho.
+          - paragraph [ref=f2e232]: "Ảnh minh hoạ: Pixabay."
+      - generic [ref=f2e234]:
+        - heading "Quy chuẩn đóng gói và giao nhận" [level=2] [ref=f2e237]
+        - generic [ref=f2e240]:
+          - article [ref=f2e241]:
+            - heading "Hút chân không & niêm phong" [level=3] [ref=f2e242]
+            - paragraph [ref=f2e243]: Tôm khô, khô bò và hạt rang đóng túi kín khí hoặc hũ có màng seal chống ẩm.
+          - article [ref=f2e244]:
+            - heading "Xuất kho trong ngày" [level=3] [ref=f2e245]
+            - paragraph [ref=f2e246]: Đơn đặt trước 16:00 bàn giao đơn vị vận chuyển ngay từ kho Cần Thơ.
+          - article [ref=f2e247]:
+            - heading "Đồng kiểm khi nhận" [level=3] [ref=f2e248]
+            - paragraph [ref=f2e249]: Kiểm tra nguyên vẹn bao bì, hạn sử dụng và đúng quy cách trước khi trả tiền COD.
+          - article [ref=f2e250]:
+            - heading "Đổi trả minh bạch 7 ngày" [level=3] [ref=f2e251]
+            - paragraph [ref=f2e252]: Hỗ trợ trả hàng/hoàn tiền nhanh nếu hũ vỡ, rách túi hút chân không hoặc giao sai món.
+  - contentinfo [ref=f2e253]:
+    - generic [ref=f2e255]:
+      - paragraph [ref=f2e256]: Đặc Sản Miệt Vườn
+      - generic [ref=f2e257]:
+        - link "Sản phẩm" [ref=f2e258] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=f2e259] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=f2e260] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Giới thiệu" [ref=f2e261] [cursor=pointer]:
+          - /url: /about
+        - link "Chính sách" [ref=f2e262] [cursor=pointer]:
+          - /url: /policies
+        - link "Giỏ hàng" [ref=f2e263] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=f2e264] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=f2e265] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=f2e266] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=f2e268]:
+      - generic [ref=f2e269]: © Đặc Sản Miệt Vườn
+      - generic [ref=f2e270]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=f2e271] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=f2e273] [cursor=pointer]

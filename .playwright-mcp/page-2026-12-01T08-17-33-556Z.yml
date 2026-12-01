@@ -1,0 +1,145 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - link "Logo Gốm Bát Tràng U3VTC5C3 Gốm Bát Tràng U3VTC5C3" [ref=e5] [cursor=pointer]:
+        - /url: /
+        - img "Logo Gốm Bát Tràng U3VTC5C3" [ref=e7]
+        - generic [ref=e8]: Gốm Bát Tràng U3VTC5C3
+      - navigation "Điều hướng cửa hàng" [ref=e10]:
+        - link "Sản phẩm" [ref=e11] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=e12] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=e13] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Giới thiệu" [ref=e14] [cursor=pointer]:
+          - /url: /about
+        - link "Bộ sưu tập" [ref=e15] [cursor=pointer]:
+          - /url: /collections/gom-tuyen-chon
+        - link "Bảo quản" [ref=e16] [cursor=pointer]:
+          - /url: /pages/huong-dan-bao-quan
+      - generic [ref=e17]:
+        - button "Tìm kiếm tại Gốm Bát Tràng U3VTC5C3" [ref=e18] [cursor=pointer]
+        - link "Đăng nhập" [ref=e19] [cursor=pointer]:
+          - /url: /login
+        - link "Giỏ hàng" [ref=e20] [cursor=pointer]:
+          - /url: /cart
+          - generic [ref=e21]: Giỏ
+  - main [ref=e22]:
+    - generic [ref=e23]:
+      - generic [ref=e25]:
+        - figure [ref=e26]:
+          - img "Làm tại xưởng, kiểm từng mẻ hàng" [ref=e27]
+        - generic [ref=e28]:
+          - heading "Làm tại xưởng, kiểm từng mẻ hàng" [level=1] [ref=e29]
+          - paragraph [ref=e32]: Chất liệu chọn lọc, hoàn thiện thủ công đồng đều từng lô.
+          - link "Xem sản phẩm xưởng" [ref=e34] [cursor=pointer]:
+            - /url: /products
+          - generic [ref=e36]:
+            - generic [ref=e37]: Xưởng nguồn
+            - heading "Sản xuất chủ động tại xưởng" [level=3] [ref=e38]
+            - paragraph [ref=e39]: Kiểm soát nguyên liệu, độ hoàn thiện và chất lượng đồng đều.
+      - generic [ref=e41]:
+        - heading "Chuẩn kiểm định tại xưởng" [level=2] [ref=e44]
+        - generic [ref=e47]:
+          - generic [ref=e48]:
+            - generic [ref=e49]: 100%
+            - generic [ref=e50]: Kiểm từng sản phẩm
+            - generic [ref=e51]: Đạt chuẩn trước khi đóng gói
+          - generic [ref=e52]:
+            - generic [ref=e53]: 24 giờ
+            - generic [ref=e54]: Đóng gói xuất xưởng
+            - generic [ref=e55]: Bàn giao đúng hẹn
+          - generic [ref=e56]:
+            - generic [ref=e57]: Minh bạch
+            - generic [ref=e58]: Hỗ trợ đổi trả
+            - generic [ref=e59]: Xử lý nhanh gọn
+          - generic [ref=e60]:
+            - generic [ref=e61]: COD
+            - generic [ref=e62]: Đồng kiểm toàn quốc
+            - generic [ref=e63]: Kiểm hàng trước khi nhận
+      - generic [ref=e65]:
+        - generic [ref=e66]:
+          - heading "Xuất xưởng trực tiếp" [level=2] [ref=e68]
+          - link "Xem tất cả" [ref=e71] [cursor=pointer]:
+            - /url: /products
+        - article [ref=e73]:
+          - link [aria-hidden] [ref=e74] [cursor=pointer]:
+            - /url: /products/bo-am-chen-men-lam-u3vtc5c3
+          - generic [ref=e77]:
+            - paragraph [ref=e78]: Bộ ấm chén men lam vẽ tay, gồm 1 ấm 6 chén, nung 1.250°C tại Bát Tràng.
+            - generic [ref=e79]: 450.000₫
+            - link "Bộ ấm chén men lam U3VTC5C3" [ref=e82] [cursor=pointer]:
+              - /url: /products/bo-am-chen-men-lam-u3vtc5c3
+      - generic [ref=e85]:
+        - img "Quy trình chế tác và hoàn thiện" [ref=e87]
+        - generic [ref=e88]:
+          - heading "Quy trình chế tác và hoàn thiện" [level=2] [ref=e89]
+          - paragraph [ref=e92]: Từ chọn lọc nguyên liệu đến kiểm định kỹ lưỡng trước khi đóng gói.
+          - link "Xem giới thiệu xưởng" [ref=e94] [cursor=pointer]:
+            - /url: /about
+      - generic [ref=e96]:
+        - heading "Công đoạn tại xưởng" [level=2] [ref=e99]
+        - list "Công đoạn tại xưởng" [ref=e102]:
+          - listitem [ref=e103]:
+            - img "Chọn lọc nguyên liệu" [ref=e105]
+            - generic [ref=e106]:
+              - heading "Chọn lọc nguyên liệu" [level=3] [ref=e107]
+              - paragraph [ref=e108]: Kiểm định đầu vào đảm bảo độ bền và tính đồng nhất.
+          - listitem [ref=e109]:
+            - img "Chế tác & hoàn thiện" [ref=e111]
+            - generic [ref=e112]:
+              - heading "Chế tác & hoàn thiện" [level=3] [ref=e113]
+              - paragraph [ref=e114]: Thực hiện tỉ mỉ từng công đoạn với thông số rõ ràng.
+          - listitem [ref=e115]:
+            - img "Kiểm tra chất lượng" [ref=e117]
+            - generic [ref=e118]:
+              - heading "Kiểm tra chất lượng" [level=3] [ref=e119]
+              - paragraph [ref=e120]: Rà soát ngoại quan và đóng gói chống sốc trước khi gửi.
+          - listitem [ref=e121]:
+            - img "Đồng kiểm & đổi trả" [ref=e123]
+            - generic [ref=e124]:
+              - heading "Đồng kiểm & đổi trả" [level=3] [ref=e125]
+              - paragraph [ref=e126]: Cho phép kiểm hàng khi nhận và hỗ trợ đổi trả minh bạch.
+      - generic [ref=e128]:
+        - generic [ref=e129]:
+          - img "Gốm tuyển chọn" [ref=e131]
+          - generic [ref=e132]:
+            - heading "Gốm tuyển chọn" [level=2] [ref=e133]
+            - paragraph [ref=e136]: Nhóm sản phẩm nổi bật của cửa hàng, sẵn sàng giao ngay.
+            - link "Khám phá" [ref=e138] [cursor=pointer]:
+              - /url: /collections/gom-tuyen-chon
+        - article [ref=e140]:
+          - link [aria-hidden] [ref=e141] [cursor=pointer]:
+            - /url: /products/bo-am-chen-men-lam-u3vtc5c3
+          - generic [ref=e144]:
+            - paragraph [ref=e145]: Bộ ấm chén men lam vẽ tay, gồm 1 ấm 6 chén, nung 1.250°C tại Bát Tràng.
+            - generic [ref=e146]: 450.000₫
+            - link "Bộ ấm chén men lam U3VTC5C3" [ref=e149] [cursor=pointer]:
+              - /url: /products/bo-am-chen-men-lam-u3vtc5c3
+  - contentinfo [ref=e150]:
+    - generic [ref=e151]:
+      - generic [ref=e152]:
+        - paragraph [ref=e153]: Gốm Bát Tràng U3VTC5C3
+        - paragraph [ref=e154]: "Gốm sứ thủ công Bát Tràng: ấm chén, bình hoa, bát đĩa men lam."
+      - generic [ref=e155]:
+        - paragraph [ref=e156]: Thông tin xưởng
+        - link "Chính sách bán hàng" [ref=e157] [cursor=pointer]:
+          - /url: /policies
+      - generic [ref=e158]:
+        - paragraph [ref=e159]: Khách hàng
+        - link "Giỏ hàng" [ref=e160] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=e161] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=e162] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=e163] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=e165]:
+      - generic [ref=e166]: © Gốm Bát Tràng U3VTC5C3
+      - generic [ref=e167]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=e168] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=e170] [cursor=pointer]

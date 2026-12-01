@@ -1,0 +1,171 @@
+- generic [active] [ref=f11e1]:
+  - generic [ref=f11e3]:
+    - banner [ref=f11e4]:
+      - generic [ref=f11e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f11e6] [cursor=pointer]
+        - link "NexusMart Người bán" [ref=f11e7] [cursor=pointer]:
+          - /url: /seller
+          - generic [ref=f11e10]: NexusMart
+          - generic [ref=f11e11]: Người bán
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f11e13] [cursor=pointer]:
+        - generic [ref=f11e14]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f11e19]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f11e21] [cursor=pointer]:
+        - generic [ref=f11e22]: GN
+        - generic [ref=f11e24]: Gốm Bát Tràng NTFK7CB5
+    - generic [ref=f11e27]:
+      - navigation "Điều hướng chính" [ref=f11e32]:
+        - generic [ref=f11e33]:
+          - generic [ref=f11e34]: Vận hành
+          - list [ref=f11e36]:
+            - listitem [ref=f11e37]:
+              - link "Tổng quan" [ref=f11e38] [cursor=pointer]:
+                - /url: /seller
+            - listitem [ref=f11e43]:
+              - link "Đơn hàng" [ref=f11e44] [cursor=pointer]:
+                - /url: /seller/orders
+            - listitem [ref=f11e49]:
+              - link "Trả hàng/Hoàn tiền" [ref=f11e50] [cursor=pointer]:
+                - /url: /seller/returns
+            - listitem [ref=f11e55]:
+              - link "Sản phẩm" [ref=f11e56] [cursor=pointer]:
+                - /url: /seller/products
+            - listitem [ref=f11e62]:
+              - link "Khuyến mãi" [ref=f11e63] [cursor=pointer]:
+                - /url: /seller/promotions
+        - generic [ref=f11e68]:
+          - generic [ref=f11e69]: Khách hàng
+          - list [ref=f11e71]:
+            - listitem [ref=f11e72]:
+              - link "Danh sách khách hàng" [ref=f11e73] [cursor=pointer]:
+                - /url: /seller/customers
+            - listitem [ref=f11e80]:
+              - link "Tin nhắn" [ref=f11e81] [cursor=pointer]:
+                - /url: /seller/chat
+            - listitem [ref=f11e85]:
+              - link "Thông báo & đánh giá" [ref=f11e86] [cursor=pointer]:
+                - /url: /seller/engagement
+        - generic [ref=f11e91]:
+          - generic [ref=f11e92]: Cửa hàng
+          - list [ref=f11e94]:
+            - listitem [ref=f11e95]:
+              - link "Thiết kế website" [ref=f11e96] [cursor=pointer]:
+                - /url: /seller/site
+            - listitem [ref=f11e102]:
+              - link "Xem website" [ref=f11e103] [cursor=pointer]:
+                - /url: http://gom-ntfk7cb5.nexusmart.localhost:43000
+            - listitem [ref=f11e113]:
+              - link "Tài chính" [ref=f11e114] [cursor=pointer]:
+                - /url: /seller/finance
+            - listitem [ref=f11e119]:
+              - link "Báo cáo AI" [ref=f11e120] [cursor=pointer]:
+                - /url: /seller/ai-reports
+            - listitem [ref=f11e125]:
+              - link "Hồ sơ cửa hàng" [ref=f11e126] [cursor=pointer]:
+                - /url: /seller/profile
+      - main [ref=f11e131]:
+        - generic [ref=f11e202]:
+          - generic [ref=f11e203]:
+            - generic [ref=f11e204]:
+              - link "Quay lại" [ref=f11e205] [cursor=pointer]:
+                - /url: /seller/customers
+              - generic [ref=f11e206]:
+                - heading "Lê Thu Hà" [level=1] [ref=f11e208]
+                - generic [ref=f11e209]: Khách hàng từ 01/12/2026, mua gần nhất lúc 11:15, 01/12/2026
+            - button "Làm mới" [ref=f11e212] [cursor=pointer]
+          - generic [ref=f11e214]:
+            - generic [ref=f11e215]:
+              - generic [ref=f11e216]: Tổng chi tiêu
+              - generic [ref=f11e217]:
+                - generic [ref=f11e218]: 489.500₫
+                - generic [ref=f11e221]: Trừ đơn chờ thanh toán, hủy và trả hàng
+            - generic [ref=f11e222]:
+              - generic [ref=f11e223]: Tổng số đơn
+              - generic [ref=f11e224]:
+                - generic [ref=f11e225]: "2"
+                - generic [ref=f11e226]: 1 hoàn tất
+            - generic [ref=f11e227]:
+              - generic [ref=f11e228]: Đơn hủy / trả hàng
+              - generic [ref=f11e229]:
+                - generic [ref=f11e230]: 0 / 1
+                - generic [ref=f11e231]: Đã hủy / Đã trả
+            - generic [ref=f11e232]:
+              - generic [ref=f11e233]: Đơn gần nhất
+              - generic [ref=f11e234]:
+                - generic [ref=f11e235]: 01/12/2026
+                - generic [ref=f11e236]: NM-20261201-E9DD439B
+          - generic [ref=f11e237]:
+            - generic "Lịch sử đơn hàng tại cửa hàng" [ref=f11e239]:
+              - generic [ref=f11e240]:
+                - generic [ref=f11e241]: Đơn hàng tại cửa hàng
+                - generic [ref=f11e242]: Hiển thị 1–2 trên tổng 2 đơn hàng (mới nhất trước).
+              - table [ref=f11e246]:
+                - rowgroup [ref=f11e247]:
+                  - row [ref=f11e248]:
+                    - columnheader "Mã đơn hàng" [ref=f11e249]
+                    - columnheader "Ngày đặt" [ref=f11e250]
+                    - columnheader "Trạng thái" [ref=f11e251]
+                    - columnheader "Thanh toán" [ref=f11e252]
+                    - columnheader "Đã hoàn tiền" [ref=f11e253]
+                - rowgroup [ref=f11e254]:
+                  - row [ref=f11e255]:
+                    - cell [ref=f11e256]:
+                      - link "NM-20261201-E9DD439B" [ref=f11e257] [cursor=pointer]:
+                        - /url: /seller/orders/43f68d86-901b-4e4b-815f-1d08bf797386
+                    - cell "11:15, 01/12/2026" [ref=f11e258]
+                    - cell "Đã trả hàng" [ref=f11e259]
+                    - cell "528.000₫" [ref=f11e262]
+                    - cell "528.000₫" [ref=f11e265]
+                  - row [ref=f11e268]:
+                    - cell [ref=f11e269]:
+                      - link "NM-20261201-402716FF" [ref=f11e270] [cursor=pointer]:
+                        - /url: /seller/orders/a6a867d2-0519-4503-bd80-b157f570aebf
+                    - cell "11:15, 01/12/2026" [ref=f11e271]
+                    - cell "Hoàn tất" [ref=f11e272]
+                    - cell "489.500₫" [ref=f11e275]
+                    - cell "—" [ref=f11e278]
+            - complementary [ref=f11e279]:
+              - generic "Thông tin liên hệ khách hàng" [ref=f11e280]:
+                - generic [ref=f11e281]: Thông tin liên hệ
+                - generic [ref=f11e283]:
+                  - generic [ref=f11e284]:
+                    - generic [ref=f11e285]: Số điện thoại
+                    - generic [ref=f11e286]: 084****614
+                    - paragraph [ref=f11e287]: Số điện thoại đã được che một phần để bảo vệ thông tin khách hàng.
+                  - generic [ref=f11e288]:
+                    - generic [ref=f11e289]: Địa chỉ giao hàng gần nhất
+                    - generic [ref=f11e290]: 25 Lê Lợi, Phường Thủ Dầu Một, Thành phố Hồ Chí Minh
+                    - generic [ref=f11e291]:
+                      - generic [ref=f11e292]: "Người nhận: Lê Thu Hà"
+                      - generic [ref=f11e293]: "Số điện thoại nhận hàng: 084****614"
+              - generic "Ghi chú và tag khách hàng" [ref=f11e294]:
+                - generic [ref=f11e295]:
+                  - generic [ref=f11e296]: Ghi chú & tag
+                  - generic [ref=f11e297]: Cập nhật lúc 11:16, 01/12/2026
+                - generic [ref=f11e298]:
+                  - group [ref=f11e299]:
+                    - generic [ref=f11e300]: Ghi chú
+                    - textbox "Ghi chú" [ref=f11e301]:
+                      - /placeholder: "Ví dụ: Khách thân thiết, ưu tiên đóng gói chống sốc..."
+                      - text: Khách thân thiết, ưu tiên đóng gói chống sốc
+                    - generic [ref=f11e302]:
+                      - generic [ref=f11e303]: Chỉ hiển thị nội bộ trong cửa hàng.
+                      - generic [ref=f11e304]: 44 / 2.000
+                  - group [ref=f11e305]:
+                    - generic [ref=f11e306]: Tag
+                    - generic [ref=f11e307]:
+                      - textbox "Tag" [ref=f11e308]:
+                        - /placeholder: "Nhập tag (ví dụ: vip) rồi chọn Thêm"
+                      - button "Thêm" [disabled]
+                    - generic [ref=f11e309]:
+                      - generic [ref=f11e310]: Tối đa 20 tag, mỗi tag 1–32 ký tự.
+                      - generic [ref=f11e311]: 1 / 20
+                    - generic "Danh sách tag đã gắn" [ref=f11e312]:
+                      - generic [ref=f11e313]:
+                        - generic [ref=f11e314]: vip
+                        - button "Xóa tag vip" [ref=f11e315] [cursor=pointer]
+        - region "Thông báo alt+T"
+    - generic [ref=f11e198]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f11e199]
+      - paragraph [ref=f11e200]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f11e201]

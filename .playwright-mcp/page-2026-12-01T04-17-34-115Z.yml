@@ -1,0 +1,74 @@
+- generic [ref=f9e3]:
+  - banner [ref=f9e4]:
+    - generic [ref=f9e5]:
+      - button "Mở hoặc thu gọn thanh điều hướng" [ref=f9e6] [cursor=pointer]
+      - link "NexusMart Người bán" [ref=f9e7] [cursor=pointer]:
+        - /url: /seller
+        - generic [ref=f9e10]: NexusMart
+        - generic [ref=f9e11]: Người bán
+    - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f9e13] [cursor=pointer]:
+      - generic [ref=f9e14]: Tìm kiếm hoặc thao tác…
+      - generic [ref=f9e19]: ⌘K
+    - button "Trình đơn tài khoản" [ref=f9e21] [cursor=pointer]:
+      - generic [ref=f9e22]: XĐ
+      - generic [ref=f9e24]: Xưởng Dệt Bạch Đằng
+  - generic [ref=f9e27]:
+    - navigation "Điều hướng chính" [ref=f9e32]:
+      - generic [ref=f9e33]:
+        - generic [ref=f9e34]: Vận hành
+        - list [ref=f9e36]:
+          - listitem [ref=f9e37]:
+            - link "Tổng quan" [ref=f9e38] [cursor=pointer]:
+              - /url: /seller
+          - listitem [ref=f9e43]:
+            - link "Đơn hàng 6" [ref=f9e44] [cursor=pointer]:
+              - /url: /seller/orders
+              - generic [ref=f9e48]: Đơn hàng
+              - generic [ref=f9e49]: "6"
+          - listitem [ref=f9e50]:
+            - link "Trả hàng/Hoàn tiền" [ref=f9e51] [cursor=pointer]:
+              - /url: /seller/returns
+          - listitem [ref=f9e56]:
+            - link "Sản phẩm" [ref=f9e57] [cursor=pointer]:
+              - /url: /seller/products
+          - listitem [ref=f9e63]:
+            - link "Khuyến mãi" [ref=f9e64] [cursor=pointer]:
+              - /url: /seller/promotions
+      - generic [ref=f9e69]:
+        - generic [ref=f9e70]: Khách hàng
+        - list [ref=f9e72]:
+          - listitem [ref=f9e73]:
+            - link "Danh sách khách hàng" [ref=f9e74] [cursor=pointer]:
+              - /url: /seller/customers
+          - listitem [ref=f9e81]:
+            - link "Tin nhắn 4" [ref=f9e82] [cursor=pointer]:
+              - /url: /seller/chat
+              - generic [ref=f9e85]: Tin nhắn
+              - generic [ref=f9e86]: "4"
+          - listitem [ref=f9e87]:
+            - link "Thông báo & đánh giá" [ref=f9e88] [cursor=pointer]:
+              - /url: /seller/engagement
+      - generic [ref=f9e93]:
+        - generic [ref=f9e94]: Cửa hàng
+        - list [ref=f9e96]:
+          - listitem [ref=f9e97]:
+            - link "Thiết kế website" [ref=f9e98] [cursor=pointer]:
+              - /url: /seller/site
+          - listitem [ref=f9e104]:
+            - link "Xem website" [ref=f9e105] [cursor=pointer]:
+              - /url: http://bach-dang.nexusmart.localhost:43000
+          - listitem [ref=f9e115]:
+            - link "Tài chính" [ref=f9e116] [cursor=pointer]:
+              - /url: /seller/finance
+          - listitem [ref=f9e121]:
+            - link "Báo cáo AI" [ref=f9e122] [cursor=pointer]:
+              - /url: /seller/ai-reports
+          - listitem [ref=f9e127]:
+            - link "Hồ sơ cửa hàng" [ref=f9e128] [cursor=pointer]:
+              - /url: /seller/profile
+    - main [ref=f9e133]:
+      - status "Đang tải dữ liệu..." [ref=f9e135]
+      - region "Thông báo alt+T"
+  - generic [ref=f9e144]:
+    - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f9e145]
+    - paragraph [ref=f9e146]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
