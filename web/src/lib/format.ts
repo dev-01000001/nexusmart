@@ -72,6 +72,30 @@ export function resolveProductMaxPrice(product: {
 }
 
 /**
+ * Returns true only when `compareAtVnd` strictly exceeds the highest displayed selling price
+ * (`max(minVnd, maxVnd ?? minVnd)`), avoiding strikethrough/discount badges below a variant price.
+ */
+export function hasValidCompareAtPrice(
+  minVnd: number,
+  compareAtVnd?: number | null,
+  maxVnd?: number | null
+): compareAtVnd is number {
+  if (
+    !Number.isFinite(minVnd) ||
+    typeof compareAtVnd !== "number" ||
+    !Number.isFinite(compareAtVnd)
+  ) {
+    return false;
+  }
+  const safeMin = Math.trunc(minVnd);
+  const safeMax =
+    typeof maxVnd === "number" && Number.isFinite(maxVnd)
+      ? Math.max(safeMin, Math.trunc(maxVnd))
+      : safeMin;
+  return Math.trunc(compareAtVnd) > safeMax;
+}
+
+/**
  * Formats a signed VND delta with explicit + or true minus (`+1.250.000₫`, `−420.000₫`, `0₫`).
  */
 export function formatSignedVnd(delta: number): string {

@@ -256,3 +256,107 @@ test("GET /api/admin/shops omits whitespace-only keyword and skips bank count wh
     mock.restore();
   }
 });
+
+test("GET /api/admin/shops forwards whitelisted sort and rejects invalid sort with 400", async () => {
+  mockState.role = "admin";
+  const mock = installMockFetch(() => jsonRes({ items: [], page: 1, page_size: 15, total: 0 }));
+  try {
+    for (const sort of ["newest", "pending_first", "name"]) {
+      const okRes = await GET(
+        makeNextRequest(`http://nexusmart.localhost/api/admin/shops?sort=${sort}&page=1`)
+      );
+      assert.equal(okRes.status, 200);
+      const lastCall = mock.calls[mock.calls.length - 1];
+      assert.equal(lastCall?.params.sort, sort);
+    }
+
+    const emptySortRes = await GET(
+      makeNextRequest("http://nexusmart.localhost/api/admin/shops?sort=&page=1")
+    );
+    assert.equal(emptySortRes.status, 200);
+    assert.equal("sort" in mock.calls[mock.calls.length - 1].params, false);
+
+    const callsBeforeInvalid = mock.calls.length;
+    const badRes = await GET(
+      makeNextRequest("http://nexusmart.localhost/api/admin/shops?sort=created_at_asc")
+    );
+    assert.equal(badRes.status, 400);
+    assert.equal(
+      mock.calls.slice(callsBeforeInvalid).some((c) => c.pathname === "/api/v1/admin/shops"),
+      false,
+      "invalid sort must be rejected before calling gateway"
+    );
+  } finally {
+    mock.restore();
+  }
+});
+
+test("GET /api/admin/shops?tab_counts_only=true omits failed tab keys on partial failure and errors when all fail", async () => {
+  mockState.role = "admin";
+  // Partial failure: ACTIVE returns 503 while other tabs succeed -> omit ACTIVE instead of returning 0
+  const partialMock = installMockFetch((url) => {
+    if (url.searchParams.get("status") === "ACTIVE") {
+      return jsonRes({ error: { code: "UNAVAILABLE", message: "transient" } }, 503);
+    }
+    return jsonRes({ items: [], page: 1, page_size: 1, total: 7 });
+  });
+  try {
+    const res = await GET(
+      makeNextRequest("http://nexusmart.localhost/api/admin/shops?tab_counts_only=true")
+    );
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.tab_counts.all, 7);
+    assert.equal(body.tab_counts.PENDING, 7);
+    assert.equal(
+      "ACTIVE" in body.tab_counts,
+      false,
+      "failed tab count must be omitted so client preserves previous count instead of overwriting with 0"
+    );
+  } finally {
+    partialMock.restore();
+  }
+
+  // Total failure: every gateway call fails -> must NOT return 200
+  const totalFailMock = installMockFetch(() =>
+    jsonRes({ error: { code: "UNAVAILABLE", message: "service down" } }, 503)
+  );
+  try {
+    const res = await GET(
+      makeNextRequest("http://nexusmart.localhost/api/admin/shops?tab_counts_only=true")
+    );
+    assert.notEqual(res.status, 200, "all-failed tab_counts_only must return an error status");
+    assert.equal(res.status, 503);
+  } finally {
+    totalFailMock.restore();
+  }
+});
+
+test("GET /api/admin/shops counts keyword length by Unicode runes matching Go utf8.RuneCountInString", async () => {
+  mockState.role = "admin";
+  const mock = installMockFetch(() => jsonRes({ items: [], page: 1, page_size: 15, total: 0 }));
+  try {
+    // 60 astral emojis = 60 runes (<= 100), but 120 UTF-16 code units -> MUST be accepted
+    const sixtyEmojis = "🔥".repeat(60);
+    assert.equal(sixtyEmojis.length, 120);
+    const okRes = await GET(
+      makeNextRequest(
+        `http://nexusmart.localhost/api/admin/shops?keyword=${encodeURIComponent(sixtyEmojis)}`
+      )
+    );
+    assert.equal(okRes.status, 200);
+    const okCall = mock.calls.find((c) => c.pathname === "/api/v1/admin/shops");
+    assert.equal(okCall?.params.keyword, sixtyEmojis);
+
+    // 101 astral emojis = 101 runes (> 100) -> MUST return 400
+    const tooManyEmojis = "🔥".repeat(101);
+    const badRes = await GET(
+      makeNextRequest(
+        `http://nexusmart.localhost/api/admin/shops?keyword=${encodeURIComponent(tooManyEmojis)}`
+      )
+    );
+    assert.equal(badRes.status, 400);
+  } finally {
+    mock.restore();
+  }
+});

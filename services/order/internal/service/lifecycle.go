@@ -762,6 +762,7 @@ func (s *OrderService) SellerConfirmOrder(ctx context.Context, req *orderv1.Sell
 	if err != nil {
 		return nil, mapStoreError(err)
 	}
+	s.notifyOutbox()
 
 	return &orderv1.SellerConfirmOrderResponse{
 		Order: aggregateToProtoForCaller(*res.Order, caller),

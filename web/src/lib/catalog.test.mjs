@@ -237,6 +237,7 @@ test("mergeProducts preserves maxPrice when active SKUs have distinct prices", (
     status: "APPROVED",
     min_price_vnd: 189000,
     max_price_vnd: 259000,
+    rating_avg_x100: 460,
     skus: [
       { id: "sku-s", sku_code: "AT-S", price_vnd: 189000, available_stock: 5, is_active: true },
       { id: "sku-xl", sku_code: "AT-XL", price_vnd: 259000, available_stock: 3, is_active: true },
@@ -269,6 +270,71 @@ test("mergeProducts preserves maxPrice when active SKUs have distinct prices", (
   assert.equal(mapped.length, 2);
   assert.equal(mapped[0].price, 189000);
   assert.equal(mapped[0].maxPrice, 259000);
+  assert.equal(mapped[0].ratingAvgX100, 460);
   assert.equal(mapped[1].price, 199000);
   assert.equal(mapped[1].maxPrice, undefined);
+});
+
+test("mergeProducts drops content originalPrice when it does not exceed max variant price", () => {
+  const baseContent = PRODUCTS.find((p) => typeof p.originalPrice === "number");
+  assert.ok(baseContent);
+  const gwCats = [{ id: "cat-1", slug: baseContent.categorySlug, name: baseContent.categoryName }];
+  const categoryIndex = mergeCategories(gwCats, [
+    {
+      slug: baseContent.categorySlug,
+      name: baseContent.categoryName,
+      description: "",
+      featuredImage: "",
+    },
+  ]);
+
+  const contentWithMidOriginal = {
+    ...baseContent,
+    id: "prod-mid-orig",
+    originalPrice: 219000,
+    skus: [baseContent.skus[0]],
+  };
+  const gwRange = {
+    id: "gw-mid-orig",
+    shop_id: "shop-1",
+    category_id: "cat-1",
+    name: baseContent.name,
+    slug: baseContent.slug,
+    status: "APPROVED",
+    min_price_vnd: 189000,
+    max_price_vnd: 259000,
+    rating_avg_x100: 460,
+    skus: [
+      {
+        id: "sku-low",
+        sku_code: baseContent.skus[0].skuCode,
+        price_vnd: 189000,
+        available_stock: 5,
+        is_active: true,
+      },
+      {
+        id: "sku-high",
+        sku_code: `${baseContent.skus[0].skuCode}-XL`,
+        price_vnd: 259000,
+        available_stock: 3,
+        is_active: true,
+      },
+    ],
+  };
+
+  const [dropped] = mergeProducts([gwRange], {
+    content: [contentWithMidOriginal],
+    categories: categoryIndex,
+    shopIdByBackend: new Map(),
+  });
+  assert.equal(dropped.price, 189000);
+  assert.equal(dropped.maxPrice, 259000);
+  assert.equal(dropped.originalPrice, undefined);
+
+  const [kept] = mergeProducts([gwRange], {
+    content: [{ ...contentWithMidOriginal, originalPrice: 299000 }],
+    categories: categoryIndex,
+    shopIdByBackend: new Map(),
+  });
+  assert.equal(kept.originalPrice, 299000);
 });

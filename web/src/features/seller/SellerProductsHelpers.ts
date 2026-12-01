@@ -3,9 +3,44 @@
 
 import {
   deriveSellerProductTabCountsFromCompleteList,
+  type SellerProductFilterKey,
   type SellerProductTabCounts,
 } from "../../lib/a8-types.ts";
 import type { GwSellerProduct, GwSellerSku } from "./sellerApiTypes.ts";
+
+export function buildSellerProductsListContextKey(input: {
+  page: number;
+  filter: SellerProductFilterKey | string;
+  categoryId: string;
+  keyword: string;
+}): string {
+  return `${Math.max(1, Math.trunc(input.page || 1))}|${input.filter}|${input.categoryId}|${input.keyword}`;
+}
+
+export function shouldApplyStockUpdateToList(input: {
+  capturedContextKey: string;
+  currentContextKey: string;
+  capturedLoadSeq: number;
+  currentLoadSeq: number;
+}): boolean {
+  return (
+    input.capturedContextKey === input.currentContextKey &&
+    input.capturedLoadSeq === input.currentLoadSeq
+  );
+}
+
+/**
+ * Updates only the saved SKU's stock draft, preserving unsaved draft edits on sibling SKUs.
+ */
+export function updateStockDraftForSavedSku(
+  prevDrafts: Readonly<Record<string, string>>,
+  savedSku: Pick<GwSellerSku, "id" | "stock">
+): Record<string, string> {
+  return {
+    ...prevDrafts,
+    [savedSku.id]: String(savedSku.stock),
+  };
+}
 
 export interface StockUpdateStateInput {
   products: readonly GwSellerProduct[];

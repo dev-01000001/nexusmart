@@ -31,6 +31,12 @@ func TestUCS04_SellerConfirmOrder_EmitsOrderPreparingOutboxOnce(t *testing.T) {
 	}
 	ord := checkoutResp.GetOrders()[0]
 
+	// Drain outbox wakeup signal from CreateCheckout before testing SellerConfirmOrder.
+	select {
+	case <-h.svc.OutboxTrigger():
+	default:
+	}
+
 	confResp, err := h.svc.SellerConfirmOrder(sellerCtx, &orderv1.SellerConfirmOrderRequest{
 		OrderId: ord.GetId(),
 		ShopId:  "shop-1",
@@ -40,6 +46,11 @@ func TestUCS04_SellerConfirmOrder_EmitsOrderPreparingOutboxOnce(t *testing.T) {
 	}
 	if confResp.GetOrder().GetStatus() != orderv1.OrderStatus_ORDER_STATUS_PREPARING {
 		t.Fatalf("status = %v, want PREPARING", confResp.GetOrder().GetStatus())
+	}
+	select {
+	case <-h.svc.OutboxTrigger():
+	default:
+		t.Fatalf("expected SellerConfirmOrder to notify OutboxTrigger after commit")
 	}
 
 	var preparingCount int

@@ -70,4 +70,47 @@ func TestUCA01_AdminListShopsKeywordValidationAndForwarding(t *testing.T) {
 	if userMock.lastAdminShopsReq != nil {
 		t.Fatalf("gRPC AdminListShops must not be called for >100-rune keyword")
 	}
+
+	// 5. Valid sort values are trimmed and forwarded alongside keyword.
+	for _, tc := range []struct {
+		rawSort  string
+		wantSort string
+	}{
+		{rawSort: "", wantSort: ""},
+		{rawSort: "  newest  ", wantSort: "newest"},
+		{rawSort: "pending_first", wantSort: "pending_first"},
+		{rawSort: "name", wantSort: "name"},
+	} {
+		userMock.lastAdminShopsReq = nil
+		q := url.Values{}
+		q.Set("keyword", "gom-su")
+		if tc.rawSort != "" {
+			q.Set("sort", tc.rawSort)
+		}
+		rec = doGet(q.Encode())
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /admin/shops?sort=%q: want 200, got %d (%s)", tc.rawSort, rec.Code, rec.Body.String())
+		}
+		if userMock.lastAdminShopsReq == nil ||
+			userMock.lastAdminShopsReq.GetSort() != tc.wantSort ||
+			userMock.lastAdminShopsReq.GetKeyword() != "gom-su" {
+			t.Fatalf("sort=%q forwarded req=(sort=%q keyword=%q), want (%q, %q)",
+				tc.rawSort, userMock.lastAdminShopsReq.GetSort(), userMock.lastAdminShopsReq.GetKeyword(), tc.wantSort, "gom-su")
+		}
+	}
+
+	// 6. Invalid sort values return 400 INVALID_ARGUMENT without calling gRPC.
+	for _, badSort := range []string{"oldest", "NAME", "pending", "created_at"} {
+		userMock.lastAdminShopsReq = nil
+		rec = doGet("sort=" + url.QueryEscape(badSort))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("GET /admin/shops?sort=%q: want 400, got %d (%s)", badSort, rec.Code, rec.Body.String())
+		}
+		if !strings.Contains(rec.Body.String(), "INVALID_ARGUMENT") {
+			t.Fatalf("GET /admin/shops?sort=%q: missing INVALID_ARGUMENT in %s", badSort, rec.Body.String())
+		}
+		if userMock.lastAdminShopsReq != nil {
+			t.Fatalf("gRPC AdminListShops must not be called for invalid sort %q", badSort)
+		}
+	}
 }

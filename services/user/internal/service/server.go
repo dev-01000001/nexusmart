@@ -290,8 +290,8 @@ func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*us
 	}
 
 	var phone string
-	if normPhone := normalizeVNPhone(req.GetPhone()); normPhone != "" {
-		canon, ok := canonicalVNPhone(normPhone)
+	if rawPhone := strings.TrimSpace(req.GetPhone()); rawPhone != "" {
+		canon, ok := canonicalVNPhone(rawPhone)
 		if !ok {
 			return nil, status.Error(codes.InvalidArgument, "valid Vietnamese phone is required")
 		}
@@ -1518,11 +1518,26 @@ func (s *Server) AdminListShops(ctx context.Context, req *userv1.AdminListShopsR
 	if utf8.RuneCountInString(keyword) > 100 {
 		return nil, status.Error(codes.InvalidArgument, "keyword must be at most 100 characters")
 	}
+	var keywordID *string
+	if parsed, pErr := uuid.Parse(keyword); pErr == nil {
+		canonical := parsed.String()
+		keywordID = &canonical
+	}
+	sortBy := strings.TrimSpace(req.GetSort())
+	switch sortBy {
+	case "", "newest":
+		sortBy = "newest"
+	case "pending_first", "name":
+	default:
+		return nil, status.Error(codes.InvalidArgument, "sort must be one of: newest, pending_first, name")
+	}
 
 	shops, err := s.store.AdminListShops(ctx, db.AdminListShopsParams{
 		Status:                st,
 		BankReviewPendingOnly: pendingOnly,
 		Keyword:               keyword,
+		KeywordID:             keywordID,
+		SortBy:                sortBy,
 		PageLimit:             pageSize,
 		PageOffset:            (page - 1) * pageSize,
 	})
@@ -1533,6 +1548,7 @@ func (s *Server) AdminListShops(ctx context.Context, req *userv1.AdminListShopsR
 		Status:                st,
 		BankReviewPendingOnly: pendingOnly,
 		Keyword:               keyword,
+		KeywordID:             keywordID,
 	})
 	if err != nil {
 		return nil, status.Error(codes.Internal, "failed to count shops")

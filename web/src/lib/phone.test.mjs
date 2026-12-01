@@ -4,6 +4,7 @@ import {
   VN_PHONE_ERROR_MESSAGE,
   isValidVietnamesePhone,
   normalizeVietnamesePhone,
+  parseOptionalVietnamesePhone,
 } from "./phone.ts";
 import { sanitizeGatewayError } from "./server/error-map.ts";
 
@@ -54,6 +55,27 @@ test("isValidVietnamesePhone matches services/user vnPhoneRegexp for valid and i
 
 test("VN_PHONE_ERROR_MESSAGE matches canonical buyer Vietnamese copy", () => {
   assert.equal(VN_PHONE_ERROR_MESSAGE, "Số điện thoại chưa đúng định dạng (ví dụ 0912345678).");
+});
+
+test("parseOptionalVietnamesePhone accepts only blank input as omitted and rejects separator-only garbage", () => {
+  assert.deepEqual(parseOptionalVietnamesePhone(""), { ok: true, phone: "" });
+  assert.deepEqual(parseOptionalVietnamesePhone("   "), { ok: true, phone: "" });
+  assert.deepEqual(parseOptionalVietnamesePhone(" 0912.345-678 "), {
+    ok: true,
+    phone: "0912345678",
+  });
+  assert.deepEqual(parseOptionalVietnamesePhone("+84 912 345 678"), {
+    ok: true,
+    phone: "+84912345678",
+  });
+
+  for (const garbage of ["---", " . ", "...", ".- -.", "0112345678", "abc"]) {
+    assert.deepEqual(
+      parseOptionalVietnamesePhone(garbage),
+      { ok: false, error: VN_PHONE_ERROR_MESSAGE },
+      `expected rejection for optional phone: ${JSON.stringify(garbage)}`
+    );
+  }
 });
 
 test("sanitizeGatewayError maps user-service phone validation errors to specific Vietnamese copy", () => {

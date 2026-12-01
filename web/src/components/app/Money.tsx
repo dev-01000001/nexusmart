@@ -1,5 +1,5 @@
 import * as React from "react";
-import { formatPriceRangeVnd, formatVnd } from "@/lib/format";
+import { formatPriceRangeVnd, formatVnd, hasValidCompareAtPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export interface MoneyProps {
@@ -18,7 +18,9 @@ const SIZE_CLASSES: Record<"sm" | "md" | "lg", string> = {
 
 export function Money({ vnd, maxVnd, compareAtVnd, size = "md", className }: MoneyProps) {
   const showCompare =
-    typeof compareAtVnd === "number" && Number.isFinite(compareAtVnd) && compareAtVnd > vnd;
+    typeof compareAtVnd === "number" &&
+    compareAtVnd > vnd &&
+    hasValidCompareAtPrice(vnd, compareAtVnd, maxVnd);
 
   return (
     <span className={cn("inline-flex flex-wrap items-baseline gap-1.5 tabular-nums", className)}>

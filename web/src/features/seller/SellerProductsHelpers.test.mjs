@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyStockUpdateToProducts } from "./SellerProductsHelpers.ts";
+import {
+  applyStockUpdateToProducts,
+  buildSellerProductsListContextKey,
+  shouldApplyStockUpdateToList,
+  updateStockDraftForSavedSku,
+} from "./SellerProductsHelpers.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -180,4 +185,95 @@ test("SellerProductsClient reloads product detail after PATCH stock and applies 
     body.includes("applyStockUpdateToProducts"),
     "handleUpdateSkuStock must update products and tabCounts via applyStockUpdateToProducts"
   );
+  assert.ok(
+    /setProducts\(\s*\(prev\)\s*=>/.test(body),
+    "handleUpdateSkuStock must use functional setProducts updater to avoid stale closure overwrites"
+  );
+  assert.ok(
+    body.includes("shouldApplyStockUpdateToList"),
+    "handleUpdateSkuStock must skip list overwrites when tab/page/filter/keyword or loadSeq changed during await"
+  );
+  assert.ok(
+    body.includes("updateStockDraftForSavedSku"),
+    "handleUpdateSkuStock must update stockDrafts only for the saved SKU"
+  );
+  assert.equal(
+    body.includes("for (const item of refreshedProduct.skus"),
+    false,
+    "handleUpdateSkuStock must not overwrite unsaved drafts of sibling SKUs"
+  );
+});
+
+test("shouldApplyStockUpdateToList rejects stale list context or newer loadSeq", () => {
+  const ctxA = buildSellerProductsListContextKey({
+    page: 1,
+    filter: "all",
+    categoryId: "all",
+    keyword: "",
+  });
+  const ctxB = buildSellerProductsListContextKey({
+    page: 2,
+    filter: "all",
+    categoryId: "all",
+    keyword: "",
+  });
+  const ctxTab = buildSellerProductsListContextKey({
+    page: 1,
+    filter: "APPROVED",
+    categoryId: "all",
+    keyword: "",
+  });
+
+  assert.equal(
+    shouldApplyStockUpdateToList({
+      capturedContextKey: ctxA,
+      currentContextKey: ctxA,
+      capturedLoadSeq: 3,
+      currentLoadSeq: 3,
+    }),
+    true
+  );
+  assert.equal(
+    shouldApplyStockUpdateToList({
+      capturedContextKey: ctxA,
+      currentContextKey: ctxB,
+      capturedLoadSeq: 3,
+      currentLoadSeq: 3,
+    }),
+    false
+  );
+  assert.equal(
+    shouldApplyStockUpdateToList({
+      capturedContextKey: ctxA,
+      currentContextKey: ctxTab,
+      capturedLoadSeq: 3,
+      currentLoadSeq: 4,
+    }),
+    false
+  );
+  assert.equal(
+    shouldApplyStockUpdateToList({
+      capturedContextKey: ctxA,
+      currentContextKey: ctxA,
+      capturedLoadSeq: 3,
+      currentLoadSeq: 4,
+    }),
+    false
+  );
+});
+
+test("updateStockDraftForSavedSku updates only the saved SKU and preserves unsaved sibling drafts", () => {
+  const prevDrafts = {
+    "sku-1": "0",
+    "sku-2": "99", // unsaved draft edited by seller on sibling SKU
+    "sku-other": "42",
+  };
+  const nextDrafts = updateStockDraftForSavedSku(prevDrafts, { id: "sku-1", stock: 0 });
+  assert.deepEqual(nextDrafts, {
+    "sku-1": "0",
+    "sku-2": "99",
+    "sku-other": "42",
+  });
+  // Does not mutate previous object
+  assert.notEqual(nextDrafts, prevDrafts);
 });

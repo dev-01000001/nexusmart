@@ -275,10 +275,17 @@ WHERE (sqlc.arg(status)::text = '' OR s.status = sqlc.arg(status)::text)
   )
   AND (
       sqlc.arg(keyword)::text = ''
+      OR (sqlc.narg(keyword_id)::uuid IS NOT NULL AND s.id = sqlc.narg(keyword_id)::uuid)
       OR s.name ILIKE '%' || replace(replace(replace(sqlc.arg(keyword)::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
       OR s.slug ILIKE '%' || replace(replace(replace(sqlc.arg(keyword)::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
   )
-ORDER BY s.created_at DESC
+ORDER BY
+    CASE WHEN sqlc.arg(sort_by)::text = 'pending_first' THEN
+        CASE WHEN s.status = 'PENDING' THEN 0 ELSE 1 END
+    ELSE 0 END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'name' THEN LOWER(s.name) ELSE '' END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text <> 'name' THEN s.created_at ELSE NULL::timestamptz END DESC,
+    s.id DESC
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: AdminCountShops :one
@@ -294,6 +301,7 @@ WHERE (sqlc.arg(status)::text = '' OR s.status = sqlc.arg(status)::text)
   )
   AND (
       sqlc.arg(keyword)::text = ''
+      OR (sqlc.narg(keyword_id)::uuid IS NOT NULL AND s.id = sqlc.narg(keyword_id)::uuid)
       OR s.name ILIKE '%' || replace(replace(replace(sqlc.arg(keyword)::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
       OR s.slug ILIKE '%' || replace(replace(replace(sqlc.arg(keyword)::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
   );

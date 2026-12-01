@@ -27,7 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDiscountPercent, formatInt, formatVnd } from "@/lib/format";
+import { formatDiscountPercent, formatInt, formatVnd, hasValidCompareAtPrice } from "@/lib/format";
 import { searchProducts, suggestSpelling } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { SearchFilterControls } from "./SearchFilterControls";
@@ -129,6 +129,7 @@ export function SiteSearchResults({
           category: initialCategory.trim(),
           min_price: parseNonNegativeInt(initialMinPrice),
           max_price: parseNonNegativeInt(initialMaxPrice),
+          ...(minRatingX100 !== undefined ? { min_rating_x100: minRatingX100 } : {}),
           sort: normalizeSearchSort(initialSort),
           page: Math.max(1, Math.trunc(initialPage || 1)),
           page_size: DEFAULT_SEARCH_PAGE_SIZE,
@@ -280,9 +281,10 @@ export function SiteSearchResults({
     return resolveSpellingSuggestion({
       query,
       serverDidYouMean: result.didYouMean,
+      degradedMode: result.degradedMode,
       fallbackSuggest: suggestSpelling,
     });
-  }, [loading, errorMessage, result.items.length, result.didYouMean, query]);
+  }, [loading, errorMessage, result.items.length, result.didYouMean, result.degradedMode, query]);
 
   const totalPages = Math.max(1, Math.ceil(result.total / result.page_size));
   const safePage = Math.min(page, totalPages);
@@ -604,6 +606,16 @@ export function SiteSearchResults({
             </div>
           )}
 
+          {result.ratingFilterUnavailable && minRatingX100 !== undefined && !errorMessage && (
+            <p
+              className="rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground"
+              role="status"
+            >
+              Bộ lọc theo số sao tạm thời chưa áp dụng được lúc này; kết quả bên dưới chưa lọc theo
+              đánh giá.
+            </p>
+          )}
+
           {spellingSuggestion && (
             <p
               className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-foreground"
@@ -678,9 +690,11 @@ export function SiteSearchResults({
                     const secondaryImg =
                       item.images.map(sanitizeSearchImageUrl).find((u) => u && u !== primaryImg) ||
                       null;
-                    const hasDiscount =
-                      typeof item.originalPriceVnd === "number" &&
-                      item.originalPriceVnd > item.priceVnd;
+                    const hasDiscount = hasValidCompareAtPrice(
+                      item.priceVnd,
+                      item.originalPriceVnd,
+                      item.maxPriceVnd
+                    );
                     const stockNotice = !item.inStock
                       ? "Hết hàng"
                       : item.totalStock > 0 && item.totalStock <= 5

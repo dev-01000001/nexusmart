@@ -59,19 +59,26 @@ WHERE ($1::text = '' OR s.status = $1::text)
   )
   AND (
       $3::text = ''
+      OR ($4::uuid IS NOT NULL AND s.id = $4::uuid)
       OR s.name ILIKE '%' || replace(replace(replace($3::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
       OR s.slug ILIKE '%' || replace(replace(replace($3::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
   )
 `
 
 type AdminCountShopsParams struct {
-	Status                string `json:"status"`
-	BankReviewPendingOnly bool   `json:"bank_review_pending_only"`
-	Keyword               string `json:"keyword"`
+	Status                string  `json:"status"`
+	BankReviewPendingOnly bool    `json:"bank_review_pending_only"`
+	Keyword               string  `json:"keyword"`
+	KeywordID             *string `json:"keyword_id"`
 }
 
 func (q *Queries) AdminCountShops(ctx context.Context, arg AdminCountShopsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, adminCountShops, arg.Status, arg.BankReviewPendingOnly, arg.Keyword)
+	row := q.db.QueryRow(ctx, adminCountShops,
+		arg.Status,
+		arg.BankReviewPendingOnly,
+		arg.Keyword,
+		arg.KeywordID,
+	)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -111,19 +118,28 @@ WHERE ($1::text = '' OR s.status = $1::text)
   )
   AND (
       $3::text = ''
+      OR ($4::uuid IS NOT NULL AND s.id = $4::uuid)
       OR s.name ILIKE '%' || replace(replace(replace($3::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
       OR s.slug ILIKE '%' || replace(replace(replace($3::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
   )
-ORDER BY s.created_at DESC
-LIMIT $5 OFFSET $4
+ORDER BY
+    CASE WHEN $5::text = 'pending_first' THEN
+        CASE WHEN s.status = 'PENDING' THEN 0 ELSE 1 END
+    ELSE 0 END ASC,
+    CASE WHEN $5::text = 'name' THEN LOWER(s.name) ELSE '' END ASC,
+    CASE WHEN $5::text <> 'name' THEN s.created_at ELSE NULL::timestamptz END DESC,
+    s.id DESC
+LIMIT $7 OFFSET $6
 `
 
 type AdminListShopsParams struct {
-	Status                string `json:"status"`
-	BankReviewPendingOnly bool   `json:"bank_review_pending_only"`
-	Keyword               string `json:"keyword"`
-	PageOffset            int32  `json:"page_offset"`
-	PageLimit             int32  `json:"page_limit"`
+	Status                string  `json:"status"`
+	BankReviewPendingOnly bool    `json:"bank_review_pending_only"`
+	Keyword               string  `json:"keyword"`
+	KeywordID             *string `json:"keyword_id"`
+	SortBy                string  `json:"sort_by"`
+	PageOffset            int32   `json:"page_offset"`
+	PageLimit             int32   `json:"page_limit"`
 }
 
 type AdminListShopsRow struct {
@@ -150,6 +166,8 @@ func (q *Queries) AdminListShops(ctx context.Context, arg AdminListShopsParams) 
 		arg.Status,
 		arg.BankReviewPendingOnly,
 		arg.Keyword,
+		arg.KeywordID,
+		arg.SortBy,
 		arg.PageOffset,
 		arg.PageLimit,
 	)

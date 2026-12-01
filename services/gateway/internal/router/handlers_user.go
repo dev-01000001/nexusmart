@@ -1171,6 +1171,13 @@ func (h *handler) handleAdminListShops(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "keyword must be at most 100 characters")
 		return
 	}
+	sortBy := strings.TrimSpace(r.URL.Query().Get("sort"))
+	switch sortBy {
+	case "", "newest", "pending_first", "name":
+	default:
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "sort must be one of: newest, pending_first, name")
+		return
+	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
@@ -1178,6 +1185,7 @@ func (h *handler) handleAdminListShops(w http.ResponseWriter, r *http.Request) {
 		Status:                parseShopStatus(r.URL.Query().Get("status")),
 		BankReviewPendingOnly: httpx.ParseBoolQuery(r, "bank_review_pending"),
 		Keyword:               keyword,
+		Sort:                  sortBy,
 		Page:                  page,
 		PageSize:              pageSize,
 	})

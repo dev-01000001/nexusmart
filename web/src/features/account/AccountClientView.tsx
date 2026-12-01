@@ -55,6 +55,7 @@ import {
   VN_PHONE_ERROR_MESSAGE,
   isValidVietnamesePhone,
   normalizeVietnamesePhone,
+  parseOptionalVietnamesePhone,
 } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { getOrderStatusInfo } from "./orderMeta";
@@ -609,16 +610,17 @@ function AccountClientInner({
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = fullNameDraft.trim();
-    const cleanPhone = normalizeVietnamesePhone(phoneDraft);
+    const phoneCheck = parseOptionalVietnamesePhone(phoneDraft);
 
     if (cleanName.length < 2) {
       setProfileError("Vui lòng nhập họ và tên tối thiểu 2 ký tự.");
       return;
     }
-    if (cleanPhone && !isValidVietnamesePhone(cleanPhone)) {
-      setProfileError(VN_PHONE_ERROR_MESSAGE);
+    if (!phoneCheck.ok) {
+      setProfileError(phoneCheck.error);
       return;
     }
+    const cleanPhone = phoneCheck.phone;
 
     setProfileError(null);
     setSavingProfile(true);

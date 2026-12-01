@@ -24,6 +24,7 @@ import {
   formatVnd,
   formatVnIsoDate,
   getVnDateParts,
+  hasValidCompareAtPrice,
   resolveProductMaxPrice,
 } from "./format.ts";
 
@@ -188,4 +189,14 @@ test("resolveProductMaxPrice prefers explicit maxPrice and falls back to variant
     }),
     undefined
   );
+});
+
+test("hasValidCompareAtPrice requires compareAtVnd > max(minVnd, maxVnd)", () => {
+  assert.equal(hasValidCompareAtPrice(189_000, 219_000, 259_000), false);
+  assert.equal(hasValidCompareAtPrice(189_000, 259_000, 259_000), false);
+  assert.equal(hasValidCompareAtPrice(189_000, 299_000, 259_000), true);
+  assert.equal(hasValidCompareAtPrice(189_000, 219_000, undefined), true);
+  assert.equal(hasValidCompareAtPrice(189_000, 219_000, 189_000), true);
+  assert.equal(hasValidCompareAtPrice(189_000, 189_000, undefined), false);
+  assert.equal(hasValidCompareAtPrice(189_000, Number.NaN, 259_000), false);
 });

@@ -7,12 +7,18 @@ import { fileURLToPath } from "node:url";
 import {
   ADMIN_SHOPS_MAX_KEYWORD_LEN,
   ADMIN_SHOPS_PAGE_SIZE,
+  DEFAULT_ADMIN_SHOPS_SORT,
+  buildAdminShopLookupQuery,
   buildAdminShopsQuery,
   buildAdminShopTabCountsQuery,
   clampShopsPage,
+  countUnicodeRunes,
   createEmptyShopTabCounts,
   normalizeShopTabCounts,
+  parseAdminShopSort,
+  resolveEmptyPageReset,
   resolveShopStepAction,
+  truncateAdminShopsKeyword,
 } from "./AdminShopsHelpers.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -134,6 +140,35 @@ test("AdminShopsClient and /admin/shops page paginate via server instead of hard
     false,
     "AdminShopsClient must delegate keyword search to server instead of filtering current page in memory"
   );
+  // Mục 10: off-page ?selected=<id> lookup without changing active filters
+  assert.ok(
+    clientSrc.includes("buildAdminShopLookupQuery"),
+    "AdminShopsClient must look up off-page ?selected=<id> via buildAdminShopLookupQuery"
+  );
+  // Mục 11: server-side sort (no client-side array sort)
+  assert.equal(
+    clientSrc.includes('a.name.localeCompare(b.name, "vi")'),
+    false,
+    "AdminShopsClient must delegate sorting to server instead of sorting only current page in memory"
+  );
+  // Mục 14(a): empty page>1 resets page even when total=0
+  assert.ok(
+    clientSrc.includes("resolveEmptyPageReset"),
+    "AdminShopsClient must reset page > 1 via resolveEmptyPageReset when page becomes empty"
+  );
+  // Mục 14(b): pendingEdgeSelectRef cleared on tab/keyword/sort/sheet-close
+  assert.ok(
+    (clientSrc.match(/pendingEdgeSelectRef\.current\s*=\s*null/g) ?? []).length >= 5,
+    "AdminShopsClient must clear pendingEdgeSelectRef on tab, keyword, sort, page click, and Sheet close"
+  );
+  // Mục 15: dead props/helpers removed
+  assert.equal(
+    clientSrc.includes("initialBankPendingShops") ||
+      clientSrc.includes("initialBankPendingTotal") ||
+      clientSrc.includes("buildFallbackTabCounts"),
+    false,
+    "AdminShopsClient must remove dead initialBankPendingShops, initialBankPendingTotal, and buildFallbackTabCounts"
+  );
 
   const pageSrc = readFileSync(
     resolve(__dirname, "../../app/(admin)/admin/shops/page.tsx"),
@@ -148,4 +183,44 @@ test("AdminShopsClient and /admin/shops page paginate via server instead of hard
     pageSrc.includes("initialTotal") && pageSrc.includes("initialTabCounts"),
     "/admin/shops SSR page must pass real server initialTotal and initialTabCounts"
   );
+});
+
+test("parseAdminShopSort, buildAdminShopsQuery(sort), and buildAdminShopLookupQuery enforce backend contract", () => {
+  assert.deepEqual(parseAdminShopSort(null), { ok: true, value: undefined });
+  assert.deepEqual(parseAdminShopSort("   "), { ok: true, value: undefined });
+  assert.deepEqual(parseAdminShopSort("newest"), { ok: true, value: "newest" });
+  assert.deepEqual(parseAdminShopSort("PENDING_FIRST"), { ok: true, value: "pending_first" });
+  assert.deepEqual(parseAdminShopSort("name"), { ok: true, value: "name" });
+  assert.deepEqual(parseAdminShopSort("invalid_sort"), { ok: false });
+
+  assert.equal(
+    buildAdminShopsQuery({ tab: "PENDING", sort: DEFAULT_ADMIN_SHOPS_SORT, page: 2 }),
+    `page=2&page_size=${ADMIN_SHOPS_PAGE_SIZE}&status=PENDING&sort=pending_first`
+  );
+  assert.equal(
+    buildAdminShopLookupQuery("  550e8400-e29b-41d4-a716-446655440000  "),
+    "page=1&page_size=1&keyword=550e8400-e29b-41d4-a716-446655440000"
+  );
+  assert.equal(buildAdminShopLookupQuery("   "), null);
+});
+
+test("resolveEmptyPageReset resets page > 1 to page 1 when total drops to 0 or clamps to last page", () => {
+  assert.equal(resolveEmptyPageReset(2, 0, 0, 15), 1);
+  assert.equal(resolveEmptyPageReset(5, 0, 0, 15), 1);
+  assert.equal(resolveEmptyPageReset(3, 0, 15, 15), 1);
+  assert.equal(resolveEmptyPageReset(4, 0, 31, 15), 3);
+  assert.equal(resolveEmptyPageReset(1, 0, 0, 15), null);
+  assert.equal(resolveEmptyPageReset(2, 5, 20, 15), null);
+});
+
+test("countUnicodeRunes and truncateAdminShopsKeyword count runes instead of UTF-16 code units", () => {
+  const sixtyEmojis = "🔥".repeat(60);
+  assert.equal(sixtyEmojis.length, 120);
+  assert.equal(countUnicodeRunes(sixtyEmojis), 60);
+  assert.equal(truncateAdminShopsKeyword(`  ${sixtyEmojis}  `), sixtyEmojis);
+
+  const manyEmojis = "🔥".repeat(105);
+  const truncated = truncateAdminShopsKeyword(manyEmojis);
+  assert.equal(countUnicodeRunes(truncated), ADMIN_SHOPS_MAX_KEYWORD_LEN);
+  assert.equal(truncated, "🔥".repeat(100));
 });

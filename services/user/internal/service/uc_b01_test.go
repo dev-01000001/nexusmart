@@ -19,6 +19,10 @@ func TestUCB01_RegisterPhoneValidation(t *testing.T) {
 		"0123456789",
 		"09123456789",
 		"+1 555-123-4567",
+		"---",
+		" . ",
+		"...",
+		" - . - ",
 	}
 	for i, badPhone := range invalidCases {
 		email := "b01-invalid-" + string(rune('a'+i)) + "@example.com"

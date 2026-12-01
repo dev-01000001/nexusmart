@@ -13,11 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { focusAndShakeInvalid } from "@/features/commerce/formFeedback";
 import { ApiError, api } from "@/lib/api";
-import {
-  VN_PHONE_ERROR_MESSAGE,
-  isValidVietnamesePhone,
-  normalizeVietnamesePhone,
-} from "@/lib/phone";
+import { parseOptionalVietnamesePhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { safeNextPath } from "./accountTypes";
 import { resolvePostLoginPath, type AuthVariant } from "./authRedirect";
@@ -502,7 +498,7 @@ function RegisterFormInner({
     e.preventDefault();
     const cleanName = fullName.trim();
     const cleanEmail = email.trim();
-    const cleanPhone = normalizeVietnamesePhone(phone);
+    const phoneCheck = parseOptionalVietnamesePhone(phone);
 
     const nextErrors: Partial<Record<RegFieldKey, string>> = {};
     if (cleanName.length < 2) {
@@ -511,8 +507,8 @@ function RegisterFormInner({
     if (!EMAIL_RE.test(cleanEmail)) {
       nextErrors.email = "Email chưa đúng định dạng.";
     }
-    if (cleanPhone && !isValidVietnamesePhone(cleanPhone)) {
-      nextErrors.phone = VN_PHONE_ERROR_MESSAGE;
+    if (!phoneCheck.ok) {
+      nextErrors.phone = phoneCheck.error;
     }
     if (password.length < 8) {
       nextErrors.password = "Mật khẩu cần tối thiểu 8 ký tự.";
@@ -521,12 +517,14 @@ function RegisterFormInner({
       nextErrors.confirmPassword = "Mật khẩu nhập lại chưa khớp.";
     }
 
-    if (Object.keys(nextErrors).length > 0) {
+    if (Object.keys(nextErrors).length > 0 || !phoneCheck.ok) {
       setFieldErrors(nextErrors);
       setFormError(null);
       setErrorPulse((n) => n + 1);
       return;
     }
+
+    const cleanPhone = phoneCheck.phone;
 
     setFieldErrors({});
     setFormError(null);

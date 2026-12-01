@@ -100,6 +100,7 @@ function toGwProducts(rawProducts: readonly GatewayProduct[] | null | undefined)
     status: p.status,
     min_price_vnd: p.min_price_vnd,
     max_price_vnd: p.max_price_vnd,
+    rating_avg_x100: p.rating_avg_x100,
     created_at: p.created_at,
     skus: (p.skus ?? []).map((s) => ({
       id: s.id,

@@ -1335,8 +1335,11 @@ func (m *memStore) AdminListShops(_ context.Context, arg db.AdminListShopsParams
 		if arg.BankReviewPendingOnly && !pending {
 			continue
 		}
-		if kw != "" && !strings.Contains(strings.ToLower(sh.Name), kw) && !strings.Contains(strings.ToLower(sh.Slug), kw) {
-			continue
+		if kw != "" {
+			idMatch := arg.KeywordID != nil && strings.EqualFold(sh.ID, *arg.KeywordID)
+			if !idMatch && !strings.Contains(strings.ToLower(sh.Name), kw) && !strings.Contains(strings.ToLower(sh.Slug), kw) {
+				continue
+			}
 		}
 		rows = append(rows, db.AdminListShopsRow{
 			ID:                 sh.ID,
@@ -1358,10 +1361,35 @@ func (m *memStore) AdminListShops(_ context.Context, arg db.AdminListShopsParams
 		})
 	}
 	sort.Slice(rows, func(i, j int) bool {
-		if !rows[i].CreatedAt.Equal(rows[j].CreatedAt) {
-			return rows[i].CreatedAt.After(rows[j].CreatedAt)
+		switch arg.SortBy {
+		case "pending_first":
+			pi, pj := 1, 1
+			if rows[i].Status == ShopStatusPending {
+				pi = 0
+			}
+			if rows[j].Status == ShopStatusPending {
+				pj = 0
+			}
+			if pi != pj {
+				return pi < pj
+			}
+			if !rows[i].CreatedAt.Equal(rows[j].CreatedAt) {
+				return rows[i].CreatedAt.After(rows[j].CreatedAt)
+			}
+			return rows[i].ID > rows[j].ID
+		case "name":
+			ni := strings.ToLower(rows[i].Name)
+			nj := strings.ToLower(rows[j].Name)
+			if ni != nj {
+				return ni < nj
+			}
+			return rows[i].ID > rows[j].ID
+		default:
+			if !rows[i].CreatedAt.Equal(rows[j].CreatedAt) {
+				return rows[i].CreatedAt.After(rows[j].CreatedAt)
+			}
+			return rows[i].ID > rows[j].ID
 		}
-		return rows[i].ID > rows[j].ID
 	})
 	offset := int(arg.PageOffset)
 	if offset < 0 {
@@ -1389,8 +1417,11 @@ func (m *memStore) AdminCountShops(_ context.Context, arg db.AdminCountShopsPara
 		if arg.BankReviewPendingOnly && !m.hasPendingBankReviewLocked(sh.ID) {
 			continue
 		}
-		if kw != "" && !strings.Contains(strings.ToLower(sh.Name), kw) && !strings.Contains(strings.ToLower(sh.Slug), kw) {
-			continue
+		if kw != "" {
+			idMatch := arg.KeywordID != nil && strings.EqualFold(sh.ID, *arg.KeywordID)
+			if !idMatch && !strings.Contains(strings.ToLower(sh.Name), kw) && !strings.Contains(strings.ToLower(sh.Slug), kw) {
+				continue
+			}
 		}
 		total++
 	}

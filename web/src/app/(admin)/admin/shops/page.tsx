@@ -10,6 +10,7 @@ import { AdminShopsClient } from "@/features/admin/AdminShopsClient";
 import {
   ADMIN_SHOPS_PAGE_SIZE,
   ADMIN_SHOP_STATUS_TABS,
+  DEFAULT_ADMIN_SHOPS_SORT,
   createEmptyShopTabCounts,
   type ShopTabCounts,
 } from "@/features/admin/AdminShopsHelpers";
@@ -51,7 +52,7 @@ export default async function AdminShopApprovalsPage() {
 
   const [allRes, statusCountsOutcomes, bankCountRes] = await Promise.all([
     gw<PaginatedResponse<GatewayShop>>("/api/v1/admin/shops", {
-      query: { page: 1, page_size: ADMIN_SHOPS_PAGE_SIZE },
+      query: { page: 1, page_size: ADMIN_SHOPS_PAGE_SIZE, sort: DEFAULT_ADMIN_SHOPS_SORT },
     })
       .then((res) => ({
         items: res.items ?? [],

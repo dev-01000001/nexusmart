@@ -3,7 +3,12 @@ import Link from "next/link";
 import type { Product } from "@/data/products";
 import { Money } from "@/components/app/Money";
 import { Badge } from "@/components/ui/badge";
-import { formatDiscountPercent, formatInt, resolveProductMaxPrice } from "@/lib/format";
+import {
+  formatDiscountPercent,
+  formatInt,
+  hasValidCompareAtPrice,
+  resolveProductMaxPrice,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { SiteCardStyle } from "./templateTypes";
 import { sanitizeSafeImageUrl } from "./templateValidator";
@@ -45,9 +50,8 @@ export function SiteProductCard({
   const displayPrice = product.price;
   const maxDisplayPrice = resolveProductMaxPrice(product);
   const comparePrice = product.originalPrice;
-  const hasDiscount = typeof comparePrice === "number" && comparePrice > displayPrice;
-  const discountLabel =
-    hasDiscount && comparePrice ? formatDiscountPercent(comparePrice, displayPrice) : "";
+  const hasDiscount = hasValidCompareAtPrice(displayPrice, comparePrice, maxDisplayPrice);
+  const discountLabel = hasDiscount ? formatDiscountPercent(comparePrice, displayPrice) : "";
 
   const totalStock = product.skus.reduce((sum, sku) => sum + Math.max(0, sku.stock), 0);
   const stockNotice =

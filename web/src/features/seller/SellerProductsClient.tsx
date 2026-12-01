@@ -116,7 +116,12 @@ import {
   type GwSellerProduct,
   type GwSellerSku,
 } from "./sellerApiTypes";
-import { applyStockUpdateToProducts } from "./SellerProductsHelpers";
+import {
+  applyStockUpdateToProducts,
+  buildSellerProductsListContextKey,
+  shouldApplyStockUpdateToList,
+  updateStockDraftForSavedSku,
+} from "./SellerProductsHelpers";
 import { parseUiState } from "./types";
 
 function formatPriceRange(p: GwSellerProduct): string {
@@ -279,6 +284,18 @@ export function SellerProductsClient({
   const historyLoadSeqRef = useRef(0);
   const tabCountsLoadSeqRef = useRef(0);
   const skippedInitialProductsFetchRef = useRef(initialFilter === "all");
+  const listContextKey = buildSellerProductsListContextKey({
+    page,
+    filter,
+    categoryId: categoryFilter,
+    keyword: debouncedQuery,
+  });
+  const listContextKeyRef = useRef(listContextKey);
+  const productsRef = useRef(products);
+  const totalProductsRef = useRef(totalProducts);
+  listContextKeyRef.current = listContextKey;
+  productsRef.current = products;
+  totalProductsRef.current = totalProducts;
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -604,6 +621,8 @@ export function SellerProductsClient({
     }
     setSavingSkuId(sku.id);
     setConflictNotice(null);
+    const capturedContextKey = listContextKeyRef.current;
+    const capturedLoadSeq = productsLoadSeqRef.current;
     try {
       const res = await api<{ sku?: GwSellerSku }>(
         `/api/seller/skus/${encodeURIComponent(sku.id)}/stock`,
@@ -629,40 +648,65 @@ export function SellerProductsClient({
             refreshedProduct = null;
           }
         }
+        const canApplyToCurrentList = shouldApplyStockUpdateToList({
+          capturedContextKey,
+          currentContextKey: listContextKeyRef.current,
+          capturedLoadSeq,
+          currentLoadSeq: productsLoadSeqRef.current,
+        });
         if (refreshedProduct) {
-          const { nextProducts, nextTabCounts } = applyStockUpdateToProducts({
-            products,
-            updatedSku: updated,
-            refreshedProduct,
-            totalProducts,
-            canDeriveTabCounts:
-              page === 1 && filter === "all" && categoryFilter === "all" && !debouncedQuery,
-          });
-          setProducts(nextProducts);
-          setStockDrafts((prev) => {
-            const next = { ...prev, [updated.id]: String(updated.stock) };
-            for (const item of refreshedProduct.skus ?? []) {
-              next[item.id] = String(item.stock);
-            }
-            return next;
-          });
-          if (historyTarget && historyTarget.sku.id === sku.id) {
-            const refreshedSku =
-              (refreshedProduct.skus ?? []).find((item) => item.id === sku.id) ?? updated;
-            setHistoryTarget((prev) =>
-              prev ? { ...prev, product: refreshedProduct, sku: refreshedSku } : prev
+          const savedSku =
+            (refreshedProduct.skus ?? []).find((item) => item.id === updated.id) ?? updated;
+          setStockDrafts((prev) => updateStockDraftForSavedSku(prev, savedSku));
+          setHistoryTarget((prev) =>
+            prev && prev.sku.id === sku.id
+              ? { ...prev, product: refreshedProduct, sku: savedSku }
+              : prev
+          );
+          if (canApplyToCurrentList) {
+            const canDerive =
+              page === 1 && filter === "all" && categoryFilter === "all" && !debouncedQuery;
+            const { nextTabCounts } = applyStockUpdateToProducts({
+              products: productsRef.current,
+              updatedSku: updated,
+              refreshedProduct,
+              totalProducts: totalProductsRef.current,
+              canDeriveTabCounts: canDerive,
+            });
+            setProducts(
+              (prev) =>
+                applyStockUpdateToProducts({
+                  products: prev,
+                  updatedSku: updated,
+                  refreshedProduct,
+                  totalProducts: totalProductsRef.current,
+                  canDeriveTabCounts: false,
+                }).nextProducts
             );
-          }
-          if (nextTabCounts) {
-            setTabCounts(nextTabCounts);
+            if (nextTabCounts) {
+              setTabCounts(nextTabCounts);
+            } else {
+              void loadTabCounts();
+            }
           } else {
             void loadTabCounts();
           }
-        } else {
+        } else if (canApplyToCurrentList) {
           await refreshAll();
+        } else {
+          void loadTabCounts();
         }
-      } else {
+      } else if (
+        shouldApplyStockUpdateToList({
+          capturedContextKey,
+          currentContextKey: listContextKeyRef.current,
+          capturedLoadSeq,
+          currentLoadSeq: productsLoadSeqRef.current,
+        })
+      ) {
         await refreshAll();
+      } else {
+        void loadTabCounts();
       }
       showToast(`Đã cập nhật tồn kho ${sku.sku_code} thành ${formatInt(newStock)} sản phẩm.`);
     } catch (err) {
@@ -671,7 +715,16 @@ export function SellerProductsClient({
           "Dữ liệu vừa thay đổi ở phiên khác, hệ thống đã tải lại tồn kho mới nhất. Vui lòng kiểm tra và lưu lại.";
         setConflictNotice(msg);
         showToast("Dữ liệu vừa thay đổi, đang tải lại tồn kho mới nhất.");
-        await refreshAll();
+        if (
+          shouldApplyStockUpdateToList({
+            capturedContextKey,
+            currentContextKey: listContextKeyRef.current,
+            capturedLoadSeq,
+            currentLoadSeq: productsLoadSeqRef.current,
+          })
+        ) {
+          await refreshAll();
+        }
       } else {
         showToast(getErrorMessage(err, "Không thể cập nhật tồn kho SKU. Vui lòng thử lại."));
       }

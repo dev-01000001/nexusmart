@@ -147,6 +147,7 @@ export interface Product {
   faqs?: ProductFaqItem[];
   wishlistCount?: number;
   salesRank?: number;
+  ratingAvgX100?: number;
   createdAt?: string;
   shopSizeChart?: ShopSizeChartKind;
   collectionSlugs?: string[];

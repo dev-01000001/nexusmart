@@ -311,6 +311,7 @@ message AdminListShopsRequest {
   int32 page_size = 3;
   bool bank_review_pending_only = 4;
   string keyword = 5;
+  string sort = 6;
 }
 
 message AdminListShopsResponse {

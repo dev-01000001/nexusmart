@@ -129,6 +129,92 @@ func TestUCA01_AdminListShopsKeywordFilter(t *testing.T) {
 	}); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf(">100 runes: want InvalidArgument, got %v", err)
 	}
+
+	// 8. Keyword matching exact shop UUID (lowercase and uppercase) works for deep-link ?selected=<id>.
+	for _, kw := range []string{s2, strings.ToUpper(s2)} {
+		resp, err = srv.AdminListShops(adminCtx, &userv1.AdminListShopsRequest{
+			Keyword:  kw,
+			Page:     1,
+			PageSize: 15,
+		})
+		if err != nil || resp.GetTotal() != 1 || len(resp.GetShops()) != 1 || resp.GetShops()[0].GetId() != s2 {
+			t.Fatalf("UUID keyword %q: want total=1 [%s], got total=%d shops=%+v err=%v", kw, s2, resp.GetTotal(), resp.GetShops(), err)
+		}
+	}
+
+	// 9. Invalid sort returns InvalidArgument.
+	for _, badSort := range []string{"oldest", "NAME", "pending"} {
+		if _, err := srv.AdminListShops(adminCtx, &userv1.AdminListShopsRequest{
+			Sort: badSort,
+		}); status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("sort=%q: want InvalidArgument, got %v", badSort, err)
+		}
+	}
+
+	// 10. Sort modes + stable s.id DESC tie-breaker across pages.
+	// Seed two shops with identical created_at and identical case-folded name to test tie-breaker.
+	sameTime := now.Add(-10 * time.Minute)
+	tieLow := "00000000-0000-4000-8000-000000000001"
+	tieHigh := "00000000-0000-4000-8000-000000000009"
+	seedShop(tieLow, "alpha shop", "alpha-low", ShopStatusPending, sameTime, false)
+	seedShop(tieHigh, "Alpha Shop", "alpha-high", ShopStatusPending, sameTime, false)
+
+	// 10a. pending_first across 3 pages of 2 -> all 4 PENDING shops first (s3, s1, tieHigh, tieLow), then ACTIVE (s4, s2).
+	var pendingFirstIDs []string
+	for page := int32(1); page <= 3; page++ {
+		pResp, pErr := srv.AdminListShops(adminCtx, &userv1.AdminListShopsRequest{
+			Sort:     "pending_first",
+			Page:     page,
+			PageSize: 2,
+		})
+		if pErr != nil || pResp.GetTotal() != 6 || len(pResp.GetShops()) != 2 {
+			t.Fatalf("pending_first page %d: total=%d len=%d err=%v", page, pResp.GetTotal(), len(pResp.GetShops()), pErr)
+		}
+		for _, sh := range pResp.GetShops() {
+			pendingFirstIDs = append(pendingFirstIDs, sh.GetId())
+		}
+	}
+	wantPendingFirst := []string{s3, s1, tieHigh, tieLow, s4, s2}
+	for i, wantID := range wantPendingFirst {
+		if pendingFirstIDs[i] != wantID {
+			t.Fatalf("pending_first[%d] = %s, want %s (full=%v)", i, pendingFirstIDs[i], wantID, pendingFirstIDs)
+		}
+	}
+
+	// 10b. name A->Z case-insensitive with s.id DESC tie-breaker (tieHigh before tieLow).
+	nameResp, err := srv.AdminListShops(adminCtx, &userv1.AdminListShopsRequest{
+		Sort:     "name",
+		Page:     1,
+		PageSize: 15,
+	})
+	if err != nil || nameResp.GetTotal() != 6 || len(nameResp.GetShops()) != 6 {
+		t.Fatalf("sort=name: total=%d len=%d err=%v", nameResp.GetTotal(), len(nameResp.GetShops()), err)
+	}
+	if nameResp.GetShops()[0].GetId() != tieHigh || nameResp.GetShops()[1].GetId() != tieLow {
+		t.Fatalf("sort=name tie-breaker: first two = [%s, %s], want [%s, %s]",
+			nameResp.GetShops()[0].GetId(), nameResp.GetShops()[1].GetId(), tieHigh, tieLow)
+	}
+	for i := 1; i < len(nameResp.GetShops()); i++ {
+		prev := strings.ToLower(nameResp.GetShops()[i-1].GetName())
+		cur := strings.ToLower(nameResp.GetShops()[i].GetName())
+		if prev > cur {
+			t.Fatalf("sort=name not ascending at %d: %q > %q", i, prev, cur)
+		}
+	}
+
+	// 10c. newest tie-breaker: tieHigh appears before tieLow for identical created_at.
+	newestResp, err := srv.AdminListShops(adminCtx, &userv1.AdminListShopsRequest{
+		Sort:     "newest",
+		Page:     1,
+		PageSize: 15,
+	})
+	if err != nil || newestResp.GetTotal() != 6 {
+		t.Fatalf("sort=newest: total=%d err=%v", newestResp.GetTotal(), err)
+	}
+	if newestResp.GetShops()[4].GetId() != tieHigh || newestResp.GetShops()[5].GetId() != tieLow {
+		t.Fatalf("sort=newest tie-breaker: last two = [%s, %s], want [%s, %s]",
+			newestResp.GetShops()[4].GetId(), newestResp.GetShops()[5].GetId(), tieHigh, tieLow)
+	}
 }
 
 func TestUCA01_AdminListShopsKeywordFilter_Postgres(t *testing.T) {
@@ -226,5 +312,84 @@ func TestUCA01_AdminListShopsKeywordFilter_Postgres(t *testing.T) {
 	})
 	if err != nil || resp.GetTotal() != 1 || len(resp.GetShops()) != 1 || resp.GetShops()[0].GetId() != s2 {
 		t.Fatalf("PG active slug filter: want total=1 [%s], got total=%d err=%v", s2, resp.GetTotal(), err)
+	}
+
+	// 6. Keyword matching exact shop UUID (lowercase and uppercase) without casting errors on non-UUID strings.
+	for _, kw := range []string{s2, strings.ToUpper(s2)} {
+		resp, err = srv.AdminListShops(adminCtx, &userv1.AdminListShopsRequest{
+			Keyword:  kw,
+			Page:     1,
+			PageSize: 15,
+		})
+		if err != nil || resp.GetTotal() != 1 || len(resp.GetShops()) != 1 || resp.GetShops()[0].GetId() != s2 {
+			t.Fatalf("PG UUID keyword %q: want total=1 [%s], got total=%d shops=%+v err=%v", kw, s2, resp.GetTotal(), resp.GetShops(), err)
+		}
+	}
+
+	// 7. Sort modes (pending_first across pages, name A->Z, tie-breaker s.id DESC) on real Postgres.
+	seedPGShopAt := func(id, name, slug, st string, ts time.Time) {
+		t.Helper()
+		uid := insertPGUserWithRole(ctx, t, pool, "Owner "+slug, "pg-"+slug+"@example.com", RoleBuyer)
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO shops (id, owner_user_id, name, slug, status, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $6)
+		`, id, uid, name, slug, st, ts); err != nil {
+			t.Fatalf("insert shop %s: %v", slug, err)
+		}
+	}
+	tieTS := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Microsecond)
+	tieLow := "00000000-0000-4000-8000-000000000001"
+	tieHigh := "00000000-0000-4000-8000-000000000009"
+	seedPGShopAt(tieLow, "alpha pg shop", "alpha-pg-low", ShopStatusPending, tieTS)
+	seedPGShopAt(tieHigh, "Alpha PG Shop", "alpha-pg-high", ShopStatusPending, tieTS)
+
+	// 7a. pending_first across 3 pages of 2 -> all 4 PENDING shops appear before the 2 ACTIVE shops, with no duplicates.
+	seen := make(map[string]bool)
+	var statuses []userv1.ShopStatus
+	var orderedIDs []string
+	for page := int32(1); page <= 3; page++ {
+		pResp, pErr := srv.AdminListShops(adminCtx, &userv1.AdminListShopsRequest{
+			Sort:     "pending_first",
+			Page:     page,
+			PageSize: 2,
+		})
+		if pErr != nil || pResp.GetTotal() != 6 || len(pResp.GetShops()) != 2 {
+			t.Fatalf("PG pending_first page %d: total=%d len=%d err=%v", page, pResp.GetTotal(), len(pResp.GetShops()), pErr)
+		}
+		for _, sh := range pResp.GetShops() {
+			if seen[sh.GetId()] {
+				t.Fatalf("PG pending_first duplicate shop %s across pages", sh.GetId())
+			}
+			seen[sh.GetId()] = true
+			statuses = append(statuses, sh.GetStatus())
+			orderedIDs = append(orderedIDs, sh.GetId())
+		}
+	}
+	for i := 0; i < 4; i++ {
+		if statuses[i] != userv1.ShopStatus_SHOP_STATUS_PENDING {
+			t.Fatalf("PG pending_first[%d] status = %v, want PENDING (all=%v)", i, statuses[i], statuses)
+		}
+	}
+	for i := 4; i < 6; i++ {
+		if statuses[i] == userv1.ShopStatus_SHOP_STATUS_PENDING {
+			t.Fatalf("PG pending_first[%d] status = PENDING after non-pending (all=%v)", i, statuses)
+		}
+	}
+	if orderedIDs[2] != tieHigh || orderedIDs[3] != tieLow {
+		t.Fatalf("PG pending_first tie-breaker: got [%s, %s], want [%s, %s]", orderedIDs[2], orderedIDs[3], tieHigh, tieLow)
+	}
+
+	// 7b. name A->Z case-insensitive with s.id DESC tie-breaker.
+	nameResp, err := srv.AdminListShops(adminCtx, &userv1.AdminListShopsRequest{
+		Sort:     "name",
+		Page:     1,
+		PageSize: 15,
+	})
+	if err != nil || nameResp.GetTotal() != 6 || len(nameResp.GetShops()) != 6 {
+		t.Fatalf("PG sort=name: total=%d len=%d err=%v", nameResp.GetTotal(), len(nameResp.GetShops()), err)
+	}
+	if nameResp.GetShops()[0].GetId() != tieHigh || nameResp.GetShops()[1].GetId() != tieLow {
+		t.Fatalf("PG sort=name tie-breaker: first two = [%s, %s], want [%s, %s]",
+			nameResp.GetShops()[0].GetId(), nameResp.GetShops()[1].GetId(), tieHigh, tieLow)
 	}
 }

@@ -18,3 +18,21 @@ export function normalizeVietnamesePhone(raw: string): string {
 export function isValidVietnamesePhone(raw: string): boolean {
   return VN_PHONE_REGEX.test(normalizeVietnamesePhone(raw));
 }
+
+/**
+ * Validates an optional Vietnamese phone field matching backend `Register` rules:
+ * `raw.trim() === ""` means omitted; any non-blank input (including separator-only
+ * values like `"---"` or `" . "`) must satisfy `isValidVietnamesePhone`.
+ */
+export function parseOptionalVietnamesePhone(
+  raw: string
+): { ok: true; phone: string } | { ok: false; error: string } {
+  if (raw.trim() === "") {
+    return { ok: true, phone: "" };
+  }
+  const normalized = normalizeVietnamesePhone(raw);
+  if (!isValidVietnamesePhone(normalized)) {
+    return { ok: false, error: VN_PHONE_ERROR_MESSAGE };
+  }
+  return { ok: true, phone: normalized };
+}

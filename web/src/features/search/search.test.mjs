@@ -281,6 +281,24 @@ test("normalizeSearchResponse preserves camelCase BFF item fields (priceVnd, ori
   assert.equal(res.items[0].totalStock, 178);
   assert.equal(res.items[0].inStock, true);
   assert.deepEqual(res.facets.categories, [{ value: "ao-thun", label: "Áo thun", count: 1 }]);
+
+  // originalPriceVnd <= maxPriceVnd must be omitted so range cards never show a lower strikethrough price.
+  const midOrigRes = normalizeSearchResponse(
+    {
+      items: [
+        {
+          ...bffPayload.items[0],
+          priceVnd: 189000,
+          maxPriceVnd: 259000,
+          originalPriceVnd: 219000,
+        },
+      ],
+      total: 1,
+    },
+    { shopId: "shop-a" }
+  );
+  assert.equal(midOrigRes.items[0].maxPriceVnd, 259000);
+  assert.equal(midOrigRes.items[0].originalPriceVnd, undefined);
 });
 
 test("normalizeSuggestResponse maps real gateway payload: products first, filters foreign shops, omits shops, dedupes and caps at 8", () => {
@@ -724,7 +742,7 @@ test("GET /api/search route forwards valid min_rating_x100 and rejects out-of-ra
   assert.equal(captured.length, 2);
 });
 
-test("resolveSpellingSuggestion prefers server didYouMean and falls back to static dictionary only when empty", () => {
+test("resolveSpellingSuggestion prefers server didYouMean and falls back to static dictionary only on degraded fallback", () => {
   let fallbackCalled = 0;
   const fallback = (q) => {
     fallbackCalled += 1;
@@ -736,17 +754,41 @@ test("resolveSpellingSuggestion prefers server didYouMean and falls back to stat
     resolveSpellingSuggestion({
       query: "ao thunn",
       serverDidYouMean: "áo thun compact",
+      degradedMode: "",
       fallbackSuggest: fallback,
     }),
     "áo thun compact"
   );
   assert.equal(fallbackCalled, 0);
 
-  // Empty/missing server suggestion falls back to static dictionary (e.g. ListProducts fallback).
+  // Normal search with empty server suggestion must NOT fall back to the static fashion dictionary
+  // (e.g. a pottery shop searching "ao thunn" must not get "áo thun").
   assert.equal(
     resolveSpellingSuggestion({
       query: "ao thunn",
       serverDidYouMean: "",
+      degradedMode: "",
+      fallbackSuggest: fallback,
+    }),
+    null
+  );
+  assert.equal(
+    resolveSpellingSuggestion({
+      query: "ao thunn",
+      serverDidYouMean: undefined,
+      degradedMode: "keyword_only",
+      fallbackSuggest: fallback,
+    }),
+    null
+  );
+  assert.equal(fallbackCalled, 0);
+
+  // Degraded fallback paths (gateway product_fallback or local_fallback) may use static dictionary.
+  assert.equal(
+    resolveSpellingSuggestion({
+      query: "ao thunn",
+      serverDidYouMean: "",
+      degradedMode: "product_fallback",
       fallbackSuggest: fallback,
     }),
     "áo thun"
@@ -757,6 +799,7 @@ test("resolveSpellingSuggestion prefers server didYouMean and falls back to stat
     resolveSpellingSuggestion({
       query: "ao thunn",
       serverDidYouMean: undefined,
+      degradedMode: "local_fallback",
       fallbackSuggest: fallback,
     }),
     "áo thun"
@@ -768,6 +811,7 @@ test("resolveSpellingSuggestion prefers server didYouMean and falls back to stat
     resolveSpellingSuggestion({
       query: "Áo thun",
       serverDidYouMean: "áo thun",
+      degradedMode: "product_fallback",
       fallbackSuggest: fallback,
     }),
     null
@@ -776,8 +820,59 @@ test("resolveSpellingSuggestion prefers server didYouMean and falls back to stat
     resolveSpellingSuggestion({
       query: "   ",
       serverDidYouMean: "áo thun",
+      degradedMode: "product_fallback",
       fallbackSuggest: fallback,
     }),
     null
   );
+});
+
+test("runFallbackProductSearch filters by min_rating_x100 when scores exist and flags ratingFilterUnavailable when absent", () => {
+  const identitySearch = (_q, catalog) => catalog;
+  const baseProd = {
+    slug: "p",
+    shopId: "shop-a",
+    name: "Sản phẩm",
+    description: "",
+    categorySlug: "ao-thun",
+    categoryName: "Áo thun",
+    price: 200000,
+    image: "/a.png",
+    gallery: [],
+    skus: [{ stock: 5, price: 200000 }],
+    gsm: 0,
+  };
+
+  // Case 1: fallback products include ratingAvgX100 -> filter strictly >= min_rating_x100
+  const ratedCatalog = [
+    { ...baseProd, id: "high", name: "4.8 sao", ratingAvgX100: 480 },
+    { ...baseProd, id: "edge", name: "4.0 sao", ratingAvgX100: 400 },
+    { ...baseProd, id: "low", name: "3.5 sao", ratingAvgX100: 350 },
+    { ...baseProd, id: "none", name: "Chưa đánh giá", ratingAvgX100: 0 },
+  ];
+  const ratedRes = runFallbackProductSearch(
+    ratedCatalog,
+    { q: "", category: "", min_rating_x100: 400, sort: "relevance", page: 1, page_size: 12 },
+    identitySearch
+  );
+  assert.equal(ratedRes.degradedMode, "local_fallback");
+  assert.equal(ratedRes.ratingFilterUnavailable, undefined);
+  assert.deepEqual(
+    ratedRes.items.map((i) => i.id),
+    ["high", "edge"]
+  );
+  assert.equal(ratedRes.total, 2);
+
+  // Case 2: fallback products lack ratingAvgX100 -> mark ratingFilterUnavailable so UI warns buyer
+  const unratedCatalog = [
+    { ...baseProd, id: "u1", name: "SP 1" },
+    { ...baseProd, id: "u2", name: "SP 2" },
+  ];
+  const unratedRes = runFallbackProductSearch(
+    unratedCatalog,
+    { q: "", category: "", min_rating_x100: 400, sort: "relevance", page: 1, page_size: 12 },
+    identitySearch
+  );
+  assert.equal(unratedRes.degradedMode, "local_fallback");
+  assert.equal(unratedRes.ratingFilterUnavailable, true);
 });

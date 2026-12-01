@@ -18,7 +18,7 @@ import type {
 import type { Shop } from "../data/shops";
 import type { Voucher, VoucherScope } from "../data/vouchers";
 import type { FlashSaleItem, FlashSaleSlot, FlashSlotStatus } from "../data/flash-sale";
-import { formatVnd, getVnDateParts } from "./format.ts";
+import { formatVnd, getVnDateParts, hasValidCompareAtPrice } from "./format.ts";
 
 export interface GwCategory {
   id: string;
@@ -53,6 +53,7 @@ export interface GwProduct {
   status?: string;
   min_price_vnd?: number;
   max_price_vnd?: number;
+  rating_avg_x100?: number;
   skus?: GwSku[] | null;
   created_at?: string;
 }
@@ -382,6 +383,13 @@ function fromContent(
 
   const price = minPrice(skus, content.price);
   const highPrice = maxPrice(skus, p.max_price_vnd ?? price);
+  const effectiveMaxPrice = highPrice > price ? highPrice : undefined;
+  const ratingAvgX100 =
+    typeof p.rating_avg_x100 === "number" &&
+    Number.isFinite(p.rating_avg_x100) &&
+    p.rating_avg_x100 >= 0
+      ? Math.trunc(p.rating_avg_x100)
+      : content.ratingAvgX100;
   return {
     ...content,
     backendId: p.id,
@@ -391,9 +399,11 @@ function fromContent(
     name: p.name || content.name,
     description: p.description || content.description,
     price,
-    maxPrice: highPrice > price ? highPrice : undefined,
-    originalPrice:
-      content.originalPrice && content.originalPrice > price ? content.originalPrice : undefined,
+    maxPrice: effectiveMaxPrice,
+    originalPrice: hasValidCompareAtPrice(price, content.originalPrice, effectiveMaxPrice)
+      ? content.originalPrice
+      : undefined,
+    ...(ratingAvgX100 !== undefined ? { ratingAvgX100 } : {}),
     colors,
     sizes: collectOrderedSizes(mapped, content.sizes),
     skus: mapped,
@@ -432,6 +442,12 @@ function generic(
   const sizes = collectOrderedSizes(mapped);
   const price = minPrice(skus, p.min_price_vnd ?? 0);
   const highPrice = maxPrice(skus, p.max_price_vnd ?? price);
+  const ratingAvgX100 =
+    typeof p.rating_avg_x100 === "number" &&
+    Number.isFinite(p.rating_avg_x100) &&
+    p.rating_avg_x100 >= 0
+      ? Math.trunc(p.rating_avg_x100)
+      : undefined;
   return {
     id: p.id,
     backendId: p.id,
@@ -444,6 +460,7 @@ function generic(
     gender: "unisex",
     price,
     maxPrice: highPrice > price ? highPrice : undefined,
+    ...(ratingAvgX100 !== undefined ? { ratingAvgX100 } : {}),
     image: fallbackImage,
     gallery: p.images?.length ? p.images : [fallbackImage],
     colors: [...colors.values()],

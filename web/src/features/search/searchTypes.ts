@@ -93,6 +93,7 @@ export interface NormalizedSearchResponse {
   didYouMean?: string;
   degradedMode?: string;
   usedVector?: boolean;
+  ratingFilterUnavailable?: boolean;
 }
 
 export interface SearchSuggestion {
@@ -325,9 +326,12 @@ function normalizeSearchItem(raw: unknown): SearchResultItem | null {
   const maxPriceVnd =
     Number.isFinite(rawMaxPrice) && rawMaxPrice > priceVnd ? Math.trunc(rawMaxPrice) : undefined;
 
+  const compareFloor = maxPriceVnd ?? priceVnd;
   const rawOriginal = Number(obj.originalPriceVnd ?? 0);
   const originalPriceVnd =
-    Number.isFinite(rawOriginal) && rawOriginal > priceVnd ? Math.trunc(rawOriginal) : undefined;
+    Number.isFinite(rawOriginal) && Math.trunc(rawOriginal) > compareFloor
+      ? Math.trunc(rawOriginal)
+      : undefined;
 
   const imageCandidates: string[] = [];
   if (typeof obj.thumbnail_url === "string") imageCandidates.push(obj.thumbnail_url);
@@ -627,14 +631,21 @@ export function buildSearchFilterUrl(params: {
   return qs ? `/search?${qs}` : "/search";
 }
 
+function isFallbackSearchDegradedMode(degradedMode?: string | null): boolean {
+  const mode = cleanText(degradedMode, 64).toLowerCase();
+  return mode === "product_fallback" || mode === "local_fallback";
+}
+
 /**
  * Picks the spelling suggestion shown when search returns 0 results:
- * prefers server `did_you_mean` when non-empty and falls back to the local static dictionary
- * only when the server did not return a suggestion (e.g. ListProducts fallback).
+ * - Always prefers non-empty server `did_you_mean`.
+ * - Falls back to the static dictionary ONLY when results came from a degraded fallback path
+ *   (`product_fallback` or `local_fallback`), never on healthy search responses.
  */
 export function resolveSpellingSuggestion(input: {
   query: string;
   serverDidYouMean?: string | null;
+  degradedMode?: string | null;
   fallbackSuggest: (query: string) => string | null;
 }): string | null {
   const cleanQuery = cleanText(input.query, MAX_SEARCH_QUERY_LEN);
@@ -643,6 +654,10 @@ export function resolveSpellingSuggestion(input: {
   const serverSuggestion = cleanText(input.serverDidYouMean, MAX_SEARCH_QUERY_LEN);
   if (serverSuggestion) {
     return serverSuggestion.toLowerCase() === cleanQuery.toLowerCase() ? null : serverSuggestion;
+  }
+
+  if (!isFallbackSearchDegradedMode(input.degradedMode)) {
+    return null;
   }
 
   const localSuggestion = cleanText(input.fallbackSuggest(cleanQuery), MAX_SEARCH_QUERY_LEN);
@@ -664,6 +679,12 @@ export function productToSearchItem(product: Product): SearchResultItem {
       ? Math.trunc(product.maxPrice)
       : skuMax;
   const maxPriceVnd = rawMax > priceVnd ? rawMax : undefined;
+  const ratingAvgX100 =
+    typeof product.ratingAvgX100 === "number" &&
+    Number.isFinite(product.ratingAvgX100) &&
+    product.ratingAvgX100 >= 0
+      ? Math.trunc(product.ratingAvgX100)
+      : undefined;
   const images = Array.from(
     new Set(
       [product.onModelImage, product.image, ...(product.gallery ?? [])]
@@ -681,9 +702,10 @@ export function productToSearchItem(product: Product): SearchResultItem {
     categoryName: product.categoryName,
     priceVnd,
     ...(maxPriceVnd !== undefined ? { maxPriceVnd } : {}),
-    ...(product.originalPrice && product.originalPrice > product.price
+    ...(product.originalPrice && Math.trunc(product.originalPrice) > (maxPriceVnd ?? priceVnd)
       ? { originalPriceVnd: Math.trunc(product.originalPrice) }
       : {}),
+    ...(ratingAvgX100 !== undefined ? { ratingAvgX100 } : {}),
     image: images[0] ?? "",
     images,
     totalStock,
@@ -708,9 +730,28 @@ export function runFallbackProductSearch(
     return true;
   });
 
+  const hasRatingData = products.some(
+    (p) => typeof p.ratingAvgX100 === "number" && Number.isFinite(p.ratingAvgX100)
+  );
+  let ratingFilterUnavailable = false;
+  let byRating = byPrice;
+  if (params.min_rating_x100 !== undefined && params.min_rating_x100 > 0) {
+    if (hasRatingData) {
+      byRating = byPrice.filter((p) => {
+        const score =
+          typeof p.ratingAvgX100 === "number" && Number.isFinite(p.ratingAvgX100)
+            ? Math.trunc(p.ratingAvgX100)
+            : 0;
+        return score >= params.min_rating_x100!;
+      });
+    } else if (products.length > 0) {
+      ratingFilterUnavailable = true;
+    }
+  }
+
   // Compute category facets before applying the active category filter so users can switch categories.
   const catCounts = new Map<string, { label: string; count: number }>();
-  for (const p of byPrice) {
+  for (const p of byRating) {
     const existing = catCounts.get(p.categorySlug);
     if (existing) {
       existing.count += 1;
@@ -727,8 +768,8 @@ export function runFallbackProductSearch(
   );
 
   const filtered = params.category
-    ? byPrice.filter((p) => p.categorySlug === params.category)
-    : byPrice;
+    ? byRating.filter((p) => p.categorySlug === params.category)
+    : byRating;
 
   const sorted = [...filtered];
   if (params.sort === "price_asc") {
@@ -741,6 +782,8 @@ export function runFallbackProductSearch(
       const tb = b.createdAt ? Date.parse(b.createdAt) || 0 : 0;
       return tb - ta;
     });
+  } else if (params.sort === "rating_desc" && hasRatingData) {
+    sorted.sort((a, b) => (b.ratingAvgX100 ?? 0) - (a.ratingAvgX100 ?? 0));
   }
 
   const total = sorted.length;
@@ -759,6 +802,8 @@ export function runFallbackProductSearch(
     },
     page: safePage,
     page_size: pageSize,
+    degradedMode: "local_fallback",
+    ...(ratingFilterUnavailable ? { ratingFilterUnavailable: true } : {}),
   };
 }
 

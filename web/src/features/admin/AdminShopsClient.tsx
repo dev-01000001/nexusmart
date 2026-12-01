@@ -65,15 +65,19 @@ import {
 } from "./ops/AdminOpsPrimitives";
 import { adminShopStatusTone } from "./ops/adminTones";
 import {
-  ADMIN_SHOPS_MAX_KEYWORD_LEN,
   ADMIN_SHOPS_PAGE_SIZE,
+  DEFAULT_ADMIN_SHOPS_SORT,
+  buildAdminShopLookupQuery,
   buildAdminShopsQuery,
   buildAdminShopTabCountsQuery,
   clampShopsPage,
   createEmptyShopTabCounts,
   normalizeShopTabCounts,
+  resolveEmptyPageReset,
   resolveShopStepAction,
+  truncateAdminShopsKeyword,
   type ShopFilterTab,
+  type ShopSortKey,
   type ShopTabCounts,
 } from "./AdminShopsHelpers";
 import {
@@ -88,32 +92,11 @@ import {
   submitAdminShopReviewDecision,
 } from "./types";
 
-type ShopSortKey = "pending_first" | "newest" | "name";
-
 export interface AdminShopsClientProps {
   initialShops: GatewayShop[];
   initialTotal?: number;
   initialTabCounts?: ShopTabCounts;
-  initialBankPendingShops?: GatewayShop[];
-  initialBankPendingTotal?: number;
   loadError: string | null;
-}
-
-function buildFallbackTabCounts(
-  initialShops: GatewayShop[],
-  initialTotal: number | undefined,
-  initialBankPendingTotal: number
-): ShopTabCounts {
-  const counts = createEmptyShopTabCounts();
-  counts.all = initialTotal ?? initialShops.length;
-  counts.BANK_REVIEW_PENDING = initialBankPendingTotal;
-  for (const s of initialShops) {
-    const st = s.status.toUpperCase() as ShopFilterTab;
-    if (st in counts && st !== "all" && st !== "BANK_REVIEW_PENDING") {
-      counts[st] += 1;
-    }
-  }
-  return counts;
 }
 
 type PendingShopDecisionConfirm = {
@@ -131,7 +114,6 @@ function ShopApprovalContent({
   initialShops,
   initialTotal,
   initialTabCounts,
-  initialBankPendingTotal = 0,
   loadError,
   initialQuery,
   initialSelected,
@@ -153,25 +135,27 @@ function ShopApprovalContent({
   const [shops, setShops] = useState<GatewayShop[]>(initialShops);
   const [totalItems, setTotalItems] = useState<number>(initialTotal ?? initialShops.length);
   const [tabCounts, setTabCounts] = useState<ShopTabCounts>(() =>
-    initialTabCounts
-      ? normalizeShopTabCounts(initialTabCounts)
-      : buildFallbackTabCounts(initialShops, initialTotal, initialBankPendingTotal)
+    normalizeShopTabCounts(initialTabCounts, {
+      ...createEmptyShopTabCounts(),
+      all: initialTotal ?? initialShops.length,
+    })
   );
   const [refreshing, setRefreshing] = useState(false);
 
   const [activeTab, setActiveTab] = useState<ShopFilterTab>("all");
   const [query, setQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(() =>
-    initialQuery.trim().slice(0, ADMIN_SHOPS_MAX_KEYWORD_LEN)
+    truncateAdminShopsKeyword(initialQuery)
   );
-  const [sortBy, setSortBy] = useState<ShopSortKey>("pending_first");
+  const [sortBy, setSortBy] = useState<ShopSortKey>(DEFAULT_ADMIN_SHOPS_SORT);
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(initialSelected);
+  const cleanInitialSelected = (initialSelected ?? "").trim() || null;
+  const [selectedId, setSelectedId] = useState<string | null>(cleanInitialSelected);
   const [selectedShopSnapshot, setSelectedShopSnapshot] = useState<GatewayShop | null>(() =>
-    initialSelected ? (initialShops.find((s) => s.id === initialSelected) ?? null) : null
+    cleanInitialSelected ? (initialShops.find((s) => s.id === cleanInitialSelected) ?? null) : null
   );
   const [drawerOpen, setDrawerOpen] = useState(
-    Boolean(initialSelected && initialShops.some((s) => s.id === initialSelected))
+    Boolean(cleanInitialSelected && initialShops.some((s) => s.id === cleanInitialSelected))
   );
 
   const [reasonDrafts, setReasonDrafts] = useState<Record<string, string>>({});
@@ -212,15 +196,61 @@ function ShopApprovalContent({
   const abortControllerRef = useRef<AbortController | null>(null);
   const tabCountsSeqRef = useRef(0);
   const tabCountsAbortRef = useRef<AbortController | null>(null);
+  const selectedLookupAbortRef = useRef<AbortController | null>(null);
+  const deepLinkHandledRef = useRef<string | null>(
+    cleanInitialSelected && initialShops.some((s) => s.id === cleanInitialSelected)
+      ? cleanInitialSelected
+      : null
+  );
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
   const didSkipInitialFetchRef = useRef(false);
   const didSkipInitialTabCountsRef = useRef(false);
   const pendingEdgeSelectRef = useRef<"first" | "last" | null>(null);
 
+  // Deep-link `/admin/shops?selected=<id>` when the target shop is not on page 1:
+  // look it up via exact-UUID keyword query without altering the visible table filters.
+  useEffect(() => {
+    const cleanId = cleanInitialSelected;
+    if (!cleanId || deepLinkHandledRef.current === cleanId) return;
+    const qs = buildAdminShopLookupQuery(cleanId);
+    if (!qs) return;
+
+    selectedLookupAbortRef.current?.abort();
+    const controller = new AbortController();
+    selectedLookupAbortRef.current = controller;
+
+    void api<PaginatedResponse<GatewayShop>>(`/api/admin/shops?${qs}`, {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        deepLinkHandledRef.current = cleanId;
+        if (selectedIdRef.current !== cleanId) return;
+        const matched = (res.items ?? []).find((s) => s.id === cleanId) ?? null;
+        if (matched) {
+          setSelectedId(matched.id);
+          setSelectedShopSnapshot(matched);
+          setDrawerOpen(true);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          deepLinkHandledRef.current = cleanId;
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [cleanInitialSelected]);
+
   // Debounce server-side keyword search (~300ms) and reset to page 1.
   useEffect(() => {
-    const clean = query.trim().slice(0, ADMIN_SHOPS_MAX_KEYWORD_LEN);
+    const clean = truncateAdminShopsKeyword(query);
     if (clean === debouncedQuery) return;
     const timer = window.setTimeout(() => {
+      pendingEdgeSelectRef.current = null;
       setDebouncedQuery(clean);
       setPage(1);
     }, 300);
@@ -250,6 +280,7 @@ function ShopApprovalContent({
     async (opts: {
       tab: ShopFilterTab;
       keyword: string;
+      sort: ShopSortKey;
       page: number;
       selectEdge?: "first" | "last" | null;
     }): Promise<GatewayShop[] | null> => {
@@ -263,6 +294,7 @@ function ShopApprovalContent({
         const qs = buildAdminShopsQuery({
           tab: opts.tab,
           keyword: opts.keyword,
+          sort: opts.sort,
           page: opts.page,
           pageSize: ADMIN_SHOPS_PAGE_SIZE,
         });
@@ -275,10 +307,18 @@ function ShopApprovalContent({
         const nextTotal =
           typeof res.total === "number" ? Math.max(0, Math.trunc(res.total)) : nextItems.length;
 
-        if (nextItems.length === 0 && opts.page > 1 && nextTotal > 0) {
-          const lastPage = Math.max(1, Math.ceil(nextTotal / ADMIN_SHOPS_PAGE_SIZE));
+        const resetPage = resolveEmptyPageReset(
+          opts.page,
+          nextItems.length,
+          nextTotal,
+          ADMIN_SHOPS_PAGE_SIZE
+        );
+        if (resetPage !== null) {
+          pendingEdgeSelectRef.current = null;
+          setShops([]);
           setTotalItems(nextTotal);
-          setPage(lastPage);
+          setTabCounts((prev) => ({ ...prev, [opts.tab]: nextTotal }));
+          setPage(resetPage);
           return null;
         }
 
@@ -314,14 +354,15 @@ function ShopApprovalContent({
       !didSkipInitialFetchRef.current &&
       activeTab === "all" &&
       debouncedQuery === "" &&
+      sortBy === DEFAULT_ADMIN_SHOPS_SORT &&
       page === 1
     ) {
       didSkipInitialFetchRef.current = true;
       return;
     }
     didSkipInitialFetchRef.current = true;
-    void fetchShopsPage({ tab: activeTab, keyword: debouncedQuery, page });
-  }, [activeTab, debouncedQuery, page, fetchShopsPage]);
+    void fetchShopsPage({ tab: activeTab, keyword: debouncedQuery, sort: sortBy, page });
+  }, [activeTab, debouncedQuery, sortBy, page, fetchShopsPage]);
 
   useEffect(() => {
     if (!didSkipInitialTabCountsRef.current && debouncedQuery === "") {
@@ -336,15 +377,16 @@ function ShopApprovalContent({
     return () => {
       abortControllerRef.current?.abort();
       tabCountsAbortRef.current?.abort();
+      selectedLookupAbortRef.current?.abort();
     };
   }, []);
 
   const loadShops = useCallback(async () => {
     await Promise.all([
-      fetchShopsPage({ tab: activeTab, keyword: debouncedQuery, page }),
+      fetchShopsPage({ tab: activeTab, keyword: debouncedQuery, sort: sortBy, page }),
       reloadTabCounts(debouncedQuery),
     ]);
-  }, [activeTab, debouncedQuery, page, fetchShopsPage, reloadTabCounts]);
+  }, [activeTab, debouncedQuery, sortBy, page, fetchShopsPage, reloadTabCounts]);
 
   const loadShopOwner = useCallback(
     async (ownerUserId: string) => {
@@ -431,32 +473,7 @@ function ShopApprovalContent({
   }, []);
 
   const counts = tabCounts;
-
-  const visibleShops = useMemo(() => {
-    const rank = (status: string) => {
-      switch (status.toUpperCase()) {
-        case "PENDING":
-          return 0;
-        case "REJECTED":
-          return 1;
-        case "SUSPENDED":
-          return 2;
-        default:
-          return 3;
-      }
-    };
-
-    return [...shops].sort((a, b) => {
-      if (sortBy === "newest") {
-        return (b.created_at ?? "").localeCompare(a.created_at ?? "");
-      }
-      if (sortBy === "name") {
-        return a.name.localeCompare(b.name, "vi");
-      }
-      const d = rank(a.status) - rank(b.status);
-      return d !== 0 ? d : (b.created_at ?? "").localeCompare(a.created_at ?? "");
-    });
-  }, [shops, sortBy]);
+  const visibleShops = shops;
 
   const { page: safePage, totalPages } = useMemo(
     () => clampShopsPage(page, totalItems, ADMIN_SHOPS_PAGE_SIZE),
@@ -501,6 +518,8 @@ function ShopApprovalContent({
   }, [activeShop, drawerOpen]);
 
   const openShopSheet = useCallback((shop: GatewayShop) => {
+    pendingEdgeSelectRef.current = null;
+    selectedLookupAbortRef.current?.abort();
     setReasonErrorId(null);
     setSelectedId(shop.id);
     setSelectedShopSnapshot(shop);
@@ -1295,6 +1314,7 @@ function ShopApprovalContent({
         tabs={tabs}
         activeTab={activeTab}
         onTabChange={(next) => {
+          pendingEdgeSelectRef.current = null;
           setActiveTab(next as ShopFilterTab);
           setPage(1);
         }}
@@ -1317,7 +1337,10 @@ function ShopApprovalContent({
               totalItems={totalItems}
               itemLabel="cửa hàng"
               disabled={refreshing}
-              onPageChange={(nextPage) => setPage(nextPage)}
+              onPageChange={(nextPage) => {
+                pendingEdgeSelectRef.current = null;
+                setPage(nextPage);
+              }}
             />
           ) : undefined
         }
@@ -1331,7 +1354,6 @@ function ShopApprovalContent({
             <Input
               type="search"
               value={query}
-              maxLength={ADMIN_SHOPS_MAX_KEYWORD_LEN}
               onChange={(e) => {
                 setQuery(e.target.value);
               }}
@@ -1344,7 +1366,9 @@ function ShopApprovalContent({
           <Select
             value={sortBy}
             onValueChange={(val) => {
+              pendingEdgeSelectRef.current = null;
               setSortBy(val as ShopSortKey);
+              setPage(1);
             }}
           >
             <SelectTrigger className="w-full bg-card sm:w-52" aria-label="Sắp xếp hồ sơ cửa hàng">
@@ -1494,7 +1518,16 @@ function ShopApprovalContent({
       </IndexTable>
 
       {/* Detail Sheet */}
-      <Sheet open={drawerOpen && Boolean(activeShop)} onOpenChange={setDrawerOpen}>
+      <Sheet
+        open={drawerOpen && Boolean(activeShop)}
+        onOpenChange={(open) => {
+          if (!open) {
+            pendingEdgeSelectRef.current = null;
+            selectedLookupAbortRef.current?.abort();
+          }
+          setDrawerOpen(open);
+        }}
+      >
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
           {activeShop ? (
             <>
@@ -1674,8 +1707,6 @@ export function AdminShopsClient(props: AdminShopsClientProps) {
             initialShops={props.initialShops}
             initialTotal={props.initialTotal}
             initialTabCounts={props.initialTabCounts}
-            initialBankPendingShops={props.initialBankPendingShops}
-            initialBankPendingTotal={props.initialBankPendingTotal}
             loadError={props.loadError}
             initialQuery={initialQuery}
             initialSelected={initialSelected}
