@@ -74,6 +74,7 @@ func NewInMemoryRetriever(products []ProductHit, g guardrail.Engine) *InMemoryRe
 					ProductID:      p.ID,
 					ShopID:         p.ShopID,
 					ProductName:    p.Name,
+					SKUCode:        s.SKUCode,
 					Name:           s.Name,
 					PriceVND:       s.PriceVND,
 					AvailableStock: s.AvailableStock,
@@ -428,6 +429,9 @@ func buildProductIndexText(p ProductHit) string {
 
 func cloneProductHit(p ProductHit) ProductHit {
 	cp := p
+	if len(p.SKUIDs) > 0 {
+		cp.SKUIDs = append([]string(nil), p.SKUIDs...)
+	}
 	if len(p.SKUs) > 0 {
 		cp.SKUs = make([]SKUHit, len(p.SKUs))
 		for i, s := range p.SKUs {

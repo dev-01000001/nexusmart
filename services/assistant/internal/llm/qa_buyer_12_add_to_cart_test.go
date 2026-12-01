@@ -1,0 +1,139 @@
+package llm
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+func TestQABuyer12_AddToCartIntentSKUCodeAndMultiTurnFlow(t *testing.T) {
+	mock := NewMockProvider(380, 1900)
+	ctx := context.Background()
+	toolDefs := []ToolDefinition{
+		{Name: "search_products"},
+		{Name: "get_order_status"},
+		{Name: "add_to_cart"},
+	}
+
+	const (
+		skuUUIDS = "641e6ea6-25f9-4e3d-a445-589413332388"
+		skuUUIDL = "752f7fb7-36fa-4e3d-a445-589413332399"
+	)
+
+	runStep := func(msgs []Message) (*ToolCall, string) {
+		t.Helper()
+		var tc *ToolCall
+		var text strings.Builder
+		_, err := mock.StreamChat(ctx, ChatRequest{
+			ShopID:   "shop-gom-men-lam",
+			UserRole: "buyer",
+			Tools:    toolDefs,
+			Messages: msgs,
+		}, func(ev StreamEvent) error {
+			if ev.Type == EventToolCall {
+				tc = ev.ToolCall
+			}
+			if ev.Type == EventToken {
+				text.WriteString(ev.Text)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("StreamChat error: %v", err)
+		}
+		return tc, text.String()
+	}
+
+	t.Run("QA prompt 2: explicit real SKU code calls add_to_cart directly", func(t *testing.T) {
+		tc, _ := runStep([]Message{
+			{Role: RoleUser, Content: "Thêm mã SKU GML-AC01-S số lượng 1 vào giỏ hàng"},
+		})
+		if tc == nil || tc.Name != "add_to_cart" {
+			t.Fatalf("expected direct add_to_cart tool call for GML-AC01-S, got %+v", tc)
+		}
+		if tc.Arguments["sku_id"] != "GML-AC01-S" {
+			t.Errorf("expected sku_id=GML-AC01-S, got %v", tc.Arguments["sku_id"])
+		}
+		if tc.Arguments["quantity"] != 1 {
+			t.Errorf("expected quantity=1, got %v", tc.Arguments["quantity"])
+		}
+	})
+
+	t.Run("QA prompt 1: product name -> Turn 0 searches -> Turn 1 auto-calls add_to_cart for single active SKU", func(t *testing.T) {
+		userPrompt := "Thêm 1 bộ ấm chén gốm mộc pha trà xanh vào giỏ hàng giúp tôi"
+		tc0, _ := runStep([]Message{{Role: RoleUser, Content: userPrompt}})
+		if tc0 == nil || tc0.Name != "search_products" {
+			t.Fatalf("expected Turn 0 search_products, got %+v", tc0)
+		}
+
+		searchRes := `{"ok":true,"data":{"products":[{"id":"prod-1","shop_id":"shop-gom-men-lam","name":"Bộ ấm chén gốm mộc pha trà xanh","min_price_vnd":520000,"in_stock":true,"skus":[{"id":"` + skuUUIDS + `","sku_code":"GML-AC01-S","name":"Default","price_vnd":520000,"available_stock":8}]}]}}`
+		tc1, text1 := runStep([]Message{
+			{Role: RoleUser, Content: userPrompt},
+			{Role: RoleAssistant, ToolCalls: []ToolCall{*tc0}},
+			{Role: RoleTool, ToolCallID: tc0.ID, ToolName: "search_products", Content: searchRes},
+		})
+		if tc1 == nil || tc1.Name != "add_to_cart" {
+			t.Fatalf("expected Turn 1 add_to_cart after search_products found 1 SKU, got tc=%+v text=%q", tc1, text1)
+		}
+		if tc1.Arguments["sku_id"] != skuUUIDS || tc1.Arguments["quantity"] != 1 {
+			t.Errorf("expected sku_id=%s quantity=1, got %+v", skuUUIDS, tc1.Arguments)
+		}
+	})
+
+	t.Run("multi-variant with variant mentioned in prompt picks matching SKU", func(t *testing.T) {
+		userPrompt := "Cho 2 bộ ấm chén gốm mộc size L vào giỏ hàng"
+		searchRes := `{"ok":true,"data":{"products":[{"id":"prod-1","shop_id":"shop-gom-men-lam","name":"Bộ ấm chén gốm mộc pha trà xanh","min_price_vnd":520000,"in_stock":true,"skus":[{"id":"` + skuUUIDS + `","sku_code":"GML-AC01-S","name":"Size S","price_vnd":520000,"available_stock":8,"attributes":{"size":"S"}},{"id":"` + skuUUIDL + `","sku_code":"GML-AC01-L","name":"Size L","price_vnd":680000,"available_stock":4,"attributes":{"size":"L"}}]}]}}`
+		tc1, text1 := runStep([]Message{
+			{Role: RoleUser, Content: userPrompt},
+			{Role: RoleAssistant, ToolCalls: []ToolCall{{ID: "c0", Name: "search_products"}}},
+			{Role: RoleTool, ToolCallID: "c0", ToolName: "search_products", Content: searchRes},
+		})
+		if tc1 == nil || tc1.Name != "add_to_cart" {
+			t.Fatalf("expected add_to_cart for matched size L, got tc=%+v text=%q", tc1, text1)
+		}
+		if tc1.Arguments["sku_id"] != skuUUIDL || tc1.Arguments["quantity"] != 2 {
+			t.Errorf("expected sku_id=%s quantity=2, got %+v", skuUUIDL, tc1.Arguments)
+		}
+	})
+
+	t.Run("multi-variant without variant specified asks buyer to choose and shows sku_code", func(t *testing.T) {
+		userPrompt := "Thêm bộ ấm chén gốm mộc vào giỏ hàng"
+		searchRes := `{"ok":true,"data":{"products":[{"id":"prod-1","shop_id":"shop-gom-men-lam","name":"Bộ ấm chén gốm mộc pha trà xanh","min_price_vnd":520000,"in_stock":true,"skus":[{"id":"` + skuUUIDS + `","sku_code":"GML-AC01-S","name":"Size S","price_vnd":520000,"available_stock":8},{"id":"` + skuUUIDL + `","sku_code":"GML-AC01-L","name":"Size L","price_vnd":680000,"available_stock":4}]}]}}`
+		tc1, text1 := runStep([]Message{
+			{Role: RoleUser, Content: userPrompt},
+			{Role: RoleAssistant, ToolCalls: []ToolCall{{ID: "c0", Name: "search_products"}}},
+			{Role: RoleTool, ToolCallID: "c0", ToolName: "search_products", Content: searchRes},
+		})
+		if tc1 != nil {
+			t.Fatalf("expected prompt to choose variant instead of blind add_to_cart, got %+v", tc1)
+		}
+		for _, want := range []string{"GML-AC01-S", "GML-AC01-L", "Size S", "Size L"} {
+			if !strings.Contains(text1, want) {
+				t.Errorf("expected %q in variant picker text:\n%s", want, text1)
+			}
+		}
+		if strings.Contains(text1, skuUUIDS) || strings.Contains(text1, skuUUIDL) {
+			t.Errorf("must prefer sku_code over raw UUID in variant picker:\n%s", text1)
+		}
+	})
+
+	t.Run("renderAddToCart shows sku_code instead of raw UUID for confirmation and success", func(t *testing.T) {
+		confirmPayload := `{"ok":true,"requires_confirmation":true,"data":{"sku_id":"` + skuUUIDS + `","sku_code":"GML-AC01-S","product_name":"Bộ ấm chén gốm mộc","variant_label":"Size S","quantity":1,"price_vnd":520000}}`
+		_, confirmOut := runStep([]Message{
+			{Role: RoleUser, Content: "Thêm mã SKU GML-AC01-S vào giỏ hàng"},
+			{Role: RoleTool, ToolCallID: "c1", ToolName: "add_to_cart", Content: confirmPayload},
+		})
+		if !strings.Contains(confirmOut, "GML-AC01-S") || !strings.Contains(confirmOut, "xác nhận") || strings.Contains(confirmOut, skuUUIDS) {
+			t.Errorf("unexpected confirmation text:\n%s", confirmOut)
+		}
+
+		oosPayload := `{"ok":false,"requires_confirmation":false,"error":"Sản phẩm hiện đã hết hàng, không thể thêm vào giỏ hàng."}`
+		_, oosOut := runStep([]Message{
+			{Role: RoleUser, Content: "Thêm mã SKU GML-AC01-L vào giỏ hàng"},
+			{Role: RoleTool, ToolCallID: "c2", ToolName: "add_to_cart", Content: oosPayload},
+		})
+		if !strings.Contains(oosOut, "hết hàng") || strings.Contains(oosOut, "xác nhận") {
+			t.Errorf("unexpected out-of-stock text:\n%s", oosOut)
+		}
+	})
+}

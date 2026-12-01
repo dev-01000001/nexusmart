@@ -159,6 +159,7 @@ func (r *ChainedRetriever) Search(ctx context.Context, q SearchQuery) ([]Product
 			})
 		if err == nil {
 			filtered, adjTotal := r.isolateAndSanitize(res.hits, res.total, q.ShopID)
+			filtered = r.enrichHitsWithSKUs(ctx, filtered)
 			return filtered, adjTotal, nil
 		}
 		lastErr = err
@@ -174,6 +175,7 @@ func (r *ChainedRetriever) Search(ctx context.Context, q SearchQuery) ([]Product
 			})
 		if err == nil {
 			filtered, adjTotal := r.isolateAndSanitize(res.hits, res.total, q.ShopID)
+			filtered = r.enrichHitsWithSKUs(ctx, filtered)
 			return filtered, adjTotal, nil
 		}
 		lastErr = err
@@ -381,6 +383,7 @@ func (r *ChainedRetriever) getSKUViaGatewayREST(ctx context.Context, skuID strin
 		ProductID      string `json:"product_id"`
 		ShopID         string `json:"shop_id"`
 		ProductName    string `json:"product_name"`
+		SKUCode        string `json:"sku_code"`
 		Name           string `json:"name"`
 		PriceVND       int64  `json:"price_vnd"`
 		AvailableStock int32  `json:"available_stock"`
@@ -432,6 +435,7 @@ func (r *ChainedRetriever) getSKUViaGatewayREST(ctx context.Context, skuID strin
 				ProductID:      prodID,
 				ShopID:         shopID,
 				ProductName:    prodName,
+				SKUCode:        s.SKUCode,
 				Name:           s.Name,
 				PriceVND:       s.PriceVND,
 				AvailableStock: s.AvailableStock,
@@ -560,6 +564,7 @@ type gatewayProductItem struct {
 	CategoryName       string   `json:"category_name"`
 	CategorySlug       string   `json:"category_slug"`
 	Name               string   `json:"name"`
+	Slug               string   `json:"slug"`
 	Description        string   `json:"description"`
 	DescriptionSnippet string   `json:"description_snippet"`
 	MinPriceVND        int64    `json:"min_price_vnd"`
@@ -569,6 +574,8 @@ type gatewayProductItem struct {
 	Images             []string `json:"images"`
 	InStock            *bool    `json:"in_stock"`
 	Score              float64  `json:"score"`
+	DefaultSKUID       string   `json:"default_sku_id"`
+	SKUIDs             []string `json:"sku_ids"`
 	SKUs               []SKUHit `json:"skus"`
 }
 
@@ -604,19 +611,22 @@ func (g gatewayProductItem) toProductHit() ProductHit {
 		}
 	}
 	return ProductHit{
-		ID:          g.ID,
-		ShopID:      g.ShopID,
-		ShopName:    g.ShopName,
-		CategoryID:  g.CategoryID,
-		Category:    cat,
-		Name:        g.Name,
-		Description: desc,
-		MinPriceVND: g.MinPriceVND,
-		MaxPriceVND: g.MaxPriceVND,
-		ImageURL:    img,
-		InStock:     inStock,
-		Score:       g.Score,
-		SKUs:        g.SKUs,
+		ID:           g.ID,
+		ShopID:       g.ShopID,
+		ShopName:     g.ShopName,
+		CategoryID:   g.CategoryID,
+		Category:     cat,
+		Name:         g.Name,
+		Slug:         strings.TrimSpace(g.Slug),
+		Description:  desc,
+		MinPriceVND:  g.MinPriceVND,
+		MaxPriceVND:  g.MaxPriceVND,
+		ImageURL:     img,
+		InStock:      inStock,
+		Score:        g.Score,
+		DefaultSKUID: strings.TrimSpace(g.DefaultSKUID),
+		SKUIDs:       append([]string(nil), g.SKUIDs...),
+		SKUs:         g.SKUs,
 	}
 }
 
@@ -688,4 +698,107 @@ func sanitizeHit(hit ProductHit, g guardrail.Engine) ProductHit {
 		hit.Description = res.SanitizedText
 	}
 	return hit
+}
+
+// enrichHitsWithSKUs best-effort hydrates variant SKU metadata (sku_code, name, price_vnd,
+// available_stock, attributes) from ProductService.GetSKUsBatch for search hits that carry
+// sku_ids/default_sku_id without embedded SKU details (UC-AI04 / qa-buyer-12).
+func (r *ChainedRetriever) enrichHitsWithSKUs(ctx context.Context, hits []ProductHit) []ProductHit {
+	if r.productClient == nil || len(hits) == 0 {
+		return hits
+	}
+	seen := make(map[string]struct{}, len(hits)*2)
+	batchIDs := make([]string, 0, len(hits)*2)
+	for _, h := range hits {
+		if len(h.SKUs) > 0 {
+			continue
+		}
+		for _, id := range h.SKUIDs {
+			id = strings.TrimSpace(id)
+			if id == "" {
+				continue
+			}
+			if _, dup := seen[id]; !dup {
+				seen[id] = struct{}{}
+				batchIDs = append(batchIDs, id)
+			}
+		}
+		if def := strings.TrimSpace(h.DefaultSKUID); def != "" {
+			if _, dup := seen[def]; !dup {
+				seen[def] = struct{}{}
+				batchIDs = append(batchIDs, def)
+			}
+		}
+	}
+	if len(batchIDs) == 0 {
+		return hits
+	}
+
+	skus, err := resilience.CallWithRetry(ctx, r.productCB, 2, 50*time.Millisecond, r.timeout, resilience.IsTransientGRPCError,
+		func(attemptCtx context.Context) ([]*productv1.SKU, error) {
+			return r.getSKUsBatchViaProductGRPC(attemptCtx, batchIDs)
+		})
+	if err != nil {
+		r.log.Warn("best-effort SKU enrichment via ProductService.GetSKUsBatch failed", slog.String("error", err.Error()))
+		return hits
+	}
+
+	byID := make(map[string]*productv1.SKU, len(skus))
+	for _, sk := range skus {
+		if sk != nil && sk.GetId() != "" {
+			byID[sk.GetId()] = sk
+		}
+	}
+
+	for i := range hits {
+		if len(hits[i].SKUs) > 0 {
+			continue
+		}
+		orderedIDs := make([]string, 0, len(hits[i].SKUIDs)+1)
+		seenHit := make(map[string]struct{}, len(hits[i].SKUIDs)+1)
+		for _, id := range hits[i].SKUIDs {
+			id = strings.TrimSpace(id)
+			if id == "" {
+				continue
+			}
+			if _, dup := seenHit[id]; !dup {
+				seenHit[id] = struct{}{}
+				orderedIDs = append(orderedIDs, id)
+			}
+		}
+		if def := strings.TrimSpace(hits[i].DefaultSKUID); def != "" {
+			if _, dup := seenHit[def]; !dup {
+				seenHit[def] = struct{}{}
+				orderedIDs = append(orderedIDs, def)
+			}
+		}
+		hydrated := make([]SKUHit, 0, len(orderedIDs))
+		for _, id := range orderedIDs {
+			sk := byID[id]
+			if sk == nil {
+				continue
+			}
+			// Defense-in-depth: never attach a SKU belonging to a different shop.
+			if hits[i].ShopID != "" && sk.GetShopId() != "" && sk.GetShopId() != hits[i].ShopID {
+				continue
+			}
+			attrs := make(map[string]string, len(sk.GetAttributes()))
+			for k, v := range sk.GetAttributes() {
+				attrs[k] = v
+			}
+			hydrated = append(hydrated, SKUHit{
+				ID:             sk.GetId(),
+				SKUCode:        sk.GetSkuCode(),
+				Name:           sk.GetName(),
+				PriceVND:       sk.GetPriceVnd(),
+				AvailableStock: sk.GetAvailableStock(),
+				Attributes:     attrs,
+				Inactive:       !sk.GetIsActive(),
+			})
+		}
+		if len(hydrated) > 0 {
+			hits[i].SKUs = hydrated
+		}
+	}
+	return hits
 }

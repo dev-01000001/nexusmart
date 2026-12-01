@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"unicode"
+
+	"github.com/google/uuid"
 )
 
 // Compile-time check that MockProvider implements Provider.
@@ -43,9 +45,13 @@ func (m *MockProvider) Name() string {
 }
 
 var (
-	orderIDExtractRe = regexp.MustCompile(`(?i)\b(?:nm|ord|order)-[a-z0-9-]+\b`)
-	skuIDExtractRe   = regexp.MustCompile(`(?i)\bsku-[a-z0-9-]+\b`)
-	qtyExplicitRe    = regexp.MustCompile(`(?i)(?:so\s*luong|sl|x)\s*[:=]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:cai|chiec|doi|bo|san pham|sp)\b`)
+	orderIDExtractRe  = regexp.MustCompile(`(?i)\b(?:nm|ord|order)-[a-z0-9-]+\b`)
+	uuidExtractRe     = regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`)
+	skuIDExtractRe    = regexp.MustCompile(`(?i)\bsku-[a-z0-9-]+\b`)
+	explicitSKUCodeRe = regexp.MustCompile("(?i)(?:ma\\s+sku|mã\\s+sku|sku)\\s*[:#]?\\s*`?([a-z0-9][a-z0-9_-]{2,47})`?\\b")
+	addCartLeadRe     = regexp.MustCompile(`^(?:(?:dong y|xac nhan)\s+)?(?:them|cho|bo|dat|mua)\s+(?:\d{1,2}\s+)?`)
+	qtyStripRe        = regexp.MustCompile(`(?i)\b(?:so\s*luong|sl)\s*[:=]?\s*\d{1,2}\b`)
+	qtyExplicitRe     = regexp.MustCompile(`(?i)(?:so\s*luong|sl|x)\s*[:=]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:cai|chiec|doi|bo|san pham|sp)\b`)
 
 	priceRangeRe    = regexp.MustCompile(`(?:tu|khoang)\s+(\d+(?:[.,]\d+)?)\s*(trieu|tr|k|nghin|ngan|vnd|dong|d)?\s*(?:den|toi|-)\s*(\d+(?:[.,]\d+)?)\s*(trieu|tr|k|nghin|ngan|vnd|dong|d)?`)
 	priceMaxRe      = regexp.MustCompile(`(?:duoi|toi da|khong qua|nho hon|<=|<)\s*(\d+(?:[.,]\d+)?)\s*(trieu|tr|k|nghin|ngan|vnd|dong|d)?`)
@@ -73,6 +79,24 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 
 	lastMsg := req.Messages[len(req.Messages)-1]
 	if lastMsg.Role == RoleTool {
+		if lastMsg.ToolName == "search_products" &&
+			isAddToCartIntent(foldVI(latestUserMessage(req.Messages))) &&
+			hasTool(req.Tools, "add_to_cart") &&
+			!hasCalledToolSinceLastUser(req.Messages, "add_to_cart") {
+			tc, outText := m.handleAddToCartAfterSearch(req, lastMsg)
+			if tc != nil {
+				if onEvent != nil {
+					if err := onEvent(StreamEvent{Type: EventToolCall, ToolCall: tc}); err != nil {
+						return Usage{}, err
+					}
+				}
+				return m.makeUsage(inTokens, 24), nil
+			}
+			if err := streamTextChunks(ctx, outText, onEvent); err != nil {
+				return Usage{}, err
+			}
+			return m.makeUsage(inTokens, EstimateTokens(outText)), nil
+		}
 		outText := m.renderToolResponse(req, lastMsg)
 		if err := streamTextChunks(ctx, outText, onEvent); err != nil {
 			return Usage{}, err
@@ -178,7 +202,7 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 		}
 		// Authenticated user named a product without SKU ID: search catalog first.
 		if hasTool(req.Tools, "search_products") {
-			args := buildSearchArgs(req, lastUser)
+			args := buildSearchArgs(req, stripAddToCartPhrase(lastUser))
 			tc := &ToolCall{
 				ID:        m.nextToolCallID(),
 				Name:      "search_products",
@@ -417,6 +441,10 @@ func isOrderLookupIntent(folded string) bool {
 	if orderIDExtractRe.MatchString(folded) {
 		return true
 	}
+	policyCues := []string{"chinh sach", "quy dinh", "tu huy", "hoan voucher"}
+	if uuidExtractRe.MatchString(folded) && !isAddToCartIntent(folded) && hasAnySubstr(folded, "don", "order") {
+		return !hasAnySubstr(folded, policyCues...)
+	}
 	orderKeys := []string{
 		"don hang cua toi", "don cua toi", "trang thai don",
 		"tra don", "tra cuu don", "kiem tra don", "van don",
@@ -425,16 +453,21 @@ func isOrderLookupIntent(folded string) bool {
 	if !hasAnySubstr(folded, orderKeys...) {
 		return false
 	}
-	policyCues := []string{"chinh sach", "quy dinh", "tu huy", "hoan voucher"}
 	return !hasAnySubstr(folded, policyCues...)
 }
 
 func isAddToCartIntent(folded string) bool {
-	return hasAnySubstr(
+	if hasAnySubstr(folded, "chinh sach", "quy dinh", "huong dan") {
+		return false
+	}
+	if hasAnySubstr(
 		folded,
 		"them vao gio", "cho vao gio", "bo vao gio", "add to cart",
-		"dong y them", "xac nhan them", "them san pham vao gio", "them sku", "dat vao gio",
-	)
+		"dong y them", "xac nhan them", "them san pham vao gio", "them sku", "them ma sku", "dat vao gio",
+	) {
+		return true
+	}
+	return hasAnySubstr(folded, "vao gio") && hasAnySubstr(folded, "them", "cho", "bo", "dat", "mua")
 }
 
 func isPolicyIntent(folded string) bool {
@@ -462,16 +495,68 @@ func isPolicyIntent(folded string) bool {
 }
 
 func extractOrderID(text string) string {
-	return orderIDExtractRe.FindString(text)
+	if code := orderIDExtractRe.FindString(text); code != "" {
+		return code
+	}
+	return uuidExtractRe.FindString(text)
+}
+
+func looksLikeSKUCodeToken(tok string) bool {
+	tok = strings.TrimSpace(tok)
+	if len(tok) < 3 {
+		return false
+	}
+	for i := 0; i < len(tok); i++ {
+		c := tok[i]
+		if (c >= '0' && c <= '9') || c == '-' || c == '_' {
+			return true
+		}
+	}
+	return false
+}
+
+func extractSKUIDFromText(raw string) string {
+	for _, sub := range explicitSKUCodeRe.FindAllStringSubmatch(raw, -1) {
+		if len(sub) < 2 {
+			continue
+		}
+		tok := strings.TrimSpace(sub[1])
+		if !looksLikeSKUCodeToken(tok) {
+			continue
+		}
+		if strings.HasPrefix(strings.ToLower(tok), "sku-") {
+			return strings.ToLower(tok)
+		}
+		return tok
+	}
+	if m := skuIDExtractRe.FindString(raw); m != "" {
+		return strings.ToLower(m)
+	}
+	return ""
 }
 
 func extractSKUIDFromHistory(messages []Message) string {
 	for i := len(messages) - 1; i >= 0; i-- {
-		if m := skuIDExtractRe.FindString(messages[i].Content); m != "" {
-			return strings.ToLower(m)
+		if m := extractSKUIDFromText(messages[i].Content); m != "" {
+			return m
 		}
 	}
 	return ""
+}
+
+func stripAddToCartPhrase(raw string) string {
+	folded := foldVI(raw)
+	folded = qtyStripRe.ReplaceAllString(folded, " ")
+	for _, p := range []string{
+		"them vao gio hang", "them vao gio", "cho vao gio hang", "cho vao gio",
+		"bo vao gio hang", "bo vao gio", "dat vao gio hang", "dat vao gio",
+		"vao gio hang", "vao gio", "add to cart",
+	} {
+		folded = strings.ReplaceAll(folded, p, " ")
+	}
+	folded = strings.TrimSpace(folded)
+	folded = addCartLeadRe.ReplaceAllString(folded, "")
+	return strings.TrimSpace(folded)
 }
 
 func extractQuantity(folded string) int {
@@ -735,6 +820,7 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 		InStock     bool   `json:"in_stock"`
 		SKUs        []struct {
 			ID             string `json:"id"`
+			SKUCode        string `json:"sku_code"`
 			Name           string `json:"name"`
 			PriceVND       int64  `json:"price_vnd"`
 			AvailableStock int32  `json:"available_stock"`
@@ -771,11 +857,12 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 				if j >= 3 {
 					break
 				}
+				dispSKU := displaySKULabel(sku.ID, sku.SKUCode)
 				label := sku.Name
 				if label == "" {
-					label = sku.ID
+					label = dispSKU
 				}
-				skuParts = append(skuParts, fmt.Sprintf("%s [%s, tồn: %d]", label, sku.ID, sku.AvailableStock))
+				skuParts = append(skuParts, fmt.Sprintf("%s [%s, tồn: %d]", label, dispSKU, sku.AvailableStock))
 			}
 			if len(skuParts) > 0 {
 				fmt.Fprintf(&b, " | Phân loại: %s", strings.Join(skuParts, ", "))
@@ -899,12 +986,28 @@ func renderOrderStatus(okVal, requiresAuth bool, errMsg string, data map[string]
 		if i >= 5 {
 			break
 		}
-		id := firstNonEmpty(strVal(o["order_number"]), strVal(o["order_id"]), strVal(o["id"]))
+		id := firstNonEmpty(
+			strVal(o["order_code"]),
+			strVal(o["orderCode"]),
+			strVal(o["order_number"]),
+			strVal(o["order_id"]),
+			strVal(o["id"]),
+		)
 		status := formatOrderStatusVI(strVal(o["status"]))
-		total := firstPositiveInt64(int64Val(o["total_vnd"]), int64Val(o["total_amount_vnd"]), int64Val(o["grand_total_vnd"]))
+		total := firstPositiveInt64(
+			int64Val(o["total_payable_vnd"]),
+			int64Val(o["totalPayableVnd"]),
+			int64Val(o["total_vnd"]),
+			int64Val(o["total_amount_vnd"]),
+			int64Val(o["grand_total_vnd"]),
+		)
 		tracking := strVal(o["tracking_code"])
 
-		fmt.Fprintf(&b, "- Đơn hàng #%s: trạng thái **%s**", id, status)
+		if id != "" {
+			fmt.Fprintf(&b, "- Đơn hàng #%s: trạng thái **%s**", id, status)
+		} else {
+			fmt.Fprintf(&b, "- Đơn hàng: trạng thái **%s**", status)
+		}
 		if total > 0 {
 			fmt.Fprintf(&b, ", tổng tiền %s", formatVND(total))
 		}
@@ -916,17 +1019,247 @@ func renderOrderStatus(okVal, requiresAuth bool, errMsg string, data map[string]
 	return strings.TrimSpace(b.String())
 }
 
+func displaySKULabel(skuID, skuCode string) string {
+	skuID = strings.TrimSpace(skuID)
+	skuCode = strings.TrimSpace(skuCode)
+	if skuCode != "" && (skuID == "" || uuidExtractRe.MatchString(skuID)) {
+		return skuCode
+	}
+	return skuID
+}
+
+func hasCalledToolSinceLastUser(messages []Message, toolName string) bool {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role == RoleUser {
+			break
+		}
+		if messages[i].Role == RoleTool && messages[i].ToolName == toolName {
+			return true
+		}
+		for _, tc := range messages[i].ToolCalls {
+			if tc.Name == toolName {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+type mockSearchSKU struct {
+	ID             string            `json:"id"`
+	SKUCode        string            `json:"sku_code"`
+	Name           string            `json:"name"`
+	PriceVND       int64             `json:"price_vnd"`
+	AvailableStock int32             `json:"available_stock"`
+	Attributes     map[string]string `json:"attributes"`
+	Inactive       bool              `json:"inactive"`
+}
+
+type mockSearchProduct struct {
+	ID           string          `json:"id"`
+	ShopID       string          `json:"shop_id"`
+	Name         string          `json:"name"`
+	MinPriceVND  int64           `json:"min_price_vnd"`
+	InStock      bool            `json:"in_stock"`
+	DefaultSKUID string          `json:"default_sku_id"`
+	SKUIDs       []string        `json:"sku_ids"`
+	SKUs         []mockSearchSKU `json:"skus"`
+}
+
+func (m *MockProvider) handleAddToCartAfterSearch(req ChatRequest, toolMsg Message) (*ToolCall, string) {
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(toolMsg.Content), &raw); err != nil {
+		return nil, "Không thể đọc danh sách sản phẩm lúc này. Vui lòng thử lại sau."
+	}
+	okVal := true
+	if v, exists := raw["ok"]; exists {
+		okVal = boolVal(v)
+	}
+	data := raw
+	if d, ok := raw["data"].(map[string]any); ok {
+		data = d
+	}
+
+	var products []mockSearchProduct
+	_ = decodeInto(data["products"], &products)
+	if !okVal || len(products) == 0 {
+		return nil, "Hiện tại cửa hàng chưa tìm thấy sản phẩm phù hợp để thêm vào giỏ hàng. Vui lòng kiểm tra lại tên sản phẩm hoặc mã SKU."
+	}
+
+	lastUser := latestUserMessage(req.Messages)
+	foldedUser := foldVI(lastUser)
+	qty := extractQuantity(foldedUser)
+
+	prod := pickBestProductForCart(products, foldedUser)
+	activeSKUs := make([]mockSearchSKU, 0, len(prod.SKUs))
+	for _, s := range prod.SKUs {
+		if !s.Inactive {
+			activeSKUs = append(activeSKUs, s)
+		}
+	}
+	if len(activeSKUs) == 0 {
+		activeSKUs = prod.SKUs
+	}
+
+	makeAddCall := func(skuID string, priceVND int64) *ToolCall {
+		args := map[string]any{
+			"sku_id":       skuID,
+			"quantity":     qty,
+			"product_name": prod.Name,
+		}
+		if priceVND > 0 {
+			args["price_vnd"] = priceVND
+		}
+		return &ToolCall{
+			ID:        m.nextToolCallID(),
+			Name:      "add_to_cart",
+			Arguments: args,
+		}
+	}
+
+	if len(activeSKUs) == 0 {
+		fallbackID := strings.TrimSpace(prod.DefaultSKUID)
+		if fallbackID == "" && len(prod.SKUIDs) > 0 {
+			fallbackID = strings.TrimSpace(prod.SKUIDs[0])
+		}
+		if fallbackID != "" {
+			return makeAddCall(fallbackID, prod.MinPriceVND), ""
+		}
+		return nil, fmt.Sprintf("Sản phẩm **%s** hiện chưa có phân loại khả dụng để thêm vào giỏ hàng.", prod.Name)
+	}
+
+	if matched, ok := matchExplicitVariantSKU(activeSKUs, lastUser, foldedUser); ok {
+		return makeAddCall(matched.ID, matched.PriceVND), ""
+	}
+	if len(activeSKUs) == 1 {
+		return makeAddCall(activeSKUs[0].ID, activeSKUs[0].PriceVND), ""
+	}
+
+	inStock := make([]mockSearchSKU, 0, len(activeSKUs))
+	for _, s := range activeSKUs {
+		if s.AvailableStock > 0 {
+			inStock = append(inStock, s)
+		}
+	}
+	if len(inStock) == 0 {
+		return makeAddCall(activeSKUs[0].ID, activeSKUs[0].PriceVND), ""
+	}
+	if len(inStock) == 1 {
+		return makeAddCall(inStock[0].ID, inStock[0].PriceVND), ""
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "Sản phẩm **%s** có nhiều phân loại, vui lòng chọn phân loại hoặc nhập mã SKU để thêm vào giỏ hàng:\n", prod.Name)
+	for i, s := range inStock {
+		if i >= 5 {
+			break
+		}
+		dispSKU := displaySKULabel(s.ID, s.SKUCode)
+		label := strings.TrimSpace(s.Name)
+		if label == "" || strings.EqualFold(label, "default") {
+			label = dispSKU
+		}
+		price := s.PriceVND
+		if price <= 0 {
+			price = prod.MinPriceVND
+		}
+		fmt.Fprintf(&b, "- %s (Mã SKU: `%s`) — %s (còn %d)\n", label, dispSKU, formatVND(price), s.AvailableStock)
+	}
+	return nil, strings.TrimSpace(b.String())
+}
+
+func pickBestProductForCart(products []mockSearchProduct, foldedUser string) mockSearchProduct {
+	bestIdx := 0
+	bestScore := -1
+	userTokens := make(map[string]bool)
+	for _, tok := range strings.Fields(foldedUser) {
+		if len(tok) >= 2 {
+			userTokens[tok] = true
+		}
+	}
+	for i, p := range products {
+		score := 0
+		for _, tok := range strings.Fields(foldVI(p.Name)) {
+			if userTokens[tok] {
+				score++
+			}
+		}
+		for _, s := range p.SKUs {
+			if s.SKUCode != "" && strings.Contains(foldedUser, strings.ToLower(s.SKUCode)) {
+				score += 10
+			}
+		}
+		if score > bestScore {
+			bestScore = score
+			bestIdx = i
+		}
+	}
+	return products[bestIdx]
+}
+
+func matchExplicitVariantSKU(skus []mockSearchSKU, rawUser, foldedUser string) (mockSearchSKU, bool) {
+	lowerRaw := strings.ToLower(rawUser)
+	for _, s := range skus {
+		if code := strings.TrimSpace(s.SKUCode); code != "" && strings.Contains(lowerRaw, strings.ToLower(code)) {
+			return s, true
+		}
+		if id := strings.TrimSpace(s.ID); id != "" && strings.Contains(lowerRaw, strings.ToLower(id)) {
+			return s, true
+		}
+	}
+
+	bestIdx := -1
+	bestScore := 0
+	tie := false
+	for i, s := range skus {
+		score := 0
+		nameFolded := strings.TrimSpace(foldVI(s.Name))
+		if nameFolded != "" && nameFolded != "default" && hasWordPhrase(foldedUser, nameFolded) {
+			score += 3
+		}
+		for attrK, attrV := range s.Attributes {
+			valFolded := strings.TrimSpace(foldVI(attrV))
+			if valFolded == "" || valFolded == "default" {
+				continue
+			}
+			kFolded := foldVI(attrK)
+			if len(valFolded) <= 2 {
+				if (kFolded == "size" || kFolded == "kich co" || kFolded == "kich thuoc") &&
+					(hasWordPhrase(foldedUser, "size "+valFolded) || hasWordPhrase(foldedUser, "co "+valFolded)) {
+					score += 2
+				}
+			} else if hasWordPhrase(foldedUser, valFolded) {
+				score += 2
+			}
+		}
+		if score > bestScore {
+			bestScore = score
+			bestIdx = i
+			tie = false
+		} else if score > 0 && score == bestScore {
+			tie = true
+		}
+	}
+	if bestIdx >= 0 && bestScore > 0 && !tie {
+		return skus[bestIdx], true
+	}
+	return mockSearchSKU{}, false
+}
+
 func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, data map[string]any) string {
 	if requiresAuth {
 		return "Bạn cần đăng nhập để thêm sản phẩm vào giỏ hàng."
 	}
 	cartMap, _ := data["cart"].(map[string]any)
 	skuID := firstNonEmpty(strVal(data["sku_id"]), strVal(cartMap["sku_id"]))
+	skuCode := firstNonEmpty(strVal(data["sku_code"]), strVal(cartMap["sku_code"]))
+	displaySKU := displaySKULabel(skuID, skuCode)
 	qty := firstPositiveInt64(int64Val(data["quantity"]), int64Val(cartMap["quantity"]))
 	if qty <= 0 {
 		qty = 1
 	}
 	prodName := firstNonEmpty(strVal(data["product_name"]), strVal(cartMap["product_name"]))
+	variantLabel := firstNonEmpty(strVal(data["variant_label"]), strVal(cartMap["variant_label"]))
 	price := firstPositiveInt64(int64Val(data["price_vnd"]), int64Val(cartMap["price_vnd"]))
 
 	if requiresConfirm {
@@ -935,8 +1268,11 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 		if prodName != "" {
 			fmt.Fprintf(&b, "- Sản phẩm: **%s**\n", prodName)
 		}
-		if skuID != "" {
-			fmt.Fprintf(&b, "- Mã SKU: `%s`\n", skuID)
+		if variantLabel != "" && !strings.EqualFold(variantLabel, "default") {
+			fmt.Fprintf(&b, "- Phân loại: %s\n", variantLabel)
+		}
+		if displaySKU != "" {
+			fmt.Fprintf(&b, "- Mã SKU: `%s`\n", displaySKU)
 		}
 		fmt.Fprintf(&b, "- Số lượng: %d\n", qty)
 		if price > 0 {
@@ -953,9 +1289,9 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 		return fmt.Sprintf("Không thể thêm sản phẩm vào giỏ hàng: %s.", errMsg)
 	}
 
-	label := skuID
-	if prodName != "" && skuID != "" {
-		label = fmt.Sprintf("%s (`%s`)", prodName, skuID)
+	label := displaySKU
+	if prodName != "" && displaySKU != "" {
+		label = fmt.Sprintf("%s (`%s`)", prodName, displaySKU)
 	} else if prodName != "" {
 		label = prodName
 	}
@@ -990,9 +1326,16 @@ func renderSellerReport(okVal, requiresAuth bool, errMsg string, data map[string
 	availBal := int64Val(metrics["available_balance_vnd"])
 	pendBal := int64Val(metrics["pending_balance_vnd"])
 
+	shopName := sanitizeMockDisplayLabel(firstNonEmpty(strVal(data["shop_name"]), strVal(metrics["shop_name"])))
+	cancelRateText := strings.Replace(fmt.Sprintf("%.1f%%", cancelRate), ".", ",", 1)
+
 	var b strings.Builder
-	fmt.Fprintf(&b, "Báo cáo kinh doanh cửa hàng (%s):\n", localizeMockPeriod(period))
-	fmt.Fprintf(&b, "- Tổng số đơn hàng: %d (hoàn tất: %d, đã hủy: %d, tỷ lệ hủy: %.1f%%)\n", totalOrders, completed, cancelled, cancelRate)
+	if shopName != "" {
+		fmt.Fprintf(&b, "Báo cáo kinh doanh cửa hàng %s (%s):\n", shopName, localizeMockPeriod(period))
+	} else {
+		fmt.Fprintf(&b, "Báo cáo kinh doanh cửa hàng (%s):\n", localizeMockPeriod(period))
+	}
+	fmt.Fprintf(&b, "- Tổng số đơn hàng: %d (hoàn tất: %d, đã hủy: %d, tỷ lệ hủy: %s)\n", totalOrders, completed, cancelled, cancelRateText)
 	fmt.Fprintf(&b, "- Doanh thu gộp: %s\n", formatVND(revenue))
 	fmt.Fprintf(&b, "- Số dư khả dụng: %s | Số dư chờ đối soát: %s\n", formatVND(availBal), formatVND(pendBal))
 
@@ -1013,10 +1356,25 @@ func renderSellerReport(okVal, requiresAuth bool, errMsg string, data map[string
 			if i >= 5 {
 				break
 			}
-			fmt.Fprintf(&b, "  %d. %s (%d sản phẩm — %s)\n", i+1, item.ProductName, item.UnitsSold, formatVND(item.RevenueVND))
+			prodName := sanitizeMockDisplayLabel(item.ProductName)
+			if prodName == "" {
+				prodName = "Sản phẩm"
+			}
+			fmt.Fprintf(&b, "  %d. %s (%d sản phẩm — %s)\n", i+1, prodName, item.UnitsSold, formatVND(item.RevenueVND))
 		}
 	}
 	return strings.TrimSpace(b.String())
+}
+
+func sanitizeMockDisplayLabel(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if _, err := uuid.Parse(trimmed); err == nil {
+		return ""
+	}
+	return trimmed
 }
 
 func renderHandoff(okVal, requiresAuth bool, errMsg string, data map[string]any) string {

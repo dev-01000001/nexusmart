@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
@@ -341,6 +342,22 @@ func (r *Registry) execGetOrderStatus(ctx context.Context, cc CallContext, args 
 	if orderID != "" {
 		order, err := r.gw.GetOrder(ctx, cc.RawBearer, orderID)
 		if err != nil {
+			// OrderService.GetOrder keys by UUID id; if buyer provided a human-readable order_code
+			// (e.g. NM-YYYYMMDD-XXXXXXXX) and GetOrder returned 404/400, resolve it within the
+			// buyer's own orders (strictly using buyer's own JWT and storefront scope).
+			var statusErr *resilience.HTTPStatusError
+			if errors.As(err, &statusErr) &&
+				(statusErr.StatusCode == http.StatusNotFound || statusErr.StatusCode == http.StatusBadRequest) &&
+				!isUUIDString(orderID) {
+				if orders, listErr := r.gw.ListBuyerOrders(ctx, cc.RawBearer, cc.ShopID, ""); listErr == nil {
+					if matched := findOrderByCodeOrID(orders, orderID); matched != nil {
+						order = matched
+						err = nil
+					}
+				}
+			}
+		}
+		if err != nil {
 			return mapOrderError(ToolGetOrderStatus, err)
 		}
 		if scopedShop := strings.TrimSpace(cc.ShopID); scopedShop != "" && !orderBelongsToStorefront(order, scopedShop) {
@@ -415,19 +432,11 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 		}
 	}
 
-	if scopedShop := strings.TrimSpace(cc.ShopID); scopedShop != "" {
-		lookup, ok := r.productRet.(retriever.SKULookup)
-		if !ok || lookup == nil {
-			return Result{
-				Name:    ToolAddToCart,
-				OK:      false,
-				Private: true,
-				Error:   "không thể xác minh sản phẩm của cửa hàng lúc này",
-			}
-		}
-		skuInfo, err := lookup.GetSKU(ctx, skuID)
-		if err != nil {
-			if errors.Is(err, retriever.ErrSKUNotFound) {
+	scopedShop := strings.TrimSpace(cc.ShopID)
+	skuInfo, skuErr := r.resolveSKUForCart(ctx, scopedShop, skuID)
+	if scopedShop != "" {
+		if skuErr != nil {
+			if errors.Is(skuErr, retriever.ErrSKUNotFound) {
 				return Result{
 					Name:    ToolAddToCart,
 					OK:      false,
@@ -435,7 +444,7 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 					Error:   "Sản phẩm không thuộc cửa hàng này hoặc đã ngừng bán.",
 				}
 			}
-			r.log.Warn("add_to_cart sku verification failed", slog.String("sku_id", skuID), slog.String("error", err.Error()))
+			r.log.Warn("add_to_cart sku verification failed", slog.String("sku_id", skuID), slog.String("error", skuErr.Error()))
 			return Result{
 				Name:    ToolAddToCart,
 				OK:      false,
@@ -451,18 +460,65 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 				Error:   "Sản phẩm không thuộc cửa hàng này hoặc đã ngừng bán.",
 			}
 		}
+	} else if skuInfo != nil && !skuInfo.IsActive {
+		return Result{
+			Name:    ToolAddToCart,
+			OK:      false,
+			Private: true,
+			Error:   "Sản phẩm không thuộc cửa hàng này hoặc đã ngừng bán.",
+		}
+	}
+
+	var skuCode, productID, variantLabel string
+	productName := stringArg(args, "product_name")
+	priceVND := int64Arg(args, "price_vnd", 0)
+	if skuInfo != nil {
+		if skuInfo.AvailableStock <= 0 {
+			return Result{
+				Name:                 ToolAddToCart,
+				OK:                   false,
+				RequiresConfirmation: false,
+				Private:              true,
+				Error:                "Sản phẩm hiện đã hết hàng, không thể thêm vào giỏ hàng.",
+			}
+		}
+		if canonicalID := strings.TrimSpace(skuInfo.ID); canonicalID != "" {
+			skuID = canonicalID
+		}
+		skuCode = strings.TrimSpace(skuInfo.SKUCode)
+		productID = strings.TrimSpace(skuInfo.ProductID)
+		if name := strings.TrimSpace(skuInfo.ProductName); name != "" {
+			productName = name
+		}
+		if v := strings.TrimSpace(skuInfo.Name); v != "" && !strings.EqualFold(v, "default") {
+			variantLabel = v
+		}
+		if skuInfo.PriceVND > 0 {
+			priceVND = skuInfo.PriceVND
+		}
 	}
 
 	confirmed := cc.Confirmed
-	priceVND := int64Arg(args, "price_vnd", 0)
 	if !confirmed {
-		productName := stringArg(args, "product_name")
+		displaySKU := skuID
+		if skuCode != "" && isUUIDString(skuID) {
+			displaySKU = skuCode
+		}
 		data := map[string]any{
 			"action":       ToolAddToCart,
 			"sku_id":       skuID,
 			"quantity":     qty,
 			"product_name": productName,
-			"message":      fmt.Sprintf("Vui lòng xác nhận thêm %d sản phẩm (SKU %s) vào giỏ hàng của bạn.", qty, skuID),
+			"message":      fmt.Sprintf("Vui lòng xác nhận thêm %d sản phẩm (SKU %s) vào giỏ hàng của bạn.", qty, displaySKU),
+		}
+		if skuCode != "" {
+			data["sku_code"] = skuCode
+		}
+		if productID != "" {
+			data["product_id"] = productID
+		}
+		if variantLabel != "" {
+			data["variant_label"] = variantLabel
 		}
 		if priceVND > 0 {
 			data["price_vnd"] = priceVND
@@ -502,18 +558,93 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 		clamped = resp["clamped_to_stock"]
 	}
 
+	data := map[string]any{
+		"sku_id":           skuID,
+		"quantity":         qty,
+		"cart":             scopeCartToShop(rawCart, scopedShop),
+		"clamped_to_stock": clamped,
+		"cart_url":         "/cart",
+	}
+	if skuCode != "" {
+		data["sku_code"] = skuCode
+	}
+	if productID != "" {
+		data["product_id"] = productID
+	}
+	if productName != "" {
+		data["product_name"] = productName
+	}
+	if variantLabel != "" {
+		data["variant_label"] = variantLabel
+	}
+	if priceVND > 0 {
+		data["price_vnd"] = priceVND
+	}
+
 	return Result{
 		Name:    ToolAddToCart,
 		OK:      true,
 		Private: true,
-		Data: map[string]any{
-			"sku_id":           skuID,
-			"quantity":         qty,
-			"cart":             scopeCartToShop(rawCart, strings.TrimSpace(cc.ShopID)),
-			"clamped_to_stock": clamped,
-			"cart_url":         "/cart",
-		},
+		Data:    data,
 	}
+}
+
+func (r *Registry) resolveSKUForCart(ctx context.Context, scopedShop, rawSKU string) (*retriever.SKUInfo, error) {
+	rawSKU = strings.TrimSpace(rawSKU)
+	lookup, hasLookup := r.productRet.(retriever.SKULookup)
+	if scopedShop != "" && (!hasLookup || lookup == nil) {
+		return nil, errors.New("sku lookup unavailable")
+	}
+
+	if hasLookup && lookup != nil {
+		info, err := lookup.GetSKU(ctx, rawSKU)
+		if err == nil {
+			return info, nil
+		}
+		if !errors.Is(err, retriever.ErrSKUNotFound) {
+			return nil, err
+		}
+	}
+
+	// Fallback: resolve human-readable sku_code (e.g. GML-AC01-S) within scopedShop via catalog search,
+	// then verify authoritative ownership/active/stock via GetSKU.
+	if r.productRet == nil {
+		return nil, retriever.ErrSKUNotFound
+	}
+	hits, _, err := r.productRet.Search(ctx, retriever.SearchQuery{
+		Query:    rawSKU,
+		ShopID:   scopedShop,
+		Page:     1,
+		PageSize: 5,
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range hits {
+		if scopedShop != "" && h.ShopID != scopedShop {
+			continue
+		}
+		for _, s := range h.SKUs {
+			if !strings.EqualFold(strings.TrimSpace(s.SKUCode), rawSKU) && !strings.EqualFold(strings.TrimSpace(s.ID), rawSKU) {
+				continue
+			}
+			if hasLookup && lookup != nil && strings.TrimSpace(s.ID) != "" {
+				return lookup.GetSKU(ctx, s.ID)
+			}
+			return &retriever.SKUInfo{
+				ID:             s.ID,
+				ProductID:      h.ID,
+				ShopID:         h.ShopID,
+				ProductName:    h.Name,
+				SKUCode:        s.SKUCode,
+				Name:           s.Name,
+				PriceVND:       s.PriceVND,
+				AvailableStock: s.AvailableStock,
+				IsActive:       !s.Inactive,
+			}, nil
+		}
+	}
+	return nil, retriever.ErrSKUNotFound
 }
 
 func (r *Registry) execGetSellerReport(ctx context.Context, cc CallContext, args map[string]any) Result {
@@ -1068,4 +1199,24 @@ func normalizeOrderStatusFilter(raw string) string {
 	default:
 		return st
 	}
+}
+
+func isUUIDString(s string) bool {
+	_, err := uuid.Parse(strings.TrimSpace(s))
+	return err == nil
+}
+
+func findOrderByCodeOrID(orders []map[string]any, target string) map[string]any {
+	want := strings.TrimSpace(target)
+	if want == "" {
+		return nil
+	}
+	for _, o := range orders {
+		for _, key := range []string{"order_code", "orderCode", "order_number", "id", "order_id"} {
+			if strings.EqualFold(strings.TrimSpace(stringFromAny(o[key])), want) {
+				return o
+			}
+		}
+	}
+	return nil
 }

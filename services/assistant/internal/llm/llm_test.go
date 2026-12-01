@@ -528,10 +528,13 @@ func TestMockProvider_Turn1GroundedRendering(t *testing.T) {
 	t.Run("get_seller_report renders exact VND metrics (flat and nested)", func(t *testing.T) {
 		payload := `{"ok":true,"data":{"period":"7d","total_orders":42,"completed_orders":38,"cancelled_orders":2,"cancel_rate_pct":4.8,"gross_revenue_vnd":18500000,"available_balance_vnd":12000000,"pending_balance_vnd":3500000,"top_products":[{"product_id":"prod-bd-01","product_name":"Áo Thun Compact","units_sold":20,"revenue_vnd":4980000}]}}`
 		out := runTurn1("get_seller_report", payload)
-		for _, want := range []string{"18.500.000₫", "12.000.000₫", "4.8%", "Áo Thun Compact", "7 ngày qua"} {
+		for _, want := range []string{"18.500.000₫", "12.000.000₫", "4,8%", "Áo Thun Compact", "7 ngày qua"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("expected %q in %q", want, out)
 			}
+		}
+		if strings.Contains(out, "4.8%") {
+			t.Errorf("must not use dot decimal percent in Vietnamese output: %q", out)
 		}
 		nested := `{"ok":true,"data":{"period":"30d","metrics":{"total_orders":10,"completed_orders":9,"cancelled_orders":1,"cancel_rate_pct":10.0,"gross_revenue_vnd":5000000,"available_balance_vnd":4000000,"pending_balance_vnd":1000000}}}`
 		nestedOut := runTurn1("get_seller_report", nested)

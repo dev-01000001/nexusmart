@@ -684,8 +684,9 @@ func collectRetrievedMetadata(
 					ShopID string `json:"shop_id"`
 					Name   string `json:"name"`
 					SKUs   []struct {
-						ID   string `json:"id"`
-						Name string `json:"name"`
+						ID      string `json:"id"`
+						SKUCode string `json:"sku_code"`
+						Name    string `json:"name"`
 					} `json:"skus"`
 				}
 				if json.Unmarshal(b, &parsed) == nil {
@@ -701,6 +702,7 @@ func collectRetrievedMetadata(
 						addGrounded(p.ID, p.ShopID, p.Name)
 						for _, sku := range p.SKUs {
 							addGrounded(sku.ID, p.ShopID, sku.Name)
+							addGrounded(sku.SKUCode, p.ShopID, sku.Name)
 						}
 					}
 				}
@@ -728,6 +730,10 @@ func collectRetrievedMetadata(
 		if skuID, ok := res.Data["sku_id"].(string); ok && skuID != "" {
 			prodName, _ := res.Data["product_name"].(string)
 			addGrounded(skuID, allowedShopID, prodName)
+		}
+		if skuCode, ok := res.Data["sku_code"].(string); ok && skuCode != "" {
+			prodName, _ := res.Data["product_name"].(string)
+			addGrounded(skuCode, allowedShopID, prodName)
 		}
 		if cartMap, ok := res.Data["cart"].(map[string]any); ok {
 			if skuID, ok := cartMap["sku_id"].(string); ok && skuID != "" {

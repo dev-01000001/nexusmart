@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
 	"github.com/nexusmart/core/services/assistant/internal/policy"
 	"github.com/nexusmart/core/services/assistant/internal/retriever"
@@ -104,7 +105,8 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 	}
 
 	metrics := parseSellerMetrics(res.Data)
-	answer := buildSellerReportNarrative(cc.SellerShopID, period, question, metrics)
+	shopName := extractShopName(res.Data)
+	answer := buildSellerReportNarrative(shopName, period, question, metrics)
 	if s.guardrail != nil {
 		answer, _ = s.guardrail.FilterOutput(answer)
 	}
@@ -557,7 +559,41 @@ func parseSellerMetrics(data map[string]any) SellerReportMetrics {
 	return m
 }
 
-func buildSellerReportNarrative(shopID, period, question string, m SellerReportMetrics) string {
+func extractShopName(data map[string]any) string {
+	if len(data) == 0 {
+		return ""
+	}
+	if s, ok := data["shop_name"].(string); ok {
+		if cleaned := sanitizeDisplayLabel(s); cleaned != "" {
+			return cleaned
+		}
+	}
+	if inner, ok := data["metrics"].(map[string]any); ok {
+		if s, ok := inner["shop_name"].(string); ok {
+			if cleaned := sanitizeDisplayLabel(s); cleaned != "" {
+				return cleaned
+			}
+		}
+	}
+	return ""
+}
+
+func sanitizeDisplayLabel(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if _, err := uuid.Parse(trimmed); err == nil {
+		return ""
+	}
+	return trimmed
+}
+
+func formatPercentVI(pct float64) string {
+	return strings.Replace(fmt.Sprintf("%.1f%%", pct), ".", ",", 1)
+}
+
+func buildSellerReportNarrative(shopName, period, question string, m SellerReportMetrics) string {
 	periodLabel := "7 ngày qua"
 	switch period {
 	case "today":
@@ -569,9 +605,13 @@ func buildSellerReportNarrative(shopID, period, question string, m SellerReportM
 	}
 
 	var b strings.Builder
-	b.WriteString(fmt.Sprintf("Báo cáo kinh doanh cửa hàng %s (%s):\n", shopID, periodLabel))
-	b.WriteString(fmt.Sprintf("- Tổng đơn hàng: %d (hoàn tất: %d, đã hủy: %d, tỷ lệ hủy: %.1f%%).\n",
-		m.TotalOrders, m.CompletedOrders, m.CancelledOrders, m.CancelRatePct))
+	if cleanShop := sanitizeDisplayLabel(shopName); cleanShop != "" {
+		b.WriteString(fmt.Sprintf("Báo cáo kinh doanh cửa hàng %s (%s):\n", cleanShop, periodLabel))
+	} else {
+		b.WriteString(fmt.Sprintf("Báo cáo kinh doanh cửa hàng (%s):\n", periodLabel))
+	}
+	b.WriteString(fmt.Sprintf("- Tổng đơn hàng: %d (hoàn tất: %d, đã hủy: %d, tỷ lệ hủy: %s).\n",
+		m.TotalOrders, m.CompletedOrders, m.CancelledOrders, formatPercentVI(m.CancelRatePct)))
 	b.WriteString(fmt.Sprintf("- Doanh thu gộp: %s.\n", formatVND(m.GrossRevenueVND)))
 	b.WriteString(fmt.Sprintf("- Số dư khả dụng: %s | Số dư chờ đối soát (ký quỹ): %s.",
 		formatVND(m.AvailableBalanceVND), formatVND(m.PendingBalanceVND)))
@@ -582,7 +622,11 @@ func buildSellerReportNarrative(shopID, period, question string, m SellerReportM
 			if i >= 5 {
 				break
 			}
-			b.WriteString(fmt.Sprintf("\n  %d. %s — %d sản phẩm (%s)", i+1, tp.ProductName, tp.UnitsSold, formatVND(tp.RevenueVND)))
+			prodLabel := sanitizeDisplayLabel(tp.ProductName)
+			if prodLabel == "" {
+				prodLabel = "Sản phẩm"
+			}
+			b.WriteString(fmt.Sprintf("\n  %d. %s — %d sản phẩm (%s)", i+1, prodLabel, tp.UnitsSold, formatVND(tp.RevenueVND)))
 		}
 	}
 	if question != "" {

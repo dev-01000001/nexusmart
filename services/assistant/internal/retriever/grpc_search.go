@@ -130,6 +130,7 @@ func (r *ChainedRetriever) getSKUViaProductGRPC(ctx context.Context, skuID strin
 				ProductID:      sk.GetProductId(),
 				ShopID:         sk.GetShopId(),
 				ProductName:    sk.GetProductName(),
+				SKUCode:        sk.GetSkuCode(),
 				Name:           sk.GetName(),
 				PriceVND:       sk.GetPriceVnd(),
 				AvailableStock: sk.GetAvailableStock(),
@@ -140,6 +141,19 @@ func (r *ChainedRetriever) getSKUViaProductGRPC(ctx context.Context, skuID strin
 	return nil, ErrSKUNotFound
 }
 
+func (r *ChainedRetriever) getSKUsBatchViaProductGRPC(ctx context.Context, skuIDs []string) ([]*productv1.SKU, error) {
+	if len(skuIDs) == 0 {
+		return nil, nil
+	}
+	resp, err := r.productClient.GetSKUsBatch(stripOutgoingAuth(ctx), &productv1.GetSKUsBatchRequest{
+		SkuIds: skuIDs,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return resp.GetSkus(), nil
+}
+
 func searchProductHitToProductHit(it *searchv1.SearchProductHit) ProductHit {
 	if it == nil {
 		return ProductHit{}
@@ -148,19 +162,31 @@ func searchProductHitToProductHit(it *searchv1.SearchProductHit) ProductHit {
 	if cat == "" {
 		cat = strings.TrimSpace(it.GetCategorySlug())
 	}
+	var skuIDs []string
+	if raw := it.GetSkuIds(); len(raw) > 0 {
+		skuIDs = make([]string, 0, len(raw))
+		for _, id := range raw {
+			if trimmed := strings.TrimSpace(id); trimmed != "" {
+				skuIDs = append(skuIDs, trimmed)
+			}
+		}
+	}
 	return ProductHit{
-		ID:          it.GetId(),
-		ShopID:      it.GetShopId(),
-		ShopName:    it.GetShopName(),
-		CategoryID:  it.GetCategoryId(),
-		Category:    cat,
-		Name:        it.GetName(),
-		Description: it.GetDescriptionSnippet(),
-		MinPriceVND: it.GetMinPriceVnd(),
-		MaxPriceVND: it.GetMaxPriceVnd(),
-		ImageURL:    strings.TrimSpace(it.GetThumbnailUrl()),
-		InStock:     it.GetInStock(),
-		Score:       it.GetScore(),
+		ID:           it.GetId(),
+		ShopID:       it.GetShopId(),
+		ShopName:     it.GetShopName(),
+		CategoryID:   it.GetCategoryId(),
+		Category:     cat,
+		Name:         it.GetName(),
+		Slug:         strings.TrimSpace(it.GetSlug()),
+		Description:  it.GetDescriptionSnippet(),
+		MinPriceVND:  it.GetMinPriceVnd(),
+		MaxPriceVND:  it.GetMaxPriceVnd(),
+		ImageURL:     strings.TrimSpace(it.GetThumbnailUrl()),
+		InStock:      it.GetInStock(),
+		Score:        it.GetScore(),
+		DefaultSKUID: strings.TrimSpace(it.GetDefaultSkuId()),
+		SKUIDs:       skuIDs,
 	}
 }
 
@@ -173,6 +199,8 @@ func productProtoToProductHit(p *productv1.Product) ProductHit {
 		img = imgs[0]
 	}
 	skus := make([]SKUHit, 0, len(p.GetSkus()))
+	skuIDs := make([]string, 0, len(p.GetSkus()))
+	defaultSKUID := ""
 	inStock := false
 	for _, s := range p.GetSkus() {
 		if s == nil {
@@ -180,6 +208,12 @@ func productProtoToProductHit(p *productv1.Product) ProductHit {
 		}
 		if s.GetAvailableStock() > 0 {
 			inStock = true
+			if defaultSKUID == "" && s.GetIsActive() {
+				defaultSKUID = s.GetId()
+			}
+		}
+		if id := strings.TrimSpace(s.GetId()); id != "" {
+			skuIDs = append(skuIDs, id)
 		}
 		attrs := make(map[string]string, len(s.GetAttributes()))
 		for k, v := range s.GetAttributes() {
@@ -192,21 +226,28 @@ func productProtoToProductHit(p *productv1.Product) ProductHit {
 			PriceVND:       s.GetPriceVnd(),
 			AvailableStock: s.GetAvailableStock(),
 			Attributes:     attrs,
+			Inactive:       !s.GetIsActive(),
 		})
+	}
+	if defaultSKUID == "" && len(skuIDs) > 0 {
+		defaultSKUID = skuIDs[0]
 	}
 	if len(skus) == 0 && p.GetStatus() == productv1.ProductStatus_PRODUCT_STATUS_APPROVED {
 		inStock = true
 	}
 	return ProductHit{
-		ID:          p.GetId(),
-		ShopID:      p.GetShopId(),
-		CategoryID:  p.GetCategoryId(),
-		Name:        p.GetName(),
-		Description: p.GetDescription(),
-		MinPriceVND: p.GetMinPriceVnd(),
-		MaxPriceVND: p.GetMaxPriceVnd(),
-		ImageURL:    img,
-		InStock:     inStock,
-		SKUs:        skus,
+		ID:           p.GetId(),
+		ShopID:       p.GetShopId(),
+		CategoryID:   p.GetCategoryId(),
+		Name:         p.GetName(),
+		Slug:         strings.TrimSpace(p.GetSlug()),
+		Description:  p.GetDescription(),
+		MinPriceVND:  p.GetMinPriceVnd(),
+		MaxPriceVND:  p.GetMaxPriceVnd(),
+		ImageURL:     img,
+		InStock:      inStock,
+		DefaultSKUID: defaultSKUID,
+		SKUIDs:       skuIDs,
+		SKUs:         skus,
 	}
 }

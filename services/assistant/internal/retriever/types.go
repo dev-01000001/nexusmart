@@ -31,6 +31,7 @@ type SKUInfo struct {
 	ProductID      string
 	ShopID         string
 	ProductName    string
+	SKUCode        string
 	Name           string
 	PriceVND       int64
 	AvailableStock int32
@@ -44,19 +45,22 @@ type SKULookup interface {
 
 // ProductHit is a normalized product returned from Search gRPC or fallback Product API.
 type ProductHit struct {
-	ID          string   `json:"id"`
-	ShopID      string   `json:"shop_id"`
-	ShopName    string   `json:"shop_name,omitempty"`
-	CategoryID  string   `json:"category_id,omitempty"`
-	Category    string   `json:"category,omitempty"`
-	Name        string   `json:"name"`
-	Description string   `json:"description,omitempty"`
-	MinPriceVND int64    `json:"min_price_vnd"`
-	MaxPriceVND int64    `json:"max_price_vnd"`
-	ImageURL    string   `json:"image_url,omitempty"`
-	InStock     bool     `json:"in_stock"`
-	Score       float64  `json:"score,omitempty"`
-	SKUs        []SKUHit `json:"skus,omitempty"`
+	ID           string   `json:"id"`
+	ShopID       string   `json:"shop_id"`
+	ShopName     string   `json:"shop_name,omitempty"`
+	CategoryID   string   `json:"category_id,omitempty"`
+	Category     string   `json:"category,omitempty"`
+	Name         string   `json:"name"`
+	Slug         string   `json:"slug,omitempty"`
+	Description  string   `json:"description,omitempty"`
+	MinPriceVND  int64    `json:"min_price_vnd"`
+	MaxPriceVND  int64    `json:"max_price_vnd"`
+	ImageURL     string   `json:"image_url,omitempty"`
+	InStock      bool     `json:"in_stock"`
+	Score        float64  `json:"score,omitempty"`
+	DefaultSKUID string   `json:"default_sku_id,omitempty"`
+	SKUIDs       []string `json:"sku_ids,omitempty"`
+	SKUs         []SKUHit `json:"skus,omitempty"`
 }
 
 // ProductRetriever fetches products from the Search service (gRPC primary, fallback allowed)
