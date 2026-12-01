@@ -1,5 +1,5 @@
 export type CategorySlug =
-  "ao-thun" | "ao-polo" | "quan-short" | "quan-jogger" | "do-lot" | "tat-phu-kien";
+  "ao-thun" | "ao-polo" | "ao-khoac" | "quan-short" | "quan-jogger" | "do-lot" | "tat-phu-kien";
 
 export type SizeCode = "S" | "M" | "L" | "XL" | "2XL";
 export type GenderCode = "nam" | "nu" | "unisex";
@@ -268,6 +268,21 @@ export const CATEGORIES: CategoryInfo[] = [
     ],
   },
   {
+    slug: "ao-khoac",
+    name: "Áo khoác",
+    description: "Áo khoác gió nhẹ gấp gọn, vải Ripstop trượt nước nhẹ cho di chuyển hằng ngày.",
+    featuredImage: "/models/model-ao-khoac-gio.jpg",
+    benefitSummary:
+      "Nylon Ripstop trượt nước PFC-free, nặng chỉ 210g gấp gọn vào túi áo mang theo balo.",
+    subCategories: [
+      {
+        slug: "ao-khoac-gio",
+        name: "Áo khoác gió gấp gọn",
+        benefit: "Ripstop trượt nước PFC-free, nặng chỉ 210g mang gọn trong balo.",
+      },
+    ],
+  },
+  {
     slug: "quan-short",
     name: "Quần short",
     description: "Short mặc hằng ngày, chạy bộ 5 inch và lanh pha mát nhẹ.",
@@ -332,10 +347,10 @@ export const CATEGORIES: CategoryInfo[] = [
   {
     slug: "tat-phu-kien",
     name: "Tất & phụ kiện",
-    description: "Combo tất cotton gân, tất cổ thấp vận động và áo khoác gió gấp gọn.",
+    description: "Combo tất cotton gân cổ trung công sở và tất thể thao cổ thấp vận động.",
     featuredImage: "/models/model-tat-co-trung.jpg",
     benefitSummary:
-      "Tất nối mũi liền mạch kèm chính sách bù lẻ chiếc thất lạc, áo khoác 210g gấp gọn.",
+      "Tất nối mũi liền mạch, đệm gót dày thoáng khí kèm chính sách bù lẻ chiếc thất lạc.",
     subCategories: [
       {
         slug: "tat-co-trung",
@@ -346,11 +361,6 @@ export const CATEGORIES: CategoryInfo[] = [
         slug: "tat-the-thao",
         name: "Tất thể thao cổ thấp",
         benefit: "Lưới thoáng mu bàn chân, có gờ bảo vệ gót giày.",
-      },
-      {
-        slug: "ao-khoac-gio",
-        name: "Áo khoác gió gấp gọn",
-        benefit: "Ripstop trượt nước PFC-free, nặng chỉ 210g mang gọn trong balo.",
       },
     ],
   },
@@ -2387,8 +2397,8 @@ export const PRODUCTS: Product[] = [
     slug: "ao-khoac-gio-nhe-gap-gon-xam-tro",
     name: "Áo khoác Gió nhẹ gấp gọn Xám tro",
     shortName: "Áo khoác Gió Xám tro",
-    categorySlug: "tat-phu-kien",
-    categoryName: "Tất & phụ kiện",
+    categorySlug: "ao-khoac",
+    categoryName: "Áo khoác",
     shopId: "shop-sai-gon",
     gender: "unisex",
     price: 429000,

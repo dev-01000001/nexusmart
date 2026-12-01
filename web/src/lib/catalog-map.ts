@@ -327,7 +327,14 @@ function realSku(base: ProductSku, s: GwSku): ProductSku {
   };
 }
 
-function fromContent(p: GwProduct, content: Product, skus: GwSku[], shopId: string): Product {
+function fromContent(
+  p: GwProduct,
+  content: Product,
+  skus: GwSku[],
+  shopId: string,
+  categorySlug: CategorySlug,
+  categoryName: string
+): Product {
   const byCode = new Map(skus.map((s) => [s.sku_code, s]));
   const matchedCodes = new Set<string>();
   const mapped: ProductSku[] = [];
@@ -373,6 +380,8 @@ function fromContent(p: GwProduct, content: Product, skus: GwSku[], shopId: stri
     ...content,
     backendId: p.id,
     shopId,
+    categorySlug,
+    categoryName,
     name: p.name || content.name,
     description: p.description || content.description,
     price,
@@ -466,13 +475,13 @@ export function mergeProducts(gw: GwProduct[], ctx: ProductMergeContext): Produc
     const skus = activeSkus(p);
     if (!skus.length) continue;
     const shopId = ctx.shopIdByBackend.get(p.shop_id) ?? p.shop_id;
+    const categoryName = ctx.categories.categories.find((c) => c.slug === slug)?.name ?? slug;
     const content = skus.map((s) => contentBySku.get(s.sku_code)).find(Boolean);
     if (content && !seen.has(content.id)) {
       seen.add(content.id);
-      out.push(fromContent(p, content, skus, shopId));
+      out.push(fromContent(p, content, skus, shopId, slug, categoryName));
       continue;
     }
-    const categoryName = ctx.categories.categories.find((c) => c.slug === slug)?.name ?? slug;
     const g = generic(p, skus, slug, categoryName, shopId);
     if (g) out.push(g);
   }

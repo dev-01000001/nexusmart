@@ -1,0 +1,227 @@
+// Run: node --test src/lib/catalog.test.mjs
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { dirname, resolve } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const WEB_SRC = resolve(__dirname, "..");
+
+const VIRTUAL_MODULES = {
+  "virtual:react": `
+    export function cache(fn) { return fn; }
+    export default { cache };
+  `,
+  "virtual:next-headers": `
+    export async function headers() { return new Headers(); }
+    export async function cookies() { return { get() { return undefined; } }; }
+  `,
+};
+
+function resolveTsFile(basePath) {
+  for (const candidate of [
+    `${basePath}.ts`,
+    `${basePath}.tsx`,
+    resolve(basePath, "index.ts"),
+    resolve(basePath, "index.tsx"),
+  ]) {
+    if (existsSync(candidate)) return pathToFileURL(candidate).href;
+  }
+  return null;
+}
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "react") return { shortCircuit: true, url: "virtual:react" };
+    if (specifier === "next/headers") return { shortCircuit: true, url: "virtual:next-headers" };
+    if (specifier.startsWith("@/")) {
+      const resolved = resolveTsFile(resolve(WEB_SRC, specifier.slice(2)));
+      if (resolved) return nextResolve(resolved, context);
+    }
+    if (
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      !/\.[a-z]+$/i.test(specifier) &&
+      context.parentURL?.startsWith("file:")
+    ) {
+      const parentDir = dirname(fileURLToPath(context.parentURL));
+      const resolved = resolveTsFile(resolve(parentDir, specifier));
+      if (resolved) return nextResolve(resolved, context);
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url in VIRTUAL_MODULES) {
+      return { shortCircuit: true, format: "module", source: VIRTUAL_MODULES[url] };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const { loadCatalogLookups } = await import("./catalog.ts");
+const { extendCategoryIndexForShopProducts, mergeCategories, mergeProducts } =
+  await import("./catalog-map.ts");
+const { CATEGORIES, PRODUCTS } = await import("../data/products.ts");
+
+function jsonRes(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+test("loadCatalogLookups includes backend-only categories", async () => {
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (rawUrl) => {
+    const url = new URL(String(rawUrl));
+    if (url.pathname === "/api/v1/categories") {
+      return jsonRes({
+        categories: [
+          { id: "cat-thu-cong", slug: "thu-cong-my-nghe", name: "Thủ công mỹ nghệ" },
+          {
+            id: "cat-gom",
+            slug: "gom-su-my-nghe",
+            name: "Gốm sứ mỹ nghệ",
+            parent_id: "cat-thu-cong",
+          },
+        ],
+      });
+    }
+    if (url.pathname === "/api/v1/shops") {
+      return jsonRes({
+        items: [
+          {
+            id: "shop-gom-1",
+            name: "Gốm Men Lam Bát Tràng",
+            description: "Cửa hàng mẫu minh hoạ nền tảng NexusMart.",
+            status: "ACTIVE",
+          },
+        ],
+        total: 1,
+      });
+    }
+    if (url.pathname === "/api/v1/products") {
+      return jsonRes({
+        items: [
+          {
+            id: "prod-gom-1",
+            shop_id: "shop-gom-1",
+            category_id: "cat-gom",
+            name: "Bình hoa men lam Bát Tràng",
+            slug: "binh-hoa-men-lam-bat-trang",
+            description: "Bình gốm vẽ tay men lam truyền thống.",
+            images: ["/media/shops/shop-gom-1/binh-hoa-1.webp"],
+            status: "APPROVED",
+            skus: [
+              {
+                id: "sku-gom-1",
+                sku_code: "GML-BH01-L",
+                name: "Dung tích 1,2 lít",
+                attributes: { "Dung tích": "1,2 lít" },
+                price_vnd: 450000,
+                available_stock: 12,
+                is_active: true,
+              },
+            ],
+          },
+        ],
+        total: 1,
+      });
+    }
+    throw new Error(`Unexpected fetch URL: ${url.href}`);
+  };
+
+  try {
+    const result = await loadCatalogLookups();
+    assert.equal(result.error, null);
+
+    const byId = result.lookups.product("prod-gom-1");
+    assert.ok(byId, "lookup must include product in backend-only category gom-su-my-nghe");
+    assert.equal(byId.categorySlug, "gom-su-my-nghe");
+    assert.equal(byId.categoryName, "Gốm sứ mỹ nghệ");
+
+    const bySku = result.lookups.productBySkuId("sku-gom-1");
+    assert.ok(bySku, "SKU lookup must resolve product in backend-only category");
+    assert.equal(bySku.categorySlug, "gom-su-my-nghe");
+
+    const shop = result.lookups.shop("shop-gom-1");
+    assert.ok(shop, "shop lookup must retain backend shop owning backend-only category product");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("static jacket maps to ao-khoac", () => {
+  const aoKhoac = CATEGORIES.find((c) => c.slug === "ao-khoac");
+  assert.ok(aoKhoac, "CATEGORIES must include ao-khoac");
+  assert.equal(aoKhoac.name, "Áo khoác");
+  assert.ok(
+    aoKhoac.subCategories?.some((sub) => sub.slug === "ao-khoac-gio"),
+    "ao-khoac must contain subCategory ao-khoac-gio"
+  );
+
+  const tatPhuKien = CATEGORIES.find((c) => c.slug === "tat-phu-kien");
+  assert.ok(tatPhuKien, "CATEGORIES must keep tat-phu-kien");
+  assert.equal(
+    tatPhuKien.subCategories?.some((sub) => sub.slug === "ao-khoac-gio"),
+    false,
+    "tat-phu-kien must no longer contain subCategory ao-khoac-gio"
+  );
+
+  const jacket = PRODUCTS.find((p) => p.slug === "ao-khoac-gio-nhe-gap-gon-xam-tro");
+  assert.ok(jacket, "static jacket product must exist");
+  assert.equal(jacket.categorySlug, "ao-khoac");
+  assert.equal(jacket.categoryName, "Áo khoác");
+});
+
+test("mergeProducts uses backend-resolved category for content-enriched products", () => {
+  const jacketContent = PRODUCTS.find((p) => p.slug === "ao-khoac-gio-nhe-gap-gon-xam-tro");
+  assert.ok(jacketContent);
+  const staleContent = {
+    ...jacketContent,
+    categorySlug: "tat-phu-kien",
+    categoryName: "Tất & phụ kiện",
+  };
+  const gwCats = [
+    { id: "cat-tt", slug: "thoi-trang", name: "Thời trang" },
+    { id: "cat-ak", slug: "ao-khoac", name: "Áo khoác", parent_id: "cat-tt" },
+    { id: "cat-akg", slug: "ao-khoac-gio", name: "Áo khoác gió gấp gọn", parent_id: "cat-ak" },
+  ];
+  const gwProduct = {
+    id: "prod-ak-live",
+    shop_id: "shop-sg-live",
+    category_id: "cat-akg",
+    name: jacketContent.name,
+    slug: jacketContent.slug,
+    status: "APPROVED",
+    skus: [
+      {
+        id: "sku-ak-m",
+        sku_code: jacketContent.skus[0].skuCode,
+        price_vnd: 429000,
+        available_stock: 8,
+        is_active: true,
+      },
+    ],
+  };
+
+  const categoryIndex = extendCategoryIndexForShopProducts(
+    mergeCategories(gwCats, [
+      { slug: "ao-khoac", name: "Áo khoác", description: "", featuredImage: "" },
+    ]),
+    gwCats,
+    [gwProduct]
+  );
+
+  const [mapped] = mergeProducts([gwProduct], {
+    content: [staleContent],
+    categories: categoryIndex,
+    shopIdByBackend: new Map([["shop-sg-live", "shop-sai-gon"]]),
+  });
+
+  assert.ok(mapped);
+  assert.equal(mapped.categorySlug, "ao-khoac");
+  assert.equal(mapped.categoryName, "Áo khoác");
+});

@@ -6,6 +6,7 @@ import { SHOPS, type Shop } from "../data/shops";
 import {
   buildCatalogLookups,
   createTtlCache,
+  extendCategoryIndexForShopProducts,
   filterStorefrontShops,
   mergeCategories,
   mergeProducts,
@@ -98,7 +99,11 @@ const loadCoreInternal = cache(async (): Promise<CoreCatalogInternal> => {
     fetchShopsRaw(),
     fetchProductsRaw(),
   ]);
-  const categoryIndex = mergeCategories(gwCats, CATEGORIES);
+  const categoryIndex = extendCategoryIndexForShopProducts(
+    mergeCategories(gwCats, CATEGORIES),
+    gwCats,
+    gwProducts
+  );
   const allShops = mergeShops(gwShops, SHOPS);
   const shopIdByBackend = new Map<string, string>();
   for (const s of allShops) {
