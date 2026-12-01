@@ -4,7 +4,15 @@
 
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { registerHooks } from "node:module";
 import { homedir } from "node:os";
 import { dirname, relative, resolve } from "node:path";
@@ -20,6 +28,7 @@ import { resolveImageFilePath, uploadImage } from "./lib/media.mjs";
 import {
   DEMO_SHOP_EMAIL_DOMAIN,
   SAMPLE_SHOP_LABEL,
+  ensureOwnedShopAndApprove,
   ensurePublishedSite,
   ensureSampleShopLabel,
   ensureShopCollection,
@@ -34,7 +43,13 @@ import {
   signWebhookPayload,
 } from "./lib/webhook.mjs";
 
-export { SAMPLE_SHOP_LABEL, ensureSampleShopLabel, isIdempotencyKeyConflict, signWebhookPayload };
+export {
+  SAMPLE_SHOP_LABEL,
+  ensureOwnedShopAndApprove,
+  ensureSampleShopLabel,
+  isIdempotencyKeyConflict,
+  signWebhookPayload,
+};
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -270,10 +285,13 @@ export function resolveShowcaseSellerEmail(staticShop, profile = "dev") {
 
 /**
  * Prod password store backed by SEED_PASSWORDS_FILE (JSON { "<email>": "<password>" }).
- * Generates 24-char random passwords using crypto.randomBytes and writes strictly with mode 0600.
+ * Generates 24-char random passwords using crypto.randomBytes and writes atomically via .tmp (mode 0600) + renameSync.
  * Never logs passwords.
  */
-export function createProdPasswordStore(filePath) {
+export function createProdPasswordStore(
+  filePath,
+  fsOps = { existsSync, readFileSync, writeFileSync, chmodSync, renameSync, unlinkSync }
+) {
   const trimmed = String(filePath ?? "").trim();
   if (!trimmed) {
     throw new ConfigError("SEED_PASSWORDS_FILE is required when SEED_PROFILE=prod");
@@ -281,23 +299,34 @@ export function createProdPasswordStore(filePath) {
   const absPath = resolve(trimmed);
   let store = {};
 
-  if (existsSync(absPath)) {
-    const raw = readFileSync(absPath, "utf8").trim();
+  const persist = () => {
+    const tmpPath = `${absPath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+    try {
+      fsOps.writeFileSync(tmpPath, `${JSON.stringify(store, null, 2)}\n`, { mode: 0o600 });
+      fsOps.chmodSync(tmpPath, 0o600);
+      fsOps.renameSync(tmpPath, absPath);
+      fsOps.chmodSync(absPath, 0o600);
+    } catch (err) {
+      try {
+        if (fsOps.existsSync(tmpPath)) fsOps.unlinkSync(tmpPath);
+      } catch {
+        // Ignore cleanup failure and rethrow original write/rename error.
+      }
+      throw err;
+    }
+  };
+
+  if (fsOps.existsSync(absPath)) {
+    const raw = fsOps.readFileSync(absPath, "utf8").trim();
     const parsed = raw ? JSON.parse(raw) : {};
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error(`Invalid JSON object in SEED_PASSWORDS_FILE: ${absPath}`);
     }
     store = parsed;
-    chmodSync(absPath, 0o600);
+    fsOps.chmodSync(absPath, 0o600);
   } else {
-    writeFileSync(absPath, "{}\n", { mode: 0o600 });
-    chmodSync(absPath, 0o600);
+    persist();
   }
-
-  const persist = () => {
-    writeFileSync(absPath, `${JSON.stringify(store, null, 2)}\n`, { mode: 0o600 });
-    chmodSync(absPath, 0o600);
-  };
 
   return {
     filePath: absPath,
@@ -3348,54 +3377,29 @@ async function main() {
         streetAddress: staticShop.warehouseAddress,
       });
 
-      let backendShop =
-        existingShops.find((s) => s.owner_user_id === sellerSession.user.id) ||
-        existingShops.find((s) => String(s.slug || "").toLowerCase() === staticShop.slug.toLowerCase()) ||
-        existingShops.find((s) => normalizeText(s.name) === normalizeText(staticShop.name)) ||
-        null;
-
-      if (!backendShop) {
-        const regShopRes = await apiRequest("POST", "/api/v1/shops/register", {
-          token: sellerSession.token,
-          body: {
-            name: staticShop.name,
-            slug: staticShop.slug,
-            description: ensureSampleShopLabel(staticShop.story),
-            pickup_address_id: pickupAddress.id,
-            contact_phone: account.phone,
-            business_license_doc: `GPKD-SEED-${staticShop.id.toUpperCase()}`,
-          },
-          allowStatuses: [409],
-        });
-        if (regShopRes.status === 409) {
-          existingShops = await listAllAdminShops(adminToken);
-          backendShop =
-            existingShops.find((s) => s.owner_user_id === sellerSession.user.id) ||
-            existingShops.find((s) => String(s.slug || "").toLowerCase() === staticShop.slug.toLowerCase()) ||
-            existingShops.find((s) => normalizeText(s.name) === normalizeText(staticShop.name));
-          stats.shops.existing += 1;
-        } else {
-          backendShop = regShopRes.data.shop;
-          existingShops.push(backendShop);
-          stats.shops.created += 1;
-        }
+      const shopRes = await ensureOwnedShopAndApprove({
+        adminToken,
+        sellerToken: sellerSession.token,
+        expectedOwnerUserId: sellerSession.user.id,
+        shopPayload: {
+          name: staticShop.name,
+          slug: staticShop.slug,
+          description: ensureSampleShopLabel(staticShop.story),
+          pickup_address_id: pickupAddress.id,
+          contact_phone: account.phone,
+          business_license_doc: `GPKD-SEED-${staticShop.id.toUpperCase()}`,
+        },
+        existingShops,
+        approvalReason: "Seed demo shop approval",
+        listAllAdminShopsFn: listAllAdminShops,
+        apiFn: apiRequest,
+      });
+      existingShops = shopRes.existingShops;
+      const backendShop = shopRes.shop;
+      if (shopRes.created) {
+        stats.shops.created += 1;
       } else {
         stats.shops.existing += 1;
-      }
-
-      if (!backendShop) {
-        throw new Error(`Failed to resolve shop ${staticShop.name}`);
-      }
-
-      if (backendShop.status !== "ACTIVE") {
-        const reviewRes = await apiRequest("POST", `/api/v1/admin/shops/${backendShop.id}/review`, {
-          token: adminToken,
-          body: {
-            decision: "APPROVE",
-            reason: "Seed demo shop approval",
-          },
-        });
-        backendShop = reviewRes.data.shop;
       }
 
       // Re-login after shop approval so JWT claims carry role=seller and shop_id.
@@ -3667,46 +3671,29 @@ async function main() {
       wardHint: CATALOG_SHOP_SPEC.warehouseAddress,
       streetAddress: CATALOG_SHOP_SPEC.warehouseAddress,
     });
-    catalogShop =
-      existingShops.find((s) => s.owner_user_id === catalogSellerSession.user.id) ||
-      existingShops.find((s) => normalizeText(s.name) === normalizeText(CATALOG_SHOP_SPEC.name)) ||
-      null;
-    if (!catalogShop) {
-      const regCatShop = await apiRequest("POST", "/api/v1/shops/register", {
-        token: catalogSellerSession.token,
-        body: {
-          name: CATALOG_SHOP_SPEC.name,
-          slug: CATALOG_SHOP_SPEC.slug,
-          description: CATALOG_SHOP_SPEC.description,
-          pickup_address_id: catalogPickupAddress.id,
-          contact_phone: CATALOG_SELLER.phone,
-          business_license_doc: `GPKD-SEED-${CATALOG_SHOP_SPEC.slug.toUpperCase()}`,
-        },
-        allowStatuses: [409],
-      });
-      if (regCatShop.status === 409) {
-        existingShops = await listAllAdminShops(adminToken);
-        catalogShop =
-          existingShops.find((s) => s.owner_user_id === catalogSellerSession.user.id) ||
-          existingShops.find((s) => normalizeText(s.name) === normalizeText(CATALOG_SHOP_SPEC.name));
-        stats.shops.existing += 1;
-      } else {
-        catalogShop = regCatShop.data.shop;
-        existingShops.push(catalogShop);
-        stats.shops.created += 1;
-      }
+    const catShopRes = await ensureOwnedShopAndApprove({
+      adminToken,
+      sellerToken: catalogSellerSession.token,
+      expectedOwnerUserId: catalogSellerSession.user.id,
+      shopPayload: {
+        name: CATALOG_SHOP_SPEC.name,
+        slug: CATALOG_SHOP_SPEC.slug,
+        description: CATALOG_SHOP_SPEC.description,
+        pickup_address_id: catalogPickupAddress.id,
+        contact_phone: CATALOG_SELLER.phone,
+        business_license_doc: `GPKD-SEED-${CATALOG_SHOP_SPEC.slug.toUpperCase()}`,
+      },
+      existingShops,
+      approvalReason: "Seed catalog warehouse approval",
+      listAllAdminShopsFn: listAllAdminShops,
+      apiFn: apiRequest,
+    });
+    existingShops = catShopRes.existingShops;
+    catalogShop = catShopRes.shop;
+    if (catShopRes.created) {
+      stats.shops.created += 1;
     } else {
       stats.shops.existing += 1;
-    }
-    if (!catalogShop) {
-      throw new Error(`Failed to resolve catalog shop ${CATALOG_SHOP_SPEC.name}`);
-    }
-    if (catalogShop.status !== "ACTIVE") {
-      const revCat = await apiRequest("POST", `/api/v1/admin/shops/${catalogShop.id}/review`, {
-        token: adminToken,
-        body: { decision: "APPROVE", reason: "Seed catalog warehouse approval" },
-      });
-      catalogShop = revCat.data.shop;
     }
     if (catalogSellerSession.user.role !== "seller" || catalogSellerSession.user.shop_id !== catalogShop.id) {
       catalogSellerSession = await login(CATALOG_SELLER.email, CATALOG_SELLER.password);

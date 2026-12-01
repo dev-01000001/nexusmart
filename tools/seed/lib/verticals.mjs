@@ -564,6 +564,72 @@ export async function ensureShopVouchers(sellerToken, vouchers, apiFn, nowMs = D
 }
 
 /**
+ * Resolves, registers (if missing), verifies ownership, and admin-approves a seeded shop.
+ * Guards against approving or mutating a real user's shop that happens to share the same slug/name:
+ * checks `backendShop.owner_user_id === expectedOwnerUserId` across ALL branches BEFORE calling `/review`,
+ * and never leaks the foreign owner's user ID or email in error messages.
+ */
+export async function ensureOwnedShopAndApprove({
+  adminToken,
+  sellerToken,
+  expectedOwnerUserId,
+  shopPayload,
+  existingShops = [],
+  approvalReason = "Seed shop approval",
+  listAllAdminShopsFn = defaultListAllAdminShops,
+  apiFn,
+}) {
+  let shopsList = existingShops;
+  const targetSlug = String(shopPayload.slug || "").trim().toLowerCase();
+  const targetNameNorm = normalizeText(shopPayload.name);
+  const findShop = (list) =>
+    list.find((s) => s.owner_user_id === expectedOwnerUserId) ||
+    (targetSlug ? list.find((s) => String(s.slug || "").trim().toLowerCase() === targetSlug) : null) ||
+    (targetNameNorm ? list.find((s) => normalizeText(s.name) === targetNameNorm) : null) ||
+    null;
+
+  let backendShop = findShop(shopsList);
+  let created = false;
+  if (!backendShop) {
+    const regRes = await apiFn("POST", "/api/v1/shops/register", {
+      token: sellerToken,
+      body: shopPayload,
+      allowStatuses: [409],
+    });
+    if (regRes.status === 409) {
+      shopsList = await listAllAdminShopsFn(adminToken, apiFn);
+      backendShop = findShop(shopsList);
+    } else {
+      backendShop = regRes.data.shop;
+      created = true;
+      shopsList.push(backendShop);
+    }
+  }
+  if (!backendShop) {
+    throw new Error(`Failed to resolve shop "${shopPayload.name}" (slug="${shopPayload.slug}")`);
+  }
+
+  if (!backendShop.owner_user_id || backendShop.owner_user_id !== expectedOwnerUserId) {
+    throw new Error(
+      `Shop ownership conflict for "${shopPayload.name}" (slug="${shopPayload.slug}"): existing shop is owned by another user; refusing to approve or modify`
+    );
+  }
+
+  if (backendShop.status !== "ACTIVE") {
+    const reviewRes = await apiFn("POST", `/api/v1/admin/shops/${backendShop.id}/review`, {
+      token: adminToken,
+      body: {
+        decision: "APPROVE",
+        reason: approvalReason,
+      },
+    });
+    backendShop = reviewRes.data.shop;
+  }
+
+  return { shop: backendShop, created, existingShops: shopsList };
+}
+
+/**
  * Seed a single vertical shop idempotently.
  * Aborts with ZERO API calls if any image key is missing from manifest or cache.
  */
@@ -635,52 +701,26 @@ export async function seedVerticalShop({
     streetAddress: addrSpec.street,
   });
 
-  // 3. Register shop + admin approve.
-  let shopsList = existingShops;
-  const findShop = (list) =>
-    list.find((s) => s.owner_user_id === sellerSession.user.id) ||
-    list.find((s) => String(s.slug || "").toLowerCase() === shopSpec.slug.toLowerCase()) ||
-    list.find((s) => normalizeText(s.name) === normalizeText(shopSpec.name)) ||
-    null;
-
-  let backendShop = findShop(shopsList);
-  let shopCreated = false;
-  if (!backendShop) {
-    const regRes = await apiFn("POST", "/api/v1/shops/register", {
-      token: sellerSession.token,
-      body: {
-        name: shopSpec.name,
-        slug: shopSpec.slug,
-        description: ensureSampleShopLabel(shopSpec.description),
-        pickup_address_id: pickupAddress.id,
-        contact_phone: sellerPhone,
-        business_license_doc: `GPKD-SEED-${shopSpec.slug.toUpperCase()}`,
-      },
-      allowStatuses: [409],
-    });
-    if (regRes.status === 409) {
-      shopsList = await listAllAdminShopsFn(adminToken, apiFn);
-      backendShop = findShop(shopsList);
-    } else {
-      backendShop = regRes.data.shop;
-      shopCreated = true;
-      shopsList.push(backendShop);
-    }
-  }
-  if (!backendShop) {
-    throw new Error(`Failed to resolve vertical shop ${shopSpec.slug}`);
-  }
-
-  if (backendShop.status !== "ACTIVE") {
-    const reviewRes = await apiFn("POST", `/api/v1/admin/shops/${backendShop.id}/review`, {
-      token: adminToken,
-      body: {
-        decision: "APPROVE",
-        reason: "Seed vertical showcase shop approval",
-      },
-    });
-    backendShop = reviewRes.data.shop;
-  }
+  // 3. Register shop, verify owner BEFORE admin review, and approve.
+  const shopRes = await ensureOwnedShopAndApprove({
+    adminToken,
+    sellerToken: sellerSession.token,
+    expectedOwnerUserId: sellerSession.user.id,
+    shopPayload: {
+      name: shopSpec.name,
+      slug: shopSpec.slug,
+      description: ensureSampleShopLabel(shopSpec.description),
+      pickup_address_id: pickupAddress.id,
+      contact_phone: sellerPhone,
+      business_license_doc: `GPKD-SEED-${shopSpec.slug.toUpperCase()}`,
+    },
+    existingShops,
+    approvalReason: "Seed vertical showcase shop approval",
+    listAllAdminShopsFn,
+    apiFn,
+  });
+  const backendShop = shopRes.shop;
+  const shopCreated = shopRes.created;
 
   if (sellerSession.user.role !== "seller" || sellerSession.user.shop_id !== backendShop.id) {
     sellerSession = await loginFn(sellerEmail, sellerPassword);

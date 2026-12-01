@@ -961,3 +961,120 @@ test("shop vouchers seeded in showcase layer idempotently", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("verticals: refuses to approve PENDING shop owned by another user (existing and 409 race)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "nm-vert-owner-"));
+  try {
+    mkdirSync(join(dir, "gom-men-lam"), { recursive: true });
+    const allKeys = [
+      "gom-men-lam/logo",
+      "gom-men-lam/banner",
+      "gom-men-lam/binh-hoa-1",
+      "gom-men-lam/binh-hoa-2",
+      "gom-men-lam/hero",
+    ];
+    const manifest = {};
+    for (let i = 0; i < allKeys.length; i += 1) {
+      manifest[allKeys[i]] = { source: "pixabay", id: 300 + i };
+      writeFileSync(join(dir, `${allKeys[i]}.webp`), Buffer.from(`webp-${i}`));
+    }
+
+    const shopSpec = makeFixtureShop();
+    const strangerUserId = "real-prod-user-999";
+    const strangerShop = {
+      id: "shop-real-prod-1",
+      slug: shopSpec.slug,
+      name: shopSpec.name,
+      owner_user_id: strangerUserId,
+      owner_email: "real.merchant@example.com",
+      status: "PENDING",
+    };
+
+    // Case A: stranger's PENDING shop with colliding slug already in existingShops -> MUST throw, 0 /review calls.
+    const reviewCallsA = [];
+    const registerCallsA = [];
+    await assert.rejects(
+      () =>
+        seedVerticalShop({
+          shopSpec,
+          adminToken: "admin-tok",
+          imagesManifest: manifest,
+          imageDir: dir,
+          categoryBySlug: new Map([["gom-su-my-nghe", { id: "cat-1", slug: "gom-su-my-nghe" }]]),
+          shippingDir: {},
+          existingShops: [strangerShop],
+          templatesByKey: new Map(),
+          getSellerPassword: async () => "SellerDemo123!",
+          ensureUserFn: async () => ({
+            token: "tok-seed-seller",
+            user: { id: "u-seed-gml", email: "gom-men-lam@shop-mau.nexusmart.invalid", role: "buyer", shop_id: "" },
+            created: true,
+          }),
+          loginFn: async () => assert.fail("must not re-login on ownership conflict"),
+          ensureDefaultAddressFn: async () => ({ id: "addr-1" }),
+          apiFn: async (method, path) => {
+            if (path.includes("/review")) reviewCallsA.push(`${method} ${path}`);
+            if (path === "/api/v1/shops/register") registerCallsA.push(`${method} ${path}`);
+            throw new Error(`unexpected API call: ${method} ${path}`);
+          },
+          siteRootDomain: "nexusmart.localhost",
+        }),
+      (err) => {
+        const msg = err?.message || "";
+        assert.ok(msg.includes(shopSpec.slug), `error must mention slug, got: ${msg}`);
+        assert.ok(msg.includes(shopSpec.name), `error must mention shop name, got: ${msg}`);
+        assert.equal(msg.includes(strangerUserId), false, `error must NOT leak stranger user ID: ${msg}`);
+        assert.equal(msg.includes("real.merchant@example.com"), false, `error must NOT leak stranger email: ${msg}`);
+        return true;
+      }
+    );
+    assert.deepEqual(reviewCallsA, [], "must NOT call /admin/shops/{id}/review on another user's PENDING shop");
+    assert.deepEqual(registerCallsA, [], "must NOT register when conflicting shop already resolved");
+
+    // Case B: stale existingShops=[] -> POST /shops/register returns 409 -> refetch finds stranger's PENDING shop -> MUST throw, 0 /review calls.
+    const reviewCallsB = [];
+    await assert.rejects(
+      () =>
+        seedVerticalShop({
+          shopSpec,
+          adminToken: "admin-tok",
+          imagesManifest: manifest,
+          imageDir: dir,
+          categoryBySlug: new Map([["gom-su-my-nghe", { id: "cat-1", slug: "gom-su-my-nghe" }]]),
+          shippingDir: {},
+          existingShops: [],
+          templatesByKey: new Map(),
+          getSellerPassword: async () => "SellerDemo123!",
+          ensureUserFn: async () => ({
+            token: "tok-seed-seller",
+            user: { id: "u-seed-gml", email: "gom-men-lam@shop-mau.nexusmart.invalid", role: "buyer", shop_id: "" },
+            created: true,
+          }),
+          loginFn: async () => assert.fail("must not re-login on ownership conflict"),
+          ensureDefaultAddressFn: async () => ({ id: "addr-1" }),
+          listAllAdminShopsFn: async () => [strangerShop],
+          apiFn: async (method, path) => {
+            if (method === "POST" && path === "/api/v1/shops/register") {
+              return { status: 409, ok: false, data: { error: { code: "ALREADY_EXISTS" } } };
+            }
+            if (path.includes("/review")) {
+              reviewCallsB.push(`${method} ${path}`);
+              return { status: 200, ok: true, data: { shop: { ...strangerShop, status: "ACTIVE" } } };
+            }
+            throw new Error(`unexpected API call: ${method} ${path}`);
+          },
+          siteRootDomain: "nexusmart.localhost",
+        }),
+      (err) => {
+        const msg = err?.message || "";
+        assert.ok(msg.includes(shopSpec.slug), `error must mention slug, got: ${msg}`);
+        assert.ok(msg.includes(shopSpec.name), `error must mention shop name, got: ${msg}`);
+        assert.equal(msg.includes(strangerUserId), false, `error must NOT leak stranger user ID: ${msg}`);
+        return true;
+      }
+    );
+    assert.deepEqual(reviewCallsB, [], "must NOT call /admin/shops/{id}/review after 409 conflict with stranger's shop");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

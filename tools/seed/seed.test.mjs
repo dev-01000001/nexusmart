@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -2099,4 +2111,173 @@ test("seedLargeCatalog counts APPROVED + OUT_OF_STOCK as reused and excludes PEN
   assert.equal(res2.requested, 100);
   assert.equal(res2.total_after, 20000);
   assert.ok(spawnedArgs.includes("--count=100"), `expected --count=100, got: ${spawnedArgs.join(" ")}`);
+});
+
+test("legacy shop seeding refuses to approve PENDING shop owned by another user", async () => {
+  const { ensureOwnedShopAndApprove } = await import(`./seed.mjs?owner-guard=${Date.now()}`);
+  assert.equal(typeof ensureOwnedShopAndApprove, "function");
+
+  const strangerId = "prod-user-stranger-777";
+  const strangerShop = {
+    id: "shop-stranger-1",
+    slug: "xuong-det-bach-dang",
+    name: "Xưởng Dệt Bạch Đằng",
+    owner_user_id: strangerId,
+    status: "PENDING",
+  };
+
+  // Case A: colliding slug in existingShops owned by stranger -> throws before /review.
+  const reviewCallsA = [];
+  await assert.rejects(
+    () =>
+      ensureOwnedShopAndApprove({
+        adminToken: "admin-tok",
+        sellerToken: "tok-seed",
+        expectedOwnerUserId: "u-seed-bach-dang",
+        shopPayload: {
+          name: "Xưởng Dệt Bạch Đằng",
+          slug: "xuong-det-bach-dang",
+          description: "Cửa hàng mẫu minh hoạ nền tảng NexusMart.",
+          pickup_address_id: "addr-1",
+          contact_phone: "0901234511",
+          business_license_doc: "GPKD-SEED-SHOP-BACH-DANG",
+        },
+        existingShops: [strangerShop],
+        approvalReason: "Seed demo shop approval",
+        listAllAdminShopsFn: async () => [strangerShop],
+        apiFn: async (method, path) => {
+          if (path.includes("/review")) reviewCallsA.push(`${method} ${path}`);
+          throw new Error(`unexpected call: ${method} ${path}`);
+        },
+      }),
+    (err) => {
+      const msg = err?.message || "";
+      assert.ok(msg.includes("xuong-det-bach-dang"), `error must mention slug, got: ${msg}`);
+      assert.ok(msg.includes("Xưởng Dệt Bạch Đằng"), `error must mention shop name, got: ${msg}`);
+      assert.equal(msg.includes(strangerId), false, `error must NOT leak stranger user ID: ${msg}`);
+      return true;
+    }
+  );
+  assert.deepEqual(reviewCallsA, []);
+
+  // Case B: 409 register conflict -> refetch finds stranger's PENDING shop -> throws before /review.
+  const reviewCallsB = [];
+  await assert.rejects(
+    () =>
+      ensureOwnedShopAndApprove({
+        adminToken: "admin-tok",
+        sellerToken: "tok-seed",
+        expectedOwnerUserId: "u-seed-bach-dang",
+        shopPayload: {
+          name: "Xưởng Dệt Bạch Đằng",
+          slug: "xuong-det-bach-dang",
+          description: "Cửa hàng mẫu minh hoạ nền tảng NexusMart.",
+          pickup_address_id: "addr-1",
+          contact_phone: "0901234511",
+          business_license_doc: "GPKD-SEED-SHOP-BACH-DANG",
+        },
+        existingShops: [],
+        approvalReason: "Seed demo shop approval",
+        listAllAdminShopsFn: async () => [strangerShop],
+        apiFn: async (method, path) => {
+          if (method === "POST" && path === "/api/v1/shops/register") {
+            return { status: 409, ok: false, data: { error: { code: "ALREADY_EXISTS" } } };
+          }
+          if (path.includes("/review")) {
+            reviewCallsB.push(`${method} ${path}`);
+            return { status: 200, ok: true, data: { shop: { ...strangerShop, status: "ACTIVE" } } };
+          }
+          throw new Error(`unexpected call: ${method} ${path}`);
+        },
+      }),
+    (err) => {
+      const msg = err?.message || "";
+      assert.ok(msg.includes("xuong-det-bach-dang"));
+      assert.ok(msg.includes("Xưởng Dệt Bạch Đằng"));
+      assert.equal(msg.includes(strangerId), false);
+      return true;
+    }
+  );
+  assert.deepEqual(reviewCallsB, []);
+
+  // Case C: owner matches expectedOwnerUserId -> approves PENDING shop normally.
+  let approvedId = "";
+  const ownedShop = { ...strangerShop, id: "shop-owned-1", owner_user_id: "u-seed-bach-dang" };
+  const okRes = await ensureOwnedShopAndApprove({
+    adminToken: "admin-tok",
+    sellerToken: "tok-seed",
+    expectedOwnerUserId: "u-seed-bach-dang",
+    shopPayload: {
+      name: "Xưởng Dệt Bạch Đằng",
+      slug: "xuong-det-bach-dang",
+      description: "Cửa hàng mẫu minh hoạ nền tảng NexusMart.",
+      pickup_address_id: "addr-1",
+      contact_phone: "0901234511",
+      business_license_doc: "GPKD-SEED-SHOP-BACH-DANG",
+    },
+    existingShops: [ownedShop],
+    approvalReason: "Seed demo shop approval",
+    listAllAdminShopsFn: async () => [ownedShop],
+    apiFn: async (method, path) => {
+      if (method === "POST" && path === "/api/v1/admin/shops/shop-owned-1/review") {
+        approvedId = "shop-owned-1";
+        return { status: 200, ok: true, data: { shop: { ...ownedShop, status: "ACTIVE" } } };
+      }
+      throw new Error(`unexpected call: ${method} ${path}`);
+    },
+  });
+  assert.equal(approvedId, "shop-owned-1");
+  assert.equal(okRes.shop.status, "ACTIVE");
+  assert.equal(okRes.created, false);
+});
+
+test("prod password store persists atomically via .tmp mode 0600 + renameSync and leaves no .tmp files", async () => {
+  const { createProdPasswordStore } = await import(`./seed.mjs?atomic-pw=${Date.now()}`);
+  const dir = mkdtempSync(join(tmpdir(), "nm-prod-atomic-"));
+  const filePath = join(dir, "passwords.json");
+
+  const writeTargets = [];
+  const renameOps = [];
+  const fsOps = {
+    existsSync,
+    readFileSync,
+    chmodSync,
+    unlinkSync,
+    writeFileSync: (target, data, opts) => {
+      writeTargets.push({ target, mode: opts?.mode });
+      return writeFileSync(target, data, opts);
+    },
+    renameSync: (src, dst) => {
+      renameOps.push({ src, dst });
+      return renameSync(src, dst);
+    },
+  };
+
+  try {
+    const store = createProdPasswordStore(filePath, fsOps);
+    const pw1 = store.getPassword("shop-a@shop-mau.nexusmart.invalid");
+    const pw2 = store.getPassword("shop-b@shop-mau.nexusmart.invalid");
+
+    assert.ok(renameOps.length >= 2, `expected atomic renameSync calls on persist, got ${renameOps.length}`);
+    for (const w of writeTargets) {
+      assert.ok(w.target.endsWith(".tmp"), `must write to .tmp file instead of direct target, got ${w.target}`);
+      assert.equal(w.mode, 0o600, `tmp file must be written with mode 0600, got ${w.mode}`);
+    }
+    for (const r of renameOps) {
+      assert.ok(r.src.endsWith(".tmp"));
+      assert.equal(r.dst, filePath);
+    }
+
+    const mode = statSync(filePath).mode & 0o777;
+    assert.equal(mode, 0o600, `expected final file mode 0600, got 0${mode.toString(8)}`);
+
+    const files = readdirSync(dir);
+    assert.deepEqual(files, ["passwords.json"], `must leave no .tmp files behind, got: ${files.join(", ")}`);
+
+    const parsed = JSON.parse(readFileSync(filePath, "utf8"));
+    assert.equal(parsed["shop-a@shop-mau.nexusmart.invalid"], pw1);
+    assert.equal(parsed["shop-b@shop-mau.nexusmart.invalid"], pw2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
