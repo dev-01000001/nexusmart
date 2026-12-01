@@ -1,6 +1,13 @@
 import crypto from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
+import {
+  cleanPhone,
+  listAllSellerProducts as defaultListAllSellerProducts,
+  normalizeText,
+  pollOrderStatus,
+  stripImgPrefix,
+} from "./common.mjs";
 import { findMissingImageKeys, uploadImage } from "./media.mjs";
 import { isIdempotencyKeyConflict, postSignedWebhook } from "./webhook.mjs";
 
@@ -30,29 +37,6 @@ const MAIN_PATH_RANK = {
   DELIVERED: 4,
   COMPLETED: 5,
 };
-
-function sleep(ms) {
-  return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
-}
-
-function normalizeText(value) {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function cleanPhone(raw) {
-  return String(raw || "").replace(/[^0-9+]/g, "");
-}
-
-function stripImgPrefix(val) {
-  const trimmed = String(val ?? "").trim();
-  return trimmed.startsWith("img:") ? trimmed.slice(4).trim() : trimmed;
-}
 
 function isDirectUrl(val) {
   const s = String(val ?? "").trim();
@@ -166,47 +150,20 @@ export function isOrderAtOrPastTarget(currentStatus, targetStatus, shipment = nu
   return curRank >= targetRank;
 }
 
-async function pollOrderStatus(
-  apiFn,
-  token,
-  orderId,
-  allowedStatuses,
-  { timeoutMs = 15000, intervalMs = 250 } = {}
+export function recordOrderOutcome(
+  counters,
+  { orderKey, orderId, targetStatus, actualStatus, shipment = null, isReplay }
 ) {
-  const targetSet = new Set(allowedStatuses);
-  const deadline = Date.now() + timeoutMs;
-  let lastOrder = null;
-  while (Date.now() <= deadline) {
-    const res = await apiFn("GET", `/api/v1/orders/${encodeURIComponent(orderId)}`, { token });
-    lastOrder = res.data?.order || null;
-    if (lastOrder && targetSet.has(lastOrder.status)) {
-      return lastOrder;
-    }
-    await sleep(intervalMs);
+  if (!isOrderAtOrPastTarget(actualStatus, targetStatus, shipment)) {
+    console.warn(
+      `  [warn] Order "${orderKey}" (${orderId || "unknown"}) status mismatch: target=${targetStatus}, actual=${actualStatus}`
+    );
+    counters.mismatched += 1;
+    return false;
   }
-  throw new Error(
-    `Timed out waiting for order ${orderId} status in [${[...targetSet].join(", ")}]; last=${lastOrder?.status}`
-  );
-}
-
-async function defaultListAllSellerProducts(sellerToken, apiFn) {
-  const all = [];
-  let page = 1;
-  while (true) {
-    const res = await apiFn("GET", `/api/v1/seller/products?page=${page}&page_size=100`, {
-      token: sellerToken,
-    });
-    const items = Array.isArray(res.data?.items)
-      ? res.data.items
-      : Array.isArray(res.data?.products)
-        ? res.data.products
-        : [];
-    all.push(...items);
-    const total = Number(res.data?.total || items.length);
-    if (all.length >= total || items.length === 0) break;
-    page += 1;
-  }
-  return all;
+  if (isReplay) counters.existing += 1;
+  else counters.created += 1;
+  return true;
 }
 
 async function resolveSellerSkuMap(sellerEntry, listAllSellerProductsFn, apiFn) {
@@ -235,6 +192,7 @@ async function resolveSellerVoucherMap(sellerEntry, apiFn) {
   });
   const map = new Map();
   for (const v of Array.isArray(res.data?.vouchers) ? res.data.vouchers : []) {
+    if (String(v?.status || "").trim().toUpperCase() === "DELETED") continue;
     const codeUpper = String(v?.code || "").trim().toUpperCase();
     if (codeUpper) map.set(codeUpper, v);
   }
@@ -369,7 +327,6 @@ export async function seedActivity({
   shippingDir,
   sellerByShopSlug,
   categoryBySlug,
-  adminVoucherByCode = new Map(),
   imagesManifest = {},
   imageDir,
   buyerPassword = "BuyerDemo123!",
@@ -398,7 +355,7 @@ export async function seedActivity({
     buyers: { created: 0, existing: 0 },
     buyerPhoneVerified: { created: 0, existing: 0 },
     coins: { created: 0, existing: 0 },
-    orders: { created: 0, existing: 0 },
+    orders: { created: 0, existing: 0, mismatched: 0 },
     reviews: { created: 0, existing: 0 },
     chats: { created: 0, existing: 0, skipped: false },
     moderationProducts: { created: 0, existing: 0 },
@@ -485,19 +442,14 @@ export async function seedActivity({
       const codeUpper = String(orderSpec.voucher_code).trim().toUpperCase();
       const shopVouchers = await resolveSellerVoucherMap(sellerEntry, apiFn);
       const shopVoucher = shopVouchers.get(codeUpper);
-      if (shopVoucher?.id) {
-        voucherFields.shop_voucher_ids = { [sellerEntry.backendShop.id]: shopVoucher.id };
-      } else {
-        const adminVoucher = adminVoucherByCode.get(codeUpper);
-        if (!adminVoucher?.id) {
-          throw new Error(
-            `Activity order "${orderSpec.key}" references unknown voucher_code "${orderSpec.voucher_code}"`
-          );
-        }
-        const scope = String(adminVoucher.scope || "").toUpperCase();
-        if (scope === "FREESHIP") voucherFields.freeship_voucher_id = adminVoucher.id;
-        else voucherFields.platform_voucher_id = adminVoucher.id;
+      const scope = String(shopVoucher?.scope || "SHOP").trim().toUpperCase();
+      const status = String(shopVoucher?.status || "ACTIVE").trim().toUpperCase();
+      if (!shopVoucher?.id || scope !== "SHOP" || status !== "ACTIVE" || shopVoucher?.is_active === false) {
+        throw new Error(
+          `Activity order "${orderSpec.key}" voucher_code "${orderSpec.voucher_code}" is not an active SHOP voucher of shop "${orderSpec.shop_slug}"`
+        );
       }
+      voucherFields.shop_voucher_ids = { [sellerEntry.backendShop.id]: shopVoucher.id };
     }
 
     const paymentMethod = String(orderSpec.payment_method).trim().toUpperCase();
@@ -597,22 +549,34 @@ export async function seedActivity({
 
     // Step 2: CANCELLED branch.
     if (targetStatus === "CANCELLED") {
-      if (order.status !== "CANCELLED") {
+      if (order.status === "PENDING" || order.status === "CONFIRMED") {
         const cancelRes = await apiFn("POST", `/api/v1/orders/${encodeURIComponent(order.id)}/cancel`, {
           token: buyer.token,
           body: { reason: orderSpec.cancel_reason || "Khách hủy đơn mẫu" },
         });
         order = cancelRes.data?.order || order;
       }
-      if (isReplay) result.orders.existing += 1;
-      else result.orders.created += 1;
+      recordOrderOutcome(result.orders, {
+        orderKey: orderSpec.key,
+        orderId: order.id,
+        targetStatus,
+        actualStatus: order.status,
+        shipment,
+        isReplay,
+      });
       continue;
     }
 
     // Step 3: CONFIRMED branch.
     if (targetStatus === "CONFIRMED") {
-      if (isReplay) result.orders.existing += 1;
-      else result.orders.created += 1;
+      recordOrderOutcome(result.orders, {
+        orderKey: orderSpec.key,
+        orderId: order.id,
+        targetStatus,
+        actualStatus: order.status,
+        shipment,
+        isReplay,
+      });
       continue;
     }
 
@@ -626,8 +590,14 @@ export async function seedActivity({
     }
 
     if (targetStatus === "PREPARING") {
-      if (isReplay) result.orders.existing += 1;
-      else result.orders.created += 1;
+      recordOrderOutcome(result.orders, {
+        orderKey: orderSpec.key,
+        orderId: order.id,
+        targetStatus,
+        actualStatus: order.status,
+        shipment,
+        isReplay,
+      });
       continue;
     }
 
@@ -664,8 +634,14 @@ export async function seedActivity({
           timeoutMs: pollTimeoutMs,
         });
       }
-      if (isReplay) result.orders.existing += 1;
-      else result.orders.created += 1;
+      recordOrderOutcome(result.orders, {
+        orderKey: orderSpec.key,
+        orderId: order.id,
+        targetStatus,
+        actualStatus: order.status,
+        shipment,
+        isReplay,
+      });
       continue;
     }
 
@@ -696,59 +672,76 @@ export async function seedActivity({
         });
       }
 
-      if (!shipment) {
-        const shRes = await apiFn("GET", `/api/v1/shipping/shipments/${encodeURIComponent(order.id)}`, {
-          token: buyer.token,
-          allowStatuses: [404],
-        });
-        if (shRes.status === 200) shipment = shRes.data?.shipment || null;
-      }
+      if (order.status === "SHIPPING") {
+        if (!shipment) {
+          const shRes = await apiFn("GET", `/api/v1/shipping/shipments/${encodeURIComponent(order.id)}`, {
+            token: buyer.token,
+            allowStatuses: [404],
+          });
+          if (shRes.status === 200) shipment = shRes.data?.shipment || null;
+        }
 
-      if (Number(shipment?.redelivery_count || 0) === 0) {
-        if (String(shipment?.status || "").toLowerCase() !== "failed") {
+        if (Number(shipment?.redelivery_count || 0) === 0) {
+          if (String(shipment?.status || "").toLowerCase() !== "failed") {
+            await postSignedWebhook(
+              apiFn,
+              "/webhooks/shipping/ghn",
+              {
+                event_id: `seed-act-delivery-fail-${order.id}`,
+                tracking_code: order.tracking_code,
+                order_id: order.id,
+                raw_status: "delivery_fail",
+                description: "Không liên lạc được với người nhận trong lần giao đầu tiên.",
+                occurred_at: t2,
+              },
+              shippingWebhookSecret
+            );
+          }
+          const preferredDate = formatVnDate(baseNow + 24 * 60 * 60 * 1000);
+          const redelivRes = await apiFn("POST", `/api/v1/orders/${encodeURIComponent(order.id)}/redelivery`, {
+            token: buyer.token,
+            body: {
+              preferred_date: preferredDate,
+              note: "Nhờ bưu tá gọi trước khi giao lại.",
+            },
+          });
+          shipment = redelivRes.data?.shipment || shipment;
+        }
+
+        if (String(shipment?.status || "").toLowerCase() !== "delivering") {
           await postSignedWebhook(
             apiFn,
             "/webhooks/shipping/ghn",
             {
-              event_id: `seed-act-delivery-fail-${order.id}`,
+              event_id: `seed-act-redelivering-${order.id}`,
               tracking_code: order.tracking_code,
               order_id: order.id,
-              raw_status: "delivery_fail",
-              description: "Không liên lạc được với người nhận trong lần giao đầu tiên.",
-              occurred_at: t2,
+              raw_status: "delivering",
+              description: "Bưu tá đang giao lại kiện hàng lần 2.",
+              occurred_at: t3,
             },
             shippingWebhookSecret
           );
+          const shAfter = await apiFn("GET", `/api/v1/shipping/shipments/${encodeURIComponent(order.id)}`, {
+            token: buyer.token,
+            allowStatuses: [404],
+          });
+          if (shAfter.status === 200 && shAfter.data?.shipment) {
+            shipment = shAfter.data.shipment;
+          } else if (shipment) {
+            shipment = { ...shipment, status: "delivering" };
+          }
         }
-        const preferredDate = formatVnDate(baseNow + 24 * 60 * 60 * 1000);
-        const redelivRes = await apiFn("POST", `/api/v1/orders/${encodeURIComponent(order.id)}/redelivery`, {
-          token: buyer.token,
-          body: {
-            preferred_date: preferredDate,
-            note: "Nhờ bưu tá gọi trước khi giao lại.",
-          },
-        });
-        shipment = redelivRes.data?.shipment || shipment;
       }
 
-      if (String(shipment?.status || "").toLowerCase() !== "delivering") {
-        await postSignedWebhook(
-          apiFn,
-          "/webhooks/shipping/ghn",
-          {
-            event_id: `seed-act-redelivering-${order.id}`,
-            tracking_code: order.tracking_code,
-            order_id: order.id,
-            raw_status: "delivering",
-            description: "Bưu tá đang giao lại kiện hàng lần 2.",
-            occurred_at: t3,
-          },
-          shippingWebhookSecret
-        );
-      }
-
-      if (isReplay) result.orders.existing += 1;
-      else result.orders.created += 1;
+      recordOrderOutcome(result.orders, {
+        orderKey: orderSpec.key,
+        orderId: order.id,
+        targetStatus,
+        actualStatus: order.status,
+        shipment,
+        isReplay,
+      });
       continue;
     }
 
@@ -777,8 +770,14 @@ export async function seedActivity({
     }
 
     if (targetStatus === "DELIVERED") {
-      if (isReplay) result.orders.existing += 1;
-      else result.orders.created += 1;
+      recordOrderOutcome(result.orders, {
+        orderKey: orderSpec.key,
+        orderId: order.id,
+        targetStatus,
+        actualStatus: order.status,
+        shipment,
+        isReplay,
+      });
       continue;
     }
 
@@ -792,7 +791,7 @@ export async function seedActivity({
         );
         order = compRes.data?.order || order;
       }
-      if (orderSpec.review) {
+      if (order.status === "COMPLETED" && orderSpec.review) {
         await ensureOrderReview({
           apiFn,
           buyerToken: buyer.token,
@@ -801,8 +800,14 @@ export async function seedActivity({
           stats: result.reviews,
         });
       }
-      if (isReplay) result.orders.existing += 1;
-      else result.orders.created += 1;
+      recordOrderOutcome(result.orders, {
+        orderKey: orderSpec.key,
+        orderId: order.id,
+        targetStatus,
+        actualStatus: order.status,
+        shipment,
+        isReplay,
+      });
       continue;
     }
 
@@ -842,8 +847,18 @@ export async function seedActivity({
       }
     }
 
-    if (isReplay) result.orders.existing += 1;
-    else result.orders.created += 1;
+    recordOrderOutcome(result.orders, {
+      orderKey: orderSpec.key,
+      orderId: order.id,
+      targetStatus,
+      actualStatus: order.status,
+      shipment,
+      isReplay,
+    });
+  }
+
+  if (result.orders.mismatched > 0) {
+    console.warn(`  [warn] Activity orders mismatched total: ${result.orders.mismatched}`);
   }
 
   // 3. Chats.

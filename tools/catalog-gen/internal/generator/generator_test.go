@@ -618,6 +618,32 @@ func TestGenerate20000ProductsDeterminismQualityAndDistribution(t *testing.T) {
 	}
 }
 
+func TestDifferentSeedsNoSKUCodeCollision(t *testing.T) {
+	allCats, _, _ := loadSeedCategoryTree(t)
+	pool := DefaultImagePool()
+	shops := []ShopTarget{{ID: "shop-5", Slug: "kho-dai-ly-nexusmart", Name: "Kho Đại Lý NexusMart"}}
+
+	seeds := []uint64{DefaultSeed, DefaultSeed + 5000, DefaultSeed + 65536, ^uint64(0)}
+	seen := make(map[string]uint64)
+	for _, seed := range seeds {
+		prods := New(seed, shops, allCats, pool).Generate(200)
+		if len(prods) != 200 {
+			t.Fatalf("seed %d: expected 200 products, got %d", seed, len(prods))
+		}
+		for i, p := range prods {
+			for j, sk := range p.SKUs {
+				if len(sk.SKUCode) == 0 || len(sk.SKUCode) > 100 {
+					t.Fatalf("seed %d product[%d] sku[%d] invalid sku_code length %d: %q", seed, i, j, len(sk.SKUCode), sk.SKUCode)
+				}
+				if prevSeed, dup := seen[sk.SKUCode]; dup {
+					t.Fatalf("sku_code collision %q between seed %d and seed %d", sk.SKUCode, prevSeed, seed)
+				}
+				seen[sk.SKUCode] = seed
+			}
+		}
+	}
+}
+
 func hasVietnameseDiacritics(s string) bool {
 	for _, r := range s {
 		if r > 127 {

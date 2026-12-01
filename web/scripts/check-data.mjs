@@ -58,11 +58,26 @@ const ALLOWED_BANNED_ACTIONS = new Set(["BLOCK", "REVIEW"]);
 const ALLOWED_MODERATION_STATUSES = new Set(["PENDING", "REJECTED", "HIDDEN"]);
 const ALLOWED_OPENVERSE_LICENSES = new Set(["cc0", "pdm"]);
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const EMAIL_LOCAL_RE = /^[a-z0-9-]+$/;
 const SUBDOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const IMAGE_KEY_RE = /^[a-z0-9-]+(?:\/[a-z0-9-]+)+$/;
 const VOUCHER_CODE_RE = /^[A-Z0-9_-]{3,32}$/;
 const DEFAULT_STATIC_IMG_RE = /^\/(?:banners|models|atmosphere|products)\//;
 const DUMMY_SHOP_MEDIA_URL = `/media/shops/00000000-0000-4000-8000-000000000000/${"0".repeat(64)}.webp`;
+
+// Backend limits verified against services/product/internal/server/{server,collections,reviews}.go
+// and services/gateway/internal/router/handlers_reviews.go.
+const MAX_PRODUCT_IMAGES = 20;
+const MAX_PRODUCT_NAME_RUNES = 500;
+const MAX_PRODUCT_SLUG_LEN = 200;
+const MAX_SKU_CODE_RUNES = 100;
+const MAX_COLLECTION_TITLE_RUNES = 120;
+const MAX_COLLECTION_SLUG_LEN = 80;
+const MAX_REVIEW_COMMENT_RUNES = 2000;
+
+function runeCount(str) {
+  return [...str].length;
+}
 
 let cachedAdmin2025 = null;
 
@@ -239,9 +254,22 @@ function validateProductRecord(prod, ctx) {
   }
   if (typeof prod.key !== "string" || !SLUG_RE.test(prod.key)) {
     errors.push(`${prefix}: key không hợp lệ (${JSON.stringify(prod.key)})`);
+  } else if (prod.key.length > MAX_PRODUCT_SLUG_LEN) {
+    errors.push(`${prefix}: key vượt quá ${MAX_PRODUCT_SLUG_LEN} ký tự (${prod.key.length})`);
+  }
+  if (prod.slug !== undefined) {
+    if (typeof prod.slug !== "string" || !SLUG_RE.test(prod.slug)) {
+      errors.push(`${prefix}: slug không hợp lệ (${JSON.stringify(prod.slug)})`);
+    } else if (prod.slug.length > MAX_PRODUCT_SLUG_LEN) {
+      errors.push(`${prefix}: slug vượt quá ${MAX_PRODUCT_SLUG_LEN} ký tự (${prod.slug.length})`);
+    }
   }
   if (typeof prod.name !== "string" || !prod.name.trim()) {
     errors.push(`${prefix}: thiếu name`);
+  } else if (runeCount(prod.name) > MAX_PRODUCT_NAME_RUNES) {
+    errors.push(
+      `${prefix}: name vượt quá ${MAX_PRODUCT_NAME_RUNES} ký tự (${runeCount(prod.name)})`
+    );
   }
   if (typeof prod.description !== "string" || !prod.description.trim()) {
     errors.push(`${prefix}: thiếu description`);
@@ -259,6 +287,9 @@ function validateProductRecord(prod, ctx) {
   if (!Array.isArray(prod.images) || prod.images.length === 0) {
     errors.push(`${prefix}: thiếu danh sách images`);
   } else {
+    if (prod.images.length > MAX_PRODUCT_IMAGES) {
+      errors.push(`${prefix}: số ảnh vượt quá ${MAX_PRODUCT_IMAGES} (${prod.images.length})`);
+    }
     for (const imgKey of prod.images) {
       if (typeof imgKey !== "string" || !imageKeys.has(imgKey)) {
         errors.push(`${prefix}: khóa ảnh "${imgKey}" không có trong images.json`);
@@ -279,16 +310,23 @@ function validateProductRecord(prod, ctx) {
       }
       if (typeof sku.sku_code !== "string" || !sku.sku_code.trim()) {
         errors.push(`${sp}: thiếu sku_code`);
-      } else if (seenSkuCodes.has(sku.sku_code) || legacySkuCodes.has(sku.sku_code)) {
-        errors.push(`${sp}: trùng sku_code "${sku.sku_code}"`);
       } else {
-        seenSkuCodes.add(sku.sku_code);
-        if (skuMetaByCode && shopSlug) {
-          skuMetaByCode.set(sku.sku_code, {
-            shopSlug,
-            priceVnd: sku.price_vnd,
-            stock: sku.stock,
-          });
+        if (runeCount(sku.sku_code) > MAX_SKU_CODE_RUNES) {
+          errors.push(
+            `${sp}: sku_code vượt quá ${MAX_SKU_CODE_RUNES} ký tự (${runeCount(sku.sku_code)})`
+          );
+        }
+        if (seenSkuCodes.has(sku.sku_code) || legacySkuCodes.has(sku.sku_code)) {
+          errors.push(`${sp}: trùng sku_code "${sku.sku_code}"`);
+        } else {
+          seenSkuCodes.add(sku.sku_code);
+          if (skuMetaByCode && shopSlug) {
+            skuMetaByCode.set(sku.sku_code, {
+              shopSlug,
+              priceVnd: sku.price_vnd,
+              stock: sku.stock,
+            });
+          }
         }
       }
       if (typeof sku.name !== "string" || !sku.name.trim()) {
@@ -531,10 +569,17 @@ export function validateSeedDataDir(dataDir, opts = {}) {
 
       if (typeof shop.slug !== "string" || !SLUG_RE.test(shop.slug)) {
         errors.push(`${prefix}: slug không hợp lệ (${JSON.stringify(shop.slug)})`);
-      } else if (seenShopSlugs.has(shop.slug) || legacyShopSlugs.has(shop.slug)) {
-        errors.push(`${prefix}: trùng shop slug "${shop.slug}"`);
       } else {
-        seenShopSlugs.add(shop.slug);
+        if (shop.slug.length > MAX_PRODUCT_SLUG_LEN) {
+          errors.push(
+            `${prefix}: slug vượt quá ${MAX_PRODUCT_SLUG_LEN} ký tự (${shop.slug.length})`
+          );
+        }
+        if (seenShopSlugs.has(shop.slug) || legacyShopSlugs.has(shop.slug)) {
+          errors.push(`${prefix}: trùng shop slug "${shop.slug}"`);
+        } else {
+          seenShopSlugs.add(shop.slug);
+        }
       }
 
       if (typeof shop.name !== "string" || !shop.name.trim()) {
@@ -573,7 +618,12 @@ export function validateSeedDataDir(dataDir, opts = {}) {
             errors.push(`${prefix}: seller.${f} bắt buộc`);
           }
         }
-        if (typeof shop.seller.email_local === "string") {
+        if (typeof shop.seller.email_local === "string" && shop.seller.email_local.trim()) {
+          if (!EMAIL_LOCAL_RE.test(shop.seller.email_local)) {
+            errors.push(
+              `${prefix}: seller.email_local không hợp lệ (${JSON.stringify(shop.seller.email_local)}, chỉ cho phép [a-z0-9-])`
+            );
+          }
           const emailKey = shop.seller.email_local.trim().toLowerCase();
           if (seenEmailLocals.has(emailKey)) {
             errors.push(`${prefix}: trùng seller.email_local "${emailKey}"`);
@@ -656,13 +706,24 @@ export function validateSeedDataDir(dataDir, opts = {}) {
             }
             if (typeof col.slug !== "string" || !SLUG_RE.test(col.slug)) {
               errors.push(`${cp}: slug không hợp lệ`);
-            } else if (seenColSlugs.has(col.slug)) {
-              errors.push(`${cp}: trùng slug bộ sưu tập "${col.slug}"`);
             } else {
-              seenColSlugs.add(col.slug);
+              if (col.slug.length > MAX_COLLECTION_SLUG_LEN) {
+                errors.push(
+                  `${cp}: slug vượt quá ${MAX_COLLECTION_SLUG_LEN} ký tự (${col.slug.length})`
+                );
+              }
+              if (seenColSlugs.has(col.slug)) {
+                errors.push(`${cp}: trùng slug bộ sưu tập "${col.slug}"`);
+              } else {
+                seenColSlugs.add(col.slug);
+              }
             }
             if (typeof col.title !== "string" || !col.title.trim()) {
               errors.push(`${cp}: thiếu title`);
+            } else if (runeCount(col.title) > MAX_COLLECTION_TITLE_RUNES) {
+              errors.push(
+                `${cp}: title vượt quá ${MAX_COLLECTION_TITLE_RUNES} ký tự (${runeCount(col.title)})`
+              );
             }
             if (typeof col.description !== "string" || !col.description.trim()) {
               errors.push(`${cp}: thiếu description`);
@@ -871,10 +932,17 @@ export function validateSeedDataDir(dataDir, opts = {}) {
             }
             if (typeof b.email_local !== "string" || !b.email_local.trim()) {
               errors.push(`${bp}: thiếu email_local`);
-            } else if (buyerEmails.has(b.email_local)) {
-              errors.push(`${bp}: trùng email_local "${b.email_local}"`);
             } else {
-              buyerEmails.add(b.email_local);
+              if (!EMAIL_LOCAL_RE.test(b.email_local)) {
+                errors.push(
+                  `${bp}: email_local không hợp lệ (${JSON.stringify(b.email_local)}, chỉ cho phép [a-z0-9-])`
+                );
+              }
+              if (buyerEmails.has(b.email_local)) {
+                errors.push(`${bp}: trùng email_local "${b.email_local}"`);
+              } else {
+                buyerEmails.add(b.email_local);
+              }
             }
             if (typeof b.full_name !== "string" || !b.full_name.trim()) {
               errors.push(`${bp}: thiếu full_name`);
@@ -985,12 +1053,7 @@ export function validateSeedDataDir(dataDir, opts = {}) {
                   if (meta && Number.isInteger(meta.priceVnd) && Number.isInteger(qty) && qty > 0) {
                     subtotalVnd += meta.priceVnd * qty;
                   }
-                  if (
-                    o.target_status !== "CANCELLED" &&
-                    o.target_status !== "RETURNED" &&
-                    Number.isInteger(qty) &&
-                    qty > 0
-                  ) {
+                  if (o.target_status !== "CANCELLED" && Number.isInteger(qty) && qty > 0) {
                     orderedQtyBySku.set(code, (orderedQtyBySku.get(code) || 0) + qty);
                   }
                 }
@@ -1030,6 +1093,10 @@ export function validateSeedDataDir(dataDir, opts = {}) {
               }
               if (typeof o.review?.comment !== "string" || !o.review.comment.trim()) {
                 errors.push(`${op}: review.comment bắt buộc`);
+              } else if (runeCount(o.review.comment) > MAX_REVIEW_COMMENT_RUNES) {
+                errors.push(
+                  `${op}: review.comment vượt quá ${MAX_REVIEW_COMMENT_RUNES} ký tự (${runeCount(o.review.comment)})`
+                );
               }
             }
           }

@@ -757,3 +757,273 @@ test("moderation products end in requested status", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("activity rejects non-SHOP voucher_code on STOREFRONT without admin fallback", async () => {
+  let checkoutCalled = false;
+  await assert.rejects(
+    () =>
+      seedActivity({
+        activitySpec: {
+          buyers: [
+            {
+              key: "b01",
+              full_name: "Minh",
+              email_local: "b01",
+              phone: "0912000101",
+              coins: 0,
+              address: {
+                recipient_name: "Minh",
+                phone: "0912000101",
+                province: "Hà Nội",
+                ward: "Ba Đình",
+                street: "18 HD",
+              },
+            },
+          ],
+          orders: [
+            {
+              key: "o-plat-voucher",
+              buyer: "b01",
+              shop_slug: "gom-men-lam-bat-trang",
+              items: [{ sku_code: "GML-BH01-L", quantity: 1 }],
+              payment_method: "COD",
+              voucher_code: "NEXUS30",
+              target_status: "CONFIRMED",
+            },
+          ],
+          chats: [],
+          moderation_products: [],
+        },
+        adminToken: "admin-tok",
+        shippingDir: {},
+        sellerByShopSlug: makeBaseSellerMap(),
+        categoryBySlug: new Map(),
+        adminVoucherByCode: new Map([["NEXUS30", { id: "v-plat-30", code: "NEXUS30", scope: "PLATFORM" }]]),
+        imagesManifest: {},
+        imageDir: "/tmp",
+        paymentWebhookSecret: "s1",
+        shippingWebhookSecret: "s2",
+        siteRootDomain: "nexusmart.localhost",
+        ensureUserFn: async () => ({ token: "tok-b01", user: { id: "u-b01" }, created: false }),
+        ensureDefaultAddressFn: async () => ({ id: "addr-b01" }),
+        ensureBuyerPhoneVerifiedFn: async () => "existing",
+        apiFn: async (method, path) => {
+          if (method === "POST" && path === "/api/v1/checkout") {
+            checkoutCalled = true;
+            return {
+              status: 201,
+              ok: true,
+              data: { idempotent_replay: false, orders: [{ id: "ord-1", status: "CONFIRMED" }] },
+            };
+          }
+          throw new Error(`unexpected call: ${method} ${path}`);
+        },
+      }),
+    (err) => {
+      assert.match(err.message, /o-plat-voucher/);
+      assert.match(err.message, /NEXUS30/);
+      return true;
+    }
+  );
+  assert.equal(checkoutCalled, false, "must reject non-SHOP voucher before calling /api/v1/checkout");
+});
+
+test("activity warns and counts mismatched orders without throwing when actual status diverges from target", async () => {
+  const warnings = [];
+  const origWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  try {
+    const res = await seedActivity({
+      activitySpec: {
+        buyers: [
+          {
+            key: "b01",
+            full_name: "Minh",
+            email_local: "b01",
+            phone: "0912000101",
+            coins: 0,
+            address: {
+              recipient_name: "Minh",
+              phone: "0912000101",
+              province: "Hà Nội",
+              ward: "Ba Đình",
+              street: "18 HD",
+            },
+          },
+        ],
+        orders: [
+          {
+            key: "o-watchdog-cancelled",
+            buyer: "b01",
+            shop_slug: "gom-men-lam-bat-trang",
+            items: [{ sku_code: "GML-BH01-L", quantity: 1 }],
+            payment_method: "COD",
+            target_status: "CONFIRMED",
+          },
+          {
+            key: "o-redeliv-cancelled",
+            buyer: "b01",
+            shop_slug: "gom-men-lam-bat-trang",
+            items: [{ sku_code: "GML-BH01-L", quantity: 1 }],
+            payment_method: "COD",
+            target_status: "SHIPPING_REDELIVERY",
+          },
+          {
+            key: "o-return-missing-id",
+            buyer: "b01",
+            shop_slug: "gom-men-lam-bat-trang",
+            items: [{ sku_code: "GML-BH01-L", quantity: 1 }],
+            payment_method: "COD",
+            target_status: "RETURNED",
+          },
+        ],
+        chats: [],
+        moderation_products: [],
+      },
+      adminToken: "admin-tok",
+      shippingDir: {},
+      sellerByShopSlug: makeBaseSellerMap(),
+      categoryBySlug: new Map(),
+      imagesManifest: {},
+      imageDir: "/tmp",
+      paymentWebhookSecret: "s1",
+      shippingWebhookSecret: "s2",
+      siteRootDomain: "nexusmart.localhost",
+      ensureUserFn: async () => ({ token: "tok-b01", user: { id: "u-b01" }, created: false }),
+      ensureDefaultAddressFn: async () => ({ id: "addr-b01" }),
+      ensureBuyerPhoneVerifiedFn: async () => "existing",
+      apiFn: async (method, path, { headers } = {}) => {
+        if (method === "POST" && path === "/api/v1/checkout") {
+          const idem = headers?.["Idempotency-Key"];
+          if (idem === "seed-activity-o-watchdog-cancelled") {
+            return {
+              status: 200,
+              ok: true,
+              data: { idempotent_replay: true, orders: [{ id: "ord-wd-1", status: "CANCELLED" }] },
+            };
+          }
+          if (idem === "seed-activity-o-redeliv-cancelled") {
+            return {
+              status: 200,
+              ok: true,
+              data: { idempotent_replay: true, orders: [{ id: "ord-wd-2", status: "CANCELLED" }] },
+            };
+          }
+          if (idem === "seed-activity-o-return-missing-id") {
+            return {
+              status: 200,
+              ok: true,
+              data: { idempotent_replay: true, orders: [{ id: "ord-ret-3", status: "RETURN_REQUESTED" }] },
+            };
+          }
+        }
+        if (method === "GET" && path === "/api/v1/orders/ord-wd-1") {
+          return { status: 200, ok: true, data: { order: { id: "ord-wd-1", status: "CANCELLED" } } };
+        }
+        if (method === "GET" && path === "/api/v1/orders/ord-wd-2") {
+          return { status: 200, ok: true, data: { order: { id: "ord-wd-2", status: "CANCELLED" } } };
+        }
+        if (method === "GET" && path === "/api/v1/orders/ord-ret-3") {
+          return {
+            status: 200,
+            ok: true,
+            data: { order: { id: "ord-ret-3", status: "RETURN_REQUESTED", return_request_id: "" } },
+          };
+        }
+        if (method === "GET" && path === "/api/v1/orders/ord-ret-3/return") {
+          return { status: 200, ok: true, data: { return_request: null } };
+        }
+        throw new Error(`unexpected call: ${method} ${path}`);
+      },
+      pollIntervalMs: 1,
+      pollTimeoutMs: 200,
+    });
+
+    assert.equal(res.orders.mismatched, 3);
+    assert.equal(res.orders.existing, 0);
+    assert.equal(res.orders.created, 0);
+    assert.ok(
+      warnings.some((w) => w.includes("o-watchdog-cancelled") && w.includes("CONFIRMED") && w.includes("CANCELLED")),
+      `expected warning for o-watchdog-cancelled, got: ${warnings.join(" | ")}`
+    );
+    assert.ok(
+      warnings.some((w) => w.includes("o-redeliv-cancelled") && w.includes("SHIPPING_REDELIVERY") && w.includes("CANCELLED")),
+      `expected warning for o-redeliv-cancelled, got: ${warnings.join(" | ")}`
+    );
+    assert.ok(
+      warnings.some((w) => w.includes("o-return-missing-id") && w.includes("RETURNED") && w.includes("RETURN_REQUESTED")),
+      `expected warning for o-return-missing-id, got: ${warnings.join(" | ")}`
+    );
+    assert.ok(
+      warnings.some((w) => w.includes("3") && /mismatch/i.test(w)),
+      `expected total mismatched summary warning, got: ${warnings.join(" | ")}`
+    );
+  } finally {
+    console.warn = origWarn;
+  }
+});
+
+test("activity ignores DELETED vouchers and rejects PAUSED shop voucher before checkout", async () => {
+  let checkoutCalled = false;
+  const sellerMap = makeBaseSellerMap();
+  sellerMap.get("gom-men-lam-bat-trang").voucherByCode = new Map([
+    ["PAUSED10", { id: "v-paused", code: "PAUSED10", scope: "SHOP", status: "PAUSED" }],
+  ]);
+
+  await assert.rejects(
+    () =>
+      seedActivity({
+        activitySpec: {
+          buyers: [
+            {
+              key: "b01",
+              full_name: "Minh",
+              email_local: "b01",
+              phone: "0912000101",
+              coins: 0,
+              address: {
+                recipient_name: "Minh",
+                phone: "0912000101",
+                province: "Hà Nội",
+                ward: "Ba Đình",
+                street: "18 HD",
+              },
+            },
+          ],
+          orders: [
+            {
+              key: "o-paused-v",
+              buyer: "b01",
+              shop_slug: "gom-men-lam-bat-trang",
+              items: [{ sku_code: "GML-BH01-L", quantity: 1 }],
+              payment_method: "COD",
+              voucher_code: "PAUSED10",
+              target_status: "CONFIRMED",
+            },
+          ],
+          chats: [],
+          moderation_products: [],
+        },
+        adminToken: "admin-tok",
+        shippingDir: {},
+        sellerByShopSlug: sellerMap,
+        categoryBySlug: new Map(),
+        imagesManifest: {},
+        imageDir: "/tmp",
+        paymentWebhookSecret: "s1",
+        shippingWebhookSecret: "s2",
+        siteRootDomain: "nexusmart.localhost",
+        ensureUserFn: async () => ({ token: "tok-b01", user: { id: "u-b01" }, created: false }),
+        ensureDefaultAddressFn: async () => ({ id: "addr-b01" }),
+        ensureBuyerPhoneVerifiedFn: async () => "existing",
+        apiFn: async (method, path) => {
+          if (method === "POST" && path === "/api/v1/checkout") {
+            checkoutCalled = true;
+          }
+          throw new Error(`unexpected call: ${method} ${path}`);
+        },
+      }),
+    /PAUSED10/
+  );
+  assert.equal(checkoutCalled, false);
+});

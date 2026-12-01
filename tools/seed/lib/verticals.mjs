@@ -1,24 +1,17 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import {
+  cleanPhone,
+  listAllAdminShops as defaultListAllAdminShops,
+  listAllSellerProducts as defaultListAllSellerProducts,
+  normalizeText,
+  stripImgPrefix,
+} from "./common.mjs";
 import { findMissingImageKeys, uploadImage } from "./media.mjs";
 
 export const SAMPLE_SHOP_LABEL = "Cửa hàng mẫu minh hoạ nền tảng NexusMart.";
 export const DEMO_SHOP_EMAIL_DOMAIN = "shop-mau.nexusmart.invalid";
-
-function normalizeText(value) {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function cleanPhone(raw) {
-  return String(raw || "").replace(/[^0-9+]/g, "");
-}
 
 /**
  * Ensures text begins with SAMPLE_SHOP_LABEL exactly once (idempotent, tolerates tone placement variant).
@@ -112,11 +105,6 @@ export function loadVerticalShopSpecs(shopsDir) {
     const fullPath = join(shopsDir, file);
     return JSON.parse(readFileSync(fullPath, "utf8"));
   });
-}
-
-function stripImgPrefix(val) {
-  const trimmed = String(val ?? "").trim();
-  return trimmed.startsWith("img:") ? trimmed.slice(4).trim() : trimmed;
 }
 
 function collectImgTokensRecursive(value, out) {
@@ -443,42 +431,6 @@ export async function ensurePublishedSite(sellerToken, spec, siteRootDomain, api
   return { created: true, site: publishedSite };
 }
 
-async function defaultListAllAdminShops(adminToken, apiFn) {
-  const all = [];
-  let page = 1;
-  while (true) {
-    const res = await apiFn("GET", `/api/v1/admin/shops?page=${page}&page_size=100`, {
-      token: adminToken,
-    });
-    const items = Array.isArray(res.data?.items) ? res.data.items : [];
-    all.push(...items);
-    const total = Number(res.data?.total || items.length);
-    if (all.length >= total || items.length === 0) break;
-    page += 1;
-  }
-  return all;
-}
-
-async function defaultListAllSellerProducts(sellerToken, apiFn) {
-  const all = [];
-  let page = 1;
-  while (true) {
-    const res = await apiFn("GET", `/api/v1/seller/products?page=${page}&page_size=100`, {
-      token: sellerToken,
-    });
-    const items = Array.isArray(res.data?.items)
-      ? res.data.items
-      : Array.isArray(res.data?.products)
-        ? res.data.products
-        : [];
-    all.push(...items);
-    const total = Number(res.data?.total || items.length);
-    if (all.length >= total || items.length === 0) break;
-    page += 1;
-  }
-  return all;
-}
-
 export async function ensureShopVouchers(sellerToken, vouchers, apiFn, nowMs = Date.now()) {
   if (!Array.isArray(vouchers) || vouchers.length === 0) {
     return { created: 0, existing: 0, voucherByCode: new Map() };
@@ -490,6 +442,7 @@ export async function ensureShopVouchers(sellerToken, vouchers, apiFn, nowMs = D
   const existingList = Array.isArray(listRes.data?.vouchers) ? listRes.data.vouchers : [];
   const existingByCode = new Map();
   for (const v of existingList) {
+    if (String(v?.status || "").trim().toUpperCase() === "DELETED") continue;
     const codeUpper = String(v?.code || "").trim().toUpperCase();
     if (codeUpper) existingByCode.set(codeUpper, v);
   }
@@ -551,6 +504,18 @@ export async function ensureShopVouchers(sellerToken, vouchers, apiFn, nowMs = D
       allowStatuses: [409],
     });
     if (createRes.status === 409) {
+      const refetchRes = await apiFn("GET", "/api/v1/seller/vouchers?include_inactive=true", {
+        token: sellerToken,
+      });
+      const refetched = Array.isArray(refetchRes.data?.vouchers) ? refetchRes.data.vouchers : [];
+      for (const item of refetched) {
+        if (String(item?.status || "").trim().toUpperCase() === "DELETED") continue;
+        const itemCode = String(item?.code || "").trim().toUpperCase();
+        if (itemCode) {
+          existingByCode.set(itemCode, item);
+          voucherByCode.set(itemCode, item);
+        }
+      }
       existing += 1;
       continue;
     }

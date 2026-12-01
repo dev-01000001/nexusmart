@@ -7,6 +7,7 @@ import {
   postSignedWebhook,
   signWebhookPayload,
 } from "./webhook.mjs";
+import { apiRequest } from "../seed.mjs";
 
 test("webhook: signWebhookPayload signs rawBody only (matching shipping and payment backends)", () => {
   const secret = "dev-webhook-secret";
@@ -80,4 +81,64 @@ test("webhook: isIdempotencyKeyConflict matches strict IDEMPOTENCY_KEY_CONFLICT 
     isIdempotencyKeyConflict({ status: 500, data: { error: { code: "IDEMPOTENCY_KEY_CONFLICT" } } }),
     false
   );
+});
+
+test("webhook: postSignedWebhook re-signs fresh X-Timestamp on each 429 retry of apiRequest", async () => {
+  const secret = "pay-retry-secret";
+  const payload = { order_group_id: "grp-retry-1", status: "SUCCEEDED" };
+  let fakeNowMs = 1_700_000_000_000;
+  const attempts = [];
+
+  const apiFn = (method, path, opts) =>
+    apiRequest(method, path, {
+      ...opts,
+      baseUrl: "http://mock.local",
+      sleepFn: async (ms) => {
+        fakeNowMs += ms;
+      },
+      fetchFn: async (_url, init) => {
+        const nowSec = Math.floor(fakeNowMs / 1000);
+        const sentTs = Number(init.headers["X-Timestamp"]);
+        const sentSig = init.headers["X-Signature"];
+        attempts.push({ nowSec, sentTs, sentSig, body: init.body });
+
+        if (attempts.length === 1) {
+          return {
+            status: 429,
+            ok: false,
+            headers: new Headers({ "retry-after": "360" }),
+            text: async () => "rate limited",
+          };
+        }
+        if (Math.abs(nowSec - sentTs) > 300) {
+          return {
+            status: 401,
+            ok: false,
+            headers: new Headers(),
+            text: async () => JSON.stringify({ error: { code: "STALE_TIMESTAMP", message: "stale" } }),
+          };
+        }
+        return {
+          status: 200,
+          ok: true,
+          headers: new Headers(),
+          text: async () => JSON.stringify({ ok: true }),
+        };
+      },
+    });
+
+  const res = await postSignedWebhook(apiFn, "/webhooks/payment", payload, secret, {
+    nowFn: () => fakeNowMs,
+  });
+
+  assert.equal(res.status, 200);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0].sentTs, 1_700_000_000);
+  assert.equal(attempts[1].sentTs, 1_700_000_360);
+  const expectedSig = crypto
+    .createHmac("sha256", secret)
+    .update(JSON.stringify(payload), "utf8")
+    .digest("hex");
+  assert.equal(attempts[0].sentSig, expectedSig);
+  assert.equal(attempts[1].sentSig, expectedSig);
 });

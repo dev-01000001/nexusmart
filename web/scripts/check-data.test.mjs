@@ -503,4 +503,87 @@ describe("check:data — tools/seed/data validation", () => {
     assert.equal(rLow.ok, false);
     assert.match(rLow.errors.join("\n"), /min_order_vnd|tối thiểu/i);
   });
+
+  it("counts RETURNED orders (ACCEPT_REFUND does not restock) toward SKU stock check while excluding CANCELLED", () => {
+    const fixture = makeValidFixture();
+    fixture.shops["test-gom.json"].products[0].skus[0].stock = 2;
+    fixture.activity.orders = [
+      {
+        key: "o-comp",
+        buyer: "b01",
+        shop_slug: "test-gom",
+        items: [{ sku_code: "TG-BH01-M", quantity: 1 }],
+        payment_method: "COD",
+        target_status: "COMPLETED",
+      },
+      {
+        key: "o-ret",
+        buyer: "b01",
+        shop_slug: "test-gom",
+        items: [{ sku_code: "TG-BH01-M", quantity: 2 }],
+        payment_method: "COD",
+        target_status: "RETURNED",
+      },
+    ];
+    const rOver = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(rOver.ok, false, "RETURNED orders must consume stock in check:data");
+    assert.match(rOver.errors.join("\n"), /TG-BH01-M/);
+
+    const fixtureCancelled = makeValidFixture();
+    fixtureCancelled.shops["test-gom.json"].products[0].skus[0].stock = 2;
+    fixtureCancelled.activity.orders = [
+      {
+        key: "o-comp",
+        buyer: "b01",
+        shop_slug: "test-gom",
+        items: [{ sku_code: "TG-BH01-M", quantity: 2 }],
+        payment_method: "COD",
+        target_status: "COMPLETED",
+      },
+      {
+        key: "o-canc",
+        buyer: "b01",
+        shop_slug: "test-gom",
+        items: [{ sku_code: "TG-BH01-M", quantity: 5 }],
+        payment_method: "COD",
+        target_status: "CANCELLED",
+      },
+    ];
+    const rCancelledOk = withFixtureDir(fixtureCancelled, (dir) => validateSeedDataDir(dir));
+    assert.equal(
+      rCancelledOk.ok,
+      true,
+      `CANCELLED should be excluded: ${rCancelledOk.errors.join("; ")}`
+    );
+  });
+
+  it("enforces backend length/count caps (images, name, slug, sku_code, collection, review) and email_local format", () => {
+    const fixture = makeValidFixture();
+    const shop = fixture.shops["test-gom.json"];
+    const prod = shop.products[0];
+    prod.images = Array.from({ length: 21 }, () => "test-shop/prod-1");
+    prod.name = "A".repeat(501);
+    prod.key = "a".repeat(201);
+    prod.skus[0].sku_code = "S".repeat(101);
+    shop.collections[0].title = "T".repeat(121);
+    shop.collections[0].slug = "c".repeat(81);
+    shop.collections[0].product_keys = [prod.key];
+    shop.seller.email_local = "Bad_Email!";
+    fixture.activity.buyers[0].email_local = "Buyer.One";
+    fixture.activity.orders[0].items[0].sku_code = prod.skus[0].sku_code;
+    fixture.activity.orders[0].review.comment = "Đ".repeat(2001);
+
+    const res = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(res.ok, false);
+    const joined = res.errors.join("\n");
+    assert.match(joined, /20/);
+    assert.match(joined, /500/);
+    assert.match(joined, /200/);
+    assert.match(joined, /100/);
+    assert.match(joined, /120/);
+    assert.match(joined, /80/);
+    assert.match(joined, /2000/);
+    assert.match(joined, /seller\.email_local/);
+    assert.match(joined, /activity\.buyers\[0\].*email_local/);
+  });
 });

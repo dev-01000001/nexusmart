@@ -13,13 +13,14 @@ export function signWebhookPayload(secret, rawBody, timestampSec = Math.floor(Da
   };
 }
 
-export async function postSignedWebhook(apiFn, path, payload, secret) {
+export async function postSignedWebhook(apiFn, path, payload, secret, { nowFn = Date.now } = {}) {
   const rawBody = JSON.stringify(payload);
-  const sigHeaders = signWebhookPayload(secret, rawBody, Math.floor(Date.now() / 1000));
+  const buildHeaders = () => signWebhookPayload(secret, rawBody, Math.floor(nowFn() / 1000));
   return apiFn("POST", path, {
     body: payload,
     rawBody,
-    headers: sigHeaders,
+    headers: buildHeaders(),
+    buildHeaders,
   });
 }
 

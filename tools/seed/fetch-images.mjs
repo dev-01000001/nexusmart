@@ -19,6 +19,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { sleep } from "./lib/common.mjs";
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const DEFAULT_MANIFEST = resolve(__dirname, "data/images.json");
@@ -32,8 +34,16 @@ const PIXABAY_PACE_MS = 1000;
 const IMAGE_KEY_RE = /^[a-z0-9-]+(?:\/[a-z0-9-]+)+$/;
 const USER_AGENT = "NexusMartSeedImageFetcher/1.0 (+https://nexusmartai.store)";
 
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
+export class PermanentFetchError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "PermanentFetchError";
+    this.permanent = true;
+  }
+}
+
+function isPermanentError(err) {
+  return Boolean(err && (err instanceof PermanentFetchError || err.permanent === true));
 }
 
 function parseRetryAfterSec(headerValue) {
@@ -56,66 +66,80 @@ function retryDelayMs(attempt, retryAfterHeader) {
   return Math.max(5, baseSec, headerSec) * 1000;
 }
 
-async function fetchJsonWithRetry(url, label) {
+export async function fetchJsonWithRetry(
+  url,
+  label,
+  { fetchFn = fetch, sleepFn = sleep, maxRetries = MAX_RETRIES } = {}
+) {
   let lastError = null;
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    let res;
+    let contentType = "";
+    let text = "";
     try {
-      const res = await fetch(url, {
+      res = await fetchFn(url, {
         headers: {
           Accept: "application/json",
           "User-Agent": USER_AGENT,
         },
         signal: AbortSignal.timeout(30_000),
       });
-      const contentType = String(res.headers.get("content-type") || "").toLowerCase();
-      const text = await res.text();
-      const isHtml = contentType.includes("text/html") || /^\s*</.test(text);
-
-      if (res.status === 429 || res.status >= 500 || isHtml || !contentType.includes("json")) {
-        lastError = new Error(
-          `${label}: HTTP ${res.status} (content-type: ${contentType || "unknown"})`
-        );
-        if (attempt < MAX_RETRIES) {
-          const waitMs = retryDelayMs(attempt, res.headers.get("retry-after"));
-          console.warn(
-            `WARN  ${label}: tạm bị chặn/lỗi tạm (HTTP ${res.status}), chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${MAX_RETRIES})...`
-          );
-          await sleep(waitMs);
-          continue;
-        }
-        throw lastError;
-      }
-
-      if (!res.ok) {
-        throw new Error(`${label}: HTTP ${res.status}`);
-      }
-
-      try {
-        return JSON.parse(text);
-      } catch (parseErr) {
-        lastError = new Error(`${label}: phản hồi không phải JSON hợp lệ (${parseErr.message})`);
-        if (attempt < MAX_RETRIES) {
-          const waitMs = retryDelayMs(attempt, res.headers.get("retry-after"));
-          console.warn(
-            `WARN  ${label}: phản hồi không phải JSON, chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${MAX_RETRIES})...`
-          );
-          await sleep(waitMs);
-          continue;
-        }
-        throw lastError;
-      }
+      contentType = String(res.headers.get("content-type") || "").toLowerCase();
+      text = await res.text();
     } catch (err) {
       // Never leak full URL (which may include query key) in error output.
       const msg = err?.message?.includes("pixabay.com/api")
         ? `${label}: lỗi kết nối API Pixabay`
-        : err?.message || String(err);
+        : `${label}: lỗi mạng (${err?.message || String(err)})`;
       lastError = new Error(msg);
-      if (attempt < MAX_RETRIES && !/HTTP 40[0134]/.test(msg)) {
+      if (attempt < maxRetries) {
         const waitMs = retryDelayMs(attempt, null);
         console.warn(
-          `WARN  ${label}: ${msg}, chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${MAX_RETRIES})...`
+          `WARN  ${msg}, chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${maxRetries})...`
         );
-        await sleep(waitMs);
+        await sleepFn(waitMs);
+        continue;
+      }
+      throw lastError;
+    }
+
+    // Fail-fast on client errors (4xx except 429) BEFORE checking content-type/HTML.
+    if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+      throw new PermanentFetchError(
+        `${label}: HTTP ${res.status} (content-type: ${contentType || "unknown"})`
+      );
+    }
+
+    const isHtml = contentType.includes("text/html") || /^\s*</.test(text);
+    if (res.status === 429 || res.status >= 500 || isHtml || !contentType.includes("json")) {
+      lastError = new Error(
+        `${label}: HTTP ${res.status} (content-type: ${contentType || "unknown"})`
+      );
+      if (attempt < maxRetries) {
+        const waitMs = retryDelayMs(attempt, res.headers.get("retry-after"));
+        console.warn(
+          `WARN  ${label}: tạm bị chặn/lỗi tạm (HTTP ${res.status}), chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${maxRetries})...`
+        );
+        await sleepFn(waitMs);
+        continue;
+      }
+      throw lastError;
+    }
+
+    if (!res.ok) {
+      throw new PermanentFetchError(`${label}: HTTP ${res.status}`);
+    }
+
+    try {
+      return JSON.parse(text);
+    } catch (parseErr) {
+      lastError = new Error(`${label}: phản hồi không phải JSON hợp lệ (${parseErr.message})`);
+      if (attempt < maxRetries) {
+        const waitMs = retryDelayMs(attempt, res.headers.get("retry-after"));
+        console.warn(
+          `WARN  ${label}: phản hồi không phải JSON, chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${maxRetries})...`
+        );
+        await sleepFn(waitMs);
         continue;
       }
       throw lastError;
@@ -124,57 +148,86 @@ async function fetchJsonWithRetry(url, label) {
   throw lastError || new Error(`${label}: hết lượt thử lại`);
 }
 
-async function fetchImageBytesWithRetry(url, label) {
+export async function fetchImageBytesWithRetry(
+  url,
+  label,
+  { fetchFn = fetch, sleepFn = sleep, maxRetries = MAX_RETRIES } = {}
+) {
   let lastError = null;
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    let res;
+    let contentType = "";
     try {
-      const res = await fetch(url, {
+      res = await fetchFn(url, {
         headers: {
           Accept: "image/*,*/*;q=0.8",
           "User-Agent": USER_AGENT,
         },
         signal: AbortSignal.timeout(45_000),
       });
-      const contentType = String(res.headers.get("content-type") || "").toLowerCase();
-      if (res.status === 429 || res.status >= 500 || contentType.includes("text/html")) {
-        lastError = new Error(
-          `${label}: tải ảnh nhận HTTP ${res.status} (${contentType || "unknown"})`
-        );
-        if (attempt < MAX_RETRIES) {
-          const waitMs = retryDelayMs(attempt, res.headers.get("retry-after"));
-          console.warn(
-            `WARN  ${label}: tải ảnh tạm lỗi (HTTP ${res.status}), chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${MAX_RETRIES})...`
-          );
-          await sleep(waitMs);
-          continue;
-        }
-        throw lastError;
-      }
-      if (!res.ok) {
-        throw new Error(`${label}: tải ảnh nhận HTTP ${res.status}`);
-      }
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length < 512) {
-        throw new Error(`${label}: dữ liệu ảnh quá nhỏ (${buf.length} byte)`);
-      }
-      return buf;
+      contentType = String(res.headers.get("content-type") || "").toLowerCase();
     } catch (err) {
-      lastError = err;
-      if (attempt < MAX_RETRIES && !/HTTP 40[0134]/.test(String(err?.message || ""))) {
+      lastError = new Error(`${label}: lỗi mạng khi tải ảnh (${err?.message || String(err)})`);
+      if (attempt < maxRetries) {
         const waitMs = retryDelayMs(attempt, null);
         console.warn(
-          `WARN  ${label}: lỗi mạng khi tải ảnh, chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${MAX_RETRIES})...`
+          `WARN  ${lastError.message}, chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${maxRetries})...`
         );
-        await sleep(waitMs);
+        await sleepFn(waitMs);
         continue;
       }
       throw lastError;
     }
+
+    // Fail-fast on client errors (4xx except 429) BEFORE checking content-type.
+    if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+      throw new PermanentFetchError(`${label}: tải ảnh nhận HTTP ${res.status}`);
+    }
+
+    if (res.status === 429 || res.status >= 500 || contentType.includes("text/html")) {
+      lastError = new Error(
+        `${label}: tải ảnh nhận HTTP ${res.status} (${contentType || "unknown"})`
+      );
+      if (attempt < maxRetries) {
+        const waitMs = retryDelayMs(attempt, res.headers.get("retry-after"));
+        console.warn(
+          `WARN  ${label}: tải ảnh tạm lỗi (HTTP ${res.status}), chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${maxRetries})...`
+        );
+        await sleepFn(waitMs);
+        continue;
+      }
+      throw lastError;
+    }
+
+    if (!res.ok) {
+      throw new PermanentFetchError(`${label}: tải ảnh nhận HTTP ${res.status}`);
+    }
+
+    let buf;
+    try {
+      buf = Buffer.from(await res.arrayBuffer());
+    } catch (err) {
+      lastError = new Error(`${label}: lỗi đọc dữ liệu ảnh (${err?.message || String(err)})`);
+      if (attempt < maxRetries) {
+        const waitMs = retryDelayMs(attempt, null);
+        console.warn(
+          `WARN  ${lastError.message}, chờ ${(waitMs / 1000).toFixed(0)}s rồi thử lại (${attempt + 1}/${maxRetries})...`
+        );
+        await sleepFn(waitMs);
+        continue;
+      }
+      throw lastError;
+    }
+
+    if (buf.length < 512) {
+      throw new PermanentFetchError(`${label}: dữ liệu ảnh quá nhỏ (${buf.length} byte)`);
+    }
+    return buf;
   }
   throw lastError || new Error(`${label}: không tải được ảnh`);
 }
 
-function convertToWebp(inputBuf, destPath, label) {
+export function convertToWebp(inputBuf, destPath, label, { spawnSyncFn = spawnSync } = {}) {
   const workDir = mkdtempSync(join(tmpdir(), "nm-webp-"));
   const inFile = join(workDir, "input.img");
   const outFile = join(workDir, "output.webp");
@@ -190,7 +243,7 @@ function convertToWebp(inputBuf, destPath, label) {
     for (const profile of profiles) {
       for (const quality of profile.qualities) {
         const vf = `scale='min(${profile.maxDim},iw)':'min(${profile.maxDim},ih)':force_original_aspect_ratio=decrease`;
-        const proc = spawnSync(
+        const proc = spawnSyncFn(
           "ffmpeg",
           [
             "-hide_banner",
@@ -214,7 +267,7 @@ function convertToWebp(inputBuf, destPath, label) {
           { encoding: "utf8" }
         );
         if (proc.status !== 0) {
-          throw new Error(`${label}: ffmpeg thất bại: ${(proc.stderr || "").trim()}`);
+          throw new PermanentFetchError(`${label}: ffmpeg thất bại: ${(proc.stderr || "").trim()}`);
         }
         const size = statSync(outFile).size;
         lastSize = size;
@@ -227,7 +280,7 @@ function convertToWebp(inputBuf, destPath, label) {
         }
       }
     }
-    throw new Error(
+    throw new PermanentFetchError(
       `${label}: không thể nén ảnh xuống <= ${MAX_IMAGE_BYTES} byte (nhỏ nhất: ${lastSize} byte)`
     );
   } finally {
@@ -235,27 +288,27 @@ function convertToWebp(inputBuf, destPath, label) {
   }
 }
 
-async function resolveDownloadUrl(key, entry, pixabayKey) {
+export async function resolveDownloadUrl(key, entry, pixabayKey, opts = {}) {
   if (entry.source === "pixabay") {
     const label = `${key} (pixabay #${entry.id})`;
     const apiUrl = `https://pixabay.com/api/?key=${encodeURIComponent(pixabayKey)}&id=${encodeURIComponent(String(entry.id))}`;
-    const data = await fetchJsonWithRetry(apiUrl, label);
+    const data = await fetchJsonWithRetry(apiUrl, label, opts);
     const hit = Array.isArray(data?.hits) ? data.hits[0] : null;
     if (!hit) {
-      throw new Error(`${label}: không tìm thấy ảnh trên Pixabay`);
+      throw new PermanentFetchError(`${label}: không tìm thấy ảnh trên Pixabay`);
     }
     if (hit.isAiGenerated === true) {
-      throw new Error(`${label}: ảnh bị đánh dấu isAiGenerated=true, từ chối`);
+      throw new PermanentFetchError(`${label}: ảnh bị đánh dấu isAiGenerated=true, từ chối`);
     }
     if (hit.isLowQuality === true) {
-      throw new Error(`${label}: ảnh bị đánh dấu isLowQuality=true, từ chối`);
+      throw new PermanentFetchError(`${label}: ảnh bị đánh dấu isLowQuality=true, từ chối`);
     }
     if (hit.type && hit.type !== "photo") {
-      throw new Error(`${label}: type="${hit.type}" không phải photo`);
+      throw new PermanentFetchError(`${label}: type="${hit.type}" không phải photo`);
     }
     const imageUrl = hit.largeImageURL || hit.webformatURL;
     if (!imageUrl) {
-      throw new Error(`${label}: không có largeImageURL`);
+      throw new PermanentFetchError(`${label}: không có largeImageURL`);
     }
     return { imageUrl, label };
   }
@@ -263,12 +316,74 @@ async function resolveDownloadUrl(key, entry, pixabayKey) {
   if (entry.source === "openverse") {
     const label = `${key} (openverse ${entry.id})`;
     if (!entry.download_url) {
-      throw new Error(`${label}: thiếu download_url`);
+      throw new PermanentFetchError(`${label}: thiếu download_url`);
     }
     return { imageUrl: entry.download_url, label };
   }
 
-  throw new Error(`${key}: nguồn ảnh không được hỗ trợ (${entry.source})`);
+  throw new PermanentFetchError(`${key}: nguồn ảnh không được hỗ trợ (${entry.source})`);
+}
+
+export async function runFetchQueue(
+  pending,
+  { pixabayKey = "", sleepFn = sleep, paceMs = PIXABAY_PACE_MS, outerDelayMs = 10_000, processItemFn } = {}
+) {
+  let fetchedCount = 0;
+  let lastPixabayAt = 0;
+  const permanentFailed = [];
+
+  const defaultProcessItem = async (key, entry, destPath) => {
+    const { imageUrl, label } = await resolveDownloadUrl(key, entry, pixabayKey, { sleepFn });
+    const bytes = await fetchImageBytesWithRetry(imageUrl, label, { sleepFn });
+    return convertToWebp(bytes, destPath, label);
+  };
+  const runItem = processItemFn || defaultProcessItem;
+
+  async function processPass(items) {
+    const retryableFailed = [];
+    for (const [key, entry, destPath] of items) {
+      if (entry.source === "pixabay" && lastPixabayAt > 0 && paceMs > 0) {
+        const elapsed = Date.now() - lastPixabayAt;
+        if (elapsed < paceMs) {
+          await sleepFn(paceMs - elapsed);
+        }
+      }
+      if (entry.source === "pixabay") {
+        lastPixabayAt = Date.now();
+      }
+
+      try {
+        const out = await runItem(key, entry, destPath);
+        fetchedCount += 1;
+        console.log(
+          `OK   ${key}.webp (${(out.size / 1024).toFixed(1)} KB, <=${out.maxDim}px, q=${out.quality})`
+        );
+      } catch (err) {
+        if (isPermanentError(err)) {
+          console.error(`ERR  [vĩnh viễn] ${key}: ${err?.message || err}`);
+          permanentFailed.push([key, entry, destPath]);
+        } else {
+          console.error(`ERR  [tạm thời] ${key}: ${err?.message || err}`);
+          retryableFailed.push([key, entry, destPath]);
+        }
+      }
+    }
+    return retryableFailed;
+  }
+
+  let retryable = await processPass(pending);
+  if (retryable.length > 0) {
+    console.warn(`WARN  Thử lại ${retryable.length} ảnh gặp lỗi tạm sau ${(outerDelayMs / 1000).toFixed(0)}s...`);
+    await sleepFn(outerDelayMs);
+    retryable = await processPass(retryable);
+  }
+
+  return {
+    fetchedCount,
+    permanentFailed,
+    retryableFailed: retryable,
+    failed: [...permanentFailed, ...retryable],
+  };
 }
 
 async function main() {
@@ -320,47 +435,10 @@ async function main() {
     process.exit(2);
   }
 
-  let fetchedCount = 0;
-  let lastPixabayAt = 0;
-
-  async function processQueue(items) {
-    const failed = [];
-    for (const [key, entry, destPath] of items) {
-      if (entry.source === "pixabay" && lastPixabayAt > 0) {
-        const elapsed = Date.now() - lastPixabayAt;
-        if (elapsed < PIXABAY_PACE_MS) {
-          await sleep(PIXABAY_PACE_MS - elapsed);
-        }
-      }
-      if (entry.source === "pixabay") {
-        lastPixabayAt = Date.now();
-      }
-
-      try {
-        const { imageUrl, label } = await resolveDownloadUrl(key, entry, pixabayKey);
-        const bytes = await fetchImageBytesWithRetry(imageUrl, label);
-        const out = convertToWebp(bytes, destPath, label);
-        fetchedCount += 1;
-        console.log(
-          `OK   ${key}.webp (${(out.size / 1024).toFixed(1)} KB, <=${out.maxDim}px, q=${out.quality})`
-        );
-      } catch (err) {
-        console.error(`ERR  ${key}: ${err?.message || err}`);
-        failed.push([key, entry, destPath]);
-      }
-    }
-    return failed;
-  }
-
-  let remaining = await processQueue(pending);
-  if (remaining.length > 0) {
-    console.warn(`WARN  Thử lại ${remaining.length} ảnh gặp lỗi tạm sau 10s...`);
-    await sleep(10_000);
-    remaining = await processQueue(remaining);
-  }
-  if (remaining.length > 0) {
+  const { fetchedCount, failed } = await runFetchQueue(pending, { pixabayKey });
+  if (failed.length > 0) {
     console.error(
-      `ERR  Không tải được ${remaining.length} ảnh: ${remaining.map(([k]) => k).join(", ")}`
+      `ERR  Không tải được ${failed.length} ảnh: ${failed.map(([k]) => k).join(", ")}`
     );
     process.exit(1);
   }
@@ -387,4 +465,6 @@ async function main() {
   }
 }
 
-await main();
+if (process.argv[1] && resolve(process.argv[1]) === __filename) {
+  await main();
+}

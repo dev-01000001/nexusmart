@@ -21,9 +21,20 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   DEFAULT_ZALOPAY_MOCK_APP_ID,
   DEV_ONLY_ZALOPAY_MOCK_KEY2,
+  isOrderAtOrPastTarget,
   loadActivitySpec,
+  recordOrderOutcome,
   seedActivity,
 } from "./lib/activity.mjs";
+import {
+  cleanPhone,
+  listAllAdminShops as listAllAdminShopsWithApi,
+  listAllSellerProducts as listAllSellerProductsWithApi,
+  normalizeText,
+  pollOrderStatus,
+  sleep,
+  stripImgPrefix,
+} from "./lib/common.mjs";
 import { resolveImageFilePath, uploadImage } from "./lib/media.mjs";
 import {
   DEMO_SHOP_EMAIL_DOMAIN,
@@ -175,6 +186,11 @@ const SEED_CATALOG_COUNT =
 const SEED_DATA_DIR = envStr("SEED_DATA_DIR", resolve(__dirname, "data"));
 const SEED_IMAGE_DIR = envStr("SEED_IMAGE_DIR", resolve(__dirname, ".cache/images"));
 const VALID_SEED_LAYERS = ["nen", "trung-bay", "hoat-dong"];
+export const FORBIDDEN_PROD_DEV_PASSWORDS = new Set([
+  "AdminDevPassword123!",
+  "SellerDemo123!",
+  "BuyerDemo123!",
+]);
 
 class ConfigError extends Error {
   constructor(message) {
@@ -209,6 +225,9 @@ export function validateSeedConfig({
   rawLayers = process.env.SEED_LAYERS,
   rawProfile = process.env.SEED_PROFILE,
   passwordsFile = process.env.SEED_PASSWORDS_FILE,
+  env = process.env,
+  adminEmail,
+  adminPassword,
 } = {}) {
   const profile = String(rawProfile ?? "").trim().toLowerCase() || "dev";
   if (profile !== "dev" && profile !== "prod") {
@@ -216,6 +235,13 @@ export function validateSeedConfig({
   }
   const layers = parseSeedLayers(rawLayers);
   const trimmedPasswordsFile = String(passwordsFile ?? "").trim();
+
+  const envAdminEmail = String(
+    adminEmail ?? env?.ADMIN_BOOTSTRAP_EMAIL ?? env?.ADMIN_EMAIL ?? ""
+  ).trim();
+  const envAdminPassword = String(
+    adminPassword ?? env?.ADMIN_BOOTSTRAP_PASSWORD ?? env?.ADMIN_PASSWORD ?? ""
+  ).trim();
 
   if (profile === "prod") {
     if (layers.has("hoat-dong")) {
@@ -226,16 +252,42 @@ export function validateSeedConfig({
     if (!trimmedPasswordsFile) {
       throw new ConfigError(`SEED_PASSWORDS_FILE is required when SEED_PROFILE=prod`);
     }
+    if (!envAdminEmail) {
+      throw new ConfigError(
+        `ADMIN_BOOTSTRAP_EMAIL (or ADMIN_EMAIL) must be set in process.env when SEED_PROFILE=prod (no .env or dev fallback)`
+      );
+    }
+    if (!envAdminPassword) {
+      throw new ConfigError(
+        `ADMIN_BOOTSTRAP_PASSWORD (or ADMIN_PASSWORD) must be set in process.env when SEED_PROFILE=prod (no .env or dev fallback)`
+      );
+    }
+    if (FORBIDDEN_PROD_DEV_PASSWORDS.has(envAdminPassword)) {
+      throw new ConfigError(
+        `SEED_PROFILE=prod rejects default dev admin password; provide a real production password via process.env`
+      );
+    }
   }
 
   if (layers.has("hoat-dong") && !layers.has("trung-bay")) {
     throw new ConfigError(`Layer "hoat-dong" requires "trung-bay" in SEED_LAYERS`);
   }
 
+  const resolvedAdminEmail =
+    profile === "prod"
+      ? envAdminEmail
+      : envAdminEmail || dotEnv.ADMIN_BOOTSTRAP_EMAIL || "admin@nexusmart.local";
+  const resolvedAdminPassword =
+    profile === "prod"
+      ? envAdminPassword
+      : envAdminPassword || dotEnv.ADMIN_BOOTSTRAP_PASSWORD || "AdminDevPassword123!";
+
   return {
     profile,
     layers,
     passwordsFile: trimmedPasswordsFile,
+    adminEmail: resolvedAdminEmail,
+    adminPassword: resolvedAdminPassword,
   };
 }
 
@@ -322,6 +374,13 @@ export function createProdPasswordStore(
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error(`Invalid JSON object in SEED_PASSWORDS_FILE: ${absPath}`);
     }
+    for (const [acct, pw] of Object.entries(parsed)) {
+      if (typeof pw === "string" && FORBIDDEN_PROD_DEV_PASSWORDS.has(pw)) {
+        throw new ConfigError(
+          `SEED_PASSWORDS_FILE contains a forbidden default dev password for "${acct}"`
+        );
+      }
+    }
     store = parsed;
     fsOps.chmodSync(absPath, 0o600);
   } else {
@@ -334,6 +393,11 @@ export function createProdPasswordStore(
       const key = String(email || "").trim().toLowerCase();
       if (!key) throw new Error("Email is required to resolve prod password");
       if (typeof store[key] === "string" && store[key].length >= 8) {
+        if (FORBIDDEN_PROD_DEV_PASSWORDS.has(store[key])) {
+          throw new ConfigError(
+            `SEED_PASSWORDS_FILE contains a forbidden default dev password for "${key}"`
+          );
+        }
         return store[key];
       }
       const generated = crypto.randomBytes(18).toString("base64url");
@@ -544,9 +608,9 @@ const stats = {
   shopDiscountPrograms: { created: 0, existing: 0 },
   categoryFeeSchedules: { created: 0, existing: 0 },
   paymentFeeSchedules: { created: 0, existing: 0 },
-  demoOrders: { created: 0, existing: 0 },
+  demoOrders: { created: 0, existing: 0, mismatched: 0 },
   activityBuyers: { created: 0, existing: 0 },
-  activityOrders: { created: 0, existing: 0 },
+  activityOrders: { created: 0, existing: 0, mismatched: 0 },
   reviews: { created: 0, existing: 0 },
   moderationProducts: { created: 0, existing: 0 },
   collections: { created: 0, existing: 0, updated: 0 },
@@ -554,20 +618,6 @@ const stats = {
   customDomains: { created: 0, existing: 0 },
   chatThreads: { created: 0, existing: 0 },
 };
-
-function sleep(ms) {
-  return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
-}
-
-function normalizeText(value) {
-  return String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 const VN_HM_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
@@ -578,10 +628,6 @@ const VN_HM_FORMATTER = new Intl.DateTimeFormat("en-GB", {
 
 function formatHmVn(ms) {
   return VN_HM_FORMATTER.format(new Date(ms));
-}
-
-function cleanPhone(raw) {
-  return String(raw || "").replace(/[^0-9+]/g, "");
 }
 
 function estimateWeightGrams(product) {
@@ -802,6 +848,7 @@ export async function apiRequest(
     body,
     rawBody,
     headers: extraHeaders = {},
+    buildHeaders,
     allowStatuses = [],
     fetchFn = fetch,
     sleepFn = sleep,
@@ -811,7 +858,13 @@ export async function apiRequest(
 ) {
   const url = `${baseUrl}${path}`;
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-    const headers = { Accept: "application/json", ...extraHeaders };
+    const resolvedHeaders =
+      typeof buildHeaders === "function"
+        ? buildHeaders(attempt)
+        : typeof extraHeaders === "function"
+          ? extraHeaders(attempt)
+          : extraHeaders;
+    const headers = { Accept: "application/json", ...resolvedHeaders };
     if (token) headers.Authorization = `Bearer ${token}`;
     const serialized =
       rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined;
@@ -934,8 +987,8 @@ export async function ensureBuyerPhoneVerified({
   return "created";
 }
 
-async function login(email, password) {
-  const res = await apiRequest("POST", "/api/v1/auth/login", {
+async function login(email, password, apiFn = apiRequest) {
+  const res = await apiFn("POST", "/api/v1/auth/login", {
     body: { email, password },
   });
   return {
@@ -945,9 +998,9 @@ async function login(email, password) {
   };
 }
 
-async function findUserByEmail(adminToken, email) {
+async function findUserByEmail(adminToken, email, apiFn = apiRequest) {
   const target = email.trim().toLowerCase();
-  const res = await apiRequest(
+  const res = await apiFn(
     "GET",
     `/api/v1/admin/users?query=${encodeURIComponent(target)}&page_size=50`,
     { token: adminToken }
@@ -956,38 +1009,62 @@ async function findUserByEmail(adminToken, email) {
   return items.find((u) => String(u.email || "").trim().toLowerCase() === target) || null;
 }
 
-async function ensureUser(adminToken, { fullName, email, phone, password }) {
-  const existing = await findUserByEmail(adminToken, email);
+export async function ensureUser(
+  adminToken,
+  { fullName, email, phone, password },
+  {
+    apiFn = apiRequest,
+    waitForOtpFn = waitForOtp,
+    listSeenFn = listOtpMailIds,
+    findUserByEmailFn,
+    loginFn,
+  } = {}
+) {
+  const findUser =
+    findUserByEmailFn || ((admTok, targetEmail) => findUserByEmail(admTok, targetEmail, apiFn));
+  const doLogin = loginFn || ((e, p) => login(e, p, apiFn));
+
+  const existing = await findUser(adminToken, email);
+  let reg409Res = null;
 
   if (!existing) {
+    const seenIds = await listSeenFn(email);
     const beforeReg = Date.now();
-    const regRes = await apiRequest("POST", "/api/v1/auth/register", {
+    const regRes = await apiFn("POST", "/api/v1/auth/register", {
       body: { full_name: fullName, email, phone, password },
       allowStatuses: [409],
     });
     if (regRes.status !== 409) {
-      const otp = await waitForOtp(email, beforeReg);
-      await apiRequest("POST", "/api/v1/auth/verify-otp", {
+      const otp = await waitForOtpFn(email, beforeReg, 20000, seenIds);
+      await apiFn("POST", "/api/v1/auth/verify-otp", {
         body: { email, otp },
       });
-      const session = await login(email, password);
+      const session = await doLogin(email, password);
       return { ...session, created: true };
     }
+    reg409Res = regRes;
   }
 
-  const current = existing || (await findUserByEmail(adminToken, email));
+  const current = existing || (await findUser(adminToken, email));
+  if (!current && reg409Res) {
+    const errMsg = reg409Res.data?.error
+      ? `${reg409Res.data.error.code || 409}: ${reg409Res.data.error.message || ""}`
+      : reg409Res.data?.raw || "conflict";
+    throw new Error(`POST /api/v1/auth/register failed (HTTP 409): ${errMsg}`);
+  }
   if (current && current.status === "PENDING_VERIFICATION") {
+    const seenIds = await listSeenFn(email);
     const beforeResend = Date.now();
-    await apiRequest("POST", "/api/v1/auth/resend-otp", {
+    await apiFn("POST", "/api/v1/auth/resend-otp", {
       body: { email },
     });
-    const otp = await waitForOtp(email, beforeResend);
-    await apiRequest("POST", "/api/v1/auth/verify-otp", {
+    const otp = await waitForOtpFn(email, beforeResend, 20000, seenIds);
+    await apiFn("POST", "/api/v1/auth/verify-otp", {
       body: { email, otp },
     });
   }
 
-  const session = await login(email, password);
+  const session = await doLogin(email, password);
   return { ...session, created: false };
 }
 
@@ -1171,21 +1248,8 @@ async function ensureDefaultAddress(
   return createRes.data.address;
 }
 
-async function listAllAdminShops(adminToken, apiFn = apiRequest) {
-  const all = [];
-  let page = 1;
-  while (true) {
-    const res = await apiFn("GET", `/api/v1/admin/shops?page=${page}&page_size=100`, {
-      token: adminToken,
-    });
-    const items = Array.isArray(res.data?.items) ? res.data.items : [];
-    all.push(...items);
-    const total = Number(res.data?.total || items.length);
-    if (all.length >= total || items.length === 0) break;
-    page += 1;
-  }
-  return all;
-}
+const listAllAdminShops = (adminToken, apiFn = apiRequest) =>
+  listAllAdminShopsWithApi(adminToken, apiFn);
 
 export async function listAllAdminCategories(adminToken, apiFn = apiRequest) {
   const res = await apiFn("GET", "/api/v1/admin/categories", {
@@ -1194,25 +1258,8 @@ export async function listAllAdminCategories(adminToken, apiFn = apiRequest) {
   return Array.isArray(res.data?.categories) ? res.data.categories : [];
 }
 
-async function listAllSellerProducts(sellerToken, apiFn = apiRequest) {
-  const all = [];
-  let page = 1;
-  while (true) {
-    const res = await apiFn("GET", `/api/v1/seller/products?page=${page}&page_size=100`, {
-      token: sellerToken,
-    });
-    const items = Array.isArray(res.data?.items)
-      ? res.data.items
-      : Array.isArray(res.data?.products)
-        ? res.data.products
-        : [];
-    all.push(...items);
-    const total = Number(res.data?.total || items.length);
-    if (all.length >= total || items.length === 0) break;
-    page += 1;
-  }
-  return all;
-}
+const listAllSellerProducts = (sellerToken, apiFn = apiRequest) =>
+  listAllSellerProductsWithApi(sellerToken, apiFn);
 
 /**
  * Idempotently seed the full category tree from tools/seed/data/categories.json.
@@ -1577,29 +1624,6 @@ export async function seedFeeSchedules({
   return { categoryFees, paymentFees };
 }
 
-async function pollOrderStatus(
-  apiFn,
-  token,
-  orderId,
-  allowedStatuses,
-  { timeoutMs = 15000, intervalMs = 250 } = {}
-) {
-  const targetSet = new Set(allowedStatuses);
-  const deadline = Date.now() + timeoutMs;
-  let lastOrder = null;
-  while (Date.now() <= deadline) {
-    const res = await apiFn("GET", `/api/v1/orders/${encodeURIComponent(orderId)}`, { token });
-    lastOrder = res.data?.order || null;
-    if (lastOrder && targetSet.has(lastOrder.status)) {
-      return lastOrder;
-    }
-    await sleep(intervalMs);
-  }
-  throw new Error(
-    `Timed out waiting for order ${orderId} status in [${[...targetSet].join(", ")}]; last=${lastOrder?.status}`
-  );
-}
-
 function pickOrderSku(backendProd, preferredSkuCode) {
   const skus = Array.isArray(backendProd?.skus) ? backendProd.skus : [];
   if (preferredSkuCode) {
@@ -1627,7 +1651,7 @@ export async function seedDemoOrders({
   pollIntervalMs = 250,
   pollTimeoutMs = 15000,
 }) {
-  const result = { created: 0, existing: 0, orders: [] };
+  const result = { created: 0, existing: 0, mismatched: 0, orders: [] };
 
   for (const spec of DEMO_ORDER_SPECS) {
     const sellerEntry = sellerByStaticShopId.get(spec.shopStaticId);
@@ -1693,8 +1717,9 @@ export async function seedDemoOrders({
     });
     let order = liveRes.data?.order || baseOrder;
 
-    if (order.status === spec.targetStatus) {
-      result.existing += 1;
+    if (isOrderAtOrPastTarget(order.status, spec.targetStatus)) {
+      if (isReplay) result.existing += 1;
+      else result.created += 1;
       result.orders.push({ key: spec.key, id: order.id, status: order.status });
       continue;
     }
@@ -1724,15 +1749,20 @@ export async function seedDemoOrders({
 
     // Step 2: CANCELLED branch.
     if (spec.targetStatus === "CANCELLED") {
-      if (order.status !== "CANCELLED") {
+      if (order.status === "PENDING" || order.status === "CONFIRMED") {
         const cancelRes = await apiFn("POST", `/api/v1/orders/${encodeURIComponent(order.id)}/cancel`, {
           token: buyerToken,
           body: { reason: spec.cancelReason || "Khách hủy đơn mẫu" },
         });
         order = cancelRes.data?.order || order;
       }
-      if (isReplay) result.existing += 1;
-      else result.created += 1;
+      recordOrderOutcome(result, {
+        orderKey: spec.key,
+        orderId: order.id,
+        targetStatus: spec.targetStatus,
+        actualStatus: order.status,
+        isReplay,
+      });
       result.orders.push({ key: spec.key, id: order.id, status: order.status });
       continue;
     }
@@ -1748,8 +1778,13 @@ export async function seedDemoOrders({
     }
 
     if (spec.targetStatus === "PREPARING") {
-      if (isReplay) result.existing += 1;
-      else result.created += 1;
+      recordOrderOutcome(result, {
+        orderKey: spec.key,
+        orderId: order.id,
+        targetStatus: spec.targetStatus,
+        actualStatus: order.status,
+        isReplay,
+      });
       result.orders.push({ key: spec.key, id: order.id, status: order.status });
       continue;
     }
@@ -1791,8 +1826,13 @@ export async function seedDemoOrders({
           timeoutMs: pollTimeoutMs,
         });
       }
-      if (isReplay) result.existing += 1;
-      else result.created += 1;
+      recordOrderOutcome(result, {
+        orderKey: spec.key,
+        orderId: order.id,
+        targetStatus: spec.targetStatus,
+        actualStatus: order.status,
+        isReplay,
+      });
       result.orders.push({ key: spec.key, id: order.id, status: order.status });
       continue;
     }
@@ -1828,8 +1868,13 @@ export async function seedDemoOrders({
         );
         order = compRes.data?.order || order;
       }
-      if (isReplay) result.existing += 1;
-      else result.created += 1;
+      recordOrderOutcome(result, {
+        orderKey: spec.key,
+        orderId: order.id,
+        targetStatus: spec.targetStatus,
+        actualStatus: order.status,
+        isReplay,
+      });
       result.orders.push({ key: spec.key, id: order.id, status: order.status });
       continue;
     }
@@ -1874,9 +1919,18 @@ export async function seedDemoOrders({
       }
     }
 
-    if (isReplay) result.existing += 1;
-    else result.created += 1;
+    recordOrderOutcome(result, {
+      orderKey: spec.key,
+      orderId: order.id,
+      targetStatus: spec.targetStatus,
+      actualStatus: order.status,
+      isReplay,
+    });
     result.orders.push({ key: spec.key, id: order.id, status: order.status });
+  }
+
+  if (result.mismatched > 0) {
+    console.warn(`  [warn] Demo orders mismatched total: ${result.mismatched}`);
   }
 
   return result;
@@ -2898,6 +2952,7 @@ export async function seedLegacyShopVouchers({
       const list = Array.isArray(listRes.data?.vouchers) ? listRes.data.vouchers : [];
       const map = new Map();
       for (const item of list) {
+        if (String(item?.status || "").trim().toUpperCase() === "DELETED") continue;
         const codeUpper = String(item?.code || "").trim().toUpperCase();
         if (codeUpper) map.set(codeUpper, item);
       }
@@ -2943,6 +2998,18 @@ export async function seedLegacyShopVouchers({
       allowStatuses: [409],
     });
     if (createRes.status === 409) {
+      const refetchRes = await apiFn("GET", "/api/v1/seller/vouchers?include_inactive=true", {
+        token: sellerEntry.token,
+      });
+      const refetched = Array.isArray(refetchRes.data?.vouchers) ? refetchRes.data.vouchers : [];
+      for (const item of refetched) {
+        if (String(item?.status || "").trim().toUpperCase() === "DELETED") continue;
+        const itemCode = String(item?.code || "").trim().toUpperCase();
+        if (itemCode) {
+          shopExisting.set(itemCode, item);
+          sellerEntry.voucherByCode.set(itemCode, item);
+        }
+      }
       existing += 1;
     } else {
       const createdVoucher = createRes.data?.voucher || payload;
@@ -2953,11 +3020,6 @@ export async function seedLegacyShopVouchers({
   }
 
   return { created, existing };
-}
-
-function stripImgTokenPrefix(raw) {
-  const s = String(raw ?? "").trim();
-  return s.startsWith("img:") ? s.slice(4).trim() : s;
 }
 
 /**
@@ -3004,6 +3066,7 @@ export async function buildCatalogImagePool({
   const keysByLeaf = new Map();
   const uniqueKeys = [];
   const seenKeys = new Set();
+  const warnedSkippedKeys = new Set();
   for (const shopSpec of verticalSpecs || []) {
     for (const prod of shopSpec?.products || []) {
       const leafSlug = String(prod?.category_slug || "").trim();
@@ -3014,15 +3077,29 @@ export async function buildCatalogImagePool({
       ];
       for (const raw of rawKeys) {
         if (typeof raw !== "string") continue;
-        const key = stripImgTokenPrefix(raw);
+        const key = stripImgPrefix(raw);
         if (!key || key.startsWith("/") || key.startsWith("http")) continue;
         let filePath;
         try {
           ({ filePath } = resolveImageFilePath(key, imageDir));
-        } catch {
+        } catch (err) {
+          if (!warnedSkippedKeys.has(key)) {
+            warnedSkippedKeys.add(key);
+            console.warn(
+              `  [warn] buildCatalogImagePool: skipping invalid image key "${key}" (leaf=${leafSlug}): ${err?.message || err}`
+            );
+          }
           continue;
         }
-        if (!existsSync(filePath)) continue;
+        if (!existsSync(filePath)) {
+          if (!warnedSkippedKeys.has(key)) {
+            warnedSkippedKeys.add(key);
+            console.warn(
+              `  [warn] buildCatalogImagePool: skipping missing cached image "${key}" (leaf=${leafSlug}): ${filePath}`
+            );
+          }
+          continue;
+        }
         if (!keysByLeaf.has(leafSlug)) keysByLeaf.set(leafSlug, new Set());
         keysByLeaf.get(leafSlug).add(key);
         if (!seenKeys.has(key)) {
@@ -3280,8 +3357,32 @@ export async function seedLargeCatalog({
   };
 }
 
+export function reportFailedVerticalShops(verticalResult, { logger = console.error } = {}) {
+  const failed = Array.isArray(verticalResult?.failedShops) ? verticalResult.failedShops : [];
+  if (failed.length === 0) return false;
+  logger("\nVertical shops skipped due to missing images:");
+  for (const f of failed) {
+    logger(`  - ${f.slug}: ${(f.missingKeys || []).join(", ")}`);
+  }
+  return true;
+}
+
+export function guardActivityAgainstFailedVerticalShops(
+  verticalResult,
+  layers,
+  { logger = console.error } = {}
+) {
+  if (!layers?.has?.("hoat-dong")) return;
+  if (reportFailedVerticalShops(verticalResult, { logger })) {
+    const slugs = verticalResult.failedShops.map((f) => f.slug).join(", ");
+    throw new Error(
+      `Cannot run hoat-dong layer because ${verticalResult.failedShops.length} vertical shop(s) were skipped due to missing images: ${slugs}`
+    );
+  }
+}
+
 async function main() {
-  const { profile, layers, passwordsFile } = validateSeedConfig();
+  const { profile, layers, passwordsFile, adminEmail, adminPassword } = validateSeedConfig();
   const prodPasswordStore = profile === "prod" ? createProdPasswordStore(passwordsFile) : null;
   const getSellerPassword = async (email) =>
     prodPasswordStore ? prodPasswordStore.getPassword(email) : SELLER_DEMO_PASSWORD;
@@ -3291,7 +3392,7 @@ async function main() {
   );
 
   // 1. Admin bootstrap login (+ shipping directory when needed).
-  const adminSession = await login(ADMIN_EMAIL, ADMIN_PASSWORD);
+  const adminSession = await login(adminEmail, adminPassword);
   const adminToken = adminSession.token;
   console.log(`Admin authenticated: ${adminSession.user.email} (${adminSession.user.role})`);
 
@@ -3631,6 +3732,7 @@ async function main() {
   let initialCoins = 0;
 
   if (layers.has("hoat-dong")) {
+    guardActivityAgainstFailedVerticalShops(verticalResult, layers);
     const { VOUCHERS, INITIAL_USER_COINS } = await import(
       pathToFileURL(resolve(WEB_SRC_DIR, "data/vouchers.ts")).href
     );
@@ -3708,7 +3810,6 @@ async function main() {
       ? voucherListRes.data.vouchers
       : [];
 
-    const adminVoucherByCode = new Map();
     for (const existing of existingVouchers) {
       const codeUpper = String(existing?.code || "").toUpperCase();
       const statusUpper = String(existing?.status || "").toUpperCase();
@@ -3717,8 +3818,6 @@ async function main() {
           token: adminToken,
           allowStatuses: [200, 404],
         });
-      } else if (codeUpper && statusUpper !== "DELETED") {
-        adminVoucherByCode.set(codeUpper, existing);
       }
     }
 
@@ -3772,9 +3871,6 @@ async function main() {
         stats.vouchers.existing += 1;
       } else {
         existingVoucherCodes.add(codeUpper);
-        if (createRes.data?.voucher) {
-          adminVoucherByCode.set(codeUpper, createRes.data.voucher);
-        }
         stats.vouchers.created += 1;
       }
     }
@@ -4004,7 +4100,11 @@ async function main() {
       paymentWebhookSecret: PAYMENT_WEBHOOK_SECRET,
       shippingWebhookSecret: SHIPPING_WEBHOOK_SECRET,
     });
-    stats.demoOrders = { created: demoOrderResult.created, existing: demoOrderResult.existing };
+    stats.demoOrders = {
+      created: demoOrderResult.created,
+      existing: demoOrderResult.existing,
+      mismatched: demoOrderResult.mismatched,
+    };
 
     // 5i. Chat sample data.
     chatResult = await seedChatSampleData({
@@ -4027,7 +4127,6 @@ async function main() {
         shippingDir,
         sellerByShopSlug,
         categoryBySlug,
-        adminVoucherByCode,
         imagesManifest,
         imageDir: SEED_IMAGE_DIR,
         buyerPassword: BUYER_DEMO_PASSWORD,
@@ -4050,6 +4149,7 @@ async function main() {
       stats.coins.existing += activityResult.coins.existing;
       stats.activityOrders.created += activityResult.orders.created;
       stats.activityOrders.existing += activityResult.orders.existing;
+      stats.activityOrders.mismatched += activityResult.orders.mismatched || 0;
       stats.reviews.created += activityResult.reviews.created;
       stats.reviews.existing += activityResult.reviews.existing;
       stats.chatThreads.created += activityResult.chats.created;
@@ -4101,8 +4201,16 @@ async function main() {
   ];
   for (const [label, counts] of summaryRows) {
     const upd = counts.updated ? `  updated=${counts.updated}` : "";
+    const mis = counts.mismatched ? `  mismatched=${counts.mismatched}` : "";
     console.log(
-      `  ${label.padEnd(22)} created=${counts.created}  existing=${counts.existing}${upd}`
+      `  ${label.padEnd(22)} created=${counts.created}  existing=${counts.existing}${upd}${mis}`
+    );
+  }
+  const totalMismatchedOrders =
+    (stats.demoOrders.mismatched || 0) + (stats.activityOrders.mismatched || 0);
+  if (totalMismatchedOrders > 0) {
+    console.warn(
+      `  [warn] Total mismatched orders: ${totalMismatchedOrders} (demo=${stats.demoOrders.mismatched}, activity=${stats.activityOrders.mismatched})`
     );
   }
   if (demoOrderResult) {
@@ -4141,7 +4249,7 @@ async function main() {
   console.log(`\n${accountHeader}`);
   console.log("| Role | Email | Shop / Notes |");
   console.log("| --- | --- | --- |");
-  console.log(`| admin | ${ADMIN_EMAIL} | Bootstrap admin |`);
+  console.log(`| admin | ${adminEmail} | Bootstrap admin |`);
   if (DEMO_USER && demoOrderResult) {
     console.log(
       `| buyer | ${DEMO_BUYER_EMAIL} | ${DEMO_USER.fullName} (phone verified, ${initialCoins} xu, default address, ${demoOrderResult.orders.length} demo orders) |`
@@ -4168,11 +4276,7 @@ async function main() {
     );
   }
 
-  if (verticalResult && verticalResult.failedShops.length > 0) {
-    console.error("\nVertical shops skipped due to missing images:");
-    for (const f of verticalResult.failedShops) {
-      console.error(`  - ${f.slug}: ${f.missingKeys.join(", ")}`);
-    }
+  if (reportFailedVerticalShops(verticalResult)) {
     process.exit(1);
   }
 }

@@ -1356,11 +1356,15 @@ test("prod profile rejects activity layer", async () => {
     (err) => err?.exitCode === 2 && /SEED_PASSWORDS_FILE/i.test(err?.message || "")
   );
 
-  // Valid prod config succeeds.
+  // Valid prod config succeeds when real admin credentials come from env.
   const cfg = validateSeedConfig({
     rawLayers: "nen,trung-bay",
     rawProfile: "prod",
     passwordsFile: "/tmp/valid-prod-passwords.json",
+    env: {
+      ADMIN_BOOTSTRAP_EMAIL: "ops@nexusmartai.store",
+      ADMIN_BOOTSTRAP_PASSWORD: "ProdStrong!987654321",
+    },
   });
   assert.equal(cfg.profile, "prod");
   assert.deepEqual([...cfg.layers], ["nen", "trung-bay"]);
@@ -2277,6 +2281,376 @@ test("prod password store persists atomically via .tmp mode 0600 + renameSync an
     const parsed = JSON.parse(readFileSync(filePath, "utf8"));
     assert.equal(parsed["shop-a@shop-mau.nexusmart.invalid"], pw1);
     assert.equal(parsed["shop-b@shop-mau.nexusmart.invalid"], pw2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("seedDemoOrders warns and counts mismatched order instead of silently counting existing", async () => {
+  const { seedDemoOrders } = await import(`./seed.mjs?mismatch=${Date.now()}`);
+
+  const sellerByStaticShopId = new Map([
+    ["shop-bach-dang", { token: "tok-bd", backendShop: { id: "s-bd" } }],
+    ["shop-sai-gon", { token: "tok-sg", backendShop: { id: "s-sg" } }],
+    ["shop-da-nang", { token: "tok-dn", backendShop: { id: "s-dn" } }],
+    ["shop-ha-noi", { token: "tok-hn", backendShop: { id: "s-hn" } }],
+  ]);
+  const makeProd = (skuCode) => ({
+    skus: [{ id: `sku-${skuCode}`, sku_code: skuCode, stock: 25, available_stock: 25, is_active: true }],
+  });
+  const productByStaticId = new Map([
+    ["prod-at-xamda", makeProd("BD-AT02-XAMDA-L")],
+    ["prod-tat-cothap", makeProd("HN-TT17-COMBO-5MAU-L")],
+    ["prod-short-run", makeProd("SG-SR10-XAMDAM-L")],
+    ["prod-aokhoac-gio", makeProd("SG-AK18-XAMTRO-L")],
+    ["prod-dolot-brief", makeProd("DN-DL15-COMBO-3MAU-L")],
+    ["prod-jogger-tech", makeProd("HN-JK13-DEN-L")],
+  ]);
+
+  const statusByIdem = new Map([
+    ["seed:demo-order:preparing:v1", { id: "ord-prep", status: "CANCELLED" }],
+    ["seed:demo-order:shipping:v1", { id: "ord-ship", status: "SHIPPING" }],
+    ["seed:demo-order:completed:v1", { id: "ord-comp", status: "COMPLETED" }],
+    ["seed:demo-order:cancelled:v1", { id: "ord-canc", status: "CANCELLED" }],
+    ["seed:demo-order:return-requested:v1", { id: "ord-retreq", status: "RETURN_REQUESTED" }],
+    ["seed:demo-order:returned:v1", { id: "ord-ret", status: "RETURNED" }],
+  ]);
+  const orderById = new Map([...statusByIdem.values()].map((o) => [o.id, o]));
+
+  const warnings = [];
+  const origWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  try {
+    const res = await seedDemoOrders({
+      buyerToken: "buyer-tok",
+      buyerAddress: { id: "addr-1" },
+      sellerByStaticShopId,
+      productByStaticId,
+      paymentWebhookSecret: "s1",
+      shippingWebhookSecret: "s2",
+      pollIntervalMs: 1,
+      apiFn: async (method, path, { headers } = {}) => {
+        if (method === "POST" && path === "/api/v1/checkout") {
+          const ord = statusByIdem.get(headers?.["Idempotency-Key"]);
+          return { status: 200, ok: true, data: { idempotent_replay: true, orders: [{ ...ord }] } };
+        }
+        if (method === "GET" && path.startsWith("/api/v1/orders/")) {
+          const id = path.split("/").pop();
+          return { status: 200, ok: true, data: { order: { ...orderById.get(id) } } };
+        }
+        throw new Error(`unexpected call: ${method} ${path}`);
+      },
+    });
+
+    assert.equal(res.mismatched, 1);
+    assert.equal(res.existing, 5);
+    assert.equal(res.created, 0);
+    assert.ok(
+      warnings.some((w) => w.includes("preparing") && w.includes("PREPARING") && w.includes("CANCELLED")),
+      `expected mismatch warning for preparing order, got: ${warnings.join(" | ")}`
+    );
+    assert.ok(
+      warnings.some((w) => w.includes("1") && /mismatch/i.test(w)),
+      `expected total mismatched summary warning, got: ${warnings.join(" | ")}`
+    );
+  } finally {
+    console.warn = origWarn;
+  }
+});
+
+test("Makefile demo-reset target waits for healthy stack (--wait) before running seed", async () => {
+  const { resolve, dirname } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const makefilePath = resolve(dirname(fileURLToPath(import.meta.url)), "../../Makefile");
+  const content = readFileSync(makefilePath, "utf8");
+  const match = content.match(/^demo-reset:\n((?:\t.*\n?)+)/m);
+  assert.ok(match, "Makefile must define demo-reset target");
+  const recipe = match[1];
+  assert.match(
+    recipe,
+    /^\tdocker compose up -d --build --wait$/m,
+    `demo-reset must pass --wait to docker compose up, got:\n${recipe}`
+  );
+});
+
+test("ensureUser snapshots Mailpit seenIds before register/resend-otp and rethrows 409 when user not found by email", async () => {
+  const { ensureUser } = await import(`./seed.mjs?ensureuser=${Date.now()}`);
+  assert.equal(typeof ensureUser, "function");
+
+  // Case A: fresh register captures seenIds BEFORE POST /auth/register and passes seenIds to waitForOtp.
+  const eventsA = [];
+  const oldSetA = new Set(["mail-old-1"]);
+  let passedSeenA = null;
+  const resA = await ensureUser(
+    "adm-tok",
+    { fullName: "Buyer A", email: "a@nexusmart.local", phone: "0911000001", password: "BuyerDemo123!" },
+    {
+      listSeenFn: async (email) => {
+        eventsA.push(`listSeen:${email}`);
+        return oldSetA;
+      },
+      waitForOtpFn: async (_email, _sinceMs, _timeoutMs, seenIds) => {
+        eventsA.push("waitForOtp");
+        passedSeenA = seenIds;
+        return "123456";
+      },
+      apiFn: async (method, path) => {
+        eventsA.push(`${method} ${path}`);
+        if (method === "GET" && path.startsWith("/api/v1/admin/users")) {
+          return { status: 200, ok: true, data: { items: [] } };
+        }
+        if (method === "POST" && path === "/api/v1/auth/register") {
+          return { status: 201, ok: true, data: { ok: true } };
+        }
+        if (method === "POST" && path === "/api/v1/auth/verify-otp") {
+          return { status: 200, ok: true, data: { ok: true } };
+        }
+        if (method === "POST" && path === "/api/v1/auth/login") {
+          return { status: 200, ok: true, data: { access_token: "tok-a", refresh_token: "rt-a", user: { id: "u-a" } } };
+        }
+        throw new Error(`unexpected call: ${method} ${path}`);
+      },
+    }
+  );
+  assert.equal(resA.created, true);
+  assert.equal(passedSeenA, oldSetA);
+  assert.ok(
+    eventsA.indexOf("listSeen:a@nexusmart.local") < eventsA.indexOf("POST /api/v1/auth/register"),
+    `listSeen must run before register: ${eventsA.join(" -> ")}`
+  );
+
+  // Case B: existing PENDING_VERIFICATION captures seenIds BEFORE POST /auth/resend-otp.
+  const eventsB = [];
+  const oldSetB = new Set(["mail-old-2"]);
+  let passedSeenB = null;
+  const resB = await ensureUser(
+    "adm-tok",
+    { fullName: "Buyer B", email: "b@nexusmart.local", phone: "0911000002", password: "BuyerDemo123!" },
+    {
+      listSeenFn: async (email) => {
+        eventsB.push(`listSeen:${email}`);
+        return oldSetB;
+      },
+      waitForOtpFn: async (_email, _sinceMs, _timeoutMs, seenIds) => {
+        eventsB.push("waitForOtp");
+        passedSeenB = seenIds;
+        return "654321";
+      },
+      apiFn: async (method, path) => {
+        eventsB.push(`${method} ${path}`);
+        if (method === "GET" && path.startsWith("/api/v1/admin/users")) {
+          return {
+            status: 200,
+            ok: true,
+            data: { items: [{ id: "u-b", email: "b@nexusmart.local", status: "PENDING_VERIFICATION" }] },
+          };
+        }
+        if (method === "POST" && path === "/api/v1/auth/resend-otp") {
+          return { status: 200, ok: true, data: { ok: true } };
+        }
+        if (method === "POST" && path === "/api/v1/auth/verify-otp") {
+          return { status: 200, ok: true, data: { ok: true } };
+        }
+        if (method === "POST" && path === "/api/v1/auth/login") {
+          return { status: 200, ok: true, data: { access_token: "tok-b", refresh_token: "rt-b", user: { id: "u-b" } } };
+        }
+        throw new Error(`unexpected call: ${method} ${path}`);
+      },
+    }
+  );
+  assert.equal(resB.created, false);
+  assert.equal(passedSeenB, oldSetB);
+  assert.ok(
+    eventsB.indexOf("listSeen:b@nexusmart.local") < eventsB.indexOf("POST /api/v1/auth/resend-otp"),
+    `listSeen must run before resend-otp: ${eventsB.join(" -> ")}`
+  );
+
+  // Case C: register returns 409 (e.g. duplicate phone) while findUserByEmail stays null -> MUST rethrow 409, NOT call login!
+  let loginCalledC = false;
+  await assert.rejects(
+    () =>
+      ensureUser(
+        "adm-tok",
+        { fullName: "Buyer C", email: "c@nexusmart.local", phone: "0911000001", password: "BuyerDemo123!" },
+        {
+          listSeenFn: async () => new Set(),
+          waitForOtpFn: async () => assert.fail("must not wait for OTP on 409"),
+          apiFn: async (method, path) => {
+            if (method === "GET" && path.startsWith("/api/v1/admin/users")) {
+              return { status: 200, ok: true, data: { items: [] } };
+            }
+            if (method === "POST" && path === "/api/v1/auth/register") {
+              return {
+                status: 409,
+                ok: false,
+                data: { error: { code: "PHONE_ALREADY_EXISTS", message: "phone already registered" } },
+              };
+            }
+            if (method === "POST" && path === "/api/v1/auth/login") {
+              loginCalledC = true;
+              throw new Error("POST /api/v1/auth/login failed (HTTP 401): UNAUTHENTICATED");
+            }
+            throw new Error(`unexpected call: ${method} ${path}`);
+          },
+        }
+      ),
+    (err) => {
+      assert.match(err.message, /409/);
+      assert.match(err.message, /PHONE_ALREADY_EXISTS/);
+      return true;
+    }
+  );
+  assert.equal(loginCalledC, false, "must not fall through to login() when register 409 leaves user missing");
+});
+
+test("buildCatalogImagePool warns on invalid/missing image keys and guardActivityAgainstFailedVerticalShops reports before activity", async () => {
+  const { buildCatalogImagePool, guardActivityAgainstFailedVerticalShops } = await import(
+    `./seed.mjs?imgwarn=${Date.now()}`
+  );
+  assert.equal(typeof guardActivityAgainstFailedVerticalShops, "function");
+
+  const dir = mkdtempSync(join(tmpdir(), "nm-pool-warn-"));
+  const warnings = [];
+  const origWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  try {
+    await buildCatalogImagePool({
+      legacyProducts: [],
+      legacyCategories: [],
+      verticalSpecs: [
+        {
+          slug: "test-shop",
+          products: [
+            {
+              category_slug: "gom-su-my-nghe",
+              images: ["../bad-traversal", "test-shop/missing-file"],
+              skus: [],
+            },
+          ],
+        },
+      ],
+      imageDir: dir,
+      catalogSellerToken: "tok-cat",
+      poolFilePath: join(dir, "pool.json"),
+      uploadImageFn: async () => assert.fail("must not upload invalid/missing keys"),
+    });
+  } finally {
+    console.warn = origWarn;
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  assert.ok(
+    warnings.some((w) => w.includes("../bad-traversal")),
+    `expected warning for invalid image key, got: ${warnings.join(" | ")}`
+  );
+  assert.ok(
+    warnings.some((w) => w.includes("test-shop/missing-file")),
+    `expected warning for missing cached image, got: ${warnings.join(" | ")}`
+  );
+
+  const errLogs = [];
+  const failedVertical = {
+    failedShops: [{ slug: "gom-men-lam", missingKeys: ["gom-men-lam/hero", "gom-men-lam/p1"] }],
+  };
+  assert.doesNotThrow(() =>
+    guardActivityAgainstFailedVerticalShops(failedVertical, new Set(["nen", "trung-bay"]), {
+      logger: (line) => errLogs.push(line),
+    })
+  );
+  assert.equal(errLogs.length, 0);
+
+  assert.throws(
+    () =>
+      guardActivityAgainstFailedVerticalShops(
+        failedVertical,
+        new Set(["nen", "trung-bay", "hoat-dong"]),
+        { logger: (line) => errLogs.push(line) }
+      ),
+    /gom-men-lam/
+  );
+  const joinedLogs = errLogs.join("\n");
+  assert.match(joinedLogs, /Vertical shops skipped due to missing images/);
+  assert.match(joinedLogs, /gom-men-lam/);
+  assert.match(joinedLogs, /gom-men-lam\/hero/);
+});
+
+test("SEED_PROFILE=prod requires admin credentials from process.env and rejects default dev passwords", async () => {
+  const { validateSeedConfig, createProdPasswordStore } = await import(
+    `./seed.mjs?prodauth=${Date.now()}`
+  );
+
+  // Missing env admin credentials in prod MUST reject (never fall back to .env or dev defaults).
+  assert.throws(
+    () =>
+      validateSeedConfig({
+        rawLayers: "nen,trung-bay",
+        rawProfile: "prod",
+        passwordsFile: "/tmp/valid-prod-passwords.json",
+        env: {},
+      }),
+    (err) => err?.exitCode === 2 && /ADMIN_BOOTSTRAP_EMAIL|ADMIN_EMAIL/i.test(err?.message || "")
+  );
+
+  assert.throws(
+    () =>
+      validateSeedConfig({
+        rawLayers: "nen,trung-bay",
+        rawProfile: "prod",
+        passwordsFile: "/tmp/valid-prod-passwords.json",
+        env: { ADMIN_BOOTSTRAP_EMAIL: "ops@nexusmartai.store" },
+      }),
+    (err) => err?.exitCode === 2 && /ADMIN_BOOTSTRAP_PASSWORD|ADMIN_PASSWORD/i.test(err?.message || "")
+  );
+
+  // Default dev passwords MUST be rejected in prod validateSeedConfig.
+  for (const devPw of ["AdminDevPassword123!", "SellerDemo123!", "BuyerDemo123!"]) {
+    assert.throws(
+      () =>
+        validateSeedConfig({
+          rawLayers: "nen,trung-bay",
+          rawProfile: "prod",
+          passwordsFile: "/tmp/valid-prod-passwords.json",
+          env: {
+            ADMIN_BOOTSTRAP_EMAIL: "ops@nexusmartai.store",
+            ADMIN_BOOTSTRAP_PASSWORD: devPw,
+          },
+        }),
+      (err) =>
+        err?.exitCode === 2 &&
+        /dev/i.test(err?.message || "") &&
+        !String(err?.message || "").includes(devPw)
+    );
+  }
+
+  // Real prod credentials in env succeed.
+  const okCfg = validateSeedConfig({
+    rawLayers: "nen,trung-bay",
+    rawProfile: "prod",
+    passwordsFile: "/tmp/valid-prod-passwords.json",
+    env: {
+      ADMIN_BOOTSTRAP_EMAIL: "ops@nexusmartai.store",
+      ADMIN_BOOTSTRAP_PASSWORD: "ProdStrong!987654321",
+    },
+  });
+  assert.equal(okCfg.adminEmail, "ops@nexusmartai.store");
+  assert.equal(okCfg.adminPassword, "ProdStrong!987654321");
+
+  // createProdPasswordStore MUST reject a passwords file containing any default dev password.
+  const dir = mkdtempSync(join(tmpdir(), "nm-prod-devpw-"));
+  const pwFile = join(dir, "passwords.json");
+  try {
+    writeFileSync(
+      pwFile,
+      JSON.stringify({ "shop-a@shop-mau.nexusmart.invalid": "SellerDemo123!" }),
+      { mode: 0o600 }
+    );
+    assert.throws(
+      () => createProdPasswordStore(pwFile),
+      (err) =>
+        err?.exitCode === 2 &&
+        /dev/i.test(err?.message || "") &&
+        !String(err?.message || "").includes("SellerDemo123!")
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -264,7 +264,7 @@ func (g *Generator) generateOne(
 		skuImg := leafImgs[(primaryIdx+sIdx)%len(leafImgs)]
 
 		skus = append(skus, SKUInput{
-			SKUCode: fmt.Sprintf("CG-%s-%06d-%02d", shopCode, idx+1, sIdx+1),
+			SKUCode: fmt.Sprintf("CG-%s-%08X-%06d-%02d", shopCode, g.seed, idx+1, sIdx+1),
 			Name:    fmt.Sprintf("%s / %s", v1, v2),
 			Attributes: map[string]string{
 				arch.Attr1Key: v1,

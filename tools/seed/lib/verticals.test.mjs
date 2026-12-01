@@ -7,6 +7,7 @@ import test from "node:test";
 
 import {
   collectShopImageKeys,
+  ensureShopVouchers,
   replaceImageTokens,
   seedVerticalShop,
   seedVerticalShops,
@@ -1077,4 +1078,132 @@ test("verticals: refuses to approve PENDING shop owned by another user (existing
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("ensureShopVouchers and seedLegacyShopVouchers ignore DELETED vouchers and refetch on 409", async () => {
+  const { seedLegacyShopVouchers } = await import(`../seed.mjs?v409=${Date.now()}`);
+
+  // Part 1: ensureShopVouchers
+  let getCount = 0;
+  let postCodes = [];
+  const res = await ensureShopVouchers(
+    "tok-s1",
+    [
+      { code: "DELCODE", name: "Recreate deleted", discount_type: "FIXED", value: 20000, quota: 10, days: 30 },
+      { code: "RACE409", name: "Race condition", discount_type: "PERCENT", value: 10, quota: 10, days: 30 },
+    ],
+    async (method, path, { body } = {}) => {
+      if (method === "GET" && path === "/api/v1/seller/vouchers?include_inactive=true") {
+        getCount += 1;
+        if (getCount === 1) {
+          return {
+            status: 200,
+            ok: true,
+            data: {
+              vouchers: [
+                { id: "v-old-del", code: "DELCODE", status: "DELETED", scope: "SHOP" },
+              ],
+            },
+          };
+        }
+        return {
+          status: 200,
+          ok: true,
+          data: {
+            vouchers: [
+              { id: "v-old-del", code: "DELCODE", status: "DELETED", scope: "SHOP" },
+              { id: "v-new-del", code: "DELCODE", status: "ACTIVE", scope: "SHOP" },
+              { id: "v-race-id", code: "RACE409", status: "ACTIVE", scope: "SHOP" },
+            ],
+          },
+        };
+      }
+      if (method === "POST" && path === "/api/v1/seller/vouchers") {
+        postCodes.push(body.code);
+        if (body.code === "DELCODE") {
+          return { status: 201, ok: true, data: { voucher: { id: "v-new-del", code: "DELCODE", status: "ACTIVE", scope: "SHOP" } } };
+        }
+        if (body.code === "RACE409") {
+          return { status: 409, ok: false, data: { error: { code: "ALREADY_EXISTS" } } };
+        }
+      }
+      throw new Error(`unexpected call: ${method} ${path}`);
+    }
+  );
+
+  assert.deepEqual(postCodes, ["DELCODE", "RACE409"]);
+  assert.equal(res.created, 1);
+  assert.equal(res.existing, 1);
+  assert.equal(res.voucherByCode.get("DELCODE")?.id, "v-new-del");
+  assert.equal(res.voucherByCode.get("RACE409")?.id, "v-race-id");
+
+  // Part 2: seedLegacyShopVouchers
+  let legGets = 0;
+  const sellerEntry = { token: "tok-leg" };
+  const sellerByStaticShopId = new Map([["shop-bd", sellerEntry]]);
+  const legRes = await seedLegacyShopVouchers({
+    vouchers: [
+      {
+        code: "LEGDEL",
+        title: "Recreate deleted",
+        scope: "shop",
+        shopId: "shop-bd",
+        discountType: "fixed",
+        discountValue: 15000,
+        minOrderValue: 100000,
+        totalUses: 50,
+        expiresAt: "2027-01-01T00:00:00Z",
+      },
+      {
+        code: "LEGRACE",
+        title: "Race 409",
+        scope: "shop",
+        shopId: "shop-bd",
+        discountType: "percent",
+        discountValue: 10,
+        maxDiscount: 30000,
+        minOrderValue: 100000,
+        totalUses: 50,
+        expiresAt: "2027-01-01T00:00:00Z",
+      },
+    ],
+    sellerByStaticShopId,
+    apiFn: async (method, path, { body } = {}) => {
+      if (method === "GET" && path === "/api/v1/seller/vouchers?include_inactive=true") {
+        legGets += 1;
+        if (legGets === 1) {
+          return {
+            status: 200,
+            ok: true,
+            data: { vouchers: [{ id: "v-leg-del-old", code: "LEGDEL", status: "DELETED", scope: "SHOP" }] },
+          };
+        }
+        return {
+          status: 200,
+          ok: true,
+          data: {
+            vouchers: [
+              { id: "v-leg-del-old", code: "LEGDEL", status: "DELETED", scope: "SHOP" },
+              { id: "v-leg-del-new", code: "LEGDEL", status: "ACTIVE", scope: "SHOP" },
+              { id: "v-leg-race-id", code: "LEGRACE", status: "ACTIVE", scope: "SHOP" },
+            ],
+          },
+        };
+      }
+      if (method === "POST" && path === "/api/v1/seller/vouchers") {
+        if (body.code === "LEGDEL") {
+          return { status: 201, ok: true, data: { voucher: { id: "v-leg-del-new", code: "LEGDEL", status: "ACTIVE", scope: "SHOP" } } };
+        }
+        if (body.code === "LEGRACE") {
+          return { status: 409, ok: false, data: { error: { code: "ALREADY_EXISTS" } } };
+        }
+      }
+      throw new Error(`unexpected call: ${method} ${path}`);
+    },
+  });
+
+  assert.equal(legRes.created, 1);
+  assert.equal(legRes.existing, 1);
+  assert.equal(sellerEntry.voucherByCode.get("LEGDEL")?.id, "v-leg-del-new");
+  assert.equal(sellerEntry.voucherByCode.get("LEGRACE")?.id, "v-leg-race-id");
 });

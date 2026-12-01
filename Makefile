@@ -67,7 +67,7 @@ down:
 
 demo-reset:
 	docker compose down -v
-	docker compose up -d --build
+	docker compose up -d --build --wait
 	$(MAKE) seed
 
 # E2E runs inside the compose network (service gRPC ports are not published to the host).
