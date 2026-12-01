@@ -1,13 +1,20 @@
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/admin/AdminAuditHelpers.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
+  buildAuditLogBrowserUrlQuery,
   buildAuditLogsQueryParams,
   filterAuditLogsClientSide,
   getAdminAuditActionLabelVi,
   normalizeAuditTimeParam,
+  parseAuditLogUrlFilters,
 } from "./AdminAuditHelpers.ts";
 import { ADMIN_AUDIT_TARGET_TYPE_LABELS, getAdminAuditTargetTypeLabel } from "./types.ts";
+
+const WEB_SRC = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
 test("normalizeAuditTimeParam converts YYYY-MM-DD in UTC+7 and rejects invalid calendar dates", () => {
   assert.equal(normalizeAuditTimeParam("2026-11-25", "start"), "2026-11-25T00:00:00+07:00");
@@ -267,4 +274,68 @@ test("getAdminAuditActionLabelVi localizes real gateway METHOD /api/v1/admin/...
   }
   assert.equal(getAdminAuditActionLabelVi("UNKNOWN_ACTION_CODE"), "Thao tác quản trị");
   assert.equal(getAdminAuditTargetTypeLabel("payout"), "Yêu cầu rút tiền");
+});
+
+test("UC-A11: URL filter helpers preserve server-backed audit filters and UI marks client-only filters clearly", () => {
+  const parsed = parseAuditLogUrlFilters({
+    target_type: "REFUND",
+    actor_id: "usr-1",
+    target_id: "rf-2",
+    from: "2026-11-01",
+    to: "2026-12-01",
+    page: "3",
+  });
+  assert.deepEqual(parsed, {
+    targetType: "refund",
+    actorId: "usr-1",
+    targetId: "rf-2",
+    fromDate: "2026-11-01",
+    toDate: "2026-12-01",
+    page: 3,
+  });
+
+  // Invalid dates or inverted range are sanitized cleanly
+  const badRange = parseAuditLogUrlFilters({
+    target_type: "../evil",
+    from: "2026-12-10",
+    to: "2026-12-01",
+    page: "-5",
+  });
+  assert.equal(badRange.targetType, "");
+  assert.equal(badRange.fromDate, "");
+  assert.equal(badRange.toDate, "");
+  assert.equal(badRange.page, 1);
+
+  const urlQs = buildAuditLogBrowserUrlQuery({
+    targetType: "shop",
+    actorId: "",
+    targetId: "sh-1",
+    fromDate: "2026-11-15",
+    toDate: "2026-12-02",
+    page: 2,
+  });
+  assert.equal(urlQs, "target_type=shop&target_id=sh-1&from=2026-11-15&to=2026-12-02&page=2");
+  assert.equal(
+    buildAuditLogBrowserUrlQuery({
+      targetType: "",
+      actorId: "",
+      targetId: "",
+      fromDate: "",
+      toDate: "",
+      page: 1,
+    }),
+    ""
+  );
+
+  const pageSrc = readFileSync(resolve(WEB_SRC, "app/(admin)/admin/audit-log/page.tsx"), "utf8");
+  assert.ok(pageSrc.includes("parseAuditLogUrlFilters("));
+  assert.ok(pageSrc.includes("from_time"));
+  assert.ok(pageSrc.includes("to_time"));
+
+  const clientSrc = readFileSync(
+    resolve(WEB_SRC, "features/admin/AdminAuditLogClient.tsx"),
+    "utf8"
+  );
+  assert.ok(clientSrc.includes("buildAuditLogBrowserUrlQuery("));
+  assert.ok(clientSrc.includes("Lọc trong trang hiện tại"));
 });

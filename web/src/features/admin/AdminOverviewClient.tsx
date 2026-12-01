@@ -78,9 +78,12 @@ import {
 import { getAdminAuditTargetTypeLabel } from "./types";
 import { getAdminAuditActionLabelVi } from "./AdminAuditHelpers";
 import {
+  buildAdminChartMetricView,
   buildAdminDailyTableSummary,
   buildAdminReportDailySeries,
+  getAvailableAdminChartMetrics,
   shouldUseOrderBarChart,
+  type AdminChartMetricKey,
   type AdminOverviewCounts,
   type AdminOverviewDailyPoint,
 } from "./AdminOverviewHelpers";
@@ -103,19 +106,39 @@ function buildDailySeries(orders: GwAdminOrder[], nowMs: number): AdminOverviewD
   const points: Array<AdminOverviewDailyPoint & { key: string }> = [];
   const byKey = new Map<string, AdminOverviewDailyPoint & { key: string }>();
   for (const day of buildVnPastDays(7, nowMs)) {
-    const pt = { key: day.key, label: day.label, gmv: 0, orderCount: 0 };
+    const pt: AdminOverviewDailyPoint & { key: string } = {
+      key: day.key,
+      label: day.label,
+      gmv: 0,
+      netRevenue: 0,
+      commission: 0,
+      orderCount: 0,
+      completedCount: 0,
+      cancelledCount: 0,
+      newUsers: 0,
+      newShops: 0,
+    };
     points.push(pt);
     byKey.set(day.key, pt);
   }
 
   for (const o of orders) {
-    if (o.status.toUpperCase() === "CANCELLED" || !o.created_at) continue;
+    if (!o.created_at) continue;
     const parts = getVnDateParts(o.created_at);
     if (!parts) continue;
     const pt = byKey.get(parts.dateKey);
-    if (pt) {
-      pt.gmv += o.total_payable_vnd;
-      pt.orderCount += 1;
+    if (!pt) continue;
+    const status = o.status.toUpperCase();
+    if (status === "CANCELLED") {
+      pt.cancelledCount += 1;
+      continue;
+    }
+    pt.gmv += o.total_payable_vnd;
+    pt.commission += o.commission_vnd;
+    pt.orderCount += 1;
+    if (status === "COMPLETED") {
+      pt.completedCount += 1;
+      pt.netRevenue += Math.max(0, o.total_payable_vnd - o.commission_vnd);
     }
   }
   return points;
@@ -177,6 +200,7 @@ function AdminOverviewContent({
     () => initialReportTo ?? formatVnDateOffset(0, anchorNowMs)
   );
   const [activePreset, setActivePreset] = useState<number | null>(30);
+  const [selectedChartMetric, setSelectedChartMetric] = useState<AdminChartMetricKey>("gmv");
   const [reportLoading, setReportLoading] = useState(false);
   const [reportExporting, setReportExporting] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
@@ -222,10 +246,24 @@ function AdminOverviewContent({
 
   const dailySeries = useMemo<AdminOverviewDailyPoint[]>(() => {
     if (report && report.daily && report.daily.length > 0) {
-      return buildAdminReportDailySeries(report.daily);
+      return buildAdminReportDailySeries(report.daily, report.user_stats?.daily);
     }
-    return buildDailySeries(validOrders, anchorNowMs);
-  }, [report, validOrders, anchorNowMs]);
+    return buildDailySeries(orders, anchorNowMs);
+  }, [report, orders, anchorNowMs]);
+
+  const availableChartMetrics = useMemo(() => getAvailableAdminChartMetrics(report), [report]);
+  const activeChartMetric = availableChartMetrics.some((m) => m.key === selectedChartMetric)
+    ? selectedChartMetric
+    : "gmv";
+  const primaryChartView = useMemo(
+    () => buildAdminChartMetricView(activeChartMetric, dailySeries, report),
+    [activeChartMetric, dailySeries, report]
+  );
+  const companionChartKey: AdminChartMetricKey = activeChartMetric === "orders" ? "gmv" : "orders";
+  const companionChartView = useMemo(
+    () => buildAdminChartMetricView(companionChartKey, dailySeries, report),
+    [companionChartKey, dailySeries, report]
+  );
 
   const dailyTable = useMemo(() => buildAdminDailyTableSummary(report?.daily), [report]);
 
@@ -458,12 +496,50 @@ function AdminOverviewContent({
 
   const rangeFooter =
     dailySeries.length > 0
-      ? `${dailySeries[0].label} – ${dailySeries[dailySeries.length - 1].label}`
+      ? `${dailySeries[0].label} – ${dailySeries[dailySeries.length - 1].label} (${formatInt(dailySeries.length)} ngày)`
       : `${formatDateVi(reportFrom)} – ${formatDateVi(reportTo)}`;
 
   const useOrderBars = shouldUseOrderBarChart(dailySeries.length);
 
-  const totalOrdersCount = report ? report.total_orders : validOrders.length;
+  const renderMetricChart = (
+    view: ReturnType<typeof buildAdminChartMetricView>,
+    ariaLabel: string
+  ) => {
+    const fmtVal =
+      view.unit === "vnd"
+        ? formatVnd
+        : (v: number) => `${formatInt(v)}${view.unitSuffix ? ` ${view.unitSuffix}` : ""}`;
+    const fmtTick = view.unit === "vnd" ? formatCompactVnd : (v: number) => formatInt(v);
+
+    if (view.useBar) {
+      return (
+        <BarChart
+          labels={view.labels}
+          values={view.values}
+          height={188}
+          formatValue={fmtVal}
+          formatTick={fmtTick}
+          ariaLabel={ariaLabel}
+        />
+      );
+    }
+    return (
+      <LineChart
+        labels={view.labels}
+        series={[{ name: view.label, values: view.values }]}
+        height={188}
+        showArea
+        formatValue={fmtVal}
+        formatTick={fmtTick}
+        ariaLabel={ariaLabel}
+      />
+    );
+  };
+
+  const formatMetricTotal = (view: ReturnType<typeof buildAdminChartMetricView>) =>
+    view.unit === "vnd"
+      ? formatVnd(view.totalValue)
+      : `${formatInt(view.totalValue)}${view.unitSuffix ? ` ${view.unitSuffix}` : ""}`;
 
   const orderChannelLabel =
     orderChannelFilter === "MARKETPLACE"
@@ -700,177 +776,179 @@ function AdminOverviewContent({
       )}
 
       {/* A4 KpiChartCard Grid */}
-      <section
-        aria-labelledby="admin-health-heading"
-        className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
-      >
-        <h2 id="admin-health-heading" className="sr-only">
-          Xu hướng vận hành nền tảng
-        </h2>
-
-        <KpiChartCard
-          title="Xu hướng GMV"
-          tooltip="Tổng giá trị đơn hàng hợp lệ ghi nhận theo ngày trong kỳ đang chọn."
-          value={formatVnd(totalGmv)}
-          chart={
-            <LineChart
-              labels={dailySeries.map((p) => p.label)}
-              series={[
-                {
-                  name: "GMV ghi nhận",
-                  values: dailySeries.map((p) => p.gmv),
-                },
-              ]}
-              height={188}
-              showArea
-              formatValue={formatVnd}
-              formatTick={formatCompactVnd}
-              ariaLabel="Biểu đồ GMV toàn nền tảng"
-            />
-          }
-          footer={<span>{rangeFooter}</span>}
-        />
-
-        <KpiChartCard
-          title="Xu hướng số đơn"
-          tooltip="Số lượng đơn hàng hợp lệ phát sinh mỗi ngày trong kỳ đang chọn."
-          value={`${formatInt(totalOrdersCount)} đơn`}
-          chart={
-            useOrderBars ? (
-              <BarChart
-                labels={dailySeries.map((p) => p.label)}
-                values={dailySeries.map((p) => p.orderCount)}
-                height={188}
-                formatValue={(v) => `${formatInt(v)} đơn`}
-                formatTick={(v) => formatInt(v)}
-                ariaLabel="Biểu đồ số đơn hàng toàn nền tảng"
-              />
-            ) : (
-              <LineChart
-                labels={dailySeries.map((p) => p.label)}
-                series={[
-                  {
-                    name: "Số đơn hợp lệ",
-                    values: dailySeries.map((p) => p.orderCount),
-                  },
-                ]}
-                height={188}
-                showArea
-                formatValue={(v) => `${formatInt(v)} đơn`}
-                formatTick={(v) => formatInt(v)}
-                ariaLabel="Biểu đồ số đơn hàng toàn nền tảng"
-              />
-            )
-          }
-          footer={
-            <span>
+      <section aria-labelledby="admin-health-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="admin-health-heading" className="text-sm font-semibold text-foreground">
+              Xu hướng vận hành nền tảng
+            </h2>
+            <p className="text-xs text-muted-foreground">
               {report
-                ? `${rangeFooter} · Hoàn tất ${formatInt(report.completed_orders)} · Hủy ${formatInt(report.cancelled_orders)}`
-                : rangeFooter}
-            </span>
-          }
-        />
+                ? `Hiển thị đủ chuỗi ${formatInt(dailySeries.length)} ngày theo kỳ đã chọn (tối đa 366 ngày).`
+                : "Đang hiển thị tổng hợp 7 ngày gần nhất từ danh sách đơn hàng gần đây."}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor="admin-chart-metric" className="text-xs text-muted-foreground">
+              Chọn chỉ số biểu đồ
+            </label>
+            <Select
+              value={activeChartMetric}
+              onValueChange={(v) => setSelectedChartMetric(v as AdminChartMetricKey)}
+            >
+              <SelectTrigger
+                id="admin-chart-metric"
+                className="h-8 w-48 bg-card text-xs"
+                aria-label="Chọn chỉ số biểu đồ"
+              >
+                <SelectValue>{primaryChartView.label}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {availableChartMetrics.map((opt) => (
+                  <SelectItem key={opt.key} value={opt.key}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
 
-        <Card className="gap-3 md:col-span-2 xl:col-span-1">
-          <CardHeader className="gap-1">
-            <CardTitle className="text-[13px] font-medium">Tóm tắt sổ cái &amp; phân hệ</CardTitle>
-            <div className="text-2xl leading-8 font-semibold tracking-tight text-foreground tabular-nums">
-              {canLedger
-                ? isBalanced
-                  ? "Khớp 0₫"
-                  : formatSignedVnd(ledgerDiff)
-                : `${formatInt(overviewCounts.activeShopsTotal)} cửa hàng`}
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2.5 pt-0 text-[13px]">
-            {canLedger && (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Ghi có sổ cái</span>
-                  <span className="font-medium text-foreground tabular-nums">
-                    {formatVnd(ledger?.total_credits_vnd ?? 0)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Ghi nợ sổ cái</span>
-                  <span className="font-medium text-foreground tabular-nums">
-                    {formatVnd(ledger?.total_debits_vnd ?? 0)}
-                  </span>
-                </div>
-                <Separator />
-              </>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <KpiChartCard
+            title={primaryChartView.title}
+            tooltip={primaryChartView.tooltip}
+            value={formatMetricTotal(primaryChartView)}
+            chart={renderMetricChart(
+              primaryChartView,
+              `Biểu đồ ${primaryChartView.label} toàn nền tảng`
             )}
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              {canShops && (
-                <Link
-                  href="/admin/shops"
-                  className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
-                >
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Store className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
-                    <span>Cửa hàng</span>
-                  </div>
-                  <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
-                    {formatInt(overviewCounts.pendingShopsTotal)} chờ duyệt ·{" "}
-                    {formatInt(overviewCounts.activeShopsTotal)} đang hoạt động
-                  </div>
-                </Link>
-              )}
-              {canProducts && (
-                <Link
-                  href="/admin/moderation"
-                  className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
-                >
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <ShieldCheck className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
-                    <span>Sản phẩm</span>
-                  </div>
-                  <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
-                    {formatInt(overviewCounts.pendingProductsTotal)} chờ duyệt
-                  </div>
-                </Link>
-              )}
-              {canReturns && (
-                <Link
-                  href="/admin/disputes"
-                  className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
-                >
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Flag className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
-                    <span>Khiếu nại trả hàng</span>
-                  </div>
-                  <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
-                    {formatInt(overviewCounts.escalatedReturnsTotal)} cần phân xử
-                  </div>
-                </Link>
-              )}
-              {canOrders && (
-                <Link
-                  href="/admin/reconciliation?tab=needs-review"
-                  className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
-                >
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Wallet className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
-                    <span>Đơn cần rà soát</span>
-                  </div>
-                  <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
-                    {formatInt(overviewCounts.needsReviewTotal)} đơn
-                  </div>
-                </Link>
-              )}
-            </div>
-            {canLedger && (
-              <div className="pt-1">
-                <Link
-                  href="/admin/reconciliation"
-                  className="text-xs font-medium text-brand hover:underline"
-                >
-                  Mở Đối soát &amp; sổ cái →
-                </Link>
+            footer={<span>{rangeFooter}</span>}
+          />
+
+          <KpiChartCard
+            title={companionChartView.title}
+            tooltip={companionChartView.tooltip}
+            value={formatMetricTotal(companionChartView)}
+            chart={renderMetricChart(
+              {
+                ...companionChartView,
+                useBar: companionChartView.unit === "count" && useOrderBars,
+              },
+              `Biểu đồ ${companionChartView.label} toàn nền tảng`
+            )}
+            footer={
+              <span>
+                {report && companionChartView.key === "orders"
+                  ? `${rangeFooter} · Hoàn tất ${formatInt(report.completed_orders)} · Hủy ${formatInt(report.cancelled_orders)}`
+                  : rangeFooter}
+              </span>
+            }
+          />
+
+          <Card className="gap-3 md:col-span-2 xl:col-span-1">
+            <CardHeader className="gap-1">
+              <CardTitle className="text-[13px] font-medium">
+                Tóm tắt sổ cái &amp; phân hệ
+              </CardTitle>
+              <div className="text-2xl leading-8 font-semibold tracking-tight text-foreground tabular-nums">
+                {canLedger
+                  ? isBalanced
+                    ? "Khớp 0₫"
+                    : formatSignedVnd(ledgerDiff)
+                  : `${formatInt(overviewCounts.activeShopsTotal)} cửa hàng`}
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardHeader>
+            <CardContent className="space-y-2.5 pt-0 text-[13px]">
+              {canLedger && (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Ghi có sổ cái</span>
+                    <span className="font-medium text-foreground tabular-nums">
+                      {formatVnd(ledger?.total_credits_vnd ?? 0)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Ghi nợ sổ cái</span>
+                    <span className="font-medium text-foreground tabular-nums">
+                      {formatVnd(ledger?.total_debits_vnd ?? 0)}
+                    </span>
+                  </div>
+                  <Separator />
+                </>
+              )}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                {canShops && (
+                  <Link
+                    href="/admin/shops"
+                    className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Store className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
+                      <span>Cửa hàng</span>
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
+                      {formatInt(overviewCounts.pendingShopsTotal)} chờ duyệt ·{" "}
+                      {formatInt(overviewCounts.activeShopsTotal)} đang hoạt động
+                    </div>
+                  </Link>
+                )}
+                {canProducts && (
+                  <Link
+                    href="/admin/moderation"
+                    className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <ShieldCheck className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
+                      <span>Sản phẩm</span>
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
+                      {formatInt(overviewCounts.pendingProductsTotal)} chờ duyệt
+                    </div>
+                  </Link>
+                )}
+                {canReturns && (
+                  <Link
+                    href="/admin/disputes"
+                    className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Flag className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
+                      <span>Khiếu nại trả hàng</span>
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
+                      {formatInt(overviewCounts.escalatedReturnsTotal)} cần phân xử
+                    </div>
+                  </Link>
+                )}
+                {canOrders && (
+                  <Link
+                    href="/admin/reconciliation?tab=needs-review"
+                    className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Wallet className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
+                      <span>Đơn cần rà soát</span>
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-foreground tabular-nums">
+                      {formatInt(overviewCounts.needsReviewTotal)} đơn
+                    </div>
+                  </Link>
+                )}
+              </div>
+              {canLedger && (
+                <div className="pt-1">
+                  <Link
+                    href="/admin/reconciliation"
+                    className="text-xs font-medium text-brand hover:underline"
+                  >
+                    Mở Đối soát &amp; sổ cái →
+                  </Link>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </section>
 
       {/* UC-A06 Daily Platform Breakdown Table */}

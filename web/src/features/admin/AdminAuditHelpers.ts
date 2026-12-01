@@ -3,6 +3,8 @@
 import type { GwAuditLog } from "./adminApiTypes.ts";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TARGET_TYPE_RE = /^[a-z0-9_]{1,40}$/;
+const SAFE_FILTER_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
 
 /**
  * Normalizes a date (`YYYY-MM-DD`, interpreted in Asia/Ho_Chi_Minh UTC+7) or RFC3339 timestamp
@@ -41,6 +43,71 @@ export interface AuditLogFilterInput {
   toDate?: string;
   page?: number;
   pageSize?: number;
+}
+
+export interface AuditLogUrlFilters {
+  targetType: string;
+  actorId: string;
+  targetId: string;
+  fromDate: string;
+  toDate: string;
+  page: number;
+}
+
+function pickFirstQueryValue(raw: string | string[] | undefined): string {
+  if (Array.isArray(raw)) return (raw[0] ?? "").trim();
+  return (raw ?? "").trim();
+}
+
+/**
+ * Parses and sanitizes server-supported audit log filters from URL searchParams (UC-A11).
+ * Gateway `GET /api/v1/admin/audit-logs` supports `target_type`, `actor_id`, `target_id`,
+ * `from_time`, `to_time`, and `page` (while `action` and `actor_role` remain page-scoped).
+ */
+export function parseAuditLogUrlFilters(
+  params?: Record<string, string | string[] | undefined> | null
+): AuditLogUrlFilters {
+  const rawTargetType = pickFirstQueryValue(params?.target_type).toLowerCase();
+  const targetType = TARGET_TYPE_RE.test(rawTargetType) ? rawTargetType : "";
+
+  const rawActorId = pickFirstQueryValue(params?.actor_id);
+  const actorId = SAFE_FILTER_ID_RE.test(rawActorId) ? rawActorId : "";
+
+  const rawTargetId = pickFirstQueryValue(params?.target_id);
+  const targetId = SAFE_FILTER_ID_RE.test(rawTargetId) ? rawTargetId : "";
+
+  const rawFrom = pickFirstQueryValue(params?.from ?? params?.from_time).slice(0, 10);
+  const rawTo = pickFirstQueryValue(params?.to ?? params?.to_time).slice(0, 10);
+  const validFrom =
+    ISO_DATE_RE.test(rawFrom) && normalizeAuditTimeParam(rawFrom, "start") ? rawFrom : "";
+  const validTo = ISO_DATE_RE.test(rawTo) && normalizeAuditTimeParam(rawTo, "end") ? rawTo : "";
+  const isRangeInverted = Boolean(validFrom && validTo && validFrom > validTo);
+
+  const rawPage = Number.parseInt(pickFirstQueryValue(params?.page), 10);
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.min(10_000, rawPage) : 1;
+
+  return {
+    targetType,
+    actorId,
+    targetId,
+    fromDate: isRangeInverted ? "" : validFrom,
+    toDate: isRangeInverted ? "" : validTo,
+    page,
+  };
+}
+
+/**
+ * Serializes active server-backed audit filters into clean browser URL query params.
+ */
+export function buildAuditLogBrowserUrlQuery(filters: AuditLogUrlFilters): string {
+  const qs = new URLSearchParams();
+  if (filters.targetType.trim()) qs.set("target_type", filters.targetType.trim().toLowerCase());
+  if (filters.actorId.trim()) qs.set("actor_id", filters.actorId.trim());
+  if (filters.targetId.trim()) qs.set("target_id", filters.targetId.trim());
+  if (filters.fromDate.trim()) qs.set("from", filters.fromDate.trim());
+  if (filters.toDate.trim()) qs.set("to", filters.toDate.trim());
+  if (filters.page > 1) qs.set("page", String(Math.trunc(filters.page)));
+  return qs.toString();
 }
 
 export function buildAuditLogsQueryParams(filters: AuditLogFilterInput): URLSearchParams {

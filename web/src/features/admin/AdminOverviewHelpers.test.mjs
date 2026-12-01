@@ -5,10 +5,12 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  buildAdminChartMetricView,
   buildAdminDailyTableSummary,
   buildAdminReportDailySeries,
   computeAdminOverviewCounts,
   extractPaginatedTotal,
+  getAvailableAdminChartMetrics,
   shouldUseOrderBarChart,
 } from "./AdminOverviewHelpers.ts";
 
@@ -179,4 +181,88 @@ test("buildAdminDailyTableSummary sorts newest-first, sums integer VND totals, a
   const src = readFileSync(resolve(__dirname, "AdminOverviewClient.tsx"), "utf8");
   assert.ok(src.includes("buildAdminDailyTableSummary("));
   assert.ok(src.includes("Số liệu chi tiết theo ngày"));
+});
+
+test("UC-A06: chart metric selector merges full daily metrics including user_stats and formats totals", () => {
+  const daily = [
+    {
+      date: "2026-11-30",
+      gmv_vnd: 500_000,
+      net_revenue_vnd: 440_000,
+      order_count: 3,
+      completed_count: 2,
+      cancelled_count: 1,
+      commission_vnd: 25_000,
+    },
+    {
+      date: "2026-12-01",
+      gmv_vnd: 900_000,
+      net_revenue_vnd: 820_000,
+      order_count: 5,
+      completed_count: 4,
+      cancelled_count: 0,
+      commission_vnd: 45_000,
+    },
+  ];
+  const userDaily = [
+    { date: "2026-11-30", new_users: 12, new_shops: 2 },
+    { date: "2026-12-01", new_users: 18, new_shops: 3 },
+  ];
+
+  const series = buildAdminReportDailySeries(daily, userDaily);
+  assert.equal(series.length, 2);
+  assert.equal(series[0].netRevenue, 440_000);
+  assert.equal(series[1].commission, 45_000);
+  assert.equal(series[1].newUsers, 18);
+  assert.equal(series[1].newShops, 3);
+
+  const withoutUserStats = getAvailableAdminChartMetrics(null);
+  assert.equal(
+    withoutUserStats.some((m) => m.key === "new_users"),
+    false
+  );
+  assert.equal(
+    withoutUserStats.some((m) => m.key === "gmv" || m.key === "net_revenue"),
+    true
+  );
+
+  const report = {
+    gmv_vnd: 1_400_000,
+    net_revenue_vnd: 1_260_000,
+    commission_vnd: 70_000,
+    total_orders: 8,
+    completed_orders: 6,
+    cancelled_orders: 1,
+    user_stats: {
+      new_users: 30,
+      new_shops: 5,
+      daily: userDaily,
+    },
+  };
+  const withUserStats = getAvailableAdminChartMetrics(report);
+  assert.equal(
+    withUserStats.some((m) => m.key === "new_users"),
+    true
+  );
+  assert.equal(
+    withUserStats.some((m) => m.key === "new_shops"),
+    true
+  );
+
+  const netView = buildAdminChartMetricView("net_revenue", series, report);
+  assert.equal(netView.unit, "vnd");
+  assert.equal(netView.totalValue, 1_260_000);
+  assert.deepEqual(netView.values, [440_000, 820_000]);
+  assert.equal(netView.useBar, false);
+
+  const usersView = buildAdminChartMetricView("new_users", series, report);
+  assert.equal(usersView.unit, "count");
+  assert.equal(usersView.totalValue, 30);
+  assert.deepEqual(usersView.values, [12, 18]);
+  assert.equal(usersView.useBar, true);
+
+  const src = readFileSync(resolve(__dirname, "AdminOverviewClient.tsx"), "utf8");
+  assert.ok(src.includes("getAvailableAdminChartMetrics("));
+  assert.ok(src.includes("buildAdminChartMetricView("));
+  assert.ok(src.includes("Chọn chỉ số biểu đồ"));
 });

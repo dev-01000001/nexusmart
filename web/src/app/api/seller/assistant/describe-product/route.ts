@@ -19,11 +19,16 @@ export const POST = apiRoute(
       throw new GatewayError("invalid", "INVALID_PRODUCT_INPUT", validated.reason);
     }
 
+    const cleanAttributes = stripInternalDescribeAttributes(validated.data.attributes);
+    if (!validated.data.category_name && Object.keys(cleanAttributes).length === 0) {
+      throw new GatewayError("invalid", "INSUFFICIENT_PRODUCT_INPUT");
+    }
+
     const upstream = await gw<unknown>("/api/v1/seller/assistant/describe-product", {
       method: "POST",
       body: {
         ...validated.data,
-        attributes: stripInternalDescribeAttributes(validated.data.attributes),
+        attributes: cleanAttributes,
         category: validated.data.category_name,
         shop_id: session.user.shopId,
       },
@@ -36,6 +41,8 @@ export const POST = apiRoute(
   {
     messages: {
       INVALID_PRODUCT_INPUT: "Tên sản phẩm cần tối thiểu 3 ký tự để AI tạo mô tả.",
+      INSUFFICIENT_PRODUCT_INPUT:
+        "Thông tin đầu vào quá ít: vui lòng chọn danh mục sản phẩm hoặc thêm ít nhất 1 thuộc tính phân loại (ví dụ: màu sắc, kích cỡ).",
       rate_limited: "Bạn đã dùng hết lượt tạo mô tả AI trong ngày. Vui lòng thử lại vào ngày mai.",
       unavailable: "Trợ lý viết mô tả sản phẩm đang tạm gián đoạn. Vui lòng thử lại sau.",
     },

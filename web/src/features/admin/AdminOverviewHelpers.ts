@@ -90,7 +90,13 @@ export function computeAdminOverviewCounts(input: AdminOverviewCountsInput): Adm
 export interface AdminOverviewDailyPoint {
   label: string;
   gmv: number;
+  netRevenue: number;
+  commission: number;
   orderCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  newUsers: number;
+  newShops: number;
 }
 
 export interface AdminReportDailyInput {
@@ -103,6 +109,128 @@ export interface AdminReportDailyInput {
   returned_count?: number;
   commission_vnd?: number;
   payment_fee_vnd?: number;
+}
+
+export interface AdminReportUserDailyInput {
+  date: string;
+  new_users?: number;
+  new_shops?: number;
+}
+
+export type AdminChartMetricKey =
+  | "gmv"
+  | "net_revenue"
+  | "commission"
+  | "orders"
+  | "completed_orders"
+  | "cancelled_orders"
+  | "new_users"
+  | "new_shops";
+
+export interface AdminChartMetricOption {
+  key: AdminChartMetricKey;
+  label: string;
+  title: string;
+  tooltip: string;
+  unit: "vnd" | "count";
+  unitSuffix: string;
+  requiresUserStats?: boolean;
+}
+
+export const ADMIN_CHART_METRIC_OPTIONS: readonly AdminChartMetricOption[] = [
+  {
+    key: "gmv",
+    label: "GMV",
+    title: "Xu hướng GMV",
+    tooltip: "Tổng giá trị đơn hàng hợp lệ ghi nhận theo ngày trong kỳ đang chọn.",
+    unit: "vnd",
+    unitSuffix: "",
+  },
+  {
+    key: "net_revenue",
+    label: "Doanh thu ròng",
+    title: "Xu hướng doanh thu ròng",
+    tooltip: "Doanh thu ròng sau hoàn tiền và phí của đơn hoàn tất theo ngày trong kỳ đang chọn.",
+    unit: "vnd",
+    unitSuffix: "",
+  },
+  {
+    key: "commission",
+    label: "Hoa hồng nền tảng",
+    title: "Xu hướng hoa hồng",
+    tooltip: "Phí hoa hồng nền tảng phát sinh từ đơn hoàn tất theo ngày trong kỳ đang chọn.",
+    unit: "vnd",
+    unitSuffix: "",
+  },
+  {
+    key: "orders",
+    label: "Số đơn hàng",
+    title: "Xu hướng số đơn",
+    tooltip: "Số lượng đơn hàng phát sinh mỗi ngày trong kỳ đang chọn.",
+    unit: "count",
+    unitSuffix: "đơn",
+  },
+  {
+    key: "completed_orders",
+    label: "Đơn hoàn tất",
+    title: "Xu hướng đơn hoàn tất",
+    tooltip: "Số đơn hàng hoàn tất đối soát theo ngày trong kỳ đang chọn.",
+    unit: "count",
+    unitSuffix: "đơn",
+  },
+  {
+    key: "cancelled_orders",
+    label: "Đơn hủy",
+    title: "Xu hướng đơn hủy",
+    tooltip: "Số đơn hàng bị hủy theo ngày trong kỳ đang chọn.",
+    unit: "count",
+    unitSuffix: "đơn",
+  },
+  {
+    key: "new_users",
+    label: "Người dùng mới",
+    title: "Xu hướng người dùng mới",
+    tooltip: "Số tài khoản người dùng đăng ký mới theo ngày trong kỳ đang chọn.",
+    unit: "count",
+    unitSuffix: "người dùng",
+    requiresUserStats: true,
+  },
+  {
+    key: "new_shops",
+    label: "Cửa hàng mới",
+    title: "Xu hướng cửa hàng mới",
+    tooltip: "Số cửa hàng đăng ký mới theo ngày trong kỳ đang chọn.",
+    unit: "count",
+    unitSuffix: "cửa hàng",
+    requiresUserStats: true,
+  },
+] as const;
+
+export interface AdminChartMetricReportTotals {
+  gmv_vnd?: number;
+  net_revenue_vnd?: number;
+  commission_vnd?: number;
+  total_orders?: number;
+  completed_orders?: number;
+  cancelled_orders?: number;
+  user_stats?: {
+    new_users?: number;
+    new_shops?: number;
+    daily?: readonly AdminReportUserDailyInput[] | null;
+  } | null;
+}
+
+export interface AdminChartMetricView {
+  key: AdminChartMetricKey;
+  label: string;
+  title: string;
+  tooltip: string;
+  unit: "vnd" | "count";
+  unitSuffix: string;
+  totalValue: number;
+  labels: string[];
+  values: number[];
+  useBar: boolean;
 }
 
 export interface AdminDailyTableRow {
@@ -149,17 +277,119 @@ function safeInt(v: number | null | undefined): number {
 
 /**
  * Converts every daily point returned by `/api/admin/reports` into chart series points
- * without truncating the selected 7/30/90-day or custom window.
+ * without truncating the selected 7/30/90-day or custom window (up to 366 days).
  */
 export function buildAdminReportDailySeries(
-  daily: readonly AdminReportDailyInput[] | null | undefined
+  daily: readonly AdminReportDailyInput[] | null | undefined,
+  userStatsDaily?: readonly AdminReportUserDailyInput[] | null
 ): AdminOverviewDailyPoint[] {
   if (!daily || daily.length === 0) return [];
-  return daily.map((d) => ({
-    label: formatIsoDayMonth(d.date),
-    gmv: d.gmv_vnd,
-    orderCount: d.order_count,
-  }));
+  const userByDate = new Map<string, AdminReportUserDailyInput>();
+  for (const row of userStatsDaily ?? []) {
+    if (row?.date) userByDate.set(row.date, row);
+  }
+  return daily.map((d) => {
+    const u = userByDate.get(d.date);
+    return {
+      label: formatIsoDayMonth(d.date),
+      gmv: safeInt(d.gmv_vnd),
+      netRevenue: safeInt(d.net_revenue_vnd),
+      commission: safeInt(d.commission_vnd),
+      orderCount: safeInt(d.order_count),
+      completedCount: safeInt(d.completed_count),
+      cancelledCount: safeInt(d.cancelled_count),
+      newUsers: safeInt(u?.new_users),
+      newShops: safeInt(u?.new_shops),
+    };
+  });
+}
+
+/**
+ * Lists chart metrics backed by the active report payload.
+ * User/shop growth metrics are included only when `report.user_stats.daily` is present.
+ */
+export function getAvailableAdminChartMetrics(
+  report: AdminChartMetricReportTotals | null | undefined
+): AdminChartMetricOption[] {
+  const hasUserDaily = Boolean(report?.user_stats?.daily && report.user_stats.daily.length > 0);
+  return ADMIN_CHART_METRIC_OPTIONS.filter((opt) => !opt.requiresUserStats || hasUserDaily);
+}
+
+/**
+ * Extracts series values, period total, and chart mode for the selected UC-A06 metric.
+ */
+export function buildAdminChartMetricView(
+  metric: AdminChartMetricKey,
+  points: readonly AdminOverviewDailyPoint[],
+  report?: AdminChartMetricReportTotals | null
+): AdminChartMetricView {
+  const meta =
+    ADMIN_CHART_METRIC_OPTIONS.find((opt) => opt.key === metric) ?? ADMIN_CHART_METRIC_OPTIONS[0];
+
+  const values = points.map((p) => {
+    switch (meta.key) {
+      case "gmv":
+        return p.gmv;
+      case "net_revenue":
+        return p.netRevenue;
+      case "commission":
+        return p.commission;
+      case "orders":
+        return p.orderCount;
+      case "completed_orders":
+        return p.completedCount;
+      case "cancelled_orders":
+        return p.cancelledCount;
+      case "new_users":
+        return p.newUsers;
+      case "new_shops":
+        return p.newShops;
+    }
+  });
+
+  const sumValues = values.reduce((acc, v) => acc + v, 0);
+  let totalValue = sumValues;
+  if (report) {
+    switch (meta.key) {
+      case "gmv":
+        totalValue = safeInt(report.gmv_vnd);
+        break;
+      case "net_revenue":
+        totalValue = safeInt(report.net_revenue_vnd);
+        break;
+      case "commission":
+        totalValue = safeInt(report.commission_vnd);
+        break;
+      case "orders":
+        totalValue = safeInt(report.total_orders);
+        break;
+      case "completed_orders":
+        totalValue = safeInt(report.completed_orders);
+        break;
+      case "cancelled_orders":
+        totalValue = safeInt(report.cancelled_orders);
+        break;
+      case "new_users":
+        totalValue = safeInt(report.user_stats?.new_users ?? sumValues);
+        break;
+      case "new_shops":
+        totalValue = safeInt(report.user_stats?.new_shops ?? sumValues);
+        break;
+    }
+  }
+
+  return {
+    key: meta.key,
+    label: meta.label,
+    title: meta.title,
+    tooltip: meta.tooltip,
+    unit: meta.unit,
+    unitSuffix: meta.unitSuffix,
+    totalValue,
+    labels: points.map((p) => p.label),
+    values,
+    useBar: meta.unit === "count" && shouldUseOrderBarChart(points.length),
+  };
 }
 
 /**

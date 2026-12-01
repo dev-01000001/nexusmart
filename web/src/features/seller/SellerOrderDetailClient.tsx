@@ -590,32 +590,38 @@ export function SellerOrderDetailClient({
               </CardHeader>
 
               <CardContent className="space-y-3">
-                {(order.items ?? []).map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-start sm:justify-between"
-                  >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <Link
-                        href={`/seller/products/${item.product_id}`}
-                        className="block font-medium text-foreground hover:text-brand hover:underline"
-                      >
-                        {item.product_name}
-                      </Link>
-                      {item.sku_name ? (
-                        <Badge variant="secondary" className="rounded-md">
-                          {item.sku_name}
-                        </Badge>
-                      ) : null}
+                {(order.items ?? []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Đơn hàng chưa có thông tin sản phẩm.
+                  </p>
+                ) : (
+                  (order.items ?? []).map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-start sm:justify-between"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <Link
+                          href={`/seller/products/${item.product_id}`}
+                          className="block font-medium text-foreground hover:text-brand hover:underline"
+                        >
+                          {item.product_name}
+                        </Link>
+                        {item.sku_name ? (
+                          <Badge variant="secondary" className="rounded-md">
+                            {item.sku_name}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 items-baseline justify-between gap-4 text-sm tabular-nums sm:flex-col sm:items-end sm:gap-0.5">
+                        <span className="text-xs text-muted-foreground">
+                          {formatVnd(item.unit_price_vnd)} × {formatInt(item.quantity)}
+                        </span>
+                        <Money vnd={item.line_total_vnd} />
+                      </div>
                     </div>
-                    <div className="flex shrink-0 items-baseline justify-between gap-4 text-sm tabular-nums sm:flex-col sm:items-end sm:gap-0.5">
-                      <span className="text-xs text-muted-foreground">
-                        {formatVnd(item.unit_price_vnd)} × {formatInt(item.quantity)}
-                      </span>
-                      <Money vnd={item.line_total_vnd} />
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </CardContent>
 
               {canConfirm || canShip ? (
@@ -914,7 +920,7 @@ export function SellerOrderDetailClient({
                     <div className="flex items-baseline justify-between gap-2">
                       <dt className="text-muted-foreground">Trạng thái vận đơn</dt>
                       <dd className="text-right font-medium text-foreground">
-                        {shipmentStatusInfo ? shipmentStatusInfo.label : shipment.status}
+                        {shipmentStatusInfo?.label ?? "Đang cập nhật"}
                       </dd>
                     </div>
                     {shipmentFeeVnd > 0 ? (

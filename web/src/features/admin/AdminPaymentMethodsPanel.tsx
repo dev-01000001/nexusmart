@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Info, RefreshCw } from "lucide-react";
-import { ErrorState, SaveBar, StatusBadge } from "@/components/app";
+import { AlertCircle, CreditCard, Info, RefreshCw } from "lucide-react";
+import { EmptyState, ErrorState, SaveBar, StatusBadge } from "@/components/app";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -323,174 +323,191 @@ export function AdminPaymentMethodsPanel() {
         </Alert>
       ) : null}
 
-      <div className="space-y-6">
-        {methods.map((cfg, idx) => {
-          const draft = drafts[cfg.method] ?? buildDraftFromConfig(cfg);
-          const isSaving = savingMethod === cfg.method;
-          const errText = methodErrors[cfg.method];
-          const isCod = cfg.method.toUpperCase() === "COD";
-          const credentialBadge = resolvePaymentMethodCredentialBadge(cfg);
+      {methods.length === 0 ? (
+        <EmptyState
+          icon={CreditCard}
+          title="Chưa có cấu hình cổng thanh toán nào"
+          description="Kiểm tra lại dịch vụ thanh toán hoặc nhấn Làm mới để tải lại danh sách."
+          action={
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadMethods()}>
+              Làm mới
+            </Button>
+          }
+        />
+      ) : (
+        <div className="space-y-6">
+          {methods.map((cfg, idx) => {
+            const draft = drafts[cfg.method] ?? buildDraftFromConfig(cfg);
+            const isSaving = savingMethod === cfg.method;
+            const errText = methodErrors[cfg.method];
+            const isCod = cfg.method.toUpperCase() === "COD";
+            const credentialBadge = resolvePaymentMethodCredentialBadge(cfg);
 
-          return (
-            <React.Fragment key={cfg.method}>
-              {idx > 0 ? <Separator /> : null}
-              <section
-                aria-labelledby={`pm-heading-${cfg.method}`}
-                className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start"
-              >
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3
-                      id={`pm-heading-${cfg.method}`}
-                      className="text-sm font-semibold text-foreground"
-                    >
-                      {getMethodTitle(cfg.method)}
-                    </h3>
-                    <StatusBadge tone={draft.enabled ? "success" : "warning"}>
-                      {draft.enabled ? "Đang bật" : "Đang tắt"}
-                    </StatusBadge>
+            return (
+              <React.Fragment key={cfg.method}>
+                {idx > 0 ? <Separator /> : null}
+                <section
+                  aria-labelledby={`pm-heading-${cfg.method}`}
+                  className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start"
+                >
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3
+                        id={`pm-heading-${cfg.method}`}
+                        className="text-sm font-semibold text-foreground"
+                      >
+                        {getMethodTitle(cfg.method)}
+                      </h3>
+                      <StatusBadge tone={draft.enabled ? "success" : "warning"}>
+                        {draft.enabled ? "Đang bật" : "Đang tắt"}
+                      </StatusBadge>
+                    </div>
+
+                    {credentialBadge ? (
+                      <div>
+                        <StatusBadge tone={credentialBadge.tone}>
+                          {credentialBadge.label}
+                        </StatusBadge>
+                      </div>
+                    ) : null}
+
+                    <p className="text-xs leading-[18px] text-muted-foreground tabular-nums">
+                      Phiên bản {cfg.version}
+                      {cfg.updated_at ? ` · Cập nhật ${formatDateTimeVi(cfg.updated_at)}` : ""}
+                      {cfg.credential_preview ? ` · Khóa: ${cfg.credential_preview}` : ""}
+                    </p>
                   </div>
 
-                  {credentialBadge ? (
-                    <div>
-                      <StatusBadge tone={credentialBadge.tone}>{credentialBadge.label}</StatusBadge>
-                    </div>
-                  ) : null}
-
-                  <p className="text-xs leading-[18px] text-muted-foreground tabular-nums">
-                    Phiên bản {cfg.version}
-                    {cfg.updated_at ? ` · Cập nhật ${formatDateTimeVi(cfg.updated_at)}` : ""}
-                    {cfg.credential_preview ? ` · Khóa: ${cfg.credential_preview}` : ""}
-                  </p>
-                </div>
-
-                <Card>
-                  <form
-                    noValidate
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void handleSave(cfg);
-                    }}
-                  >
-                    <CardContent className="space-y-4 pt-4">
-                      <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 px-3.5 py-2.5">
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium text-foreground">Trạng thái</div>
-                          <div className="text-xs text-muted-foreground">
-                            {draft.enabled ? "Cho phép đặt hàng" : "Tạm tắt"}
+                  <Card>
+                    <form
+                      noValidate
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleSave(cfg);
+                      }}
+                    >
+                      <CardContent className="space-y-4 pt-4">
+                        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 px-3.5 py-2.5">
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium text-foreground">Trạng thái</div>
+                            <div className="text-xs text-muted-foreground">
+                              {draft.enabled ? "Cho phép đặt hàng" : "Tạm tắt"}
+                            </div>
                           </div>
-                        </div>
-                        <Switch
-                          checked={draft.enabled}
-                          disabled={!canWrite || isSaving || savingAll}
-                          aria-label={`Bật hoặc tắt ${getMethodTitle(cfg.method)}`}
-                          onCheckedChange={(checked) =>
-                            updateDraft(cfg.method, { enabled: checked })
-                          }
-                        />
-                      </div>
-
-                      <FieldGroup className="gap-4">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                          <Field className="gap-1.5">
-                            <FieldLabel htmlFor={`pm-min-${cfg.method}`}>
-                              Đơn tối thiểu (₫)
-                            </FieldLabel>
-                            <Input
-                              id={`pm-min-${cfg.method}`}
-                              type="number"
-                              min={0}
-                              step={1}
-                              disabled={!canWrite || isSaving || savingAll}
-                              value={draft.minOrderStr}
-                              onChange={(e) =>
-                                updateDraft(cfg.method, { minOrderStr: e.target.value })
-                              }
-                              className="bg-card tabular-nums"
-                            />
-                            <FieldDescription className="text-xs tabular-nums">
-                              {Number(draft.minOrderStr) > 0
-                                ? formatVnd(Math.trunc(Number(draft.minOrderStr)))
-                                : "Không giới hạn dưới"}
-                            </FieldDescription>
-                          </Field>
-
-                          <Field className="gap-1.5">
-                            <FieldLabel htmlFor={`pm-max-${cfg.method}`}>
-                              Đơn tối đa (₫, 0 = không giới hạn)
-                            </FieldLabel>
-                            <Input
-                              id={`pm-max-${cfg.method}`}
-                              type="number"
-                              min={0}
-                              step={1}
-                              disabled={!canWrite || isSaving || savingAll}
-                              value={draft.maxOrderStr}
-                              onChange={(e) =>
-                                updateDraft(cfg.method, { maxOrderStr: e.target.value })
-                              }
-                              className="bg-card tabular-nums"
-                            />
-                            <FieldDescription className="text-xs tabular-nums">
-                              {Number(draft.maxOrderStr) > 0
-                                ? formatVnd(Math.trunc(Number(draft.maxOrderStr)))
-                                : "Không giới hạn trên"}
-                            </FieldDescription>
-                          </Field>
-                        </div>
-
-                        <Field className="gap-1.5">
-                          <FieldLabel htmlFor={`pm-exp-${cfg.method}`}>
-                            Hạn giữ đơn chờ thanh toán (phút)
-                          </FieldLabel>
-                          <Input
-                            id={`pm-exp-${cfg.method}`}
-                            type="number"
-                            min={0}
-                            max={1440}
-                            step={1}
-                            disabled={!canWrite || isSaving || savingAll || isCod}
-                            value={draft.expiryMinutesStr}
-                            onChange={(e) =>
-                              updateDraft(cfg.method, { expiryMinutesStr: e.target.value })
-                            }
-                            className="max-w-44 bg-card tabular-nums"
-                          />
-                        </Field>
-
-                        <Field className="gap-1.5">
-                          <FieldLabel htmlFor={`pm-note-${cfg.method}`}>
-                            Ghi chú thay đổi
-                          </FieldLabel>
-                          <Input
-                            id={`pm-note-${cfg.method}`}
-                            type="text"
+                          <Switch
+                            checked={draft.enabled}
                             disabled={!canWrite || isSaving || savingAll}
-                            value={draft.note}
-                            onChange={(e) => updateDraft(cfg.method, { note: e.target.value })}
-                            placeholder="Nhập lý do điều chỉnh cấu hình..."
-                            className="bg-card"
+                            aria-label={`Bật hoặc tắt ${getMethodTitle(cfg.method)}`}
+                            onCheckedChange={(checked) =>
+                              updateDraft(cfg.method, { enabled: checked })
+                            }
                           />
-                        </Field>
+                        </div>
 
-                        <FieldError>{errText}</FieldError>
-                      </FieldGroup>
-                    </CardContent>
+                        <FieldGroup className="gap-4">
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <Field className="gap-1.5">
+                              <FieldLabel htmlFor={`pm-min-${cfg.method}`}>
+                                Đơn tối thiểu (₫)
+                              </FieldLabel>
+                              <Input
+                                id={`pm-min-${cfg.method}`}
+                                type="number"
+                                min={0}
+                                step={1}
+                                disabled={!canWrite || isSaving || savingAll}
+                                value={draft.minOrderStr}
+                                onChange={(e) =>
+                                  updateDraft(cfg.method, { minOrderStr: e.target.value })
+                                }
+                                className="bg-card tabular-nums"
+                              />
+                              <FieldDescription className="text-xs tabular-nums">
+                                {Number(draft.minOrderStr) > 0
+                                  ? formatVnd(Math.trunc(Number(draft.minOrderStr)))
+                                  : "Không giới hạn dưới"}
+                              </FieldDescription>
+                            </Field>
 
-                    {canWrite ? (
-                      <CardFooter className="justify-end border-t border-border pt-3.5">
-                        <Button type="submit" size="sm" disabled={isSaving || savingAll}>
-                          {isSaving ? "Đang lưu..." : `Lưu cấu hình ${getMethodTitle(cfg.method)}`}
-                        </Button>
-                      </CardFooter>
-                    ) : null}
-                  </form>
-                </Card>
-              </section>
-            </React.Fragment>
-          );
-        })}
-      </div>
+                            <Field className="gap-1.5">
+                              <FieldLabel htmlFor={`pm-max-${cfg.method}`}>
+                                Đơn tối đa (₫, 0 = không giới hạn)
+                              </FieldLabel>
+                              <Input
+                                id={`pm-max-${cfg.method}`}
+                                type="number"
+                                min={0}
+                                step={1}
+                                disabled={!canWrite || isSaving || savingAll}
+                                value={draft.maxOrderStr}
+                                onChange={(e) =>
+                                  updateDraft(cfg.method, { maxOrderStr: e.target.value })
+                                }
+                                className="bg-card tabular-nums"
+                              />
+                              <FieldDescription className="text-xs tabular-nums">
+                                {Number(draft.maxOrderStr) > 0
+                                  ? formatVnd(Math.trunc(Number(draft.maxOrderStr)))
+                                  : "Không giới hạn trên"}
+                              </FieldDescription>
+                            </Field>
+                          </div>
+
+                          <Field className="gap-1.5">
+                            <FieldLabel htmlFor={`pm-exp-${cfg.method}`}>
+                              Hạn giữ đơn chờ thanh toán (phút)
+                            </FieldLabel>
+                            <Input
+                              id={`pm-exp-${cfg.method}`}
+                              type="number"
+                              min={0}
+                              max={1440}
+                              step={1}
+                              disabled={!canWrite || isSaving || savingAll || isCod}
+                              value={draft.expiryMinutesStr}
+                              onChange={(e) =>
+                                updateDraft(cfg.method, { expiryMinutesStr: e.target.value })
+                              }
+                              className="max-w-44 bg-card tabular-nums"
+                            />
+                          </Field>
+
+                          <Field className="gap-1.5">
+                            <FieldLabel htmlFor={`pm-note-${cfg.method}`}>
+                              Ghi chú thay đổi
+                            </FieldLabel>
+                            <Input
+                              id={`pm-note-${cfg.method}`}
+                              type="text"
+                              disabled={!canWrite || isSaving || savingAll}
+                              value={draft.note}
+                              onChange={(e) => updateDraft(cfg.method, { note: e.target.value })}
+                              placeholder="Nhập lý do điều chỉnh cấu hình..."
+                              className="bg-card"
+                            />
+                          </Field>
+
+                          <FieldError>{errText}</FieldError>
+                        </FieldGroup>
+                      </CardContent>
+
+                      {canWrite ? (
+                        <CardFooter className="justify-end border-t border-border pt-3.5">
+                          <Button type="submit" size="sm" disabled={isSaving || savingAll}>
+                            {isSaving
+                              ? "Đang lưu..."
+                              : `Lưu cấu hình ${getMethodTitle(cfg.method)}`}
+                          </Button>
+                        </CardFooter>
+                      ) : null}
+                    </form>
+                  </Card>
+                </section>
+              </React.Fragment>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

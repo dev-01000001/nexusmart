@@ -1,21 +1,28 @@
 // Run: node --test web/src/features/seller/ProductFormView.variants.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   DEFAULT_VARIANT_NAME,
   MAX_DESCRIBE_ATTRIBUTES,
   MAX_DESCRIBE_ATTR_KEY_LEN,
   MAX_DESCRIBE_ATTR_VALUE_LEN,
   MAX_VARIANT_OPTIONS,
+  MIN_DESCRIBE_PRODUCT_NAME_LEN,
   buildDescribeProductAttributes,
   buildSkuPayloadName,
   createEmptyDefaultSkuRow,
+  evaluateDescribeProductReadiness,
   extractOptionsFromSkus,
   generateVariantCombinations,
   parseOptionValuesInput,
   stripInternalDescribeAttributes,
   toEditableFormState,
 } from "./ProductFormView.variants.ts";
+
+const WEB_SRC = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
 test("create mode starts blank with 1 default SKU row and zero options", () => {
   const state = toEditableFormState(null, "4242");
@@ -272,4 +279,69 @@ test("AI06: buildDescribeProductAttributes emits only buyer-facing variant optio
     }),
     { "Màu sắc": "Trắng, Đen" }
   );
+});
+
+test("UC-AI06: evaluateDescribeProductReadiness matches backend DescribeProduct threshold and UI never silently locks button", () => {
+  assert.equal(MIN_DESCRIBE_PRODUCT_NAME_LEN, 3);
+
+  // Missing both name (<3) and category/attributes
+  const bothMissing = evaluateDescribeProductReadiness({
+    name: "Áo",
+    categoryName: "",
+    attributes: {},
+  });
+  assert.equal(bothMissing.ready, false);
+  assert.equal(bothMissing.focusField, "name");
+  assert.ok(bothMissing.reason && bothMissing.reason.includes("tối thiểu 3 ký tự"));
+  assert.ok(bothMissing.reason && bothMissing.reason.includes("danh mục"));
+
+  // Valid name (>=3) but missing both category and real attributes (even if sku_count passed)
+  const sparse = evaluateDescribeProductReadiness({
+    name: "Áo thun cotton",
+    categoryName: "  ",
+    attributes: { sku_count: "1" },
+  });
+  assert.equal(sparse.ready, false);
+  assert.equal(sparse.focusField, "categoryId");
+  assert.ok(sparse.reason && sparse.reason.includes("Thông tin đầu vào quá ít"));
+  assert.ok(sparse.reason && sparse.reason.includes("thuộc tính"));
+
+  // Valid name + category -> ready (matches services/assistant seller.go:177)
+  const readyByCategory = evaluateDescribeProductReadiness({
+    name: "Áo thun cotton",
+    categoryName: "Áo thun",
+    attributes: {},
+  });
+  assert.equal(readyByCategory.ready, true);
+  assert.equal(readyByCategory.reason, null);
+
+  // Valid name + real attribute (even without category) -> ready
+  const readyByAttr = evaluateDescribeProductReadiness({
+    name: "Áo thun cotton",
+    categoryName: "",
+    attributes: { "Màu sắc": "Trắng" },
+  });
+  assert.equal(readyByAttr.ready, true);
+  assert.deepEqual(readyByAttr.cleanAttributes, { "Màu sắc": "Trắng" });
+
+  // Name too short even when category present -> not ready, focuses name
+  const shortName = evaluateDescribeProductReadiness({
+    name: "  ab ",
+    categoryName: "Áo thun",
+    attributes: {},
+  });
+  assert.equal(shortName.ready, false);
+  assert.equal(shortName.focusField, "name");
+  assert.ok(shortName.reason && shortName.reason.includes("tối thiểu 3 ký tự"));
+
+  // UI & BFF wiring check
+  const formSrc = readFileSync(resolve(WEB_SRC, "features/seller/ProductFormView.tsx"), "utf8");
+  assert.ok(formSrc.includes("evaluateDescribeProductReadiness("));
+  assert.ok(formSrc.includes("disabled={aiLoading}"));
+
+  const routeSrc = readFileSync(
+    resolve(WEB_SRC, "app/api/seller/assistant/describe-product/route.ts"),
+    "utf8"
+  );
+  assert.ok(routeSrc.includes("INSUFFICIENT_PRODUCT_INPUT"));
 });

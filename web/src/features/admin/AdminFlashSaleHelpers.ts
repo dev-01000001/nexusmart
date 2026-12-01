@@ -10,6 +10,7 @@ export const MAX_FLASH_SALE_CATEGORIES = 50;
 export const FLASH_SALE_ITEMS_PAGE_SIZE = 100;
 export const FLASH_SALE_ITEMS_MAX_PAGES = 5;
 export const FLASH_SALE_PENDING_MAX_PAGES = 100;
+export const FLASH_SALE_AUTO_REFRESH_INTERVAL_MS = 30_000;
 
 const ALLOWED_FLASH_SALE_ITEM_STATUSES = new Set(["PENDING", "APPROVED", "REJECTED"]);
 
@@ -396,4 +397,176 @@ export function computeFlashDiscountPercent(
     return null;
   }
   return Math.min(99, Math.round(((originalPriceVnd - flashPriceVnd) / originalPriceVnd) * 100));
+}
+
+export interface VoucherCampaignStateInput {
+  scope?: string;
+  status?: string;
+  is_active?: boolean;
+  starts_at?: string;
+  ends_at?: string;
+  used_count?: number;
+  quota?: number;
+  used_budget_vnd?: number;
+  budget_vnd?: number;
+}
+
+function isPlatformVoucherLive(v: VoucherCampaignStateInput, nowMs: number): boolean {
+  const st = (v.status ?? "").trim().toUpperCase();
+  if (st === "DELETED" || st === "PAUSED" || v.is_active === false) return false;
+  const start = v.starts_at ? Date.parse(v.starts_at) : Number.NaN;
+  const end = v.ends_at ? Date.parse(v.ends_at) : Number.NaN;
+  if (!Number.isNaN(end) && end <= nowMs) return false;
+  if (!Number.isNaN(start) && start > nowMs) return false;
+  return true;
+}
+
+function isPlatformVoucherEnded(v: VoucherCampaignStateInput, nowMs: number): boolean {
+  const st = (v.status ?? "").trim().toUpperCase();
+  if (st === "DELETED") return true;
+  const end = v.ends_at ? Date.parse(v.ends_at) : Number.NaN;
+  return !Number.isNaN(end) && end <= nowMs;
+}
+
+/**
+ * Returns true when at least one Flash Sale window or platform/freeship voucher is live,
+ * enabling bounded >=30s auto-refresh while the browser tab is visible (UC-A07 B5).
+ */
+export function hasLivePromotionCampaign(
+  flashSales: readonly { status?: string; starts_at?: string; ends_at?: string }[],
+  vouchers: readonly VoucherCampaignStateInput[],
+  nowMs: number
+): boolean {
+  if (flashSales.some((fs) => getFlashSaleWindowMeta(fs, nowMs).state === "ACTIVE")) {
+    return true;
+  }
+  return vouchers.some((v) => isPlatformVoucherLive(v, nowMs));
+}
+
+export interface FlashSaleWindowSummary {
+  approvedItemCount: number;
+  pendingItemCount: number;
+  rejectedItemCount: number;
+  participatingShopCount: number;
+  totalApprovedSlots: number;
+  soldSlots: number;
+  remainingSlots: number;
+  sellThroughPercent: number;
+  estimatedSalesVnd: number;
+}
+
+/**
+ * Builds an integer post-campaign / live-progress summary from a Flash Sale window's items
+ * (`total_slots`, `remaining_slots`, `flash_price_vnd`, `status`).
+ */
+export function buildFlashSaleWindowSummary(fs: {
+  items?: ReadonlyArray<{
+    shop_id?: string;
+    status?: string;
+    total_slots?: number;
+    remaining_slots?: number;
+    flash_price_vnd?: number;
+  }>;
+}): FlashSaleWindowSummary {
+  const items = fs.items ?? [];
+  let approvedItemCount = 0;
+  let pendingItemCount = 0;
+  let rejectedItemCount = 0;
+  let totalApprovedSlots = 0;
+  let soldSlots = 0;
+  let remainingSlots = 0;
+  let estimatedSalesVnd = 0;
+  const shopIds = new Set<string>();
+
+  for (const item of items) {
+    const st = (item.status ?? "").trim().toUpperCase();
+    if (st === "PENDING") {
+      pendingItemCount += 1;
+      continue;
+    }
+    if (st === "REJECTED") {
+      rejectedItemCount += 1;
+      continue;
+    }
+    if (st !== "APPROVED") continue;
+
+    approvedItemCount += 1;
+    if (item.shop_id) shopIds.add(item.shop_id);
+    const total = Math.max(0, Math.trunc(item.total_slots ?? 0));
+    const rem = Math.max(0, Math.min(total, Math.trunc(item.remaining_slots ?? 0)));
+    const sold = Math.max(0, total - rem);
+    const price = Math.max(0, Math.trunc(item.flash_price_vnd ?? 0));
+
+    totalApprovedSlots += total;
+    remainingSlots += rem;
+    soldSlots += sold;
+    estimatedSalesVnd += sold * price;
+  }
+
+  const sellThroughPercent =
+    totalApprovedSlots > 0 ? Math.round((soldSlots * 100) / totalApprovedSlots) : 0;
+
+  return {
+    approvedItemCount,
+    pendingItemCount,
+    rejectedItemCount,
+    participatingShopCount: shopIds.size,
+    totalApprovedSlots,
+    soldSlots,
+    remainingSlots,
+    sellThroughPercent,
+    estimatedSalesVnd,
+  };
+}
+
+export interface PlatformVouchersSummary {
+  totalCount: number;
+  liveCount: number;
+  endedCount: number;
+  totalUsedCount: number;
+  totalQuota: number;
+  totalUsedBudgetVnd: number;
+  totalCappedBudgetVnd: number;
+  hasUnlimitedBudgetVoucher: boolean;
+}
+
+/**
+ * Aggregates usage and spent budget (`used_budget_vnd`, integer VND) across platform vouchers.
+ */
+export function buildPlatformVouchersSummary(
+  vouchers: readonly VoucherCampaignStateInput[],
+  nowMs: number
+): PlatformVouchersSummary {
+  let liveCount = 0;
+  let endedCount = 0;
+  let totalUsedCount = 0;
+  let totalQuota = 0;
+  let totalUsedBudgetVnd = 0;
+  let totalCappedBudgetVnd = 0;
+  let hasUnlimitedBudgetVoucher = false;
+
+  for (const v of vouchers) {
+    if (isPlatformVoucherLive(v, nowMs)) liveCount += 1;
+    if (isPlatformVoucherEnded(v, nowMs)) endedCount += 1;
+    totalUsedCount += Math.max(0, Math.trunc(v.used_count ?? 0));
+    totalQuota += Math.max(0, Math.trunc(v.quota ?? 0));
+    totalUsedBudgetVnd += Math.max(0, Math.trunc(v.used_budget_vnd ?? 0));
+    const cap = Math.max(0, Math.trunc(v.budget_vnd ?? 0));
+    if (cap > 0) {
+      totalCappedBudgetVnd += cap;
+    } else {
+      hasUnlimitedBudgetVoucher = true;
+    }
+  }
+
+  return {
+    totalCount: vouchers.length,
+    liveCount,
+    endedCount,
+    totalUsedCount,
+    totalQuota,
+    totalUsedBudgetVnd,
+    totalCappedBudgetVnd,
+    hasUnlimitedBudgetVoucher,
+  };
 }

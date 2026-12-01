@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useMemo, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, Info, Plus, RefreshCw, Search, Ticket, Zap } from "lucide-react";
 import {
@@ -63,10 +63,14 @@ import {
   type AdminVoucherScope,
 } from "@/features/admin/adminComplaintsTypes";
 import {
+  buildFlashSaleWindowSummary,
+  buildPlatformVouchersSummary,
   canEndFlashSaleEarly,
   computeFlashDiscountPercent,
+  FLASH_SALE_AUTO_REFRESH_INTERVAL_MS,
   formatFlashSaleItemsNotice,
   getFlashSaleWindowMeta,
+  hasLivePromotionCampaign,
   loadAdminFlashSaleItems,
   MAX_FLASH_SALE_DISCOUNT_PERCENT,
   mergeFlashSaleItems,
@@ -80,6 +84,7 @@ import {
   DetailGrid,
   DetailItem,
   FilterSelect,
+  TableLoadingSkeleton,
   flashItemStatusTone,
   flashWindowStateTone,
   pillToneToStatusTone,
@@ -201,6 +206,7 @@ function FlashSaleWorkspace({
   const [itemsMeta, setItemsMeta] = useState<FlashSaleItemsLoadMeta | null>(initialItemsMeta);
   const [vouchers, setVouchers] = useState<GatewayVoucher[]>(initialVouchers);
   const [vouchersLoading, setVouchersLoading] = useState(false);
+  const [vouchersError, setVouchersError] = useState<string | null>(null);
 
   // Platform voucher create / edit sheet state (UC-A07)
   const [voucherSheetOpen, setVoucherSheetOpen] = useState(false);
@@ -235,7 +241,8 @@ function FlashSaleWorkspace({
   const [windowStatusFilter, setWindowStatusFilter] = useState<WindowStatusFilter>("");
   const [windowsLoading, setWindowsLoading] = useState(false);
   const [query, setQuery] = useState(initialQuery);
-  const [now] = useState(() => serverNowMs ?? Date.now());
+  const [now, setNow] = useState(() => serverNowMs ?? Date.now());
+  const autoRefreshingRef = useRef(false);
 
   // A3 Create form view state (inline A3 view with SaveBar + per-field FieldError)
   const [mode, setMode] = useState<"list" | "create">("list");
@@ -293,8 +300,9 @@ function FlashSaleWorkspace({
   };
 
   const reloadFlashSales = useCallback(
-    async (statusFilter: WindowStatusFilter) => {
-      setWindowsLoading(true);
+    async (statusFilter: WindowStatusFilter, opts?: { silent?: boolean }) => {
+      const silent = Boolean(opts?.silent);
+      if (!silent) setWindowsLoading(true);
       try {
         const qs = new URLSearchParams({ page: "1", page_size: "50" });
         if (statusFilter) qs.set("status", statusFilter);
@@ -321,7 +329,7 @@ function FlashSaleWorkspace({
           itemsLoaded = itemsSettled.value;
           setItemsMeta(itemsLoaded.meta);
           setItemsError(itemsLoaded.error);
-        } else {
+        } else if (!silent) {
           setItemsError(
             getErrorMessage(
               itemsSettled.reason,
@@ -335,7 +343,7 @@ function FlashSaleWorkspace({
           setFlashSales(
             itemsLoaded ? mergeFlashSaleItems(nextSales, itemsLoaded.items) : nextSales
           );
-        } else {
+        } else if (!silent) {
           showToast(
             getErrorMessage(
               salesSettled.reason,
@@ -347,28 +355,79 @@ function FlashSaleWorkspace({
           }
         }
       } finally {
-        setWindowsLoading(false);
+        if (!silent) setWindowsLoading(false);
       }
     },
     [showToast]
   );
 
-  const reloadVouchers = useCallback(async () => {
-    if (!canReadVouchers) return;
-    setVouchersLoading(true);
-    try {
-      const res = await api<{ vouchers: GatewayVoucher[] }>(
-        "/api/admin/vouchers?include_inactive=true"
-      );
-      setVouchers(res.vouchers ?? []);
-    } catch (err) {
-      showToast(
-        getErrorMessage(err, "Không thể tải danh sách mã giảm giá của nền tảng. Vui lòng thử lại.")
-      );
-    } finally {
-      setVouchersLoading(false);
-    }
-  }, [canReadVouchers, showToast]);
+  const reloadVouchers = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (!canReadVouchers) return;
+      const silent = Boolean(opts?.silent);
+      if (!silent) {
+        setVouchersLoading(true);
+        setVouchersError(null);
+      }
+      try {
+        const res = await api<{ vouchers: GatewayVoucher[] }>(
+          "/api/admin/vouchers?include_inactive=true"
+        );
+        setVouchers(res.vouchers ?? []);
+        setVouchersError(null);
+      } catch (err) {
+        if (!silent) {
+          const msg = getErrorMessage(
+            err,
+            "Không thể tải danh sách mã giảm giá của nền tảng. Vui lòng thử lại."
+          );
+          setVouchersError(msg);
+          showToast(msg);
+        }
+      } finally {
+        if (!silent) setVouchersLoading(false);
+      }
+    },
+    [canReadVouchers, showToast]
+  );
+
+  const hasLiveCampaign = useMemo(
+    () => hasLivePromotionCampaign(flashSales, vouchers, now),
+    [flashSales, vouchers, now]
+  );
+
+  const vouchersSummary = useMemo(
+    () => buildPlatformVouchersSummary(vouchers, now),
+    [vouchers, now]
+  );
+
+  // UC-A07 B5: auto-refresh live campaigns every >=30s ONLY while tab is visible; clean up on unmount.
+  useEffect(() => {
+    if (!hasLiveCampaign || mode !== "list") return;
+    const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (autoRefreshingRef.current || voucherSheetOpen) return;
+      autoRefreshingRef.current = true;
+      setNow(Date.now());
+      void Promise.allSettled([
+        reloadFlashSales(windowStatusFilter, { silent: true }),
+        canReadVouchers ? reloadVouchers({ silent: true }) : Promise.resolve(),
+      ]).finally(() => {
+        autoRefreshingRef.current = false;
+      });
+    }, FLASH_SALE_AUTO_REFRESH_INTERVAL_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [
+    hasLiveCampaign,
+    mode,
+    voucherSheetOpen,
+    windowStatusFilter,
+    canReadVouchers,
+    reloadFlashSales,
+    reloadVouchers,
+  ]);
 
   const openCreateVoucherSheet = () => {
     const range = defaultVoucherRange(Date.now());
@@ -1209,7 +1268,11 @@ function FlashSaleWorkspace({
               </TabsTrigger>
               {canReadVouchers ? (
                 <TabsTrigger value="vouchers">
-                  <span>Mã giảm giá của nền tảng (chỉ đọc)</span>
+                  <span>
+                    {canWriteVouchers
+                      ? "Mã giảm giá của nền tảng"
+                      : "Mã giảm giá của nền tảng (chỉ đọc)"}
+                  </span>
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {formatInt(vouchers.length)}
                   </span>
@@ -1218,7 +1281,14 @@ function FlashSaleWorkspace({
               <TabsTrigger value="coins">Xu (chỉ đọc)</TabsTrigger>
             </TabsList>
           </div>
-          <span className="text-xs text-muted-foreground">Giờ Việt Nam (GMT+7)</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {hasLiveCampaign ? (
+              <Badge variant="success" className="text-[11px]">
+                Tự làm mới mỗi 30 giây
+              </Badge>
+            ) : null}
+            <span>Giờ Việt Nam (GMT+7)</span>
+          </div>
         </div>
 
         {/* TAB 1: SLOTS */}
@@ -1461,14 +1531,39 @@ function FlashSaleWorkspace({
               </div>
             </div>
 
-            {visibleWindows.length === 0 ? (
+            {windowsLoading ? (
+              <div className="p-4">
+                <TableLoadingSkeleton rows={4} label="Đang tải danh sách khung giờ Flash Sale..." />
+              </div>
+            ) : visibleWindows.length === 0 ? (
               <div className="p-4">
                 <EmptyState
                   icon={Zap}
-                  title="Chưa có khung giờ nào"
-                  description="Mở khung giờ Flash Sale mới để các cửa hàng đăng ký sản phẩm ưu đãi."
+                  title={
+                    query.trim() || windowStatusFilter
+                      ? "Không tìm thấy khung giờ phù hợp"
+                      : "Chưa có khung giờ nào"
+                  }
+                  description={
+                    query.trim() || windowStatusFilter
+                      ? "Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
+                      : "Mở khung giờ Flash Sale mới để các cửa hàng đăng ký sản phẩm ưu đãi."
+                  }
                   action={
-                    canWriteFlashSales ? (
+                    query.trim() || windowStatusFilter ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setQuery("");
+                          setWindowStatusFilter("");
+                          void reloadFlashSales("");
+                        }}
+                      >
+                        Xóa bộ lọc
+                      </Button>
+                    ) : canWriteFlashSales ? (
                       <Button type="button" size="sm" onClick={openCreateView}>
                         <Plus className="size-4" aria-hidden="true" />
                         <span>Mở khung giờ</span>
@@ -1611,6 +1706,62 @@ function FlashSaleWorkspace({
               </Alert>
             ) : null}
 
+            {vouchers.length > 0 ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-border bg-card p-3.5">
+                  <div className="text-xs text-muted-foreground">Ngân sách đã dùng</div>
+                  <div className="mt-1 text-base font-semibold text-foreground tabular-nums">
+                    {formatVnd(vouchersSummary.totalUsedBudgetVnd)}
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                    {vouchersSummary.totalCappedBudgetVnd > 0
+                      ? `Hạn mức có trần ${formatVnd(vouchersSummary.totalCappedBudgetVnd)}${vouchersSummary.hasUnlimitedBudgetVoucher ? " (+ mã không giới hạn)" : ""}`
+                      : "Các mã hiện không đặt trần ngân sách"}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border bg-card p-3.5">
+                  <div className="text-xs text-muted-foreground">Lượt sử dụng</div>
+                  <div className="mt-1 text-base font-semibold text-foreground tabular-nums">
+                    {formatInt(vouchersSummary.totalUsedCount)} /{" "}
+                    {formatInt(vouchersSummary.totalQuota)}
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                    {vouchersSummary.totalQuota > 0
+                      ? `${Math.round((vouchersSummary.totalUsedCount * 100) / vouchersSummary.totalQuota)}% tổng lượt phát hành`
+                      : "Chưa có lượt phát hành"}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border bg-card p-3.5">
+                  <div className="text-xs text-muted-foreground">Tình trạng chương trình</div>
+                  <div className="mt-1 text-base font-semibold text-foreground tabular-nums">
+                    {formatInt(vouchersSummary.liveCount)} đang chạy
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                    {formatInt(vouchersSummary.endedCount)} đã kết thúc ·{" "}
+                    {formatInt(vouchersSummary.totalCount)} tổng mã
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {vouchersError ? (
+              <Alert variant="destructive">
+                <AlertCircle className="size-4" aria-hidden="true" />
+                <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-2">
+                  <span>{vouchersError}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={vouchersLoading}
+                    onClick={() => void reloadVouchers()}
+                  >
+                    Thử lại
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
             <IndexTable
               toolbar={
                 <div className="flex flex-wrap items-center gap-2">
@@ -1653,18 +1804,40 @@ function FlashSaleWorkspace({
                 </span>
               </div>
 
-              {visibleVouchers.length === 0 ? (
+              {vouchersLoading ? (
+                <div className="p-4">
+                  <TableLoadingSkeleton
+                    rows={4}
+                    label="Đang tải danh sách mã giảm giá của nền tảng..."
+                  />
+                </div>
+              ) : visibleVouchers.length === 0 ? (
                 <div className="p-4">
                   <EmptyState
                     icon={Ticket}
-                    title="Chưa có mã giảm giá nào của nền tảng"
+                    title={
+                      query.trim() && vouchers.length > 0
+                        ? "Không tìm thấy mã giảm giá phù hợp"
+                        : "Chưa có mã giảm giá nào của nền tảng"
+                    }
                     description={
-                      canWriteVouchers
-                        ? "Tạo mã giảm giá toàn nền tảng hoặc miễn phí vận chuyển đầu tiên."
-                        : undefined
+                      query.trim() && vouchers.length > 0
+                        ? "Thử từ khóa khác hoặc xóa từ khóa tìm kiếm để xem toàn bộ danh sách."
+                        : canWriteVouchers
+                          ? "Tạo mã giảm giá toàn nền tảng hoặc miễn phí vận chuyển đầu tiên."
+                          : undefined
                     }
                     action={
-                      canWriteVouchers ? (
+                      query.trim() && vouchers.length > 0 ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setQuery("")}
+                        >
+                          Xóa từ khóa
+                        </Button>
+                      ) : canWriteVouchers ? (
                         <Button type="button" size="sm" onClick={openCreateVoucherSheet}>
                           <Plus className="size-4" aria-hidden="true" />
                           <span>Tạo mã giảm giá</span>
@@ -1975,6 +2148,55 @@ function FlashSaleWorkspace({
                       : "Tất cả danh mục"}
                   </DetailItem>
                 </DetailGrid>
+
+                {(() => {
+                  const windowMeta = getFlashSaleWindowMeta(sheetWindowData, now);
+                  const summary = buildFlashSaleWindowSummary(sheetWindowData);
+                  const summaryHeading =
+                    windowMeta.state === "ENDED"
+                      ? "Báo cáo tổng kết khung giờ"
+                      : "Tiến độ khung giờ";
+                  return (
+                    <div className="space-y-2.5 rounded-lg border border-border bg-muted/30 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-xs font-semibold text-foreground">{summaryHeading}</h3>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {formatInt(summary.participatingShopCount)} cửa hàng ·{" "}
+                          {formatInt(summary.approvedItemCount)} SKU đã duyệt
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="rounded-md border border-border bg-card p-2.5">
+                          <div className="text-[11px] text-muted-foreground">Suất đã bán</div>
+                          <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                            {formatInt(summary.soldSlots)} / {formatInt(summary.totalApprovedSlots)}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground tabular-nums">
+                            Tỷ lệ bán {formatInt(summary.sellThroughPercent)}% · Còn{" "}
+                            {formatInt(summary.remainingSlots)} suất
+                          </div>
+                        </div>
+                        <div className="rounded-md border border-border bg-card p-2.5">
+                          <div className="text-[11px] text-muted-foreground">
+                            Doanh số ước tính (suất bán)
+                          </div>
+                          <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                            {formatVnd(summary.estimatedSalesVnd)}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground tabular-nums">
+                            {formatInt(summary.pendingItemCount)} chờ duyệt ·{" "}
+                            {formatInt(summary.rejectedItemCount)} từ chối
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Số liệu tổng hợp từ suất Flash Sale đã đặt (chưa trừ đơn hủy sau khi đặt;
+                        báo cáo doanh thu ròng &amp; số khách mua cần API tổng kết chiến dịch phía
+                        backend).
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {canWriteFlashSales && canEndFlashSaleEarly(sheetWindowData, now) ? (
                   <div>

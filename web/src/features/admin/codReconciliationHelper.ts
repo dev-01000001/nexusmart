@@ -1,4 +1,40 @@
-import { formatCarrierLabel, formatVnd } from "../../lib/format.ts";
+import { formatCarrierLabel, formatVnd, GATEWAY_PAYMENT_METHOD_LABELS } from "../../lib/format.ts";
+import { getOptionalSalesChannelMeta } from "../../lib/salesChannel.ts";
+import { getReconItemStatusMeta } from "./adminApiTypes.ts";
+
+export const UTF8_BOM = "\uFEFF";
+
+const RECON_PROVIDER_LABELS: Readonly<Record<string, string>> = {
+  vietqr: GATEWAY_PAYMENT_METHOD_LABELS.VIETQR,
+  sepay: "SePay (VietQR)",
+  payos: "payOS (VietQR)",
+  zalopay: GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY,
+  cod: GATEWAY_PAYMENT_METHOD_LABELS.COD,
+  mock: "Mô phỏng (Mock)",
+};
+
+/**
+ * Formats reconciliation provider / carrier codes (`vietqr`, `sepay`, `payos`, `ghn`,
+ * `ghtk`, `mock_express`) into readable Vietnamese labels without leaking raw snake_case.
+ */
+export function formatReconciliationProviderLabel(
+  provider: string | null | undefined,
+  kind?: string | null
+): string {
+  const raw = (provider ?? "").trim();
+  const normalizedKind = (kind ?? "").trim().toLowerCase();
+  if (!raw) {
+    return normalizedKind === "cod_file" ? "Đơn vị vận chuyển" : "VietQR";
+  }
+  const key = raw.toLowerCase();
+  if (normalizedKind === "cod_file") {
+    return formatCarrierLabel(raw);
+  }
+  if (RECON_PROVIDER_LABELS[key]) {
+    return RECON_PROVIDER_LABELS[key];
+  }
+  return formatCarrierLabel(raw);
+}
 
 export const MAX_COD_CSV_BYTES = 2 * 1024 * 1024;
 export const MAX_COD_CSV_ROWS = 5000;
@@ -190,4 +226,140 @@ export function formatReconciliationNote(note: string | undefined): string {
   }
 
   return VN_DIACRITIC_RE.test(trimmed) ? trimmed : "Ghi chú từ hệ thống đối soát";
+}
+
+const CSV_FORMULA_PREFIX_RE = /^(?:[\s\t\r\n]*[=+\-@]|[\t\r\n])/;
+
+/**
+ * Escapes a single CSV cell per RFC 4180 while neutralizing spreadsheet formula injection
+ * (`=`, `+`, `-`, `@`, tab/CR/LF or leading whitespace + formula char -> prefixed with `'`).
+ * Numbers are serialized as unformatted integers (VND).
+ */
+export function sanitizeCsvCell(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? String(Math.trunc(value)) : "0";
+  }
+  let text = String(value);
+  if (CSV_FORMULA_PREFIX_RE.test(text)) {
+    text = `'${text}`;
+  }
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+/**
+ * Builds a UTF-8 with BOM CSV document using CRLF line endings for Vietnamese Excel compatibility.
+ */
+export function buildCsvDocument(
+  headers: readonly string[],
+  rows: ReadonlyArray<ReadonlyArray<string | number | null | undefined>>
+): string {
+  const lines: string[] = [headers.map((h) => sanitizeCsvCell(h)).join(",")];
+  for (const row of rows) {
+    lines.push(row.map((cell) => sanitizeCsvCell(cell)).join(","));
+  }
+  return `${UTF8_BOM}${lines.join("\r\n")}\r\n`;
+}
+
+function sanitizeFilenameSegment(raw: string | null | undefined, maxLen = 24): string {
+  return (raw ?? "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, maxLen);
+}
+
+export interface OnlineReconciliationCsvItem {
+  payment_id?: string | null;
+  provider_tx_id?: string | null;
+  sales_channel?: string | null;
+  local_amount_vnd?: number | null;
+  provider_amount_vnd?: number | null;
+  status: string;
+  note?: string | null;
+}
+
+export function buildOnlineReconciliationCsv(report: {
+  items: readonly OnlineReconciliationCsvItem[];
+}): string {
+  const headers = [
+    "Mã giao dịch nội bộ",
+    "Mã tham chiếu cổng",
+    "Kênh bán",
+    "Số tiền nội bộ (VND)",
+    "Số tiền sao kê (VND)",
+    "Trạng thái",
+    "Ghi chú",
+  ];
+  const rows = (report.items ?? []).map((item) => [
+    item.payment_id ?? "",
+    item.provider_tx_id ?? "",
+    getOptionalSalesChannelMeta(item.sales_channel)?.label ?? "",
+    typeof item.local_amount_vnd === "number" ? Math.trunc(item.local_amount_vnd) : 0,
+    typeof item.provider_amount_vnd === "number" ? Math.trunc(item.provider_amount_vnd) : 0,
+    getReconItemStatusMeta(item.status).label,
+    formatReconciliationNote(item.note ?? undefined),
+  ]);
+  return buildCsvDocument(headers, rows);
+}
+
+export function buildOnlineReconciliationCsvFilename(
+  dateIso: string | null | undefined,
+  runId: string | null | undefined
+): string {
+  const datePart = sanitizeFilenameSegment(dateIso, 16) || "ngay";
+  const runPart = sanitizeFilenameSegment(runId, 12);
+  return runPart ? `doi-soat-online-${datePart}-${runPart}.csv` : `doi-soat-online-${datePart}.csv`;
+}
+
+export interface CodReconciliationCsvItem {
+  line_number?: number | null;
+  tracking_code?: string | null;
+  provider_tx_id?: string | null;
+  local_amount_vnd?: number | null;
+  provider_amount_vnd?: number | null;
+  status: string;
+  note?: string | null;
+}
+
+export function buildCodReconciliationCsv(codResult: {
+  items: readonly CodReconciliationCsvItem[];
+}): string {
+  const headers = [
+    "Dòng",
+    "Mã vận đơn",
+    "Mã tham chiếu",
+    "Số tiền hệ thống (VND)",
+    "Số tiền đơn vị vận chuyển (VND)",
+    "Trạng thái",
+    "Ghi chú",
+  ];
+  const rows = (codResult.items ?? []).map((item, idx) => [
+    typeof item.line_number === "number" && Number.isFinite(item.line_number)
+      ? Math.trunc(item.line_number)
+      : idx + 1,
+    item.tracking_code ?? "",
+    item.provider_tx_id ?? "",
+    typeof item.local_amount_vnd === "number" ? Math.trunc(item.local_amount_vnd) : 0,
+    typeof item.provider_amount_vnd === "number" ? Math.trunc(item.provider_amount_vnd) : 0,
+    getReconItemStatusMeta(item.status).label,
+    formatReconciliationNote(item.note ?? undefined),
+  ]);
+  return buildCsvDocument(headers, rows);
+}
+
+export function buildCodReconciliationCsvFilename(run?: {
+  provider?: string | null;
+  run_date?: string | null;
+  run_id?: string | null;
+}): string {
+  const providerPart = sanitizeFilenameSegment(run?.provider, 16) || "cod";
+  const datePart = sanitizeFilenameSegment(run?.run_date, 16) || "ngay";
+  const runPart = sanitizeFilenameSegment(run?.run_id, 12);
+  return runPart
+    ? `doi-soat-cod-${providerPart}-${datePart}-${runPart}.csv`
+    : `doi-soat-cod-${providerPart}-${datePart}.csv`;
 }

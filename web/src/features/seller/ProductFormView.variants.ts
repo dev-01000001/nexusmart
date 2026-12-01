@@ -522,3 +522,62 @@ export function buildDescribeProductAttributes(
   }
   return out;
 }
+
+export const MIN_DESCRIBE_PRODUCT_NAME_LEN = 3;
+
+export interface DescribeProductReadinessResult {
+  ready: boolean;
+  reason: string | null;
+  focusField: "name" | "categoryId" | null;
+  cleanAttributes: Record<string, string>;
+}
+
+/**
+ * Matches backend `services/assistant/internal/service/seller.go` (`DescribeProduct`) and BFF
+ * `validateDescribeProductInput` thresholds:
+ * - `name.trim().length >= 3`
+ * - At least `categoryName` OR one non-internal variant attribute must be present.
+ */
+export function evaluateDescribeProductReadiness(input: {
+  name?: string | null;
+  categoryName?: string | null;
+  attributes?: Record<string, string> | null;
+}): DescribeProductReadinessResult {
+  const cleanName = (input.name ?? "").trim();
+  const cleanCategory = (input.categoryName ?? "").trim();
+  const cleanAttributes = stripInternalDescribeAttributes(input.attributes ?? {});
+  const hasName = cleanName.length >= MIN_DESCRIBE_PRODUCT_NAME_LEN;
+  const hasContext = Boolean(cleanCategory) || Object.keys(cleanAttributes).length > 0;
+
+  if (!hasName && !hasContext) {
+    return {
+      ready: false,
+      reason: `Thông tin đầu vào quá ít: cần nhập tên sản phẩm tối thiểu ${MIN_DESCRIBE_PRODUCT_NAME_LEN} ký tự và chọn danh mục sản phẩm hoặc thêm ít nhất 1 thuộc tính phân loại (ví dụ: màu sắc, kích cỡ) để AI tạo mô tả.`,
+      focusField: "name",
+      cleanAttributes,
+    };
+  }
+  if (!hasName) {
+    return {
+      ready: false,
+      reason: `Tên sản phẩm cần tối thiểu ${MIN_DESCRIBE_PRODUCT_NAME_LEN} ký tự trước khi tạo mô tả bằng AI.`,
+      focusField: "name",
+      cleanAttributes,
+    };
+  }
+  if (!hasContext) {
+    return {
+      ready: false,
+      reason:
+        "Thông tin đầu vào quá ít: vui lòng chọn danh mục sản phẩm hoặc thêm ít nhất 1 thuộc tính phân loại (ví dụ: màu sắc, kích cỡ) trước khi tạo mô tả bằng AI.",
+      focusField: "categoryId",
+      cleanAttributes,
+    };
+  }
+  return {
+    ready: true,
+    reason: null,
+    focusField: null,
+    cleanAttributes,
+  };
+}

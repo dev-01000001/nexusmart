@@ -5,11 +5,15 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  FLASH_SALE_AUTO_REFRESH_INTERVAL_MS,
+  buildFlashSaleWindowSummary,
+  buildPlatformVouchersSummary,
   canEndFlashSaleEarly,
   collectPaginatedFlashSaleItems,
   computeFlashDiscountPercent,
   formatFlashSaleItemsNotice,
   getFlashSaleWindowMeta,
+  hasLivePromotionCampaign,
   loadAdminFlashSaleItems,
   mergeFlashSaleItems,
   validateApproveFlashSaleItemInput,
@@ -534,4 +538,124 @@ test("UC-A07: admin platform voucher create/update validation, VN datetime round
   assert.ok(clientSrc.includes('"/api/admin/vouchers"'));
   assert.ok(clientSrc.includes("/api/admin/vouchers/"));
   assert.ok(clientSrc.includes("used_budget_vnd"));
+});
+
+test("UC-A07 B5: live campaign detection, >=30s auto-refresh interval, and post-campaign summaries", () => {
+  assert.ok(FLASH_SALE_AUTO_REFRESH_INTERVAL_MS >= 30_000);
+
+  const nowMs = Date.parse("2026-12-02T05:00:00Z");
+  const liveWindow = {
+    id: "fs-live",
+    status: "ACTIVE",
+    starts_at: "2026-12-02T04:00:00Z",
+    ends_at: "2026-12-02T06:00:00Z",
+  };
+  const endedWindow = {
+    id: "fs-ended",
+    status: "ENDED",
+    starts_at: "2026-12-01T04:00:00Z",
+    ends_at: "2026-12-01T06:00:00Z",
+  };
+  const liveVoucher = {
+    scope: "PLATFORM",
+    status: "ACTIVE",
+    is_active: true,
+    starts_at: "2026-12-01T00:00:00Z",
+    ends_at: "2026-12-10T00:00:00Z",
+    used_count: 15,
+    quota: 100,
+    used_budget_vnd: 450_000,
+    budget_vnd: 5_000_000,
+  };
+  const pausedVoucher = {
+    ...liveVoucher,
+    status: "PAUSED",
+    is_active: false,
+  };
+  const endedVoucher = {
+    scope: "FREESHIP",
+    status: "ACTIVE",
+    is_active: true,
+    starts_at: "2026-11-01T00:00:00Z",
+    ends_at: "2026-11-30T00:00:00Z",
+    used_count: 40,
+    quota: 50,
+    used_budget_vnd: 1_200_000,
+    budget_vnd: 0,
+  };
+
+  assert.equal(hasLivePromotionCampaign([liveWindow], [], nowMs), true);
+  assert.equal(hasLivePromotionCampaign([endedWindow], [liveVoucher], nowMs), true);
+  assert.equal(
+    hasLivePromotionCampaign([endedWindow], [pausedVoucher, endedVoucher], nowMs),
+    false
+  );
+  assert.equal(hasLivePromotionCampaign([], [], nowMs), false);
+
+  const winSummary = buildFlashSaleWindowSummary({
+    items: [
+      {
+        shop_id: "shop-1",
+        status: "APPROVED",
+        total_slots: 20,
+        remaining_slots: 5,
+        flash_price_vnd: 100_000,
+      },
+      {
+        shop_id: "shop-2",
+        status: "APPROVED",
+        total_slots: 30,
+        remaining_slots: 20,
+        flash_price_vnd: 200_000,
+      },
+      {
+        shop_id: "shop-1",
+        status: "PENDING",
+        total_slots: 10,
+        remaining_slots: 10,
+        flash_price_vnd: 50_000,
+      },
+      {
+        shop_id: "shop-3",
+        status: "REJECTED",
+        total_slots: 5,
+        remaining_slots: 5,
+        flash_price_vnd: 50_000,
+      },
+    ],
+  });
+  assert.deepEqual(winSummary, {
+    approvedItemCount: 2,
+    pendingItemCount: 1,
+    rejectedItemCount: 1,
+    participatingShopCount: 2,
+    totalApprovedSlots: 50,
+    soldSlots: 25,
+    remainingSlots: 25,
+    sellThroughPercent: 50,
+    estimatedSalesVnd: 15 * 100_000 + 10 * 200_000,
+  });
+
+  const voucherSummary = buildPlatformVouchersSummary([liveVoucher, endedVoucher], nowMs);
+  assert.deepEqual(voucherSummary, {
+    totalCount: 2,
+    liveCount: 1,
+    endedCount: 1,
+    totalUsedCount: 55,
+    totalQuota: 150,
+    totalUsedBudgetVnd: 1_650_000,
+    totalCappedBudgetVnd: 5_000_000,
+    hasUnlimitedBudgetVoucher: true,
+  });
+
+  const clientSrc = readFileSync(
+    resolve(WEB_SRC, "app/(admin)/admin/flash-sale/AdminFlashSaleClient.tsx"),
+    "utf8"
+  );
+  assert.ok(clientSrc.includes("FLASH_SALE_AUTO_REFRESH_INTERVAL_MS"));
+  assert.ok(clientSrc.includes("document.visibilityState"));
+  assert.ok(clientSrc.includes("clearInterval"));
+  assert.ok(clientSrc.includes("hasLivePromotionCampaign("));
+  assert.ok(clientSrc.includes("buildFlashSaleWindowSummary("));
+  assert.ok(clientSrc.includes("buildPlatformVouchersSummary("));
 });

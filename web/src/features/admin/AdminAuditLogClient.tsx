@@ -39,9 +39,11 @@ import { AdminStateGate, AdminSuspenseFallback } from "./AdminStateGate";
 import type { GwAuditLog } from "./adminApiTypes";
 import { ADMIN_AUDIT_TARGET_TYPE_LABELS, getAdminAuditTargetTypeLabel } from "./types";
 import {
+  buildAuditLogBrowserUrlQuery,
   buildAuditLogsQueryParams,
   filterAuditLogsClientSide,
   getAdminAuditActionLabelVi,
+  type AuditLogUrlFilters,
 } from "./AdminAuditHelpers";
 import {
   DetailGrid,
@@ -87,37 +89,47 @@ function parseJsonEntries(raw: string): Array<[string, string]> | null {
 export interface AdminAuditLogClientProps {
   initialLogs: GwAuditLog[];
   initialTotal?: number;
+  initialFilters?: Partial<AuditLogUrlFilters>;
   loadError: string | null;
 }
 
 function AuditLogContent({
   initialLogs,
   initialTotal,
+  initialFilters,
   loadError: initialError,
   initialQuery,
 }: {
   initialLogs: GwAuditLog[];
   initialTotal: number;
+  initialFilters?: Partial<AuditLogUrlFilters>;
   loadError: string | null;
   initialQuery: string;
 }) {
   const [logs, setLogs] = useState<GwAuditLog[]>(initialLogs);
   const [total, setTotal] = useState<number>(initialTotal);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(initialFilters?.page ?? 1);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(initialError);
 
   // Server-side filters (forwarded to GET /api/admin/audit-logs -> gateway ListAuditLogs)
-  const [targetType, setTargetType] = useState("");
-  const [actorId, setActorId] = useState("");
-  const [targetId, setTargetId] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [targetType, setTargetType] = useState(initialFilters?.targetType ?? "");
+  const [actorId, setActorId] = useState(initialFilters?.actorId ?? "");
+  const [targetId, setTargetId] = useState(initialFilters?.targetId ?? "");
+  const [fromDate, setFromDate] = useState(initialFilters?.fromDate ?? "");
+  const [toDate, setToDate] = useState(initialFilters?.toDate ?? "");
 
-  // Client-side filters over returned page (gateway ListAuditLogs does not accept `action` param)
+  // Client-side filters over returned page (gateway ListAuditLogs does not support `action` or `actor_role`)
   const [actionQuery, setActionQuery] = useState(initialQuery);
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [selectedLog, setSelectedLog] = useState<GwAuditLog | null>(null);
+
+  const syncBrowserUrl = useCallback((next: AuditLogUrlFilters) => {
+    if (typeof window === "undefined") return;
+    const qs = buildAuditLogBrowserUrlQuery(next);
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, "", nextUrl);
+  }, []);
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -177,11 +189,21 @@ function AuditLogContent({
       setLoadError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
       return;
     }
+    const next: AuditLogUrlFilters = { targetType, actorId, targetId, fromDate, toDate, page: 1 };
     setPage(1);
-    void fetchLogs({ targetType, actorId, targetId, fromDate, toDate, page: 1 });
+    syncBrowserUrl(next);
+    void fetchLogs(next);
   };
 
   const handleResetFilters = () => {
+    const empty: AuditLogUrlFilters = {
+      targetType: "",
+      actorId: "",
+      targetId: "",
+      fromDate: "",
+      toDate: "",
+      page: 1,
+    };
     setTargetType("");
     setActorId("");
     setTargetId("");
@@ -190,19 +212,22 @@ function AuditLogContent({
     setActionQuery("");
     setRoleFilter("all");
     setPage(1);
-    void fetchLogs({
-      targetType: "",
-      actorId: "",
-      targetId: "",
-      fromDate: "",
-      toDate: "",
-      page: 1,
-    });
+    syncBrowserUrl(empty);
+    void fetchLogs(empty);
   };
 
   const handlePageChange = (nextPage: number) => {
+    const next: AuditLogUrlFilters = {
+      targetType,
+      actorId,
+      targetId,
+      fromDate,
+      toDate,
+      page: nextPage,
+    };
     setPage(nextPage);
-    void fetchLogs({ targetType, actorId, targetId, fromDate, toDate, page: nextPage });
+    syncBrowserUrl(next);
+    void fetchLogs(next);
   };
 
   const filtered = useMemo(
@@ -292,7 +317,7 @@ function AuditLogContent({
 
             <Field className="gap-1.5 sm:col-span-2 lg:col-span-2">
               <FieldLabel htmlFor="audit-action-query">
-                Lọc hành động / lý do (trang hiện tại)
+                Hành động / lý do (Lọc trong trang hiện tại)
               </FieldLabel>
               <div className="relative">
                 <Search
@@ -311,19 +336,22 @@ function AuditLogContent({
             </Field>
 
             <Field className="gap-1.5">
-              <FieldLabel htmlFor="audit-role-filter">Vai trò thực hiện</FieldLabel>
+              <FieldLabel htmlFor="audit-role-filter">
+                Vai trò thực hiện (Lọc trong trang hiện tại)
+              </FieldLabel>
               <FilterSelect
                 id="audit-role-filter"
                 value={roleFilter}
                 onValueChange={setRoleFilter}
                 options={ROLE_FILTER_OPTIONS}
-                ariaLabel="Vai trò thực hiện"
+                ariaLabel="Vai trò thực hiện (lọc trong trang hiện tại)"
               />
             </Field>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 sm:col-span-2 lg:col-span-4">
               <span className="text-[13px] text-muted-foreground tabular-nums">
                 Hiển thị {formatInt(filtered.length)} / {formatInt(logs.length)} bản ghi trang này
+                {actionQuery.trim() || roleFilter !== "all" ? " · Lọc trong trang hiện tại" : ""}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -356,12 +384,34 @@ function AuditLogContent({
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={FileSearch}
-          title="Không tìm thấy bản ghi hoạt động phù hợp"
-          description="Thử thay đổi khoảng ngày, phân hệ hoặc từ khóa tìm kiếm để xem thêm bản ghi."
+          title={
+            logs.length > 0
+              ? "Không có bản ghi khớp bộ lọc trong trang hiện tại"
+              : "Không tìm thấy bản ghi hoạt động phù hợp"
+          }
+          description={
+            logs.length > 0
+              ? "Bộ lọc hành động và vai trò chỉ lọc trên trang hiện tại. Thử xóa bộ lọc trong trang hoặc chuyển trang khác."
+              : "Thử thay đổi khoảng ngày, phân hệ hoặc từ khóa tìm kiếm để xem thêm bản ghi."
+          }
           action={
-            <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
-              Đặt lại
-            </Button>
+            logs.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setActionQuery("");
+                  setRoleFilter("all");
+                }}
+              >
+                Xóa bộ lọc trong trang
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
+                Đặt lại
+              </Button>
+            )
           }
         />
       ) : (
@@ -594,6 +644,7 @@ export function AdminAuditLogClient(props: AdminAuditLogClientProps) {
           <AuditLogContent
             initialLogs={props.initialLogs}
             initialTotal={props.initialTotal ?? props.initialLogs.length}
+            initialFilters={props.initialFilters}
             loadError={props.loadError}
             initialQuery={initialQuery}
           />

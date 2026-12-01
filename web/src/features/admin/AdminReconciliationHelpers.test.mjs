@@ -30,11 +30,19 @@ import {
   validateSettleRefundInput,
 } from "./AdminReconciliationHelpers.ts";
 import {
+  UTF8_BOM,
   buildCodCarrierOptions,
+  buildCodReconciliationCsv,
+  buildCodReconciliationCsvFilename,
+  buildCsvDocument,
+  buildOnlineReconciliationCsv,
+  buildOnlineReconciliationCsvFilename,
   DEFAULT_COD_FALLBACK_CARRIER_CODES,
   formatReconciliationNote,
+  formatReconciliationProviderLabel,
   formatReconciliationReason,
   getReconciliationSourceTypeLabelVi,
+  sanitizeCsvCell,
 } from "./codReconciliationHelper.ts";
 import { getAdminPaymentMethodLabelVi, getReconciliationRunStatusMeta } from "./adminApiTypes.ts";
 import { getReconciliationQueueStatusMeta } from "./types.ts";
@@ -783,4 +791,105 @@ test("filterReconciliationQueueItems matches amount, phone, and approximate orde
   assert.ok(reconSrc.includes("filterReconciliationQueueItems("));
   assert.ok(reconSrc.includes("Lọc trong trang hiện tại"));
   assert.ok(reconSrc.includes("Thời gian giao dịch"));
+});
+
+test("UC-PAY03 + UC-PAY07: reconciliation CSV builders emit UTF-8 BOM, integer VND, RFC4180 escaping, and formula injection guards", () => {
+  // Cell escaping: commas, quotes, newlines
+  assert.equal(sanitizeCsvCell('Ghi chú, có "ngoặc"'), '"Ghi chú, có ""ngoặc"""');
+  assert.equal(sanitizeCsvCell("Dòng 1\nDòng 2"), '"Dòng 1\nDòng 2"');
+  assert.equal(sanitizeCsvCell("Dòng 1\r\nDòng 2"), '"Dòng 1\r\nDòng 2"');
+
+  // CSV injection guard for leading = + - @ (and leading whitespace before formula)
+  assert.equal(sanitizeCsvCell("=CMD|' /C calc'!A0"), "'=CMD|' /C calc'!A0");
+  assert.equal(sanitizeCsvCell("+1+2"), "'+1+2");
+  assert.equal(sanitizeCsvCell("-100+200"), "'-100+200");
+  assert.equal(sanitizeCsvCell("@SUM(A1:A2)"), "'@SUM(A1:A2)");
+  assert.equal(sanitizeCsvCell('  =HYPERLINK("http://evil")'), '"\'  =HYPERLINK(""http://evil"")"');
+
+  // Unformatted integer VND numbers
+  assert.equal(sanitizeCsvCell(229000), "229000");
+  assert.equal(sanitizeCsvCell(0), "0");
+
+  // UTF-8 BOM + CRLF rows
+  const doc = buildCsvDocument(["Cột A", "Số tiền"], [["=1+1", 150000]]);
+  assert.equal(doc.startsWith(UTF8_BOM), true);
+  assert.equal(doc, `${UTF8_BOM}Cột A,Số tiền\r\n'=1+1,150000\r\n`);
+
+  // Online daily reconciliation CSV (UC-PAY07)
+  const onlineCsv = buildOnlineReconciliationCsv({
+    run_id: "run-online-99887766",
+    items: [
+      {
+        payment_id: "pay-1",
+        provider_tx_id: "=VCB-01",
+        sales_channel: "STOREFRONT",
+        local_amount_vnd: 250000,
+        provider_amount_vnd: 240000,
+        status: "AMOUNT_MISMATCH",
+        note: 'Lệch tiền, "cần kiểm tra"',
+      },
+    ],
+  });
+  assert.equal(onlineCsv.startsWith(UTF8_BOM), true);
+  assert.ok(onlineCsv.includes("250000,240000"));
+  assert.equal(onlineCsv.includes("250.000"), false);
+  assert.ok(onlineCsv.includes("'=VCB-01"));
+  assert.ok(onlineCsv.includes("Website cửa hàng"));
+  assert.ok(onlineCsv.includes("Lệch số tiền"));
+  assert.ok(onlineCsv.includes('"Lệch tiền, ""cần kiểm tra"""'));
+  assert.equal(
+    buildOnlineReconciliationCsvFilename("2026-12-02", "run-online-99887766"),
+    "doi-soat-online-2026-12-02-run-online-9.csv"
+  );
+
+  // COD per-session reconciliation CSV (UC-PAY03)
+  const codCsv = buildCodReconciliationCsv({
+    run: {
+      run_id: "cod-run-1234567890",
+      provider: "ghn",
+      run_date: "2026-12-02",
+    },
+    items: [
+      {
+        line_number: 2,
+        tracking_code: "GHN-001",
+        provider_tx_id: "@EVIL",
+        local_amount_vnd: 330000,
+        provider_amount_vnd: 330000,
+        status: "MATCHED",
+        note: "matched and cleared cod_receivable into gateway_clearing",
+      },
+    ],
+  });
+  assert.equal(codCsv.startsWith(UTF8_BOM), true);
+  assert.ok(codCsv.includes("2,GHN-001,'@EVIL,330000,330000,Khớp,"));
+  assert.equal(
+    buildCodReconciliationCsvFilename({
+      run_id: "cod-run-1234567890",
+      provider: "ghn",
+      run_date: "2026-12-02",
+    }),
+    "doi-soat-cod-ghn-2026-12-02-cod-run-1234.csv"
+  );
+
+  // Client wiring check
+  const reconSrc = readFileSync(
+    resolve(WEB_SRC, "features/admin/AdminReconciliationClient.tsx"),
+    "utf8"
+  );
+  assert.ok(reconSrc.includes("buildOnlineReconciliationCsv("));
+  assert.ok(reconSrc.includes("buildCodReconciliationCsv("));
+  assert.ok(reconSrc.includes("Xuất CSV"));
+  assert.ok(reconSrc.includes("formatReconciliationProviderLabel("));
+
+  // Item 37: formatReconciliationProviderLabel hides raw provider/carrier snake_case
+  assert.equal(formatReconciliationProviderLabel("vietqr"), "Chuyển khoản VietQR");
+  assert.equal(formatReconciliationProviderLabel("sepay"), "SePay (VietQR)");
+  assert.equal(formatReconciliationProviderLabel("payos"), "payOS (VietQR)");
+  assert.equal(formatReconciliationProviderLabel("zalopay"), "Ví ZaloPay");
+  assert.equal(formatReconciliationProviderLabel("mock"), "Mô phỏng (Mock)");
+  assert.equal(
+    formatReconciliationProviderLabel("mock_express", "cod_file").includes("mock_express"),
+    false
+  );
 });

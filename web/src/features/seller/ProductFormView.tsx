@@ -82,6 +82,7 @@ import {
   buildSkuPayloadName,
   clampWeightGrams,
   DEFAULT_VARIANT_NAME,
+  evaluateDescribeProductReadiness,
   generateVariantCombinations,
   MAX_VARIANT_COMBINATIONS,
   MAX_VARIANT_OPTIONS,
@@ -574,17 +575,26 @@ export function ProductFormView({
     }
   };
 
+  const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
+
+  const describeReadiness = evaluateDescribeProductReadiness({
+    name,
+    categoryName: selectedCategoryName,
+    attributes: buildDescribeProductAttributes(skuRows),
+  });
+
   const handleGenerateDescription = async () => {
-    const cleanName = name.trim();
-    if (cleanName.length < 3) {
-      setAiError("Tên sản phẩm cần tối thiểu 3 ký tự trước khi tạo mô tả bằng AI.");
-      focusErrorField("name");
+    if (!describeReadiness.ready) {
+      setAiError(describeReadiness.reason);
+      if (describeReadiness.focusField) {
+        focusErrorField(describeReadiness.focusField);
+      }
       return;
     }
+    const cleanName = name.trim();
     setAiError(null);
     setAiLoading(true);
     try {
-      const attrSummary = buildDescribeProductAttributes(skuRows);
       const prices = skuRows.map((r) => Math.trunc(r.priceVnd)).filter((p) => p > 0);
       const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
 
@@ -592,8 +602,8 @@ export function ProductFormView({
         method: "POST",
         body: {
           name: cleanName,
-          category_name: categories.find((c) => c.id === categoryId)?.name ?? "",
-          attributes: attrSummary,
+          category_name: selectedCategoryName,
+          attributes: describeReadiness.cleanAttributes,
           price_vnd: minPrice,
           tone: aiTone,
         },
@@ -971,6 +981,12 @@ export function ProductFormView({
                           </Button>
                         </div>
                       </div>
+
+                      {!aiError && !describeReadiness.ready ? (
+                        <p className="text-xs text-muted-foreground" role="status">
+                          {describeReadiness.reason}
+                        </p>
+                      ) : null}
 
                       {aiError ? <FieldError>{aiError}</FieldError> : null}
 

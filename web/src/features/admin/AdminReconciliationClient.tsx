@@ -6,6 +6,7 @@ import {
   AlertCircle,
   Banknote,
   ClipboardCheck,
+  Download,
   FileSpreadsheet,
   Info,
   Plus,
@@ -114,8 +115,13 @@ import {
 } from "./adminApiTypes";
 import {
   buildCodCarrierOptions,
+  buildCodReconciliationCsv,
+  buildCodReconciliationCsvFilename,
+  buildOnlineReconciliationCsv,
+  buildOnlineReconciliationCsvFilename,
   COD_RESULT_PAGE_SIZE,
   formatReconciliationNote,
+  formatReconciliationProviderLabel,
   formatReconciliationReason,
   getReconciliationSourceTypeLabelVi,
   paginateCodItems,
@@ -302,6 +308,34 @@ function ReconciliationContent({
     () => carrierOptions.map((c) => ({ value: c.code, label: c.label })),
     [carrierOptions]
   );
+  const triggerCsvDownload = (csvContent: string, filename: string) => {
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleExportOnlineCsv = () => {
+    if (!report) return;
+    const csv = buildOnlineReconciliationCsv(report);
+    const filename = buildOnlineReconciliationCsvFilename(reportDate, report.run_id);
+    triggerCsvDownload(csv, filename);
+    showToast(`Đã xuất tệp ${filename}.`);
+  };
+
+  const handleExportCodCsv = () => {
+    if (!codResult) return;
+    const csv = buildCodReconciliationCsv(codResult);
+    const filename = buildCodReconciliationCsvFilename(codResult.run);
+    triggerCsvDownload(csv, filename);
+    showToast(`Đã xuất tệp ${filename}.`);
+  };
+
   const queueIdemCacheRef = useRef<StableReferenceCache | null>(null);
   const settleIdemCacheRef = useRef<StableReferenceCache | null>(null);
   const refundIdemCacheRef = useRef<StableReferenceCache | null>(null);
@@ -1274,13 +1308,25 @@ function ReconciliationContent({
                       >
                         Kết quả đối soát {formatDateVi(reportDate)}
                       </h2>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        Phiên {report.run_id.slice(0, 12)}, khớp {formatInt(report.matched_count)},
-                        lệch {formatInt(reportIssuesCount)}
-                        {(report.auto_healed_count ?? 0) > 0
-                          ? `, tự đồng bộ ${formatInt(report.auto_healed_count ?? 0)}`
-                          : ""}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          Phiên {report.run_id.slice(0, 12)}, khớp {formatInt(report.matched_count)}
+                          , lệch {formatInt(reportIssuesCount)}
+                          {(report.auto_healed_count ?? 0) > 0
+                            ? `, tự đồng bộ ${formatInt(report.auto_healed_count ?? 0)}`
+                            : ""}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={report.items.length === 0}
+                          onClick={handleExportOnlineCsv}
+                        >
+                          <Download className="size-3.5" aria-hidden="true" />
+                          <span>Xuất CSV</span>
+                        </Button>
+                      </div>
                     </div>
                   }
                 >
@@ -1614,6 +1660,24 @@ function ReconciliationContent({
 
                 {codResult.items.length > 0 ? (
                   <IndexTable
+                    toolbar={
+                      <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-foreground tabular-nums">
+                          Phiên COD {codResult.run.run_id.slice(0, 12)} ·{" "}
+                          {formatCarrierLabel(codResult.run.provider)} (
+                          {formatDateVi(codResult.run.run_date)})
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={handleExportCodCsv}
+                        >
+                          <Download className="size-3.5" aria-hidden="true" />
+                          <span>Xuất CSV</span>
+                        </Button>
+                      </div>
+                    }
                     footer={
                       codPaged.totalPages > 1 ? (
                         <TablePagination
@@ -1832,9 +1896,7 @@ function ReconciliationContent({
                                 </TableCell>
                                 <TableCell className="whitespace-normal">
                                   <div className="font-medium text-foreground">
-                                    {run.run_type === "cod_file"
-                                      ? formatCarrierLabel(run.provider)
-                                      : run.provider || "VietQR"}
+                                    {formatReconciliationProviderLabel(run.provider, run.run_type)}
                                   </div>
                                   {run.file_name ? (
                                     <div className="text-xs text-muted-foreground">
@@ -1896,7 +1958,10 @@ function ReconciliationContent({
                                   dòng
                                 </span>
                                 <span>·</span>
-                                <span>{run.file_name || run.provider}</span>
+                                <span>
+                                  {run.file_name ||
+                                    formatReconciliationProviderLabel(run.provider, run.run_type)}
+                                </span>
                               </>
                             }
                           />
@@ -2055,7 +2120,10 @@ function ReconciliationContent({
                                     item.id.slice(0, 10)}
                                 </div>
                                 <div className="text-xs text-muted-foreground">
-                                  {item.provider}
+                                  {formatReconciliationProviderLabel(
+                                    item.provider,
+                                    item.source_type
+                                  )}
                                   {item.order_ref ? ` · ${item.order_ref}` : ""}
                                 </div>
                               </TableCell>
@@ -3185,7 +3253,10 @@ function ReconciliationContent({
                   <>
                     <DetailGrid>
                       <DetailItem label="Đối tác / nguồn">
-                        {drawerTarget.item.provider}
+                        {formatReconciliationProviderLabel(
+                          drawerTarget.item.provider,
+                          drawerTarget.item.source_type
+                        )}
                         {drawerTarget.item.source_type
                           ? ` (${getReconciliationSourceTypeLabelVi(drawerTarget.item.source_type)})`
                           : ""}
