@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/json"
 	"io"
 	"sort"
 	"strings"
@@ -1324,6 +1325,7 @@ func (m *memStore) hasPendingBankReviewLocked(shopID string) bool {
 func (m *memStore) AdminListShops(_ context.Context, arg db.AdminListShopsParams) ([]db.AdminListShopsRow, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	kw := strings.ToLower(arg.Keyword)
 	rows := make([]db.AdminListShopsRow, 0, len(m.shops))
 	for _, sh := range m.shops {
 		if arg.Status != "" && sh.Status != arg.Status {
@@ -1331,6 +1333,9 @@ func (m *memStore) AdminListShops(_ context.Context, arg db.AdminListShopsParams
 		}
 		pending := m.hasPendingBankReviewLocked(sh.ID)
 		if arg.BankReviewPendingOnly && !pending {
+			continue
+		}
+		if kw != "" && !strings.Contains(strings.ToLower(sh.Name), kw) && !strings.Contains(strings.ToLower(sh.Slug), kw) {
 			continue
 		}
 		rows = append(rows, db.AdminListShopsRow{
@@ -1375,12 +1380,16 @@ func (m *memStore) AdminListShops(_ context.Context, arg db.AdminListShopsParams
 func (m *memStore) AdminCountShops(_ context.Context, arg db.AdminCountShopsParams) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	kw := strings.ToLower(arg.Keyword)
 	var total int64
 	for _, sh := range m.shops {
 		if arg.Status != "" && sh.Status != arg.Status {
 			continue
 		}
 		if arg.BankReviewPendingOnly && !m.hasPendingBankReviewLocked(sh.ID) {
+			continue
+		}
+		if kw != "" && !strings.Contains(strings.ToLower(sh.Name), kw) && !strings.Contains(strings.ToLower(sh.Slug), kw) {
 			continue
 		}
 		total++
@@ -3340,7 +3349,6 @@ type memPublisher struct {
 	mu                      sync.Mutex
 	userRegistered          []events.UserRegisteredPayload
 	passwordResetRequested  []events.PasswordResetRequestedPayload
-	shopReviewed            []events.ShopReviewedPayload
 	shopBankAccountOTP      []events.ShopBankAccountOTPPayload
 	phoneOTPRequested       []events.PhoneOTPRequestedPayload
 	publishPasswordResetErr error
@@ -3364,13 +3372,6 @@ func (p *memPublisher) PublishPasswordResetRequested(_ context.Context, payload 
 		return p.publishPasswordResetErr
 	}
 	p.passwordResetRequested = append(p.passwordResetRequested, payload)
-	return nil
-}
-
-func (p *memPublisher) PublishShopReviewed(_ context.Context, payload events.ShopReviewedPayload) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.shopReviewed = append(p.shopReviewed, payload)
 	return nil
 }
 
@@ -3770,8 +3771,21 @@ func TestShopRegisterReviewAndAddressOwnership(t *testing.T) {
 	if err != nil || revResp.GetShop().GetStatus() != userv1.ShopStatus_SHOP_STATUS_ACTIVE {
 		t.Fatalf("AdminReviewShop approve failed: resp=%+v err=%v", revResp, err)
 	}
-	if len(pub.shopReviewed) != 1 || pub.shopReviewed[0].Decision != "APPROVE" {
-		t.Fatalf("expected user.shop_reviewed event, got %+v", pub.shopReviewed)
+	store.mu.Lock()
+	var reviewed []events.ShopReviewedPayload
+	for _, ev := range store.outboxEvents {
+		if ev.EventType == events.SubjectShopReviewed {
+			var p events.ShopReviewedPayload
+			if err := json.Unmarshal(ev.PayloadJSON, &p); err != nil {
+				store.mu.Unlock()
+				t.Fatalf("unmarshal user.shop_reviewed outbox payload: %v", err)
+			}
+			reviewed = append(reviewed, p)
+		}
+	}
+	store.mu.Unlock()
+	if len(reviewed) != 1 || reviewed[0].Decision != "APPROVE" {
+		t.Fatalf("expected user.shop_reviewed outbox event, got %+v", reviewed)
 	}
 
 	// Refreshing token issues JWT with new seller role and shop_id.

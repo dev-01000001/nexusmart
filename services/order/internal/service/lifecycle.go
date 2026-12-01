@@ -731,12 +731,33 @@ func (s *OrderService) SellerConfirmOrder(ctx context.Context, req *orderv1.Sell
 		return nil, status.Error(codes.PermissionDenied, "only the owning shop seller can confirm this order")
 	}
 
+	traceID, traceparent := traceMetaFromContext(ctx)
 	res, err := s.store.TransitionOrderStatus(ctx, store.SingleOrderTransitionParams{
 		OrderID:      orderID,
 		TargetStatus: orderv1.OrderStatus_ORDER_STATUS_PREPARING,
 		ActorID:      caller.UserID,
 		ActorRole:    fallbackStr(caller.Role, "seller"),
 		Note:         "Seller confirmed order and began preparation",
+		BuildOutboxFn: func(ord db.Order) []db.InsertOutboxEventParams {
+			payload, _ := json.Marshal(events.OrderPreparingPayload{
+				OrderID:          ord.ID,
+				OrderCode:        ord.OrderCode,
+				BuyerID:          ord.BuyerID,
+				ShopID:           ord.ShopID,
+				StorefrontShopID: ord.StorefrontShopID,
+				PaymentMethod:    ord.PaymentMethod,
+				TotalPayableVND:  ord.TotalPayableVND,
+			})
+			return []db.InsertOutboxEventParams{
+				{
+					ID:          uuid.NewString(),
+					EventType:   events.SubjectOrderPreparing,
+					TraceID:     traceID,
+					Traceparent: traceparent,
+					PayloadJSON: payload,
+				},
+			}
+		},
 	})
 	if err != nil {
 		return nil, mapStoreError(err)

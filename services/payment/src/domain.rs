@@ -689,6 +689,7 @@ pub struct ListReconciliationQueueResult {
 }
 
 pub const EVENT_PAYMENT_RECONCILIATION_RESOLVED: &str = "payment.reconciliation.resolved";
+pub const EVENT_PAYMENT_PAYOUT_DECIDED: &str = "payment.payout_decided";
 
 #[derive(Debug, Clone)]
 pub struct ResolveReconciliationInput {
@@ -1771,6 +1772,26 @@ pub fn build_reconciliation_resolved_event_payload(
         "note": note.trim(),
         "resolved_by": resolved_by.trim(),
         "resolved_at": resolved_at.to_rfc3339(),
+    })
+}
+
+/// Builds the canonical `payment.payout_decided` outbox payload without bank account details (UC-PAY05).
+pub fn build_payout_decided_event_payload(
+    payout: &SellerPayoutRecord,
+    decision: PayoutDecision,
+    decided_at: DateTime<Utc>,
+) -> serde_json::Value {
+    let decision_str = match decision {
+        PayoutDecision::Approve => "APPROVED",
+        PayoutDecision::Reject => "REJECTED",
+    };
+    serde_json::json!({
+        "payout_id": payout.id.to_string(),
+        "shop_id": payout.shop_id,
+        "decision": decision_str,
+        "amount_vnd": payout.amount_vnd,
+        "reason": payout.reject_reason,
+        "decided_at": decided_at.to_rfc3339(),
     })
 }
 
@@ -5151,5 +5172,48 @@ mod tests {
         // Different actor succeeds; legacy empty requested_by is allowed.
         assert!(validate_payout_decision_actor("user-maker", "admin-checker").is_ok());
         assert!(validate_payout_decision_actor("", "admin-checker").is_ok());
+    }
+
+    #[test]
+    fn test_pay05_build_payout_decided_event_payload_omits_bank_details() {
+        let now = Utc::now();
+        let payout_id = Uuid::new_v4();
+        let approved_rec = SellerPayoutRecord {
+            id: payout_id,
+            shop_id: "shop-pay05".into(),
+            amount_vnd: 500_000,
+            bank_name: "Vietcombank".into(),
+            bank_account_masked: "****0123".into(),
+            account_holder_name: "NGUYEN VAN A".into(),
+            status: "COMPLETED".into(),
+            idempotency_key: "pay05-1".into(),
+            requested_by: "seller-1".into(),
+            decided_by: "admin-1".into(),
+            reject_reason: String::new(),
+            transfer_ref: "MOCKBANK-1".into(),
+            created_at: now,
+            decided_at: Some(now),
+            completed_at: Some(now),
+        };
+        let approved =
+            build_payout_decided_event_payload(&approved_rec, PayoutDecision::Approve, now);
+        assert_eq!(approved["payout_id"], payout_id.to_string());
+        assert_eq!(approved["shop_id"], "shop-pay05");
+        assert_eq!(approved["decision"], "APPROVED");
+        assert_eq!(approved["amount_vnd"], 500_000);
+        assert_eq!(approved["reason"], "");
+        assert_eq!(approved["decided_at"], now.to_rfc3339());
+        assert!(approved.get("bank_account_masked").is_none());
+        assert!(approved.get("bank_name").is_none());
+        assert!(approved.get("account_holder_name").is_none());
+
+        let mut rejected_rec = approved_rec;
+        rejected_rec.status = "REJECTED".into();
+        rejected_rec.reject_reason = "Sai tên chủ tài khoản".into();
+        let rejected =
+            build_payout_decided_event_payload(&rejected_rec, PayoutDecision::Reject, now);
+        assert_eq!(rejected["decision"], "REJECTED");
+        assert_eq!(rejected["reason"], "Sai tên chủ tài khoản");
+        assert!(rejected.get("bank_account_masked").is_none());
     }
 }

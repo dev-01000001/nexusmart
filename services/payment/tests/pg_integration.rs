@@ -6859,3 +6859,223 @@ async fn pg_a14_resolve_unmatched_reconciliation_refund_and_idempotency() {
 
     db.cleanup().await;
 }
+
+/// UC-PAY05: Approving or rejecting a seller payout emits strictly one `payment.payout_decided`
+/// outbox event in the same transaction without bank account details; repeated or invalid
+/// decisions emit no additional outbox events.
+#[tokio::test]
+async fn pg_pay05_decide_seller_payout_outbox_events() {
+    let Some(db) = TestDb::setup("pg_pay05_decide_seller_payout_outbox_events", 4).await else {
+        return;
+    };
+    let svc = db.service();
+
+    // Fund two shops via VietQR -> settle -> release_escrow.
+    let shop_approve = format!("shop-pay05-ok-{}", Uuid::new_v4());
+    let shop_reject = format!("shop-pay05-rej-{}", Uuid::new_v4());
+    for (shop, tag, sub) in [
+        (&shop_approve, "ok", 500_000_i64),
+        (&shop_reject, "rej", 400_000_i64),
+    ] {
+        let ord = format!("ord-pay05-{tag}-{}", Uuid::new_v4());
+        let p = svc
+            .create_payment(sample_vietqr_input(
+                &ord,
+                &ord,
+                &format!("buyer-pay05-{tag}"),
+                shop,
+                sub,
+                0,
+                0,
+                0,
+                Some(format!("idem-pay05-fund-{tag}-{}", Uuid::new_v4())),
+            ))
+            .await
+            .unwrap();
+        let (wh, raw) = succeeded_webhook(
+            p.payment.id,
+            &ord,
+            &format!("TX-PAY05-{tag}-{}", Uuid::new_v4()),
+            sub,
+        );
+        svc.process_verified_webhook(wh, raw, "vietqr_mock", "tr-pay05")
+            .await
+            .unwrap();
+        svc.settle_order_to_pending(&ord).await.unwrap();
+        svc.release_escrow(&ord, Some(shop)).await.unwrap();
+    }
+
+    // 1. Request + APPROVE payout -> strictly 1 `payment.payout_decided` outbox event.
+    let payout_ok = svc
+        .request_seller_payout(nexusmart_payment::domain::RequestSellerPayoutInput {
+            shop_id: shop_approve.clone(),
+            amount_vnd: 300_000,
+            idempotency_key: format!("pay05-ok-{}", Uuid::new_v4()),
+            requested_by_user_id: "seller-pay05-ok".into(),
+        })
+        .await
+        .unwrap();
+
+    // Invalid self-decision (maker-checker) must fail and emit 0 outbox events.
+    let self_err = svc
+        .decide_seller_payout(nexusmart_payment::domain::DecideSellerPayoutInput {
+            payout_id: payout_ok.id,
+            decision: nexusmart_payment::domain::PayoutDecision::Approve,
+            reason: String::new(),
+            decided_by_user_id: "seller-pay05-ok".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(self_err, PaymentError::Forbidden(_)));
+
+    let pre_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::BIGINT FROM outbox_events WHERE event_type = 'payment.payout_decided'",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(pre_count, 0);
+
+    let approved = svc
+        .decide_seller_payout(nexusmart_payment::domain::DecideSellerPayoutInput {
+            payout_id: payout_ok.id,
+            decision: nexusmart_payment::domain::PayoutDecision::Approve,
+            reason: String::new(),
+            decided_by_user_id: "admin-pay05-1".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(approved.status, "COMPLETED");
+
+    let approve_rows: Vec<(String, Value)> = sqlx::query_as(
+        r#"
+        SELECT aggregate_id, payload
+        FROM outbox_events
+        WHERE event_type = 'payment.payout_decided' AND aggregate_id = $1
+        ORDER BY seq ASC
+        "#,
+    )
+    .bind(payout_ok.id.to_string())
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(approve_rows.len(), 1);
+    let (agg_ok, payload_ok) = &approve_rows[0];
+    assert_eq!(agg_ok, &payout_ok.id.to_string());
+    assert_eq!(payload_ok["payout_id"], payout_ok.id.to_string());
+    assert_eq!(payload_ok["shop_id"], shop_approve);
+    assert_eq!(payload_ok["decision"], "APPROVED");
+    assert_eq!(payload_ok["amount_vnd"], 300_000);
+    assert_eq!(payload_ok["reason"], "");
+    assert!(
+        DateTime::parse_from_rfc3339(payload_ok["decided_at"].as_str().unwrap_or("")).is_ok(),
+        "decided_at must be RFC3339: {payload_ok}"
+    );
+    assert!(payload_ok.get("bank_account_masked").is_none());
+    assert!(payload_ok.get("bank_name").is_none());
+
+    // 2. Repeating decision on already-approved payout fails and writes NO new outbox row.
+    let repeat_err = svc
+        .decide_seller_payout(nexusmart_payment::domain::DecideSellerPayoutInput {
+            payout_id: payout_ok.id,
+            decision: nexusmart_payment::domain::PayoutDecision::Reject,
+            reason: "quyết định lại".into(),
+            decided_by_user_id: "admin-pay05-2".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(repeat_err, PaymentError::FailedPrecondition(_)));
+
+    let ok_count_after_repeat: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::BIGINT FROM outbox_events WHERE event_type = 'payment.payout_decided' AND aggregate_id = $1",
+    )
+    .bind(payout_ok.id.to_string())
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(ok_count_after_repeat, 1);
+
+    // 3. Request + REJECT payout -> strictly 1 `payment.payout_decided` outbox event with reason.
+    let payout_rej = svc
+        .request_seller_payout(nexusmart_payment::domain::RequestSellerPayoutInput {
+            shop_id: shop_reject.clone(),
+            amount_vnd: 250_000,
+            idempotency_key: format!("pay05-rej-{}", Uuid::new_v4()),
+            requested_by_user_id: "seller-pay05-rej".into(),
+        })
+        .await
+        .unwrap();
+
+    // Missing reason on REJECT must fail and write 0 outbox rows.
+    let no_reason_err = svc
+        .decide_seller_payout(nexusmart_payment::domain::DecideSellerPayoutInput {
+            payout_id: payout_rej.id,
+            decision: nexusmart_payment::domain::PayoutDecision::Reject,
+            reason: "   ".into(),
+            decided_by_user_id: "admin-pay05-1".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(no_reason_err, PaymentError::Validation(_)));
+
+    let rejected = svc
+        .decide_seller_payout(nexusmart_payment::domain::DecideSellerPayoutInput {
+            payout_id: payout_rej.id,
+            decision: nexusmart_payment::domain::PayoutDecision::Reject,
+            reason: "Sai tên chủ tài khoản".into(),
+            decided_by_user_id: "admin-pay05-1".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(rejected.status, "REJECTED");
+
+    let reject_rows: Vec<(String, Value)> = sqlx::query_as(
+        r#"
+        SELECT aggregate_id, payload
+        FROM outbox_events
+        WHERE event_type = 'payment.payout_decided' AND aggregate_id = $1
+        ORDER BY seq ASC
+        "#,
+    )
+    .bind(payout_rej.id.to_string())
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(reject_rows.len(), 1);
+    let (_, payload_rej) = &reject_rows[0];
+    assert_eq!(payload_rej["payout_id"], payout_rej.id.to_string());
+    assert_eq!(payload_rej["shop_id"], shop_reject);
+    assert_eq!(payload_rej["decision"], "REJECTED");
+    assert_eq!(payload_rej["amount_vnd"], 250_000);
+    assert_eq!(payload_rej["reason"], "Sai tên chủ tài khoản");
+    assert!(
+        DateTime::parse_from_rfc3339(payload_rej["decided_at"].as_str().unwrap_or("")).is_ok(),
+        "decided_at must be RFC3339: {payload_rej}"
+    );
+    assert!(payload_rej.get("bank_account_masked").is_none());
+
+    // Repeating decision on already-rejected payout adds no extra outbox event.
+    let repeat_rej_err = svc
+        .decide_seller_payout(nexusmart_payment::domain::DecideSellerPayoutInput {
+            payout_id: payout_rej.id,
+            decision: nexusmart_payment::domain::PayoutDecision::Approve,
+            reason: String::new(),
+            decided_by_user_id: "admin-pay05-2".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        repeat_rej_err,
+        PaymentError::FailedPrecondition(_)
+    ));
+
+    let total_payout_events: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::BIGINT FROM outbox_events WHERE event_type = 'payment.payout_decided'",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(total_payout_events, 2);
+
+    db.cleanup().await;
+}

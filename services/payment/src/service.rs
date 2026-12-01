@@ -11,13 +11,14 @@ use uuid::Uuid;
 
 use crate::config::{Config, VietQrMode, ZaloPayMode};
 use crate::domain::{
-    allocation_buyer_payable_vnd, build_reconciliation_resolved_event_payload,
-    cod_reconcile_mismatch_provider_tx_id, cod_reconcile_provider_tx_id,
-    compute_capped_escrow_release_vnd, compute_post_settlement_clawback,
-    compute_reconciliation_assign_split, compute_settlement_split, compute_suborder_refund_amount,
-    decide_cod_allocation_reconciliation, decide_reconciliation_match_action,
-    decide_return_allocation_action, decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
-    format_seller_ledger_description, format_settlement_note_with_masked_account, is_online_method,
+    allocation_buyer_payable_vnd, build_payout_decided_event_payload,
+    build_reconciliation_resolved_event_payload, cod_reconcile_mismatch_provider_tx_id,
+    cod_reconcile_provider_tx_id, compute_capped_escrow_release_vnd,
+    compute_post_settlement_clawback, compute_reconciliation_assign_split,
+    compute_settlement_split, compute_suborder_refund_amount, decide_cod_allocation_reconciliation,
+    decide_reconciliation_match_action, decide_return_allocation_action,
+    decide_zalopay_window_exhausted, find_cod_carrier_mismatch, format_seller_ledger_description,
+    format_settlement_note_with_masked_account, is_online_method,
     is_payment_already_cancelled_terminal, late_payment_refund_key, normalize_cod_carrier_code,
     order_cancel_refund_key, order_expiry_candidate_indices, plan_cod_shipping_fee_adjustment,
     plan_initial_payment, plan_reconciliation_refund, reconciliation_channel_matches,
@@ -49,12 +50,12 @@ use crate::domain::{
     SellerLedgerAccountFilter, SellerLedgerEntryRecord, SellerPayoutRecord, SetFeeConfigInput,
     SettleRefundInput, SettleRefundOutput, ShopAllocationRecord, SubmitRefundBankAccountInput,
     UpdatePaymentMethodConfigInput, ZaloPayWindowExhaustedDecision, ERR_COD_ALREADY_COLLECTED,
-    EVENT_PAYMENT_RECONCILIATION_RESOLVED, PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH,
-    PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED, PROVIDER_FINAL_STATUS_MANUAL_REVIEW,
-    PROVIDER_FINAL_STATUS_NOT_PAID, PROVIDER_FINAL_STATUS_PAID_CONFIRMED,
-    REFUND_PROVIDER_STATUS_FAILED, REFUND_PROVIDER_STATUS_PENDING,
-    REFUND_PROVIDER_STATUS_PROCESSING, REFUND_PROVIDER_STATUS_SUCCEEDED,
-    ZALOPAY_DEFAULT_EXPIRY_MINUTES,
+    EVENT_PAYMENT_PAYOUT_DECIDED, EVENT_PAYMENT_RECONCILIATION_RESOLVED,
+    PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH, PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED,
+    PROVIDER_FINAL_STATUS_MANUAL_REVIEW, PROVIDER_FINAL_STATUS_NOT_PAID,
+    PROVIDER_FINAL_STATUS_PAID_CONFIRMED, REFUND_PROVIDER_STATUS_FAILED,
+    REFUND_PROVIDER_STATUS_PENDING, REFUND_PROVIDER_STATUS_PROCESSING,
+    REFUND_PROVIDER_STATUS_SUCCEEDED, ZALOPAY_DEFAULT_EXPIRY_MINUTES,
 };
 use crate::error::{PaymentError, Result};
 use crate::ledger::{
@@ -5236,6 +5237,20 @@ impl PaymentService {
                 rec
             }
         };
+
+        // Row `updated.id` is already locked FOR UPDATE before inserting into `outbox_events`.
+        let decided_at = updated.decided_at.unwrap_or_else(Utc::now);
+        let event_payload =
+            build_payout_decided_event_payload(&updated, input.decision, decided_at);
+        let trace_id = crate::telemetry::current_trace_id();
+        insert_outbox_event(
+            &mut tx,
+            EVENT_PAYMENT_PAYOUT_DECIDED,
+            &updated.id.to_string(),
+            &trace_id,
+            event_payload,
+        )
+        .await?;
 
         tx.commit().await?;
         info!(

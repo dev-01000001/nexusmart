@@ -456,6 +456,20 @@ func TestW3B2_F11_F12_ShopSuspensionApprovalsLiveClaimsAndOutbox(t *testing.T) {
 	cskhID := seedUserWithRole(t, srv, store, pub, "f11-cskh@example.com", "0901300005", RoleCSKH)
 
 	ownerID, shopID := seedActiveShopMem(t, srv, store, pub, "f11-seller@example.com", "0901300010", "Shop F11 Test")
+	// Drain outbox trigger from AdminReviewShop(APPROVE) inside seedActiveShopMem (UC-A01).
+	select {
+	case <-outboxCh:
+	default:
+	}
+	statusChangedOutbox := func() []db.OutboxEvent {
+		var out []db.OutboxEvent
+		for _, ev := range store.outboxEvents {
+			if ev.EventType == events.SubjectShopStatusChanged {
+				out = append(out, ev)
+			}
+		}
+		return out
+	}
 	sellerLogin, err := srv.Login(ctx, &userv1.LoginRequest{
 		Email:    "f11-seller@example.com",
 		Password: "Password123!",
@@ -514,8 +528,8 @@ func TestW3B2_F11_F12_ShopSuspensionApprovalsLiveClaimsAndOutbox(t *testing.T) {
 	if err != nil || rejRes.Approval.Status != ApprovalStatusRejected || rejRes.Shop.Status != ShopStatusActive {
 		t.Fatalf("reject approval: err=%v res=%+v", err, rejRes)
 	}
-	if len(store.outboxEvents) != 0 {
-		t.Fatalf("expected 0 outbox events on reject, got %d", len(store.outboxEvents))
+	if len(statusChangedOutbox()) != 0 {
+		t.Fatalf("expected 0 shop_status_changed outbox events on reject, got %d", len(statusChangedOutbox()))
 	}
 
 	// Create second request by ops1 -> ops1 self-approval MUST fail with PermissionDenied + MAKER_CHECKER_CONFLICT.
@@ -587,8 +601,8 @@ func TestW3B2_F11_F12_ShopSuspensionApprovalsLiveClaimsAndOutbox(t *testing.T) {
 	if sh, _ := store.GetShopByID(ctx, shopID); sh.Status != ShopStatusActive {
 		t.Fatalf("shop mutated despite rolled-back Redis failure: %+v", sh)
 	}
-	if len(store.outboxEvents) != 0 {
-		t.Fatalf("outbox event leaked despite rollback: %d", len(store.outboxEvents))
+	if len(statusChangedOutbox()) != 0 {
+		t.Fatalf("outbox event leaked despite rollback: %d", len(statusChangedOutbox()))
 	}
 
 	// Restore ops2 -> ops, re-login for fresh ops JWT, and approve req2!
@@ -641,11 +655,12 @@ func TestW3B2_F11_F12_ShopSuspensionApprovalsLiveClaimsAndOutbox(t *testing.T) {
 	default:
 		t.Fatal("expected outbox trigger signal after suspend commit")
 	}
-	if len(store.outboxEvents) != 1 || store.outboxEvents[0].EventType != events.SubjectShopStatusChanged {
-		t.Fatalf("expected 1 outbox user.shop_status_changed event, got %+v", store.outboxEvents)
+	statusEvents := statusChangedOutbox()
+	if len(statusEvents) != 1 || statusEvents[0].EventType != events.SubjectShopStatusChanged {
+		t.Fatalf("expected 1 outbox user.shop_status_changed event, got %+v", statusEvents)
 	}
 	var payload1 events.ShopStatusChangedPayload
-	if err := json.Unmarshal(store.outboxEvents[0].PayloadJSON, &payload1); err != nil {
+	if err := json.Unmarshal(statusEvents[0].PayloadJSON, &payload1); err != nil {
 		t.Fatalf("unmarshal outbox payload1: %v", err)
 	}
 	if payload1.ShopID != shopID || payload1.OwnerUserID != ownerID || payload1.FromStatus != ShopStatusActive ||
@@ -671,11 +686,12 @@ func TestW3B2_F11_F12_ShopSuspensionApprovalsLiveClaimsAndOutbox(t *testing.T) {
 	if unsuspended.StatusVersion != vSuspended+1 {
 		t.Fatalf("status_version after unsuspend = %d; want %d", unsuspended.StatusVersion, vSuspended+1)
 	}
-	if len(store.outboxEvents) != 2 {
-		t.Fatalf("expected 2 outbox events after suspend+unsuspend, got %d", len(store.outboxEvents))
+	statusEvents = statusChangedOutbox()
+	if len(statusEvents) != 2 {
+		t.Fatalf("expected 2 outbox events after suspend+unsuspend, got %d", len(statusEvents))
 	}
 	var payload2 events.ShopStatusChangedPayload
-	if err := json.Unmarshal(store.outboxEvents[1].PayloadJSON, &payload2); err != nil {
+	if err := json.Unmarshal(statusEvents[1].PayloadJSON, &payload2); err != nil {
 		t.Fatalf("unmarshal outbox payload2: %v", err)
 	}
 	if payload2.FromStatus != ShopStatusSuspended || payload2.ToStatus != ShopStatusActive || payload2.Version != vSuspended+1 || payload2.OccurredAt == "" {

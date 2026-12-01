@@ -225,8 +225,8 @@ func TestW3A_D6_AdminReviewShop_ExpectedOwnerNameCheckAndRace(t *testing.T) {
 		t.Fatalf("UpdateProfile race: %v", err)
 	}
 
-	eventsBefore := len(pub.shopReviewed)
 	store.mu.Lock()
+	eventsBefore := len(store.outboxEvents)
 	auditsBefore := len(store.auditLogs)
 	store.mu.Unlock()
 
@@ -247,6 +247,7 @@ func TestW3A_D6_AdminReviewShop_ExpectedOwnerNameCheckAndRace(t *testing.T) {
 	shAfter := store.shops[shopID]
 	ownerAfter := store.users[ownerID]
 	auditsAfter := len(store.auditLogs)
+	eventsAfter := len(store.outboxEvents)
 	store.mu.Unlock()
 	if shAfter.Status != ShopStatusPending || shAfter.VerifiedOwnerName != "" {
 		t.Fatalf("shop mutated on OWNER_NAME_CHANGED: status=%q verified_owner_name=%q", shAfter.Status, shAfter.VerifiedOwnerName)
@@ -254,9 +255,9 @@ func TestW3A_D6_AdminReviewShop_ExpectedOwnerNameCheckAndRace(t *testing.T) {
 	if ownerAfter.Role != RoleBuyer || ownerAfter.ShopID != nil {
 		t.Fatalf("owner promoted on OWNER_NAME_CHANGED: role=%q shop_id=%v", ownerAfter.Role, ownerAfter.ShopID)
 	}
-	if auditsAfter != auditsBefore || len(pub.shopReviewed) != eventsBefore {
+	if auditsAfter != auditsBefore || eventsAfter != eventsBefore {
 		t.Fatalf("side effects occurred on OWNER_NAME_CHANGED: audits=%d->%d events=%d->%d",
-			auditsBefore, auditsAfter, eventsBefore, len(pub.shopReviewed))
+			auditsBefore, auditsAfter, eventsBefore, eventsAfter)
 	}
 
 	// Tone-mark-only change must ALSO be caught (exact trimmed comparison, not diacritic-folded).

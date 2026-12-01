@@ -273,6 +273,11 @@ WHERE (sqlc.arg(status)::text = '' OR s.status = sqlc.arg(status)::text)
             AND sba.status = 'PENDING_ADMIN_REVIEW'
       )
   )
+  AND (
+      sqlc.arg(keyword)::text = ''
+      OR s.name ILIKE '%' || replace(replace(replace(sqlc.arg(keyword)::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+      OR s.slug ILIKE '%' || replace(replace(replace(sqlc.arg(keyword)::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+  )
 ORDER BY s.created_at DESC
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
@@ -286,6 +291,11 @@ WHERE (sqlc.arg(status)::text = '' OR s.status = sqlc.arg(status)::text)
           WHERE sba.shop_id = s.id
             AND sba.status = 'PENDING_ADMIN_REVIEW'
       )
+  )
+  AND (
+      sqlc.arg(keyword)::text = ''
+      OR s.name ILIKE '%' || replace(replace(replace(sqlc.arg(keyword)::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+      OR s.slug ILIKE '%' || replace(replace(replace(sqlc.arg(keyword)::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
   );
 
 -- name: ResubmitShop :one

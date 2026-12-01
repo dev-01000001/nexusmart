@@ -57,15 +57,21 @@ WHERE ($1::text = '' OR s.status = $1::text)
             AND sba.status = 'PENDING_ADMIN_REVIEW'
       )
   )
+  AND (
+      $3::text = ''
+      OR s.name ILIKE '%' || replace(replace(replace($3::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+      OR s.slug ILIKE '%' || replace(replace(replace($3::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+  )
 `
 
 type AdminCountShopsParams struct {
 	Status                string `json:"status"`
 	BankReviewPendingOnly bool   `json:"bank_review_pending_only"`
+	Keyword               string `json:"keyword"`
 }
 
 func (q *Queries) AdminCountShops(ctx context.Context, arg AdminCountShopsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, adminCountShops, arg.Status, arg.BankReviewPendingOnly)
+	row := q.db.QueryRow(ctx, adminCountShops, arg.Status, arg.BankReviewPendingOnly, arg.Keyword)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -103,13 +109,19 @@ WHERE ($1::text = '' OR s.status = $1::text)
             AND sba.status = 'PENDING_ADMIN_REVIEW'
       )
   )
+  AND (
+      $3::text = ''
+      OR s.name ILIKE '%' || replace(replace(replace($3::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+      OR s.slug ILIKE '%' || replace(replace(replace($3::text, '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+  )
 ORDER BY s.created_at DESC
-LIMIT $4 OFFSET $3
+LIMIT $5 OFFSET $4
 `
 
 type AdminListShopsParams struct {
 	Status                string `json:"status"`
 	BankReviewPendingOnly bool   `json:"bank_review_pending_only"`
+	Keyword               string `json:"keyword"`
 	PageOffset            int32  `json:"page_offset"`
 	PageLimit             int32  `json:"page_limit"`
 }
@@ -137,6 +149,7 @@ func (q *Queries) AdminListShops(ctx context.Context, arg AdminListShopsParams) 
 	rows, err := q.db.Query(ctx, adminListShops,
 		arg.Status,
 		arg.BankReviewPendingOnly,
+		arg.Keyword,
 		arg.PageOffset,
 		arg.PageLimit,
 	)

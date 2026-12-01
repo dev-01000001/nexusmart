@@ -1041,6 +1041,51 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			deliveries: deliveries,
 		}, nil
 
+	case "order.preparing":
+		var p struct {
+			CheckoutGroupID  string `json:"checkout_group_id"`
+			OrderID          string `json:"order_id"`
+			OrderCode        string `json:"order_code"`
+			BuyerID          string `json:"buyer_id"`
+			ShopID           string `json:"shop_id"`
+			StorefrontShopID string `json:"storefront_shop_id"`
+			PaymentMethod    string `json:"payment_method"`
+			TotalPayableVND  int64  `json:"total_payable_vnd"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil || p.OrderID == "" || p.BuyerID == "" {
+			return nil, fmt.Errorf("%w: invalid order.preparing payload", ErrMalformedPayload)
+		}
+		code := orderLabel(p.OrderCode, p.OrderID)
+		body := fmt.Sprintf("Người bán đang chuẩn bị đơn hàng %s.", code)
+		return &eventPlan{
+			cacheOrder: &store.OrderParticipant{
+				OrderID:          p.OrderID,
+				BuyerID:          p.BuyerID,
+				ShopID:           p.ShopID,
+				OrderCode:        p.OrderCode,
+				CheckoutGroupID:  p.CheckoutGroupID,
+				StorefrontShopID: p.StorefrontShopID,
+			},
+			deliveries: []recipientDelivery{{
+				role:               "buyer",
+				userID:             p.BuyerID,
+				category:           store.CategoryOrder,
+				resolveOrderSite:   true,
+				siteOrderID:        p.OrderID,
+				siteStorefrontShop: p.StorefrontShopID,
+				inApp: &store.Notification{
+					Category:  store.CategoryOrder,
+					Title:     fmt.Sprintf("Đơn hàng %s đang chuẩn bị", code),
+					Body:      body,
+					CreatedAt: now,
+				},
+				email: &mailer.Message{
+					Subject: fmt.Sprintf("NexusMart - Đơn hàng %s đang chuẩn bị", code),
+					Body:    body + "\n",
+				},
+			}},
+		}, nil
+
 	case "order.address_updated":
 		return buildOrderAddressUpdatedPlan(env.Payload, now)
 
@@ -1507,6 +1552,66 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				},
 				email: &mailer.Message{
 					Subject: fmt.Sprintf("NexusMart - Đã chuyển khoản hoàn tiền (%s)", amount),
+					Body:    body + "\n",
+				},
+			}},
+		}, nil
+
+	case "payment.payout_decided":
+		var p struct {
+			PayoutID  string `json:"payout_id"`
+			ShopID    string `json:"shop_id"`
+			Decision  string `json:"decision"`
+			AmountVND int64  `json:"amount_vnd"`
+			Reason    string `json:"reason"`
+			DecidedAt string `json:"decided_at"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil ||
+			strings.TrimSpace(p.PayoutID) == "" ||
+			strings.TrimSpace(p.ShopID) == "" ||
+			p.AmountVND <= 0 {
+			return nil, fmt.Errorf("%w: invalid payment.payout_decided payload", ErrMalformedPayload)
+		}
+		shopID := strings.TrimSpace(p.ShopID)
+		if env.OccurredAt == "" && strings.TrimSpace(p.DecidedAt) != "" {
+			if parsed, parseErr := time.Parse(time.RFC3339, strings.TrimSpace(p.DecidedAt)); parseErr == nil {
+				now = parsed.UTC()
+			}
+		}
+		amount := FormatVND(p.AmountVND)
+		decision := strings.ToUpper(strings.TrimSpace(p.Decision))
+		reason := strings.TrimSpace(p.Reason)
+		var title, body, emailSubject string
+		switch decision {
+		case "APPROVED":
+			title = fmt.Sprintf("Yêu cầu rút tiền %s đã được duyệt", amount)
+			body = fmt.Sprintf("Yêu cầu rút tiền %s đã được duyệt.", amount)
+			emailSubject = fmt.Sprintf("NexusMart - Yêu cầu rút tiền %s đã được duyệt", amount)
+		case "REJECTED":
+			title = fmt.Sprintf("Yêu cầu rút tiền %s bị từ chối", amount)
+			if reason != "" {
+				body = fmt.Sprintf("Yêu cầu rút tiền %s bị từ chối: %s", amount, reason)
+			} else {
+				body = fmt.Sprintf("Yêu cầu rút tiền %s bị từ chối.", amount)
+			}
+			emailSubject = fmt.Sprintf("NexusMart - Yêu cầu rút tiền %s bị từ chối", amount)
+		default:
+			return nil, fmt.Errorf("%w: invalid payment.payout_decided decision %q", ErrMalformedPayload, p.Decision)
+		}
+		return &eventPlan{
+			deliveries: []recipientDelivery{{
+				role:     "seller",
+				shopID:   shopID,
+				category: store.CategorySystem,
+				inApp: &store.Notification{
+					Category:  store.CategorySystem,
+					Title:     title,
+					Body:      body,
+					Link:      "/seller/finance",
+					CreatedAt: now,
+				},
+				email: &mailer.Message{
+					Subject: emailSubject,
 					Body:    body + "\n",
 				},
 			}},

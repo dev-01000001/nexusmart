@@ -2,10 +2,13 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
@@ -274,7 +277,6 @@ func (s *Server) resolveOwnerUserID(ctx context.Context, requestedUserID string)
 func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*userv1.RegisterResponse, error) {
 	fullName := strings.TrimSpace(req.GetFullName())
 	email := normalizeEmail(req.GetEmail())
-	phone := canonicalizeAccountPhone(req.GetPhone())
 	plainPassword := req.GetPassword()
 
 	if fullName == "" {
@@ -285,6 +287,15 @@ func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*us
 	}
 	if err := password.ValidateStrength(plainPassword); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	var phone string
+	if normPhone := normalizeVNPhone(req.GetPhone()); normPhone != "" {
+		canon, ok := canonicalVNPhone(normPhone)
+		if !ok {
+			return nil, status.Error(codes.InvalidArgument, "valid Vietnamese phone is required")
+		}
+		phone = canon
 	}
 
 	if _, err := s.store.GetUserByEmail(ctx, email); err == nil {
@@ -1503,10 +1514,15 @@ func (s *Server) AdminListShops(ctx context.Context, req *userv1.AdminListShopsR
 	}
 	st := shopStatusFromProto(req.GetStatus())
 	pendingOnly := req.GetBankReviewPendingOnly()
+	keyword := strings.TrimSpace(req.GetKeyword())
+	if utf8.RuneCountInString(keyword) > 100 {
+		return nil, status.Error(codes.InvalidArgument, "keyword must be at most 100 characters")
+	}
 
 	shops, err := s.store.AdminListShops(ctx, db.AdminListShopsParams{
 		Status:                st,
 		BankReviewPendingOnly: pendingOnly,
+		Keyword:               keyword,
 		PageLimit:             pageSize,
 		PageOffset:            (page - 1) * pageSize,
 	})
@@ -1516,6 +1532,7 @@ func (s *Server) AdminListShops(ctx context.Context, req *userv1.AdminListShopsR
 	total, err := s.store.AdminCountShops(ctx, db.AdminCountShopsParams{
 		Status:                st,
 		BankReviewPendingOnly: pendingOnly,
+		Keyword:               keyword,
 	})
 	if err != nil {
 		return nil, status.Error(codes.Internal, "failed to count shops")
@@ -1583,6 +1600,7 @@ func (s *Server) AdminReviewShop(ctx context.Context, req *userv1.AdminReviewSho
 	}
 
 	expectedOwnerName := strings.TrimSpace(req.GetExpectedOwnerName())
+	traceID, traceparent := outboxTraceFromContext(ctx)
 
 	var (
 		updated           db.Shop
@@ -1631,6 +1649,26 @@ func (s *Server) AdminReviewShop(ctx context.Context, req *userv1.AdminReviewSho
 		if txErr != nil {
 			return txErr
 		}
+		payloadBytes, mErr := json.Marshal(events.ShopReviewedPayload{
+			ShopID:      updated.ID,
+			OwnerUserID: updated.OwnerUserID,
+			ShopName:    updated.Name,
+			Decision:    decisionName,
+			Reason:      strings.TrimSpace(req.GetReason()),
+		})
+		if mErr != nil {
+			return fmt.Errorf("marshal shop reviewed payload: %w", mErr)
+		}
+		if txErr = q.InsertOutboxEvent(ctx, db.InsertOutboxEventParams{
+			ID:          uuid.NewString(),
+			AggregateID: updated.ID,
+			EventType:   events.SubjectShopReviewed,
+			TraceID:     traceID,
+			Traceparent: traceparent,
+			PayloadJSON: payloadBytes,
+		}); txErr != nil {
+			return txErr
+		}
 		_, txErr = q.InsertAuditLog(ctx, db.InsertAuditLogParams{
 			ID:         uuid.NewString(),
 			ActorID:    claims.UserID(),
@@ -1652,17 +1690,7 @@ func (s *Server) AdminReviewShop(ctx context.Context, req *userv1.AdminReviewSho
 		return nil, status.Error(codes.Internal, "failed to review shop")
 	}
 
-	if s.pub != nil {
-		if pubErr := s.pub.PublishShopReviewed(ctx, events.ShopReviewedPayload{
-			ShopID:      updated.ID,
-			OwnerUserID: updated.OwnerUserID,
-			ShopName:    updated.Name,
-			Decision:    decisionName,
-			Reason:      strings.TrimSpace(req.GetReason()),
-		}); pubErr != nil {
-			s.log.ErrorContext(ctx, "failed to publish user.shop_reviewed", slog.String("shop_id", updated.ID), slog.String("error", pubErr.Error()))
-		}
-	}
+	s.notifyOutbox()
 
 	return &userv1.AdminReviewShopResponse{Shop: toAdminProtoShop(updated, bankReviewPending)}, nil
 }

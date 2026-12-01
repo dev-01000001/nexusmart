@@ -41,7 +41,10 @@ type PasswordResetRequestedPayload struct {
 	ExpiresAt  string `json:"expires_at"`
 }
 
-// ShopReviewedPayload is emitted on `user.shop_reviewed`.
+// SubjectShopReviewed is the NATS JetStream subject for shop review decisions (UC-A01).
+const SubjectShopReviewed = "user.shop_reviewed"
+
+// ShopReviewedPayload is emitted on `user.shop_reviewed` via outbox_events (docs/contracts.md §5).
 type ShopReviewedPayload struct {
 	ShopID      string `json:"shop_id"`
 	OwnerUserID string `json:"owner_user_id"`
@@ -95,7 +98,6 @@ type ShopStatusChangedPayload struct {
 type Publisher interface {
 	PublishUserRegistered(ctx context.Context, payload UserRegisteredPayload) error
 	PublishPasswordResetRequested(ctx context.Context, payload PasswordResetRequestedPayload) error
-	PublishShopReviewed(ctx context.Context, payload ShopReviewedPayload) error
 	PublishShopBankAccountOTP(ctx context.Context, payload ShopBankAccountOTPPayload) error
 	PublishPhoneOTPRequested(ctx context.Context, payload PhoneOTPRequestedPayload) error
 }
@@ -137,10 +139,6 @@ func (p *NATSPublisher) PublishUserRegistered(ctx context.Context, payload UserR
 
 func (p *NATSPublisher) PublishPasswordResetRequested(ctx context.Context, payload PasswordResetRequestedPayload) error {
 	return p.publish(ctx, "user.password_reset_requested", payload)
-}
-
-func (p *NATSPublisher) PublishShopReviewed(ctx context.Context, payload ShopReviewedPayload) error {
-	return p.publish(ctx, "user.shop_reviewed", payload)
 }
 
 func (p *NATSPublisher) PublishShopBankAccountOTP(ctx context.Context, payload ShopBankAccountOTPPayload) error {

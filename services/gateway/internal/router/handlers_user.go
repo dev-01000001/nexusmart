@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
@@ -1165,12 +1166,18 @@ func (h *handler) handleAdminListShops(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
 		return
 	}
+	keyword := strings.TrimSpace(r.URL.Query().Get("keyword"))
+	if utf8.RuneCountInString(keyword) > 100 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "keyword must be at most 100 characters")
+		return
+	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
 	resp, err := h.clients.User.AdminListShops(ctx, &userv1.AdminListShopsRequest{
 		Status:                parseShopStatus(r.URL.Query().Get("status")),
 		BankReviewPendingOnly: httpx.ParseBoolQuery(r, "bank_review_pending"),
+		Keyword:               keyword,
 		Page:                  page,
 		PageSize:              pageSize,
 	})

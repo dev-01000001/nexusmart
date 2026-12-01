@@ -9,6 +9,7 @@ import (
 const (
 	SubjectOrderCreated        = "order.created"
 	SubjectOrderConfirmed      = "order.confirmed"
+	SubjectOrderPreparing      = "order.preparing"
 	SubjectOrderAddressUpdated = "order.address_updated"
 	SubjectOrderCancelled      = "order.cancelled"
 	SubjectOrderShipped        = "order.shipped"
@@ -52,6 +53,17 @@ type OrderCreatedPayload struct {
 
 // OrderConfirmedPayload matches docs/contracts.md Section 5.
 type OrderConfirmedPayload struct {
+	OrderID          string `json:"order_id"`
+	OrderCode        string `json:"order_code"`
+	BuyerID          string `json:"buyer_id"`
+	ShopID           string `json:"shop_id"`
+	StorefrontShopID string `json:"storefront_shop_id,omitempty"`
+	PaymentMethod    string `json:"payment_method"`
+	TotalPayableVND  int64  `json:"total_payable_vnd"`
+}
+
+// OrderPreparingPayload matches docs/contracts.md Section 5.
+type OrderPreparingPayload struct {
 	OrderID          string `json:"order_id"`
 	OrderCode        string `json:"order_code"`
 	BuyerID          string `json:"buyer_id"`
