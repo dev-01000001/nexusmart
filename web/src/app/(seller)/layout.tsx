@@ -1,35 +1,22 @@
 import React from "react";
+import { headers } from "next/headers";
 import { ErrorState } from "@/components/app";
 import { UiScope } from "@/components/ui/ui-scope";
-import { SELLER_ORDERS_PAGE_SIZE, resolveSellerPendingOrdersCount } from "@/lib/a8-types";
+import { getSiteRootDomain } from "@/lib/server/config";
 import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
-import { gw } from "@/lib/server/gateway";
+import { resolveRequestHost, resolveRequestProto } from "@/lib/server/http";
 import { isCurrentAccessTokenStale, type Session } from "@/lib/server/session";
 import { SellerShell } from "@/features/seller/SellerShell";
 import { SellerSessionSync } from "@/features/seller/shell/SellerSessionSync";
-import { extractSellerUnreadChatCount } from "@/features/seller/sellerApiTypes";
 import {
   loadMyShop,
-  loadSellerOrders,
-  loadSellerPendingReturnsCount,
-  loadSellerShop,
+  loadSellerShell,
   requireSellerPortalSession,
 } from "@/features/seller/sellerServer";
-import { loadSellerSiteSummaryServer } from "@/features/seller/site/siteServer";
+import { mapSellerShellResponse } from "@/features/seller/sellerShellData";
 import { summarizeSellerSite } from "@/features/seller/site/siteSummary";
 
 export const dynamic = "force-dynamic";
-
-async function loadUnreadChatCount(): Promise<number> {
-  try {
-    const res = await gw<unknown>("/api/v1/seller/chat/conversations", {
-      query: { page: 1, page_size: 1 },
-    });
-    return extractSellerUnreadChatCount(res);
-  } catch {
-    return 0;
-  }
-}
 
 export default async function SellerLayout({ children }: { children: React.ReactNode }) {
   let session: Session;
@@ -86,24 +73,23 @@ export default async function SellerLayout({ children }: { children: React.React
     );
   }
 
-  const [shopRes, ordersRes, pendingReturnsCount, unreadChatCount, site] = await Promise.all([
-    loadSellerShop(),
-    loadSellerOrders(SELLER_ORDERS_PAGE_SIZE, 1, true),
-    loadSellerPendingReturnsCount(),
-    loadUnreadChatCount(),
-    loadSellerSiteSummaryServer(),
-  ]);
-
-  const pendingOrdersCount = resolveSellerPendingOrdersCount(ordersRes.data);
+  const [shellRes, h] = await Promise.all([loadSellerShell(), headers()]);
+  const rawHost = resolveRequestHost(h, "");
+  const proto = resolveRequestProto(h, `http://${rawHost || "localhost"}`);
+  const shellData = mapSellerShellResponse(shellRes.data, {
+    rootDomain: getSiteRootDomain(),
+    requestHost: rawHost,
+    proto,
+  });
 
   return (
     <SellerShell
       user={session.user}
-      shop={shopRes.data}
-      pendingOrdersCount={pendingOrdersCount}
-      pendingReturnsCount={pendingReturnsCount}
-      unreadChatCount={unreadChatCount}
-      site={site}
+      shop={shellData.shop}
+      pendingOrdersCount={shellData.pendingOrdersCount}
+      pendingReturnsCount={shellData.pendingReturnsCount}
+      unreadChatCount={shellData.unreadChatCount}
+      site={shellData.site}
     >
       {children}
     </SellerShell>

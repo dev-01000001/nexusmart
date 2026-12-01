@@ -53,6 +53,7 @@ type Dependencies struct {
 
 type handler struct {
 	clients                          *clients.Clients
+	chat                             *chatHandler
 	log                              *slog.Logger
 	rateLimiter                      middleware.RateLimiter
 	rateLimitOrderLookupCodePer10Min int
@@ -149,7 +150,7 @@ func New(deps Dependencies) http.Handler {
 		})
 	})
 
-	mountChatRoutes(r, deps)
+	h.chat = mountChatRoutes(r, deps)
 	mountAssistantRoutes(r, deps)
 
 	// All standard REST & webhook routes share OTel trace + RED metrics + structured JSON logger.
@@ -364,7 +365,8 @@ func New(deps Dependencies) http.Handler {
 					seller.Use(middleware.RequireRoles("seller"))
 					seller.Use(middleware.RequireSellerShop())
 
-					// Section 4.1 Seller Shop, Bank Account, Sites & Custom Domains
+					// Section 4.1 Seller Shell, Shop, Bank Account, Sites & Custom Domains
+					seller.Get("/shell", h.handleSellerShell)
 					seller.Get("/shop", h.handleSellerGetShop)
 					seller.Get("/bank-account", h.handleSellerGetBankAccount)
 					seller.Group(func(bankOTP chi.Router) {

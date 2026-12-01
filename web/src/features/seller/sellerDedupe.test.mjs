@@ -48,6 +48,7 @@ function reactCachePolyfill(fn) {
 
 const mockState = {
   accessToken: "seller-a-token",
+  refreshToken: "",
   headers: new Headers({ host: "nexusmart.localhost:3300" }),
 };
 
@@ -71,9 +72,14 @@ const VIRTUAL_MODULES = {
     export async function cookies() {
       return {
         get(name) {
-          const tok = globalThis.__NM_SELLER_DEDUPE_TEST__.state.accessToken;
-          if (!tok) return undefined;
-          if (name === "nm_at" || name === "__Host-nm_at") return { value: tok };
+          if (name === "nm_at" || name === "__Host-nm_at") {
+            const tok = globalThis.__NM_SELLER_DEDUPE_TEST__.state.accessToken;
+            return tok ? { value: tok } : undefined;
+          }
+          if (name === "nm_rt" || name === "__Host-nm_rt") {
+            const rt = globalThis.__NM_SELLER_DEDUPE_TEST__.state.refreshToken;
+            return rt ? { value: rt } : undefined;
+          }
           return undefined;
         },
         set() {
@@ -288,6 +294,31 @@ function installGatewayMock(overrides = {}) {
           : { id: "seller-a-user", role: "seller", shop_id: "shop-a", status: "ACTIVE" },
       });
     }
+    if (url.pathname === "/api/v1/shops/me") {
+      return jsonRes({ shop: { id: "shop-a", name: "Shop A", status: "ACTIVE" } });
+    }
+    if (url.pathname === "/api/v1/seller/shell") {
+      return jsonRes({
+        shop: { id: "shop-a", name: "Shop A", status: "ACTIVE" },
+        orders: {
+          items: [{ status: "CONFIRMED" }, { status: "DELIVERED" }],
+          total: 42,
+          status_counts: [
+            { status: "CONFIRMED", count: 15 },
+            { status: "PREPARING", count: 12 },
+            { status: "DELIVERED", count: 15 },
+          ],
+        },
+        pending_returns_count: 3,
+        unread_chat_count: 2,
+        site: {
+          id: "site-a",
+          shop_id: "shop-a",
+          subdomain: "shop-a",
+          status: "PUBLISHED",
+        },
+      });
+    }
     if (url.pathname === "/api/v1/seller/shop") {
       return jsonRes({ shop: { id: "shop-a", name: "Shop A", status: "ACTIVE" } });
     }
@@ -390,36 +421,97 @@ test("1. getSession + seller guards call /api/v1/users/me at most once per reque
   }
 });
 
-test("2. /seller/orders full SSR (SellerLayout + SellerOrdersPage) deduplicates /api/v1/seller/orders to 1 call and preserves pendingOrdersCount", async () => {
+test("2. SellerLayout uses 1 /api/v1/seller/shell call (2 total) and /seller/orders full SSR makes 4 gateway calls preserving badges & branches", async () => {
   const mock = installGatewayMock();
   try {
+    // 2a. SellerLayout alone: 1 /users/me + 1 /seller/shell = 2 gateway calls (was 6)
+    const layoutOnlyTree = await runInRequestScope(() => SellerLayout({ children: null }));
+    assert.equal(mock.calls.length, 2, `SellerLayout must make 2 calls, got ${JSON.stringify(mock.calls)}`);
+    assert.equal(mock.calls.filter((c) => c.pathname === "/api/v1/users/me").length, 1);
+    assert.equal(mock.calls.filter((c) => c.pathname === "/api/v1/seller/shell").length, 1);
+    assert.equal(layoutOnlyTree.props.shop?.id, "shop-a");
+    assert.equal(layoutOnlyTree.props.pendingOrdersCount, 27);
+    assert.equal(layoutOnlyTree.props.pendingReturnsCount, 3);
+    assert.equal(layoutOnlyTree.props.unreadChatCount, 2);
+    assert.deepEqual(layoutOnlyTree.props.site, {
+      state: "published",
+      host: "shop-a.nexusmart.localhost",
+      url: "http://shop-a.nexusmart.localhost:3300",
+      suspendedReason: "",
+    });
+
+    // 2b. Full SSR /seller/orders (SellerLayout + SellerOrdersPage): 4 gateway calls (was 7)
+    mock.calls.length = 0;
     const { layoutTree, pageTree } = await runInRequestScope(async () => {
       const [l, p] = await Promise.all([SellerLayout({ children: null }), SellerOrdersPage()]);
       return { layoutTree: l, pageTree: p };
     });
 
     const orderCalls = mock.calls.filter((c) => c.pathname === "/api/v1/seller/orders");
+    const shellCalls = mock.calls.filter((c) => c.pathname === "/api/v1/seller/shell");
     const meCalls = mock.calls.filter((c) => c.pathname === "/api/v1/users/me");
     assert.equal(meCalls.length, 1, "full SSR /seller/orders must call users/me only once");
+    assert.equal(shellCalls.length, 1, "full SSR /seller/orders must call seller/shell once");
     assert.equal(
       orderCalls.length,
       1,
-      `full SSR /seller/orders must deduplicate seller/orders to 1 call, got ${orderCalls.length}: ${JSON.stringify(orderCalls)}`
+      `full SSR /seller/orders must call seller/orders once, got ${orderCalls.length}: ${JSON.stringify(orderCalls)}`
     );
     assert.equal(orderCalls[0].params.page_size, String(a8.SELLER_ORDERS_PAGE_SIZE));
     assert.equal(orderCalls[0].params.include_status_counts, "true");
     assert.equal(
       mock.calls.length,
-      7,
-      "full SSR /seller/orders should make 7 gateway calls total (was 8)"
+      4,
+      `full SSR /seller/orders should make 4 gateway calls total (was 7), got ${JSON.stringify(mock.calls)}`
     );
 
     // SellerShell badge reflects full status_counts (15 CONFIRMED + 12 PREPARING = 27), not truncated to page items
     assert.equal(layoutTree.props.pendingOrdersCount, 27);
+    assert.equal(layoutTree.props.pendingReturnsCount, 3);
+    assert.equal(layoutTree.props.unreadChatCount, 2);
     const clientNode = findReactNodeByProp(pageTree, (n) => "initialOrders" in (n.props ?? {}));
     assert.ok(clientNode, "SellerOrdersPage must render SellerOrdersClient");
     assert.equal(clientNode.props.initialTotal, 42);
     assert.equal(clientNode.props.initialStatusCounts.length, 3);
+
+    // 2c. Stale access token branch still renders SellerSessionSync via /shops/me without calling /seller/shell
+    mock.calls.length = 0;
+    const stalePayload = Buffer.from(JSON.stringify({ role: "buyer", shop_id: "" })).toString("base64url");
+    mockState.accessToken = `hdr.${stalePayload}.sig`;
+    mockState.refreshToken = "refresh-tok";
+    const staleTree = await runInRequestScope(() => SellerLayout({ children: null }));
+    const syncNode = findReactNodeByProp(staleTree, (n) => n.type?.name === "SellerSessionSync");
+    assert.ok(syncNode, "stale token must still render SellerSessionSync");
+    assert.equal(syncNode.props.shopName, "Shop A");
+    assert.equal(mock.calls.filter((c) => c.pathname === "/api/v1/shops/me").length, 1);
+    assert.equal(mock.calls.filter((c) => c.pathname === "/api/v1/seller/shell").length, 0);
+    mockState.accessToken = "seller-a-token";
+    mockState.refreshToken = "";
+
+    // 2d. No-active-shop (buyer) branch still loads /shops/me and never calls /seller/shell
+    const buyerMock = installGatewayMock({
+      handler(url) {
+        if (url.pathname === "/api/v1/users/me") {
+          return jsonRes({ user: { id: "buyer-1", role: "buyer", shop_id: "", status: "ACTIVE" } });
+        }
+        if (url.pathname === "/api/v1/shops/me") {
+          return jsonRes({ shop: { id: "shop-pending", name: "Shop Chờ Duyệt", status: "PENDING" } });
+        }
+        return null;
+      },
+    });
+    try {
+      const buyerTree = await runInRequestScope(() => SellerLayout({ children: null }));
+      assert.equal(buyerTree.props.shop?.id, "shop-pending");
+      assert.equal(buyerTree.props.pendingOrdersCount, 0);
+      assert.equal(buyerTree.props.pendingReturnsCount, 0);
+      assert.equal(buyerTree.props.unreadChatCount, 0);
+      assert.equal(buyerTree.props.site?.state, "none");
+      assert.equal(buyerMock.calls.filter((c) => c.pathname === "/api/v1/shops/me").length, 1);
+      assert.equal(buyerMock.calls.filter((c) => c.pathname === "/api/v1/seller/shell").length, 0);
+    } finally {
+      buyerMock.restore();
+    }
 
     // Fallback when status_counts is omitted/empty
     assert.equal(
@@ -451,6 +543,8 @@ test("2. /seller/orders full SSR (SellerLayout + SellerOrdersPage) deduplicates 
       "separate requests must never share cached seller/orders data"
     );
   } finally {
+    mockState.accessToken = "seller-a-token";
+    mockState.refreshToken = "";
     mock.restore();
   }
 });

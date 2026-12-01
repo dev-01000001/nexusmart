@@ -475,7 +475,7 @@ test("normalizeSellerShipmentResponse preserves root events & fee_vnd from real 
   );
 });
 
-test("extractSellerUnreadChatCount reads gateway total_unread and SellerLayout uses /api/v1/seller/chat/conversations", () => {
+test("extractSellerUnreadChatCount reads gateway total_unread and SellerLayout uses loadSellerShell (/api/v1/seller/shell)", () => {
   // Real gateway GET /api/v1/seller/chat/conversations?page=1&page_size=1 response (handlers_chat.go:872-878)
   assert.equal(
     extractSellerUnreadChatCount({
@@ -508,8 +508,13 @@ test("extractSellerUnreadChatCount reads gateway total_unread and SellerLayout u
 
   const layoutSrc = readFileSync(resolve(__dirname, "../../app/(seller)/layout.tsx"), "utf8");
   assert.ok(
-    layoutSrc.includes("/api/v1/seller/chat/conversations"),
-    "SellerLayout must query /api/v1/seller/chat/conversations instead of unscoped /api/v1/chat/conversations"
+    layoutSrc.includes("loadSellerShell"),
+    "SellerLayout must load aggregated shell data via loadSellerShell (/api/v1/seller/shell)"
+  );
+  assert.equal(
+    layoutSrc.includes("/api/v1/chat/conversations"),
+    false,
+    "SellerLayout must not query unscoped /api/v1/chat/conversations"
   );
   assert.equal(
     layoutSrc.includes('role: "seller"'),

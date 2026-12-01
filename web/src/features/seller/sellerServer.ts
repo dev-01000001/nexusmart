@@ -39,6 +39,7 @@ import {
   type SellerShipmentPayload,
 } from "./sellerApiTypes";
 import type { SellerAddress } from "./sellerReturns";
+import type { GwSellerShellResponse } from "./sellerShellData";
 import { isValidResourceId } from "./sellerValidation";
 
 export interface LoadResult<T> {
@@ -103,6 +104,15 @@ function safeLoadError(err: unknown): string {
   }
   return SAFE_MESSAGES.unavailable;
 }
+
+export const loadSellerShell = cache(async (): Promise<LoadResult<GwSellerShellResponse>> => {
+  try {
+    const res = await gw<GwSellerShellResponse>("/api/v1/seller/shell");
+    return { data: res, error: null };
+  } catch (err) {
+    return { data: null, error: safeLoadError(err) };
+  }
+});
 
 export const loadSellerShop = cache(async (): Promise<LoadResult<GwSellerShop>> => {
   try {
