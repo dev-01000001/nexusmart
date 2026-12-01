@@ -1,0 +1,777 @@
+{
+  "slug": "gom-men-lam-bat-trang",
+  "name": "Gốm Men Lam Bát Tràng",
+  "subdomain": "gom-men-lam",
+  "description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng gốm thủ công tại làng nghề Bát Tràng chuyên dòng bình hoa men lam, ấm chén bàn trà và bát đĩa sứ trắng nung nhiệt cao 1.250 độ C.",
+  "tagline": "Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng",
+  "seller": {
+    "full_name": "Phạm Thị Minh Hòa",
+    "phone": "0914286301",
+    "email_local": "gom-men-lam"
+  },
+  "pickup_address": {
+    "recipient_name": "Xưởng Gốm Men Lam Bát Tràng",
+    "phone": "0914286301",
+    "province": "Thành phố Hà Nội",
+    "ward": "Xã Bát Tràng",
+    "street": "Số 28 thôn Giang Cao, đường Bát Tràng"
+  },
+  "logo_image": "gom-men-lam/logo",
+  "banner_image": "gom-men-lam/banner",
+  "products": [
+    {
+      "key": "binh-hoa-men-lam-co-dien",
+      "name": "Bình hoa gốm men lam dáng bầu cổ điển",
+      "category_slug": "gom-su-my-nghe",
+      "description": "Bình hoa gốm dáng bầu cổ ngắn được chuốt tay từ nguồn đất sét trắng tinh luyện của làng nghề Bát Tràng, Hà Nội. Họa tiết mây sóng và hoa lá vẽ tay bằng màu lam coban trực tiếp trên xương gốm mộc trước khi tráng lớp men trong suốt không chì và nung khử ở nhiệt độ 1.250 độ C. Thành bình dày dặn, chống thấm tuyệt đối để cắm hoa tươi lâu ngày hoặc trưng bày khô trên kệ phòng khách, bàn làm việc và sảnh tiếp khách. Sau khi sử dụng chỉ cần tráng nước ấm với bàn chải mềm, tránh dùng miếng cọ kim loại làm trầy bề mặt men bóng.",
+      "images": [
+        "gom-men-lam/binh-men-lam",
+        "gom-men-lam/binh-su-hoa",
+        "gom-men-lam/workshop-wheel"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-BH01-S",
+          "name": "Cỡ nhỏ — Cao 18 cm",
+          "attributes": { "Kích thước": "Cao 18 cm, miệng 8 cm", "Màu men": "Men lam cổ điển" },
+          "price_vnd": 320000,
+          "stock": 18,
+          "weight_grams": 650,
+          "image": "gom-men-lam/binh-men-lam"
+        },
+        {
+          "sku_code": "GML-BH01-M",
+          "name": "Cỡ vừa — Cao 24 cm",
+          "attributes": { "Kích thước": "Cao 24 cm, miệng 10 cm", "Màu men": "Men lam cổ điển" },
+          "price_vnd": 480000,
+          "stock": 12,
+          "weight_grams": 1100,
+          "image": "gom-men-lam/binh-men-lam"
+        },
+        {
+          "sku_code": "GML-BH01-L",
+          "name": "Cỡ lớn — Cao 30 cm",
+          "attributes": { "Kích thước": "Cao 30 cm, miệng 12 cm", "Màu men": "Men lam cổ điển" },
+          "price_vnd": 690000,
+          "stock": 3,
+          "weight_grams": 1650,
+          "image": "gom-men-lam/binh-su-hoa"
+        }
+      ]
+    },
+    {
+      "key": "bo-am-chen-men-lam-tra-dao",
+      "name": "Bộ ấm chén men lam bàn trà",
+      "category_slug": "gom-su-my-nghe",
+      "description": "Bộ ấm chén bàn trà phủ men lam truyền thống chế tác thủ công tại xã Bát Tràng, Hà Nội. Xương sứ trắng mịn chịu sốc nhiệt tốt khi tráng nước sôi, lòng chén tráng men trắng sáng giúp quan sát rõ sắc nước trà xanh, trà ô long hay trà sen. Vòi ấm thiết kế ngắt dòng gọn không nhỏ giọt, nắp ấm khít thân giữ trọn hương thơm trong suốt buổi thưởng trà. Từng sản phẩm được kiểm âm và độ phẳng đáy trước khi đóng hộp chống sốc hai lớp. Vệ sinh bằng nước nóng sau khi uống và úp ráo tự nhiên, hạn chế chất tẩy mạnh để giữ nước men bền màu.",
+      "images": [
+        "gom-men-lam/bo-tra-men-lam",
+        "gom-men-lam/tach-tra-men-lam",
+        "gom-men-lam/banner"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-AT02-B4",
+          "name": "Bộ 1 ấm 320 ml & 4 chén",
+          "attributes": { "Quy cách": "1 ấm 320 ml, 4 chén 55 ml", "Màu men": "Men lam vẽ tay" },
+          "price_vnd": 760000,
+          "stock": 10,
+          "weight_grams": 1400,
+          "image": "gom-men-lam/bo-tra-men-lam"
+        },
+        {
+          "sku_code": "GML-AT02-B6",
+          "name": "Bộ 1 ấm 450 ml & 6 chén kèm đĩa lót",
+          "attributes": {
+            "Quy cách": "1 ấm 450 ml, 6 chén 60 ml, 6 đĩa lót",
+            "Màu men": "Men lam vẽ tay"
+          },
+          "price_vnd": 980000,
+          "stock": 4,
+          "weight_grams": 1950,
+          "image": "gom-men-lam/tach-tra-men-lam"
+        }
+      ]
+    },
+    {
+      "key": "am-tra-su-trang-men-ngoc",
+      "name": "Ấm pha trà sứ trắng dáng tròn thủ công",
+      "category_slug": "gom-su-my-nghe",
+      "description": "Ấm pha trà dáng cầu tròn phủ men sứ trắng ngà trong trẻo, nung nhiệt cao 1.280 độ C giúp xương sứ kết khối chắc và không bám mùi trà cũ khi chuyển loại trà. Lọc trà lỗ tròn đục thủ công ngay trong thân ấm giúp thoát nước nhanh, giữ lá trà nguyên vẹn mà không cần thêm lưới kim loại. Tay cầm uốn cong vừa ngón tay, cân bằng trọng tâm khi rót nước nóng. Phù hợp pha trà mạn, trà ô long hoặc bày trên bàn trà tối giản tại nhà và văn phòng. Rửa sạch ngay sau mỗi ấm trà bằng nước ấm và lau khô bằng khăn mềm.",
+      "images": [
+        "gom-men-lam/am-tra-su-trang",
+        "gom-men-lam/bo-su-trang-tra",
+        "gom-men-lam/bo-su-toan-canh"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-AS03-220",
+          "name": "Dung tích 220 ml — Độc ẩm & song ẩm",
+          "attributes": { "Dung tích": "220 ml", "Màu men": "Sứ trắng ngà" },
+          "price_vnd": 390000,
+          "stock": 16,
+          "weight_grams": 480,
+          "image": "gom-men-lam/am-tra-su-trang"
+        },
+        {
+          "sku_code": "GML-AS03-350",
+          "name": "Dung tích 350 ml — Tiếp khách 3–4 người",
+          "attributes": { "Dung tích": "350 ml", "Màu men": "Sứ trắng ngà" },
+          "price_vnd": 490000,
+          "stock": 9,
+          "weight_grams": 640,
+          "image": "gom-men-lam/bo-su-trang-tra"
+        },
+        {
+          "sku_code": "GML-AS03-500",
+          "name": "Dung tích 500 ml — Bàn trà gia đình",
+          "attributes": { "Dung tích": "500 ml", "Màu men": "Sứ trắng ngà" },
+          "price_vnd": 590000,
+          "stock": 0,
+          "weight_grams": 820,
+          "image": "gom-men-lam/bo-su-toan-canh"
+        }
+      ]
+    },
+    {
+      "key": "lo-hoa-men-ran-xanh-ngoc",
+      "name": "Lọ cắm hoa gốm men rạn xanh ngọc",
+      "category_slug": "gom-su-my-nghe",
+      "description": "Lọ cắm hoa dáng thuôn cổ hẹp tạo bề mặt gốm nhám nhẹ phủ men rạn xanh ngọc và men tro mộc, sản xuất theo từng mẻ lò nhỏ tại Bát Tràng. Nhờ biến thiên tự nhiên của lửa lò ở 1.220 độ C, từng chiếc lọ có sắc độ men loang riêng không trùng lặp, mang lại điểm nhấn mộc mạc cho không gian gỗ, tường vôi hoặc phòng đọc sách. Miệng lọ thu gọn giữ dáng cành khô, cành lá bạch đàn hay hoa cúc họa mi thẳng tự nhiên mà không cần xốp cắm. Vệ sinh lòng lọ bằng nước sạch và giấm loãng để loại cặn khoáng bám lâu ngày.",
+      "images": [
+        "gom-men-lam/lo-men-ran-ngoc",
+        "gom-men-lam/lo-men-tro-moc",
+        "gom-men-lam/workshop-clay"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-LH04-NGOC",
+          "name": "Men rạn xanh ngọc — Cao 22 cm",
+          "attributes": { "Màu men": "Men rạn xanh ngọc", "Kích thước": "Cao 22 cm" },
+          "price_vnd": 360000,
+          "stock": 14,
+          "weight_grams": 920,
+          "image": "gom-men-lam/lo-men-ran-ngoc"
+        },
+        {
+          "sku_code": "GML-LH04-TROMOC",
+          "name": "Men tro mộc — Cao 22 cm",
+          "attributes": { "Màu men": "Men tro mộc nhám", "Kích thước": "Cao 22 cm" },
+          "price_vnd": 340000,
+          "stock": 11,
+          "weight_grams": 900,
+          "image": "gom-men-lam/lo-men-tro-moc"
+        }
+      ]
+    },
+    {
+      "key": "lu-tram-gom-cham-khac",
+      "name": "Lư xông trầm gốm nắp chạm thủ công",
+      "category_slug": "gom-su-my-nghe",
+      "description": "Lư xông trầm gốm nung men nâu trầm, đi kèm nắp chạm hoa văn thoáng khí giúp khói trầm lan tỏa chậm và đều trong phòng trà, phòng làm việc hoặc góc thư giãn. Thân lư làm từ đất sét chịu nhiệt dày 6 mm, lót sẵn tấm bông chống cháy đi kèm để đốt trầm nụ, trầm khoanh hoặc bột trầm an toàn, hạn chế truyền nhiệt xuống mặt bàn gỗ. Chân đế ba điểm vững chãi, dễ nhấc và vệ sinh tro sau mỗi lần dùng. Chờ lư nguội hẳn rồi đổ tro, dùng khăn ẩm lau nhẹ nắp chạm để giữ họa tiết sắc nét.",
+      "images": [
+        "gom-men-lam/lu-tram-gom",
+        "gom-men-lam/workshop-wheel"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-LT05-10",
+          "name": "Đường kính 10 cm — Bàn trà nhỏ",
+          "attributes": { "Kích thước": "Đường kính 10 cm, cao 8 cm", "Màu men": "Men nâu trầm" },
+          "price_vnd": 285000,
+          "stock": 22,
+          "weight_grams": 420,
+          "image": "gom-men-lam/lu-tram-gom"
+        },
+        {
+          "sku_code": "GML-LT05-13",
+          "name": "Đường kính 13 cm — Phòng khách",
+          "attributes": { "Kích thước": "Đường kính 13 cm, cao 10 cm", "Màu men": "Men nâu trầm" },
+          "price_vnd": 375000,
+          "stock": 6,
+          "weight_grams": 610,
+          "image": "gom-men-lam/lu-tram-gom"
+        }
+      ]
+    },
+    {
+      "key": "chan-nen-gom-men-ngoc",
+      "name": "Chân nến gốm men ngọc & sứ trắng",
+      "category_slug": "gom-su-my-nghe",
+      "description": "Chân nến gốm tạo hình thủ công có đĩa hứng sáp rộng, phù hợp nến trụ mảnh và nến trà nhỏ dùng trang trí bàn ăn tối, kệ sách hoặc góc đọc yên tĩnh. Xưởng hoàn thiện hai phiên bản: men xanh ngọc lục bảo bóng sâu mang hơi hướng cổ điển và sứ trắng mờ thanh thoát dễ hòa hợp nội thất hiện đại. Sản phẩm nung cao nhiệt nên không rạn chân chim khi gặp nhiệt độ sáp chảy, đáy mài nhẵn chống xước mặt gỗ. Khi cần làm sạch sáp thừa, ngâm chân nến trong nước ấm vài phút rồi lau bằng khăn mềm.",
+      "images": [
+        "gom-men-lam/chan-nen-men-ngoc",
+        "gom-men-lam/chan-nen-su-trang"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-CN06-NGOC",
+          "name": "Men xanh ngọc bóng — Cao 12 cm",
+          "attributes": { "Màu men": "Xanh ngọc bóng", "Kích thước": "Cao 12 cm" },
+          "price_vnd": 195000,
+          "stock": 19,
+          "weight_grams": 360,
+          "image": "gom-men-lam/chan-nen-men-ngoc"
+        },
+        {
+          "sku_code": "GML-CN06-TRANG",
+          "name": "Sứ trắng mờ — Cao 14 cm",
+          "attributes": { "Màu men": "Sứ trắng mờ", "Kích thước": "Cao 14 cm" },
+          "price_vnd": 185000,
+          "stock": 15,
+          "weight_grams": 340,
+          "image": "gom-men-lam/chan-nen-su-trang"
+        }
+      ]
+    },
+    {
+      "key": "chau-cay-gom-hoa-tiet-mini",
+      "name": "Chậu cây gốm họa tiết để bàn kèm đĩa lót",
+      "category_slug": "gom-su-my-nghe",
+      "description": "Chậu cây gốm nung có lỗ thoát nước dưới đáy giúp rễ cây sen đá, xương rồng và cây lá cảnh nội thất luôn thông thoáng, hạn chế úng nước khi trồng trong nhà. Phiên bản cỡ nhỏ vẽ họa tiết thủ công nổi bật trên nền đất nung ấm, còn phiên bản cỡ trung tạo vân gân nổi ngang trang nhã kèm đĩa lót gốm đồng bộ giữ sạch mặt bàn làm việc và bậu cửa sổ. Gốm dày bền nắng mưa cho cả ban công có mái che lẫn phòng điều hòa. Nên lót thêm lớp sỏi nhẹ dưới đáy chậu khi thay đất để tối ưu thoát nước.",
+      "images": [
+        "gom-men-lam/chau-cay-hoa-tiet",
+        "gom-men-lam/chau-cay-gan-noi"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-CC07-S2",
+          "name": "Bộ 2 chậu họa tiết — Đường kính 11 cm",
+          "attributes": { "Kích thước": "Đường kính 11 cm, cao 10 cm", "Quy cách": "Bộ 2 chậu" },
+          "price_vnd": 220000,
+          "stock": 20,
+          "weight_grams": 950,
+          "image": "gom-men-lam/chau-cay-hoa-tiet"
+        },
+        {
+          "sku_code": "GML-CC07-M1",
+          "name": "Chậu gân nổi kèm đĩa lót — Đường kính 16 cm",
+          "attributes": {
+            "Kích thước": "Đường kính 16 cm, cao 14 cm",
+            "Quy cách": "1 chậu + 1 đĩa lót"
+          },
+          "price_vnd": 260000,
+          "stock": 9,
+          "weight_grams": 1350,
+          "image": "gom-men-lam/chau-cay-gan-noi"
+        }
+      ]
+    },
+    {
+      "key": "bat-su-ve-men-lam-thu-cong",
+      "name": "Bát sứ trắng vẽ họa tiết men lam",
+      "category_slug": "gom-su-do-bep",
+      "description": "Bát ăn cơm và tô canh sứ trắng vẽ nét lam tối giản dưới men, chế tác tại xưởng Bát Tràng từ đất sét cao lanh lọc sạch tạp chất. Lớp men kính phủ kín họa tiết đảm bảo không phai màu, không chứa chì hay cadimi khi đựng canh nóng và đồ ăn có vị chua hằng ngày. Độ dày thành bát cân đối giúp cầm chắc tay, chân bát cao vừa phải giảm truyền nhiệt khi bưng cơm nóng. Sản phẩm dùng an toàn trong máy rửa bát và lò vi sóng ở mức nhiệt sinh hoạt, tránh thay đổi nhiệt độ quá đột ngột từ ngăn đông sang nước sôi.",
+      "images": [
+        "gom-men-lam/bat-ve-men-lam",
+        "gom-men-lam/bo-bat-dia-men-lam",
+        "gom-men-lam/ban-gom-men-lam"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-BS08-2C",
+          "name": "Bát cơm 11,5 cm — Bộ 2 chiếc",
+          "attributes": { "Kích thước": "Đường kính 11,5 cm", "Quy cách": "Bộ 2 chiếc" },
+          "price_vnd": 165000,
+          "stock": 32,
+          "weight_grams": 520,
+          "image": "gom-men-lam/bat-ve-men-lam"
+        },
+        {
+          "sku_code": "GML-BS08-6C",
+          "name": "Bát cơm 11,5 cm — Bộ 6 chiếc",
+          "attributes": { "Kích thước": "Đường kính 11,5 cm", "Quy cách": "Bộ 6 chiếc" },
+          "price_vnd": 450000,
+          "stock": 14,
+          "weight_grams": 1500,
+          "image": "gom-men-lam/bat-ve-men-lam"
+        },
+        {
+          "sku_code": "GML-BS08-TO18",
+          "name": "Tô canh 18 cm — 1 chiếc",
+          "attributes": { "Kích thước": "Đường kính 18 cm, sâu 8 cm", "Quy cách": "1 tô canh" },
+          "price_vnd": 210000,
+          "stock": 11,
+          "weight_grams": 680,
+          "image": "gom-men-lam/ban-gom-men-lam"
+        }
+      ]
+    },
+    {
+      "key": "bo-bat-dia-hoa-tiet-men-lam",
+      "name": "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn",
+      "category_slug": "gom-su-do-bep",
+      "description": "Bộ bát đĩa đồng bộ vẽ hoa lam cổ điển dành cho bữa cơm gia đình hoặc làm quà tặng tân gia trang trọng. Toàn bộ chi tiết được vẽ tay dưới men và nung hai lửa ở 1.250 độ C cho bề mặt bóng mịn, ít bám dầu mỡ và dễ chùi rửa. Đường viền miệng bát đĩa bo tròn đều, xếp chồng gọn gàng trong tủ bếp mà không cấn men. Mỗi bộ đều đóng gói kèm vách ngăn bìa sóng và xốp khí từng món trước khi bàn giao đơn vị vận chuyển. Dùng được trong lò vi sóng và máy rửa bát gia đình.",
+      "images": [
+        "gom-men-lam/bo-bat-dia-men-lam",
+        "gom-men-lam/ban-gom-men-lam",
+        "gom-men-lam/dia-su-trang"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-BD09-6M",
+          "name": "Bộ 6 món cho 2 người",
+          "attributes": {
+            "Quy cách": "2 bát cơm, 2 đĩa 20 cm, 1 tô 16 cm, 1 bát chấm",
+            "Màu men": "Men lam vẽ hoa"
+          },
+          "price_vnd": 580000,
+          "stock": 12,
+          "weight_grams": 2100,
+          "image": "gom-men-lam/bo-bat-dia-men-lam"
+        },
+        {
+          "sku_code": "GML-BD09-12M",
+          "name": "Bộ 12 món gia đình 4–6 người",
+          "attributes": {
+            "Quy cách": "6 bát cơm, 3 đĩa 20–24 cm, 1 tô canh 20 cm, 2 bát chấm",
+            "Màu men": "Men lam vẽ hoa"
+          },
+          "price_vnd": 1090000,
+          "stock": 5,
+          "weight_grams": 4200,
+          "image": "gom-men-lam/ban-gom-men-lam"
+        }
+      ]
+    },
+    {
+      "key": "bo-dia-su-trang-men-bong",
+      "name": "Bộ đĩa sứ trắng men bóng xếp chồng",
+      "category_slug": "gom-su-do-bep",
+      "description": "Bộ đĩa sứ trắng tinh thiết kế vành nâng nhẹ tinh gọn, giúp món ăn nổi bật trên bàn tiệc gia đình lẫn không gian bếp hiện đại. Xương sứ trắng nung nhiệt cao có độ cứng cơ học tốt, hạn chế sứt mẻ mép khi sử dụng hằng ngày và xếp chồng tiết kiệm diện tích kệ chén. Bề mặt men trắng bóng chống bám màu nước sốt, không ố vàng sau thời gian dài sử dụng. Sản phẩm an toàn với lò vi sóng, lò nướng dưới 200 độ C và máy rửa bát. Nên đặt miếng lót mỏng khi chồng nhiều đĩa để giữ lớp men luôn mới.",
+      "images": [
+        "gom-men-lam/dia-su-trang",
+        "gom-men-lam/bo-su-toan-canh"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-DS10-20X4",
+          "name": "Đĩa phẳng 20 cm — Bộ 4 chiếc",
+          "attributes": { "Kích thước": "Đường kính 20 cm", "Quy cách": "Bộ 4 đĩa" },
+          "price_vnd": 310000,
+          "stock": 25,
+          "weight_grams": 1450,
+          "image": "gom-men-lam/dia-su-trang"
+        },
+        {
+          "sku_code": "GML-DS10-24X4",
+          "name": "Đĩa phẳng 24 cm — Bộ 4 chiếc",
+          "attributes": { "Kích thước": "Đường kính 24 cm", "Quy cách": "Bộ 4 đĩa" },
+          "price_vnd": 390000,
+          "stock": 17,
+          "weight_grams": 1950,
+          "image": "gom-men-lam/dia-su-trang"
+        },
+        {
+          "sku_code": "GML-DS10-24X6",
+          "name": "Đĩa phẳng 24 cm — Bộ 6 chiếc",
+          "attributes": { "Kích thước": "Đường kính 24 cm", "Quy cách": "Bộ 6 đĩa" },
+          "price_vnd": 560000,
+          "stock": 2,
+          "weight_grams": 2900,
+          "image": "gom-men-lam/dia-su-trang"
+        }
+      ]
+    },
+    {
+      "key": "coc-su-men-gom-uong-ca-phe",
+      "name": "Cốc sứ men gốm có quai uống cà phê",
+      "category_slug": "gom-su-do-bep",
+      "description": "Cốc sứ có quai dung tích tiêu chuẩn 320–350 ml dành cho cà phê phin, trà nóng, ca cao hoặc sữa ấm mỗi sáng. Thân cốc dày giữ nhiệt lâu hơn sứ mỏng thông thường, mép miệng vuốt tròn êm môi và quai cầm uốn rộng đủ hai ngón tay thoải mái không bị nóng. Xưởng cung cấp ba lựa chọn bề mặt: men nâu gốm lòng trắng cổ điển, men trắng mờ tối giản và phiên bản vẽ kẻ sọc thủ công cá tính. Dùng tốt trong lò vi sóng và máy rửa bát; nếu bám vết trà cà phê lâu ngày có thể lau nhẹ với baking soda pha nước ấm.",
+      "images": [
+        "gom-men-lam/coc-su-men-nau",
+        "gom-men-lam/coc-su-trang",
+        "gom-men-lam/coc-ke-soc"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-CS11-NAU",
+          "name": "Men nâu gốm lòng trắng — 320 ml",
+          "attributes": { "Màu men": "Men nâu gốm", "Dung tích": "320 ml" },
+          "price_vnd": 135000,
+          "stock": 28,
+          "weight_grams": 340,
+          "image": "gom-men-lam/coc-su-men-nau"
+        },
+        {
+          "sku_code": "GML-CS11-TRANG",
+          "name": "Men trắng mờ tối giản — 320 ml",
+          "attributes": { "Màu men": "Men trắng mờ", "Dung tích": "320 ml" },
+          "price_vnd": 125000,
+          "stock": 24,
+          "weight_grams": 330,
+          "image": "gom-men-lam/coc-su-trang"
+        },
+        {
+          "sku_code": "GML-CS11-SOC",
+          "name": "Vẽ kẻ sọc thủ công — 350 ml",
+          "attributes": { "Màu men": "Kẻ sọc vẽ tay", "Dung tích": "350 ml" },
+          "price_vnd": 155000,
+          "stock": 4,
+          "weight_grams": 360,
+          "image": "gom-men-lam/coc-ke-soc"
+        }
+      ]
+    },
+    {
+      "key": "binh-rot-gom-men-kem",
+      "name": "Bình rót nước gốm men kem có quai",
+      "category_slug": "gom-su-do-bep",
+      "description": "Bình rót nước gốm có quai miệng vát gọn, dùng đựng nước lọc, nước trà đá, sữa tươi trên bàn ăn hoặc chuyển công năng làm bình cắm hoa đồng nội rất thanh lịch. Miệng rót tạo rãnh nhọn giúp dòng nước chảy thẳng không bám rỉ dọc thân bình, tay cầm gắn liền khối chắc chắn chịu lực tốt khi đầy nước. Lớp men kem ngà và men trắng sữa nung 1.250 độ C hoàn toàn kín nước, không ám mùi đồ uống và dễ cọ rửa bên trong nhờ cổ bình mở thoáng. Đựng được cả nước nóng lẫn đồ uống ướp lạnh.",
+      "images": [
+        "gom-men-lam/binh-rot-men-kem",
+        "gom-men-lam/binh-rot-su-trang"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-BR12-KEM",
+          "name": "Men kem ngà — 1,1 lít",
+          "attributes": { "Màu men": "Men kem ngà", "Dung tích": "1,1 lít" },
+          "price_vnd": 315000,
+          "stock": 13,
+          "weight_grams": 880,
+          "image": "gom-men-lam/binh-rot-men-kem"
+        },
+        {
+          "sku_code": "GML-BR12-TRANG",
+          "name": "Men trắng dáng cao — 850 ml",
+          "attributes": { "Màu men": "Men trắng sữa", "Dung tích": "850 ml" },
+          "price_vnd": 275000,
+          "stock": 16,
+          "weight_grams": 720,
+          "image": "gom-men-lam/binh-rot-su-trang"
+        }
+      ]
+    },
+    {
+      "key": "bo-hu-su-nap-ban-dung-tra",
+      "name": "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị",
+      "category_slug": "gom-su-do-bep",
+      "description": "Hũ sứ trắng dày cản sáng hoàn toàn đi kèm nắp gỗ bần ép khít miệng, giúp bảo quản lá trà khô, cà phê rang xay, đường hoặc các loại hạt gia vị luôn khô ráo và giữ trọn hương thơm trên kệ bếp. Phiên bản hũ gốm mộc đi kèm muỗng gỗ thủ công phù hợp đặt trực tiếp trên bàn trà. Thân hũ tráng men láng trong và ngoài nên không hút ẩm, không ám mùi khi thay nguyên liệu bảo quản. Rửa phần thân sứ bằng nước rửa chén thông thường, riêng nắp gỗ bần chỉ nên lau khăn khô và để nơi thoáng gió.",
+      "images": [
+        "gom-men-lam/hu-su-nap-ban",
+        "gom-men-lam/hu-tra-gom-moc"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-HS13-1H",
+          "name": "Hũ sứ trắng nắp bần 250 ml — 1 chiếc",
+          "attributes": { "Dung tích": "250 ml", "Quy cách": "1 hũ sứ + nắp gỗ bần" },
+          "price_vnd": 145000,
+          "stock": 30,
+          "weight_grams": 380,
+          "image": "gom-men-lam/hu-su-nap-ban"
+        },
+        {
+          "sku_code": "GML-HS13-3H",
+          "name": "Bộ 3 hũ sứ trắng nắp bần 250 ml",
+          "attributes": { "Dung tích": "3 x 250 ml", "Quy cách": "Bộ 3 hũ đồng bộ" },
+          "price_vnd": 395000,
+          "stock": 11,
+          "weight_grams": 1120,
+          "image": "gom-men-lam/hu-su-nap-ban"
+        },
+        {
+          "sku_code": "GML-HS13-MOC",
+          "name": "Hũ gốm mộc đựng trà kèm muỗng gỗ — 200 g",
+          "attributes": { "Dung tích": "Đựng ~200 g trà", "Quy cách": "1 hũ gốm mộc + muỗng gỗ" },
+          "price_vnd": 265000,
+          "stock": 8,
+          "weight_grams": 520,
+          "image": "gom-men-lam/hu-tra-gom-moc"
+        }
+      ]
+    },
+    {
+      "key": "bo-am-chen-gom-moc-pha-tra",
+      "name": "Bộ ấm chén gốm mộc pha trà xanh",
+      "category_slug": "gom-su-do-bep",
+      "description": "Bộ ấm chén gốm mộc đất nâu không tráng men bóng bên ngoài, giữ nguyên độ nhám ấm tự nhiên của đất sét nung nhiệt cao tại Bát Tràng. Lòng ấm và lòng chén tráng lớp men khoáng mịn giúp rửa sạch dễ dàng, không đọng cặn trà nhưng vẫn giữ nhiệt tốt cho các dòng trà xanh thái nguyên, trà móc câu và trà thảo mộc. Bộ đi kèm chén miệng loe dễ tỏa hương trà mới pha và hũ trà đồng bộ ở phiên bản đầy đủ. Tráng nước sôi làm nóng ấm trước khi pha và để ráo tự nhiên trên khay tre sau khi dùng.",
+      "images": [
+        "gom-men-lam/am-tra-gom-moc",
+        "gom-men-lam/chen-tra-gom-moc",
+        "gom-men-lam/bo-tra-gom-moc"
+      ],
+      "skus": [
+        {
+          "sku_code": "GML-GM14-B2",
+          "name": "Bộ ấm 280 ml & 2 chén gốm mộc",
+          "attributes": { "Quy cách": "1 ấm 280 ml, 2 chén mộc", "Màu men": "Gốm đất mộc" },
+          "price_vnd": 520000,
+          "stock": 14,
+          "weight_grams": 980,
+          "image": "gom-men-lam/am-tra-gom-moc"
+        },
+        {
+          "sku_code": "GML-GM14-B4",
+          "name": "Bộ ấm 280 ml, 4 chén & đĩa trà mộc",
+          "attributes": { "Quy cách": "1 ấm 280 ml, 4 chén, 1 đĩa đựng trà", "Màu men": "Gốm đất mộc" },
+          "price_vnd": 740000,
+          "stock": 3,
+          "weight_grams": 1480,
+          "image": "gom-men-lam/bo-tra-gom-moc"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "gom-men-lam-tra-dao",
+      "title": "Gốm Men Lam & Không Gian Trà Đạo",
+      "description": "Tuyển chọn bình hoa men lam cổ điển, bộ ấm chén bàn trà, ấm sứ trắng dáng tròn, lư xông trầm và bộ gốm mộc pha trà thủ công.",
+      "cover_image": "gom-men-lam/bo-tra-men-lam",
+      "product_keys": [
+        "binh-hoa-men-lam-co-dien",
+        "bo-am-chen-men-lam-tra-dao",
+        "am-tra-su-trang-men-ngoc",
+        "lo-hoa-men-ran-xanh-ngoc",
+        "lu-tram-gom-cham-khac",
+        "chan-nen-gom-men-ngoc",
+        "bo-am-chen-gom-moc-pha-tra"
+      ]
+    },
+    {
+      "slug": "gom-su-ban-an-doi-song",
+      "title": "Gốm Sứ Bàn Ăn & Nhà Cửa",
+      "description": "Bát đĩa vẽ men lam, bộ đĩa sứ trắng xếp chồng, cốc cà phê men gốm, bình rót nước, hũ sứ nắp bần và chậu cây gốm để bàn.",
+      "cover_image": "gom-men-lam/bo-bat-dia-men-lam",
+      "product_keys": [
+        "bat-su-ve-men-lam-thu-cong",
+        "bo-bat-dia-hoa-tiet-men-lam",
+        "bo-dia-su-trang-men-bong",
+        "coc-su-men-gom-uong-ca-phe",
+        "binh-rot-gom-men-kem",
+        "bo-hu-su-nap-ban-dung-tra",
+        "chau-cay-gom-hoa-tiet-mini"
+      ]
+    }
+  ],
+  "site": {
+    "template_key": "editorial",
+    "config": {
+      "schema_version": 2,
+      "template_id": "editorial",
+      "theme": {
+        "bg_color": "#F7F5F0",
+        "surface_color": "#FFFFFF",
+        "text_color": "#182230",
+        "accent_color": "#1B4F8A",
+        "accent_text_color": "#FFFFFF",
+        "font_family": "plus-jakarta-sans",
+        "logo_url": "img:gom-men-lam/logo",
+        "banner_url": "img:gom-men-lam/banner",
+        "brand_name": "Gốm Men Lam Bát Tràng",
+        "tagline": "Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng",
+        "radius": "none",
+        "density": "airy"
+      },
+      "layout": {
+        "archetype": "editorial",
+        "header_style": "centered-masthead",
+        "footer_style": "editorial-cols",
+        "container_width": "wide",
+        "card_style": "editorial",
+        "show_announcement": true,
+        "announcement_text": "Cửa hàng mẫu minh hoạ nền tảng NexusMart · Đóng gói chống sốc hai lớp, giao toàn quốc",
+        "slots": {
+          "search": true,
+          "chat": true,
+          "assistant": true
+        }
+      },
+      "sections": [
+        {
+          "id": "gml-hero",
+          "type": "hero",
+          "visible": true,
+          "variant": "editorial",
+          "settings": { "surface": "bg", "padding": "generous" },
+          "props": {
+            "eyebrow": "Cửa hàng mẫu · Làng nghề Bát Tràng",
+            "title": "Nét men lam thủ công cho bàn trà và bữa cơm Việt",
+            "subtitle": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đất sét trắng lọc kỹ, chuốt bàn xoay thủ công, vẽ họa tiết lam coban dưới men và nung khử ở 1.250 độ C.",
+            "image_url": "img:gom-men-lam/banner",
+            "cta_label": "Khám phá sản phẩm",
+            "cta_href": "/products"
+          },
+          "blocks": [
+            {
+              "id": "gml-hero-quote",
+              "type": "quote",
+              "props": {
+                "body": "Mỗi mẻ gốm ra lò mang sắc men lam trầm ấm riêng từ ngọn lửa 1.250 độ C và đôi tay người thợ chuốt.",
+                "author": "Xưởng Gốm Men Lam Bát Tràng",
+                "role": "Xã Bát Tràng, Thành phố Hà Nội"
+              }
+            }
+          ]
+        },
+        {
+          "id": "gml-lookbook",
+          "type": "lookbook",
+          "visible": true,
+          "variant": "asym-3",
+          "settings": { "surface": "surface", "padding": "generous" },
+          "props": {
+            "title": "Hành trình từ đất sét đến lớp men lam",
+            "subtitle": "Ghi lại ba công đoạn tạo hình bàn xoay, phơi mộc và hoàn thiện bộ bàn trà tại xưởng Bát Tràng.",
+            "cta_label": "Xem toàn bộ danh mục",
+            "cta_href": "/products"
+          },
+          "blocks": [
+            {
+              "id": "gml-lb-1",
+              "type": "image",
+              "props": {
+                "image_url": "img:gom-men-lam/bo-tra-men-lam",
+                "alt": "Bộ ấm chén gốm men lam bày trên khay trà đá",
+                "caption": "Bộ ấm chén men lam cho không gian trà đạo yên tĩnh",
+                "aspect": "3:4"
+              }
+            },
+            {
+              "id": "gml-lb-2",
+              "type": "image",
+              "props": {
+                "image_url": "img:gom-men-lam/workshop-wheel",
+                "alt": "Đôi tay nghệ nhân vuốt đất sét trên bàn xoay gốm",
+                "caption": "Chuốt dáng thủ công trên bàn xoay từ đất sét trắng tinh luyện",
+                "aspect": "4:3"
+              }
+            },
+            {
+              "id": "gml-lb-3",
+              "type": "image",
+              "props": {
+                "image_url": "img:gom-men-lam/workshop-clay",
+                "alt": "Tạo hình thân bình gốm mộc trước khi phơi và tráng men",
+                "caption": "Hoàn thiện xương gốm mộc kỹ lưỡng trước khi vẽ lam và vào lò",
+                "aspect": "4:3"
+              }
+            }
+          ]
+        },
+        {
+          "id": "gml-featured",
+          "type": "featured_products",
+          "visible": true,
+          "variant": "editorial-asym",
+          "settings": { "surface": "bg", "padding": "generous", "columns": 3 },
+          "props": {
+            "title": "Tác phẩm gốm tiêu biểu",
+            "subtitle": "Bình hoa men lam, bộ ấm chén bàn trà và bát đĩa sứ trắng sẵn kho tại xưởng.",
+            "product_ids": [],
+            "limit": 6
+          }
+        },
+        {
+          "id": "gml-collection-tradao",
+          "type": "collection",
+          "visible": true,
+          "variant": "editorial",
+          "settings": { "surface": "surface", "padding": "normal", "columns": 4 },
+          "props": {
+            "title": "Gốm Men Lam & Không Gian Trà Đạo",
+            "subtitle": "Bộ ấm chén vẽ lam, ấm sứ trắng dáng tròn, lư trầm nắp chạm và bộ trà gốm mộc.",
+            "collection_slug": "gom-men-lam-tra-dao",
+            "category_slug": "gom-su-my-nghe",
+            "image_url": "img:gom-men-lam/workshop-shelf",
+            "limit": 4
+          }
+        },
+        {
+          "id": "gml-vouchers",
+          "type": "voucher_strip",
+          "visible": true,
+          "variant": "cards",
+          "settings": { "surface": "bg", "padding": "normal" },
+          "props": {
+            "title": "Mã giảm giá của cửa hàng",
+            "subtitle": "Lưu mã giảm giá cửa hàng và áp dụng trực tiếp tại bước thanh toán.",
+            "limit": 4
+          }
+        },
+        {
+          "id": "gml-story",
+          "type": "text",
+          "visible": true,
+          "variant": "pullquote",
+          "settings": { "surface": "surface", "padding": "generous" },
+          "props": {
+            "title": "Từ bàn xoay đất sét đến lớp men lam 1.250 độ C",
+            "body": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Gốm Men Lam Bát Tràng đặt xưởng tại thôn Giang Cao, xã Bát Tràng, Thành phố Hà Nội, giữ trọn quy trình thủ công từ khâu lắng lọc đất sét trắng, tạo dáng bàn xoay, vẽ họa tiết lam coban dưới men đến nung khử ở nhiệt độ 1.250 độ C.\n\nToàn bộ bát đĩa, ấm chén và bình hoa đều sử dụng lớp men trong không chì, kiểm tra độ kín nước, độ phẳng chân đế và âm thanh xương sứ trước khi đóng hộp chống sốc hai lớp gửi đi toàn quốc.\n\nẢnh minh hoạ: Pixabay.",
+            "align": "left"
+          }
+        },
+        {
+          "id": "gml-policies",
+          "type": "policies",
+          "visible": true,
+          "variant": "grid",
+          "settings": { "surface": "bg", "padding": "normal", "columns": 2 },
+          "props": {
+            "title": "Cam kết đóng gói và hậu mãi",
+            "items": [
+              {
+                "heading": "Đóng gói chống sốc hai lớp",
+                "detail": "Từng món gốm được bọc xốp khí dày, chèn vách bìa sóng riêng và bù mới 100% nếu sứt mẻ trong quá trình vận chuyển."
+              },
+              {
+                "heading": "Đồng kiểm khi nhận hàng",
+                "detail": "Hỗ trợ mở hộp kiểm tra ngoại quan, màu men và số lượng sản phẩm trước khi thanh toán đơn hàng COD."
+              },
+              {
+                "heading": "Men gốm nung 1.250 độ C an toàn",
+                "detail": "Họa tiết vẽ dưới lớp men kính không chì, dùng an toàn cho thực phẩm nóng, lò vi sóng và máy rửa bát."
+              },
+              {
+                "heading": "Đổi trả minh bạch trong 7 ngày",
+                "detail": "Hỗ trợ yêu cầu trả hàng/hoàn tiền nhanh gọn trong 7 ngày kể từ lúc nhận đối với sản phẩm lỗi men hoặc giao sai phân loại."
+              }
+            ]
+          }
+        }
+      ],
+      "pages": {
+        "catalog": {
+          "layout": "editorial-magazine",
+          "columns": 2,
+          "show_filters": true,
+          "show_search": true,
+          "show_sku_matrix": false,
+          "intro_title": "Danh mục gốm sứ Bát Tràng",
+          "intro_subtitle": "Bình hoa men lam, bộ ấm chén bàn trà, bát đĩa sứ trắng và phụ kiện trang trí thủ công.",
+          "sections": []
+        },
+        "pdp": {
+          "layout": "editorial-tall",
+          "gallery_style": "stacked",
+          "show_vouchers": true,
+          "show_sku_table": false,
+          "show_story_band": true,
+          "show_related": true,
+          "sections": []
+        },
+        "cart": {
+          "layout": "editorial-ledger",
+          "show_vouchers": true,
+          "show_addons": true,
+          "trust_note": "Đóng gói chống sốc hai lớp, hỗ trợ đồng kiểm COD và bù mới nếu vỡ khi vận chuyển.",
+          "sections": []
+        },
+        "info": {
+          "layout": "editorial-essay",
+          "show_factory_profile": true,
+          "show_toc": true,
+          "show_showcase": true,
+          "sections": []
+        }
+      },
+      "seo": {
+        "meta_title": "Gốm Men Lam Bát Tràng — Gốm sứ thủ công nung 1.250 độ C",
+        "meta_description": "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Bình hoa men lam, ấm chén bàn trà và bát đĩa sứ trắng chế tác thủ công tại xã Bát Tràng, Hà Nội.",
+        "og_image_url": "img:gom-men-lam/banner"
+      }
+    }
+  }
+}

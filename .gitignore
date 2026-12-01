@@ -24,3 +24,4 @@ __pycache__/
 .runs/
 .taste-skill/review*/
 .DS_Store
+tools/seed/.cache/

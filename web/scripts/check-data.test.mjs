@@ -1,0 +1,400 @@
+// Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test web/scripts/check-data.test.mjs
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import {
+  DEMO_SHOP_LABEL_PREFIX,
+  normalizeForModeration,
+  validateSeedDataDir,
+} from "./check-data.mjs";
+
+function makeValidFixture() {
+  const images = {
+    "test-shop/logo": {
+      source: "pixabay",
+      id: 100001,
+      page_url: "https://pixabay.com/photos/test-logo-100001/",
+      author: "tester",
+      license: "Pixabay Content License",
+    },
+    "test-shop/banner": {
+      source: "pixabay",
+      id: 100002,
+      page_url: "https://pixabay.com/photos/test-banner-100002/",
+      author: "tester",
+      license: "Pixabay Content License",
+    },
+    "test-shop/prod-1": {
+      source: "pixabay",
+      id: 100003,
+      page_url: "https://pixabay.com/photos/test-prod-100003/",
+      author: "tester",
+      license: "Pixabay Content License",
+    },
+    "test-shop/prod-2": {
+      source: "openverse",
+      id: "11111111-2222-3333-4444-555555555555",
+      download_url: "https://example.org/prod-2.jpg",
+      page_url: "https://openverse.org/image/11111111-2222-3333-4444-555555555555",
+      author: "tester2",
+      license: "cc0",
+    },
+  };
+
+  const categories = {
+    roots: [
+      {
+        slug: "thu-cong-my-nghe",
+        name: "Thủ công mỹ nghệ",
+        commission_rate_bps: 500,
+        children: [
+          { slug: "gom-su-my-nghe", name: "Gốm sứ mỹ nghệ" },
+          { slug: "may-tre-dan", name: "Mây tre đan" },
+        ],
+      },
+    ],
+  };
+
+  const bannedKeywords = [
+    { term: "hàng giả", category: "COUNTERFEIT", action: "BLOCK" },
+    { term: "chữa khỏi", category: "MEDICAL_CLAIM", action: "REVIEW" },
+  ];
+
+  const shop = {
+    slug: "test-gom",
+    name: "Gốm Thử Nghiệm",
+    subdomain: "test-gom",
+    description: `${DEMO_SHOP_LABEL_PREFIX} Cửa hàng gốm nung 1.250 độ C cho bàn trà.`,
+    tagline: "Gốm men lam thủ công nung ở 1.250 độ C, giao toàn quốc",
+    seller: {
+      full_name: "Nguyễn Văn An",
+      phone: "0912345678",
+      email_local: "test-gom",
+    },
+    pickup_address: {
+      recipient_name: "Xưởng Gốm Thử Nghiệm",
+      phone: "0912345678",
+      province: "Thành phố Hà Nội",
+      ward: "Xã Bát Tràng",
+      street: "Số 10 đường Gốm Cổ",
+    },
+    logo_image: "test-shop/logo",
+    banner_image: "test-shop/banner",
+    products: [
+      {
+        key: "binh-hoa-men-lam",
+        name: "Bình hoa men lam dáng bầu",
+        category_slug: "gom-su-my-nghe",
+        description: "Bình hoa gốm đất sét trắng phủ men lam vẽ tay truyền thống.",
+        images: ["test-shop/prod-1", "test-shop/prod-2"],
+        skus: [
+          {
+            sku_code: "TG-BH01-M",
+            name: "Cỡ vừa 22 cm",
+            attributes: { "Kích thước": "Cao 22 cm" },
+            price_vnd: 450000,
+            stock: 15,
+            weight_grams: 950,
+            image: "test-shop/prod-1",
+          },
+        ],
+      },
+    ],
+    collections: [
+      {
+        slug: "gom-men-lam-tuyen-chon",
+        title: "Gốm men lam tuyển chọn",
+        description: "Bộ sưu tập bình hoa men lam.",
+        cover_image: "test-shop/banner",
+        product_keys: ["binh-hoa-men-lam"],
+      },
+    ],
+    site: {
+      template_key: "craft-atelier",
+      config: {
+        schema_version: 2,
+        template_id: "craft-atelier",
+        theme: {
+          bg_color: "#F6F4EF",
+          surface_color: "#FFFFFF",
+          text_color: "#1B2430",
+          accent_color: "#1D4E89",
+          accent_text_color: "#FFFFFF",
+          font_family: "be-vietnam-pro",
+          logo_url: "img:test-shop/logo",
+          banner_url: "img:test-shop/banner",
+          brand_name: "Gốm Thử Nghiệm",
+          tagline: "Gốm men lam thủ công nung 1.250 độ C cho bàn trà",
+          radius: "sm",
+          density: "balanced",
+        },
+        layout: {
+          archetype: "craft-atelier",
+          header_style: "atelier-framed",
+          footer_style: "atelier-footer",
+          container_width: "standard",
+          card_style: "atelier",
+          show_announcement: false,
+          announcement_text: "",
+          slots: { search: true, chat: true, assistant: true },
+        },
+        sections: [
+          {
+            id: "tg-hero",
+            type: "hero",
+            visible: true,
+            variant: "atelier",
+            props: {
+              eyebrow: "Cửa hàng mẫu",
+              title: "Gốm men lam thủ công",
+              subtitle: `${DEMO_SHOP_LABEL_PREFIX} Bộ sưu tập bình hoa men lam vẽ tay.`,
+              image_url: "img:test-shop/banner",
+              cta_label: "Xem sản phẩm",
+              cta_href: "/products",
+            },
+          },
+          {
+            id: "tg-about",
+            type: "text",
+            visible: true,
+            props: {
+              title: "Về xưởng gốm",
+              body: `${DEMO_SHOP_LABEL_PREFIX} Ảnh minh hoạ: Pixabay, Openverse.`,
+              align: "left",
+            },
+          },
+        ],
+        pages: {
+          catalog: {
+            layout: "sidebar-left",
+            columns: 3,
+            show_filters: true,
+            show_search: true,
+            show_sku_matrix: false,
+            intro_title: "Danh mục gốm men lam",
+            intro_subtitle: "",
+            sections: [],
+          },
+          pdp: {
+            layout: "atelier-story",
+            gallery_style: "thumbnails",
+            show_vouchers: true,
+            show_sku_table: false,
+            show_story_band: true,
+            show_related: true,
+            sections: [],
+          },
+          cart: {
+            layout: "atelier-bag",
+            show_vouchers: true,
+            show_addons: true,
+            trust_note: "Đóng gói chống sốc hai lớp.",
+            sections: [],
+          },
+          info: {
+            layout: "craft-timeline",
+            show_factory_profile: true,
+            show_toc: false,
+            show_showcase: true,
+            sections: [],
+          },
+        },
+      },
+    },
+  };
+
+  const activity = {
+    buyers: [
+      {
+        key: "b01",
+        full_name: "Trần Thị Bình",
+        email_local: "b01",
+        phone: "0987654321",
+        coins: 20000,
+        address: {
+          recipient_name: "Trần Thị Bình",
+          phone: "0987654321",
+          province: "Thành phố Hà Nội",
+          ward: "Phường Hoàn Kiếm",
+          street: "Số 12 Hàng Bạc",
+        },
+      },
+    ],
+    shop_vouchers: [],
+    orders: [
+      {
+        key: "o01",
+        buyer: "b01",
+        shop_slug: "test-gom",
+        items: [{ sku_code: "TG-BH01-M", quantity: 1 }],
+        payment_method: "COD",
+        target_status: "COMPLETED",
+        review: { rating: 5, comment: "Men gốm sáng đẹp, đóng gói rất cẩn thận." },
+      },
+    ],
+    chats: [],
+    moderation_products: [],
+  };
+
+  return { images, categories, bannedKeywords, shops: { "test-gom.json": shop }, activity };
+}
+
+function withFixtureDir(fixture, fn) {
+  const dir = mkdtempSync(join(tmpdir(), "nm-check-data-"));
+  try {
+    writeFileSync(join(dir, "images.json"), JSON.stringify(fixture.images, null, 2));
+    writeFileSync(join(dir, "categories.json"), JSON.stringify(fixture.categories, null, 2));
+    writeFileSync(
+      join(dir, "banned-keywords.json"),
+      JSON.stringify(fixture.bannedKeywords, null, 2)
+    );
+    mkdirSync(join(dir, "shops"), { recursive: true });
+    for (const [fileName, shopData] of Object.entries(fixture.shops)) {
+      writeFileSync(join(dir, "shops", fileName), JSON.stringify(shopData, null, 2));
+    }
+    if (fixture.activity) {
+      writeFileSync(join(dir, "activity.json"), JSON.stringify(fixture.activity, null, 2));
+    }
+    return fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("check:data — tools/seed/data validation", () => {
+  it("passes on a valid dataset", () => {
+    const fixture = makeValidFixture();
+    const res = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(res.ok, true, `Unexpected errors: ${res.errors.join("; ")}`);
+    assert.deepEqual(res.errors, []);
+  });
+
+  it("rejects image keys missing from images.json (product, sku, logo, collection, site img:)", () => {
+    const fixture = makeValidFixture();
+    const shop = fixture.shops["test-gom.json"];
+    shop.logo_image = "test-shop/missing-logo";
+    shop.products[0].images.push("test-shop/missing-prod");
+    shop.products[0].skus[0].image = "test-shop/missing-sku";
+    shop.collections[0].cover_image = "test-shop/missing-col";
+    shop.site.config.sections[0].props.image_url = "img:test-shop/missing-hero";
+
+    const res = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(res.ok, false);
+    const joined = res.errors.join("\n");
+    assert.match(joined, /test-shop\/missing-logo/);
+    assert.match(joined, /test-shop\/missing-prod/);
+    assert.match(joined, /test-shop\/missing-sku/);
+    assert.match(joined, /test-shop\/missing-col/);
+    assert.match(joined, /test-shop\/missing-hero/);
+  });
+
+  it("rejects non-integer or non-positive price_vnd", () => {
+    const fixture = makeValidFixture();
+    fixture.shops["test-gom.json"].products[0].skus[0].price_vnd = 450000.5;
+    const resFloat = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(resFloat.ok, false);
+    assert.match(resFloat.errors.join("\n"), /price_vnd/i);
+
+    const fixtureZero = makeValidFixture();
+    fixtureZero.shops["test-gom.json"].products[0].skus[0].price_vnd = 0;
+    const resZero = withFixtureDir(fixtureZero, (dir) => validateSeedDataDir(dir));
+    assert.equal(resZero.ok, false);
+    assert.match(resZero.errors.join("\n"), /price_vnd/i);
+  });
+
+  it("rejects duplicate sku_code within shops and against legacy SKU codes", () => {
+    const fixture = makeValidFixture();
+    fixture.shops["test-gom.json"].products[0].skus.push({
+      sku_code: "TG-BH01-M",
+      name: "Bản trùng",
+      attributes: { "Kích thước": "Cao 25 cm" },
+      price_vnd: 500000,
+      stock: 5,
+      weight_grams: 1000,
+      image: "test-shop/prod-1",
+    });
+    const resDup = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(resDup.ok, false);
+    assert.match(resDup.errors.join("\n"), /TG-BH01-M/);
+
+    const fixtureLegacy = makeValidFixture();
+    const resLegacy = withFixtureDir(fixtureLegacy, (dir) =>
+      validateSeedDataDir(dir, { legacySkuCodes: new Set(["TG-BH01-M"]) })
+    );
+    assert.equal(resLegacy.ok, false);
+    assert.match(resLegacy.errors.join("\n"), /TG-BH01-M/);
+  });
+
+  it("rejects category_slug not in categories.json or pointing to a non-leaf category", () => {
+    const fixtureMissing = makeValidFixture();
+    fixtureMissing.shops["test-gom.json"].products[0].category_slug = "khong-ton-tai";
+    const resMissing = withFixtureDir(fixtureMissing, (dir) => validateSeedDataDir(dir));
+    assert.equal(resMissing.ok, false);
+    assert.match(resMissing.errors.join("\n"), /khong-ton-tai/);
+
+    const fixtureParent = makeValidFixture();
+    fixtureParent.shops["test-gom.json"].products[0].category_slug = "thu-cong-my-nghe";
+    const resParent = withFixtureDir(fixtureParent, (dir) => validateSeedDataDir(dir));
+    assert.equal(resParent.ok, false);
+    assert.match(resParent.errors.join("\n"), /thu-cong-my-nghe/);
+  });
+
+  it("rejects review attached to a non-COMPLETED order in activity.json", () => {
+    const fixture = makeValidFixture();
+    fixture.activity.orders[0].target_status = "DELIVERED";
+    const res = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(res.ok, false);
+    assert.match(res.errors.join("\n"), /COMPLETED/i);
+  });
+
+  it("rejects shop description missing the required demo shop label prefix", () => {
+    const fixture = makeValidFixture();
+    fixture.shops["test-gom.json"].description = "Cửa hàng gốm men lam truyền thống.";
+    const res = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(res.ok, false);
+    assert.match(res.errors.join("\n"), /Cửa hàng mẫu minh hoạ nền tảng NexusMart\./);
+  });
+
+  it("rejects product text matching banned-keywords.json after diacritic-folding and lowercasing", () => {
+    assert.equal(normalizeForModeration("Chữa Khỏi Đau"), "chua khoi dau");
+
+    const fixture = makeValidFixture();
+    fixture.shops["test-gom.json"].products[0].description =
+      "Ấm pha trà gốm giúp CHUA KHOI mất ngủ hiệu quả.";
+    const res = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(res.ok, false);
+    assert.match(res.errors.join("\n"), /chữa khỏi/i);
+  });
+
+  it("rejects price strings in shop tagline, shop description, or site tagline", () => {
+    const f1 = makeValidFixture();
+    f1.shops["test-gom.json"].tagline = "Bình gốm chỉ 199.000₫ giao toàn quốc";
+    const r1 = withFixtureDir(f1, (dir) => validateSeedDataDir(dir));
+    assert.equal(r1.ok, false);
+    assert.match(r1.errors.join("\n"), /giá|price/i);
+
+    const f2 = makeValidFixture();
+    f2.shops["test-gom.json"].description =
+      `${DEMO_SHOP_LABEL_PREFIX} Bộ ấm trà từ 450,000 VND.`;
+    const r2 = withFixtureDir(f2, (dir) => validateSeedDataDir(dir));
+    assert.equal(r2.ok, false);
+    assert.match(r2.errors.join("\n"), /giá|price/i);
+
+    const f3 = makeValidFixture();
+    f3.shops["test-gom.json"].site.config.theme.tagline = "Ưu đãi 250.000 đ mỗi đơn";
+    const r3 = withFixtureDir(f3, (dir) => validateSeedDataDir(dir));
+    assert.equal(r3.ok, false);
+    assert.match(r3.errors.join("\n"), /giá|price/i);
+  });
+
+  it("rejects leftover default static template image paths inside site.config", () => {
+    const fixture = makeValidFixture();
+    fixture.shops["test-gom.json"].site.config.sections[0].props.image_url =
+      "/banners/vietnam-workshop.jpg";
+    const res = withFixtureDir(fixture, (dir) => validateSeedDataDir(dir));
+    assert.equal(res.ok, false);
+    assert.match(res.errors.join("\n"), /vietnam-workshop\.jpg/);
+  });
+});

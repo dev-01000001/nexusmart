@@ -1,0 +1,145 @@
+{
+  "roots": [
+    {
+      "slug": "thoi-trang",
+      "name": "Thời trang",
+      "commission_rate_bps": 550,
+      "children": [
+        {
+          "slug": "ao-thun",
+          "name": "Áo thun",
+          "commission_rate_bps": 500,
+          "children": [
+            { "slug": "cotton-compact", "name": "Cotton Compact 220gsm" },
+            { "slug": "the-thao-dryfit", "name": "Thể thao Dry-Fit" },
+            { "slug": "oversize-260gsm", "name": "Oversize 260gsm" }
+          ]
+        },
+        {
+          "slug": "ao-polo",
+          "name": "Áo polo",
+          "commission_rate_bps": 550,
+          "children": [
+            { "slug": "polo-pique", "name": "Polo Pique mắt chim", "commission_rate_bps": 550 },
+            { "slug": "polo-det-kim", "name": "Polo dệt kim mịn", "commission_rate_bps": 500 }
+          ]
+        },
+        {
+          "slug": "ao-khoac",
+          "name": "Áo khoác",
+          "commission_rate_bps": 500,
+          "children": [
+            { "slug": "ao-khoac-gio", "name": "Áo khoác gió gấp gọn" }
+          ]
+        },
+        {
+          "slug": "quan-short",
+          "name": "Quần short",
+          "commission_rate_bps": 550,
+          "children": [
+            { "slug": "short-daily", "name": "Short Daily 7 inch", "commission_rate_bps": 500 },
+            { "slug": "short-chay-bo", "name": "Short chạy bộ 5 inch", "commission_rate_bps": 500 },
+            { "slug": "short-linen", "name": "Short Linen pha Cotton", "commission_rate_bps": 550 }
+          ]
+        },
+        {
+          "slug": "quan-jogger",
+          "name": "Quần jogger",
+          "commission_rate_bps": 500,
+          "children": [
+            { "slug": "jogger-terry", "name": "Jogger Nỉ chân cua" },
+            { "slug": "jogger-tech", "name": "Jogger vải kỹ thuật" }
+          ]
+        },
+        {
+          "slug": "do-lot",
+          "name": "Đồ lót",
+          "commission_rate_bps": 550,
+          "children": [
+            { "slug": "boxer-modal", "name": "Boxer sợi Modal", "commission_rate_bps": 500 },
+            { "slug": "brief-tre", "name": "Brief sợi tre", "commission_rate_bps": 550 }
+          ]
+        },
+        {
+          "slug": "tat-phu-kien",
+          "name": "Tất & phụ kiện",
+          "commission_rate_bps": 500,
+          "children": [
+            { "slug": "tat-co-trung", "name": "Tất cổ trung công sở" },
+            { "slug": "tat-the-thao", "name": "Tất thể thao cổ thấp" }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "nha-cua-doi-song",
+      "name": "Nhà cửa & Đời sống",
+      "commission_rate_bps": 500,
+      "children": [
+        { "slug": "gom-su-do-bep", "name": "Gốm sứ & Đồ bếp" },
+        { "slug": "trang-tri-nha-cua", "name": "Trang trí nhà cửa" },
+        { "slug": "do-go-noi-that-nho", "name": "Đồ gỗ & Nội thất nhỏ" }
+      ]
+    },
+    {
+      "slug": "thu-cong-my-nghe",
+      "name": "Thủ công mỹ nghệ",
+      "commission_rate_bps": 500,
+      "children": [
+        { "slug": "gom-su-my-nghe", "name": "Gốm sứ mỹ nghệ" },
+        { "slug": "may-tre-dan", "name": "Mây tre đan" },
+        { "slug": "qua-tang-thu-cong", "name": "Quà tặng thủ công" }
+      ]
+    },
+    {
+      "slug": "thuc-pham-do-uong",
+      "name": "Thực phẩm & Đồ uống",
+      "commission_rate_bps": 400,
+      "children": [
+        { "slug": "dac-san-kho", "name": "Đặc sản khô" },
+        { "slug": "tra-ca-phe", "name": "Trà & Cà phê" },
+        { "slug": "banh-keo-do-an-vat", "name": "Bánh kẹo & Đồ ăn vặt" }
+      ]
+    },
+    {
+      "slug": "suc-khoe-lam-dep",
+      "name": "Sức khỏe & Làm đẹp",
+      "commission_rate_bps": 600,
+      "children": [
+        { "slug": "cham-soc-da", "name": "Chăm sóc da" },
+        { "slug": "cham-soc-co-the-toc", "name": "Chăm sóc cơ thể & Tóc" },
+        { "slug": "thuc-pham-bo-sung", "name": "Thực phẩm bổ sung" }
+      ]
+    },
+    {
+      "slug": "dien-tu-phu-kien",
+      "name": "Điện tử & Phụ kiện",
+      "commission_rate_bps": 300,
+      "children": [
+        { "slug": "phu-kien-dien-thoai-may-tinh", "name": "Phụ kiện điện thoại & Máy tính" },
+        { "slug": "thiet-bi-am-thanh", "name": "Thiết bị âm thanh" },
+        { "slug": "gia-dung-dien-nho", "name": "Gia dụng điện nhỏ" }
+      ]
+    },
+    {
+      "slug": "me-va-be",
+      "name": "Mẹ & Bé",
+      "commission_rate_bps": 450,
+      "children": [
+        { "slug": "do-dung-cho-be", "name": "Đồ dùng cho bé" },
+        { "slug": "do-choi-giao-duc", "name": "Đồ chơi giáo dục" },
+        { "slug": "cham-soc-me-bau-sau-sinh", "name": "Chăm sóc mẹ bầu & Sau sinh" }
+      ]
+    },
+    {
+      "slug": "van-phong-pham-sach",
+      "name": "Văn phòng phẩm & Sách",
+      "commission_rate_bps": 450,
+      "children": [
+        { "slug": "so-tay-but-viet", "name": "Sổ tay & Bút viết" },
+        { "slug": "dung-cu-hoc-tap-van-phong", "name": "Dụng cụ học tập & Văn phòng" },
+        { "slug": "sach-an-pham", "name": "Sách & Ấn phẩm" }
+      ]
+    }
+  ]
+}
