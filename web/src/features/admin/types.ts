@@ -246,8 +246,15 @@ export const SHIPPING_REGION_LABELS: Record<string, string> = {
   CROSS_REGION: "Liên miền",
 };
 
-export function getAdminShopStatusMeta(status: string): { label: string; tone: PillTone } {
-  return ADMIN_SHOP_STATUS_META[status] ?? { label: status || "Không xác định", tone: "neutral" };
+export function getAdminShopStatusMeta(
+  status: string,
+  rejectionReason?: string | null
+): { label: string; tone: PillTone } {
+  const key = (status ?? "").trim().toUpperCase();
+  if (key === "PENDING" && Boolean((rejectionReason ?? "").trim())) {
+    return { label: "Yêu cầu bổ sung", tone: "warning" };
+  }
+  return ADMIN_SHOP_STATUS_META[key] ?? { label: status || "Không xác định", tone: "neutral" };
 }
 
 export function getAdminProductStatusMeta(status: string): { label: string; tone: PillTone } {

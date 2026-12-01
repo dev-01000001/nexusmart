@@ -44,7 +44,6 @@ import {
   formatBpsPercent,
   formatCompactVnd,
   formatDateVi,
-  formatDayMonthVi,
   formatInt,
   formatSignedVnd,
   formatVnDateOffset,
@@ -78,8 +77,13 @@ import {
 } from "./adminApiTypes";
 import { getAdminAuditTargetTypeLabel } from "./types";
 import { getAdminAuditActionLabelVi } from "./AdminAuditHelpers";
-import type { AdminOverviewCounts } from "./AdminOverviewHelpers";
-import { formatLedgerAccountLabel } from "@/features/seller/SellerFinancePayoutHelpers";
+import {
+  buildAdminReportDailySeries,
+  shouldUseOrderBarChart,
+  type AdminOverviewCounts,
+  type AdminOverviewDailyPoint,
+} from "./AdminOverviewHelpers";
+import { formatAdminLedgerAccountDisplay } from "./AdminReconciliationHelpers";
 
 type QueueCategory = "all" | "shop" | "product" | "return" | "needs-review" | "ledger";
 
@@ -94,15 +98,9 @@ interface ActionQueueItem {
   urgent?: boolean;
 }
 
-interface DailyPoint {
-  label: string;
-  gmv: number;
-  orderCount: number;
-}
-
-function buildDailySeries(orders: GwAdminOrder[], nowMs: number): DailyPoint[] {
-  const points: Array<DailyPoint & { key: string }> = [];
-  const byKey = new Map<string, DailyPoint & { key: string }>();
+function buildDailySeries(orders: GwAdminOrder[], nowMs: number): AdminOverviewDailyPoint[] {
+  const points: Array<AdminOverviewDailyPoint & { key: string }> = [];
+  const byKey = new Map<string, AdminOverviewDailyPoint & { key: string }>();
   for (const day of buildVnPastDays(7, nowMs)) {
     const pt = { key: day.key, label: day.label, gmv: 0, orderCount: 0 };
     points.push(pt);
@@ -189,6 +187,8 @@ function AdminOverviewContent({
     return map;
   }, [shops, pendingShops]);
 
+  const shopNameRecord = useMemo(() => Object.fromEntries(shopNameById), [shopNameById]);
+
   const filteredRecentOrders = useMemo(() => {
     const list = orderChannelFilter
       ? orders.filter((o) => normalizeSalesChannel(o.sales_channel) === orderChannelFilter)
@@ -219,13 +219,9 @@ function AdminOverviewContent({
     [report, validOrders]
   );
 
-  const dailySeries = useMemo<DailyPoint[]>(() => {
+  const dailySeries = useMemo<AdminOverviewDailyPoint[]>(() => {
     if (report && report.daily && report.daily.length > 0) {
-      return report.daily.slice(-14).map((d) => ({
-        label: formatDayMonthVi(`${d.date}T00:00:00+07:00`),
-        gmv: d.gmv_vnd,
-        orderCount: d.order_count,
-      }));
+      return buildAdminReportDailySeries(report.daily);
     }
     return buildDailySeries(validOrders, anchorNowMs);
   }, [report, validOrders, anchorNowMs]);
@@ -462,11 +458,7 @@ function AdminOverviewContent({
       ? `${dailySeries[0].label} – ${dailySeries[dailySeries.length - 1].label}`
       : `${formatDateVi(reportFrom)} – ${formatDateVi(reportTo)}`;
 
-  const orderBarSeries = dailySeries.slice(-7);
-  const orderBarRange =
-    orderBarSeries.length > 0
-      ? `${orderBarSeries[0].label} – ${orderBarSeries[orderBarSeries.length - 1].label}`
-      : rangeFooter;
+  const useOrderBars = shouldUseOrderBarChart(dailySeries.length);
 
   const totalOrdersCount = report ? report.total_orders : validOrders.length;
 
@@ -738,23 +730,40 @@ function AdminOverviewContent({
 
         <KpiChartCard
           title="Xu hướng số đơn"
-          tooltip="Số lượng đơn hàng hợp lệ phát sinh mỗi ngày (7 ngày gần nhất trong kỳ)."
+          tooltip="Số lượng đơn hàng hợp lệ phát sinh mỗi ngày trong kỳ đang chọn."
           value={`${formatInt(totalOrdersCount)} đơn`}
           chart={
-            <BarChart
-              labels={orderBarSeries.map((p) => p.label)}
-              values={orderBarSeries.map((p) => p.orderCount)}
-              height={188}
-              formatValue={(v) => `${formatInt(v)} đơn`}
-              formatTick={(v) => formatInt(v)}
-              ariaLabel="Biểu đồ số đơn hàng toàn nền tảng"
-            />
+            useOrderBars ? (
+              <BarChart
+                labels={dailySeries.map((p) => p.label)}
+                values={dailySeries.map((p) => p.orderCount)}
+                height={188}
+                formatValue={(v) => `${formatInt(v)} đơn`}
+                formatTick={(v) => formatInt(v)}
+                ariaLabel="Biểu đồ số đơn hàng toàn nền tảng"
+              />
+            ) : (
+              <LineChart
+                labels={dailySeries.map((p) => p.label)}
+                series={[
+                  {
+                    name: "Số đơn hợp lệ",
+                    values: dailySeries.map((p) => p.orderCount),
+                  },
+                ]}
+                height={188}
+                showArea
+                formatValue={(v) => `${formatInt(v)} đơn`}
+                formatTick={(v) => formatInt(v)}
+                ariaLabel="Biểu đồ số đơn hàng toàn nền tảng"
+              />
+            )
           }
           footer={
             <span>
               {report
-                ? `${orderBarRange} · Hoàn tất ${formatInt(report.completed_orders)} · Hủy ${formatInt(report.cancelled_orders)}`
-                : orderBarRange}
+                ? `${rangeFooter} · Hoàn tất ${formatInt(report.completed_orders)} · Hủy ${formatInt(report.cancelled_orders)}`
+                : rangeFooter}
             </span>
           }
         />
@@ -1166,30 +1175,37 @@ function AdminOverviewContent({
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {ledger.accounts.slice(0, 6).map((acc) => (
-                            <TableRow key={acc.account_code}>
-                              <TableCell className="px-3">
-                                <div className="text-[13px] font-medium text-foreground">
-                                  {formatLedgerAccountLabel(acc.account_code)}
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                  {getAccountTypeLabelVi(acc.account_type)} ·{" "}
-                                  <span className="font-mono text-xs text-muted-foreground">
-                                    {acc.account_code}
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell className="hidden px-3 text-right text-[13px] tabular-nums lg:table-cell">
-                                {formatVnd(acc.debit_total_vnd)}
-                              </TableCell>
-                              <TableCell className="hidden px-3 text-right text-[13px] tabular-nums lg:table-cell">
-                                {formatVnd(acc.credit_total_vnd)}
-                              </TableCell>
-                              <TableCell className="px-3 text-right text-[13px] font-medium tabular-nums">
-                                {formatVnd(acc.balance_vnd)}
-                              </TableCell>
-                            </TableRow>
-                          ))}
+                          {ledger.accounts.slice(0, 6).map((acc) => {
+                            const accDisplay = formatAdminLedgerAccountDisplay(
+                              acc.account_code,
+                              shopNameRecord
+                            );
+                            return (
+                              <TableRow key={acc.account_code}>
+                                <TableCell className="px-3">
+                                  <div
+                                    className="text-[13px] font-medium text-foreground"
+                                    title={accDisplay.tooltip}
+                                  >
+                                    {accDisplay.label}
+                                  </div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {getAccountTypeLabelVi(acc.account_type)}
+                                    {accDisplay.subtitle ? ` · ${accDisplay.subtitle}` : ""}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="hidden px-3 text-right text-[13px] tabular-nums lg:table-cell">
+                                  {formatVnd(acc.debit_total_vnd)}
+                                </TableCell>
+                                <TableCell className="hidden px-3 text-right text-[13px] tabular-nums lg:table-cell">
+                                  {formatVnd(acc.credit_total_vnd)}
+                                </TableCell>
+                                <TableCell className="px-3 text-right text-[13px] font-medium tabular-nums">
+                                  {formatVnd(acc.balance_vnd)}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
                         </TableBody>
                         <TableFooter>
                           <TableRow>
@@ -1214,27 +1230,35 @@ function AdminOverviewContent({
                     </div>
 
                     <div className="md:hidden">
-                      {ledger.accounts.slice(0, 5).map((acc) => (
-                        <IndexRowCard
-                          key={acc.account_code}
-                          title={formatLedgerAccountLabel(acc.account_code)}
-                          badge={<Money vnd={acc.balance_vnd} size="sm" />}
-                          meta={
-                            <>
-                              <span className="font-mono text-xs text-muted-foreground">
-                                {acc.account_code}
-                              </span>
-                              <span>·</span>
-                              <span>{getAccountTypeLabelVi(acc.account_type)}</span>
-                              <span>·</span>
-                              <span className="tabular-nums">
-                                Nợ {formatVnd(acc.debit_total_vnd)} / Có{" "}
-                                {formatVnd(acc.credit_total_vnd)}
-                              </span>
-                            </>
-                          }
-                        />
-                      ))}
+                      {ledger.accounts.slice(0, 5).map((acc) => {
+                        const accDisplay = formatAdminLedgerAccountDisplay(
+                          acc.account_code,
+                          shopNameRecord
+                        );
+                        return (
+                          <IndexRowCard
+                            key={acc.account_code}
+                            title={<span title={accDisplay.tooltip}>{accDisplay.label}</span>}
+                            badge={<Money vnd={acc.balance_vnd} size="sm" />}
+                            meta={
+                              <>
+                                <span>{getAccountTypeLabelVi(acc.account_type)}</span>
+                                {accDisplay.subtitle ? (
+                                  <>
+                                    <span>·</span>
+                                    <span title={accDisplay.tooltip}>{accDisplay.subtitle}</span>
+                                  </>
+                                ) : null}
+                                <span>·</span>
+                                <span className="tabular-nums">
+                                  Nợ {formatVnd(acc.debit_total_vnd)} / Có{" "}
+                                  {formatVnd(acc.credit_total_vnd)}
+                                </span>
+                              </>
+                            }
+                          />
+                        );
+                      })}
                     </div>
                   </>
                 )}

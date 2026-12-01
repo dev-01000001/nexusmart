@@ -58,6 +58,13 @@ export interface PublicOrderSummary {
   payment_status: string;
   subtotal_vnd: number;
   shipping_fee_vnd: number;
+  flash_sale_discount_vnd?: number;
+  shop_program_discount_vnd?: number;
+  shop_voucher_discount_vnd?: number;
+  shop_freeship_discount_vnd?: number;
+  platform_discount_vnd?: number;
+  freeship_discount_vnd?: number;
+  coins_discount_vnd?: number;
   total_payable_vnd: number;
   carrier_code: string;
   tracking_code: string;
@@ -70,6 +77,85 @@ export interface PublicOrderSummary {
   created_at?: string;
   updated_at?: string;
   delivered_at?: string;
+}
+
+export interface PublicOrderDiscountLine {
+  key: string;
+  label: string;
+  amountVnd: number;
+}
+
+/**
+ * Builds buyer-facing discount lines for `/track-order` matching buyer order detail labels.
+ * Uses itemized discount fields when provided by gateway; otherwise derives the net total discount
+ * from `subtotal_vnd + shipping_fee_vnd - total_payable_vnd` so totals always reconcile cleanly.
+ */
+export function buildPublicOrderDiscountLines(
+  order: Pick<
+    PublicOrderSummary,
+    | "subtotal_vnd"
+    | "shipping_fee_vnd"
+    | "total_payable_vnd"
+    | "flash_sale_discount_vnd"
+    | "shop_program_discount_vnd"
+    | "shop_voucher_discount_vnd"
+    | "shop_freeship_discount_vnd"
+    | "platform_discount_vnd"
+    | "freeship_discount_vnd"
+    | "coins_discount_vnd"
+  >
+): PublicOrderDiscountLine[] {
+  const pos = (v?: number): number =>
+    typeof v === "number" && Number.isFinite(v) && Math.trunc(v) > 0 ? Math.trunc(v) : 0;
+
+  const candidates: Array<{ key: string; label: string; amountVnd: number }> = [
+    {
+      key: "flash_sale",
+      label: "Giảm giá Flash Sale",
+      amountVnd: pos(order.flash_sale_discount_vnd),
+    },
+    {
+      key: "shop_program",
+      label: "Giảm giá chương trình cửa hàng",
+      amountVnd: pos(order.shop_program_discount_vnd),
+    },
+    { key: "shop_voucher", label: "Mã giảm giá", amountVnd: pos(order.shop_voucher_discount_vnd) },
+    {
+      key: "shop_freeship",
+      label: "Cửa hàng hỗ trợ phí vận chuyển",
+      amountVnd: pos(order.shop_freeship_discount_vnd),
+    },
+    {
+      key: "platform_voucher",
+      label: "Mã giảm giá của nền tảng",
+      amountVnd: pos(order.platform_discount_vnd),
+    },
+    {
+      key: "freeship",
+      label: "Hỗ trợ phí vận chuyển",
+      amountVnd: pos(order.freeship_discount_vnd),
+    },
+    { key: "coins", label: "Xu đã dùng", amountVnd: pos(order.coins_discount_vnd) },
+  ];
+
+  const lines = candidates.filter((c) => c.amountVnd > 0);
+  const subtotal = Math.max(0, Math.trunc(order.subtotal_vnd ?? 0));
+  const shipping = Math.max(0, Math.trunc(order.shipping_fee_vnd ?? 0));
+  const payable = Math.max(0, Math.trunc(order.total_payable_vnd ?? 0));
+  const impliedTotalDiscount = Math.max(0, subtotal + shipping - payable);
+  const itemizedSum = lines.reduce((sum, l) => sum + l.amountVnd, 0);
+
+  if (lines.length === 0 && impliedTotalDiscount > 0) {
+    return [{ key: "discount", label: "Giảm giá", amountVnd: impliedTotalDiscount }];
+  }
+  if (lines.length > 0 && impliedTotalDiscount > itemizedSum) {
+    lines.push({
+      key: "other_discount",
+      label: "Giảm giá khác",
+      amountVnd: impliedTotalDiscount - itemizedSum,
+    });
+  }
+  return lines;
 }
 
 export interface OrderLookupResponse {
@@ -926,6 +1012,30 @@ export const IMPORT_JOB_STATUS_META: Record<
   COMPLETED: { label: "Hoàn tất", tone: "pos" },
   FAILED: { label: "Thất bại", tone: "neg" },
 };
+
+/**
+ * Resolves the user-facing status badge for a CSV import job.
+ * When backend reports `READY` with 0 valid rows, shows an error badge ("Cần sửa lỗi")
+ * instead of green "Sẵn sàng xác nhận".
+ */
+export function getImportJobStatusMeta(job: Pick<ProductImportJob, "status" | "valid_rows">): {
+  label: string;
+  tone: "neutral" | "warn" | "pos" | "neg";
+} {
+  const key = (job.status ?? "").trim().toUpperCase();
+  if (key === "READY" && job.valid_rows <= 0) {
+    return { label: "Cần sửa lỗi", tone: "neg" };
+  }
+  return IMPORT_JOB_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
+}
+
+/** Returns true only when the CSV import job is READY and has at least one valid row to import. */
+export function canConfirmImportJob(
+  job: Pick<ProductImportJob, "status" | "valid_rows"> | null | undefined
+): boolean {
+  if (!job) return false;
+  return (job.status ?? "").trim().toUpperCase() === "READY" && job.valid_rows > 0;
+}
 
 export const IMPORT_ROW_STATUS_META: Record<
   string,

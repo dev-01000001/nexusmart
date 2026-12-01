@@ -940,7 +940,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       {!loadingConversations && !conversationsError && conversations.length > 0 ? (
         <section
           aria-label="Hộp thư khách hàng"
-          className="grid h-[clamp(520px,calc(100svh-180px),740px)] grid-cols-1 overflow-hidden rounded-xl bg-card shadow-card md:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_272px]"
+          className="grid h-[clamp(380px,calc(100svh-280px),620px)] grid-cols-1 overflow-hidden rounded-xl bg-card shadow-card md:h-[clamp(520px,calc(100svh-180px),740px)] md:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_272px]"
         >
           {/* Column 1: Conversations List */}
           <div

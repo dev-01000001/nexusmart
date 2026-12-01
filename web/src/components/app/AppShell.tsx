@@ -181,7 +181,7 @@ function AppShellInner({
             size="icon-sm"
             onClick={toggleSidebar}
             aria-label="Mở hoặc thu gọn thanh điều hướng"
-            className="shrink-0 text-topbar-foreground hover:bg-topbar-input hover:text-white"
+            className="size-10 shrink-0 text-topbar-foreground hover:bg-topbar-input hover:text-white md:size-8"
           >
             <Menu className="size-4 md:hidden" aria-hidden="true" />
             <PanelLeft className="hidden size-4 md:block" aria-hidden="true" />
@@ -189,7 +189,7 @@ function AppShellInner({
 
           <Link
             href={homeHref}
-            className="flex min-w-0 items-center gap-2 rounded-md py-1 pr-1 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-10 min-w-0 items-center gap-2 rounded-md py-1 pr-1 text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-8"
           >
             <NexusMark size={20} accentColor="var(--ui-brand)" className="shrink-0 text-white" />
             <span className="hidden font-semibold tracking-tight text-white sm:inline">
@@ -230,7 +230,7 @@ function AppShellInner({
             size="icon-sm"
             onClick={() => setCommandOpen(true)}
             aria-label="Tìm kiếm nhanh"
-            className="text-topbar-foreground hover:bg-topbar-input hover:text-white md:hidden"
+            className="size-10 text-topbar-foreground hover:bg-topbar-input hover:text-white md:hidden"
           >
             <Search className="size-4" aria-hidden="true" />
           </Button>
@@ -240,7 +240,7 @@ function AppShellInner({
               <button
                 type="button"
                 aria-label="Trình đơn tài khoản"
-                className="flex max-w-[175px] items-center gap-2 rounded-lg px-2 py-1 text-left text-topbar-foreground transition-colors hover:bg-topbar-input hover:text-white focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[240px]"
+                className="flex min-h-10 max-w-[175px] items-center gap-2 rounded-lg px-2 py-1 text-left text-topbar-foreground transition-colors hover:bg-topbar-input hover:text-white focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[240px] md:min-h-8"
               >
                 <Avatar className="size-7 shrink-0">
                   <AvatarFallback className="bg-brand text-xs font-semibold text-brand-foreground">
@@ -411,7 +411,7 @@ function AppShellInner({
 
         <main
           className={cn(
-            "min-w-0 flex-1 bg-background p-4 md:p-6 xl:p-8",
+            "min-w-0 flex-1 bg-background p-4 md:p-6 xl:p-8 max-md:[&>div>header_[data-slot=button]]:min-h-10 max-md:[&>div>header_[data-slot=button]]:min-w-10 max-md:[&>header_[data-slot=button]]:min-h-10 max-md:[&>header_[data-slot=button]]:min-w-10",
             mobileNav ? "pb-20 md:pb-6 xl:pb-8" : ""
           )}
         >

@@ -9,6 +9,42 @@ export const RESCAN_BATCH_LIMIT = 500;
 export const MAX_RESCAN_SAMPLES = 20;
 const MAX_RESCAN_BATCHES = 200;
 
+export interface BannedKeywordCategoryOption {
+  value: string;
+  label: string;
+}
+
+export const BANNED_KEYWORD_CATEGORIES: readonly BannedKeywordCategoryOption[] = [
+  { value: "COUNTERFEIT", label: "Hàng giả / vi phạm bản quyền" },
+  { value: "PROHIBITED", label: "Hàng cấm kinh doanh" },
+  { value: "WEAPONS", label: "Vũ khí / vật liệu nổ" },
+  { value: "MEDICAL_CLAIM", label: "Quảng cáo y tế / thuốc trái phép" },
+  { value: "RESTRICTED_GOODS", label: "Hàng hóa hạn chế / chất cấm" },
+  { value: "WILDLIFE", label: "Động vật hoang dã" },
+  { value: "PRIVACY_VIOLATION", label: "Xâm phạm quyền riêng tư" },
+  { value: "OFF_PLATFORM", label: "Dẫn giao dịch ngoài nền tảng" },
+  { value: "SPAM", label: "Tin rác / nội dung vi phạm" },
+  { value: "OTHER", label: "Khác" },
+] as const;
+
+export const ALLOWED_BANNED_KEYWORD_CATEGORIES: ReadonlySet<string> = new Set(
+  BANNED_KEYWORD_CATEGORIES.map((c) => c.value)
+);
+
+const BANNED_KEYWORD_CATEGORY_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  BANNED_KEYWORD_CATEGORIES.map((c) => [c.value, c.label])
+);
+
+/**
+ * Translates backend banned keyword category enum codes to Vietnamese labels.
+ * Unknown or empty codes always fall back to "Khác" so raw enums never surface in UI.
+ */
+export function formatBannedKeywordCategoryLabel(category: string | null | undefined): string {
+  const key = (category ?? "").trim().toUpperCase();
+  if (!key) return "Khác";
+  return BANNED_KEYWORD_CATEGORY_LABELS[key] ?? "Khác";
+}
+
 export interface ValidatedRescanInput {
   keyword_ids: string[];
   dry_run: boolean;

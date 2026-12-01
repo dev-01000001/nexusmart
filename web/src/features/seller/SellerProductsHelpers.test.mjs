@@ -10,6 +10,7 @@ import {
   shouldApplyStockUpdateToList,
   updateStockDraftForSavedSku,
 } from "./SellerProductsHelpers.ts";
+import { canConfirmImportJob, getImportJobStatusMeta } from "../../lib/a8-types.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -276,4 +277,28 @@ test("updateStockDraftForSavedSku updates only the saved SKU and preserves unsav
   });
   // Does not mutate previous object
   assert.notEqual(nextDrafts, prevDrafts);
+});
+
+test("qa-ops-16: CSV import READY with 0 valid rows shows error status, disables confirm, and hides job UUID", () => {
+  assert.deepEqual(getImportJobStatusMeta({ status: "READY", valid_rows: 0 }), {
+    label: "Cần sửa lỗi",
+    tone: "neg",
+  });
+  assert.deepEqual(getImportJobStatusMeta({ status: "READY", valid_rows: 3 }), {
+    label: "Sẵn sàng xác nhận",
+    tone: "pos",
+  });
+  assert.deepEqual(getImportJobStatusMeta({ status: "FAILED", valid_rows: 0 }), {
+    label: "Thất bại",
+    tone: "neg",
+  });
+  assert.equal(canConfirmImportJob({ status: "READY", valid_rows: 0 }), false);
+  assert.equal(canConfirmImportJob({ status: "READY", valid_rows: 2 }), true);
+  assert.equal(canConfirmImportJob({ status: "VALIDATING", valid_rows: 2 }), false);
+  assert.equal(canConfirmImportJob(null), false);
+
+  const src = readFileSync(resolve(__dirname, "SellerProductsClient.tsx"), "utf8");
+  assert.ok(src.includes("getImportJobStatusMeta(importJob)"));
+  assert.ok(src.includes("canConfirmImportJob(importJob)"));
+  assert.equal(src.includes("Mã đợt nhập: {importJob.id}"), false);
 });

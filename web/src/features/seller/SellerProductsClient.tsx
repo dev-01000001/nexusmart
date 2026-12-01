@@ -78,7 +78,6 @@ import {
 } from "@/components/ui/table";
 import { api, apiBlob, ApiError, getErrorMessage } from "@/lib/api";
 import {
-  IMPORT_JOB_STATUS_META,
   IMPORT_ROW_STATUS_META,
   MAX_IMPORT_CSV_ROWS,
   SELLER_PRODUCTS_PAGE_SIZE,
@@ -87,10 +86,12 @@ import {
   STOCK_HISTORY_PAGE_SIZE,
   buildSellerProductsQuery,
   buildStockHistoryQuery,
+  canConfirmImportJob,
   createInitialSellerProductTabCounts,
   deriveSellerProductTabCountsFromCompleteList,
   formatSellerProductsHeaderSummary,
   formatStockHistoryReason,
+  getImportJobStatusMeta,
   isImportJobPollingStatus,
   resolveClampedPageOnEmpty,
   settleSellerProductTabCounts,
@@ -853,7 +854,7 @@ export function SellerProductsClient({
   };
 
   const handleConfirmImport = async () => {
-    if (!importJob) return;
+    if (!importJob || !canConfirmImportJob(importJob)) return;
     setConfirmingImport(true);
     setImportActionError(null);
     try {
@@ -2224,25 +2225,19 @@ export function SellerProductsClient({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-muted/35 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/35 p-3">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-foreground">
                     {importJob.filename || "Tệp CSV đã tải lên"}
                   </div>
-                  <div className="text-xs text-muted-foreground">Mã đợt nhập: {importJob.id}</div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <StatusBadge
-                    tone={mapLegacyTone(
-                      (IMPORT_JOB_STATUS_META[importJob.status] ?? { tone: "neutral" as const })
-                        .tone
-                    )}
-                  >
-                    {
-                      (IMPORT_JOB_STATUS_META[importJob.status] ?? { label: importJob.status })
-                        .label
-                    }
-                  </StatusBadge>
+                  {(() => {
+                    const jobMeta = getImportJobStatusMeta(importJob);
+                    return (
+                      <StatusBadge tone={mapLegacyTone(jobMeta.tone)}>{jobMeta.label}</StatusBadge>
+                    );
+                  })()}
                   {!isImportJobPollingStatus(importJob.status) && (
                     <Button type="button" variant="ghost" size="xs" onClick={resetImportJobState}>
                       Tải tệp khác
@@ -2452,11 +2447,11 @@ export function SellerProductsClient({
               )}
 
               <DialogFooter>
-                {importJob.status === "READY" && importJob.valid_rows > 0 && (
+                {importJob.status === "READY" && (
                   <Button
                     type="button"
                     size="sm"
-                    disabled={confirmingImport}
+                    disabled={confirmingImport || !canConfirmImportJob(importJob)}
                     onClick={() => void handleConfirmImport()}
                   >
                     {confirmingImport ? "Đang xác nhận..." : "Xác nhận nhập dòng hợp lệ"}

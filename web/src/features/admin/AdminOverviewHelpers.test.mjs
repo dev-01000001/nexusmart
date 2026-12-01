@@ -1,7 +1,17 @@
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/admin/AdminOverviewHelpers.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeAdminOverviewCounts, extractPaginatedTotal } from "./AdminOverviewHelpers.ts";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  buildAdminReportDailySeries,
+  computeAdminOverviewCounts,
+  extractPaginatedTotal,
+  shouldUseOrderBarChart,
+} from "./AdminOverviewHelpers.ts";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 test("extractPaginatedTotal reads API total and never falls back to page items.length", () => {
   assert.equal(extractPaginatedTotal({ items: Array(20).fill({}), total: 4956 }), 4956);
@@ -72,4 +82,47 @@ test("computeAdminOverviewCounts respects role capabilities and unbalanced ledge
   assert.equal(counts.auditLogsTotal, 0);
   assert.equal(counts.ledgerIssueCount, 1);
   assert.equal(counts.pendingQueueTotal, 1 + 4 + 2);
+});
+
+test("buildAdminReportDailySeries preserves full 7/30/90-day windows without truncation (qa-ops-06)", () => {
+  const makeDays = (startIso, count) => {
+    const startMs = Date.parse(`${startIso}T00:00:00Z`);
+    return Array.from({ length: count }, (_, idx) => {
+      const date = new Date(startMs + idx * 86_400_000).toISOString().slice(0, 10);
+      return { date, gmv_vnd: (idx + 1) * 100_000, order_count: idx % 4 };
+    });
+  };
+
+  const s7 = buildAdminReportDailySeries(makeDays("2026-11-26", 7));
+  assert.equal(s7.length, 7);
+  assert.equal(s7[0].label, "26/11");
+  assert.equal(s7[6].label, "02/12");
+  assert.equal(shouldUseOrderBarChart(s7.length), true);
+
+  const s30 = buildAdminReportDailySeries(makeDays("2026-11-03", 30));
+  assert.equal(s30.length, 30);
+  assert.equal(s30[0].label, "03/11");
+  assert.equal(s30[29].label, "02/12");
+  assert.equal(shouldUseOrderBarChart(s30.length), false);
+
+  const s90 = buildAdminReportDailySeries(makeDays("2026-09-04", 90));
+  assert.equal(s90.length, 90);
+  assert.equal(s90[0].label, "04/09");
+  assert.equal(s90[89].label, "02/12");
+  assert.equal(
+    s90.reduce((sum, p) => sum + p.orderCount, 0),
+    makeDays("2026-09-04", 90).reduce((sum, d) => sum + d.order_count, 0)
+  );
+  assert.equal(shouldUseOrderBarChart(s90.length), false);
+
+  assert.deepEqual(buildAdminReportDailySeries([]), []);
+  assert.deepEqual(buildAdminReportDailySeries(null), []);
+});
+
+test("AdminOverviewClient renders full selected range without slicing 14d/7d (qa-ops-06)", () => {
+  const src = readFileSync(resolve(__dirname, "AdminOverviewClient.tsx"), "utf8");
+  assert.equal(src.includes("report.daily.slice(-14)"), false);
+  assert.equal(src.includes("dailySeries.slice(-7)"), false);
+  assert.ok(src.includes("buildAdminReportDailySeries("));
+  assert.ok(src.includes("shouldUseOrderBarChart("));
 });

@@ -651,3 +651,61 @@ export async function markSellerConversationRead(params: {
     return "failed";
   }
 }
+
+function normalizeAddressComparison(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function addressAlreadyContainsPart(accumulated: string, part: string): boolean {
+  const normPart = normalizeAddressComparison(part);
+  if (!normPart) return true;
+  const segments = accumulated
+    .split(",")
+    .map((seg) => normalizeAddressComparison(seg))
+    .filter(Boolean);
+  if (segments.includes(normPart)) return true;
+
+  const normFull = normalizeAddressComparison(accumulated);
+  let startIndex = 0;
+  while (startIndex <= normFull.length - normPart.length) {
+    const idx = normFull.indexOf(normPart, startIndex);
+    if (idx === -1) return false;
+    const before = idx === 0 ? "" : normFull[idx - 1];
+    const after = normFull[idx + normPart.length] ?? "";
+    const boundaryBefore = before === "" || before === " " || before === "," || before === "-";
+    const boundaryAfter = after === "" || after === " " || after === "," || after === "-";
+    if (boundaryBefore && boundaryAfter) return true;
+    startIndex = idx + 1;
+  }
+  return false;
+}
+
+/**
+ * Formats a Vietnamese address from `street_address`, `ward_name`, and `province_name`
+ * without duplicating ward or province when `street_address` already contains them.
+ */
+export function formatSellerAddressLine(
+  addr:
+    | {
+        street_address?: string | null;
+        ward_name?: string | null;
+        province_name?: string | null;
+      }
+    | null
+    | undefined
+): string {
+  if (!addr) return "";
+  const street = (addr.street_address ?? "").trim().replace(/,+\s*$/, "");
+  const ward = (addr.ward_name ?? "").trim();
+  const province = (addr.province_name ?? "").trim();
+
+  const parts: string[] = [];
+  if (street) parts.push(street);
+  if (ward && !addressAlreadyContainsPart(parts.join(", "), ward)) {
+    parts.push(ward);
+  }
+  if (province && !addressAlreadyContainsPart(parts.join(", "), province)) {
+    parts.push(province);
+  }
+  return parts.join(", ");
+}

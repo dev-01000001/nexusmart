@@ -13,6 +13,7 @@ import type { SiteTemplateConfig, TemplatePageKey } from "@/features/site/templa
 import { PreviewToolbar } from "./PreviewToolbar";
 import { SitePreviewContent } from "./SitePreviewContent";
 import { SitePreviewFrame, type DevicePreviewWidth } from "./SitePreviewFrame";
+import { formatSiteTemplateDisplayName } from "./siteEditorUtils";
 
 export interface SiteDraftPreviewClientProps {
   status: string;
@@ -49,8 +50,8 @@ export function SiteDraftPreviewClient({
         badges={
           <>
             <StatusBadge tone={siteStatusTone(status)}>{statusLabel}</StatusBadge>
-            <Badge variant="neutral" className="font-mono text-xs">
-              {draftConfig.template_id}
+            <Badge variant="neutral" className="text-xs">
+              {formatSiteTemplateDisplayName(draftConfig.template_id)}
             </Badge>
           </>
         }

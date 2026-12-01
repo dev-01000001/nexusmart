@@ -43,6 +43,9 @@ import { api, getErrorMessage } from "@/lib/api";
 import { roleHasCapability } from "@/lib/admin-rbac";
 import { formatDateTimeVi, formatInt } from "@/lib/format";
 import {
+  ALLOWED_BANNED_KEYWORD_CATEGORIES,
+  BANNED_KEYWORD_CATEGORIES,
+  formatBannedKeywordCategoryLabel,
   type RescanAggregateProgress,
   RescanBatchInterruptedError,
   runBannedKeywordRescanBatches,
@@ -58,19 +61,6 @@ import { adminBannedActionTone } from "./ops/adminTones";
 
 interface Props {
   onMutated?: () => void;
-}
-
-const KEYWORD_CATEGORIES: Array<{ value: string; label: string }> = [
-  { value: "COUNTERFEIT", label: "Hàng giả / vi phạm bản quyền" },
-  { value: "PROHIBITED", label: "Hàng cấm kinh doanh" },
-  { value: "OFF_PLATFORM", label: "Dẫn giao dịch ngoài nền tảng" },
-  { value: "SPAM", label: "Tin rác / nội dung vi phạm" },
-  { value: "OTHER", label: "Nhóm khác" },
-];
-
-function formatCategoryLabel(category: string): string {
-  const found = KEYWORD_CATEGORIES.find((c) => c.value === category);
-  return found ? found.label : category || "Nhóm khác";
 }
 
 function formatActionLabel(action: string): string {
@@ -241,9 +231,10 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
   };
 
   const startEdit = (kw: GatewayBannedKeyword) => {
+    const normalizedCat = (kw.category ?? "").trim().toUpperCase();
     setEditingId(kw.id);
     setEditTerm(kw.term);
-    setEditCategory(kw.category || "OTHER");
+    setEditCategory(ALLOWED_BANNED_KEYWORD_CATEGORIES.has(normalizedCat) ? normalizedCat : "OTHER");
     setEditAction(kw.action.toUpperCase() === "REVIEW" ? "REVIEW" : "BLOCK");
     setEditActive(kw.is_active);
     setEditError(null);
@@ -431,10 +422,10 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                 <FieldLabel htmlFor="kw-new-category">Nhóm vi phạm</FieldLabel>
                 <Select value={newCategory} onValueChange={setNewCategory}>
                   <SelectTrigger id="kw-new-category" className="w-full bg-card">
-                    <SelectValue>{formatCategoryLabel(newCategory)}</SelectValue>
+                    <SelectValue>{formatBannedKeywordCategoryLabel(newCategory)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {KEYWORD_CATEGORIES.map((cat) => (
+                    {BANNED_KEYWORD_CATEGORIES.map((cat) => (
                       <SelectItem key={cat.value} value={cat.value}>
                         {cat.label}
                       </SelectItem>
@@ -847,13 +838,15 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                             {isEditing ? (
                               <Select value={editCategory} onValueChange={setEditCategory}>
                                 <SelectTrigger
-                                  className="h-8 w-52 bg-card"
+                                  className="h-8 w-56 bg-card"
                                   aria-label="Sửa nhóm vi phạm"
                                 >
-                                  <SelectValue>{formatCategoryLabel(editCategory)}</SelectValue>
+                                  <SelectValue>
+                                    {formatBannedKeywordCategoryLabel(editCategory)}
+                                  </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {KEYWORD_CATEGORIES.map((c) => (
+                                  {BANNED_KEYWORD_CATEGORIES.map((c) => (
                                     <SelectItem key={c.value} value={c.value}>
                                       {c.label}
                                     </SelectItem>
@@ -861,7 +854,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                                 </SelectContent>
                               </Select>
                             ) : (
-                              formatCategoryLabel(kw.category)
+                              formatBannedKeywordCategoryLabel(kw.category)
                             )}
                           </TableCell>
                           <TableCell>
@@ -1007,10 +1000,12 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                             <FieldLabel htmlFor={`m-kw-cat-${kw.id}`}>Nhóm vi phạm</FieldLabel>
                             <Select value={editCategory} onValueChange={setEditCategory}>
                               <SelectTrigger id={`m-kw-cat-${kw.id}`} className="w-full bg-card">
-                                <SelectValue>{formatCategoryLabel(editCategory)}</SelectValue>
+                                <SelectValue>
+                                  {formatBannedKeywordCategoryLabel(editCategory)}
+                                </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
-                                {KEYWORD_CATEGORIES.map((c) => (
+                                {BANNED_KEYWORD_CATEGORIES.map((c) => (
                                   <SelectItem key={c.value} value={c.value}>
                                     {c.label}
                                   </SelectItem>
@@ -1083,7 +1078,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                           </div>
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                             <span>
-                              {formatCategoryLabel(kw.category)} ·{" "}
+                              {formatBannedKeywordCategoryLabel(kw.category)} ·{" "}
                               {kw.is_active ? "Đang bật" : "Đã tắt"}
                             </span>
                             {canWriteKeywords && (

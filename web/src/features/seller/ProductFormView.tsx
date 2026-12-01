@@ -1212,7 +1212,7 @@ export function ProductFormView({
                       value={bulkStockStr}
                       onChange={(e) => setBulkStockStr(e.target.value)}
                       aria-label="Số lượng tồn kho áp dụng hàng loạt"
-                      className="h-8 w-20 text-right tabular-nums"
+                      className="h-8 w-28 text-right tabular-nums"
                     />
                     <Button type="button" variant="outline" size="sm" onClick={handleBulkStock}>
                       Đặt tồn kho đồng loạt

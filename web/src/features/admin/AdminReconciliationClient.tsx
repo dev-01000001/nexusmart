@@ -106,6 +106,7 @@ import {
   getReconItemStatusMeta,
   getReconciliationRunStatusMeta,
   type GwAccountBalance,
+  type GwAdminShop,
   type GwLedgerSummary,
   type GwReconciliationItem,
   type GwReconciliationReportExtended,
@@ -132,7 +133,10 @@ import {
 import {
   buildAdminMoneyFingerprint,
   computePendingPayoutTotalVnd,
+  extractLedgerAccountShopId,
   filterAdminLedgerAccounts,
+  formatAdminLedgerAccountDisplay,
+  formatAdminShopDisplay,
   formatEscrowReleaseToastMessage,
   formatReconciliationQueueResolveToast,
   isUnmatchedReconciliationRefund,
@@ -158,10 +162,7 @@ import {
   refundStatusTone,
 } from "./config/adminUiHelpers";
 import { CodCsvImportDialog } from "./finance/CodCsvImportDialog";
-import {
-  formatLedgerAccountLabel,
-  getSellerPayoutStatusMeta,
-} from "@/features/seller/SellerFinancePayoutHelpers";
+import { getSellerPayoutStatusMeta } from "@/features/seller/SellerFinancePayoutHelpers";
 
 export type ReconciliationMainTab =
   "ledger" | "cod" | "queue" | "refunds" | "payouts" | "needs-review";
@@ -207,6 +208,7 @@ export interface AdminReconciliationClientProps {
   initialPayoutsTotal?: number;
   initialNeedsReviewOrders?: GatewayOrder[];
   initialNeedsReviewTotal?: number;
+  initialShopNames?: Record<string, string>;
   carriers?: GatewayCarrierConfig[];
   loadError: string | null;
   serverNowMs?: number;
@@ -223,6 +225,7 @@ function ReconciliationContent({
   initialPayoutsTotal = 0,
   initialNeedsReviewOrders = [],
   initialNeedsReviewTotal = 0,
+  initialShopNames = {},
   carriers = [],
   loadError,
   serverNowMs,
@@ -241,6 +244,7 @@ function ReconciliationContent({
   const canReleaseEscrow = roleHasCapability(user.role, "escrow.release");
   const canReadOrders = roleHasCapability(user.role, "orders.read");
   const canResolveOrderReview = roleHasCapability(user.role, "orders.review.resolve");
+  const canReadShops = roleHasCapability(user.role, "shops.read");
 
   const availableTabs = useMemo(() => {
     const list: Array<{ id: ReconciliationMainTab; label: string; count?: number }> = [];
@@ -1015,9 +1019,53 @@ function ReconciliationContent({
     }
   };
 
+  // --- Shop name lookup (for ledger accounts & seller payouts; fallback to 8-char code) ---
+  const [shopNames, setShopNames] = useState<Record<string, string>>(initialShopNames);
+  const resolvedShopIdsRef = useRef<Set<string>>(new Set(Object.keys(initialShopNames)));
+
+  useEffect(() => {
+    if (!canReadShops) return;
+    const missing = new Set<string>();
+    for (const acc of ledger?.accounts ?? []) {
+      const sid = extractLedgerAccountShopId(acc.account_code);
+      if (sid && !resolvedShopIdsRef.current.has(sid)) missing.add(sid);
+    }
+    for (const po of payouts) {
+      if (po.shop_id && !resolvedShopIdsRef.current.has(po.shop_id)) missing.add(po.shop_id);
+    }
+    const toLookup = Array.from(missing).slice(0, 10);
+    if (toLookup.length === 0) return;
+
+    let cancelled = false;
+    for (const sid of toLookup) {
+      resolvedShopIdsRef.current.add(sid);
+    }
+    void Promise.all(
+      toLookup.map((sid) =>
+        api<PaginatedResponse<GwAdminShop>>(
+          `/api/admin/shops?keyword=${encodeURIComponent(sid)}&page=1&page_size=1`
+        ).catch(() => null)
+      )
+    ).then((results) => {
+      if (cancelled) return;
+      const updates: Record<string, string> = {};
+      for (const res of results) {
+        for (const sh of res?.items ?? []) {
+          if (sh.id && sh.name) updates[sh.id] = sh.name;
+        }
+      }
+      if (Object.keys(updates).length > 0) {
+        setShopNames((prev) => ({ ...prev, ...updates }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canReadShops, ledger, payouts]);
+
   const filteredAccounts = useMemo(
-    () => filterAdminLedgerAccounts(ledger?.accounts ?? [], query, accountTypeFilter),
-    [ledger, query, accountTypeFilter]
+    () => filterAdminLedgerAccounts(ledger?.accounts ?? [], query, accountTypeFilter, shopNames),
+    [ledger, query, accountTypeFilter, shopNames]
   );
 
   const codPaged = useMemo(
@@ -1376,7 +1424,7 @@ function ReconciliationContent({
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Tìm mã tài khoản sổ cái..."
+                    placeholder="Tìm tài khoản sổ cái hoặc tên cửa hàng..."
                     aria-label="Tìm kiếm tài khoản sổ cái"
                     className="h-9 bg-card pl-8"
                   />
@@ -1411,7 +1459,7 @@ function ReconciliationContent({
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Mã tài khoản</TableHead>
+                          <TableHead>Tài khoản sổ cái</TableHead>
                           <TableHead>Nhóm tài khoản</TableHead>
                           <TableHead className="text-right">Tổng ghi nợ</TableHead>
                           <TableHead className="text-right">Tổng ghi có</TableHead>
@@ -1423,6 +1471,10 @@ function ReconciliationContent({
                           const selected =
                             drawerTarget?.kind === "account" &&
                             drawerTarget.account.account_code === acc.account_code;
+                          const accDisplay = formatAdminLedgerAccountDisplay(
+                            acc.account_code,
+                            shopNames
+                          );
                           return (
                             <TableRow
                               key={acc.account_code}
@@ -1430,21 +1482,22 @@ function ReconciliationContent({
                               className="cursor-pointer"
                               onClick={() => setDrawerTarget({ kind: "account", account: acc })}
                             >
-                              <TableCell className="font-medium tabular-nums">
+                              <TableCell className="font-medium">
                                 <button
                                   type="button"
+                                  title={accDisplay.tooltip}
                                   className="text-left focus-visible:underline focus-visible:outline-none"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setDrawerTarget({ kind: "account", account: acc });
                                   }}
                                 >
-                                  <span className="block">
-                                    {formatLedgerAccountLabel(acc.account_code)}
-                                  </span>
-                                  <span className="block font-mono text-xs font-normal text-muted-foreground">
-                                    {acc.account_code}
-                                  </span>
+                                  <span className="block">{accDisplay.label}</span>
+                                  {accDisplay.subtitle ? (
+                                    <span className="block text-xs font-normal text-muted-foreground tabular-nums">
+                                      {accDisplay.subtitle}
+                                    </span>
+                                  ) : null}
                                 </button>
                               </TableCell>
                               <TableCell>{getAccountTypeLabelVi(acc.account_type)}</TableCell>
@@ -1465,31 +1518,44 @@ function ReconciliationContent({
                   </div>
 
                   <div className="md:hidden">
-                    {filteredAccounts.map((acc) => (
-                      <IndexRowCard
-                        key={acc.account_code}
-                        title={formatLedgerAccountLabel(acc.account_code)}
-                        meta={
-                          <>
-                            <span className="font-mono text-xs text-muted-foreground">
-                              {acc.account_code}
-                            </span>
-                            <span>·</span>
-                            <span className="font-semibold text-foreground tabular-nums">
-                              {formatVnd(acc.balance_vnd)}
-                            </span>
-                            <span>·</span>
-                            <span>{getAccountTypeLabelVi(acc.account_type)}</span>
-                            <span>·</span>
-                            <span className="tabular-nums">
-                              Nợ {formatVnd(acc.debit_total_vnd)}, Có{" "}
-                              {formatVnd(acc.credit_total_vnd)}
-                            </span>
-                          </>
-                        }
-                        onClick={() => setDrawerTarget({ kind: "account", account: acc })}
-                      />
-                    ))}
+                    {filteredAccounts.map((acc) => {
+                      const accDisplay = formatAdminLedgerAccountDisplay(
+                        acc.account_code,
+                        shopNames
+                      );
+                      return (
+                        <IndexRowCard
+                          key={acc.account_code}
+                          title={<span title={accDisplay.tooltip}>{accDisplay.label}</span>}
+                          meta={
+                            <>
+                              {accDisplay.subtitle ? (
+                                <>
+                                  <span
+                                    title={accDisplay.tooltip}
+                                    className="text-xs text-muted-foreground tabular-nums"
+                                  >
+                                    {accDisplay.subtitle}
+                                  </span>
+                                  <span>·</span>
+                                </>
+                              ) : null}
+                              <span className="font-semibold text-foreground tabular-nums">
+                                {formatVnd(acc.balance_vnd)}
+                              </span>
+                              <span>·</span>
+                              <span>{getAccountTypeLabelVi(acc.account_type)}</span>
+                              <span>·</span>
+                              <span className="tabular-nums">
+                                Nợ {formatVnd(acc.debit_total_vnd)}, Có{" "}
+                                {formatVnd(acc.credit_total_vnd)}
+                              </span>
+                            </>
+                          }
+                          onClick={() => setDrawerTarget({ kind: "account", account: acc })}
+                        />
+                      );
+                    })}
                   </div>
                 </>
               )}
@@ -2257,61 +2323,9 @@ function ReconciliationContent({
 
             <IndexTable
               toolbar={
-                <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <FilterSelect
-                      ariaLabel="Lọc trạng thái chi trả người bán"
-                      value={payoutStatus || ALL_PAYOUT_SENTINEL}
-                      onValueChange={(nextVal) => {
-                        const next = nextVal === ALL_PAYOUT_SENTINEL ? "" : nextVal;
-                        setPayoutStatus(next);
-                        setPayoutsPage(1);
-                        void loadPayouts(next, payoutShopFilter, 1);
-                      }}
-                      options={[
-                        { value: "PENDING", label: "Chờ duyệt" },
-                        { value: "COMPLETED", label: "Đã chi trả" },
-                        { value: "REJECTED", label: "Đã từ chối" },
-                        { value: ALL_PAYOUT_SENTINEL, label: "Tất cả trạng thái" },
-                      ]}
-                    />
-                    <form
-                      className="flex items-center gap-1.5"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        setPayoutsPage(1);
-                        void loadPayouts(payoutStatus, payoutShopFilter, 1);
-                      }}
-                    >
-                      <Input
-                        type="search"
-                        value={payoutShopFilter}
-                        onChange={(e) => setPayoutShopFilter(e.target.value)}
-                        placeholder="Lọc theo mã cửa hàng..."
-                        aria-label="Lọc chi trả theo mã cửa hàng"
-                        className="h-8 w-52 bg-card"
-                      />
-                      <Button type="submit" variant="outline" size="xs" disabled={payoutsLoading}>
-                        <Search className="size-3.5" aria-hidden="true" />
-                        <span>Lọc</span>
-                      </Button>
-                    </form>
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    disabled={payoutsLoading}
-                    onClick={() => void loadPayouts(payoutStatus, payoutShopFilter, payoutsPage)}
-                  >
-                    <RefreshCw
-                      className={cn("size-3.5", payoutsLoading && "animate-spin")}
-                      aria-hidden="true"
-                    />
-                    <span>Làm mới</span>
-                  </Button>
-                </div>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {formatInt(payoutsTotal)} yêu cầu
+                </span>
               }
               footer={
                 Math.ceil(payoutsTotal / PAGE_SIZE) > 1 ? (
@@ -2328,6 +2342,63 @@ function ReconciliationContent({
                 ) : undefined
               }
             >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/35 px-4 py-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="w-full sm:w-44">
+                    <FilterSelect
+                      ariaLabel="Lọc trạng thái chi trả người bán"
+                      value={payoutStatus || ALL_PAYOUT_SENTINEL}
+                      onValueChange={(nextVal) => {
+                        const next = nextVal === ALL_PAYOUT_SENTINEL ? "" : nextVal;
+                        setPayoutStatus(next);
+                        setPayoutsPage(1);
+                        void loadPayouts(next, payoutShopFilter, 1);
+                      }}
+                      options={[
+                        { value: "PENDING", label: "Chờ duyệt" },
+                        { value: "COMPLETED", label: "Đã chi trả" },
+                        { value: "REJECTED", label: "Đã từ chối" },
+                        { value: ALL_PAYOUT_SENTINEL, label: "Tất cả trạng thái" },
+                      ]}
+                    />
+                  </div>
+                  <form
+                    className="flex flex-wrap items-center gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setPayoutsPage(1);
+                      void loadPayouts(payoutStatus, payoutShopFilter, 1);
+                    }}
+                  >
+                    <Input
+                      type="search"
+                      value={payoutShopFilter}
+                      onChange={(e) => setPayoutShopFilter(e.target.value)}
+                      placeholder="Lọc theo mã cửa hàng..."
+                      aria-label="Lọc chi trả theo mã cửa hàng"
+                      className="h-9 w-56 bg-card"
+                    />
+                    <Button type="submit" variant="outline" size="sm" disabled={payoutsLoading}>
+                      <Search className="size-3.5" aria-hidden="true" />
+                      <span>Lọc</span>
+                    </Button>
+                  </form>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={payoutsLoading}
+                  onClick={() => void loadPayouts(payoutStatus, payoutShopFilter, payoutsPage)}
+                >
+                  <RefreshCw
+                    className={cn("size-3.5", payoutsLoading && "animate-spin")}
+                    aria-hidden="true"
+                  />
+                  <span>Làm mới</span>
+                </Button>
+              </div>
               {payoutsLoading ? (
                 <div className="p-4">
                   <TableLoadingSkeleton rows={4} label="Đang tải danh sách chi trả người bán..." />
@@ -2376,9 +2447,21 @@ function ReconciliationContent({
                                 ) : null}
                               </TableCell>
                               <TableCell>
-                                <div className="font-medium text-foreground tabular-nums">
-                                  {po.shop_id}
-                                </div>
+                                {(() => {
+                                  const shop = formatAdminShopDisplay(po.shop_id, shopNames);
+                                  return (
+                                    <div title={shop.fullId}>
+                                      <div className="font-medium text-foreground">
+                                        {shop.label}
+                                      </div>
+                                      {shop.hasName ? (
+                                        <div className="text-xs text-muted-foreground tabular-nums">
+                                          Mã #{shop.shortId}
+                                        </div>
+                                      ) : null}
+                                    </div>
+                                  );
+                                })()}
                               </TableCell>
                               <TableCell className="text-right font-semibold tabular-nums">
                                 <Money vnd={po.amount_vnd} size="sm" />
@@ -2469,7 +2552,10 @@ function ReconciliationContent({
                             badge={<StatusBadge tone={stMeta.tone}>{stMeta.label}</StatusBadge>}
                             meta={
                               <>
-                                <span>{po.shop_id}</span>
+                                {(() => {
+                                  const shop = formatAdminShopDisplay(po.shop_id, shopNames);
+                                  return <span title={shop.fullId}>{shop.label}</span>;
+                                })()}
                                 <span>·</span>
                                 <span>
                                   {po.bank_name || EMPTY_DASH} {po.bank_account_masked}
@@ -2720,7 +2806,7 @@ function ReconciliationContent({
                     setEscrowOrderId(e.target.value);
                     if (escrowFormError) setEscrowFormError(null);
                   }}
-                  placeholder="Nhập mã đơn hàng (UUID)..."
+                  placeholder="Dán mã định danh đơn hàng con từ chi tiết đơn hàng..."
                   className="bg-card tabular-nums"
                 />
               </Field>
@@ -2817,9 +2903,15 @@ function ReconciliationContent({
                     : "Xác nhận từ chối yêu cầu rút tiền"}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  {payoutDecisionTarget.decision === "APPROVE"
-                    ? `Xác nhận chi trả ${formatVnd(payoutDecisionTarget.payout.amount_vnd)} tới tài khoản ${payoutDecisionTarget.payout.bank_name} (${payoutDecisionTarget.payout.bank_account_masked} — ${payoutDecisionTarget.payout.account_holder_name}) của cửa hàng ${payoutDecisionTarget.payout.shop_id}.`
-                    : `Từ chối yêu cầu rút tiền ${formatVnd(payoutDecisionTarget.payout.amount_vnd)} của cửa hàng ${payoutDecisionTarget.payout.shop_id}. Số tiền tạm giữ sẽ được hoàn lại vào số dư khả dụng của người bán.`}
+                  {(() => {
+                    const shopLabel = formatAdminShopDisplay(
+                      payoutDecisionTarget.payout.shop_id,
+                      shopNames
+                    ).label;
+                    return payoutDecisionTarget.decision === "APPROVE"
+                      ? `Xác nhận chi trả ${formatVnd(payoutDecisionTarget.payout.amount_vnd)} tới tài khoản ${payoutDecisionTarget.payout.bank_name} (${payoutDecisionTarget.payout.bank_account_masked} — ${payoutDecisionTarget.payout.account_holder_name}) của cửa hàng ${shopLabel}.`
+                      : `Từ chối yêu cầu rút tiền ${formatVnd(payoutDecisionTarget.payout.amount_vnd)} của cửa hàng ${shopLabel}. Số tiền tạm giữ sẽ được hoàn lại vào số dư khả dụng của người bán.`;
+                  })()}
                 </AlertDialogDescription>
               </AlertDialogHeader>
 
@@ -2877,7 +2969,10 @@ function ReconciliationContent({
                 <div className="flex flex-wrap items-center gap-2 pr-6">
                   <SheetTitle>
                     {drawerTarget.kind === "account"
-                      ? formatLedgerAccountLabel(drawerTarget.account.account_code)
+                      ? formatAdminLedgerAccountDisplay(
+                          drawerTarget.account.account_code,
+                          shopNames
+                        ).label
                       : drawerTarget.kind === "recon"
                         ? drawerTarget.item.payment_id || "Chi tiết đối soát"
                         : drawerTarget.kind === "queue"
@@ -2933,10 +3028,18 @@ function ReconciliationContent({
 
                 {drawerTarget.kind === "account" ? (
                   <SheetDescription>
-                    {getAccountTypeLabelVi(drawerTarget.account.account_type)} ·{" "}
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {drawerTarget.account.account_code}
-                    </span>
+                    {(() => {
+                      const accDisplay = formatAdminLedgerAccountDisplay(
+                        drawerTarget.account.account_code,
+                        shopNames
+                      );
+                      return (
+                        <span title={accDisplay.tooltip}>
+                          {getAccountTypeLabelVi(drawerTarget.account.account_type)}
+                          {accDisplay.subtitle ? ` · ${accDisplay.subtitle}` : ""}
+                        </span>
+                      );
+                    })()}
                   </SheetDescription>
                 ) : drawerTarget.kind === "recon" ? (
                   <SheetDescription className="tabular-nums">
@@ -2957,10 +3060,22 @@ function ReconciliationContent({
                 {drawerTarget.kind === "account" ? (
                   <DetailGrid>
                     <DetailItem label="Tài khoản">
-                      <div>{formatLedgerAccountLabel(drawerTarget.account.account_code)}</div>
-                      <div className="font-mono text-xs text-muted-foreground">
-                        {drawerTarget.account.account_code}
-                      </div>
+                      {(() => {
+                        const accDisplay = formatAdminLedgerAccountDisplay(
+                          drawerTarget.account.account_code,
+                          shopNames
+                        );
+                        return (
+                          <div title={accDisplay.tooltip}>
+                            <div>{accDisplay.label}</div>
+                            {accDisplay.subtitle ? (
+                              <div className="text-xs text-muted-foreground tabular-nums">
+                                {accDisplay.subtitle}
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })()}
                     </DetailItem>
                     <DetailItem label="Nhóm tài khoản">
                       {getAccountTypeLabelVi(drawerTarget.account.account_type)}

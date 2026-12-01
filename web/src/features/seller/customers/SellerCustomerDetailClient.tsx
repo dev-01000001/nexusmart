@@ -420,8 +420,7 @@ export function SellerCustomerDetailClient({
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="pl-5">Mã đơn hàng</TableHead>
-                          <TableHead>Ngày đặt</TableHead>
+                          <TableHead className="pl-5">Đơn hàng</TableHead>
                           <TableHead>Trạng thái</TableHead>
                           <TableHead className="text-right">Thanh toán</TableHead>
                           <TableHead className="pr-5 text-right">Đã hoàn tiền</TableHead>
@@ -437,15 +436,17 @@ export function SellerCustomerDetailClient({
                               <TableCell className="pl-5">
                                 <Link
                                   href={orderHref}
-                                  className="font-medium text-foreground underline-offset-4 hover:text-brand hover:underline"
+                                  className="block font-medium text-foreground underline-offset-4 hover:text-brand hover:underline"
                                 >
                                   {order.order_code}
                                 </Link>
+                                <div className="text-xs text-muted-foreground tabular-nums">
+                                  {order.created_at
+                                    ? formatDateTimeVi(order.created_at)
+                                    : EMPTY_DASH}
+                                </div>
                               </TableCell>
-                              <TableCell className="text-[13px] text-muted-foreground tabular-nums">
-                                {order.created_at ? formatDateTimeVi(order.created_at) : EMPTY_DASH}
-                              </TableCell>
-                              <TableCell>
+                              <TableCell className="whitespace-nowrap">
                                 <StatusBadge tone={statusTone}>{statusMeta.label}</StatusBadge>
                               </TableCell>
                               <TableCell className="text-right tabular-nums">

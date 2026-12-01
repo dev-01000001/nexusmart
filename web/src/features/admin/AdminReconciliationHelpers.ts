@@ -396,7 +396,7 @@ export function validateEscrowReleaseOrderId(input: unknown): ValidationResult<s
     return {
       ok: false,
       code: "INVALID_ORDER_ID",
-      message: "Mã đơn hàng phải đúng định dạng mã hệ thống (UUID).",
+      message: "Vui lòng dán đúng mã định danh đơn hàng con (sao chép từ chi tiết đơn hàng).",
     };
   }
   return { ok: true, value: clean };
@@ -435,10 +435,92 @@ export function mapEscrowReleaseErrorMessage(err: unknown, fallback: string): st
   return fallback;
 }
 
+const SELLER_LEDGER_PREFIX_LABELS: Record<string, string> = {
+  seller_pending: "Chờ giải ngân",
+  seller_available: "Khả dụng",
+  seller_payout_hold: "Tạm giữ chi trả",
+};
+
+/** Extracts the shop ID suffix from shop-scoped ledger codes like `seller_pending:<shop_id>`. */
+export function extractLedgerAccountShopId(accountCode: string | null | undefined): string | null {
+  const raw = (accountCode ?? "").trim();
+  const sep = raw.indexOf(":");
+  if (sep <= 0) return null;
+  const prefix = raw.slice(0, sep).toLowerCase();
+  if (!(prefix in SELLER_LEDGER_PREFIX_LABELS)) return null;
+  const shopId = raw.slice(sep + 1).trim();
+  return shopId || null;
+}
+
+export interface AdminShopDisplay {
+  label: string;
+  shortId: string;
+  fullId: string;
+  hasName: boolean;
+}
+
+/**
+ * Formats a shop identifier for admin reconciliation tables and dialogs.
+ * Shows the shop name when available; otherwise displays an 8-char short code with full ID for tooltip.
+ */
+export function formatAdminShopDisplay(
+  shopId: string | null | undefined,
+  shopNames?: Readonly<Record<string, string>>
+): AdminShopDisplay {
+  const fullId = (shopId ?? "").trim();
+  if (!fullId) {
+    return { label: "Cửa hàng", shortId: "", fullId: "", hasName: false };
+  }
+  const shortId = fullId.slice(0, 8);
+  const resolved = (shopNames?.[fullId] ?? "").trim();
+  if (resolved) {
+    return { label: resolved, shortId, fullId, hasName: true };
+  }
+  return { label: `Cửa hàng #${shortId}`, shortId, fullId, hasName: false };
+}
+
+export interface AdminLedgerAccountDisplay {
+  label: string;
+  subtitle: string | null;
+  tooltip: string;
+}
+
+/**
+ * Formats a double-entry ledger account for admin UI in Vietnamese.
+ * Shop-scoped accounts render as `"Chờ giải ngân – <shop>"`, `"Khả dụng – <shop>"`,
+ * or `"Tạm giữ chi trả – <shop>"` without leaking raw `seller_pending:<UUID>` codes.
+ */
+export function formatAdminLedgerAccountDisplay(
+  accountCode: string | null | undefined,
+  shopNames?: Readonly<Record<string, string>>
+): AdminLedgerAccountDisplay {
+  const raw = (accountCode ?? "").trim();
+  const sep = raw.indexOf(":");
+  if (sep > 0) {
+    const prefix = raw.slice(0, sep).toLowerCase();
+    const prefixLabel = SELLER_LEDGER_PREFIX_LABELS[prefix];
+    const shopId = raw.slice(sep + 1).trim();
+    if (prefixLabel && shopId) {
+      const shop = formatAdminShopDisplay(shopId, shopNames);
+      return {
+        label: `${prefixLabel} – ${shop.label}`,
+        subtitle: shop.hasName ? `Mã #${shop.shortId}` : null,
+        tooltip: shop.fullId,
+      };
+    }
+  }
+  return {
+    label: formatLedgerAccountLabel(raw),
+    subtitle: null,
+    tooltip: raw,
+  };
+}
+
 export function filterAdminLedgerAccounts<T extends { account_code: string; account_type: string }>(
   accounts: readonly T[],
   query: string,
-  accountTypeFilter: string
+  accountTypeFilter: string,
+  shopNames?: Readonly<Record<string, string>>
 ): T[] {
   const q = query.trim().toLowerCase();
   return accounts.filter((acc) => {
@@ -446,7 +528,9 @@ export function filterAdminLedgerAccounts<T extends { account_code: string; acco
       return false;
     }
     if (!q) return true;
+    const display = formatAdminLedgerAccountDisplay(acc.account_code, shopNames);
     return (
+      display.label.toLowerCase().includes(q) ||
       formatLedgerAccountLabel(acc.account_code).toLowerCase().includes(q) ||
       getAccountTypeLabelVi(acc.account_type).toLowerCase().includes(q) ||
       acc.account_code.toLowerCase().includes(q) ||

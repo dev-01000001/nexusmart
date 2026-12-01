@@ -4,9 +4,9 @@ import { gw } from "@/lib/server/gateway";
 import { assertCapability } from "@/lib/server/session";
 import type { GatewayBannedKeyword } from "@/lib/gateway-types";
 import { isValidAdminPathId } from "@/features/admin/AdminReturnsHelpers";
+import { ALLOWED_BANNED_KEYWORD_CATEGORIES } from "@/features/admin/bannedKeywordsHelper";
 
 const ALLOWED_ACTIONS = new Set(["BLOCK", "REVIEW"]);
-const ALLOWED_CATEGORIES = new Set(["COUNTERFEIT", "PROHIBITED", "OFF_PLATFORM", "SPAM", "OTHER"]);
 
 interface RouteCtx {
   params: Promise<{ id: string }>;
@@ -38,7 +38,7 @@ export const PUT = apiRoute<RouteCtx>(
     if (!ALLOWED_ACTIONS.has(action)) {
       throw new GatewayError("invalid", "INVALID_ACTION");
     }
-    if (category && !ALLOWED_CATEGORIES.has(category)) {
+    if (category && !ALLOWED_BANNED_KEYWORD_CATEGORIES.has(category)) {
       throw new GatewayError("invalid", "INVALID_CATEGORY");
     }
     if (typeof raw.is_active !== "boolean") {

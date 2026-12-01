@@ -197,9 +197,15 @@ export interface GwAdminFlashSale {
   items: GwAdminFlashSaleItem[];
 }
 
-export function getAdminShopStatusMeta(status: string): { label: string; tone: PillTone } {
-  switch (status.toUpperCase()) {
+export function getAdminShopStatusMeta(
+  status: string,
+  rejectionReason?: string | null
+): { label: string; tone: PillTone } {
+  switch ((status ?? "").trim().toUpperCase()) {
     case "PENDING":
+      if ((rejectionReason ?? "").trim()) {
+        return { label: "Yêu cầu bổ sung", tone: "warning" };
+      }
       return { label: "Chờ duyệt", tone: "warning" };
     case "ACTIVE":
       return { label: "Đang hoạt động", tone: "positive" };

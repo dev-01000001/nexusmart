@@ -1240,6 +1240,24 @@ export function countAllSections(config: SiteTemplateConfig): number {
   );
 }
 
+export const SITE_TEMPLATE_DISPLAY_NAMES: Readonly<Record<string, string>> = {
+  "minimal-fashion": "Thời trang tối giản",
+  editorial: "Tạp chí Editorial",
+  "dense-grid": "Lưới dày hiệu suất",
+  "craft-atelier": "Xưởng thủ công",
+  "sport-active": "Thể thao năng động",
+  "luxury-maison": "Cao cấp Maison",
+  "one-page-launch": "Một trang ra mắt",
+  "multi-sku-catalog": "Danh mục nhiều SKU",
+};
+
+/** Maps internal platform template slugs to Vietnamese display names (fallback: "Mẫu tùy chỉnh"). */
+export function formatSiteTemplateDisplayName(templateId: string | null | undefined): string {
+  const key = (templateId ?? "").trim().toLowerCase();
+  if (!key) return "Mẫu tùy chỉnh";
+  return SITE_TEMPLATE_DISPLAY_NAMES[key] ?? "Mẫu tùy chỉnh";
+}
+
 /** Suggest a valid subdomain from a Vietnamese shop name (for first-time setup). */
 export function suggestSubdomainFromShopName(shopName: string): string {
   const base = shopName
@@ -1252,6 +1270,32 @@ export function suggestSubdomainFromShopName(shopName: string): string {
     .slice(0, 36);
   if (base.length >= 3 && !validateSubdomainClient(base)) return base;
   return "cua-hang-rieng";
+}
+
+/**
+ * Suggest a valid subdomain for first-time site setup.
+ * Uses the seller's chosen shop slug when valid, falling back to the shop name otherwise.
+ */
+export function suggestSubdomainForShop(
+  shop?: { slug?: string | null; name?: string | null } | null
+): string {
+  const slugCandidate = normalizeSubdomainInput(shop?.slug ?? "");
+  if (slugCandidate && !validateSubdomainClient(slugCandidate)) {
+    return slugCandidate;
+  }
+  if (slugCandidate) {
+    const cleanedSlug = slugCandidate
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/gi, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 36);
+    if (cleanedSlug.length >= 3 && !validateSubdomainClient(cleanedSlug)) {
+      return cleanedSlug;
+    }
+  }
+  return suggestSubdomainFromShopName(shop?.name ?? "");
 }
 
 function cleanBlockPayload(blk: SiteSectionBlock): SiteSectionBlock {

@@ -9,7 +9,10 @@ import {
   ESCROW_RELEASE_NOT_FOUND_MESSAGE,
   buildAdminMoneyFingerprint,
   computePendingPayoutTotalVnd,
+  extractLedgerAccountShopId,
   filterAdminLedgerAccounts,
+  formatAdminLedgerAccountDisplay,
+  formatAdminShopDisplay,
   formatEscrowReleaseToastMessage,
   formatReconciliationQueueResolveToast,
   isDefinitiveAdminMoneyError,
@@ -619,4 +622,78 @@ test("A14: validateReconciliationQueueResolveInput requires transfer reference n
     getReconciliationQueueStatusMeta("refunded", { expectedPaymentId: "pay-123" }).label,
     "Đã tạo hoàn tiền"
   );
+});
+
+test("qa-ops-10: ledger accounts, payouts shop names, and early escrow release hide raw UUIDs", () => {
+  const shopUuid = "290edd42-2eb7-4641-9bb6-997ed72765ef";
+  const unknownUuid = "abcdef12-3456-4789-abcd-1234567890ef";
+  const shopNames = { [shopUuid]: "Xưởng Dệt Bạch Đằng" };
+
+  assert.equal(extractLedgerAccountShopId(`seller_pending:${shopUuid}`), shopUuid);
+  assert.equal(extractLedgerAccountShopId(`seller_available:${shopUuid}`), shopUuid);
+  assert.equal(extractLedgerAccountShopId(`seller_payout_hold:${shopUuid}`), shopUuid);
+  assert.equal(extractLedgerAccountShopId("cod_receivable"), null);
+
+  // Known shop => Vietnamese ledger label + shop name (no raw seller_pending:<UUID>)
+  const pendingKnown = formatAdminLedgerAccountDisplay(`seller_pending:${shopUuid}`, shopNames);
+  assert.equal(pendingKnown.label, "Chờ giải ngân – Xưởng Dệt Bạch Đằng");
+  assert.equal(pendingKnown.label.includes(shopUuid), false);
+  assert.equal(pendingKnown.tooltip, shopUuid);
+
+  const availKnown = formatAdminLedgerAccountDisplay(`seller_available:${shopUuid}`, shopNames);
+  assert.equal(availKnown.label, "Khả dụng – Xưởng Dệt Bạch Đằng");
+
+  const holdKnown = formatAdminLedgerAccountDisplay(`seller_payout_hold:${shopUuid}`, shopNames);
+  assert.equal(holdKnown.label, "Tạm giữ chi trả – Xưởng Dệt Bạch Đằng");
+
+  // Unknown shop => 8-char truncated code + full UUID in tooltip
+  const pendingUnknown = formatAdminLedgerAccountDisplay(
+    `seller_pending:${unknownUuid}`,
+    shopNames
+  );
+  assert.equal(pendingUnknown.label, "Chờ giải ngân – Cửa hàng #abcdef12");
+  assert.equal(pendingUnknown.label.includes(unknownUuid), false);
+  assert.equal(pendingUnknown.tooltip, unknownUuid);
+
+  // Platform account => clean Vietnamese label with no raw code subtitle
+  const codAcc = formatAdminLedgerAccountDisplay("cod_receivable", shopNames);
+  assert.equal(codAcc.label, "Phải thu COD");
+  assert.equal(codAcc.subtitle, null);
+
+  // Shop display helper for Payouts table
+  assert.deepEqual(formatAdminShopDisplay(shopUuid, shopNames), {
+    label: "Xưởng Dệt Bạch Đằng",
+    shortId: "290edd42",
+    fullId: shopUuid,
+    hasName: true,
+  });
+  const unknownShop = formatAdminShopDisplay(unknownUuid, shopNames);
+  assert.equal(unknownShop.label, "Cửa hàng #abcdef12");
+  assert.equal(unknownShop.fullId, unknownUuid);
+  assert.equal(unknownShop.hasName, false);
+
+  // Ledger search matches resolved shop name
+  const accounts = [
+    { account_code: `seller_pending:${shopUuid}`, account_type: "LIABILITY" },
+    { account_code: "cod_receivable", account_type: "ASSET" },
+  ];
+  assert.deepEqual(
+    filterAdminLedgerAccounts(accounts, "Bạch Đằng", "all", shopNames).map((a) => a.account_code),
+    [`seller_pending:${shopUuid}`]
+  );
+
+  // Escrow validation message and placeholder must not contain technical "(UUID)" jargon
+  const invalidEscrow = validateEscrowReleaseOrderId("NM-123");
+  assert.equal(invalidEscrow.ok, false);
+  if (!invalidEscrow.ok) {
+    assert.equal(invalidEscrow.message.includes("UUID"), false);
+  }
+
+  const reconSrc = readFileSync(
+    resolve(WEB_SRC, "features/admin/AdminReconciliationClient.tsx"),
+    "utf8"
+  );
+  assert.equal(reconSrc.includes("Nhập mã đơn hàng (UUID)"), false);
+  assert.ok(reconSrc.includes("formatAdminLedgerAccountDisplay("));
+  assert.ok(reconSrc.includes("formatAdminShopDisplay("));
 });

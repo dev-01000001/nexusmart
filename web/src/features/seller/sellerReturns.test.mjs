@@ -10,6 +10,7 @@ import {
   applySellerChatReadDelta,
   countPendingReturns,
   extractSellerChatReadDelta,
+  formatSellerAddressLine,
   getNotificationCategoryLabel,
   getReturnStatusMeta,
   markSellerConversationRead,
@@ -489,4 +490,68 @@ test("applySellerChatReadDelta clamps unread badge non-negative and SellerChatCl
   assert.ok(shellSrc.includes("SELLER_CHAT_READ_EVENT"));
   assert.ok(shellSrc.includes("applySellerChatReadDelta"));
   assert.ok(shellSrc.includes("setLiveUnreadChatCount(Math.max(0, Math.trunc(unreadChatCount)))"));
+});
+
+test("qa-ops-15: formatSellerAddressLine avoids duplicating ward/province when street already contains them", () => {
+  // Exact QA repro: street_address already contains ward + province
+  assert.equal(
+    formatSellerAddressLine({
+      street_address: "Số 42 đường Lạch Tray, Phường Ngô Quyền, Thành phố Hải Phòng",
+      ward_name: "Phường Ngô Quyền",
+      province_name: "Thành phố Hải Phòng",
+    }),
+    "Số 42 đường Lạch Tray, Phường Ngô Quyền, Thành phố Hải Phòng"
+  );
+
+  // Normal split fields join cleanly
+  assert.equal(
+    formatSellerAddressLine({
+      street_address: "Số 42 đường Lạch Tray",
+      ward_name: "Phường Ngô Quyền",
+      province_name: "Thành phố Hải Phòng",
+    }),
+    "Số 42 đường Lạch Tray, Phường Ngô Quyền, Thành phố Hải Phòng"
+  );
+
+  // Partial overlap (case-insensitive ward already present, province missing)
+  assert.equal(
+    formatSellerAddressLine({
+      street_address: "Số 42 đường Lạch Tray, phường ngô quyền",
+      ward_name: "Phường Ngô Quyền",
+      province_name: "Thành phố Hải Phòng",
+    }),
+    "Số 42 đường Lạch Tray, phường ngô quyền, Thành phố Hải Phòng"
+  );
+
+  // Boundary safety: "Phường 10" must NOT suppress "Phường 1"
+  assert.equal(
+    formatSellerAddressLine({
+      street_address: "123 Đường 10, Khu 10",
+      ward_name: "Phường 1",
+      province_name: "Thành phố Hồ Chí Minh",
+    }),
+    "123 Đường 10, Khu 10, Phường 1, Thành phố Hồ Chí Minh"
+  );
+  assert.equal(
+    formatSellerAddressLine({
+      street_address: "123 Lê Lợi, Phường 10",
+      ward_name: "Phường 1",
+      province_name: "Thành phố Hồ Chí Minh",
+    }),
+    "123 Lê Lợi, Phường 10, Phường 1, Thành phố Hồ Chí Minh"
+  );
+
+  assert.equal(formatSellerAddressLine(null), "");
+
+  const profileSrc = readFileSync(
+    resolve(WEB_SRC, "app/(seller)/seller/profile/SellerProfileClient.tsx"),
+    "utf8"
+  );
+  assert.ok(profileSrc.includes("formatSellerAddressLine(pickupAddress)"));
+  assert.equal(
+    profileSrc.includes(
+      "`${pickupAddress.street_address}, ${pickupAddress.ward_name}, ${pickupAddress.province_name}`"
+    ),
+    false
+  );
 });

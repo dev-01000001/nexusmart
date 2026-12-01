@@ -767,17 +767,6 @@ function ReturnsWorkspace({
       />
 
       <IndexTable
-        tabs={tabs}
-        activeTab={statusTab}
-        onTabChange={(next) => handleTabChange(next as ReturnFilterTab)}
-        toolbar={
-          <div className="flex items-center gap-3">
-            <AdminKbdHint label="chuyển hồ sơ" />
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {formatInt(total)} hồ sơ
-            </span>
-          </div>
-        }
         footer={
           !loadError && !loading && filteredItems.length > 0 ? (
             <AdminPaginationBar
@@ -791,7 +780,37 @@ function ReturnsWorkspace({
           ) : undefined
         }
       >
-        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/35 px-4 py-2.5">
+        <div
+          role="tablist"
+          aria-label="Lọc hồ sơ khiếu nại theo trạng thái"
+          className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-2.5 md:px-4"
+        >
+          {tabs.map((tab) => {
+            const isActive = tab.key === statusTab;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleTabChange(tab.key as ReturnFilterTab)}
+                className={cn(
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  isActive
+                    ? "bg-secondary font-semibold text-foreground"
+                    : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                )}
+              >
+                <span>{tab.label}</span>
+                {typeof tab.count === "number" ? (
+                  <span className="text-xs text-muted-foreground tabular-nums">{tab.count}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/35 px-4 py-2.5">
           <div className="relative min-w-0 flex-1 sm:max-w-md">
             <Search
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -805,6 +824,12 @@ function ReturnsWorkspace({
               aria-label="Tìm kiếm hồ sơ khiếu nại và trả hàng"
               className="h-9 bg-card pl-8"
             />
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            <AdminKbdHint label="chuyển hồ sơ" />
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {formatInt(total)} hồ sơ
+            </span>
           </div>
         </div>
 

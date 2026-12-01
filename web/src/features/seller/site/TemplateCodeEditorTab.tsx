@@ -27,6 +27,7 @@ import {
   buildCleanTemplateConfigPayload,
   countAllSections,
   formatBytesVi,
+  formatSiteTemplateDisplayName,
   validateSiteTemplateJson,
 } from "./siteEditorUtils";
 import type { PreviewStorefrontDataset } from "./previewData";
@@ -288,9 +289,9 @@ export function TemplateCodeEditorTab({
           <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground tabular-nums">
             <span>
               {lineCount} dòng · {countAllSections(lastValidConfig)} khối ·{" "}
-              <code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                {lastValidConfig.template_id}
-              </code>
+              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
+                {formatSiteTemplateDisplayName(lastValidConfig.template_id)}
+              </span>
             </span>
             {!validation.ok && (
               <span className="font-medium text-badge-warning-ink">

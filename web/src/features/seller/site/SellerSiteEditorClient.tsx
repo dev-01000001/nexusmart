@@ -148,7 +148,7 @@ import {
   isValidHexColor,
   normalizeSubdomainInput,
   setPageSections,
-  suggestSubdomainFromShopName,
+  suggestSubdomainForShop,
   validateImageUrlStrict,
   validateSubdomainClient,
   validateTemplateDraftClient,
@@ -289,7 +289,7 @@ export function SellerSiteEditorClient({
   }, [initialTab]);
 
   const [subdomain, setSubdomain] = useState<string>(
-    initialSite?.subdomain || suggestSubdomainFromShopName(activeShop?.name ?? "")
+    initialSite?.subdomain || suggestSubdomainForShop(activeShop)
   );
   const [config, setConfig] = useState<SiteTemplateConfig>(() => {
     if (initialSite?.draft_config) return initialSite.draft_config;

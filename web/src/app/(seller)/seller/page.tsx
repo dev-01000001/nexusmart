@@ -18,19 +18,35 @@ import {
 
 export const dynamic = "force-dynamic";
 
+function firstParam(raw: string | string[] | undefined): string {
+  return (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
+}
+
 export default async function SellerOverviewPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ approved?: string }>;
+  searchParams?: Promise<{
+    approved?: string | string[];
+    name?: string | string[];
+    ten?: string | string[];
+  }>;
 }) {
-  const [session, sp] = await Promise.all([
-    requireSellerPortalSession("/seller"),
-    searchParams ?? Promise.resolve<{ approved?: string }>({}),
-  ]);
+  const sp = await (searchParams ??
+    Promise.resolve<{
+      approved?: string | string[];
+      name?: string | string[];
+      ten?: string | string[];
+    }>({}));
+  const suggestedShopName = (firstParam(sp.name) || firstParam(sp.ten)).slice(0, 64);
+  const returnPath = suggestedShopName
+    ? `/seller?name=${encodeURIComponent(suggestedShopName)}`
+    : "/seller";
+
+  const session = await requireSellerPortalSession(returnPath);
 
   const myShopRes = await loadMyShop();
   const shop = myShopRes.data;
-  const justApproved = sp?.approved === "1" && shop?.status === "ACTIVE";
+  const justApproved = firstParam(sp.approved) === "1" && shop?.status === "ACTIVE";
   const needsOnboarding =
     justApproved ||
     session.user.role !== "seller" ||
@@ -49,6 +65,7 @@ export default async function SellerOverviewPage({
           user={session.user}
           initialShop={shop}
           initialAddresses={addressesRes.data ?? []}
+          initialShopName={suggestedShopName}
         />
       </SellerSuspense>
     );

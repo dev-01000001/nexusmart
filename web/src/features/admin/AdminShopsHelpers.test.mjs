@@ -20,6 +20,9 @@ import {
   resolveShopStepAction,
   truncateAdminShopsKeyword,
 } from "./AdminShopsHelpers.ts";
+import { getAdminShopStatusMeta as getAdminApiShopStatusMeta } from "./adminApiTypes.ts";
+import { adminShopStatusTone } from "./ops/adminTones.ts";
+import { getAdminShopStatusMeta } from "./types.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -223,4 +226,33 @@ test("countUnicodeRunes and truncateAdminShopsKeyword count runes instead of UTF
   const truncated = truncateAdminShopsKeyword(manyEmojis);
   assert.equal(countUnicodeRunes(truncated), ADMIN_SHOPS_MAX_KEYWORD_LEN);
   assert.equal(truncated, "🔥".repeat(100));
+});
+
+test("getAdminShopStatusMeta and adminShopStatusTone distinguish REQUEST_INFO (PENDING + rejection_reason) from fresh PENDING", () => {
+  assert.equal(getAdminShopStatusMeta("PENDING", "").label, "Chờ duyệt");
+  assert.equal(getAdminShopStatusMeta("PENDING", "   ").label, "Chờ duyệt");
+  assert.equal(
+    getAdminShopStatusMeta("PENDING", "Vui lòng bổ sung bản chụp GPKD rõ nét.").label,
+    "Yêu cầu bổ sung"
+  );
+  assert.equal(getAdminApiShopStatusMeta("PENDING", "").label, "Chờ duyệt");
+  assert.equal(getAdminApiShopStatusMeta("PENDING", "Cần bổ sung hồ sơ").label, "Yêu cầu bổ sung");
+  assert.equal(getAdminShopStatusMeta("REJECTED", "Không đạt").label, "Đã từ chối");
+  assert.equal(getAdminShopStatusMeta("ACTIVE", "Ghi chú cũ").label, "Đang hoạt động");
+
+  assert.equal(adminShopStatusTone("PENDING", ""), "attention");
+  assert.equal(adminShopStatusTone("PENDING", "Cần bổ sung hồ sơ"), "warning");
+  assert.equal(adminShopStatusTone("REJECTED", "Sai thông tin"), "critical");
+
+  const clientSrc = readFileSync(resolve(__dirname, "AdminShopsClient.tsx"), "utf8");
+  assert.ok(
+    clientSrc.includes("getAdminShopStatusMeta(shop.status, shop.rejection_reason)") &&
+      clientSrc.includes("getAdminShopStatusMeta(activeShop.status, activeShop.rejection_reason)"),
+    "AdminShopsClient must pass rejection_reason to getAdminShopStatusMeta in table, mobile cards, and Sheet header"
+  );
+  assert.ok(
+    clientSrc.includes("adminShopStatusTone(shop.status, shop.rejection_reason)") &&
+      clientSrc.includes("adminShopStatusTone(activeShop.status, activeShop.rejection_reason)"),
+    "AdminShopsClient must pass rejection_reason to adminShopStatusTone in table, mobile cards, and Sheet header"
+  );
 });

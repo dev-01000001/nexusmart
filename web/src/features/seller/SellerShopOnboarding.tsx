@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Check, CheckCircle2, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, CheckCircle2, Plus, RefreshCw, X } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/components/app";
 import { useSession } from "@/components/SessionProvider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -32,13 +32,14 @@ import {
 import { resolveSellerShopTone } from "./ops/sellerTone";
 import type { GwSellerShop } from "./sellerApiTypes";
 import { validateShopRegisterInput } from "./sellerValidation";
-import type { SellerAddress } from "./sellerReturns";
+import { formatSellerAddressLine, type SellerAddress } from "./sellerReturns";
 import { useSellerContext } from "./SellerShell";
 
 export interface SellerShopOnboardingProps {
   user: SessionUser;
   initialShop: GwSellerShop | null;
   initialAddresses: SellerAddress[];
+  initialShopName?: string;
 }
 
 const APPROVAL_POLL_INTERVAL_MS = 30_000;
@@ -48,6 +49,7 @@ export function SellerShopOnboarding({
   user,
   initialShop,
   initialAddresses,
+  initialShopName,
 }: SellerShopOnboardingProps) {
   const router = useRouter();
   const { refreshSession } = useSession();
@@ -57,7 +59,7 @@ export function SellerShopOnboarding({
   const [addresses, setAddresses] = useState<SellerAddress[]>(initialAddresses);
 
   // Registration / resubmission form fields (pre-filled from existing shop on REQUEST_INFO / REJECTED)
-  const [name, setName] = useState(initialShop?.name ?? "");
+  const [name, setName] = useState(initialShop?.name ?? (initialShopName ?? "").trim());
   const [slug, setSlug] = useState(initialShop?.slug ?? "");
   const [contactPhone, setContactPhone] = useState(initialShop?.contact_phone || user.phone || "");
   const [pickupAddressId, setPickupAddressId] = useState(() => {
@@ -597,7 +599,11 @@ export function SellerShopOnboarding({
                           size="xs"
                           onClick={() => setShowAddrForm((prev) => !prev)}
                         >
-                          <Plus className="size-3.5" aria-hidden="true" />
+                          {showAddrForm ? (
+                            <X className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <Plus className="size-3.5" aria-hidden="true" />
+                          )}
                           <span>{showAddrForm ? "Đóng biểu mẫu địa chỉ" : "Thêm địa chỉ kho"}</span>
                         </Button>
                       </div>
@@ -610,7 +616,7 @@ export function SellerShopOnboarding({
                             {addresses.map((addr) => (
                               <SelectItem key={addr.id} value={addr.id}>
                                 {addr.recipient_name} · {addr.recipient_phone} —{" "}
-                                {addr.street_address}, {addr.ward_name}, {addr.province_name}
+                                {formatSellerAddressLine(addr)}
                               </SelectItem>
                             ))}
                           </SelectContent>

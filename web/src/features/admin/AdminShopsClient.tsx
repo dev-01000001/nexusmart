@@ -1418,7 +1418,7 @@ function ShopApprovalContent({
                 </TableHeader>
                 <TableBody>
                   {visibleShops.map((shop) => {
-                    const meta = getAdminShopStatusMeta(shop.status);
+                    const meta = getAdminShopStatusMeta(shop.status, shop.rejection_reason);
                     const isSelected = drawerOpen && activeShop?.id === shop.id;
                     return (
                       <TableRow
@@ -1444,7 +1444,9 @@ function ShopApprovalContent({
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <StatusBadge tone={adminShopStatusTone(shop.status)}>
+                            <StatusBadge
+                              tone={adminShopStatusTone(shop.status, shop.rejection_reason)}
+                            >
                               {meta.label}
                             </StatusBadge>
                             {shop.bank_review_pending && (
@@ -1474,14 +1476,14 @@ function ShopApprovalContent({
 
             <div className="md:hidden">
               {visibleShops.map((shop) => {
-                const meta = getAdminShopStatusMeta(shop.status);
+                const meta = getAdminShopStatusMeta(shop.status, shop.rejection_reason);
                 return (
                   <IndexRowCard
                     key={shop.id}
                     title={shop.name}
                     badge={
                       <div className="flex flex-wrap items-center gap-1">
-                        <StatusBadge tone={adminShopStatusTone(shop.status)}>
+                        <StatusBadge tone={adminShopStatusTone(shop.status, shop.rejection_reason)}>
                           {meta.label}
                         </StatusBadge>
                         {shop.bank_review_pending && (
@@ -1537,8 +1539,10 @@ function ShopApprovalContent({
                     {activeShop.name}
                     {activeShop.slug ? ` (/${activeShop.slug})` : ""}
                   </SheetTitle>
-                  <StatusBadge tone={adminShopStatusTone(activeShop.status)}>
-                    {getAdminShopStatusMeta(activeShop.status).label}
+                  <StatusBadge
+                    tone={adminShopStatusTone(activeShop.status, activeShop.rejection_reason)}
+                  >
+                    {getAdminShopStatusMeta(activeShop.status, activeShop.rejection_reason).label}
                   </StatusBadge>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">

@@ -1,7 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Info, RefreshCw, Search, UserPlus, Users } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Info,
+  RefreshCw,
+  Search,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -366,7 +375,11 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                 setStaffSuccessMsg(null);
               }}
             >
-              <UserPlus className="size-4" aria-hidden="true" />
+              {showCreateStaff ? (
+                <X className="size-4" aria-hidden="true" />
+              ) : (
+                <UserPlus className="size-4" aria-hidden="true" />
+              )}
               <span>{showCreateStaff ? "Đóng biểu mẫu" : "Tạo nhân viên"}</span>
             </Button>
           ) : null}

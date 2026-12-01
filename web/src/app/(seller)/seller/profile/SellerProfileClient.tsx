@@ -37,6 +37,7 @@ import {
   type GwShopShippingSettings,
 } from "@/features/seller/sellerApiTypes";
 import {
+  formatSellerAddressLine,
   normalizeAutoReplyConfig,
   parseUiStateParam,
   type SellerAddress,
@@ -698,7 +699,7 @@ function SellerProfileContent({
                           <dt className="text-[13px] text-muted-foreground">Kho mặc định</dt>
                           <dd className="text-foreground sm:max-w-[65%] sm:text-right">
                             {pickupAddress
-                              ? `${pickupAddress.street_address}, ${pickupAddress.ward_name}, ${pickupAddress.province_name}`
+                              ? formatSellerAddressLine(pickupAddress)
                               : shop.pickup_address_id || "Chưa thiết lập"}
                           </dd>
                         </div>
@@ -1101,9 +1102,7 @@ function SellerProfileContent({
                         const isPickup = Boolean(
                           shop?.pickup_address_id && addr.id === shop.pickup_address_id
                         );
-                        const fullLine = [addr.street_address, addr.ward_name, addr.province_name]
-                          .filter(Boolean)
-                          .join(", ");
+                        const fullLine = formatSellerAddressLine(addr);
                         return (
                           <article
                             key={addr.id}

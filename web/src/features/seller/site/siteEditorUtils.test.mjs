@@ -1,6 +1,9 @@
 // Run: node --test web/src/features/seller/site/siteEditorUtils.test.mjs (Node 22 type stripping)
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   BLOCK_TYPE_ORDER,
   MAX_SECTIONS,
@@ -16,13 +19,17 @@ import {
   createDefaultTemplateConfig,
   createSectionTemplate,
   createSectionV2Template,
+  formatSiteTemplateDisplayName,
   stripPreviewJsClass,
+  suggestSubdomainForShop,
   validateSafeUrlClient,
   validateSiteDraftClient,
   validateSiteTemplateJson,
   validateSubdomainClient,
   validateTemplateDraftClient,
 } from "./siteEditorUtils.ts";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 test("all curated THEME_PRESETS pass WCAG 2.1 >= 4.5 on every required pair", () => {
   assert.ok(THEME_PRESETS.length >= 4);
@@ -324,4 +331,53 @@ test("Wave 2: createSectionTemplate(collection) leaves collection_slug empty and
   });
   assert.equal(cleared.navigation, undefined);
   assert.equal(cleared.seo, undefined);
+});
+
+test("suggestSubdomainForShop prefers chosen shop slug over shop name (qa-ops-12)", () => {
+  assert.equal(
+    suggestSubdomainForShop({ name: "Cửa Hàng Gốm QA 44330f", slug: "qa-gom-44330f" }),
+    "qa-gom-44330f"
+  );
+  assert.equal(
+    suggestSubdomainForShop({ name: "Cửa Hàng Gốm Bát Tràng", slug: "  Gom-Bat-Trang  " }),
+    "gom-bat-trang"
+  );
+  // Falls back to shop name when slug is empty or reserved
+  assert.equal(
+    suggestSubdomainForShop({ name: "Xưởng Dệt Bạch Đằng", slug: "" }),
+    "xuong-det-bach-dang"
+  );
+  assert.equal(
+    suggestSubdomainForShop({ name: "Xưởng Dệt Bạch Đằng", slug: "admin" }),
+    "xuong-det-bach-dang"
+  );
+  assert.equal(suggestSubdomainForShop(null), "cua-hang-rieng");
+
+  // SellerSiteEditorClient uses suggestSubdomainForShop(activeShop) rather than only activeShop.name
+  const editorSrc = readFileSync(resolve(__dirname, "SellerSiteEditorClient.tsx"), "utf8");
+  assert.ok(editorSrc.includes("suggestSubdomainForShop(activeShop)"));
+  assert.equal(editorSrc.includes("suggestSubdomainFromShopName("), false);
+});
+
+test("seller onboarding page and component pre-fill shop name from ?name= (qa-ops-12)", () => {
+  const pageSrc = readFileSync(resolve(__dirname, "../../../app/(seller)/seller/page.tsx"), "utf8");
+  const onboardingSrc = readFileSync(resolve(__dirname, "../SellerShopOnboarding.tsx"), "utf8");
+  assert.ok(pageSrc.includes("initialShopName="));
+  assert.ok(onboardingSrc.includes("initialShopName?: string"));
+});
+
+test("formatSiteTemplateDisplayName maps template IDs to Vietnamese names in draft preview (qa-ops-17)", () => {
+  assert.equal(formatSiteTemplateDisplayName("editorial"), "Tạp chí Editorial");
+  assert.equal(formatSiteTemplateDisplayName("craft-atelier"), "Xưởng thủ công");
+  assert.equal(formatSiteTemplateDisplayName("  MINIMAL-FASHION "), "Thời trang tối giản");
+  assert.equal(formatSiteTemplateDisplayName("dense-grid"), "Lưới dày hiệu suất");
+  assert.equal(formatSiteTemplateDisplayName("sport-active"), "Thể thao năng động");
+  assert.equal(formatSiteTemplateDisplayName("luxury-maison"), "Cao cấp Maison");
+  assert.equal(formatSiteTemplateDisplayName("one-page-launch"), "Một trang ra mắt");
+  assert.equal(formatSiteTemplateDisplayName("multi-sku-catalog"), "Danh mục nhiều SKU");
+  assert.equal(formatSiteTemplateDisplayName("unknown-slug"), "Mẫu tùy chỉnh");
+  assert.equal(formatSiteTemplateDisplayName(""), "Mẫu tùy chỉnh");
+
+  const previewSrc = readFileSync(resolve(__dirname, "SiteDraftPreviewClient.tsx"), "utf8");
+  assert.ok(previewSrc.includes("formatSiteTemplateDisplayName(draftConfig.template_id)"));
 });

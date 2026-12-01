@@ -11,7 +11,8 @@ import type {
   GatewaySellerPayoutListResponse,
   PaginatedResponse,
 } from "@/lib/gateway-types";
-import type { GwLedgerSummary } from "@/features/admin/adminApiTypes";
+import type { GwAdminShop, GwLedgerSummary } from "@/features/admin/adminApiTypes";
+import { extractLedgerAccountShopId } from "@/features/admin/AdminReconciliationHelpers";
 import {
   AdminReconciliationClient,
   type ReconciliationMainTab,
@@ -44,6 +45,7 @@ export default async function AdminReconciliationPage({ searchParams }: PageProp
   const canReadPayouts = roleHasCapability(role, "payouts.read");
   const canReadOrders = roleHasCapability(role, "orders.read");
   const canReadCarriers = roleHasCapability(role, "carriers.read");
+  const canReadShops = roleHasCapability(role, "shops.read");
 
   const resolvedParams = await searchParams;
   const rawTab = typeof resolvedParams?.tab === "string" ? resolvedParams.tab.trim() : "";
@@ -51,7 +53,7 @@ export default async function AdminReconciliationPage({ searchParams }: PageProp
     ? (rawTab as ReconciliationMainTab)
     : undefined;
 
-  const [ledgerRes, queueRes, refundsRes, payoutsRes, needsReviewRes, carriersRes] =
+  const [ledgerRes, queueRes, refundsRes, payoutsRes, needsReviewRes, carriersRes, shopsRes] =
     await Promise.all([
       canReadLedger
         ? gw<GwLedgerSummary>("/api/v1/admin/ledger/summary")
@@ -85,7 +87,44 @@ export default async function AdminReconciliationPage({ searchParams }: PageProp
       canReadCarriers
         ? gw<{ carriers?: GatewayCarrierConfig[] }>("/api/v1/admin/carriers").catch(() => null)
         : Promise.resolve(null),
+      canReadShops
+        ? gw<PaginatedResponse<GwAdminShop>>("/api/v1/admin/shops", {
+            query: { page: 1, page_size: 100 },
+          }).catch(() => null)
+        : Promise.resolve(null),
     ]);
+
+  const shopNames: Record<string, string> = {};
+  for (const s of shopsRes?.items ?? []) {
+    if (s.id && s.name) {
+      shopNames[s.id] = s.name;
+    }
+  }
+  if (canReadShops) {
+    const missingShopIds = new Set<string>();
+    for (const acc of ledgerRes.data?.accounts ?? []) {
+      const sid = extractLedgerAccountShopId(acc.account_code);
+      if (sid && !shopNames[sid]) missingShopIds.add(sid);
+    }
+    for (const po of payoutsRes?.items ?? []) {
+      if (po.shop_id && !shopNames[po.shop_id]) missingShopIds.add(po.shop_id);
+    }
+    const extraIds = Array.from(missingShopIds).slice(0, 10);
+    if (extraIds.length > 0) {
+      const extraShops = await Promise.all(
+        extraIds.map((id) =>
+          gw<PaginatedResponse<GwAdminShop>>("/api/v1/admin/shops", {
+            query: { keyword: id, page: 1, page_size: 1 },
+          }).catch(() => null)
+        )
+      );
+      for (const res of extraShops) {
+        for (const s of res?.items ?? []) {
+          if (s.id && s.name) shopNames[s.id] = s.name;
+        }
+      }
+    }
+  }
 
   return (
     <AdminReconciliationClient
@@ -99,6 +138,7 @@ export default async function AdminReconciliationPage({ searchParams }: PageProp
       initialPayoutsTotal={payoutsRes?.total ?? 0}
       initialNeedsReviewOrders={needsReviewRes?.items ?? []}
       initialNeedsReviewTotal={needsReviewRes?.total ?? 0}
+      initialShopNames={shopNames}
       carriers={carriersRes?.carriers ?? []}
       loadError={ledgerRes.error}
       serverNowMs={Date.now()}

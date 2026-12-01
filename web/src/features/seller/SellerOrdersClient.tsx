@@ -1371,17 +1371,20 @@ export function SellerOrdersClient({
                                     />
                                   ) : null}
                                   <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5">
-                                      <button
-                                        type="button"
-                                        className="font-semibold text-foreground hover:text-brand hover:underline"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setDrawerOrderId(o.id);
-                                        }}
-                                      >
-                                        {o.order_code}
-                                      </button>
+                                    <button
+                                      type="button"
+                                      className="block font-semibold text-foreground hover:text-brand hover:underline"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setDrawerOrderId(o.id);
+                                      }}
+                                    >
+                                      {o.order_code}
+                                    </button>
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                                      {o.created_at ? (
+                                        <span>{formatDateTimeVi(o.created_at)}</span>
+                                      ) : null}
                                       <Badge
                                         variant={channel === "STOREFRONT" ? "info" : "secondary"}
                                         className="rounded-sm px-1.5 py-0 text-[11px]"
@@ -1389,15 +1392,10 @@ export function SellerOrdersClient({
                                         {channelBadge.shortLabel}
                                       </Badge>
                                     </div>
-                                    {o.created_at ? (
-                                      <div className="text-xs text-muted-foreground tabular-nums">
-                                        {formatDateTimeVi(o.created_at)}
-                                      </div>
-                                    ) : null}
                                   </div>
                                 </div>
                               </TableCell>
-                              <TableCell className="max-w-[140px]">
+                              <TableCell className="max-w-[125px]">
                                 <div className="truncate font-medium text-foreground">
                                   {o.shipping_address?.recipient_name || "Khách hàng"}
                                 </div>
@@ -1425,7 +1423,7 @@ export function SellerOrdersClient({
                                   Tiền hàng: {formatVnd(o.subtotal_vnd)}
                                 </div>
                               </TableCell>
-                              <TableCell>
+                              <TableCell className="pr-4 whitespace-nowrap">
                                 <StatusBadge tone={tone}>{meta.label}</StatusBadge>
                               </TableCell>
                               <TableCell

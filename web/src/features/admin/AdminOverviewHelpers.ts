@@ -86,3 +86,43 @@ export function computeAdminOverviewCounts(input: AdminOverviewCountsInput): Adm
     pendingQueueTotal,
   };
 }
+
+export interface AdminOverviewDailyPoint {
+  label: string;
+  gmv: number;
+  orderCount: number;
+}
+
+export interface AdminReportDailyInput {
+  date: string;
+  gmv_vnd: number;
+  order_count: number;
+}
+
+/** Max daily points rendered as discrete vertical bars before switching to a dense line chart. */
+export const ADMIN_ORDER_BAR_MAX_POINTS = 7;
+
+function formatIsoDayMonth(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!m) return isoDate;
+  return `${m[3]}/${m[2]}`;
+}
+
+/**
+ * Converts every daily point returned by `/api/admin/reports` into chart series points
+ * without truncating the selected 7/30/90-day or custom window.
+ */
+export function buildAdminReportDailySeries(
+  daily: readonly AdminReportDailyInput[] | null | undefined
+): AdminOverviewDailyPoint[] {
+  if (!daily || daily.length === 0) return [];
+  return daily.map((d) => ({
+    label: formatIsoDayMonth(d.date),
+    gmv: d.gmv_vnd,
+    orderCount: d.order_count,
+  }));
+}
+
+export function shouldUseOrderBarChart(pointCount: number): boolean {
+  return pointCount <= ADMIN_ORDER_BAR_MAX_POINTS;
+}

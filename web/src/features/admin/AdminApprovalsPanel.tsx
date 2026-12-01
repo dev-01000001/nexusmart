@@ -286,7 +286,7 @@ export function AdminApprovalsPanel() {
       {/* Toolbar stays mounted while loading/reloading so keyboard focus is preserved */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card p-3 shadow-card">
         <div className="flex flex-1 flex-wrap items-center gap-2">
-          <div className="w-full sm:w-48">
+          <div className="w-full sm:w-60">
             <FilterSelect
               value={statusFilter}
               onValueChange={(v) => setStatusFilter(v as ApprovalStatusFilter)}

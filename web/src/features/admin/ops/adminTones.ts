@@ -4,12 +4,15 @@ function norm(status?: string | null): string {
   return typeof status === "string" ? status.trim().toUpperCase() : "";
 }
 
-export function adminShopStatusTone(status?: string | null): StatusTone {
+export function adminShopStatusTone(
+  status?: string | null,
+  rejectionReason?: string | null
+): StatusTone {
   switch (norm(status)) {
     case "ACTIVE":
       return "success";
     case "PENDING":
-      return "attention";
+      return (rejectionReason ?? "").trim() ? "warning" : "attention";
     case "REJECTED":
     case "SUSPENDED":
       return "critical";
