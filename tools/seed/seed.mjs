@@ -28,8 +28,13 @@ import {
   parseMaybeJson,
   seedVerticalShops,
 } from "./lib/verticals.mjs";
+import {
+  isIdempotencyKeyConflict,
+  postSignedWebhook,
+  signWebhookPayload,
+} from "./lib/webhook.mjs";
 
-export { SAMPLE_SHOP_LABEL, ensureSampleShopLabel };
+export { SAMPLE_SHOP_LABEL, ensureSampleShopLabel, isIdempotencyKeyConflict, signWebhookPayload };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -742,25 +747,6 @@ export function buildCategoryUpdatePatch(existing, desired) {
     patch.sort_order = desired.sort_order;
   }
   return Object.keys(patch).length > 0 ? patch : null;
-}
-
-export function isIdempotencyKeyConflict(res) {
-  if (!res || res.status !== 409) return false;
-  const code = String(res.data?.error?.code || "");
-  const message = String(res.data?.error?.message || "");
-  return code === "IDEMPOTENCY_KEY_CONFLICT" || message.includes("IDEMPOTENCY_KEY_CONFLICT");
-}
-
-/**
- * Constant-format HMAC-SHA256 webhook signer (docs/contracts.md §4.9).
- * Never log the secret or returned signature.
- */
-export function signWebhookPayload(secret, rawBody, timestampSec = Math.floor(Date.now() / 1000)) {
-  const sig = crypto.createHmac("sha256", String(secret)).update(rawBody, "utf8").digest("hex");
-  return {
-    "X-Signature": sig,
-    "X-Timestamp": String(Math.trunc(timestampSec)),
-  };
 }
 
 function compute429WaitMs(retryAfterHeader, retryIndex) {
@@ -1583,16 +1569,6 @@ async function pollOrderStatus(
   throw new Error(
     `Timed out waiting for order ${orderId} status in [${[...targetSet].join(", ")}]; last=${lastOrder?.status}`
   );
-}
-
-async function postSignedWebhook(apiFn, path, payload, secret) {
-  const rawBody = JSON.stringify(payload);
-  const sigHeaders = signWebhookPayload(secret, rawBody, Math.floor(Date.now() / 1000));
-  return apiFn("POST", path, {
-    body: payload,
-    rawBody,
-    headers: sigHeaders,
-  });
 }
 
 function pickOrderSku(backendProd, preferredSkuCode) {
@@ -3101,7 +3077,27 @@ function hasDockerCompose() {
   return res.status === 0;
 }
 
-async function seedLargeCatalog({
+/**
+ * Counts all approved catalog products (APPROVED + OUT_OF_STOCK), strictly excluding
+ * PENDING, REJECTED, and HIDDEN.
+ * Gateway /api/v1/admin/products accepts a single status enum per request
+ * (services/gateway/internal/router/handlers_product.go:260,957), so we issue 2 parallel page_size=1 queries.
+ */
+export async function countApprovedCatalogProducts(adminToken, apiFn = apiRequest) {
+  const [approvedRes, outOfStockRes] = await Promise.all([
+    apiFn("GET", "/api/v1/admin/products?status=APPROVED&page=1&page_size=1", {
+      token: adminToken,
+    }),
+    apiFn("GET", "/api/v1/admin/products?status=OUT_OF_STOCK&page=1&page_size=1", {
+      token: adminToken,
+    }),
+  ]);
+  const approved = Math.trunc(approvedRes.data?.total ?? 0);
+  const outOfStock = Math.trunc(outOfStockRes.data?.total ?? 0);
+  return approved + outOfStock;
+}
+
+export async function seedLargeCatalog({
   adminToken,
   catalogSeller,
   catalogSellerToken,
@@ -3109,30 +3105,34 @@ async function seedLargeCatalog({
   legacyProducts = [],
   legacyCategories = [],
   verticalSpecs = [],
+  apiFn = apiRequest,
+  buildPoolFn = buildCatalogImagePool,
+  hasDockerComposeFn = hasDockerCompose,
+  spawnFn = spawnSync,
 }) {
-  const beforeRes = await apiRequest("GET", "/api/v1/admin/products?status=APPROVED&page=1&page_size=1", {
-    token: adminToken,
-  });
-  const existingTotal = Math.trunc(beforeRes.data?.total ?? 0);
+  const existingTotal = await countApprovedCatalogProducts(adminToken, apiFn);
 
   if (targetCount <= 0) {
-    console.log(`  [catalog] disabled (SEED_CATALOG_COUNT=0; current approved products: ${existingTotal})`);
+    console.log(
+      `  [catalog] disabled (SEED_CATALOG_COUNT=0; current approved+out_of_stock products: ${existingTotal})`
+    );
     return { action: "disabled", target: 0, existing: existingTotal, total_after: existingTotal };
   }
   if (existingTotal >= targetCount) {
     console.log(
-      `  [catalog] reused (${existingTotal} >= ${targetCount} approved products; skipping catalog-gen)`
+      `  [catalog] reused (${existingTotal} >= ${targetCount} approved+out_of_stock products; skipping catalog-gen)`
     );
     return { action: "reused", target: targetCount, existing: existingTotal, total_after: existingTotal };
   }
 
-  const poolRes = await buildCatalogImagePool({
+  const poolRes = await buildPoolFn({
     legacyProducts,
     legacyCategories,
     verticalSpecs,
     imageDir: SEED_IMAGE_DIR,
     catalogSellerToken,
     poolFilePath: CATALOG_IMAGE_POOL_PATH,
+    apiFn,
   });
   console.log(
     `  [catalog] built image pool (${poolRes.leafCount} leaves, ${poolRes.urlCount} urls, ${poolRes.uploadedCount} uploaded) -> ${poolRes.poolFilePath}`
@@ -3141,7 +3141,7 @@ async function seedLargeCatalog({
   const remaining = targetCount - existingTotal;
   const catalogSeed = existingTotal > 18 ? 20261121 + existingTotal : 20261121;
   const explicitHostGRPC = envStr("PRODUCT_GRPC_ADDR");
-  const useDockerCompose = !explicitHostGRPC && hasDockerCompose();
+  const useDockerCompose = !explicitHostGRPC && hasDockerComposeFn();
 
   const poolArg = useDockerCompose
     ? `/src/${relative(REPO_ROOT, poolRes.poolFilePath).replace(/\\/g, "/")}`
@@ -3170,7 +3170,7 @@ async function seedLargeCatalog({
     console.log(
       `==> Seeding ${remaining} catalog products via docker compose e2e (seller=${catalogSeller.email}, grpc=${composeGRPC})`
     );
-    proc = spawnSync(
+    proc = spawnFn(
       "docker",
       [
         "compose",
@@ -3212,7 +3212,7 @@ async function seedLargeCatalog({
     console.log(
       `==> Seeding ${remaining} catalog products via direct go run (seller=${catalogSeller.email}, grpc=${directGRPC})`
     );
-    proc = spawnSync(
+    proc = spawnFn(
       "go",
       [
         "run",
@@ -3240,10 +3240,7 @@ async function seedLargeCatalog({
     );
   }
 
-  const afterRes = await apiRequest("GET", "/api/v1/admin/products?status=APPROVED&page=1&page_size=1", {
-    token: adminToken,
-  });
-  const totalAfter = Math.trunc(afterRes.data?.total ?? existingTotal + remaining);
+  const totalAfter = await countApprovedCatalogProducts(adminToken, apiFn);
   return {
     action: "generated",
     runner: runnerMode,

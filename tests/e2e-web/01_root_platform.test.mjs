@@ -7,6 +7,7 @@ import {
   SEEDED,
   assertNoInternalErrorLeak,
   demoCredentials,
+  htmlIncludesText,
   listPublishedSites,
   loginOn,
   primaryHostOf,
@@ -142,8 +143,14 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
     const linkedPage1 = linkedSiteHosts(page1.text);
     const published = new Set(directory.sites.map((s) => s.primary_host));
     for (const s of directory.sites.slice(0, Math.min(8, directory.sites.length))) {
-      assert.ok(linkedPage1.has(s.primary_host), `root / directory must link newest published site ${s.primary_host}`);
-      assert.ok(page1.text.includes(s.shop_name), `root / directory must show shop name ${s.shop_name}`);
+      assert.ok(
+        linkedPage1.has(s.primary_host),
+        `root / directory must link newest published site ${s.primary_host}`
+      );
+      assert.ok(
+        htmlIncludesText(page1.text, s.shop_name),
+        `root / directory must show shop name ${s.shop_name}`
+      );
     }
     for (const host of linkedPage1) {
       assert.ok(published.has(host), `root / links ${host}, which is not a PUBLISHED site`);
@@ -160,8 +167,14 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
     }
     for (const shop of Object.values(SEEDED)) {
       const expectedHost = primaryHostOf(shop, ROOT);
-      assert.ok(allLinked.has(expectedHost), `root directory must list seeded PUBLISHED site ${expectedHost}`);
-      assert.ok(combinedHtml.includes(shop.shopName), `root directory must show shop name ${shop.shopName}`);
+      assert.ok(
+        allLinked.has(expectedHost),
+        `root directory must list seeded PUBLISHED site ${expectedHost}`
+      );
+      assert.ok(
+        htmlIncludesText(combinedHtml, shop.shopName),
+        `root directory must show shop name ${shop.shopName}`
+      );
     }
   });
 

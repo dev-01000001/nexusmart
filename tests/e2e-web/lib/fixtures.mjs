@@ -720,6 +720,31 @@ export function extractCanonicalHref(html) {
   return null;
 }
 
+const HTML_ENTITY_MAP = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&apos;": "'",
+  "&#39;": "'",
+  "&#x27;": "'",
+};
+
+/** Decode standard HTML entities emitted by React SSR (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#x27;`, `&#39;`, `&apos;`). */
+export function decodeHtmlEntities(html) {
+  return String(html ?? "").replace(
+    /&(?:amp|lt|gt|quot|apos|#39|#x27);/gi,
+    (entity) => HTML_ENTITY_MAP[entity.toLowerCase()] ?? entity
+  );
+}
+
+/** Check whether rendered HTML contains `expected` text (matching raw or HTML-entity-escaped forms). */
+export function htmlIncludesText(html, expected) {
+  const target = String(expected ?? "");
+  const raw = String(html ?? "");
+  return raw.includes(target) || decodeHtmlEntities(raw).includes(target);
+}
+
 /** Build a WCAG-compliant site draft config for seller lifecycle & SEO tests. */
 export function makeSiteConfig({ brandName, tagline, heroTitle, accentColor = "#1D4ED8", sections }) {
   return {

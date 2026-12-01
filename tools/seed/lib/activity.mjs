@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
 import { findMissingImageKeys, uploadImage } from "./media.mjs";
+import { isIdempotencyKeyConflict, postSignedWebhook } from "./webhook.mjs";
 
 export const DEV_ONLY_ZALOPAY_MOCK_KEY2 = "dev-only-zalopay-mock-key2";
 export const DEFAULT_ZALOPAY_MOCK_APP_ID = 1;
@@ -56,36 +57,6 @@ function stripImgPrefix(val) {
 function isDirectUrl(val) {
   const s = String(val ?? "").trim();
   return s.startsWith("/") || s.startsWith("https://") || s.startsWith("http://");
-}
-
-function isIdempotencyKeyConflict(res) {
-  if (!res || res.status !== 409) return false;
-  const code = String(res.data?.error?.code || res.data?.code || "").toUpperCase();
-  const msg = String(res.data?.error?.message || res.data?.message || "").toLowerCase();
-  return (
-    code === "IDEMPOTENCY_KEY_CONFLICT" ||
-    msg.includes("idempotency") ||
-    msg.includes("different payload")
-  );
-}
-
-function signWebhookPayload(secret, rawBody, timestampSec = Math.floor(Date.now() / 1000)) {
-  const ts = String(timestampSec);
-  const sig = crypto
-    .createHmac("sha256", secret)
-    .update(`${ts}.${rawBody}`, "utf8")
-    .digest("hex");
-  return { "X-Timestamp": ts, "X-Signature": sig };
-}
-
-async function postSignedWebhook(apiFn, path, payload, secret) {
-  const rawBody = JSON.stringify(payload);
-  const sigHeaders = signWebhookPayload(secret, rawBody, Math.floor(Date.now() / 1000));
-  return apiFn("POST", path, {
-    body: payload,
-    rawBody,
-    headers: sigHeaders,
-  });
 }
 
 function deterministicPositiveInt(seedStr) {
@@ -364,9 +335,18 @@ async function confirmOnlinePayment({
       discount_amount: 0,
     });
     const mac = crypto.createHmac("sha256", zalopayKey2).update(dataStr, "utf8").digest("hex");
-    await apiFn("POST", "/webhooks/zalopay", {
+    const zpRes = await apiFn("POST", "/webhooks/zalopay", {
       body: { data: dataStr, mac, type: 1 },
     });
+    if (
+      zpRes.data &&
+      typeof zpRes.data.return_code === "number" &&
+      zpRes.data.return_code !== 1
+    ) {
+      throw new Error(
+        `POST /webhooks/zalopay rejected (return_code=${zpRes.data.return_code}): ${zpRes.data.return_message || "unknown error"}`
+      );
+    }
   }
 
   return pollOrderStatus(

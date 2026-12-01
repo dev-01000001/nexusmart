@@ -2011,3 +2011,92 @@ test("catalog image pool maps leaves to urls", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("seedLargeCatalog counts APPROVED + OUT_OF_STOCK as reused and excludes PENDING/REJECTED/HIDDEN", async () => {
+  const { countApprovedCatalogProducts, seedLargeCatalog } = await import(
+    `./seed.mjs?cat-idem=${Date.now()}`
+  );
+  assert.equal(typeof countApprovedCatalogProducts, "function");
+  assert.equal(typeof seedLargeCatalog, "function");
+
+  const makeMockApi = (totalsByStatus, requestedPaths) => async (method, path, { token } = {}) => {
+    assert.equal(method, "GET");
+    assert.equal(token, "admin-tok");
+    requestedPaths.push(path);
+    const parsed = new URL(path, "http://127.0.0.1");
+    assert.equal(parsed.pathname, "/api/v1/admin/products");
+    const st = parsed.searchParams.get("status") || "";
+    assert.ok(
+      st === "APPROVED" || st === "OUT_OF_STOCK",
+      `expected status=APPROVED or OUT_OF_STOCK, got "${st}" (${path})`
+    );
+    return { status: 200, ok: true, data: { items: [], total: totalsByStatus[st] ?? 0 } };
+  };
+
+  // Case 1: APPROVED (19029) + OUT_OF_STOCK (971) == 20000 target -> reused, 0 pool/catalog-gen calls.
+  const paths1 = [];
+  let spawnCalls1 = 0;
+  let poolCalls1 = 0;
+  const res1 = await seedLargeCatalog({
+    adminToken: "admin-tok",
+    catalogSeller: { email: "seller-catalog@nexusmart.local", password: "SellerDemo123!" },
+    catalogSellerToken: "tok-cat",
+    targetCount: 20000,
+    apiFn: makeMockApi(
+      { APPROVED: 19029, OUT_OF_STOCK: 971, PENDING: 2, REJECTED: 2, HIDDEN: 2 },
+      paths1
+    ),
+    buildPoolFn: async () => {
+      poolCalls1 += 1;
+      throw new Error("must not build image pool when catalog already meets target");
+    },
+    spawnFn: () => {
+      spawnCalls1 += 1;
+      throw new Error("must not invoke catalog-gen when APPROVED + OUT_OF_STOCK >= target");
+    },
+  });
+  assert.equal(res1.action, "reused");
+  assert.equal(res1.existing, 20000);
+  assert.equal(res1.total_after, 20000);
+  assert.equal(poolCalls1, 0);
+  assert.equal(spawnCalls1, 0);
+  assert.equal(paths1.length, 2, `expected exactly 2 count calls, got: ${paths1.join(", ")}`);
+
+  // Case 2: APPROVED (19000) + OUT_OF_STOCK (900) = 19900 < 20000 even with 1500 PENDING/REJECTED/HIDDEN.
+  const counts2 = { APPROVED: 19000, OUT_OF_STOCK: 900, PENDING: 500, REJECTED: 500, HIDDEN: 500 };
+  const paths2 = [];
+  const api2 = makeMockApi(counts2, paths2);
+  const counted = await countApprovedCatalogProducts("admin-tok", api2);
+  assert.equal(counted, 19900, "must exclude PENDING/REJECTED/HIDDEN from catalog count");
+
+  const spawnedArgs = [];
+  const res2 = await seedLargeCatalog({
+    adminToken: "admin-tok",
+    catalogSeller: { email: "seller-catalog@nexusmart.local", password: "SellerDemo123!" },
+    catalogSellerToken: "tok-cat",
+    targetCount: 20000,
+    apiFn: async (method, path, opts) => {
+      const r = await api2(method, path, opts);
+      return r;
+    },
+    buildPoolFn: async () => ({
+      pool: {},
+      poolFilePath: "/tmp/pool.json",
+      leafCount: 1,
+      urlCount: 1,
+      uploadedCount: 0,
+    }),
+    hasDockerComposeFn: () => false,
+    spawnFn: (_cmd, args) => {
+      spawnedArgs.push(...args);
+      counts2.APPROVED += 95;
+      counts2.OUT_OF_STOCK += 5;
+      return { status: 0, stdout: "" };
+    },
+  });
+  assert.equal(res2.action, "generated");
+  assert.equal(res2.existing, 19900);
+  assert.equal(res2.requested, 100);
+  assert.equal(res2.total_after, 20000);
+  assert.ok(spawnedArgs.includes("--count=100"), `expected --count=100, got: ${spawnedArgs.join(" ")}`);
+});

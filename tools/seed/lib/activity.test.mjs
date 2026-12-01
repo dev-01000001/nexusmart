@@ -7,6 +7,27 @@ import test from "node:test";
 
 import { loadActivitySpec, seedActivity } from "./activity.mjs";
 
+/**
+ * Simulates backend webhook HMAC-SHA256 verification:
+ * - shipping: services/shipping/internal/webhook/handler.go:85 (VerifySignature: hmac(secret, rawBody))
+ * - payment:  services/payment/src/webhook_security.rs:34 (compute_hmac_hex(secret, payload))
+ * - contract: docs/contracts.md:104 (X-Signature = HMAC-SHA256(secret, rawBody), X-Timestamp separate)
+ * Throws HTTP 401 INVALID_SIGNATURE like apiRequest() when signature or timestamp is invalid.
+ */
+function assertValidWebhookSignature(path, secret, { headers, body, rawBody }) {
+  const payload = rawBody ?? JSON.stringify(body);
+  const expectedSig = crypto.createHmac("sha256", secret).update(payload, "utf8").digest("hex");
+  const providedSig = String(headers?.["X-Signature"] || "").trim().toLowerCase();
+  if (!providedSig || providedSig !== expectedSig) {
+    throw new Error(`POST ${path} failed (HTTP 401): INVALID_SIGNATURE: invalid or missing webhook signature`);
+  }
+  const ts = Number.parseInt(String(headers?.["X-Timestamp"] || ""), 10);
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(ts) || Math.abs(nowSec - ts) > 300) {
+    throw new Error(`POST ${path} failed (HTTP 401): INVALID_TIMESTAMP: missing or stale X-Timestamp`);
+  }
+}
+
 function makeBaseSellerMap() {
   return new Map([
     [
@@ -114,7 +135,7 @@ test("activity skips orders already at target status", async () => {
   let seq = 0;
   const zalopayKey2 = "test-zalopay-key2";
 
-  const mockApi = async (method, path, { token, headers, body } = {}) => {
+  const mockApi = async (method, path, { token, headers, body, rawBody } = {}) => {
     if (method === "POST" && path === "/api/v1/admin/coins/credit") {
       const already = creditedRefs.has(body.reference_id);
       creditedRefs.add(body.reference_id);
@@ -184,6 +205,7 @@ test("activity skips orders already at target status", async () => {
       return { status: 200, ok: true, data: { payment: paymentsById.get(pid) } };
     }
     if (method === "POST" && path === "/webhooks/payment") {
+      assertValidWebhookSignature(path, "pay-sec", { headers, body, rawBody });
       transitionCalls.push(`POST ${path} ${body.order_group_id}`);
       for (const o of ordersById.values()) {
         if (o.checkout_group_id === body.order_group_id) o.status = "CONFIRMED";
@@ -231,6 +253,7 @@ test("activity skips orders already at target status", async () => {
       return sh ? { status: 200, ok: true, data: { shipment: { ...sh } } } : { status: 404, ok: false, data: null };
     }
     if (method === "POST" && path === "/webhooks/shipping/ghn") {
+      assertValidWebhookSignature(path, "ship-sec", { headers, body, rawBody });
       transitionCalls.push(`ship-wh:${body.order_id}:${body.raw_status}`);
       shippingTimestamps.push({ orderId: body.order_id, raw: body.raw_status, ts: Date.parse(body.occurred_at) });
       const o = ordersById.get(body.order_id);
@@ -443,7 +466,7 @@ test("review only for COMPLETED", async () => {
   const reviewsByOrder = new Map();
   let reviewPosts = 0;
 
-  const mockApi = async (method, path, { body } = {}) => {
+  const mockApi = async (method, path, { headers, body, rawBody } = {}) => {
     if (method === "POST" && path === "/api/v1/checkout") {
       let ord = ordersById.get("ord-comp-1");
       const replay = Boolean(ord);
@@ -470,6 +493,7 @@ test("review only for COMPLETED", async () => {
       return { status: 200, ok: true, data: { order: structuredClone(ordersById.get("ord-comp-1")), tracking_code: "GHN-COMP-1" } };
     }
     if (method === "POST" && path === "/webhooks/shipping/ghn") {
+      assertValidWebhookSignature(path, "s2", { headers, body, rawBody });
       ordersById.get("ord-comp-1").status = "DELIVERED";
       return { status: 200, ok: true, data: { ok: true } };
     }
