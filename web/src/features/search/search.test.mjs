@@ -50,14 +50,16 @@ registerHooks({
       return {
         format: "module",
         shortCircuit: true,
-        source: "export async function gw(path, opts) { return globalThis.__testSearchGw(path, opts); }",
+        source:
+          "export async function gw(path, opts) { return globalThis.__testSearchGw(path, opts); }",
       };
     }
     if (url === "mock:///sites") {
       return {
         format: "module",
         shortCircuit: true,
-        source: "export async function requireRequestSite(req) { return globalThis.__testSearchSite(req); }",
+        source:
+          "export async function requireRequestSite(req) { return globalThis.__testSearchSite(req); }",
       };
     }
     if (url === "mock:///http") {
@@ -118,13 +120,7 @@ test("parseSuggestQuery trims and limits to 120 characters", () => {
 });
 
 test("parseSearchQueryParams supports all gateway sorts including rating_desc", () => {
-  const gatewayAllowed = new Set([
-    "relevance",
-    "price_asc",
-    "price_desc",
-    "newest",
-    "rating_desc",
-  ]);
+  const gatewayAllowed = new Set(["relevance", "price_asc", "price_desc", "newest", "rating_desc"]);
   for (const s of VALID_SEARCH_SORTS) {
     assert.equal(gatewayAllowed.has(s), true, `sort ${s} must be accepted by gateway`);
   }
@@ -383,15 +379,12 @@ test("normalizeSuggestResponse maps real gateway payload: products first, filter
   });
 
   // Keywords (deduplicated against product name) then trending as query suggestions.
-  assert.deepEqual(
-    res.suggestions.slice(4),
-    [
-      { text: "áo thun cổ tròn", kind: "query" },
-      { text: "áo thun nam", kind: "query" },
-      { text: "áo thun nữ", kind: "query" },
-      { text: "áo khoác gió", kind: "query" },
-    ]
-  );
+  assert.deepEqual(res.suggestions.slice(4), [
+    { text: "áo thun cổ tròn", kind: "query" },
+    { text: "áo thun nam", kind: "query" },
+    { text: "áo thun nữ", kind: "query" },
+    { text: "áo khoác gió", kind: "query" },
+  ]);
 
   // Shops and foreign products must never appear.
   const texts = res.suggestions.map((s) => s.text);
@@ -404,12 +397,14 @@ test("normalizeSuggestResponse maps real gateway payload: products first, filter
 });
 
 test("GET /api/search route forwards gateway query param names (category_slug, min_price_vnd, max_price_vnd, sort_by) and locks shop_id", async () => {
-  const { GET } = await import(
-    pathToFileURL(resolve(WEB_SRC, "app/api/search/route.ts")).href
-  );
+  const { GET } = await import(pathToFileURL(resolve(WEB_SRC, "app/api/search/route.ts")).href);
 
   const captured = [];
-  globalThis.__testSearchSite = () => ({ siteId: "site-a", shopId: "shop-a", host: "bach-dang.nexusmart.localhost" });
+  globalThis.__testSearchSite = () => ({
+    siteId: "site-a",
+    shopId: "shop-a",
+    host: "bach-dang.nexusmart.localhost",
+  });
   globalThis.__testSearchGw = async (path, opts) => {
     captured.push({ path, opts });
     return {
@@ -488,7 +483,11 @@ test("GET /api/search/suggest route normalizes gateway suggest payload and filte
     pathToFileURL(resolve(WEB_SRC, "app/api/search/suggest/route.ts")).href
   );
 
-  globalThis.__testSearchSite = () => ({ siteId: "site-a", shopId: "shop-a", host: "bach-dang.nexusmart.localhost" });
+  globalThis.__testSearchSite = () => ({
+    siteId: "site-a",
+    shopId: "shop-a",
+    host: "bach-dang.nexusmart.localhost",
+  });
   globalThis.__testSearchGw = async (path, opts) => {
     assert.equal(path, "/api/v1/search/suggest");
     assert.deepEqual(opts.query, { q: "ao", shop_id: "shop-a" });
@@ -498,19 +497,39 @@ test("GET /api/search/suggest route normalizes gateway suggest payload and filte
       shops: [{ id: "shop-a", name: "Xưởng Dệt Bạch Đằng", slug: "bach-dang" }],
       trending: ["áo khoác"],
       products: [
-        { id: "p-ok", shop_id: "shop-a", name: "Áo thun Bạch Đằng", slug: "ao-thun-bd", min_price_vnd: 179000 },
-        { id: "p-bad", shop_id: "shop-other", name: "Áo thun shop lạ", slug: "ao-thun-la", min_price_vnd: 99000 },
+        {
+          id: "p-ok",
+          shop_id: "shop-a",
+          name: "Áo thun Bạch Đằng",
+          slug: "ao-thun-bd",
+          min_price_vnd: 179000,
+        },
+        {
+          id: "p-bad",
+          shop_id: "shop-other",
+          name: "Áo thun shop lạ",
+          slug: "ao-thun-la",
+          min_price_vnd: 99000,
+        },
       ],
     };
   };
 
   const res = await GET({
-    nextUrl: new URL("http://bach-dang.nexusmart.localhost/api/search/suggest?q=ao&shop_id=shop-other"),
+    nextUrl: new URL(
+      "http://bach-dang.nexusmart.localhost/api/search/suggest?q=ao&shop_id=shop-other"
+    ),
   });
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.deepEqual(body.suggestions, [
-    { text: "Áo thun Bạch Đằng", kind: "product", productId: "p-ok", slug: "ao-thun-bd", minPriceVnd: 179000 },
+    {
+      text: "Áo thun Bạch Đằng",
+      kind: "product",
+      productId: "p-ok",
+      slug: "ao-thun-bd",
+      minPriceVnd: 179000,
+    },
     { text: "Áo polo", kind: "category", categorySlug: "ao-polo" },
     { text: "áo thun", kind: "query" },
     { text: "áo khoác", kind: "query" },
@@ -1020,10 +1039,12 @@ test("UC-B12: search history normalization, merging, and distinct trending filte
   );
   assert.deepEqual(normalizeSearchHistoryResponse(null), []);
 
-  assert.deepEqual(
-    mergeRecentSearches(["ấm trà", "tách trà"], ["ẤM TRÀ", "bình gốm", "đĩa gốm"]),
-    ["ấm trà", "tách trà", "bình gốm", "đĩa gốm"]
-  );
+  assert.deepEqual(mergeRecentSearches(["ấm trà", "tách trà"], ["ẤM TRÀ", "bình gốm", "đĩa gốm"]), [
+    "ấm trà",
+    "tách trà",
+    "bình gốm",
+    "đĩa gốm",
+  ]);
 
   assert.deepEqual(
     filterDistinctTrending(
@@ -1032,4 +1053,97 @@ test("UC-B12: search history normalization, merging, and distinct trending filte
     ),
     ["đèn xông tinh dầu", "ly gốm"]
   );
+});
+
+test("Item 36: runFallbackProductSearch filters recursively across category branch and rolls up facet counts to ancestors", () => {
+  const categories = [
+    { slug: "thoi-trang", name: "Thời trang", description: "", featuredImage: "" },
+    {
+      slug: "ao-khoac",
+      name: "Áo khoác",
+      description: "",
+      featuredImage: "",
+      parentSlug: "thoi-trang",
+    },
+    {
+      slug: "ao-khoac-gio",
+      name: "Áo khoác gió",
+      description: "",
+      featuredImage: "",
+      parentSlug: "ao-khoac",
+    },
+    {
+      slug: "ao-khoac-ni",
+      name: "Áo khoác nỉ",
+      description: "",
+      featuredImage: "",
+      parentSlug: "ao-khoac",
+    },
+    { slug: "quan-short", name: "Quần short", description: "", featuredImage: "" },
+  ];
+  const baseProd = {
+    shopId: "shop-a",
+    description: "",
+    price: 350000,
+    image: "/a.png",
+    gallery: [],
+    skus: [{ stock: 5, price: 350000 }],
+    gsm: 0,
+  };
+  const catalog = [
+    {
+      ...baseProd,
+      id: "p-gio",
+      slug: "ao-khoac-gio-1",
+      name: "Áo khoác gió chống nước",
+      categorySlug: "ao-khoac-gio",
+      categoryName: "Áo khoác gió",
+    },
+    {
+      ...baseProd,
+      id: "p-ni",
+      slug: "ao-khoac-ni-1",
+      name: "Áo khoác nỉ ấm",
+      categorySlug: "ao-khoac-ni",
+      categoryName: "Áo khoác nỉ",
+    },
+    {
+      ...baseProd,
+      id: "p-short",
+      slug: "quan-short-1",
+      name: "Quần short kaki",
+      categorySlug: "quan-short",
+      categoryName: "Quần short",
+    },
+  ];
+
+  const identitySearch = (_q, list) => list;
+  const parentRes = runFallbackProductSearch(
+    catalog,
+    { q: "", category: "ao-khoac", sort: "relevance", page: 1, page_size: 12 },
+    identitySearch,
+    categories
+  );
+
+  // Filtering by parent category "ao-khoac" must match both child products ("ao-khoac-gio", "ao-khoac-ni")
+  assert.equal(parentRes.total, 2);
+  assert.deepEqual(parentRes.items.map((i) => i.id).sort(), ["p-gio", "p-ni"]);
+
+  // Ancestor facets must roll up child counts: ao-khoac=2, thoi-trang=2, leaves=1
+  const facetMap = new Map(parentRes.facets.categories.map((f) => [f.value, f]));
+  assert.equal(facetMap.get("ao-khoac")?.count, 2);
+  assert.equal(facetMap.get("ao-khoac")?.label, "Áo khoác");
+  assert.equal(facetMap.get("thoi-trang")?.count, 2);
+  assert.equal(facetMap.get("ao-khoac-gio")?.count, 1);
+  assert.equal(facetMap.get("ao-khoac-ni")?.count, 1);
+  assert.equal(facetMap.get("quan-short")?.count, 1);
+
+  // Grandparent filter "thoi-trang" matches both descendants too
+  const rootRes = runFallbackProductSearch(
+    catalog,
+    { q: "", category: "thoi-trang", sort: "relevance", page: 1, page_size: 12 },
+    identitySearch,
+    categories
+  );
+  assert.equal(rootRes.total, 2);
 });

@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { Product } from "@/data/products";
+import type { CategoryInfo, Product } from "@/data/products";
 import type { Shop } from "@/data/shops";
 import type { Voucher } from "@/data/vouchers";
 import type { GatewayActiveShopDiscount, GatewayFlashSale } from "@/lib/gateway-types";
@@ -75,6 +75,7 @@ export interface CartClientProps {
   brandName: string;
   catalogProducts: Product[];
   catalogShops: Shop[];
+  categories?: CategoryInfo[];
   skuAttributesById?: Record<string, Record<string, string>>;
   initialVouchers: GwVoucher[];
   initialFlashSales?: GatewayFlashSale[];
@@ -136,6 +137,7 @@ export function CartClient({
   brandName,
   catalogProducts,
   catalogShops,
+  categories = [],
   skuAttributesById,
   initialVouchers,
   initialFlashSales = [],
@@ -681,6 +683,7 @@ export function CartClient({
         config={templateConfig}
         shop={shop ?? { id: "", name: brandName }}
         products={catalogProducts}
+        categories={categories}
         vouchers={siteVouchers}
         sectionsOverride={extraSections}
       />

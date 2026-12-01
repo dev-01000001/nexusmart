@@ -254,26 +254,20 @@ const ROOT_PLATFORM_EXACT_NOTIFICATION_ROUTES = new Set([
   "/seller",
 ]);
 
-const DEFAULT_TRUSTED_ROOT_HOSTS = new Set([
-  "localhost",
-  "127.0.0.1",
-  "nexusmart.local",
-  "nexusmart.localhost",
-  "nexusmart.vn",
-  "www.nexusmart.vn",
-]);
-
 function normalizeHostname(raw: string | null | undefined): string {
   const clean = (raw ?? "").trim().toLowerCase();
   if (!clean) return "";
-  const withoutPort = clean.startsWith("[") ? clean : clean.replace(/:\d+$/, "");
+  if (/^https?:\/\//i.test(clean)) {
+    try {
+      return new URL(clean).hostname.toLowerCase().replace(/\.$/, "");
+    } catch {
+      return "";
+    }
+  }
+  const withoutPort = clean.startsWith("[")
+    ? clean.replace(/\]:\d+$/, "]")
+    : clean.replace(/:\d+$/, "");
   return withoutPort.replace(/\.$/, "");
-}
-
-function deriveRootHostnameFromSiteHost(siteHostname: string): string {
-  const parts = siteHostname.split(".").filter(Boolean);
-  if (parts.length < 3) return "";
-  return parts.slice(1).join(".");
 }
 
 function isValidRootPlatformPathname(pathname: string): boolean {
@@ -348,13 +342,9 @@ export function sanitizeNotificationSiteLink(
 
     const currentHostname = normalizeHostname(opts?.currentHost);
     const explicitRoot = normalizeHostname(opts?.rootHost);
-    const derivedRoot = currentHostname ? deriveRootHostnameFromSiteHost(currentHostname) : "";
 
     const isSameSite = Boolean(currentHostname && targetHostname === currentHostname);
-    const isTrustedRoot =
-      DEFAULT_TRUSTED_ROOT_HOSTS.has(targetHostname) ||
-      Boolean(explicitRoot && targetHostname === explicitRoot) ||
-      Boolean(derivedRoot && targetHostname === derivedRoot);
+    const isTrustedRoot = Boolean(explicitRoot && targetHostname === explicitRoot);
 
     if (!isSameSite && !isTrustedRoot) {
       return null;

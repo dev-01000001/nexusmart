@@ -68,6 +68,7 @@ export default async function SubdomainSitePoliciesPage({ params }: PageProps) {
       shop={bundle.payload.shop}
       shopProfile={bundle.shopProfile}
       products={bundle.products}
+      categories={bundle.categories}
       vouchers={bundle.vouchers}
     />
   );

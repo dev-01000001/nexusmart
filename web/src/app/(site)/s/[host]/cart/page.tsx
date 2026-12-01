@@ -56,6 +56,7 @@ export default async function SiteCartPage({ params }: PageProps) {
       brandName={brandName}
       catalogProducts={bundle.products}
       catalogShops={catalogShops}
+      categories={bundle.categories}
       skuAttributesById={skuAttributesById}
       initialVouchers={voucherData?.rawVouchers ?? []}
       initialFlashSales={initialFlashSales}

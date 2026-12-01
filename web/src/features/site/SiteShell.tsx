@@ -276,6 +276,7 @@ export function SiteShell({
                 <SiteHeaderActions
                   brandName={brandName}
                   shopId={shopId}
+                  rootHost={platformOrigin}
                   showSearchSlot={showSearchSlot}
                   navItems={headerNavItems}
                 />
@@ -326,6 +327,7 @@ export function SiteShell({
                 <SiteHeaderActions
                   brandName={brandName}
                   shopId={shopId}
+                  rootHost={platformOrigin}
                   showSearchSlot={showSearchSlot}
                   navItems={headerNavItems}
                 />
@@ -396,6 +398,7 @@ export function SiteShell({
               <SiteHeaderActions
                 brandName={brandName}
                 shopId={shopId}
+                rootHost={platformOrigin}
                 showSearchSlot={showSearchSlot}
                 navItems={headerNavItems}
               />
@@ -440,6 +443,7 @@ export function SiteShell({
               <SiteHeaderActions
                 brandName={brandName}
                 shopId={shopId}
+                rootHost={platformOrigin}
                 showSearchSlot={showSearchSlot}
                 navItems={headerNavItems}
               />
@@ -478,6 +482,7 @@ export function SiteShell({
             <SiteHeaderActions
               brandName={brandName}
               shopId={shopId}
+              rootHost={platformOrigin}
               showSearchSlot={showSearchSlot}
               navItems={headerNavItems}
             />

@@ -55,12 +55,15 @@ export interface SiteNotificationSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUnreadCountChange: (count: number) => void;
+  /** Configured platform root origin or hostname (passed from server config). */
+  rootHost?: string;
 }
 
 export function SiteNotificationSheet({
   open,
   onOpenChange,
   onUnreadCountChange,
+  rootHost,
 }: SiteNotificationSheetProps) {
   const router = useRouter();
   const [filter, setFilter] = useState<NotificationFilter>("ALL");
@@ -82,7 +85,7 @@ export function SiteNotificationSheet({
         const res = await api<unknown>(`/api/notifications?${qs.toString()}`);
         if (seq !== seqRef.current) return;
         const currentHost = typeof window !== "undefined" ? window.location.host : undefined;
-        const normalized = normalizeBuyerNotificationsResponse(res, { currentHost });
+        const normalized = normalizeBuyerNotificationsResponse(res, { currentHost, rootHost });
         setState(normalized);
         onUnreadCountChange(normalized.unreadCount);
       } catch (err) {
@@ -96,7 +99,7 @@ export function SiteNotificationSheet({
         if (seq === seqRef.current) setLoading(false);
       }
     },
-    [onUnreadCountChange]
+    [onUnreadCountChange, rootHost]
   );
 
   useEffect(() => {

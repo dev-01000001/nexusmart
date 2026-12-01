@@ -124,6 +124,7 @@ export default async function SubdomainSiteProductDetailPage({ params }: PagePro
       skuAttributesById={skuAttributesById}
       shopVouchers={vouchers}
       relatedProducts={relatedProducts}
+      categories={bundle.categories}
       liveFlashItem={liveFlashItem}
       initialReviews={initialReviews}
       activeShopDiscountBySkuId={activeShopDiscountBySkuId}

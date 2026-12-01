@@ -109,47 +109,116 @@ test("F-07: sanitizeNotificationSiteLink allows only real relative site routes a
   assert.equal(sanitizeNotificationSiteLink("javascript:alert(1)"), null);
   assert.equal(sanitizeNotificationSiteLink(""), null);
 
-  // UC-B23: absolute root-host / current-site-host URLs rewrite storefront paths to relative
-  // site paths, keep valid root-platform paths, and reject untrusted or admin/api paths.
+  // UC-B23 / Item 34: absolute URLs trust ONLY configured `rootHost` (from server SITE_ROOT_DOMAIN)
+  // and `currentHost`; no hardcoded non-project domains (e.g. nexusmart.vn) and no suffix guessing.
   assert.equal(
-    sanitizeNotificationSiteLink("https://nexusmart.local/orders/ord-789", {
-      currentHost: "gom.nexusmart.local",
+    sanitizeNotificationSiteLink("https://nexusmartai.store/orders/ord-789", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
     }),
     "/orders/ord-789"
   );
   assert.equal(
-    sanitizeNotificationSiteLink("http://localhost:3000/account?tab=vouchers", {
-      currentHost: "gom.nexusmart.localhost:3000",
+    sanitizeNotificationSiteLink("https://nexusmartai.store/account?tab=vouchers", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "https://nexusmartai.store",
     }),
     "/account?tab=vouchers"
   );
   assert.equal(
-    sanitizeNotificationSiteLink("https://gom.nexusmart.local/don-hang/ord-999", {
-      currentHost: "gom.nexusmart.local",
+    sanitizeNotificationSiteLink("http://localhost:3000/account?tab=vouchers", {
+      currentHost: "gom.nexusmart.localhost:3000",
+      rootHost: "localhost:3000",
+    }),
+    "/account?tab=vouchers"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://gom.nexusmartai.store/don-hang/ord-999", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
     }),
     "/orders/ord-999"
   );
   assert.equal(
-    sanitizeNotificationSiteLink("https://nexusmart.local/shops", {
-      currentHost: "gom.nexusmart.local",
+    sanitizeNotificationSiteLink("https://nexusmartai.store/shops", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
     }),
-    "https://nexusmart.local/shops"
+    "https://nexusmartai.store/shops"
   );
   assert.equal(
-    sanitizeNotificationSiteLink("https://nexusmart.local/seller/orders", {
-      currentHost: "gom.nexusmart.local",
+    sanitizeNotificationSiteLink("https://nexusmartai.store/seller/orders", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
     }),
-    "https://nexusmart.local/seller/orders"
+    "https://nexusmartai.store/seller/orders"
   );
   assert.equal(
-    sanitizeNotificationSiteLink("https://nexusmart.local/admin/disputes", {
-      currentHost: "gom.nexusmart.local",
+    sanitizeNotificationSiteLink("https://nexusmartai.store/admin/disputes", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
     }),
     null
   );
   assert.equal(
-    sanitizeNotificationSiteLink("https://other-shop.nexusmart.local/orders/ord-1", {
-      currentHost: "gom.nexusmart.local",
+    sanitizeNotificationSiteLink("https://other-shop.nexusmartai.store/orders/ord-1", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
+    }),
+    null
+  );
+  // Non-project hardcoded domains MUST be rejected
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmart.vn/orders/ord-1", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
+    }),
+    null
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://www.nexusmart.vn/shops", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
+    }),
+    null
+  );
+  // Custom shop domains (e.g. www.cuahang.com.vn) MUST NOT infer com.vn or cuahang.com.vn as root
+  assert.equal(
+    sanitizeNotificationSiteLink("https://www.cuahang.com.vn/orders/ord-1", {
+      currentHost: "www.cuahang.com.vn",
+      rootHost: "nexusmartai.store",
+    }),
+    "/orders/ord-1"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://com.vn/orders/ord-1", {
+      currentHost: "www.cuahang.com.vn",
+    }),
+    null
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://com.vn/shops", {
+      currentHost: "www.cuahang.com.vn",
+    }),
+    null
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://cuahang.com.vn/orders/ord-1", {
+      currentHost: "www.cuahang.com.vn",
+      rootHost: "nexusmartai.store",
+    }),
+    null
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://cuahang.com.vn/orders/ord-1", {
+      currentHost: "www.cuahang.com.vn",
+    }),
+    null
+  );
+  // Without rootHost configured, unconfigured localhost/nexusmart.local must NOT be implicitly trusted
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmart.local/orders/ord-1", {
+      currentHost: "www.cuahang.com.vn",
     }),
     null
   );

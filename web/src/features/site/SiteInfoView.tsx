@@ -6,7 +6,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import type { Product } from "@/data/products";
+import type { CategoryInfo, Product } from "@/data/products";
 import type { Shop } from "@/data/shops";
 import type { Voucher } from "@/data/vouchers";
 import type { PolicyItem, SitePublicShopDTO } from "@/lib/site/types";
@@ -29,6 +29,7 @@ export interface SiteInfoViewProps {
   shop: SitePublicShopDTO;
   shopProfile: Shop | null;
   products: Product[];
+  categories?: CategoryInfo[];
   vouchers?: Voucher[];
   previewMode?: boolean;
 }
@@ -39,6 +40,7 @@ export function SiteInfoView({
   shop,
   shopProfile,
   products,
+  categories = [],
   vouchers = [],
   previewMode = false,
 }: SiteInfoViewProps) {
@@ -432,6 +434,7 @@ export function SiteInfoView({
           config={templateConfig}
           shop={shop}
           products={products}
+          categories={categories}
           vouchers={vouchers}
           previewMode={previewMode}
           sectionsOverride={infoConfig.sections}

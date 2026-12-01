@@ -128,6 +128,8 @@ export function SiteNav({
 export interface SiteHeaderActionsProps {
   brandName?: string;
   shopId?: string;
+  /** Configured platform root origin or hostname (passed from server config). */
+  rootHost?: string;
   /** When true (default), renders Swarm G `SiteSearchBar` inside search modal; when false, plain form. */
   showSearchSlot?: boolean;
   /** Optional custom header navigation items resolved from `ConfigV2.navigation.header`. */
@@ -141,6 +143,7 @@ export interface SiteHeaderActionsProps {
 export function SiteHeaderActions({
   brandName = "Cửa hàng",
   shopId,
+  rootHost,
   showSearchSlot = true,
   navItems,
 }: SiteHeaderActionsProps) {
@@ -369,6 +372,7 @@ export function SiteHeaderActions({
           open={notifOpen}
           onOpenChange={setNotifOpen}
           onUnreadCountChange={setUnreadNotifCount}
+          rootHost={rootHost}
         />
       )}
 

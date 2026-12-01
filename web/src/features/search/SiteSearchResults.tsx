@@ -137,7 +137,8 @@ export function SiteSearchResults({
           page: Math.max(1, Math.trunc(initialPage || 1)),
           page_size: DEFAULT_SEARCH_PAGE_SIZE,
         },
-        searchProducts
+        searchProducts,
+        categories
       );
     }
     return {
@@ -239,7 +240,12 @@ export function SiteSearchResults({
       } catch {
         if (controller.signal.aborted) return;
         if (Array.isArray(fallbackProducts)) {
-          const localResult = runFallbackProductSearch(fallbackProducts, params, searchProducts);
+          const localResult = runFallbackProductSearch(
+            fallbackProducts,
+            params,
+            searchProducts,
+            categories
+          );
           setResult(localResult);
           setErrorMessage(null);
           setHasLoadedOnce(true);
@@ -266,6 +272,7 @@ export function SiteSearchResults({
     page,
     shopId,
     fallbackProducts,
+    categories,
     retryTick,
   ]);
 

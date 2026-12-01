@@ -1,6 +1,7 @@
 // Pure search types, query sanitization, response normalization, and fallback helpers.
 // Zero Next.js or DOM imports so Node 22 runs unit tests directly.
 import type { CategoryInfo, Product } from "../../data/products";
+import { collectCategoryBranchSlugs, getCategoryAncestors } from "../../lib/catalog-map.ts";
 
 export const VALID_SEARCH_SORTS = [
   "relevance",
@@ -761,7 +762,8 @@ export function productToSearchItem(product: Product): SearchResultItem {
 export function runFallbackProductSearch(
   products: Product[],
   params: SearchQueryParams,
-  searchFn: (query: string, catalog: Product[]) => Product[]
+  searchFn: (query: string, catalog: Product[]) => Product[],
+  categories: ReadonlyArray<CategoryInfo> = []
 ): NormalizedSearchResponse {
   const byQuery = params.q ? searchFn(params.q, products) : [...products];
 
@@ -791,13 +793,28 @@ export function runFallbackProductSearch(
   }
 
   // Compute category facets before applying the active category filter so users can switch categories.
+  // When a category tree is supplied, roll counts up to each ancestor so parent facets reflect descendants.
   const catCounts = new Map<string, { label: string; count: number }>();
   for (const p of byRating) {
-    const existing = catCounts.get(p.categorySlug);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      catCounts.set(p.categorySlug, { label: p.categoryName || p.categorySlug, count: 1 });
+    const ancestors = categories.length > 0 ? getCategoryAncestors(categories, p.categorySlug) : [];
+    const countedSlugs = new Set<string>();
+    for (const ancestor of ancestors) {
+      if (!ancestor.slug || countedSlugs.has(ancestor.slug)) continue;
+      countedSlugs.add(ancestor.slug);
+      const existing = catCounts.get(ancestor.slug);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        catCounts.set(ancestor.slug, { label: ancestor.name || ancestor.slug, count: 1 });
+      }
+    }
+    if (p.categorySlug && !countedSlugs.has(p.categorySlug)) {
+      const existing = catCounts.get(p.categorySlug);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        catCounts.set(p.categorySlug, { label: p.categoryName || p.categorySlug, count: 1 });
+      }
     }
   }
   const categoryFacets: SearchFacetBucket[] = Array.from(catCounts.entries()).map(
@@ -808,8 +825,11 @@ export function runFallbackProductSearch(
     })
   );
 
-  const filtered = params.category
-    ? byRating.filter((p) => p.categorySlug === params.category)
+  const categoryBranch = params.category
+    ? collectCategoryBranchSlugs(categories, params.category)
+    : null;
+  const filtered = categoryBranch
+    ? byRating.filter((p) => categoryBranch.has(p.categorySlug))
     : byRating;
 
   const sorted = [...filtered];

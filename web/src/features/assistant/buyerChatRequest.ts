@@ -94,7 +94,7 @@ function foldForConfirmation(raw: string): string {
 
 const NEGATIVE_CONFIRM_RE = /\b(khong|dung|huy|thoi|bo|chua|no|cancel|khac)\b/;
 const AFFIRMATIVE_CONFIRM_RE =
-  /^(?:co\b|dong y\b|xac nhan\b|ok\b|oke\b|okay\b|chot\b|duoc\b|vang\b|da\b|yes\b|confirm\b|them\s+(?:di|luon|vao gio|giup|cho)\b|cho vao gio\b|mua luon\b)/;
+  /^(?:(?:da|vang)\s+)?(?:co|dong y|xac nhan|ok|oke|okay|okie|chot|duoc|vang|da|yes|confirm|them di|them luon|them vao gio|them vao gio hang|cho vao gio|cho vao gio hang|mua luon)(?:\s+(?:a|nhe|nha))?$/;
 
 /** True when the latest assistant turn still has an unconfirmed pending cart action. */
 export function hasPendingCartConfirmation(
@@ -108,10 +108,11 @@ export function hasPendingCartConfirmation(
   return false;
 }
 
-/** True when the user's reply explicitly confirms adding to cart without negation. */
+/** True when the user's reply is a short closed confirmation without questions or negation. */
 export function isAffirmativeCartConfirmation(rawText: string): boolean {
+  if (rawText.includes("?") || rawText.includes("？")) return false;
   const folded = foldForConfirmation(rawText);
-  if (!folded || folded.length > 80) return false;
+  if (!folded || folded.length > 32) return false;
   if (NEGATIVE_CONFIRM_RE.test(folded)) return false;
   return AFFIRMATIVE_CONFIRM_RE.test(folded);
 }

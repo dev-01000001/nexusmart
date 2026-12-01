@@ -1,6 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { getSiteRootDomain } from "@/lib/server/config";
 import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
 import { loginPath, requireSession } from "@/lib/server/session";
 import { loadPublicSitePageBundle } from "@/lib/server/sites";
@@ -41,16 +42,21 @@ export default async function SiteAccountPage({ params }: PageProps) {
   const session = await requireSession("/account");
   const brandName = bundle.payload.config.theme.brand_name?.trim() || bundle.payload.shop.name;
   const shopId = bundle.payload.site.shop_id;
+  const ctx = await loadSiteContext(host);
+  const rootHost = ctx?.platformOrigin || getSiteRootDomain();
 
   try {
     const data = await fetchAccountPageData(session, {
       shopId,
       siteProducts: bundle.products,
       siteShop: bundle.shopProfile,
+      siteHost: decodedHost,
+      rootHost,
     });
     return (
       <AccountClientView
         brandName={brandName}
+        rootHost={rootHost}
         initialProfile={data.profile}
         initialAddresses={data.addresses}
         initialOrders={data.orders}
@@ -73,6 +79,7 @@ export default async function SiteAccountPage({ params }: PageProps) {
     return (
       <AccountClientView
         brandName={brandName}
+        rootHost={rootHost}
         initialProfile={{
           id: session.user.id,
           fullName: session.user.fullName,

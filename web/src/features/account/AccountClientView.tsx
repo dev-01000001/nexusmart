@@ -110,6 +110,8 @@ const OVERVIEW_SECTION_ANCHORS = new Set([
 
 export interface AccountClientViewProps {
   brandName: string;
+  /** Configured platform root origin or hostname (passed from server config). */
+  rootHost?: string;
   initialProfile: AccountProfile;
   initialAddresses: AddressView[];
   initialOrders: OrderView[];
@@ -199,6 +201,7 @@ function AccountSettingsRow({
 
 function AccountClientInner({
   brandName,
+  rootHost,
   initialProfile,
   initialAddresses,
   initialOrders,
@@ -316,51 +319,54 @@ function AccountClientInner({
   const [markingNotifId, setMarkingNotifId] = useState<string | null>(null);
   const [markingAllNotifs, setMarkingAllNotifs] = useState<boolean>(false);
 
-  const loadNotifications = useCallback(async (page = 1, append = false) => {
-    setNotifActionError(null);
-    if (append) {
-      setNotifsLoadingMore(true);
-    } else {
-      setNotifsLoading(true);
-      setNotifsError(null);
-    }
-    try {
-      const res = await api<GatewayNotificationsResponse>(
-        `/api/notifications?page=${encodeURIComponent(String(page))}&page_size=20`
-      );
-      const currentHost = typeof window !== "undefined" ? window.location.host : undefined;
-      const next = normalizeBuyerNotificationsResponse(res, { currentHost });
-      setNotifState((prev) => {
-        if (!append) return next;
-        const existingIds = new Set(prev.items.map((item) => item.id));
-        const mergedItems = [
-          ...prev.items,
-          ...next.items.filter((item) => !existingIds.has(item.id)),
-        ];
-        return {
-          ...next,
-          items: mergedItems,
-          total: Math.max(next.total, mergedItems.length),
-        };
-      });
-    } catch (err) {
-      const message =
-        err instanceof ApiError
-          ? err.message
-          : "Không thể tải danh sách thông báo lúc này. Vui lòng thử lại.";
+  const loadNotifications = useCallback(
+    async (page = 1, append = false) => {
+      setNotifActionError(null);
       if (append) {
-        setNotifActionError(message);
+        setNotifsLoadingMore(true);
       } else {
-        setNotifsError(message);
+        setNotifsLoading(true);
+        setNotifsError(null);
       }
-    } finally {
-      if (append) {
-        setNotifsLoadingMore(false);
-      } else {
-        setNotifsLoading(false);
+      try {
+        const res = await api<GatewayNotificationsResponse>(
+          `/api/notifications?page=${encodeURIComponent(String(page))}&page_size=20`
+        );
+        const currentHost = typeof window !== "undefined" ? window.location.host : undefined;
+        const next = normalizeBuyerNotificationsResponse(res, { currentHost, rootHost });
+        setNotifState((prev) => {
+          if (!append) return next;
+          const existingIds = new Set(prev.items.map((item) => item.id));
+          const mergedItems = [
+            ...prev.items,
+            ...next.items.filter((item) => !existingIds.has(item.id)),
+          ];
+          return {
+            ...next,
+            items: mergedItems,
+            total: Math.max(next.total, mergedItems.length),
+          };
+        });
+      } catch (err) {
+        const message =
+          err instanceof ApiError
+            ? err.message
+            : "Không thể tải danh sách thông báo lúc này. Vui lòng thử lại.";
+        if (append) {
+          setNotifActionError(message);
+        } else {
+          setNotifsError(message);
+        }
+      } finally {
+        if (append) {
+          setNotifsLoadingMore(false);
+        } else {
+          setNotifsLoading(false);
+        }
       }
-    }
-  }, []);
+    },
+    [rootHost]
+  );
 
   const handleMarkNotificationRead = useCallback(
     async (notificationId: string) => {

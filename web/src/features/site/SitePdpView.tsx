@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Heart, MessageCircle, Minus, Plus, ShoppingBag, Star } from "lucide-react";
 import type { FlashSaleItem } from "@/data/flash-sale";
-import type { Product } from "@/data/products";
+import type { CategoryInfo, Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
 import type {
   GatewayActiveShopDiscount,
@@ -92,6 +92,7 @@ export interface SitePdpViewProps {
   skuAttributesById?: Record<string, Record<string, string>>;
   shopVouchers: Voucher[];
   relatedProducts: Product[];
+  categories?: CategoryInfo[];
   liveFlashItem?: FlashSaleItem | SiteFlashSaleItem | null;
   initialReviews?: GatewayProductReviewsResponse | null;
   activeShopDiscountBySkuId?: Record<string, GatewayActiveShopDiscount>;
@@ -108,6 +109,7 @@ export function SitePdpView({
   skuAttributesById,
   shopVouchers,
   relatedProducts,
+  categories = [],
   liveFlashItem = null,
   initialReviews = null,
   activeShopDiscountBySkuId = {},
@@ -1496,6 +1498,7 @@ export function SitePdpView({
           config={templateConfig}
           shop={shop ?? { id: "", name: brandName }}
           products={relatedProducts}
+          categories={categories}
           vouchers={shopVouchers}
           previewMode={previewMode}
           sectionsOverride={extraSections}

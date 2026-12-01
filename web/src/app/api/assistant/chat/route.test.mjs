@@ -90,7 +90,7 @@ registerHooks({
 });
 
 const { POST } = await import("./route.ts");
-const { buildBuyerAssistantChatPayload, parseAssistantChatRequest } =
+const { buildBuyerAssistantChatPayload, isAffirmativeCartConfirmation, parseAssistantChatRequest } =
   await import("../../../../features/assistant/buyerChatRequest.ts");
 
 function makeSiteChatReq(body, host = "gom-men-lam.nexusmart.localhost") {
@@ -280,4 +280,57 @@ test("buildBuyerAssistantChatPayload sends conversation_id across turns and sets
     }).ok,
     true
   );
+
+  // Item 35 (review run2 #5): long sentences, questions, and new product requests starting with
+  // Có / Dạ / Vâng / Được / Thêm giúp MUST NOT auto-confirm a pending cart action.
+  const mustNotConfirm = [
+    "Dạ shop ơi thêm giúp mình 2 bình hoa gốm xanh vào giỏ",
+    "Có sản phẩm nào rẻ hơn tầm 150k hả shop?",
+    "Vâng, nhưng mình muốn hỏi màu khác còn không?",
+    "Được rồi, cho mình xem thêm áo khoác",
+    "Thêm giúp mình bình gốm màu trắng nhé",
+    "Có màu đỏ không",
+    "Đồng ý?",
+    "OK?",
+    "Ok xem thêm áo polo đi",
+  ];
+  for (const text of mustNotConfirm) {
+    assert.equal(isAffirmativeCartConfirmation(text), false, `expected NOT to confirm: "${text}"`);
+    const payload = buildBuyerAssistantChatPayload({
+      messages: [{ role: "user", content: text }],
+      conversationId: "conv-99",
+      latestUserText: text,
+      existingMessages: pendingMsg,
+    });
+    assert.equal(
+      payload.confirmed,
+      undefined,
+      `expected payload.confirmed undefined for "${text}"`
+    );
+  }
+
+  // Short closed confirmations MUST still confirm cleanly
+  for (const text of [
+    "Có",
+    "Đồng ý!",
+    "OK",
+    "Oke",
+    "Xác nhận",
+    "Thêm đi",
+    "Thêm luôn",
+    "Thêm vào giỏ",
+    "Vâng.",
+    "Dạ",
+    "Dạ đồng ý",
+    "Được",
+    "Chốt",
+    "Yes",
+    "Confirm",
+  ]) {
+    assert.equal(
+      isAffirmativeCartConfirmation(text),
+      true,
+      `expected short confirmation to match: "${text}"`
+    );
+  }
 });

@@ -47,9 +47,11 @@ export async function fetchAccountPageData(
     shopId: string;
     siteProducts: Product[];
     siteShop: Shop | null;
+    siteHost?: string;
+    rootHost?: string;
   }
 ): Promise<AccountPageData> {
-  const { shopId, siteProducts, siteShop } = opts;
+  const { shopId, siteProducts, siteShop, siteHost, rootHost } = opts;
 
   const [meRes, addrRes, ordersRes, provRes, vouchersRes, prefsRes, notifsRes] = await Promise.all([
     gw<{ user?: FullGatewayUser | null }>("/api/v1/users/me").catch(() => ({ user: null })),
@@ -144,7 +146,10 @@ export async function fetchAccountPageData(
     initialProvinceCode: defaultProv.code,
     catalogProducts: siteProducts,
     notificationPrefs: prefsRes.preferences ?? null,
-    notifications: normalizeBuyerNotificationsResponse(notifsRes.data),
+    notifications: normalizeBuyerNotificationsResponse(notifsRes.data, {
+      currentHost: siteHost,
+      rootHost,
+    }),
     notificationsError: notifsRes.error,
   };
 }
