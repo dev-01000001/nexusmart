@@ -370,14 +370,16 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			roundUsage, streamErr = provider.StreamChat(ctx, chatReq, onEvent)
 		}
 		if streamErr != nil {
-			if !emittedAnyToken && !errors.Is(ctx.Err(), context.Canceled) {
+			if round == 0 && len(emittedToolResults) == 0 && !emittedAnyToken && !errors.Is(ctx.Err(), context.Canceled) {
 				return s.streamKeywordFallback(
 					ctx, start, convID, msgID, subject, estimatedTokens, totalUsage,
 					cc, latestUserText, streamErr, emit,
 				)
 			}
-			s.reconcileQuota(ctx, subject, estimatedTokens, totalUsage)
-			s.recordUsageLog(ctx, cc.UserID, cc.ShopID, "chat", modelName, totalUsage, time.Since(start).Milliseconds(), maxInt64(ttftMs, 0), false, "llm_error")
+			cleanupCtx, cleanupCancel := detachedCleanupContext(ctx)
+			defer cleanupCancel()
+			s.reconcileQuota(cleanupCtx, subject, estimatedTokens, totalUsage)
+			s.recordUsageLog(cleanupCtx, cc.UserID, cc.ShopID, "chat", modelName, totalUsage, time.Since(start).Milliseconds(), maxInt64(ttftMs, 0), false, "llm_error")
 			return streamErr
 		}
 		totalUsage.Add(roundUsage)
@@ -490,7 +492,9 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 	latencyMs := time.Since(start).Milliseconds()
 
 	// 8. Reconcile quotas, metrics, cache, and persistence.
-	s.reconcileQuota(ctx, subject, estimatedTokens, totalUsage)
+	cleanupCtx, cleanupCancel := detachedCleanupContext(ctx)
+	defer cleanupCancel()
+	s.reconcileQuota(cleanupCtx, subject, estimatedTokens, totalUsage)
 	s.metrics.ObserveTTFT("chat", false, modelName, time.Duration(ttftMs)*time.Millisecond)
 
 	if s.quota != nil && cacheKey != "" && !usedPrivateTool && !hallucinated && !redacted && strings.TrimSpace(finalText) != "" {
@@ -514,8 +518,8 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		}
 	}
 
-	s.persistChatTurn(ctx, convID, msgID, cc, latestUserText, finalText, toolCallAudit, retrievedProducts)
-	s.recordUsageLog(ctx, cc.UserID, cc.ShopID, "chat", modelName, totalUsage, latencyMs, ttftMs, false, "")
+	s.persistChatTurn(cleanupCtx, convID, msgID, cc, latestUserText, finalText, toolCallAudit, retrievedProducts)
+	s.recordUsageLog(cleanupCtx, cc.UserID, cc.ShopID, "chat", modelName, totalUsage, latencyMs, ttftMs, false, "")
 
 	return emit(SSEEvent{
 		Type: "done",
@@ -639,10 +643,12 @@ func (s *Service) streamKeywordFallback(
 	}
 	latencyMs := time.Since(start).Milliseconds()
 
-	s.reconcileQuota(ctx, subject, estimatedTokens, totalUsage)
+	cleanupCtx, cleanupCancel := detachedCleanupContext(ctx)
+	defer cleanupCancel()
+	s.reconcileQuota(cleanupCtx, subject, estimatedTokens, totalUsage)
 	s.metrics.ObserveTTFT("chat", false, keywordFallbackModel, time.Duration(ttftMs)*time.Millisecond)
-	s.persistChatTurn(ctx, convID, msgID, cc, query, fallbackText, nil, grounded)
-	s.recordUsageLog(ctx, cc.UserID, cc.ShopID, "chat", keywordFallbackModel, totalUsage, latencyMs, ttftMs, false, "llm_error_keyword_fallback")
+	s.persistChatTurn(cleanupCtx, convID, msgID, cc, query, fallbackText, nil, grounded)
+	s.recordUsageLog(cleanupCtx, cc.UserID, cc.ShopID, "chat", keywordFallbackModel, totalUsage, latencyMs, ttftMs, false, "llm_error_keyword_fallback")
 
 	return emit(SSEEvent{
 		Type: "done",
@@ -657,6 +663,13 @@ func (s *Service) streamKeywordFallback(
 			Products:       grounded,
 		},
 	})
+}
+
+func detachedCleanupContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if ctx != nil && ctx.Err() != nil {
+		return context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	}
+	return ctx, func() {}
 }
 
 func (s *Service) prepareChatMessages(msgs []ChatMessage, latestUserIdx int) []llm.Message {

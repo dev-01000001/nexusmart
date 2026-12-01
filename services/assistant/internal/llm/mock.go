@@ -49,7 +49,7 @@ var (
 	uuidExtractRe     = regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`)
 	skuIDExtractRe    = regexp.MustCompile(`(?i)\bsku-[a-z0-9-]+\b`)
 	explicitSKUCodeRe = regexp.MustCompile("(?i)(?:ma\\s+sku|mã\\s+sku|sku)\\s*[:#]?\\s*`?([a-z0-9][a-z0-9_-]{2,47})`?\\b")
-	addCartLeadRe     = regexp.MustCompile(`^(?:(?:dong y|xac nhan)\s+)?(?:them|cho|bo|dat|mua)\s+(?:\d{1,2}\s+)?`)
+	addCartLeadRe     = regexp.MustCompile(`^(?:(?:dong y|xac nhan)\s+)?(?:them|cho|bo|dat|mua)(?:\s+\d{1,2})?(?:\s+|$)`)
 	qtyStripRe        = regexp.MustCompile(`(?i)\b(?:so\s*luong|sl)\s*[:=]?\s*\d{1,2}\b`)
 	qtyExplicitRe     = regexp.MustCompile(`(?i)(?:so\s*luong|sl|x)\s*[:=]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:cai|chiec|doi|bo|san pham|sp)\b`)
 
@@ -181,7 +181,11 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 
 	// 5. Add to cart.
 	if isAddToCartIntent(folded) && hasTool(req.Tools, "add_to_cart") {
-		skuID := extractSKUIDFromHistory(req.Messages)
+		skuID := extractSKUIDFromText(lastUser)
+		strippedProduct := stripAddToCartPhrase(lastUser)
+		if skuID == "" && strippedProduct == "" {
+			skuID = extractSKUIDFromHistory(req.Messages)
+		}
 		qty := extractQuantity(folded)
 		if skuID != "" || req.UserRole == "" {
 			args := map[string]any{
@@ -202,7 +206,7 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 		}
 		// Authenticated user named a product without SKU ID: search catalog first.
 		if hasTool(req.Tools, "search_products") {
-			args := buildSearchArgs(req, stripAddToCartPhrase(lastUser))
+			args := buildSearchArgs(req, strippedProduct)
 			tc := &ToolCall{
 				ID:        m.nextToolCallID(),
 				Name:      "search_products",
@@ -554,9 +558,14 @@ func stripAddToCartPhrase(raw string) string {
 	} {
 		folded = strings.ReplaceAll(folded, p, " ")
 	}
-	folded = strings.TrimSpace(folded)
+	folded = strings.TrimSpace(strings.Trim(folded, ".,!?"))
 	folded = addCartLeadRe.ReplaceAllString(folded, "")
-	return strings.TrimSpace(folded)
+	folded = strings.TrimSpace(strings.Trim(folded, ".,!?"))
+	switch folded {
+	case "dong y", "xac nhan", "ok", "them", "cho", "bo", "dat", "mua":
+		return ""
+	}
+	return folded
 }
 
 func extractQuantity(folded string) int {

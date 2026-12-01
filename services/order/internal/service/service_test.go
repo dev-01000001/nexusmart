@@ -389,13 +389,13 @@ func newMockCartClient() *mockCartClient {
 				{
 					ShopId: "shop-1",
 					Items: []*cartv1.CartItem{
-						{SkuId: "sku-1", ShopId: "shop-1", Quantity: 1, PriceVnd: 1000000},
+						{SkuId: "sku-1", ShopId: "shop-1", Quantity: 1, PriceVnd: 1000000, Selected: true},
 					},
 				},
 				{
 					ShopId: "shop-2",
 					Items: []*cartv1.CartItem{
-						{SkuId: "sku-2", ShopId: "shop-2", Quantity: 2, PriceVnd: 500000},
+						{SkuId: "sku-2", ShopId: "shop-2", Quantity: 2, PriceVnd: 500000, Selected: true},
 					},
 				},
 			},

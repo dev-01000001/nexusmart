@@ -1383,25 +1383,7 @@ func (s *OrderService) resolveCheckoutInputs(ctx context.Context, buyerID string
 			flashOverrides[skuID] = flashID
 		}
 
-		anySelected := false
-		for _, grp := range cart.GetShopGroups() {
-			if salesChannel == SalesChannelStorefront && grp.GetShopId() != "" && grp.GetShopId() != storefrontShopID {
-				continue
-			}
-			for _, ci := range grp.GetItems() {
-				if salesChannel == SalesChannelStorefront && ci.GetShopId() != "" && ci.GetShopId() != storefrontShopID {
-					continue
-				}
-				if ci.GetQuantity() > 0 && ci.GetSelected() {
-					anySelected = true
-					break
-				}
-			}
-			if anySelected {
-				break
-			}
-		}
-
+		hasScopedItems := false
 		var unavailSelectedSKUs []string
 		var unavailMissingShopSKUs []string
 		var selectedShopIDs []string
@@ -1416,7 +1398,8 @@ func (s *OrderService) resolveCheckoutInputs(ctx context.Context, buyerID string
 				if ci.GetQuantity() <= 0 {
 					continue
 				}
-				if anySelected && !ci.GetSelected() {
+				hasScopedItems = true
+				if !ci.GetSelected() {
 					continue
 				}
 				skuID := strings.TrimSpace(ci.GetSkuId())
@@ -1430,11 +1413,9 @@ func (s *OrderService) resolveCheckoutInputs(ctx context.Context, buyerID string
 				// E4 + F12/Item G (#8): Never silently drop a selected unavailable item, AND check shop
 				// status BEFORE rejecting SKU_INACTIVE so a suspended shop always returns SHOP_SUSPENDED.
 				if ci.GetUnavailable() {
-					if ci.GetSelected() {
-						unavailSelectedSKUs = append(unavailSelectedSKUs, skuID)
-						if shopID == "" {
-							unavailMissingShopSKUs = append(unavailMissingShopSKUs, skuID)
-						}
+					unavailSelectedSKUs = append(unavailSelectedSKUs, skuID)
+					if shopID == "" {
+						unavailMissingShopSKUs = append(unavailMissingShopSKUs, skuID)
 					}
 					continue
 				}
@@ -1467,10 +1448,13 @@ func (s *OrderService) resolveCheckoutInputs(ctx context.Context, buyerID string
 			}
 			return nil, "ITEMS_RESOLVE_FAILED", status.Errorf(codes.FailedPrecondition, "SKU_INACTIVE: SKU %s is not available for purchase", unavailSelectedSKUs[0])
 		}
-		if len(merged) == 0 && salesChannel == SalesChannelStorefront {
-			return nil, "ITEMS_RESOLVE_FAILED", status.Errorf(codes.FailedPrecondition, "shopping cart has no items for storefront shop %s", storefrontShopID)
-		}
 		if len(merged) == 0 {
+			if hasScopedItems {
+				return nil, "NO_SELECTED_ITEMS", status.Error(codes.FailedPrecondition, "NO_SELECTED_ITEMS: no selected items in shopping cart")
+			}
+			if salesChannel == SalesChannelStorefront {
+				return nil, "ITEMS_RESOLVE_FAILED", status.Errorf(codes.FailedPrecondition, "shopping cart has no items for storefront shop %s", storefrontShopID)
+			}
 			return nil, "ITEMS_RESOLVE_FAILED", status.Error(codes.FailedPrecondition, "shopping cart is empty")
 		}
 	} else {

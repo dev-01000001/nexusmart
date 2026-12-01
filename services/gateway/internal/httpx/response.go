@@ -173,6 +173,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"SITE_PAGE_LIMIT_EXCEEDED",
 			"SITE_PAGE_SYSTEM_PROTECTED",
 			"SITE_SUSPENDED",
+			"NO_SELECTED_ITEMS",
 		); code != "" {
 			return http.StatusConflict, code, msg
 		}

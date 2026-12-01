@@ -55,6 +55,7 @@ func TestMapGRPCError_W3B3CanonicalDomainCodes(t *testing.T) {
 		{"ImportJobNotReady", status.Error(codes.FailedPrecondition, "IMPORT_JOB_NOT_READY: job status is VALIDATING"), http.StatusConflict, "IMPORT_JOB_NOT_READY"},
 		{"ImportJobInProgress", status.Error(codes.FailedPrecondition, "IMPORT_JOB_IN_PROGRESS: shop already has an active import job"), http.StatusConflict, "IMPORT_JOB_IN_PROGRESS"},
 		{"ReindexAlreadyRunning", status.Error(codes.FailedPrecondition, "REINDEX_ALREADY_RUNNING: another reindex holds lock"), http.StatusConflict, "REINDEX_ALREADY_RUNNING"},
+		{"NoSelectedItems", status.Error(codes.FailedPrecondition, "NO_SELECTED_ITEMS: no selected items in shopping cart"), http.StatusConflict, "NO_SELECTED_ITEMS"},
 
 		// Negative checks: wrong gRPC code or non-prefix mention must NOT hijack code.
 		{"WrongCodeForOrderLookup", status.Error(codes.InvalidArgument, "ORDER_LOOKUP_NOT_FOUND: wrong code"), http.StatusBadRequest, "INVALID_ARGUMENT"},

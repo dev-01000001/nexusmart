@@ -246,3 +246,113 @@ func TestUCSHIP06_UpdateShopPickupAddress(t *testing.T) {
 		}
 	})
 }
+
+func TestUCSHIP06_PickupAddressRequiresProvinceAndWard(t *testing.T) {
+	srv, store, _, pub, _ := newTestHarness(t)
+	ctx := context.Background()
+
+	sellerID := registerActiveUser(t, srv, pub, "ship06-ward-seller@example.com", "0902223344")
+	regBuyerID := registerActiveUser(t, srv, pub, "ship06-ward-buyer@example.com", "0903334455")
+	adminID := registerActiveUser(t, srv, pub, "ship06-ward-admin@example.com", "0908889900")
+
+	validAddrResp, err := srv.CreateAddress(ctxWithUser(sellerID, RoleBuyer, ""), &userv1.CreateAddressRequest{
+		UserId:         sellerID,
+		RecipientName:  "Kho Hop Le",
+		RecipientPhone: "0902223344",
+		ProvinceCode:   "79",
+		ProvinceName:   "TP. Ho Chi Minh",
+		WardCode:       "26734",
+		WardName:       "Phuong Ben Nghe",
+		StreetAddress:  "12 Le Loi",
+	})
+	if err != nil {
+		t.Fatalf("CreateAddress valid: %v", err)
+	}
+	validAddrID := validAddrResp.GetAddress().GetId()
+
+	regResp, err := srv.RegisterShop(ctxWithUser(sellerID, RoleBuyer, ""), &userv1.RegisterShopRequest{
+		UserId:             sellerID,
+		Name:               "Shop Ward Guard",
+		Description:        "Test",
+		PickupAddressId:    validAddrID,
+		ContactPhone:       "0902223344",
+		BusinessLicenseDoc: "https://cdn.example.com/gpkd-ward.pdf",
+	})
+	if err != nil {
+		t.Fatalf("RegisterShop valid: %v", err)
+	}
+	shopID := regResp.GetShop().GetId()
+	if _, err := srv.AdminReviewShop(ctxWithUser(adminID, RoleSuperAdmin, ""), &userv1.AdminReviewShopRequest{
+		ShopId:   shopID,
+		Decision: userv1.ReviewDecision_REVIEW_DECISION_APPROVE,
+	}); err != nil {
+		t.Fatalf("AdminReviewShop: %v", err)
+	}
+
+	// Seed legacy/incomplete addresses directly into store (bypassing CreateAddress).
+	seedIncomplete := func(userID, prov, ward string) string {
+		id := uuid.NewString()
+		store.mu.Lock()
+		store.addresses[id] = db.Address{
+			ID:             id,
+			UserID:         userID,
+			RecipientName:  "Kho Thieu Ma",
+			RecipientPhone: "0902223344",
+			ProvinceCode:   prov,
+			WardCode:       ward,
+			StreetAddress:  "99 Legacy St",
+		}
+		store.mu.Unlock()
+		return id
+	}
+
+	sellerNoWard := seedIncomplete(sellerID, "79", "")
+	sellerNoProv := seedIncomplete(sellerID, "", "26734")
+	sellerCtx := ctxWithUser(sellerID, RoleSeller, shopID)
+
+	for _, tc := range []struct {
+		name string
+		id   string
+	}{
+		{"missing ward_code", sellerNoWard},
+		{"missing province_code", sellerNoProv},
+	} {
+		t.Run("UpdateShopPickupAddress "+tc.name, func(t *testing.T) {
+			_, err := srv.UpdateShopPickupAddress(sellerCtx, &userv1.UpdateShopPickupAddressRequest{AddressId: tc.id})
+			if status.Code(err) != codes.InvalidArgument || !strings.Contains(err.Error(), "pickup address must have province and ward") {
+				t.Fatalf("want InvalidArgument(pickup address must have province and ward), got %v", err)
+			}
+			got, gErr := srv.GetShopInternal(ctxWithService("shipping-service"), &userv1.GetShopInternalRequest{ShopId: shopID})
+			if gErr != nil || got.GetShop().GetPickupAddressId() != validAddrID {
+				t.Fatalf("pickup_address_id mutated on invalid address: got=%q err=%v", got.GetShop().GetPickupAddressId(), gErr)
+			}
+		})
+	}
+
+	buyerNoWard := seedIncomplete(regBuyerID, "79", "   ")
+	buyerNoProv := seedIncomplete(regBuyerID, "   ", "26734")
+	buyerCtx := ctxWithUser(regBuyerID, RoleBuyer, "")
+
+	for _, tc := range []struct {
+		name string
+		id   string
+	}{
+		{"missing ward_code", buyerNoWard},
+		{"missing province_code", buyerNoProv},
+	} {
+		t.Run("RegisterShop "+tc.name, func(t *testing.T) {
+			_, err := srv.RegisterShop(buyerCtx, &userv1.RegisterShopRequest{
+				UserId:             regBuyerID,
+				Name:               "Shop Incomplete " + tc.name,
+				Description:        "Test",
+				PickupAddressId:    tc.id,
+				ContactPhone:       "0903334455",
+				BusinessLicenseDoc: "https://cdn.example.com/gpkd-inc.pdf",
+			})
+			if status.Code(err) != codes.InvalidArgument || !strings.Contains(err.Error(), "pickup address must have province and ward") {
+				t.Fatalf("RegisterShop %s: want InvalidArgument(pickup address must have province and ward), got %v", tc.name, err)
+			}
+		})
+	}
+	_ = ctx
+}

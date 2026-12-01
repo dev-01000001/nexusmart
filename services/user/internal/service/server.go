@@ -1271,6 +1271,9 @@ func (s *Server) RegisterShop(ctx context.Context, req *userv1.RegisterShopReque
 	if addr.UserID != ownerID {
 		return nil, status.Error(codes.PermissionDenied, "pickup address does not belong to user")
 	}
+	if strings.TrimSpace(addr.ProvinceCode) == "" || strings.TrimSpace(addr.WardCode) == "" {
+		return nil, status.Error(codes.InvalidArgument, "pickup address must have province and ward")
+	}
 
 	contactPhone := normalizeVNPhone(req.GetContactPhone())
 	if !isValidVNPhone(contactPhone) {
@@ -1424,6 +1427,9 @@ func (s *Server) UpdateShopPickupAddress(ctx context.Context, req *userv1.Update
 		}
 		if addr.UserID != shop.OwnerUserID {
 			return status.Error(codes.PermissionDenied, "pickup address does not belong to shop owner")
+		}
+		if strings.TrimSpace(addr.ProvinceCode) == "" || strings.TrimSpace(addr.WardCode) == "" {
+			return status.Error(codes.InvalidArgument, "pickup address must have province and ward")
 		}
 
 		updated, txErr = q.UpdateShopPickupAddress(ctx, db.UpdateShopPickupAddressParams{

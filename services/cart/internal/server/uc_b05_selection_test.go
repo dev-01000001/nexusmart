@@ -164,3 +164,129 @@ func TestUCB05_SetItemsSelectedAndSelectedTotals(t *testing.T) {
 		t.Fatalf("service token SetItemsSelected: want PermissionDenied, got %v", err)
 	}
 }
+
+func TestUCB05_SetItemsSelectedSkipsUnavailableOnSelect(t *testing.T) {
+	prod := &fakeProductClient{
+		skus: map[string]*productv1.SKU{
+			"sku-active": {
+				Id: "sku-active", ProductId: "p-1", ShopId: "shop-a",
+				ProductName: "Áo khoác", Name: "L", PriceVnd: 150000,
+				AvailableStock: 10, WeightGrams: 300, IsActive: true,
+			},
+			"sku-inactive": {
+				Id: "sku-inactive", ProductId: "p-2", ShopId: "shop-a",
+				ProductName: "Áo ngừng bán", Name: "M", PriceVnd: 120000,
+				AvailableStock: 10, WeightGrams: 300, IsActive: true,
+			},
+			"sku-zero-price": {
+				Id: "sku-zero-price", ProductId: "p-3", ShopId: "shop-a",
+				ProductName: "Áo lỗi giá", Name: "S", PriceVnd: 90000,
+				AvailableStock: 10, WeightGrams: 300, IsActive: true,
+			},
+			"sku-deleted": {
+				Id: "sku-deleted", ProductId: "p-4", ShopId: "shop-a",
+				ProductName: "Áo đã xóa", Name: "XL", PriceVnd: 80000,
+				AvailableStock: 10, WeightGrams: 300, IsActive: true,
+			},
+		},
+	}
+	srv, _ := newTestCartServer(t, prod, nil)
+	ctx := buyerCtx("buyer-unavail")
+
+	for _, id := range []string{"sku-active", "sku-inactive", "sku-zero-price", "sku-deleted"} {
+		if _, err := srv.AddItem(ctx, &cartv1.AddItemRequest{SkuId: id, Quantity: 1}); err != nil {
+			t.Fatalf("AddItem %s: %v", id, err)
+		}
+	}
+
+	// Seller hides/deactivates sku-inactive, zeroes price on sku-zero-price, and deletes sku-deleted.
+	prod.skus["sku-inactive"].IsActive = false
+	prod.skus["sku-inactive"].PriceVnd = 0
+	prod.skus["sku-zero-price"].PriceVnd = 0
+	delete(prod.skus, "sku-deleted")
+
+	findItem := func(cart *cartv1.Cart, skuID string) *cartv1.CartItem {
+		for _, g := range cart.GetShopGroups() {
+			for _, it := range g.GetItems() {
+				if it.GetSkuId() == skuID {
+					return it
+				}
+			}
+		}
+		return nil
+	}
+
+	// 1. Deselect all within shop-a MUST still deselect inactive/zero-price SKUs of shop-a.
+	resDeselectShop, err := srv.SetItemsSelected(ctx, &cartv1.SetItemsSelectedRequest{
+		ShopId:   "shop-a",
+		Selected: false,
+	})
+	if err != nil {
+		t.Fatalf("SetItemsSelected(shop-a, false): %v", err)
+	}
+	for _, id := range []string{"sku-active", "sku-inactive", "sku-zero-price"} {
+		it := findItem(resDeselectShop.GetCart(), id)
+		if it == nil || it.GetSelected() {
+			t.Fatalf("expected %s deselected after shop-a deselect-all, got %+v", id, it)
+		}
+	}
+
+	// 2. Deselect all globally MUST also deselect sku-deleted (SKU_NOT_FOUND).
+	resDeselectAll, err := srv.SetItemsSelected(ctx, &cartv1.SetItemsSelectedRequest{
+		Selected: false,
+	})
+	if err != nil {
+		t.Fatalf("SetItemsSelected(all, false): %v", err)
+	}
+	if it := findItem(resDeselectAll.GetCart(), "sku-deleted"); it == nil || it.GetSelected() {
+		t.Fatalf("expected sku-deleted deselected after global deselect-all, got %+v", it)
+	}
+
+	// 3. Select all within shop-a MUST select ONLY sku-active (never re-enabling inactive or zero-price).
+	resSelectShop, err := srv.SetItemsSelected(ctx, &cartv1.SetItemsSelectedRequest{
+		ShopId:   "shop-a",
+		Selected: true,
+	})
+	if err != nil {
+		t.Fatalf("SetItemsSelected(shop-a, true): %v", err)
+	}
+	if it := findItem(resSelectShop.GetCart(), "sku-active"); it == nil || !it.GetSelected() {
+		t.Fatalf("expected sku-active selected, got %+v", it)
+	}
+	for _, id := range []string{"sku-inactive", "sku-zero-price"} {
+		if it := findItem(resSelectShop.GetCart(), id); it == nil || it.GetSelected() {
+			t.Fatalf("shop-a select-all MUST NOT select unavailable %s, got %+v", id, it)
+		}
+	}
+
+	// 4. Select all globally (shop_id="") MUST also call fetchSKUsBatch and skip inactive, zero-price, and deleted SKUs.
+	if _, err := srv.SetItemsSelected(ctx, &cartv1.SetItemsSelectedRequest{Selected: false}); err != nil {
+		t.Fatalf("reset deselect all: %v", err)
+	}
+	resSelectAll, err := srv.SetItemsSelected(ctx, &cartv1.SetItemsSelectedRequest{Selected: true})
+	if err != nil {
+		t.Fatalf("SetItemsSelected(all, true): %v", err)
+	}
+	if it := findItem(resSelectAll.GetCart(), "sku-active"); it == nil || !it.GetSelected() {
+		t.Fatalf("global select-all: expected sku-active selected, got %+v", it)
+	}
+	for _, id := range []string{"sku-inactive", "sku-zero-price", "sku-deleted"} {
+		if it := findItem(resSelectAll.GetCart(), id); it == nil || it.GetSelected() {
+			t.Fatalf("global select-all MUST NOT select unavailable %s, got %+v", id, it)
+		}
+	}
+
+	// 5. Explicit sku_ids with selected=true MUST NOT re-select inactive or missing SKUs.
+	resExplicit, err := srv.SetItemsSelected(ctx, &cartv1.SetItemsSelectedRequest{
+		SkuIds:   []string{"sku-inactive", "sku-zero-price", "sku-deleted"},
+		Selected: true,
+	})
+	if err != nil {
+		t.Fatalf("SetItemsSelected explicit unavailable: %v", err)
+	}
+	for _, id := range []string{"sku-inactive", "sku-zero-price", "sku-deleted"} {
+		if it := findItem(resExplicit.GetCart(), id); it == nil || it.GetSelected() {
+			t.Fatalf("explicit select MUST NOT select unavailable %s, got %+v", id, it)
+		}
+	}
+}

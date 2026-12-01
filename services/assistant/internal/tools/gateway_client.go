@@ -75,11 +75,22 @@ func NewHTTPGatewayClient(baseURL string, timeout time.Duration, cb *resilience.
 	}, nil
 }
 
-// ListBuyerOrders calls GET /api/v1/orders using the buyer's JWT.
+// ListBuyerOrders calls GET /api/v1/orders (page 1, page_size 20) using the buyer's JWT.
 func (c *HTTPGatewayClient) ListBuyerOrders(ctx context.Context, rawBearer, storefrontShopID, status string) ([]map[string]any, error) {
+	return c.ListBuyerOrdersPage(ctx, rawBearer, storefrontShopID, status, 1, 20)
+}
+
+// ListBuyerOrdersPage calls GET /api/v1/orders for a specific page/page_size using the buyer's JWT.
+func (c *HTTPGatewayClient) ListBuyerOrdersPage(ctx context.Context, rawBearer, storefrontShopID, status string, page, pageSize int) ([]map[string]any, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
 	q := url.Values{}
-	q.Set("page", "1")
-	q.Set("page_size", "20")
+	q.Set("page", fmt.Sprintf("%d", page))
+	q.Set("page_size", fmt.Sprintf("%d", pageSize))
 	if s := strings.TrimSpace(storefrontShopID); s != "" {
 		q.Set("storefront_shop_id", s)
 	}

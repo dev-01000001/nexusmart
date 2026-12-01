@@ -2,9 +2,15 @@ package tools_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/nexusmart/core/services/assistant/internal/resilience"
 	"github.com/nexusmart/core/services/assistant/internal/retriever"
@@ -172,6 +178,115 @@ func TestQABuyer12_AddToCartSKUCodeOutOfStockConfirmAndExecute(t *testing.T) {
 		}
 		if res.Data["sku_id"] != skuUUIDS || res.Data["sku_code"] != "GML-AC01-S" {
 			t.Errorf("unexpected confirmed data: %+v", res.Data)
+		}
+	})
+
+	t.Run("unscoped add_to_cart with non-existent SKU fails immediately without asking confirmation", func(t *testing.T) {
+		unscopedCC := tools.CallContext{
+			UserID:    "buyer-3",
+			UserRole:  "buyer",
+			ShopID:    "",
+			RawBearer: "Bearer buyer-own-jwt",
+		}
+		callsBefore := gw.addCartCalls
+		res := reg.Execute(ctx, unscopedCC, tools.ToolAddToCart, map[string]any{
+			"sku_id":   "SKU-NOT-EXIST-999",
+			"quantity": 1,
+		})
+		if res.OK || res.RequiresConfirmation || gw.addCartCalls != callsBefore {
+			t.Fatalf("unscoped missing SKU must fail immediately without confirmation, got res=%+v calls=%d", res, gw.addCartCalls)
+		}
+		if !strings.Contains(strings.ToLower(res.Error), "không tồn tại") {
+			t.Fatalf("expected Vietnamese not-found message, got %q", res.Error)
+		}
+	})
+}
+
+func TestReview10_GetOrderStatusOrderCodePaginationAndCap(t *testing.T) {
+	t.Parallel()
+
+	var listCalls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/orders/") {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":{"code":"NOT_FOUND","message":"order not found"}}`))
+			return
+		}
+		if r.URL.Path == "/api/v1/orders" {
+			listCalls.Add(1)
+			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+			if page <= 0 {
+				page = 1
+			}
+			pageSize, _ := strconv.Atoi(r.URL.Query().Get("page_size"))
+			if pageSize <= 0 {
+				pageSize = 20
+			}
+			items := make([]map[string]any, 0, pageSize)
+			for i := 0; i < pageSize; i++ {
+				seq := (page-1)*pageSize + i + 1
+				items = append(items, map[string]any{
+					"id":                 fmt.Sprintf("00000000-0000-4000-8000-%012d", seq),
+					"order_code":         fmt.Sprintf("NM-20261101-ORD%05d", seq),
+					"shop_id":            "shop-gml",
+					"storefront_shop_id": "shop-gml",
+					"sales_channel":      "STOREFRONT",
+					"status":             "COMPLETED",
+					"total_payable_vnd":  int64(250000),
+				})
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"items":     items,
+				"page":      page,
+				"page_size": pageSize,
+				"total":     120,
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	gwClient, err := tools.NewHTTPGatewayClient(srv.URL, 5*time.Second, nil)
+	if err != nil {
+		t.Fatalf("NewHTTPGatewayClient: %v", err)
+	}
+	reg := tools.NewRegistry(nil, nil, gwClient, testGuardrail{}, nil)
+	cc := tools.CallContext{
+		UserID:    "buyer-3",
+		UserRole:  "buyer",
+		ShopID:    "shop-gml",
+		RawBearer: "Bearer buyer-jwt-page",
+	}
+
+	t.Run("finds order_code on page 3 (order #45)", func(t *testing.T) {
+		listCalls.Store(0)
+		res := reg.Execute(context.Background(), cc, tools.ToolGetOrderStatus, map[string]any{
+			"order_id": "NM-20261101-ORD00045",
+		})
+		if !res.OK {
+			t.Fatalf("expected order #45 on page 3 to be found, got %+v (listCalls=%d)", res, listCalls.Load())
+		}
+		ord, ok := res.Data["order"].(map[string]any)
+		if !ok || ord["order_code"] != "NM-20261101-ORD00045" {
+			t.Fatalf("unexpected matched order: %+v", res.Data)
+		}
+		if got := listCalls.Load(); got != 3 {
+			t.Fatalf("expected exactly 3 paginated list calls, got %d", got)
+		}
+	})
+
+	t.Run("stops at max 5 pages cap when order_code is beyond page 5", func(t *testing.T) {
+		listCalls.Store(0)
+		res := reg.Execute(context.Background(), cc, tools.ToolGetOrderStatus, map[string]any{
+			"order_id": "NM-20261101-ORD00105",
+		})
+		if res.OK {
+			t.Fatalf("order #105 beyond 5-page cap should not match, got %+v", res)
+		}
+		if got := listCalls.Load(); got != 5 {
+			t.Fatalf("expected pagination cap at exactly 5 pages, got %d calls", got)
 		}
 	})
 }

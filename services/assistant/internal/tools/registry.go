@@ -349,11 +349,9 @@ func (r *Registry) execGetOrderStatus(ctx context.Context, cc CallContext, args 
 			if errors.As(err, &statusErr) &&
 				(statusErr.StatusCode == http.StatusNotFound || statusErr.StatusCode == http.StatusBadRequest) &&
 				!isUUIDString(orderID) {
-				if orders, listErr := r.gw.ListBuyerOrders(ctx, cc.RawBearer, cc.ShopID, ""); listErr == nil {
-					if matched := findOrderByCodeOrID(orders, orderID); matched != nil {
-						order = matched
-						err = nil
-					}
+				if matched := r.lookupBuyerOrderByCode(ctx, cc, orderID); matched != nil {
+					order = matched
+					err = nil
 				}
 			}
 		}
@@ -434,16 +432,20 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 
 	scopedShop := strings.TrimSpace(cc.ShopID)
 	skuInfo, skuErr := r.resolveSKUForCart(ctx, scopedShop, skuID)
+	if errors.Is(skuErr, retriever.ErrSKUNotFound) {
+		errMsg := "Sản phẩm không tồn tại hoặc đã ngừng bán."
+		if scopedShop != "" {
+			errMsg = "Sản phẩm không thuộc cửa hàng này hoặc đã ngừng bán."
+		}
+		return Result{
+			Name:    ToolAddToCart,
+			OK:      false,
+			Private: true,
+			Error:   errMsg,
+		}
+	}
 	if scopedShop != "" {
 		if skuErr != nil {
-			if errors.Is(skuErr, retriever.ErrSKUNotFound) {
-				return Result{
-					Name:    ToolAddToCart,
-					OK:      false,
-					Private: true,
-					Error:   "Sản phẩm không thuộc cửa hàng này hoặc đã ngừng bán.",
-				}
-			}
 			r.log.Warn("add_to_cart sku verification failed", slog.String("sku_id", skuID), slog.String("error", skuErr.Error()))
 			return Result{
 				Name:    ToolAddToCart,
@@ -465,7 +467,7 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 			Name:    ToolAddToCart,
 			OK:      false,
 			Private: true,
-			Error:   "Sản phẩm không thuộc cửa hàng này hoặc đã ngừng bán.",
+			Error:   "Sản phẩm không tồn tại hoặc đã ngừng bán.",
 		}
 	}
 
@@ -609,6 +611,9 @@ func (r *Registry) resolveSKUForCart(ctx context.Context, scopedShop, rawSKU str
 	// Fallback: resolve human-readable sku_code (e.g. GML-AC01-S) within scopedShop via catalog search,
 	// then verify authoritative ownership/active/stock via GetSKU.
 	if r.productRet == nil {
+		if scopedShop == "" {
+			return nil, nil
+		}
 		return nil, retriever.ErrSKUNotFound
 	}
 	hits, _, err := r.productRet.Search(ctx, retriever.SearchQuery{
@@ -1204,6 +1209,41 @@ func normalizeOrderStatusFilter(raw string) string {
 func isUUIDString(s string) bool {
 	_, err := uuid.Parse(strings.TrimSpace(s))
 	return err == nil
+}
+
+// ponytail: GET /api/v1/orders does not support filtering by order_code, so order_code fallback
+// paginates up to 5 pages x 20 orders (100 recent orders) per lookup.
+// Upgrade path: add an order_code filter to GET /api/v1/orders and OrderService.ListOrders.
+const (
+	maxOrderCodeLookupPages = 5
+	orderCodeLookupPageSize = 20
+)
+
+type buyerOrdersPageLister interface {
+	ListBuyerOrdersPage(ctx context.Context, rawBearer, storefrontShopID, status string, page, pageSize int) ([]map[string]any, error)
+}
+
+func (r *Registry) lookupBuyerOrderByCode(ctx context.Context, cc CallContext, orderCode string) map[string]any {
+	if pager, ok := r.gw.(buyerOrdersPageLister); ok {
+		for page := 1; page <= maxOrderCodeLookupPages; page++ {
+			orders, err := pager.ListBuyerOrdersPage(ctx, cc.RawBearer, cc.ShopID, "", page, orderCodeLookupPageSize)
+			if err != nil {
+				return nil
+			}
+			if matched := findOrderByCodeOrID(orders, orderCode); matched != nil {
+				return matched
+			}
+			if len(orders) < orderCodeLookupPageSize {
+				return nil
+			}
+		}
+		return nil
+	}
+	orders, err := r.gw.ListBuyerOrders(ctx, cc.RawBearer, cc.ShopID, "")
+	if err != nil {
+		return nil
+	}
+	return findOrderByCodeOrID(orders, orderCode)
 }
 
 func findOrderByCodeOrID(orders []map[string]any, target string) map[string]any {

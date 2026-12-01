@@ -142,8 +142,8 @@ func TestW3B_E4_FromCartUnavailableItem(t *testing.T) {
 			FromCart:       true,
 			PaymentMethod:  orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_VIETQR,
 		})
-		if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "shopping cart is empty") {
-			t.Fatalf("E4 violation: expected existing empty-cart FailedPrecondition, got %v", err)
+		if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "NO_SELECTED_ITEMS") {
+			t.Fatalf("E4 violation: expected NO_SELECTED_ITEMS FailedPrecondition, got %v", err)
 		}
 	})
 }

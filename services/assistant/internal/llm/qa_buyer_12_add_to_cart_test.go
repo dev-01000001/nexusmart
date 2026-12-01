@@ -136,4 +136,49 @@ func TestQABuyer12_AddToCartIntentSKUCodeAndMultiTurnFlow(t *testing.T) {
 			t.Errorf("unexpected out-of-stock text:\n%s", oosOut)
 		}
 	})
+
+	t.Run("turn 2 naming a new product without SKU searches instead of hijacking SKU from turn 1 history", func(t *testing.T) {
+		history := []Message{
+			{Role: RoleUser, Content: "Thêm mã SKU GML-AC01-S vào giỏ hàng"},
+			{Role: RoleAssistant, Content: "Đã thêm sản phẩm (mã SKU GML-AC01-S) vào giỏ hàng."},
+			{Role: RoleUser, Content: "Thêm 1 bình hoa gốm xanh vào giỏ hàng"},
+		}
+		tc, _ := runStep(history)
+		if tc == nil || tc.Name != "search_products" {
+			t.Fatalf("expected search_products for new product name in turn 2 (not old SKU from history), got %+v", tc)
+		}
+		q, _ := tc.Arguments["query"].(string)
+		if !strings.Contains(strings.ToLower(q), "binh hoa") {
+			t.Fatalf("expected search query for binh hoa gom xanh, got %q", q)
+		}
+	})
+
+	t.Run("turn 2 explicit new SKU in lastUser overrides older SKU in history", func(t *testing.T) {
+		history := []Message{
+			{Role: RoleUser, Content: "Thêm mã SKU GML-AC01-S vào giỏ hàng"},
+			{Role: RoleAssistant, Content: "Bạn muốn xác nhận thêm GML-AC01-S vào giỏ?"},
+			{Role: RoleUser, Content: "Thêm mã SKU GML-AC02-L số lượng 2 vào giỏ hàng"},
+		}
+		tc, _ := runStep(history)
+		if tc == nil || tc.Name != "add_to_cart" {
+			t.Fatalf("expected add_to_cart for explicit new SKU, got %+v", tc)
+		}
+		if tc.Arguments["sku_id"] != "GML-AC02-L" || tc.Arguments["quantity"] != 2 {
+			t.Fatalf("expected sku_id=GML-AC02-L quantity=2, got %+v", tc.Arguments)
+		}
+	})
+
+	t.Run("turn 2 bare confirmation without product name falls back to SKU from history", func(t *testing.T) {
+		for _, confirmMsg := range []string{"Đồng ý thêm vào giỏ hàng", "Xác nhận thêm vào giỏ", "Thêm vào giỏ"} {
+			history := []Message{
+				{Role: RoleUser, Content: "Thêm mã SKU GML-AC01-S vào giỏ hàng"},
+				{Role: RoleAssistant, Content: "Bạn muốn xác nhận thêm GML-AC01-S vào giỏ?"},
+				{Role: RoleUser, Content: confirmMsg},
+			}
+			tc, _ := runStep(history)
+			if tc == nil || tc.Name != "add_to_cart" || tc.Arguments["sku_id"] != "GML-AC01-S" {
+				t.Fatalf("confirmMsg=%q: expected add_to_cart(GML-AC01-S) from history, got %+v", confirmMsg, tc)
+			}
+		}
+	})
 }

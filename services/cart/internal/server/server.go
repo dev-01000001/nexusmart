@@ -375,16 +375,24 @@ func (s *Server) SetItemsSelected(ctx context.Context, req *cartv1.SetItemsSelec
 	}
 
 	targetSKUs := candidates
-	if len(candidates) > 0 && shopID != "" {
+	if len(candidates) > 0 && (req.GetSelected() || shopID != "") {
 		skuMap, err := s.fetchSKUsBatch(ctx, candidates)
 		if err != nil {
 			return nil, err
 		}
 		targetSKUs = make([]string, 0, len(candidates))
 		for _, id := range candidates {
-			if sk, ok := skuMap[id]; ok && sk.GetShopId() == shopID {
-				targetSKUs = append(targetSKUs, id)
+			sk, ok := skuMap[id]
+			if !ok {
+				continue
 			}
+			if shopID != "" && sk.GetShopId() != shopID {
+				continue
+			}
+			if req.GetSelected() && (!sk.GetIsActive() || sk.GetPriceVnd() <= 0) {
+				continue
+			}
+			targetSKUs = append(targetSKUs, id)
 		}
 	}
 
