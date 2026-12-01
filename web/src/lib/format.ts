@@ -31,6 +31,47 @@ export function formatVnd(amount: number): string {
 }
 
 /**
+ * Formats a product card price or price range (`199.000₫` or `199.000₫ – 259.000₫`).
+ * Returns a single price when `maxVnd` is missing, non-finite, or `<= minVnd`.
+ */
+export function formatPriceRangeVnd(minVnd: number, maxVnd?: number | null): string {
+  if (!Number.isFinite(minVnd)) return "0₫";
+  const safeMin = Math.trunc(minVnd);
+  if (typeof maxVnd === "number" && Number.isFinite(maxVnd)) {
+    const safeMax = Math.trunc(maxVnd);
+    if (safeMax > safeMin) {
+      return `${formatVnd(safeMin)} – ${formatVnd(safeMax)}`;
+    }
+  }
+  return formatVnd(safeMin);
+}
+
+/**
+ * Resolves the highest variant price (> min price) for a product card, preferring an explicit
+ * `maxPrice` and falling back to scanning `skus`. Returns `undefined` when all prices match.
+ */
+export function resolveProductMaxPrice(product: {
+  price: number;
+  maxPrice?: number | null;
+  skus?: ReadonlyArray<{ price: number }> | null;
+}): number | undefined {
+  if (!Number.isFinite(product.price)) return undefined;
+  const min = Math.trunc(product.price);
+  if (typeof product.maxPrice === "number" && Number.isFinite(product.maxPrice)) {
+    const max = Math.trunc(product.maxPrice);
+    return max > min ? max : undefined;
+  }
+  let high = min;
+  for (const sku of product.skus ?? []) {
+    if (typeof sku.price === "number" && Number.isFinite(sku.price)) {
+      const p = Math.trunc(sku.price);
+      if (p > high) high = p;
+    }
+  }
+  return high > min ? high : undefined;
+}
+
+/**
  * Formats a signed VND delta with explicit + or true minus (`+1.250.000₫`, `−420.000₫`, `0₫`).
  */
 export function formatSignedVnd(delta: number): string {

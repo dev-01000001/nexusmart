@@ -37,10 +37,13 @@ import {
   DEFAULT_SEARCH_PAGE_SIZE,
   normalizeSearchResponse,
   normalizeSearchSort,
+  parseMinRatingX100,
   parseNonNegativeInt,
+  resolveSpellingSuggestion,
   runFallbackProductSearch,
   sanitizeSearchImageUrl,
   SEARCH_PRICE_PRESETS,
+  SEARCH_RATING_OPTIONS,
   SEARCH_SORT_LABELS,
   VALID_SEARCH_SORTS,
   type NormalizedSearchResponse,
@@ -80,6 +83,7 @@ export function SiteSearchResults({
   initialSort = "relevance",
   initialMinPrice,
   initialMaxPrice,
+  initialMinRatingX100,
   initialPage = 1,
   fallbackProducts,
   categories = [],
@@ -96,6 +100,10 @@ export function SiteSearchResults({
   const [maxPrice, setMaxPrice] = useState<number | undefined>(() =>
     parseNonNegativeInt(initialMaxPrice)
   );
+  const [minRatingX100, setMinRatingX100] = useState<number | undefined>(() => {
+    const parsed = parseMinRatingX100(initialMinRatingX100);
+    return parsed.ok && parsed.value !== undefined && parsed.value > 0 ? parsed.value : undefined;
+  });
   const [minPriceInput, setMinPriceInput] = useState(
     parseNonNegativeInt(initialMinPrice) !== undefined
       ? String(parseNonNegativeInt(initialMinPrice))
@@ -156,11 +164,12 @@ export function SiteSearchResults({
       category,
       minPrice,
       maxPrice,
+      minRatingX100,
       sort,
       page,
     });
     router.replace(nextUrl, { scroll: false });
-  }, [query, category, minPrice, maxPrice, sort, page, router]);
+  }, [query, category, minPrice, maxPrice, minRatingX100, sort, page, router]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -169,6 +178,7 @@ export function SiteSearchResults({
       category: category.trim(),
       ...(minPrice !== undefined ? { min_price: minPrice } : {}),
       ...(maxPrice !== undefined ? { max_price: maxPrice } : {}),
+      ...(minRatingX100 !== undefined ? { min_rating_x100: minRatingX100 } : {}),
       sort,
       page,
       page_size: DEFAULT_SEARCH_PAGE_SIZE,
@@ -179,6 +189,9 @@ export function SiteSearchResults({
     if (params.category) sp.set("category", params.category);
     if (params.min_price !== undefined) sp.set("min_price", String(params.min_price));
     if (params.max_price !== undefined) sp.set("max_price", String(params.max_price));
+    if (params.min_rating_x100 !== undefined) {
+      sp.set("min_rating_x100", String(params.min_rating_x100));
+    }
     sp.set("sort", params.sort);
     sp.set("page", String(params.page));
     sp.set("page_size", String(params.page_size));
@@ -227,7 +240,18 @@ export function SiteSearchResults({
 
     void run();
     return () => controller.abort();
-  }, [query, category, minPrice, maxPrice, sort, page, shopId, fallbackProducts, retryTick]);
+  }, [
+    query,
+    category,
+    minPrice,
+    maxPrice,
+    minRatingX100,
+    sort,
+    page,
+    shopId,
+    fallbackProducts,
+    retryTick,
+  ]);
 
   const categoryLabelBySlug = useMemo(() => {
     const map = new Map<string, string>();
@@ -252,16 +276,22 @@ export function SiteSearchResults({
   }, [result.facets.categories, categories, categoryLabelBySlug]);
 
   const spellingSuggestion = useMemo(() => {
-    if (loading || errorMessage || result.items.length > 0 || !query.trim()) return null;
-    return suggestSpelling(query);
-  }, [loading, errorMessage, result.items.length, query]);
+    if (loading || errorMessage || result.items.length > 0) return null;
+    return resolveSpellingSuggestion({
+      query,
+      serverDidYouMean: result.didYouMean,
+      fallbackSuggest: suggestSpelling,
+    });
+  }, [loading, errorMessage, result.items.length, result.didYouMean, query]);
 
   const totalPages = Math.max(1, Math.ceil(result.total / result.page_size));
   const safePage = Math.min(page, totalPages);
   const pageNumbers = useMemo(() => buildPageNumbers(safePage, totalPages), [safePage, totalPages]);
 
   const sheetFilterCount =
-    (category ? 1 : 0) + (minPrice !== undefined || maxPrice !== undefined ? 1 : 0);
+    (category ? 1 : 0) +
+    (minPrice !== undefined || maxPrice !== undefined ? 1 : 0) +
+    (minRatingX100 !== undefined ? 1 : 0);
   const activeFilterCount = sheetFilterCount + (sort !== "relevance" ? 1 : 0);
 
   const hasActiveFilters = Boolean(query.trim() || activeFilterCount > 0);
@@ -311,6 +341,7 @@ export function SiteSearchResults({
     setCategory("");
     setMinPrice(undefined);
     setMaxPrice(undefined);
+    setMinRatingX100(undefined);
     setMinPriceInput("");
     setMaxPriceInput("");
     setPriceInputError(null);
@@ -323,6 +354,7 @@ export function SiteSearchResults({
     setSort("relevance");
     setMinPrice(undefined);
     setMaxPrice(undefined);
+    setMinRatingX100(undefined);
     setMinPriceInput("");
     setMaxPriceInput("");
     setPriceInputError(null);
@@ -355,6 +387,11 @@ export function SiteSearchResults({
     category,
     onSelectCategory: (next: string) => {
       setCategory(next);
+      setPage(1);
+    },
+    minRatingX100,
+    onSelectMinRating: (next?: number) => {
+      setMinRatingX100(next);
       setPage(1);
     },
     activePresetId,
@@ -516,6 +553,25 @@ export function SiteSearchResults({
                   <span>
                     {minPrice !== undefined ? formatVnd(minPrice) : "0₫"} đến{" "}
                     {maxPrice !== undefined ? formatVnd(maxPrice) : "không giới hạn"}
+                  </span>
+                  <X className="size-3.5" aria-hidden="true" />
+                </Button>
+              )}
+              {minRatingX100 !== undefined && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
+                  aria-label={`Bỏ lọc đánh giá ${SEARCH_RATING_OPTIONS.find((o) => o.value === minRatingX100)?.label ?? `Từ ${(minRatingX100 / 100).toFixed(1).replace(/\.0$/, "")}★`}`}
+                  onClick={() => {
+                    setMinRatingX100(undefined);
+                    setPage(1);
+                  }}
+                >
+                  <span>
+                    {SEARCH_RATING_OPTIONS.find((o) => o.value === minRatingX100)?.label ??
+                      `Từ ${(minRatingX100 / 100).toFixed(1).replace(/\.0$/, "")}★`}
                   </span>
                   <X className="size-3.5" aria-hidden="true" />
                 </Button>
@@ -712,6 +768,7 @@ export function SiteSearchResults({
                           <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 pt-0.5">
                             <Money
                               vnd={item.priceVnd}
+                              maxVnd={item.maxPriceVnd}
                               compareAtVnd={hasDiscount ? item.originalPriceVnd : undefined}
                               size={isWide ? "lg" : "md"}
                             />
@@ -759,6 +816,7 @@ export function SiteSearchResults({
                               category,
                               minPrice,
                               maxPrice,
+                              minRatingX100,
                               sort,
                               page: Math.max(1, safePage - 1),
                             })}
@@ -786,6 +844,7 @@ export function SiteSearchResults({
                                   category,
                                   minPrice,
                                   maxPrice,
+                                  minRatingX100,
                                   sort,
                                   page: entry,
                                 })}
@@ -809,6 +868,7 @@ export function SiteSearchResults({
                               category,
                               minPrice,
                               maxPrice,
+                              minRatingX100,
                               sort,
                               page: Math.min(totalPages, safePage + 1),
                             })}

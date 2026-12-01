@@ -13,6 +13,11 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { focusAndShakeInvalid } from "@/features/commerce/formFeedback";
 import { ApiError, api } from "@/lib/api";
+import {
+  VN_PHONE_ERROR_MESSAGE,
+  isValidVietnamesePhone,
+  normalizeVietnamesePhone,
+} from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { safeNextPath } from "./accountTypes";
 import { resolvePostLoginPath, type AuthVariant } from "./authRedirect";
@@ -497,7 +502,7 @@ function RegisterFormInner({
     e.preventDefault();
     const cleanName = fullName.trim();
     const cleanEmail = email.trim();
-    const cleanPhone = phone.replace(/\s+/g, "").trim();
+    const cleanPhone = normalizeVietnamesePhone(phone);
 
     const nextErrors: Partial<Record<RegFieldKey, string>> = {};
     if (cleanName.length < 2) {
@@ -506,8 +511,8 @@ function RegisterFormInner({
     if (!EMAIL_RE.test(cleanEmail)) {
       nextErrors.email = "Email chưa đúng định dạng.";
     }
-    if (cleanPhone && !/^0\d{9,10}$/.test(cleanPhone)) {
-      nextErrors.phone = "Số điện thoại cần 10 hoặc 11 chữ số, bắt đầu bằng 0.";
+    if (cleanPhone && !isValidVietnamesePhone(cleanPhone)) {
+      nextErrors.phone = VN_PHONE_ERROR_MESSAGE;
     }
     if (password.length < 8) {
       nextErrors.password = "Mật khẩu cần tối thiểu 8 ký tự.";

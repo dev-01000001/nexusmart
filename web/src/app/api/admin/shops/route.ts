@@ -8,40 +8,106 @@ import {
   ALLOWED_SHOP_STATUSES,
   parseOptionalPositiveInt,
 } from "@/features/admin/AdminConfigValidators";
+import {
+  ADMIN_SHOPS_MAX_KEYWORD_LEN,
+  ADMIN_SHOP_STATUS_TABS,
+  createEmptyShopTabCounts,
+  type ShopFilterTab,
+  type ShopTabCounts,
+} from "@/features/admin/AdminShopsHelpers";
 
-export const GET = apiRoute(async (req) => {
-  const session = await assertCapability("shops.read");
-  const q = req.nextUrl.searchParams;
-  const rawStatus = (q.get("status") ?? "").trim().toUpperCase();
-  const status = (ALLOWED_SHOP_STATUSES as readonly string[]).includes(rawStatus)
-    ? rawStatus
-    : undefined;
+interface GwAdminShopsPage {
+  items: GatewayShop[];
+  page: number;
+  page_size: number;
+  total: number;
+}
 
-  const rawBankPending = (q.get("bank_review_pending") ?? "").trim().toLowerCase();
-  const bankReviewPending =
-    rawBankPending === "true" || rawBankPending === "1" ? "true" : undefined;
-  if (bankReviewPending && !roleHasCapability(session.user.role, "shops.bank.read")) {
-    throw new GatewayError("forbidden");
+function parseAdminShopsKeyword(raw: string | null): string | undefined {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > ADMIN_SHOPS_MAX_KEYWORD_LEN) {
+    throw new GatewayError("invalid", "INVALID_KEYWORD");
   }
+  return trimmed;
+}
 
-  const data = await gw<{ items: GatewayShop[]; page: number; page_size: number; total: number }>(
-    "/api/v1/admin/shops",
-    {
+async function fetchShopTabCounts(canReadBank: boolean, keyword?: string): Promise<ShopTabCounts> {
+  const counts = createEmptyShopTabCounts();
+  const specs: Array<{ key: ShopFilterTab; query: Record<string, string | number | undefined> }> = [
+    { key: "all", query: { keyword, page: 1, page_size: 1 } },
+    ...ADMIN_SHOP_STATUS_TABS.map((status) => ({
+      key: status as ShopFilterTab,
+      query: { status, keyword, page: 1, page_size: 1 },
+    })),
+    ...(canReadBank
+      ? [
+          {
+            key: "BANK_REVIEW_PENDING" as ShopFilterTab,
+            query: { bank_review_pending: "true", keyword, page: 1, page_size: 1 },
+          },
+        ]
+      : []),
+  ];
+
+  const outcomes = await Promise.allSettled(
+    specs.map((spec) => gw<GwAdminShopsPage>("/api/v1/admin/shops", { query: spec.query }))
+  );
+  outcomes.forEach((outcome, idx) => {
+    const key = specs[idx].key;
+    if (outcome.status === "fulfilled" && typeof outcome.value?.total === "number") {
+      counts[key] = Math.max(0, Math.trunc(outcome.value.total));
+    }
+  });
+  return counts;
+}
+
+export const GET = apiRoute(
+  async (req) => {
+    const session = await assertCapability("shops.read");
+    const q = req.nextUrl.searchParams;
+    const keyword = parseAdminShopsKeyword(q.get("keyword"));
+
+    if (q.get("tab_counts_only") === "true") {
+      const canReadBank = roleHasCapability(session.user.role, "shops.bank.read");
+      const tabCounts = await fetchShopTabCounts(canReadBank, keyword);
+      return Response.json({ tab_counts: tabCounts }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    const rawStatus = (q.get("status") ?? "").trim().toUpperCase();
+    const status = (ALLOWED_SHOP_STATUSES as readonly string[]).includes(rawStatus)
+      ? rawStatus
+      : undefined;
+
+    const rawBankPending = (q.get("bank_review_pending") ?? "").trim().toLowerCase();
+    const bankReviewPending =
+      rawBankPending === "true" || rawBankPending === "1" ? "true" : undefined;
+    if (bankReviewPending && !roleHasCapability(session.user.role, "shops.bank.read")) {
+      throw new GatewayError("forbidden");
+    }
+
+    const data = await gw<GwAdminShopsPage>("/api/v1/admin/shops", {
       query: {
         status,
         bank_review_pending: bankReviewPending,
+        keyword,
         page: parseOptionalPositiveInt(q.get("page"), 10000),
         page_size: parseOptionalPositiveInt(q.get("page_size"), 100),
       },
-    }
-  );
-  return Response.json(
-    {
-      items: data.items ?? [],
-      page: data.page ?? 1,
-      page_size: data.page_size ?? 20,
-      total: data.total ?? 0,
+    });
+    return Response.json(
+      {
+        items: data.items ?? [],
+        page: data.page ?? 1,
+        page_size: data.page_size ?? 20,
+        total: data.total ?? 0,
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  },
+  {
+    messages: {
+      INVALID_KEYWORD: "Từ khóa tìm kiếm không được vượt quá 100 ký tự.",
     },
-    { headers: { "Cache-Control": "no-store" } }
-  );
-});
+  }
+);

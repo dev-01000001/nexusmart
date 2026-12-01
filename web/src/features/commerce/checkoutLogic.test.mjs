@@ -14,6 +14,7 @@ import {
 import {
   buildCheckoutPreviewKey,
   canSubmitCheckoutOrder,
+  computeShopVoucherMinOrderBase,
   enrichCartGroups,
   formatAddressLine,
   formatCarrierLabel,
@@ -256,11 +257,46 @@ test("voucher formatting and eligibility reasons handle fixed, percent, exhauste
     ineligible_reason: "",
   };
   assert.equal(formatVoucherHeadline(pct), "Giảm 10% (tối đa 50.000₫)");
-  assert.match(formatVoucherIneligibleReason(pct, 200000) ?? "", /100\.000₫/);
+  assert.equal(formatVoucherIneligibleReason(pct, 200000), "Mua thêm 100.000₫ để dùng mã này");
   assert.equal(formatVoucherIneligibleReason(pct, 350000), null);
   assert.match(
     formatVoucherIneligibleReason({ ...pct, remaining_quota: 0 }, 350000) ?? "",
     /hết lượt/i
+  );
+
+  // Backend services/promotion checks shop voucher min_order against afterItem = subtotal - flash - shopProgram
+  const baseWithFlash = computeShopVoucherMinOrderBase({
+    subtotalVnd: 300_000,
+    flashDiscountVnd: 45_000,
+    shopProgramDiscountVnd: 0,
+  });
+  assert.equal(baseWithFlash, 255_000);
+  assert.equal(
+    formatVoucherIneligibleReason(pct, baseWithFlash),
+    "Mua thêm 45.000₫ để dùng mã này"
+  );
+
+  const baseWithProgramAndFlash = computeShopVoucherMinOrderBase({
+    subtotalVnd: 500_000,
+    flashDiscountVnd: 120_000,
+    shopProgramDiscountVnd: 80_000,
+  });
+  assert.equal(baseWithProgramAndFlash, 300_000);
+  assert.equal(formatVoucherIneligibleReason(pct, baseWithProgramAndFlash), null);
+
+  assert.equal(
+    computeShopVoucherMinOrderBase({
+      subtotalVnd: 100_000,
+      flashDiscountVnd: 150_000,
+      shopProgramDiscountVnd: 20_000,
+    }),
+    0
+  );
+
+  const nowMs = Date.parse("2026-12-02T00:00:00Z");
+  assert.equal(
+    formatVoucherIneligibleReason({ ...pct, starts_at: "2026-12-03T00:00:00Z" }, 400_000, nowMs),
+    "Mã giảm giá chưa đến thời gian áp dụng."
   );
 });
 

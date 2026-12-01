@@ -44,6 +44,7 @@ import { ProductAddonStrip } from "@/features/commerce/ProductAddonStrip";
 import { SiteLoadingSkeleton } from "@/features/commerce/ui/SiteLoadingSkeleton";
 import { SitePageFrame, SitePageHeader } from "@/features/commerce/ui/SitePageFrame";
 import {
+  computeShopVoucherMinOrderBase,
   enrichCartGroups,
   formatVoucherHeadline,
   formatVoucherIneligibleReason,
@@ -355,6 +356,11 @@ export function CartClient({
   const subtotal = breakdown?.total_subtotal_vnd ?? rawAvailableSubtotal;
   const flashDiscount = breakdown?.total_flash_sale_discount_vnd ?? 0;
   const shopProgramDiscount = breakdown?.total_shop_program_discount_vnd ?? 0;
+  const voucherMinOrderBase = computeShopVoucherMinOrderBase({
+    subtotalVnd: subtotal,
+    flashDiscountVnd: flashDiscount,
+    shopProgramDiscountVnd: shopProgramDiscount,
+  });
   const shopVoucherDiscount = breakdown?.total_shop_voucher_discount_vnd ?? 0;
   const shopFreeshipDiscount = breakdown?.total_shop_freeship_discount_vnd ?? 0;
   const totalDiscount = breakdown?.total_discount_vnd ?? 0;
@@ -1108,7 +1114,7 @@ export function CartClient({
                         {shopVouchers.map((voucher) => {
                           const reason = formatVoucherIneligibleReason(
                             voucher,
-                            subtotal,
+                            voucherMinOrderBase,
                             anchorNowMs
                           );
                           const eligible = reason === null;
@@ -1155,7 +1161,7 @@ export function CartClient({
                                   </span>
                                 ) : (
                                   <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
-                                    {shortVoucherHint(voucher, subtotal, anchorNowMs)}
+                                    {shortVoucherHint(voucher, voucherMinOrderBase, anchorNowMs)}
                                   </span>
                                 )}
                               </button>

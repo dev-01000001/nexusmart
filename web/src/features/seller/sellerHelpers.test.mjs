@@ -185,6 +185,45 @@ test("validateShopRegisterInput whitelists fields and strips client shop_id/user
     false
   );
 
+  // Strict VN phone rules matching services/user (via @/lib/phone):
+  // reject invalid prefixes (01x/00x/04x/06x), 9-digit mobile, 11-digit mobile, 10-digit landline
+  for (const invalidPhone of [
+    "0123456789",
+    "0012345678",
+    "0412345678",
+    "090123456",
+    "09012345678",
+    "0281234567",
+  ]) {
+    const res = validateShopRegisterInput({
+      name: "Shop Hợp Lệ",
+      pickup_address_id: "addr-1",
+      contact_phone: invalidPhone,
+      business_license_doc: "GPKD-010203",
+    });
+    assert.equal(res.ok, false, `expected invalid phone ${invalidPhone} to be rejected`);
+    if (!res.ok) {
+      assert.equal(res.code, "INVALID_CONTACT_PHONE");
+    }
+  }
+
+  // Accept valid +84 mobile and 11-digit 02x landline, normalized consistently
+  for (const [rawPhone, normalized] of [
+    ["+84 912-345-678", "+84912345678"],
+    ["028 3822 1234", "02838221234"],
+  ]) {
+    const res = validateShopRegisterInput({
+      name: "Shop Hợp Lệ",
+      pickup_address_id: "addr-1",
+      contact_phone: rawPhone,
+      business_license_doc: "GPKD-010203",
+    });
+    assert.equal(res.ok, true, `expected valid phone ${rawPhone} to be accepted`);
+    if (res.ok) {
+      assert.equal(res.payload.contact_phone, normalized);
+    }
+  }
+
   // business_license_doc is mandatory to match services/user RegisterShop
   for (const emptyLicense of [undefined, "", "   "]) {
     const missingLic = validateShopRegisterInput({

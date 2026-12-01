@@ -225,3 +225,50 @@ test("mergeProducts uses backend-resolved category for content-enriched products
   assert.equal(mapped.categorySlug, "ao-khoac");
   assert.equal(mapped.categoryName, "Áo khoác");
 });
+
+test("mergeProducts preserves maxPrice when active SKUs have distinct prices", () => {
+  const gwCats = [{ id: "cat-1", slug: "ao-thun", name: "Áo thun" }];
+  const multiPriceProduct = {
+    id: "prod-range-1",
+    shop_id: "shop-1",
+    category_id: "cat-1",
+    name: "Áo thun nhiều giá",
+    slug: "ao-thun-nhieu-gia",
+    status: "APPROVED",
+    min_price_vnd: 189000,
+    max_price_vnd: 259000,
+    skus: [
+      { id: "sku-s", sku_code: "AT-S", price_vnd: 189000, available_stock: 5, is_active: true },
+      { id: "sku-xl", sku_code: "AT-XL", price_vnd: 259000, available_stock: 3, is_active: true },
+    ],
+  };
+  const samePriceProduct = {
+    id: "prod-flat-1",
+    shop_id: "shop-1",
+    category_id: "cat-1",
+    name: "Áo thun đồng giá",
+    slug: "ao-thun-dong-gia",
+    status: "APPROVED",
+    min_price_vnd: 199000,
+    max_price_vnd: 199000,
+    skus: [
+      { id: "sku-m", sku_code: "AF-M", price_vnd: 199000, available_stock: 5, is_active: true },
+      { id: "sku-l", sku_code: "AF-L", price_vnd: 199000, available_stock: 4, is_active: true },
+    ],
+  };
+
+  const categoryIndex = mergeCategories(gwCats, [
+    { slug: "ao-thun", name: "Áo thun", description: "", featuredImage: "" },
+  ]);
+  const mapped = mergeProducts([multiPriceProduct, samePriceProduct], {
+    content: [],
+    categories: categoryIndex,
+    shopIdByBackend: new Map(),
+  });
+
+  assert.equal(mapped.length, 2);
+  assert.equal(mapped[0].price, 189000);
+  assert.equal(mapped[0].maxPrice, 259000);
+  assert.equal(mapped[1].price, 199000);
+  assert.equal(mapped[1].maxPrice, undefined);
+});

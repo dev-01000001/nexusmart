@@ -1,9 +1,10 @@
 import * as React from "react";
-import { formatVnd } from "@/lib/format";
+import { formatPriceRangeVnd, formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export interface MoneyProps {
   vnd: number;
+  maxVnd?: number;
   compareAtVnd?: number;
   size?: "sm" | "md" | "lg";
   className?: string;
@@ -15,14 +16,14 @@ const SIZE_CLASSES: Record<"sm" | "md" | "lg", string> = {
   lg: "text-lg leading-7 font-semibold",
 };
 
-export function Money({ vnd, compareAtVnd, size = "md", className }: MoneyProps) {
+export function Money({ vnd, maxVnd, compareAtVnd, size = "md", className }: MoneyProps) {
   const showCompare =
     typeof compareAtVnd === "number" && Number.isFinite(compareAtVnd) && compareAtVnd > vnd;
 
   return (
     <span className={cn("inline-flex flex-wrap items-baseline gap-1.5 tabular-nums", className)}>
       <span className={cn("font-medium text-foreground", SIZE_CLASSES[size])}>
-        {formatVnd(vnd)}
+        {formatPriceRangeVnd(vnd, maxVnd)}
       </span>
       {showCompare ? (
         <span className="text-xs text-muted-foreground line-through">

@@ -8,10 +8,12 @@ import {
   buildSearchFilterUrl,
   normalizeSearchResponse,
   normalizeSuggestResponse,
+  parseMinRatingX100,
   parseRecentSearches,
   parseSearchQueryParams,
   parseSuggestQuery,
   recentSearchStorageKey,
+  resolveSpellingSuggestion,
   runFallbackProductSearch,
   sanitizeSearchImageUrl,
   VALID_SEARCH_SORTS,
@@ -645,4 +647,137 @@ test("recent search history helpers deduplicate, cap at 6 and scope key by shopI
   assert.equal(history.includes("c"), false);
   assert.deepEqual(parseRecentSearches(JSON.stringify(history)), history);
   assert.deepEqual(parseRecentSearches("{bad json"), []);
+});
+
+test("parseMinRatingX100 and buildSearchFilterUrl handle 0..500 integer ratings and reject out-of-range values", () => {
+  assert.deepEqual(parseMinRatingX100(undefined), { ok: true, value: undefined });
+  assert.deepEqual(parseMinRatingX100(""), { ok: true, value: undefined });
+  assert.deepEqual(parseMinRatingX100("0"), { ok: true, value: 0 });
+  assert.deepEqual(parseMinRatingX100("300"), { ok: true, value: 300 });
+  assert.deepEqual(parseMinRatingX100("400"), { ok: true, value: 400 });
+  assert.deepEqual(parseMinRatingX100("500"), { ok: true, value: 500 });
+  assert.deepEqual(parseMinRatingX100("-1"), { ok: false });
+  assert.deepEqual(parseMinRatingX100("501"), { ok: false });
+  assert.deepEqual(parseMinRatingX100("4.5"), { ok: false });
+  assert.deepEqual(parseMinRatingX100("abc"), { ok: false });
+
+  assert.equal(
+    buildSearchFilterUrl({ q: "áo", minRatingX100: 400 }),
+    "/search?q=%C3%A1o&min_rating_x100=400"
+  );
+  assert.equal(buildSearchFilterUrl({ q: "áo", minRatingX100: 0 }), "/search?q=%C3%A1o");
+});
+
+test("GET /api/search route forwards valid min_rating_x100 and rejects out-of-range values with 400", async () => {
+  const { GET } = await import(pathToFileURL(resolve(WEB_SRC, "app/api/search/route.ts")).href);
+
+  const captured = [];
+  globalThis.__testSearchSite = () => ({
+    siteId: "site-a",
+    shopId: "shop-a",
+    host: "bach-dang.nexusmart.localhost",
+  });
+  globalThis.__testSearchGw = async (path, opts) => {
+    captured.push({ path, opts });
+    return {
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 12,
+      category_facets: [],
+      shop_facets: [],
+      did_you_mean: "áo thun cotton",
+      degraded_mode: "",
+      used_vector: false,
+    };
+  };
+
+  const okRes = await GET({
+    nextUrl: new URL(
+      "http://bach-dang.nexusmart.localhost/api/search?q=ao+thunn&min_rating_x100=400"
+    ),
+  });
+  assert.equal(okRes.status, 200);
+  const okBody = await okRes.json();
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].opts.query.min_rating_x100, 400);
+  assert.equal(okBody.didYouMean, "áo thun cotton");
+
+  const boundaryRes = await GET({
+    nextUrl: new URL("http://bach-dang.nexusmart.localhost/api/search?min_rating_x100=500"),
+  });
+  assert.equal(boundaryRes.status, 200);
+  assert.equal(captured.length, 2);
+  assert.equal(captured[1].opts.query.min_rating_x100, 500);
+
+  for (const badVal of ["-1", "501", "600", "4.5", "abc"]) {
+    const badRes = await GET({
+      nextUrl: new URL(
+        `http://bach-dang.nexusmart.localhost/api/search?q=ao&min_rating_x100=${encodeURIComponent(badVal)}`
+      ),
+    });
+    assert.equal(badRes.status, 400, `expected 400 for min_rating_x100=${badVal}`);
+    const errBody = await badRes.json();
+    assert.equal(errBody.error?.code, "INVALID_ARGUMENT");
+  }
+  // Gateway must not have been called for any rejected rating value.
+  assert.equal(captured.length, 2);
+});
+
+test("resolveSpellingSuggestion prefers server didYouMean and falls back to static dictionary only when empty", () => {
+  let fallbackCalled = 0;
+  const fallback = (q) => {
+    fallbackCalled += 1;
+    return q === "ao thunn" ? "áo thun" : null;
+  };
+
+  // Server suggestion takes priority over static dictionary.
+  assert.equal(
+    resolveSpellingSuggestion({
+      query: "ao thunn",
+      serverDidYouMean: "áo thun compact",
+      fallbackSuggest: fallback,
+    }),
+    "áo thun compact"
+  );
+  assert.equal(fallbackCalled, 0);
+
+  // Empty/missing server suggestion falls back to static dictionary (e.g. ListProducts fallback).
+  assert.equal(
+    resolveSpellingSuggestion({
+      query: "ao thunn",
+      serverDidYouMean: "",
+      fallbackSuggest: fallback,
+    }),
+    "áo thun"
+  );
+  assert.equal(fallbackCalled, 1);
+
+  assert.equal(
+    resolveSpellingSuggestion({
+      query: "ao thunn",
+      serverDidYouMean: undefined,
+      fallbackSuggest: fallback,
+    }),
+    "áo thun"
+  );
+  assert.equal(fallbackCalled, 2);
+
+  // Identical suggestion or empty query returns null.
+  assert.equal(
+    resolveSpellingSuggestion({
+      query: "Áo thun",
+      serverDidYouMean: "áo thun",
+      fallbackSuggest: fallback,
+    }),
+    null
+  );
+  assert.equal(
+    resolveSpellingSuggestion({
+      query: "   ",
+      serverDidYouMean: "áo thun",
+      fallbackSuggest: fallback,
+    }),
+    null
+  );
 });

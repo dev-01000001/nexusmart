@@ -1,14 +1,20 @@
 // Run: node --test web/src/app/(admin)/admin/moderation/moderationHelpers.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   ADMIN_MODERATION_PAGE_SIZE,
   buildAdminProductsQuery,
   clampModerationPage,
   createEmptyProductTabCounts,
+  getProductModerationActionState,
   normalizeProductTabCounts,
   pickNextProductIdOnPage,
 } from "./moderationHelpers.ts";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 test("buildAdminProductsQuery builds server-side status, keyword, and pagination query params", () => {
   assert.equal(
@@ -70,5 +76,64 @@ test("pickNextProductIdOnPage prefers the next PENDING product on the current pa
   ];
   assert.equal(pickNextProductIdOnPage(pageItems, "p-1", "all"), "p-3");
   assert.equal(pickNextProductIdOnPage(pageItems, "p-3", "PENDING"), "p-4");
-  assert.equal(pickNextProductIdOnPage([{ id: "p-1", status: "APPROVED" }], "p-1", "PENDING"), null);
+  assert.equal(
+    pickNextProductIdOnPage([{ id: "p-1", status: "APPROVED" }], "p-1", "PENDING"),
+    null
+  );
+});
+
+test("getProductModerationActionState matches backend AdminReviewProduct transition rules", () => {
+  // PENDING: both approve and reject allowed
+  const pending = getProductModerationActionState("PENDING");
+  assert.equal(pending.canApprove, true);
+  assert.equal(pending.approveDisabledReason, null);
+  assert.equal(pending.canReject, true);
+  assert.equal(pending.rejectDisabledReason, null);
+
+  // HIDDEN: approve blocked (backend FailedPrecondition), reject allowed (admin takedown)
+  const hidden = getProductModerationActionState("HIDDEN");
+  assert.equal(hidden.canApprove, false);
+  assert.ok(hidden.approveDisabledReason && hidden.approveDisabledReason.length > 0);
+  assert.equal(hidden.canReject, true);
+  assert.equal(hidden.rejectDisabledReason, null);
+
+  // APPROVED: approve disabled (already approved), reject allowed (admin takedown)
+  const approved = getProductModerationActionState("approved");
+  assert.equal(approved.canApprove, false);
+  assert.ok(approved.approveDisabledReason);
+  assert.equal(approved.canReject, true);
+
+  // OUT_OF_STOCK: approve disabled (already approved, out of stock no-op), reject allowed
+  const oos = getProductModerationActionState("OUT_OF_STOCK");
+  assert.equal(oos.canApprove, false);
+  assert.ok(oos.approveDisabledReason);
+  assert.equal(oos.canReject, true);
+
+  // REJECTED: approve allowed (re-approve), reject disabled (already rejected)
+  const rejected = getProductModerationActionState("REJECTED");
+  assert.equal(rejected.canApprove, true);
+  assert.equal(rejected.approveDisabledReason, null);
+  assert.equal(rejected.canReject, false);
+  assert.ok(rejected.rejectDisabledReason);
+
+  // Unknown / empty status: both disabled safely
+  const unknown = getProductModerationActionState("");
+  assert.equal(unknown.canApprove, false);
+  assert.equal(unknown.canReject, false);
+});
+
+test("AdminModerationClient wires transition rules, category lookup, and multi-image gallery", () => {
+  const src = readFileSync(resolve(__dirname, "AdminModerationClient.tsx"), "utf8");
+  assert.ok(
+    src.includes("getProductModerationActionState"),
+    "AdminModerationClient must compute Approve/Reject disabled state via getProductModerationActionState"
+  );
+  assert.ok(
+    src.includes("/api/admin/categories"),
+    "AdminModerationClient must resolve category names via existing /api/admin/categories BFF"
+  );
+  assert.ok(
+    src.includes('roleHasCapability(user.role, "categories.read")'),
+    "AdminModerationClient must gate /api/admin/categories on categories.read capability"
+  );
 });

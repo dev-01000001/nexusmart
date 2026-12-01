@@ -116,6 +116,7 @@ import {
   type GwSellerProduct,
   type GwSellerSku,
 } from "./sellerApiTypes";
+import { applyStockUpdateToProducts } from "./SellerProductsHelpers";
 import { parseUiState } from "./types";
 
 function formatPriceRange(p: GwSellerProduct): string {
@@ -616,23 +617,49 @@ export function SellerProductsClient({
       );
       if (res.sku) {
         const updated = res.sku;
-        const nextProducts = products.map((p) => ({
-          ...p,
-          skus: (p.skus ?? []).map((item) => (item.id === sku.id ? updated : item)),
-        }));
-        setProducts(nextProducts);
-        setStockDrafts((prev) => ({ ...prev, [sku.id]: String(updated.stock) }));
-        if (historyTarget && historyTarget.sku.id === sku.id) {
-          setHistoryTarget((prev) => (prev ? { ...prev, sku: updated } : prev));
+        const productId = updated.product_id || sku.product_id;
+        let refreshedProduct: GwSellerProduct | null = null;
+        if (productId) {
+          try {
+            const detail = await api<{ product?: GwSellerProduct | null }>(
+              `/api/seller/products/${encodeURIComponent(productId)}`
+            );
+            refreshedProduct = detail.product ?? null;
+          } catch {
+            refreshedProduct = null;
+          }
         }
-        const derived =
-          page === 1 && filter === "all" && categoryFilter === "all" && !debouncedQuery
-            ? deriveSellerProductTabCountsFromCompleteList(nextProducts, totalProducts)
-            : null;
-        if (derived) {
-          setTabCounts(derived);
+        if (refreshedProduct) {
+          const { nextProducts, nextTabCounts } = applyStockUpdateToProducts({
+            products,
+            updatedSku: updated,
+            refreshedProduct,
+            totalProducts,
+            canDeriveTabCounts:
+              page === 1 && filter === "all" && categoryFilter === "all" && !debouncedQuery,
+          });
+          setProducts(nextProducts);
+          setStockDrafts((prev) => {
+            const next = { ...prev, [updated.id]: String(updated.stock) };
+            for (const item of refreshedProduct.skus ?? []) {
+              next[item.id] = String(item.stock);
+            }
+            return next;
+          });
+          if (historyTarget && historyTarget.sku.id === sku.id) {
+            const refreshedSku =
+              (refreshedProduct.skus ?? []).find((item) => item.id === sku.id) ?? updated;
+            setHistoryTarget((prev) =>
+              prev ? { ...prev, product: refreshedProduct, sku: refreshedSku } : prev
+            );
+          }
+          if (nextTabCounts) {
+            setTabCounts(nextTabCounts);
+          } else {
+            void loadTabCounts();
+          }
         } else {
-          void loadTabCounts();
+          await refreshAll();
         }
       } else {
         await refreshAll();

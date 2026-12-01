@@ -25,6 +25,7 @@ import type {
   GatewayFallbackRate,
   GatewayShippingRegion,
 } from "@/lib/gateway-types";
+import { getCarrierConnectionTestState } from "./AdminCarriersHelpers";
 import { useAdminContext } from "./AdminShell";
 import { useAdminCapability } from "./AdminUserContext";
 import { SHIPPING_REGION_LABELS } from "./types";
@@ -202,7 +203,12 @@ export function AdminCarriersPanel() {
   const handleTestCarrier = async (carrier: GatewayCarrierConfig) => {
     if (!canWrite) return;
     const code = carrier.carrier_code;
-    if (testingCode) return;
+    const testState = getCarrierConnectionTestState({
+      draftApiToken: drafts[code]?.api_token,
+      isSaving: savingCode === code,
+      isTesting: Boolean(testingCode),
+    });
+    if (testState.disabled) return;
     setTestingCode(code);
     setRowErrors((prev) => ({ ...prev, [code]: "" }));
     try {
@@ -267,6 +273,11 @@ export function AdminCarriersPanel() {
         const rowErr = rowErrors[code];
         const isSaving = savingCode === code;
         const isTesting = testingCode === code;
+        const testState = getCarrierConnectionTestState({
+          draftApiToken: draft.api_token,
+          isSaving,
+          isTesting,
+        });
 
         return (
           <React.Fragment key={code}>
@@ -517,12 +528,18 @@ export function AdminCarriersPanel() {
                   </CardContent>
 
                   {canWrite ? (
-                    <CardFooter className="flex-wrap justify-end gap-2 border-t border-border pt-3.5">
+                    <CardFooter className="flex-wrap items-center justify-end gap-2 border-t border-border pt-3.5">
+                      {testState.helperText ? (
+                        <span className="mr-auto text-xs text-muted-foreground">
+                          {testState.helperText}
+                        </span>
+                      ) : null}
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={isTesting || isSaving}
+                        disabled={testState.disabled}
+                        title={testState.helperText ?? undefined}
                         onClick={() => void handleTestCarrier(carrier)}
                       >
                         {isTesting ? "Đang kiểm tra..." : "Kiểm tra kết nối"}

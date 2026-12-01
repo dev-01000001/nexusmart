@@ -24,6 +24,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -46,7 +47,7 @@ import { api, getErrorMessage } from "@/lib/api";
 import { roleHasCapability } from "@/lib/admin-rbac";
 import { formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
 import { formatVariantLabel } from "@/lib/formatVariant";
-import type { PaginatedResponse } from "@/lib/gateway-types";
+import type { GatewayCategory, PaginatedResponse } from "@/lib/gateway-types";
 import {
   getProductReviewStatusMeta,
   type GwAdminProductExtended,
@@ -68,6 +69,7 @@ import {
   buildAdminProductsQuery,
   clampModerationPage,
   createEmptyProductTabCounts,
+  getProductModerationActionState,
   normalizeProductTabCounts,
   pickNextProductIdOnPage,
   type ProductStatusFilter,
@@ -136,6 +138,7 @@ function ModerationContent({
   const canReadProducts = roleHasCapability(user.role, "products.read");
   const canReviewProducts = roleHasCapability(user.role, "products.review");
   const canReadBanned = roleHasCapability(user.role, "banned_keywords.read");
+  const canReadCategories = roleHasCapability(user.role, "categories.read");
 
   const defaultSection: ModerationSection = canReadProducts ? "products" : "banned_keywords";
   const [section, setSection] = useState<ModerationSection>(defaultSection);
@@ -164,6 +167,31 @@ function ModerationContent({
   const [confirmDecision, setConfirmDecision] = useState<PendingProductDecisionConfirm | null>(
     null
   );
+  const [categories, setCategories] = useState<GatewayCategory[]>([]);
+  const [previewImage, setPreviewImage] = useState<{
+    urls: string[];
+    index: number;
+    alt: string;
+  } | null>(null);
+
+  const categoryById = useMemo(() => new Map(categories.map((cat) => [cat.id, cat])), [categories]);
+
+  useEffect(() => {
+    if (!canReadProducts || !canReadCategories) return;
+    let cancelled = false;
+    void api<{ categories?: GatewayCategory[] }>("/api/admin/categories")
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.categories)) {
+          setCategories(res.categories);
+        }
+      })
+      .catch(() => {
+        // Non-fatal: fallback to category_id when category directory cannot be loaded.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canReadProducts, canReadCategories]);
 
   const fetchedDetailIdsRef = useRef<Set<string>>(new Set());
   const fetchSeqRef = useRef(0);
@@ -402,6 +430,9 @@ function ModerationContent({
 
   const handleRequestDecision = (item: GwAdminProductExtended, decision: "APPROVE" | "REJECT") => {
     if (busyProductId || !canReviewProducts) return;
+    const actionState = getProductModerationActionState(item.status);
+    if (decision === "APPROVE" && !actionState.canApprove) return;
+    if (decision === "REJECT" && !actionState.canReject) return;
     const reason = (noteDrafts[item.id] ?? "").trim();
     if (decision === "REJECT" && !reason) {
       setProductErrorId(item.id);
@@ -416,6 +447,9 @@ function ModerationContent({
     decision: "APPROVE" | "REJECT"
   ) => {
     if (busyProductId || !canReviewProducts) return;
+    const actionState = getProductModerationActionState(item.status);
+    if (decision === "APPROVE" && !actionState.canApprove) return;
+    if (decision === "REJECT" && !actionState.canReject) return;
     const reason = (noteDrafts[item.id] ?? "").trim();
     if (decision === "REJECT" && !reason) {
       setProductErrorId(item.id);
@@ -489,6 +523,12 @@ function ModerationContent({
     const noteInputId = `prod-note-drawer-${item.id}`;
     const totalStock = item.skus.reduce((sum, sku) => sum + sku.available_stock, 0);
     const flaggedKeywords = item.flagged_keywords ?? [];
+    const productImages = (item.images ?? []).map((url) => url.trim()).filter(Boolean);
+    const category = item.category_id ? categoryById.get(item.category_id) : undefined;
+    const categoryLabel =
+      category?.name || (item.category_id ? item.category_id : "Chưa phân loại");
+    const actionState = getProductModerationActionState(item.status);
+    const disabledHint = actionState.approveDisabledReason ?? actionState.rejectDisabledReason;
 
     return (
       <div key={item.id} className="space-y-5 px-4 pb-6">
@@ -509,8 +549,29 @@ function ModerationContent({
         )}
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <ProductThumb src={item.images[0]} alt={item.name} size="lg" />
+          {productImages.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setPreviewImage({ urls: productImages, index: 0, alt: item.name })}
+              aria-label={`Xem lớn ảnh sản phẩm ${item.name}`}
+              className="shrink-0 cursor-zoom-in rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <ProductThumb src={productImages[0]} alt={item.name} size="lg" />
+            </button>
+          ) : (
+            <ProductThumb src={undefined} alt={item.name} size="lg" />
+          )}
           <AdminDetailGrid className="min-w-0 flex-1">
+            <AdminDetailField label="Danh mục">
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span>{categoryLabel}</span>
+                {category?.is_prohibited && (
+                  <Badge variant="critical" className="text-[11px]">
+                    Danh mục hàng cấm
+                  </Badge>
+                )}
+              </span>
+            </AdminDetailField>
             <AdminDetailField label="Khoảng giá bán" mono>
               {item.min_price_vnd === item.max_price_vnd
                 ? formatVnd(item.min_price_vnd)
@@ -527,6 +588,35 @@ function ModerationContent({
             </AdminDetailField>
           </AdminDetailGrid>
         </div>
+
+        {productImages.length > 1 && (
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">
+              Hình ảnh sản phẩm ({formatInt(productImages.length)})
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {productImages.map((imgUrl, idx) => (
+                <button
+                  key={`${imgUrl}-${idx}`}
+                  type="button"
+                  onClick={() =>
+                    setPreviewImage({ urls: productImages, index: idx, alt: item.name })
+                  }
+                  aria-label={`Xem lớn ảnh ${idx + 1} của ${item.name}`}
+                  className="cursor-zoom-in overflow-hidden rounded-md border border-border bg-muted transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`${item.name} — ảnh ${idx + 1}`}
+                    width={56}
+                    height={56}
+                    className="size-14 object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="space-y-1">
           <div className="text-xs font-medium text-muted-foreground">Mô tả sản phẩm</div>
@@ -607,7 +697,8 @@ function ModerationContent({
               <Button
                 type="button"
                 size="sm"
-                disabled={anyBusy || item.status.toUpperCase() === "APPROVED"}
+                disabled={anyBusy || !actionState.canApprove}
+                title={actionState.approveDisabledReason ?? undefined}
                 onClick={() => handleRequestDecision(item, "APPROVE")}
               >
                 {isThisBusy && busyDecision === "APPROVE" ? "Đang duyệt..." : "Duyệt đăng bán"}
@@ -616,12 +707,14 @@ function ModerationContent({
                 type="button"
                 variant="destructive"
                 size="sm"
-                disabled={anyBusy || item.status.toUpperCase() === "REJECTED"}
+                disabled={anyBusy || !actionState.canReject}
+                title={actionState.rejectDisabledReason ?? undefined}
                 onClick={() => handleRequestDecision(item, "REJECT")}
               >
                 {isThisBusy && busyDecision === "REJECT" ? "Đang từ chối..." : "Từ chối"}
               </Button>
             </div>
+            {disabledHint && <p className="text-xs text-muted-foreground">{disabledHint}</p>}
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">
@@ -942,6 +1035,70 @@ function ModerationContent({
           </div>
         ) : null}
       </AdminConfirmActionDialog>
+
+      <Dialog open={Boolean(previewImage)} onOpenChange={(open) => !open && setPreviewImage(null)}>
+        <DialogContent className="sm:max-w-2xl">
+          {previewImage ? (
+            <>
+              <DialogHeader>
+                <DialogTitle className="truncate pr-8">
+                  {previewImage.alt} ({formatInt(previewImage.index + 1)} /{" "}
+                  {formatInt(previewImage.urls.length)})
+                </DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-col items-center gap-3">
+                <img
+                  src={previewImage.urls[previewImage.index]}
+                  alt={`${previewImage.alt} — ảnh ${previewImage.index + 1}`}
+                  className="max-h-[70vh] w-full rounded-md border border-border bg-muted object-contain"
+                />
+                {previewImage.urls.length > 1 && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() =>
+                        setPreviewImage((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                index: (prev.index - 1 + prev.urls.length) % prev.urls.length,
+                              }
+                            : null
+                        )
+                      }
+                      aria-label="Ảnh trước"
+                    >
+                      <ChevronLeft className="size-3.5" aria-hidden="true" />
+                      <span>Ảnh trước</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() =>
+                        setPreviewImage((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                index: (prev.index + 1) % prev.urls.length,
+                              }
+                            : null
+                        )
+                      }
+                      aria-label="Ảnh tiếp theo"
+                    >
+                      <span>Ảnh tiếp theo</span>
+                      <ChevronRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </>
   );
 

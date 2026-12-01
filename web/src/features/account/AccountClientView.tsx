@@ -24,7 +24,7 @@ import type {
 } from "@/lib/gateway-types";
 import { normalizeAccountTab, normalizeLegacyHash, type AccountTabKey } from "@/lib/legacyPaths";
 import { getProvinceByCode } from "@/lib/provinces";
-import { formatDateTimeVi, formatDateVi, formatVnd } from "@/lib/format";
+import { formatDateTimeVi, formatDateVi, formatVnd, resolveProductMaxPrice } from "@/lib/format";
 import { useSession, type SessionUser } from "@/components/SessionProvider";
 import { useStore } from "@/context/StoreContext";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -51,8 +51,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatAddressLine } from "@/features/commerce/cartEnrich";
 import { usePageStateParam } from "@/features/commerce/usePageStateParam";
 import { SiteProductCard } from "@/features/site/SiteProductCard";
+import {
+  VN_PHONE_ERROR_MESSAGE,
+  isValidVietnamesePhone,
+  normalizeVietnamesePhone,
+} from "@/lib/phone";
 import { cn } from "@/lib/utils";
-import { getOrderStatusInfo, isValidVietnamesePhone, normalizeVietnamesePhone } from "./orderMeta";
+import { getOrderStatusInfo } from "./orderMeta";
 import { AccountAddressForm } from "./AccountAddressForm";
 import {
   applyMarkReadLocally,
@@ -440,7 +445,7 @@ function AccountClientInner({
     if (!isValidVietnamesePhone(cleanPhone)) {
       setOtpFeedback({
         ok: false,
-        message: "Số điện thoại Việt Nam chưa hợp lệ (ví dụ: 0912345678).",
+        message: VN_PHONE_ERROR_MESSAGE,
       });
       return;
     }
@@ -485,7 +490,7 @@ function AccountClientInner({
     const cleanPhone = normalizeVietnamesePhone(otpPhoneInput || profile.phone || "");
     const cleanOtp = otpCodeInput.replace(/\D/g, "").trim();
     if (!isValidVietnamesePhone(cleanPhone)) {
-      setOtpFeedback({ ok: false, message: "Số điện thoại chưa hợp lệ." });
+      setOtpFeedback({ ok: false, message: VN_PHONE_ERROR_MESSAGE });
       return;
     }
     if (!/^\d{6}$/.test(cleanOtp)) {
@@ -604,14 +609,14 @@ function AccountClientInner({
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = fullNameDraft.trim();
-    const cleanPhone = phoneDraft.replace(/\s+/g, "").trim();
+    const cleanPhone = normalizeVietnamesePhone(phoneDraft);
 
     if (cleanName.length < 2) {
       setProfileError("Vui lòng nhập họ và tên tối thiểu 2 ký tự.");
       return;
     }
-    if (cleanPhone && !/^0\d{9,10}$/.test(cleanPhone)) {
-      setProfileError("Số điện thoại cần 10 hoặc 11 chữ số, bắt đầu bằng 0.");
+    if (cleanPhone && !isValidVietnamesePhone(cleanPhone)) {
+      setProfileError(VN_PHONE_ERROR_MESSAGE);
       return;
     }
 
@@ -1694,7 +1699,12 @@ function AccountClientInner({
                             {prod.name}
                           </Link>
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <Money vnd={prod.price} compareAtVnd={prod.originalPrice} size="sm" />
+                            <Money
+                              vnd={prod.price}
+                              maxVnd={resolveProductMaxPrice(prod)}
+                              compareAtVnd={prod.originalPrice}
+                              size="sm"
+                            />
                             {totalStock === 0 ? (
                               <StatusBadge tone="critical">Hết hàng</StatusBadge>
                             ) : totalStock <= 5 ? (

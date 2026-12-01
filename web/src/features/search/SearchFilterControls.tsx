@@ -5,13 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatInt } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { SEARCH_PRICE_PRESETS, type SearchFacetBucket } from "./searchTypes";
+import { SEARCH_PRICE_PRESETS, SEARCH_RATING_OPTIONS, type SearchFacetBucket } from "./searchTypes";
 
 export interface SearchFilterControlsProps {
   idPrefix: string;
   categoryFacets: SearchFacetBucket[];
   category: string;
   onSelectCategory: (next: string) => void;
+  minRatingX100?: number;
+  onSelectMinRating: (next?: number) => void;
   activePresetId: string;
   onSelectPricePreset: (min?: number, max?: number) => void;
   minPriceInput: string;
@@ -27,6 +29,8 @@ export function SearchFilterControls({
   categoryFacets,
   category,
   onSelectCategory,
+  minRatingX100,
+  onSelectMinRating,
   activePresetId,
   onSelectPricePreset,
   minPriceInput,
@@ -147,6 +151,62 @@ export function SearchFilterControls({
             {priceInputError}
           </p>
         )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <span
+            id={`${idPrefix}-rating-label`}
+            className="text-[13px] font-semibold text-muted-foreground"
+          >
+            Đánh giá
+          </span>
+          {minRatingX100 !== undefined && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs font-medium text-brand"
+              onClick={() => onSelectMinRating(undefined)}
+            >
+              Bỏ chọn
+            </Button>
+          )}
+        </div>
+        <div
+          className="flex flex-col gap-1.5"
+          role="radiogroup"
+          aria-labelledby={`${idPrefix}-rating-label`}
+        >
+          {SEARCH_RATING_OPTIONS.map((option) => {
+            const active = minRatingX100 === option.value;
+            return (
+              <Button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                variant={active ? "default" : "ghost"}
+                className={cn(
+                  "min-h-10 w-full justify-start gap-2.5 px-3 font-medium shadow-none",
+                  !active && "bg-background hover:bg-accent"
+                )}
+                onClick={() => onSelectMinRating(active ? undefined : option.value)}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex size-4 shrink-0 items-center justify-center rounded-full border",
+                    active ? "border-primary-foreground" : "border-input"
+                  )}
+                >
+                  {active && <span className="size-2 rounded-full bg-primary-foreground" />}
+                </span>
+                <span>{option.label}</span>
+              </Button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

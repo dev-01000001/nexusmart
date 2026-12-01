@@ -438,8 +438,15 @@ function resolveSpecificVietnameseMessage(
     }
     return "Vui lòng chờ hết thời gian quy định trước khi yêu cầu gửi lại mã OTP xác minh số điện thoại.";
   }
-  if (lower.includes("valid vietnamese phone is required")) {
-    return "Vui lòng nhập số điện thoại Việt Nam hợp lệ (ví dụ: 0912345678).";
+  if (
+    lower.includes("valid vietnamese phone is required") ||
+    lower.includes("valid vietnamese recipient_phone is required") ||
+    lower.includes("valid vietnamese contact_phone is required") ||
+    lower.includes("valid phone is required") ||
+    lower.includes("invalid vietnamese phone") ||
+    lower.includes("invalid phone")
+  ) {
+    return "Số điện thoại chưa đúng định dạng (ví dụ 0912345678).";
   }
   if (lower.includes("user email is required for phone otp delivery")) {
     return "Tài khoản cần có địa chỉ email hợp lệ để nhận mã OTP xác minh số điện thoại.";

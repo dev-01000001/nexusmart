@@ -6,7 +6,7 @@ import type { Product } from "@/data/products";
 import { Money } from "@/components/app/Money";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { formatInt } from "@/lib/format";
+import { formatInt, resolveProductMaxPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { SafeActionLink } from "./SafeActionLink";
 import { sanitizeSafeImageUrl } from "./templateValidator";
@@ -106,7 +106,12 @@ export function MultiSkuDirectory({
                     <span>{sizeRange}</span>
                     <span className="tabular-nums">Tồn kho: {formatInt(totalStock)}</span>
                   </span>
-                  <Money vnd={prod.price} size="sm" className="justify-self-end" />
+                  <Money
+                    vnd={prod.price}
+                    maxVnd={resolveProductMaxPrice(prod)}
+                    size="sm"
+                    className="justify-self-end"
+                  />
                 </>
               );
 
@@ -149,7 +154,12 @@ export function MultiSkuDirectory({
                 <span className="truncate text-[15px] font-semibold text-foreground">
                   {activeProduct.name}
                 </span>
-                <Money vnd={activeProduct.price} size="md" className="shrink-0" />
+                <Money
+                  vnd={activeProduct.price}
+                  maxVnd={resolveProductMaxPrice(activeProduct)}
+                  size="md"
+                  className="shrink-0"
+                />
               </div>
             )}
           </aside>

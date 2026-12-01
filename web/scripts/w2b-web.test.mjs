@@ -841,9 +841,12 @@ describe("Wave 2b web features — unit tests", () => {
     const gianHangSrc =
       readFileSync(resolve(WEB_SRC, "app/(admin)/admin/shops/page.tsx"), "utf8") +
       "\n" +
-      readFileSync(resolve(WEB_SRC, "features/admin/AdminShopsClient.tsx"), "utf8");
+      readFileSync(resolve(WEB_SRC, "features/admin/AdminShopsClient.tsx"), "utf8") +
+      "\n" +
+      readFileSync(resolve(WEB_SRC, "features/admin/AdminShopsHelpers.ts"), "utf8");
     assert.ok(
-      gianHangSrc.includes("bank_review_pending=true"),
+      gianHangSrc.includes("bank_review_pending=true") ||
+        /set\(\s*["']bank_review_pending["']\s*,\s*["']true["']\s*\)/.test(gianHangSrc),
       "admin/gian-hang must support bank_review_pending=true filter"
     );
     assert.ok(

@@ -115,7 +115,10 @@ function mapSellerProductToStorefront(
     0,
     Math.trunc(prod.min_price_vnd || Math.min(...skus.map((s) => s.price)) || 199000)
   );
-  const maxPrice = Math.max(minPrice, Math.trunc(prod.max_price_vnd || minPrice));
+  const maxPrice = Math.max(
+    minPrice,
+    Math.trunc(prod.max_price_vnd || Math.max(...skus.map((s) => s.price)) || minPrice)
+  );
 
   return {
     id: prod.id,
@@ -128,7 +131,7 @@ function mapSellerProductToStorefront(
     shopId,
     gender: "unisex",
     price: minPrice,
-    originalPrice: maxPrice > minPrice ? maxPrice : undefined,
+    maxPrice: maxPrice > minPrice ? maxPrice : undefined,
     image: fallbackImg,
     onModelImage: fallbackImg,
     gallery: safeImages.length > 0 ? safeImages : [fallbackImg],

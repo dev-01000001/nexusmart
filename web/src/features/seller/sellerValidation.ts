@@ -1,11 +1,12 @@
 // Pure validation and routing helpers for Seller BFF routes and Seller Portal UI.
 // Keep this module free of server-only or React imports so unit tests can import it directly.
 
+import { isValidVietnamesePhone, normalizeVietnamesePhone } from "../../lib/phone.ts";
+
 const RESOURCE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const TRACKING_CODE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/;
 const DATE_YYYY_MM_DD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
-const VN_PHONE_RE = /^(?:0|\+?84)(?:\d){8,10}$/;
 
 export function isValidResourceId(raw: unknown): raw is string {
   if (typeof raw !== "string") return false;
@@ -154,8 +155,8 @@ export function validateShopRegisterInput(raw: unknown): ShopRegisterValidationR
   const description = typeof obj.description === "string" ? obj.description.trim() : "";
   const pickupAddressId =
     typeof obj.pickup_address_id === "string" ? obj.pickup_address_id.trim() : "";
-  const contactPhoneRaw = typeof obj.contact_phone === "string" ? obj.contact_phone.trim() : "";
-  const contactPhone = contactPhoneRaw.replace(/[\s.-]+/g, "");
+  const contactPhoneRaw = typeof obj.contact_phone === "string" ? obj.contact_phone : "";
+  const contactPhone = normalizeVietnamesePhone(contactPhoneRaw);
   const businessLicenseDoc =
     typeof obj.business_license_doc === "string" ? obj.business_license_doc.trim() : "";
 
@@ -187,7 +188,7 @@ export function validateShopRegisterInput(raw: unknown): ShopRegisterValidationR
       message: "Vui lòng chọn địa chỉ kho lấy hàng hợp lệ.",
     };
   }
-  if (!VN_PHONE_RE.test(contactPhone)) {
+  if (!isValidVietnamesePhone(contactPhone)) {
     return {
       ok: false,
       code: "INVALID_CONTACT_PHONE",

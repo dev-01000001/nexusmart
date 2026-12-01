@@ -39,7 +39,7 @@ export function SearchFilterSheet({
         <SheetHeader className="border-b border-border bg-muted/40 px-5 py-4">
           <SheetTitle className="text-base font-semibold">Bộ lọc</SheetTitle>
           <SheetDescription className="sr-only">
-            Chọn danh mục và khoảng giá để thu hẹp kết quả tìm kiếm.
+            Chọn danh mục, khoảng giá và đánh giá để thu hẹp kết quả tìm kiếm.
           </SheetDescription>
         </SheetHeader>
 

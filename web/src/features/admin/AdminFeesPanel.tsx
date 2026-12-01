@@ -40,6 +40,7 @@ import type {
   PaginatedResponse,
 } from "@/lib/gateway-types";
 import { getAdminPaymentMethodLabelVi } from "./adminApiTypes";
+import { FEE_SCHEDULE_STATUS_META, resolveFeeScheduleStatuses } from "./AdminFeesHelpers";
 import { EMPTY_DASH, localVnInputToIso } from "./adminMeta";
 import { useAdminContext } from "./AdminShell";
 import { useAdminCapability } from "./AdminUserContext";
@@ -47,12 +48,6 @@ import { FilterSelect, TableLoadingSkeleton } from "./config/adminUiHelpers";
 
 function defaultTomorrowVnLocal(): string {
   return `${formatVnIsoDate(Date.now() + 24 * 3600 * 1000)}T00:00`;
-}
-
-function isEffectiveFuture(iso?: string): boolean {
-  if (!iso) return false;
-  const ms = Date.parse(iso);
-  return Number.isFinite(ms) && ms > Date.now();
 }
 
 export function AdminFeesPanel() {
@@ -130,9 +125,13 @@ export function AdminFeesPanel() {
           mergedMap.set(item.id, item);
         }
       }
-      const mergedList = Array.from(mergedMap.values()).sort((a, b) =>
-        (b.effective_from || "").localeCompare(a.effective_from || "")
-      );
+      const mergedList = Array.from(mergedMap.values()).sort((a, b) => {
+        const msA = a.effective_from ? Date.parse(a.effective_from) : Number.NaN;
+        const msB = b.effective_from ? Date.parse(b.effective_from) : Number.NaN;
+        const safeA = Number.isFinite(msA) ? msA : -Infinity;
+        const safeB = Number.isFinite(msB) ? msB : -Infinity;
+        return safeB - safeA;
+      });
       setActivePaymentFeeIds(activeIds);
       setPaymentFees(mergedList);
     } catch (err) {
@@ -155,6 +154,23 @@ export function AdminFeesPanel() {
     }
     return map;
   }, [categories]);
+
+  const catScheduleStatusById = useMemo(
+    () =>
+      resolveFeeScheduleStatuses(catSchedules, {
+        groupKey: (s) => s.category_id,
+      }),
+    [catSchedules]
+  );
+
+  const paymentFeeStatusById = useMemo(
+    () =>
+      resolveFeeScheduleStatuses(paymentFees, {
+        groupKey: (c) => c.payment_method,
+        explicitActiveIds: activePaymentFeeIds,
+      }),
+    [paymentFees, activePaymentFeeIds]
+  );
 
   const handleSaveCategoryFee = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -392,7 +408,8 @@ export function AdminFeesPanel() {
                   </TableHeader>
                   <TableBody>
                     {catSchedules.map((sch) => {
-                      const upcoming = isEffectiveFuture(sch.effective_from);
+                      const statusMeta =
+                        catScheduleStatusById.get(sch.id) ?? FEE_SCHEDULE_STATUS_META.expired;
                       return (
                         <TableRow key={sch.id}>
                           <TableCell className="whitespace-normal">
@@ -419,9 +436,7 @@ export function AdminFeesPanel() {
                             {formatDateTimeVi(sch.effective_from)}
                           </TableCell>
                           <TableCell>
-                            <StatusBadge tone={upcoming ? "attention" : "success"}>
-                              {upcoming ? "Chờ hiệu lực" : "Đang áp dụng"}
-                            </StatusBadge>
+                            <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
                           </TableCell>
                           <TableCell className="max-w-[260px] whitespace-normal text-muted-foreground">
                             {sch.note || EMPTY_DASH}
@@ -435,7 +450,8 @@ export function AdminFeesPanel() {
 
               <div className="md:hidden">
                 {catSchedules.map((sch) => {
-                  const upcoming = isEffectiveFuture(sch.effective_from);
+                  const statusMeta =
+                    catScheduleStatusById.get(sch.id) ?? FEE_SCHEDULE_STATUS_META.expired;
                   return (
                     <IndexRowCard
                       key={sch.id}
@@ -444,11 +460,7 @@ export function AdminFeesPanel() {
                         categoryNameById.get(sch.category_id) ||
                         sch.category_id
                       }
-                      badge={
-                        <StatusBadge tone={upcoming ? "attention" : "success"}>
-                          {upcoming ? "Chờ hiệu lực" : "Đang áp dụng"}
-                        </StatusBadge>
-                      }
+                      badge={<StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>}
                       meta={
                         <>
                           <span className="font-semibold text-foreground tabular-nums">
@@ -598,14 +610,8 @@ export function AdminFeesPanel() {
                   </TableHeader>
                   <TableBody>
                     {paymentFees.map((cfg) => {
-                      const upcoming = isEffectiveFuture(cfg.effective_from);
-                      const isActive = activePaymentFeeIds.has(cfg.id);
-                      const statusLabel = isActive
-                        ? "Đang áp dụng"
-                        : upcoming
-                          ? "Chờ hiệu lực"
-                          : "Hết hiệu lực";
-                      const statusTone = isActive ? "success" : upcoming ? "attention" : "neutral";
+                      const statusMeta =
+                        paymentFeeStatusById.get(cfg.id) ?? FEE_SCHEDULE_STATUS_META.expired;
                       return (
                         <TableRow key={cfg.id}>
                           <TableCell className="whitespace-normal">
@@ -630,7 +636,7 @@ export function AdminFeesPanel() {
                             {formatDateTimeVi(cfg.effective_from)}
                           </TableCell>
                           <TableCell>
-                            <StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>
+                            <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
                           </TableCell>
                           <TableCell className="max-w-[260px] whitespace-normal text-muted-foreground">
                             {cfg.note || EMPTY_DASH}
@@ -644,19 +650,13 @@ export function AdminFeesPanel() {
 
               <div className="md:hidden">
                 {paymentFees.map((cfg) => {
-                  const upcoming = isEffectiveFuture(cfg.effective_from);
-                  const isActive = activePaymentFeeIds.has(cfg.id);
-                  const statusLabel = isActive
-                    ? "Đang áp dụng"
-                    : upcoming
-                      ? "Chờ hiệu lực"
-                      : "Hết hiệu lực";
-                  const statusTone = isActive ? "success" : upcoming ? "attention" : "neutral";
+                  const statusMeta =
+                    paymentFeeStatusById.get(cfg.id) ?? FEE_SCHEDULE_STATUS_META.expired;
                   return (
                     <IndexRowCard
                       key={cfg.id}
                       title={getAdminPaymentMethodLabelVi(cfg.payment_method)}
-                      badge={<StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>}
+                      badge={<StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>}
                       meta={
                         <>
                           <span className="font-semibold text-foreground tabular-nums">

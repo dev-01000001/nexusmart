@@ -16,6 +16,7 @@ import {
   formatDiscountPercent,
   formatInt,
   formatPercent,
+  formatPriceRangeVnd,
   formatShortTimeDateVi,
   formatSignedInt,
   formatSignedVnd,
@@ -23,6 +24,7 @@ import {
   formatVnd,
   formatVnIsoDate,
   getVnDateParts,
+  resolveProductMaxPrice,
 } from "./format.ts";
 
 const formatModulePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "format.ts");
@@ -152,4 +154,38 @@ test("shared status & payment method labels match canonical Vietnamese taxonomy"
     VIETQR: "VietQR",
     ZALOPAY: "ZaloPay",
   });
+});
+
+test("formatPriceRangeVnd formats single price or min – max range safely", () => {
+  assert.equal(formatPriceRangeVnd(199_000, 259_000), "199.000₫ – 259.000₫");
+  assert.equal(formatPriceRangeVnd(199_000, 199_000), "199.000₫");
+  assert.equal(formatPriceRangeVnd(199_000), "199.000₫");
+  assert.equal(formatPriceRangeVnd(199_000, null), "199.000₫");
+  assert.equal(formatPriceRangeVnd(199_000, 0), "199.000₫");
+  assert.equal(formatPriceRangeVnd(259_000, 199_000), "259.000₫");
+  assert.equal(formatPriceRangeVnd(199_000, Number.NaN), "199.000₫");
+  assert.equal(formatPriceRangeVnd(Number.NaN, 259_000), "0₫");
+});
+
+test("resolveProductMaxPrice prefers explicit maxPrice and falls back to variant SKUs", () => {
+  assert.equal(resolveProductMaxPrice({ price: 189_000, maxPrice: 249_000 }), 249_000);
+  assert.equal(resolveProductMaxPrice({ price: 189_000, maxPrice: 189_000 }), undefined);
+  assert.equal(
+    resolveProductMaxPrice({ price: 189_000, maxPrice: undefined, skus: [] }),
+    undefined
+  );
+  assert.equal(
+    resolveProductMaxPrice({
+      price: 189_000,
+      skus: [{ price: 189_000 }, { price: 229_000 }],
+    }),
+    229_000
+  );
+  assert.equal(
+    resolveProductMaxPrice({
+      price: 189_000,
+      skus: [{ price: 189_000 }, { price: 189_000 }],
+    }),
+    undefined
+  );
 });

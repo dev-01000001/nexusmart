@@ -1063,21 +1063,7 @@ export function getTimelineEventTitle(
   }
 }
 
-const VN_PHONE_REGEX = /^(?:0|\+?84)(?:[35789]\d{8}|2\d{9})$/;
-
-/**
- * Strips spaces, hyphens, and dots to match services/user `normalizeVNPhone`.
- */
-export function normalizeVietnamesePhone(raw: string): string {
-  return raw.trim().replace(/[\s.-]+/g, "");
-}
-
-/**
- * Validates Vietnamese mobile/landline phone numbers matching services/user `isValidVNPhone`.
- */
-export function isValidVietnamesePhone(raw: string): boolean {
-  return VN_PHONE_REGEX.test(normalizeVietnamesePhone(raw));
-}
+export { isValidVietnamesePhone, normalizeVietnamesePhone } from "../../lib/phone.ts";
 
 /**
  * Admin `REQUEST_INFO` keeps shop status `PENDING` while setting `rejection_reason`.

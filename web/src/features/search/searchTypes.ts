@@ -24,6 +24,7 @@ export const MAX_SEARCH_PAGE_SIZE = 48;
 export const MAX_SEARCH_QUERY_LEN = 200;
 export const MAX_SUGGEST_QUERY_LEN = 120;
 export const MAX_RECENT_SEARCHES = 6;
+export const MAX_MIN_RATING_X100 = 500;
 const MAX_PRICE_VND = 1_000_000_000;
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
 const CONTROL_CHAR_GLOBAL_RE = /[\u0000-\u001F\u007F]/g;
@@ -33,6 +34,7 @@ export interface SearchQueryParams {
   category: string;
   min_price?: number;
   max_price?: number;
+  min_rating_x100?: number;
   sort: SearchSort;
   page: number;
   page_size: number;
@@ -126,11 +128,22 @@ export interface SiteSearchResultsProps {
   initialSort?: SearchSort | string;
   initialMinPrice?: number;
   initialMaxPrice?: number;
+  initialMinRatingX100?: number;
   initialPage?: number;
   /** Dữ liệu dự phòng từ bundle của site khi Search service tạm gián đoạn. */
   fallbackProducts?: Product[];
   categories?: CategoryInfo[];
 }
+
+export interface RatingFilterOption {
+  value: number;
+  label: string;
+}
+
+export const SEARCH_RATING_OPTIONS: readonly RatingFilterOption[] = [
+  { value: 400, label: "Từ 4★" },
+  { value: 300, label: "Từ 3★" },
+];
 
 export interface PricePreset {
   id: string;
@@ -175,6 +188,21 @@ export function parseNonNegativeInt(raw: unknown, max = MAX_PRICE_VND): number |
   return Math.min(max, n);
 }
 
+export function parseMinRatingX100(raw: unknown): { ok: true; value?: number } | { ok: false } {
+  if (raw === null || raw === undefined) return { ok: true, value: undefined };
+  if (typeof raw === "number") {
+    if (!Number.isInteger(raw) || raw < 0 || raw > MAX_MIN_RATING_X100) return { ok: false };
+    return { ok: true, value: raw };
+  }
+  if (typeof raw !== "string") return { ok: false };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: undefined };
+  if (!/^\d+$/.test(trimmed)) return { ok: false };
+  const n = Number.parseInt(trimmed, 10);
+  if (!Number.isSafeInteger(n) || n < 0 || n > MAX_MIN_RATING_X100) return { ok: false };
+  return { ok: true, value: n };
+}
+
 function readParam(
   source: URLSearchParams | Record<string, string | null | undefined>,
   key: string
@@ -197,6 +225,11 @@ export function parseSearchQueryParams(
   const category = cleanText(readParam(source, "category") ?? readParam(source, "cat"), 100);
   const min_price = parseNonNegativeInt(readParam(source, "min_price"));
   const max_price = parseNonNegativeInt(readParam(source, "max_price"));
+  const parsedRating = parseMinRatingX100(readParam(source, "min_rating_x100"));
+  const min_rating_x100 =
+    parsedRating.ok && parsedRating.value !== undefined && parsedRating.value > 0
+      ? parsedRating.value
+      : undefined;
   const sort = normalizeSearchSort(readParam(source, "sort"));
 
   const rawPage = parseNonNegativeInt(readParam(source, "page"), 10_000);
@@ -213,6 +246,7 @@ export function parseSearchQueryParams(
     category,
     ...(min_price !== undefined ? { min_price } : {}),
     ...(max_price !== undefined ? { max_price } : {}),
+    ...(min_rating_x100 !== undefined ? { min_rating_x100 } : {}),
     sort,
     page,
     page_size,
@@ -560,6 +594,7 @@ export function buildSearchFilterUrl(params: {
   category?: string;
   minPrice?: number;
   maxPrice?: number;
+  minRatingX100?: number;
   sort?: SearchSort;
   page?: number;
 }): string {
@@ -574,6 +609,14 @@ export function buildSearchFilterUrl(params: {
   if (params.maxPrice !== undefined && Number.isFinite(params.maxPrice) && params.maxPrice >= 0) {
     sp.set("max_price", String(Math.trunc(params.maxPrice)));
   }
+  if (
+    params.minRatingX100 !== undefined &&
+    Number.isInteger(params.minRatingX100) &&
+    params.minRatingX100 > 0 &&
+    params.minRatingX100 <= MAX_MIN_RATING_X100
+  ) {
+    sp.set("min_rating_x100", String(params.minRatingX100));
+  }
   if (params.sort && params.sort !== "relevance") {
     sp.set("sort", params.sort);
   }
@@ -584,8 +627,43 @@ export function buildSearchFilterUrl(params: {
   return qs ? `/search?${qs}` : "/search";
 }
 
+/**
+ * Picks the spelling suggestion shown when search returns 0 results:
+ * prefers server `did_you_mean` when non-empty and falls back to the local static dictionary
+ * only when the server did not return a suggestion (e.g. ListProducts fallback).
+ */
+export function resolveSpellingSuggestion(input: {
+  query: string;
+  serverDidYouMean?: string | null;
+  fallbackSuggest: (query: string) => string | null;
+}): string | null {
+  const cleanQuery = cleanText(input.query, MAX_SEARCH_QUERY_LEN);
+  if (!cleanQuery) return null;
+
+  const serverSuggestion = cleanText(input.serverDidYouMean, MAX_SEARCH_QUERY_LEN);
+  if (serverSuggestion) {
+    return serverSuggestion.toLowerCase() === cleanQuery.toLowerCase() ? null : serverSuggestion;
+  }
+
+  const localSuggestion = cleanText(input.fallbackSuggest(cleanQuery), MAX_SEARCH_QUERY_LEN);
+  if (!localSuggestion || localSuggestion.toLowerCase() === cleanQuery.toLowerCase()) {
+    return null;
+  }
+  return localSuggestion;
+}
+
 export function productToSearchItem(product: Product): SearchResultItem {
   const totalStock = (product.skus ?? []).reduce((sum, sku) => sum + Math.max(0, sku.stock), 0);
+  const priceVnd = Math.max(0, Math.trunc(product.price));
+  const skuMax = (product.skus ?? []).reduce(
+    (max, sku) => (Number.isFinite(sku.price) && sku.price > max ? Math.trunc(sku.price) : max),
+    priceVnd
+  );
+  const rawMax =
+    typeof product.maxPrice === "number" && Number.isFinite(product.maxPrice)
+      ? Math.trunc(product.maxPrice)
+      : skuMax;
+  const maxPriceVnd = rawMax > priceVnd ? rawMax : undefined;
   const images = Array.from(
     new Set(
       [product.onModelImage, product.image, ...(product.gallery ?? [])]
@@ -601,7 +679,8 @@ export function productToSearchItem(product: Product): SearchResultItem {
     description: product.description,
     categorySlug: product.categorySlug,
     categoryName: product.categoryName,
-    priceVnd: Math.max(0, Math.trunc(product.price)),
+    priceVnd,
+    ...(maxPriceVnd !== undefined ? { maxPriceVnd } : {}),
     ...(product.originalPrice && product.originalPrice > product.price
       ? { originalPriceVnd: Math.trunc(product.originalPrice) }
       : {}),

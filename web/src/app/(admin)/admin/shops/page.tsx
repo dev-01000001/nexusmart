@@ -7,6 +7,12 @@ import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { requireRole, type Session } from "@/lib/server/session";
 import { AdminShopsClient } from "@/features/admin/AdminShopsClient";
+import {
+  ADMIN_SHOPS_PAGE_SIZE,
+  ADMIN_SHOP_STATUS_TABS,
+  createEmptyShopTabCounts,
+  type ShopTabCounts,
+} from "@/features/admin/AdminShopsHelpers";
 
 export const dynamic = "force-dynamic";
 
@@ -41,30 +47,51 @@ export default async function AdminShopApprovalsPage() {
   }
 
   const canReadBank = roleHasCapability(session.user.role, "shops.bank.read");
+  const initialTabCounts: ShopTabCounts = createEmptyShopTabCounts();
 
-  const [allRes, bankRes] = await Promise.all([
+  const [allRes, statusCountsOutcomes, bankCountRes] = await Promise.all([
     gw<PaginatedResponse<GatewayShop>>("/api/v1/admin/shops", {
-      query: { page: 1, page_size: 100 },
+      query: { page: 1, page_size: ADMIN_SHOPS_PAGE_SIZE },
     })
-      .then((res) => ({ items: res.items ?? [], error: null as string | null }))
-      .catch((err) => ({ items: [] as GatewayShop[], error: safeLoadError(err) })),
+      .then((res) => ({
+        items: res.items ?? [],
+        total:
+          typeof res.total === "number"
+            ? Math.max(0, Math.trunc(res.total))
+            : (res.items ?? []).length,
+        error: null as string | null,
+      }))
+      .catch((err) => ({ items: [] as GatewayShop[], total: 0, error: safeLoadError(err) })),
+    Promise.allSettled(
+      ADMIN_SHOP_STATUS_TABS.map((status) =>
+        gw<PaginatedResponse<GatewayShop>>("/api/v1/admin/shops", {
+          query: { status, page: 1, page_size: 1 },
+        })
+      )
+    ),
     canReadBank
       ? gw<PaginatedResponse<GatewayShop>>("/api/v1/admin/shops", {
-          query: { bank_review_pending: "true", page: 1, page_size: 100 },
+          query: { bank_review_pending: "true", page: 1, page_size: 1 },
         })
-          .then((res) => ({
-            items: res.items ?? [],
-            total: res.total ?? (res.items ?? []).length,
-          }))
-          .catch(() => ({ items: [] as GatewayShop[], total: 0 }))
-      : Promise.resolve({ items: [] as GatewayShop[], total: 0 }),
+          .then((res) => (typeof res.total === "number" ? Math.max(0, Math.trunc(res.total)) : 0))
+          .catch(() => 0)
+      : Promise.resolve(0),
   ]);
+
+  initialTabCounts.all = allRes.total;
+  initialTabCounts.BANK_REVIEW_PENDING = bankCountRes;
+  statusCountsOutcomes.forEach((outcome, idx) => {
+    const statusKey = ADMIN_SHOP_STATUS_TABS[idx];
+    if (outcome.status === "fulfilled" && typeof outcome.value?.total === "number") {
+      initialTabCounts[statusKey] = Math.max(0, Math.trunc(outcome.value.total));
+    }
+  });
 
   return (
     <AdminShopsClient
       initialShops={allRes.items}
-      initialBankPendingShops={bankRes.items}
-      initialBankPendingTotal={bankRes.total}
+      initialTotal={allRes.total}
+      initialTabCounts={initialTabCounts}
       loadError={allRes.error}
     />
   );

@@ -1,11 +1,27 @@
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
 import { requireRequestSite } from "@/lib/server/sites";
-import { normalizeSearchResponse, parseSearchQueryParams } from "@/features/search/searchTypes";
+import {
+  normalizeSearchResponse,
+  parseMinRatingX100,
+  parseSearchQueryParams,
+} from "@/features/search/searchTypes";
 
 export const GET = apiRoute(
   async (req) => {
     const site = await requireRequestSite(req);
+    const ratingCheck = parseMinRatingX100(req.nextUrl.searchParams.get("min_rating_x100"));
+    if (!ratingCheck.ok) {
+      return Response.json(
+        {
+          error: {
+            code: "INVALID_ARGUMENT",
+            message: "Bộ lọc đánh giá tối thiểu phải là số nguyên từ 0 đến 500.",
+          },
+        },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
     const parsed = parseSearchQueryParams(req.nextUrl.searchParams);
 
     // Host isolation: always lock shop_id to the site resolved from Host, ignoring client shop_id.
@@ -17,6 +33,7 @@ export const GET = apiRoute(
         category_slug: parsed.category || undefined,
         min_price_vnd: parsed.min_price,
         max_price_vnd: parsed.max_price,
+        ...(ratingCheck.value !== undefined ? { min_rating_x100: ratingCheck.value } : {}),
         sort_by: parsed.sort,
         page: parsed.page,
         page_size: parsed.page_size,

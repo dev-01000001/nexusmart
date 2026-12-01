@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Product } from "@/data/products";
 import { Money } from "@/components/app/Money";
 import { Badge } from "@/components/ui/badge";
-import { formatDiscountPercent, formatInt } from "@/lib/format";
+import { formatDiscountPercent, formatInt, resolveProductMaxPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { SiteCardStyle } from "./templateTypes";
 import { sanitizeSafeImageUrl } from "./templateValidator";
@@ -43,6 +43,7 @@ export function SiteProductCard({
   const secondaryImg = candidates.length > 1 ? candidates[1] : null;
 
   const displayPrice = product.price;
+  const maxDisplayPrice = resolveProductMaxPrice(product);
   const comparePrice = product.originalPrice;
   const hasDiscount = typeof comparePrice === "number" && comparePrice > displayPrice;
   const discountLabel =
@@ -271,6 +272,7 @@ export function SiteProductCard({
         >
           <Money
             vnd={displayPrice}
+            maxVnd={maxDisplayPrice}
             compareAtVnd={hasDiscount ? comparePrice : undefined}
             size={isDense ? "sm" : isSingleWide ? "lg" : "md"}
           />

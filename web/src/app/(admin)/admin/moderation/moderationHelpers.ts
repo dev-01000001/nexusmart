@@ -103,3 +103,67 @@ export function pickNextProductIdOnPage(
   const other = matching.find((p) => p.id !== currentId);
   return other?.id ?? matching[0].id;
 }
+
+export interface ProductModerationActionState {
+  canApprove: boolean;
+  approveDisabledReason: string | null;
+  canReject: boolean;
+  rejectDisabledReason: string | null;
+}
+
+/**
+ * Mirrors backend `AdminReviewProduct` transition rules (`services/product/internal/server/server.go:1354-1445`):
+ * - APPROVE: allowed for PENDING and REJECTED; blocked for HIDDEN (FailedPrecondition: seller-hidden),
+ *   and already-approved no-op for APPROVED / OUT_OF_STOCK.
+ * - REJECT: allowed for PENDING, APPROVED, OUT_OF_STOCK, and HIDDEN (admin takedown);
+ *   disabled when already REJECTED.
+ */
+export function getProductModerationActionState(
+  status: string | null | undefined
+): ProductModerationActionState {
+  switch ((status ?? "").trim().toUpperCase()) {
+    case "PENDING":
+      return {
+        canApprove: true,
+        approveDisabledReason: null,
+        canReject: true,
+        rejectDisabledReason: null,
+      };
+    case "APPROVED":
+      return {
+        canApprove: false,
+        approveDisabledReason: "Sản phẩm đã được duyệt đăng bán.",
+        canReject: true,
+        rejectDisabledReason: null,
+      };
+    case "OUT_OF_STOCK":
+      return {
+        canApprove: false,
+        approveDisabledReason: "Sản phẩm đã được duyệt và hiện đang hết hàng.",
+        canReject: true,
+        rejectDisabledReason: null,
+      };
+    case "HIDDEN":
+      return {
+        canApprove: false,
+        approveDisabledReason:
+          "Sản phẩm đang được cửa hàng ẩn. Cửa hàng cần hiện lại hoặc gửi duyệt lại trước khi duyệt.",
+        canReject: true,
+        rejectDisabledReason: null,
+      };
+    case "REJECTED":
+      return {
+        canApprove: true,
+        approveDisabledReason: null,
+        canReject: false,
+        rejectDisabledReason: "Sản phẩm hiện đã ở trạng thái từ chối.",
+      };
+    default:
+      return {
+        canApprove: false,
+        approveDisabledReason: "Trạng thái sản phẩm không hợp lệ để duyệt.",
+        canReject: false,
+        rejectDisabledReason: "Trạng thái sản phẩm không hợp lệ để từ chối.",
+      };
+  }
+}

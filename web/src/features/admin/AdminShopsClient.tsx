@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, RefreshCw, Search, Store } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, RefreshCw, Search, Store } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -65,6 +65,18 @@ import {
 } from "./ops/AdminOpsPrimitives";
 import { adminShopStatusTone } from "./ops/adminTones";
 import {
+  ADMIN_SHOPS_MAX_KEYWORD_LEN,
+  ADMIN_SHOPS_PAGE_SIZE,
+  buildAdminShopsQuery,
+  buildAdminShopTabCountsQuery,
+  clampShopsPage,
+  createEmptyShopTabCounts,
+  normalizeShopTabCounts,
+  resolveShopStepAction,
+  type ShopFilterTab,
+  type ShopTabCounts,
+} from "./AdminShopsHelpers";
+import {
   type AdminShopOwnerState,
   buildAdminBankReviewPayload,
   canApproveShop,
@@ -76,17 +88,32 @@ import {
   submitAdminShopReviewDecision,
 } from "./types";
 
-type ShopFilterTab =
-  "all" | "PENDING" | "BANK_REVIEW_PENDING" | "ACTIVE" | "REJECTED" | "SUSPENDED";
 type ShopSortKey = "pending_first" | "newest" | "name";
-
-const SHOPS_PAGE_SIZE = 15;
 
 export interface AdminShopsClientProps {
   initialShops: GatewayShop[];
+  initialTotal?: number;
+  initialTabCounts?: ShopTabCounts;
   initialBankPendingShops?: GatewayShop[];
   initialBankPendingTotal?: number;
   loadError: string | null;
+}
+
+function buildFallbackTabCounts(
+  initialShops: GatewayShop[],
+  initialTotal: number | undefined,
+  initialBankPendingTotal: number
+): ShopTabCounts {
+  const counts = createEmptyShopTabCounts();
+  counts.all = initialTotal ?? initialShops.length;
+  counts.BANK_REVIEW_PENDING = initialBankPendingTotal;
+  for (const s of initialShops) {
+    const st = s.status.toUpperCase() as ShopFilterTab;
+    if (st in counts && st !== "all" && st !== "BANK_REVIEW_PENDING") {
+      counts[st] += 1;
+    }
+  }
+  return counts;
 }
 
 type PendingShopDecisionConfirm = {
@@ -102,7 +129,8 @@ type PendingBankDecisionConfirm = {
 
 function ShopApprovalContent({
   initialShops,
-  initialBankPendingShops = [],
+  initialTotal,
+  initialTabCounts,
   initialBankPendingTotal = 0,
   loadError,
   initialQuery,
@@ -123,15 +151,25 @@ function ShopApprovalContent({
   const canReadUsers = roleHasCapability(role, "users.read");
 
   const [shops, setShops] = useState<GatewayShop[]>(initialShops);
-  const [bankPendingShops, setBankPendingShops] = useState<GatewayShop[]>(initialBankPendingShops);
-  const [bankPendingTotal, setBankPendingTotal] = useState<number>(initialBankPendingTotal);
+  const [totalItems, setTotalItems] = useState<number>(initialTotal ?? initialShops.length);
+  const [tabCounts, setTabCounts] = useState<ShopTabCounts>(() =>
+    initialTabCounts
+      ? normalizeShopTabCounts(initialTabCounts)
+      : buildFallbackTabCounts(initialShops, initialTotal, initialBankPendingTotal)
+  );
   const [refreshing, setRefreshing] = useState(false);
 
   const [activeTab, setActiveTab] = useState<ShopFilterTab>("all");
   const [query, setQuery] = useState(initialQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(() =>
+    initialQuery.trim().slice(0, ADMIN_SHOPS_MAX_KEYWORD_LEN)
+  );
   const [sortBy, setSortBy] = useState<ShopSortKey>("pending_first");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(initialSelected);
+  const [selectedShopSnapshot, setSelectedShopSnapshot] = useState<GatewayShop | null>(() =>
+    initialSelected ? (initialShops.find((s) => s.id === initialSelected) ?? null) : null
+  );
   const [drawerOpen, setDrawerOpen] = useState(
     Boolean(initialSelected && initialShops.some((s) => s.id === initialSelected))
   );
@@ -170,26 +208,143 @@ function ShopApprovalContent({
   ownerByUserIdRef.current = ownerByUserId;
   bankByShopIdRef.current = bankByShopId;
 
-  const loadShops = useCallback(async () => {
-    setRefreshing(true);
+  const fetchSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const tabCountsSeqRef = useRef(0);
+  const tabCountsAbortRef = useRef<AbortController | null>(null);
+  const didSkipInitialFetchRef = useRef(false);
+  const didSkipInitialTabCountsRef = useRef(false);
+  const pendingEdgeSelectRef = useRef<"first" | "last" | null>(null);
+
+  // Debounce server-side keyword search (~300ms) and reset to page 1.
+  useEffect(() => {
+    const clean = query.trim().slice(0, ADMIN_SHOPS_MAX_KEYWORD_LEN);
+    if (clean === debouncedQuery) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(clean);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [query, debouncedQuery]);
+
+  const reloadTabCounts = useCallback(async (keyword?: string) => {
+    tabCountsAbortRef.current?.abort();
+    const controller = new AbortController();
+    tabCountsAbortRef.current = controller;
+    const seq = ++tabCountsSeqRef.current;
     try {
-      const [allRes, bankRes] = await Promise.all([
-        api<PaginatedResponse<GatewayShop>>("/api/admin/shops?page=1&page_size=100"),
-        canReadBank
-          ? api<PaginatedResponse<GatewayShop>>(
-              "/api/admin/shops?bank_review_pending=true&page=1&page_size=100"
-            )
-          : Promise.resolve({ items: [] as GatewayShop[], page: 1, page_size: 100, total: 0 }),
-      ]);
-      setShops(allRes.items ?? []);
-      setBankPendingShops(bankRes.items ?? []);
-      setBankPendingTotal(bankRes.total ?? (bankRes.items ?? []).length);
-    } catch (err) {
-      showToast(getErrorMessage(err, "Không thể tải danh sách cửa hàng. Vui lòng thử lại."));
-    } finally {
-      setRefreshing(false);
+      const qs = buildAdminShopTabCountsQuery(keyword);
+      const res = await api<{ tab_counts?: Partial<ShopTabCounts> }>(`/api/admin/shops?${qs}`, {
+        signal: controller.signal,
+      });
+      if (seq !== tabCountsSeqRef.current) return;
+      if (res?.tab_counts) {
+        setTabCounts((prev) => normalizeShopTabCounts(res.tab_counts, prev));
+      }
+    } catch {
+      // Non-fatal tab badge refresh failure (including AbortError).
     }
-  }, [canReadBank, showToast]);
+  }, []);
+
+  const fetchShopsPage = useCallback(
+    async (opts: {
+      tab: ShopFilterTab;
+      keyword: string;
+      page: number;
+      selectEdge?: "first" | "last" | null;
+    }): Promise<GatewayShop[] | null> => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const seq = ++fetchSeqRef.current;
+
+      setRefreshing(true);
+      try {
+        const qs = buildAdminShopsQuery({
+          tab: opts.tab,
+          keyword: opts.keyword,
+          page: opts.page,
+          pageSize: ADMIN_SHOPS_PAGE_SIZE,
+        });
+        const res = await api<PaginatedResponse<GatewayShop>>(`/api/admin/shops?${qs}`, {
+          signal: controller.signal,
+        });
+        if (seq !== fetchSeqRef.current) return null;
+
+        const nextItems = res.items ?? [];
+        const nextTotal =
+          typeof res.total === "number" ? Math.max(0, Math.trunc(res.total)) : nextItems.length;
+
+        if (nextItems.length === 0 && opts.page > 1 && nextTotal > 0) {
+          const lastPage = Math.max(1, Math.ceil(nextTotal / ADMIN_SHOPS_PAGE_SIZE));
+          setTotalItems(nextTotal);
+          setPage(lastPage);
+          return null;
+        }
+
+        setShops(nextItems);
+        setTotalItems(nextTotal);
+        setTabCounts((prev) => ({ ...prev, [opts.tab]: nextTotal }));
+
+        const edge = opts.selectEdge ?? pendingEdgeSelectRef.current;
+        if (edge) {
+          pendingEdgeSelectRef.current = null;
+          if (nextItems.length > 0) {
+            const target = edge === "first" ? nextItems[0] : nextItems[nextItems.length - 1];
+            setSelectedId(target.id);
+            setSelectedShopSnapshot(target);
+          }
+        }
+        return nextItems;
+      } catch (err) {
+        if (controller.signal.aborted || seq !== fetchSeqRef.current) return null;
+        showToast(getErrorMessage(err, "Không thể tải danh sách cửa hàng. Vui lòng thử lại."));
+        return null;
+      } finally {
+        if (seq === fetchSeqRef.current) {
+          setRefreshing(false);
+        }
+      }
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    if (
+      !didSkipInitialFetchRef.current &&
+      activeTab === "all" &&
+      debouncedQuery === "" &&
+      page === 1
+    ) {
+      didSkipInitialFetchRef.current = true;
+      return;
+    }
+    didSkipInitialFetchRef.current = true;
+    void fetchShopsPage({ tab: activeTab, keyword: debouncedQuery, page });
+  }, [activeTab, debouncedQuery, page, fetchShopsPage]);
+
+  useEffect(() => {
+    if (!didSkipInitialTabCountsRef.current && debouncedQuery === "") {
+      didSkipInitialTabCountsRef.current = true;
+      return;
+    }
+    didSkipInitialTabCountsRef.current = true;
+    void reloadTabCounts(debouncedQuery);
+  }, [debouncedQuery, reloadTabCounts]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+      tabCountsAbortRef.current?.abort();
+    };
+  }, []);
+
+  const loadShops = useCallback(async () => {
+    await Promise.all([
+      fetchShopsPage({ tab: activeTab, keyword: debouncedQuery, page }),
+      reloadTabCounts(debouncedQuery),
+    ]);
+  }, [activeTab, debouncedQuery, page, fetchShopsPage, reloadTabCounts]);
 
   const loadShopOwner = useCallback(
     async (ownerUserId: string) => {
@@ -275,44 +430,9 @@ function ShopApprovalContent({
     }
   }, []);
 
-  const counts = useMemo(() => {
-    const map: Record<ShopFilterTab, number> = {
-      all: shops.length,
-      PENDING: 0,
-      BANK_REVIEW_PENDING: bankPendingTotal,
-      ACTIVE: 0,
-      REJECTED: 0,
-      SUSPENDED: 0,
-    };
-    for (const s of shops) {
-      const st = s.status.toUpperCase() as ShopFilterTab;
-      if (st in map && st !== "BANK_REVIEW_PENDING") map[st] += 1;
-    }
-    return map;
-  }, [shops, bankPendingTotal]);
+  const counts = tabCounts;
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const source = activeTab === "BANK_REVIEW_PENDING" ? bankPendingShops : shops;
-    const list = source.filter((s) => {
-      if (
-        activeTab !== "all" &&
-        activeTab !== "BANK_REVIEW_PENDING" &&
-        s.status.toUpperCase() !== activeTab
-      ) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        (s.slug ?? "").toLowerCase().includes(q) ||
-        s.id.toLowerCase().includes(q) ||
-        s.contact_phone.toLowerCase().includes(q) ||
-        s.business_license_doc.toLowerCase().includes(q) ||
-        s.description.toLowerCase().includes(q)
-      );
-    });
-
+  const visibleShops = useMemo(() => {
     const rank = (status: string) => {
       switch (status.toUpperCase()) {
         case "PENDING":
@@ -326,7 +446,7 @@ function ShopApprovalContent({
       }
     };
 
-    return [...list].sort((a, b) => {
+    return [...shops].sort((a, b) => {
       if (sortBy === "newest") {
         return (b.created_at ?? "").localeCompare(a.created_at ?? "");
       }
@@ -336,29 +456,26 @@ function ShopApprovalContent({
       const d = rank(a.status) - rank(b.status);
       return d !== 0 ? d : (b.created_at ?? "").localeCompare(a.created_at ?? "");
     });
-  }, [shops, bankPendingShops, activeTab, query, sortBy]);
+  }, [shops, sortBy]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / SHOPS_PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedShops = useMemo(() => {
-    const start = (safePage - 1) * SHOPS_PAGE_SIZE;
-    return filtered.slice(start, start + SHOPS_PAGE_SIZE);
-  }, [filtered, safePage]);
+  const { page: safePage, totalPages } = useMemo(
+    () => clampShopsPage(page, totalItems, ADMIN_SHOPS_PAGE_SIZE),
+    [page, totalItems]
+  );
 
   const activeIndex = useMemo(() => {
     if (!selectedId) return -1;
-    return filtered.findIndex((s) => s.id === selectedId);
-  }, [filtered, selectedId]);
+    return visibleShops.findIndex((s) => s.id === selectedId);
+  }, [visibleShops, selectedId]);
 
   const activeShop = useMemo(() => {
     if (!selectedId) return null;
     return (
-      filtered.find((s) => s.id === selectedId) ??
+      visibleShops.find((s) => s.id === selectedId) ??
       shops.find((s) => s.id === selectedId) ??
-      bankPendingShops.find((s) => s.id === selectedId) ??
-      null
+      (selectedShopSnapshot?.id === selectedId ? selectedShopSnapshot : null)
     );
-  }, [filtered, shops, bankPendingShops, selectedId]);
+  }, [visibleShops, shops, selectedId, selectedShopSnapshot]);
 
   const activeShopId = drawerOpen ? (activeShop?.id ?? null) : null;
   const activeOwnerId = drawerOpen ? (activeShop?.owner_user_id ?? "") : "";
@@ -386,22 +503,32 @@ function ShopApprovalContent({
   const openShopSheet = useCallback((shop: GatewayShop) => {
     setReasonErrorId(null);
     setSelectedId(shop.id);
+    setSelectedShopSnapshot(shop);
     setDrawerOpen(true);
   }, []);
 
   const stepSelection = useCallback(
     (delta: 1 | -1) => {
-      if (filtered.length === 0) return;
-      const cur = activeIndex >= 0 ? activeIndex : 0;
-      const nextIdx = Math.max(0, Math.min(filtered.length - 1, cur + delta));
-      const nextShop = filtered[nextIdx];
-      if (!nextShop) return;
-      setReasonErrorId(null);
-      setSelectedId(nextShop.id);
-      const nextPage = Math.floor(nextIdx / SHOPS_PAGE_SIZE) + 1;
-      setPage(nextPage);
+      const action = resolveShopStepAction({
+        activeIndex,
+        pageLength: visibleShops.length,
+        page: safePage,
+        totalPages,
+        delta,
+      });
+      if (action.kind === "select") {
+        const nextShop = visibleShops[action.index];
+        if (!nextShop) return;
+        setReasonErrorId(null);
+        setSelectedId(nextShop.id);
+        setSelectedShopSnapshot(nextShop);
+      } else if (action.kind === "page") {
+        pendingEdgeSelectRef.current = action.edge;
+        setReasonErrorId(null);
+        setPage(action.page);
+      }
     },
-    [filtered, activeIndex]
+    [visibleShops, activeIndex, safePage, totalPages]
   );
 
   useEffect(() => {
@@ -526,9 +653,9 @@ function ShopApprovalContent({
       }
       if (outcome.shop) {
         setShops((prev) => prev.map((item) => (item.id === shop.id ? outcome.shop! : item)));
-      } else {
-        await loadShops();
+        setSelectedShopSnapshot(outcome.shop);
       }
+      await loadShops();
       setReasonDrafts((prev) => ({ ...prev, [shop.id]: "" }));
       const msg =
         decision === "APPROVE"
@@ -630,9 +757,9 @@ function ShopApprovalContent({
       );
       if (res?.shop) {
         setShops((prev) => prev.map((item) => (item.id === shop.id ? res.shop! : item)));
-      } else {
-        await loadShops();
+        setSelectedShopSnapshot(res.shop);
       }
+      await loadShops();
       setSuspendReasonDrafts((prev) => ({ ...prev, [shop.id]: "" }));
       setConfirmUnsuspendShop(null);
       showToast(`Đã mở khóa cửa hàng "${shop.name}".`);
@@ -1117,6 +1244,10 @@ function ShopApprovalContent({
         ? "Tên cửa hàng (A đến Z)"
         : "Ưu tiên chờ duyệt";
 
+  const canStepPrev = activeIndex > 0 || safePage > 1;
+  const canStepNext =
+    (activeIndex >= 0 && activeIndex < visibleShops.length - 1) || safePage < totalPages;
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -1170,19 +1301,23 @@ function ShopApprovalContent({
         toolbar={
           <div className="flex items-center gap-3">
             <AdminKbdHint label="chuyển hồ sơ" />
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {formatInt(filtered.length)} cửa hàng
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+              {refreshing && (
+                <Loader2 className="size-3.5 animate-spin text-brand" aria-hidden="true" />
+              )}
+              <span>{formatInt(totalItems)} cửa hàng</span>
             </span>
           </div>
         }
         footer={
-          filtered.length > 0 ? (
+          totalItems > 0 ? (
             <AdminPaginationBar
               page={safePage}
               totalPages={totalPages}
-              totalItems={filtered.length}
+              totalItems={totalItems}
               itemLabel="cửa hàng"
-              onPageChange={setPage}
+              disabled={refreshing}
+              onPageChange={(nextPage) => setPage(nextPage)}
             />
           ) : undefined
         }
@@ -1196,11 +1331,11 @@ function ShopApprovalContent({
             <Input
               type="search"
               value={query}
+              maxLength={ADMIN_SHOPS_MAX_KEYWORD_LEN}
               onChange={(e) => {
                 setQuery(e.target.value);
-                setPage(1);
               }}
-              placeholder="Tìm tên cửa hàng, số điện thoại, mã hồ sơ..."
+              placeholder="Tìm theo tên hoặc đường dẫn cửa hàng..."
               aria-label="Tìm kiếm hồ sơ cửa hàng"
               className="h-9 bg-card pl-8"
             />
@@ -1210,7 +1345,6 @@ function ShopApprovalContent({
             value={sortBy}
             onValueChange={(val) => {
               setSortBy(val as ShopSortKey);
-              setPage(1);
             }}
           >
             <SelectTrigger className="w-full bg-card sm:w-52" aria-label="Sắp xếp hồ sơ cửa hàng">
@@ -1224,17 +1358,27 @@ function ShopApprovalContent({
           </Select>
         </div>
 
-        {filtered.length === 0 ? (
+        {visibleShops.length === 0 ? (
           <div className="p-4">
-            <EmptyState
-              icon={Store}
-              title="Không tìm thấy hồ sơ cửa hàng phù hợp"
-              description="Thử đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
-              className="shadow-none"
-            />
+            {refreshing ? (
+              <div
+                className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"
+                role="status"
+              >
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                <span>Đang tải danh sách cửa hàng...</span>
+              </div>
+            ) : (
+              <EmptyState
+                icon={Store}
+                title="Không tìm thấy hồ sơ cửa hàng phù hợp"
+                description="Thử đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
+                className="shadow-none"
+              />
+            )}
           </div>
         ) : (
-          <>
+          <div className={refreshing ? "opacity-60 transition-opacity" : undefined}>
             <div className="hidden md:block">
               <Table aria-label="Danh sách hồ sơ cửa hàng">
                 <TableHeader>
@@ -1249,7 +1393,7 @@ function ShopApprovalContent({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {pagedShops.map((shop) => {
+                  {visibleShops.map((shop) => {
                     const meta = getAdminShopStatusMeta(shop.status);
                     const isSelected = drawerOpen && activeShop?.id === shop.id;
                     return (
@@ -1305,7 +1449,7 @@ function ShopApprovalContent({
             </div>
 
             <div className="md:hidden">
-              {pagedShops.map((shop) => {
+              {visibleShops.map((shop) => {
                 const meta = getAdminShopStatusMeta(shop.status);
                 return (
                   <IndexRowCard
@@ -1345,7 +1489,7 @@ function ShopApprovalContent({
                 );
               })}
             </div>
-          </>
+          </div>
         )}
       </IndexTable>
 
@@ -1371,13 +1515,13 @@ function ShopApprovalContent({
                       ? ` · Tạo lúc ${formatDateTimeVi(activeShop.created_at)}`
                       : ""}
                   </SheetDescription>
-                  {activeIndex >= 0 && (
+                  {visibleShops.length > 0 && (
                     <div className="flex items-center gap-1">
                       <Button
                         type="button"
                         variant="outline"
                         size="icon-xs"
-                        disabled={activeIndex <= 0}
+                        disabled={!canStepPrev || refreshing}
                         onClick={() => stepSelection(-1)}
                         aria-label="Hồ sơ trước (K)"
                       >
@@ -1387,7 +1531,7 @@ function ShopApprovalContent({
                         type="button"
                         variant="outline"
                         size="icon-xs"
-                        disabled={activeIndex >= filtered.length - 1}
+                        disabled={!canStepNext || refreshing}
                         onClick={() => stepSelection(1)}
                         aria-label="Hồ sơ tiếp theo (J)"
                       >
@@ -1528,6 +1672,8 @@ export function AdminShopsClient(props: AdminShopsClientProps) {
         {({ initialQuery, initialSelected }) => (
           <ShopApprovalContent
             initialShops={props.initialShops}
+            initialTotal={props.initialTotal}
+            initialTabCounts={props.initialTabCounts}
             initialBankPendingShops={props.initialBankPendingShops}
             initialBankPendingTotal={props.initialBankPendingTotal}
             loadError={props.loadError}

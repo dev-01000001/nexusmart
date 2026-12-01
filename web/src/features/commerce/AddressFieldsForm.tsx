@@ -8,6 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  VN_PHONE_ERROR_MESSAGE,
+  isValidVietnamesePhone,
+  normalizeVietnamesePhone,
+} from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { filterPreparedWards, prepareSearchableWards } from "./addressHelpers";
 import { focusAndShakeInvalid } from "./formFeedback";
@@ -168,15 +173,15 @@ export function AddressFieldsForm({
     e.preventDefault();
     if (submitting) return;
     const cleanName = recipientName.trim();
-    const cleanPhone = phone.replace(/\s+/g, "").trim();
+    const cleanPhone = normalizeVietnamesePhone(phone);
     const cleanStreet = streetAddress.trim();
 
     const nextErrors: Partial<Record<FieldKey, string>> = {};
     if (cleanName.length < 2) {
       nextErrors.recipient = "Vui lòng nhập họ và tên người nhận.";
     }
-    if (!/^0\d{9,10}$/.test(cleanPhone)) {
-      nextErrors.phone = "Số điện thoại cần 10 hoặc 11 chữ số, bắt đầu bằng 0.";
+    if (!isValidVietnamesePhone(cleanPhone)) {
+      nextErrors.phone = VN_PHONE_ERROR_MESSAGE;
     }
     if (!selectedProvince || !selectedWard) {
       nextErrors.location = "Vui lòng chọn đầy đủ tỉnh/thành phố và phường/xã.";

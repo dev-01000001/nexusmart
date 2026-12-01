@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { buildSiteMetadata } from "@/lib/site/seo";
+import { parseMinRatingX100 } from "@/features/search/searchTypes";
 import { SiteSearchResults } from "@/features/search/SiteSearchResults";
 import { loadSiteContext, loadSiteTemplateBundle } from "@/features/site/siteContext.server";
 
@@ -16,6 +17,7 @@ interface PageProps {
     sort?: string;
     min_price?: string;
     max_price?: string;
+    min_rating_x100?: string;
     page?: string;
   }>;
 }
@@ -46,6 +48,11 @@ export default async function SubdomainSiteSearchPage({ params, searchParams }: 
   const brandName = bundle.templateConfig.theme.brand_name?.trim() || bundle.payload.shop.name;
   const minPrice = sp.min_price ? Number.parseInt(sp.min_price, 10) : undefined;
   const maxPrice = sp.max_price ? Number.parseInt(sp.max_price, 10) : undefined;
+  const parsedRating = parseMinRatingX100(sp.min_rating_x100);
+  const initialMinRatingX100 =
+    parsedRating.ok && parsedRating.value !== undefined && parsedRating.value > 0
+      ? parsedRating.value
+      : undefined;
   const parsedPage = sp.page ? Number.parseInt(sp.page, 10) : 1;
 
   return (
@@ -57,6 +64,7 @@ export default async function SubdomainSiteSearchPage({ params, searchParams }: 
       initialSort={sp.sort || "relevance"}
       initialMinPrice={Number.isFinite(minPrice) ? minPrice : undefined}
       initialMaxPrice={Number.isFinite(maxPrice) ? maxPrice : undefined}
+      initialMinRatingX100={initialMinRatingX100}
       initialPage={Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1}
       fallbackProducts={bundle.products}
       categories={bundle.categories}

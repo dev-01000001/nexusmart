@@ -52,6 +52,7 @@ export interface GwProduct {
   images?: string[] | null;
   status?: string;
   min_price_vnd?: number;
+  max_price_vnd?: number;
   skus?: GwSku[] | null;
   created_at?: string;
 }
@@ -318,6 +319,10 @@ function minPrice(skus: GwSku[], fallback: number): number {
   return skus.length ? Math.min(...skus.map((s) => s.price_vnd)) : fallback;
 }
 
+function maxPrice(skus: GwSku[], fallback: number): number {
+  return skus.length ? Math.max(...skus.map((s) => s.price_vnd)) : fallback;
+}
+
 function realSku(base: ProductSku, s: GwSku): ProductSku {
   return {
     ...base,
@@ -376,6 +381,7 @@ function fromContent(
   }
 
   const price = minPrice(skus, content.price);
+  const highPrice = maxPrice(skus, p.max_price_vnd ?? price);
   return {
     ...content,
     backendId: p.id,
@@ -385,6 +391,7 @@ function fromContent(
     name: p.name || content.name,
     description: p.description || content.description,
     price,
+    maxPrice: highPrice > price ? highPrice : undefined,
     originalPrice:
       content.originalPrice && content.originalPrice > price ? content.originalPrice : undefined,
     colors,
@@ -423,6 +430,8 @@ function generic(
   }
   if (!mapped.length) return null;
   const sizes = collectOrderedSizes(mapped);
+  const price = minPrice(skus, p.min_price_vnd ?? 0);
+  const highPrice = maxPrice(skus, p.max_price_vnd ?? price);
   return {
     id: p.id,
     backendId: p.id,
@@ -433,7 +442,8 @@ function generic(
     categoryName,
     shopId,
     gender: "unisex",
-    price: minPrice(skus, p.min_price_vnd ?? 0),
+    price,
+    maxPrice: highPrice > price ? highPrice : undefined,
     image: fallbackImage,
     gallery: p.images?.length ? p.images : [fallbackImage],
     colors: [...colors.values()],

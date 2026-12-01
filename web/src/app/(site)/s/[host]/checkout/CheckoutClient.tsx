@@ -83,6 +83,7 @@ import {
 import {
   buildCheckoutPreviewKey,
   canSubmitCheckoutOrder,
+  computeShopVoucherMinOrderBase,
   enrichCartGroups,
   formatAddressLine,
   formatCarrierLabel,
@@ -706,6 +707,11 @@ export function CheckoutClient({
   const subtotal = breakdown?.total_subtotal_vnd ?? rawSubtotal;
   const flashDiscount = breakdown?.total_flash_sale_discount_vnd ?? 0;
   const shopProgramDiscount = breakdown?.total_shop_program_discount_vnd ?? 0;
+  const voucherMinOrderBase = computeShopVoucherMinOrderBase({
+    subtotalVnd: subtotal,
+    flashDiscountVnd: flashDiscount,
+    shopProgramDiscountVnd: shopProgramDiscount,
+  });
   const shopVoucherTotal = breakdown?.total_shop_voucher_discount_vnd ?? 0;
   const shopFreeshipDiscount = breakdown?.total_shop_freeship_discount_vnd ?? 0;
   const hasAuthoritativeShipping = quotedShippingFee !== null;
@@ -1421,34 +1427,46 @@ export function CheckoutClient({
         )}
 
         {shopVouchers.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-0.5">
+          <div className="flex flex-col gap-2 pt-0.5">
             {shopVouchers.map((v) => {
-              const reason = formatVoucherIneligibleReason(v, subtotal, anchorNowMs);
+              const reason = formatVoucherIneligibleReason(v, voucherMinOrderBase, anchorNowMs);
               const eligible = reason === null;
               const active =
                 (selectedVoucherId === v.id || selectedVoucherId === v.code) && eligible;
+              const reasonId = reason ? `${inputIdPrefix}-voucher-reason-${v.id}` : undefined;
               return (
-                <button
-                  key={v.id}
-                  type="button"
-                  disabled={!eligible}
-                  onClick={() => setSelectedVoucher(active ? null : v.id)}
-                  title={
-                    eligible ? `Còn ${formatInt(v.remaining_quota)} lượt` : (reason ?? undefined)
-                  }
-                  className={cn(
-                    "inline-flex min-h-10 max-w-full flex-col items-start rounded-lg border px-2.5 py-1.5 text-left transition-colors",
-                    active
-                      ? "border-brand bg-accent text-foreground"
-                      : "border-border bg-background text-foreground hover:bg-accent/60",
-                    !eligible && "cursor-not-allowed opacity-50"
+                <div key={v.id} className="flex min-w-0 flex-col gap-1">
+                  <button
+                    type="button"
+                    disabled={!eligible}
+                    aria-describedby={reasonId}
+                    onClick={() => setSelectedVoucher(active ? null : v.id)}
+                    title={
+                      eligible ? `Còn ${formatInt(v.remaining_quota)} lượt` : (reason ?? undefined)
+                    }
+                    className={cn(
+                      "flex min-h-10 w-full min-w-0 flex-col items-start rounded-lg border px-2.5 py-1.5 text-left transition-colors",
+                      active
+                        ? "border-brand bg-accent text-foreground"
+                        : "border-border bg-background text-foreground hover:bg-accent/60",
+                      !eligible &&
+                        "cursor-not-allowed bg-muted/60 text-muted-foreground hover:bg-muted/60"
+                    )}
+                  >
+                    <span className="text-xs font-bold tracking-wide">{v.code}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {formatVoucherHeadline(v)}
+                    </span>
+                  </button>
+                  {reason && (
+                    <p
+                      id={reasonId}
+                      className="px-0.5 text-xs leading-snug text-muted-foreground tabular-nums"
+                    >
+                      {reason}
+                    </p>
                   )}
-                >
-                  <span className="text-xs font-bold tracking-wide">{v.code}</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {formatVoucherHeadline(v)}
-                  </span>
-                </button>
+                </div>
               );
             })}
           </div>

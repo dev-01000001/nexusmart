@@ -105,6 +105,7 @@ export interface Product {
   shopId: string;
   gender: GenderCode;
   price: number; // integer VND
+  maxPrice?: number; // integer VND when variants have different prices
   originalPrice?: number; // integer VND when discounted
   image: string;
   onModelImage?: string;
