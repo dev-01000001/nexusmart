@@ -1,49 +1,62 @@
 # NexusMart Seed (`make seed`)
 
-Script [`seed.mjs`](./seed.mjs) nạp dữ liệu mẫu từ chính `web/src/data/*` (single source of truth) vào backend qua Gateway REST API và webhook ký HMAC-SHA256 bằng Node 24 (không thêm dependency, **không ghi trực tiếp DB**).
+Script [`seed.mjs`](./seed.mjs) nạp bộ dữ liệu chuẩn của NexusMart (chia 3 lớp **Nền / Trưng bày / Hoạt động**, dùng cho cả dev và prod) vào backend qua Gateway REST API và webhook ký HMAC-SHA256 bằng Node 24 (không thêm dependency, **không ghi trực tiếp DB**).
 
 ## Cách chạy
 
 ```bash
 make seed
-# hoặc chạy trực tiếp:
-node tools/seed/seed.mjs
+# hoặc chạy trực tiếp (mặc định dev, đủ 3 lớp):
+node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON tools/seed/seed.mjs
+
+# chỉ chạy Nền + Trưng bày trên dev:
+SEED_LAYERS=nen,trung-bay node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON tools/seed/seed.mjs
+
+# chạy cho prod (cấm lớp hoat-dong, sinh mật khẩu ngẫu nhiên 0600, không in mật khẩu):
+SEED_PROFILE=prod SEED_LAYERS=nen,trung-bay SEED_PASSWORDS_FILE=/path/to/demo-accounts.json \
+  SEED_GATEWAY_URL=http://gateway:8080 MAILPIT_URL=http://mailpit:8025 \
+  node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON tools/seed/seed.mjs
 ```
 
-Biến môi trường (tự đọc mặc định từ `.env` ở gốc repo nếu không truyền):
+> Lưu ý môi trường dev: chạy E2E trên chung stack dev sẽ để lại dữ liệu rác kiểm thử trong DB; muốn về lại stack demo sạch hãy reset volume rồi seed lại (mục `make demo-reset` sẽ bổ sung ở lượt 2).
+
+## Biến môi trường
+
+Script tự đọc mặc định từ `.env` ở gốc repo nếu không truyền:
+
+- `SEED_LAYERS`: danh sách lớp phân tách bằng dấu phẩy trong `{nen, trung-bay, hoat-dong}` (mặc định `nen,trung-bay,hoat-dong`). Giá trị lạ thoát mã `2`. Lớp `hoat-dong` yêu cầu đi kèm `trung-bay`.
+- `SEED_PROFILE`: `dev` (mặc định) hoặc `prod`. Khi `SEED_PROFILE=prod`:
+  - Từ chối lớp `hoat-dong` (thoát mã `2`).
+  - Yêu cầu `SEED_PASSWORDS_FILE` (thiếu hoặc không tạo/ghi được sẽ thoát lỗi trước khi gọi API).
+  - Email seller của cả 14 shop trưng bày dùng dạng `<email_local>@shop-mau.nexusmart.invalid` (4 shop cũ lấy `email_local` = slug shop).
+  - Mật khẩu seller đọc từ `SEED_PASSWORDS_FILE` (JSON `{ "<email>": "<mật khẩu>" }`), thiếu mục thì sinh ngẫu nhiên 24 ký tự (`crypto.randomBytes`) và lưu lại file với quyền `0600`; không bao giờ in mật khẩu ra log.
+- `SEED_PASSWORDS_FILE`: đường dẫn file JSON lưu mật khẩu seller cho `SEED_PROFILE=prod` (bắt buộc ở prod).
+- `SEED_DATA_DIR`: thư mục chứa dữ liệu JSON chuẩn (`categories.json`, `banned-keywords.json`, `images.json`, `shops/*.json`; mặc định `tools/seed/data`).
+- `SEED_IMAGE_DIR`: thư mục cache ảnh WebP tải từ manifest (`<image key>.webp`; mặc định `tools/seed/.cache/images`).
 - `SEED_GATEWAY_URL` / `GATEWAY_URL`: URL Gateway REST (mặc định `http://localhost:${GATEWAY_PORT:-8080}`).
-- `MAILPIT_URL`: URL Mailpit API để lấy OTP đăng ký và OTP xác minh SĐT người mua mẫu (mặc định `http://localhost:${MAILPIT_UI_PORT:-8025}`).
+- `MAILPIT_URL`: URL Mailpit API để lấy OTP đăng ký và OTP xác minh SĐT (mặc định `http://localhost:${MAILPIT_UI_PORT:-8025}`).
 - `SITE_ROOT_DOMAIN`: tên miền gốc storefront (mặc định `nexusmart.localhost`).
-- `SEED_CATALOG_COUNT`: số sản phẩm đại lý nạp qua `tools/catalog-gen` trên gian hàng thứ 5 (mặc định `20000`, đặt `0` để bỏ qua khi cần seed nhanh).
+- `SEED_CATALOG_COUNT`: số sản phẩm đại lý nạp qua `tools/catalog-gen` trên gian hàng thứ 5 ở lớp `hoat-dong` (mặc định `20000`, đặt `0` để bỏ qua khi cần seed nhanh).
 - `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` (hoặc `ADMIN_EMAIL` / `ADMIN_PASSWORD`): tài khoản admin bootstrap.
-- `SEED_BUYER_EMAIL` / `SEED_BUYER_PASSWORD`, `SEED_SELLER_EMAIL` / `SEED_SELLER_PASSWORD`: tùy chỉnh tài khoản demo.
-- `PAYMENT_WEBHOOK_SECRET` / `SHIPPING_WEBHOOK_SECRET`: khóa ký HMAC-SHA256 dùng để chuyển trạng thái đơn hàng mẫu qua `/webhooks/payment` và `/webhooks/shipping/ghn`.
+- `SEED_BUYER_EMAIL` / `SEED_BUYER_PASSWORD`, `SEED_SELLER_EMAIL` / `SEED_SELLER_PASSWORD` (+ biến riêng cho từng shop dev): tùy chỉnh tài khoản demo ở `SEED_PROFILE=dev`.
+- `PAYMENT_WEBHOOK_SECRET` / `SHIPPING_WEBHOOK_SECRET`: khóa ký HMAC-SHA256 dùng cho đơn mẫu ở lớp `hoat-dong`.
 
-Script chạy lặp lại an toàn (idempotent): kiểm tra tồn tại trước khi tạo, dùng `Idempotency-Key` cố định cho đơn mẫu và chỉ tiến thêm các bước chưa hoàn tất; coi `409 Conflict` / `already_credited` là đã có, không tạo bản ghi trùng.
+## Ánh xạ 3 lớp dữ liệu
 
-> Để nạp nhanh dữ liệu mẫu cốt lõi không kèm 20.000 sản phẩm đại lý, chạy `SEED_CATALOG_COUNT=0 make seed`. Ngoài ra vẫn có công cụ tải trực tiếp tại [`tools/loadgen/README.md`](../loadgen/README.md).
+| Lớp | Nội dung | Dev | Prod |
+| --- | --- | --- | --- |
+| `nen` | Đăng nhập admin; cây danh mục từ `tools/seed/data/categories.json` (hội tụ trên DB cũ: đổi `parent_id`, cập nhật `commission_rate_bps`, không tạo trùng); từ khoá cấm từ `tools/seed/data/banned-keywords.json` kèm preview guard (chạy sau lớp `trung-bay`, dừng nếu khớp SP của 14 shop trưng bày hoặc `affected_count > samples.length`). | ✔ | ✔ |
+| `trung-bay` | 4 shop may mặc từ `web/src/data/shops.ts` + 18 SP (gán vào danh mục lá) + 4 bộ sưu tập + 4 site đã xuất bản (không tạo tên miền riêng; gắn nhãn `Cửa hàng mẫu minh hoạ nền tảng NexusMart.` không lặp tiền tố ở mô tả, hero và mục Giới thiệu); 10 shop đa ngành từ `tools/seed/data/shops/*.json` (kiểm tra đủ khoá ảnh trong `images.json` + `SEED_IMAGE_DIR` trước khi ghi, tải ảnh tuần tự lên SeaweedFS qua `POST /api/v1/seller/media`, tạo SP + bộ sưu tập `MANUAL`, thay đệ quy `img:` trong `site.config` và xuất bản). | ✔ | ✔ |
+| `hoat-dong` | Tên miền riêng cho site mẫu (`hanoi-knit.verified.test`, `danang.pending.test`), gian hàng đại lý thứ 5 (`Kho Đại Lý NexusMart`) + 20.000 SP qua `tools/catalog-gen`, voucher, 3 khung Flash Sale, chương trình giảm giá shop, lịch phí tương lai +365 ngày, người mua demo + 6 đơn hàng mẫu đa trạng thái, hội thoại chat mẫu. *(Dữ liệu mở rộng `activity.json` qua `lib/activity.mjs` bổ sung ở lượt 2.)* | ✔ | ✘ |
 
-## Dữ liệu được nạp
+## Tính an toàn và lặp lại (idempotent)
 
-- **4 gian hàng showcase** từ `web/src/data/shops.ts` + **1 gian hàng đại lý thứ 5** (`Kho Đại Lý NexusMart`, không xuất bản site để giữ gọn 4 site showcase).
-- **6 danh mục gốc + 15 danh mục con** từ `web/src/data/products.ts` (`CAT-D3`): truy vấn qua `/api/v1/admin/categories` để đồng bộ `parent_id` và `commission_rate_bps`.
-- **18 sản phẩm showcase** từ `web/src/data/products.ts` (đầy đủ biến thể SKU, giá `*_vnd`, tồn kho, `weight_grams`, đường dẫn ảnh tương đối), đã được admin duyệt.
-- **11 voucher** từ `web/src/data/vouchers.ts` (5 platform + 2 freeship do admin tạo; 4 shop voucher do từng seller tạo; dọn voucher cũ đã ngừng theo B15).
-- **3 khung Flash Sale** từ `web/src/data/flash-sale.ts` (`PRM-D1`): chọn SKU đang hoạt động có `available_stock` cao nhất, cắt chặt `total_slots <= available_stock`, `per_user_limit <= total_slots` và `flash_price_vnd < min_price_30d_vnd`.
-- **4 chương trình giảm giá của shop** (UC-S18) và **lịch phí mẫu** (UC-A09).
-- **4 site storefront đã xuất bản** (`bach-dang`, `sai-gon`, `da-nang`, `ha-noi`) với bảng màu/font riêng biệt, nâng cấp lên template `schema_version: 2` nếu có, kèm tên miền tùy chỉnh (`hanoi-knit.verified.test` ACTIVE, `danang.pending.test` PENDING).
-- **Dữ liệu mẫu Chat**: cấu hình auto-reply và luồng 3 tin nhắn tiếng Việt trên `bach-dang` và `sai-gon` (tự bỏ qua nếu Chat chưa bật).
-- **1 tài khoản người mua demo** (xác minh SĐT thật qua `POST /api/v1/users/me/phone/otp` + Mailpit + `POST /api/v1/users/me/phone/verify` trước khi đặt đơn COD theo E19, địa chỉ mặc định hợp lệ theo tỉnh/phường backend + `42.000` xu khởi tạo idempotent).
-- **6 đơn hàng mẫu `STOREFRONT` ở nhiều trạng thái** (tạo 100% qua API thật với `sales_channel: "STOREFRONT"`, `storefront_shop_id` & webhook ký HMAC, dùng luồng đổi trả của `main`):
-  - `PREPARING` (VietQR đã thanh toán, shop đã xác nhận)
-  - `SHIPPING` (COD đã tạo vận đơn GHN và đang giao)
-  - `COMPLETED` (VietQR đã giao & khách xác nhận nhận hàng — sinh sổ cái seller & xu thưởng)
-  - `CANCELLED` (COD khách hủy)
-  - `RETURN_REQUESTED` (VietQR đã giao & khách gửi yêu cầu trả hàng qua `POST /api/v1/orders/{id}/return`)
-  - `RETURNED` (VietQR đã giao, khách yêu cầu trả hàng & shop chấp nhận hoàn tiền qua `POST /api/v1/seller/returns/{id}/respond`)
-- **20.000 sản phẩm đại lý** qua `tools/catalog-gen` trên `seller-catalog@nexusmart.local` (khi `SEED_CATALOG_COUNT > 0`).
+- **Chống 429**: `apiRequest` tự động chờ theo header `Retry-After` (nếu thiếu thì backoff `5s → 10s → 20s → 40s → 60s → 60s`), tối đa 6 lần thử lại rồi mới báo lỗi.
+- **Địa chỉ chính xác**: `ShippingDirectory.resolveLocation` không còn fallback sang phường đầu tiên; không khớp tỉnh/phường theo đơn vị hành chính 2025 sẽ ném lỗi kèm gợi ý.
+- **Thiếu ảnh ở shop mới**: trước khi thực hiện bất kỳ thao tác ghi nào cho một shop trong `shops/*.json`, `lib/verticals.mjs` kiểm tra toàn bộ khoá ảnh với `images.json` và `SEED_IMAGE_DIR`; nếu thiếu thì bỏ qua shop đó với 0 lời gọi ghi, tiếp tục các shop hợp lệ khác và kết thúc tiến trình với mã `1`.
+- **Nạp lười dữ liệu lớp `hoat-dong`**: `web/src/data/orders.ts`, `vouchers.ts`, `flash-sale.ts` chỉ được `import()` khi chạy lớp `hoat-dong`, giúp container prod chỉ mount `tools/seed` + `web/src/data` chạy sạch.
 
-## Bảng tài khoản demo (chỉ dùng cho môi trường dev)
+## Bảng tài khoản demo (chỉ dùng cho môi trường `SEED_PROFILE=dev`)
 
 | Vai trò | Email | Mật khẩu dev | Ghi chú / Gian hàng |
 | --- | --- | --- | --- |
@@ -53,4 +66,5 @@ Script chạy lặp lại an toàn (idempotent): kiểm tra tồn tại trước
 | `seller` | `seller-saigon@nexusmart.local` | `SellerDemo123!` | Kho Basic Sài Gòn (`sai-gon`) |
 | `seller` | `seller-danang@nexusmart.local` | `SellerDemo123!` | Sợi Tự Nhiên Đà Nẵng (`da-nang`, `danang.pending.test`) |
 | `seller` | `seller-hanoi@nexusmart.local` | `SellerDemo123!` | Dệt Kim Hà Nội (`ha-noi`, `hanoi-knit.verified.test`) |
-| `seller` | `seller-catalog@nexusmart.local` | `SellerDemo123!` | Kho Đại Lý NexusMart (không site; chứa danh mục 20k SP) |
+| `seller` | `<email_local>@shop-mau.nexusmart.invalid` | `SellerDemo123!` | Các shop đa ngành trong `tools/seed/data/shops/*.json` (ở prod sinh mật khẩu riêng vào `SEED_PASSWORDS_FILE`) |
+| `seller` | `seller-catalog@nexusmart.local` | `SellerDemo123!` | Kho Đại Lý NexusMart (chỉ lớp `hoat-dong`, không site; chứa danh mục 20k SP) |

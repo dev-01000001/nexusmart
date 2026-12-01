@@ -244,7 +244,7 @@ export const SHOPS: Shop[] = [
     responseTime: "Trong 12 phút",
     fulfillmentRate: "99,1%",
     returnPolicy: "Đổi trả miễn phí 7 ngày, đổi size 2 chiều tận nhà",
-    warehouseAddress: "Số 118 đường Nguyễn Văn Hưởng, Phường Thảo Điền, Thành phố Hồ Chí Minh",
+    warehouseAddress: "Số 118 đường Nguyễn Văn Hưởng, Phường An Khánh, Thành phố Hồ Chí Minh",
     story:
       "Thiết kế cho khí hậu nóng ẩm phía Nam với sợi microfiber thoát mồ hôi nhanh, trọng lượng vải nhẹ và đường may phẳng giảm ma sát khi vận động.",
     accentDot: "#3e6b78",

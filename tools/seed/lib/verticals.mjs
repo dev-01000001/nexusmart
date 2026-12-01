@@ -1,0 +1,841 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { findMissingImageKeys, uploadImage } from "./media.mjs";
+
+export const SAMPLE_SHOP_LABEL = "Cửa hàng mẫu minh hoạ nền tảng NexusMart.";
+export const DEMO_SHOP_EMAIL_DOMAIN = "shop-mau.nexusmart.invalid";
+
+function normalizeText(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function cleanPhone(raw) {
+  return String(raw || "").replace(/[^0-9+]/g, "");
+}
+
+/**
+ * Ensures text begins with SAMPLE_SHOP_LABEL exactly once (idempotent, tolerates tone placement variant).
+ */
+export function ensureSampleShopLabel(text) {
+  const raw = String(text ?? "").trim();
+  if (!raw) return SAMPLE_SHOP_LABEL;
+  if (raw.startsWith(SAMPLE_SHOP_LABEL)) return raw;
+  const normPrefix = normalizeText(SAMPLE_SHOP_LABEL);
+  const normRaw = normalizeText(raw);
+  if (normRaw.startsWith(normPrefix)) {
+    const firstSentenceEnd = raw.indexOf(".");
+    if (firstSentenceEnd >= 0) {
+      const rest = raw.slice(firstSentenceEnd + 1).trim();
+      return rest ? `${SAMPLE_SHOP_LABEL} ${rest}` : SAMPLE_SHOP_LABEL;
+    }
+    return SAMPLE_SHOP_LABEL;
+  }
+  return `${SAMPLE_SHOP_LABEL} ${raw}`;
+}
+
+export function parseMaybeJson(val) {
+  if (val == null) return null;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return null;
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  return val;
+}
+
+function normalizeForCompare(value) {
+  if (value === null || value === undefined) return undefined;
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeForCompare(item));
+  }
+  if (typeof value === "object") {
+    const out = {};
+    for (const key of Object.keys(value).sort()) {
+      const normalized = normalizeForCompare(value[key]);
+      if (normalized === undefined || normalized === "") continue;
+      out[key] = normalized;
+    }
+    return out;
+  }
+  return value;
+}
+
+export function siteConfigsEqual(a, b) {
+  const normA = normalizeForCompare(parseMaybeJson(a));
+  const normB = normalizeForCompare(parseMaybeJson(b));
+  if (!normA || !normB) return false;
+  return JSON.stringify(normA) === JSON.stringify(normB);
+}
+
+export function loadImagesManifest(manifestPath) {
+  if (!existsSync(manifestPath)) return {};
+  const parsed = JSON.parse(readFileSync(manifestPath, "utf8"));
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`Invalid images manifest at ${manifestPath}: expected JSON object`);
+  }
+  return parsed;
+}
+
+export function loadVerticalShopSpecs(shopsDir) {
+  if (!existsSync(shopsDir)) return [];
+  const files = readdirSync(shopsDir)
+    .filter((f) => f.endsWith(".json"))
+    .sort();
+  return files.map((file) => {
+    const fullPath = join(shopsDir, file);
+    return JSON.parse(readFileSync(fullPath, "utf8"));
+  });
+}
+
+function stripImgPrefix(val) {
+  const trimmed = String(val ?? "").trim();
+  return trimmed.startsWith("img:") ? trimmed.slice(4).trim() : trimmed;
+}
+
+function collectImgTokensRecursive(value, out) {
+  if (typeof value === "string") {
+    if (value.startsWith("img:")) {
+      const key = value.slice(4).trim();
+      if (key) out.push(key);
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectImgTokensRecursive(item, out);
+    return;
+  }
+  if (value && typeof value === "object") {
+    for (const v of Object.values(value)) collectImgTokensRecursive(v, out);
+  }
+}
+
+/**
+ * Collect every image key referenced anywhere in a vertical shop JSON spec.
+ */
+export function collectShopImageKeys(shopSpec) {
+  const keys = [];
+  const addKey = (raw) => {
+    if (typeof raw !== "string") return;
+    const key = stripImgPrefix(raw);
+    if (key) keys.push(key);
+  };
+
+  addKey(shopSpec?.logo_image);
+  addKey(shopSpec?.banner_image);
+
+  for (const prod of shopSpec?.products || []) {
+    for (const img of prod?.images || []) addKey(img);
+    for (const sku of prod?.skus || []) addKey(sku?.image);
+  }
+  for (const col of shopSpec?.collections || []) {
+    addKey(col?.cover_image);
+  }
+  if (shopSpec?.site?.config) {
+    collectImgTokensRecursive(shopSpec.site.config, keys);
+  }
+
+  return [...new Set(keys)];
+}
+
+/**
+ * Recursively replace every string starting with "img:" with its uploaded URL from urlByKey.
+ * Does not mutate the input object.
+ */
+export function replaceImageTokens(value, urlByKey) {
+  const lookup = (key) => {
+    if (urlByKey instanceof Map) return urlByKey.get(key);
+    if (urlByKey && typeof urlByKey === "object" && Object.prototype.hasOwnProperty.call(urlByKey, key)) {
+      return urlByKey[key];
+    }
+    return undefined;
+  };
+
+  if (typeof value === "string") {
+    if (!value.startsWith("img:")) return value;
+    const key = value.slice(4).trim();
+    const resolved = lookup(key);
+    if (typeof resolved !== "string" || !resolved) {
+      throw new Error(`Missing uploaded media URL for image token "img:${key}"`);
+    }
+    return resolved;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => replaceImageTokens(item, urlByKey));
+  }
+  if (value !== null && typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = replaceImageTokens(v, urlByKey);
+    }
+    return out;
+  }
+  return value;
+}
+
+function resolveSectionProductIds(sections, productByKey) {
+  if (!Array.isArray(sections)) return sections;
+  return sections.map((sec) => {
+    if (sec?.type !== "featured_products" || !sec?.props) return sec;
+    const nextProps = { ...sec.props };
+    if (Array.isArray(nextProps.product_keys)) {
+      nextProps.product_ids = nextProps.product_keys
+        .map((k) => productByKey.get(k)?.id)
+        .filter(Boolean);
+      delete nextProps.product_keys;
+    } else if (Array.isArray(nextProps.product_ids)) {
+      nextProps.product_ids = nextProps.product_ids
+        .map((idOrKey) => productByKey.get(idOrKey)?.id || idOrKey)
+        .filter(Boolean);
+    }
+    return { ...sec, props: nextProps };
+  });
+}
+
+function buildVerticalSiteConfig(shopSpec, urlByKey, productByKey, templatesByKey) {
+  const rawConfig = shopSpec?.site?.config || {};
+  const resolved = replaceImageTokens(rawConfig, urlByKey);
+  if (Array.isArray(resolved.sections)) {
+    resolved.sections = resolveSectionProductIds(resolved.sections, productByKey);
+  }
+
+  const templateKey = String(shopSpec?.site?.template_key || "").trim().toLowerCase();
+  const tpl = templateKey && templatesByKey ? templatesByKey.get(templateKey) : null;
+  const tplConfig = parseMaybeJson(tpl?.config);
+
+  const logoUrl = shopSpec?.logo_image ? urlByKey.get(stripImgPrefix(shopSpec.logo_image)) : "";
+  const bannerUrl = shopSpec?.banner_image ? urlByKey.get(stripImgPrefix(shopSpec.banner_image)) : "";
+
+  const baseTheme = {
+    ...(tplConfig?.theme || {}),
+    ...(resolved.theme || {}),
+  };
+  if (!baseTheme.brand_name && shopSpec?.name) baseTheme.brand_name = shopSpec.name;
+  if (!baseTheme.tagline && shopSpec?.tagline) baseTheme.tagline = shopSpec.tagline;
+  if (!baseTheme.logo_url && logoUrl) baseTheme.logo_url = logoUrl;
+  if (!baseTheme.banner_url && bannerUrl) baseTheme.banner_url = bannerUrl;
+
+  if (tpl && tplConfig && tplConfig.schema_version === 2 && tplConfig.layout && tplConfig.pages) {
+    const templateId = String(
+      resolved.template_id || tpl.id || tpl.slug || tplConfig.template_id || templateKey
+    ).trim();
+    const mergedLayout = {
+      ...structuredClone(tplConfig.layout),
+      ...(resolved.layout ? structuredClone(resolved.layout) : {}),
+      slots: {
+        ...(tplConfig.layout?.slots || {}),
+        ...(resolved.layout?.slots || {}),
+      },
+    };
+    const mergedPages = {
+      catalog: {
+        ...structuredClone(tplConfig.pages.catalog || {}),
+        ...(resolved.pages?.catalog ? structuredClone(resolved.pages.catalog) : {}),
+      },
+      pdp: {
+        ...structuredClone(tplConfig.pages.pdp || {}),
+        ...(resolved.pages?.pdp ? structuredClone(resolved.pages.pdp) : {}),
+      },
+      cart: {
+        ...structuredClone(tplConfig.pages.cart || {}),
+        ...(resolved.pages?.cart ? structuredClone(resolved.pages.cart) : {}),
+      },
+      info: {
+        ...structuredClone(tplConfig.pages.info || {}),
+        ...(resolved.pages?.info ? structuredClone(resolved.pages.info) : {}),
+      },
+    };
+    const out = {
+      schema_version: 2,
+      template_id: templateId,
+      theme: baseTheme,
+      layout: mergedLayout,
+      sections:
+        Array.isArray(resolved.sections) && resolved.sections.length > 0
+          ? resolved.sections
+          : structuredClone(tplConfig.sections || []),
+      pages: mergedPages,
+    };
+    if (resolved.navigation) out.navigation = resolved.navigation;
+    if (resolved.seo) out.seo = resolved.seo;
+    return out;
+  }
+
+  return {
+    ...resolved,
+    theme: baseTheme,
+  };
+}
+
+export async function ensureShopCollection(sellerToken, spec, apiFn) {
+  const listRes = await apiFn("GET", "/api/v1/seller/collections?page=1&page_size=100", {
+    token: sellerToken,
+  });
+  const items = Array.isArray(listRes.data?.items) ? listRes.data.items : [];
+  const targetSlug = String(spec.slug ?? "").trim().toLowerCase();
+  const existing =
+    items.find((c) => String(c?.slug ?? "").trim().toLowerCase() === targetSlug) ?? null;
+
+  if (!existing) {
+    const createRes = await apiFn("POST", "/api/v1/seller/collections", {
+      token: sellerToken,
+      body: {
+        title: spec.title,
+        slug: targetSlug,
+        description: spec.description,
+        cover_image_url: spec.coverImageUrl,
+        type: "MANUAL",
+        sort_order: "MANUAL",
+        is_visible: true,
+        position: 0,
+        manual_product_ids: spec.productIds,
+      },
+      allowStatuses: [409],
+    });
+    if (createRes.status === 409) {
+      return { created: false, updated: false, collection: { slug: targetSlug } };
+    }
+    return {
+      created: true,
+      updated: false,
+      collection: createRes.data?.collection ?? { slug: targetSlug },
+    };
+  }
+
+  let updated = false;
+  let current = existing;
+  const needsMetaUpdate =
+    !existing.is_visible ||
+    existing.title !== spec.title ||
+    (existing.description ?? "") !== spec.description ||
+    (existing.cover_image_url ?? "") !== spec.coverImageUrl;
+
+  if (needsMetaUpdate) {
+    const updRes = await apiFn(
+      "PUT",
+      `/api/v1/seller/collections/${encodeURIComponent(existing.id)}`,
+      {
+        token: sellerToken,
+        body: {
+          title: spec.title,
+          slug: targetSlug,
+          description: spec.description,
+          cover_image_url: spec.coverImageUrl,
+          sort_order: "MANUAL",
+          is_visible: true,
+          position: typeof existing.position === "number" ? existing.position : 0,
+        },
+      }
+    );
+    current = updRes.data?.collection ?? current;
+    updated = true;
+  }
+
+  const isManual = String(current.type || existing.type || "").toUpperCase() === "MANUAL";
+  if (isManual && spec.productIds.length > 0 && Number(current.product_count ?? 0) === 0) {
+    const prodRes = await apiFn(
+      "PUT",
+      `/api/v1/seller/collections/${encodeURIComponent(existing.id)}/products`,
+      {
+        token: sellerToken,
+        body: { product_ids: spec.productIds },
+      }
+    );
+    current = prodRes.data?.collection ?? current;
+    updated = true;
+  }
+
+  return { created: false, updated, collection: current };
+}
+
+async function fetchPublishedSiteConfig(host, apiFn) {
+  if (!host) return null;
+  const res = await apiFn("GET", `/api/v1/sites/by-host?host=${encodeURIComponent(host)}`, {
+    allowStatuses: [404],
+  });
+  if (res.status !== 200 || res.data?.site?.status !== "PUBLISHED") return null;
+  return res.data.site.config ?? null;
+}
+
+export async function ensurePublishedSite(sellerToken, spec, siteRootDomain, apiFn) {
+  const getRes = await apiFn("GET", "/api/v1/seller/site", {
+    token: sellerToken,
+    allowStatuses: [404],
+  });
+  const existing = getRes.status === 200 ? (getRes.data?.site ?? null) : null;
+  const existingSubdomain = String(existing?.subdomain ?? "").trim().toLowerCase();
+  const targetSubdomain = spec.subdomain.trim().toLowerCase();
+  const targetHost = `${targetSubdomain}.${siteRootDomain}`;
+
+  if (existing?.status === "SUSPENDED") {
+    throw new Error(
+      `Site ${existingSubdomain || targetSubdomain} is SUSPENDED by admin; unsuspend it before re-running seed`
+    );
+  }
+
+  const subdomainMatches = existing !== null && existingSubdomain === targetSubdomain;
+  if (subdomainMatches && existing.status === "PUBLISHED") {
+    const existingPrimaryHost = String(existing.primary_host ?? "").trim().toLowerCase();
+    let publishedCfg = await fetchPublishedSiteConfig(existingPrimaryHost || targetHost, apiFn);
+    if (!publishedCfg && existingPrimaryHost && existingPrimaryHost !== targetHost) {
+      publishedCfg = await fetchPublishedSiteConfig(targetHost, apiFn);
+    }
+    if (siteConfigsEqual(publishedCfg, spec.config)) {
+      return { created: false, site: existing };
+    }
+  }
+
+  const draftMatches = subdomainMatches && siteConfigsEqual(existing.config, spec.config);
+  if (!draftMatches) {
+    await apiFn("PUT", "/api/v1/seller/site/draft", {
+      token: sellerToken,
+      body: {
+        subdomain: targetSubdomain,
+        config: spec.config,
+      },
+    });
+  }
+
+  const pubRes = await apiFn("POST", "/api/v1/seller/site/publish", {
+    token: sellerToken,
+    body: {
+      note: spec.publishNote,
+    },
+  });
+
+  const publishedSite = pubRes.data?.site ?? { subdomain: targetSubdomain, status: "PUBLISHED" };
+  return { created: true, site: publishedSite };
+}
+
+async function defaultListAllAdminShops(adminToken, apiFn) {
+  const all = [];
+  let page = 1;
+  while (true) {
+    const res = await apiFn("GET", `/api/v1/admin/shops?page=${page}&page_size=100`, {
+      token: adminToken,
+    });
+    const items = Array.isArray(res.data?.items) ? res.data.items : [];
+    all.push(...items);
+    const total = Number(res.data?.total || items.length);
+    if (all.length >= total || items.length === 0) break;
+    page += 1;
+  }
+  return all;
+}
+
+async function defaultListAllSellerProducts(sellerToken, apiFn) {
+  const all = [];
+  let page = 1;
+  while (true) {
+    const res = await apiFn("GET", `/api/v1/seller/products?page=${page}&page_size=100`, {
+      token: sellerToken,
+    });
+    const items = Array.isArray(res.data?.items)
+      ? res.data.items
+      : Array.isArray(res.data?.products)
+        ? res.data.products
+        : [];
+    all.push(...items);
+    const total = Number(res.data?.total || items.length);
+    if (all.length >= total || items.length === 0) break;
+    page += 1;
+  }
+  return all;
+}
+
+/**
+ * Seed a single vertical shop idempotently.
+ * Aborts with ZERO API calls if any image key is missing from manifest or cache.
+ */
+export async function seedVerticalShop({
+  shopSpec,
+  adminToken,
+  imagesManifest,
+  imageDir,
+  categoryBySlug,
+  shippingDir,
+  existingShops,
+  templatesByKey = new Map(),
+  getSellerPassword,
+  ensureUserFn,
+  loginFn,
+  ensureDefaultAddressFn,
+  uploadImageFn = uploadImage,
+  listAllAdminShopsFn = defaultListAllAdminShops,
+  listAllSellerProductsFn = defaultListAllSellerProducts,
+  apiFn,
+  siteRootDomain,
+}) {
+  // 0. Pre-flight check ALL image keys BEFORE performing any write or API call.
+  const imageKeys = collectShopImageKeys(shopSpec);
+  const { missing, missingInManifest, missingFiles } = findMissingImageKeys(
+    imageKeys,
+    imagesManifest,
+    imageDir
+  );
+  if (missing.length > 0) {
+    console.error(
+      `  [abort] Skipping vertical shop "${shopSpec.slug}": ${missing.length} image key(s) missing:` +
+        (missingInManifest.length > 0 ? ` manifest=[${missingInManifest.join(", ")}]` : "") +
+        (missingFiles.length > 0 ? ` cache=[${missingFiles.join(", ")}]` : "")
+    );
+    return {
+      aborted: true,
+      slug: shopSpec.slug,
+      missingKeys: missing,
+      missingInManifest,
+      missingFiles,
+    };
+  }
+
+  const emailLocal = String(shopSpec.seller?.email_local || shopSpec.slug)
+    .trim()
+    .toLowerCase();
+  const sellerEmail = `${emailLocal}@${DEMO_SHOP_EMAIL_DOMAIN}`;
+  const sellerPhone = cleanPhone(shopSpec.seller?.phone);
+  const sellerPassword = await getSellerPassword(sellerEmail);
+
+  // 1. Seller user.
+  let sellerSession = await ensureUserFn(adminToken, {
+    fullName: shopSpec.seller.full_name,
+    email: sellerEmail,
+    phone: sellerPhone,
+    password: sellerPassword,
+  });
+  const sellerCreated = Boolean(sellerSession.created);
+
+  // 2. Pickup address.
+  const addrSpec = shopSpec.pickup_address;
+  const pickupAddress = await ensureDefaultAddressFn(sellerSession.token, shippingDir, {
+    recipientName: addrSpec.recipient_name,
+    recipientPhone: cleanPhone(addrSpec.phone || sellerPhone),
+    provinceNameHint: addrSpec.province,
+    wardHint: addrSpec.ward,
+    streetAddress: addrSpec.street,
+  });
+
+  // 3. Register shop + admin approve.
+  let shopsList = existingShops;
+  const findShop = (list) =>
+    list.find((s) => s.owner_user_id === sellerSession.user.id) ||
+    list.find((s) => String(s.slug || "").toLowerCase() === shopSpec.slug.toLowerCase()) ||
+    list.find((s) => normalizeText(s.name) === normalizeText(shopSpec.name)) ||
+    null;
+
+  let backendShop = findShop(shopsList);
+  let shopCreated = false;
+  if (!backendShop) {
+    const regRes = await apiFn("POST", "/api/v1/shops/register", {
+      token: sellerSession.token,
+      body: {
+        name: shopSpec.name,
+        slug: shopSpec.slug,
+        description: ensureSampleShopLabel(shopSpec.description),
+        pickup_address_id: pickupAddress.id,
+        contact_phone: sellerPhone,
+        business_license_doc: `GPKD-SEED-${shopSpec.slug.toUpperCase()}`,
+      },
+      allowStatuses: [409],
+    });
+    if (regRes.status === 409) {
+      shopsList = await listAllAdminShopsFn(adminToken, apiFn);
+      backendShop = findShop(shopsList);
+    } else {
+      backendShop = regRes.data.shop;
+      shopCreated = true;
+      shopsList.push(backendShop);
+    }
+  }
+  if (!backendShop) {
+    throw new Error(`Failed to resolve vertical shop ${shopSpec.slug}`);
+  }
+
+  if (backendShop.status !== "ACTIVE") {
+    const reviewRes = await apiFn("POST", `/api/v1/admin/shops/${backendShop.id}/review`, {
+      token: adminToken,
+      body: {
+        decision: "APPROVE",
+        reason: "Seed vertical showcase shop approval",
+      },
+    });
+    backendShop = reviewRes.data.shop;
+  }
+
+  if (sellerSession.user.role !== "seller" || sellerSession.user.shop_id !== backendShop.id) {
+    sellerSession = await loginFn(sellerEmail, sellerPassword);
+  }
+  if (sellerSession.user.role !== "seller" || sellerSession.user.shop_id !== backendShop.id) {
+    throw new Error(
+      `Seller ${sellerEmail} expected role=seller & shop_id=${backendShop.id}, got role=${sellerSession.user.role} shop_id=${sellerSession.user.shop_id}`
+    );
+  }
+
+  // 4. Upload all images sequentially for this shop.
+  const urlByKey = new Map();
+  for (const key of imageKeys) {
+    const url = await uploadImageFn(apiFn, sellerSession.token, key, imageDir);
+    urlByKey.set(key, url);
+  }
+
+  // 5. Products (idempotent by slug, sku_code, or normalized name) + admin approval.
+  const existingProds = await listAllSellerProductsFn(sellerSession.token, apiFn);
+  const existingBySlug = new Map();
+  const existingBySkuCode = new Map();
+  const existingByName = new Map();
+  for (const p of existingProds) {
+    if (p.slug) existingBySlug.set(String(p.slug).trim().toLowerCase(), p);
+    existingByName.set(normalizeText(p.name), p);
+    for (const sku of p.skus || []) {
+      if (sku.sku_code) existingBySkuCode.set(String(sku.sku_code).trim().toUpperCase(), p);
+    }
+  }
+
+  const productByKey = new Map();
+  const productStats = { created: 0, existing: 0 };
+
+  for (const prodSpec of shopSpec.products || []) {
+    const category = categoryBySlug.get(prodSpec.category_slug);
+    if (!category) {
+      throw new Error(
+        `Unknown category_slug "${prodSpec.category_slug}" for product "${prodSpec.key}" in shop "${shopSpec.slug}"`
+      );
+    }
+    const desiredSlug = String(prodSpec.slug || prodSpec.key).trim().toLowerCase();
+    let backendProd =
+      existingBySlug.get(desiredSlug) ||
+      (prodSpec.skus || [])
+        .map((s) => existingBySkuCode.get(String(s.sku_code || "").trim().toUpperCase()))
+        .find(Boolean) ||
+      existingByName.get(normalizeText(prodSpec.name)) ||
+      null;
+
+    if (backendProd) {
+      productStats.existing += 1;
+    } else {
+      const images = (prodSpec.images || []).map((k) => urlByKey.get(stripImgPrefix(k)));
+      const skus = (prodSpec.skus || []).map((sku) => {
+        if (!Number.isInteger(sku.price_vnd) || sku.price_vnd <= 0) {
+          throw new Error(`Invalid price_vnd for SKU ${sku.sku_code} in shop ${shopSpec.slug}`);
+        }
+        if (!Number.isInteger(sku.stock) || sku.stock < 0) {
+          throw new Error(`Invalid stock for SKU ${sku.sku_code} in shop ${shopSpec.slug}`);
+        }
+        if (!Number.isInteger(sku.weight_grams) || sku.weight_grams <= 0) {
+          throw new Error(`Invalid weight_grams for SKU ${sku.sku_code} in shop ${shopSpec.slug}`);
+        }
+        return {
+          sku_code: sku.sku_code,
+          name: sku.name,
+          attributes: sku.attributes || {},
+          price_vnd: sku.price_vnd,
+          stock: sku.stock,
+          weight_grams: sku.weight_grams,
+          image_url: sku.image ? urlByKey.get(stripImgPrefix(sku.image)) : images[0] || "",
+        };
+      });
+
+      const createRes = await apiFn("POST", "/api/v1/seller/products", {
+        token: sellerSession.token,
+        body: {
+          category_id: category.id,
+          name: prodSpec.name,
+          slug: desiredSlug,
+          description: prodSpec.description,
+          images,
+          skus,
+        },
+      });
+      backendProd = createRes.data.product;
+      productStats.created += 1;
+    }
+
+    if (backendProd.status !== "APPROVED") {
+      const revRes = await apiFn("POST", `/api/v1/admin/products/${backendProd.id}/review`, {
+        token: adminToken,
+        body: {
+          decision: "APPROVE",
+          reason: "Seed vertical showcase product approval",
+        },
+      });
+      backendProd = revRes.data.product;
+    }
+
+    productByKey.set(prodSpec.key, backendProd);
+  }
+
+  // 6. Collections (MANUAL).
+  const collectionStats = { created: 0, existing: 0, updated: 0 };
+  for (const colSpec of shopSpec.collections || []) {
+    const productIds = (colSpec.product_keys || [])
+      .map((k) => productByKey.get(k)?.id)
+      .filter(Boolean);
+    const coverImageUrl = colSpec.cover_image
+      ? urlByKey.get(stripImgPrefix(colSpec.cover_image)) || ""
+      : "";
+    const colRes = await ensureShopCollection(
+      sellerSession.token,
+      {
+        slug: colSpec.slug,
+        title: colSpec.title,
+        description: colSpec.description || "",
+        coverImageUrl,
+        productIds,
+      },
+      apiFn
+    );
+    if (colRes.created) collectionStats.created += 1;
+    else {
+      collectionStats.existing += 1;
+      if (colRes.updated) collectionStats.updated += 1;
+    }
+  }
+
+  // 7. Site draft + publish (with recursive img: substitution).
+  const siteStats = { created: 0, existing: 0 };
+  let publishedSite = null;
+  if (shopSpec.site && shopSpec.subdomain) {
+    const siteConfig = buildVerticalSiteConfig(shopSpec, urlByKey, productByKey, templatesByKey);
+    const siteRes = await ensurePublishedSite(
+      sellerSession.token,
+      {
+        subdomain: shopSpec.subdomain,
+        publishNote: `Xuất bản giao diện mẫu ${shopSpec.name}`,
+        config: siteConfig,
+      },
+      siteRootDomain,
+      apiFn
+    );
+    if (siteRes.created) siteStats.created += 1;
+    else siteStats.existing += 1;
+    publishedSite = siteRes.site;
+  }
+
+  return {
+    aborted: false,
+    slug: shopSpec.slug,
+    sellerCreated,
+    shopCreated,
+    imagesUploaded: imageKeys.length,
+    products: productStats,
+    collections: collectionStats,
+    sites: siteStats,
+    sellerEntry: {
+      shopSpec,
+      backendShop,
+      account: { email: sellerEmail, phone: sellerPhone, fullName: shopSpec.seller.full_name },
+      token: sellerSession.token,
+      user: sellerSession.user,
+      productByKey,
+      site: publishedSite,
+    },
+  };
+}
+
+/**
+ * Seed all vertical showcase shops sequentially; missing images abort only the affected shop
+ * and are reported in failedShops so the caller can exit non-zero after finishing valid shops.
+ */
+export async function seedVerticalShops({
+  shopSpecs,
+  adminToken,
+  imagesManifest,
+  imageDir,
+  categoryBySlug,
+  shippingDir,
+  existingShops = [],
+  templatesByKey,
+  getSellerPassword,
+  ensureUserFn,
+  loginFn,
+  ensureDefaultAddressFn,
+  uploadImageFn = uploadImage,
+  listAllAdminShopsFn = defaultListAllAdminShops,
+  listAllSellerProductsFn = defaultListAllSellerProducts,
+  apiFn,
+  siteRootDomain,
+}) {
+  let resolvedTemplates = templatesByKey;
+  if (!resolvedTemplates) {
+    resolvedTemplates = new Map();
+    const tplRes = await apiFn("GET", "/api/v1/site-templates", {
+      allowStatuses: [404, 502, 503],
+    });
+    if (tplRes.status === 200 && Array.isArray(tplRes.data?.templates)) {
+      for (const tpl of tplRes.data.templates) {
+        if (tpl?.slug) resolvedTemplates.set(String(tpl.slug).trim().toLowerCase(), tpl);
+        if (tpl?.id) resolvedTemplates.set(String(tpl.id).trim().toLowerCase(), tpl);
+      }
+    }
+  }
+
+  const result = {
+    sellers: { created: 0, existing: 0 },
+    shops: { created: 0, existing: 0 },
+    products: { created: 0, existing: 0 },
+    collections: { created: 0, existing: 0, updated: 0 },
+    sites: { created: 0, existing: 0 },
+    imagesUploaded: 0,
+    failedShops: [],
+    sellerByShopSlug: new Map(),
+    sellerByBackendShopId: new Map(),
+  };
+
+  for (const shopSpec of shopSpecs || []) {
+    const res = await seedVerticalShop({
+      shopSpec,
+      adminToken,
+      imagesManifest,
+      imageDir,
+      categoryBySlug,
+      shippingDir,
+      existingShops,
+      templatesByKey: resolvedTemplates,
+      getSellerPassword,
+      ensureUserFn,
+      loginFn,
+      ensureDefaultAddressFn,
+      uploadImageFn,
+      listAllAdminShopsFn,
+      listAllSellerProductsFn,
+      apiFn,
+      siteRootDomain,
+    });
+
+    if (res.aborted) {
+      result.failedShops.push({
+        slug: res.slug,
+        missingKeys: res.missingKeys,
+        missingInManifest: res.missingInManifest,
+        missingFiles: res.missingFiles,
+      });
+      continue;
+    }
+
+    if (res.sellerCreated) result.sellers.created += 1;
+    else result.sellers.existing += 1;
+    if (res.shopCreated) result.shops.created += 1;
+    else result.shops.existing += 1;
+    result.products.created += res.products.created;
+    result.products.existing += res.products.existing;
+    result.collections.created += res.collections.created;
+    result.collections.existing += res.collections.existing;
+    result.collections.updated += res.collections.updated;
+    result.sites.created += res.sites.created;
+    result.sites.existing += res.sites.existing;
+    result.imagesUploaded += res.imagesUploaded;
+    result.sellerByShopSlug.set(shopSpec.slug, res.sellerEntry);
+    result.sellerByBackendShopId.set(res.sellerEntry.backendShop.id, res.sellerEntry);
+  }
+
+  return result;
+}

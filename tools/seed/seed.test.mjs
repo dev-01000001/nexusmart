@@ -123,75 +123,90 @@ test("PRM-D1: computeFlashSaleRegistration selects highest available_stock activ
   assert.ok(Number.isInteger(regLow.flash_price_vnd) && regLow.flash_price_vnd > 0);
 });
 
-test("CAT-D3 + F2: buildCategorySeedPlan aligns apparel commission_rate_bps and includes general Vietnam marketplace taxonomy", async () => {
-  const { buildCategorySeedPlan, GENERAL_MARKETPLACE_CATEGORIES } = await import(
+test("CAT-D3 + F2: buildCategorySeedPlanFromTree inherits commission_rate_bps and resolveLegacyProductCategorySlug maps all 18 legacy products to leaf slugs", async () => {
+  const { buildCategorySeedPlanFromTree, resolveLegacyProductCategorySlug } = await import(
     `./seed.mjs?cat=${Date.now()}`
   );
-  assert.equal(typeof buildCategorySeedPlan, "function");
-  assert.ok(Array.isArray(GENERAL_MARKETPLACE_CATEGORIES));
-  assert.equal(GENERAL_MARKETPLACE_CATEGORIES.length, 7);
+  assert.equal(typeof buildCategorySeedPlanFromTree, "function");
+  assert.equal(typeof resolveLegacyProductCategorySlug, "function");
 
+  const tree = {
+    roots: [
+      {
+        slug: "thoi-trang",
+        name: "Thời trang",
+        commission_rate_bps: 550,
+        children: [
+          {
+            slug: "ao-thun",
+            name: "Áo thun",
+            commission_rate_bps: 500,
+            children: [{ slug: "cotton-compact", name: "Cotton Compact 220gsm" }],
+          },
+          {
+            slug: "ao-khoac",
+            name: "Áo khoác",
+            children: [{ slug: "ao-khoac-gio", name: "Áo khoác gió gấp gọn" }],
+          },
+        ],
+      },
+      {
+        slug: "thu-cong-my-nghe",
+        name: "Thủ công mỹ nghệ",
+        commission_rate_bps: 450,
+        children: [{ slug: "gom-su-my-nghe", name: "Gốm sứ mỹ nghệ" }],
+      },
+    ],
+  };
+
+  const plan = buildCategorySeedPlanFromTree(tree);
+  const bySlug = new Map(plan.nodes.map((n) => [n.slug, n]));
+
+  assert.equal(bySlug.get("thoi-trang").parentSlug, "");
+  assert.equal(bySlug.get("thoi-trang").commission_rate_bps, 550);
+  assert.equal(bySlug.get("ao-thun").parentSlug, "thoi-trang");
+  assert.equal(bySlug.get("ao-thun").commission_rate_bps, 500);
+  assert.equal(bySlug.get("cotton-compact").parentSlug, "ao-thun");
+  assert.equal(bySlug.get("cotton-compact").commission_rate_bps, 500);
+  assert.equal(bySlug.get("ao-khoac").parentSlug, "thoi-trang");
+  assert.equal(bySlug.get("ao-khoac").commission_rate_bps, 550);
+  assert.equal(bySlug.get("ao-khoac-gio").parentSlug, "ao-khoac");
+  assert.equal(bySlug.get("ao-khoac-gio").commission_rate_bps, 550);
+  assert.equal(bySlug.get("gom-su-my-nghe").parentSlug, "thu-cong-my-nghe");
+  assert.equal(bySlug.get("gom-su-my-nghe").commission_rate_bps, 450);
+
+  assert.deepEqual([...plan.leafSlugs].sort(), [
+    "ao-khoac-gio",
+    "cotton-compact",
+    "gom-su-my-nghe",
+  ]);
+
+  // Every one of the 18 legacy showcase products must resolve to its expected leaf subcategory slug.
   const { CATEGORIES, PRODUCTS } = await import("../../web/src/data/products.ts");
-  const { SHOPS } = await import("../../web/src/data/shops.ts");
-
-  const plan = buildCategorySeedPlan(CATEGORIES, PRODUCTS, SHOPS);
-  const expectedGeneralChildren = GENERAL_MARKETPLACE_CATEGORIES.reduce(
-    (sum, c) => sum + c.subCategories.length,
-    0
-  );
-  assert.equal(plan.roots.length, 6 + GENERAL_MARKETPLACE_CATEGORIES.length);
-  assert.equal(plan.children.length, 15 + expectedGeneralChildren);
-
-  // All root + child slugs must be globally unique.
-  const allSlugs = [...plan.roots.map((r) => r.slug), ...plan.children.map((c) => c.slug)];
-  assert.equal(new Set(allSlugs).size, allSlugs.length, "category slugs must be globally unique");
-
-  const rootBySlug = new Map(plan.roots.map((r) => [r.slug, r]));
-  assert.equal(rootBySlug.get("ao-thun")?.commission_rate_bps, 500);
-  assert.equal(rootBySlug.get("ao-polo")?.commission_rate_bps, 550);
-  assert.equal(rootBySlug.get("quan-short")?.commission_rate_bps, 550);
-  assert.equal(rootBySlug.get("do-lot")?.commission_rate_bps, 550);
-  assert.equal(rootBySlug.get("quan-jogger")?.commission_rate_bps, 500);
-  assert.equal(rootBySlug.get("tat-phu-kien")?.commission_rate_bps, 500);
-
-  // General marketplace roots present with default 500 bps and ascending sort_order after legacy roots.
-  for (const expectedSlug of [
-    "nha-cua-doi-song",
-    "thu-cong-my-nghe",
-    "suc-khoe-lam-dep",
-    "thuc-pham-do-uong",
-    "dien-tu-phu-kien",
-    "me-va-be",
-    "van-phong-pham-sach",
-  ]) {
-    const root = rootBySlug.get(expectedSlug);
-    assert.ok(root, `missing general marketplace root category ${expectedSlug}`);
-    assert.equal(root.commission_rate_bps, 500);
-    assert.equal(root.parentSlug, "");
-    assert.ok(root.sort_order > 6);
+  assert.equal(PRODUCTS.length, 18);
+  const expectedLeaves = new Set([
+    "cotton-compact",
+    "the-thao-dryfit",
+    "oversize-260gsm",
+    "polo-pique",
+    "polo-det-kim",
+    "short-daily",
+    "short-chay-bo",
+    "short-linen",
+    "jogger-terry",
+    "jogger-tech",
+    "boxer-modal",
+    "brief-tre",
+    "tat-co-trung",
+    "tat-the-thao",
+    "ao-khoac-gio",
+  ]);
+  for (const prod of PRODUCTS) {
+    const leaf = resolveLegacyProductCategorySlug(prod, CATEGORIES);
+    assert.ok(expectedLeaves.has(leaf), `unexpected leaf "${leaf}" for legacy product ${prod.id}`);
   }
-
-  const childBySlug = new Map(plan.children.map((c) => [c.slug, c]));
-  assert.equal(childBySlug.get("polo-pique")?.parentSlug, "ao-polo");
-  assert.equal(childBySlug.get("polo-pique")?.commission_rate_bps, 550);
-  assert.equal(childBySlug.get("polo-det-kim")?.commission_rate_bps, 500);
-  assert.equal(childBySlug.get("short-linen")?.parentSlug, "quan-short");
-  assert.equal(childBySlug.get("short-linen")?.commission_rate_bps, 550);
-  assert.equal(childBySlug.get("brief-tre")?.parentSlug, "do-lot");
-  assert.equal(childBySlug.get("brief-tre")?.commission_rate_bps, 550);
-  assert.equal(childBySlug.get("boxer-modal")?.commission_rate_bps, 500);
-
-  // General child categories inherit root commission_rate_bps (500) and link to their general root.
-  assert.equal(childBySlug.get("gom-su-do-bep")?.parentSlug, "nha-cua-doi-song");
-  assert.equal(childBySlug.get("gom-su-do-bep")?.commission_rate_bps, 500);
-  assert.equal(childBySlug.get("gom-su-my-nghe")?.parentSlug, "thu-cong-my-nghe");
-  assert.equal(childBySlug.get("gom-su-my-nghe")?.commission_rate_bps, 500);
-  assert.equal(childBySlug.get("dac-san-kho")?.parentSlug, "thuc-pham-do-uong");
-  assert.equal(childBySlug.get("tra-ca-phe")?.parentSlug, "thuc-pham-do-uong");
-  assert.equal(childBySlug.get("cham-soc-da")?.parentSlug, "suc-khoe-lam-dep");
-  assert.equal(childBySlug.get("thiet-bi-am-thanh")?.parentSlug, "dien-tu-phu-kien");
-  assert.equal(childBySlug.get("do-dung-cho-be")?.parentSlug, "me-va-be");
-  assert.equal(childBySlug.get("sach-an-pham")?.parentSlug, "van-phong-pham-sach");
+  const jacket = PRODUCTS.find((p) => p.id === "prod-aokhoac-gio");
+  assert.equal(resolveLegacyProductCategorySlug(jacket, CATEGORIES), "ao-khoac-gio");
 });
 
 test("W2b seed helpers: shop discount programs and fee schedules are valid and idempotent", async () => {
@@ -722,40 +737,65 @@ test("W3A D1: listAllAdminCategories queries /api/v1/admin/categories with admin
   }
 });
 
-test("W3A Round2 P1-1: buildCategorySeedPlan rejects unknown shops without 0.05 fallback and seedCategories re-run issues zero PUTs", async () => {
-  const { buildCategorySeedPlan, seedCategories } = await import(`./seed.mjs?p11=${Date.now()}`);
-  const { CATEGORIES, PRODUCTS } = await import("../../web/src/data/products.ts");
-  const { SHOPS } = await import("../../web/src/data/shops.ts");
-
+test("W3A Round2 P1-1: buildCategorySeedPlanFromTree validates rates/slugs and seedCategories handles 409 conflict & zero-PUT rerun", async () => {
+  const { buildCategorySeedPlanFromTree, seedCategories } = await import(
+    `./seed.mjs?p11=${Date.now()}`
+  );
   assert.equal(typeof seedCategories, "function");
 
-  // Unknown shop must throw explicitly — NEVER silently fall back to 0.05 (500 bps).
+  // Missing root commission_rate_bps or invalid non-integer/out-of-range values must throw.
   assert.throws(
-    () =>
-      buildCategorySeedPlan(
-        CATEGORIES,
-        PRODUCTS,
-        [...SHOPS, { id: "shop-unknown-x", name: "Unknown Shop" }]
-      ),
-    /shop-unknown-x/,
-    "buildCategorySeedPlan must throw a clear error when a shop is missing from SEED_SHOP_COMMISSION_RATE"
+    () => buildCategorySeedPlanFromTree({ roots: [{ slug: "no-rate", name: "No Rate" }] }),
+    /no-rate/
   );
-
-  // Also reject a product pointing at a shop missing from the shop list/table.
+  for (const badVal of ["", false, -1, 10001, 5.5]) {
+    assert.throws(
+      () =>
+        buildCategorySeedPlanFromTree({
+          roots: [{ slug: "bad-rate", name: "Bad Rate", commission_rate_bps: badVal }],
+        }),
+      /bad-rate/
+    );
+  }
   assert.throws(
     () =>
-      buildCategorySeedPlan(
-        [{ slug: "ao-thun", name: "Áo thun", subCategories: [] }],
-        [{ id: "prod-x", categorySlug: "ao-thun", shopId: "shop-ghost" }],
-        SHOPS
-      ),
-    /shop-ghost/,
-    "buildCategorySeedPlan must throw a clear error when a product references an unknown shop"
+      buildCategorySeedPlanFromTree({
+        roots: [
+          {
+            slug: "dup-root",
+            name: "Dup Root",
+            commission_rate_bps: 500,
+            children: [{ slug: "dup-root", name: "Dup Child" }],
+          },
+        ],
+      }),
+    /Duplicate category slug/
   );
 
   // Full 2-pass idempotency check against mock admin category API:
-  // Run 1 creates 6 roots + 15 children (including 550 bps for shop-da-nang categories),
-  // Run 2 reads /api/v1/admin/categories and issues ZERO POSTs and ZERO PUTs.
+  const fixtureTree = {
+    roots: [
+      {
+        slug: "thoi-trang",
+        name: "Thời trang",
+        commission_rate_bps: 550,
+        children: [
+          {
+            slug: "ao-polo",
+            name: "Áo polo",
+            children: [{ slug: "polo-pique", name: "Polo Pique" }],
+          },
+        ],
+      },
+      {
+        slug: "dien-tu-phu-kien",
+        name: "Điện tử & Phụ kiện",
+        commission_rate_bps: 300,
+        children: [{ slug: "thiet-bi-am-thanh", name: "Thiết bị âm thanh" }],
+      },
+    ],
+  };
+
   const stored = [];
   let putCalls = 0;
   let postCalls = 0;
@@ -793,128 +833,37 @@ test("W3A Round2 P1-1: buildCategorySeedPlan rejects unknown shops without 0.05 
 
   const run1 = await seedCategories({
     adminToken: "admin-jwt-p11",
-    categories: CATEGORIES,
-    products: PRODUCTS,
-    shops: SHOPS,
+    categoryTree: fixtureTree,
     apiFn: mockApi,
   });
-  assert.equal(run1.categories.created, 13);
-  assert.equal(run1.childCategories.created, 36);
-  assert.equal(run1.categories.updated, 0);
-  assert.equal(run1.childCategories.updated, 0);
+  assert.equal(run1.categories.created, 2);
+  assert.equal(run1.childCategories.created, 3);
   assert.equal(putCalls, 0);
-  assert.equal(postCalls, 49);
+  assert.equal(postCalls, 5);
 
   const bySlug = new Map(stored.map((c) => [c.slug, c]));
-  assert.equal(bySlug.get("ao-polo")?.commission_rate_bps, 550);
-  assert.equal(bySlug.get("quan-short")?.commission_rate_bps, 550);
-  assert.equal(bySlug.get("do-lot")?.commission_rate_bps, 550);
   assert.equal(bySlug.get("polo-pique")?.commission_rate_bps, 550);
-  assert.equal(bySlug.get("short-linen")?.commission_rate_bps, 550);
-  assert.equal(bySlug.get("brief-tre")?.commission_rate_bps, 550);
-  assert.equal(bySlug.get("ao-thun")?.commission_rate_bps, 500);
-  assert.equal(bySlug.get("nha-cua-doi-song")?.commission_rate_bps, 500);
-  assert.equal(bySlug.get("gom-su-do-bep")?.parent_id, bySlug.get("nha-cua-doi-song")?.id);
-  assert.equal(bySlug.get("gom-su-my-nghe")?.parent_id, bySlug.get("thu-cong-my-nghe")?.id);
+  assert.equal(bySlug.get("thiet-bi-am-thanh")?.commission_rate_bps, 300);
+  assert.equal(bySlug.get("ao-polo")?.parent_id, bySlug.get("thoi-trang")?.id);
+  assert.equal(bySlug.get("polo-pique")?.parent_id, bySlug.get("ao-polo")?.id);
 
   // Run 2 on already-seeded DB: ZERO POSTs, ZERO PUTs.
   postCalls = 0;
   putCalls = 0;
   const run2 = await seedCategories({
     adminToken: "admin-jwt-p11",
-    categories: CATEGORIES,
-    products: PRODUCTS,
-    shops: SHOPS,
+    categoryTree: fixtureTree,
     apiFn: mockApi,
   });
   assert.ok(getAdminCalls >= 2);
   assert.equal(run2.categories.created, 0);
-  assert.equal(run2.categories.existing, 13);
+  assert.equal(run2.categories.existing, 2);
   assert.equal(run2.categories.updated, 0);
   assert.equal(run2.childCategories.created, 0);
-  assert.equal(run2.childCategories.existing, 36);
+  assert.equal(run2.childCategories.existing, 3);
   assert.equal(run2.childCategories.updated, 0);
   assert.equal(postCalls, 0, "re-running seed on seeded DB must issue zero POSTs");
   assert.equal(putCalls, 0, "re-running seed on seeded DB must issue zero PUTs");
-
-  // Upgrade path: DB seeded previously with ONLY the 6 legacy apparel roots + 15 children
-  // must preserve all 21 legacy rows with ZERO PUTs and add ONLY the 7 general roots + 21 children.
-  const legacyOnly = [];
-  let legacyPosts = 0;
-  let legacyPuts = 0;
-  const legacyApi = async (method, path, { token, body } = {}) => {
-    assert.equal(token, "admin-jwt-legacy");
-    if (method === "GET" && path === "/api/v1/admin/categories") {
-      return { status: 200, ok: true, data: { categories: legacyOnly.map((c) => ({ ...c })) } };
-    }
-    if (method === "POST" && path === "/api/v1/admin/categories") {
-      legacyPosts += 1;
-      const created = {
-        id: `leg-${legacyOnly.length + 1}`,
-        name: body.name,
-        slug: body.slug,
-        parent_id: body.parent_id || "",
-        commission_rate_bps: body.commission_rate_bps,
-        sort_order: body.sort_order,
-      };
-      legacyOnly.push(created);
-      return { status: 201, ok: true, data: { category: { ...created } } };
-    }
-    if (method === "PUT" && path.startsWith("/api/v1/admin/categories/")) {
-      legacyPuts += 1;
-      const id = path.split("/").pop();
-      const target = legacyOnly.find((c) => c.id === id);
-      Object.assign(target, body);
-      return { status: 200, ok: true, data: { category: { ...target } } };
-    }
-    throw new Error(`unexpected legacy API call: ${method} ${path}`);
-  };
-  await seedCategories({
-    adminToken: "admin-jwt-legacy",
-    categories: CATEGORIES,
-    products: PRODUCTS,
-    shops: SHOPS,
-    includeGeneralTaxonomy: false,
-    apiFn: legacyApi,
-  });
-  const legacyIdsBefore = new Map(legacyOnly.map((c) => [c.slug, c.id]));
-  assert.equal(legacyOnly.length, 21);
-  legacyPosts = 0;
-  legacyPuts = 0;
-
-  const upgradeRes = await seedCategories({
-    adminToken: "admin-jwt-legacy",
-    categories: CATEGORIES,
-    products: PRODUCTS,
-    shops: SHOPS,
-    apiFn: legacyApi,
-  });
-  assert.equal(upgradeRes.categories.existing, 6);
-  assert.equal(upgradeRes.categories.created, 7);
-  assert.equal(upgradeRes.categories.updated, 0);
-  assert.equal(upgradeRes.childCategories.existing, 15);
-  assert.equal(upgradeRes.childCategories.created, 21);
-  assert.equal(upgradeRes.childCategories.updated, 0);
-  assert.equal(legacyPosts, 28);
-  assert.equal(legacyPuts, 0, "adding general taxonomy must not mutate legacy apparel categories");
-  for (const [slug, prevId] of legacyIdsBefore) {
-    const after = legacyOnly.find((c) => c.slug === slug);
-    assert.equal(after?.id, prevId, `legacy category ${slug} must preserve its id`);
-  }
-
-  // Round 4 [P3]: non-number commissionRate ("" / false) on unknown shop must throw, not coerce to 0 bps.
-  for (const badVal of ["", false]) {
-    assert.throws(
-      () =>
-        buildCategorySeedPlan(
-          CATEGORIES,
-          PRODUCTS,
-          [...SHOPS, { id: "shop-bad-rate", commissionRate: badVal }]
-        ),
-      /shop-bad-rate/,
-      `commissionRate=${JSON.stringify(badVal)} must not coerce to 0 bps`
-    );
-  }
 
   // Round 4 [P3]: 409 conflict on POST /admin/categories must run buildCategoryUpdatePatch + PUT on refetched row.
   const raceStored = [
@@ -926,7 +875,6 @@ test("W3A Round2 P1-1: buildCategorySeedPlan rejects unknown shops without 0.05 
   const raceApi = async (method, path, { body } = {}) => {
     if (method === "GET" && path === "/api/v1/admin/categories") {
       getCount += 1;
-      // Initial list returns empty (simulating concurrent seed), subsequent refetches return drifted rows.
       return { status: 200, ok: true, data: { categories: getCount === 1 ? [] : raceStored.map((c) => ({ ...c })) } };
     }
     if (method === "POST" && path === "/api/v1/admin/categories") {
@@ -943,10 +891,16 @@ test("W3A Round2 P1-1: buildCategorySeedPlan rejects unknown shops without 0.05 
   };
   const raceRes = await seedCategories({
     adminToken: "admin-jwt-race",
-    categories: [{ slug: "ao-polo", name: "Áo polo", subCategories: [{ slug: "polo-pique", name: "Polo Pique" }] }],
-    products: [{ id: "p1", categorySlug: "ao-polo", shopId: "shop-da-nang", material: "pique-cotton" }],
-    shops: SHOPS,
-    includeGeneralTaxonomy: false,
+    categoryTree: {
+      roots: [
+        {
+          slug: "ao-polo",
+          name: "Áo polo",
+          commission_rate_bps: 550,
+          children: [{ slug: "polo-pique", name: "Polo Pique" }],
+        },
+      ],
+    },
     apiFn: raceApi,
   });
   assert.equal(raceRes.categories.updated, 1);
@@ -1330,4 +1284,605 @@ test("F-01: seedShowcaseCollections creates 4 visible showcase collections idemp
   assert.equal(putProductsCount, 1);
   assert.equal(hnCol.is_visible, true);
   assert.equal(hnCol.product_count, 2);
+});
+
+test("parses SEED_LAYERS and rejects unknown", async () => {
+  const { parseSeedLayers } = await import(`./seed.mjs?layers=${Date.now()}`);
+  assert.equal(typeof parseSeedLayers, "function");
+
+  assert.deepEqual([...parseSeedLayers(undefined)], ["nen", "trung-bay", "hoat-dong"]);
+  assert.deepEqual([...parseSeedLayers("")], ["nen", "trung-bay", "hoat-dong"]);
+  assert.deepEqual([...parseSeedLayers("nen, trung-bay ")], ["nen", "trung-bay"]);
+  assert.deepEqual([...parseSeedLayers("NEN,TRUNG-BAY,nen")], ["nen", "trung-bay"]);
+
+  assert.throws(
+    () => parseSeedLayers("nen,unknown-layer"),
+    (err) => err?.exitCode === 2 && /unknown-layer/i.test(err?.message || "")
+  );
+  assert.throws(
+    () => parseSeedLayers(","),
+    (err) => err?.exitCode === 2
+  );
+});
+
+test("prod profile rejects activity layer", async () => {
+  const { validateSeedConfig } = await import(`./seed.mjs?prodrej=${Date.now()}`);
+  assert.equal(typeof validateSeedConfig, "function");
+
+  assert.throws(
+    () =>
+      validateSeedConfig({
+        rawLayers: "nen,trung-bay,hoat-dong",
+        rawProfile: "prod",
+        passwordsFile: "/tmp/some-passwords.json",
+      }),
+    (err) => err?.exitCode === 2 && /hoat-dong|prod/i.test(err?.message || "")
+  );
+
+  // Default SEED_LAYERS includes hoat-dong, so prod must reject default too.
+  assert.throws(
+    () =>
+      validateSeedConfig({
+        rawLayers: "",
+        rawProfile: "prod",
+        passwordsFile: "/tmp/some-passwords.json",
+      }),
+    (err) => err?.exitCode === 2
+  );
+
+  // Prod without SEED_PASSWORDS_FILE must also reject with exit code 2.
+  assert.throws(
+    () =>
+      validateSeedConfig({
+        rawLayers: "nen,trung-bay",
+        rawProfile: "prod",
+        passwordsFile: "",
+      }),
+    (err) => err?.exitCode === 2 && /SEED_PASSWORDS_FILE/i.test(err?.message || "")
+  );
+
+  // Valid prod config succeeds.
+  const cfg = validateSeedConfig({
+    rawLayers: "nen,trung-bay",
+    rawProfile: "prod",
+    passwordsFile: "/tmp/valid-prod-passwords.json",
+  });
+  assert.equal(cfg.profile, "prod");
+  assert.deepEqual([...cfg.layers], ["nen", "trung-bay"]);
+});
+
+test("prod profile writes generated passwords with mode 0600 and never logs them", async () => {
+  const { mkdtempSync, readFileSync, rmSync, statSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createProdPasswordStore, resolveShowcaseSellerEmail } = await import(
+    `./seed.mjs?prodpass=${Date.now()}`
+  );
+  assert.equal(typeof createProdPasswordStore, "function");
+  assert.equal(typeof resolveShowcaseSellerEmail, "function");
+
+  // 4 legacy shops in prod use <slug>@shop-mau.nexusmart.invalid; dev preserves @nexusmart.local.
+  assert.equal(
+    resolveShowcaseSellerEmail({ id: "shop-bach-dang", slug: "xuong-det-bach-dang" }, "prod"),
+    "xuong-det-bach-dang@shop-mau.nexusmart.invalid"
+  );
+  assert.equal(
+    resolveShowcaseSellerEmail({ id: "shop-bach-dang", slug: "xuong-det-bach-dang" }, "dev"),
+    "seller@nexusmart.local"
+  );
+
+  const dir = mkdtempSync(join(tmpdir(), "nm-prod-pass-"));
+  const filePath = join(dir, "passwords.json");
+  const capturedLogs = [];
+  const origLog = console.log;
+  const origWarn = console.warn;
+  const origErr = console.error;
+  console.log = (...args) => capturedLogs.push(args.join(" "));
+  console.warn = (...args) => capturedLogs.push(args.join(" "));
+  console.error = (...args) => capturedLogs.push(args.join(" "));
+
+  try {
+    const store = createProdPasswordStore(filePath);
+    const pw1 = store.getPassword("xuong-det-bach-dang@shop-mau.nexusmart.invalid");
+    const pw2 = store.getPassword("gom-men-lam@shop-mau.nexusmart.invalid");
+
+    assert.equal(typeof pw1, "string");
+    assert.equal(pw1.length, 24, "generated password must be 24 characters");
+    assert.equal(pw2.length, 24);
+    assert.notEqual(pw1, pw2);
+
+    // Re-reading returns the same password without regenerating.
+    assert.equal(store.getPassword("xuong-det-bach-dang@shop-mau.nexusmart.invalid"), pw1);
+
+    // File exists with exact mode 0600 and valid JSON contents.
+    const mode = statSync(filePath).mode & 0o777;
+    assert.equal(mode, 0o600, `expected file mode 0600, got 0${mode.toString(8)}`);
+
+    const saved = JSON.parse(readFileSync(filePath, "utf8"));
+    assert.equal(saved["xuong-det-bach-dang@shop-mau.nexusmart.invalid"], pw1);
+    assert.equal(saved["gom-men-lam@shop-mau.nexusmart.invalid"], pw2);
+
+    // Reloading from disk preserves passwords.
+    const store2 = createProdPasswordStore(filePath);
+    assert.equal(store2.getPassword("xuong-det-bach-dang@shop-mau.nexusmart.invalid"), pw1);
+
+    // Unwritable / non-existent parent dir must fail immediately.
+    assert.throws(() => createProdPasswordStore(join(dir, "missing-dir", "p.json")));
+
+    // Passwords must never appear in any log output.
+    const allLogs = capturedLogs.join("\n");
+    assert.equal(allLogs.includes(pw1), false, "pw1 must never be logged");
+    assert.equal(allLogs.includes(pw2), false, "pw2 must never be logged");
+  } finally {
+    console.log = origLog;
+    console.warn = origWarn;
+    console.error = origErr;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("retries 429 honoring Retry-After", async () => {
+  const { apiRequest } = await import(`./seed.mjs?retry429=${Date.now()}`);
+
+  // 1. Honors Retry-After header and succeeds after 2 rate limits.
+  const waits1 = [];
+  let calls1 = 0;
+  const fakeFetch1 = async () => {
+    calls1 += 1;
+    if (calls1 === 1) {
+      return new Response(JSON.stringify({ error: { code: "RATE_LIMITED" } }), {
+        status: 429,
+        headers: { "Retry-After": "5" },
+      });
+    }
+    if (calls1 === 2) {
+      return new Response(JSON.stringify({ error: { code: "RATE_LIMITED" } }), {
+        status: 429,
+        headers: { "Retry-After": "3" },
+      });
+    }
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  const res1 = await apiRequest("GET", "/api/v1/test", {
+    fetchFn: fakeFetch1,
+    sleepFn: async (ms) => {
+      waits1.push(ms);
+    },
+  });
+  assert.equal(res1.status, 200);
+  assert.deepEqual(res1.data, { ok: true });
+  assert.equal(calls1, 3);
+  assert.deepEqual(waits1, [5000, 3000]);
+
+  // 2. Without Retry-After: starts at 5s, doubles up to 60s, max 6 retries (7 total attempts), then throws.
+  const waits2 = [];
+  let calls2 = 0;
+  const fakeFetch2 = async () => {
+    calls2 += 1;
+    return new Response(JSON.stringify({ error: { code: "RATE_LIMITED", message: "slow down" } }), {
+      status: 429,
+    });
+  };
+
+  await assert.rejects(
+    () =>
+      apiRequest("GET", "/api/v1/always-429", {
+        fetchFn: fakeFetch2,
+        sleepFn: async (ms) => {
+          waits2.push(ms);
+        },
+      }),
+    /429/
+  );
+  assert.equal(calls2, 7, "must try initial + 6 retries = 7 total attempts");
+  assert.deepEqual(waits2, [5000, 10000, 20000, 40000, 60000, 60000]);
+});
+
+test("resolveLocation throws on unknown ward", async () => {
+  const { ShippingDirectory } = await import(`./seed.mjs?loc=${Date.now()}`);
+  assert.equal(typeof ShippingDirectory, "function");
+
+  const mockApi = async (method, path) => {
+    if (method === "GET" && path === "/api/v1/shipping/provinces") {
+      return {
+        status: 200,
+        ok: true,
+        data: {
+          provinces: [
+            { code: "01", name: "Thành phố Hà Nội" },
+            { code: "79", name: "Thành phố Hồ Chí Minh" },
+          ],
+        },
+      };
+    }
+    if (method === "GET" && path === "/api/v1/shipping/provinces/79/wards") {
+      return {
+        status: 200,
+        ok: true,
+        data: {
+          wards: [
+            { code: "25942", name: "Phường Thủ Dầu Một" },
+            { code: "27094", name: "Phường An Khánh" },
+            { code: "27139", name: "Phường Xuân Hòa" },
+          ],
+        },
+      };
+    }
+    if (method === "GET" && path === "/api/v1/shipping/provinces/01/wards") {
+      return {
+        status: 200,
+        ok: true,
+        data: {
+          wards: [
+            { code: "00577", name: "Xã Bát Tràng" },
+            { code: "00256", name: "Phường Hai Bà Trưng" },
+          ],
+        },
+      };
+    }
+    throw new Error(`unexpected mock call: ${method} ${path}`);
+  };
+
+  const dir = new ShippingDirectory(mockApi);
+  await dir.load();
+
+  // Valid ward matches (full address string AND bare ward name without prefix).
+  const okHcm = await dir.resolveLocation(
+    "Thành phố Hồ Chí Minh",
+    "Số 118 đường Nguyễn Văn Hưởng, Phường An Khánh, Thành phố Hồ Chí Minh"
+  );
+  assert.equal(okHcm.province.code, "79");
+  assert.equal(okHcm.ward.code, "27094");
+
+  const okHn = await dir.resolveLocation("Hà Nội", "Bát Tràng");
+  assert.equal(okHn.province.code, "01");
+  assert.equal(okHn.ward.code, "00577");
+
+  // Unknown ward ("Phường Thảo Điền") MUST throw with province/ward hints, NEVER fall back to wards[0].
+  await assert.rejects(
+    () =>
+      dir.resolveLocation(
+        "Thành phố Hồ Chí Minh",
+        "Số 118 đường Nguyễn Văn Hưởng, Phường Thảo Điền, Thành phố Hồ Chí Minh"
+      ),
+    (err) =>
+      /Thảo Điền/i.test(err?.message || "") &&
+      /Hồ Chí Minh/i.test(err?.message || "") &&
+      /An Khánh|Thủ Dầu Một|Xuân Hòa/i.test(err?.message || "")
+  );
+
+  // Unknown province MUST also throw with suggestions.
+  await assert.rejects(
+    () => dir.resolveLocation("Tỉnh Không Tồn Tại", "Phường ABC"),
+    (err) => /Không Tồn Tại/i.test(err?.message || "") && /Hà Nội|Hồ Chí Minh/i.test(err?.message || "")
+  );
+
+  // All 4 legacy showcase shops in web/src/data/shops.ts must resolve cleanly against official 2025 wards.
+  const { readFileSync } = await import("node:fs");
+  const { gunzipSync } = await import("node:zlib");
+  const { resolve, dirname } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const { SHOPS } = await import("../../web/src/data/shops.ts");
+  const admin2025Path = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../services/shipping/internal/address/data/vn_admin_2025.json.gz"
+  );
+  const admin2025 = JSON.parse(gunzipSync(readFileSync(admin2025Path)));
+  const realDir = new ShippingDirectory(async (method, path) => {
+    if (method === "GET" && path === "/api/v1/shipping/provinces") {
+      return { status: 200, ok: true, data: { provinces: admin2025.provinces } };
+    }
+    const m = path.match(/^\/api\/v1\/shipping\/provinces\/([^/]+)\/wards$/);
+    if (method === "GET" && m) {
+      const code = decodeURIComponent(m[1]);
+      return {
+        status: 200,
+        ok: true,
+        data: { wards: admin2025.wards.filter((w) => w.province_code === code) },
+      };
+    }
+    throw new Error(`unexpected call: ${method} ${path}`);
+  });
+  await realDir.load();
+  for (const shop of SHOPS) {
+    assert.equal(
+      shop.warehouseAddress.includes("Thảo Điền"),
+      false,
+      `shop ${shop.id} must not reference merged ward Thảo Điền`
+    );
+    const resolved = await realDir.resolveLocation(shop.city, shop.warehouseAddress);
+    assert.ok(resolved.province.code && resolved.ward.code, `shop ${shop.id} must resolve province & ward`);
+  }
+});
+
+test("converges on legacy category tree", async () => {
+  const { seedCategories } = await import(`./seed.mjs?catconv=${Date.now()}`);
+
+  // Simulate a legacy DB with flat apparel roots + ao-khoac-gio under tat-phu-kien + old rates.
+  const stored = [
+    { id: "leg-at", name: "Áo thun", slug: "ao-thun", parent_id: "", commission_rate_bps: 500, sort_order: 1 },
+    { id: "leg-cc", name: "Cotton Compact 220gsm", slug: "cotton-compact", parent_id: "leg-at", commission_rate_bps: 500, sort_order: 101 },
+    { id: "leg-tp", name: "Tất & phụ kiện", slug: "tat-phu-kien", parent_id: "", commission_rate_bps: 500, sort_order: 6 },
+    { id: "leg-akg", name: "Áo khoác gió gấp gọn", slug: "ao-khoac-gio", parent_id: "leg-tp", commission_rate_bps: 500, sort_order: 603 },
+    { id: "leg-nc", name: "Nhà cửa & Đời sống", slug: "nha-cua-doi-song", parent_id: "", commission_rate_bps: 500, sort_order: 7 },
+    { id: "leg-gs", name: "Gốm sứ & Đồ bếp", slug: "gom-su-do-bep", parent_id: "leg-nc", commission_rate_bps: 500, sort_order: 701 },
+  ];
+
+  // Fixture tree matching categories.json contract (missing bps inherits nearest ancestor).
+  const categoryTree = {
+    roots: [
+      {
+        slug: "thoi-trang",
+        name: "Thời trang",
+        commission_rate_bps: 550,
+        children: [
+          {
+            slug: "ao-thun",
+            name: "Áo thun",
+            children: [{ slug: "cotton-compact", name: "Cotton Compact 220gsm" }],
+          },
+          {
+            slug: "ao-khoac",
+            name: "Áo khoác",
+            children: [{ slug: "ao-khoac-gio", name: "Áo khoác gió gấp gọn" }],
+          },
+          {
+            slug: "tat-phu-kien",
+            name: "Tất & phụ kiện",
+            commission_rate_bps: 500,
+          },
+        ],
+      },
+      {
+        slug: "nha-cua-doi-song",
+        name: "Nhà cửa & Đời sống",
+        commission_rate_bps: 450,
+        children: [{ slug: "gom-su-do-bep", name: "Gốm sứ & Đồ bếp" }],
+      },
+    ],
+  };
+
+  const posts = [];
+  const puts = [];
+  const mockApi = async (method, path, { body } = {}) => {
+    if (method === "GET" && path === "/api/v1/admin/categories") {
+      return { status: 200, ok: true, data: { categories: stored.map((c) => ({ ...c })) } };
+    }
+    if (method === "POST" && path === "/api/v1/admin/categories") {
+      posts.push(body.slug);
+      assert.equal(
+        stored.some((c) => c.slug === body.slug),
+        false,
+        `must not duplicate existing category ${body.slug}`
+      );
+      const created = {
+        id: `new-${body.slug}`,
+        name: body.name,
+        slug: body.slug,
+        parent_id: body.parent_id || "",
+        commission_rate_bps: body.commission_rate_bps,
+        sort_order: body.sort_order,
+      };
+      stored.push(created);
+      return { status: 201, ok: true, data: { category: { ...created } } };
+    }
+    if (method === "PUT" && path.startsWith("/api/v1/admin/categories/")) {
+      const id = path.split("/").pop();
+      puts.push({ id, body });
+      const target = stored.find((c) => c.id === id);
+      assert.ok(target, `PUT target ${id} missing`);
+      Object.assign(target, body);
+      return { status: 200, ok: true, data: { category: { ...target } } };
+    }
+    throw new Error(`unexpected call: ${method} ${path}`);
+  };
+
+  // Run 1: creates ONLY thoi-trang and ao-khoac; reparents ao-thun, tat-phu-kien, ao-khoac-gio and updates bps.
+  const run1 = await seedCategories({
+    adminToken: "admin-tok",
+    categoryTree,
+    apiFn: mockApi,
+  });
+
+  assert.deepEqual(posts, ["thoi-trang", "ao-khoac"]);
+  const bySlug = new Map(stored.map((c) => [c.slug, c]));
+  assert.equal(bySlug.get("ao-thun").id, "leg-at", "legacy id preserved");
+  assert.equal(bySlug.get("ao-thun").parent_id, "new-thoi-trang");
+  assert.equal(bySlug.get("ao-thun").commission_rate_bps, 550);
+  assert.equal(bySlug.get("cotton-compact").parent_id, "leg-at");
+  assert.equal(bySlug.get("cotton-compact").commission_rate_bps, 550);
+  assert.equal(bySlug.get("ao-khoac").parent_id, "new-thoi-trang");
+  assert.equal(bySlug.get("ao-khoac-gio").id, "leg-akg", "legacy id preserved");
+  assert.equal(bySlug.get("ao-khoac-gio").parent_id, "new-ao-khoac");
+  assert.equal(bySlug.get("ao-khoac-gio").commission_rate_bps, 550);
+  assert.equal(bySlug.get("tat-phu-kien").parent_id, "new-thoi-trang");
+  assert.equal(bySlug.get("tat-phu-kien").commission_rate_bps, 500);
+  assert.equal(bySlug.get("nha-cua-doi-song").commission_rate_bps, 450);
+  assert.equal(bySlug.get("gom-su-do-bep").commission_rate_bps, 450);
+  assert.equal(run1.categories.created, 1);
+  assert.equal(run1.childCategories.created, 1);
+
+  // Run 2: ZERO POSTs, ZERO PUTs.
+  posts.length = 0;
+  puts.length = 0;
+  const run2 = await seedCategories({
+    adminToken: "admin-tok",
+    categoryTree,
+    apiFn: mockApi,
+  });
+  assert.equal(posts.length, 0, "run 2 must issue 0 POSTs");
+  assert.equal(puts.length, 0, "run 2 must issue 0 PUTs");
+  assert.equal(run2.categories.created, 0);
+  assert.equal(run2.categories.updated, 0);
+  assert.equal(run2.childCategories.created, 0);
+  assert.equal(run2.childCategories.updated, 0);
+});
+
+test("banned keyword preview guard", async () => {
+  const { seedBannedKeywords } = await import(`./seed.mjs?bkw=${Date.now()}`);
+  assert.equal(typeof seedBannedKeywords, "function");
+
+  const showcaseShopIds = new Set(["shop-1", "shop-2"]);
+
+  // Case 1: preview sample belongs to one of the 14 showcase shops -> abort, 0 POSTs.
+  let postCount1 = 0;
+  await assert.rejects(
+    () =>
+      seedBannedKeywords({
+        adminToken: "admin-tok",
+        keywords: [{ term: "chữa khỏi", category: "HEALTH_CLAIM", action: "BLOCK" }],
+        showcaseShopIds,
+        apiFn: async (method, path) => {
+          if (method === "GET" && path.startsWith("/api/v1/admin/banned-keywords")) {
+            return { status: 200, ok: true, data: { items: [], total: 0 } };
+          }
+          if (method === "POST" && path === "/api/v1/admin/banned-keywords/preview") {
+            return {
+              status: 200,
+              ok: true,
+              data: {
+                affected_count: 1,
+                samples: [
+                  {
+                    product_id: "p-bad",
+                    shop_id: "shop-2",
+                    name: "Trà thảo mộc chữa khỏi đau đầu",
+                    slug: "tra-thao-moc",
+                  },
+                ],
+              },
+            };
+          }
+          if (method === "POST" && path === "/api/v1/admin/banned-keywords") {
+            postCount1 += 1;
+          }
+          throw new Error(`unexpected call: ${method} ${path}`);
+        },
+      }),
+    (err) => /chữa khỏi/i.test(err?.message || "") && /Trà thảo mộc|p-bad/i.test(err?.message || "")
+  );
+  assert.equal(postCount1, 0, "must not create banned keyword when preview hits showcase product");
+
+  // Case 2: affected_count > samples.length (truncated by 20-item cap, showcase product could be masked by 20k catalog) -> abort, 0 POSTs.
+  let postCount2 = 0;
+  await assert.rejects(
+    () =>
+      seedBannedKeywords({
+        adminToken: "admin-tok",
+        keywords: [{ term: "hàng giả", category: "COUNTERFEIT", action: "BLOCK" }],
+        showcaseShopIds,
+        apiFn: async (method, path) => {
+          if (method === "GET" && path.startsWith("/api/v1/admin/banned-keywords")) {
+            return { status: 200, ok: true, data: { items: [], total: 0 } };
+          }
+          if (method === "POST" && path === "/api/v1/admin/banned-keywords/preview") {
+            return {
+              status: 200,
+              ok: true,
+              data: {
+                affected_count: 25,
+                samples: Array.from({ length: 20 }, (_, i) => ({
+                  product_id: `cat-p-${i}`,
+                  shop_id: "shop-catalog-20k",
+                  name: `Catalog prod ${i}`,
+                })),
+              },
+            };
+          }
+          if (method === "POST" && path === "/api/v1/admin/banned-keywords") {
+            postCount2 += 1;
+          }
+          throw new Error(`unexpected call: ${method} ${path}`);
+        },
+      }),
+    (err) => /hàng giả/i.test(err?.message || "") && /25/.test(err?.message || "")
+  );
+  assert.equal(postCount2, 0, "must not create banned keyword when preview is truncated");
+
+  // Case 3: clean preview creates keyword, and re-run skips existing with 0 POSTs.
+  const stored = [];
+  let postCount3 = 0;
+  const cleanApi = async (method, path, { body } = {}) => {
+    if (method === "GET" && path.startsWith("/api/v1/admin/banned-keywords")) {
+      return { status: 200, ok: true, data: { items: stored, total: stored.length } };
+    }
+    if (method === "POST" && path === "/api/v1/admin/banned-keywords/preview") {
+      return { status: 200, ok: true, data: { affected_count: 0, samples: [] } };
+    }
+    if (method === "POST" && path === "/api/v1/admin/banned-keywords") {
+      postCount3 += 1;
+      const kw = { id: `kw-${postCount3}`, ...body, is_active: true };
+      stored.push(kw);
+      return { status: 201, ok: true, data: { keyword: kw } };
+    }
+    throw new Error(`unexpected call: ${method} ${path}`);
+  };
+  const kwList = [
+    { term: "hàng nhái", category: "COUNTERFEIT", action: "BLOCK" },
+    { term: "xách tay không hóa đơn", category: "POLICY", action: "REVIEW" },
+  ];
+  const r1 = await seedBannedKeywords({ adminToken: "admin-tok", keywords: kwList, showcaseShopIds, apiFn: cleanApi });
+  assert.equal(r1.created, 2);
+  assert.equal(r1.existing, 0);
+  const r2 = await seedBannedKeywords({ adminToken: "admin-tok", keywords: kwList, showcaseShopIds, apiFn: cleanApi });
+  assert.equal(r2.created, 0);
+  assert.equal(r2.existing, 2);
+  assert.equal(postCount3, 2);
+});
+
+test("label prefix is added once", async () => {
+  const { SAMPLE_SHOP_LABEL, ensureSampleShopLabel, buildShowcaseSiteSpecs } = await import(
+    `./seed.mjs?label=${Date.now()}`
+  );
+  assert.equal(SAMPLE_SHOP_LABEL, "Cửa hàng mẫu minh hoạ nền tảng NexusMart.");
+  assert.equal(typeof ensureSampleShopLabel, "function");
+
+  const base = "Chủ động khâu dệt kim tròn và xử lý chống co rút.";
+  const once = ensureSampleShopLabel(base);
+  assert.equal(once, `${SAMPLE_SHOP_LABEL} ${base}`);
+
+  // Calling again MUST NOT duplicate the prefix.
+  const twice = ensureSampleShopLabel(once);
+  assert.equal(twice, once);
+  assert.equal(twice.split(SAMPLE_SHOP_LABEL).length - 1, 1);
+
+  // Already-prefixed text (including minor tone variant "họa") must not duplicate either.
+  assert.equal(
+    ensureSampleShopLabel("Cửa hàng mẫu minh hoạ nền tảng NexusMart. Gốm Bát Tràng.").split(
+      "Cửa hàng mẫu"
+    ).length - 1,
+    1
+  );
+
+  // All 4 legacy showcase sites include the label on top hero/banner AND /about text section, without duplication.
+  const specs = buildShowcaseSiteSpecs(new Map());
+  assert.equal(specs.length, 4);
+  for (const spec of specs) {
+    const topSec = spec.config.sections.find((s) => s.type === "hero" || s.type === "banner");
+    const aboutSec = spec.config.sections.find((s) => s.type === "text");
+    assert.ok(topSec, `site ${spec.subdomain} missing hero/banner section`);
+    assert.ok(aboutSec, `site ${spec.subdomain} missing about text section`);
+    assert.ok(
+      topSec.props.subtitle.startsWith(SAMPLE_SHOP_LABEL),
+      `site ${spec.subdomain} hero/banner subtitle must start with sample shop label`
+    );
+    assert.equal(
+      topSec.props.subtitle.split(SAMPLE_SHOP_LABEL).length - 1,
+      1,
+      `site ${spec.subdomain} hero/banner subtitle must not repeat label`
+    );
+    assert.ok(
+      aboutSec.props.body.startsWith(SAMPLE_SHOP_LABEL),
+      `site ${spec.subdomain} about text body must start with sample shop label`
+    );
+    assert.equal(
+      aboutSec.props.body.split(SAMPLE_SHOP_LABEL).length - 1,
+      1,
+      `site ${spec.subdomain} about text body must not repeat label`
+    );
+  }
 });

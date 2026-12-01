@@ -4,11 +4,25 @@
 
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import {
+  DEMO_SHOP_EMAIL_DOMAIN,
+  SAMPLE_SHOP_LABEL,
+  ensurePublishedSite,
+  ensureSampleShopLabel,
+  ensureShopCollection,
+  loadImagesManifest,
+  loadVerticalShopSpecs,
+  parseMaybeJson,
+  seedVerticalShops,
+} from "./lib/verticals.mjs";
+
+export { SAMPLE_SHOP_LABEL, ensureSampleShopLabel };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -120,6 +134,73 @@ const SEED_CATALOG_COUNT =
     ? parsedSeedCatalogCount
     : 20000;
 
+const SEED_DATA_DIR = envStr("SEED_DATA_DIR", resolve(__dirname, "data"));
+const SEED_IMAGE_DIR = envStr("SEED_IMAGE_DIR", resolve(__dirname, ".cache/images"));
+const VALID_SEED_LAYERS = ["nen", "trung-bay", "hoat-dong"];
+
+class ConfigError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ConfigError";
+    this.exitCode = 2;
+  }
+}
+
+export function parseSeedLayers(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === "") {
+    return new Set(VALID_SEED_LAYERS);
+  }
+  const tokens = String(raw).split(",");
+  const parsed = new Set();
+  for (const token of tokens) {
+    const norm = token.trim().toLowerCase();
+    if (!norm || !VALID_SEED_LAYERS.includes(norm)) {
+      throw new ConfigError(
+        `Invalid SEED_LAYERS entry "${token.trim()}". Allowed values: ${VALID_SEED_LAYERS.join(", ")}`
+      );
+    }
+    parsed.add(norm);
+  }
+  if (parsed.size === 0) {
+    throw new ConfigError(`SEED_LAYERS must include at least one of: ${VALID_SEED_LAYERS.join(", ")}`);
+  }
+  return parsed;
+}
+
+export function validateSeedConfig({
+  rawLayers = process.env.SEED_LAYERS,
+  rawProfile = process.env.SEED_PROFILE,
+  passwordsFile = process.env.SEED_PASSWORDS_FILE,
+} = {}) {
+  const profile = String(rawProfile ?? "").trim().toLowerCase() || "dev";
+  if (profile !== "dev" && profile !== "prod") {
+    throw new ConfigError(`Invalid SEED_PROFILE "${rawProfile}". Allowed values: dev, prod`);
+  }
+  const layers = parseSeedLayers(rawLayers);
+  const trimmedPasswordsFile = String(passwordsFile ?? "").trim();
+
+  if (profile === "prod") {
+    if (layers.has("hoat-dong")) {
+      throw new ConfigError(
+        `SEED_PROFILE=prod forbids layer "hoat-dong" (pass SEED_LAYERS=nen,trung-bay)`
+      );
+    }
+    if (!trimmedPasswordsFile) {
+      throw new ConfigError(`SEED_PASSWORDS_FILE is required when SEED_PROFILE=prod`);
+    }
+  }
+
+  if (layers.has("hoat-dong") && !layers.has("trung-bay")) {
+    throw new ConfigError(`Layer "hoat-dong" requires "trung-bay" in SEED_LAYERS`);
+  }
+
+  return {
+    profile,
+    layers,
+    passwordsFile: trimmedPasswordsFile,
+  };
+}
+
 // Dev-only demo credentials (not real secrets; documented in tools/seed/README.md).
 const SELLER_DEMO_PASSWORD = envStr("SEED_SELLER_PASSWORD", "SellerDemo123!");
 const BUYER_DEMO_PASSWORD = envStr("SEED_BUYER_PASSWORD", "BuyerDemo123!");
@@ -149,6 +230,68 @@ const SELLER_ACCOUNT_BY_SHOP_ID = {
   },
 };
 
+export function resolveShowcaseSellerEmail(staticShop, profile = "dev") {
+  if (profile === "prod") {
+    const local = String(staticShop?.slug || staticShop?.id || "").trim().toLowerCase();
+    if (!local) {
+      throw new Error(`Missing slug for static shop ${staticShop?.id ?? ""}`);
+    }
+    return `${local}@${DEMO_SHOP_EMAIL_DOMAIN}`;
+  }
+  const account = SELLER_ACCOUNT_BY_SHOP_ID[staticShop?.id];
+  if (!account) {
+    throw new Error(`No seller demo account mapping for static shop ${staticShop?.id ?? ""}`);
+  }
+  return account.email;
+}
+
+/**
+ * Prod password store backed by SEED_PASSWORDS_FILE (JSON { "<email>": "<password>" }).
+ * Generates 24-char random passwords using crypto.randomBytes and writes strictly with mode 0600.
+ * Never logs passwords.
+ */
+export function createProdPasswordStore(filePath) {
+  const trimmed = String(filePath ?? "").trim();
+  if (!trimmed) {
+    throw new ConfigError("SEED_PASSWORDS_FILE is required when SEED_PROFILE=prod");
+  }
+  const absPath = resolve(trimmed);
+  let store = {};
+
+  if (existsSync(absPath)) {
+    const raw = readFileSync(absPath, "utf8").trim();
+    const parsed = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error(`Invalid JSON object in SEED_PASSWORDS_FILE: ${absPath}`);
+    }
+    store = parsed;
+    chmodSync(absPath, 0o600);
+  } else {
+    writeFileSync(absPath, "{}\n", { mode: 0o600 });
+    chmodSync(absPath, 0o600);
+  }
+
+  const persist = () => {
+    writeFileSync(absPath, `${JSON.stringify(store, null, 2)}\n`, { mode: 0o600 });
+    chmodSync(absPath, 0o600);
+  };
+
+  return {
+    filePath: absPath,
+    getPassword(email) {
+      const key = String(email || "").trim().toLowerCase();
+      if (!key) throw new Error("Email is required to resolve prod password");
+      if (typeof store[key] === "string" && store[key].length >= 8) {
+        return store[key];
+      }
+      const generated = crypto.randomBytes(18).toString("base64url");
+      store[key] = generated;
+      persist();
+      return generated;
+    },
+  };
+}
+
 const CATALOG_SELLER = {
   email: envStr("SEED_SELLER_CATALOG_EMAIL", "seller-catalog@nexusmart.local"),
   phone: envStr("SEED_SELLER_CATALOG_PHONE", "0901234515"),
@@ -172,16 +315,8 @@ const SHOWCASE_SITE_TEMPLATES = {
   "shop-ha-noi": "luxury-maison",
 };
 
-// Shop commission rates (removed from public web/src/data/shops.ts under D1; values match HEAD).
-const SEED_SHOP_COMMISSION_RATE = {
-  "shop-bach-dang": 0.05,
-  "shop-sai-gon": 0.05,
-  "shop-da-nang": 0.055,
-  "shop-ha-noi": 0.05,
-};
-
 // Maps web/src/data/products.ts subCategory slugs to product attribute predicates
-// so child category commission_rate_bps stays synced with owning shop rates in shops.ts (CAT-D3).
+// so the 18 legacy apparel showcase products are assigned to leaf categories.
 const SUBCATEGORY_PRODUCT_MATCHERS = {
   "cotton-compact": (p) => p.material === "cotton-compact",
   "the-thao-dryfit": (p) => p.material === "polyester-dryfit",
@@ -196,78 +331,10 @@ const SUBCATEGORY_PRODUCT_MATCHERS = {
   "boxer-modal": (p) => p.material === "modal",
   "brief-tre": (p) => p.material === "bamboo",
   "tat-co-trung": (p) => Array.isArray(p.occasion) && p.occasion.includes("cong-so"),
-  "tat-the-thao": (p) => Array.isArray(p.sport) && p.sport.includes("chay-bo"),
+  "tat-the-thao": (p) =>
+    p.material !== "nylon-ripstop" && Array.isArray(p.sport) && p.sport.includes("chay-bo"),
   "ao-khoac-gio": (p) => p.material === "nylon-ripstop",
 };
-
-// General Vietnam e-commerce marketplace taxonomy seeded alongside the legacy sample apparel
-// categories so sellers from any industry (ceramics, crafts, cosmetics, food, electronics, etc.)
-// can pick an appropriate category when creating products.
-export const GENERAL_MARKETPLACE_CATEGORIES = [
-  {
-    slug: "nha-cua-doi-song",
-    name: "Nhà cửa & Đời sống",
-    subCategories: [
-      { slug: "gom-su-do-bep", name: "Gốm sứ & Đồ bếp" },
-      { slug: "trang-tri-nha-cua", name: "Trang trí nhà cửa" },
-      { slug: "do-go-noi-that-nho", name: "Đồ gỗ & Nội thất nhỏ" },
-    ],
-  },
-  {
-    slug: "thu-cong-my-nghe",
-    name: "Thủ công mỹ nghệ",
-    subCategories: [
-      { slug: "gom-su-my-nghe", name: "Gốm sứ mỹ nghệ" },
-      { slug: "may-tre-dan", name: "Mây tre đan" },
-      { slug: "qua-tang-thu-cong", name: "Quà tặng thủ công" },
-    ],
-  },
-  {
-    slug: "suc-khoe-lam-dep",
-    name: "Sức khỏe & Làm đẹp",
-    subCategories: [
-      { slug: "cham-soc-da", name: "Chăm sóc da" },
-      { slug: "cham-soc-co-the-toc", name: "Chăm sóc cơ thể & Tóc" },
-      { slug: "thuc-pham-bo-sung", name: "Thực phẩm bổ sung" },
-    ],
-  },
-  {
-    slug: "thuc-pham-do-uong",
-    name: "Thực phẩm & Đồ uống",
-    subCategories: [
-      { slug: "dac-san-kho", name: "Đặc sản khô" },
-      { slug: "tra-ca-phe", name: "Trà & Cà phê" },
-      { slug: "banh-keo-do-an-vat", name: "Bánh kẹo & Đồ ăn vặt" },
-    ],
-  },
-  {
-    slug: "dien-tu-phu-kien",
-    name: "Điện tử & Phụ kiện",
-    subCategories: [
-      { slug: "phu-kien-dien-thoai-may-tinh", name: "Phụ kiện điện thoại & Máy tính" },
-      { slug: "thiet-bi-am-thanh", name: "Thiết bị âm thanh" },
-      { slug: "gia-dung-dien-nho", name: "Gia dụng điện nhỏ" },
-    ],
-  },
-  {
-    slug: "me-va-be",
-    name: "Mẹ & Bé",
-    subCategories: [
-      { slug: "do-dung-cho-be", name: "Đồ dùng cho bé" },
-      { slug: "do-choi-giao-duc", name: "Đồ chơi giáo dục" },
-      { slug: "cham-soc-me-bau-sau-sinh", name: "Chăm sóc mẹ bầu & Sau sinh" },
-    ],
-  },
-  {
-    slug: "van-phong-pham-sach",
-    name: "Văn phòng phẩm & Sách",
-    subCategories: [
-      { slug: "sach-an-pham", name: "Sách & Ấn phẩm" },
-      { slug: "so-tay-but-viet", name: "Sổ tay & Bút viết" },
-      { slug: "dung-cu-hoc-tap-van-phong", name: "Dụng cụ học tập & Văn phòng" },
-    ],
-  },
-];
 
 const SHOP_DISCOUNT_PROGRAM_SPECS = [
   {
@@ -417,6 +484,7 @@ const stats = {
   coins: { created: 0, existing: 0 },
   categories: { created: 0, existing: 0, updated: 0 },
   childCategories: { created: 0, existing: 0, updated: 0 },
+  bannedKeywords: { created: 0, existing: 0 },
   products: { created: 0, existing: 0 },
   vouchers: { created: 0, existing: 0 },
   flashSales: { created: 0, existing: 0 },
@@ -427,6 +495,7 @@ const stats = {
   demoOrders: { created: 0, existing: 0 },
   collections: { created: 0, existing: 0, updated: 0 },
   sites: { created: 0, existing: 0 },
+  customDomains: { created: 0, existing: 0 },
   chatThreads: { created: 0, existing: 0 },
 };
 
@@ -466,6 +535,8 @@ function estimateWeightGrams(product) {
       return Math.max(150, Math.round(gsm * 1.1));
     case "ao-polo":
       return Math.max(220, Math.round(gsm * 1.3));
+    case "ao-khoac":
+      return 240;
     case "quan-short":
       return Math.max(180, Math.round(gsm * 1.35));
     case "quan-jogger":
@@ -477,6 +548,27 @@ function estimateWeightGrams(product) {
     default:
       return 250;
   }
+}
+
+/**
+ * Resolve one of the 18 legacy apparel showcase products in web/src/data/products.ts
+ * to its leaf subcategory slug using CATEGORIES + SUBCATEGORY_PRODUCT_MATCHERS.
+ */
+export function resolveLegacyProductCategorySlug(product, categories) {
+  if (product?.material === "nylon-ripstop") {
+    return "ao-khoac-gio";
+  }
+  const cat = (categories || []).find((c) => c.slug === product?.categorySlug);
+  const subs = Array.isArray(cat?.subCategories) ? cat.subCategories : [];
+  for (const sub of subs) {
+    const matcher = SUBCATEGORY_PRODUCT_MATCHERS[sub.slug];
+    if (matcher && matcher(product)) {
+      return sub.slug;
+    }
+  }
+  throw new Error(
+    `Cannot resolve leaf category for legacy product "${product?.id ?? ""}" (categorySlug=${product?.categorySlug ?? ""})`
+  );
 }
 
 function getSkuAvailableStock(sku) {
@@ -540,92 +632,71 @@ export function computeFlashSaleRegistration(product, item) {
 }
 
 /**
- * CAT-D3 + F2: Derive root + child category plan combining sample apparel categories (with
- * shop-aligned commission_rate_bps) and GENERAL_MARKETPLACE_CATEGORIES (default 500 bps).
- * Throws explicitly if any shop is missing from SEED_SHOP_COMMISSION_RATE (never falls back to 0.05).
+ * Flatten a categories.json tree ({ roots: [CategoryNode] }) in pre-order (parents before children).
+ * Missing commission_rate_bps inherits from the nearest ancestor; root must specify 0..10000 int.
  */
-export function buildCategorySeedPlan(
-  categories,
-  products,
-  shops,
-  { includeGeneralTaxonomy = true } = {}
-) {
-  const shopBpsById = new Map();
-  for (const s of shops || []) {
-    const rawRate =
-      typeof s?.commissionRate === "number" ? s.commissionRate : SEED_SHOP_COMMISSION_RATE[s?.id];
-    if (!Number.isFinite(rawRate) || rawRate < 0) {
-      throw new Error(
-        `Missing seed commission rate for shop "${s?.id ?? ""}" in SEED_SHOP_COMMISSION_RATE`
-      );
-    }
-    shopBpsById.set(s.id, Math.round(rawRate * 10000));
+export function buildCategorySeedPlanFromTree(tree) {
+  if (!tree || !Array.isArray(tree.roots) || tree.roots.length === 0) {
+    throw new Error("Invalid categories.json: expected non-empty { roots: [...] }");
   }
 
-  const maxBpsForProducts = (list, fallback) => {
-    if (list.length === 0) return fallback;
-    let best = -1;
-    for (const p of list) {
-      const bps = shopBpsById.get(p.shopId);
-      if (bps === undefined) {
-        throw new Error(
-          `Missing seed commission rate for shop "${p.shopId}" (product "${p.id}")`
-        );
+  const nodes = [];
+  const leafSlugs = new Set();
+  const seenSlugs = new Set();
+
+  const walk = (list, parentSlug, depth, inheritedBps) => {
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i];
+      const slug = String(item?.slug ?? "").trim().toLowerCase();
+      const name = String(item?.name ?? "").trim();
+      if (!slug || !name) {
+        throw new Error(`Invalid category node (missing slug or name): ${JSON.stringify(item)}`);
       }
-      if (bps > best) best = bps;
-    }
-    return best >= 0 ? best : fallback;
-  };
+      if (seenSlugs.has(slug)) {
+        throw new Error(`Duplicate category slug "${slug}" in categories.json`);
+      }
+      seenSlugs.add(slug);
 
-  const mergedCategories = [];
-  const seenRootSlugs = new Set();
-  const seenChildSlugs = new Set();
-  const appendCategory = (cat) => {
-    if (!cat?.slug || seenRootSlugs.has(cat.slug)) return;
-    seenRootSlugs.add(cat.slug);
-    mergedCategories.push(cat);
-  };
-  for (const cat of categories || []) appendCategory(cat);
-  if (includeGeneralTaxonomy) {
-    for (const cat of GENERAL_MARKETPLACE_CATEGORIES) appendCategory(cat);
-  }
+      let bps;
+      if (item.commission_rate_bps !== undefined && item.commission_rate_bps !== null) {
+        if (
+          !Number.isInteger(item.commission_rate_bps) ||
+          item.commission_rate_bps < 0 ||
+          item.commission_rate_bps > 10000
+        ) {
+          throw new Error(
+            `Invalid commission_rate_bps for category "${slug}": ${JSON.stringify(item.commission_rate_bps)}`
+          );
+        }
+        bps = item.commission_rate_bps;
+      } else if (inheritedBps !== undefined) {
+        bps = inheritedBps;
+      } else {
+        throw new Error(`Root category "${slug}" must define integer commission_rate_bps (0..10000)`);
+      }
 
-  const roots = [];
-  const children = [];
+      const children = Array.isArray(item.children) ? item.children : [];
+      const isLeaf = children.length === 0;
+      if (isLeaf) leafSlugs.add(slug);
 
-  for (let i = 0; i < mergedCategories.length; i += 1) {
-    const cat = mergedCategories[i];
-    const catProducts = (products || []).filter((p) => p.categorySlug === cat.slug);
-    const rootBps = maxBpsForProducts(catProducts, 500);
-    const rootOrder = i + 1;
-
-    roots.push({
-      slug: cat.slug,
-      name: cat.name,
-      parentSlug: "",
-      commission_rate_bps: rootBps,
-      sort_order: rootOrder,
-    });
-
-    const subs = Array.isArray(cat.subCategories) ? cat.subCategories : [];
-    for (let j = 0; j < subs.length; j += 1) {
-      const sub = subs[j];
-      if (!sub?.slug || seenRootSlugs.has(sub.slug) || seenChildSlugs.has(sub.slug)) continue;
-      seenChildSlugs.add(sub.slug);
-      const matcher = SUBCATEGORY_PRODUCT_MATCHERS[sub.slug];
-      const matched = matcher ? catProducts.filter(matcher) : [];
-      const childBps = maxBpsForProducts(matched, rootBps);
-      children.push({
-        slug: sub.slug,
-        name: sub.name,
-        parentSlug: cat.slug,
-        commission_rate_bps: childBps,
-        sort_order: rootOrder * 100 + j + 1,
+      nodes.push({
+        slug,
+        name,
+        parentSlug,
+        depth,
+        commission_rate_bps: bps,
+        sort_order: i + 1,
+        isLeaf,
       });
-    }
-  }
 
-  return { roots, children };
+      if (children.length > 0) {
+        walk(children, slug, depth + 1, bps);
+      }
+    }
+  };
+
+  walk(tree.roots, "", 0, undefined);
+  return { nodes, leafSlugs };
 }
 
 /**
@@ -635,7 +706,8 @@ export function buildCategorySeedPlan(
  */
 export function buildCategoryUpdatePatch(existing, desired) {
   const patch = {};
-  if (desired.parent_id !== undefined && existing.parent_id !== desired.parent_id) {
+  const existingParentId = existing.parent_id ?? "";
+  if (desired.parent_id !== undefined && existingParentId !== desired.parent_id) {
     patch.parent_id = desired.parent_id;
   }
   if (
@@ -669,31 +741,59 @@ export function signWebhookPayload(secret, rawBody, timestampSec = Math.floor(Da
   };
 }
 
+function compute429WaitMs(retryAfterHeader, retryIndex) {
+  const raw = String(retryAfterHeader ?? "").trim();
+  if (raw) {
+    const asNumber = Number(raw);
+    if (Number.isFinite(asNumber) && asNumber > 0) {
+      return Math.ceil(asNumber * 1000);
+    }
+    const asDate = Date.parse(raw);
+    if (Number.isFinite(asDate)) {
+      return Math.max(1000, asDate - Date.now());
+    }
+  }
+  const backoffSec = Math.min(60, 5 * 2 ** retryIndex);
+  return backoffSec * 1000;
+}
+
 export async function apiRequest(
   method,
   path,
-  { token, body, rawBody, headers: extraHeaders = {}, allowStatuses = [] } = {}
+  {
+    token,
+    body,
+    rawBody,
+    headers: extraHeaders = {},
+    allowStatuses = [],
+    fetchFn = fetch,
+    sleepFn = sleep,
+    baseUrl = GATEWAY_URL,
+    maxRetries = 6,
+  } = {}
 ) {
-  const url = `${GATEWAY_URL}${path}`;
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  const url = `${baseUrl}${path}`;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     const headers = { Accept: "application/json", ...extraHeaders };
     if (token) headers.Authorization = `Bearer ${token}`;
-    const serialized = rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined;
-    if (serialized !== undefined && !headers["Content-Type"]) {
+    const serialized =
+      rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined;
+    if (serialized !== undefined && !headers["Content-Type"] && !headers["content-type"]) {
       headers["Content-Type"] = "application/json";
     }
 
-    const res = await fetch(url, {
+    const res = await fetchFn(url, {
       method,
       headers,
       body: serialized,
     });
 
-    if (res.status === 429 && attempt < 4) {
-      const retryAfterSec = Number(res.headers.get("retry-after") || "5");
-      const waitMs = Math.max(1000, (Number.isFinite(retryAfterSec) ? retryAfterSec : 5) * 1000);
-      console.log(`  [429] Rate limited on ${method} ${path}; waiting ${waitMs}ms...`);
-      await sleep(waitMs);
+    if (res.status === 429 && attempt < maxRetries) {
+      const waitMs = compute429WaitMs(res.headers.get("retry-after"), attempt);
+      console.log(
+        `  [429] Rate limited on ${method} ${path} (attempt ${attempt + 1}/${maxRetries}); waiting ${waitMs}ms...`
+      );
+      await sleepFn(waitMs);
       continue;
     }
 
@@ -854,14 +954,52 @@ async function ensureUser(adminToken, { fullName, email, phone, password }) {
   return { ...session, created: false };
 }
 
-class ShippingDirectory {
-  constructor() {
+function stripProvincePrefix(norm) {
+  return norm.replace(/^(?:thanh pho|tinh|tp\.?\s*)/, "").trim();
+}
+
+function stripWardPrefix(norm) {
+  return norm.replace(/^(?:phuong|xa|thi tran|dac khu)\s+/, "").trim();
+}
+
+function normalizeProvinceAlias(norm) {
+  if (norm === "tp.hcm" || norm === "tp hcm" || norm === "tphcm" || norm === "hcm") {
+    return "ho chi minh";
+  }
+  return stripProvincePrefix(norm);
+}
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function suggestMatches(items, rawHint, limit = 5) {
+  const normWords = normalizeText(rawHint)
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !["phuong", "xa", "tinh", "thanh", "pho", "duong", "so"].includes(w));
+  const scored = items
+    .map((item) => {
+      const normName = normalizeText(item.name);
+      const score = normWords.reduce((acc, w) => (normName.includes(w) ? acc + 1 : acc), 0);
+      return { name: item.name, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((x) => x.name);
+  if (scored.length > 0) return scored;
+  return items.slice(0, limit).map((item) => item.name);
+}
+
+export class ShippingDirectory {
+  constructor(apiFn = apiRequest) {
+    this.apiFn = apiFn;
     this.provinces = [];
     this.wardsByProvince = new Map();
   }
 
   async load() {
-    const res = await apiRequest("GET", "/api/v1/shipping/provinces");
+    const res = await this.apiFn("GET", "/api/v1/shipping/provinces");
     this.provinces = Array.isArray(res.data?.provinces) ? res.data.provinces : [];
     if (this.provinces.length === 0) {
       throw new Error("GET /api/v1/shipping/provinces returned no provinces");
@@ -870,13 +1008,31 @@ class ShippingDirectory {
 
   async resolveLocation(provinceNameHint, wardHint) {
     const targetProv = normalizeText(provinceNameHint);
+    if (!targetProv) {
+      throw new Error(
+        `Missing province hint. Sample provinces: ${this.provinces
+          .slice(0, 6)
+          .map((p) => p.name)
+          .join(", ")}`
+      );
+    }
+    const bareTargetProv = normalizeProvinceAlias(targetProv);
     const province =
       this.provinces.find((p) => normalizeText(p.name) === targetProv) ||
-      this.provinces.find((p) => normalizeText(p.name).includes(targetProv)) ||
-      this.provinces[0];
+      this.provinces.find((p) => stripProvincePrefix(normalizeText(p.name)) === bareTargetProv) ||
+      (bareTargetProv.length >= 3
+        ? this.provinces.find((p) => normalizeText(p.name).includes(bareTargetProv))
+        : null);
+
+    if (!province) {
+      const suggestions = suggestMatches(this.provinces, provinceNameHint, 6);
+      throw new Error(
+        `Unknown province "${provinceNameHint}". Suggested provinces: ${suggestions.join(", ")}`
+      );
+    }
 
     if (!this.wardsByProvince.has(province.code)) {
-      const res = await apiRequest(
+      const res = await this.apiFn(
         "GET",
         `/api/v1/shipping/provinces/${encodeURIComponent(province.code)}/wards`
       );
@@ -889,8 +1045,38 @@ class ShippingDirectory {
 
     const wards = this.wardsByProvince.get(province.code);
     const normHint = normalizeText(wardHint);
-    const ward =
-      (normHint && wards.find((w) => normHint.includes(normalizeText(w.name)))) || wards[0];
+    if (!normHint) {
+      const suggestions = wards.slice(0, 5).map((w) => w.name);
+      throw new Error(
+        `Missing ward hint for province "${province.name}" (${province.code}). Suggested wards: ${suggestions.join(", ")}`
+      );
+    }
+
+    const bareHint = stripWardPrefix(normHint);
+    let ward =
+      wards.find((w) => normalizeText(w.name) === normHint) ||
+      wards.find((w) => stripWardPrefix(normalizeText(w.name)) === bareHint) ||
+      null;
+
+    if (!ward) {
+      // Full-address matching: require the complete normalized ward name (with admin prefix) on token boundaries, preferring longest match.
+      const boundaryMatches = wards
+        .filter((w) => {
+          const nw = normalizeText(w.name);
+          if (!nw) return false;
+          const re = new RegExp(`(?<![a-z0-9])${escapeRegExp(nw)}(?![a-z0-9])`);
+          return re.test(normHint);
+        })
+        .sort((a, b) => normalizeText(b.name).length - normalizeText(a.name).length);
+      ward = boundaryMatches[0] || null;
+    }
+
+    if (!ward) {
+      const suggestions = suggestMatches(wards, wardHint, 5);
+      throw new Error(
+        `Unknown ward "${wardHint}" in province "${province.name}" (${province.code}). Suggested wards: ${suggestions.join(", ")}`
+      );
+    }
 
     return { province, ward };
   }
@@ -901,14 +1087,36 @@ async function ensureDefaultAddress(
   shippingDir,
   { recipientName, recipientPhone, provinceNameHint, wardHint, streetAddress }
 ) {
+  const { province, ward } = await shippingDir.resolveLocation(provinceNameHint, wardHint);
   const listRes = await apiRequest("GET", "/api/v1/users/me/addresses", { token });
   const existing = Array.isArray(listRes.data?.addresses) ? listRes.data.addresses : [];
   if (existing.length > 0) {
+    const def = existing.find((a) => a.is_default) || existing[0];
+    if (
+      def.province_code !== province.code ||
+      def.ward_code !== ward.code ||
+      def.street_address !== streetAddress
+    ) {
+      const updRes = await apiRequest("PUT", `/api/v1/users/me/addresses/${encodeURIComponent(def.id)}`, {
+        token,
+        body: {
+          recipient_name: recipientName,
+          recipient_phone: recipientPhone,
+          province_code: province.code,
+          province_name: province.name,
+          ward_code: ward.code,
+          ward_name: ward.name,
+          street_address: streetAddress,
+          is_default: true,
+        },
+      });
+      stats.addresses.existing += 1;
+      return updRes.data?.address || def;
+    }
     stats.addresses.existing += 1;
-    return existing.find((a) => a.is_default) || existing[0];
+    return def;
   }
 
-  const { province, ward } = await shippingDir.resolveLocation(provinceNameHint, wardHint);
   const createRes = await apiRequest("POST", "/api/v1/users/me/addresses", {
     token,
     body: {
@@ -926,11 +1134,11 @@ async function ensureDefaultAddress(
   return createRes.data.address;
 }
 
-async function listAllAdminShops(adminToken) {
+async function listAllAdminShops(adminToken, apiFn = apiRequest) {
   const all = [];
   let page = 1;
   while (true) {
-    const res = await apiRequest("GET", `/api/v1/admin/shops?page=${page}&page_size=100`, {
+    const res = await apiFn("GET", `/api/v1/admin/shops?page=${page}&page_size=100`, {
       token: adminToken,
     });
     const items = Array.isArray(res.data?.items) ? res.data.items : [];
@@ -970,22 +1178,21 @@ async function listAllSellerProducts(sellerToken, apiFn = apiRequest) {
 }
 
 /**
- * Idempotently seed root + child categories using GET /api/v1/admin/categories so
- * commission_rate_bps comparisons emit zero PUTs on already-seeded databases.
+ * Idempotently seed the full category tree from tools/seed/data/categories.json.
+ * Converges legacy flat category trees by updating parent_id and commission_rate_bps without duplicates,
+ * and emits zero POST/PUT calls on subsequent runs.
  */
 export async function seedCategories({
   adminToken,
-  categories,
-  products,
-  shops,
-  includeGeneralTaxonomy = true,
+  categoryTree,
+  categoriesPath = resolve(SEED_DATA_DIR, "categories.json"),
   apiFn = apiRequest,
 }) {
+  const resolvedTree = categoryTree ?? JSON.parse(readFileSync(categoriesPath, "utf8"));
+  const { nodes, leafSlugs } = buildCategorySeedPlanFromTree(resolvedTree);
+
   const existingCategories = await listAllAdminCategories(adminToken, apiFn);
   const categoryBySlug = new Map(existingCategories.map((c) => [c.slug, c]));
-  const categoryPlan = buildCategorySeedPlan(categories, products, shops, {
-    includeGeneralTaxonomy,
-  });
   const rootStats = { created: 0, existing: 0, updated: 0 };
   const childStats = { created: 0, existing: 0, updated: 0 };
 
@@ -1002,14 +1209,24 @@ export async function seedCategories({
     statBucket.existing += 1;
   };
 
-  for (const root of categoryPlan.roots) {
-    const existing = categoryBySlug.get(root.slug);
+  for (const node of nodes) {
+    let desiredParentId = "";
+    if (node.parentSlug) {
+      const parent = categoryBySlug.get(node.parentSlug);
+      if (!parent) {
+        throw new Error(`Missing parent category "${node.parentSlug}" for "${node.slug}"`);
+      }
+      desiredParentId = parent.id;
+    }
+    const statBucket = node.depth === 0 ? rootStats : childStats;
+    const existing = categoryBySlug.get(node.slug);
+
     if (existing) {
       await syncExisting(
-        root.slug,
+        node.slug,
         existing,
-        { commission_rate_bps: root.commission_rate_bps },
-        rootStats
+        { parent_id: desiredParentId, commission_rate_bps: node.commission_rate_bps },
+        statBucket
       );
       continue;
     }
@@ -1017,90 +1234,143 @@ export async function seedCategories({
     const createRes = await apiFn("POST", "/api/v1/admin/categories", {
       token: adminToken,
       body: {
-        name: root.name,
-        slug: root.slug,
-        parent_id: "",
-        commission_rate_bps: root.commission_rate_bps,
-        sort_order: root.sort_order,
+        name: node.name,
+        slug: node.slug,
+        parent_id: desiredParentId,
+        commission_rate_bps: node.commission_rate_bps,
+        sort_order: node.sort_order,
       },
       allowStatuses: [409],
     });
+
     if (createRes.status === 409) {
       const refetched = await listAllAdminCategories(adminToken, apiFn);
       for (const c of refetched) {
         categoryBySlug.set(c.slug, c);
       }
-      const conflicted = categoryBySlug.get(root.slug);
+      const conflicted = categoryBySlug.get(node.slug);
       if (conflicted) {
         await syncExisting(
-          root.slug,
+          node.slug,
           conflicted,
-          { commission_rate_bps: root.commission_rate_bps },
-          rootStats
+          { parent_id: desiredParentId, commission_rate_bps: node.commission_rate_bps },
+          statBucket
         );
       } else {
-        rootStats.existing += 1;
+        statBucket.existing += 1;
       }
     } else {
-      categoryBySlug.set(root.slug, createRes.data.category);
-      rootStats.created += 1;
-    }
-  }
-
-  for (const child of categoryPlan.children) {
-    const parent = categoryBySlug.get(child.parentSlug);
-    if (!parent) {
-      throw new Error(`Missing parent category ${child.parentSlug} for child ${child.slug}`);
-    }
-    const existing = categoryBySlug.get(child.slug);
-    if (existing) {
-      await syncExisting(
-        child.slug,
-        existing,
-        { parent_id: parent.id, commission_rate_bps: child.commission_rate_bps },
-        childStats
-      );
-      continue;
-    }
-
-    const createRes = await apiFn("POST", "/api/v1/admin/categories", {
-      token: adminToken,
-      body: {
-        name: child.name,
-        slug: child.slug,
-        parent_id: parent.id,
-        commission_rate_bps: child.commission_rate_bps,
-        sort_order: child.sort_order,
-      },
-      allowStatuses: [409],
-    });
-    if (createRes.status === 409) {
-      const refetched = await listAllAdminCategories(adminToken, apiFn);
-      for (const c of refetched) {
-        categoryBySlug.set(c.slug, c);
-      }
-      const conflicted = categoryBySlug.get(child.slug);
-      if (conflicted) {
-        await syncExisting(
-          child.slug,
-          conflicted,
-          { parent_id: parent.id, commission_rate_bps: child.commission_rate_bps },
-          childStats
-        );
-      } else {
-        childStats.existing += 1;
-      }
-    } else {
-      categoryBySlug.set(child.slug, createRes.data.category);
-      childStats.created += 1;
+      categoryBySlug.set(node.slug, createRes.data.category);
+      statBucket.created += 1;
     }
   }
 
   return {
     categoryBySlug,
+    leafSlugs,
     categories: rootStats,
     childCategories: childStats,
   };
+}
+
+async function listAllAdminBannedKeywords(adminToken, apiFn = apiRequest) {
+  const all = [];
+  let page = 1;
+  while (true) {
+    const res = await apiFn(
+      "GET",
+      `/api/v1/admin/banned-keywords?include_inactive=true&page=${page}&page_size=100`,
+      { token: adminToken }
+    );
+    const items = Array.isArray(res.data?.items) ? res.data.items : [];
+    all.push(...items);
+    const total = Number(res.data?.total || items.length);
+    if (all.length >= total || items.length === 0) break;
+    page += 1;
+  }
+  return all;
+}
+
+/**
+ * Seed banned keywords from tools/seed/data/banned-keywords.json with a preview guard.
+ * Aborts before creating if preview matches any product belonging to the 14 showcase shops OR
+ * if affected_count exceeds the returned samples count (which caps at 20 and could mask showcase products).
+ */
+export async function seedBannedKeywords({
+  adminToken,
+  keywords,
+  keywordsPath = resolve(SEED_DATA_DIR, "banned-keywords.json"),
+  showcaseShopIds = new Set(),
+  apiFn = apiRequest,
+}) {
+  const list = keywords ?? JSON.parse(readFileSync(keywordsPath, "utf8"));
+  if (!Array.isArray(list)) {
+    throw new Error(`Invalid banned-keywords.json: expected JSON array`);
+  }
+
+  const existing = await listAllAdminBannedKeywords(adminToken, apiFn);
+  const existingTerms = new Set();
+  for (const item of existing) {
+    if (item?.term) existingTerms.add(normalizeText(item.term));
+    if (item?.normalized_term) existingTerms.add(normalizeText(item.normalized_term));
+  }
+
+  const result = { created: 0, existing: 0 };
+
+  for (const entry of list) {
+    const term = String(entry?.term ?? "").trim();
+    const category = String(entry?.category ?? "").trim();
+    const action = String(entry?.action ?? "").trim().toUpperCase();
+    if (!term) {
+      throw new Error(`Invalid banned keyword entry (missing term): ${JSON.stringify(entry)}`);
+    }
+    if (action !== "BLOCK" && action !== "REVIEW") {
+      throw new Error(`Invalid action "${entry?.action}" for banned keyword "${term}" (expected BLOCK or REVIEW)`);
+    }
+
+    const normTerm = normalizeText(term);
+    if (existingTerms.has(normTerm)) {
+      result.existing += 1;
+      continue;
+    }
+
+    const previewRes = await apiFn("POST", "/api/v1/admin/banned-keywords/preview", {
+      token: adminToken,
+      body: { term },
+    });
+    const samples = Array.isArray(previewRes.data?.samples) ? previewRes.data.samples : [];
+    const affectedCount = Number(previewRes.data?.affected_count ?? samples.length);
+
+    const showcaseHits = samples.filter((s) => showcaseShopIds.has(s?.shop_id));
+    if (showcaseHits.length > 0) {
+      const hitDesc = showcaseHits
+        .map((s) => `${s.name || s.slug || s.product_id} (product_id=${s.product_id}, shop_id=${s.shop_id})`)
+        .join("; ");
+      throw new Error(
+        `Banned keyword preview guard aborted for term "${term}": matched showcase product(s): ${hitDesc}`
+      );
+    }
+
+    if (affectedCount > samples.length) {
+      throw new Error(
+        `Banned keyword preview guard aborted for term "${term}": affected_count (${affectedCount}) exceeds returned samples (${samples.length}); showcase products may be hidden beyond preview cap`
+      );
+    }
+
+    const createRes = await apiFn("POST", "/api/v1/admin/banned-keywords", {
+      token: adminToken,
+      body: { term, category, action },
+      allowStatuses: [409],
+    });
+    existingTerms.add(normTerm);
+    if (createRes.status === 409) {
+      result.existing += 1;
+    } else {
+      result.created += 1;
+    }
+  }
+
+  return result;
 }
 
 export async function listAllAdminProducts(adminToken) {
@@ -1585,45 +1855,7 @@ export async function seedDemoOrders({
   return result;
 }
 
-function parseMaybeJson(val) {
-  if (val == null) return null;
-  if (typeof val === "string") {
-    const trimmed = val.trim();
-    if (!trimmed) return null;
-    try {
-      return JSON.parse(trimmed);
-    } catch {
-      return null;
-    }
-  }
-  return val;
-}
-
-function normalizeForCompare(value) {
-  if (value === null || value === undefined) return undefined;
-  if (Array.isArray(value)) {
-    return value.map((item) => normalizeForCompare(item));
-  }
-  if (typeof value === "object") {
-    const out = {};
-    for (const key of Object.keys(value).sort()) {
-      const normalized = normalizeForCompare(value[key]);
-      if (normalized === undefined || normalized === "") continue;
-      out[key] = normalized;
-    }
-    return out;
-  }
-  return value;
-}
-
-function siteConfigsEqual(a, b) {
-  const normA = normalizeForCompare(parseMaybeJson(a));
-  const normB = normalizeForCompare(parseMaybeJson(b));
-  if (!normA || !normB) return false;
-  return JSON.stringify(normA) === JSON.stringify(normB);
-}
-
-function buildShowcaseSiteSpecs(productByStaticId) {
+export function buildShowcaseSiteSpecs(productByStaticId) {
   const productUuid = (mockId) => productByStaticId.get(mockId)?.id ?? "";
   const bachDangProductIds = [
     productUuid("prod-at-trang"),
@@ -1678,8 +1910,9 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             visible: true,
             props: {
               title: "Cotton Compact 220gsm từ xưởng Hải Phòng",
-              subtitle:
-                "Dệt kim tròn chủ động, xử lý chống co rút trước khi cắt rập. Mặt vải mịn đứng vai và giữ form cổ áo bền bỉ qua hơn 40 lần giặt máy.",
+              subtitle: ensureSampleShopLabel(
+                "Dệt kim tròn chủ động, xử lý chống co rút trước khi cắt rập. Mặt vải mịn đứng vai và giữ form cổ áo bền bỉ qua hơn 40 lần giặt máy."
+              ),
               image_url: "/banners/campaign-everyday.jpg",
               cta_label: "Xem sản phẩm xưởng",
               cta_href: "/products",
@@ -1740,7 +1973,9 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             visible: true,
             props: {
               title: "Triết lý dệt may bền bỉ từ năm 2019",
-              body: "Xưởng Dệt Bạch Đằng đặt tại Hải Phòng, chủ động từ khâu dệt kim tròn đến cắt rập và hoàn thiện. Chúng tôi tập trung vào hai dòng sản phẩm cốt lõi là áo thun Cotton Compact 220gsm và đồ lót sợi gỗ sồi Modal may phẳng Flatlock, để mỗi đường kim mũi chỉ đều đồng đều qua từng đợt sản xuất. Khách hàng nhận giao tiêu chuẩn liên tỉnh 1 đến 3 ngày cùng chính sách đổi size hai chiều tận nhà trong 45 ngày.",
+              body: ensureSampleShopLabel(
+                "Xưởng Dệt Bạch Đằng đặt tại Hải Phòng, chủ động từ khâu dệt kim tròn đến cắt rập và hoàn thiện. Chúng tôi tập trung vào hai dòng sản phẩm cốt lõi là áo thun Cotton Compact 220gsm và đồ lót sợi gỗ sồi Modal may phẳng Flatlock, để mỗi đường kim mũi chỉ đều đồng đều qua từng đợt sản xuất. Khách hàng nhận giao tiêu chuẩn liên tỉnh 1 đến 3 ngày cùng chính sách đổi size hai chiều tận nhà trong 45 ngày."
+              ),
               align: "left",
             },
           },
@@ -1801,8 +2036,9 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             visible: true,
             props: {
               title: "Trang phục vận động nhẹ mát Sài Gòn",
-              subtitle:
-                "Sợi Dry-Fit 145gsm khô nhanh sau 45 phút phơi gió cùng quần short chạy bộ 5 inch siêu nhẹ, thiết kế riêng cho thời tiết nắng nóng.",
+              subtitle: ensureSampleShopLabel(
+                "Sợi Dry-Fit 145gsm khô nhanh sau 45 phút phơi gió cùng quần short chạy bộ 5 inch siêu nhẹ, thiết kế riêng cho thời tiết nắng nóng."
+              ),
               image_url: "/banners/campaign-running.jpg",
               cta_label: "Khám phá đồ thể thao",
               cta_href: "/products",
@@ -1851,7 +2087,9 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             visible: true,
             props: {
               title: "Chuẩn đường may 4 kim 6 chỉ tại Tân Thuận",
-              body: "Ra đời năm 2020 tại Thành phố Hồ Chí Minh, Kho Basic Sài Gòn tối ưu từng chi tiết nhỏ cho người chạy bộ và tập luyện hằng ngày. Sợi Polyester tái chế Micro-mesh và Polyamide co giãn 4 chiều được đo tốc độ thoát ẩm theo từng lô vải, kết hợp đường may chập phẳng ở nách và đùi để giảm ma sát tối đa trong những buổi chạy dài. Đơn nội thành TP.HCM đặt trước 17 giờ được hỗ trợ giao nhanh trong 2 đến 4 giờ.",
+              body: ensureSampleShopLabel(
+                "Ra đời năm 2020 tại Thành phố Hồ Chí Minh, Kho Basic Sài Gòn tối ưu từng chi tiết nhỏ cho người chạy bộ và tập luyện hằng ngày. Sợi Polyester tái chế Micro-mesh và Polyamide co giãn 4 chiều được đo tốc độ thoát ẩm theo từng lô vải, kết hợp đường may chập phẳng ở nách và đùi để giảm ma sát tối đa trong những buổi chạy dài. Đơn nội thành TP.HCM đặt trước 17 giờ được hỗ trợ giao nhanh trong 2 đến 4 giờ."
+              ),
               align: "left",
             },
           },
@@ -1865,7 +2103,7 @@ function buildShowcaseSiteSpecs(productByStaticId) {
                 {
                   heading: "Giao nhanh 2 đến 4 giờ TP.HCM",
                   detail:
-                    "Áp dụng cho đơn đặt trước 17 giờ tại khu vực nội thành Thành phố Hồ Chí Minh trực tiếp từ kho Thảo Điền.",
+                    "Áp dụng cho đơn đặt trước 17 giờ tại khu vực nội thành Thành phố Hồ Chí Minh trực tiếp từ kho An Khánh.",
                 },
                 {
                   heading: "Đổi size tận nhà 45 ngày",
@@ -1917,8 +2155,9 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             props: {
               eyebrow: "Sợi thực vật từ Đà Nẵng",
               title: "Lanh, tre và cotton pique cho ngày nắng",
-              subtitle:
-                "Chất liệu sợi thực vật thoáng khí như lanh pha bông và sợi tre thiên nhiên, nhuộm tông trung tính dễ phối từ công sở đến cuối tuần.",
+              subtitle: ensureSampleShopLabel(
+                "Chất liệu sợi thực vật thoáng khí như lanh pha bông và sợi tre thiên nhiên, nhuộm tông trung tính dễ phối từ công sở đến cuối tuần."
+              ),
               image_url: "/banners/campaign-office.jpg",
               cta_label: "Xem đồ sợi tự nhiên",
               cta_href: "/products",
@@ -1954,7 +2193,9 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             visible: true,
             props: {
               title: "Giặt mềm enzyme, chạm dịu từ lần mặc đầu",
-              body: "Sợi Tự Nhiên Đà Nẵng làm việc với Xưởng Sợi Tự Nhiên Miền Trung tại Khu công nghiệp Hòa Khánh. Sợi lanh và sợi tre được giặt mềm bằng enzyme sinh học, nẹp cổ polo và bo tay dệt rib 1:1 được kiểm tra độ thẳng sau khi hấp hơi, và từng lô sợi được hút ẩm, cân lại trọng lượng trước khi xuất kho.",
+              body: ensureSampleShopLabel(
+                "Sợi Tự Nhiên Đà Nẵng làm việc với Xưởng Sợi Tự Nhiên Miền Trung tại Khu công nghiệp Hòa Khánh. Sợi lanh và sợi tre được giặt mềm bằng enzyme sinh học, nẹp cổ polo và bo tay dệt rib 1:1 được kiểm tra độ thẳng sau khi hấp hơi, và từng lô sợi được hút ẩm, cân lại trọng lượng trước khi xuất kho."
+              ),
               align: "center",
             },
           },
@@ -2021,7 +2262,9 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             visible: true,
             props: {
               title: "Dệt kim và nỉ chân cua 320gsm",
-              subtitle: "Đứng phom cho tiết trời mát và môi trường điều hòa.",
+              subtitle: ensureSampleShopLabel(
+                "Đứng phom cho tiết trời mát và môi trường điều hòa."
+              ),
               image_url: "/atmosphere/jacquard-loom-poster.jpg",
               cta_label: "Xem bộ sưu tập",
               cta_href: "/products",
@@ -2067,7 +2310,9 @@ function buildShowcaseSiteSpecs(productByStaticId) {
             visible: true,
             props: {
               title: "Tay nghề dệt kim từ năm 2018",
-              body: "Dệt Kim Hà Nội kế thừa tay nghề dệt kim truyền thống miền Bắc tại Xưởng Dệt kim truyền thống Minh Khai. Mắt dệt áo polo được soi trên bàn sáng, bo gấu jogger và cổ tất được thử giãn qua 500 nhịp kéo, và mũi tất được nối liền mạch, rà kim loại trước khi đóng hộp.",
+              body: ensureSampleShopLabel(
+                "Dệt Kim Hà Nội kế thừa tay nghề dệt kim truyền thống miền Bắc tại Xưởng Dệt kim truyền thống Minh Khai. Mắt dệt áo polo được soi trên bàn sáng, bo gấu jogger và cổ tất được thử giãn qua 500 nhịp kéo, và mũi tất được nối liền mạch, rà kim loại trước khi đóng hộp."
+              ),
               align: "left",
             },
           },
@@ -2133,65 +2378,6 @@ function applyTemplatesToShowcaseSpecs(specs, templatesByKey) {
   }
 
   return applied;
-}
-
-async function fetchPublishedSiteConfig(host, apiFn) {
-  if (!host) return null;
-  const res = await apiFn("GET", `/api/v1/sites/by-host?host=${encodeURIComponent(host)}`, {
-    allowStatuses: [404],
-  });
-  if (res.status !== 200 || res.data?.site?.status !== "PUBLISHED") return null;
-  return res.data.site.config ?? null;
-}
-
-async function ensurePublishedSite(sellerToken, spec, siteRootDomain, apiFn) {
-  const getRes = await apiFn("GET", "/api/v1/seller/site", {
-    token: sellerToken,
-    allowStatuses: [404],
-  });
-  const existing = getRes.status === 200 ? (getRes.data?.site ?? null) : null;
-  const existingSubdomain = String(existing?.subdomain ?? "").trim().toLowerCase();
-  const targetSubdomain = spec.subdomain.trim().toLowerCase();
-  const targetHost = `${targetSubdomain}.${siteRootDomain}`;
-
-  if (existing?.status === "SUSPENDED") {
-    throw new Error(
-      `Site ${existingSubdomain || targetSubdomain} is SUSPENDED by admin; unsuspend it before re-running seed`
-    );
-  }
-
-  const subdomainMatches = existing !== null && existingSubdomain === targetSubdomain;
-  if (subdomainMatches && existing.status === "PUBLISHED") {
-    const existingPrimaryHost = String(existing.primary_host ?? "").trim().toLowerCase();
-    let publishedCfg = await fetchPublishedSiteConfig(existingPrimaryHost || targetHost, apiFn);
-    if (!publishedCfg && existingPrimaryHost && existingPrimaryHost !== targetHost) {
-      publishedCfg = await fetchPublishedSiteConfig(targetHost, apiFn);
-    }
-    if (siteConfigsEqual(publishedCfg, spec.config)) {
-      return { created: false, site: existing };
-    }
-  }
-
-  const draftMatches = subdomainMatches && siteConfigsEqual(existing.config, spec.config);
-  if (!draftMatches) {
-    await apiFn("PUT", "/api/v1/seller/site/draft", {
-      token: sellerToken,
-      body: {
-        subdomain: targetSubdomain,
-        config: spec.config,
-      },
-    });
-  }
-
-  const pubRes = await apiFn("POST", "/api/v1/seller/site/publish", {
-    token: sellerToken,
-    body: {
-      note: spec.publishNote,
-    },
-  });
-
-  const publishedSite = pubRes.data?.site ?? { subdomain: targetSubdomain, status: "PUBLISHED" };
-  return { created: true, site: publishedSite };
 }
 
 async function ensureCustomDomain(sellerToken, { hostname, expectStatus }, apiFn) {
@@ -2332,86 +2518,6 @@ export function buildShowcaseCollectionSpecs(productByStaticId) {
   ];
 }
 
-async function ensureShopCollection(sellerToken, spec, apiFn) {
-  const listRes = await apiFn("GET", "/api/v1/seller/collections?page=1&page_size=100", {
-    token: sellerToken,
-  });
-  const items = Array.isArray(listRes.data?.items) ? listRes.data.items : [];
-  const existing =
-    items.find((c) => String(c?.slug ?? "").trim().toLowerCase() === spec.slug) ?? null;
-
-  if (!existing) {
-    const createRes = await apiFn("POST", "/api/v1/seller/collections", {
-      token: sellerToken,
-      body: {
-        title: spec.title,
-        slug: spec.slug,
-        description: spec.description,
-        cover_image_url: spec.coverImageUrl,
-        type: "MANUAL",
-        sort_order: "MANUAL",
-        is_visible: true,
-        position: 0,
-        manual_product_ids: spec.productIds,
-      },
-      allowStatuses: [409],
-    });
-    if (createRes.status === 409) {
-      return { created: false, updated: false, collection: { slug: spec.slug } };
-    }
-    return {
-      created: true,
-      updated: false,
-      collection: createRes.data?.collection ?? { slug: spec.slug },
-    };
-  }
-
-  let updated = false;
-  let current = existing;
-  const needsMetaUpdate =
-    !existing.is_visible ||
-    existing.title !== spec.title ||
-    (existing.description ?? "") !== spec.description ||
-    (existing.cover_image_url ?? "") !== spec.coverImageUrl;
-
-  if (needsMetaUpdate) {
-    const updRes = await apiFn(
-      "PUT",
-      `/api/v1/seller/collections/${encodeURIComponent(existing.id)}`,
-      {
-        token: sellerToken,
-        body: {
-          title: spec.title,
-          slug: spec.slug,
-          description: spec.description,
-          cover_image_url: spec.coverImageUrl,
-          sort_order: "MANUAL",
-          is_visible: true,
-          position: typeof existing.position === "number" ? existing.position : 0,
-        },
-      }
-    );
-    current = updRes.data?.collection ?? current;
-    updated = true;
-  }
-
-  const isManual = String(current.type || existing.type || "").toUpperCase() === "MANUAL";
-  if (isManual && spec.productIds.length > 0 && Number(current.product_count ?? 0) === 0) {
-    const prodRes = await apiFn(
-      "PUT",
-      `/api/v1/seller/collections/${encodeURIComponent(existing.id)}/products`,
-      {
-        token: sellerToken,
-        body: { product_ids: spec.productIds },
-      }
-    );
-    current = prodRes.data?.collection ?? current;
-    updated = true;
-  }
-
-  return { created: false, updated, collection: current };
-}
-
 /**
  * Ensures the 4 public shop collections referenced by showcase site `collection` sections exist
  * with matching products of each shop (idempotent across reruns).
@@ -2445,12 +2551,13 @@ export async function seedShowcaseCollections({
 
 /**
  * Seeds the 4 published storefront subdomain sites, upgrades them to schema_version=2 templates
- * when available, and configures custom domains on ha-noi (ACTIVE) and da-nang (PENDING).
+ * when available, and optionally configures custom domains on ha-noi (ACTIVE) and da-nang (PENDING).
  */
 export async function seedShowcaseSites({
   sellerByStaticShopId,
   productByStaticId,
   siteRootDomain = SITE_ROOT_DOMAIN,
+  includeCustomDomains = true,
   apiFn = apiRequest,
 }) {
   const showcaseSiteSpecs = buildShowcaseSiteSpecs(productByStaticId);
@@ -2493,7 +2600,7 @@ export async function seedShowcaseSites({
       status: site.status || "PUBLISHED",
       schema_version: spec.config.schema_version ?? 1,
     };
-    if (spec.customDomain) {
+    if (includeCustomDomains && spec.customDomain) {
       const custom = await ensureCustomDomain(sellerEntry.token, spec.customDomain, apiFn);
       siteSummary.custom_domain = custom.domain.host || spec.customDomain.hostname;
       siteSummary.custom_domain_status = custom.domain.status;
@@ -2506,6 +2613,31 @@ export async function seedShowcaseSites({
     result.sites[spec.subdomain] = siteSummary;
   }
 
+  return result;
+}
+
+/**
+ * Configures dev-only custom domains on ha-noi (ACTIVE) and da-nang (PENDING) for the hoat-dong layer.
+ */
+export async function seedShowcaseCustomDomains({
+  sellerByStaticShopId,
+  siteRootDomain = SITE_ROOT_DOMAIN,
+  apiFn = apiRequest,
+}) {
+  const specs = buildShowcaseSiteSpecs(new Map()).filter((s) => Boolean(s.customDomain));
+  const result = { created: 0, existing: 0, domains: {} };
+  for (const spec of specs) {
+    const sellerEntry = sellerByStaticShopId.get(spec.mockShopId);
+    if (!sellerEntry) continue;
+    const custom = await ensureCustomDomain(sellerEntry.token, spec.customDomain, apiFn);
+    if (custom.created) result.created += 1;
+    else result.existing += 1;
+    result.domains[spec.subdomain] = {
+      host: custom.domain.host || spec.customDomain.hostname,
+      status: custom.domain.status,
+      primary_host: custom.primaryHost || `${spec.subdomain}.${siteRootDomain}`,
+    };
+  }
   return result;
 }
 
@@ -2606,7 +2738,7 @@ export async function seedChatSampleData({
           {
             keywords: ["giao hàng", "ship", "vận chuyển", "hỏa tốc"],
             reply:
-              "Đơn nội thành TP.HCM đặt trước 17:00 hỗ trợ giao nhanh 2–4 giờ từ kho Thảo Điền; giao liên tỉnh toàn quốc 2–3 ngày.",
+              "Đơn nội thành TP.HCM đặt trước 17:00 hỗ trợ giao nhanh 2–4 giờ từ kho An Khánh; giao liên tỉnh toàn quốc 2–3 ngày.",
           },
         ],
       },
@@ -2854,650 +2986,759 @@ async function seedLargeCatalog({ adminToken, catalogSeller, targetCount }) {
 }
 
 async function main() {
-  console.log(`NexusMart seed starting against ${GATEWAY_URL} (Mailpit: ${MAILPIT_URL})`);
+  const { profile, layers, passwordsFile } = validateSeedConfig();
+  const prodPasswordStore = profile === "prod" ? createProdPasswordStore(passwordsFile) : null;
+  const getSellerPassword = async (email) =>
+    prodPasswordStore ? prodPasswordStore.getPassword(email) : SELLER_DEMO_PASSWORD;
 
-  // Load single-source-of-truth web sample data directly.
-  const { SHOPS } = await import(pathToFileURL(resolve(WEB_SRC_DIR, "data/shops.ts")).href);
-  const { CATEGORIES, PRODUCTS } = await import(
-    pathToFileURL(resolve(WEB_SRC_DIR, "data/products.ts")).href
-  );
-  const { VOUCHERS, INITIAL_USER_COINS } = await import(
-    pathToFileURL(resolve(WEB_SRC_DIR, "data/vouchers.ts")).href
-  );
-  const { FLASH_SALE_SLOTS } = await import(
-    pathToFileURL(resolve(WEB_SRC_DIR, "data/flash-sale.ts")).href
-  );
-  const { DEMO_USER, INITIAL_ADDRESSES } = await import(
-    pathToFileURL(resolve(WEB_SRC_DIR, "data/orders.ts")).href
+  console.log(
+    `NexusMart seed starting against ${GATEWAY_URL} (Mailpit: ${MAILPIT_URL}, profile=${profile}, layers=${[...layers].join(",")})`
   );
 
-  // 1. Admin bootstrap login + shipping directory.
+  // 1. Admin bootstrap login (+ shipping directory when needed).
   const adminSession = await login(ADMIN_EMAIL, ADMIN_PASSWORD);
   const adminToken = adminSession.token;
   console.log(`Admin authenticated: ${adminSession.user.email} (${adminSession.user.role})`);
 
   const shippingDir = new ShippingDirectory();
-  await shippingDir.load();
+  if (layers.has("trung-bay") || layers.has("hoat-dong")) {
+    await shippingDir.load();
+  }
 
-  // 2. Sellers & 4 Shops.
-  let existingShops = await listAllAdminShops(adminToken);
+  // 2. Layer Nền (part 1): Categories from tools/seed/data/categories.json.
+  let categoryBySlug;
+  if (layers.has("nen")) {
+    const categorySeedResult = await seedCategories({
+      adminToken,
+      categoriesPath: resolve(SEED_DATA_DIR, "categories.json"),
+    });
+    categoryBySlug = categorySeedResult.categoryBySlug;
+    stats.categories = categorySeedResult.categories;
+    stats.childCategories = categorySeedResult.childCategories;
+  } else {
+    const existingCategories = await listAllAdminCategories(adminToken);
+    categoryBySlug = new Map(existingCategories.map((c) => [c.slug, c]));
+  }
+
+  let SHOPS = [];
+  let CATEGORIES = [];
+  let PRODUCTS = [];
+  let existingShops = [];
   const sellerByStaticShopId = new Map();
   const sellerByBackendShopId = new Map();
+  const productByStaticId = new Map();
+  const showcaseShopIds = new Set();
+  let legacySiteResult = null;
+  let verticalResult = null;
 
-  for (const staticShop of SHOPS) {
-    const account = SELLER_ACCOUNT_BY_SHOP_ID[staticShop.id];
-    if (!account) {
-      throw new Error(`No seller demo account mapping for static shop ${staticShop.id}`);
+  // 3. Layer Trưng bày: 4 legacy showcase shops + 18 products + 4 collections + 4 sites (no custom domains) + 10 vertical shops.
+  if (layers.has("trung-bay")) {
+    ({ SHOPS } = await import(pathToFileURL(resolve(WEB_SRC_DIR, "data/shops.ts")).href));
+    ({ CATEGORIES, PRODUCTS } = await import(
+      pathToFileURL(resolve(WEB_SRC_DIR, "data/products.ts")).href
+    ));
+
+    existingShops = await listAllAdminShops(adminToken);
+
+    // 3a. 4 legacy apparel showcase sellers & shops.
+    for (const staticShop of SHOPS) {
+      const baseAccount = SELLER_ACCOUNT_BY_SHOP_ID[staticShop.id];
+      if (!baseAccount) {
+        throw new Error(`No seller demo account mapping for static shop ${staticShop.id}`);
+      }
+      const sellerEmail = resolveShowcaseSellerEmail(staticShop, profile);
+      const sellerPassword = await getSellerPassword(sellerEmail);
+      const account = { ...baseAccount, email: sellerEmail };
+
+      let sellerSession = await ensureUser(adminToken, {
+        fullName: account.fullName,
+        email: account.email,
+        phone: account.phone,
+        password: sellerPassword,
+      });
+      if (sellerSession.created) {
+        stats.sellers.created += 1;
+      } else {
+        stats.sellers.existing += 1;
+      }
+
+      const pickupAddress = await ensureDefaultAddress(sellerSession.token, shippingDir, {
+        recipientName: staticShop.name,
+        recipientPhone: account.phone,
+        provinceNameHint: staticShop.city,
+        wardHint: staticShop.warehouseAddress,
+        streetAddress: staticShop.warehouseAddress,
+      });
+
+      let backendShop =
+        existingShops.find((s) => s.owner_user_id === sellerSession.user.id) ||
+        existingShops.find((s) => String(s.slug || "").toLowerCase() === staticShop.slug.toLowerCase()) ||
+        existingShops.find((s) => normalizeText(s.name) === normalizeText(staticShop.name)) ||
+        null;
+
+      if (!backendShop) {
+        const regShopRes = await apiRequest("POST", "/api/v1/shops/register", {
+          token: sellerSession.token,
+          body: {
+            name: staticShop.name,
+            slug: staticShop.slug,
+            description: ensureSampleShopLabel(staticShop.story),
+            pickup_address_id: pickupAddress.id,
+            contact_phone: account.phone,
+            business_license_doc: `GPKD-SEED-${staticShop.id.toUpperCase()}`,
+          },
+          allowStatuses: [409],
+        });
+        if (regShopRes.status === 409) {
+          existingShops = await listAllAdminShops(adminToken);
+          backendShop =
+            existingShops.find((s) => s.owner_user_id === sellerSession.user.id) ||
+            existingShops.find((s) => String(s.slug || "").toLowerCase() === staticShop.slug.toLowerCase()) ||
+            existingShops.find((s) => normalizeText(s.name) === normalizeText(staticShop.name));
+          stats.shops.existing += 1;
+        } else {
+          backendShop = regShopRes.data.shop;
+          existingShops.push(backendShop);
+          stats.shops.created += 1;
+        }
+      } else {
+        stats.shops.existing += 1;
+      }
+
+      if (!backendShop) {
+        throw new Error(`Failed to resolve shop ${staticShop.name}`);
+      }
+
+      if (backendShop.status !== "ACTIVE") {
+        const reviewRes = await apiRequest("POST", `/api/v1/admin/shops/${backendShop.id}/review`, {
+          token: adminToken,
+          body: {
+            decision: "APPROVE",
+            reason: "Seed demo shop approval",
+          },
+        });
+        backendShop = reviewRes.data.shop;
+      }
+
+      // Re-login after shop approval so JWT claims carry role=seller and shop_id.
+      if (sellerSession.user.role !== "seller" || sellerSession.user.shop_id !== backendShop.id) {
+        sellerSession = await login(account.email, sellerPassword);
+      }
+      if (sellerSession.user.role !== "seller" || sellerSession.user.shop_id !== backendShop.id) {
+        throw new Error(
+          `Seller ${account.email} expected role=seller & shop_id=${backendShop.id}, got role=${sellerSession.user.role} shop_id=${sellerSession.user.shop_id}`
+        );
+      }
+
+      const entry = {
+        staticShop,
+        backendShop,
+        account,
+        token: sellerSession.token,
+        user: sellerSession.user,
+      };
+      sellerByStaticShopId.set(staticShop.id, entry);
+      sellerByBackendShopId.set(backendShop.id, entry);
+      showcaseShopIds.add(backendShop.id);
     }
 
-    let sellerSession = await ensureUser(adminToken, {
-      fullName: account.fullName,
-      email: account.email,
-      phone: account.phone,
-      password: SELLER_DEMO_PASSWORD,
+    // 3b. 18 legacy showcase products mapped onto leaf categories.
+    const existingProductByShopName = new Map();
+    for (const sellerEntry of sellerByStaticShopId.values()) {
+      const shopProds = await listAllSellerProducts(sellerEntry.token);
+      for (const p of shopProds) {
+        existingProductByShopName.set(`${sellerEntry.backendShop.id}::${normalizeText(p.name)}`, p);
+      }
+    }
+
+    for (const prod of PRODUCTS) {
+      const sellerEntry = sellerByStaticShopId.get(prod.shopId);
+      const leafSlug = resolveLegacyProductCategorySlug(prod, CATEGORIES);
+      const category = categoryBySlug.get(leafSlug);
+      if (!sellerEntry || !category) {
+        throw new Error(
+          `Missing shop or leaf category "${leafSlug}" mapping for product ${prod.id}`
+        );
+      }
+
+      const key = `${sellerEntry.backendShop.id}::${normalizeText(prod.name)}`;
+      let backendProd = existingProductByShopName.get(key) || null;
+
+      if (backendProd) {
+        const updates = {};
+        if (typeof backendProd.slug === "string" && backendProd.slug !== prod.slug) {
+          updates.slug = prod.slug;
+        }
+        if (backendProd.category_id && backendProd.category_id !== category.id) {
+          updates.category_id = category.id;
+        }
+        if (Object.keys(updates).length > 0) {
+          const updRes = await apiRequest("PUT", `/api/v1/seller/products/${backendProd.id}`, {
+            token: sellerEntry.token,
+            body: updates,
+          });
+          backendProd = updRes.data.product;
+        }
+        stats.products.existing += 1;
+      } else {
+        const colorByCode = new Map(prod.colors.map((c) => [c.code, c]));
+        const weightGrams = estimateWeightGrams(prod);
+        const skuInputs = prod.skus.map((sku) => {
+          const color = colorByCode.get(sku.colorCode);
+          const colorName = color?.name || sku.colorCode;
+          return {
+            sku_code: sku.skuCode,
+            name: `${colorName} / ${sku.size}`,
+            attributes: {
+              color: colorName,
+              color_code: sku.colorCode,
+              size: sku.size,
+            },
+            price_vnd: sku.price,
+            stock: sku.stock,
+            weight_grams: weightGrams,
+            image_url: color?.image || prod.image,
+          };
+        });
+
+        const createRes = await apiRequest("POST", "/api/v1/seller/products", {
+          token: sellerEntry.token,
+          body: {
+            category_id: category.id,
+            name: prod.name,
+            slug: prod.slug,
+            description: prod.description,
+            images: prod.gallery,
+            skus: skuInputs,
+          },
+        });
+        backendProd = createRes.data.product;
+        stats.products.created += 1;
+      }
+
+      if (backendProd.status !== "APPROVED") {
+        const reviewRes = await apiRequest("POST", `/api/v1/admin/products/${backendProd.id}/review`, {
+          token: adminToken,
+          body: {
+            decision: "APPROVE",
+            reason: "Seed demo catalog approval",
+          },
+        });
+        backendProd = reviewRes.data.product;
+      }
+
+      productByStaticId.set(prod.id, backendProd);
+    }
+
+    // 3c. 4 legacy showcase shop collections.
+    const collectionResult = await seedShowcaseCollections({
+      sellerByStaticShopId,
+      productByStaticId,
     });
-    if (sellerSession.created) {
+    stats.collections.created += collectionResult.created;
+    stats.collections.existing += collectionResult.existing;
+    stats.collections.updated += collectionResult.updated;
+
+    // 3d. 4 legacy showcase sites (NO custom domains in trung-bay; custom domains belong to hoat-dong).
+    legacySiteResult = await seedShowcaseSites({
+      sellerByStaticShopId,
+      productByStaticId,
+      siteRootDomain: SITE_ROOT_DOMAIN,
+      includeCustomDomains: false,
+    });
+    stats.sites.created += legacySiteResult.created;
+    stats.sites.existing += legacySiteResult.existing;
+
+    // 3e. 10 new vertical showcase shops from tools/seed/data/shops/*.json.
+    const verticalSpecs = loadVerticalShopSpecs(resolve(SEED_DATA_DIR, "shops"));
+    if (verticalSpecs.length > 0) {
+      const imagesManifest = loadImagesManifest(resolve(SEED_DATA_DIR, "images.json"));
+      verticalResult = await seedVerticalShops({
+        shopSpecs: verticalSpecs,
+        adminToken,
+        imagesManifest,
+        imageDir: SEED_IMAGE_DIR,
+        categoryBySlug,
+        shippingDir,
+        existingShops,
+        getSellerPassword,
+        ensureUserFn: ensureUser,
+        loginFn: login,
+        ensureDefaultAddressFn: ensureDefaultAddress,
+        listAllAdminShopsFn: listAllAdminShops,
+        listAllSellerProductsFn: listAllSellerProducts,
+        apiFn: apiRequest,
+        siteRootDomain: SITE_ROOT_DOMAIN,
+      });
+      stats.sellers.created += verticalResult.sellers.created;
+      stats.sellers.existing += verticalResult.sellers.existing;
+      stats.shops.created += verticalResult.shops.created;
+      stats.shops.existing += verticalResult.shops.existing;
+      stats.products.created += verticalResult.products.created;
+      stats.products.existing += verticalResult.products.existing;
+      stats.collections.created += verticalResult.collections.created;
+      stats.collections.existing += verticalResult.collections.existing;
+      stats.collections.updated += verticalResult.collections.updated;
+      stats.sites.created += verticalResult.sites.created;
+      stats.sites.existing += verticalResult.sites.existing;
+      for (const [shopId, entry] of verticalResult.sellerByBackendShopId) {
+        sellerByBackendShopId.set(shopId, entry);
+        showcaseShopIds.add(shopId);
+      }
+    }
+  }
+
+  // 4. Layer Nền (part 2): Banned keywords from tools/seed/data/banned-keywords.json (runs after Trưng bày so preview guards all 14 showcase shops).
+  if (layers.has("nen")) {
+    const kwShowcaseIds = new Set(showcaseShopIds);
+    if (kwShowcaseIds.size === 0) {
+      const { SHOPS: legacyShops } = await import(
+        pathToFileURL(resolve(WEB_SRC_DIR, "data/shops.ts")).href
+      );
+      const verticalSpecs = loadVerticalShopSpecs(resolve(SEED_DATA_DIR, "shops"));
+      const knownSlugs = new Set([
+        ...legacyShops.map((s) => s.slug.toLowerCase()),
+        ...verticalSpecs.map((s) => String(s.slug || "").toLowerCase()),
+      ]);
+      const allShops = await listAllAdminShops(adminToken);
+      for (const s of allShops) {
+        if (knownSlugs.has(String(s.slug || "").toLowerCase())) {
+          kwShowcaseIds.add(s.id);
+        }
+      }
+    }
+    const kwResult = await seedBannedKeywords({
+      adminToken,
+      keywordsPath: resolve(SEED_DATA_DIR, "banned-keywords.json"),
+      showcaseShopIds: kwShowcaseIds,
+    });
+    stats.bannedKeywords = kwResult;
+  }
+
+  // 5. Layer Hoạt động (dev ONLY — lazy-imports orders.ts / vouchers.ts / flash-sale.ts).
+  let demoOrderResult = null;
+  let chatResult = null;
+  let catalogResult = null;
+  let catalogShop = null;
+  let DEMO_USER = null;
+  let initialCoins = 0;
+
+  if (layers.has("hoat-dong")) {
+    const { VOUCHERS, INITIAL_USER_COINS } = await import(
+      pathToFileURL(resolve(WEB_SRC_DIR, "data/vouchers.ts")).href
+    );
+    const { FLASH_SALE_SLOTS } = await import(
+      pathToFileURL(resolve(WEB_SRC_DIR, "data/flash-sale.ts")).href
+    );
+    let INITIAL_ADDRESSES;
+    ({ DEMO_USER, INITIAL_ADDRESSES } = await import(
+      pathToFileURL(resolve(WEB_SRC_DIR, "data/orders.ts")).href
+    ));
+
+    // 5a. Custom domains on ha-noi (ACTIVE) and da-nang (PENDING).
+    const customDomainResult = await seedShowcaseCustomDomains({
+      sellerByStaticShopId,
+      siteRootDomain: SITE_ROOT_DOMAIN,
+    });
+    stats.customDomains = {
+      created: customDomainResult.created,
+      existing: customDomainResult.existing,
+    };
+
+    // 5b. Dedicated 5th seller & ACTIVE catalog shop (NO published site).
+    let catalogSellerSession = await ensureUser(adminToken, {
+      fullName: CATALOG_SELLER.fullName,
+      email: CATALOG_SELLER.email,
+      phone: CATALOG_SELLER.phone,
+      password: CATALOG_SELLER.password,
+    });
+    if (catalogSellerSession.created) {
       stats.sellers.created += 1;
     } else {
       stats.sellers.existing += 1;
     }
-
-    const pickupAddress = await ensureDefaultAddress(sellerSession.token, shippingDir, {
-      recipientName: staticShop.name,
-      recipientPhone: account.phone,
-      provinceNameHint: staticShop.city,
-      wardHint: staticShop.warehouseAddress,
-      streetAddress: staticShop.warehouseAddress,
+    const catalogPickupAddress = await ensureDefaultAddress(catalogSellerSession.token, shippingDir, {
+      recipientName: CATALOG_SELLER.fullName,
+      recipientPhone: CATALOG_SELLER.phone,
+      provinceNameHint: CATALOG_SHOP_SPEC.city,
+      wardHint: CATALOG_SHOP_SPEC.warehouseAddress,
+      streetAddress: CATALOG_SHOP_SPEC.warehouseAddress,
     });
-
-    let backendShop =
-      existingShops.find((s) => s.owner_user_id === sellerSession.user.id) ||
-      existingShops.find((s) => normalizeText(s.name) === normalizeText(staticShop.name)) ||
+    catalogShop =
+      existingShops.find((s) => s.owner_user_id === catalogSellerSession.user.id) ||
+      existingShops.find((s) => normalizeText(s.name) === normalizeText(CATALOG_SHOP_SPEC.name)) ||
       null;
-
-    if (!backendShop) {
-      const regShopRes = await apiRequest("POST", "/api/v1/shops/register", {
-        token: sellerSession.token,
+    if (!catalogShop) {
+      const regCatShop = await apiRequest("POST", "/api/v1/shops/register", {
+        token: catalogSellerSession.token,
         body: {
-          name: staticShop.name,
-          slug: staticShop.slug,
-          description: staticShop.story,
-          pickup_address_id: pickupAddress.id,
-          contact_phone: account.phone,
-          business_license_doc: `GPKD-SEED-${staticShop.id.toUpperCase()}`,
+          name: CATALOG_SHOP_SPEC.name,
+          slug: CATALOG_SHOP_SPEC.slug,
+          description: CATALOG_SHOP_SPEC.description,
+          pickup_address_id: catalogPickupAddress.id,
+          contact_phone: CATALOG_SELLER.phone,
+          business_license_doc: `GPKD-SEED-${CATALOG_SHOP_SPEC.slug.toUpperCase()}`,
         },
         allowStatuses: [409],
       });
-      if (regShopRes.status === 409) {
+      if (regCatShop.status === 409) {
         existingShops = await listAllAdminShops(adminToken);
-        backendShop =
-          existingShops.find((s) => s.owner_user_id === sellerSession.user.id) ||
-          existingShops.find((s) => normalizeText(s.name) === normalizeText(staticShop.name));
+        catalogShop =
+          existingShops.find((s) => s.owner_user_id === catalogSellerSession.user.id) ||
+          existingShops.find((s) => normalizeText(s.name) === normalizeText(CATALOG_SHOP_SPEC.name));
         stats.shops.existing += 1;
       } else {
-        backendShop = regShopRes.data.shop;
+        catalogShop = regCatShop.data.shop;
+        existingShops.push(catalogShop);
         stats.shops.created += 1;
       }
     } else {
       stats.shops.existing += 1;
     }
-
-    if (!backendShop) {
-      throw new Error(`Failed to resolve shop ${staticShop.name}`);
+    if (!catalogShop) {
+      throw new Error(`Failed to resolve catalog shop ${CATALOG_SHOP_SPEC.name}`);
     }
-
-    if (backendShop.status !== "ACTIVE") {
-      const reviewRes = await apiRequest("POST", `/api/v1/admin/shops/${backendShop.id}/review`, {
+    if (catalogShop.status !== "ACTIVE") {
+      const revCat = await apiRequest("POST", `/api/v1/admin/shops/${catalogShop.id}/review`, {
         token: adminToken,
-        body: {
-          decision: "APPROVE",
-          reason: "Seed demo shop approval",
-        },
+        body: { decision: "APPROVE", reason: "Seed catalog warehouse approval" },
       });
-      backendShop = reviewRes.data.shop;
+      catalogShop = revCat.data.shop;
+    }
+    if (catalogSellerSession.user.role !== "seller" || catalogSellerSession.user.shop_id !== catalogShop.id) {
+      catalogSellerSession = await login(CATALOG_SELLER.email, CATALOG_SELLER.password);
     }
 
-    // Re-login after shop approval so JWT claims carry role=seller and shop_id.
-    if (sellerSession.user.role !== "seller" || sellerSession.user.shop_id !== backendShop.id) {
-      sellerSession = await login(account.email, SELLER_DEMO_PASSWORD);
-    }
-    if (sellerSession.user.role !== "seller" || sellerSession.user.shop_id !== backendShop.id) {
-      throw new Error(
-        `Seller ${account.email} expected role=seller & shop_id=${backendShop.id}, got role=${sellerSession.user.role} shop_id=${sellerSession.user.shop_id}`
-      );
-    }
-
-    const entry = {
-      staticShop,
-      backendShop,
-      account,
-      token: sellerSession.token,
-      user: sellerSession.user,
-    };
-    sellerByStaticShopId.set(staticShop.id, entry);
-    sellerByBackendShopId.set(backendShop.id, entry);
-  }
-
-  // 2b. Dedicated 5th seller & ACTIVE catalog shop (NO published site, keeps 4 showcase sites clean).
-  let catalogSellerSession = await ensureUser(adminToken, {
-    fullName: CATALOG_SELLER.fullName,
-    email: CATALOG_SELLER.email,
-    phone: CATALOG_SELLER.phone,
-    password: CATALOG_SELLER.password,
-  });
-  if (catalogSellerSession.created) {
-    stats.sellers.created += 1;
-  } else {
-    stats.sellers.existing += 1;
-  }
-  const catalogPickupAddress = await ensureDefaultAddress(catalogSellerSession.token, shippingDir, {
-    recipientName: CATALOG_SELLER.fullName,
-    recipientPhone: CATALOG_SELLER.phone,
-    provinceNameHint: CATALOG_SHOP_SPEC.city,
-    wardHint: CATALOG_SHOP_SPEC.warehouseAddress,
-    streetAddress: CATALOG_SHOP_SPEC.warehouseAddress,
-  });
-  let catalogShop =
-    existingShops.find((s) => s.owner_user_id === catalogSellerSession.user.id) ||
-    existingShops.find((s) => normalizeText(s.name) === normalizeText(CATALOG_SHOP_SPEC.name)) ||
-    null;
-  if (!catalogShop) {
-    const regCatShop = await apiRequest("POST", "/api/v1/shops/register", {
-      token: catalogSellerSession.token,
-      body: {
-        name: CATALOG_SHOP_SPEC.name,
-        slug: CATALOG_SHOP_SPEC.slug,
-        description: CATALOG_SHOP_SPEC.description,
-        pickup_address_id: catalogPickupAddress.id,
-        contact_phone: CATALOG_SELLER.phone,
-        business_license_doc: `GPKD-SEED-${CATALOG_SHOP_SPEC.slug.toUpperCase()}`,
-      },
-      allowStatuses: [409],
-    });
-    if (regCatShop.status === 409) {
-      existingShops = await listAllAdminShops(adminToken);
-      catalogShop =
-        existingShops.find((s) => s.owner_user_id === catalogSellerSession.user.id) ||
-        existingShops.find((s) => normalizeText(s.name) === normalizeText(CATALOG_SHOP_SPEC.name));
-      stats.shops.existing += 1;
-    } else {
-      catalogShop = regCatShop.data.shop;
-      stats.shops.created += 1;
-    }
-  } else {
-    stats.shops.existing += 1;
-  }
-  if (!catalogShop) {
-    throw new Error(`Failed to resolve catalog shop ${CATALOG_SHOP_SPEC.name}`);
-  }
-  if (catalogShop.status !== "ACTIVE") {
-    const revCat = await apiRequest("POST", `/api/v1/admin/shops/${catalogShop.id}/review`, {
+    // 5c. Vouchers (platform + freeship via admin, shop via owning seller).
+    const RETIRED_VOUCHER_CODES = new Set(["EDU15", "SINHNHAT50", "NEXUSVIP12"]);
+    const voucherListRes = await apiRequest("GET", "/api/v1/admin/vouchers?include_inactive=true", {
       token: adminToken,
-      body: { decision: "APPROVE", reason: "Seed catalog warehouse approval" },
     });
-    catalogShop = revCat.data.shop;
-  }
-  if (catalogSellerSession.user.role !== "seller" || catalogSellerSession.user.shop_id !== catalogShop.id) {
-    catalogSellerSession = await login(CATALOG_SELLER.email, CATALOG_SELLER.password);
-  }
+    const existingVouchers = Array.isArray(voucherListRes.data?.vouchers)
+      ? voucherListRes.data.vouchers
+      : [];
 
-  // 3. Categories (CAT-D3 + F2: 6 sample apparel roots + 7 general VN marketplace roots + child categories).
-  const categorySeedResult = await seedCategories({
-    adminToken,
-    categories: CATEGORIES,
-    products: PRODUCTS,
-    shops: SHOPS,
-  });
-  const { categoryBySlug } = categorySeedResult;
-  stats.categories = categorySeedResult.categories;
-  stats.childCategories = categorySeedResult.childCategories;
-
-  // 4. Products (18 showcase products; query per showcase shop so 20k catalog products don't slow re-runs).
-  const existingProductByShopName = new Map();
-  for (const sellerEntry of sellerByStaticShopId.values()) {
-    const shopProds = await listAllSellerProducts(sellerEntry.token);
-    for (const p of shopProds) {
-      existingProductByShopName.set(`${sellerEntry.backendShop.id}::${normalizeText(p.name)}`, p);
-    }
-  }
-  const productByStaticId = new Map();
-
-  for (const prod of PRODUCTS) {
-    const sellerEntry = sellerByStaticShopId.get(prod.shopId);
-    const category = categoryBySlug.get(prod.categorySlug);
-    if (!sellerEntry || !category) {
-      throw new Error(`Missing shop or category mapping for product ${prod.id}`);
-    }
-
-    const key = `${sellerEntry.backendShop.id}::${normalizeText(prod.name)}`;
-    let backendProd = existingProductByShopName.get(key) || null;
-
-    if (backendProd) {
-      if (typeof backendProd.slug === "string" && backendProd.slug !== prod.slug) {
-        const updRes = await apiRequest("PUT", `/api/v1/seller/products/${backendProd.id}`, {
-          token: sellerEntry.token,
-          body: { slug: prod.slug },
+    for (const existing of existingVouchers) {
+      const codeUpper = String(existing?.code || "").toUpperCase();
+      const statusUpper = String(existing?.status || "").toUpperCase();
+      if (RETIRED_VOUCHER_CODES.has(codeUpper) && statusUpper !== "DELETED" && existing?.id) {
+        await apiRequest("DELETE", `/api/v1/admin/vouchers/${encodeURIComponent(existing.id)}`, {
+          token: adminToken,
+          allowStatuses: [200, 404],
         });
-        backendProd = updRes.data.product;
-      }
-      stats.products.existing += 1;
-    } else {
-      const colorByCode = new Map(prod.colors.map((c) => [c.code, c]));
-      const weightGrams = estimateWeightGrams(prod);
-      const skuInputs = prod.skus.map((sku) => {
-        const color = colorByCode.get(sku.colorCode);
-        const colorName = color?.name || sku.colorCode;
-        return {
-          sku_code: sku.skuCode,
-          name: `${colorName} / ${sku.size}`,
-          attributes: {
-            color: colorName,
-            color_code: sku.colorCode,
-            size: sku.size,
-          },
-          price_vnd: sku.price,
-          stock: sku.stock,
-          weight_grams: weightGrams,
-          image_url: color?.image || prod.image,
-        };
-      });
-
-      const createRes = await apiRequest("POST", "/api/v1/seller/products", {
-        token: sellerEntry.token,
-        body: {
-          category_id: category.id,
-          name: prod.name,
-          slug: prod.slug,
-          description: prod.description,
-          images: prod.gallery,
-          skus: skuInputs,
-        },
-      });
-      backendProd = createRes.data.product;
-      stats.products.created += 1;
-    }
-
-    if (backendProd.status !== "APPROVED") {
-      const reviewRes = await apiRequest("POST", `/api/v1/admin/products/${backendProd.id}/review`, {
-        token: adminToken,
-        body: {
-          decision: "APPROVE",
-          reason: "Seed demo catalog approval",
-        },
-      });
-      backendProd = reviewRes.data.product;
-    }
-
-    productByStaticId.set(prod.id, backendProd);
-  }
-
-  // 5. Vouchers (platform + freeship via admin, shop via owning seller).
-  // B15: Clean up retired false-promise membership/student vouchers if present on older volumes.
-  const RETIRED_VOUCHER_CODES = new Set(["EDU15", "SINHNHAT50", "NEXUSVIP12"]);
-  const voucherListRes = await apiRequest("GET", "/api/v1/admin/vouchers?include_inactive=true", {
-    token: adminToken,
-  });
-  const existingVouchers = Array.isArray(voucherListRes.data?.vouchers)
-    ? voucherListRes.data.vouchers
-    : [];
-
-  for (const existing of existingVouchers) {
-    const codeUpper = String(existing?.code || "").toUpperCase();
-    const statusUpper = String(existing?.status || "").toUpperCase();
-    if (RETIRED_VOUCHER_CODES.has(codeUpper) && statusUpper !== "DELETED" && existing?.id) {
-      await apiRequest("DELETE", `/api/v1/admin/vouchers/${encodeURIComponent(existing.id)}`, {
-        token: adminToken,
-        allowStatuses: [200, 404],
-      });
-    }
-  }
-
-  const existingVoucherCodes = new Set(existingVouchers.map((v) => String(v.code).toUpperCase()));
-
-  const nowMs = Date.now();
-  const voucherStartsAt = new Date(nowMs - 60 * 60 * 1000).toISOString();
-  const minVoucherEndMs = nowMs + 30 * 24 * 60 * 60 * 1000;
-
-  for (const v of VOUCHERS) {
-    const codeUpper = v.code.toUpperCase();
-    if (RETIRED_VOUCHER_CODES.has(codeUpper)) {
-      continue;
-    }
-    if (existingVoucherCodes.has(codeUpper)) {
-      stats.vouchers.existing += 1;
-      continue;
-    }
-
-    const parsedEnd = Date.parse(v.expiresAt);
-    const endsAt = new Date(
-      Math.max(Number.isFinite(parsedEnd) ? parsedEnd : 0, minVoucherEndMs)
-    ).toISOString();
-
-    const payload = {
-      code: v.code,
-      name: v.title,
-      scope: v.scope.toUpperCase(),
-      discount_type: v.discountType.toUpperCase(),
-      value_vnd: v.discountType === "fixed" ? v.discountValue : 0,
-      discount_percent: v.discountType === "percent" ? v.discountValue : 0,
-      max_discount_vnd: v.discountType === "percent" ? v.maxDiscount || 0 : 0,
-      min_order_vnd: v.minOrderValue,
-      quota: v.totalUses,
-      per_user_limit: 5,
-      budget_vnd: 0,
-      starts_at: voucherStartsAt,
-      ends_at: endsAt,
-    };
-
-    let createRes;
-    if (v.scope === "shop") {
-      const sellerEntry = sellerByStaticShopId.get(v.shopId);
-      if (!sellerEntry) {
-        throw new Error(`No seller found for shop voucher ${v.code} (${v.shopId})`);
-      }
-      createRes = await apiRequest("POST", "/api/v1/seller/vouchers", {
-        token: sellerEntry.token,
-        body: payload,
-        allowStatuses: [409],
-      });
-    } else {
-      createRes = await apiRequest("POST", "/api/v1/admin/vouchers", {
-        token: adminToken,
-        body: payload,
-        allowStatuses: [409],
-      });
-    }
-
-    if (createRes.status === 409) {
-      stats.vouchers.existing += 1;
-    } else {
-      existingVoucherCodes.add(codeUpper);
-      stats.vouchers.created += 1;
-    }
-  }
-
-  // 6. Flash Sales (PRM-D1: highest available_stock SKU, total_slots <= available_stock).
-  const fsListRes = await apiRequest("GET", "/api/v1/flash-sales?include_upcoming=true");
-  const existingFlashSales = Array.isArray(fsListRes.data?.flash_sales)
-    ? fsListRes.data.flash_sales
-    : [];
-
-  const existingLive = existingFlashSales
-    .filter((fs) => {
-      const s = Date.parse(fs.starts_at || "");
-      const e = Date.parse(fs.ends_at || "");
-      return Number.isFinite(s) && Number.isFinite(e) && s <= nowMs && nowMs < e;
-    })
-    .sort((a, b) => Date.parse(a.starts_at || "") - Date.parse(b.starts_at || ""));
-
-  const existingUpcoming = existingFlashSales
-    .filter((fs) => {
-      const s = Date.parse(fs.starts_at || "");
-      const e = Date.parse(fs.ends_at || "");
-      return Number.isFinite(s) && Number.isFinite(e) && s > nowMs && e > s;
-    })
-    .sort((a, b) => Date.parse(a.starts_at || "") - Date.parse(b.starts_at || ""));
-
-  const hourMs = 60 * 60 * 1000;
-  const baseHourMs = Math.floor(nowMs / hourMs) * hourMs;
-  const activeAndUpcomingSlots = FLASH_SALE_SLOTS.filter((slot) => slot.status !== "ended");
-  const slotWindowOffsetsHours = [
-    { startH: -1, endH: 12 },
-    { startH: 12, endH: 18 },
-    { startH: 18, endH: 24 },
-  ];
-
-  const liveFlashSkuIds = new Set();
-  let prevEndMs = 0;
-
-  for (let i = 0; i < activeAndUpcomingSlots.length; i += 1) {
-    const slot = activeAndUpcomingSlots[i];
-    const windowDef = slotWindowOffsetsHours[i] || {
-      startH: 12 + i * 6,
-      endH: 18 + i * 6,
-    };
-
-    let backendFlash = i === 0 ? existingLive[0] || null : existingUpcoming[i - 1] || null;
-    if (backendFlash) {
-      stats.flashSales.existing += 1;
-      const existingEnd = Date.parse(backendFlash.ends_at || "");
-      if (Number.isFinite(existingEnd)) {
-        prevEndMs = Math.max(prevEndMs, existingEnd);
-      }
-    } else {
-      const durationMs = (windowDef.endH - windowDef.startH) * hourMs;
-      const startsMs =
-        i === 0
-          ? baseHourMs + windowDef.startH * hourMs
-          : Math.max(baseHourMs + windowDef.startH * hourMs, prevEndMs);
-      const endsMs = startsMs + durationMs;
-      const slotName = `Flash Sale ${formatHmVn(startsMs)}–${formatHmVn(endsMs)}`;
-
-      const createRes = await apiRequest("POST", "/api/v1/admin/flash-sales", {
-        token: adminToken,
-        body: {
-          name: slotName,
-          starts_at: new Date(startsMs).toISOString(),
-          ends_at: new Date(endsMs).toISOString(),
-        },
-      });
-      backendFlash = createRes.data.flash_sale;
-      prevEndMs = Math.max(prevEndMs, endsMs);
-      stats.flashSales.created += 1;
-    }
-
-    // List all items (including PENDING) in this flash sale so re-runs are idempotent.
-    const slotItemsRes = await apiRequest(
-      "GET",
-      `/api/v1/admin/flash-sale-items?flash_sale_id=${encodeURIComponent(backendFlash.id)}&page=1&page_size=100`,
-      { token: adminToken }
-    );
-    const slotItems = Array.isArray(slotItemsRes.data?.items)
-      ? slotItemsRes.data.items
-      : backendFlash.items || [];
-    const existingBySkuId = new Map(slotItems.map((it) => [it.sku_id, it]));
-    if (i === 0) {
-      for (const it of slotItems) {
-        if (it.status === "APPROVED" || !it.status) liveFlashSkuIds.add(it.sku_id);
       }
     }
 
-    for (const item of slot.items) {
-      const backendProd = productByStaticId.get(item.productId);
-      if (!backendProd || !Array.isArray(backendProd.skus) || backendProd.skus.length === 0) {
-        throw new Error(`Cannot seed flash sale item ${item.id}: product ${item.productId} missing`);
+    const existingVoucherCodes = new Set(existingVouchers.map((v) => String(v.code).toUpperCase()));
+
+    const nowMs = Date.now();
+    const voucherStartsAt = new Date(nowMs - 60 * 60 * 1000).toISOString();
+    const minVoucherEndMs = nowMs + 30 * 24 * 60 * 60 * 1000;
+
+    for (const v of VOUCHERS) {
+      const codeUpper = v.code.toUpperCase();
+      if (RETIRED_VOUCHER_CODES.has(codeUpper)) {
+        continue;
+      }
+      if (existingVoucherCodes.has(codeUpper)) {
+        stats.vouchers.existing += 1;
+        continue;
       }
 
-      const existingForProduct = backendProd.skus
-        .map((s) => existingBySkuId.get(s.id))
-        .find((found) => Boolean(found));
-      if (existingForProduct) {
-        if (existingForProduct.status === "PENDING") {
-          await apiRequest(
-            "POST",
-            `/api/v1/admin/flash-sale-items/${existingForProduct.id}/approve`,
-            {
-              token: adminToken,
-              body: { approve: true, reason: "Seed demo flash sale approval" },
-            }
-          );
+      const parsedEnd = Date.parse(v.expiresAt);
+      const endsAt = new Date(
+        Math.max(Number.isFinite(parsedEnd) ? parsedEnd : 0, minVoucherEndMs)
+      ).toISOString();
+
+      const payload = {
+        code: v.code,
+        name: v.title,
+        scope: v.scope.toUpperCase(),
+        discount_type: v.discountType.toUpperCase(),
+        value_vnd: v.discountType === "fixed" ? v.discountValue : 0,
+        discount_percent: v.discountType === "percent" ? v.discountValue : 0,
+        max_discount_vnd: v.discountType === "percent" ? v.maxDiscount || 0 : 0,
+        min_order_vnd: v.minOrderValue,
+        quota: v.totalUses,
+        per_user_limit: 5,
+        budget_vnd: 0,
+        starts_at: voucherStartsAt,
+        ends_at: endsAt,
+      };
+
+      let createRes;
+      if (v.scope === "shop") {
+        const sellerEntry = sellerByStaticShopId.get(v.shopId);
+        if (!sellerEntry) {
+          throw new Error(`No seller found for shop voucher ${v.code} (${v.shopId})`);
         }
-        if (i === 0) liveFlashSkuIds.add(existingForProduct.sku_id);
-        stats.flashSaleItems.existing += 1;
-        continue;
+        createRes = await apiRequest("POST", "/api/v1/seller/vouchers", {
+          token: sellerEntry.token,
+          body: payload,
+          allowStatuses: [409],
+        });
+      } else {
+        createRes = await apiRequest("POST", "/api/v1/admin/vouchers", {
+          token: adminToken,
+          body: payload,
+          allowStatuses: [409],
+        });
       }
 
-      const regPlan = computeFlashSaleRegistration(backendProd, item);
-      if (!regPlan) {
-        console.log(`  [skip] Flash sale item ${item.id}: no active SKU with available stock`);
-        continue;
+      if (createRes.status === 409) {
+        stats.vouchers.existing += 1;
+      } else {
+        existingVoucherCodes.add(codeUpper);
+        stats.vouchers.created += 1;
+      }
+    }
+
+    // 5d. Flash Sales (PRM-D1: highest available_stock SKU, total_slots <= available_stock).
+    const fsListRes = await apiRequest("GET", "/api/v1/flash-sales?include_upcoming=true");
+    const existingFlashSales = Array.isArray(fsListRes.data?.flash_sales)
+      ? fsListRes.data.flash_sales
+      : [];
+
+    const existingLive = existingFlashSales
+      .filter((fs) => {
+        const s = Date.parse(fs.starts_at || "");
+        const e = Date.parse(fs.ends_at || "");
+        return Number.isFinite(s) && Number.isFinite(e) && s <= nowMs && nowMs < e;
+      })
+      .sort((a, b) => Date.parse(a.starts_at || "") - Date.parse(b.starts_at || ""));
+
+    const existingUpcoming = existingFlashSales
+      .filter((fs) => {
+        const s = Date.parse(fs.starts_at || "");
+        const e = Date.parse(fs.ends_at || "");
+        return Number.isFinite(s) && Number.isFinite(e) && s > nowMs && e > s;
+      })
+      .sort((a, b) => Date.parse(a.starts_at || "") - Date.parse(b.starts_at || ""));
+
+    const hourMs = 60 * 60 * 1000;
+    const baseHourMs = Math.floor(nowMs / hourMs) * hourMs;
+    const activeAndUpcomingSlots = FLASH_SALE_SLOTS.filter((slot) => slot.status !== "ended");
+    const slotWindowOffsetsHours = [
+      { startH: -1, endH: 12 },
+      { startH: 12, endH: 18 },
+      { startH: 18, endH: 24 },
+    ];
+
+    const liveFlashSkuIds = new Set();
+    let prevEndMs = 0;
+
+    for (let i = 0; i < activeAndUpcomingSlots.length; i += 1) {
+      const slot = activeAndUpcomingSlots[i];
+      const windowDef = slotWindowOffsetsHours[i] || {
+        startH: 12 + i * 6,
+        endH: 18 + i * 6,
+      };
+
+      let backendFlash = i === 0 ? existingLive[0] || null : existingUpcoming[i - 1] || null;
+      if (backendFlash) {
+        stats.flashSales.existing += 1;
+        const existingEnd = Date.parse(backendFlash.ends_at || "");
+        if (Number.isFinite(existingEnd)) {
+          prevEndMs = Math.max(prevEndMs, existingEnd);
+        }
+      } else {
+        const durationMs = (windowDef.endH - windowDef.startH) * hourMs;
+        const startsMs =
+          i === 0
+            ? baseHourMs + windowDef.startH * hourMs
+            : Math.max(baseHourMs + windowDef.startH * hourMs, prevEndMs);
+        const endsMs = startsMs + durationMs;
+        const slotName = `Flash Sale ${formatHmVn(startsMs)}–${formatHmVn(endsMs)}`;
+
+        const createRes = await apiRequest("POST", "/api/v1/admin/flash-sales", {
+          token: adminToken,
+          body: {
+            name: slotName,
+            starts_at: new Date(startsMs).toISOString(),
+            ends_at: new Date(endsMs).toISOString(),
+          },
+        });
+        backendFlash = createRes.data.flash_sale;
+        prevEndMs = Math.max(prevEndMs, endsMs);
+        stats.flashSales.created += 1;
       }
 
-      const sellerEntry = sellerByBackendShopId.get(backendProd.shop_id);
-      if (!sellerEntry) {
-        throw new Error(`Missing seller session for shop ${backendProd.shop_id}`);
+      const slotItemsRes = await apiRequest(
+        "GET",
+        `/api/v1/admin/flash-sale-items?flash_sale_id=${encodeURIComponent(backendFlash.id)}&page=1&page_size=100`,
+        { token: adminToken }
+      );
+      const slotItems = Array.isArray(slotItemsRes.data?.items)
+        ? slotItemsRes.data.items
+        : backendFlash.items || [];
+      const existingBySkuId = new Map(slotItems.map((it) => [it.sku_id, it]));
+      if (i === 0) {
+        for (const it of slotItems) {
+          if (it.status === "APPROVED" || !it.status) liveFlashSkuIds.add(it.sku_id);
+        }
       }
 
-      const regRes = await apiRequest("POST", `/api/v1/seller/flash-sales/${backendFlash.id}/items`, {
-        token: sellerEntry.token,
-        body: {
-          sku_id: regPlan.sku.id,
-          flash_price_vnd: regPlan.flash_price_vnd,
-          total_slots: regPlan.total_slots,
-          per_user_limit: regPlan.per_user_limit,
-        },
-        allowStatuses: [409],
-      });
+      for (const item of slot.items) {
+        const backendProd = productByStaticId.get(item.productId);
+        if (!backendProd || !Array.isArray(backendProd.skus) || backendProd.skus.length === 0) {
+          throw new Error(`Cannot seed flash sale item ${item.id}: product ${item.productId} missing`);
+        }
 
-      if (regRes.status === 409) {
-        stats.flashSaleItems.existing += 1;
-        continue;
+        const existingForProduct = backendProd.skus
+          .map((s) => existingBySkuId.get(s.id))
+          .find((found) => Boolean(found));
+        if (existingForProduct) {
+          if (existingForProduct.status === "PENDING") {
+            await apiRequest(
+              "POST",
+              `/api/v1/admin/flash-sale-items/${existingForProduct.id}/approve`,
+              {
+                token: adminToken,
+                body: { approve: true, reason: "Seed demo flash sale approval" },
+              }
+            );
+          }
+          if (i === 0) liveFlashSkuIds.add(existingForProduct.sku_id);
+          stats.flashSaleItems.existing += 1;
+          continue;
+        }
+
+        const regPlan = computeFlashSaleRegistration(backendProd, item);
+        if (!regPlan) {
+          console.log(`  [skip] Flash sale item ${item.id}: no active SKU with available stock`);
+          continue;
+        }
+
+        const sellerEntry = sellerByBackendShopId.get(backendProd.shop_id);
+        if (!sellerEntry) {
+          throw new Error(`Missing seller session for shop ${backendProd.shop_id}`);
+        }
+
+        const regRes = await apiRequest("POST", `/api/v1/seller/flash-sales/${backendFlash.id}/items`, {
+          token: sellerEntry.token,
+          body: {
+            sku_id: regPlan.sku.id,
+            flash_price_vnd: regPlan.flash_price_vnd,
+            total_slots: regPlan.total_slots,
+            per_user_limit: regPlan.per_user_limit,
+          },
+          allowStatuses: [409],
+        });
+
+        if (regRes.status === 409) {
+          stats.flashSaleItems.existing += 1;
+          continue;
+        }
+
+        const createdItem = regRes.data.item;
+        await apiRequest("POST", `/api/v1/admin/flash-sale-items/${createdItem.id}/approve`, {
+          token: adminToken,
+          body: {
+            approve: true,
+            reason: "Seed demo flash sale approval",
+          },
+        });
+        existingBySkuId.set(regPlan.sku.id, createdItem);
+        if (i === 0) liveFlashSkuIds.add(regPlan.sku.id);
+        stats.flashSaleItems.created += 1;
       }
+    }
 
-      const createdItem = regRes.data.item;
-      await apiRequest("POST", `/api/v1/admin/flash-sale-items/${createdItem.id}/approve`, {
+    // 5e. Sample Shop Discount Programs (UC-S18).
+    const discountProgResult = await seedShopDiscountPrograms({
+      sellerByStaticShopId,
+      productByStaticId,
+      liveFlashSkuIds,
+      nowMs,
+    });
+    stats.shopDiscountPrograms = discountProgResult;
+
+    // 5f. Upcoming Fee Schedules (+365d, dev only).
+    const feeResult = await seedFeeSchedules({
+      adminToken,
+      categoryBySlug,
+      nowMs,
+    });
+    stats.categoryFeeSchedules = feeResult.categoryFees;
+    stats.paymentFeeSchedules = feeResult.paymentFees;
+
+    // 5g. Demo Buyer + valid default address + initial coins + phone verification.
+    const demoBuyerPhone = DEMO_BUYER_PHONE || cleanPhone(DEMO_USER.phone) || "0901234501";
+    const buyerSession = await ensureUser(adminToken, {
+      fullName: DEMO_USER.fullName,
+      email: DEMO_BUYER_EMAIL,
+      phone: demoBuyerPhone,
+      password: BUYER_DEMO_PASSWORD,
+    });
+    if (buyerSession.created) {
+      stats.buyer.created += 1;
+    } else {
+      stats.buyer.existing += 1;
+    }
+
+    const defaultSampleAddr = INITIAL_ADDRESSES[0];
+    const buyerDefaultAddress = await ensureDefaultAddress(buyerSession.token, shippingDir, {
+      recipientName: defaultSampleAddr.recipientName,
+      recipientPhone: cleanPhone(defaultSampleAddr.phone),
+      provinceNameHint: defaultSampleAddr.provinceName,
+      wardHint: defaultSampleAddr.wardName,
+      streetAddress: defaultSampleAddr.streetDetail,
+    });
+
+    initialCoins = Number.isInteger(DEMO_USER.coins) ? DEMO_USER.coins : INITIAL_USER_COINS;
+    if (initialCoins > 0) {
+      const coinRes = await apiRequest("POST", "/api/v1/admin/coins/credit", {
         token: adminToken,
         body: {
-          approve: true,
-          reason: "Seed demo flash sale approval",
+          user_id: buyerSession.user.id,
+          amount: initialCoins,
+          reason: "Seed demo buyer initial coins",
+          reference_id: "seed:demo-buyer:initial-coins:v1",
         },
       });
-      existingBySkuId.set(regPlan.sku.id, createdItem);
-      if (i === 0) liveFlashSkuIds.add(regPlan.sku.id);
-      stats.flashSaleItems.created += 1;
+      if (coinRes.data?.already_credited) {
+        stats.coins.existing += 1;
+      } else {
+        stats.coins.created += 1;
+      }
     }
-  }
 
-  // 7. Sample Shop Discount Programs (UC-S18).
-  const discountProgResult = await seedShopDiscountPrograms({
-    sellerByStaticShopId,
-    productByStaticId,
-    liveFlashSkuIds,
-    nowMs,
-  });
-  stats.shopDiscountPrograms = discountProgResult;
-
-  // 8. Sample Fee Schedules (UC-A09: upcoming category commission & payment fee schedules).
-  const feeResult = await seedFeeSchedules({
-    adminToken,
-    categoryBySlug,
-    nowMs,
-  });
-  stats.categoryFeeSchedules = feeResult.categoryFees;
-  stats.paymentFeeSchedules = feeResult.paymentFees;
-
-  // 9. Demo Buyer + valid default address + initial coins.
-  const demoBuyerPhone = DEMO_BUYER_PHONE || cleanPhone(DEMO_USER.phone) || "0901234501";
-  const buyerSession = await ensureUser(adminToken, {
-    fullName: DEMO_USER.fullName,
-    email: DEMO_BUYER_EMAIL,
-    phone: demoBuyerPhone,
-    password: BUYER_DEMO_PASSWORD,
-  });
-  if (buyerSession.created) {
-    stats.buyer.created += 1;
-  } else {
-    stats.buyer.existing += 1;
-  }
-
-  const defaultSampleAddr = INITIAL_ADDRESSES[0];
-  const buyerDefaultAddress = await ensureDefaultAddress(buyerSession.token, shippingDir, {
-    recipientName: defaultSampleAddr.recipientName,
-    recipientPhone: cleanPhone(defaultSampleAddr.phone),
-    provinceNameHint: defaultSampleAddr.provinceName,
-    wardHint: defaultSampleAddr.wardName,
-    streetAddress: defaultSampleAddr.streetDetail,
-  });
-
-  const initialCoins = Number.isInteger(DEMO_USER.coins) ? DEMO_USER.coins : INITIAL_USER_COINS;
-  if (initialCoins > 0) {
-    const coinRes = await apiRequest("POST", "/api/v1/admin/coins/credit", {
-      token: adminToken,
-      body: {
-        user_id: buyerSession.user.id,
-        amount: initialCoins,
-        reason: "Seed demo buyer initial coins",
-        reference_id: "seed:demo-buyer:initial-coins:v1",
-      },
+    const phoneStatus = await ensureBuyerPhoneVerified({
+      buyerToken: buyerSession.token,
+      buyerEmail: DEMO_BUYER_EMAIL,
     });
-    if (coinRes.data?.already_credited) {
-      stats.coins.existing += 1;
-    } else {
-      stats.coins.created += 1;
-    }
+    stats.buyerPhoneVerified[phoneStatus] += 1;
+
+    // 5h. 6 legacy demo orders.
+    demoOrderResult = await seedDemoOrders({
+      buyerToken: buyerSession.token,
+      buyerAddress: buyerDefaultAddress,
+      sellerByStaticShopId,
+      productByStaticId,
+      paymentWebhookSecret: PAYMENT_WEBHOOK_SECRET,
+      shippingWebhookSecret: SHIPPING_WEBHOOK_SECRET,
+    });
+    stats.demoOrders = { created: demoOrderResult.created, existing: demoOrderResult.existing };
+
+    // 5i. Chat sample data.
+    chatResult = await seedChatSampleData({
+      buyerToken: buyerSession.token,
+      sellerByStaticShopId,
+      productByStaticId,
+      siteRootDomain: SITE_ROOT_DOMAIN,
+    });
+    stats.chatThreads = { created: chatResult.created, existing: chatResult.existing };
+
+    // 5j. Large catalog (default 20,000 approved products via tools/catalog-gen on 5th catalog shop).
+    catalogResult = await seedLargeCatalog({
+      adminToken,
+      catalogSeller: CATALOG_SELLER,
+      targetCount: SEED_CATALOG_COUNT,
+    });
   }
 
-  // 9b. Verify demo buyer phone via real OTP flow before COD demo orders (E19).
-  const phoneStatus = await ensureBuyerPhoneVerified({
-    buyerToken: buyerSession.token,
-    buyerEmail: DEMO_BUYER_EMAIL,
-  });
-  stats.buyerPhoneVerified[phoneStatus] += 1;
-
-  // 10. Sample Orders in multiple states via real Gateway REST + signed webhooks (STOREFRONT channel + main returns API).
-  const demoOrderResult = await seedDemoOrders({
-    buyerToken: buyerSession.token,
-    buyerAddress: buyerDefaultAddress,
-    sellerByStaticShopId,
-    productByStaticId,
-    paymentWebhookSecret: PAYMENT_WEBHOOK_SECRET,
-    shippingWebhookSecret: SHIPPING_WEBHOOK_SECRET,
-  });
-  stats.demoOrders = { created: demoOrderResult.created, existing: demoOrderResult.existing };
-
-  // 10b. Showcase Shop Collections (F-01: ensure collection slugs referenced by showcase sites exist & are visible).
-  const collectionResult = await seedShowcaseCollections({
-    sellerByStaticShopId,
-    productByStaticId,
-  });
-  stats.collections = {
-    created: collectionResult.created,
-    existing: collectionResult.existing,
-    updated: collectionResult.updated,
-  };
-
-  // 11. 4 Published Showcase Subdomain Sites (+ v2 templates + custom domains).
-  const siteResult = await seedShowcaseSites({
-    sellerByStaticShopId,
-    productByStaticId,
-    siteRootDomain: SITE_ROOT_DOMAIN,
-  });
-  stats.sites = { created: siteResult.created, existing: siteResult.existing };
-
-  // 12. Chat sample data (auto-reply + 3-message Vietnamese threads on bach-dang & sai-gon).
-  const chatResult = await seedChatSampleData({
-    buyerToken: buyerSession.token,
-    sellerByStaticShopId,
-    productByStaticId,
-    siteRootDomain: SITE_ROOT_DOMAIN,
-  });
-  stats.chatThreads = { created: chatResult.created, existing: chatResult.existing };
-
-  // 13. Large catalog (default 20,000 approved products via tools/catalog-gen on 5th catalog shop; set SEED_CATALOG_COUNT=0 to skip).
-  const catalogResult = await seedLargeCatalog({
-    adminToken,
-    catalogSeller: CATALOG_SELLER,
-    targetCount: SEED_CATALOG_COUNT,
-  });
-
-  // 14. Slug capability check against live backend responses.
-  const sampleBackendProd = productByStaticId.values().next().value;
-  const sampleBackendShop = sellerByStaticShopId.values().next().value?.backendShop;
-  const productHasSlug = Boolean(sampleBackendProd && "slug" in sampleBackendProd);
-  const shopHasSlug = Boolean(sampleBackendShop && "slug" in sampleBackendShop);
-  let productSlugMatches = 0;
-  for (const prod of PRODUCTS) {
-    if (productByStaticId.get(prod.id)?.slug === prod.slug) productSlugMatches += 1;
-  }
-  let shopSlugMatches = 0;
-  for (const staticShop of SHOPS) {
-    if (sellerByStaticShopId.get(staticShop.id)?.backendShop?.slug === staticShop.slug) {
-      shopSlugMatches += 1;
-    }
-  }
-
-  // 15. Print summary and demo account reference (never log secrets, tokens, or signatures).
-  console.log("\n=== Seed Summary ===");
+  // 6. Print summary (never log passwords, secrets, tokens, or signatures).
+  console.log(`\n=== Seed Summary (profile=${profile}, layers=${[...layers].join(",")}) ===`);
   const summaryRows = [
     ["Sellers", stats.sellers],
     ["Shops", stats.shops],
@@ -3507,6 +3748,7 @@ async function main() {
     ["Buyer initial coins", stats.coins],
     ["Root categories", stats.categories],
     ["Child categories", stats.childCategories],
+    ["Banned keywords", stats.bannedKeywords],
     ["Products", stats.products],
     ["Vouchers", stats.vouchers],
     ["Flash sale windows", stats.flashSales],
@@ -3517,6 +3759,7 @@ async function main() {
     ["Demo orders", stats.demoOrders],
     ["Shop collections", stats.collections],
     ["Published sites", stats.sites],
+    ["Custom domains", stats.customDomains],
     ["Chat sample threads", stats.chatThreads],
   ];
   for (const [label, counts] of summaryRows) {
@@ -3525,37 +3768,81 @@ async function main() {
       `  ${label.padEnd(22)} created=${counts.created}  existing=${counts.existing}${upd}`
     );
   }
-  console.log(
-    `  Demo order states: ${demoOrderResult.orders.map((o) => `${o.key}=${o.status}`).join(", ")}`
-  );
-  console.log(
-    `  Sites: root_domain=${SITE_ROOT_DOMAIN}, templates_applied=${siteResult.templates.applied}, chat_skipped=${chatResult.skipped}, catalog=${catalogResult.action} (total=${catalogResult.total_after})`
-  );
-  console.log(
-    `  Backend slug fields: product.slug=${productHasSlug} (${productSlugMatches}/${PRODUCTS.length} matched), shop.slug=${shopHasSlug} (${shopSlugMatches}/${SHOPS.length} matched)`
-  );
-
-  console.log("\n=== Demo Accounts (Dev Only — see tools/seed/README.md for dev passwords) ===");
-  console.log("| Role | Email | Shop / Notes |");
-  console.log("| --- | --- | --- |");
-  console.log(`| admin | ${ADMIN_EMAIL} | Bootstrap admin |`);
-  console.log(
-    `| buyer | ${DEMO_BUYER_EMAIL} | ${DEMO_USER.fullName} (phone verified, ${initialCoins} xu, default address, ${demoOrderResult.orders.length} demo orders) |`
-  );
-  for (const staticShop of SHOPS) {
-    const entry = sellerByStaticShopId.get(staticShop.id);
+  if (demoOrderResult) {
     console.log(
-      `| seller | ${entry.account.email} | ${staticShop.name} (shop_id=${entry.backendShop.id}) |`
+      `  Demo order states: ${demoOrderResult.orders.map((o) => `${o.key}=${o.status}`).join(", ")}`
     );
   }
   console.log(
-    `| seller | ${CATALOG_SELLER.email} | ${CATALOG_SHOP_SPEC.name} (shop_id=${catalogShop.id}, no published site) |`
+    `  Sites: root_domain=${SITE_ROOT_DOMAIN}, templates_applied=${legacySiteResult?.templates?.applied ?? 0}, chat_skipped=${chatResult?.skipped ?? true}, catalog=${catalogResult?.action ?? "skipped"} (total=${catalogResult?.total_after ?? 0})`
   );
+
+  if (layers.has("trung-bay")) {
+    const sampleBackendProd = productByStaticId.values().next().value;
+    const sampleBackendShop = sellerByStaticShopId.values().next().value?.backendShop;
+    const productHasSlug = Boolean(sampleBackendProd && "slug" in sampleBackendProd);
+    const shopHasSlug = Boolean(sampleBackendShop && "slug" in sampleBackendShop);
+    let productSlugMatches = 0;
+    for (const prod of PRODUCTS) {
+      if (productByStaticId.get(prod.id)?.slug === prod.slug) productSlugMatches += 1;
+    }
+    let shopSlugMatches = 0;
+    for (const staticShop of SHOPS) {
+      if (sellerByStaticShopId.get(staticShop.id)?.backendShop?.slug === staticShop.slug) {
+        shopSlugMatches += 1;
+      }
+    }
+    console.log(
+      `  Backend slug fields: product.slug=${productHasSlug} (${productSlugMatches}/${PRODUCTS.length} matched), shop.slug=${shopHasSlug} (${shopSlugMatches}/${SHOPS.length} matched)`
+    );
+  }
+
+  const accountHeader =
+    profile === "prod"
+      ? "=== Seeded Accounts (Prod — credentials stored in SEED_PASSWORDS_FILE, never logged) ==="
+      : "=== Demo Accounts (Dev Only — see tools/seed/README.md for dev passwords) ===";
+  console.log(`\n${accountHeader}`);
+  console.log("| Role | Email | Shop / Notes |");
+  console.log("| --- | --- | --- |");
+  console.log(`| admin | ${ADMIN_EMAIL} | Bootstrap admin |`);
+  if (DEMO_USER && demoOrderResult) {
+    console.log(
+      `| buyer | ${DEMO_BUYER_EMAIL} | ${DEMO_USER.fullName} (phone verified, ${initialCoins} xu, default address, ${demoOrderResult.orders.length} demo orders) |`
+    );
+  }
+  for (const staticShop of SHOPS) {
+    const entry = sellerByStaticShopId.get(staticShop.id);
+    if (entry) {
+      console.log(
+        `| seller | ${entry.account.email} | ${staticShop.name} (shop_id=${entry.backendShop.id}) |`
+      );
+    }
+  }
+  if (verticalResult) {
+    for (const entry of verticalResult.sellerByShopSlug.values()) {
+      console.log(
+        `| seller | ${entry.account.email} | ${entry.shopSpec.name} (shop_id=${entry.backendShop.id}) |`
+      );
+    }
+  }
+  if (catalogShop) {
+    console.log(
+      `| seller | ${CATALOG_SELLER.email} | ${CATALOG_SHOP_SPEC.name} (shop_id=${catalogShop.id}, no published site) |`
+    );
+  }
+
+  if (verticalResult && verticalResult.failedShops.length > 0) {
+    console.error("\nVertical shops skipped due to missing images:");
+    for (const f of verticalResult.failedShops) {
+      console.error(`  - ${f.slug}: ${f.missingKeys.join(", ")}`);
+    }
+    process.exit(1);
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === __filename) {
   main().catch((err) => {
-    console.error("Seed failed:", err);
-    process.exit(1);
+    console.error("Seed failed:", err?.message || err);
+    process.exit(Number.isInteger(err?.exitCode) ? err.exitCode : 1);
   });
 }
