@@ -22,6 +22,7 @@ import {
   CREDS,
   gotoPage,
   MAILPIT_URL,
+  reloadWithRateLimitRetry,
   rootOrigin,
   siteOrigin,
 } from "./lib.mjs";
@@ -527,10 +528,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         },
         20_000,
       );
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await page
-        .waitForLoadState("networkidle", { timeout: 10_000 })
-        .catch(() => {});
+      await reloadWithRateLimitRetry(page);
     }
 
     seg.cap("[Người bán] Tạo vận đơn bàn giao hãng vận chuyển");
@@ -557,7 +555,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
       800,
     );
 
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await reloadWithRateLimitRetry(page);
     await page.getByText(order.tracking_code).first().waitFor({
       state: "visible",
       timeout: 12_000,
@@ -698,10 +696,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
     );
 
     if (recordVideo) {
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await page
-        .waitForLoadState("networkidle", { timeout: 10_000 })
-        .catch(() => {});
+      await reloadWithRateLimitRetry(page);
     } else {
       await gotoPage(page, `${st.siteUrl}/orders/${orderId}`);
     }
@@ -1775,10 +1770,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           20_000,
         );
 
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await page
-          .waitForLoadState("networkidle", { timeout: 10_000 })
-          .catch(() => {});
+        await reloadWithRateLimitRetry(page);
 
         seg.cap("[Khách] Viết đánh giá 5 sao");
         const stars = page.getByRole("radiogroup", { name: "Chọn số sao" });
@@ -2609,10 +2601,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         await saveBar.waitFor({ state: "hidden", timeout: 15_000 });
 
         // Reload and verify note + tag persisted.
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await page
-          .waitForLoadState("networkidle", { timeout: 10_000 })
-          .catch(() => {});
+        await reloadWithRateLimitRetry(page);
         const reloadedNote = await page
           .getByRole("textbox", { name: "Ghi chú", exact: true })
           .inputValue();

@@ -89,20 +89,113 @@ export async function loginViaBrowser(page, entryUrl, { email, password }) {
   );
 }
 
+const RATE_LIMIT_TEXT_RE = /Bạn thao tác quá nhanh/i;
+const RATE_LIMIT_MAX_RETRIES = 6;
+const RATE_LIMIT_MIN_WAIT_MS = 2_000;
+
+function parseRetryAfterMs(res) {
+  const raw = res?.headers?.()?.["retry-after"]?.trim();
+  if (!raw) return 0;
+  const secs = Number(raw);
+  return Number.isFinite(secs) && secs > 0
+    ? Math.min(Math.ceil(secs * 1_000), 65_000)
+    : 0;
+}
+
+async function detectRateLimitedPage(page, res) {
+  const status = res?.status() ?? 0;
+  if (status === 429) {
+    return {
+      limited: true,
+      signal: "HTTP 429",
+      retryAfterMs: parseRetryAfterMs(res),
+    };
+  }
+  // Next.js SSR layouts/pages catch GatewayError(429) and render HTTP 200 with SAFE_MESSAGES.rate_limited.
+  if (status < 200 || status >= 400) {
+    return { limited: false, signal: "", retryAfterMs: 0 };
+  }
+  const bodyText = await page
+    .locator("body")
+    .innerText({ timeout: 3_000 })
+    .catch(() => "");
+  if (RATE_LIMIT_TEXT_RE.test(bodyText)) {
+    return {
+      limited: true,
+      signal: `HTTP ${status} ("Bạn thao tác quá nhanh")`,
+      retryAfterMs: parseRetryAfterMs(res),
+    };
+  }
+  return { limited: false, signal: "", retryAfterMs: 0 };
+}
+
+async function runWithRateLimitRetry(
+  page,
+  label,
+  navFn,
+  {
+    maxRetries = RATE_LIMIT_MAX_RETRIES,
+    networkIdleTimeout = 10_000,
+    settleMs = 0,
+  } = {},
+) {
+  let res;
+  for (let retry = 0; retry <= maxRetries; retry++) {
+    res = await navFn();
+    const status = res?.status() ?? 0;
+    if (status >= 200 && status < 400) {
+      await page
+        .waitForLoadState("networkidle", { timeout: networkIdleTimeout })
+        .catch(() => {});
+    }
+    const rl = await detectRateLimitedPage(page, res);
+    if (!rl.limited) {
+      if (settleMs > 0 && status >= 200 && status < 400) {
+        await page.waitForTimeout(settleMs);
+      }
+      return res;
+    }
+    if (retry === maxRetries) {
+      return res;
+    }
+    const waitMs = Math.max(
+      rl.retryAfterMs,
+      RATE_LIMIT_MIN_WAIT_MS * (retry + 1),
+    );
+    console.log(
+      `[ui-flows][rate-limit] ${label} gặp ${rl.signal} — chờ ${(waitMs / 1_000).toFixed(1)}s rồi thử lại (${retry + 1}/${maxRetries})`,
+    );
+    await page.waitForTimeout(waitMs);
+  }
+  return res;
+}
+
+export async function reloadWithRateLimitRetry(page) {
+  return runWithRateLimitRetry(
+    page,
+    `RELOAD ${page.url()}`,
+    () => page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 }),
+    { networkIdleTimeout: 10_000 },
+  );
+}
+
 export async function gotoPage(page, url) {
   let lastErr;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await page.goto(url, {
-        waitUntil: "domcontentloaded",
-        timeout: 60_000,
-      });
+      const res = await runWithRateLimitRetry(
+        page,
+        `GET ${url}`,
+        () =>
+          page.goto(url, {
+            waitUntil: "domcontentloaded",
+            timeout: 60_000,
+          }),
+        { networkIdleTimeout: 15_000, settleMs: 250 },
+      );
       const status = res?.status() ?? 0;
       if (
-        (status === 429 ||
-          status === 503 ||
-          status === 502 ||
-          status === 500) &&
+        (status === 503 || status === 502 || status === 500) &&
         attempt < 2
       ) {
         await page.waitForTimeout(attempt === 0 ? 5_000 : 12_000);
@@ -111,10 +204,6 @@ export async function gotoPage(page, url) {
       if (status >= 400 || status === 0) {
         throw new Error(`GET ${url} -> HTTP ${status}`);
       }
-      await page
-        .waitForLoadState("networkidle", { timeout: 15_000 })
-        .catch(() => {});
-      await page.waitForTimeout(250);
       return res;
     } catch (err) {
       lastErr = err;
