@@ -32,6 +32,8 @@ export interface GwCart {
   shop_groups: GwCartShopGroup[];
   total_items: number;
   total_vnd: number;
+  selected_total_items?: number;
+  selected_subtotal_vnd?: number;
 }
 
 export interface GwVoucher {

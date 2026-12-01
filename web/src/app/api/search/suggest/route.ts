@@ -8,15 +8,12 @@ export const GET = apiRoute(
     const site = await requireRequestSite(req);
     const q = parseSuggestQuery(req.nextUrl.searchParams.get("q"));
 
-    if (!q) {
-      return Response.json({ suggestions: [] }, { headers: { "Cache-Control": "no-store" } });
-    }
-
     // Host isolation: always lock shop_id to the site resolved from Host, ignoring client shop_id.
+    // Empty `q` is forwarded so the search service can return this shop's real trending keywords.
     const raw = await gw<unknown>("/api/v1/search/suggest", {
       auth: "none",
       query: {
-        q,
+        q: q || undefined,
         shop_id: site.shopId,
       },
     });

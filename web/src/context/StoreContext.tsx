@@ -1,6 +1,14 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ApiError, api } from "@/lib/api";
 import { useSession } from "@/components/SessionProvider";
 import {
@@ -9,6 +17,7 @@ import {
   readOptedOutFlashSkus,
   saveOptedOutFlashSkus,
 } from "@/features/checkout/helpers";
+import { applyOptimisticCartSelection } from "@/features/commerce/cartSelection";
 import type { GwCart, GwCartItem } from "@/features/commerce/types";
 import {
   VIEWER_PREFS_STORAGE_KEY,
@@ -69,6 +78,7 @@ export interface StoreContextValue {
   addToCart: (input: AddToCartInput) => Promise<CartMutationResult>;
   updateCartItemQty: (skuId: string, quantity: number) => Promise<CartMutationResult>;
   removeCartItem: (skuId: string) => Promise<CartMutationResult>;
+  setCartSelection: (skuIds: string[], selected: boolean) => Promise<CartMutationResult>;
   clearCart: (skuIds?: string[]) => Promise<boolean>;
 
   // In-memory shop voucher & flash-sale selections for the current site checkout
@@ -110,6 +120,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // Real backend cart state (strictly scoped to the current host site by /api/cart)
   const [cart, setCart] = useState<GwCart | null>(null);
+  const cartRef = useRef<GwCart | null>(null);
+  cartRef.current = cart;
+  const selectionSeqRef = useRef<number>(0);
+  const selectionInFlightRef = useRef<number>(0);
+  const selectionBaselineRef = useRef<GwCart | null>(null);
   const [cartLoading, setCartLoading] = useState<boolean>(false);
   const [cartAuthenticated, setCartAuthenticated] = useState<boolean | null>(
     sessionAuthed ? true : false
@@ -435,6 +450,63 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [restoreFlashSaleSku, showToast]
   );
 
+  const setCartSelection = useCallback(
+    async (skuIds: string[], selected: boolean): Promise<CartMutationResult> => {
+      const cleanSkuIds = skuIds.map((id) => id.trim()).filter(Boolean);
+      const seq = ++selectionSeqRef.current;
+      if (selectionInFlightRef.current === 0) {
+        selectionBaselineRef.current = cartRef.current;
+      }
+      selectionInFlightRef.current += 1;
+
+      const optimisticCart = applyOptimisticCartSelection(cartRef.current, cleanSkuIds, selected);
+      cartRef.current = optimisticCart;
+      setCart(optimisticCart);
+
+      try {
+        const data = await api<{ cart: GwCart }>("/api/cart/selection", {
+          method: "PATCH",
+          body: { sku_ids: cleanSkuIds, selected },
+        });
+        selectionInFlightRef.current = Math.max(0, selectionInFlightRef.current - 1);
+        const nextCart = data.cart ?? null;
+        if (seq === selectionSeqRef.current) {
+          cartRef.current = nextCart;
+          setCart(nextCart);
+          selectionBaselineRef.current = null;
+        } else {
+          selectionBaselineRef.current = nextCart;
+        }
+        setCartAuthenticated(true);
+        return { ok: true, cart: nextCart };
+      } catch (err) {
+        selectionInFlightRef.current = Math.max(0, selectionInFlightRef.current - 1);
+        if (err instanceof ApiError && err.status === 401) {
+          selectionBaselineRef.current = null;
+          cartRef.current = null;
+          setCart(null);
+          setCartAuthenticated(false);
+          const message = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+          showToast(message);
+          return { ok: false, unauthenticated: true, message };
+        }
+        if (seq === selectionSeqRef.current) {
+          const rollbackCart = selectionBaselineRef.current;
+          cartRef.current = rollbackCart;
+          setCart(rollbackCart);
+          selectionBaselineRef.current = null;
+        }
+        const message =
+          err instanceof ApiError
+            ? err.message
+            : "Không thể cập nhật sản phẩm đã chọn. Vui lòng thử lại.";
+        showToast(message);
+        return { ok: false, message };
+      }
+    },
+    [showToast]
+  );
+
   const resetVoucherSelection = useCallback(() => {
     setSelectedVoucherId(null);
   }, []);
@@ -547,6 +619,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addToCart,
       updateCartItemQty,
       removeCartItem,
+      setCartSelection,
       clearCart,
       selectedVoucherId,
       flashSaleItemBySku,
@@ -579,6 +652,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addToCart,
       updateCartItemQty,
       removeCartItem,
+      setCartSelection,
       clearCart,
       selectedVoucherId,
       flashSaleItemBySku,

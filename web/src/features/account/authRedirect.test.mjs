@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   resolvePostLoginPath,
   resolvePostRegisterPath,
+  resolvePostVerifyLoginHref,
   shouldProbeMyShopAfterLogin,
 } from "./authRedirect.ts";
 
@@ -135,4 +136,57 @@ test("resolvePostRegisterPath preserves suggested shop name onto /seller and rej
     }),
     "/"
   );
+});
+
+test("resolvePostVerifyLoginHref keeps afterRegisterHref (including ?name=) even when nextParam is present or absent", () => {
+  const fromAfterOnly = new URL(
+    resolvePostVerifyLoginHref({
+      loginHref: "/login",
+      email: "seller@example.com",
+      nextParam: null,
+      afterRegisterHref: "/seller?name=G%E1%BB%91m+QA",
+      suggestedShopName: "",
+    }),
+    "http://local.invalid"
+  );
+  assert.equal(fromAfterOnly.pathname, "/login");
+  assert.equal(fromAfterOnly.searchParams.get("verified"), "1");
+  assert.equal(fromAfterOnly.searchParams.get("email"), "seller@example.com");
+  assert.equal(fromAfterOnly.searchParams.get("next"), "/seller?name=G%E1%BB%91m+QA");
+
+  // Even if nextParam was /seller (without ?name=) or /, afterRegisterHref wins and preserves ?name=
+  const afterWinsOverNext = new URL(
+    resolvePostVerifyLoginHref({
+      loginHref: "/login",
+      email: "seller@example.com",
+      nextParam: "/seller",
+      afterRegisterHref: "/seller?name=G%E1%BB%91m+QA",
+      suggestedShopName: "Gốm QA",
+    }),
+    "http://local.invalid"
+  );
+  assert.equal(afterWinsOverNext.searchParams.get("next"), "/seller?name=G%E1%BB%91m+QA");
+
+  // Falls back to safe nextParam when afterRegisterHref is absent; drops unsafe nextParam
+  const fromNextParam = new URL(
+    resolvePostVerifyLoginHref({
+      loginHref: "/login",
+      email: "buyer@example.com",
+      nextParam: "/checkout",
+      afterRegisterHref: undefined,
+    }),
+    "http://local.invalid"
+  );
+  assert.equal(fromNextParam.searchParams.get("next"), "/checkout");
+
+  const unsafeNextDropped = new URL(
+    resolvePostVerifyLoginHref({
+      loginHref: "/login",
+      email: "buyer@example.com",
+      nextParam: "https://evil.example",
+      afterRegisterHref: undefined,
+    }),
+    "http://local.invalid"
+  );
+  assert.equal(unsafeNextDropped.searchParams.has("next"), false);
 });

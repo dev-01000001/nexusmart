@@ -93,6 +93,7 @@ import {
   splitVariantParts,
   summarizeCheckoutUnavailableItems,
 } from "@/features/commerce/cartEnrich";
+import { isCartItemSelected } from "@/features/commerce/cartSelection";
 import type {
   GwAddress,
   GwCarrierQuote,
@@ -302,7 +303,14 @@ export function CheckoutClient({
   );
   const activeGroup = enrichedGroups[0] ?? null;
   const allCartItems = useMemo(() => activeGroup?.items ?? [], [activeGroup]);
-  const cartItems = useMemo(() => allCartItems.filter((it) => !it.isUnavailable), [allCartItems]);
+  const cartItems = useMemo(
+    () => allCartItems.filter((it) => isCartItemSelected(it.raw)),
+    [allCartItems]
+  );
+  const hasUnselectedAvailableItems = useMemo(
+    () => allCartItems.some((it) => !it.isUnavailable && it.raw.selected === false),
+    [allCartItems]
+  );
   const unavailableState = useMemo(
     () => summarizeCheckoutUnavailableItems(allCartItems),
     [allCartItems]
@@ -1229,6 +1237,18 @@ export function CheckoutClient({
             action={
               <Button asChild className="min-h-10 shadow-none">
                 <Link href="/orders">Đơn hàng của tôi</Link>
+              </Button>
+            }
+          />
+        ) : hasUnselectedAvailableItems ? (
+          <EmptyState
+            icon={ShoppingBag}
+            title="Bạn chưa chọn sản phẩm nào để thanh toán"
+            description="Quay lại giỏ hàng và chọn ít nhất 1 sản phẩm để tiếp tục đặt hàng."
+            className="border border-border shadow-none"
+            action={
+              <Button asChild className="min-h-10 shadow-none">
+                <Link href="/cart">Quay lại giỏ hàng</Link>
               </Button>
             }
           />

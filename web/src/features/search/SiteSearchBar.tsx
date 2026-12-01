@@ -3,13 +3,17 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Clock, Command, Search, X } from "lucide-react";
+import { Clock, Command, Search, TrendingUp, X } from "lucide-react";
 import { Money } from "@/components/app/Money";
+import { useSession } from "@/components/SessionProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   addRecentSearch,
+  filterDistinctTrending,
+  mergeRecentSearches,
+  normalizeSearchHistoryResponse,
   normalizeSuggestResponse,
   parseRecentSearches,
   recentSearchStorageKey,
@@ -25,11 +29,11 @@ const SiteSearchCommandDialog = dynamic(
 interface DropdownOption {
   id: string;
   text: string;
-  kind: "recent" | "query" | "product" | "category";
+  kind: "recent" | "trending" | "query" | "product" | "category";
   minPriceVnd?: number;
 }
 
-const KIND_LABELS: Record<Exclude<DropdownOption["kind"], "recent">, string> = {
+const KIND_LABELS: Record<Exclude<DropdownOption["kind"], "recent" | "trending">, string> = {
   query: "Gợi ý",
   product: "Sản phẩm",
   category: "Danh mục",
@@ -45,10 +49,13 @@ export function SiteSearchBar({
   className,
 }: SiteSearchBarProps) {
   const router = useRouter();
+  const { isAuthenticated } = useSession();
   const listboxId = useId();
   const inputId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const trendingFetchedKeyRef = useRef<string | null>(null);
+  const historyFetchedRef = useRef<boolean>(false);
 
   const storageKey = useMemo(() => recentSearchStorageKey(shopId, brandName), [shopId, brandName]);
 
@@ -58,7 +65,9 @@ export function SiteSearchBar({
   const [commandOpen, setCommandOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
-  const [recentQueries, setRecentQueries] = useState<string[]>([]);
+  const [localRecentQueries, setLocalRecentQueries] = useState<string[]>([]);
+  const [serverRecentQueries, setServerRecentQueries] = useState<string[]>([]);
+  const [trendingQueries, setTrendingQueries] = useState<string[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   useEffect(() => {
@@ -67,17 +76,26 @@ export function SiteSearchBar({
 
   // Load recent search history from sessionStorage safely on mount / key change.
   useEffect(() => {
+    trendingFetchedKeyRef.current = null;
+    setTrendingQueries([]);
     try {
       const raw = window.sessionStorage.getItem(storageKey);
-      setRecentQueries(parseRecentSearches(raw));
+      setLocalRecentQueries(parseRecentSearches(raw));
     } catch {
-      setRecentQueries([]);
+      setLocalRecentQueries([]);
     }
   }, [storageKey]);
 
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setServerRecentQueries([]);
+      historyFetchedRef.current = false;
+    }
+  }, [isAuthenticated]);
+
   const persistRecent = useCallback(
     (nextList: string[]) => {
-      setRecentQueries(nextList);
+      setLocalRecentQueries(nextList);
       try {
         if (nextList.length === 0) {
           window.sessionStorage.removeItem(storageKey);
@@ -90,6 +108,62 @@ export function SiteSearchBar({
     },
     [storageKey]
   );
+
+  // Load real per-shop trending keywords & signed-in server search history when focusing an empty box.
+  useEffect(() => {
+    const trimmed = value.trim();
+    if ((!open && !commandOpen) || trimmed.length > 0) return;
+
+    const needTrending = trendingFetchedKeyRef.current !== storageKey;
+    const needHistory = isAuthenticated && !historyFetchedRef.current;
+    if (!needTrending && !needHistory) return;
+
+    const controller = new AbortController();
+
+    if (needTrending) {
+      fetch("/api/search/suggest", {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: controller.signal,
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const raw = (await res.json().catch(() => null)) as unknown;
+          if (!controller.signal.aborted) {
+            trendingFetchedKeyRef.current = storageKey;
+            setTrendingQueries(normalizeSuggestResponse(raw).trending);
+          }
+        })
+        .catch(() => {
+          // Keep empty trending list on transient failure; never fabricate keywords.
+        });
+    }
+
+    if (needHistory) {
+      fetch("/api/search/history?limit=6", {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: controller.signal,
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const raw = (await res.json().catch(() => null)) as unknown;
+          if (!controller.signal.aborted) {
+            historyFetchedRef.current = true;
+            setServerRecentQueries(normalizeSearchHistoryResponse(raw));
+          }
+        })
+        .catch(() => {
+          // Keep local sessionStorage recent history on transient failure.
+        });
+    }
+
+    return () => {
+      controller.abort();
+    };
+  }, [value, open, commandOpen, storageKey, isAuthenticated]);
 
   // Close inline dropdown when clicking outside.
   useEffect(() => {
@@ -164,13 +238,29 @@ export function SiteSearchBar({
   const trimmedValue = value.trim();
   const isShowingRecent = trimmedValue.length === 0;
 
+  const recentQueries = useMemo(
+    () => mergeRecentSearches(localRecentQueries, serverRecentQueries),
+    [localRecentQueries, serverRecentQueries]
+  );
+  const visibleTrendingQueries = useMemo(
+    () => filterDistinctTrending(trendingQueries, recentQueries),
+    [trendingQueries, recentQueries]
+  );
+
   const options: DropdownOption[] = useMemo(() => {
     if (isShowingRecent) {
-      return recentQueries.map((q, idx) => ({
-        id: `${listboxId}-recent-${idx}`,
-        text: q,
-        kind: "recent",
-      }));
+      return [
+        ...recentQueries.map((q, idx) => ({
+          id: `${listboxId}-recent-${idx}`,
+          text: q,
+          kind: "recent" as const,
+        })),
+        ...visibleTrendingQueries.map((q, idx) => ({
+          id: `${listboxId}-trending-${idx}`,
+          text: q,
+          kind: "trending" as const,
+        })),
+      ];
     }
     return suggestions.map((item, idx) => ({
       id: `${listboxId}-suggest-${idx}`,
@@ -178,7 +268,7 @@ export function SiteSearchBar({
       kind: item.kind,
       minPriceVnd: item.minPriceVnd,
     }));
-  }, [isShowingRecent, recentQueries, suggestions, listboxId]);
+  }, [isShowingRecent, recentQueries, visibleTrendingQueries, suggestions, listboxId]);
 
   useEffect(() => {
     setActiveIndex(-1);
@@ -196,14 +286,15 @@ export function SiteSearchBar({
       setActiveIndex(-1);
 
       if (clean) {
-        persistRecent(addRecentSearch(recentQueries, clean));
+        persistRecent(addRecentSearch(localRecentQueries, clean));
+        historyFetchedRef.current = false;
       }
 
       const target = clean ? `/search?q=${encodeURIComponent(clean)}` : "/search";
       router.push(target);
       onNavigate?.(clean);
     },
-    [onNavigate, persistRecent, recentQueries, router]
+    [localRecentQueries, onNavigate, persistRecent, router]
   );
 
   const handleQuickLink = useCallback(
@@ -267,8 +358,13 @@ export function SiteSearchBar({
   const handleClearHistory = (event?: React.MouseEvent<HTMLButtonElement>) => {
     event?.preventDefault();
     persistRecent([]);
+    setServerRecentQueries([]);
+    historyFetchedRef.current = true;
     setActiveIndex(-1);
     inputRef.current?.focus();
+    if (isAuthenticated) {
+      void fetch("/api/search/history", { method: "DELETE" }).catch(() => undefined);
+    }
   };
 
   const handleOpenCommand = () => {
@@ -374,80 +470,174 @@ export function SiteSearchBar({
           data-slot="search-suggest"
         >
           {isShowingRecent ? (
-            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/60 px-3.5 py-2.5">
-              <span className="text-[13px] font-semibold text-muted-foreground">
-                Tìm kiếm gần đây
-              </span>
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                className="h-auto p-0 text-[13px] font-semibold text-brand"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={handleClearHistory}
-              >
-                Xóa lịch sử
-              </Button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/60 px-3.5 py-2.5">
-              <span className="text-[13px] font-semibold text-muted-foreground">
-                {loading && options.length === 0 ? "Đang tìm gợi ý..." : "Gợi ý tìm kiếm"}
-              </span>
-            </div>
-          )}
-
-          {options.length > 0 && (
-            <ul
+            <div
               id={listboxId}
               role="listbox"
-              aria-label={isShowingRecent ? "Tìm kiếm gần đây" : "Gợi ý tìm kiếm"}
-              className="max-h-80 overflow-y-auto py-1"
+              aria-label="Tìm kiếm gần đây và phổ biến"
+              className="max-h-80 overflow-y-auto"
             >
-              {options.map((opt, idx) => {
-                const isActive = idx === activeIndex;
-                return (
-                  <li
-                    key={opt.id}
-                    id={opt.id}
-                    role="option"
-                    aria-selected={isActive}
-                    className={cn(
-                      "flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-sm transition-colors",
-                      isActive
-                        ? "bg-accent text-accent-foreground"
-                        : "text-foreground hover:bg-accent/70 hover:text-accent-foreground"
-                    )}
-                    onMouseEnter={() => setActiveIndex(idx)}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      executeSearch(opt.text);
-                    }}
+              {recentQueries.length > 0 && (
+                <>
+                  <div
+                    role="presentation"
+                    className="flex items-center justify-between gap-3 border-b border-border bg-muted/60 px-3.5 py-2.5"
                   >
-                    <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <span className="shrink-0 text-muted-foreground" aria-hidden="true">
-                        {opt.kind === "recent" ? (
-                          <Clock className="size-4" />
-                        ) : (
-                          <Search className="size-4" />
+                    <span className="text-[13px] font-semibold text-muted-foreground">
+                      Tìm kiếm gần đây
+                    </span>
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-[13px] font-semibold text-brand"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={handleClearHistory}
+                    >
+                      Xóa lịch sử
+                    </Button>
+                  </div>
+                  <div role="presentation" className="py-1">
+                    {options.slice(0, recentQueries.length).map((opt, idx) => {
+                      const isActive = idx === activeIndex;
+                      return (
+                        <div
+                          key={opt.id}
+                          id={opt.id}
+                          role="option"
+                          aria-selected={isActive}
+                          className={cn(
+                            "flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-sm transition-colors",
+                            isActive
+                              ? "bg-accent text-accent-foreground"
+                              : "text-foreground hover:bg-accent/70 hover:text-accent-foreground"
+                          )}
+                          onMouseEnter={() => setActiveIndex(idx)}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            executeSearch(opt.text);
+                          }}
+                        >
+                          <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <span className="shrink-0 text-muted-foreground" aria-hidden="true">
+                              <Clock className="size-4" />
+                            </span>
+                            <span className="truncate text-[15px]">{opt.text}</span>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {visibleTrendingQueries.length > 0 && (
+                <>
+                  <div
+                    role="presentation"
+                    className={cn(
+                      "flex items-center justify-between gap-3 border-b border-border bg-muted/60 px-3.5 py-2.5",
+                      recentQueries.length > 0 && "border-t"
+                    )}
+                  >
+                    <span className="text-[13px] font-semibold text-muted-foreground">
+                      Tìm kiếm phổ biến
+                    </span>
+                  </div>
+                  <div role="presentation" className="py-1">
+                    {options.slice(recentQueries.length).map((opt, offset) => {
+                      const idx = recentQueries.length + offset;
+                      const isActive = idx === activeIndex;
+                      return (
+                        <div
+                          key={opt.id}
+                          id={opt.id}
+                          role="option"
+                          aria-selected={isActive}
+                          className={cn(
+                            "flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-sm transition-colors",
+                            isActive
+                              ? "bg-accent text-accent-foreground"
+                              : "text-foreground hover:bg-accent/70 hover:text-accent-foreground"
+                          )}
+                          onMouseEnter={() => setActiveIndex(idx)}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            executeSearch(opt.text);
+                          }}
+                        >
+                          <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <span className="shrink-0 text-muted-foreground" aria-hidden="true">
+                              <TrendingUp className="size-4" />
+                            </span>
+                            <span className="truncate text-[15px]">{opt.text}</span>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/60 px-3.5 py-2.5">
+                <span className="text-[13px] font-semibold text-muted-foreground">
+                  {loading && options.length === 0 ? "Đang tìm gợi ý..." : "Gợi ý tìm kiếm"}
+                </span>
+              </div>
+
+              {options.length > 0 && (
+                <ul
+                  id={listboxId}
+                  role="listbox"
+                  aria-label="Gợi ý tìm kiếm"
+                  className="max-h-80 overflow-y-auto py-1"
+                >
+                  {options.map((opt, idx) => {
+                    const isActive = idx === activeIndex;
+                    return (
+                      <li
+                        key={opt.id}
+                        id={opt.id}
+                        role="option"
+                        aria-selected={isActive}
+                        className={cn(
+                          "flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-sm transition-colors",
+                          isActive
+                            ? "bg-accent text-accent-foreground"
+                            : "text-foreground hover:bg-accent/70 hover:text-accent-foreground"
                         )}
-                      </span>
-                      <span className="truncate text-[15px]">{opt.text}</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      {opt.minPriceVnd && opt.minPriceVnd > 0 ? (
-                        <Money vnd={opt.minPriceVnd} size="sm" />
-                      ) : null}
-                      {opt.kind !== "recent" && (
-                        <Badge variant="secondary" className="rounded-sm px-1.5 py-0 text-[11px]">
-                          {KIND_LABELS[opt.kind]}
-                        </Badge>
-                      )}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          executeSearch(opt.text);
+                        }}
+                      >
+                        <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <span className="shrink-0 text-muted-foreground" aria-hidden="true">
+                            <Search className="size-4" />
+                          </span>
+                          <span className="truncate text-[15px]">{opt.text}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          {opt.minPriceVnd && opt.minPriceVnd > 0 ? (
+                            <Money vnd={opt.minPriceVnd} size="sm" />
+                          ) : null}
+                          {opt.kind !== "recent" && opt.kind !== "trending" && (
+                            <Badge
+                              variant="secondary"
+                              className="rounded-sm px-1.5 py-0 text-[11px]"
+                            >
+                              {KIND_LABELS[opt.kind]}
+                            </Badge>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
           )}
         </div>
       )}
@@ -462,6 +652,7 @@ export function SiteSearchBar({
           suggestions={suggestions}
           loading={loading}
           recentQueries={recentQueries}
+          trendingQueries={visibleTrendingQueries}
           onSelectQuery={executeSearch}
           onClearHistory={() => handleClearHistory()}
           onQuickLink={handleQuickLink}

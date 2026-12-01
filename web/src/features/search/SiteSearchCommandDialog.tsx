@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowRight, Clock, Search, Tag, Trash2, Zap } from "lucide-react";
+import { ArrowRight, Clock, Search, Tag, Trash2, TrendingUp, Zap } from "lucide-react";
 import { Money } from "@/components/app/Money";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -24,6 +24,7 @@ export interface SiteSearchCommandDialogProps {
   suggestions: SearchSuggestion[];
   loading: boolean;
   recentQueries: string[];
+  trendingQueries?: string[];
   onSelectQuery: (query: string) => void;
   onClearHistory: () => void;
   onQuickLink: (href: string) => void;
@@ -54,6 +55,7 @@ export function SiteSearchCommandDialog({
   suggestions,
   loading,
   recentQueries,
+  trendingQueries = [],
   onSelectQuery,
   onClearHistory,
   onQuickLink,
@@ -140,6 +142,22 @@ export function SiteSearchCommandDialog({
               <Trash2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span className="text-muted-foreground">Xóa lịch sử tìm kiếm</span>
             </CommandItem>
+          </CommandGroup>
+        )}
+
+        {isShowingRecent && trendingQueries.length > 0 && (
+          <CommandGroup heading="Tìm kiếm phổ biến">
+            {trendingQueries.map((term) => (
+              <CommandItem
+                key={term}
+                value={`trending-${term}`}
+                keywords={[term, foldVietnamese(term)]}
+                onSelect={() => onSelectQuery(term)}
+              >
+                <TrendingUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{term}</span>
+              </CommandItem>
+            ))}
           </CommandGroup>
         )}
 

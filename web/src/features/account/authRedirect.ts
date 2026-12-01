@@ -94,6 +94,31 @@ export function resolvePostRegisterPath(input: ResolvePostRegisterInput): string
   return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
+export interface ResolvePostVerifyLoginInput {
+  loginHref: string;
+  email: string;
+  nextParam?: string | null;
+  afterRegisterHref?: string | null;
+  suggestedShopName?: string | null;
+}
+
+/**
+ * Builds the `/login?verified=1&email=...&next=...` URL used when OTP verification succeeds
+ * but automatic login fails (or password is no longer in memory). Gives `afterRegisterHref`
+ * the same precedence as the auto-login success branch so `?name=` is preserved.
+ */
+export function resolvePostVerifyLoginHref(input: ResolvePostVerifyLoginInput): string {
+  const params = new URLSearchParams({ verified: "1", email: input.email });
+  const fallbackNext = safeNextPath(input.nextParam, "");
+  const postVerifyNext = resolvePostRegisterPath({
+    afterRegisterHref: input.afterRegisterHref,
+    fallbackDest: fallbackNext,
+    suggestedShopName: input.suggestedShopName,
+  });
+  if (postVerifyNext) params.set("next", postVerifyNext);
+  return `${input.loginHref}?${params.toString()}`;
+}
+
 export function resolvePostLoginPath(
   variant: AuthVariant,
   role: AuthRole,

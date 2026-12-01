@@ -38,6 +38,7 @@ import {
   type SiteAssistantWidgetProps,
 } from "./assistantTypes";
 import { renderAssistantMarkdown } from "./assistantMarkdown";
+import { buildBuyerAssistantChatPayload } from "./buyerChatRequest";
 import { createSseParser } from "./sseParser";
 
 interface HandoffApiResponse {
@@ -269,7 +270,7 @@ export function SiteAssistantWidget({
   }, []);
 
   const sendMessage = useCallback(
-    async (rawText: string) => {
+    async (rawText: string, opts?: { confirmed?: boolean }) => {
       const trimmed = rawText.trim();
       if (!trimmed || streaming) return;
 
@@ -302,6 +303,14 @@ export function SiteAssistantWidget({
         { role: "user" as const, content: trimmed },
       ].slice(-MAX_CHAT_MESSAGES);
 
+      const chatPayload = buildBuyerAssistantChatPayload({
+        messages: historyForApi,
+        conversationId: conversationIdRef.current,
+        confirmed: opts?.confirmed,
+        latestUserText: trimmed,
+        existingMessages: messages,
+      });
+
       setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
       setStreaming(true);
 
@@ -321,7 +330,7 @@ export function SiteAssistantWidget({
           },
           credentials: "same-origin",
           cache: "no-store",
-          body: JSON.stringify({ messages: historyForApi }),
+          body: JSON.stringify(chatPayload),
           signal: controller.signal,
         });
 
@@ -368,6 +377,24 @@ export function SiteAssistantWidget({
             const extracted = extractToolCardData(ev);
             if (shouldRefreshCartAfterToolResult(extracted)) {
               void refreshCart();
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.pendingCartActions?.some((a) => a.status === "pending")
+                    ? {
+                        ...m,
+                        pendingCartActions: m.pendingCartActions.map((a) =>
+                          a.status === "pending"
+                            ? {
+                                ...a,
+                                status: "added" as const,
+                                statusMessage: "Đã thêm vào giỏ hàng.",
+                              }
+                            : a
+                        ),
+                      }
+                    : m
+                )
+              );
             }
             patchAssistant((m) => ({
               ...m,

@@ -17,7 +17,8 @@ export const STOREFRONT_CHANNEL = "STOREFRONT";
 
 /** Keep only the site's shop group and lines; totals exclude unavailable items. */
 export function scopeCartToShop(cart: GwCart | null | undefined, shopId: string): GwCart {
-  const groups = (cart?.shop_groups ?? [])
+  const rawGroups = cart?.shop_groups ?? [];
+  const groups = rawGroups
     .filter((g) => g.shop_id === shopId)
     .map((g) => {
       const items = (g.items ?? []).filter((it) => !it.shop_id || it.shop_id === shopId);
@@ -44,23 +45,54 @@ export function scopeCartToShop(cart: GwCart | null | undefined, shopId: string)
         total_weight_grams: totalWeightGrams,
       };
     });
-  const availableLines = groups.flatMap((g) => g.items).filter((it) => !it.unavailable);
+  const allLines = groups.flatMap((g) => g.items);
+  const availableLines = allLines.filter((it) => !it.unavailable);
+  const selectedAvailableLines = availableLines.filter((it) => it.selected !== false);
+  const keptAllGroups =
+    rawGroups.length === groups.length &&
+    groups.every((g, idx) => g.items.length === (rawGroups[idx]?.items ?? []).length);
+  const hasAnyUnavailable = availableLines.length !== allLines.length;
+  const computedSelectedItems = selectedAvailableLines.reduce(
+    (sum, it) => sum + (Number(it.quantity) || 0),
+    0
+  );
+  const computedSelectedSubtotal = selectedAvailableLines.reduce(
+    (sum, it) => sum + (Number(it.price_vnd) || 0) * (Number(it.quantity) || 0),
+    0
+  );
+  const useServerSelected = keptAllGroups && !hasAnyUnavailable;
+  const selectedTotalItems =
+    useServerSelected &&
+    typeof cart?.selected_total_items === "number" &&
+    Number.isFinite(cart.selected_total_items) &&
+    cart.selected_total_items >= 0
+      ? Math.trunc(cart.selected_total_items)
+      : computedSelectedItems;
+  const selectedSubtotalVnd =
+    useServerSelected &&
+    typeof cart?.selected_subtotal_vnd === "number" &&
+    Number.isFinite(cart.selected_subtotal_vnd) &&
+    cart.selected_subtotal_vnd >= 0
+      ? Math.trunc(cart.selected_subtotal_vnd)
+      : computedSelectedSubtotal;
+
   return {
     user_id: cart?.user_id ?? "",
     shop_groups: groups,
     total_items: availableLines.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0),
     total_vnd: groups.reduce((sum, g) => sum + g.subtotal_vnd, 0),
+    selected_total_items: selectedTotalItems,
+    selected_subtotal_vnd: selectedSubtotalVnd,
   };
 }
 
 /**
  * Whether a cart line is eligible for promotion preview and voucher validation: active (not
- * unavailable), in stock (`available_stock > 0`), and positive quantity. Matches checkout's
- * minimum stock requirement (checkout rejects `available_stock < quantity`, including
- * `available_stock <= 0` for Flash Sale).
+ * unavailable), selected (`selected !== false`), in stock (`available_stock > 0`), and positive
+ * quantity. Matches checkout's selection and minimum stock requirements.
  */
 export function isPreviewableCartItem(item: GwCartItem | null | undefined): boolean {
-  if (!item || item.unavailable) return false;
+  if (!item || item.unavailable || item.selected === false) return false;
   const stock = Number(item.available_stock);
   const qty = Number(item.quantity);
   return Number.isFinite(stock) && stock > 0 && Number.isFinite(qty) && qty > 0;

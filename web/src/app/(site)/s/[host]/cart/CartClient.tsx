@@ -38,6 +38,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { ProductAddonStrip } from "@/features/commerce/ProductAddonStrip";
@@ -51,6 +52,7 @@ import {
   shortVoucherHint,
   splitVariantParts,
 } from "@/features/commerce/cartEnrich";
+import { computeCartSelectionSummary, isCartItemSelected } from "@/features/commerce/cartSelection";
 import type { GwDiscountBreakdown, GwVoucher } from "@/features/commerce/types";
 import { SiteRenderer } from "@/features/site/SiteRenderer";
 import type {
@@ -153,6 +155,7 @@ export function CartClient({
     addToCart,
     updateCartItemQty,
     removeCartItem,
+    setCartSelection,
     clearCart,
     selectedVoucherId,
     flashSaleItemBySku,
@@ -176,11 +179,16 @@ export function CartClient({
 
   const [vouchers, setVouchers] = useState<GwVoucher[]>(initialVouchers);
   const [savingVoucherId, setSavingVoucherId] = useState<string | null>(null);
-  const [breakdown, setBreakdown] = useState<GwDiscountBreakdown | null>(null);
+  const [breakdownState, setBreakdownState] = useState<{
+    sig: string;
+    breakdown: GwDiscountBreakdown;
+  } | null>(null);
   const [rejectedFlashSaleItemIds, setRejectedFlashSaleItemIds] = useState<string[]>([]);
   const [previewLoading, setPreviewLoading] = useState<boolean>(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [busySkuId, setBusySkuId] = useState<string | null>(null);
+  const [selectionPendingCount, setSelectionPendingCount] = useState<number>(0);
+  const selectionPending = selectionPendingCount > 0;
   const [undoEntry, setUndoEntry] = useState<UndoItem | null>(null);
   const [undoing, setUndoing] = useState<boolean>(false);
   const undoTimerRef = useRef<number | null>(null);
@@ -211,6 +219,22 @@ export function CartClient({
   const activeGroup = enrichedGroups[0] ?? null;
   const cartItems = useMemo(() => activeGroup?.items ?? [], [activeGroup]);
   const availableItems = useMemo(() => cartItems.filter((it) => !it.isUnavailable), [cartItems]);
+  const selectedAvailableItems = useMemo(
+    () => availableItems.filter((it) => isCartItemSelected(it.raw)),
+    [availableItems]
+  );
+  const selectionSummary = useMemo(
+    () =>
+      computeCartSelectionSummary(
+        cart,
+        cartItems.map((it) => it.raw)
+      ),
+    [cart, cartItems]
+  );
+  const selectedItemsSignature = useMemo(
+    () => selectedAvailableItems.map((it) => `${it.raw.sku_id}:${it.raw.quantity}`).join(","),
+    [selectedAvailableItems]
+  );
   const unavailableCount = cartItems.length - availableItems.length;
   const availableSkuKey = useMemo(
     () =>
@@ -291,13 +315,26 @@ export function CartClient({
     [availableItems, initialFlashSales, flashSaleItemBySku, optedOutFlashSkus, anchorNowMs]
   );
 
-  const flashKey = JSON.stringify(flashState.activeFlashItemIdBySku);
+  const selectedFlashItemIdBySku = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const it of selectedAvailableItems) {
+      const id = flashState.activeFlashItemIdBySku[it.raw.sku_id];
+      if (id) out[it.raw.sku_id] = id;
+    }
+    return out;
+  }, [selectedAvailableItems, flashState.activeFlashItemIdBySku]);
+
+  const selectedFlashKey = JSON.stringify(selectedFlashItemIdBySku);
 
   useEffect(() => {
-    if (!isAuthenticated || !activeGroup || availableItems.length === 0) {
-      setBreakdown(null);
+    if (!isAuthenticated || !activeGroup || selectedAvailableItems.length === 0) {
+      setBreakdownState(null);
       setRejectedFlashSaleItemIds([]);
       setPreviewError(null);
+      setPreviewLoading(false);
+      return;
+    }
+    if (selectionPending) {
       return;
     }
 
@@ -314,12 +351,12 @@ export function CartClient({
       body: {
         shop_voucher_id: showVouchers ? selectedVoucherId || "" : "",
         shipping_fee_vnd: 0,
-        flash_sale_item_by_sku: flashState.activeFlashItemIdBySku,
+        flash_sale_item_by_sku: selectedFlashItemIdBySku,
       },
     })
       .then((res) => {
         if (!cancelled) {
-          setBreakdown(res.breakdown);
+          setBreakdownState({ sig: selectedItemsSignature, breakdown: res.breakdown });
           setRejectedFlashSaleItemIds(
             Array.isArray(res.rejected_flash_sale_item_ids) ? res.rejected_flash_sale_item_ids : []
           );
@@ -342,18 +379,28 @@ export function CartClient({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, activeGroup, selectedVoucherId, flashKey, showVouchers]);
+  }, [
+    isAuthenticated,
+    activeGroup,
+    selectedAvailableItems.length,
+    selectedItemsSignature,
+    selectionPending,
+    selectedVoucherId,
+    selectedFlashKey,
+    showVouchers,
+  ]);
+
+  const breakdown =
+    breakdownState && breakdownState.sig === selectedItemsSignature
+      ? breakdownState.breakdown
+      : null;
 
   const shopVouchers = useMemo(
     () => vouchers.filter((v) => v.scope.toUpperCase() === "SHOP" && v.is_active),
     [vouchers]
   );
 
-  const rawAvailableSubtotal = useMemo(
-    () => availableItems.reduce((sum, it) => sum + it.raw.price_vnd * it.raw.quantity, 0),
-    [availableItems]
-  );
-  const subtotal = breakdown?.total_subtotal_vnd ?? rawAvailableSubtotal;
+  const subtotal = breakdown?.total_subtotal_vnd ?? selectionSummary.selectedSubtotalVnd;
   const flashDiscount = breakdown?.total_flash_sale_discount_vnd ?? 0;
   const shopProgramDiscount = breakdown?.total_shop_program_discount_vnd ?? 0;
   const voucherMinOrderBase = computeShopVoucherMinOrderBase({
@@ -367,12 +414,13 @@ export function CartClient({
   const grandTotal = breakdown?.final_payable_vnd ?? subtotal;
   const previewWarnings = breakdown?.warnings ?? [];
 
-  const totalItemQty = availableItems.reduce((sum, it) => sum + it.raw.quantity, 0);
+  const totalCartItemQty = availableItems.reduce((sum, it) => sum + it.raw.quantity, 0);
+  const selectedItemCount = selectionSummary.selectedItemCount;
   const hasStockIssue = useMemo(
-    () => availableItems.some((it) => it.isOutOfStock || it.exceedsStock),
-    [availableItems]
+    () => selectedAvailableItems.some((it) => it.isOutOfStock || it.exceedsStock),
+    [selectedAvailableItems]
   );
-  const canProceedCheckout = availableItems.length > 0 && !hasStockIssue;
+  const canProceedCheckout = selectionSummary.canCheckout && !hasStockIssue;
   const shopBreakdown = breakdown?.shops?.[0] ?? null;
   const flashLineEvals = useMemo(
     () =>
@@ -402,7 +450,27 @@ export function CartClient({
       rejectedFlashSaleItemIds,
     ]
   );
-  const isCartMutating = Boolean(busySkuId || clearing);
+  const isCartMutating = Boolean(busySkuId || clearing || selectionPending);
+
+  const handleToggleItemSelection = async (skuId: string, nextSelected: boolean) => {
+    if (clearing || busySkuId) return;
+    setSelectionPendingCount((c) => c + 1);
+    try {
+      await setCartSelection([skuId], nextSelected);
+    } finally {
+      if (mountedRef.current) setSelectionPendingCount((c) => Math.max(0, c - 1));
+    }
+  };
+
+  const handleToggleAllSelection = async (nextSelected: boolean) => {
+    if (clearing || busySkuId || selectionSummary.selectableLineCount === 0) return;
+    setSelectionPendingCount((c) => c + 1);
+    try {
+      await setCartSelection([], nextSelected);
+    } finally {
+      if (mountedRef.current) setSelectionPendingCount((c) => Math.max(0, c - 1));
+    }
+  };
 
   const startUndoWindow = (item: Omit<UndoItem, "key">) => {
     if (!mountedRef.current) return;
@@ -508,7 +576,14 @@ export function CartClient({
       setCodeFeedback({ ok: false, message: "Vui lòng nhập mã giảm giá trước khi áp dụng." });
       return;
     }
-    if (validatingCode) return;
+    if (selectedAvailableItems.length === 0) {
+      setCodeFeedback({
+        ok: false,
+        message: "Vui lòng chọn ít nhất 1 sản phẩm trước khi áp dụng mã giảm giá.",
+      });
+      return;
+    }
+    if (validatingCode || selectionPending) return;
     setValidatingCode(true);
     setCodeFeedback(null);
     try {
@@ -525,7 +600,7 @@ export function CartClient({
           code: clean,
           shop_voucher_id: selectedVoucherId || "",
           shipping_fee_vnd: 0,
-          flash_sale_item_by_sku: flashState.activeFlashItemIdBySku,
+          flash_sale_item_by_sku: selectedFlashItemIdBySku,
         },
       });
 
@@ -539,7 +614,7 @@ export function CartClient({
 
       setSelectedVoucher(res.voucher.id);
       if (res.breakdown) {
-        setBreakdown(res.breakdown);
+        setBreakdownState({ sig: selectedItemsSignature, breakdown: res.breakdown });
         if (Array.isArray(res.rejected_flash_sale_item_ids)) {
           setRejectedFlashSaleItemIds(res.rejected_flash_sale_item_ids);
         }
@@ -696,7 +771,7 @@ export function CartClient({
   return (
     <div data-cart-layout={cartLayout} className="pb-24 lg:pb-0">
       <SitePageFrame>
-        {renderHeader(`${totalItemQty} sản phẩm tại ${brandName}`)}
+        {renderHeader(`${totalCartItemQty} sản phẩm tại ${brandName}`)}
 
         {renderUndoBar()}
 
@@ -719,11 +794,39 @@ export function CartClient({
             )}
 
             <Card className="border border-border py-0 shadow-none">
+              {selectionSummary.selectableLineCount > 0 && (
+                <div
+                  className={cn(
+                    "flex items-center justify-between gap-3 border-b border-border py-3",
+                    layoutCls.cardPad
+                  )}
+                >
+                  <label
+                    htmlFor="cart-select-all"
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-3 text-sm font-medium text-foreground select-none"
+                  >
+                    <Checkbox
+                      id="cart-select-all"
+                      checked={selectionSummary.allSelected}
+                      disabled={clearing || Boolean(busySkuId)}
+                      onCheckedChange={(checked) => void handleToggleAllSelection(checked === true)}
+                    />
+                    <span>
+                      Chọn tất cả (
+                      <span className="tabular-nums">
+                        {selectionSummary.selectedLineCount}/{selectionSummary.selectableLineCount}
+                      </span>{" "}
+                      sản phẩm)
+                    </span>
+                  </label>
+                </div>
+              )}
               <CardContent className={cn("divide-y divide-border py-1", layoutCls.cardPad)}>
                 <ul className="divide-y divide-border">
                   {cartItems.map((item) => {
                     const raw = item.raw;
                     const isBusy = Boolean(busySkuId) || clearing;
+                    const isSelected = isCartItemSelected(raw);
                     const liveFlash = !item.isUnavailable
                       ? (flashState.liveFlashBySku[raw.sku_id] ?? null)
                       : null;
@@ -769,21 +872,37 @@ export function CartClient({
                           item.isUnavailable && "opacity-60"
                         )}
                       >
-                        <Link
-                          href={`/products/${item.productSlug}`}
-                          className={cn(
-                            "block shrink-0 overflow-hidden rounded-lg border border-border bg-muted",
-                            layoutCls.thumbWidth
-                          )}
-                        >
-                          <img
-                            src={item.image}
-                            alt={item.productName}
-                            width={896}
-                            height={1200}
-                            className="aspect-[3/4] h-full w-full object-cover"
-                          />
-                        </Link>
+                        <div className="flex items-start gap-2.5 sm:gap-3">
+                          <div className="flex min-h-10 min-w-8 shrink-0 items-center justify-center sm:min-h-8 sm:min-w-6">
+                            <Checkbox
+                              checked={isSelected}
+                              disabled={item.isUnavailable || isBusy}
+                              onCheckedChange={(checked) =>
+                                void handleToggleItemSelection(raw.sku_id, checked === true)
+                              }
+                              aria-label={
+                                isSelected
+                                  ? `Bỏ chọn ${item.productName}`
+                                  : `Chọn ${item.productName}`
+                              }
+                            />
+                          </div>
+                          <Link
+                            href={`/products/${item.productSlug}`}
+                            className={cn(
+                              "block shrink-0 overflow-hidden rounded-lg border border-border bg-muted",
+                              layoutCls.thumbWidth
+                            )}
+                          >
+                            <img
+                              src={item.image}
+                              alt={item.productName}
+                              width={896}
+                              height={1200}
+                              className="aspect-[3/4] h-full w-full object-cover"
+                            />
+                          </Link>
+                        </div>
 
                         <div className="min-w-0 space-y-2">
                           <Link
@@ -1201,7 +1320,7 @@ export function CartClient({
                 <dl className="space-y-2.5 text-sm">
                   <div className="flex items-baseline justify-between gap-3">
                     <dt className="text-muted-foreground">
-                      Tạm tính (<span className="tabular-nums">{totalItemQty}</span> sản phẩm)
+                      Tạm tính (<span className="tabular-nums">{selectedItemCount}</span> sản phẩm)
                     </dt>
                     <dd className="font-medium text-foreground tabular-nums">
                       {formatVnd(subtotal)}
@@ -1275,7 +1394,9 @@ export function CartClient({
                     <p className="text-xs leading-relaxed text-muted-foreground">
                       {availableItems.length === 0
                         ? "Không còn sản phẩm khả dụng trong giỏ hàng để đặt hàng."
-                        : "Điều chỉnh sản phẩm hết hàng hoặc vượt tồn kho để tiếp tục."}
+                        : !selectionSummary.canCheckout
+                          ? "Chọn ít nhất 1 sản phẩm để tiếp tục thanh toán."
+                          : "Điều chỉnh sản phẩm hết hàng hoặc vượt tồn kho để tiếp tục."}
                     </p>
                   </div>
                 ) : isCartMutating ? (
@@ -1310,7 +1431,7 @@ export function CartClient({
       >
         <div className="min-w-0">
           <span className="block text-xs text-muted-foreground">
-            Tạm tính (<span className="tabular-nums">{totalItemQty}</span> sản phẩm)
+            Đã chọn (<span className="tabular-nums">{selectedItemCount}</span> sản phẩm)
           </span>
           <span className="block text-lg font-bold text-foreground tabular-nums">
             {formatVnd(grandTotal)}
@@ -1318,7 +1439,11 @@ export function CartClient({
         </div>
         {!canProceedCheckout ? (
           <Button type="button" className="min-h-10 shrink-0 shadow-none" disabled>
-            {availableItems.length === 0 ? "Không khả dụng" : "Kiểm tra tồn kho"}
+            {availableItems.length === 0
+              ? "Không khả dụng"
+              : !selectionSummary.canCheckout
+                ? "Chưa chọn sản phẩm"
+                : "Kiểm tra tồn kho"}
           </Button>
         ) : isCartMutating ? (
           <Button type="button" className="min-h-10 shrink-0 shadow-none" disabled>

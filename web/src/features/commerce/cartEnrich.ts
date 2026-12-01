@@ -312,7 +312,7 @@ export function summarizeCheckoutUnavailableItems(
   const unavailableSkuIds: string[] = [];
   const seen = new Set<string>();
   for (const item of allItems) {
-    if (!item.isUnavailable) continue;
+    if (!item.isUnavailable || item.raw.selected === false) continue;
     const skuId = (item.raw.sku_id ?? "").trim();
     if (!skuId || seen.has(skuId)) continue;
     seen.add(skuId);

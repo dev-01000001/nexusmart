@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, MessageCircle, Minus, Plus, ShoppingBag, Star } from "lucide-react";
+import { Check, Heart, MessageCircle, Minus, Plus, ShoppingBag, Star } from "lucide-react";
 import type { FlashSaleItem } from "@/data/flash-sale";
 import type { Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
@@ -62,6 +62,13 @@ import { dispatchOpenSiteChat } from "@/features/chat/chatTypes";
 import { resolveSkuEffectivePromotion } from "@/features/checkout/helpers";
 import { formatServiceLabel } from "@/features/commerce/cartEnrich";
 import { parseSafeReviewImageUrl } from "@/features/product/reviewHelpers";
+import {
+  buildPdpVoucherLoginHref,
+  extractExhaustedVoucherKeys,
+  extractSavedVoucherKeys,
+  getPdpVoucherKey,
+  resolvePdpVoucherButtonState,
+} from "./pdpVoucherHelpers";
 import { useSitePathname } from "./SiteChrome";
 import { SiteProductCard } from "./SiteProductCard";
 import type { PdpPageConfig, SiteCardStyle, SiteTemplateConfig } from "./templateTypes";
@@ -113,8 +120,16 @@ export function SitePdpView({
   const router = useRouter();
   const pathname = useSitePathname();
   const { isAuthenticated } = useSession();
-  const { addToCart, recordProductView, toggleWishlist, isWishlisted } = useStore();
+  const { addToCart, recordProductView, toggleWishlist, isWishlisted, saveVoucher, showToast } =
+    useStore();
   const wishlisted = isWishlisted(product.id);
+  const [savedVoucherKeys, setSavedVoucherKeys] = useState<Set<string>>(() =>
+    extractSavedVoucherKeys(shopVouchers)
+  );
+  const [exhaustedVoucherKeys, setExhaustedVoucherKeys] = useState<Set<string>>(() =>
+    extractExhaustedVoucherKeys(shopVouchers)
+  );
+  const [savingVoucherKey, setSavingVoucherKey] = useState<string | null>(null);
 
   const layout = pageConfig?.layout ?? templateConfig?.pages.pdp.layout ?? "classic-split";
   const galleryStyle =
@@ -385,6 +400,64 @@ export function SitePdpView({
     () => shopVouchers.filter((v) => v.scope === "shop"),
     [shopVouchers]
   );
+
+  // Hydrate per-buyer saved/exhausted state when authenticated (SSR vouchers are public/cached).
+  useEffect(() => {
+    if (previewMode || validShopVouchers.length === 0) return;
+    if (!isAuthenticated) {
+      setSavedVoucherKeys(extractSavedVoucherKeys(shopVouchers));
+      setExhaustedVoucherKeys(extractExhaustedVoucherKeys(shopVouchers));
+      return;
+    }
+    let cancelled = false;
+    api<{
+      vouchers?: Array<{ id?: string; code: string; saved?: boolean; remaining_quota?: number }>;
+    }>("/api/vouchers", { retryOn401: false })
+      .then((res) => {
+        if (cancelled || !Array.isArray(res.vouchers)) return;
+        const hydratedSaved = extractSavedVoucherKeys(res.vouchers);
+        const hydratedExhausted = extractExhaustedVoucherKeys(res.vouchers);
+        setSavedVoucherKeys((prev) => new Set([...prev, ...hydratedSaved]));
+        setExhaustedVoucherKeys(hydratedExhausted);
+      })
+      .catch(() => {
+        // Keep initial SSR voucher state on transient error
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, previewMode, shopVouchers, validShopVouchers.length]);
+
+  const handleSavePdpVoucher = async (voucher: Voucher) => {
+    if (previewMode) return;
+    if (!isAuthenticated) {
+      showToast("Vui lòng đăng nhập để lưu mã giảm giá.");
+      router.push(buildPdpVoucherLoginHref(pathname));
+      return;
+    }
+    const targetId = (voucher.id || voucher.code).trim();
+    if (!targetId || savingVoucherKey) return;
+    const key = getPdpVoucherKey(voucher);
+    setSavingVoucherKey(key);
+    try {
+      const res = await saveVoucher(targetId);
+      if (res.unauthenticated) {
+        router.push(buildPdpVoucherLoginHref(pathname));
+        return;
+      }
+      if (res.ok) {
+        setSavedVoucherKeys((prev) => {
+          const next = new Set(prev);
+          next.add(key);
+          if (voucher.id?.trim()) next.add(voucher.id.trim());
+          if (voucher.code.trim()) next.add(voucher.code.trim().toUpperCase());
+          return next;
+        });
+      }
+    } finally {
+      setSavingVoucherKey(null);
+    }
+  };
 
   const handleSelectOption = (groupKey: string, value: string, valueImage?: string) => {
     const candidate = { ...effectiveSelectedOptions, [groupKey]: value };
@@ -1172,26 +1245,67 @@ export function SitePdpView({
                 href="/vouchers"
                 className="text-xs font-semibold text-brand underline-offset-4 hover:underline"
               >
-                Lưu mã
+                Xem tất cả
               </Link>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
-            {validShopVouchers.slice(0, 3).map((v) => (
-              <Badge
-                key={v.id || v.code}
-                variant="secondary"
-                className="h-auto rounded-sm px-2.5 py-1 text-left text-xs leading-relaxed font-normal whitespace-normal"
-              >
-                <span>
-                  <strong className="font-semibold">{v.code}</strong>,{" "}
-                  {v.discountType === "percent"
-                    ? `giảm ${v.discountValue}%`
-                    : `giảm ${formatVnd(v.discountValue)}`}
-                  {v.minOrderValue > 0 ? ` (đơn từ ${formatVnd(v.minOrderValue)})` : ""}
-                </span>
-              </Badge>
-            ))}
+          <div className="flex flex-col gap-2">
+            {validShopVouchers.slice(0, 3).map((v) => {
+              const voucherKey = getPdpVoucherKey(v);
+              const btnState = resolvePdpVoucherButtonState({
+                voucher: v,
+                savedKeys: savedVoucherKeys,
+                exhaustedKeys: exhaustedVoucherKeys,
+                savingKey: savingVoucherKey,
+              });
+              return (
+                <div
+                  key={voucherKey}
+                  className="flex items-center justify-between gap-2.5 rounded-md border border-border/80 bg-muted/40 px-3 py-2"
+                >
+                  <div className="min-w-0 text-xs leading-relaxed text-foreground">
+                    <strong className="font-semibold tracking-wide">{v.code}</strong>
+                    {" · "}
+                    <span className="text-muted-foreground">
+                      {v.discountType === "percent"
+                        ? `Giảm ${v.discountValue}%`
+                        : `Giảm ${formatVnd(v.discountValue)}`}
+                      {v.minOrderValue > 0 ? ` (đơn từ ${formatVnd(v.minOrderValue)})` : ""}
+                    </span>
+                  </div>
+                  {!previewMode && (v.id || v.code) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={btnState === "saved" ? "secondary" : "outline"}
+                      className="min-h-8 shrink-0 gap-1 px-2.5 text-xs shadow-none"
+                      disabled={btnState !== "available" || savingVoucherKey !== null}
+                      onClick={() => void handleSavePdpVoucher(v)}
+                      aria-label={
+                        btnState === "saved"
+                          ? `Đã lưu mã ${v.code}`
+                          : btnState === "exhausted"
+                            ? `Mã ${v.code} đã hết lượt`
+                            : `Lưu mã ${v.code}`
+                      }
+                    >
+                      {btnState === "saved" ? (
+                        <>
+                          <Check className="size-3.5" aria-hidden="true" />
+                          <span>Đã lưu</span>
+                        </>
+                      ) : btnState === "saving" ? (
+                        "Đang lưu..."
+                      ) : btnState === "exhausted" ? (
+                        "Hết lượt"
+                      ) : (
+                        "Lưu"
+                      )}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

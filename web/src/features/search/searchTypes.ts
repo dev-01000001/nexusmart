@@ -107,6 +107,7 @@ export interface SearchSuggestion {
 
 export interface NormalizedSuggestResponse {
   suggestions: SearchSuggestion[];
+  trending: string[];
 }
 
 export interface SiteSearchBarProps {
@@ -485,14 +486,31 @@ export function normalizeSearchResponse(
   };
 }
 
+function normalizeTrendingTerms(raw: unknown, maxItems = 8): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of raw) {
+    const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
 export function normalizeSuggestResponse(
   raw: unknown,
   opts: { shopId?: string } = {}
 ): NormalizedSuggestResponse {
   const obj = asRecord(raw);
-  if (!obj) return { suggestions: [] };
+  if (!obj) return { suggestions: [], trending: [] };
 
   const requiredShop = cleanText(opts.shopId, 128);
+  const trending = normalizeTrendingTerms(obj.trending);
   const seen = new Set<string>();
   const suggestions: SearchSuggestion[] = [];
 
@@ -503,6 +521,33 @@ export function normalizeSuggestResponse(
     seen.add(dedupeKey);
     suggestions.push(item);
   };
+
+  // Idempotent pass-through for already-normalized BFF `{ suggestions, trending }` responses.
+  if (Array.isArray(obj.suggestions)) {
+    for (const entry of obj.suggestions) {
+      if (suggestions.length >= 8) break;
+      const rec = asRecord(entry);
+      if (!rec) continue;
+      const text = cleanText(rec.text, MAX_SUGGEST_QUERY_LEN);
+      if (!text) continue;
+      const rawKind = cleanText(rec.kind, 32).toLowerCase();
+      const kind: SearchSuggestion["kind"] =
+        rawKind === "product" || rawKind === "category" || rawKind === "query" ? rawKind : "query";
+      const productId = cleanText(rec.productId, 128) || undefined;
+      const slug = cleanText(rec.slug, 200) || undefined;
+      const categorySlug = cleanText(rec.categorySlug, 100) || undefined;
+      const price = parseNonNegativeInt(rec.minPriceVnd);
+      push({
+        text,
+        kind,
+        ...(productId ? { productId } : {}),
+        ...(slug ? { slug } : {}),
+        ...(categorySlug ? { categorySlug } : {}),
+        ...(price && price > 0 ? { minPriceVnd: price } : {}),
+      });
+    }
+    return { suggestions, trending };
+  }
 
   const hasGatewayShape =
     Array.isArray(obj.products) ||
@@ -561,36 +606,10 @@ export function normalizeSuggestResponse(
       }
     }
 
-    return { suggestions };
+    return { suggestions, trending };
   }
 
-  // Idempotent pass-through for already-normalized BFF `{ suggestions }` responses.
-  if (Array.isArray(obj.suggestions)) {
-    for (const entry of obj.suggestions) {
-      if (suggestions.length >= 8) break;
-      const rec = asRecord(entry);
-      if (!rec) continue;
-      const text = cleanText(rec.text, MAX_SUGGEST_QUERY_LEN);
-      if (!text) continue;
-      const rawKind = cleanText(rec.kind, 32).toLowerCase();
-      const kind: SearchSuggestion["kind"] =
-        rawKind === "product" || rawKind === "category" || rawKind === "query" ? rawKind : "query";
-      const productId = cleanText(rec.productId, 128) || undefined;
-      const slug = cleanText(rec.slug, 200) || undefined;
-      const categorySlug = cleanText(rec.categorySlug, 100) || undefined;
-      const price = parseNonNegativeInt(rec.minPriceVnd);
-      push({
-        text,
-        kind,
-        ...(productId ? { productId } : {}),
-        ...(slug ? { slug } : {}),
-        ...(categorySlug ? { categorySlug } : {}),
-        ...(price && price > 0 ? { minPriceVnd: price } : {}),
-      });
-    }
-  }
-
-  return { suggestions };
+  return { suggestions, trending };
 }
 
 export function buildSearchFilterUrl(params: {
@@ -866,4 +885,69 @@ export function addRecentSearch(
   const lower = clean.toLowerCase();
   const rest = existing.filter((entry) => entry.toLowerCase() !== lower);
   return [clean, ...rest].slice(0, maxItems);
+}
+
+/** Parse server `/api/search/history` `{ items: [{ id, query, created_at }] }` into clean queries. */
+export function normalizeSearchHistoryResponse(
+  raw: unknown,
+  maxItems = MAX_RECENT_SEARCHES
+): string[] {
+  const obj = asRecord(raw);
+  if (!obj || !Array.isArray(obj.items)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of obj.items) {
+    const rawQuery = typeof entry === "string" ? entry : asRecord(entry)?.query;
+    const text = cleanText(rawQuery, MAX_SUGGEST_QUERY_LEN);
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+/** Merge primary (most recent local) and secondary (server-synced) histories without duplicates. */
+export function mergeRecentSearches(
+  primary: readonly string[],
+  secondary: readonly string[],
+  maxItems = MAX_RECENT_SEARCHES
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const list of [primary, secondary]) {
+    for (const entry of list) {
+      const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
+      if (!text) continue;
+      const key = text.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(text);
+      if (out.length >= maxItems) return out;
+    }
+  }
+  return out;
+}
+
+/** Remove trending keywords already displayed in recent searches (case-insensitive). */
+export function filterDistinctTrending(
+  trending: readonly string[],
+  recent: readonly string[],
+  maxItems = 8
+): string[] {
+  const recentSet = new Set(recent.map((q) => q.toLowerCase()));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of trending) {
+    const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (recentSet.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= maxItems) break;
+  }
+  return out;
 }

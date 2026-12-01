@@ -19,6 +19,7 @@ import { safeNextPath } from "./accountTypes";
 import {
   resolvePostLoginPath,
   resolvePostRegisterPath,
+  resolvePostVerifyLoginHref,
   shouldProbeMyShopAfterLogin,
   type AuthVariant,
 } from "./authRedirect";
@@ -626,18 +627,15 @@ function RegisterFormInner({
         }
       }
 
-      const params = new URLSearchParams({ verified: "1", email: cleanEmail });
-      const postVerifyNext =
-        nextParam ||
-        (afterRegisterHref
-          ? resolvePostRegisterPath({
-              afterRegisterHref,
-              fallbackDest: "",
-              suggestedShopName: registerShopName,
-            })
-          : "");
-      if (postVerifyNext) params.set("next", postVerifyNext);
-      router.push(`${loginHref}?${params.toString()}`);
+      router.push(
+        resolvePostVerifyLoginHref({
+          loginHref,
+          email: cleanEmail,
+          nextParam,
+          afterRegisterHref,
+          suggestedShopName: registerShopName,
+        })
+      );
     } catch (err) {
       setFieldErrors({
         otp:

@@ -6,6 +6,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   addRecentSearch,
   buildSearchFilterUrl,
+  filterDistinctTrending,
+  mergeRecentSearches,
+  normalizeSearchHistoryResponse,
   normalizeSearchResponse,
   normalizeSuggestResponse,
   parseMinRatingX100,
@@ -33,6 +36,9 @@ registerHooks({
     }
     if (specifier === "@/lib/server/http") {
       return { url: "mock:///http", shortCircuit: true };
+    }
+    if (specifier === "@/lib/server/errors") {
+      return nextResolve(pathToFileURL(resolve(WEB_SRC, "lib/server/errors.ts")).href, context);
     }
     if (specifier === "@/features/search/searchTypes") {
       return nextResolve(pathToFileURL(resolve(__dirname, "searchTypes.ts")).href, context);
@@ -444,7 +450,7 @@ test("GET /api/search route forwards gateway query param names (category_slug, m
 
   assert.equal(captured.length, 1);
   assert.equal(captured[0].path, "/api/v1/search");
-  assert.equal(captured[0].opts.auth, "none");
+  assert.equal(captured[0].opts.auth, undefined);
   assert.deepEqual(captured[0].opts.query, {
     q: "ao thun",
     shop_id: "shop-a",
@@ -919,5 +925,111 @@ test("resolveSearchPropSync preserves initialPage=2 on mount and only resets whe
       nextInitialPage: 1,
     }),
     { nextPage: 1 }
+  );
+});
+
+test("UC-B12: GET /api/search falls back to anonymous auth when session is unauthenticated", async () => {
+  const { GET } = await import(pathToFileURL(resolve(WEB_SRC, "app/api/search/route.ts")).href);
+  const { GatewayError } = await import(
+    pathToFileURL(resolve(WEB_SRC, "lib/server/errors.ts")).href
+  );
+
+  const calls = [];
+  globalThis.__testSearchSite = () => ({
+    siteId: "site-a",
+    shopId: "shop-a",
+    host: "bach-dang.nexusmart.localhost",
+  });
+  globalThis.__testSearchGw = async (path, opts) => {
+    calls.push({ path, auth: opts?.auth });
+    if (opts?.auth !== "none") {
+      throw new GatewayError("unauthenticated", "UNAUTHENTICATED");
+    }
+    return { items: [], total: 0, page: 1, page_size: 12 };
+  };
+
+  const res = await GET({
+    nextUrl: new URL("http://bach-dang.nexusmart.localhost/api/search?q=binh+gom"),
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(calls, [
+    { path: "/api/v1/search", auth: undefined },
+    { path: "/api/v1/search", auth: "none" },
+  ]);
+});
+
+test("UC-B12: GET /api/search/suggest forwards empty q for shop-scoped trending without fabricating keywords", async () => {
+  const { GET } = await import(
+    pathToFileURL(resolve(WEB_SRC, "app/api/search/suggest/route.ts")).href
+  );
+
+  const captured = [];
+  globalThis.__testSearchSite = () => ({
+    siteId: "site-gom",
+    shopId: "shop-gom",
+    host: "gom.nexusmart.localhost",
+  });
+  globalThis.__testSearchGw = async (path, opts) => {
+    captured.push({ path, opts });
+    return {
+      keywords: [],
+      categories: [],
+      shops: [],
+      trending: ["bình gốm men lam", "ấm trà tử sa", "Bình Gốm Men Lam"],
+      products: [],
+    };
+  };
+
+  const res = await GET({
+    nextUrl: new URL("http://gom.nexusmart.localhost/api/search/suggest?shop_id=evil-other"),
+  });
+  assert.equal(res.status, 200);
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].path, "/api/v1/search/suggest");
+  assert.deepEqual(captured[0].opts.query, { q: undefined, shop_id: "shop-gom" });
+
+  const body = await res.json();
+  assert.deepEqual(body.trending, ["bình gốm men lam", "ấm trà tử sa"]);
+
+  // When backend has no trending terms, returns empty array (never fabricates hot keywords).
+  globalThis.__testSearchGw = async () => ({
+    keywords: [],
+    categories: [],
+    shops: [],
+    trending: [],
+    products: [],
+  });
+  const emptyRes = await GET({
+    nextUrl: new URL("http://gom.nexusmart.localhost/api/search/suggest"),
+  });
+  const emptyBody = await emptyRes.json();
+  assert.deepEqual(emptyBody.trending, []);
+});
+
+test("UC-B12: search history normalization, merging, and distinct trending filtering", () => {
+  assert.deepEqual(
+    normalizeSearchHistoryResponse({
+      items: [
+        { id: "1", query: "  bình gốm  " },
+        { id: "2", query: "BÌNH GỐM" },
+        { id: "3", query: "ấm trà" },
+        { id: "4", query: "   " },
+      ],
+    }),
+    ["bình gốm", "ấm trà"]
+  );
+  assert.deepEqual(normalizeSearchHistoryResponse(null), []);
+
+  assert.deepEqual(
+    mergeRecentSearches(["ấm trà", "tách trà"], ["ẤM TRÀ", "bình gốm", "đĩa gốm"]),
+    ["ấm trà", "tách trà", "bình gốm", "đĩa gốm"]
+  );
+
+  assert.deepEqual(
+    filterDistinctTrending(
+      ["Bình gốm", "đèn xông tinh dầu", "Đèn Xông Tinh Dầu", "ly gốm"],
+      ["bình gốm"]
+    ),
+    ["đèn xông tinh dầu", "ly gốm"]
   );
 });
