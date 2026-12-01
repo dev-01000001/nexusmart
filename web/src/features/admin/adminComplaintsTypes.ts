@@ -443,6 +443,14 @@ export function validateCategoryInput(input: unknown): ValidationResult<Validate
   };
 }
 
+export const MAX_VOUCHER_INT32 = 2_147_483_647;
+
+const RFC3339_WITH_TZ_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
+
+function normalizeVoucherIsoPreservingPrecision(raw: string, parsedMs: number): string {
+  return RFC3339_WITH_TZ_RE.test(raw) ? raw : new Date(parsedMs).toISOString();
+}
+
 export function validateAdminVoucherInput(
   input: unknown
 ): ValidationResult<ValidatedAdminVoucherInput> {
@@ -502,20 +510,8 @@ export function validateAdminVoucherInput(
       };
     }
     valueVnd = rec.value_vnd;
-    if (rec.max_discount_vnd !== undefined && rec.max_discount_vnd !== null) {
-      if (
-        typeof rec.max_discount_vnd !== "number" ||
-        !Number.isSafeInteger(rec.max_discount_vnd) ||
-        rec.max_discount_vnd < 0
-      ) {
-        return {
-          ok: false,
-          code: "INVALID_MAX_DISCOUNT_VND",
-          message: "Giảm tối đa phải là số nguyên VND không âm.",
-        };
-      }
-      maxDiscountVnd = rec.max_discount_vnd;
-    }
+    // FIXED discount does not use max_discount_vnd; always normalize to 0 and ignore hidden UI input.
+    maxDiscountVnd = 0;
   } else {
     if (
       typeof rec.discount_percent !== "number" ||
@@ -553,11 +549,16 @@ export function validateAdminVoucherInput(
     };
   }
 
-  if (typeof rec.quota !== "number" || !Number.isSafeInteger(rec.quota) || rec.quota < 1) {
+  if (
+    typeof rec.quota !== "number" ||
+    !Number.isSafeInteger(rec.quota) ||
+    rec.quota < 1 ||
+    rec.quota > MAX_VOUCHER_INT32
+  ) {
     return {
       ok: false,
       code: "INVALID_QUOTA",
-      message: "Tổng số lượt sử dụng phải là số nguyên lớn hơn hoặc bằng 1.",
+      message: "Tổng số lượt sử dụng phải là số nguyên từ 1 đến 2.147.483.647.",
     };
   }
 
@@ -566,12 +567,13 @@ export function validateAdminVoucherInput(
     typeof rawPerUser !== "number" ||
     !Number.isSafeInteger(rawPerUser) ||
     rawPerUser < 1 ||
+    rawPerUser > MAX_VOUCHER_INT32 ||
     rawPerUser > rec.quota
   ) {
     return {
       ok: false,
       code: "INVALID_PER_USER_LIMIT",
-      message: "Giới hạn mỗi người phải là số nguyên từ 1 đến tổng số lượt.",
+      message: "Giới hạn mỗi người phải là số nguyên từ 1 đến tổng số lượt (tối đa 2.147.483.647).",
     };
   }
 
@@ -629,7 +631,13 @@ export function validateAdminVoucherInput(
  */
 export function validateAdminVoucherUpdateInput(
   input: unknown,
-  opts?: { existingStartsAt?: string | null; minQuota?: number; minBudgetVnd?: number }
+  opts?: {
+    existingStartsAt?: string | null;
+    isUsed?: boolean;
+    minQuota?: number;
+    minBudgetVnd?: number;
+    minEndsAt?: string | null;
+  }
 ): ValidationResult<ValidatedAdminVoucherUpdateInput> {
   const rec = asRecord(input);
   const name = asString(rec.name);
@@ -641,11 +649,16 @@ export function validateAdminVoucherUpdateInput(
     };
   }
 
-  if (typeof rec.quota !== "number" || !Number.isSafeInteger(rec.quota) || rec.quota < 1) {
+  if (
+    typeof rec.quota !== "number" ||
+    !Number.isSafeInteger(rec.quota) ||
+    rec.quota < 1 ||
+    rec.quota > MAX_VOUCHER_INT32
+  ) {
     return {
       ok: false,
       code: "INVALID_QUOTA",
-      message: "Tổng số lượt sử dụng phải là số nguyên lớn hơn hoặc bằng 1.",
+      message: "Tổng số lượt sử dụng phải là số nguyên từ 1 đến 2.147.483.647.",
     };
   }
   if (typeof opts?.minQuota === "number" && rec.quota < opts.minQuota) {
@@ -664,16 +677,23 @@ export function validateAdminVoucherUpdateInput(
       message: "Ngân sách tối đa phải là số nguyên VND không âm.",
     };
   }
+  if (opts?.isUsed && opts.minBudgetVnd === 0 && rawBudget !== 0) {
+    return {
+      ok: false,
+      code: "INVALID_BUDGET_VND",
+      message: "Mã đang không giới hạn ngân sách và đã có lượt dùng nên không thể đặt trần mới.",
+    };
+  }
   if (
     typeof opts?.minBudgetVnd === "number" &&
     opts.minBudgetVnd > 0 &&
-    rawBudget > 0 &&
     rawBudget < opts.minBudgetVnd
   ) {
     return {
       ok: false,
       code: "INVALID_BUDGET_VND",
-      message: "Ngân sách tối đa không được giảm thấp hơn mức cũ khi mã đã có lượt sử dụng.",
+      message:
+        "Ngân sách tối đa không được giảm thấp hơn mức cũ hoặc bỏ trần khi mã đã có lượt sử dụng.",
     };
   }
 
@@ -685,6 +705,17 @@ export function validateAdminVoucherUpdateInput(
       code: "INVALID_VOUCHER_WINDOW",
       message: "Thời gian kết thúc mã giảm giá chưa hợp lệ.",
     };
+  }
+  const minEndsAt = asString(opts?.minEndsAt);
+  if (minEndsAt && endsAt !== minEndsAt) {
+    const minEndMs = Date.parse(minEndsAt);
+    if (!Number.isNaN(minEndMs) && endMs < minEndMs) {
+      return {
+        ok: false,
+        code: "INVALID_VOUCHER_WINDOW",
+        message: "Không thể rút ngắn thời gian kết thúc khi mã đã có lượt sử dụng.",
+      };
+    }
   }
 
   const startsAtRaw = asString(rec.starts_at);
@@ -706,7 +737,7 @@ export function validateAdminVoucherUpdateInput(
         message: "Thời gian kết thúc phải sau thời gian bắt đầu.",
       };
     }
-    normalizedStartsAt = new Date(sMs).toISOString();
+    normalizedStartsAt = normalizeVoucherIsoPreservingPrecision(startsAtRaw, sMs);
   } else if (compareStartIso) {
     const sMs = Date.parse(compareStartIso);
     if (!Number.isNaN(sMs) && endMs <= sMs) {
@@ -723,7 +754,7 @@ export function validateAdminVoucherUpdateInput(
     quota: rec.quota,
     budget_vnd: rawBudget,
     ...(normalizedStartsAt ? { starts_at: normalizedStartsAt } : {}),
-    ends_at: new Date(endMs).toISOString(),
+    ends_at: normalizeVoucherIsoPreservingPrecision(endsAt, endMs),
   };
 
   if (rec.discount_type !== undefined) {
@@ -751,15 +782,8 @@ export function validateAdminVoucherUpdateInput(
       }
       out.value_vnd = rec.value_vnd;
       out.discount_percent = 0;
-      const maxDisc = rec.max_discount_vnd ?? 0;
-      if (typeof maxDisc !== "number" || !Number.isSafeInteger(maxDisc) || maxDisc < 0) {
-        return {
-          ok: false,
-          code: "INVALID_MAX_DISCOUNT_VND",
-          message: "Giảm tối đa phải là số nguyên VND không âm.",
-        };
-      }
-      out.max_discount_vnd = maxDisc;
+      // FIXED discount does not use max_discount_vnd; always normalize to 0 and ignore hidden UI input.
+      out.max_discount_vnd = 0;
     } else {
       if (
         typeof rec.discount_percent !== "number" ||
@@ -810,12 +834,14 @@ export function validateAdminVoucherUpdateInput(
       typeof rec.per_user_limit !== "number" ||
       !Number.isSafeInteger(rec.per_user_limit) ||
       rec.per_user_limit < 1 ||
+      rec.per_user_limit > MAX_VOUCHER_INT32 ||
       rec.per_user_limit > rec.quota
     ) {
       return {
         ok: false,
         code: "INVALID_PER_USER_LIMIT",
-        message: "Giới hạn mỗi người phải là số nguyên từ 1 đến tổng số lượt.",
+        message:
+          "Giới hạn mỗi người phải là số nguyên từ 1 đến tổng số lượt (tối đa 2.147.483.647).",
       };
     }
     out.per_user_limit = rec.per_user_limit;

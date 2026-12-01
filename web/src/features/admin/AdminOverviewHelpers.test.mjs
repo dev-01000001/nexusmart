@@ -266,3 +266,23 @@ test("UC-A06: chart metric selector merges full daily metrics including user_sta
   assert.ok(src.includes("buildAdminChartMetricView("));
   assert.ok(src.includes("Chọn chỉ số biểu đồ"));
 });
+
+test("Review #9: daily breakdown table renders <table> directly inside the scroll container so sticky header/footer work", () => {
+  const src = readFileSync(resolve(__dirname, "AdminOverviewClient.tsx"), "utf8");
+  const start = src.indexOf("UC-A06 Daily Platform Breakdown Table");
+  const end = src.indexOf("</Card>", start);
+  assert.ok(start > 0 && end > start, "locate daily platform breakdown card");
+  const block = src.slice(start, end);
+
+  assert.equal(
+    block.includes("<Table "),
+    false,
+    "daily breakdown table must not wrap inside shadcn <Table> (whose inner overflow-x-auto breaks position: sticky)"
+  );
+  assert.ok(
+    block.includes("<table") && block.includes('aria-label="Bảng số liệu vận hành theo ngày"'),
+    "daily breakdown table should render a direct <table> inside the scroll container"
+  );
+  assert.ok(block.includes("max-h-[360px]") && block.includes("overflow-auto"));
+  assert.ok(block.includes("sticky top-0") && block.includes("sticky bottom-0"));
+});

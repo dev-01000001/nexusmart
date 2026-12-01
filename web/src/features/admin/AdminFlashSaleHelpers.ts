@@ -1,8 +1,12 @@
 // Pure validation and display helpers for Admin Flash Sale (/admin/flash-sale).
 // Zero I/O, zero DOM, safe for server components, route handlers, client components, and Node tests.
 import { formatInt } from "../../lib/format.ts";
-import type { PillTone } from "./adminMeta.ts";
-import type { ValidationResult } from "./adminComplaintsTypes.ts";
+import { isoToVnLocalInput, localVnInputToIso, type PillTone } from "./adminMeta.ts";
+import type {
+  AdminVoucherDiscountType,
+  AdminVoucherScope,
+  ValidationResult,
+} from "./adminComplaintsTypes.ts";
 import { isValidAdminPathId } from "./AdminReturnsHelpers.ts";
 
 export const MAX_FLASH_SALE_DISCOUNT_PERCENT = 90;
@@ -568,5 +572,125 @@ export function buildPlatformVouchersSummary(
     totalUsedBudgetVnd,
     totalCappedBudgetVnd,
     hasUnlimitedBudgetVoucher,
+  };
+}
+
+export interface AdminVoucherFormState {
+  code: string;
+  name: string;
+  scope: AdminVoucherScope;
+  discountType: AdminVoucherDiscountType;
+  valueVnd: string;
+  discountPercent: string;
+  maxDiscountVnd: string;
+  minOrderVnd: string;
+  quota: string;
+  perUserLimit: string;
+  budgetVnd: string;
+  startLocal: string;
+  endLocal: string;
+}
+
+export function parseStrictWholeNumber(raw: string): number {
+  const clean = raw.trim();
+  if (!clean) return Number.NaN;
+  if (!/^\d+$/.test(clean)) return Number.NaN;
+  const n = Number(clean);
+  return Number.isSafeInteger(n) ? n : Number.NaN;
+}
+
+/**
+ * Preserves the exact backend ISO timestamp (including seconds/sub-seconds) when the user did not
+ * modify the minute-resolution `<input type="datetime-local">` field.
+ */
+export function resolveVoucherSubmitTimestamp(
+  localValue: string,
+  originalIso: string | null | undefined
+): string {
+  const trimmedLocal = localValue.trim();
+  const trimmedOriginal = (originalIso ?? "").trim();
+  if (trimmedOriginal && trimmedLocal && trimmedLocal === isoToVnLocalInput(trimmedOriginal)) {
+    return trimmedOriginal;
+  }
+  return localVnInputToIso(trimmedLocal);
+}
+
+/**
+ * Builds the raw POST /api/admin/vouchers payload from form state.
+ * For `FIXED` vouchers, always sends `max_discount_vnd: 0` and ignores the hidden field.
+ */
+export function buildAdminVoucherCreatePayload(form: AdminVoucherFormState) {
+  const quota = parseStrictWholeNumber(form.quota);
+  const budgetVnd = form.budgetVnd.trim() === "" ? 0 : parseStrictWholeNumber(form.budgetVnd);
+  const minOrderVnd = form.minOrderVnd.trim() === "" ? 0 : parseStrictWholeNumber(form.minOrderVnd);
+  const perUserLimit = parseStrictWholeNumber(form.perUserLimit);
+  return {
+    code: form.code.trim().toUpperCase(),
+    name: form.name.trim(),
+    scope: form.scope,
+    discount_type: form.discountType,
+    value_vnd: form.discountType === "FIXED" ? parseStrictWholeNumber(form.valueVnd) : 0,
+    discount_percent:
+      form.discountType === "PERCENT" ? parseStrictWholeNumber(form.discountPercent) : 0,
+    max_discount_vnd:
+      form.discountType === "PERCENT" ? parseStrictWholeNumber(form.maxDiscountVnd) : 0,
+    min_order_vnd: minOrderVnd,
+    quota,
+    per_user_limit: perUserLimit,
+    budget_vnd: budgetVnd,
+    starts_at: localVnInputToIso(form.startLocal),
+    ends_at: localVnInputToIso(form.endLocal),
+  };
+}
+
+/**
+ * Builds the raw PUT /api/admin/vouchers/[id] payload from form state and the existing voucher.
+ * - Preserves exact `ends_at` (and `starts_at` on unused edits) when unchanged on the form.
+ * - Keeps `budget_vnd: 0` when editing a used unlimited-budget voucher.
+ * - For `FIXED` vouchers (unused edit), always sends `max_discount_vnd: 0` and ignores the hidden field.
+ */
+export function buildAdminVoucherUpdatePayload(
+  form: AdminVoucherFormState,
+  editingVoucher: {
+    used_count: number;
+    budget_vnd?: number;
+    starts_at?: string | null;
+    ends_at?: string | null;
+  }
+) {
+  const isUsed = editingVoucher.used_count > 0;
+  const quota = parseStrictWholeNumber(form.quota);
+  const currentBudget = editingVoucher.budget_vnd ?? 0;
+  const budgetVnd =
+    isUsed && currentBudget === 0
+      ? 0
+      : form.budgetVnd.trim() === ""
+        ? 0
+        : parseStrictWholeNumber(form.budgetVnd);
+  const endsIso = resolveVoucherSubmitTimestamp(form.endLocal, editingVoucher.ends_at);
+
+  if (isUsed) {
+    return {
+      name: form.name.trim(),
+      quota,
+      budget_vnd: budgetVnd,
+      ends_at: endsIso,
+    };
+  }
+
+  return {
+    name: form.name.trim(),
+    discount_type: form.discountType,
+    value_vnd: form.discountType === "FIXED" ? parseStrictWholeNumber(form.valueVnd) : 0,
+    discount_percent:
+      form.discountType === "PERCENT" ? parseStrictWholeNumber(form.discountPercent) : 0,
+    max_discount_vnd:
+      form.discountType === "PERCENT" ? parseStrictWholeNumber(form.maxDiscountVnd) : 0,
+    min_order_vnd: form.minOrderVnd.trim() === "" ? 0 : parseStrictWholeNumber(form.minOrderVnd),
+    quota,
+    per_user_limit: parseStrictWholeNumber(form.perUserLimit),
+    budget_vnd: budgetVnd,
+    starts_at: resolveVoucherSubmitTimestamp(form.startLocal, editingVoucher.starts_at),
+    ends_at: endsIso,
   };
 }

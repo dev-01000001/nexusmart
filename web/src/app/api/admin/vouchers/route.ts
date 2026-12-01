@@ -52,7 +52,7 @@ export const POST = apiRoute(
     const raw = await readJson<unknown>(req);
     const parsed = validateAdminVoucherInput(raw);
     if (!parsed.ok) {
-      throw new GatewayError("invalid", parsed.code);
+      throw new GatewayError("invalid", parsed.code, "", "", { safeMessage: parsed.message });
     }
 
     const data = await gw<{ voucher: AdminVoucher }>("/api/v1/admin/vouchers", {

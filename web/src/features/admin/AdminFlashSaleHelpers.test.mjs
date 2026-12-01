@@ -6,6 +6,8 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   FLASH_SALE_AUTO_REFRESH_INTERVAL_MS,
+  buildAdminVoucherCreatePayload,
+  buildAdminVoucherUpdatePayload,
   buildFlashSaleWindowSummary,
   buildPlatformVouchersSummary,
   canEndFlashSaleEarly,
@@ -16,11 +18,13 @@ import {
   hasLivePromotionCampaign,
   loadAdminFlashSaleItems,
   mergeFlashSaleItems,
+  resolveVoucherSubmitTimestamp,
   validateApproveFlashSaleItemInput,
   validateCreateFlashSaleInput,
   validateFlashSaleItemStatusFilter,
 } from "./AdminFlashSaleHelpers.ts";
 import {
+  MAX_VOUCHER_INT32,
   validateAdminVoucherInput,
   validateAdminVoucherUpdateInput,
 } from "./adminComplaintsTypes.ts";
@@ -658,4 +662,295 @@ test("UC-A07 B5: live campaign detection, >=30s auto-refresh interval, and post-
   assert.ok(clientSrc.includes("hasLivePromotionCampaign("));
   assert.ok(clientSrc.includes("buildFlashSaleWindowSummary("));
   assert.ok(clientSrc.includes("buildPlatformVouchersSummary("));
+});
+
+test("Review #2/#7/#11: used voucher edit rules, FIXED max_discount_vnd=0, and int32 quota/per_user_limit caps", () => {
+  // #2 (c): used voucher with finite budget cap (> 0) must reject lowering budget_vnd to 0
+  const dropBudgetToZero = validateAdminVoucherUpdateInput(
+    {
+      name: "Hạ ngân sách về 0",
+      quota: 500,
+      budget_vnd: 0,
+      ends_at: "2026-12-20T05:00:00Z",
+    },
+    {
+      existingStartsAt: "2026-12-03T05:00:00Z",
+      isUsed: true,
+      minQuota: 500,
+      minBudgetVnd: 10_000_000,
+      minEndsAt: "2026-12-10T16:59:59.999Z",
+    }
+  );
+  assert.equal(dropBudgetToZero.ok, false);
+  if (!dropBudgetToZero.ok) assert.equal(dropBudgetToZero.code, "INVALID_BUDGET_VND");
+
+  // #2 (b): used voucher with unlimited budget (budget_vnd === 0) must reject adding a finite cap (> 0)
+  const addCapToUnlimited = validateAdminVoucherUpdateInput(
+    {
+      name: "Thêm trần cho mã không giới hạn",
+      quota: 500,
+      budget_vnd: 5_000_000,
+      ends_at: "2026-12-20T05:00:00Z",
+    },
+    {
+      existingStartsAt: "2026-12-03T05:00:00Z",
+      isUsed: true,
+      minQuota: 500,
+      minBudgetVnd: 0,
+      minEndsAt: "2026-12-10T16:59:59.999Z",
+    }
+  );
+  assert.equal(addCapToUnlimited.ok, false);
+  if (!addCapToUnlimited.ok) assert.equal(addCapToUnlimited.code, "INVALID_BUDGET_VND");
+
+  // #2 (b) allowed: used voucher with unlimited budget keeping budget_vnd === 0 succeeds
+  const keepUnlimited = validateAdminVoucherUpdateInput(
+    {
+      name: "Giữ không giới hạn",
+      quota: 600,
+      budget_vnd: 0,
+      ends_at: "2026-12-10T16:59:59.123456Z",
+    },
+    {
+      existingStartsAt: "2026-12-03T05:00:00Z",
+      isUsed: true,
+      minQuota: 500,
+      minBudgetVnd: 0,
+      minEndsAt: "2026-12-10T16:59:59.123456Z",
+    }
+  );
+  assert.equal(keepUnlimited.ok, true);
+  if (keepUnlimited.ok) {
+    // Must preserve exact RFC3339Nano ends_at verbatim so backend does not see truncation
+    assert.equal(keepUnlimited.value.ends_at, "2026-12-10T16:59:59.123456Z");
+  }
+
+  // #2 (a): shortening ends_at (including minute-truncating :59.999Z -> :00.000Z) must be rejected
+  const shortenEndsAt = validateAdminVoucherUpdateInput(
+    {
+      name: "Rút ngắn do cắt giây",
+      quota: 500,
+      budget_vnd: 10_000_000,
+      ends_at: "2026-12-10T16:59:00.000Z",
+    },
+    {
+      existingStartsAt: "2026-12-03T05:00:00Z",
+      isUsed: true,
+      minQuota: 500,
+      minBudgetVnd: 10_000_000,
+      minEndsAt: "2026-12-10T16:59:59.999Z",
+    }
+  );
+  assert.equal(shortenEndsAt.ok, false);
+  if (!shortenEndsAt.ok) assert.equal(shortenEndsAt.code, "INVALID_VOUCHER_WINDOW");
+
+  // #7: FIXED create/update always normalizes max_discount_vnd to 0 and ignores hidden field values
+  const fixedCreateWithStaleMax = validateAdminVoucherInput({
+    code: "FIXEDZERO",
+    name: "Giảm thẳng 20k",
+    scope: "PLATFORM",
+    discount_type: "FIXED",
+    value_vnd: 20_000,
+    max_discount_vnd: 50_000,
+    quota: 100,
+    per_user_limit: 1,
+    budget_vnd: 0,
+    starts_at: "2026-12-03T05:00:00Z",
+    ends_at: "2026-12-10T05:00:00Z",
+  });
+  assert.equal(fixedCreateWithStaleMax.ok, true);
+  if (fixedCreateWithStaleMax.ok) {
+    assert.equal(fixedCreateWithStaleMax.value.max_discount_vnd, 0);
+  }
+
+  const fixedCreateWithNaNMax = validateAdminVoucherInput({
+    code: "FIXEDNAN",
+    name: "Giảm thẳng ẩn max",
+    scope: "PLATFORM",
+    discount_type: "FIXED",
+    value_vnd: 20_000,
+    max_discount_vnd: Number.NaN,
+    quota: 100,
+    per_user_limit: 1,
+    budget_vnd: 0,
+    starts_at: "2026-12-03T05:00:00Z",
+    ends_at: "2026-12-10T05:00:00Z",
+  });
+  assert.equal(fixedCreateWithNaNMax.ok, true);
+  if (fixedCreateWithNaNMax.ok) {
+    assert.equal(fixedCreateWithNaNMax.value.max_discount_vnd, 0);
+  }
+
+  const fixedUpdateWithStaleMax = validateAdminVoucherUpdateInput({
+    name: "Sửa giảm thẳng",
+    discount_type: "FIXED",
+    value_vnd: 25_000,
+    max_discount_vnd: 50_000,
+    min_order_vnd: 0,
+    quota: 100,
+    per_user_limit: 1,
+    budget_vnd: 0,
+    starts_at: "2026-12-03T05:00:00Z",
+    ends_at: "2026-12-10T05:00:00Z",
+  });
+  assert.equal(fixedUpdateWithStaleMax.ok, true);
+  if (fixedUpdateWithStaleMax.ok) {
+    assert.equal(fixedUpdateWithStaleMax.value.max_discount_vnd, 0);
+  }
+
+  // #11: quota and per_user_limit must not exceed int32 max (2_147_483_647)
+  const maxInt32 = 2_147_483_647;
+  const okMaxInt32Create = validateAdminVoucherInput({
+    code: "MAXINT32",
+    name: "Giới hạn int32 hợp lệ",
+    scope: "PLATFORM",
+    discount_type: "FIXED",
+    value_vnd: 10_000,
+    quota: maxInt32,
+    per_user_limit: maxInt32,
+    starts_at: "2026-12-03T05:00:00Z",
+    ends_at: "2026-12-10T05:00:00Z",
+  });
+  assert.equal(okMaxInt32Create.ok, true);
+
+  const overflowQuotaCreate = validateAdminVoucherInput({
+    code: "OVERQUOTA",
+    name: "Quota tràn int32",
+    scope: "PLATFORM",
+    discount_type: "FIXED",
+    value_vnd: 10_000,
+    quota: maxInt32 + 1,
+    per_user_limit: 1,
+    starts_at: "2026-12-03T05:00:00Z",
+    ends_at: "2026-12-10T05:00:00Z",
+  });
+  assert.equal(overflowQuotaCreate.ok, false);
+  if (!overflowQuotaCreate.ok) assert.equal(overflowQuotaCreate.code, "INVALID_QUOTA");
+
+  const overflowQuotaUpdate = validateAdminVoucherUpdateInput({
+    name: "Quota tràn int32 khi sửa",
+    quota: maxInt32 + 1,
+    budget_vnd: 0,
+    ends_at: "2026-12-10T05:00:00Z",
+  });
+  assert.equal(overflowQuotaUpdate.ok, false);
+  if (!overflowQuotaUpdate.ok) assert.equal(overflowQuotaUpdate.code, "INVALID_QUOTA");
+
+  const overflowPerUserUpdate = validateAdminVoucherUpdateInput({
+    name: "Per-user tràn int32 khi sửa",
+    quota: 100,
+    per_user_limit: maxInt32 + 1,
+    budget_vnd: 0,
+    ends_at: "2026-12-10T05:00:00Z",
+  });
+  assert.equal(overflowPerUserUpdate.ok, false);
+  if (!overflowPerUserUpdate.ok) {
+    assert.equal(overflowPerUserUpdate.code, "INVALID_PER_USER_LIMIT");
+  }
+
+  assert.equal(MAX_VOUCHER_INT32, 2_147_483_647);
+
+  // #2 (a) form helper: unchanged endLocal keeps exact original ends_at with seconds/subseconds
+  const originalEnds = "2026-12-31T16:59:59.123456Z";
+  assert.equal(
+    resolveVoucherSubmitTimestamp(isoToVnLocalInput(originalEnds), originalEnds),
+    originalEnds
+  );
+  // Changed endLocal converts via localVnInputToIso
+  assert.equal(
+    resolveVoucherSubmitTimestamp("2027-01-01T23:59", originalEnds),
+    "2027-01-01T16:59:00.000Z"
+  );
+
+  // #7 form helper: FIXED create & unused update ALWAYS send max_discount_vnd: 0 even if hidden field has dirty text
+  const createFixedPayload = buildAdminVoucherCreatePayload({
+    code: "fix20k",
+    name: "Giảm 20k",
+    scope: "PLATFORM",
+    discountType: "FIXED",
+    valueVnd: "20000",
+    discountPercent: "10",
+    maxDiscountVnd: "abc-dirty-hidden",
+    minOrderVnd: "0",
+    quota: "100",
+    perUserLimit: "1",
+    budgetVnd: "0",
+    startLocal: "2026-12-03T12:00",
+    endLocal: "2026-12-10T23:59",
+  });
+  assert.equal(createFixedPayload.max_discount_vnd, 0);
+  assert.equal(validateAdminVoucherInput(createFixedPayload).ok, true);
+
+  const unusedEditFixedPayload = buildAdminVoucherUpdatePayload(
+    {
+      code: "FIX20K",
+      name: "Sửa giảm 20k",
+      scope: "PLATFORM",
+      discountType: "FIXED",
+      valueVnd: "25000",
+      discountPercent: "10",
+      maxDiscountVnd: "-999",
+      minOrderVnd: "0",
+      quota: "150",
+      perUserLimit: "1",
+      budgetVnd: "0",
+      startLocal: isoToVnLocalInput("2026-12-03T05:00:45.500Z"),
+      endLocal: isoToVnLocalInput(originalEnds),
+    },
+    {
+      used_count: 0,
+      budget_vnd: 0,
+      starts_at: "2026-12-03T05:00:45.500Z",
+      ends_at: originalEnds,
+    }
+  );
+  assert.equal(unusedEditFixedPayload.max_discount_vnd, 0);
+  assert.equal(unusedEditFixedPayload.starts_at, "2026-12-03T05:00:45.500Z");
+  assert.equal(unusedEditFixedPayload.ends_at, originalEnds);
+  assert.equal(validateAdminVoucherUpdateInput(unusedEditFixedPayload).ok, true);
+
+  // #2 (a)+(b) form helper: used unlimited voucher locks budget_vnd to 0 and preserves exact ends_at
+  const usedUnlimitedPayload = buildAdminVoucherUpdatePayload(
+    {
+      code: "USEDUNLIM",
+      name: "Đổi tên mã đã dùng",
+      scope: "PLATFORM",
+      discountType: "FIXED",
+      valueVnd: "20000",
+      discountPercent: "0",
+      maxDiscountVnd: "50000",
+      minOrderVnd: "0",
+      quota: "200",
+      perUserLimit: "1",
+      budgetVnd: "9999999",
+      startLocal: isoToVnLocalInput("2026-12-03T05:00:00Z"),
+      endLocal: isoToVnLocalInput(originalEnds),
+    },
+    {
+      used_count: 5,
+      budget_vnd: 0,
+      starts_at: "2026-12-03T05:00:00Z",
+      ends_at: originalEnds,
+    }
+  );
+  assert.equal(usedUnlimitedPayload.budget_vnd, 0);
+  assert.equal(usedUnlimitedPayload.ends_at, originalEnds);
+  const usedCheck = validateAdminVoucherUpdateInput(usedUnlimitedPayload, {
+    existingStartsAt: "2026-12-03T05:00:00Z",
+    isUsed: true,
+    minQuota: 100,
+    minBudgetVnd: 0,
+    minEndsAt: originalEnds,
+  });
+  assert.equal(usedCheck.ok, true);
+
+  // UI wiring assertions in AdminFlashSaleClient.tsx
+  const clientSrc = readFileSync(
+    resolve(WEB_SRC, "app/(admin)/admin/flash-sale/AdminFlashSaleClient.tsx"),
+    "utf8"
+  );
+  assert.ok(clientSrc.includes("buildAdminVoucherCreatePayload("));
+  assert.ok(clientSrc.includes("buildAdminVoucherUpdatePayload("));
+  assert.ok(clientSrc.includes("lockUnlimitedBudget"));
+  assert.ok(clientSrc.includes("MAX_VOUCHER_INT32"));
 });

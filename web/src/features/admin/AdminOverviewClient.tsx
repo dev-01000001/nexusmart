@@ -971,8 +971,15 @@ function AdminOverviewContent({
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="hidden max-h-[360px] overflow-y-auto md:block">
-              <Table aria-label="Bảng số liệu vận hành theo ngày">
+            <div
+              data-slot="table-container"
+              className="relative hidden max-h-[360px] w-full overflow-auto md:block"
+            >
+              <table
+                data-slot="table"
+                aria-label="Bảng số liệu vận hành theo ngày"
+                className="w-full caption-bottom text-sm tabular-nums"
+              >
                 <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_0_var(--border)]">
                   <TableRow>
                     <TableHead>Ngày</TableHead>
@@ -1015,7 +1022,7 @@ function AdminOverviewContent({
                     </TableRow>
                   ))}
                 </TableBody>
-                <TableFooter className="sticky bottom-0 bg-muted/95">
+                <TableFooter className="sticky bottom-0 z-10 bg-muted/95 shadow-[0_-1px_0_0_var(--border)]">
                   <TableRow>
                     <TableCell className="font-semibold">Tổng kỳ</TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">
@@ -1041,7 +1048,7 @@ function AdminOverviewContent({
                     </TableCell>
                   </TableRow>
                 </TableFooter>
-              </Table>
+              </table>
             </div>
             <div className="max-h-[360px] divide-y divide-border overflow-y-auto md:hidden">
               {dailyTable.rows.map((row) => (

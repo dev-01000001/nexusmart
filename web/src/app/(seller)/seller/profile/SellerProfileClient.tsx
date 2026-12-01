@@ -14,6 +14,16 @@ import {
   type StatusTone,
 } from "@/components/app";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +53,12 @@ import {
   type SellerAddress,
   type SellerAutoReplyConfig,
 } from "@/features/seller/sellerReturns";
+import {
+  canShopUpdatePickupAddress,
+  checkPickupAddressEligibility,
+  normalizeSellerAddressesFromBff,
+  PICKUP_ADDRESS_EFFECT_NOTE,
+} from "@/features/seller/sellerPickupAddress";
 import { CARRIER_OPTIONS, parseSellerFreeshipSettings } from "@/features/seller/types";
 import type { SellerSiteSummary } from "@/features/seller/site/siteSummary";
 
@@ -129,10 +145,10 @@ function sameCarriers(a: string[], b: string[]): boolean {
 
 function SellerProfileContent({
   initialUser,
-  shop,
+  shop: initialShop,
   shopError,
-  addresses,
-  addressesError,
+  addresses: initialAddresses,
+  addressesError: initialAddressesError,
   initialShippingSettings,
   shippingSettingsError = null,
   site,
@@ -148,6 +164,27 @@ function SellerProfileContent({
       ? tabParam
       : "shop"
   );
+
+  // Shop & pickup warehouse address state (UC-SHIP06)
+  const [shop, setShop] = useState<GwSellerShop | null>(initialShop);
+  const [addressList, setAddressList] = useState<SellerAddress[]>(initialAddresses);
+  const [addressLoadError, setAddressLoadError] = useState<string | null>(initialAddressesError);
+  const [addressesLoading, setAddressesLoading] = useState(false);
+  const [pendingPickupAddress, setPendingPickupAddress] = useState<SellerAddress | null>(null);
+  const [pickupSaving, setPickupSaving] = useState(false);
+  const [pickupError, setPickupError] = useState("");
+
+  useEffect(() => {
+    setShop(initialShop);
+  }, [initialShop]);
+
+  useEffect(() => {
+    setAddressList(initialAddresses);
+  }, [initialAddresses]);
+
+  useEffect(() => {
+    setAddressLoadError(initialAddressesError);
+  }, [initialAddressesError]);
 
   // Owner contact state
   const [owner, setOwner] = useState<SessionUser>(initialUser);
@@ -374,9 +411,54 @@ function SellerProfileContent({
   const shopStatusMeta = shop ? getShopStatusLabel(shop.status) : null;
   const siteMeta = siteStateLabel(site.state);
   const safeLicenseUrl = sanitizeSafeUrl(shop?.business_license_doc);
-  const pickupAddress = addresses.find(
+  const pickupAddress = addressList.find(
     (a) => shop?.pickup_address_id && a.id === shop.pickup_address_id
   );
+  const canChangePickup = canShopUpdatePickupAddress(shop?.status);
+
+  const reloadAddresses = useCallback(async () => {
+    setAddressesLoading(true);
+    setAddressLoadError(null);
+    try {
+      const res = await api<{ addresses?: unknown[] }>("/api/auth/addresses");
+      setAddressList(normalizeSellerAddressesFromBff(res.addresses));
+    } catch (err) {
+      setAddressLoadError(
+        getErrorMessage(err, "Không thể tải danh sách địa chỉ. Vui lòng thử lại.")
+      );
+    } finally {
+      setAddressesLoading(false);
+    }
+  }, []);
+
+  const handleConfirmPickupAddress = async () => {
+    if (!pendingPickupAddress || pickupSaving) return;
+    const eligibility = checkPickupAddressEligibility(pendingPickupAddress);
+    if (!eligibility.eligible) {
+      setPickupError(
+        eligibility.reason ?? "Địa chỉ chưa đủ thông tin tỉnh/thành phố và phường/xã."
+      );
+      return;
+    }
+    setPickupSaving(true);
+    setPickupError("");
+    try {
+      const res = await api<{ shop?: GwSellerShop | null }>("/api/seller/shop/pickup-address", {
+        method: "PATCH",
+        body: { address_id: pendingPickupAddress.id },
+      });
+      if (res?.shop) {
+        setShop(res.shop);
+      }
+      setPendingPickupAddress(null);
+      showToast("Đã cập nhật địa chỉ kho lấy hàng.");
+      router.refresh();
+    } catch (err) {
+      setPickupError(getErrorMessage(err, "Không thể đổi địa chỉ kho lấy hàng. Vui lòng thử lại."));
+    } finally {
+      setPickupSaving(false);
+    }
+  };
 
   const submitOwnerContact = async () => {
     if (profileSaving) return;
@@ -592,7 +674,7 @@ function SellerProfileContent({
               <TabsTrigger value="warehouse" className="min-h-10 gap-1.5 md:min-h-8">
                 <span>Kho lấy hàng</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {formatInt(addresses.length)}
+                  {formatInt(addressList.length)}
                 </span>
               </TabsTrigger>
               <TabsTrigger value="autoreply" className="min-h-10 md:min-h-8">
@@ -697,10 +779,22 @@ function SellerProfileContent({
                         </div>
                         <div className="flex flex-col gap-1 py-2.5 last:pb-0 sm:flex-row sm:justify-between sm:gap-4">
                           <dt className="text-[13px] text-muted-foreground">Kho mặc định</dt>
-                          <dd className="text-foreground sm:max-w-[65%] sm:text-right">
-                            {pickupAddress
-                              ? formatSellerAddressLine(pickupAddress)
-                              : shop.pickup_address_id || "Chưa thiết lập"}
+                          <dd className="space-y-1.5 text-foreground sm:max-w-[65%] sm:text-right">
+                            <div>
+                              {pickupAddress
+                                ? formatSellerAddressLine(pickupAddress)
+                                : shop.pickup_address_id
+                                  ? "Đã thiết lập (chưa có trong sổ địa chỉ hiện tại)"
+                                  : "Chưa thiết lập"}
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setTab("warehouse")}
+                            >
+                              Đổi kho lấy hàng
+                            </Button>
                           </dd>
                         </div>
                       </dl>
@@ -1074,41 +1168,78 @@ function SellerProfileContent({
               aria-labelledby="warehouse-heading"
               className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
             >
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <h2 id="warehouse-heading" className="text-sm font-semibold text-foreground">
-                  Kho lấy hàng ({formatInt(addresses.length)})
+                  Kho lấy hàng ({formatInt(addressList.length)})
                 </h2>
                 <p className="text-[13px] leading-[18px] text-muted-foreground">
                   Địa chỉ lấy hàng để tính phí vận chuyển và in thông tin người gửi trên nhãn A6.
                 </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={addressesLoading || pickupSaving}
+                  onClick={() => void reloadAddresses()}
+                >
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  <span>{addressesLoading ? "Đang tải..." : "Tải lại sổ địa chỉ"}</span>
+                </Button>
               </div>
 
               <Card>
-                <CardContent className="pt-4">
-                  {addressesError ? (
+                <CardContent className="space-y-3.5 pt-4">
+                  <Alert>
+                    <Info className="size-4" aria-hidden="true" />
+                    <AlertDescription>{PICKUP_ADDRESS_EFFECT_NOTE}</AlertDescription>
+                  </Alert>
+
+                  {shop && !canChangePickup && (
+                    <Alert>
+                      <AlertTriangle className="size-4" aria-hidden="true" />
+                      <AlertDescription>
+                        Chỉ cửa hàng đang hoạt động mới có thể đổi địa chỉ kho lấy hàng.
+                      </AlertDescription>
+                    </Alert>
+                  )}
+
+                  {pickupError && !pendingPickupAddress ? (
+                    <Alert variant="destructive">
+                      <AlertTriangle className="size-4" aria-hidden="true" />
+                      <AlertDescription>{pickupError}</AlertDescription>
+                    </Alert>
+                  ) : null}
+
+                  {addressLoadError ? (
                     <ErrorState
                       title="Không thể tải danh sách địa chỉ"
-                      description={addressesError}
-                      onRetry={() => router.refresh()}
+                      description={addressLoadError}
+                      onRetry={() => void reloadAddresses()}
                       className="shadow-none"
                     />
-                  ) : addresses.length === 0 ? (
+                  ) : addressList.length === 0 ? (
                     <p className="text-[13px] text-muted-foreground">
-                      Chưa có địa chỉ kho lấy hàng nào được lưu.
+                      Chưa có địa chỉ kho lấy hàng nào được lưu trong sổ địa chỉ của chủ cửa hàng.
                     </p>
                   ) : (
                     <div className="space-y-3">
-                      {addresses.map((addr) => {
+                      {addressList.map((addr) => {
                         const isPickup = Boolean(
                           shop?.pickup_address_id && addr.id === shop.pickup_address_id
                         );
+                        const eligibility = checkPickupAddressEligibility(addr);
                         const fullLine = formatSellerAddressLine(addr);
+                        const isDimmed = !isPickup && !eligibility.eligible;
                         return (
                           <article
                             key={addr.id}
                             className={cn(
-                              "rounded-lg border p-3.5",
-                              isPickup ? "border-brand/40 bg-brand/5" : "border-border bg-card"
+                              "rounded-lg border p-3.5 transition-colors",
+                              isPickup
+                                ? "border-brand/40 bg-brand/5"
+                                : isDimmed
+                                  ? "border-border bg-muted/40 opacity-65"
+                                  : "border-border bg-card"
                             )}
                           >
                             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1122,12 +1253,40 @@ function SellerProfileContent({
                               </div>
                               <div className="flex flex-wrap items-center gap-1.5">
                                 {isPickup && <StatusBadge tone="success">Kho mặc định</StatusBadge>}
+                                {!eligibility.eligible && (
+                                  <StatusBadge tone="attention">Thiếu tỉnh/phường</StatusBadge>
+                                )}
                                 {addr.is_default && (
                                   <Badge variant="neutral">Mặc định tài khoản</Badge>
                                 )}
                               </div>
                             </div>
                             <p className="mt-2 text-[13px] text-muted-foreground">{fullLine}</p>
+                            {!eligibility.eligible && eligibility.reason ? (
+                              <p className="mt-1.5 text-xs text-muted-foreground">
+                                {eligibility.reason}
+                              </p>
+                            ) : null}
+                            {!isPickup ? (
+                              <div className="mt-3 flex justify-end">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={
+                                    !canChangePickup || !eligibility.eligible || pickupSaving
+                                  }
+                                  onClick={() => {
+                                    setPickupError("");
+                                    setPendingPickupAddress(addr);
+                                  }}
+                                >
+                                  {eligibility.eligible
+                                    ? "Chọn làm kho lấy hàng"
+                                    : "Chưa đủ thông tin địa chỉ"}
+                                </Button>
+                              </div>
+                            ) : null}
                           </article>
                         );
                       })}
@@ -1351,6 +1510,56 @@ function SellerProfileContent({
           </TabsContent>
         </Tabs>
       )}
+
+      <AlertDialog
+        open={Boolean(pendingPickupAddress)}
+        onOpenChange={(open) => {
+          if (!open && !pickupSaving) {
+            setPendingPickupAddress(null);
+            setPickupError("");
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xác nhận đổi địa chỉ kho lấy hàng</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2.5 text-sm text-muted-foreground">
+                <p>Cửa hàng sẽ chuyển kho lấy hàng mặc định sang địa chỉ sau:</p>
+                {pendingPickupAddress ? (
+                  <div className="rounded-lg border border-border bg-muted/40 p-3 text-foreground">
+                    <div className="font-medium">
+                      {pendingPickupAddress.recipient_name} ·{" "}
+                      <span className="tabular-nums">{pendingPickupAddress.recipient_phone}</span>
+                    </div>
+                    <div className="mt-1 text-[13px] text-muted-foreground">
+                      {formatSellerAddressLine(pendingPickupAddress)}
+                    </div>
+                  </div>
+                ) : null}
+                <p className="text-xs text-foreground">{PICKUP_ADDRESS_EFFECT_NOTE}</p>
+                {pickupError ? (
+                  <p className="text-xs font-medium text-destructive" role="alert">
+                    {pickupError}
+                  </p>
+                ) : null}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pickupSaving}>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={pickupSaving}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleConfirmPickupAddress();
+              }}
+            >
+              {pickupSaving ? "Đang cập nhật..." : "Xác nhận đổi kho"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

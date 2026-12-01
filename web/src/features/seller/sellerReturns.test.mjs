@@ -7,8 +7,10 @@ import { fileURLToPath } from "node:url";
 import { readBoundedBody } from "../../lib/server/proxy-security.ts";
 import {
   SELLER_CHAT_READ_EVENT,
+  applyActiveReadToUnrepliedList,
   applySellerChatReadDelta,
   buildSellerChatConversationsUrl,
+  clearConversationUnreadInList,
   countPendingReturns,
   extractLatestProductContextFromMessages,
   extractSellerChatReadDelta,
@@ -661,4 +663,58 @@ test("UC-S09 & UC-AI10: unreplied_only filter URL, latest product_id extraction,
   assert.ok(chatSrc.includes("Chưa trả lời"));
   assert.ok(chatSrc.includes("extractLatestProductContextFromMessages(activeMessages)"));
   assert.ok(chatSrc.includes("product_id:"));
+});
+
+test("Review #8: seller chat clears unread_count in unrepliedConversations and keeps active thread read across WS refetch", () => {
+  const unrepliedBefore = [
+    { id: "conv-1", unread_count: 3, last_message_preview: "Còn hàng không shop?" },
+    { id: "conv-2", unread_count: 2, last_message_preview: "Cho mình xem size L" },
+  ];
+  const cleared = clearConversationUnreadInList(unrepliedBefore, "conv-1");
+  assert.deepEqual(cleared, [
+    { id: "conv-1", unread_count: 0, last_message_preview: "Còn hàng không shop?" },
+    { id: "conv-2", unread_count: 2, last_message_preview: "Cho mình xem size L" },
+  ]);
+  // Original array not mutated
+  assert.equal(unrepliedBefore[0].unread_count, 3);
+
+  // Parallel WS refetch returning unread_count > 0 for active selectedId keeps active thread at 0
+  const refetchedFromApi = [
+    { id: "conv-1", unread_count: 1, last_message_preview: "Mình vừa nhắn thêm" },
+    { id: "conv-2", unread_count: 2, last_message_preview: "Cho mình xem size L" },
+  ];
+  const reconciled = applyActiveReadToUnrepliedList(refetchedFromApi, "conv-1");
+  assert.equal(reconciled[0].unread_count, 0);
+  assert.equal(reconciled[1].unread_count, 2);
+
+  // When no thread is open, refetched unread counts remain untouched
+  const noActive = applyActiveReadToUnrepliedList(refetchedFromApi, "");
+  assert.equal(noActive[0].unread_count, 1);
+
+  const chatSrc = readFileSync(
+    resolve(WEB_SRC, "app/(seller)/seller/chat/SellerChatClient.tsx"),
+    "utf8"
+  );
+  const clearStart = chatSrc.indexOf("const clearConversationUnread = useCallback(");
+  const clearEnd = chatSrc.indexOf("const syncAndClearUnread = useCallback(", clearStart);
+  assert.ok(clearStart > 0 && clearEnd > clearStart, "locate clearConversationUnread block");
+  const clearBlock = chatSrc.slice(clearStart, clearEnd);
+  assert.ok(
+    clearBlock.includes("setUnrepliedConversations("),
+    "clearConversationUnread must also clear unread_count on unrepliedConversations"
+  );
+  assert.ok(clearBlock.includes("clearConversationUnreadInList("));
+
+  const wsRefetchStart = chatSrc.indexOf(
+    "buildSellerChatConversationsUrl({ unrepliedOnly: true })",
+    clearEnd
+  );
+  const wsRefetchEnd = chatSrc.indexOf(".catch(() => null);", wsRefetchStart);
+  assert.ok(wsRefetchStart > 0 && wsRefetchEnd > wsRefetchStart, "locate WS unreplied refetch");
+  const wsRefetchBlock = chatSrc.slice(wsRefetchStart, wsRefetchEnd);
+  assert.ok(
+    wsRefetchBlock.includes("selectedIdRef.current"),
+    "WS unreplied_only refetch must preserve unread_count: 0 for selectedIdRef.current"
+  );
+  assert.ok(wsRefetchBlock.includes("applyActiveReadToUnrepliedList("));
 });

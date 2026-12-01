@@ -57,12 +57,13 @@ import type {
 } from "@/features/admin/adminApiTypes";
 import {
   getVoucherScopeMeta,
+  MAX_VOUCHER_INT32,
   validateAdminVoucherInput,
   validateAdminVoucherUpdateInput,
-  type AdminVoucherDiscountType,
-  type AdminVoucherScope,
 } from "@/features/admin/adminComplaintsTypes";
 import {
+  buildAdminVoucherCreatePayload,
+  buildAdminVoucherUpdatePayload,
   buildFlashSaleWindowSummary,
   buildPlatformVouchersSummary,
   canEndFlashSaleEarly,
@@ -75,6 +76,7 @@ import {
   MAX_FLASH_SALE_DISCOUNT_PERCENT,
   mergeFlashSaleItems,
   validateCreateFlashSaleInput,
+  type AdminVoucherFormState,
   type FlashSaleItemsLoadMeta,
 } from "@/features/admin/AdminFlashSaleHelpers";
 import { AdminStateGate, AdminSuspenseFallback } from "@/features/admin/AdminStateGate";
@@ -132,30 +134,6 @@ function defaultVoucherRange(baseMs: number): { startLocal: string; endLocal: st
   };
 }
 
-function parseStrictWholeNumber(raw: string): number {
-  const clean = raw.trim();
-  if (!clean) return Number.NaN;
-  if (!/^\d+$/.test(clean)) return Number.NaN;
-  const n = Number(clean);
-  return Number.isSafeInteger(n) ? n : Number.NaN;
-}
-
-interface VoucherFormState {
-  code: string;
-  name: string;
-  scope: AdminVoucherScope;
-  discountType: AdminVoucherDiscountType;
-  valueVnd: string;
-  discountPercent: string;
-  maxDiscountVnd: string;
-  minOrderVnd: string;
-  quota: string;
-  perUserLimit: string;
-  budgetVnd: string;
-  startLocal: string;
-  endLocal: string;
-}
-
 function getItemStatusMeta(status: string): { label: string; tone: StatusTone } {
   const upper = status.toUpperCase();
   switch (upper) {
@@ -211,7 +189,7 @@ function FlashSaleWorkspace({
   // Platform voucher create / edit sheet state (UC-A07)
   const [voucherSheetOpen, setVoucherSheetOpen] = useState(false);
   const [editingVoucher, setEditingVoucher] = useState<GatewayVoucher | null>(null);
-  const [voucherForm, setVoucherForm] = useState<VoucherFormState>(() => {
+  const [voucherForm, setVoucherForm] = useState<AdminVoucherFormState>(() => {
     const range = defaultVoucherRange(serverNowMs ?? Date.now());
     return {
       code: "",
@@ -220,7 +198,7 @@ function FlashSaleWorkspace({
       discountType: "FIXED",
       valueVnd: "20000",
       discountPercent: "10",
-      maxDiscountVnd: "50000",
+      maxDiscountVnd: "0",
       minOrderVnd: "0",
       quota: "100",
       perUserLimit: "1",
@@ -439,7 +417,7 @@ function FlashSaleWorkspace({
       discountType: "FIXED",
       valueVnd: "20000",
       discountPercent: "10",
-      maxDiscountVnd: "50000",
+      maxDiscountVnd: "0",
       minOrderVnd: "0",
       quota: "100",
       perUserLimit: "1",
@@ -479,40 +457,8 @@ function FlashSaleWorkspace({
     e.preventDefault();
     if (!canWriteVouchers || voucherSaving) return;
 
-    const startsIso = localVnInputToIso(voucherForm.startLocal);
-    const endsIso = localVnInputToIso(voucherForm.endLocal);
-    const quota = parseStrictWholeNumber(voucherForm.quota);
-    const budgetVnd =
-      voucherForm.budgetVnd.trim() === "" ? 0 : parseStrictWholeNumber(voucherForm.budgetVnd);
-
     if (!editingVoucher) {
-      const minOrderVnd =
-        voucherForm.minOrderVnd.trim() === "" ? 0 : parseStrictWholeNumber(voucherForm.minOrderVnd);
-      const perUserLimit = parseStrictWholeNumber(voucherForm.perUserLimit);
-      const rawPayload = {
-        code: voucherForm.code.trim().toUpperCase(),
-        name: voucherForm.name.trim(),
-        scope: voucherForm.scope,
-        discount_type: voucherForm.discountType,
-        value_vnd:
-          voucherForm.discountType === "FIXED" ? parseStrictWholeNumber(voucherForm.valueVnd) : 0,
-        discount_percent:
-          voucherForm.discountType === "PERCENT"
-            ? parseStrictWholeNumber(voucherForm.discountPercent)
-            : 0,
-        max_discount_vnd:
-          voucherForm.discountType === "PERCENT"
-            ? parseStrictWholeNumber(voucherForm.maxDiscountVnd)
-            : voucherForm.maxDiscountVnd.trim() === ""
-              ? 0
-              : parseStrictWholeNumber(voucherForm.maxDiscountVnd),
-        min_order_vnd: minOrderVnd,
-        quota,
-        per_user_limit: perUserLimit,
-        budget_vnd: budgetVnd,
-        starts_at: startsIso,
-        ends_at: endsIso,
-      };
+      const rawPayload = buildAdminVoucherCreatePayload(voucherForm);
       const check = validateAdminVoucherInput(rawPayload);
       if (!check.ok) {
         setVoucherFormError(check.message);
@@ -541,43 +487,14 @@ function FlashSaleWorkspace({
     }
 
     const isUsed = editingVoucher.used_count > 0;
-    const rawUpdate = isUsed
-      ? {
-          name: voucherForm.name.trim(),
-          quota,
-          budget_vnd: budgetVnd,
-          ends_at: endsIso,
-        }
-      : {
-          name: voucherForm.name.trim(),
-          discount_type: voucherForm.discountType,
-          value_vnd:
-            voucherForm.discountType === "FIXED" ? parseStrictWholeNumber(voucherForm.valueVnd) : 0,
-          discount_percent:
-            voucherForm.discountType === "PERCENT"
-              ? parseStrictWholeNumber(voucherForm.discountPercent)
-              : 0,
-          max_discount_vnd:
-            voucherForm.discountType === "PERCENT"
-              ? parseStrictWholeNumber(voucherForm.maxDiscountVnd)
-              : voucherForm.maxDiscountVnd.trim() === ""
-                ? 0
-                : parseStrictWholeNumber(voucherForm.maxDiscountVnd),
-          min_order_vnd:
-            voucherForm.minOrderVnd.trim() === ""
-              ? 0
-              : parseStrictWholeNumber(voucherForm.minOrderVnd),
-          quota,
-          per_user_limit: parseStrictWholeNumber(voucherForm.perUserLimit),
-          budget_vnd: budgetVnd,
-          starts_at: startsIso,
-          ends_at: endsIso,
-        };
+    const rawUpdate = buildAdminVoucherUpdatePayload(voucherForm, editingVoucher);
 
     const check = validateAdminVoucherUpdateInput(rawUpdate, {
       existingStartsAt: editingVoucher.starts_at,
+      isUsed,
       minQuota: isUsed ? editingVoucher.quota : undefined,
       minBudgetVnd: isUsed ? editingVoucher.budget_vnd : undefined,
+      minEndsAt: isUsed ? editingVoucher.ends_at : undefined,
     });
     if (!check.ok) {
       setVoucherFormError(check.message);
@@ -2282,6 +2199,12 @@ function FlashSaleWorkspace({
           >
             {(() => {
               const lockCoreFields = Boolean(editingVoucher && editingVoucher.used_count > 0);
+              const lockUnlimitedBudget = Boolean(
+                lockCoreFields && editingVoucher && editingVoucher.budget_vnd === 0
+              );
+              const hasUsedFiniteBudget = Boolean(
+                lockCoreFields && editingVoucher && editingVoucher.budget_vnd > 0
+              );
               return (
                 <FieldGroup className="gap-3.5">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -2443,6 +2366,7 @@ function FlashSaleWorkspace({
                         min={
                           editingVoucher && editingVoucher.used_count > 0 ? editingVoucher.quota : 1
                         }
+                        max={MAX_VOUCHER_INT32}
                         step={1}
                         value={voucherForm.quota}
                         disabled={voucherSaving}
@@ -2458,6 +2382,7 @@ function FlashSaleWorkspace({
                         id="admin-voucher-per-user"
                         type="number"
                         min={1}
+                        max={MAX_VOUCHER_INT32}
                         step={1}
                         value={voucherForm.perUserLimit}
                         disabled={lockCoreFields || voucherSaving}
@@ -2472,15 +2397,25 @@ function FlashSaleWorkspace({
                       <Input
                         id="admin-voucher-budget"
                         type="number"
-                        min={0}
+                        min={hasUsedFiniteBudget && editingVoucher ? editingVoucher.budget_vnd : 0}
                         step={1}
                         value={voucherForm.budgetVnd}
-                        disabled={voucherSaving}
+                        disabled={lockUnlimitedBudget || voucherSaving}
                         onChange={(e) =>
                           setVoucherForm((prev) => ({ ...prev, budgetVnd: e.target.value }))
                         }
                         className="bg-card tabular-nums"
                       />
+                      {lockUnlimitedBudget ? (
+                        <FieldDescription>
+                          Mã đang không giới hạn ngân sách và đã có lượt dùng nên không thể đặt trần
+                          mới.
+                        </FieldDescription>
+                      ) : hasUsedFiniteBudget ? (
+                        <FieldDescription>
+                          Chỉ được giữ nguyên hoặc tăng ngân sách tối đa khi mã đã có lượt dùng.
+                        </FieldDescription>
+                      ) : null}
                     </Field>
                   </div>
 

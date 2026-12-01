@@ -39,7 +39,9 @@ import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import {
   SELLER_CHAT_READ_EVENT,
+  applyActiveReadToUnrepliedList,
   buildSellerChatConversationsUrl,
+  clearConversationUnreadInList,
   extractLatestProductContextFromMessages,
   markSellerConversationRead,
   shouldClearUnreadAfterReadSync,
@@ -284,11 +286,10 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     const clearedCount =
       overrideReadCount !== undefined ? Math.max(0, Math.trunc(overrideReadCount)) : currentUnread;
     if (currentUnread > 0) {
-      conversationsRef.current = conversationsRef.current.map((c) =>
-        c.id === convId ? { ...c, unread_count: 0 } : c
-      );
+      conversationsRef.current = clearConversationUnreadInList(conversationsRef.current, convId);
     }
-    setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, unread_count: 0 } : c)));
+    setConversations((prev) => clearConversationUnreadInList(prev, convId));
+    setUnrepliedConversations((prev) => clearConversationUnreadInList(prev, convId));
     if (clearedCount > 0 && typeof window !== "undefined") {
       window.dispatchEvent(
         new CustomEvent<SellerChatReadEventDetail>(SELLER_CHAT_READ_EVENT, {
@@ -338,9 +339,8 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
             clearConversationUnread(convId);
           }
         } else if (shouldClearUnreadAfterReadSync(null, false)) {
-          setConversations((prev) =>
-            prev.map((c) => (c.id === convId ? { ...c, unread_count: 0 } : c))
-          );
+          setConversations((prev) => clearConversationUnreadInList(prev, convId));
+          setUnrepliedConversations((prev) => clearConversationUnreadInList(prev, convId));
         }
       } catch (err) {
         if (!afterId) {
@@ -429,7 +429,9 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                     Date.parse(b.last_message_at || b.updated_at || "") -
                     Date.parse(a.last_message_at || a.updated_at || "")
                 );
-              setUnrepliedConversations(nextUnreplied);
+              setUnrepliedConversations(
+                applyActiveReadToUnrepliedList(nextUnreplied, selectedIdRef.current)
+              );
             })
             .catch(() => null);
         }

@@ -719,6 +719,36 @@ export function buildSellerChatConversationsUrl(opts?: { unrepliedOnly?: boolean
     : "/api/seller/chat/conversations";
 }
 
+/**
+ * Sets `unread_count` to 0 for the matching conversation without mutating other list entries.
+ */
+export function clearConversationUnreadInList<T extends { id: string; unread_count: number }>(
+  list: readonly T[],
+  conversationId: string
+): T[] {
+  if (!conversationId) return [...list];
+  let changed = false;
+  const next = list.map((c) => {
+    if (c.id === conversationId && c.unread_count !== 0) {
+      changed = true;
+      return { ...c, unread_count: 0 };
+    }
+    return c;
+  });
+  return changed ? next : [...list];
+}
+
+/**
+ * Keeps `unread_count: 0` for the currently open conversation when a parallel WS `unreplied_only=true`
+ * refetch returns before the read cursor finishes syncing.
+ */
+export function applyActiveReadToUnrepliedList<T extends { id: string; unread_count: number }>(
+  refetched: readonly T[],
+  activeConversationId: string
+): T[] {
+  return clearConversationUnreadInList(refetched, activeConversationId);
+}
+
 export interface ChatProductContext {
   productId: string;
   productName?: string;
