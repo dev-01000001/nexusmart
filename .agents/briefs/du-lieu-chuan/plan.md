@@ -85,8 +85,15 @@ Chứa toàn bộ cây §6.3 của design (gồm 6 slug may mặc + 15 slug con 
       "skus": [ { "sku_code": "GML-BH01-L", "name": "…", "attributes": { "Dung tích": "1,2 lít" }, "price_vnd": 450000,
                  "stock": 24, "weight_grams": 1200, "image": "gom-men-lam/binh-hoa-1" } ] } ],
   "collections": [ { "slug": "…", "title": "…", "description": "…", "cover_image": "gom-men-lam/…", "product_keys": ["…"] } ],
-  "site": { "template_key": "<một trong 8 mẫu>", "config": { … } } }
+  "vouchers": [ { "code": "…", "name": "…", "discount_type": "PERCENT"|"FIXED", "value": 10, "max_discount_vnd": 50000,
+      "min_order_vnd": 300000, "quota": 200, "days": 365 } ],
+  "site": { "template_key": "<một trong 8 mẫu, TRỪ craft-atelier>", "config": { … } } }
 ```
+- (sửa 01/12 sau thí điểm) Voucher SHOP thuộc lớp **Trưng bày** (cấu hình shop, không phải hoạt động bịa): `vouchers` trong file
+  shop; voucher SHOP của 4 shop cũ (`web/src/data/vouchers.ts`, scope shop) cũng chuyển sang Trưng bày. Voucher sàn/freeship,
+  flash sale vẫn ở Hoạt động. `value`: PERCENT 1..90, FIXED > 0 VND nguyên. Mã voucher duy nhất toàn bộ dữ liệu.
+- Không dùng mẫu `craft-atelier` cho shop mới: phần Chính sách của mẫu này gắn cứng 4 ảnh sợi bông
+  (`CRAFT_FILMSTRIP_IMAGES`, `web/src/features/site/SiteRenderer.tsx:70`) và config chưa có trường ảnh cho mục đó.
 - `email_local` → email `<email_local>@shop-mau.nexusmart.invalid` (cả dev lẫn prod). SKU code duy nhất toàn bộ dữ liệu.
 - `site.config` theo Template JSON v2 như `buildShowcaseSiteSpecs` (`tools/seed/seed.mjs:1626`) đang gửi; **mọi chuỗi bắt đầu
   `img:` trong `site.config`** (ví dụ `"img:gom-men-lam/hero"`) được seed thay bằng URL media đã tải lên. Ghi đè hết ảnh/chữ
@@ -97,8 +104,6 @@ Chứa toàn bộ cây §6.3 của design (gồm 6 slug may mặc + 15 slug con 
 ```json
 { "buyers": [ { "key": "b01", "full_name": "…", "email_local": "b01", "phone": "09xxxxxxxx", "coins": 20000,
       "address": { "recipient_name": "…", "phone": "…", "province": "…", "ward": "…", "street": "…" } } ],
-  "shop_vouchers": [ { "shop_slug": "…", "code": "…", "name": "…", "discount_type": "PERCENT"|"FIXED", "value": 10,
-      "max_discount_vnd": 50000, "min_order_vnd": 300000, "quota": 100, "days": 60 } ],
   "orders": [ { "key": "o01", "buyer": "b01", "shop_slug": "…", "items": [ { "sku_code": "…", "quantity": 1 } ],
       "payment_method": "COD"|"VIETQR"|"ZALOPAY", "voucher_code"?: "…",
       "target_status": "CONFIRMED"|"PREPARING"|"SHIPPING"|"SHIPPING_REDELIVERY"|"DELIVERED"|"COMPLETED"|"CANCELLED"|"RETURN_REQUESTED"|"RETURNED",
@@ -121,7 +126,7 @@ Chứa toàn bộ cây §6.3 của design (gồm 6 slug may mặc + 15 slug con 
 | A1 | 1 Web; 2 Seed **lượt 1** (lớp, profile prod, 429, địa chỉ, danh mục, từ khoá, `media.mjs`, `verticals.mjs`); 3 Dữ liệu **lượt 1** (`.gitignore` trước tiên, `categories.json`, `banned-keywords.json`, `fetch-images.mjs`, `check:data`, đúng 1 shop `gom-men-lam-bat-trang` đủ ảnh) | 3 swarm song song | ngay |
 | A2 | Claude chạy thí điểm 1 shop trên dev (Nền + Trưng bày) → sửa | Claude | A1 xong |
 | A3 | 2 Seed **lượt 2** (`activity.mjs`, `demo-reset`); 3 Dữ liệu **lượt 2** (9 shop còn lại + `activity.json`) — nối đúng conversation lượt 1 | 2 swarm | thí điểm đạt |
-| B | 4 catalog-gen | 1 swarm | phiên kien-truc-3-4-6 đã commit `tools/catalog-gen` VÀ Task 2 xong |
+| B | 4 catalog-gen (Go) — chạy song song với A3 | 1 swarm | phiên kien-truc-3-4-6 đã commit `tools/catalog-gen` (XONG `20f116f8`) |
 | C | 5 Gate dev + nghiệm thu | Claude | A + B xong |
 | D | 6 Diễn tập prod trên dev → prod | Claude, hỏi từng bước | C xanh, người dùng đồng ý |
 
@@ -248,11 +253,13 @@ lưu kết quả vào `images.json` ngay để không gọi lại. Gọi API b�
 
 ### Task 4: catalog-gen đúng ngành (đợt B)
 
-**Files:** Modify `tools/catalog-gen/internal/generator/{generator.go,generator_test.go}`, `tools/catalog-gen/cmd/catalog-gen/main.go`;
-`tools/seed/seed.mjs` (`seedLargeCatalog`: tải pool ảnh, truyền cờ).
+**Files:** Modify `tools/catalog-gen/**` (Go) — chỉ phía catalog-gen. Phần `seed.mjs` (`seedLargeCatalog` dựng pool + truyền cờ)
+do Task 2 lượt 2 làm, để hai swarm không cùng sửa `seed.mjs`. Nền: `20f116f8` (bỏ danh mục cấm + con của nó) — giữ hành vi đó.
 
-**Interfaces:** Consumes `catalog-image-pool.json` (Task 2). Produces cờ `--image-pool <file>`; danh mục không có trong pool
-hoặc không có mẫu → không sinh SP vào đó.
+**Interfaces:** Consumes `tools/seed/.cache/catalog-image-pool.json` = `{ "<leaf slug>": ["<url ảnh hợp lệ cho SP>", …] }`
+(URL `/media/shops/<catalog_shop_id>/…` hoặc ảnh tĩnh `/products/…`, `/models/…`). Produces cờ `--image-pool <file>` (bắt buộc
+khi không `--dry-run`); danh mục lá không có trong pool hoặc không có mẫu → không sinh SP vào đó; danh mục không phải lá → không
+sinh. Mẫu SP đặt trong code Go theo slug lá của `tools/seed/data/categories.json` (test đọc file này để đối chiếu).
 
 - [ ] **Step 1: Test hỏng** `generator_test.go`: `TestEveryLeafHasArchetype` (mọi lá trong `categories.json` có mẫu);
   `TestNamesHaveNoCodeSuffix` (không tên nào khớp `\(NM\d+\)`); `TestNamesMatchCategory` (SP ở lá ngoài cây Thời trang không chứa

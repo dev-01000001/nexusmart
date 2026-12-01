@@ -92,8 +92,8 @@ Chủ dự án chốt thêm (01/12): dùng cho cả dev lẫn prod; lớp Hoạt
 | Lớp | Nội dung | Dev | Prod |
 |---|---|---|---|
 | **Nền** | cây danh mục + `commission_rate_bps`, lịch phí theo danh mục (UC-A09), từ khoá cấm (UC-A15) | ✔ | ✔ |
-| **Trưng bày** | 14 shop + seller, hồ sơ shop, địa chỉ kho thật theo đơn vị hành chính mới, SP + SKU + ảnh, bộ sưu tập, website đã xuất bản | ✔ | ✔ (nhãn "Cửa hàng mẫu") |
-| **Hoạt động** | ~20 người mua (địa chỉ ở nhiều tỉnh, SĐT đã xác minh, xu), đơn ở mọi trạng thái trên nhiều shop, đánh giá, chat, voucher, flash sale, chương trình giảm giá shop, đổi trả, tên miền riêng, vài SP `PENDING`/`REJECTED`/`HIDDEN` cho hàng đợi kiểm duyệt, 20k SP tải lớn | ✔ | ✘ |
+| **Trưng bày** | 14 shop + seller, hồ sơ shop, địa chỉ kho thật theo đơn vị hành chính mới, SP + SKU + ảnh, bộ sưu tập, website đã xuất bản, voucher SHOP (chuyển từ Hoạt động sau thí điểm 01/12: là cấu hình shop, tránh khối mã giảm giá trống trên site prod) | ✔ | ✔ (nhãn "Cửa hàng mẫu") |
+| **Hoạt động** | ~20 người mua (địa chỉ ở nhiều tỉnh, SĐT đã xác minh, xu), đơn ở mọi trạng thái trên nhiều shop, đánh giá, chat, voucher sàn/freeship, flash sale, chương trình giảm giá shop, đổi trả, tên miền riêng, vài SP `PENDING`/`REJECTED`/`HIDDEN` cho hàng đợi kiểm duyệt, 20k SP tải lớn | ✔ | ✘ |
 
 Seed nhận `SEED_LAYERS=nen,trung-bay,hoat-dong` (mặc định cả 3; prod truyền `nen,trung-bay`). Mặc định giữ nguyên hành vi
 `make seed` trên dev. Lớp Hoạt động kiểm tra có chạy cùng lớp Trưng bày.
