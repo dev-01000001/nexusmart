@@ -31,7 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { api, getErrorMessage } from "@/lib/api";
-import { ADMIN_STAFF_ROLES, getUserRoleLabel } from "@/lib/admin-rbac";
+import { getUserRoleLabel } from "@/lib/admin-rbac";
 import { formatDateTimeVi, formatInt } from "@/lib/format";
 import type { PaginatedResponse } from "@/lib/gateway-types";
 import { EMPTY_DASH, formatShortTimeDateVi } from "./adminMeta";
@@ -39,10 +39,13 @@ import { AdminStateGate, AdminSuspenseFallback } from "./AdminStateGate";
 import type { GwAuditLog } from "./adminApiTypes";
 import { ADMIN_AUDIT_TARGET_TYPE_LABELS, getAdminAuditTargetTypeLabel } from "./types";
 import {
+  ALLOWED_AUDIT_ACTOR_ROLES,
+  AUDIT_ACTION_MAX_LENGTH,
   buildAuditLogBrowserUrlQuery,
   buildAuditLogsQueryParams,
   filterAuditLogsClientSide,
   getAdminAuditActionLabelVi,
+  validateAuditActionParam,
   type AuditLogUrlFilters,
 } from "./AdminAuditHelpers";
 import {
@@ -65,8 +68,8 @@ const TARGET_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
 ];
 
 const ROLE_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "all", label: "Tất cả vai trò" },
-  ...ADMIN_STAFF_ROLES.map((r) => ({
+  { value: "", label: "Tất cả vai trò" },
+  ...ALLOWED_AUDIT_ACTOR_ROLES.map((r) => ({
     value: r,
     label: getUserRoleLabel(r),
   })),
@@ -116,12 +119,13 @@ function AuditLogContent({
   const [targetType, setTargetType] = useState(initialFilters?.targetType ?? "");
   const [actorId, setActorId] = useState(initialFilters?.actorId ?? "");
   const [targetId, setTargetId] = useState(initialFilters?.targetId ?? "");
+  const [action, setAction] = useState(initialFilters?.action ?? "");
+  const [actorRole, setActorRole] = useState(initialFilters?.actorRole ?? "");
   const [fromDate, setFromDate] = useState(initialFilters?.fromDate ?? "");
   const [toDate, setToDate] = useState(initialFilters?.toDate ?? "");
 
-  // Client-side filters over returned page (gateway ListAuditLogs does not support `action` or `actor_role`)
-  const [actionQuery, setActionQuery] = useState(initialQuery);
-  const [roleFilter, setRoleFilter] = useState<string>("all");
+  // Page-scoped client filter (gateway ListAuditLogs does not filter by free-text `reason`)
+  const [reasonQuery, setReasonQuery] = useState(initialQuery);
   const [selectedLog, setSelectedLog] = useState<GwAuditLog | null>(null);
 
   const syncBrowserUrl = useCallback((next: AuditLogUrlFilters) => {
@@ -139,60 +143,94 @@ function AuditLogContent({
     };
   }, []);
 
-  const fetchLogs = useCallback(
-    async (opts: {
-      targetType: string;
-      actorId: string;
-      targetId: string;
-      fromDate: string;
-      toDate: string;
-      page: number;
-    }) => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
+  const fetchLogs = useCallback(async (opts: AuditLogUrlFilters) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const qs = buildAuditLogsQueryParams({
-          targetType: opts.targetType,
-          actorId: opts.actorId,
-          targetId: opts.targetId,
-          fromDate: opts.fromDate,
-          toDate: opts.toDate,
-          page: opts.page,
-          pageSize: PAGE_SIZE,
-        });
-        const res = await api<PaginatedResponse<GwAuditLog>>(
-          `/api/admin/audit-logs?${qs.toString()}`,
-          { signal: controller.signal }
-        );
-        if (controller.signal.aborted) return;
-        setLogs(res.items ?? []);
-        setTotal(res.total ?? (res.items ?? []).length);
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        setLoadError(getErrorMessage(err, "Không thể tải nhật ký hoạt động. Vui lòng thử lại."));
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const qs = buildAuditLogsQueryParams({
+        targetType: opts.targetType,
+        actorId: opts.actorId,
+        targetId: opts.targetId,
+        action: opts.action,
+        actorRole: opts.actorRole,
+        fromDate: opts.fromDate,
+        toDate: opts.toDate,
+        page: opts.page,
+        pageSize: PAGE_SIZE,
+      });
+      const res = await api<PaginatedResponse<GwAuditLog>>(
+        `/api/admin/audit-logs?${qs.toString()}`,
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted) return;
+      setLogs(res.items ?? []);
+      setTotal(res.total ?? (res.items ?? []).length);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setLoadError(getErrorMessage(err, "Không thể tải nhật ký hoạt động. Vui lòng thử lại."));
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
       }
+    }
+  }, []);
+
+  const applyServerFilters = useCallback(
+    (nextFilters: Omit<AuditLogUrlFilters, "page">) => {
+      if (nextFilters.fromDate && nextFilters.toDate && nextFilters.fromDate > nextFilters.toDate) {
+        setLoadError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+        return;
+      }
+      const actionCheck = validateAuditActionParam(nextFilters.action);
+      if (!actionCheck.ok) {
+        setLoadError(actionCheck.message);
+        return;
+      }
+      const next: AuditLogUrlFilters = {
+        ...nextFilters,
+        action: actionCheck.value,
+        page: 1,
+      };
+      setPage(1);
+      syncBrowserUrl(next);
+      void fetchLogs(next);
     },
-    []
+    [fetchLogs, syncBrowserUrl]
   );
 
   const handleFilterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (fromDate && toDate && fromDate > toDate) {
-      setLoadError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
-      return;
-    }
-    const next: AuditLogUrlFilters = { targetType, actorId, targetId, fromDate, toDate, page: 1 };
-    setPage(1);
-    syncBrowserUrl(next);
-    void fetchLogs(next);
+    applyServerFilters({ targetType, actorId, targetId, action, actorRole, fromDate, toDate });
+  };
+
+  const handleTargetTypeChange = (nextTargetType: string) => {
+    setTargetType(nextTargetType);
+    applyServerFilters({
+      targetType: nextTargetType,
+      actorId,
+      targetId,
+      action,
+      actorRole,
+      fromDate,
+      toDate,
+    });
+  };
+
+  const handleActorRoleChange = (nextRole: string) => {
+    setActorRole(nextRole);
+    applyServerFilters({
+      targetType,
+      actorId,
+      targetId,
+      action,
+      actorRole: nextRole,
+      fromDate,
+      toDate,
+    });
   };
 
   const handleResetFilters = () => {
@@ -200,6 +238,8 @@ function AuditLogContent({
       targetType: "",
       actorId: "",
       targetId: "",
+      action: "",
+      actorRole: "",
       fromDate: "",
       toDate: "",
       page: 1,
@@ -207,10 +247,11 @@ function AuditLogContent({
     setTargetType("");
     setActorId("");
     setTargetId("");
+    setAction("");
+    setActorRole("");
     setFromDate("");
     setToDate("");
-    setActionQuery("");
-    setRoleFilter("all");
+    setReasonQuery("");
     setPage(1);
     syncBrowserUrl(empty);
     void fetchLogs(empty);
@@ -221,6 +262,8 @@ function AuditLogContent({
       targetType,
       actorId,
       targetId,
+      action,
+      actorRole,
       fromDate,
       toDate,
       page: nextPage,
@@ -231,8 +274,8 @@ function AuditLogContent({
   };
 
   const filtered = useMemo(
-    () => filterAuditLogsClientSide(logs, { actionQuery, roleFilter }),
-    [logs, actionQuery, roleFilter]
+    () => filterAuditLogsClientSide(logs, { reasonQuery }),
+    [logs, reasonQuery]
   );
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -263,21 +306,20 @@ function AuditLogContent({
               <FilterSelect
                 id="audit-target-type"
                 value={targetType}
-                onValueChange={setTargetType}
+                onValueChange={handleTargetTypeChange}
                 options={TARGET_TYPE_OPTIONS}
                 ariaLabel="Phân hệ"
               />
             </Field>
 
             <Field className="gap-1.5">
-              <FieldLabel htmlFor="audit-actor-id">Mã người thực hiện</FieldLabel>
-              <Input
-                id="audit-actor-id"
-                type="text"
-                value={actorId}
-                onChange={(e) => setActorId(e.target.value)}
-                placeholder="Nhập mã người thực hiện..."
-                className="bg-card"
+              <FieldLabel htmlFor="audit-role-filter">Vai trò thực hiện</FieldLabel>
+              <FilterSelect
+                id="audit-role-filter"
+                value={actorRole}
+                onValueChange={handleActorRoleChange}
+                options={ROLE_FILTER_OPTIONS}
+                ariaLabel="Vai trò thực hiện"
               />
             </Field>
 
@@ -304,6 +346,31 @@ function AuditLogContent({
             </Field>
 
             <Field className="gap-1.5">
+              <FieldLabel htmlFor="audit-action-prefix">Hành động</FieldLabel>
+              <Input
+                id="audit-action-prefix"
+                type="text"
+                maxLength={AUDIT_ACTION_MAX_LENGTH}
+                value={action}
+                onChange={(e) => setAction(e.target.value)}
+                placeholder="Tiền tố hành động (VD: admin.shop.)"
+                className="bg-card"
+              />
+            </Field>
+
+            <Field className="gap-1.5">
+              <FieldLabel htmlFor="audit-actor-id">Mã người thực hiện</FieldLabel>
+              <Input
+                id="audit-actor-id"
+                type="text"
+                value={actorId}
+                onChange={(e) => setActorId(e.target.value)}
+                placeholder="Nhập mã người thực hiện..."
+                className="bg-card"
+              />
+            </Field>
+
+            <Field className="gap-1.5">
               <FieldLabel htmlFor="audit-target-id">Mã đối tượng</FieldLabel>
               <Input
                 id="audit-target-id"
@@ -315,43 +382,28 @@ function AuditLogContent({
               />
             </Field>
 
-            <Field className="gap-1.5 sm:col-span-2 lg:col-span-2">
-              <FieldLabel htmlFor="audit-action-query">
-                Hành động / lý do (Lọc trong trang hiện tại)
-              </FieldLabel>
+            <Field className="gap-1.5">
+              <FieldLabel htmlFor="audit-reason-query">Lý do (Lọc trong trang hiện tại)</FieldLabel>
               <div className="relative">
                 <Search
                   className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground"
                   aria-hidden="true"
                 />
                 <Input
-                  id="audit-action-query"
+                  id="audit-reason-query"
                   type="search"
-                  value={actionQuery}
-                  onChange={(e) => setActionQuery(e.target.value)}
-                  placeholder="Tên hành động, lý do..."
+                  value={reasonQuery}
+                  onChange={(e) => setReasonQuery(e.target.value)}
+                  placeholder="Tìm nhanh theo lý do..."
                   className="bg-card pl-8"
                 />
               </div>
             </Field>
 
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor="audit-role-filter">
-                Vai trò thực hiện (Lọc trong trang hiện tại)
-              </FieldLabel>
-              <FilterSelect
-                id="audit-role-filter"
-                value={roleFilter}
-                onValueChange={setRoleFilter}
-                options={ROLE_FILTER_OPTIONS}
-                ariaLabel="Vai trò thực hiện (lọc trong trang hiện tại)"
-              />
-            </Field>
-
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 sm:col-span-2 lg:col-span-4">
               <span className="text-[13px] text-muted-foreground tabular-nums">
                 Hiển thị {formatInt(filtered.length)} / {formatInt(logs.length)} bản ghi trang này
-                {actionQuery.trim() || roleFilter !== "all" ? " · Lọc trong trang hiện tại" : ""}
+                {reasonQuery.trim() ? " · Đang lọc lý do trong trang hiện tại" : ""}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -377,7 +429,18 @@ function AuditLogContent({
         <ErrorState
           title="Không thể tải nhật ký hoạt động"
           description={loadError}
-          onRetry={() => void fetchLogs({ targetType, actorId, targetId, fromDate, toDate, page })}
+          onRetry={() =>
+            void fetchLogs({
+              targetType,
+              actorId,
+              targetId,
+              action,
+              actorRole,
+              fromDate,
+              toDate,
+              page,
+            })
+          }
         />
       ) : loading ? (
         <TableLoadingSkeleton rows={6} label="Đang tải nhật ký hoạt động..." />
@@ -386,26 +449,18 @@ function AuditLogContent({
           icon={FileSearch}
           title={
             logs.length > 0
-              ? "Không có bản ghi khớp bộ lọc trong trang hiện tại"
+              ? "Không có bản ghi khớp bộ lọc lý do trong trang hiện tại"
               : "Không tìm thấy bản ghi hoạt động phù hợp"
           }
           description={
             logs.length > 0
-              ? "Bộ lọc hành động và vai trò chỉ lọc trên trang hiện tại. Thử xóa bộ lọc trong trang hoặc chuyển trang khác."
-              : "Thử thay đổi khoảng ngày, phân hệ hoặc từ khóa tìm kiếm để xem thêm bản ghi."
+              ? "Ô lý do chỉ lọc trên trang hiện tại. Thử xóa từ khóa lý do hoặc chuyển trang khác."
+              : "Thử thay đổi khoảng ngày, phân hệ, vai trò hoặc tiền tố hành động để xem thêm bản ghi."
           }
           action={
             logs.length > 0 ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setActionQuery("");
-                  setRoleFilter("all");
-                }}
-              >
-                Xóa bộ lọc trong trang
+              <Button type="button" variant="outline" size="sm" onClick={() => setReasonQuery("")}>
+                Xóa lọc lý do
               </Button>
             ) : (
               <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>

@@ -33,6 +33,8 @@ export default async function AdminAuditLogPage({
         actor_id: initialFilters.actorId || undefined,
         target_type: initialFilters.targetType || undefined,
         target_id: initialFilters.targetId || undefined,
+        action: initialFilters.action || undefined,
+        actor_role: initialFilters.actorRole || undefined,
         from_time: fromTime,
         to_time: toTime,
         page: initialFilters.page,

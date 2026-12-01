@@ -368,6 +368,7 @@ export function SitePreviewContent({
             skuAttributesById={skuAttributesById}
             shopVouchers={vouchers}
             relatedProducts={products.slice(1, 5)}
+            categories={categories}
             pageConfig={config.pages.pdp}
             templateConfig={config}
             shop={shop}

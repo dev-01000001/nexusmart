@@ -4,13 +4,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { GatewayError, errorResponse } from "../../lib/server/errors.ts";
 import {
+  ALLOWED_AUDIT_ACTOR_ROLES,
+  AUDIT_ACTION_MAX_LENGTH,
+  AUDIT_LOGS_BFF_ERROR_MESSAGES,
   buildAuditLogBrowserUrlQuery,
   buildAuditLogsQueryParams,
   filterAuditLogsClientSide,
   getAdminAuditActionLabelVi,
   normalizeAuditTimeParam,
   parseAuditLogUrlFilters,
+  parseAuditLogsBffQuery,
+  validateAuditActionParam,
+  validateAuditActorRoleParam,
 } from "./AdminAuditHelpers.ts";
 import { ADMIN_AUDIT_TARGET_TYPE_LABELS, getAdminAuditTargetTypeLabel } from "./types.ts";
 
@@ -289,6 +296,8 @@ test("UC-A11: URL filter helpers preserve server-backed audit filters and UI mar
     targetType: "refund",
     actorId: "usr-1",
     targetId: "rf-2",
+    action: "",
+    actorRole: "",
     fromDate: "2026-11-01",
     toDate: "2026-12-01",
     page: 3,
@@ -310,16 +319,23 @@ test("UC-A11: URL filter helpers preserve server-backed audit filters and UI mar
     targetType: "shop",
     actorId: "",
     targetId: "sh-1",
+    action: "admin.shop",
+    actorRole: "admin",
     fromDate: "2026-11-15",
     toDate: "2026-12-02",
     page: 2,
   });
-  assert.equal(urlQs, "target_type=shop&target_id=sh-1&from=2026-11-15&to=2026-12-02&page=2");
+  assert.equal(
+    urlQs,
+    "target_type=shop&target_id=sh-1&action=admin.shop&actor_role=admin&from=2026-11-15&to=2026-12-02&page=2"
+  );
   assert.equal(
     buildAuditLogBrowserUrlQuery({
       targetType: "",
       actorId: "",
       targetId: "",
+      action: "",
+      actorRole: "",
       fromDate: "",
       toDate: "",
       page: 1,
@@ -338,4 +354,153 @@ test("UC-A11: URL filter helpers preserve server-backed audit filters and UI mar
   );
   assert.ok(clientSrc.includes("buildAuditLogBrowserUrlQuery("));
   assert.ok(clientSrc.includes("Lọc trong trang hiện tại"));
+});
+
+test("UC-A11 (Item 44): server-side action prefix and actor_role whitelist across URL, BFF, SSR, and UI", async () => {
+  // Literal %, _, \ are preserved and trimmed cleanly
+  const parsed = parseAuditLogUrlFilters({
+    action: "  admin.shop_%_\\  ",
+    actor_role: "SELLER",
+    page: "2",
+  });
+  assert.equal(parsed.action, "admin.shop_%_\\");
+  assert.equal(parsed.actorRole, "seller");
+
+  // Oversized action (>100 runes) or invalid role are sanitized out of URL filters
+  const sanitized = parseAuditLogUrlFilters({
+    action: "a".repeat(AUDIT_ACTION_MAX_LENGTH + 1),
+    actor_role: "root",
+  });
+  assert.equal(sanitized.action, "");
+  assert.equal(sanitized.actorRole, "");
+
+  // Exact 100-rune action (including multibyte Vietnamese characters) passes; 101 fails
+  assert.equal(validateAuditActionParam("ă".repeat(AUDIT_ACTION_MAX_LENGTH)).ok, true);
+  const tooLongAction = validateAuditActionParam("ă".repeat(AUDIT_ACTION_MAX_LENGTH + 1));
+  assert.equal(tooLongAction.ok, false);
+  if (!tooLongAction.ok) assert.equal(tooLongAction.code, "INVALID_ACTION");
+
+  // All 8 whitelisted actor roles pass (case-insensitive); anything else fails
+  assert.deepEqual(ALLOWED_AUDIT_ACTOR_ROLES, [
+    "super_admin",
+    "admin",
+    "moderator",
+    "cskh",
+    "accountant",
+    "ops",
+    "seller",
+    "buyer",
+  ]);
+  for (const role of ALLOWED_AUDIT_ACTOR_ROLES) {
+    const check = validateAuditActorRoleParam(` ${role.toUpperCase()} `);
+    assert.deepEqual(check, { ok: true, value: role });
+  }
+  const badRole = validateAuditActorRoleParam("super_root");
+  assert.equal(badRole.ok, false);
+  if (!badRole.ok) assert.equal(badRole.code, "INVALID_ACTOR_ROLE");
+
+  // BFF query parser enforces exact same limits before calling gateway
+  const okBff = parseAuditLogsBffQuery(
+    new URLSearchParams({
+      action: "  POST /api/v1/admin_%\\  ",
+      actor_role: "Accountant",
+      target_type: "refund",
+      page: "1",
+      page_size: "20",
+    })
+  );
+  assert.equal(okBff.ok, true);
+  if (okBff.ok) {
+    assert.equal(okBff.value.action, "POST /api/v1/admin_%\\");
+    assert.equal(okBff.value.actor_role, "accountant");
+    assert.equal(okBff.value.target_type, "refund");
+  }
+
+  const badActionBff = parseAuditLogsBffQuery(
+    new URLSearchParams({ action: "x".repeat(AUDIT_ACTION_MAX_LENGTH + 1) })
+  );
+  assert.deepEqual(badActionBff, { ok: false, code: "INVALID_ACTION" });
+
+  const badRoleBff = parseAuditLogsBffQuery(new URLSearchParams({ actor_role: "ghost" }));
+  assert.deepEqual(badRoleBff, { ok: false, code: "INVALID_ACTOR_ROLE" });
+
+  // BFF error responses return 400 + Vietnamese messages
+  for (const code of ["INVALID_ACTION", "INVALID_ACTOR_ROLE"]) {
+    const res = errorResponse(new GatewayError("invalid", code), AUDIT_LOGS_BFF_ERROR_MESSAGES);
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.equal(body?.error?.code, code);
+    assert.ok(typeof body?.error?.message === "string" && body.error.message.length > 0);
+  }
+
+  const qs = buildAuditLogsQueryParams({
+    action: "admin.shop",
+    actorRole: "admin",
+    page: 1,
+    pageSize: 20,
+  });
+  assert.equal(qs.get("action"), "admin.shop");
+  assert.equal(qs.get("actor_role"), "admin");
+
+  // Reason-only client filter matches only reason text
+  const reasonSample = [
+    {
+      id: "1",
+      actor_id: "a1",
+      actor_role: "admin",
+      action: "admin.shop.suspend_approve",
+      target_type: "shop",
+      target_id: "s-1",
+      before_json: "",
+      after_json: "",
+      reason: "Vi phạm chính sách hàng giả",
+      ip_address: "127.0.0.1",
+    },
+    {
+      id: "2",
+      actor_id: "a2",
+      actor_role: "ops",
+      action: "admin.shop.unsuspend",
+      target_type: "shop",
+      target_id: "s-2",
+      before_json: "",
+      after_json: "",
+      reason: "Đã khắc phục hồ sơ",
+      ip_address: "127.0.0.1",
+    },
+  ];
+  assert.equal(filterAuditLogsClientSide(reasonSample, { reasonQuery: "hàng giả" }).length, 1);
+  assert.equal(filterAuditLogsClientSide(reasonSample, { reasonQuery: "admin.shop" }).length, 0);
+
+  const routeSrc = readFileSync(resolve(WEB_SRC, "app/api/admin/audit-logs/route.ts"), "utf8");
+  assert.ok(
+    routeSrc.includes("parseAuditLogsBffQuery("),
+    "BFF route must validate with parseAuditLogsBffQuery"
+  );
+  assert.ok(routeSrc.includes("AUDIT_LOGS_BFF_ERROR_MESSAGES"));
+
+  const pageSrc = readFileSync(resolve(WEB_SRC, "app/(admin)/admin/audit-log/page.tsx"), "utf8");
+  assert.ok(pageSrc.includes("actor_role:"), "SSR page must forward actor_role");
+  assert.ok(pageSrc.includes("action:"), "SSR page must forward action");
+
+  const clientSrc = readFileSync(
+    resolve(WEB_SRC, "features/admin/AdminAuditLogClient.tsx"),
+    "utf8"
+  );
+  assert.equal(
+    clientSrc.includes("Hành động / lý do (Lọc trong trang hiện tại)"),
+    false,
+    "Action input must no longer be labeled page-scoped"
+  );
+  assert.equal(
+    clientSrc.includes("Vai trò thực hiện (Lọc trong trang hiện tại)"),
+    false,
+    "Actor role select must no longer be labeled page-scoped"
+  );
+  assert.ok(
+    clientSrc.includes("Lý do (Lọc trong trang hiện tại)"),
+    "Reason-only client filter keeps its own page-scoped label"
+  );
+  assert.ok(clientSrc.includes("handleActorRoleChange"));
+  assert.ok(clientSrc.includes("page: 1"));
 });

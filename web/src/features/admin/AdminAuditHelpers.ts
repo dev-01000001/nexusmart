@@ -1,10 +1,70 @@
 // Pure query builder, filter, and label helpers for Admin Audit Log (/admin/audit-log).
 // Zero I/O, zero DOM, safe for server components, route handlers, client components, and Node tests.
 import type { GwAuditLog } from "./adminApiTypes.ts";
+import { isValidAdminPathId } from "./AdminReturnsHelpers.ts";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TARGET_TYPE_RE = /^[a-z0-9_]{1,40}$/;
 const SAFE_FILTER_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
+
+export const AUDIT_ACTION_MAX_LENGTH = 100;
+
+/**
+ * Exact `actor_role` whitelist accepted by `GET /api/v1/admin/audit-logs`
+ * (mirrors `services/gateway/internal/router/handlers_user.go` + `services/user`).
+ */
+export const ALLOWED_AUDIT_ACTOR_ROLES = [
+  "super_admin",
+  "admin",
+  "moderator",
+  "cskh",
+  "accountant",
+  "ops",
+  "seller",
+  "buyer",
+] as const;
+
+export type AuditActorRole = (typeof ALLOWED_AUDIT_ACTOR_ROLES)[number];
+const ALLOWED_AUDIT_ACTOR_ROLE_SET = new Set<string>(ALLOWED_AUDIT_ACTOR_ROLES);
+
+export const AUDIT_LOGS_BFF_ERROR_MESSAGES: Record<string, string> = {
+  INVALID_ACTOR_ID: "Mã người thực hiện không đúng định dạng.",
+  INVALID_TARGET_ID: "Mã đối tượng không đúng định dạng.",
+  INVALID_TARGET_TYPE: "Loại đối tượng không hợp lệ.",
+  INVALID_ACTION: `Bộ lọc hành động không vượt quá ${AUDIT_ACTION_MAX_LENGTH} ký tự.`,
+  INVALID_ACTOR_ROLE: "Vai trò thực hiện không hợp lệ.",
+  INVALID_TIME_RANGE: "Khoảng thời gian lọc nhật ký hoạt động chưa hợp lệ.",
+  INVALID_ARGUMENT: "Tham số lọc nhật ký hoạt động không hợp lệ.",
+};
+
+export function validateAuditActionParam(
+  raw: string | null | undefined
+): { ok: true; value: string } | { ok: false; code: "INVALID_ACTION"; message: string } {
+  const trimmed = (raw ?? "").trim();
+  if (Array.from(trimmed).length > AUDIT_ACTION_MAX_LENGTH) {
+    return {
+      ok: false,
+      code: "INVALID_ACTION",
+      message: AUDIT_LOGS_BFF_ERROR_MESSAGES.INVALID_ACTION,
+    };
+  }
+  return { ok: true, value: trimmed };
+}
+
+export function validateAuditActorRoleParam(
+  raw: string | null | undefined
+): { ok: true; value: string } | { ok: false; code: "INVALID_ACTOR_ROLE"; message: string } {
+  const normalized = (raw ?? "").trim().toLowerCase();
+  if (!normalized) return { ok: true, value: "" };
+  if (!ALLOWED_AUDIT_ACTOR_ROLE_SET.has(normalized)) {
+    return {
+      ok: false,
+      code: "INVALID_ACTOR_ROLE",
+      message: AUDIT_LOGS_BFF_ERROR_MESSAGES.INVALID_ACTOR_ROLE,
+    };
+  }
+  return { ok: true, value: normalized };
+}
 
 /**
  * Normalizes a date (`YYYY-MM-DD`, interpreted in Asia/Ho_Chi_Minh UTC+7) or RFC3339 timestamp
@@ -39,6 +99,8 @@ export interface AuditLogFilterInput {
   targetType?: string;
   actorId?: string;
   targetId?: string;
+  action?: string;
+  actorRole?: string;
   fromDate?: string;
   toDate?: string;
   page?: number;
@@ -49,6 +111,8 @@ export interface AuditLogUrlFilters {
   targetType: string;
   actorId: string;
   targetId: string;
+  action: string;
+  actorRole: string;
   fromDate: string;
   toDate: string;
   page: number;
@@ -62,7 +126,8 @@ function pickFirstQueryValue(raw: string | string[] | undefined): string {
 /**
  * Parses and sanitizes server-supported audit log filters from URL searchParams (UC-A11).
  * Gateway `GET /api/v1/admin/audit-logs` supports `target_type`, `actor_id`, `target_id`,
- * `from_time`, `to_time`, and `page` (while `action` and `actor_role` remain page-scoped).
+ * `action` (case-insensitive prefix <= 100 chars), `actor_role` (whitelist), `from_time`,
+ * `to_time`, and `page`.
  */
 export function parseAuditLogUrlFilters(
   params?: Record<string, string | string[] | undefined> | null
@@ -75,6 +140,12 @@ export function parseAuditLogUrlFilters(
 
   const rawTargetId = pickFirstQueryValue(params?.target_id);
   const targetId = SAFE_FILTER_ID_RE.test(rawTargetId) ? rawTargetId : "";
+
+  const actionCheck = validateAuditActionParam(pickFirstQueryValue(params?.action));
+  const action = actionCheck.ok ? actionCheck.value : "";
+
+  const roleCheck = validateAuditActorRoleParam(pickFirstQueryValue(params?.actor_role));
+  const actorRole = roleCheck.ok ? roleCheck.value : "";
 
   const rawFrom = pickFirstQueryValue(params?.from ?? params?.from_time).slice(0, 10);
   const rawTo = pickFirstQueryValue(params?.to ?? params?.to_time).slice(0, 10);
@@ -90,6 +161,8 @@ export function parseAuditLogUrlFilters(
     targetType,
     actorId,
     targetId,
+    action,
+    actorRole,
     fromDate: isRangeInverted ? "" : validFrom,
     toDate: isRangeInverted ? "" : validTo,
     page,
@@ -104,6 +177,8 @@ export function buildAuditLogBrowserUrlQuery(filters: AuditLogUrlFilters): strin
   if (filters.targetType.trim()) qs.set("target_type", filters.targetType.trim().toLowerCase());
   if (filters.actorId.trim()) qs.set("actor_id", filters.actorId.trim());
   if (filters.targetId.trim()) qs.set("target_id", filters.targetId.trim());
+  if (filters.action.trim()) qs.set("action", filters.action.trim());
+  if (filters.actorRole.trim()) qs.set("actor_role", filters.actorRole.trim().toLowerCase());
   if (filters.fromDate.trim()) qs.set("from", filters.fromDate.trim());
   if (filters.toDate.trim()) qs.set("to", filters.toDate.trim());
   if (filters.page > 1) qs.set("page", String(Math.trunc(filters.page)));
@@ -115,9 +190,13 @@ export function buildAuditLogsQueryParams(filters: AuditLogFilterInput): URLSear
   const targetType = (filters.targetType ?? "").trim();
   const actorId = (filters.actorId ?? "").trim();
   const targetId = (filters.targetId ?? "").trim();
+  const action = (filters.action ?? "").trim();
+  const actorRole = (filters.actorRole ?? "").trim().toLowerCase();
   if (targetType) qs.set("target_type", targetType);
   if (actorId) qs.set("actor_id", actorId);
   if (targetId) qs.set("target_id", targetId);
+  if (action) qs.set("action", action);
+  if (actorRole) qs.set("actor_role", actorRole);
 
   const fromTime = normalizeAuditTimeParam(filters.fromDate, "start");
   if (fromTime) qs.set("from_time", fromTime);
@@ -129,6 +208,87 @@ export function buildAuditLogsQueryParams(filters: AuditLogFilterInput): URLSear
   qs.set("page", String(page));
   qs.set("page_size", String(pageSize));
   return qs;
+}
+
+export type ValidatedAuditLogsBffQuery = {
+  actor_id?: string;
+  target_type?: string;
+  target_id?: string;
+  action?: string;
+  actor_role?: string;
+  from_time?: string;
+  to_time?: string;
+  page: string | null;
+  page_size: string | null;
+};
+
+export type AuditLogsBffQueryResult =
+  | { ok: true; value: ValidatedAuditLogsBffQuery }
+  | {
+      ok: false;
+      code:
+        | "INVALID_ACTOR_ID"
+        | "INVALID_TARGET_ID"
+        | "INVALID_TARGET_TYPE"
+        | "INVALID_ACTION"
+        | "INVALID_ACTOR_ROLE"
+        | "INVALID_TIME_RANGE";
+    };
+
+/**
+ * Validates `GET /api/admin/audit-logs` query parameters before forwarding to gateway.
+ * Enforces the same `action` (<= 100 runes, `%`/`_`/`\` preserved literally) and `actor_role`
+ * whitelist limits as `services/gateway` + `services/user`.
+ */
+export function parseAuditLogsBffQuery(q: URLSearchParams): AuditLogsBffQueryResult {
+  const actorId = (q.get("actor_id") ?? "").trim();
+  const targetId = (q.get("target_id") ?? "").trim();
+  const targetType = (q.get("target_type") ?? "").trim().toLowerCase();
+
+  if (actorId && !isValidAdminPathId(actorId)) {
+    return { ok: false, code: "INVALID_ACTOR_ID" };
+  }
+  if (targetId && !isValidAdminPathId(targetId)) {
+    return { ok: false, code: "INVALID_TARGET_ID" };
+  }
+  if (targetType && !TARGET_TYPE_RE.test(targetType)) {
+    return { ok: false, code: "INVALID_TARGET_TYPE" };
+  }
+
+  const actionCheck = validateAuditActionParam(q.get("action"));
+  if (!actionCheck.ok) {
+    return { ok: false, code: actionCheck.code };
+  }
+  const roleCheck = validateAuditActorRoleParam(q.get("actor_role"));
+  if (!roleCheck.ok) {
+    return { ok: false, code: roleCheck.code };
+  }
+
+  const rawFrom = q.get("from_time") ?? q.get("from");
+  const rawTo = q.get("to_time") ?? q.get("to");
+  const fromTime = normalizeAuditTimeParam(rawFrom, "start");
+  const toTime = normalizeAuditTimeParam(rawTo, "end");
+  if (fromTime === null || toTime === null) {
+    return { ok: false, code: "INVALID_TIME_RANGE" };
+  }
+  if (fromTime && toTime && Date.parse(fromTime) > Date.parse(toTime)) {
+    return { ok: false, code: "INVALID_TIME_RANGE" };
+  }
+
+  return {
+    ok: true,
+    value: {
+      actor_id: actorId || undefined,
+      target_type: targetType || undefined,
+      target_id: targetId || undefined,
+      action: actionCheck.value || undefined,
+      actor_role: roleCheck.value || undefined,
+      from_time: fromTime || undefined,
+      to_time: toTime || undefined,
+      page: q.get("page"),
+      page_size: q.get("page_size"),
+    },
+  };
 }
 
 export const ADMIN_AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -154,6 +314,7 @@ export const ADMIN_AUDIT_ACTION_LABELS: Record<string, string> = {
   "site.domain.remove": "Gỡ tên miền riêng",
   "seller.shop_bank_account.add": "Cửa hàng thêm tài khoản ngân hàng",
   "seller.shop_bank_account.verify_otp": "Cửa hàng xác minh OTP tài khoản ngân hàng",
+  "seller.shop.pickup_address.update": "Cửa hàng đổi địa chỉ kho lấy hàng",
   "user.phone.verify_otp": "Người dùng xác minh số điện thoại",
 
   // Real gateway middleware AdminAudit actions (`METHOD /api/v1/admin/...`)
@@ -247,12 +408,16 @@ export function getAdminAuditActionLabelVi(action: string): string {
 
 export function filterAuditLogsClientSide(
   logs: readonly GwAuditLog[],
-  opts: { actionQuery?: string; roleFilter?: string }
+  opts: { actionQuery?: string; roleFilter?: string; reasonQuery?: string }
 ): GwAuditLog[] {
   const actionQ = (opts.actionQuery ?? "").trim().toLowerCase();
   const role = (opts.roleFilter ?? "").trim().toLowerCase();
+  const reasonQ = (opts.reasonQuery ?? "").trim().toLowerCase();
   return logs.filter((log) => {
     if (role && role !== "all" && log.actor_role.toLowerCase() !== role) {
+      return false;
+    }
+    if (reasonQ && !(log.reason ?? "").toLowerCase().includes(reasonQ)) {
       return false;
     }
     if (!actionQ) return true;

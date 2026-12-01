@@ -1,6 +1,6 @@
 // Run: cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/seller/site/previewData.test.mjs
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname, resolve } from "node:path";
 import { test } from "node:test";
@@ -131,4 +131,16 @@ test("buildPreviewStorefrontDataset maps multi-variant price range to maxPrice i
   assert.equal(fallbackProd.price, 150000);
   assert.equal(fallbackProd.maxPrice, 250000);
   assert.equal(fallbackProd.originalPrice, undefined);
+});
+
+test("SitePreviewContent passes categories into SitePdpView so parent category sections match child-category products", () => {
+  const src = readFileSync(resolve(__dirname, "SitePreviewContent.tsx"), "utf8");
+  const start = src.indexOf("<SitePdpView");
+  const end = src.indexOf("/>", start);
+  assert.ok(start > 0 && end > start, "locate <SitePdpView /> in SitePreviewContent.tsx");
+  const block = src.slice(start, end);
+  assert.ok(
+    block.includes("categories={categories}"),
+    "SitePdpView in SitePreviewContent.tsx must pass categories={categories}"
+  );
 });
