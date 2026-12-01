@@ -57,15 +57,19 @@ func main() {
 		_ = shutdownTracer(shCtx)
 	}()
 
-	jwtMgr, err := auth.NewManager(cfg.JWTSecret, auth.DefaultAccessTTL)
+	jwtMgr, err := auth.NewUserVerifier(cfg.UserJWTPublicJWKS, cfg.AllowDevKeys)
 	if err != nil {
-		log.Error("failed to initialize jwt manager", slog.String("error", err.Error()))
+		log.Error("failed to initialize user JWT verifier", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 
-	svcMgr, err := auth.NewManager(os.Getenv("SERVICE_JWT_SECRET"), auth.ServiceTokenTTL)
+	svcMgr, err := auth.NewServiceManager("promotion-service", cfg.ServiceJWTPrivateKey, cfg.ServicePublicJWKS, auth.ServiceTokenTTL, cfg.AllowDevKeys)
 	if err != nil {
-		log.Error("failed to initialize service token manager (SERVICE_JWT_SECRET)", slog.String("error", err.Error()))
+		log.Error("failed to initialize service JWT manager", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	if err := auth.CheckDisjointKids(jwtMgr, svcMgr); err != nil {
+		log.Error("JWT key separation validation failed", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 

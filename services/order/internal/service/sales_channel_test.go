@@ -12,6 +12,7 @@ import (
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	promotionv1 "github.com/nexusmart/core/gen/go/nexusmart/promotion/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/events"
 	"github.com/nexusmart/core/services/order/migrations"
@@ -654,8 +655,8 @@ func TestListOrders_StorefrontShopIDFilterAndOutboxStorefront(t *testing.T) {
 
 func TestOrderGRPCTrust_BufconnB1Enforcement(t *testing.T) {
 	h := newTestHarness()
-	users, _ := auth.NewManager("order-test-user-key", 15*time.Minute)
-	svcMgr, _ := auth.NewManager("order-test-service-key", auth.ServiceTokenTTL)
+	users, _ := authtest.NewManager("order-test-user-key", 15*time.Minute)
+	svcMgr, _ := authtest.NewServiceManager("payment-service", "order-test-service-key", auth.ServiceTokenTTL)
 
 	lis := bufconn.Listen(1 << 20)
 	gs := grpc.NewServer(grpc.ChainUnaryInterceptor(auth.GRPCUnaryServerInterceptor(users, svcMgr)))

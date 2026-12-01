@@ -17,12 +17,25 @@ func TestTicketCreateRedeemSingleUseAndRevocation(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	defer rdb.Close()
 
-	const secret = "test-chat-secret"
+	if _, err := NewManager(rdb, "   ", 60*time.Second); !errors.Is(err, ErrEmptySecret) {
+		t.Fatalf("empty secret: want ErrEmptySecret, got %v", err)
+	}
+	if err := ValidateSecret(DevWSTicketSecret, false); !errors.Is(err, ErrDevSecret) {
+		t.Fatalf("dev secret without ALLOW_DEV_KEYS: want ErrDevSecret, got %v", err)
+	}
+	if err := ValidateSecret(DevWSTicketSecret, true); err != nil {
+		t.Fatalf("dev secret with ALLOW_DEV_KEYS=true: %v", err)
+	}
+
+	const secret = "test-chat-ws-ticket-hmac-secret"
 	mgr, err := NewManager(rdb, secret, 60*time.Second)
 	if err != nil {
 		t.Fatalf("new manager: %v", err)
 	}
-	verifier, _ := auth.NewManager(secret, auth.DefaultAccessTTL)
+	otherMgr, err := NewManager(rdb, "different-chat-ws-secret", 60*time.Second)
+	if err != nil {
+		t.Fatalf("other manager: %v", err)
+	}
 
 	ctx := context.Background()
 	claims := &auth.Claims{
@@ -47,7 +60,8 @@ func TestTicketCreateRedeemSingleUseAndRevocation(t *testing.T) {
 		t.Fatal("raw ticket must not be used directly as Redis key")
 	}
 
-	// First redeem succeeds and returns verifiable ws_token.
+	// First redeem succeeds and returns ws_token verifiable strictly by CHAT_WS_TICKET_SECRET (HMAC),
+	// never by wrong secret or user EdDSA auth.Manager.
 	res, err := mgr.Redeem(ctx, raw)
 	if err != nil {
 		t.Fatalf("first redeem failed: %v", err)
@@ -55,9 +69,21 @@ func TestTicketCreateRedeemSingleUseAndRevocation(t *testing.T) {
 	if res.UserID != "user-42" || res.Role != "seller" || res.ShopID != "shop-42" || res.JTI != "jti-42" {
 		t.Fatalf("unexpected redeemed payload: %+v", res)
 	}
-	wsClaims, err := verifier.VerifyAccessToken(res.WSToken)
-	if err != nil || wsClaims.UserID() != "user-42" || wsClaims.ShopID != "shop-42" {
+	wsClaims, err := mgr.VerifyWSToken("Bearer " + res.WSToken)
+	if err != nil || wsClaims.UserID() != "user-42" || wsClaims.ShopID != "shop-42" || wsClaims.Role != "seller" {
 		t.Fatalf("ws_token verification failed: claims=%+v err=%v", wsClaims, err)
+	}
+	if _, err := otherMgr.VerifyWSToken(res.WSToken); err == nil {
+		t.Fatal("ws_token must fail verification with a different CHAT_WS_TICKET_SECRET")
+	}
+
+	// User EdDSA auth.Manager MUST reject chat's HMAC ws_token.
+	userVer, err := auth.NewUserVerifier(`{"keys":[{"kty":"OKP","crv":"Ed25519","alg":"EdDSA","use":"sig","kid":"user-dev-1","x":"xUQncI4mCDFtgbTZuRKYCxyxsSBnofqxcBGx-zvIQr8"}]}`, true)
+	if err != nil {
+		t.Fatalf("NewUserVerifier: %v", err)
+	}
+	if _, err := userVer.VerifyAccessToken(res.WSToken); err == nil {
+		t.Fatal("user EdDSA verifier must reject chat HMAC ws_token")
 	}
 
 	// Replay MUST fail atomically!

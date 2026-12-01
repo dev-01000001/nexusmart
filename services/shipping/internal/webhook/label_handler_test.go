@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
 	"github.com/nexusmart/core/services/shipping/internal/labelpdf"
 	"github.com/nexusmart/core/services/shipping/internal/service"
@@ -153,7 +154,7 @@ func TestLabelHandler_F04_IncludesSenderRecipientAndResolvedLocations(t *testing
 		t.Fatalf("CreateShipment: %v", err)
 	}
 
-	jwtMgr, err := auth.NewManager("test-f04-label-secret", auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager("test-f04-label-secret", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}

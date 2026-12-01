@@ -21,16 +21,23 @@ Nếu service cần thành phần hạ tầng mới ngoài Postgres/Redis/NATS/O
 
 Dùng `services/notification/` (gọn) và `services/order/` (đầy đủ outbox + `schema_migrations`) làm mẫu:
 
-- [ ] `services/<svc>/internal/config/config.go`: đọc biến môi trường qua `pkg/common/env` (`EnvString`, `EnvInt`, `EnvBool`, `EnvDuration`) kèm default dev an toàn, không nhúng secret thật (mẫu `services/notification/internal/config/config.go`, `services/order/internal/config/config.go`).
-- [ ] `services/<svc>/cmd/server/main.go` (mẫu `services/notification/cmd/server/main.go`, `services/order/cmd/server/main.go`):
+- [ ] `services/<svc>/internal/config/config.go`: đọc biến môi trường qua `pkg/common/env` (`EnvString`, `EnvInt`, `EnvBool`, `EnvDuration`) kèm default dev an toàn, không nhúng secret/khoá JWT thật (mẫu `services/notification/internal/config/config.go`, `services/order/internal/config/config.go`): `USER_JWT_PUBLIC_JWKS`, `SERVICE_PUBLIC_JWKS` (và `SERVICE_JWT_PRIVATE_KEY` nếu service ký token nội bộ) để default rỗng `""` để fail closed; `AllowDevKeys` đọc bằng `auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", ""))`.
+- [ ] `services/<svc>/cmd/server/main.go` (mẫu `services/notification/cmd/server/main.go`, `services/order/cmd/server/main.go`, hoặc `services/cart/cmd/cart/main.go` / `services/product/cmd/product/main.go` nếu chỉ kiểm token):
   - Logger JSON: `logger.New(cfg.ServiceName, logger.WithLevel(cfg.LogLevel))` (`pkg/common/logger`).
   - Tracing: `telemetry.Init(...)` (`pkg/common/telemetry`).
   - RED metrics: `metrics.NewRED(cfg.ServiceName, reg)` (`pkg/common/metrics`).
-  - Auth: khởi tạo 2 manager `jwtMgr` (`JWT_SECRET`, `auth.DefaultAccessTTL`) và `svcMgr` (`SERVICE_JWT_SECRET`, `auth.ServiceTokenTTL`).
-  - gRPC server gắn đủ 3 interceptor theo đúng thứ tự:
+  - Auth (EdDSA / Ed25519, fail closed nếu thiếu khoá/JWKS hoặc dùng khoá dev khi `ALLOW_DEV_KEYS != true`):
+    - `allowDev := auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", ""))` (hoặc `cfg.AllowDevKeys`).
+    - Kiểm JWT người dùng: `jwtMgr, err := auth.NewUserVerifier(cfg.UserJWTPublicJWKS, allowDev)`.
+    - Token service:
+      - Nếu service **gọi** RPC nội bộ (cần ký token service): `svcMgr, err := auth.NewServiceManager("<tên>-service", cfg.ServiceJWTPrivateKey, cfg.ServicePublicJWKS, auth.ServiceTokenTTL, allowDev)`.
+      - Nếu service **chỉ nhận** (không tự ký token service): `svcMgr, err := auth.NewServiceVerifier(cfg.ServicePublicJWKS, allowDev)`.
+    - Kiểm tách biệt key ID giữa hai JWKS: `auth.CheckDisjointKids(jwtMgr, svcMgr)`.
+  - gRPC server gắn đủ 4 interceptor theo đúng thứ tự:
     1. `telemetry.GRPCUnaryServerInterceptor(cfg.ServiceName)`
     2. `red.GRPCUnaryServerInterceptor()`
-    3. `auth.GRPCUnaryServerInterceptor(jwtMgr, svcMgr)`
+    3. `logger.GRPCUnaryServerInterceptor(log)`
+    4. `auth.GRPCUnaryServerInterceptor(jwtMgr, svcMgr)`
   - HTTP ops server mở đủ `/healthz`, `/readyz` (ping mọi dependency DB/Redis/NATS), `/metrics` qua `metrics.NewOpsHandler` bọc trong `telemetry.HTTPMiddleware` và `red.HTTPMiddleware`.
   - Graceful shutdown trên `SIGINT`/`SIGTERM` cho HTTP, gRPC và background worker.
 - [ ] `services/<svc>/internal/grpcserver/server.go`: implement `*ServiceServer`, kiểm quyền theo đối tượng bằng `auth.ClaimsFromContext(ctx)` (mẫu `services/notification/internal/grpcserver/server.go`). Không tin metadata `x-user-*`.
@@ -54,6 +61,12 @@ Dùng `services/notification/` (gọn) và `services/order/` (đầy đủ outbo
   - `depends_on` dùng `condition: service_healthy` (postgres/redis/nats) và `service_started` (`otel-collector`).
   - `healthcheck` gọi `wget -qO- http://127.0.0.1:<HTTP_PORT>/healthz || exit 1`.
   - **Không publish cổng gRPC ra host**; cổng HTTP map qua `${<SVC>_HTTP_PORT:-<port>}:<port>` và khai báo biến mặc định trong `.env.example`.
+  - Biến JWT **không có giá trị mặc định**: `USER_JWT_PUBLIC_JWKS: ${USER_JWT_PUBLIC_JWKS:?USER_JWT_PUBLIC_JWKS is required}`, `SERVICE_PUBLIC_JWKS: ${SERVICE_PUBLIC_JWKS:?SERVICE_PUBLIC_JWKS is required}`, `ALLOW_DEV_KEYS: ${ALLOW_DEV_KEYS:-false}`; nếu service gọi RPC nội bộ thì thêm `SERVICE_JWT_PRIVATE_KEY: ${<TÊN>_SERVICE_JWT_PRIVATE_KEY:?<TÊN>_SERVICE_JWT_PRIVATE_KEY is required}`.
+- [ ] Cấp phát khoá Ed25519 và secret cho service mới:
+  - Thêm `<tên>` vào mảng `SERVICES=(...)` trong `tools/keys/gen-jwt-keys.sh` (sinh `<TÊN>_SERVICE_JWT_PRIVATE_KEY` và entry `kid: "<tên>-service"` trong `SERVICE_PUBLIC_JWKS`).
+  - Cập nhật `.env.example`: thêm `<TÊN>_SERVICE_JWT_PRIVATE_KEY` và JWK công khai tương ứng vào `SERVICE_PUBLIC_JWKS='...'` (bọc nháy đơn để `source .env` giữ nguyên JSON).
+  - Cập nhật `deploy/k8s/create-secrets.sh`: thêm `apply_secret nexusmart-<svc>-secret` truyền `USER_JWT_PUBLIC_JWKS`, `SERVICE_PUBLIC_JWKS`; nếu service ký token nội bộ thì thêm `require_prod_var <TÊN>_SERVICE_JWT_PRIVATE_KEY` và `--from-literal="SERVICE_JWT_PRIVATE_KEY=${<TÊN>_SERVICE_JWT_PRIVATE_KEY}"`.
+  - Nếu thêm khoá dev mới vào `.env.example`: thêm giá trị `x` công khai vào `devPublicKeyXs` trong `pkg/common/auth/jwks.go` (và `DEV_PUBLIC_KEY_X` trong `services/payment/src/auth.rs`) để mọi service fail closed khi `ALLOW_DEV_KEYS != true`.
 
 ## 5. Build, CI, test và tài liệu
 

@@ -18,6 +18,7 @@ import (
 	promotionv1 "github.com/nexusmart/core/gen/go/nexusmart/promotion/v1"
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"google.golang.org/grpc"
@@ -243,7 +244,7 @@ func (m *salesChannelShippingMock) GetShopShippingSettings(_ context.Context, in
 }
 
 func TestSellerGetOrderRejectsEmptyShopIDEvenIfOrderShopIDEmpty(t *testing.T) {
-	authMgr, err := auth.NewManager("b3-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("b3-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -320,7 +321,7 @@ func TestSellerGetOrderRejectsEmptyShopIDEvenIfOrderShopIDEmpty(t *testing.T) {
 }
 
 func TestSalesChannelGatewayContractAndValidation(t *testing.T) {
-	authMgr, err := auth.NewManager("sc-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("sc-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

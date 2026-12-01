@@ -468,7 +468,7 @@ func TestE2E_PaymentMoney_R1_And_LatePayment(t *testing.T) {
 		orderID := "payfix-ord-" + uuid.NewString()
 		shopID := "payfix-shop-" + uuid.NewString()
 		buyerID := "payfix-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 
 		// G=229,000, D=30,000 (platform voucher), C=11,450, Ship=26,000 => P=225,000, seller net=217,550.
 		allocs := []*paymentv1.ShopAllocation{
@@ -649,7 +649,7 @@ func TestE2E_PaymentMoney_R1_And_LatePayment(t *testing.T) {
 		orderID := "payfix-zero-ord-" + uuid.NewString()
 		shopID := "payfix-zero-shop-" + uuid.NewString()
 		buyerID := "payfix-zero-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 
 		// R=200,000, C=10,000 (seller net 190,000), Ship=20,000, D=220,000 => P=0.
 		resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
@@ -847,7 +847,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 		orderID := "payfix-r2-cod-ord-" + uuid.NewString()
 		shopID := "payfix-r2-cod-shop-" + uuid.NewString()
 		buyerID := "payfix-r2-cod-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 
 		// Create pending COD payment (R=200k, C=10k, Ship=25k, D=0 => P=225k, seller net=190k).
 		createResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
@@ -927,8 +927,8 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 		sharedKey := "payfix-r2-idem-" + uuid.NewString()
 		buyerA := "payfix-r2-buyerA-" + uuid.NewString()
 		buyerB := "payfix-r2-buyerB-" + uuid.NewString()
-		tokA := MintAccessToken(env.cfg.JWTSecret, buyerA, "buyer")
-		tokB := MintAccessToken(env.cfg.JWTSecret, buyerB, "buyer")
+		tokA := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerA, "buyer")
+		tokB := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerB, "buyer")
 		grpA := "payfix-r2-grpA-" + uuid.NewString()
 		grpB := "payfix-r2-grpB-" + uuid.NewString()
 
@@ -989,7 +989,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 
 	t.Run("P2_7_SupersedePreviousRejectsCancelledGroup", func(t *testing.T) {
 		buyerID := "payfix-r2-p27-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r2-p27-grp-" + uuid.NewString()
 
 		p1Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
@@ -1030,7 +1030,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 
 	t.Run("P2_8_CreateRefundIdempotencyMismatchRejected", func(t *testing.T) {
 		buyerID := "payfix-r2-p28-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r2-p28-grp-" + uuid.NewString()
 		ord1 := "payfix-r2-p28-ord1-" + uuid.NewString()
 		ord2 := "payfix-r2-p28-ord2-" + uuid.NewString()
@@ -1105,7 +1105,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 
 	t.Run("P0_3_PendingMultiShopVietQR_CancelSuborderThenRacingWebhook", func(t *testing.T) {
 		buyerID := "payfix-r2-p03-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r2-p03-grp-" + uuid.NewString()
 		ord1 := "payfix-r2-p03-ord1-" + uuid.NewString()
 		ord2 := "payfix-r2-p03-ord2-" + uuid.NewString()
@@ -1181,7 +1181,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 	t.Run("P1_5_ConcurrentWebhooksAndSupersedeNoDeadlock", func(t *testing.T) {
 		for iter := 0; iter < 5; iter++ {
 			buyerID := "payfix-r2-p15-buyer-" + uuid.NewString()
-			tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+			tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 			grpID := "payfix-r2-p15-grp-" + uuid.NewString()
 
 			p1Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
@@ -1277,7 +1277,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 
 	t.Run("P2_6_ZeroPayableOrder_FailedDeliveryReturnCancelsAllocation", func(t *testing.T) {
 		buyerID := "payfix-r2-p26-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r2-p26-grp-" + uuid.NewString()
 		ordID := "payfix-r2-p26-ord-" + uuid.NewString()
 		shopID := "payfix-r2-p26-shop-" + uuid.NewString()
@@ -1361,7 +1361,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 
 	t.Run("P2_9_FullRefundInPendingReleaseMarksPaymentRefunded", func(t *testing.T) {
 		buyerID := "payfix-r2-p29-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r2-p29-grp-" + uuid.NewString()
 		ordID := "payfix-r2-p29-ord-" + uuid.NewString()
 		shopID := "payfix-r2-p29-shop-" + uuid.NewString()
@@ -1458,7 +1458,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 
 	t.Run("P1_2_COD_OrderCompletedWithoutDeliveredAutoCollectsAndSettles", func(t *testing.T) {
 		buyerID := "payfix-r3-p12-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r3-p12-grp-" + uuid.NewString()
 		ordID := "payfix-r3-p12-ord-" + uuid.NewString()
 		shopID := "payfix-r3-p12-shop-" + uuid.NewString()
@@ -1521,7 +1521,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 	t.Run("P1_3_ConcurrentCancelAndSupersedeNeverLeavesPendingP2", func(t *testing.T) {
 		for iter := 0; iter < 5; iter++ {
 			buyerID := "payfix-r3-p13-buyer-" + uuid.NewString()
-			tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+			tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 			grpID := "payfix-r3-p13-grp-" + uuid.NewString()
 			ordID := "payfix-r3-p13-ord-" + uuid.NewString()
 
@@ -1601,7 +1601,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 			for i := 0; i < 2; i++ {
 				buyerID := fmt.Sprintf("payfix-r3-p24-b-%d-%d-%s", round, i, uuid.NewString())
 				buyerIDs[i] = buyerID
-				tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+				tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 				grpID := fmt.Sprintf("payfix-r3-p24-g-%d-%d-%s", round, i, uuid.NewString())
 				ordID := fmt.Sprintf("payfix-r3-p24-o-%d-%d-%s", round, i, uuid.NewString())
 				ordIDs[i] = ordID
@@ -1727,7 +1727,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 
 	t.Run("P2_7_COD_MultiShopSharedOrderIdCollectsFullAmount", func(t *testing.T) {
 		buyerID := "payfix-r3-p27-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r3-p27-grp-" + uuid.NewString()
 		shop1 := "payfix-r3-p27-shop1-" + uuid.NewString()
 		shop2 := "payfix-r3-p27-shop2-" + uuid.NewString()
@@ -1805,7 +1805,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 
 	t.Run("P3_8_CreateRefundReplayWithOrderGroupIdOnSingleShopPayment", func(t *testing.T) {
 		buyerID := "payfix-r3-p38-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r3-p38-grp-" + uuid.NewString()
 		ordID := "payfix-r3-p38-ord-" + uuid.NewString()
 
@@ -1870,7 +1870,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 
 	t.Run("P3_9_MultiShopVietQR_RefundPaidSuborderThenZeroSuborderReturnMarksRefunded", func(t *testing.T) {
 		buyerID := "payfix-r3-p39-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r3-p39-grp-" + uuid.NewString()
 		ordPaid := "payfix-r3-p39-paid-" + uuid.NewString()
 		ordZero := "payfix-r3-p39-zero-" + uuid.NewString()

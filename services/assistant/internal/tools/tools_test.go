@@ -15,6 +15,7 @@ import (
 
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/policy"
 	"github.com/nexusmart/core/services/assistant/internal/resilience"
@@ -442,11 +443,11 @@ func (s *fakeOrderReportServer) GetSellerReport(ctx context.Context, req *orderv
 func TestSellerReportUsesOrderServiceGetSellerReportAndMatchesFields(t *testing.T) {
 	t.Parallel()
 
-	userMgr, err := auth.NewManager("order-report-user-secret", auth.DefaultAccessTTL)
+	userMgr, err := authtest.NewManager("order-report-user-secret", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("user auth manager: %v", err)
 	}
-	svcMgr, err := auth.NewManager("order-report-svc-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceVerifier("order-report-svc-secret")
 	if err != nil {
 		t.Fatalf("svc auth manager: %v", err)
 	}

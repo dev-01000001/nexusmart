@@ -148,7 +148,7 @@ type chatAutoReplyConfigDTO struct {
 // mountChatRoutes attaches self-contained Chat REST endpoints and WebSocket proxy onto r.
 // Explicit paths on r.Group are used rather than r.Route("/api/v1", ...) so existing API mounts
 // in router.go are never shadowed.
-func mountChatRoutes(r chi.Router, deps Dependencies) {
+func mountChatRoutes(r chi.Router, deps Dependencies) *chatHandler {
 	serviceName := deps.ServiceName
 	if serviceName == "" {
 		serviceName = "gateway"
@@ -217,6 +217,8 @@ func mountChatRoutes(r chi.Router, deps Dependencies) {
 			seller.Put("/api/v1/seller/chat/auto-reply", ch.handleSellerPutAutoReply)
 		})
 	})
+
+	return ch
 }
 
 func (h *chatHandler) client() (chatv1.ChatServiceClient, error) {
@@ -398,19 +400,28 @@ func (h *chatHandler) chatWSAuthMiddleware(deps Dependencies) func(http.Handler)
 					return
 				}
 
-				ticketJTI := strings.TrimSpace(resp.GetJti())
-				if ticketJTI != "" {
-					ticketClaims := &auth.Claims{RegisteredClaims: jwt.RegisteredClaims{ID: ticketJTI}}
-					if !h.checkTokenRevocation(w, r, deps.RevocationChecker, ticketClaims) {
-						return
-					}
-				}
-
+				userID := strings.TrimSpace(resp.GetUserId())
 				wsToken := strings.TrimSpace(resp.GetWsToken())
-				claims, err := deps.AuthManager.VerifyAccessToken(wsToken)
-				if err != nil {
+				if userID == "" || wsToken == "" {
 					httpx.WriteError(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "invalid or expired websocket token")
 					return
+				}
+
+				ticketJTI := strings.TrimSpace(resp.GetJti())
+
+				// Gateway trusts ExchangeWSTicketResponse over the internal gRPC network;
+				// ws_token is signed with CHAT_WS_TICKET_SECRET (chat-only HMAC) and is
+				// verified exclusively by chat upon WebSocket upgrade. IssuedAt=now matches
+				// the freshly minted ws_token so MGET checks both revoked_jti and revoked_before
+				// (chat's ticket.Redeem already verified revoked_before against the original token's iat).
+				claims := &auth.Claims{
+					Role:   strings.TrimSpace(resp.GetRole()),
+					ShopID: strings.TrimSpace(resp.GetShopId()),
+					RegisteredClaims: jwt.RegisteredClaims{
+						Subject:  userID,
+						ID:       ticketJTI,
+						IssuedAt: jwt.NewNumericDate(time.Now().UTC()),
+					},
 				}
 				if !h.checkTokenRevocation(w, r, deps.RevocationChecker, claims) {
 					return

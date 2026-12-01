@@ -12,6 +12,7 @@ import (
 
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"google.golang.org/grpc"
@@ -95,7 +96,7 @@ func (m *domainUserMock) GetSiteByHost(_ context.Context, in *userv1.GetSiteByHo
 }
 
 func TestSiteDomainsGatewayRBACHandlersAndErrorMapping(t *testing.T) {
-	authMgr, err := auth.NewManager("domains-router-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("domains-router-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

@@ -7,6 +7,7 @@ import (
 
 	searchv1 "github.com/nexusmart/core/gen/go/nexusmart/search/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -88,13 +89,13 @@ func (s *stubSearchService) GetReindexStatus(ctx context.Context, _ *searchv1.Ge
 }
 
 func TestGRPCServer_AuthAndRBACMatrix(t *testing.T) {
-	jwtMgr, err := auth.NewManager("test-user-jwt-secret", auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager("test-user-jwt-secret", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager user: %v", err)
 	}
-	svcMgr, err := auth.NewManager("test-service-jwt-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("order-service", "test-service-jwt-secret", auth.ServiceTokenTTL)
 	if err != nil {
-		t.Fatalf("NewManager service: %v", err)
+		t.Fatalf("NewServiceManager service: %v", err)
 	}
 
 	lis := bufconn.Listen(1 << 20)
@@ -127,7 +128,7 @@ func TestGRPCServer_AuthAndRBACMatrix(t *testing.T) {
 		}
 		return auth.InjectOutgoingGRPC(context.Background(), tok)
 	}
-	svcToken, err := svcMgr.SignServiceToken("ai-assistant")
+	svcToken, err := svcMgr.SignServiceToken("order-service")
 	if err != nil {
 		t.Fatalf("sign service token: %v", err)
 	}
@@ -165,12 +166,12 @@ func TestGRPCServer_AuthAndRBACMatrix(t *testing.T) {
 		t.Fatalf("DeleteSearchHistory service token code = %v, want PermissionDenied", status.Code(err))
 	}
 
-	// 3. HybridSearch rejects anonymous, allows service token and end-user JWT.
+	// 3. HybridSearch rejects anonymous and service tokens (allowlist nil), allows end-user JWT.
 	if _, err := client.HybridSearch(context.Background(), &searchv1.HybridSearchRequest{Query: "ao thun"}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("HybridSearch anonymous code = %v, want Unauthenticated", status.Code(err))
 	}
-	if _, err := client.HybridSearch(ctxService, &searchv1.HybridSearchRequest{Query: "ao thun"}); err != nil {
-		t.Fatalf("HybridSearch service token failed: %v", err)
+	if _, err := client.HybridSearch(ctxService, &searchv1.HybridSearchRequest{Query: "ao thun"}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("HybridSearch service token code = %v, want PermissionDenied", status.Code(err))
 	}
 	if _, err := client.HybridSearch(ctxWithRole("buyer-1", auth.RoleBuyer), &searchv1.HybridSearchRequest{Query: "ao thun"}); err != nil {
 		t.Fatalf("HybridSearch buyer JWT failed: %v", err)
@@ -196,10 +197,11 @@ func TestGRPCServer_AuthAndRBACMatrix(t *testing.T) {
 			t.Fatalf("GetReindexStatus role=%s failed: %v", allowedRole, err)
 		}
 	}
-	if _, err := client.ReindexAll(ctxService, &searchv1.ReindexAllRequest{}); err != nil {
-		t.Fatalf("ReindexAll service token failed: %v", err)
+	// ReindexAll & GetReindexStatus have nil service allowlist (gateway forwards admin JWT).
+	if _, err := client.ReindexAll(ctxService, &searchv1.ReindexAllRequest{}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("ReindexAll service token code = %v, want PermissionDenied", status.Code(err))
 	}
-	if _, err := client.GetReindexStatus(ctxService, &searchv1.GetReindexStatusRequest{JobId: "job-1"}); err != nil {
-		t.Fatalf("GetReindexStatus service token failed: %v", err)
+	if _, err := client.GetReindexStatus(ctxService, &searchv1.GetReindexStatusRequest{JobId: "job-1"}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("GetReindexStatus service token code = %v, want PermissionDenied", status.Code(err))
 	}
 }

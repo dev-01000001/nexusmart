@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/user/internal/cloudflare"
 	"github.com/nexusmart/core/services/user/internal/db"
@@ -130,11 +131,11 @@ func startDomainBufconn(t *testing.T, opts Options) (*Server, userv1.UserService
 	sec := newMemSecurity()
 	pub := &memPublisher{}
 	hasher := password.NewDefaultHasher()
-	users, err := auth.NewManager("domain-test-user-secret", 15*time.Minute)
+	users, err := authtest.NewManager("domain-test-user-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("new auth manager: %v", err)
 	}
-	svcMgr, err := auth.NewManager("domain-test-svc-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("gateway-service", "domain-test-svc-secret", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("new service auth manager: %v", err)
 	}
@@ -1304,7 +1305,7 @@ func TestDomains_AddCustomDomainNeverCallsCloudflareInsideTx(t *testing.T) {
 	sec := newMemSecurity()
 	pub := &memPublisher{}
 	hasher := password.NewDefaultHasher()
-	authMgr, err := auth.NewManager("tx-track-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("tx-track-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

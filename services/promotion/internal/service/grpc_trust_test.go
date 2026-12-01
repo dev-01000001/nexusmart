@@ -19,6 +19,7 @@ import (
 
 	promotionv1 "github.com/nexusmart/core/gen/go/nexusmart/promotion/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/promotion/internal/lua"
 	"github.com/nexusmart/core/services/promotion/internal/service"
@@ -29,11 +30,11 @@ import (
 // the way cmd/server wires it, proving every non-public Promotion RPC rejects anonymous,
 // forged-metadata, invalid-token, unauthorized-role, and cross-user callers.
 func TestGRPCTrust_PromotionService_B1(t *testing.T) {
-	users, err := auth.NewManager("promo-test-user-key", 15*time.Minute)
+	users, err := authtest.NewManager("promo-test-user-key", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("new user manager: %v", err)
 	}
-	svcMgr, err := auth.NewManager("promo-test-service-key", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("order-service", "promo-test-service-key", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("new service manager: %v", err)
 	}
@@ -76,13 +77,13 @@ func TestGRPCTrust_PromotionService_B1(t *testing.T) {
 	buyerATok, _, _, _ := users.SignAccessToken("buyer-a", "buyer", "")
 	buyerBTok, _, _, _ := users.SignAccessToken("buyer-b", "buyer", "")
 	svcTok, _ := svcMgr.SignServiceToken("order-service")
-	otherSvcTok, _ := svcMgr.SignServiceToken("payment-service")
+	otherSvcTok, _ := authtest.SignServiceToken("promo-test-service-key", "payment-service", auth.ServiceTokenTTL)
 
-	wrongKeyMgr, _ := auth.NewManager("wrong-promo-key", 15*time.Minute)
+	wrongKeyMgr, _ := authtest.NewManager("wrong-promo-key", 15*time.Minute)
 	wrongKeyTok, _, _, _ := wrongKeyMgr.SignAccessToken("admin-1", "admin", "")
-	wrongSvcMgr, _ := auth.NewManager("wrong-service-key", auth.ServiceTokenTTL)
+	wrongSvcMgr, _ := authtest.NewServiceManager("order-service", "wrong-service-key", auth.ServiceTokenTTL)
 	wrongSvcTok, _ := wrongSvcMgr.SignServiceToken("order-service")
-	expiredMgr, _ := auth.NewManager("promo-test-user-key", time.Millisecond)
+	expiredMgr, _ := authtest.NewManager("promo-test-user-key", time.Millisecond)
 	expiredTok, _, _, _ := expiredMgr.SignAccessToken("buyer-a", "buyer", "")
 	time.Sleep(10 * time.Millisecond)
 

@@ -13,7 +13,7 @@ import (
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	promotionv1 "github.com/nexusmart/core/gen/go/nexusmart/promotion/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
-	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"google.golang.org/grpc"
@@ -82,7 +82,7 @@ func (f *fakeSellerPromotionClient) ListAvailableVouchers(_ context.Context, in 
 }
 
 func TestStorefrontShopVisibilityAndSellerScopes(t *testing.T) {
-	authMgr, err := auth.NewManager("router-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("router-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

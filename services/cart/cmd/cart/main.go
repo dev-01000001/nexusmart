@@ -48,7 +48,9 @@ func run(serviceName string, log *slog.Logger) error {
 	redisAddr, redisPassword := loadRedisConfig()
 	productAddr := env.EnvString("PRODUCT_GRPC_ADDR", "product:50052")
 	userAddr := env.EnvString("USER_GRPC_ADDR", "")
-	jwtSecret := env.EnvString("JWT_SECRET", "dev-only-nexusmart-hs256-secret-change-me")
+	userJWTPublicJWKS := env.EnvString("USER_JWT_PUBLIC_JWKS", "")
+	servicePublicJWKS := env.EnvString("SERVICE_PUBLIC_JWKS", "")
+	allowDevKeys := auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", ""))
 	otelEndpoint := env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", "")
 	otelInsecure := env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true)
 
@@ -66,14 +68,17 @@ func run(serviceName string, log *slog.Logger) error {
 		_ = shutdownTelemetry(shutCtx)
 	}()
 
-	jwtMgr, err := auth.NewManager(jwtSecret, auth.DefaultAccessTTL)
+	jwtMgr, err := auth.NewUserVerifier(userJWTPublicJWKS, allowDevKeys)
 	if err != nil {
-		return fmt.Errorf("init jwt manager: %w", err)
+		return fmt.Errorf("init user JWT verifier: %w", err)
 	}
 
-	svcMgr, err := auth.NewManager(os.Getenv("SERVICE_JWT_SECRET"), auth.ServiceTokenTTL)
+	svcMgr, err := auth.NewServiceVerifier(servicePublicJWKS, allowDevKeys)
 	if err != nil {
-		return fmt.Errorf("init service token manager (SERVICE_JWT_SECRET): %w", err)
+		return fmt.Errorf("init service JWT verifier: %w", err)
+	}
+	if err := auth.CheckDisjointKids(jwtMgr, svcMgr); err != nil {
+		return fmt.Errorf("validate JWT key separation: %w", err)
 	}
 
 	rdb, err := connectRedisWithRetry(ctx, redisAddr, redisPassword, log)

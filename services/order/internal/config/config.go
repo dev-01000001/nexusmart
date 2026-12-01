@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 )
 
@@ -42,10 +43,13 @@ type Config struct {
 	ExpiryWatchdogPeriod      time.Duration
 	StaleCheckoutAfter        time.Duration
 
-	JWTSecret    string
-	OTLPEndpoint string
-	OTLPInsecure bool
-	LogLevel     slog.Level
+	UserJWTPublicJWKS    string
+	ServiceJWTPrivateKey string
+	ServicePublicJWKS    string
+	AllowDevKeys         bool
+	OTLPEndpoint         string
+	OTLPInsecure         bool
+	LogLevel             slog.Level
 }
 
 // Load reads order service configuration from environment variables with safe dev defaults.
@@ -83,10 +87,13 @@ func Load() Config {
 		ExpiryWatchdogTimeout:     env.EnvDuration("ORDER_EXPIRY_WATCHDOG_TIMEOUT", 15*time.Second),
 		StaleCheckoutAfter:        env.EnvDuration("ORDER_STALE_CHECKOUT_AFTER", 5*time.Minute),
 
-		JWTSecret:    env.EnvString("JWT_SECRET", "dev-only-nexusmart-hs256-secret-change-me"),
-		OTLPEndpoint: env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
-		OTLPInsecure: env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
-		LogLevel:     parseLogLevel(env.EnvString("LOG_LEVEL", "info")),
+		UserJWTPublicJWKS:    env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
+		ServiceJWTPrivateKey: env.EnvString("SERVICE_JWT_PRIVATE_KEY", ""),
+		ServicePublicJWKS:    env.EnvString("SERVICE_PUBLIC_JWKS", ""),
+		AllowDevKeys:         auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
+		OTLPEndpoint:         env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
+		OTLPInsecure:         env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
+		LogLevel:             parseLogLevel(env.EnvString("LOG_LEVEL", "info")),
 	}
 }
 

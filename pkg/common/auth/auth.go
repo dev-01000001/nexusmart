@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"net/http"
@@ -23,203 +24,207 @@ const (
 	// ServiceTokenTTL is the lifetime of internal service tokens (minted per call).
 	ServiceTokenTTL = time.Minute
 	// ServiceRole is the role carried by service tokens. It is only honoured on internalRPCs
-	// entries marked true, never on any other RPC.
+	// entries whose caller list includes the token's verified service identity.
 	ServiceRole = "admin"
 
 	MDAuthorization = "authorization"
 	MDRequestID     = "x-request-id"
 )
 
-// internalRPCs are RPCs that must never run for an anonymous caller.
-// true = accepts a service token (saga/job/consumer calls with no end user; handlers may
-// restrict further, e.g. service-token-only or a specific claims.Service such as "order-service");
-// false = needs the forwarded end-user JWT (service tokens are rejected with PermissionDenied).
-// Every other RPC (publicRPCs or unlisted) rejects service tokens with PermissionDenied.
-var internalRPCs = map[string]bool{
+// internalRPCs maps every non-public Go gRPC FullMethod to the list of internal service
+// identities allowed to invoke it with a service token (built strictly from real call sites):
+//   - non-empty slice: accepts a forwarded end-user JWT OR a service token whose verified
+//     claims.Service (bound to kid == service == sub) appears in the slice; any other service
+//     identity is rejected with PermissionDenied (handlers may restrict further, e.g. service-only).
+//   - nil / empty slice: requires a forwarded end-user JWT; all service tokens are rejected
+//     with PermissionDenied.
+//
+// Every other RPC (publicRPCs or unlisted) rejects all service tokens with PermissionDenied.
+var internalRPCs = map[string][]string{
 	// UserService (public: Register, VerifyOTP, ResendOTP, ForgotPassword, ResetPassword, Login, RefreshToken, GetShop, ListPublicShops, GetSiteByHost, GetSiteByShop, ListPublishedSites, ListSiteTemplates, GetSiteTemplate, GetPublicSitePageByHost, ListPublicSitePagesByHost)
-	"/nexusmart.user.v1.UserService/GetAddress":                  true,
-	"/nexusmart.user.v1.UserService/GetProfile":                  true,
-	"/nexusmart.user.v1.UserService/RecordCODRejection":          true,
-	"/nexusmart.user.v1.UserService/WriteAuditLog":               true,
-	"/nexusmart.user.v1.UserService/GetShopBankAccountForPayout": true,
-	"/nexusmart.user.v1.UserService/GetShopInternal":             true,
-	"/nexusmart.user.v1.UserService/Logout":                      false,
-	"/nexusmart.user.v1.UserService/UpdateProfile":               false,
-	"/nexusmart.user.v1.UserService/ValidateUser":                false,
-	"/nexusmart.user.v1.UserService/AdminListUsers":              false,
-	"/nexusmart.user.v1.UserService/AdminUpdateUserStatus":       false,
-	"/nexusmart.user.v1.UserService/AdminUpdateUserRole":         false,
-	"/nexusmart.user.v1.UserService/RegisterShop":                false,
-	"/nexusmart.user.v1.UserService/AdminListShops":              false,
-	"/nexusmart.user.v1.UserService/AdminReviewShop":             false,
-	"/nexusmart.user.v1.UserService/CreateAddress":               false,
-	"/nexusmart.user.v1.UserService/ListAddresses":               false,
-	"/nexusmart.user.v1.UserService/UpdateAddress":               false,
-	"/nexusmart.user.v1.UserService/DeleteAddress":               false,
-	"/nexusmart.user.v1.UserService/ListAuditLogs":               false,
-	"/nexusmart.user.v1.UserService/AddShopBankAccount":          false,
-	"/nexusmart.user.v1.UserService/VerifyShopBankAccountOTP":    false,
-	"/nexusmart.user.v1.UserService/GetShopBankAccount":          false,
-	"/nexusmart.user.v1.UserService/AdminReviewShopBankAccount":  false,
-	"/nexusmart.user.v1.UserService/GetPlatformUserStats":        false,
-	"/nexusmart.user.v1.UserService/RequestPhoneOTP":             false,
-	"/nexusmart.user.v1.UserService/VerifyPhoneOTP":              false,
-	"/nexusmart.user.v1.UserService/AdminCreateStaffUser":        false,
-	"/nexusmart.user.v1.UserService/AdminListUserActivities":     false,
-	"/nexusmart.user.v1.UserService/AdminRequestShopSuspension":  false,
-	"/nexusmart.user.v1.UserService/AdminListShopApprovals":      false,
-	"/nexusmart.user.v1.UserService/AdminDecideShopSuspension":   false,
-	"/nexusmart.user.v1.UserService/AdminUnsuspendShop":          false,
-	"/nexusmart.user.v1.UserService/GetSiteDraft":                false,
-	"/nexusmart.user.v1.UserService/SaveSiteDraft":               false,
-	"/nexusmart.user.v1.UserService/PublishSite":                 false,
-	"/nexusmart.user.v1.UserService/RollbackSite":                false,
-	"/nexusmart.user.v1.UserService/ListSiteVersions":            false,
-	"/nexusmart.user.v1.UserService/ListSites":                   false,
-	"/nexusmart.user.v1.UserService/SuspendSite":                 false,
-	"/nexusmart.user.v1.UserService/ApplySiteTemplate":           false,
-	"/nexusmart.user.v1.UserService/AddCustomDomain":             false,
-	"/nexusmart.user.v1.UserService/CheckCustomDomain":           false,
-	"/nexusmart.user.v1.UserService/RemoveCustomDomain":          false,
-	"/nexusmart.user.v1.UserService/ListSiteDomains":             false,
-	"/nexusmart.user.v1.UserService/ListSitePages":               false,
-	"/nexusmart.user.v1.UserService/GetSitePage":                 false,
-	"/nexusmart.user.v1.UserService/CreateSitePage":              false,
-	"/nexusmart.user.v1.UserService/UpdateSitePageDraft":         false,
-	"/nexusmart.user.v1.UserService/PublishSitePage":             false,
-	"/nexusmart.user.v1.UserService/UnpublishSitePage":           false,
-	"/nexusmart.user.v1.UserService/DeleteSitePage":              false,
+	"/nexusmart.user.v1.UserService/GetAddress":                  {"order-service", "shipping-service"},
+	"/nexusmart.user.v1.UserService/GetProfile":                  {"notification-service"},
+	"/nexusmart.user.v1.UserService/RecordCODRejection":          {"order-service"},
+	"/nexusmart.user.v1.UserService/GetShopBankAccountForPayout": {"payment-service"},
+	"/nexusmart.user.v1.UserService/GetShopInternal":             {"order-service", "shipping-service", "notification-service", "search-service"},
+	"/nexusmart.user.v1.UserService/WriteAuditLog":               nil,
+	"/nexusmart.user.v1.UserService/Logout":                      nil,
+	"/nexusmart.user.v1.UserService/UpdateProfile":               nil,
+	"/nexusmart.user.v1.UserService/ValidateUser":                nil,
+	"/nexusmart.user.v1.UserService/AdminListUsers":              nil,
+	"/nexusmart.user.v1.UserService/AdminUpdateUserStatus":       nil,
+	"/nexusmart.user.v1.UserService/AdminUpdateUserRole":         nil,
+	"/nexusmart.user.v1.UserService/RegisterShop":                nil,
+	"/nexusmart.user.v1.UserService/AdminListShops":              nil,
+	"/nexusmart.user.v1.UserService/AdminReviewShop":             nil,
+	"/nexusmart.user.v1.UserService/CreateAddress":               nil,
+	"/nexusmart.user.v1.UserService/ListAddresses":               nil,
+	"/nexusmart.user.v1.UserService/UpdateAddress":               nil,
+	"/nexusmart.user.v1.UserService/DeleteAddress":               nil,
+	"/nexusmart.user.v1.UserService/ListAuditLogs":               nil,
+	"/nexusmart.user.v1.UserService/AddShopBankAccount":          nil,
+	"/nexusmart.user.v1.UserService/VerifyShopBankAccountOTP":    nil,
+	"/nexusmart.user.v1.UserService/GetShopBankAccount":          nil,
+	"/nexusmart.user.v1.UserService/AdminReviewShopBankAccount":  nil,
+	"/nexusmart.user.v1.UserService/GetPlatformUserStats":        nil,
+	"/nexusmart.user.v1.UserService/RequestPhoneOTP":             nil,
+	"/nexusmart.user.v1.UserService/VerifyPhoneOTP":              nil,
+	"/nexusmart.user.v1.UserService/AdminCreateStaffUser":        nil,
+	"/nexusmart.user.v1.UserService/AdminListUserActivities":     nil,
+	"/nexusmart.user.v1.UserService/AdminRequestShopSuspension":  nil,
+	"/nexusmart.user.v1.UserService/AdminListShopApprovals":      nil,
+	"/nexusmart.user.v1.UserService/AdminDecideShopSuspension":   nil,
+	"/nexusmart.user.v1.UserService/AdminUnsuspendShop":          nil,
+	"/nexusmart.user.v1.UserService/GetSiteDraft":                nil,
+	"/nexusmart.user.v1.UserService/SaveSiteDraft":               nil,
+	"/nexusmart.user.v1.UserService/PublishSite":                 nil,
+	"/nexusmart.user.v1.UserService/RollbackSite":                nil,
+	"/nexusmart.user.v1.UserService/ListSiteVersions":            nil,
+	"/nexusmart.user.v1.UserService/ListSites":                   nil,
+	"/nexusmart.user.v1.UserService/SuspendSite":                 nil,
+	"/nexusmart.user.v1.UserService/ApplySiteTemplate":           nil,
+	"/nexusmart.user.v1.UserService/AddCustomDomain":             nil,
+	"/nexusmart.user.v1.UserService/CheckCustomDomain":           nil,
+	"/nexusmart.user.v1.UserService/RemoveCustomDomain":          nil,
+	"/nexusmart.user.v1.UserService/ListSiteDomains":             nil,
+	"/nexusmart.user.v1.UserService/ListSitePages":               nil,
+	"/nexusmart.user.v1.UserService/GetSitePage":                 nil,
+	"/nexusmart.user.v1.UserService/CreateSitePage":              nil,
+	"/nexusmart.user.v1.UserService/UpdateSitePageDraft":         nil,
+	"/nexusmart.user.v1.UserService/PublishSitePage":             nil,
+	"/nexusmart.user.v1.UserService/UnpublishSitePage":           nil,
+	"/nexusmart.user.v1.UserService/DeleteSitePage":              nil,
 	// ProductService (public: ListCategories, GetProduct, ListProducts, GetSKUsBatch, ListProductReviews, GetCollection, ListCollections)
-	"/nexusmart.product.v1.ProductService/ReleaseStock":                   true,
-	"/nexusmart.product.v1.ProductService/ConfirmStock":                   true,
-	"/nexusmart.product.v1.ProductService/RestockOrderItems":              true,
-	"/nexusmart.product.v1.ProductService/GetCategoryDescendants":         true,
-	"/nexusmart.product.v1.ProductService/ListProductsForIndex":           true,
-	"/nexusmart.product.v1.ProductService/CreateCategory":                 false,
-	"/nexusmart.product.v1.ProductService/UpdateCategory":                 false,
-	"/nexusmart.product.v1.ProductService/DeleteCategory":                 false,
-	"/nexusmart.product.v1.ProductService/SetCategoryFeeSchedule":         false,
-	"/nexusmart.product.v1.ProductService/ListCategoryFeeSchedules":       false,
-	"/nexusmart.product.v1.ProductService/CreateProduct":                  false,
-	"/nexusmart.product.v1.ProductService/UpdateProduct":                  false,
-	"/nexusmart.product.v1.ProductService/DeleteProduct":                  false,
-	"/nexusmart.product.v1.ProductService/AdminReviewProduct":             false,
-	"/nexusmart.product.v1.ProductService/UpdateStock":                    false,
-	"/nexusmart.product.v1.ProductService/ReserveStock":                   false,
-	"/nexusmart.product.v1.ProductService/CreateReview":                   false,
-	"/nexusmart.product.v1.ProductService/ListOrderReviews":               false,
-	"/nexusmart.product.v1.ProductService/ListBannedKeywords":             false,
-	"/nexusmart.product.v1.ProductService/CreateBannedKeyword":            false,
-	"/nexusmart.product.v1.ProductService/UpdateBannedKeyword":            false,
-	"/nexusmart.product.v1.ProductService/DeleteBannedKeyword":            false,
-	"/nexusmart.product.v1.ProductService/PreviewBannedKeyword":           false,
-	"/nexusmart.product.v1.ProductService/RescanProductsForBannedContent": false,
-	"/nexusmart.product.v1.ProductService/ListStockHistory":               false,
-	"/nexusmart.product.v1.ProductService/CreateProductImportJob":         false,
-	"/nexusmart.product.v1.ProductService/GetProductImportJob":            false,
-	"/nexusmart.product.v1.ProductService/ListProductImportRows":          false,
-	"/nexusmart.product.v1.ProductService/ConfirmProductImportJob":        false,
-	"/nexusmart.product.v1.ProductService/CreateCollection":               false,
-	"/nexusmart.product.v1.ProductService/UpdateCollection":               false,
-	"/nexusmart.product.v1.ProductService/DeleteCollection":               false,
-	"/nexusmart.product.v1.ProductService/SetCollectionProducts":          false,
+	"/nexusmart.product.v1.ProductService/ReleaseStock":                   {"order-service"},
+	"/nexusmart.product.v1.ProductService/ConfirmStock":                   {"order-service"},
+	"/nexusmart.product.v1.ProductService/RestockOrderItems":              {"order-service"},
+	"/nexusmart.product.v1.ProductService/GetCategoryDescendants":         {"promotion-service"},
+	"/nexusmart.product.v1.ProductService/ListProductsForIndex":           {"search-service"},
+	"/nexusmart.product.v1.ProductService/CreateCategory":                 nil,
+	"/nexusmart.product.v1.ProductService/UpdateCategory":                 nil,
+	"/nexusmart.product.v1.ProductService/DeleteCategory":                 nil,
+	"/nexusmart.product.v1.ProductService/SetCategoryFeeSchedule":         nil,
+	"/nexusmart.product.v1.ProductService/ListCategoryFeeSchedules":       nil,
+	"/nexusmart.product.v1.ProductService/CreateProduct":                  nil,
+	"/nexusmart.product.v1.ProductService/UpdateProduct":                  nil,
+	"/nexusmart.product.v1.ProductService/DeleteProduct":                  nil,
+	"/nexusmart.product.v1.ProductService/AdminReviewProduct":             nil,
+	"/nexusmart.product.v1.ProductService/UpdateStock":                    nil,
+	"/nexusmart.product.v1.ProductService/ReserveStock":                   nil,
+	"/nexusmart.product.v1.ProductService/CreateReview":                   nil,
+	"/nexusmart.product.v1.ProductService/ListOrderReviews":               nil,
+	"/nexusmart.product.v1.ProductService/ListBannedKeywords":             nil,
+	"/nexusmart.product.v1.ProductService/CreateBannedKeyword":            nil,
+	"/nexusmart.product.v1.ProductService/UpdateBannedKeyword":            nil,
+	"/nexusmart.product.v1.ProductService/DeleteBannedKeyword":            nil,
+	"/nexusmart.product.v1.ProductService/PreviewBannedKeyword":           nil,
+	"/nexusmart.product.v1.ProductService/RescanProductsForBannedContent": nil,
+	"/nexusmart.product.v1.ProductService/ListStockHistory":               nil,
+	"/nexusmart.product.v1.ProductService/CreateProductImportJob":         nil,
+	"/nexusmart.product.v1.ProductService/GetProductImportJob":            nil,
+	"/nexusmart.product.v1.ProductService/ListProductImportRows":          nil,
+	"/nexusmart.product.v1.ProductService/ConfirmProductImportJob":        nil,
+	"/nexusmart.product.v1.ProductService/CreateCollection":               nil,
+	"/nexusmart.product.v1.ProductService/UpdateCollection":               nil,
+	"/nexusmart.product.v1.ProductService/DeleteCollection":               nil,
+	"/nexusmart.product.v1.ProductService/SetCollectionProducts":          nil,
 	// CartService (all RPCs require forwarded end-user JWT)
-	"/nexusmart.cart.v1.CartService/GetCart":       false,
-	"/nexusmart.cart.v1.CartService/AddItem":       false,
-	"/nexusmart.cart.v1.CartService/UpdateItemQty": false,
-	"/nexusmart.cart.v1.CartService/RemoveItem":    false,
-	"/nexusmart.cart.v1.CartService/ClearItems":    false,
+	"/nexusmart.cart.v1.CartService/GetCart":       nil,
+	"/nexusmart.cart.v1.CartService/AddItem":       nil,
+	"/nexusmart.cart.v1.CartService/UpdateItemQty": nil,
+	"/nexusmart.cart.v1.CartService/RemoveItem":    nil,
+	"/nexusmart.cart.v1.CartService/ClearItems":    nil,
 	// PromotionService (public: ListAvailableVouchers, ListActiveFlashSales, ListActiveShopDiscounts)
-	"/nexusmart.promotion.v1.PromotionService/ReleasePromotion":          true,
-	"/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop":      true,
-	"/nexusmart.promotion.v1.PromotionService/CreditCoins":               true,
-	"/nexusmart.promotion.v1.PromotionService/ReservePromotion":          true, // D3: order-service token only (handler enforces claims.Service == "order-service")
-	"/nexusmart.promotion.v1.PromotionService/CreateVoucher":             false,
-	"/nexusmart.promotion.v1.PromotionService/UpdateVoucher":             false,
-	"/nexusmart.promotion.v1.PromotionService/SetVoucherStatus":          false,
-	"/nexusmart.promotion.v1.PromotionService/DeleteVoucher":             false,
-	"/nexusmart.promotion.v1.PromotionService/SaveVoucher":               false,
-	"/nexusmart.promotion.v1.PromotionService/CreateFlashSale":           false,
-	"/nexusmart.promotion.v1.PromotionService/RegisterFlashSaleItem":     false,
-	"/nexusmart.promotion.v1.PromotionService/ApproveFlashSaleItem":      false,
-	"/nexusmart.promotion.v1.PromotionService/EndFlashSaleWindow":        false,
-	"/nexusmart.promotion.v1.PromotionService/ListFlashSaleItems":        false,
-	"/nexusmart.promotion.v1.PromotionService/ListAllFlashSales":         false,
-	"/nexusmart.promotion.v1.PromotionService/CreateShopDiscountProgram": false,
-	"/nexusmart.promotion.v1.PromotionService/UpdateShopDiscountProgram": false,
-	"/nexusmart.promotion.v1.PromotionService/EndShopDiscountProgram":    false,
-	"/nexusmart.promotion.v1.PromotionService/ListShopDiscountPrograms":  false,
-	"/nexusmart.promotion.v1.PromotionService/GetCoinBalance":            false,
-	"/nexusmart.promotion.v1.PromotionService/PreviewDiscounts":          false,
+	"/nexusmart.promotion.v1.PromotionService/ReleasePromotion":          {"order-service"},
+	"/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop":      {"order-service"},
+	"/nexusmart.promotion.v1.PromotionService/ReservePromotion":          {"order-service"},
+	"/nexusmart.promotion.v1.PromotionService/CreditCoins":               nil,
+	"/nexusmart.promotion.v1.PromotionService/CreateVoucher":             nil,
+	"/nexusmart.promotion.v1.PromotionService/UpdateVoucher":             nil,
+	"/nexusmart.promotion.v1.PromotionService/SetVoucherStatus":          nil,
+	"/nexusmart.promotion.v1.PromotionService/DeleteVoucher":             nil,
+	"/nexusmart.promotion.v1.PromotionService/SaveVoucher":               nil,
+	"/nexusmart.promotion.v1.PromotionService/CreateFlashSale":           nil,
+	"/nexusmart.promotion.v1.PromotionService/RegisterFlashSaleItem":     nil,
+	"/nexusmart.promotion.v1.PromotionService/ApproveFlashSaleItem":      nil,
+	"/nexusmart.promotion.v1.PromotionService/EndFlashSaleWindow":        nil,
+	"/nexusmart.promotion.v1.PromotionService/ListFlashSaleItems":        nil,
+	"/nexusmart.promotion.v1.PromotionService/ListAllFlashSales":         nil,
+	"/nexusmart.promotion.v1.PromotionService/CreateShopDiscountProgram": nil,
+	"/nexusmart.promotion.v1.PromotionService/UpdateShopDiscountProgram": nil,
+	"/nexusmart.promotion.v1.PromotionService/EndShopDiscountProgram":    nil,
+	"/nexusmart.promotion.v1.PromotionService/ListShopDiscountPrograms":  nil,
+	"/nexusmart.promotion.v1.PromotionService/GetCoinBalance":            nil,
+	"/nexusmart.promotion.v1.PromotionService/PreviewDiscounts":          nil,
 	// OrderService (public: LookupOrder)
-	"/nexusmart.order.v1.OrderService/MarkPaymentResult":       true,
-	"/nexusmart.order.v1.OrderService/CreateCheckout":          false,
-	"/nexusmart.order.v1.OrderService/GetOrder":                false,
-	"/nexusmart.order.v1.OrderService/ListOrders":              false,
-	"/nexusmart.order.v1.OrderService/CancelOrder":             false,
-	"/nexusmart.order.v1.OrderService/SellerConfirmOrder":      false,
-	"/nexusmart.order.v1.OrderService/SellerShipOrder":         false,
-	"/nexusmart.order.v1.OrderService/BuyerConfirmReceived":    false,
-	"/nexusmart.order.v1.OrderService/RequestReturn":           false,
-	"/nexusmart.order.v1.OrderService/GetOrderTimeline":        false,
-	"/nexusmart.order.v1.OrderService/RetryPayment":            false,
-	"/nexusmart.order.v1.OrderService/GetReturnRequest":        false,
-	"/nexusmart.order.v1.OrderService/ListReturnRequests":      false,
-	"/nexusmart.order.v1.OrderService/RespondReturn":           false,
-	"/nexusmart.order.v1.OrderService/EscalateReturn":          false,
-	"/nexusmart.order.v1.OrderService/AddReturnEvidence":       false,
-	"/nexusmart.order.v1.OrderService/ConfirmReturnReceived":   false,
-	"/nexusmart.order.v1.OrderService/DisputeReturnGoods":      false,
-	"/nexusmart.order.v1.OrderService/AdminResolveReturn":      false,
-	"/nexusmart.order.v1.OrderService/GetSellerReport":         false,
-	"/nexusmart.order.v1.OrderService/GetPlatformReport":       false,
-	"/nexusmart.order.v1.OrderService/ListOrdersNeedingReview": false,
-	"/nexusmart.order.v1.OrderService/ResolveOrderReview":      false,
-	"/nexusmart.order.v1.OrderService/UpdateOrderAddress":      false,
-	"/nexusmart.order.v1.OrderService/BatchShipOrders":         false,
-	"/nexusmart.order.v1.OrderService/GetPickingList":          false,
-	"/nexusmart.order.v1.OrderService/ListShopCustomers":       false,
-	"/nexusmart.order.v1.OrderService/GetShopCustomer":         false,
-	"/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM":   false,
+	"/nexusmart.order.v1.OrderService/MarkPaymentResult":       {"payment-service"},
+	"/nexusmart.order.v1.OrderService/CreateCheckout":          nil,
+	"/nexusmart.order.v1.OrderService/GetOrder":                nil,
+	"/nexusmart.order.v1.OrderService/ListOrders":              nil,
+	"/nexusmart.order.v1.OrderService/CancelOrder":             nil,
+	"/nexusmart.order.v1.OrderService/SellerConfirmOrder":      nil,
+	"/nexusmart.order.v1.OrderService/SellerShipOrder":         nil,
+	"/nexusmart.order.v1.OrderService/BuyerConfirmReceived":    nil,
+	"/nexusmart.order.v1.OrderService/RequestReturn":           nil,
+	"/nexusmart.order.v1.OrderService/GetOrderTimeline":        nil,
+	"/nexusmart.order.v1.OrderService/RetryPayment":            nil,
+	"/nexusmart.order.v1.OrderService/GetReturnRequest":        nil,
+	"/nexusmart.order.v1.OrderService/ListReturnRequests":      nil,
+	"/nexusmart.order.v1.OrderService/RespondReturn":           nil,
+	"/nexusmart.order.v1.OrderService/EscalateReturn":          nil,
+	"/nexusmart.order.v1.OrderService/AddReturnEvidence":       nil,
+	"/nexusmart.order.v1.OrderService/ConfirmReturnReceived":   nil,
+	"/nexusmart.order.v1.OrderService/DisputeReturnGoods":      nil,
+	"/nexusmart.order.v1.OrderService/AdminResolveReturn":      nil,
+	"/nexusmart.order.v1.OrderService/GetSellerReport":         nil,
+	"/nexusmart.order.v1.OrderService/GetPlatformReport":       nil,
+	"/nexusmart.order.v1.OrderService/ListOrdersNeedingReview": nil,
+	"/nexusmart.order.v1.OrderService/ResolveOrderReview":      nil,
+	"/nexusmart.order.v1.OrderService/UpdateOrderAddress":      nil,
+	"/nexusmart.order.v1.OrderService/BatchShipOrders":         nil,
+	"/nexusmart.order.v1.OrderService/GetPickingList":          nil,
+	"/nexusmart.order.v1.OrderService/ListShopCustomers":       nil,
+	"/nexusmart.order.v1.OrderService/GetShopCustomer":         nil,
+	"/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM":   nil,
 	// ShippingService (public: ListProvinces, ListWards, MapLegacyAddress, CalculateFee)
-	"/nexusmart.shipping.v1.ShippingService/GetShipment":                true,
-	"/nexusmart.shipping.v1.ShippingService/CancelShipment":             true,
-	"/nexusmart.shipping.v1.ShippingService/CreateReturnShipment":       true,
-	"/nexusmart.shipping.v1.ShippingService/GetShopShippingSettings":    true,
-	"/nexusmart.shipping.v1.ShippingService/CreateShipment":             true, // G3: seller owner, orders.review.resolve, or order-service token for UC-B26 recreation
-	"/nexusmart.shipping.v1.ShippingService/RequestRedelivery":          false,
-	"/nexusmart.shipping.v1.ShippingService/UpdateShopShippingSettings": false,
-	"/nexusmart.shipping.v1.ShippingService/AdminListCarriers":          false,
-	"/nexusmart.shipping.v1.ShippingService/AdminUpdateCarrier":         false,
-	"/nexusmart.shipping.v1.ShippingService/AdminTestCarrier":           false,
+	"/nexusmart.shipping.v1.ShippingService/GetShipment":                {"order-service"},
+	"/nexusmart.shipping.v1.ShippingService/CancelShipment":             {"order-service"},
+	"/nexusmart.shipping.v1.ShippingService/CreateReturnShipment":       {"order-service"},
+	"/nexusmart.shipping.v1.ShippingService/GetShopShippingSettings":    {"order-service"},
+	"/nexusmart.shipping.v1.ShippingService/CreateShipment":             {"order-service"},
+	"/nexusmart.shipping.v1.ShippingService/RequestRedelivery":          nil,
+	"/nexusmart.shipping.v1.ShippingService/UpdateShopShippingSettings": nil,
+	"/nexusmart.shipping.v1.ShippingService/AdminListCarriers":          nil,
+	"/nexusmart.shipping.v1.ShippingService/AdminUpdateCarrier":         nil,
+	"/nexusmart.shipping.v1.ShippingService/AdminTestCarrier":           nil,
 	// NotificationService (all RPCs require authentication)
-	"/nexusmart.notification.v1.NotificationService/ListNotifications": false,
-	"/nexusmart.notification.v1.NotificationService/MarkRead":          false,
-	"/nexusmart.notification.v1.NotificationService/GetPreferences":    false,
-	"/nexusmart.notification.v1.NotificationService/UpdatePreferences": false,
+	"/nexusmart.notification.v1.NotificationService/ListNotifications": nil,
+	"/nexusmart.notification.v1.NotificationService/MarkRead":          nil,
+	"/nexusmart.notification.v1.NotificationService/GetPreferences":    nil,
+	"/nexusmart.notification.v1.NotificationService/UpdatePreferences": nil,
 	// SearchService (public: SearchProducts, Suggest, SimilarProducts)
-	"/nexusmart.search.v1.SearchService/HybridSearch":        true,
-	"/nexusmart.search.v1.SearchService/ReindexAll":          true,
-	"/nexusmart.search.v1.SearchService/GetReindexStatus":    true,
-	"/nexusmart.search.v1.SearchService/ListSearchHistory":   false,
-	"/nexusmart.search.v1.SearchService/DeleteSearchHistory": false,
+	"/nexusmart.search.v1.SearchService/HybridSearch":        nil,
+	"/nexusmart.search.v1.SearchService/ReindexAll":          nil,
+	"/nexusmart.search.v1.SearchService/GetReindexStatus":    nil,
+	"/nexusmart.search.v1.SearchService/ListSearchHistory":   nil,
+	"/nexusmart.search.v1.SearchService/DeleteSearchHistory": nil,
 	// ChatService (public: ExchangeWSTicket)
-	"/nexusmart.chat.v1.ChatService/CreateOrGetConversation": false,
-	"/nexusmart.chat.v1.ChatService/GetConversation":         false,
-	"/nexusmart.chat.v1.ChatService/ListConversations":       false,
-	"/nexusmart.chat.v1.ChatService/ListMessages":            false,
-	"/nexusmart.chat.v1.ChatService/SendMessage":             false,
-	"/nexusmart.chat.v1.ChatService/MarkRead":                false,
-	"/nexusmart.chat.v1.ChatService/CreateWSTicket":          false,
-	"/nexusmart.chat.v1.ChatService/GetAutoReplyConfig":      false,
-	"/nexusmart.chat.v1.ChatService/UpsertAutoReplyConfig":   false,
+	"/nexusmart.chat.v1.ChatService/CreateOrGetConversation": nil,
+	"/nexusmart.chat.v1.ChatService/GetConversation":         nil,
+	"/nexusmart.chat.v1.ChatService/ListConversations":       nil,
+	"/nexusmart.chat.v1.ChatService/ListMessages":            nil,
+	"/nexusmart.chat.v1.ChatService/SendMessage":             nil,
+	"/nexusmart.chat.v1.ChatService/MarkRead":                nil,
+	"/nexusmart.chat.v1.ChatService/CreateWSTicket":          nil,
+	"/nexusmart.chat.v1.ChatService/GetAutoReplyConfig":      nil,
+	"/nexusmart.chat.v1.ChatService/UpsertAutoReplyConfig":   nil,
 	// AssistantService (public: GetReviewSummary)
-	"/nexusmart.assistant.v1.AssistantService/Handoff":              false,
-	"/nexusmart.assistant.v1.AssistantService/SellerReport":         false,
-	"/nexusmart.assistant.v1.AssistantService/DescribeProduct":      false,
-	"/nexusmart.assistant.v1.AssistantService/SuggestReply":         false,
-	"/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary": false,
-	"/nexusmart.assistant.v1.AssistantService/SubmitFeedback":       false,
+	"/nexusmart.assistant.v1.AssistantService/Handoff":              nil,
+	"/nexusmart.assistant.v1.AssistantService/SellerReport":         nil,
+	"/nexusmart.assistant.v1.AssistantService/DescribeProduct":      nil,
+	"/nexusmart.assistant.v1.AssistantService/SuggestReply":         nil,
+	"/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary": nil,
+	"/nexusmart.assistant.v1.AssistantService/SubmitFeedback":       nil,
 }
 
 // publicRPCs are Go service RPCs explicitly permitted for anonymous callers
@@ -266,12 +271,12 @@ var publicRPCs = map[string]bool{
 }
 
 var (
-	ErrEmptySecret   = errors.New("jwt secret must not be empty")
+	ErrEmptySecret   = errors.New("jwt key material must not be empty")
 	ErrInvalidToken  = errors.New("invalid or expired access token")
 	ErrMissingClaims = errors.New("missing authentication claims")
 )
 
-// Claims represents NexusMart HS256 JWT claims. Service is set only on internal service tokens.
+// Claims represents NexusMart EdDSA JWT claims. Service is set only on internal service tokens.
 type Claims struct {
 	Role    string `json:"role"`
 	ShopID  string `json:"shop_id,omitempty"`
@@ -295,28 +300,126 @@ func (c *Claims) JTI() string {
 	return c.ID
 }
 
-// Manager signs and verifies HS256 JWT access tokens.
+type managerKind int
+
+const (
+	managerKindUser managerKind = iota + 1
+	managerKindService
+)
+
+// Manager signs and/or verifies EdDSA (Ed25519) JWTs.
 type Manager struct {
-	secret []byte
-	ttl    time.Duration
+	kind        managerKind
+	privKey     ed25519.PrivateKey
+	kid         string
+	serviceName string
+	pubKeys     map[string]ed25519.PublicKey
+	ttl         time.Duration
 }
 
-// NewManager constructs a JWT Manager with HS256 secret and TTL (defaults to 15m).
-func NewManager(secret string, ttl time.Duration) (*Manager, error) {
-	if strings.TrimSpace(secret) == "" {
-		return nil, ErrEmptySecret
+// NewUserVerifier builds a verify-only Manager for end-user JWTs from USER_JWT_PUBLIC_JWKS.
+// Fails closed if JWKS is empty/invalid or contains dev keys when allowDevKeys is false.
+func NewUserVerifier(publicJWKS string, allowDevKeys bool) (*Manager, error) {
+	pubKeys, err := parseJWKS(publicJWKS, allowDevKeys)
+	if err != nil {
+		return nil, err
+	}
+	return &Manager{
+		kind:    managerKindUser,
+		pubKeys: pubKeys,
+		ttl:     DefaultAccessTTL,
+	}, nil
+}
+
+// NewUserSigner builds a Manager that signs and verifies end-user JWTs (only for services/user
+// and test/dev token minting tools). kid must match an entry in publicJWKS whose public key
+// corresponds to privateKeySeed.
+func NewUserSigner(privateKeySeed, kid, publicJWKS string, ttl time.Duration, allowDevKeys bool) (*Manager, error) {
+	if kid == "" || strings.TrimSpace(kid) != kid {
+		return nil, fmt.Errorf("%w: USER_JWT_KID must be non-empty without surrounding whitespace", ErrInvalidPrivateKey)
+	}
+	priv, pub, err := parsePrivateKeySeed(privateKeySeed, allowDevKeys)
+	if err != nil {
+		return nil, err
+	}
+	pubKeys, err := parseJWKS(publicJWKS, allowDevKeys)
+	if err != nil {
+		return nil, err
+	}
+	expectedPub, ok := pubKeys[kid]
+	if !ok {
+		return nil, fmt.Errorf("%w: USER_JWT_KID %q not found in USER_JWT_PUBLIC_JWKS", ErrInvalidJWKS, kid)
+	}
+	if !publicKeyMatches(expectedPub, pub) {
+		return nil, fmt.Errorf("%w: USER_JWT_PRIVATE_KEY does not match public key for kid %q", ErrInvalidPrivateKey, kid)
 	}
 	if ttl <= 0 {
 		ttl = DefaultAccessTTL
 	}
 	return &Manager{
-		secret: []byte(secret),
-		ttl:    ttl,
+		kind:    managerKindUser,
+		privKey: priv,
+		kid:     kid,
+		pubKeys: pubKeys,
+		ttl:     ttl,
 	}, nil
 }
 
-// SignAccessToken generates a signed HS256 JWT containing sub, role, shop_id, and jti.
+// NewServiceVerifier builds a verify-only Manager for internal service tokens from SERVICE_PUBLIC_JWKS.
+// Fails closed if JWKS is empty/invalid or contains dev keys when allowDevKeys is false.
+func NewServiceVerifier(publicJWKS string, allowDevKeys bool) (*Manager, error) {
+	pubKeys, err := parseJWKS(publicJWKS, allowDevKeys)
+	if err != nil {
+		return nil, err
+	}
+	return &Manager{
+		kind:    managerKindService,
+		pubKeys: pubKeys,
+		ttl:     ServiceTokenTTL,
+	}, nil
+}
+
+// NewServiceManager builds a Manager bound to a fixed serviceName (e.g. "order-service") that
+// signs tokens strictly for serviceName using privateKeySeed and verifies peer service tokens
+// using publicJWKS (SERVICE_PUBLIC_JWKS).
+func NewServiceManager(serviceName, privateKeySeed, publicJWKS string, ttl time.Duration, allowDevKeys bool) (*Manager, error) {
+	if serviceName == "" || strings.TrimSpace(serviceName) != serviceName {
+		return nil, fmt.Errorf("%w: service name must be non-empty without surrounding whitespace", ErrInvalidPrivateKey)
+	}
+	priv, pub, err := parsePrivateKeySeed(privateKeySeed, allowDevKeys)
+	if err != nil {
+		return nil, err
+	}
+	pubKeys, err := parseJWKS(publicJWKS, allowDevKeys)
+	if err != nil {
+		return nil, err
+	}
+	expectedPub, ok := pubKeys[serviceName]
+	if !ok {
+		return nil, fmt.Errorf("%w: service %q not found in SERVICE_PUBLIC_JWKS", ErrInvalidJWKS, serviceName)
+	}
+	if !publicKeyMatches(expectedPub, pub) {
+		return nil, fmt.Errorf("%w: SERVICE_JWT_PRIVATE_KEY does not match public key for %q", ErrInvalidPrivateKey, serviceName)
+	}
+	if ttl <= 0 {
+		ttl = ServiceTokenTTL
+	}
+	return &Manager{
+		kind:        managerKindService,
+		privKey:     priv,
+		kid:         serviceName,
+		serviceName: serviceName,
+		pubKeys:     pubKeys,
+		ttl:         ttl,
+	}, nil
+}
+
+// SignAccessToken generates a signed EdDSA JWT containing sub, role, shop_id, and jti.
 func (m *Manager) SignAccessToken(userID, role, shopID string) (string, string, time.Time, error) {
+	if m == nil || m.kind != managerKindUser || len(m.privKey) == 0 || m.kid == "" {
+		return "", "", time.Time{}, ErrSigningNotConfigured
+	}
+
 	now := time.Now().UTC()
 	exp := now.Add(m.ttl)
 	jti := uuid.NewString()
@@ -329,25 +432,30 @@ func (m *Manager) SignAccessToken(userID, role, shopID string) (string, string, 
 			ID:        jti,
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(exp),
-			Issuer:    "nexusmart",
+			Issuer:    jwtIssuer,
 		},
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	signed, err := token.SignedString(m.secret)
+	token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)
+	token.Header["kid"] = m.kid
+	signed, err := token.SignedString(m.privKey)
 	if err != nil {
 		return "", "", time.Time{}, fmt.Errorf("sign jwt: %w", err)
 	}
 	return signed, jti, exp, nil
 }
 
-// SignServiceToken mints a short-lived internal token for a caller with no end user
-// (saga compensation, jobs, consumers). Use a Manager built from the service key, never the user key.
-//
-// ponytail: one shared HS256 service key; any holder can mint any service identity and
-// nothing binds the token to the TCP peer. Upgrade path: mTLS between services, or
-// asymmetric per-service JWT (EdDSA) verified via JWKS.
+// SignServiceToken mints a short-lived internal EdDSA token for a caller with no end user
+// (saga compensation, jobs, consumers). Returns ErrServiceIdentityMismatch if service does
+// not match the Manager's configured service identity.
 func (m *Manager) SignServiceToken(service string) (string, error) {
+	if m == nil || m.kind != managerKindService || len(m.privKey) == 0 || m.serviceName == "" {
+		return "", ErrSigningNotConfigured
+	}
+	if service == "" || service != m.serviceName {
+		return "", fmt.Errorf("%w: got %q, configured %q", ErrServiceIdentityMismatch, service, m.serviceName)
+	}
+
 	now := time.Now().UTC()
 	claims := Claims{
 		Role:    ServiceRole,
@@ -357,53 +465,86 @@ func (m *Manager) SignServiceToken(service string) (string, error) {
 			ID:        uuid.NewString(),
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(m.ttl)),
-			Issuer:    "nexusmart",
+			Issuer:    jwtIssuer,
 		},
 	}
-	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(m.secret)
+	token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)
+	token.Header["kid"] = service
+	signed, err := token.SignedString(m.privKey)
 	if err != nil {
 		return "", fmt.Errorf("sign service jwt: %w", err)
 	}
 	return signed, nil
 }
 
-// VerifyAccessToken validates an end-user HS256 JWT. Service tokens are rejected.
+// VerifyAccessToken validates an end-user EdDSA JWT against USER_JWT_PUBLIC_JWKS.
+// Service tokens are rejected.
 func (m *Manager) VerifyAccessToken(tokenStr string) (*Claims, error) {
-	claims, err := m.verify(tokenStr)
+	if m == nil || m.kind != managerKindUser {
+		return nil, ErrInvalidToken
+	}
+	claims, _, err := m.verify(tokenStr)
 	if err != nil || claims.Service != "" {
 		return nil, ErrInvalidToken
 	}
 	return claims, nil
 }
 
-// VerifyServiceToken validates an internal service token. End-user tokens are rejected.
+// VerifyServiceToken validates an internal service EdDSA JWT against SERVICE_PUBLIC_JWKS,
+// requiring kid == service == sub and role == ServiceRole. End-user tokens are rejected.
 func (m *Manager) VerifyServiceToken(tokenStr string) (*Claims, error) {
-	claims, err := m.verify(tokenStr)
-	if err != nil || claims.Service == "" {
+	if m == nil || m.kind != managerKindService {
+		return nil, ErrInvalidToken
+	}
+	claims, kid, err := m.verify(tokenStr)
+	if err != nil {
+		return nil, ErrInvalidToken
+	}
+	if claims.Service == "" || kid == "" || kid != claims.Service || claims.Service != claims.Subject || claims.Role != ServiceRole {
 		return nil, ErrInvalidToken
 	}
 	return claims, nil
 }
 
-func (m *Manager) verify(tokenStr string) (*Claims, error) {
+func (m *Manager) verify(tokenStr string) (*Claims, string, error) {
 	tokenStr = strings.TrimSpace(tokenStr)
 	tokenStr = strings.TrimPrefix(tokenStr, "Bearer ")
 	tokenStr = strings.TrimPrefix(tokenStr, "bearer ")
+	tokenStr = strings.TrimSpace(tokenStr)
 	if tokenStr == "" {
-		return nil, ErrInvalidToken
+		return nil, "", ErrInvalidToken
 	}
 
+	var parsedKID string
 	claims := &Claims{}
 	parsed, err := jwt.ParseWithClaims(tokenStr, claims, func(token *jwt.Token) (any, error) {
-		if token.Method != jwt.SigningMethodHS256 {
+		if token.Method != jwt.SigningMethodEdDSA {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return m.secret, nil
-	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
-	if err != nil || !parsed.Valid || claims.Subject == "" {
-		return nil, ErrInvalidToken
+		alg, ok := token.Header["alg"].(string)
+		if !ok || alg != jwtAlg {
+			return nil, fmt.Errorf("unexpected alg header: %v", token.Header["alg"])
+		}
+		kid, ok := token.Header["kid"].(string)
+		if !ok || kid == "" {
+			return nil, errors.New("missing kid header")
+		}
+		parsedKID = kid
+
+		pub, exists := m.pubKeys[kid]
+		if !exists {
+			return nil, fmt.Errorf("unknown kid %q", kid)
+		}
+		return pub, nil
+	},
+		jwt.WithValidMethods([]string{jwt.SigningMethodEdDSA.Alg()}),
+		jwt.WithExpirationRequired(),
+		jwt.WithIssuer(jwtIssuer),
+	)
+	if err != nil || !parsed.Valid || claims.Subject == "" || claims.Issuer != jwtIssuer {
+		return nil, "", ErrInvalidToken
 	}
-	return claims, nil
+	return claims, parsedKID, nil
 }
 
 type claimsContextKey struct{}
@@ -487,21 +628,38 @@ func InjectOutgoingGRPC(ctx context.Context, rawBearer string) context.Context {
 	return metadata.NewOutgoingContext(ctx, md)
 }
 
+func isServiceAllowed(allowed []string, service string) bool {
+	if service == "" {
+		return false
+	}
+	for _, candidate := range allowed {
+		if candidate == service {
+			return true
+		}
+	}
+	return false
+}
+
 // GRPCUnaryServerInterceptor authenticates gRPC callers from the Bearer token only:
-//   - end-user JWT signed with the user key (users) -> Claims + raw token for onward forwarding;
-//   - service token signed with the internal key (svc) -> Claims, only on internalRPCs marked true;
+//   - end-user JWT verified against USER_JWT_PUBLIC_JWKS (users) -> Claims + raw token for onward forwarding;
+//   - service token verified against SERVICE_PUBLIC_JWKS (svc, kid == service == sub) -> Claims,
+//     only when claims.Service is explicitly allowlisted for info.FullMethod in internalRPCs;
 //   - no token -> anonymous (handlers enforce their own auth), except on internalRPCs.
 //
 // Metadata such as x-user-id / x-user-role / x-shop-id is ignored. Either manager may be nil
-// (that token kind is then rejected).
+// (that token kind is then rejected). If users and svc share any kid, every call fails closed.
 func GRPCUnaryServerInterceptor(users, svc *Manager) grpc.UnaryServerInterceptor {
+	overlapErr := CheckDisjointKids(users, svc)
 	return func(
 		ctx context.Context,
 		req any,
 		info *grpc.UnaryServerInfo,
 		handler grpc.UnaryHandler,
 	) (any, error) {
-		serviceAllowed, internal := internalRPCs[info.FullMethod]
+		if overlapErr != nil {
+			return nil, status.Error(codes.Internal, "auth misconfiguration: overlapping user and service key IDs")
+		}
+		allowedServices, internal := internalRPCs[info.FullMethod]
 		var rawBearer string
 		if md, ok := metadata.FromIncomingContext(ctx); ok {
 			rawBearer = strings.TrimSpace(firstMD(md, MDAuthorization))
@@ -519,7 +677,7 @@ func GRPCUnaryServerInterceptor(users, svc *Manager) grpc.UnaryServerInterceptor
 		}
 		if svc != nil {
 			if claims, err := svc.VerifyServiceToken(rawBearer); err == nil {
-				if !serviceAllowed {
+				if !isServiceAllowed(allowedServices, claims.Service) {
 					return nil, status.Error(codes.PermissionDenied, "service identity not allowed for this RPC")
 				}
 				// No raw token: a service token is never forwarded further downstream.
@@ -542,6 +700,10 @@ func HTTPMiddleware(mgr *Manager, required bool) func(http.Handler) http.Handler
 					return
 				}
 				next.ServeHTTP(w, r)
+				return
+			}
+			if mgr == nil {
+				http.Error(w, `{"error":"authentication unavailable"}`, http.StatusServiceUnavailable)
 				return
 			}
 			claims, err := mgr.VerifyAccessToken(authHeader)

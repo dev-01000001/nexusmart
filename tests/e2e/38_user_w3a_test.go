@@ -2,10 +2,6 @@ package e2e
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -14,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -71,29 +66,8 @@ func usrW3AUserGRPCAddr() string {
 	return "localhost:50051"
 }
 
-func usrW3AServiceJWTSecret() string {
-	if v := strings.TrimSpace(os.Getenv("SERVICE_JWT_SECRET")); v != "" {
-		return v
-	}
-	return "dev-only-nexusmart-service-hs256-secret-change-me"
-}
-
-func usrW3AMintServiceToken(secret, serviceName string) string {
-	enc := base64.RawURLEncoding
-	now := time.Now().Unix()
-	claims, _ := json.Marshal(map[string]any{
-		"sub":     serviceName,
-		"role":    "admin",
-		"service": serviceName,
-		"iss":     "nexusmart",
-		"jti":     uuid.NewString(),
-		"iat":     now,
-		"exp":     now + 300,
-	})
-	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
-	mac := hmac.New(sha256.New, []byte(secret))
-	_, _ = mac.Write([]byte(unsigned))
-	return unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+func usrW3AMintServiceToken(serviceName string) string {
+	return MintServiceToken(serviceName)
 }
 
 func usrW3ADialUserGRPC(t *testing.T) userv1.UserServiceClient {
@@ -222,7 +196,7 @@ func TestUserW3A_D5D6_BankAccountReviewAndOwnerNameGuard(t *testing.T) {
 	env := getEnv()
 	adminTok := env.adminLogin(t)
 	userClient := usrW3ADialUserGRPC(t)
-	svcTok := usrW3AMintServiceToken(usrW3AServiceJWTSecret(), "payment-service")
+	svcTok := usrW3AMintServiceToken("payment-service")
 
 	t.Run("BankAccountReview_MissingID400_StaleVersion409_PayoutDecrypt", func(t *testing.T) {
 		seller := usrW3ACreateApprovedSellerWithName(t, env, "usrw3abank", "Nguyễn Văn Ba A")

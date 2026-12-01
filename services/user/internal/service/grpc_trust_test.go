@@ -8,6 +8,7 @@ import (
 
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -18,7 +19,7 @@ import (
 
 func TestUserGRPCTrust_B1RejectsAnonymousAndUnauthorizedCallers(t *testing.T) {
 	srv, _, _, pub, users := newTestHarness(t)
-	svcMgr, err := auth.NewManager("user-test-service-key", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceVerifier("user-test-service-key")
 	if err != nil {
 		t.Fatalf("new service auth manager: %v", err)
 	}
@@ -56,7 +57,8 @@ func TestUserGRPCTrust_B1RejectsAnonymousAndUnauthorizedCallers(t *testing.T) {
 	buyer2ID, buyer2Tok := registerActive("trust-b2@example.com", "0901000002")
 	adminTok, _, _, _ := users.SignAccessToken("admin-1", RoleAdmin, "")
 	sellerTok, _, _, _ := users.SignAccessToken("seller-1", RoleSeller, "shop-1")
-	svcTok, _ := svcMgr.SignServiceToken("order-service")
+	svcTok, _ := authtest.SignServiceToken("user-test-service-key", "order-service", auth.ServiceTokenTTL)
+	notifSvcTok, _ := authtest.SignServiceToken("user-test-service-key", "notification-service", auth.ServiceTokenTTL)
 
 	addrResp, err := srv.CreateAddress(ctxWithUser(buyer1ID, RoleBuyer, ""), &userv1.CreateAddressRequest{
 		UserId:         buyer1ID,
@@ -134,15 +136,18 @@ func TestUserGRPCTrust_B1RejectsAnonymousAndUnauthorizedCallers(t *testing.T) {
 		t.Fatalf("admin ValidateUser: want valid=true, got resp=%+v err=%v", valResp, err)
 	}
 
-	// GetProfile: anon -> Unauthenticated; cross-user -> PermissionDenied; service token -> OK.
+	// GetProfile: anon -> Unauthenticated; cross-user -> PermissionDenied; non-allowlisted service -> PermissionDenied; notification-service -> OK.
 	if _, err := client.GetProfile(md(spoof...), &userv1.GetProfileRequest{UserId: buyer1ID}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("bufconn anon GetProfile: want Unauthenticated, got %v", err)
 	}
 	if _, err := client.GetProfile(bearer(buyer2Tok), &userv1.GetProfileRequest{UserId: buyer1ID}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("cross-user GetProfile: want PermissionDenied, got %v", err)
 	}
-	if profResp, err := client.GetProfile(bearer(svcTok), &userv1.GetProfileRequest{UserId: buyer1ID}); err != nil || profResp.GetUser().GetId() != buyer1ID {
-		t.Fatalf("service token GetProfile: want buyer1, got resp=%+v err=%v", profResp, err)
+	if _, err := client.GetProfile(bearer(svcTok), &userv1.GetProfileRequest{UserId: buyer1ID}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("order-service GetProfile: want PermissionDenied, got %v", err)
+	}
+	if profResp, err := client.GetProfile(bearer(notifSvcTok), &userv1.GetProfileRequest{UserId: buyer1ID}); err != nil || profResp.GetUser().GetId() != buyer1ID {
+		t.Fatalf("notification-service GetProfile: want buyer1, got resp=%+v err=%v", profResp, err)
 	}
 
 	// GetAddress: anon -> Unauthenticated; cross-user -> PermissionDenied; service token -> OK.
@@ -156,7 +161,7 @@ func TestUserGRPCTrust_B1RejectsAnonymousAndUnauthorizedCallers(t *testing.T) {
 		t.Fatalf("service token GetAddress: want addr1, got resp=%+v err=%v", gotAddr, err)
 	}
 
-	// WriteAuditLog: anon -> Unauthenticated; buyer/seller -> PermissionDenied; admin & service token -> OK.
+	// WriteAuditLog: anon -> Unauthenticated; buyer/seller/service token -> PermissionDenied; admin -> OK.
 	auditReq := &userv1.WriteAuditLogRequest{
 		Action: "test.audit", TargetType: "user", TargetId: buyer1ID,
 	}
@@ -172,8 +177,8 @@ func TestUserGRPCTrust_B1RejectsAnonymousAndUnauthorizedCallers(t *testing.T) {
 	if _, err := client.WriteAuditLog(bearer(adminTok), auditReq); err != nil {
 		t.Fatalf("admin WriteAuditLog: %v", err)
 	}
-	if _, err := client.WriteAuditLog(bearer(svcTok), auditReq); err != nil {
-		t.Fatalf("service token WriteAuditLog: %v", err)
+	if _, err := client.WriteAuditLog(bearer(svcTok), auditReq); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("service token WriteAuditLog: want PermissionDenied, got %v", err)
 	}
 
 	// Logout: anon -> Unauthenticated; service token -> PermissionDenied; owner -> OK.

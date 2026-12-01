@@ -344,7 +344,7 @@ func TestE2E_CustomDomains_LifecycleValidationRBACAndPrimary(t *testing.T) {
 		env.mustDoJSON(t, http.MethodDelete, "/api/v1/seller/site/domains/"+url.PathEscape(pendingID), sellerB.AccessToken, nil, nil, http.StatusForbidden, http.StatusNotFound)
 
 		// Buyer cannot call seller domain endpoints -> 403.
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, uuid.NewString(), "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, uuid.NewString(), "buyer")
 		env.mustDoJSON(t, http.MethodGet, "/api/v1/seller/site/domains", buyerTok, nil, nil, http.StatusForbidden)
 		env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/site/domains", buyerTok, nil, map[string]any{
 			"hostname": fmt.Sprintf("buyer-%s.pending.test", runTag),

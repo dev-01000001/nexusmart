@@ -11,6 +11,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	notificationv1 "github.com/nexusmart/core/gen/go/nexusmart/notification/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/notification/internal/service"
 	"github.com/nexusmart/core/services/notification/internal/store"
 	"google.golang.org/grpc"
@@ -265,8 +266,8 @@ func TestHeaderUnreadCountOverGRPC(t *testing.T) {
 
 func TestNotificationGRPCTrust_BufconnRejectsAnonymousAndServiceTokens(t *testing.T) {
 	svc := service.NewNotificationService(&stubRepo{}, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	users, _ := auth.NewManager("notif-test-user-key", 15*time.Minute)
-	svcMgr, _ := auth.NewManager("notif-test-service-key", auth.ServiceTokenTTL)
+	users, _ := authtest.NewManager("notif-test-user-key", 15*time.Minute)
+	svcMgr, _ := authtest.NewServiceManager("order-service", "notif-test-service-key", auth.ServiceTokenTTL)
 
 	lis := bufconn.Listen(1 << 20)
 	gs := grpc.NewServer(grpc.ChainUnaryInterceptor(auth.GRPCUnaryServerInterceptor(users, svcMgr)))

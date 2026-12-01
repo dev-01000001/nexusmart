@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/shipping/internal/address"
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
 	"github.com/nexusmart/core/services/shipping/internal/service"
@@ -500,7 +501,7 @@ func TestLabelHandlerAuthAndPrintableHTML(t *testing.T) {
 		CreatedAt:        time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC),
 	}, nil)
 
-	jwtMgr, err := auth.NewManager("test-label-jwt-secret", auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager("test-label-jwt-secret", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
@@ -582,7 +583,7 @@ func TestReview_LabelHandlerSecurityCSPXSSJSONErrorsAndSellerAsBuyer(t *testing.
 		CreatedAt:        time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC),
 	}, nil)
 
-	jwtMgr, _ := auth.NewManager("test-label-sec-secret", auth.DefaultAccessTTL)
+	jwtMgr, _ := authtest.NewManager("test-label-sec-secret", auth.DefaultAccessTTL)
 	// Seller of shop-1 is the buyer of this shop-2 shipment.
 	sellerAsBuyerTok, _, _, _ := jwtMgr.SignAccessToken("user-seller-1", "seller", "shop-1")
 	otherSellerTok, _, _, _ := jwtMgr.SignAccessToken("user-seller-3", "seller", "shop-3")

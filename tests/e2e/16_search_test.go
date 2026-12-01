@@ -451,17 +451,29 @@ func TestE2E_Search_VietnameseIndexingFiltersFacetsAndSuggest(t *testing.T) {
 			t.Fatalf("anonymous HybridSearch want Unauthenticated, got %v", gErr)
 		}
 
-		// Service-token HybridSearch scoped to seller1 returns seller1 items and ZERO seller2 items.
+		// Service tokens MUST be rejected on HybridSearch (no service calls HybridSearch with a service token).
 		svcCtx := metadata.NewOutgoingContext(env.ctx(t), metadata.Pairs(
-			"authorization", "Bearer "+promoMintServiceToken("assistant"),
+			"authorization", "Bearer "+promoMintServiceToken("order-service"),
 		))
-		hybResp, gErr := searchGRPC.HybridSearch(svcCtx, &searchv1.HybridSearchRequest{
+		if _, gErr := searchGRPC.HybridSearch(svcCtx, &searchv1.HybridSearchRequest{
+			Query:  sharedQuery,
+			ShopId: seller1.ShopID,
+			Limit:  10,
+		}); status.Code(gErr) != codes.PermissionDenied {
+			t.Fatalf("service-token HybridSearch want PermissionDenied, got %v", gErr)
+		}
+
+		// Authenticated user-JWT HybridSearch scoped to seller1 returns seller1 items and ZERO seller2 items.
+		userCtx := metadata.NewOutgoingContext(env.ctx(t), metadata.Pairs(
+			"authorization", "Bearer "+seller1.AccessToken,
+		))
+		hybResp, gErr := searchGRPC.HybridSearch(userCtx, &searchv1.HybridSearchRequest{
 			Query:  sharedQuery,
 			ShopId: seller1.ShopID,
 			Limit:  10,
 		})
 		if gErr != nil {
-			t.Fatalf("service-token HybridSearch(shop1) failed: %v", gErr)
+			t.Fatalf("user-JWT HybridSearch(shop1) failed: %v", gErr)
 		}
 		foundHybrid := false
 		for _, h := range hybResp.GetHits() {

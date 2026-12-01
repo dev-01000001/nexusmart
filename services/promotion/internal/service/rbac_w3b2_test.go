@@ -17,6 +17,7 @@ import (
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	promotionv1 "github.com/nexusmart/core/gen/go/nexusmart/promotion/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 )
 
 func allRoleContexts() []struct {
@@ -583,11 +584,11 @@ func TestService_W3B2_GRPCInterceptor_ServiceTokensAndSignedJWTs(t *testing.T) {
 	pc.setSKU(&productv1.SKU{Id: "sku-grpc-1", ShopId: "shop-1", CategoryId: "cat-1", PriceVnd: 200000, MinPrice_30DVnd: 200000, AvailableStock: 50, IsActive: true})
 	svc.SetProductClient(pc)
 
-	jwtMgr, err := auth.NewManager("test-user-jwt-secret-w3b2-32bytes", auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager("test-user-jwt-secret-w3b2-32bytes", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager(user): %v", err)
 	}
-	svcMgr, err := auth.NewManager("test-svc-jwt-secret-w3b2-32bytes!", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceVerifier("test-svc-jwt-secret-w3b2-32bytes!")
 	if err != nil {
 		t.Fatalf("NewManager(svc): %v", err)
 	}
@@ -621,7 +622,7 @@ func TestService_W3B2_GRPCInterceptor_ServiceTokensAndSignedJWTs(t *testing.T) {
 		return auth.InjectOutgoingGRPC(context.Background(), tok)
 	}
 	svcCtx := func(serviceName string) context.Context {
-		tok, sErr := svcMgr.SignServiceToken(serviceName)
+		tok, sErr := authtest.SignServiceToken("test-svc-jwt-secret-w3b2-32bytes!", serviceName, auth.ServiceTokenTTL)
 		if sErr != nil {
 			t.Fatalf("SignServiceToken(%s): %v", serviceName, sErr)
 		}
@@ -631,11 +632,17 @@ func TestService_W3B2_GRPCInterceptor_ServiceTokensAndSignedJWTs(t *testing.T) {
 	orderSvcCtx := svcCtx("order-service")
 	otherSvcCtx := svcCtx("payment-service")
 
-	// 1. Service token succeeds on internalRPCs=true: CreditCoins, ReservePromotion (order-service only), ReleasePromotion, ReleasePromotionShop.
+	// 1. Service token succeeds ONLY on allowlisted RPCs for order-service: ReservePromotion, ReleasePromotion, ReleasePromotionShop.
+	// CreditCoins has no service-token caller (gateway forwards admin JWT; order rewards use NATS order.completed).
 	if _, err := client.CreditCoins(orderSvcCtx, &promotionv1.CreditCoinsRequest{
 		UserId: "buyer-1", Amount: 500, Reason: "order_reward", ReferenceId: "grpc-svc-coin-1",
+	}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("service token CreditCoins: want PermissionDenied, got %v", err)
+	}
+	if _, err := client.CreditCoins(userCtx("admin-1", "admin", ""), &promotionv1.CreditCoinsRequest{
+		UserId: "buyer-1", Amount: 500, Reason: "admin_adjustment", ReferenceId: "grpc-admin-coin-1",
 	}); err != nil {
-		t.Fatalf("service token CreditCoins failed: %v", err)
+		t.Fatalf("admin CreditCoins failed: %v", err)
 	}
 	if _, err := client.ReservePromotion(orderSvcCtx, &promotionv1.ReservePromotionRequest{
 		OrderId:   "grpc-svc-ord-1",

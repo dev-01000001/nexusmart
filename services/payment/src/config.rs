@@ -357,10 +357,15 @@ pub struct Config {
     pub nats_stream: String,
     pub otel_endpoint: Option<String>,
     pub webhook_secret: String,
-    /// HS256 key of end-user access tokens (shared with the Go services).
-    pub jwt_secret: String,
-    /// HS256 key of internal service tokens (distinct from jwt_secret).
-    pub service_jwt_secret: String,
+    /// JWKS JSON of end-user access token Ed25519 public keys (`USER_JWT_PUBLIC_JWKS`).
+    pub user_jwt_public_jwks: String,
+    /// JWKS JSON of internal service Ed25519 public keys (`SERVICE_PUBLIC_JWKS`).
+    pub service_public_jwks: String,
+    /// Base64url (no padding) 32-byte Ed25519 seed for signing outgoing internal service tokens
+    /// (`SERVICE_JWT_PRIVATE_KEY`, identity `payment-service`).
+    pub service_jwt_private_key: String,
+    /// Permits repository dev Ed25519 keys when `ALLOW_DEV_KEYS=true` (forbidden in production).
+    pub allow_dev_keys: bool,
     pub webhook_replay_window_secs: i64,
     pub vietqr_mode: VietQrMode,
     pub vietqr_expiry_secs: i64,
@@ -405,8 +410,16 @@ impl fmt::Debug for Config {
             .field("nats_stream", &self.nats_stream)
             .field("otel_endpoint", &self.otel_endpoint)
             .field("webhook_secret", &"[REDACTED]")
-            .field("jwt_secret", &"[REDACTED]")
-            .field("service_jwt_secret", &"[REDACTED]")
+            .field(
+                "user_jwt_public_jwks_configured",
+                &!self.user_jwt_public_jwks.trim().is_empty(),
+            )
+            .field(
+                "service_public_jwks_configured",
+                &!self.service_public_jwks.trim().is_empty(),
+            )
+            .field("service_jwt_private_key", &"[REDACTED]")
+            .field("allow_dev_keys", &self.allow_dev_keys)
             .field(
                 "webhook_replay_window_secs",
                 &self.webhook_replay_window_secs,
@@ -469,8 +482,12 @@ impl Config {
                 .ok()
                 .filter(|v| !v.trim().is_empty()),
             webhook_secret,
-            jwt_secret: env_string("JWT_SECRET", ""),
-            service_jwt_secret: env_string("SERVICE_JWT_SECRET", ""),
+            user_jwt_public_jwks: env_string("USER_JWT_PUBLIC_JWKS", ""),
+            service_public_jwks: env_string("SERVICE_PUBLIC_JWKS", ""),
+            service_jwt_private_key: env_string("SERVICE_JWT_PRIVATE_KEY", ""),
+            allow_dev_keys: env::var("ALLOW_DEV_KEYS")
+                .ok()
+                .is_some_and(|v| v.trim() == "true"),
             webhook_replay_window_secs: env_i64("WEBHOOK_REPLAY_WINDOW_SECS", 300),
             vietqr_mode: VietQrMode::parse(&env_string("VIETQR_MODE", "mock")),
             vietqr_expiry_secs: env::var("VIETQR_EXPIRY_SECS")
@@ -545,10 +562,30 @@ impl Config {
 
     /// Enforces startup configuration invariants:
     /// 1. Always validates `ZaloPayConfig` (`ZALOPAY_MODE=sandbox` requires `app_id`, `key1`, `key2`, `base_url`).
-    /// 2. When `APP_ENV=production`, forbids mock modes, placeholder/repo-committed secrets, and
-    ///    reused `JWT_SECRET == SERVICE_JWT_SECRET`.
+    /// 2. Always enforces fail-closed EdDSA JWT configuration: `USER_JWT_PUBLIC_JWKS`,
+    ///    `SERVICE_PUBLIC_JWKS`, and `SERVICE_JWT_PRIVATE_KEY` must be present and valid, and
+    ///    repository dev keys are rejected unless `ALLOW_DEV_KEYS=true` (and always forbidden in
+    ///    production).
+    /// 3. When `APP_ENV=production`, forbids mock modes, `ALLOW_DEV_KEYS=true`, and
+    ///    placeholder/repo-committed webhook/provider secrets.
     pub fn validate(&self) -> Result<(), String> {
         self.zalopay.validate()?;
+
+        if self.is_production() && self.allow_dev_keys {
+            return Err("ALLOW_DEV_KEYS=true is forbidden in production".to_string());
+        }
+        let effective_allow_dev_keys = self.allow_dev_keys && !self.is_production();
+        crate::auth::GrpcAuth::new(
+            &self.user_jwt_public_jwks,
+            &self.service_public_jwks,
+            effective_allow_dev_keys,
+        )
+        .map_err(|e| e.to_string())?;
+        crate::auth::validate_service_private_key(
+            &self.service_jwt_private_key,
+            effective_allow_dev_keys,
+        )
+        .map_err(|e| e.to_string())?;
 
         if !self.is_production() {
             return Ok(());
@@ -602,18 +639,6 @@ impl Config {
                     );
                 }
             }
-        }
-
-        if is_placeholder_secret(&self.jwt_secret)
-            || is_placeholder_secret(&self.service_jwt_secret)
-        {
-            return Err(
-                "JWT_SECRET and SERVICE_JWT_SECRET must be non-placeholder secrets in production"
-                    .to_string(),
-            );
-        }
-        if self.jwt_secret == self.service_jwt_secret {
-            return Err("SERVICE_JWT_SECRET must differ from JWT_SECRET in production".to_string());
         }
 
         Ok(())
@@ -846,11 +871,57 @@ mod tests {
         assert_eq!(AppEnv::parse("development"), AppEnv::Development);
         assert_eq!(AppEnv::parse(""), AppEnv::Development);
 
-        // Dev/staging defaults remain valid so compose/e2e/mock work out of the box.
+        // Dev/staging defaults remain valid once EdDSA keys are configured.
         let mut dev_cfg = Config::from_env();
         dev_cfg.app_env = AppEnv::Development;
         dev_cfg.zalopay = ZaloPayConfig::mock_default();
+        dev_cfg.user_jwt_public_jwks = crate::auth::test_keys::user_jwks();
+        dev_cfg.service_public_jwks = crate::auth::test_keys::service_jwks();
+        dev_cfg.service_jwt_private_key = crate::auth::test_keys::payment_private_key();
+        dev_cfg.allow_dev_keys = false;
         assert!(dev_cfg.validate().is_ok());
+
+        // Fail closed when any required EdDSA key/JWKS env var is missing (even in Development).
+        let mut missing_user_jwks = dev_cfg.clone();
+        missing_user_jwks.user_jwt_public_jwks = String::new();
+        assert!(missing_user_jwks.validate().is_err());
+
+        let mut missing_svc_jwks = dev_cfg.clone();
+        missing_svc_jwks.service_public_jwks = String::new();
+        assert!(missing_svc_jwks.validate().is_err());
+
+        let mut missing_priv_key = dev_cfg.clone();
+        missing_priv_key.service_jwt_private_key = String::new();
+        assert!(missing_priv_key.validate().is_err());
+
+        // Fail closed when repository dev keys are used without ALLOW_DEV_KEYS=true.
+        const DEV_USER_JWKS: &str = r#"{"keys":[{"kty":"OKP","crv":"Ed25519","alg":"EdDSA","use":"sig","kid":"user-dev-1","x":"xUQncI4mCDFtgbTZuRKYCxyxsSBnofqxcBGx-zvIQr8"}]}"#;
+        const DEV_SVC_JWKS: &str = r#"{"keys":[{"kty":"OKP","crv":"Ed25519","alg":"EdDSA","use":"sig","kid":"order-service","x":"sPkgJUYCiBrZWSbTDiPsLw6ILd2WZBJ4vrE3y8sA4LE"}]}"#;
+        const DEV_PAY_PRIV: &str = "1ANUKiXJUeW2JBIF7AUgeFLJc9m1joLUhPTmdQD9Vqs";
+
+        let mut dev_keys_cfg = dev_cfg.clone();
+        dev_keys_cfg.user_jwt_public_jwks = DEV_USER_JWKS.to_string();
+        dev_keys_cfg.service_public_jwks = DEV_SVC_JWKS.to_string();
+        dev_keys_cfg.service_jwt_private_key = DEV_PAY_PRIV.to_string();
+        dev_keys_cfg.allow_dev_keys = false;
+        assert!(dev_keys_cfg.validate().is_err());
+
+        // Allowing dev keys explicitly in development passes.
+        dev_keys_cfg.allow_dev_keys = true;
+        assert!(dev_keys_cfg.validate().is_ok());
+
+        // Individual dev key fields each fail closed when allow_dev_keys=false.
+        let mut dev_user_only = dev_cfg.clone();
+        dev_user_only.user_jwt_public_jwks = DEV_USER_JWKS.to_string();
+        assert!(dev_user_only.validate().is_err());
+
+        let mut dev_svc_only = dev_cfg.clone();
+        dev_svc_only.service_public_jwks = DEV_SVC_JWKS.to_string();
+        assert!(dev_svc_only.validate().is_err());
+
+        let mut dev_priv_only = dev_cfg.clone();
+        dev_priv_only.service_jwt_private_key = DEV_PAY_PRIV.to_string();
+        assert!(dev_priv_only.validate().is_err());
 
         let mut staging_cfg = dev_cfg.clone();
         staging_cfg.app_env = AppEnv::Staging;
@@ -870,8 +941,10 @@ mod tests {
             c.payos_client_id = "prod-payos-cid-123456".to_string();
             c.payos_api_key = "prod-payos-api-key-123456".to_string();
             c.payos_checksum_key = "prod-payos-checksum-123456".to_string();
-            c.jwt_secret = "prod-jwt-secret-aaa111bbb222".to_string();
-            c.service_jwt_secret = "prod-service-jwt-secret-ccc333ddd444".to_string();
+            c.user_jwt_public_jwks = crate::auth::test_keys::user_jwks();
+            c.service_public_jwks = crate::auth::test_keys::service_jwks();
+            c.service_jwt_private_key = crate::auth::test_keys::payment_private_key();
+            c.allow_dev_keys = false;
             c
         };
         assert!(valid_prod().validate().is_ok());
@@ -933,14 +1006,14 @@ mod tests {
         bad_sepay.sepay_api_token = "sandbox-sepay-token".to_string();
         assert!(bad_sepay.validate().is_err());
 
-        // Reject placeholder or duplicate JWT secrets in production.
-        let mut bad_jwt = valid_prod();
-        bad_jwt.jwt_secret = "dev-only-nexusmart-hs256-secret-change-me".to_string();
-        assert!(bad_jwt.validate().is_err());
+        // Reject ALLOW_DEV_KEYS=true and dev Ed25519 keys in production.
+        let mut allow_dev_prod = valid_prod();
+        allow_dev_prod.allow_dev_keys = true;
+        assert!(allow_dev_prod.validate().is_err());
 
-        let mut dup_jwt = valid_prod();
-        dup_jwt.service_jwt_secret = dup_jwt.jwt_secret.clone();
-        assert!(dup_jwt.validate().is_err());
+        let mut dev_key_prod = valid_prod();
+        dev_key_prod.service_jwt_private_key = DEV_PAY_PRIV.to_string();
+        assert!(dev_key_prod.validate().is_err());
     }
 
     #[test]
@@ -949,8 +1022,7 @@ mod tests {
         cfg.database_url = "postgres://user:super_db_pass@db:5432/pay".to_string();
         cfg.nats_url = "nats://svc:super_nats_pass@nats:4222".to_string();
         cfg.webhook_secret = "super-webhook-secret-xyz".to_string();
-        cfg.jwt_secret = "super-jwt-secret-xyz".to_string();
-        cfg.service_jwt_secret = "super-svc-jwt-secret-xyz".to_string();
+        cfg.service_jwt_private_key = "super-ed25519-private-seed-xyz".to_string();
         cfg.payos_client_id = "payos-client-secret".to_string();
         cfg.payos_api_key = "payos-api-secret".to_string();
         cfg.payos_checksum_key = "payos-checksum-secret".to_string();
@@ -968,8 +1040,7 @@ mod tests {
             "super_db_pass",
             "super_nats_pass",
             "super-webhook-secret-xyz",
-            "super-jwt-secret-xyz",
-            "super-svc-jwt-secret-xyz",
+            "super-ed25519-private-seed-xyz",
             "payos-client-secret",
             "payos-api-secret",
             "payos-checksum-secret",

@@ -1,15 +1,13 @@
+mod common;
+
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine;
 use chrono::{Duration as ChronoDuration, Utc};
-use hmac::{Hmac, Mac};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
-use sha2::Sha256;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Executor, PgPool};
 use tokio::sync::{Barrier, OnceCell, Semaphore};
@@ -35,8 +33,6 @@ use nexusmart_payment::vietqr::CircuitBreaker;
 use nexusmart_payment::webhook_security::IncomingWebhookPayload;
 use nexusmart_payment::zalopay::{MockBehavior, MockZaloPay, ZaloPayAdapter, ZaloPayCallbackData};
 
-const TEST_USER_SECRET: &str = "w3b2-pg-user-jwt-secret";
-const TEST_SERVICE_SECRET: &str = "w3b2-pg-service-jwt-secret";
 const TEST_WEBHOOK_SECRET: &str = "w3b2-pg-webhook-secret";
 
 static EXT_INIT: OnceCell<()> = OnceCell::const_new();
@@ -140,8 +136,7 @@ impl TestDb {
         let mut cfg = Config::from_env();
         cfg.database_url = self.admin_url.clone();
         cfg.webhook_secret = TEST_WEBHOOK_SECRET.to_string();
-        cfg.jwt_secret = TEST_USER_SECRET.to_string();
-        cfg.service_jwt_secret = TEST_SERVICE_SECRET.to_string();
+        common::apply_test_auth_config(&mut cfg);
         cfg.vietqr_mode = VietQrMode::Mock;
         cfg.seller_hold_hours = 72;
         cfg.large_refund_approval_vnd = 5_000_000;
@@ -155,7 +150,7 @@ impl TestDb {
     }
 
     fn auth(&self) -> GrpcAuth {
-        GrpcAuth::new(TEST_USER_SECRET, TEST_SERVICE_SECRET).expect("test GrpcAuth")
+        common::test_auth()
     }
 
     async fn cleanup(self) {
@@ -174,29 +169,17 @@ impl TestDb {
     }
 }
 
-fn sign_test_jwt(secret: &str, claims: Value) -> String {
-    let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"HS256","typ":"JWT"}"#);
-    let payload = URL_SAFE_NO_PAD.encode(claims.to_string());
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
-    mac.update(format!("{header}.{payload}").as_bytes());
-    let sig = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
-    format!("{header}.{payload}.{sig}")
-}
-
 fn user_jwt(role: &str, user_id: &str) -> String {
-    sign_test_jwt(
-        TEST_USER_SECRET,
-        json!({
-            "sub": user_id,
-            "role": role,
-            "exp": Utc::now().timestamp() + 300,
-        }),
-    )
+    common::sign_user_jwt(json!({
+        "sub": user_id,
+        "role": role,
+        "exp": Utc::now().timestamp() + 300,
+    }))
 }
 
 fn service_jwt() -> String {
-    sign_test_jwt(
-        TEST_SERVICE_SECRET,
+    common::sign_service_jwt(
+        "order-service",
         json!({
             "sub": "order-service",
             "role": "admin",
@@ -2294,15 +2277,12 @@ async fn test_pg_p3_item3_moderator_own_payment_sse_and_refunds_vs_others_forbid
         ("seller", "seller-stranger"),
         ("auditor", "auditor-no-cap"),
     ] {
-        let tok = sign_test_jwt(
-            TEST_USER_SECRET,
-            json!({
-                "sub": uid,
-                "role": role,
-                "shop_id": if role == "seller" { "shop-other" } else { "" },
-                "exp": Utc::now().timestamp() + 300,
-            }),
-        );
+        let tok = common::sign_user_jwt(json!({
+            "sub": uid,
+            "role": role,
+            "shop_id": if role == "seller" { "shop-other" } else { "" },
+            "exp": Utc::now().timestamp() + 300,
+        }));
 
         let err_pay = grpc
             .get_payment(grpc_req_with_token(

@@ -1,16 +1,14 @@
+mod common;
+
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{header, Method, Request, StatusCode};
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use futures_util::StreamExt;
-use hmac::{Hmac, Mac};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
-use sha2::Sha256;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Executor, PgPool};
 use tokio::sync::{Barrier, OnceCell, Semaphore};
@@ -37,8 +35,6 @@ use nexusmart_payment::service::{
 };
 use nexusmart_payment::webhook_security::{compute_hmac_hex, IncomingWebhookPayload};
 
-const TEST_USER_SECRET: &str = "pg-test-user-jwt-secret";
-const TEST_SERVICE_SECRET: &str = "pg-test-service-jwt-secret";
 const TEST_WEBHOOK_SECRET: &str = "pg-test-webhook-secret";
 
 static EXT_INIT: OnceCell<()> = OnceCell::const_new();
@@ -136,8 +132,7 @@ impl TestDb {
         let mut cfg = Config::from_env();
         cfg.database_url = self.admin_url.clone();
         cfg.webhook_secret = TEST_WEBHOOK_SECRET.to_string();
-        cfg.jwt_secret = TEST_USER_SECRET.to_string();
-        cfg.service_jwt_secret = TEST_SERVICE_SECRET.to_string();
+        common::apply_test_auth_config(&mut cfg);
         cfg.vietqr_mode = VietQrMode::Mock;
         cfg.seller_hold_hours = 72;
         PaymentService::new(self.pool.clone(), cfg, Metrics::new()).with_bank_provider(
@@ -152,7 +147,7 @@ impl TestDb {
     }
 
     fn auth(&self) -> GrpcAuth {
-        GrpcAuth::new(TEST_USER_SECRET, TEST_SERVICE_SECRET).expect("test GrpcAuth")
+        common::test_auth()
     }
 
     async fn cleanup(self) {
@@ -171,13 +166,8 @@ impl TestDb {
     }
 }
 
-fn sign_test_jwt(secret: &str, claims: Value) -> String {
-    let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"HS256","typ":"JWT"}"#);
-    let payload = URL_SAFE_NO_PAD.encode(claims.to_string());
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
-    mac.update(format!("{header}.{payload}").as_bytes());
-    let sig = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
-    format!("{header}.{payload}.{sig}")
+fn sign_user_test_jwt(claims: Value) -> String {
+    common::sign_user_jwt(claims)
 }
 
 fn grpc_req_with_token<T>(payload: T, token: &str) -> tonic::Request<T> {
@@ -1761,26 +1751,18 @@ async fn test_pg_sse_handler_and_grpc_privacy_real_db() {
         .unwrap();
 
     let now = Utc::now().timestamp();
-    let buyer_tok = sign_test_jwt(
-        TEST_USER_SECRET,
-        json!({"sub": "buyer-owner", "role": "buyer", "exp": now + 300}),
-    );
-    let other_buyer_tok = sign_test_jwt(
-        TEST_USER_SECRET,
-        json!({"sub": "buyer-other", "role": "buyer", "exp": now + 300}),
-    );
-    let seller_a_tok = sign_test_jwt(
-        TEST_USER_SECRET,
+    let buyer_tok =
+        sign_user_test_jwt(json!({"sub": "buyer-owner", "role": "buyer", "exp": now + 300}));
+    let other_buyer_tok =
+        sign_user_test_jwt(json!({"sub": "buyer-other", "role": "buyer", "exp": now + 300}));
+    let seller_a_tok = sign_user_test_jwt(
         json!({"sub": "seller-u1", "role": "seller", "shop_id": "shop-a", "exp": now + 300}),
     );
-    let seller_c_tok = sign_test_jwt(
-        TEST_USER_SECRET,
+    let seller_c_tok = sign_user_test_jwt(
         json!({"sub": "seller-u3", "role": "seller", "shop_id": "shop-c", "exp": now + 300}),
     );
-    let admin_tok = sign_test_jwt(
-        TEST_USER_SECRET,
-        json!({"sub": "admin-1", "role": "admin", "exp": now + 300}),
-    );
+    let admin_tok =
+        sign_user_test_jwt(json!({"sub": "admin-1", "role": "admin", "exp": now + 300}));
 
     // 1. gRPC GetPayment end-to-end privacy checks against real Postgres
     let buyer_pb = grpc
@@ -2167,8 +2149,7 @@ async fn test_pg_sse_handler_and_grpc_privacy_real_db() {
             ))
             .await
             .unwrap();
-        let short_tok = sign_test_jwt(
-            TEST_USER_SECRET,
+        let short_tok = sign_user_test_jwt(
             json!({"sub": "buyer-owner", "role": "buyer", "exp": Utc::now().timestamp() + 1}),
         );
         let exp_resp = app
@@ -3466,8 +3447,7 @@ async fn test_pg_w3b_e20_cod_reconciliation_lifecycle_race_and_list_runs() {
     let grpc = PaymentGrpcServer::new(svc.clone(), db.auth());
     let today = vn_today(Utc::now());
 
-    let admin_tok = sign_test_jwt(
-        TEST_USER_SECRET,
+    let admin_tok = sign_user_test_jwt(
         json!({"sub": "admin-w3b", "role": "admin", "exp": Utc::now().timestamp() + 300}),
     );
 
@@ -5912,15 +5892,12 @@ async fn test_pg_sec2_escrow_release_suborder_scope_and_not_found() {
     };
     let svc = db.service();
     let grpc = PaymentGrpcServer::new(svc.clone(), db.auth());
-    let admin_tok = sign_test_jwt(
-        TEST_USER_SECRET,
-        json!({
-            "sub": "admin-sec06",
-            "role": "admin",
-            "shop_id": "",
-            "exp": Utc::now().timestamp() + 300,
-        }),
-    );
+    let admin_tok = sign_user_test_jwt(json!({
+        "sub": "admin-sec06",
+        "role": "admin",
+        "shop_id": "",
+        "exp": Utc::now().timestamp() + 300,
+    }));
 
     // 1. Multi-shop MARKETPLACE checkout: payments.{order_id,order_group_id} = grp_mp,
     //    allocations store distinct sub-order IDs ord_mp_1 / ord_mp_2.
@@ -6175,15 +6152,12 @@ async fn test_pg_sec2b_release_escrow_cancelled_payment_returns_conflict() {
     };
     let svc = db.service();
     let grpc = PaymentGrpcServer::new(svc.clone(), db.auth());
-    let admin_tok = sign_test_jwt(
-        TEST_USER_SECRET,
-        json!({
-            "sub": "admin-sec2b",
-            "role": "admin",
-            "shop_id": "",
-            "exp": Utc::now().timestamp() + 300,
-        }),
-    );
+    let admin_tok = sign_user_test_jwt(json!({
+        "sub": "admin-sec2b",
+        "role": "admin",
+        "shop_id": "",
+        "exp": Utc::now().timestamp() + 300,
+    }));
 
     // 1. Sub-order with real allocation whose VietQR payment is cancelled -> Conflict, 0 ledger postings.
     let grp_can = Uuid::new_v4().to_string();
@@ -6587,15 +6561,12 @@ async fn test_pg_sec2_payout_per_shop_idempotency_and_self_decision_guard() {
         .unwrap_err();
     assert!(matches!(self_reject_err, PaymentError::Forbidden(_)));
 
-    let self_admin_tok = sign_test_jwt(
-        TEST_USER_SECRET,
-        json!({
-            "sub": "user-dual-role",
-            "role": "admin",
-            "shop_id": "",
-            "exp": Utc::now().timestamp() + 300,
-        }),
-    );
+    let self_admin_tok = sign_user_test_jwt(json!({
+        "sub": "user-dual-role",
+        "role": "admin",
+        "shop_id": "",
+        "exp": Utc::now().timestamp() + 300,
+    }));
     let grpc_self_err = grpc
         .decide_seller_payout(grpc_req_with_token(
             pb::DecideSellerPayoutRequest {

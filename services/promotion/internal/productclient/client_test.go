@@ -11,6 +11,7 @@ import (
 
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/promotion/internal/productclient"
 )
 
@@ -51,7 +52,7 @@ func (s *stubProductGRPC) GetSKUsBatch(ctx context.Context, req *productv1.GetSK
 }
 
 func TestProductClient_CategoryDescendants_UsesServiceTokenAndShortCache(t *testing.T) {
-	svcMgr, err := auth.NewManager("test-service-secret-key", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("promotion-service", "test-service-secret-key", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatal(err)
 	}

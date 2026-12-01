@@ -37,13 +37,20 @@ type RevocationChecker interface {
 	IsTokenRevoked(ctx context.Context, claims *auth.Claims) (bool, error)
 }
 
+// WSTokenVerifier verifies short-lived HS256 ws_tokens minted by chat's ticket.Manager
+// with CHAT_WS_TICKET_SECRET and forwarded by gateway on the ?ticket= upgrade path.
+type WSTokenVerifier interface {
+	VerifyWSToken(tokenStr string) (*auth.Claims, error)
+}
+
 // Config configures the WebSocket handler.
 type Config struct {
-	SiteRootDomain string
-	AllowedOrigins []string
-	PingInterval   time.Duration
-	WriteTimeout   time.Duration
-	ShutdownCtx    context.Context
+	SiteRootDomain  string
+	AllowedOrigins  []string
+	PingInterval    time.Duration
+	WriteTimeout    time.Duration
+	ShutdownCtx     context.Context
+	WSTokenVerifier WSTokenVerifier
 }
 
 // ClientFrame is the JSON protocol sent by WebSocket clients.
@@ -64,15 +71,16 @@ type ClientFrame struct {
 
 // Handler upgrades authenticated HTTP requests to WebSocket and bridges them to ChatService + Hub.
 type Handler struct {
-	svc            *service.ChatService
-	hub            *hub.Hub
-	jwtMgr         *auth.Manager
-	revoker        RevocationChecker
-	originPatterns []string
-	pingInterval   time.Duration
-	writeTimeout   time.Duration
-	shutdownCtx    context.Context
-	log            *slog.Logger
+	svc             *service.ChatService
+	hub             *hub.Hub
+	jwtMgr          *auth.Manager
+	wsTokenVerifier WSTokenVerifier
+	revoker         RevocationChecker
+	originPatterns  []string
+	pingInterval    time.Duration
+	writeTimeout    time.Duration
+	shutdownCtx     context.Context
+	log             *slog.Logger
 }
 
 // NewHandler creates a Chat WebSocket HTTP handler.
@@ -100,16 +108,22 @@ func NewHandler(
 		shutdownCtx = context.Background()
 	}
 
+	wsTokenVerifier := cfg.WSTokenVerifier
+	if wsTokenVerifier == nil && revoker != nil {
+		wsTokenVerifier, _ = revoker.(WSTokenVerifier)
+	}
+
 	return &Handler{
-		svc:            svc,
-		hub:            h,
-		jwtMgr:         jwtMgr,
-		revoker:        revoker,
-		originPatterns: buildOriginPatterns(cfg.SiteRootDomain, cfg.AllowedOrigins),
-		pingInterval:   pingInterval,
-		writeTimeout:   writeTimeout,
-		shutdownCtx:    shutdownCtx,
-		log:            log,
+		svc:             svc,
+		hub:             h,
+		jwtMgr:          jwtMgr,
+		wsTokenVerifier: wsTokenVerifier,
+		revoker:         revoker,
+		originPatterns:  buildOriginPatterns(cfg.SiteRootDomain, cfg.AllowedOrigins),
+		pingInterval:    pingInterval,
+		writeTimeout:    writeTimeout,
+		shutdownCtx:     shutdownCtx,
+		log:             log,
 	}
 }
 
@@ -197,9 +211,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) authenticate(r *http.Request) (claims *auth.Claims, usedCookie bool, httpStatus int, errCode, errMsg string) {
-	// 1. Authorization: Bearer <jwt>
+	// 1. Authorization: Bearer <user-jwt or chat-only ws_token>
 	if authHeader := strings.TrimSpace(r.Header.Get("Authorization")); authHeader != "" {
-		c, st, code, msg := h.verifyJWTAndRevocation(r.Context(), authHeader)
+		c, st, code, msg := h.verifyJWTAndRevocation(r.Context(), authHeader, true)
 		return c, false, st, code, msg
 	}
 
@@ -224,24 +238,35 @@ func (h *Handler) authenticate(r *http.Request) (claims *auth.Claims, usedCookie
 		}, false, http.StatusOK, "", ""
 	}
 
-	// 3. BFF access-token cookies (__Host-nm_at preferred, fallback nm_at)
+	// 3. BFF access-token cookies (__Host-nm_at preferred, fallback nm_at; end-user JWT only)
 	if c, err := r.Cookie(cookieSecureAT); err == nil && strings.TrimSpace(c.Value) != "" {
-		cl, st, code, msg := h.verifyJWTAndRevocation(r.Context(), c.Value)
+		cl, st, code, msg := h.verifyJWTAndRevocation(r.Context(), c.Value, false)
 		return cl, true, st, code, msg
 	}
 	if c, err := r.Cookie(cookieDevAT); err == nil && strings.TrimSpace(c.Value) != "" {
-		cl, st, code, msg := h.verifyJWTAndRevocation(r.Context(), c.Value)
+		cl, st, code, msg := h.verifyJWTAndRevocation(r.Context(), c.Value, false)
 		return cl, true, st, code, msg
 	}
 
 	return nil, false, http.StatusUnauthorized, "UNAUTHENTICATED", "missing websocket credentials"
 }
 
-func (h *Handler) verifyJWTAndRevocation(ctx context.Context, rawToken string) (*auth.Claims, int, string, string) {
-	if h.jwtMgr == nil {
+func (h *Handler) verifyJWTAndRevocation(ctx context.Context, rawToken string, allowWSToken bool) (*auth.Claims, int, string, string) {
+	if h.jwtMgr == nil && (!allowWSToken || h.wsTokenVerifier == nil) {
 		return nil, http.StatusServiceUnavailable, "UNAVAILABLE", "authentication manager unavailable"
 	}
-	claims, err := h.jwtMgr.VerifyAccessToken(rawToken)
+	var (
+		claims *auth.Claims
+		err    error
+	)
+	if h.jwtMgr != nil {
+		claims, err = h.jwtMgr.VerifyAccessToken(rawToken)
+	} else {
+		err = auth.ErrInvalidToken
+	}
+	if err != nil && allowWSToken && h.wsTokenVerifier != nil {
+		claims, err = h.wsTokenVerifier.VerifyWSToken(rawToken)
+	}
 	if err != nil {
 		return nil, http.StatusUnauthorized, "UNAUTHENTICATED", "invalid or expired access token"
 	}

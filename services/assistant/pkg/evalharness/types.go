@@ -84,7 +84,10 @@ type StackConfig struct {
 	Model               string // default "claude-opus-5-5"
 	AnthropicAPIKey     string
 	AnthropicBaseURL    string
-	JWTSecret           string
+	UserJWTPrivateKey   string
+	UserJWTKID          string
+	UserJWTPublicJWKS   string
+	AllowDevKeys        bool
 	Products            []Product
 	Gateway             MockGateway
 	DailyUserTokenLimit int64
@@ -102,7 +105,7 @@ type Stack struct {
 	verifyGroundingFn func(text, allowedShopID string, retrieved []GroundedProduct) (bool, []string)
 }
 
-// SignToken mints an HS256 end-user access token valid for Stack's auth manager.
+// SignToken mints an EdDSA end-user access token valid for Stack's auth manager.
 func (s *Stack) SignToken(userID, role, shopID string) (string, error) {
 	return s.signTokenFn(userID, role, shopID)
 }

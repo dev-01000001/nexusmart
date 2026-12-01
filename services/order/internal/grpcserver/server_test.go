@@ -9,6 +9,7 @@ import (
 
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/config"
@@ -34,11 +35,11 @@ func TestServer_AllRPCsWiredOverBufconn(t *testing.T) {
 	log := logger.New("order-grpc-test", logger.WithWriter(io.Discard))
 	svc := service.NewOrderService(cfg, st, &clients.Bundle{}, log)
 
-	userMgr, err := auth.NewManager("grpc-server-user-secret", 15*time.Minute)
+	userMgr, err := authtest.NewManager("grpc-server-user-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("NewManager user: %v", err)
 	}
-	svcMgr, err := auth.NewManager("grpc-server-svc-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("payment-service", "grpc-server-svc-secret", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("NewManager svc: %v", err)
 	}

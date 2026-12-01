@@ -18,6 +18,7 @@ import (
 	cartv1 "github.com/nexusmart/core/gen/go/nexusmart/cart/v1"
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/cart/internal/store"
 )
 
@@ -25,11 +26,11 @@ import (
 // the way cmd/cart wires it, proving every Cart RPC rejects anonymous, forged-metadata,
 // invalid-token, service-token, and cross-user callers.
 func TestGRPCTrust_CartService_B1(t *testing.T) {
-	users, err := auth.NewManager("cart-test-user-key", 15*time.Minute)
+	users, err := authtest.NewManager("cart-test-user-key", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("new user manager: %v", err)
 	}
-	svc, err := auth.NewManager("cart-test-service-key", auth.ServiceTokenTTL)
+	svc, err := authtest.NewServiceManager("order-service", "cart-test-service-key", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("new service manager: %v", err)
 	}
@@ -74,9 +75,9 @@ func TestGRPCTrust_CartService_B1(t *testing.T) {
 	adminTok, _, _, _ := users.SignAccessToken("admin-1", "admin", "")
 	svcTok, _ := svc.SignServiceToken("order-service")
 
-	wrongKeyMgr, _ := auth.NewManager("attacker-wrong-key", 15*time.Minute)
+	wrongKeyMgr, _ := authtest.NewManager("attacker-wrong-key", 15*time.Minute)
 	wrongKeyTok, _, _, _ := wrongKeyMgr.SignAccessToken("buyer-a", "buyer", "")
-	expiredMgr, _ := auth.NewManager("cart-test-user-key", time.Millisecond)
+	expiredMgr, _ := authtest.NewManager("cart-test-user-key", time.Millisecond)
 	expiredTok, _, _, _ := expiredMgr.SignAccessToken("buyer-a", "buyer", "")
 	time.Sleep(10 * time.Millisecond)
 

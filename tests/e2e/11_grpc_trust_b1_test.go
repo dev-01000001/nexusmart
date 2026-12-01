@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -257,4 +258,104 @@ func TestE2E_GRPCTrust_B1_RejectsAnonymousAndSpoofedMetadata(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestE2E_JWT_EdDSA_RejectsHS256AndWrongKey verifies that Gateway HTTP and internal gRPC
+// services reject HS256 (including JWKS-string confusion), alg:none, wrong Ed25519 keys,
+// cross-service forged tokens (kid != service), and non-allowlisted service callers.
+func TestE2E_JWT_EdDSA_RejectsHS256AndWrongKey(t *testing.T) {
+	env := getEnv()
+	now := time.Now().Unix()
+
+	userClaims := map[string]any{
+		"sub":  uuid.NewString(),
+		"role": "admin",
+		"iss":  "nexusmart",
+		"jti":  uuid.NewString(),
+		"iat":  now,
+		"exp":  now + 300,
+	}
+	svcClaims := map[string]any{
+		"sub":     "order-service",
+		"role":    "admin",
+		"service": "order-service",
+		"iss":     "nexusmart",
+		"jti":     uuid.NewString(),
+		"iat":     now,
+		"exp":     now + 60,
+	}
+
+	userJWKSKey := env.cfg.UserJWTPublicJWKS
+	if userJWKSKey == "" {
+		userJWKSKey = `{"keys":[]}`
+	}
+	svcJWKSKey := env.cfg.ServicePublicJWKS
+	if svcJWKSKey == "" {
+		svcJWKSKey = `{"keys":[]}`
+	}
+
+	t.Run("GatewayHTTP_RejectsHS256WrongKeyAndServiceToken", func(t *testing.T) {
+		badTokens := map[string]string{
+			"hs256_signed_with_user_jwks": MintForgedHS256Token(userJWKSKey, userClaims),
+			"hs256_arbitrary_secret":      MintForgedHS256Token("forged-hs256-secret-not-accepted", userClaims),
+			"alg_none":                    MintAlgNoneToken(userClaims),
+			"wrong_ed25519_key":           MintWrongKeyEdDSAToken(env.cfg.UserJWTKID, userClaims),
+			"valid_service_token":         MintServiceToken("order-service"),
+		}
+		for name, tok := range badTokens {
+			t.Run(name, func(t *testing.T) {
+				env.mustDoJSON(t, http.MethodGet, "/api/v1/users/me", tok, nil, nil, http.StatusUnauthorized)
+			})
+		}
+	})
+
+	t.Run("GRPC_RejectsHS256WrongKeyAndForgedServiceToken", func(t *testing.T) {
+		dial := func(t *testing.T, addr string) *grpc.ClientConn {
+			t.Helper()
+			conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+			if err != nil {
+				t.Fatalf("dial %s: %v", addr, err)
+			}
+			t.Cleanup(func() { _ = conn.Close() })
+			return conn
+		}
+
+		userClient := userv1.NewUserServiceClient(dial(t, env.cfg.UserGRPCAddr))
+		promoClient := promotionv1.NewPromotionServiceClient(dial(t, env.cfg.PromotionGRPCAddr))
+		paymentClient := paymentv1.NewPaymentServiceClient(dial(t, env.cfg.PaymentGRPCAddr))
+
+		unauthTokens := map[string]string{
+			"hs256_signed_with_service_jwks": MintForgedHS256Token(svcJWKSKey, svcClaims),
+			"alg_none":                       MintAlgNoneToken(svcClaims),
+			"wrong_ed25519_key":              MintWrongKeyEdDSAToken("order-service", svcClaims),
+			"chat_forging_order_service":     MintForgedServiceToken("chat-service", "order-service"),
+		}
+
+		for name, tok := range unauthTokens {
+			t.Run(name, func(t *testing.T) {
+				callCtx := metadata.NewOutgoingContext(env.ctx(t), metadata.Pairs("authorization", "Bearer "+tok))
+				if _, err := userClient.GetShopInternal(callCtx, &userv1.GetShopInternalRequest{ShopId: uuid.NewString()}); status.Code(err) != codes.Unauthenticated {
+					t.Fatalf("UserService.GetShopInternal(%s): want Unauthenticated, got %v", name, err)
+				}
+				if _, err := promoClient.ReservePromotion(callCtx, &promotionv1.ReservePromotionRequest{OrderId: uuid.NewString(), UserId: uuid.NewString()}); status.Code(err) != codes.Unauthenticated {
+					t.Fatalf("PromotionService.ReservePromotion(%s): want Unauthenticated, got %v", name, err)
+				}
+				if _, err := paymentClient.GetFeeConfig(callCtx, &paymentv1.GetFeeConfigRequest{}); status.Code(err) != codes.Unauthenticated {
+					t.Fatalf("PaymentService.GetFeeConfig(%s): want Unauthenticated, got %v", name, err)
+				}
+			})
+		}
+
+		// Valid EdDSA service token for a service outside the allowlist -> PermissionDenied.
+		chatCtx := metadata.NewOutgoingContext(env.ctx(t), metadata.Pairs("authorization", "Bearer "+MintServiceToken("chat-service")))
+		if _, err := userClient.GetShopInternal(chatCtx, &userv1.GetShopInternalRequest{ShopId: uuid.NewString()}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("UserService.GetShopInternal(chat-service): want PermissionDenied, got %v", err)
+		}
+		if _, err := promoClient.ReservePromotion(chatCtx, &promotionv1.ReservePromotionRequest{OrderId: uuid.NewString(), UserId: uuid.NewString()}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("PromotionService.ReservePromotion(chat-service): want PermissionDenied, got %v", err)
+		}
+		if _, err := paymentClient.GetFeeConfig(chatCtx, &paymentv1.GetFeeConfigRequest{}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("PaymentService.GetFeeConfig(chat-service): want PermissionDenied, got %v", err)
+		}
+	})
 }

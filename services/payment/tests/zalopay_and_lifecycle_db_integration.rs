@@ -7,22 +7,19 @@
 //! Runs against an isolated database created on the server pointed to by `PAYMENT_TEST_DATABASE_URL`
 //! or `TEST_PAYMENT_DB_URL` (and skips cleanly when neither is set).
 
+mod common;
+
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine;
 use chrono::{Duration, Utc};
-use hmac::{Hmac, Mac};
 use http_body_util::BodyExt;
 use serde_json::json;
-use sha2::Sha256;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Executor, PgPool};
 use tonic::metadata::MetadataValue;
 use tower::ServiceExt;
 use uuid::Uuid;
 
-use nexusmart_payment::auth::GrpcAuth;
 use nexusmart_payment::config::{
     AppEnv, Config, VietQrMode, ZaloPayConfig, ZaloPayMode, DEV_ONLY_ZALOPAY_MOCK_KEY2,
 };
@@ -45,9 +42,6 @@ use nexusmart_payment::service::{PaymentService, ZaloPayCallbackOutcome};
 use nexusmart_payment::webhook_security::compute_hmac_hex;
 use nexusmart_payment::zalopay::{MockBehavior, MockZaloPay, ZaloPayCallbackData};
 
-const TEST_USER_JWT_SECRET: &str = "it-user-jwt-secret-key";
-const TEST_SVC_JWT_SECRET: &str = "it-service-jwt-secret-key";
-
 fn pg_test_db_url() -> Option<String> {
     std::env::var("PAYMENT_TEST_DATABASE_URL")
         .or_else(|_| std::env::var("TEST_PAYMENT_DB_URL"))
@@ -56,25 +50,13 @@ fn pg_test_db_url() -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-fn sign_test_jwt(secret: &str, claims: serde_json::Value) -> String {
-    let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"HS256","typ":"JWT"}"#);
-    let payload = URL_SAFE_NO_PAD.encode(claims.to_string());
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
-    mac.update(format!("{header}.{payload}").as_bytes());
-    let sig = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
-    format!("{header}.{payload}.{sig}")
-}
-
 fn user_bearer(role: &str, user_id: &str, shop_id: &str) -> String {
-    let tok = sign_test_jwt(
-        TEST_USER_JWT_SECRET,
-        json!({
-            "sub": user_id,
-            "role": role,
-            "shop_id": shop_id,
-            "exp": Utc::now().timestamp() + 300,
-        }),
-    );
+    let tok = common::sign_user_jwt(json!({
+        "sub": user_id,
+        "role": role,
+        "shop_id": shop_id,
+        "exp": Utc::now().timestamp() + 300,
+    }));
     format!("Bearer {tok}")
 }
 
@@ -174,8 +156,7 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
     let mut cfg = Config::from_env();
     cfg.database_url = isolated_url;
     cfg.webhook_secret = "it-vietqr-webhook-secret".to_string();
-    cfg.jwt_secret = TEST_USER_JWT_SECRET.to_string();
-    cfg.service_jwt_secret = TEST_SVC_JWT_SECRET.to_string();
+    common::apply_test_auth_config(&mut cfg);
     cfg.zalopay = ZaloPayConfig::mock_default();
     cfg.zalopay.mode = ZaloPayMode::Mock;
     cfg.zalopay.app_id = Some(2554);
@@ -191,7 +172,7 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
             ),
         ),
     );
-    let auth = GrpcAuth::new(TEST_USER_JWT_SECRET, TEST_SVC_JWT_SECRET).unwrap();
+    let auth = common::test_auth();
     let app = build_router(svc.clone(), auth.clone());
     let grpc = PaymentGrpcServer::new(svc.clone(), auth);
 
@@ -1076,12 +1057,11 @@ async fn test_pg_production_rejects_mock_key_callback_while_dev_confirms() {
     dev_cfg.app_env = AppEnv::Development;
     dev_cfg.database_url = isolated_url.clone();
     dev_cfg.webhook_secret = "dev-only-payment-webhook-hmac-secret".to_string();
-    dev_cfg.jwt_secret = TEST_USER_JWT_SECRET.to_string();
-    dev_cfg.service_jwt_secret = TEST_SVC_JWT_SECRET.to_string();
+    common::apply_test_auth_config(&mut dev_cfg);
     dev_cfg.vietqr_mode = VietQrMode::Mock;
     dev_cfg.zalopay = ZaloPayConfig::mock_default();
 
-    let auth = GrpcAuth::new(TEST_USER_JWT_SECRET, TEST_SVC_JWT_SECRET).unwrap();
+    let auth = common::test_auth();
     let dev_svc = PaymentService::new(pool.clone(), dev_cfg.clone(), Metrics::new());
     let dev_app = build_router(dev_svc.clone(), auth.clone());
 

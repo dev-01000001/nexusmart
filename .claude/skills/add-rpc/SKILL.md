@@ -37,12 +37,16 @@ Kiểm tra cấu trúc thực tế của service đích trước khi sửa:
   - Go: đọc danh tính từ `auth.ClaimsFromContext(ctx)` (mẫu `resolveAuthorizedUserID` ở `services/notification/internal/grpcserver/server.go`), kiểm tra `claims.UserID()`, `claims.ShopID`, hoặc `auth.HasRole(claims, "admin", "super_admin")`. Cấm tin metadata `x-user-*`.
   - Rust (`payment`): gọi `CallerAuth::from_request(&self.auth, &request, "<RpcName>")` và các hàm `require_*` trong `services/payment/src/grpc.rs`, ghi nhận metrics qua `self.record_metrics(...)`.
 
-## 3. Cho phép RPC nội bộ (nếu gọi bằng token service)
+## 3. Phân loại RPC và allowlist token service
 
-Chỉ làm bước này khi RPC được gọi từ saga, background job hoặc consumer không có JWT người dùng cuối:
+Mọi RPC Go mới **bắt buộc** phân loại trong `pkg/common/auth/auth.go` (kiểm tự động bởi `TestAllGoServiceRPCsAreClassified` trong `pkg/common/auth/grpc_trust_test.go`):
 
-- [ ] Go: thêm `"/nexusmart.<domain>.v1.<Domain>Service/<RpcName>": true` vào map `internalRPCs` trong `pkg/common/auth/auth.go` (đặt `false` nếu bắt buộc JWT người dùng và cấm anonymous lẫn service token). Cập nhật test trong `pkg/common/auth/grpc_trust_test.go`.
-- [ ] Rust (`payment`): thêm tên RPC trần `"<RpcName>"` vào `SERVICE_METHODS` trong `services/payment/src/auth.rs` và bổ sung assertion trong unit test cùng file.
+- [ ] Go: cập nhật `internalRPCs` (`map[string][]string`, ánh xạ `FullMethod` → danh sách tên service được phép gọi bằng token service Ed25519 với `kid == service == sub`) hoặc `publicRPCs` trong `pkg/common/auth/auth.go`:
+  - Nếu RPC được gọi từ saga, background job hoặc consumer không có JWT người dùng cuối: thêm `"/nexusmart.<domain>.v1.<Domain>Service/<RpcName>": {"<caller>-service"}` (liệt kê đúng các service gọi thật sự, ví dụ `{"order-service", "shipping-service"}`).
+  - Nếu RPC chỉ nhận JWT người dùng cuối (cấm anonymous lẫn mọi token service): thêm `"/nexusmart.<domain>.v1.<Domain>Service/<RpcName>": nil`.
+  - Nếu RPC công khai cho anonymous (vẫn từ chối mọi token service): thêm `"/nexusmart.<domain>.v1.<Domain>Service/<RpcName>": true` vào `publicRPCs`.
+- [ ] Go test: cập nhật `pkg/common/auth/grpc_trust_test.go` — thêm RPC mới vào `expectedServiceAllowlist`, `userOnlyInternalRPCs`, hoặc `expectedPublicRPCs` trong `TestGRPCInterceptorContractAllowlist` (số lượng phải khớp `internalRPCs`/`publicRPCs`; test sẽ tự kiểm anonymous → `Unauthenticated`, service trong allowlist → được phép, service ngoài allowlist → `PermissionDenied`).
+- [ ] Rust (`payment`): nếu RPC cho phép gọi bằng token service, thêm `("<RpcName>", &["<caller>-service"])` vào `SERVICE_METHOD_ALLOWLIST` trong `services/payment/src/auth.rs` và bổ sung assertion trong unit test cùng file.
 
 ## 4. Test handler gRPC
 
@@ -50,7 +54,7 @@ Chỉ làm bước này khi RPC được gọi từ saga, background job hoặc 
   - Không JWT / giả mạo metadata `x-user-*` → `Unauthenticated`.
   - Truy cập tài nguyên của user/shop khác → `PermissionDenied`.
   - Chủ sở hữu / `admin` → thành công.
-  - Nếu là RPC nội bộ: service token hợp lệ được phép, sai key/hết hạn bị từ chối.
+  - Nếu là RPC nội bộ: token service hợp lệ của service nằm trong allowlist được phép; service ngoài allowlist → `PermissionDenied`; sai khoá/hết hạn/giả mạo `kid ≠ service` → `Unauthenticated`.
 
 ## 5. Expose REST ở API Gateway (nếu client cần)
 

@@ -865,7 +865,7 @@ func (e *testEnv) pollUntil(t *testing.T, timeout, interval time.Duration, desc 
 func TestJWTNeedsRefresh(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0).UTC()
 	makeJWT := func(payloadJSON string) string {
-		hdr := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`))
+		hdr := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"EdDSA","typ":"JWT","kid":"user-dev-1"}`))
 		pay := base64.RawURLEncoding.EncodeToString([]byte(payloadJSON))
 		return hdr + "." + pay + ".sig"
 	}

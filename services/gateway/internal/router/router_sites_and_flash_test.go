@@ -14,6 +14,7 @@ import (
 	promotionv1 "github.com/nexusmart/core/gen/go/nexusmart/promotion/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"google.golang.org/grpc"
@@ -171,7 +172,7 @@ func (m *flashStockProductMock) ListProducts(_ context.Context, _ *productv1.Lis
 }
 
 func TestSitesGatewayEndpointsRBACAndRawConfigPassthrough(t *testing.T) {
-	authMgr, err := auth.NewManager("sites-router-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("sites-router-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -544,7 +545,7 @@ func TestSitesGatewayEndpointsRBACAndRawConfigPassthrough(t *testing.T) {
 }
 
 func TestFlashSaleEndWindowAndSKUReservedStockDTO(t *testing.T) {
-	authMgr, err := auth.NewManager("flash2b-router-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("flash2b-router-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

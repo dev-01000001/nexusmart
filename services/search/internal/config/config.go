@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 )
 
@@ -20,65 +21,69 @@ const (
 
 // Config holds runtime configuration for the search service.
 type Config struct {
-	ServiceName         string
-	GRPCPort            string
-	HTTPPort            string
-	DatabaseURL         string
-	RedisAddr           string
-	RedisPassword       string
-	NATSURL             string
-	NATSStream          string
-	NATSDLQStream       string
-	MeilisearchURL      string
-	MeiliMasterKey      string
-	ProductGRPCAddr     string
-	UserGRPCAddr        string
-	EmbeddingMode       string
-	EmbeddingModel      string
-	EmbeddingDim        int
-	EmbeddingAPIKey     string
-	EmbeddingBaseURL    string
-	RRFK                int
-	MeiliTimeoutMS      int
-	VectorTimeoutMS     int
-	VectorMinSimilarity float64
-	JWTSecret           string
-	ServiceJWTSecret    string
-	OTLPEndpoint        string
-	OTLPInsecure        bool
-	LogLevel            slog.Level
+	ServiceName          string
+	GRPCPort             string
+	HTTPPort             string
+	DatabaseURL          string
+	RedisAddr            string
+	RedisPassword        string
+	NATSURL              string
+	NATSStream           string
+	NATSDLQStream        string
+	MeilisearchURL       string
+	MeiliMasterKey       string
+	ProductGRPCAddr      string
+	UserGRPCAddr         string
+	EmbeddingMode        string
+	EmbeddingModel       string
+	EmbeddingDim         int
+	EmbeddingAPIKey      string
+	EmbeddingBaseURL     string
+	RRFK                 int
+	MeiliTimeoutMS       int
+	VectorTimeoutMS      int
+	VectorMinSimilarity  float64
+	UserJWTPublicJWKS    string
+	ServiceJWTPrivateKey string
+	ServicePublicJWKS    string
+	AllowDevKeys         bool
+	OTLPEndpoint         string
+	OTLPInsecure         bool
+	LogLevel             slog.Level
 }
 
 // Load reads environment variables with safe dev/sandbox defaults (G12/G13/S6).
 func Load() Config {
 	return Config{
-		ServiceName:         env.EnvString("SERVICE_NAME", "search"),
-		GRPCPort:            env.EnvString("GRPC_PORT", "50059"),
-		HTTPPort:            env.EnvString("HTTP_PORT", "8089"),
-		DatabaseURL:         env.EnvString("DATABASE_URL", "postgres://nexusmart:nexusmart_dev_password@localhost:5432/search_db?sslmode=disable"),
-		RedisAddr:           env.EnvString("REDIS_ADDR", "localhost:6379"),
-		RedisPassword:       env.EnvString("REDIS_PASSWORD", ""),
-		NATSURL:             env.EnvString("NATS_URL", "nats://localhost:4222"),
-		NATSStream:          env.EnvString("NATS_STREAM", "NEXUSMART"),
-		NATSDLQStream:       env.EnvString("NATS_DLQ_STREAM", "NEXUSMART_DLQ"),
-		MeilisearchURL:      envFirstString("http://meilisearch:7700", "MEILISEARCH_URL", "MEILI_URL"),
-		MeiliMasterKey:      env.EnvString("MEILI_MASTER_KEY", "dev-only-meilisearch-master-key-change-me"),
-		ProductGRPCAddr:     env.EnvString("PRODUCT_GRPC_ADDR", "product:50052"),
-		UserGRPCAddr:        env.EnvString("USER_GRPC_ADDR", "user:50051"),
-		EmbeddingMode:       strings.ToLower(strings.TrimSpace(env.EnvString("EMBEDDING_MODE", EmbeddingModeMock))),
-		EmbeddingModel:      env.EnvString("EMBEDDING_MODEL", "text-embedding-3-small"),
-		EmbeddingDim:        env.EnvInt("EMBEDDING_DIM", DefaultEmbeddingDim),
-		EmbeddingAPIKey:     env.EnvString("EMBEDDING_API_KEY", ""),
-		EmbeddingBaseURL:    env.EnvString("EMBEDDING_BASE_URL", "https://api.openai.com/v1"),
-		RRFK:                env.EnvInt("SEARCH_RRF_K", 60),
-		MeiliTimeoutMS:      env.EnvInt("SEARCH_MEILI_TIMEOUT_MS", 1500),
-		VectorTimeoutMS:     env.EnvInt("SEARCH_VECTOR_TIMEOUT_MS", 800),
-		VectorMinSimilarity: parseEnvFloat("SEARCH_VECTOR_MIN_SIMILARITY", DefaultVectorMinSimilarity),
-		JWTSecret:           env.EnvString("JWT_SECRET", "dev-only-nexusmart-hs256-secret-change-me"),
-		ServiceJWTSecret:    env.EnvString("SERVICE_JWT_SECRET", "dev-only-nexusmart-service-hs256-secret-change-me"),
-		OTLPEndpoint:        env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
-		OTLPInsecure:        env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
-		LogLevel:            parseLogLevel(env.EnvString("LOG_LEVEL", "info")),
+		ServiceName:          env.EnvString("SERVICE_NAME", "search"),
+		GRPCPort:             env.EnvString("GRPC_PORT", "50059"),
+		HTTPPort:             env.EnvString("HTTP_PORT", "8089"),
+		DatabaseURL:          env.EnvString("DATABASE_URL", "postgres://nexusmart:nexusmart_dev_password@localhost:5432/search_db?sslmode=disable"),
+		RedisAddr:            env.EnvString("REDIS_ADDR", "localhost:6379"),
+		RedisPassword:        env.EnvString("REDIS_PASSWORD", ""),
+		NATSURL:              env.EnvString("NATS_URL", "nats://localhost:4222"),
+		NATSStream:           env.EnvString("NATS_STREAM", "NEXUSMART"),
+		NATSDLQStream:        env.EnvString("NATS_DLQ_STREAM", "NEXUSMART_DLQ"),
+		MeilisearchURL:       envFirstString("http://meilisearch:7700", "MEILISEARCH_URL", "MEILI_URL"),
+		MeiliMasterKey:       env.EnvString("MEILI_MASTER_KEY", "dev-only-meilisearch-master-key-change-me"),
+		ProductGRPCAddr:      env.EnvString("PRODUCT_GRPC_ADDR", "product:50052"),
+		UserGRPCAddr:         env.EnvString("USER_GRPC_ADDR", "user:50051"),
+		EmbeddingMode:        strings.ToLower(strings.TrimSpace(env.EnvString("EMBEDDING_MODE", EmbeddingModeMock))),
+		EmbeddingModel:       env.EnvString("EMBEDDING_MODEL", "text-embedding-3-small"),
+		EmbeddingDim:         env.EnvInt("EMBEDDING_DIM", DefaultEmbeddingDim),
+		EmbeddingAPIKey:      env.EnvString("EMBEDDING_API_KEY", ""),
+		EmbeddingBaseURL:     env.EnvString("EMBEDDING_BASE_URL", "https://api.openai.com/v1"),
+		RRFK:                 env.EnvInt("SEARCH_RRF_K", 60),
+		MeiliTimeoutMS:       env.EnvInt("SEARCH_MEILI_TIMEOUT_MS", 1500),
+		VectorTimeoutMS:      env.EnvInt("SEARCH_VECTOR_TIMEOUT_MS", 800),
+		VectorMinSimilarity:  parseEnvFloat("SEARCH_VECTOR_MIN_SIMILARITY", DefaultVectorMinSimilarity),
+		UserJWTPublicJWKS:    env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
+		ServiceJWTPrivateKey: env.EnvString("SERVICE_JWT_PRIVATE_KEY", ""),
+		ServicePublicJWKS:    env.EnvString("SERVICE_PUBLIC_JWKS", ""),
+		AllowDevKeys:         auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
+		OTLPEndpoint:         env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
+		OTLPInsecure:         env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
+		LogLevel:             parseLogLevel(env.EnvString("LOG_LEVEL", "info")),
 	}
 }
 

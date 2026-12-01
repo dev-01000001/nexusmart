@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
 	"github.com/nexusmart/core/services/shipping/internal/service"
 	"github.com/nexusmart/core/services/shipping/internal/store"
@@ -40,11 +41,11 @@ func TestLabelHandler_W3B2_StaffRoleMatrixAndServiceTokenRejected(t *testing.T) 
 		CreatedAt:        time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC),
 	}, nil)
 
-	jwtMgr, err := auth.NewManager("test-w3b2-label-user-secret", auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager("test-w3b2-label-user-secret", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager(user): %v", err)
 	}
-	svcMgr, err := auth.NewManager("test-w3b2-label-svc-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("order-service", "test-w3b2-label-svc-secret", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("NewManager(svc): %v", err)
 	}
@@ -72,7 +73,7 @@ func TestLabelHandler_W3B2_StaffRoleMatrixAndServiceTokenRejected(t *testing.T) 
 		t.Fatalf("SignServiceToken: %v", err)
 	}
 	// Also test a service token signed with the user key (defense-in-depth: VerifyAccessToken rejects claims.Service != "").
-	sameKeySvcTok, err := jwtMgr.SignServiceToken("order-service")
+	sameKeySvcTok, err := authtest.SignServiceTokenWithUserKey("test-w3b2-label-user-secret", "order-service", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("jwtMgr.SignServiceToken: %v", err)
 	}

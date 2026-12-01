@@ -19,6 +19,7 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
@@ -415,7 +416,7 @@ func (c *w3aCartClient) GetCart(_ context.Context, in *cartv1.GetCartRequest, _ 
 
 func newW3ATestHarness(t *testing.T) (http.Handler, *auth.Manager, *w3aUserClient, *w3aProductClient, *w3aPromotionClient, *w3aShippingClient) {
 	t.Helper()
-	authMgr, err := auth.NewManager("w3a-gateway-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w3a-gateway-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -1283,7 +1284,7 @@ func (m *w3aMemRateLimiter) Allow(_ context.Context, key string, limit int, wind
 // per-user bucket (default 5/min), GET /seller/bank-account and other routes stay unaffected,
 // another seller stays unaffected, and Redis errors fail open matching existing limiters.
 func TestW3A_D7_BankOTPRateLimitOnRouter(t *testing.T) {
-	authMgr, err := auth.NewManager("w3a-d7-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w3a-d7-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/user/internal/db"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -93,7 +94,7 @@ func seedActiveShop(t *testing.T, store *memStore, ownerID, name, shopStatus str
 func startSiteBufconn(t *testing.T) (userv1.UserServiceClient, *memStore, *auth.Manager, *auth.Manager) {
 	t.Helper()
 	srv, store, _, _, users := newTestHarness(t)
-	svcMgr, err := auth.NewManager("site-test-service-key", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("order-service", "site-test-service-key", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("new service auth manager: %v", err)
 	}

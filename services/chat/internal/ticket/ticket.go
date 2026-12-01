@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/redis/go-redis/v9"
 )
@@ -25,11 +26,17 @@ const (
 	defaultTicketTTL       = 60 * time.Second
 	wsTokenTTL             = 60 * time.Second
 	ticketEntropyBytes     = 32
+	wsTokenIssuer          = "nexusmart-chat-ws"
+
+	// DevWSTicketSecret is the repository dev-only CHAT_WS_TICKET_SECRET value.
+	DevWSTicketSecret = "dev-only-chat-ws-ticket-secret-change-me"
 )
 
 var (
 	ErrInvalidTicket = errors.New("invalid, expired, or already used ws ticket")
 	ErrRevokedToken  = errors.New("session token has been revoked")
+	ErrEmptySecret   = errors.New("CHAT_WS_TICKET_SECRET must not be empty")
+	ErrDevSecret     = errors.New("dev CHAT_WS_TICKET_SECRET is not allowed unless ALLOW_DEV_KEYS=true")
 )
 
 type storedPayload struct {
@@ -40,7 +47,7 @@ type storedPayload struct {
 	IssuedAt int64  `json:"iat,omitempty"`
 }
 
-// Redeemed holds the authenticated identity and freshly minted short-lived WS JWT.
+// Redeemed holds the authenticated identity and freshly minted short-lived WS ticket token.
 type Redeemed struct {
 	UserID  string
 	Role    string
@@ -49,30 +56,44 @@ type Redeemed struct {
 	WSToken string
 }
 
-// Manager issues and atomically redeems short-lived single-use WebSocket tickets via Redis.
+// Manager issues and atomically redeems short-lived single-use WebSocket tickets via Redis,
+// signing and verifying short-lived HS256 ws_token credentials with CHAT_WS_TICKET_SECRET
+// (chat-only HMAC secret, never the user EdDSA key).
 type Manager struct {
-	rdb        *redis.Client
-	wsTokenMgr *auth.Manager
-	ttl        time.Duration
+	rdb          *redis.Client
+	ticketSecret []byte
+	ttl          time.Duration
 }
 
-// NewManager creates a single-use WS ticket manager.
-// jwtSecret must match the shared JWT_SECRET so the gateway and chat WS server both verify ws_token.
-func NewManager(rdb *redis.Client, jwtSecret string, ttl time.Duration) (*Manager, error) {
+// ValidateSecret checks that CHAT_WS_TICKET_SECRET is non-empty and refuses the dev secret
+// unless allowDevKeys is true.
+func ValidateSecret(secret string, allowDevKeys bool) error {
+	trimmed := strings.TrimSpace(secret)
+	if trimmed == "" {
+		return ErrEmptySecret
+	}
+	if !allowDevKeys && trimmed == DevWSTicketSecret {
+		return ErrDevSecret
+	}
+	return nil
+}
+
+// NewManager creates a single-use WS ticket manager using CHAT_WS_TICKET_SECRET (HMAC-SHA256).
+func NewManager(rdb *redis.Client, ticketSecret string, ttl time.Duration) (*Manager, error) {
 	if rdb == nil {
 		return nil, errors.New("redis client is required for ticket manager")
+	}
+	trimmed := strings.TrimSpace(ticketSecret)
+	if trimmed == "" {
+		return nil, ErrEmptySecret
 	}
 	if ttl <= 0 {
 		ttl = defaultTicketTTL
 	}
-	wsMgr, err := auth.NewManager(jwtSecret, wsTokenTTL)
-	if err != nil {
-		return nil, fmt.Errorf("init ws token manager: %w", err)
-	}
 	return &Manager{
-		rdb:        rdb,
-		wsTokenMgr: wsMgr,
-		ttl:        ttl,
+		rdb:          rdb,
+		ticketSecret: []byte(trimmed),
+		ttl:          ttl,
 	}, nil
 }
 
@@ -114,7 +135,7 @@ func (m *Manager) Create(ctx context.Context, claims *auth.Claims) (string, time
 }
 
 // Redeem atomically consumes rawTicket using Redis GETDEL (single-use!), verifies JTI revocation,
-// and mints a short-lived 60s HS256 ws_token.
+// and mints a short-lived 60s HS256 ws_token signed with CHAT_WS_TICKET_SECRET.
 func (m *Manager) Redeem(ctx context.Context, rawTicket string) (Redeemed, error) {
 	rawTicket = strings.TrimSpace(rawTicket)
 	if rawTicket == "" {
@@ -154,7 +175,7 @@ func (m *Manager) Redeem(ctx context.Context, rawTicket string) (Redeemed, error
 		return Redeemed{}, ErrRevokedToken
 	}
 
-	wsToken, _, _, err := m.wsTokenMgr.SignAccessToken(payload.UserID, payload.Role, payload.ShopID)
+	wsToken, err := m.signWSToken(payload.UserID, payload.Role, payload.ShopID)
 	if err != nil {
 		return Redeemed{}, fmt.Errorf("sign ws token: %w", err)
 	}
@@ -166,6 +187,57 @@ func (m *Manager) Redeem(ctx context.Context, rawTicket string) (Redeemed, error
 		JTI:     payload.JTI,
 		WSToken: wsToken,
 	}, nil
+}
+
+func (m *Manager) signWSToken(userID, role, shopID string) (string, error) {
+	now := time.Now().UTC()
+	claims := auth.Claims{
+		Role:   role,
+		ShopID: shopID,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   userID,
+			ID:        uuid.NewString(),
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(wsTokenTTL)),
+			Issuer:    wsTokenIssuer,
+		},
+	}
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(m.ticketSecret)
+	if err != nil {
+		return "", fmt.Errorf("sign hs256 ws token: %w", err)
+	}
+	return signed, nil
+}
+
+// VerifyWSToken validates an HS256 ws_token signed by this Manager's CHAT_WS_TICKET_SECRET.
+// It rejects non-HS256 algorithms, missing exp, wrong issuer, or tokens carrying a service claim.
+func (m *Manager) VerifyWSToken(tokenStr string) (*auth.Claims, error) {
+	if m == nil || len(m.ticketSecret) == 0 {
+		return nil, auth.ErrInvalidToken
+	}
+	tokenStr = strings.TrimSpace(tokenStr)
+	tokenStr = strings.TrimPrefix(tokenStr, "Bearer ")
+	tokenStr = strings.TrimPrefix(tokenStr, "bearer ")
+	tokenStr = strings.TrimSpace(tokenStr)
+	if tokenStr == "" {
+		return nil, auth.ErrInvalidToken
+	}
+
+	claims := &auth.Claims{}
+	parsed, err := jwt.ParseWithClaims(tokenStr, claims, func(token *jwt.Token) (any, error) {
+		if token.Method != jwt.SigningMethodHS256 {
+			return nil, fmt.Errorf("unexpected ws token alg: %v", token.Header["alg"])
+		}
+		return m.ticketSecret, nil
+	},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithExpirationRequired(),
+		jwt.WithIssuer(wsTokenIssuer),
+	)
+	if err != nil || !parsed.Valid || claims.Subject == "" || claims.Service != "" || claims.Issuer != wsTokenIssuer {
+		return nil, auth.ErrInvalidToken
+	}
+	return claims, nil
 }
 
 // IsTokenRevoked checks both per-token JTI revocation (`user:revoked_jti:<jti>`) and

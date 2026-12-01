@@ -8,6 +8,7 @@ import (
 
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -54,11 +55,11 @@ func (f *fakeUserServer) GetSiteByShop(_ context.Context, req *userv1.GetSiteByS
 }
 
 func TestClientGetShopOwnerAndGetUserContactWithAuthInterceptor(t *testing.T) {
-	userMgr, err := auth.NewManager("test-user-secret", time.Minute)
+	userMgr, err := authtest.NewManager("test-user-secret", time.Minute)
 	if err != nil {
 		t.Fatalf("new user auth manager: %v", err)
 	}
-	svcMgr, err := auth.NewManager("test-service-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("notification-service", "test-service-secret", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("new service auth manager: %v", err)
 	}

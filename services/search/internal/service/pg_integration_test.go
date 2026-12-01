@@ -22,6 +22,7 @@ import (
 	searchv1 "github.com/nexusmart/core/gen/go/nexusmart/search/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/jetstream"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/textnorm"
@@ -532,7 +533,7 @@ func setupIntegrationHarness(t *testing.T) *testHarness {
 		t.Fatalf("redis FlushDB: %v", err)
 	}
 
-	svcMgr, err := auth.NewManager("test-service-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("search-service", "test-service-secret", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

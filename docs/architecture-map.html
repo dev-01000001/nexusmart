@@ -200,7 +200,7 @@ sequenceDiagram
   W->>G: POST /api/v1/checkout, Bearer + Idempotency-Key
   G->>G: SecurityHeaders, trace OTel, log, giới hạn body
   G->>R: rate limit theo IP
-  G->>G: xác minh JWT HS256
+  G->>G: xác minh JWT EdDSA (USER_JWT_PUBLIC_JWKS)
   G->>R: MGET revoked_jti + revoked_before
   Note over G,R: Redis lỗi thì trả 503, không cho qua
   G->>G: rate limit theo user, RequireRoles hoặc RequireCapability
@@ -216,10 +216,10 @@ sequenceDiagram
   <div class="dg" style="--mw:860px"><pre class="mmd">
 %%{init:{"theme":"base","fontFamily":"Helvetica, Arial, sans-serif","themeVariables":{"background":"#101a42","fontFamily":"Helvetica, Arial, sans-serif","fontSize":"14px","primaryColor":"#16225a","primaryTextColor":"#eef1ff","primaryBorderColor":"#5b6ff0","lineColor":"#8b97d1","textColor":"#eef1ff","edgeLabelBackground":"#101a42","nodeBorder":"#5b6ff0","mainBkg":"#16225a"},"flowchart":{"curve":"basis"}}}%%
 flowchart LR
-  U["JWT người dùng, 15 phút, ký JWT_SECRET"] --> I{"interceptor gRPC của service"}
-  T["Token service, ký SERVICE_JWT_SECRET, dùng cho saga, consumer, watchdog"] --> I
+  U["JWT người dùng, 15 phút, EdDSA (user ký, verifier kiểm qua USER_JWT_PUBLIC_JWKS)"] --> I{"interceptor gRPC của service"}
+  T["Token service, EdDSA (khoá riêng từng service, kiểm qua SERVICE_PUBLIC_JWKS)"] --> I
   I -->|"RPC trong publicRPCs"| P["cho người ẩn danh, từ chối token service"]
-  I -->|"RPC trong internalRPCs"| A["nhận cả token service, handler vẫn kiểm quyền"]
+  I -->|"RPC trong internalRPCs"| A["chỉ nhận service trong allowlist theo method, handler vẫn kiểm quyền"]
   I -->|"mọi RPC khác"| N["chỉ JWT người dùng"]
   A --> PAY["payment: chỉ nhận order-service, 7 RPC"]
   A --> PRO["ReservePromotion: chỉ order-service"]
@@ -660,7 +660,7 @@ flowchart TB
    </div>
   </div>
   <div class="notes">
-   <p><b>Vì sao ExchangeWSTicket công khai.</b> Gateway không giữ <code>SERVICE_JWT_SECRET</code>, nên không gọi được RPC nội bộ. Vé 256 bit, sống 60 giây, <code>GETDEL</code> nên chỉ dùng được một lần.</p>
+   <p><b>Vì sao ExchangeWSTicket công khai.</b> Gateway không giữ khoá ký service, nên không gọi được RPC nội bộ. Vé 256 bit, sống 60 giây, <code>GETDEL</code> nên chỉ dùng được một lần.</p>
    <p><b>Không có quyền riêng.</b> Mọi tool của assistant chạy bằng JWT người hỏi; seller hỏi báo cáo thì số liệu lấy qua <code>OrderService.GetSellerReport</code> dưới JWT của chính seller.</p>
    <p><b>Được chấm định lượng.</b> <code>make eval-assistant</code>: 100 ca tiếng Việt và 36 ca prompt-injection (<code>evals/assistant/</code>).</p>
   </div>

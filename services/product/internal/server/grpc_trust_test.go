@@ -15,14 +15,15 @@ import (
 
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/product/internal/store"
 )
 
 // TestGRPCTrust_SpoofedMetadataAndServiceTokens exercises the real gRPC stack
 // (auth interceptor + ProductService) the way cmd/product wires it.
 func TestGRPCTrust_SpoofedMetadataAndServiceTokens(t *testing.T) {
-	users, _ := auth.NewManager("product-test-user-key", 15*time.Minute)
-	svc, _ := auth.NewManager("product-test-service-key", auth.ServiceTokenTTL)
+	users, _ := authtest.NewManager("product-test-user-key", 15*time.Minute)
+	svc, _ := authtest.NewServiceManager("order-service", "product-test-service-key", auth.ServiceTokenTTL)
 
 	lis := bufconn.Listen(1 << 20)
 	gs := grpc.NewServer(grpc.ChainUnaryInterceptor(auth.GRPCUnaryServerInterceptor(users, svc)))
@@ -100,9 +101,9 @@ func TestGRPCTrust_SpoofedMetadataAndServiceTokens(t *testing.T) {
 		_, err := client.ConfirmStock(ctx, &productv1.ConfirmStockRequest{OrderId: "grp-trust-missing"})
 		return err
 	}
-	wrongKey, _ := auth.NewManager("attacker-guessed-key", auth.ServiceTokenTTL)
+	wrongKey, _ := authtest.NewServiceManager("order-service", "attacker-guessed-key", auth.ServiceTokenTTL)
 	forged, _ := wrongKey.SignServiceToken("order-service")
-	expiredMgr, _ := auth.NewManager("product-test-service-key", time.Millisecond)
+	expiredMgr, _ := authtest.NewServiceManager("order-service", "product-test-service-key", time.Millisecond)
 	expired, _ := expiredMgr.SignServiceToken("order-service")
 	time.Sleep(10 * time.Millisecond)
 	for name, ctx := range map[string]context.Context{

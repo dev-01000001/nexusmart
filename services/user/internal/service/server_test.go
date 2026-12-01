@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/user/internal/db"
 	"github.com/nexusmart/core/services/user/internal/events"
@@ -3417,7 +3418,7 @@ func newTestHarness(t *testing.T) (*Server, *memStore, *memSecurity, *memPublish
 	sec := newMemSecurity()
 	pub := &memPublisher{}
 	hasher := password.NewDefaultHasher()
-	authMgr, err := auth.NewManager("test-secret-key-hs256", 15*time.Minute)
+	authMgr, err := authtest.NewManager("test-secret-key-hs256", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("new auth manager: %v", err)
 	}

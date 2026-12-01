@@ -10,6 +10,7 @@ import (
 
 	paymentv1 "github.com/nexusmart/core/gen/go/nexusmart/payment/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/order/internal/config"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -52,11 +53,11 @@ func (s *fakePaymentConfigGRPCServer) GetPaymentMethodConfigs(ctx context.Contex
 }
 
 func TestGRPCPaymentMethodConfigSource_RealGRPCServiceToken_NoCacheAndFailClosed(t *testing.T) {
-	userMgr, err := auth.NewManager("test-user-jwt-secret-32-bytes-min!", auth.DefaultAccessTTL)
+	userMgr, err := authtest.NewManager("test-user-jwt-secret-32-bytes-min!", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager(user): %v", err)
 	}
-	svcMgr, err := auth.NewManager("test-service-jwt-secret-32-bytes!", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("order-service", "test-service-jwt-secret-32-bytes!", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("NewManager(svc): %v", err)
 	}

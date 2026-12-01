@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 )
 
@@ -17,7 +18,11 @@ type Config struct {
 	RedisPassword          string
 	NATSURL                string
 	NATSStream             string
-	JWTSecret              string
+	UserJWTPrivateKey      string
+	UserJWTKID             string
+	UserJWTPublicJWKS      string
+	ServicePublicJWKS      string
+	AllowDevKeys           bool
 	JWTAccessTTL           time.Duration
 	RefreshTokenTTL        time.Duration
 	OTPTTL                 time.Duration
@@ -67,7 +72,11 @@ func Load() Config {
 		RedisPassword:          env.EnvString("REDIS_PASSWORD", ""),
 		NATSURL:                env.EnvString("NATS_URL", "nats://localhost:4222"),
 		NATSStream:             env.EnvString("NATS_STREAM", "NEXUSMART"),
-		JWTSecret:              env.EnvString("JWT_SECRET", "dev-only-nexusmart-hs256-secret-change-me"),
+		UserJWTPrivateKey:      env.EnvString("USER_JWT_PRIVATE_KEY", ""),
+		UserJWTKID:             env.EnvString("USER_JWT_KID", ""),
+		UserJWTPublicJWKS:      env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
+		ServicePublicJWKS:      env.EnvString("SERVICE_PUBLIC_JWKS", ""),
+		AllowDevKeys:           auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
 		JWTAccessTTL:           env.EnvDuration("JWT_ACCESS_TTL", 15*time.Minute),
 		RefreshTokenTTL:        env.EnvDuration("REFRESH_TOKEN_TTL", 168*time.Hour),
 		OTPTTL:                 env.EnvDuration("OTP_TTL", 10*time.Minute),

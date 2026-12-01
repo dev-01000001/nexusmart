@@ -54,12 +54,15 @@ For **staging** (generates random credentials for any unset env vars):
 For **production** (fails closed unless all required secrets are exported from your vault/CI):
 
 ```bash
+# Generate fresh Ed25519 JWT keys + CHAT_WS_TICKET_SECRET (store in your vault; never commit):
+eval "$(./tools/keys/gen-jwt-keys.sh | grep -v '^#' | sed 's/^/export /')"
+
 export POSTGRES_HOST="pg.internal"
 export POSTGRES_PASSWORD="..."
-export JWT_SECRET="..."
-export SERVICE_JWT_SECRET="..."
 export ADMIN_BOOTSTRAP_PASSWORD="..."
+export BANK_ACCOUNT_KEY="..."
 export PAYMENT_WEBHOOK_SECRET="..."
+export ZALOPAY_APP_ID="..."
 export ZALOPAY_KEY1="..."
 export ZALOPAY_KEY2="..."
 export VIETQR_MODE="payos" # or "sepay" (requires SEPAY_API_TOKEN instead of PAYOS_*)
@@ -67,6 +70,7 @@ export PAYOS_CLIENT_ID="..."
 export PAYOS_API_KEY="..."
 export PAYOS_CHECKSUM_KEY="..."
 export SHIPPING_WEBHOOK_SECRET="..."
+export SHIPPING_CONFIG_KEY="..."
 export MEILI_MASTER_KEY="..."
 export SMTP_PASSWORD="..."
 ./deploy/k8s/create-secrets.sh nexusmart-production

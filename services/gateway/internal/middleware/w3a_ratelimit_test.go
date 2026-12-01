@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
 )
@@ -60,7 +60,7 @@ func (r *recordingRateLimiter) CheckedKeys() []string {
 // 5/min quota, Retry-After header, per-user & per-bucket isolation, fail-open on Redis error,
 // and disable when limit <= 0). Real Redis Lua sliding-window execution is covered in e2e 39.
 func TestW3ARateLimitBankOTP(t *testing.T) {
-	authMgr, err := auth.NewManager("gw-bank-otp-rl-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("gw-bank-otp-rl-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

@@ -11,7 +11,7 @@ use tonic::transport::Endpoint;
 use tonic::{Code, Request};
 use tracing::warn;
 
-use crate::auth::sign_service_token;
+use crate::auth::{sign_service_token, PAYMENT_SERVICE_IDENTITY};
 use crate::error::{PaymentError, Result};
 use crate::telemetry::mask_bank_account;
 use crate::vietqr::CircuitBreaker;
@@ -67,15 +67,15 @@ pub fn validate_bank_account_ready(
 #[derive(Clone)]
 pub struct GrpcUserBankProvider {
     endpoint: String,
-    service_jwt_secret: String,
+    service_jwt_private_key: String,
     breaker: CircuitBreaker,
 }
 
 impl GrpcUserBankProvider {
-    pub fn new(endpoint: impl Into<String>, service_jwt_secret: impl Into<String>) -> Self {
+    pub fn new(endpoint: impl Into<String>, service_jwt_private_key: impl Into<String>) -> Self {
         Self {
             endpoint: endpoint.into(),
-            service_jwt_secret: service_jwt_secret.into(),
+            service_jwt_private_key: service_jwt_private_key.into(),
             breaker: CircuitBreaker::new(5, Duration::from_secs(30)),
         }
     }
@@ -95,7 +95,7 @@ impl GrpcUserBankProvider {
             .await
             .map_err(|e| tonic::Status::unavailable(format!("connect user service failed: {e}")))?;
 
-        let token = sign_service_token(&self.service_jwt_secret, "payment-service")
+        let token = sign_service_token(&self.service_jwt_private_key, PAYMENT_SERVICE_IDENTITY)
             .map_err(|e| tonic::Status::internal(e.to_string()))?;
 
         let mut req = Request::new(GetShopBankAccountForPayoutRequest {

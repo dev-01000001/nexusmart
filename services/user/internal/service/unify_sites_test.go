@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/user/internal/db"
 	"github.com/nexusmart/core/services/user/internal/password"
@@ -614,7 +615,7 @@ func newLockOrderTestServer(t *testing.T, cf *spyCFClient) (*Server, *lockOrderS
 	sec := newMemSecurity()
 	pub := &memPublisher{}
 	hasher := password.NewDefaultHasher()
-	authMgr, err := auth.NewManager("lock-order-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("lock-order-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

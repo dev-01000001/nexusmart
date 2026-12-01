@@ -22,7 +22,7 @@ What this means during load tests:
 1. All HTTP scripts **separate `rate_limited_429` from `server_errors_5xx`** and exclude fast-path 429 rejections from latency Trends so p95 reflects real backend processing time.
 2. Against the default dev compose stack from a single host IP, high-VU runs will legitimately see HTTP 429s after 300 req/min.
 3. For full 200-VU saturation benchmarks (staging or dedicated load run), either disable/raise rate limits on the gateway (`RATE_LIMIT_IP_PER_MIN=0 RATE_LIMIT_USER_PER_MIN=0`) and increase `BUYER_POOL_SIZE`, or run through a trusted ingress/proxy CIDR with `-e SPOOF_XFF=true`.
-4. For the 1,000-request flash-sale atomicity proof, `flash-sale.js` defaults to `MODE=grpc` (calling `PromotionService.ReservePromotion` directly inside the compose network with `order-service` service tokens signed by `SERVICE_JWT_SECRET`, matching `tests/e2e/06_flash_sale_test.go`) so Gateway IP rate limiting does not mask Redis Lua concurrency. In `MODE=http`, flash-sale checkouts use `payment_method=VIETQR` and `sales_channel=STOREFRONT` (COD is forbidden on flash sales).
+4. For the 1,000-request flash-sale atomicity proof, `flash-sale.js` defaults to `MODE=grpc` (calling `PromotionService.ReservePromotion` directly inside the compose network with `order-service` EdDSA service tokens signed by `ORDER_SERVICE_JWT_PRIVATE_KEY`, matching `tests/e2e/06_flash_sale_test.go`) so Gateway IP rate limiting does not mask Redis Lua concurrency. In `MODE=http`, flash-sale checkouts use `payment_method=VIETQR` and `sales_channel=STOREFRONT` (COD is forbidden on flash sales).
 
 ## Environment Variables
 
@@ -33,8 +33,9 @@ All scripts share these optional `__ENV` overrides:
 | `GATEWAY_URL` | `http://127.0.0.1:8080` | `http://gateway:8080` |
 | `MAILPIT_URL` | `http://127.0.0.1:8025` | `http://mailpit:8025` |
 | `PROMOTION_GRPC_ADDR` | `promotion:50054` | `promotion:50054` |
-| `JWT_SECRET` | `dev-only-nexusmart-hs256-secret-change-me` | match gateway/promotion |
-| `SERVICE_JWT_SECRET` | `dev-only-nexusmart-service-hs256-secret-change-me` | match promotion (required for `flash-sale.js` `MODE=grpc`) |
+| `USER_JWT_PRIVATE_KEY` | *(required only for direct user token minting)* | match `user` Ed25519 seed (from `.env` / `dev-keys.env`) |
+| `USER_JWT_KID` | `user-dev-1` | match `user` signing `kid` |
+| `ORDER_SERVICE_JWT_PRIVATE_KEY` | *(required for `flash-sale.js` `MODE=grpc`)* | match `order-service` Ed25519 seed in `SERVICE_PUBLIC_JWKS` |
 | `SITE_ROOT_DOMAIN` | `nexusmart.localhost` | `nexusmart.localhost` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | `admin@nexusmart.local` / `AdminDevPassword123!` | same |
 | `SELLER_EMAIL` / `SELLER_PASSWORD` | `seller@nexusmart.local` / `SellerDemo123!` | same |
@@ -76,12 +77,13 @@ k6 run -e VUS=20 -e DURATION=15s -e FALLBACK_PRODUCTS=true tests/load/search.js
 Internal gRPC ports (`promotion:50054`) are deliberately not published to the host. Run k6 on `nexus_ecom_default` using either the `grafana/k6` image or a container mounting the user-local binary:
 
 ```bash
-# Using grafana/k6 on the compose network
+# Using grafana/k6 on the compose network (source .env first so ORDER_SERVICE_JWT_PRIVATE_KEY is set)
 docker run --rm --network nexus_ecom_default \
   -v "$PWD:/work:ro" -w /work \
   -e GATEWAY_URL=http://gateway:8080 \
   -e MAILPIT_URL=http://mailpit:8025 \
   -e PROMOTION_GRPC_ADDR=promotion:50054 \
+  -e ORDER_SERVICE_JWT_PRIVATE_KEY \
   -e MODE=grpc \
   grafana/k6:latest run tests/load/flash-sale.js
 
@@ -92,6 +94,7 @@ docker run --rm --network nexus_ecom_default \
   -e GATEWAY_URL=http://gateway:8080 \
   -e MAILPIT_URL=http://mailpit:8025 \
   -e PROMOTION_GRPC_ADDR=promotion:50054 \
+  -e ORDER_SERVICE_JWT_PRIVATE_KEY \
   -e MODE=grpc \
   alpine:3.20 k6 run tests/load/flash-sale.js
 ```

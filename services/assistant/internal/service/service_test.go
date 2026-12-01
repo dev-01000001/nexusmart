@@ -18,6 +18,7 @@ import (
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/assistant/internal/config"
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
@@ -956,7 +957,7 @@ func (s *authAwareProductServer) GetProduct(ctx context.Context, req *productv1.
 }
 
 func TestRefreshReviewSummaryForwardsCallerTokenForHiddenOwnProduct(t *testing.T) {
-	jwtMgr, err := auth.NewManager("test-review-summary-jwt-secret", 15*time.Minute)
+	jwtMgr, err := authtest.NewManager("test-review-summary-jwt-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}

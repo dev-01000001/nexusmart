@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/user/internal/db"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -59,7 +60,7 @@ func assertFullShopFields(t *testing.T, label string, sh *userv1.Shop, want db.S
 
 func TestGetShopVisibilityAndGetShopInternalAuth(t *testing.T) {
 	srv, store, _, _, authMgr := newTestHarness(t)
-	svcMgr, err := auth.NewManager("user-test-service-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceVerifier("user-test-service-secret")
 	if err != nil {
 		t.Fatalf("NewManager(service): %v", err)
 	}
@@ -126,7 +127,7 @@ func TestGetShopVisibilityAndGetShopInternalAuth(t *testing.T) {
 		return auth.InjectOutgoingGRPC(context.Background(), tok)
 	}
 	signSvc := func(serviceName string) context.Context {
-		tok, sErr := svcMgr.SignServiceToken(serviceName)
+		tok, sErr := authtest.SignServiceToken("user-test-service-secret", serviceName, auth.ServiceTokenTTL)
 		if sErr != nil {
 			t.Fatalf("SignServiceToken(%s): %v", serviceName, sErr)
 		}
@@ -231,7 +232,7 @@ func TestGetShopVisibilityAndGetShopInternalAuth(t *testing.T) {
 	forgedMD := metadata.NewOutgoingContext(context.Background(), metadata.Pairs(
 		"x-user-id", "order-service", "x-user-role", "admin", "x-shop-id", activeShop.ID,
 	))
-	wrongSvcMgr, _ := auth.NewManager("wrong-service-secret", auth.ServiceTokenTTL)
+	wrongSvcMgr, _ := authtest.NewServiceManager("order-service", "wrong-service-secret", auth.ServiceTokenTTL)
 	wrongSvcTok, _ := wrongSvcMgr.SignServiceToken("order-service")
 	wrongSvcCtx := auth.InjectOutgoingGRPC(context.Background(), wrongSvcTok)
 

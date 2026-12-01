@@ -17,6 +17,7 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"github.com/nexusmart/core/services/order/internal/clients"
@@ -555,11 +556,11 @@ type contractEnv struct {
 
 func newContractEnv(t *testing.T) *contractEnv {
 	t.Helper()
-	userMgr, err := auth.NewManager("contract-user-secret-key", 15*time.Minute)
+	userMgr, err := authtest.NewManager("contract-user-secret-key", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("NewManager user: %v", err)
 	}
-	svcMgr, err := auth.NewManager("contract-svc-secret-key", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("order-service", "contract-svc-secret-key", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("NewManager svc: %v", err)
 	}
@@ -678,7 +679,7 @@ func (e *contractEnv) bearerCtx(t *testing.T, userID, role, shopID string) conte
 
 func (e *contractEnv) serviceCtx(t *testing.T, serviceName string) context.Context {
 	t.Helper()
-	tok, err := e.svcMgr.SignServiceToken(serviceName)
+	tok, err := authtest.SignServiceToken("contract-svc-secret-key", serviceName, auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("SignServiceToken: %v", err)
 	}

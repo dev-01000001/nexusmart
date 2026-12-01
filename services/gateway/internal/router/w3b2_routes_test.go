@@ -21,6 +21,7 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"github.com/nexusmart/core/services/gateway/internal/proxy"
@@ -819,7 +820,7 @@ type w3b2Harness struct {
 
 func newW3B2Harness(t *testing.T, webhookLimit int) *w3b2Harness {
 	t.Helper()
-	authMgr, err := auth.NewManager("w3b2-gateway-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w3b2-gateway-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

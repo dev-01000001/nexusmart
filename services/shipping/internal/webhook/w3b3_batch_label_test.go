@@ -21,6 +21,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
 	"github.com/nexusmart/core/services/shipping/internal/service"
 	"github.com/nexusmart/core/services/shipping/internal/store"
@@ -68,11 +69,11 @@ func TestBatchLabelHandler_W3B3_G5_SecurityValidationAndVietnamesePDF(t *testing
 	seed("shop-A", "buyer-4", "ord-a4", "GHN-SHOPA-4", "Phạm Minh Đức", "40 Trần Phú", "31", "11311", 420000)
 	seed("shop-B", "buyer-5", "ord-b1", "GHN-SHOPB-1", "Đỗ Thu Hà", "50 Bạch Đằng", "92", "31135", 500000)
 
-	jwtMgr, err := auth.NewManager("test-w3b3-g5-user-secret", auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager("test-w3b3-g5-user-secret", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager(user): %v", err)
 	}
-	svcMgr, err := auth.NewManager("test-w3b3-g5-svc-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("order-service", "test-w3b3-g5-svc-secret", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("NewManager(svc): %v", err)
 	}
@@ -106,7 +107,7 @@ func TestBatchLabelHandler_W3B3_G5_SecurityValidationAndVietnamesePDF(t *testing
 	cskhTok := sign("cskh-1", auth.RoleCSKH, "")
 	accountantTok := sign("acc-1", auth.RoleAccountant, "")
 	svcTok, _ := svcMgr.SignServiceToken("order-service")
-	sameKeySvcTok, _ := jwtMgr.SignServiceToken("order-service")
+	sameKeySvcTok, _ := authtest.SignServiceTokenWithUserKey("test-w3b3-g5-user-secret", "order-service", auth.ServiceTokenTTL)
 
 	postBatch := func(path, token string, body any) *httptest.ResponseRecorder {
 		var raw []byte

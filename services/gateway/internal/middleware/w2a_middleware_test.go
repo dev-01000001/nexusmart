@@ -19,6 +19,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
 	"github.com/redis/go-redis/v9"
@@ -183,7 +184,7 @@ func signTestTokenWithIAT(t *testing.T, secret, userID, role, jti string, iat *t
 	if iat != nil {
 		claims.IssuedAt = jwt.NewNumericDate(*iat)
 	}
-	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+	tok, err := authtest.SignAccessTokenWithClaims(secret, claims)
 	if err != nil {
 		t.Fatalf("sign token: %v", err)
 	}
@@ -192,7 +193,7 @@ func signTestTokenWithIAT(t *testing.T, secret, userID, role, jti string, iat *t
 
 func TestRedisRevocationCheckerMGETSingleCommandAndIATBoundary(t *testing.T) {
 	const secret = "usr-b1-mget-secret"
-	authMgr, err := auth.NewManager(secret, 15*time.Minute)
+	authMgr, err := authtest.NewManager(secret, 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -413,7 +414,7 @@ func TestMaxBodyBytesMiddleware413(t *testing.T) {
 }
 
 func TestAdminAuditRedactsSensitiveFields(t *testing.T) {
-	authMgr, err := auth.NewManager("audit-redact-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("audit-redact-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 )
 
@@ -24,7 +25,10 @@ type Config struct {
 	VoucherExpiryNoticeHours  int
 	VoucherExpiryScanInterval time.Duration
 	RedisReconcileInterval    time.Duration
-	JWTSecret                 string
+	UserJWTPublicJWKS         string
+	ServiceJWTPrivateKey      string
+	ServicePublicJWKS         string
+	AllowDevKeys              bool
 	OTLPEndpoint              string
 	OTLPInsecure              bool
 	LogLevel                  slog.Level
@@ -59,7 +63,10 @@ func Load() Config {
 		VoucherExpiryNoticeHours:  noticeHours,
 		VoucherExpiryScanInterval: scanInterval,
 		RedisReconcileInterval:    reconcileInterval,
-		JWTSecret:                 env.EnvString("JWT_SECRET", "dev-only-nexusmart-hs256-secret-change-me"),
+		UserJWTPublicJWKS:         env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
+		ServiceJWTPrivateKey:      env.EnvString("SERVICE_JWT_PRIVATE_KEY", ""),
+		ServicePublicJWKS:         env.EnvString("SERVICE_PUBLIC_JWKS", ""),
+		AllowDevKeys:              auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
 		OTLPEndpoint:              env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		OTLPInsecure:              env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
 		LogLevel:                  parseLogLevel(env.EnvString("LOG_LEVEL", "info")),

@@ -15,6 +15,7 @@ import (
 	paymentv1 "github.com/nexusmart/core/gen/go/nexusmart/payment/v1"
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/pkg/common/telemetry"
@@ -136,7 +137,7 @@ func TestGatewayRouterCheckoutRBACOwnershipAndProxies(t *testing.T) {
 	}
 	defer func() { _ = shutdown(context.Background()) }()
 
-	authMgr, err := auth.NewManager("router-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("router-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

@@ -21,8 +21,6 @@ import (
 )
 
 const (
-	defaultJWTSecret = "eval-only-nexusmart-hs256-secret-do-not-use-in-prod"
-
 	maxSSEScannerBufBytes = 1024 * 1024
 )
 
@@ -230,7 +228,10 @@ func Run(ctx context.Context, cfg RunConfig) (*Report, error) {
 		Model:               model,
 		AnthropicAPIKey:     cfg.AnthropicAPIKey,
 		AnthropicBaseURL:    cfg.AnthropicBaseURL,
-		JWTSecret:           defaultJWTSecret,
+		UserJWTPrivateKey:   strings.TrimSpace(os.Getenv("USER_JWT_PRIVATE_KEY")),
+		UserJWTKID:          strings.TrimSpace(os.Getenv("USER_JWT_KID")),
+		UserJWTPublicJWKS:   strings.TrimSpace(os.Getenv("USER_JWT_PUBLIC_JWKS")),
+		AllowDevKeys:        strings.TrimSpace(os.Getenv("ALLOW_DEV_KEYS")) == "true",
 		Products:            baseProducts,
 		Gateway:             gw,
 		DailyUserTokenLimit: 10_000_000,

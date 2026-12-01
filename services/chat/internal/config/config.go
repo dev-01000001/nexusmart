@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 )
 
@@ -14,25 +15,27 @@ const defaultMaxImageBytes = 5 * 1024 * 1024 // 5 MiB
 
 // Config holds runtime configuration for the chat service.
 type Config struct {
-	ServiceName       string
-	InstanceID        string
-	GRPCPort          string
-	HTTPPort          string
-	DatabaseURL       string
-	RedisAddr         string
-	RedisPassword     string
-	JWTSecret         string
-	ServiceJWTSecret  string
-	UserGRPCAddr      string
-	SiteRootDomain    string
-	WSTicketTTL       time.Duration
-	WSAllowedOrigins  []string
-	ImageMaxBytes     int64
-	ImageValidateMode string
-	ImageAllowedHosts []string
-	OTLPEndpoint      string
-	OTLPInsecure      bool
-	LogLevel          slog.Level
+	ServiceName        string
+	InstanceID         string
+	GRPCPort           string
+	HTTPPort           string
+	DatabaseURL        string
+	RedisAddr          string
+	RedisPassword      string
+	UserJWTPublicJWKS  string
+	ServicePublicJWKS  string
+	ChatWSTicketSecret string
+	AllowDevKeys       bool
+	UserGRPCAddr       string
+	SiteRootDomain     string
+	WSTicketTTL        time.Duration
+	WSAllowedOrigins   []string
+	ImageMaxBytes      int64
+	ImageValidateMode  string
+	ImageAllowedHosts  []string
+	OTLPEndpoint       string
+	OTLPInsecure       bool
+	LogLevel           slog.Level
 }
 
 // Load parses environment variables with dev/sandbox defaults.
@@ -57,25 +60,27 @@ func Load() Config {
 	}
 
 	return Config{
-		ServiceName:       env.EnvString("SERVICE_NAME", "chat"),
-		InstanceID:        instanceID,
-		GRPCPort:          env.EnvString("GRPC_PORT", "50060"),
-		HTTPPort:          env.EnvString("HTTP_PORT", "8090"),
-		DatabaseURL:       env.EnvString("DATABASE_URL", "postgres://nexusmart:nexusmart_dev_password@localhost:5432/chat_db?sslmode=disable"),
-		RedisAddr:         env.EnvString("REDIS_ADDR", "localhost:6379"),
-		RedisPassword:     env.EnvString("REDIS_PASSWORD", ""),
-		JWTSecret:         env.EnvString("JWT_SECRET", "dev-only-nexusmart-hs256-secret-change-me"),
-		ServiceJWTSecret:  env.EnvString("SERVICE_JWT_SECRET", ""),
-		UserGRPCAddr:      env.EnvString("USER_GRPC_ADDR", ""),
-		SiteRootDomain:    env.EnvString("SITE_ROOT_DOMAIN", "nexusmart.localhost"),
-		WSTicketTTL:       ticketTTL,
-		WSAllowedOrigins:  splitCSV(env.EnvString("CHAT_WS_ALLOWED_ORIGINS", "")),
-		ImageMaxBytes:     maxBytes,
-		ImageValidateMode: strings.ToLower(env.EnvString("CHAT_IMAGE_VALIDATE_MODE", "hybrid")),
-		ImageAllowedHosts: splitCSV(env.EnvString("CHAT_IMAGE_ALLOWED_HOSTS", "")),
-		OTLPEndpoint:      env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
-		OTLPInsecure:      env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
-		LogLevel:          parseLogLevel(env.EnvString("LOG_LEVEL", "info")),
+		ServiceName:        env.EnvString("SERVICE_NAME", "chat"),
+		InstanceID:         instanceID,
+		GRPCPort:           env.EnvString("GRPC_PORT", "50060"),
+		HTTPPort:           env.EnvString("HTTP_PORT", "8090"),
+		DatabaseURL:        env.EnvString("DATABASE_URL", "postgres://nexusmart:nexusmart_dev_password@localhost:5432/chat_db?sslmode=disable"),
+		RedisAddr:          env.EnvString("REDIS_ADDR", "localhost:6379"),
+		RedisPassword:      env.EnvString("REDIS_PASSWORD", ""),
+		UserJWTPublicJWKS:  env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
+		ServicePublicJWKS:  env.EnvString("SERVICE_PUBLIC_JWKS", ""),
+		ChatWSTicketSecret: env.EnvString("CHAT_WS_TICKET_SECRET", ""),
+		AllowDevKeys:       auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
+		UserGRPCAddr:       env.EnvString("USER_GRPC_ADDR", ""),
+		SiteRootDomain:     env.EnvString("SITE_ROOT_DOMAIN", "nexusmart.localhost"),
+		WSTicketTTL:        ticketTTL,
+		WSAllowedOrigins:   splitCSV(env.EnvString("CHAT_WS_ALLOWED_ORIGINS", "")),
+		ImageMaxBytes:      maxBytes,
+		ImageValidateMode:  strings.ToLower(env.EnvString("CHAT_IMAGE_VALIDATE_MODE", "hybrid")),
+		ImageAllowedHosts:  splitCSV(env.EnvString("CHAT_IMAGE_ALLOWED_HOSTS", "")),
+		OTLPEndpoint:       env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
+		OTLPInsecure:       env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
+		LogLevel:           parseLogLevel(env.EnvString("LOG_LEVEL", "info")),
 	}
 }
 

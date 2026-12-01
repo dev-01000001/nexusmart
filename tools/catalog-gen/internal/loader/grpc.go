@@ -96,10 +96,10 @@ func (c *GRPCClient) Close() error {
 	return nil
 }
 
-// MintIsolatedTokens mints valid end-user HS256 JWTs for isolated gRPC benchmarks where
+// MintIsolatedTokens mints valid end-user EdDSA JWTs for isolated gRPC benchmarks where
 // UserService/Gateway is not running.
-func MintIsolatedTokens(jwtSecret string, shopIDs []string) (string, string, []generator.ShopTarget, map[string]string, error) {
-	mgr, err := auth.NewManager(jwtSecret, 2*time.Hour)
+func MintIsolatedTokens(userPrivateKey, userKID, userPublicJWKS string, allowDevKeys bool, shopIDs []string) (string, string, []generator.ShopTarget, map[string]string, error) {
+	mgr, err := auth.NewUserSigner(userPrivateKey, userKID, userPublicJWKS, 2*time.Hour, allowDevKeys)
 	if err != nil {
 		return "", "", nil, nil, fmt.Errorf("init jwt manager: %w", err)
 	}

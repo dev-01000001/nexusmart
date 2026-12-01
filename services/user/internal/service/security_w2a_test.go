@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/user/internal/db"
 	"github.com/nexusmart/core/services/user/internal/password"
@@ -377,7 +378,7 @@ func TestW2A_UCB11_PasswordResetLifecycleAndFakeClock(t *testing.T) {
 	sec.nowFn = nowFn
 	pub := &memPublisher{}
 	hasher := password.NewDefaultHasher()
-	authMgr, err := auth.NewManager("test-secret-key-hs256", 15*time.Minute)
+	authMgr, err := authtest.NewManager("test-secret-key-hs256", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("new auth manager: %v", err)
 	}
@@ -843,7 +844,7 @@ func TestW2A_ResetPassword_RevokedBeforeTimestampTakenAfterUserUpdate(t *testing
 	sec.nowFn = nowFn
 	pub := &memPublisher{}
 	hasher := password.NewDefaultHasher()
-	authMgr, err := auth.NewManager("test-secret-key-hs256", 15*time.Minute)
+	authMgr, err := authtest.NewManager("test-secret-key-hs256", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("new auth manager: %v", err)
 	}
@@ -891,7 +892,7 @@ func TestW2A_ForgotPassword_PublishErrorReturns200AndInvalidatesRecord(t *testin
 	sec := newMemSecurity()
 	pub := &memPublisher{}
 	hasher := password.NewDefaultHasher()
-	authMgr, err := auth.NewManager("test-secret-key-hs256", 15*time.Minute)
+	authMgr, err := authtest.NewManager("test-secret-key-hs256", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("new auth manager: %v", err)
 	}

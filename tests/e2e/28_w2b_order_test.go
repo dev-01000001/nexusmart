@@ -2,10 +2,6 @@ package e2e
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -189,29 +185,8 @@ func ordW2bOrderGRPCAddr() string {
 	return "localhost:50055"
 }
 
-func ordW2bServiceJWTSecret() string {
-	if v := strings.TrimSpace(os.Getenv("SERVICE_JWT_SECRET")); v != "" {
-		return v
-	}
-	return "dev-only-nexusmart-service-hs256-secret-change-me"
-}
-
 func ordW2bMintServiceToken(svcName string) string {
-	enc := base64.RawURLEncoding
-	now := time.Now().Unix()
-	claims, _ := json.Marshal(map[string]any{
-		"sub":     svcName,
-		"role":    "admin",
-		"service": svcName,
-		"iss":     "nexusmart",
-		"jti":     uuid.NewString(),
-		"iat":     now,
-		"exp":     now + 120,
-	})
-	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
-	mac := hmac.New(sha256.New, []byte(ordW2bServiceJWTSecret()))
-	_, _ = mac.Write([]byte(unsigned))
-	return unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+	return MintServiceToken(svcName)
 }
 
 func ordW2bAuthCtx(ctx context.Context, token string) context.Context {

@@ -16,6 +16,7 @@ import (
 	promotionv1 "github.com/nexusmart/core/gen/go/nexusmart/promotion/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
@@ -25,7 +26,7 @@ import (
 )
 
 func TestMerge_MiddlewareCompletenessWebhooksSSELabelSearchChatAssistant(t *testing.T) {
-	authMgr, err := auth.NewManager("merge-mw-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("merge-mw-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -288,7 +289,7 @@ func TestMerge_MiddlewareCompletenessWebhooksSSELabelSearchChatAssistant(t *test
 }
 
 func TestMerge_AdminListReconciliationRunsForwardsSalesChannel(t *testing.T) {
-	authMgr, err := auth.NewManager("merge-recon-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("merge-recon-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -357,7 +358,7 @@ func (m *flashRLPromoMock) ListActiveFlashSales(_ context.Context, _ *promotionv
 
 func TestRouterFlashSaleRateLimit_PublicBFFVsSellerStrict(t *testing.T) {
 	log := logger.New("gateway-flash-rl-test", logger.WithWriter(io.Discard))
-	authMgr, err := auth.NewManager("gateway-flash-rl-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("gateway-flash-rl-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

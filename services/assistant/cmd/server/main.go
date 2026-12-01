@@ -202,17 +202,20 @@ func run() error {
 		}
 	}
 
-	// 5. JWT managers (end-user JWT verified for all buyer/seller calls; optional service token verifier only).
-	jwtMgr, err := auth.NewManager(cfg.JWTSecret, auth.DefaultAccessTTL)
+	// 5. JWT managers (end-user JWT verified for all buyer/seller calls; service token verifier only, never signs).
+	jwtMgr, err := auth.NewUserVerifier(cfg.UserJWTPublicJWKS, cfg.AllowDevKeys)
 	if err != nil {
-		log.Error("failed to init JWT manager", slog.String("error", err.Error()))
+		log.Error("failed to init user JWT verifier", slog.String("error", err.Error()))
 		return err
 	}
-	var svcMgr *auth.Manager
-	if rawSvcSecret := strings.TrimSpace(os.Getenv("SERVICE_JWT_SECRET")); rawSvcSecret != "" {
-		if m, mErr := auth.NewManager(rawSvcSecret, auth.ServiceTokenTTL); mErr == nil {
-			svcMgr = m
-		}
+	svcMgr, err := auth.NewServiceVerifier(cfg.ServicePublicJWKS, cfg.AllowDevKeys)
+	if err != nil {
+		log.Error("failed to init service JWT verifier", slog.String("error", err.Error()))
+		return err
+	}
+	if err := auth.CheckDisjointKids(jwtMgr, svcMgr); err != nil {
+		log.Error("JWT key separation validation failed", slog.String("error", err.Error()))
+		return err
 	}
 
 	// 6. Start gRPC server on :50061.

@@ -3,8 +3,6 @@ package e2e
 import (
 	"bufio"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -112,22 +110,7 @@ func prodW2BAuthCtx(t *testing.T, bearerToken string) context.Context {
 }
 
 func prodW2BMintServiceToken(serviceName string) string {
-	secret := envOr("SERVICE_JWT_SECRET", "dev-only-nexusmart-service-hs256-secret-change-me")
-	enc := base64.RawURLEncoding
-	now := time.Now().Unix()
-	claims, _ := json.Marshal(map[string]any{
-		"sub":     serviceName,
-		"role":    "admin",
-		"service": serviceName,
-		"iss":     "nexusmart",
-		"jti":     uuid.NewString(),
-		"iat":     now,
-		"exp":     now + 300,
-	})
-	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(unsigned))
-	return unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+	return MintServiceToken(serviceName)
 }
 
 func prodW2BHasProductID(items []ProductDTO, targetID string) bool {
@@ -406,8 +389,13 @@ func TestE2E_ProductW2B_OutboxCategoriesPriceHistoryAndFeeSchedule(t *testing.T)
 				gotChau.GetCommissionRateBps(), gotChau.GetSortOrder(), gotChau.GetParentId(), con.ID)
 		}
 
-		// GetCategoryDescendants via gRPC with service token returns all 3 levels.
-		svcTok := prodW2BMintServiceToken("e2e-promotion-test")
+		// GetCategoryDescendants via gRPC: only promotion-service is allowlisted; other services get PermissionDenied.
+		if _, denyErr := prodClient.GetCategoryDescendants(prodW2BAuthCtx(t, prodW2BMintServiceToken("order-service")), &productv1.GetCategoryDescendantsRequest{
+			CategoryIds: []string{cha.ID},
+		}); status.Code(denyErr) != codes.PermissionDenied {
+			t.Fatalf("GetCategoryDescendants as order-service want PermissionDenied, got %v", denyErr)
+		}
+		svcTok := prodW2BMintServiceToken("promotion-service")
 		descResp, err := prodClient.GetCategoryDescendants(prodW2BAuthCtx(t, svcTok), &productv1.GetCategoryDescendantsRequest{
 			CategoryIds: []string{cha.ID},
 		})

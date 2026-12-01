@@ -23,6 +23,7 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
@@ -699,7 +700,7 @@ type w3bHarness struct {
 
 func newW3BHarness(t *testing.T) *w3bHarness {
 	t.Helper()
-	authMgr, err := auth.NewManager("w3b-gateway-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w3b-gateway-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -1288,7 +1289,7 @@ func TestW3B_A5_ShippingOrderPhoneOTPAndCODImport(t *testing.T) {
 }
 
 func TestW3B_RouterRateLimits_PhoneOTPAndShippingFeeAndAuthIsolation(t *testing.T) {
-	authMgr, err := auth.NewManager("w3b-rl-router-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w3b-rl-router-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -1432,7 +1433,7 @@ func TestW3B_RouterRateLimits_PhoneOTPAndShippingFeeAndAuthIsolation(t *testing.
 }
 
 func TestW3B_CodImportLongTimeoutAndWriteDeadlineThroughMiddleware(t *testing.T) {
-	authMgr, err := auth.NewManager("w3b-cod-timeout-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w3b-cod-timeout-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

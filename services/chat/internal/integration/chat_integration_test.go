@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	chatv1 "github.com/nexusmart/core/gen/go/nexusmart/chat/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/chat/internal/db"
 	"github.com/nexusmart/core/services/chat/internal/grpcserver"
 	"github.com/nexusmart/core/services/chat/internal/hub"
@@ -164,7 +165,7 @@ func TestChatIntegrationPostgresRedisAndTwoInstances(t *testing.T) {
 	imgURL, _ := url.Parse(imgSrv.URL)
 
 	const jwtSecret = "integration-chat-secret"
-	jwtMgr, err := auth.NewManager(jwtSecret, auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager(jwtSecret, auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("jwt manager: %v", err)
 	}

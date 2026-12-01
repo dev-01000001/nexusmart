@@ -1016,8 +1016,13 @@ func TestE2E_W3B3_B1_ReindexAndRBAC(t *testing.T) {
 	if _, gErr := searchGRPC.HybridSearch(env.ctx(t), &searchv1.HybridSearchRequest{Query: keepTag, Limit: 5}); status.Code(gErr) != codes.Unauthenticated {
 		t.Fatalf("G11 anonymous HybridSearch want Unauthenticated, got %v", gErr)
 	}
-	if _, gErr := searchGRPC.HybridSearch(w3b45AuthCtx(env.ctx(t), promoMintServiceToken("order-service")), &searchv1.HybridSearchRequest{Query: keepTag, Limit: 5}); gErr != nil {
-		t.Fatalf("G11 service-token HybridSearch failed: %v", gErr)
+	// Service tokens MUST be rejected on HybridSearch (no service calls HybridSearch with a service token);
+	// authenticated end-user JWT succeeds.
+	if _, gErr := searchGRPC.HybridSearch(w3b45AuthCtx(env.ctx(t), promoMintServiceToken("order-service")), &searchv1.HybridSearchRequest{Query: keepTag, Limit: 5}); status.Code(gErr) != codes.PermissionDenied {
+		t.Fatalf("G11 service-token HybridSearch want PermissionDenied, got %v", gErr)
+	}
+	if _, gErr := searchGRPC.HybridSearch(w3b45AuthCtx(env.ctx(t), buyer.AccessToken), &searchv1.HybridSearchRequest{Query: keepTag, Limit: 5}); gErr != nil {
+		t.Fatalf("G11 user-JWT HybridSearch failed: %v", gErr)
 	}
 	if _, gErr := searchGRPC.ReindexAll(env.ctx(t), &searchv1.ReindexAllRequest{}); status.Code(gErr) != codes.Unauthenticated {
 		t.Fatalf("G11 anonymous ReindexAll want Unauthenticated, got %v", gErr)
@@ -1036,11 +1041,14 @@ func TestE2E_W3B3_B1_ReindexAndRBAC(t *testing.T) {
 			t.Fatalf("G11 GetReindexStatus with %s want PermissionDenied, got %v", name, gErr)
 		}
 	}
-	// Per docs/contracts.md §4.10 & pkg/common/auth/auth.go (internalRPCs), ReindexAll/GetReindexStatus
-	// permit internal service tokens; verify positive GetReindexStatus access without triggering an extra reindex.
-	svcStatusResp, svcStatusErr := searchGRPC.GetReindexStatus(w3b45AuthCtx(env.ctx(t), promoMintServiceToken("search-service")), &searchv1.GetReindexStatusRequest{JobId: jobID})
-	if svcStatusErr != nil || svcStatusResp.GetJobId() != jobID {
-		t.Fatalf("G11 service-token GetReindexStatus want OK for job %s, got resp=%+v err=%v", jobID, svcStatusResp, svcStatusErr)
+	// ReindexAll/GetReindexStatus are admin-only via Gateway (no service token caller in internalRPCs);
+	// service token MUST be rejected with PermissionDenied, while admin staff JWT succeeds.
+	if _, svcStatusErr := searchGRPC.GetReindexStatus(w3b45AuthCtx(env.ctx(t), promoMintServiceToken("search-service")), &searchv1.GetReindexStatusRequest{JobId: jobID}); status.Code(svcStatusErr) != codes.PermissionDenied {
+		t.Fatalf("G11 service-token GetReindexStatus want PermissionDenied, got %v", svcStatusErr)
+	}
+	adminStatusResp, adminStatusErr := searchGRPC.GetReindexStatus(w3b45AuthCtx(env.ctx(t), adminStaff.AccessToken), &searchv1.GetReindexStatusRequest{JobId: jobID})
+	if adminStatusErr != nil || adminStatusResp.GetJobId() != jobID {
+		t.Fatalf("G11 admin GetReindexStatus want OK for job %s, got resp=%+v err=%v", jobID, adminStatusResp, adminStatusErr)
 	}
 
 	prodGRPC := w3b46DialProductGRPC(t, env)

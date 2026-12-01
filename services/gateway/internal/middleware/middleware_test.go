@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
@@ -105,7 +106,7 @@ func TestRateLimitByIPAndDisableWhenNonPositive(t *testing.T) {
 }
 
 func TestAuthAndRBACMiddleware(t *testing.T) {
-	authMgr, err := auth.NewManager("gw-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("gw-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("new auth manager: %v", err)
 	}
@@ -617,7 +618,7 @@ func TestRateLimitFlashSale_BFFBucketAndSecurityBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseTrustedProxies: %v", err)
 	}
-	authMgr, err := auth.NewManager("gw-flash-rl-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("gw-flash-rl-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

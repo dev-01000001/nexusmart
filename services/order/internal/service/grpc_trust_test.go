@@ -15,6 +15,7 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/config"
@@ -319,11 +320,11 @@ func (s *trustDownstreamStub) RecordCODRejection(ctx context.Context, _ *userv1.
 // wrong/expired service tokens rejected with Unauthenticated, and service tokens
 // rejected with PermissionDenied on public / end-user-only RPCs.
 func TestGRPCTrust_OrderJobsAndConsumersRealAuthInterceptor(t *testing.T) {
-	users, err := auth.NewManager("order-trust-user-key", 15*time.Minute)
+	users, err := authtest.NewManager("order-trust-user-key", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("NewManager(users): %v", err)
 	}
-	svcMgr, err := auth.NewManager("order-trust-service-key", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("order-service", "order-trust-service-key", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("NewManager(svc): %v", err)
 	}
@@ -418,11 +419,11 @@ func TestGRPCTrust_OrderJobsAndConsumersRealAuthInterceptor(t *testing.T) {
 		forgedMD := metadata.NewOutgoingContext(context.Background(), metadata.Pairs(
 			"x-user-id", "order-service", "x-user-role", "admin", "x-shop-id", "shop-1",
 		))
-		wrongKey, _ := auth.NewManager("wrong-service-key", auth.ServiceTokenTTL)
+		wrongKey, _ := authtest.NewServiceManager("order-service", "wrong-service-key", auth.ServiceTokenTTL)
 		wrongTok, _ := wrongKey.SignServiceToken("order-service")
 		wrongCtx := auth.InjectOutgoingGRPC(context.Background(), wrongTok)
 
-		expiredMgr, _ := auth.NewManager("order-trust-service-key", time.Millisecond)
+		expiredMgr, _ := authtest.NewServiceManager("order-service", "order-trust-service-key", time.Millisecond)
 		expiredTok, _ := expiredMgr.SignServiceToken("order-service")
 		time.Sleep(10 * time.Millisecond)
 		expiredCtx := auth.InjectOutgoingGRPC(context.Background(), expiredTok)
@@ -504,7 +505,7 @@ func TestGRPCTrust_OrderJobsAndConsumersRealAuthInterceptor(t *testing.T) {
 		// and reject buyer JWT, admin JWT, and other service tokens with PermissionDenied.
 		buyerTok, _, _, _ := users.SignAccessToken("buyer-1", "buyer", "")
 		adminTok, _, _, _ := users.SignAccessToken("admin-1", "admin", "")
-		otherSvcTok, _ := svcMgr.SignServiceToken("payment-service")
+		otherSvcTok, _ := authtest.SignServiceToken("order-trust-service-key", "payment-service", auth.ServiceTokenTTL)
 		for label, ctx := range map[string]context.Context{
 			"buyer JWT":           auth.InjectOutgoingGRPC(context.Background(), buyerTok),
 			"admin JWT":           auth.InjectOutgoingGRPC(context.Background(), adminTok),

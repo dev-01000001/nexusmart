@@ -65,9 +65,9 @@ func run(cfg config.Config, log *slog.Logger) error {
 		return fmt.Errorf("ping redis: %w", err)
 	}
 
-	authMgr, err := auth.NewManager(cfg.JWTSecret, auth.DefaultAccessTTL)
+	authMgr, err := auth.NewUserVerifier(cfg.UserJWTPublicJWKS, cfg.AllowDevKeys)
 	if err != nil {
-		return fmt.Errorf("init auth manager: %w", err)
+		return fmt.Errorf("init user JWT verifier: %w", err)
 	}
 
 	grpcClients, err := clients.New(cfg)

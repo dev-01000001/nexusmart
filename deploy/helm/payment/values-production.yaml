@@ -18,7 +18,8 @@ pdb:
   minAvailable: 1
 
 # Production requires non-placeholder secrets in nexusmart-payment-secret:
-# PAYMENT_WEBHOOK_SECRET, ZALOPAY_KEY1, ZALOPAY_KEY2, JWT_SECRET, SERVICE_JWT_SECRET,
+# PAYMENT_WEBHOOK_SECRET, ZALOPAY_KEY1, ZALOPAY_KEY2, USER_JWT_PUBLIC_JWKS,
+# SERVICE_JWT_PRIVATE_KEY, SERVICE_PUBLIC_JWKS,
 # and credentials for VIETQR_MODE (PAYOS_* for payos, or SEPAY_API_TOKEN for sepay).
 config:
   APP_ENV: "production"

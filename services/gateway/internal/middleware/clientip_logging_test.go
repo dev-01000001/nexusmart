@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 )
 
@@ -190,7 +190,7 @@ func TestRateLimitByIPBlocksSpoofedXFFFromUntrustedPeer(t *testing.T) {
 }
 
 func TestRequestLoggerRecordsUserIDWhenAuthRunsInside(t *testing.T) {
-	authMgr, err := auth.NewManager("logger-uid-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("logger-uid-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

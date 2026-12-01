@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 	"github.com/nexusmart/core/pkg/common/storage"
 )
@@ -14,7 +15,8 @@ type Config struct {
 	HTTPPort                         string
 	RedisAddr                        string
 	RedisPassword                    string
-	JWTSecret                        string
+	UserJWTPublicJWKS                string
+	AllowDevKeys                     bool
 	RateLimitIPPerMin                int
 	RateLimitBFFPerMin               int
 	RateLimitUserPerMin              int
@@ -84,7 +86,8 @@ func Load() Config {
 		HTTPPort:                         env.EnvString("HTTP_PORT", "8080"),
 		RedisAddr:                        env.EnvString("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:                    env.EnvString("REDIS_PASSWORD", ""),
-		JWTSecret:                        env.EnvString("JWT_SECRET", "dev-only-nexusmart-hs256-secret-change-me"),
+		UserJWTPublicJWKS:                env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
+		AllowDevKeys:                     auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
 		RateLimitIPPerMin:                env.EnvInt("RATE_LIMIT_IP_PER_MIN", 300),
 		RateLimitBFFPerMin:               env.EnvInt("RATE_LIMIT_BFF_PER_MIN", 6000),
 		RateLimitUserPerMin:              env.EnvInt("RATE_LIMIT_USER_PER_MIN", 180),

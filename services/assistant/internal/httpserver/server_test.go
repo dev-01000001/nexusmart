@@ -14,6 +14,7 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
@@ -33,7 +34,7 @@ func (f *fakeChatSvc) StreamChat(ctx context.Context, cc tools.CallContext, req 
 }
 
 func TestHTTPServerSSEAndAuth(t *testing.T) {
-	jwtMgr, err := auth.NewManager("test-secret-key-12345", 15*time.Minute)
+	jwtMgr, err := authtest.NewManager("test-secret-key-12345", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
@@ -213,7 +214,7 @@ func TestHTTPServerJWTRevocationFailClosed(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	defer func() { _ = rdb.Close() }()
 
-	jwtMgr, err := auth.NewManager("assistant-revocation-test-secret", auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager("assistant-revocation-test-secret", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}

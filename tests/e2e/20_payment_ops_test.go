@@ -3,9 +3,6 @@ package e2e
 import (
 	"bufio"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -118,22 +115,8 @@ func payW2AuthCtx(ctx context.Context, token string) context.Context {
 	return metadata.NewOutgoingContext(ctx, metadata.Pairs("authorization", "Bearer "+token))
 }
 
-func payW2MintServiceToken(secret, svcName string) string {
-	enc := base64.RawURLEncoding
-	now := time.Now().Unix()
-	claims, _ := json.Marshal(map[string]any{
-		"sub":     svcName,
-		"role":    "admin",
-		"service": svcName,
-		"iss":     "nexusmart",
-		"jti":     uuid.NewString(),
-		"iat":     now,
-		"exp":     now + 300,
-	})
-	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(unsigned))
-	return unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+func payW2MintServiceToken(svcName string) string {
+	return MintServiceToken(svcName)
 }
 
 func payW2FindAccount(summary LedgerSummaryResponse, code string) (AccountBalanceDTO, bool) {
@@ -779,11 +762,7 @@ func TestE2E_PaymentOps_SellerHoldPeriod_And_AdminReleaseEscrow(t *testing.T) {
 	}
 
 	// Service token MUST be rejected on ReleaseEscrow (removed from SERVICE_METHODS)
-	svcSecret := envOr("SERVICE_JWT_SECRET", "dev-only-nexusmart-service-hs256-secret-change-me")
-	if v := strings.TrimSpace(os.Getenv("SERVICE_JWT_SECRET")); v != "" {
-		svcSecret = v
-	}
-	svcTok := payW2MintServiceToken(svcSecret, "order-service")
+	svcTok := payW2MintServiceToken("order-service")
 	_, svcErr := grpcClient.ReleaseEscrow(payW2AuthCtx(env.ctx(t), svcTok), &paymentv1.ReleaseEscrowRequest{
 		OrderId: ord.ID,
 		ShopId:  seller.ShopID,
@@ -965,7 +944,7 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 		for _, mode := range orderings {
 			t.Run(mode, func(t *testing.T) {
 				buyerID := "payw2-codret-buyer-" + uuid.NewString()
-				buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+				buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 				grpID := "payw2-codret-grp-" + uuid.NewString()
 				ordID := "payw2-codret-ord-" + uuid.NewString()
 				shopID := "payw2-codret-shop-" + uuid.NewString()
@@ -998,11 +977,7 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 				}
 				payID := pResp.GetPayment().GetPaymentId()
 				rfKey := "order-return-refund:" + ordID
-				svcSecret := envOr("SERVICE_JWT_SECRET", "dev-only-nexusmart-service-hs256-secret-change-me")
-				if v := strings.TrimSpace(os.Getenv("SERVICE_JWT_SECRET")); v != "" {
-					svcSecret = v
-				}
-				orderSvcTok := payW2MintServiceToken(svcSecret, "order-service")
+				orderSvcTok := payW2MintServiceToken("order-service")
 
 				callRefund := func() error {
 					_, rErr := grpcClient.CreateRefund(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreateRefundRequest{
@@ -1141,7 +1116,7 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 
 	t.Run("2_ReconciliationQueue_NoDuplicateAndLateWebhookConflict409", func(t *testing.T) {
 		buyerID := "payw2-nodup-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpDup := "payw2-nodup-grp-" + uuid.NewString()
 		grpLate := "payw2-lateq-grp-" + uuid.NewString()
 		const payAmt int64 = 150000
@@ -1242,7 +1217,7 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 
 	t.Run("3_Reconciliation_CrossMidnightLookup", func(t *testing.T) {
 		buyerID := "payw2-midnight-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payw2-midnight-grp-" + uuid.NewString()
 		ordID := "payw2-midnight-ord-" + uuid.NewString()
 		shopID := "payw2-midnight-shop-" + uuid.NewString()
@@ -1311,7 +1286,7 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 
 	t.Run("4_And_5_IdempotencyConflict409_And_MaskedAccountSnapshot", func(t *testing.T) {
 		buyerID := "payw2-idem-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grp1 := "payw2-idem-grp1-" + uuid.NewString()
 		grp2 := "payw2-idem-grp2-" + uuid.NewString()
 		const payAmt int64 = 160000
@@ -1436,7 +1411,7 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P0_1_And_P2_2_ResolvedQueueItemsMatchedNeverDoubleAccounted", func(t *testing.T) {
 		buyerID := "payw2-r2-p01-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpOver := "payw2-r2-over-grp-" + uuid.NewString()
 		grpUnder := "payw2-r2-under-grp-" + uuid.NewString()
 		grpOrphan := "payw2-r2-orphan-grp-" + uuid.NewString()
@@ -1559,7 +1534,7 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P1_3_PaidAtUsesOccurredAtAcrossMidnight_NoFalseMissingProvider", func(t *testing.T) {
 		buyerID := "payw2-r2-p13-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpWebhook := "payw2-r2-p13-wh-" + uuid.NewString()
 		grpAssign := "payw2-r2-p13-as-" + uuid.NewString()
 		const payAmt int64 = 185000
@@ -1667,7 +1642,7 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P1_4_ReleaseEscrowRejectsHeldAndAwaitingCollectionWith409", func(t *testing.T) {
 		buyerID := "payw2-r2-p14-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		shopID := "payw2-r2-p14-shop-" + uuid.NewString()
 
 		// 1. VietQR in `held` (not completed yet) -> ReleaseEscrow MUST return AlreadyExists (409)
@@ -1774,7 +1749,7 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P2_4_PostSettlementClawbackDoesNotReleaseNewerOrderHoldEarly", func(t *testing.T) {
 		buyerID := "payw2-r2-p24-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		shopID := "payw2-r2-p24-shop-" + uuid.NewString()
 
 		createAndComplete := func(tag string, subtotal, commission int64) (string, string) {
@@ -1870,7 +1845,7 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P2_5_SettleRefundDifferentIdempotencyKeyReturns409", func(t *testing.T) {
 		buyerID := "payw2-r2-p25-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		ordID := "payw2-r2-p25-ord-" + uuid.NewString()
 		pResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    ordID,
@@ -1918,7 +1893,7 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P2_6_LegacyCODWithoutAllocations_OrderReturned", func(t *testing.T) {
 		buyerID := "payw2-r2-p26-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 
 		// Case A: SHIPPING (failed delivery) on legacy COD (no shop_allocations) -> CANCELLED
 		ordFail := "payw2-r2-p26-fail-" + uuid.NewString()
@@ -2038,7 +2013,7 @@ func TestE2E_PaymentOps_Review3EdgeCases(t *testing.T) {
 	createVietQR := func(t *testing.T, tag string, amt int64, expiresAt *timestamppb.Timestamp) (*paymentv1.Payment, string, string) {
 		t.Helper()
 		buyerID := "payw2-r3-" + tag + "-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, buyerID, "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payw2-r3-" + tag + "-grp-" + uuid.NewString()
 		resp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    grpID,

@@ -85,8 +85,12 @@ async fn main() -> anyhow::Result<()> {
         let _ = signal_tx.send(true);
     });
 
-    // Build shared HS256 JWT authenticator for both HTTP (SSE / internal ops) and gRPC servers
-    let grpc_auth = GrpcAuth::new(&config.jwt_secret, &config.service_jwt_secret)?;
+    // Build shared EdDSA JWT authenticator for both HTTP (SSE / internal ops) and gRPC servers
+    let grpc_auth = GrpcAuth::new(
+        &config.user_jwt_public_jwks,
+        &config.service_public_jwks,
+        config.allow_dev_keys && !config.is_production(),
+    )?;
 
     // HTTP server on port 8086 (Axum)
     let http_addr = SocketAddr::from(([0, 0, 0, 0], config.http_port));

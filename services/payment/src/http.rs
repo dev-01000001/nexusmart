@@ -694,7 +694,11 @@ fn header_str<'a>(headers: &'a HeaderMap, key: &str) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::auth::sign_hs256;
+    use crate::auth::test_keys::{
+        grpc_auth as test_grpc_auth, sign_raw_eddsa, sign_service_eddsa, sign_user_eddsa, USER_KID,
+        WRONG_SEED,
+    };
+    use crate::auth::JWT_ISSUER;
     use crate::config::{Config, VietQrMode};
     use crate::metrics::Metrics;
     use crate::webhook_security::compute_hmac_hex;
@@ -704,9 +708,6 @@ mod tests {
     use sqlx::postgres::PgPoolOptions;
     use tower::ServiceExt;
 
-    const TEST_USER_JWT_SECRET: &str = "http-unit-test-user-jwt-secret";
-    const TEST_SERVICE_JWT_SECRET: &str = "http-unit-test-service-jwt-secret";
-
     fn test_router_with_config(mut cfg: Config) -> (Router, Config) {
         crate::telemetry::init_test_tracing();
         cfg.database_url = "postgres://unit:unit@127.0.0.1:1/unit_test_db".to_string();
@@ -715,8 +716,7 @@ mod tests {
             .connect_lazy(&cfg.database_url)
             .expect("lazy pool");
         let svc = PaymentService::new(pool, cfg.clone(), Metrics::new());
-        let auth =
-            GrpcAuth::new(TEST_USER_JWT_SECRET, TEST_SERVICE_JWT_SECRET).expect("test GrpcAuth");
+        let auth = test_grpc_auth();
         (build_router(svc, auth), cfg)
     }
 
@@ -730,21 +730,18 @@ mod tests {
     }
 
     fn bearer_user(role: &str, user_id: &str, shop_id: &str) -> String {
-        let tok = sign_hs256(
-            TEST_USER_JWT_SECRET,
-            json!({
-                "sub": user_id,
-                "role": role,
-                "shop_id": shop_id,
-                "exp": Utc::now().timestamp() + 60,
-            }),
-        );
+        let tok = sign_user_eddsa(json!({
+            "sub": user_id,
+            "role": role,
+            "shop_id": shop_id,
+            "exp": Utc::now().timestamp() + 60,
+        }));
         format!("Bearer {tok}")
     }
 
     fn bearer_service() -> String {
-        let tok = sign_hs256(
-            TEST_SERVICE_JWT_SECRET,
+        let tok = sign_service_eddsa(
+            "order-service",
             json!({
                 "sub": "order-service",
                 "role": "admin",
@@ -760,30 +757,21 @@ mod tests {
         let (app, _) = test_router();
         let now = Utc::now().timestamp();
 
-        let buyer_tok = sign_hs256(
-            TEST_USER_JWT_SECRET,
-            json!({"sub": "buyer-1", "role": "buyer", "exp": now + 60}),
-        );
-        let seller_tok = sign_hs256(
-            TEST_USER_JWT_SECRET,
+        let buyer_tok =
+            sign_user_eddsa(json!({"sub": "buyer-1", "role": "buyer", "exp": now + 60}));
+        let seller_tok = sign_user_eddsa(
             json!({"sub": "seller-1", "role": "seller", "shop_id": "shop-1", "exp": now + 60}),
         );
-        let expired_admin_tok = sign_hs256(
-            TEST_USER_JWT_SECRET,
-            json!({"sub": "admin-1", "role": "admin", "exp": now - 60}),
-        );
-        let svc_tok = sign_hs256(
-            TEST_SERVICE_JWT_SECRET,
+        let expired_admin_tok =
+            sign_user_eddsa(json!({"sub": "admin-1", "role": "admin", "exp": now - 60}));
+        let svc_tok = sign_service_eddsa(
+            "order-service",
             json!({"sub": "order-service", "role": "admin", "service": "order-service", "exp": now + 60}),
         );
-        let admin_tok = sign_hs256(
-            TEST_USER_JWT_SECRET,
-            json!({"sub": "admin-1", "role": "admin", "exp": now + 60}),
-        );
-        let super_admin_tok = sign_hs256(
-            TEST_USER_JWT_SECRET,
-            json!({"sub": "sadmin-1", "role": "super_admin", "exp": now + 60}),
-        );
+        let admin_tok =
+            sign_user_eddsa(json!({"sub": "admin-1", "role": "admin", "exp": now + 60}));
+        let super_admin_tok =
+            sign_user_eddsa(json!({"sub": "sadmin-1", "role": "super_admin", "exp": now + 60}));
 
         let routes = [
             (Method::GET, "/internal/ledger/summary"),
@@ -901,15 +889,14 @@ mod tests {
         assert_eq!(resp_missing.status(), StatusCode::UNAUTHORIZED);
 
         // Wrong signing key -> 401
-        let wrong_key_tok = sign_hs256(
-            "wrong-signing-key",
-            json!({"sub": "buyer-1", "role": "buyer", "exp": now + 60}),
+        let wrong_key_tok = sign_raw_eddsa(
+            &WRONG_SEED,
+            USER_KID,
+            json!({"sub": "buyer-1", "role": "buyer", "iss": JWT_ISSUER, "exp": now + 60}),
         );
         // Expired user JWT -> 401
-        let expired_tok = sign_hs256(
-            TEST_USER_JWT_SECRET,
-            json!({"sub": "buyer-1", "role": "buyer", "exp": now - 60}),
-        );
+        let expired_tok =
+            sign_user_eddsa(json!({"sub": "buyer-1", "role": "buyer", "exp": now - 60}));
         // Garbage token -> 401
         for (case, auth_val) in [
             ("wrong key", format!("Bearer {wrong_key_tok}")),
@@ -932,8 +919,8 @@ mod tests {
         }
 
         // Valid internal service token -> 403 (PaymentEventsSse is not in SERVICE_METHOD_ALLOWLIST)
-        let svc_tok = sign_hs256(
-            TEST_SERVICE_JWT_SECRET,
+        let svc_tok = sign_service_eddsa(
+            "order-service",
             json!({
                 "sub": "order-service",
                 "role": "admin",
@@ -1364,14 +1351,10 @@ mod tests {
     async fn test_w3a_sse_non_uuid_returns_400_without_db_query() {
         let (app, _) = test_router();
         let now = Utc::now().timestamp();
-        let buyer_tok = sign_hs256(
-            TEST_USER_JWT_SECRET,
-            json!({"sub": "buyer-1", "role": "buyer", "exp": now + 60}),
-        );
-        let admin_tok = sign_hs256(
-            TEST_USER_JWT_SECRET,
-            json!({"sub": "admin-1", "role": "admin", "exp": now + 60}),
-        );
+        let buyer_tok =
+            sign_user_eddsa(json!({"sub": "buyer-1", "role": "buyer", "exp": now + 60}));
+        let admin_tok =
+            sign_user_eddsa(json!({"sub": "admin-1", "role": "admin", "exp": now + 60}));
 
         // Missing auth still gets 401 even for non-UUID id
         let unauth_resp = app
@@ -1497,10 +1480,8 @@ mod tests {
             "ops",
         ];
         for role in roles {
-            let tok = sign_hs256(
-                TEST_USER_JWT_SECRET,
-                json!({"sub": format!("u-{role}"), "role": role, "exp": now + 60}),
-            );
+            let tok =
+                sign_user_eddsa(json!({"sub": format!("u-{role}"), "role": role, "exp": now + 60}));
 
             // ledger.read routes
             for path in [

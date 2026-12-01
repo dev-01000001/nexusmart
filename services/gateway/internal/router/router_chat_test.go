@@ -18,6 +18,7 @@ import (
 	chatv1 "github.com/nexusmart/core/gen/go/nexusmart/chat/v1"
 	paymentv1 "github.com/nexusmart/core/gen/go/nexusmart/payment/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/pkg/common/telemetry"
@@ -277,7 +278,7 @@ func TestChatRESTEndpointsAndObjectPermissions(t *testing.T) {
 	}
 	defer func() { _ = shutdown(context.Background()) }()
 
-	authMgr, err := auth.NewManager("chat-router-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("chat-router-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -780,14 +781,18 @@ func TestChatWebSocketAuthAnd101Tunnel(t *testing.T) {
 	}
 	defer func() { _ = shutdown(context.Background()) }()
 
-	authMgr, err := auth.NewManager("chat-ws-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("chat-ws-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
 	buyerTok, _, _, _ := authMgr.SignAccessToken("buyer-1", "buyer", "")
 	sellerTok, _, _, _ := authMgr.SignAccessToken("seller-1", "seller", "shop-42")
 	revokedTok, revokedJTI, _, _ := authMgr.SignAccessToken("buyer-revoked", "buyer", "")
-	wsTicketTok, _, _, _ := authMgr.SignAccessToken("buyer-ticket", "buyer", "")
+	// Chat signs ws_token with CHAT_WS_TICKET_SECRET (HS256, chat-only) which gateway's EdDSA user key cannot verify.
+	const wsTicketTok = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJidXllci10aWNrZXQiLCJpc3MiOiJuZXh1c21hcnQtY2hhdC13cyJ9.chat-only-hmac-sig"
+	if _, vErr := authMgr.VerifyAccessToken(wsTicketTok); vErr == nil {
+		t.Fatal("test setup error: wsTicketTok must NOT be verifiable by gateway user AuthManager")
+	}
 
 	revoker := &fakeRevocationChecker{
 		revoked: map[string]bool{
@@ -809,6 +814,18 @@ func TestChatWebSocketAuthAnd101Tunnel(t *testing.T) {
 				Role:    "buyer",
 				Jti:     "revoked-ticket-jti",
 				WsToken: wsTicketTok,
+			},
+			"empty-user-ticket": {
+				UserId:  "",
+				Role:    "buyer",
+				Jti:     "empty-user-jti",
+				WsToken: wsTicketTok,
+			},
+			"empty-token-ticket": {
+				UserId:  "buyer-ticket",
+				Role:    "buyer",
+				Jti:     "empty-token-jti",
+				WsToken: "",
 			},
 		},
 	}
@@ -1044,6 +1061,8 @@ func TestChatWebSocketAuthAnd101Tunnel(t *testing.T) {
 		{name: "revoked_bearer", path: "/api/v1/chat/ws", headers: map[string]string{"Authorization": "Bearer " + revokedTok}},
 		{name: "revoked_cookie", path: "/api/v1/chat/ws", headers: map[string]string{"Cookie": "nm_at=" + revokedTok}},
 		{name: "revoked_ticket_jti", path: "/api/v1/chat/ws?ticket=revoked-ticket"},
+		{name: "empty_ticket_user_id", path: "/api/v1/chat/ws?ticket=empty-user-ticket"},
+		{name: "empty_ticket_ws_token", path: "/api/v1/chat/ws?ticket=empty-token-ticket"},
 		{name: "unknown_ticket", path: "/api/v1/chat/ws?ticket=does-not-exist"},
 	}
 
@@ -1076,5 +1095,94 @@ func TestChatWebSocketAuthAnd101Tunnel(t *testing.T) {
 	capMu.Unlock()
 	if upstreamHitsAfter != upstreamHitsBefore {
 		t.Fatalf("rejected WS auth requests must never reach upstream; hits before=%d after=%d", upstreamHitsBefore, upstreamHitsAfter)
+	}
+}
+
+func TestChatWSAuthMiddleware_TicketClaimsBuiltFromResponse(t *testing.T) {
+	authMgr, err := authtest.NewManager("chat-ws-mw-claims-secret", 15*time.Minute)
+	if err != nil {
+		t.Fatalf("authtest.NewManager: %v", err)
+	}
+
+	const chatOnlyWSToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzZWxsZXItNzciLCJpc3MiOiJuZXh1c21hcnQtY2hhdC13cyJ9.unverifiable-by-gateway"
+	if _, vErr := authMgr.VerifyAccessToken(chatOnlyWSToken); vErr == nil {
+		t.Fatal("chatOnlyWSToken must not verify under gateway EdDSA user key")
+	}
+
+	chatMock := &fakeChatClient{
+		tickets: map[string]*chatv1.ExchangeWSTicketResponse{
+			"seller-ticket": {
+				UserId:  "seller-77",
+				Role:    "seller",
+				ShopId:  "shop-77",
+				Jti:     "jti-active-77",
+				WsToken: chatOnlyWSToken,
+			},
+			"empty-uid-ticket": {
+				UserId:  "   ",
+				Role:    "buyer",
+				Jti:     "jti-empty-uid",
+				WsToken: chatOnlyWSToken,
+			},
+			"revoked-jti-ticket": {
+				UserId:  "buyer-88",
+				Role:    "buyer",
+				Jti:     "jti-revoked-88",
+				WsToken: chatOnlyWSToken,
+			},
+		},
+	}
+
+	revoker := &fakeRevocationChecker{
+		revoked: map[string]bool{"jti-revoked-88": true},
+	}
+	log := logger.New("gateway-chat-ws-mw-test", logger.WithWriter(io.Discard))
+	h := &chatHandler{
+		serviceName:    "gateway-chat-ws-mw-test",
+		timeout:        defaultChatTimeout,
+		log:            log,
+		overrideClient: chatMock,
+	}
+	deps := Dependencies{
+		AuthManager:       authMgr,
+		RevocationChecker: revoker,
+		Logger:            log,
+	}
+
+	var gotClaims *auth.Claims
+	var gotRaw string
+	mw := h.chatWSAuthMiddleware(deps)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotClaims, _ = auth.ClaimsFromContext(r.Context())
+		gotRaw = auth.RawTokenFromContext(r.Context())
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	// 1. Valid ticket -> proceeds without verifying ws_token under user key; builds Claims from gRPC response.
+	rec := httptest.NewRecorder()
+	mw.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/chat/ws?ticket=seller-ticket", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("valid seller ticket: want 200, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	if gotClaims == nil || gotClaims.UserID() != "seller-77" || gotClaims.Role != "seller" || gotClaims.ShopID != "shop-77" || gotClaims.JTI() != "jti-active-77" {
+		t.Fatalf("unexpected claims from ExchangeWSTicketResponse: %+v", gotClaims)
+	}
+	if gotRaw != "Bearer "+chatOnlyWSToken {
+		t.Fatalf("raw token = %q, want %q", gotRaw, "Bearer "+chatOnlyWSToken)
+	}
+
+	// 2. Empty user_id -> 401.
+	gotClaims, gotRaw = nil, ""
+	rec = httptest.NewRecorder()
+	mw.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/chat/ws?ticket=empty-uid-ticket", nil))
+	if rec.Code != http.StatusUnauthorized || gotClaims != nil {
+		t.Fatalf("empty user_id ticket: want 401 & next not called, got code=%d claims=%+v", rec.Code, gotClaims)
+	}
+
+	// 3. Revoked jti -> 401.
+	gotClaims, gotRaw = nil, ""
+	rec = httptest.NewRecorder()
+	mw.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/chat/ws?ticket=revoked-jti-ticket", nil))
+	if rec.Code != http.StatusUnauthorized || gotClaims != nil {
+		t.Fatalf("revoked jti ticket: want 401 & next not called, got code=%d claims=%+v", rec.Code, gotClaims)
 	}
 }

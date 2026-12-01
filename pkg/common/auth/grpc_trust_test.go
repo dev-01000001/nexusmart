@@ -27,6 +27,82 @@ const (
 	publicRPC          = "/nexusmart.product.v1.ProductService/GetProduct"
 )
 
+type ed25519TestSuite struct {
+	userSigner   *Manager
+	userVerifier *Manager
+	svcVerifier  *Manager
+	svcSigners   map[string]*Manager
+	svcJWKS      string
+}
+
+func newEd25519TestSuite(t *testing.T) *ed25519TestSuite {
+	t.Helper()
+	uKP := genTestKeypair(t, "user-test-1")
+	userJWKS := buildTestJWKS(t, uKP)
+
+	serviceNames := []string{
+		"order-service",
+		"product-service",
+		"cart-service",
+		"promotion-service",
+		"shipping-service",
+		"notification-service",
+		"search-service",
+		"payment-service",
+		"user-service",
+		"chat-service",
+		"assistant-service",
+	}
+	svcPairs := make([]testKeypair, 0, len(serviceNames))
+	for _, name := range serviceNames {
+		svcPairs = append(svcPairs, genTestKeypair(t, name))
+	}
+	svcJWKS := buildTestJWKS(t, svcPairs...)
+
+	userSigner, err := NewUserSigner(uKP.seedB64, uKP.kid, userJWKS, 15*time.Minute, false)
+	if err != nil {
+		t.Fatalf("NewUserSigner: %v", err)
+	}
+	userVerifier, err := NewUserVerifier(userJWKS, false)
+	if err != nil {
+		t.Fatalf("NewUserVerifier: %v", err)
+	}
+	svcVerifier, err := NewServiceVerifier(svcJWKS, false)
+	if err != nil {
+		t.Fatalf("NewServiceVerifier: %v", err)
+	}
+
+	svcSigners := make(map[string]*Manager, len(svcPairs))
+	for _, kp := range svcPairs {
+		m, err := NewServiceManager(kp.kid, kp.seedB64, svcJWKS, ServiceTokenTTL, false)
+		if err != nil {
+			t.Fatalf("NewServiceManager(%s): %v", kp.kid, err)
+		}
+		svcSigners[kp.kid] = m
+	}
+
+	return &ed25519TestSuite{
+		userSigner:   userSigner,
+		userVerifier: userVerifier,
+		svcVerifier:  svcVerifier,
+		svcSigners:   svcSigners,
+		svcJWKS:      svcJWKS,
+	}
+}
+
+func (s *ed25519TestSuite) signService(t *testing.T, name string) string {
+	t.Helper()
+	mgr, ok := s.svcSigners[name]
+	if !ok {
+		t.Fatalf("unknown test service %q", name)
+	}
+	tok, err := mgr.SignServiceToken(name)
+	if err != nil {
+		t.Fatalf("SignServiceToken(%s): %v", name, err)
+	}
+	return tok
+}
+
 // callInterceptor runs the interceptor with the given incoming metadata and returns the claims
 // the handler observed (nil when anonymous) plus the interceptor error.
 func callInterceptor(t *testing.T, users, svc *Manager, method string, kv ...string) (*Claims, error) {
@@ -42,110 +118,136 @@ func callInterceptor(t *testing.T, users, svc *Manager, method string, kv ...str
 }
 
 func TestGRPCInterceptorIgnoresSpoofedIdentityMetadata(t *testing.T) {
-	users, _ := NewManager("user-key", 15*time.Minute)
-	svc, _ := NewManager("service-key", ServiceTokenTTL)
+	ts := newEd25519TestSuite(t)
 	spoof := []string{"x-user-id", "attacker", "x-user-role", "admin", "x-shop-id", "shop-b"}
 
 	// Public RPC: spoofed metadata must not produce any identity.
-	claims, err := callInterceptor(t, users, svc, publicRPC, spoof...)
+	claims, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, publicRPC, spoof...)
 	if err != nil || claims != nil {
 		t.Fatalf("spoofed metadata must stay anonymous, got claims=%+v err=%v", claims, err)
 	}
 	// Internal RPC: anonymous caller is rejected outright.
 	for _, m := range []string{internalServiceRPC, restockServiceRPC} {
-		if _, err := callInterceptor(t, users, svc, m, spoof...); status.Code(err) != codes.Unauthenticated {
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, m, spoof...); status.Code(err) != codes.Unauthenticated {
 			t.Fatalf("anonymous internal RPC %s: want Unauthenticated, got %v", m, err)
 		}
 	}
 
 	// Valid shop-A JWT + x-shop-id of shop B: metadata ignored, identity is shop A.
-	tokA, _, _, _ := users.SignAccessToken("seller-a", "seller", "shop-a")
-	claims, err = callInterceptor(t, users, svc, publicRPC, append(spoof, MDAuthorization, "Bearer "+tokA)...)
+	tokA, _, _, _ := ts.userSigner.SignAccessToken("seller-a", "seller", "shop-a")
+	claims, err = callInterceptor(t, ts.userVerifier, ts.svcVerifier, publicRPC, append(spoof, MDAuthorization, "Bearer "+tokA)...)
 	if err != nil || claims == nil || claims.ShopID != "shop-a" || claims.Subject != "seller-a" || claims.Role != "seller" {
 		t.Fatalf("want shop-a seller identity from JWT, got claims=%+v err=%v", claims, err)
 	}
 }
 
 func TestGRPCInterceptorServiceTokens(t *testing.T) {
-	users, _ := NewManager("user-key", 15*time.Minute)
-	svc, _ := NewManager("service-key", ServiceTokenTTL)
+	ts := newEd25519TestSuite(t)
 
-	good, _ := svc.SignServiceToken("order-service")
+	goodOrder := ts.signService(t, "order-service")
 	for _, m := range []string{internalServiceRPC, restockServiceRPC} {
-		claims, err := callInterceptor(t, users, svc, m, MDAuthorization, "Bearer "+good)
+		claims, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, m, MDAuthorization, "Bearer "+goodOrder)
 		if err != nil || claims == nil || claims.Service != "order-service" || claims.Role != ServiceRole {
 			t.Fatalf("valid service token on allowed RPC %s: claims=%+v err=%v", m, claims, err)
 		}
 	}
+
+	// Valid token from a service NOT in ReleaseStock's allowlist -> PermissionDenied.
+	chatTok := ts.signService(t, "chat-service")
+	if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, internalServiceRPC, MDAuthorization, "Bearer "+chatTok); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("chat-service on ReleaseStock: want PermissionDenied, got %v", err)
+	}
+
 	// Service identity is refused on RPCs not marked for it.
 	for _, m := range []string{internalUserRPC, publicRPC} {
-		if _, err := callInterceptor(t, users, svc, m, MDAuthorization, "Bearer "+good); status.Code(err) != codes.PermissionDenied {
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, m, MDAuthorization, "Bearer "+goodOrder); status.Code(err) != codes.PermissionDenied {
 			t.Fatalf("service token on %s: want PermissionDenied, got %v", m, err)
 		}
 	}
 
-	wrongKey, _ := NewManager("not-the-service-key", ServiceTokenTTL)
-	forged, _ := wrongKey.SignServiceToken("order-service")
-	// Service-shaped token signed with the *user* key must not pass either path.
-	userKeyForged, _ := users.SignServiceToken("order-service")
-	expiredMgr, _ := NewManager("service-key", time.Millisecond)
-	expired, _ := expiredMgr.SignServiceToken("order-service")
+	// Wrong key, expired token, garbage, and forged dev token -> Unauthenticated.
+	rogueOrderKP := genTestKeypair(t, "order-service")
+	rogueMgr, err := NewServiceManager("order-service", rogueOrderKP.seedB64, buildTestJWKS(t, rogueOrderKP), ServiceTokenTTL, false)
+	if err != nil {
+		t.Fatalf("rogueMgr: %v", err)
+	}
+	forged, _ := rogueMgr.SignServiceToken("order-service")
+
+	shortOrderKP := genTestKeypair(t, "order-service")
+	shortJWKS := buildTestJWKS(t, shortOrderKP)
+	shortSvcMgr, _ := NewServiceManager("order-service", shortOrderKP.seedB64, shortJWKS, time.Millisecond, false)
+	shortVerifier, _ := NewServiceVerifier(shortJWKS, false)
+	expired, _ := shortSvcMgr.SignServiceToken("order-service")
 	time.Sleep(10 * time.Millisecond)
-	for name, tok := range map[string]string{"wrong key": forged, "user key": userKeyForged, "expired": expired, "garbage": "a.b.c"} {
-		if _, err := callInterceptor(t, users, svc, internalServiceRPC, MDAuthorization, "Bearer "+tok); status.Code(err) != codes.Unauthenticated {
+
+	for name, tok := range map[string]string{
+		"wrong key":     forged,
+		"garbage":       "a.b.c",
+		"dev-forged":    sampleServiceTokenChatForgeOrder,
+		"unknown-valid": sampleServiceTokenOrder, // signed with dev key, rejected by prod test JWKS
+	} {
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, internalServiceRPC, MDAuthorization, "Bearer "+tok); status.Code(err) != codes.Unauthenticated {
 			t.Fatalf("%s service token: want Unauthenticated, got %v", name, err)
 		}
 	}
-
-	// Verify* keep the two token kinds apart even if keys were (mis)configured equal.
-	same, _ := NewManager("user-key", 15*time.Minute)
-	userTok, _, _, _ := users.SignAccessToken("buyer-1", "buyer", "")
-	if _, err := same.VerifyServiceToken(userTok); err == nil {
-		t.Fatalf("user token must not verify as a service token")
+	if _, err := callInterceptor(t, ts.userVerifier, shortVerifier, internalServiceRPC, MDAuthorization, "Bearer "+expired); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("expired service token: want Unauthenticated, got %v", err)
 	}
-	if _, err := same.VerifyAccessToken(userKeyForged); err == nil {
-		t.Fatalf("service token must not verify as a user token")
+
+	// Also verify dev-tokens.env sample tokens directly through interceptor configured with dev JWKS.
+	devUserVer, err := NewUserVerifier(devUserJWKS, true)
+	if err != nil {
+		t.Fatalf("devUserVer: %v", err)
+	}
+	devSvcVer, err := NewServiceVerifier(devServiceJWKS, true)
+	if err != nil {
+		t.Fatalf("devSvcVer: %v", err)
+	}
+	if claims, err := callInterceptor(t, devUserVer, devSvcVer, internalServiceRPC, MDAuthorization, "Bearer "+sampleServiceTokenOrder); err != nil || claims == nil || claims.Service != "order-service" {
+		t.Fatalf("dev SERVICE_TOKEN_ORDER on ReleaseStock: claims=%+v err=%v", claims, err)
+	}
+	if _, err := callInterceptor(t, devUserVer, devSvcVer, internalServiceRPC, MDAuthorization, "Bearer "+sampleServiceTokenChatForgeOrder); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("dev SERVICE_TOKEN_CHAT_FORGING_ORDER: want Unauthenticated, got %v", err)
 	}
 }
 
 func TestGRPCInterceptorContractAllowlist(t *testing.T) {
-	users, _ := NewManager("user-key", 15*time.Minute)
-	svc, _ := NewManager("service-key", ServiceTokenTTL)
+	ts := newEd25519TestSuite(t)
 
-	svcTok, _ := svc.SignServiceToken("order-service")
-	adminTok, _, _, _ := users.SignAccessToken("admin-1", "admin", "")
-	buyerTok, _, _, _ := users.SignAccessToken("buyer-1", "buyer", "")
-	sellerTok, _, _, _ := users.SignAccessToken("seller-1", "seller", "shop-1")
+	adminTok, _, _, _ := ts.userSigner.SignAccessToken("admin-1", "admin", "")
+	buyerTok, _, _, _ := ts.userSigner.SignAccessToken("buyer-1", "buyer", "")
+	sellerTok, _, _, _ := ts.userSigner.SignAccessToken("seller-1", "seller", "shop-1")
 	spoof := []string{"x-user-id", "attacker", "x-user-role", "admin", "x-shop-id", "shop-b"}
 
-	serviceAllowedRPCs := []string{
-		"/nexusmart.user.v1.UserService/GetAddress",
-		"/nexusmart.user.v1.UserService/GetProfile",
-		"/nexusmart.user.v1.UserService/RecordCODRejection",
-		"/nexusmart.user.v1.UserService/WriteAuditLog",
-		"/nexusmart.user.v1.UserService/GetShopBankAccountForPayout",
-		"/nexusmart.user.v1.UserService/GetShopInternal",
-		"/nexusmart.product.v1.ProductService/ReleaseStock",
-		"/nexusmart.product.v1.ProductService/ConfirmStock",
-		"/nexusmart.product.v1.ProductService/RestockOrderItems",
-		"/nexusmart.product.v1.ProductService/GetCategoryDescendants",
-		"/nexusmart.product.v1.ProductService/ListProductsForIndex",
-		"/nexusmart.promotion.v1.PromotionService/ReleasePromotion",
-		"/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop",
-		"/nexusmart.promotion.v1.PromotionService/CreditCoins",
-		"/nexusmart.promotion.v1.PromotionService/ReservePromotion",
-		"/nexusmart.order.v1.OrderService/MarkPaymentResult",
-		"/nexusmart.shipping.v1.ShippingService/GetShipment",
-		"/nexusmart.shipping.v1.ShippingService/CancelShipment",
-		"/nexusmart.shipping.v1.ShippingService/CreateReturnShipment",
-		"/nexusmart.shipping.v1.ShippingService/GetShopShippingSettings",
-		"/nexusmart.shipping.v1.ShippingService/CreateShipment",
-		"/nexusmart.search.v1.SearchService/HybridSearch",
-		"/nexusmart.search.v1.SearchService/ReindexAll",
-		"/nexusmart.search.v1.SearchService/GetReindexStatus",
+	expectedServiceAllowlist := map[string][]string{
+		"/nexusmart.user.v1.UserService/GetAddress":                  {"order-service", "shipping-service"},
+		"/nexusmart.user.v1.UserService/GetProfile":                  {"notification-service"},
+		"/nexusmart.user.v1.UserService/RecordCODRejection":          {"order-service"},
+		"/nexusmart.user.v1.UserService/GetShopBankAccountForPayout": {"payment-service"},
+		"/nexusmart.user.v1.UserService/GetShopInternal":             {"order-service", "shipping-service", "notification-service", "search-service"},
+		"/nexusmart.product.v1.ProductService/ReleaseStock":          {"order-service"},
+		"/nexusmart.product.v1.ProductService/ConfirmStock":          {"order-service"},
+		"/nexusmart.product.v1.ProductService/RestockOrderItems":     {"order-service"},
+		"/nexusmart.product.v1.ProductService/GetCategoryDescendants": {
+			"promotion-service",
+		},
+		"/nexusmart.product.v1.ProductService/ListProductsForIndex": {"search-service"},
+		"/nexusmart.promotion.v1.PromotionService/ReservePromotion": {"order-service"},
+		"/nexusmart.promotion.v1.PromotionService/ReleasePromotion": {"order-service"},
+		"/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop": {
+			"order-service",
+		},
+		"/nexusmart.order.v1.OrderService/MarkPaymentResult":             {"payment-service"},
+		"/nexusmart.shipping.v1.ShippingService/GetShipment":             {"order-service"},
+		"/nexusmart.shipping.v1.ShippingService/CancelShipment":          {"order-service"},
+		"/nexusmart.shipping.v1.ShippingService/CreateReturnShipment":    {"order-service"},
+		"/nexusmart.shipping.v1.ShippingService/GetShopShippingSettings": {"order-service"},
+		"/nexusmart.shipping.v1.ShippingService/CreateShipment":          {"order-service"},
 	}
+
 	userOnlyInternalRPCs := []string{
 		// UserService
+		"/nexusmart.user.v1.UserService/WriteAuditLog",
 		"/nexusmart.user.v1.UserService/Logout",
 		"/nexusmart.user.v1.UserService/UpdateProfile",
 		"/nexusmart.user.v1.UserService/ValidateUser",
@@ -228,6 +330,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.cart.v1.CartService/RemoveItem",
 		"/nexusmart.cart.v1.CartService/ClearItems",
 		// PromotionService
+		"/nexusmart.promotion.v1.PromotionService/CreditCoins",
 		"/nexusmart.promotion.v1.PromotionService/CreateVoucher",
 		"/nexusmart.promotion.v1.PromotionService/UpdateVoucher",
 		"/nexusmart.promotion.v1.PromotionService/SetVoucherStatus",
@@ -286,6 +389,9 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.notification.v1.NotificationService/GetPreferences",
 		"/nexusmart.notification.v1.NotificationService/UpdatePreferences",
 		// SearchService
+		"/nexusmart.search.v1.SearchService/HybridSearch",
+		"/nexusmart.search.v1.SearchService/ReindexAll",
+		"/nexusmart.search.v1.SearchService/GetReindexStatus",
 		"/nexusmart.search.v1.SearchService/ListSearchHistory",
 		"/nexusmart.search.v1.SearchService/DeleteSearchHistory",
 		// ChatService
@@ -345,33 +451,56 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.assistant.v1.AssistantService/GetReviewSummary",
 	}
 
-	if got, want := len(serviceAllowedRPCs)+len(userOnlyInternalRPCs), len(internalRPCs); got != want {
+	if got, want := len(expectedServiceAllowlist)+len(userOnlyInternalRPCs), len(internalRPCs); got != want {
 		t.Fatalf("contract test internal RPC count=%d does not match internalRPCs map size=%d", got, want)
 	}
 	if got, want := len(expectedPublicRPCs), len(publicRPCs); got != want {
 		t.Fatalf("contract test public RPC count=%d does not match publicRPCs map size=%d", got, want)
 	}
 
-	// None of these RPCs may run anonymously (even with spoofed headers).
-	for _, m := range append(append([]string{}, serviceAllowedRPCs...), userOnlyInternalRPCs...) {
-		if _, err := callInterceptor(t, users, svc, m); status.Code(err) != codes.Unauthenticated {
-			t.Fatalf("anonymous %s: want Unauthenticated, got %v", m, err)
+	// Pre-sign one token per service identity.
+	allServiceTokens := make(map[string]string, len(ts.svcSigners))
+	for name := range ts.svcSigners {
+		allServiceTokens[name] = ts.signService(t, name)
+	}
+
+	// Every service-allowlisted RPC: anonymous -> Unauthenticated; allowlisted services -> OK; all other services -> PermissionDenied.
+	for method, wantAllowed := range expectedServiceAllowlist {
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method); status.Code(err) != codes.Unauthenticated {
+			t.Fatalf("anonymous %s: want Unauthenticated, got %v", method, err)
 		}
-		if _, err := callInterceptor(t, users, svc, m, spoof...); status.Code(err) != codes.Unauthenticated {
-			t.Fatalf("spoofed anonymous %s: want Unauthenticated, got %v", m, err)
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method, spoof...); status.Code(err) != codes.Unauthenticated {
+			t.Fatalf("spoofed anonymous %s: want Unauthenticated, got %v", method, err)
+		}
+		allowedSet := make(map[string]bool, len(wantAllowed))
+		for _, s := range wantAllowed {
+			allowedSet[s] = true
+		}
+		for svcName, tok := range allServiceTokens {
+			claims, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method, MDAuthorization, "Bearer "+tok)
+			if allowedSet[svcName] {
+				if err != nil || claims == nil || claims.Service != svcName || claims.Role != ServiceRole {
+					t.Fatalf("allowed service %s on %s: claims=%+v err=%v", svcName, method, claims, err)
+				}
+			} else {
+				if status.Code(err) != codes.PermissionDenied {
+					t.Fatalf("disallowed service %s on %s: want PermissionDenied, got %v", svcName, method, err)
+				}
+			}
 		}
 	}
 
-	// Service tokens are accepted on service-allowed RPCs and refused on user-only RPCs.
-	for _, m := range serviceAllowedRPCs {
-		claims, err := callInterceptor(t, users, svc, m, MDAuthorization, "Bearer "+svcTok)
-		if err != nil || claims == nil || claims.Service != "order-service" || claims.Role != ServiceRole {
-			t.Fatalf("service token on %s: claims=%+v err=%v", m, claims, err)
-		}
-	}
+	// Every user-only internal RPC: anonymous -> Unauthenticated; ALL service tokens -> PermissionDenied.
+	orderTok := allServiceTokens["order-service"]
 	for _, m := range userOnlyInternalRPCs {
-		if _, err := callInterceptor(t, users, svc, m, MDAuthorization, "Bearer "+svcTok); status.Code(err) != codes.PermissionDenied {
-			t.Fatalf("service token on %s: want PermissionDenied, got %v", m, err)
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, m); status.Code(err) != codes.Unauthenticated {
+			t.Fatalf("anonymous %s: want Unauthenticated, got %v", m, err)
+		}
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, m, spoof...); status.Code(err) != codes.Unauthenticated {
+			t.Fatalf("spoofed anonymous %s: want Unauthenticated, got %v", m, err)
+		}
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, m, MDAuthorization, "Bearer "+orderTok); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("service token on user-only %s: want PermissionDenied, got %v", m, err)
 		}
 	}
 
@@ -403,81 +532,14 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		{"/nexusmart.user.v1.UserService/WriteAuditLog", adminTok, "admin-1"},
 		{"/nexusmart.user.v1.UserService/AddShopBankAccount", sellerTok, "seller-1"},
 		{"/nexusmart.user.v1.UserService/GetPlatformUserStats", adminTok, "admin-1"},
-		{"/nexusmart.user.v1.UserService/RequestPhoneOTP", buyerTok, "buyer-1"},
-		{"/nexusmart.user.v1.UserService/VerifyPhoneOTP", buyerTok, "buyer-1"},
-		{"/nexusmart.user.v1.UserService/AdminCreateStaffUser", adminTok, "admin-1"},
-		{"/nexusmart.user.v1.UserService/AdminListUserActivities", adminTok, "admin-1"},
-		{"/nexusmart.user.v1.UserService/AdminRequestShopSuspension", adminTok, "admin-1"},
-		{"/nexusmart.user.v1.UserService/AdminListShopApprovals", adminTok, "admin-1"},
-		{"/nexusmart.user.v1.UserService/AdminDecideShopSuspension", adminTok, "admin-1"},
-		{"/nexusmart.user.v1.UserService/AdminUnsuspendShop", adminTok, "admin-1"},
-		{"/nexusmart.product.v1.ProductService/SetCategoryFeeSchedule", adminTok, "admin-1"},
-		{"/nexusmart.product.v1.ProductService/ListCategoryFeeSchedules", adminTok, "admin-1"},
-		{"/nexusmart.product.v1.ProductService/CreateReview", buyerTok, "buyer-1"},
-		{"/nexusmart.product.v1.ProductService/ListProductReviews", buyerTok, "buyer-1"},
-		{"/nexusmart.product.v1.ProductService/ListOrderReviews", buyerTok, "buyer-1"},
-		{"/nexusmart.product.v1.ProductService/ListBannedKeywords", adminTok, "admin-1"},
-		{"/nexusmart.product.v1.ProductService/CreateBannedKeyword", adminTok, "admin-1"},
-		{"/nexusmart.product.v1.ProductService/UpdateBannedKeyword", adminTok, "admin-1"},
-		{"/nexusmart.product.v1.ProductService/DeleteBannedKeyword", adminTok, "admin-1"},
-		{"/nexusmart.product.v1.ProductService/PreviewBannedKeyword", adminTok, "admin-1"},
-		{"/nexusmart.product.v1.ProductService/RescanProductsForBannedContent", adminTok, "admin-1"},
-		{"/nexusmart.promotion.v1.PromotionService/UpdateVoucher", sellerTok, "seller-1"},
-		{"/nexusmart.promotion.v1.PromotionService/ListFlashSaleItems", adminTok, "admin-1"},
-		{"/nexusmart.promotion.v1.PromotionService/CreateShopDiscountProgram", sellerTok, "seller-1"},
-		{"/nexusmart.order.v1.OrderService/GetSellerReport", sellerTok, "seller-1"},
-		{"/nexusmart.order.v1.OrderService/GetPlatformReport", adminTok, "admin-1"},
-		{"/nexusmart.order.v1.OrderService/ListOrdersNeedingReview", adminTok, "admin-1"},
-		{"/nexusmart.order.v1.OrderService/ResolveOrderReview", adminTok, "admin-1"},
-		{"/nexusmart.order.v1.OrderService/UpdateOrderAddress", buyerTok, "buyer-1"},
-		{"/nexusmart.order.v1.OrderService/BatchShipOrders", sellerTok, "seller-1"},
-		{"/nexusmart.order.v1.OrderService/GetPickingList", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/ListStockHistory", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/CreateProductImportJob", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/GetProductImportJob", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/ListProductImportRows", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/ConfirmProductImportJob", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/ListProductsForIndex", adminTok, "admin-1"},
-		{"/nexusmart.search.v1.SearchService/SearchProducts", buyerTok, "buyer-1"},
 		{"/nexusmart.search.v1.SearchService/HybridSearch", buyerTok, "buyer-1"},
-		{"/nexusmart.search.v1.SearchService/ListSearchHistory", buyerTok, "buyer-1"},
-		{"/nexusmart.search.v1.SearchService/DeleteSearchHistory", buyerTok, "buyer-1"},
 		{"/nexusmart.search.v1.SearchService/ReindexAll", adminTok, "admin-1"},
 		{"/nexusmart.search.v1.SearchService/GetReindexStatus", adminTok, "admin-1"},
 		{"/nexusmart.cart.v1.CartService/GetCart", buyerTok, "buyer-1"},
-		{"/nexusmart.cart.v1.CartService/AddItem", buyerTok, "buyer-1"},
-		{"/nexusmart.cart.v1.CartService/UpdateItemQty", buyerTok, "buyer-1"},
-		{"/nexusmart.cart.v1.CartService/RemoveItem", buyerTok, "buyer-1"},
-		{"/nexusmart.cart.v1.CartService/ClearItems", buyerTok, "buyer-1"},
-		{"/nexusmart.user.v1.UserService/SaveSiteDraft", sellerTok, "seller-1"},
-		{"/nexusmart.user.v1.UserService/AddCustomDomain", sellerTok, "seller-1"},
-		{"/nexusmart.user.v1.UserService/ListSiteDomains", sellerTok, "seller-1"},
-		{"/nexusmart.user.v1.UserService/SuspendSite", adminTok, "admin-1"},
-		{"/nexusmart.user.v1.UserService/ApplySiteTemplate", sellerTok, "seller-1"},
-		{"/nexusmart.promotion.v1.PromotionService/EndFlashSaleWindow", adminTok, "admin-1"},
-		{"/nexusmart.search.v1.SearchService/SimilarProducts", buyerTok, "buyer-1"},
 		{"/nexusmart.chat.v1.ChatService/SendMessage", buyerTok, "buyer-1"},
-		{"/nexusmart.chat.v1.ChatService/UpsertAutoReplyConfig", sellerTok, "seller-1"},
 		{"/nexusmart.assistant.v1.AssistantService/Handoff", buyerTok, "buyer-1"},
-		{"/nexusmart.assistant.v1.AssistantService/SellerReport", sellerTok, "seller-1"},
-		{"/nexusmart.order.v1.OrderService/ListShopCustomers", sellerTok, "seller-1"},
-		{"/nexusmart.order.v1.OrderService/GetShopCustomer", sellerTok, "seller-1"},
-		{"/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/CreateCollection", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/UpdateCollection", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/DeleteCollection", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/SetCollectionProducts", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/GetCollection", sellerTok, "seller-1"},
-		{"/nexusmart.product.v1.ProductService/ListCollections", sellerTok, "seller-1"},
-		{"/nexusmart.user.v1.UserService/ListSitePages", sellerTok, "seller-1"},
-		{"/nexusmart.user.v1.UserService/GetSitePage", sellerTok, "seller-1"},
-		{"/nexusmart.user.v1.UserService/CreateSitePage", sellerTok, "seller-1"},
-		{"/nexusmart.user.v1.UserService/UpdateSitePageDraft", sellerTok, "seller-1"},
-		{"/nexusmart.user.v1.UserService/PublishSitePage", sellerTok, "seller-1"},
-		{"/nexusmart.user.v1.UserService/UnpublishSitePage", sellerTok, "seller-1"},
-		{"/nexusmart.user.v1.UserService/DeleteSitePage", sellerTok, "seller-1"},
 	} {
-		claims, err := callInterceptor(t, users, svc, tc.method, MDAuthorization, "Bearer "+tc.tok)
+		claims, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, tc.method, MDAuthorization, "Bearer "+tc.tok)
 		if err != nil || claims == nil || claims.UserID() != tc.wantID {
 			t.Fatalf("user JWT on %s: want sub=%s, got claims=%+v err=%v", tc.method, tc.wantID, claims, err)
 		}
@@ -488,35 +550,36 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		if !publicRPCs[m] {
 			t.Fatalf("expectedPublicRPCs entry %s missing from auth.publicRPCs", m)
 		}
-		claims, err := callInterceptor(t, users, svc, m, spoof...)
+		claims, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, m, spoof...)
 		if err != nil || claims != nil {
 			t.Fatalf("public RPC %s with spoofed anonymous headers: want nil claims & nil err, got claims=%+v err=%v", m, claims, err)
 		}
-		if _, err := callInterceptor(t, users, svc, m, MDAuthorization, "Bearer "+svcTok); status.Code(err) != codes.PermissionDenied {
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, m, MDAuthorization, "Bearer "+orderTok); status.Code(err) != codes.PermissionDenied {
 			t.Fatalf("service token on public RPC %s: want PermissionDenied, got %v", m, err)
 		}
 	}
 }
 
-// TestGRPCInterceptorServiceTokenPolicyD3 verifies D3: ReservePromotion accepts a service token
-// without forwarding a raw token downstream, while every internalRPCs entry set to false rejects
-// service tokens with PermissionDenied without invoking the handler.
+// TestGRPCInterceptorServiceTokenPolicyD3 verifies D3: ReservePromotion accepts ONLY order-service
+// tokens without forwarding a raw token downstream, rejects other services, and every user-only
+// internalRPCs entry rejects service tokens with PermissionDenied without invoking the handler.
 func TestGRPCInterceptorServiceTokenPolicyD3(t *testing.T) {
-	users, _ := NewManager("user-key", 15*time.Minute)
-	svc, _ := NewManager("service-key", ServiceTokenTTL)
-	orderTok, err := svc.SignServiceToken("order-service")
-	if err != nil {
-		t.Fatalf("SignServiceToken: %v", err)
-	}
+	ts := newEd25519TestSuite(t)
+	orderTok := ts.signService(t, "order-service")
+	paymentTok := ts.signService(t, "payment-service")
 
 	const reserveMethod = "/nexusmart.promotion.v1.PromotionService/ReservePromotion"
-	if !internalRPCs[reserveMethod] {
-		t.Fatalf("expected internalRPCs[%q] == true (D3)", reserveMethod)
+	if !isServiceAllowed(internalRPCs[reserveMethod], "order-service") {
+		t.Fatalf("expected order-service allowed on %q (D3)", reserveMethod)
 	}
+	if isServiceAllowed(internalRPCs[reserveMethod], "payment-service") {
+		t.Fatalf("expected payment-service disallowed on %q (D3)", reserveMethod)
+	}
+
 	inCtx := metadata.NewIncomingContext(context.Background(), metadata.Pairs(MDAuthorization, "Bearer "+orderTok))
 	var gotClaims *Claims
 	var gotRaw string
-	_, err = GRPCUnaryServerInterceptor(users, svc)(inCtx, nil, &grpc.UnaryServerInfo{FullMethod: reserveMethod},
+	_, err := GRPCUnaryServerInterceptor(ts.userVerifier, ts.svcVerifier)(inCtx, nil, &grpc.UnaryServerInfo{FullMethod: reserveMethod},
 		func(ctx context.Context, _ any) (any, error) {
 			gotClaims, _ = ClaimsFromContext(ctx)
 			gotRaw = RawTokenFromContext(ctx)
@@ -532,29 +595,38 @@ func TestGRPCInterceptorServiceTokenPolicyD3(t *testing.T) {
 		t.Fatalf("service token must never populate RawTokenFromContext, got non-empty token")
 	}
 
-	// Every internalRPCs entry marked false must reject service tokens with PermissionDenied
+	payCtx := metadata.NewIncomingContext(context.Background(), metadata.Pairs(MDAuthorization, "Bearer "+paymentTok))
+	if _, err := GRPCUnaryServerInterceptor(ts.userVerifier, ts.svcVerifier)(payCtx, nil, &grpc.UnaryServerInfo{FullMethod: reserveMethod},
+		func(context.Context, any) (any, error) {
+			t.Fatal("handler must not be invoked for disallowed service caller")
+			return "ok", nil
+		}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("ReservePromotion with payment-service token: want PermissionDenied, got %v", err)
+	}
+
+	// Every internalRPCs entry with empty allowlist must reject service tokens with PermissionDenied
 	// and never invoke the underlying handler.
-	falseCount := 0
-	for method, allowService := range internalRPCs {
-		if allowService {
+	userOnlyCount := 0
+	for method, allowed := range internalRPCs {
+		if len(allowed) > 0 {
 			continue
 		}
-		falseCount++
+		userOnlyCount++
 		handlerCalled := false
-		_, err := GRPCUnaryServerInterceptor(users, svc)(inCtx, nil, &grpc.UnaryServerInfo{FullMethod: method},
+		_, err := GRPCUnaryServerInterceptor(ts.userVerifier, ts.svcVerifier)(inCtx, nil, &grpc.UnaryServerInfo{FullMethod: method},
 			func(_ context.Context, _ any) (any, error) {
 				handlerCalled = true
 				return "ok", nil
 			})
 		if status.Code(err) != codes.PermissionDenied {
-			t.Fatalf("service token on false RPC %s: got %v, want PermissionDenied", method, err)
+			t.Fatalf("service token on user-only RPC %s: got %v, want PermissionDenied", method, err)
 		}
 		if handlerCalled {
 			t.Fatalf("handler must not be invoked when service token is rejected on %s", method)
 		}
 	}
-	if falseCount == 0 {
-		t.Fatalf("expected user-only (false) entries in internalRPCs")
+	if userOnlyCount == 0 {
+		t.Fatalf("expected user-only entries in internalRPCs")
 	}
 }
 
@@ -753,31 +825,30 @@ func unquoteASTString(t *testing.T, filePath string, expr ast.Expr) string {
 }
 
 func TestGRPCInterceptorInternalRPCMatrix(t *testing.T) {
-	users, _ := NewManager("user-key", 15*time.Minute)
-	svc, _ := NewManager("service-key", ServiceTokenTTL)
+	ts := newEd25519TestSuite(t)
+	userTok, _, _, _ := ts.userSigner.SignAccessToken("buyer-1", "buyer", "")
+	chatTok := ts.signService(t, "chat-service")
 
-	svcTok, _ := svc.SignServiceToken("order-service")
-	userTok, _, _, _ := users.SignAccessToken("buyer-1", "buyer", "")
-
-	// Every internal RPC must reject anonymous callers with Unauthenticated.
-	// RPCs marked true accept service tokens; RPCs marked false reject service tokens with PermissionDenied.
-	for method, allowSvc := range internalRPCs {
-		if _, err := callInterceptor(t, users, svc, method); status.Code(err) != codes.Unauthenticated {
+	// Every internal RPC must reject anonymous callers with Unauthenticated, accept valid end-user JWTs,
+	// accept ONLY its allowlisted service callers, and reject non-allowlisted services (e.g. chat-service).
+	for method, allowedServices := range internalRPCs {
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method); status.Code(err) != codes.Unauthenticated {
 			t.Errorf("anonymous %s: want Unauthenticated, got %v", method, err)
 		}
-		claims, err := callInterceptor(t, users, svc, method, MDAuthorization, "Bearer "+userTok)
+		claims, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method, MDAuthorization, "Bearer "+userTok)
 		if err != nil || claims == nil || claims.UserID() != "buyer-1" {
 			t.Errorf("user JWT %s: want buyer-1 claims, got claims=%+v err=%v", method, claims, err)
 		}
-		svcClaims, svcErr := callInterceptor(t, users, svc, method, MDAuthorization, "Bearer "+svcTok)
-		if allowSvc {
-			if svcErr != nil || svcClaims == nil || svcClaims.Service != "order-service" {
-				t.Errorf("service token on allowed %s: want order-service claims, got claims=%+v err=%v", method, svcClaims, svcErr)
+		for _, svcName := range allowedServices {
+			tok := ts.signService(t, svcName)
+			svcClaims, svcErr := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method, MDAuthorization, "Bearer "+tok)
+			if svcErr != nil || svcClaims == nil || svcClaims.Service != svcName {
+				t.Errorf("allowed service %s on %s: want claims, got claims=%+v err=%v", svcName, method, svcClaims, svcErr)
 			}
-		} else {
-			if status.Code(svcErr) != codes.PermissionDenied {
-				t.Errorf("service token on user-only %s: want PermissionDenied, got %v", method, svcErr)
-			}
+		}
+		// chat-service is not in any internalRPCs allowlist -> always PermissionDenied.
+		if _, svcErr := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method, MDAuthorization, "Bearer "+chatTok); status.Code(svcErr) != codes.PermissionDenied {
+			t.Errorf("disallowed chat-service on %s: want PermissionDenied, got %v", method, svcErr)
 		}
 	}
 
@@ -793,7 +864,7 @@ func TestGRPCInterceptorInternalRPCMatrix(t *testing.T) {
 		"/nexusmart.product.v1.ProductService/GetCollection",
 		"/nexusmart.product.v1.ProductService/ListCollections",
 	} {
-		claims, err := callInterceptor(t, users, svc, pubMethod)
+		claims, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, pubMethod)
 		if err != nil || claims != nil {
 			t.Errorf("public site RPC %s: want anonymous nil claims, got claims=%+v err=%v", pubMethod, claims, err)
 		}

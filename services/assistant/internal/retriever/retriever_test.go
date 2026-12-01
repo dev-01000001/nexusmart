@@ -18,6 +18,7 @@ import (
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	searchv1 "github.com/nexusmart/core/gen/go/nexusmart/search/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/retriever"
 	"google.golang.org/grpc"
@@ -169,11 +170,11 @@ func startTestGRPC(t *testing.T, register func(*grpc.Server), opts ...grpc.Serve
 func TestChainedRetrieverDropsCrossShopAndSanitizesInjection(t *testing.T) {
 	t.Parallel()
 
-	userJWTMgr, err := auth.NewManager("test-user-jwt-secret", time.Minute)
+	userJWTMgr, err := authtest.NewManager("test-user-jwt-secret", time.Minute)
 	if err != nil {
 		t.Fatalf("user jwt manager: %v", err)
 	}
-	svcJWTMgr, err := auth.NewManager("test-service-jwt-secret", time.Minute)
+	svcJWTMgr, err := authtest.NewServiceVerifier("test-service-jwt-secret")
 	if err != nil {
 		t.Fatalf("service jwt manager: %v", err)
 	}

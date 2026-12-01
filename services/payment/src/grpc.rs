@@ -2029,13 +2029,13 @@ fn to_proto_reconciliation_report_summary(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::auth::test_keys::{
+        grpc_auth as test_grpc_auth, sign_service_eddsa, sign_user_eddsa,
+    };
     use crate::config::Config;
     use crate::metrics::Metrics;
     use sqlx::postgres::PgPoolOptions;
     use tonic::metadata::MetadataValue;
-
-    const TEST_USER_KEY: &str = "grpc-test-user-key";
-    const TEST_SVC_KEY: &str = "grpc-test-service-key";
 
     fn test_grpc_server() -> (PaymentGrpcServer, Metrics) {
         crate::telemetry::init_test_tracing();
@@ -2047,13 +2047,13 @@ mod tests {
             .expect("lazy pool");
         let metrics = Metrics::new();
         let svc = PaymentService::new(pool, cfg, metrics.clone());
-        let auth = GrpcAuth::new(TEST_USER_KEY, TEST_SVC_KEY).unwrap();
+        let auth = test_grpc_auth();
         (PaymentGrpcServer::new(svc, auth), metrics)
     }
 
     fn with_service_auth<T>(payload: T) -> Request<T> {
-        let tok = crate::auth::sign_hs256(
-            TEST_SVC_KEY,
+        let tok = sign_service_eddsa(
+            "order-service",
             serde_json::json!({
                 "sub": "order-service",
                 "role": "admin",
@@ -2084,13 +2084,10 @@ mod tests {
 
     /// Request carrying a valid end-user JWT (the only identity the server trusts).
     fn with_auth<T>(payload: T, role: &str, user_id: &str, shop_id: &str) -> Request<T> {
-        let tok = crate::auth::sign_hs256(
-            TEST_USER_KEY,
-            serde_json::json!({
-                "sub": user_id, "role": role, "shop_id": shop_id,
-                "exp": Utc::now().timestamp() + 60,
-            }),
-        );
+        let tok = sign_user_eddsa(serde_json::json!({
+            "sub": user_id, "role": role, "shop_id": shop_id,
+            "exp": Utc::now().timestamp() + 60,
+        }));
         let mut req = Request::new(payload);
         req.metadata_mut().insert(
             "authorization",
@@ -2495,8 +2492,8 @@ mod tests {
         }
 
         // Disallowed service token (non-order-service) MUST be rejected with PermissionDenied on CreatePayment
-        let other_svc_tok = crate::auth::sign_hs256(
-            TEST_SVC_KEY,
+        let other_svc_tok = sign_service_eddsa(
+            "product-service",
             serde_json::json!({
                 "sub": "product-service",
                 "role": "admin",
@@ -3132,8 +3129,8 @@ mod tests {
         assert_eq!(err.code(), tonic::Code::Unauthenticated);
 
         // Service token is rejected on ReleaseEscrow and all new W2a RPCs
-        let svc_tok = crate::auth::sign_hs256(
-            "grpc-test-service-key",
+        let svc_tok = sign_service_eddsa(
+            "order-service",
             serde_json::json!({
                 "sub": "order-service",
                 "role": "admin",
@@ -3323,8 +3320,8 @@ mod tests {
     async fn test_w2b_fee_config_and_seller_ledger_rbac_and_validation() {
         let (server, _) = test_grpc_server();
 
-        let svc_tok = crate::auth::sign_hs256(
-            "grpc-test-service-key",
+        let svc_tok = sign_service_eddsa(
+            "order-service",
             serde_json::json!({
                 "sub": "order-service",
                 "role": "admin",
@@ -3694,8 +3691,8 @@ mod tests {
         }
 
         for svc_role in ["admin", "service"] {
-            let svc_tok = crate::auth::sign_hs256(
-                "grpc-test-service-key",
+            let svc_tok = sign_service_eddsa(
+                "order-service",
                 serde_json::json!({
                     "sub": "order-service",
                     "role": svc_role,
@@ -4041,8 +4038,8 @@ mod tests {
         let (server, _) = test_grpc_server();
 
         let sign_svc = |role: &str| {
-            crate::auth::sign_hs256(
-                "grpc-test-service-key",
+            sign_service_eddsa(
+                "order-service",
                 serde_json::json!({
                     "sub": "order-service",
                     "role": role,
@@ -4247,8 +4244,8 @@ mod tests {
         }
 
         // 3. Service token -> PermissionDenied (not in SERVICE_METHODS)
-        let svc_tok = crate::auth::sign_hs256(
-            "grpc-test-service-key",
+        let svc_tok = sign_service_eddsa(
+            "order-service",
             serde_json::json!({
                 "sub": "order-service",
                 "role": "admin",
@@ -4423,8 +4420,8 @@ mod tests {
         ];
 
         fn with_svc<T>(payload: T) -> Request<T> {
-            let tok = crate::auth::sign_hs256(
-                "grpc-test-service-key",
+            let tok = sign_service_eddsa(
+                "order-service",
                 serde_json::json!({
                     "sub": "order-service",
                     "role": "super_admin",
@@ -4900,8 +4897,8 @@ mod tests {
 
         // Other service tokens (e.g., product-service, shipping-service) MUST receive PermissionDenied.
         for other_svc in ["product-service", "shipping-service", "gateway"] {
-            let tok = crate::auth::sign_hs256(
-                "grpc-test-service-key",
+            let tok = sign_service_eddsa(
+                other_svc,
                 serde_json::json!({
                     "sub": other_svc,
                     "role": "super_admin",
@@ -4924,8 +4921,8 @@ mod tests {
 
         // order-service token: invalid arguments return InvalidArgument before touching DB.
         let order_svc_req = |payload: AdjustCodShippingFeeRequest| {
-            let tok = crate::auth::sign_hs256(
-                "grpc-test-service-key",
+            let tok = sign_service_eddsa(
+                "order-service",
                 serde_json::json!({
                     "sub": "order-service",
                     "role": "service",
@@ -4999,15 +4996,12 @@ mod tests {
         let (server, _metrics) = test_grpc_server();
 
         let with_role = |sub: &str, role: &str, shop_id: &str| {
-            let tok = crate::auth::sign_hs256(
-                "grpc-test-user-key",
-                serde_json::json!({
-                    "sub": sub,
-                    "role": role,
-                    "shop_id": shop_id,
-                    "exp": Utc::now().timestamp() + 60,
-                }),
-            );
+            let tok = sign_user_eddsa(serde_json::json!({
+                "sub": sub,
+                "role": role,
+                "shop_id": shop_id,
+                "exp": Utc::now().timestamp() + 60,
+            }));
             move |mut req: Request<RequestSellerPayoutRequest>| {
                 req.metadata_mut().insert(
                     "authorization",
@@ -5101,15 +5095,12 @@ mod tests {
         // 2. ListSellerPayouts: seller with empty shop_id or another shop_id -> PermissionDenied;
         //    buyer / moderator / cskh -> PermissionDenied; ops/accountant/admin/super_admin allowed.
         let make_list_req = |role: &str, shop_claim: &str, req_shop: &str, status: &str| {
-            let tok = crate::auth::sign_hs256(
-                "grpc-test-user-key",
-                serde_json::json!({
-                    "sub": format!("u-{role}"),
-                    "role": role,
-                    "shop_id": shop_claim,
-                    "exp": Utc::now().timestamp() + 60,
-                }),
-            );
+            let tok = sign_user_eddsa(serde_json::json!({
+                "sub": format!("u-{role}"),
+                "role": role,
+                "shop_id": shop_claim,
+                "exp": Utc::now().timestamp() + 60,
+            }));
             let mut req = Request::new(ListSellerPayoutsRequest {
                 shop_id: req_shop.into(),
                 status: status.into(),
@@ -5165,15 +5156,12 @@ mod tests {
 
         // 3. DecideSellerPayout: only super_admin, admin, accountant; ops/cskh/moderator/seller/buyer denied.
         let make_decide_req = |role: &str, payout_id: &str, decision: &str, reason: &str| {
-            let tok = crate::auth::sign_hs256(
-                "grpc-test-user-key",
-                serde_json::json!({
-                    "sub": format!("u-{role}"),
-                    "role": role,
-                    "shop_id": "",
-                    "exp": Utc::now().timestamp() + 60,
-                }),
-            );
+            let tok = sign_user_eddsa(serde_json::json!({
+                "sub": format!("u-{role}"),
+                "role": role,
+                "shop_id": "",
+                "exp": Utc::now().timestamp() + 60,
+            }));
             let mut req = Request::new(DecideSellerPayoutRequest {
                 payout_id: payout_id.into(),
                 decision: decision.into(),

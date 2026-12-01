@@ -1,19 +1,16 @@
+mod common;
+
 use std::sync::Arc;
 use std::time::Duration;
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine;
 use chrono::Utc;
-use hmac::{Hmac, Mac};
-use serde_json::{json, Value};
-use sha2::Sha256;
+use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Executor, PgPool};
 use tokio::sync::{Barrier, OnceCell, Semaphore};
 use tonic::metadata::MetadataValue;
 use uuid::Uuid;
 
-use nexusmart_payment::auth::GrpcAuth;
 use nexusmart_payment::config::{Config, VietQrMode};
 use nexusmart_payment::domain::{
     CreatePaymentInput, PaymentMethod, ShopAllocationInput, ERR_COD_ALREADY_COLLECTED,
@@ -25,8 +22,6 @@ use nexusmart_payment::service::PaymentService;
 use nexusmart_payment::webhook_security::IncomingWebhookPayload;
 use nexusmart_payment::zalopay::{MockZaloPay, ZaloPayAdapter};
 
-const TEST_USER_SECRET: &str = "w3b3-pg-user-jwt-secret";
-const TEST_SERVICE_SECRET: &str = "w3b3-pg-service-jwt-secret";
 const TEST_WEBHOOK_SECRET: &str = "w3b3-pg-webhook-secret";
 
 static EXT_INIT: OnceCell<()> = OnceCell::const_new();
@@ -123,8 +118,7 @@ impl TestDb {
         let mut cfg = Config::from_env();
         cfg.database_url = self.admin_url.clone();
         cfg.webhook_secret = TEST_WEBHOOK_SECRET.to_string();
-        cfg.jwt_secret = TEST_USER_SECRET.to_string();
-        cfg.service_jwt_secret = TEST_SERVICE_SECRET.to_string();
+        common::apply_test_auth_config(&mut cfg);
         cfg.vietqr_mode = VietQrMode::Mock;
         cfg.seller_hold_hours = 0;
         let zp = ZaloPayAdapter::new_mock(MockZaloPay::new());
@@ -133,7 +127,7 @@ impl TestDb {
 
     fn grpc_server(&self) -> (PaymentService, PaymentGrpcServer) {
         let svc = self.service();
-        let auth = GrpcAuth::new(TEST_USER_SECRET, TEST_SERVICE_SECRET).expect("test GrpcAuth");
+        let auth = common::test_auth();
         let grpc = PaymentGrpcServer::new(svc.clone(), auth);
         (svc, grpc)
     }
@@ -154,30 +148,18 @@ impl TestDb {
     }
 }
 
-fn sign_test_jwt(secret: &str, claims: Value) -> String {
-    let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"HS256","typ":"JWT"}"#);
-    let payload = URL_SAFE_NO_PAD.encode(claims.to_string());
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
-    mac.update(format!("{header}.{payload}").as_bytes());
-    let sig = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
-    format!("{header}.{payload}.{sig}")
-}
-
 fn user_jwt(role: &str, user_id: &str, shop_id: &str) -> String {
-    sign_test_jwt(
-        TEST_USER_SECRET,
-        json!({
-            "sub": user_id,
-            "role": role,
-            "shop_id": shop_id,
-            "exp": Utc::now().timestamp() + 300,
-        }),
-    )
+    common::sign_user_jwt(json!({
+        "sub": user_id,
+        "role": role,
+        "shop_id": shop_id,
+        "exp": Utc::now().timestamp() + 300,
+    }))
 }
 
 fn service_jwt(service_name: &str) -> String {
-    sign_test_jwt(
-        TEST_SERVICE_SECRET,
+    common::sign_service_jwt(
+        service_name,
         json!({
             "sub": service_name,
             "role": "super_admin",

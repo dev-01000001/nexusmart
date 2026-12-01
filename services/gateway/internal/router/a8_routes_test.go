@@ -19,6 +19,7 @@ import (
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"github.com/nexusmart/core/services/gateway/internal/middleware"
@@ -387,7 +388,7 @@ type a8Harness struct {
 
 func newA8Harness(t *testing.T, withLookupLimit bool) *a8Harness {
 	t.Helper()
-	authMgr, err := auth.NewManager("w3b3-a8-gateway-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w3b3-a8-gateway-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

@@ -13,6 +13,7 @@ import (
 
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
 	"github.com/nexusmart/core/services/shipping/internal/service"
 	"github.com/nexusmart/core/services/shipping/internal/store"
@@ -42,11 +43,11 @@ func TestShippingGRPC_W3B3_G3_CreateShipmentServiceTokenAuth(t *testing.T) {
 	svc := service.NewShippingService(repo, agg, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	srv := New(svc)
 
-	userMgr, err := auth.NewManager("test-w3b3-g3-user-secret", auth.DefaultAccessTTL)
+	userMgr, err := authtest.NewManager("test-w3b3-g3-user-secret", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager(user): %v", err)
 	}
-	svcMgr, err := auth.NewManager("test-w3b3-g3-svc-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceVerifier("test-w3b3-g3-svc-secret")
 	if err != nil {
 		t.Fatalf("NewManager(svc): %v", err)
 	}
@@ -74,7 +75,7 @@ func TestShippingGRPC_W3B3_G3_CreateShipmentServiceTokenAuth(t *testing.T) {
 	client := shippingv1.NewShippingServiceClient(conn)
 
 	signSvc := func(name string) context.Context {
-		tok, sErr := svcMgr.SignServiceToken(name)
+		tok, sErr := authtest.SignServiceToken("test-w3b3-g3-svc-secret", name, auth.ServiceTokenTTL)
 		if sErr != nil {
 			t.Fatalf("SignServiceToken(%s): %v", name, sErr)
 		}
@@ -88,8 +89,8 @@ func TestShippingGRPC_W3B3_G3_CreateShipmentServiceTokenAuth(t *testing.T) {
 		return auth.InjectOutgoingGRPC(context.Background(), tok)
 	}
 
-	// Attack: non-order-service tokens MUST be rejected with PermissionDenied.
-	for _, svcName := range []string{"product-service", "payment-service", "user-service", "ORDER-SERVICE", "order-service "} {
+	// Attack 1: valid EdDSA service tokens outside CreateShipment's allowlist MUST be rejected with PermissionDenied.
+	for _, svcName := range []string{"product-service", "payment-service", "user-service"} {
 		_, err := client.CreateShipment(signSvc(svcName), &shippingv1.CreateShipmentRequest{
 			OrderId:     "ord-g3-deny-" + svcName,
 			ShopId:      "shop-1",
@@ -99,6 +100,21 @@ func TestShippingGRPC_W3B3_G3_CreateShipmentServiceTokenAuth(t *testing.T) {
 		if status.Code(err) != codes.PermissionDenied {
 			t.Fatalf("G3 attack: service %q CreateShipment code=%v, want PermissionDenied (err=%v)", svcName, status.Code(err), err)
 		}
+	}
+
+	// Attack 2: unknown kid ("ORDER-SERVICE" not in SERVICE_PUBLIC_JWKS) is rejected before the allowlist check with Unauthenticated.
+	if _, err := client.CreateShipment(signSvc("ORDER-SERVICE"), &shippingv1.CreateShipmentRequest{
+		OrderId:     "ord-g3-deny-ORDER-SERVICE",
+		ShopId:      "shop-1",
+		CarrierCode: carrier.CodeMockExpress,
+		WeightGrams: 500,
+	}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("G3 attack: unknown kid %q CreateShipment code=%v, want Unauthenticated (err=%v)", "ORDER-SERVICE", status.Code(err), err)
+	}
+
+	// Attack 3: service name with surrounding whitespace ("order-service ") is rejected at signing/constructor time.
+	if _, err := authtest.SignServiceToken("test-w3b3-g3-svc-secret", "order-service ", auth.ServiceTokenTTL); err == nil {
+		t.Fatalf("G3 attack: expected SignServiceToken(%q) to fail for service name with whitespace", "order-service ")
 	}
 
 	// Allowed: order-service token succeeds through full gRPC auth interceptor + handler.

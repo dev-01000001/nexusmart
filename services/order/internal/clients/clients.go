@@ -251,7 +251,7 @@ func timeoutAndAuthClientInterceptor(defaultTimeout time.Duration, svc *auth.Man
 			if svc == nil {
 				return status.Error(codes.Internal, "service auth manager not configured")
 			}
-			tok, err := svc.SignServiceToken(claims.Service)
+			tok, err := svc.SignServiceToken(InternalServiceName)
 			if err != nil {
 				return status.Error(codes.Internal, "sign service token")
 			}

@@ -14,6 +14,7 @@ import (
 	paymentv1 "github.com/nexusmart/core/gen/go/nexusmart/payment/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"google.golang.org/grpc"
@@ -56,7 +57,7 @@ func (m *escrowReleaseMockPaymentClient) ReleaseEscrow(ctx context.Context, in *
 }
 
 func TestAdminReleaseEscrowRoutePermissionsValidationAndAudit(t *testing.T) {
-	mgr, err := auth.NewManager("escrow-gw-test-secret", 15*time.Minute)
+	mgr, err := authtest.NewManager("escrow-gw-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}

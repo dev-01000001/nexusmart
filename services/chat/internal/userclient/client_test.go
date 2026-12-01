@@ -10,6 +10,7 @@ import (
 
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -35,11 +36,11 @@ func (f *fakeUserServer) GetShop(_ context.Context, req *userv1.GetShopRequest) 
 }
 
 func TestVerifyActiveShop_MapsNotFoundToErrShopInactive(t *testing.T) {
-	userMgr, err := auth.NewManager("chat-test-user-secret", time.Minute)
+	userMgr, err := authtest.NewManager("chat-test-user-secret", time.Minute)
 	if err != nil {
 		t.Fatalf("NewManager(user): %v", err)
 	}
-	svcMgr, err := auth.NewManager("chat-test-svc-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceVerifier("chat-test-svc-secret")
 	if err != nil {
 		t.Fatalf("NewManager(svc): %v", err)
 	}

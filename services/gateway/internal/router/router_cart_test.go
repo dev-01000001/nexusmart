@@ -12,6 +12,7 @@ import (
 	cartv1 "github.com/nexusmart/core/gen/go/nexusmart/cart/v1"
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"google.golang.org/grpc"
@@ -80,7 +81,7 @@ func (f *fakeProductBatchClientForCart) GetSKUsBatch(_ context.Context, in *prod
 }
 
 func TestGatewayAddCartItemStorefrontShopIsolation(t *testing.T) {
-	authMgr, err := auth.NewManager("cart-storefront-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("cart-storefront-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

@@ -22,7 +22,10 @@ func TestLoad_DefaultsAndOverrides(t *testing.T) {
 		"PROMOTION_VOUCHER_EXPIRY_NOTICE_HOURS",
 		"PROMOTION_VOUCHER_EXPIRY_SCAN_INTERVAL",
 		"PROMOTION_REDIS_RECONCILE_INTERVAL",
-		"JWT_SECRET",
+		"USER_JWT_PUBLIC_JWKS",
+		"SERVICE_JWT_PRIVATE_KEY",
+		"SERVICE_PUBLIC_JWKS",
+		"ALLOW_DEV_KEYS",
 		"OTEL_EXPORTER_OTLP_ENDPOINT",
 		"OTEL_EXPORTER_OTLP_INSECURE",
 		"LOG_LEVEL",
@@ -62,7 +65,10 @@ func TestLoad_DefaultsAndOverrides(t *testing.T) {
 	t.Setenv("PROMOTION_VOUCHER_EXPIRY_NOTICE_HOURS", "12")
 	t.Setenv("PROMOTION_VOUCHER_EXPIRY_SCAN_INTERVAL", "30s")
 	t.Setenv("PROMOTION_REDIS_RECONCILE_INTERVAL", "15s")
-	t.Setenv("JWT_SECRET", "custom-jwt-secret")
+	t.Setenv("USER_JWT_PUBLIC_JWKS", `{"keys":[]}`)
+	t.Setenv("SERVICE_JWT_PRIVATE_KEY", "test-priv-seed")
+	t.Setenv("SERVICE_PUBLIC_JWKS", `{"keys":[]}`)
+	t.Setenv("ALLOW_DEV_KEYS", "true")
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "otel:4317")
 	t.Setenv("OTEL_EXPORTER_OTLP_INSECURE", "false")
 	t.Setenv("LOG_LEVEL", "debug")
@@ -83,7 +89,7 @@ func TestLoad_DefaultsAndOverrides(t *testing.T) {
 	if ovr.VoucherExpiryNoticeHours != 12 || ovr.VoucherExpiryScanInterval != 30*time.Second || ovr.RedisReconcileInterval != 15*time.Second {
 		t.Fatalf("unexpected timer overrides: %+v", ovr)
 	}
-	if ovr.JWTSecret != "custom-jwt-secret" || ovr.OTLPEndpoint != "otel:4317" || ovr.OTLPInsecure || ovr.LogLevel != slog.LevelDebug {
+	if ovr.UserJWTPublicJWKS != `{"keys":[]}` || ovr.ServiceJWTPrivateKey != "test-priv-seed" || ovr.ServicePublicJWKS != `{"keys":[]}` || !ovr.AllowDevKeys || ovr.OTLPEndpoint != "otel:4317" || ovr.OTLPInsecure || ovr.LogLevel != slog.LevelDebug {
 		t.Fatalf("unexpected jwt/otel/log overrides: %+v", ovr)
 	}
 

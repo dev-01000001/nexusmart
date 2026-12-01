@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	chatv1 "github.com/nexusmart/core/gen/go/nexusmart/chat/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/env"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -33,14 +34,17 @@ type wsEnvelope struct {
 
 func main() {
 	var (
-		wsURL          = flag.String("url", "ws://127.0.0.1:8090/ws", "WebSocket endpoint URL")
-		grpcAddr       = flag.String("grpc-addr", "", "Optional Chat gRPC address (e.g. 127.0.0.1:50060) to auto-create a real conversation for end-to-end message delivery")
-		conversationID = flag.String("conversation-id", "", "Optional existing conversation ID for loadtest-buyer-0 / loadtest-shop-0")
-		connsCount     = flag.Int("conns", 1000, "Number of simultaneous WebSocket connections to hold open")
-		jwtSecret      = flag.String("jwt-secret", "dev-only-nexusmart-hs256-secret-change-me", "HS256 JWT secret matching chat server")
-		messagesCount  = flag.Int("messages", 100, "Number of real messages to send/receive while all connections are active")
-		holdDuration   = flag.Duration("hold", 3*time.Second, "Duration to hold all connections concurrently open")
-		dialConc       = flag.Int("concurrency", 100, "Max concurrent WebSocket dials during ramp-up")
+		wsURL             = flag.String("url", "ws://127.0.0.1:8090/ws", "WebSocket endpoint URL")
+		grpcAddr          = flag.String("grpc-addr", "", "Optional Chat gRPC address (e.g. 127.0.0.1:50060) to auto-create a real conversation for end-to-end message delivery")
+		conversationID    = flag.String("conversation-id", "", "Optional existing conversation ID for loadtest-buyer-0 / loadtest-shop-0")
+		connsCount        = flag.Int("conns", 1000, "Number of simultaneous WebSocket connections to hold open")
+		userJWTPrivateKey = flag.String("user-jwt-private-key", env.EnvString("USER_JWT_PRIVATE_KEY", ""), "Ed25519 user JWT private key seed (base64url) matching chat server")
+		userJWTKID        = flag.String("user-jwt-kid", env.EnvString("USER_JWT_KID", ""), "Ed25519 user JWT signing kid matching chat server")
+		userJWTPublicJWKS = flag.String("user-jwt-public-jwks", env.EnvString("USER_JWT_PUBLIC_JWKS", ""), "Ed25519 user JWT public JWKS JSON matching chat server")
+		allowDevKeys      = flag.Bool("allow-dev-keys", auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")), "Allow embedded dev keys (ALLOW_DEV_KEYS=true)")
+		messagesCount     = flag.Int("messages", 100, "Number of real messages to send/receive while all connections are active")
+		holdDuration      = flag.Duration("hold", 3*time.Second, "Duration to hold all connections concurrently open")
+		dialConc          = flag.Int("concurrency", 100, "Max concurrent WebSocket dials during ramp-up")
 	)
 	flag.Parse()
 
@@ -52,9 +56,9 @@ func main() {
 		*dialConc = 100
 	}
 
-	jwtMgr, err := auth.NewManager(*jwtSecret, 15*time.Minute)
+	jwtMgr, err := auth.NewUserSigner(*userJWTPrivateKey, *userJWTKID, *userJWTPublicJWKS, 15*time.Minute, *allowDevKeys)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "init jwt manager: %v\n", err)
+		fmt.Fprintf(os.Stderr, "init jwt manager (set USER_JWT_PRIVATE_KEY, USER_JWT_KID, USER_JWT_PUBLIC_JWKS, and ALLOW_DEV_KEYS=true for dev keys): %v\n", err)
 		os.Exit(1)
 	}
 

@@ -2,6 +2,9 @@ package evalharness
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"sort"
@@ -37,9 +40,20 @@ func NewStack(cfg StackConfig) (*Stack, error) {
 	if model == "" {
 		model = "claude-opus-5-5"
 	}
-	jwtSecret := strings.TrimSpace(cfg.JWTSecret)
-	if jwtSecret == "" {
-		jwtSecret = "eval-harness-jwt-secret"
+	privKey := strings.TrimSpace(cfg.UserJWTPrivateKey)
+	kid := strings.TrimSpace(cfg.UserJWTKID)
+	pubJWKS := strings.TrimSpace(cfg.UserJWTPublicJWKS)
+	allowDevKeys := cfg.AllowDevKeys
+	if privKey == "" && kid == "" && pubJWKS == "" {
+		pub, priv, genErr := ed25519.GenerateKey(rand.Reader)
+		if genErr != nil {
+			return nil, fmt.Errorf("generate ephemeral eval ed25519 key: %w", genErr)
+		}
+		kid = "eval-ephemeral-1"
+		privKey = base64.RawURLEncoding.EncodeToString(priv.Seed())
+		pubJWKS = fmt.Sprintf(`{"keys":[{"kty":"OKP","crv":"Ed25519","alg":"EdDSA","use":"sig","kid":%q,"x":%q}]}`,
+			kid, base64.RawURLEncoding.EncodeToString(pub))
+		allowDevKeys = false
 	}
 	tokenLimit := cfg.DailyUserTokenLimit
 	if tokenLimit <= 0 {
@@ -54,7 +68,7 @@ func NewStack(cfg StackConfig) (*Stack, error) {
 		strikeLimit = 1000
 	}
 
-	jwtMgr, err := auth.NewManager(jwtSecret, auth.DefaultAccessTTL)
+	jwtMgr, err := auth.NewUserSigner(privKey, kid, pubJWKS, auth.DefaultAccessTTL, allowDevKeys)
 	if err != nil {
 		return nil, fmt.Errorf("init eval auth manager: %w", err)
 	}

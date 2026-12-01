@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/secretbox"
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
 	"github.com/nexusmart/core/services/shipping/internal/service"
@@ -405,11 +406,11 @@ func TestShippingGRPC_W3B2_InterceptorDefenseInDepth(t *testing.T) {
 		UpdatedAt:    time.Now().UTC(),
 	}, nil)
 
-	userMgr, err := auth.NewManager("test-w3b2-user-jwt-secret", auth.DefaultAccessTTL)
+	userMgr, err := authtest.NewManager("test-w3b2-user-jwt-secret", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager(user): %v", err)
 	}
-	svcMgr, err := auth.NewManager("test-w3b2-svc-jwt-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("order-service", "test-w3b2-svc-jwt-secret", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("NewManager(svc): %v", err)
 	}

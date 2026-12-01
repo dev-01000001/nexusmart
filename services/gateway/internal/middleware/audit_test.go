@@ -13,7 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
-	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"google.golang.org/grpc"
@@ -75,7 +75,7 @@ func TestAdminAuditRetriesAndDoesNotFailResponse(t *testing.T) {
 	}
 	defer func() { _ = shutdown(context.Background()) }()
 
-	authMgr, err := auth.NewManager("audit-retry-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("audit-retry-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

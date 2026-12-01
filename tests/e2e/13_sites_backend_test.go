@@ -535,7 +535,7 @@ func TestE2E_SitesBackend_ValidationLifecycleRBACAndAudit(t *testing.T) {
 		}, http.StatusForbidden)
 
 		// Buyer cannot call seller site endpoints -> 403.
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, uuid.NewString(), "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, uuid.NewString(), "buyer")
 		env.mustDoJSON(t, http.MethodGet, "/api/v1/seller/site", buyerTok, nil, nil, http.StatusForbidden)
 		env.mustDoJSON(t, http.MethodPut, "/api/v1/seller/site/draft", buyerTok, nil, map[string]any{
 			"subdomain": "buyer-bad-sub",

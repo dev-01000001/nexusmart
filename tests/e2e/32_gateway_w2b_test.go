@@ -3,9 +3,6 @@ package e2e
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -558,22 +555,7 @@ func TestE2E_GatewayW2B(t *testing.T) {
 		t.Cleanup(func() { _ = conn.Close() })
 		cartClient := cartv1.NewCartServiceClient(conn)
 
-		svcSecret := envOr("SERVICE_JWT_SECRET", "dev-only-nexusmart-service-hs256-secret-change-me")
-		enc := base64.RawURLEncoding
-		nowUnix := time.Now().Unix()
-		claimsJSON, _ := json.Marshal(map[string]any{
-			"sub":     "order-service",
-			"role":    "admin",
-			"service": "order-service",
-			"iss":     "nexusmart",
-			"jti":     uuid.NewString(),
-			"iat":     nowUnix,
-			"exp":     nowUnix + 180,
-		})
-		unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claimsJSON)
-		mac := hmac.New(sha256.New, []byte(svcSecret))
-		_, _ = mac.Write([]byte(unsigned))
-		svcTok := unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+		svcTok := MintServiceToken("order-service")
 
 		anonCtx := env.ctx(t)
 		svcCtx := metadata.NewOutgoingContext(env.ctx(t), metadata.Pairs("authorization", "Bearer "+svcTok))

@@ -20,6 +20,7 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/config"
@@ -1913,11 +1914,11 @@ func (a *w3b3GRPCOrderAdapter) GetPickingList(ctx context.Context, req *orderv1.
 }
 
 func TestW3B3_GRPCInterceptor_PublicLookupAndEndUserOnlyRPCs(t *testing.T) {
-	userMgr, err := auth.NewManager("w3b3-user-secret-0123456789abcdef", 15*time.Minute)
+	userMgr, err := authtest.NewManager("w3b3-user-secret-0123456789abcdef", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("NewManager(user): %v", err)
 	}
-	svcMgr, err := auth.NewManager("w3b3-svc-secret-0123456789abcdef", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("order-service", "w3b3-svc-secret-0123456789abcdef", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("NewManager(svc): %v", err)
 	}

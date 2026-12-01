@@ -66,19 +66,24 @@ func run() error {
 		_ = shutdownTelemetry(shutCtx)
 	}()
 
-	jwtMgr, err := auth.NewManager(cfg.JWTSecret, auth.DefaultAccessTTL)
+	jwtMgr, err := auth.NewUserVerifier(cfg.UserJWTPublicJWKS, cfg.AllowDevKeys)
 	if err != nil {
-		log.Error("failed to init jwt manager", slog.String("error", err.Error()))
+		log.Error("failed to init user JWT verifier", slog.String("error", err.Error()))
 		return err
 	}
 
-	var svcMgr *auth.Manager
-	if cfg.ServiceJWTSecret != "" {
-		svcMgr, err = auth.NewManager(cfg.ServiceJWTSecret, auth.ServiceTokenTTL)
-		if err != nil {
-			log.Error("failed to init service jwt manager", slog.String("error", err.Error()))
-			return err
-		}
+	svcMgr, err := auth.NewServiceVerifier(cfg.ServicePublicJWKS, cfg.AllowDevKeys)
+	if err != nil {
+		log.Error("failed to init service JWT verifier", slog.String("error", err.Error()))
+		return err
+	}
+	if err := auth.CheckDisjointKids(jwtMgr, svcMgr); err != nil {
+		log.Error("JWT key separation validation failed", slog.String("error", err.Error()))
+		return err
+	}
+	if err := ticket.ValidateSecret(cfg.ChatWSTicketSecret, cfg.AllowDevKeys); err != nil {
+		log.Error("invalid CHAT_WS_TICKET_SECRET", slog.String("error", err.Error()))
+		return err
 	}
 
 	pool, err := connectPostgres(ctx, cfg.DatabaseURL, log)
@@ -101,7 +106,7 @@ func run() error {
 	}
 	defer func() { _ = rdb.Close() }()
 
-	ticketMgr, err := ticket.NewManager(rdb, cfg.JWTSecret, cfg.WSTicketTTL)
+	ticketMgr, err := ticket.NewManager(rdb, cfg.ChatWSTicketSecret, cfg.WSTicketTTL)
 	if err != nil {
 		log.Error("failed to init ws ticket manager", slog.String("error", err.Error()))
 		return err
@@ -181,9 +186,10 @@ func run() error {
 		),
 	)
 	wsHandler := ws.NewHandler(chatSvc, chatHub, jwtMgr, ticketMgr, ws.Config{
-		SiteRootDomain: cfg.SiteRootDomain,
-		AllowedOrigins: cfg.WSAllowedOrigins,
-		ShutdownCtx:    ctx,
+		SiteRootDomain:  cfg.SiteRootDomain,
+		AllowedOrigins:  cfg.WSAllowedOrigins,
+		ShutdownCtx:     ctx,
+		WSTokenVerifier: ticketMgr,
 	}, log)
 
 	mux := http.NewServeMux()

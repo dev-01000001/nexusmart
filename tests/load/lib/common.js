@@ -3,6 +3,7 @@ import crypto from 'k6/crypto';
 import encoding from 'k6/encoding';
 import { sleep } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
+import { base64UrlDecode, base64UrlEncode, hexToBytes, signDetached, utf8Bytes } from './ed25519.js';
 
 const OTP_CONTEXTUAL_RE = /(?:otp|code|verification|mã|xác\s*thực)[^0-9]{0,24}(\d{6})\b/i;
 const OTP_GENERIC_RE = /\b(\d{6})\b/;
@@ -47,8 +48,9 @@ export function loadConfig() {
     gatewayUrl: envStr('GATEWAY_URL', 'http://127.0.0.1:8080').replace(/\/+$/, ''),
     mailpitUrl: envStr('MAILPIT_URL', 'http://127.0.0.1:8025').replace(/\/+$/, ''),
     promotionGrpcAddr: envStr('PROMOTION_GRPC_ADDR', 'promotion:50054'),
-    jwtSecret: envStr('JWT_SECRET', 'dev-only-nexusmart-hs256-secret-change-me'),
-    serviceJwtSecret: envStr('SERVICE_JWT_SECRET', 'dev-only-nexusmart-service-hs256-secret-change-me'),
+    userJwtPrivateKey: envStr('USER_JWT_PRIVATE_KEY', ''),
+    userJwtKid: envStr('USER_JWT_KID', 'user-dev-1'),
+    orderServiceJwtPrivateKey: envStr('ORDER_SERVICE_JWT_PRIVATE_KEY', ''),
     siteRootDomain: envStr('SITE_ROOT_DOMAIN', 'nexusmart.localhost'),
     adminEmail: envStr('ADMIN_EMAIL', 'admin@nexusmart.local'),
     adminPassword: envStr('ADMIN_PASSWORD', 'AdminDevPassword123!'),
@@ -106,10 +108,29 @@ export function uniquePhone(seed) {
   return '09' + String(base + 10000000).padStart(8, '0');
 }
 
-// Mints an HS256 JWT with the exact claims shape verified by pkg/common/auth & tests/e2e/client.go.
-export function mintAccessToken(secret, userId, role = 'buyer', shopId = '', ttlSec = 300) {
+function k6Sha512(bytes) {
+  const buf =
+    bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+      ? bytes.buffer
+      : bytes.slice().buffer;
+  return hexToBytes(crypto.sha512(buf, 'hex'));
+}
+
+function signEdDSAJWT(privateKeySeedB64, kid, claims) {
+  if (!privateKeySeedB64) {
+    throw new Error(`missing Ed25519 private key seed for kid=${kid}; export keys from .env / dev-keys.env`);
+  }
+  const seed = base64UrlDecode(privateKeySeedB64);
+  const header = encoding.b64encode(JSON.stringify({ alg: 'EdDSA', typ: 'JWT', kid: kid }), 'rawurl');
+  const payload = encoding.b64encode(JSON.stringify(claims), 'rawurl');
+  const unsigned = `${header}.${payload}`;
+  const sig = signDetached(utf8Bytes(unsigned), seed, k6Sha512);
+  return `${unsigned}.${base64UrlEncode(sig)}`;
+}
+
+// Mints an EdDSA user JWT with the exact claims shape verified by pkg/common/auth & tests/e2e/client.go.
+export function mintAccessToken(privateKeySeedB64, userId, role = 'buyer', shopId = '', ttlSec = 300, kid = 'user-dev-1') {
   const now = Math.floor(Date.now() / 1000);
-  const header = encoding.b64encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }), 'rawurl');
   const claims = {
     sub: userId,
     role: role,
@@ -121,17 +142,13 @@ export function mintAccessToken(secret, userId, role = 'buyer', shopId = '', ttl
   if (shopId) {
     claims.shop_id = shopId;
   }
-  const payload = encoding.b64encode(JSON.stringify(claims), 'rawurl');
-  const unsigned = `${header}.${payload}`;
-  const sig = crypto.hmac('sha256', secret, unsigned, 'base64rawurl');
-  return `${unsigned}.${sig}`;
+  return signEdDSAJWT(privateKeySeedB64, kid, claims);
 }
 
-// Mints a short-lived internal service HS256 JWT signed with SERVICE_JWT_SECRET (D3 / internalRPCs),
-// matching tests/e2e/06_flash_sale_test.go promoMintServiceToken.
-export function mintServiceToken(secret, serviceName = 'order-service', ttlSec = 300) {
+// Mints a short-lived internal service EdDSA JWT signed with the caller's own Ed25519 private key
+// (e.g. ORDER_SERVICE_JWT_PRIVATE_KEY), matching pkg/common/auth.SignServiceToken.
+export function mintServiceToken(privateKeySeedB64, serviceName = 'order-service', ttlSec = 60) {
   const now = Math.floor(Date.now() / 1000);
-  const header = encoding.b64encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }), 'rawurl');
   const claims = {
     sub: serviceName,
     role: 'admin',
@@ -141,10 +158,7 @@ export function mintServiceToken(secret, serviceName = 'order-service', ttlSec =
     iat: now,
     exp: now + ttlSec,
   };
-  const payload = encoding.b64encode(JSON.stringify(claims), 'rawurl');
-  const unsigned = `${header}.${payload}`;
-  const sig = crypto.hmac('sha256', secret, unsigned, 'base64rawurl');
-  return `${unsigned}.${sig}`;
+  return signEdDSAJWT(privateKeySeedB64, serviceName, claims);
 }
 
 export function vuSyntheticIp(vuId) {

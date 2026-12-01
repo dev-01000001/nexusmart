@@ -15,6 +15,7 @@ import (
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"google.golang.org/grpc"
@@ -520,7 +521,7 @@ type w2TestEnv struct {
 
 func newW2TestEnv(t *testing.T) *w2TestEnv {
 	t.Helper()
-	mgr, err := auth.NewManager("w2-router-test-secret", 15*time.Minute)
+	mgr, err := authtest.NewManager("w2-router-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

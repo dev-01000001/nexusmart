@@ -342,7 +342,7 @@ func TestE2E_PromotionService_DirectGRPC_PartialRelease_Auth_And_ListFilter(t *t
 			t.Fatalf("anon ReleasePromotionShop: want Unauthenticated, got %v", err)
 		}
 
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, "e2e-auth-buyer-"+uuid.NewString()[:8], "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, "e2e-auth-buyer-"+uuid.NewString()[:8], "buyer")
 		bCtx, bCancel := prmFixBearerCtx(context.Background(), buyerTok)
 		defer bCancel()
 		if _, err := promoClient.CreditCoins(bCtx, &promotionv1.CreditCoinsRequest{UserId: "u1", Amount: 100}); status.Code(err) != codes.PermissionDenied {
@@ -473,7 +473,7 @@ func TestE2E_PromotionService_DirectGRPC_PartialRelease_Auth_And_ListFilter(t *t
 		}); status.Code(err) != codes.Unauthenticated {
 			t.Fatalf("anon ListAvailableVouchers with user_id: want Unauthenticated, got %v", err)
 		}
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, "e2e-p16-attacker-"+uuid.NewString()[:8], "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, "e2e-p16-attacker-"+uuid.NewString()[:8], "buyer")
 		bCtx, bCancel := prmFixBearerCtx(context.Background(), buyerTok)
 		defer bCancel()
 		if _, err := promoClient.ListAvailableVouchers(bCtx, &promotionv1.ListAvailableVouchersRequest{

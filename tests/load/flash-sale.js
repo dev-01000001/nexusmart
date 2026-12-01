@@ -83,6 +83,9 @@ export const options = {
 };
 
 export function setup() {
+  if (MODE === 'grpc' && !CFG.orderServiceJwtPrivateKey) {
+    throw new Error('ORDER_SERVICE_JWT_PRIVATE_KEY is required when MODE=grpc (pass dev key from .env / dev-keys.env)');
+  }
   const runId = shortRunId();
   const admin = login(CFG, CFG.adminEmail, CFG.adminPassword);
   const { province, ward } = fetchProvinceAndWard(CFG);
@@ -201,8 +204,8 @@ function runGrpcIteration(data) {
   const idx = `${__VU}-${__ITER}`;
   const userId = `k6-fs-user-${data.runId}-${idx}`;
   const orderId = `k6-fs-order-${data.runId}-${idx}`;
-  // D3: PromotionService.ReservePromotion is an internal RPC restricted to order-service service tokens.
-  const token = mintServiceToken(CFG.serviceJwtSecret, 'order-service');
+  // D3: PromotionService.ReservePromotion is an internal RPC restricted to order-service EdDSA service tokens.
+  const token = mintServiceToken(CFG.orderServiceJwtPrivateKey, 'order-service');
 
   const req = {
     order_id: orderId,

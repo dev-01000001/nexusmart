@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/storage"
 	"github.com/nexusmart/core/services/gateway/internal/middleware"
@@ -185,7 +186,7 @@ func makeOversizedHeaderPNG(w, h uint32) []byte {
 
 func newMediaTestRouter(t *testing.T, store storage.Store, rl middleware.RateLimiter) (http.Handler, *auth.Manager) {
 	t.Helper()
-	authMgr, err := auth.NewManager("media-test-jwt-secret-0123456789", 15*time.Minute)
+	authMgr, err := authtest.NewManager("media-test-jwt-secret-0123456789", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
@@ -548,7 +549,7 @@ func TestMediaHandlersReturn503JSONBeforeDeadlineWhenStorageHangs(t *testing.T) 
 	const shopID = "11111111-2222-4333-8444-555555555555"
 	validMediaPath := "/media/shops/" + shopID + "/" + strings.Repeat("b", 64) + ".png"
 
-	authMgr, err := auth.NewManager("media-timeout-jwt-secret-0123456789", 15*time.Minute)
+	authMgr, err := authtest.NewManager("media-timeout-jwt-secret-0123456789", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}

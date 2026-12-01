@@ -157,15 +157,19 @@ func run() error {
 
 	// Metrics & Auth.
 	red := metrics.NewRED(cfg.ServiceName, prometheus.DefaultRegisterer)
-	jwtMgr, err := auth.NewManager(cfg.JWTSecret, auth.DefaultAccessTTL)
+	jwtMgr, err := auth.NewUserVerifier(cfg.UserJWTPublicJWKS, cfg.AllowDevKeys)
 	if err != nil {
-		log.Error("failed to init JWT manager", slog.String("error", err.Error()))
+		log.Error("failed to init user JWT verifier", slog.String("error", err.Error()))
 		return err
 	}
 
-	svcMgr, err := auth.NewManager(os.Getenv("SERVICE_JWT_SECRET"), auth.ServiceTokenTTL)
+	svcMgr, err := auth.NewServiceManager("shipping-service", cfg.ServiceJWTPrivateKey, cfg.ServicePublicJWKS, auth.ServiceTokenTTL, cfg.AllowDevKeys)
 	if err != nil {
-		log.Error("failed to init service token manager (SERVICE_JWT_SECRET)", slog.String("error", err.Error()))
+		log.Error("failed to init service JWT manager", slog.String("error", err.Error()))
+		return err
+	}
+	if err := auth.CheckDisjointKids(jwtMgr, svcMgr); err != nil {
+		log.Error("JWT key separation validation failed", slog.String("error", err.Error()))
 		return err
 	}
 

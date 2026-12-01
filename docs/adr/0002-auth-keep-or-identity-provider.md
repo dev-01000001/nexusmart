@@ -1,7 +1,7 @@
 # ADR-0002: Auth trong `services/user` — giữ tự viết hay chuyển sang Identity Provider
 
-- **Trạng thái**: Đề xuất
-- **Ngày**: 2026-11-22
+- **Trạng thái**: Đã duyệt
+- **Ngày**: 2026-11-22 (duyệt 2026-12-01)
 
 ## Bối cảnh
 
@@ -36,11 +36,36 @@ Xác thực và phân quyền hiện tự viết gọn trong `services/user`, d�
 - **Đề xuất của coder**: **Giữ auth tự viết trong `services/user`** ở giai đoạn hiện tại. Phần lõi auth nhỏ gọn (~736 dòng trong `user` + 603 dòng verify ở Go/Rust), gắn chặt dữ liệu nghiệp vụ (`shop_id`, `cod_rejected_count`, `PENDING_VERIFICATION`, `audit_logs`), và đã có bộ test hồi quy đầy đủ. Thay vì kéo IdP ngoài, khắc phục rủi ro lớn nhất bằng cách nâng JWT từ HS256 lên **EdDSA + JWKS** (cho phép 8 service Go và `payment` Rust verify không giữ secret ký) và tự cài Google OAuth 2.0 + quên mật khẩu (`UC-B11`).
 - **Điều kiện kích hoạt để chuyển sang IdP**: khi phát sinh yêu cầu enterprise SSO (SAML/OIDC federation nhiều tổ chức), MFA/passkeys/WebAuthn đầy đủ, nhiều ứng dụng client dùng chung danh tính, hoặc yêu cầu compliance tách kho credential khỏi app DB. Khi đạt ngưỡng đó, ưu tiên **Keycloak** (Apache-2.0, chuẩn OIDC không vướng AGPL-3.0); chỉ chọn **Zitadel** nếu không sửa core và xác nhận tuân thủ AGPL-3.0 (hoặc dùng bản managed).
 - **Phụ thuộc**: ADR nơi triển khai (chưa chốt) — tự host IdP HA tốn nhân lực vận hành; nếu lên cloud có thể đánh giá managed IdP.
-- **Chủ dự án quyết**: (trống)
+- **Chủ dự án quyết (2026-12-01)**: **Đã duyệt — giữ auth trong `services/user`, nâng cấp lên EdDSA (Ed25519) + khoá riêng từng service + JWKS, không dùng IdP ngoài.**
+  - Chỉ `services/user` giữ `USER_JWT_PRIVATE_KEY` (ký access token người dùng với `kid = USER_JWT_KID`); mọi service khác chỉ giữ `USER_JWT_PUBLIC_JWKS` để xác minh.
+  - Mỗi service cần gọi RPC nội bộ giữ khoá Ed25519 riêng (`SERVICE_JWT_PRIVATE_KEY` gắn định danh cố định, `kid == service == sub`); các service nhận RPC nội bộ xác minh qua `SERVICE_PUBLIC_JWKS` và kiểm tra danh sách cho phép theo từng method (`internalRPCs` ở Go, `SERVICE_METHOD_ALLOWLIST` ở Rust `payment`).
+  - Vé WebSocket của `services/chat` tách sang `CHAT_WS_TICKET_SECRET` (HMAC riêng của `chat`, không dùng khoá người dùng).
+  - Fail closed: thiếu khoá/JWKS hoặc dùng khoá dev khi `ALLOW_DEV_KEYS != true` khiến service từ chối khởi động.
+
+## Triển khai production (Rollout & Xoay vòng khoá)
+
+1. **Sinh bộ khoá production trước khi deploy**:
+   - Chạy `./tools/keys/gen-jwt-keys.sh` (dùng `openssl genpkey -algorithm ED25519`, không bao giờ dùng lại khoá mẫu trong `dev-keys.env` / `.env.example`).
+   - Script in ra đầy đủ các biến môi trường: `USER_JWT_KID`, `USER_JWT_PRIVATE_KEY`, `USER_JWT_PUBLIC_JWKS`, `SERVICE_PUBLIC_JWKS`, từng `<TÊN>_SERVICE_JWT_PRIVATE_KEY`, và `CHAT_WS_TICKET_SECRET`.
+2. **Nạp biến môi trường / Secret trước khi cập nhật container**:
+   - Thêm các biến vừa sinh vào `.env` production (hoặc Secret riêng từng service trong Kubernetes qua `deploy/k8s/create-secrets.sh` với `ENVIRONMENT=production`) và đặt `ALLOW_DEV_KEYS=false` (mặc định).
+   - Chỉ cấp khoá riêng cho đúng service sở hữu nó (nguyên tắc đặc quyền tối thiểu); không cấp `USER_JWT_PRIVATE_KEY` cho bất kỳ service nào ngoài `user`.
+3. **Chuyển đổi một lần (one-shot cutover)**:
+   - Deploy đồng loạt toàn bộ service từ bản HS256 cũ sang bản EdDSA mới, sau đó gỡ `JWT_SECRET` và `SERVICE_JWT_SECRET` khỏi cấu hình production.
+   - Access token HS256 cũ (TTL tối đa 15 phút) sẽ hết hiệu lực ngay khi chuyển sang xác minh EdDSA → Next.js BFF tự động gọi luồng refresh để cấp access token EdDSA mới.
+   - Refresh token là chuỗi opaque lưu băm trong bảng `refresh_tokens` (không phải JWT) nên **không bị ảnh hưởng**; người dùng không bị đăng xuất bắt buộc.
+4. **Xoay vòng khoá không gián đoạn (zero-downtime key rotation)**:
+   - **Khoá người dùng (`USER_JWT_*`)**:
+     1. Sinh cặp khoá mới với `kid` mới (ví dụ `user-prod-2`), **thêm** khoá công khai mới vào `USER_JWT_PUBLIC_JWKS` (giữ nguyên khoá cũ `user-prod-1`) và rolling-restart mọi verifier (`gateway`, `user`, các microservice Go, `payment`).
+     2. Cập nhật `USER_JWT_KID` và `USER_JWT_PRIVATE_KEY` sang `user-prod-2` trên `services/user` rồi restart `user`.
+     3. Chờ lớn hơn TTL access token (>15 phút) để mọi token ký bằng `user-prod-1` hết hạn.
+     4. Gỡ `user-prod-1` khỏi `USER_JWT_PUBLIC_JWKS` và reload các verifier.
+   - **Khoá service (`<TÊN>_SERVICE_JWT_PRIVATE_KEY` & `SERVICE_PUBLIC_JWKS`)**:
+     - Do TTL service token ngắn (≤60 giây) và quy tắc `kid == service == sub`, thực hiện trong cửa sổ ngắn: cập nhật đồng thời `SERVICE_PUBLIC_JWKS` (với `x` mới cho `kid` của service đó hoặc đổi nhanh) và `SERVICE_JWT_PRIVATE_KEY` của service tương ứng; nếu cần xoay vòng không rớt request giữa hai phiên bản song song, triển khai theo hướng dẫn chuẩn bị 2 bước trên cụm verifier rồi đổi signer.
 
 ## Hệ quả
 
-- **Giữ auth trong `user` (đề xuất)**: không tách đôi nguồn sự thật `users`, giữ tốc độ phát triển và bộ E2E hiện có, chi phí hạ tầng bằng 0; đánh đổi phải tự bảo trì các luồng auth mới (`UC-B11`, nâng cấp EdDSA/JWKS) và kiểm tra bảo mật kỹ mỗi lần sửa.
+- **Giữ auth trong `user` + EdDSA/khoá riêng mỗi service (đã duyệt)**: không tách đôi nguồn sự thật `users`, loại bỏ hoàn toàn rủi ro lộ/lạm dụng khoá HS256 đối xứng dùng chung giữa các service, chi phí hạ tầng bằng 0; đánh đổi là phải tự duy trì quy trình xoay vòng khoá và các luồng auth mới (`UC-B11`).
 - **Chuyển sang Keycloak**: có sẵn OIDC/JWKS/social/MFA chuẩn ngành, nhưng tăng nặng RAM/vận hành JVM và phải thiết kế cơ chế đồng bộ `shop_id`/trạng thái khoá tài khoản với `user_db`.
 - **Chuyển sang Zitadel**: gọn tài nguyên hơn Keycloak và hợp stack Go/gRPC, nhưng vướng license **AGPL-3.0** ở core server và vẫn phải chịu chi phí tách dữ liệu định danh khỏi `user_db`.
 

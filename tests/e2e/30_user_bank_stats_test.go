@@ -2,10 +2,6 @@ package e2e
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -14,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -84,29 +79,8 @@ func usrW2BUserGRPCAddr() string {
 	return "localhost:50051"
 }
 
-func usrW2BServiceJWTSecret() string {
-	if v := strings.TrimSpace(os.Getenv("SERVICE_JWT_SECRET")); v != "" {
-		return v
-	}
-	return "dev-only-nexusmart-service-hs256-secret-change-me"
-}
-
-func usrW2BMintServiceToken(secret, serviceName string) string {
-	enc := base64.RawURLEncoding
-	now := time.Now().Unix()
-	claims, _ := json.Marshal(map[string]any{
-		"sub":     serviceName,
-		"role":    "admin",
-		"service": serviceName,
-		"iss":     "nexusmart",
-		"jti":     uuid.NewString(),
-		"iat":     now,
-		"exp":     now + 300,
-	})
-	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
-	mac := hmac.New(sha256.New, []byte(secret))
-	_, _ = mac.Write([]byte(unsigned))
-	return unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+func usrW2BMintServiceToken(serviceName string) string {
+	return MintServiceToken(serviceName)
 }
 
 func usrW2BDialUserGRPC(t *testing.T) userv1.UserServiceClient {
@@ -246,7 +220,7 @@ func TestUserW2BDirectGRPC(t *testing.T) {
 	env := getEnv()
 	adminTok := env.adminLogin(t)
 	userClient := usrW2BDialUserGRPC(t)
-	svcTok := usrW2BMintServiceToken(usrW2BServiceJWTSecret(), "payment-service")
+	svcTok := usrW2BMintServiceToken("payment-service")
 
 	// Set seller1 full_name BEFORE shop approval so shops.verified_owner_name captures the accented name.
 	seller1 := usrW2BCreateApprovedSellerWithName(t, env, "usrw2bgrpc1", "Nguyễn Văn Ánh Đạt")
@@ -306,7 +280,7 @@ func TestUserW2BDirectGRPC(t *testing.T) {
 				t.Fatalf("%s JWT GetShopBankAccountForPayout: want PermissionDenied, got %v", role, err)
 			}
 		}
-		otherSvcTok := usrW2BMintServiceToken(usrW2BServiceJWTSecret(), "order-service")
+		otherSvcTok := usrW2BMintServiceToken("order-service")
 		if _, err := userClient.GetShopBankAccountForPayout(usrW2BWithBearer(ctx, otherSvcTok), &userv1.GetShopBankAccountForPayoutRequest{
 			ShopId: seller1.ShopID,
 		}); status.Code(err) != codes.PermissionDenied {
@@ -681,7 +655,7 @@ func TestUserW2BBankAccountGatewayAndMailpit(t *testing.T) {
 	env := getEnv()
 	adminTok := env.adminLogin(t)
 	userClient := usrW2BDialUserGRPC(t)
-	svcTok := usrW2BMintServiceToken(usrW2BServiceJWTSecret(), "payment-service")
+	svcTok := usrW2BMintServiceToken("payment-service")
 
 	// Set seller1 full_name BEFORE shop approval so shops.verified_owner_name captures the Vietnamese accented name.
 	seller1 := usrW2BCreateApprovedSellerWithName(t, env, "usrw2bbank1", "Nguyễn Văn Ánh Đạt")

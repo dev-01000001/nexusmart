@@ -2,14 +2,9 @@ package e2e
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -70,29 +65,8 @@ func payW2bAuthCtx(ctx context.Context, token string) context.Context {
 	return metadata.NewOutgoingContext(ctx, metadata.Pairs("authorization", "Bearer "+token))
 }
 
-func payW2bServiceSecret() string {
-	if s := strings.TrimSpace(os.Getenv("SERVICE_JWT_SECRET")); s != "" {
-		return s
-	}
-	return "dev-only-nexusmart-service-jwt-secret-change-me"
-}
-
-func payW2bMintServiceToken(secret, svcName string) string {
-	enc := base64.RawURLEncoding
-	now := time.Now().Unix()
-	claims, _ := json.Marshal(map[string]any{
-		"sub":     svcName,
-		"role":    "admin",
-		"service": svcName,
-		"iss":     "nexusmart",
-		"jti":     uuid.NewString(),
-		"iat":     now,
-		"exp":     now + 300,
-	})
-	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(unsigned))
-	return unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+func payW2bMintServiceToken(svcName string) string {
+	return MintServiceToken(svcName)
 }
 
 func payW2bAssertLedgerBalanced(t *testing.T, env *testEnv) LedgerSummaryResponse {
@@ -272,7 +246,7 @@ func TestPaymentW2bFeeConfigLifecycleAndRBAC(t *testing.T) {
 	adminTok := env.adminLogin(t)
 	_, seller1, _ := env.ensureBaseMarketplace(t)
 	buyer := env.registerVerifyAndLogin(t, "payw2b-fee-buyer")
-	svcTok := payW2bMintServiceToken(payW2bServiceSecret(), "order-service")
+	svcTok := payW2bMintServiceToken("order-service")
 	grpcClient := payW2bDialGRPC(t, env)
 
 	// Snapshot current VIETQR fee and restore on cleanup so later E2E tests stay unaffected.
@@ -335,12 +309,12 @@ func TestPaymentW2bFeeConfigLifecycleAndRBAC(t *testing.T) {
 	if len(svcFeeResp.GetActiveConfigs()) < 2 {
 		t.Fatalf("GetFeeConfig as service: want >=2 active configs (COD, VIETQR), got %d", len(svcFeeResp.GetActiveConfigs()))
 	}
-	// Non-allowlisted service name ("order" instead of "order-service") must be rejected by payment SERVICE_METHOD_ALLOWLIST.
-	wrongSvcTok := payW2bMintServiceToken(payW2bServiceSecret(), "order")
+	// Non-allowlisted service ("product-service" instead of "order-service") must be rejected by payment SERVICE_METHOD_ALLOWLIST.
+	wrongSvcTok := payW2bMintServiceToken("product-service")
 	if _, err := grpcClient.GetFeeConfig(payW2bAuthCtx(ctx, wrongSvcTok), &paymentv1.GetFeeConfigRequest{
 		IncludeHistory: false,
 	}); status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("GetFeeConfig as non-allowlisted service 'order': want PermissionDenied, got %v", err)
+		t.Fatalf("GetFeeConfig as non-allowlisted service 'product-service': want PermissionDenied, got %v", err)
 	}
 	if len(svcFeeResp.GetHistory()) != 0 {
 		t.Fatalf("GetFeeConfig(include_history=false) as service should return empty history, got %d", len(svcFeeResp.GetHistory()))
@@ -477,7 +451,7 @@ func TestPaymentW2bSellerLedgerMatchesBalanceAndIsolation(t *testing.T) {
 	quoteB := env.calculateShippingQuote(t, buyer.AccessToken, sellerB.ShopID, 500, 0)
 
 	grpcClient := payW2bDialGRPC(t, env)
-	svcTok := payW2bMintServiceToken(payW2bServiceSecret(), "order-service")
+	svcTok := payW2bMintServiceToken("order-service")
 
 	// Complete 1 order for shopA and 1 order for shopB
 	coA, ordA := payW2bCompleteVietQROrder(t, env, buyer, sellerA, skuA, quoteA, "payw2b-led-a")
@@ -771,7 +745,7 @@ func TestPaymentW2bGetPaymentRolePrivacyGRPCAndREST(t *testing.T) {
 	}
 
 	grpcClient := payW2bDialGRPC(t, env)
-	svcTok := payW2bMintServiceToken(payW2bServiceSecret(), "order-service")
+	svcTok := payW2bMintServiceToken("order-service")
 
 	// 1. Direct gRPC GetPayment visibility checks
 	adminGRPC, err := grpcClient.GetPayment(payW2bAuthCtx(ctx, adminTok), &paymentv1.GetPaymentRequest{PaymentId: co.PaymentID})

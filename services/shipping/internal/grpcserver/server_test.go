@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/secretbox"
 	"github.com/nexusmart/core/services/shipping/internal/address"
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
@@ -1179,8 +1180,8 @@ func TestShippingGRPCTrust_B1RejectsAnonymousAndServiceTokens(t *testing.T) {
 	}
 
 	// Full gRPC bufconn stack with auth.GRPCUnaryServerInterceptor.
-	users, _ := auth.NewManager("shipping-test-user-key", 15*time.Minute)
-	svcMgr, _ := auth.NewManager("shipping-test-service-key", auth.ServiceTokenTTL)
+	users, _ := authtest.NewManager("shipping-test-user-key", 15*time.Minute)
+	svcMgr, _ := authtest.NewServiceVerifier("shipping-test-service-key")
 
 	lis := bufconn.Listen(1 << 20)
 	gs := grpc.NewServer(grpc.ChainUnaryInterceptor(auth.GRPCUnaryServerInterceptor(users, svcMgr)))
@@ -1210,8 +1211,8 @@ func TestShippingGRPCTrust_B1RejectsAnonymousAndServiceTokens(t *testing.T) {
 	seller1Tok, _, _, _ := users.SignAccessToken("seller-1", "seller", "shop-1")
 	seller2Tok, _, _, _ := users.SignAccessToken("seller-2", "seller", "shop-2")
 	adminTok, _, _, _ := users.SignAccessToken("admin-1", "admin", "")
-	orderSvcTok, _ := svcMgr.SignServiceToken("order-service")
-	otherSvcTok, _ := svcMgr.SignServiceToken("product-service")
+	orderSvcTok, _ := authtest.SignServiceToken("shipping-test-service-key", "order-service", auth.ServiceTokenTTL)
+	otherSvcTok, _ := authtest.SignServiceToken("shipping-test-service-key", "product-service", auth.ServiceTokenTTL)
 
 	// Spoofed metadata without JWT -> Unauthenticated on all 4 RPCs.
 	spoof := []string{"x-user-id", "attacker", "x-user-role", "admin", "x-shop-id", "shop-1"}

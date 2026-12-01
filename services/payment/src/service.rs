@@ -226,7 +226,7 @@ impl PaymentService {
         let bank_provider: Arc<dyn PayoutBankAccountProvider> =
             Arc::new(GrpcUserBankProvider::new(
                 config.user_grpc_addr.clone(),
-                config.service_jwt_secret.clone(),
+                config.service_jwt_private_key.clone(),
             ));
         let (sse_tx, _) = broadcast::channel(512);
         Self {

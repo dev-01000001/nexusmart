@@ -389,7 +389,7 @@ func TestE2E_SiteTemplates_DiscoveryApplyPublishRollbackSecurityAndRBAC(t *testi
 			"template_id": chosen.ID,
 		}, http.StatusUnauthorized)
 
-		buyerTok := MintAccessToken(env.cfg.JWTSecret, uuid.NewString(), "buyer")
+		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, uuid.NewString(), "buyer")
 		env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/site/apply-template", buyerTok, nil, map[string]any{
 			"template_id": chosen.ID,
 		}, http.StatusForbidden)

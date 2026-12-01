@@ -82,7 +82,7 @@ func TestE2E_SalesChannel(t *testing.T) {
 		assertOrderChannel(t, "seller GET /seller/orders/{id}", sellerOrd, "MARKETPLACE", "")
 
 		// B3 live check: seller JWT with empty shop_id MUST be rejected (403) on GET /api/v1/seller/orders/{id}.
-		emptyShopSellerTok := MintAccessToken(env.cfg.JWTSecret, seller1.UserID, "seller")
+		emptyShopSellerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, seller1.UserID, "seller")
 		env.mustDoJSON(t, http.MethodGet, fmt.Sprintf("/api/v1/seller/orders/%s", url.PathEscape(ord.ID)),
 			emptyShopSellerTok, nil, nil, http.StatusForbidden)
 	})

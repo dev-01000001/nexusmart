@@ -11,7 +11,7 @@ import (
 
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	searchv1 "github.com/nexusmart/core/gen/go/nexusmart/search/v1"
-	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
@@ -63,7 +63,7 @@ func (f *fakeFallbackProductClient) ListProducts(_ context.Context, in *productv
 
 func newSearchTestRouter(t *testing.T, searchCli searchv1.SearchServiceClient, prodCli productv1.ProductServiceClient) http.Handler {
 	t.Helper()
-	authMgr, err := auth.NewManager("search-router-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("search-router-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

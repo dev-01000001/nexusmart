@@ -3,7 +3,9 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -12,6 +14,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -42,17 +45,115 @@ func NewClient(cfg Config) *Client {
 	}
 }
 
-// MintAccessToken signs a short-lived HS256 user access token (same shape as pkg/common/auth).
-func MintAccessToken(secret, userID, role string) string {
-	enc := base64.RawURLEncoding
+func signEdDSAJWT(seedB64, kid string, claims map[string]any) string {
+	trimmed := strings.TrimSpace(seedB64)
+	if trimmed == "" {
+		panic(fmt.Sprintf("e2e: missing Ed25519 private key seed for kid %q (export keys from .env / dev-keys.env)", kid))
+	}
+	seed, err := base64.RawURLEncoding.DecodeString(trimmed)
+	if err != nil || len(seed) != ed25519.SeedSize {
+		panic(fmt.Sprintf("e2e: invalid Ed25519 private key seed for kid %q: len=%d err=%v", kid, len(seed), err))
+	}
+	priv := ed25519.NewKeyFromSeed(seed)
+	hdrBytes, _ := json.Marshal(map[string]string{
+		"alg": "EdDSA",
+		"typ": "JWT",
+		"kid": kid,
+	})
+	claimsBytes, _ := json.Marshal(claims)
+	unsigned := base64.RawURLEncoding.EncodeToString(hdrBytes) + "." + base64.RawURLEncoding.EncodeToString(claimsBytes)
+	sig := ed25519.Sign(priv, []byte(unsigned))
+	return unsigned + "." + base64.RawURLEncoding.EncodeToString(sig)
+}
+
+func serviceKeyEnvVar(serviceName string) string {
+	return strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(serviceName), "-", "_")) + "_JWT_PRIVATE_KEY"
+}
+
+// MintAccessToken signs a short-lived EdDSA user access token (same shape as pkg/common/auth).
+func MintAccessToken(userPrivateKeySeed, userID, role string) string {
+	kid := envOr("USER_JWT_KID", "user-dev-1")
 	now := time.Now().Unix()
-	claims, _ := json.Marshal(map[string]any{
+	return signEdDSAJWT(userPrivateKeySeed, kid, map[string]any{
 		"sub": userID, "role": role, "iss": "nexusmart", "jti": uuid.NewString(), "iat": now, "exp": now + 300,
 	})
-	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
+}
+
+// MintRolelessAccessToken signs an EdDSA user JWT with sub=userID and empty role.
+func MintRolelessAccessToken(userPrivateKeySeed, userID string) string {
+	kid := envOr("USER_JWT_KID", "user-dev-1")
+	now := time.Now().Unix()
+	return signEdDSAJWT(userPrivateKeySeed, kid, map[string]any{
+		"sub": userID, "role": "", "iss": "nexusmart", "jti": uuid.NewString(), "iat": now, "exp": now + 120,
+	})
+}
+
+// MintServiceToken signs a short-lived EdDSA internal service token using the service's own
+// per-service Ed25519 private key from environment (e.g. ORDER_SERVICE_JWT_PRIVATE_KEY).
+func MintServiceToken(serviceName string) string {
+	envVar := serviceKeyEnvVar(serviceName)
+	seedB64 := strings.TrimSpace(os.Getenv(envVar))
+	if seedB64 == "" {
+		panic(fmt.Sprintf("e2e: %s is required to sign EdDSA service token for %q", envVar, serviceName))
+	}
+	now := time.Now().Unix()
+	return signEdDSAJWT(seedB64, serviceName, map[string]any{
+		"sub":     serviceName,
+		"role":    "admin",
+		"service": serviceName,
+		"iss":     "nexusmart",
+		"jti":     uuid.NewString(),
+		"iat":     now,
+		"exp":     now + 300,
+	})
+}
+
+// MintForgedServiceToken signs claims pretending to be claimedService using signerService's key
+// (kid=signerService != service=claimedService) for negative security verification.
+func MintForgedServiceToken(signerService, claimedService string) string {
+	envVar := serviceKeyEnvVar(signerService)
+	seedB64 := strings.TrimSpace(os.Getenv(envVar))
+	if seedB64 == "" {
+		panic(fmt.Sprintf("e2e: %s is required to sign forged service token test vector", envVar))
+	}
+	now := time.Now().Unix()
+	return signEdDSAJWT(seedB64, signerService, map[string]any{
+		"sub":     claimedService,
+		"role":    "admin",
+		"service": claimedService,
+		"iss":     "nexusmart",
+		"jti":     uuid.NewString(),
+		"iat":     now,
+		"exp":     now + 300,
+	})
+}
+
+// MintForgedHS256Token signs an HS256 JWT exclusively for negative security tests asserting
+// that HS256 / algorithm-confusion tokens are rejected by all services.
+func MintForgedHS256Token(secret string, claims map[string]any) string {
+	enc := base64.RawURLEncoding
+	claimsBytes, _ := json.Marshal(claims)
+	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claimsBytes)
 	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(unsigned))
+	_, _ = mac.Write([]byte(unsigned))
 	return unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+}
+
+// MintWrongKeyEdDSAToken signs an EdDSA JWT using a fresh random Ed25519 key unknown to JWKS,
+// exclusively for negative security tests asserting wrong-key rejection.
+func MintWrongKeyEdDSAToken(kid string, claims map[string]any) string {
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		panic(fmt.Sprintf("e2e: generate random ed25519 key: %v", err))
+	}
+	return signEdDSAJWT(base64.RawURLEncoding.EncodeToString(priv.Seed()), kid, claims)
+}
+
+// MintAlgNoneToken creates an unsigned alg=none JWT for negative security tests.
+func MintAlgNoneToken(claims map[string]any) string {
+	enc := base64.RawURLEncoding
+	claimsBytes, _ := json.Marshal(claims)
+	return enc.EncodeToString([]byte(`{"alg":"none","typ":"JWT"}`)) + "." + enc.EncodeToString(claimsBytes) + "."
 }
 
 // ComputeHMACSHA256 computes lowercase hex HMAC-SHA256(secret, payload).

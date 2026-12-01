@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 )
 
@@ -22,7 +23,9 @@ type Config struct {
 	NATSStream    string
 	NATSDLQStream string
 
-	JWTSecret string
+	UserJWTPublicJWKS string
+	ServicePublicJWKS string
+	AllowDevKeys      bool
 
 	// Upstream service endpoints (trusted config only — never user-supplied).
 	GatewayURL      string
@@ -81,7 +84,9 @@ func Load() Config {
 		NATSStream:    env.EnvString("NATS_STREAM", "NEXUSMART"),
 		NATSDLQStream: env.EnvString("NATS_DLQ_STREAM", "NEXUSMART_DLQ"),
 
-		JWTSecret: env.EnvString("JWT_SECRET", "dev-only-nexusmart-hs256-secret-change-me"),
+		UserJWTPublicJWKS: env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
+		ServicePublicJWKS: env.EnvString("SERVICE_PUBLIC_JWKS", ""),
+		AllowDevKeys:      auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
 
 		GatewayURL:      strings.TrimRight(env.EnvString("GATEWAY_URL", "http://gateway:8080"), "/"),
 		SearchGRPCAddr:  env.EnvString("SEARCH_GRPC_ADDR", "search:50059"),

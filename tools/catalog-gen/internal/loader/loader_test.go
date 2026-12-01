@@ -2,6 +2,9 @@ package loader
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -262,11 +265,18 @@ func (s *fakeProductGRPCServer) AdminReviewProduct(ctx context.Context, req *pro
 }
 
 func TestGRPCLoaderBufconnJWTForwardingAndApprove(t *testing.T) {
-	const jwtSecret = "catalog-gen-bufconn-test-secret"
-
-	authMgr, err := auth.NewManager(jwtSecret, 15*time.Minute)
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
-		t.Fatalf("auth.NewManager: %v", err)
+		t.Fatalf("ed25519.GenerateKey: %v", err)
+	}
+	const kid = "catalog-gen-test-1"
+	privSeedB64 := base64.RawURLEncoding.EncodeToString(priv.Seed())
+	pubB64 := base64.RawURLEncoding.EncodeToString(pub)
+	jwksJSON := fmt.Sprintf(`{"keys":[{"kty":"OKP","crv":"Ed25519","alg":"EdDSA","use":"sig","kid":%q,"x":%q}]}`, kid, pubB64)
+
+	authMgr, err := auth.NewUserVerifier(jwksJSON, false)
+	if err != nil {
+		t.Fatalf("auth.NewUserVerifier: %v", err)
 	}
 
 	lis := bufconn.Listen(1 << 20)
@@ -294,7 +304,7 @@ func TestGRPCLoaderBufconnJWTForwardingAndApprove(t *testing.T) {
 	}
 	defer func() { _ = conn.Close() }()
 
-	adminTok, adminUID, shops, shopTokens, err := MintIsolatedTokens(jwtSecret, []string{"shop-bach-dang", "shop-ha-noi"})
+	adminTok, adminUID, shops, shopTokens, err := MintIsolatedTokens(privSeedB64, kid, jwksJSON, false, []string{"shop-bach-dang", "shop-ha-noi"})
 	if err != nil {
 		t.Fatalf("MintIsolatedTokens: %v", err)
 	}

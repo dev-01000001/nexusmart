@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 )
 
@@ -21,7 +22,10 @@ type Config struct {
 	NATSURL               string
 	NATSStream            string
 	NATSDLQStream         string
-	JWTSecret             string
+	UserJWTPublicJWKS     string
+	ServiceJWTPrivateKey  string
+	ServicePublicJWKS     string
+	AllowDevKeys          bool
 	WebhookSecret         string
 	MaxRedelivery         int32
 	ConfigKey             string
@@ -73,7 +77,10 @@ func Load() Config {
 		NATSURL:               env.EnvString("NATS_URL", "nats://localhost:4222"),
 		NATSStream:            env.EnvString("NATS_STREAM", "NEXUSMART"),
 		NATSDLQStream:         env.EnvString("NATS_DLQ_STREAM", "NEXUSMART_DLQ"),
-		JWTSecret:             env.EnvString("JWT_SECRET", "dev-only-nexusmart-hs256-secret-change-me"),
+		UserJWTPublicJWKS:     env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
+		ServiceJWTPrivateKey:  env.EnvString("SERVICE_JWT_PRIVATE_KEY", ""),
+		ServicePublicJWKS:     env.EnvString("SERVICE_PUBLIC_JWKS", ""),
+		AllowDevKeys:          auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
 		WebhookSecret:         env.EnvString("SHIPPING_WEBHOOK_SECRET", "dev-only-shipping-webhook-hmac-secret"),
 		MaxRedelivery:         int32(maxInt(env.EnvInt("SHIPPING_MAX_REDELIVERY", 3), 1)),
 		ConfigKey:             env.EnvString("SHIPPING_CONFIG_KEY", "ZGV2LW9ubHktc2hpcHBpbmctY29uZmlnLWtleS0zMmI="),

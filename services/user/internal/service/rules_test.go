@@ -12,6 +12,7 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/user/internal/db"
 	"github.com/nexusmart/core/services/user/internal/password"
@@ -794,7 +795,7 @@ func TestAddressCatalogValidation(t *testing.T) {
 	sec := newMemSecurity()
 	pub := &memPublisher{}
 	hasher := password.NewDefaultHasher()
-	authMgr, err := auth.NewManager("test-secret-key-hs256", 15*time.Minute)
+	authMgr, err := authtest.NewManager("test-secret-key-hs256", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("new auth manager: %v", err)
 	}
@@ -908,7 +909,7 @@ func TestResubmitShop_ConcurrentApprovalReturnsConflict(t *testing.T) {
 	sec := newMemSecurity()
 	pub := &memPublisher{}
 	hasher := password.NewDefaultHasher()
-	authMgr, err := auth.NewManager("test-secret-key-hs256", 15*time.Minute)
+	authMgr, err := authtest.NewManager("test-secret-key-hs256", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("new auth manager: %v", err)
 	}

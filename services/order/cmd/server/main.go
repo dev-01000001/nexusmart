@@ -83,9 +83,17 @@ func run() error {
 	defer nc.Close()
 	log.Info("connected to NATS JetStream", "stream", cfg.NATSStream)
 
-	svcMgr, err := auth.NewManager(os.Getenv("SERVICE_JWT_SECRET"), auth.ServiceTokenTTL)
+	jwtMgr, err := auth.NewUserVerifier(cfg.UserJWTPublicJWKS, cfg.AllowDevKeys)
 	if err != nil {
-		return fmt.Errorf("init service token manager (SERVICE_JWT_SECRET): %w", err)
+		return fmt.Errorf("init user JWT verifier: %w", err)
+	}
+
+	svcMgr, err := auth.NewServiceManager(clients.InternalServiceName, cfg.ServiceJWTPrivateKey, cfg.ServicePublicJWKS, auth.ServiceTokenTTL, cfg.AllowDevKeys)
+	if err != nil {
+		return fmt.Errorf("init service JWT manager: %w", err)
+	}
+	if err := auth.CheckDisjointKids(jwtMgr, svcMgr); err != nil {
+		return fmt.Errorf("validate JWT key separation: %w", err)
 	}
 
 	// Dial downstream gRPC services.
@@ -94,11 +102,6 @@ func run() error {
 		return fmt.Errorf("dial downstream grpc clients: %w", err)
 	}
 	defer func() { _ = downstream.Close() }()
-
-	jwtMgr, err := auth.NewManager(cfg.JWTSecret, auth.DefaultAccessTTL)
-	if err != nil {
-		return fmt.Errorf("init auth manager: %w", err)
-	}
 
 	pgStore := store.NewPostgresStore(pool)
 	pgStore.SetLogger(log)

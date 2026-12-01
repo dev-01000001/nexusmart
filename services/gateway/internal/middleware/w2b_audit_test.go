@@ -10,13 +10,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
-	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
 )
 
 func TestW2BAdminAuditRedactsOTPAndBankAccountAndResolvesTargets(t *testing.T) {
-	authMgr, err := auth.NewManager("w2b-audit-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w2b-audit-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

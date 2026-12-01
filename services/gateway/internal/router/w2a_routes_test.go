@@ -19,6 +19,7 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
@@ -399,7 +400,7 @@ func (p *w2aPromotionClient) ListAvailableVouchers(_ context.Context, _ *promoti
 }
 
 func TestW2AOptionalAuthAndSSERevokedBeforeAndRedisError(t *testing.T) {
-	authMgr, err := auth.NewManager("w2a-rev-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w2a-rev-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -570,7 +571,7 @@ func TestW2ASecurityHeaders413AndWebhookRateLimit(t *testing.T) {
 }
 
 func TestW2AReturnsRefundsReconciliationShippingRoutesAndRBAC(t *testing.T) {
-	authMgr, err := auth.NewManager("w2a-routes-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w2a-routes-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -922,7 +923,7 @@ func TestW2AForgotAndResetPasswordResponseShape(t *testing.T) {
 }
 
 func TestW2AShippingLabelProxyAuthAndRevocation(t *testing.T) {
-	authMgr, err := auth.NewManager("w2a-label-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w2a-label-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -985,7 +986,7 @@ func TestW2AShippingLabelProxyAuthAndRevocation(t *testing.T) {
 }
 
 func TestW2ASecurityHeadersSingleValueAcrossAllProxies(t *testing.T) {
-	authMgr, err := auth.NewManager("w2a-proxy-hdr-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w2a-proxy-hdr-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

@@ -16,6 +16,7 @@ import (
 
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/product/internal/store"
 )
 
@@ -323,8 +324,8 @@ func TestW3A_D2_GetSKUsBatch_RedactionMatrix(t *testing.T) {
 	// End-to-end gRPC interceptor verification (bufconn): spoofed metadata cannot bypass redaction,
 	// while signed owner/admin JWTs see full hidden SKU and signed buyer/other-seller JWTs see redacted SKU.
 	t.Run("GRPCInterceptor_RedactionEnforcement", func(t *testing.T) {
-		users, _ := auth.NewManager("w3a-d2-user-key", 15*time.Minute)
-		svcMgr, _ := auth.NewManager("w3a-d2-svc-key", auth.ServiceTokenTTL)
+		users, _ := authtest.NewManager("w3a-d2-user-key", 15*time.Minute)
+		svcMgr, _ := authtest.NewServiceVerifier("w3a-d2-svc-key")
 
 		lis := bufconn.Listen(1 << 20)
 		gs := grpc.NewServer(grpc.ChainUnaryInterceptor(auth.GRPCUnaryServerInterceptor(users, svcMgr)))

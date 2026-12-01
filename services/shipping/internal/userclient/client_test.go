@@ -7,6 +7,7 @@ import (
 
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -45,11 +46,11 @@ func (f *fakeUserServer) GetAddress(ctx context.Context, req *userv1.GetAddressR
 }
 
 func TestClient_GetShopPickupCodesWithRealAuthInterceptor(t *testing.T) {
-	userMgr, err := auth.NewManager("test-user-secret", auth.DefaultAccessTTL)
+	userMgr, err := authtest.NewManager("test-user-secret", auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("NewManager(user): %v", err)
 	}
-	svcMgr, err := auth.NewManager("test-service-secret", auth.ServiceTokenTTL)
+	svcMgr, err := authtest.NewServiceManager("shipping-service", "test-service-secret", auth.ServiceTokenTTL)
 	if err != nil {
 		t.Fatalf("NewManager(svc): %v", err)
 	}

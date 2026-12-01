@@ -2,19 +2,13 @@ package e2e
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/google/uuid"
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -46,29 +40,8 @@ func shpW2BShippingGRPCAddr() string {
 	return "localhost:50057"
 }
 
-func shpW2BServiceJWTSecret() string {
-	if v := strings.TrimSpace(os.Getenv("SERVICE_JWT_SECRET")); v != "" {
-		return v
-	}
-	return "dev-only-nexusmart-service-hs256-secret-change-me"
-}
-
 func shpW2BMintServiceToken(serviceName string) string {
-	enc := base64.RawURLEncoding
-	now := time.Now().Unix()
-	claims, _ := json.Marshal(map[string]any{
-		"sub":     serviceName,
-		"role":    "admin",
-		"service": serviceName,
-		"iss":     "nexusmart",
-		"jti":     uuid.NewString(),
-		"iat":     now,
-		"exp":     now + 60,
-	})
-	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
-	mac := hmac.New(sha256.New, []byte(shpW2BServiceJWTSecret()))
-	_, _ = mac.Write([]byte(unsigned))
-	return unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+	return MintServiceToken(serviceName)
 }
 
 func shpW2BAuthCtx(ctx context.Context, token string) context.Context {
@@ -163,7 +136,7 @@ func TestE2E_ShippingW2BFreeshipSettings(t *testing.T) {
 	env := getEnv()
 	shipClient := shpW2BDialShipping(t)
 	buyer := env.registerVerifyAndLogin(t, "shpw2b-buyer")
-	orderSvcTok := shpW2BMintServiceToken("order")
+	orderSvcTok := shpW2BMintServiceToken("order-service")
 
 	t.Run("GRPCShopFreeshipValidationPersistenceAndOrderAccess", func(t *testing.T) {
 		seller := shpW2BCreateSeller(t, env, "shpw2b-grpc")

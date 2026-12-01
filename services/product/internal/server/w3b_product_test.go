@@ -23,6 +23,7 @@ import (
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/product/internal/events"
 	"github.com/nexusmart/core/services/product/internal/resilience"
 	"github.com/nexusmart/core/services/product/internal/store"
@@ -944,8 +945,8 @@ func TestW3B_DiscontinuedStub_E13(t *testing.T) {
 }
 
 func TestW3B_GRPCTrust_NewRPCs(t *testing.T) {
-	users, _ := auth.NewManager("w3b-user-key", 15*time.Minute)
-	svc, _ := auth.NewManager("w3b-service-key", auth.ServiceTokenTTL)
+	users, _ := authtest.NewManager("w3b-user-key", 15*time.Minute)
+	svc, _ := authtest.NewServiceManager("order-service", "w3b-service-key", auth.ServiceTokenTTL)
 
 	lis := bufconn.Listen(1 << 20)
 	gs := grpc.NewServer(grpc.ChainUnaryInterceptor(auth.GRPCUnaryServerInterceptor(users, svc)))

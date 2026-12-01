@@ -21,6 +21,7 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"google.golang.org/grpc"
@@ -865,7 +866,7 @@ func (s *w2bShippingClient) CalculateFee(_ context.Context, in *shippingv1.Calcu
 
 func newW2BTestHarness(t *testing.T) (http.Handler, *auth.Manager, *w2bUserClient, *w2bProductClient, *w2bPromotionClient, *w2bOrderClient, *w2bPaymentClient, *w2bShippingClient) {
 	t.Helper()
-	authMgr, err := auth.NewManager("w2b-user-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("w2b-user-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

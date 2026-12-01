@@ -2,14 +2,9 @@ package e2e
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,28 +18,10 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
-// promoMintServiceToken mints a short-lived internal service token matching pkg/common/auth.SignServiceToken
+// promoMintServiceToken mints a short-lived EdDSA internal service token matching pkg/common/auth.SignServiceToken
 // (ServiceRole = "admin", service = serviceName) for direct internal gRPC calls.
 func promoMintServiceToken(serviceName string) string {
-	secret := strings.TrimSpace(os.Getenv("SERVICE_JWT_SECRET"))
-	if secret == "" {
-		secret = "dev-only-nexusmart-service-hs256-secret-change-me"
-	}
-	enc := base64.RawURLEncoding
-	now := time.Now().Unix()
-	claims, _ := json.Marshal(map[string]any{
-		"sub":     serviceName,
-		"role":    "admin",
-		"service": serviceName,
-		"iss":     "nexusmart",
-		"jti":     uuid.NewString(),
-		"iat":     now,
-		"exp":     now + 300,
-	})
-	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
-	mac := hmac.New(sha256.New, []byte(secret))
-	_, _ = mac.Write([]byte(unsigned))
-	return unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+	return MintServiceToken(serviceName)
 }
 
 // promoOrderServiceToken mints a short-lived internal service token identifying order-service

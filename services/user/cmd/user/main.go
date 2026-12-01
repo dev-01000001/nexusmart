@@ -111,14 +111,17 @@ func run(cfg config.Config, log *slog.Logger) error {
 		return fmt.Errorf("init nats publisher: %w", err)
 	}
 
-	authMgr, err := auth.NewManager(cfg.JWTSecret, cfg.JWTAccessTTL)
+	authMgr, err := auth.NewUserSigner(cfg.UserJWTPrivateKey, cfg.UserJWTKID, cfg.UserJWTPublicJWKS, cfg.JWTAccessTTL, cfg.AllowDevKeys)
 	if err != nil {
-		return fmt.Errorf("init auth manager: %w", err)
+		return fmt.Errorf("init user JWT signer: %w", err)
 	}
 
-	svcMgr, err := auth.NewManager(os.Getenv("SERVICE_JWT_SECRET"), auth.ServiceTokenTTL)
+	svcMgr, err := auth.NewServiceVerifier(cfg.ServicePublicJWKS, cfg.AllowDevKeys)
 	if err != nil {
-		return fmt.Errorf("init service token manager (SERVICE_JWT_SECRET): %w", err)
+		return fmt.Errorf("init service JWT verifier: %w", err)
+	}
+	if err := auth.CheckDisjointKids(authMgr, svcMgr); err != nil {
+		return fmt.Errorf("validate JWT key separation: %w", err)
 	}
 
 	store := db.NewSQLStore(pool)

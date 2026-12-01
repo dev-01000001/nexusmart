@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
 )
 
 func TestW3BRateLimitPhoneOTP(t *testing.T) {
-	authMgr, err := auth.NewManager("gw-phone-otp-rl-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("gw-phone-otp-rl-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestW3BRateLimitPhoneOTP(t *testing.T) {
 }
 
 func TestW3BRateLimitShippingFee_E17Bis(t *testing.T) {
-	authMgr, err := auth.NewManager("gw-ship-fee-rl-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("gw-ship-fee-rl-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

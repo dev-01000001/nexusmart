@@ -7,6 +7,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/order/internal/config"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -38,7 +39,7 @@ func TestRetryIdempotent_RetriesTransientAndStopsOnPermanent(t *testing.T) {
 }
 
 func TestWithInternalAdminContext_SendsServiceTokenNotBuyerJWT(t *testing.T) {
-	svc, _ := auth.NewManager("order-test-service-key", auth.ServiceTokenTTL)
+	svc, _ := authtest.NewServiceManager("order-service", "order-test-service-key", auth.ServiceTokenTTL)
 	buyerCtx := auth.WithClaims(context.Background(), &auth.Claims{
 		Role:             "buyer",
 		ShopID:           "shop-buyer",
@@ -90,7 +91,7 @@ func TestWithInternalAdminContext_SendsServiceTokenNotBuyerJWT(t *testing.T) {
 }
 
 func TestDialAll_CloseAndRetryContextCancel(t *testing.T) {
-	svc, _ := auth.NewManager("dial-test-svc-key", auth.ServiceTokenTTL)
+	svc, _ := authtest.NewServiceManager("order-service", "dial-test-svc-key", auth.ServiceTokenTTL)
 	cfg := config.Load()
 	b, err := DialAll(cfg, svc)
 	if err != nil {

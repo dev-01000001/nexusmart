@@ -14,7 +14,9 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/coder/websocket"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/chat/internal/hub"
 	"github.com/nexusmart/core/services/chat/internal/service"
 	"github.com/nexusmart/core/services/chat/internal/store"
@@ -57,7 +59,7 @@ func TestWebSocketAuthFramesSyncPermissionsAndMultiInstance(t *testing.T) {
 	defer rdb.Close()
 
 	const secret = "ws-unit-test-secret"
-	jwtMgr, err := auth.NewManager(secret, auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager(secret, auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("jwt manager: %v", err)
 	}
@@ -276,7 +278,7 @@ func TestWebSocketOriginPolicyTicketVsCookie(t *testing.T) {
 	defer rdb.Close()
 
 	const secret = "ws-origin-test-secret"
-	jwtMgr, err := auth.NewManager(secret, auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager(secret, auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("jwt manager: %v", err)
 	}
@@ -415,7 +417,7 @@ func TestWebSocketRevokedBeforeBlocksOldTokensAndAllowsFreshTokens(t *testing.T)
 	defer rdb.Close()
 
 	const secret = "ws-revoked-before-secret"
-	jwtMgr, err := auth.NewManager(secret, auth.DefaultAccessTTL)
+	jwtMgr, err := authtest.NewManager(secret, auth.DefaultAccessTTL)
 	if err != nil {
 		t.Fatalf("jwt manager: %v", err)
 	}
@@ -561,5 +563,187 @@ func TestClassifyFrameErrorSanitizesInternalDetails(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestWebSocketBearerWSTokenAndUserJWTAuth(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rdb.Close()
+
+	const (
+		userKeyLabel = "ws-bearer-user-eddsa-label"
+		ticketSecret = "ws-bearer-chat-only-hmac-secret"
+	)
+	jwtMgr, err := authtest.NewManager(userKeyLabel, auth.DefaultAccessTTL)
+	if err != nil {
+		t.Fatalf("authtest.NewManager: %v", err)
+	}
+	ticketMgr, err := ticket.NewManager(rdb, ticketSecret, 60*time.Second)
+	if err != nil {
+		t.Fatalf("ticket.NewManager: %v", err)
+	}
+	otherTicketMgr, err := ticket.NewManager(rdb, "different-chat-hmac-secret", 60*time.Second)
+	if err != nil {
+		t.Fatalf("ticket.NewManager(other): %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	st := store.NewMemStore()
+	h := hub.New(rdb, "ws-tok-inst", nil, nil)
+	go h.Run(ctx)
+	waitCtx, waitCancel := context.WithTimeout(ctx, 3*time.Second)
+	defer waitCancel()
+	if err := h.WaitSubscribed(waitCtx); err != nil {
+		t.Fatalf("hub subscribe: %v", err)
+	}
+
+	svc := service.NewChatService(st, h, ticketMgr, nil, nil)
+	handler := NewHandler(svc, h, jwtMgr, ticketMgr, Config{
+		SiteRootDomain:  "nexusmart.localhost",
+		PingInterval:    2 * time.Second,
+		ShutdownCtx:     ctx,
+		WSTokenVerifier: ticketMgr,
+	}, nil)
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http")
+
+	// Mint real user EdDSA JWT and exchange a WS ticket to obtain a chat-only HS256 ws_token.
+	sellerJWT, _, _, err := jwtMgr.SignAccessToken("seller-ws-1", "seller", "shop-ws-1")
+	if err != nil {
+		t.Fatalf("SignAccessToken: %v", err)
+	}
+	sellerClaims, err := jwtMgr.VerifyAccessToken(sellerJWT)
+	if err != nil {
+		t.Fatalf("VerifyAccessToken: %v", err)
+	}
+	rawTicket, _, err := svc.CreateWSTicket(ctx, sellerClaims)
+	if err != nil {
+		t.Fatalf("CreateWSTicket: %v", err)
+	}
+	redeemed, err := svc.ExchangeWSTicket(ctx, rawTicket)
+	if err != nil {
+		t.Fatalf("ExchangeWSTicket: %v", err)
+	}
+	if _, verifyAsUserErr := jwtMgr.VerifyAccessToken(redeemed.WSToken); verifyAsUserErr == nil {
+		t.Fatal("ws_token must NOT be verifiable by EdDSA user jwtMgr")
+	}
+
+	// 1. Valid Bearer ws_token (forwarded by gateway after ExchangeWSTicket) -> accepted.
+	wsConn, _, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + redeemed.WSToken}},
+	})
+	if err != nil {
+		t.Fatalf("valid Bearer ws_token dial failed: %v", err)
+	}
+	frame := readJSONFrame(ctx, t, wsConn)
+	_ = wsConn.CloseNow()
+	if frame["type"] != "connected" || frame["user_id"] != "seller-ws-1" || frame["shop_id"] != "shop-ws-1" {
+		t.Fatalf("unexpected connected frame for ws_token: %+v", frame)
+	}
+
+	// 2. End-user EdDSA JWT via Bearer -> still accepted.
+	userConn, _, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + sellerJWT}},
+	})
+	if err != nil {
+		t.Fatalf("valid Bearer user JWT dial failed: %v", err)
+	}
+	uFrame := readJSONFrame(ctx, t, userConn)
+	_ = userConn.CloseNow()
+	if uFrame["type"] != "connected" || uFrame["user_id"] != "seller-ws-1" || uFrame["shop_id"] != "shop-ws-1" {
+		t.Fatalf("unexpected connected frame for user JWT: %+v", uFrame)
+	}
+
+	// 3. ws_token signed with a different secret -> 401.
+	otherRawTicket, _, err := otherTicketMgr.Create(ctx, sellerClaims)
+	if err != nil {
+		t.Fatalf("otherTicketMgr.Create: %v", err)
+	}
+	otherRedeemed, err := otherTicketMgr.Redeem(ctx, otherRawTicket)
+	if err != nil {
+		t.Fatalf("otherTicketMgr.Redeem: %v", err)
+	}
+
+	// 4. Expired ws_token signed with the real ticketSecret -> 401.
+	now := time.Now().UTC()
+	expiredWSTok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, auth.Claims{
+		Role:   "seller",
+		ShopID: "shop-ws-1",
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   "seller-ws-1",
+			ID:        "jti-expired-ws",
+			IssuedAt:  jwt.NewNumericDate(now.Add(-5 * time.Minute)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(-1 * time.Minute)),
+			Issuer:    "nexusmart-chat-ws",
+		},
+	}).SignedString([]byte(ticketSecret))
+	if err != nil {
+		t.Fatalf("sign expired ws_token: %v", err)
+	}
+
+	// 5. Wrong alg (HS384 & alg=none) -> 401.
+	hs384WSTok, err := jwt.NewWithClaims(jwt.SigningMethodHS384, auth.Claims{
+		Role:   "seller",
+		ShopID: "shop-ws-1",
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   "seller-ws-1",
+			ID:        "jti-hs384-ws",
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(2 * time.Minute)),
+			Issuer:    "nexusmart-chat-ws",
+		},
+	}).SignedString([]byte(ticketSecret))
+	if err != nil {
+		t.Fatalf("sign hs384 ws_token: %v", err)
+	}
+	algNoneWSTok, err := jwt.NewWithClaims(jwt.SigningMethodNone, auth.Claims{
+		Role: "buyer",
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   "buyer-none",
+			ID:        "jti-none-ws",
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(2 * time.Minute)),
+			Issuer:    "nexusmart-chat-ws",
+		},
+	}).SignedString(jwt.UnsafeAllowNoneSignatureType)
+	if err != nil {
+		t.Fatalf("sign alg=none ws_token: %v", err)
+	}
+
+	badBearerTokens := map[string]string{
+		"wrong_secret_ws_token": otherRedeemed.WSToken,
+		"expired_ws_token":      expiredWSTok,
+		"hs384_ws_token":        hs384WSTok,
+		"alg_none_ws_token":     algNoneWSTok,
+	}
+	for name, badTok := range badBearerTokens {
+		if _, resp, dErr := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+			HTTPHeader: http.Header{"Authorization": []string{"Bearer " + badTok}},
+		}); dErr == nil || resp == nil || resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("%s: expected HTTP 401, got resp=%v err=%v", name, resp, dErr)
+		}
+	}
+
+	// 6. ws_token sent via BFF Cookie must be rejected with 401 (cookies only accept EdDSA user JWT).
+	if _, resp, dErr := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Cookie": []string{"nm_at=" + redeemed.WSToken}},
+	}); dErr == nil || resp == nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("ws_token via Cookie: expected HTTP 401, got resp=%v err=%v", resp, dErr)
+	}
+
+	// 7. Revoked ws_token JTI -> 401 (revocation still enforced on ws_token branch).
+	wsClaims, err := ticketMgr.VerifyWSToken(redeemed.WSToken)
+	if err != nil {
+		t.Fatalf("VerifyWSToken: %v", err)
+	}
+	_ = mr.Set("user:revoked_jti:"+wsClaims.JTI(), "1")
+	if _, resp, dErr := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + redeemed.WSToken}},
+	}); dErr == nil || resp == nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("revoked ws_token JTI: expected HTTP 401, got resp=%v err=%v", resp, dErr)
 	}
 }

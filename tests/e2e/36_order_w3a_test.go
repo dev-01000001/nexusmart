@@ -1,10 +1,6 @@
 package e2e
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"sync"
@@ -56,26 +52,13 @@ func ordW3aAssertCheckoutFailed(t *testing.T, resp *RawResponse, wantReasonSubst
 	}
 }
 
-// ordW3aMintRolelessBuyerJWT signs an HS256 user JWT with sub=userID and empty role.
+// ordW3aMintRolelessBuyerJWT signs an EdDSA user JWT with sub=userID and empty role.
 // Go services (order/user/product/shipping) accept any verified user JWT with non-empty sub,
 // while payment's GrpcAuth rejects empty role with Unauthenticated — deterministically
 // triggering a post-persist CreatePayment failure so order persists the cancelled order and
 // marks checkout_groups.status='FAILED' for D11(iii) verification without touching the DB.
-func ordW3aMintRolelessBuyerJWT(secret, userID string) string {
-	enc := base64.RawURLEncoding
-	now := time.Now().Unix()
-	claims, _ := json.Marshal(map[string]any{
-		"sub":  userID,
-		"role": "",
-		"iss":  "nexusmart",
-		"jti":  uuid.NewString(),
-		"iat":  now,
-		"exp":  now + 120,
-	})
-	unsigned := enc.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc.EncodeToString(claims)
-	mac := hmac.New(sha256.New, []byte(secret))
-	_, _ = mac.Write([]byte(unsigned))
-	return unsigned + "." + enc.EncodeToString(mac.Sum(nil))
+func ordW3aMintRolelessBuyerJWT(userPrivateKey, userID string) string {
+	return MintRolelessAccessToken(userPrivateKey, userID)
 }
 
 func ordW3aCountBuyerOrders(t *testing.T, env *testEnv, buyerToken string) int64 {
@@ -297,7 +280,7 @@ func TestE2E_OrderWave3a(t *testing.T) {
 		stockBeforeD11 := env.getProductSKU(t, d11Prod.ID, d11SKU.ID).AvailableStock
 
 		ordClient := ordW2bDialOrderGRPC(t)
-		rolelessTok := ordW3aMintRolelessBuyerJWT(env.cfg.JWTSecret, buyer.UserID)
+		rolelessTok := ordW3aMintRolelessBuyerJWT(env.cfg.UserJWTPrivateKey, buyer.UserID)
 		_, grpcErr := ordClient.CreateCheckout(ordW2bAuthCtx(ctx, rolelessTok), &orderv1.CreateCheckoutRequest{
 			SalesChannel:   "MARKETPLACE",
 			IdempotencyKey: idemPersisted,

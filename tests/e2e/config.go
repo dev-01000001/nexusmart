@@ -59,9 +59,12 @@ type Config struct {
 	ZaloPayKey1            string
 	ZaloPayKey2            string
 	LargeRefundApprovalVND int64
-	// JWTSecret is the dev user-token key, used only to mint buyer tokens for the direct-gRPC flash-sale burst.
-	JWTSecret        string
-	ServiceJWTSecret string
+	// EdDSA (Ed25519) JWT signing keys & JWKS loaded from environment (dev-keys.env / .env).
+	UserJWTPrivateKey  string
+	UserJWTKID         string
+	UserJWTPublicJWKS  string
+	ServicePublicJWKS  string
+	ServicePrivateKeys map[string]string
 
 	ShippingTestFaultInjection      bool
 	ShippingCreateRetryMax          int
@@ -131,8 +134,23 @@ func LoadConfig() Config {
 		ZaloPayKey1:            envOr("ZALOPAY_KEY1", "dev-only-zalopay-mock-key1"),
 		ZaloPayKey2:            envOr("ZALOPAY_KEY2", "dev-only-zalopay-mock-key2"),
 		LargeRefundApprovalVND: int64(envInt("PAYMENT_LARGE_REFUND_APPROVAL_VND", 5000000)),
-		JWTSecret:              envOr("JWT_SECRET", "dev-only-nexusmart-hs256-secret-change-me"),
-		ServiceJWTSecret:       envOr("SERVICE_JWT_SECRET", "dev-only-nexusmart-service-hs256-secret-change-me"),
+		UserJWTPrivateKey:      strings.TrimSpace(os.Getenv("USER_JWT_PRIVATE_KEY")),
+		UserJWTKID:             envOr("USER_JWT_KID", "user-dev-1"),
+		UserJWTPublicJWKS:      strings.TrimSpace(os.Getenv("USER_JWT_PUBLIC_JWKS")),
+		ServicePublicJWKS:      strings.TrimSpace(os.Getenv("SERVICE_PUBLIC_JWKS")),
+		ServicePrivateKeys: map[string]string{
+			"order-service":        strings.TrimSpace(os.Getenv("ORDER_SERVICE_JWT_PRIVATE_KEY")),
+			"product-service":      strings.TrimSpace(os.Getenv("PRODUCT_SERVICE_JWT_PRIVATE_KEY")),
+			"promotion-service":    strings.TrimSpace(os.Getenv("PROMOTION_SERVICE_JWT_PRIVATE_KEY")),
+			"shipping-service":     strings.TrimSpace(os.Getenv("SHIPPING_SERVICE_JWT_PRIVATE_KEY")),
+			"notification-service": strings.TrimSpace(os.Getenv("NOTIFICATION_SERVICE_JWT_PRIVATE_KEY")),
+			"search-service":       strings.TrimSpace(os.Getenv("SEARCH_SERVICE_JWT_PRIVATE_KEY")),
+			"payment-service":      strings.TrimSpace(os.Getenv("PAYMENT_SERVICE_JWT_PRIVATE_KEY")),
+			"chat-service":         strings.TrimSpace(os.Getenv("CHAT_SERVICE_JWT_PRIVATE_KEY")),
+			"user-service":         strings.TrimSpace(os.Getenv("USER_SERVICE_JWT_PRIVATE_KEY")),
+			"cart-service":         strings.TrimSpace(os.Getenv("CART_SERVICE_JWT_PRIVATE_KEY")),
+			"assistant-service":    strings.TrimSpace(os.Getenv("ASSISTANT_SERVICE_JWT_PRIVATE_KEY")),
+		},
 
 		ShippingTestFaultInjection:      envBool("SHIPPING_TEST_FAULT_INJECTION", false),
 		ShippingCreateRetryMax:          envInt("SHIPPING_CREATE_RETRY_MAX", 8),

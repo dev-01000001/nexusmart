@@ -13,6 +13,7 @@ import (
 	assistantv1 "github.com/nexusmart/core/gen/go/nexusmart/assistant/v1"
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/pkg/common/telemetry"
@@ -155,7 +156,7 @@ func TestGatewayAssistantRoutesSSEAuthRBACAndNoShadowing(t *testing.T) {
 	}
 	defer func() { _ = shutdown(context.Background()) }()
 
-	authMgr, err := auth.NewManager("assistant-router-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("assistant-router-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -342,7 +343,7 @@ func TestGatewayAssistantSSETrustedProxyClientIP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseTrustedProxies: %v", err)
 	}
-	authMgr, err := auth.NewManager("assistant-ip-test-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("assistant-ip-test-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -405,7 +406,7 @@ func TestGatewayAssistantSSETrustedProxyClientIP(t *testing.T) {
 }
 
 func TestGatewayReviewSummaryProductValidation(t *testing.T) {
-	authMgr, err := auth.NewManager("review-summary-validation-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("review-summary-validation-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}
@@ -550,7 +551,7 @@ func TestGatewayReviewSummaryProductValidation(t *testing.T) {
 }
 
 func TestGatewayReviewSummaryShopIDIsolation(t *testing.T) {
-	authMgr, err := auth.NewManager("review-summary-shop-secret", 15*time.Minute)
+	authMgr, err := authtest.NewManager("review-summary-shop-secret", 15*time.Minute)
 	if err != nil {
 		t.Fatalf("auth.NewManager: %v", err)
 	}

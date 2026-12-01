@@ -13,26 +13,30 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 	"github.com/nexusmart/core/tools/catalog-gen/internal/generator"
 	"github.com/nexusmart/core/tools/catalog-gen/internal/loader"
 )
 
 type cliConfig struct {
-	mode            string
-	count           int
-	concurrency     int
-	seed            uint64
-	approve         bool
-	dryRun          bool
-	gatewayURL      string
-	productGRPCAddr string
-	shopIDs         string
-	jwtSecret       string
-	adminEmail      string
-	adminPassword   string
-	sellerPassword  string
-	sellerEmails    string
+	mode              string
+	count             int
+	concurrency       int
+	seed              uint64
+	approve           bool
+	dryRun            bool
+	gatewayURL        string
+	productGRPCAddr   string
+	shopIDs           string
+	userJWTPrivateKey string
+	userJWTKID        string
+	userJWTPublicJWKS string
+	allowDevKeys      bool
+	adminEmail        string
+	adminPassword     string
+	sellerPassword    string
+	sellerEmails      string
 }
 
 func main() {
@@ -53,7 +57,10 @@ func parseFlags() cliConfig {
 	flag.StringVar(&cfg.gatewayURL, "gateway-url", env.EnvString("GATEWAY_URL", "http://localhost:28080"), "Gateway base URL for REST auth/discovery/ingestion")
 	flag.StringVar(&cfg.productGRPCAddr, "product-grpc-addr", env.EnvString("PRODUCT_GRPC_ADDR", "localhost:50052"), "ProductService gRPC address for --mode=grpc")
 	flag.StringVar(&cfg.shopIDs, "shop-ids", "", "Comma-separated shop IDs for isolated gRPC mode or dry-run override")
-	flag.StringVar(&cfg.jwtSecret, "jwt-secret", env.EnvString("JWT_SECRET", ""), "HS256 JWT secret for isolated gRPC mode (used when --shop-ids is set)")
+	flag.StringVar(&cfg.userJWTPrivateKey, "user-jwt-private-key", env.EnvString("USER_JWT_PRIVATE_KEY", ""), "Ed25519 user JWT private key seed (base64url) for isolated gRPC mode (used when --shop-ids is set)")
+	flag.StringVar(&cfg.userJWTKID, "user-jwt-kid", env.EnvString("USER_JWT_KID", ""), "Ed25519 user JWT signing kid for isolated gRPC mode")
+	flag.StringVar(&cfg.userJWTPublicJWKS, "user-jwt-public-jwks", env.EnvString("USER_JWT_PUBLIC_JWKS", ""), "Ed25519 user JWT public JWKS JSON for isolated gRPC mode")
+	flag.BoolVar(&cfg.allowDevKeys, "allow-dev-keys", auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")), "Allow embedded dev keys when minting tokens (ALLOW_DEV_KEYS=true)")
 	flag.StringVar(&cfg.adminEmail, "admin-email", env.EnvString("ADMIN_BOOTSTRAP_EMAIL", "admin@nexusmart.local"), "Admin login email")
 	flag.StringVar(&cfg.adminPassword, "admin-password", env.EnvString("ADMIN_BOOTSTRAP_PASSWORD", "AdminDevPassword123!"), "Admin login password")
 	flag.StringVar(&cfg.sellerPassword, "seller-password", env.EnvString("SEED_SELLER_PASSWORD", "SellerDemo123!"), "Seeded seller login password")
@@ -228,11 +235,17 @@ func runGRPC(
 	)
 
 	if explicitShops := splitCSV(cfg.shopIDs); len(explicitShops) > 0 {
-		if strings.TrimSpace(cfg.jwtSecret) == "" {
-			return errors.New("--jwt-secret (or JWT_SECRET) is required when using --shop-ids in isolated gRPC mode")
+		if strings.TrimSpace(cfg.userJWTPrivateKey) == "" || strings.TrimSpace(cfg.userJWTKID) == "" || strings.TrimSpace(cfg.userJWTPublicJWKS) == "" {
+			return errors.New("--user-jwt-private-key, --user-jwt-kid, and --user-jwt-public-jwks (or USER_JWT_PRIVATE_KEY/USER_JWT_KID/USER_JWT_PUBLIC_JWKS) are required when using --shop-ids in isolated gRPC mode")
 		}
 		var err error
-		adminToken, adminUserID, shops, shopTokens, err = loader.MintIsolatedTokens(cfg.jwtSecret, explicitShops)
+		adminToken, adminUserID, shops, shopTokens, err = loader.MintIsolatedTokens(
+			cfg.userJWTPrivateKey,
+			cfg.userJWTKID,
+			cfg.userJWTPublicJWKS,
+			cfg.allowDevKeys,
+			explicitShops,
+		)
 		if err != nil {
 			return err
 		}
