@@ -823,7 +823,7 @@ test("renderAssistantMarkdown formats bold, bullet lists, plain inline code, and
   );
 });
 
-test("renderAssistantMarkdown allows only real site internal links, preserves UUID in href, and renders /policies/<slug>, unknown routes, and https/XSS/javascript: as plain text", () => {
+test("renderAssistantMarkdown allows only real site internal links, preserves UUID in href, rewrites /policies/<slug> to /policies#info-policies, and renders unknown routes and https/XSS/javascript: as plain text", () => {
   assert.equal(sanitizeAssistantLinkUrl("/products/ao-thun"), "/products/ao-thun");
   assert.equal(sanitizeAssistantLinkUrl("/products/ao-thun?a=1#b"), "/products/ao-thun?a=1#b");
   assert.equal(sanitizeAssistantLinkUrl("/collections/bst-he"), "/collections/bst-he");
@@ -835,10 +835,16 @@ test("renderAssistantMarkdown allows only real site internal links, preserves UU
     "/pages/huong-dan-chon-size"
   );
   assert.equal(sanitizeAssistantLinkUrl("/policies#returns"), "/policies#returns");
-  // Non-existent internal routes (including /policies/<slug>#<anchor> from RAG) must render as plain text
+  // UC-AI11: Policy RAG links /policies/<slug>#<anchor> rewrite to the real storefront /policies#info-policies route
+  assert.equal(
+    sanitizeAssistantLinkUrl("/policies/returns#thoi-han-va-dieu-kien-doi-tra"),
+    "/policies#info-policies"
+  );
+  assert.equal(sanitizeAssistantLinkUrl("/policies/shipping#ghn"), "/policies#info-policies");
+  assert.equal(sanitizeAssistantLinkUrl("/policies/warranty"), "/policies#info-policies");
+  // Non-existent internal routes (including multi-segment /policies/a/b) must render as plain text
   for (const nonSiteInternal of [
-    "/policies/returns#thoi-han-va-dieu-kien-doi-tra",
-    "/policies/shipping#ghn",
+    "/policies/returns/nested",
     "/p/ok?a=1#b",
     "/products/a/b/c",
     "/seller/orders",
@@ -908,13 +914,25 @@ test("renderAssistantMarkdown allows only real site internal links, preserves UU
   assert.match(xssHtml, /<li>HTTPS ngoài và Proto-rel<\/li>/);
   assert.match(xssHtml, /<li>Chuẩn hoá lách<\/li>/);
 
-  // F-08: Policy RAG citation markdown links (/policies/<slug>#<anchor>) must render as plain text, not 404 <a> links
+  // UC-AI11: Policy RAG citation markdown links (/policies/<slug>#<anchor>) rewrite to real storefront /policies#info-policies instead of 404
   const policyMd =
     "Nguồn tham khảo: [Chính sách đổi trả – Điều kiện đổi trả](/policies/returns#dieu-kien-doi-tra). Xem thêm tại [Giỏ hàng](/cart).";
   const policyHtml = renderToStaticMarkup(renderAssistantMarkdown(policyMd));
   assert.equal(policyHtml.includes("/policies/returns"), false);
-  assert.match(policyHtml, /Chính sách đổi trả – Điều kiện đổi trả\./);
+  assert.match(
+    policyHtml,
+    /<a href="\/policies#info-policies">Chính sách đổi trả – Điều kiện đổi trả<\/a>\./
+  );
   assert.match(policyHtml, /<a href="\/cart">Giỏ hàng<\/a>/);
+
+  // Unknown multi-segment policy paths or non-existent routes still render as plain text
+  const invalidPolicyHtml = renderToStaticMarkup(
+    renderAssistantMarkdown(
+      "Xem [Đường dẫn lạ](/policies/returns/extra) hoặc [Trang lạ](/khong-ton-tai)."
+    )
+  );
+  assert.equal(invalidPolicyHtml.includes("<a "), false);
+  assert.match(invalidPolicyHtml, /Đường dẫn lạ hoặc Trang lạ\./);
 });
 
 test("renderAssistantMarkdown runs in linear time (< 500ms) on 20,000-char adversarial ReDoS inputs", () => {

@@ -38,12 +38,20 @@ import {
   type SiteAssistantWidgetProps,
 } from "./assistantTypes";
 import { renderAssistantMarkdown } from "./assistantMarkdown";
-import { buildBuyerAssistantChatPayload } from "./buyerChatRequest";
+import {
+  buildBuyerAssistantChatPayload,
+  buildBuyerAssistantFeedbackPayload,
+  formatBuyerHandoffReceipt,
+  type BuyerHandoffReceipt,
+} from "./buyerChatRequest";
 import { createSseParser } from "./sseParser";
 
 interface HandoffApiResponse {
   conversation_id: string;
   summary?: string;
+  ticket_id?: string;
+  status?: string;
+  within_business_hours?: boolean;
   estimated_response?: string;
 }
 
@@ -157,7 +165,7 @@ export function SiteAssistantWidget({
   const [handoffBusy, setHandoffBusy] = useState(false);
   const [handoffError, setHandoffError] = useState<string | null>(null);
   const [handoffLoginHint, setHandoffLoginHint] = useState(false);
-  const [handoffSummary, setHandoffSummary] = useState<string | null>(null);
+  const [handoffReceipt, setHandoffReceipt] = useState<BuyerHandoffReceipt | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -208,7 +216,7 @@ export function SiteAssistantWidget({
       setStreaming(false);
       setHandoffError(null);
       setHandoffLoginHint(false);
-      setHandoffSummary(null);
+      setHandoffReceipt(null);
     }
   }, [shopId]);
 
@@ -559,9 +567,12 @@ export function SiteAssistantWidget({
         return;
       }
 
-      const serverMessageId = (target.serverMessageId ?? "").trim();
-      const conversationId = (target.conversationId ?? conversationIdRef.current ?? "").trim();
-      if (!serverMessageId || !conversationId) {
+      const feedbackPayload = buildBuyerAssistantFeedbackPayload({
+        conversationId: target.conversationId ?? conversationIdRef.current,
+        messageId: target.serverMessageId,
+        choice,
+      });
+      if (!feedbackPayload) {
         return;
       }
 
@@ -597,11 +608,7 @@ export function SiteAssistantWidget({
       try {
         await api<{ ok: boolean }>("/api/assistant/feedback", {
           method: "POST",
-          body: {
-            conversation_id: conversationId,
-            message_id: serverMessageId,
-            helpful: choice === "helpful",
-          },
+          body: feedbackPayload,
         });
         setMessages((prev) =>
           prev.map((m) =>
@@ -672,7 +679,8 @@ export function SiteAssistantWidget({
       });
 
       const conversationId = res.conversation_id;
-      setHandoffSummary(res.summary || "Đã chuyển tóm tắt sang nhân viên cửa hàng.");
+      const receipt = formatBuyerHandoffReceipt(res);
+      setHandoffReceipt(receipt);
       if (conversationId) {
         if (typeof window !== "undefined") {
           window.dispatchEvent(
@@ -681,7 +689,11 @@ export function SiteAssistantWidget({
             })
           );
         }
-        showToast("Đã chuyển cuộc trò chuyện tới nhân viên cửa hàng.");
+        showToast(
+          receipt.ticketCode
+            ? `Đã chuyển cuộc trò chuyện tới nhân viên (${receipt.ticketCode}).`
+            : "Đã chuyển cuộc trò chuyện tới nhân viên cửa hàng."
+        );
         if (!embedded) {
           restoreFocusOnCloseRef.current = false;
           setOpen(false);
@@ -1087,6 +1099,7 @@ export function SiteAssistantWidget({
                             type="button"
                             variant={msg.feedback === "helpful" ? "secondary" : "ghost"}
                             size="xs"
+                            className="min-h-10 px-2.5 sm:min-h-7 sm:px-2"
                             aria-pressed={msg.feedback === "helpful"}
                             disabled={
                               msg.feedbackStatus === "sending" || msg.feedbackStatus === "sent"
@@ -1100,6 +1113,7 @@ export function SiteAssistantWidget({
                             type="button"
                             variant={msg.feedback === "unhelpful" ? "secondary" : "ghost"}
                             size="xs"
+                            className="min-h-10 px-2.5 sm:min-h-7 sm:px-2"
                             aria-pressed={msg.feedback === "unhelpful"}
                             disabled={
                               msg.feedbackStatus === "sending" || msg.feedbackStatus === "sent"
@@ -1152,12 +1166,27 @@ export function SiteAssistantWidget({
               </div>
             )}
 
-            {handoffSummary && (
+            {handoffReceipt && (
               <div
-                className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground"
+                className="space-y-1 rounded-lg border border-border bg-card px-3 py-2.5 text-xs text-foreground"
                 role="status"
               >
-                <span>{handoffSummary}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-foreground">{handoffReceipt.title}</span>
+                  {handoffReceipt.ticketCode && (
+                    <Badge variant="secondary" className="rounded-sm font-mono text-[11px]">
+                      {handoffReceipt.ticketCode}
+                    </Badge>
+                  )}
+                </div>
+                <p className="m-0 leading-relaxed text-muted-foreground">
+                  {handoffReceipt.summary}
+                </p>
+                {handoffReceipt.estimatedResponse && (
+                  <p className="m-0 text-[11px] font-medium text-foreground">
+                    {handoffReceipt.estimatedResponse}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -1176,7 +1205,7 @@ export function SiteAssistantWidget({
                 <span>Gợi ý theo dữ liệu cửa hàng</span>
                 <button
                   type="button"
-                  className="font-medium text-brand hover:underline disabled:opacity-50"
+                  className="inline-flex min-h-10 items-center px-1.5 font-medium text-brand hover:underline disabled:opacity-50 sm:min-h-7"
                   onClick={() => void handleHandoff()}
                   disabled={handoffBusy}
                 >

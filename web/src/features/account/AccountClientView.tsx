@@ -65,6 +65,8 @@ import {
   getNotificationCategoryLabel,
   mergeUpdatedAccountProfile,
   normalizeBuyerNotificationsResponse,
+  parseOptionalHttpsAvatarUrl,
+  partitionAccountVouchers,
   toStorefrontProvinceCode,
   type AccountProfile,
   type AddressView,
@@ -251,6 +253,7 @@ function AccountClientInner({
   const [editingProfile, setEditingProfile] = useState(false);
   const [fullNameDraft, setFullNameDraft] = useState(initialProfile.fullName);
   const [phoneDraft, setPhoneDraft] = useState(initialProfile.phone);
+  const [avatarUrlDraft, setAvatarUrlDraft] = useState(initialProfile.avatarUrl);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -325,7 +328,8 @@ function AccountClientInner({
       const res = await api<GatewayNotificationsResponse>(
         `/api/notifications?page=${encodeURIComponent(String(page))}&page_size=20`
       );
-      const next = normalizeBuyerNotificationsResponse(res);
+      const currentHost = typeof window !== "undefined" ? window.location.host : undefined;
+      const next = normalizeBuyerNotificationsResponse(res, { currentHost });
       setNotifState((prev) => {
         if (!append) return next;
         const existingIds = new Set(prev.items.map((item) => item.id));
@@ -607,10 +611,72 @@ function AccountClientInner({
     [recentlyViewed, productById]
   );
 
+  // Refresh live voucher saved/quota state when opening the vouchers tab so codes saved on PDP
+  // immediately show in the buyer's saved wallet without requiring a hard reload.
+  useEffect(() => {
+    if (activeTab !== "vouchers") return;
+    let cancelled = false;
+    api<{
+      vouchers?: Array<{
+        id?: string;
+        code: string;
+        saved?: boolean;
+        remaining_quota?: number;
+      }>;
+    }>("/api/vouchers", { retryOn401: false })
+      .then((res) => {
+        if (cancelled || !Array.isArray(res.vouchers)) return;
+        const byKey = new Map<string, { saved: boolean; remaining: number }>();
+        for (const v of res.vouchers) {
+          const entry = {
+            saved: Boolean(v.saved),
+            remaining: Math.max(0, Number(v.remaining_quota) || 0),
+          };
+          if (v.id) byKey.set(v.id, entry);
+          if (v.code) byKey.set(v.code.toUpperCase(), entry);
+        }
+        setVouchers((prev) =>
+          prev.map((item) => {
+            const fresh = (item.id && byKey.get(item.id)) || byKey.get(item.code.toUpperCase());
+            if (!fresh) return item;
+            return {
+              ...item,
+              saved: fresh.saved,
+              remainingUses: fresh.remaining,
+            };
+          })
+        );
+      })
+      .catch(() => {
+        // Keep SSR snapshot on transient failure
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab]);
+
+  const { saved: savedVouchers, discoverable: discoverableVouchers } = useMemo(
+    () => partitionAccountVouchers(vouchers),
+    [vouchers]
+  );
+
+  const safeProfileAvatarUrl = useMemo(() => {
+    const check = parseOptionalHttpsAvatarUrl(profile.avatarUrl);
+    return check.ok ? check.url : "";
+  }, [profile.avatarUrl]);
+
+  const avatarDraftPreviewUrl = useMemo(() => {
+    const check = parseOptionalHttpsAvatarUrl(avatarUrlDraft);
+    return check.ok ? check.url : "";
+  }, [avatarUrlDraft]);
+
+  const profileInitial = (profile.fullName || profile.email || "N").trim().charAt(0).toUpperCase();
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = fullNameDraft.trim();
     const phoneCheck = parseOptionalVietnamesePhone(phoneDraft);
+    const avatarCheck = parseOptionalHttpsAvatarUrl(avatarUrlDraft);
 
     if (cleanName.length < 2) {
       setProfileError("Vui lòng nhập họ và tên tối thiểu 2 ký tự.");
@@ -620,20 +686,27 @@ function AccountClientInner({
       setProfileError(phoneCheck.error);
       return;
     }
+    if (!avatarCheck.ok) {
+      setProfileError(avatarCheck.error);
+      return;
+    }
     const cleanPhone = phoneCheck.phone;
+    const cleanAvatarUrl = avatarCheck.url;
 
     setProfileError(null);
     setSavingProfile(true);
     try {
       const res = await api<{ user: SessionUser }>("/api/auth/me", {
         method: "PATCH",
-        body: { fullName: cleanName, phone: cleanPhone },
+        body: { fullName: cleanName, phone: cleanPhone, avatarUrl: cleanAvatarUrl },
       });
       const { profile: nextProfile, phoneChanged } = mergeUpdatedAccountProfile(profile, res.user, {
         fullName: cleanName,
         phone: cleanPhone,
+        avatarUrl: cleanAvatarUrl,
       });
       setProfile(nextProfile);
+      setAvatarUrlDraft(nextProfile.avatarUrl);
       setUser(res.user);
       if (phoneChanged) {
         setOtpPhoneInput(nextProfile.phone);
@@ -784,13 +857,31 @@ function AccountClientInner({
     <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
       <div className="mx-auto max-w-[960px] space-y-6">
         <header className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0 space-y-1">
-            <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground sm:text-2xl sm:leading-8">
-              Tài khoản
-            </h1>
-            <p className="truncate text-[13px] leading-[18px] text-muted-foreground">
-              {profile.fullName || profile.email} · {brandName}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            {safeProfileAvatarUrl ? (
+              <img
+                src={safeProfileAvatarUrl}
+                alt={profile.fullName || "Ảnh đại diện"}
+                width={44}
+                height={44}
+                className="size-11 shrink-0 rounded-full border border-border object-cover"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-sm font-semibold text-foreground"
+              >
+                {profileInitial}
+              </span>
+            )}
+            <div className="min-w-0 space-y-1">
+              <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground sm:text-2xl sm:leading-8">
+                Tài khoản
+              </h1>
+              <p className="truncate text-[13px] leading-[18px] text-muted-foreground">
+                {profile.fullName || profile.email} · {brandName}
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild className="min-h-10 shadow-none sm:min-h-9">
@@ -831,7 +922,7 @@ function AccountClientInner({
                     : tab.key === "addresses"
                       ? addresses.length
                       : tab.key === "vouchers"
-                        ? vouchers.length
+                        ? savedVouchers.length
                         : tab.key === "wishlist"
                           ? wishlistedProducts.length
                           : null;
@@ -879,6 +970,7 @@ function AccountClientInner({
                       onClick={() => {
                         setFullNameDraft(profile.fullName);
                         setPhoneDraft(profile.phone);
+                        setAvatarUrlDraft(profile.avatarUrl);
                         setProfileError(null);
                         setEditingProfile((v) => !v);
                       }}
@@ -918,6 +1010,47 @@ function AccountClientInner({
                             disabled={savingProfile}
                             className="h-10 bg-background"
                           />
+                        </Field>
+                        <Field
+                          className="sm:col-span-2"
+                          data-invalid={Boolean(profileError) || undefined}
+                        >
+                          <FieldLabel htmlFor="acc-profile-avatar">
+                            Ảnh đại diện (đường dẫn https://)
+                          </FieldLabel>
+                          <div className="flex items-center gap-3">
+                            {avatarDraftPreviewUrl ? (
+                              <img
+                                src={avatarDraftPreviewUrl}
+                                alt="Xem trước ảnh đại diện"
+                                width={40}
+                                height={40}
+                                className="size-10 shrink-0 rounded-full border border-border object-cover"
+                              />
+                            ) : (
+                              <span
+                                aria-hidden="true"
+                                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-xs font-semibold text-muted-foreground"
+                              >
+                                {profileInitial}
+                              </span>
+                            )}
+                            <Input
+                              id="acc-profile-avatar"
+                              type="url"
+                              inputMode="url"
+                              aria-describedby={profileError ? "acc-profile-err" : undefined}
+                              value={avatarUrlDraft}
+                              onChange={(e) => setAvatarUrlDraft(e.target.value)}
+                              placeholder="https://example.com/avatar.jpg"
+                              disabled={savingProfile}
+                              maxLength={500}
+                              className="h-10 flex-1 bg-background"
+                            />
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Tùy chọn. Dán đường dẫn ảnh https:// (để trống để dùng chữ cái đầu).
+                          </p>
                         </Field>
                       </div>
                       {profileError && <FieldError id="acc-profile-err">{profileError}</FieldError>}
@@ -1111,34 +1244,46 @@ function AccountClientInner({
                             title: "Đơn hàng & vận chuyển",
                             inApp: "order_in_app",
                             email: "order_email",
+                            inAppLocked: true,
                           },
                           {
                             title: "Khuyến mãi & mã giảm giá",
                             inApp: "promotion_in_app",
                             email: "promotion_email",
+                            inAppLocked: false,
                           },
                           {
                             title: "Hệ thống & bảo mật",
                             inApp: "system_in_app",
                             email: "system_email",
+                            inAppLocked: true,
                           },
                         ] as const
                       ).map((row) => (
                         <div key={row.title} className="space-y-2.5 py-3 first:pt-0 last:pb-0">
                           <p className="text-sm font-medium text-foreground">{row.title}</p>
                           <div className="flex flex-wrap gap-x-6 gap-y-2">
-                            <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-foreground">
+                            <label
+                              className={cn(
+                                "flex min-h-9 items-center gap-2 text-sm text-foreground",
+                                row.inAppLocked ? "cursor-default" : "cursor-pointer"
+                              )}
+                            >
                               <Checkbox
-                                checked={notifPrefs[row.inApp]}
-                                disabled={savingNotifPrefs}
-                                onCheckedChange={(checked) =>
+                                checked={row.inAppLocked ? true : notifPrefs[row.inApp]}
+                                disabled={savingNotifPrefs || row.inAppLocked}
+                                onCheckedChange={(checked) => {
+                                  if (row.inAppLocked) return;
                                   setNotifPrefs((prev) => ({
                                     ...prev,
                                     [row.inApp]: checked === true,
-                                  }))
-                                }
+                                  }));
+                                }}
                               />
-                              <span>Trong ứng dụng</span>
+                              <span>
+                                Trong ứng dụng
+                                {row.inAppLocked ? " (bắt buộc)" : ""}
+                              </span>
                             </label>
                             <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-foreground">
                               <Checkbox
@@ -1377,16 +1522,29 @@ function AccountClientInner({
                                 size="sm"
                                 className="min-h-10 shadow-none sm:min-h-8"
                               >
-                                <Link
-                                  href={item.link}
-                                  onClick={() => {
-                                    if (!item.isRead) {
-                                      void handleMarkNotificationRead(item.id);
-                                    }
-                                  }}
-                                >
-                                  Xem chi tiết
-                                </Link>
+                                {item.link.startsWith("/") ? (
+                                  <Link
+                                    href={item.link}
+                                    onClick={() => {
+                                      if (!item.isRead) {
+                                        void handleMarkNotificationRead(item.id);
+                                      }
+                                    }}
+                                  >
+                                    Xem chi tiết
+                                  </Link>
+                                ) : (
+                                  <a
+                                    href={item.link}
+                                    onClick={() => {
+                                      if (!item.isRead) {
+                                        void handleMarkNotificationRead(item.id);
+                                      }
+                                    }}
+                                  >
+                                    Xem chi tiết
+                                  </a>
+                                )}
                               </Button>
                             )}
                             {!item.isRead && (
@@ -1556,86 +1714,146 @@ function AccountClientInner({
             )}
           </TabsContent>
 
-          {/* Tab 3: Mã giảm giá */}
-          <TabsContent value="vouchers" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-foreground">Mã giảm giá</h2>
-                <p className="text-[13px] text-muted-foreground">
-                  Ưu đãi riêng của {brandName}, áp dụng trực tiếp tại giỏ hàng.
-                </p>
+          {/* Tab 3: Mã giảm giá (Ví đã lưu tách biệt với mã cửa hàng chưa lưu) */}
+          <TabsContent value="vouchers" className="space-y-6">
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-foreground">Ví mã đã lưu</h2>
+                  <p className="text-[13px] text-muted-foreground">
+                    Các mã giảm giá của {brandName} bạn đã lưu từ trang sản phẩm hoặc trang mã giảm
+                    giá.
+                  </p>
+                </div>
+                <Badge variant="secondary" className="tabular-nums">
+                  {savedVouchers.length} đã lưu
+                </Badge>
               </div>
-              <Badge variant="secondary" className="tabular-nums">
-                {vouchers.length} mã
-              </Badge>
-            </div>
 
-            {vouchers.length === 0 ? (
-              <EmptyState
-                icon={Ticket}
-                title="Chưa có mã giảm giá khả dụng"
-                description={`Theo dõi trang mã giảm giá của ${brandName} để lưu các mã giảm giá mới nhất.`}
-                action={
-                  <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
-                    <Link href="/products">Xem sản phẩm</Link>
-                  </Button>
-                }
-                className="border border-border shadow-none"
-              />
-            ) : (
-              <div className="space-y-3">
-                {vouchers.map((voucher) => {
-                  const isSaved = Boolean(voucher.saved);
-                  const remaining = voucher.remainingUses ?? 0;
-                  const exhausted = remaining <= 0;
-                  return (
-                    <Card key={voucher.code} className="border border-border py-4 shadow-none">
-                      <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-md border border-border bg-background px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
-                              {voucher.code}
-                            </span>
-                            {isSaved && <StatusBadge tone="success">Đã lưu</StatusBadge>}
-                            {exhausted && <StatusBadge tone="critical">Hết lượt</StatusBadge>}
+              {savedVouchers.length === 0 ? (
+                <EmptyState
+                  icon={Ticket}
+                  title="Bạn chưa lưu mã giảm giá nào"
+                  description={`Lưu mã giảm giá trên trang sản phẩm hoặc mục mã giảm giá của ${brandName} để dùng nhanh khi thanh toán.`}
+                  action={
+                    <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
+                      <Link href="/vouchers">Xem mã giảm giá</Link>
+                    </Button>
+                  }
+                  className="border border-border shadow-none"
+                />
+              ) : (
+                <div className="space-y-3">
+                  {savedVouchers.map((voucher) => {
+                    const remaining = voucher.remainingUses ?? 0;
+                    const exhausted = remaining <= 0;
+                    return (
+                      <Card key={voucher.code} className="border border-border py-4 shadow-none">
+                        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-md border border-border bg-background px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
+                                {voucher.code}
+                              </span>
+                              <StatusBadge tone="success">Đã lưu</StatusBadge>
+                              {exhausted && <StatusBadge tone="critical">Hết lượt</StatusBadge>}
+                            </div>
+                            <p className="text-sm font-medium text-foreground">{voucher.title}</p>
+                            <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                              <span>Tối thiểu {formatVnd(voucher.minOrderValue)}</span>
+                              {voucher.expiresAt && (
+                                <span>Hạn sử dụng: {formatDateVi(voucher.expiresAt)}</span>
+                              )}
+                            </p>
                           </div>
-                          <p className="text-sm font-medium text-foreground">{voucher.title}</p>
-                          <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
-                            <span>Tối thiểu {formatVnd(voucher.minOrderValue)}</span>
-                            {voucher.expiresAt && (
-                              <span>Hạn sử dụng: {formatDateVi(voucher.expiresAt)}</span>
-                            )}
-                          </p>
-                        </div>
 
-                        <div className="flex shrink-0 flex-wrap items-center gap-2">
-                          {!isSaved && !exhausted && (
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
                             <Button
                               type="button"
-                              variant="outline"
                               size="sm"
-                              disabled={savingVoucherCode === voucher.code}
-                              onClick={() => void handleSaveVoucher(voucher)}
+                              disabled={exhausted}
+                              onClick={() => handleApplyVoucher(voucher)}
                               className="min-h-10 shadow-none sm:min-h-8"
                             >
-                              {savingVoucherCode === voucher.code ? "Đang lưu..." : "Lưu mã"}
+                              Dùng ngay
                             </Button>
-                          )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={exhausted}
-                            onClick={() => handleApplyVoucher(voucher)}
-                            className="min-h-10 shadow-none sm:min-h-8"
-                          >
-                            Dùng ngay
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {discoverableVouchers.length > 0 && (
+              <section className="space-y-3 border-t border-border pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Mã khác của {brandName} có thể lưu
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Lưu vào ví để áp dụng nhanh ở giỏ hàng và thanh toán.
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="tabular-nums">
+                    {discoverableVouchers.length} mã
+                  </Badge>
+                </div>
+
+                <div className="space-y-3">
+                  {discoverableVouchers.map((voucher) => {
+                    const remaining = voucher.remainingUses ?? 0;
+                    const exhausted = remaining <= 0;
+                    return (
+                      <Card key={voucher.code} className="border border-border py-4 shadow-none">
+                        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-md border border-border bg-background px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
+                                {voucher.code}
+                              </span>
+                              {exhausted && <StatusBadge tone="critical">Hết lượt</StatusBadge>}
+                            </div>
+                            <p className="text-sm font-medium text-foreground">{voucher.title}</p>
+                            <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                              <span>Tối thiểu {formatVnd(voucher.minOrderValue)}</span>
+                              {voucher.expiresAt && (
+                                <span>Hạn sử dụng: {formatDateVi(voucher.expiresAt)}</span>
+                              )}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            {!exhausted && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={savingVoucherCode === voucher.code}
+                                onClick={() => void handleSaveVoucher(voucher)}
+                                className="min-h-10 shadow-none sm:min-h-8"
+                              >
+                                {savingVoucherCode === voucher.code ? "Đang lưu..." : "Lưu mã"}
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={exhausted}
+                              onClick={() => handleApplyVoucher(voucher)}
+                              className="min-h-10 shadow-none sm:min-h-8"
+                            >
+                              Dùng ngay
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </section>
             )}
           </TabsContent>
 

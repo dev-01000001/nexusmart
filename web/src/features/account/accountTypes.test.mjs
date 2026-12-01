@@ -6,6 +6,8 @@ import {
   mapGatewayAddress,
   mergeUpdatedAccountProfile,
   normalizeBuyerNotificationsResponse,
+  parseOptionalHttpsAvatarUrl,
+  partitionAccountVouchers,
   safeInternalPath,
   safeNextPath,
   sanitizeNotificationSiteLink,
@@ -106,6 +108,51 @@ test("F-07: sanitizeNotificationSiteLink allows only real relative site routes a
   assert.equal(sanitizeNotificationSiteLink("//evil.example/orders"), null);
   assert.equal(sanitizeNotificationSiteLink("javascript:alert(1)"), null);
   assert.equal(sanitizeNotificationSiteLink(""), null);
+
+  // UC-B23: absolute root-host / current-site-host URLs rewrite storefront paths to relative
+  // site paths, keep valid root-platform paths, and reject untrusted or admin/api paths.
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmart.local/orders/ord-789", {
+      currentHost: "gom.nexusmart.local",
+    }),
+    "/orders/ord-789"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("http://localhost:3000/account?tab=vouchers", {
+      currentHost: "gom.nexusmart.localhost:3000",
+    }),
+    "/account?tab=vouchers"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://gom.nexusmart.local/don-hang/ord-999", {
+      currentHost: "gom.nexusmart.local",
+    }),
+    "/orders/ord-999"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmart.local/shops", {
+      currentHost: "gom.nexusmart.local",
+    }),
+    "https://nexusmart.local/shops"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmart.local/seller/orders", {
+      currentHost: "gom.nexusmart.local",
+    }),
+    "https://nexusmart.local/seller/orders"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmart.local/admin/disputes", {
+      currentHost: "gom.nexusmart.local",
+    }),
+    null
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://other-shop.nexusmart.local/orders/ord-1", {
+      currentHost: "gom.nexusmart.local",
+    }),
+    null
+  );
 });
 
 test("F-07: normalizeBuyerNotificationsResponse sorts newest-first, computes unread count, and applyMarkReadLocally updates state", () => {
@@ -304,4 +351,67 @@ test("UC-B26: order address update allows adding a new address when address book
     updatedSame.addresses.find((a) => a.id === "addr-new-1")?.street_address,
     "120 Lê Lợi (tầng 2)"
   );
+});
+
+test("UC-B22: partitionAccountVouchers cleanly separates saved wallet from unsaved shop vouchers", () => {
+  const { saved, discoverable } = partitionAccountVouchers([
+    { code: "SAVED10", saved: true },
+    { code: "NEW20", saved: false },
+    { code: "SAVED50", saved: true },
+    { code: "LEGACY" },
+  ]);
+  assert.deepEqual(
+    saved.map((v) => v.code),
+    ["SAVED10", "SAVED50"]
+  );
+  assert.deepEqual(
+    discoverable.map((v) => v.code),
+    ["NEW20", "LEGACY"]
+  );
+});
+
+test("UC-B19: parseOptionalHttpsAvatarUrl accepts empty, https, and /media/* while rejecting unsafe schemes", () => {
+  assert.deepEqual(parseOptionalHttpsAvatarUrl(""), { ok: true, url: "" });
+  assert.deepEqual(parseOptionalHttpsAvatarUrl("   "), { ok: true, url: "" });
+  assert.deepEqual(parseOptionalHttpsAvatarUrl("  https://cdn.example.com/u/1.jpg  "), {
+    ok: true,
+    url: "https://cdn.example.com/u/1.jpg",
+  });
+  assert.deepEqual(parseOptionalHttpsAvatarUrl("/media/avatars/u-1.webp"), {
+    ok: true,
+    url: "/media/avatars/u-1.webp",
+  });
+
+  for (const bad of [
+    "http://insecure.example.com/a.jpg",
+    "javascript:alert(1)",
+    "data:image/png;base64,abc",
+    "https://user:pass@cdn.example.com/a.jpg",
+    "/media/../secret.png",
+    "not-a-url",
+    `https://cdn.example.com/${"a".repeat(500)}.jpg`,
+  ]) {
+    const res = parseOptionalHttpsAvatarUrl(bad);
+    assert.equal(res.ok, false, `expected invalid avatar URL rejected: ${bad}`);
+  }
+
+  // mergeUpdatedAccountProfile preserves / updates avatarUrl cleanly
+  const baseProfile = {
+    id: "u-1",
+    fullName: "Minh Quân",
+    email: "q@example.com",
+    phone: "0912345678",
+    role: "buyer",
+    shopId: "",
+    avatarUrl: "https://cdn.example.com/old.jpg",
+    phoneVerified: true,
+    memberSince: "",
+    coins: 0,
+  };
+  const updated = mergeUpdatedAccountProfile(
+    baseProfile,
+    { fullName: "Minh Quân", phone: "0912345678", avatarUrl: "https://cdn.example.com/new.jpg" },
+    { fullName: "Minh Quân", phone: "0912345678", avatarUrl: "https://cdn.example.com/new.jpg" }
+  );
+  assert.equal(updated.profile.avatarUrl, "https://cdn.example.com/new.jpg");
 });

@@ -79,16 +79,23 @@ function isRealSiteMarkdownPath(pathname: string): boolean {
   return false;
 }
 
+const POLICY_SLUG_RE = /^\/policies\/[a-z0-9-]+$/i;
+
 /**
  * Allows ONLY safe internal paths targeting real storefront routes on `(site)/s/[host]`.
- * Non-existent internal paths (including `/policies/<slug>#<anchor>` from policy RAG),
- * external URLs, and unsafe schemes return `""` so markdown renders them as plain text.
+ * Policy RAG links like `/policies/<slug>#<anchor>` are rewritten to `/policies#info-policies`
+ * (the storefront's real policies route), while unknown internal paths, external URLs, and
+ * unsafe schemes return `""` so markdown renders them as plain text.
  */
 export function sanitizeAssistantLinkUrl(raw: string): string {
   const safe = sanitizeSafeUrl(raw);
   if (!safe.startsWith("/")) return "";
   const canonical = normalizeLegacyRelativeUrl(safe, "site");
   const pathname = canonical.split(/[?#]/)[0] ?? "";
+  const trimmedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (POLICY_SLUG_RE.test(trimmedPath)) {
+    return "/policies#info-policies";
+  }
   return isRealSiteMarkdownPath(pathname) ? canonical : "";
 }
 

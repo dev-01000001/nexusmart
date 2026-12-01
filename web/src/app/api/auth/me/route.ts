@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/server/config";
+import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import {
@@ -10,6 +11,7 @@ import {
   toSessionUser,
 } from "@/lib/server/session";
 import { clearAuthCookies } from "@/lib/server/tokens";
+import { parseOptionalHttpsAvatarUrl } from "@/features/account/accountTypes";
 
 interface UpdateMeInput {
   fullName?: string;
@@ -38,10 +40,16 @@ export const PATCH = apiRoute(
   async (req) => {
     await assertSessionCookie();
     const body = await readJson<UpdateMeInput>(req);
+    const avatarCheck = parseOptionalHttpsAvatarUrl(body.avatarUrl ?? body.avatar_url);
+    if (!avatarCheck.ok) {
+      throw new GatewayError("invalid", "INVALID_AVATAR_URL", avatarCheck.error, "", {
+        safeMessage: avatarCheck.error,
+      });
+    }
     const payload = {
       full_name: (body.fullName ?? body.full_name ?? "").trim(),
       phone: (body.phone ?? "").trim(),
-      avatar_url: (body.avatarUrl ?? body.avatar_url ?? "").trim(),
+      avatar_url: avatarCheck.url,
     };
 
     const res = await gw<{ user: GatewayUser }>("/api/v1/users/me", {
@@ -58,6 +66,7 @@ export const PATCH = apiRoute(
     messages: {
       ALREADY_EXISTS: "Số điện thoại này đã được sử dụng cho tài khoản khác.",
       INVALID_ARGUMENT: "Thông tin cập nhật chưa hợp lệ. Vui lòng kiểm tra lại.",
+      INVALID_AVATAR_URL: "Đường dẫn ảnh đại diện phải bắt đầu bằng https:// hợp lệ.",
     },
   }
 );

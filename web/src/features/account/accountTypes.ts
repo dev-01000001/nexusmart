@@ -246,6 +246,46 @@ const SITE_REQUIRED_CHILD_NOTIFICATION_PREFIXES = [
   "/checkout/pending/",
 ] as const;
 
+const ROOT_PLATFORM_EXACT_NOTIFICATION_ROUTES = new Set([
+  "/",
+  "/shops",
+  "/about",
+  "/help",
+  "/seller",
+]);
+
+const DEFAULT_TRUSTED_ROOT_HOSTS = new Set([
+  "localhost",
+  "127.0.0.1",
+  "nexusmart.local",
+  "nexusmart.localhost",
+  "nexusmart.vn",
+  "www.nexusmart.vn",
+]);
+
+function normalizeHostname(raw: string | null | undefined): string {
+  const clean = (raw ?? "").trim().toLowerCase();
+  if (!clean) return "";
+  const withoutPort = clean.startsWith("[") ? clean : clean.replace(/:\d+$/, "");
+  return withoutPort.replace(/\.$/, "");
+}
+
+function deriveRootHostnameFromSiteHost(siteHostname: string): string {
+  const parts = siteHostname.split(".").filter(Boolean);
+  if (parts.length < 3) return "";
+  return parts.slice(1).join(".");
+}
+
+function isValidRootPlatformPathname(pathname: string): boolean {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (ROOT_PLATFORM_EXACT_NOTIFICATION_ROUTES.has(normalized)) return true;
+  if (normalized.startsWith("/seller/")) {
+    const rest = normalized.slice("/seller/".length);
+    return rest.length > 0 && !rest.includes("..");
+  }
+  return false;
+}
+
 function isRealSitePathname(pathname: string): boolean {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   if (SITE_EXACT_NOTIFICATION_ROUTES.has(normalized)) {
@@ -267,13 +307,73 @@ function isRealSitePathname(pathname: string): boolean {
   return false;
 }
 
+export interface SanitizeNotificationLinkOptions {
+  /** Current browser/site host (e.g. `gom.nexusmart.localhost:3000`). */
+  currentHost?: string | null;
+  /** Optional explicit platform root host (e.g. `nexusmart.localhost`). */
+  rootHost?: string | null;
+}
+
 /**
- * Validates that a notification `link` is a safe relative path targeting a real storefront route
- * on the current site host. Rejects external URLs, protocol-relative URLs, `/seller/*`, `/admin/*`,
- * `/s/*`, `/api/*`, and unknown sub-routes (e.g. `/policies/<slug>`).
+ * Validates and resolves a notification `link` for a storefront site host:
+ * - Relative paths targeting real site routes (including legacy VI slugs) are returned as relative paths.
+ * - Absolute `http(s)` URLs on the trusted platform root host or current site host are converted to
+ *   site-relative paths when targeting storefront routes (e.g. `/orders/123`, `/account?tab=vouchers`),
+ *   or preserved as absolute URLs when targeting valid root-platform routes (e.g. `/shops`, `/seller`).
+ * - Rejects untrusted external URLs, protocol-relative URLs, `/admin/*`, `/s/*`, `/api/*`, and unknown paths.
  */
-export function sanitizeNotificationSiteLink(raw: string | null | undefined): string | null {
-  const safe = sanitizeNextPath(raw, "");
+export function sanitizeNotificationSiteLink(
+  raw: string | null | undefined,
+  opts?: SanitizeNotificationLinkOptions
+): string | null {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return null;
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      return null;
+    }
+    if (
+      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+      parsed.username ||
+      parsed.password
+    ) {
+      return null;
+    }
+    const targetHostname = normalizeHostname(parsed.hostname);
+    if (!targetHostname) return null;
+
+    const currentHostname = normalizeHostname(opts?.currentHost);
+    const explicitRoot = normalizeHostname(opts?.rootHost);
+    const derivedRoot = currentHostname ? deriveRootHostnameFromSiteHost(currentHostname) : "";
+
+    const isSameSite = Boolean(currentHostname && targetHostname === currentHostname);
+    const isTrustedRoot =
+      DEFAULT_TRUSTED_ROOT_HOSTS.has(targetHostname) ||
+      Boolean(explicitRoot && targetHostname === explicitRoot) ||
+      Boolean(derivedRoot && targetHostname === derivedRoot);
+
+    if (!isSameSite && !isTrustedRoot) {
+      return null;
+    }
+
+    const relative = sanitizeNextPath(`${parsed.pathname}${parsed.search}${parsed.hash}`, "");
+    if (!relative) return null;
+    const siteNormalized = normalizeLegacyRelativeUrl(relative, "site");
+    const sitePathname = siteNormalized.split(/[?#]/)[0] ?? "";
+    if (isRealSitePathname(sitePathname)) {
+      return siteNormalized;
+    }
+    if (isTrustedRoot && isValidRootPlatformPathname(parsed.pathname)) {
+      return parsed.toString();
+    }
+    return null;
+  }
+
+  const safe = sanitizeNextPath(trimmed, "");
   if (!safe) return null;
   const normalized = normalizeLegacyRelativeUrl(safe, "site");
   const pathname = normalized.split(/[?#]/)[0] ?? "";
@@ -321,7 +421,10 @@ function toNonNegativeInt(raw: unknown): number | null {
  * Normalizes gateway `GET /api/notifications` payloads into newest-first buyer notification items
  * with safe storefront links and non-negative unread/total counts.
  */
-export function normalizeBuyerNotificationsResponse(raw: unknown): BuyerNotificationsState {
+export function normalizeBuyerNotificationsResponse(
+  raw: unknown,
+  linkOpts?: SanitizeNotificationLinkOptions
+): BuyerNotificationsState {
   const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const rawList = Array.isArray(obj.items)
     ? obj.items
@@ -348,7 +451,10 @@ export function normalizeBuyerNotificationsResponse(raw: unknown): BuyerNotifica
           ? rec.createdAt.trim()
           : "";
     const isRead = Boolean(rec.is_read ?? rec.isRead);
-    const link = sanitizeNotificationSiteLink(typeof rec.link === "string" ? rec.link : null);
+    const link = sanitizeNotificationSiteLink(
+      typeof rec.link === "string" ? rec.link : null,
+      linkOpts
+    );
 
     parsed.push({
       item: {
@@ -427,6 +533,76 @@ export interface ProfileUpdatePatch {
   phoneVerified?: boolean;
 }
 
+const MAX_AVATAR_URL_LENGTH = 500;
+const INTERNAL_MEDIA_PATH_RE = /^\/media\/[A-Za-z0-9._/-]+$/;
+
+export type OptionalAvatarUrlResult = { ok: true; url: string } | { ok: false; error: string };
+
+/**
+ * Validates an optional buyer avatar URL:
+ * - Blank / whitespace clears the avatar (`""`).
+ * - Allows safe `https://` URLs (no credentials, ≤ 500 chars) or internal `/media/...` paths.
+ * - Rejects `http://`, `javascript:`, `data:`, and malformed URLs.
+ */
+export function parseOptionalHttpsAvatarUrl(
+  raw: string | null | undefined
+): OptionalAvatarUrlResult {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) {
+    return { ok: true, url: "" };
+  }
+  if (trimmed.length > MAX_AVATAR_URL_LENGTH || /[\u0000-\u001F\u007F]/.test(trimmed)) {
+    return {
+      ok: false,
+      error: "Đường dẫn ảnh đại diện phải là URL https:// hợp lệ (tối đa 500 ký tự).",
+    };
+  }
+  if (INTERNAL_MEDIA_PATH_RE.test(trimmed) && !trimmed.includes("..")) {
+    return { ok: true, url: trimmed };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return {
+      ok: false,
+      error: "Đường dẫn ảnh đại diện phải bắt đầu bằng https:// hợp lệ.",
+    };
+  }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    (!parsed.hostname.includes(".") && parsed.hostname !== "localhost")
+  ) {
+    return {
+      ok: false,
+      error: "Đường dẫn ảnh đại diện phải bắt đầu bằng https:// hợp lệ.",
+    };
+  }
+  return { ok: true, url: trimmed };
+}
+
+/**
+ * Splits a shop's voucher list cleanly into the buyer's saved wallet (`saved: true`)
+ * and remaining unsaved shop vouchers (`saved !== true`) so `/account?tab=vouchers`
+ * never mixes saved and unsaved vouchers together.
+ */
+export function partitionAccountVouchers<T extends { saved?: boolean }>(
+  vouchers: readonly T[]
+): { saved: T[]; discoverable: T[] } {
+  const saved: T[] = [];
+  const discoverable: T[] = [];
+  for (const v of vouchers) {
+    if (v.saved) {
+      saved.push(v);
+    } else {
+      discoverable.push(v);
+    }
+  }
+  return { saved, discoverable };
+}
+
 /**
  * Merges a `PATCH /api/auth/me` response user into local `AccountProfile` state.
  * Authoritatively reflects backend `phoneVerified` and defensively clears verification whenever
@@ -435,7 +611,7 @@ export interface ProfileUpdatePatch {
 export function mergeUpdatedAccountProfile(
   prev: AccountProfile,
   updatedUser: ProfileUpdatePatch | null | undefined,
-  submitted?: { fullName?: string; phone?: string }
+  submitted?: { fullName?: string; phone?: string; avatarUrl?: string }
 ): { profile: AccountProfile; phoneChanged: boolean } {
   const nextFullName = (updatedUser?.fullName ?? submitted?.fullName ?? prev.fullName).trim();
   const nextPhone = (updatedUser?.phone ?? submitted?.phone ?? prev.phone).trim();
@@ -450,12 +626,19 @@ export function mergeUpdatedAccountProfile(
         ? false
         : prev.phoneVerified;
 
+  const nextAvatarUrl =
+    updatedUser?.avatarUrl !== undefined
+      ? updatedUser.avatarUrl.trim()
+      : submitted?.avatarUrl !== undefined
+        ? submitted.avatarUrl.trim()
+        : prev.avatarUrl;
+
   return {
     profile: {
       ...prev,
       fullName: nextFullName,
       phone: nextPhone,
-      avatarUrl: updatedUser?.avatarUrl ?? prev.avatarUrl,
+      avatarUrl: nextAvatarUrl,
       phoneVerified: nextPhoneVerified,
     },
     phoneChanged,

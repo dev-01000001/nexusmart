@@ -1,7 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { buildFlashSlots } from "@/lib/catalog-map";
 import { loadPublicCollectionProductsBySlug } from "@/lib/server/collections";
+import { loadShopLiveFlashSales } from "@/lib/server/sites";
 import { buildSiteMetadata } from "@/lib/site/seo";
 import { SiteRenderer } from "@/features/site/SiteRenderer";
 import { loadSiteContext, loadSiteTemplateBundle } from "@/features/site/siteContext.server";
@@ -31,15 +33,19 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
   const bundle = await loadSiteTemplateBundle(host);
   if (!bundle) notFound();
 
-  const { payload, templateConfig, products, vouchers, categories } = bundle;
+  const { payload, templateConfig, products, vouchers, categories, flashSlots } = bundle;
   const collectionSlugs = templateConfig.sections
     .filter((sec) => sec.visible !== false && sec.type === "collection")
     .map((sec) => (sec.type === "collection" ? (sec.props.collection_slug ?? "").trim() : ""))
     .filter((slug) => slug.length > 0);
-  const collectionProductsBySlug = await loadPublicCollectionProductsBySlug(
-    payload.site.shop_id,
-    collectionSlugs
-  );
+  const nowMs = Date.now();
+  const [collectionProductsBySlug, liveFlash] = await Promise.all([
+    loadPublicCollectionProductsBySlug(payload.site.shop_id, collectionSlugs),
+    loadShopLiveFlashSales(payload.site.shop_id),
+  ]);
+  const liveFlashSlots = liveFlash.ok
+    ? buildFlashSlots(liveFlash.sales, products, nowMs)
+    : flashSlots;
 
   return (
     <SiteRenderer
@@ -49,6 +55,9 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
       vouchers={vouchers}
       categories={categories}
       collectionProductsBySlug={collectionProductsBySlug}
+      liveFlashSlots={liveFlashSlots}
+      showTodayRecommendations
+      nowMs={nowMs}
       seo={templateConfig.seo ?? payload.config.seo}
     />
   );

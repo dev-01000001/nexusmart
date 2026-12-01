@@ -1,15 +1,17 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Search, ShoppingBag } from "lucide-react";
+import { Bell, Menu, Search, ShoppingBag } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/context/StoreContext";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { normalizeBuyerNotificationsResponse } from "@/features/account/accountTypes";
 import { SITE_NAV_ITEMS, stripInternalSitePrefix, type SiteNavKey } from "./siteNav";
 
 export { SITE_NAV_ITEMS, stripInternalSitePrefix, type SiteNavKey };
@@ -23,6 +25,13 @@ const SiteSearchModal = dynamic(
   () => import("./shell/SiteSearchModal").then((mod) => mod.SiteSearchModal),
   { ssr: false }
 );
+
+const SiteNotificationSheet = dynamic(
+  () => import("./shell/SiteNotificationSheet").then((mod) => mod.SiteNotificationSheet),
+  { ssr: false }
+);
+
+const NOTIFICATION_POLL_INTERVAL_MS = 60_000;
 
 /**
  * Visible pathname on a site host. The middleware rewrites `/<path>` to `/s/<host>/<path>`;
@@ -143,9 +152,39 @@ export function SiteHeaderActions({
   const [drawerMounted, setDrawerMounted] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchMounted, setSearchMounted] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifMounted, setNotifMounted] = useState(false);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [badgePop, setBadgePop] = useState(false);
 
   const prevCartRef = useRef<number>(cartCount);
+  const authed = Boolean(isAuthenticated && user);
+
+  const fetchUnreadCount = useCallback(async () => {
+    try {
+      const res = await api<unknown>("/api/notifications?page=1&page_size=1", {
+        retryOn401: false,
+      });
+      setUnreadNotifCount(normalizeBuyerNotificationsResponse(res).unreadCount);
+    } catch {
+      // Non-fatal: keep last known badge count
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!authed) {
+      setUnreadNotifCount(0);
+      setNotifOpen(false);
+      return;
+    }
+    void fetchUnreadCount();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void fetchUnreadCount();
+      }
+    }, NOTIFICATION_POLL_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [authed, fetchUnreadCount]);
 
   const isAuthPage = ["/login", "/register", "/forgot-password", "/reset-password"].some(
     (p) => pathname === p || pathname.startsWith(`${p}/`)
@@ -166,6 +205,7 @@ export function SiteHeaderActions({
   useEffect(() => {
     setDrawerOpen(false);
     setSearchOpen(false);
+    setNotifOpen(false);
   }, [pathname]);
 
   const handleOpenSearch = () => {
@@ -173,10 +213,39 @@ export function SiteHeaderActions({
     setSearchOpen(true);
   };
 
+  const handleOpenNotifications = () => {
+    setNotifMounted(true);
+    setNotifOpen(true);
+  };
+
   const handleOpenDrawer = () => {
     setDrawerMounted(true);
     setDrawerOpen(true);
   };
+
+  const notifBadgeLabel = unreadNotifCount > 99 ? "99+" : String(unreadNotifCount);
+  const renderNotificationBell = (sizeCls: string) =>
+    authed ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={handleOpenNotifications}
+        aria-expanded={notifOpen}
+        aria-label={unreadNotifCount > 0 ? `Thông báo, ${unreadNotifCount} chưa đọc` : "Thông báo"}
+        className={cn("relative text-foreground hover:bg-accent hover:text-brand", sizeCls)}
+      >
+        <Bell className="size-[18px]" aria-hidden="true" />
+        {unreadNotifCount > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none font-bold text-destructive-foreground tabular-nums"
+          >
+            {notifBadgeLabel}
+          </span>
+        )}
+      </Button>
+    ) : null;
 
   const cartBadge =
     cartCount > 0 ? (
@@ -208,6 +277,7 @@ export function SiteHeaderActions({
 
         {isAuthenticated && user ? (
           <>
+            {renderNotificationBell("size-10")}
             <Link
               href="/orders"
               className="inline-flex min-h-10 items-center px-1 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:text-brand"
@@ -246,7 +316,7 @@ export function SiteHeaderActions({
         </Button>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+      <div className="flex shrink-0 items-center gap-1 lg:hidden">
         <Button
           type="button"
           variant="ghost"
@@ -254,12 +324,14 @@ export function SiteHeaderActions({
           onClick={handleOpenSearch}
           aria-expanded={searchOpen}
           aria-label={`Tìm kiếm tại ${brandName}`}
-          className="size-11 text-foreground hover:bg-accent hover:text-brand"
+          className="size-10 text-foreground hover:bg-accent hover:text-brand"
         >
           <Search className="size-[18px]" aria-hidden="true" />
         </Button>
 
-        <Button asChild size="default" className="h-11 min-w-11 gap-1.5 px-2.5 shadow-none">
+        {renderNotificationBell("size-10")}
+
+        <Button asChild size="default" className="h-10 min-w-10 gap-1.5 px-2.5 shadow-none">
           <Link
             href="/cart"
             aria-label={cartCount > 0 ? `Giỏ hàng, ${cartCount} sản phẩm` : "Giỏ hàng"}
@@ -276,7 +348,7 @@ export function SiteHeaderActions({
           onClick={handleOpenDrawer}
           aria-expanded={drawerOpen}
           aria-label="Mở trình đơn cửa hàng"
-          className="size-11 shadow-none"
+          className="size-10 shadow-none"
         >
           <Menu className="size-[18px]" aria-hidden="true" />
         </Button>
@@ -289,6 +361,14 @@ export function SiteHeaderActions({
           brandName={brandName}
           shopId={shopId}
           showSearchSlot={showSearchSlot}
+        />
+      )}
+
+      {notifMounted && authed && (
+        <SiteNotificationSheet
+          open={notifOpen}
+          onOpenChange={setNotifOpen}
+          onUnreadCountChange={setUnreadNotifCount}
         />
       )}
 

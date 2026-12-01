@@ -154,3 +154,92 @@ export function buildBuyerAssistantChatPayload(input: {
   }
   return payload;
 }
+
+export interface BuyerAssistantFeedbackPayload {
+  conversation_id: string;
+  message_id: string;
+  helpful: boolean;
+}
+
+/** Builds the validated body for `POST /api/assistant/feedback`, or `null` when IDs are missing. */
+export function buildBuyerAssistantFeedbackPayload(input: {
+  conversationId?: string | null;
+  messageId?: string | null;
+  choice: "helpful" | "unhelpful";
+}): BuyerAssistantFeedbackPayload | null {
+  const conversationId = (input.conversationId ?? "").trim();
+  const messageId = (input.messageId ?? "").trim();
+  if (
+    !conversationId ||
+    !messageId ||
+    conversationId.length > MAX_ASSISTANT_CONVERSATION_ID_LENGTH ||
+    messageId.length > MAX_ASSISTANT_CONVERSATION_ID_LENGTH ||
+    CONTROL_CHAR_RE.test(conversationId) ||
+    CONTROL_CHAR_RE.test(messageId)
+  ) {
+    return null;
+  }
+  return {
+    conversation_id: conversationId,
+    message_id: messageId,
+    helpful: input.choice === "helpful",
+  };
+}
+
+const UUID_EXACT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Formats a backend handoff `ticket_id` for buyer display without exposing raw UUIDs.
+ * UUIDs become a short `#HT-XXXXXXXX` reference; already-short codes are kept cleanly.
+ */
+export function formatHandoffTicketCode(rawTicketId?: string | null): string {
+  const clean = (rawTicketId ?? "").trim();
+  if (!clean) return "";
+  if (UUID_EXACT_RE.test(clean)) {
+    return `#HT-${clean.replace(/-/g, "").slice(-8).toUpperCase()}`;
+  }
+  if (/^[A-Za-z0-9#_-]{3,24}$/.test(clean)) {
+    return clean.startsWith("#") ? clean : `#${clean}`;
+  }
+  return "";
+}
+
+export interface BuyerHandoffResponseLike {
+  conversation_id?: string;
+  summary?: string;
+  ticket_id?: string;
+  status?: string;
+  within_business_hours?: boolean;
+  estimated_response?: string;
+}
+
+export interface BuyerHandoffReceipt {
+  title: string;
+  ticketCode: string;
+  summary: string;
+  estimatedResponse: string;
+  isOfflineQueue: boolean;
+}
+
+/** Normalizes `/api/assistant/handoff` response into safe Vietnamese display fields for buyers. */
+export function formatBuyerHandoffReceipt(res: BuyerHandoffResponseLike): BuyerHandoffReceipt {
+  const isOfflineQueue =
+    res.within_business_hours === false ||
+    String(res.status ?? "").toLowerCase() === "queued_offline";
+  const ticketCode = formatHandoffTicketCode(res.ticket_id);
+  const summary = (res.summary ?? "").trim();
+  const estimatedResponse = (res.estimated_response ?? "").trim();
+  const title = isOfflineQueue
+    ? "Đã ghi nhận yêu cầu hỗ trợ ngoài giờ"
+    : res.conversation_id
+      ? "Đã tạo yêu cầu và kết nối nhân viên cửa hàng"
+      : "Đã tạo yêu cầu hỗ trợ";
+
+  return {
+    title,
+    ticketCode,
+    summary: summary || "Đã chuyển tóm tắt cuộc trò chuyện tới nhân viên cửa hàng.",
+    estimatedResponse,
+    isOfflineQueue,
+  };
+}

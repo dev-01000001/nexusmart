@@ -1308,3 +1308,29 @@ test("UC-B20: category tree preserves parent->child hierarchy, prunes unused bra
   assert.equal(collectCategoryBranchSlugs(cyclic, "a").size, 2);
   assert.equal(getCategoryAncestors(cyclic, "a").length, 2);
 });
+
+test("UC-B20 (verify mergeCategories + pruneCategoryTreeForProducts): parent shows when child has product and hides when neither parent nor child has products", () => {
+  const gwCats = [
+    { id: "c-tee", slug: "ao-thun", name: "Áo thun" },
+    { id: "c-tee-round", slug: "ao-thun-co-tron", name: "Áo thun cổ tròn", parent_id: "c-tee" },
+    { id: "c-tee-v", slug: "ao-thun-co-tim", name: "Áo thun cổ tim", parent_id: "c-tee" },
+    { id: "c-short", slug: "quan-short", name: "Quần short" },
+    { id: "c-short-kaki", slug: "quan-short-kaki", name: "Quần short kaki", parent_id: "c-short" },
+  ];
+
+  const merged = mergeCategories(gwCats, contentCategories);
+  // Child has a product while parent has 0 direct products -> parent MUST appear, empty sibling & empty parent branch MUST hide
+  const pruned = pruneCategoryTreeForProducts(merged.categories, [
+    { categorySlug: "ao-thun-co-tron" },
+  ]);
+  const slugs = new Set(pruned.map((c) => c.slug));
+  assert.equal(slugs.has("ao-thun"), true);
+  assert.equal(slugs.has("ao-thun-co-tron"), true);
+  assert.equal(pruned.find((c) => c.slug === "ao-thun-co-tron")?.parentSlug, "ao-thun");
+  assert.equal(slugs.has("ao-thun-co-tim"), false);
+  assert.equal(slugs.has("quan-short"), false);
+  assert.equal(slugs.has("quan-short-kaki"), false);
+
+  // Empty product list hides every parent/child category
+  assert.deepEqual(pruneCategoryTreeForProducts(merged.categories, []), []);
+});

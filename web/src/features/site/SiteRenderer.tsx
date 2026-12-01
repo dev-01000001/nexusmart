@@ -1,7 +1,8 @@
 import React from "react";
 import Link from "next/link";
-import { MessageSquareQuote, Package, TableProperties, Ticket } from "lucide-react";
+import { MessageSquareQuote, Package, TableProperties, Ticket, Zap } from "lucide-react";
 import { EmptyState } from "@/components/app/EmptyState";
+import { Money } from "@/components/app/Money";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -13,12 +14,13 @@ import {
 } from "@/components/ui/table";
 import type { CategoryInfo, Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
-import { collectCategoryBranchSlugs } from "@/lib/catalog-map";
-import { formatInt, formatVnd } from "@/lib/format";
+import { collectCategoryBranchSlugs, type SiteFlashSaleSlot } from "@/lib/catalog-map";
+import { formatDiscountPercent, formatInt, formatVnd } from "@/lib/format";
 import { formatVariantLabel } from "@/lib/formatVariant";
 import { sanitizeSafeHref } from "@/lib/site/theme";
 import type { SiteConfig, SitePublicShopDTO, SiteSeoConfig } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
+import { selectHomeLiveFlashSale, selectHomeTodayRecommendations } from "./homeDiscovery";
 import { SafeActionLink } from "./SafeActionLink";
 import { SiteProductCard } from "./SiteProductCard";
 import { renderHeroSection } from "./sections/SiteHeroSection";
@@ -66,6 +68,12 @@ export interface SiteRendererProps {
   collectionProductsBySlug?: Record<string, Product[]>;
   /** Optional storefront SEO config (wired in W2-0b, filled by W2-C). */
   seo?: SiteSeoConfig;
+  /** Live Flash Sale slots strictly for this shop (homepage renders section only when live items exist). */
+  liveFlashSlots?: SiteFlashSaleSlot[];
+  /** Render the "Gợi ý hôm nay" block from this shop's catalog on the site homepage. */
+  showTodayRecommendations?: boolean;
+  /** Optional deterministic clock (ms) for evaluating live Flash Sale slot expiry. */
+  nowMs?: number;
 }
 
 const CRAFT_FILMSTRIP_IMAGES: readonly string[] = [
@@ -1404,6 +1412,9 @@ export function SiteRenderer({
   previewMode = false,
   sectionsOverride,
   collectionProductsBySlug,
+  liveFlashSlots,
+  showTodayRecommendations = false,
+  nowMs,
 }: SiteRendererProps) {
   const tpl: SiteTemplateConfig = normalizeSiteTemplateConfig(config, shop.name) ?? {
     schema_version: 2,
@@ -1461,6 +1472,177 @@ export function SiteRenderer({
     );
   }
 
+  const homeLiveFlash = !sectionsOverride
+    ? selectHomeLiveFlashSale(liveFlashSlots, products, nowMs ?? Date.now(), 4)
+    : null;
+  const flashProductIds = new Set((homeLiveFlash?.items ?? []).map((x) => x.product.id));
+  const todayRecommendations =
+    !sectionsOverride && showTodayRecommendations
+      ? selectHomeTodayRecommendations(products, {
+          excludeProductIds: flashProductIds,
+          limit: 8,
+        })
+      : [];
+  const brandDisplayName = tpl.theme.brand_name?.trim() || shop.name;
+
+  const renderHomeLiveFlashSection = () => {
+    if (!homeLiveFlash) return null;
+    const { slot, items } = homeLiveFlash;
+    const slotWindow =
+      slot.startTime && slot.endTime ? `${slot.startTime}–${slot.endTime}` : slot.label;
+    return (
+      <section
+        data-section-type="home_flash_sale"
+        aria-labelledby="home-flash-sale-heading"
+        className={cn(
+          "w-full border-y border-border/70 bg-muted/35",
+          sectionPaddingClass("normal"),
+          SITE_PX
+        )}
+      >
+        <div className={containerWidthClass(tpl.layout.container_width)}>
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-brand uppercase">
+                <Zap className="size-3.5" aria-hidden="true" />
+                <span>Đang diễn ra{slotWindow ? ` · ${slotWindow}` : ""}</span>
+              </div>
+              <h2
+                id="home-flash-sale-heading"
+                className={cn(
+                  "text-2xl text-foreground sm:text-3xl",
+                  archetypeTitleTone(archetype)
+                )}
+              >
+                Flash Sale hôm nay
+              </h2>
+            </div>
+            <SafeActionLink
+              href="/flash-sale"
+              label="Xem tất cả ưu đãi"
+              previewMode={previewMode}
+              className={cn(SITE_SECTION_LINK_CLS, "inline-flex min-h-10 items-center")}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
+            {items.map(({ item, product }) => {
+              const imgSrc = sanitizeSafeImageUrl(product.image) || "/banners/fabric-closeup.jpg";
+              const discountPct = formatDiscountPercent(item.originalPrice, item.flashPrice);
+              const href = `/products/${product.slug}`;
+              const mediaBody = (
+                <>
+                  <img
+                    src={imgSrc}
+                    alt={product.name}
+                    width={600}
+                    height={800}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                  {discountPct && (
+                    <Badge
+                      variant="destructive"
+                      className="absolute top-2.5 left-2.5 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
+                    >
+                      {discountPct}
+                    </Badge>
+                  )}
+                </>
+              );
+              return (
+                <article
+                  key={`${slot.id}-${product.id}`}
+                  className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/25"
+                >
+                  {previewMode ? (
+                    <div className="relative block aspect-[3/4] overflow-hidden bg-muted">
+                      {mediaBody}
+                    </div>
+                  ) : (
+                    <Link
+                      href={href}
+                      className="relative block aspect-[3/4] overflow-hidden bg-muted"
+                    >
+                      {mediaBody}
+                    </Link>
+                  )}
+                  <div className="flex flex-1 flex-col gap-2 p-3 sm:p-3.5">
+                    <SafeActionLink
+                      href={href}
+                      label={product.name}
+                      previewMode={previewMode}
+                      className="line-clamp-2 text-sm leading-snug font-semibold text-foreground transition-colors hover:text-brand"
+                    />
+                    <div className="mt-auto space-y-1.5">
+                      <Money
+                        vnd={item.flashPrice}
+                        compareAtVnd={
+                          item.originalPrice > item.flashPrice ? item.originalPrice : undefined
+                        }
+                        size="sm"
+                      />
+                      <p className="text-xs font-medium text-muted-foreground tabular-nums">
+                        Còn {formatInt(item.remainingQuota)} suất ưu đãi
+                      </p>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+    );
+  };
+
+  const renderHomeRecommendationsSection = () => {
+    if (todayRecommendations.length === 0) return null;
+    return (
+      <section
+        data-section-type="home_recommendations"
+        aria-labelledby="home-recommendations-heading"
+        className={cn("w-full", sectionSurfaceClass("bg"), sectionPaddingClass("normal"), SITE_PX)}
+      >
+        <div className={containerWidthClass(tpl.layout.container_width)}>
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div className="space-y-1">
+              <h2
+                id="home-recommendations-heading"
+                className={cn(
+                  "text-2xl text-foreground sm:text-3xl",
+                  archetypeTitleTone(archetype)
+                )}
+              >
+                Gợi ý hôm nay
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Sản phẩm nổi bật và mới cập nhật tại {brandDisplayName}
+              </p>
+            </div>
+            <SafeActionLink
+              href="/products"
+              label="Xem tất cả sản phẩm"
+              previewMode={previewMode}
+              className={cn(SITE_SECTION_LINK_CLS, "inline-flex min-h-10 items-center")}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
+            {todayRecommendations.map((product, i) => (
+              <SiteProductCard
+                key={product.id}
+                product={product}
+                previewMode={previewMode}
+                index={i}
+                cardStyle={cardStyle}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  };
+
   return (
     <>
       {!sectionsOverride && firstHeroIndex === -1 && (
@@ -1476,7 +1658,7 @@ export function SiteRenderer({
               data-rise=""
               style={{ "--i": 0 } as React.CSSProperties}
             >
-              {tpl.theme.brand_name?.trim() || shop.name}
+              {brandDisplayName}
             </h1>
             {tpl.theme.tagline?.trim() && (
               <p
@@ -1491,10 +1673,13 @@ export function SiteRenderer({
         </section>
       )}
 
+      {!sectionsOverride && firstHeroIndex === -1 && renderHomeLiveFlashSection()}
+
       {visibleSections.map((section, idx) => {
+        let rendered: React.ReactNode = null;
         switch (section.type) {
           case "hero":
-            return renderHeroSection(
+            rendered = renderHeroSection(
               section,
               tpl,
               shop,
@@ -1503,10 +1688,18 @@ export function SiteRenderer({
               !sectionsOverride && idx === firstHeroIndex,
               previewMode
             );
+            break;
           case "featured_products":
-            return renderFeaturedProductsSection(section, tpl, products, cardStyle, previewMode);
+            rendered = renderFeaturedProductsSection(
+              section,
+              tpl,
+              products,
+              cardStyle,
+              previewMode
+            );
+            break;
           case "collection":
-            return renderCollectionSection(
+            rendered = renderCollectionSection(
               section,
               tpl,
               products,
@@ -1515,24 +1708,44 @@ export function SiteRenderer({
               collectionProductsBySlug,
               categories
             );
+            break;
           case "text":
-            return renderTextSection(section, tpl, previewMode);
+            rendered = renderTextSection(section, tpl, previewMode);
+            break;
           case "banner":
-            return renderBannerSection(section, tpl, previewMode);
+            rendered = renderBannerSection(section, tpl, previewMode);
+            break;
           case "voucher_strip":
-            return renderVoucherStripSection(section, tpl, vouchers, previewMode);
+            rendered = renderVoucherStripSection(section, tpl, vouchers, previewMode);
+            break;
           case "policies":
-            return renderPoliciesSection(section, tpl, previewMode);
+            rendered = renderPoliciesSection(section, tpl, previewMode);
+            break;
           case "lookbook":
-            return renderLookbookSection(section, tpl, products, previewMode);
+            rendered = renderLookbookSection(section, tpl, products, previewMode);
+            break;
           case "metrics_strip":
-            return renderMetricsStripSection(section, tpl, previewMode);
+            rendered = renderMetricsStripSection(section, tpl, previewMode);
+            break;
           case "sku_matrix":
-            return renderSkuMatrixSection(section, tpl, products, previewMode, categories);
+            rendered = renderSkuMatrixSection(section, tpl, products, previewMode, categories);
+            break;
           case "testimonials":
-            return renderTestimonialsSection(section, tpl, previewMode);
+            rendered = renderTestimonialsSection(section, tpl, previewMode);
+            break;
         }
+        if (!sectionsOverride && idx === firstHeroIndex && homeLiveFlash) {
+          return (
+            <React.Fragment key={`${section.id}-with-flash`}>
+              {rendered}
+              {renderHomeLiveFlashSection()}
+            </React.Fragment>
+          );
+        }
+        return rendered;
       })}
+
+      {renderHomeRecommendationsSection()}
     </>
   );
 }
