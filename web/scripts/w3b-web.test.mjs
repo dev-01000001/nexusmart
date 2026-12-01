@@ -186,7 +186,19 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
       detailSrc.includes("canReviewOrderStatus(order.backendStatus)"),
       "OrderDetailClientView must gate review form and submission via canReviewOrderStatus(order.backendStatus)"
     );
-    assert.ok(detailSrc.includes("validateReviewImageUrls"));
+    assert.ok(
+      detailSrc.includes("validateReviewDraft("),
+      "OrderDetailClientView must validate review drafts via validateReviewDraft("
+    );
+    const reviewHelpersSrc = readSrc("features/product/reviewHelpers.ts");
+    const validateDraftMatch = reviewHelpersSrc.match(
+      /export function validateReviewDraft\([\s\S]*?\r?\n\}/
+    );
+    assert.ok(validateDraftMatch, "reviewHelpers.ts must define validateReviewDraft");
+    assert.ok(
+      validateDraftMatch[0].includes("validateReviewImageUrls("),
+      "validateReviewDraft must call validateReviewImageUrls("
+    );
   });
 
   test("4. [A4/E13/N] Discontinued PDP sets robots noindex and displays discontinued state", () => {
@@ -513,7 +525,9 @@ describe("Wave 3b-1 web — behavioral tests (A–N)", () => {
     assert.ok(addrFieldsSrc.includes("`${idPrefix}-ward`"));
     assert.ok(addrFieldsSrc.includes('aria-live="polite"'));
     assert.ok(addrFieldsSrc.includes("Chọn phường/xã"));
-    assert.ok(addrFormSrc.includes("Phường/xã cũ không còn trong danh mục mới. Vui lòng chọn lại."));
+    assert.ok(
+      addrFormSrc.includes("Phường/xã cũ không còn trong danh mục mới. Vui lòng chọn lại.")
+    );
     assert.ok(addrFormSrc.includes("resolveLegacyCodesForPayload"));
     assert.equal(
       addrFormSrc.includes("{ legacy_province:"),

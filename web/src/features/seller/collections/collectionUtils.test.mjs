@@ -285,10 +285,26 @@ test("W2-B static contract checks: sample slugs removed, storefront imports dire
     "utf8"
   );
   assert.ok(siteRenderer.includes("collectionProductsBySlug"));
-  assert.ok(siteRenderer.includes("/collections/${encodeURIComponent(cleanCollectionSlug)}"));
+  assert.ok(siteRenderer.includes("resolveCollectionSectionHref("));
   assert.equal(/dangerouslySetInnerHTML\s*=/.test(siteRenderer), false);
   assert.equal(/from\s+["']@\/components\/app["']/.test(siteRenderer), false);
   assert.equal(/from\s+["']@\/features\/site["']/.test(siteRenderer), false);
+
+  const templateValidator = fs.readFileSync(
+    path.join(WEB_SRC, "features/site/templateValidator.ts"),
+    "utf8"
+  );
+  const resolveCollectionHrefMatch = templateValidator.match(
+    /export function resolveCollectionSectionHref\([\s\S]*?\r?\n\}/
+  );
+  assert.ok(
+    resolveCollectionHrefMatch,
+    "templateValidator.ts must export resolveCollectionSectionHref"
+  );
+  assert.ok(
+    resolveCollectionHrefMatch[0].includes("/collections/${encodeURIComponent("),
+    "resolveCollectionSectionHref must build encoded /collections/ href"
+  );
 
   const siteCollectionView = fs.readFileSync(
     path.join(WEB_SRC, "features/site/SiteCollectionView.tsx"),
