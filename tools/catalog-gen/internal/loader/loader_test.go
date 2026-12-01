@@ -89,8 +89,8 @@ func TestRESTLoaderDiscoverCreateApproveAnd429Retry(t *testing.T) {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/categories":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"categories": []map[string]any{
-					{"id": "cat-1", "slug": "ao-thun", "name": "Áo thun"},
-					{"id": "cat-2", "slug": "do-lot", "name": "Đồ lót"},
+					{"id": "cat-1", "slug": "cotton-compact", "name": "Cotton Compact 220gsm"},
+					{"id": "cat-2", "slug": "boxer-modal", "name": "Boxer sợi Modal"},
 				},
 			})
 
@@ -180,7 +180,7 @@ func TestRESTLoaderDiscoverCreateApproveAnd429Retry(t *testing.T) {
 		t.Fatalf("unexpected discovery: shops=%d cats=%d skipped=%d", len(disc.Shops), len(disc.Categories), len(disc.Skipped))
 	}
 
-	gen := generator.New(generator.DefaultSeed, disc.Shops, disc.Categories)
+	gen := generator.New(generator.DefaultSeed, disc.Shops, disc.Categories, generator.DefaultImagePool())
 	products := gen.Generate(12)
 
 	summary := RunIngest(ctx, "rest", generator.DefaultSeed, products, 4, true, client, nil)
@@ -210,8 +210,8 @@ type fakeProductGRPCServer struct {
 func (s *fakeProductGRPCServer) ListCategories(_ context.Context, _ *productv1.ListCategoriesRequest) (*productv1.ListCategoriesResponse, error) {
 	return &productv1.ListCategoriesResponse{
 		Categories: []*productv1.Category{
-			{Id: "cat-ao-thun", Slug: "ao-thun", Name: "Áo thun"},
-			{Id: "cat-tat-phu-kien", Slug: "tat-phu-kien", Name: "Tất & Phụ kiện"},
+			{Id: "cat-cotton-compact", Slug: "cotton-compact", Name: "Cotton Compact 220gsm"},
+			{Id: "cat-tat-co-trung", Slug: "tat-co-trung", Name: "Tất cổ trung công sở"},
 		},
 	}, nil
 }
@@ -322,7 +322,7 @@ func TestGRPCLoaderBufconnJWTForwardingAndApprove(t *testing.T) {
 		t.Fatalf("expected 2 categories, got %d", len(cats))
 	}
 
-	gen := generator.New(generator.DefaultSeed, shops, cats)
+	gen := generator.New(generator.DefaultSeed, shops, cats, generator.DefaultImagePool())
 	products := gen.Generate(16)
 
 	summary := RunIngest(ctx, "grpc", generator.DefaultSeed, products, 4, true, cli, nil)
@@ -409,6 +409,11 @@ func TestFilterAllowedCategories(t *testing.T) {
 			got := filterAllowedCategories(tc.raw)
 			if !slices.Equal(categoryIDs(got), tc.wantIDs) {
 				t.Fatalf("filterAllowedCategories() IDs = %v, want %v", categoryIDs(got), tc.wantIDs)
+			}
+			if tc.name == "drops prohibited parent, child, and grandchild regardless of order" && len(got) == 2 {
+				if got[0].ParentID != "" || got[1].ParentID != "ok-root" {
+					t.Fatalf("expected ParentID preserved on allowed categories, got %+v", got)
+				}
 			}
 		})
 	}

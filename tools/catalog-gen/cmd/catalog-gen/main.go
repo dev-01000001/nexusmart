@@ -26,6 +26,7 @@ type cliConfig struct {
 	seed              uint64
 	approve           bool
 	dryRun            bool
+	imagePool         string
 	gatewayURL        string
 	productGRPCAddr   string
 	shopIDs           string
@@ -54,6 +55,7 @@ func parseFlags() cliConfig {
 	flag.Uint64Var(&cfg.seed, "seed", generator.DefaultSeed, "Deterministic PRNG seed")
 	flag.BoolVar(&cfg.approve, "approve", true, "Admin-approve created products so they become searchable")
 	flag.BoolVar(&cfg.dryRun, "dry-run", false, "Generate and validate locally without network calls")
+	flag.StringVar(&cfg.imagePool, "image-pool", "", "Path to JSON image pool mapping leaf category slug to image URLs (required unless --dry-run)")
 	flag.StringVar(&cfg.gatewayURL, "gateway-url", env.EnvString("GATEWAY_URL", "http://localhost:28080"), "Gateway base URL for REST auth/discovery/ingestion")
 	flag.StringVar(&cfg.productGRPCAddr, "product-grpc-addr", env.EnvString("PRODUCT_GRPC_ADDR", "localhost:50052"), "ProductService gRPC address for --mode=grpc")
 	flag.StringVar(&cfg.shopIDs, "shop-ids", "", "Comma-separated shop IDs for isolated gRPC mode or dry-run override")
@@ -70,7 +72,10 @@ func parseFlags() cliConfig {
 }
 
 func run() error {
-	cfg := parseFlags()
+	return runWithConfig(parseFlags())
+}
+
+func runWithConfig(cfg cliConfig) error {
 	cfg.mode = strings.ToLower(strings.TrimSpace(cfg.mode))
 	if cfg.mode != "rest" && cfg.mode != "grpc" {
 		return fmt.Errorf("invalid --mode %q (expected rest or grpc)", cfg.mode)
@@ -83,7 +88,22 @@ func run() error {
 	}
 
 	if cfg.dryRun {
-		return runDryRun(cfg)
+		summary, err := buildDryRunSummary(cfg)
+		if err != nil {
+			return err
+		}
+		return writeSummary(summary)
+	}
+
+	if strings.TrimSpace(cfg.imagePool) == "" {
+		return errors.New("--image-pool is required unless --dry-run is set")
+	}
+	imagePool, err := generator.LoadImagePool(cfg.imagePool)
+	if err != nil {
+		return err
+	}
+	if len(imagePool) == 0 {
+		return fmt.Errorf("image pool %s contains 0 usable leaf entries", cfg.imagePool)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -106,15 +126,15 @@ func run() error {
 
 	switch cfg.mode {
 	case "rest":
-		return runREST(ctx, cfg, adminCreds, sellers, onProgress)
+		return runREST(ctx, cfg, adminCreds, sellers, imagePool, onProgress)
 	case "grpc":
-		return runGRPC(ctx, cfg, adminCreds, sellers, onProgress)
+		return runGRPC(ctx, cfg, adminCreds, sellers, imagePool, onProgress)
 	default:
 		return fmt.Errorf("unsupported mode %q", cfg.mode)
 	}
 }
 
-func runDryRun(cfg cliConfig) error {
+func buildDryRunSummary(cfg cliConfig) (loader.Summary, error) {
 	start := time.Now()
 	shops := generator.DefaultShops()
 	if ids := splitCSV(cfg.shopIDs); len(ids) > 0 {
@@ -125,29 +145,48 @@ func runDryRun(cfg cliConfig) error {
 	}
 	cats := generator.DefaultCategories()
 
-	gen := generator.New(cfg.seed, shops, cats)
+	var imagePool generator.ImagePool
+	if strings.TrimSpace(cfg.imagePool) != "" {
+		var err error
+		imagePool, err = generator.LoadImagePool(cfg.imagePool)
+		if err != nil {
+			return loader.Summary{}, err
+		}
+	} else {
+		imagePool = generator.DefaultImagePool()
+	}
+
+	gen := generator.New(cfg.seed, shops, cats, imagePool)
+	eligible := gen.EligibleCategories()
+	if len(eligible) == 0 {
+		return loader.Summary{}, fmt.Errorf("no eligible leaf categories for dry-run (image pool has %d leaves)", len(imagePool))
+	}
+
 	products := gen.Generate(cfg.count)
 
 	shopCounts := make(map[string]int, len(shops))
-	catCounts := make(map[string]int, len(cats))
+	catCounts := make(map[string]int, len(eligible))
 	totalSKUs := 0
 	outOfStock := 0
 
 	for i, p := range products {
-		if strings.TrimSpace(p.Name) == "" || len(p.SKUs) == 0 {
-			return fmt.Errorf("dry-run validation failed at product[%d]", i)
+		if strings.TrimSpace(p.Name) == "" || len(p.SKUs) == 0 || len(p.Images) == 0 {
+			return loader.Summary{}, fmt.Errorf("dry-run validation failed at product[%d]", i)
 		}
 		shopCounts[p.ShopID]++
-		catCounts[p.CategoryID]++
+		catCounts[p.CategoryKey]++
 		seen := make(map[string]bool, len(p.SKUs))
 		allZero := true
 		for _, sk := range p.SKUs {
 			if seen[sk.SKUCode] {
-				return fmt.Errorf("dry-run duplicate sku_code %q on product[%d]", sk.SKUCode, i)
+				return loader.Summary{}, fmt.Errorf("dry-run duplicate sku_code %q on product[%d]", sk.SKUCode, i)
 			}
 			seen[sk.SKUCode] = true
 			if sk.PriceVND < generator.MinPriceVND || sk.PriceVND > generator.MaxPriceVND || sk.PriceVND%generator.PriceStep != 0 {
-				return fmt.Errorf("dry-run invalid price %d on product[%d]", sk.PriceVND, i)
+				return loader.Summary{}, fmt.Errorf("dry-run invalid price %d on product[%d]", sk.PriceVND, i)
+			}
+			if sk.WeightGrams <= 0 || strings.TrimSpace(sk.ImageURL) == "" {
+				return loader.Summary{}, fmt.Errorf("dry-run invalid weight/image on product[%d]", i)
 			}
 			if sk.Stock > 0 {
 				allZero = false
@@ -165,7 +204,7 @@ func runDryRun(cfg cliConfig) error {
 		rate = math.Round((float64(len(products))/elapsed.Seconds())*100) / 100
 	}
 
-	summary := loader.Summary{
+	return loader.Summary{
 		Mode:           cfg.mode,
 		DryRun:         true,
 		Seed:           cfg.seed,
@@ -176,13 +215,12 @@ func runDryRun(cfg cliConfig) error {
 		ElapsedMs:      elapsed.Milliseconds(),
 		RatePerSec:     rate,
 		Shops:          len(shops),
-		Categories:     len(cats),
+		Categories:     len(eligible),
 		TotalSKUs:      totalSKUs,
 		OutOfStock:     outOfStock,
 		ShopCounts:     shopCounts,
 		CategoryCounts: catCounts,
-	}
-	return writeSummary(summary)
+	}, nil
 }
 
 func runREST(
@@ -190,6 +228,7 @@ func runREST(
 	cfg cliConfig,
 	adminCreds loader.AdminCredentials,
 	sellers []loader.SellerAccount,
+	imagePool generator.ImagePool,
 	onProgress func(loader.Progress),
 ) error {
 	restCli := loader.NewRESTClient(cfg.gatewayURL, cfg.concurrency)
@@ -201,15 +240,24 @@ func runREST(
 	for _, skipped := range disc.Skipped {
 		fmt.Fprintf(os.Stderr, "[catalog-gen] skipped seller: %s\n", skipped)
 	}
-	fmt.Fprintf(os.Stderr, "[catalog-gen] discovered %d shops and %d categories; generating %d products (seed=%d, concurrency=%d, approve=%t)\n",
-		len(disc.Shops), len(disc.Categories), cfg.count, cfg.seed, cfg.concurrency, cfg.approve)
 
-	gen := generator.New(cfg.seed, disc.Shops, disc.Categories)
+	gen := generator.New(cfg.seed, disc.Shops, disc.Categories, imagePool)
+	eligible := gen.EligibleCategories()
+	if len(eligible) == 0 {
+		return fmt.Errorf("no eligible leaf categories: discovered %d allowed categories, image pool has %d leaves",
+			len(disc.Categories), len(imagePool))
+	}
+
+	fmt.Fprintf(os.Stderr, "[catalog-gen] discovered %d shops and %d categories (%d eligible leaves); generating %d products (seed=%d, concurrency=%d, approve=%t)\n",
+		len(disc.Shops), len(disc.Categories), len(eligible), cfg.count, cfg.seed, cfg.concurrency, cfg.approve)
+
 	products := gen.Generate(cfg.count)
+	catCounts := countByLeaf(products)
 
 	summary := loader.RunIngest(ctx, "rest", cfg.seed, products, cfg.concurrency, cfg.approve, restCli, onProgress)
 	summary.Shops = len(disc.Shops)
-	summary.Categories = len(disc.Categories)
+	summary.Categories = len(eligible)
+	summary.CategoryCounts = catCounts
 	if err := writeSummary(summary); err != nil {
 		return err
 	}
@@ -224,6 +272,7 @@ func runGRPC(
 	cfg cliConfig,
 	adminCreds loader.AdminCredentials,
 	sellers []loader.SellerAccount,
+	imagePool generator.ImagePool,
 	onProgress func(loader.Progress),
 ) error {
 	var (
@@ -281,15 +330,23 @@ func runGRPC(
 		return errors.New("ProductService.ListCategories returned 0 categories; seed categories first")
 	}
 
-	fmt.Fprintf(os.Stderr, "[catalog-gen] discovered %d shops and %d categories; generating %d products via gRPC (seed=%d, concurrency=%d, approve=%t)\n",
-		len(shops), len(cats), cfg.count, cfg.seed, cfg.concurrency, cfg.approve)
+	gen := generator.New(cfg.seed, shops, cats, imagePool)
+	eligible := gen.EligibleCategories()
+	if len(eligible) == 0 {
+		return fmt.Errorf("no eligible leaf categories: discovered %d allowed categories, image pool has %d leaves",
+			len(cats), len(imagePool))
+	}
 
-	gen := generator.New(cfg.seed, shops, cats)
+	fmt.Fprintf(os.Stderr, "[catalog-gen] discovered %d shops and %d categories (%d eligible leaves); generating %d products via gRPC (seed=%d, concurrency=%d, approve=%t)\n",
+		len(shops), len(cats), len(eligible), cfg.count, cfg.seed, cfg.concurrency, cfg.approve)
+
 	products := gen.Generate(cfg.count)
+	catCounts := countByLeaf(products)
 
 	summary := loader.RunIngest(ctx, "grpc", cfg.seed, products, cfg.concurrency, cfg.approve, grpcCli, onProgress)
 	summary.Shops = len(shops)
-	summary.Categories = len(cats)
+	summary.Categories = len(eligible)
+	summary.CategoryCounts = catCounts
 	if err := writeSummary(summary); err != nil {
 		return err
 	}
@@ -297,6 +354,14 @@ func runGRPC(
 		return fmt.Errorf("completed with %d failed products", summary.Failed)
 	}
 	return nil
+}
+
+func countByLeaf(products []generator.ProductSpec) map[string]int {
+	counts := make(map[string]int)
+	for _, p := range products {
+		counts[p.CategoryKey]++
+	}
+	return counts
 }
 
 func buildSellerAccounts(cfg cliConfig) []loader.SellerAccount {

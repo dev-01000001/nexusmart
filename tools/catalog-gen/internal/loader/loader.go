@@ -255,9 +255,10 @@ func filterAllowedCategories(raw []rawCategory) []generator.CategoryTarget {
 			continue
 		}
 		out = append(out, generator.CategoryTarget{
-			ID:   cat.ID,
-			Slug: cat.Slug,
-			Name: cat.Name,
+			ID:       cat.ID,
+			Slug:     cat.Slug,
+			Name:     cat.Name,
+			ParentID: cat.ParentID,
 		})
 	}
 	return out
