@@ -473,3 +473,491 @@ test("verticals: seedVerticalShops creates shop, uploads sequentially, publishes
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/**
+ * Simulates Go backend ValidateAndCanonicalizeConfigV2ForShop omitempty + normalization behavior
+ * (services/user/internal/site/schema_v2.go & validate.go).
+ */
+function simulateGoCanonicalizeConfigV2(raw) {
+  const cfg = structuredClone(raw);
+  if (cfg.theme) {
+    for (const k of ["bg_color", "surface_color", "text_color", "accent_color", "accent_text_color"]) {
+      if (typeof cfg.theme[k] === "string") cfg.theme[k] = cfg.theme[k].trim().toUpperCase();
+    }
+  }
+  const canonicalizeSection = (sec) => {
+    const out = {
+      id: sec.id,
+      type: sec.type,
+      visible: sec.visible !== false,
+      props: structuredClone(sec.props || {}),
+    };
+    if (sec.variant) out.variant = sec.variant;
+    if (sec.settings) {
+      const st = {};
+      if (sec.settings.surface) st.surface = sec.settings.surface;
+      if (sec.settings.padding) st.padding = sec.settings.padding;
+      if (sec.settings.columns) st.columns = sec.settings.columns;
+      if (sec.settings.align) st.align = sec.settings.align;
+      if (sec.settings.max_items) st.max_items = sec.settings.max_items;
+      out.settings = st;
+    }
+    if (Array.isArray(sec.blocks) && sec.blocks.length > 0) {
+      out.blocks = structuredClone(sec.blocks);
+    }
+    if (sec.type === "hero") {
+      out.props = {
+        eyebrow: "",
+        title: "",
+        subtitle: "",
+        image_url: "",
+        cta_label: "",
+        cta_href: "",
+        ...out.props,
+      };
+    }
+    if (sec.type === "featured_products") {
+      out.props = {
+        title: "",
+        subtitle: "",
+        product_ids: [],
+        limit: 0,
+        ...out.props,
+      };
+    }
+    return out;
+  };
+  cfg.sections = (cfg.sections || []).map(canonicalizeSection);
+  if (cfg.pages) {
+    for (const pageKey of ["catalog", "pdp", "cart", "info"]) {
+      const p = cfg.pages[pageKey];
+      if (!p) continue;
+      if (Array.isArray(p.sections) && p.sections.length === 0) {
+        // Go: validatePageSectionsV2 returns nil, json:"sections,omitempty" omits the field.
+        delete p.sections;
+      } else if (Array.isArray(p.sections)) {
+        p.sections = p.sections.map(canonicalizeSection);
+      }
+    }
+  }
+  if (cfg.navigation) {
+    if (Array.isArray(cfg.navigation.header)) {
+      cfg.navigation.header = cfg.navigation.header.map((link) => {
+        const next = { ...link };
+        if (next.open_in_new_tab === false) delete next.open_in_new_tab;
+        return next;
+      });
+      if (cfg.navigation.header.length === 0) delete cfg.navigation.header;
+    }
+    if (Array.isArray(cfg.navigation.footer_columns) && cfg.navigation.footer_columns.length === 0) {
+      delete cfg.navigation.footer_columns;
+    }
+  }
+  return cfg;
+}
+
+test("site publish is idempotent on rerun", async () => {
+  const { ensurePublishedSite } = await import(`./verticals.mjs?idem=${Date.now()}`);
+
+  const siteSpec = {
+    subdomain: "gom-men-lam",
+    publishNote: "Xuất bản giao diện mẫu Gốm Men Lam Bát Tràng",
+    config: {
+      schema_version: 2,
+      template_id: "editorial",
+      theme: {
+        bg_color: "#f7f5f0",
+        surface_color: "#ffffff",
+        text_color: "#182230",
+        accent_color: "#1b4f8a",
+        accent_text_color: "#ffffff",
+        font_family: "plus-jakarta-sans",
+        logo_url: "/media/shops/s1/logo.webp",
+        banner_url: "/media/shops/s1/banner.webp",
+        brand_name: "Gốm Men Lam Bát Tràng",
+        tagline: "Gốm sứ vẽ lam thủ công",
+        radius: "none",
+        density: "airy",
+      },
+      layout: {
+        archetype: "editorial",
+        header_style: "centered-masthead",
+        footer_style: "editorial-cols",
+        container_width: "wide",
+        card_style: "editorial",
+        show_announcement: true,
+        announcement_text: "Cửa hàng mẫu minh hoạ nền tảng NexusMart.",
+        slots: { search: true, chat: true, assistant: true },
+      },
+      sections: [
+        {
+          id: "gml-hero",
+          type: "hero",
+          visible: true,
+          variant: "editorial",
+          settings: { surface: "bg", padding: "generous", columns: 0 },
+          props: {
+            title: "Nét men lam thủ công",
+            subtitle: "Cửa hàng mẫu minh hoạ nền tảng NexusMart.",
+            image_url: "/media/shops/s1/banner.webp",
+            cta_label: "Khám phá",
+            cta_href: "/products",
+          },
+          blocks: [],
+        },
+        {
+          id: "gml-featured",
+          type: "featured_products",
+          visible: true,
+          variant: "editorial-asym",
+          settings: { surface: "bg", padding: "generous", columns: 3 },
+          props: {
+            title: "Tác phẩm tiêu biểu",
+            subtitle: "Bình hoa và bộ trà",
+            product_ids: [],
+            limit: 6,
+          },
+        },
+      ],
+      pages: {
+        catalog: {
+          layout: "editorial-magazine",
+          columns: 2,
+          show_filters: true,
+          show_search: true,
+          show_sku_matrix: false,
+          intro_title: "Danh mục gốm sứ",
+          intro_subtitle: "Bình hoa và ấm chén",
+          sections: [],
+        },
+        pdp: {
+          layout: "editorial-tall",
+          gallery_style: "stacked",
+          show_vouchers: true,
+          show_sku_table: false,
+          show_story_band: true,
+          show_related: true,
+          sections: [],
+        },
+        cart: {
+          layout: "editorial-ledger",
+          show_vouchers: true,
+          show_addons: true,
+          trust_note: "Đóng gói chống sốc hai lớp.",
+          sections: [],
+        },
+        info: {
+          layout: "editorial-essay",
+          show_factory_profile: true,
+          show_toc: true,
+          show_showcase: true,
+          sections: [],
+        },
+      },
+      navigation: {
+        header: [{ id: "nav-1", label: "Sản phẩm", href: "/products", open_in_new_tab: false }],
+        footer_columns: [],
+      },
+      seo: {
+        meta_title: "Gốm Men Lam Bát Tràng",
+        meta_description: "Cửa hàng mẫu minh hoạ nền tảng NexusMart.",
+        og_image_url: "/media/shops/s1/banner.webp",
+      },
+    },
+  };
+
+  let storedSite = null;
+  let draftPuts = 0;
+  let publishPosts = 0;
+
+  const mockApi = async (method, path, { body } = {}) => {
+    if (method === "GET" && path === "/api/v1/seller/site") {
+      return storedSite
+        ? { status: 200, ok: true, data: { site: structuredClone(storedSite) } }
+        : { status: 404, ok: false, data: null };
+    }
+    if (method === "GET" && path.startsWith("/api/v1/sites/by-host")) {
+      return storedSite?.status === "PUBLISHED"
+        ? { status: 200, ok: true, data: { site: structuredClone(storedSite) } }
+        : { status: 404, ok: false, data: null };
+    }
+    if (method === "PUT" && path === "/api/v1/seller/site/draft") {
+      draftPuts += 1;
+      const canonical = simulateGoCanonicalizeConfigV2(body.config);
+      storedSite = {
+        ...(storedSite || {}),
+        subdomain: body.subdomain,
+        config: canonical,
+        status: storedSite?.status || "DRAFT",
+      };
+      return { status: 200, ok: true, data: { site: structuredClone(storedSite) } };
+    }
+    if (method === "POST" && path === "/api/v1/seller/site/publish") {
+      publishPosts += 1;
+      storedSite.status = "PUBLISHED";
+      storedSite.primary_host = `${storedSite.subdomain}.nexusmart.localhost`;
+      return { status: 200, ok: true, data: { site: structuredClone(storedSite) } };
+    }
+    throw new Error(`unexpected call: ${method} ${path}`);
+  };
+
+  const r1 = await ensurePublishedSite("tok-gml", siteSpec, "nexusmart.localhost", mockApi);
+  assert.equal(r1.created, true);
+  assert.equal(draftPuts, 1);
+  assert.equal(publishPosts, 1);
+  // Confirm our Go canonicalizer actually stripped pages.*.sections like the real backend!
+  assert.equal("sections" in storedSite.config.pages.catalog, false);
+
+  // Rerun MUST see zero semantic diff and perform 0 PUT draft & 0 POST publish calls!
+  const r2 = await ensurePublishedSite("tok-gml", siteSpec, "nexusmart.localhost", mockApi);
+  assert.equal(r2.created, false, "rerun must not republish site when only Go omitempty fields differ");
+  assert.equal(draftPuts, 1, "rerun must not PUT draft");
+  assert.equal(publishPosts, 1, "rerun must not POST publish");
+
+  // Real config change (e.g. toggling show_filters false) MUST still trigger republish.
+  const modifiedSpec = structuredClone(siteSpec);
+  modifiedSpec.config.pages.catalog.show_filters = false;
+  const r3 = await ensurePublishedSite("tok-gml", modifiedSpec, "nexusmart.localhost", mockApi);
+  assert.equal(r3.created, true, "real config change must trigger republish");
+  assert.equal(draftPuts, 2);
+  assert.equal(publishPosts, 2);
+});
+
+test("shop vouchers seeded in showcase layer idempotently", async () => {
+  const { seedLegacyShopVouchers } = await import(`../seed.mjs?vouchers=${Date.now()}`);
+  assert.equal(typeof seedLegacyShopVouchers, "function");
+
+  const dir = mkdtempSync(join(tmpdir(), "nm-vert-vouchers-"));
+  try {
+    mkdirSync(join(dir, "gom-men-lam"), { recursive: true });
+    const allKeys = [
+      "gom-men-lam/logo",
+      "gom-men-lam/banner",
+      "gom-men-lam/binh-hoa-1",
+      "gom-men-lam/binh-hoa-2",
+      "gom-men-lam/hero",
+    ];
+    const manifest = {};
+    for (let i = 0; i < allKeys.length; i += 1) {
+      manifest[allKeys[i]] = { source: "pixabay", id: 200 + i };
+      writeFileSync(join(dir, `${allKeys[i]}.webp`), Buffer.from(`webp-${i}`));
+    }
+
+    const nowMs = Date.parse("2026-12-01T10:00:00.000Z");
+    const shopSpec = makeFixtureShop({
+      vouchers: [
+        {
+          code: "GOMLAM10",
+          name: "Giảm 10% gốm Bát Tràng",
+          discount_type: "PERCENT",
+          value: 10,
+          max_discount_vnd: 50000,
+          min_order_vnd: 300000,
+          quota: 200,
+          days: 365,
+        },
+        {
+          code: "GOMLAM40K",
+          name: "Giảm 40.000đ đơn từ 500.000đ",
+          discount_type: "FIXED",
+          value: 40000,
+          min_order_vnd: 500000,
+          quota: 150,
+          days: 180,
+        },
+      ],
+    });
+
+    const shops = [];
+    const createdUsers = new Map();
+    const productsByShop = new Map();
+    const collectionsByShop = new Map();
+    const vouchersByToken = new Map();
+    const sitesByToken = new Map();
+    const createdPayloads = [];
+
+    const mockEnsureUser = async (_adminToken, { email, fullName }) => {
+      const existed = createdUsers.has(email);
+      if (!existed) {
+        createdUsers.set(email, { id: "u-gml", email, full_name: fullName, role: "buyer", shop_id: "" });
+      }
+      const user = createdUsers.get(email);
+      return { token: `tok-${user.role}`, user: { ...user }, created: !existed };
+    };
+    const mockLogin = async (email) => {
+      const user = createdUsers.get(email);
+      return { token: `tok-${user.role}`, user: { ...user } };
+    };
+
+    const mockApi = async (method, path, { token, body, rawBody } = {}) => {
+      if (method === "GET" && path.startsWith("/api/v1/admin/shops")) {
+        return { status: 200, ok: true, data: { items: shops, total: shops.length } };
+      }
+      if (method === "POST" && path === "/api/v1/shops/register") {
+        const shop = { id: "shop-gml-v", owner_user_id: "u-gml", ...body, status: "PENDING" };
+        shops.push(shop);
+        return { status: 201, ok: true, data: { shop } };
+      }
+      if (method === "POST" && path === "/api/v1/admin/shops/shop-gml-v/review") {
+        shops[0].status = "ACTIVE";
+        createdUsers.get("gom-men-lam@shop-mau.nexusmart.invalid").role = "seller";
+        createdUsers.get("gom-men-lam@shop-mau.nexusmart.invalid").shop_id = "shop-gml-v";
+        return { status: 200, ok: true, data: { shop: shops[0] } };
+      }
+      if (method === "POST" && path === "/api/v1/seller/media") {
+        const hash = crypto.createHash("sha256").update(rawBody).digest("hex");
+        return { status: 201, ok: true, data: { media: { url: `/media/shops/shop-gml-v/${hash}.webp` } } };
+      }
+      if (method === "GET" && path.startsWith("/api/v1/seller/products")) {
+        const list = productsByShop.get(token) || [];
+        return { status: 200, ok: true, data: { items: list, total: list.length } };
+      }
+      if (method === "POST" && path === "/api/v1/seller/products") {
+        const prod = { id: "p-1", shop_id: "shop-gml-v", status: "PENDING", ...body };
+        productsByShop.set(token, [prod]);
+        return { status: 201, ok: true, data: { product: prod } };
+      }
+      if (method === "POST" && path.endsWith("/review")) {
+        const prod = (productsByShop.get(token) || productsByShop.get("tok-seller"))[0];
+        prod.status = "APPROVED";
+        return { status: 200, ok: true, data: { product: prod } };
+      }
+      if (method === "GET" && path.startsWith("/api/v1/seller/collections")) {
+        return { status: 200, ok: true, data: { items: collectionsByShop.get(token) || [] } };
+      }
+      if (method === "POST" && path === "/api/v1/seller/collections") {
+        const col = { id: "c-1", ...body, product_count: 1 };
+        collectionsByShop.set(token, [col]);
+        return { status: 201, ok: true, data: { collection: col } };
+      }
+      if (method === "GET" && path.startsWith("/api/v1/seller/vouchers")) {
+        return { status: 200, ok: true, data: { vouchers: vouchersByToken.get(token) || [] } };
+      }
+      if (method === "POST" && path === "/api/v1/seller/vouchers") {
+        const list = vouchersByToken.get(token) || [];
+        const created = { id: `v-${list.length + 1}`, ...body };
+        list.push(created);
+        vouchersByToken.set(token, list);
+        createdPayloads.push({ token, body });
+        return { status: 201, ok: true, data: { voucher: created } };
+      }
+      if (method === "GET" && path === "/api/v1/site-templates") {
+        return { status: 200, ok: true, data: { templates: [] } };
+      }
+      if (method === "GET" && path === "/api/v1/seller/site") {
+        const s = sitesByToken.get(token);
+        return s ? { status: 200, ok: true, data: { site: s } } : { status: 404, ok: false, data: null };
+      }
+      if (method === "GET" && path.startsWith("/api/v1/sites/by-host")) {
+        const s = sitesByToken.get("tok-seller");
+        return s?.status === "PUBLISHED"
+          ? { status: 200, ok: true, data: { site: s } }
+          : { status: 404, ok: false, data: null };
+      }
+      if (method === "PUT" && path === "/api/v1/seller/site/draft") {
+        sitesByToken.set(token, { subdomain: body.subdomain, config: body.config, status: "DRAFT" });
+        return { status: 200, ok: true, data: { site: sitesByToken.get(token) } };
+      }
+      if (method === "POST" && path === "/api/v1/seller/site/publish") {
+        const cur = sitesByToken.get(token);
+        cur.status = "PUBLISHED";
+        cur.primary_host = `${cur.subdomain}.nexusmart.localhost`;
+        return { status: 200, ok: true, data: { site: cur } };
+      }
+      throw new Error(`unexpected call: ${method} ${path}`);
+    };
+
+    const run1 = await seedVerticalShops({
+      shopSpecs: [shopSpec],
+      adminToken: "admin-tok",
+      imagesManifest: manifest,
+      imageDir: dir,
+      categoryBySlug: new Map([["gom-su-my-nghe", { id: "cat-1", slug: "gom-su-my-nghe" }]]),
+      shippingDir: {},
+      existingShops: shops,
+      getSellerPassword: async () => "SellerDemo123!",
+      ensureUserFn: mockEnsureUser,
+      loginFn: mockLogin,
+      ensureDefaultAddressFn: async () => ({ id: "addr-1" }),
+      apiFn: mockApi,
+      siteRootDomain: "nexusmart.localhost",
+      nowMs,
+    });
+
+    assert.equal(run1.vouchers.created, 2);
+    assert.equal(run1.vouchers.existing, 0);
+    assert.equal(createdPayloads.length, 2);
+    assert.equal(createdPayloads[0].body.code, "GOMLAM10");
+    assert.equal(createdPayloads[0].body.discount_type, "PERCENT");
+    assert.equal(createdPayloads[0].body.discount_percent, 10);
+    assert.equal(createdPayloads[0].body.value_vnd, 0);
+    assert.equal(createdPayloads[0].body.max_discount_vnd, 50000);
+    assert.equal(
+      createdPayloads[0].body.ends_at,
+      new Date(nowMs + 365 * 24 * 60 * 60 * 1000).toISOString()
+    );
+    assert.equal(createdPayloads[1].body.code, "GOMLAM40K");
+    assert.equal(createdPayloads[1].body.discount_type, "FIXED");
+    assert.equal(createdPayloads[1].body.value_vnd, 40000);
+    assert.equal(createdPayloads[1].body.discount_percent, 0);
+    assert.equal(
+      createdPayloads[1].body.ends_at,
+      new Date(nowMs + 180 * 24 * 60 * 60 * 1000).toISOString()
+    );
+
+    // Rerun vertical shop: 0 duplicate voucher POSTs.
+    const run2 = await seedVerticalShops({
+      shopSpecs: [shopSpec],
+      adminToken: "admin-tok",
+      imagesManifest: manifest,
+      imageDir: dir,
+      categoryBySlug: new Map([["gom-su-my-nghe", { id: "cat-1", slug: "gom-su-my-nghe" }]]),
+      shippingDir: {},
+      existingShops: shops,
+      getSellerPassword: async () => "SellerDemo123!",
+      ensureUserFn: mockEnsureUser,
+      loginFn: mockLogin,
+      ensureDefaultAddressFn: async () => ({ id: "addr-1" }),
+      apiFn: mockApi,
+      siteRootDomain: "nexusmart.localhost",
+      nowMs,
+    });
+    assert.equal(run2.vouchers.created, 0);
+    assert.equal(run2.vouchers.existing, 2);
+    assert.equal(createdPayloads.length, 2);
+
+    // Legacy 4-shop showcase vouchers: only scope === "shop" seeded; platform/freeship ignored.
+    const legacySellerMap = new Map([
+      ["shop-bach-dang", { token: "tok-bd", backendShop: { id: "s-bd" } }],
+      ["shop-sai-gon", { token: "tok-sg", backendShop: { id: "s-sg" } }],
+    ]);
+    const sampleVouchers = [
+      { code: "NEXUS30", title: "Platform", scope: "platform", discountType: "fixed", discountValue: 30000, minOrderValue: 350000, totalUses: 500, expiresAt: "2026-11-30T23:59:59+07:00" },
+      { code: "FREESHIP25", title: "Freeship", scope: "freeship", discountType: "fixed", discountValue: 25000, minOrderValue: 249000, totalUses: 1000, expiresAt: "2026-11-30T23:59:59+07:00" },
+      { code: "BACHDANG20", title: "Giảm 20k", scope: "shop", shopId: "shop-bach-dang", discountType: "fixed", discountValue: 20000, minOrderValue: 300000, totalUses: 120, expiresAt: "2026-11-28T23:59:59+07:00" },
+      { code: "SAIGON25", title: "Giảm 25k", scope: "shop", shopId: "shop-sai-gon", discountType: "fixed", discountValue: 25000, minOrderValue: 350000, totalUses: 150, expiresAt: "2026-11-28T23:59:59+07:00" },
+    ];
+    const leg1 = await seedLegacyShopVouchers({
+      vouchers: sampleVouchers,
+      sellerByStaticShopId: legacySellerMap,
+      nowMs,
+      apiFn: mockApi,
+    });
+    assert.equal(leg1.created, 2);
+    assert.equal(leg1.existing, 0);
+    assert.equal(createdPayloads.length, 4);
+    assert.ok(!createdPayloads.some((p) => p.body.code === "NEXUS30" || p.body.code === "FREESHIP25"));
+
+    const leg2 = await seedLegacyShopVouchers({
+      vouchers: sampleVouchers,
+      sellerByStaticShopId: legacySellerMap,
+      nowMs,
+      apiFn: mockApi,
+    });
+    assert.equal(leg2.created, 0);
+    assert.equal(leg2.existing, 2);
+    assert.equal(createdPayloads.length, 4);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -5,7 +5,7 @@ export PROTOC := $(HOME)/.local/bin/protoc
 GO_MODULES := pkg/common gen/go \
 	$(wildcard services/gateway services/user services/product services/cart services/promotion services/order services/shipping services/notification services/search services/chat services/assistant tools/catalog-gen evals/assistant)
 
-.PHONY: proto lint test test-db coverage up down e2e seed e2e-web eval-assistant obs-up obs-down chaos helm-lint rollback backup restore-drill
+.PHONY: proto lint test test-db coverage up down demo-reset e2e seed e2e-web eval-assistant obs-up obs-down chaos helm-lint rollback backup restore-drill
 
 proto:
 	buf lint
@@ -64,6 +64,11 @@ up:
 
 down:
 	docker compose down -v
+
+demo-reset:
+	docker compose down -v
+	docker compose up -d --build
+	$(MAKE) seed
 
 # E2E runs inside the compose network (service gRPC ports are not published to the host).
 e2e:

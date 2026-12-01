@@ -54,26 +54,42 @@ export function parseMaybeJson(val) {
   return val;
 }
 
-function normalizeForCompare(value) {
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+function normalizeForCompare(value, parentKey = null) {
   if (value === null || value === undefined) return undefined;
+  if (typeof value === "string") {
+    if (value === "") return undefined;
+    return HEX_COLOR_RE.test(value) ? value.toUpperCase() : value;
+  }
   if (Array.isArray(value)) {
-    return value.map((item) => normalizeForCompare(item));
+    const items = value
+      .map((item) => normalizeForCompare(item, null))
+      .filter((item) => item !== undefined);
+    // Go marshals nil/empty slices with `omitempty` (e.g. pages.*.sections, blocks, navigation.*) by omitting the key.
+    return items.length === 0 ? undefined : items;
   }
   if (typeof value === "object") {
     const out = {};
     for (const key of Object.keys(value).sort()) {
-      const normalized = normalizeForCompare(value[key]);
+      const normalized = normalizeForCompare(value[key], key);
       if (normalized === undefined || normalized === "") continue;
+      // Match Go `omitempty` zero values in services/user/internal/site/schema_v2.go.
+      if (key === "open_in_new_tab" && normalized === false) continue;
+      if (parentKey === "settings" && (key === "columns" || key === "max_items") && normalized === 0) {
+        continue;
+      }
       out[key] = normalized;
     }
+    if (Object.keys(out).length === 0 && parentKey !== null) return undefined;
     return out;
   }
   return value;
 }
 
 export function siteConfigsEqual(a, b) {
-  const normA = normalizeForCompare(parseMaybeJson(a));
-  const normB = normalizeForCompare(parseMaybeJson(b));
+  const normA = normalizeForCompare(parseMaybeJson(a), null);
+  const normB = normalizeForCompare(parseMaybeJson(b), null);
   if (!normA || !normB) return false;
   return JSON.stringify(normA) === JSON.stringify(normB);
 }
@@ -207,6 +223,16 @@ function buildVerticalSiteConfig(shopSpec, urlByKey, productByKey, templatesByKe
   const resolved = replaceImageTokens(rawConfig, urlByKey);
   if (Array.isArray(resolved.sections)) {
     resolved.sections = resolveSectionProductIds(resolved.sections, productByKey);
+  }
+  if (resolved.pages && typeof resolved.pages === "object") {
+    for (const pageKey of ["catalog", "pdp", "cart", "info"]) {
+      if (Array.isArray(resolved.pages[pageKey]?.sections)) {
+        resolved.pages[pageKey].sections = resolveSectionProductIds(
+          resolved.pages[pageKey].sections,
+          productByKey
+        );
+      }
+    }
   }
 
   const templateKey = String(shopSpec?.site?.template_key || "").trim().toLowerCase();
@@ -453,6 +479,90 @@ async function defaultListAllSellerProducts(sellerToken, apiFn) {
   return all;
 }
 
+export async function ensureShopVouchers(sellerToken, vouchers, apiFn, nowMs = Date.now()) {
+  if (!Array.isArray(vouchers) || vouchers.length === 0) {
+    return { created: 0, existing: 0, voucherByCode: new Map() };
+  }
+
+  const listRes = await apiFn("GET", "/api/v1/seller/vouchers?include_inactive=true", {
+    token: sellerToken,
+  });
+  const existingList = Array.isArray(listRes.data?.vouchers) ? listRes.data.vouchers : [];
+  const existingByCode = new Map();
+  for (const v of existingList) {
+    const codeUpper = String(v?.code || "").trim().toUpperCase();
+    if (codeUpper) existingByCode.set(codeUpper, v);
+  }
+
+  const voucherByCode = new Map(existingByCode);
+  const startsAt = new Date(nowMs - 60 * 60 * 1000).toISOString();
+  let created = 0;
+  let existing = 0;
+
+  for (const v of vouchers) {
+    const code = String(v?.code || "").trim();
+    const codeUpper = code.toUpperCase();
+    const name = String(v?.name || "").trim();
+    const discountType = String(v?.discount_type || "").trim().toUpperCase();
+    if (!code || !name) {
+      throw new Error(`Invalid shop voucher spec: code and name are required`);
+    }
+    if (discountType !== "PERCENT" && discountType !== "FIXED") {
+      throw new Error(`Invalid discount_type "${v?.discount_type}" for voucher ${code}`);
+    }
+    if (discountType === "PERCENT" && (!Number.isInteger(v.value) || v.value < 1 || v.value > 90)) {
+      throw new Error(`Invalid PERCENT value ${v.value} for voucher ${code} (expected integer 1..90)`);
+    }
+    if (discountType === "FIXED" && (!Number.isInteger(v.value) || v.value <= 0)) {
+      throw new Error(`Invalid FIXED value ${v.value} for voucher ${code} (expected positive integer VND)`);
+    }
+    if (!Number.isInteger(v.quota) || v.quota <= 0) {
+      throw new Error(`Invalid quota ${v.quota} for voucher ${code}`);
+    }
+    if (!Number.isInteger(v.days) || v.days <= 0) {
+      throw new Error(`Invalid days ${v.days} for voucher ${code}`);
+    }
+
+    if (existingByCode.has(codeUpper)) {
+      existing += 1;
+      continue;
+    }
+
+    const endsAt = new Date(nowMs + v.days * 24 * 60 * 60 * 1000).toISOString();
+    const payload = {
+      code,
+      name,
+      scope: "SHOP",
+      discount_type: discountType,
+      value_vnd: discountType === "FIXED" ? v.value : 0,
+      discount_percent: discountType === "PERCENT" ? v.value : 0,
+      max_discount_vnd: discountType === "PERCENT" ? Math.trunc(v.max_discount_vnd || 0) : 0,
+      min_order_vnd: Math.trunc(v.min_order_vnd || 0),
+      quota: v.quota,
+      per_user_limit: Number.isInteger(v.per_user_limit) && v.per_user_limit > 0 ? v.per_user_limit : 5,
+      budget_vnd: 0,
+      starts_at: startsAt,
+      ends_at: endsAt,
+    };
+
+    const createRes = await apiFn("POST", "/api/v1/seller/vouchers", {
+      token: sellerToken,
+      body: payload,
+      allowStatuses: [409],
+    });
+    if (createRes.status === 409) {
+      existing += 1;
+      continue;
+    }
+    const createdVoucher = createRes.data?.voucher || { ...payload };
+    existingByCode.set(codeUpper, createdVoucher);
+    voucherByCode.set(codeUpper, createdVoucher);
+    created += 1;
+  }
+
+  return { created, existing, voucherByCode };
+}
+
 /**
  * Seed a single vertical shop idempotently.
  * Aborts with ZERO API calls if any image key is missing from manifest or cache.
@@ -475,6 +585,7 @@ export async function seedVerticalShop({
   listAllSellerProductsFn = defaultListAllSellerProducts,
   apiFn,
   siteRootDomain,
+  nowMs = Date.now(),
 }) {
   // 0. Pre-flight check ALL image keys BEFORE performing any write or API call.
   const imageKeys = collectShopImageKeys(shopSpec);
@@ -700,6 +811,15 @@ export async function seedVerticalShop({
     }
   }
 
+  // 6b. Shop vouchers (showcase layer, idempotent by code).
+  const voucherRes = await ensureShopVouchers(
+    sellerSession.token,
+    shopSpec.vouchers,
+    apiFn,
+    nowMs
+  );
+  const voucherStats = { created: voucherRes.created, existing: voucherRes.existing };
+
   // 7. Site draft + publish (with recursive img: substitution).
   const siteStats = { created: 0, existing: 0 };
   let publishedSite = null;
@@ -720,6 +840,15 @@ export async function seedVerticalShop({
     publishedSite = siteRes.site;
   }
 
+  const skuByCode = new Map();
+  for (const prod of productByKey.values()) {
+    for (const sku of prod?.skus || []) {
+      if (sku?.sku_code) {
+        skuByCode.set(String(sku.sku_code).trim().toUpperCase(), sku);
+      }
+    }
+  }
+
   return {
     aborted: false,
     slug: shopSpec.slug,
@@ -728,14 +857,18 @@ export async function seedVerticalShop({
     imagesUploaded: imageKeys.length,
     products: productStats,
     collections: collectionStats,
+    vouchers: voucherStats,
     sites: siteStats,
     sellerEntry: {
       shopSpec,
       backendShop,
+      subdomain: shopSpec.subdomain || "",
       account: { email: sellerEmail, phone: sellerPhone, fullName: shopSpec.seller.full_name },
       token: sellerSession.token,
       user: sellerSession.user,
       productByKey,
+      skuByCode,
+      voucherByCode: voucherRes.voucherByCode,
       site: publishedSite,
     },
   };
@@ -763,6 +896,7 @@ export async function seedVerticalShops({
   listAllSellerProductsFn = defaultListAllSellerProducts,
   apiFn,
   siteRootDomain,
+  nowMs = Date.now(),
 }) {
   let resolvedTemplates = templatesByKey;
   if (!resolvedTemplates) {
@@ -783,6 +917,7 @@ export async function seedVerticalShops({
     shops: { created: 0, existing: 0 },
     products: { created: 0, existing: 0 },
     collections: { created: 0, existing: 0, updated: 0 },
+    vouchers: { created: 0, existing: 0 },
     sites: { created: 0, existing: 0 },
     imagesUploaded: 0,
     failedShops: [],
@@ -809,6 +944,7 @@ export async function seedVerticalShops({
       listAllSellerProductsFn,
       apiFn,
       siteRootDomain,
+      nowMs,
     });
 
     if (res.aborted) {
@@ -830,6 +966,8 @@ export async function seedVerticalShops({
     result.collections.created += res.collections.created;
     result.collections.existing += res.collections.existing;
     result.collections.updated += res.collections.updated;
+    result.vouchers.created += res.vouchers.created;
+    result.vouchers.existing += res.vouchers.existing;
     result.sites.created += res.sites.created;
     result.sites.existing += res.sites.existing;
     result.imagesUploaded += res.imagesUploaded;

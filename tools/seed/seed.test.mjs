@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 test("P1-3: listAllAdminProducts queries /api/v1/admin/products and returns non-APPROVED products across pages", async () => {
@@ -1884,5 +1887,127 @@ test("label prefix is added once", async () => {
       1,
       `site ${spec.subdomain} about text body must not repeat label`
     );
+  }
+});
+
+test("catalog image pool maps leaves to urls", async () => {
+  const { buildCatalogImagePool, buildCatalogGenFlags } = await import(
+    `./seed.mjs?imgpool=${Date.now()}`
+  );
+  assert.equal(typeof buildCatalogImagePool, "function");
+  assert.equal(typeof buildCatalogGenFlags, "function");
+
+  const dir = mkdtempSync(join(tmpdir(), "nm-imgpool-"));
+  try {
+    const imageDir = join(dir, "images");
+    mkdirSync(join(imageDir, "gom-men-lam"), { recursive: true });
+    writeFileSync(join(imageDir, "gom-men-lam", "binh-1.webp"), Buffer.from("webp-binh-1"));
+    writeFileSync(join(imageDir, "gom-men-lam", "binh-2.webp"), Buffer.from("webp-binh-2"));
+    const poolFilePath = join(dir, "cache", "catalog-image-pool.json");
+
+    const legacyCategories = [
+      { slug: "ao-thun", subCategories: [{ slug: "cotton-compact", name: "Cotton Compact" }] },
+      { slug: "ao-khoac", subCategories: [{ slug: "ao-khoac-gio", name: "Áo khoác gió" }] },
+    ];
+    const legacyProducts = [
+      {
+        id: "prod-at-trang",
+        categorySlug: "ao-thun",
+        material: "cotton-compact",
+        name: "Áo thun Cotton",
+        image: "/products/at-trang.jpg",
+        gallery: ["/products/at-trang.jpg", "/models/model-at-trang.jpg", "/banners/ignored-banner.jpg"],
+        colors: [{ code: "WHT", image: "/products/at-trang-alt.jpg" }],
+      },
+      {
+        id: "prod-aokhoac-gio",
+        categorySlug: "ao-khoac",
+        material: "nylon-ripstop",
+        name: "Áo khoác gió",
+        image: "/products/aokhoac-gio.jpg",
+        gallery: ["/products/aokhoac-gio.jpg"],
+        colors: [],
+      },
+    ];
+    const verticalSpecs = [
+      {
+        slug: "gom-men-lam-bat-trang",
+        products: [
+          {
+            key: "binh-1",
+            category_slug: "gom-su-my-nghe",
+            images: ["gom-men-lam/binh-1", "gom-men-lam/binh-2"],
+            skus: [{ sku_code: "S1", image: "gom-men-lam/binh-1" }],
+          },
+          {
+            key: "missing-leaf-prod",
+            category_slug: "la-khong-co-anh",
+            images: ["gom-men-lam/khong-ton-tai"],
+            skus: [],
+          },
+        ],
+      },
+    ];
+
+    let activeUploads = 0;
+    let maxConcurrent = 0;
+    const uploadedKeys = [];
+    const mockUpload = async (_apiFn, token, key) => {
+      assert.equal(token, "tok-catalog-seller");
+      activeUploads += 1;
+      maxConcurrent = Math.max(maxConcurrent, activeUploads);
+      await new Promise((r) => setTimeout(r, 2));
+      activeUploads -= 1;
+      uploadedKeys.push(key);
+      return `/media/shops/shop-catalog-5/${key.replace(/\//g, "_")}.webp`;
+    };
+
+    const res = await buildCatalogImagePool({
+      legacyProducts,
+      legacyCategories,
+      verticalSpecs,
+      imageDir,
+      catalogSellerToken: "tok-catalog-seller",
+      poolFilePath,
+      uploadImageFn: mockUpload,
+      apiFn: async () => assert.fail("apiFn should not be called directly when uploadImageFn mocked"),
+    });
+
+    assert.equal(maxConcurrent, 1, "catalog pool uploads must run sequentially");
+    assert.deepEqual(uploadedKeys, ["gom-men-lam/binh-1", "gom-men-lam/binh-2"]);
+    assert.deepEqual(res.pool["cotton-compact"], [
+      "/products/at-trang.jpg",
+      "/models/model-at-trang.jpg",
+      "/products/at-trang-alt.jpg",
+    ]);
+    assert.deepEqual(res.pool["ao-khoac-gio"], ["/products/aokhoac-gio.jpg"]);
+    assert.deepEqual(res.pool["gom-su-my-nghe"], [
+      "/media/shops/shop-catalog-5/gom-men-lam_binh-1.webp",
+      "/media/shops/shop-catalog-5/gom-men-lam_binh-2.webp",
+    ]);
+    assert.equal("la-khong-co-anh" in res.pool, false, "leaves with no images must be omitted from pool");
+
+    // Written JSON file must match returned pool.
+    const written = JSON.parse(readFileSync(poolFilePath, "utf8"));
+    assert.deepEqual(written, res.pool);
+
+    // Flags helper must pass --image-pool to catalog-gen.
+    const flags = buildCatalogGenFlags({
+      sellerEmail: "seller-catalog@nexusmart.local",
+      sellerPassword: "SellerDemo123!",
+      adminEmail: "admin@nexusmart.local",
+      adminPassword: "AdminDevPassword123!",
+      remaining: 100,
+      catalogSeed: 20261121,
+      imagePoolPath: "/src/tools/seed/.cache/catalog-image-pool.json",
+    });
+    assert.ok(
+      flags.includes("--image-pool=/src/tools/seed/.cache/catalog-image-pool.json") ||
+        (flags.includes("--image-pool") &&
+          flags[flags.indexOf("--image-pool") + 1] === "/src/tools/seed/.cache/catalog-image-pool.json"),
+      `catalog-gen flags must include --image-pool, got: ${flags.join(" ")}`
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
