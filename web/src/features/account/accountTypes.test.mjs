@@ -580,8 +580,7 @@ test("Item 39 (Review3 #6): reconcileNotificationMarkRead & revertMarkReadLocall
     phase: "confirm",
     serverUnreadCount: 2,
   });
-  assert.deepEqual(afterStaleConfirm.items, orderTabState.items);
-  assert.equal(afterStaleConfirm.unreadCount, 2);
+  assert.deepEqual(afterStaleConfirm, orderTabState);
 
   const afterStaleRevert = reconcileNotificationMarkRead(orderTabState, {
     startedSeq: 1,
@@ -763,4 +762,217 @@ test("Item 42: resolveProfileAvatarSubmission sends empty string to clear existi
     { fullName: "Minh Quân", phone: "0912345678", avatarUrl: "" }
   );
   assert.equal(clearedProfile.profile.avatarUrl, "");
+});
+
+test("Item 43 (Review5 #1): reconcileNotificationMarkRead prevents stale unreadCount overwrites and mark-all rollback races", () => {
+  const { reconcileNotificationMarkRead } = accountTypes;
+
+  const baseState = {
+    items: [
+      {
+        id: "nA",
+        category: "ORDER",
+        title: "Đơn A",
+        body: "",
+        link: null,
+        isRead: false,
+        createdAt: "",
+      },
+      {
+        id: "nB",
+        category: "ORDER",
+        title: "Đơn B",
+        body: "",
+        link: null,
+        isRead: false,
+        createdAt: "",
+      },
+      {
+        id: "nC",
+        category: "PROMOTION",
+        title: "Ưu đãi C",
+        body: "",
+        link: null,
+        isRead: false,
+        createdAt: "",
+      },
+    ],
+    unreadCount: 3,
+    total: 3,
+    page: 1,
+    pageSize: 20,
+  };
+
+  // (a) Concurrent mark A (mut=2) then B (mut=3) in same tab (seq=1):
+  // B returns first (unread=1), then older response A returns second (unread=2).
+  // Badge MUST stay 1 and not jump back up to 2.
+  const optA = applyMarkReadLocally(baseState, { notificationIds: ["nA"] });
+  const optAB = applyMarkReadLocally(optA, { notificationIds: ["nB"] });
+  assert.equal(optAB.unreadCount, 1);
+
+  const afterBFirst = reconcileNotificationMarkRead(optAB, {
+    startedSeq: 1,
+    currentSeq: 1,
+    mutationSeq: 3,
+    latestMutationSeq: 3,
+    notificationIds: ["nB"],
+    phase: "confirm",
+    serverUnreadCount: 1,
+  });
+  assert.equal(afterBFirst.unreadCount, 1);
+
+  const afterAStale = reconcileNotificationMarkRead(afterBFirst, {
+    startedSeq: 1,
+    currentSeq: 1,
+    mutationSeq: 2,
+    latestMutationSeq: 3,
+    notificationIds: ["nA"],
+    phase: "confirm",
+    serverUnreadCount: 2,
+  });
+  assert.equal(afterAStale.unreadCount, 1);
+  assert.equal(afterAStale.items.find((i) => i.id === "nA")?.isRead, true);
+  assert.equal(afterAStale.items.find((i) => i.id === "nB")?.isRead, true);
+  assert.equal(afterAStale.items.find((i) => i.id === "nC")?.isRead, false);
+
+  // (a.2) If A finishes first (unread=2) while B (mut=3) is newer, keep optimistic unread=1 (no flicker),
+  // then B confirms as latest mutation with authoritative serverUnreadCount=1.
+  const afterAFirst = reconcileNotificationMarkRead(optAB, {
+    startedSeq: 1,
+    currentSeq: 1,
+    mutationSeq: 2,
+    latestMutationSeq: 3,
+    hasOtherInFlight: true,
+    notificationIds: ["nA"],
+    phase: "confirm",
+    serverUnreadCount: 2,
+  });
+  assert.equal(afterAFirst.unreadCount, 1);
+
+  const afterBSecond = reconcileNotificationMarkRead(afterAFirst, {
+    startedSeq: 1,
+    currentSeq: 1,
+    mutationSeq: 3,
+    latestMutationSeq: 3,
+    hasOtherInFlight: false,
+    notificationIds: ["nB"],
+    phase: "confirm",
+    serverUnreadCount: 1,
+  });
+  assert.equal(afterBSecond.unreadCount, 1);
+
+  // (a.3) B confirms first while A is still in-flight (server only saw B -> unread=2), then A fails.
+  // B must defer serverUnreadCount while A is in-flight so A's revert lands cleanly at unread=2 (not 3).
+  const afterBWhileAInFlight = reconcileNotificationMarkRead(optAB, {
+    startedSeq: 1,
+    currentSeq: 1,
+    mutationSeq: 3,
+    latestMutationSeq: 3,
+    hasOtherInFlight: true,
+    notificationIds: ["nB"],
+    phase: "confirm",
+    serverUnreadCount: 2,
+  });
+  assert.equal(afterBWhileAInFlight.unreadCount, 1);
+
+  const afterAFails = reconcileNotificationMarkRead(afterBWhileAInFlight, {
+    startedSeq: 1,
+    currentSeq: 1,
+    mutationSeq: 2,
+    latestMutationSeq: 3,
+    hasOtherInFlight: false,
+    notificationIds: ["nA"],
+    phase: "revert",
+  });
+  assert.equal(afterAFails.unreadCount, 2);
+  assert.equal(afterAFails.items.find((i) => i.id === "nA")?.isRead, false);
+  assert.equal(afterAFails.items.find((i) => i.id === "nB")?.isRead, true);
+
+  // (a.4) Stale same-generation confirm still applies its own item's read flag and computes
+  // unreadCount locally without blindly overwriting with stale serverUnreadCount.
+  const onlyBReadLocally = applyMarkReadLocally(baseState, { notificationIds: ["nB"] });
+  const afterStaleConfirmAppliesOwnItem = reconcileNotificationMarkRead(onlyBReadLocally, {
+    startedSeq: 1,
+    currentSeq: 1,
+    mutationSeq: 2,
+    latestMutationSeq: 3,
+    notificationIds: ["nA"],
+    phase: "confirm",
+    serverUnreadCount: 2,
+  });
+  assert.equal(afterStaleConfirmAppliesOwnItem.items.find((i) => i.id === "nA")?.isRead, true);
+  assert.equal(afterStaleConfirmAppliesOwnItem.items.find((i) => i.id === "nB")?.isRead, true);
+  assert.equal(afterStaleConfirmAppliesOwnItem.unreadCount, 1);
+
+  // (b) Slow mark A (seq=1, mut=2) raced against fast "Đọc tất cả" (seq=2, mut=3 -> unread=0):
+  // Both late confirm (stale unread=2) AND late failure revert of A MUST be ignored completely.
+  const optMarkAll = applyMarkReadLocally(optA, { markAll: true, serverUnreadCount: 0 });
+  const afterMarkAllOk = reconcileNotificationMarkRead(optMarkAll, {
+    startedSeq: 2,
+    currentSeq: 2,
+    mutationSeq: 3,
+    latestMutationSeq: 3,
+    markAll: true,
+    phase: "confirm",
+    serverUnreadCount: 0,
+  });
+  assert.equal(afterMarkAllOk.unreadCount, 0);
+  assert.equal(
+    afterMarkAllOk.items.every((i) => i.isRead),
+    true
+  );
+
+  const afterLateAConfirm = reconcileNotificationMarkRead(afterMarkAllOk, {
+    startedSeq: 1,
+    currentSeq: 2,
+    mutationSeq: 2,
+    latestMutationSeq: 3,
+    notificationIds: ["nA"],
+    phase: "confirm",
+    serverUnreadCount: 2,
+  });
+  assert.deepEqual(afterLateAConfirm, afterMarkAllOk);
+  assert.equal(afterLateAConfirm.unreadCount, 0);
+
+  const afterLateARevert = reconcileNotificationMarkRead(afterMarkAllOk, {
+    startedSeq: 1,
+    currentSeq: 2,
+    mutationSeq: 2,
+    latestMutationSeq: 3,
+    notificationIds: ["nA"],
+    phase: "revert",
+  });
+  assert.deepEqual(afterLateARevert, afterMarkAllOk);
+  assert.equal(afterLateARevert.items.find((i) => i.id === "nA")?.isRead, true);
+  assert.equal(afterLateARevert.unreadCount, 0);
+
+  // (c) Cross-generation confirm (user switched tab + reloaded / marked all) MUST NOT apply stale serverUnreadCount.
+  const newTabAllRead = {
+    items: [
+      {
+        id: "nOther",
+        category: "SYSTEM",
+        title: "Hệ thống",
+        body: "",
+        link: null,
+        isRead: true,
+        createdAt: "",
+      },
+    ],
+    unreadCount: 0,
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  };
+  const afterCrossGenStale = reconcileNotificationMarkRead(newTabAllRead, {
+    startedSeq: 1,
+    currentSeq: 4,
+    mutationSeq: 2,
+    latestMutationSeq: 5,
+    notificationIds: ["nA"],
+    phase: "confirm",
+    serverUnreadCount: 2,
+  });
+  assert.deepEqual(afterCrossGenStale, newTabAllRead);
+  assert.equal(afterCrossGenStale.unreadCount, 0);
 });

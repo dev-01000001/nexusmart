@@ -75,7 +75,8 @@ export function SiteNotificationSheet({
   const [markingIds, setMarkingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [markingAll, setMarkingAll] = useState(false);
   const seqRef = useRef(0);
-  const markingIdsRef = useRef<Set<string>>(new Set());
+  const mutationSeqRef = useRef(0);
+  const markingIdsRef = useRef<Map<string, number>>(new Map());
   const stateRef = useRef<BuyerNotificationsState>(state);
   stateRef.current = state;
   const hasSyncedUnreadRef = useRef(false);
@@ -88,6 +89,9 @@ export function SiteNotificationSheet({
   const loadNotifications = useCallback(
     async (category: NotificationFilter) => {
       const seq = ++seqRef.current;
+      mutationSeqRef.current += 1;
+      markingIdsRef.current.clear();
+      setMarkingIds(new Set());
       setLoading(true);
       setError(null);
       try {
@@ -118,22 +122,35 @@ export function SiteNotificationSheet({
     void loadNotifications(filter);
   }, [open, filter, loadNotifications]);
 
-  const handleSelectFilter = useCallback((nextFilter: NotificationFilter) => {
-    setFilter((curr) => {
-      if (curr === nextFilter) return curr;
+  const handleSelectFilter = useCallback(
+    (nextFilter: NotificationFilter) => {
+      if (filter === nextFilter) return;
       seqRef.current += 1;
-      return nextFilter;
-    });
-  }, []);
+      mutationSeqRef.current += 1;
+      markingIdsRef.current.clear();
+      setMarkingIds(new Set());
+      setFilter(nextFilter);
+    },
+    [filter]
+  );
 
   const handleMarkOneRead = useCallback(
     async (item: BuyerNotificationItem) => {
       if (item.isRead || markingIdsRef.current.has(item.id) || markingAll) return;
       const startedSeq = seqRef.current;
-      markingIdsRef.current.add(item.id);
-      setMarkingIds(new Set(markingIdsRef.current));
+      const mutationSeq = ++mutationSeqRef.current;
+      markingIdsRef.current.set(item.id, mutationSeq);
+      setMarkingIds(new Set(markingIdsRef.current.keys()));
       hasSyncedUnreadRef.current = true;
       setState((curr) => applyMarkReadLocally(curr, { notificationIds: [item.id] }));
+
+      const releaseMarkingId = () => {
+        if (markingIdsRef.current.get(item.id) === mutationSeq) {
+          markingIdsRef.current.delete(item.id);
+          setMarkingIds(new Set(markingIdsRef.current.keys()));
+        }
+      };
+
       try {
         const res = await api<{ updated_count: number; unread_count: number }>(
           "/api/notifications/read",
@@ -142,27 +159,33 @@ export function SiteNotificationSheet({
             body: { notification_ids: [item.id], mark_all: false },
           }
         );
+        releaseMarkingId();
         setState((curr) =>
           reconcileNotificationMarkRead(curr, {
             startedSeq,
             currentSeq: seqRef.current,
+            mutationSeq,
+            latestMutationSeq: mutationSeqRef.current,
+            hasOtherInFlight: startedSeq === seqRef.current && markingIdsRef.current.size > 0,
             notificationIds: [item.id],
             phase: "confirm",
             serverUnreadCount: res.unread_count,
           })
         );
       } catch {
+        releaseMarkingId();
         setState((curr) =>
           reconcileNotificationMarkRead(curr, {
             startedSeq,
             currentSeq: seqRef.current,
+            mutationSeq,
+            latestMutationSeq: mutationSeqRef.current,
             notificationIds: [item.id],
             phase: "revert",
           })
         );
       } finally {
-        markingIdsRef.current.delete(item.id);
-        setMarkingIds(new Set(markingIdsRef.current));
+        releaseMarkingId();
       }
     },
     [markingAll]
@@ -171,7 +194,10 @@ export function SiteNotificationSheet({
   const handleMarkAllRead = useCallback(async () => {
     const snapshot = stateRef.current;
     if (markingAll || snapshot.unreadCount === 0) return;
-    const startedSeq = seqRef.current;
+    const startedSeq = ++seqRef.current;
+    const mutationSeq = ++mutationSeqRef.current;
+    markingIdsRef.current.clear();
+    setMarkingIds(new Set());
     const unreadIds = snapshot.items.filter((it) => !it.isRead).map((it) => it.id);
     const prevUnreadCount = snapshot.unreadCount;
     setMarkingAll(true);
@@ -190,6 +216,8 @@ export function SiteNotificationSheet({
         reconcileNotificationMarkRead(curr, {
           startedSeq,
           currentSeq: seqRef.current,
+          mutationSeq,
+          latestMutationSeq: mutationSeqRef.current,
           markAll: true,
           phase: "confirm",
           serverUnreadCount: res.unread_count,
@@ -200,6 +228,8 @@ export function SiteNotificationSheet({
         reconcileNotificationMarkRead(curr, {
           startedSeq,
           currentSeq: seqRef.current,
+          mutationSeq,
+          latestMutationSeq: mutationSeqRef.current,
           notificationIds: unreadIds,
           phase: "revert",
           minimumUnreadCount: prevUnreadCount,
@@ -231,6 +261,7 @@ export function SiteNotificationSheet({
       }
       if (/^https?:\/\//i.test(item.link)) {
         if (!item.isRead) {
+          mutationSeqRef.current += 1;
           hasSyncedUnreadRef.current = true;
           setState((curr) => applyMarkReadLocally(curr, { notificationIds: [item.id] }));
           void fetch(
@@ -405,7 +436,7 @@ export function SiteNotificationSheet({
                             variant="ghost"
                             size="sm"
                             className="min-h-10 text-xs text-muted-foreground sm:min-h-8"
-                            disabled={markingIds.has(item.id) || markingAll}
+                            disabled={markingIds.has(item.id) || markingAll || loading}
                             onClick={() => void handleMarkOneRead(item)}
                           >
                             Đánh dấu đã đọc

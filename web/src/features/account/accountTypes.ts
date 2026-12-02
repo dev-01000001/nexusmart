@@ -594,6 +594,22 @@ export interface NotificationReadTransitionInput {
   startedSeq: number;
   /** Current generation counter when the request settles (`seqRef.current`). */
   currentSeq: number;
+  /**
+   * Monotonic mutation counter captured when the request started (`mutationSeqRef.current`).
+   * Incremented on every mark-one, mark-all, tab switch, or reload. Defaults to `startedSeq`.
+   */
+  mutationSeq?: number;
+  /**
+   * Latest monotonic mutation counter when the request settles (`mutationSeqRef.current`).
+   * Only the latest mutation (with no other concurrent in-flight mark-read) may overwrite
+   * `unreadCount` from `serverUnreadCount`. Defaults to `currentSeq`.
+   */
+  latestMutationSeq?: number;
+  /**
+   * True when another mark-read request in the same generation is still in flight; keeps local
+   * `unreadCount` until concurrent mutations settle so an earlier server count cannot skew rollbacks.
+   */
+  hasOtherInFlight?: boolean;
   /** IDs targeted by this mutation (used for single-item confirm/revert or mark-all revert). */
   notificationIds?: readonly string[];
   markAll?: boolean;
@@ -603,10 +619,12 @@ export interface NotificationReadTransitionInput {
 }
 
 /**
- * Pure generation-aware functional updater for async notification mark-read mutations:
- * - If `currentSeq !== startedSeq` (user switched filter tab or reloaded), keeps `state.items`
- *   intact and only updates `unreadCount` when `confirm` returns an authoritative server count.
- * - On `confirm` in the same generation, merges read state onto the latest `state`.
+ * Pure generation- and mutation-order-aware functional updater for async notification mark-read:
+ * - If `currentSeq !== startedSeq` (tab switched, list reloaded, or superseded by mark-all),
+ *   returns `state` unchanged so stale responses never overwrite items, unreadCount, or roll back items.
+ * - On `confirm` in the same generation, merges read state onto the latest `state` and only applies
+ *   `serverUnreadCount` when this mutation is the latest (`mutationSeq === latestMutationSeq`) and
+ *   no sibling mutation is still in flight; otherwise computes `unreadCount` from local state.
  * - On `revert` in the same generation, rolls back ONLY the targeted IDs.
  */
 export function reconcileNotificationMarkRead(
@@ -614,24 +632,18 @@ export function reconcileNotificationMarkRead(
   input: NotificationReadTransitionInput
 ): BuyerNotificationsState {
   if (input.currentSeq !== input.startedSeq) {
-    if (
-      input.phase === "confirm" &&
-      typeof input.serverUnreadCount === "number" &&
-      Number.isFinite(input.serverUnreadCount)
-    ) {
-      return {
-        ...state,
-        unreadCount: Math.max(0, Math.trunc(input.serverUnreadCount)),
-      };
-    }
     return state;
   }
+
+  const startedMutation = input.mutationSeq ?? input.startedSeq;
+  const latestMutation = input.latestMutationSeq ?? input.currentSeq;
+  const canAcceptServerUnread = startedMutation === latestMutation && !input.hasOtherInFlight;
 
   if (input.phase === "confirm") {
     return applyMarkReadLocally(state, {
       notificationIds: input.notificationIds,
       markAll: input.markAll,
-      serverUnreadCount: input.serverUnreadCount,
+      serverUnreadCount: canAcceptServerUnread ? input.serverUnreadCount : undefined,
     });
   }
 
