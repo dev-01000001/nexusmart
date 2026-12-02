@@ -2265,3 +2265,36 @@ export function formatCodShippingFeeNote(input: CodShippingNoteInput): string | 
   }
   return "Đã gồm phí thu hộ COD";
 }
+
+export const FLASH_SALE_COD_HINT =
+  "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR hoặc ví ZaloPay.";
+
+/**
+ * Resolves available payment switch targets in `RetryPaymentBox`.
+ * Removes COD and provides a concise guidance note when the order contains a Flash Sale item
+ * (or after a 409 `FLASH_SALE_COD_NOT_ALLOWED` rejection).
+ */
+export function resolveRetryPaymentSwitchState(input: {
+  currentMethod: GatewayPaymentMethod;
+  enabledMethods: readonly GatewayPaymentMethod[];
+  hasFlashSaleItem?: boolean;
+  flashSaleCodRejected?: boolean;
+}): {
+  switchableMethods: GatewayPaymentMethod[];
+  codBlockedReason: string | null;
+} {
+  const codBlockedByFlashSale = Boolean(input.hasFlashSaleItem || input.flashSaleCodRejected);
+  const allowedSet = new Set<GatewayPaymentMethod>(
+    input.enabledMethods.length > 0 ? input.enabledMethods : ["VIETQR", "ZALOPAY", "COD"]
+  );
+  const codEnabled = allowedSet.has("COD");
+  const switchableMethods = (["VIETQR", "ZALOPAY", "COD"] as const).filter((m) => {
+    if (m === input.currentMethod || !allowedSet.has(m)) return false;
+    if (m === "COD" && codBlockedByFlashSale) return false;
+    return true;
+  });
+  return {
+    switchableMethods,
+    codBlockedReason: codEnabled && codBlockedByFlashSale ? FLASH_SALE_COD_HINT : null,
+  };
+}

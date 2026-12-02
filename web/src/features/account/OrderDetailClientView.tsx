@@ -132,6 +132,7 @@ import {
   needsVietQrPayment,
   normalizeEnumSuffix,
   parseSafeEvidenceUrl,
+  shouldShowSeparatePaymentBadge,
   validateBankAccountNumber,
   validateEvidenceUrls,
 } from "./orderMeta";
@@ -304,6 +305,29 @@ function OrderDetailInner({
   const prevInitialRefundsRef = useRef(initialRefunds);
   const prevInitialReviewsRef = useRef(initialReviews);
   const prevInitialAddressesRef = useRef(initialAddresses);
+  const orderReloadSeqRef = useRef(0);
+
+  const reloadOrder = useCallback(async () => {
+    const targetOrderId = order?.id || orderId;
+    if (!targetOrderId) return;
+    const seq = ++orderReloadSeqRef.current;
+    try {
+      const res = await api<{ order?: OrderView | null }>(
+        `/api/orders/${encodeURIComponent(targetOrderId)}`,
+        { retryOn401: false }
+      );
+      if (seq !== orderReloadSeqRef.current) return;
+      if (res?.order) {
+        setOrder(res.order);
+      }
+    } catch {
+      // Fallback to Next.js Server Component refresh below
+    } finally {
+      if (seq === orderReloadSeqRef.current) {
+        router.refresh();
+      }
+    }
+  }, [order?.id, orderId, router]);
 
   useEffect(() => {
     const orderChanged = prevOrderIdRef.current !== orderId;
@@ -1242,8 +1266,10 @@ function OrderDetailInner({
         <RetryPaymentBox
           paymentId={order.paymentId}
           order={{ ...order, carrier: undefined }}
-          onPaid={() => router.refresh()}
-          onSwitchedToCod={() => router.refresh()}
+          hasFlashSaleItem={order.hasFlashSaleItem}
+          onPaymentReplaced={() => void reloadOrder()}
+          onPaid={() => void reloadOrder()}
+          onSwitchedToCod={() => void reloadOrder()}
         />
       )}
 
@@ -2628,7 +2654,7 @@ function OrderDetailInner({
             <StatusBadge tone={orderStatusTone(order.backendStatus)}>
               {statusMeta.label}
             </StatusBadge>
-            {payMeta && (
+            {payMeta && shouldShowSeparatePaymentBadge(statusMeta.label, payMeta.label) && (
               <StatusBadge
                 tone={paymentStatusTone(
                   order.paymentStatusRaw,

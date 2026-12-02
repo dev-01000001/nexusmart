@@ -173,6 +173,20 @@ export function getPaymentStatusInfo(
 }
 
 /**
+ * Returns false when the payment status badge would repeat the exact same label as the
+ * adjacent order status badge (e.g. both showing "Chờ thanh toán" for an unpaid PENDING order).
+ */
+export function shouldShowSeparatePaymentBadge(
+  orderStatusLabel: string | null | undefined,
+  paymentStatusLabel: string | null | undefined
+): boolean {
+  const payLabel = (paymentStatusLabel ?? "").trim().toLowerCase();
+  if (!payLabel) return false;
+  const orderLabel = (orderStatusLabel ?? "").trim().toLowerCase();
+  return payLabel !== orderLabel;
+}
+
+/**
  * State machine permissions per docs/contracts.md section 6:
  * - Cancel: PENDING, CONFIRMED, PREPARING
  * - Confirm received: DELIVERED

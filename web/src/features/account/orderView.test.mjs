@@ -11,6 +11,7 @@ import {
   mapGatewayOrder,
   mapOrderStatus,
   mapPaymentStatus,
+  orderHasFlashSaleItem,
 } from "./orderView.ts";
 import {
   getOrderStatusInfo,
@@ -18,6 +19,7 @@ import {
   getShopStatusInfo,
   getTimelineEventTitle,
   localizeTimelineNote,
+  shouldShowSeparatePaymentBadge,
 } from "./orderMeta.ts";
 
 const lookups = {
@@ -763,4 +765,62 @@ test("manager-07 (buyer): CONFIRMED COD order note tells buyer shop will prepare
   assert.doesNotMatch(codConfirmed.timeline[0].note, /sẽ xác nhận/i);
   assert.equal(codConfirmed.timeline[1].title, "Cửa hàng đang chuẩn bị đơn hàng");
   assert.doesNotMatch(codConfirmed.timeline[1].title, /đã xác nhận/i);
+});
+
+test("qa-order4-02: OrderDetailClientView reloads order after payment replacement/switch so header CTA, payment card, and timeline stay in sync", () => {
+  const featuresDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
+  const detailSrc = readFileSync(resolve(featuresDir, "account/OrderDetailClientView.tsx"), "utf8");
+  const retrySrc = readFileSync(resolve(featuresDir, "commerce/RetryPaymentBox.tsx"), "utf8");
+
+  assert.match(detailSrc, /onPaymentReplaced=\{\(\) => void reloadOrder\(\)\}/);
+  assert.match(detailSrc, /\/api\/orders\/\$\{encodeURIComponent\(/);
+  assert.match(retrySrc, /if \(nextId === activePaymentIdRef\.current\) return;/);
+});
+
+test("qa-order4-03: shouldShowSeparatePaymentBadge hides duplicate 'Chờ thanh toán' badge while keeping distinct order/payment labels", () => {
+  // Identical labels (e.g. PENDING order + PENDING VietQR/ZaloPay) -> hide duplicate payment badge
+  assert.equal(shouldShowSeparatePaymentBadge("Chờ thanh toán", "Chờ thanh toán"), false);
+  assert.equal(shouldShowSeparatePaymentBadge("Chờ thanh toán", "  chờ thanh toán  "), false);
+  assert.equal(shouldShowSeparatePaymentBadge("Đã hủy", null), false);
+  assert.equal(shouldShowSeparatePaymentBadge("Đã hủy", ""), false);
+
+  // Distinct labels -> keep both badges
+  assert.equal(shouldShowSeparatePaymentBadge("Chờ thanh toán", "Thanh toán thất bại"), true);
+  assert.equal(shouldShowSeparatePaymentBadge("Đã xác nhận", "Chờ thu hộ COD"), true);
+  assert.equal(shouldShowSeparatePaymentBadge("Đã xác nhận", "Đã thanh toán"), true);
+  assert.equal(shouldShowSeparatePaymentBadge("Đã giao", "Đã thu hộ COD"), true);
+
+  // All 3 buyer header views use shouldShowSeparatePaymentBadge
+  const featuresDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
+  for (const rel of [
+    "account/OrderDetailClientView.tsx",
+    "account/OrdersClientView.tsx",
+    "commerce/OrderLookupView.tsx",
+  ]) {
+    const src = readFileSync(resolve(featuresDir, rel), "utf8");
+    assert.ok(
+      src.includes("shouldShowSeparatePaymentBadge"),
+      `${rel} must deduplicate identical order & payment status badges`
+    );
+  }
+});
+
+test("qa-order4-04: orderHasFlashSaleItem detects flash sale orders via discount or flash_sale_item_id and mapGatewayOrder exposes it", () => {
+  assert.equal(orderHasFlashSaleItem(gwOrder({ flash_sale_discount_vnd: 0 })), false);
+  assert.equal(orderHasFlashSaleItem(gwOrder({ flash_sale_discount_vnd: 25000 })), true);
+  assert.equal(
+    orderHasFlashSaleItem(
+      gwOrder({
+        flash_sale_discount_vnd: 0,
+        items: [{ ...gwOrder().items[0], flash_sale_item_id: "fsi-1" }],
+      })
+    ),
+    true
+  );
+  assert.equal(orderHasFlashSaleItem(null), false);
+
+  const flashView = mapGatewayOrder(gwOrder({ flash_sale_discount_vnd: 30000 }), lookups);
+  assert.equal(flashView.hasFlashSaleItem, true);
+  const normalView = mapGatewayOrder(gwOrder({ flash_sale_discount_vnd: 0 }), lookups);
+  assert.equal(normalView.hasFlashSaleItem, false);
 });

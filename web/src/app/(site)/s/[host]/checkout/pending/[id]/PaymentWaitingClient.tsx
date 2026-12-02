@@ -22,6 +22,7 @@ export interface PaymentWaitingClientProps {
   brandName: string;
   paymentId: string;
   initialPayment: GwPayment | null;
+  initialHasFlashSaleItem?: boolean;
   fallbackOrderId: string;
   initialError: string | null;
 }
@@ -30,6 +31,7 @@ export function PaymentWaitingClient({
   brandName,
   paymentId,
   initialPayment,
+  initialHasFlashSaleItem = false,
   fallbackOrderId,
   initialError,
 }: PaymentWaitingClientProps) {
@@ -180,6 +182,7 @@ export function PaymentWaitingClient({
           <RetryPaymentBox
             paymentId={activePaymentId}
             initialPayment={snapshot}
+            hasFlashSaleItem={initialHasFlashSaleItem}
             hideWaitingPageLink
             onPaid={handlePaid}
             onPaymentReplaced={handlePaymentReplaced}

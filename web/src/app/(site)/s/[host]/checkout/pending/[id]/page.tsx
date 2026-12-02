@@ -7,6 +7,7 @@ import { ADMIN_ROLES, requireSession } from "@/lib/server/session";
 import { belongsToStorefront } from "@/lib/server/storefront";
 import { buildSiteMetadata } from "@/lib/site/seo";
 import type { GwPayment } from "@/features/commerce/types";
+import { orderHasFlashSaleItem, type GwOrder } from "@/features/account/orderView";
 import { loadSiteContext } from "@/features/site/siteContext.server";
 import { PaymentWaitingClient } from "./PaymentWaitingClient";
 
@@ -42,6 +43,7 @@ export default async function SitePaymentWaitingPage({ params, searchParams }: P
   const shopId = ctx.payload.site.shop_id;
 
   let initialPayment: GwPayment | null = null;
+  let initialHasFlashSaleItem = false;
   let initialError: string | null = null;
 
   try {
@@ -58,6 +60,29 @@ export default async function SitePaymentWaitingPage({ params, searchParams }: P
       notFound();
     }
     initialPayment = payment;
+
+    const payStatus = (payment.status ?? "").toUpperCase();
+    if (payStatus === "PENDING" || payStatus === "FAILED") {
+      const candidateOrderIds = Array.from(
+        new Set(
+          [
+            ...(payment.shop_allocations?.map((a) => a.order_id) ?? []),
+            payment.order_id,
+            order ?? "",
+          ].filter((oid): oid is string => Boolean(oid && oid.trim()))
+        )
+      );
+      if (candidateOrderIds.length > 0) {
+        const orderResults = await Promise.all(
+          candidateOrderIds.map((oid) =>
+            gw<{ order?: GwOrder | null }>(`/api/v1/orders/${encodeURIComponent(oid)}`).catch(
+              () => null
+            )
+          )
+        );
+        initialHasFlashSaleItem = orderResults.some((r) => orderHasFlashSaleItem(r?.order));
+      }
+    }
   } catch (err) {
     if (err instanceof GatewayError) {
       if (err.kind === "not_found" || err.kind === "forbidden") {
@@ -74,6 +99,7 @@ export default async function SitePaymentWaitingPage({ params, searchParams }: P
       brandName={ctx.brandName}
       paymentId={id}
       initialPayment={initialPayment}
+      initialHasFlashSaleItem={initialHasFlashSaleItem}
       fallbackOrderId={order ?? ""}
       initialError={initialError}
     />

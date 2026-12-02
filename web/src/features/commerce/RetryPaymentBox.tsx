@@ -43,6 +43,7 @@ import {
   getSseReconnectDelayMs,
   isPaymentDeadlinePassed,
   isTerminalPaymentStatus,
+  resolveRetryPaymentSwitchState,
   resolveStableReferenceKey,
   shouldApplyPaymentFetchResult,
 } from "@/features/checkout/helpers";
@@ -50,7 +51,9 @@ import type { GwPayment } from "./types";
 
 export interface RetryPaymentBoxProps {
   paymentId?: string;
-  order?: Order & { paymentId?: string };
+  order?: Order & { paymentId?: string; hasFlashSaleItem?: boolean };
+  /** True when any order covered by this payment contains a Flash Sale item (blocks COD switch). */
+  hasFlashSaleItem?: boolean;
   onPaid?: () => void;
   /** Optional server-fetched payment snapshot used by the dedicated waiting page. */
   initialPayment?: GatewayPayment | GwPayment | null;
@@ -109,6 +112,7 @@ function normalizeGatewayPayment(
 export function RetryPaymentBox({
   paymentId,
   order,
+  hasFlashSaleItem = false,
   onPaid,
   initialPayment,
   onPaymentReplaced,
@@ -157,15 +161,20 @@ export function RetryPaymentBox({
 
   useEffect(() => {
     const nextId = (normalizedInitial?.payment_id || paymentId || order?.paymentId || "").trim();
-    activePaymentIdRef.current = nextId;
-    fetchSeqRef.current += 1;
-    setActivePaymentId(nextId);
     if (normalizedInitial) {
+      activePaymentIdRef.current = nextId;
+      fetchSeqRef.current += 1;
+      setActivePaymentId(nextId);
       setPayment(normalizedInitial);
       setLoading(false);
       setLoadError(null);
       paidNotifiedRef.current = normalizedInitial.status.toUpperCase() === "SUCCEEDED";
+      return;
     }
+    if (nextId === activePaymentIdRef.current) return;
+    activePaymentIdRef.current = nextId;
+    fetchSeqRef.current += 1;
+    setActivePaymentId(nextId);
   }, [paymentId, order?.paymentId, normalizedInitial]);
 
   // Fetch active payment methods so buyer only sees enabled methods when switching/retrying
@@ -602,19 +611,19 @@ export function RetryPaymentBox({
   const currentOrigin = typeof window !== "undefined" ? window.location.origin : undefined;
   const validatedPayUrl = isZaloPay ? validateSafePayUrl(payment.pay_url, currentOrigin) : null;
 
+  const enabledMethodCodes = enabledMethods
+    .map((m) => String(m.method).toUpperCase())
+    .filter((m): m is GatewayPaymentMethod => m === "COD" || m === "VIETQR" || m === "ZALOPAY");
   const availableMethodSet = new Set<GatewayPaymentMethod>(
-    enabledMethods.length > 0
-      ? enabledMethods
-          .map((m) => String(m.method).toUpperCase())
-          .filter(
-            (m): m is GatewayPaymentMethod => m === "COD" || m === "VIETQR" || m === "ZALOPAY"
-          )
-      : METHOD_ORDER
+    enabledMethodCodes.length > 0 ? enabledMethodCodes : METHOD_ORDER
   );
   const currentRetryMethod: GatewayPaymentMethod = isZaloPay ? "ZALOPAY" : "VIETQR";
-  const switchableMethods = METHOD_ORDER.filter(
-    (m) => m !== currentRetryMethod && availableMethodSet.has(m)
-  );
+  const { switchableMethods, codBlockedReason } = resolveRetryPaymentSwitchState({
+    currentMethod: currentRetryMethod,
+    enabledMethods: enabledMethodCodes,
+    hasFlashSaleItem: Boolean(hasFlashSaleItem || order?.hasFlashSaleItem),
+    flashSaleCodRejected: retryFeedback?.code === "FLASH_SALE_COD_NOT_ALLOWED",
+  });
   const canRetryCurrentMethod = availableMethodSet.has(currentRetryMethod);
 
   const waitingHref =
@@ -885,6 +894,10 @@ export function RetryPaymentBox({
           </>
         )}
       </div>
+
+      {canRetry && codBlockedReason && retryFeedback?.code !== "FLASH_SALE_COD_NOT_ALLOWED" && (
+        <p className="text-xs leading-relaxed text-muted-foreground">{codBlockedReason}</p>
+      )}
 
       <AlertDialog
         open={codConfirmOpen}

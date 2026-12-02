@@ -612,7 +612,7 @@ function resolveSpecificVietnameseMessage(
     return "Khoảng thời gian báo cáo tối đa là 366 ngày và ngày bắt đầu phải trước hoặc bằng ngày kết thúc.";
   }
   if (lower.includes("cod") && lower.includes("flash")) {
-    return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR.";
+    return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR hoặc ví ZaloPay.";
   }
   if (lower.includes("30-day minimum price")) {
     return "Giá Flash Sale không hợp lệ theo quy định giá tham chiếu 30 ngày.";
@@ -957,7 +957,7 @@ function resolveSpecificVietnameseMessage(
     return "Đơn hàng vượt quá hạn mức thanh toán khi nhận hàng (COD). Vui lòng chọn chuyển khoản VietQR.";
   }
   if (code === "FLASH_SALE_COD_NOT_ALLOWED") {
-    return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR.";
+    return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR hoặc ví ZaloPay.";
   }
   if (
     code === "FLASH_SALE_NOT_ACTIVE" ||

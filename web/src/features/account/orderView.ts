@@ -49,6 +49,7 @@ export interface GwOrderItem {
   effective_unit_price_vnd: number;
   quantity: number;
   line_total_vnd: number;
+  flash_sale_item_id?: string;
 }
 
 export interface GwTimelineEvent {
@@ -134,6 +135,7 @@ export interface OrderView extends Omit<Order, "carrier" | "items"> {
   paymentExpiresAt?: string;
   shopProgramDiscount: number;
   shopFreeshipDiscount: number;
+  hasFlashSaleItem: boolean;
   shipmentJobStatus: string;
   salesChannel: SalesChannel;
   storefrontShopId: string;
@@ -414,6 +416,15 @@ function mapLine(item: GwOrderItem, lookups: OrderLookups): OrderViewLineItem {
   };
 }
 
+/** True when the order includes any Flash Sale item (forbidden from switching to COD). */
+export function orderHasFlashSaleItem(
+  order: Pick<GwOrder, "flash_sale_discount_vnd" | "items"> | null | undefined
+): boolean {
+  if (!order) return false;
+  if ((order.flash_sale_discount_vnd ?? 0) > 0) return true;
+  return Boolean(order.items?.some((it) => Boolean(it.flash_sale_item_id?.trim())));
+}
+
 export function mapGatewayOrder(o: GwOrder, lookups: OrderLookups): OrderView {
   const backendStatus = o.status.toUpperCase();
   const shop = lookups.shop(o.shop_id);
@@ -494,6 +505,7 @@ export function mapGatewayOrder(o: GwOrder, lookups: OrderLookups): OrderView {
     shopProgramDiscount: o.shop_program_discount_vnd ?? 0,
     shopVoucherDiscount: o.shop_voucher_discount_vnd,
     shopFreeshipDiscount: o.shop_freeship_discount_vnd ?? 0,
+    hasFlashSaleItem: orderHasFlashSaleItem(o),
     platformVoucherDiscount: o.platform_voucher_discount_vnd,
     freeshipDiscount: o.freeship_discount_vnd,
     coinDiscount: o.coins_discount_vnd,

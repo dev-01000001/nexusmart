@@ -24,6 +24,7 @@ import {
   resolveCartFlashSaleState,
   resolveDefaultCheckoutMethod,
   resolveDisplayedLinePricing,
+  resolveRetryPaymentSwitchState,
   saveOptedOutFlashSkus,
   savePendingCheckoutKey,
   shouldClearPendingKeyOnConfirmedEmptyCart,
@@ -587,4 +588,60 @@ test("manager-03: formatCodShippingFeeNote explains COD surcharge using cached n
   assert.ok(checkoutSrc.includes("formatCodShippingFeeNote"));
   const quoteCalls = checkoutSrc.match(/\/api\/checkout\/shipping-quote/g) ?? [];
   assert.equal(quoteCalls.length, 1);
+});
+
+test("qa-order4-04: resolveRetryPaymentSwitchState hides COD with Flash Sale guidance when order has flash sale or 409 occurred, and error-map mentions VietQR and ZaloPay", async () => {
+  // Flash Sale order on VietQR -> allows switching to ZaloPay, hides COD and shows guidance note
+  const flashVietQr = resolveRetryPaymentSwitchState({
+    currentMethod: "VIETQR",
+    enabledMethods: ["VIETQR", "ZALOPAY", "COD"],
+    hasFlashSaleItem: true,
+  });
+  assert.deepEqual(flashVietQr.switchableMethods, ["ZALOPAY"]);
+  assert.match(flashVietQr.codBlockedReason ?? "", /Flash Sale/i);
+  assert.match(flashVietQr.codBlockedReason ?? "", /VietQR/);
+  assert.match(flashVietQr.codBlockedReason ?? "", /ZaloPay/);
+
+  // Prior 409 FLASH_SALE_COD_NOT_ALLOWED also disables COD even if prop was absent
+  const after409 = resolveRetryPaymentSwitchState({
+    currentMethod: "ZALOPAY",
+    enabledMethods: ["VIETQR", "ZALOPAY", "COD"],
+    hasFlashSaleItem: false,
+    flashSaleCodRejected: true,
+  });
+  assert.deepEqual(after409.switchableMethods, ["VIETQR"]);
+  assert.match(after409.codBlockedReason ?? "", /Flash Sale/i);
+
+  // Normal (non-flash) order still shows COD as switchable without a block note
+  const normalOrder = resolveRetryPaymentSwitchState({
+    currentMethod: "VIETQR",
+    enabledMethods: ["VIETQR", "ZALOPAY", "COD"],
+    hasFlashSaleItem: false,
+  });
+  assert.deepEqual(normalOrder.switchableMethods, ["ZALOPAY", "COD"]);
+  assert.equal(normalOrder.codBlockedReason, null);
+
+  // When COD is disabled globally, no redundant Flash Sale COD note is shown
+  const codDisabled = resolveRetryPaymentSwitchState({
+    currentMethod: "VIETQR",
+    enabledMethods: ["VIETQR", "ZALOPAY"],
+    hasFlashSaleItem: true,
+  });
+  assert.deepEqual(codDisabled.switchableMethods, ["ZALOPAY"]);
+  assert.equal(codDisabled.codBlockedReason, null);
+
+  // Error map 409 message for FLASH_SALE_COD_NOT_ALLOWED mentions both VietQR and ZaloPay
+  const { sanitizeGatewayError, toSafeVietnameseMessage } =
+    await import("../../lib/server/error-map.ts");
+  const mappedCode = sanitizeGatewayError(409, {
+    error: { code: "FLASH_SALE_COD_NOT_ALLOWED", message: "FLASH_SALE_COD_NOT_ALLOWED" },
+  });
+  assert.equal(mappedCode.code, "FLASH_SALE_COD_NOT_ALLOWED");
+  assert.match(mappedCode.message, /chuyển khoản VietQR hoặc ví ZaloPay/);
+  const mappedDetail = toSafeVietnameseMessage(
+    409,
+    "FAILED_PRECONDITION",
+    "flash sale cod not allowed"
+  );
+  assert.match(mappedDetail, /chuyển khoản VietQR hoặc ví ZaloPay/);
 });

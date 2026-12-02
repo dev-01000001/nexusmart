@@ -24,6 +24,7 @@ import {
   getPaymentMethodLabel,
   getPaymentStatusInfo,
   needsVietQrPayment,
+  shouldShowSeparatePaymentBadge,
 } from "./orderMeta";
 import {
   countOrdersByBackendStatus,
@@ -328,7 +329,7 @@ function OrdersClientInner({
                         <StatusBadge tone={orderStatusTone(order.backendStatus)}>
                           {meta.label}
                         </StatusBadge>
-                        {payMeta && (
+                        {payMeta && shouldShowSeparatePaymentBadge(meta.label, payMeta.label) && (
                           <StatusBadge
                             tone={paymentStatusTone(
                               order.paymentStatusRaw,

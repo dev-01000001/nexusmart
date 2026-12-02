@@ -21,6 +21,7 @@ import {
   getOrderStatusInfo,
   getPaymentMethodLabel,
   getPaymentStatusInfo,
+  shouldShowSeparatePaymentBadge,
 } from "@/features/account/orderMeta";
 import type { OrderView } from "@/features/account/orderView";
 import {
@@ -460,15 +461,17 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                   <StatusBadge tone={orderStatusTone(foundOrder.status)}>
                     {statusMeta.label}
                   </StatusBadge>
-                  <StatusBadge
-                    tone={paymentStatusTone(
-                      foundOrder.payment_status,
-                      foundOrder.payment_method,
-                      foundOrder.status
-                    )}
-                  >
-                    {payMeta.label}
-                  </StatusBadge>
+                  {shouldShowSeparatePaymentBadge(statusMeta.label, payMeta.label) && (
+                    <StatusBadge
+                      tone={paymentStatusTone(
+                        foundOrder.payment_status,
+                        foundOrder.payment_method,
+                        foundOrder.status
+                      )}
+                    >
+                      {payMeta.label}
+                    </StatusBadge>
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground tabular-nums">
                   {storeLabel}
