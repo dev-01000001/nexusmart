@@ -262,6 +262,7 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                     } else {
                         Some(a.order_id)
                     },
+                    order_code: non_empty(&a.order_code).map(ToString::to_string),
                     shop_id: a.shop_id,
                     subtotal_vnd: a.subtotal_vnd,
                     commission_vnd: a.commission_vnd,
@@ -651,6 +652,7 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                     is_admin: include_full_bank,
                     status: status_filter,
                     order_id: non_empty(&req.order_id).map(ToString::to_string),
+                    order_code: non_empty(&req.order_code).map(ToString::to_string),
                     page: req.page,
                     page_size: req.page_size,
                 })
@@ -1764,6 +1766,7 @@ fn to_proto_payment_for_caller(pwa: PaymentWithAllocations, caller: &Caller) -> 
                     .into_iter()
                     .map(|a| ShopAllocation {
                         order_id: a.order_id,
+                        order_code: a.order_code.unwrap_or_default(),
                         shop_id: a.shop_id,
                         subtotal_vnd: a.subtotal_vnd,
                         commission_vnd: a.commission_vnd,
@@ -1789,6 +1792,7 @@ fn to_proto_payment_for_caller(pwa: PaymentWithAllocations, caller: &Caller) -> 
                     .into_iter()
                     .map(|a| ShopAllocation {
                         order_id: a.order_id,
+                        order_code: a.order_code.unwrap_or_default(),
                         shop_id: a.shop_id,
                         subtotal_vnd: a.subtotal_vnd,
                         commission_vnd: 0,
@@ -1815,6 +1819,7 @@ fn to_proto_payment_for_caller(pwa: PaymentWithAllocations, caller: &Caller) -> 
                     .filter(|a| a.shop_id == shop_id)
                     .map(|a| ShopAllocation {
                         order_id: a.order_id,
+                        order_code: a.order_code.unwrap_or_default(),
                         shop_id: a.shop_id,
                         subtotal_vnd: a.subtotal_vnd,
                         commission_vnd: a.commission_vnd,
@@ -1905,6 +1910,7 @@ fn to_proto_refund(r: RefundRecord, include_bank_account_number: bool) -> Refund
         approval_note: r.approval_note.unwrap_or_default(),
         provider_m_refund_id: r.provider_m_refund_id.unwrap_or_default(),
         provider_status: r.provider_status.unwrap_or_default(),
+        order_code: r.order_code.unwrap_or_default(),
     }
 }
 
@@ -2622,6 +2628,7 @@ mod tests {
                     method: PaymentMethod::Cod as i32,
                     shop_allocations: vec![ShopAllocation {
                         order_id: "sub-1".into(),
+                        order_code: String::new(),
                         shop_id: "shop-B".into(),
                         subtotal_vnd: 80_000,
                         commission_vnd: 4_000,
@@ -2834,6 +2841,7 @@ mod tests {
                 id: Uuid::new_v4(),
                 payment_id: pid,
                 order_id: "ord-zp".into(),
+                order_code: Some("NM-20261202-ZP000001".into()),
                 amount_vnd: 50_000,
                 reason: "return".into(),
                 status: "completed".into(),
@@ -2865,6 +2873,7 @@ mod tests {
         );
         assert_eq!(refund_pb.status, RefundStatus::Done as i32);
         assert_eq!(refund_pb.amount_vnd, 50_000);
+        assert_eq!(refund_pb.order_code, "NM-20261202-ZP000001");
 
         let item_pb = to_proto_reconciliation_item(ReconciliationItemRecord {
             id: Uuid::new_v4(),
@@ -3121,6 +3130,7 @@ mod tests {
             .list_refunds(Request::new(ListRefundsRequest {
                 status: 0,
                 order_id: String::new(),
+                order_code: String::new(),
                 page: 1,
                 page_size: 20,
             }))
@@ -3192,6 +3202,7 @@ mod tests {
             id: Uuid::new_v4(),
             payment_id: Uuid::new_v4(),
             order_id: "ord-1".into(),
+            order_code: None,
             amount_vnd: 100_000,
             reason: "return".into(),
             status: "pending".into(),
@@ -3226,6 +3237,7 @@ mod tests {
         let admin_pb = to_proto_refund(rec, true);
         assert_eq!(admin_pb.bank_account_masked, "****0123");
         assert_eq!(admin_pb.bank_account_number, "19034567890123");
+        assert!(admin_pb.order_code.is_empty());
     }
 
     #[tokio::test]
@@ -4664,6 +4676,7 @@ mod tests {
                         ListRefundsRequest {
                             status: 0,
                             order_id: String::new(),
+                            order_code: String::new(),
                             page: 1,
                             page_size: 10,
                         },

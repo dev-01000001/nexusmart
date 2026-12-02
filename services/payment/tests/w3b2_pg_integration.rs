@@ -201,6 +201,7 @@ fn grpc_req_with_token<T>(payload: T, token: &str) -> tonic::Request<T> {
 fn single_alloc(order_id: &str, shop_id: &str, amount_vnd: i64) -> Vec<ShopAllocationInput> {
     vec![ShopAllocationInput {
         order_id: Some(order_id.to_string()),
+        order_code: None,
         shop_id: shop_id.to_string(),
         subtotal_vnd: amount_vnd,
         commission_vnd: amount_vnd / 20,
@@ -2241,6 +2242,7 @@ async fn test_pg_p3_item3_moderator_own_payment_sse_and_refunds_vs_others_forbid
             pb::ListRefundsRequest {
                 status: 0,
                 order_id: "ord-mod-own".into(),
+                order_code: String::new(),
                 page: 1,
                 page_size: 20,
             },
@@ -2258,6 +2260,7 @@ async fn test_pg_p3_item3_moderator_own_payment_sse_and_refunds_vs_others_forbid
             pb::ListRefundsRequest {
                 status: 0,
                 order_id: String::new(),
+                order_code: String::new(),
                 page: 1,
                 page_size: 20,
             },
@@ -2324,6 +2327,7 @@ async fn test_pg_p3_item3_moderator_own_payment_sse_and_refunds_vs_others_forbid
                 pb::ListRefundsRequest {
                     status: 0,
                     order_id: "ord-other-usr".into(),
+                    order_code: String::new(),
                     page: 1,
                     page_size: 20,
                 },
@@ -2363,6 +2367,7 @@ async fn test_pg_p3_item3_moderator_own_payment_sse_and_refunds_vs_others_forbid
                 pb::ListRefundsRequest {
                     status: 0,
                     order_id: "ord-other-usr".into(),
+                    order_code: String::new(),
                     page: 1,
                     page_size: 20,
                 },

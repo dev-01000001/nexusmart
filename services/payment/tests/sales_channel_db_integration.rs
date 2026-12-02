@@ -816,6 +816,7 @@ async fn test_pg_migration_immutability_and_channel_filtered_ledger_and_reconcil
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some("sub-mp-1".into()),
+                order_code: None,
                 shop_id: "shop-A".into(),
                 subtotal_vnd: 200_000,
                 commission_vnd: 10_000,
@@ -844,6 +845,7 @@ async fn test_pg_migration_immutability_and_channel_filtered_ledger_and_reconcil
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some("sub-sf-1".into()),
+                order_code: None,
                 shop_id: "shop-SF".into(),
                 subtotal_vnd: 300_000,
                 commission_vnd: 15_000,
@@ -876,6 +878,7 @@ async fn test_pg_migration_immutability_and_channel_filtered_ledger_and_reconcil
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some("sub-sf-1".into()),
+                order_code: None,
                 shop_id: "shop-SF".into(),
                 subtotal_vnd: 300_000,
                 commission_vnd: 15_000,
@@ -968,6 +971,7 @@ async fn test_pg_migration_immutability_and_channel_filtered_ledger_and_reconcil
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some("sub-sf-cod".into()),
+                order_code: None,
                 shop_id: "shop-SF".into(),
                 subtotal_vnd: 150_000,
                 commission_vnd: 7_500,

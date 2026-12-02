@@ -193,6 +193,7 @@ fn grpc_req_with_token<T>(payload: T, token: &str) -> tonic::Request<T> {
 fn single_alloc(order_id: &str, shop_id: &str, amount_vnd: i64) -> Vec<ShopAllocationInput> {
     vec![ShopAllocationInput {
         order_id: Some(order_id.to_string()),
+        order_code: None,
         shop_id: shop_id.to_string(),
         subtotal_vnd: amount_vnd,
         commission_vnd: amount_vnd / 20,
@@ -2031,6 +2032,7 @@ async fn test_qa_order4_refund_settled_and_cancelled_payment_outbox() {
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some("ord-qa4-01".to_string()),
+                order_code: None,
                 shop_id: "shop-qa4".to_string(),
                 subtotal_vnd: 250_000,
                 commission_vnd: 12_500,
@@ -2078,6 +2080,7 @@ async fn test_qa_order4_refund_settled_and_cancelled_payment_outbox() {
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some("ord-qa4-06".to_string()),
+                order_code: None,
                 shop_id: "shop-qa4".to_string(),
                 subtotal_vnd: 489_000,
                 commission_vnd: 24_450,

@@ -540,6 +540,7 @@ func PlanRetryPaymentSwitch(in RetrySwitchInput) (*RetrySwitchPlan, error) {
 		})
 		allocs = append(allocs, &paymentv1.ShopAllocation{
 			OrderId:             ord.ID,
+			OrderCode:           ord.OrderCode,
 			ShopId:              ord.ShopID,
 			SubtotalVnd:         sellerRevenue,
 			CommissionVnd:       commTotal,

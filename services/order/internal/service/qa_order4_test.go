@@ -523,3 +523,45 @@ func TestQAOrder4_05_StorefrontOrderEarnsZeroRewardCoins(t *testing.T) {
 		t.Fatalf("ComputeOrderRewardCoins(MARKETPLACE) = %d, want 6255", got)
 	}
 }
+
+func TestManager12_CreatePaymentForwardsOrderCode(t *testing.T) {
+	buyerCtx := ctxWithUser("buyer-1", "buyer", "")
+	h := newTestHarness()
+
+	co, err := h.svc.CreateCheckout(buyerCtx, &orderv1.CreateCheckoutRequest{
+		IdempotencyKey:   "m12-checkout-oc",
+		AddressId:        "addr-buyer-1",
+		Items:            []*orderv1.CheckoutItemInput{{SkuId: "sku-1", Quantity: 1}},
+		PaymentMethod:    orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_VIETQR,
+		SalesChannel:     SalesChannelStorefront,
+		StorefrontShopId: "shop-1",
+	})
+	if err != nil {
+		t.Fatalf("CreateCheckout: %v", err)
+	}
+	ord := co.GetOrders()[0]
+	if ord.GetOrderCode() == "" {
+		t.Fatalf("expected non-empty order_code on checkout order")
+	}
+	if len(h.payment.createCalls) != 1 || len(h.payment.createCalls[0].GetShopAllocations()) != 1 {
+		t.Fatalf("expected 1 CreatePayment call with 1 allocation, got %+v", h.payment.createCalls)
+	}
+	if got := h.payment.createCalls[0].GetShopAllocations()[0].GetOrderCode(); got != ord.GetOrderCode() {
+		t.Fatalf("CreatePayment ShopAllocation.OrderCode = %q, want %q", got, ord.GetOrderCode())
+	}
+
+	// RetryPayment superseding payment must also forward ord.OrderCode on every ShopAllocation.
+	if _, err := h.svc.RetryPayment(buyerCtx, &orderv1.RetryPaymentRequest{
+		PaymentId:      co.GetPaymentId(),
+		PaymentMethod:  orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_VIETQR,
+		IdempotencyKey: "m12-retry-oc",
+	}); err != nil {
+		t.Fatalf("RetryPayment: %v", err)
+	}
+	if len(h.payment.createCalls) != 2 || len(h.payment.createCalls[1].GetShopAllocations()) != 1 {
+		t.Fatalf("expected 2 CreatePayment calls after retry, got %d", len(h.payment.createCalls))
+	}
+	if got := h.payment.createCalls[1].GetShopAllocations()[0].GetOrderCode(); got != ord.GetOrderCode() {
+		t.Fatalf("RetryPayment CreatePayment ShopAllocation.OrderCode = %q, want %q", got, ord.GetOrderCode())
+	}
+}

@@ -631,6 +631,7 @@ func TestW2AReturnsRefundsReconciliationShippingRoutesAndRBAC(t *testing.T) {
 				RefundId:          "ref-1",
 				PaymentId:         "pay-1",
 				OrderId:           "ord-a",
+				OrderCode:         "NM-20261202-FF542E66",
 				AmountVnd:         150000,
 				Status:            paymentv1.RefundStatus_REFUND_STATUS_PENDING,
 				BankCode:          "VCB",
@@ -841,10 +842,15 @@ func TestW2AReturnsRefundsReconciliationShippingRoutesAndRBAC(t *testing.T) {
 		t.Fatalf("POST /admin/returns/ret-a/resolve failed: code=%d", rec.Code)
 	}
 
-	// Admin GET /admin/refunds includes full bank_account_number.
-	recAdminRefunds := do(http.MethodGet, "/api/v1/admin/refunds?status=PENDING&order_id=ord-a", adminTok, "", nil)
-	if recAdminRefunds.Code != http.StatusOK || !strings.Contains(recAdminRefunds.Body.String(), `"bank_account_number":"01234567897890"`) {
-		t.Fatalf("GET /admin/refunds must include full bank_account_number: code=%d body=%s", recAdminRefunds.Code, recAdminRefunds.Body.String())
+	// Admin GET /admin/refunds includes full bank_account_number and order_code, and forwards trimmed order_code query.
+	recAdminRefunds := do(http.MethodGet, "/api/v1/admin/refunds?status=PENDING&order_id=ord-a&order_code=%20NM-20261202-FF542E66%20", adminTok, "", nil)
+	if recAdminRefunds.Code != http.StatusOK ||
+		!strings.Contains(recAdminRefunds.Body.String(), `"bank_account_number":"01234567897890"`) ||
+		!strings.Contains(recAdminRefunds.Body.String(), `"order_code":"NM-20261202-FF542E66"`) {
+		t.Fatalf("GET /admin/refunds must include full bank_account_number and order_code: code=%d body=%s", recAdminRefunds.Code, recAdminRefunds.Body.String())
+	}
+	if paymentMock.lastListRefundsReq.GetOrderCode() != "NM-20261202-FF542E66" {
+		t.Fatalf("GET /admin/refunds must forward trimmed order_code, got %q", paymentMock.lastListRefundsReq.GetOrderCode())
 	}
 
 	// Missing Idempotency-Key on settle & reconciliation resolve -> 400!

@@ -320,6 +320,8 @@ pub fn reconciliation_channel_matches(
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ShopAllocationInput {
     pub order_id: Option<String>,
+    #[serde(default)]
+    pub order_code: Option<String>,
     pub shop_id: String,
     pub subtotal_vnd: i64,
     pub commission_vnd: i64,
@@ -422,6 +424,9 @@ pub struct RefundRecord {
     pub id: Uuid,
     pub payment_id: Uuid,
     pub order_id: String,
+    #[serde(default)]
+    #[sqlx(default)]
+    pub order_code: Option<String>,
     pub amount_vnd: i64,
     pub reason: String,
     pub status: String,
@@ -480,6 +485,7 @@ impl fmt::Debug for RefundRecord {
             .field("id", &self.id)
             .field("payment_id", &self.payment_id)
             .field("order_id", &self.order_id)
+            .field("order_code", &self.order_code)
             .field("amount_vnd", &self.amount_vnd)
             .field("reason", &self.reason)
             .field("status", &self.status)
@@ -619,6 +625,7 @@ pub struct ListRefundsFilter {
     pub is_admin: bool,
     pub status: Option<String>,
     pub order_id: Option<String>,
+    pub order_code: Option<String>,
     pub page: i32,
     pub page_size: i32,
 }
@@ -3089,6 +3096,7 @@ mod tests {
         // R1: G=229,000, voucher san D=30,000, C=11,450, Ship=26,000 => P=225,000.
         let alloc = ShopAllocationInput {
             order_id: Some("ord-1".into()),
+            order_code: None,
             shop_id: "shop-1".into(),
             subtotal_vnd: 229_000,
             commission_vnd: 11_450,
@@ -3104,6 +3112,7 @@ mod tests {
         // Multi-shop sum with platform discounts
         let alloc2 = ShopAllocationInput {
             order_id: Some("ord-2".into()),
+            order_code: None,
             shop_id: "shop-2".into(),
             subtotal_vnd: 200_000,
             commission_vnd: 10_000,
@@ -3120,6 +3129,7 @@ mod tests {
         // D > R + Ship rejected
         let bad_d = ShopAllocationInput {
             order_id: Some("ord-bad".into()),
+            order_code: None,
             shop_id: "shop-1".into(),
             subtotal_vnd: 100_000,
             commission_vnd: 5_000,
@@ -3486,6 +3496,7 @@ mod tests {
             id: Uuid::new_v4(),
             payment_id: pid1,
             order_id: "ord-1".into(),
+            order_code: None,
             amount_vnd: 50_000,
             reason: "admin_partial".into(),
             status: "pending".into(),
@@ -3814,6 +3825,7 @@ mod tests {
             id: Uuid::new_v4(),
             payment_id: Uuid::new_v4(),
             order_id: "ord-1".into(),
+            order_code: None,
             amount_vnd: 50_000,
             reason: "test".into(),
             status: "pending".into(),
@@ -3964,6 +3976,7 @@ mod tests {
             id: rf_id,
             payment_id: Uuid::new_v4(),
             order_id: "ord-1".into(),
+            order_code: None,
             amount_vnd: 50_000,
             reason: "r".into(),
             status: "completed".into(),
@@ -4387,6 +4400,7 @@ mod tests {
         // C_cat=21,500, C_pay=5,925 (150 bps on 395k) => C_total = 27,425 <= R
         let alloc = ShopAllocationInput {
             order_id: Some("ord-w2b-1".into()),
+            order_code: None,
             shop_id: "shop-1".into(),
             subtotal_vnd: 410_000,
             commission_vnd: 27_425,
@@ -4435,6 +4449,7 @@ mod tests {
         // Cap boundary: C_total == R (commission + payment_fee capped at R) => seller_net = 0
         let capped = ShopAllocationInput {
             order_id: Some("ord-w2b-cap".into()),
+            order_code: None,
             shop_id: "shop-2".into(),
             subtotal_vnd: 10_000,
             commission_vnd: 10_000,
@@ -4454,6 +4469,7 @@ mod tests {
         // C_total > R MUST be rejected
         let over_cap = ShopAllocationInput {
             order_id: Some("ord-w2b-bad".into()),
+            order_code: None,
             shop_id: "shop-2".into(),
             subtotal_vnd: 10_000,
             commission_vnd: 10_001,
@@ -4467,6 +4483,7 @@ mod tests {
         // Trimmed S_shop boundary: R == 0, C_total == 0, Ship = 30k, D = 0 => P = 30k
         let zero_r = ShopAllocationInput {
             order_id: Some("ord-w2b-r0".into()),
+            order_code: None,
             shop_id: "shop-3".into(),
             subtotal_vnd: 0,
             commission_vnd: 0,
@@ -5046,6 +5063,7 @@ mod tests {
         let sf = ChannelAttribution::storefront("shop-A").unwrap();
         let valid_alloc = ShopAllocationInput {
             order_id: Some("ord-1".into()),
+            order_code: None,
             shop_id: "shop-A".into(),
             subtotal_vnd: 200_000,
             commission_vnd: 10_000,

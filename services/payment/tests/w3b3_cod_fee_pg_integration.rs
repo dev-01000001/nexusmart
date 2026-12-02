@@ -210,6 +210,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_auth_attacks() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(order_id.clone()),
+                order_code: None,
                 shop_id: "shop-auth-1".into(),
                 subtotal_vnd: 200_000,
                 commission_vnd: 10_000,
@@ -307,6 +308,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_increase_decrease_multishop_and_le
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord1.clone()),
+                order_code: None,
                 shop_id: "shop-single-1".into(),
                 subtotal_vnd: 200_000,
                 commission_vnd: 10_000,
@@ -428,6 +430,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_increase_decrease_multishop_and_le
             shop_allocations: vec![
                 ShopAllocationInput {
                     order_id: Some(ord_a.clone()),
+                    order_code: None,
                     shop_id: "shop-m-a".into(),
                     subtotal_vnd: 100_000,
                     commission_vnd: 5_000,
@@ -438,6 +441,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_increase_decrease_multishop_and_le
                 },
                 ShopAllocationInput {
                     order_id: Some(ord_b.clone()),
+                    order_code: None,
                     shop_id: "shop-m-b".into(),
                     subtotal_vnd: 80_000,
                     commission_vnd: 4_000,
@@ -448,6 +452,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_increase_decrease_multishop_and_le
                 },
                 ShopAllocationInput {
                     order_id: Some(ord_c.clone()),
+                    order_code: None,
                     shop_id: "shop-m-c".into(),
                     subtotal_vnd: 200_000,
                     commission_vnd: 10_000,
@@ -582,6 +587,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_state_and_money_attacks() {
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_vq.clone()),
+                order_code: None,
                 shop_id: "shop-vq".into(),
                 subtotal_vnd: 200_000,
                 commission_vnd: 10_000,
@@ -662,6 +668,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_state_and_money_attacks() {
             method: PaymentMethod::ZaloPay,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_zp.clone()),
+                order_code: None,
                 shop_id: "shop-zp".into(),
                 subtotal_vnd: 200_000,
                 commission_vnd: 10_000,
@@ -704,6 +711,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_state_and_money_attacks() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_del.clone()),
+                order_code: None,
                 shop_id: "shop-del".into(),
                 subtotal_vnd: 100_000,
                 commission_vnd: 5_000,
@@ -795,6 +803,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_state_and_money_attacks() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_can.clone()),
+                order_code: None,
                 shop_id: "shop-can".into(),
                 subtotal_vnd: 100_000,
                 commission_vnd: 5_000,
@@ -840,6 +849,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_state_and_money_attacks() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_disc.clone()),
+                order_code: None,
                 shop_id: "shop-disc".into(),
                 subtotal_vnd: 100_000,
                 commission_vnd: 5_000,
@@ -925,6 +935,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_idempotency_5x_and_conflict() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord1.clone()),
+                order_code: None,
                 shop_id: "shop-idem-1".into(),
                 subtotal_vnd: 200_000,
                 commission_vnd: 10_000,
@@ -1004,6 +1015,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_idempotency_5x_and_conflict() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord2.clone()),
+                order_code: None,
                 shop_id: "shop-idem-2".into(),
                 subtotal_vnd: 150_000,
                 commission_vnd: 7_500,
@@ -1076,6 +1088,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_idempotency_5x_and_conflict() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord3a.clone()),
+                order_code: None,
                 shop_id: "shop-3a".into(),
                 subtotal_vnd: 100_000,
                 commission_vnd: 5_000,
@@ -1102,6 +1115,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_idempotency_5x_and_conflict() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord3b.clone()),
+                order_code: None,
                 shop_id: "shop-3b".into(),
                 subtotal_vnd: 100_000,
                 commission_vnd: 5_000,
@@ -1267,6 +1281,7 @@ async fn test_w3b3_g2_adjust_cod_shipping_fee_race_with_order_delivered() {
                 method: PaymentMethod::Cod,
                 shop_allocations: vec![ShopAllocationInput {
                     order_id: Some(ord.clone()),
+                    order_code: None,
                     shop_id: format!("shop-race-{round}"),
                     subtotal_vnd: subtotal,
                     commission_vnd: commission,

@@ -88,6 +88,7 @@ type refundDTO struct {
 	RefundID          string `json:"refund_id"`
 	PaymentID         string `json:"payment_id"`
 	OrderID           string `json:"order_id"`
+	OrderCode         string `json:"order_code"`
 	AmountVND         int64  `json:"amount_vnd"`
 	Status            string `json:"status"`
 	Reason            string `json:"reason"`
@@ -376,6 +377,7 @@ func mapRefund(rf *paymentv1.Refund, includeFullBankAccount bool) *refundDTO {
 		RefundID:          rf.GetRefundId(),
 		PaymentID:         rf.GetPaymentId(),
 		OrderID:           rf.GetOrderId(),
+		OrderCode:         rf.GetOrderCode(),
 		AmountVND:         rf.GetAmountVnd(),
 		Status:            refundStatusString(rf.GetStatus()),
 		Reason:            rf.GetReason(),
@@ -1115,10 +1117,11 @@ func (h *handler) handleAdminListRefunds(w http.ResponseWriter, r *http.Request)
 	defer cancel()
 
 	resp, err := h.clients.Payment.ListRefunds(ctx, &paymentv1.ListRefundsRequest{
-		Status:   parseRefundStatus(q.Get("status")),
-		OrderId:  q.Get("order_id"),
-		Page:     page,
-		PageSize: pageSize,
+		Status:    parseRefundStatus(q.Get("status")),
+		OrderId:   q.Get("order_id"),
+		OrderCode: strings.TrimSpace(q.Get("order_code")),
+		Page:      page,
+		PageSize:  pageSize,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

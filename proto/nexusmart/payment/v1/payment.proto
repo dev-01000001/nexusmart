@@ -66,6 +66,8 @@ message ShopAllocation {
   string sales_channel = 7;
   // Immutable storefront shop ID when sales_channel is "STOREFRONT"; empty otherwise.
   string storefront_shop_id = 8;
+  // Human-readable order code (e.g. NM-YYYYMMDD-XXXXXXXX) populated by order service at payment creation.
+  string order_code = 9;
 }
 
 message Payment {
@@ -116,6 +118,8 @@ message Refund {
   // E-wallet refund idempotency reference (e.g. ZaloPay m_refund_id) and provider status (F4).
   string provider_m_refund_id = 21;
   string provider_status = 22;
+  // Human-readable order code from matching payment_shop_allocations(payment_id, order_id); empty if unavailable.
+  string order_code = 23;
 }
 
 message AccountBalance {
@@ -303,6 +307,8 @@ message ListRefundsRequest {
   string order_id = 2;
   int32 page = 3;
   int32 page_size = 4;
+  // Optional exact case-insensitive filter by human-readable order_code (e.g. NM-YYYYMMDD-XXXXXXXX).
+  string order_code = 5;
 }
 
 message ListRefundsResponse {

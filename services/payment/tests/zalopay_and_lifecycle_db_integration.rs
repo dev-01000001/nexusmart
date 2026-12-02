@@ -187,6 +187,7 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
         method: ProtoMethod::Zalopay as i32,
         shop_allocations: vec![ShopAllocation {
             order_id: "ord-zp-1".into(),
+            order_code: String::new(),
             shop_id: "shop-zp-1".into(),
             subtotal_vnd: 300_000,
             commission_vnd: 15_000,
@@ -529,6 +530,7 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
             method: PaymentMethod::ZaloPay,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some("ord-zp-2".into()),
+                order_code: None,
                 shop_id: "shop-zp-2".into(),
                 subtotal_vnd: 200_000,
                 commission_vnd: 10_000,
@@ -763,6 +765,7 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some("ord-vq-recon-sf".into()),
+                order_code: None,
                 shop_id: "shop-sf-recon".into(),
                 subtotal_vnd: 220_000,
                 commission_vnd: 11_000,

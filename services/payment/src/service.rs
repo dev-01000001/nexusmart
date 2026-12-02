@@ -959,19 +959,25 @@ impl PaymentService {
                 .as_deref()
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or(&order_id);
+            let alloc_order_code = alloc
+                .order_code
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
             let rec = sqlx::query_as::<_, ShopAllocationRecord>(
                 r#"
                 INSERT INTO payment_shop_allocations (
-                    payment_id, order_id, shop_id, subtotal_vnd, commission_vnd,
+                    payment_id, order_id, order_code, shop_id, subtotal_vnd, commission_vnd,
                     shipping_fee_vnd, platform_discount_vnd, escrow_status,
                     sales_channel, storefront_shop_id
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
                 RETURNING *
                 "#,
             )
             .bind(payment.id)
             .bind(alloc_order_id)
+            .bind(alloc_order_code)
             .bind(&alloc.shop_id)
             .bind(alloc.subtotal_vnd)
             .bind(alloc.commission_vnd)
@@ -2669,6 +2675,12 @@ impl PaymentService {
     /// - For `ZALOPAY` payments entering `pending`: persists `provider_m_refund_id` and
     ///   `provider_status = 'pending'` in the DB transaction BEFORE dispatching `/v2/refund` (F4).
     pub async fn create_refund(&self, input: CreateRefundInput) -> Result<CreateRefundOutput> {
+        let mut out = self.create_refund_inner(input).await?;
+        self.hydrate_refund_order_code(&mut out.refund).await?;
+        Ok(out)
+    }
+
+    async fn create_refund_inner(&self, input: CreateRefundInput) -> Result<CreateRefundOutput> {
         if input.idempotency_key.trim().is_empty() {
             return Err(PaymentError::Validation(
                 "idempotency_key is required for refunds".to_string(),
@@ -3150,6 +3162,15 @@ impl PaymentService {
     ///   and writes outbox `payment.refund_rejected` (`aggregate_id = order_group_id`) inside the
     ///   SAME DB transaction so `order` can reopen an associated `REFUNDING` return (F11).
     pub async fn decide_refund_approval(
+        &self,
+        input: DecideRefundApprovalInput,
+    ) -> Result<RefundRecord> {
+        let mut decided = self.decide_refund_approval_inner(input).await?;
+        self.hydrate_refund_order_code(&mut decided).await?;
+        Ok(decided)
+    }
+
+    async fn decide_refund_approval_inner(
         &self,
         input: DecideRefundApprovalInput,
     ) -> Result<RefundRecord> {
@@ -4203,6 +4224,11 @@ impl PaymentService {
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty());
+        let order_code_filter = filter
+            .order_code
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
 
         let owner_filter: Option<&str> = if filter.is_admin {
             None
@@ -4240,6 +4266,30 @@ impl PaymentService {
                     ));
                 }
             }
+            if let Some(code) = order_code_filter {
+                let row = sqlx::query(
+                    r#"
+                    SELECT
+                        COALESCE(BOOL_OR(p.user_id = $2), FALSE) AS owns_any,
+                        COUNT(*)::BIGINT AS total_matches
+                    FROM payments p
+                    JOIN payment_shop_allocations a ON a.payment_id = p.id
+                    WHERE a.order_code IS NOT NULL
+                      AND LOWER(BTRIM(a.order_code)) = LOWER($1)
+                    "#,
+                )
+                .bind(code)
+                .bind(uid)
+                .fetch_one(&self.pool)
+                .await?;
+                let owns_any: bool = row.try_get("owns_any")?;
+                let total_matches: i64 = row.try_get("total_matches")?;
+                if total_matches > 0 && !owns_any {
+                    return Err(PaymentError::Forbidden(
+                        "cannot access refunds for another user's order".to_string(),
+                    ));
+                }
+            }
             Some(uid)
         };
 
@@ -4263,17 +4313,40 @@ impl PaymentService {
                       )
                   )
               )
+              AND (
+                  $4::TEXT IS NULL
+                  OR EXISTS (
+                      SELECT 1
+                      FROM payment_shop_allocations a
+                      WHERE a.payment_id = r.payment_id
+                        AND a.order_id = r.order_id
+                        AND a.order_code IS NOT NULL
+                        AND LOWER(BTRIM(a.order_code)) = LOWER($4)
+                  )
+              )
             "#,
         )
         .bind(owner_filter)
         .bind(status_filter)
         .bind(order_filter)
+        .bind(order_code_filter)
         .fetch_one(&self.pool)
         .await?;
 
         let refunds = sqlx::query_as::<_, RefundRecord>(
             r#"
-            SELECT r.*
+            SELECT
+                r.*,
+                (
+                    SELECT BTRIM(a.order_code)
+                    FROM payment_shop_allocations a
+                    WHERE a.payment_id = r.payment_id
+                      AND a.order_id = r.order_id
+                      AND a.order_code IS NOT NULL
+                      AND BTRIM(a.order_code) <> ''
+                    ORDER BY a.created_at ASC, a.id ASC
+                    LIMIT 1
+                ) AS order_code
             FROM refunds r
             JOIN payments p ON p.id = r.payment_id
             WHERE ($1::TEXT IS NULL OR p.user_id = $1)
@@ -4291,13 +4364,25 @@ impl PaymentService {
                       )
                   )
               )
+              AND (
+                  $4::TEXT IS NULL
+                  OR EXISTS (
+                      SELECT 1
+                      FROM payment_shop_allocations a
+                      WHERE a.payment_id = r.payment_id
+                        AND a.order_id = r.order_id
+                        AND a.order_code IS NOT NULL
+                        AND LOWER(BTRIM(a.order_code)) = LOWER($4)
+                  )
+              )
             ORDER BY r.created_at DESC, r.id DESC
-            LIMIT $4 OFFSET $5
+            LIMIT $5 OFFSET $6
             "#,
         )
         .bind(owner_filter)
         .bind(status_filter)
         .bind(order_filter)
+        .bind(order_code_filter)
         .bind(i64::from(page_size))
         .bind(offset)
         .fetch_all(&self.pool)
@@ -4306,9 +4391,45 @@ impl PaymentService {
         Ok(ListRefundsResult { refunds, total })
     }
 
+    async fn hydrate_refund_order_code(&self, refund: &mut RefundRecord) -> Result<()> {
+        if refund
+            .order_code
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty())
+        {
+            return Ok(());
+        }
+        refund.order_code = sqlx::query_scalar::<_, String>(
+            r#"
+            SELECT BTRIM(order_code)
+            FROM payment_shop_allocations
+            WHERE payment_id = $1
+              AND order_id = $2
+              AND order_code IS NOT NULL
+              AND BTRIM(order_code) <> ''
+            ORDER BY created_at ASC, id ASC
+            LIMIT 1
+            "#,
+        )
+        .bind(refund.payment_id)
+        .bind(&refund.order_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     /// Saves or updates the buyer's receiving bank account on a `pending` refund (PAY-B11 / UC-PAY04).
     /// Strictly enforces payment ownership (`payment.user_id == caller_user_id`), editable until settled.
     pub async fn submit_refund_bank_account(
+        &self,
+        input: SubmitRefundBankAccountInput,
+    ) -> Result<RefundRecord> {
+        let mut updated = self.submit_refund_bank_account_inner(input).await?;
+        self.hydrate_refund_order_code(&mut updated).await?;
+        Ok(updated)
+    }
+
+    async fn submit_refund_bank_account_inner(
         &self,
         input: SubmitRefundBankAccountInput,
     ) -> Result<RefundRecord> {
@@ -4389,6 +4510,12 @@ impl PaymentService {
     /// Admin-only; idempotent by `idempotency_key` and refund state; posts Debit `refund_payable`
     /// / Credit `gateway_clearing` (`build_refund_settle_tx`) and emits `payment.refund_settled`.
     pub async fn settle_refund(&self, input: SettleRefundInput) -> Result<SettleRefundOutput> {
+        let mut out = self.settle_refund_inner(input).await?;
+        self.hydrate_refund_order_code(&mut out.refund).await?;
+        Ok(out)
+    }
+
+    async fn settle_refund_inner(&self, input: SettleRefundInput) -> Result<SettleRefundOutput> {
         let provider_refund_id = input.provider_refund_id.trim();
         let idempotency_key = input.idempotency_key.trim();
         let note = input.note.trim();
@@ -5610,6 +5737,17 @@ impl PaymentService {
     ///
     /// Idempotent by `idempotency_key`; finalized (`assigned`/`refunded`) items reject new attempts with 409.
     pub async fn resolve_reconciliation_item(
+        &self,
+        input: ResolveReconciliationInput,
+    ) -> Result<ResolveReconciliationOutput> {
+        let mut out = self.resolve_reconciliation_item_inner(input).await?;
+        if let Some(ref mut refund) = out.refund {
+            self.hydrate_refund_order_code(refund).await?;
+        }
+        Ok(out)
+    }
+
+    async fn resolve_reconciliation_item_inner(
         &self,
         input: ResolveReconciliationInput,
     ) -> Result<ResolveReconciliationOutput> {
@@ -9691,7 +9829,7 @@ async fn collect_cod_order_allocations_tx(
                 UPDATE payment_shop_allocations
                 SET tracking_code = COALESCE(NULLIF(BTRIM($6), ''), tracking_code),
                     carrier_code = COALESCE(NULLIF(BTRIM($7), ''), carrier_code),
-                    order_code = COALESCE(NULLIF(BTRIM($8), ''), order_code)
+                    order_code = COALESCE(NULLIF(BTRIM(order_code), ''), NULLIF(BTRIM($8), ''))
                 WHERE payment_id = $1
                   AND (order_id = $2 OR $2 = $3 OR $2 = $4)
                   AND ($5::TEXT IS NULL OR shop_id = $5)
@@ -9775,7 +9913,7 @@ async fn collect_cod_order_allocations_tx(
             SET escrow_status = 'held',
                 tracking_code = COALESCE(NULLIF(BTRIM($2), ''), tracking_code),
                 carrier_code = COALESCE(NULLIF(BTRIM($3), ''), carrier_code),
-                order_code = COALESCE(NULLIF(BTRIM($4), ''), order_code)
+                order_code = COALESCE(NULLIF(BTRIM(order_code), ''), NULLIF(BTRIM($4), ''))
             WHERE id = $1
             "#,
         )
@@ -11221,6 +11359,7 @@ mod qa_order4_payload_tests {
             id: Uuid::new_v4(),
             payment_id,
             order_id: "ord-qa-order4".to_string(),
+            order_code: None,
             amount_vnd: 489_000,
             reason: "Order return refund".to_string(),
             status: status.to_string(),

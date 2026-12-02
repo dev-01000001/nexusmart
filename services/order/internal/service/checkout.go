@@ -2395,6 +2395,7 @@ func buildShopAllocation(ord db.Order) *paymentv1.ShopAllocation {
 	commTotal := minInt64(maxInt64(0, ord.CommissionVND)+maxInt64(0, ord.PaymentFeeVND), sellerRevenue)
 	return &paymentv1.ShopAllocation{
 		OrderId:             ord.ID,
+		OrderCode:           ord.OrderCode,
 		ShopId:              ord.ShopID,
 		SubtotalVnd:         sellerRevenue,
 		CommissionVnd:       commTotal,

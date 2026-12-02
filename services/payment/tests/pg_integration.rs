@@ -237,6 +237,7 @@ fn sample_vietqr_input(
         method: PaymentMethod::VietQr,
         shop_allocations: vec![ShopAllocationInput {
             order_id: Some(order_id.to_string()),
+            order_code: None,
             shop_id: shop_id.to_string(),
             subtotal_vnd,
             commission_vnd,
@@ -321,6 +322,7 @@ async fn test_pg_d10_payment_refunded_is_post_settlement_all_paths() {
             shop_allocations: vec![
                 ShopAllocationInput {
                     order_id: Some(ord_a1.clone()),
+                    order_code: None,
                     shop_id: "shop-d10-1".into(),
                     subtotal_vnd: 280_000,
                     commission_vnd: 20_000,
@@ -331,6 +333,7 @@ async fn test_pg_d10_payment_refunded_is_post_settlement_all_paths() {
                 },
                 ShopAllocationInput {
                     order_id: Some(ord_a2.clone()),
+                    order_code: None,
                     shop_id: "shop-d10-2".into(),
                     subtotal_vnd: 180_000,
                     commission_vnd: 10_000,
@@ -1721,6 +1724,7 @@ async fn test_pg_sse_handler_and_grpc_privacy_real_db() {
             shop_allocations: vec![
                 ShopAllocationInput {
                     order_id: Some(ord_a.clone()),
+                    order_code: None,
                     shop_id: "shop-a".into(),
                     subtotal_vnd: 200_000,
                     commission_vnd: 12_000,
@@ -1731,6 +1735,7 @@ async fn test_pg_sse_handler_and_grpc_privacy_real_db() {
                 },
                 ShopAllocationInput {
                     order_id: Some(ord_b.clone()),
+                    order_code: None,
                     shop_id: "shop-b".into(),
                     subtotal_vnd: 500_000,
                     commission_vnd: 35_000,
@@ -2280,6 +2285,7 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
             is_admin: false,
             status: None,
             order_id: Some(ord_h1.clone()),
+            order_code: None,
             page: 1,
             page_size: 20,
         })
@@ -2292,6 +2298,7 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
             is_admin: false,
             status: Some("pending".into()),
             order_id: Some(ord_h1.clone()),
+            order_code: None,
             page: 1,
             page_size: 20,
         })
@@ -2555,6 +2562,7 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
             shop_allocations: vec![
                 ShopAllocationInput {
                     order_id: Some(ord_c1.clone()),
+                    order_code: None,
                     shop_id: "shop-cod-1".into(),
                     subtotal_vnd: 180_000,
                     commission_vnd: 9_000,
@@ -2565,6 +2573,7 @@ async fn test_pg_full_money_cod_reconciliation_and_hold_protection_sql() {
                 },
                 ShopAllocationInput {
                     order_id: Some(ord_c2.clone()),
+                    order_code: None,
                     shop_id: "shop-cod-2".into(),
                     subtotal_vnd: 130_000,
                     commission_vnd: 6_500,
@@ -3332,6 +3341,7 @@ async fn test_pg_p2_7_release_escrow_no_abba_deadlock_with_multi_alloc_update() 
             shop_allocations: vec![
                 ShopAllocationInput {
                     order_id: Some(ord1.clone()),
+                    order_code: None,
                     shop_id: "shop-p27-1".into(),
                     subtotal_vnd: 200_000,
                     commission_vnd: 10_000,
@@ -3342,6 +3352,7 @@ async fn test_pg_p2_7_release_escrow_no_abba_deadlock_with_multi_alloc_update() 
                 },
                 ShopAllocationInput {
                     order_id: Some(ord2.clone()),
+                    order_code: None,
                     shop_id: "shop-p27-2".into(),
                     subtotal_vnd: 200_000,
                     commission_vnd: 10_000,
@@ -3475,6 +3486,7 @@ async fn test_pg_w3b_e20_cod_reconciliation_lifecycle_race_and_list_runs() {
             shop_allocations: vec![
                 ShopAllocationInput {
                     order_id: Some(ord_a.clone()),
+                    order_code: None,
                     shop_id: shop_a.clone(),
                     subtotal_vnd: 200_000,
                     commission_vnd: 10_000,
@@ -3485,6 +3497,7 @@ async fn test_pg_w3b_e20_cod_reconciliation_lifecycle_race_and_list_runs() {
                 },
                 ShopAllocationInput {
                     order_id: Some(ord_b.clone()),
+                    order_code: None,
                     shop_id: shop_b.clone(),
                     subtotal_vnd: 300_000,
                     commission_vnd: 15_000,
@@ -3761,6 +3774,7 @@ async fn test_pg_w3b_e20_cod_reconciliation_lifecycle_race_and_list_runs() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_late.clone()),
+                order_code: None,
                 shop_id: shop_late.clone(),
                 subtotal_vnd: 160_000,
                 commission_vnd: 8_000,
@@ -3791,6 +3805,7 @@ async fn test_pg_w3b_e20_cod_reconciliation_lifecycle_race_and_list_runs() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_legacy.clone()),
+                order_code: None,
                 shop_id: shop_legacy.clone(),
                 subtotal_vnd: 130_000,
                 commission_vnd: 6_500,
@@ -3928,6 +3943,7 @@ async fn test_pg_w3b_e20_cod_reconciliation_lifecycle_race_and_list_runs() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_race.clone()),
+                order_code: None,
                 shop_id: shop_race.clone(),
                 subtotal_vnd: 220_000,
                 commission_vnd: 11_000,
@@ -4218,6 +4234,7 @@ async fn test_pg_w3b_r2_cod_carrier_mismatch_queue_persist_and_rpc_cancel() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_cm_track.clone()),
+                order_code: None,
                 shop_id: shop_cm_track.clone(),
                 subtotal_vnd: 190_000,
                 commission_vnd: 9_500,
@@ -4258,6 +4275,7 @@ async fn test_pg_w3b_r2_cod_carrier_mismatch_queue_persist_and_rpc_cancel() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_cm_fb.clone()),
+                order_code: None,
                 shop_id: shop_cm_fb.clone(),
                 subtotal_vnd: 150_000,
                 commission_vnd: 7_500,
@@ -4298,6 +4316,7 @@ async fn test_pg_w3b_r2_cod_carrier_mismatch_queue_persist_and_rpc_cancel() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_no_car.clone()),
+                order_code: None,
                 shop_id: shop_no_car.clone(),
                 subtotal_vnd: 110_000,
                 commission_vnd: 5_500,
@@ -4441,6 +4460,7 @@ async fn test_pg_w3b_r2_cod_carrier_mismatch_queue_persist_and_rpc_cancel() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_m4.clone()),
+                order_code: None,
                 shop_id: shop_m4.clone(),
                 subtotal_vnd: 230_000,
                 commission_vnd: 11_500,
@@ -4555,6 +4575,7 @@ async fn test_pg_w3b_r2_cod_carrier_mismatch_queue_persist_and_rpc_cancel() {
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(oid.clone()),
+                order_code: None,
                 shop_id: shop_d.clone(),
                 subtotal_vnd: amt - 20_000,
                 commission_vnd: 5_000,
@@ -4714,6 +4735,7 @@ async fn test_pg_w3b_r3_indep_review_cod_queue_refunded_stale_and_multi_mismatch
                         method: PaymentMethod::Cod,
                         shop_allocations: vec![ShopAllocationInput {
                             order_id: Some(oid.clone()),
+                            order_code: None,
                             shop_id: shop,
                             subtotal_vnd: amt - 20_000,
                             commission_vnd: 5_000,
@@ -4953,6 +4975,7 @@ async fn test_pg_w3b_r3_indep_review_cod_queue_refunded_stale_and_multi_mismatch
             method: PaymentMethod::Cod,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_ref.clone()),
+                order_code: None,
                 shop_id: shop_ref.clone(),
                 subtotal_vnd: 240_000,
                 commission_vnd: 12_000,
@@ -5917,6 +5940,7 @@ async fn test_pg_sec2_escrow_release_suborder_scope_and_not_found() {
             shop_allocations: vec![
                 ShopAllocationInput {
                     order_id: Some(ord_mp_1.clone()),
+                    order_code: None,
                     shop_id: shop_mp_1.clone(),
                     subtotal_vnd: 280_000,
                     commission_vnd: 20_000,
@@ -5927,6 +5951,7 @@ async fn test_pg_sec2_escrow_release_suborder_scope_and_not_found() {
                 },
                 ShopAllocationInput {
                     order_id: Some(ord_mp_2.clone()),
+                    order_code: None,
                     shop_id: shop_mp_2.clone(),
                     subtotal_vnd: 180_000,
                     commission_vnd: 10_000,
@@ -6036,6 +6061,7 @@ async fn test_pg_sec2_escrow_release_suborder_scope_and_not_found() {
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_sf.clone()),
+                order_code: None,
                 shop_id: shop_sf.clone(),
                 subtotal_vnd: 200_000,
                 commission_vnd: 10_000,
@@ -6172,6 +6198,7 @@ async fn test_pg_sec2b_release_escrow_cancelled_payment_returns_conflict() {
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_can.clone()),
+                order_code: None,
                 shop_id: shop_can.clone(),
                 subtotal_vnd: 100_000,
                 commission_vnd: 5_000,
@@ -6282,6 +6309,7 @@ async fn test_pg_sec2b_release_escrow_cancelled_payment_returns_conflict() {
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_zero.clone()),
+                order_code: None,
                 shop_id: shop_zero.clone(),
                 subtotal_vnd: 200_000,
                 commission_vnd: 10_000,
@@ -6356,6 +6384,7 @@ async fn test_pg_sec2b_release_escrow_cancelled_payment_returns_conflict() {
             method: PaymentMethod::VietQr,
             shop_allocations: vec![ShopAllocationInput {
                 order_id: Some(ord_exp.clone()),
+                order_code: None,
                 shop_id: shop_exp.clone(),
                 subtotal_vnd: 130_000,
                 commission_vnd: 6_500,
@@ -7451,6 +7480,7 @@ async fn pg_run10_06_multi_allocation_shared_order_id_sets_zero_shop_discount() 
             shop_allocations: vec![
                 ShopAllocationInput {
                     order_id: None,
+                    order_code: None,
                     shop_id: shop_a.clone(),
                     subtotal_vnd: 200_000,
                     commission_vnd: 0,
@@ -7461,6 +7491,7 @@ async fn pg_run10_06_multi_allocation_shared_order_id_sets_zero_shop_discount() 
                 },
                 ShopAllocationInput {
                     order_id: None,
+                    order_code: None,
                     shop_id: shop_b.clone(),
                     subtotal_vnd: 300_000,
                     commission_vnd: 0,
@@ -7529,6 +7560,242 @@ async fn pg_run10_06_multi_allocation_shared_order_id_sets_zero_shop_discount() 
             "Tiền đơn hàng NM-20261202-MULTI001"
         );
     }
+
+    db.cleanup().await;
+}
+
+#[tokio::test]
+async fn pg_manager_12_refund_order_code_persisted_returned_and_filtered() {
+    let Some(db) = TestDb::setup("pg_manager_12_refund_order_code", 4).await else {
+        return;
+    };
+    let svc = db.service();
+    let grp = format!("grp-m12-{}", Uuid::new_v4());
+    let ord_a = format!("ord-m12-a-{}", Uuid::new_v4());
+    let ord_b = format!("ord-m12-b-{}", Uuid::new_v4());
+    let code_a = "NM-20261202-FF542E66";
+    let code_b = "NM-20261202-AABBCCDD";
+
+    // 1. Create multi-shop VietQR payment with order_code on each ShopAllocation (including trim).
+    let created = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp.clone(),
+            order_id: grp.clone(),
+            user_id: "buyer-m12".to_string(),
+            amount_vnd: 500_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![
+                ShopAllocationInput {
+                    order_id: Some(ord_a.clone()),
+                    order_code: Some(format!("  {code_a}  ")),
+                    shop_id: "shop-m12-a".to_string(),
+                    subtotal_vnd: 200_000,
+                    commission_vnd: 10_000,
+                    shipping_fee_vnd: 0,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".to_string(),
+                    storefront_shop_id: String::new(),
+                },
+                ShopAllocationInput {
+                    order_id: Some(ord_b.clone()),
+                    order_code: Some(code_b.to_string()),
+                    shop_id: "shop-m12-b".to_string(),
+                    subtotal_vnd: 300_000,
+                    commission_vnd: 15_000,
+                    shipping_fee_vnd: 0,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".to_string(),
+                    storefront_shop_id: String::new(),
+                },
+            ],
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("idem-m12-{}", Uuid::new_v4())),
+            supersede_previous: false,
+            sales_channel: "MARKETPLACE".to_string(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-m12".to_string(),
+        })
+        .await
+        .expect("create multi-shop payment");
+
+    assert_eq!(created.allocations[0].order_code.as_deref(), Some(code_a));
+    assert_eq!(created.allocations[1].order_code.as_deref(), Some(code_b));
+
+    let (wh, raw) = succeeded_webhook(
+        created.payment.id,
+        &grp,
+        &format!("TX-M12-{}", Uuid::new_v4()),
+        500_000,
+    );
+    svc.process_verified_webhook(wh, raw, "vietqr_mock", "tr-m12-wh")
+        .await
+        .expect("confirm payment");
+
+    // Backfill event with a different code must NOT overwrite already-stored order_code.
+    svc.process_order_delivered_event_with_shipping(
+        &format!("evt-m12-del-{}", Uuid::new_v4()),
+        &ord_a,
+        Some("TRK-M12"),
+        Some("ghn"),
+        Some("NM-SHOULD-NOT-OVERWRITE"),
+        "tr-m12-del",
+    )
+    .await
+    .expect("process order.delivered");
+    let stored_code_a: Option<String> = sqlx::query_scalar(
+        "SELECT order_code FROM payment_shop_allocations WHERE payment_id = $1 AND order_id = $2",
+    )
+    .bind(created.payment.id)
+    .bind(&ord_a)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(stored_code_a.as_deref(), Some(code_a));
+
+    // 2. Create sub-order refunds for ord_a & ord_b -> CreateRefund returns order_code.
+    let rf_a = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(created.payment.id),
+            order_id: ord_a.clone(),
+            amount_vnd: 200_000,
+            reason: "return a".to_string(),
+            idempotency_key: format!("rf-m12-a-{}", Uuid::new_v4()),
+            trace_id: "tr-m12-rfa".to_string(),
+            require_approval_if_large: false,
+            requested_by: None,
+            created_by_service: false,
+        })
+        .await
+        .expect("create refund A");
+    assert_eq!(rf_a.refund.order_code.as_deref(), Some(code_a));
+
+    let rf_b = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(created.payment.id),
+            order_id: ord_b.clone(),
+            amount_vnd: 100_000,
+            reason: "return b".to_string(),
+            idempotency_key: format!("rf-m12-b-{}", Uuid::new_v4()),
+            trace_id: "tr-m12-rfb".to_string(),
+            require_approval_if_large: false,
+            requested_by: None,
+            created_by_service: false,
+        })
+        .await
+        .expect("create refund B");
+    assert_eq!(rf_b.refund.order_code.as_deref(), Some(code_b));
+
+    // 3. Submit bank account & SettleRefund preserve order_code on returned RefundRecord.
+    let banked = svc
+        .submit_refund_bank_account(SubmitRefundBankAccountInput {
+            refund_id: rf_a.refund.id,
+            caller_user_id: "buyer-m12".to_string(),
+            bank_code: "VCB".to_string(),
+            bank_account_number: "0123456789".to_string(),
+            bank_account_name: "NGUYEN VAN M".to_string(),
+        })
+        .await
+        .expect("submit bank");
+    assert_eq!(banked.order_code.as_deref(), Some(code_a));
+
+    let settled = svc
+        .settle_refund(SettleRefundInput {
+            refund_id: rf_a.refund.id,
+            provider_refund_id: "FT-M12-A".to_string(),
+            note: "settled".to_string(),
+            idempotency_key: format!("settle-m12-a-{}", Uuid::new_v4()),
+            trace_id: "tr-m12-settle".to_string(),
+        })
+        .await
+        .expect("settle refund A");
+    assert_eq!(settled.refund.order_code.as_deref(), Some(code_a));
+
+    // 4. ListRefunds filters exact case-insensitive + trimmed order_code (and rejects partial).
+    let by_lower = svc
+        .list_refunds(ListRefundsFilter {
+            caller_user_id: Some("accountant-1".to_string()),
+            is_admin: true,
+            status: None,
+            order_id: None,
+            order_code: Some("  nm-20261202-ff542e66  ".to_string()),
+            page: 1,
+            page_size: 20,
+        })
+        .await
+        .expect("list_refunds by lowercase trimmed order_code");
+    assert_eq!(by_lower.total, 1);
+    assert_eq!(by_lower.refunds[0].id, rf_a.refund.id);
+    assert_eq!(by_lower.refunds[0].order_code.as_deref(), Some(code_a));
+
+    let by_partial = svc
+        .list_refunds(ListRefundsFilter {
+            caller_user_id: Some("accountant-1".to_string()),
+            is_admin: true,
+            status: None,
+            order_id: None,
+            order_code: Some("NM-20261202-FF54".to_string()),
+            page: 1,
+            page_size: 20,
+        })
+        .await
+        .expect("list_refunds partial order_code");
+    assert_eq!(by_partial.total, 0);
+
+    // Non-admin buyer querying another user's order_code -> Forbidden.
+    assert!(matches!(
+        svc.list_refunds(ListRefundsFilter {
+            caller_user_id: Some("buyer-stranger".to_string()),
+            is_admin: false,
+            status: None,
+            order_id: None,
+            order_code: Some(code_a.to_string()),
+            page: 1,
+            page_size: 20,
+        })
+        .await,
+        Err(PaymentError::Forbidden(_))
+    ));
+
+    // 5. Legacy payment without allocation order_code returns order_code = None (never guesses provider_order_code).
+    let ord_legacy = format!("ord-m12-leg-{}", Uuid::new_v4());
+    let p_leg = svc
+        .create_payment(sample_vietqr_input(
+            &ord_legacy,
+            &ord_legacy,
+            "buyer-m12",
+            "shop-m12-a",
+            150_000,
+            0,
+            0,
+            0,
+            Some(format!("idem-m12-leg-{}", Uuid::new_v4())),
+        ))
+        .await
+        .expect("create legacy payment");
+    let (wh_leg, raw_leg) = succeeded_webhook(
+        p_leg.payment.id,
+        &ord_legacy,
+        &format!("TX-M12-LEG-{}", Uuid::new_v4()),
+        150_000,
+    );
+    svc.process_verified_webhook(wh_leg, raw_leg, "vietqr_mock", "tr-m12-leg-wh")
+        .await
+        .expect("confirm legacy payment");
+    let rf_leg = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(p_leg.payment.id),
+            order_id: ord_legacy.clone(),
+            amount_vnd: 150_000,
+            reason: "legacy".to_string(),
+            idempotency_key: format!("rf-m12-leg-{}", Uuid::new_v4()),
+            trace_id: "tr-m12-rfleg".to_string(),
+            require_approval_if_large: false,
+            requested_by: None,
+            created_by_service: false,
+        })
+        .await
+        .expect("create legacy refund");
+    assert_eq!(rf_leg.refund.order_code, None);
 
     db.cleanup().await;
 }
