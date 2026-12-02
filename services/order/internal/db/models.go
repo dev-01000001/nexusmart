@@ -106,6 +106,8 @@ type Order struct {
 	PaymentFeeBPS                   int32      `json:"payment_fee_bps"`
 	SettlementRefundedVND           int64      `json:"settlement_refunded_vnd"`
 	ShipmentJobStatus               string     `json:"shipment_job_status"`
+	PickupProvinceCode              string     `json:"pickup_province_code"`
+	PickupWardCode                  string     `json:"pickup_ward_code"`
 }
 
 type OrderAddressChange struct {

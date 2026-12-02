@@ -54,6 +54,8 @@ type shopCheckoutPlan struct {
 	serviceCode             string
 	shippingFeeVND          int64
 	codSupported            bool
+	pickupProvinceCode      string
+	pickupWardCode          string
 	flashSaleDiscountVND    int64
 	shopProgramDiscountVND  int64
 	shopVoucherDiscount     int64
@@ -1646,6 +1648,8 @@ func (s *OrderService) calculateShippingFees(
 			return pErr
 		}
 		fromProvince, fromWard := pickup.GetProvinceCode(), pickup.GetWardCode()
+		plan.pickupProvinceCode = fromProvince
+		plan.pickupWardCode = fromWard
 		var codEstimate int64
 		if statemachine.IsCODMethod(paymentMethod) {
 			codEstimate = plan.subtotalVND
@@ -2282,6 +2286,8 @@ func buildCheckoutBatch(
 			ConfirmedAt:                confirmedAt,
 			SalesChannel:               salesChannel,
 			StorefrontShopID:           storefrontShopID,
+			PickupProvinceCode:         p.pickupProvinceCode,
+			PickupWardCode:             p.pickupWardCode,
 		}
 
 		itemParams := make([]db.InsertOrderItemParams, 0, len(p.items))

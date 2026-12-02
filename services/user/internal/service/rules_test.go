@@ -888,9 +888,29 @@ func TestAddressCatalogValidation(t *testing.T) {
 	}
 }
 
+type raceResubmitQuerier struct {
+	db.Querier
+	beforeResubmit func(id string) error
+}
+
+func (q *raceResubmitQuerier) ResubmitShop(ctx context.Context, arg db.ResubmitShopParams) (db.Shop, error) {
+	if q.beforeResubmit != nil {
+		if err := q.beforeResubmit(arg.ID); err != nil {
+			return db.Shop{}, err
+		}
+	}
+	return q.Querier.ResubmitShop(ctx, arg)
+}
+
 type raceResubmitStore struct {
 	*memStore
 	beforeResubmit func(id string) error
+}
+
+func (r *raceResubmitStore) WithTx(ctx context.Context, fn func(q db.Querier) error) error {
+	return r.memStore.WithTx(ctx, func(q db.Querier) error {
+		return fn(&raceResubmitQuerier{Querier: q, beforeResubmit: r.beforeResubmit})
+	})
 }
 
 func (r *raceResubmitStore) ResubmitShop(ctx context.Context, arg db.ResubmitShopParams) (db.Shop, error) {

@@ -528,3 +528,103 @@ func TestPG_W3B_E19Bis_CanonicalPhoneAndVerifiedOnlyUniqueness(t *testing.T) {
 		}
 	})
 }
+
+func TestPG_UCSHIP06_PickupAddressDeleteRace(t *testing.T) {
+	if strings.TrimSpace(os.Getenv("TEST_USER_DB_URL")) == "" {
+		t.Skip("set TEST_USER_DB_URL to run real Postgres integration tests")
+	}
+
+	ctx := context.Background()
+	pool, _ := openTempUserPGPool(t)
+	if err := db.RunMigrations(ctx, pool); err != nil {
+		t.Fatalf("RunMigrations: %v", err)
+	}
+	box := newTestBankAccountBox(t)
+	clk := newW2BClock(time.Date(2026, 12, 2, 1, 0, 0, 0, time.UTC))
+	srv, _, _ := newPGServerWithLog(t, pool, box, clk)
+
+	sellerID := uuid.NewString()
+	adminID := uuid.NewString()
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO users (id, full_name, email, phone, password_hash, role, status, phone_verified)
+		VALUES
+			($1, 'Seller Race PG', $2, '0908111222', 'hash', 'buyer', 'ACTIVE', TRUE),
+			($3, 'Admin Race PG', $4, '0908333444', 'hash', 'super_admin', 'ACTIVE', TRUE)
+	`, sellerID, "pg-ship06-seller-"+sellerID[:8]+"@example.com", adminID, "pg-ship06-admin-"+adminID[:8]+"@example.com"); err != nil {
+		t.Fatalf("seed users: %v", err)
+	}
+
+	createAddr := func(street string) string {
+		t.Helper()
+		resp, err := srv.CreateAddress(ctxWithUser(sellerID, RoleBuyer, ""), &userv1.CreateAddressRequest{
+			UserId:         sellerID,
+			RecipientName:  "Kho " + street,
+			RecipientPhone: "0908111222",
+			ProvinceCode:   "79",
+			ProvinceName:   "TP. Ho Chi Minh",
+			WardCode:       "26734",
+			WardName:       "Ben Nghe",
+			StreetAddress:  street,
+		})
+		if err != nil {
+			t.Fatalf("CreateAddress: %v", err)
+		}
+		return resp.GetAddress().GetId()
+	}
+
+	addrBase := createAddr("Base PG")
+	regResp, err := srv.RegisterShop(ctxWithUser(sellerID, RoleBuyer, ""), &userv1.RegisterShopRequest{
+		UserId:             sellerID,
+		Name:               "PG Race Shop " + sellerID[:8],
+		Description:        "PG race test",
+		PickupAddressId:    addrBase,
+		ContactPhone:       "0908111222",
+		BusinessLicenseDoc: "https://cdn.example.com/pg-race.pdf",
+	})
+	if err != nil {
+		t.Fatalf("RegisterShop: %v", err)
+	}
+	shopID := regResp.GetShop().GetId()
+	if _, err := srv.AdminReviewShop(ctxWithUser(adminID, RoleSuperAdmin, ""), &userv1.AdminReviewShopRequest{
+		ShopId:   shopID,
+		Decision: userv1.ReviewDecision_REVIEW_DECISION_APPROVE,
+	}); err != nil {
+		t.Fatalf("AdminReviewShop: %v", err)
+	}
+	sellerCtx := ctxWithUser(sellerID, RoleSeller, shopID)
+
+	for i := 0; i < 15; i++ {
+		cand := createAddr("Cand PG")
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		var updErr, delErr error
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, updErr = srv.UpdateShopPickupAddress(sellerCtx, &userv1.UpdateShopPickupAddressRequest{AddressId: cand})
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			_, delErr = srv.DeleteAddress(sellerCtx, &userv1.DeleteAddressRequest{AddressId: cand})
+		}()
+		close(start)
+		wg.Wait()
+
+		if updErr == nil && delErr == nil {
+			t.Fatalf("iter %d: both UpdateShopPickupAddress and DeleteAddress succeeded on %s", i, cand)
+		}
+		var currentPickup string
+		var exists bool
+		if err := pool.QueryRow(ctx, `SELECT pickup_address_id FROM shops WHERE id = $1`, shopID).Scan(&currentPickup); err != nil {
+			t.Fatalf("select shop pickup: %v", err)
+		}
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM addresses WHERE id = $1)`, currentPickup).Scan(&exists); err != nil {
+			t.Fatalf("check address exists: %v", err)
+		}
+		if !exists {
+			t.Fatalf("iter %d: dangling shops.pickup_address_id=%q", i, currentPickup)
+		}
+	}
+}

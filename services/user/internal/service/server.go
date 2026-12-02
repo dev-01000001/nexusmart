@@ -1005,7 +1005,12 @@ func (s *Server) UpdateProfile(ctx context.Context, req *userv1.UpdateProfileReq
 			}
 		}
 		avatarURL := existing.AvatarURL
-		if v := strings.TrimSpace(req.GetAvatarUrl()); v != "" {
+		if req.GetClearAvatarUrl() {
+			if existing.AvatarURL != "" {
+				changedFields = append(changedFields, "avatar_url")
+			}
+			avatarURL = ""
+		} else if v := strings.TrimSpace(req.GetAvatarUrl()); v != "" {
 			if v != existing.AvatarURL {
 				changedFields = append(changedFields, "avatar_url")
 			}
@@ -1266,19 +1271,6 @@ func (s *Server) RegisterShop(ctx context.Context, req *userv1.RegisterShopReque
 	if !isValidUUID(pickupAddressID) {
 		return nil, status.Error(codes.InvalidArgument, "invalid pickup_address_id")
 	}
-	addr, err := s.store.GetAddressByID(ctx, pickupAddressID)
-	if err != nil {
-		if isNotFoundErr(err) {
-			return nil, status.Error(codes.InvalidArgument, "pickup address not found")
-		}
-		return nil, status.Error(codes.Internal, "failed to validate pickup address")
-	}
-	if addr.UserID != ownerID {
-		return nil, status.Error(codes.PermissionDenied, "pickup address does not belong to user")
-	}
-	if strings.TrimSpace(addr.ProvinceCode) == "" || strings.TrimSpace(addr.WardCode) == "" {
-		return nil, status.Error(codes.InvalidArgument, "pickup address must have province and ward")
-	}
 
 	contactPhone := normalizeVNPhone(req.GetContactPhone())
 	if !isValidVNPhone(contactPhone) {
@@ -1290,90 +1282,120 @@ func (s *Server) RegisterShop(ctx context.Context, req *userv1.RegisterShopReque
 		return nil, status.Error(codes.InvalidArgument, "business_license_doc is required")
 	}
 
-	var existingShop *db.Shop
-	if existing, err := s.store.GetShopByOwnerID(ctx, ownerID); err == nil {
-		isResubmittable := existing.Status == ShopStatusRejected ||
-			(existing.Status == ShopStatusPending && strings.TrimSpace(existing.RejectionReason) != "")
-		if !isResubmittable {
-			if existing.Status == ShopStatusSuspended {
-				return nil, status.Error(codes.FailedPrecondition, "shop is suspended")
-			}
-			return nil, status.Error(codes.AlreadyExists, "user already has a pending or active shop")
-		}
-		existingCopy := existing
-		existingShop = &existingCopy
-	} else if !isNotFoundErr(err) {
-		return nil, status.Error(codes.Internal, "failed to check existing shop")
-	}
-
-	if other, err := s.store.GetShopByName(ctx, shopName); err == nil {
-		if existingShop == nil || other.ID != existingShop.ID {
-			return nil, status.Error(codes.AlreadyExists, "shop name is already taken")
-		}
-	} else if !isNotFoundErr(err) {
-		return nil, status.Error(codes.Internal, "failed to check shop name uniqueness")
-	}
-
-	shopID := uuid.NewString()
-	if existingShop != nil {
-		shopID = existingShop.ID
-	}
 	rawSlug := strings.TrimSpace(req.GetSlug())
-	var shopSlug string
+	var explicitSlug string
 	if rawSlug != "" {
-		shopSlug = normalizeShopSlug(rawSlug)
-		if shopSlug == "" {
+		explicitSlug = normalizeShopSlug(rawSlug)
+		if explicitSlug == "" {
 			return nil, status.Error(codes.InvalidArgument, "shop slug must contain letters or digits")
 		}
-		if other, err := s.store.GetShopBySlug(ctx, shopSlug); err == nil {
-			if existingShop == nil || other.ID != existingShop.ID {
-				return nil, status.Error(codes.AlreadyExists, "shop slug is already taken")
-			}
-		} else if !isNotFoundErr(err) {
-			return nil, status.Error(codes.Internal, "failed to check shop slug uniqueness")
-		}
-	} else {
-		base := slugifyShop(shopName, "shop-"+shopID[:8])
-		shopSlug = base
-		if other, err := s.store.GetShopBySlug(ctx, shopSlug); err == nil {
-			if existingShop == nil || other.ID != existingShop.ID {
-				shopSlug = base + "-" + shopID[:8]
-			}
-		} else if !isNotFoundErr(err) {
-			return nil, status.Error(codes.Internal, "failed to check shop slug uniqueness")
-		}
 	}
 
+	// Strict lock order: addresses (FOR SHARE) -> shops (INSERT / UPDATE), matching UpdateShopPickupAddress
+	// and serializing against DeleteAddress (addresses FOR UPDATE) with zero possibility of deadlock.
 	var saved db.Shop
-	if existingShop != nil {
-		saved, err = s.store.ResubmitShop(ctx, db.ResubmitShopParams{
-			ID:                 existingShop.ID,
-			Name:               shopName,
-			Slug:               shopSlug,
-			Description:        strings.TrimSpace(req.GetDescription()),
-			PickupAddressID:    pickupAddressID,
-			ContactPhone:       contactPhone,
-			BusinessLicenseDoc: businessLicenseDoc,
-		})
-		if isNotFoundErr(err) {
-			return nil, status.Error(codes.FailedPrecondition, "shop is no longer eligible for resubmission")
+	err = s.store.WithTx(ctx, func(q db.Querier) error {
+		addr, txErr := q.GetAddressByIDForShare(ctx, pickupAddressID)
+		if txErr != nil {
+			if isNotFoundErr(txErr) {
+				return status.Error(codes.InvalidArgument, "pickup address not found")
+			}
+			return txErr
 		}
-	} else {
-		saved, err = s.store.CreateShop(ctx, db.CreateShopParams{
-			ID:                 shopID,
-			OwnerUserID:        ownerID,
-			Name:               shopName,
-			Slug:               shopSlug,
-			Description:        strings.TrimSpace(req.GetDescription()),
-			PickupAddressID:    pickupAddressID,
-			ContactPhone:       contactPhone,
-			BusinessLicenseDoc: businessLicenseDoc,
-			Status:             ShopStatusPending,
-		})
-	}
+		if addr.UserID != ownerID {
+			return status.Error(codes.PermissionDenied, "pickup address does not belong to user")
+		}
+		if strings.TrimSpace(addr.ProvinceCode) == "" || strings.TrimSpace(addr.WardCode) == "" {
+			return status.Error(codes.InvalidArgument, "pickup address must have province and ward")
+		}
+
+		var existingShop *db.Shop
+		if existing, txErr := q.GetShopByOwnerID(ctx, ownerID); txErr == nil {
+			isResubmittable := existing.Status == ShopStatusRejected ||
+				(existing.Status == ShopStatusPending && strings.TrimSpace(existing.RejectionReason) != "")
+			if !isResubmittable {
+				if existing.Status == ShopStatusSuspended {
+					return status.Error(codes.FailedPrecondition, "shop is suspended")
+				}
+				return status.Error(codes.AlreadyExists, "user already has a pending or active shop")
+			}
+			existingCopy := existing
+			existingShop = &existingCopy
+		} else if !isNotFoundErr(txErr) {
+			return txErr
+		}
+
+		if other, txErr := q.GetShopByName(ctx, shopName); txErr == nil {
+			if existingShop == nil || other.ID != existingShop.ID {
+				return status.Error(codes.AlreadyExists, "shop name is already taken")
+			}
+		} else if !isNotFoundErr(txErr) {
+			return txErr
+		}
+
+		shopID := uuid.NewString()
+		if existingShop != nil {
+			shopID = existingShop.ID
+		}
+		var shopSlug string
+		if explicitSlug != "" {
+			shopSlug = explicitSlug
+			if other, txErr := q.GetShopBySlug(ctx, shopSlug); txErr == nil {
+				if existingShop == nil || other.ID != existingShop.ID {
+					return status.Error(codes.AlreadyExists, "shop slug is already taken")
+				}
+			} else if !isNotFoundErr(txErr) {
+				return txErr
+			}
+		} else {
+			base := slugifyShop(shopName, "shop-"+shopID[:8])
+			shopSlug = base
+			if other, txErr := q.GetShopBySlug(ctx, shopSlug); txErr == nil {
+				if existingShop == nil || other.ID != existingShop.ID {
+					shopSlug = base + "-" + shopID[:8]
+				}
+			} else if !isNotFoundErr(txErr) {
+				return txErr
+			}
+		}
+
+		if existingShop != nil {
+			saved, txErr = q.ResubmitShop(ctx, db.ResubmitShopParams{
+				ID:                 existingShop.ID,
+				Name:               shopName,
+				Slug:               shopSlug,
+				Description:        strings.TrimSpace(req.GetDescription()),
+				PickupAddressID:    pickupAddressID,
+				ContactPhone:       contactPhone,
+				BusinessLicenseDoc: businessLicenseDoc,
+			})
+			if isNotFoundErr(txErr) {
+				return status.Error(codes.FailedPrecondition, "shop is no longer eligible for resubmission")
+			}
+		} else {
+			saved, txErr = q.CreateShop(ctx, db.CreateShopParams{
+				ID:                 shopID,
+				OwnerUserID:        ownerID,
+				Name:               shopName,
+				Slug:               shopSlug,
+				Description:        strings.TrimSpace(req.GetDescription()),
+				PickupAddressID:    pickupAddressID,
+				ContactPhone:       contactPhone,
+				BusinessLicenseDoc: businessLicenseDoc,
+				Status:             ShopStatusPending,
+			})
+		}
+		if txErr != nil {
+			if isUniqueViolation(txErr) {
+				return status.Error(codes.AlreadyExists, "shop name or slug is already taken")
+			}
+			return txErr
+		}
+		return nil
+	})
 	if err != nil {
-		if isUniqueViolation(err) {
-			return nil, status.Error(codes.AlreadyExists, "shop name or slug is already taken")
+		if _, ok := status.FromError(err); ok {
+			return nil, err
 		}
 		return nil, status.Error(codes.Internal, "failed to register shop")
 	}
@@ -1408,7 +1430,23 @@ func (s *Server) UpdateShopPickupAddress(ctx context.Context, req *userv1.Update
 
 	now := s.now()
 	var updated db.Shop
+	// Strict lock order: addresses (FOR SHARE) -> shops (FOR UPDATE), matching RegisterShop and
+	// serializing against DeleteAddress (addresses FOR UPDATE) without any deadlock cycle.
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
+		addr, txErr := q.GetAddressByIDForShare(ctx, addressID)
+		if txErr != nil {
+			if isNotFoundErr(txErr) {
+				return status.Error(codes.NotFound, "pickup address not found")
+			}
+			return txErr
+		}
+		if addr.UserID != claims.UserID() {
+			return status.Error(codes.PermissionDenied, "pickup address does not belong to shop owner")
+		}
+		if strings.TrimSpace(addr.ProvinceCode) == "" || strings.TrimSpace(addr.WardCode) == "" {
+			return status.Error(codes.InvalidArgument, "pickup address must have province and ward")
+		}
+
 		shop, txErr := q.GetShopByIDForUpdate(ctx, shopID)
 		if txErr != nil {
 			if isNotFoundErr(txErr) {
@@ -1422,19 +1460,8 @@ func (s *Server) UpdateShopPickupAddress(ctx context.Context, req *userv1.Update
 		if shop.Status != ShopStatusActive {
 			return status.Error(codes.FailedPrecondition, "only ACTIVE shops can update pickup address")
 		}
-
-		addr, txErr := q.GetAddressByID(ctx, addressID)
-		if txErr != nil {
-			if isNotFoundErr(txErr) {
-				return status.Error(codes.NotFound, "pickup address not found")
-			}
-			return txErr
-		}
 		if addr.UserID != shop.OwnerUserID {
 			return status.Error(codes.PermissionDenied, "pickup address does not belong to shop owner")
-		}
-		if strings.TrimSpace(addr.ProvinceCode) == "" || strings.TrimSpace(addr.WardCode) == "" {
-			return status.Error(codes.InvalidArgument, "pickup address must have province and ward")
 		}
 
 		updated, txErr = q.UpdateShopPickupAddress(ctx, db.UpdateShopPickupAddressParams{
@@ -2156,20 +2183,20 @@ func (s *Server) DeleteAddress(ctx context.Context, req *userv1.DeleteAddressReq
 		return nil, status.Error(codes.NotFound, "address not found")
 	}
 
-	existing, err := s.store.GetAddressByID(ctx, addressID)
-	if err != nil {
-		if isNotFoundErr(err) {
-			return nil, status.Error(codes.NotFound, "address not found")
-		}
-		return nil, status.Error(codes.Internal, "failed to load address")
-	}
-
 	claims, _ := auth.ClaimsFromContext(ctx)
-	if existing.UserID != ownerID && !isFullAdminRank(claims) {
-		return nil, status.Error(codes.PermissionDenied, "cannot delete another user's address")
-	}
-
+	// Lock addresses row FOR UPDATE before checking ExistsActiveShopByPickupAddressID so concurrent
+	// UpdateShopPickupAddress / RegisterShop (holding FOR SHARE on the same address) serialize cleanly.
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
+		existing, txErr := q.GetAddressByIDForUpdate(ctx, addressID)
+		if txErr != nil {
+			if isNotFoundErr(txErr) {
+				return status.Error(codes.NotFound, "address not found")
+			}
+			return txErr
+		}
+		if existing.UserID != ownerID && !isFullAdminRank(claims) {
+			return status.Error(codes.PermissionDenied, "cannot delete another user's address")
+		}
 		inUse, txErr := q.ExistsActiveShopByPickupAddressID(ctx, existing.ID)
 		if txErr != nil {
 			return txErr

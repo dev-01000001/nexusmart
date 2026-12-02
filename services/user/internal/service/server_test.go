@@ -32,6 +32,7 @@ type memStore struct {
 	mu                      sync.Mutex
 	userLocks               map[string]*sync.RWMutex
 	shopLocks               map[string]*sync.Mutex
+	addrLocks               map[string]*sync.RWMutex
 	users                   map[string]db.User
 	refreshTokens           map[string]db.RefreshToken
 	passwordResets          map[string]db.PasswordReset
@@ -49,12 +50,15 @@ type memStore struct {
 	outboxSeq               int64
 	forceReplaceZeroRows    bool
 	onUpdateUserPassword    func(userID string)
+	onAfterGetAddress       func(addrID string)
+	onAfterExistsShopPickup func(addrID string)
 }
 
 func newMemStore() *memStore {
 	return &memStore{
 		userLocks:               make(map[string]*sync.RWMutex),
 		shopLocks:               make(map[string]*sync.Mutex),
+		addrLocks:               make(map[string]*sync.RWMutex),
 		users:                   make(map[string]db.User),
 		refreshTokens:           make(map[string]db.RefreshToken),
 		passwordResets:          make(map[string]db.PasswordReset),
@@ -91,15 +95,53 @@ func (m *memStore) userLock(userID string) *sync.RWMutex {
 	return l
 }
 
+func (m *memStore) addrLock(addrID string) *sync.RWMutex {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.addrLocks[addrID]
+	if !ok {
+		l = &sync.RWMutex{}
+		m.addrLocks[addrID] = l
+	}
+	return l
+}
+
 func (m *memStore) Ping(_ context.Context) error { return nil }
 
-// memTx models PostgreSQL per-user FOR SHARE vs UPDATE row locking and per-tx rollback.
+// memTx models PostgreSQL per-user / per-address FOR SHARE vs UPDATE row locking and per-tx rollback.
 type memTx struct {
 	*memStore
-	shared   map[string]*sync.RWMutex
-	excl     map[string]*sync.RWMutex
-	shopExcl map[string]*sync.Mutex
-	undo     []func()
+	shared     map[string]*sync.RWMutex
+	excl       map[string]*sync.RWMutex
+	shopExcl   map[string]*sync.Mutex
+	addrShared map[string]*sync.RWMutex
+	addrExcl   map[string]*sync.RWMutex
+	undo       []func()
+}
+
+func (t *memTx) lockAddrShared(addrID string) {
+	if _, ok := t.addrShared[addrID]; ok {
+		return
+	}
+	if _, ok := t.addrExcl[addrID]; ok {
+		return
+	}
+	l := t.addrLock(addrID)
+	l.RLock()
+	t.addrShared[addrID] = l
+}
+
+func (t *memTx) lockAddrExcl(addrID string) {
+	if _, ok := t.addrExcl[addrID]; ok {
+		return
+	}
+	if l, ok := t.addrShared[addrID]; ok {
+		l.RUnlock()
+		delete(t.addrShared, addrID)
+	}
+	l := t.addrLock(addrID)
+	l.Lock()
+	t.addrExcl[addrID] = l
 }
 
 func (t *memTx) lockShop(shopID string) {
@@ -149,11 +191,74 @@ func (t *memTx) release() {
 		l.Unlock()
 		delete(t.shopExcl, id)
 	}
+	for id, l := range t.addrExcl {
+		l.Unlock()
+		delete(t.addrExcl, id)
+	}
+	for id, l := range t.addrShared {
+		l.RUnlock()
+		delete(t.addrShared, id)
+	}
 }
 
 func (t *memTx) GetShopByIDForUpdate(ctx context.Context, id string) (db.Shop, error) {
 	t.lockShop(id)
 	return t.memStore.GetShopByID(ctx, id)
+}
+
+func (t *memTx) GetAddressByIDForShare(ctx context.Context, id string) (db.Address, error) {
+	t.lockAddrShared(id)
+	return t.memStore.GetAddressByID(ctx, id)
+}
+
+func (t *memTx) GetAddressByIDForUpdate(ctx context.Context, id string) (db.Address, error) {
+	t.lockAddrExcl(id)
+	return t.memStore.GetAddressByID(ctx, id)
+}
+
+func (t *memTx) DeleteAddress(ctx context.Context, id string) error {
+	t.lockAddrExcl(id)
+	t.mu.Lock()
+	prev, hadPrev := t.addresses[id]
+	t.mu.Unlock()
+	err := t.memStore.DeleteAddress(ctx, id)
+	if err == nil && hadPrev {
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			t.addresses[id] = prev
+			t.mu.Unlock()
+		})
+	}
+	return err
+}
+
+func (t *memTx) CreateShop(ctx context.Context, arg db.CreateShopParams) (db.Shop, error) {
+	sh, err := t.memStore.CreateShop(ctx, arg)
+	if err == nil {
+		id := sh.ID
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			delete(t.shops, id)
+			t.mu.Unlock()
+		})
+	}
+	return sh, err
+}
+
+func (t *memTx) ResubmitShop(ctx context.Context, arg db.ResubmitShopParams) (db.Shop, error) {
+	t.lockShop(arg.ID)
+	t.mu.Lock()
+	prev, hadPrev := t.shops[arg.ID]
+	t.mu.Unlock()
+	sh, err := t.memStore.ResubmitShop(ctx, arg)
+	if err == nil && hadPrev {
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			t.shops[arg.ID] = prev
+			t.mu.Unlock()
+		})
+	}
+	return sh, err
 }
 
 func (t *memTx) CreateUser(ctx context.Context, arg db.CreateUserParams) (db.User, error) {
@@ -837,10 +942,12 @@ func (t *memTx) DeleteDomain(ctx context.Context, id string) error {
 
 func (m *memStore) WithTx(_ context.Context, fn func(q db.Querier) error) error {
 	tx := &memTx{
-		memStore: m,
-		shared:   make(map[string]*sync.RWMutex),
-		excl:     make(map[string]*sync.RWMutex),
-		shopExcl: make(map[string]*sync.Mutex),
+		memStore:   m,
+		shared:     make(map[string]*sync.RWMutex),
+		excl:       make(map[string]*sync.RWMutex),
+		shopExcl:   make(map[string]*sync.Mutex),
+		addrShared: make(map[string]*sync.RWMutex),
+		addrExcl:   make(map[string]*sync.RWMutex),
 	}
 	defer tx.release()
 	if err := fn(tx); err != nil {
@@ -1549,14 +1656,20 @@ func (m *memStore) ExistsPendingBankReviewByShopID(_ context.Context, shopID str
 
 func (m *memStore) ExistsActiveShopByPickupAddressID(_ context.Context, pickupAddressID string) (bool, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	var used bool
 	for _, sh := range m.shops {
 		if (sh.Status == ShopStatusActive || sh.Status == ShopStatusSuspended || sh.Status == ShopStatusPending) &&
 			sh.PickupAddressID == pickupAddressID {
-			return true, nil
+			used = true
+			break
 		}
 	}
-	return false, nil
+	hook := m.onAfterExistsShopPickup
+	m.mu.Unlock()
+	if hook != nil {
+		hook(pickupAddressID)
+	}
+	return used, nil
 }
 
 func (m *memStore) CreateAddress(_ context.Context, arg db.CreateAddressParams) (db.Address, error) {
@@ -1610,12 +1723,24 @@ func (m *memStore) ListAddressesByUserID(_ context.Context, userID string) ([]db
 
 func (m *memStore) GetAddressByID(_ context.Context, id string) (db.Address, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	a, ok := m.addresses[id]
+	hook := m.onAfterGetAddress
+	m.mu.Unlock()
 	if !ok {
 		return db.Address{}, pgx.ErrNoRows
 	}
+	if hook != nil {
+		hook(id)
+	}
 	return a, nil
+}
+
+func (m *memStore) GetAddressByIDForShare(ctx context.Context, id string) (db.Address, error) {
+	return m.GetAddressByID(ctx, id)
+}
+
+func (m *memStore) GetAddressByIDForUpdate(ctx context.Context, id string) (db.Address, error) {
+	return m.GetAddressByID(ctx, id)
 }
 
 func (m *memStore) UpdateAddress(_ context.Context, arg db.UpdateAddressParams) (db.Address, error) {

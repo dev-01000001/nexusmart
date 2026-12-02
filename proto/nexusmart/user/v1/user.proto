@@ -207,6 +207,7 @@ message UpdateProfileRequest {
   string full_name = 2;
   string phone = 3;
   string avatar_url = 4;
+  bool clear_avatar_url = 5;
 }
 
 message UpdateProfileResponse {

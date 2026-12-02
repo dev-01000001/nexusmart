@@ -1005,6 +1005,66 @@ func (q *Queries) GetAddressByID(ctx context.Context, id string) (Address, error
 	return i, err
 }
 
+const getAddressByIDForShare = `-- name: GetAddressByIDForShare :one
+SELECT id, user_id, recipient_name, recipient_phone, province_code, province_name, ward_code, ward_name, street_address, legacy_province_code, legacy_district_code, legacy_ward_code, is_default, created_at, updated_at FROM addresses
+WHERE id = $1
+LIMIT 1
+FOR SHARE
+`
+
+func (q *Queries) GetAddressByIDForShare(ctx context.Context, id string) (Address, error) {
+	row := q.db.QueryRow(ctx, getAddressByIDForShare, id)
+	var i Address
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.RecipientName,
+		&i.RecipientPhone,
+		&i.ProvinceCode,
+		&i.ProvinceName,
+		&i.WardCode,
+		&i.WardName,
+		&i.StreetAddress,
+		&i.LegacyProvinceCode,
+		&i.LegacyDistrictCode,
+		&i.LegacyWardCode,
+		&i.IsDefault,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getAddressByIDForUpdate = `-- name: GetAddressByIDForUpdate :one
+SELECT id, user_id, recipient_name, recipient_phone, province_code, province_name, ward_code, ward_name, street_address, legacy_province_code, legacy_district_code, legacy_ward_code, is_default, created_at, updated_at FROM addresses
+WHERE id = $1
+LIMIT 1
+FOR UPDATE
+`
+
+func (q *Queries) GetAddressByIDForUpdate(ctx context.Context, id string) (Address, error) {
+	row := q.db.QueryRow(ctx, getAddressByIDForUpdate, id)
+	var i Address
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.RecipientName,
+		&i.RecipientPhone,
+		&i.ProvinceCode,
+		&i.ProvinceName,
+		&i.WardCode,
+		&i.WardName,
+		&i.StreetAddress,
+		&i.LegacyProvinceCode,
+		&i.LegacyDistrictCode,
+		&i.LegacyWardCode,
+		&i.IsDefault,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getLatestShopBankAccountByShopID = `-- name: GetLatestShopBankAccountByShopID :one
 SELECT id, shop_id, bank_code, bank_name, account_number, account_number_masked, account_holder_name, holder_name_matched, status, review_note, otp_hash, otp_expires_at, otp_attempts, payout_locked_until, verified_at, created_at, updated_at, otp_publish_failed, account_number_enc FROM shop_bank_accounts
 WHERE shop_id = $1

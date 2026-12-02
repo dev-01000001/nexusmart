@@ -137,6 +137,7 @@ func TestMigrations_NumberingAndPhase0bPreserved(t *testing.T) {
 		"0020_return_refund_approval.sql",
 		"0021_w3b3_address_and_filters.sql",
 		"0022_shop_customer_notes.sql",
+		"0023_order_pickup_snapshot.sql",
 	}
 	if len(sqlFiles) != len(wantFiles) {
 		t.Fatalf("migration count = %d, want %d; files=%v", len(sqlFiles), len(wantFiles), sqlFiles)

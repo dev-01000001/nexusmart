@@ -45,6 +45,8 @@ type Querier interface {
 	ExistsActiveShopByPickupAddressID(ctx context.Context, pickupAddressID string) (bool, error)
 	ExistsPendingBankReviewByShopID(ctx context.Context, shopID string) (bool, error)
 	GetAddressByID(ctx context.Context, id string) (Address, error)
+	GetAddressByIDForShare(ctx context.Context, id string) (Address, error)
+	GetAddressByIDForUpdate(ctx context.Context, id string) (Address, error)
 	GetDomainByHost(ctx context.Context, lower string) (Domain, error)
 	GetDomainByHostForUpdate(ctx context.Context, lower string) (Domain, error)
 	GetDomainByID(ctx context.Context, id string) (Domain, error)

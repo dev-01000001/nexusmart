@@ -408,6 +408,18 @@ SELECT * FROM addresses
 WHERE id = $1
 LIMIT 1;
 
+-- name: GetAddressByIDForShare :one
+SELECT * FROM addresses
+WHERE id = $1
+LIMIT 1
+FOR SHARE;
+
+-- name: GetAddressByIDForUpdate :one
+SELECT * FROM addresses
+WHERE id = $1
+LIMIT 1
+FOR UPDATE;
+
 -- name: UpdateAddress :one
 UPDATE addresses
 SET recipient_name = $2,

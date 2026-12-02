@@ -435,6 +435,8 @@ func (m *MemoryStore) PersistCheckoutBatch(_ context.Context, batch CheckoutBatc
 			ConfirmedAt:                rec.Order.ConfirmedAt,
 			SalesChannel:               ordChannel,
 			StorefrontShopID:           rec.Order.StorefrontShopID,
+			PickupProvinceCode:         rec.Order.PickupProvinceCode,
+			PickupWardCode:             rec.Order.PickupWardCode,
 			CreatedAt:                  now,
 			UpdatedAt:                  now,
 		}

@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
@@ -355,4 +358,349 @@ func TestUCSHIP06_PickupAddressRequiresProvinceAndWard(t *testing.T) {
 		})
 	}
 	_ = ctx
+}
+
+// TestUCSHIP06_PickupAddressDeleteRaceSerialization verifies review3 #3:
+// UpdateShopPickupAddress / RegisterShop (GetAddressByIDForShare) and DeleteAddress
+// (GetAddressByIDForUpdate before ExistsActiveShopByPickupAddressID) serialize on the
+// address row so shops.pickup_address_id can never dangle to a deleted address and never deadlocks.
+func TestUCSHIP06_PickupAddressDeleteRaceSerialization(t *testing.T) {
+	t.Run("UpdateShopPickupAddress holds FOR SHARE so concurrent DeleteAddress cannot delete addrB", func(t *testing.T) {
+		srv, store, _, pub, _ := newTestHarness(t)
+
+		sellerID := registerActiveUser(t, srv, pub, "race-upd-seller@example.com", "0905112233")
+		adminID := registerActiveUser(t, srv, pub, "race-upd-admin@example.com", "0905998877")
+
+		createAddr := func(street string) string {
+			t.Helper()
+			r, err := srv.CreateAddress(ctxWithUser(sellerID, RoleBuyer, ""), &userv1.CreateAddressRequest{
+				UserId:         sellerID,
+				RecipientName:  "Kho " + street,
+				RecipientPhone: "0905112233",
+				ProvinceCode:   "79",
+				ProvinceName:   "TP. Ho Chi Minh",
+				WardCode:       "26734",
+				WardName:       "Ben Nghe",
+				StreetAddress:  street,
+			})
+			if err != nil {
+				t.Fatalf("CreateAddress: %v", err)
+			}
+			return r.GetAddress().GetId()
+		}
+		addrA := createAddr("10 Le Loi")
+		addrB := createAddr("20 Nguyen Hue")
+
+		regResp, err := srv.RegisterShop(ctxWithUser(sellerID, RoleBuyer, ""), &userv1.RegisterShopRequest{
+			UserId:             sellerID,
+			Name:               "Shop Race Upd",
+			Description:        "Race test",
+			PickupAddressId:    addrA,
+			ContactPhone:       "0905112233",
+			BusinessLicenseDoc: "https://cdn.example.com/race-upd.pdf",
+		})
+		if err != nil {
+			t.Fatalf("RegisterShop: %v", err)
+		}
+		shopID := regResp.GetShop().GetId()
+		if _, err := srv.AdminReviewShop(ctxWithUser(adminID, RoleSuperAdmin, ""), &userv1.AdminReviewShopRequest{
+			ShopId:   shopID,
+			Decision: userv1.ReviewDecision_REVIEW_DECISION_APPROVE,
+		}); err != nil {
+			t.Fatalf("AdminReviewShop: %v", err)
+		}
+
+		sellerCtx := ctxWithUser(sellerID, RoleSeller, shopID)
+
+		// Pause UpdateShopPickupAddress right after reading addrB inside WithTx, while a concurrent
+		// DeleteAddress(addrB) races in. Without FOR SHARE/FOR UPDATE, DeleteAddress slips through
+		// during the pause and deletes addrB, leaving shop.pickup_address_id dangling!
+		var hooked atomic.Bool
+		updateReadAddr := make(chan struct{})
+		releaseUpdate := make(chan struct{})
+		store.mu.Lock()
+		store.onAfterGetAddress = func(id string) {
+			if id == addrB && hooked.CompareAndSwap(false, true) {
+				close(updateReadAddr)
+				<-releaseUpdate
+			}
+		}
+		store.mu.Unlock()
+
+		updErrCh := make(chan error, 1)
+		go func() {
+			_, err := srv.UpdateShopPickupAddress(sellerCtx, &userv1.UpdateShopPickupAddressRequest{AddressId: addrB})
+			updErrCh <- err
+		}()
+
+		<-updateReadAddr
+		delErrCh := make(chan error, 1)
+		go func() {
+			_, err := srv.DeleteAddress(sellerCtx, &userv1.DeleteAddressRequest{AddressId: addrB})
+			delErrCh <- err
+		}()
+
+		// Give DeleteAddress a short window to either erroneously slip through (bug) or block on FOR UPDATE (fix).
+		time.Sleep(40 * time.Millisecond)
+		close(releaseUpdate)
+
+		updErr := <-updErrCh
+		delErr := <-delErrCh
+
+		if updErr == nil && delErr == nil {
+			t.Fatalf("RACE BUG: both UpdateShopPickupAddress(addrB) and DeleteAddress(addrB) succeeded")
+		}
+		if updErr != nil {
+			t.Fatalf("UpdateShopPickupAddress should win after acquiring FOR SHARE first, got %v", updErr)
+		}
+		if status.Code(delErr) != codes.FailedPrecondition {
+			t.Fatalf("DeleteAddress must fail with FailedPrecondition after UpdateShopPickupAddress commits, got %v", delErr)
+		}
+		store.mu.Lock()
+		gotShop := store.shops[shopID]
+		_, addrExists := store.addresses[gotShop.PickupAddressID]
+		store.mu.Unlock()
+		if gotShop.PickupAddressID != addrB || !addrExists {
+			t.Fatalf("dangling pickup_address_id: shop.pickup=%q exists=%v", gotShop.PickupAddressID, addrExists)
+		}
+	})
+
+	t.Run("DeleteAddress holds FOR UPDATE so concurrent UpdateShopPickupAddress fails NotFound instead of dangling", func(t *testing.T) {
+		srv, store, _, pub, _ := newTestHarness(t)
+
+		sellerID := registerActiveUser(t, srv, pub, "race-del-seller@example.com", "0906112233")
+		adminID := registerActiveUser(t, srv, pub, "race-del-admin@example.com", "0906998877")
+
+		createAddr := func(street string) string {
+			t.Helper()
+			r, err := srv.CreateAddress(ctxWithUser(sellerID, RoleBuyer, ""), &userv1.CreateAddressRequest{
+				UserId:         sellerID,
+				RecipientName:  "Kho " + street,
+				RecipientPhone: "0906112233",
+				ProvinceCode:   "79",
+				ProvinceName:   "TP. Ho Chi Minh",
+				WardCode:       "26734",
+				WardName:       "Ben Nghe",
+				StreetAddress:  street,
+			})
+			if err != nil {
+				t.Fatalf("CreateAddress: %v", err)
+			}
+			return r.GetAddress().GetId()
+		}
+		addrA := createAddr("10 Le Loi")
+		addrB := createAddr("20 Nguyen Hue")
+
+		regResp, err := srv.RegisterShop(ctxWithUser(sellerID, RoleBuyer, ""), &userv1.RegisterShopRequest{
+			UserId:             sellerID,
+			Name:               "Shop Race Del",
+			Description:        "Race test",
+			PickupAddressId:    addrA,
+			ContactPhone:       "0906112233",
+			BusinessLicenseDoc: "https://cdn.example.com/race-del.pdf",
+		})
+		if err != nil {
+			t.Fatalf("RegisterShop: %v", err)
+		}
+		shopID := regResp.GetShop().GetId()
+		if _, err := srv.AdminReviewShop(ctxWithUser(adminID, RoleSuperAdmin, ""), &userv1.AdminReviewShopRequest{
+			ShopId:   shopID,
+			Decision: userv1.ReviewDecision_REVIEW_DECISION_APPROVE,
+		}); err != nil {
+			t.Fatalf("AdminReviewShop: %v", err)
+		}
+		sellerCtx := ctxWithUser(sellerID, RoleSeller, shopID)
+
+		// Pause DeleteAddress after ExistsActiveShopByPickupAddressID while UpdateShopPickupAddress(addrB) races in.
+		var hooked atomic.Bool
+		delChecked := make(chan struct{})
+		releaseDel := make(chan struct{})
+		store.mu.Lock()
+		store.onAfterExistsShopPickup = func(id string) {
+			if id == addrB && hooked.CompareAndSwap(false, true) {
+				close(delChecked)
+				<-releaseDel
+			}
+		}
+		store.mu.Unlock()
+
+		delErrCh := make(chan error, 1)
+		go func() {
+			_, err := srv.DeleteAddress(sellerCtx, &userv1.DeleteAddressRequest{AddressId: addrB})
+			delErrCh <- err
+		}()
+
+		<-delChecked
+		updErrCh := make(chan error, 1)
+		go func() {
+			_, err := srv.UpdateShopPickupAddress(sellerCtx, &userv1.UpdateShopPickupAddressRequest{AddressId: addrB})
+			updErrCh <- err
+		}()
+
+		time.Sleep(40 * time.Millisecond)
+		close(releaseDel)
+
+		delErr := <-delErrCh
+		updErr := <-updErrCh
+
+		if delErr != nil {
+			t.Fatalf("DeleteAddress should win when it locked FOR UPDATE first, got %v", delErr)
+		}
+		if status.Code(updErr) != codes.NotFound {
+			t.Fatalf("UpdateShopPickupAddress must fail NotFound after DeleteAddress commits, got %v", updErr)
+		}
+		store.mu.Lock()
+		gotShop := store.shops[shopID]
+		_, addrExists := store.addresses[gotShop.PickupAddressID]
+		store.mu.Unlock()
+		if gotShop.PickupAddressID != addrA || !addrExists {
+			t.Fatalf("shop pickup should remain valid addrA: pickup=%q exists=%v", gotShop.PickupAddressID, addrExists)
+		}
+	})
+
+	t.Run("RegisterShop holds FOR SHARE so concurrent DeleteAddress cannot delete pickup address", func(t *testing.T) {
+		srv, store, _, pub, _ := newTestHarness(t)
+		buyerID := registerActiveUser(t, srv, pub, "race-reg-buyer@example.com", "0907112233")
+		buyerCtx := ctxWithUser(buyerID, RoleBuyer, "")
+
+		addrResp, err := srv.CreateAddress(buyerCtx, &userv1.CreateAddressRequest{
+			UserId:         buyerID,
+			RecipientName:  "Kho Dang Ky",
+			RecipientPhone: "0907112233",
+			ProvinceCode:   "79",
+			ProvinceName:   "TP. Ho Chi Minh",
+			WardCode:       "26734",
+			WardName:       "Ben Nghe",
+			StreetAddress:  "30 Dong Khoi",
+		})
+		if err != nil {
+			t.Fatalf("CreateAddress: %v", err)
+		}
+		addrID := addrResp.GetAddress().GetId()
+
+		var hooked atomic.Bool
+		regReadAddr := make(chan struct{})
+		releaseReg := make(chan struct{})
+		store.mu.Lock()
+		store.onAfterGetAddress = func(id string) {
+			if id == addrID && hooked.CompareAndSwap(false, true) {
+				close(regReadAddr)
+				<-releaseReg
+			}
+		}
+		store.mu.Unlock()
+
+		var regShopID string
+		regErrCh := make(chan error, 1)
+		go func() {
+			resp, err := srv.RegisterShop(buyerCtx, &userv1.RegisterShopRequest{
+				UserId:             buyerID,
+				Name:               "Shop Race Reg",
+				Description:        "Race test",
+				PickupAddressId:    addrID,
+				ContactPhone:       "0907112233",
+				BusinessLicenseDoc: "https://cdn.example.com/race-reg.pdf",
+			})
+			if resp != nil && resp.GetShop() != nil {
+				regShopID = resp.GetShop().GetId()
+			}
+			regErrCh <- err
+		}()
+
+		<-regReadAddr
+		delErrCh := make(chan error, 1)
+		go func() {
+			_, err := srv.DeleteAddress(buyerCtx, &userv1.DeleteAddressRequest{AddressId: addrID})
+			delErrCh <- err
+		}()
+
+		time.Sleep(40 * time.Millisecond)
+		close(releaseReg)
+
+		regErr := <-regErrCh
+		delErr := <-delErrCh
+		if regErr == nil && delErr == nil {
+			t.Fatalf("RACE BUG: both RegisterShop and DeleteAddress succeeded on %s", addrID)
+		}
+		if regErr != nil {
+			t.Fatalf("RegisterShop should succeed after locking FOR SHARE first, got %v", regErr)
+		}
+		if status.Code(delErr) != codes.FailedPrecondition {
+			t.Fatalf("DeleteAddress must fail FailedPrecondition after RegisterShop commits, got %v", delErr)
+		}
+		store.mu.Lock()
+		gotShop := store.shops[regShopID]
+		_, addrExists := store.addresses[gotShop.PickupAddressID]
+		store.mu.Unlock()
+		if gotShop.PickupAddressID != addrID || !addrExists {
+			t.Fatalf("dangling pickup_address_id after RegisterShop: pickup=%q exists=%v", gotShop.PickupAddressID, addrExists)
+		}
+	})
+
+	t.Run("parallel hammer UpdateShopPickupAddress and DeleteAddress never deadlocks or dangles", func(t *testing.T) {
+		srv, store, _, pub, _ := newTestHarness(t)
+		sellerID := registerActiveUser(t, srv, pub, "race-hammer-seller@example.com", "0908112233")
+		adminID := registerActiveUser(t, srv, pub, "race-hammer-admin@example.com", "0908998877")
+
+		createAddr := func(street string) string {
+			t.Helper()
+			r, err := srv.CreateAddress(ctxWithUser(sellerID, RoleBuyer, ""), &userv1.CreateAddressRequest{
+				UserId:         sellerID,
+				RecipientName:  "Kho " + street,
+				RecipientPhone: "0908112233",
+				ProvinceCode:   "79",
+				ProvinceName:   "TP. Ho Chi Minh",
+				WardCode:       "26734",
+				WardName:       "Ben Nghe",
+				StreetAddress:  street,
+			})
+			if err != nil {
+				t.Fatalf("CreateAddress: %v", err)
+			}
+			return r.GetAddress().GetId()
+		}
+		addrBase := createAddr("Base")
+		regResp, err := srv.RegisterShop(ctxWithUser(sellerID, RoleBuyer, ""), &userv1.RegisterShopRequest{
+			UserId:             sellerID,
+			Name:               "Shop Race Hammer",
+			Description:        "Hammer",
+			PickupAddressId:    addrBase,
+			ContactPhone:       "0908112233",
+			BusinessLicenseDoc: "https://cdn.example.com/hammer.pdf",
+		})
+		if err != nil {
+			t.Fatalf("RegisterShop: %v", err)
+		}
+		shopID := regResp.GetShop().GetId()
+		if _, err := srv.AdminReviewShop(ctxWithUser(adminID, RoleSuperAdmin, ""), &userv1.AdminReviewShopRequest{
+			ShopId:   shopID,
+			Decision: userv1.ReviewDecision_REVIEW_DECISION_APPROVE,
+		}); err != nil {
+			t.Fatalf("AdminReviewShop: %v", err)
+		}
+		sellerCtx := ctxWithUser(sellerID, RoleSeller, shopID)
+
+		for i := 0; i < 20; i++ {
+			cand := createAddr("Candidate")
+			var wg sync.WaitGroup
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				_, _ = srv.UpdateShopPickupAddress(sellerCtx, &userv1.UpdateShopPickupAddressRequest{AddressId: cand})
+			}()
+			go func() {
+				defer wg.Done()
+				_, _ = srv.DeleteAddress(sellerCtx, &userv1.DeleteAddressRequest{AddressId: cand})
+			}()
+			wg.Wait()
+
+			store.mu.Lock()
+			gotShop := store.shops[shopID]
+			_, exists := store.addresses[gotShop.PickupAddressID]
+			store.mu.Unlock()
+			if !exists {
+				t.Fatalf("iteration %d: dangling pickup_address_id=%q", i, gotShop.PickupAddressID)
+			}
+		}
+	})
 }

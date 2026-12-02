@@ -169,7 +169,19 @@ func TestQABuyer12_AddToCartIntentSKUCodeAndMultiTurnFlow(t *testing.T) {
 	})
 
 	t.Run("turn 2 bare confirmation without product name falls back to SKU from history", func(t *testing.T) {
-		for _, confirmMsg := range []string{"Đồng ý thêm vào giỏ hàng", "Xác nhận thêm vào giỏ", "Thêm vào giỏ"} {
+		for _, confirmMsg := range []string{
+			"Đồng ý thêm vào giỏ hàng",
+			"Xác nhận thêm vào giỏ",
+			"Thêm vào giỏ",
+			"Thêm vào giỏ nhé",
+			"Dạ thêm vào giỏ ạ",
+			"Cho vào giỏ hàng nha",
+			"Thêm vào giỏ đi",
+			"Vâng thêm vào giỏ luôn giúp nhé",
+			"Okie đồng ý cho vào giỏ ạ",
+			"Okay xác nhận thêm vào giỏ",
+			"Oke bỏ vào giỏ nhé",
+		} {
 			history := []Message{
 				{Role: RoleUser, Content: "Thêm mã SKU GML-AC01-S vào giỏ hàng"},
 				{Role: RoleAssistant, Content: "Bạn muốn xác nhận thêm GML-AC01-S vào giỏ?"},
@@ -178,6 +190,34 @@ func TestQABuyer12_AddToCartIntentSKUCodeAndMultiTurnFlow(t *testing.T) {
 			tc, _ := runStep(history)
 			if tc == nil || tc.Name != "add_to_cart" || tc.Arguments["sku_id"] != "GML-AC01-S" {
 				t.Fatalf("confirmMsg=%q: expected add_to_cart(GML-AC01-S) from history, got %+v", confirmMsg, tc)
+			}
+		}
+	})
+
+	t.Run("turn 2 product name with polite trailing particle searches clean product query", func(t *testing.T) {
+		if got := stripAddToCartPhrase("Dạ thêm 1 áo da vào giỏ nhé"); got != "ao da" {
+			t.Fatalf("stripAddToCartPhrase must preserve product word 'da': got %q, want %q", got, "ao da")
+		}
+		cases := []struct {
+			prompt    string
+			wantQuery string
+		}{
+			{"Thêm 1 bình hoa gốm xanh vào giỏ nhé", "binh hoa gom xanh"},
+			{"Dạ thêm 1 áo da nam vào giỏ nhé", "ao da nam"},
+		}
+		for _, tcCase := range cases {
+			history := []Message{
+				{Role: RoleUser, Content: "Thêm mã SKU GML-AC01-S vào giỏ hàng"},
+				{Role: RoleAssistant, Content: "Bạn muốn xác nhận thêm GML-AC01-S vào giỏ?"},
+				{Role: RoleUser, Content: tcCase.prompt},
+			}
+			tc, _ := runStep(history)
+			if tc == nil || tc.Name != "search_products" {
+				t.Fatalf("prompt=%q: expected search_products, got %+v", tcCase.prompt, tc)
+			}
+			gotQuery, _ := tc.Arguments["query"].(string)
+			if gotQuery != tcCase.wantQuery {
+				t.Fatalf("prompt=%q: query = %q, want %q", tcCase.prompt, gotQuery, tcCase.wantQuery)
 			}
 		}
 	})

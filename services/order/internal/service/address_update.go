@@ -180,9 +180,23 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 	if s.clients.Shipping == nil {
 		return nil, status.Error(codes.Unavailable, "shipping service unavailable")
 	}
-	fromAddr, err := s.resolveShopPickupAddress(ctx, agg.Order.ShopID)
-	if err != nil {
-		return nil, err
+	var (
+		fromProvince string
+		fromWard     string
+		fromAddr     *shippingv1.ShipmentAddress
+	)
+	if pProv, pWard := strings.TrimSpace(agg.Order.PickupProvinceCode), strings.TrimSpace(agg.Order.PickupWardCode); pProv != "" && pWard != "" {
+		// Use the checkout pickup snapshot for fee recalculation so moving the shop's warehouse later
+		// never inflates buyer fees or blocks prepaid address edits; shipment recreation still resolves
+		// the shop's current pickup address because fromAddr remains nil (UC-SHIP06 / review3 #2).
+		fromProvince, fromWard = pProv, pWard
+	} else {
+		var pErr error
+		fromAddr, pErr = s.resolveShopPickupAddress(ctx, agg.Order.ShopID)
+		if pErr != nil {
+			return nil, pErr
+		}
+		fromProvince, fromWard = fromAddr.GetProvinceCode(), fromAddr.GetWardCode()
 	}
 
 	explicitWeight, fallbackQty := summarizeOrderFeeWeight(agg.Items)
@@ -196,8 +210,8 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 
 	feeResp, err := s.clients.Shipping.CalculateFee(ctx, &shippingv1.CalculateFeeRequest{
 		ShopId:                agg.Order.ShopID,
-		FromProvinceCode:      fromAddr.GetProvinceCode(),
-		FromWardCode:          fromAddr.GetWardCode(),
+		FromProvinceCode:      fromProvince,
+		FromWardCode:          fromWard,
 		ToProvinceCode:        resolvedAddr.GetProvinceCode(),
 		ToWardCode:            resolvedAddr.GetWardCode(),
 		WeightGrams:           explicitWeight,

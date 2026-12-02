@@ -705,11 +705,26 @@ func (h *handler) handleGetMe(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": mapUser(resp.GetUser())})
 }
 
+// optionalNullableString distinguishes an omitted JSON key from an explicit empty string or null.
+type optionalNullableString struct {
+	set   bool
+	value string
+}
+
+func (f *optionalNullableString) UnmarshalJSON(data []byte) error {
+	f.set = true
+	if strings.TrimSpace(string(data)) == "null" {
+		f.value = ""
+		return nil
+	}
+	return json.Unmarshal(data, &f.value)
+}
+
 func (h *handler) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		FullName  string `json:"full_name"`
-		Phone     string `json:"phone"`
-		AvatarURL string `json:"avatar_url"`
+		FullName  string                 `json:"full_name"`
+		Phone     string                 `json:"phone"`
+		AvatarURL optionalNullableString `json:"avatar_url"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -718,11 +733,15 @@ func (h *handler) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	avatarURL := strings.TrimSpace(body.AvatarURL.value)
+	clearAvatarURL := body.AvatarURL.set && avatarURL == ""
+
 	resp, err := h.clients.User.UpdateProfile(ctx, &userv1.UpdateProfileRequest{
-		UserId:    auth.UserIDFromContext(r.Context()),
-		FullName:  body.FullName,
-		Phone:     body.Phone,
-		AvatarUrl: body.AvatarURL,
+		UserId:         auth.UserIDFromContext(r.Context()),
+		FullName:       body.FullName,
+		Phone:          body.Phone,
+		AvatarUrl:      avatarURL,
+		ClearAvatarUrl: clearAvatarURL,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

@@ -179,7 +179,8 @@ INSERT INTO orders (
     shipping_fee_vnd, commission_vnd, payment_fee_vnd, payment_fee_bps, total_payable_vnd,
     carrier_code, service_code, tracking_code, label_url, cancel_reason,
     shipping_address_json, payment_expires_at, confirmed_at,
-    sales_channel, storefront_shop_id
+    sales_channel, storefront_shop_id,
+    pickup_province_code, pickup_ward_code
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     $7, $8, $9,
@@ -189,7 +190,8 @@ INSERT INTO orders (
     $18, $19, $20, $21, $22,
     $23, $24, $25, $26, $27,
     $28, $29, $30,
-    $31, $32
+    $31, $32,
+    $33, $34
 )
 RETURNING *;
 

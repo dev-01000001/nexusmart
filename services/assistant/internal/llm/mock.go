@@ -45,13 +45,17 @@ func (m *MockProvider) Name() string {
 }
 
 var (
-	orderIDExtractRe  = regexp.MustCompile(`(?i)\b(?:nm|ord|order)-[a-z0-9-]+\b`)
-	uuidExtractRe     = regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`)
-	skuIDExtractRe    = regexp.MustCompile(`(?i)\bsku-[a-z0-9-]+\b`)
-	explicitSKUCodeRe = regexp.MustCompile("(?i)(?:ma\\s+sku|mã\\s+sku|sku)\\s*[:#]?\\s*`?([a-z0-9][a-z0-9_-]{2,47})`?\\b")
-	addCartLeadRe     = regexp.MustCompile(`^(?:(?:dong y|xac nhan)\s+)?(?:them|cho|bo|dat|mua)(?:\s+\d{1,2})?(?:\s+|$)`)
-	qtyStripRe        = regexp.MustCompile(`(?i)\b(?:so\s*luong|sl)\s*[:=]?\s*\d{1,2}\b`)
-	qtyExplicitRe     = regexp.MustCompile(`(?i)(?:so\s*luong|sl|x)\s*[:=]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:cai|chiec|doi|bo|san pham|sp)\b`)
+	orderIDExtractRe     = regexp.MustCompile(`(?i)\b(?:nm|ord|order)-[a-z0-9-]+\b`)
+	uuidExtractRe        = regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`)
+	skuIDExtractRe       = regexp.MustCompile(`(?i)\bsku-[a-z0-9-]+\b`)
+	explicitSKUCodeRe    = regexp.MustCompile("(?i)(?:ma\\s+sku|mã\\s+sku|sku)\\s*[:#]?\\s*`?([a-z0-9][a-z0-9_-]{2,47})`?\\b")
+	addCartLeadRe        = regexp.MustCompile(`^(?:(?:dong y|xac nhan)\s+)?(?:them|cho|bo|dat|mua)(?:\s+\d{1,2})?(?:\s+|$)`)
+	addCartPunctRe       = regexp.MustCompile(`[.,!?;:]+`)
+	addCartLeadPoliteRe  = regexp.MustCompile(`^(?:(?:da|vang|ok|oke|okay|okie|dong y|xac nhan|giup)\s+)+`)
+	addCartTrailPoliteRe = regexp.MustCompile(`(?:\s+(?:a|nhe|nha|di|luon|giup|ok|oke|okay|okie|dong y|xac nhan))+$`)
+	addCartConfirmOnlyRe = regexp.MustCompile(`^(?:da|vang|a|nhe|nha|di|luon|giup|ok|oke|okay|okie|dong y|xac nhan|them|cho|bo|dat|mua)(?:\s+(?:da|vang|a|nhe|nha|di|luon|giup|ok|oke|okay|okie|dong y|xac nhan|them|cho|bo|dat|mua))*$`)
+	qtyStripRe           = regexp.MustCompile(`(?i)\b(?:so\s*luong|sl)\s*[:=]?\s*\d{1,2}\b`)
+	qtyExplicitRe        = regexp.MustCompile(`(?i)(?:so\s*luong|sl|x)\s*[:=]?\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:cai|chiec|doi|bo|san pham|sp)\b`)
 
 	priceRangeRe    = regexp.MustCompile(`(?:tu|khoang)\s+(\d+(?:[.,]\d+)?)\s*(trieu|tr|k|nghin|ngan|vnd|dong|d)?\s*(?:den|toi|-)\s*(\d+(?:[.,]\d+)?)\s*(trieu|tr|k|nghin|ngan|vnd|dong|d)?`)
 	priceMaxRe      = regexp.MustCompile(`(?:duoi|toi da|khong qua|nho hon|<=|<)\s*(\d+(?:[.,]\d+)?)\s*(trieu|tr|k|nghin|ngan|vnd|dong|d)?`)
@@ -558,11 +562,11 @@ func stripAddToCartPhrase(raw string) string {
 	} {
 		folded = strings.ReplaceAll(folded, p, " ")
 	}
-	folded = strings.TrimSpace(strings.Trim(folded, ".,!?"))
+	folded = strings.Join(strings.Fields(addCartPunctRe.ReplaceAllString(folded, " ")), " ")
+	folded = addCartLeadPoliteRe.ReplaceAllString(folded, "")
 	folded = addCartLeadRe.ReplaceAllString(folded, "")
-	folded = strings.TrimSpace(strings.Trim(folded, ".,!?"))
-	switch folded {
-	case "dong y", "xac nhan", "ok", "them", "cho", "bo", "dat", "mua":
+	folded = strings.TrimSpace(addCartTrailPoliteRe.ReplaceAllString(folded, ""))
+	if folded == "" || addCartConfirmOnlyRe.MatchString(folded) {
 		return ""
 	}
 	return folded
