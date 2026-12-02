@@ -14,6 +14,8 @@ Các swarm chạy CÙNG LÚC trên CÙNG working tree, làm đúng thứ tự tr
 - Chỉ sửa file trong phạm vi brief riêng. Cần đổi chỗ của swarm khác ⇒ KHÔNG sửa, ghi vào báo cáo (file:dòng + thay đổi cần làm).
 - Sửa đúng nguyên nhân gốc, diff nhỏ nhất; không refactor ngoài mục, không đổi chữ/format chỗ khác, không thêm phụ thuộc mới.
 - Mỗi mục có ít nhất một test tự động rơi vào nhánh lỗi cũ (fail trước khi sửa, pass sau khi sửa), đặt theo mẫu có sẵn của module.
+  Test gọi hàm/logic thật. **Cấm test đọc file mã nguồn (`readFileSync` một `.tsx/.ts/.go`) rồi dò chuỗi/regex/class** — bố cục và class CSS kiểm bằng ảnh Playwright
+  (manager chụp), không bằng unit test. Sửa thuần CSS/bố cục thì ghi "không có unit test, cần chụp 390/1440" trong báo cáo.
 - Cấm công cụ ghi đè hàng loạt: KHÔNG `gofmt -w .`, `goimports -w .`, `golangci-lint run --fix`, `go mod tidy`, `prettier --write <thư mục>`,
   `cargo fmt` cả workspace, `sed -i` trên thư mục. Chỉ format file bạn đã sửa, gọi đích danh tên file.
 - Không `git add/commit/stash/checkout/reset/restore`. Không `make up|e2e|e2e-web|seed|test-db`, `nm-mac up|seed|e2e|e2e-web|test-db`,
