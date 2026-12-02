@@ -10,7 +10,7 @@ import type {
   PaymentMethod,
   PaymentStatus,
 } from "../../data/orders";
-import type { GatewayOrderStatus } from "../../lib/gateway-types";
+import type { GatewayOrderStatus, GatewayReturnRequest } from "../../lib/gateway-types";
 import { formatCarrierLabel } from "../../lib/format.ts";
 import { formatVariantLabel } from "../../lib/formatVariant.ts";
 import { formatAddressLine } from "../commerce/cartEnrich.ts";
@@ -23,6 +23,7 @@ import {
   VALID_ORDER_STATUSES,
   getTimelineEventTitle,
   isAddressUpdatedTimelineNote,
+  isRefundOnlyReturn,
   isShipmentCreatedTimelineNote,
   isSwitchedToCodConfirmTimelineEvent,
   isValidOrderStatus,
@@ -283,6 +284,33 @@ function buyerCancelReason(note: string): string {
 export interface MapGatewayOrderOptions {
   isRefundOnly?: boolean;
   returnStatus?: string | null;
+}
+
+/** Shared helper converting a gateway return request into `mapGatewayOrder` options (SSR & BFF). */
+export function buildMapGatewayOrderOptions(
+  returnRequest:
+    | (Pick<GatewayReturnRequest, "status" | "goods_received" | "return_tracking_code"> & {
+        events?: ReadonlyArray<{ to_status?: string | null }> | null;
+      })
+    | null
+    | undefined
+): MapGatewayOrderOptions {
+  return {
+    isRefundOnly: returnRequest ? isRefundOnlyReturn(returnRequest) : undefined,
+    returnStatus: returnRequest?.status,
+  };
+}
+
+/** True when loading the order's return request can affect buyer timeline mapping. */
+export function orderNeedsReturnContext(
+  order: Pick<GwOrder, "status" | "timeline"> | null | undefined
+): boolean {
+  if (!order) return false;
+  const status = (order.status ?? "").trim().toUpperCase();
+  if (status === "RETURNED" || status === "RETURN_REQUESTED") return true;
+  return Boolean(
+    order.timeline?.some((ev) => (ev.to_status ?? "").trim().toUpperCase() === "RETURNED")
+  );
 }
 
 function timelineText(

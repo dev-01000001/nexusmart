@@ -511,7 +511,7 @@ test("formatAdminOrderPaymentDisplay renders Vietnamese COD and online payment l
       payment_method: "COD",
       payment_status: "SUCCEEDED",
     }),
-    "Thanh toán khi nhận hàng (COD) (Đã thu hộ COD)"
+    "Thanh toán khi nhận hàng (COD) (Đang hoàn tiền)"
   );
   assert.equal(
     formatAdminOrderPaymentDisplay({

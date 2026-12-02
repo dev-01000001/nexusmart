@@ -5,8 +5,16 @@ import { apiRoute } from "@/lib/server/http";
 import { assertSession } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { assertInStorefront } from "@/lib/server/storefront";
-import { assertBuyerOrderOwnership } from "@/features/account/orders.server";
-import { mapGatewayOrder, type GwOrder } from "@/features/account/orderView";
+import {
+  assertBuyerOrderOwnership,
+  fetchOrderReturnRequest,
+} from "@/features/account/orders.server";
+import {
+  buildMapGatewayOrderOptions,
+  mapGatewayOrder,
+  orderNeedsReturnContext,
+  type GwOrder,
+} from "@/features/account/orderView";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -25,9 +33,14 @@ export const GET = apiRoute<Params>(
     const raw = assertInStorefront(res.order, site.shopId);
     assertBuyerOrderOwnership(raw, session);
 
-    const catalog = await loadCatalogLookups();
+    const [catalog, returnRequest] = await Promise.all([
+      loadCatalogLookups(),
+      orderNeedsReturnContext(raw)
+        ? fetchOrderReturnRequest(raw.id).catch(() => null)
+        : Promise.resolve(null),
+    ]);
     return Response.json(
-      { order: mapGatewayOrder(raw, catalog.lookups) },
+      { order: mapGatewayOrder(raw, catalog.lookups, buildMapGatewayOrderOptions(returnRequest)) },
       { headers: { "Cache-Control": "no-store" } }
     );
   },

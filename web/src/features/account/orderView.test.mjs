@@ -6,12 +6,14 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   backendStatusesFor,
+  buildMapGatewayOrderOptions,
   countOrdersByBackendStatus,
   filterOrdersByBackendStatus,
   mapGatewayOrder,
   mapOrderStatus,
   mapPaymentStatus,
   orderHasFlashSaleItem,
+  orderNeedsReturnContext,
 } from "./orderView.ts";
 import {
   ORDER_FILTER_TABS,
@@ -500,7 +502,7 @@ test("COD payment status labels accurately reflect RETURN_REQUESTED and RETURNED
       codReturnedCollected.paymentMethodRaw,
       codReturnedCollected.backendStatus
     ),
-    { label: "Đã thu hộ COD", tone: "pos" }
+    { label: "Đang hoàn tiền", tone: "warn" }
   );
 
   // Forward delivery failure SHIPPING -> RETURNED sets payment_status = CANCELLED (never collected)
@@ -1054,8 +1056,8 @@ test("qa-order4-06: pending refund keeps REFUNDING labels (never 'Đã hoàn ti�
     tone: "warn",
   });
   assert.deepEqual(getPaymentStatusInfo("SUCCEEDED", "COD", "RETURNED"), {
-    label: "Đã thu hộ COD",
-    tone: "pos",
+    label: "Đang hoàn tiền",
+    tone: "warn",
   });
   assert.deepEqual(getPaymentStatusInfo("PENDING", "COD", "RETURNED"), {
     label: "Không thu hộ",
@@ -1339,4 +1341,133 @@ test("qa-recheck5-02: shared orderMeta helpers use neutral 'Trả hàng/Hoàn ti
     }),
     "Đã hoàn tiền"
   );
+});
+
+test("review-run12 #2 & #3: COD RETURNED SUCCEEDED and paid prepaid CANCELLED show 'Đang hoàn tiền' (warn) including empty-refunds fallback, while REFUNDED and unpaid COD keep canonical labels", () => {
+  // #2: Post-delivery COD returned while awaiting bank refund (list & empty-refunds fallback)
+  assert.deepEqual(getPaymentStatusInfo("SUCCEEDED", "COD", "RETURNED"), {
+    label: "Đang hoàn tiền",
+    tone: "warn",
+  });
+  assert.deepEqual(getPaymentStatusInfo("PAID", "COD", "RETURNED"), {
+    label: "Đang hoàn tiền",
+    tone: "warn",
+  });
+  assert.deepEqual(
+    getPaymentStatusInfo("SUCCEEDED", "COD", "RETURNED", { returnStatus: undefined, refunds: [] }),
+    { label: "Đang hoàn tiền", tone: "warn" }
+  );
+  assert.deepEqual(getPaymentStatusInfo("REFUNDED", "COD", "RETURNED"), {
+    label: "Đã hoàn tiền",
+    tone: "neutral",
+  });
+  assert.deepEqual(getPaymentStatusInfo("CANCELLED", "COD", "RETURNED"), {
+    label: "Không thu hộ",
+    tone: "neutral",
+  });
+  assert.deepEqual(getPaymentStatusInfo("PENDING", "COD", "RETURNED"), {
+    label: "Không thu hộ",
+    tone: "neutral",
+  });
+
+  // #3: Paid VietQR/ZaloPay cancelled while awaiting refund settlement (list & empty-refunds detail fallback)
+  assert.deepEqual(getPaymentStatusInfo("SUCCEEDED", "VIETQR", "CANCELLED"), {
+    label: "Đang hoàn tiền",
+    tone: "warn",
+  });
+  assert.deepEqual(getPaymentStatusInfo("PAID", "ZALOPAY", "CANCELLED"), {
+    label: "Đang hoàn tiền",
+    tone: "warn",
+  });
+  assert.deepEqual(
+    getPaymentStatusInfo("SUCCEEDED", "VIETQR", "CANCELLED", {
+      returnStatus: undefined,
+      refunds: [],
+    }),
+    { label: "Đang hoàn tiền", tone: "warn" }
+  );
+  assert.deepEqual(getPaymentStatusInfo("REFUNDED", "VIETQR", "CANCELLED"), {
+    label: "Đã hoàn tiền",
+    tone: "neutral",
+  });
+  assert.deepEqual(getPaymentStatusInfo("CANCELLED", "VIETQR", "CANCELLED"), {
+    label: "Đã hủy thanh toán",
+    tone: "neutral",
+  });
+  assert.deepEqual(getPaymentStatusInfo("PENDING", "COD", "CANCELLED"), {
+    label: "Không thu hộ",
+    tone: "neutral",
+  });
+});
+
+test("review-run12 #8: shared buildMapGatewayOrderOptions and orderNeedsReturnContext preserve refund-only timeline mapping across SSR and BFF reload", () => {
+  const refundOnlyReturn = {
+    status: "REFUNDING",
+    goods_received: false,
+    return_tracking_code: "",
+    events: [{ to_status: "PENDING" }, { to_status: "REFUNDING" }],
+  };
+  const optsRefundOnly = buildMapGatewayOrderOptions(refundOnlyReturn);
+  assert.deepEqual(optsRefundOnly, { isRefundOnly: true, returnStatus: "REFUNDING" });
+
+  // Timeline event without literal "without return shipment" stays refund-only when mapped with shared opts
+  const reloadedOrder = mapGatewayOrder(
+    gwOrder({
+      status: "RETURNED",
+      payment_method: "VIETQR",
+      payment_status: "SUCCEEDED",
+      timeline: [
+        {
+          id: "t-ret",
+          from_status: "RETURN_REQUESTED",
+          to_status: "RETURNED",
+          actor_role: "admin",
+          note: "Admin approved refund",
+          created_at: "2026-12-02T09:00:00Z",
+        },
+      ],
+    }),
+    lookups,
+    optsRefundOnly
+  );
+  assert.equal(reloadedOrder.timeline[0].title, "Đang xử lý hoàn tiền");
+  assert.equal(reloadedOrder.timeline[0].note, "Hoàn tiền không cần gửi trả hàng.");
+
+  const physicalOpts = buildMapGatewayOrderOptions({
+    status: "REFUNDED",
+    goods_received: true,
+    return_tracking_code: "MOCK-RET-1",
+    events: [
+      { to_status: "AWAITING_SHIPMENT" },
+      { to_status: "RECEIVED" },
+      { to_status: "REFUNDED" },
+    ],
+  });
+  assert.deepEqual(physicalOpts, { isRefundOnly: false, returnStatus: "REFUNDED" });
+  assert.deepEqual(buildMapGatewayOrderOptions(null), {
+    isRefundOnly: undefined,
+    returnStatus: undefined,
+  });
+
+  // orderNeedsReturnContext triggers only when return context can affect mapping
+  assert.equal(orderNeedsReturnContext({ status: "RETURNED", timeline: [] }), true);
+  assert.equal(orderNeedsReturnContext({ status: "RETURN_REQUESTED", timeline: [] }), true);
+  assert.equal(
+    orderNeedsReturnContext({
+      status: "COMPLETED",
+      timeline: [
+        {
+          to_status: "RETURNED",
+          from_status: "RETURN_REQUESTED",
+          id: "1",
+          actor_role: "admin",
+          note: "",
+        },
+      ],
+    }),
+    true
+  );
+  assert.equal(orderNeedsReturnContext({ status: "PENDING", timeline: [] }), false);
+  assert.equal(orderNeedsReturnContext({ status: "DELIVERED", timeline: [] }), false);
+  assert.equal(orderNeedsReturnContext(null), false);
 });

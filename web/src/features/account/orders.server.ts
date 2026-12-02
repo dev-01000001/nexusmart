@@ -15,8 +15,12 @@ import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { ADMIN_ROLES, type Session } from "@/lib/server/session";
 import { assertInStorefront, belongsToStorefront } from "@/lib/server/storefront";
-import { isRefundOnlyReturn } from "./orderMeta";
-import { mapGatewayOrder, type GwOrder, type OrderView } from "./orderView";
+import {
+  buildMapGatewayOrderOptions,
+  mapGatewayOrder,
+  type GwOrder,
+  type OrderView,
+} from "./orderView";
 
 export interface BuyerOrdersResult {
   items: OrderView[];
@@ -115,6 +119,15 @@ export function assertBuyerOrderOwnership(
   return order;
 }
 
+export async function fetchOrderReturnRequest(
+  orderId: string
+): Promise<GatewayReturnRequest | null> {
+  const res = await gw<{ return_request?: GatewayReturnRequest | null }>(
+    `/api/v1/orders/${encodeURIComponent(orderId)}/return`
+  );
+  return res.return_request ?? null;
+}
+
 export interface BuyerOrderDetailResult {
   order: OrderView;
   suggestedProducts: Product[];
@@ -175,7 +188,7 @@ export async function fetchBuyerOrder(
     gw<{ shipment?: GatewayShipment | null }>(`/api/v1/shipping/shipments/${encodedId}`, {
       query: { direction: "RETURN" },
     }),
-    gw<{ return_request?: GatewayReturnRequest | null }>(`/api/v1/orders/${encodedId}/return`),
+    fetchOrderReturnRequest(raw.id),
     gw<{ items?: GatewayRefund[]; refunds?: GatewayRefund[] }>(
       `/api/v1/orders/${encodedId}/refunds`
     ),
@@ -187,12 +200,8 @@ export async function fetchBuyerOrder(
       : Promise.resolve({ addresses: [] as GatewayAddress[] }),
   ]);
 
-  const returnRequest =
-    retRes.status === "fulfilled" ? (retRes.value.return_request ?? null) : null;
-  const order = mapGatewayOrder(raw, lookups, {
-    isRefundOnly: returnRequest ? isRefundOnlyReturn(returnRequest) : undefined,
-    returnStatus: returnRequest?.status,
-  });
+  const returnRequest = retRes.status === "fulfilled" ? retRes.value : null;
+  const order = mapGatewayOrder(raw, lookups, buildMapGatewayOrderOptions(returnRequest));
 
   return {
     order,

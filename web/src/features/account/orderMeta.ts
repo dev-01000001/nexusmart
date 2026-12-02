@@ -243,7 +243,7 @@ export function getPaymentStatusInfo(
     }
     if (status === "SUCCEEDED" || status === "PAID") {
       if (ordStatus === "RETURNED") {
-        return { label: "Đã thu hộ COD", tone: "pos" };
+        return { label: "Đang hoàn tiền", tone: "warn" };
       }
       return { label: "Đã thanh toán", tone: "pos" };
     }
@@ -253,7 +253,7 @@ export function getPaymentStatusInfo(
     return { label: "Thu hộ khi giao", tone: "neutral" };
   }
   if (status === "SUCCEEDED" || status === "PAID") {
-    if (ordStatus === "RETURNED") {
+    if (ordStatus === "RETURNED" || ordStatus === "CANCELLED") {
       return { label: "Đang hoàn tiền", tone: "warn" };
     }
     return { label: "Đã thanh toán", tone: "pos" };

@@ -458,7 +458,7 @@ test("getSellerOrderStatusMeta, getNextBackendOrderAction, and formatPaymentStat
   assert.equal(formatPaymentStatusVi("PENDING", "COD", "DELIVERED"), "Đã thu hộ COD");
   assert.equal(formatPaymentStatusVi("PENDING", "COD", "RETURN_REQUESTED"), "Đã thu hộ COD");
   assert.equal(formatPaymentStatusVi("COD_PENDING", "COD", "RETURN_REQUESTED"), "Đã thu hộ COD");
-  assert.equal(formatPaymentStatusVi("SUCCEEDED", "COD", "RETURNED"), "Đã thu hộ COD");
+  assert.equal(formatPaymentStatusVi("SUCCEEDED", "COD", "RETURNED"), "Đang hoàn tiền");
   assert.equal(formatPaymentStatusVi("CANCELLED", "COD", "RETURNED"), "Không thu hộ");
   assert.equal(formatPaymentStatusVi("REFUNDED", "COD", "RETURNED"), "Đã hoàn tiền");
   assert.equal(formatPaymentStatusVi("SUCCEEDED", "COD", "CONFIRMED"), "Đã thanh toán");
