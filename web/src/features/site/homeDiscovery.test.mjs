@@ -13,6 +13,7 @@ import {
   resolveProductCardFlashDisplay,
   selectHomeLiveFlashSale,
   selectHomeTodayRecommendations,
+  selectRelatedSiteProducts,
 } from "./homeDiscovery.ts";
 
 function makeProduct(overrides = {}) {
@@ -756,4 +757,49 @@ test("round3 #2: resolveDisplayFlashQuota caps displayed slots by available SKU 
   );
   assert.ok(home);
   assert.equal(home.items[0].remainingQuota, 25);
+});
+
+test("qa-ops4-02: selectRelatedSiteProducts excludes current product by slug, id, or backendId on both discontinued and active PDPs", () => {
+  const candidates = [
+    makeProduct({ id: "p-1", backendId: "uuid-1", slug: "tra-o-long-co-thu" }),
+    makeProduct({ id: "p-2", backendId: "uuid-2", slug: "tra-hoa-cuc-vang" }),
+    makeProduct({ id: "p-3", backendId: "uuid-3", slug: "ca-phe-robusta" }),
+    makeProduct({ id: "p-4", backendId: "uuid-4", slug: "bot-tra-xanh" }),
+    makeProduct({ id: "p-5", backendId: "uuid-5", slug: "ca-phe-arabica" }),
+  ];
+
+  // Discontinued PDP visited by slug (case-insensitive) excludes the just-hidden product at index 0
+  const discontinuedBySlug = selectRelatedSiteProducts(candidates, {
+    slugOrId: "  TRA-O-LONG-CO-THU ",
+  });
+  assert.deepEqual(
+    discontinuedBySlug.map((p) => p.id),
+    ["p-2", "p-3", "p-4", "p-5"]
+  );
+
+  // Discontinued PDP visited by backend UUID or local id
+  assert.deepEqual(
+    selectRelatedSiteProducts(candidates, { slugOrId: "UUID-2" }).map((p) => p.id),
+    ["p-1", "p-3", "p-4", "p-5"]
+  );
+  assert.deepEqual(
+    selectRelatedSiteProducts(candidates, { slugOrId: "p-3" }).map((p) => p.id),
+    ["p-1", "p-2", "p-4", "p-5"]
+  );
+
+  // Active PDP excludes by product's id/slug/backendId as well as route slugOrId
+  const activeRelated = selectRelatedSiteProducts(candidates, {
+    slugOrId: "other-alias",
+    product: { id: "alt-id", backendId: "uuid-1", slug: "tra-o-long-co-thu" },
+  });
+  assert.deepEqual(
+    activeRelated.map((p) => p.id),
+    ["p-2", "p-3", "p-4", "p-5"]
+  );
+
+  // When the only cached product is the discontinued product itself, returns []
+  assert.deepEqual(
+    selectRelatedSiteProducts([candidates[0]], { slugOrId: "tra-o-long-co-thu" }),
+    []
+  );
 });

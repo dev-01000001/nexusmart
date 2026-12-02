@@ -39,6 +39,7 @@ import {
   type SitePublicShopDTO,
 } from "@/lib/site/types";
 import { classifyHost, isTenantSiteHost, normalizeHostHeader } from "@/lib/site/host";
+import { selectRelatedSiteProducts } from "@/features/site/homeDiscovery";
 import { GATEWAY_TIMEOUT_MS, GATEWAY_URL, getSiteRootDomain } from "./config";
 import { GatewayError, logServer } from "./errors";
 import { gw } from "./gateway";
@@ -592,7 +593,7 @@ export async function loadPublicSiteProduct(
       discontinued: true,
       discontinuedName: resolved.discontinuedName,
       bundle,
-      relatedProducts: bundle.products.slice(0, 4),
+      relatedProducts: selectRelatedSiteProducts(bundle.products, { slugOrId }, 4),
     };
   }
 
@@ -637,7 +638,11 @@ export async function loadPublicSiteProduct(
     product: freshProduct,
     cachedFlashSlots: bundle.flashSlots,
   });
-  const relatedProducts = bundle.products.filter((p) => p.id !== freshProduct.id).slice(0, 4);
+  const relatedProducts = selectRelatedSiteProducts(
+    bundle.products,
+    { slugOrId, product: freshProduct },
+    4
+  );
 
   return {
     discontinued: false,

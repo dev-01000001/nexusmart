@@ -576,3 +576,51 @@ export function selectHomeTodayRecommendations(
   const remainder = sorted.filter((p) => !pickedIds.has(p.id));
   return [...distinct, ...remainder].slice(0, cap);
 }
+
+export interface RelatedProductCandidate {
+  id: string;
+  slug: string;
+  backendId?: string;
+}
+
+/**
+ * Selects up to `limit` related products while strictly excluding the currently viewed
+ * product (matched case-insensitively by `id`, `backendId`, `slug`, or raw route `slugOrId`),
+ * shared by both active and discontinued PDP loaders.
+ */
+export function selectRelatedSiteProducts<T extends RelatedProductCandidate>(
+  candidates: readonly T[],
+  exclude: {
+    slugOrId?: string | null;
+    product?: Pick<RelatedProductCandidate, "id" | "slug" | "backendId"> | null;
+  },
+  limit = 4
+): T[] {
+  const excludedKeys = new Set<string>();
+  const addKey = (raw: string | null | undefined) => {
+    const clean = (raw ?? "").trim().toLowerCase();
+    if (clean) excludedKeys.add(clean);
+  };
+  addKey(exclude.slugOrId);
+  if (exclude.product) {
+    addKey(exclude.product.id);
+    addKey(exclude.product.slug);
+    addKey(exclude.product.backendId);
+  }
+  const out: T[] = [];
+  for (const item of candidates) {
+    if (out.length >= limit) break;
+    const itemId = item.id.trim().toLowerCase();
+    const itemSlug = item.slug.trim().toLowerCase();
+    const itemBackendId = (item.backendId ?? "").trim().toLowerCase();
+    if (
+      (itemId && excludedKeys.has(itemId)) ||
+      (itemSlug && excludedKeys.has(itemSlug)) ||
+      (itemBackendId && excludedKeys.has(itemBackendId))
+    ) {
+      continue;
+    }
+    out.push(item);
+  }
+  return out;
+}

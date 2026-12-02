@@ -610,7 +610,7 @@ export function FlashSaleClient({
                                   }
                                   aria-pressed={active}
                                   className={cn(
-                                    "min-h-9 px-2.5 text-xs shadow-none",
+                                    "h-auto min-h-9 max-w-full px-2.5 py-1.5 text-left text-xs leading-snug whitespace-normal shadow-none",
                                     optDisabled && "line-through opacity-50"
                                   )}
                                 >
@@ -622,7 +622,7 @@ export function FlashSaleClient({
 
                           <Button
                             type="button"
-                            className="min-h-10 w-full shadow-none"
+                            className="h-auto min-h-10 w-full px-4 py-2 text-center leading-snug whitespace-normal shadow-none"
                             disabled={
                               !chosenOption ||
                               liveRemaining <= 0 ||
