@@ -22,6 +22,8 @@ import (
 type memRepo struct {
 	mu           sync.Mutex
 	inTx         atomic.Bool
+	nextSeq      int64
+	sortDesc     bool
 	notifs       []store.Notification
 	prefs        map[string]store.Preferences
 	processed    map[string]bool
@@ -62,6 +64,14 @@ func (m *memRepo) ListNotifications(_ context.Context, userID, category string, 
 			continue
 		}
 		filtered = append(filtered, n)
+	}
+	if m.sortDesc {
+		sort.Slice(filtered, func(i, j int) bool {
+			if !filtered[i].CreatedAt.Equal(filtered[j].CreatedAt) {
+				return filtered[i].CreatedAt.After(filtered[j].CreatedAt)
+			}
+			return filtered[i].Seq > filtered[j].Seq
+		})
 	}
 	total := int64(len(filtered))
 	start := int(offset)
@@ -196,6 +206,10 @@ func (m *memRepo) ProcessEventTx(_ context.Context, eventID, _ string, fn func(t
 	}
 
 	m.processed[eventID] = true
+	for i := range tx.stagedNotifs {
+		m.nextSeq++
+		tx.stagedNotifs[i].Seq = m.nextSeq
+	}
 	m.notifs = append(m.notifs, tx.stagedNotifs...)
 	for k, v := range tx.stagedCont {
 		m.contacts[k] = v
@@ -544,8 +558,8 @@ func TestOrderShipmentUserLookupAndPreferenceGuard(t *testing.T) {
 		"shop_id":       "shop-2",
 		"carrier_code":  "ghn",
 		"tracking_code": "GHN-55",
-		"status":        "delivered",
-		"description":   "Giao hàng thành công",
+		"status":        "failed",
+		"description":   "Không liên hệ được người nhận",
 	})
 	if _, err := svc.ProcessEvent(context.Background(), "shipment.updated", Envelope{
 		EventID:   "evt-ship-55",
@@ -830,10 +844,10 @@ func TestVietnameseEmailsAndNoRawEnumsAcrossEvents(t *testing.T) {
 				"buyer_id":      "buyer-1",
 				"carrier_code":  "mock_express",
 				"tracking_code": "MOCK-10",
-				"status":        "delivering",
+				"status":        "failed",
 			},
-			forbidden: []string{"delivering", "mock_express"},
-			required:  []string{"Đang vận chuyển"},
+			forbidden: []string{"failed", "mock_express"},
+			required:  []string{"Giao thất bại", "Chuyển phát Nexus", "NM-10"},
 		},
 		{
 			eventID:   "evt-refund",

@@ -226,7 +226,7 @@ const insertNotification = `-- name: InsertNotification :one
 INSERT INTO notifications (id, user_id, category, title, body, link, event_id, dedup_key, is_read, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE, $9)
 ON CONFLICT (dedup_key) WHERE dedup_key <> '' DO NOTHING
-RETURNING id, user_id, category, title, body, link, event_id, is_read, created_at, dedup_key
+RETURNING id, user_id, category, title, body, link, event_id, is_read, created_at, dedup_key, seq
 `
 
 type InsertNotificationParams struct {
@@ -265,6 +265,7 @@ func (q *Queries) InsertNotification(ctx context.Context, arg InsertNotification
 		&i.IsRead,
 		&i.CreatedAt,
 		&i.DedupKey,
+		&i.Seq,
 	)
 	return i, err
 }
@@ -300,12 +301,12 @@ func (q *Queries) IsEventProcessed(ctx context.Context, eventID string) (bool, e
 }
 
 const listNotifications = `-- name: ListNotifications :many
-SELECT id, user_id, category, title, body, link, event_id, is_read, created_at, dedup_key
+SELECT id, user_id, category, title, body, link, event_id, is_read, created_at, dedup_key, seq
 FROM notifications
 WHERE user_id = $1
   AND ($2::text = '' OR category = $2)
   AND (NOT $3::boolean OR is_read = FALSE)
-ORDER BY created_at DESC
+ORDER BY created_at DESC, seq DESC
 LIMIT $4 OFFSET $5
 `
 
@@ -343,6 +344,7 @@ func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsPa
 			&i.IsRead,
 			&i.CreatedAt,
 			&i.DedupKey,
+			&i.Seq,
 		); err != nil {
 			return nil, err
 		}

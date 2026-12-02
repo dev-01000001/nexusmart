@@ -499,13 +499,14 @@ func TestShipmentUpdatedBuyerEmailsDedupOutOfOrderAndReturnDirection(t *testing.
 
 	// 1. Out-of-order shipment.updated before order.created MUST return ErrOrderParticipantNotFound and NOT write processed_events.
 	oooShip, _ := json.Marshal(map[string]any{
-		"shipment_id":   "sh-ooo",
-		"order_id":      "ord-sh-1",
-		"shop_id":       "shop-sh",
-		"carrier_code":  "ghn",
-		"tracking_code": "GHN-SH-1",
-		"status":        "delivering",
-		"direction":     "FORWARD",
+		"shipment_id":      "sh-ooo",
+		"order_id":         "ord-sh-1",
+		"shop_id":          "shop-sh",
+		"carrier_code":     "ghn",
+		"tracking_code":    "GHN-SH-1",
+		"status":           "delivering",
+		"direction":        "FORWARD",
+		"redelivery_count": 1,
 	})
 	oooEnv := Envelope{EventID: "evt-sh-ooo", EventType: "shipment.updated", Payload: oooShip}
 	if _, err := svc.ProcessEvent(context.Background(), "shipment.updated", oooEnv); !errors.Is(err, ErrOrderParticipantNotFound) {
@@ -732,10 +733,22 @@ func TestShipmentUpdatedBuyerEmailsDedupOutOfOrderAndReturnDirection(t *testing.
 		t.Fatalf("RETURN delivered must not suppress forward order.delivered email; got %d emails", got)
 	}
 
-	// 8. SMTP transient failure during delivered email dedup still delivers exactly 1 email after retry.
+	// 8. SMTP transient failure during delivered email delivery still delivers exactly 1 email after retry.
 	repo.participants["ord-sh-4"] = store.OrderParticipant{OrderID: "ord-sh-4", BuyerID: "buyer-sh", ShopID: "shop-sh", OrderCode: "NM-SH-4"}
 	beforeMails = len(mail.sent)
 	mail.err = errors.New("smtp temporary failure")
+	ordDeliv4, _ := json.Marshal(map[string]any{
+		"order_id":      "ord-sh-4",
+		"order_code":    "NM-SH-4",
+		"buyer_id":      "buyer-sh",
+		"shop_id":       "shop-sh",
+		"tracking_code": "GHN-SH-4",
+	})
+	ordDeliv4Env := Envelope{EventID: "evt-ord-deliv-4", EventType: "order.delivered", Payload: ordDeliv4}
+	if _, err := svc.ProcessEvent(context.Background(), "order.delivered", ordDeliv4Env); err == nil {
+		t.Fatalf("expected SMTP error on first attempt")
+	}
+	mail.err = nil
 	ship4Payload, _ := json.Marshal(map[string]any{
 		"shipment_id":   "sh-deliv-4",
 		"order_id":      "ord-sh-4",
@@ -745,27 +758,15 @@ func TestShipmentUpdatedBuyerEmailsDedupOutOfOrderAndReturnDirection(t *testing.
 		"status":        "delivered",
 		"direction":     "FORWARD",
 	})
-	ship4Env := Envelope{EventID: "evt-sh-deliv-4", EventType: "shipment.updated", Payload: ship4Payload}
-	if _, err := svc.ProcessEvent(context.Background(), "shipment.updated", ship4Env); err == nil {
-		t.Fatalf("expected SMTP error on first attempt")
-	}
-	mail.err = nil
-	ordDeliv4, _ := json.Marshal(map[string]any{
-		"order_id":      "ord-sh-4",
-		"order_code":    "NM-SH-4",
-		"buyer_id":      "buyer-sh",
-		"shop_id":       "shop-sh",
-		"tracking_code": "GHN-SH-4",
-	})
-	if _, err := svc.ProcessEvent(context.Background(), "order.delivered", Envelope{
-		EventID:   "evt-ord-deliv-4",
-		EventType: "order.delivered",
-		Payload:   ordDeliv4,
+	if _, err := svc.ProcessEvent(context.Background(), "shipment.updated", Envelope{
+		EventID:   "evt-sh-deliv-4",
+		EventType: "shipment.updated",
+		Payload:   ship4Payload,
 	}); err != nil {
-		t.Fatalf("order.delivered 4 failed: %v", err)
+		t.Fatalf("shipment.updated delivered 4 failed: %v", err)
 	}
-	if _, err := svc.ProcessEvent(context.Background(), "shipment.updated", ship4Env); err != nil {
-		t.Fatalf("retry of evt-sh-deliv-4 failed: %v", err)
+	if _, err := svc.ProcessEvent(context.Background(), "order.delivered", ordDeliv4Env); err != nil {
+		t.Fatalf("retry of evt-ord-deliv-4 failed: %v", err)
 	}
 	if got := len(mail.sent) - beforeMails; got != 1 {
 		t.Fatalf("delivered email dedup under SMTP retry must send exactly 1 email, got %d", got)

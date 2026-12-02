@@ -305,3 +305,534 @@ func TestQAOrder4_05_StorefrontOrderCompletedNeverPromisesCoins(t *testing.T) {
 		}
 	}
 }
+
+func TestQAOrder4_13_ShipmentNotificationsSingleWithOrderCodeAndNoRedundantDesc(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("initial delivering + order.shipped sends 1 buyer notif and 1 email with NM order code", func(t *testing.T) {
+		for _, shipFirst := range []bool{true, false} {
+			svc, repo, mail := newQAOrder4NotifTestEnv()
+			orderCode := "NM-20261202-AFC06DDC"
+			repo.participants["ord-deliv-1"] = store.OrderParticipant{
+				OrderID:          "ord-deliv-1",
+				BuyerID:          "buyer-1",
+				ShopID:           "shop-1",
+				OrderCode:        orderCode,
+				StorefrontShopID: "shop-1",
+			}
+
+			shipUpdRaw, _ := json.Marshal(map[string]any{
+				"shipment_id":   "sh-1",
+				"order_id":      "ord-deliv-1",
+				"shop_id":       "shop-1",
+				"carrier_code":  "mock_express",
+				"tracking_code": "MOCK-26DB4BF0CDF4",
+				"status":        "delivering",
+				"direction":     "FORWARD",
+				"description":   "Đang vận chuyển",
+			})
+			ordShippedRaw, _ := json.Marshal(map[string]any{
+				"order_id":           "ord-deliv-1",
+				"order_code":         orderCode,
+				"buyer_id":           "buyer-1",
+				"shop_id":            "shop-1",
+				"storefront_shop_id": "shop-1",
+				"carrier_code":       "mock_express",
+				"tracking_code":      "MOCK-26DB4BF0CDF4",
+			})
+
+			events := []struct {
+				id, subj string
+				raw      []byte
+			}{
+				{"evt-sh-delivering", "shipment.updated", shipUpdRaw},
+				{"evt-ord-shipped", "order.shipped", ordShippedRaw},
+			}
+			if !shipFirst {
+				events[0], events[1] = events[1], events[0]
+			}
+			for _, ev := range events {
+				if _, err := svc.ProcessEvent(ctx, ev.subj, Envelope{
+					EventID:   ev.id,
+					EventType: ev.subj,
+					Payload:   ev.raw,
+				}); err != nil {
+					t.Fatalf("shipFirst=%v ProcessEvent(%s): %v", shipFirst, ev.subj, err)
+				}
+			}
+
+			buyerNotifs, _, total, _ := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20)
+			if total != 1 || len(buyerNotifs) != 1 {
+				t.Fatalf("shipFirst=%v expected 1 buyer in-app notification on delivering, got %d: %+v", shipFirst, total, buyerNotifs)
+			}
+			if len(mail.sent) != 1 {
+				t.Fatalf("shipFirst=%v expected 1 buyer email on delivering, got %d: %+v", shipFirst, len(mail.sent), mail.sent)
+			}
+			for _, text := range []string{
+				buyerNotifs[0].Title,
+				buyerNotifs[0].Body,
+				mail.sent[0].Subject,
+				mail.sent[0].Body,
+			} {
+				if !strings.Contains(text, orderCode) {
+					t.Errorf("shipFirst=%v missing order code %s in %q", shipFirst, orderCode, text)
+				}
+			}
+		}
+	})
+
+	t.Run("delivered + order.delivered sends 1 buyer notif and 1 email with NM code and no repeated sentence", func(t *testing.T) {
+		for _, shipFirst := range []bool{true, false} {
+			svc, repo, mail := newQAOrder4NotifTestEnv()
+			orderCode := "NM-20261202-3149847A"
+			repo.participants["ord-done-1"] = store.OrderParticipant{
+				OrderID:          "ord-done-1",
+				BuyerID:          "buyer-1",
+				ShopID:           "shop-1",
+				OrderCode:        orderCode,
+				StorefrontShopID: "shop-1",
+			}
+
+			shipDelivRaw, _ := json.Marshal(map[string]any{
+				"shipment_id":   "sh-done-1",
+				"order_id":      "ord-done-1",
+				"shop_id":       "shop-1",
+				"carrier_code":  "mock_express",
+				"tracking_code": "MOCK-F85417E88B13",
+				"status":        "delivered",
+				"direction":     "FORWARD",
+				"description":   "Giao hàng thành công",
+			})
+			ordDelivRaw, _ := json.Marshal(map[string]any{
+				"order_id":           "ord-done-1",
+				"order_code":         orderCode,
+				"buyer_id":           "buyer-1",
+				"shop_id":            "shop-1",
+				"storefront_shop_id": "shop-1",
+				"tracking_code":      "MOCK-F85417E88B13",
+			})
+
+			events := []struct {
+				id, subj string
+				raw      []byte
+			}{
+				{"evt-sh-delivered", "shipment.updated", shipDelivRaw},
+				{"evt-ord-delivered", "order.delivered", ordDelivRaw},
+			}
+			if !shipFirst {
+				events[0], events[1] = events[1], events[0]
+			}
+			for _, ev := range events {
+				if _, err := svc.ProcessEvent(ctx, ev.subj, Envelope{
+					EventID:   ev.id,
+					EventType: ev.subj,
+					Payload:   ev.raw,
+				}); err != nil {
+					t.Fatalf("shipFirst=%v ProcessEvent(%s): %v", shipFirst, ev.subj, err)
+				}
+			}
+
+			buyerNotifs, _, total, _ := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20)
+			if total != 1 || len(buyerNotifs) != 1 {
+				t.Fatalf("shipFirst=%v expected 1 buyer in-app notification on delivered, got %d: %+v", shipFirst, total, buyerNotifs)
+			}
+			if len(mail.sent) != 1 {
+				t.Fatalf("shipFirst=%v expected 1 buyer email on delivered, got %d: %+v", shipFirst, len(mail.sent), mail.sent)
+			}
+			for _, text := range []string{
+				buyerNotifs[0].Title,
+				buyerNotifs[0].Body,
+				mail.sent[0].Subject,
+				mail.sent[0].Body,
+			} {
+				if !strings.Contains(text, orderCode) {
+					t.Errorf("shipFirst=%v delivered message missing order code %s: %q", shipFirst, orderCode, text)
+				}
+				if strings.Contains(text, "Giao thành công. Giao hàng thành công") || strings.Contains(text, "Giao thành công. Giao thành công") {
+					t.Errorf("shipFirst=%v delivered message repeated status sentence: %q", shipFirst, text)
+				}
+			}
+		}
+	})
+
+	t.Run("forward returned suppresses buyer duplicate while preserving seller alert", func(t *testing.T) {
+		svc, _, mail := newQAOrder4NotifTestEnv()
+		orderCode := "NM-20261202-EA6F8376"
+
+		shipRetRaw, _ := json.Marshal(map[string]any{
+			"shipment_id":   "sh-ret-fwd",
+			"order_id":      "ord-1",
+			"shop_id":       "shop-1",
+			"carrier_code":  "ghn",
+			"tracking_code": "GHN-RET-FWD",
+			"status":        "returned",
+			"direction":     "FORWARD",
+			"description":   "Đã hoàn về kho",
+		})
+		ordRetRaw, _ := json.Marshal(map[string]any{
+			"order_id":    "ord-1",
+			"order_code":  orderCode,
+			"buyer_id":    "buyer-1",
+			"shop_id":     "shop-1",
+			"reason":      "Shipment update: returned",
+			"refund_only": false,
+		})
+		if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+			EventID: "evt-sh-fwd-ret", EventType: "shipment.updated", Payload: shipRetRaw,
+		}); err != nil {
+			t.Fatalf("shipment.updated returned: %v", err)
+		}
+		if _, err := svc.ProcessEvent(ctx, "order.returned", Envelope{
+			EventID: "evt-ord-fwd-ret", EventType: "order.returned", Payload: ordRetRaw,
+		}); err != nil {
+			t.Fatalf("order.returned: %v", err)
+		}
+
+		buyerNotifs, _, bTotal, _ := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20)
+		if bTotal != 1 || len(buyerNotifs) != 1 {
+			t.Fatalf("expected 1 buyer notification on forward returned, got %d: %+v", bTotal, buyerNotifs)
+		}
+		sellerNotifs, _, sTotal, _ := svc.ListNotifications(ctx, "seller-1", store.CategoryOrder, false, 1, 20)
+		if sTotal != 1 || len(sellerNotifs) != 1 {
+			t.Fatalf("expected 1 seller notification on forward returned, got %d: %+v", sTotal, sellerNotifs)
+		}
+		if !strings.Contains(sellerNotifs[0].Body, orderCode) {
+			t.Errorf("seller returned body missing order code %s: %q", orderCode, sellerNotifs[0].Body)
+		}
+		if strings.Contains(sellerNotifs[0].Body, "của bạn. Đã hoàn về kho") {
+			t.Errorf("seller returned body kept redundant description: %q", sellerNotifs[0].Body)
+		}
+		if len(mail.sent) != 2 {
+			t.Fatalf("expected 2 emails (1 buyer from order.returned + 1 seller from shipment.updated), got %d: %+v", len(mail.sent), mail.sent)
+		}
+	})
+
+	t.Run("shipping-only forward milestones keep NM code and drop only redundant description", func(t *testing.T) {
+		svc, repo, mail := newQAOrder4NotifTestEnv()
+		orderCode := "NM-20261202-EA6F8376"
+
+		// 1. picking with redundant description -> 1 buyer in-app with NM code, 0 email, no duplicate phrase.
+		pickRaw, _ := json.Marshal(map[string]any{
+			"shipment_id":   "sh-pick",
+			"order_id":      "ord-1",
+			"shop_id":       "shop-1",
+			"carrier_code":  "mock_express",
+			"tracking_code": "MOCK-PICK-1",
+			"status":        "picking",
+			"direction":     "FORWARD",
+			"description":   "Đang lấy hàng",
+		})
+		if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+			EventID: "evt-sh-pick", EventType: "shipment.updated", Payload: pickRaw,
+		}); err != nil {
+			t.Fatalf("picking: %v", err)
+		}
+		if len(mail.sent) != 0 {
+			t.Fatalf("picking must send 0 emails, got %d", len(mail.sent))
+		}
+		pickN := repo.notifs[len(repo.notifs)-1]
+		if !strings.Contains(pickN.Title, orderCode) || !strings.Contains(pickN.Body, orderCode) {
+			t.Errorf("picking missing order code %s: title=%q body=%q", orderCode, pickN.Title, pickN.Body)
+		}
+		if strings.Contains(pickN.Body, "Đang lấy hàng. Đang lấy hàng") {
+			t.Errorf("picking repeated status description: %q", pickN.Body)
+		}
+
+		// 2. failed with redundant description -> drops redundant phrase, keeps NM code in buyer + seller notifs & emails.
+		beforeM := len(mail.sent)
+		beforeN := len(repo.notifs)
+		failRedundantRaw, _ := json.Marshal(map[string]any{
+			"shipment_id":   "sh-fail-1",
+			"order_id":      "ord-1",
+			"shop_id":       "shop-1",
+			"carrier_code":  "ghn",
+			"tracking_code": "GHN-FAIL-1",
+			"status":        "failed",
+			"direction":     "FORWARD",
+			"description":   "Giao hàng không thành công",
+		})
+		if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+			EventID: "evt-sh-fail-redundant", EventType: "shipment.updated", Payload: failRedundantRaw,
+		}); err != nil {
+			t.Fatalf("failed redundant: %v", err)
+		}
+		if len(repo.notifs)-beforeN != 2 || len(mail.sent)-beforeM != 2 {
+			t.Fatalf("failed must send 2 notifs + 2 emails (buyer+seller), got notifs=%d mails=%d",
+				len(repo.notifs)-beforeN, len(mail.sent)-beforeM)
+		}
+		for _, n := range repo.notifs[beforeN:] {
+			if !strings.Contains(n.Title, orderCode) || !strings.Contains(n.Body, orderCode) {
+				t.Errorf("failed notif missing order code %s: title=%q body=%q", orderCode, n.Title, n.Body)
+			}
+			if strings.Count(strings.ToLower(n.Body), "không thành công") != 1 {
+				t.Errorf("failed notif repeated failure status: %q", n.Body)
+			}
+		}
+		for _, m := range mail.sent[beforeM:] {
+			if !strings.Contains(m.Subject, orderCode) || !strings.Contains(m.Body, orderCode) {
+				t.Errorf("failed email missing order code %s: subj=%q body=%q", orderCode, m.Subject, m.Body)
+			}
+		}
+
+		// 3. failed with meaningful carrier detail -> preserves detail + NM code.
+		beforeN = len(repo.notifs)
+		failDetailRaw, _ := json.Marshal(map[string]any{
+			"shipment_id":   "sh-fail-2",
+			"order_id":      "ord-1",
+			"shop_id":       "shop-1",
+			"carrier_code":  "ghn",
+			"tracking_code": "GHN-FAIL-1",
+			"status":        "failed",
+			"direction":     "FORWARD",
+			"description":   "Khách không nghe máy",
+		})
+		if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+			EventID: "evt-sh-fail-detail", EventType: "shipment.updated", Payload: failDetailRaw,
+		}); err != nil {
+			t.Fatalf("failed detail: %v", err)
+		}
+		for _, n := range repo.notifs[beforeN:] {
+			if !strings.Contains(n.Body, "Khách không nghe máy") || !strings.Contains(n.Body, orderCode) {
+				t.Errorf("failed notif must preserve meaningful carrier detail and NM code: %q", n.Body)
+			}
+		}
+
+		// 4. redelivery delivering (redelivery_count > 0) -> notifies buyer once with NM code (no order.shipped emitted).
+		beforeN = len(repo.notifs)
+		beforeM = len(mail.sent)
+		redelivRaw, _ := json.Marshal(map[string]any{
+			"shipment_id":      "sh-redeliv",
+			"order_id":         "ord-1",
+			"shop_id":          "shop-1",
+			"carrier_code":     "ghn",
+			"tracking_code":    "GHN-FAIL-1",
+			"status":           "delivering",
+			"direction":        "FORWARD",
+			"redelivery_count": 1,
+			"description":      "Đang giao hàng",
+		})
+		if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+			EventID: "evt-sh-redeliv", EventType: "shipment.updated", Payload: redelivRaw,
+		}); err != nil {
+			t.Fatalf("redelivery delivering: %v", err)
+		}
+		if len(repo.notifs)-beforeN != 1 || len(mail.sent)-beforeM != 1 {
+			t.Fatalf("redelivery delivering must send 1 buyer notif + 1 email, got notifs=%d mails=%d",
+				len(repo.notifs)-beforeN, len(mail.sent)-beforeM)
+		}
+		redelivN := repo.notifs[beforeN]
+		if !strings.Contains(redelivN.Title, orderCode) || !strings.Contains(redelivN.Body, orderCode) {
+			t.Errorf("redelivery notif missing NM code: title=%q body=%q", redelivN.Title, redelivN.Body)
+		}
+		if strings.Contains(redelivN.Body, "Đang giao hàng") {
+			t.Errorf("redelivery body kept redundant carrier description: %q", redelivN.Body)
+		}
+		if !strings.Contains(mail.sent[beforeM].Subject, orderCode) {
+			t.Errorf("redelivery email subject missing NM code: %q", mail.sent[beforeM].Subject)
+		}
+
+		// 5. returning -> keeps buyer in-app + seller in-app & email with NM code, drops redundant "Đang hoàn hàng".
+		beforeN = len(repo.notifs)
+		beforeM = len(mail.sent)
+		returningRaw, _ := json.Marshal(map[string]any{
+			"shipment_id":   "sh-returning",
+			"order_id":      "ord-1",
+			"shop_id":       "shop-1",
+			"carrier_code":  "ghn",
+			"tracking_code": "GHN-FAIL-1",
+			"status":        "returning",
+			"direction":     "FORWARD",
+			"description":   "Đang hoàn hàng",
+		})
+		if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+			EventID: "evt-sh-returning", EventType: "shipment.updated", Payload: returningRaw,
+		}); err != nil {
+			t.Fatalf("returning: %v", err)
+		}
+		if len(repo.notifs)-beforeN != 2 || len(mail.sent)-beforeM != 1 {
+			t.Fatalf("returning must send 2 notifs (buyer+seller) and 1 seller email, got notifs=%d mails=%d",
+				len(repo.notifs)-beforeN, len(mail.sent)-beforeM)
+		}
+		for _, n := range repo.notifs[beforeN:] {
+			if !strings.Contains(n.Title, orderCode) || !strings.Contains(n.Body, orderCode) {
+				t.Errorf("returning notif missing NM code: title=%q body=%q", n.Title, n.Body)
+			}
+			if strings.Contains(n.Body, "Đang hoàn hàng. Đang hoàn hàng") || strings.Contains(n.Body, "của bạn. Đang hoàn hàng") {
+				t.Errorf("returning body kept redundant description: %q", n.Body)
+			}
+		}
+	})
+
+	t.Run("RETURN direction stays notified with NM code and drops redundant status descriptions", func(t *testing.T) {
+		svc, repo, mail := newQAOrder4NotifTestEnv()
+		orderCode := "NM-20261202-EA6F8376"
+
+		for _, tc := range []struct {
+			id, status, desc string
+			wantKeepDesc     bool
+			wantEmails       int
+		}{
+			{"evt-ret-deliv", "delivering", "Đang giao hàng", false, 0},
+			{"evt-ret-done", "delivered", "Giao thành công", false, 0},
+			{"evt-ret-fail", "failed", "Không liên hệ được người gửi", true, 2},
+		} {
+			beforeN, beforeM := len(repo.notifs), len(mail.sent)
+			raw, _ := json.Marshal(map[string]any{
+				"shipment_id":       "sh-ret-" + tc.status,
+				"order_id":          "ord-1",
+				"shop_id":           "shop-1",
+				"carrier_code":      "ghn",
+				"tracking_code":     "GHN-RET-1",
+				"status":            tc.status,
+				"direction":         "RETURN",
+				"return_request_id": "rr-1",
+				"description":       tc.desc,
+			})
+			if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+				EventID: tc.id, EventType: "shipment.updated", Payload: raw,
+			}); err != nil {
+				t.Fatalf("RETURN %s: %v", tc.status, err)
+			}
+			if len(repo.notifs) == beforeN {
+				t.Fatalf("RETURN %s must still produce in-app notification(s)", tc.status)
+			}
+			if len(mail.sent)-beforeM != tc.wantEmails {
+				t.Fatalf("RETURN %s emails = %d, want %d", tc.status, len(mail.sent)-beforeM, tc.wantEmails)
+			}
+			for _, n := range repo.notifs[beforeN:] {
+				if !strings.Contains(n.Title, orderCode) || !strings.Contains(n.Body, orderCode) {
+					t.Errorf("RETURN %s notif missing NM code: title=%q body=%q", tc.status, n.Title, n.Body)
+				}
+				if tc.wantKeepDesc && !strings.Contains(n.Body, tc.desc) {
+					t.Errorf("RETURN %s must keep meaningful description %q: %q", tc.status, tc.desc, n.Body)
+				}
+				if !tc.wantKeepDesc && strings.Contains(n.Body, tc.desc) {
+					t.Errorf("RETURN %s must drop redundant description %q: %q", tc.status, tc.desc, n.Body)
+				}
+			}
+			for _, m := range mail.sent[beforeM:] {
+				if !strings.Contains(m.Subject, orderCode) {
+					t.Errorf("RETURN %s email subject missing NM code: %q", tc.status, m.Subject)
+				}
+			}
+		}
+	})
+
+	t.Run("missing cached OrderCode falls back cleanly via friendlyOrderCode without leaking raw UUID", func(t *testing.T) {
+		svc, repo, _ := newQAOrder4NotifTestEnv()
+		rawUUID := "c440a4b1-1111-4222-8333-444444445555"
+		repo.participants[rawUUID] = store.OrderParticipant{
+			OrderID:   rawUUID,
+			BuyerID:   "buyer-1",
+			ShopID:    "shop-1",
+			OrderCode: "", // legacy participant missing NM code
+		}
+		raw, _ := json.Marshal(map[string]any{
+			"shipment_id":   "sh-legacy",
+			"order_id":      rawUUID,
+			"shop_id":       "shop-1",
+			"carrier_code":  "ghn",
+			"tracking_code": "GHN-LEG-1",
+			"status":        "picking",
+			"direction":     "FORWARD",
+			"description":   "Đang lấy hàng",
+		})
+		if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+			EventID: "evt-sh-legacy", EventType: "shipment.updated", Payload: raw,
+		}); err != nil {
+			t.Fatalf("legacy picking: %v", err)
+		}
+		n := repo.notifs[len(repo.notifs)-1]
+		if strings.Contains(n.Title+n.Body, rawUUID) {
+			t.Errorf("must not leak raw UUID: title=%q body=%q", n.Title, n.Body)
+		}
+		if !strings.Contains(n.Title, "#44445555") || !strings.Contains(n.Body, "#44445555") {
+			t.Errorf("expected friendlyOrderCode fallback #44445555, got title=%q body=%q", n.Title, n.Body)
+		}
+	})
+}
+
+func TestManager09_SameCreatedAtOrderBySeqDesc(t *testing.T) {
+	svc, repo, _ := newQAOrder4NotifTestEnv()
+	repo.sortDesc = true
+	ctx := context.Background()
+
+	sameOccurredAt := "2026-12-02T08:30:00Z"
+	createdPayload, _ := json.Marshal(map[string]any{
+		"checkout_group_id": "grp-cod-seq",
+		"order_id":          "ord-cod-seq",
+		"order_code":        "NM-20261202-CODSEQ",
+		"buyer_id":          "buyer-1",
+		"shop_id":           "shop-1",
+		"payment_method":    "COD",
+		"total_payable_vnd": 250000,
+	})
+	if _, err := svc.ProcessEvent(ctx, "order.created", Envelope{
+		EventID:    "evt-m09-created",
+		EventType:  "order.created",
+		OccurredAt: sameOccurredAt,
+		Payload:    createdPayload,
+	}); err != nil {
+		t.Fatalf("order.created: %v", err)
+	}
+
+	confirmedPayload, _ := json.Marshal(map[string]any{
+		"checkout_group_id": "grp-cod-seq",
+		"order_id":          "ord-cod-seq",
+		"order_code":        "NM-20261202-CODSEQ",
+		"buyer_id":          "buyer-1",
+		"shop_id":           "shop-1",
+		"payment_method":    "COD",
+		"total_payable_vnd": 250000,
+	})
+	if _, err := svc.ProcessEvent(ctx, "order.confirmed", Envelope{
+		EventID:    "evt-m09-confirmed",
+		EventType:  "order.confirmed",
+		OccurredAt: sameOccurredAt,
+		Payload:    confirmedPayload,
+	}); err != nil {
+		t.Fatalf("order.confirmed: %v", err)
+	}
+
+	// Simulate UUIDv4 inversion: created gets a higher UUID than confirmed while sharing CreatedAt.
+	repo.mu.Lock()
+	for i := range repo.notifs {
+		if repo.notifs[i].UserID != "buyer-1" {
+			continue
+		}
+		switch repo.notifs[i].EventID {
+		case "evt-m09-created":
+			repo.notifs[i].ID = "ffffffff-ffff-4fff-8fff-ffffffffffff"
+		case "evt-m09-confirmed":
+			repo.notifs[i].ID = "00000000-0000-4000-8000-000000000001"
+		}
+	}
+	repo.mu.Unlock()
+
+	notifs, unread, total, err := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20)
+	if err != nil {
+		t.Fatalf("ListNotifications: %v", err)
+	}
+	if total != 2 || unread != 2 || len(notifs) != 2 {
+		t.Fatalf("expected 2 buyer notifications, got len=%d unread=%d total=%d", len(notifs), unread, total)
+	}
+	if !notifs[0].CreatedAt.Equal(notifs[1].CreatedAt) {
+		t.Fatalf("expected identical CreatedAt, got %v vs %v", notifs[0].CreatedAt, notifs[1].CreatedAt)
+	}
+	if notifs[0].Seq <= notifs[1].Seq {
+		t.Fatalf("expected confirmed notification to have higher Seq, got [0].Seq=%d [1].Seq=%d", notifs[0].Seq, notifs[1].Seq)
+	}
+	if notifs[0].EventID != "evt-m09-confirmed" || notifs[1].EventID != "evt-m09-created" {
+		t.Fatalf("same created_at must return confirmed before created, got [%q, %q]", notifs[0].Title, notifs[1].Title)
+	}
+
+	// Page 1 and page 2 with pageSize=1 remain deterministic across offset pagination.
+	p1, _, _, err := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 1)
+	if err != nil || len(p1) != 1 || p1[0].EventID != "evt-m09-confirmed" {
+		t.Fatalf("page 1 mismatch: %+v err=%v", p1, err)
+	}
+	p2, _, _, err := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 2, 1)
+	if err != nil || len(p2) != 1 || p2[0].EventID != "evt-m09-created" {
+		t.Fatalf("page 2 mismatch: %+v err=%v", p2, err)
+	}
+}

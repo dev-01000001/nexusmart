@@ -31,6 +31,7 @@ type Notification struct {
 	DedupKey  string
 	IsRead    bool
 	CreatedAt time.Time
+	Seq       int64
 }
 
 // Preferences represents a user's channel preferences across notification categories.
@@ -508,6 +509,7 @@ func fromDBNotification(r db.Notification) Notification {
 		DedupKey:  r.DedupKey,
 		IsRead:    r.IsRead,
 		CreatedAt: r.CreatedAt.Time.UTC(),
+		Seq:       r.Seq,
 	}
 }
 

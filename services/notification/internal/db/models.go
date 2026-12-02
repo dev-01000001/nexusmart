@@ -29,6 +29,7 @@ type Notification struct {
 	IsRead    bool
 	CreatedAt pgtype.Timestamptz
 	DedupKey  string
+	Seq       int64
 }
 
 type NotificationEmailDedup struct {

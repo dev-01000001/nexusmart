@@ -2363,6 +2363,7 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 type shipmentUpdatedPayload struct {
 	ShipmentID       string `json:"shipment_id"`
 	OrderID          string `json:"order_id"`
+	OrderCode        string `json:"order_code"`
 	ShopID           string `json:"shop_id"`
 	StorefrontShopID string `json:"storefront_shop_id"`
 	BuyerID          string `json:"buyer_id"`
@@ -2381,9 +2382,11 @@ func buildShipmentUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, e
 		return nil, fmt.Errorf("%w: invalid shipment.updated payload", ErrMalformedPayload)
 	}
 	p.OrderID = strings.TrimSpace(p.OrderID)
+	p.OrderCode = strings.TrimSpace(p.OrderCode)
 	p.BuyerID = strings.TrimSpace(p.BuyerID)
 	p.ShopID = strings.TrimSpace(p.ShopID)
 	p.StorefrontShopID = strings.TrimSpace(p.StorefrontShopID)
+	p.CarrierCode = strings.TrimSpace(p.CarrierCode)
 	p.TrackingCode = strings.TrimSpace(p.TrackingCode)
 
 	dir := strings.ToUpper(strings.TrimSpace(p.Direction))
@@ -2391,32 +2394,34 @@ func buildShipmentUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, e
 		dir = "FORWARD"
 	}
 	st := strings.ToLower(strings.TrimSpace(p.Status))
+
+	// qa-order4-13: FORWARD milestones that already emit a dedicated order.* buyer notification
+	// (order.shipped for initial delivering, order.delivered for delivered, order.returned for returned)
+	// must not send a duplicate buyer notification/email from shipment.updated. Redelivery
+	// (delivering with redelivery_count > 0) stays notified because order is already SHIPPING and
+	// does not re-emit order.shipped. Shipping-only milestones (created, picking, failed, returning,
+	// cancelled), seller alerts (failed, returning, returned), and all RETURN shipments are preserved.
+	skipBuyer := dir == "FORWARD" && (st == "delivered" || st == "returned" || (st == "delivering" && p.RedeliveryCount <= 0))
 	needsSeller := st == "failed" || st == "returning" || st == "returned"
+	if skipBuyer && !needsSeller {
+		return &eventPlan{}, nil
+	}
 
 	buildDeliveries := func(orderCode string) []recipientDelivery {
 		orderRef := orderLabel(orderCode, p.OrderID)
-		trackingRef := p.TrackingCode
-		if trackingRef == "" {
-			trackingRef = orderRef
-		}
-		carrierSuffix := ""
-		if strings.TrimSpace(p.CarrierCode) != "" {
-			carrierSuffix = fmt.Sprintf(" (%s)", carrierLabel(p.CarrierCode))
-		}
-		descSuffix := ""
-		if desc := strings.TrimSpace(p.Description); desc != "" {
-			descSuffix = " " + desc
-		}
-
 		if dir == "RETURN" {
-			return buildReturnShipmentDeliveries(p, st, orderRef, trackingRef, carrierSuffix, descSuffix, needsSeller, now)
+			statusLabel := returnShipmentStatusLabel(st)
+			descSuffix := formatShipmentDescSuffix(st, statusLabel, p.Description)
+			return buildReturnShipmentDeliveries(p, st, orderRef, statusLabel, descSuffix, needsSeller, now)
 		}
-		return buildForwardShipmentDeliveries(p, st, orderRef, trackingRef, carrierSuffix, descSuffix, needsSeller, now)
+		statusLabel := shipmentStatusLabel(st)
+		descSuffix := formatShipmentDescSuffix(st, statusLabel, p.Description)
+		return buildForwardShipmentDeliveries(p, st, orderRef, statusLabel, descSuffix, skipBuyer, needsSeller, now)
 	}
 
 	plan := &eventPlan{
 		lookupOrderID: p.OrderID,
-		deliveries:    buildDeliveries(""),
+		deliveries:    buildDeliveries(p.OrderCode),
 	}
 	plan.applyParticipant = func(part store.OrderParticipant, found bool) {
 		if !found {
@@ -2431,78 +2436,187 @@ func buildShipmentUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, e
 		if p.StorefrontShopID == "" {
 			p.StorefrontShopID = part.StorefrontShopID
 		}
-		plan.deliveries = buildDeliveries(part.OrderCode)
+		if friendlyOrderCode(p.OrderCode) == "" && friendlyOrderCode(part.OrderCode) != "" {
+			p.OrderCode = part.OrderCode
+		}
+		plan.deliveries = buildDeliveries(p.OrderCode)
 	}
 	return plan, nil
 }
 
-func buildForwardShipmentDeliveries(
-	p shipmentUpdatedPayload,
-	st, orderRef, trackingRef, carrierSuffix, descSuffix string,
-	needsSeller bool,
-	now time.Time,
-) []recipientDelivery {
-	statusLabel := shipmentStatusLabel(st)
-	var buyerBody string
-	if st == "failed" {
-		buyerBody = fmt.Sprintf("Vận đơn %s%s giao hàng không thành công. Bạn có thể yêu cầu giao lại trong chi tiết đơn hàng.%s", trackingRef, carrierSuffix, descSuffix)
-	} else {
-		buyerBody = fmt.Sprintf("Vận đơn %s%s cập nhật trạng thái: %s.%s", trackingRef, carrierSuffix, statusLabel, descSuffix)
+func formatShipmentParcelClause(trackingCode, carrierCode string) string {
+	tracking := strings.TrimSpace(trackingCode)
+	carrier := strings.TrimSpace(carrierCode)
+	switch {
+	case tracking != "" && carrier != "":
+		return fmt.Sprintf(" (vận đơn %s, %s)", tracking, carrierLabel(carrier))
+	case tracking != "":
+		return fmt.Sprintf(" (vận đơn %s)", tracking)
+	case carrier != "":
+		return fmt.Sprintf(" (%s)", carrierLabel(carrier))
+	default:
+		return ""
 	}
+}
 
-	var buyerEmail *mailer.Message
-	var dedupKey string
-	switch st {
+func formatReturnShipmentParcelPrefix(trackingCode, carrierCode string) string {
+	tracking := strings.TrimSpace(trackingCode)
+	carrier := strings.TrimSpace(carrierCode)
+	switch {
+	case tracking != "" && carrier != "":
+		return fmt.Sprintf("Vận đơn trả hàng %s (%s)", tracking, carrierLabel(carrier))
+	case tracking != "":
+		return fmt.Sprintf("Vận đơn trả hàng %s", tracking)
+	case carrier != "":
+		return fmt.Sprintf("Vận đơn trả hàng (%s)", carrierLabel(carrier))
+	default:
+		return "Vận đơn trả hàng"
+	}
+}
+
+func formatShipmentDescSuffix(st, statusLabel, desc string) string {
+	trimmed := strings.TrimSpace(desc)
+	if isRedundantShipmentDescription(st, statusLabel, trimmed) {
+		return ""
+	}
+	return " " + trimmed
+}
+
+func normalizeShipmentDescKey(s string) string {
+	s = strings.TrimSpace(s)
+	s = strings.TrimRight(s, ".!?:; ")
+	return strings.Join(strings.Fields(strings.ToLower(s)), " ")
+}
+
+func isRedundantShipmentDescription(st, statusLabel, desc string) bool {
+	norm := normalizeShipmentDescKey(desc)
+	if norm == "" {
+		return true
+	}
+	if norm == normalizeShipmentDescKey(statusLabel) {
+		return true
+	}
+	if norm == strings.ToLower(strings.TrimSpace(st)) {
+		return true
+	}
+	if fwdLabel, ok := knownShipmentStatusLabel(st); ok && norm == normalizeShipmentDescKey(fwdLabel) {
+		return true
+	}
+	if retLabel, ok := knownReturnShipmentStatusLabel(st); ok && norm == normalizeShipmentDescKey(retLabel) {
+		return true
+	}
+	if norm == "cập nhật trạng thái vận đơn" || norm == "đang cập nhật" {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(st)) {
+	case "created":
+		switch norm {
+		case "tạo vận đơn thành công", "vận đơn đã được tạo", "đã tạo đơn vận chuyển":
+			return true
+		}
+	case "picking":
+		switch norm {
+		case "chờ lấy hàng", "đơn vị vận chuyển đang lấy hàng", "đang đến lấy hàng":
+			return true
+		}
 	case "delivering":
-		buyerEmail = &mailer.Message{
-			Subject: fmt.Sprintf("NexusMart - Đơn hàng đang được vận chuyển (%s)", trackingRef),
-			Body:    buyerBody + "\n",
+		switch norm {
+		case "đang giao", "đang giao hàng", "đơn vị vận chuyển đang giao hàng", "đang trên đường giao hàng", "đang giao lại":
+			return true
 		}
 	case "delivered":
-		dedupKey = deliveredEmailDedupKey(p.OrderID)
-		buyerEmail = &mailer.Message{
-			Subject: fmt.Sprintf("NexusMart - Giao hàng thành công (%s)", trackingRef),
-			Body:    buyerBody + "\n",
+		switch norm {
+		case "giao hàng thành công", "đã giao hàng", "đã giao thành công", "đã giao hàng thành công":
+			return true
 		}
 	case "failed":
-		buyerEmail = &mailer.Message{
-			Subject: fmt.Sprintf("NexusMart - Giao hàng thất bại (%s)", trackingRef),
-			Body:    buyerBody + "\n",
+		switch norm {
+		case "giao hàng thất bại", "giao hàng không thành công", "giao không thành công", "phát không thành công":
+			return true
+		}
+	case "returning":
+		switch norm {
+		case "đang chuyển hoàn", "đang hoàn về kho", "đang hoàn về người gửi", "đang hoàn trả":
+			return true
+		}
+	case "returned":
+		switch norm {
+		case "đã hoàn hàng", "đã chuyển hoàn", "hoàn hàng thành công", "đã trả hàng về kho", "đã hoàn về người gửi":
+			return true
+		}
+	case "cancelled", "canceled":
+		switch norm {
+		case "đã hủy", "đã huỷ", "đã huỷ vận đơn", "vận đơn đã hủy", "vận đơn đã huỷ", "canceled", "cancelled":
+			return true
 		}
 	}
+	return false
+}
 
-	deliveries := []recipientDelivery{{
-		role:               "buyer",
-		userID:             p.BuyerID,
-		requireUser:        true,
-		category:           store.CategoryOrder,
-		emailDedupKey:      dedupKey,
-		resolveOrderSite:   true,
-		siteOrderID:        p.OrderID,
-		siteStorefrontShop: p.StorefrontShopID,
-		inApp: &store.Notification{
-			Category:  store.CategoryOrder,
-			Title:     fmt.Sprintf("Cập nhật vận chuyển: %s", statusLabel),
-			Body:      buyerBody,
-			CreatedAt: now,
-		},
-		email: buyerEmail,
-	}}
+func buildForwardShipmentDeliveries(
+	p shipmentUpdatedPayload,
+	st, orderRef, statusLabel, descSuffix string,
+	skipBuyer, needsSeller bool,
+	now time.Time,
+) []recipientDelivery {
+	parcelClause := formatShipmentParcelClause(p.TrackingCode, p.CarrierCode)
+	var deliveries []recipientDelivery
+
+	if !skipBuyer {
+		var buyerTitle, buyerBody string
+		var buyerEmail *mailer.Message
+		switch st {
+		case "failed":
+			buyerTitle = fmt.Sprintf("Đơn hàng %s: %s", orderRef, statusLabel)
+			buyerBody = fmt.Sprintf("Đơn hàng %s%s giao hàng không thành công. Bạn có thể yêu cầu giao lại trong chi tiết đơn hàng.%s", orderRef, parcelClause, descSuffix)
+			buyerEmail = &mailer.Message{
+				Subject: fmt.Sprintf("NexusMart - Giao hàng thất bại đơn hàng %s", orderRef),
+				Body:    buyerBody + "\n",
+			}
+		case "delivering":
+			buyerTitle = fmt.Sprintf("Đơn hàng %s đang được giao lại", orderRef)
+			buyerBody = fmt.Sprintf("Đơn hàng %s%s đang được giao lại (lần %d).%s", orderRef, parcelClause, p.RedeliveryCount, descSuffix)
+			buyerEmail = &mailer.Message{
+				Subject: fmt.Sprintf("NexusMart - Đơn hàng %s đang được giao lại", orderRef),
+				Body:    buyerBody + "\n",
+			}
+		default:
+			buyerTitle = fmt.Sprintf("Đơn hàng %s: %s", orderRef, statusLabel)
+			buyerBody = fmt.Sprintf("Đơn hàng %s%s cập nhật trạng thái: %s.%s", orderRef, parcelClause, statusLabel, descSuffix)
+		}
+
+		deliveries = append(deliveries, recipientDelivery{
+			role:               "buyer",
+			userID:             p.BuyerID,
+			requireUser:        true,
+			category:           store.CategoryOrder,
+			resolveOrderSite:   true,
+			siteOrderID:        p.OrderID,
+			siteStorefrontShop: p.StorefrontShopID,
+			inApp: &store.Notification{
+				Category:  store.CategoryOrder,
+				Title:     buyerTitle,
+				Body:      buyerBody,
+				CreatedAt: now,
+			},
+			email: buyerEmail,
+		})
+	}
 
 	if needsSeller {
 		var sellerTitle, sellerBody, sellerSubj string
 		switch st {
 		case "failed":
 			sellerTitle = fmt.Sprintf("Giao hàng thất bại cho đơn %s", orderRef)
-			sellerBody = fmt.Sprintf("Đơn hàng %s (vận đơn %s%s) giao hàng không thành công.%s", orderRef, trackingRef, carrierSuffix, descSuffix)
+			sellerBody = fmt.Sprintf("Đơn hàng %s%s giao hàng không thành công.%s", orderRef, parcelClause, descSuffix)
 			sellerSubj = fmt.Sprintf("NexusMart - Giao hàng thất bại đơn %s", orderRef)
 		case "returning":
 			sellerTitle = fmt.Sprintf("Đơn hàng %s đang hoàn về kho", orderRef)
-			sellerBody = fmt.Sprintf("Đơn hàng %s (vận đơn %s%s) đang trên đường hoàn về kho của bạn.%s", orderRef, trackingRef, carrierSuffix, descSuffix)
+			sellerBody = fmt.Sprintf("Đơn hàng %s%s đang trên đường hoàn về kho của bạn.%s", orderRef, parcelClause, descSuffix)
 			sellerSubj = fmt.Sprintf("NexusMart - Hàng đang hoàn về kho (%s)", orderRef)
 		case "returned":
 			sellerTitle = fmt.Sprintf("Hàng hoàn đơn %s đã về kho", orderRef)
-			sellerBody = fmt.Sprintf("Đơn hàng %s (vận đơn %s%s) đã hoàn về kho của bạn.%s", orderRef, trackingRef, carrierSuffix, descSuffix)
+			sellerBody = fmt.Sprintf("Đơn hàng %s%s đã hoàn về kho của bạn.%s", orderRef, parcelClause, descSuffix)
 			sellerSubj = fmt.Sprintf("NexusMart - Hàng hoàn đã về kho (%s)", orderRef)
 		}
 		deliveries = append(deliveries, recipientDelivery{
@@ -2528,18 +2642,18 @@ func buildForwardShipmentDeliveries(
 
 func buildReturnShipmentDeliveries(
 	p shipmentUpdatedPayload,
-	st, orderRef, trackingRef, carrierSuffix, descSuffix string,
+	st, orderRef, statusLabel, descSuffix string,
 	needsSeller bool,
 	now time.Time,
 ) []recipientDelivery {
-	statusLabel := returnShipmentStatusLabel(st)
-	buyerBody := fmt.Sprintf("Vận đơn trả hàng %s%s của đơn %s cập nhật trạng thái: %s.%s", trackingRef, carrierSuffix, orderRef, statusLabel, descSuffix)
+	returnParcel := formatReturnShipmentParcelPrefix(p.TrackingCode, p.CarrierCode)
+	body := fmt.Sprintf("%s của đơn hàng %s cập nhật trạng thái: %s.%s", returnParcel, orderRef, statusLabel, descSuffix)
 
 	var buyerEmail *mailer.Message
 	if st == "failed" {
 		buyerEmail = &mailer.Message{
-			Subject: fmt.Sprintf("NexusMart - Vận đơn trả hàng gặp sự cố (%s)", trackingRef),
-			Body:    buyerBody + "\n",
+			Subject: fmt.Sprintf("NexusMart - Vận đơn trả hàng đơn %s gặp sự cố", orderRef),
+			Body:    body + "\n",
 		}
 	}
 
@@ -2553,8 +2667,8 @@ func buildReturnShipmentDeliveries(
 		siteStorefrontShop: p.StorefrontShopID,
 		inApp: &store.Notification{
 			Category:  store.CategoryOrder,
-			Title:     fmt.Sprintf("Cập nhật vận đơn trả hàng: %s", statusLabel),
-			Body:      buyerBody,
+			Title:     fmt.Sprintf("Vận đơn trả hàng đơn %s: %s", orderRef, statusLabel),
+			Body:      body,
 			CreatedAt: now,
 		},
 		email: buyerEmail,
@@ -2562,7 +2676,6 @@ func buildReturnShipmentDeliveries(
 
 	if needsSeller {
 		sellerTitle := fmt.Sprintf("Cập nhật vận đơn trả hàng đơn %s: %s", orderRef, statusLabel)
-		sellerBody := fmt.Sprintf("Vận đơn trả hàng %s%s của đơn %s cập nhật trạng thái: %s.%s", trackingRef, carrierSuffix, orderRef, statusLabel, descSuffix)
 		deliveries = append(deliveries, recipientDelivery{
 			role:        "seller",
 			shopID:      p.ShopID,
@@ -2571,13 +2684,13 @@ func buildReturnShipmentDeliveries(
 			inApp: &store.Notification{
 				Category:  store.CategoryOrder,
 				Title:     sellerTitle,
-				Body:      sellerBody,
+				Body:      body,
 				Link:      sellerOrderLink(p.OrderID),
 				CreatedAt: now,
 			},
 			email: &mailer.Message{
 				Subject: fmt.Sprintf("NexusMart - Vận đơn trả hàng đơn %s: %s", orderRef, statusLabel),
-				Body:    sellerBody + "\n",
+				Body:    body + "\n",
 			},
 		})
 	}
