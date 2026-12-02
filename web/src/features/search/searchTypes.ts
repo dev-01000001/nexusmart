@@ -872,9 +872,45 @@ export function runFallbackProductSearch(
   };
 }
 
-export function recentSearchStorageKey(shopId: string | undefined, brandName: string): string {
-  const scope = (shopId || brandName || "site").trim();
-  return `nm_recent_search:${scope}`;
+export const RECENT_SEARCH_STORAGE_PREFIX = "nm_recent_search:";
+
+export interface SearchStorageLike {
+  readonly length: number;
+  key(index: number): string | null;
+  removeItem(key: string): void;
+}
+
+export function recentSearchStorageKey(
+  shopId: string | undefined,
+  brandName: string,
+  userId?: string | null
+): string {
+  const scope = shopId?.trim() || brandName.trim() || "site";
+  const actor = (userId ?? "").trim() || "guest";
+  return `${RECENT_SEARCH_STORAGE_PREFIX}${scope}:${actor}`;
+}
+
+/**
+ * Removes all NexusMart recent-search entries (`nm_recent_search:*`) from the given Web Storage.
+ * Safe in SSR, private browsing, or restricted storage contexts.
+ */
+export function clearRecentSearchStorage(storage: SearchStorageLike | null | undefined): number {
+  if (!storage) return 0;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const k = storage.key(i);
+      if (k && k.startsWith(RECENT_SEARCH_STORAGE_PREFIX)) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      storage.removeItem(k);
+    }
+    return keysToRemove.length;
+  } catch {
+    return 0;
+  }
 }
 
 export function parseRecentSearches(rawJson: string | null): string[] {

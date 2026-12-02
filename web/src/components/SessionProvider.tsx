@@ -13,6 +13,7 @@ import { usePathname } from "next/navigation";
 import { SESSION_EXPIRED_EVENT, api } from "@/lib/api";
 import type { Role, SessionUser } from "@/lib/server/session";
 import { safeInternalPath } from "@/features/account/accountTypes";
+import { clearRecentSearchStorage } from "@/features/search/searchTypes";
 
 export type { Role, SessionUser };
 
@@ -52,14 +53,24 @@ export function SessionProvider({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const [user, setUser] = useState<SessionUser | null>(initialUser);
+  const [user, setUserState] = useState<SessionUser | null>(initialUser);
   const [loading, setLoading] = useState(false);
   const expiringRef = useRef(false);
+  const userIdRef = useRef<string | null>(initialUser?.id ?? null);
+
+  const setUser = useCallback((nextUser: SessionUser | null) => {
+    const nextId = nextUser?.id ?? null;
+    if (userIdRef.current !== nextId && typeof window !== "undefined") {
+      clearRecentSearchStorage(window.sessionStorage);
+    }
+    userIdRef.current = nextId;
+    setUserState(nextUser);
+  }, []);
 
   // Sync client state whenever the server re-renders RootLayout (e.g. after router.refresh()).
   useEffect(() => {
     setUser(initialUser);
-  }, [initialUser]);
+  }, [initialUser, setUser]);
 
   useEffect(() => {
     if (user?.id) {
@@ -73,6 +84,7 @@ export function SessionProvider({
     const onExpired = () => {
       if (expiringRef.current) return;
       expiringRef.current = true;
+      clearRecentSearchStorage(window.sessionStorage);
       setUser(null);
       void fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
       const cleanPath = normalizeRoutePathname(pathname);
@@ -83,7 +95,7 @@ export function SessionProvider({
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
-  }, [pathname]);
+  }, [pathname, setUser]);
 
   const refreshSession = useCallback(async (): Promise<SessionUser | null> => {
     setLoading(true);
@@ -97,7 +109,7 @@ export function SessionProvider({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setUser]);
 
   const logout = useCallback(
     async (redirectTo?: string) => {
@@ -108,6 +120,9 @@ export function SessionProvider({
       } catch {
         // Still clear local session UI state if offline; cookies are cleared server-side.
       } finally {
+        if (typeof window !== "undefined") {
+          clearRecentSearchStorage(window.sessionStorage);
+        }
         setUser(null);
         const cleanPath = normalizeRoutePathname(pathname);
         const currentSearch = typeof window !== "undefined" ? window.location.search : "";
@@ -133,7 +148,7 @@ export function SessionProvider({
         }
       }
     },
-    [pathname]
+    [pathname, setUser]
   );
 
   const value = useMemo<SessionContextValue>(
@@ -145,7 +160,7 @@ export function SessionProvider({
       setUser,
       logout,
     }),
-    [user, loading, refreshSession, logout]
+    [user, loading, refreshSession, setUser, logout]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -49,7 +49,8 @@ export function SiteSearchBar({
   className,
 }: SiteSearchBarProps) {
   const router = useRouter();
-  const { isAuthenticated } = useSession();
+  const { user, isAuthenticated } = useSession();
+  const userId = user?.id ?? null;
   const listboxId = useId();
   const inputId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -57,7 +58,18 @@ export function SiteSearchBar({
   const trendingFetchedKeyRef = useRef<string | null>(null);
   const historyFetchedRef = useRef<boolean>(false);
 
-  const storageKey = useMemo(() => recentSearchStorageKey(shopId, brandName), [shopId, brandName]);
+  const shopScope = useMemo(
+    () => shopId?.trim() || brandName.trim() || "site",
+    [shopId, brandName]
+  );
+  const storageKey = useMemo(
+    () => recentSearchStorageKey(shopId, brandName, userId),
+    [shopId, brandName, userId]
+  );
+  const prevSessionRef = useRef<{ userId: string | null; storageKey: string }>({
+    userId,
+    storageKey,
+  });
 
   const [value, setValue] = useState(initialQuery);
   const [open, setOpen] = useState(false);
@@ -74,24 +86,38 @@ export function SiteSearchBar({
     setValue(initialQuery);
   }, [initialQuery]);
 
-  // Load recent search history from sessionStorage safely on mount / key change.
+  // Reset per-shop trending cache when switching shop context.
   useEffect(() => {
     trendingFetchedKeyRef.current = null;
     setTrendingQueries([]);
+  }, [shopScope]);
+
+  // Load recent search history for the active (shop, user) key; when userId changes
+  // (logout or account switch), reset local/server history and delete the previous session's key.
+  useEffect(() => {
+    const prev = prevSessionRef.current;
+    const userChanged = prev.userId !== userId;
+    prevSessionRef.current = { userId, storageKey };
+
+    if (userChanged) {
+      try {
+        window.sessionStorage.removeItem(prev.storageKey);
+      } catch {
+        // Storage may be unavailable in private browsing or restricted contexts.
+      }
+      setLocalRecentQueries([]);
+      setServerRecentQueries([]);
+      historyFetchedRef.current = false;
+      return;
+    }
+
     try {
       const raw = window.sessionStorage.getItem(storageKey);
       setLocalRecentQueries(parseRecentSearches(raw));
     } catch {
       setLocalRecentQueries([]);
     }
-  }, [storageKey]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setServerRecentQueries([]);
-      historyFetchedRef.current = false;
-    }
-  }, [isAuthenticated]);
+  }, [storageKey, userId]);
 
   const persistRecent = useCallback(
     (nextList: string[]) => {
@@ -114,7 +140,7 @@ export function SiteSearchBar({
     const trimmed = value.trim();
     if ((!open && !commandOpen) || trimmed.length > 0) return;
 
-    const needTrending = trendingFetchedKeyRef.current !== storageKey;
+    const needTrending = trendingFetchedKeyRef.current !== shopScope;
     const needHistory = isAuthenticated && !historyFetchedRef.current;
     if (!needTrending && !needHistory) return;
 
@@ -131,7 +157,7 @@ export function SiteSearchBar({
           if (!res.ok) return;
           const raw = (await res.json().catch(() => null)) as unknown;
           if (!controller.signal.aborted) {
-            trendingFetchedKeyRef.current = storageKey;
+            trendingFetchedKeyRef.current = shopScope;
             setTrendingQueries(normalizeSuggestResponse(raw).trending);
           }
         })
@@ -163,7 +189,7 @@ export function SiteSearchBar({
     return () => {
       controller.abort();
     };
-  }, [value, open, commandOpen, storageKey, isAuthenticated]);
+  }, [value, open, commandOpen, shopScope, isAuthenticated, userId]);
 
   // Close inline dropdown when clicking outside.
   useEffect(() => {

@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   addRecentSearch,
   buildSearchFilterUrl,
+  clearRecentSearchStorage,
   filterDistinctTrending,
   mergeRecentSearches,
   normalizeSearchHistoryResponse,
@@ -15,6 +16,7 @@ import {
   parseRecentSearches,
   parseSearchQueryParams,
   parseSuggestQuery,
+  RECENT_SEARCH_STORAGE_PREFIX,
   recentSearchStorageKey,
   resolveSearchPropSync,
   resolveSpellingSuggestion,
@@ -675,11 +677,36 @@ test("buildSearchFilterUrl omits defaults and encodes query parameters", () => {
   );
 });
 
-test("recent search history helpers deduplicate, cap at 6 and scope key by shopId", () => {
-  assert.equal(recentSearchStorageKey("shop-123", "Brand"), "nm_recent_search:shop-123");
+test("recent search history helpers deduplicate, cap at 6 and scope key by shopId and userId", () => {
+  assert.equal(recentSearchStorageKey("shop-123", "Brand"), "nm_recent_search:shop-123:guest");
   assert.equal(
     recentSearchStorageKey(undefined, "Xưởng Bạch Đằng"),
-    "nm_recent_search:Xưởng Bạch Đằng"
+    "nm_recent_search:Xưởng Bạch Đằng:guest"
+  );
+  assert.equal(
+    recentSearchStorageKey("shop-123", "Brand", "user-a"),
+    "nm_recent_search:shop-123:user-a"
+  );
+  assert.equal(
+    recentSearchStorageKey("shop-123", "Brand", "  user-b  "),
+    "nm_recent_search:shop-123:user-b"
+  );
+  assert.equal(
+    recentSearchStorageKey("shop-123", "Brand", null),
+    "nm_recent_search:shop-123:guest"
+  );
+  assert.equal(
+    recentSearchStorageKey("shop-123", "Brand", "   "),
+    "nm_recent_search:shop-123:guest"
+  );
+  assert.equal(recentSearchStorageKey("   ", "   ", undefined), "nm_recent_search:site:guest");
+  assert.notEqual(
+    recentSearchStorageKey("shop-123", "Brand", "user-a"),
+    recentSearchStorageKey("shop-123", "Brand", "user-b")
+  );
+  assert.notEqual(
+    recentSearchStorageKey("shop-123", "Brand", "user-a"),
+    recentSearchStorageKey("shop-123", "Brand", null)
   );
 
   let history = [];
@@ -1146,4 +1173,53 @@ test("Item 36: runFallbackProductSearch filters recursively across category bran
     categories
   );
   assert.equal(rootRes.total, 2);
+});
+
+test("Run6 #6: clearRecentSearchStorage wipes all nm_recent_search:* keys (including legacy keys) without touching unrelated sessionStorage entries", () => {
+  assert.equal(RECENT_SEARCH_STORAGE_PREFIX, "nm_recent_search:");
+  assert.equal(typeof clearRecentSearchStorage, "function");
+
+  const backing = new Map([
+    ["nm_recent_search:shop-1:user-a", JSON.stringify(["áo khoác"])],
+    ["nm_recent_search:shop-2:user-a", JSON.stringify(["giày chạy"])],
+    ["nm_recent_search:shop-1:guest", JSON.stringify(["mũ lưỡi trai"])],
+    ["nm_recent_search:legacy-shop", JSON.stringify(["cũ"])],
+    ["nm_pending_checkout:shop-1", JSON.stringify({ key: "k1" })],
+    ["other_app_key", "keep-me"],
+  ]);
+
+  const fakeStorage = {
+    get length() {
+      return backing.size;
+    },
+    key(index) {
+      return Array.from(backing.keys())[index] ?? null;
+    },
+    removeItem(k) {
+      backing.delete(k);
+    },
+  };
+
+  const removed = clearRecentSearchStorage(fakeStorage);
+  assert.equal(removed, 4);
+  assert.deepEqual(Array.from(backing.keys()).sort(), [
+    "nm_pending_checkout:shop-1",
+    "other_app_key",
+  ]);
+
+  // Safe on null/undefined or throwing storage (private browsing)
+  assert.equal(clearRecentSearchStorage(null), 0);
+  assert.equal(clearRecentSearchStorage(undefined), 0);
+  assert.equal(
+    clearRecentSearchStorage({
+      get length() {
+        throw new Error("SecurityError");
+      },
+      key() {
+        return null;
+      },
+      removeItem() {},
+    }),
+    0
+  );
 });

@@ -14,11 +14,13 @@ export type {
   SiteSearchResultsProps,
 } from "./searchTypes";
 export {
+  RECENT_SEARCH_STORAGE_PREFIX,
   SEARCH_PRICE_PRESETS,
   SEARCH_SORT_LABELS,
   VALID_SEARCH_SORTS,
   addRecentSearch,
   buildSearchFilterUrl,
+  clearRecentSearchStorage,
   normalizeSearchResponse,
   normalizeSearchSort,
   normalizeSuggestResponse,
