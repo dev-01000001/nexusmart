@@ -75,12 +75,6 @@ type UpdateUserRoleInput struct {
 	Reason       string
 }
 
-// ChangePasswordInput defines the input for an authenticated user changing their own password (F13).
-type ChangePasswordInput struct {
-	CurrentPassword string
-	NewPassword     string
-}
-
 // RequestShopSuspensionInput defines the input for requesting 2-person shop suspension (F11).
 type RequestShopSuspensionInput struct {
 	ShopID string
@@ -649,49 +643,53 @@ func (s *Server) UpdateUserRole(ctx context.Context, input UpdateUserRoleInput) 
 	return updated, nil
 }
 
-// changePassword allows an authenticated user to change their own password, revoking active sessions
-// and recording a password_changed activity log without sensitive fields (F13).
-func (s *Server) changePassword(ctx context.Context, input ChangePasswordInput) error {
+// ChangePassword implements UserService.ChangePassword (UC-B19 / F13).
+// Allows an authenticated user to change their own password, revoking all active sessions
+// (per-user revoked_before + all refresh tokens), recording a password_changed activity log
+// without sensitive fields, emitting user.password_changed via outbox, and signaling reauth_required=true.
+func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordRequest) (*userv1.ChangePasswordResponse, error) {
 	claims, err := s.requireAuthClaims(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if claims.Service != "" {
-		return status.Error(codes.PermissionDenied, "service identity not allowed for password change")
+		return nil, status.Error(codes.PermissionDenied, "service identity not allowed for password change")
 	}
 	userID := claims.UserID()
 	if !isValidUUID(userID) {
-		return status.Error(codes.NotFound, "user not found")
+		return nil, status.Error(codes.NotFound, "user not found")
 	}
-	if input.CurrentPassword == "" {
-		return status.Error(codes.InvalidArgument, "current_password is required")
+	currentPassword := req.GetCurrentPassword()
+	newPassword := req.GetNewPassword()
+	if currentPassword == "" {
+		return nil, status.Error(codes.InvalidArgument, "current_password is required")
 	}
-	if err := password.ValidateStrength(input.NewPassword); err != nil {
-		return status.Error(codes.InvalidArgument, err.Error())
+	if err := password.ValidateStrength(newPassword); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
 	existing, err := s.store.GetUserByID(ctx, userID)
 	if err != nil {
 		if isNotFoundErr(err) {
-			return status.Error(codes.NotFound, "user not found")
+			return nil, status.Error(codes.NotFound, "user not found")
 		}
-		return status.Error(codes.Internal, "failed to load user")
+		return nil, status.Error(codes.Internal, "failed to load user")
 	}
 	if existing.Status == StatusLocked {
-		return status.Error(codes.PermissionDenied, lockedAccountMessage(existing.LockReason))
+		return nil, status.Error(codes.PermissionDenied, lockedAccountMessage(existing.LockReason))
 	}
 	if existing.Status != StatusActive {
-		return status.Error(codes.FailedPrecondition, "account is not active")
+		return nil, status.Error(codes.FailedPrecondition, "account is not active")
 	}
 
-	ok, err := s.hasher.Verify(input.CurrentPassword, existing.PasswordHash)
+	ok, err := s.hasher.Verify(currentPassword, existing.PasswordHash)
 	if err != nil || !ok {
-		return status.Error(codes.InvalidArgument, "INVALID_CURRENT_PASSWORD: current password is incorrect")
+		return nil, status.Error(codes.InvalidArgument, "INVALID_CURRENT_PASSWORD: current password is incorrect")
 	}
 
-	newHash, err := s.hasher.Hash(input.NewPassword)
+	newHash, err := s.hasher.Hash(newPassword)
 	if err != nil {
-		return status.Error(codes.Internal, "failed to hash password")
+		return nil, status.Error(codes.Internal, "failed to hash password")
 	}
 
 	rawIP := auditIPFromContext(ctx, claims, "")
@@ -752,14 +750,17 @@ func (s *Server) changePassword(ctx context.Context, input ChangePasswordInput) 
 	})
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
-			return err
+			return nil, err
 		}
-		return status.Error(codes.Internal, "failed to change password")
+		return nil, status.Error(codes.Internal, "failed to change password")
 	}
 
 	s.notifyOutbox()
 	s.log.InfoContext(ctx, "user password changed", slog.String("user_id", userID))
-	return nil
+	return &userv1.ChangePasswordResponse{
+		Ok:             true,
+		ReauthRequired: true,
+	}, nil
 }
 
 func insertPasswordChangedOutboxTx(
@@ -785,21 +786,6 @@ func insertPasswordChangedOutboxTx(
 		Traceparent: traceparent,
 		PayloadJSON: payloadBytes,
 	})
-}
-
-// ChangePassword implements UserService.ChangePassword (UC-B19 / F13).
-// Revokes all active sessions (per-user revoked_before + all refresh tokens) and signals reauth_required=true.
-func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordRequest) (*userv1.ChangePasswordResponse, error) {
-	if err := s.changePassword(ctx, ChangePasswordInput{
-		CurrentPassword: req.GetCurrentPassword(),
-		NewPassword:     req.GetNewPassword(),
-	}); err != nil {
-		return nil, err
-	}
-	return &userv1.ChangePasswordResponse{
-		Ok:             true,
-		ReauthRequired: true,
-	}, nil
 }
 
 // RequestShopSuspension creates a PENDING two-person approval request to suspend an ACTIVE shop (F11).

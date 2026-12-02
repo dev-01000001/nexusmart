@@ -633,10 +633,6 @@ func sanitizeDisplayLabel(raw string) string {
 	return trimmed
 }
 
-func formatPercentVI(pct float64) string {
-	return strings.Replace(fmt.Sprintf("%.1f%%", pct), ".", ",", 1)
-}
-
 func buildSellerReportNarrative(shopName, period, question string, m SellerReportMetrics) string {
 	periodLabel := "7 ngày qua"
 	switch period {
@@ -655,7 +651,8 @@ func buildSellerReportNarrative(shopName, period, question string, m SellerRepor
 		b.WriteString(fmt.Sprintf("Báo cáo kinh doanh cửa hàng (%s):\n", periodLabel))
 	}
 	b.WriteString(fmt.Sprintf("- Tổng đơn hàng: %d (hoàn tất: %d, đã hủy: %d, tỷ lệ hủy: %s).\n",
-		m.TotalOrders, m.CompletedOrders, m.CancelledOrders, formatPercentVI(m.CancelRatePct)))
+		m.TotalOrders, m.CompletedOrders, m.CancelledOrders,
+		strings.Replace(fmt.Sprintf("%.1f%%", m.CancelRatePct), ".", ",", 1)))
 	b.WriteString(fmt.Sprintf("- Doanh thu gộp: %s.\n", formatVND(m.GrossRevenueVND)))
 	b.WriteString(fmt.Sprintf("- Số dư khả dụng: %s | Số dư chờ đối soát (ký quỹ): %s.",
 		formatVND(m.AvailableBalanceVND), formatVND(m.PendingBalanceVND)))

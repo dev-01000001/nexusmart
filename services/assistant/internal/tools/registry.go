@@ -610,11 +610,9 @@ func (r *Registry) resolveSKUForCart(ctx context.Context, scopedShop, rawSKU str
 
 	// Fallback: resolve human-readable sku_code (e.g. GML-AC01-S) within scopedShop via catalog search,
 	// then verify authoritative ownership/active/stock via GetSKU.
+	// Note: if r.productRet == nil, the scopedShop != "" check above already exited, so scopedShop == "" here.
 	if r.productRet == nil {
-		if scopedShop == "" {
-			return nil, nil
-		}
-		return nil, retriever.ErrSKUNotFound
+		return nil, nil
 	}
 	hits, _, err := r.productRet.Search(ctx, retriever.SearchQuery{
 		Query:    rawSKU,
