@@ -852,14 +852,21 @@ export function SellerOverviewClient({
               />
 
               <Card aria-label="Biểu đồ báo cáo doanh thu">
-                <CardHeader className="gap-3 border-b border-border pb-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
+                <CardHeader className="grid-cols-1 gap-3 border-b border-border pb-4">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
                       <CardTitle>{chartConfig.metricName}</CardTitle>
                       <p className="mt-0.5 text-xs text-muted-foreground">Tối đa 366 ngày</p>
                     </div>
-                    <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as MetricTabKey)}>
-                      <TabsList aria-label="Chỉ số theo ngày">
+                    <Tabs
+                      value={activeTab}
+                      onValueChange={(v) => setActiveTab(v as MetricTabKey)}
+                      className="min-w-0 max-w-full"
+                    >
+                      <TabsList
+                        aria-label="Chỉ số theo ngày"
+                        className="max-w-full flex-wrap group-data-[orientation=horizontal]/tabs:h-auto"
+                      >
                         <TabsTrigger value="netRevenue">Doanh thu thuần</TabsTrigger>
                         <TabsTrigger value="gmv">Tổng giá trị đơn hàng</TabsTrigger>
                         <TabsTrigger value="orders">Số đơn hàng</TabsTrigger>

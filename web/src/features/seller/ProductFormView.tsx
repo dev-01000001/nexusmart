@@ -1213,28 +1213,28 @@ export function ProductFormView({
 
             {/* Card 4: Tùy chọn & Biến thể SKU (Shopify-style) */}
             <Card aria-labelledby="prod-variants-heading">
-              <CardHeader>
-                <CardTitle id="prod-variants-heading">Biến thể &amp; SKU</CardTitle>
-                <CardDescription className="tabular-nums">
-                  {formatInt(skuRows.length)} SKU · Tồn kho: {formatInt(totalStock)} sản phẩm
-                </CardDescription>
-                <CardAction>
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      type="number"
-                      min={0}
-                      step={1}
-                      placeholder="Số lượng"
-                      value={bulkStockStr}
-                      onChange={(e) => setBulkStockStr(e.target.value)}
-                      aria-label="Số lượng tồn kho áp dụng hàng loạt"
-                      className="h-8 w-28 text-right tabular-nums"
-                    />
-                    <Button type="button" variant="outline" size="sm" onClick={handleBulkStock}>
-                      Đặt tồn kho đồng loạt
-                    </Button>
-                  </div>
-                </CardAction>
+              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-1">
+                  <CardTitle id="prod-variants-heading">Biến thể &amp; SKU</CardTitle>
+                  <CardDescription className="tabular-nums">
+                    {formatInt(skuRows.length)} SKU · Tồn kho: {formatInt(totalStock)} sản phẩm
+                  </CardDescription>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
+                  <Input
+                    type="number"
+                    min={0}
+                    step={1}
+                    placeholder="Số lượng"
+                    value={bulkStockStr}
+                    onChange={(e) => setBulkStockStr(e.target.value)}
+                    aria-label="Số lượng tồn kho áp dụng hàng loạt"
+                    className="h-8 w-28 text-right tabular-nums"
+                  />
+                  <Button type="button" variant="outline" size="sm" onClick={handleBulkStock}>
+                    Đặt tồn kho đồng loạt
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 {/* Shopify-style Option Builder (0..3 seller-defined options) */}

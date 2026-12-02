@@ -788,7 +788,7 @@ function AdminOverviewContent({
                 : "Đang hiển thị tổng hợp 7 ngày gần nhất từ danh sách đơn hàng gần đây."}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <label htmlFor="admin-chart-metric" className="text-xs text-muted-foreground">
               Chọn chỉ số biểu đồ
             </label>

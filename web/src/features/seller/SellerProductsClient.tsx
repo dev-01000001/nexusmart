@@ -2092,8 +2092,8 @@ export function SellerProductsClient({
           }
         }}
       >
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader>
+        <DialogContent className="max-h-[85vh] grid-cols-1 overflow-x-hidden overflow-y-auto sm:max-w-3xl">
+          <DialogHeader className="min-w-0 pr-8 text-left">
             <DialogTitle>Nhập sản phẩm hàng loạt bằng tệp CSV</DialogTitle>
             <DialogDescription>
               Tải tệp lên để kiểm tra từng dòng, sau đó xác nhận nhập các dòng hợp lệ.
@@ -2120,7 +2120,7 @@ export function SellerProductsClient({
           )}
 
           {!importJob ? (
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               <div className="space-y-2 rounded-lg border border-border bg-muted/35 p-3.5">
                 <h3 className="text-sm font-semibold text-foreground">Bước 1: Tải tệp mẫu CSV</h3>
                 <div className="flex flex-wrap items-center gap-2">
@@ -2209,7 +2209,7 @@ export function SellerProductsClient({
               </DialogFooter>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/35 p-3">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-foreground">
@@ -2320,7 +2320,7 @@ export function SellerProductsClient({
               )}
 
               {hasImportRowErrors && (
-                <div className="space-y-2.5">
+                <div className="min-w-0 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-foreground">
                       Danh sách dòng lỗi (
@@ -2349,7 +2349,7 @@ export function SellerProductsClient({
                     </p>
                   ) : (
                     <>
-                      <div className="overflow-x-auto rounded-lg border border-border">
+                      <div className="w-full min-w-0 overflow-x-auto rounded-lg border border-border">
                         <Table>
                           <TableHeader>
                             <TableRow>
