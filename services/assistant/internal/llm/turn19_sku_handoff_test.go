@@ -314,3 +314,139 @@ func TestTurn19Item2_HandoffSummaryFiltersFillersAndDuplicateReason(t *testing.T
 		}
 	})
 }
+
+func TestReviewRun10_Item4And5_QuestionGuardAndSKUCodeRecovery(t *testing.T) {
+	mock := NewMockProvider(380, 1900)
+	ctx := context.Background()
+	toolDefs := []ToolDefinition{
+		{Name: "search_products"},
+		{Name: "get_order_status"},
+		{Name: "add_to_cart"},
+	}
+
+	runStep := func(msgs []Message) (*ToolCall, string) {
+		t.Helper()
+		var tc *ToolCall
+		var text strings.Builder
+		_, err := mock.StreamChat(ctx, ChatRequest{
+			ShopID:   "shop-gom-men-lam",
+			UserRole: "buyer",
+			Tools:    toolDefs,
+			Messages: msgs,
+		}, func(ev StreamEvent) error {
+			if ev.Type == EventToolCall {
+				tc = ev.ToolCall
+			}
+			if ev.Type == EventToken {
+				text.WriteString(ev.Text)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("StreamChat error: %v", err)
+		}
+		return tc, text.String()
+	}
+
+	assistantListedGML := "Sản phẩm **Bộ ấm trà** có nhiều phân loại:\n- Bộ 4 chén (Mã SKU: `GML-AT02-B4`) — 420.000₫ (còn 5)"
+	assistantListedCombo := "Sản phẩm **Combo gốm** có phân loại:\n- Combo 2 món (Mã SKU: `combo-2`) — 350.000₫ (còn 3)"
+
+	t.Run("must_call_add_to_cart_for_valid_skus_and_non_question_gia_words", func(t *testing.T) {
+		cases := []struct {
+			name    string
+			msgs    []Message
+			wantSKU string
+			wantQty int
+		}{
+			// Item 4: words folding to "gia" must not falsely block SKU commands
+			{"explicit SKU with gia dinh", []Message{{Role: RoleUser, Content: "Thêm mã SKU GML-AT02-B4 cho gia đình vào giỏ"}}, "GML-AT02-B4", 1},
+			{"explicit SKU with gia do", []Message{{Role: RoleUser, Content: "Thêm mã SKU BD-GD01-M giá đỡ điện thoại vào giỏ"}}, "BD-GD01-M", 1},
+			{"explicit sku- with gia dinh", []Message{{Role: RoleUser, Content: "Thêm sku-12345 cho gia đình vào giỏ"}}, "sku-12345", 1},
+			{"ma SKU with do gia dung", []Message{{Role: RoleUser, Content: "Thêm mã GML-AT02-B4 đồ gia dụng vào giỏ"}}, "GML-AT02-B4", 1},
+			{"ma SKU with gia vi", []Message{{Role: RoleUser, Content: "Thêm mã GML-001 hũ gia vị vào giỏ"}}, "GML-001", 1},
+			// Item 5: valid 2-part, numeric-suffix, lowercase SKUs
+			{"2-part PREFIX-NUM via ma", []Message{{Role: RoleUser, Content: "Thêm mã GML-001 vào giỏ"}}, "GML-001", 1},
+			{"3-part numeric suffix via ma", []Message{{Role: RoleUser, Content: "Thêm mã AO-DEN-42 vào giỏ"}}, "AO-DEN-42", 1},
+			{"lowercase standalone 3-part SKU", []Message{{Role: RoleUser, Content: "bd-01-m"}}, "bd-01-m", 1},
+			// Item 5: grounded selection verbs with (a) / (c)
+			{"mua ma SKU via (a)", []Message{{Role: RoleUser, Content: "Mua mã GML-AT02-B4"}}, "GML-AT02-B4", 1},
+			{"mua SKU after assistant listed (c)", []Message{
+				{Role: RoleAssistant, Content: assistantListedGML},
+				{Role: RoleUser, Content: "Mua GML-AT02-B4"},
+			}, "GML-AT02-B4", 1},
+			{"mua ma SKU after assistant listed (c)", []Message{
+				{Role: RoleAssistant, Content: assistantListedGML},
+				{Role: RoleUser, Content: "Mua mã GML-AT02-B4"},
+			}, "GML-AT02-B4", 1},
+			{"chon san pham SKU after assistant listed (c)", []Message{
+				{Role: RoleAssistant, Content: assistantListedGML},
+				{Role: RoleUser, Content: "Chọn sản phẩm GML-AT02-B4"},
+			}, "GML-AT02-B4", 1},
+			{"chon sp SKU after assistant listed (c)", []Message{
+				{Role: RoleAssistant, Content: assistantListedGML},
+				{Role: RoleUser, Content: "Chọn sp GML-AT02-B4"},
+			}, "GML-AT02-B4", 1},
+			{"lay SKU after assistant listed (c)", []Message{
+				{Role: RoleAssistant, Content: assistantListedGML},
+				{Role: RoleUser, Content: "Lấy GML-AT02-B4"},
+			}, "GML-AT02-B4", 1},
+			{"lay 2 cai SKU after assistant listed (c)", []Message{
+				{Role: RoleAssistant, Content: assistantListedGML},
+				{Role: RoleUser, Content: "Lấy 2 cái GML-AT02-B4"},
+			}, "GML-AT02-B4", 2},
+			{"mua combo-2 allowed ONLY when assistant explicitly listed combo-2", []Message{
+				{Role: RoleAssistant, Content: assistantListedCombo},
+				{Role: RoleUser, Content: "mua combo-2"},
+			}, "combo-2", 1},
+		}
+
+		for _, tcCase := range cases {
+			tc, text := runStep(tcCase.msgs)
+			if tc == nil || tc.Name != "add_to_cart" {
+				t.Errorf("%s: expected add_to_cart, got tc=%+v text=%q", tcCase.name, tc, text)
+				continue
+			}
+			if tc.Arguments["sku_id"] != tcCase.wantSKU || tc.Arguments["quantity"] != tcCase.wantQty {
+				t.Errorf("%s: got sku_id=%v qty=%v, want sku_id=%q qty=%d",
+					tcCase.name, tc.Arguments["sku_id"], tc.Arguments["quantity"], tcCase.wantSKU, tcCase.wantQty)
+			}
+		}
+	})
+
+	t.Run("preserves_run9_guards_and_real_price_questions", func(t *testing.T) {
+		cases := []struct {
+			name string
+			msgs []Message
+		}{
+			{"product name SPF-50", []Message{{Role: RoleUser, Content: "Thêm kem chống nắng SPF-50 vào giỏ"}}},
+			{"bare Air-Max-90", []Message{{Role: RoleUser, Content: "Air-Max-90"}}},
+			{"bare size-42", []Message{{Role: RoleUser, Content: "size-42"}}},
+			{"qty question with ?", []Message{{Role: RoleUser, Content: "Số lượng GML-AT02-B4?"}}},
+			{"bare SKU with ?", []Message{{Role: RoleUser, Content: "GML-AT02-B4?"}}},
+			{"bare SKU with ? after assistant listed", []Message{
+				{Role: RoleAssistant, Content: assistantListedGML},
+				{Role: RoleUser, Content: "GML-AT02-B4?"},
+			}},
+			{"explicit SKU with ?", []Message{{Role: RoleUser, Content: "Thêm mã SKU GML-AT02-B4 vào giỏ?"}}},
+			{"voucher lay ma SALE-50", []Message{{Role: RoleUser, Content: "lấy mã SALE-50"}}},
+			{"product Omega-3", []Message{{Role: RoleUser, Content: "Omega-3"}}},
+			{"product iPhone-15", []Message{{Role: RoleUser, Content: "iPhone-15"}}},
+			{"mua combo-2 without assistant listing", []Message{{Role: RoleUser, Content: "mua combo-2"}}},
+			{"price question gia bao nhieu", []Message{{Role: RoleUser, Content: "GML-AT02-B4 giá bao nhiêu"}}},
+			{"price question gia sao", []Message{{Role: RoleUser, Content: "GML-AT02-B4 giá sao"}}},
+			{"price question bao nhieu tien", []Message{{Role: RoleUser, Content: "GML-AT02-B4 bao nhiêu tiền"}}},
+			{"price question gia the nao", []Message{{Role: RoleUser, Content: "GML-AT02-B4 giá thế nào"}}},
+			{"price question explicit SKU without ?", []Message{{Role: RoleUser, Content: "Giá mã SKU GML-AT02-B4 bao nhiêu"}}},
+			{"reserved prefix after ma (order)", []Message{{Role: RoleUser, Content: "mã NM-2026-1001"}}},
+			{"reserved prefix after ma (product)", []Message{{Role: RoleUser, Content: "mã prod-1234"}}},
+			{"reserved prefix after ma (ticket)", []Message{{Role: RoleUser, Content: "mã HT-23CA3676"}}},
+		}
+
+		for _, tcCase := range cases {
+			tc, text := runStep(tcCase.msgs)
+			if tc != nil && tc.Name == "add_to_cart" {
+				t.Errorf("%s: must NOT call add_to_cart directly, got tc=%+v text=%q", tcCase.name, tc, text)
+			}
+		}
+	})
+}

@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/google/uuid"
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
 	"github.com/nexusmart/core/services/shipping/internal/store"
 	"github.com/signintech/gopdf"
@@ -188,11 +189,7 @@ func renderA6Page(w *pageWriter, l LabelData, pageNum, totalPages int) error {
 	if err := w.setFont(8.5); err != nil {
 		return err
 	}
-	orderRef := strings.TrimSpace(l.OrderCode)
-	if orderRef == "" {
-		orderRef = strings.TrimSpace(l.OrderID)
-	}
-	if err := w.drawSingleLine(textX, 31.6, contentW, "Mã đơn hàng: "+orderRef); err != nil {
+	if err := w.drawSingleLine(textX, 31.6, contentW, "Mã đơn hàng: "+FormatOrderDisplayCode(l.OrderCode, l.OrderID)); err != nil {
 		return err
 	}
 	drawHLine(pdf, marginX, 37.0, marginX+boxW, 0.3)
@@ -508,6 +505,23 @@ func sanitizePDFText(s string) string {
 		prevSpace = false
 	}
 	return strings.TrimSpace(b.String())
+}
+
+// FormatOrderDisplayCode returns the human-readable order code (e.g. NM-YYYYMMDD-XXXXXXXX)
+// when present; otherwise shortens UUID order IDs to "#XXXXXXXX" (matching HTML labels),
+// preserves non-UUID legacy IDs, or returns "—" when both are empty.
+func FormatOrderDisplayCode(orderCode, orderID string) string {
+	if code := strings.TrimSpace(orderCode); code != "" {
+		return code
+	}
+	trimmed := strings.TrimSpace(orderID)
+	if trimmed == "" {
+		return "—"
+	}
+	if _, err := uuid.Parse(trimmed); err == nil {
+		return "#" + strings.ToUpper(trimmed[:8])
+	}
+	return trimmed
 }
 
 func formatCarrierService(carrierCode, serviceCode string) string {

@@ -187,8 +187,8 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 	}
 
 	// 5. Add to cart (explicit cart phrasing, or standalone SKU code selection like "GML-AT02-B4" / "mã GML-AT02-B4").
-	skuIDInText := extractSKUIDFromUserMessage(lastUser, req.Messages)
-	if (isAddToCartIntent(folded) || isStandaloneSKUSelection(lastUser, skuIDInText)) && hasTool(req.Tools, "add_to_cart") {
+	skuIDInText, skuSource := extractSKUFromUserMessage(lastUser, req.Messages)
+	if (isAddToCartIntent(folded) || isStandaloneSKUSelection(lastUser, skuIDInText, skuSource)) && hasTool(req.Tools, "add_to_cart") {
 		skuID := skuIDInText
 		strippedProduct := stripAddToCartPhrase(lastUser)
 		if skuID == "" && strippedProduct == "" {
@@ -527,8 +527,37 @@ func looksLikeSKUCodeToken(tok string) bool {
 	return false
 }
 
-// looksLikeBareSKUCodeToken recognizes SKU codes written without the word "SKU"
-// (e.g. "GML-AT02-B4", "BD-AT01-M", "GML_AT02_B4") while rejecting product model tokens
+type skuMatchSource int
+
+const (
+	skuSourceNone skuMatchSource = iota
+	skuSourceExplicit
+	skuSourceMa
+	skuSourceBare
+	skuSourceAssistant
+)
+
+func isReservedNonSKUToken(tok string) bool {
+	if orderIDExtractRe.MatchString(tok) && orderIDExtractRe.FindString(tok) == tok {
+		return true
+	}
+	if uuidExtractRe.MatchString(tok) && uuidExtractRe.FindString(tok) == tok {
+		return true
+	}
+	lower := strings.ToLower(tok)
+	for _, reservedPrefix := range []string{
+		"nm-", "ord-", "order-", "prod-", "shop-", "user-",
+		"conv-", "chat-", "cat-", "pay-", "ref-", "ret-", "ship-", "trk-", "ht-",
+	} {
+		if strings.HasPrefix(lower, reservedPrefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// looksLikeBareSKUCodeToken recognizes standalone SKU codes written without the word "SKU" or "mã"
+// (e.g. "GML-AT02-B4", "BD-AT01-M", "bd-01-m", "GML_AT02_B4") while rejecting product model tokens
 // ("Omega-3", "iPhone-15", "SPF-50", "Air-Max-90", "size-42", "combo-2", "SALE-50"),
 // quantities, prices, order codes ("NM-..."), UUIDs, and internal entity prefixes.
 func looksLikeBareSKUCodeToken(raw string) bool {
@@ -564,19 +593,8 @@ func looksLikeBareSKUCodeToken(raw string) bool {
 	if !hasLetter || !hasDigit || !hasSep {
 		return false
 	}
-	if orderIDExtractRe.MatchString(tok) && orderIDExtractRe.FindString(tok) == tok {
+	if isReservedNonSKUToken(tok) {
 		return false
-	}
-	if uuidExtractRe.MatchString(tok) && uuidExtractRe.FindString(tok) == tok {
-		return false
-	}
-	for _, reservedPrefix := range []string{
-		"nm-", "ord-", "order-", "prod-", "shop-", "user-",
-		"conv-", "chat-", "cat-", "pay-", "ref-", "ret-", "ship-", "trk-", "ht-",
-	} {
-		if strings.HasPrefix(lower, reservedPrefix) {
-			return false
-		}
 	}
 	parts := strings.FieldsFunc(tok, func(r rune) bool { return r == '-' || r == '_' })
 	if len(parts) < 2 {
@@ -588,18 +606,14 @@ func looksLikeBareSKUCodeToken(raw string) bool {
 		return false
 	}
 	hasMixedAlnumSeg := false
-	allUpperLetters := true
 	for _, seg := range parts {
 		segLetter := false
 		segDigit := false
 		for i := 0; i < len(seg); i++ {
 			c := seg[i]
 			switch {
-			case c >= 'A' && c <= 'Z':
+			case (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'):
 				segLetter = true
-			case c >= 'a' && c <= 'z':
-				segLetter = true
-				allUpperLetters = false
 			case c >= '0' && c <= '9':
 				segDigit = true
 			}
@@ -611,9 +625,9 @@ func looksLikeBareSKUCodeToken(raw string) bool {
 	if hasMixedAlnumSeg {
 		return true
 	}
-	// Allow 3+-segment all-uppercase SKU codes like "BD-01-M" whose suffix isn't a bare number
+	// Allow 3+-segment SKU codes like "BD-01-M" / "bd-01-m" whose suffix isn't a bare number
 	// (still rejects "Omega-3", "iPhone-15", "SPF-50", "SALE-50", "size-42", "combo-2", "Air-Max-90").
-	return len(parts) >= 3 && allUpperLetters && !isAllDigits(parts[len(parts)-1])
+	return len(parts) >= 3 && !isAllDigits(parts[len(parts)-1])
 }
 
 func trimSKUTokenPunct(tok string) string {
@@ -638,7 +652,8 @@ func isQuestionText(raw, folded string) bool {
 		return true
 	}
 	questionPhrases := []string{
-		"bao nhieu", "con khong", "con hang", "het hang", "la gi",
+		"bao nhieu", "bao nhieu tien", "gia bao nhieu", "gia sao", "gia the nao",
+		"con khong", "con hang", "het hang", "la gi",
 		"chi tiet", "thong tin", "nhu the nao", "the nao", "ra sao",
 		"co phai", "co tot", "co duoc", "duoc khong", "khong vay",
 		"khong a", "review", "danh gia", "xem gia",
@@ -647,9 +662,6 @@ func isQuestionText(raw, folded string) bool {
 		if hasWordPhrase(folded, p) {
 			return true
 		}
-	}
-	if hasWordPhrase(folded, "gia") && !hasWordPhrase(folded, "giam gia") {
-		return true
 	}
 	trimmedFolded := strings.TrimRight(folded, " .!")
 	if hasWordPhrase(folded, "co") && strings.HasSuffix(trimmedFolded, " khong") {
@@ -730,17 +742,17 @@ func latestAssistantSKUCodes(messages []Message) []string {
 	return codes
 }
 
-// extractSKUIDFromUserMessage extracts a SKU code from the user's message.
-// Question prompts never select a SKU. Explicit "mã SKU <X>" / "sku-..." are always
-// honored; a bare SKU code without "SKU" is accepted ONLY when one of three holds:
+// extractSKUFromUserMessage extracts a SKU code and its match source from the user's message.
+// Prompts containing '?' never select a SKU. Explicit "mã SKU <X>" / "SKU <X>" / "sku-..."
+// run BEFORE question-phrase checks; non-explicit codes require non-question, non-voucher text
+// and match via:
 //
-//	(a) preceded by "mã" and the sentence is not about vouchers/promotions;
-//	(b) the entire message is that exact code (after trimming trailing non-'?' punctuation);
-//	(c) the code appears verbatim in the latest assistant message's SKU list.
-func extractSKUIDFromUserMessage(raw string, messages []Message) string {
-	folded := foldVI(raw)
-	if isQuestionText(raw, folded) {
-		return ""
+//	(c) verbatim match in the latest assistant message's SKU list (general looksLikeSKUCodeToken);
+//	(a) preceded by "mã" outside voucher context (general looksLikeSKUCodeToken, non-reserved);
+//	(b) entire message is only that bare code (strict looksLikeBareSKUCodeToken).
+func extractSKUFromUserMessage(raw string, messages []Message) (string, skuMatchSource) {
+	if strings.Contains(raw, "?") {
+		return "", skuSourceNone
 	}
 	for _, sub := range explicitSKUCodeRe.FindAllStringSubmatch(raw, -1) {
 		if len(sub) < 2 {
@@ -750,32 +762,17 @@ func extractSKUIDFromUserMessage(raw string, messages []Message) string {
 		if !looksLikeSKUCodeToken(tok) {
 			continue
 		}
-		return normalizeExtractedSKU(tok)
+		return normalizeExtractedSKU(tok), skuSourceExplicit
 	}
 	if m := skuIDExtractRe.FindString(raw); m != "" {
-		return strings.ToLower(m)
+		return strings.ToLower(m), skuSourceExplicit
+	}
+	folded := foldVI(raw)
+	if isQuestionText(raw, folded) {
+		return "", skuSourceNone
 	}
 	if isVoucherOrPromoContext(folded) {
-		return ""
-	}
-	// (a) Preceded by "mã" in a non-voucher sentence.
-	for _, sub := range explicitMaCodeRe.FindAllStringSubmatch(raw, -1) {
-		if len(sub) < 2 {
-			continue
-		}
-		tok := trimSKUTokenPunctNoQuestion(sub[1])
-		if !looksLikeBareSKUCodeToken(tok) {
-			continue
-		}
-		return normalizeExtractedSKU(tok)
-	}
-	// (b) Entire message is only that bare code (preserving '?').
-	standalone := strings.TrimSpace(raw)
-	standalone = strings.Trim(standalone, "`\"'")
-	standalone = strings.TrimRight(standalone, ".!,;")
-	standalone = strings.Trim(standalone, "`\"'")
-	if standalone != "" && !strings.ContainsAny(standalone, " \t\r\n") && looksLikeBareSKUCodeToken(standalone) {
-		return normalizeExtractedSKU(standalone)
+		return "", skuSourceNone
 	}
 	// (c) Code appears verbatim in the latest assistant message.
 	if assistantCodes := latestAssistantSKUCodes(messages); len(assistantCodes) > 0 {
@@ -786,12 +783,36 @@ func extractSKUIDFromUserMessage(raw string, messages []Message) string {
 			}
 			for _, code := range assistantCodes {
 				if strings.EqualFold(tok, code) {
-					return code
+					return code, skuSourceAssistant
 				}
 			}
 		}
 	}
-	return ""
+	// (a) Preceded by "mã" in a non-voucher sentence.
+	for _, sub := range explicitMaCodeRe.FindAllStringSubmatch(raw, -1) {
+		if len(sub) < 2 {
+			continue
+		}
+		tok := trimSKUTokenPunctNoQuestion(sub[1])
+		if !looksLikeSKUCodeToken(tok) || isReservedNonSKUToken(tok) {
+			continue
+		}
+		return normalizeExtractedSKU(tok), skuSourceMa
+	}
+	// (b) Entire message is only that bare code (strict shape guard).
+	standalone := strings.TrimSpace(raw)
+	standalone = strings.Trim(standalone, "`\"'")
+	standalone = strings.TrimRight(standalone, ".!,;")
+	standalone = strings.Trim(standalone, "`\"'")
+	if standalone != "" && !strings.ContainsAny(standalone, " \t\r\n") && looksLikeBareSKUCodeToken(standalone) {
+		return normalizeExtractedSKU(standalone), skuSourceBare
+	}
+	return "", skuSourceNone
+}
+
+func extractSKUIDFromUserMessage(raw string, messages []Message) string {
+	skuID, _ := extractSKUFromUserMessage(raw, messages)
+	return skuID
 }
 
 func extractSKUIDFromText(raw string) string {
@@ -808,10 +829,17 @@ var skuSelectionFillerWords = map[string]bool{
 	"nhan": true, "vao": true, "gio": true, "hang": true, "cua": true,
 }
 
+// skuGroundedSelectionWords are accepted as selection phrasing only when the SKU code
+// was explicitly grounded via "mã SKU"/"mã <code >" (a) or the latest assistant message (c).
+var skuGroundedSelectionWords = map[string]bool{
+	"mua": true, "lay": true, "san": true, "pham": true, "sp": true,
+}
+
 // isStandaloneSKUSelection returns true when the user sent a bare SKU code or a brief
 // selection phrase (e.g. "GML-AT02-B4", "mã GML-AT02-B4", "Thêm mã GML-AT02-B4",
-// "chọn GML-AT02-B4 2 cái") without asking a product/price/stock question or voucher request.
-func isStandaloneSKUSelection(raw, skuID string) bool {
+// "chọn GML-AT02-B4 2 cái", or grounded "Mua/Lấy/Chọn sản phẩm GML-AT02-B4")
+// without asking a product/price/stock question or voucher request.
+func isStandaloneSKUSelection(raw, skuID string, src skuMatchSource) bool {
 	if strings.TrimSpace(skuID) == "" {
 		return false
 	}
@@ -825,8 +853,12 @@ func isStandaloneSKUSelection(raw, skuID string) bool {
 	folded = qtyExplicitRe.ReplaceAllString(folded, " ")
 	folded = nonQuestionPunctRe.ReplaceAllString(folded, " ")
 	folded = strings.NewReplacer("`", " ", "(", " ", ")", " ", "[", " ", "]", " ", "#", " ", "\"", " ", "'", " ").Replace(folded)
+	allowGrounded := src == skuSourceExplicit || src == skuSourceMa || src == skuSourceAssistant
 	for _, tok := range strings.Fields(folded) {
 		if skuSelectionFillerWords[tok] || isAllDigits(tok) {
+			continue
+		}
+		if allowGrounded && skuGroundedSelectionWords[tok] {
 			continue
 		}
 		return false

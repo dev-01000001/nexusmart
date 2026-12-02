@@ -773,13 +773,33 @@ func TestRenderBatchA6_PrefersOrderCodeWithFallback(t *testing.T) {
 			ServiceCode:  "STANDARD",
 			Status:       "created",
 		},
+		{
+			TrackingCode: "MOCK-PDF-UUID-3",
+			OrderID:      orderUUID,
+			OrderCode:    "",
+			ShopID:       "shop-1",
+			Direction:    "RETURN",
+			CarrierCode:  "mock_express",
+			ServiceCode:  "STANDARD",
+			Status:       "created",
+		},
+		{
+			TrackingCode: "MOCK-PDF-EMPTY-4",
+			OrderID:      "",
+			OrderCode:    "",
+			ShopID:       "shop-1",
+			Direction:    "FORWARD",
+			CarrierCode:  "mock_express",
+			ServiceCode:  "STANDARD",
+			Status:       "created",
+		},
 	})
 	if err != nil {
 		t.Fatalf("RenderBatchA6: %v", err)
 	}
 	info := inspectPDF(t, pdfBytes)
-	if len(info.ExtractedTexts) != 2 {
-		t.Fatalf("expected 2 pages, got %d", len(info.ExtractedTexts))
+	if len(info.ExtractedTexts) != 4 {
+		t.Fatalf("expected 4 pages, got %d", len(info.ExtractedTexts))
 	}
 	if !strings.Contains(info.ExtractedTexts[0], "Mã đơn hàng: NM-20261202-291FA3BA") {
 		t.Fatalf("page 1 missing order_code:\n%s", info.ExtractedTexts[0])
@@ -789,5 +809,14 @@ func TestRenderBatchA6_PrefersOrderCodeWithFallback(t *testing.T) {
 	}
 	if !strings.Contains(info.ExtractedTexts[1], "Mã đơn hàng: ord-legacy-pdf") {
 		t.Fatalf("page 2 missing legacy order_id fallback:\n%s", info.ExtractedTexts[1])
+	}
+	if !strings.Contains(info.ExtractedTexts[2], "Mã đơn hàng: #C440A4B1") {
+		t.Fatalf("page 3 missing shortened #C440A4B1 fallback for UUID order_id:\n%s", info.ExtractedTexts[2])
+	}
+	if strings.Contains(info.ExtractedTexts[2], orderUUID) {
+		t.Fatalf("page 3 must not leak raw 36-char order UUID when order_code is empty:\n%s", info.ExtractedTexts[2])
+	}
+	if !strings.Contains(info.ExtractedTexts[3], "Mã đơn hàng: —") {
+		t.Fatalf("page 4 missing em-dash fallback when both order_code and order_id are empty:\n%s", info.ExtractedTexts[3])
 	}
 }
