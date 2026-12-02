@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -2787,6 +2788,32 @@ func localizeReason(raw string) string {
 		return "Cửa hàng quá thời hạn xác nhận đơn hàng"
 	case "order_returned":
 		return "Đơn hàng đã hoàn trả"
+	case "order return refund":
+		return "Hoàn tiền trả hàng cho đơn hàng"
+	case "order returned to seller":
+		return "Đơn hàng đã hoàn về cửa hàng"
+	case "checkout group orders cancelled":
+		return "Đơn hàng trong nhóm thanh toán đã hủy"
+	case "retry payment db sync conflict":
+		return "Giao dịch thanh toán cần đồng bộ lại"
+	case "late payment succeeded for superseded checkout payment":
+		return "Thanh toán muộn cho giao dịch đã được thay thế"
+	case "payment succeeded":
+		return "Thanh toán thành công"
+	case "insufficient_funds", "insufficient funds":
+		return "Số dư tài khoản không đủ"
+	case "amount_mismatch":
+		return "Số tiền thanh toán không khớp với đơn hàng"
+	case "order_not_found":
+		return "Không tìm thấy đơn hàng tương ứng"
+	case "late_payment_after_expired_or_cancelled":
+		return "Thanh toán muộn sau khi đơn hàng đã hết hạn hoặc đã hủy"
+	case "duplicate_payment_for_already_succeeded_intent", "order_already_has_succeeded_payment":
+		return "Đơn hàng đã được thanh toán trước đó"
+	case "payment_has_cancelled_allocation":
+		return "Đơn hàng liên quan đã hủy"
+	case "unexpected_webhook_status", "unexpected_payment_status", "provider_tx_id_collision":
+		return "Giao dịch không thành công"
 	case "return_approved":
 		return "Yêu cầu trả hàng/hoàn tiền đã được chấp nhận"
 	case "refund_rejected":
@@ -2846,9 +2873,16 @@ func localizeReason(raw string) string {
 	case "escalated automatically: return shipment exceeded transit deadline (14 days)":
 		return "Tự động chuyển khiếu nại lên quản trị viên: vận đơn trả hàng quá thời hạn vận chuyển 14 ngày"
 	default:
+		if strings.HasPrefix(lower, "payment succeeded (") || strings.HasPrefix(lower, "payment succeeded:") {
+			return "Thanh toán thành công"
+		}
 		if strings.HasPrefix(lower, "admin rejected return dispute ") {
 			suffix := strings.TrimSpace(trimmed[len("admin rejected return dispute"):])
-			return "Quản trị viên từ chối khiếu nại trả hàng/hoàn tiền " + suffix
+			unwrapped := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(suffix, "("), ")"))
+			if suffix != "" && !containsUUIDSubstring(suffix) && !isTechnicalReasonCode(unwrapped) {
+				return "Quản trị viên từ chối khiếu nại trả hàng/hoàn tiền " + suffix
+			}
+			return "Quản trị viên từ chối khiếu nại trả hàng/hoàn tiền"
 		}
 		if strings.HasPrefix(lower, "escalated automatically: return shipment could not be cancelled and remained unsynced after ") {
 			return "Tự động chuyển khiếu nại lên quản trị viên: không thể hủy vận đơn trả hàng sau nhiều lần gia hạn"
@@ -2859,8 +2893,64 @@ func localizeReason(raw string) string {
 				return "Cập nhật vận đơn trả hàng: " + returnShipmentStatusLabel(rawStatus)
 			}
 		}
+		// Suppress only technical reasons: (a) containing raw UUID, (b) single-word snake/kebab
+		// technical codes, or (c) known system English prefixes with parenthesized tx/error codes.
+		// Free-form user/seller/admin notes (including unaccented Vietnamese like "khong dung mo ta") are kept.
+		if containsUUIDSubstring(trimmed) || isTechnicalReasonCode(trimmed) || isSystemEnglishParenCode(lower) {
+			return ""
+		}
 		return trimmed
 	}
+}
+
+var technicalReasonCodeRe = regexp.MustCompile(`^[a-z0-9]+([_:.-][a-z0-9]+)+$`)
+
+func isTechnicalReasonCode(s string) bool {
+	return technicalReasonCodeRe.MatchString(strings.ToLower(strings.TrimSpace(s)))
+}
+
+var systemEnglishParenPrefixes = []string{
+	"payment ",
+	"order ",
+	"checkout ",
+	"refund ",
+	"retry payment ",
+	"late payment ",
+	"provider ",
+}
+
+func isSystemEnglishParenCode(lower string) bool {
+	if !strings.HasSuffix(lower, ")") {
+		return false
+	}
+	openIdx := strings.LastIndexByte(lower, '(')
+	if openIdx <= 0 || openIdx >= len(lower)-2 {
+		return false
+	}
+	matchedPrefix := false
+	for _, pfx := range systemEnglishParenPrefixes {
+		if strings.HasPrefix(lower, pfx) {
+			matchedPrefix = true
+			break
+		}
+	}
+	if !matchedPrefix {
+		return false
+	}
+	inner := strings.TrimSpace(lower[openIdx+1 : len(lower)-1])
+	return inner != "" && !strings.ContainsAny(inner, " \t\r\n")
+}
+
+func containsUUIDSubstring(s string) bool {
+	if len(s) < 36 {
+		return false
+	}
+	for i := 0; i <= len(s)-36; i++ {
+		if isUUIDString(s[i : i+36]) {
+			return true
+		}
+	}
+	return false
 }
 
 func buildBuyerPaymentOrderPlan(

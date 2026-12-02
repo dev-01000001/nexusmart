@@ -496,24 +496,16 @@ func truncateRunes(s string, max int) string {
 
 func buildFallbackHandoffSummary(reason string, msgs []ChatMessage) string {
 	cleanReason := store.RedactPII(strings.TrimSpace(reason))
-	if len(msgs) == 0 {
-		return fmt.Sprintf("Khách hàng yêu cầu nhân viên hỗ trợ: %s", cleanReason)
-	}
-	startIdx := len(msgs) - 3
-	if startIdx < 0 {
-		startIdx = 0
-	}
-	parts := make([]string, 0, 3)
-	for _, m := range msgs[startIdx:] {
-		c := store.RedactPII(strings.TrimSpace(m.Content))
-		if c != "" {
-			parts = append(parts, c)
+	userMsgs := make([]string, 0, len(msgs))
+	for _, m := range msgs {
+		if strings.ToLower(strings.TrimSpace(m.Role)) == llm.RoleAssistant {
+			continue
+		}
+		if c := store.RedactPII(strings.TrimSpace(m.Content)); c != "" {
+			userMsgs = append(userMsgs, c)
 		}
 	}
-	if len(parts) == 0 {
-		return fmt.Sprintf("Khách hàng yêu cầu nhân viên hỗ trợ: %s", cleanReason)
-	}
-	return fmt.Sprintf("Vấn đề cần hỗ trợ: %s. Ngữ cảnh gần nhất: %s", cleanReason, strings.Join(parts, " | "))
+	return llm.FormatHandoffSummary(cleanReason, userMsgs)
 }
 
 func (s *Service) businessHoursEstimate() (bool, string) {

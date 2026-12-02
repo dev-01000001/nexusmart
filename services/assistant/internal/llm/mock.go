@@ -49,6 +49,7 @@ var (
 	uuidExtractRe        = regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`)
 	skuIDExtractRe       = regexp.MustCompile(`(?i)\bsku-[a-z0-9-]+\b`)
 	explicitSKUCodeRe    = regexp.MustCompile("(?i)(?:ma\\s+sku|mã\\s+sku|sku)\\s*[:#]?\\s*`?([a-z0-9][a-z0-9_-]{2,47})`?\\b")
+	explicitMaCodeRe     = regexp.MustCompile("(?i)(?:^|[\\s(\\[,;:])(?:ma|mã)\\s*[:#]?\\s*`?([a-z][a-z0-9_-]{2,47})`?(?:$|[\\s)\\].,;!?`])")
 	addCartLeadRe        = regexp.MustCompile(`^(?:(?:dong y|xac nhan)\s+)?(?:them|cho|bo|dat|mua)(?:\s+\d{1,2})?(?:\s+|$)`)
 	addCartPunctRe       = regexp.MustCompile(`[.,!?;:]+`)
 	addCartLeadPoliteRe  = regexp.MustCompile(`^(?:(?:da|vang|ok|oke|okay|okie|dong y|xac nhan|giup)\s+)+`)
@@ -183,9 +184,10 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 		return m.makeUsage(inTokens, 20), nil
 	}
 
-	// 5. Add to cart.
-	if isAddToCartIntent(folded) && hasTool(req.Tools, "add_to_cart") {
-		skuID := extractSKUIDFromText(lastUser)
+	// 5. Add to cart (explicit cart phrasing, or standalone SKU code selection like "GML-AT02-B4" / "mã GML-AT02-B4").
+	skuIDInText := extractSKUIDFromText(lastUser)
+	if (isAddToCartIntent(folded) || isStandaloneSKUSelection(lastUser, skuIDInText)) && hasTool(req.Tools, "add_to_cart") {
+		skuID := skuIDInText
 		strippedProduct := stripAddToCartPhrase(lastUser)
 		if skuID == "" && strippedProduct == "" {
 			skuID = extractSKUIDFromHistory(req.Messages)
@@ -523,13 +525,84 @@ func looksLikeSKUCodeToken(tok string) bool {
 	return false
 }
 
+// looksLikeBareSKUCodeToken recognizes SKU codes written without the word "SKU"
+// (e.g. "mã GML-AT02-B4", standalone "GML-AT02-B4", or mid-sentence "Thêm GML-AT02-B4 vào giỏ")
+// while rejecting quantities ("2 cái"), prices ("300k", "100-200k"), order codes ("NM-..."),
+// UUIDs, plain hyphenated words without digits ("dry-fit"), and internal entity prefixes.
+func looksLikeBareSKUCodeToken(raw string) bool {
+	tok := trimSKUTokenPunct(raw)
+	if len(tok) < 3 || len(tok) > 48 {
+		return false
+	}
+	// Must start with an ASCII letter (rejects numeric ranges like "100-200k" or dates "2026-12-02").
+	first := tok[0]
+	if !((first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z')) {
+		return false
+	}
+	hasLetter := false
+	hasDigit := false
+	hasSep := false
+	for i := 0; i < len(tok); i++ {
+		c := tok[i]
+		switch {
+		case (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'):
+			hasLetter = true
+		case c >= '0' && c <= '9':
+			hasDigit = true
+		case c == '-' || c == '_':
+			hasSep = true
+		default:
+			return false
+		}
+	}
+	lower := strings.ToLower(tok)
+	if strings.HasPrefix(lower, "sku-") {
+		return len(tok) >= 5
+	}
+	if !hasLetter || !hasDigit || !hasSep {
+		return false
+	}
+	if orderIDExtractRe.MatchString(tok) && orderIDExtractRe.FindString(tok) == tok {
+		return false
+	}
+	if uuidExtractRe.MatchString(tok) && uuidExtractRe.FindString(tok) == tok {
+		return false
+	}
+	for _, reservedPrefix := range []string{
+		"nm-", "ord-", "order-", "prod-", "shop-", "user-",
+		"conv-", "chat-", "cat-", "pay-", "ref-", "ret-", "ship-", "trk-", "ht-",
+	} {
+		if strings.HasPrefix(lower, reservedPrefix) {
+			return false
+		}
+	}
+	return true
+}
+
+func trimSKUTokenPunct(tok string) string {
+	return strings.Trim(strings.TrimSpace(tok), "`.,!?;:()[]\"'#")
+}
+
 func extractSKUIDFromText(raw string) string {
 	for _, sub := range explicitSKUCodeRe.FindAllStringSubmatch(raw, -1) {
 		if len(sub) < 2 {
 			continue
 		}
-		tok := strings.TrimSpace(sub[1])
+		tok := trimSKUTokenPunct(sub[1])
 		if !looksLikeSKUCodeToken(tok) {
+			continue
+		}
+		if strings.HasPrefix(strings.ToLower(tok), "sku-") {
+			return strings.ToLower(tok)
+		}
+		return tok
+	}
+	for _, sub := range explicitMaCodeRe.FindAllStringSubmatch(raw, -1) {
+		if len(sub) < 2 {
+			continue
+		}
+		tok := trimSKUTokenPunct(sub[1])
+		if !looksLikeBareSKUCodeToken(tok) {
 			continue
 		}
 		if strings.HasPrefix(strings.ToLower(tok), "sku-") {
@@ -540,7 +613,63 @@ func extractSKUIDFromText(raw string) string {
 	if m := skuIDExtractRe.FindString(raw); m != "" {
 		return strings.ToLower(m)
 	}
+	for _, field := range strings.Fields(raw) {
+		tok := trimSKUTokenPunct(field)
+		if looksLikeBareSKUCodeToken(tok) {
+			if strings.HasPrefix(strings.ToLower(tok), "sku-") {
+				return strings.ToLower(tok)
+			}
+			return tok
+		}
+	}
 	return ""
+}
+
+var skuSelectionFillerWords = map[string]bool{
+	"ma": true, "sku": true, "chon": true, "lay": true, "them": true,
+	"cho": true, "bo": true, "dat": true, "mua": true, "toi": true,
+	"minh": true, "em": true, "anh": true, "chi": true, "giup": true,
+	"nha": true, "nhe": true, "a": true, "da": true, "vang": true,
+	"ok": true, "oke": true, "okay": true, "okie": true, "di": true,
+	"luon": true, "nay": true, "dong": true, "y": true, "xac": true,
+	"nhan": true, "san": true, "pham": true, "sp": true, "cai": true,
+	"chiec": true, "doi": true, "so": true, "luong": true, "sl": true,
+	"vao": true, "gio": true, "hang": true, "cua": true, "x": true,
+}
+
+// isStandaloneSKUSelection returns true when the user sent a bare SKU code or a brief
+// selection phrase (e.g. "GML-AT02-B4", "mã GML-AT02-B4", "Thêm mã GML-AT02-B4",
+// "chọn GML-AT02-B4 2 cái") without asking a product/price/stock question.
+func isStandaloneSKUSelection(raw, skuID string) bool {
+	if strings.TrimSpace(skuID) == "" {
+		return false
+	}
+	folded := foldVI(raw)
+	foldedSKU := strings.ToLower(strings.TrimSpace(skuID))
+	folded = strings.ReplaceAll(folded, foldedSKU, " ")
+	folded = qtyStripRe.ReplaceAllString(folded, " ")
+	folded = qtyExplicitRe.ReplaceAllString(folded, " ")
+	folded = addCartPunctRe.ReplaceAllString(folded, " ")
+	folded = strings.NewReplacer("`", " ", "(", " ", ")", " ", "[", " ", "]", " ", "#", " ").Replace(folded)
+	for _, tok := range strings.Fields(folded) {
+		if skuSelectionFillerWords[tok] || isAllDigits(tok) {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func isAllDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func extractSKUIDFromHistory(messages []Message) string {
@@ -1073,6 +1202,7 @@ type mockSearchProduct struct {
 	ShopID       string          `json:"shop_id"`
 	Name         string          `json:"name"`
 	MinPriceVND  int64           `json:"min_price_vnd"`
+	MaxPriceVND  int64           `json:"max_price_vnd"`
 	InStock      bool            `json:"in_stock"`
 	DefaultSKUID string          `json:"default_sku_id"`
 	SKUIDs       []string        `json:"sku_ids"`
@@ -1103,7 +1233,10 @@ func (m *MockProvider) handleAddToCartAfterSearch(req ChatRequest, toolMsg Messa
 	foldedUser := foldVI(lastUser)
 	qty := extractQuantity(foldedUser)
 
-	prod := pickBestProductForCart(products, foldedUser)
+	prod, matched := pickBestProductForCart(products, lastUser, foldedUser)
+	if !matched {
+		return nil, renderAddToCartNoMatchSuggestions(products)
+	}
 	activeSKUs := make([]mockSearchSKU, 0, len(prod.SKUs))
 	for _, s := range prod.SKUs {
 		if !s.Inactive {
@@ -1181,24 +1314,59 @@ func (m *MockProvider) handleAddToCartAfterSearch(req ChatRequest, toolMsg Messa
 	return nil, strings.TrimSpace(b.String())
 }
 
-func pickBestProductForCart(products []mockSearchProduct, foldedUser string) mockSearchProduct {
-	bestIdx := 0
-	bestScore := -1
-	userTokens := make(map[string]bool)
-	for _, tok := range strings.Fields(foldedUser) {
-		if len(tok) >= 2 {
-			userTokens[tok] = true
+var cartQueryStopWords = map[string]bool{
+	"ma": true, "sku": true, "san": true, "pham": true, "sp": true,
+	"cai": true, "chiec": true, "doi": true, "bo": true, "loai": true,
+	"size": true, "co": true, "mau": true, "cua": true, "shop": true,
+	"hang": true, "giup": true, "toi": true, "minh": true, "ban": true,
+	"em": true, "anh": true, "chi": true, "cho": true, "them": true,
+	"mua": true, "dat": true, "vao": true, "gio": true, "so": true,
+	"luong": true, "sl": true, "nay": true, "kia": true, "do": true,
+	"mot": true, "hai": true, "ba": true, "bon": true, "nam": true,
+}
+
+func tokenizeForProductMatch(text string) []string {
+	cleaned := strings.NewReplacer(
+		"-", " ", "_", " ", "/", " ", "(", " ", ")", " ",
+		"[", " ", "]", " ", "`", " ", "\"", " ", "'", " ",
+	).Replace(addCartPunctRe.ReplaceAllString(text, " "))
+	return strings.Fields(cleaned)
+}
+
+func meaningfulCartQueryTokens(rawUser string) map[string]bool {
+	stripped := stripAddToCartPhrase(rawUser)
+	stripped = qtyExplicitRe.ReplaceAllString(stripped, " ")
+	out := make(map[string]bool)
+	for _, tok := range tokenizeForProductMatch(stripped) {
+		if len(tok) < 2 || isAllDigits(tok) || cartQueryStopWords[tok] {
+			continue
 		}
+		out[tok] = true
 	}
+	return out
+}
+
+func pickBestProductForCart(products []mockSearchProduct, rawUser, foldedUser string) (mockSearchProduct, bool) {
+	if len(products) == 0 {
+		return mockSearchProduct{}, false
+	}
+	userTokens := meaningfulCartQueryTokens(rawUser)
+	bestIdx := 0
+	bestScore := 0
 	for i, p := range products {
 		score := 0
-		for _, tok := range strings.Fields(foldVI(p.Name)) {
-			if userTokens[tok] {
+		seen := make(map[string]bool)
+		for _, tok := range tokenizeForProductMatch(foldVI(p.Name)) {
+			if userTokens[tok] && !seen[tok] {
 				score++
+				seen[tok] = true
 			}
 		}
 		for _, s := range p.SKUs {
 			if s.SKUCode != "" && strings.Contains(foldedUser, strings.ToLower(s.SKUCode)) {
+				score += 10
+			}
+			if s.ID != "" && strings.Contains(foldedUser, strings.ToLower(s.ID)) {
 				score += 10
 			}
 		}
@@ -1207,7 +1375,51 @@ func pickBestProductForCart(products []mockSearchProduct, foldedUser string) moc
 			bestIdx = i
 		}
 	}
-	return products[bestIdx]
+	if len(userTokens) > 0 && bestScore == 0 {
+		return mockSearchProduct{}, false
+	}
+	return products[bestIdx], true
+}
+
+func renderAddToCartNoMatchSuggestions(products []mockSearchProduct) string {
+	limit := len(products)
+	if limit > 5 {
+		limit = 5
+	}
+	var b strings.Builder
+	b.WriteString("Hiện tại cửa hàng chưa tìm thấy sản phẩm khớp với yêu cầu của bạn để thêm vào giỏ hàng. Bạn có thể tham khảo một số sản phẩm hiện có tại cửa hàng:\n")
+	for i := 0; i < limit; i++ {
+		p := products[i]
+		priceStr := formatVND(p.MinPriceVND)
+		if p.MaxPriceVND > p.MinPriceVND {
+			priceStr = fmt.Sprintf("%s – %s", formatVND(p.MinPriceVND), formatVND(p.MaxPriceVND))
+		}
+		stockStr := "Còn hàng"
+		if !p.InStock {
+			stockStr = "Hết hàng"
+		}
+		fmt.Fprintf(&b, "- **%s** — Giá: %s (%s)", p.Name, priceStr, stockStr)
+		if len(p.SKUs) > 0 {
+			var skuParts []string
+			for j, sku := range p.SKUs {
+				if j >= 3 {
+					break
+				}
+				dispSKU := displaySKULabel(sku.ID, sku.SKUCode)
+				label := strings.TrimSpace(sku.Name)
+				if label == "" || strings.EqualFold(label, "default") {
+					label = dispSKU
+				}
+				skuParts = append(skuParts, fmt.Sprintf("%s [%s, tồn: %d]", label, dispSKU, sku.AvailableStock))
+			}
+			if len(skuParts) > 0 {
+				fmt.Fprintf(&b, " | Phân loại: %s", strings.Join(skuParts, ", "))
+			}
+		}
+		b.WriteByte('\n')
+	}
+	b.WriteString("Nếu bạn muốn thêm sản phẩm nào vào giỏ hàng, vui lòng cung cấp tên sản phẩm hoặc mã SKU cụ thể.")
+	return strings.TrimSpace(b.String())
 }
 
 func matchExplicitVariantSKU(skus []mockSearchSKU, rawUser, foldedUser string) (mockSearchSKU, bool) {
@@ -1622,6 +1834,89 @@ func completeSuggestReply(req CompleteRequest) string {
 	return string(out)
 }
 
+var handoffFillerWords = map[string]bool{
+	"co": true, "ok": true, "oke": true, "okay": true, "okie": true,
+	"vang": true, "da": true, "dong": true, "y": true, "xac": true,
+	"nhan": true, "cam": true, "on": true, "thanks": true, "thank": true,
+	"you": true, "tks": true, "ty": true, "yes": true, "yep": true,
+	"yeah": true, "uh": true, "uhm": true, "um": true, "a": true,
+	"nhe": true, "nha": true, "nhi": true, "di": true, "luon": true,
+	"roi": true, "duoc": true, "dc": true, "uk": true, "u": true,
+	"alright": true, "sure": true, "xin": true, "chao": true, "hi": true,
+	"hello": true, "alo": true,
+}
+
+func normalizeHandoffCompare(s string) string {
+	folded := foldVI(s)
+	cleaned := addCartPunctRe.ReplaceAllString(folded, " ")
+	cleaned = strings.NewReplacer("`", " ", "\"", " ", "'", " ", "(", " ", ")", " ", "~", " ", "…", " ").Replace(cleaned)
+	return strings.Join(strings.Fields(cleaned), " ")
+}
+
+func isHandoffFillerMessage(s string) bool {
+	norm := normalizeHandoffCompare(s)
+	if norm == "" {
+		return true
+	}
+	for _, tok := range strings.Fields(norm) {
+		if !handoffFillerWords[tok] {
+			return false
+		}
+	}
+	return true
+}
+
+// FormatHandoffSummary builds a concise, buyer-readable Vietnamese handoff summary
+// without pipe separators (" | "), filtering out bare confirmation/politeness turns
+// and duplicate echoes of reason while respecting rune bounds.
+func FormatHandoffSummary(reason string, userMessages []string) string {
+	cleanReason := truncateRunes(strings.TrimSpace(reason), 180)
+	normReason := normalizeHandoffCompare(cleanReason)
+
+	seen := make(map[string]bool)
+	if normReason != "" {
+		seen[normReason] = true
+	}
+
+	var notes []string
+	for _, raw := range userMessages {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" || isHandoffFillerMessage(trimmed) {
+			continue
+		}
+		norm := normalizeHandoffCompare(trimmed)
+		if norm == "" || seen[norm] {
+			continue
+		}
+		seen[norm] = true
+		notes = append(notes, truncateRunes(trimmed, 100))
+	}
+	if len(notes) > 3 {
+		notes = notes[len(notes)-3:]
+	}
+
+	if cleanReason == "" && len(notes) == 0 {
+		return "Khách hàng yêu cầu kết nối nhân viên hỗ trợ trực tiếp."
+	}
+
+	var b strings.Builder
+	if cleanReason != "" {
+		b.WriteString("Lý do yêu cầu hỗ trợ: ")
+		b.WriteString(cleanReason)
+	}
+	if len(notes) > 0 {
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString("Trao đổi gần nhất:")
+		for _, note := range notes {
+			b.WriteString("\n- ")
+			b.WriteString(note)
+		}
+	}
+	return b.String()
+}
+
 func completeHandoffSummary(req CompleteRequest) string {
 	reason := strings.TrimSpace(metaString(req.Metadata, "reason"))
 	var msgs []struct {
@@ -1632,29 +1927,18 @@ func completeHandoffSummary(req CompleteRequest) string {
 		_ = decodeInto(req.Metadata["messages"], &msgs)
 	}
 
-	var parts []string
-	if reason != "" {
-		parts = append(parts, "Lý do yêu cầu hỗ trợ: "+truncateRunes(reason, 180))
-	}
-	var userNotes []string
+	userMsgs := make([]string, 0, len(msgs))
 	for _, msg := range msgs {
 		if msg.Role == RoleUser && strings.TrimSpace(msg.Content) != "" {
-			userNotes = append(userNotes, truncateRunes(strings.TrimSpace(msg.Content), 100))
+			userMsgs = append(userMsgs, msg.Content)
 		}
 	}
-	if len(userNotes) > 3 {
-		userNotes = userNotes[len(userNotes)-3:]
-	}
-	if len(userNotes) > 0 {
-		parts = append(parts, "Nội dung trao đổi gần nhất của khách hàng: "+strings.Join(userNotes, " | "))
-	}
-	if len(parts) == 0 {
+	if reason == "" && len(userMsgs) == 0 {
 		if p := strings.TrimSpace(req.Prompt); p != "" {
 			return "Tóm tắt yêu cầu hỗ trợ: " + truncateRunes(p, 240)
 		}
-		return "Khách hàng yêu cầu kết nối nhân viên hỗ trợ trực tiếp."
 	}
-	return strings.Join(parts, ". ")
+	return FormatHandoffSummary(reason, userMsgs)
 }
 
 func streamTextChunks(ctx context.Context, text string, onEvent func(StreamEvent) error) error {
