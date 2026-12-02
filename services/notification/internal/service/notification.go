@@ -1615,6 +1615,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			OrderCode        string `json:"order_code"`
 			UserID           string `json:"user_id"`
 			AmountVND        int64  `json:"amount_vnd"`
+			IdempotencyKey   string `json:"idempotency_key"`
 			ProviderRefundID string `json:"provider_refund_id"`
 			Method           string `json:"method"`
 			StorefrontShopID string `json:"storefront_shop_id"`
@@ -1622,6 +1623,10 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		if err := json.Unmarshal(env.Payload, &p); err != nil || p.UserID == "" {
 			return nil, fmt.Errorf("%w: invalid payment.refund_settled payload", ErrMalformedPayload)
 		}
+		// qa-recheck5-01: Share buyer dedup key with order.return_updated(REFUNDED) ONLY when
+		// the refund originates from a return request (idempotency_key prefix "order-return-refund:").
+		// Non-return refunds (order cancellation, manual/partial refunds) keep empty dedupKey.
+		dedupKey := returnRefundDoneDedupKey(returnRefundOrderIDFromKey(p.IdempotencyKey, p.OrderID))
 		amount := FormatVND(p.AmountVND)
 		isZaloPay := strings.EqualFold(strings.TrimSpace(p.Method), "ZALOPAY")
 		buildDelivery := func(orderCode string) []recipientDelivery {
@@ -1650,6 +1655,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				role:               "buyer",
 				userID:             p.UserID,
 				category:           store.CategoryOrder,
+				emailDedupKey:      dedupKey,
 				resolveOrderSite:   true,
 				siteOrderID:        p.OrderID,
 				siteOrderGroupID:   p.OrderGroupID,
@@ -1658,6 +1664,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					Category:  store.CategoryOrder,
 					Title:     title,
 					Body:      body,
+					DedupKey:  dedupKey,
 					CreatedAt: now,
 				},
 				email: &mailer.Message{
@@ -2100,6 +2107,13 @@ func buildReturnUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, err
 		}
 	}
 
+	var buyerDedupKey string
+	if normalizeReturnStatus(p.Status) == "REFUNDED" {
+		// qa-recheck5-01: Deduplicate buyer completion alert against payment.refund_settled
+		// for the same return order while keeping seller REFUNDED notification untouched.
+		buyerDedupKey = returnRefundDoneDedupKey(p.OrderID)
+	}
+
 	buildDeliveries := func(orderCode string) []recipientDelivery {
 		code := orderLabel(orderCode, p.OrderID)
 		buyerTitle, buyerBody, buyerSubj, sellerTitle, sellerBody, sellerSubj := formatReturnMessages(p, code)
@@ -2109,6 +2123,7 @@ func buildReturnUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, err
 				userID:             p.BuyerID,
 				requireUser:        true,
 				category:           store.CategoryOrder,
+				emailDedupKey:      buyerDedupKey,
 				resolveOrderSite:   true,
 				siteOrderID:        p.OrderID,
 				siteStorefrontShop: p.StorefrontShopID,
@@ -2116,6 +2131,7 @@ func buildReturnUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, err
 					Category:  store.CategoryOrder,
 					Title:     buyerTitle,
 					Body:      buyerBody,
+					DedupKey:  buyerDedupKey,
 					CreatedAt: now,
 				},
 				email: &mailer.Message{
@@ -2779,6 +2795,34 @@ func deliveredEmailDedupKey(orderID string) string {
 		return ""
 	}
 	return "order_delivered:" + orderID
+}
+
+const returnRefundIdempotencyPrefix = "order-return-refund:"
+
+func returnRefundDoneDedupKey(orderID string) string {
+	orderID = strings.TrimSpace(orderID)
+	if orderID == "" {
+		return ""
+	}
+	return "return-refund-done:" + orderID
+}
+
+// returnRefundOrderIDFromKey extracts the sub-order ID from a return refund idempotency_key
+// ("order-return-refund:<order_id>" or "order-return-refund:<order_id>:r<attempt>").
+// Returns "" for non-return refunds (e.g. order-cancel-refund, manual/partial refunds).
+func returnRefundOrderIDFromKey(idempotencyKey, fallbackOrderID string) string {
+	key := strings.TrimSpace(idempotencyKey)
+	if !strings.HasPrefix(key, returnRefundIdempotencyPrefix) {
+		return ""
+	}
+	rest := strings.TrimSpace(strings.TrimPrefix(key, returnRefundIdempotencyPrefix))
+	if idx := strings.IndexByte(rest, ':'); idx >= 0 {
+		rest = strings.TrimSpace(rest[:idx])
+	}
+	if rest != "" {
+		return rest
+	}
+	return strings.TrimSpace(fallbackOrderID)
 }
 
 func voucherExpiringDedupKey(userID, voucherID string) string {

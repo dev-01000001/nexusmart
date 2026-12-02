@@ -836,3 +836,226 @@ func TestManager09_SameCreatedAtOrderBySeqDesc(t *testing.T) {
 		t.Fatalf("page 2 mismatch: %+v err=%v", p2, err)
 	}
 }
+
+func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("payment.refund_settled first then order.return_updated REFUNDED sends 1 buyer notif+email with amount and keeps seller alert", func(t *testing.T) {
+		svc, _, mail := newQAOrder4NotifTestEnv()
+		orderCode := "NM-20261202-81A52FF7"
+		orderID := "ord-rc5-a"
+		svc.repo.(*memRepo).participants[orderID] = store.OrderParticipant{
+			OrderID:          orderID,
+			BuyerID:          "buyer-1",
+			ShopID:           "shop-1",
+			OrderCode:        orderCode,
+			StorefrontShopID: "shop-1",
+		}
+
+		settledRaw, _ := json.Marshal(map[string]any{
+			"refund_id":       "ref-rc5-a",
+			"payment_id":      "pay-rc5-a",
+			"order_id":        orderID,
+			"user_id":         "buyer-1",
+			"amount_vnd":      537000,
+			"idempotency_key": "order-return-refund:" + orderID,
+			"method":          "VIETQR",
+		})
+		if _, err := svc.ProcessEvent(ctx, "payment.refund_settled", Envelope{
+			EventID:   "evt-rc5-a-settled",
+			EventType: "payment.refund_settled",
+			Payload:   settledRaw,
+		}); err != nil {
+			t.Fatalf("payment.refund_settled: %v", err)
+		}
+
+		retRefundedRaw, _ := json.Marshal(map[string]any{
+			"return_request_id": "rr-rc5-a",
+			"order_id":          orderID,
+			"order_code":        orderCode,
+			"buyer_id":          "buyer-1",
+			"shop_id":           "shop-1",
+			"status":            "REFUNDED",
+			"reason":            "return refund and compensations completed",
+			"refund_only":       true,
+		})
+		if _, err := svc.ProcessEvent(ctx, "order.return_updated", Envelope{
+			EventID:   "evt-rc5-a-ret-refunded",
+			EventType: "order.return_updated",
+			Payload:   retRefundedRaw,
+		}); err != nil {
+			t.Fatalf("order.return_updated REFUNDED: %v", err)
+		}
+
+		buyerNotifs, _, bTotal, _ := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20)
+		if bTotal != 1 || len(buyerNotifs) != 1 {
+			t.Fatalf("expected exactly 1 buyer in-app notification, got %d: %+v", bTotal, buyerNotifs)
+		}
+		if !strings.Contains(buyerNotifs[0].Body, "537.000₫") || !strings.Contains(buyerNotifs[0].Body, orderCode) {
+			t.Errorf("expected buyer notification to keep payment.refund_settled amount & order code, got %q", buyerNotifs[0].Body)
+		}
+
+		sellerNotifs, _, sTotal, _ := svc.ListNotifications(ctx, "seller-1", store.CategoryOrder, false, 1, 20)
+		if sTotal != 1 || len(sellerNotifs) != 1 {
+			t.Fatalf("expected seller to still receive 1 REFUNDED in-app notification, got %d: %+v", sTotal, sellerNotifs)
+		}
+
+		buyerMails, sellerMails := 0, 0
+		for _, m := range mail.sent {
+			switch m.To {
+			case "buyer1@nexusmart.local":
+				buyerMails++
+				if !strings.Contains(m.Subject, "537.000₫") || !strings.Contains(m.Body, orderCode) {
+					t.Errorf("expected buyer email to include 537.000₫ and %s, got subj=%q body=%q", orderCode, m.Subject, m.Body)
+				}
+			case "seller1@nexusmart.local":
+				sellerMails++
+			}
+		}
+		if buyerMails != 1 || sellerMails != 1 {
+			t.Fatalf("expected 1 buyer email and 1 seller email, got buyer=%d seller=%d sent=%+v", buyerMails, sellerMails, mail.sent)
+		}
+	})
+
+	t.Run("order.return_updated REFUNDED first then payment.refund_settled (including retry suffix :r1) still sends 1 buyer notif+email and 1 seller notif+email", func(t *testing.T) {
+		for _, tc := range []struct {
+			name    string
+			orderID string
+			suffix  string
+		}{
+			{"initial attempt", "ord-rc5-b-0", ""},
+			{"retry attempt :r1", "ord-rc5-b-1", ":r1"},
+		} {
+			svc, repo, mail := newQAOrder4NotifTestEnv()
+			orderCode := "NM-20261202-453291E3"
+			orderID := tc.orderID
+			repo.participants[orderID] = store.OrderParticipant{
+				OrderID:          orderID,
+				BuyerID:          "buyer-1",
+				ShopID:           "shop-1",
+				OrderCode:        orderCode,
+				StorefrontShopID: "shop-1",
+			}
+
+			retRefundedRaw, _ := json.Marshal(map[string]any{
+				"return_request_id": "rr-rc5-b",
+				"order_id":          orderID,
+				"order_code":        orderCode,
+				"buyer_id":          "buyer-1",
+				"shop_id":           "shop-1",
+				"status":            "REFUNDED",
+				"refund_only":       false,
+			})
+			if _, err := svc.ProcessEvent(ctx, "order.return_updated", Envelope{
+				EventID:   "evt-rc5-b-ret-" + orderID,
+				EventType: "order.return_updated",
+				Payload:   retRefundedRaw,
+			}); err != nil {
+				t.Fatalf("%s order.return_updated: %v", tc.name, err)
+			}
+
+			settledRaw, _ := json.Marshal(map[string]any{
+				"refund_id":       "ref-rc5-b",
+				"payment_id":      "pay-rc5-b",
+				"order_id":        orderID,
+				"user_id":         "buyer-1",
+				"amount_vnd":      537000,
+				"idempotency_key": "order-return-refund:" + orderID + tc.suffix,
+				"method":          "VIETQR",
+			})
+			if _, err := svc.ProcessEvent(ctx, "payment.refund_settled", Envelope{
+				EventID:   "evt-rc5-b-settled-" + orderID,
+				EventType: "payment.refund_settled",
+				Payload:   settledRaw,
+			}); err != nil {
+				t.Fatalf("%s payment.refund_settled: %v", tc.name, err)
+			}
+
+			buyerNotifs, _, bTotal, _ := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20)
+			if bTotal != 1 || len(buyerNotifs) != 1 {
+				t.Fatalf("%s expected 1 buyer notification, got %d: %+v", tc.name, bTotal, buyerNotifs)
+			}
+			sellerNotifs, _, sTotal, _ := svc.ListNotifications(ctx, "seller-1", store.CategoryOrder, false, 1, 20)
+			if sTotal != 1 || len(sellerNotifs) != 1 {
+				t.Fatalf("%s expected 1 seller notification, got %d: %+v", tc.name, sTotal, sellerNotifs)
+			}
+			buyerMails, sellerMails := 0, 0
+			for _, m := range mail.sent {
+				switch m.To {
+				case "buyer1@nexusmart.local":
+					buyerMails++
+				case "seller1@nexusmart.local":
+					sellerMails++
+				}
+			}
+			if buyerMails != 1 || sellerMails != 1 {
+				t.Fatalf("%s expected 1 buyer email and 1 seller email, got buyer=%d seller=%d", tc.name, buyerMails, sellerMails)
+			}
+		}
+	})
+
+	t.Run("non-return refunds (cancel, manual partial) and REFUNDING status remain unaffected", func(t *testing.T) {
+		svc, _, mail := newQAOrder4NotifTestEnv()
+
+		// 1. order.return_updated REFUNDING does not claim return-refund-done:<order_id>.
+		retRefundingRaw, _ := json.Marshal(map[string]any{
+			"return_request_id": "rr-rc5-c",
+			"order_id":          "ord-1",
+			"order_code":        "NM-20261202-EA6F8376",
+			"buyer_id":          "buyer-1",
+			"shop_id":           "shop-1",
+			"status":            "REFUNDING",
+			"refund_only":       true,
+		})
+		if _, err := svc.ProcessEvent(ctx, "order.return_updated", Envelope{
+			EventID:   "evt-rc5-c-refunding",
+			EventType: "order.return_updated",
+			Payload:   retRefundingRaw,
+		}); err != nil {
+			t.Fatalf("order.return_updated REFUNDING: %v", err)
+		}
+
+		// 2. Cancel refund and 2 manual partial refunds on the same order all notify buyer normally.
+		for _, tc := range []struct {
+			eventID string
+			idemKey string
+			amount  int64
+		}{
+			{"evt-rc5-cancel-ref", "order-cancel-refund:ord-1", 100000},
+			{"evt-rc5-manual-1", "manual-refund:ord-1:1", 50000},
+			{"evt-rc5-manual-2", "manual-refund:ord-1:2", 75000},
+		} {
+			raw, _ := json.Marshal(map[string]any{
+				"refund_id":       "ref-" + tc.eventID,
+				"payment_id":      "pay-1",
+				"order_id":        "ord-1",
+				"user_id":         "buyer-1",
+				"amount_vnd":      tc.amount,
+				"idempotency_key": tc.idemKey,
+				"method":          "VIETQR",
+			})
+			if _, err := svc.ProcessEvent(ctx, "payment.refund_settled", Envelope{
+				EventID:   tc.eventID,
+				EventType: "payment.refund_settled",
+				Payload:   raw,
+			}); err != nil {
+				t.Fatalf("payment.refund_settled %s: %v", tc.eventID, err)
+			}
+		}
+
+		// Expect 1 (REFUNDING) + 3 (non-return settled refunds) = 4 buyer in-app and 4 buyer emails.
+		_, _, bTotal, _ := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20)
+		if bTotal != 4 {
+			t.Fatalf("expected 4 buyer notifications (REFUNDING + 3 non-return refunds), got %d", bTotal)
+		}
+		buyerMails := 0
+		for _, m := range mail.sent {
+			if m.To == "buyer1@nexusmart.local" {
+				buyerMails++
+			}
+		}
+		if buyerMails != 4 {
+			t.Fatalf("expected 4 buyer emails (REFUNDING + 3 non-return refunds), got %d", buyerMails)
+		}
+	})
+}
