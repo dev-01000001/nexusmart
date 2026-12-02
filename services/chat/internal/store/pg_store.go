@@ -46,7 +46,7 @@ func (s *PGStore) CreateOrGetConversation(ctx context.Context, buyerID, shopID, 
 		VALUES ($1, $2, $3, $4, $5, $5)
 		ON CONFLICT (buyer_id, shop_id) DO NOTHING
 		RETURNING id, buyer_id, shop_id, site_host,
-		          last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_message_at,
+		          last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_human_sender_role, last_message_at,
 		          buyer_last_read_seq, buyer_last_read_at, seller_last_read_seq, seller_last_read_at,
 		          last_auto_reply_at, created_at, updated_at
 	`, id, buyerID, shopID, siteHost, now)
@@ -62,7 +62,7 @@ func (s *PGStore) CreateOrGetConversation(ctx context.Context, buyerID, shopID, 
 	// Already exists: return existing conversation (idempotent).
 	row = s.pool.QueryRow(ctx, `
 		SELECT id, buyer_id, shop_id, site_host,
-		       last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_message_at,
+		       last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_human_sender_role, last_message_at,
 		       buyer_last_read_seq, buyer_last_read_at, seller_last_read_seq, seller_last_read_at,
 		       last_auto_reply_at, created_at, updated_at
 		FROM chat_conversations
@@ -85,7 +85,7 @@ func (s *PGStore) GetConversation(ctx context.Context, conversationID string) (C
 	}
 	row := s.pool.QueryRow(ctx, `
 		SELECT id, buyer_id, shop_id, site_host,
-		       last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_message_at,
+		       last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_human_sender_role, last_message_at,
 		       buyer_last_read_seq, buyer_last_read_at, seller_last_read_seq, seller_last_read_at,
 		       last_auto_reply_at, created_at, updated_at
 		FROM chat_conversations
@@ -176,7 +176,7 @@ func (s *PGStore) ListConversations(ctx context.Context, filter ListConversation
 		where = append(where, "c.shop_id = "+pFilterShop)
 	}
 	if filter.UnrepliedOnly {
-		where = append(where, "c.last_message_sender_role = 'buyer'")
+		where = append(where, "c.last_human_sender_role = 'buyer'")
 	}
 
 	whereSQL := strings.Join(where, " AND ")
@@ -200,7 +200,7 @@ func (s *PGStore) ListConversations(ctx context.Context, filter ListConversation
 
 	listSQL := fmt.Sprintf(`
 		SELECT c.id, c.buyer_id, c.shop_id, c.site_host,
-		       c.last_message_id, c.last_message_seq, c.last_message_preview, c.last_message_sender_role, c.last_message_at,
+		       c.last_message_id, c.last_message_seq, c.last_message_preview, c.last_message_sender_role, c.last_human_sender_role, c.last_message_at,
 		       c.buyer_last_read_seq, c.buyer_last_read_at, c.seller_last_read_seq, c.seller_last_read_at,
 		       c.last_auto_reply_at, c.created_at, c.updated_at,
 		       %s AS unread_count
@@ -304,10 +304,11 @@ func (s *PGStore) CreateMessage(ctx context.Context, in CreateMessageInput) (Mes
 		    last_message_seq = GREATEST(last_message_seq, $2),
 		    last_message_preview = $3,
 		    last_message_sender_role = $4,
-		    last_message_at = $5,
-		    updated_at = GREATEST(updated_at, $5)
-		WHERE id = $6
-	`, msgID, msg.Seq, preview, msg.SenderRole, msg.CreatedAt, convUUID)
+		    last_human_sender_role = CASE WHEN $5 THEN last_human_sender_role ELSE $4 END,
+		    last_message_at = $6,
+		    updated_at = GREATEST(updated_at, $6)
+		WHERE id = $7
+	`, msgID, msg.Seq, preview, msg.SenderRole, msg.IsAutoReply, msg.CreatedAt, convUUID)
 	if err != nil {
 		return Message{}, false, fmt.Errorf("update conversation last message: %w", err)
 	}
@@ -765,6 +766,7 @@ func scanConversation(r rowScanner) (Conversation, error) {
 		&c.LastMessageSeq,
 		&c.LastMessagePreview,
 		&c.LastMessageSenderRole,
+		&c.LastHumanSenderRole,
 		&lastMsgAt,
 		&c.BuyerLastReadSeq,
 		&buyerReadAt,
@@ -805,6 +807,7 @@ func scanConversationWithUnread(r rowScanner) (Conversation, error) {
 		&c.LastMessageSeq,
 		&c.LastMessagePreview,
 		&c.LastMessageSenderRole,
+		&c.LastHumanSenderRole,
 		&lastMsgAt,
 		&c.BuyerLastReadSeq,
 		&buyerReadAt,

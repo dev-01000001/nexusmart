@@ -43,6 +43,7 @@ type Conversation struct {
 	LastMessageSeq        int64
 	LastMessagePreview    string
 	LastMessageSenderRole string
+	LastHumanSenderRole   string
 	LastMessageAt         *time.Time
 	BuyerLastReadSeq      int64
 	BuyerLastReadAt       *time.Time

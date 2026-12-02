@@ -156,3 +156,112 @@ func TestMemStoreConversationMessagesAndCursors(t *testing.T) {
 		t.Fatalf("expected ErrInvalidArgument for before+after, got %v", err)
 	}
 }
+
+func TestMemStoreUnrepliedIgnoresAutoReply(t *testing.T) {
+	ctx := context.Background()
+	st := NewMemStore()
+
+	conv, _, err := st.CreateOrGetConversation(ctx, "buyer-auto", "shop-auto", "shop-auto.nexusmart.localhost")
+	if err != nil {
+		t.Fatalf("CreateOrGetConversation: %v", err)
+	}
+
+	// Empty conversation has no human sender yet -> not in UnrepliedOnly.
+	emptyRes, err := st.ListConversations(ctx, ListConversationsFilter{
+		UserID: "seller-auto", CallerShopID: "shop-auto", Scope: ScopeSeller, UnrepliedOnly: true,
+	})
+	if err != nil || emptyRes.Total != 0 {
+		t.Fatalf("empty conv must not appear in UnrepliedOnly: res=%+v err=%v", emptyRes, err)
+	}
+
+	// 1. Buyer sends message -> enters UnrepliedOnly (unread=1 for seller).
+	if _, _, err := st.CreateMessage(ctx, CreateMessageInput{
+		ConversationID: conv.ID,
+		SenderID:       "buyer-auto",
+		SenderRole:     RoleBuyer,
+		Kind:           KindText,
+		Body:           "Shop còn size M không?",
+	}); err != nil {
+		t.Fatalf("buyer message 1: %v", err)
+	}
+
+	// 2. Shop auto-reply fires (is_auto_reply=true, sender_role=seller) -> MUST STAY in UnrepliedOnly,
+	//    while preview reflects the auto-reply and seller unread count stays 1 (buyer unread=1).
+	const autoBody = "Cảm ơn bạn đã nhắn tin, shop sẽ phản hồi sớm!"
+	if _, _, err := st.CreateMessage(ctx, CreateMessageInput{
+		ConversationID: conv.ID,
+		SenderID:       "shop:shop-auto",
+		SenderRole:     RoleSeller,
+		Kind:           KindText,
+		Body:           autoBody,
+		IsAutoReply:    true,
+	}); err != nil {
+		t.Fatalf("auto-reply message: %v", err)
+	}
+
+	unrepliedAfterAuto, err := st.ListConversations(ctx, ListConversationsFilter{
+		UserID: "seller-auto", CallerShopID: "shop-auto", Scope: ScopeSeller, UnrepliedOnly: true,
+	})
+	if err != nil || unrepliedAfterAuto.Total != 1 || len(unrepliedAfterAuto.Conversations) != 1 {
+		t.Fatalf("after auto-reply: want 1 unreplied conversation, got res=%+v err=%v", unrepliedAfterAuto, err)
+	}
+	gotConv := unrepliedAfterAuto.Conversations[0]
+	if gotConv.LastMessagePreview != autoBody || gotConv.LastMessageSenderRole != RoleSeller || gotConv.LastHumanSenderRole != RoleBuyer {
+		t.Fatalf("unexpected conversation fields after auto-reply: %+v", gotConv)
+	}
+	if gotConv.UnreadCount != 1 || unrepliedAfterAuto.TotalUnread != 1 {
+		t.Fatalf("seller unread count after buyer+auto-reply: want 1, got conv=%d total=%d", gotConv.UnreadCount, unrepliedAfterAuto.TotalUnread)
+	}
+	buyerList, err := st.ListConversations(ctx, ListConversationsFilter{UserID: "buyer-auto", Scope: ScopeBuyer})
+	if err != nil || buyerList.TotalUnread != 1 {
+		t.Fatalf("buyer unread count after auto-reply: want 1, got res=%+v err=%v", buyerList, err)
+	}
+
+	// 3. Human seller sends real reply (is_auto_reply=false) -> leaves UnrepliedOnly.
+	if _, _, err := st.CreateMessage(ctx, CreateMessageInput{
+		ConversationID: conv.ID,
+		SenderID:       "seller-auto",
+		SenderRole:     RoleSeller,
+		Kind:           KindText,
+		Body:           "Dạ còn size M ạ",
+		IsAutoReply:    false,
+	}); err != nil {
+		t.Fatalf("seller human reply: %v", err)
+	}
+	unrepliedAfterSeller, err := st.ListConversations(ctx, ListConversationsFilter{
+		UserID: "seller-auto", CallerShopID: "shop-auto", Scope: ScopeSeller, UnrepliedOnly: true,
+	})
+	if err != nil || unrepliedAfterSeller.Total != 0 || len(unrepliedAfterSeller.Conversations) != 0 {
+		t.Fatalf("after human seller reply: want 0 unreplied, got res=%+v err=%v", unrepliedAfterSeller, err)
+	}
+
+	// 4. Buyer messages again -> re-enters UnrepliedOnly (and stays after another auto-reply).
+	if _, _, err := st.CreateMessage(ctx, CreateMessageInput{
+		ConversationID: conv.ID,
+		SenderID:       "buyer-auto",
+		SenderRole:     RoleBuyer,
+		Kind:           KindText,
+		Body:           "Cho mình xem màu đen nhé",
+	}); err != nil {
+		t.Fatalf("buyer message 2: %v", err)
+	}
+	if _, _, err := st.CreateMessage(ctx, CreateMessageInput{
+		ConversationID: conv.ID,
+		SenderID:       "shop:shop-auto",
+		SenderRole:     RoleSeller,
+		Kind:           KindText,
+		Body:           "Shop đã nhận được tin nhắn của bạn.",
+		IsAutoReply:    true,
+	}); err != nil {
+		t.Fatalf("second auto-reply: %v", err)
+	}
+	unrepliedAgain, err := st.ListConversations(ctx, ListConversationsFilter{
+		UserID: "seller-auto", CallerShopID: "shop-auto", Scope: ScopeSeller, UnrepliedOnly: true,
+	})
+	if err != nil || unrepliedAgain.Total != 1 || len(unrepliedAgain.Conversations) != 1 {
+		t.Fatalf("after buyer follow-up + auto-reply: want 1 unreplied, got res=%+v err=%v", unrepliedAgain, err)
+	}
+	if unrepliedAgain.Conversations[0].UnreadCount != 2 {
+		t.Fatalf("seller unread count after 2 buyer messages: want 2, got %d", unrepliedAgain.Conversations[0].UnreadCount)
+	}
+}

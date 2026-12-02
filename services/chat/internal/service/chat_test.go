@@ -230,3 +230,87 @@ func TestChatServiceAutoReplyEngine(t *testing.T) {
 		t.Fatalf("expected greeting auto-reply, got auto=%+v err=%v", out4.AutoReply, err)
 	}
 }
+
+func TestChatServiceUnrepliedWithAutoReply(t *testing.T) {
+	ctx := context.Background()
+	st := store.NewMemStore()
+	h := hub.New(nil, "inst-unreplied", nil, nil)
+
+	now := time.Date(2026, 12, 2, 3, 30, 0, 0, time.UTC) // 10:30 ICT (inside work hours)
+	svc := NewChatService(st, h, nil, nil, nil, WithNowFunc(func() time.Time { return now }))
+
+	buyer := makeClaims("buyer-u1", "buyer", "")
+	seller := makeClaims("seller-u1", "seller", "shop-u1")
+
+	const greeting = "Chào bạn, cửa hàng đã nhận tin nhắn và sẽ phản hồi ngay."
+	if _, err := svc.UpsertAutoReplyConfig(ctx, seller, store.AutoReplyConfig{
+		ShopID:          "shop-u1",
+		Enabled:         true,
+		GreetingMessage: greeting,
+		WorkStartHour:   8,
+		WorkEndHour:     22,
+		Timezone:        "Asia/Ho_Chi_Minh",
+		CooldownMinutes: 30,
+	}); err != nil {
+		t.Fatalf("UpsertAutoReplyConfig: %v", err)
+	}
+
+	conv, _, _, err := svc.CreateOrGetConversation(ctx, buyer, "shop-u1", "", "")
+	if err != nil {
+		t.Fatalf("CreateOrGetConversation: %v", err)
+	}
+
+	// 1. Buyer sends message -> auto-reply fires automatically -> MUST remain in seller's UnrepliedOnly tab!
+	out1, err := svc.SendMessage(ctx, buyer, SendMessageInput{
+		ConversationID: conv.ID,
+		Kind:           store.KindText,
+		Body:           "Áo này còn size L không?",
+	})
+	if err != nil || out1.AutoReply == nil || !out1.AutoReply.IsAutoReply {
+		t.Fatalf("expected auto-reply on buyer message 1, got out=%+v err=%v", out1, err)
+	}
+
+	unreplied1, err := svc.ListConversations(ctx, seller, store.ScopeSeller, "", true, 1, 20)
+	if err != nil || unreplied1.Total != 1 || len(unreplied1.Conversations) != 1 {
+		t.Fatalf("seller UnrepliedOnly after auto-reply: want 1, got res=%+v err=%v", unreplied1, err)
+	}
+	if unreplied1.Conversations[0].LastMessagePreview != greeting {
+		t.Fatalf("preview must preserve latest auto-reply text: got %q, want %q", unreplied1.Conversations[0].LastMessagePreview, greeting)
+	}
+	if unreplied1.Conversations[0].UnreadCount != 1 || unreplied1.TotalUnread != 1 {
+		t.Fatalf("seller unread count after buyer+auto-reply: want 1, got conv=%d total=%d", unreplied1.Conversations[0].UnreadCount, unreplied1.TotalUnread)
+	}
+
+	// 2. Seller sends a real human reply -> leaves UnrepliedOnly.
+	now = now.Add(2 * time.Minute)
+	outSeller, err := svc.SendMessage(ctx, seller, SendMessageInput{
+		ConversationID: conv.ID,
+		Kind:           store.KindText,
+		Body:           "Chào bạn, mẫu này hiện còn size L.",
+	})
+	if err != nil || outSeller.AutoReply != nil {
+		t.Fatalf("seller real reply failed: out=%+v err=%v", outSeller, err)
+	}
+	unreplied2, err := svc.ListConversations(ctx, seller, store.ScopeSeller, "", true, 1, 20)
+	if err != nil || unreplied2.Total != 0 || len(unreplied2.Conversations) != 0 {
+		t.Fatalf("seller UnrepliedOnly after human reply: want 0, got res=%+v err=%v", unreplied2, err)
+	}
+
+	// 3. Buyer sends follow-up after cooldown (2nd auto-reply fires) -> re-enters UnrepliedOnly.
+	now = now.Add(40 * time.Minute)
+	outBuyer2, err := svc.SendMessage(ctx, buyer, SendMessageInput{
+		ConversationID: conv.ID,
+		Kind:           store.KindText,
+		Body:           "Mình đặt 2 chiếc nhé",
+	})
+	if err != nil || outBuyer2.AutoReply == nil || !outBuyer2.AutoReply.IsAutoReply {
+		t.Fatalf("expected 2nd auto-reply after cooldown, got out=%+v err=%v", outBuyer2, err)
+	}
+	unreplied3, err := svc.ListConversations(ctx, seller, store.ScopeSeller, "", true, 1, 20)
+	if err != nil || unreplied3.Total != 1 || len(unreplied3.Conversations) != 1 {
+		t.Fatalf("seller UnrepliedOnly after buyer follow-up + auto-reply: want 1, got res=%+v err=%v", unreplied3, err)
+	}
+	if unreplied3.Conversations[0].UnreadCount != 2 {
+		t.Fatalf("seller unread count after 2 buyer messages: want 2, got %d", unreplied3.Conversations[0].UnreadCount)
+	}
+}

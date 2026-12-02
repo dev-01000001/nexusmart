@@ -175,7 +175,7 @@ func (m *MemStore) ListConversations(_ context.Context, filter ListConversations
 		if filter.FilterShopID != "" && c.ShopID != filter.FilterShopID {
 			continue
 		}
-		if filter.UnrepliedOnly && c.LastMessageSenderRole != RoleBuyer {
+		if filter.UnrepliedOnly && c.LastHumanSenderRole != RoleBuyer {
 			continue
 		}
 
@@ -273,6 +273,9 @@ func (m *MemStore) CreateMessage(_ context.Context, in CreateMessageInput) (Mess
 	}
 	c.LastMessagePreview = BuildMessagePreview(msg.Kind, msg.Body, msg.RefID)
 	c.LastMessageSenderRole = msg.SenderRole
+	if !msg.IsAutoReply {
+		c.LastHumanSenderRole = msg.SenderRole
+	}
 	ts := msg.CreatedAt
 	c.LastMessageAt = &ts
 	if ts.After(c.UpdatedAt) {
