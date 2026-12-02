@@ -25,7 +25,7 @@ type PendingCartAction struct {
 // scoped by (user_id, shop_id).
 type PendingCartStore interface {
 	SavePendingCart(ctx context.Context, userID, shopID string, action PendingCartAction, ttl time.Duration) error
-	ConsumePendingCart(ctx context.Context, userID, shopID string, expected PendingCartAction) (bool, error)
+	TakePendingCart(ctx context.Context, userID, shopID string) (PendingCartAction, bool, error)
 }
 
 func pendingCartKey(userID, shopID string) string {
@@ -41,18 +41,34 @@ func encodePendingCartAction(a PendingCartAction) string {
 	return strings.TrimSpace(a.SKUID) + "\x00" + strconv.FormatInt(int64(a.Quantity), 10)
 }
 
-// consumePendingCartScript atomically checks whether the stored pending cart action matches
-// ARGV[1] and deletes it in a single Redis round-trip so confirmation is strictly single-use.
-var consumePendingCartScript = redis.NewScript(`
+func decodePendingCartAction(raw string) (PendingCartAction, bool) {
+	skuID, qtyStr, ok := strings.Cut(raw, "\x00")
+	if !ok {
+		return PendingCartAction{}, false
+	}
+	skuID = strings.TrimSpace(skuID)
+	qty, err := strconv.ParseInt(strings.TrimSpace(qtyStr), 10, 32)
+	if skuID == "" || err != nil || qty <= 0 {
+		return PendingCartAction{}, false
+	}
+	return PendingCartAction{
+		SKUID:    skuID,
+		Quantity: int32(qty),
+	}, true
+}
+
+// takePendingCartScript atomically fetches and deletes the stored pending cart action
+// in a single Redis round-trip so server-side confirmation is strictly single-use.
+var takePendingCartScript = redis.NewScript(`
 local cur = redis.call('GET', KEYS[1])
-if not cur or cur ~= ARGV[1] then
-  return 0
+if not cur then
+  return ''
 end
 redis.call('DEL', KEYS[1])
-return 1
+return cur
 `)
 
-// RedisPendingCartStore implements PendingCartStore backed by Redis with atomic Lua consumption.
+// RedisPendingCartStore implements PendingCartStore backed by Redis with atomic Lua GET+DEL.
 type RedisPendingCartStore struct {
 	client *redis.Client
 }
@@ -78,23 +94,29 @@ func (s *RedisPendingCartStore) SavePendingCart(ctx context.Context, userID, sho
 	return nil
 }
 
-func (s *RedisPendingCartStore) ConsumePendingCart(ctx context.Context, userID, shopID string, expected PendingCartAction) (bool, error) {
+func (s *RedisPendingCartStore) TakePendingCart(ctx context.Context, userID, shopID string) (PendingCartAction, bool, error) {
 	if s == nil || s.client == nil {
-		return false, errors.New("redis pending cart store not initialized")
+		return PendingCartAction{}, false, errors.New("redis pending cart store not initialized")
 	}
-	if strings.TrimSpace(userID) == "" || strings.TrimSpace(expected.SKUID) == "" || expected.Quantity <= 0 {
-		return false, nil
+	if strings.TrimSpace(userID) == "" {
+		return PendingCartAction{}, false, nil
 	}
-	res, err := consumePendingCartScript.Run(
+	raw, err := takePendingCartScript.Run(
 		ctx,
 		s.client,
 		[]string{pendingCartKey(userID, shopID)},
-		encodePendingCartAction(expected),
-	).Int64()
+	).Text()
 	if err != nil {
-		return false, fmt.Errorf("consume pending cart action: %w", err)
+		return PendingCartAction{}, false, fmt.Errorf("take pending cart action: %w", err)
 	}
-	return res == 1, nil
+	if raw == "" {
+		return PendingCartAction{}, false, nil
+	}
+	action, valid := decodePendingCartAction(raw)
+	if !valid {
+		return PendingCartAction{}, false, nil
+	}
+	return action, true, nil
 }
 
 type memoryPendingCartEntry struct {
@@ -137,26 +159,25 @@ func (m *MemoryPendingCartStore) SavePendingCart(_ context.Context, userID, shop
 	return nil
 }
 
-func (m *MemoryPendingCartStore) ConsumePendingCart(_ context.Context, userID, shopID string, expected PendingCartAction) (bool, error) {
-	if strings.TrimSpace(userID) == "" || strings.TrimSpace(expected.SKUID) == "" || expected.Quantity <= 0 {
-		return false, nil
+func (m *MemoryPendingCartStore) TakePendingCart(_ context.Context, userID, shopID string) (PendingCartAction, bool, error) {
+	if strings.TrimSpace(userID) == "" {
+		return PendingCartAction{}, false, nil
 	}
 	key := pendingCartKey(userID, shopID)
-	want := encodePendingCartAction(expected)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	entry, ok := m.items[key]
 	if !ok {
-		return false, nil
-	}
-	if !m.now().Before(entry.expiresAt) {
-		delete(m.items, key)
-		return false, nil
-	}
-	if entry.value != want {
-		return false, nil
+		return PendingCartAction{}, false, nil
 	}
 	delete(m.items, key)
-	return true, nil
+	if !m.now().Before(entry.expiresAt) {
+		return PendingCartAction{}, false, nil
+	}
+	action, valid := decodePendingCartAction(entry.value)
+	if !valid {
+		return PendingCartAction{}, false, nil
+	}
+	return action, true, nil
 }

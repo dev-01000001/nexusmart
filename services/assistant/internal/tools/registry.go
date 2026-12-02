@@ -405,43 +405,49 @@ func (r *Registry) execGetOrderStatus(ctx context.Context, cc CallContext, args 
 	}
 }
 
-func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[string]any) Result {
+type preparedAddToCart struct {
+	scopedShop   string
+	skuID        string
+	qty          int32
+	skuCode      string
+	productID    string
+	productName  string
+	variantLabel string
+	priceVND     int64
+}
+
+func (r *Registry) prepareAddToCart(ctx context.Context, cc CallContext, args map[string]any) (preparedAddToCart, *Result) {
 	if sanitizeBearerToken(cc.RawBearer) == "" {
-		return Result{
+		res := Result{
 			Name:         ToolAddToCart,
 			OK:           false,
 			RequiresAuth: true,
 			Private:      true,
 			Error:        "bạn cần đăng nhập để thêm sản phẩm vào giỏ hàng",
 		}
+		return preparedAddToCart{}, &res
 	}
 
 	skuID := stringArg(args, "sku_id")
 	if skuID == "" {
-		return Result{
+		res := Result{
 			Name:    ToolAddToCart,
 			OK:      false,
 			Private: true,
 			Error:   "vui lòng chọn phân loại (SKU) cụ thể trước khi thêm vào giỏ hàng",
 		}
+		return preparedAddToCart{}, &res
 	}
 
 	qty := int32Arg(args, "quantity", 1)
-	if _, hasQty := args["quantity"]; hasQty && qty <= 0 {
-		return Result{
-			Name:    ToolAddToCart,
-			OK:      false,
-			Private: true,
-			Error:   "số lượng sản phẩm phải lớn hơn 0",
-		}
-	}
 	if qty <= 0 {
-		return Result{
+		res := Result{
 			Name:    ToolAddToCart,
 			OK:      false,
 			Private: true,
 			Error:   "số lượng sản phẩm phải lớn hơn 0",
 		}
+		return preparedAddToCart{}, &res
 	}
 
 	scopedShop := strings.TrimSpace(cc.ShopID)
@@ -451,146 +457,187 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 		if scopedShop != "" {
 			errMsg = "Sản phẩm không thuộc cửa hàng này hoặc đã ngừng bán."
 		}
-		return Result{
+		res := Result{
 			Name:    ToolAddToCart,
 			OK:      false,
 			Private: true,
 			Error:   errMsg,
 		}
+		return preparedAddToCart{}, &res
 	}
 	if scopedShop != "" {
 		if skuErr != nil {
 			r.log.Warn("add_to_cart sku verification failed", slog.String("sku_id", skuID), slog.String("error", skuErr.Error()))
-			return Result{
+			res := Result{
 				Name:    ToolAddToCart,
 				OK:      false,
 				Private: true,
 				Error:   "không thể xác minh sản phẩm của cửa hàng lúc này",
 			}
+			return preparedAddToCart{}, &res
 		}
 		if skuInfo == nil || skuInfo.ShopID != scopedShop || !skuInfo.IsActive {
-			return Result{
+			res := Result{
 				Name:    ToolAddToCart,
 				OK:      false,
 				Private: true,
 				Error:   "Sản phẩm không thuộc cửa hàng này hoặc đã ngừng bán.",
 			}
+			return preparedAddToCart{}, &res
 		}
 	} else if skuInfo != nil && !skuInfo.IsActive {
-		return Result{
+		res := Result{
 			Name:    ToolAddToCart,
 			OK:      false,
 			Private: true,
 			Error:   "Sản phẩm không tồn tại hoặc đã ngừng bán.",
 		}
+		return preparedAddToCart{}, &res
 	}
 
-	var skuCode, productID, variantLabel string
-	productName := stringArg(args, "product_name")
-	priceVND := int64Arg(args, "price_vnd", 0)
+	out := preparedAddToCart{
+		scopedShop:  scopedShop,
+		skuID:       skuID,
+		qty:         qty,
+		productName: stringArg(args, "product_name"),
+		priceVND:    int64Arg(args, "price_vnd", 0),
+	}
 	if skuInfo != nil {
 		if skuInfo.AvailableStock <= 0 {
-			return Result{
+			res := Result{
 				Name:                 ToolAddToCart,
 				OK:                   false,
 				RequiresConfirmation: false,
 				Private:              true,
 				Error:                "Sản phẩm hiện đã hết hàng, không thể thêm vào giỏ hàng.",
 			}
+			return preparedAddToCart{}, &res
 		}
 		if canonicalID := strings.TrimSpace(skuInfo.ID); canonicalID != "" {
-			skuID = canonicalID
+			out.skuID = canonicalID
 		}
-		skuCode = strings.TrimSpace(skuInfo.SKUCode)
-		productID = strings.TrimSpace(skuInfo.ProductID)
+		out.skuCode = strings.TrimSpace(skuInfo.SKUCode)
+		out.productID = strings.TrimSpace(skuInfo.ProductID)
 		if name := strings.TrimSpace(skuInfo.ProductName); name != "" {
-			productName = name
+			out.productName = name
 		}
 		if v := strings.TrimSpace(skuInfo.Name); v != "" && !strings.EqualFold(v, "default") {
-			variantLabel = v
+			out.variantLabel = v
 		}
 		if skuInfo.PriceVND > 0 {
-			priceVND = skuInfo.PriceVND
+			out.priceVND = skuInfo.PriceVND
 		}
+	}
+	return out, nil
+}
+
+// execAddToCart is invoked by the LLM tool loop and ALWAYS saves a pending server-side
+// confirmation card without mutating the cart directly. Actual cart mutation happens only
+// when the server consumes the pending action via ConfirmPendingAddToCart on a confirmed turn.
+func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[string]any) Result {
+	prepared, errRes := r.prepareAddToCart(ctx, cc, args)
+	if errRes != nil {
+		return *errRes
 	}
 
 	pendingAction := PendingCartAction{
-		SKUID:    skuID,
-		Quantity: qty,
+		SKUID:    prepared.skuID,
+		Quantity: prepared.qty,
 	}
-	confirmed := false
-	if cc.Confirmed && r.pendingCart != nil {
-		matched, consumeErr := r.pendingCart.ConsumePendingCart(ctx, cc.UserID, scopedShop, pendingAction)
-		if consumeErr != nil {
-			r.log.WarnContext(ctx, "failed to verify pending add_to_cart confirmation; treating as unconfirmed",
+	if r.pendingCart != nil {
+		if saveErr := r.pendingCart.SavePendingCart(ctx, cc.UserID, prepared.scopedShop, pendingAction, r.pendingCartTTL); saveErr != nil {
+			r.log.WarnContext(ctx, "failed to save pending add_to_cart confirmation",
 				slog.String("user_id", cc.UserID),
-				slog.String("shop_id", scopedShop),
-				slog.String("error", consumeErr.Error()),
+				slog.String("shop_id", prepared.scopedShop),
+				slog.String("error", saveErr.Error()),
 			)
-		} else if matched {
-			confirmed = true
 		}
 	}
-	if !confirmed {
-		if r.pendingCart != nil {
-			if saveErr := r.pendingCart.SavePendingCart(ctx, cc.UserID, scopedShop, pendingAction, r.pendingCartTTL); saveErr != nil {
-				r.log.WarnContext(ctx, "failed to save pending add_to_cart confirmation",
-					slog.String("user_id", cc.UserID),
-					slog.String("shop_id", scopedShop),
-					slog.String("error", saveErr.Error()),
-				)
-			}
-		}
-		displaySKU := skuID
-		if skuCode != "" && isUUIDString(skuID) {
-			displaySKU = skuCode
-		}
-		data := map[string]any{
-			"action":       ToolAddToCart,
-			"sku_id":       skuID,
-			"quantity":     qty,
-			"product_name": productName,
-			"message":      fmt.Sprintf("Vui lòng xác nhận thêm %d sản phẩm (SKU %s) vào giỏ hàng của bạn.", qty, displaySKU),
-		}
-		if skuCode != "" {
-			data["sku_code"] = skuCode
-		}
-		if productID != "" {
-			data["product_id"] = productID
-		}
-		if variantLabel != "" {
-			data["variant_label"] = variantLabel
-		}
-		if priceVND > 0 {
-			data["price_vnd"] = priceVND
-		}
-		return Result{
-			Name:                 ToolAddToCart,
-			OK:                   true,
-			RequiresConfirmation: true,
-			Private:              true,
-			Data:                 data,
-		}
+	displaySKU := prepared.skuID
+	if prepared.skuCode != "" && isUUIDString(prepared.skuID) {
+		displaySKU = prepared.skuCode
+	}
+	data := map[string]any{
+		"action":       ToolAddToCart,
+		"sku_id":       prepared.skuID,
+		"quantity":     prepared.qty,
+		"product_name": prepared.productName,
+		"message":      fmt.Sprintf("Vui lòng xác nhận thêm %d sản phẩm (SKU %s) vào giỏ hàng của bạn.", prepared.qty, displaySKU),
+	}
+	if prepared.skuCode != "" {
+		data["sku_code"] = prepared.skuCode
+	}
+	if prepared.productID != "" {
+		data["product_id"] = prepared.productID
+	}
+	if prepared.variantLabel != "" {
+		data["variant_label"] = prepared.variantLabel
+	}
+	if prepared.priceVND > 0 {
+		data["price_vnd"] = prepared.priceVND
+	}
+	return Result{
+		Name:                 ToolAddToCart,
+		OK:                   true,
+		RequiresConfirmation: true,
+		Private:              true,
+		Data:                 data,
+	}
+}
+
+// ConfirmPendingAddToCart atomically consumes the pending add_to_cart action stored for
+// (cc.UserID, cc.ShopID) and executes it via the Gateway under the caller's own JWT after
+// re-verifying shop ownership, active status, and stock availability.
+// Returns executed=false without mutating anything when the caller is unauthenticated or no
+// pending action exists.
+func (r *Registry) ConfirmPendingAddToCart(ctx context.Context, cc CallContext) (PendingCartAction, Result, bool) {
+	if sanitizeBearerToken(cc.RawBearer) == "" || strings.TrimSpace(cc.UserID) == "" {
+		return PendingCartAction{}, Result{}, false
+	}
+	if r.pendingCart == nil {
+		return PendingCartAction{}, Result{}, false
+	}
+
+	scopedShop := strings.TrimSpace(cc.ShopID)
+	action, found, err := r.pendingCart.TakePendingCart(ctx, cc.UserID, scopedShop)
+	if err != nil {
+		r.log.WarnContext(ctx, "failed to consume pending add_to_cart confirmation",
+			slog.String("user_id", cc.UserID),
+			slog.String("shop_id", scopedShop),
+			slog.String("error", err.Error()),
+		)
+		return PendingCartAction{}, Result{}, false
+	}
+	if !found {
+		return PendingCartAction{}, Result{}, false
+	}
+
+	prepared, errRes := r.prepareAddToCart(ctx, cc, map[string]any{
+		"sku_id":   action.SKUID,
+		"quantity": action.Quantity,
+	})
+	if errRes != nil {
+		return action, *errRes, true
 	}
 
 	if r.gw == nil {
-		return Result{Name: ToolAddToCart, OK: false, Private: true, Error: "dịch vụ giỏ hàng tạm thời chưa khả dụng"}
+		return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "dịch vụ giỏ hàng tạm thời chưa khả dụng"}, true
 	}
 
-	resp, err := r.gw.AddCartItem(ctx, cc.RawBearer, skuID, qty)
-	if err != nil {
+	resp, gwErr := r.gw.AddCartItem(ctx, cc.RawBearer, prepared.skuID, prepared.qty)
+	if gwErr != nil {
 		var statusErr *resilience.HTTPStatusError
-		if errors.As(err, &statusErr) {
+		if errors.As(gwErr, &statusErr) {
 			switch statusErr.StatusCode {
 			case http.StatusUnauthorized:
-				return Result{Name: ToolAddToCart, OK: false, RequiresAuth: true, Private: true, Error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."}
+				return action, Result{Name: ToolAddToCart, OK: false, RequiresAuth: true, Private: true, Error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."}, true
 			case http.StatusConflict, http.StatusUnprocessableEntity:
-				return Result{Name: ToolAddToCart, OK: false, Private: true, Error: "sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ"}
+				return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ"}, true
 			case http.StatusNotFound, http.StatusBadRequest:
-				return Result{Name: ToolAddToCart, OK: false, Private: true, Error: "không tìm thấy phân loại sản phẩm (SKU) hợp lệ"}
+				return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "không tìm thấy phân loại sản phẩm (SKU) hợp lệ"}, true
 			}
 		}
-		return Result{Name: ToolAddToCart, OK: false, Private: true, Error: "không thể thêm sản phẩm vào giỏ hàng lúc này"}
+		return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "không thể thêm sản phẩm vào giỏ hàng lúc này"}, true
 	}
 
 	var rawCart, clamped any
@@ -600,34 +647,34 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 	}
 
 	data := map[string]any{
-		"sku_id":           skuID,
-		"quantity":         qty,
-		"cart":             scopeCartToShop(rawCart, scopedShop),
+		"sku_id":           prepared.skuID,
+		"quantity":         prepared.qty,
+		"cart":             scopeCartToShop(rawCart, prepared.scopedShop),
 		"clamped_to_stock": clamped,
 		"cart_url":         "/cart",
 	}
-	if skuCode != "" {
-		data["sku_code"] = skuCode
+	if prepared.skuCode != "" {
+		data["sku_code"] = prepared.skuCode
 	}
-	if productID != "" {
-		data["product_id"] = productID
+	if prepared.productID != "" {
+		data["product_id"] = prepared.productID
 	}
-	if productName != "" {
-		data["product_name"] = productName
+	if prepared.productName != "" {
+		data["product_name"] = prepared.productName
 	}
-	if variantLabel != "" {
-		data["variant_label"] = variantLabel
+	if prepared.variantLabel != "" {
+		data["variant_label"] = prepared.variantLabel
 	}
-	if priceVND > 0 {
-		data["price_vnd"] = priceVND
+	if prepared.priceVND > 0 {
+		data["price_vnd"] = prepared.priceVND
 	}
 
-	return Result{
+	return action, Result{
 		Name:    ToolAddToCart,
 		OK:      true,
 		Private: true,
 		Data:    data,
-	}
+	}, true
 }
 
 func (r *Registry) resolveSKUForCart(ctx context.Context, scopedShop, rawSKU string) (*retriever.SKUInfo, error) {

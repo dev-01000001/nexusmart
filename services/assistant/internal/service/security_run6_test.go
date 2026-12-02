@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/nexusmart/core/services/assistant/internal/config"
@@ -19,28 +20,63 @@ import (
 type run6MockCartGateway struct {
 	tools.GatewayClient
 	addCartCalls int
+	lastBearer   string
+	lastSKU      string
+	lastQty      int32
 }
 
-func (g *run6MockCartGateway) AddCartItem(_ context.Context, _, skuID string, qty int32) (map[string]any, error) {
+func (g *run6MockCartGateway) AddCartItem(_ context.Context, rawBearer, skuID string, qty int32) (map[string]any, error) {
 	g.addCartCalls++
+	g.lastBearer = rawBearer
+	g.lastSKU = skuID
+	g.lastQty = qty
 	return map[string]any{
 		"cart": map[string]any{
+			"user_id": "buyer-run6",
+			"shop_groups": []map[string]any{
+				{
+					"shop_id": "shop-a",
+					"items": []map[string]any{
+						{
+							"sku_id":       skuID,
+							"product_name": "Áo thun Cotton",
+							"quantity":     qty,
+							"price_vnd":    int64(250000),
+						},
+					},
+				},
+			},
 			"total_items": qty,
-			"sku_id":      skuID,
 		},
+		"clamped_to_stock": false,
 	}, nil
+}
+
+type spyPendingStore struct {
+	inner     tools.PendingCartStore
+	takeCalls int
+}
+
+func (s *spyPendingStore) SavePendingCart(ctx context.Context, userID, shopID string, action tools.PendingCartAction, ttl time.Duration) error {
+	return s.inner.SavePendingCart(ctx, userID, shopID, action, ttl)
+}
+
+func (s *spyPendingStore) TakePendingCart(ctx context.Context, userID, shopID string) (tools.PendingCartAction, bool, error) {
+	s.takeCalls++
+	return s.inner.TakePendingCart(ctx, userID, shopID)
 }
 
 func TestRun6_StreamChatAddToCartSingleUseConfirmation(t *testing.T) {
 	ctx := context.Background()
 	gr := guardrail.New()
+	const skuUUID = "641e6ea6-25f9-4e3d-a445-589413332388"
 	memRet := retriever.NewInMemoryRetriever([]retriever.ProductHit{
 		{
 			ID:     "prod-a",
 			ShopID: "shop-a",
 			Name:   "Áo thun Cotton",
 			SKUs: []retriever.SKUHit{
-				{ID: "sku-a-1", SKUCode: "COTTON-M", Name: "M", PriceVND: 250000, AvailableStock: 20},
+				{ID: skuUUID, SKUCode: "COTTON-M", Name: "M", PriceVND: 250000, AvailableStock: 20},
 			},
 		},
 	}, gr)
@@ -64,7 +100,7 @@ func TestRun6_StreamChatAddToCartSingleUseConfirmation(t *testing.T) {
 						ToolCall: &llm.ToolCall{
 							ID:        "tc-1",
 							Name:      tools.ToolAddToCart,
-							Arguments: map[string]any{"sku_id": "sku-a-1", "quantity": 1},
+							Arguments: map[string]any{"sku_id": skuUUID, "quantity": 1},
 						},
 					})
 					_ = onEvent(llm.StreamEvent{
@@ -72,23 +108,156 @@ func TestRun6_StreamChatAddToCartSingleUseConfirmation(t *testing.T) {
 						ToolCall: &llm.ToolCall{
 							ID:        "tc-2",
 							Name:      tools.ToolAddToCart,
-							Arguments: map[string]any{"sku_id": "sku-a-1", "quantity": 1},
+							Arguments: map[string]any{"sku_id": skuUUID, "quantity": 1},
 						},
 					})
 					return llm.Usage{InputTokens: 10, OutputTokens: 10, TotalTokens: 20}, nil
 				}
-				_ = onEvent(llm.StreamEvent{Type: llm.EventToken, Text: "Đã xử lý yêu cầu giỏ hàng."})
+				_ = onEvent(llm.StreamEvent{Type: llm.EventToken, Text: "Vui lòng xác nhận thêm sản phẩm vào giỏ hàng."})
 				return llm.Usage{InputTokens: 10, OutputTokens: 10, TotalTokens: 20}, nil
 			},
 		}
 	}
 
-	t.Run("first turn confirmed=true with two add_to_cart calls in same turn NEVER self-confirms or writes cart", func(t *testing.T) {
+	t.Run("turn 1 qty=2 creates pending; turn 2 confirmed=true with short reply executes exact qty=2 once without LLM; repeat turn 2 does not write again", func(t *testing.T) {
 		gw := &run6MockCartGateway{}
 		reg := tools.NewRegistry(memRet, nil, gw, gr, nil)
+		st := store.NewMemoryStore()
+
+		// Turn 1: mock LLM handles "Thêm mã SKU COTTON-M số lượng 2 vào giỏ hàng" -> saves pending (skuUUID, qty=2).
+		turn1Svc := New(Deps{
+			Config:    config.Load(),
+			LLM:       llm.NewMockProvider(380, 1900),
+			Guardrail: gr,
+			Tools:     reg,
+			Quota:     newFakeQuota(),
+			Store:     st,
+		})
+		var turn1ConvID string
+		var turn1Results []ToolResultEventData
+		err := turn1Svc.StreamChat(ctx, buyerCC, ChatRequest{
+			ShopID:    "shop-a",
+			Confirmed: false,
+			Messages:  []ChatMessage{{Role: "user", Content: "Thêm mã SKU COTTON-M số lượng 2 vào giỏ hàng"}},
+		}, func(ev SSEEvent) error {
+			switch ev.Type {
+			case "tool_result":
+				if tr, ok := ev.Data.(ToolResultEventData); ok {
+					turn1Results = append(turn1Results, tr)
+				}
+			case "done":
+				if d, ok := ev.Data.(DoneEventData); ok {
+					turn1ConvID = d.ConversationID
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("turn 1 StreamChat: %v", err)
+		}
+		if gw.addCartCalls != 0 || len(turn1Results) == 0 || !turn1Results[0].RequiresConfirmation || turn1Results[0].Data["quantity"] != int32(2) {
+			t.Fatalf("turn 1 must save pending qty=2 without mutating cart: calls=%d results=%+v", gw.addCartCalls, turn1Results)
+		}
+
+		// Turn 2: confirmed=true with short Vietnamese reply "có" -> server executes exact (skuUUID, qty=2)
+		// ONCE without calling LLM, emitting tool_call + tool_result + token + done.
+		fl := &fakeLLM{name: "must-not-be-called"}
+		turn2Svc := New(Deps{
+			Config:    config.Load(),
+			LLM:       fl,
+			Guardrail: gr,
+			Tools:     reg,
+			Quota:     newFakeQuota(),
+			Store:     st,
+		})
+		var (
+			toolCalls   []ToolCallEventData
+			toolResults []ToolResultEventData
+			tokens      strings.Builder
+			doneEv      *DoneEventData
+		)
+		err = turn2Svc.StreamChat(ctx, buyerCC, ChatRequest{
+			ConversationID: turn1ConvID,
+			ShopID:         "shop-a",
+			Confirmed:      true,
+			Messages:       []ChatMessage{{Role: "user", Content: "có"}},
+		}, func(ev SSEEvent) error {
+			switch ev.Type {
+			case "tool_call":
+				if tc, ok := ev.Data.(ToolCallEventData); ok {
+					toolCalls = append(toolCalls, tc)
+				}
+			case "tool_result":
+				if tr, ok := ev.Data.(ToolResultEventData); ok {
+					toolResults = append(toolResults, tr)
+				}
+			case "token":
+				if tok, ok := ev.Data.(TokenEventData); ok {
+					tokens.WriteString(tok.Text)
+				}
+			case "done":
+				if d, ok := ev.Data.(DoneEventData); ok {
+					cp := d
+					doneEv = &cp
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("turn 2 StreamChat: %v", err)
+		}
+		if fl.streamCalls != 0 {
+			t.Fatalf("confirmed pending execution must NOT invoke LLM, got streamCalls=%d", fl.streamCalls)
+		}
+		if gw.addCartCalls != 1 || gw.lastSKU != skuUUID || gw.lastQty != 2 || gw.lastBearer != "Bearer buyer-jwt" {
+			t.Fatalf("unexpected AddCartItem call: calls=%d sku=%q qty=%d bearer=%q", gw.addCartCalls, gw.lastSKU, gw.lastQty, gw.lastBearer)
+		}
+		if len(toolCalls) != 1 || toolCalls[0].Name != tools.ToolAddToCart {
+			t.Fatalf("expected 1 add_to_cart tool_call SSE event, got %+v", toolCalls)
+		}
+		if len(toolResults) != 1 || toolResults[0].Name != tools.ToolAddToCart || !toolResults[0].OK || toolResults[0].RequiresConfirmation {
+			t.Fatalf("expected 1 completed add_to_cart tool_result SSE event, got %+v", toolResults)
+		}
+		if _, hasCart := toolResults[0].Data["cart"].(map[string]any); !hasCart {
+			t.Fatalf("tool_result.Data must include cart map for widget refreshCart(), got %+v", toolResults[0].Data)
+		}
+		replyText := tokens.String()
+		if !strings.Contains(replyText, "Đã thêm 2 ×") || !strings.Contains(replyText, "COTTON-M") || !strings.Contains(replyText, "/cart") {
+			t.Fatalf("unexpected deterministic Vietnamese reply: %q", replyText)
+		}
+		if doneEv == nil || doneEv.ConversationID != turn1ConvID {
+			t.Fatalf("expected done event preserving conversation_id=%q, got %+v", turn1ConvID, doneEv)
+		}
+		msgs, _ := st.ListMessages(ctx, turn1ConvID, 20)
+		if len(msgs) != 4 {
+			t.Fatalf("expected turn 2 persisted to conversation (4 messages total), got %d", len(msgs))
+		}
+
+		// Repeat turn 2 (confirmed=true, "có") -> pending already consumed -> must NOT write cart again and must NOT error.
+		err = turn2Svc.StreamChat(ctx, buyerCC, ChatRequest{
+			ConversationID: turn1ConvID,
+			ShopID:         "shop-a",
+			Confirmed:      true,
+			Messages:       []ChatMessage{{Role: "user", Content: "có"}},
+		}, func(SSEEvent) error { return nil })
+		if err != nil {
+			t.Fatalf("repeated turn 2 StreamChat should not error: %v", err)
+		}
+		if gw.addCartCalls != 1 {
+			t.Fatalf("repeated turn 2 must NOT write cart again, got addCartCalls=%d", gw.addCartCalls)
+		}
+		if fl.streamCalls != 1 {
+			t.Fatalf("repeated turn 2 with no pending should fall through to normal LLM flow once, got streamCalls=%d", fl.streamCalls)
+		}
+	})
+
+	t.Run("confirmed=true without pending runs normal flow and LLM add_to_cart only returns confirmation card", func(t *testing.T) {
+		gw := &run6MockCartGateway{}
+		reg := tools.NewRegistry(memRet, nil, gw, gr, nil)
+		fl := makeDoubleAddLLM()
 		svc := New(Deps{
 			Config:    config.Load(),
-			LLM:       makeDoubleAddLLM(),
+			LLM:       fl,
 			Guardrail: gr,
 			Tools:     reg,
 			Quota:     newFakeQuota(),
@@ -112,52 +281,41 @@ func TestRun6_StreamChatAddToCartSingleUseConfirmation(t *testing.T) {
 			t.Fatalf("StreamChat: %v", err)
 		}
 		if gw.addCartCalls != 0 {
-			t.Fatalf("expected 0 AddCartItem calls on first turn without pending action, got %d", gw.addCartCalls)
+			t.Fatalf("expected 0 AddCartItem calls when no pending exists, got %d", gw.addCartCalls)
 		}
 		if len(toolResults) != 2 || !toolResults[0].RequiresConfirmation || !toolResults[1].RequiresConfirmation {
-			t.Fatalf("expected both tool calls to require confirmation, got %+v", toolResults)
+			t.Fatalf("expected both LLM tool calls to return confirmation cards only, got %+v", toolResults)
 		}
 	})
 
-	t.Run("matching pending executes ONCE and 2nd add_to_cart in same turn does NOT write cart", func(t *testing.T) {
+	t.Run("unauthenticated caller with confirmed=true does NOT touch pending store", func(t *testing.T) {
 		gw := &run6MockCartGateway{}
-		reg := tools.NewRegistry(memRet, nil, gw, gr, nil)
-		// Seed pending action via unconfirmed turn.
-		rPend := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-1", "quantity": 1})
-		if !rPend.OK || !rPend.RequiresConfirmation {
-			t.Fatalf("seed pending: got %+v", rPend)
-		}
-
+		spy := &spyPendingStore{inner: tools.NewMemoryPendingCartStore(nil)}
+		reg := tools.NewRegistry(memRet, nil, gw, gr, nil, tools.WithPendingCartStore(spy))
+		fl := &fakeLLM{name: "anon-normal-llm"}
 		svc := New(Deps{
 			Config:    config.Load(),
-			LLM:       makeDoubleAddLLM(),
+			LLM:       fl,
 			Guardrail: gr,
 			Tools:     reg,
 			Quota:     newFakeQuota(),
 			Store:     store.NewMemoryStore(),
 		})
 
-		var toolResults []ToolResultEventData
-		err := svc.StreamChat(ctx, buyerCC, ChatRequest{
+		anonCC := tools.CallContext{ShopID: "shop-a"}
+		err := svc.StreamChat(ctx, anonCC, ChatRequest{
 			ShopID:    "shop-a",
 			Confirmed: true,
-			Messages:  []ChatMessage{{Role: "user", Content: "Tôi xác nhận thêm vào giỏ"}},
-		}, func(ev SSEEvent) error {
-			if ev.Type == "tool_result" {
-				if tr, ok := ev.Data.(ToolResultEventData); ok {
-					toolResults = append(toolResults, tr)
-				}
-			}
-			return nil
-		})
+			Messages:  []ChatMessage{{Role: "user", Content: "có"}},
+		}, func(SSEEvent) error { return nil })
 		if err != nil {
-			t.Fatalf("StreamChat: %v", err)
+			t.Fatalf("anonymous StreamChat: %v", err)
 		}
-		if gw.addCartCalls != 1 {
-			t.Fatalf("expected exactly 1 AddCartItem call across 2 tool calls in same turn, got %d", gw.addCartCalls)
+		if spy.takeCalls != 0 {
+			t.Fatalf("anonymous caller with confirmed=true must NOT touch pending store, got takeCalls=%d", spy.takeCalls)
 		}
-		if len(toolResults) != 2 || toolResults[0].RequiresConfirmation || !toolResults[1].RequiresConfirmation {
-			t.Fatalf("expected 1st executed and 2nd requiring confirmation, got %+v", toolResults)
+		if gw.addCartCalls != 0 || fl.streamCalls != 1 {
+			t.Fatalf("expected normal LLM flow without cart write, got addCartCalls=%d streamCalls=%d", gw.addCartCalls, fl.streamCalls)
 		}
 	})
 }

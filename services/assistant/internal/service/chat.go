@@ -218,6 +218,21 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		})
 	}
 
+	// 2.5. Server-side confirmed add_to_cart execution: when the caller explicitly confirmed
+	// and is authenticated, atomically consume and execute the stored pending (sku_id, quantity)
+	// directly without asking the LLM to re-select arguments.
+	if cc.Confirmed {
+		if confirmer, ok := s.tools.(tools.PendingCartConfirmer); ok &&
+			strings.TrimSpace(cc.UserID) != "" &&
+			strings.TrimSpace(cc.RawBearer) != "" {
+			if action, res, executed := confirmer.ConfirmPendingAddToCart(ctx, cc); executed {
+				return s.emitConfirmedAddToCart(ctx, start, convID, msgID, cc, latestUserText, action, res, emit)
+			}
+		}
+		// No pending confirmation (or unauthenticated caller): fall through to normal flow unconfirmed.
+		cc.Confirmed = false
+	}
+
 	// 3. Cache lookup for single-turn non-confirmed queries (only non-private answers are ever cached).
 	roleScope := "public"
 	if strings.EqualFold(cc.UserRole, "seller") {
@@ -415,11 +430,6 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				}
 			} else {
 				res = s.tools.Execute(ctx, cc, tc.Name, tc.Arguments)
-				// Single-use confirmation scope: prevent any second add_to_cart call in the
-				// same turn from self-confirming or replaying cc.Confirmed=true.
-				if tc.Name == tools.ToolAddToCart {
-					cc.Confirmed = false
-				}
 			}
 			s.metrics.IncToolCall(tc.Name, toolOutcomeLabel(res))
 			if res.Private {
@@ -540,6 +550,140 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			Products:       retrievedProducts,
 		},
 	})
+}
+
+const confirmedActionModel = "confirmed-action"
+
+// emitConfirmedAddToCart streams the exact same SSE event sequence as an LLM-mediated
+// add_to_cart execution (tool_call -> tool_result -> token -> done), persists the turn
+// with conversation ownership enforcement, and completes the request without calling any LLM.
+func (s *Service) emitConfirmedAddToCart(
+	ctx context.Context,
+	start time.Time,
+	convID, msgID string,
+	cc tools.CallContext,
+	latestUserText string,
+	action tools.PendingCartAction,
+	res tools.Result,
+	emit func(SSEEvent) error,
+) error {
+	const callID = "confirmed_add_to_cart"
+	if err := emit(SSEEvent{
+		Type: "tool_call",
+		Data: ToolCallEventData{
+			ID:   callID,
+			Name: tools.ToolAddToCart,
+			Arguments: map[string]any{
+				"sku_id":   action.SKUID,
+				"quantity": action.Quantity,
+			},
+		},
+	}); err != nil {
+		return err
+	}
+
+	s.metrics.IncToolCall(tools.ToolAddToCart, toolOutcomeLabel(res))
+
+	if err := emit(SSEEvent{
+		Type: "tool_result",
+		Data: ToolResultEventData{
+			ID:                   callID,
+			Name:                 tools.ToolAddToCart,
+			OK:                   res.OK,
+			RequiresAuth:         res.RequiresAuth,
+			RequiresConfirmation: res.RequiresConfirmation,
+			Error:                res.Error,
+			Data:                 res.Data,
+		},
+	}); err != nil {
+		return err
+	}
+
+	answerText := formatConfirmedAddToCartText(action, res)
+	if s.guardrail != nil {
+		clean, redacted := s.guardrail.FilterOutput(answerText)
+		if redacted {
+			s.metrics.IncGuardrailBlock("secret_leak", "output")
+		}
+		answerText = clean
+	}
+
+	ttftMs := time.Since(start).Milliseconds()
+	if err := emit(SSEEvent{Type: "token", Data: TokenEventData{Text: answerText}}); err != nil {
+		return err
+	}
+	latencyMs := time.Since(start).Milliseconds()
+
+	toolCallAudit := []map[string]any{
+		{
+			"id":   callID,
+			"name": tools.ToolAddToCart,
+			"ok":   res.OK,
+		},
+	}
+
+	cleanupCtx, cleanupCancel := detachedCleanupContext(ctx)
+	defer cleanupCancel()
+	s.metrics.ObserveTTFT("chat", false, confirmedActionModel, time.Duration(ttftMs)*time.Millisecond)
+	convID = s.persistChatTurn(cleanupCtx, convID, msgID, cc, latestUserText, answerText, toolCallAudit, nil)
+	s.recordUsageLog(cleanupCtx, cc.UserID, cc.ShopID, "chat", confirmedActionModel, llm.Usage{}, latencyMs, ttftMs, false, "")
+
+	return emit(SSEEvent{
+		Type: "done",
+		Data: DoneEventData{
+			ConversationID: convID,
+			MessageID:      msgID,
+			Model:          confirmedActionModel,
+			Usage:          llm.Usage{},
+			TTFTMs:         ttftMs,
+			LatencyMs:      latencyMs,
+			CacheHit:       false,
+		},
+	})
+}
+
+func formatConfirmedAddToCartText(action tools.PendingCartAction, res tools.Result) string {
+	if res.RequiresAuth {
+		return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để thêm sản phẩm vào giỏ hàng."
+	}
+	if !res.OK {
+		errMsg := strings.TrimSpace(res.Error)
+		if errMsg == "" {
+			errMsg = "sản phẩm không khả dụng hoặc hết tồn kho"
+		}
+		return fmt.Sprintf("Không thể thêm sản phẩm vào giỏ hàng: %s.", errMsg)
+	}
+
+	qty := action.Quantity
+	if v, ok := res.Data["quantity"].(int32); ok && v > 0 {
+		qty = v
+	}
+	skuID, _ := res.Data["sku_id"].(string)
+	skuCode, _ := res.Data["sku_code"].(string)
+	prodName, _ := res.Data["product_name"].(string)
+
+	displaySKU := strings.TrimSpace(skuID)
+	if displaySKU == "" {
+		displaySKU = strings.TrimSpace(action.SKUID)
+	}
+	if code := strings.TrimSpace(skuCode); code != "" {
+		if _, err := uuid.Parse(displaySKU); err == nil || displaySKU == "" {
+			displaySKU = code
+		}
+	}
+
+	label := displaySKU
+	if name := strings.TrimSpace(prodName); name != "" && displaySKU != "" {
+		label = fmt.Sprintf("%s (%s)", name, displaySKU)
+	} else if name != "" {
+		label = name
+	}
+
+	cartURL, _ := res.Data["cart_url"].(string)
+	if strings.TrimSpace(cartURL) == "" {
+		cartURL = "/cart"
+	}
+	return fmt.Sprintf("Đã thêm %d × %s vào giỏ hàng. Bạn có thể kiểm tra tại [Giỏ hàng](%s).", qty, label, cartURL)
 }
 
 // streamKeywordFallback degrades gracefully to shop-scoped keyword product search when

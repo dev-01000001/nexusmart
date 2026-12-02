@@ -33,3 +33,10 @@ type Executor interface {
 	AllowedTools(role string) []llm.ToolDefinition
 	Execute(ctx context.Context, cc CallContext, name string, args map[string]any) Result
 }
+
+// PendingCartConfirmer is optionally implemented by an Executor (such as *Registry)
+// to atomically consume and execute a server-stored pending add_to_cart action directly
+// under the caller's JWT without asking the LLM to re-select SKU/quantity arguments.
+type PendingCartConfirmer interface {
+	ConfirmPendingAddToCart(ctx context.Context, cc CallContext) (PendingCartAction, Result, bool)
+}

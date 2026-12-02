@@ -301,7 +301,7 @@ func TestRegistryAuthConfirmationRBACAndJWTForwarding(t *testing.T) {
 	}
 	gw.getOrderErr = nil
 
-	// 5. add_to_cart requires confirmation first, then calls gateway with exact JWT once confirmed.
+	// 5. add_to_cart via Execute always requires confirmation; ConfirmPendingAddToCart executes once with exact JWT.
 	rNeedConfirm := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{"sku_id": "sku-1", "quantity": 2})
 	if !rNeedConfirm.OK || !rNeedConfirm.RequiresConfirmation || gw.addCartCalls != 0 {
 		t.Fatalf("expected confirmation prompt without mutating cart, got %+v calls=%d", rNeedConfirm, gw.addCartCalls)
@@ -309,9 +309,9 @@ func TestRegistryAuthConfirmationRBACAndJWTForwarding(t *testing.T) {
 
 	confirmedCC := buyerCC
 	confirmedCC.Confirmed = true
-	rAdded := reg.Execute(ctx, confirmedCC, tools.ToolAddToCart, map[string]any{"sku_id": "sku-1", "quantity": 2})
-	if !rAdded.OK || rAdded.RequiresConfirmation || gw.addCartCalls != 1 {
-		t.Fatalf("expected confirmed add_to_cart to execute once, got %+v calls=%d", rAdded, gw.addCartCalls)
+	action, rAdded, executed := reg.ConfirmPendingAddToCart(ctx, confirmedCC)
+	if !executed || action.SKUID != "sku-1" || action.Quantity != 2 || !rAdded.OK || rAdded.RequiresConfirmation || gw.addCartCalls != 1 {
+		t.Fatalf("expected confirmed add_to_cart to execute once, got executed=%v action=%+v res=%+v calls=%d", executed, action, rAdded, gw.addCartCalls)
 	}
 
 	// 6. Seller report delegates to OrderService.GetSellerReport (never self-computes from ListSellerOrders).
@@ -694,7 +694,7 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 		t.Fatalf("missing SKU lookup on scoped storefront must fail closed: res=%+v calls=%d", rNoRet, gw.addCartCalls)
 	}
 
-	// 5. Valid own-shop active SKU requires a matching pending action before cc.Confirmed=true succeeds.
+	// 5. Valid own-shop active SKU stores pending on Execute and executes once via ConfirmPendingAddToCart.
 	rPending2 := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{
 		"sku_id":   "sku-a-active",
 		"quantity": 2,
@@ -702,12 +702,9 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 	if !rPending2.OK || !rPending2.RequiresConfirmation || gw.addCartCalls != 0 {
 		t.Fatalf("expected unconfirmed add_to_cart to store pending action without writing cart: res=%+v calls=%d", rPending2, gw.addCartCalls)
 	}
-	rOK := reg.Execute(ctx, confirmedCC, tools.ToolAddToCart, map[string]any{
-		"sku_id":   "sku-a-active",
-		"quantity": 2,
-	})
-	if !rOK.OK || rOK.RequiresConfirmation || gw.addCartCalls != 1 {
-		t.Fatalf("expected valid own-shop add_to_cart to succeed once: res=%+v calls=%d", rOK, gw.addCartCalls)
+	action, rOK, executed := reg.ConfirmPendingAddToCart(ctx, confirmedCC)
+	if !executed || action.SKUID != "sku-a-active" || action.Quantity != 2 || !rOK.OK || rOK.RequiresConfirmation || gw.addCartCalls != 1 {
+		t.Fatalf("expected valid own-shop add_to_cart to succeed once: executed=%v action=%+v res=%+v calls=%d", executed, action, rOK, gw.addCartCalls)
 	}
 	if rOK.Data["cart_url"] != "/cart" {
 		t.Fatalf("expected cart_url=/cart, got %v", rOK.Data["cart_url"])
@@ -918,12 +915,9 @@ func TestAddToCartScopesCartToStorefrontShop(t *testing.T) {
 	cc := unconfirmedCC
 	cc.Confirmed = true
 
-	res := reg.Execute(context.Background(), cc, tools.ToolAddToCart, map[string]any{
-		"sku_id":   "sku-a-1",
-		"quantity": 2,
-	})
-	if !res.OK || res.RequiresConfirmation {
-		t.Fatalf("add_to_cart failed: %+v", res)
+	_, res, executed := reg.ConfirmPendingAddToCart(context.Background(), cc)
+	if !executed || !res.OK || res.RequiresConfirmation {
+		t.Fatalf("ConfirmPendingAddToCart failed: executed=%v res=%+v", executed, res)
 	}
 
 	// Serialized Result (sent to both SSE tool_result and LLM tool context) must NEVER contain foreign shop data.

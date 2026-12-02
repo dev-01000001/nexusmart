@@ -175,12 +175,9 @@ func TestQABuyer12_AddToCartSKUCodeOutOfStockConfirmAndExecute(t *testing.T) {
 
 		confirmedCC := buyerCC
 		confirmedCC.Confirmed = true
-		res := reg.Execute(ctx, confirmedCC, tools.ToolAddToCart, map[string]any{
-			"sku_id":   "GML-AC01-S",
-			"quantity": 2,
-		})
-		if !res.OK || res.RequiresConfirmation || gw.addCartCalls != 1 {
-			t.Fatalf("expected confirmed add_to_cart to call gateway once, got res=%+v calls=%d", res, gw.addCartCalls)
+		action, res, executed := reg.ConfirmPendingAddToCart(ctx, confirmedCC)
+		if !executed || action.SKUID != skuUUIDS || action.Quantity != 2 || !res.OK || res.RequiresConfirmation || gw.addCartCalls != 1 {
+			t.Fatalf("expected confirmed add_to_cart to call gateway once, got executed=%v action=%+v res=%+v calls=%d", executed, action, res, gw.addCartCalls)
 		}
 		if gw.lastBearer != "Bearer buyer-own-jwt" {
 			t.Errorf("expected verbatim buyer JWT, got %q", gw.lastBearer)

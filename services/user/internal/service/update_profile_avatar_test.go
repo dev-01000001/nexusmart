@@ -177,3 +177,68 @@ func TestUpdateProfile_ValidateAvatarURL(t *testing.T) {
 		t.Fatalf("stored avatar_url mutated to %q, want %q", got.GetUser().GetAvatarUrl(), initialAvatar)
 	}
 }
+
+func TestUpdateProfile_AllowsUnchangedLegacyAvatarURL(t *testing.T) {
+	srv, store, _, pub, _ := newTestHarness(t)
+	userID := registerActiveUser(t, srv, pub, "avatar-legacy@example.com", "0905123488")
+	userCtx := ctxWithUser(userID, RoleBuyer, "")
+
+	const legacyHTTP = "http://legacy-cdn.example.com/old-avatar.jpg"
+	store.mu.Lock()
+	u := store.users[userID]
+	u.AvatarURL = legacyHTTP
+	store.users[userID] = u
+	store.mu.Unlock()
+
+	// 1. Resending exact same legacy http:// avatar_url while updating full_name MUST succeed.
+	resp, err := srv.UpdateProfile(userCtx, &userv1.UpdateProfileRequest{
+		FullName:  "Nguyen Van Legacy",
+		AvatarUrl: legacyHTTP,
+	})
+	if err != nil {
+		t.Fatalf("UpdateProfile with unchanged legacy avatar_url: %v", err)
+	}
+	if resp.GetUser().GetFullName() != "Nguyen Van Legacy" || resp.GetUser().GetAvatarUrl() != legacyHTTP {
+		t.Fatalf("unexpected user after unchanged legacy update: name=%q avatar=%q",
+			resp.GetUser().GetFullName(), resp.GetUser().GetAvatarUrl())
+	}
+
+	// 2. Resending legacy avatar_url with surrounding spaces also treats it as unchanged.
+	respTrim, err := srv.UpdateProfile(userCtx, &userv1.UpdateProfileRequest{
+		FullName:  "Nguyen Van Legacy 2",
+		AvatarUrl: "  " + legacyHTTP + "  ",
+	})
+	if err != nil {
+		t.Fatalf("UpdateProfile with whitespace-padded unchanged legacy avatar_url: %v", err)
+	}
+	if respTrim.GetUser().GetAvatarUrl() != legacyHTTP {
+		t.Fatalf("avatar_url = %q, want preserved %q", respTrim.GetUser().GetAvatarUrl(), legacyHTTP)
+	}
+
+	// 3. Changing to a DIFFERENT invalid http:// URL MUST still fail with InvalidArgument and not mutate full_name.
+	if _, err := srv.UpdateProfile(userCtx, &userv1.UpdateProfileRequest{
+		FullName:  "Should Rollback",
+		AvatarUrl: "http://evil.example.com/new.jpg",
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("changing to new http:// avatar_url: want InvalidArgument, got %v", err)
+	}
+	afterFail, err := srv.GetProfile(userCtx, &userv1.GetProfileRequest{})
+	if err != nil {
+		t.Fatalf("GetProfile after rejected update: %v", err)
+	}
+	if afterFail.GetUser().GetFullName() != "Nguyen Van Legacy 2" || afterFail.GetUser().GetAvatarUrl() != legacyHTTP {
+		t.Fatalf("rejected update mutated user: name=%q avatar=%q",
+			afterFail.GetUser().GetFullName(), afterFail.GetUser().GetAvatarUrl())
+	}
+
+	// 4. Clearing legacy avatar_url via ClearAvatarUrl=true succeeds cleanly.
+	respClear, err := srv.UpdateProfile(userCtx, &userv1.UpdateProfileRequest{
+		ClearAvatarUrl: true,
+	})
+	if err != nil {
+		t.Fatalf("ClearAvatarUrl on legacy avatar: %v", err)
+	}
+	if respClear.GetUser().GetAvatarUrl() != "" {
+		t.Fatalf("avatar_url after clear = %q, want empty", respClear.GetUser().GetAvatarUrl())
+	}
+}

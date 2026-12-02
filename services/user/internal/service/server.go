@@ -966,18 +966,6 @@ func (s *Server) UpdateProfile(ctx context.Context, req *userv1.UpdateProfileReq
 		return nil, status.Error(codes.NotFound, "user not found")
 	}
 
-	if !req.GetClearAvatarUrl() {
-		rawAvatar := req.GetAvatarUrl()
-		if hasControlChar(rawAvatar) {
-			return nil, status.Error(codes.InvalidArgument, "đường dẫn ảnh đại diện chứa ký tự điều khiển không hợp lệ")
-		}
-		if trimmed := strings.TrimSpace(rawAvatar); trimmed != "" {
-			if vErr := validateAvatarURL(trimmed); vErr != nil {
-				return nil, status.Error(codes.InvalidArgument, vErr.Error())
-			}
-		}
-	}
-
 	claims, _ := auth.ClaimsFromContext(ctx)
 	rawIP := auditIPFromContext(ctx, claims, "")
 
@@ -1027,11 +1015,17 @@ func (s *Server) UpdateProfile(ctx context.Context, req *userv1.UpdateProfileReq
 				changedFields = append(changedFields, "avatar_url")
 			}
 			avatarURL = ""
-		} else if v := strings.TrimSpace(req.GetAvatarUrl()); v != "" {
-			if v != existing.AvatarURL {
-				changedFields = append(changedFields, "avatar_url")
+		} else if rawAvatar := req.GetAvatarUrl(); rawAvatar != "" && rawAvatar != existing.AvatarURL {
+			if hasControlChar(rawAvatar) {
+				return status.Error(codes.InvalidArgument, "đường dẫn ảnh đại diện chứa ký tự điều khiển không hợp lệ")
 			}
-			avatarURL = v
+			if v := strings.TrimSpace(rawAvatar); v != "" && v != existing.AvatarURL {
+				if vErr := validateAvatarURL(v); vErr != nil {
+					return status.Error(codes.InvalidArgument, vErr.Error())
+				}
+				changedFields = append(changedFields, "avatar_url")
+				avatarURL = v
+			}
 		}
 
 		updated, txErr = q.UpdateUserProfile(ctx, db.UpdateUserProfileParams{

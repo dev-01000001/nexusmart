@@ -10,17 +10,34 @@ import (
 	"github.com/nexusmart/core/services/assistant/internal/tools"
 )
 
-type failingPendingCartStore struct {
-	saveErr    error
-	consumeErr error
+type spyPendingCartStore struct {
+	inner     tools.PendingCartStore
+	saveErr   error
+	takeErr   error
+	saveCalls int
+	takeCalls int
 }
 
-func (f *failingPendingCartStore) SavePendingCart(_ context.Context, _, _ string, _ tools.PendingCartAction, _ time.Duration) error {
-	return f.saveErr
+func (s *spyPendingCartStore) SavePendingCart(ctx context.Context, userID, shopID string, action tools.PendingCartAction, ttl time.Duration) error {
+	s.saveCalls++
+	if s.saveErr != nil {
+		return s.saveErr
+	}
+	if s.inner != nil {
+		return s.inner.SavePendingCart(ctx, userID, shopID, action, ttl)
+	}
+	return nil
 }
 
-func (f *failingPendingCartStore) ConsumePendingCart(_ context.Context, _, _ string, _ tools.PendingCartAction) (bool, error) {
-	return false, f.consumeErr
+func (s *spyPendingCartStore) TakePendingCart(ctx context.Context, userID, shopID string) (tools.PendingCartAction, bool, error) {
+	s.takeCalls++
+	if s.takeErr != nil {
+		return tools.PendingCartAction{}, false, s.takeErr
+	}
+	if s.inner != nil {
+		return s.inner.TakePendingCart(ctx, userID, shopID)
+	}
+	return tools.PendingCartAction{}, false, nil
 }
 
 func newPendingCartTestRegistry(nowFn func() time.Time, opts ...tools.RegistryOption) (*tools.Registry, *mockGateway) {
@@ -63,63 +80,52 @@ func TestAddToCart_PendingConfirmationBinding(t *testing.T) {
 	buyerAConfirmed := buyerA
 	buyerAConfirmed.Confirmed = true
 
-	t.Run("confirmed=true on first turn without pending action does NOT write cart", func(t *testing.T) {
+	t.Run("Execute via LLM ALWAYS requires confirmation even when cc.Confirmed=true", func(t *testing.T) {
 		reg, gw := newPendingCartTestRegistry(clock)
-		res := reg.Execute(ctx, buyerAConfirmed, tools.ToolAddToCart, map[string]any{
-			"sku_id":   "sku-a-1",
-			"quantity": 1,
-		})
-		if !res.OK || !res.RequiresConfirmation || gw.addCartCalls != 0 {
-			t.Fatalf("first turn confirmed=true without pending must return RequiresConfirmation without writing cart: res=%+v calls=%d", res, gw.addCartCalls)
+		// Even if pending exists, LLM calling Execute must NEVER write cart directly.
+		r1 := reg.Execute(ctx, buyerA, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-1", "quantity": 2})
+		if !r1.OK || !r1.RequiresConfirmation || gw.addCartCalls != 0 {
+			t.Fatalf("unconfirmed Execute: res=%+v calls=%d", r1, gw.addCartCalls)
+		}
+		r2 := reg.Execute(ctx, buyerAConfirmed, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-1", "quantity": 2})
+		if !r2.OK || !r2.RequiresConfirmation || gw.addCartCalls != 0 {
+			t.Fatalf("Execute with Confirmed=true must still require confirmation without mutating cart: res=%+v calls=%d", r2, gw.addCartCalls)
 		}
 	})
 
-	t.Run("matching pending executes once and second call does NOT write cart", func(t *testing.T) {
+	t.Run("ConfirmPendingAddToCart with no pending returns executed=false without writing cart", func(t *testing.T) {
+		reg, gw := newPendingCartTestRegistry(clock)
+		_, _, executed := reg.ConfirmPendingAddToCart(ctx, buyerAConfirmed)
+		if executed || gw.addCartCalls != 0 {
+			t.Fatalf("no pending must not execute: executed=%v calls=%d", executed, gw.addCartCalls)
+		}
+	})
+
+	t.Run("pending qty=2 executes exact canonical SKU and qty=2 once; second confirm does not write cart", func(t *testing.T) {
 		reg, gw := newPendingCartTestRegistry(clock)
 
-		// Turn 1: unconfirmed -> saves pending (sku-a-1, qty=2).
+		// Turn 1: unconfirmed by sku_code -> resolves canonical sku-a-1 and saves qty=2.
 		r1 := reg.Execute(ctx, buyerA, tools.ToolAddToCart, map[string]any{
-			"sku_id":   "LINEN-M", // resolved to canonical sku-a-1
+			"sku_id":   "LINEN-M",
 			"quantity": 2,
 		})
 		if !r1.OK || !r1.RequiresConfirmation || gw.addCartCalls != 0 {
 			t.Fatalf("turn 1: want RequiresConfirmation, calls=0; got res=%+v calls=%d", r1, gw.addCartCalls)
 		}
 
-		// Turn 2: confirmed with matching (sku-a-1, qty=2) -> writes cart ONCE and consumes pending.
-		r2 := reg.Execute(ctx, buyerAConfirmed, tools.ToolAddToCart, map[string]any{
-			"sku_id":   "sku-a-1",
-			"quantity": 2,
-		})
-		if !r2.OK || r2.RequiresConfirmation || gw.addCartCalls != 1 {
-			t.Fatalf("turn 2: want executed once, got res=%+v calls=%d", r2, gw.addCartCalls)
+		// Turn 2: server-side confirmation atomically takes and executes (sku-a-1, qty=2) ONCE.
+		action, res, executed := reg.ConfirmPendingAddToCart(ctx, buyerAConfirmed)
+		if !executed || !res.OK || res.RequiresConfirmation || gw.addCartCalls != 1 {
+			t.Fatalf("turn 2: want executed once, got executed=%v res=%+v calls=%d", executed, res, gw.addCartCalls)
+		}
+		if action.SKUID != "sku-a-1" || action.Quantity != 2 || res.Data["sku_id"] != "sku-a-1" || res.Data["quantity"] != int32(2) {
+			t.Fatalf("unexpected confirmed action/data: action=%+v data=%+v", action, res.Data)
 		}
 
-		// Replay / 2nd call with confirmed=true -> pending already consumed -> does NOT write cart.
-		r3 := reg.Execute(ctx, buyerAConfirmed, tools.ToolAddToCart, map[string]any{
-			"sku_id":   "sku-a-1",
-			"quantity": 2,
-		})
-		if !r3.OK || !r3.RequiresConfirmation || gw.addCartCalls != 1 {
-			t.Fatalf("2nd call after consumption must NOT write cart: res=%+v calls=%d", r3, gw.addCartCalls)
-		}
-	})
-
-	t.Run("mismatched sku_id or quantity does NOT write cart", func(t *testing.T) {
-		// Mismatched SKU
-		reg, gw := newPendingCartTestRegistry(clock)
-		_ = reg.Execute(ctx, buyerA, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-1", "quantity": 1})
-		rDiffSKU := reg.Execute(ctx, buyerAConfirmed, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-2", "quantity": 1})
-		if !rDiffSKU.OK || !rDiffSKU.RequiresConfirmation || gw.addCartCalls != 0 {
-			t.Fatalf("mismatched sku_id must require confirmation without writing cart: res=%+v calls=%d", rDiffSKU, gw.addCartCalls)
-		}
-
-		// Mismatched quantity
-		reg2, gw2 := newPendingCartTestRegistry(clock)
-		_ = reg2.Execute(ctx, buyerA, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-1", "quantity": 1})
-		rDiffQty := reg2.Execute(ctx, buyerAConfirmed, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-1", "quantity": 5})
-		if !rDiffQty.OK || !rDiffQty.RequiresConfirmation || gw2.addCartCalls != 0 {
-			t.Fatalf("mismatched quantity must require confirmation without writing cart: res=%+v calls=%d", rDiffQty, gw2.addCartCalls)
+		// Replay / 2nd confirm -> pending already consumed -> executed=false, no 2nd cart write.
+		_, _, executed2 := reg.ConfirmPendingAddToCart(ctx, buyerAConfirmed)
+		if executed2 || gw.addCartCalls != 1 {
+			t.Fatalf("2nd confirm after consumption must not write cart: executed2=%v calls=%d", executed2, gw.addCartCalls)
 		}
 	})
 
@@ -128,35 +134,50 @@ func TestAddToCart_PendingConfirmationBinding(t *testing.T) {
 		reg, gw := newPendingCartTestRegistry(func() time.Time { return curNow })
 
 		// Save pending for (buyer-a, shop-a).
-		_ = reg.Execute(ctx, buyerA, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-1", "quantity": 1})
+		_ = reg.Execute(ctx, buyerA, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-1", "quantity": 2})
 
 		// Different user cannot consume buyer-a's pending action.
-		buyerBConfirmed := buyerAConfirmed
-		buyerBConfirmed.UserID = "buyer-b"
-		rOtherUser := reg.Execute(ctx, buyerBConfirmed, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-1", "quantity": 1})
-		if !rOtherUser.OK || !rOtherUser.RequiresConfirmation || gw.addCartCalls != 0 {
-			t.Fatalf("buyer-b must not consume buyer-a pending action: res=%+v calls=%d", rOtherUser, gw.addCartCalls)
+		buyerB := buyerAConfirmed
+		buyerB.UserID = "buyer-b"
+		if _, _, executed := reg.ConfirmPendingAddToCart(ctx, buyerB); executed || gw.addCartCalls != 0 {
+			t.Fatalf("buyer-b must not consume buyer-a pending action: executed=%v calls=%d", executed, gw.addCartCalls)
+		}
+
+		// Different shop cannot consume buyer-a's pending action from shop-a.
+		buyerAOtherShop := buyerAConfirmed
+		buyerAOtherShop.ShopID = "shop-b"
+		if _, _, executed := reg.ConfirmPendingAddToCart(ctx, buyerAOtherShop); executed || gw.addCartCalls != 0 {
+			t.Fatalf("shop-b must not consume shop-a pending action: executed=%v calls=%d", executed, gw.addCartCalls)
 		}
 
 		// Advance clock past 10m TTL -> expired pending cannot execute.
 		curNow = curNow.Add(11 * time.Minute)
-		rExpired := reg.Execute(ctx, buyerAConfirmed, tools.ToolAddToCart, map[string]any{"sku_id": "sku-a-1", "quantity": 1})
-		if !rExpired.OK || !rExpired.RequiresConfirmation || gw.addCartCalls != 0 {
-			t.Fatalf("expired pending action must not write cart: res=%+v calls=%d", rExpired, gw.addCartCalls)
+		if _, _, executed := reg.ConfirmPendingAddToCart(ctx, buyerAConfirmed); executed || gw.addCartCalls != 0 {
+			t.Fatalf("expired pending action must not write cart: executed=%v calls=%d", executed, gw.addCartCalls)
+		}
+	})
+
+	t.Run("unauthenticated caller does NOT touch pending store", func(t *testing.T) {
+		spy := &spyPendingCartStore{inner: tools.NewMemoryPendingCartStore(clock)}
+		reg, gw := newPendingCartTestRegistry(clock, tools.WithPendingCartStore(spy))
+
+		anonCC := tools.CallContext{ShopID: "shop-a", Confirmed: true}
+		if _, _, executed := reg.ConfirmPendingAddToCart(ctx, anonCC); executed || gw.addCartCalls != 0 {
+			t.Fatalf("anonymous caller must not execute: executed=%v calls=%d", executed, gw.addCartCalls)
+		}
+		if spy.takeCalls != 0 {
+			t.Fatalf("anonymous caller must NOT touch pending store, got takeCalls=%d", spy.takeCalls)
 		}
 	})
 
 	t.Run("store error fails closed without writing cart", func(t *testing.T) {
-		reg, gw := newPendingCartTestRegistry(clock, tools.WithPendingCartStore(&failingPendingCartStore{
-			saveErr:    errors.New("redis down"),
-			consumeErr: errors.New("redis down"),
-		}))
-		res := reg.Execute(ctx, buyerAConfirmed, tools.ToolAddToCart, map[string]any{
-			"sku_id":   "sku-a-1",
-			"quantity": 1,
-		})
-		if !res.OK || !res.RequiresConfirmation || gw.addCartCalls != 0 {
-			t.Fatalf("pending store outage must fail closed without writing cart: res=%+v calls=%d", res, gw.addCartCalls)
+		spy := &spyPendingCartStore{
+			saveErr: errors.New("redis down"),
+			takeErr: errors.New("redis down"),
+		}
+		reg, gw := newPendingCartTestRegistry(clock, tools.WithPendingCartStore(spy))
+		if _, _, executed := reg.ConfirmPendingAddToCart(ctx, buyerAConfirmed); executed || gw.addCartCalls != 0 {
+			t.Fatalf("pending store outage must fail closed without writing cart: executed=%v calls=%d", executed, gw.addCartCalls)
 		}
 	})
 }
