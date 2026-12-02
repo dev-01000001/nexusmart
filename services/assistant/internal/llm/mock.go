@@ -661,6 +661,7 @@ func isQuestionText(raw, folded string) bool {
 		"chi tiet", "thong tin", "nhu the nao", "the nao", "ra sao",
 		"co phai", "co tot", "co duoc", "duoc khong", "khong vay",
 		"khong a", "review", "danh gia", "xem gia",
+		"lam sao", "cach nao", "cho hoi", "tai sao", "vi sao",
 	}
 	for _, p := range questionPhrases {
 		if hasWordPhrase(folded, p) {

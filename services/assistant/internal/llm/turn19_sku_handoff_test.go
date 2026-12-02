@@ -460,6 +460,12 @@ func TestReviewRun10_Item4And5_QuestionGuardAndSKUCodeRecovery(t *testing.T) {
 			{"run11 #3 tracking ma MOCK-123456", []Message{{Role: RoleUser, Content: "mã MOCK-123456"}}},
 			{"run11 #3 tracking ma GHTK-998877", []Message{{Role: RoleUser, Content: "mã GHTK-998877"}}},
 			{"run11 #3 tracking ma GHN-554433", []Message{{Role: RoleUser, Content: "mã GHN-554433"}}},
+			// review-run12 #10: non-? Vietnamese question phrases must NOT trigger add_to_cart
+			{"run12 #10 lam sao", []Message{{Role: RoleUser, Content: "Làm sao thêm SKU GML-AT02-B4 vào giỏ"}}},
+			{"run12 #10 cho hoi", []Message{{Role: RoleUser, Content: "Cho hỏi thêm SKU GML-AT02-B4 vào giỏ"}}},
+			{"run12 #10 cach nao", []Message{{Role: RoleUser, Content: "Cách nào thêm mã SKU GML-AT02-B4 vào giỏ"}}},
+			{"run12 #10 tai sao", []Message{{Role: RoleUser, Content: "Tại sao thêm SKU GML-AT02-B4 vào giỏ bị lỗi"}}},
+			{"run12 #10 vi sao", []Message{{Role: RoleUser, Content: "Vì sao thêm SKU GML-AT02-B4 vào giỏ bị lỗi"}}},
 		}
 
 		for _, tcCase := range cases {
