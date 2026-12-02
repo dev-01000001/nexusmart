@@ -263,7 +263,7 @@ func (h *captureLogHandler) Handle(_ context.Context, r slog.Record) error {
 func (h *captureLogHandler) WithAttrs(_ []slog.Attr) slog.Handler { return h }
 func (h *captureLogHandler) WithGroup(_ string) slog.Handler      { return h }
 
-func TestConsumer_IgnoresUnrelatedSubjectsWithoutDLQ(t *testing.T) {
+func TestConsumer_IgnoresUnrelatedEventTypesWithoutDLQ(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("unrelated subjects with malformed or non-envelope payloads Ack at debug level without DLQ", func(t *testing.T) {
@@ -333,6 +333,103 @@ func TestConsumer_IgnoresUnrelatedSubjectsWithoutDLQ(t *testing.T) {
 			if r.level != slog.LevelDebug {
 				t.Fatalf("record %d logged at %v (%q), want LevelDebug", i, r.level, r.msg)
 			}
+		}
+	})
+
+	t.Run("unrelated event_type with valid envelope Acks at debug level without DLQ", func(t *testing.T) {
+		dlqPub := &stubDLQPub{}
+		dlqStore := &stubDLQStore{}
+		h := &stubEventHandler{}
+		logCap := &captureLogHandler{}
+		c := NewConsumer(nil, dlqPub, dlqStore, h, slog.New(logCap), "NEXUSMART")
+
+		cases := []struct {
+			name      string
+			subject   string
+			eventType string
+		}{
+			{name: "product.reviewed", subject: "product.reviewed", eventType: "product.reviewed"},
+			{name: "product.created", subject: "product.created", eventType: "product.created"},
+			{name: "unrelated event_type on handled subject", subject: SubjectProductUpserted, eventType: "product.reviewed"},
+			{name: "empty event_type falls back to unrelated subject", subject: "product.reviewed", eventType: ""},
+		}
+
+		for i, tc := range cases {
+			raw, err := json.Marshal(Envelope{
+				EventID:    fmt.Sprintf("ev-unrel-type-%d", i),
+				EventType:  tc.eventType,
+				OccurredAt: time.Now().UTC(),
+				Payload:    json.RawMessage(`{"product_id":"p-1"}`),
+			})
+			if err != nil {
+				t.Fatalf("marshal envelope: %v", err)
+			}
+			act, err := c.ProcessRawMessage(ctx, tc.subject, raw, nil, 1)
+			if err != nil || act != ActionAck {
+				t.Fatalf("%s: got action=%v err=%v, want ActionAck + nil", tc.name, act, err)
+			}
+		}
+
+		if len(dlqStore.rows) != 0 || len(dlqPub.msgs) != 0 {
+			t.Fatalf("unrelated event_type must never route to DLQ, got db=%d nats=%d", len(dlqStore.rows), len(dlqPub.msgs))
+		}
+		if h.upserts != 0 {
+			t.Fatalf("unrelated event_type must not invoke handlers, got upserts=%d", h.upserts)
+		}
+		logCap.mu.Lock()
+		recs := append([]capturedLogRecord(nil), logCap.records...)
+		logCap.mu.Unlock()
+		if len(recs) != len(cases) {
+			t.Fatalf("expected %d debug log entries, got %d (%+v)", len(cases), len(recs), recs)
+		}
+		for i, r := range recs {
+			if r.level != slog.LevelDebug {
+				t.Fatalf("record %d logged at %v (%q), want LevelDebug", i, r.level, r.msg)
+			}
+		}
+	})
+
+	t.Run("custom subject with handled event_type processes normally", func(t *testing.T) {
+		dlqPub := &stubDLQPub{}
+		dlqStore := &stubDLQStore{}
+		h := &stubEventHandler{}
+		c := NewConsumer(nil, dlqPub, dlqStore, h, nil, "NEXUSMART")
+
+		raw, err := json.Marshal(Envelope{
+			EventID:    "ev-custom-subj-1",
+			EventType:  SubjectProductUpserted,
+			OccurredAt: time.Now().UTC(),
+			Payload:    json.RawMessage(`{"product_id":"p-iso","status":"APPROVED"}`),
+		})
+		if err != nil {
+			t.Fatalf("marshal envelope: %v", err)
+		}
+		act, err := c.ProcessRawMessage(ctx, "product.e1iso_abc12345", raw, nil, 1)
+		if err != nil || act != ActionAck {
+			t.Fatalf("custom subject with handled event_type got action=%v err=%v, want ActionAck + nil", act, err)
+		}
+		if h.upserts != 1 {
+			t.Fatalf("expected HandleProductUpserted called once, got %d", h.upserts)
+		}
+		if len(dlqStore.rows) != 0 || len(dlqPub.msgs) != 0 {
+			t.Fatalf("valid custom-subject event must not write DLQ, got db=%d nats=%d", len(dlqStore.rows), len(dlqPub.msgs))
+		}
+
+		// Handled event_type on a custom subject still enforces required event_id via DLQ.
+		missingIDRaw, err := json.Marshal(Envelope{
+			EventType:  SubjectProductUpserted,
+			OccurredAt: time.Now().UTC(),
+			Payload:    json.RawMessage(`{"product_id":"p-iso","status":"APPROVED"}`),
+		})
+		if err != nil {
+			t.Fatalf("marshal missing event_id envelope: %v", err)
+		}
+		act, err = c.ProcessRawMessage(ctx, "product.e1iso_abc12345", missingIDRaw, nil, 1)
+		if err == nil || act != ActionDLQ {
+			t.Fatalf("missing event_id for handled event_type got action=%v err=%v, want ActionDLQ + err", act, err)
+		}
+		if len(dlqStore.rows) != 1 || len(dlqPub.msgs) != 1 {
+			t.Fatalf("expected 1 DLQ write for missing event_id, got db=%d nats=%d", len(dlqStore.rows), len(dlqPub.msgs))
 		}
 	})
 

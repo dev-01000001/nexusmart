@@ -786,4 +786,62 @@ func TestConsumer_PermanentPayloadAndMalformedJSONAndShutdownHygiene(t *testing.
 			t.Fatalf("expected 2 valid product.upserted events flushed in 1 batch, got %d batches", len(h.batches))
 		}
 	})
+
+	t.Run("custom product subject with handled product.upserted event_type batches while unrelated event_type Acks without DLQ", func(t *testing.T) {
+		dlqPub := &stubDLQPub{}
+		dlqStore := &stubDLQStore{}
+		h := newRecordingBatchHandler()
+		c := NewConsumer(nil, dlqPub, dlqStore, h, nil, "NEXUSMART")
+		c.SetBatchConfig(10, 40*time.Millisecond)
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		stopCh := make(chan struct{})
+		ch := make(chan deliveryMsg, 8)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			c.runBatchLoop(ctx, stopCh, ch, h)
+		}()
+
+		m1 := makeProductUpsertMsg(t, "ev-iso-1", "p-iso-1", "Iso 1", 1)
+		m1.subject = "product.e1iso_batch1"
+		reviewedRaw, err := json.Marshal(Envelope{
+			EventID:    "ev-reviewed-1",
+			EventType:  "product.reviewed",
+			OccurredAt: time.Now().UTC(),
+			Payload:    json.RawMessage(`{"product_id":"p-rev-1"}`),
+		})
+		if err != nil {
+			t.Fatalf("marshal reviewed envelope: %v", err)
+		}
+		mReviewed := newFakeDeliveryMsg("product.reviewed", reviewedRaw, 1)
+		m2 := makeProductUpsertMsg(t, "ev-iso-2", "p-iso-2", "Iso 2", 1)
+		m2.subject = "product.e1iso_batch1"
+
+		ch <- m1
+		ch <- mReviewed
+		ch <- m2
+
+		waitMsgDone(t, mReviewed, time.Second)
+		waitMsgDone(t, m1, time.Second)
+		waitMsgDone(t, m2, time.Second)
+		close(stopCh)
+		<-done
+
+		if !mReviewed.isAcked() || mReviewed.nakCount() != 0 {
+			t.Fatalf("unrelated product.reviewed must be Acked without Nak: acked=%v naks=%d", mReviewed.isAcked(), mReviewed.nakCount())
+		}
+		if !m1.isAcked() || !m2.isAcked() {
+			t.Fatalf("custom-subject handled events must be Acked: m1=%v m2=%v", m1.isAcked(), m2.isAcked())
+		}
+		if len(dlqStore.rows) != 0 || len(dlqPub.msgs) != 0 {
+			t.Fatalf("must never route unrelated or valid custom-subject events to DLQ, got db=%d nats=%d", len(dlqStore.rows), len(dlqPub.msgs))
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if len(h.batches) != 1 || len(h.batches[0]) != 2 {
+			t.Fatalf("expected 2 custom-subject product.upserted events flushed in 1 batch, got %d batches", len(h.batches))
+		}
+	})
 }

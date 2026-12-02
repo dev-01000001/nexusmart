@@ -260,10 +260,6 @@ func (c *Consumer) ProcessRawMessage(
 	if errors.Is(ctx.Err(), context.Canceled) || c.isStopping() {
 		return ActionNak, ctx.Err()
 	}
-	if !isHandledSubject(subject) {
-		c.logger.DebugContext(ctx, "ignoring unrelated NATS subject", "subject", subject)
-		return ActionAck, nil
-	}
 
 	if len(headers) > 0 {
 		ctx = telemetry.ExtractTraceHeaders(ctx, headers)
@@ -280,11 +276,29 @@ func (c *Consumer) ProcessRawMessage(
 		if errors.Is(ctx.Err(), context.Canceled) || c.isStopping() {
 			return ActionNak, err
 		}
+		if !isHandledEventType(subject) {
+			c.logger.DebugContext(ctx, "ignoring unrelated NATS message", "subject", subject)
+			return ActionAck, nil
+		}
 		if c.sendToDLQ(ctx, subject, "", data, fmt.Sprintf("malformed event envelope: %v", err), numDelivered) {
 			return ActionDLQ, err
 		}
 		return ActionNak, err
 	}
+
+	eventType := strings.TrimSpace(env.EventType)
+	if eventType == "" {
+		eventType = strings.TrimSpace(subject)
+	}
+	if !isHandledEventType(eventType) {
+		c.logger.DebugContext(ctx, "ignoring unrelated event type",
+			"subject", subject,
+			"event_type", eventType,
+			"event_id", strings.TrimSpace(env.EventID),
+		)
+		return ActionAck, nil
+	}
+
 	if strings.TrimSpace(env.EventID) == "" {
 		err := fmt.Errorf("missing event_id on subject %s", subject)
 		if errors.Is(ctx.Err(), context.Canceled) || c.isStopping() {
@@ -294,11 +308,6 @@ func (c *Consumer) ProcessRawMessage(
 			return ActionDLQ, err
 		}
 		return ActionNak, err
-	}
-
-	eventType := strings.TrimSpace(env.EventType)
-	if eventType == "" {
-		eventType = subject
 	}
 
 	handleErr := c.dispatch(ctx, eventType, env.EventID, env.OccurredAt, env.Payload)
@@ -326,8 +335,8 @@ func (c *Consumer) ProcessRawMessage(
 	return ActionNak, handleErr
 }
 
-func isHandledSubject(subject string) bool {
-	switch strings.TrimSpace(subject) {
+func isHandledEventType(eventType string) bool {
+	switch strings.TrimSpace(eventType) {
 	case SubjectProductUpserted,
 		SubjectProductDeleted,
 		SubjectProductCategoryUpdated,

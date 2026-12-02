@@ -151,9 +151,6 @@ const (
 )
 
 func classifyProductMessage(msg deliveryMsg) (productMsgClass, indexer.ProductBatchEvent) {
-	if !isHandledSubject(msg.Subject()) {
-		return msgClassSingle, indexer.ProductBatchEvent{}
-	}
 	var env Envelope
 	if err := json.Unmarshal(msg.Data(), &env); err != nil {
 		return msgClassSingle, indexer.ProductBatchEvent{}
@@ -164,7 +161,7 @@ func classifyProductMessage(msg deliveryMsg) (productMsgClass, indexer.ProductBa
 	}
 	eventType := strings.TrimSpace(env.EventType)
 	if eventType == "" {
-		eventType = msg.Subject()
+		eventType = strings.TrimSpace(msg.Subject())
 	}
 
 	switch eventType {
