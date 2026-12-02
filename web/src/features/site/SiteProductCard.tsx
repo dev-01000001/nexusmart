@@ -6,10 +6,16 @@ import { Badge } from "@/components/ui/badge";
 import {
   formatDiscountPercent,
   formatInt,
+  formatVnd,
   hasValidCompareAtPrice,
   resolveProductMaxPrice,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import {
+  buildProductHref,
+  type ProductFlashSalePreview,
+  type ProductWithFlashPreview,
+} from "./homeDiscovery";
 import type { SiteCardStyle } from "./templateTypes";
 import { sanitizeSafeImageUrl } from "./templateValidator";
 
@@ -22,6 +28,8 @@ export interface SiteProductCardProps {
   showExcerpt?: boolean;
   /** Expands to a full-row horizontal layout when a section only contains 1 product (zero orphan). */
   layoutMode?: "default" | "single-wide";
+  /** Optional live Flash Sale preview for this product (overrides product-level enrichment). */
+  flashSale?: ProductFlashSalePreview | null;
 }
 
 export function SiteProductCard({
@@ -31,6 +39,7 @@ export function SiteProductCard({
   cardStyle = "minimal",
   showExcerpt = false,
   layoutMode = "default",
+  flashSale,
 }: SiteProductCardProps) {
   const candidates = Array.from(
     new Set(
@@ -46,6 +55,15 @@ export function SiteProductCard({
   );
   const primaryImg = candidates[0] || "/banners/fabric-closeup.jpg";
   const secondaryImg = candidates.length > 1 ? candidates[1] : null;
+
+  const rawFlashPreview =
+    flashSale !== undefined
+      ? flashSale
+      : ((product as ProductWithFlashPreview).flashSalePreview ?? null);
+  const flashPreview =
+    rawFlashPreview && rawFlashPreview.flashPrice > 0 && rawFlashPreview.remainingQuota > 0
+      ? rawFlashPreview
+      : null;
 
   const displayPrice = product.price;
   const maxDisplayPrice = resolveProductMaxPrice(product);
@@ -68,7 +86,7 @@ export function SiteProductCard({
         .map((s) => s.size)
     )
   );
-  const href = `/products/${encodeURIComponent(product.slug)}`;
+  const href = buildProductHref(product.slug, flashPreview?.skuId);
   const isSingleWide = layoutMode === "single-wide";
   const isCompactRow = !isSingleWide && cardStyle === "compact-row";
   const isLuxury = !isSingleWide && cardStyle === "luxury";
@@ -77,9 +95,13 @@ export function SiteProductCard({
   const isSport = !isSingleWide && cardStyle === "sport";
   const isEditorial = !isSingleWide && cardStyle === "editorial";
 
-  const promoBadge = product.isFlashSale ? (
+  const promoBadge = flashPreview ? (
     <Badge variant="warning" className="rounded-sm px-2 py-0.5 text-[11px] font-semibold">
       Flash Sale
+    </Badge>
+  ) : product.isFlashSale ? (
+    <Badge variant="warning" className="rounded-sm px-2 py-0.5 text-[11px] font-semibold">
+      Flash Sale một số phân loại
     </Badge>
   ) : discountLabel ? (
     <Badge
@@ -274,12 +296,36 @@ export function SiteProductCard({
             isLuxury ? "justify-center" : "justify-between"
           )}
         >
-          <Money
-            vnd={displayPrice}
-            maxVnd={maxDisplayPrice}
-            compareAtVnd={hasDiscount ? comparePrice : undefined}
-            size={isDense ? "sm" : isSingleWide ? "lg" : "md"}
-          />
+          {flashPreview ? (
+            <span className="inline-flex flex-wrap items-baseline gap-1.5 tabular-nums">
+              <span
+                className={cn(
+                  "font-medium text-foreground",
+                  isDense
+                    ? "text-[13px] leading-[18px]"
+                    : isSingleWide
+                      ? "text-lg leading-7 font-semibold"
+                      : "text-sm leading-5"
+                )}
+              >
+                {flashPreview.isPartial
+                  ? `từ ${formatVnd(flashPreview.flashPrice)}`
+                  : formatVnd(flashPreview.flashPrice)}
+              </span>
+              {flashPreview.originalPrice > flashPreview.flashPrice ? (
+                <span className="text-xs text-muted-foreground line-through">
+                  {formatVnd(flashPreview.originalPrice)}
+                </span>
+              ) : null}
+            </span>
+          ) : (
+            <Money
+              vnd={displayPrice}
+              maxVnd={maxDisplayPrice}
+              compareAtVnd={hasDiscount ? comparePrice : undefined}
+              size={isDense ? "sm" : isSingleWide ? "lg" : "md"}
+            />
+          )}
           {stockNotice && (
             <span
               className={cn(

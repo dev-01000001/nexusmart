@@ -20,7 +20,12 @@ import { formatVariantLabel } from "@/lib/formatVariant";
 import { sanitizeSafeHref } from "@/lib/site/theme";
 import type { SiteConfig, SitePublicShopDTO, SiteSeoConfig } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
-import { selectHomeLiveFlashSale, selectHomeTodayRecommendations } from "./homeDiscovery";
+import {
+  buildProductHref,
+  enrichProductsWithLiveFlashSale,
+  selectHomeLiveFlashSale,
+  selectHomeTodayRecommendations,
+} from "./homeDiscovery";
 import { SafeActionLink } from "./SafeActionLink";
 import { SiteProductCard } from "./SiteProductCard";
 import { renderHeroSection } from "./sections/SiteHeroSection";
@@ -1472,13 +1477,27 @@ export function SiteRenderer({
     );
   }
 
+  const effectiveNowMs = nowMs ?? Date.now();
+  const effectiveProducts = Array.isArray(liveFlashSlots)
+    ? enrichProductsWithLiveFlashSale(products, liveFlashSlots, effectiveNowMs)
+    : products;
+  const effectiveCollectionProductsBySlug =
+    Array.isArray(liveFlashSlots) && collectionProductsBySlug
+      ? Object.fromEntries(
+          Object.entries(collectionProductsBySlug).map(([slug, list]) => [
+            slug,
+            enrichProductsWithLiveFlashSale(list, liveFlashSlots, effectiveNowMs),
+          ])
+        )
+      : collectionProductsBySlug;
+
   const homeLiveFlash = !sectionsOverride
-    ? selectHomeLiveFlashSale(liveFlashSlots, products, nowMs ?? Date.now(), 4)
+    ? selectHomeLiveFlashSale(liveFlashSlots, effectiveProducts, effectiveNowMs, 4)
     : null;
   const flashProductIds = new Set((homeLiveFlash?.items ?? []).map((x) => x.product.id));
   const todayRecommendations =
     !sectionsOverride && showTodayRecommendations
-      ? selectHomeTodayRecommendations(products, {
+      ? selectHomeTodayRecommendations(effectiveProducts, {
           excludeProductIds: flashProductIds,
           limit: 8,
         })
@@ -1526,70 +1545,83 @@ export function SiteRenderer({
           </div>
 
           <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
-            {items.map(({ item, product }) => {
-              const imgSrc = sanitizeSafeImageUrl(product.image) || "/banners/fabric-closeup.jpg";
-              const discountPct = formatDiscountPercent(item.originalPrice, item.flashPrice);
-              const href = `/products/${product.slug}`;
-              const mediaBody = (
-                <>
-                  <img
-                    src={imgSrc}
-                    alt={product.name}
-                    width={600}
-                    height={800}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  />
-                  {discountPct && (
-                    <Badge
-                      variant="destructive"
-                      className="absolute top-2.5 left-2.5 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
-                    >
-                      {discountPct}
-                    </Badge>
-                  )}
-                </>
-              );
-              return (
-                <article
-                  key={`${slot.id}-${product.id}`}
-                  className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/25"
-                >
-                  {previewMode ? (
-                    <div className="relative block aspect-[3/4] overflow-hidden bg-muted">
-                      {mediaBody}
-                    </div>
-                  ) : (
-                    <Link
-                      href={href}
-                      className="relative block aspect-[3/4] overflow-hidden bg-muted"
-                    >
-                      {mediaBody}
-                    </Link>
-                  )}
-                  <div className="flex flex-1 flex-col gap-2 p-3 sm:p-3.5">
-                    <SafeActionLink
-                      href={href}
-                      label={product.name}
-                      previewMode={previewMode}
-                      className="line-clamp-2 text-sm leading-snug font-semibold text-foreground transition-colors hover:text-brand"
+            {items.map(
+              ({
+                product,
+                primarySkuId,
+                flashPrice,
+                originalPrice,
+                remainingQuota,
+                isPartial,
+                variantLabel,
+              }) => {
+                const imgSrc = sanitizeSafeImageUrl(product.image) || "/banners/fabric-closeup.jpg";
+                const discountPct = formatDiscountPercent(originalPrice, flashPrice);
+                const href = buildProductHref(product.slug, primarySkuId);
+                const mediaBody = (
+                  <>
+                    <img
+                      src={imgSrc}
+                      alt={product.name}
+                      width={600}
+                      height={800}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
-                    <div className="mt-auto space-y-1.5">
-                      <Money
-                        vnd={item.flashPrice}
-                        compareAtVnd={
-                          item.originalPrice > item.flashPrice ? item.originalPrice : undefined
-                        }
-                        size="sm"
+                    {discountPct && (
+                      <Badge
+                        variant="destructive"
+                        className="absolute top-2.5 left-2.5 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
+                      >
+                        {discountPct}
+                      </Badge>
+                    )}
+                  </>
+                );
+                return (
+                  <article
+                    key={`${slot.id}-${product.id}`}
+                    className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/25"
+                  >
+                    {previewMode ? (
+                      <div className="relative block aspect-[3/4] overflow-hidden bg-muted">
+                        {mediaBody}
+                      </div>
+                    ) : (
+                      <Link
+                        href={href}
+                        className="relative block aspect-[3/4] overflow-hidden bg-muted"
+                      >
+                        {mediaBody}
+                      </Link>
+                    )}
+                    <div className="flex flex-1 flex-col gap-2 p-3 sm:p-3.5">
+                      <SafeActionLink
+                        href={href}
+                        label={product.name}
+                        previewMode={previewMode}
+                        className="line-clamp-2 text-sm leading-snug font-semibold text-foreground transition-colors hover:text-brand"
                       />
-                      <p className="text-xs font-medium text-muted-foreground tabular-nums">
-                        Còn {formatInt(item.remainingQuota)} suất ưu đãi
-                      </p>
+                      {isPartial && variantLabel && (
+                        <p className="truncate text-xs text-muted-foreground">
+                          Áp dụng: {variantLabel}
+                        </p>
+                      )}
+                      <div className="mt-auto space-y-1.5">
+                        <Money
+                          vnd={flashPrice}
+                          compareAtVnd={originalPrice > flashPrice ? originalPrice : undefined}
+                          size="sm"
+                        />
+                        <p className="text-xs font-medium text-muted-foreground tabular-nums">
+                          Còn {formatInt(remainingQuota)} suất ưu đãi
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
+                  </article>
+                );
+              }
+            )}
           </div>
         </div>
       </section>
@@ -1693,7 +1725,7 @@ export function SiteRenderer({
             rendered = renderFeaturedProductsSection(
               section,
               tpl,
-              products,
+              effectiveProducts,
               cardStyle,
               previewMode
             );
@@ -1702,10 +1734,10 @@ export function SiteRenderer({
             rendered = renderCollectionSection(
               section,
               tpl,
-              products,
+              effectiveProducts,
               cardStyle,
               previewMode,
-              collectionProductsBySlug,
+              effectiveCollectionProductsBySlug,
               categories
             );
             break;

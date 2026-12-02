@@ -5,14 +5,17 @@ import { notFound } from "next/navigation";
 import { PackageX } from "lucide-react";
 import { EmptyState } from "@/components/app/EmptyState";
 import { Button } from "@/components/ui/button";
-import { loadPublicSiteProduct } from "@/lib/server/sites";
+import { buildFlashSlots } from "@/lib/catalog-map";
+import { loadPublicSiteProduct, loadShopLiveFlashSales } from "@/lib/server/sites";
 import { buildSiteProductMetadata } from "@/lib/site/seo";
+import { enrichProductsWithLiveFlashSale } from "@/features/site/homeDiscovery";
 import { SitePdpView } from "@/features/site/SitePdpView";
 import { SiteProductCard } from "@/features/site/SiteProductCard";
 import { loadProductSkuAttributes, loadSiteContext } from "@/features/site/siteContext.server";
 
 interface PageProps {
   params: Promise<{ host: string; slug: string }>;
+  searchParams: Promise<{ sku?: string; color?: string; size?: string }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -46,8 +49,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
-export default async function SubdomainSiteProductDetailPage({ params }: PageProps) {
-  const { host, slug } = await params;
+export default async function SubdomainSiteProductDetailPage({ params, searchParams }: PageProps) {
+  const [{ host, slug }, sp] = await Promise.all([params, searchParams]);
   const decodedHost = decodeURIComponent(host);
   const decodedSlug = decodeURIComponent(slug);
   const [ctx, data] = await Promise.all([
@@ -60,6 +63,12 @@ export default async function SubdomainSiteProductDetailPage({ params }: PagePro
 
   if (data.discontinued) {
     const cardStyle = ctx.templateConfig.layout.card_style ?? "minimal";
+    const nowMs = Date.now();
+    const enrichedRelated = enrichProductsWithLiveFlashSale(
+      data.relatedProducts,
+      data.bundle.flashSlots,
+      nowMs
+    );
     return (
       <div className="mx-auto flex w-full max-w-[var(--site-max-w,1260px)] flex-col gap-8 px-[clamp(1rem,2.2vw,2rem)] pt-[clamp(24px,3.2vw,44px)] pb-[clamp(48px,6vw,80px)] text-foreground">
         <section className="flex flex-col gap-1.5" aria-labelledby="discontinued-product-heading">
@@ -86,7 +95,7 @@ export default async function SubdomainSiteProductDetailPage({ params }: PagePro
           />
         </section>
 
-        {data.relatedProducts.length > 0 && (
+        {enrichedRelated.length > 0 && (
           <section className="flex flex-col gap-5" aria-labelledby="discontinued-related-heading">
             <h2
               id="discontinued-related-heading"
@@ -95,7 +104,7 @@ export default async function SubdomainSiteProductDetailPage({ params }: PagePro
               Sản phẩm khác tại {brandName}
             </h2>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
-              {data.relatedProducts.slice(0, 4).map((rel, idx) => (
+              {enrichedRelated.slice(0, 4).map((rel, idx) => (
                 <SiteProductCard key={rel.id} product={rel} index={idx} cardStyle={cardStyle} />
               ))}
             </div>
@@ -115,7 +124,21 @@ export default async function SubdomainSiteProductDetailPage({ params }: PagePro
     provinces,
   } = data;
   const { payload, vouchers } = bundle;
-  const skuAttributesById = await loadProductSkuAttributes(product.backendId || product.id);
+  const nowMs = Date.now();
+  const [skuAttributesById, liveFlash] = await Promise.all([
+    loadProductSkuAttributes(product.backendId || product.id),
+    relatedProducts.length > 0
+      ? loadShopLiveFlashSales(payload.site.shop_id)
+      : Promise.resolve({ ok: false as const, sales: [] as [] }),
+  ]);
+  const liveFlashSlots = liveFlash.ok
+    ? buildFlashSlots(liveFlash.sales, relatedProducts, nowMs)
+    : bundle.flashSlots;
+  const enrichedRelatedProducts = enrichProductsWithLiveFlashSale(
+    relatedProducts,
+    liveFlashSlots,
+    nowMs
+  );
 
   return (
     <SitePdpView
@@ -123,7 +146,7 @@ export default async function SubdomainSiteProductDetailPage({ params }: PagePro
       product={product}
       skuAttributesById={skuAttributesById}
       shopVouchers={vouchers}
-      relatedProducts={relatedProducts}
+      relatedProducts={enrichedRelatedProducts}
       categories={bundle.categories}
       liveFlashItem={liveFlashItem}
       initialReviews={initialReviews}
@@ -132,6 +155,9 @@ export default async function SubdomainSiteProductDetailPage({ params }: PagePro
       pageConfig={ctx.templateConfig.pages.pdp}
       templateConfig={ctx.templateConfig}
       shop={payload.shop}
+      initialSkuId={typeof sp.sku === "string" ? sp.sku : undefined}
+      initialColor={typeof sp.color === "string" ? sp.color : undefined}
+      initialSize={typeof sp.size === "string" ? sp.size : undefined}
     />
   );
 }

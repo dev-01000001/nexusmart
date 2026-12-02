@@ -1,7 +1,11 @@
 // Pure search types, query sanitization, response normalization, and fallback helpers.
 // Zero Next.js or DOM imports so Node 22 runs unit tests directly.
 import type { CategoryInfo, Product } from "../../data/products";
-import { collectCategoryBranchSlugs, getCategoryAncestors } from "../../lib/catalog-map.ts";
+import {
+  collectCategoryBranchSlugs,
+  flattenCategoryTree,
+  getCategoryAncestors,
+} from "../../lib/catalog-map.ts";
 import { hasValidCompareAtPrice, resolveProductMaxPrice } from "../../lib/format.ts";
 
 export const VALID_SEARCH_SORTS = [
@@ -79,6 +83,7 @@ export interface SearchFacetBucket {
   value: string;
   label: string;
   count: number;
+  depth?: number;
 }
 
 export interface SearchFacets {
@@ -119,6 +124,10 @@ export interface SiteSearchBarProps {
   placeholder?: string;
   /** Gọn hơn cho header desktop hoặc mobile drawer. */
   compact?: boolean;
+  /** "overlay" nổi phía dưới ô nhập (mặc định trên trang); "inline" nằm trong luồng (dùng trong modal). */
+  dropdownMode?: "overlay" | "inline";
+  /** Tự đặt con trỏ vào ô nhập khi gắn component (dùng trong modal tìm kiếm). */
+  autoFocus?: boolean;
   /** Gọi sau khi người mua chọn gợi ý hoặc gửi tìm kiếm (vd: đóng mobile drawer). */
   onNavigate?: (query: string) => void;
   className?: string;
@@ -967,6 +976,76 @@ export function mergeRecentSearches(
   maxItems = MAX_RECENT_SEARCHES
 ): string[] {
   return dedupeSearchTerms([...primary, ...secondary], maxItems);
+}
+
+/**
+ * Orders search category facets into the shop's parent->child tree via `flattenCategoryTree`
+ * (reusing the same hierarchy helper as `/products`), preserving depth levels and placing
+ * parents ahead of their descendants. Extra facet slugs missing from `categories` are kept at
+ * depth 0 so no backend facet is ever dropped.
+ */
+export function buildSearchCategoryFacetTree(
+  facets: ReadonlyArray<SearchFacetBucket>,
+  categories: ReadonlyArray<CategoryInfo>
+): SearchFacetBucket[] {
+  if (categories.length === 0) {
+    return facets.map((bucket) => ({
+      ...bucket,
+      depth: bucket.depth ?? 0,
+    }));
+  }
+
+  if (facets.length === 0) {
+    return flattenCategoryTree(categories).map(({ category: cat, depth }) => ({
+      value: cat.slug,
+      label: cat.name,
+      count: 0,
+      depth,
+    }));
+  }
+
+  const facetBySlug = new Map<string, SearchFacetBucket>();
+  for (const bucket of facets) {
+    if (!facetBySlug.has(bucket.value)) {
+      facetBySlug.set(bucket.value, bucket);
+    }
+  }
+
+  const bySlug = new Map<string, CategoryInfo>(categories.map((c) => [c.slug, c]));
+  const keptSlugs = new Set<string>();
+  for (const bucket of facets) {
+    if (!bySlug.has(bucket.value)) continue;
+    for (const ancestor of getCategoryAncestors(categories, bucket.value)) {
+      keptSlugs.add(ancestor.slug);
+    }
+  }
+
+  const keptCategories = categories.filter((c) => keptSlugs.has(c.slug));
+  const orderedTree = flattenCategoryTree(keptCategories);
+
+  const visited = new Set<string>();
+  const result: SearchFacetBucket[] = [];
+  for (const { category: cat, depth } of orderedTree) {
+    visited.add(cat.slug);
+    const matched = facetBySlug.get(cat.slug);
+    result.push({
+      value: cat.slug,
+      label: cat.name || matched?.label || cat.slug,
+      count: matched?.count ?? 0,
+      depth,
+    });
+  }
+
+  for (const bucket of facets) {
+    if (visited.has(bucket.value)) continue;
+    visited.add(bucket.value);
+    result.push({
+      ...bucket,
+      depth: bucket.depth ?? 0,
+    });
+  }
+
+  return result;
 }
 
 /** Remove trending keywords already displayed in recent searches (case-insensitive). */

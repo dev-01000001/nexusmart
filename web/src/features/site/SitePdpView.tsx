@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Heart, MessageCircle, Minus, Plus, ShoppingBag, Star } from "lucide-react";
+import { Check, Heart, MessageCircle, Minus, Plus, ShoppingBag, Star, Zap } from "lucide-react";
 import type { FlashSaleItem } from "@/data/flash-sale";
 import type { CategoryInfo, Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
@@ -61,6 +61,11 @@ import { ProductReviewSummary } from "@/features/assistant/ProductReviewSummary"
 import { dispatchOpenSiteChat } from "@/features/chat/chatTypes";
 import { resolveSkuEffectivePromotion } from "@/features/checkout/helpers";
 import { formatServiceLabel } from "@/features/commerce/cartEnrich";
+import {
+  isOptionValueOnFlashSale,
+  listActivePdpFlashOptions,
+  resolveInitialPdpSku,
+} from "@/features/product/pdpFlashHelpers";
 import { parseSafeReviewImageUrl } from "@/features/product/reviewHelpers";
 import {
   buildPdpVoucherLoginHref,
@@ -101,6 +106,12 @@ export interface SitePdpViewProps {
   templateConfig?: SiteTemplateConfig;
   shop?: SitePublicShopDTO;
   previewMode?: boolean;
+  /** Optional SKU id or code from `?sku=` query param to pre-select on PDP load. */
+  initialSkuId?: string;
+  /** Optional color code/label from `?color=` query param to pre-select on PDP load. */
+  initialColor?: string;
+  /** Optional size label from `?size=` query param to pre-select on PDP load. */
+  initialSize?: string;
 }
 
 export function SitePdpView({
@@ -118,6 +129,9 @@ export function SitePdpView({
   templateConfig,
   shop,
   previewMode = false,
+  initialSkuId,
+  initialColor,
+  initialSize,
 }: SitePdpViewProps) {
   const router = useRouter();
   const pathname = useSitePathname();
@@ -226,15 +240,50 @@ export function SitePdpView({
     [skuMetaList]
   );
 
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(
-    () => defaultSkuMeta?.optionMap ?? {}
+  const initialSkuMeta = useMemo(
+    () =>
+      resolveInitialPdpSku({
+        skuMetaList,
+        initialSkuId,
+        initialColor,
+        initialSize,
+      }),
+    [skuMetaList, initialSkuId, initialColor, initialSize]
   );
-  const [activeImage, setActiveImage] = useState<string>(gallery[0]);
+
+  const initialImageForSku =
+    initialSkuMeta &&
+    defaultSkuMeta &&
+    initialSkuMeta.sku.colorCode !== defaultSkuMeta.sku.colorCode &&
+    initialSkuMeta.image
+      ? initialSkuMeta.image
+      : gallery[0];
+
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(
+    () => initialSkuMeta?.optionMap ?? {}
+  );
+  const [activeImage, setActiveImage] = useState<string>(initialImageForSku);
   const [qty, setQty] = useState<number>(1);
   const [busyAction, setBusyAction] = useState<"add" | "buy" | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
   const [addedNotice, setAddedNotice] = useState<string | null>(null);
+
+  const navSelectionKey = `${product.id}|${initialSkuId ?? ""}|${initialColor ?? ""}|${initialSize ?? ""}`;
+  const prevNavSelectionKeyRef = useRef(navSelectionKey);
+  useEffect(() => {
+    if (prevNavSelectionKeyRef.current === navSelectionKey) return;
+    prevNavSelectionKeyRef.current = navSelectionKey;
+    setSelectedOptions(initialSkuMeta?.optionMap ?? {});
+    setActiveImage(initialImageForSku);
+    setQty(1);
+    setAddedNotice(null);
+  }, [navSelectionKey, initialSkuMeta, initialImageForSku]);
+
+  const activeFlashOptions = useMemo(
+    () => listActivePdpFlashOptions(skuMetaList, liveFlashItem),
+    [skuMetaList, liveFlashItem]
+  );
 
   const selectedSkuMeta = useMemo(() => {
     if (skuMetaList.length === 0) return undefined;
@@ -682,6 +731,14 @@ export function SitePdpView({
                 const { sku } = meta;
                 const isSelected = selectedSkuMeta?.sku === sku;
                 const available = sku.stock > 0;
+                const rowFlashDetail = getFlashSaleSkuDetail(liveFlashItem, sku.skuId);
+                const rowHasFlash = Boolean(
+                  available &&
+                  rowFlashDetail &&
+                  rowFlashDetail.remainingQuota > 0 &&
+                  rowFlashDetail.flashPrice > 0 &&
+                  rowFlashDetail.flashPrice < sku.price
+                );
                 return (
                   <TableRow
                     key={sku.skuId || sku.skuCode}
@@ -698,9 +755,25 @@ export function SitePdpView({
                     <TableCell className="font-mono text-xs text-muted-foreground">
                       {sku.skuCode}
                     </TableCell>
-                    <TableCell>{meta.label}</TableCell>
                     <TableCell>
-                      <Money vnd={sku.price} size="sm" />
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <span>{meta.label}</span>
+                        {rowHasFlash && (
+                          <Badge
+                            variant="warning"
+                            className="rounded-sm px-1.5 py-0 text-[11px] font-semibold"
+                          >
+                            Flash Sale
+                          </Badge>
+                        )}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Money
+                        vnd={rowHasFlash && rowFlashDetail ? rowFlashDetail.flashPrice : sku.price}
+                        compareAtVnd={rowHasFlash ? sku.price : undefined}
+                        size="sm"
+                      />
                     </TableCell>
                     <TableCell className="tabular-nums">{formatInt(sku.stock)}</TableCell>
                     <TableCell>
@@ -1107,6 +1180,51 @@ export function SitePdpView({
             </Badge>
           )}
         </div>
+
+        {effectivePromo.kind !== "flash" && activeFlashOptions.length > 0 && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-badge-warning-ink/25 bg-badge-warning-bg/75 px-3 py-2 text-xs text-badge-warning-ink"
+            data-slot="pdp-flash-hint"
+          >
+            <span className="inline-flex min-w-0 flex-1 items-start gap-1.5 leading-5 font-medium">
+              <Zap className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Flash Sale{" "}
+                <strong className="font-semibold tabular-nums">
+                  {activeFlashOptions.length > 1
+                    ? `từ ${formatVnd(activeFlashOptions[0].detail.flashPrice)}`
+                    : formatVnd(activeFlashOptions[0].detail.flashPrice)}
+                </strong>{" "}
+                áp dụng cho:{" "}
+                <strong className="font-semibold">
+                  {activeFlashOptions
+                    .slice(0, 3)
+                    .map((opt) => opt.meta.label)
+                    .join(", ")}
+                  {activeFlashOptions.length > 3 ? ` (+${activeFlashOptions.length - 3})` : ""}
+                </strong>
+              </span>
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-10 min-h-10 shrink-0 border-badge-warning-ink/30 bg-card px-3 text-xs font-semibold text-foreground shadow-none hover:bg-accent"
+              onClick={() => {
+                const target = activeFlashOptions[0];
+                if (!target) return;
+                setSelectedOptions(target.meta.optionMap);
+                if (target.meta.sku.colorCode !== selectedSku?.colorCode && target.meta.image) {
+                  setActiveImage(target.meta.image);
+                }
+                setQty(1);
+                setAddedNotice(null);
+              }}
+            >
+              Chọn phân loại ưu đãi
+            </Button>
+          </div>
+        )}
       </div>
 
       {layout === "sport-telemetry" && (
@@ -1170,15 +1288,27 @@ export function SitePdpView({
                               (prev) => m.optionMap[prev.key] === effectiveSelectedOptions[prev.key]
                             )
                       );
+                const isFlashOption =
+                  available &&
+                  isOptionValueOnFlashSale({
+                    groupKey: group.key,
+                    value: opt.value,
+                    groupIdx,
+                    optionGroups,
+                    effectiveSelectedOptions,
+                    activeFlashOptions,
+                  });
                 return (
                   <ToggleGroupItem
                     key={opt.value}
                     value={opt.value}
                     disabled={!available}
+                    data-flash-sale={isFlashOption ? "true" : undefined}
+                    title={isFlashOption ? "Đang áp dụng Flash Sale" : undefined}
                     className={cn(
                       isPrimaryVisual
                         ? "min-h-11 gap-2 rounded-md border border-border bg-background px-3.5 text-sm font-medium text-foreground shadow-none data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-accent-foreground"
-                        : "min-h-11 min-w-[60px] rounded-md border border-border bg-background px-3.5 text-sm font-medium text-foreground shadow-none data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground",
+                        : "min-h-11 min-w-[60px] gap-1.5 rounded-md border border-border bg-background px-3.5 text-sm font-medium text-foreground shadow-none data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground",
                       !available && "cursor-not-allowed line-through opacity-40"
                     )}
                   >
@@ -1190,6 +1320,15 @@ export function SitePdpView({
                       />
                     )}
                     <span>{opt.value}</span>
+                    {isFlashOption && (
+                      <Zap
+                        className={cn(
+                          "size-3.5 shrink-0 text-badge-warning-ink",
+                          !isPrimaryVisual && "[[data-state=on]_&]:text-primary-foreground"
+                        )}
+                        aria-hidden="true"
+                      />
+                    )}
                   </ToggleGroupItem>
                 );
               })}
@@ -1280,7 +1419,7 @@ export function SitePdpView({
                       type="button"
                       size="sm"
                       variant={btnState === "saved" ? "secondary" : "outline"}
-                      className="min-h-8 shrink-0 gap-1 px-2.5 text-xs shadow-none"
+                      className="h-10 min-h-10 min-w-12 shrink-0 gap-1.5 px-3 text-xs font-medium shadow-none"
                       disabled={btnState !== "available" || savingVoucherKey !== null}
                       onClick={() => void handleSavePdpVoucher(v)}
                       aria-label={

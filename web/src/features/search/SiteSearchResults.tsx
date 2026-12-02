@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { SearchFilterControls } from "./SearchFilterControls";
 import { SiteSearchBar } from "./SiteSearchBar";
 import {
+  buildSearchCategoryFacetTree,
   buildSearchFilterUrl,
   DEFAULT_SEARCH_PAGE_SIZE,
   normalizeSearchResponse,
@@ -284,19 +285,10 @@ export function SiteSearchResults({
     return map;
   }, [categories]);
 
-  const categoryFacets: SearchFacetBucket[] = useMemo(() => {
-    if (result.facets.categories.length > 0) {
-      return result.facets.categories.map((bucket) => ({
-        ...bucket,
-        label: categoryLabelBySlug.get(bucket.value) ?? bucket.label,
-      }));
-    }
-    return categories.map((c) => ({
-      value: c.slug,
-      label: c.name,
-      count: 0,
-    }));
-  }, [result.facets.categories, categories, categoryLabelBySlug]);
+  const categoryFacets: SearchFacetBucket[] = useMemo(
+    () => buildSearchCategoryFacetTree(result.facets.categories, categories),
+    [result.facets.categories, categories]
+  );
 
   const spellingSuggestion = useMemo(() => {
     if (loading || errorMessage || result.items.length > 0) return null;
@@ -775,7 +767,7 @@ export function SiteSearchResults({
                                   variant="warning"
                                   className="rounded-sm px-2 py-0.5 text-[11px] font-semibold"
                                 >
-                                  Flash Sale
+                                  Flash Sale một số phân loại
                                 </Badge>
                               ) : item.originalPriceVnd ? (
                                 <Badge

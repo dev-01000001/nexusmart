@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   addRecentSearch,
+  buildSearchCategoryFacetTree,
   buildSearchFilterUrl,
   clearRecentSearchStorage,
   filterDistinctTrending,
@@ -1222,4 +1223,110 @@ test("Run6 #6: clearRecentSearchStorage wipes all nm_recent_search:* keys (inclu
     }),
     0
   );
+});
+
+test("buildSearchCategoryFacetTree orders scrambled 2-level and 3-level facets parent-before-child with depth", () => {
+  // 2-level tree matching gom-men-lam where API facets arrive scrambled by count/slug
+  const gomCategories = [
+    { slug: "nha-cua-doi-song", name: "Nhà cửa & Đời sống", description: "", featuredImage: "" },
+    {
+      slug: "gom-su-do-bep",
+      name: "Gốm sứ & Đồ bếp",
+      parentSlug: "nha-cua-doi-song",
+      description: "",
+      featuredImage: "",
+    },
+    { slug: "thu-cong-my-nghe", name: "Thủ công mỹ nghệ", description: "", featuredImage: "" },
+    {
+      slug: "gom-su-my-nghe",
+      name: "Gốm sứ mỹ nghệ",
+      parentSlug: "thu-cong-my-nghe",
+      description: "",
+      featuredImage: "",
+    },
+  ];
+  const scrambledGomFacets = [
+    { value: "thu-cong-my-nghe", label: "Thủ công mỹ nghệ", count: 7 },
+    { value: "gom-su-do-bep", label: "Gốm sứ & Đồ bếp", count: 7 },
+    { value: "nha-cua-doi-song", label: "Nhà cửa & Đời sống", count: 7 },
+    { value: "gom-su-my-nghe", label: "Gốm sứ mỹ nghệ", count: 7 },
+  ];
+  assert.deepEqual(buildSearchCategoryFacetTree(scrambledGomFacets, gomCategories), [
+    { value: "nha-cua-doi-song", label: "Nhà cửa & Đời sống", count: 7, depth: 0 },
+    { value: "gom-su-do-bep", label: "Gốm sứ & Đồ bếp", count: 7, depth: 1 },
+    { value: "thu-cong-my-nghe", label: "Thủ công mỹ nghệ", count: 7, depth: 0 },
+    { value: "gom-su-my-nghe", label: "Gốm sứ mỹ nghệ", count: 7, depth: 1 },
+  ]);
+
+  // 3-level tree matching bach-dang where child arrives before parent
+  const bdCategories = [
+    { slug: "thoi-trang", name: "Thời trang", description: "", featuredImage: "" },
+    {
+      slug: "ao-thun",
+      name: "Áo thun",
+      parentSlug: "thoi-trang",
+      description: "",
+      featuredImage: "",
+    },
+    {
+      slug: "cotton-compact-220gsm",
+      name: "Cotton Compact 220gsm",
+      parentSlug: "ao-thun",
+      description: "",
+      featuredImage: "",
+    },
+    {
+      slug: "do-lot",
+      name: "Đồ lót",
+      parentSlug: "thoi-trang",
+      description: "",
+      featuredImage: "",
+    },
+    {
+      slug: "boxer-soi-modal",
+      name: "Boxer sợi Modal",
+      parentSlug: "do-lot",
+      description: "",
+      featuredImage: "",
+    },
+  ];
+  const scrambledBdFacets = [
+    { value: "cotton-compact-220gsm", label: "Cotton Compact 220gsm", count: 3 },
+    { value: "ao-thun", label: "Áo thun", count: 3 },
+    { value: "boxer-soi-modal", label: "Boxer sợi Modal", count: 1 },
+    { value: "do-lot", label: "Đồ lót", count: 1 },
+    { value: "thoi-trang", label: "Thời trang", count: 4 },
+    { value: "extra-new-cat", label: "Danh mục mới", count: 2 },
+  ];
+  assert.deepEqual(buildSearchCategoryFacetTree(scrambledBdFacets, bdCategories), [
+    { value: "thoi-trang", label: "Thời trang", count: 4, depth: 0 },
+    { value: "ao-thun", label: "Áo thun", count: 3, depth: 1 },
+    { value: "cotton-compact-220gsm", label: "Cotton Compact 220gsm", count: 3, depth: 2 },
+    { value: "do-lot", label: "Đồ lót", count: 1, depth: 1 },
+    { value: "boxer-soi-modal", label: "Boxer sợi Modal", count: 1, depth: 2 },
+    { value: "extra-new-cat", label: "Danh mục mới", count: 2, depth: 0 },
+  ]);
+
+  // Empty facets fallback still returns indented tree with 0 counts
+  const fallbackTree = buildSearchCategoryFacetTree([], gomCategories);
+  assert.deepEqual(
+    fallbackTree.map((n) => ({ value: n.value, depth: n.depth, count: n.count })),
+    [
+      { value: "nha-cua-doi-song", depth: 0, count: 0 },
+      { value: "gom-su-do-bep", depth: 1, count: 0 },
+      { value: "thu-cong-my-nghe", depth: 0, count: 0 },
+      { value: "gom-su-my-nghe", depth: 1, count: 0 },
+    ]
+  );
+
+  // Child facet without parent facet in response still includes parent to keep tree connected
+  const childOnly = buildSearchCategoryFacetTree(
+    [{ value: "cotton-compact-220gsm", label: "Cotton Compact 220gsm", count: 2 }],
+    bdCategories
+  );
+  assert.deepEqual(childOnly, [
+    { value: "thoi-trang", label: "Thời trang", count: 0, depth: 0 },
+    { value: "ao-thun", label: "Áo thun", count: 0, depth: 1 },
+    { value: "cotton-compact-220gsm", label: "Cotton Compact 220gsm", count: 2, depth: 2 },
+  ]);
 });

@@ -45,7 +45,7 @@ export function SearchFilterControls({
       {categoryFacets.length > 0 && (
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-semibold text-muted-foreground">Danh mục</span>
-          <div className="flex flex-col gap-1.5" role="group" aria-label="Lọc theo danh mục">
+          <div className="flex flex-col gap-1" role="group" aria-label="Lọc theo danh mục">
             <Button
               type="button"
               variant={category === "" ? "default" : "ghost"}
@@ -59,13 +59,18 @@ export function SearchFilterControls({
             </Button>
             {categoryFacets.map((facet) => {
               const active = category === facet.value;
+              const depth = facet.depth ?? 0;
               return (
                 <Button
                   key={facet.value}
                   type="button"
                   variant={active ? "default" : "ghost"}
+                  data-category-depth={depth}
                   className={cn(
-                    "min-h-10 w-full justify-between px-3 font-medium shadow-none",
+                    "min-h-10 w-full justify-between pr-3 shadow-none",
+                    depth === 0 && "pl-3 font-medium",
+                    depth === 1 && "pl-6 text-[13px] font-normal",
+                    depth >= 2 && "pl-9 text-[13px] font-normal",
                     !active && "bg-background hover:bg-accent"
                   )}
                   onClick={() => onSelectCategory(facet.value)}
@@ -74,7 +79,7 @@ export function SearchFilterControls({
                   {facet.count > 0 && (
                     <span
                       className={cn(
-                        "text-xs tabular-nums",
+                        "shrink-0 text-xs tabular-nums",
                         active ? "text-primary-foreground/85" : "text-muted-foreground"
                       )}
                     >

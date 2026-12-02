@@ -1,7 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { buildFlashSlots } from "@/lib/catalog-map";
+import { loadShopLiveFlashSales } from "@/lib/server/sites";
 import { buildSiteMetadata } from "@/lib/site/seo";
+import { enrichProductsWithLiveFlashSale } from "@/features/site/homeDiscovery";
 import { SiteCatalogView } from "@/features/site/SiteCatalogView";
 import { loadSiteContext, loadSiteTemplateBundle } from "@/features/site/siteContext.server";
 
@@ -33,14 +36,20 @@ export default async function SubdomainSiteProductsPage({ params, searchParams }
   const bundle = await loadSiteTemplateBundle(host);
   if (!bundle) notFound();
 
-  const { payload, templateConfig, products, categories, vouchers } = bundle;
+  const { payload, templateConfig, products, categories, vouchers, flashSlots } = bundle;
   const brandName = templateConfig.theme.brand_name?.trim() || payload.shop.name;
   const parsedPage = Number.parseInt(sp.page || "1", 10);
+  const nowMs = Date.now();
+  const liveFlash = await loadShopLiveFlashSales(payload.site.shop_id);
+  const liveFlashSlots = liveFlash.ok
+    ? buildFlashSlots(liveFlash.sales, products, nowMs)
+    : flashSlots;
+  const enrichedProducts = enrichProductsWithLiveFlashSale(products, liveFlashSlots, nowMs);
 
   return (
     <SiteCatalogView
       brandName={brandName}
-      products={products}
+      products={enrichedProducts}
       categories={categories}
       initialCategory={sp.cat || ""}
       initialQuery={sp.q || ""}

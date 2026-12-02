@@ -2,7 +2,14 @@
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/site/homeDiscovery.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { selectHomeLiveFlashSale, selectHomeTodayRecommendations } from "./homeDiscovery.ts";
+import {
+  buildLiveFlashPreviewMap,
+  buildProductHref,
+  enrichProductsWithLiveFlashSale,
+  resolvePrimaryFlashSaleSku,
+  selectHomeLiveFlashSale,
+  selectHomeTodayRecommendations,
+} from "./homeDiscovery.ts";
 
 function makeProduct(overrides = {}) {
   return {
@@ -190,4 +197,192 @@ test("selectHomeTodayRecommendations ranks in-stock top-rated/new products first
     ranked.map((p) => p.id),
     ["top-rated", "new-item", "plain", "oos"]
   );
+});
+
+test("buildProductHref appends encoded ?sku= only when skuId is non-empty", () => {
+  assert.equal(buildProductHref("ao-thun-trang"), "/products/ao-thun-trang");
+  assert.equal(buildProductHref("ao-thun-trang", "   "), "/products/ao-thun-trang");
+  assert.equal(
+    buildProductHref("ao-thun-trang", "sku-m-123"),
+    "/products/ao-thun-trang?sku=sku-m-123"
+  );
+  assert.equal(buildProductHref("ao thun/1", "sku+1/2"), "/products/ao%20thun%2F1?sku=sku%2B1%2F2");
+});
+
+test("resolvePrimaryFlashSaleSku selects lowest purchasable flash SKU and marks partial vs full", () => {
+  const multiVariantProduct = makeProduct({
+    id: "p-tee",
+    slug: "ao-thun-trang",
+    price: 179000,
+    colors: [
+      { code: "trang", name: "Trắng tinh", hex: "#fff", image: "/a.jpg" },
+      { code: "xam", name: "Xám đá", hex: "#888", image: "/b.jpg" },
+    ],
+    skus: [
+      { skuId: "sku-w-s", skuCode: "W-S", colorCode: "trang", size: "S", stock: 10, price: 179000 },
+      { skuId: "sku-w-m", skuCode: "W-M", colorCode: "trang", size: "M", stock: 12, price: 179000 },
+      { skuId: "sku-g-m", skuCode: "G-M", colorCode: "xam", size: "M", stock: 0, price: 179000 },
+    ],
+  });
+
+  // Only Trắng M is purchasable in Flash Sale (Xám M is out of stock, Trắng S is regular)
+  const partialItem = {
+    id: "fsi-1",
+    productId: "p-tee",
+    flashPrice: 129000,
+    originalPrice: 179000,
+    totalQuota: 40,
+    remainingQuota: 34,
+    limitPerBuyer: 2,
+    skuDetailsBySku: {
+      "sku-g-m": {
+        id: "fsi-oos",
+        skuId: "sku-g-m",
+        flashPrice: 129000,
+        originalPrice: 179000,
+        totalQuota: 10,
+        remainingQuota: 5,
+        limitPerBuyer: 2,
+      },
+      "sku-w-m": {
+        id: "fsi-wm",
+        skuId: "sku-w-m",
+        flashPrice: 149000,
+        originalPrice: 179000,
+        totalQuota: 34,
+        remainingQuota: 34,
+        limitPerBuyer: 2,
+      },
+    },
+  };
+
+  const preview = resolvePrimaryFlashSaleSku(multiVariantProduct, partialItem);
+  assert.ok(preview);
+  assert.equal(preview.skuId, "sku-w-m");
+  assert.equal(preview.flashPrice, 149000);
+  assert.equal(preview.originalPrice, 179000);
+  assert.equal(preview.isPartial, true);
+  assert.equal(preview.remainingQuota, 34);
+  assert.equal(preview.variantLabel, "Trắng tinh · M");
+
+  // When ALL in-stock SKUs share the same flash price -> isPartial is false
+  const fullItem = {
+    id: "fsi-all",
+    productId: "p-tee",
+    flashPrice: 149000,
+    originalPrice: 179000,
+    totalQuota: 60,
+    remainingQuota: 40,
+    limitPerBuyer: 2,
+    skuDetailsBySku: {
+      "sku-w-s": {
+        id: "fsi-ws",
+        skuId: "sku-w-s",
+        flashPrice: 149000,
+        originalPrice: 179000,
+        totalQuota: 30,
+        remainingQuota: 20,
+        limitPerBuyer: 2,
+      },
+      "sku-w-m": {
+        id: "fsi-wm",
+        skuId: "sku-w-m",
+        flashPrice: 149000,
+        originalPrice: 179000,
+        totalQuota: 30,
+        remainingQuota: 20,
+        limitPerBuyer: 2,
+      },
+    },
+  };
+  const fullPreview = resolvePrimaryFlashSaleSku(multiVariantProduct, fullItem);
+  assert.ok(fullPreview);
+  assert.equal(fullPreview.isPartial, false);
+  assert.equal(fullPreview.flashPrice, 149000);
+  assert.equal(fullPreview.totalRemainingQuota, 40);
+
+  // When all flash SKUs have 0 quota -> null (never fabricate price)
+  const soldOutItem = {
+    ...partialItem,
+    remainingQuota: 0,
+    skuDetailsBySku: {
+      "sku-w-m": { ...partialItem.skuDetailsBySku["sku-w-m"], remainingQuota: 0 },
+    },
+  };
+  assert.equal(resolvePrimaryFlashSaleSku(multiVariantProduct, soldOutItem), null);
+});
+
+test("enrichProductsWithLiveFlashSale attaches live flash prices and clears stale isFlashSale flags", () => {
+  const nowMs = Date.parse("2026-12-02T10:00:00+07:00");
+  const pFlash = makeProduct({
+    id: "p-fs",
+    slug: "ao-fs",
+    price: 179000,
+    isFlashSale: true,
+    skus: [
+      { skuId: "sku-s", skuCode: "S", colorCode: "W", size: "S", stock: 10, price: 179000 },
+      { skuId: "sku-m", skuCode: "M", colorCode: "W", size: "M", stock: 10, price: 179000 },
+    ],
+  });
+  const pStale = makeProduct({
+    id: "p-stale",
+    slug: "ao-stale",
+    price: 200000,
+    isFlashSale: true,
+    skus: [{ skuId: "sku-st", skuCode: "ST", colorCode: "W", size: "M", stock: 5, price: 200000 }],
+  });
+
+  const liveSlots = [
+    {
+      id: "slot-1",
+      label: "07:00",
+      startTime: "07:00",
+      endTime: "20:00",
+      endsAt: "2026-12-02T20:00:00+07:00",
+      status: "live",
+      statusLabel: "Đang diễn ra",
+      items: [
+        {
+          id: "fsi-m",
+          productId: "p-fs",
+          flashPrice: 149000,
+          originalPrice: 179000,
+          totalQuota: 34,
+          remainingQuota: 34,
+          limitPerBuyer: 2,
+          skuDetailsBySku: {
+            "sku-m": {
+              id: "fsi-m",
+              skuId: "sku-m",
+              flashPrice: 149000,
+              originalPrice: 179000,
+              totalQuota: 34,
+              remainingQuota: 34,
+              limitPerBuyer: 2,
+            },
+          },
+        },
+      ],
+    },
+  ];
+
+  const previewMap = buildLiveFlashPreviewMap(liveSlots, [pFlash, pStale], nowMs);
+  assert.equal(previewMap.get("p-fs")?.skuId, "sku-m");
+  assert.equal(previewMap.get("p-stale"), undefined);
+
+  const enriched = enrichProductsWithLiveFlashSale([pFlash, pStale], liveSlots, nowMs);
+  assert.equal(enriched[0].isFlashSale, true);
+  assert.equal(enriched[0].flashSalePreview?.flashPrice, 149000);
+  assert.equal(enriched[0].flashSalePreview?.skuId, "sku-m");
+  assert.equal(enriched[0].flashSalePreview?.isPartial, true);
+  // Stale product no longer carries misleading isFlashSale badge
+  assert.equal(enriched[1].isFlashSale, false);
+  assert.equal(enriched[1].flashSalePreview, undefined);
+
+  // selectHomeLiveFlashSale also carries primarySkuId for direct PDP linking
+  const homeFlash = selectHomeLiveFlashSale(liveSlots, enriched, nowMs, 4);
+  assert.ok(homeFlash);
+  assert.equal(homeFlash.items[0].primarySkuId, "sku-m");
+  assert.equal(homeFlash.items[0].flashPrice, 149000);
+  assert.equal(homeFlash.items[0].variantLabel, "M");
 });

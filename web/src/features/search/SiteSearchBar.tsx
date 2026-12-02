@@ -45,9 +45,13 @@ export function SiteSearchBar({
   initialQuery = "",
   placeholder,
   compact = false,
+  dropdownMode = "overlay",
+  autoFocus = false,
   onNavigate,
   className,
 }: SiteSearchBarProps) {
+  const isInlineDropdown = dropdownMode === "inline";
+  const showCommandTrigger = !isInlineDropdown;
   const router = useRouter();
   const { user, isAuthenticated } = useSession();
   const userId = user?.id ?? null;
@@ -433,12 +437,19 @@ export function SiteSearchBar({
             aria-controls={listboxId}
             aria-activedescendant={activeOptionId}
             autoComplete="off"
+            autoFocus={autoFocus}
             spellCheck={false}
             maxLength={200}
             className={cn(
               "w-full min-w-0 rounded-md border border-input bg-card text-foreground transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none",
               compact ? "h-10 pl-9 text-sm" : "h-11 pl-10 text-[15px]",
-              value.length > 0 ? "pr-11 sm:pr-[100px]" : "pr-3 sm:pr-14"
+              value.length > 0
+                ? showCommandTrigger
+                  ? "pr-11 sm:pr-[100px]"
+                  : "pr-11"
+                : showCommandTrigger
+                  ? "pr-3 sm:pr-14"
+                  : "pr-3"
             )}
             placeholder={placeholder ?? `Tìm sản phẩm tại ${brandName}...`}
             value={value}
@@ -464,18 +475,20 @@ export function SiteSearchBar({
               </Button>
             )}
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="hidden h-10 min-w-10 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground sm:inline-flex [@media(pointer:coarse)]:hidden"
-              onClick={handleOpenCommand}
-              aria-label={`Mở hộp thoại tìm nhanh tại ${brandName}`}
-              title="Tìm nhanh (⌘K)"
-            >
-              <Command className="size-3.5" aria-hidden="true" />
-              <span>K</span>
-            </Button>
+            {showCommandTrigger && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="hidden h-10 min-w-10 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground sm:inline-flex [@media(pointer:coarse)]:hidden"
+                onClick={handleOpenCommand}
+                aria-label={`Mở hộp thoại tìm nhanh tại ${brandName}`}
+                title="Tìm nhanh (⌘K)"
+              >
+                <Command className="size-3.5" aria-hidden="true" />
+                <span>K</span>
+              </Button>
+            )}
           </div>
         </div>
 
@@ -492,15 +505,24 @@ export function SiteSearchBar({
 
       {showDropdown && (
         <div
-          className="absolute top-[calc(100%+6px)] right-0 left-0 z-50 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-overlay"
+          className={cn(
+            "overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground",
+            isInlineDropdown
+              ? "mt-2.5 w-full"
+              : "absolute top-[calc(100%+6px)] right-0 left-0 z-50 shadow-overlay"
+          )}
           data-slot="search-suggest"
+          data-dropdown-mode={dropdownMode}
         >
           {isShowingRecent ? (
             <div
               id={listboxId}
               role="listbox"
               aria-label="Tìm kiếm gần đây và phổ biến"
-              className="max-h-80 overflow-y-auto"
+              className={cn(
+                "overflow-y-auto",
+                isInlineDropdown ? "max-h-[min(18rem,40dvh)]" : "max-h-80"
+              )}
             >
               {recentQueries.length > 0 && (
                 <>
@@ -617,7 +639,10 @@ export function SiteSearchBar({
                   id={listboxId}
                   role="listbox"
                   aria-label="Gợi ý tìm kiếm"
-                  className="max-h-80 overflow-y-auto py-1"
+                  className={cn(
+                    "overflow-y-auto py-1",
+                    isInlineDropdown ? "max-h-[min(18rem,40dvh)]" : "max-h-80"
+                  )}
                 >
                   {options.map((opt, idx) => {
                     const isActive = idx === activeIndex;
