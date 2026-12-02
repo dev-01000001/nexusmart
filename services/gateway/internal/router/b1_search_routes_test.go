@@ -420,28 +420,58 @@ func TestB1_SearchHistoryAndAdminReindexRBACMatrixG11G14(t *testing.T) {
 	}
 
 	buyerTok := tokFor(auth.RoleBuyer)
-	reqHist := httptest.NewRequest(http.MethodGet, "/api/v1/search/history?limit=15", nil)
+	const validShopUUID = "11111111-1111-4111-8111-111111111111"
+
+	reqHist := httptest.NewRequest(http.MethodGet, "/api/v1/search/history?limit=15&shop_id="+validShopUUID, nil)
 	reqHist.Header.Set("Authorization", "Bearer "+buyerTok)
 	recHist := httptest.NewRecorder()
 	h.ServeHTTP(recHist, reqHist)
-	if recHist.Code != http.StatusOK || searchMock.lastHistReq.GetLimit() != 15 || !strings.Contains(recHist.Body.String(), `"hist-1"`) {
+	if recHist.Code != http.StatusOK || searchMock.lastHistReq.GetLimit() != 15 || searchMock.lastHistReq.GetShopId() != validShopUUID || !strings.Contains(recHist.Body.String(), `"hist-1"`) {
 		t.Fatalf("GET /search/history: code=%d req=%+v body=%s", recHist.Code, searchMock.lastHistReq, recHist.Body.String())
 	}
 
-	reqDelOne := httptest.NewRequest(http.MethodDelete, "/api/v1/search/history/hist-1", nil)
+	reqHistEmpty := httptest.NewRequest(http.MethodGet, "/api/v1/search/history?limit=10&shop_id=", nil)
+	reqHistEmpty.Header.Set("Authorization", "Bearer "+buyerTok)
+	recHistEmpty := httptest.NewRecorder()
+	h.ServeHTTP(recHistEmpty, reqHistEmpty)
+	if recHistEmpty.Code != http.StatusOK || searchMock.lastHistReq.GetShopId() != "" {
+		t.Fatalf("GET /search/history empty shop_id: code=%d req=%+v", recHistEmpty.Code, searchMock.lastHistReq)
+	}
+
+	reqDelOne := httptest.NewRequest(http.MethodDelete, "/api/v1/search/history/hist-1?shop_id="+validShopUUID, nil)
 	reqDelOne.Header.Set("Authorization", "Bearer "+buyerTok)
 	recDelOne := httptest.NewRecorder()
 	h.ServeHTTP(recDelOne, reqDelOne)
-	if recDelOne.Code != http.StatusOK || searchMock.lastDelReq.GetId() != "hist-1" || searchMock.lastDelReq.GetClearAll() {
+	if recDelOne.Code != http.StatusOK || searchMock.lastDelReq.GetId() != "hist-1" || searchMock.lastDelReq.GetClearAll() || searchMock.lastDelReq.GetShopId() != validShopUUID {
 		t.Fatalf("DELETE /search/history/hist-1: code=%d req=%+v", recDelOne.Code, searchMock.lastDelReq)
 	}
 
-	reqDelAll := httptest.NewRequest(http.MethodDelete, "/api/v1/search/history", nil)
+	reqDelAll := httptest.NewRequest(http.MethodDelete, "/api/v1/search/history?shop_id="+validShopUUID, nil)
 	reqDelAll.Header.Set("Authorization", "Bearer "+buyerTok)
 	recDelAll := httptest.NewRecorder()
 	h.ServeHTTP(recDelAll, reqDelAll)
-	if recDelAll.Code != http.StatusOK || !searchMock.lastDelReq.GetClearAll() {
+	if recDelAll.Code != http.StatusOK || !searchMock.lastDelReq.GetClearAll() || searchMock.lastDelReq.GetShopId() != validShopUUID {
 		t.Fatalf("DELETE /search/history: code=%d req=%+v", recDelAll.Code, searchMock.lastDelReq)
+	}
+
+	// Invalid shop_id UUID returns 400 INVALID_ARGUMENT without invoking SearchService.
+	searchMock.lastHistReq = nil
+	searchMock.lastDelReq = nil
+	for _, tc := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/search/history?shop_id=not-a-uuid"},
+		{http.MethodDelete, "/api/v1/search/history?shop_id=not-a-uuid"},
+		{http.MethodDelete, "/api/v1/search/history/hist-1?shop_id=shop-1"},
+	} {
+		reqBad := httptest.NewRequest(tc.method, tc.path, nil)
+		reqBad.Header.Set("Authorization", "Bearer "+buyerTok)
+		recBad := httptest.NewRecorder()
+		h.ServeHTTP(recBad, reqBad)
+		if recBad.Code != http.StatusBadRequest || !strings.Contains(recBad.Body.String(), "shop_id must be a valid UUID") {
+			t.Fatalf("invalid shop_id %s %s: want 400 UUID error, got %d (%s)", tc.method, tc.path, recBad.Code, recBad.Body.String())
+		}
+	}
+	if searchMock.lastHistReq != nil || searchMock.lastDelReq != nil {
+		t.Fatalf("invalid shop_id must not invoke SearchService: hist=%+v del=%+v", searchMock.lastHistReq, searchMock.lastDelReq)
 	}
 
 	// 2. RBAC matrix: 6 internal roles + buyer + seller × POST/GET /admin/search/reindex.

@@ -386,37 +386,40 @@ WHERE product_id = $1
   AND deleted = FALSE;
 
 -- name: UpsertSearchHistory :exec
-INSERT INTO search_history (id, user_id, query, query_folded, created_at)
-VALUES ($1, $2, $3, $4, NOW())
-ON CONFLICT (user_id, query_folded) DO UPDATE SET
+INSERT INTO search_history (id, user_id, shop_id, query, query_folded, created_at)
+VALUES ($1, $2, $3, $4, $5, NOW())
+ON CONFLICT (user_id, shop_id, query_folded) DO UPDATE SET
     query = EXCLUDED.query,
     created_at = NOW();
 
 -- name: TrimSearchHistory :exec
 DELETE FROM search_history sh
 WHERE sh.user_id = $1
+  AND sh.shop_id = $2
   AND sh.id NOT IN (
       SELECT sub.id
       FROM search_history sub
       WHERE sub.user_id = $1
+        AND sub.shop_id = $2
       ORDER BY sub.created_at DESC, sub.id DESC
-      LIMIT $2
+      LIMIT $3
   );
 
 -- name: ListSearchHistory :many
-SELECT id, user_id, query, query_folded, created_at
+SELECT id, user_id, query, query_folded, created_at, shop_id
 FROM search_history
 WHERE user_id = $1
+  AND shop_id = $2
 ORDER BY created_at DESC, id DESC
-LIMIT $2;
+LIMIT $3;
 
 -- name: DeleteSearchHistoryItem :execrows
 DELETE FROM search_history
-WHERE id = $1 AND user_id = $2;
+WHERE id = $1 AND user_id = $2 AND shop_id = $3;
 
 -- name: ClearSearchHistory :exec
 DELETE FROM search_history
-WHERE user_id = $1;
+WHERE user_id = $1 AND shop_id = $2;
 
 -- name: FailStaleRunningReindexJobs :exec
 UPDATE reindex_jobs

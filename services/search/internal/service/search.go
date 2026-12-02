@@ -60,10 +60,10 @@ type searchBackend interface {
 	SuggestActiveShops(ctx context.Context, arg db.SuggestActiveShopsParams) ([]db.SuggestActiveShopsRow, error)
 	GetProductEmbeddingForSimilar(ctx context.Context, productID string) (db.GetProductEmbeddingForSimilarRow, error)
 	ListSearchHistory(ctx context.Context, arg db.ListSearchHistoryParams) ([]db.SearchHistory, error)
-	ClearSearchHistory(ctx context.Context, userID string) error
+	ClearSearchHistory(ctx context.Context, arg db.ClearSearchHistoryParams) error
 	DeleteSearchHistoryItem(ctx context.Context, arg db.DeleteSearchHistoryItemParams) (int64, error)
 	GetReindexJob(ctx context.Context, jobID string) (db.ReindexJob, error)
-	SaveSearchHistory(ctx context.Context, userID, query, queryFolded string, maxItems int32) error
+	SaveSearchHistory(ctx context.Context, userID, shopID, query, queryFolded string, maxItems int32) error
 	SearchVector(ctx context.Context, p store.VectorSearchParams) ([]store.VectorHit, error)
 	SuggestFallbackProducts(ctx context.Context, shopID, queryFolded string, limit int32) ([]store.VectorHit, error)
 }
@@ -113,8 +113,8 @@ func (a *storeAdapter) GetProductEmbeddingForSimilar(ctx context.Context, produc
 func (a *storeAdapter) ListSearchHistory(ctx context.Context, arg db.ListSearchHistoryParams) ([]db.SearchHistory, error) {
 	return a.st.Queries().ListSearchHistory(ctx, arg)
 }
-func (a *storeAdapter) ClearSearchHistory(ctx context.Context, userID string) error {
-	return a.st.Queries().ClearSearchHistory(ctx, userID)
+func (a *storeAdapter) ClearSearchHistory(ctx context.Context, arg db.ClearSearchHistoryParams) error {
+	return a.st.Queries().ClearSearchHistory(ctx, arg)
 }
 func (a *storeAdapter) DeleteSearchHistoryItem(ctx context.Context, arg db.DeleteSearchHistoryItemParams) (int64, error) {
 	return a.st.Queries().DeleteSearchHistoryItem(ctx, arg)
@@ -122,8 +122,8 @@ func (a *storeAdapter) DeleteSearchHistoryItem(ctx context.Context, arg db.Delet
 func (a *storeAdapter) GetReindexJob(ctx context.Context, jobID string) (db.ReindexJob, error) {
 	return a.st.Queries().GetReindexJob(ctx, jobID)
 }
-func (a *storeAdapter) SaveSearchHistory(ctx context.Context, userID, query, queryFolded string, maxItems int32) error {
-	return a.st.SaveSearchHistory(ctx, userID, query, queryFolded, maxItems)
+func (a *storeAdapter) SaveSearchHistory(ctx context.Context, userID, shopID, query, queryFolded string, maxItems int32) error {
+	return a.st.SaveSearchHistory(ctx, userID, shopID, query, queryFolded, maxItems)
 }
 func (a *storeAdapter) SearchVector(ctx context.Context, p store.VectorSearchParams) ([]store.VectorHit, error) {
 	return a.st.SearchVector(ctx, p)
@@ -479,7 +479,7 @@ func (s *Service) SearchProducts(ctx context.Context, req *searchv1.SearchProduc
 		}
 		if s.store != nil {
 			if claims, ok := auth.ClaimsFromContext(ctx); ok && claims.Service == "" && claims.UserID() != "" {
-				if err := s.store.SaveSearchHistory(ctx, claims.UserID(), rawQ, qFolded, maxHistoryLimit); err != nil {
+				if err := s.store.SaveSearchHistory(ctx, claims.UserID(), shopID, rawQ, qFolded, maxHistoryLimit); err != nil {
 					// G14: Never log raw query text.
 					s.logger.WarnContext(ctx, "failed to save search history",
 						slog.String("user_id", claims.UserID()),
@@ -937,7 +937,7 @@ func (s *Service) SimilarProducts(ctx context.Context, req *searchv1.SimilarProd
 	return &searchv1.SimilarProductsResponse{Items: items}, nil
 }
 
-// ListSearchHistory lists the authenticated end-user's search history (<= 50 items, G14).
+// ListSearchHistory lists the authenticated end-user's search history scoped by shop_id (<= 50 items, G14).
 func (s *Service) ListSearchHistory(ctx context.Context, req *searchv1.ListSearchHistoryRequest) (*searchv1.ListSearchHistoryResponse, error) {
 	claims, err := requireEndUserClaims(ctx)
 	if err != nil {
@@ -945,6 +945,10 @@ func (s *Service) ListSearchHistory(ctx context.Context, req *searchv1.ListSearc
 	}
 	if s.store == nil {
 		return nil, status.Error(codes.Unavailable, "search store unavailable")
+	}
+	shopID := strings.TrimSpace(req.GetShopId())
+	if err := meili.ValidateIdentifier("shop_id", shopID); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	limit := req.GetLimit()
 	if limit <= 0 {
@@ -956,6 +960,7 @@ func (s *Service) ListSearchHistory(ctx context.Context, req *searchv1.ListSearc
 
 	rows, dbErr := s.store.ListSearchHistory(ctx, db.ListSearchHistoryParams{
 		UserID: claims.UserID(),
+		ShopID: shopID,
 		Limit:  limit,
 	})
 	if dbErr != nil {
@@ -973,7 +978,7 @@ func (s *Service) ListSearchHistory(ctx context.Context, req *searchv1.ListSearc
 	return &searchv1.ListSearchHistoryResponse{Items: items}, nil
 }
 
-// DeleteSearchHistory deletes one item (strictly scoped to caller's user_id) or clears all (G14).
+// DeleteSearchHistory deletes one item or clears all history strictly scoped to caller's (user_id, shop_id) (G14).
 func (s *Service) DeleteSearchHistory(ctx context.Context, req *searchv1.DeleteSearchHistoryRequest) (*searchv1.DeleteSearchHistoryResponse, error) {
 	claims, err := requireEndUserClaims(ctx)
 	if err != nil {
@@ -985,9 +990,16 @@ func (s *Service) DeleteSearchHistory(ctx context.Context, req *searchv1.DeleteS
 	if s.store == nil {
 		return nil, status.Error(codes.Unavailable, "search store unavailable")
 	}
+	shopID := strings.TrimSpace(req.GetShopId())
+	if err := meili.ValidateIdentifier("shop_id", shopID); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
 
 	if req.GetClearAll() {
-		if dbErr := s.store.ClearSearchHistory(ctx, claims.UserID()); dbErr != nil {
+		if dbErr := s.store.ClearSearchHistory(ctx, db.ClearSearchHistoryParams{
+			UserID: claims.UserID(),
+			ShopID: shopID,
+		}); dbErr != nil {
 			return nil, status.Errorf(codes.Internal, "clear search history: %v", dbErr)
 		}
 		return &searchv1.DeleteSearchHistoryResponse{Ok: true}, nil
@@ -1000,6 +1012,7 @@ func (s *Service) DeleteSearchHistory(ctx context.Context, req *searchv1.DeleteS
 	if _, dbErr := s.store.DeleteSearchHistoryItem(ctx, db.DeleteSearchHistoryItemParams{
 		ID:     id,
 		UserID: claims.UserID(),
+		ShopID: shopID,
 	}); dbErr != nil {
 		return nil, status.Errorf(codes.Internal, "delete search history item: %v", dbErr)
 	}

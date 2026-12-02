@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	searchv1 "github.com/nexusmart/core/gen/go/nexusmart/search/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
@@ -741,6 +742,18 @@ func (h *handler) handleSearchSuggest(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func parseOptionalSearchShopID(r *http.Request) (string, bool) {
+	raw := strings.TrimSpace(r.URL.Query().Get("shop_id"))
+	if raw == "" {
+		return "", true
+	}
+	parsed, err := uuid.Parse(raw)
+	if err != nil {
+		return "", false
+	}
+	return parsed.String(), true
+}
+
 func (h *handler) handleListSearchHistory(w http.ResponseWriter, r *http.Request) {
 	if h.clients == nil || h.clients.Search == nil {
 		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "search service unavailable")
@@ -761,11 +774,18 @@ func (h *handler) handleListSearchHistory(w http.ResponseWriter, r *http.Request
 		}
 	}
 
+	shopID, ok := parseOptionalSearchShopID(r)
+	if !ok {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "shop_id must be a valid UUID")
+		return
+	}
+
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
 	resp, err := h.clients.Search.ListSearchHistory(ctx, &searchv1.ListSearchHistoryRequest{
-		Limit: limit,
+		Limit:  limit,
+		ShopId: shopID,
 	})
 	if err != nil {
 		h.writeSearchGRPCError(w, r, err)
@@ -792,11 +812,18 @@ func (h *handler) handleClearSearchHistory(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	shopID, ok := parseOptionalSearchShopID(r)
+	if !ok {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "shop_id must be a valid UUID")
+		return
+	}
+
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
 	resp, err := h.clients.Search.DeleteSearchHistory(ctx, &searchv1.DeleteSearchHistoryRequest{
 		ClearAll: true,
+		ShopId:   shopID,
 	})
 	if err != nil {
 		h.writeSearchGRPCError(w, r, err)
@@ -817,12 +844,19 @@ func (h *handler) handleDeleteSearchHistoryItem(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	shopID, ok := parseOptionalSearchShopID(r)
+	if !ok {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "shop_id must be a valid UUID")
+		return
+	}
+
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
 	resp, err := h.clients.Search.DeleteSearchHistory(ctx, &searchv1.DeleteSearchHistoryRequest{
 		Id:       id,
 		ClearAll: false,
+		ShopId:   shopID,
 	})
 	if err != nil {
 		h.writeSearchGRPCError(w, r, err)

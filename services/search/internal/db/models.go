@@ -108,6 +108,7 @@ type SearchHistory struct {
 	Query       string    `json:"query"`
 	QueryFolded string    `json:"query_folded"`
 	CreatedAt   time.Time `json:"created_at"`
+	ShopID      string    `json:"shop_id"`
 }
 
 type SearchShop struct {

@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	searchv1 "github.com/nexusmart/core/gen/go/nexusmart/search/v1"
@@ -44,6 +46,8 @@ type stubSearchBackend struct {
 		limit  int32
 	}
 	activeShopCalls int
+	history         []db.SearchHistory
+	nextHistSeq     int
 }
 
 func (b *stubSearchBackend) ListSuspendedShopIDs(context.Context) ([]string, error) {
@@ -161,17 +165,86 @@ func (b *stubSearchBackend) GetProductEmbeddingForSimilar(_ context.Context, pro
 	return row, nil
 }
 
-func (b *stubSearchBackend) ListSearchHistory(context.Context, db.ListSearchHistoryParams) ([]db.SearchHistory, error) {
-	return nil, nil
+func (b *stubSearchBackend) ListSearchHistory(_ context.Context, arg db.ListSearchHistoryParams) ([]db.SearchHistory, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make([]db.SearchHistory, 0)
+	for i := len(b.history) - 1; i >= 0; i-- {
+		row := b.history[i]
+		if row.UserID == arg.UserID && row.ShopID == arg.ShopID {
+			out = append(out, row)
+			if arg.Limit > 0 && len(out) >= int(arg.Limit) {
+				break
+			}
+		}
+	}
+	return out, nil
 }
-func (b *stubSearchBackend) ClearSearchHistory(context.Context, string) error { return nil }
-func (b *stubSearchBackend) DeleteSearchHistoryItem(context.Context, db.DeleteSearchHistoryItemParams) (int64, error) {
-	return 0, nil
+func (b *stubSearchBackend) ClearSearchHistory(_ context.Context, arg db.ClearSearchHistoryParams) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	kept := b.history[:0]
+	for _, row := range b.history {
+		if row.UserID == arg.UserID && row.ShopID == arg.ShopID {
+			continue
+		}
+		kept = append(kept, row)
+	}
+	b.history = kept
+	return nil
+}
+func (b *stubSearchBackend) DeleteSearchHistoryItem(_ context.Context, arg db.DeleteSearchHistoryItemParams) (int64, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var deleted int64
+	kept := b.history[:0]
+	for _, row := range b.history {
+		if row.ID == arg.ID && row.UserID == arg.UserID && row.ShopID == arg.ShopID {
+			deleted++
+			continue
+		}
+		kept = append(kept, row)
+	}
+	b.history = kept
+	return deleted, nil
 }
 func (b *stubSearchBackend) GetReindexJob(context.Context, string) (db.ReindexJob, error) {
 	return db.ReindexJob{}, pgx.ErrNoRows
 }
-func (b *stubSearchBackend) SaveSearchHistory(context.Context, string, string, string, int32) error {
+func (b *stubSearchBackend) SaveSearchHistory(_ context.Context, userID, shopID, query, queryFolded string, maxItems int32) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.nextHistSeq++
+	now := time.Now().UTC().Add(time.Duration(b.nextHistSeq) * time.Millisecond)
+	for i, row := range b.history {
+		if row.UserID == userID && row.ShopID == shopID && row.QueryFolded == queryFolded {
+			row.Query = query
+			row.CreatedAt = now
+			b.history = append(b.history[:i], b.history[i+1:]...)
+			b.history = append(b.history, row)
+			return nil
+		}
+	}
+	b.history = append(b.history, db.SearchHistory{
+		ID:          fmt.Sprintf("hist-%d", b.nextHistSeq),
+		UserID:      userID,
+		ShopID:      shopID,
+		Query:       query,
+		QueryFolded: queryFolded,
+		CreatedAt:   now,
+	})
+	if maxItems > 0 {
+		// Trim only within (userID, shopID).
+		count := 0
+		for i := len(b.history) - 1; i >= 0; i-- {
+			if b.history[i].UserID == userID && b.history[i].ShopID == shopID {
+				count++
+				if count > int(maxItems) {
+					b.history = append(b.history[:i], b.history[i+1:]...)
+				}
+			}
+		}
+	}
 	return nil
 }
 
@@ -678,5 +751,102 @@ func TestUnit_SearchProducts_PerShopTrendingDidYouMeanAndRRF(t *testing.T) {
 	}
 	if !matchesCatalogVocabulary("ao thun", res.Items, nil, nil) {
 		t.Fatalf("S5: valid product name substring must pass vocabulary gate")
+	}
+}
+
+func TestUnit_SearchHistory_PerShopIsolation(t *testing.T) {
+	st := &stubSearchBackend{
+		shops: map[string]db.SearchShop{
+			"shop-a": {ShopID: "shop-a", Name: "Shop A", Slug: "shop-a", Status: "ACTIVE"},
+			"shop-b": {ShopID: "shop-b", Name: "Shop B", Slug: "shop-b", Status: "ACTIVE"},
+		},
+	}
+	mc := &unitMeiliEngine{}
+	svc := newWithBackends(st, nil, mc, nil, nil, Options{Synonyms: map[string][]string{}})
+
+	buyerCtx := authClaimsCtx("buyer-1", auth.RoleBuyer, "")
+
+	// 1. Search identical query in shop-a and shop-b, plus shop_slug resolution to shop-a and unscoped "".
+	if _, err := svc.SearchProducts(buyerCtx, &searchv1.SearchProductsRequest{Q: "Áo thun", ShopId: "shop-a"}); err != nil {
+		t.Fatalf("SearchProducts shop-a: %v", err)
+	}
+	if _, err := svc.SearchProducts(buyerCtx, &searchv1.SearchProductsRequest{Q: "Áo thun", ShopId: "shop-b"}); err != nil {
+		t.Fatalf("SearchProducts shop-b: %v", err)
+	}
+	if _, err := svc.SearchProducts(buyerCtx, &searchv1.SearchProductsRequest{Q: "Váy lụa", ShopSlug: "shop-a"}); err != nil {
+		t.Fatalf("SearchProducts shop-a via slug: %v", err)
+	}
+	if _, err := svc.SearchProducts(buyerCtx, &searchv1.SearchProductsRequest{Q: "Giày da"}); err != nil {
+		t.Fatalf("SearchProducts unscoped: %v", err)
+	}
+
+	histA, err := svc.ListSearchHistory(buyerCtx, &searchv1.ListSearchHistoryRequest{Limit: 20, ShopId: "shop-a"})
+	if err != nil {
+		t.Fatalf("ListSearchHistory shop-a: %v", err)
+	}
+	histB, err := svc.ListSearchHistory(buyerCtx, &searchv1.ListSearchHistoryRequest{Limit: 20, ShopId: "shop-b"})
+	if err != nil {
+		t.Fatalf("ListSearchHistory shop-b: %v", err)
+	}
+	histGlobal, err := svc.ListSearchHistory(buyerCtx, &searchv1.ListSearchHistoryRequest{Limit: 20})
+	if err != nil {
+		t.Fatalf("ListSearchHistory unscoped: %v", err)
+	}
+
+	if len(histA.Items) != 2 || histA.Items[0].Query != "Váy lụa" || histA.Items[1].Query != "Áo thun" {
+		t.Fatalf("shop-a history = %+v, want [Váy lụa, Áo thun]", histA.Items)
+	}
+	if len(histB.Items) != 1 || histB.Items[0].Query != "Áo thun" {
+		t.Fatalf("shop-b history = %+v, want [Áo thun]", histB.Items)
+	}
+	if histA.Items[1].Id == histB.Items[0].Id {
+		t.Fatalf("same query in shop-a and shop-b must be 2 distinct records, got shared id=%q", histA.Items[1].Id)
+	}
+	if len(histGlobal.Items) != 1 || histGlobal.Items[0].Query != "Giày da" {
+		t.Fatalf("unscoped history = %+v, want [Giày da]", histGlobal.Items)
+	}
+
+	// 2. Deleting a shop-a record with shop_id=shop-b must not delete shop-a's record.
+	targetA := histA.Items[0].Id
+	if _, err := svc.DeleteSearchHistory(buyerCtx, &searchv1.DeleteSearchHistoryRequest{Id: targetA, ShopId: "shop-b"}); err != nil {
+		t.Fatalf("cross-shop DeleteSearchHistory: %v", err)
+	}
+	histAAfterCross, _ := svc.ListSearchHistory(buyerCtx, &searchv1.ListSearchHistoryRequest{Limit: 20, ShopId: "shop-a"})
+	if len(histAAfterCross.Items) != 2 {
+		t.Fatalf("cross-shop single delete must not remove shop-a item, got %+v", histAAfterCross.Items)
+	}
+
+	// 3. Deleting with matching shop-a removes that 1 item only.
+	if _, err := svc.DeleteSearchHistory(buyerCtx, &searchv1.DeleteSearchHistoryRequest{Id: targetA, ShopId: "shop-a"}); err != nil {
+		t.Fatalf("same-shop DeleteSearchHistory: %v", err)
+	}
+	histAAfterOne, _ := svc.ListSearchHistory(buyerCtx, &searchv1.ListSearchHistoryRequest{Limit: 20, ShopId: "shop-a"})
+	if len(histAAfterOne.Items) != 1 || histAAfterOne.Items[0].Query != "Áo thun" {
+		t.Fatalf("expected 1 remaining item in shop-a, got %+v", histAAfterOne.Items)
+	}
+
+	// 4. clear_all=true on shop-a clears ONLY shop-a, leaving shop-b and unscoped untouched.
+	if _, err := svc.DeleteSearchHistory(buyerCtx, &searchv1.DeleteSearchHistoryRequest{ClearAll: true, ShopId: "shop-a"}); err != nil {
+		t.Fatalf("clear_all shop-a: %v", err)
+	}
+	histAAfterClear, _ := svc.ListSearchHistory(buyerCtx, &searchv1.ListSearchHistoryRequest{Limit: 20, ShopId: "shop-a"})
+	histBAfterClear, _ := svc.ListSearchHistory(buyerCtx, &searchv1.ListSearchHistoryRequest{Limit: 20, ShopId: "shop-b"})
+	histGlobalAfterClear, _ := svc.ListSearchHistory(buyerCtx, &searchv1.ListSearchHistoryRequest{Limit: 20})
+	if len(histAAfterClear.Items) != 0 {
+		t.Fatalf("expected shop-a empty after clear_all, got %+v", histAAfterClear.Items)
+	}
+	if len(histBAfterClear.Items) != 1 || histBAfterClear.Items[0].Query != "Áo thun" {
+		t.Fatalf("clear_all on shop-a leaked into shop-b: %+v", histBAfterClear.Items)
+	}
+	if len(histGlobalAfterClear.Items) != 1 || histGlobalAfterClear.Items[0].Query != "Giày da" {
+		t.Fatalf("clear_all on shop-a leaked into unscoped history: %+v", histGlobalAfterClear.Items)
+	}
+
+	// 5. Malformed shop_id rejected with InvalidArgument on both List and Delete.
+	if _, err := svc.ListSearchHistory(buyerCtx, &searchv1.ListSearchHistoryRequest{ShopId: `shop-a" OR 1=1`}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("ListSearchHistory invalid shop_id code = %v, want InvalidArgument", status.Code(err))
+	}
+	if _, err := svc.DeleteSearchHistory(buyerCtx, &searchv1.DeleteSearchHistoryRequest{ClearAll: true, ShopId: `shop-a" OR 1=1`}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("DeleteSearchHistory invalid shop_id code = %v, want InvalidArgument", status.Code(err))
 	}
 }

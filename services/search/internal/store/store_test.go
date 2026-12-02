@@ -178,7 +178,11 @@ func TestMigrations_Phase0BPreservedAndUpgradeSQL(t *testing.T) {
 	}
 	sort.Strings(sqlFiles)
 
-	wantFiles := []string{"000001_init.sql", "000002_w3b3_search_schema.sql"}
+	wantFiles := []string{
+		"000001_init.sql",
+		"000002_w3b3_search_schema.sql",
+		"000003_search_history_shop_scope.sql",
+	}
 	if !slices.Equal(sqlFiles, wantFiles) {
 		t.Fatalf("embedded migration files = %v, want %v", sqlFiles, wantFiles)
 	}
@@ -209,6 +213,24 @@ func TestMigrations_Phase0BPreservedAndUpgradeSQL(t *testing.T) {
 	}
 	if strings.Contains(strings.ToUpper(mig2), "DROP TABLE") {
 		t.Fatalf("000002_w3b3_search_schema.sql must not drop phase-0b product_documents table")
+	}
+
+	mig3Bytes, err := migrations.Files.ReadFile("000003_search_history_shop_scope.sql")
+	if err != nil {
+		t.Fatalf("read 000003_search_history_shop_scope.sql: %v", err)
+	}
+	mig3 := string(mig3Bytes)
+	for _, mustContain := range []string{
+		"ADD COLUMN IF NOT EXISTS shop_id TEXT NOT NULL DEFAULT ''",
+		"DROP CONSTRAINT IF EXISTS search_history_user_id_query_folded_key",
+		"UNIQUE (user_id, shop_id, query_folded)",
+		"DROP INDEX IF EXISTS idx_search_history_user_created",
+		"idx_search_history_user_shop_created",
+		"ON search_history (user_id, shop_id, created_at DESC)",
+	} {
+		if !strings.Contains(mig3, mustContain) {
+			t.Fatalf("000003_search_history_shop_scope.sql missing required clause %q", mustContain)
+		}
 	}
 }
 
@@ -880,5 +902,120 @@ func TestPG_ListAndSuggestCategoriesByShop(t *testing.T) {
 	wantSugTop := []string{"cat-root", "cat-mid", "cat-leaf-a"}
 	if !slices.Equal(gotSugTop, wantSugTop) {
 		t.Fatalf("SuggestCategoriesByShop(shop-1, empty, limit=3) = %v, want %v", gotSugTop, wantSugTop)
+	}
+}
+
+func TestPG_SearchHistory_PerShopIsolation(t *testing.T) {
+	dbURL := strings.TrimSpace(os.Getenv("TEST_SEARCH_DB_URL"))
+	if dbURL == "" {
+		t.Skip("TEST_SEARCH_DB_URL not set; run via TEST_WITH_SEARCH_DB=1 bash scripts/test-db.sh --run ...")
+	}
+
+	ctx := context.Background()
+	pool, err := OpenPool(ctx, dbURL)
+	if err != nil {
+		t.Fatalf("OpenPool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	st := New(pool)
+
+	if _, err := pool.Exec(ctx, `TRUNCATE TABLE search_history`); err != nil {
+		t.Fatalf("truncate search_history: %v", err)
+	}
+
+	const (
+		userID = "buyer-hist-iso"
+		shopA  = "11111111-1111-4111-8111-111111111111"
+		shopB  = "22222222-2222-4222-8222-222222222222"
+	)
+
+	// 1. Same query searched in 2 shops creates 2 distinct rows, plus unscoped legacy row ("") stays isolated.
+	if err := st.SaveSearchHistory(ctx, userID, shopA, "Áo thun", "ao thun", 50); err != nil {
+		t.Fatalf("SaveSearchHistory shopA: %v", err)
+	}
+	if err := st.SaveSearchHistory(ctx, userID, shopB, "Áo thun", "ao thun", 50); err != nil {
+		t.Fatalf("SaveSearchHistory shopB: %v", err)
+	}
+	if err := st.SaveSearchHistory(ctx, userID, shopA, "Quần jean", "quan jean", 50); err != nil {
+		t.Fatalf("SaveSearchHistory shopA #2: %v", err)
+	}
+	if err := st.SaveSearchHistory(ctx, userID, "", "Giày chạy bộ", "giay chay bo", 50); err != nil {
+		t.Fatalf("SaveSearchHistory unscoped: %v", err)
+	}
+
+	listA, err := st.Queries().ListSearchHistory(ctx, db.ListSearchHistoryParams{UserID: userID, ShopID: shopA, Limit: 50})
+	if err != nil {
+		t.Fatalf("ListSearchHistory shopA: %v", err)
+	}
+	listB, err := st.Queries().ListSearchHistory(ctx, db.ListSearchHistoryParams{UserID: userID, ShopID: shopB, Limit: 50})
+	if err != nil {
+		t.Fatalf("ListSearchHistory shopB: %v", err)
+	}
+	listGlobal, err := st.Queries().ListSearchHistory(ctx, db.ListSearchHistoryParams{UserID: userID, ShopID: "", Limit: 50})
+	if err != nil {
+		t.Fatalf("ListSearchHistory unscoped: %v", err)
+	}
+
+	if len(listA) != 2 || listA[0].Query != "Quần jean" || listA[1].Query != "Áo thun" {
+		t.Fatalf("shopA history = %+v, want [Quần jean, Áo thun]", listA)
+	}
+	if len(listB) != 1 || listB[0].Query != "Áo thun" {
+		t.Fatalf("shopB history = %+v, want [Áo thun]", listB)
+	}
+	if listA[1].ID == listB[0].ID {
+		t.Fatalf("same query across 2 shops must be stored as 2 distinct rows, got shared ID %q", listA[1].ID)
+	}
+	if len(listGlobal) != 1 || listGlobal[0].Query != "Giày chạy bộ" {
+		t.Fatalf("unscoped history = %+v, want [Giày chạy bộ]", listGlobal)
+	}
+
+	// 2. Deleting a shopA item while scoped to shopB deletes 0 rows; scoped to shopA deletes 1 row.
+	nCross, err := st.Queries().DeleteSearchHistoryItem(ctx, db.DeleteSearchHistoryItemParams{
+		ID: listA[0].ID, UserID: userID, ShopID: shopB,
+	})
+	if err != nil || nCross != 0 {
+		t.Fatalf("cross-shop delete got n=%d err=%v, want 0, nil", nCross, err)
+	}
+	nOwn, err := st.Queries().DeleteSearchHistoryItem(ctx, db.DeleteSearchHistoryItemParams{
+		ID: listA[0].ID, UserID: userID, ShopID: shopA,
+	})
+	if err != nil || nOwn != 1 {
+		t.Fatalf("same-shop delete got n=%d err=%v, want 1, nil", nOwn, err)
+	}
+
+	// 3. Clearing shopA clears ONLY shopA, leaving shopB and unscoped intact.
+	if err := st.Queries().ClearSearchHistory(ctx, db.ClearSearchHistoryParams{UserID: userID, ShopID: shopA}); err != nil {
+		t.Fatalf("ClearSearchHistory shopA: %v", err)
+	}
+	listAAfter, _ := st.Queries().ListSearchHistory(ctx, db.ListSearchHistoryParams{UserID: userID, ShopID: shopA, Limit: 50})
+	listBAfter, _ := st.Queries().ListSearchHistory(ctx, db.ListSearchHistoryParams{UserID: userID, ShopID: shopB, Limit: 50})
+	listGlobalAfter, _ := st.Queries().ListSearchHistory(ctx, db.ListSearchHistoryParams{UserID: userID, ShopID: "", Limit: 50})
+	if len(listAAfter) != 0 {
+		t.Fatalf("expected shopA history empty after clear, got %d", len(listAAfter))
+	}
+	if len(listBAfter) != 1 || listBAfter[0].Query != "Áo thun" {
+		t.Fatalf("clearing shopA must not affect shopB, got %+v", listBAfter)
+	}
+	if len(listGlobalAfter) != 1 || listGlobalAfter[0].Query != "Giày chạy bộ" {
+		t.Fatalf("clearing shopA must not affect unscoped history, got %+v", listGlobalAfter)
+	}
+
+	// 4. Trim cap (50) is enforced per (user_id, shop_id) so flooding shopB never evicts shopA.
+	if err := st.SaveSearchHistory(ctx, userID, shopA, "Áo khoác", "ao khoac", 50); err != nil {
+		t.Fatalf("SaveSearchHistory shopA before flood: %v", err)
+	}
+	for i := 1; i <= 52; i++ {
+		q := fmt.Sprintf("shopB query %02d", i)
+		if err := st.SaveSearchHistory(ctx, userID, shopB, q, q, 50); err != nil {
+			t.Fatalf("SaveSearchHistory shopB flood %d: %v", i, err)
+		}
+	}
+	listBFlood, _ := st.Queries().ListSearchHistory(ctx, db.ListSearchHistoryParams{UserID: userID, ShopID: shopB, Limit: 100})
+	listAPreserved, _ := st.Queries().ListSearchHistory(ctx, db.ListSearchHistoryParams{UserID: userID, ShopID: shopA, Limit: 50})
+	if len(listBFlood) != 50 {
+		t.Fatalf("expected shopB history capped at 50, got %d", len(listBFlood))
+	}
+	if len(listAPreserved) != 1 || listAPreserved[0].Query != "Áo khoác" {
+		t.Fatalf("flooding shopB must not trim shopA history, got %+v", listAPreserved)
 	}
 }

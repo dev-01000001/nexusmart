@@ -1034,6 +1034,46 @@ func TestPG_SearchHistory_Cap50_IDOR_AndSuggestTrendingRedis(t *testing.T) {
 		t.Fatalf("expected 0 items after clear_all, got %d", len(histEmpty.Items))
 	}
 
+	// 3b. Per-shop isolation: same buyer searching on shop-a vs shop-b keeps separate rows and clear_all only clears that shop.
+	if _, err := h.svc.SearchProducts(ctxBuyerA, &searchv1.SearchProductsRequest{Q: "ao so mi", ShopId: "shop-a"}); err != nil {
+		t.Fatalf("buyerA search shop-a: %v", err)
+	}
+	if _, err := h.svc.SearchProducts(ctxBuyerA, &searchv1.SearchProductsRequest{Q: "ao so mi", ShopId: "shop-b"}); err != nil {
+		t.Fatalf("buyerA search shop-b: %v", err)
+	}
+	if _, err := h.svc.SearchProducts(ctxBuyerA, &searchv1.SearchProductsRequest{Q: "quan tay", ShopId: "shop-a"}); err != nil {
+		t.Fatalf("buyerA search shop-a #2: %v", err)
+	}
+	histShopA, err := h.svc.ListSearchHistory(ctxBuyerA, &searchv1.ListSearchHistoryRequest{Limit: 50, ShopId: "shop-a"})
+	if err != nil {
+		t.Fatalf("ListSearchHistory shop-a: %v", err)
+	}
+	histShopB, err := h.svc.ListSearchHistory(ctxBuyerA, &searchv1.ListSearchHistoryRequest{Limit: 50, ShopId: "shop-b"})
+	if err != nil {
+		t.Fatalf("ListSearchHistory shop-b: %v", err)
+	}
+	if len(histShopA.Items) != 2 || len(histShopB.Items) != 1 || histShopB.Items[0].Query != "ao so mi" {
+		t.Fatalf("per-shop isolation failed: shop-a=%+v shop-b=%+v", histShopA.Items, histShopB.Items)
+	}
+	if histShopA.Items[1].Id == histShopB.Items[0].Id {
+		t.Fatalf("identical query across 2 shops must be 2 distinct records, got same id %q", histShopB.Items[0].Id)
+	}
+	if _, err := h.svc.DeleteSearchHistory(ctxBuyerA, &searchv1.DeleteSearchHistoryRequest{Id: histShopA.Items[0].Id, ShopId: "shop-b"}); err != nil {
+		t.Fatalf("cross-shop single delete: %v", err)
+	}
+	histShopAAfterCross, _ := h.svc.ListSearchHistory(ctxBuyerA, &searchv1.ListSearchHistoryRequest{Limit: 50, ShopId: "shop-a"})
+	if len(histShopAAfterCross.Items) != 2 {
+		t.Fatalf("cross-shop single delete removed shop-a row: %+v", histShopAAfterCross.Items)
+	}
+	if _, err := h.svc.DeleteSearchHistory(ctxBuyerA, &searchv1.DeleteSearchHistoryRequest{ClearAll: true, ShopId: "shop-a"}); err != nil {
+		t.Fatalf("clear_all shop-a: %v", err)
+	}
+	histShopAAfterClear, _ := h.svc.ListSearchHistory(ctxBuyerA, &searchv1.ListSearchHistoryRequest{Limit: 50, ShopId: "shop-a"})
+	histShopBAfterClear, _ := h.svc.ListSearchHistory(ctxBuyerA, &searchv1.ListSearchHistoryRequest{Limit: 50, ShopId: "shop-b"})
+	if len(histShopAAfterClear.Items) != 0 || len(histShopBAfterClear.Items) != 1 {
+		t.Fatalf("clear_all on shop-a must only clear shop-a: shop-a=%d shop-b=%d", len(histShopAAfterClear.Items), len(histShopBAfterClear.Items))
+	}
+
 	// 4. Suggest returns keywords, categories, active shops, Redis trending, products (< 80ms).
 	start := time.Now()
 	sug, err := h.svc.Suggest(ctx, &searchv1.SuggestRequest{Query: "ao", Limit: 8})

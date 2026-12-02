@@ -14,11 +14,16 @@ import (
 
 const clearSearchHistory = `-- name: ClearSearchHistory :exec
 DELETE FROM search_history
-WHERE user_id = $1
+WHERE user_id = $1 AND shop_id = $2
 `
 
-func (q *Queries) ClearSearchHistory(ctx context.Context, userID string) error {
-	_, err := q.db.Exec(ctx, clearSearchHistory, userID)
+type ClearSearchHistoryParams struct {
+	UserID string `json:"user_id"`
+	ShopID string `json:"shop_id"`
+}
+
+func (q *Queries) ClearSearchHistory(ctx context.Context, arg ClearSearchHistoryParams) error {
+	_, err := q.db.Exec(ctx, clearSearchHistory, arg.UserID, arg.ShopID)
 	return err
 }
 
@@ -61,16 +66,17 @@ func (q *Queries) DeleteCategory(ctx context.Context, arg DeleteCategoryParams) 
 
 const deleteSearchHistoryItem = `-- name: DeleteSearchHistoryItem :execrows
 DELETE FROM search_history
-WHERE id = $1 AND user_id = $2
+WHERE id = $1 AND user_id = $2 AND shop_id = $3
 `
 
 type DeleteSearchHistoryItemParams struct {
 	ID     string `json:"id"`
 	UserID string `json:"user_id"`
+	ShopID string `json:"shop_id"`
 }
 
 func (q *Queries) DeleteSearchHistoryItem(ctx context.Context, arg DeleteSearchHistoryItemParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteSearchHistoryItem, arg.ID, arg.UserID)
+	result, err := q.db.Exec(ctx, deleteSearchHistoryItem, arg.ID, arg.UserID, arg.ShopID)
 	if err != nil {
 		return 0, err
 	}
@@ -663,20 +669,22 @@ func (q *Queries) ListProductsByCategoryBranch(ctx context.Context, categoryID s
 }
 
 const listSearchHistory = `-- name: ListSearchHistory :many
-SELECT id, user_id, query, query_folded, created_at
+SELECT id, user_id, query, query_folded, created_at, shop_id
 FROM search_history
 WHERE user_id = $1
+  AND shop_id = $2
 ORDER BY created_at DESC, id DESC
-LIMIT $2
+LIMIT $3
 `
 
 type ListSearchHistoryParams struct {
 	UserID string `json:"user_id"`
+	ShopID string `json:"shop_id"`
 	Limit  int32  `json:"limit"`
 }
 
 func (q *Queries) ListSearchHistory(ctx context.Context, arg ListSearchHistoryParams) ([]SearchHistory, error) {
-	rows, err := q.db.Query(ctx, listSearchHistory, arg.UserID, arg.Limit)
+	rows, err := q.db.Query(ctx, listSearchHistory, arg.UserID, arg.ShopID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -690,6 +698,7 @@ func (q *Queries) ListSearchHistory(ctx context.Context, arg ListSearchHistoryPa
 			&i.Query,
 			&i.QueryFolded,
 			&i.CreatedAt,
+			&i.ShopID,
 		); err != nil {
 			return nil, err
 		}
@@ -1040,22 +1049,25 @@ func (q *Queries) TombstoneStaleProductsBatch(ctx context.Context, arg Tombstone
 const trimSearchHistory = `-- name: TrimSearchHistory :exec
 DELETE FROM search_history sh
 WHERE sh.user_id = $1
+  AND sh.shop_id = $2
   AND sh.id NOT IN (
       SELECT sub.id
       FROM search_history sub
       WHERE sub.user_id = $1
+        AND sub.shop_id = $2
       ORDER BY sub.created_at DESC, sub.id DESC
-      LIMIT $2
+      LIMIT $3
   )
 `
 
 type TrimSearchHistoryParams struct {
 	UserID string `json:"user_id"`
+	ShopID string `json:"shop_id"`
 	Limit  int32  `json:"limit"`
 }
 
 func (q *Queries) TrimSearchHistory(ctx context.Context, arg TrimSearchHistoryParams) error {
-	_, err := q.db.Exec(ctx, trimSearchHistory, arg.UserID, arg.Limit)
+	_, err := q.db.Exec(ctx, trimSearchHistory, arg.UserID, arg.ShopID, arg.Limit)
 	return err
 }
 
@@ -1442,9 +1454,9 @@ func (q *Queries) UpsertProductFromReindex(ctx context.Context, arg UpsertProduc
 }
 
 const upsertSearchHistory = `-- name: UpsertSearchHistory :exec
-INSERT INTO search_history (id, user_id, query, query_folded, created_at)
-VALUES ($1, $2, $3, $4, NOW())
-ON CONFLICT (user_id, query_folded) DO UPDATE SET
+INSERT INTO search_history (id, user_id, shop_id, query, query_folded, created_at)
+VALUES ($1, $2, $3, $4, $5, NOW())
+ON CONFLICT (user_id, shop_id, query_folded) DO UPDATE SET
     query = EXCLUDED.query,
     created_at = NOW()
 `
@@ -1452,6 +1464,7 @@ ON CONFLICT (user_id, query_folded) DO UPDATE SET
 type UpsertSearchHistoryParams struct {
 	ID          string `json:"id"`
 	UserID      string `json:"user_id"`
+	ShopID      string `json:"shop_id"`
 	Query       string `json:"query"`
 	QueryFolded string `json:"query_folded"`
 }
@@ -1460,6 +1473,7 @@ func (q *Queries) UpsertSearchHistory(ctx context.Context, arg UpsertSearchHisto
 	_, err := q.db.Exec(ctx, upsertSearchHistory,
 		arg.ID,
 		arg.UserID,
+		arg.ShopID,
 		arg.Query,
 		arg.QueryFolded,
 	)

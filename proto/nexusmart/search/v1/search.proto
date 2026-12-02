@@ -148,8 +148,10 @@ message SimilarProductsResponse {
 }
 
 message ListSearchHistoryRequest {
-  // Max 50 items per authenticated user (G14).
+  // Max 50 items per authenticated user and shop scope (G14).
   int32 limit = 1;
+  // Optional storefront shop scope ("" for unscoped/legacy history).
+  string shop_id = 2;
 }
 
 message ListSearchHistoryResponse {
@@ -159,6 +161,8 @@ message ListSearchHistoryResponse {
 message DeleteSearchHistoryRequest {
   string id = 1;
   bool clear_all = 2;
+  // Optional storefront shop scope ("" for unscoped/legacy history).
+  string shop_id = 3;
 }
 
 message DeleteSearchHistoryResponse {

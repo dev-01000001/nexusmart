@@ -220,9 +220,11 @@ func (s *Store) InsertDeadLetterEvent(ctx context.Context, arg db.InsertDeadLett
 	return s.queries.InsertDeadLetterEvent(ctx, arg)
 }
 
-// SaveSearchHistory upserts a user search history item and trims history to maxItems (<= 50, G14).
-func (s *Store) SaveSearchHistory(ctx context.Context, userID, query, queryFolded string, maxItems int32) error {
-	if strings.TrimSpace(userID) == "" || strings.TrimSpace(queryFolded) == "" {
+// SaveSearchHistory upserts a user search history item scoped to (userID, shopID) and trims history to maxItems (<= 50, G14).
+func (s *Store) SaveSearchHistory(ctx context.Context, userID, shopID, query, queryFolded string, maxItems int32) error {
+	userID = strings.TrimSpace(userID)
+	shopID = strings.TrimSpace(shopID)
+	if userID == "" || strings.TrimSpace(queryFolded) == "" {
 		return nil
 	}
 	if maxItems <= 0 || maxItems > 50 {
@@ -232,6 +234,7 @@ func (s *Store) SaveSearchHistory(ctx context.Context, userID, query, queryFolde
 		if err := q.UpsertSearchHistory(ctx, db.UpsertSearchHistoryParams{
 			ID:          uuid.NewString(),
 			UserID:      userID,
+			ShopID:      shopID,
 			Query:       query,
 			QueryFolded: queryFolded,
 		}); err != nil {
@@ -239,6 +242,7 @@ func (s *Store) SaveSearchHistory(ctx context.Context, userID, query, queryFolde
 		}
 		return q.TrimSearchHistory(ctx, db.TrimSearchHistoryParams{
 			UserID: userID,
+			ShopID: shopID,
 			Limit:  maxItems,
 		})
 	})
