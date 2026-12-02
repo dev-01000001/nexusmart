@@ -98,9 +98,28 @@ export function CodCsvImportDialog({
                 className="h-auto bg-card py-2 text-[13px] file:mr-3 file:rounded-md file:border file:border-border file:bg-secondary file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-secondary-foreground"
               />
               <FieldDescription>
-                {codFile
-                  ? `Đã chọn: ${codFile.name} (${Math.max(1, Math.round(codFile.size / 1024))} KB)`
-                  : "Tối đa 2 MB · 5.000 dòng. Cột bắt buộc: mã vận đơn và số tiền thu hộ."}
+                {codFile ? (
+                  <span className="block font-medium text-foreground">
+                    Đã chọn: {codFile.name} ({Math.max(1, Math.round(codFile.size / 1024))} KB)
+                  </span>
+                ) : null}
+                Tối đa 2 MB · 5.000 dòng. Cột bắt buộc:{" "}
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+                  tracking_code
+                </code>
+                ,{" "}
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+                  cod_amount_vnd
+                </code>
+                ,{" "}
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+                  delivered_at
+                </code>{" "}
+                (tùy chọn:{" "}
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+                  order_code
+                </code>
+                ).
               </FieldDescription>
               <FieldError>{codError}</FieldError>
             </Field>

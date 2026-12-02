@@ -74,6 +74,7 @@ import {
   getFlashSaleWindowMeta,
   hasLivePromotionCampaign,
   loadAdminFlashSaleItems,
+  loadAdminFlashSaleWindows,
   MAX_FLASH_SALE_DISCOUNT_PERCENT,
   mergeFlashSaleItems,
   validateCreateFlashSaleInput,
@@ -103,6 +104,7 @@ const REJECT_REASON = "Giá Flash Sale hoặc số suất chưa phù hợp với
 
 export interface AdminFlashSaleClientProps {
   initialFlashSales: GwAdminFlashSaleExtended[];
+  initialFlashSalesTotal?: number;
   shopNames: Record<string, string>;
   categories?: GatewayCategory[];
   initialVouchers?: GatewayVoucher[];
@@ -165,6 +167,7 @@ type SheetState =
 
 function FlashSaleWorkspace({
   initialFlashSales,
+  initialFlashSalesTotal,
   shopNames,
   categories = [],
   initialVouchers = [],
@@ -183,6 +186,9 @@ function FlashSaleWorkspace({
   const canWriteVouchers = roleHasCapability(user.role, "vouchers.write");
 
   const [flashSales, setFlashSales] = useState<GwAdminFlashSaleExtended[]>(initialFlashSales);
+  const [flashSalesTotal, setFlashSalesTotal] = useState<number>(
+    Math.max(initialFlashSalesTotal ?? 0, initialFlashSales.length)
+  );
   const [itemsError, setItemsError] = useState<string | null>(initialItemsError);
   const [itemsMeta, setItemsMeta] = useState<FlashSaleItemsLoadMeta | null>(initialItemsMeta);
   const [vouchers, setVouchers] = useState<GatewayVoucher[]>(initialVouchers);
@@ -305,12 +311,17 @@ function FlashSaleWorkspace({
         setWindowsLoading(true);
       }
       try {
-        const qs = new URLSearchParams({ page: "1", page_size: "50" });
-        if (statusFilter) qs.set("status", statusFilter);
         const [salesSettled, itemsSettled] = await Promise.allSettled([
-          api<PaginatedResponse<GwAdminFlashSaleExtended>>(
-            `/api/admin/flash-sales?${qs.toString()}`
-          ),
+          loadAdminFlashSaleWindows((page, pageSize) => {
+            const qs = new URLSearchParams({
+              page: String(page),
+              page_size: String(pageSize),
+            });
+            if (statusFilter) qs.set("status", statusFilter);
+            return api<PaginatedResponse<GwAdminFlashSaleExtended>>(
+              `/api/admin/flash-sales?${qs.toString()}`
+            );
+          }),
           loadAdminFlashSaleItems(({ status, page, pageSize }) => {
             const itemQs = new URLSearchParams({
               page: String(page),
@@ -342,9 +353,11 @@ function FlashSaleWorkspace({
 
         if (salesSettled.status === "fulfilled") {
           const nextSales = salesSettled.value.items ?? [];
-          setFlashSales(
-            itemsLoaded ? mergeFlashSaleItems(nextSales, itemsLoaded.items) : nextSales
-          );
+          const mergedSales = itemsLoaded
+            ? mergeFlashSaleItems(nextSales, itemsLoaded.items)
+            : nextSales;
+          setFlashSales(mergedSales);
+          setFlashSalesTotal(Math.max(salesSettled.value.total, mergedSales.length));
         } else if (!silent) {
           showToast(
             getErrorMessage(
@@ -729,6 +742,7 @@ function FlashSaleWorkspace({
         items: res.flash_sale.items ?? [],
       };
       setFlashSales((prev) => [created, ...prev]);
+      setFlashSalesTotal((prev) => prev + 1);
       resetCreateForm();
       setMode("list");
       setActiveTab("windows");
@@ -1178,7 +1192,7 @@ function FlashSaleWorkspace({
         items={[
           {
             label: "Khung giờ",
-            value: formatInt(flashSales.length),
+            value: formatInt(Math.max(flashSalesTotal, flashSales.length)),
             hint: `${formatInt(counts.live)} đang diễn ra`,
           },
           {
@@ -1216,7 +1230,7 @@ function FlashSaleWorkspace({
               <TabsTrigger value="windows">
                 <span>Khung giờ Flash Sale</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {formatInt(flashSales.length)}
+                  {formatInt(Math.max(flashSalesTotal, flashSales.length))}
                 </span>
               </TabsTrigger>
               {canReadVouchers ? (

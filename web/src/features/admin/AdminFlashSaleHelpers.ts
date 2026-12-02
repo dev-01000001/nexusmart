@@ -14,6 +14,8 @@ export const MAX_FLASH_SALE_CATEGORIES = 50;
 export const FLASH_SALE_ITEMS_PAGE_SIZE = 100;
 export const FLASH_SALE_ITEMS_MAX_PAGES = 5;
 export const FLASH_SALE_PENDING_MAX_PAGES = 100;
+export const FLASH_SALE_WINDOWS_PAGE_SIZE = 100;
+export const FLASH_SALE_WINDOWS_MAX_PAGES = 10;
 export const FLASH_SALE_AUTO_REFRESH_INTERVAL_MS = 30_000;
 
 const ALLOWED_FLASH_SALE_ITEM_STATUSES = new Set(["PENDING", "APPROVED", "REJECTED"]);
@@ -89,6 +91,59 @@ export async function collectPaginatedFlashSaleItems<T>(
 ): Promise<T[]> {
   const result = await collectPaginatedFlashSaleItemsWithMeta(fetchPage, opts);
   return result.items;
+}
+
+/**
+ * Loads admin Flash Sale windows across pages (up to `FLASH_SALE_WINDOWS_MAX_PAGES` safety cap),
+ * deduplicating by `id` in case a new window shifts pages mid-fetch, and preserving server `total`.
+ */
+export async function loadAdminFlashSaleWindows<T extends { id: string }>(
+  fetchPage: (
+    page: number,
+    pageSize: number
+  ) => Promise<{ items?: T[]; total?: number } | null | undefined>,
+  opts?: { pageSize?: number; maxPages?: number }
+): Promise<PaginatedFlashSaleItemsResult<T>> {
+  const pageSize = Math.max(
+    1,
+    Math.min(100, Math.trunc(opts?.pageSize ?? FLASH_SALE_WINDOWS_PAGE_SIZE))
+  );
+  const maxPages = Math.max(1, Math.trunc(opts?.maxPages ?? FLASH_SALE_WINDOWS_MAX_PAGES));
+  const seen = new Set<string>();
+  const items: T[] = [];
+  let reportedTotal = 0;
+
+  for (let page = 1; page <= maxPages; page += 1) {
+    const res = await fetchPage(page, pageSize);
+    const batch = Array.isArray(res?.items) ? res.items : [];
+    if (typeof res?.total === "number" && Number.isFinite(res.total) && res.total > reportedTotal) {
+      reportedTotal = Math.trunc(res.total);
+    }
+    if (batch.length === 0) break;
+    let added = 0;
+    for (const win of batch) {
+      if (!win?.id || seen.has(win.id)) continue;
+      seen.add(win.id);
+      items.push(win);
+      added += 1;
+    }
+    if (
+      added === 0 ||
+      (reportedTotal > 0 && items.length >= reportedTotal) ||
+      batch.length < pageSize
+    ) {
+      break;
+    }
+  }
+
+  const total = Math.max(reportedTotal, items.length);
+  const unloadedCount = Math.max(0, total - items.length);
+  return {
+    items,
+    total,
+    truncated: unloadedCount > 0,
+    unloadedCount,
+  };
 }
 
 /**

@@ -787,6 +787,8 @@ function ReconciliationContent({
         `Đã đối soát COD ${formatCarrierLabel(codCarrier)}: ${formatInt(res.run.matched_count)}/${formatInt(res.run.total_rows)} dòng khớp.`
       );
       void loadRuns(runsTypeFilter, runsChannelFilter, 1);
+      setQueuePage(1);
+      void loadQueue(queueStatus, 1);
       if (canReadLedger) {
         void api<GwLedgerSummary>(ledgerUrlFor(channelFilter))
           .then(setLedger)

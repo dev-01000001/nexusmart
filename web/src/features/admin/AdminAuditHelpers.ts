@@ -349,7 +349,7 @@ export const ADMIN_AUDIT_ACTION_LABELS: Record<string, string> = {
   "POST /api/v1/admin/fees/payment": "Cập nhật cấu hình phí thanh toán",
   "POST /api/v1/admin/payments/{id}/refund": "Tạo lệnh hoàn tiền thủ công",
   "POST /api/v1/admin/refunds/{id}/settle": "Tất toán chuyển khoản hoàn tiền",
-  "POST /api/v1/admin/payouts/{id}/decision": "Duyệt yêu cầu rút tiền cửa hàng",
+  "POST /api/v1/admin/payouts/{id}/decision": "Xử lý yêu cầu rút tiền cửa hàng",
   "POST /api/v1/admin/payments/reconcile": "Chạy đối soát giao dịch",
   "POST /api/v1/admin/reconciliation/cod/import": "Nhập tệp CSV đối soát COD",
   "POST /api/v1/admin/reconciliation/queue/{id}/resolve": "Xử lý giao dịch không khớp",
@@ -384,21 +384,82 @@ export const ADMIN_AUDIT_ACTION_LABELS: Record<string, string> = {
   "admin.voucher.create": "Tạo mã giảm giá của nền tảng",
 };
 
-export function getAdminAuditActionLabelVi(action: string): string {
-  const key = (action ?? "").trim();
-  if (!key) return "Thao tác quản trị";
-  const direct = ADMIN_AUDIT_ACTION_LABELS[key];
-  if (direct) return direct;
+const PAYOUT_DECISION_ACTION = "POST /api/v1/admin/payouts/{id}/decision";
 
-  // Normalize extra spaces or lowercase HTTP method in `METHOD /api/v1/admin/...`
+function normalizeAuditActionKey(action: string): string {
+  const key = (action ?? "").trim();
+  if (!key) return "";
   const routeMatch = /^([a-zA-Z]+)\s+(\/\S+)$/.exec(key);
   if (routeMatch) {
-    const normalized = `${routeMatch[1].toUpperCase()} ${routeMatch[2]}`;
-    if (ADMIN_AUDIT_ACTION_LABELS[normalized]) {
-      return ADMIN_AUDIT_ACTION_LABELS[normalized];
-    }
+    return `${routeMatch[1].toUpperCase()} ${routeMatch[2]}`;
   }
-  return "Thao tác quản trị";
+  return key;
+}
+
+function asPlainObject(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function extractPayoutDecisionDetails(
+  afterJson?: string
+): { decision: "APPROVE" | "REJECT" | ""; reason: string } | null {
+  const raw = (afterJson ?? "").trim();
+  if (!raw || raw === "{}" || raw === "null") return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const root = asPlainObject(parsed);
+  if (!root) return null;
+
+  const req = asPlainObject(root.request);
+  const resp = asPlainObject(root.response);
+  const payout = asPlainObject(resp?.payout);
+
+  const reqDecision = typeof req?.decision === "string" ? req.decision.trim().toUpperCase() : "";
+  let decision: "APPROVE" | "REJECT" | "" =
+    reqDecision === "APPROVE" || reqDecision === "REJECT" ? reqDecision : "";
+  if (!decision && typeof payout?.status === "string") {
+    const status = payout.status.trim().toUpperCase();
+    if (status === "REJECTED") decision = "REJECT";
+    else if (status === "COMPLETED" || status === "APPROVED") decision = "APPROVE";
+  }
+
+  const reqReason = typeof req?.reason === "string" ? req.reason.trim() : "";
+  const payoutRejectReason =
+    typeof payout?.reject_reason === "string" ? payout.reject_reason.trim() : "";
+  const reason = reqReason || payoutRejectReason;
+
+  return { decision, reason };
+}
+
+export function getAdminAuditActionLabelVi(action: string, afterJson?: string): string {
+  const key = (action ?? "").trim();
+  if (!key) return "Thao tác quản trị";
+  const normalized = normalizeAuditActionKey(key);
+  if (normalized === PAYOUT_DECISION_ACTION) {
+    const details = extractPayoutDecisionDetails(afterJson);
+    if (details?.decision === "APPROVE") return "Duyệt yêu cầu rút tiền cửa hàng";
+    if (details?.decision === "REJECT") return "Từ chối yêu cầu rút tiền cửa hàng";
+  }
+  return (
+    ADMIN_AUDIT_ACTION_LABELS[key] ?? ADMIN_AUDIT_ACTION_LABELS[normalized] ?? "Thao tác quản trị"
+  );
+}
+
+export function getAdminAuditReasonText(
+  log: Pick<GwAuditLog, "action" | "reason" | "after_json">
+): string {
+  const direct = (log.reason ?? "").trim();
+  if (direct) return direct;
+  if (normalizeAuditActionKey(log.action) === PAYOUT_DECISION_ACTION) {
+    return extractPayoutDecisionDetails(log.after_json)?.reason ?? "";
+  }
+  return "";
 }
 
 export function filterAuditLogsClientSide(
@@ -409,17 +470,18 @@ export function filterAuditLogsClientSide(
   const role = (opts.roleFilter ?? "").trim().toLowerCase();
   const reasonQ = (opts.reasonQuery ?? "").trim().toLowerCase();
   return logs.filter((log) => {
+    const reasonText = getAdminAuditReasonText(log);
     if (role && role !== "all" && log.actor_role.toLowerCase() !== role) {
       return false;
     }
-    if (reasonQ && !(log.reason ?? "").toLowerCase().includes(reasonQ)) {
+    if (reasonQ && !reasonText.toLowerCase().includes(reasonQ)) {
       return false;
     }
     if (!actionQ) return true;
     return (
       log.action.toLowerCase().includes(actionQ) ||
-      getAdminAuditActionLabelVi(log.action).toLowerCase().includes(actionQ) ||
-      (log.reason ?? "").toLowerCase().includes(actionQ) ||
+      getAdminAuditActionLabelVi(log.action, log.after_json).toLowerCase().includes(actionQ) ||
+      reasonText.toLowerCase().includes(actionQ) ||
       log.target_id.toLowerCase().includes(actionQ) ||
       log.actor_id.toLowerCase().includes(actionQ)
     );

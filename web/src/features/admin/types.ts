@@ -103,7 +103,6 @@ export const ADMIN_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
   site: "Website cửa hàng",
   domain: "Tên miền riêng",
   shop_bank_account: "Tài khoản ngân hàng cửa hàng",
-  shop_suspension_approval: "Phê duyệt tạm khóa cửa hàng",
   user: "Người dùng & nhân sự",
   product: "Sản phẩm",
   category: "Danh mục",
@@ -115,7 +114,7 @@ export const ADMIN_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
   order: "Đơn hàng",
   payment: "Thanh toán",
   refund: "Hoàn tiền",
-  payout: "Yêu cầu rút tiền",
+  seller_payout: "Yêu cầu rút tiền",
   reconciliation_item: "Đối soát giao dịch",
   reconciliation_run: "Phiên đối soát COD",
   return_request: "Trả hàng/Hoàn tiền & khiếu nại",
@@ -130,6 +129,8 @@ export const ADMIN_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
 const LEGACY_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
   site_page: "Website cửa hàng",
   payment_method: "Phương thức thanh toán",
+  payout: "Yêu cầu rút tiền",
+  shop_suspension_approval: "Phê duyệt tạm khóa cửa hàng",
   shop_approval: "Phê duyệt tạm khóa cửa hàng",
   staff: "Nhân sự nội bộ",
 };

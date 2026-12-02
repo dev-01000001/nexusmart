@@ -13,6 +13,7 @@ import {
   buildAuditLogsQueryParams,
   filterAuditLogsClientSide,
   getAdminAuditActionLabelVi,
+  getAdminAuditReasonText,
   normalizeAuditTimeParam,
   parseAuditLogUrlFilters,
   parseAuditLogsBffQuery,
@@ -97,7 +98,13 @@ test("filterAuditLogsClientSide filters by action/reason and staff role", () => 
 
 test("ADMIN_AUDIT_TARGET_TYPE_LABELS matches real gateway auditTargetType and services/user target_types without dead filter keys", () => {
   // Dead keys that gateway & services/user never write (previously caused 0-row filter results)
-  for (const deadKey of ["payment_method", "shop_approval", "staff"]) {
+  for (const deadKey of [
+    "payment_method",
+    "payout",
+    "shop_approval",
+    "shop_suspension_approval",
+    "staff",
+  ]) {
     assert.equal(
       Object.prototype.hasOwnProperty.call(ADMIN_AUDIT_TARGET_TYPE_LABELS, deadKey),
       false,
@@ -121,12 +128,12 @@ test("ADMIN_AUDIT_TARGET_TYPE_LABELS matches real gateway auditTargetType and se
     "order",
     "payment",
     "refund",
+    "seller_payout",
     "reconciliation_item",
     "reconciliation_run",
     "return_request",
     "carrier",
     "payment_method_config",
-    "shop_suspension_approval",
     "shop_bank_account",
     "category_fee_schedule",
     "payment_fee_config",
@@ -280,7 +287,12 @@ test("getAdminAuditActionLabelVi localizes real gateway METHOD /api/v1/admin/...
     assert.equal(label.includes("/api/v1/"), false);
   }
   assert.equal(getAdminAuditActionLabelVi("UNKNOWN_ACTION_CODE"), "Thao tác quản trị");
+  assert.equal(getAdminAuditTargetTypeLabel("seller_payout"), "Yêu cầu rút tiền");
   assert.equal(getAdminAuditTargetTypeLabel("payout"), "Yêu cầu rút tiền");
+  assert.equal(
+    getAdminAuditTargetTypeLabel("shop_suspension_approval"),
+    "Phê duyệt tạm khóa cửa hàng"
+  );
 });
 
 test("UC-A11: URL filter helpers preserve server-backed audit filters and UI marks client-only filters clearly", () => {
@@ -510,4 +522,89 @@ test("manager-16: site_page.* actions and site_page target type localize into Vi
   assert.equal(getAdminAuditActionLabelVi("site_page.unpublish"), "Gỡ trang website");
   assert.equal(getAdminAuditActionLabelVi("site_page.delete"), "Xóa trang website");
   assert.equal(getAdminAuditTargetTypeLabel("site_page"), "Website cửa hàng");
+});
+
+test("qa-ops4-01: payout decision audit logs distinguish approve vs reject, surface reject reason, and map seller_payout", () => {
+  const approveAfter = JSON.stringify({
+    request: { decision: "APPROVE", reason: "" },
+    response: { payout: { id: "po-1", status: "COMPLETED", reject_reason: "" } },
+  });
+  const rejectAfter = JSON.stringify({
+    request: { decision: "REJECT", reason: "Kiểm thử từ chối rút tiền QA4" },
+    response: {
+      payout: { id: "po-2", status: "REJECTED", reject_reason: "Kiểm thử từ chối rút tiền QA4" },
+    },
+  });
+  const responseOnlyRejectAfter = JSON.stringify({
+    response: {
+      payout: { id: "po-3", status: "REJECTED", reject_reason: "Sai thông tin tài khoản" },
+    },
+  });
+
+  assert.equal(
+    getAdminAuditActionLabelVi("POST /api/v1/admin/payouts/{id}/decision", approveAfter),
+    "Duyệt yêu cầu rút tiền cửa hàng"
+  );
+  assert.equal(
+    getAdminAuditActionLabelVi("POST /api/v1/admin/payouts/{id}/decision", rejectAfter),
+    "Từ chối yêu cầu rút tiền cửa hàng"
+  );
+  assert.equal(
+    getAdminAuditActionLabelVi("POST /api/v1/admin/payouts/{id}/decision", responseOnlyRejectAfter),
+    "Từ chối yêu cầu rút tiền cửa hàng"
+  );
+  assert.equal(
+    getAdminAuditActionLabelVi("POST /api/v1/admin/payouts/{id}/decision", "{}"),
+    "Xử lý yêu cầu rút tiền cửa hàng"
+  );
+
+  const approveLog = {
+    id: "al-po-1",
+    actor_id: "adm-1",
+    actor_role: "super_admin",
+    action: "POST /api/v1/admin/payouts/{id}/decision",
+    target_type: "seller_payout",
+    target_id: "po-1",
+    before_json: "{}",
+    after_json: approveAfter,
+    reason: "",
+    ip_address: "172.31.253.3",
+  };
+  const rejectLog = {
+    id: "al-po-2",
+    actor_id: "adm-1",
+    actor_role: "super_admin",
+    action: "POST /api/v1/admin/payouts/{id}/decision",
+    target_type: "seller_payout",
+    target_id: "po-2",
+    before_json: "{}",
+    after_json: rejectAfter,
+    reason: "",
+    ip_address: "172.31.253.3",
+  };
+
+  assert.equal(getAdminAuditReasonText(approveLog), "");
+  assert.equal(getAdminAuditReasonText(rejectLog), "Kiểm thử từ chối rút tiền QA4");
+  assert.equal(
+    getAdminAuditReasonText({ ...rejectLog, after_json: responseOnlyRejectAfter }),
+    "Sai thông tin tài khoản"
+  );
+  assert.equal(
+    getAdminAuditReasonText({ ...rejectLog, reason: "Lý do ưu tiên từ cột reason" }),
+    "Lý do ưu tiên từ cột reason"
+  );
+
+  // Client-side filtering matches both Vietnamese reject label and extracted reject reason
+  assert.deepEqual(
+    filterAuditLogsClientSide([approveLog, rejectLog], {
+      reasonQuery: "từ chối rút tiền QA4",
+    }).map((l) => l.id),
+    ["al-po-2"]
+  );
+  assert.deepEqual(
+    filterAuditLogsClientSide([approveLog, rejectLog], {
+      actionQuery: "từ chối yêu cầu rút tiền",
+    }).map((l) => l.id),
+    ["al-po-2"]
+  );
 });

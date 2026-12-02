@@ -45,6 +45,7 @@ import {
   buildAuditLogsQueryParams,
   filterAuditLogsClientSide,
   getAdminAuditActionLabelVi,
+  getAdminAuditReasonText,
   validateAuditActionParam,
   type AuditLogUrlFilters,
 } from "./AdminAuditHelpers";
@@ -502,6 +503,8 @@ function AuditLogContent({
                 {filtered.map((log) => {
                   const selected = selectedLog?.id === log.id;
                   const targetLabel = getAdminAuditTargetTypeLabel(log.target_type);
+                  const actionLabel = getAdminAuditActionLabelVi(log.action, log.after_json);
+                  const reasonText = getAdminAuditReasonText(log);
                   return (
                     <TableRow
                       key={log.id}
@@ -532,11 +535,9 @@ function AuditLogContent({
                             setSelectedLog(log);
                           }}
                         >
-                          <span className="font-medium text-foreground">
-                            {getAdminAuditActionLabelVi(log.action)}
-                          </span>
+                          <span className="font-medium text-foreground">{actionLabel}</span>
                           <span className="line-clamp-2 text-xs text-muted-foreground">
-                            {log.reason || EMPTY_DASH}
+                            {reasonText || EMPTY_DASH}
                           </span>
                         </button>
                       </TableCell>
@@ -558,10 +559,11 @@ function AuditLogContent({
           <div className="md:hidden">
             {filtered.map((log) => {
               const targetLabel = getAdminAuditTargetTypeLabel(log.target_type);
+              const reasonText = getAdminAuditReasonText(log);
               return (
                 <IndexRowCard
                   key={log.id}
-                  title={getAdminAuditActionLabelVi(log.action)}
+                  title={getAdminAuditActionLabelVi(log.action, log.after_json)}
                   badge={<StatusBadge tone="neutral">{targetLabel}</StatusBadge>}
                   meta={
                     <div className="flex w-full flex-col gap-0.5">
@@ -578,8 +580,8 @@ function AuditLogContent({
                           </>
                         ) : null}
                       </div>
-                      {log.reason ? (
-                        <span className="line-clamp-2 text-foreground/85">{log.reason}</span>
+                      {reasonText ? (
+                        <span className="line-clamp-2 text-foreground/85">{reasonText}</span>
                       ) : null}
                     </div>
                   }
@@ -597,7 +599,9 @@ function AuditLogContent({
             <>
               <SheetHeader className="border-b border-border pb-4">
                 <div className="flex flex-wrap items-center gap-2 pr-6">
-                  <SheetTitle>{getAdminAuditActionLabelVi(selectedLog.action)}</SheetTitle>
+                  <SheetTitle>
+                    {getAdminAuditActionLabelVi(selectedLog.action, selectedLog.after_json)}
+                  </SheetTitle>
                   <StatusBadge tone="neutral">
                     {getAdminAuditTargetTypeLabel(selectedLog.target_type)}
                   </StatusBadge>
@@ -630,7 +634,7 @@ function AuditLogContent({
                     {selectedLog.id}
                   </DetailItem>
                   <DetailItem label="Lý do ghi nhận" wide>
-                    {selectedLog.reason || EMPTY_DASH}
+                    {getAdminAuditReasonText(selectedLog) || EMPTY_DASH}
                   </DetailItem>
                 </DetailGrid>
 

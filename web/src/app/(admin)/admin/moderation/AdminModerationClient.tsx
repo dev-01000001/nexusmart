@@ -45,7 +45,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, getErrorMessage } from "@/lib/api";
 import { roleHasCapability } from "@/lib/admin-rbac";
-import { formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
+import { formatDateTimeVi, formatInt, formatPriceRangeVnd, formatVnd } from "@/lib/format";
 import { formatVariantLabel } from "@/lib/formatVariant";
 import type { GatewayCategory, PaginatedResponse } from "@/lib/gateway-types";
 import {
@@ -639,20 +639,24 @@ function ModerationContent({
               Danh sách phân loại ({formatInt(item.skus.length)} SKU)
             </div>
             <div className="overflow-x-auto rounded-lg border border-border">
-              <Table>
+              <Table className="w-full">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Mã SKU</TableHead>
-                    <TableHead>Phân loại</TableHead>
-                    <TableHead className="text-right">Giá bán</TableHead>
-                    <TableHead className="text-right">Tồn khả dụng</TableHead>
+                    <TableHead className="px-2.5 whitespace-nowrap">Mã SKU</TableHead>
+                    <TableHead className="px-2.5 whitespace-normal">Phân loại</TableHead>
+                    <TableHead className="px-2.5 text-right whitespace-nowrap">Giá bán</TableHead>
+                    <TableHead className="px-2.5 text-right whitespace-normal sm:whitespace-nowrap">
+                      Tồn khả dụng
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {item.skus.map((sku) => (
                     <TableRow key={sku.id}>
-                      <TableCell className="font-mono text-xs">{sku.sku_code}</TableCell>
-                      <TableCell>
+                      <TableCell className="h-auto px-2.5 py-2.5 align-top font-mono text-xs break-words whitespace-normal [overflow-wrap:anywhere]">
+                        {sku.sku_code}
+                      </TableCell>
+                      <TableCell className="h-auto px-2.5 py-2.5 align-top text-[13px] break-words whitespace-normal">
                         {formatVariantLabel({
                           attributes: (sku as { attributes?: Record<string, string> | null })
                             .attributes,
@@ -660,10 +664,10 @@ function ModerationContent({
                           fallback: "Mặc định",
                         })}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="h-auto px-2.5 py-2.5 text-right align-top whitespace-nowrap tabular-nums">
                         <Money vnd={sku.price_vnd} size="sm" />
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className="h-auto px-2.5 py-2.5 text-right align-top whitespace-nowrap tabular-nums">
                         {formatInt(sku.available_stock)}
                       </TableCell>
                     </TableRow>
@@ -942,7 +946,9 @@ function ModerationContent({
                       }
                       meta={
                         <>
-                          <span className="tabular-nums">{formatVnd(item.min_price_vnd)}</span>
+                          <span className="tabular-nums">
+                            {formatPriceRangeVnd(item.min_price_vnd, item.max_price_vnd)}
+                          </span>
                           <span>·</span>
                           <span className="tabular-nums">
                             {formatInt(item.skus.length)} SKU · tồn {formatInt(totalStock)} sản phẩm

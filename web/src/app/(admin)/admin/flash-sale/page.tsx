@@ -11,6 +11,7 @@ import type {
 } from "@/features/admin/adminApiTypes";
 import {
   loadAdminFlashSaleItems,
+  loadAdminFlashSaleWindows,
   mergeFlashSaleItems,
 } from "@/features/admin/AdminFlashSaleHelpers";
 import { enrichAdminFlashSaleItemsServer } from "@/features/admin/adminFlashSaleServer";
@@ -31,15 +32,22 @@ export default async function AdminFlashSalePage() {
 
   const [flashSalesRes, flashItemsRes, shopsRes, categoriesRes, vouchersRes] = await Promise.all([
     canReadFlashSales
-      ? gw<PaginatedResponse<GwAdminFlashSaleExtended>>("/api/v1/admin/flash-sales", {
-          query: { page: 1, page_size: 50 },
-        })
-          .then((d) => ({ items: d.items ?? [], error: null as string | null }))
+      ? loadAdminFlashSaleWindows((page, pageSize) =>
+          gw<PaginatedResponse<GwAdminFlashSaleExtended>>("/api/v1/admin/flash-sales", {
+            query: { page, page_size: pageSize },
+          })
+        )
+          .then((d) => ({ items: d.items, total: d.total, error: null as string | null }))
           .catch(() => ({
             items: [] as GwAdminFlashSaleExtended[],
+            total: 0,
             error: "Không thể tải danh sách khung giờ Flash Sale. Vui lòng thử lại.",
           }))
-      : Promise.resolve({ items: [] as GwAdminFlashSaleExtended[], error: null as string | null }),
+      : Promise.resolve({
+          items: [] as GwAdminFlashSaleExtended[],
+          total: 0,
+          error: null as string | null,
+        }),
     canReadFlashSales
       ? loadAdminFlashSaleItems(({ status, page, pageSize }) =>
           gw<PaginatedResponse<GwAdminFlashSaleItemExtended>>("/api/v1/admin/flash-sale-items", {
@@ -80,6 +88,7 @@ export default async function AdminFlashSalePage() {
   return (
     <AdminFlashSaleClient
       initialFlashSales={initialFlashSales}
+      initialFlashSalesTotal={flashSalesRes.total}
       shopNames={shopNames}
       categories={categoriesRes?.categories ?? []}
       initialVouchers={vouchersRes?.vouchers ?? []}

@@ -19,6 +19,7 @@ import {
   getFlashSaleWindowMeta,
   hasLivePromotionCampaign,
   loadAdminFlashSaleItems,
+  loadAdminFlashSaleWindows,
   mergeFlashSaleItems,
   resolveVoucherSubmitTimestamp,
   validateApproveFlashSaleItemInput,
@@ -1111,4 +1112,70 @@ test("manager-15: enrichFlashSaleItemsWithSkuCatalog batches unique sku_ids, att
   });
   assert.equal(fallback.length, 3);
   assert.equal(fallback[0].product_name, undefined);
+});
+
+test("qa-ops4-05: loadAdminFlashSaleWindows paginates past 50 windows, deduplicates shifted pages, respects maxPages, and keeps APPROVED KPIs intact", async () => {
+  // Simulate 51 windows where window #51 pushes window #50 onto page 2 (pageSize=25 -> 3 pages)
+  const allWindows = Array.from({ length: 51 }, (_, idx) => ({
+    id: `fs-${idx + 1}`,
+    name: `Khung ${idx + 1}`,
+    items: [],
+  }));
+  const allItems = [
+    ...Array.from({ length: 50 }, (_, idx) => ({
+      id: `item-approved-${idx + 1}`,
+      flash_sale_id: `fs-${idx + 2}`,
+      status: "APPROVED",
+    })),
+    {
+      id: "item-pending-1",
+      flash_sale_id: "fs-1",
+      status: "PENDING",
+    },
+  ];
+
+  const requestedPages = [];
+  const loaded = await loadAdminFlashSaleWindows(
+    async (page, pageSize) => {
+      requestedPages.push({ page, pageSize });
+      const start = (page - 1) * pageSize;
+      // Inject a duplicate on page 2 to simulate a concurrent insert shifting page boundaries
+      const slice = allWindows.slice(start, start + pageSize);
+      const items = page === 2 ? [allWindows[start - 1], ...slice] : slice;
+      return { items, total: allWindows.length };
+    },
+    { pageSize: 25, maxPages: 10 }
+  );
+
+  assert.deepEqual(requestedPages, [
+    { page: 1, pageSize: 25 },
+    { page: 2, pageSize: 25 },
+    { page: 3, pageSize: 25 },
+  ]);
+  assert.equal(loaded.items.length, 51);
+  assert.equal(loaded.total, 51);
+  assert.equal(loaded.truncated, false);
+  assert.equal(loaded.unloadedCount, 0);
+
+  // Merging all 51 windows preserves all 50 APPROVED slots + 1 PENDING slot (no drop to 49)
+  const merged = mergeFlashSaleItems(loaded.items, allItems);
+  const flatItems = merged.flatMap((fs) => fs.items ?? []);
+  assert.equal(flatItems.filter((i) => i.status === "APPROVED").length, 50);
+  assert.equal(flatItems.filter((i) => i.status === "PENDING").length, 1);
+
+  // Safety cap (maxPages=2) stops fetching while preserving server total for KPI display
+  let cappedCalls = 0;
+  const capped = await loadAdminFlashSaleWindows(
+    async (page, pageSize) => {
+      cappedCalls += 1;
+      const start = (page - 1) * pageSize;
+      return { items: allWindows.slice(start, start + pageSize), total: 120 };
+    },
+    { pageSize: 20, maxPages: 2 }
+  );
+  assert.equal(cappedCalls, 2);
+  assert.equal(capped.items.length, 40);
+  assert.equal(capped.total, 120);
+  assert.equal(capped.truncated, true);
+  assert.equal(capped.unloadedCount, 80);
 });
