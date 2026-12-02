@@ -684,7 +684,7 @@ func TestPGStoreW3A_D9_OutboxLeaseAndOrdering(t *testing.T) {
 		}
 
 		outboxEvID := "wh-outbox-" + suffix
-		_, outcome, err := st.ApplyWebhookEvent(ctx, WebhookUpdateParams{
+		sh0, outcome, err := st.ApplyWebhookEvent(ctx, WebhookUpdateParams{
 			EventID:        "wh-evt-" + suffix,
 			CarrierCode:    "ghn",
 			TrackingCode:   tracking,
@@ -696,11 +696,54 @@ func TestPGStoreW3A_D9_OutboxLeaseAndOrdering(t *testing.T) {
 			OutboxEventID:  outboxEvID,
 			OutboxSubject:  "shipment.updated",
 			BuildOutboxPayload: func(sh *Shipment) ([]byte, error) {
-				return json.Marshal(map[string]string{"shipment_id": sh.ID, "order_id": sh.OrderID, "status": sh.Status})
+				return json.Marshal(map[string]any{"shipment_id": sh.ID, "order_id": sh.OrderID, "status": sh.Status, "failed_attempts": sh.FailedAttempts})
 			},
 		})
 		if err != nil || outcome != WebhookOutcomeApplied {
 			t.Fatalf("ApplyWebhookEvent = (%s, %v), want applied", outcome, err)
+		}
+		if sh0.FailedAttempts != 0 {
+			t.Fatalf("initial delivering FailedAttempts = %d, want 0", sh0.FailedAttempts)
+		}
+
+		// Failed delivery followed by carrier auto-redelivery (redelivery_count stays 0) must surface failed_attempts=1.
+		shFail, failOut, err := st.ApplyWebhookEvent(ctx, WebhookUpdateParams{
+			EventID:        "wh-evt-fail-" + suffix,
+			CarrierCode:    "ghn",
+			TrackingCode:   tracking,
+			OrderID:        ordID,
+			InternalStatus: "failed",
+			RawStatus:      "delivery_fail",
+			Description:    "Giao thất bại",
+			OccurredAt:     now.Add(2 * time.Second),
+			OutboxEventID:  "wh-outbox-fail-" + suffix,
+			OutboxSubject:  "shipment.updated",
+			BuildOutboxPayload: func(sh *Shipment) ([]byte, error) {
+				return json.Marshal(map[string]any{"shipment_id": sh.ID, "order_id": sh.OrderID, "status": sh.Status, "failed_attempts": sh.FailedAttempts})
+			},
+		})
+		if err != nil || failOut != WebhookOutcomeApplied || shFail.FailedAttempts != 1 {
+			t.Fatalf("failed webhook = (%+v, %s, %v), want applied with FailedAttempts=1", shFail, failOut, err)
+		}
+		var redelivFailedAttempts int32
+		shRedeliv, redelivOut, err := st.ApplyWebhookEvent(ctx, WebhookUpdateParams{
+			EventID:        "wh-evt-redeliv-" + suffix,
+			CarrierCode:    "ghn",
+			TrackingCode:   tracking,
+			OrderID:        ordID,
+			InternalStatus: "delivering",
+			RawStatus:      "delivering",
+			Description:    "Đang giao lại",
+			OccurredAt:     now.Add(3 * time.Second),
+			OutboxEventID:  "wh-outbox-redeliv-" + suffix,
+			OutboxSubject:  "shipment.updated",
+			BuildOutboxPayload: func(sh *Shipment) ([]byte, error) {
+				redelivFailedAttempts = sh.FailedAttempts
+				return json.Marshal(map[string]any{"shipment_id": sh.ID, "order_id": sh.OrderID, "status": sh.Status, "failed_attempts": sh.FailedAttempts})
+			},
+		})
+		if err != nil || redelivOut != WebhookOutcomeApplied || shRedeliv.FailedAttempts != 1 || redelivFailedAttempts != 1 {
+			t.Fatalf("auto-redelivery webhook = (%+v, %s, %v, payloadFailed=%d), want applied with FailedAttempts=1", shRedeliv, redelivOut, err, redelivFailedAttempts)
 		}
 
 		var gotAgg string

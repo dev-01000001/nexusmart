@@ -504,6 +504,13 @@ func (m *memRepo) ApplyWebhookEvent(_ context.Context, params store.WebhookUpdat
 		OccurredAt:  ts,
 		CreatedAt:   sh.UpdatedAt,
 	})
+	var failedAttempts int32
+	for _, ev := range m.events[sh.ID] {
+		if ev.Status == carrier.StatusFailed {
+			failedAttempts++
+		}
+	}
+	sh.FailedAttempts = failedAttempts
 
 	if params.BuildOutboxPayload != nil {
 		payload, err := params.BuildOutboxPayload(sh)
@@ -3741,5 +3748,83 @@ func TestRequestRedelivery_GHTKSandboxUnsupportedDoesNotMutateState(t *testing.T
 	updated, err := mockSvc.RequestRedelivery(context.Background(), "buyer-1", "ord-ghtk-mock-redeliv", "2026-11-28", "gọi trước")
 	if err != nil || updated == nil || updated.RedeliveryCount != 1 {
 		t.Fatalf("mock GHTK RequestRedelivery must still succeed with redelivery_count=1, got sh=%+v err=%v", updated, err)
+	}
+}
+
+func TestHandleWebhook_ShipmentUpdatedPayloadIncludesFailedAttempts(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	repo := newMemRepo()
+	mockAdapter := carrier.NewMockExpressAdapter()
+	svc := NewShippingService(repo, carrier.NewAggregator(logger, mockAdapter), nil, nil, logger)
+
+	base := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	shipID := uuid.NewString()
+	_, _, err := repo.CreateShipment(context.Background(), &store.Shipment{
+		ID:           shipID,
+		OrderID:      "ord-auto-redeliv",
+		ShopID:       "shop-1",
+		BuyerID:      "buyer-1",
+		Direction:    store.DirectionForward,
+		CarrierCode:  carrier.CodeMockExpress,
+		TrackingCode: "MOCK-AUTO-REDELIV",
+		Status:       carrier.StatusCreated,
+		CreatedAt:    base,
+		UpdatedAt:    base,
+	}, &store.ShipmentEvent{
+		ID:          uuid.NewString(),
+		ShipmentID:  shipID,
+		Status:      carrier.StatusCreated,
+		RawStatus:   "created",
+		Description: "Đã tạo vận đơn",
+		OccurredAt:  base,
+		CreatedAt:   base,
+	})
+	if err != nil {
+		t.Fatalf("CreateShipment: %v", err)
+	}
+
+	steps := []struct {
+		eventID            string
+		rawStatus          string
+		offset             time.Duration
+		wantFailedAttempts int32
+	}{
+		{"wh-auto-1", "delivering", 1 * time.Minute, 0},
+		{"wh-auto-2", "failed", 2 * time.Minute, 1},
+		// Carrier automatically retries delivery without buyer calling RequestRedelivery (redelivery_count stays 0).
+		{"wh-auto-3", "delivering", 3 * time.Minute, 1},
+		{"wh-auto-4", "failed", 4 * time.Minute, 2},
+		{"wh-auto-5", "delivering", 5 * time.Minute, 2},
+	}
+
+	for i, step := range steps {
+		sh, outcome, whErr := svc.HandleWebhook(context.Background(), WebhookInput{
+			EventID:      step.eventID,
+			CarrierCode:  carrier.CodeMockExpress,
+			TrackingCode: "MOCK-AUTO-REDELIV",
+			OrderID:      "ord-auto-redeliv",
+			RawStatus:    step.rawStatus,
+			OccurredAt:   base.Add(step.offset),
+		})
+		if whErr != nil || outcome != store.WebhookOutcomeApplied {
+			t.Fatalf("step %d (%s): HandleWebhook=(%v, %s, %v)", i, step.rawStatus, sh, outcome, whErr)
+		}
+		if sh.RedeliveryCount != 0 {
+			t.Fatalf("step %d (%s): expected redelivery_count=0, got %d", i, step.rawStatus, sh.RedeliveryCount)
+		}
+		if len(repo.outbox) != i+1 {
+			t.Fatalf("step %d (%s): expected %d outbox events, got %d", i, step.rawStatus, i+1, len(repo.outbox))
+		}
+		var payload events.ShipmentUpdatedPayload
+		if err := json.Unmarshal(repo.outbox[i].Payload, &payload); err != nil {
+			t.Fatalf("step %d: unmarshal outbox payload: %v", i, err)
+		}
+		if payload.FailedAttempts != step.wantFailedAttempts {
+			t.Fatalf("step %d (%s): payload.FailedAttempts=%d, want %d (payload=%s)",
+				i, step.rawStatus, payload.FailedAttempts, step.wantFailedAttempts, string(repo.outbox[i].Payload))
+		}
+		if payload.RedeliveryCount != 0 {
+			t.Fatalf("step %d (%s): payload.RedeliveryCount=%d, want 0", i, step.rawStatus, payload.RedeliveryCount)
+		}
 	}
 }

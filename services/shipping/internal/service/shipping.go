@@ -1629,6 +1629,7 @@ func (s *ShippingService) HandleWebhook(ctx context.Context, in WebhookInput) (*
 				Direction:       dir,
 				ReturnRequestID: sh.ReturnRequestID,
 				RedeliveryCount: sh.RedeliveryCount,
+				FailedAttempts:  sh.FailedAttempts,
 			})
 		},
 	}

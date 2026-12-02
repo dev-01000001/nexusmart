@@ -1059,3 +1059,139 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 		}
 	})
 }
+
+func TestReviewRun12_05_CarrierAutoRedeliveryNotifiesBuyerOnce(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("initial delivering (redelivery_count=0, failed_attempts=0 or omitted) still skipped for buyer", func(t *testing.T) {
+		svc, repo, mail := newQAOrder4NotifTestEnv()
+
+		for _, tc := range []struct {
+			eventID string
+			payload map[string]any
+		}{
+			{
+				eventID: "evt-r12-05-init-zero",
+				payload: map[string]any{
+					"shipment_id":      "sh-1",
+					"order_id":         "ord-1",
+					"shop_id":          "shop-1",
+					"carrier_code":     "mock_express",
+					"tracking_code":    "MOCK-INIT-01",
+					"status":           "delivering",
+					"direction":        "FORWARD",
+					"redelivery_count": 0,
+					"failed_attempts":  0,
+				},
+			},
+			{
+				eventID: "evt-r12-05-init-legacy",
+				payload: map[string]any{
+					"shipment_id":      "sh-1",
+					"order_id":         "ord-1",
+					"shop_id":          "shop-1",
+					"carrier_code":     "mock_express",
+					"tracking_code":    "MOCK-INIT-01",
+					"status":           "delivering",
+					"direction":        "FORWARD",
+					"redelivery_count": 0,
+				},
+			},
+		} {
+			raw, _ := json.Marshal(tc.payload)
+			if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+				EventID:   tc.eventID,
+				EventType: "shipment.updated",
+				Payload:   raw,
+			}); err != nil {
+				t.Fatalf("%s: %v", tc.eventID, err)
+			}
+		}
+
+		if len(repo.notifs) != 0 || len(mail.sent) != 0 {
+			t.Fatalf("initial delivering must skip buyer notification/email, got notifs=%d mails=%d", len(repo.notifs), len(mail.sent))
+		}
+	})
+
+	t.Run("carrier auto-redelivery after failed (redelivery_count=0, failed_attempts=1) notifies buyer once with NM order code", func(t *testing.T) {
+		svc, _, mail := newQAOrder4NotifTestEnv()
+
+		raw, _ := json.Marshal(map[string]any{
+			"shipment_id":      "sh-1",
+			"order_id":         "ord-1",
+			"shop_id":          "shop-1",
+			"carrier_code":     "mock_express",
+			"tracking_code":    "MOCK-AUTO-01",
+			"status":           "delivering",
+			"description":      "Đang giao hàng",
+			"direction":        "FORWARD",
+			"redelivery_count": 0,
+			"failed_attempts":  1,
+		})
+		if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+			EventID:   "evt-r12-05-auto-redeliv",
+			EventType: "shipment.updated",
+			Payload:   raw,
+		}); err != nil {
+			t.Fatalf("ProcessEvent(auto-redelivery): %v", err)
+		}
+
+		buyerNotifs, _, bTotal, _ := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20)
+		if bTotal != 1 || len(buyerNotifs) != 1 {
+			t.Fatalf("expected 1 buyer in-app notification for auto-redelivery, got %d: %+v", bTotal, buyerNotifs)
+		}
+		if !strings.Contains(buyerNotifs[0].Title, "NM-20261202-EA6F8376") || !strings.Contains(buyerNotifs[0].Title, "đang được giao lại") {
+			t.Errorf("unexpected auto-redelivery title: %q", buyerNotifs[0].Title)
+		}
+		if !strings.Contains(buyerNotifs[0].Body, "NM-20261202-EA6F8376") || strings.Contains(buyerNotifs[0].Body, "lần 0") {
+			t.Errorf("auto-redelivery body must include NM code and never say 'lần 0', got %q", buyerNotifs[0].Body)
+		}
+
+		buyerMails := 0
+		for _, m := range mail.sent {
+			if m.To == "buyer1@nexusmart.local" {
+				buyerMails++
+				if !strings.Contains(m.Subject, "NM-20261202-EA6F8376") || strings.Contains(m.Body, "lần 0") {
+					t.Errorf("unexpected auto-redelivery email: subj=%q body=%q", m.Subject, m.Body)
+				}
+			}
+		}
+		if buyerMails != 1 {
+			t.Fatalf("expected 1 buyer email for auto-redelivery, got %d (sent=%+v)", buyerMails, mail.sent)
+		}
+	})
+
+	t.Run("buyer-requested redelivery (redelivery_count=1, failed_attempts=1) keeps attempt count wording", func(t *testing.T) {
+		svc, _, mail := newQAOrder4NotifTestEnv()
+
+		raw, _ := json.Marshal(map[string]any{
+			"shipment_id":      "sh-1",
+			"order_id":         "ord-1",
+			"shop_id":          "shop-1",
+			"carrier_code":     "mock_express",
+			"tracking_code":    "MOCK-REQ-01",
+			"status":           "delivering",
+			"direction":        "FORWARD",
+			"redelivery_count": 1,
+			"failed_attempts":  1,
+		})
+		if _, err := svc.ProcessEvent(ctx, "shipment.updated", Envelope{
+			EventID:   "evt-r12-05-req-redeliv",
+			EventType: "shipment.updated",
+			Payload:   raw,
+		}); err != nil {
+			t.Fatalf("ProcessEvent(buyer redelivery): %v", err)
+		}
+
+		buyerNotifs, _, bTotal, _ := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20)
+		if bTotal != 1 || len(buyerNotifs) != 1 {
+			t.Fatalf("expected 1 buyer notification, got %d", bTotal)
+		}
+		if !strings.Contains(buyerNotifs[0].Body, "(lần 1)") {
+			t.Errorf("expected '(lần 1)' in buyer-requested redelivery body, got %q", buyerNotifs[0].Body)
+		}
+		if len(mail.sent) != 1 {
+			t.Fatalf("expected 1 email, got %d", len(mail.sent))
+		}
+	})
+}

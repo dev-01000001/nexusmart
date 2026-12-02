@@ -147,6 +147,8 @@ func TestShipmentUpdatedPayloadJSONAndEnsureStreams(t *testing.T) {
 		OccurredAt:      "2026-11-20T10:00:00Z",
 		Direction:       store.DirectionReturn,
 		ReturnRequestID: "ret-1",
+		RedeliveryCount: 1,
+		FailedAttempts:  2,
 	})
 	if err != nil {
 		t.Fatalf("marshal payload: %v", err)
@@ -155,7 +157,7 @@ func TestShipmentUpdatedPayloadJSONAndEnsureStreams(t *testing.T) {
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		t.Fatalf("unmarshal payload: %v", err)
 	}
-	if decoded.Direction != store.DirectionReturn || decoded.ReturnRequestID != "ret-1" {
+	if decoded.Direction != store.DirectionReturn || decoded.ReturnRequestID != "ret-1" || decoded.RedeliveryCount != 1 || decoded.FailedAttempts != 2 {
 		t.Fatalf("unexpected decoded payload: %+v", decoded)
 	}
 

@@ -2390,6 +2390,7 @@ type shipmentUpdatedPayload struct {
 	Direction        string `json:"direction"`
 	ReturnRequestID  string `json:"return_request_id"`
 	RedeliveryCount  int32  `json:"redelivery_count"`
+	FailedAttempts   int32  `json:"failed_attempts"`
 }
 
 func buildShipmentUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, error) {
@@ -2411,13 +2412,14 @@ func buildShipmentUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, e
 	}
 	st := strings.ToLower(strings.TrimSpace(p.Status))
 
-	// qa-order4-13: FORWARD milestones that already emit a dedicated order.* buyer notification
-	// (order.shipped for initial delivering, order.delivered for delivered, order.returned for returned)
-	// must not send a duplicate buyer notification/email from shipment.updated. Redelivery
-	// (delivering with redelivery_count > 0) stays notified because order is already SHIPPING and
-	// does not re-emit order.shipped. Shipping-only milestones (created, picking, failed, returning,
-	// cancelled), seller alerts (failed, returning, returned), and all RETURN shipments are preserved.
-	skipBuyer := dir == "FORWARD" && (st == "delivered" || st == "returned" || (st == "delivering" && p.RedeliveryCount <= 0))
+	// qa-order4-13 + review-run12 #5: FORWARD milestones that already emit a dedicated order.* buyer
+	// notification (order.shipped for initial delivering, order.delivered for delivered, order.returned
+	// for returned) must not send a duplicate buyer notification/email from shipment.updated. Redelivery
+	// (delivering with redelivery_count > 0 or carrier auto-redelivery after a prior failure with
+	// failed_attempts > 0) stays notified because order is already SHIPPING and does not re-emit
+	// order.shipped. Shipping-only milestones (created, picking, failed, returning, cancelled), seller
+	// alerts (failed, returning, returned), and all RETURN shipments are preserved.
+	skipBuyer := dir == "FORWARD" && (st == "delivered" || st == "returned" || (st == "delivering" && p.RedeliveryCount <= 0 && p.FailedAttempts <= 0))
 	needsSeller := st == "failed" || st == "returning" || st == "returned"
 	if skipBuyer && !needsSeller {
 		return &eventPlan{}, nil
@@ -2591,7 +2593,11 @@ func buildForwardShipmentDeliveries(
 			}
 		case "delivering":
 			buyerTitle = fmt.Sprintf("Đơn hàng %s đang được giao lại", orderRef)
-			buyerBody = fmt.Sprintf("Đơn hàng %s%s đang được giao lại (lần %d).%s", orderRef, parcelClause, p.RedeliveryCount, descSuffix)
+			if p.RedeliveryCount > 0 {
+				buyerBody = fmt.Sprintf("Đơn hàng %s%s đang được giao lại (lần %d).%s", orderRef, parcelClause, p.RedeliveryCount, descSuffix)
+			} else {
+				buyerBody = fmt.Sprintf("Đơn hàng %s%s đang được giao lại.%s", orderRef, parcelClause, descSuffix)
+			}
 			buyerEmail = &mailer.Message{
 				Subject: fmt.Sprintf("NexusMart - Đơn hàng %s đang được giao lại", orderRef),
 				Body:    buyerBody + "\n",

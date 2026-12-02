@@ -180,6 +180,13 @@ func (m *pollerMemRepo) ApplyWebhookEvent(_ context.Context, params store.Webhoo
 		Description: params.Description,
 		OccurredAt:  ts,
 	})
+	var failedAttempts int32
+	for _, ev := range m.events[sh.ID] {
+		if ev.Status == carrier.StatusFailed {
+			failedAttempts++
+		}
+	}
+	sh.FailedAttempts = failedAttempts
 	if params.BuildOutboxPayload != nil {
 		payload, err := params.BuildOutboxPayload(sh)
 		if err != nil {

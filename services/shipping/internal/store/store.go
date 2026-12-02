@@ -100,6 +100,7 @@ type Shipment struct {
 	Direction         string
 	ReturnRequestID   string
 	RedeliveryCount   int32
+	FailedAttempts    int32 // transient count of failed shipment_events populated during ApplyWebhookEvent
 	CarrierCode       string
 	ServiceCode       string
 	TrackingCode      string
@@ -1473,6 +1474,12 @@ func (s *PGStore) ApplyWebhookEvent(ctx context.Context, params WebhookUpdatePar
 		VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())
 	`, uuid.NewString(), updated.ID, params.InternalStatus, params.RawStatus, params.Description, params.OccurredAt); err != nil {
 		return nil, "", fmt.Errorf("insert shipment_event: %w", err)
+	}
+
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM shipment_events WHERE shipment_id = $1 AND status = 'failed'
+	`, updated.ID).Scan(&updated.FailedAttempts); err != nil {
+		return nil, "", fmt.Errorf("count failed shipment_events: %w", err)
 	}
 
 	if params.BuildOutboxPayload != nil && params.OutboxSubject != "" {

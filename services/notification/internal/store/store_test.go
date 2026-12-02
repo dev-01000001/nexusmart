@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -53,13 +54,30 @@ func TestPGStoreListNotificationsSameCreatedAtAndIdempotentMigrate(t *testing.T)
 	}
 	defer pool.Close()
 
-	// Run db.Migrate TWICE to verify 000006 (and all earlier migrations) are strictly idempotent
-	// on repeated startups and do not create orphan sequences.
-	if err := db.Migrate(ctx, pool); err != nil {
-		t.Fatalf("first db.Migrate failed: %v", err)
+	// Run db.Migrate concurrently across multiple goroutines (simulating simultaneous replica
+	// startups) and once more sequentially to verify advisory lock serialization and idempotency.
+	const concurrentReplicas = 4
+	start := make(chan struct{})
+	errCh := make(chan error, concurrentReplicas)
+	var wg sync.WaitGroup
+	for range concurrentReplicas {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			errCh <- db.Migrate(ctx, pool)
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errCh)
+	for migErr := range errCh {
+		if migErr != nil {
+			t.Fatalf("concurrent db.Migrate failed: %v", migErr)
+		}
 	}
 	if err := db.Migrate(ctx, pool); err != nil {
-		t.Fatalf("second db.Migrate failed (not idempotent): %v", err)
+		t.Fatalf("repeat db.Migrate failed (not idempotent): %v", err)
 	}
 
 	var seqCount int

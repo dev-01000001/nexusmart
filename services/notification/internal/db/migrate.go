@@ -14,7 +14,11 @@ import (
 	"github.com/nexusmart/core/services/notification/migrations"
 )
 
+const migrationLockName = "nexusmart_notification_migrations"
+
 // Migrate applies embedded SQL migrations to notification_db in lexical order.
+// It holds a session-level PostgreSQL advisory lock on a single connection so
+// concurrent replica startups serialize DDL execution cleanly.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	entries, err := fs.ReadDir(migrations.FS, ".")
 	if err != nil {
@@ -28,12 +32,29 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	sort.Strings(files)
 
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire migration connection: %w", err)
+	}
+	defer conn.Release()
+
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(hashtextextended($1, 0))`, migrationLockName); err != nil {
+		return fmt.Errorf("acquire migration advisory lock: %w", err)
+	}
+	defer func() {
+		unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if _, unlockErr := conn.Exec(unlockCtx, `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, migrationLockName); unlockErr != nil {
+			_ = conn.Conn().Close(unlockCtx)
+		}
+	}()
+
 	for _, name := range files {
 		raw, readErr := fs.ReadFile(migrations.FS, name)
 		if readErr != nil {
 			return fmt.Errorf("read migration %s: %w", name, readErr)
 		}
-		if _, execErr := pool.Exec(ctx, string(raw)); execErr != nil {
+		if _, execErr := conn.Exec(ctx, string(raw)); execErr != nil {
 			return fmt.Errorf("apply migration %s: %w", name, execErr)
 		}
 	}

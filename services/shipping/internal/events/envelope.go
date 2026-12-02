@@ -37,6 +37,7 @@ type ShipmentUpdatedPayload struct {
 	Direction       string `json:"direction"`
 	ReturnRequestID string `json:"return_request_id"`
 	RedeliveryCount int32  `json:"redelivery_count"`
+	FailedAttempts  int32  `json:"failed_attempts"`
 }
 
 // ShipmentCreateFailedPayload matches docs/contracts.md §5 for shipment.create_failed (E18).
