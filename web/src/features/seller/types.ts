@@ -10,8 +10,10 @@ import {
   GATEWAY_PAYMENT_METHOD_LABELS,
   GATEWAY_SHIPMENT_STATUS_LABELS,
   formatCarrierLabel,
+  formatInt,
   formatVnd,
 } from "../../lib/format.ts";
+import { resolveSubmitVnDatetimeLocal } from "../admin/adminMeta.ts";
 
 export const EMPTY_DASH = "—";
 
@@ -577,6 +579,214 @@ export function canEditVoucherField(
     return USED_VOUCHER_EDITABLE_FIELDS.has(field);
   }
   return true;
+}
+
+export interface SellerVoucherUpdateFormInput {
+  name: string;
+  discountType: "FIXED" | "PERCENT";
+  value: number;
+  maxDiscountVnd: number;
+  minOrderVnd: number;
+  quota: number;
+  perUserLimit: number;
+  budgetVnd: number;
+  startsAtLocal: string;
+  endsAtLocal: string;
+}
+
+export interface SellerVoucherUpdateReference {
+  used_count: number;
+  quota: number;
+  budget_vnd?: number;
+  starts_at?: string | null;
+  ends_at?: string | null;
+}
+
+/**
+ * Validates and builds the `PUT /api/seller/vouchers/[id]` payload.
+ * Omits `starts_at`/`ends_at` when unchanged relative to the minute-resolution VN datetime-local
+ * input so the backend preserves exact stored seconds/sub-seconds (prevents 409 on used vouchers).
+ */
+export function buildSellerVoucherUpdatePayload(
+  input: SellerVoucherUpdateFormInput,
+  editingVoucher: SellerVoucherUpdateReference
+): { ok: true; payload: Record<string, unknown> } | { ok: false; error: string } {
+  const isUsed = editingVoucher.used_count > 0;
+  const val = Math.trunc(Number(input.value) || 0);
+  const minOrder = Math.max(0, Math.trunc(Number(input.minOrderVnd) || 0));
+  const quota = Math.trunc(Number(input.quota) || 0);
+  const perUser = Math.max(1, Math.trunc(Number(input.perUserLimit) || 1));
+  const currentBudget = Math.max(0, Math.trunc(Number(editingVoucher.budget_vnd ?? 0) || 0));
+  const rawBudget = Math.max(0, Math.trunc(Number(input.budgetVnd) || 0));
+  const budgetVnd = isUsed && currentBudget === 0 ? 0 : rawBudget;
+  const maxDisc =
+    input.discountType === "PERCENT"
+      ? Math.max(0, Math.trunc(Number(input.maxDiscountVnd) || 0))
+      : 0;
+
+  if (!isUsed && input.discountType === "FIXED" && val < 1000) {
+    return { ok: false, error: "Mức giảm cố định tối thiểu 1.000₫." };
+  }
+  if (!isUsed && input.discountType === "PERCENT" && (val < 1 || val > 90)) {
+    return { ok: false, error: "Mức giảm phần trăm hợp lệ từ 1% đến 90%." };
+  }
+  if (quota < 1) {
+    return { ok: false, error: "Tổng lượt phát hành tối thiểu 1 suất." };
+  }
+  if (quota < editingVoucher.used_count) {
+    return {
+      ok: false,
+      error: `Tổng lượt mới không được nhỏ hơn số lượt đã dùng (${formatInt(editingVoucher.used_count)}).`,
+    };
+  }
+  if (isUsed && quota < editingVoucher.quota) {
+    return {
+      ok: false,
+      error: `Mã đã có lượt sử dụng không thể giảm tổng lượt phát hành dưới mức hiện tại (${formatInt(editingVoucher.quota)}).`,
+    };
+  }
+  if (isUsed && currentBudget > 0 && budgetVnd < currentBudget) {
+    return {
+      ok: false,
+      error: `Mã đã có lượt sử dụng không thể giảm ngân sách tối đa dưới mức hiện tại (${formatVnd(currentBudget)}).`,
+    };
+  }
+
+  const endsIso = resolveSubmitVnDatetimeLocal(input.endsAtLocal, editingVoucher.ends_at);
+  if (endsIso === "") {
+    return { ok: false, error: "Thời điểm kết thúc phải sau thời điểm bắt đầu." };
+  }
+
+  const origStartMs = editingVoucher.starts_at ? Date.parse(editingVoucher.starts_at) : Number.NaN;
+  const origEndMs = editingVoucher.ends_at ? Date.parse(editingVoucher.ends_at) : Number.NaN;
+  const discountLabel = input.discountType === "FIXED" ? formatVnd(val) : `${val}%`;
+  const displayName = input.name.trim() || `Giảm ${discountLabel} đơn từ ${formatVnd(minOrder)}`;
+
+  if (isUsed) {
+    if (endsIso !== undefined) {
+      const nextEndMs = Date.parse(endsIso);
+      if (Number.isFinite(origEndMs) && nextEndMs < origEndMs) {
+        return {
+          ok: false,
+          error: "Mã giảm giá đã có lượt sử dụng không thể rút ngắn thời điểm kết thúc.",
+        };
+      }
+      if (Number.isFinite(origStartMs) && nextEndMs <= origStartMs) {
+        return { ok: false, error: "Thời điểm kết thúc phải sau thời điểm bắt đầu." };
+      }
+    }
+    return {
+      ok: true,
+      payload: {
+        name: displayName,
+        quota,
+        budget_vnd: budgetVnd,
+        ...(endsIso !== undefined ? { ends_at: endsIso } : {}),
+      },
+    };
+  }
+
+  const startsIso = resolveSubmitVnDatetimeLocal(input.startsAtLocal, editingVoucher.starts_at);
+  if (startsIso === "") {
+    return { ok: false, error: "Thời điểm kết thúc phải sau thời điểm bắt đầu." };
+  }
+
+  const effectiveStartMs = startsIso !== undefined ? Date.parse(startsIso) : origStartMs;
+  const effectiveEndMs = endsIso !== undefined ? Date.parse(endsIso) : origEndMs;
+  if (
+    !Number.isFinite(effectiveStartMs) ||
+    !Number.isFinite(effectiveEndMs) ||
+    effectiveEndMs <= effectiveStartMs
+  ) {
+    return { ok: false, error: "Thời điểm kết thúc phải sau thời điểm bắt đầu." };
+  }
+
+  return {
+    ok: true,
+    payload: {
+      name: displayName,
+      discount_type: input.discountType,
+      value_vnd: input.discountType === "FIXED" ? val : 0,
+      discount_percent: input.discountType === "PERCENT" ? val : 0,
+      max_discount_vnd: maxDisc,
+      min_order_vnd: minOrder,
+      quota,
+      per_user_limit: perUser,
+      budget_vnd: budgetVnd,
+      ...(startsIso !== undefined ? { starts_at: startsIso } : {}),
+      ...(endsIso !== undefined ? { ends_at: endsIso } : {}),
+    },
+  };
+}
+
+export interface SellerDiscountProgramUpdateItem {
+  sku_id: string;
+  discounted_price_vnd: number;
+  per_user_limit: number;
+}
+
+export interface SellerDiscountProgramUpdateFormInput {
+  name: string;
+  startsAtLocal: string;
+  endsAtLocal: string;
+  items: SellerDiscountProgramUpdateItem[];
+}
+
+export interface SellerDiscountProgramUpdateReference {
+  status?: string | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
+}
+
+/**
+ * Validates and builds the `PUT /api/seller/discount-programs/[id]` payload.
+ * Omits `starts_at`/`ends_at` when unchanged on the minute-resolution VN datetime-local input
+ * so editing an ACTIVE program (whose `starts_at` is immutable and may carry seconds) never trips 409.
+ */
+export function buildSellerDiscountProgramUpdatePayload(
+  input: SellerDiscountProgramUpdateFormInput,
+  editingProgram: SellerDiscountProgramUpdateReference
+): { ok: true; payload: Record<string, unknown> } | { ok: false; error: string } {
+  const cleanName = input.name.trim();
+  if (cleanName.length < 3) {
+    return { ok: false, error: "Tên chương trình giảm giá cần tối thiểu 3 ký tự." };
+  }
+
+  const isActive = (editingProgram.status ?? "").trim().toUpperCase() === "ACTIVE";
+  const startsIso = resolveSubmitVnDatetimeLocal(input.startsAtLocal, editingProgram.starts_at);
+  if (isActive && startsIso !== undefined) {
+    return {
+      ok: false,
+      error: "Không thể thay đổi thời gian bắt đầu của chương trình giảm giá đang diễn ra.",
+    };
+  }
+  const endsIso = resolveSubmitVnDatetimeLocal(input.endsAtLocal, editingProgram.ends_at);
+  if (startsIso === "" || endsIso === "") {
+    return { ok: false, error: "Thời điểm kết thúc phải sau thời điểm bắt đầu." };
+  }
+
+  const origStartMs = editingProgram.starts_at ? Date.parse(editingProgram.starts_at) : Number.NaN;
+  const origEndMs = editingProgram.ends_at ? Date.parse(editingProgram.ends_at) : Number.NaN;
+  const effectiveStartMs = startsIso !== undefined ? Date.parse(startsIso) : origStartMs;
+  const effectiveEndMs = endsIso !== undefined ? Date.parse(endsIso) : origEndMs;
+  if (
+    !Number.isFinite(effectiveStartMs) ||
+    !Number.isFinite(effectiveEndMs) ||
+    effectiveEndMs <= effectiveStartMs
+  ) {
+    return { ok: false, error: "Thời điểm kết thúc phải sau thời điểm bắt đầu." };
+  }
+
+  return {
+    ok: true,
+    payload: {
+      name: cleanName,
+      ...(startsIso !== undefined ? { starts_at: startsIso } : {}),
+      ...(endsIso !== undefined ? { ends_at: endsIso } : {}),
+      items: input.items,
+      replace_items: true,
+    },
+  };
 }
 
 const BANK_ACCOUNT_NUMBER_RE = /^[0-9]{6,19}$/;

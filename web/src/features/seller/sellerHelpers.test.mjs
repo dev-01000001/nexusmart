@@ -37,6 +37,8 @@ import {
 } from "./sellerApiTypes.ts";
 import {
   PAYMENT_METHOD_TEXT,
+  buildSellerDiscountProgramUpdatePayload,
+  buildSellerVoucherUpdatePayload,
   canSellerConfirmOrder,
   getBankAccountStatusMeta,
   getDiscountProgramStatusMeta,
@@ -45,6 +47,7 @@ import {
   getProductStatusMeta,
   getShopStatusMeta,
 } from "./types.ts";
+import { isoToVnLocalInput, resolveSubmitVnDatetimeLocal } from "../admin/adminMeta.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -601,4 +604,194 @@ test("Item 31: seller status and payment method helpers localize extended enums 
   assert.equal(getFlashItemStatusMeta("UNKNOWN_FLASH_ENUM").label, "Không xác định");
   assert.equal(getBankAccountStatusMeta("PENDING_ADMIN_REVIEW").label, "Chờ duyệt");
   assert.equal(getBankAccountStatusMeta("UNKNOWN_BANK_ENUM").label, "Chờ cập nhật");
+});
+
+test("qa-ops3-04: seller voucher & shop discount program updates omit unchanged timestamps via shared helper and include changed ones", () => {
+  // Exact scenario from qa-ops3-04: used shop voucher BACHDANG20 has non-zero seconds in ends_at
+  const usedVoucher = {
+    id: "ce9d496b-064b-4a25-bdf3-7b117c0fdc1e",
+    used_count: 3,
+    quota: 120,
+    budget_vnd: 0,
+    starts_at: "2026-11-01T00:59:23Z",
+    ends_at: "2027-01-01T00:59:23Z",
+  };
+  const displayedStart = isoToVnLocalInput(usedVoucher.starts_at); // "2026-11-01T07:59"
+  const displayedEnd = isoToVnLocalInput(usedVoucher.ends_at); // "2027-01-01T07:59"
+  assert.equal(displayedStart, "2026-11-01T07:59");
+  assert.equal(displayedEnd, "2027-01-01T07:59");
+  assert.equal(resolveSubmitVnDatetimeLocal(displayedEnd, usedVoucher.ends_at), undefined);
+
+  // 1. Used voucher: only bump quota 120 -> 121 without touching ends_at -> MUST omit ends_at & starts_at
+  const unchangedUsed = buildSellerVoucherUpdatePayload(
+    {
+      name: "Giảm 20.000₫ Xưởng Dệt Bạch Đằng",
+      discountType: "FIXED",
+      value: 20000,
+      maxDiscountVnd: 0,
+      minOrderVnd: 150000,
+      quota: 121,
+      perUserLimit: 1,
+      budgetVnd: 0,
+      startsAtLocal: displayedStart,
+      endsAtLocal: displayedEnd,
+    },
+    usedVoucher
+  );
+  assert.equal(unchangedUsed.ok, true);
+  if (unchangedUsed.ok) {
+    assert.deepEqual(unchangedUsed.payload, {
+      name: "Giảm 20.000₫ Xưởng Dệt Bạch Đằng",
+      quota: 121,
+      budget_vnd: 0,
+    });
+    assert.equal("ends_at" in unchangedUsed.payload, false);
+    assert.equal("starts_at" in unchangedUsed.payload, false);
+  }
+
+  // 2. Used voucher: user extends ends_at -> MUST send updated UTC ISO ends_at (still omits starts_at)
+  const extendedUsed = buildSellerVoucherUpdatePayload(
+    {
+      name: "Giảm 20.000₫ Xưởng Dệt Bạch Đằng",
+      discountType: "FIXED",
+      value: 20000,
+      maxDiscountVnd: 0,
+      minOrderVnd: 150000,
+      quota: 121,
+      perUserLimit: 1,
+      budgetVnd: 0,
+      startsAtLocal: displayedStart,
+      endsAtLocal: "2027-01-02T07:59",
+    },
+    usedVoucher
+  );
+  assert.equal(extendedUsed.ok, true);
+  if (extendedUsed.ok) {
+    assert.equal(extendedUsed.payload.ends_at, "2027-01-02T00:59:00.000Z");
+    assert.equal("starts_at" in extendedUsed.payload, false);
+  }
+
+  // 3. Used voucher: user tries to shorten ends_at -> rejected client-side
+  const shortenedUsed = buildSellerVoucherUpdatePayload(
+    {
+      name: "Giảm 20.000₫ Xưởng Dệt Bạch Đằng",
+      discountType: "FIXED",
+      value: 20000,
+      maxDiscountVnd: 0,
+      minOrderVnd: 150000,
+      quota: 120,
+      perUserLimit: 1,
+      budgetVnd: 0,
+      startsAtLocal: displayedStart,
+      endsAtLocal: "2026-12-31T07:59",
+    },
+    usedVoucher
+  );
+  assert.equal(shortenedUsed.ok, false);
+
+  // 4. Unused voucher: unchanged timestamps omitted; modified starts_at/ends_at included
+  const unusedVoucher = {
+    id: "v-unused",
+    used_count: 0,
+    quota: 50,
+    budget_vnd: 1000000,
+    starts_at: "2026-12-10T01:30:45Z",
+    ends_at: "2026-12-20T16:59:59Z",
+  };
+  const unusedUnchanged = buildSellerVoucherUpdatePayload(
+    {
+      name: "Mã mới đổi tên",
+      discountType: "PERCENT",
+      value: 15,
+      maxDiscountVnd: 50000,
+      minOrderVnd: 200000,
+      quota: 60,
+      perUserLimit: 2,
+      budgetVnd: 1500000,
+      startsAtLocal: isoToVnLocalInput(unusedVoucher.starts_at),
+      endsAtLocal: isoToVnLocalInput(unusedVoucher.ends_at),
+    },
+    unusedVoucher
+  );
+  assert.equal(unusedUnchanged.ok, true);
+  if (unusedUnchanged.ok) {
+    assert.equal("starts_at" in unusedUnchanged.payload, false);
+    assert.equal("ends_at" in unusedUnchanged.payload, false);
+    assert.equal(unusedUnchanged.payload.discount_percent, 15);
+    assert.equal(unusedUnchanged.payload.value_vnd, 0);
+  }
+
+  const unusedChanged = buildSellerVoucherUpdatePayload(
+    {
+      name: "Mã mới đổi lịch",
+      discountType: "FIXED",
+      value: 25000,
+      maxDiscountVnd: 99999,
+      minOrderVnd: 200000,
+      quota: 60,
+      perUserLimit: 2,
+      budgetVnd: 1500000,
+      startsAtLocal: "2026-12-11T09:00",
+      endsAtLocal: "2026-12-25T23:59",
+    },
+    unusedVoucher
+  );
+  assert.equal(unusedChanged.ok, true);
+  if (unusedChanged.ok) {
+    assert.equal(unusedChanged.payload.starts_at, "2026-12-11T02:00:00.000Z");
+    assert.equal(unusedChanged.payload.ends_at, "2026-12-25T16:59:00.000Z");
+    assert.equal(unusedChanged.payload.max_discount_vnd, 0);
+  }
+
+  // 5. Active shop discount program with non-zero seconds: editing name/items/ends_at omits unchanged starts_at
+  const activeProgram = {
+    id: "prog-1",
+    status: "ACTIVE",
+    starts_at: "2026-12-01T02:15:37Z",
+    ends_at: "2026-12-31T16:59:59Z",
+  };
+  const progItems = [{ sku_id: "sku-1", discounted_price_vnd: 120000, per_user_limit: 2 }];
+  const progRenameOnly = buildSellerDiscountProgramUpdatePayload(
+    {
+      name: "Ưu đãi mùa đông mới",
+      startsAtLocal: isoToVnLocalInput(activeProgram.starts_at),
+      endsAtLocal: isoToVnLocalInput(activeProgram.ends_at),
+      items: progItems,
+    },
+    activeProgram
+  );
+  assert.equal(progRenameOnly.ok, true);
+  if (progRenameOnly.ok) {
+    assert.equal("starts_at" in progRenameOnly.payload, false);
+    assert.equal("ends_at" in progRenameOnly.payload, false);
+    assert.equal(progRenameOnly.payload.name, "Ưu đãi mùa đông mới");
+    assert.equal(progRenameOnly.payload.replace_items, true);
+  }
+
+  const progExtendEnd = buildSellerDiscountProgramUpdatePayload(
+    {
+      name: "Ưu đãi mùa đông kéo dài",
+      startsAtLocal: isoToVnLocalInput(activeProgram.starts_at),
+      endsAtLocal: "2027-01-05T23:59",
+      items: progItems,
+    },
+    activeProgram
+  );
+  assert.equal(progExtendEnd.ok, true);
+  if (progExtendEnd.ok) {
+    assert.equal("starts_at" in progExtendEnd.payload, false);
+    assert.equal(progExtendEnd.payload.ends_at, "2027-01-05T16:59:00.000Z");
+  }
+
+  // 6. Active shop discount program rejects changing starts_at
+  const progChangeActiveStart = buildSellerDiscountProgramUpdatePayload(
+    {
+      name: "Ưu đãi sửa giờ bắt đầu",
+      startsAtLocal: "2026-12-02T09:00",
+      endsAtLocal: isoToVnLocalInput(activeProgram.ends_at),
+      items: progItems,
+    },
+    activeProgram
+  );
+  assert.equal(progChangeActiveStart.ok, false);
 });

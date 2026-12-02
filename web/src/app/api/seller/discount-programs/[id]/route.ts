@@ -31,9 +31,27 @@ export const PUT = apiRoute<RouteCtx>(
 
     const raw = await readJson<UpdateDiscountProgramBody>(req);
     const name = typeof raw?.name === "string" ? raw.name.trim() : "";
-    const startsAt = typeof raw?.starts_at === "string" ? raw.starts_at.trim() : "";
-    const endsAt = typeof raw?.ends_at === "string" ? raw.ends_at.trim() : "";
-    if (name.length < 3 || name.length > 150 || !startsAt || !endsAt) {
+    if (name.length < 3 || name.length > 150) {
+      throw new GatewayError("invalid", "INVALID_DISCOUNT_PROGRAM");
+    }
+
+    let startsAt: string | undefined;
+    if (raw && "starts_at" in raw && raw.starts_at !== undefined) {
+      const clean = typeof raw.starts_at === "string" ? raw.starts_at.trim() : "";
+      if (!clean || !Number.isFinite(Date.parse(clean))) {
+        throw new GatewayError("invalid", "INVALID_DISCOUNT_PROGRAM");
+      }
+      startsAt = clean;
+    }
+    let endsAt: string | undefined;
+    if (raw && "ends_at" in raw && raw.ends_at !== undefined) {
+      const clean = typeof raw.ends_at === "string" ? raw.ends_at.trim() : "";
+      if (!clean || !Number.isFinite(Date.parse(clean))) {
+        throw new GatewayError("invalid", "INVALID_DISCOUNT_PROGRAM");
+      }
+      endsAt = clean;
+    }
+    if (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) {
       throw new GatewayError("invalid", "INVALID_DISCOUNT_PROGRAM");
     }
 
@@ -54,17 +72,19 @@ export const PUT = apiRoute<RouteCtx>(
         })
       : undefined;
 
+    const gatewayBody: Record<string, unknown> = {
+      name,
+      items,
+      replace_items: replaceItems,
+    };
+    if (startsAt !== undefined) gatewayBody.starts_at = startsAt;
+    if (endsAt !== undefined) gatewayBody.ends_at = endsAt;
+
     const data = await gw<{ program: GwShopDiscountProgram; warnings?: string[] }>(
       `/api/v1/seller/discount-programs/${encodeURIComponent(programId)}`,
       {
         method: "PUT",
-        body: {
-          name,
-          starts_at: startsAt,
-          ends_at: endsAt,
-          items,
-          replace_items: replaceItems,
-        },
+        body: gatewayBody,
       }
     );
     return Response.json(data, { headers: { "Cache-Control": "no-store" } });

@@ -58,6 +58,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { formatDateTimeVi, formatDiscountPercent, formatInt, formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { isoToVnLocalInput, localVnInputToIso } from "@/features/admin/adminMeta";
 import { formatPromotionErrorMessage } from "@/features/checkout/messages";
 import { useSellerContext } from "./SellerShell";
 import { PromotionsDiscountProgramsTab } from "./PromotionsDiscountProgramsTab";
@@ -70,6 +71,7 @@ import type {
   GwShopDiscountProgram,
 } from "./sellerApiTypes";
 import {
+  buildSellerVoucherUpdatePayload,
   canEditVoucherField,
   getFlashItemStatusMeta,
   parseUiState,
@@ -78,11 +80,6 @@ import {
 
 type PromoTab = "vouchers" | "programs" | "flash";
 type FlashItemStatusFilter = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
-
-function toDatetimeLocalValue(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 function flashStatusOf(fs: GwFlashSale, nowMs: number): "ended" | "live" | "upcoming" {
   const start = fs.starts_at ? Date.parse(fs.starts_at) : 0;
@@ -203,9 +200,9 @@ export function SellerPromotionsClient({
   const [flashStatusFilter, setFlashStatusFilter] = useState<FlashItemStatusFilter>("ALL");
 
   const [nowMs] = useState<number>(() => serverNowMs ?? Date.now());
-  const defaultStarts = useMemo(() => toDatetimeLocalValue(new Date(nowMs)), [nowMs]);
+  const defaultStarts = useMemo(() => isoToVnLocalInput(new Date(nowMs).toISOString()), [nowMs]);
   const defaultEnds = useMemo(
-    () => toDatetimeLocalValue(new Date(nowMs + 14 * 24 * 3600 * 1000)),
+    () => isoToVnLocalInput(new Date(nowMs + 14 * 24 * 3600 * 1000).toISOString()),
     [nowMs]
   );
 
@@ -370,8 +367,8 @@ export function SellerPromotionsClient({
     setVQuota(String(v.quota));
     setVPerUser(String(v.per_user_limit || 1));
     setVBudget(String(v.budget_vnd ?? 0));
-    setVStartsAt(v.starts_at ? toDatetimeLocalValue(new Date(v.starts_at)) : defaultStarts);
-    setVEndsAt(v.ends_at ? toDatetimeLocalValue(new Date(v.ends_at)) : defaultEnds);
+    setVStartsAt(v.starts_at ? isoToVnLocalInput(v.starts_at) || defaultStarts : defaultStarts);
+    setVEndsAt(v.ends_at ? isoToVnLocalInput(v.ends_at) || defaultEnds : defaultEnds);
     setVError(null);
     setShowVoucherForm(true);
   };
@@ -393,70 +390,35 @@ export function SellerPromotionsClient({
     const budgetVnd = Math.max(0, Math.trunc(Number(vBudget) || 0));
     const maxDisc = vType === "PERCENT" ? Math.max(0, Math.trunc(Number(vMaxDiscount) || 0)) : 0;
 
-    if (!editingVoucher && code.length < 3) {
-      setVError("Mã giảm giá cần tối thiểu 3 ký tự liền nhau.");
-      return;
-    }
-    if ((!editingVoucher || editingVoucher.used_count === 0) && vType === "FIXED" && val < 1000) {
-      setVError("Mức giảm cố định tối thiểu 1.000₫.");
-      return;
-    }
-    if (
-      (!editingVoucher || editingVoucher.used_count === 0) &&
-      vType === "PERCENT" &&
-      (val < 1 || val > 90)
-    ) {
-      setVError("Mức giảm phần trăm hợp lệ từ 1% đến 90%.");
-      return;
-    }
-    if (quota < 1) {
-      setVError("Tổng lượt phát hành tối thiểu 1 suất.");
-      return;
-    }
-    if (editingVoucher && quota < editingVoucher.used_count) {
-      setVError(
-        `Tổng lượt mới không được nhỏ hơn số lượt đã dùng (${formatInt(editingVoucher.used_count)}).`
-      );
-      return;
-    }
-    const startDate = new Date(vStartsAt);
-    const endDate = new Date(vEndsAt);
-    if (
-      Number.isNaN(startDate.getTime()) ||
-      Number.isNaN(endDate.getTime()) ||
-      endDate <= startDate
-    ) {
-      setVError("Thời điểm kết thúc phải sau thời điểm bắt đầu.");
-      return;
-    }
-
-    setVError(null);
-    setVBusy(true);
-    try {
-      const discountLabel = vType === "FIXED" ? formatVnd(val) : `${val}%`;
-      const displayName = vName.trim() || `Giảm ${discountLabel} đơn từ ${formatVnd(minOrder)}`;
-
-      if (editingVoucher) {
-        const updatePayload: Record<string, unknown> = {
-          name: displayName,
+    if (editingVoucher) {
+      const built = buildSellerVoucherUpdatePayload(
+        {
+          name: vName,
+          discountType: vType,
+          value: val,
+          maxDiscountVnd: maxDisc,
+          minOrderVnd: minOrder,
           quota,
-          budget_vnd: budgetVnd,
-          ends_at: endDate.toISOString(),
-        };
-        if (editingVoucher.used_count === 0) {
-          updatePayload.discount_type = vType;
-          updatePayload.value_vnd = vType === "FIXED" ? val : 0;
-          updatePayload.discount_percent = vType === "PERCENT" ? val : 0;
-          updatePayload.max_discount_vnd = maxDisc;
-          updatePayload.min_order_vnd = minOrder;
-          updatePayload.per_user_limit = perUser;
-          updatePayload.starts_at = startDate.toISOString();
-        }
+          perUserLimit: perUser,
+          budgetVnd,
+          startsAtLocal: vStartsAt,
+          endsAtLocal: vEndsAt,
+        },
+        editingVoucher
+      );
+      if (!built.ok) {
+        setVError(built.error);
+        return;
+      }
+
+      setVError(null);
+      setVBusy(true);
+      try {
         const res = await api<{ voucher?: GwSellerVoucher }>(
           `/api/seller/vouchers/${encodeURIComponent(editingVoucher.id)}`,
           {
             method: "PUT",
-            body: updatePayload,
+            body: built.payload,
           }
         );
         if (res.voucher) {
@@ -467,33 +429,74 @@ export function SellerPromotionsClient({
         resetVoucherForm();
         setShowVoucherForm(false);
         showToast(`Đã cập nhật mã giảm giá ${editingVoucher.code}.`);
-      } else {
-        const res = await api<{ voucher?: GwSellerVoucher }>("/api/seller/vouchers", {
-          method: "POST",
-          body: {
-            code,
-            name: displayName,
-            discount_type: vType,
-            value_vnd: vType === "FIXED" ? val : 0,
-            discount_percent: vType === "PERCENT" ? val : 0,
-            max_discount_vnd: maxDisc,
-            min_order_vnd: minOrder,
-            quota,
-            per_user_limit: perUser,
-            budget_vnd: budgetVnd,
-            starts_at: startDate.toISOString(),
-            ends_at: endDate.toISOString(),
-          },
-        });
-        if (res.voucher) {
-          setVouchers((prev) => [res.voucher!, ...prev]);
-        } else {
-          await reloadVouchers();
-        }
-        resetVoucherForm();
-        setShowVoucherForm(false);
-        showToast(`Đã tạo mã giảm giá ${code}.`);
+      } catch (err) {
+        setVError(
+          formatPromotionErrorMessage(
+            err,
+            "seller_voucher",
+            "Không thể lưu mã giảm giá. Vui lòng thử lại."
+          )
+        );
+      } finally {
+        setVBusy(false);
       }
+      return;
+    }
+
+    if (code.length < 3) {
+      setVError("Mã giảm giá cần tối thiểu 3 ký tự liền nhau.");
+      return;
+    }
+    if (vType === "FIXED" && val < 1000) {
+      setVError("Mức giảm cố định tối thiểu 1.000₫.");
+      return;
+    }
+    if (vType === "PERCENT" && (val < 1 || val > 90)) {
+      setVError("Mức giảm phần trăm hợp lệ từ 1% đến 90%.");
+      return;
+    }
+    if (quota < 1) {
+      setVError("Tổng lượt phát hành tối thiểu 1 suất.");
+      return;
+    }
+    const startIso = localVnInputToIso(vStartsAt);
+    const endIso = localVnInputToIso(vEndsAt);
+    if (!startIso || !endIso || Date.parse(endIso) <= Date.parse(startIso)) {
+      setVError("Thời điểm kết thúc phải sau thời điểm bắt đầu.");
+      return;
+    }
+
+    setVError(null);
+    setVBusy(true);
+    try {
+      const discountLabel = vType === "FIXED" ? formatVnd(val) : `${val}%`;
+      const displayName = vName.trim() || `Giảm ${discountLabel} đơn từ ${formatVnd(minOrder)}`;
+
+      const res = await api<{ voucher?: GwSellerVoucher }>("/api/seller/vouchers", {
+        method: "POST",
+        body: {
+          code,
+          name: displayName,
+          discount_type: vType,
+          value_vnd: vType === "FIXED" ? val : 0,
+          discount_percent: vType === "PERCENT" ? val : 0,
+          max_discount_vnd: maxDisc,
+          min_order_vnd: minOrder,
+          quota,
+          per_user_limit: perUser,
+          budget_vnd: budgetVnd,
+          starts_at: startIso,
+          ends_at: endIso,
+        },
+      });
+      if (res.voucher) {
+        setVouchers((prev) => [res.voucher!, ...prev]);
+      } else {
+        await reloadVouchers();
+      }
+      resetVoucherForm();
+      setShowVoucherForm(false);
+      showToast(`Đã tạo mã giảm giá ${code}.`);
     } catch (err) {
       setVError(
         formatPromotionErrorMessage(
@@ -1380,7 +1383,16 @@ export function SellerPromotionsClient({
                     <Input
                       id="v-quota"
                       type="number"
-                      min={editingVoucher ? Math.max(1, editingVoucher.used_count) : 1}
+                      min={
+                        editingVoucher
+                          ? Math.max(
+                              1,
+                              editingVoucher.used_count > 0
+                                ? editingVoucher.quota
+                                : editingVoucher.used_count
+                            )
+                          : 1
+                      }
                       step={1}
                       value={vQuota}
                       onChange={(e) => setVQuota(e.target.value)}
@@ -1410,10 +1422,21 @@ export function SellerPromotionsClient({
                     <Input
                       id="v-budget"
                       type="number"
-                      min={0}
+                      min={
+                        editingVoucher &&
+                        editingVoucher.used_count > 0 &&
+                        (editingVoucher.budget_vnd ?? 0) > 0
+                          ? editingVoucher.budget_vnd
+                          : 0
+                      }
                       step={1}
                       value={vBudget}
                       onChange={(e) => setVBudget(e.target.value)}
+                      disabled={
+                        Boolean(editingVoucher) &&
+                        editingVoucher!.used_count > 0 &&
+                        (editingVoucher!.budget_vnd ?? 0) === 0
+                      }
                       className="tabular-nums"
                     />
                   </Field>

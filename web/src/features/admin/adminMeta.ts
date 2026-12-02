@@ -36,4 +36,23 @@ export function isoToVnLocalInput(iso: string | null | undefined): string {
   return `${p.dateKey}T${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
 }
 
+/**
+ * Compares a minute-resolution `<input type="datetime-local">` value (Vietnam time, UTC+7)
+ * against the stored ISO-8601 timestamp from the backend.
+ * Returns `undefined` when unchanged so PUT payloads omit the field and the backend preserves
+ * the exact stored timestamp (including seconds/sub-seconds truncated by `<input type="datetime-local">`).
+ * Returns the converted UTC ISO timestamp (or `""` if cleared/invalid) when modified.
+ */
+export function resolveSubmitVnDatetimeLocal(
+  localValue: string,
+  originalIso: string | null | undefined
+): string | undefined {
+  const trimmedLocal = localValue.trim();
+  const trimmedOriginal = (originalIso ?? "").trim();
+  if (trimmedOriginal && trimmedLocal && trimmedLocal === isoToVnLocalInput(trimmedOriginal)) {
+    return undefined;
+  }
+  return localVnInputToIso(trimmedLocal);
+}
+
 export { formatShortTimeDateVi };

@@ -52,9 +52,14 @@ import {
 } from "@/components/ui/table";
 import { api, getErrorMessage } from "@/lib/api";
 import { formatDateTimeVi, formatDiscountPercent, formatInt, formatVnd } from "@/lib/format";
+import { isoToVnLocalInput, localVnInputToIso } from "@/features/admin/adminMeta";
 import { formatPromotionErrorMessage } from "@/features/checkout/messages";
 import type { GwSellerProduct, GwSellerSku, GwShopDiscountProgram } from "./sellerApiTypes";
-import { getDiscountProgramStatusMeta, translateShopDiscountWarning } from "./types";
+import {
+  buildSellerDiscountProgramUpdatePayload,
+  getDiscountProgramStatusMeta,
+  translateShopDiscountWarning,
+} from "./types";
 
 interface Props {
   shopName: string;
@@ -71,11 +76,6 @@ interface DraftItemRow {
   sku_id: string;
   discounted_price_vnd: string;
   per_user_limit: string;
-}
-
-function toDatetimeLocalValue(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function programStatusTone(status: string): StatusTone {
@@ -108,11 +108,12 @@ export function PromotionsDiscountProgramsTab({
   const [serverWarnings, setServerWarnings] = useState<string[]>([]);
 
   // Create / Edit state
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingProgram, setEditingProgram] = useState<GwShopDiscountProgram | null>(null);
+  const editingId = editingProgram?.id ?? null;
   const [name, setName] = useState("");
-  const [startsAt, setStartsAt] = useState(() => toDatetimeLocalValue(new Date()));
+  const [startsAt, setStartsAt] = useState(() => isoToVnLocalInput(new Date().toISOString()));
   const [endsAt, setEndsAt] = useState(() =>
-    toDatetimeLocalValue(new Date(Date.now() + 7 * 24 * 3600 * 1000))
+    isoToVnLocalInput(new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString())
   );
   const [draftItems, setDraftItems] = useState<DraftItemRow[]>([]);
   const [quickPct, setQuickPct] = useState("15");
@@ -177,10 +178,10 @@ export function PromotionsDiscountProgramsTab({
   }, [showForm, editingId, draftItems.length, selectableSkus]);
 
   const resetForm = useCallback(() => {
-    setEditingId(null);
+    setEditingProgram(null);
     setName("");
-    setStartsAt(toDatetimeLocalValue(new Date()));
-    setEndsAt(toDatetimeLocalValue(new Date(Date.now() + 7 * 24 * 3600 * 1000)));
+    setStartsAt(isoToVnLocalInput(new Date().toISOString()));
+    setEndsAt(isoToVnLocalInput(new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()));
     setDraftItems([]);
     setFormError(null);
   }, []);
@@ -192,17 +193,15 @@ export function PromotionsDiscountProgramsTab({
   }, [showForm, resetForm]);
 
   const handleStartEdit = (program: GwShopDiscountProgram) => {
-    setEditingId(program.id);
+    setEditingProgram(program);
     setName(program.name);
     setStartsAt(
-      program.starts_at
-        ? toDatetimeLocalValue(new Date(program.starts_at))
-        : toDatetimeLocalValue(new Date())
+      (program.starts_at ? isoToVnLocalInput(program.starts_at) : "") ||
+        isoToVnLocalInput(new Date().toISOString())
     );
     setEndsAt(
-      program.ends_at
-        ? toDatetimeLocalValue(new Date(program.ends_at))
-        : toDatetimeLocalValue(new Date(Date.now() + 7 * 24 * 3600 * 1000))
+      (program.ends_at ? isoToVnLocalInput(program.ends_at) : "") ||
+        isoToVnLocalInput(new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString())
     );
     setDraftItems(
       (program.items ?? []).map((it) => ({
@@ -250,16 +249,6 @@ export function PromotionsDiscountProgramsTab({
       setFormError("Tên chương trình giảm giá cần tối thiểu 3 ký tự.");
       return;
     }
-    const startDate = new Date(startsAt);
-    const endDate = new Date(endsAt);
-    if (
-      Number.isNaN(startDate.getTime()) ||
-      Number.isNaN(endDate.getTime()) ||
-      endDate <= startDate
-    ) {
-      setFormError("Thời điểm kết thúc phải sau thời điểm bắt đầu.");
-      return;
-    }
     if (draftItems.length === 0) {
       setFormError("Vui lòng chọn ít nhất 1 biến thể SKU tham gia chương trình.");
       return;
@@ -303,6 +292,37 @@ export function PromotionsDiscountProgramsTab({
       });
     }
 
+    let requestBody: Record<string, unknown>;
+    if (editingProgram) {
+      const built = buildSellerDiscountProgramUpdatePayload(
+        {
+          name: cleanName,
+          startsAtLocal: startsAt,
+          endsAtLocal: endsAt,
+          items: payloadItems,
+        },
+        editingProgram
+      );
+      if (!built.ok) {
+        setFormError(built.error);
+        return;
+      }
+      requestBody = built.payload;
+    } else {
+      const startIso = localVnInputToIso(startsAt);
+      const endIso = localVnInputToIso(endsAt);
+      if (!startIso || !endIso || Date.parse(endIso) <= Date.parse(startIso)) {
+        setFormError("Thời điểm kết thúc phải sau thời điểm bắt đầu.");
+        return;
+      }
+      requestBody = {
+        name: cleanName,
+        starts_at: startIso,
+        ends_at: endIso,
+        items: payloadItems,
+      };
+    }
+
     setFormError(null);
     setSubmitting(true);
     try {
@@ -311,25 +331,14 @@ export function PromotionsDiscountProgramsTab({
             `/api/seller/discount-programs/${encodeURIComponent(editingId)}`,
             {
               method: "PUT",
-              body: {
-                name: cleanName,
-                starts_at: startDate.toISOString(),
-                ends_at: endDate.toISOString(),
-                items: payloadItems,
-                replace_items: true,
-              },
+              body: requestBody,
             }
           )
         : await api<{ program?: GwShopDiscountProgram; warnings?: string[] }>(
             "/api/seller/discount-programs",
             {
               method: "POST",
-              body: {
-                name: cleanName,
-                starts_at: startDate.toISOString(),
-                ends_at: endDate.toISOString(),
-                items: payloadItems,
-              },
+              body: requestBody,
             }
           );
 
@@ -716,6 +725,7 @@ export function PromotionsDiscountProgramsTab({
                           type="datetime-local"
                           value={startsAt}
                           onChange={(e) => setStartsAt(e.target.value)}
+                          disabled={editingProgram?.status?.toUpperCase() === "ACTIVE"}
                           required
                         />
                       </Field>

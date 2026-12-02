@@ -64,11 +64,19 @@ export const PUT = apiRoute<RouteCtx>(
     if (raw?.budget_vnd !== undefined) {
       body.budget_vnd = Math.max(0, Math.trunc(Number(raw.budget_vnd) || 0));
     }
-    if (typeof raw?.starts_at === "string" && raw.starts_at.trim()) {
-      body.starts_at = raw.starts_at.trim();
+    if (raw && "starts_at" in raw && raw.starts_at !== undefined) {
+      const s = typeof raw.starts_at === "string" ? raw.starts_at.trim() : "";
+      if (!s || !Number.isFinite(Date.parse(s))) {
+        throw new GatewayError("invalid", "INVALID_VOUCHER");
+      }
+      body.starts_at = s;
     }
-    if (typeof raw?.ends_at === "string" && raw.ends_at.trim()) {
-      body.ends_at = raw.ends_at.trim();
+    if (raw && "ends_at" in raw && raw.ends_at !== undefined) {
+      const e = typeof raw.ends_at === "string" ? raw.ends_at.trim() : "";
+      if (!e || !Number.isFinite(Date.parse(e))) {
+        throw new GatewayError("invalid", "INVALID_VOUCHER");
+      }
+      body.ends_at = e;
     }
 
     const data = await gw<{ voucher: GwSellerVoucher }>(

@@ -1,7 +1,7 @@
 // Pure validation and display helpers for Admin Flash Sale (/admin/flash-sale).
 // Zero I/O, zero DOM, safe for server components, route handlers, client components, and Node tests.
 import { formatInt } from "../../lib/format.ts";
-import { isoToVnLocalInput, localVnInputToIso, type PillTone } from "./adminMeta.ts";
+import { localVnInputToIso, resolveSubmitVnDatetimeLocal, type PillTone } from "./adminMeta.ts";
 import type {
   AdminVoucherDiscountType,
   AdminVoucherScope,
@@ -619,23 +619,7 @@ export function createLatestRequestGuard(): LatestRequestGuard {
   };
 }
 
-/**
- * Returns `undefined` when the user did not modify the minute-resolution `<input type="datetime-local">`
- * field compared to `originalIso`, so `PUT /api/admin/vouchers/[id]` omits the field and backend
- * preserves the exact database timestamp (including sub-second precision stripped by gateway RFC3339).
- * Returns the converted ISO timestamp (or `""` if cleared/invalid) when modified.
- */
-export function resolveVoucherSubmitTimestamp(
-  localValue: string,
-  originalIso: string | null | undefined
-): string | undefined {
-  const trimmedLocal = localValue.trim();
-  const trimmedOriginal = (originalIso ?? "").trim();
-  if (trimmedOriginal && trimmedLocal && trimmedLocal === isoToVnLocalInput(trimmedOriginal)) {
-    return undefined;
-  }
-  return localVnInputToIso(trimmedLocal);
-}
+export { resolveSubmitVnDatetimeLocal as resolveVoucherSubmitTimestamp };
 
 /**
  * Builds the raw POST /api/admin/vouchers payload from form state.
@@ -689,7 +673,7 @@ export function buildAdminVoucherUpdatePayload(
       : form.budgetVnd.trim() === ""
         ? 0
         : parseStrictWholeNumber(form.budgetVnd);
-  const endsIso = resolveVoucherSubmitTimestamp(form.endLocal, editingVoucher.ends_at);
+  const endsIso = resolveSubmitVnDatetimeLocal(form.endLocal, editingVoucher.ends_at);
 
   if (isUsed) {
     return {
@@ -700,7 +684,7 @@ export function buildAdminVoucherUpdatePayload(
     };
   }
 
-  const startsIso = resolveVoucherSubmitTimestamp(form.startLocal, editingVoucher.starts_at);
+  const startsIso = resolveSubmitVnDatetimeLocal(form.startLocal, editingVoucher.starts_at);
   return {
     name: form.name.trim(),
     discount_type: form.discountType,
