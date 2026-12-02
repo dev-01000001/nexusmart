@@ -52,6 +52,7 @@ import { useSellerContext } from "./SellerShell";
 import { SellerSiteStatus } from "./SellerSiteStatus";
 import {
   computeSellerNetReceivable,
+  countSellerGmvOrders,
   getNextBackendOrderAction,
   getSellerOrderStatusMeta,
   summarizeOrderItems,
@@ -781,7 +782,7 @@ export function SellerOverviewClient({
 
                 <KpiChartCard
                   title="Tổng giá trị đơn hàng"
-                  tooltip="Tổng giá trị hàng hóa phát sinh trong khoảng ngày đã chọn trước khi trừ phí nền tảng và thanh toán."
+                  tooltip="Tổng giá trị hàng hóa của các đơn hợp lệ (không tính đơn chờ thanh toán, đã hủy hoặc đã trả hàng) trong khoảng ngày đã chọn, trước khi trừ phí nền tảng và thanh toán."
                   value={formatVnd(report.gmv_vnd)}
                   chart={
                     dailyPoints.length > 0 ? (
@@ -805,7 +806,7 @@ export function SellerOverviewClient({
                       </p>
                     )
                   }
-                  footer={`${formatInt(report.total_orders)} đơn trong kỳ · ${formatDateVi(fromDate)} → ${formatDateVi(toDate)}`}
+                  footer={`${formatInt(countSellerGmvOrders(report))} đơn hợp lệ · ${formatDateVi(fromDate)} → ${formatDateVi(toDate)}`}
                 />
 
                 <KpiChartCard

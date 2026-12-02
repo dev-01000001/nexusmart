@@ -25,6 +25,7 @@ import { GATEWAY_PAYMENT_METHOD_LABELS } from "../../lib/format.ts";
 import {
   computeSellerNetReceivable,
   computeSellerOrderDeductions,
+  countSellerGmvOrders,
   extractSellerUnreadChatCount,
   formatPaymentMethodVi,
   formatPaymentStatusVi,
@@ -844,4 +845,52 @@ test("manager-18: mobile 390 seller order/return cards keep full order codes, un
 
   // Returns mobile card labels Hoàn: without inline `·` next to Money
   assert.ok(returnsSrc.includes("Hoàn:"));
+});
+
+test("qa-order4-10: countSellerGmvOrders matches SQL GMV filter (excludes PENDING, CANCELLED, RETURNED)", () => {
+  // Real bep-nho-tien-ich case: 13 total orders, 5 cancelled => 8 valid GMV orders
+  assert.equal(
+    countSellerGmvOrders({
+      total_orders: 13,
+      cancelled_orders: 5,
+      returned_orders: 0,
+      orders_by_status: [
+        { status: "CONFIRMED", count: 1 },
+        { status: "PREPARING", count: 1 },
+        { status: "DELIVERED", count: 1 },
+        { status: "COMPLETED", count: 5 },
+        { status: "CANCELLED", count: 5 },
+      ],
+    }),
+    8
+  );
+
+  // Excludes PENDING, CANCELLED, RETURNED (case-insensitive & proto prefix safe)
+  assert.equal(
+    countSellerGmvOrders({
+      total_orders: 16,
+      cancelled_orders: 5,
+      returned_orders: 1,
+      orders_by_status: [
+        { status: "ORDER_STATUS_PENDING", count: 2 },
+        { status: "confirmed", count: 3 },
+        { status: "SHIPPING", count: 2 },
+        { status: "COMPLETED", count: 3 },
+        { status: "CANCELLED", count: 5 },
+        { status: "RETURNED", count: 1 },
+      ],
+    }),
+    8
+  );
+
+  // Fallback when orders_by_status is absent/empty
+  assert.equal(
+    countSellerGmvOrders({
+      total_orders: 176,
+      cancelled_orders: 117,
+      returned_orders: 4,
+      orders_by_status: [],
+    }),
+    55
+  );
 });

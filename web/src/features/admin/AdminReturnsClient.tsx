@@ -15,7 +15,6 @@ import {
 import {
   EmptyState,
   ErrorState,
-  IndexRowCard,
   IndexTable,
   MetricStrip,
   Money,
@@ -1138,40 +1137,42 @@ function ReturnsWorkspace({
               </Table>
             </div>
 
-            <div className="md:hidden">
+            <div className="divide-y divide-border md:hidden">
               {filteredItems.map((item) => {
                 const meta = getAdminReturnStatusMeta(item.status);
+                const orderLabel = `Đơn ${item.order_code || item.order_id.slice(0, 8)}`;
                 return (
-                  <IndexRowCard
+                  <button
                     key={item.id}
-                    title={`Đơn ${item.order_code || item.order_id.slice(0, 8)}`}
-                    badge={
+                    type="button"
+                    onClick={() => openReturnSheet(item)}
+                    className="block w-full space-y-1.5 px-4 py-3 text-left transition-colors hover:bg-accent/55"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
+                        {orderLabel}
+                      </span>
                       <StatusBadge tone={adminReturnStatusTone(item.status)}>
                         {meta.label}
                       </StatusBadge>
-                    }
-                    meta={
-                      <>
-                        <span className="tabular-nums">
-                          {item.refund_amount_vnd > 0
-                            ? formatVnd(item.refund_amount_vnd)
-                            : EMPTY_DASH}
-                        </span>
-                        {item.created_at && (
-                          <>
-                            <span>·</span>
-                            <span className="tabular-nums">
-                              {formatShortTimeDateVi(item.created_at)}
-                            </span>
-                          </>
-                        )}
-                        <span className="line-clamp-1 basis-full">
-                          {item.dispute_reason || item.reason || "Chưa có lý do"}
-                        </span>
-                      </>
-                    }
-                    onClick={() => openReturnSheet(item)}
-                  />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                      <span>
+                        {item.refund_amount_vnd > 0
+                          ? formatVnd(item.refund_amount_vnd)
+                          : EMPTY_DASH}
+                      </span>
+                      {item.created_at ? (
+                        <>
+                          <span>·</span>
+                          <span>{formatShortTimeDateVi(item.created_at)}</span>
+                        </>
+                      ) : null}
+                    </div>
+                    <p className="line-clamp-1 text-xs text-muted-foreground">
+                      {item.dispute_reason || item.reason || "Chưa có lý do"}
+                    </p>
+                  </button>
                 );
               })}
             </div>

@@ -869,6 +869,45 @@ export function formatSellerMobileCardMeta(parts: readonly (string | null | unde
     .join(" · ");
 }
 
+const GMV_EXCLUDED_STATUSES = new Set([
+  "PENDING",
+  "PENDING_PAYMENT",
+  "CANCELLED",
+  "CANCELED",
+  "RETURNED",
+]);
+
+/**
+ * Counts the exact orders contributing to `report.gmv_vnd`, mirroring `services/order/queries/orders.sql`
+ * (`status NOT IN ('PENDING', 'CANCELLED', 'RETURNED')`) (qa-order4-10).
+ */
+export function countSellerGmvOrders(
+  report: Pick<GwSellerReport, "total_orders" | "cancelled_orders" | "returned_orders"> & {
+    orders_by_status?: readonly GwSellerReportStatusCount[] | null;
+  }
+): number {
+  const rows = report.orders_by_status ?? [];
+  if (rows.length > 0) {
+    let count = 0;
+    for (const row of rows) {
+      const normalized = (row.status ?? "")
+        .trim()
+        .toUpperCase()
+        .replace(/^ORDER_STATUS_/, "");
+      if (!GMV_EXCLUDED_STATUSES.has(normalized)) {
+        count += Math.max(0, Math.trunc(row.count || 0));
+      }
+    }
+    return count;
+  }
+  return Math.max(
+    0,
+    Math.trunc(report.total_orders || 0) -
+      Math.trunc(report.cancelled_orders || 0) -
+      Math.trunc(report.returned_orders || 0)
+  );
+}
+
 export function resolvePresentationShopKey(shopName?: string): string {
   const lower = (shopName ?? "").toLowerCase();
   if (lower.includes("sài gòn") || lower.includes("sai gon")) return "shop-sai-gon";
