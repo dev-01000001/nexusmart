@@ -1,4 +1,4 @@
-# QA explorer — rà từng luồng bằng trình duyệt thật, tìm lỗi vặt (đợt 3, 02/12)
+# QA explorer — rà từng luồng bằng trình duyệt thật, tìm lỗi vặt (đợt 4, 02/12 chiều)
 
 Đọc trước: `AGENTS.md`, `.agents/briefs/thuat-ngu-chuan/glossary.md`, `docs/spec.md` (use case của vai trò bạn), `web/FEATURE_MATRIX.md`.
 Chủ dự án yêu cầu: "đảm bảo từng luồng không có lỗi vặt gì". Bạn là người kiểm thử khó tính: đi hết từng luồng như người dùng thật, ở cả
@@ -11,7 +11,8 @@ Chủ dự án yêu cầu: "đảm bảo từng luồng không có lỗi vặt g
 - Mailpit (lấy OTP/email): `http://127.0.0.1:48025` (API `GET /api/v1/messages`, `GET /api/v1/message/<id>`).
 - Tài khoản dev: admin `admin@nexusmart.local` / `AdminDevPassword123!`; người mua `b01@nexusmart.local` … `b20@nexusmart.local` / `BuyerDemo123!`
   (đã xác minh SĐT, có địa chỉ); `buyer@nexusmart.local` / `BuyerDemo123!`; người bán `seller@nexusmart.local` / `SellerDemo123!` và chủ các shop
-  mẫu `<email_local>@nexusmart.local` / `SellerDemo123!` (email_local trong `tools/seed/data/shops/*.json` → `seller.email_local`).
+  mẫu `<email_local>@shop-mau.nexusmart.invalid` / `SellerDemo123!` (email_local trong `tools/seed/data/shops/*.json` → `seller.email_local`,
+  vd `gom-men-lam@shop-mau.nexusmart.invalid`). Phiên đăng nhập tách theo từng site cửa hàng và host gốc: đăng nhập lại ở mỗi site là đúng thiết kế.
   Muốn tài khoản mới thì tự đăng ký (email `qa-<ngẫu nhiên>@example.com`, OTP lấy từ Mailpit).
 - Playwright: dùng bản có sẵn như `.runs/kiem-tra/crawl.mjs` (import từ `/home/tai/.npm/_npx/9833c18b2d85bc59/node_modules/playwright/index.mjs`,
   `chromium.launch({ channel: "chrome" })`). Đọc `.runs/kiem-tra/crawl.mjs` và `tests/ui-flows/lib.mjs`, `tests/ui-flows/journey.mjs` để dùng lại
@@ -36,21 +37,26 @@ Chủ dự án yêu cầu: "đảm bảo từng luồng không có lỗi vặt g
 - Console error / pageerror, request 4xx/5xx không chủ ý (401 khi chưa đăng nhập ở trang công khai là chủ ý thì thôi), request lặp vô ích.
 - Bảo mật nhìn thấy được: xem/sửa được dữ liệu người khác (đổi id trên URL), trang cần đăng nhập mở được khi chưa đăng nhập.
 
-## Đợt 3 (sau khi sửa ~60 mục) — luồng MỚI phải đi kỹ
-Người mua (site): chọn/bỏ chọn từng món + chọn tất cả trong giỏ → thanh toán chỉ món đã chọn; bỏ chọn hết → Thanh toán khoá, mở thẳng `/checkout`
-thì báo + nút về giỏ; chuông thông báo ở header (số chưa đọc, lọc nhóm, đánh dấu đã đọc/đọc tất cả, mở link); trang chủ site: khối Flash Sale (chỉ khi
-có) + "Gợi ý hôm nay"; cây danh mục (danh mục cha gồm SP danh mục con, ở trang danh mục, tìm kiếm, khối trên PDP/giỏ); lưu mã trên PDP rồi thấy trong
-`/account?tab=vouchers` mục "Ví mã đã lưu"; lịch sử tìm kiếm; đổi mật khẩu (tab Hồ sơ → bị đăng xuất → banner trên trang đăng nhập → email
-"Mật khẩu … đã được thay đổi" trong Mailpit); ảnh đại diện bằng URL; trợ lý AI: hỏi SP, thêm giỏ + xác nhận bằng nút và bằng chữ ngắn ("có", "ok"),
-câu hỏi bắt đầu bằng "Có…?" KHÔNG được tự xác nhận, tra đơn bằng mã `NM-…`, nút Hữu ích/Chưa đúng, "Gặp nhân viên" (mã yêu cầu `#HT-…`), link chính sách.
-Người bán: `/seller/profile` đổi kho lấy hàng (địa chỉ thiếu phường/xã bị mờ, xác nhận, ghi chú), hộp chat tab "Chưa trả lời" + huy hiệu chưa đọc,
-lịch sử tồn kho + lỗi nhập CSV theo dòng/cột, sinh mô tả AI khi thiếu thông tin.
-Quản trị: `/admin` biểu đồ chọn chỉ số + bảng ngày (dính tiêu đề khi cuộn), flash sale/voucher sàn (tạo/sửa mã đã dùng chỉ đổi tên/quota PHẢI lưu được,
-mã FIXED, tự làm mới 30 s), đối soát (cột thời gian, xuất CSV mở bằng Excel), nhật ký (lọc hành động/vai trò qua URL), từ khoá cấm nhóm "Vi phạm chung",
-khiếu nại (danh sách SP trong đơn).
+## Đợt 4 — luồng tiền và vòng đời đơn (ít được đi nhất), cộng soát lại luồng vừa sửa
+Mỗi luồng đi TRỌN từ đầu đến cuối qua nhiều vai trò (mở 2 trình duyệt/2 context: người mua ở site, người bán/quản trị ở host gốc) và đối chiếu số
+liệu giữa các màn (giỏ ↔ checkout ↔ đơn ↔ email ↔ thông báo ↔ màn người bán ↔ đối soát/sổ cái quản trị).
+- Đặt hàng: COD, VietQR (màn QR, hết hạn, đổi phương thức), mã giảm giá cửa hàng + mã sàn (điều kiện đơn tối thiểu, hết lượt), phí vận chuyển,
+  Flash Sale (suất, giá, không cho COD nếu luật cấm), huỷ đơn khi chờ thanh toán / đã xác nhận, đơn từ 2 shop không trộn (mỗi site một giỏ).
+- Vòng đời phía người bán: xác nhận → chuẩn bị → tạo vận đơn → giao → hoàn tất; số liệu "Tổng quan", "Đơn hàng", "Tài chính" (số dư, đối soát COD,
+  yêu cầu rút tiền) khớp nhau; thông báo + email mỗi bước cho người mua (mã đơn `NM-…`, không UUID, không tiếng Anh).
+- Trả hàng/hoàn tiền: người mua gửi yêu cầu (lý do, ảnh bằng URL) → người bán chấp nhận/từ chối (lý do gõ không dấu cũng phải hiện cho khách) →
+  khiếu nại lên quản trị → quyết định; số tiền hoàn, trạng thái ở cả 3 vai trò, sổ cái.
+- Đánh giá sau khi nhận hàng (1 lần/đơn-SP, hiện trên PDP và ở người bán), tra cứu đơn công khai `/track-order` (che thông tin).
+- Người bán: tạo/sửa SP nhiều biến thể (giá, tồn, ảnh URL), ẩn/hiện, chương trình giảm giá, voucher, Flash Sale đăng ký → quản trị duyệt → hiện ở
+  site; Thiết kế website (đổi mẫu, khối, xem trước, xuất bản) không vỡ ở 390.
+- Quản trị: duyệt shop, khoá/mở người dùng, vai trò nội bộ, phê duyệt hoàn tiền 2 người, rút tiền người bán, báo cáo.
+- Soát lại luồng vừa sửa (02/12 trưa): trợ lý thêm giỏ khi kẹp tồn (xin nhiều hơn tồn), nhập mã SKU không có chữ "SKU", "Gặp nhân viên" bấm/gõ nhiều
+  lần (không tạo ticket/tin trùng trong 10 phút), chat người bán tab "Chưa trả lời" khi shop bật trả lời tự động, chuông thông báo liên cửa hàng,
+  thẻ Flash Sale ↔ PDP `?sku=` (giá "từ", suất ≤ tồn), modal tìm kiếm 390.
 
 ## Đã biết / ngoài phạm vi — KHÔNG báo
-- Ảnh đại diện chưa gỡ được (đang hiện chú thích, backend đang thêm cờ xoá); người mua chưa tải ảnh lên được (chỉ dán URL) ở avatar/đổi trả/đánh giá/chat.
+- Người mua chưa tải ảnh lên được (chỉ dán URL) ở avatar/đổi trả/đánh giá/chat. Thông báo đơn của shop dùng tên miền riêng không có nút "Xem chi tiết"
+  khi xem từ shop khác (đã biết). Thông báo cũ tạo trước 12:30 hôm nay có link `https://…:43000` (lỗi cấu hình dev đã sửa) — chỉ xét thông báo mới.
 - Lọc "lý do" ở nhật ký và tìm ở hàng đợi đối soát chỉ lọc trong trang (có nhãn).
 - Tính năng đặc tả ghi THIẾU hẳn (yêu thích SP backend, theo dõi shop, báo cáo vi phạm, xoá tài khoản, Google login, tìm bằng ảnh, biên nhận PDF,
   nhân viên shop, trả lời đánh giá, điểm phạt shop, hàng đợi CSKH, banner trang chủ sàn) — không báo là lỗi.
