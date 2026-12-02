@@ -10,6 +10,7 @@ const { DELETE, GET } = await import("./route.ts");
 
 const SITE_HOST = "shop-gom.nexusmart.localhost";
 const SHOP_ID = "11111111-1111-4111-8111-111111111111";
+const SPOOFED_SHOP_ID = "99999999-9999-4999-8999-999999999999";
 
 function makeFakeAccessToken() {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
@@ -60,10 +61,15 @@ function installFetchMock(onHistoryCall) {
   };
 }
 
-test("GET /api/search/history returns empty list for guests without hitting gateway, and forwards JWT for buyers", async () => {
+test("GET /api/search/history returns empty list for guests without hitting gateway, and forwards JWT with Host shop_id (ignoring client shop_id)", async () => {
   const calls = [];
   const restore = installFetchMock((url, init) => {
-    calls.push({ url: url.toString(), method: init?.method, auth: init?.headers?.Authorization });
+    calls.push({
+      url: url.toString(),
+      searchParams: url.searchParams,
+      method: init?.method,
+      auth: init?.headers?.Authorization,
+    });
     return new Response(
       JSON.stringify({
         items: [
@@ -82,11 +88,14 @@ test("GET /api/search/history returns empty list for guests without hitting gate
     assert.equal(calls.length, 0);
 
     const buyerRes = await GET(
-      makeReq("GET", "/api/search/history?limit=6", { withSession: true })
+      makeReq("GET", `/api/search/history?limit=6&shop_id=${SPOOFED_SHOP_ID}`, {
+        withSession: true,
+      })
     );
     assert.equal(buyerRes.status, 200);
     assert.equal(calls.length, 1);
-    assert.ok(calls[0].url.includes("limit=6"));
+    assert.equal(calls[0].searchParams.get("limit"), "6");
+    assert.equal(calls[0].searchParams.get("shop_id"), SHOP_ID);
     assert.ok(String(calls[0].auth).startsWith("Bearer "));
     assert.deepEqual(await buyerRes.json(), {
       items: [{ id: "h-1", query: "bình gốm", created_at: "2026-12-01T10:00:00Z" }],
@@ -96,10 +105,14 @@ test("GET /api/search/history returns empty list for guests without hitting gate
   }
 });
 
-test("DELETE /api/search/history enforces session and forwards clear-all to gateway", async () => {
+test("DELETE /api/search/history enforces session and forwards Host shop_id (ignoring client shop_id)", async () => {
   const calls = [];
   const restore = installFetchMock((url, init) => {
-    calls.push({ method: init?.method, url: url.pathname });
+    calls.push({
+      method: init?.method,
+      pathname: url.pathname,
+      shopId: url.searchParams.get("shop_id"),
+    });
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -111,10 +124,14 @@ test("DELETE /api/search/history enforces session and forwards clear-all to gate
     assert.equal(unauth.status, 401);
     assert.equal(calls.length, 0);
 
-    const okRes = await DELETE(makeReq("DELETE", "/api/search/history", { withSession: true }));
+    const okRes = await DELETE(
+      makeReq("DELETE", `/api/search/history?shop_id=${SPOOFED_SHOP_ID}`, { withSession: true })
+    );
     assert.equal(okRes.status, 200);
     assert.deepEqual(await okRes.json(), { ok: true });
-    assert.deepEqual(calls, [{ method: "DELETE", url: "/api/v1/search/history" }]);
+    assert.deepEqual(calls, [
+      { method: "DELETE", pathname: "/api/v1/search/history", shopId: SHOP_ID },
+    ]);
   } finally {
     restore();
   }

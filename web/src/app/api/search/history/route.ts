@@ -21,7 +21,7 @@ interface GatewaySearchHistoryItem {
  */
 export const GET = apiRoute(
   async (req) => {
-    await requireRequestSite(req);
+    const site = await requireRequestSite(req);
     const jar = await cookies();
     const hasCookie = Boolean(jar.get(ACCESS_COOKIE)?.value || jar.get(REFRESH_COOKIE)?.value);
     if (!hasCookie) {
@@ -33,9 +33,10 @@ export const GET = apiRoute(
     const limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 ? Math.min(parsedLimit, 20) : 6;
 
     try {
+      // Host isolation: always lock shop_id to the site resolved from Host, ignoring client shop_id.
       const data = await gw<{ items?: GatewaySearchHistoryItem[] | null }>(
         "/api/v1/search/history",
-        { query: { limit } }
+        { query: { limit, shop_id: site.shopId } }
       );
       const items = (data.items ?? [])
         .filter((it): it is GatewaySearchHistoryItem => Boolean(it && typeof it.query === "string"))
@@ -61,13 +62,14 @@ export const GET = apiRoute(
   }
 );
 
-/** Clear the signed-in buyer's server search history. */
+/** Clear the signed-in buyer's server search history for the current site. */
 export const DELETE = apiRoute(
   async (req) => {
-    await requireRequestSite(req);
+    const site = await requireRequestSite(req);
     await assertSessionCookie();
     const data = await gw<{ ok?: boolean }>("/api/v1/search/history", {
       method: "DELETE",
+      query: { shop_id: site.shopId },
     });
     return Response.json({ ok: data.ok !== false }, { headers: NO_STORE });
   },
