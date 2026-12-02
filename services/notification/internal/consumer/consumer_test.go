@@ -854,3 +854,59 @@ func TestConsumerOpensConsumerSpanPropagatesDLQTraceAndRedactsOTP(t *testing.T) 
 		t.Fatalf("malformed DLQ payload leaked sensitive data: %s", string(malformed))
 	}
 }
+
+func TestConsumerPasswordChangedRoutingAndMalformedDLQ(t *testing.T) {
+	dlq := &stubDLQ{}
+	seen := map[string]bool{}
+	c := NewTestableConsumer(
+		stubProcessor{fn: func(_ context.Context, subject string, env service.Envelope) (bool, error) {
+			if subject != "user.password_changed" {
+				return false, errors.New("unexpected subject")
+			}
+			var p struct {
+				UserID string `json:"user_id"`
+			}
+			if err := json.Unmarshal(env.Payload, &p); err != nil || strings.TrimSpace(p.UserID) == "" {
+				return false, service.ErrMalformedPayload
+			}
+			if seen[env.EventID] {
+				return true, nil
+			}
+			seen[env.EventID] = true
+			return false, nil
+		}},
+		dlq,
+		dlq,
+		5,
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+
+	// Valid delivery + duplicate delivery -> both Ack, 0 DLQ records.
+	validRaw, _ := json.Marshal(service.Envelope{
+		EventID:    "evt-pw-cons-1",
+		EventType:  "user.password_changed",
+		OccurredAt: "2026-12-02T01:30:00Z",
+		Payload:    json.RawMessage(`{"user_id":"u-cons-1","changed_at":"2026-12-02T01:30:00Z","via":"change"}`),
+	})
+	m1 := &fakeMsg{subject: "user.password_changed", data: validRaw, delivered: 1}
+	c.HandleMessage(context.Background(), m1)
+	m2 := &fakeMsg{subject: "user.password_changed", data: validRaw, delivered: 2}
+	c.HandleMessage(context.Background(), m2)
+	if !m1.acked || !m2.acked || len(dlq.records) != 0 || len(dlq.pubSubj) != 0 {
+		t.Fatalf("valid + duplicate user.password_changed must Ack with 0 DLQ: m1=%v m2=%v dlq=%d/%d",
+			m1.acked, m2.acked, len(dlq.records), len(dlq.pubSubj))
+	}
+
+	// Malformed payload (missing user_id) -> immediate DLQ on dlq.user.password_changed + Ack.
+	badRaw, _ := json.Marshal(service.Envelope{
+		EventID:   "evt-pw-cons-bad",
+		EventType: "user.password_changed",
+		Payload:   json.RawMessage(`{"changed_at":"2026-12-02T01:30:00Z","via":"change"}`),
+	})
+	mBad := &fakeMsg{subject: "user.password_changed", data: badRaw, delivered: 1}
+	c.HandleMessage(context.Background(), mBad)
+	if !mBad.acked || len(dlq.records) != 1 || len(dlq.pubSubj) != 1 || dlq.pubSubj[0] != "dlq.user.password_changed" {
+		t.Fatalf("malformed user.password_changed must route to dlq.user.password_changed and Ack: acked=%v records=%d pub=%v",
+			mBad.acked, len(dlq.records), dlq.pubSubj)
+	}
+}

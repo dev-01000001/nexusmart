@@ -636,6 +636,9 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			}},
 		}, nil
 
+	case "user.password_changed":
+		return s.buildPasswordChangedPlan(env.Payload, env.OccurredAt, now)
+
 	case "user.shop_reviewed":
 		var p struct {
 			ShopID      string `json:"shop_id"`
@@ -1627,6 +1630,64 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		// Unknown future subject: acknowledge safely without poisoning DLQ.
 		return &eventPlan{}, nil
 	}
+}
+
+type passwordChangedPayload struct {
+	UserID    string `json:"user_id"`
+	ChangedAt string `json:"changed_at"`
+	Via       string `json:"via"`
+}
+
+func (s *NotificationService) buildPasswordChangedPlan(raw json.RawMessage, envOccurredAt string, now time.Time) (*eventPlan, error) {
+	var p passwordChangedPayload
+	if err := json.Unmarshal(raw, &p); err != nil || strings.TrimSpace(p.UserID) == "" {
+		return nil, fmt.Errorf("%w: invalid user.password_changed payload", ErrMalformedPayload)
+	}
+	userID := strings.TrimSpace(p.UserID)
+	via := strings.ToLower(strings.TrimSpace(p.Via))
+
+	tsForDisplay := now
+	if changedAtRaw := strings.TrimSpace(p.ChangedAt); changedAtRaw != "" {
+		if parsed, parseErr := time.Parse(time.RFC3339, changedAtRaw); parseErr == nil {
+			tsForDisplay = parsed.UTC()
+			if envOccurredAt == "" {
+				now = tsForDisplay
+			}
+		}
+	}
+	changedAtRFC3339 := tsForDisplay.UTC().Format(time.RFC3339)
+	changedAtVN := tsForDisplay.In(vietnamZone).Format("02/01/2006 15:04 (GMT+7)")
+
+	resetLink := fmt.Sprintf("%s/forgot-password", strings.TrimRight(s.webBaseURL, "/"))
+	emailMsg := mailer.FormatPasswordChangedEmail("", "", changedAtRFC3339, via, resetLink)
+
+	action := "được thay đổi"
+	if via == "reset" {
+		action = "được đặt lại qua email"
+	}
+	inAppBody := fmt.Sprintf(
+		"Mật khẩu tài khoản NexusMart của bạn vừa %s vào lúc %s. Nếu không phải bạn, hãy đặt lại mật khẩu ngay tại: %s",
+		action,
+		changedAtVN,
+		resetLink,
+	)
+
+	return &eventPlan{
+		deliveries: []recipientDelivery{{
+			role:       "user",
+			userID:     userID,
+			category:   store.CategorySystem,
+			forceEmail: true, // Security alert email always sends
+			inApp: &store.Notification{
+				Category:  store.CategorySystem,
+				Title:     "Mật khẩu tài khoản NexusMart đã được thay đổi",
+				Body:      inAppBody,
+				Link:      "/forgot-password",
+				CreatedAt: now,
+			},
+			email: &emailMsg,
+		}},
+	}, nil
 }
 
 type shopStatusChangedPayload struct {

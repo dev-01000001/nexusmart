@@ -550,6 +550,7 @@ func (s *Server) ResetPassword(ctx context.Context, req *userv1.ResetPasswordReq
 	}
 
 	tokenHash := hashToken(rawToken)
+	traceID, traceparent := outboxTraceFromContext(ctx)
 	var resetUser db.User
 	err := s.store.WithTx(ctx, func(q db.Querier) error {
 		rec, txErr := q.GetPasswordResetByHashForUpdate(ctx, tokenHash)
@@ -614,6 +615,9 @@ func (s *Server) ResetPassword(ctx context.Context, req *userv1.ResetPasswordReq
 		}); txErr != nil {
 			return txErr
 		}
+		if txErr = insertPasswordChangedOutboxTx(ctx, q, user.ID, revokedAt, "reset", traceID, traceparent); txErr != nil {
+			return txErr
+		}
 		if s.sec != nil {
 			if rErr := s.sec.SetRevokedBefore(ctx, user.ID, revokedAt.Unix(), s.revokedBeforeTTL()); rErr != nil {
 				s.log.ErrorContext(ctx, "failed to set revoked_before on password reset", slog.String("user_id", user.ID), slog.String("error", rErr.Error()))
@@ -630,6 +634,7 @@ func (s *Server) ResetPassword(ctx context.Context, req *userv1.ResetPasswordReq
 		return nil, status.Error(codes.Internal, "failed to reset password")
 	}
 
+	s.notifyOutbox()
 	if s.sec != nil && resetUser.Email != "" {
 		_ = s.sec.ClearLoginFailures(ctx, resetUser.Email)
 	}

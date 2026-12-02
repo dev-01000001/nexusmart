@@ -44,6 +44,17 @@ type PasswordResetRequestedPayload struct {
 // SubjectShopReviewed is the NATS JetStream subject for shop review decisions (UC-A01).
 const SubjectShopReviewed = "user.shop_reviewed"
 
+// SubjectPasswordChanged is the NATS JetStream subject emitted when a user changes or resets their password (UC-B19).
+const SubjectPasswordChanged = "user.password_changed"
+
+// PasswordChangedPayload is emitted on `user.password_changed` via outbox_events (docs/contracts.md §5).
+// SECURITY: Must never contain a password, reset token, or raw IP address.
+type PasswordChangedPayload struct {
+	UserID    string `json:"user_id"`
+	ChangedAt string `json:"changed_at"`
+	Via       string `json:"via"`
+}
+
 // ShopReviewedPayload is emitted on `user.shop_reviewed` via outbox_events (docs/contracts.md §5).
 type ShopReviewedPayload struct {
 	ShopID      string `json:"shop_id"`

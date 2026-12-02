@@ -695,6 +695,7 @@ func (s *Server) changePassword(ctx context.Context, input ChangePasswordInput) 
 	}
 
 	rawIP := auditIPFromContext(ctx, claims, "")
+	traceID, traceparent := outboxTraceFromContext(ctx)
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
 		u, txErr := q.GetUserByIDForUpdate(ctx, userID)
 		if txErr != nil {
@@ -735,6 +736,9 @@ func (s *Server) changePassword(ctx context.Context, input ChangePasswordInput) 
 		}); txErr != nil {
 			return txErr
 		}
+		if txErr = insertPasswordChangedOutboxTx(ctx, q, u.ID, revokedAt, "change", traceID, traceparent); txErr != nil {
+			return txErr
+		}
 		if s.sec != nil {
 			if rErr := s.sec.SetRevokedBefore(ctx, u.ID, revokedAt.Unix(), s.revokedBeforeTTL()); rErr != nil {
 				s.log.ErrorContext(ctx, "failed to set revoked_before on password change",
@@ -753,8 +757,34 @@ func (s *Server) changePassword(ctx context.Context, input ChangePasswordInput) 
 		return status.Error(codes.Internal, "failed to change password")
 	}
 
+	s.notifyOutbox()
 	s.log.InfoContext(ctx, "user password changed", slog.String("user_id", userID))
 	return nil
+}
+
+func insertPasswordChangedOutboxTx(
+	ctx context.Context,
+	q db.Querier,
+	userID string,
+	changedAt time.Time,
+	via, traceID, traceparent string,
+) error {
+	payloadBytes, err := json.Marshal(events.PasswordChangedPayload{
+		UserID:    userID,
+		ChangedAt: changedAt.UTC().Format(time.RFC3339),
+		Via:       via,
+	})
+	if err != nil {
+		return fmt.Errorf("marshal password changed payload: %w", err)
+	}
+	return q.InsertOutboxEvent(ctx, db.InsertOutboxEventParams{
+		ID:          uuid.NewString(),
+		AggregateID: userID,
+		EventType:   events.SubjectPasswordChanged,
+		TraceID:     traceID,
+		Traceparent: traceparent,
+		PayloadJSON: payloadBytes,
+	})
 }
 
 // ChangePassword implements UserService.ChangePassword (UC-B19 / F13).

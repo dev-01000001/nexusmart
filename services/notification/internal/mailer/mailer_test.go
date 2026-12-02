@@ -806,6 +806,44 @@ func TestFormatPasswordResetEmailVietnameseAndHidesTokenFromSubject(t *testing.T
 	}
 }
 
+func TestFormatPasswordChangedEmailVietnameseAndNoSecrets(t *testing.T) {
+	link := "https://shop.nexusmart.vn/forgot-password"
+	msg := FormatPasswordChangedEmail("user@nexusmart.local", "Trần Minh Quân", "2026-12-02T01:30:00Z", "change", link)
+
+	if msg.To != "user@nexusmart.local" {
+		t.Errorf("To = %q, want user@nexusmart.local", msg.To)
+	}
+	if msg.Subject != "Mật khẩu tài khoản NexusMart đã được thay đổi" {
+		t.Errorf("Subject = %q, want exact Vietnamese security alert title", msg.Subject)
+	}
+	for _, want := range []string{
+		"Trần Minh Quân",
+		"02/12/2026 08:30 (GMT+7)",
+		"Nếu không phải bạn, hãy đặt lại mật khẩu ngay",
+		link,
+	} {
+		if !strings.Contains(msg.Body, want) {
+			t.Errorf("Body missing %q; got:\n%s", want, msg.Body)
+		}
+	}
+	if strings.Contains(strings.ToLower(msg.Subject+"\n"+msg.Body), "token=") {
+		t.Errorf("SECURITY: password changed email must never contain a token: %q", msg.Body)
+	}
+
+	raw := FormatMessage("no-reply@nexusmart.local", msg, time.Date(2026, 12, 2, 1, 30, 0, 0, time.UTC))
+	parsed, err := mail.ReadMessage(strings.NewReader(string(raw)))
+	if err != nil {
+		t.Fatalf("parse RFC 5322 message: %v", err)
+	}
+	decodedSubject, err := new(mime.WordDecoder).DecodeHeader(parsed.Header.Get("Subject"))
+	if err != nil {
+		t.Fatalf("decode Subject header: %v", err)
+	}
+	if decodedSubject != msg.Subject {
+		t.Errorf("decoded Subject = %q, want %q", decodedSubject, msg.Subject)
+	}
+}
+
 func TestFormatShopBankAccountOTPEmailHidesOTPFromSubjectAndUsesVietnamese(t *testing.T) {
 	sixDigitsRe := regexp.MustCompile(`\d{6}`)
 	e2eOTPRe := regexp.MustCompile(`(?i)(?:otp|code|verification|mã|xác\s*thực)[^0-9]{0,24}(\d{6})\b`)

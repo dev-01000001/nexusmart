@@ -167,6 +167,39 @@ func FormatPasswordResetEmail(to, fullName, resetLink, expiresAt string) Message
 	}
 }
 
+// FormatPasswordChangedEmail formats a Vietnamese security alert email when a user's password changes.
+// SECURITY: Must never contain a password, reset token, or raw IP address.
+func FormatPasswordChangedEmail(to, fullName, changedAt, via, resetLink string) Message {
+	name := strings.TrimSpace(fullName)
+	if name == "" {
+		name = "bạn"
+	}
+	action := "được thay đổi"
+	if strings.EqualFold(strings.TrimSpace(via), "reset") {
+		action = "được đặt lại qua liên kết email"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Xin chào %s,\n\n", name)
+	if ts := formatOTPExpiry(changedAt); ts != "" {
+		fmt.Fprintf(&b, "Mật khẩu tài khoản NexusMart của bạn vừa %s vào lúc %s.\n", action, ts)
+	} else {
+		fmt.Fprintf(&b, "Mật khẩu tài khoản NexusMart của bạn vừa %s.\n", action)
+	}
+	b.WriteString("Toàn bộ phiên đăng nhập trước đó đã được đăng xuất để bảo vệ tài khoản của bạn.\n\n")
+	b.WriteString("Nếu không phải bạn, hãy đặt lại mật khẩu ngay")
+	if link := strings.TrimSpace(resetLink); link != "" {
+		fmt.Fprintf(&b, " tại liên kết sau:\n%s\n", link)
+	} else {
+		b.WriteString(".\n")
+	}
+
+	return Message{
+		To:      to,
+		Subject: "Mật khẩu tài khoản NexusMart đã được thay đổi",
+		Body:    b.String(),
+	}
+}
+
 // FormatShopBankAccountOTPEmail formats a Vietnamese bank-account OTP email for sellers without leaking OTP in Subject.
 func FormatShopBankAccountOTPEmail(to, fullName, otp, expiresAt, bankCode, accountNumberMasked string) Message {
 	name := strings.TrimSpace(fullName)

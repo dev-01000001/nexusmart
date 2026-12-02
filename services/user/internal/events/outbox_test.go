@@ -271,3 +271,85 @@ func TestOutboxRelay_FlushReturnsErrorWhenPublishFails(t *testing.T) {
 		t.Fatalf("flushOnceErr = (%d, %v); want (0, error)", n, err)
 	}
 }
+
+func TestPasswordChangedPayloadJSONContractAndRelayPublish(t *testing.T) {
+	changedAt := "2026-12-02T01:30:00Z"
+	payload := PasswordChangedPayload{
+		UserID:    "user-ucb19-1",
+		ChangedAt: changedAt,
+		Via:       "change",
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("json.Unmarshal: %v", err)
+	}
+	wantKeys := []string{"user_id", "changed_at", "via"}
+	if len(decoded) != len(wantKeys) {
+		t.Fatalf("field count = %d, want %d: %s", len(decoded), len(wantKeys), string(raw))
+	}
+	for _, k := range wantKeys {
+		if _, ok := decoded[k]; !ok {
+			t.Fatalf("missing contract key %q in payload: %s", k, string(raw))
+		}
+	}
+
+	const (
+		evID        = "evt-pw-changed-1"
+		traceID     = "4bf92f3577b34da6a3ce929d0e0e4736"
+		traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+	)
+	createdAt := time.Date(2026, 12, 2, 1, 30, 0, 0, time.UTC)
+	store := &fakeOutboxStore{
+		batches: [][]db.OutboxEvent{{
+			{
+				ID:          evID,
+				Seq:         1,
+				AggregateID: payload.UserID,
+				EventType:   SubjectPasswordChanged,
+				TraceID:     traceID,
+				Traceparent: traceparent,
+				PayloadJSON: raw,
+				CreatedAt:   createdAt,
+			},
+		}},
+	}
+	pub := &fakeJSPublisher{}
+	relay := NewOutboxRelay(store, pub, nil, 10*time.Millisecond, nil)
+
+	if n := relay.FlushOnce(context.Background()); n != 1 {
+		t.Fatalf("FlushOnce = %d, want 1", n)
+	}
+	if len(pub.msgs) != 1 {
+		t.Fatalf("published msg count = %d, want 1", len(pub.msgs))
+	}
+	msg := pub.msgs[0]
+	if msg.Subject != SubjectPasswordChanged {
+		t.Fatalf("subject = %q, want %q", msg.Subject, SubjectPasswordChanged)
+	}
+	if msg.Header.Get(nats.MsgIdHdr) != evID {
+		t.Fatalf("Nats-Msg-Id = %q, want %q", msg.Header.Get(nats.MsgIdHdr), evID)
+	}
+	if msg.Header.Get("traceparent") != traceparent {
+		t.Fatalf("traceparent = %q, want %q", msg.Header.Get("traceparent"), traceparent)
+	}
+	var env struct {
+		EventID    string                 `json:"event_id"`
+		EventType  string                 `json:"event_type"`
+		TraceID    string                 `json:"trace_id"`
+		OccurredAt string                 `json:"occurred_at"`
+		Payload    PasswordChangedPayload `json:"payload"`
+	}
+	if err := json.Unmarshal(msg.Data, &env); err != nil {
+		t.Fatalf("unmarshal envelope: %v", err)
+	}
+	if env.EventID != evID || env.EventType != SubjectPasswordChanged || env.TraceID != traceID || env.OccurredAt != changedAt {
+		t.Fatalf("unexpected envelope metadata: %+v", env)
+	}
+	if env.Payload != payload {
+		t.Fatalf("envelope payload = %+v, want %+v", env.Payload, payload)
+	}
+}
