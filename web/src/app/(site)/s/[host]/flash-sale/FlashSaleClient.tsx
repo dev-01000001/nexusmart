@@ -36,6 +36,7 @@ import {
   vnDayKey,
   vnShortDate,
 } from "@/features/commerce/flashSaleHelpers";
+import { buildProductHref, resolveDisplayFlashQuota } from "@/features/site/homeDiscovery";
 
 export interface FlashSaleClientProps {
   brandName: string;
@@ -222,7 +223,7 @@ export function FlashSaleClient({
       limitPerBuyer: option?.detail.limitPerBuyer ?? 0,
       alreadyClaimed: already,
       liveRemaining,
-      skuStock: option?.sku.stock ?? 0,
+      skuStock: option ? Math.max(0, option.sku.stock - already) : 0,
       optionLabel: option?.label ?? "",
     });
     if (!guard.ok) {
@@ -456,12 +457,31 @@ export function FlashSaleClient({
               const limitPerBuyer = detail?.limitPerBuyer ?? item.limitPerBuyer;
               const claimed = detail ? (claimedCounts[detail.id] ?? 0) : 0;
               const liveRemaining = detail ? Math.max(0, detail.remainingQuota - claimed) : 0;
+              const effectiveSkuStock = chosenOption
+                ? Math.max(0, chosenOption.sku.stock - claimed)
+                : 0;
+              const displayQuota = resolveDisplayFlashQuota({
+                remainingQuota: liveRemaining,
+                totalQuota,
+                skuStock: chosenOption ? effectiveSkuStock : undefined,
+              });
+              const upcomingQuota = resolveDisplayFlashQuota({
+                remainingQuota: totalQuota,
+                totalQuota,
+                skuStock: chosenOption?.sku.stock,
+              });
+              const soldCount = Math.max(0, totalQuota - liveRemaining);
+              const effectiveTotal = soldCount + displayQuota.remainingSlots;
               const soldRatio =
-                totalQuota > 0
-                  ? Math.min(100, Math.round(((totalQuota - liveRemaining) / totalQuota) * 100))
-                  : 100;
+                effectiveTotal > 0
+                  ? Math.min(100, Math.round((soldCount / effectiveTotal) * 100))
+                  : 0;
 
-              const skuOutOfStock = !chosenOption || chosenOption.sku.stock <= 0;
+              const skuOutOfStock = !chosenOption || effectiveSkuStock <= 0;
+              const productHref =
+                activeSlot.status === "ended"
+                  ? `/products/${product.slug}`
+                  : buildProductHref(product.slug, chosenOption?.skuId);
               const upcomingOpenLabel = formatUpcomingFlashOpenLabel(activeSlot, liveNowMs);
               const hoverImage = product.onModelImage ?? product.gallery[1];
               const discountTag = formatDiscountPercent(originalPrice, flashPrice);
@@ -478,7 +498,7 @@ export function FlashSaleClient({
                   )}
                 >
                   <Link
-                    href={`/products/${product.slug}`}
+                    href={productHref}
                     className="group relative block aspect-[3/4] w-full overflow-hidden bg-muted"
                   >
                     <Image
@@ -533,7 +553,7 @@ export function FlashSaleClient({
                       </div>
 
                       <Link
-                        href={`/products/${product.slug}`}
+                        href={productHref}
                         className="line-clamp-2 block text-[15px] leading-snug font-semibold text-foreground transition-colors hover:text-brand"
                       >
                         {product.name}
@@ -547,8 +567,10 @@ export function FlashSaleClient({
                             {activeSlot.status === "ended"
                               ? `Đã kết thúc (${totalQuota} suất)`
                               : activeSlot.status === "upcoming"
-                                ? `${totalQuota} suất lúc ${activeSlot.startTime}`
-                                : `Còn ${liveRemaining}/${totalQuota} suất`}
+                                ? `${upcomingQuota.remainingSlots} suất lúc ${activeSlot.startTime}`
+                                : displayQuota.showDenominator
+                                  ? `Còn ${displayQuota.remainingSlots}/${displayQuota.totalSlots} suất`
+                                  : `Còn ${displayQuota.remainingSlots} suất`}
                           </span>
                           <span>
                             {activeSlot.status === "upcoming" ? "0%" : `${soldRatio}% đã bán`}
@@ -573,7 +595,8 @@ export function FlashSaleClient({
                             {skuOptions.map((opt) => {
                               const optClaimed = claimedCounts[opt.detail.id] ?? 0;
                               const optDisabled =
-                                opt.sku.stock <= 0 || opt.detail.remainingQuota - optClaimed <= 0;
+                                opt.sku.stock - optClaimed <= 0 ||
+                                opt.detail.remainingQuota - optClaimed <= 0;
                               const active = chosenOption?.skuId === opt.skuId;
                               return (
                                 <Button

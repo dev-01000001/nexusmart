@@ -646,6 +646,7 @@ export function SiteSearchBar({
                 >
                   {options.map((opt, idx) => {
                     const isActive = idx === activeIndex;
+                    const hasPrice = Boolean(opt.minPriceVnd && opt.minPriceVnd > 0);
                     return (
                       <li
                         key={opt.id}
@@ -653,7 +654,7 @@ export function SiteSearchBar({
                         role="option"
                         aria-selected={isActive}
                         className={cn(
-                          "flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-sm transition-colors",
+                          "flex min-h-11 cursor-pointer items-start justify-between gap-2.5 px-3 py-2.5 text-sm transition-colors sm:items-center sm:gap-3 sm:px-3.5",
                           isActive
                             ? "bg-accent text-accent-foreground"
                             : "text-foreground hover:bg-accent/70 hover:text-accent-foreground"
@@ -664,20 +665,26 @@ export function SiteSearchBar({
                           executeSearch(opt.text);
                         }}
                       >
-                        <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                          <span className="shrink-0 text-muted-foreground" aria-hidden="true">
+                        <span className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
+                          <span
+                            className="mt-0.5 shrink-0 text-muted-foreground sm:mt-0"
+                            aria-hidden="true"
+                          >
                             <Search className="size-4" />
                           </span>
-                          <span className="truncate text-[15px]">{opt.text}</span>
+                          <span className="line-clamp-2 text-[14px] leading-snug sm:text-[15px]">
+                            {opt.text}
+                          </span>
                         </span>
-                        <span className="flex shrink-0 items-center gap-2">
-                          {opt.minPriceVnd && opt.minPriceVnd > 0 ? (
-                            <Money vnd={opt.minPriceVnd} size="sm" />
-                          ) : null}
+                        <span className="flex shrink-0 items-center gap-2 pt-0.5 sm:pt-0">
+                          {hasPrice ? <Money vnd={opt.minPriceVnd!} size="sm" /> : null}
                           {opt.kind !== "recent" && opt.kind !== "trending" && (
                             <Badge
                               variant="secondary"
-                              className="rounded-sm px-1.5 py-0 text-[11px]"
+                              className={cn(
+                                "rounded-sm px-1.5 py-0 text-[11px]",
+                                opt.kind === "product" && hasPrice && "hidden sm:inline-flex"
+                              )}
                             >
                               {KIND_LABELS[opt.kind]}
                             </Badge>

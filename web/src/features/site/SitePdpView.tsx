@@ -68,7 +68,7 @@ import {
   resolveSelectedPdpSku,
 } from "@/features/product/pdpFlashHelpers";
 import { parseSafeReviewImageUrl } from "@/features/product/reviewHelpers";
-import { isValidLiveFlashSkuOffer } from "./homeDiscovery";
+import { isValidLiveFlashSkuOffer, resolveDisplayFlashQuota } from "./homeDiscovery";
 import {
   buildPdpVoucherLoginHref,
   extractExhaustedVoucherKeys,
@@ -318,6 +318,13 @@ export function SitePdpView({
   const clampedQty = maxStock > 0 ? Math.min(qty, maxStock) : 1;
   const skuId = selectedSku?.skuId || "";
   const skuFlashDetail = getFlashSaleSkuDetail(liveFlashItem, skuId);
+  const pdpFlashQuota = skuFlashDetail
+    ? resolveDisplayFlashQuota({
+        remainingQuota: skuFlashDetail.remainingQuota,
+        totalQuota: skuFlashDetail.totalQuota,
+        skuStock: maxStock,
+      })
+    : null;
   const skuPrice = selectedSku?.price ?? product.price;
   const activeShopDiscount = skuId ? (activeShopDiscountBySkuId[skuId] ?? null) : null;
   const effectivePromo = resolveSkuEffectivePromotion({
@@ -326,7 +333,7 @@ export function SitePdpView({
       ? {
           flashSaleItemId: skuFlashDetail.id,
           flashPriceVnd: skuFlashDetail.flashPrice,
-          remainingSlots: skuFlashDetail.remainingQuota,
+          remainingSlots: pdpFlashQuota?.remainingSlots ?? 0,
           perUserLimit: skuFlashDetail.limitPerBuyer,
         }
       : null,
@@ -1197,8 +1204,10 @@ export function SitePdpView({
           ) : null}
           {effectivePromo.kind === "flash" && (
             <Badge variant="warning" className="rounded-sm tabular-nums">
-              {skuFlashDetail && skuFlashDetail.totalQuota > 0
-                ? `Flash Sale · Còn ${formatInt(skuFlashDetail.remainingQuota)}/${formatInt(skuFlashDetail.totalQuota)} suất`
+              {pdpFlashQuota && pdpFlashQuota.remainingSlots > 0
+                ? pdpFlashQuota.showDenominator
+                  ? `Flash Sale · Còn ${formatInt(pdpFlashQuota.remainingSlots)}/${formatInt(pdpFlashQuota.totalSlots)} suất`
+                  : `Flash Sale · Còn ${formatInt(pdpFlashQuota.remainingSlots)} suất`
                 : "Flash Sale"}
             </Badge>
           )}

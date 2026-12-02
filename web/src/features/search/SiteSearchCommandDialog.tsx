@@ -13,7 +13,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import type { SearchSuggestion } from "./searchTypes";
+import { foldSearchTerm, type SearchSuggestion } from "./searchTypes";
 
 export interface SiteSearchCommandDialogProps {
   open: boolean;
@@ -35,16 +35,6 @@ const KIND_LABELS: Record<SearchSuggestion["kind"], string> = {
   product: "Sản phẩm",
   category: "Danh mục",
 };
-
-function foldVietnamese(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .trim();
-}
 
 export function SiteSearchCommandDialog({
   open,
@@ -88,7 +78,7 @@ export function SiteSearchCommandDialog({
           >
             <CommandItem
               value={`__search__${trimmed}`}
-              keywords={[trimmed, foldVietnamese(trimmed)]}
+              keywords={[trimmed, foldSearchTerm(trimmed)]}
               onSelect={() => onSelectQuery(trimmed)}
             >
               <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -99,25 +89,42 @@ export function SiteSearchCommandDialog({
               />
             </CommandItem>
 
-            {suggestions.map((item, idx) => (
-              <CommandItem
-                key={`${item.kind}-${item.productId ?? item.slug ?? item.text}-${idx}`}
-                value={`${item.text}-${idx}`}
-                keywords={[trimmed, foldVietnamese(trimmed), item.text, foldVietnamese(item.text)]}
-                onSelect={() => onSelectQuery(item.text)}
-              >
-                <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{item.text}</span>
-                <span className="ml-auto flex shrink-0 items-center gap-2">
-                  {item.minPriceVnd && item.minPriceVnd > 0 ? (
-                    <Money vnd={item.minPriceVnd} size="sm" />
-                  ) : null}
-                  <Badge variant="secondary" className="rounded-sm px-1.5 py-0 text-[11px]">
-                    {KIND_LABELS[item.kind]}
-                  </Badge>
-                </span>
-              </CommandItem>
-            ))}
+            {suggestions.map((item, idx) => {
+              const hasPrice = Boolean(item.minPriceVnd && item.minPriceVnd > 0);
+              return (
+                <CommandItem
+                  key={`${item.kind}-${item.productId ?? item.slug ?? item.text}-${idx}`}
+                  value={`${item.text}-${idx}`}
+                  keywords={[
+                    trimmed,
+                    foldSearchTerm(trimmed),
+                    item.text,
+                    foldSearchTerm(item.text),
+                  ]}
+                  className="items-start sm:items-center"
+                  onSelect={() => onSelectQuery(item.text)}
+                >
+                  <Search
+                    className="mt-0.5 size-4 shrink-0 text-muted-foreground sm:mt-0"
+                    aria-hidden="true"
+                  />
+                  <span className="line-clamp-2 min-w-0 flex-1 leading-snug">{item.text}</span>
+                  <span className="ml-auto flex shrink-0 items-center gap-2 pt-0.5 sm:pt-0">
+                    {hasPrice ? <Money vnd={item.minPriceVnd!} size="sm" /> : null}
+                    <Badge
+                      variant="secondary"
+                      className={
+                        item.kind === "product" && hasPrice
+                          ? "hidden rounded-sm px-1.5 py-0 text-[11px] sm:inline-flex"
+                          : "rounded-sm px-1.5 py-0 text-[11px]"
+                      }
+                    >
+                      {KIND_LABELS[item.kind]}
+                    </Badge>
+                  </span>
+                </CommandItem>
+              );
+            })}
           </CommandGroup>
         )}
 
@@ -127,7 +134,7 @@ export function SiteSearchCommandDialog({
               <CommandItem
                 key={recent}
                 value={`recent-${recent}`}
-                keywords={[recent, foldVietnamese(recent)]}
+                keywords={[recent, foldSearchTerm(recent)]}
                 onSelect={() => onSelectQuery(recent)}
               >
                 <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -151,7 +158,7 @@ export function SiteSearchCommandDialog({
               <CommandItem
                 key={term}
                 value={`trending-${term}`}
-                keywords={[term, foldVietnamese(term)]}
+                keywords={[term, foldSearchTerm(term)]}
                 onSelect={() => onSelectQuery(term)}
               >
                 <TrendingUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

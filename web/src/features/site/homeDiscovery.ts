@@ -75,6 +75,54 @@ function getProductTotalStock(product: Product): number {
   return (product.skus ?? []).reduce((sum, sku) => sum + Math.max(0, Number(sku.stock) || 0), 0);
 }
 
+export interface DisplayFlashQuota {
+  /** Remaining flash slots purchasable by buyers: `min(remainingQuota, skuStock)` when stock is known. */
+  remainingSlots: number;
+  /** Original configured total flash quota (integer >= 0). */
+  totalSlots: number;
+  /** True when available SKU stock is strictly lower than raw flash remaining quota. */
+  cappedByStock: boolean;
+  /**
+   * True only when `remainingSlots/totalSlots` is coherent (not capped by SKU stock and
+   * `totalSlots >= remainingSlots`). When capped by stock, omitting the denominator prevents
+   * falsely implying that `totalSlots - remainingSlots` slots were sold.
+   */
+  showDenominator: boolean;
+}
+
+/**
+ * Single source of truth for displaying Flash Sale remaining slots to buyers across PDP,
+ * homepage Flash Sale cards, and `/flash-sale`.
+ */
+export function resolveDisplayFlashQuota(input: {
+  remainingQuota: number;
+  totalQuota?: number | null;
+  skuStock?: number | null;
+}): DisplayFlashQuota {
+  const rawRemaining =
+    Number.isFinite(input.remainingQuota) && input.remainingQuota > 0
+      ? Math.trunc(input.remainingQuota)
+      : 0;
+  const totalSlots =
+    typeof input.totalQuota === "number" &&
+    Number.isFinite(input.totalQuota) &&
+    input.totalQuota > 0
+      ? Math.trunc(input.totalQuota)
+      : 0;
+  const hasStockCap = typeof input.skuStock === "number" && Number.isFinite(input.skuStock);
+  const safeStock = hasStockCap ? Math.max(0, Math.trunc(input.skuStock!)) : rawRemaining;
+  const remainingSlots = Math.min(rawRemaining, safeStock);
+  const cappedByStock = hasStockCap && safeStock < rawRemaining;
+  const showDenominator = !cappedByStock && totalSlots > 0 && totalSlots >= remainingSlots;
+
+  return {
+    remainingSlots,
+    totalSlots,
+    cappedByStock,
+    showDenominator,
+  };
+}
+
 /**
  * Single source of truth shared by storefront cards and PDP for whether a SKU's Flash Sale entry
  * is currently purchasable and cheaper than the SKU's regular selling price (mirrors checkout
@@ -179,8 +227,19 @@ export function resolvePrimaryFlashSaleSku(
       }
     }
 
+    const primaryQuota = resolveDisplayFlashQuota({
+      remainingQuota: primary.detail.remainingQuota,
+      totalQuota: primary.detail.totalQuota,
+      skuStock: primary.sku.stock,
+    });
     const totalRemainingQuota = validOffers.reduce(
-      (sum, entry) => sum + Math.max(0, entry.detail.remainingQuota),
+      (sum, entry) =>
+        sum +
+        resolveDisplayFlashQuota({
+          remainingQuota: entry.detail.remainingQuota,
+          totalQuota: entry.detail.totalQuota,
+          skuStock: entry.sku.stock,
+        }).remainingSlots,
       0
     );
     const validById = new Map(validOffers.map((entry) => [entry.skuId, entry]));
@@ -223,7 +282,7 @@ export function resolvePrimaryFlashSaleSku(
       minCatalogPrice,
       hasCheaperNonFlashSku: minCatalogPrice < primaryFlashPrice,
       compareAtAppliesToAll,
-      remainingQuota: primary.detail.remainingQuota,
+      remainingQuota: primaryQuota.remainingSlots,
       totalRemainingQuota,
       variantLabel: formatFlashSkuVariantLabel(product, primary.sku),
       flashSkuCount: validOffers.length,
@@ -254,6 +313,11 @@ export function resolvePrimaryFlashSaleSku(
     return null;
   }
 
+  const fallbackQuota = resolveDisplayFlashQuota({
+    remainingQuota: item.remainingQuota,
+    totalQuota: item.totalQuota,
+    skuStock: skus.length > 0 ? getProductTotalStock(product) : undefined,
+  });
   const flashPrice = Math.trunc(item.flashPrice);
   let minCatalogPrice = flashPrice;
   for (const s of sellableSkus) {
@@ -270,8 +334,8 @@ export function resolvePrimaryFlashSaleSku(
     minCatalogPrice,
     hasCheaperNonFlashSku: minCatalogPrice < flashPrice,
     compareAtAppliesToAll: !isPartial,
-    remainingQuota: item.remainingQuota,
-    totalRemainingQuota: item.remainingQuota,
+    remainingQuota: fallbackQuota.remainingSlots,
+    totalRemainingQuota: fallbackQuota.remainingSlots,
     variantLabel:
       firstSku && sellableSkus.length === 1 ? formatFlashSkuVariantLabel(product, firstSku) : "",
     flashSkuCount: 1,

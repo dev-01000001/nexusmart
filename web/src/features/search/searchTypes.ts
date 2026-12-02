@@ -497,18 +497,125 @@ export function normalizeSearchResponse(
   };
 }
 
+const VIETNAMESE_DIACRITIC_RE = /[\u0300-\u036f]/;
+const VIETNAMESE_D_RE = /[đĐ]/;
+const TOKEN_EDGE_PUNCT_RE = /^[.,;:!?()[\]{}"'«»“”‘’/\\]+|[.,;:!?()[\]{}"'«»“”‘’/\\]+$/g;
+
+/**
+ * Normalizes Vietnamese text for accent- and case-insensitive comparison:
+ * strips combining diacritics, maps `đ/Đ -> d`, lowercases, and collapses whitespace.
+ */
+export function foldSearchTerm(input: string): string {
+  return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hasVietnameseDiacritics(input: string): boolean {
+  return VIETNAMESE_D_RE.test(input) || VIETNAMESE_DIACRITIC_RE.test(input.normalize("NFD"));
+}
+
+interface TokenizedAccentedSource {
+  rawTokens: string[];
+  foldedTokens: string[];
+}
+
+function tokenizeAccentedSource(text: string): TokenizedAccentedSource | null {
+  const rawTokens: string[] = [];
+  const foldedTokens: string[] = [];
+  for (const part of text.split(/\s+/)) {
+    const cleaned = part.replace(TOKEN_EDGE_PUNCT_RE, "");
+    if (!cleaned) continue;
+    const folded = foldSearchTerm(cleaned);
+    if (!folded) continue;
+    rawTokens.push(cleaned);
+    foldedTokens.push(folded);
+  }
+  return rawTokens.length > 0 ? { rawTokens, foldedTokens } : null;
+}
+
+/**
+ * Resolves an unaccented query/trending string to an accented Vietnamese display label when the
+ * suggest payload's own categories/products/snippets provide an exact or contiguous word-sequence
+ * match; leaves unmatched terms verbatim without relying on a hardcoded client dictionary.
+ */
+function buildAccentedLabelResolver(
+  exactSources: readonly string[],
+  phraseSources: readonly string[]
+): (rawText: string) => string {
+  const exactMap = new Map<string, string>();
+  for (const src of exactSources) {
+    const text = cleanText(src, MAX_SUGGEST_QUERY_LEN);
+    if (!text || !hasVietnameseDiacritics(text)) continue;
+    const key = foldSearchTerm(text);
+    if (key && !exactMap.has(key)) {
+      exactMap.set(key, text);
+    }
+  }
+
+  const tokenizedSources: TokenizedAccentedSource[] = [];
+  for (const src of phraseSources) {
+    const text = cleanText(src, 400);
+    if (!text || !hasVietnameseDiacritics(text)) continue;
+    const tokenized = tokenizeAccentedSource(text);
+    if (tokenized) tokenizedSources.push(tokenized);
+  }
+
+  return (rawText: string): string => {
+    const text = cleanText(rawText, MAX_SUGGEST_QUERY_LEN);
+    if (!text || hasVietnameseDiacritics(text)) return text;
+
+    const folded = foldSearchTerm(text);
+    if (!folded) return text;
+
+    const exact = exactMap.get(folded);
+    if (exact) return exact;
+
+    const queryTokens = folded.split(" ").filter(Boolean);
+    if (queryTokens.length > 0) {
+      for (const source of tokenizedSources) {
+        const maxStart = source.foldedTokens.length - queryTokens.length;
+        if (maxStart < 0) continue;
+        for (let start = 0; start <= maxStart; start += 1) {
+          let matched = true;
+          for (let offset = 0; offset < queryTokens.length; offset += 1) {
+            if (source.foldedTokens[start + offset] !== queryTokens[offset]) {
+              matched = false;
+              break;
+            }
+          }
+          if (matched) {
+            const candidate = source.rawTokens.slice(start, start + queryTokens.length).join(" ");
+            if (hasVietnameseDiacritics(candidate)) {
+              return candidate;
+            }
+          }
+        }
+      }
+    }
+
+    return text;
+  };
+}
+
 function dedupeSearchTerms(
   entries: Iterable<unknown>,
   maxItems: number,
-  excludeLower?: ReadonlySet<string>
+  excludeKeys?: ReadonlySet<string>,
+  keyFn: (text: string) => string = (text) => text.toLowerCase()
 ): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const entry of entries) {
     const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
     if (!text) continue;
-    const key = text.toLowerCase();
-    if (seen.has(key) || excludeLower?.has(key)) continue;
+    const key = keyFn(text);
+    if (!key || seen.has(key) || excludeKeys?.has(key)) continue;
     seen.add(key);
     out.push(text);
     if (out.length >= maxItems) break;
@@ -516,8 +623,17 @@ function dedupeSearchTerms(
   return out;
 }
 
-function normalizeTrendingTerms(raw: unknown, maxItems = 8): string[] {
-  return Array.isArray(raw) ? dedupeSearchTerms(raw, maxItems) : [];
+function normalizeTrendingTerms(
+  raw: unknown,
+  resolveLabel: (text: string) => string,
+  maxItems = 8
+): string[] {
+  if (!Array.isArray(raw)) return [];
+  const mapped = raw.map((entry) => {
+    const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
+    return text ? resolveLabel(text) : "";
+  });
+  return dedupeSearchTerms(mapped, maxItems, undefined, foldSearchTerm);
 }
 
 export function normalizeSuggestResponse(
@@ -528,29 +644,38 @@ export function normalizeSuggestResponse(
   if (!obj) return { suggestions: [], trending: [] };
 
   const requiredShop = cleanText(opts.shopId, 128);
-  const trending = normalizeTrendingTerms(obj.trending);
   const seen = new Set<string>();
   const suggestions: SearchSuggestion[] = [];
 
   const push = (item: SearchSuggestion) => {
     if (suggestions.length >= 8 || !item.text) return;
-    const dedupeKey = item.text.toLowerCase();
-    if (seen.has(dedupeKey)) return;
+    const dedupeKey = foldSearchTerm(item.text);
+    if (!dedupeKey || seen.has(dedupeKey)) return;
     seen.add(dedupeKey);
     suggestions.push(item);
   };
 
   // Idempotent pass-through for already-normalized BFF `{ suggestions, trending }` responses.
   if (Array.isArray(obj.suggestions)) {
+    const exactSources: string[] = [];
+    for (const entry of obj.suggestions) {
+      const rec = asRecord(entry);
+      const text = cleanText(rec?.text, MAX_SUGGEST_QUERY_LEN);
+      if (text) exactSources.push(text);
+    }
+    const resolveLabel = buildAccentedLabelResolver(exactSources, exactSources);
+    const trending = normalizeTrendingTerms(obj.trending, resolveLabel);
+
     for (const entry of obj.suggestions) {
       if (suggestions.length >= 8) break;
       const rec = asRecord(entry);
       if (!rec) continue;
-      const text = cleanText(rec.text, MAX_SUGGEST_QUERY_LEN);
-      if (!text) continue;
+      const rawText = cleanText(rec.text, MAX_SUGGEST_QUERY_LEN);
+      if (!rawText) continue;
       const rawKind = cleanText(rec.kind, 32).toLowerCase();
       const kind: SearchSuggestion["kind"] =
         rawKind === "product" || rawKind === "category" || rawKind === "query" ? rawKind : "query";
+      const text = kind === "query" ? resolveLabel(rawText) : rawText;
       const productId = cleanText(rec.productId, 128) || undefined;
       const slug = cleanText(rec.slug, 200) || undefined;
       const categorySlug = cleanText(rec.categorySlug, 100) || undefined;
@@ -574,6 +699,55 @@ export function normalizeSuggestResponse(
     Array.isArray(obj.trending);
 
   if (hasGatewayShape) {
+    // Collect accented display labels from the payload itself (categories -> products -> keywords/trending
+    // -> product descriptions) before normalizing unaccented keywords and trending queries.
+    const categoryNames: string[] = [];
+    if (Array.isArray(obj.categories)) {
+      for (const entry of obj.categories) {
+        const name = cleanText(asRecord(entry)?.name, MAX_SUGGEST_QUERY_LEN);
+        if (name) categoryNames.push(name);
+      }
+    }
+
+    const productNames: string[] = [];
+    const productCategoryNames: string[] = [];
+    const productDescriptions: string[] = [];
+    if (Array.isArray(obj.products)) {
+      for (const entry of obj.products) {
+        const rec = asRecord(entry);
+        if (!rec) continue;
+        const prodShopId = cleanText(rec.shop_id, 128);
+        if (requiredShop && prodShopId !== requiredShop) continue;
+        const name = cleanText(rec.name, MAX_SUGGEST_QUERY_LEN);
+        if (name) productNames.push(name);
+        const catName = cleanText(rec.category_name, MAX_SUGGEST_QUERY_LEN);
+        if (catName) productCategoryNames.push(catName);
+        const desc = cleanText(rec.description_snippet ?? rec.description, 400);
+        if (desc) productDescriptions.push(desc);
+      }
+    }
+
+    const rawKeywordTexts: string[] = [];
+    for (const group of [obj.keywords, obj.trending]) {
+      if (!Array.isArray(group)) continue;
+      for (const entry of group) {
+        const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
+        if (text) rawKeywordTexts.push(text);
+      }
+    }
+
+    const resolveLabel = buildAccentedLabelResolver(
+      [...categoryNames, ...productNames, ...productCategoryNames, ...rawKeywordTexts],
+      [
+        ...categoryNames,
+        ...productNames,
+        ...productCategoryNames,
+        ...rawKeywordTexts,
+        ...productDescriptions,
+      ]
+    );
+    const trending = normalizeTrendingTerms(obj.trending, resolveLabel);
+
     // Priority: products -> categories -> keywords -> trending. Omit `shops` on single-shop sites.
     if (Array.isArray(obj.products)) {
       for (const entry of obj.products) {
@@ -619,7 +793,9 @@ export function normalizeSuggestResponse(
       if (!Array.isArray(group)) continue;
       for (const entry of group) {
         if (suggestions.length >= 8) break;
-        const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
+        const rawText = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
+        if (!rawText) continue;
+        const text = resolveLabel(rawText);
         if (text) push({ text, kind: "query" });
       }
     }
@@ -627,7 +803,7 @@ export function normalizeSuggestResponse(
     return { suggestions, trending };
   }
 
-  return { suggestions, trending };
+  return { suggestions, trending: [] };
 }
 
 export function buildSearchFilterUrl(params: {
@@ -1048,11 +1224,16 @@ export function buildSearchCategoryFacetTree(
   return result;
 }
 
-/** Remove trending keywords already displayed in recent searches (case-insensitive). */
+/** Remove trending keywords already displayed in recent searches (accent- and case-insensitive). */
 export function filterDistinctTrending(
   trending: readonly string[],
   recent: readonly string[],
   maxItems = 8
 ): string[] {
-  return dedupeSearchTerms(trending, maxItems, new Set(recent.map((q) => q.toLowerCase())));
+  return dedupeSearchTerms(
+    trending,
+    maxItems,
+    new Set(recent.map((q) => foldSearchTerm(q)).filter(Boolean)),
+    foldSearchTerm
+  );
 }

@@ -8,6 +8,7 @@ import {
   enrichProductsWithLiveFlashSale,
   isSlotLiveAt,
   isValidLiveFlashSkuOffer,
+  resolveDisplayFlashQuota,
   resolvePrimaryFlashSaleSku,
   resolveProductCardFlashDisplay,
   selectHomeLiveFlashSale,
@@ -265,7 +266,8 @@ test("resolvePrimaryFlashSaleSku selects lowest purchasable flash SKU and marks 
   assert.equal(preview.flashPrice, 149000);
   assert.equal(preview.originalPrice, 179000);
   assert.equal(preview.isPartial, true);
-  assert.equal(preview.remainingQuota, 34);
+  // sku-w-m stock is 12 < remainingQuota 34 -> displayed slots capped at min(34, 12) = 12
+  assert.equal(preview.remainingQuota, 12);
   assert.equal(preview.variantLabel, "Trắng tinh · M");
 
   // When ALL in-stock SKUs share the same flash price -> isPartial is false
@@ -302,7 +304,8 @@ test("resolvePrimaryFlashSaleSku selects lowest purchasable flash SKU and marks 
   assert.ok(fullPreview);
   assert.equal(fullPreview.isPartial, false);
   assert.equal(fullPreview.flashPrice, 149000);
-  assert.equal(fullPreview.totalRemainingQuota, 40);
+  // min(20, 10) + min(20, 12) = 22
+  assert.equal(fullPreview.totalRemainingQuota, 22);
 
   // When all flash SKUs have 0 quota -> null (never fabricate price)
   const soldOutItem = {
@@ -636,4 +639,121 @@ test("run8 #3: home flash card reports primary SKU remainingQuota (not multi-SKU
   assert.equal(home.items[0].flashPrice, 149000);
   // Must report M's exact quota (3), NOT the multi-SKU sum (3 + 7 = 10)
   assert.equal(home.items[0].remainingQuota, 3);
+});
+
+test("round3 #2: resolveDisplayFlashQuota caps displayed slots by available SKU stock and hides incoherent denominator", () => {
+  // Real bach-dang scenario: 34/34 flash quota but SKU only has 25 in stock -> 25 slots, hide "/34"
+  assert.deepEqual(resolveDisplayFlashQuota({ remainingQuota: 34, totalQuota: 34, skuStock: 25 }), {
+    remainingSlots: 25,
+    totalSlots: 34,
+    cappedByStock: true,
+    showDenominator: false,
+  });
+
+  // Stock >= remainingQuota -> uncapped, denominator stays coherent ("10/34")
+  assert.deepEqual(resolveDisplayFlashQuota({ remainingQuota: 10, totalQuota: 34, skuStock: 25 }), {
+    remainingSlots: 10,
+    totalSlots: 34,
+    cappedByStock: false,
+    showDenominator: true,
+  });
+
+  // Boundary: stock === remainingQuota -> not capped, denominator stays coherent ("25/34")
+  assert.deepEqual(resolveDisplayFlashQuota({ remainingQuota: 25, totalQuota: 34, skuStock: 25 }), {
+    remainingSlots: 25,
+    totalSlots: 34,
+    cappedByStock: false,
+    showDenominator: true,
+  });
+
+  // Out of stock SKU -> 0 displayable slots, flagged as cappedByStock
+  assert.deepEqual(resolveDisplayFlashQuota({ remainingQuota: 10, totalQuota: 20, skuStock: 0 }), {
+    remainingSlots: 0,
+    totalSlots: 20,
+    cappedByStock: true,
+    showDenominator: false,
+  });
+
+  // Sold-out flash quota (0/20) with stock > 0 -> 0 slots, denominator still valid ("0/20")
+  assert.deepEqual(resolveDisplayFlashQuota({ remainingQuota: 0, totalQuota: 20, skuStock: 15 }), {
+    remainingSlots: 0,
+    totalSlots: 20,
+    cappedByStock: false,
+    showDenominator: true,
+  });
+
+  // Incoherent totalQuota < remainingQuota -> omits denominator instead of printing "40/30"
+  assert.deepEqual(resolveDisplayFlashQuota({ remainingQuota: 40, totalQuota: 30, skuStock: 50 }), {
+    remainingSlots: 40,
+    totalSlots: 30,
+    cappedByStock: false,
+    showDenominator: false,
+  });
+
+  // Missing skuStock -> uses raw remainingQuota without capping
+  assert.deepEqual(resolveDisplayFlashQuota({ remainingQuota: 12, totalQuota: 20 }), {
+    remainingSlots: 12,
+    totalSlots: 20,
+    cappedByStock: false,
+    showDenominator: true,
+  });
+
+  // Homepage Flash Sale card caps displayed remainingQuota at min(34, 25) = 25
+  const nowMs = Date.parse("2026-12-02T10:00:00+07:00");
+  const bachDangTee = makeProduct({
+    id: "p-bd-tee",
+    slug: "ao-thun-cotton-compact-trang",
+    price: 179000,
+    skus: [
+      {
+        skuId: "sku-bd-m",
+        skuCode: "BD-M",
+        colorCode: "trang",
+        size: "M",
+        stock: 25,
+        price: 179000,
+      },
+    ],
+  });
+  const home = selectHomeLiveFlashSale(
+    [
+      {
+        id: "slot-bd",
+        label: "07:00",
+        startTime: "07:00",
+        endTime: "20:00",
+        startsAt: "2026-12-02T07:00:00+07:00",
+        endsAt: "2026-12-02T20:00:00+07:00",
+        status: "live",
+        statusLabel: "Đang diễn ra",
+        items: [
+          {
+            id: "fsi-bd",
+            productId: "p-bd-tee",
+            flashPrice: 149000,
+            originalPrice: 179000,
+            totalQuota: 34,
+            remainingQuota: 34,
+            limitPerBuyer: 2,
+            skuDetailsBySku: {
+              "sku-bd-m": {
+                id: "fsi-bd",
+                skuId: "sku-bd-m",
+                flashPrice: 149000,
+                originalPrice: 179000,
+                totalQuota: 34,
+                remainingQuota: 34,
+                limitPerBuyer: 2,
+              },
+            },
+          },
+        ],
+      },
+    ],
+    [bachDangTee],
+    nowMs,
+    4
+  );
+  assert.ok(home);
+  assert.equal(home.items[0].remainingQuota, 25);
 });

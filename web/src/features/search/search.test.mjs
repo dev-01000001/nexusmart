@@ -9,6 +9,7 @@ import {
   buildSearchFilterUrl,
   clearRecentSearchStorage,
   filterDistinctTrending,
+  foldSearchTerm,
   mergeRecentSearches,
   normalizeSearchHistoryResponse,
   normalizeSearchResponse,
@@ -1328,5 +1329,111 @@ test("buildSearchCategoryFacetTree orders scrambled 2-level and 3-level facets p
     { value: "thoi-trang", label: "Thời trang", count: 0, depth: 0 },
     { value: "ao-thun", label: "Áo thun", count: 0, depth: 1 },
     { value: "cotton-compact-220gsm", label: "Cotton Compact 220gsm", count: 2, depth: 2 },
+  ]);
+});
+
+test("round3 #1: normalizeSuggestResponse folds Vietnamese accents for dedup and restores accented keyword/trending labels", () => {
+  assert.equal(foldSearchTerm("  Áo Thun  ĐEN  "), "ao thun den");
+  assert.equal(foldSearchTerm("Đồ lót"), "do lot");
+
+  // Real gateway suggest payload for q="áo thun" on shop bach-dang
+  const bachDangSuggest = {
+    categories: [{ id: "cat-1", name: "Áo thun", slug: "ao-thun" }],
+    keywords: [
+      "ao thun",
+      "ao thun cotton",
+      "Áo thun Cotton Compact 220gsm Xanh than",
+      "Áo thun Cotton Compact 220gsm Xám đá",
+      "Áo thun Cotton Compact 220gsm Trắng",
+      "ao phong",
+      "tshirt",
+      "t-shirt",
+    ],
+    products: [
+      {
+        id: "p-1",
+        shop_id: "shop-bd",
+        name: "Áo thun Cotton Compact 220gsm Xanh than",
+        slug: "ao-thun-cotton-compact-xanh-than",
+        category_slug: "cotton-compact",
+        category_name: "Cotton Compact 220gsm",
+        min_price_vnd: 189000,
+        description_snippet: "Áo thun cổ tròn màu xanh than sẫm phối với quần short.",
+      },
+      {
+        id: "p-2",
+        shop_id: "shop-bd",
+        name: "Áo thun Cotton Compact 220gsm Xám đá",
+        slug: "ao-thun-cotton-compact-xam-da",
+        category_slug: "cotton-compact",
+        category_name: "Cotton Compact 220gsm",
+        min_price_vnd: 189000,
+        description_snippet: "Phù hợp mặc lớp lót dưới áo khoác gió.",
+      },
+      {
+        id: "p-3",
+        shop_id: "shop-bd",
+        name: "Áo thun Cotton Compact 220gsm Trắng",
+        slug: "ao-thun-cotton-compact-trang",
+        category_slug: "cotton-compact",
+        category_name: "Cotton Compact 220gsm",
+        min_price_vnd: 179000,
+      },
+    ],
+    shops: [],
+    trending: ["ao thun", "ao thun cotton"],
+  };
+
+  const normalized = normalizeSuggestResponse(bachDangSuggest, { shopId: "shop-bd" });
+
+  // 3 distinct products -> 1 category ("Áo thun") -> non-duplicate query suggestions (capped at 8).
+  // "ao thun" MUST be dropped (accent-folded duplicate of category "Áo thun");
+  // "ao thun cotton" is restored from matching product title; unmatched terms stay verbatim.
+  assert.deepEqual(
+    normalized.suggestions.map((s) => ({ kind: s.kind, text: s.text })),
+    [
+      { kind: "product", text: "Áo thun Cotton Compact 220gsm Xanh than" },
+      { kind: "product", text: "Áo thun Cotton Compact 220gsm Xám đá" },
+      { kind: "product", text: "Áo thun Cotton Compact 220gsm Trắng" },
+      { kind: "category", text: "Áo thun" },
+      { kind: "query", text: "Áo thun Cotton" },
+      { kind: "query", text: "ao phong" },
+      { kind: "query", text: "tshirt" },
+      { kind: "query", text: "t-shirt" },
+    ]
+  );
+
+  // Trending keywords are also restored with Vietnamese accents from categories/products.
+  assert.deepEqual(normalized.trending, ["Áo thun", "Áo thun Cotton"]);
+
+  // Idempotent on BFF pass-through.
+  assert.deepEqual(normalizeSuggestResponse(normalized), normalized);
+
+  // Description snippet restoration + empty-query trending restoration ("combo 3 quan" -> "Combo 3 Quần")
+  const emptyQueryPayload = {
+    categories: [{ id: "cat-1", name: "Áo thun", slug: "ao-thun" }],
+    products: [
+      {
+        id: "p-boxer",
+        shop_id: "shop-bd",
+        name: "Combo 3 Quần lót Boxer Sợi Modal",
+        slug: "combo-3-quan-lot-boxer-modal",
+        min_price_vnd: 229000,
+        description_snippet: "Mặc thoải mái dưới áo khoác gió.",
+      },
+    ],
+    keywords: ["ao khoac gio", "combo 3 quan"],
+    trending: ["combo 3 quan", "ao thun"],
+  };
+  const emptyNorm = normalizeSuggestResponse(emptyQueryPayload, { shopId: "shop-bd" });
+  assert.deepEqual(emptyNorm.trending, ["Combo 3 Quần", "Áo thun"]);
+  assert.deepEqual(
+    emptyNorm.suggestions.filter((s) => s.kind === "query").map((s) => s.text),
+    ["áo khoác gió", "Combo 3 Quần"]
+  );
+
+  // filterDistinctTrending deduplicates accent-insensitively against recent queries.
+  assert.deepEqual(filterDistinctTrending(["ao thun", "áo khoác gió"], ["Áo thun"]), [
+    "áo khoác gió",
   ]);
 });
