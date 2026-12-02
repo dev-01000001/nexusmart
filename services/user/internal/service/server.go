@@ -635,8 +635,13 @@ func (s *Server) ResetPassword(ctx context.Context, req *userv1.ResetPasswordReq
 	}
 
 	s.notifyOutbox()
-	if s.sec != nil && resetUser.Email != "" {
-		_ = s.sec.ClearLoginFailures(ctx, resetUser.Email)
+	if s.sec != nil {
+		if resetUser.Email != "" {
+			_ = s.sec.ClearLoginFailures(ctx, resetUser.Email)
+		}
+		if resetUser.ID != "" {
+			_ = s.sec.ClearPasswordChangeFailures(ctx, resetUser.ID)
+		}
 	}
 	s.log.InfoContext(ctx, "user password reset completed", slog.String("user_id", resetUser.ID))
 	return &userv1.ResetPasswordResponse{Ok: true}, nil
@@ -959,6 +964,18 @@ func (s *Server) UpdateProfile(ctx context.Context, req *userv1.UpdateProfileReq
 	}
 	if !isValidUUID(targetID) {
 		return nil, status.Error(codes.NotFound, "user not found")
+	}
+
+	if !req.GetClearAvatarUrl() {
+		rawAvatar := req.GetAvatarUrl()
+		if hasControlChar(rawAvatar) {
+			return nil, status.Error(codes.InvalidArgument, "đường dẫn ảnh đại diện chứa ký tự điều khiển không hợp lệ")
+		}
+		if trimmed := strings.TrimSpace(rawAvatar); trimmed != "" {
+			if vErr := validateAvatarURL(trimmed); vErr != nil {
+				return nil, status.Error(codes.InvalidArgument, vErr.Error())
+			}
+		}
 	}
 
 	claims, _ := auth.ClaimsFromContext(ctx)

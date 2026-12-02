@@ -216,6 +216,18 @@ func RateLimitPhoneOTP(limiter RateLimiter, limitPerMin int, log *slog.Logger) f
 	})
 }
 
+// RateLimitPasswordChange enforces a dedicated per-user rate limit on POST /api/v1/users/me/password
+// using a Redis key namespace separate from IP-based RateLimitAuth (forgot/reset password) so users
+// sharing a BFF or NAT IP cannot cross-throttle each other (disabled when limitPer15Min <= 0).
+func RateLimitPasswordChange(limiter RateLimiter, limitPer15Min int, log *slog.Logger) func(http.Handler) http.Handler {
+	return rateLimitMiddleware(limiter, limitPer15Min, 15*time.Minute, log, func(r *http.Request) string {
+		if uid := auth.UserIDFromContext(r.Context()); uid != "" {
+			return "rl:pw_change:user:" + uid
+		}
+		return ""
+	})
+}
+
 // RateLimitShippingFee enforces rate limiting on public/optional-auth POST /shipping/calculate-fee:
 // anonymous callers are keyed by client IP, while authenticated callers are keyed by user ID so
 // multiple buyers sharing a NAT/office IP do not block each other at checkout (E17 / E17-bis).

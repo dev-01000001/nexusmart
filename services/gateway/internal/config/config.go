@@ -22,6 +22,7 @@ type Config struct {
 	RateLimitUserPerMin              int
 	RateLimitFlashPerMin             int
 	RateLimitAuthPerMin              int
+	RateLimitPasswordChangePer15Min  int
 	RateLimitBankOTPPerMin           int
 	RateLimitPhoneOTPPerMin          int
 	RateLimitShippingFeePerMin       int
@@ -93,6 +94,7 @@ func Load() Config {
 		RateLimitUserPerMin:              env.EnvInt("RATE_LIMIT_USER_PER_MIN", 180),
 		RateLimitFlashPerMin:             env.EnvInt("RATE_LIMIT_FLASH_SALE_PER_MIN", 60),
 		RateLimitAuthPerMin:              env.EnvInt("RATE_LIMIT_AUTH_PER_MIN", 10),
+		RateLimitPasswordChangePer15Min:  env.EnvInt("RATE_LIMIT_PASSWORD_CHANGE_PER_15MIN", 5),
 		RateLimitBankOTPPerMin:           env.EnvInt("RATE_LIMIT_BANK_OTP_PER_MIN", 5),
 		RateLimitPhoneOTPPerMin:          env.EnvInt("RATE_LIMIT_PHONE_OTP_PER_MIN", 5),
 		RateLimitShippingFeePerMin:       env.EnvInt("RATE_LIMIT_SHIPPING_FEE_PER_MIN", 30),

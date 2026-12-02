@@ -3224,12 +3224,15 @@ type memSecurity struct {
 	pwdResetReqs         map[string]memPwdResetRate
 	loginFails           map[string]int
 	loginLocks           map[string]time.Time
+	pwChangeFails        map[string]int
+	pwChangeLocks        map[string]time.Time
 	revokedJTIs          map[string]bool
 	revokedBefore        map[string]int64
 	revokedBeforeTTL     map[string]time.Duration
 	nowFn                func() time.Time
 	setRevokedBeforeErr  error
 	isTokenRevokedErr    error
+	isPwChangeLockedErr  error
 	passwordResetRateErr error
 	savePhoneOTPErr      error
 	verifyPhoneOTPErr    error
@@ -3247,6 +3250,8 @@ func newMemSecurity() *memSecurity {
 		pwdResetReqs:     make(map[string]memPwdResetRate),
 		loginFails:       make(map[string]int),
 		loginLocks:       make(map[string]time.Time),
+		pwChangeFails:    make(map[string]int),
+		pwChangeLocks:    make(map[string]time.Time),
 		revokedJTIs:      make(map[string]bool),
 		revokedBefore:    make(map[string]int64),
 		revokedBeforeTTL: make(map[string]time.Duration),
@@ -3454,6 +3459,44 @@ func (s *memSecurity) ClearLoginFailures(_ context.Context, email string) error 
 	k := normalizeEmail(email)
 	delete(s.loginFails, k)
 	delete(s.loginLocks, k)
+	return nil
+}
+
+func (s *memSecurity) IsPasswordChangeLocked(_ context.Context, userID string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.isPwChangeLockedErr != nil {
+		return false, s.isPwChangeLockedErr
+	}
+	exp, ok := s.pwChangeLocks[strings.TrimSpace(userID)]
+	return ok && s.now().Before(exp), nil
+}
+
+func (s *memSecurity) RecordPasswordChangeFailure(_ context.Context, userID string, maxAttempts int, lockout time.Duration) (bool, int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if maxAttempts <= 0 {
+		maxAttempts = 5
+	}
+	if lockout <= 0 {
+		lockout = 15 * time.Minute
+	}
+	k := strings.TrimSpace(userID)
+	s.pwChangeFails[k]++
+	if s.pwChangeFails[k] >= maxAttempts {
+		s.pwChangeLocks[k] = s.now().Add(lockout)
+		delete(s.pwChangeFails, k)
+		return true, maxAttempts, nil
+	}
+	return false, s.pwChangeFails[k], nil
+}
+
+func (s *memSecurity) ClearPasswordChangeFailures(_ context.Context, userID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := strings.TrimSpace(userID)
+	delete(s.pwChangeFails, k)
+	delete(s.pwChangeLocks, k)
 	return nil
 }
 

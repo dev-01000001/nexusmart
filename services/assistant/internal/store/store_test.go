@@ -163,3 +163,75 @@ func TestMemoryStoreUpsertReviewSummaryPreservesExistingShopID(t *testing.T) {
 		}
 	}
 }
+
+func TestMemoryStore_EnsureConversationOwnership(t *testing.T) {
+	ctx := context.Background()
+	st := NewMemoryStore()
+
+	orig, err := st.EnsureConversation(ctx, Conversation{
+		ID:     "conv-owned-1",
+		UserID: "user-a",
+		ShopID: "shop-a",
+	})
+	if err != nil {
+		t.Fatalf("initial EnsureConversation: %v", err)
+	}
+
+	// Same user + same shop succeeds.
+	same, err := st.EnsureConversation(ctx, Conversation{
+		ID:     orig.ID,
+		UserID: "user-a",
+		ShopID: "shop-a",
+	})
+	if err != nil || same.ID != orig.ID || same.UserID != "user-a" || same.ShopID != "shop-a" {
+		t.Fatalf("same owner EnsureConversation: got conv=%+v err=%v", same, err)
+	}
+
+	// Different user, anonymous caller, or different shop MUST fail with ErrConversationOwnershipMismatch.
+	mismatches := []struct {
+		name   string
+		userID string
+		shopID string
+	}{
+		{"different user same shop", "user-b", "shop-a"},
+		{"anonymous caller on owned conv", "", "shop-a"},
+		{"same user different shop", "user-a", "shop-b"},
+		{"same user empty shop", "user-a", ""},
+	}
+	for _, tc := range mismatches {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := st.EnsureConversation(ctx, Conversation{
+				ID:     orig.ID,
+				UserID: tc.userID,
+				ShopID: tc.shopID,
+			}); !errors.Is(err, ErrConversationOwnershipMismatch) {
+				t.Fatalf("expected ErrConversationOwnershipMismatch, got %v", err)
+			}
+		})
+	}
+
+	// Existing owner metadata must remain untouched.
+	st.mu.RLock()
+	stored := st.conversations[orig.ID]
+	st.mu.RUnlock()
+	if stored.UserID != "user-a" || stored.ShopID != "shop-a" {
+		t.Fatalf("existing conversation ownership mutated: %+v", stored)
+	}
+
+	// Anonymous conversation cannot be claimed by an authenticated user either.
+	anon, err := st.EnsureConversation(ctx, Conversation{
+		ID:     "conv-anon-1",
+		UserID: "",
+		ShopID: "shop-a",
+	})
+	if err != nil {
+		t.Fatalf("anon EnsureConversation: %v", err)
+	}
+	if _, err := st.EnsureConversation(ctx, Conversation{
+		ID:     anon.ID,
+		UserID: "user-b",
+		ShopID: "shop-a",
+	}); !errors.Is(err, ErrConversationOwnershipMismatch) {
+		t.Fatalf("authenticated caller claiming anon conv: want ErrConversationOwnershipMismatch, got %v", err)
+	}
+}

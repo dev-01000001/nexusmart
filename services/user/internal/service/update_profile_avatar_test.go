@@ -2,9 +2,12 @@ package service
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 func TestUpdateProfile_ClearAvatarURL(t *testing.T) {
@@ -93,5 +96,84 @@ func TestUpdateProfile_ClearAvatarURL(t *testing.T) {
 	}
 	if resp4.GetUser().GetAvatarUrl() != avatarB {
 		t.Fatalf("avatar_url after re-set = %q, want %q", resp4.GetUser().GetAvatarUrl(), avatarB)
+	}
+}
+
+func TestUpdateProfile_ValidateAvatarURL(t *testing.T) {
+	srv, _, _, pub, _ := newTestHarness(t)
+	userID := registerActiveUser(t, srv, pub, "avatar-validate@example.com", "0905123499")
+	userCtx := ctxWithUser(userID, RoleBuyer, "")
+
+	const initialAvatar = "https://cdn.example.com/avatars/safe.png"
+	if _, err := srv.UpdateProfile(userCtx, &userv1.UpdateProfileRequest{AvatarUrl: initialAvatar}); err != nil {
+		t.Fatalf("initial valid https avatar: %v", err)
+	}
+
+	validCases := []struct {
+		name string
+		url  string
+	}{
+		{"internal media path", "/media/avatars/2026/user-1_v2.webp"},
+		{"https cdn url", "https://cdn.nexusmart.vn/u/avatar.jpg?v=1"},
+		{"https localhost", "https://localhost:8443/avatar.png"},
+		{"exact 500 chars", "https://cdn.example.com/" + strings.Repeat("a", 500-len("https://cdn.example.com/"))},
+	}
+	for _, tc := range validCases {
+		t.Run("accept_"+tc.name, func(t *testing.T) {
+			resp, err := srv.UpdateProfile(userCtx, &userv1.UpdateProfileRequest{AvatarUrl: tc.url})
+			if err != nil {
+				t.Fatalf("expected valid avatar %q to succeed, got %v", tc.url, err)
+			}
+			if resp.GetUser().GetAvatarUrl() != tc.url {
+				t.Fatalf("avatar_url = %q, want %q", resp.GetUser().GetAvatarUrl(), tc.url)
+			}
+		})
+	}
+
+	// Reset to a known safe value before testing rejections.
+	if _, err := srv.UpdateProfile(userCtx, &userv1.UpdateProfileRequest{AvatarUrl: initialAvatar}); err != nil {
+		t.Fatalf("reset safe avatar: %v", err)
+	}
+
+	invalidCases := []struct {
+		name string
+		url  string
+	}{
+		{"javascript scheme", "javascript:alert(1)"},
+		{"data svg xss", "data:image/svg+xml,<svg onload=alert(1)>"},
+		{"http insecure", "http://cdn.example.com/avatar.jpg"},
+		{"protocol relative", "//evil.example.com/avatar.jpg"},
+		{"userinfo credentials", "https://user:pass@cdn.example.com/avatar.jpg"},
+		{"userinfo empty at-sign", "https://@cdn.example.com/avatar.jpg"},
+		{"single label host", "https://intranet/avatar.jpg"},
+		{"media traversal", "/media/avatars/../../etc/passwd"},
+		{"media invalid chars", "/media/avatars/<script>.png"},
+		{"control char newline", "https://cdn.example.com/a.jpg\nX-Injected: 1"},
+		{"control char nul", "https://cdn.example.com/a\x00.jpg"},
+		{"trailing crlf", "https://cdn.example.com/a.jpg\r\n"},
+		{"embedded space", "https://cdn.example.com/my avatar.jpg"},
+		{"exceeds 500 chars", "https://cdn.example.com/" + strings.Repeat("a", 501-len("https://cdn.example.com/"))},
+		{"opaque https without slashes", "https:cdn.example.com/avatar.jpg"},
+	}
+	for _, tc := range invalidCases {
+		t.Run("reject_"+tc.name, func(t *testing.T) {
+			_, err := srv.UpdateProfile(userCtx, &userv1.UpdateProfileRequest{AvatarUrl: tc.url})
+			if status.Code(err) != codes.InvalidArgument {
+				t.Fatalf("avatar %q: want InvalidArgument, got %v", tc.url, err)
+			}
+			msg := status.Convert(err).Message()
+			if !strings.Contains(msg, "ảnh đại diện") {
+				t.Fatalf("expected Vietnamese error message, got %q", msg)
+			}
+		})
+	}
+
+	// Ensure none of the rejected payloads overwrote the stored avatar_url.
+	got, err := srv.GetProfile(userCtx, &userv1.GetProfileRequest{})
+	if err != nil {
+		t.Fatalf("GetProfile: %v", err)
+	}
+	if got.GetUser().GetAvatarUrl() != initialAvatar {
+		t.Fatalf("stored avatar_url mutated to %q, want %q", got.GetUser().GetAvatarUrl(), initialAvatar)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
@@ -59,6 +60,10 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 	question = strings.TrimSpace(question)
 	period = normalizePeriod(period)
 	subject := s.subjectKey(cc, "")
+
+	if err := s.checkAbuseLocked(ctx, cc, subject, "seller_report", start); err != nil {
+		return nil, err
+	}
 
 	if s.guardrail != nil && question != "" {
 		check := s.guardrail.CheckUserInput(question)
@@ -150,6 +155,70 @@ type DescribeProductResult struct {
 	Usage           llm.Usage `json:"usage"`
 }
 
+const (
+	defaultDescribeTone     = "chuyen_nghiep"
+	maxDescribeAttributes   = 20
+	maxDescribeAttrKeyRunes = 64
+	maxDescribeAttrValRunes = 200
+)
+
+var allowedDescribeTones = map[string]bool{
+	"chuyen_nghiep": true,
+	"than_thien":    true,
+	"ngan_gon":      true,
+	"sang_trong":    true,
+	"tre_trung":     true,
+	"practical":     true,
+	"material":      true,
+	"active":        true,
+	"professional":  true,
+	"friendly":      true,
+	"concise":       true,
+	"luxury":        true,
+}
+
+func normalizeDescribeTone(raw string) string {
+	t := strings.ToLower(strings.TrimSpace(raw))
+	if allowedDescribeTones[t] {
+		return t
+	}
+	return defaultDescribeTone
+}
+
+func (s *Service) checkAbuseLocked(ctx context.Context, cc tools.CallContext, subject, endpoint string, start time.Time) error {
+	if s.quota == nil {
+		return nil
+	}
+	abuseDec, err := s.quota.CheckAbuse(ctx, subject)
+	if err != nil {
+		s.logger.WarnContext(ctx, "abuse check failed; continuing",
+			slog.String("endpoint", endpoint),
+			slog.String("error", err.Error()),
+		)
+		return nil
+	}
+	if !abuseDec.Locked {
+		return nil
+	}
+	s.metrics.IncGuardrailBlock("abuse_locked", "input")
+	s.logger.WarnContext(ctx, "assistant request rejected: subject locked for repeated abuse",
+		slog.String("endpoint", endpoint),
+		slog.String("subject_type", subjectKind(cc)),
+		slog.Int64("strikes", abuseDec.Strikes),
+	)
+	shopID := cc.ShopID
+	if shopID == "" {
+		shopID = cc.SellerShopID
+	}
+	s.recordUsageLog(ctx, cc.UserID, shopID, endpoint, "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
+	return newDomainErr(
+		ErrAbuseLocked,
+		"ABUSE_LOCKED",
+		"Tài khoản tạm thời bị khóa tính năng Trợ lý AI do phát hiện yêu cầu vi phạm chính sách lặp lại. Vui lòng thử lại sau.",
+		abuseDec.RetryAfterSec,
+	)
+}
+
 // DescribeProduct generates a Vietnamese product description draft for sellers (UC-AI06).
 func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req DescribeProductRequest) (*DescribeProductResult, error) {
 	start := s.now()
@@ -160,49 +229,40 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Chỉ người bán mới có quyền sử dụng tính năng tạo mô tả sản phẩm.", 0)
 	}
 
+	subject := s.subjectKey(cc, "")
+	if err := s.checkAbuseLocked(ctx, cc, subject, "describe_product", start); err != nil {
+		return nil, err
+	}
+
 	name := strings.TrimSpace(req.Name)
 	category := strings.TrimSpace(req.Category)
 	if name == "" {
 		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Vui lòng nhập tên sản phẩm.", 0)
 	}
 
+	if len(req.Attributes) > maxDescribeAttributes {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", fmt.Sprintf("Số lượng thuộc tính sản phẩm vượt quá giới hạn tối đa (%d).", maxDescribeAttributes), 0)
+	}
 	cleanAttrs := make(map[string]string, len(req.Attributes))
 	for k, v := range req.Attributes {
 		ck, cv := strings.TrimSpace(k), strings.TrimSpace(v)
-		if ck != "" && cv != "" {
-			cleanAttrs[ck] = cv
+		if ck == "" || cv == "" {
+			continue
 		}
+		if utf8.RuneCountInString(ck) > maxDescribeAttrKeyRunes {
+			return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", fmt.Sprintf("Tên thuộc tính sản phẩm vượt quá độ dài tối đa (%d ký tự).", maxDescribeAttrKeyRunes), 0)
+		}
+		if utf8.RuneCountInString(cv) > maxDescribeAttrValRunes {
+			return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", fmt.Sprintf("Giá trị thuộc tính sản phẩm vượt quá độ dài tối đa (%d ký tự).", maxDescribeAttrValRunes), 0)
+		}
+		cleanAttrs[ck] = cv
 	}
 	// UC-AI06: reject sparse input lacking both category and attributes.
 	if category == "" && len(cleanAttrs) == 0 {
 		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Thông tin đầu vào quá ít: vui lòng bổ sung danh mục hoặc ít nhất một thuộc tính chính của sản phẩm.", 0)
 	}
 
-	tone := strings.TrimSpace(req.Tone)
-	if tone == "" {
-		tone = "chuyen_nghiep"
-	}
-
-	subject := s.subjectKey(cc, "")
-	if s.quota != nil {
-		abuseDec, err := s.quota.CheckAbuse(ctx, subject)
-		if err != nil {
-			s.logger.WarnContext(ctx, "abuse check failed; continuing", slog.String("error", err.Error()))
-		} else if abuseDec.Locked {
-			s.metrics.IncGuardrailBlock("abuse_locked", "input")
-			s.logger.WarnContext(ctx, "assistant describe_product rejected: subject locked for repeated abuse",
-				slog.String("subject_type", subjectKind(cc)),
-				slog.Int64("strikes", abuseDec.Strikes),
-			)
-			s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
-			return nil, newDomainErr(
-				ErrAbuseLocked,
-				"ABUSE_LOCKED",
-				"Tài khoản tạm thời bị khóa tính năng Trợ lý AI do phát hiện yêu cầu vi phạm chính sách lặp lại. Vui lòng thử lại sau.",
-				abuseDec.RetryAfterSec,
-			)
-		}
-	}
+	tone := normalizeDescribeTone(req.Tone)
 
 	if s.guardrail != nil {
 		checkInput := func(fieldVal, errMsg string) error {
@@ -233,7 +293,19 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		if err := checkInput(category, "Danh mục sản phẩm chứa nội dung không hợp lệ."); err != nil {
 			return nil, err
 		}
-		for k, v := range cleanAttrs {
+		attrKeys := make([]string, 0, len(cleanAttrs))
+		for k := range cleanAttrs {
+			attrKeys = append(attrKeys, k)
+		}
+		sort.Strings(attrKeys)
+		for _, k := range attrKeys {
+			v := cleanAttrs[k]
+			if err := checkInput(k, "Tên thuộc tính sản phẩm chứa nội dung không hợp lệ."); err != nil {
+				return nil, err
+			}
+			if err := checkInput(v, "Giá trị thuộc tính sản phẩm chứa nội dung không hợp lệ."); err != nil {
+				return nil, err
+			}
 			san := s.guardrail.SanitizeUntrustedData("product_description", v)
 			if san.SanitizedText != "" {
 				cleanAttrs[k] = san.SanitizedText
@@ -361,6 +433,11 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 		return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Chỉ người bán đã xác thực cửa hàng mới có quyền sử dụng tính năng gợi ý trả lời.", 0)
 	}
 
+	subject := s.subjectKey(cc, "")
+	if err := s.checkAbuseLocked(ctx, cc, subject, "suggest_reply", start); err != nil {
+		return nil, err
+	}
+
 	rawCustomerMsg := strings.TrimSpace(req.CustomerMessage)
 	if rawCustomerMsg == "" {
 		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "customer_message is required", 0)
@@ -442,7 +519,6 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 		}
 	}
 
-	subject := s.subjectKey(cc, "")
 	estimatedTokens := int64(350 + llm.EstimateTokens(sanitizedCustomerMsg))
 	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
 		return nil, err

@@ -694,7 +694,14 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 		t.Fatalf("missing SKU lookup on scoped storefront must fail closed: res=%+v calls=%d", rNoRet, gw.addCartCalls)
 	}
 
-	// 5. Valid own-shop active SKU with cc.Confirmed=true succeeds and returns cart_url "/cart".
+	// 5. Valid own-shop active SKU requires a matching pending action before cc.Confirmed=true succeeds.
+	rPending2 := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{
+		"sku_id":   "sku-a-active",
+		"quantity": 2,
+	})
+	if !rPending2.OK || !rPending2.RequiresConfirmation || gw.addCartCalls != 0 {
+		t.Fatalf("expected unconfirmed add_to_cart to store pending action without writing cart: res=%+v calls=%d", rPending2, gw.addCartCalls)
+	}
 	rOK := reg.Execute(ctx, confirmedCC, tools.ToolAddToCart, map[string]any{
 		"sku_id":   "sku-a-active",
 		"quantity": 2,
@@ -894,19 +901,28 @@ func TestAddToCartScopesCartToStorefrontShop(t *testing.T) {
 
 	gw := &mockGateway{addCartResp: decodedResp}
 	reg := tools.NewRegistry(memRet, nil, gw, testGuardrail{}, nil)
-	cc := tools.CallContext{
+	unconfirmedCC := tools.CallContext{
 		UserID:    "u-buyer",
 		UserRole:  "buyer",
 		RawBearer: "eyJ.buyer.jwt",
 		ShopID:    "shop-a",
-		Confirmed: true,
+		Confirmed: false,
 	}
+	if rPend := reg.Execute(context.Background(), unconfirmedCC, tools.ToolAddToCart, map[string]any{
+		"sku_id":   "sku-a-1",
+		"quantity": 2,
+	}); !rPend.OK || !rPend.RequiresConfirmation {
+		t.Fatalf("expected initial confirmation prompt, got %+v", rPend)
+	}
+
+	cc := unconfirmedCC
+	cc.Confirmed = true
 
 	res := reg.Execute(context.Background(), cc, tools.ToolAddToCart, map[string]any{
 		"sku_id":   "sku-a-1",
 		"quantity": 2,
 	})
-	if !res.OK {
+	if !res.OK || res.RequiresConfirmation {
 		t.Fatalf("add_to_cart failed: %+v", res)
 	}
 

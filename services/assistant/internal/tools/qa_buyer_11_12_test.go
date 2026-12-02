@@ -164,6 +164,15 @@ func TestQABuyer12_AddToCartSKUCodeOutOfStockConfirmAndExecute(t *testing.T) {
 	})
 
 	t.Run("confirmed add_to_cart calls gateway with canonical UUID and buyer JWT", func(t *testing.T) {
+		// Step 1: unconfirmed call records pending action for (skuUUIDS, qty=2).
+		rPend := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{
+			"sku_id":   "GML-AC01-S",
+			"quantity": 2,
+		})
+		if !rPend.OK || !rPend.RequiresConfirmation || gw.addCartCalls != 0 {
+			t.Fatalf("expected confirmation prompt for qty=2 without mutating cart, got res=%+v calls=%d", rPend, gw.addCartCalls)
+		}
+
 		confirmedCC := buyerCC
 		confirmedCC.Confirmed = true
 		res := reg.Execute(ctx, confirmedCC, tools.ToolAddToCart, map[string]any{

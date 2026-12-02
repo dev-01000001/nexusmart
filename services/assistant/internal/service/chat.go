@@ -135,7 +135,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 	}
 
 	convID := strings.TrimSpace(req.ConversationID)
-	if convID == "" {
+	if _, parseErr := uuid.Parse(convID); parseErr != nil {
 		convID = uuid.NewString()
 	}
 	msgID := uuid.NewString()
@@ -243,7 +243,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				}
 				latencyMs := time.Since(start).Milliseconds()
 				s.metrics.ObserveTTFT("chat", true, cached.Model, time.Duration(ttftMs)*time.Millisecond)
-				s.persistChatTurn(ctx, convID, msgID, cc, latestUserText, cached.Text, nil, cached.Products)
+				convID = s.persistChatTurn(ctx, convID, msgID, cc, latestUserText, cached.Text, nil, cached.Products)
 				s.recordUsageLog(ctx, cc.UserID, cc.ShopID, "chat", cached.Model, llm.Usage{}, latencyMs, ttftMs, true, "")
 				return emit(SSEEvent{
 					Type: "done",
@@ -415,6 +415,11 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				}
 			} else {
 				res = s.tools.Execute(ctx, cc, tc.Name, tc.Arguments)
+				// Single-use confirmation scope: prevent any second add_to_cart call in the
+				// same turn from self-confirming or replaying cc.Confirmed=true.
+				if tc.Name == tools.ToolAddToCart {
+					cc.Confirmed = false
+				}
 			}
 			s.metrics.IncToolCall(tc.Name, toolOutcomeLabel(res))
 			if res.Private {
@@ -518,7 +523,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		}
 	}
 
-	s.persistChatTurn(cleanupCtx, convID, msgID, cc, latestUserText, finalText, toolCallAudit, retrievedProducts)
+	convID = s.persistChatTurn(cleanupCtx, convID, msgID, cc, latestUserText, finalText, toolCallAudit, retrievedProducts)
 	s.recordUsageLog(cleanupCtx, cc.UserID, cc.ShopID, "chat", modelName, totalUsage, latencyMs, ttftMs, false, "")
 
 	return emit(SSEEvent{
@@ -647,7 +652,7 @@ func (s *Service) streamKeywordFallback(
 	defer cleanupCancel()
 	s.reconcileQuota(cleanupCtx, subject, estimatedTokens, totalUsage)
 	s.metrics.ObserveTTFT("chat", false, keywordFallbackModel, time.Duration(ttftMs)*time.Millisecond)
-	s.persistChatTurn(cleanupCtx, convID, msgID, cc, query, fallbackText, nil, grounded)
+	convID = s.persistChatTurn(cleanupCtx, convID, msgID, cc, query, fallbackText, nil, grounded)
 	s.recordUsageLog(cleanupCtx, cc.UserID, cc.ShopID, "chat", keywordFallbackModel, totalUsage, latencyMs, ttftMs, false, "llm_error_keyword_fallback")
 
 	return emit(SSEEvent{
@@ -743,20 +748,37 @@ func (s *Service) persistChatTurn(
 	userText, assistantText string,
 	toolCalls []map[string]any,
 	products []guardrail.GroundedProduct,
-) {
+) string {
 	if s.store == nil {
-		return
+		return convID
 	}
 	now := s.now().UTC()
-	if _, err := s.store.EnsureConversation(ctx, store.Conversation{
+	_, err := s.store.EnsureConversation(ctx, store.Conversation{
 		ID:        convID,
 		UserID:    cc.UserID,
 		ShopID:    cc.ShopID,
 		CreatedAt: now,
 		UpdatedAt: now,
-	}); err != nil {
+	})
+	if errors.Is(err, store.ErrConversationOwnershipMismatch) {
+		newConvID := uuid.NewString()
+		s.logger.WarnContext(ctx, "conversation_id ownership mismatch; allocating new conversation",
+			slog.String("shop_id", cc.ShopID),
+		)
+		if _, createErr := s.store.EnsureConversation(ctx, store.Conversation{
+			ID:        newConvID,
+			UserID:    cc.UserID,
+			ShopID:    cc.ShopID,
+			CreatedAt: now,
+			UpdatedAt: now,
+		}); createErr != nil {
+			s.logger.WarnContext(ctx, "failed to create replacement assistant conversation", slog.String("error", createErr.Error()))
+			return newConvID
+		}
+		convID = newConvID
+	} else if err != nil {
 		s.logger.WarnContext(ctx, "failed to ensure assistant conversation", slog.String("error", err.Error()))
-		return
+		return convID
 	}
 
 	_ = s.store.SaveMessage(ctx, store.Message{
@@ -782,6 +804,7 @@ func (s *Service) persistChatTurn(
 		RetrievedIDsJSON: retRaw,
 		CreatedAt:        s.now().UTC(),
 	})
+	return convID
 }
 
 func buildChatSystemPrompt(cc tools.CallContext) string {

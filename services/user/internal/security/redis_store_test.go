@@ -134,3 +134,18 @@ func TestPhoneOTPDigestKeysAndResultMapping(t *testing.T) {
 		t.Fatalf("verifyPhoneOTPScript must perform constant-time comparison")
 	}
 }
+
+func TestPasswordChangeLockoutKeys(t *testing.T) {
+	if got := passwordChangeFailKey("  user-42  "); got != "user:pw_change_fail:user-42" {
+		t.Fatalf("passwordChangeFailKey = %q, want user:pw_change_fail:user-42", got)
+	}
+	if got := passwordChangeLockKey("  user-42  "); got != "user:pw_change_lock:user-42" {
+		t.Fatalf("passwordChangeLockKey = %q, want user:pw_change_lock:user-42", got)
+	}
+	if passwordChangeFailKey("u1") == loginFailKey("u1") {
+		t.Fatalf("passwordChangeFailKey must be disjoint from loginFailKey")
+	}
+	if passwordChangeLockKey("u1") == loginLockKey("u1") {
+		t.Fatalf("passwordChangeLockKey must be disjoint from loginLockKey")
+	}
+}

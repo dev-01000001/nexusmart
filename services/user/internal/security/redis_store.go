@@ -209,6 +209,10 @@ type Store interface {
 	RecordLoginFailure(ctx context.Context, email string, maxAttempts int, lockout time.Duration) (locked bool, attempts int, err error)
 	ClearLoginFailures(ctx context.Context, email string) error
 
+	IsPasswordChangeLocked(ctx context.Context, userID string) (bool, error)
+	RecordPasswordChangeFailure(ctx context.Context, userID string, maxAttempts int, lockout time.Duration) (locked bool, attempts int, err error)
+	ClearPasswordChangeFailures(ctx context.Context, userID string) error
+
 	RevokeJTI(ctx context.Context, jti string, ttl time.Duration) error
 	IsJTIRevoked(ctx context.Context, jti string) (bool, error)
 	SetRevokedBefore(ctx context.Context, userID string, unixSec int64, ttl time.Duration) error
@@ -257,6 +261,14 @@ func loginFailKey(email string) string {
 
 func loginLockKey(email string) string {
 	return "user:login_lock:" + strings.ToLower(strings.TrimSpace(email))
+}
+
+func passwordChangeFailKey(userID string) string {
+	return "user:pw_change_fail:" + strings.TrimSpace(userID)
+}
+
+func passwordChangeLockKey(userID string) string {
+	return "user:pw_change_lock:" + strings.TrimSpace(userID)
 }
 
 func revokedJTIKey(jti string) string {
@@ -465,14 +477,38 @@ func (s *RedisStore) IncrementOTPResend(ctx context.Context, email string, maxRe
 }
 
 func (s *RedisStore) IsLoginLocked(ctx context.Context, email string) (bool, error) {
-	exists, err := s.client.Exists(ctx, loginLockKey(email)).Result()
+	return s.isLocked(ctx, loginLockKey(email), "login")
+}
+
+func (s *RedisStore) RecordLoginFailure(ctx context.Context, email string, maxAttempts int, lockout time.Duration) (bool, int, error) {
+	return s.recordFailure(ctx, loginFailKey(email), loginLockKey(email), "login", maxAttempts, lockout)
+}
+
+func (s *RedisStore) ClearLoginFailures(ctx context.Context, email string) error {
+	return s.clearFailures(ctx, loginFailKey(email), loginLockKey(email))
+}
+
+func (s *RedisStore) IsPasswordChangeLocked(ctx context.Context, userID string) (bool, error) {
+	return s.isLocked(ctx, passwordChangeLockKey(userID), "password change")
+}
+
+func (s *RedisStore) RecordPasswordChangeFailure(ctx context.Context, userID string, maxAttempts int, lockout time.Duration) (bool, int, error) {
+	return s.recordFailure(ctx, passwordChangeFailKey(userID), passwordChangeLockKey(userID), "password change", maxAttempts, lockout)
+}
+
+func (s *RedisStore) ClearPasswordChangeFailures(ctx context.Context, userID string) error {
+	return s.clearFailures(ctx, passwordChangeFailKey(userID), passwordChangeLockKey(userID))
+}
+
+func (s *RedisStore) isLocked(ctx context.Context, lockKey, label string) (bool, error) {
+	exists, err := s.client.Exists(ctx, lockKey).Result()
 	if err != nil {
-		return false, fmt.Errorf("check login lock: %w", err)
+		return false, fmt.Errorf("check %s lock: %w", label, err)
 	}
 	return exists > 0, nil
 }
 
-func (s *RedisStore) RecordLoginFailure(ctx context.Context, email string, maxAttempts int, lockout time.Duration) (bool, int, error) {
+func (s *RedisStore) recordFailure(ctx context.Context, failKey, lockKey, label string, maxAttempts int, lockout time.Duration) (bool, int, error) {
 	if maxAttempts <= 0 {
 		maxAttempts = 5
 	}
@@ -480,17 +516,16 @@ func (s *RedisStore) RecordLoginFailure(ctx context.Context, email string, maxAt
 		lockout = 15 * time.Minute
 	}
 
-	failKey := loginFailKey(email)
 	count, err := s.client.Incr(ctx, failKey).Result()
 	if err != nil {
-		return false, 0, fmt.Errorf("incr login fail: %w", err)
+		return false, 0, fmt.Errorf("incr %s fail: %w", label, err)
 	}
 	if count == 1 {
 		_ = s.client.Expire(ctx, failKey, lockout).Err()
 	}
 	if int(count) >= maxAttempts {
-		if err := s.client.Set(ctx, loginLockKey(email), "1", lockout).Err(); err != nil {
-			return false, int(count), fmt.Errorf("set login lock: %w", err)
+		if err := s.client.Set(ctx, lockKey, "1", lockout).Err(); err != nil {
+			return false, int(count), fmt.Errorf("set %s lock: %w", label, err)
 		}
 		_ = s.client.Del(ctx, failKey).Err()
 		return true, int(count), nil
@@ -498,8 +533,8 @@ func (s *RedisStore) RecordLoginFailure(ctx context.Context, email string, maxAt
 	return false, int(count), nil
 }
 
-func (s *RedisStore) ClearLoginFailures(ctx context.Context, email string) error {
-	return s.client.Del(ctx, loginFailKey(email), loginLockKey(email)).Err()
+func (s *RedisStore) clearFailures(ctx context.Context, failKey, lockKey string) error {
+	return s.client.Del(ctx, failKey, lockKey).Err()
 }
 
 func (s *RedisStore) RevokeJTI(ctx context.Context, jti string, ttl time.Duration) error {

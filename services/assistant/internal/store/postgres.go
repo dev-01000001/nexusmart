@@ -37,14 +37,17 @@ func (s *PGStore) EnsureConversation(ctx context.Context, conv Conversation) (Co
 		INSERT INTO assistant_conversations (id, user_id, shop_id, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (id) DO UPDATE SET
-			user_id = CASE WHEN assistant_conversations.user_id = '' THEN EXCLUDED.user_id ELSE assistant_conversations.user_id END,
-			shop_id = CASE WHEN assistant_conversations.shop_id = '' THEN EXCLUDED.shop_id ELSE assistant_conversations.shop_id END,
 			updated_at = EXCLUDED.updated_at
+		WHERE assistant_conversations.user_id = EXCLUDED.user_id
+		  AND assistant_conversations.shop_id = EXCLUDED.shop_id
 		RETURNING id, user_id, shop_id, created_at, updated_at
 	`, conv.ID, conv.UserID, conv.ShopID, conv.CreatedAt, conv.UpdatedAt).Scan(
 		&out.ID, &out.UserID, &out.ShopID, &out.CreatedAt, &out.UpdatedAt,
 	)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Conversation{}, ErrConversationOwnershipMismatch
+		}
 		return Conversation{}, fmt.Errorf("ensure conversation: %w", err)
 	}
 	return out, nil

@@ -334,3 +334,145 @@ func TestUCB19_PasswordChangedOutboxEvents(t *testing.T) {
 		t.Fatalf("expected 1 outboxTrigger signal after ResetPassword, got %d", trig)
 	}
 }
+
+func TestUCB19_ChangePasswordLockout(t *testing.T) {
+	srv, store, sec, pub, authMgr := newTestHarness(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	srv.opts.Now = func() time.Time { return now }
+	sec.nowFn = func() time.Time { return now }
+
+	const (
+		emailA = "pw-lock-a@example.com"
+		emailB = "pw-lock-b@example.com"
+		pass1  = "OldSecret#2026!"
+		pass2  = "NewSecret#2026!"
+		pass3  = "ThirdSecret#2026!"
+	)
+
+	registerAndLogin := func(email, phone string) (string, context.Context) {
+		t.Helper()
+		reg, err := srv.Register(context.Background(), &userv1.RegisterRequest{
+			FullName: "Lockout User",
+			Email:    email,
+			Phone:    phone,
+			Password: pass1,
+		})
+		if err != nil {
+			t.Fatalf("Register(%s): %v", email, err)
+		}
+		otp := pub.userRegistered[len(pub.userRegistered)-1].OTP
+		if _, err := srv.VerifyOTP(context.Background(), &userv1.VerifyOTPRequest{Email: email, Otp: otp}); err != nil {
+			t.Fatalf("VerifyOTP(%s): %v", email, err)
+		}
+		login, err := srv.Login(context.Background(), &userv1.LoginRequest{Email: email, Password: pass1})
+		if err != nil {
+			t.Fatalf("Login(%s): %v", email, err)
+		}
+		return reg.GetUserId(), ctxWithToken(t, authMgr, login.GetAccessToken())
+	}
+
+	userIDA, ctxA := registerAndLogin(emailA, "0905558811")
+	_, ctxB := registerAndLogin(emailB, "0905558822")
+
+	// 1. 4 consecutive wrong current_password attempts return InvalidArgument; a valid change clears the counter.
+	for i := 1; i <= 4; i++ {
+		_, err := srv.ChangePassword(ctxA, &userv1.ChangePasswordRequest{
+			CurrentPassword: "WrongPassword#1!",
+			NewPassword:     pass2,
+		})
+		if status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("wrong attempt %d: want InvalidArgument, got %v", i, err)
+		}
+	}
+	if _, err := srv.ChangePassword(ctxA, &userv1.ChangePasswordRequest{
+		CurrentPassword: pass1,
+		NewPassword:     pass2,
+	}); err != nil {
+		t.Fatalf("valid ChangePassword after 4 failures should succeed and clear counter: %v", err)
+	}
+	sec.mu.Lock()
+	remainingFails := sec.pwChangeFails[userIDA]
+	_, stillLocked := sec.pwChangeLocks[userIDA]
+	sec.mu.Unlock()
+	if remainingFails != 0 || stillLocked {
+		t.Fatalf("expected failure counter & lock cleared on success, got fails=%d locked=%v", remainingFails, stillLocked)
+	}
+
+	// Re-login after token revocation (advance past revoked_before second).
+	now = now.Add(2 * time.Second)
+	loginA2, err := srv.Login(context.Background(), &userv1.LoginRequest{Email: emailA, Password: pass2})
+	if err != nil {
+		t.Fatalf("re-login after ChangePassword: %v", err)
+	}
+	ctxA2 := ctxWithToken(t, authMgr, loginA2.GetAccessToken())
+
+	// 2. 5 consecutive wrong attempts lock user A on the 5th failure.
+	for i := 1; i <= 4; i++ {
+		_, err := srv.ChangePassword(ctxA2, &userv1.ChangePasswordRequest{
+			CurrentPassword: "WrongPassword#2!",
+			NewPassword:     pass3,
+		})
+		if status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("post-reset wrong attempt %d: want InvalidArgument, got %v", i, err)
+		}
+	}
+	if _, err := srv.ChangePassword(ctxA2, &userv1.ChangePasswordRequest{
+		CurrentPassword: "WrongPassword#5!",
+		NewPassword:     pass3,
+	}); status.Code(err) != codes.ResourceExhausted {
+		t.Fatalf("5th consecutive wrong attempt: want ResourceExhausted, got %v", err)
+	}
+
+	// 3. While locked, lockout is enforced BEFORE DB lookup and Argon2id verify:
+	//    even supplying the correct current_password (or a user whose hash is corrupted) returns ResourceExhausted.
+	store.mu.Lock()
+	savedHash := store.users[userIDA].PasswordHash
+	u := store.users[userIDA]
+	u.PasswordHash = "corrupted-hash-must-not-be-verified"
+	store.users[userIDA] = u
+	store.mu.Unlock()
+
+	if _, err := srv.ChangePassword(ctxA2, &userv1.ChangePasswordRequest{
+		CurrentPassword: pass2,
+		NewPassword:     pass3,
+	}); status.Code(err) != codes.ResourceExhausted {
+		t.Fatalf("locked user must be rejected with ResourceExhausted before Argon2id verify, got %v", err)
+	}
+
+	store.mu.Lock()
+	u = store.users[userIDA]
+	u.PasswordHash = savedHash
+	store.users[userIDA] = u
+	store.mu.Unlock()
+
+	// 4. User A lockout does NOT block user B or user A's login bucket.
+	if _, err := srv.ChangePassword(ctxB, &userv1.ChangePasswordRequest{
+		CurrentPassword: pass1,
+		NewPassword:     pass2,
+	}); err != nil {
+		t.Fatalf("user B should not be affected by user A password change lockout: %v", err)
+	}
+
+	// 5. Lockout check Redis error fails closed with Unavailable.
+	sec.mu.Lock()
+	sec.isPwChangeLockedErr = errors.New("redis down")
+	sec.mu.Unlock()
+	if _, err := srv.ChangePassword(ctxA2, &userv1.ChangePasswordRequest{
+		CurrentPassword: pass2,
+		NewPassword:     pass3,
+	}); status.Code(err) != codes.Unavailable {
+		t.Fatalf("lock check redis error: want Unavailable, got %v", err)
+	}
+	sec.mu.Lock()
+	sec.isPwChangeLockedErr = nil
+	sec.mu.Unlock()
+
+	// 6. After lockout window expires, user A can change password again.
+	now = now.Add(16 * time.Minute)
+	if _, err := srv.ChangePassword(ctxA2, &userv1.ChangePasswordRequest{
+		CurrentPassword: pass2,
+		NewPassword:     pass3,
+	}); err != nil {
+		t.Fatalf("ChangePassword after lockout expiry should succeed: %v", err)
+	}
+}

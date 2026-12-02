@@ -50,16 +50,26 @@ func WithNow(fn func() time.Time) RegistryOption {
 	}
 }
 
+// WithPendingCartStore configures the store used to bind add_to_cart confirmations to
+// server-side pending actions (Redis in production, in-memory fallback otherwise).
+func WithPendingCartStore(store PendingCartStore) RegistryOption {
+	return func(r *Registry) {
+		r.pendingCart = store
+	}
+}
+
 // Registry implements tools.Executor with strict role-based tool exposure,
 // end-user JWT forwarding, storefront shop isolation, and confirmation checks.
 type Registry struct {
-	productRet   retriever.ProductRetriever
-	policyRet    policy.Retriever
-	gw           GatewayClient
-	orderReports SellerReportClient
-	guardrail    guardrail.Engine
-	log          *slog.Logger
-	now          func() time.Time
+	productRet     retriever.ProductRetriever
+	policyRet      policy.Retriever
+	gw             GatewayClient
+	orderReports   SellerReportClient
+	guardrail      guardrail.Engine
+	pendingCart    PendingCartStore
+	pendingCartTTL time.Duration
+	log            *slog.Logger
+	now            func() time.Time
 }
 
 // NewRegistry constructs a tool Registry.
@@ -75,17 +85,21 @@ func NewRegistry(
 		log = slog.Default()
 	}
 	reg := &Registry{
-		productRet: productRet,
-		policyRet:  policyRet,
-		gw:         gw,
-		guardrail:  g,
-		log:        log,
-		now:        time.Now,
+		productRet:     productRet,
+		policyRet:      policyRet,
+		gw:             gw,
+		guardrail:      g,
+		pendingCartTTL: defaultPendingCartTTL,
+		log:            log,
+		now:            time.Now,
 	}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(reg)
 		}
+	}
+	if reg.pendingCart == nil {
+		reg.pendingCart = NewMemoryPendingCartStore(reg.now)
 	}
 	return reg
 }
@@ -500,8 +514,33 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 		}
 	}
 
-	confirmed := cc.Confirmed
+	pendingAction := PendingCartAction{
+		SKUID:    skuID,
+		Quantity: qty,
+	}
+	confirmed := false
+	if cc.Confirmed && r.pendingCart != nil {
+		matched, consumeErr := r.pendingCart.ConsumePendingCart(ctx, cc.UserID, scopedShop, pendingAction)
+		if consumeErr != nil {
+			r.log.WarnContext(ctx, "failed to verify pending add_to_cart confirmation; treating as unconfirmed",
+				slog.String("user_id", cc.UserID),
+				slog.String("shop_id", scopedShop),
+				slog.String("error", consumeErr.Error()),
+			)
+		} else if matched {
+			confirmed = true
+		}
+	}
 	if !confirmed {
+		if r.pendingCart != nil {
+			if saveErr := r.pendingCart.SavePendingCart(ctx, cc.UserID, scopedShop, pendingAction, r.pendingCartTTL); saveErr != nil {
+				r.log.WarnContext(ctx, "failed to save pending add_to_cart confirmation",
+					slog.String("user_id", cc.UserID),
+					slog.String("shop_id", scopedShop),
+					slog.String("error", saveErr.Error()),
+				)
+			}
+		}
 		displaySKU := skuID
 		if skuCode != "" && isUUIDString(skuID) {
 			displaySKU = skuCode

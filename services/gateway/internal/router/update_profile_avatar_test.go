@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,17 +15,23 @@ import (
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/gateway/internal/clients"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type updateProfileUserClient struct {
 	userv1.UserServiceClient
 	calls   int
 	lastReq *userv1.UpdateProfileRequest
+	err     error
 }
 
 func (c *updateProfileUserClient) UpdateProfile(_ context.Context, in *userv1.UpdateProfileRequest, _ ...grpc.CallOption) (*userv1.UpdateProfileResponse, error) {
 	c.calls++
 	c.lastReq = in
+	if c.err != nil {
+		return nil, c.err
+	}
 	avatar := in.GetAvatarUrl()
 	if in.GetClearAvatarUrl() {
 		avatar = ""
@@ -130,6 +137,28 @@ func TestGatewayPatchUsersMe_ClearAvatarURL(t *testing.T) {
 		}
 		if uc.calls != beforeCalls {
 			t.Fatalf("invalid avatar_url must not call gRPC")
+		}
+	})
+
+	t.Run("user service InvalidArgument for invalid avatar_url maps to 400 INVALID_ARGUMENT", func(t *testing.T) {
+		uc.err = status.Error(codes.InvalidArgument, "đường dẫn ảnh đại diện phải là đường dẫn nội bộ /media/... hoặc URL https:// hợp lệ")
+		defer func() { uc.err = nil }()
+
+		rec := doPatch(`{"avatar_url":"javascript:alert(1)"}`)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("invalid avatar_url from user service: want 400, got %d body=%s", rec.Code, rec.Body.String())
+		}
+		var env struct {
+			Error struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+			t.Fatalf("decode error envelope: %v", err)
+		}
+		if env.Error.Code != "INVALID_ARGUMENT" || !strings.Contains(env.Error.Message, "ảnh đại diện") {
+			t.Fatalf("unexpected error envelope: %+v", env)
 		}
 	})
 }

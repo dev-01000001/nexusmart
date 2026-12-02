@@ -137,6 +137,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 		RateLimitUserPerMin:              cfg.RateLimitUserPerMin,
 		RateLimitFlashPerMin:             cfg.RateLimitFlashPerMin,
 		RateLimitAuthPerMin:              cfg.RateLimitAuthPerMin,
+		RateLimitPasswordChangePer15Min:  cfg.RateLimitPasswordChangePer15Min,
 		RateLimitBankOTPPerMin:           cfg.RateLimitBankOTPPerMin,
 		RateLimitPhoneOTPPerMin:          cfg.RateLimitPhoneOTPPerMin,
 		RateLimitShippingFeePerMin:       cfg.RateLimitShippingFeePerMin,

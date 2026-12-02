@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net"
 	"net/netip"
+	"net/url"
 	"regexp"
 	"strings"
 	"unicode"
@@ -798,4 +799,46 @@ func auditDomainSnapshot(d db.Domain) map[string]any {
 		"cf_custom_hostname_id": cfHostnameID,
 		"last_error":            lastErr,
 	}
+}
+
+const maxAvatarURLLength = 500
+
+var internalAvatarMediaPathRe = regexp.MustCompile(`^/media/[A-Za-z0-9._/-]+$`)
+
+func hasControlChar(s string) bool {
+	for _, r := range s {
+		if r <= 0x1F || r == 0x7F || unicode.IsControl(r) {
+			return true
+		}
+	}
+	return false
+}
+
+// validateAvatarURL checks that a non-empty trimmed avatar URL is either a safe internal
+// /media/... path (without "..") or a valid https:// URL without userinfo, whitespace, or
+// control characters, and at most 500 characters long.
+func validateAvatarURL(v string) error {
+	if len(v) > maxAvatarURLLength || hasControlChar(v) {
+		return errors.New("đường dẫn ảnh đại diện không hợp lệ (chỉ chấp nhận /media/... hoặc URL https:// tối đa 500 ký tự)")
+	}
+	for _, r := range v {
+		if unicode.IsSpace(r) {
+			return errors.New("đường dẫn ảnh đại diện không được chứa khoảng trắng")
+		}
+	}
+	if internalAvatarMediaPathRe.MatchString(v) {
+		if strings.Contains(v, "..") {
+			return errors.New("đường dẫn ảnh đại diện nội bộ không hợp lệ")
+		}
+		return nil
+	}
+	u, err := url.Parse(v)
+	if err != nil || u.Scheme != "https" || u.Opaque != "" || u.User != nil {
+		return errors.New("đường dẫn ảnh đại diện phải là đường dẫn nội bộ /media/... hoặc URL https:// hợp lệ")
+	}
+	host := u.Hostname()
+	if host == "" || (!strings.Contains(host, ".") && !strings.EqualFold(host, "localhost")) {
+		return errors.New("đường dẫn ảnh đại diện phải là đường dẫn nội bộ /media/... hoặc URL https:// hợp lệ")
+	}
+	return nil
 }

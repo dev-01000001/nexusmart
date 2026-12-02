@@ -180,3 +180,21 @@ func TestLoadMediaUploadMaxConcurrency(t *testing.T) {
 		}
 	})
 }
+
+func TestLoadRateLimitPasswordChangePer15Min(t *testing.T) {
+	t.Run("DefaultIs5", func(t *testing.T) {
+		t.Setenv("RATE_LIMIT_PASSWORD_CHANGE_PER_15MIN", "")
+		cfg := Load()
+		if cfg.RateLimitPasswordChangePer15Min != 5 {
+			t.Fatalf("RateLimitPasswordChangePer15Min default = %d, want 5", cfg.RateLimitPasswordChangePer15Min)
+		}
+	})
+
+	t.Run("EnvOverride", func(t *testing.T) {
+		t.Setenv("RATE_LIMIT_PASSWORD_CHANGE_PER_15MIN", "8")
+		cfg := Load()
+		if cfg.RateLimitPasswordChangePer15Min != 8 {
+			t.Fatalf("RateLimitPasswordChangePer15Min override = %d, want 8", cfg.RateLimitPasswordChangePer15Min)
+		}
+	})
+}

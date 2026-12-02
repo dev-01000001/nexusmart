@@ -668,6 +668,20 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
+	if s.sec != nil {
+		locked, lockErr := s.sec.IsPasswordChangeLocked(ctx, userID)
+		if lockErr != nil {
+			s.log.ErrorContext(ctx, "failed to check password change lock status",
+				slog.String("user_id", userID),
+				slog.String("error", lockErr.Error()),
+			)
+			return nil, status.Error(codes.Unavailable, "failed to check password change lock status")
+		}
+		if locked {
+			return nil, status.Error(codes.ResourceExhausted, "quá nhiều lần nhập sai mật khẩu hiện tại, vui lòng thử lại sau")
+		}
+	}
+
 	existing, err := s.store.GetUserByID(ctx, userID)
 	if err != nil {
 		if isNotFoundErr(err) {
@@ -684,6 +698,23 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 
 	ok, err := s.hasher.Verify(currentPassword, existing.PasswordHash)
 	if err != nil || !ok {
+		if s.sec != nil {
+			nowLocked, _, recErr := s.sec.RecordPasswordChangeFailure(
+				ctx,
+				userID,
+				s.opts.LoginMaxFailedAttempts,
+				s.opts.LoginLockoutDuration,
+			)
+			if recErr != nil {
+				s.log.WarnContext(ctx, "failed to record password change failure",
+					slog.String("user_id", userID),
+					slog.String("error", recErr.Error()),
+				)
+			}
+			if nowLocked {
+				return nil, status.Error(codes.ResourceExhausted, "quá nhiều lần nhập sai mật khẩu hiện tại, vui lòng thử lại sau")
+			}
+		}
 		return nil, status.Error(codes.InvalidArgument, "INVALID_CURRENT_PASSWORD: current password is incorrect")
 	}
 
@@ -755,6 +786,14 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 		return nil, status.Error(codes.Internal, "failed to change password")
 	}
 
+	if s.sec != nil {
+		if clearErr := s.sec.ClearPasswordChangeFailures(ctx, userID); clearErr != nil {
+			s.log.WarnContext(ctx, "failed to clear password change failures",
+				slog.String("user_id", userID),
+				slog.String("error", clearErr.Error()),
+			)
+		}
+	}
 	s.notifyOutbox()
 	s.log.InfoContext(ctx, "user password changed", slog.String("user_id", userID))
 	return &userv1.ChangePasswordResponse{

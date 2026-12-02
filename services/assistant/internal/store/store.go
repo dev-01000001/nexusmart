@@ -12,6 +12,10 @@ import (
 // ErrNotFound is returned when a requested record does not exist.
 var ErrNotFound = errors.New("record not found")
 
+// ErrConversationOwnershipMismatch is returned by EnsureConversation when the requested
+// conversation ID already exists under a different user_id or shop_id.
+var ErrConversationOwnershipMismatch = errors.New("conversation belongs to another user or shop")
+
 // Conversation represents an AI assistant conversation thread.
 type Conversation struct {
 	ID        string    `json:"id"`

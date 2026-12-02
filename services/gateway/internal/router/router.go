@@ -30,6 +30,7 @@ type Dependencies struct {
 	RateLimitUserPerMin              int
 	RateLimitFlashPerMin             int
 	RateLimitAuthPerMin              int
+	RateLimitPasswordChangePer15Min  int
 	RateLimitBankOTPPerMin           int
 	RateLimitPhoneOTPPerMin          int
 	RateLimitShippingFeePerMin       int
@@ -273,7 +274,7 @@ func New(deps Dependencies) http.Handler {
 				authed.Get("/users/me", h.handleGetMe)
 				authed.Patch("/users/me", h.handleUpdateMe)
 				authed.Group(func(pwChange chi.Router) {
-					pwChange.Use(middleware.RateLimitAuth(deps.RateLimiter, deps.RateLimitAuthPerMin, deps.Logger, deps.TrustedProxies))
+					pwChange.Use(middleware.RateLimitPasswordChange(deps.RateLimiter, deps.RateLimitPasswordChangePer15Min, deps.Logger))
 					pwChange.Post("/users/me/password", h.handleChangePassword)
 				})
 				authed.Group(func(phoneOTP chi.Router) {

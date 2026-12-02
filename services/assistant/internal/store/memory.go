@@ -44,11 +44,8 @@ func (m *MemoryStore) EnsureConversation(_ context.Context, conv Conversation) (
 		conv.ID = uuid.NewString()
 	}
 	if existing, ok := m.conversations[conv.ID]; ok {
-		if conv.UserID != "" && existing.UserID == "" {
-			existing.UserID = conv.UserID
-		}
-		if conv.ShopID != "" && existing.ShopID == "" {
-			existing.ShopID = conv.ShopID
+		if existing.UserID != conv.UserID || existing.ShopID != conv.ShopID {
+			return Conversation{}, ErrConversationOwnershipMismatch
 		}
 		existing.UpdatedAt = now
 		m.conversations[conv.ID] = existing
