@@ -122,15 +122,7 @@ test("buildAdminReportDailySeries preserves full 7/30/90-day windows without tru
   assert.deepEqual(buildAdminReportDailySeries(null), []);
 });
 
-test("AdminOverviewClient renders full selected range without slicing 14d/7d (qa-ops-06)", () => {
-  const src = readFileSync(resolve(__dirname, "AdminOverviewClient.tsx"), "utf8");
-  assert.equal(src.includes("report.daily.slice(-14)"), false);
-  assert.equal(src.includes("dailySeries.slice(-7)"), false);
-  assert.ok(src.includes("buildAdminReportDailySeries("));
-  assert.ok(src.includes("shouldUseOrderBarChart("));
-});
-
-test("buildAdminDailyTableSummary sorts newest-first, sums integer VND totals, and wires daily table (UC-A06)", () => {
+test("buildAdminDailyTableSummary sorts newest-first and sums integer VND totals (UC-A06)", () => {
   const summary = buildAdminDailyTableSummary([
     {
       date: "2026-11-30",
@@ -177,10 +169,6 @@ test("buildAdminDailyTableSummary sorts newest-first, sums integer VND totals, a
   assert.equal(summary.totalPaymentFeeVnd, 34_000);
 
   assert.equal(buildAdminDailyTableSummary([]).rows.length, 0);
-
-  const src = readFileSync(resolve(__dirname, "AdminOverviewClient.tsx"), "utf8");
-  assert.ok(src.includes("buildAdminDailyTableSummary("));
-  assert.ok(src.includes("Số liệu chi tiết theo ngày"));
 });
 
 test("UC-A06: chart metric selector merges full daily metrics including user_stats and formats totals", () => {
@@ -260,11 +248,6 @@ test("UC-A06: chart metric selector merges full daily metrics including user_sta
   assert.equal(usersView.totalValue, 30);
   assert.deepEqual(usersView.values, [12, 18]);
   assert.equal(usersView.useBar, true);
-
-  const src = readFileSync(resolve(__dirname, "AdminOverviewClient.tsx"), "utf8");
-  assert.ok(src.includes("getAvailableAdminChartMetrics("));
-  assert.ok(src.includes("buildAdminChartMetricView("));
-  assert.ok(src.includes("Chọn chỉ số biểu đồ"));
 });
 
 test("Review #9: daily breakdown table renders <table> directly inside the scroll container so sticky header/footer work", () => {

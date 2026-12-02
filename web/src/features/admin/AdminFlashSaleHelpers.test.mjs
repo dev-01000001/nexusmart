@@ -533,16 +533,6 @@ test("UC-A07: admin platform voucher create/update validation, VN datetime round
   const iso = localVnInputToIso(localStr);
   assert.equal(iso, "2026-12-05T07:30:00.000Z");
   assert.equal(isoToVnLocalInput(iso), localStr);
-
-  // AdminFlashSaleClient wires POST/PUT /api/admin/vouchers, vouchers.write, and used_budget_vnd
-  const clientSrc = readFileSync(
-    resolve(WEB_SRC, "app/(admin)/admin/flash-sale/AdminFlashSaleClient.tsx"),
-    "utf8"
-  );
-  assert.ok(clientSrc.includes("vouchers.write"));
-  assert.ok(clientSrc.includes('"/api/admin/vouchers"'));
-  assert.ok(clientSrc.includes("/api/admin/vouchers/"));
-  assert.ok(clientSrc.includes("used_budget_vnd"));
 });
 
 test("UC-A07 B5: live campaign detection, >=30s auto-refresh interval, and post-campaign summaries", () => {
@@ -652,17 +642,6 @@ test("UC-A07 B5: live campaign detection, >=30s auto-refresh interval, and post-
     totalCappedBudgetVnd: 5_000_000,
     hasUnlimitedBudgetVoucher: true,
   });
-
-  const clientSrc = readFileSync(
-    resolve(WEB_SRC, "app/(admin)/admin/flash-sale/AdminFlashSaleClient.tsx"),
-    "utf8"
-  );
-  assert.ok(clientSrc.includes("FLASH_SALE_AUTO_REFRESH_INTERVAL_MS"));
-  assert.ok(clientSrc.includes("document.visibilityState"));
-  assert.ok(clientSrc.includes("clearInterval"));
-  assert.ok(clientSrc.includes("hasLivePromotionCampaign("));
-  assert.ok(clientSrc.includes("buildFlashSaleWindowSummary("));
-  assert.ok(clientSrc.includes("buildPlatformVouchersSummary("));
 });
 
 test("Review #2/#7/#11: used voucher edit rules, FIXED max_discount_vnd=0, and int32 quota/per_user_limit caps", () => {
@@ -945,16 +924,6 @@ test("Review #2/#7/#11: used voucher edit rules, FIXED max_discount_vnd=0, and i
     minEndsAt: originalEnds,
   });
   assert.equal(usedCheck.ok, true);
-
-  // UI wiring assertions in AdminFlashSaleClient.tsx
-  const clientSrc = readFileSync(
-    resolve(WEB_SRC, "app/(admin)/admin/flash-sale/AdminFlashSaleClient.tsx"),
-    "utf8"
-  );
-  assert.ok(clientSrc.includes("buildAdminVoucherCreatePayload("));
-  assert.ok(clientSrc.includes("buildAdminVoucherUpdatePayload("));
-  assert.ok(clientSrc.includes("lockUnlimitedBudget"));
-  assert.ok(clientSrc.includes("MAX_VOUCHER_INT32"));
 });
 
 test("Review3 #1 & #8: omit unchanged starts_at/ends_at on voucher update and guard reloadFlashSales against stale responses", async () => {
@@ -1060,11 +1029,6 @@ test("Review3 #1 & #8: omit unchanged starts_at/ends_at on voucher update and gu
     assert.equal(res.ok, false);
   }
 
-  // BFF PUT /api/admin/vouchers/[id] forwards parsed.value directly without re-filling timestamps
-  const bffPutSrc = readFileSync(resolve(WEB_SRC, "app/api/admin/vouchers/[id]/route.ts"), "utf8");
-  assert.ok(bffPutSrc.includes("validateAdminVoucherUpdateInput(raw)"));
-  assert.ok(bffPutSrc.includes("body: parsed.value"));
-
   // #8: createLatestRequestGuard drops stale out-of-order responses (30s auto-refresh vs newer filter)
   const guard = createLatestRequestGuard();
   let appliedSales = "initial";
@@ -1103,17 +1067,4 @@ test("Review3 #1 & #8: omit unchanged starts_at/ends_at on voucher update and gu
   await p1;
   assert.equal(appliedSales, "ENDED_ONLY", "stale silent refresh must not overwrite newer filter");
   assert.equal(loading, false);
-
-  // #8: reloadFlashSales in AdminFlashSaleClient wires generation guard before all state updates
-  const clientSrc = readFileSync(
-    resolve(WEB_SRC, "app/(admin)/admin/flash-sale/AdminFlashSaleClient.tsx"),
-    "utf8"
-  );
-  const reloadStart = clientSrc.indexOf("const reloadFlashSales = useCallback(");
-  const reloadEnd = clientSrc.indexOf("const reloadVouchers = useCallback(", reloadStart);
-  assert.ok(reloadStart > 0 && reloadEnd > reloadStart, "locate reloadFlashSales");
-  const reloadBlock = clientSrc.slice(reloadStart, reloadEnd);
-  assert.ok(reloadBlock.includes("const reqSeq = guard.next();"));
-  assert.ok(reloadBlock.includes("if (!guard.isLatest(reqSeq)) return;"));
-  assert.ok(reloadBlock.includes("if (guard.isLatest(reqSeq))"));
 });

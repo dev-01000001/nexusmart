@@ -39,8 +39,6 @@ import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import {
   SELLER_CHAT_READ_EVENT,
-  applyActiveReadToUnrepliedList,
-  buildSellerChatConversationsUrl,
   clearConversationUnreadInList,
   extractLatestProductContextFromMessages,
   markSellerConversationRead,
@@ -222,8 +220,8 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     }
     try {
       const [allSettled, unrepliedSettled] = await Promise.allSettled([
-        api<ConversationsApiResponse>(buildSellerChatConversationsUrl()),
-        api<ConversationsApiResponse>(buildSellerChatConversationsUrl({ unrepliedOnly: true })),
+        api<ConversationsApiResponse>("/api/seller/chat/conversations"),
+        api<ConversationsApiResponse>("/api/seller/chat/conversations?unreplied_only=true"),
       ]);
       if (allSettled.status !== "fulfilled") {
         throw allSettled.reason;
@@ -417,9 +415,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         if (fromSeller) {
           setUnrepliedConversations((prev) => prev.filter((c) => c.id !== convId));
         } else {
-          void api<ConversationsApiResponse>(
-            buildSellerChatConversationsUrl({ unrepliedOnly: true })
-          )
+          void api<ConversationsApiResponse>("/api/seller/chat/conversations?unreplied_only=true")
             .then((res) => {
               const nextUnreplied = (res.conversations ?? [])
                 .map((item) => normalizeConversation(item))
@@ -430,7 +426,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                     Date.parse(a.last_message_at || a.updated_at || "")
                 );
               setUnrepliedConversations(
-                applyActiveReadToUnrepliedList(nextUnreplied, selectedIdRef.current)
+                clearConversationUnreadInList(nextUnreplied, selectedIdRef.current)
               );
             })
             .catch(() => null);

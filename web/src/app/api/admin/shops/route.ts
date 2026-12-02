@@ -10,8 +10,6 @@ import {
 } from "@/features/admin/AdminConfigValidators";
 import {
   ADMIN_SHOPS_MAX_KEYWORD_LEN,
-  ADMIN_SHOP_STATUS_TABS,
-  countUnicodeRunes,
   parseAdminShopSort,
   type ShopFilterTab,
   type ShopTabCounts,
@@ -27,7 +25,7 @@ interface GwAdminShopsPage {
 function parseAdminShopsKeyword(raw: string | null): string | undefined {
   const trimmed = (raw ?? "").trim();
   if (!trimmed) return undefined;
-  if (countUnicodeRunes(trimmed) > ADMIN_SHOPS_MAX_KEYWORD_LEN) {
+  if (Array.from(trimmed).length > ADMIN_SHOPS_MAX_KEYWORD_LEN) {
     throw new GatewayError("invalid", "INVALID_KEYWORD");
   }
   return trimmed;
@@ -40,7 +38,7 @@ async function fetchShopTabCounts(
   const counts: Partial<ShopTabCounts> = {};
   const specs: Array<{ key: ShopFilterTab; query: Record<string, string | number | undefined> }> = [
     { key: "all", query: { keyword, page: 1, page_size: 1 } },
-    ...ADMIN_SHOP_STATUS_TABS.map((status) => ({
+    ...ALLOWED_SHOP_STATUSES.map((status) => ({
       key: status as ShopFilterTab,
       query: { status, keyword, page: 1, page_size: 1 },
     })),

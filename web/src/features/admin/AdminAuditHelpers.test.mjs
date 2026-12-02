@@ -380,16 +380,16 @@ test("UC-A11 (Item 44): server-side action prefix and actor_role whitelist acros
   assert.equal(tooLongAction.ok, false);
   if (!tooLongAction.ok) assert.equal(tooLongAction.code, "INVALID_ACTION");
 
-  // All 8 whitelisted actor roles pass (case-insensitive); anything else fails
-  assert.deepEqual(ALLOWED_AUDIT_ACTOR_ROLES, [
-    "super_admin",
-    "admin",
-    "moderator",
-    "cskh",
+  // All 8 whitelisted actor roles (derived from ALL_USER_ROLES) pass (case-insensitive); anything else fails
+  assert.deepEqual([...ALLOWED_AUDIT_ACTOR_ROLES].sort(), [
     "accountant",
+    "admin",
+    "buyer",
+    "cskh",
+    "moderator",
     "ops",
     "seller",
-    "buyer",
+    "super_admin",
   ]);
   for (const role of ALLOWED_AUDIT_ACTOR_ROLES) {
     const check = validateAuditActorRoleParam(` ${role.toUpperCase()} `);

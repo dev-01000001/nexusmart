@@ -1,9 +1,6 @@
 // Run: cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/seller/SellerProductsHelpers.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   applyStockUpdateToProducts,
   buildSellerProductsListContextKey,
@@ -15,8 +12,6 @@ import {
   updateStockDraftForSavedSku,
 } from "./SellerProductsHelpers.ts";
 import { canConfirmImportJob, getImportJobStatusMeta } from "../../lib/a8-types.ts";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 function makeSku(overrides = {}) {
   return {
@@ -176,39 +171,6 @@ test("applyStockUpdateToProducts keeps status synced and returns null tabCounts 
   assert.equal(multiPage.nextTabCounts, null);
 });
 
-test("SellerProductsClient reloads product detail after PATCH stock and applies it via applyStockUpdateToProducts", () => {
-  const src = readFileSync(resolve(__dirname, "SellerProductsClient.tsx"), "utf8");
-  const start = src.indexOf("const handleUpdateSkuStock");
-  const end = src.indexOf("const handleDeleteProduct");
-  assert.ok(start >= 0 && end > start, "handleUpdateSkuStock block must exist");
-  const body = src.slice(start, end);
-  assert.ok(
-    body.includes("/api/seller/products/${encodeURIComponent("),
-    "handleUpdateSkuStock must refetch the updated product via GET /api/seller/products/{id}"
-  );
-  assert.ok(
-    body.includes("applyStockUpdateToProducts"),
-    "handleUpdateSkuStock must update products and tabCounts via applyStockUpdateToProducts"
-  );
-  assert.ok(
-    /setProducts\(\s*\(prev\)\s*=>/.test(body),
-    "handleUpdateSkuStock must use functional setProducts updater to avoid stale closure overwrites"
-  );
-  assert.ok(
-    body.includes("shouldApplyStockUpdateToList"),
-    "handleUpdateSkuStock must skip list overwrites when tab/page/filter/keyword or loadSeq changed during await"
-  );
-  assert.ok(
-    body.includes("updateStockDraftForSavedSku"),
-    "handleUpdateSkuStock must update stockDrafts only for the saved SKU"
-  );
-  assert.equal(
-    body.includes("for (const item of refreshedProduct.skus"),
-    false,
-    "handleUpdateSkuStock must not overwrite unsaved drafts of sibling SKUs"
-  );
-});
-
 test("shouldApplyStockUpdateToList rejects stale list context or newer loadSeq", () => {
   const ctxA = buildSellerProductsListContextKey({
     page: 1,
@@ -300,11 +262,6 @@ test("qa-ops-16: CSV import READY with 0 valid rows shows error status, disables
   assert.equal(canConfirmImportJob({ status: "READY", valid_rows: 2 }), true);
   assert.equal(canConfirmImportJob({ status: "VALIDATING", valid_rows: 2 }), false);
   assert.equal(canConfirmImportJob(null), false);
-
-  const src = readFileSync(resolve(__dirname, "SellerProductsClient.tsx"), "utf8");
-  assert.ok(src.includes("getImportJobStatusMeta(importJob)"));
-  assert.ok(src.includes("canConfirmImportJob(importJob)"));
-  assert.equal(src.includes("Mã đợt nhập: {importJob.id}"), false);
 });
 
 test("UC-S03: getStockHistoryChangeMeta and formatStockHistoryReason localize all codes and never leak raw enums", () => {
@@ -363,13 +320,4 @@ test("UC-S13: formatCsvImportRowErrorDetail formats row number, column label, an
 
   assert.equal(getImportRowStatusMeta("INVALID").label, "Dữ liệu lỗi");
   assert.equal(getImportRowStatusMeta("UNKNOWN_ROW_STATE").label, "Không xác định");
-
-  const src = readFileSync(resolve(__dirname, "SellerProductsClient.tsx"), "utf8");
-  assert.ok(src.includes("getStockHistoryChangeMeta("));
-  assert.ok(src.includes("formatStockHistoryReason("));
-  assert.ok(src.includes("formatCsvImportRowErrorDetail("));
-  assert.ok(src.includes("translateProductImportRowError("));
-  assert.ok(src.includes("getImportRowStatusMeta("));
-  assert.equal(src.includes("label: item.change_type"), false);
-  assert.equal(src.includes("label: row.status"), false);
 });

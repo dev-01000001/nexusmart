@@ -1,4 +1,4 @@
-import { formatShortTimeDateVi } from "../../lib/format.ts";
+import { formatShortTimeDateVi, getVnDateParts } from "../../lib/format.ts";
 
 export type PillTone = "positive" | "negative" | "warning" | "neutral";
 
@@ -31,11 +31,9 @@ export function localVnInputToIso(value: string): string {
 export function isoToVnLocalInput(iso: string | null | undefined): string {
   const trimmed = (iso ?? "").trim();
   if (!trimmed) return "";
-  const ms = Date.parse(trimmed);
-  if (Number.isNaN(ms)) return "";
-  const vn = new Date(ms + 7 * 3600_000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${vn.getUTCFullYear()}-${pad(vn.getUTCMonth() + 1)}-${pad(vn.getUTCDate())}T${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())}`;
+  const p = getVnDateParts(trimmed);
+  if (!p) return "";
+  return `${p.dateKey}T${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
 }
 
 export { formatShortTimeDateVi };

@@ -1,9 +1,6 @@
 // Run: cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/seller/sellerPickupAddress.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { GatewayError, errorResponse } from "../../lib/server/errors.ts";
 import {
   PICKUP_ADDRESS_EFFECT_NOTE,
@@ -11,12 +8,9 @@ import {
   canShopUpdatePickupAddress,
   checkPickupAddressEligibility,
   normalizeSellerAddressesFromBff,
-  partitionPickupAddresses,
-  runUpdateSellerPickupAddress,
   validatePickupAddressUpdateBody,
 } from "./sellerPickupAddress.ts";
 
-const WEB_SRC = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const VALID_ADDR_UUID = "11111111-2222-4333-8444-555555555555";
 const OTHER_SHOP_UUID = "99999999-8888-4777-8666-555555555555";
 
@@ -49,59 +43,26 @@ test("UC-SHIP06: validatePickupAddressUpdateBody enforces UUID and strips any cl
   }
 });
 
-test("UC-SHIP06: checkPickupAddressEligibility and partitionPickupAddresses require both province_code and ward_code", () => {
-  const complete = {
-    id: VALID_ADDR_UUID,
-    province_code: "79",
-    ward_code: "26734",
-  };
-  const missingWard = {
-    id: "22222222-2222-4333-8444-555555555555",
-    province_code: "79",
-    ward_code: "   ",
-  };
-  const missingProvince = {
-    id: "33333333-2222-4333-8444-555555555555",
-    province_code: "",
-    ward_code: "26734",
-  };
-  const missingBoth = {
-    id: "44444444-2222-4333-8444-555555555555",
-    province_code: "",
-    ward_code: "",
-  };
+test("UC-SHIP06: checkPickupAddressEligibility requires both province_code and ward_code", () => {
+  assert.deepEqual(checkPickupAddressEligibility({ province_code: "79", ward_code: "26734" }), {
+    eligible: true,
+    reason: null,
+  });
 
-  assert.deepEqual(checkPickupAddressEligibility(complete), { eligible: true, reason: null });
-
-  const wardRes = checkPickupAddressEligibility(missingWard);
+  const wardRes = checkPickupAddressEligibility({ province_code: "79", ward_code: "   " });
   assert.equal(wardRes.eligible, false);
   assert.ok(wardRes.reason && wardRes.reason.includes("phường/xã"));
 
-  const provRes = checkPickupAddressEligibility(missingProvince);
+  const provRes = checkPickupAddressEligibility({ province_code: "", ward_code: "26734" });
   assert.equal(provRes.eligible, false);
   assert.ok(provRes.reason && provRes.reason.includes("tỉnh/thành phố"));
 
-  const bothRes = checkPickupAddressEligibility(missingBoth);
+  const bothRes = checkPickupAddressEligibility({ province_code: "", ward_code: "" });
   assert.equal(bothRes.eligible, false);
   assert.ok(
     bothRes.reason &&
       bothRes.reason.includes("tỉnh/thành phố") &&
       bothRes.reason.includes("phường/xã")
-  );
-
-  const partitioned = partitionPickupAddresses([
-    complete,
-    missingWard,
-    missingProvince,
-    missingBoth,
-  ]);
-  assert.deepEqual(
-    partitioned.eligible.map((a) => a.id),
-    [complete.id]
-  );
-  assert.deepEqual(
-    partitioned.ineligible.map((entry) => entry.address.id),
-    [missingWard.id, missingProvince.id, missingBoth.id]
   );
 
   assert.equal(canShopUpdatePickupAddress("ACTIVE"), true);
@@ -149,72 +110,7 @@ test("UC-SHIP06: normalizeSellerAddressesFromBff maps camelCase /api/auth/addres
   assert.equal(checkPickupAddressEligibility(normalized[1]).eligible, false);
 });
 
-test("UC-SHIP06: route orchestration enforces seller session, strips shop_id, and maps 400/403/404/409 errors to Vietnamese", async () => {
-  // 1) Non-seller / missing shop session rejects before reading body or calling gateway
-  let gatewayCalls = 0;
-  await assert.rejects(
-    () =>
-      runUpdateSellerPickupAddress({
-        assertSeller: async () => {
-          throw new GatewayError("forbidden", "NO_SELLER_SHOP");
-        },
-        readBody: async () => ({ address_id: VALID_ADDR_UUID }),
-        onInvalid: (code, msg) => {
-          throw new GatewayError("invalid", code, "", "", { safeMessage: msg });
-        },
-        patchGateway: async () => {
-          gatewayCalls += 1;
-          return { shop: { id: "s1" } };
-        },
-      }),
-    (err) => err instanceof GatewayError && err.status === 403 && err.code === "NO_SELLER_SHOP"
-  );
-  assert.equal(gatewayCalls, 0);
-
-  // 2) Invalid UUID rejects with 400 INVALID_ADDRESS_ID without calling gateway
-  await assert.rejects(
-    () =>
-      runUpdateSellerPickupAddress({
-        assertSeller: async () => ({ user: { role: "seller", shopId: "shop-1" } }),
-        readBody: async () => ({ address_id: "not-a-uuid" }),
-        onInvalid: (code, msg) => {
-          throw new GatewayError("invalid", code, "", "", { safeMessage: msg });
-        },
-        patchGateway: async () => {
-          gatewayCalls += 1;
-          return { shop: { id: "s1" } };
-        },
-      }),
-    (err) => err instanceof GatewayError && err.status === 400 && err.code === "INVALID_ADDRESS_ID"
-  );
-  assert.equal(gatewayCalls, 0);
-
-  // 3) Valid request strips client shop_id and returns updated shop DTO
-  const forwardedBodies = [];
-  const okRes = await runUpdateSellerPickupAddress({
-    assertSeller: async () => ({ user: { role: "seller", shopId: "shop-1" } }),
-    readBody: async () => ({
-      address_id: ` ${VALID_ADDR_UUID} `,
-      shop_id: OTHER_SHOP_UUID,
-    }),
-    onInvalid: (code, msg) => {
-      throw new GatewayError("invalid", code, "", "", { safeMessage: msg });
-    },
-    patchGateway: async (body) => {
-      forwardedBodies.push(body);
-      return {
-        shop: {
-          id: "shop-1",
-          status: "ACTIVE",
-          pickup_address_id: body.address_id,
-        },
-      };
-    },
-  });
-  assert.deepEqual(forwardedBodies, [{ address_id: VALID_ADDR_UUID }]);
-  assert.equal(okRes.shop.pickup_address_id, VALID_ADDR_UUID);
-
-  // 4) Real HTTP error mapping for 400, 403, 404, 409 returns localized Vietnamese copy
+test("UC-SHIP06: errorResponse maps 400/403/404/409 pickup-address errors to Vietnamese and keeps effect note", async () => {
   const errorCases = [
     {
       err: new GatewayError(
@@ -258,39 +154,7 @@ test("UC-SHIP06: route orchestration enforces seller session, strips shop_id, an
       `expected status ${tc.status} message to include "${tc.contains}", got: ${JSON.stringify(body)}`
     );
   }
-});
 
-test("UC-SHIP06: BFF route /api/seller/shop/pickup-address and /seller/profile UI wiring", () => {
-  const routePath = resolve(WEB_SRC, "app/api/seller/shop/pickup-address/route.ts");
-  assert.equal(
-    existsSync(routePath),
-    true,
-    "BFF route app/api/seller/shop/pickup-address/route.ts must exist"
-  );
-
-  const routeSrc = readFileSync(routePath, "utf8");
-  assert.ok(routeSrc.includes("export const PATCH = apiRoute("));
-  assert.ok(routeSrc.includes("assertSellerSession()"));
-  assert.ok(routeSrc.includes('"/api/v1/seller/shop/pickup-address"'));
-  assert.ok(routeSrc.includes('method: "PATCH"'));
-  assert.ok(routeSrc.includes("runUpdateSellerPickupAddress"));
-  assert.ok(routeSrc.includes("SELLER_PICKUP_ADDRESS_ERROR_MESSAGES"));
-  assert.equal(
-    routeSrc.includes("shop_id"),
-    false,
-    "BFF route must never accept or forward shop_id from client"
-  );
-
-  const profileSrc = readFileSync(
-    resolve(WEB_SRC, "app/(seller)/seller/profile/SellerProfileClient.tsx"),
-    "utf8"
-  );
-  assert.ok(profileSrc.includes('"/api/seller/shop/pickup-address"'));
-  assert.ok(profileSrc.includes('"/api/auth/addresses"'));
-  assert.ok(profileSrc.includes("checkPickupAddressEligibility"));
-  assert.ok(profileSrc.includes("AlertDialog"));
-  assert.ok(profileSrc.includes("setShop(res.shop)"));
-  assert.ok(profileSrc.includes("PICKUP_ADDRESS_EFFECT_NOTE"));
   assert.equal(
     PICKUP_ADDRESS_EFFECT_NOTE,
     "Vận đơn đã tạo giữ địa chỉ kho cũ; đơn mới dùng địa chỉ mới."

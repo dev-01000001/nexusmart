@@ -4,10 +4,6 @@
 export const ADMIN_SHOPS_PAGE_SIZE = 15;
 export const ADMIN_SHOPS_MAX_KEYWORD_LEN = 100;
 
-export const ADMIN_SHOP_STATUS_TABS = ["PENDING", "ACTIVE", "REJECTED", "SUSPENDED"] as const;
-
-export type AdminShopStatusTab = (typeof ADMIN_SHOP_STATUS_TABS)[number];
-
 export const ADMIN_SHOP_SORT_OPTIONS = ["pending_first", "newest", "name"] as const;
 
 export type ShopSortKey = (typeof ADMIN_SHOP_SORT_OPTIONS)[number];
@@ -18,11 +14,6 @@ export type ShopFilterTab =
   "all" | "PENDING" | "BANK_REVIEW_PENDING" | "ACTIVE" | "REJECTED" | "SUSPENDED";
 
 export type ShopTabCounts = Record<ShopFilterTab, number>;
-
-/** Counts Unicode scalar values (runes), matching Go `utf8.RuneCountInString`. */
-export function countUnicodeRunes(text: string): number {
-  return Array.from(text).length;
-}
 
 /** Trims and caps keyword at `ADMIN_SHOPS_MAX_KEYWORD_LEN` Unicode runes without splitting surrogates. */
 export function truncateAdminShopsKeyword(raw: string | null | undefined): string {

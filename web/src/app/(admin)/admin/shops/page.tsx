@@ -7,9 +7,9 @@ import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { requireRole, type Session } from "@/lib/server/session";
 import { AdminShopsClient } from "@/features/admin/AdminShopsClient";
+import { ALLOWED_SHOP_STATUSES } from "@/features/admin/AdminConfigValidators";
 import {
   ADMIN_SHOPS_PAGE_SIZE,
-  ADMIN_SHOP_STATUS_TABS,
   DEFAULT_ADMIN_SHOPS_SORT,
   createEmptyShopTabCounts,
   type ShopTabCounts,
@@ -64,7 +64,7 @@ export default async function AdminShopApprovalsPage() {
       }))
       .catch((err) => ({ items: [] as GatewayShop[], total: 0, error: safeLoadError(err) })),
     Promise.allSettled(
-      ADMIN_SHOP_STATUS_TABS.map((status) =>
+      ALLOWED_SHOP_STATUSES.map((status) =>
         gw<PaginatedResponse<GatewayShop>>("/api/v1/admin/shops", {
           query: { status, page: 1, page_size: 1 },
         })
@@ -82,7 +82,7 @@ export default async function AdminShopApprovalsPage() {
   initialTabCounts.all = allRes.total;
   initialTabCounts.BANK_REVIEW_PENDING = bankCountRes;
   statusCountsOutcomes.forEach((outcome, idx) => {
-    const statusKey = ADMIN_SHOP_STATUS_TABS[idx];
+    const statusKey = ALLOWED_SHOP_STATUSES[idx];
     if (outcome.status === "fulfilled" && typeof outcome.value?.total === "number") {
       initialTabCounts[statusKey] = Math.max(0, Math.trunc(outcome.value.total));
     }

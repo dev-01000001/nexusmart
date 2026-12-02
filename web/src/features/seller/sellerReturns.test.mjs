@@ -7,9 +7,7 @@ import { fileURLToPath } from "node:url";
 import { readBoundedBody } from "../../lib/server/proxy-security.ts";
 import {
   SELLER_CHAT_READ_EVENT,
-  applyActiveReadToUnrepliedList,
   applySellerChatReadDelta,
-  buildSellerChatConversationsUrl,
   clearConversationUnreadInList,
   countPendingReturns,
   extractLatestProductContextFromMessages,
@@ -609,17 +607,7 @@ test("qa-ops-11: normalizeSellerReport never leaks product_id UUID in top_produc
   assert.equal(genericWithUuid.rows[0].subLabel, undefined);
 });
 
-test("UC-S09 & UC-AI10: unreplied_only filter URL, latest product_id extraction, and SellerChatClient wiring", () => {
-  assert.equal(buildSellerChatConversationsUrl(), "/api/seller/chat/conversations");
-  assert.equal(
-    buildSellerChatConversationsUrl({ unrepliedOnly: false }),
-    "/api/seller/chat/conversations"
-  );
-  assert.equal(
-    buildSellerChatConversationsUrl({ unrepliedOnly: true }),
-    "/api/seller/chat/conversations?unreplied_only=true"
-  );
-
+test("UC-S09 & UC-AI10: latest product_id extraction and unreplied tab wiring in SellerChatClient", () => {
   // Extracts the MOST RECENT product card, ignoring orders/text/product cards without ref_id
   assert.deepEqual(
     extractLatestProductContextFromMessages([
@@ -658,7 +646,7 @@ test("UC-S09 & UC-AI10: unreplied_only filter URL, latest product_id extraction,
     resolve(WEB_SRC, "app/(seller)/seller/chat/SellerChatClient.tsx"),
     "utf8"
   );
-  assert.ok(chatSrc.includes("buildSellerChatConversationsUrl"));
+  assert.ok(chatSrc.includes("/api/seller/chat/conversations?unreplied_only=true"));
   assert.ok(chatSrc.includes('"unreplied"'));
   assert.ok(chatSrc.includes("Chưa trả lời"));
   assert.ok(chatSrc.includes("extractLatestProductContextFromMessages(activeMessages)"));
@@ -683,12 +671,12 @@ test("Review #8: seller chat clears unread_count in unrepliedConversations and k
     { id: "conv-1", unread_count: 1, last_message_preview: "Mình vừa nhắn thêm" },
     { id: "conv-2", unread_count: 2, last_message_preview: "Cho mình xem size L" },
   ];
-  const reconciled = applyActiveReadToUnrepliedList(refetchedFromApi, "conv-1");
+  const reconciled = clearConversationUnreadInList(refetchedFromApi, "conv-1");
   assert.equal(reconciled[0].unread_count, 0);
   assert.equal(reconciled[1].unread_count, 2);
 
   // When no thread is open, refetched unread counts remain untouched
-  const noActive = applyActiveReadToUnrepliedList(refetchedFromApi, "");
+  const noActive = clearConversationUnreadInList(refetchedFromApi, "");
   assert.equal(noActive[0].unread_count, 1);
 
   const chatSrc = readFileSync(
@@ -706,7 +694,7 @@ test("Review #8: seller chat clears unread_count in unrepliedConversations and k
   assert.ok(clearBlock.includes("clearConversationUnreadInList("));
 
   const wsRefetchStart = chatSrc.indexOf(
-    "buildSellerChatConversationsUrl({ unrepliedOnly: true })",
+    "/api/seller/chat/conversations?unreplied_only=true",
     clearEnd
   );
   const wsRefetchEnd = chatSrc.indexOf(".catch(() => null);", wsRefetchStart);
@@ -716,5 +704,5 @@ test("Review #8: seller chat clears unread_count in unrepliedConversations and k
     wsRefetchBlock.includes("selectedIdRef.current"),
     "WS unreplied_only refetch must preserve unread_count: 0 for selectedIdRef.current"
   );
-  assert.ok(wsRefetchBlock.includes("applyActiveReadToUnrepliedList("));
+  assert.ok(wsRefetchBlock.includes("clearConversationUnreadInList("));
 });

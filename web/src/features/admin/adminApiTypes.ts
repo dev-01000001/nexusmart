@@ -214,27 +214,6 @@ export interface GwAdminFlashSale {
   items: GwAdminFlashSaleItem[];
 }
 
-export function getAdminShopStatusMeta(
-  status: string,
-  rejectionReason?: string | null
-): { label: string; tone: PillTone } {
-  switch ((status ?? "").trim().toUpperCase()) {
-    case "PENDING":
-      if ((rejectionReason ?? "").trim()) {
-        return { label: "Yêu cầu bổ sung", tone: "warning" };
-      }
-      return { label: "Chờ duyệt", tone: "warning" };
-    case "ACTIVE":
-      return { label: "Đang hoạt động", tone: "positive" };
-    case "REJECTED":
-      return { label: "Đã từ chối", tone: "negative" };
-    case "SUSPENDED":
-      return { label: "Tạm khóa", tone: "negative" };
-    default:
-      return { label: "Đang xử lý", tone: "neutral" };
-  }
-}
-
 export function getReconItemStatusMeta(status: string): { label: string; tone: PillTone } {
   switch ((status ?? "").trim().toUpperCase()) {
     case "MATCHED":
@@ -268,86 +247,6 @@ export function getAccountTypeLabelVi(accountType: string): string {
       return "Chi phí / hoàn trả";
     default:
       return "Tài khoản sổ cái";
-  }
-}
-
-export function getAuditTargetLabelVi(targetType: string): string {
-  switch ((targetType ?? "").trim().toLowerCase()) {
-    case "shop":
-      return "Cửa hàng";
-    case "site":
-      return "Website cửa hàng";
-    case "domain":
-      return "Tên miền riêng";
-    case "shop_bank_account":
-      return "Tài khoản ngân hàng cửa hàng";
-    case "shop_suspension_approval":
-      return "Phê duyệt tạm khóa cửa hàng";
-    case "user":
-      return "Tài khoản";
-    case "product":
-      return "Sản phẩm";
-    case "category":
-      return "Danh mục";
-    case "banned_keyword":
-      return "Từ khóa cấm";
-    case "voucher":
-      return "Mã giảm giá";
-    case "flash_sale":
-      return "Flash Sale";
-    case "flash_sale_item":
-      return "Sản phẩm Flash Sale";
-    case "coin":
-      return "Xu thành viên";
-    case "order":
-      return "Đơn hàng";
-    case "payment":
-      return "Đối soát";
-    case "refund":
-      return "Hoàn tiền";
-    case "payout":
-      return "Yêu cầu rút tiền";
-    case "reconciliation_item":
-      return "Đối soát giao dịch";
-    case "reconciliation_run":
-      return "Phiên đối soát COD";
-    case "return_request":
-      return "Trả hàng/Hoàn tiền & khiếu nại";
-    case "carrier":
-      return "Đơn vị vận chuyển";
-    case "payment_method_config":
-      return "Phương thức thanh toán";
-    case "category_fee_schedule":
-      return "Biểu phí ngành hàng";
-    case "payment_fee_config":
-      return "Cấu hình phí thanh toán";
-    case "search_reindex":
-      return "Dựng lại chỉ mục tìm kiếm";
-    default:
-      return "Hệ thống";
-  }
-}
-
-export function getAuditActionLabelVi(action: string): string {
-  switch (action) {
-    case "admin.shop.review":
-      return "Thẩm định hồ sơ cửa hàng";
-    case "admin.user.status":
-      return "Cập nhật trạng thái tài khoản";
-    case "admin.user.role":
-      return "Thay đổi phân quyền tài khoản";
-    case "admin.site.suspend":
-      return "Tạm khóa website cửa hàng";
-    case "admin.site.unsuspend":
-      return "Mở khóa website cửa hàng";
-    case "site.save_draft":
-      return "Lưu bản nháp website";
-    case "site.publish":
-      return "Xuất bản website cửa hàng";
-    case "site.rollback":
-      return "Khôi phục phiên bản website";
-    default:
-      return "Thao tác quản trị";
   }
 }
 

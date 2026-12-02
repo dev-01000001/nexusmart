@@ -33,6 +33,7 @@ import type {
   SiteNavigationLinkKind,
   SiteSeoConfig,
 } from "../../../lib/site/types.ts";
+import { findPlatformTemplate } from "../../site/templateCatalog.ts";
 import {
   ALLOWED_BLOCK_TYPES,
   ALLOWED_V2_SECTION_TYPES,
@@ -1240,27 +1241,15 @@ export function countAllSections(config: SiteTemplateConfig): number {
   );
 }
 
-export const SITE_TEMPLATE_DISPLAY_NAMES: Readonly<Record<string, string>> = {
-  "minimal-fashion": "Thời trang tối giản",
-  editorial: "Tạp chí Editorial",
-  "dense-grid": "Lưới dày hiệu suất",
-  "craft-atelier": "Xưởng thủ công",
-  "sport-active": "Thể thao năng động",
-  "luxury-maison": "Cao cấp Maison",
-  "one-page-launch": "Một trang ra mắt",
-  "multi-sku-catalog": "Danh mục nhiều SKU",
-};
-
 /** Maps internal platform template slugs to Vietnamese display names (fallback: "Mẫu tùy chỉnh"). */
 export function formatSiteTemplateDisplayName(templateId: string | null | undefined): string {
   const key = (templateId ?? "").trim().toLowerCase();
   if (!key) return "Mẫu tùy chỉnh";
-  return SITE_TEMPLATE_DISPLAY_NAMES[key] ?? "Mẫu tùy chỉnh";
+  return findPlatformTemplate(key)?.name ?? "Mẫu tùy chỉnh";
 }
 
-/** Suggest a valid subdomain from a Vietnamese shop name (for first-time setup). */
-export function suggestSubdomainFromShopName(shopName: string): string {
-  const base = shopName
+function slugifySubdomainBase(raw: string): string {
+  return raw
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/đ/gi, "d")
@@ -1268,6 +1257,11 @@ export function suggestSubdomainFromShopName(shopName: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 36);
+}
+
+/** Suggest a valid subdomain from a Vietnamese shop name (for first-time setup). */
+export function suggestSubdomainFromShopName(shopName: string): string {
+  const base = slugifySubdomainBase(shopName);
   if (base.length >= 3 && !validateSubdomainClient(base)) return base;
   return "cua-hang-rieng";
 }
@@ -1284,13 +1278,7 @@ export function suggestSubdomainForShop(
     return slugCandidate;
   }
   if (slugCandidate) {
-    const cleanedSlug = slugCandidate
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/gi, "d")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 36);
+    const cleanedSlug = slugifySubdomainBase(slugCandidate);
     if (cleanedSlug.length >= 3 && !validateSubdomainClient(cleanedSlug)) {
       return cleanedSlug;
     }

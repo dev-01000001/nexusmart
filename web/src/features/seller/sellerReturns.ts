@@ -711,15 +711,6 @@ export function formatSellerAddressLine(
 }
 
 /**
- * Builds the BFF URL for listing seller chat conversations with optional `unreplied_only=true` (UC-S09).
- */
-export function buildSellerChatConversationsUrl(opts?: { unrepliedOnly?: boolean }): string {
-  return opts?.unrepliedOnly
-    ? "/api/seller/chat/conversations?unreplied_only=true"
-    : "/api/seller/chat/conversations";
-}
-
-/**
  * Sets `unread_count` to 0 for the matching conversation without mutating other list entries.
  */
 export function clearConversationUnreadInList<T extends { id: string; unread_count: number }>(
@@ -736,17 +727,6 @@ export function clearConversationUnreadInList<T extends { id: string; unread_cou
     return c;
   });
   return changed ? next : [...list];
-}
-
-/**
- * Keeps `unread_count: 0` for the currently open conversation when a parallel WS `unreplied_only=true`
- * refetch returns before the read cursor finishes syncing.
- */
-export function applyActiveReadToUnrepliedList<T extends { id: string; unread_count: number }>(
-  refetched: readonly T[],
-  activeConversationId: string
-): T[] {
-  return clearConversationUnreadInList(refetched, activeConversationId);
 }
 
 export interface ChatProductContext {

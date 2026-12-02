@@ -1,30 +1,22 @@
 // Pure query builder, filter, and label helpers for Admin Audit Log (/admin/audit-log).
 // Zero I/O, zero DOM, safe for server components, route handlers, client components, and Node tests.
+import { ALL_USER_ROLES } from "../../lib/admin-rbac.ts";
+import type { UserRole } from "../../lib/gateway-types.ts";
 import type { GwAuditLog } from "./adminApiTypes.ts";
 import { isValidAdminPathId } from "./AdminReturnsHelpers.ts";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TARGET_TYPE_RE = /^[a-z0-9_]{1,40}$/;
-const SAFE_FILTER_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
 
 export const AUDIT_ACTION_MAX_LENGTH = 100;
 
 /**
- * Exact `actor_role` whitelist accepted by `GET /api/v1/admin/audit-logs`
- * (mirrors `services/gateway/internal/router/handlers_user.go` + `services/user`).
+ * Exact `actor_role` whitelist accepted by `GET /api/v1/admin/audit-logs`, derived directly
+ * from `ALL_USER_ROLES` (8 roles, staff roles ordered first for the admin filter select).
  */
-export const ALLOWED_AUDIT_ACTOR_ROLES = [
-  "super_admin",
-  "admin",
-  "moderator",
-  "cskh",
-  "accountant",
-  "ops",
-  "seller",
-  "buyer",
-] as const;
+export const ALLOWED_AUDIT_ACTOR_ROLES: readonly UserRole[] = [...ALL_USER_ROLES].reverse();
 
-export type AuditActorRole = (typeof ALLOWED_AUDIT_ACTOR_ROLES)[number];
+export type AuditActorRole = UserRole;
 const ALLOWED_AUDIT_ACTOR_ROLE_SET = new Set<string>(ALLOWED_AUDIT_ACTOR_ROLES);
 
 export const AUDIT_LOGS_BFF_ERROR_MESSAGES: Record<string, string> = {
@@ -136,10 +128,10 @@ export function parseAuditLogUrlFilters(
   const targetType = TARGET_TYPE_RE.test(rawTargetType) ? rawTargetType : "";
 
   const rawActorId = pickFirstQueryValue(params?.actor_id);
-  const actorId = SAFE_FILTER_ID_RE.test(rawActorId) ? rawActorId : "";
+  const actorId = isValidAdminPathId(rawActorId) ? rawActorId : "";
 
   const rawTargetId = pickFirstQueryValue(params?.target_id);
-  const targetId = SAFE_FILTER_ID_RE.test(rawTargetId) ? rawTargetId : "";
+  const targetId = isValidAdminPathId(rawTargetId) ? rawTargetId : "";
 
   const actionCheck = validateAuditActionParam(pickFirstQueryValue(params?.action));
   const action = actionCheck.ok ? actionCheck.value : "";

@@ -103,35 +103,6 @@ export function checkPickupAddressEligibility(
   return { eligible: true, reason: null };
 }
 
-export interface PartitionedPickupAddresses<T> {
-  eligible: T[];
-  ineligible: Array<{ address: T; reason: string }>;
-}
-
-/**
- * Separates owner addresses into eligible pickup warehouses (complete province + ward)
- * and ineligible ones with their Vietnamese reason.
- */
-export function partitionPickupAddresses<
-  T extends Pick<SellerAddress, "province_code" | "ward_code">,
->(addresses: readonly T[] | null | undefined): PartitionedPickupAddresses<T> {
-  const eligible: T[] = [];
-  const ineligible: Array<{ address: T; reason: string }> = [];
-  if (!Array.isArray(addresses)) return { eligible, ineligible };
-  for (const addr of addresses) {
-    const check = checkPickupAddressEligibility(addr);
-    if (check.eligible) {
-      eligible.push(addr);
-    } else {
-      ineligible.push({
-        address: addr,
-        reason: check.reason ?? "Địa chỉ chưa đủ thông tin tỉnh/thành phố và phường/xã.",
-      });
-    }
-  }
-  return { eligible, ineligible };
-}
-
 export function canShopUpdatePickupAddress(shopStatus: string | null | undefined): boolean {
   return (shopStatus ?? "").trim().toUpperCase() === "ACTIVE";
 }
@@ -174,23 +145,4 @@ export function normalizeSellerAddressesFromBff(rawList: unknown): SellerAddress
   return rawList
     .map((item) => normalizeSellerAddressFromBff(item))
     .filter((item): item is SellerAddress => item !== null);
-}
-
-/**
- * Core orchestration for `PATCH /api/seller/shop/pickup-address` extracted for direct unit testing.
- * Ensures seller session check + UUID validation run before calling gateway and never forwards `shop_id`.
- */
-export async function runUpdateSellerPickupAddress<TShop>(params: {
-  assertSeller: () => Promise<unknown>;
-  readBody: () => Promise<unknown>;
-  onInvalid: (code: "INVALID_ADDRESS_ID", message: string) => never;
-  patchGateway: (body: { address_id: string }) => Promise<{ shop: TShop }>;
-}): Promise<{ shop: TShop }> {
-  await params.assertSeller();
-  const raw = await params.readBody();
-  const parsed = validatePickupAddressUpdateBody(raw);
-  if (!parsed.ok) {
-    params.onInvalid(parsed.code, parsed.message);
-  }
-  return params.patchGateway(parsed.value);
 }
