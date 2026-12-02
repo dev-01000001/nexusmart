@@ -124,7 +124,7 @@ export interface ValidatedAdminVoucherUpdateInput {
   per_user_limit?: number;
   budget_vnd: number;
   starts_at?: string;
-  ends_at: string;
+  ends_at?: string;
 }
 
 export type AdminUserStatus = "ACTIVE" | "LOCKED" | "SUSPENDED" | "PENDING_VERIFICATION";
@@ -633,6 +633,7 @@ export function validateAdminVoucherUpdateInput(
   input: unknown,
   opts?: {
     existingStartsAt?: string | null;
+    existingEndsAt?: string | null;
     isUsed?: boolean;
     minQuota?: number;
     minBudgetVnd?: number;
@@ -697,50 +698,64 @@ export function validateAdminVoucherUpdateInput(
     };
   }
 
-  const endsAt = asString(rec.ends_at);
-  const endMs = Date.parse(endsAt);
-  if (!endsAt || Number.isNaN(endMs)) {
-    return {
-      ok: false,
-      code: "INVALID_VOUCHER_WINDOW",
-      message: "Thời gian kết thúc mã giảm giá chưa hợp lệ.",
-    };
-  }
-  const minEndsAt = asString(opts?.minEndsAt);
-  if (minEndsAt && endsAt !== minEndsAt) {
-    const minEndMs = Date.parse(minEndsAt);
-    if (!Number.isNaN(minEndMs) && endMs < minEndMs) {
+  const hasEndsAt = rec.ends_at !== undefined;
+  let normalizedEndsAt: string | undefined;
+  let endMs: number | null = null;
+  if (hasEndsAt) {
+    const endsAt = asString(rec.ends_at);
+    const parsedEndMs = Date.parse(endsAt);
+    if (!endsAt || Number.isNaN(parsedEndMs)) {
       return {
         ok: false,
         code: "INVALID_VOUCHER_WINDOW",
-        message: "Không thể rút ngắn thời gian kết thúc khi mã đã có lượt sử dụng.",
+        message: "Thời gian kết thúc mã giảm giá chưa hợp lệ.",
       };
     }
+    const minEndsAt = asString(opts?.minEndsAt);
+    if (minEndsAt && endsAt !== minEndsAt) {
+      const minEndMs = Date.parse(minEndsAt);
+      if (!Number.isNaN(minEndMs) && parsedEndMs < minEndMs) {
+        return {
+          ok: false,
+          code: "INVALID_VOUCHER_WINDOW",
+          message: "Không thể rút ngắn thời gian kết thúc khi mã đã có lượt sử dụng.",
+        };
+      }
+    }
+    endMs = parsedEndMs;
+    normalizedEndsAt = normalizeVoucherIsoPreservingPrecision(endsAt, parsedEndMs);
   }
 
-  const startsAtRaw = asString(rec.starts_at);
+  const hasStartsAt = rec.starts_at !== undefined;
   let normalizedStartsAt: string | undefined;
-  const compareStartIso = startsAtRaw || (opts?.existingStartsAt ?? "").trim();
-  if (startsAtRaw) {
-    const sMs = Date.parse(startsAtRaw);
-    if (Number.isNaN(sMs)) {
+  let startMs: number | null = null;
+  if (hasStartsAt) {
+    const startsAtRaw = asString(rec.starts_at);
+    const parsedStartMs = Date.parse(startsAtRaw);
+    if (!startsAtRaw || Number.isNaN(parsedStartMs)) {
       return {
         ok: false,
         code: "INVALID_VOUCHER_WINDOW",
         message: "Thời gian bắt đầu mã giảm giá chưa hợp lệ.",
       };
     }
-    if (endMs <= sMs) {
-      return {
-        ok: false,
-        code: "INVALID_VOUCHER_WINDOW",
-        message: "Thời gian kết thúc phải sau thời gian bắt đầu.",
-      };
-    }
-    normalizedStartsAt = normalizeVoucherIsoPreservingPrecision(startsAtRaw, sMs);
-  } else if (compareStartIso) {
-    const sMs = Date.parse(compareStartIso);
-    if (!Number.isNaN(sMs) && endMs <= sMs) {
+    startMs = parsedStartMs;
+    normalizedStartsAt = normalizeVoucherIsoPreservingPrecision(startsAtRaw, parsedStartMs);
+  }
+
+  if (hasStartsAt || hasEndsAt) {
+    const fallbackStartMs = opts?.existingStartsAt
+      ? Date.parse(opts.existingStartsAt.trim())
+      : Number.NaN;
+    const fallbackEndSource = opts?.existingEndsAt ?? opts?.minEndsAt ?? "";
+    const fallbackEndMs = fallbackEndSource ? Date.parse(fallbackEndSource.trim()) : Number.NaN;
+    const effectiveStartMs = startMs ?? (Number.isNaN(fallbackStartMs) ? null : fallbackStartMs);
+    const effectiveEndMs = endMs ?? (Number.isNaN(fallbackEndMs) ? null : fallbackEndMs);
+    if (
+      effectiveStartMs !== null &&
+      effectiveEndMs !== null &&
+      effectiveEndMs <= effectiveStartMs
+    ) {
       return {
         ok: false,
         code: "INVALID_VOUCHER_WINDOW",
@@ -753,8 +768,8 @@ export function validateAdminVoucherUpdateInput(
     name,
     quota: rec.quota,
     budget_vnd: rawBudget,
-    ...(normalizedStartsAt ? { starts_at: normalizedStartsAt } : {}),
-    ends_at: normalizeVoucherIsoPreservingPrecision(endsAt, endMs),
+    ...(normalizedStartsAt !== undefined ? { starts_at: normalizedStartsAt } : {}),
+    ...(normalizedEndsAt !== undefined ? { ends_at: normalizedEndsAt } : {}),
   };
 
   if (rec.discount_type !== undefined) {

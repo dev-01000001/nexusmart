@@ -599,18 +599,40 @@ export function parseStrictWholeNumber(raw: string): number {
   return Number.isSafeInteger(n) ? n : Number.NaN;
 }
 
+export interface LatestRequestGuard {
+  next: () => number;
+  isLatest: (seq: number) => boolean;
+}
+
 /**
- * Preserves the exact backend ISO timestamp (including seconds/sub-seconds) when the user did not
- * modify the minute-resolution `<input type="datetime-local">` field.
+ * Monotonic generation guard so stale async responses (such as a 30s background auto-refresh
+ * completing after a newer status filter selection) never overwrite newer UI state.
+ */
+export function createLatestRequestGuard(): LatestRequestGuard {
+  let seq = 0;
+  return {
+    next: () => {
+      seq += 1;
+      return seq;
+    },
+    isLatest: (token: number) => token === seq,
+  };
+}
+
+/**
+ * Returns `undefined` when the user did not modify the minute-resolution `<input type="datetime-local">`
+ * field compared to `originalIso`, so `PUT /api/admin/vouchers/[id]` omits the field and backend
+ * preserves the exact database timestamp (including sub-second precision stripped by gateway RFC3339).
+ * Returns the converted ISO timestamp (or `""` if cleared/invalid) when modified.
  */
 export function resolveVoucherSubmitTimestamp(
   localValue: string,
   originalIso: string | null | undefined
-): string {
+): string | undefined {
   const trimmedLocal = localValue.trim();
   const trimmedOriginal = (originalIso ?? "").trim();
   if (trimmedOriginal && trimmedLocal && trimmedLocal === isoToVnLocalInput(trimmedOriginal)) {
-    return trimmedOriginal;
+    return undefined;
   }
   return localVnInputToIso(trimmedLocal);
 }
@@ -674,10 +696,11 @@ export function buildAdminVoucherUpdatePayload(
       name: form.name.trim(),
       quota,
       budget_vnd: budgetVnd,
-      ends_at: endsIso,
+      ...(endsIso !== undefined ? { ends_at: endsIso } : {}),
     };
   }
 
+  const startsIso = resolveVoucherSubmitTimestamp(form.startLocal, editingVoucher.starts_at);
   return {
     name: form.name.trim(),
     discount_type: form.discountType,
@@ -690,7 +713,7 @@ export function buildAdminVoucherUpdatePayload(
     quota,
     per_user_limit: parseStrictWholeNumber(form.perUserLimit),
     budget_vnd: budgetVnd,
-    starts_at: resolveVoucherSubmitTimestamp(form.startLocal, editingVoucher.starts_at),
-    ends_at: endsIso,
+    ...(startsIso !== undefined ? { starts_at: startsIso } : {}),
+    ...(endsIso !== undefined ? { ends_at: endsIso } : {}),
   };
 }

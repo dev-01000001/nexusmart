@@ -13,6 +13,7 @@ import {
   canEndFlashSaleEarly,
   collectPaginatedFlashSaleItems,
   computeFlashDiscountPercent,
+  createLatestRequestGuard,
   formatFlashSaleItemsNotice,
   getFlashSaleWindowMeta,
   hasLivePromotionCampaign,
@@ -850,11 +851,11 @@ test("Review #2/#7/#11: used voucher edit rules, FIXED max_discount_vnd=0, and i
 
   assert.equal(MAX_VOUCHER_INT32, 2_147_483_647);
 
-  // #2 (a) form helper: unchanged endLocal keeps exact original ends_at with seconds/subseconds
-  const originalEnds = "2026-12-31T16:59:59.123456Z";
+  // #2 (a) + Review3 #1 form helper: unchanged endLocal omits ends_at (returns undefined)
+  const originalEnds = "2026-12-31T16:59:59Z";
   assert.equal(
     resolveVoucherSubmitTimestamp(isoToVnLocalInput(originalEnds), originalEnds),
-    originalEnds
+    undefined
   );
   // Changed endLocal converts via localVnInputToIso
   assert.equal(
@@ -894,22 +895,22 @@ test("Review #2/#7/#11: used voucher edit rules, FIXED max_discount_vnd=0, and i
       quota: "150",
       perUserLimit: "1",
       budgetVnd: "0",
-      startLocal: isoToVnLocalInput("2026-12-03T05:00:45.500Z"),
+      startLocal: isoToVnLocalInput("2026-12-03T05:00:45Z"),
       endLocal: isoToVnLocalInput(originalEnds),
     },
     {
       used_count: 0,
       budget_vnd: 0,
-      starts_at: "2026-12-03T05:00:45.500Z",
+      starts_at: "2026-12-03T05:00:45Z",
       ends_at: originalEnds,
     }
   );
   assert.equal(unusedEditFixedPayload.max_discount_vnd, 0);
-  assert.equal(unusedEditFixedPayload.starts_at, "2026-12-03T05:00:45.500Z");
-  assert.equal(unusedEditFixedPayload.ends_at, originalEnds);
+  assert.equal(Object.prototype.hasOwnProperty.call(unusedEditFixedPayload, "starts_at"), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(unusedEditFixedPayload, "ends_at"), false);
   assert.equal(validateAdminVoucherUpdateInput(unusedEditFixedPayload).ok, true);
 
-  // #2 (a)+(b) form helper: used unlimited voucher locks budget_vnd to 0 and preserves exact ends_at
+  // #2 (a)+(b) form helper: used unlimited voucher locks budget_vnd to 0 and omits unchanged ends_at
   const usedUnlimitedPayload = buildAdminVoucherUpdatePayload(
     {
       code: "USEDUNLIM",
@@ -934,9 +935,10 @@ test("Review #2/#7/#11: used voucher edit rules, FIXED max_discount_vnd=0, and i
     }
   );
   assert.equal(usedUnlimitedPayload.budget_vnd, 0);
-  assert.equal(usedUnlimitedPayload.ends_at, originalEnds);
+  assert.equal(Object.prototype.hasOwnProperty.call(usedUnlimitedPayload, "ends_at"), false);
   const usedCheck = validateAdminVoucherUpdateInput(usedUnlimitedPayload, {
     existingStartsAt: "2026-12-03T05:00:00Z",
+    existingEndsAt: originalEnds,
     isUsed: true,
     minQuota: 100,
     minBudgetVnd: 0,
@@ -953,4 +955,165 @@ test("Review #2/#7/#11: used voucher edit rules, FIXED max_discount_vnd=0, and i
   assert.ok(clientSrc.includes("buildAdminVoucherUpdatePayload("));
   assert.ok(clientSrc.includes("lockUnlimitedBudget"));
   assert.ok(clientSrc.includes("MAX_VOUCHER_INT32"));
+});
+
+test("Review3 #1 & #8: omit unchanged starts_at/ends_at on voucher update and guard reloadFlashSales against stale responses", async () => {
+  // #1: gateway formats timestamps as RFC3339 (no sub-seconds), so editing a used voucher
+  // without changing endLocal MUST omit ends_at and starts_at completely from payload + validated output.
+  const gatewayTruncatedEnds = "2027-01-01T10:15:30Z";
+  const usedUnchangedTimePayload = buildAdminVoucherUpdatePayload(
+    {
+      code: "SEED20K",
+      name: "Đổi tên và tăng lượt",
+      scope: "PLATFORM",
+      discountType: "FIXED",
+      valueVnd: "20000",
+      discountPercent: "0",
+      maxDiscountVnd: "0",
+      minOrderVnd: "0",
+      quota: "300",
+      perUserLimit: "1",
+      budgetVnd: "10000000",
+      startLocal: isoToVnLocalInput("2026-12-01T00:00:00Z"),
+      endLocal: isoToVnLocalInput(gatewayTruncatedEnds),
+    },
+    {
+      used_count: 3,
+      budget_vnd: 10_000_000,
+      starts_at: "2026-12-01T00:00:00Z",
+      ends_at: gatewayTruncatedEnds,
+    }
+  );
+  assert.equal(Object.prototype.hasOwnProperty.call(usedUnchangedTimePayload, "ends_at"), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(usedUnchangedTimePayload, "starts_at"), false);
+
+  const bffChecked = validateAdminVoucherUpdateInput(usedUnchangedTimePayload);
+  assert.equal(bffChecked.ok, true);
+  if (bffChecked.ok) {
+    assert.equal(Object.prototype.hasOwnProperty.call(bffChecked.value, "ends_at"), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(bffChecked.value, "starts_at"), false);
+    const serialized = JSON.parse(JSON.stringify(bffChecked.value));
+    assert.equal("ends_at" in serialized, false);
+    assert.equal("starts_at" in serialized, false);
+  }
+
+  // #1: explicitly changing endLocal includes converted ends_at
+  const usedExtendedPayload = buildAdminVoucherUpdatePayload(
+    {
+      code: "SEED20K",
+      name: "Gia hạn kết thúc",
+      scope: "PLATFORM",
+      discountType: "FIXED",
+      valueVnd: "20000",
+      discountPercent: "0",
+      maxDiscountVnd: "0",
+      minOrderVnd: "0",
+      quota: "300",
+      perUserLimit: "1",
+      budgetVnd: "10000000",
+      startLocal: isoToVnLocalInput("2026-12-01T00:00:00Z"),
+      endLocal: "2027-01-05T23:59",
+    },
+    {
+      used_count: 3,
+      budget_vnd: 10_000_000,
+      starts_at: "2026-12-01T00:00:00Z",
+      ends_at: gatewayTruncatedEnds,
+    }
+  );
+  assert.equal(usedExtendedPayload.ends_at, "2027-01-05T16:59:00.000Z");
+  const extendedCheck = validateAdminVoucherUpdateInput(usedExtendedPayload, {
+    existingStartsAt: "2026-12-01T00:00:00Z",
+    existingEndsAt: gatewayTruncatedEnds,
+    isUsed: true,
+    minQuota: 100,
+    minBudgetVnd: 10_000_000,
+    minEndsAt: gatewayTruncatedEnds,
+  });
+  assert.equal(extendedCheck.ok, true);
+  if (extendedCheck.ok) {
+    assert.equal(extendedCheck.value.ends_at, "2027-01-05T16:59:00.000Z");
+  }
+
+  // #1: moving starts_at past unchanged existingEndsAt on unused edit is rejected
+  const startPastExistingEnd = validateAdminVoucherUpdateInput(
+    {
+      name: "Sai ngày bắt đầu",
+      quota: 100,
+      budget_vnd: 0,
+      starts_at: "2027-01-02T00:00:00.000Z",
+    },
+    {
+      existingStartsAt: "2026-12-01T00:00:00Z",
+      existingEndsAt: gatewayTruncatedEnds,
+    }
+  );
+  assert.equal(startPastExistingEnd.ok, false);
+  if (!startPastExistingEnd.ok) assert.equal(startPastExistingEnd.code, "INVALID_VOUCHER_WINDOW");
+
+  // #1: explicitly passing empty ends_at:"" or starts_at:"" is still rejected (never forwarded as "")
+  for (const bad of [
+    { name: "Xóa trắng giờ kết thúc", quota: 100, budget_vnd: 0, ends_at: "" },
+    { name: "Xóa trắng giờ bắt đầu", quota: 100, budget_vnd: 0, starts_at: "" },
+  ]) {
+    const res = validateAdminVoucherUpdateInput(bad);
+    assert.equal(res.ok, false);
+  }
+
+  // BFF PUT /api/admin/vouchers/[id] forwards parsed.value directly without re-filling timestamps
+  const bffPutSrc = readFileSync(resolve(WEB_SRC, "app/api/admin/vouchers/[id]/route.ts"), "utf8");
+  assert.ok(bffPutSrc.includes("validateAdminVoucherUpdateInput(raw)"));
+  assert.ok(bffPutSrc.includes("body: parsed.value"));
+
+  // #8: createLatestRequestGuard drops stale out-of-order responses (30s auto-refresh vs newer filter)
+  const guard = createLatestRequestGuard();
+  let appliedSales = "initial";
+  let loading = false;
+  let resolveSlowSilent;
+  let resolveFastEnded;
+  const slowSilentP = new Promise((r) => {
+    resolveSlowSilent = r;
+  });
+  const fastEndedP = new Promise((r) => {
+    resolveFastEnded = r;
+  });
+
+  const runReload = async (label, promise, silent) => {
+    const seq = guard.next();
+    if (!silent) loading = true;
+    try {
+      const value = await promise;
+      if (!guard.isLatest(seq)) return;
+      appliedSales = value;
+    } finally {
+      if (guard.isLatest(seq)) loading = false;
+    }
+  };
+
+  const p1 = runReload("silent-all", slowSilentP, true);
+  const p2 = runReload("filter-ended", fastEndedP, false);
+  assert.equal(loading, true);
+
+  resolveFastEnded("ENDED_ONLY");
+  await p2;
+  assert.equal(appliedSales, "ENDED_ONLY");
+  assert.equal(loading, false);
+
+  resolveSlowSilent("STALE_ALL");
+  await p1;
+  assert.equal(appliedSales, "ENDED_ONLY", "stale silent refresh must not overwrite newer filter");
+  assert.equal(loading, false);
+
+  // #8: reloadFlashSales in AdminFlashSaleClient wires generation guard before all state updates
+  const clientSrc = readFileSync(
+    resolve(WEB_SRC, "app/(admin)/admin/flash-sale/AdminFlashSaleClient.tsx"),
+    "utf8"
+  );
+  const reloadStart = clientSrc.indexOf("const reloadFlashSales = useCallback(");
+  const reloadEnd = clientSrc.indexOf("const reloadVouchers = useCallback(", reloadStart);
+  assert.ok(reloadStart > 0 && reloadEnd > reloadStart, "locate reloadFlashSales");
+  const reloadBlock = clientSrc.slice(reloadStart, reloadEnd);
+  assert.ok(reloadBlock.includes("const reqSeq = guard.next();"));
+  assert.ok(reloadBlock.includes("if (!guard.isLatest(reqSeq)) return;"));
+  assert.ok(reloadBlock.includes("if (guard.isLatest(reqSeq))"));
 });

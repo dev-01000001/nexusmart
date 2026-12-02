@@ -68,6 +68,7 @@ import {
   buildPlatformVouchersSummary,
   canEndFlashSaleEarly,
   computeFlashDiscountPercent,
+  createLatestRequestGuard,
   FLASH_SALE_AUTO_REFRESH_INTERVAL_MS,
   formatFlashSaleItemsNotice,
   getFlashSaleWindowMeta,
@@ -78,6 +79,7 @@ import {
   validateCreateFlashSaleInput,
   type AdminVoucherFormState,
   type FlashSaleItemsLoadMeta,
+  type LatestRequestGuard,
 } from "@/features/admin/AdminFlashSaleHelpers";
 import { AdminStateGate, AdminSuspenseFallback } from "@/features/admin/AdminStateGate";
 import { useAdminContext } from "@/features/admin/AdminShell";
@@ -221,6 +223,21 @@ function FlashSaleWorkspace({
   const [query, setQuery] = useState(initialQuery);
   const [now, setNow] = useState(() => serverNowMs ?? Date.now());
   const autoRefreshingRef = useRef(false);
+  const windowsLoadingRef = useRef(false);
+  const flashSalesGuardRef = useRef<LatestRequestGuard | null>(null);
+
+  const getFlashSalesGuard = useCallback(() => {
+    if (!flashSalesGuardRef.current) {
+      flashSalesGuardRef.current = createLatestRequestGuard();
+    }
+    return flashSalesGuardRef.current;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      flashSalesGuardRef.current?.next();
+    };
+  }, []);
 
   // A3 Create form view state (inline A3 view with SaveBar + per-field FieldError)
   const [mode, setMode] = useState<"list" | "create">("list");
@@ -279,8 +296,13 @@ function FlashSaleWorkspace({
 
   const reloadFlashSales = useCallback(
     async (statusFilter: WindowStatusFilter, opts?: { silent?: boolean }) => {
+      const guard = getFlashSalesGuard();
+      const reqSeq = guard.next();
       const silent = Boolean(opts?.silent);
-      if (!silent) setWindowsLoading(true);
+      if (!silent) {
+        windowsLoadingRef.current = true;
+        setWindowsLoading(true);
+      }
       try {
         const qs = new URLSearchParams({ page: "1", page_size: "50" });
         if (statusFilter) qs.set("status", statusFilter);
@@ -299,6 +321,7 @@ function FlashSaleWorkspace({
             );
           }),
         ]);
+        if (!guard.isLatest(reqSeq)) return;
 
         let itemsLoaded: Awaited<
           ReturnType<typeof loadAdminFlashSaleItems<GwAdminFlashSaleItemExtended>>
@@ -333,10 +356,13 @@ function FlashSaleWorkspace({
           }
         }
       } finally {
-        if (!silent) setWindowsLoading(false);
+        if (guard.isLatest(reqSeq)) {
+          windowsLoadingRef.current = false;
+          setWindowsLoading(false);
+        }
       }
     },
-    [showToast]
+    [getFlashSalesGuard, showToast]
   );
 
   const reloadVouchers = useCallback(
@@ -384,7 +410,7 @@ function FlashSaleWorkspace({
     if (!hasLiveCampaign || mode !== "list") return;
     const timer = window.setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-      if (autoRefreshingRef.current || voucherSheetOpen) return;
+      if (autoRefreshingRef.current || windowsLoadingRef.current || voucherSheetOpen) return;
       autoRefreshingRef.current = true;
       setNow(Date.now());
       void Promise.allSettled([
@@ -491,6 +517,7 @@ function FlashSaleWorkspace({
 
     const check = validateAdminVoucherUpdateInput(rawUpdate, {
       existingStartsAt: editingVoucher.starts_at,
+      existingEndsAt: editingVoucher.ends_at,
       isUsed,
       minQuota: isUsed ? editingVoucher.quota : undefined,
       minBudgetVnd: isUsed ? editingVoucher.budget_vnd : undefined,
