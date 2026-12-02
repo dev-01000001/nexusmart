@@ -40,16 +40,19 @@ export const PATCH = apiRoute(
   async (req) => {
     await assertSessionCookie();
     const body = await readJson<UpdateMeInput>(req);
-    const avatarCheck = parseOptionalHttpsAvatarUrl(body.avatarUrl ?? body.avatar_url);
+    const hasAvatarField = body.avatarUrl !== undefined || body.avatar_url !== undefined;
+    const avatarCheck = hasAvatarField
+      ? parseOptionalHttpsAvatarUrl(body.avatarUrl ?? body.avatar_url)
+      : { ok: true as const, url: "" };
     if (!avatarCheck.ok) {
       throw new GatewayError("invalid", "INVALID_AVATAR_URL", avatarCheck.error, "", {
         safeMessage: avatarCheck.error,
       });
     }
-    const payload = {
+    const payload: { full_name: string; phone: string; avatar_url?: string } = {
       full_name: (body.fullName ?? body.full_name ?? "").trim(),
       phone: (body.phone ?? "").trim(),
-      avatar_url: avatarCheck.url,
+      ...(avatarCheck.url ? { avatar_url: avatarCheck.url } : {}),
     };
 
     const res = await gw<{ user: GatewayUser }>("/api/v1/users/me", {

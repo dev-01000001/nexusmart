@@ -163,6 +163,15 @@ test("PATCH /api/auth/me validates optional https avatar_url and forwards clean 
       avatar_url: "https://cdn.example.com/avatars/quan.jpg",
     });
 
+    // Omitted avatarUrl does not send empty avatar_url to gateway (Item 41)
+    const omitRes = await PATCH(makeReq({ fullName: "Nguyễn Minh Quân", phone: "0912345678" }));
+    assert.equal(omitRes.status, 200);
+    assert.deepEqual(captured[1], {
+      full_name: "Nguyễn Minh Quân",
+      phone: "0912345678",
+    });
+    assert.equal("avatar_url" in captured[1], false);
+
     // Rejects http:// and javascript: avatar URLs with 400 Vietnamese message
     for (const badAvatar of ["http://evil.example/a.jpg", "javascript:alert(1)"]) {
       const badRes = await PATCH(
@@ -172,7 +181,7 @@ test("PATCH /api/auth/me validates optional https avatar_url and forwards clean 
       const errBody = await badRes.json();
       assert.match(errBody.error.message, /https:\/\//i);
     }
-    assert.equal(captured.length, 1);
+    assert.equal(captured.length, 2);
   } finally {
     globalThis.fetch = origFetch;
   }

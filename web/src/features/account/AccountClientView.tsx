@@ -66,14 +66,17 @@ import { cn } from "@/lib/utils";
 import { getOrderStatusInfo } from "./orderMeta";
 import { AccountAddressForm } from "./AccountAddressForm";
 import {
+  AVATAR_CLEAR_UNSUPPORTED_NOTICE,
   PASSWORD_CHANGED_LOGIN_HREF,
   applyMarkReadLocally,
+  buildMarkNotificationReadKeepaliveInit,
   calcPasswordStrength,
   getNotificationCategoryLabel,
   mergeUpdatedAccountProfile,
   normalizeBuyerNotificationsResponse,
   parseOptionalHttpsAvatarUrl,
   partitionAccountVouchers,
+  resolveProfileAvatarSubmission,
   toStorefrontProvinceCode,
   validateChangePasswordForm,
   type AccountProfile,
@@ -269,6 +272,7 @@ function AccountClientInner({
   const [avatarUrlDraft, setAvatarUrlDraft] = useState(initialProfile.avatarUrl);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
 
   const [addresses, setAddresses] = useState<AddressView[]>(initialAddresses);
   const [addressSheetMode, setAddressSheetMode] = useState<"closed" | "add" | "edit">("closed");
@@ -706,7 +710,7 @@ function AccountClientInner({
     e.preventDefault();
     const cleanName = fullNameDraft.trim();
     const phoneCheck = parseOptionalVietnamesePhone(phoneDraft);
-    const avatarCheck = parseOptionalHttpsAvatarUrl(avatarUrlDraft);
+    const avatarDecision = resolveProfileAvatarSubmission(avatarUrlDraft, profile.avatarUrl);
 
     if (cleanName.length < 2) {
       setProfileError("Vui lòng nhập họ và tên tối thiểu 2 ký tự.");
@@ -716,25 +720,30 @@ function AccountClientInner({
       setProfileError(phoneCheck.error);
       return;
     }
-    if (!avatarCheck.ok) {
-      setProfileError(avatarCheck.error);
+    if (!avatarDecision.ok) {
+      setProfileError(avatarDecision.error);
       return;
     }
     const cleanPhone = phoneCheck.phone;
-    const cleanAvatarUrl = avatarCheck.url;
+    const requestBody: { fullName: string; phone: string; avatarUrl?: string } = {
+      fullName: cleanName,
+      phone: cleanPhone,
+      ...(avatarDecision.avatarUrl !== undefined ? { avatarUrl: avatarDecision.avatarUrl } : {}),
+    };
 
     setProfileError(null);
+    setProfileNotice(null);
     setSavingProfile(true);
     try {
       const res = await api<{ user: SessionUser }>("/api/auth/me", {
         method: "PATCH",
-        body: { fullName: cleanName, phone: cleanPhone, avatarUrl: cleanAvatarUrl },
+        body: requestBody,
       });
-      const { profile: nextProfile, phoneChanged } = mergeUpdatedAccountProfile(profile, res.user, {
-        fullName: cleanName,
-        phone: cleanPhone,
-        avatarUrl: cleanAvatarUrl,
-      });
+      const { profile: nextProfile, phoneChanged } = mergeUpdatedAccountProfile(
+        profile,
+        res.user,
+        requestBody
+      );
       setProfile(nextProfile);
       setAvatarUrlDraft(nextProfile.avatarUrl);
       setUser(res.user);
@@ -747,10 +756,15 @@ function AccountClientInner({
         setOtpFeedback(null);
       }
       setEditingProfile(false);
+      setProfileNotice(avatarDecision.notice);
       showToast(
-        phoneChanged && !nextProfile.phoneVerified
-          ? "Đã cập nhật số điện thoại. Vui lòng xác minh lại bằng mã OTP."
-          : "Đã cập nhật hồ sơ."
+        avatarDecision.notice
+          ? phoneChanged && !nextProfile.phoneVerified
+            ? `Đã cập nhật số điện thoại. ${avatarDecision.notice}`
+            : avatarDecision.notice
+          : phoneChanged && !nextProfile.phoneVerified
+            ? "Đã cập nhật số điện thoại. Vui lòng xác minh lại bằng mã OTP."
+            : "Đã cập nhật hồ sơ."
       );
       router.refresh();
     } catch (err) {
@@ -1062,6 +1076,7 @@ function AccountClientInner({
                         setPhoneDraft(profile.phone);
                         setAvatarUrlDraft(profile.avatarUrl);
                         setProfileError(null);
+                        setProfileNotice(null);
                         setEditingProfile((v) => !v);
                       }}
                     >
@@ -1138,9 +1153,15 @@ function AccountClientInner({
                               className="h-10 flex-1 bg-background"
                             />
                           </div>
-                          <p className="text-xs text-muted-foreground">
-                            Tùy chọn. Dán đường dẫn ảnh https:// (để trống để dùng chữ cái đầu).
-                          </p>
+                          {Boolean(profile.avatarUrl.trim()) && !avatarUrlDraft.trim() ? (
+                            <p className="text-xs font-medium text-badge-warning-ink">
+                              {AVATAR_CLEAR_UNSUPPORTED_NOTICE}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              Tùy chọn. Dán đường dẫn ảnh https:// hợp lệ.
+                            </p>
+                          )}
                         </Field>
                       </div>
                       {profileError && <FieldError id="acc-profile-err">{profileError}</FieldError>}
@@ -1165,40 +1186,56 @@ function AccountClientInner({
                       </div>
                     </form>
                   ) : (
-                    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div>
-                        <dt className="text-xs font-medium text-muted-foreground">Họ và tên</dt>
-                        <dd className="mt-1 text-sm font-medium text-foreground">
-                          {profile.fullName || "Chưa cập nhật"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs font-medium text-muted-foreground">Email</dt>
-                        <dd className="mt-1 text-sm font-medium break-all text-foreground">
-                          {profile.email}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs font-medium text-muted-foreground">Số điện thoại</dt>
-                        <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-foreground tabular-nums">
-                          <span>{profile.phone || "Chưa cập nhật"}</span>
-                          {profile.phone && !profile.phoneVerified && (
-                            <a
-                              href="#verify-phone"
-                              className="text-xs font-medium text-brand hover:underline"
-                            >
-                              Chưa xác minh · Xác minh OTP
-                            </a>
-                          )}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs font-medium text-muted-foreground">Tham gia</dt>
-                        <dd className="mt-1 text-sm font-medium text-foreground tabular-nums">
-                          {profile.memberSince ? formatDateVi(profile.memberSince) : "Đã kích hoạt"}
-                        </dd>
-                      </div>
-                    </dl>
+                    <div className="space-y-4">
+                      {profileNotice && (
+                        <Alert
+                          role="status"
+                          className="border-border bg-badge-warning-bg/50 shadow-none"
+                        >
+                          <AlertDescription className="text-foreground">
+                            {profileNotice}
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                          <dt className="text-xs font-medium text-muted-foreground">Họ và tên</dt>
+                          <dd className="mt-1 text-sm font-medium text-foreground">
+                            {profile.fullName || "Chưa cập nhật"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-muted-foreground">Email</dt>
+                          <dd className="mt-1 text-sm font-medium break-all text-foreground">
+                            {profile.email}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-muted-foreground">
+                            Số điện thoại
+                          </dt>
+                          <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-foreground tabular-nums">
+                            <span>{profile.phone || "Chưa cập nhật"}</span>
+                            {profile.phone && !profile.phoneVerified && (
+                              <a
+                                href="#verify-phone"
+                                className="text-xs font-medium text-brand hover:underline"
+                              >
+                                Chưa xác minh · Xác minh OTP
+                              </a>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-muted-foreground">Tham gia</dt>
+                          <dd className="mt-1 text-sm font-medium text-foreground tabular-nums">
+                            {profile.memberSince
+                              ? formatDateVi(profile.memberSince)
+                              : "Đã kích hoạt"}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -1844,7 +1881,15 @@ function AccountClientInner({
                                     href={item.link}
                                     onClick={() => {
                                       if (!item.isRead) {
-                                        void handleMarkNotificationRead(item.id);
+                                        setNotifState((curr) =>
+                                          applyMarkReadLocally(curr, {
+                                            notificationIds: [item.id],
+                                          })
+                                        );
+                                        void fetch(
+                                          "/api/notifications/read",
+                                          buildMarkNotificationReadKeepaliveInit(item.id)
+                                        ).catch(() => {});
                                       }
                                     }}
                                   >

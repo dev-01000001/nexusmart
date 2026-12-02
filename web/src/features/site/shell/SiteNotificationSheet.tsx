@@ -21,8 +21,10 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   applyMarkReadLocally,
+  buildMarkNotificationReadKeepaliveInit,
   getNotificationCategoryLabel,
   normalizeBuyerNotificationsResponse,
+  reconcileNotificationMarkRead,
   type BuyerNotificationCategory,
   type BuyerNotificationItem,
   type BuyerNotificationsState,
@@ -70,9 +72,18 @@ export function SiteNotificationSheet({
   const [state, setState] = useState<BuyerNotificationsState>(EMPTY_STATE);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [markingId, setMarkingId] = useState<string | null>(null);
+  const [markingIds, setMarkingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [markingAll, setMarkingAll] = useState(false);
   const seqRef = useRef(0);
+  const markingIdsRef = useRef<Set<string>>(new Set());
+  const stateRef = useRef<BuyerNotificationsState>(state);
+  stateRef.current = state;
+  const hasSyncedUnreadRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasSyncedUnreadRef.current) return;
+    onUnreadCountChange(state.unreadCount);
+  }, [onUnreadCountChange, state.unreadCount]);
 
   const loadNotifications = useCallback(
     async (category: NotificationFilter) => {
@@ -86,8 +97,8 @@ export function SiteNotificationSheet({
         if (seq !== seqRef.current) return;
         const currentHost = typeof window !== "undefined" ? window.location.host : undefined;
         const normalized = normalizeBuyerNotificationsResponse(res, { currentHost, rootHost });
+        hasSyncedUnreadRef.current = true;
         setState(normalized);
-        onUnreadCountChange(normalized.unreadCount);
       } catch (err) {
         if (seq !== seqRef.current) return;
         setError(
@@ -99,7 +110,7 @@ export function SiteNotificationSheet({
         if (seq === seqRef.current) setLoading(false);
       }
     },
-    [onUnreadCountChange, rootHost]
+    [rootHost]
   );
 
   useEffect(() => {
@@ -107,46 +118,66 @@ export function SiteNotificationSheet({
     void loadNotifications(filter);
   }, [open, filter, loadNotifications]);
 
+  const handleSelectFilter = useCallback((nextFilter: NotificationFilter) => {
+    setFilter((curr) => {
+      if (curr === nextFilter) return curr;
+      seqRef.current += 1;
+      return nextFilter;
+    });
+  }, []);
+
   const handleMarkOneRead = useCallback(
     async (item: BuyerNotificationItem) => {
-      if (item.isRead || markingId === item.id || markingAll) return;
-      setMarkingId(item.id);
-      const prev = state;
-      const optimistic = applyMarkReadLocally(prev, { notificationIds: [item.id] });
-      setState(optimistic);
-      onUnreadCountChange(optimistic.unreadCount);
+      if (item.isRead || markingIdsRef.current.has(item.id) || markingAll) return;
+      const startedSeq = seqRef.current;
+      markingIdsRef.current.add(item.id);
+      setMarkingIds(new Set(markingIdsRef.current));
+      hasSyncedUnreadRef.current = true;
+      setState((curr) => applyMarkReadLocally(curr, { notificationIds: [item.id] }));
       try {
         const res = await api<{ updated_count: number; unread_count: number }>(
           "/api/notifications/read",
           {
             method: "POST",
-            body: { notification_ids: [item.id] },
+            body: { notification_ids: [item.id], mark_all: false },
           }
         );
-        const confirmed = applyMarkReadLocally(optimistic, {
-          notificationIds: [item.id],
-          serverUnreadCount: res.unread_count,
-        });
-        setState(confirmed);
-        onUnreadCountChange(confirmed.unreadCount);
+        setState((curr) =>
+          reconcileNotificationMarkRead(curr, {
+            startedSeq,
+            currentSeq: seqRef.current,
+            notificationIds: [item.id],
+            phase: "confirm",
+            serverUnreadCount: res.unread_count,
+          })
+        );
       } catch {
-        setState(prev);
-        onUnreadCountChange(prev.unreadCount);
+        setState((curr) =>
+          reconcileNotificationMarkRead(curr, {
+            startedSeq,
+            currentSeq: seqRef.current,
+            notificationIds: [item.id],
+            phase: "revert",
+          })
+        );
       } finally {
-        setMarkingId(null);
+        markingIdsRef.current.delete(item.id);
+        setMarkingIds(new Set(markingIdsRef.current));
       }
     },
-    [markingAll, markingId, onUnreadCountChange, state]
+    [markingAll]
   );
 
   const handleMarkAllRead = useCallback(async () => {
-    if (markingAll || state.unreadCount === 0) return;
+    const snapshot = stateRef.current;
+    if (markingAll || snapshot.unreadCount === 0) return;
+    const startedSeq = seqRef.current;
+    const unreadIds = snapshot.items.filter((it) => !it.isRead).map((it) => it.id);
+    const prevUnreadCount = snapshot.unreadCount;
     setMarkingAll(true);
     setError(null);
-    const prev = state;
-    const optimistic = applyMarkReadLocally(prev, { markAll: true, serverUnreadCount: 0 });
-    setState(optimistic);
-    onUnreadCountChange(0);
+    hasSyncedUnreadRef.current = true;
+    setState((curr) => applyMarkReadLocally(curr, { markAll: true, serverUnreadCount: 0 }));
     try {
       const res = await api<{ updated_count: number; unread_count: number }>(
         "/api/notifications/read",
@@ -155,35 +186,59 @@ export function SiteNotificationSheet({
           body: { mark_all: true },
         }
       );
-      const confirmed = applyMarkReadLocally(optimistic, {
-        markAll: true,
-        serverUnreadCount: res.unread_count,
-      });
-      setState(confirmed);
-      onUnreadCountChange(confirmed.unreadCount);
-    } catch (err) {
-      setState(prev);
-      onUnreadCountChange(prev.unreadCount);
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Không thể đánh dấu tất cả đã đọc. Vui lòng thử lại."
+      setState((curr) =>
+        reconcileNotificationMarkRead(curr, {
+          startedSeq,
+          currentSeq: seqRef.current,
+          markAll: true,
+          phase: "confirm",
+          serverUnreadCount: res.unread_count,
+        })
       );
+    } catch (err) {
+      setState((curr) =>
+        reconcileNotificationMarkRead(curr, {
+          startedSeq,
+          currentSeq: seqRef.current,
+          notificationIds: unreadIds,
+          phase: "revert",
+          minimumUnreadCount: prevUnreadCount,
+        })
+      );
+      if (seqRef.current === startedSeq) {
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : "Không thể đánh dấu tất cả đã đọc. Vui lòng thử lại."
+        );
+      }
     } finally {
       setMarkingAll(false);
     }
-  }, [markingAll, onUnreadCountChange, state]);
+  }, [markingAll]);
 
   const handleOpenNotification = useCallback(
-    async (item: BuyerNotificationItem) => {
-      if (!item.isRead) {
-        void handleMarkOneRead(item);
+    (item: BuyerNotificationItem) => {
+      if (!item.link) {
+        if (!item.isRead) void handleMarkOneRead(item);
+        return;
       }
-      if (!item.link) return;
-      onOpenChange(false);
       if (item.link.startsWith("/")) {
+        if (!item.isRead) void handleMarkOneRead(item);
+        onOpenChange(false);
         router.push(item.link);
-      } else if (/^https?:\/\//i.test(item.link)) {
+        return;
+      }
+      if (/^https?:\/\//i.test(item.link)) {
+        if (!item.isRead) {
+          hasSyncedUnreadRef.current = true;
+          setState((curr) => applyMarkReadLocally(curr, { notificationIds: [item.id] }));
+          void fetch(
+            "/api/notifications/read",
+            buildMarkNotificationReadKeepaliveInit(item.id)
+          ).catch(() => {});
+        }
+        onOpenChange(false);
         window.location.assign(item.link);
       }
     },
@@ -247,7 +302,7 @@ export function SiteNotificationSheet({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setFilter(opt.value)}
+                  onClick={() => handleSelectFilter(opt.value)}
                   className={cn(
                     "inline-flex min-h-10 items-center rounded-full border px-3 text-xs font-medium transition-colors sm:min-h-8",
                     active
@@ -350,7 +405,7 @@ export function SiteNotificationSheet({
                             variant="ghost"
                             size="sm"
                             className="min-h-10 text-xs text-muted-foreground sm:min-h-8"
-                            disabled={markingId === item.id || markingAll}
+                            disabled={markingIds.has(item.id) || markingAll}
                             onClick={() => void handleMarkOneRead(item)}
                           >
                             Đánh dấu đã đọc

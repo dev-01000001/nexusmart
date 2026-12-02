@@ -1,6 +1,7 @@
 // Chạy: node --test web/src/features/account/ (Node 22, type stripping).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as accountTypes from "./accountTypes.ts";
 import {
   applyMarkReadLocally,
   mapGatewayAddress,
@@ -483,4 +484,264 @@ test("UC-B19: parseOptionalHttpsAvatarUrl accepts empty, https, and /media/* whi
     { fullName: "Minh Quân", phone: "0912345678", avatarUrl: "https://cdn.example.com/new.jpg" }
   );
   assert.equal(updated.profile.avatarUrl, "https://cdn.example.com/new.jpg");
+});
+
+test("Item 39 (Review3 #6): reconcileNotificationMarkRead & revertMarkReadLocally prevent stale tab overwrites and isolate per-item rollbacks", () => {
+  const { reconcileNotificationMarkRead, revertMarkReadLocally } = accountTypes;
+  assert.equal(typeof reconcileNotificationMarkRead, "function");
+  assert.equal(typeof revertMarkReadLocally, "function");
+
+  const initial = {
+    items: [
+      {
+        id: "n1",
+        category: "ORDER",
+        title: "Đơn 1",
+        body: "",
+        link: null,
+        isRead: false,
+        createdAt: "",
+      },
+      {
+        id: "n2",
+        category: "ORDER",
+        title: "Đơn 2",
+        body: "",
+        link: null,
+        isRead: false,
+        createdAt: "",
+      },
+      {
+        id: "n3",
+        category: "SYSTEM",
+        title: "Hệ thống",
+        body: "",
+        link: null,
+        isRead: true,
+        createdAt: "",
+      },
+    ],
+    unreadCount: 2,
+    total: 3,
+    page: 1,
+    pageSize: 20,
+  };
+
+  // Concurrent optimistic mark-read of n1 then n2: if n1 fails, ONLY n1 reverts while n2 stays read
+  const afterOpt1 = applyMarkReadLocally(initial, { notificationIds: ["n1"] });
+  const afterOpt2 = applyMarkReadLocally(afterOpt1, { notificationIds: ["n2"] });
+  assert.equal(afterOpt2.unreadCount, 0);
+
+  const afterN1Fail = reconcileNotificationMarkRead(afterOpt2, {
+    startedSeq: 1,
+    currentSeq: 1,
+    notificationIds: ["n1"],
+    phase: "revert",
+  });
+  assert.equal(afterN1Fail.items.find((i) => i.id === "n1")?.isRead, false);
+  assert.equal(afterN1Fail.items.find((i) => i.id === "n2")?.isRead, true);
+  assert.equal(afterN1Fail.items.find((i) => i.id === "n3")?.isRead, true);
+  assert.equal(afterN1Fail.unreadCount, 1);
+
+  // Confirming n2 merges cleanly on top of latest state without re-marking failed n1
+  const afterN2Ok = reconcileNotificationMarkRead(afterN1Fail, {
+    startedSeq: 1,
+    currentSeq: 1,
+    notificationIds: ["n2"],
+    phase: "confirm",
+    serverUnreadCount: 1,
+  });
+  assert.equal(afterN2Ok.items.find((i) => i.id === "n1")?.isRead, false);
+  assert.equal(afterN2Ok.items.find((i) => i.id === "n2")?.isRead, true);
+  assert.equal(afterN2Ok.unreadCount, 1);
+
+  // Switching filter tab increments generation counter: stale response MUST NOT overwrite new tab's items
+  const orderTabState = {
+    items: [
+      {
+        id: "ord-only",
+        category: "ORDER",
+        title: "Đơn mới",
+        body: "",
+        link: null,
+        isRead: false,
+        createdAt: "",
+      },
+    ],
+    unreadCount: 3,
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  };
+  const afterStaleConfirm = reconcileNotificationMarkRead(orderTabState, {
+    startedSeq: 1,
+    currentSeq: 2,
+    notificationIds: ["n1"],
+    phase: "confirm",
+    serverUnreadCount: 2,
+  });
+  assert.deepEqual(afterStaleConfirm.items, orderTabState.items);
+  assert.equal(afterStaleConfirm.unreadCount, 2);
+
+  const afterStaleRevert = reconcileNotificationMarkRead(orderTabState, {
+    startedSeq: 1,
+    currentSeq: 2,
+    notificationIds: ["ord-only"],
+    phase: "revert",
+  });
+  assert.deepEqual(afterStaleRevert, orderTabState);
+
+  // Mark-all rollback restores only previously unread items + minimum unreadCount
+  const allRead = applyMarkReadLocally(
+    { ...initial, unreadCount: 25 },
+    { markAll: true, serverUnreadCount: 0 }
+  );
+  const afterMarkAllFail = reconcileNotificationMarkRead(allRead, {
+    startedSeq: 3,
+    currentSeq: 3,
+    notificationIds: ["n1", "n2"],
+    phase: "revert",
+    minimumUnreadCount: 25,
+  });
+  assert.equal(afterMarkAllFail.items.find((i) => i.id === "n1")?.isRead, false);
+  assert.equal(afterMarkAllFail.items.find((i) => i.id === "n2")?.isRead, false);
+  assert.equal(afterMarkAllFail.items.find((i) => i.id === "n3")?.isRead, true);
+  assert.equal(afterMarkAllFail.unreadCount, 25);
+
+  // Off-SPA navigation keepalive request init
+  const keepaliveInit = accountTypes.buildMarkNotificationReadKeepaliveInit("n1");
+  assert.equal(keepaliveInit.method, "POST");
+  assert.equal(keepaliveInit.keepalive, true);
+  assert.equal(keepaliveInit.credentials, "same-origin");
+  assert.deepEqual(JSON.parse(String(keepaliveInit.body)), {
+    notification_ids: ["n1"],
+    mark_all: false,
+  });
+});
+
+test("Item 40 (Review3 #7): sanitizeNotificationSiteLink enforces full origin when rootHost has scheme and prioritizes root-platform routes over site routes", () => {
+  // 1. Origin-form rootHost enforces exact scheme + host + port
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmartai.store/seller", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "https://nexusmartai.store",
+    }),
+    "https://nexusmartai.store/seller"
+  );
+  // Downgrade https -> http rejected
+  assert.equal(
+    sanitizeNotificationSiteLink("http://nexusmartai.store/seller", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "https://nexusmartai.store",
+    }),
+    null
+  );
+  // Wrong port rejected (both prod https and dev http:43000)
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmartai.store:8443/seller", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "https://nexusmartai.store",
+    }),
+    null
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("http://nexusmart.localhost:9999/seller", {
+      currentHost: "gom.nexusmart.localhost:43000",
+      rootHost: "http://nexusmart.localhost:43000",
+    }),
+    null
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("http://nexusmart.localhost:43000/seller", {
+      currentHost: "gom.nexusmart.localhost:43000",
+      rootHost: "http://nexusmart.localhost:43000",
+    }),
+    "http://nexusmart.localhost:43000/seller"
+  );
+
+  // 2. Root-platform routes (`/`, `/about`, `/shops`, `/help`, `/seller`) on trusted root host
+  // stay absolute root URLs instead of being rewritten into the shop's own `/` or `/about`
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmartai.store/", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "https://nexusmartai.store",
+    }),
+    "https://nexusmartai.store/"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmartai.store/about", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "https://nexusmartai.store",
+    }),
+    "https://nexusmartai.store/about"
+  );
+  // Storefront-only routes on trusted root origin still convert to site-relative paths
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmartai.store/orders/ord-123", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "https://nexusmartai.store",
+    }),
+    "/orders/ord-123"
+  );
+  // Same-site `/` and `/about` still resolve to site-relative paths
+  assert.equal(
+    sanitizeNotificationSiteLink("https://gom.nexusmartai.store/", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "https://nexusmartai.store",
+    }),
+    "/"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://gom.nexusmartai.store/about", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "https://nexusmartai.store",
+    }),
+    "/about"
+  );
+});
+
+test("Item 41 (Review3 #4): resolveProfileAvatarSubmission omits avatarUrl and surfaces clear-unsupported notice when clearing an existing avatar", () => {
+  const { AVATAR_CLEAR_UNSUPPORTED_NOTICE, resolveProfileAvatarSubmission } = accountTypes;
+  assert.equal(typeof resolveProfileAvatarSubmission, "function");
+  assert.equal(
+    AVATAR_CLEAR_UNSUPPORTED_NOTICE,
+    "Chưa hỗ trợ gỡ ảnh đại diện; hãy thay bằng ảnh khác."
+  );
+
+  // Clearing while an existing avatar is set -> omit avatarUrl + return notice
+  const clearedExisting = resolveProfileAvatarSubmission("", "https://cdn.example.com/old.jpg");
+  assert.deepEqual(clearedExisting, {
+    ok: true,
+    notice: "Chưa hỗ trợ gỡ ảnh đại diện; hãy thay bằng ảnh khác.",
+  });
+  assert.equal("avatarUrl" in clearedExisting, false);
+
+  // Whitespace-only draft while existing avatar is set -> same behavior
+  const clearedSpaces = resolveProfileAvatarSubmission("   ", "https://cdn.example.com/old.jpg");
+  assert.equal(clearedSpaces.ok, true);
+  assert.equal(clearedSpaces.avatarUrl, undefined);
+  assert.equal(clearedSpaces.notice, "Chưa hỗ trợ gỡ ảnh đại diện; hãy thay bằng ảnh khác.");
+
+  // Blank draft when user has NO avatar yet -> omit avatarUrl, no notice
+  const stillEmpty = resolveProfileAvatarSubmission("", "");
+  assert.deepEqual(stillEmpty, { ok: true, notice: null });
+  assert.equal("avatarUrl" in stillEmpty, false);
+
+  // Replacing with a new valid https URL -> includes trimmed avatarUrl, no notice
+  const replaced = resolveProfileAvatarSubmission(
+    "  https://cdn.example.com/new.jpg  ",
+    "https://cdn.example.com/old.jpg"
+  );
+  assert.deepEqual(replaced, {
+    ok: true,
+    avatarUrl: "https://cdn.example.com/new.jpg",
+    notice: null,
+  });
+
+  // Invalid URL still fails validation
+  const invalid = resolveProfileAvatarSubmission(
+    "http://insecure.example.com/a.jpg",
+    "https://cdn.example.com/old.jpg"
+  );
+  assert.equal(invalid.ok, false);
 });

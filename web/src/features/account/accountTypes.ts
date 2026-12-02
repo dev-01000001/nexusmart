@@ -270,6 +270,40 @@ function normalizeHostname(raw: string | null | undefined): string {
   return withoutPort.replace(/\.$/, "");
 }
 
+function effectiveUrlPort(u: URL): string {
+  if (u.port) return u.port;
+  return u.protocol === "https:" ? "443" : "80";
+}
+
+function matchesTrustedRoot(
+  parsed: URL,
+  targetHostname: string,
+  rawRoot: string | null | undefined
+): boolean {
+  const clean = (rawRoot ?? "").trim().toLowerCase();
+  if (!clean) return false;
+  if (/^https?:\/\//i.test(clean)) {
+    try {
+      const rootUrl = new URL(clean);
+      if (rootUrl.protocol !== "http:" && rootUrl.protocol !== "https:") return false;
+      return parsed.origin.toLowerCase() === rootUrl.origin.toLowerCase();
+    } catch {
+      return false;
+    }
+  }
+  const hostPortMatch = clean.startsWith("[")
+    ? /^(\[[^\]]+\])(?::(\d+))?$/.exec(clean)
+    : /^([^:/?#]+)(?::(\d+))?$/.exec(clean);
+  if (!hostPortMatch) return false;
+  const rootHostname = hostPortMatch[1].replace(/\.$/, "");
+  const rootPort = hostPortMatch[2] ?? "";
+  if (!rootHostname) return false;
+  if (rootPort) {
+    return targetHostname === rootHostname && effectiveUrlPort(parsed) === rootPort;
+  }
+  return targetHostname === rootHostname;
+}
+
 function isValidRootPlatformPathname(pathname: string): boolean {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   if (ROOT_PLATFORM_EXACT_NOTIFICATION_ROUTES.has(normalized)) return true;
@@ -341,10 +375,8 @@ export function sanitizeNotificationSiteLink(
     if (!targetHostname) return null;
 
     const currentHostname = normalizeHostname(opts?.currentHost);
-    const explicitRoot = normalizeHostname(opts?.rootHost);
-
     const isSameSite = Boolean(currentHostname && targetHostname === currentHostname);
-    const isTrustedRoot = Boolean(explicitRoot && targetHostname === explicitRoot);
+    const isTrustedRoot = matchesTrustedRoot(parsed, targetHostname, opts?.rootHost);
 
     if (!isSameSite && !isTrustedRoot) {
       return null;
@@ -352,6 +384,11 @@ export function sanitizeNotificationSiteLink(
 
     const relative = sanitizeNextPath(`${parsed.pathname}${parsed.search}${parsed.hash}`, "");
     if (!relative) return null;
+
+    if (isTrustedRoot && !isSameSite && isValidRootPlatformPathname(parsed.pathname)) {
+      return parsed.toString();
+    }
+
     const siteNormalized = normalizeLegacyRelativeUrl(relative, "site");
     const sitePathname = siteNormalized.split(/[?#]/)[0] ?? "";
     if (isRealSitePathname(sitePathname)) {
@@ -516,6 +553,105 @@ export function applyMarkReadLocally(
   };
 }
 
+/**
+ * Reverts ONLY the targeted notification IDs back to unread (`isRead: false`), adjusting
+ * `unreadCount` without overwriting concurrent read-state mutations to other items.
+ */
+export function revertMarkReadLocally(
+  state: BuyerNotificationsState,
+  opts: { notificationIds: readonly string[]; minimumUnreadCount?: number }
+): BuyerNotificationsState {
+  const idSet = new Set(opts.notificationIds.map((id) => id.trim()).filter(Boolean));
+  let reverted = 0;
+  const items =
+    idSet.size > 0
+      ? state.items.map((item) => {
+          if (!idSet.has(item.id) || !item.isRead) return item;
+          reverted += 1;
+          return { ...item, isRead: false };
+        })
+      : state.items;
+
+  const baseUnread = state.unreadCount + reverted;
+  const nextUnread =
+    typeof opts.minimumUnreadCount === "number" && Number.isFinite(opts.minimumUnreadCount)
+      ? Math.max(baseUnread, Math.max(0, Math.trunc(opts.minimumUnreadCount)))
+      : baseUnread;
+
+  if (reverted === 0 && nextUnread === state.unreadCount) {
+    return state;
+  }
+
+  return {
+    ...state,
+    items,
+    unreadCount: nextUnread,
+  };
+}
+
+export interface NotificationReadTransitionInput {
+  /** Generation counter captured when the request started (`seqRef.current`). */
+  startedSeq: number;
+  /** Current generation counter when the request settles (`seqRef.current`). */
+  currentSeq: number;
+  /** IDs targeted by this mutation (used for single-item confirm/revert or mark-all revert). */
+  notificationIds?: readonly string[];
+  markAll?: boolean;
+  phase: "confirm" | "revert";
+  serverUnreadCount?: number;
+  minimumUnreadCount?: number;
+}
+
+/**
+ * Pure generation-aware functional updater for async notification mark-read mutations:
+ * - If `currentSeq !== startedSeq` (user switched filter tab or reloaded), keeps `state.items`
+ *   intact and only updates `unreadCount` when `confirm` returns an authoritative server count.
+ * - On `confirm` in the same generation, merges read state onto the latest `state`.
+ * - On `revert` in the same generation, rolls back ONLY the targeted IDs.
+ */
+export function reconcileNotificationMarkRead(
+  state: BuyerNotificationsState,
+  input: NotificationReadTransitionInput
+): BuyerNotificationsState {
+  if (input.currentSeq !== input.startedSeq) {
+    if (
+      input.phase === "confirm" &&
+      typeof input.serverUnreadCount === "number" &&
+      Number.isFinite(input.serverUnreadCount)
+    ) {
+      return {
+        ...state,
+        unreadCount: Math.max(0, Math.trunc(input.serverUnreadCount)),
+      };
+    }
+    return state;
+  }
+
+  if (input.phase === "confirm") {
+    return applyMarkReadLocally(state, {
+      notificationIds: input.notificationIds,
+      markAll: input.markAll,
+      serverUnreadCount: input.serverUnreadCount,
+    });
+  }
+
+  return revertMarkReadLocally(state, {
+    notificationIds: input.notificationIds ?? [],
+    minimumUnreadCount: input.minimumUnreadCount,
+  });
+}
+
+/** Builds a `fetch` init with `keepalive: true` so mark-read survives off-SPA navigation. */
+export function buildMarkNotificationReadKeepaliveInit(notificationId: string): RequestInit {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    credentials: "same-origin",
+    keepalive: true,
+    body: JSON.stringify({ notification_ids: [notificationId], mark_all: false }),
+  };
+}
+
 export interface ProfileUpdatePatch {
   fullName?: string;
   phone?: string;
@@ -528,9 +664,22 @@ const INTERNAL_MEDIA_PATH_RE = /^\/media\/[A-Za-z0-9._/-]+$/;
 
 export type OptionalAvatarUrlResult = { ok: true; url: string } | { ok: false; error: string };
 
+export const AVATAR_CLEAR_UNSUPPORTED_NOTICE =
+  "Chưa hỗ trợ gỡ ảnh đại diện; hãy thay bằng ảnh khác.";
+
+export type ProfileAvatarSubmissionResult =
+  | {
+      ok: true;
+      /** Included only when a non-empty valid avatar URL should be sent to `PATCH /api/auth/me`. */
+      avatarUrl?: string;
+      /** Shown when user clears the input while an avatar already exists. */
+      notice: string | null;
+    }
+  | { ok: false; error: string };
+
 /**
  * Validates an optional buyer avatar URL:
- * - Blank / whitespace clears the avatar (`""`).
+ * - Blank / whitespace returns `{ ok: true, url: "" }`.
  * - Allows safe `https://` URLs (no credentials, ≤ 500 chars) or internal `/media/...` paths.
  * - Rejects `http://`, `javascript:`, `data:`, and malformed URLs.
  */
@@ -571,6 +720,32 @@ export function parseOptionalHttpsAvatarUrl(
     };
   }
   return { ok: true, url: trimmed };
+}
+
+/**
+ * Resolves the avatar field for `PATCH /api/auth/me` while backend `UpdateProfile` ignores empty
+ * `avatar_url`:
+ * - Non-empty valid URL -> `{ ok: true, avatarUrl, notice: null }`.
+ * - Blank input when an avatar already exists -> omits `avatarUrl` and returns
+ *   `AVATAR_CLEAR_UNSUPPORTED_NOTICE` so the UI never falsely reports removal succeeded.
+ * - Blank input when no avatar exists -> omits `avatarUrl` with `notice: null`.
+ */
+export function resolveProfileAvatarSubmission(
+  draftAvatarUrl: string | null | undefined,
+  existingAvatarUrl: string | null | undefined
+): ProfileAvatarSubmissionResult {
+  const check = parseOptionalHttpsAvatarUrl(draftAvatarUrl);
+  if (!check.ok) {
+    return check;
+  }
+  if (check.url) {
+    return { ok: true, avatarUrl: check.url, notice: null };
+  }
+  const hadAvatar = Boolean((existingAvatarUrl ?? "").trim());
+  return {
+    ok: true,
+    notice: hadAvatar ? AVATAR_CLEAR_UNSUPPORTED_NOTICE : null,
+  };
 }
 
 /**
