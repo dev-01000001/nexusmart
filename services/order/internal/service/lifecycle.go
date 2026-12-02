@@ -864,6 +864,7 @@ func (s *OrderService) SellerShipOrder(ctx context.Context, req *orderv1.SellerS
 	// a replacement if a previous shipment was cancelled during a partial cancel failure).
 	shipResp, err := s.clients.Shipping.CreateShipment(ctx, &shippingv1.CreateShipmentRequest{
 		OrderId:      agg.Order.ID,
+		OrderCode:    agg.Order.OrderCode,
 		ShopId:       agg.Order.ShopID,
 		BuyerId:      agg.Order.BuyerID,
 		CarrierCode:  carrierCode,

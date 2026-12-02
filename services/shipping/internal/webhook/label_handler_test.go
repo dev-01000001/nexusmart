@@ -215,3 +215,101 @@ func TestLabelHandler_F04_IncludesSenderRecipientAndResolvedLocations(t *testing
 		}
 	}
 }
+
+func TestRenderLabelHTML_OrderCodeAndLegacyFallback(t *testing.T) {
+	orderUUID := "c440a4b1-1111-4222-8333-123456789abc"
+	shopUUID := "990e8400-e29b-41d4-a716-446655449999"
+
+	t.Run("prefers_order_code_over_short_uuid", func(t *testing.T) {
+		out := renderLabelHTML(labelpdf.LabelData{
+			TrackingCode: "MOCK-1EAF593629B6",
+			OrderID:      orderUUID,
+			OrderCode:    "NM-20261202-291FA3BA",
+			ShopID:       shopUUID,
+			Direction:    store.DirectionForward,
+			CarrierCode:  carrier.CodeMockExpress,
+			ServiceCode:  "STANDARD",
+			Status:       carrier.StatusCreated,
+		})
+		if !strings.Contains(out, "<dt>Mã đơn hàng</dt><dd>NM-20261202-291FA3BA</dd>") {
+			t.Errorf("expected NM order code on label, got:\n%s", out)
+		}
+		if strings.Contains(out, "#C440A4B1") || strings.Contains(out, orderUUID) {
+			t.Errorf("label must not fall back to UUID when OrderCode is present:\n%s", out)
+		}
+	})
+
+	t.Run("falls_back_to_short_uuid_when_order_code_empty", func(t *testing.T) {
+		out := renderLabelHTML(labelpdf.LabelData{
+			TrackingCode: "MOCK-LEGACY-001",
+			OrderID:      orderUUID,
+			OrderCode:    "",
+			ShopID:       shopUUID,
+			Direction:    store.DirectionForward,
+			CarrierCode:  carrier.CodeMockExpress,
+			ServiceCode:  "STANDARD",
+			Status:       carrier.StatusCreated,
+		})
+		if !strings.Contains(out, "<dt>Mã đơn hàng</dt><dd>#C440A4B1</dd>") {
+			t.Errorf("expected #C440A4B1 fallback for legacy shipment, got:\n%s", out)
+		}
+		if strings.Contains(out, orderUUID) {
+			t.Errorf("legacy label must not leak full order UUID:\n%s", out)
+		}
+	})
+
+	t.Run("handler_renders_persisted_order_code", func(t *testing.T) {
+		repo := newStubRepo()
+		_, _, err := repo.CreateShipment(context.Background(), &store.Shipment{
+			ID:           uuid.NewString(),
+			OrderID:      orderUUID,
+			OrderCode:    "NM-20261202-291FA3BA",
+			ShopID:       shopUUID,
+			BuyerID:      "buyer-oc-1",
+			Direction:    store.DirectionForward,
+			CarrierCode:  carrier.CodeMockExpress,
+			ServiceCode:  "STANDARD",
+			TrackingCode: "MOCK-ORDERCODE-1",
+			Status:       carrier.StatusCreated,
+			CreatedAt:    time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC),
+		}, nil)
+		if err != nil {
+			t.Fatalf("CreateShipment: %v", err)
+		}
+
+		jwtMgr, err := authtest.NewManager("test-oc-label-secret", auth.DefaultAccessTTL)
+		if err != nil {
+			t.Fatalf("NewManager: %v", err)
+		}
+		sellerTok, _, _, err := jwtMgr.SignAccessToken("seller-oc", auth.RoleSeller, shopUUID)
+		if err != nil {
+			t.Fatalf("SignAccessToken: %v", err)
+		}
+
+		agg := carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)))
+		svc := service.NewShippingService(repo, agg, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		lh := NewLabelHandler(svc)
+
+		r := chi.NewRouter()
+		r.Group(func(authed chi.Router) {
+			authed.Use(auth.HTTPMiddleware(jwtMgr, true))
+			authed.Get("/labels/{tracking_code}", lh.ServeHTTP)
+		})
+
+		req := httptest.NewRequest(http.MethodGet, "/labels/MOCK-ORDERCODE-1", nil)
+		req.Header.Set("Authorization", "Bearer "+sellerTok)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d, want 200 (body=%s)", rec.Code, rec.Body.String())
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "NM-20261202-291FA3BA") {
+			t.Errorf("HTML label missing NM-20261202-291FA3BA:\n%s", body)
+		}
+		if strings.Contains(body, "#C440A4B1") {
+			t.Errorf("HTML label must not contain #C440A4B1 when order_code is present:\n%s", body)
+		}
+	})
+}

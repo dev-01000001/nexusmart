@@ -291,6 +291,59 @@ func TestBatchLabelHandler_W3B3_G5_SecurityValidationAndVietnamesePDF(t *testing
 	})
 }
 
+func TestBatchLabelHandler_RendersOrderCode(t *testing.T) {
+	repo := newStubRepo()
+	orderUUID := "c440a4b1-1111-4222-8333-123456789abc"
+	_, _, err := repo.CreateShipment(context.Background(), &store.Shipment{
+		ID:           uuid.NewString(),
+		OrderID:      orderUUID,
+		OrderCode:    "NM-20261202-291FA3BA",
+		ShopID:       "shop-A",
+		BuyerID:      "buyer-1",
+		Direction:    store.DirectionForward,
+		CarrierCode:  carrier.CodeMockExpress,
+		ServiceCode:  "STANDARD",
+		TrackingCode: "MOCK-BATCH-OC-1",
+		Status:       carrier.StatusCreated,
+		CreatedAt:    time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC),
+	}, nil)
+	if err != nil {
+		t.Fatalf("CreateShipment: %v", err)
+	}
+
+	jwtMgr, err := authtest.NewManager("test-batch-oc-secret", auth.DefaultAccessTTL)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	tok, _, _, err := jwtMgr.SignAccessToken("seller-a", auth.RoleSeller, "shop-A")
+	if err != nil {
+		t.Fatalf("SignAccessToken: %v", err)
+	}
+	svc := service.NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil))), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	bh := NewBatchLabelHandler(svc)
+	r := chi.NewRouter()
+	r.Group(func(authed chi.Router) {
+		authed.Use(auth.HTTPMiddleware(jwtMgr, true))
+		authed.Post("/labels/batch", bh.ServeHTTP)
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/labels/batch", bytes.NewReader([]byte(`{"tracking_codes":["MOCK-BATCH-OC-1"]}`)))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /labels/batch status=%d, want 200 (body=%s)", rec.Code, rec.Body.String())
+	}
+	text := extractPDFUnicodeText(rec.Body.Bytes())
+	if !strings.Contains(text, "Mã đơn hàng: NM-20261202-291FA3BA") {
+		t.Fatalf("batch PDF missing NM order code:\n%s", text)
+	}
+	if strings.Contains(text, orderUUID) {
+		t.Fatalf("batch PDF must not leak raw order UUID when order_code is present:\n%s", text)
+	}
+}
+
 var (
 	reTestPDFPage    = regexp.MustCompile(`/Type\s*/Page\b`)
 	reTestPDFStream  = regexp.MustCompile(`(?s)stream\r?\n(.*?)\r?\nendstream`)

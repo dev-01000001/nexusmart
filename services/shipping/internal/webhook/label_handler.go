@@ -113,6 +113,7 @@ func (h *LabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body := renderLabelHTML(labelpdf.LabelData{
 		TrackingCode:      sh.TrackingCode,
 		OrderID:           sh.OrderID,
+		OrderCode:         sh.OrderCode,
 		ShopID:            sh.ShopID,
 		Direction:         sh.Direction,
 		CarrierCode:       sh.CarrierCode,
@@ -140,6 +141,13 @@ func (h *LabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.WriteHeader(http.StatusOK)
 	_, _ = fmt.Fprint(w, body)
+}
+
+func formatLabelOrderCode(orderCode, orderID string) string {
+	if code := strings.TrimSpace(orderCode); code != "" {
+		return code
+	}
+	return formatShortOrderID(orderID)
 }
 
 func formatShortOrderID(orderID string) string {
@@ -296,7 +304,7 @@ dd{margin:0;font-weight:600}
 		html.EscapeString(dirLabel),
 		html.EscapeString(carrier.FormatCarrierService(data.CarrierCode, data.ServiceCode)),
 		html.EscapeString(carrier.StatusDescriptionVI(data.Status)),
-		html.EscapeString(formatShortOrderID(data.OrderID)),
+		html.EscapeString(formatLabelOrderCode(data.OrderCode, data.OrderID)),
 		data.WeightGrams,
 		html.EscapeString(formatVNDLabel(data.CODAmountVND)),
 		html.EscapeString(codHint),

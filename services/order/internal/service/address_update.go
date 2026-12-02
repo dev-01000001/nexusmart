@@ -804,6 +804,7 @@ func (s *OrderService) recreateAddressChangeShipment(
 
 	resp, err := s.clients.Shipping.CreateShipment(shipCtx, &shippingv1.CreateShipmentRequest{
 		OrderId:      ord.ID,
+		OrderCode:    ord.OrderCode,
 		ShopId:       ord.ShopID,
 		BuyerId:      ord.BuyerID,
 		CarrierCode:  ord.CarrierCode,

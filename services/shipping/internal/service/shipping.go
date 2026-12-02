@@ -670,6 +670,7 @@ func isSupportedRegion(region string) bool {
 // CreateShipmentInput represents a forward shipment creation request.
 type CreateShipmentInput struct {
 	OrderID      string
+	OrderCode    string
 	ShopID       string
 	BuyerID      string
 	CarrierCode  string

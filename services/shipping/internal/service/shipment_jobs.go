@@ -32,6 +32,7 @@ func (s *ShippingService) CreateShipmentWithQueue(ctx context.Context, in Create
 
 func (s *ShippingService) createForwardShipment(ctx context.Context, in CreateShipmentInput, enqueueOnTransient bool) (*CreateShipmentOutcome, error) {
 	in.OrderID = strings.TrimSpace(in.OrderID)
+	in.OrderCode = strings.TrimSpace(in.OrderCode)
 	in.ShopID = strings.TrimSpace(in.ShopID)
 	in.BuyerID = strings.TrimSpace(in.BuyerID)
 	if in.OrderID == "" {
@@ -235,6 +236,7 @@ func (s *ShippingService) buildCreatedForwardShipment(in CreateShipmentInput, re
 	sh := &store.Shipment{
 		ID:                uuid.NewString(),
 		OrderID:           in.OrderID,
+		OrderCode:         strings.TrimSpace(in.OrderCode),
 		ShopID:            in.ShopID,
 		BuyerID:           in.BuyerID,
 		Direction:         store.DirectionForward,

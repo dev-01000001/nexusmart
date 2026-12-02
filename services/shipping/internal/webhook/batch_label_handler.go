@@ -138,6 +138,7 @@ func (h *BatchLabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		labels = append(labels, labelpdf.LabelData{
 			TrackingCode:      sh.TrackingCode,
 			OrderID:           sh.OrderID,
+			OrderCode:         sh.OrderCode,
 			ShopID:            sh.ShopID,
 			Direction:         sh.Direction,
 			CarrierCode:       sh.CarrierCode,

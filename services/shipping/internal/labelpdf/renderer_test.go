@@ -749,3 +749,45 @@ func TestRenderBatchA6_LayoutNoLineIntersectionsNoOverlapAndVietnamTime(t *testi
 		}
 	})
 }
+
+func TestRenderBatchA6_PrefersOrderCodeWithFallback(t *testing.T) {
+	orderUUID := "c440a4b1-1111-4222-8333-123456789abc"
+	pdfBytes, err := RenderBatchA6([]LabelData{
+		{
+			TrackingCode: "MOCK-PDF-OC-1",
+			OrderID:      orderUUID,
+			OrderCode:    "NM-20261202-291FA3BA",
+			ShopID:       "shop-1",
+			Direction:    "FORWARD",
+			CarrierCode:  "mock_express",
+			ServiceCode:  "STANDARD",
+			Status:       "created",
+		},
+		{
+			TrackingCode: "MOCK-PDF-LEGACY-2",
+			OrderID:      "ord-legacy-pdf",
+			OrderCode:    "",
+			ShopID:       "shop-1",
+			Direction:    "FORWARD",
+			CarrierCode:  "mock_express",
+			ServiceCode:  "STANDARD",
+			Status:       "created",
+		},
+	})
+	if err != nil {
+		t.Fatalf("RenderBatchA6: %v", err)
+	}
+	info := inspectPDF(t, pdfBytes)
+	if len(info.ExtractedTexts) != 2 {
+		t.Fatalf("expected 2 pages, got %d", len(info.ExtractedTexts))
+	}
+	if !strings.Contains(info.ExtractedTexts[0], "Mã đơn hàng: NM-20261202-291FA3BA") {
+		t.Fatalf("page 1 missing order_code:\n%s", info.ExtractedTexts[0])
+	}
+	if strings.Contains(info.ExtractedTexts[0], orderUUID) {
+		t.Fatalf("page 1 must not print raw order UUID when order_code is present:\n%s", info.ExtractedTexts[0])
+	}
+	if !strings.Contains(info.ExtractedTexts[1], "Mã đơn hàng: ord-legacy-pdf") {
+		t.Fatalf("page 2 missing legacy order_id fallback:\n%s", info.ExtractedTexts[1])
+	}
+}

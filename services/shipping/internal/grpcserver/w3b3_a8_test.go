@@ -323,3 +323,33 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 		}
 	})
 }
+
+func TestShippingGRPC_CreateShipment_ForwardsOrderCode(t *testing.T) {
+	repo := newStubRepo()
+	agg := carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), carrier.NewMockExpressAdapter())
+	svc := service.NewShippingService(repo, agg, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	srv := New(svc)
+	sellerCtx := auth.WithClaims(context.Background(), &auth.Claims{
+		Role:   auth.RoleSeller,
+		ShopID: "shop-1",
+	})
+
+	resp, err := srv.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+		OrderId:     "ord-grpc-oc-1",
+		OrderCode:   "NM-20261202-GRPC0001",
+		ShopId:      "shop-1",
+		CarrierCode: carrier.CodeMockExpress,
+		ServiceCode: "STANDARD",
+		WeightGrams: 500,
+	})
+	if err != nil || resp.GetShipment() == nil {
+		t.Fatalf("CreateShipment sync: resp=%+v err=%v", resp, err)
+	}
+	sh, err := repo.GetActiveShipmentByOrderID(context.Background(), "ord-grpc-oc-1", store.DirectionForward)
+	if err != nil {
+		t.Fatalf("GetActiveShipmentByOrderID: %v", err)
+	}
+	if sh.OrderCode != "NM-20261202-GRPC0001" {
+		t.Fatalf("gRPC CreateShipment stored OrderCode = %q, want NM-20261202-GRPC0001", sh.OrderCode)
+	}
+}

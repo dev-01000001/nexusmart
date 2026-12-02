@@ -184,6 +184,7 @@ func (s *OrderService) BatchShipOrders(ctx context.Context, req *orderv1.BatchSh
 
 		shipResp, shipErr := s.clients.Shipping.CreateShipment(ctx, &shippingv1.CreateShipmentRequest{
 			OrderId:      ord.ID,
+			OrderCode:    ord.OrderCode,
 			ShopId:       ord.ShopID,
 			BuyerId:      ord.BuyerID,
 			CarrierCode:  carrierCode,

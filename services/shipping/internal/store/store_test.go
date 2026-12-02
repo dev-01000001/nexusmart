@@ -38,6 +38,7 @@ func TestEmbeddedMigrationsPresentAndIdempotentGuards(t *testing.T) {
 		"000007_w3b_wards_and_shipment_jobs.sql",
 		"000008_w3b3_shipment_label_fields.sql",
 		"000009_carrier_display_names.sql",
+		"000010_shipment_order_code.sql",
 	}
 	if len(sqlFiles) != len(wantOrder) {
 		t.Fatalf("expected %d migrations (%v), got %v", len(wantOrder), wantOrder, sqlFiles)
@@ -204,6 +205,20 @@ func TestEmbeddedMigrationsPresentAndIdempotentGuards(t *testing.T) {
 	} {
 		if !strings.Contains(sql9, mustContain) {
 			t.Fatalf("000009_carrier_display_names.sql missing %q", mustContain)
+		}
+	}
+
+	raw10, err := fs.ReadFile(migrations.FS, "000010_shipment_order_code.sql")
+	if err != nil {
+		t.Fatalf("read 000010_shipment_order_code.sql: %v", err)
+	}
+	sql10 := string(raw10)
+	for _, mustContain := range []string{
+		"ALTER TABLE shipments",
+		"ADD COLUMN IF NOT EXISTS order_code TEXT NOT NULL DEFAULT ''",
+	} {
+		if !strings.Contains(sql10, mustContain) {
+			t.Fatalf("000010_shipment_order_code.sql missing %q", mustContain)
 		}
 	}
 }
@@ -631,9 +646,135 @@ func TestPGStorePhase0bUpgradeAndDoubleRun(t *testing.T) {
 		t.Fatalf("recreating FORWARD shipment after phase-0b cancelled row must succeed: sh=%+v existed=%v err=%v", recreated, existed, err)
 	}
 
-	// Verify schema_migrations recorded all 9 migrations.
+	// Verify schema_migrations recorded all 10 migrations.
 	var migCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil || migCount != 9 {
-		t.Fatalf("schema_migrations count = (%d, %v), want 9", migCount, err)
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil || migCount != 10 {
+		t.Fatalf("schema_migrations count = (%d, %v), want 10", migCount, err)
+	}
+}
+
+func TestPGStore_ShipmentOrderCodePersistence(t *testing.T) {
+	pool := openIsolatedShippingTestPool(t)
+	ctx := context.Background()
+
+	st := NewPGStore(pool)
+	if err := st.MigrateAndSeed(ctx); err != nil {
+		t.Fatalf("MigrateAndSeed: %v", err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	ordID := uuid.NewString()
+	wantCode := "NM-20261202-291FA3BA"
+	trk := "MOCK-OC-" + ordID[:8]
+
+	// 1. Direct CreateShipment persists order_code and all read methods return it.
+	created, existed, err := st.CreateShipment(ctx, &Shipment{
+		ID:           uuid.NewString(),
+		OrderID:      ordID,
+		OrderCode:    wantCode,
+		ShopID:       "shop-oc",
+		BuyerID:      "buyer-oc",
+		Direction:    DirectionForward,
+		CarrierCode:  "mock_express",
+		ServiceCode:  "STANDARD",
+		TrackingCode: trk,
+		Status:       "created",
+		FeeVND:       22000,
+		WeightGrams:  500,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}, nil)
+	if err != nil || existed {
+		t.Fatalf("CreateShipment: sh=%+v existed=%v err=%v", created, existed, err)
+	}
+	if created.OrderCode != wantCode {
+		t.Fatalf("created.OrderCode = %q, want %q", created.OrderCode, wantCode)
+	}
+
+	byOrder, err := st.GetShipmentByOrderID(ctx, ordID, DirectionForward)
+	if err != nil || byOrder.OrderCode != wantCode {
+		t.Fatalf("GetShipmentByOrderID OrderCode = (%q, %v), want %q", byOrder.OrderCode, err, wantCode)
+	}
+	byTrk, err := st.GetShipmentByTrackingCode(ctx, trk)
+	if err != nil || byTrk.OrderCode != wantCode {
+		t.Fatalf("GetShipmentByTrackingCode OrderCode = (%q, %v), want %q", byTrk.OrderCode, err, wantCode)
+	}
+	batch, err := st.GetShipmentsByTrackingCodes(ctx, []string{trk})
+	if err != nil || len(batch) != 1 || batch[0].OrderCode != wantCode {
+		t.Fatalf("GetShipmentsByTrackingCodes = (%+v, %v), want OrderCode=%q", batch, err, wantCode)
+	}
+
+	// 2. CompleteShipmentCreateJob persists order_code on async/batch created shipments.
+	jobOrdID := uuid.NewString()
+	jobOrderCode := "NM-20261202-JOB12345"
+	jobTrk := "MOCK-JOB-" + jobOrdID[:8]
+	enq, _, err := st.EnqueueShipmentCreateJob(ctx, &ShipmentCreateJob{
+		ID:              uuid.NewString(),
+		OrderID:         jobOrdID,
+		ShopID:          "shop-oc",
+		Direction:       DirectionForward,
+		CarrierCode:     "mock_express",
+		ServiceCode:     "STANDARD",
+		ClientOrderCode: jobOrdID,
+		RequestJSON:     []byte(`{"OrderID":"` + jobOrdID + `","OrderCode":"` + jobOrderCode + `"}`),
+		Status:          JobStatusPending,
+		MaxAttempts:     3,
+		NextRetryAt:     now.Add(-time.Second),
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	})
+	if err != nil {
+		t.Fatalf("EnqueueShipmentCreateJob: %v", err)
+	}
+	claimed, claimToken, err := st.ClaimDueShipmentCreateJobs(ctx, 5, 30*time.Second, now)
+	if err != nil || len(claimed) == 0 {
+		t.Fatalf("ClaimDueShipmentCreateJobs: len=%d err=%v", len(claimed), err)
+	}
+	jobSh, existed, err := st.CompleteShipmentCreateJob(ctx, enq.ID, claimToken, &Shipment{
+		ID:           uuid.NewString(),
+		OrderID:      jobOrdID,
+		OrderCode:    jobOrderCode,
+		ShopID:       "shop-oc",
+		BuyerID:      "buyer-oc",
+		Direction:    DirectionForward,
+		CarrierCode:  "mock_express",
+		ServiceCode:  "STANDARD",
+		TrackingCode: jobTrk,
+		Status:       "created",
+		FeeVND:       22000,
+		WeightGrams:  500,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}, nil, nil)
+	if err != nil || existed || jobSh.OrderCode != jobOrderCode {
+		t.Fatalf("CompleteShipmentCreateJob: sh=%+v existed=%v err=%v", jobSh, existed, err)
+	}
+	fetchedJobSh, err := st.GetShipmentByTrackingCode(ctx, jobTrk)
+	if err != nil || fetchedJobSh.OrderCode != jobOrderCode {
+		t.Fatalf("GetShipmentByTrackingCode(job) = (%+v, %v), want OrderCode=%q", fetchedJobSh, err, jobOrderCode)
+	}
+
+	// 3. Legacy shipment without order_code defaults to empty string.
+	legacyOrdID := uuid.NewString()
+	legacyTrk := "MOCK-LEG-" + legacyOrdID[:8]
+	if _, _, err := st.CreateShipment(ctx, &Shipment{
+		ID:           uuid.NewString(),
+		OrderID:      legacyOrdID,
+		ShopID:       "shop-oc",
+		Direction:    DirectionForward,
+		CarrierCode:  "mock_express",
+		ServiceCode:  "STANDARD",
+		TrackingCode: legacyTrk,
+		Status:       "created",
+		FeeVND:       22000,
+		WeightGrams:  500,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}, nil); err != nil {
+		t.Fatalf("CreateShipment(legacy): %v", err)
+	}
+	legacySh, err := st.GetShipmentByTrackingCode(ctx, legacyTrk)
+	if err != nil || legacySh.OrderCode != "" {
+		t.Fatalf("legacy shipment OrderCode = (%q, %v), want empty", legacySh.OrderCode, err)
 	}
 }

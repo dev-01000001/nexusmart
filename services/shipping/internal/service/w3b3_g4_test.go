@@ -355,3 +355,99 @@ func (r *enqueueHookRepo) EnqueueShipmentCreateJob(ctx context.Context, job *sto
 	}
 	return r.Repository.EnqueueShipmentCreateJob(ctx, job)
 }
+
+func TestCreateShipment_OrderCodeSyncEnqueueOnlyAndTransientRetry(t *testing.T) {
+	now := time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
+
+	t.Run("sync_persists_trimmed_order_code", func(t *testing.T) {
+		repo := newMemRepo()
+		svc := NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), carrier.NewMockExpressAdapter()), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		svc.nowFn = func() time.Time { return now }
+
+		out, err := svc.CreateShipmentWithQueue(context.Background(), CreateShipmentInput{
+			OrderID:     "ord-sync-oc",
+			OrderCode:   "  NM-20261202-SYNC0001  ",
+			ShopID:      "shop-1",
+			CarrierCode: carrier.CodeMockExpress,
+			WeightGrams: 500,
+		})
+		if err != nil || out.Shipment == nil {
+			t.Fatalf("CreateShipmentWithQueue sync: out=%+v err=%v", out, err)
+		}
+		if out.Shipment.OrderCode != "NM-20261202-SYNC0001" {
+			t.Fatalf("sync shipment OrderCode = %q, want NM-20261202-SYNC0001", out.Shipment.OrderCode)
+		}
+	})
+
+	t.Run("enqueue_only_preserves_order_code_in_job_payload", func(t *testing.T) {
+		repo := newMemRepo()
+		svc := NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), carrier.NewMockExpressAdapter()), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		svc.nowFn = func() time.Time { return now }
+
+		out, err := svc.CreateShipmentWithQueue(context.Background(), CreateShipmentInput{
+			OrderID:     "ord-enq-oc",
+			OrderCode:   "NM-20261202-BATCH001",
+			ShopID:      "shop-1",
+			CarrierCode: carrier.CodeMockExpress,
+			WeightGrams: 500,
+			EnqueueOnly: true,
+		})
+		if err != nil || !out.Queued {
+			t.Fatalf("CreateShipmentWithQueue enqueue_only: out=%+v err=%v", out, err)
+		}
+
+		n, err := svc.ProcessDueShipmentCreateJobs(context.Background(), 10)
+		if err != nil || n != 1 {
+			t.Fatalf("ProcessDueShipmentCreateJobs: n=%d err=%v", n, err)
+		}
+		sh, err := repo.GetActiveShipmentByOrderID(context.Background(), "ord-enq-oc", store.DirectionForward)
+		if err != nil {
+			t.Fatalf("GetActiveShipmentByOrderID: %v", err)
+		}
+		if sh.OrderCode != "NM-20261202-BATCH001" {
+			t.Fatalf("enqueue_only shipment OrderCode = %q, want NM-20261202-BATCH001", sh.OrderCode)
+		}
+	})
+
+	t.Run("transient_retry_preserves_order_code_in_job_payload", func(t *testing.T) {
+		repo := newMemRepo()
+		mockExp := carrier.NewMockExpressAdapter()
+		var attempt atomic.Int32
+		flaky := &reviewRecordingCarrier{
+			Carrier: mockExp,
+			createFn: func(ctx context.Context, req carrier.ShipmentRequest) (*carrier.ShipmentResult, error) {
+				if attempt.Add(1) == 1 {
+					return nil, errors.New("503 temporary carrier outage")
+				}
+				return mockExp.CreateShipment(ctx, req)
+			},
+		}
+		curTime := now
+		svc := NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), flaky), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		svc.nowFn = func() time.Time { return curTime }
+
+		out, err := svc.CreateShipmentWithQueue(context.Background(), CreateShipmentInput{
+			OrderID:     "ord-retry-oc",
+			OrderCode:   "NM-20261202-RETRY001",
+			ShopID:      "shop-1",
+			CarrierCode: carrier.CodeMockExpress,
+			WeightGrams: 500,
+		})
+		if err != nil || !out.Queued {
+			t.Fatalf("CreateShipmentWithQueue transient: out=%+v err=%v", out, err)
+		}
+
+		curTime = now.Add(10 * time.Second)
+		n, err := svc.ProcessDueShipmentCreateJobs(context.Background(), 10)
+		if err != nil || n != 1 {
+			t.Fatalf("ProcessDueShipmentCreateJobs retry: n=%d err=%v", n, err)
+		}
+		sh, err := repo.GetActiveShipmentByOrderID(context.Background(), "ord-retry-oc", store.DirectionForward)
+		if err != nil {
+			t.Fatalf("GetActiveShipmentByOrderID: %v", err)
+		}
+		if sh.OrderCode != "NM-20261202-RETRY001" {
+			t.Fatalf("retry shipment OrderCode = %q, want NM-20261202-RETRY001", sh.OrderCode)
+		}
+	})
+}

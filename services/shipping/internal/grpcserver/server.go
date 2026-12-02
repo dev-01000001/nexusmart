@@ -138,6 +138,7 @@ func (s *Server) CreateShipment(ctx context.Context, req *shippingv1.CreateShipm
 
 	in := service.CreateShipmentInput{
 		OrderID:      req.GetOrderId(),
+		OrderCode:    req.GetOrderCode(),
 		ShopID:       req.GetShopId(),
 		BuyerID:      req.GetBuyerId(),
 		CarrierCode:  req.GetCarrierCode(),

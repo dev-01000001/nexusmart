@@ -188,6 +188,8 @@ message CreateShipmentRequest {
   // When true (UC-S15 batch ship, G4), validate non-retryable preconditions and enqueue directly into
   // shipment_create_jobs without calling the carrier synchronously (returns queued=true, job_id).
   bool enqueue_only = 11;
+  // Populated by order service from the order record (e.g. NM-YYYYMMDD-XXXXXXXX) for shipping label display.
+  string order_code = 12;
 }
 
 message CreateShipmentResponse {

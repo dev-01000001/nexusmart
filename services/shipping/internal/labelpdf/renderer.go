@@ -67,6 +67,7 @@ func fontDescentMM(sizePT float64) float64 {
 type LabelData struct {
 	TrackingCode      string
 	OrderID           string
+	OrderCode         string
 	ShopID            string
 	Direction         string
 	CarrierCode       string
@@ -187,7 +188,11 @@ func renderA6Page(w *pageWriter, l LabelData, pageNum, totalPages int) error {
 	if err := w.setFont(8.5); err != nil {
 		return err
 	}
-	if err := w.drawSingleLine(textX, 31.6, contentW, "Mã đơn hàng: "+strings.TrimSpace(l.OrderID)); err != nil {
+	orderRef := strings.TrimSpace(l.OrderCode)
+	if orderRef == "" {
+		orderRef = strings.TrimSpace(l.OrderID)
+	}
+	if err := w.drawSingleLine(textX, 31.6, contentW, "Mã đơn hàng: "+orderRef); err != nil {
 		return err
 	}
 	drawHLine(pdf, marginX, 37.0, marginX+boxW, 0.3)
