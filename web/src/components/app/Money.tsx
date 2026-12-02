@@ -17,17 +17,12 @@ const SIZE_CLASSES: Record<"sm" | "md" | "lg", string> = {
 };
 
 export function Money({ vnd, maxVnd, compareAtVnd, size = "md", className }: MoneyProps) {
-  const showCompare =
-    typeof compareAtVnd === "number" &&
-    compareAtVnd > vnd &&
-    hasValidCompareAtPrice(vnd, compareAtVnd, maxVnd);
-
   return (
     <span className={cn("inline-flex flex-wrap items-baseline gap-1.5 tabular-nums", className)}>
       <span className={cn("font-medium text-foreground", SIZE_CLASSES[size])}>
         {formatPriceRangeVnd(vnd, maxVnd)}
       </span>
-      {showCompare ? (
+      {hasValidCompareAtPrice(vnd, compareAtVnd, maxVnd) ? (
         <span className="text-xs text-muted-foreground line-through">
           {formatVnd(compareAtVnd)}
         </span>

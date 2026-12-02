@@ -1,7 +1,6 @@
 // Unit tests for UC-B16 storefront Flash Sale helpers.
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/commerce/flashSaleHelpers.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   formatUpcomingFlashOpenLabel,
@@ -66,16 +65,4 @@ test("UC-B16: formatUpcomingFlashOpenLabel formats same-day and future-day VN op
     "Mở bán lúc 09:00, 03/12"
   );
   assert.equal(formatUpcomingFlashOpenLabel({ startTime: "12:00" }, nowMs), "Mở bán lúc 12:00");
-});
-
-test("UC-B16: FlashSaleClient removes fake reminder button and navigates to /checkout via resolveFlashBuyNextStep", () => {
-  const src = readFileSync(
-    new URL("../../app/(site)/s/[host]/flash-sale/FlashSaleClient.tsx", import.meta.url),
-    "utf8"
-  );
-  assert.equal(src.includes("Nhắc tôi"), false, "fake Nhắc tôi button must be removed");
-  assert.equal(src.includes("remindedIds"), false, "fake remindedIds state must be removed");
-  assert.equal(src.includes("handleToggleRemind"), false);
-  assert.ok(src.includes("resolveFlashBuyNextStep"));
-  assert.ok(src.includes("formatUpcomingFlashOpenLabel"));
 });

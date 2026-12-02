@@ -1,21 +1,15 @@
 // Pure helpers for storefront /flash-sale (UC-B16).
 // Kept React/Next-free so Node unit tests execute directly.
-
-const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-
-function twoDigit(n: number): string {
-  const safe = Math.max(0, Math.trunc(n));
-  return safe < 10 ? `0${safe}` : `${safe}`;
-}
+import { formatVnDayKey, getVnDateParts } from "../../lib/format.ts";
 
 export function vnDayKey(ms: number): string {
-  const d = new Date(ms + VN_OFFSET_MS);
-  return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
+  return formatVnDayKey(ms);
 }
 
 export function vnShortDate(ms: number): string {
-  const d = new Date(ms + VN_OFFSET_MS);
-  return `${twoDigit(d.getUTCDate())}/${twoDigit(d.getUTCMonth() + 1)}`;
+  const p = getVnDateParts(ms);
+  if (!p) return "";
+  return `${String(p.day).padStart(2, "0")}/${String(p.month).padStart(2, "0")}`;
 }
 
 /**

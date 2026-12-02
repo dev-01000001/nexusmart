@@ -2,6 +2,7 @@
 // Zero Next.js or DOM imports so Node 22 runs unit tests directly.
 import type { CategoryInfo, Product } from "../../data/products";
 import { collectCategoryBranchSlugs, getCategoryAncestors } from "../../lib/catalog-map.ts";
+import { hasValidCompareAtPrice, resolveProductMaxPrice } from "../../lib/format.ts";
 
 export const VALID_SEARCH_SORTS = [
   "relevance",
@@ -487,20 +488,27 @@ export function normalizeSearchResponse(
   };
 }
 
-function normalizeTrendingTerms(raw: unknown, maxItems = 8): string[] {
-  if (!Array.isArray(raw)) return [];
+function dedupeSearchTerms(
+  entries: Iterable<unknown>,
+  maxItems: number,
+  excludeLower?: ReadonlySet<string>
+): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const entry of raw) {
+  for (const entry of entries) {
     const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
     if (!text) continue;
     const key = text.toLowerCase();
-    if (seen.has(key)) continue;
+    if (seen.has(key) || excludeLower?.has(key)) continue;
     seen.add(key);
     out.push(text);
     if (out.length >= maxItems) break;
   }
   return out;
+}
+
+function normalizeTrendingTerms(raw: unknown, maxItems = 8): string[] {
+  return Array.isArray(raw) ? dedupeSearchTerms(raw, maxItems) : [];
 }
 
 export function normalizeSuggestResponse(
@@ -712,15 +720,11 @@ export function resolveSpellingSuggestion(input: {
 export function productToSearchItem(product: Product): SearchResultItem {
   const totalStock = (product.skus ?? []).reduce((sum, sku) => sum + Math.max(0, sku.stock), 0);
   const priceVnd = Math.max(0, Math.trunc(product.price));
-  const skuMax = (product.skus ?? []).reduce(
-    (max, sku) => (Number.isFinite(sku.price) && sku.price > max ? Math.trunc(sku.price) : max),
-    priceVnd
-  );
-  const rawMax =
-    typeof product.maxPrice === "number" && Number.isFinite(product.maxPrice)
-      ? Math.trunc(product.maxPrice)
-      : skuMax;
-  const maxPriceVnd = rawMax > priceVnd ? rawMax : undefined;
+  const maxPriceVnd = resolveProductMaxPrice({
+    price: priceVnd,
+    maxPrice: product.maxPrice,
+    skus: product.skus,
+  });
   const ratingAvgX100 =
     typeof product.ratingAvgX100 === "number" &&
     Number.isFinite(product.ratingAvgX100) &&
@@ -744,7 +748,7 @@ export function productToSearchItem(product: Product): SearchResultItem {
     categoryName: product.categoryName,
     priceVnd,
     ...(maxPriceVnd !== undefined ? { maxPriceVnd } : {}),
-    ...(product.originalPrice && Math.trunc(product.originalPrice) > (maxPriceVnd ?? priceVnd)
+    ...(hasValidCompareAtPrice(priceVnd, product.originalPrice, maxPriceVnd)
       ? { originalPriceVnd: Math.trunc(product.originalPrice) }
       : {}),
     ...(ratingAvgX100 !== undefined ? { ratingAvgX100 } : {}),
@@ -914,19 +918,10 @@ export function normalizeSearchHistoryResponse(
 ): string[] {
   const obj = asRecord(raw);
   if (!obj || !Array.isArray(obj.items)) return [];
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const entry of obj.items) {
-    const rawQuery = typeof entry === "string" ? entry : asRecord(entry)?.query;
-    const text = cleanText(rawQuery, MAX_SUGGEST_QUERY_LEN);
-    if (!text) continue;
-    const key = text.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(text);
-    if (out.length >= maxItems) break;
-  }
-  return out;
+  return dedupeSearchTerms(
+    obj.items.map((entry) => (typeof entry === "string" ? entry : asRecord(entry)?.query)),
+    maxItems
+  );
 }
 
 /** Merge primary (most recent local) and secondary (server-synced) histories without duplicates. */
@@ -935,20 +930,7 @@ export function mergeRecentSearches(
   secondary: readonly string[],
   maxItems = MAX_RECENT_SEARCHES
 ): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const list of [primary, secondary]) {
-    for (const entry of list) {
-      const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
-      if (!text) continue;
-      const key = text.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(text);
-      if (out.length >= maxItems) return out;
-    }
-  }
-  return out;
+  return dedupeSearchTerms([...primary, ...secondary], maxItems);
 }
 
 /** Remove trending keywords already displayed in recent searches (case-insensitive). */
@@ -957,17 +939,5 @@ export function filterDistinctTrending(
   recent: readonly string[],
   maxItems = 8
 ): string[] {
-  const recentSet = new Set(recent.map((q) => q.toLowerCase()));
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const entry of trending) {
-    const text = cleanText(entry, MAX_SUGGEST_QUERY_LEN);
-    if (!text) continue;
-    const key = text.toLowerCase();
-    if (recentSet.has(key) || seen.has(key)) continue;
-    seen.add(key);
-    out.push(text);
-    if (out.length >= maxItems) break;
-  }
-  return out;
+  return dedupeSearchTerms(trending, maxItems, new Set(recent.map((q) => q.toLowerCase())));
 }

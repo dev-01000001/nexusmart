@@ -72,10 +72,3 @@ export function parseStoredViewerPrefs(raw: string | null): StoredViewerPrefs {
     return { wishlist: [], recentlyViewed: [] };
   }
 }
-
-export function serializeViewerPrefs(prefs: StoredViewerPrefs): string {
-  return JSON.stringify({
-    wishlist: prefs.wishlist,
-    recentlyViewed: prefs.recentlyViewed,
-  });
-}

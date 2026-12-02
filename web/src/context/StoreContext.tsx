@@ -23,7 +23,6 @@ import {
   VIEWER_PREFS_STORAGE_KEY,
   isProductWishlisted,
   parseStoredViewerPrefs,
-  serializeViewerPrefs,
   shouldShowAddToCartSuccessToast,
   toggleWishlistEntries,
   type WishlistEntry,
@@ -174,10 +173,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       window.localStorage.setItem(
         VIEWER_PREFS_STORAGE_KEY,
-        serializeViewerPrefs({
-          wishlist,
-          recentlyViewed,
-        })
+        JSON.stringify({ wishlist, recentlyViewed })
       );
     } catch {
       // Ignore storage quota errors

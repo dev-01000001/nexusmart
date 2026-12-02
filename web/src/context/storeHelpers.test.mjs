@@ -4,7 +4,6 @@ import {
   VIEWER_PREFS_STORAGE_KEY,
   isProductWishlisted,
   parseStoredViewerPrefs,
-  serializeViewerPrefs,
   shouldShowAddToCartSuccessToast,
   toggleWishlistEntries,
 } from "./storeHelpers.ts";
@@ -47,7 +46,7 @@ test("toggleWishlistEntries adds and removes cleanly with accurate added boolean
 test("viewer prefs storage key and JSON round-trip preserve wishlist without crashing on invalid data", () => {
   assert.equal(VIEWER_PREFS_STORAGE_KEY, "nexusmart_viewer_prefs_v1");
 
-  const payload = serializeViewerPrefs({
+  const payload = JSON.stringify({
     wishlist: [{ productId: "prod-gom-1", addedAt: "2026-12-02T00:00:00.000Z" }],
     recentlyViewed: ["prod-gom-1", "prod-gom-2"],
   });

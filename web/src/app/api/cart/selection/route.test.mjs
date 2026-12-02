@@ -1,107 +1,15 @@
 // Route & unit tests for PATCH /api/cart/selection and cart selection helpers (Item 23 / UC-B05).
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/app/api/cart/selection/route.test.mjs
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { dirname, resolve } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { setupRouteTestLoader } from "../../../../test-utils/routeLoader.mjs";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const WEB_SRC = resolve(__dirname, "../../../..");
+const mockState = setupRouteTestLoader();
 
-const cookieJar = new Map();
-const mockState = {
-  headers: new Headers(),
-  cookieJar,
-};
-globalThis.__NM_CART_SELECTION_ROUTE_TEST__ = mockState;
-
-const VIRTUAL_MODULES = {
-  "virtual:react": `
-    export function cache(fn) { return fn; }
-    export default { cache };
-  `,
-  "virtual:next-headers": `
-    export async function headers() {
-      return globalThis.__NM_CART_SELECTION_ROUTE_TEST__.headers;
-    }
-    export async function cookies() {
-      const jar = globalThis.__NM_CART_SELECTION_ROUTE_TEST__.cookieJar;
-      return {
-        get(name) {
-          const val = jar.get(name);
-          return val !== undefined ? { value: val } : undefined;
-        },
-        set(name, value, opts = {}) {
-          if (opts?.maxAge === 0 || value === "") {
-            jar.delete(name);
-          } else {
-            jar.set(name, String(value));
-          }
-        },
-      };
-    }
-  `,
-  "virtual:next-navigation": `
-    export function notFound() { throw new Error("NEXT_NOT_FOUND"); }
-    export function redirect(url) { throw new Error("NEXT_REDIRECT:" + url); }
-  `,
-};
-
-function resolveTsFile(basePath) {
-  for (const candidate of [
-    `${basePath}.ts`,
-    `${basePath}.tsx`,
-    resolve(basePath, "index.ts"),
-    resolve(basePath, "index.tsx"),
-  ]) {
-    if (existsSync(candidate)) return pathToFileURL(candidate).href;
-  }
-  return null;
-}
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === "react") return { shortCircuit: true, url: "virtual:react" };
-    if (specifier === "next/headers") return { shortCircuit: true, url: "virtual:next-headers" };
-    if (specifier === "next/navigation")
-      return { shortCircuit: true, url: "virtual:next-navigation" };
-    if (specifier.startsWith("@/")) {
-      const resolved = resolveTsFile(resolve(WEB_SRC, specifier.slice(2)));
-      if (resolved) return { shortCircuit: true, url: resolved };
-    }
-    if (
-      (specifier.startsWith("./") || specifier.startsWith("../")) &&
-      context.parentURL?.startsWith("file://")
-    ) {
-      const base = resolve(dirname(fileURLToPath(context.parentURL)), specifier);
-      if (!existsSync(base)) {
-        const resolved = resolveTsFile(base);
-        if (resolved) return { shortCircuit: true, url: resolved };
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-  load(url, context, nextLoad) {
-    if (url in VIRTUAL_MODULES) {
-      return { shortCircuit: true, format: "module", source: VIRTUAL_MODULES[url] };
-    }
-    return nextLoad(url, context);
-  },
-});
-
-const ROUTE_MODULE = await import(pathToFileURL(resolve(__dirname, "route.ts")).href);
-const SELECTION_MODULE = await import(
-  pathToFileURL(resolve(WEB_SRC, "features/commerce/cartSelection.ts")).href
-);
-const STOREFRONT_MODULE = await import(
-  pathToFileURL(resolve(WEB_SRC, "lib/server/storefront.ts")).href
-);
-const ENRICH_MODULE = await import(
-  pathToFileURL(resolve(WEB_SRC, "features/commerce/cartEnrich.ts")).href
-);
+const ROUTE_MODULE = await import("./route.ts");
+const SELECTION_MODULE = await import("../../../../features/commerce/cartSelection.ts");
+const STOREFRONT_MODULE = await import("../../../../lib/server/storefront.ts");
+const ENRICH_MODULE = await import("../../../../features/commerce/cartEnrich.ts");
 
 const { PATCH } = ROUTE_MODULE;
 const {

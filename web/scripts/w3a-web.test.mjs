@@ -1284,8 +1284,9 @@ describe("Wave 3a web requirements — unit tests", () => {
   test("17. [P2-14, P2-15, ponytail] Strikethrough rules and cart flash-to-shop-discount fallback", () => {
     const moneySrc = readFileSync(resolve(WEB_SRC, "components/app/Money.tsx"), "utf8");
     assert.ok(
-      moneySrc.includes("compareAtVnd > vnd") && moneySrc.includes("line-through"),
-      "Money.tsx must only show strikethrough when compareAtVnd > vnd"
+      moneySrc.includes("hasValidCompareAtPrice(vnd, compareAtVnd, maxVnd)") &&
+        moneySrc.includes("line-through"),
+      "Money.tsx must only show strikethrough when hasValidCompareAtPrice(vnd, compareAtVnd, maxVnd)"
     );
 
     // P2-15: shared resolveDisplayedLinePricing falls back from flashShortfall to active shop discount

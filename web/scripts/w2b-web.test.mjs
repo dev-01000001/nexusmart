@@ -149,13 +149,13 @@ describe("Wave 2b web features — unit tests", () => {
     );
     assert.equal(withBoth.originalUnitPriceVnd, 179000);
 
-    // Money.tsx renders strikethrough compareAtVnd only when > vnd; SiteProductCard passes real comparePrice/discount and never fabricates ratings
+    // Money.tsx renders strikethrough compareAtVnd only when > max(vnd, maxVnd); SiteProductCard passes real comparePrice/discount and never fabricates ratings
     const moneySrc = readFileSync(resolve(WEB_SRC, "components/app/Money.tsx"), "utf8");
     assert.ok(
       moneySrc.includes("compareAtVnd") &&
-        moneySrc.includes("compareAtVnd > vnd") &&
+        moneySrc.includes("hasValidCompareAtPrice(vnd, compareAtVnd, maxVnd)") &&
         moneySrc.includes("line-through"),
-      "Money.tsx must render strikethrough compareAtVnd only when compareAtVnd > vnd"
+      "Money.tsx must render strikethrough compareAtVnd only when hasValidCompareAtPrice(vnd, compareAtVnd, maxVnd)"
     );
     const cardSrc = readFileSync(resolve(WEB_SRC, "features/site/SiteProductCard.tsx"), "utf8");
     assert.ok(

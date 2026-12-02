@@ -1,101 +1,13 @@
 // Route & form helper tests for POST /api/auth/password (Item 38 / UC-B19 B4).
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/app/api/auth/password/route.test.mjs
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { dirname, resolve } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { setupRouteTestLoader } from "../../../../test-utils/routeLoader.mjs";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const WEB_SRC = resolve(__dirname, "../../../..");
+const mockState = setupRouteTestLoader();
 
-const cookieJar = new Map();
-const mockState = {
-  headers: new Headers(),
-  cookieJar,
-};
-globalThis.__NM_AUTH_PASSWORD_ROUTE_TEST__ = mockState;
-
-const VIRTUAL_MODULES = {
-  "virtual:react": `
-    export function cache(fn) { return fn; }
-    export default { cache };
-  `,
-  "virtual:next-headers": `
-    export async function headers() {
-      return globalThis.__NM_AUTH_PASSWORD_ROUTE_TEST__.headers;
-    }
-    export async function cookies() {
-      const jar = globalThis.__NM_AUTH_PASSWORD_ROUTE_TEST__.cookieJar;
-      return {
-        get(name) {
-          const val = jar.get(name);
-          return val !== undefined ? { value: val } : undefined;
-        },
-        set(name, value, opts = {}) {
-          if (opts?.maxAge === 0 || value === "") {
-            jar.delete(name);
-          } else {
-            jar.set(name, String(value));
-          }
-        },
-      };
-    }
-  `,
-  "virtual:next-navigation": `
-    export function notFound() { throw new Error("NEXT_NOT_FOUND"); }
-    export function redirect(url) { throw new Error("NEXT_REDIRECT:" + url); }
-  `,
-};
-
-function resolveTsFile(basePath) {
-  for (const candidate of [
-    `${basePath}.ts`,
-    `${basePath}.tsx`,
-    resolve(basePath, "index.ts"),
-    resolve(basePath, "index.tsx"),
-  ]) {
-    if (existsSync(candidate)) return pathToFileURL(candidate).href;
-  }
-  return null;
-}
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === "react") return { shortCircuit: true, url: "virtual:react" };
-    if (specifier === "next/headers") return { shortCircuit: true, url: "virtual:next-headers" };
-    if (specifier === "next/navigation")
-      return { shortCircuit: true, url: "virtual:next-navigation" };
-    if (specifier.startsWith("@/")) {
-      const resolved = resolveTsFile(resolve(WEB_SRC, specifier.slice(2)));
-      if (resolved) return { shortCircuit: true, url: resolved };
-    }
-    if (
-      (specifier.startsWith("./") || specifier.startsWith("../")) &&
-      context.parentURL?.startsWith("file://")
-    ) {
-      const base = resolve(dirname(fileURLToPath(context.parentURL)), specifier);
-      if (!existsSync(base)) {
-        const resolved = resolveTsFile(base);
-        if (resolved) return { shortCircuit: true, url: resolved };
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-  load(url, context, nextLoad) {
-    if (url in VIRTUAL_MODULES) {
-      return { shortCircuit: true, format: "module", source: VIRTUAL_MODULES[url] };
-    }
-    return nextLoad(url, context);
-  },
-});
-
-const ROUTE_PATH = resolve(__dirname, "route.ts");
-const ACCOUNT_TYPES_MODULE = await import(
-  pathToFileURL(resolve(WEB_SRC, "features/account/accountTypes.ts")).href
-);
+const { POST } = await import("./route.ts");
+const ACCOUNT_TYPES_MODULE = await import("../../../../features/account/accountTypes.ts");
 
 const SITE_HOST = "gom-men-lam.nexusmart.localhost";
 
@@ -209,9 +121,6 @@ test("UC-B19 B4: validateChangePasswordForm & parseChangePasswordRequest enforce
 });
 
 test("UC-B19 B4: POST /api/auth/password forwards exact 2 fields, drops user_id, clears cookies on success, and never logs secrets", async () => {
-  assert.equal(existsSync(ROUTE_PATH), true, "web/src/app/api/auth/password/route.ts must exist");
-  const { POST } = await import(pathToFileURL(ROUTE_PATH).href);
-
   const origFetch = globalThis.fetch;
   const origLog = console.log;
   const origErr = console.error;
@@ -280,9 +189,6 @@ test("UC-B19 B4: POST /api/auth/password forwards exact 2 fields, drops user_id,
 });
 
 test("UC-B19 B4: POST /api/auth/password maps 400 INVALID_CURRENT_PASSWORD, 400 weak/missing, 401, 403 locked, and 429 cleanly without revoking cookies on errors", async () => {
-  assert.equal(existsSync(ROUTE_PATH), true, "web/src/app/api/auth/password/route.ts must exist");
-  const { POST } = await import(pathToFileURL(ROUTE_PATH).href);
-
   const origFetch = globalThis.fetch;
   try {
     // 1. Unauthenticated (no session cookies) -> 401 without calling gateway
