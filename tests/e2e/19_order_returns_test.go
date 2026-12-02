@@ -125,6 +125,53 @@ func ordW2GetOrderRefunds(t *testing.T, env *testEnv, token, orderID string) []R
 	return out.Items
 }
 
+// waitPendingRefundE2E polls buyer order refunds until a PENDING refund for wantAmountVND appears and returns its ID.
+func waitPendingRefundE2E(t *testing.T, env *testEnv, buyerToken, orderID string, wantAmountVND int64) string {
+	t.Helper()
+	var refundID string
+	env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, fmt.Sprintf("pending refund %d VND for order %s", wantAmountVND, orderID), func() (bool, string) {
+		refunds := ordW2GetOrderRefunds(t, env, buyerToken, orderID)
+		for _, r := range refunds {
+			if r.AmountVND == wantAmountVND && StatusEquals(r.Status, "PENDING") {
+				refundID = r.RefundID
+				return true, ""
+			}
+		}
+		return false, fmt.Sprintf("refunds=%+v want amount=%d status=PENDING", refunds, wantAmountVND)
+	})
+	return refundID
+}
+
+// settleRefundE2E submits buyer bank details and settles a pending manual-transfer refund (VietQR/COD)
+// so payment emits payment.refund_settled and order applies refunded_vnd / advances REFUNDING -> REFUNDED.
+func settleRefundE2E(t *testing.T, env *testEnv, buyerToken, adminToken, refundID string) {
+	t.Helper()
+	if strings.TrimSpace(refundID) == "" {
+		t.Fatalf("settleRefundE2E: empty refundID")
+	}
+	bankPath := fmt.Sprintf("/api/v1/refunds/%s/bank-account", url.PathEscape(refundID))
+	env.mustDoJSON(t, http.MethodPost, bankPath, buyerToken, nil, map[string]string{
+		"bank_code":           "VCB",
+		"bank_account_number": "19034567890123",
+		"bank_account_name":   "NGUYEN VAN BUYER",
+	}, http.StatusOK)
+
+	settlePath := fmt.Sprintf("/api/v1/admin/refunds/%s/settle", url.PathEscape(refundID))
+	resp := env.mustDoJSON(t, http.MethodPost, settlePath, adminToken, map[string]string{
+		"Idempotency-Key": "e2e-settle-" + uuid.NewString(),
+	}, map[string]string{
+		"provider_refund_id": "FT-E2E-" + uuid.NewString()[:8],
+		"note":               "E2E bank transfer settled",
+	}, http.StatusOK)
+	var settled payW2RefundWrap
+	if err := DecodeJSON(resp, &settled); err != nil {
+		t.Fatalf("settleRefundE2E decode settle %s: %v", refundID, err)
+	}
+	if !StatusEquals(settled.Refund.Status, "DONE") {
+		t.Fatalf("settleRefundE2E(%s): expected status DONE, got %q", refundID, settled.Refund.Status)
+	}
+}
+
 func ordW2GetSellerBalance(t *testing.T, env *testEnv, sellerToken string) SellerBalanceResponse {
 	t.Helper()
 	resp := env.mustDoJSON(t, http.MethodGet, "/api/v1/seller/balance", sellerToken, nil, nil, http.StatusOK)
@@ -311,26 +358,23 @@ func TestE2E_OrderW2AReturnsAndShipments(t *testing.T) {
 			return StatusEquals(rr.Status, "RECEIVED") && rr.GoodsReceived, fmt.Sprintf("status=%s goods_received=%v", rr.Status, rr.GoodsReceived)
 		})
 
-		// Seller confirms received -> return REFUNDED, order RETURNED, refund pending = P, stock restored, seller balance = 0.
+		// Seller confirms received -> return stays REFUNDING while bank refund is PENDING;
+		// after buyer submits bank info + admin settles -> REFUNDED, order RETURNED, stock restored, seller balance = 0.
 		confirmPath := fmt.Sprintf("/api/v1/seller/returns/%s/confirm-received", url.PathEscape(retID))
 		env.mustDoJSON(t, http.MethodPost, confirmPath, seller.AccessToken, nil, nil, http.StatusOK)
+
+		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "return REFUNDING while bank refund pending", func() (bool, string) {
+			rr := ordW2GetReturn(t, env, buyer.AccessToken, retID)
+			return StatusEquals(rr.Status, "REFUNDING"), fmt.Sprintf("ret=%s", rr.Status)
+		})
+		refundID := waitPendingRefundE2E(t, env, buyer.AccessToken, delivered.ID, delivered.TotalPayableVND)
+		settleRefundE2E(t, env, buyer.AccessToken, adminTok, refundID)
 
 		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "return REFUNDED and order RETURNED", func() (bool, string) {
 			rr := ordW2GetReturn(t, env, buyer.AccessToken, retID)
 			ord := ordW2GetOrder(t, env, buyer.AccessToken, delivered.ID)
 			return StatusEquals(rr.Status, "REFUNDED") && StatusEquals(ord.Status, "RETURNED"),
 				fmt.Sprintf("ret=%s ord=%s", rr.Status, ord.Status)
-		})
-
-		// Verify refund record in status PENDING for exact amount P.
-		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "pending refund for P", func() (bool, string) {
-			refunds := ordW2GetOrderRefunds(t, env, buyer.AccessToken, delivered.ID)
-			for _, r := range refunds {
-				if r.AmountVND == delivered.TotalPayableVND && StatusEquals(r.Status, "PENDING") {
-					return true, ""
-				}
-			}
-			return false, fmt.Sprintf("refunds=%+v want amount=%d status=PENDING", refunds, delivered.TotalPayableVND)
 		})
 
 		// Verify SKU stock restored.
@@ -440,21 +484,18 @@ func TestE2E_OrderW2AReturnsAndShipments(t *testing.T) {
 			"note":     "Hoàn tiền luôn không cần gửi trả",
 		}, http.StatusOK)
 
+		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "ACCEPT_REFUND -> REFUNDING", func() (bool, string) {
+			rr := ordW2GetReturn(t, env, buyer.AccessToken, retID)
+			return StatusEquals(rr.Status, "REFUNDING"), fmt.Sprintf("ret=%s", rr.Status)
+		})
+		refundID := waitPendingRefundE2E(t, env, buyer.AccessToken, delivered.ID, delivered.TotalPayableVND)
+		settleRefundE2E(t, env, buyer.AccessToken, adminTok, refundID)
+
 		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "ACCEPT_REFUND -> REFUNDED", func() (bool, string) {
 			rr := ordW2GetReturn(t, env, buyer.AccessToken, retID)
 			ord := ordW2GetOrder(t, env, buyer.AccessToken, delivered.ID)
 			return StatusEquals(rr.Status, "REFUNDED") && StatusEquals(ord.Status, "RETURNED"),
 				fmt.Sprintf("ret=%s ord=%s", rr.Status, ord.Status)
-		})
-
-		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "pending refund for ACCEPT_REFUND", func() (bool, string) {
-			refunds := ordW2GetOrderRefunds(t, env, buyer.AccessToken, delivered.ID)
-			for _, r := range refunds {
-				if r.AmountVND == delivered.TotalPayableVND && StatusEquals(r.Status, "PENDING") {
-					return true, ""
-				}
-			}
-			return false, fmt.Sprintf("refunds=%+v", refunds)
 		})
 
 		// SKU stock must NOT be restocked (remains initialStock - qty).
@@ -496,21 +537,18 @@ func TestE2E_OrderW2AReturnsAndShipments(t *testing.T) {
 			"note":     "Hoàn tiền COD",
 		}, http.StatusOK)
 
+		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "COD return REFUNDING", func() (bool, string) {
+			rr := ordW2GetReturn(t, env, buyer.AccessToken, retID)
+			return StatusEquals(rr.Status, "REFUNDING"), fmt.Sprintf("ret=%s", rr.Status)
+		})
+		refundID := waitPendingRefundE2E(t, env, buyer.AccessToken, delivered.ID, delivered.TotalPayableVND)
+		settleRefundE2E(t, env, buyer.AccessToken, adminTok, refundID)
+
 		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "COD return REFUNDED", func() (bool, string) {
 			rr := ordW2GetReturn(t, env, buyer.AccessToken, retID)
 			ord := ordW2GetOrder(t, env, buyer.AccessToken, delivered.ID)
 			return StatusEquals(rr.Status, "REFUNDED") && StatusEquals(ord.Status, "RETURNED"),
 				fmt.Sprintf("ret=%s ord=%s", rr.Status, ord.Status)
-		})
-
-		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "COD pending refund created for P", func() (bool, string) {
-			refunds := ordW2GetOrderRefunds(t, env, buyer.AccessToken, delivered.ID)
-			for _, r := range refunds {
-				if r.AmountVND == delivered.TotalPayableVND && StatusEquals(r.Status, "PENDING") {
-					return true, ""
-				}
-			}
-			return false, fmt.Sprintf("refunds=%+v want amount=%d", refunds, delivered.TotalPayableVND)
 		})
 	})
 
@@ -668,25 +706,22 @@ func TestE2E_OrderW2AReturnsAndShipments(t *testing.T) {
 			return StatusEquals(rr.Status, "RECEIVED") && rr.GoodsReceived, fmt.Sprintf("status=%s goods_received=%v", rr.Status, rr.GoodsReceived)
 		})
 
-		// Seller confirms received -> REFUNDED + order RETURNED + refund pending P + stock restored.
+		// Seller confirms received -> REFUNDING + pending refund P; after bank-account + settle -> REFUNDED + order RETURNED + stock restored.
 		confirmPath := fmt.Sprintf("/api/v1/seller/returns/%s/confirm-received", url.PathEscape(retID))
 		env.mustDoJSON(t, http.MethodPost, confirmPath, seller.AccessToken, nil, nil, http.StatusOK)
+
+		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "reshipped return REFUNDING", func() (bool, string) {
+			rr := ordW2GetReturn(t, env, buyer.AccessToken, retID)
+			return StatusEquals(rr.Status, "REFUNDING"), fmt.Sprintf("ret=%s", rr.Status)
+		})
+		refundID := waitPendingRefundE2E(t, env, buyer.AccessToken, delivered.ID, delivered.TotalPayableVND)
+		settleRefundE2E(t, env, buyer.AccessToken, adminTok, refundID)
 
 		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "reshipped return REFUNDED and order RETURNED", func() (bool, string) {
 			rr := ordW2GetReturn(t, env, buyer.AccessToken, retID)
 			ord := ordW2GetOrder(t, env, buyer.AccessToken, delivered.ID)
 			return StatusEquals(rr.Status, "REFUNDED") && StatusEquals(ord.Status, "RETURNED"),
 				fmt.Sprintf("ret=%s ord=%s", rr.Status, ord.Status)
-		})
-
-		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "pending refund created for P after reshipped return", func() (bool, string) {
-			refunds := ordW2GetOrderRefunds(t, env, buyer.AccessToken, delivered.ID)
-			for _, r := range refunds {
-				if r.AmountVND == delivered.TotalPayableVND && StatusEquals(r.Status, "PENDING") {
-					return true, ""
-				}
-			}
-			return false, fmt.Sprintf("refunds=%+v want amount=%d", refunds, delivered.TotalPayableVND)
 		})
 
 		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "SKU stock restocked after reshipped return", func() (bool, string) {

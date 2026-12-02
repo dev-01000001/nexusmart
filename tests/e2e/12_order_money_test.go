@@ -530,18 +530,26 @@ func TestE2E_OrderMoneyAndLifecycleFixes(t *testing.T) {
 				fmt.Sprintf("status=%s payment_status=%s", o.Status, o.PaymentStatus)
 		})
 
-		// Admin partial refund of 50,000 VND.
+		// Admin partial refund of 50,000 VND (VietQR starts PENDING; submit bank account + settle -> payment.refund_settled).
 		adminTok := env.adminLogin(t)
 		refundPath := fmt.Sprintf("/api/v1/admin/payments/%s/refund", url.PathEscape(checkout.PaymentID))
-		env.mustDoJSON(t, http.MethodPost, refundPath, adminTok, map[string]string{
+		rfResp := env.mustDoJSON(t, http.MethodPost, refundPath, adminTok, map[string]string{
 			"Idempotency-Key": "ordfix-g-part-" + uuid.NewString(),
 		}, RefundRequest{
 			OrderID:   orderID,
 			AmountVND: 50000,
 			Reason:    "E2E partial refund before return",
 		}, http.StatusOK, http.StatusCreated)
+		var partRefund payW2RefundWrap
+		if err := DecodeJSON(rfResp, &partRefund); err != nil {
+			t.Fatalf("decode partial refund: %v", err)
+		}
+		if !StatusEquals(partRefund.Refund.Status, "PENDING") {
+			t.Fatalf("expected partial VietQR refund to start PENDING, got %q", partRefund.Refund.Status)
+		}
+		settleRefundE2E(t, env, buyer.AccessToken, adminTok, partRefund.Refund.RefundID)
 
-		// Wait until order service consumes payment.refunded and records timeline (refunded_vnd = 50,000).
+		// Wait until order service consumes payment.refund_settled and records timeline (refunded_vnd = 50,000).
 		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "order timeline records partial refund", func() (bool, string) {
 			o := env.getOrder(t, buyer.AccessToken, orderID)
 			for _, tl := range o.Timeline {
@@ -578,6 +586,10 @@ func TestE2E_OrderMoneyAndLifecycleFixes(t *testing.T) {
 		if err != nil || whShipResp.StatusCode != http.StatusOK {
 			t.Fatalf("shipping webhook returned failed: err=%v resp=%+v", err, whShipResp)
 		}
+
+		// Remaining VietQR refund (TotalPayable - 50,000) also starts PENDING -> settle it before checking PaymentStatus=REFUNDED.
+		remRefundID := waitPendingRefundE2E(t, env, buyer.AccessToken, orderID, checkout.TotalPayableVND-50000)
+		settleRefundE2E(t, env, buyer.AccessToken, adminTok, remRefundID)
 
 		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "returned order refunds remaining balance and reaches REFUNDED", func() (bool, string) {
 			o := env.getOrder(t, buyer.AccessToken, orderID)

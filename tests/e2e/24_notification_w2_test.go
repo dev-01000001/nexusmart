@@ -255,10 +255,26 @@ func TestNotificationW2(t *testing.T) {
 			carrierCode = "ghn"
 		}
 
-		// delivering webhook -> buyer receives Vietnamese delivering email.
+		// delivering webhook -> order becomes SHIPPING and buyer receives EXACTLY 1 order.shipped email
+		// (with NM- order code; shipment.updated=delivering no longer duplicates initial shipping email).
 		notifW2SendShippingWebhook(t, env, carrierCode, shipOut.TrackingCode, ord.ID, "delivering", "Shipper dang giao")
-		if _, err := env.mailpit.WaitForEmail(env.ctx(t), buyer.Email, "đang được vận chuyển", env.cfg.PollTimeout); err != nil {
-			t.Fatalf("buyer delivering email missing in Mailpit: %v", err)
+		wantShippedNeedle := fmt.Sprintf("Đơn hàng %s đang được giao", ord.OrderCode)
+		shippedMail, err := env.mailpit.WaitForEmail(env.ctx(t), buyer.Email, wantShippedNeedle, env.cfg.PollTimeout)
+		if err != nil {
+			t.Fatalf("buyer order.shipped email missing in Mailpit: %v", err)
+		}
+		if !strings.HasPrefix(ord.OrderCode, "NM-") || !strings.Contains(shippedMail.Subject, ord.OrderCode) {
+			t.Fatalf("buyer shipped email must carry NM- order code %q in subject, got subject=%q", ord.OrderCode, shippedMail.Subject)
+		}
+		time.Sleep(1500 * time.Millisecond)
+		shipCount := notifW2CountMailpitMatches(t, env, buyer.Email, func(m *MailpitMessage) bool {
+			hay := strings.ToLower(m.Subject + "\n" + m.Text)
+			hasRef := strings.Contains(hay, strings.ToLower(shipOut.TrackingCode)) || strings.Contains(hay, strings.ToLower(ord.OrderCode))
+			hasShipping := strings.Contains(hay, "đang được giao") || strings.Contains(hay, "đang được vận chuyển")
+			return hasRef && hasShipping
+		})
+		if shipCount != 1 {
+			t.Fatalf("expected exactly 1 shipping email for order %s (dedup between order.shipped & shipment.updated=delivering), got %d", ord.OrderCode, shipCount)
 		}
 
 		// delivered webhook -> order becomes DELIVERED; buyer receives EXACTLY 1 delivered email (not 2).
@@ -267,8 +283,9 @@ func TestNotificationW2(t *testing.T) {
 			cur := env.getOrder(t, buyer.AccessToken, ord.ID)
 			return StatusEquals(cur.Status, "DELIVERED"), cur.Status
 		})
-		// Wait briefly for both shipment.updated=delivered and order.delivered to settle in notification consumer.
-		if _, err := env.mailpit.WaitForEmail(env.ctx(t), buyer.Email, shipOut.TrackingCode, env.cfg.PollTimeout); err != nil {
+		// Wait for order.delivered email and verify shipment.updated=delivered did not send a duplicate.
+		wantDeliveredNeedle := fmt.Sprintf("Đơn hàng %s đã giao thành công", ord.OrderCode)
+		if _, err := env.mailpit.WaitForEmail(env.ctx(t), buyer.Email, wantDeliveredNeedle, env.cfg.PollTimeout); err != nil {
 			t.Fatalf("buyer delivered email missing in Mailpit: %v", err)
 		}
 		time.Sleep(1500 * time.Millisecond)

@@ -755,6 +755,19 @@ func TestE2E_OrderDepth_ShippingZaloPayReturnsComplaintsAndReconciliation(t *tes
 			"/api/v1/seller/returns/"+url.PathEscape(rrID)+"/confirm-received",
 			seller1.AccessToken, nil, nil, http.StatusOK)
 
+		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "STOREFRONT return REFUNDING while bank refund pending", func() (bool, string) {
+			retResp := env.mustDoJSON(t, http.MethodGet, "/api/v1/returns/"+url.PathEscape(rrID), buyer1.AccessToken, nil, nil, http.StatusOK)
+			var retOut e2eSingleReturnResponse
+			if err := DecodeJSON(retResp, &retOut); err != nil {
+				return false, err.Error()
+			}
+			return StatusEquals(retOut.ReturnRequest.Status, "REFUNDING"), fmt.Sprintf("ret=%s", retOut.ReturnRequest.Status)
+		})
+
+		// Verify pending bank refund created for exact order total, then submit bank account + settle.
+		refundID := waitPendingRefundE2E(t, env, buyer1.AccessToken, order1.ID, order1.TotalPayableVND)
+		settleRefundE2E(t, env, buyer1.AccessToken, adminTok, refundID)
+
 		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "STOREFRONT return REFUNDED and order RETURNED", func() (bool, string) {
 			retResp := env.mustDoJSON(t, http.MethodGet, "/api/v1/returns/"+url.PathEscape(rrID), buyer1.AccessToken, nil, nil, http.StatusOK)
 			var retOut e2eSingleReturnResponse
@@ -764,17 +777,6 @@ func TestE2E_OrderDepth_ShippingZaloPayReturnsComplaintsAndReconciliation(t *tes
 			ord := env.getOrder(t, buyer1.AccessToken, order1.ID)
 			return StatusEquals(retOut.ReturnRequest.Status, "REFUNDED") && StatusEquals(ord.Status, "RETURNED"),
 				fmt.Sprintf("ret=%s ord=%s", retOut.ReturnRequest.Status, ord.Status)
-		})
-
-		// Verify pending refund created for exact order total.
-		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "pending refund for STOREFRONT return", func() (bool, string) {
-			refunds := ordW2GetOrderRefunds(t, env, buyer1.AccessToken, order1.ID)
-			for _, r := range refunds {
-				if r.AmountVND == order1.TotalPayableVND && StatusEquals(r.Status, "PENDING") {
-					return true, ""
-				}
-			}
-			return false, fmt.Sprintf("refunds=%+v want amount=%d status=PENDING", refunds, order1.TotalPayableVND)
 		})
 
 		// Verify double-entry ledger stays balanced & seller pending escrow did not grow.
@@ -880,10 +882,12 @@ func TestE2E_OrderDepth_ShippingZaloPayReturnsComplaintsAndReconciliation(t *tes
 		if err := DecodeJSON(resResp, &resOut); err != nil {
 			t.Fatalf("decode admin resolve return: %v", err)
 		}
-		if resOut.ReturnRequest.ID != rr2ID ||
-			(!StatusEquals(resOut.ReturnRequest.Status, "REFUNDING") && !StatusEquals(resOut.ReturnRequest.Status, "REFUNDED")) {
-			t.Fatalf("unexpected admin resolve REFUND response: %+v", resOut.ReturnRequest)
+		if resOut.ReturnRequest.ID != rr2ID || !StatusEquals(resOut.ReturnRequest.Status, "REFUNDING") {
+			t.Fatalf("unexpected admin resolve REFUND response (want REFUNDING while bank refund pending): %+v", resOut.ReturnRequest)
 		}
+
+		refund2ID := waitPendingRefundE2E(t, env, buyer1.AccessToken, order2.ID, order2.TotalPayableVND)
+		settleRefundE2E(t, env, buyer1.AccessToken, adminTok, refund2ID)
 
 		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "escalated return REFUNDED and order RETURNED", func() (bool, string) {
 			retResp := env.mustDoJSON(t, http.MethodGet, "/api/v1/returns/"+url.PathEscape(rr2ID), buyer1.AccessToken, nil, nil, http.StatusOK)
@@ -894,16 +898,6 @@ func TestE2E_OrderDepth_ShippingZaloPayReturnsComplaintsAndReconciliation(t *tes
 			ord := env.getOrder(t, buyer1.AccessToken, order2.ID)
 			return StatusEquals(retOut.ReturnRequest.Status, "REFUNDED") && StatusEquals(ord.Status, "RETURNED"),
 				fmt.Sprintf("ret=%s ord=%s", retOut.ReturnRequest.Status, ord.Status)
-		})
-
-		env.pollUntil(t, env.cfg.PollTimeout, 300*time.Millisecond, "pending refund for admin-resolved escalated return", func() (bool, string) {
-			refunds := ordW2GetOrderRefunds(t, env, buyer1.AccessToken, order2.ID)
-			for _, r := range refunds {
-				if r.AmountVND == order2.TotalPayableVND && StatusEquals(r.Status, "PENDING") {
-					return true, ""
-				}
-			}
-			return false, fmt.Sprintf("refunds=%+v want amount=%d", refunds, order2.TotalPayableVND)
 		})
 
 		// Ledger stays balanced after admin-resolved return refund.

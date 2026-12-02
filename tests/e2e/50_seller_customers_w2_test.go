@@ -166,13 +166,21 @@ func TestE2E_W2_SellerCustomers_OrdersPartialRefundCRMAndIsolation(t *testing.T)
 
 	const partialRefundVND int64 = 50000
 	refundPath := fmt.Sprintf("/api/v1/admin/payments/%s/refund", url.PathEscape(qrCo.PaymentID))
-	env.mustDoJSON(t, http.MethodPost, refundPath, adminTok, map[string]string{
+	rfResp := env.mustDoJSON(t, http.MethodPost, refundPath, adminTok, map[string]string{
 		"Idempotency-Key": "w2cust-prefund-" + uuid.NewString(),
 	}, RefundRequest{
 		OrderID:   qrOrd.ID,
 		AmountVND: partialRefundVND,
 		Reason:    "W2 E2E partial refund",
 	}, http.StatusOK, http.StatusCreated)
+	var partRefund payW2RefundWrap
+	if err := DecodeJSON(rfResp, &partRefund); err != nil {
+		t.Fatalf("decode partial refund: %v", err)
+	}
+	if !StatusEquals(partRefund.Refund.Status, "PENDING") {
+		t.Fatalf("expected partial VietQR refund to start PENDING, got %q", partRefund.Refund.Status)
+	}
+	settleRefundE2E(t, env, buyerA.AccessToken, adminTok, partRefund.Refund.RefundID)
 
 	// 3. Buyer A places a 3rd COD order and cancels it -> counts in orders_count & cancelled_orders_count,
 	//    but MUST NOT contribute to total_spent_vnd.
@@ -188,7 +196,7 @@ func TestE2E_W2_SellerCustomers_OrdersPartialRefundCRMAndIsolation(t *testing.T)
 
 	expectedBuyerASpent := codOrd.TotalPayableVND + (qrOrd.TotalPayableVND - partialRefundVND)
 
-	// Poll until payment.refunded NATS event has updated orders.refunded_vnd in order_db.
+	// Poll until payment.refund_settled NATS event has updated orders.refunded_vnd in order_db.
 	detailPathA := fmt.Sprintf("/api/v1/seller/customers/%s", url.PathEscape(buyerA.UserID))
 	var detailA w2GetShopCustomerResp
 	var detailRawBody []byte
