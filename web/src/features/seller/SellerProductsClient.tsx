@@ -1445,17 +1445,15 @@ export function SellerProductsClient({
                               height={44}
                             />
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-start justify-between gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setDrawerProductId(p.id)}
-                                  className="line-clamp-2 text-left text-sm font-medium text-foreground"
-                                >
-                                  {p.name}
-                                </button>
-                                <span className="shrink-0 text-sm font-semibold tabular-nums">
-                                  {formatVnd(p.min_price_vnd)}
-                                </span>
+                              <button
+                                type="button"
+                                onClick={() => setDrawerProductId(p.id)}
+                                className="line-clamp-2 text-left text-sm font-medium text-foreground"
+                              >
+                                {p.name}
+                              </button>
+                              <div className="mt-1 text-sm font-semibold text-foreground tabular-nums">
+                                {formatPriceRange(p)}
                               </div>
                               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
                                 <span

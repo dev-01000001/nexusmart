@@ -2,6 +2,7 @@ import { GatewayError } from "@/lib/server/errors";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { gw } from "@/lib/server/gateway";
 import { assertSellerSession, assertValidId } from "@/features/seller/sellerServer";
+import { revalidateSellerSitePagesCache } from "@/features/seller/site/siteServer";
 import type { GwSellerSku } from "@/features/seller/sellerApiTypes";
 
 interface RouteCtx {
@@ -15,7 +16,7 @@ interface UpdateStockBody {
 
 export const PATCH = apiRoute<RouteCtx>(
   async (req, ctx) => {
-    await assertSellerSession();
+    const session = await assertSellerSession();
     const { skuId } = await ctx.params;
     const cleanSkuId = assertValidId(skuId, "INVALID_SKU_ID");
     const raw = await readJson<UpdateStockBody>(req);
@@ -40,6 +41,7 @@ export const PATCH = apiRoute<RouteCtx>(
         },
       }
     );
+    await revalidateSellerSitePagesCache(session.user.shopId);
     return Response.json(data, { headers: { "Cache-Control": "no-store" } });
   },
   {

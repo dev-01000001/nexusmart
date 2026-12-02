@@ -2,6 +2,7 @@ import { GatewayError } from "@/lib/server/errors";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { gw } from "@/lib/server/gateway";
 import { assertSellerSession, assertValidId } from "@/features/seller/sellerServer";
+import { revalidateSellerSitePagesCache } from "@/features/seller/site/siteServer";
 import type { GwSellerProduct } from "@/features/seller/sellerApiTypes";
 import { isValidResourceId } from "@/features/seller/sellerValidation";
 
@@ -64,7 +65,7 @@ export const GET = apiRoute<RouteCtx>(
 
 export const PUT = apiRoute<RouteCtx>(
   async (req, ctx) => {
-    await assertSellerSession();
+    const session = await assertSellerSession();
     const { id } = await ctx.params;
     const productId = assertValidId(id, "INVALID_PRODUCT_ID");
 
@@ -105,6 +106,7 @@ export const PUT = apiRoute<RouteCtx>(
         },
       }
     );
+    await revalidateSellerSitePagesCache(session.user.shopId);
     return Response.json(data, { headers: { "Cache-Control": "no-store" } });
   },
   {
@@ -118,7 +120,7 @@ export const PUT = apiRoute<RouteCtx>(
 
 export const DELETE = apiRoute<RouteCtx>(
   async (_req, ctx) => {
-    await assertSellerSession();
+    const session = await assertSellerSession();
     const { id } = await ctx.params;
     const productId = assertValidId(id, "INVALID_PRODUCT_ID");
 
@@ -126,6 +128,7 @@ export const DELETE = apiRoute<RouteCtx>(
       `/api/v1/seller/products/${encodeURIComponent(productId)}`,
       { method: "DELETE" }
     );
+    await revalidateSellerSitePagesCache(session.user.shopId);
     return Response.json(data, { headers: { "Cache-Control": "no-store" } });
   },
   {

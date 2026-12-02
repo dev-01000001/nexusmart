@@ -3,6 +3,7 @@ import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import type { GwSellerVoucher } from "@/features/seller/sellerApiTypes";
 import { assertSellerSession, assertValidId } from "@/features/seller/sellerServer";
+import { revalidateSellerSitePagesCache } from "@/features/seller/site/siteServer";
 
 interface RouteCtx {
   params: Promise<{ id: string }>;
@@ -24,7 +25,7 @@ interface UpdateVoucherBody {
 
 export const PUT = apiRoute<RouteCtx>(
   async (req, ctx) => {
-    await assertSellerSession();
+    const session = await assertSellerSession();
     const { id } = await ctx.params;
     const voucherId = assertValidId(id, "INVALID_VOUCHER_ID");
 
@@ -86,6 +87,7 @@ export const PUT = apiRoute<RouteCtx>(
         body,
       }
     );
+    await revalidateSellerSitePagesCache(session.user.shopId);
     return Response.json(data, { headers: { "Cache-Control": "no-store" } });
   },
   {
@@ -98,7 +100,7 @@ export const PUT = apiRoute<RouteCtx>(
 
 export const DELETE = apiRoute<RouteCtx>(
   async (_req, ctx) => {
-    await assertSellerSession();
+    const session = await assertSellerSession();
     const { id } = await ctx.params;
     const voucherId = assertValidId(id, "INVALID_VOUCHER_ID");
 
@@ -106,6 +108,7 @@ export const DELETE = apiRoute<RouteCtx>(
       `/api/v1/seller/vouchers/${encodeURIComponent(voucherId)}`,
       { method: "DELETE" }
     );
+    await revalidateSellerSitePagesCache(session.user.shopId);
     return Response.json(data ?? { ok: true }, { headers: { "Cache-Control": "no-store" } });
   },
   {

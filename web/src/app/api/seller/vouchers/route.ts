@@ -2,6 +2,7 @@ import { GatewayError } from "@/lib/server/errors";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { gw } from "@/lib/server/gateway";
 import { assertSellerSession } from "@/features/seller/sellerServer";
+import { revalidateSellerSitePagesCache } from "@/features/seller/site/siteServer";
 import type { GwSellerVoucher } from "@/features/seller/sellerApiTypes";
 
 interface CreateVoucherBody {
@@ -44,7 +45,7 @@ export const GET = apiRoute(async (req) => {
 
 export const POST = apiRoute(
   async (req) => {
-    await assertSellerSession();
+    const session = await assertSellerSession();
     const raw = await readJson<CreateVoucherBody>(req);
     const code = typeof raw?.code === "string" ? raw.code.trim().toUpperCase() : "";
     const discountType =
@@ -85,6 +86,7 @@ export const POST = apiRoute(
         ends_at: endsAt,
       },
     });
+    await revalidateSellerSitePagesCache(session.user.shopId);
     return Response.json(data, { status: 201, headers: { "Cache-Control": "no-store" } });
   },
   {

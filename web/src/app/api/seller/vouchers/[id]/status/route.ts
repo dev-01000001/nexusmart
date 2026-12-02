@@ -3,6 +3,7 @@ import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import type { GwSellerVoucher } from "@/features/seller/sellerApiTypes";
 import { assertSellerSession, assertValidId } from "@/features/seller/sellerServer";
+import { revalidateSellerSitePagesCache } from "@/features/seller/site/siteServer";
 
 interface RouteCtx {
   params: Promise<{ id: string }>;
@@ -14,7 +15,7 @@ interface UpdateVoucherStatusBody {
 
 export const PATCH = apiRoute<RouteCtx>(
   async (req, ctx) => {
-    await assertSellerSession();
+    const session = await assertSellerSession();
     const { id } = await ctx.params;
     const voucherId = assertValidId(id, "INVALID_VOUCHER_ID");
 
@@ -31,6 +32,7 @@ export const PATCH = apiRoute<RouteCtx>(
         body: { status },
       }
     );
+    await revalidateSellerSitePagesCache(session.user.shopId);
     return Response.json(data, { headers: { "Cache-Control": "no-store" } });
   },
   {

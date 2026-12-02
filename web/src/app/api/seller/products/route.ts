@@ -2,6 +2,7 @@ import { GatewayError } from "@/lib/server/errors";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { gw } from "@/lib/server/gateway";
 import { assertSellerSession, loadSellerProductTabCounts } from "@/features/seller/sellerServer";
+import { revalidateSellerSitePagesCache } from "@/features/seller/site/siteServer";
 import type { GwSellerProduct } from "@/features/seller/sellerApiTypes";
 import { isValidResourceId } from "@/features/seller/sellerValidation";
 
@@ -71,7 +72,7 @@ export const GET = apiRoute(async (req) => {
 
 export const POST = apiRoute(
   async (req) => {
-    await assertSellerSession();
+    const session = await assertSellerSession();
     const raw = await readJson<CreateProductBody>(req);
     const name = typeof raw?.name === "string" ? raw.name.trim() : "";
     const categoryId = typeof raw?.category_id === "string" ? raw.category_id.trim() : "";
@@ -110,6 +111,7 @@ export const POST = apiRoute(
         skus,
       },
     });
+    await revalidateSellerSitePagesCache(session.user.shopId);
     return Response.json(data, { status: 201, headers: { "Cache-Control": "no-store" } });
   },
   {

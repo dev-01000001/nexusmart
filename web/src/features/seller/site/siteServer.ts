@@ -155,7 +155,7 @@ export async function revalidateSellerSitePagesCache(
     const res = await gw<{ site?: RawGwSite | null }>("/api/v1/seller/site");
     const site = normalizeGwSite(res.site);
     if (site) {
-      revalidateSiteCache(site);
+      revalidateSiteCache(site.shop_id ? site : { ...site, shop_id: shopId });
       return;
     }
   } catch {

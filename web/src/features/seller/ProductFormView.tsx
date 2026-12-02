@@ -1610,42 +1610,44 @@ export function ProductFormView({
                         key={row.localKey}
                         className="space-y-3 rounded-lg border border-border bg-muted/35 p-3"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-start gap-2 text-sm leading-snug font-semibold text-foreground">
                             {colorEntry?.hex ? (
                               <span
-                                className="size-3.5 shrink-0 rounded-full border border-border"
+                                className="mt-0.5 size-3.5 shrink-0 rounded-full border border-border"
                                 style={{ backgroundColor: colorEntry.hex }}
                                 aria-hidden="true"
                               />
                             ) : null}
-                            <span className="truncate">{variantDisplay}</span>
+                            <span className="[overflow-wrap:anywhere]">{variantDisplay}</span>
                           </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            {mode === "edit" && row.id && row.version ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="min-h-10"
-                                disabled={busyStockId === row.id}
-                                onClick={() => void handleQuickSaveSkuStock(row)}
-                              >
-                                {busyStockId === row.id ? "Đang lưu..." : "Lưu tồn kho"}
-                              </Button>
-                            ) : null}
-                            {skuRows.length > 1 && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="min-h-10 text-destructive"
-                                onClick={() => handleRemoveRow(row.localKey)}
-                              >
-                                Xóa
-                              </Button>
-                            )}
-                          </div>
+                          {(mode === "edit" && row.id && row.version) || skuRows.length > 1 ? (
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                              {mode === "edit" && row.id && row.version ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="min-h-10"
+                                  disabled={busyStockId === row.id}
+                                  onClick={() => void handleQuickSaveSkuStock(row)}
+                                >
+                                  {busyStockId === row.id ? "Đang lưu..." : "Lưu tồn kho"}
+                                </Button>
+                              ) : null}
+                              {skuRows.length > 1 && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="min-h-10 text-destructive"
+                                  onClick={() => handleRemoveRow(row.localKey)}
+                                >
+                                  Xóa
+                                </Button>
+                              )}
+                            </div>
+                          ) : null}
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
