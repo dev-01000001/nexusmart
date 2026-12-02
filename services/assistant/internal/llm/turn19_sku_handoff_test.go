@@ -366,7 +366,11 @@ func TestReviewRun10_Item4And5_QuestionGuardAndSKUCodeRecovery(t *testing.T) {
 			{"ma SKU with gia vi", []Message{{Role: RoleUser, Content: "Thêm mã GML-001 hũ gia vị vào giỏ"}}, "GML-001", 1},
 			// Item 5: valid 2-part, numeric-suffix, lowercase SKUs
 			{"2-part PREFIX-NUM via ma", []Message{{Role: RoleUser, Content: "Thêm mã GML-001 vào giỏ"}}, "GML-001", 1},
+			{"standalone ma 2-part PREFIX-NUM", []Message{{Role: RoleUser, Content: "mã GML-001"}}, "GML-001", 1},
 			{"3-part numeric suffix via ma", []Message{{Role: RoleUser, Content: "Thêm mã AO-DEN-42 vào giỏ"}}, "AO-DEN-42", 1},
+			{"standalone ma 3-part numeric suffix", []Message{{Role: RoleUser, Content: "mã AO-DEN-42"}}, "AO-DEN-42", 1},
+			{"standalone ma GML-AT02-B4", []Message{{Role: RoleUser, Content: "mã GML-AT02-B4"}}, "GML-AT02-B4", 1},
+			{"standalone ma lowercase bd-01-m", []Message{{Role: RoleUser, Content: "mã bd-01-m"}}, "bd-01-m", 1},
 			{"lowercase standalone 3-part SKU", []Message{{Role: RoleUser, Content: "bd-01-m"}}, "bd-01-m", 1},
 			// Item 5: grounded selection verbs with (a) / (c)
 			{"mua ma SKU via (a)", []Message{{Role: RoleUser, Content: "Mua mã GML-AT02-B4"}}, "GML-AT02-B4", 1},
@@ -440,6 +444,22 @@ func TestReviewRun10_Item4And5_QuestionGuardAndSKUCodeRecovery(t *testing.T) {
 			{"reserved prefix after ma (order)", []Message{{Role: RoleUser, Content: "mã NM-2026-1001"}}},
 			{"reserved prefix after ma (product)", []Message{{Role: RoleUser, Content: "mã prod-1234"}}},
 			{"reserved prefix after ma (ticket)", []Message{{Role: RoleUser, Content: "mã HT-23CA3676"}}},
+			// review-run11 #2: non-? questions containing "thêm (mã) SKU ..." must NOT call add_to_cart
+			{"run11 #2 question without ? price with them ma SKU", []Message{{Role: RoleUser, Content: "Thêm mã SKU GML-AT02-B4 vào giỏ giá bao nhiêu"}}},
+			{"run11 #2 question without ? duoc khong with them SKU", []Message{{Role: RoleUser, Content: "Thêm SKU GML-AT02-B4 được không"}}},
+			{"run11 #2 question without ? con hang khong with them sku-", []Message{{Role: RoleUser, Content: "Thêm sku-12345 vào giỏ còn hàng không"}}},
+			{"run11 #2 question without ? after assistant listed SKU", []Message{
+				{Role: RoleAssistant, Content: assistantListedGML},
+				{Role: RoleUser, Content: "Thêm vào giỏ được không"},
+			}},
+			// review-run11 #3: voucher codes without separator and carrier tracking codes after "mã" must NOT call add_to_cart
+			{"run11 #3 voucher ma SALE50", []Message{{Role: RoleUser, Content: "mã SALE50"}}},
+			{"run11 #3 voucher ma TET2026", []Message{{Role: RoleUser, Content: "mã TET2026"}}},
+			{"run11 #3 voucher ma GIAM50K", []Message{{Role: RoleUser, Content: "mã GIAM50K"}}},
+			{"run11 #3 voucher ma WELCOME10", []Message{{Role: RoleUser, Content: "mã WELCOME10"}}},
+			{"run11 #3 tracking ma MOCK-123456", []Message{{Role: RoleUser, Content: "mã MOCK-123456"}}},
+			{"run11 #3 tracking ma GHTK-998877", []Message{{Role: RoleUser, Content: "mã GHTK-998877"}}},
+			{"run11 #3 tracking ma GHN-554433", []Message{{Role: RoleUser, Content: "mã GHN-554433"}}},
 		}
 
 		for _, tcCase := range cases {

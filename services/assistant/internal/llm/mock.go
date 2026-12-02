@@ -86,8 +86,11 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 
 	lastMsg := req.Messages[len(req.Messages)-1]
 	if lastMsg.Role == RoleTool {
+		lastUserForTool := latestUserMessage(req.Messages)
+		foldedForTool := foldVI(lastUserForTool)
 		if lastMsg.ToolName == "search_products" &&
-			isAddToCartIntent(foldVI(latestUserMessage(req.Messages))) &&
+			!isQuestionText(lastUserForTool, foldedForTool) &&
+			isAddToCartIntent(foldedForTool) &&
 			hasTool(req.Tools, "add_to_cart") &&
 			!hasCalledToolSinceLastUser(req.Messages, "add_to_cart") {
 			tc, outText := m.handleAddToCartAfterSearch(req, lastMsg)
@@ -188,7 +191,7 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 
 	// 5. Add to cart (explicit cart phrasing, or standalone SKU code selection like "GML-AT02-B4" / "mã GML-AT02-B4").
 	skuIDInText, skuSource := extractSKUFromUserMessage(lastUser, req.Messages)
-	if (isAddToCartIntent(folded) || isStandaloneSKUSelection(lastUser, skuIDInText, skuSource)) && hasTool(req.Tools, "add_to_cart") {
+	if !isQuestionText(lastUser, folded) && (isAddToCartIntent(folded) || isStandaloneSKUSelection(lastUser, skuIDInText, skuSource)) && hasTool(req.Tools, "add_to_cart") {
 		skuID := skuIDInText
 		strippedProduct := stripAddToCartPhrase(lastUser)
 		if skuID == "" && strippedProduct == "" {
@@ -548,6 +551,7 @@ func isReservedNonSKUToken(tok string) bool {
 	for _, reservedPrefix := range []string{
 		"nm-", "ord-", "order-", "prod-", "shop-", "user-",
 		"conv-", "chat-", "cat-", "pay-", "ref-", "ret-", "ship-", "trk-", "ht-",
+		"mock-", "ghn-", "ghtk-",
 	} {
 		if strings.HasPrefix(lower, reservedPrefix) {
 			return true
@@ -743,15 +747,18 @@ func latestAssistantSKUCodes(messages []Message) []string {
 }
 
 // extractSKUFromUserMessage extracts a SKU code and its match source from the user's message.
-// Prompts containing '?' never select a SKU. Explicit "mã SKU <X>" / "SKU <X>" / "sku-..."
-// run BEFORE question-phrase checks; non-explicit codes require non-question, non-voucher text
-// and match via:
+// Question prompts (with '?' or question phrases) never select a SKU. Non-question prompts match via:
 //
+//	explicit: "mã SKU <X>" / "SKU <X>" / "sku-..."
 //	(c) verbatim match in the latest assistant message's SKU list (general looksLikeSKUCodeToken);
-//	(a) preceded by "mã" outside voucher context (general looksLikeSKUCodeToken, non-reserved);
+//	(a) preceded by "mã" outside voucher context (looksLikeSKUCodeToken + inner '-'/'_', non-reserved);
 //	(b) entire message is only that bare code (strict looksLikeBareSKUCodeToken).
 func extractSKUFromUserMessage(raw string, messages []Message) (string, skuMatchSource) {
 	if strings.Contains(raw, "?") {
+		return "", skuSourceNone
+	}
+	folded := foldVI(raw)
+	if isQuestionText(raw, folded) {
 		return "", skuSourceNone
 	}
 	for _, sub := range explicitSKUCodeRe.FindAllStringSubmatch(raw, -1) {
@@ -766,10 +773,6 @@ func extractSKUFromUserMessage(raw string, messages []Message) (string, skuMatch
 	}
 	if m := skuIDExtractRe.FindString(raw); m != "" {
 		return strings.ToLower(m), skuSourceExplicit
-	}
-	folded := foldVI(raw)
-	if isQuestionText(raw, folded) {
-		return "", skuSourceNone
 	}
 	if isVoucherOrPromoContext(folded) {
 		return "", skuSourceNone
@@ -788,13 +791,14 @@ func extractSKUFromUserMessage(raw string, messages []Message) (string, skuMatch
 			}
 		}
 	}
-	// (a) Preceded by "mã" in a non-voucher sentence.
+	// (a) Preceded by "mã" in a non-voucher sentence (requires inner '-' or '_' separator
+	// so bare alphanumeric voucher codes like SALE50/TET2026/WELCOME10 are rejected).
 	for _, sub := range explicitMaCodeRe.FindAllStringSubmatch(raw, -1) {
 		if len(sub) < 2 {
 			continue
 		}
 		tok := trimSKUTokenPunctNoQuestion(sub[1])
-		if !looksLikeSKUCodeToken(tok) || isReservedNonSKUToken(tok) {
+		if !looksLikeSKUCodeToken(tok) || isReservedNonSKUToken(tok) || !hasInnerSeparator(tok) {
 			continue
 		}
 		return normalizeExtractedSKU(tok), skuSourceMa
@@ -808,6 +812,16 @@ func extractSKUFromUserMessage(raw string, messages []Message) (string, skuMatch
 		return normalizeExtractedSKU(standalone), skuSourceBare
 	}
 	return "", skuSourceNone
+}
+
+func hasInnerSeparator(tok string) bool {
+	if len(tok) < 3 {
+		return false
+	}
+	if tok[0] == '-' || tok[0] == '_' || tok[len(tok)-1] == '-' || tok[len(tok)-1] == '_' {
+		return false
+	}
+	return strings.ContainsAny(tok, "-_")
 }
 
 func extractSKUIDFromUserMessage(raw string, messages []Message) string {
