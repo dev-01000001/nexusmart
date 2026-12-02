@@ -44,6 +44,9 @@ import {
   buildBuyerAssistantFeedbackPayload,
   extractHandoffToolResult,
   formatBuyerHandoffReceipt,
+  formatCartFailureReason,
+  isFailedAddToCartToolResult,
+  reconcilePendingCartActionsAfterToolResult,
   type BuyerHandoffReceipt,
   type BuyerHandoffResponseLike,
 } from "./buyerChatRequest";
@@ -312,6 +315,7 @@ export function SiteAssistantWidget({
         latestUserText: trimmed,
         existingMessages: messages,
       });
+      const isConfirmedTurn = chatPayload.confirmed === true;
 
       setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
       setStreaming(true);
@@ -386,25 +390,16 @@ export function SiteAssistantWidget({
               setHandoffLoginHint(true);
             }
             const extracted = extractToolCardData(ev);
-            if (shouldRefreshCartAfterToolResult(extracted)) {
+            const cartAdded = shouldRefreshCartAfterToolResult(extracted);
+            if (cartAdded) {
               void refreshCart();
+            }
+            if (cartAdded || (isConfirmedTurn && isFailedAddToCartToolResult(ev))) {
               setMessages((prev) =>
-                prev.map((m) =>
-                  m.pendingCartActions?.some((a) => a.status === "pending")
-                    ? {
-                        ...m,
-                        pendingCartActions: m.pendingCartActions.map((a) =>
-                          a.status === "pending"
-                            ? {
-                                ...a,
-                                status: "added" as const,
-                                statusMessage: "Đã thêm vào giỏ hàng.",
-                              }
-                            : a
-                        ),
-                      }
-                    : m
-                )
+                reconcilePendingCartActionsAfterToolResult(prev, ev, {
+                  cartAdded,
+                  wasConfirmedTurn: isConfirmedTurn,
+                })
               );
             }
             patchAssistant((m) => ({
@@ -530,15 +525,14 @@ export function SiteAssistantWidget({
         });
       } else if (result.unauthenticated) {
         updateAction({
-          status: "pending",
+          status: "error",
           requiresAuth: true,
-          statusMessage: "Đăng nhập để thêm sản phẩm vào giỏ.",
+          statusMessage: "Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.",
         });
       } else {
         updateAction({
           status: "error",
-          statusMessage:
-            result.message || "Không thể thêm sản phẩm vào giỏ hàng. Vui lòng thử lại.",
+          statusMessage: formatCartFailureReason(result.message),
         });
       }
     },
@@ -1002,7 +996,9 @@ export function SiteAssistantWidget({
                               <span>
                                 {action.status === "added"
                                   ? "Đã thêm vào giỏ hàng"
-                                  : "Xác nhận thêm vào giỏ hàng"}
+                                  : action.status === "error"
+                                    ? "Không thể thêm vào giỏ hàng"
+                                    : "Xác nhận thêm vào giỏ hàng"}
                               </span>
                             </div>
                             <div className="space-y-0.5">
@@ -1013,7 +1009,7 @@ export function SiteAssistantWidget({
                                 {action.priceVnd ? `, ${formatVnd(action.priceVnd)}` : ""}
                               </p>
                             </div>
-                            {action.status !== "added" && (
+                            {(action.status === "pending" || action.status === "adding") && (
                               <p className="text-[11px] text-muted-foreground">
                                 Kiểm tra phân loại trước khi thêm. Trợ lý không tự đặt hàng.
                               </p>
@@ -1030,6 +1026,24 @@ export function SiteAssistantWidget({
                                 >
                                   Xem giỏ hàng
                                 </Link>
+                              </div>
+                            ) : action.status === "error" ? (
+                              <div
+                                className="flex flex-wrap items-center justify-between gap-2"
+                                role="alert"
+                              >
+                                <span className="font-medium text-destructive">
+                                  {action.statusMessage ??
+                                    "Không thể thêm sản phẩm vào giỏ hàng lúc này."}
+                                </span>
+                                {action.requiresAuth && (
+                                  <Link
+                                    href={loginHref}
+                                    className="font-semibold text-brand hover:underline"
+                                  >
+                                    Đăng nhập
+                                  </Link>
+                                )}
                               </div>
                             ) : action.status === "dismissed" ? (
                               <p className="text-muted-foreground">Đã bỏ qua đề xuất.</p>

@@ -342,3 +342,114 @@ export function extractHandoffToolResult(
     receipt: formatBuyerHandoffReceipt(payload),
   };
 }
+
+const CART_FAILURE_TECH_JARGON_RE =
+  /\b(jwt|sse|rag|pgvector|token|sandbox|grpc|sql|redis|nats|http|503|502|500|409|401)\b/i;
+const CART_FAILURE_VI_DIACRITIC_RE =
+  /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+
+/** Produces a concise, safe Vietnamese failure reason for a failed add-to-cart action card. */
+export function formatCartFailureReason(rawError?: string | null, requiresAuth = false): string {
+  const fallback = requiresAuth
+    ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+    : "Không thể thêm sản phẩm vào giỏ hàng lúc này.";
+  const clean = (rawError ?? "").trim();
+  if (
+    !clean ||
+    CART_FAILURE_TECH_JARGON_RE.test(clean) ||
+    !CART_FAILURE_VI_DIACRITIC_RE.test(clean)
+  ) {
+    return fallback;
+  }
+  const trimmed = clean.slice(0, 180).trim();
+  const capitalized = trimmed.charAt(0).toLocaleUpperCase("vi-VN") + trimmed.slice(1);
+  return /[.!?]$/.test(capitalized) ? capitalized : `${capitalized}.`;
+}
+
+export interface CartToolResultEventLike {
+  name?: string;
+  ok?: boolean;
+  requiresAuth?: boolean;
+  requiresConfirmation?: boolean;
+  error?: string;
+  data?: Record<string, unknown>;
+}
+
+export function isFailedAddToCartToolResult(event: CartToolResultEventLike): boolean {
+  if ((event.name ?? "").trim().toLowerCase() !== "add_to_cart") return false;
+  const data = isPlainRecord(event.data) ? event.data : undefined;
+  const requiresConfirmation = Boolean(
+    event.requiresConfirmation ||
+    data?.requires_confirmation === true ||
+    data?.requiresConfirmation === true
+  );
+  return event.ok === false && !requiresConfirmation;
+}
+
+/**
+ * Reconciles prior pending cart confirmation cards after an `add_to_cart` SSE `tool_result`:
+ * - When `cartAdded` is true, transitions pending cards to `"added"` (existing behavior).
+ * - When the current turn explicitly confirmed (`wasConfirmedTurn: true`) and `add_to_cart` fails
+ *   (`ok: false`), transitions pending cards to `"error"` with a concise Vietnamese reason so stale
+ *   confirmation buttons are removed once the server consumes pending. Non-confirmed turns leave
+ *   existing pending cards untouched (e.g. asking about a different out-of-stock product B keeps A).
+ */
+export function reconcilePendingCartActionsAfterToolResult<
+  T extends Pick<AssistantMessage, "pendingCartActions">,
+>(
+  messages: T[],
+  event: CartToolResultEventLike,
+  opts: { cartAdded: boolean; wasConfirmedTurn?: boolean }
+): T[] {
+  const hasAnyPending = messages.some((m) =>
+    m.pendingCartActions?.some((a) => a.status === "pending")
+  );
+  if (!hasAnyPending) return messages;
+
+  if (opts.cartAdded) {
+    return messages.map((m) =>
+      m.pendingCartActions?.some((a) => a.status === "pending")
+        ? {
+            ...m,
+            pendingCartActions: m.pendingCartActions.map((a) =>
+              a.status === "pending"
+                ? {
+                    ...a,
+                    status: "added" as const,
+                    statusMessage: "Đã thêm vào giỏ hàng.",
+                  }
+                : a
+            ),
+          }
+        : m
+    );
+  }
+
+  if (opts.wasConfirmedTurn !== true || !isFailedAddToCartToolResult(event)) {
+    return messages;
+  }
+
+  const data = isPlainRecord(event.data) ? event.data : undefined;
+  const requiresAuth = Boolean(
+    event.requiresAuth || data?.requires_auth === true || data?.requiresAuth === true
+  );
+  const statusMessage = formatCartFailureReason(event.error, requiresAuth);
+
+  return messages.map((m) =>
+    m.pendingCartActions?.some((a) => a.status === "pending")
+      ? {
+          ...m,
+          pendingCartActions: m.pendingCartActions.map((a) =>
+            a.status === "pending"
+              ? {
+                  ...a,
+                  status: "error" as const,
+                  requiresAuth,
+                  statusMessage,
+                }
+              : a
+          ),
+        }
+      : m
+  );
+}

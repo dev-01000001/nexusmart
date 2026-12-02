@@ -1161,3 +1161,254 @@ test("qa-buyer3-02: cross-shop platform subdomain notification links stay absolu
   assert.equal(byId.get("n-same-shop")?.link, "/orders/ord-3");
   assert.equal(byId.get("n-same-shop")?.siteLabel, undefined);
 });
+
+test("run8 #1: sanitizeNotificationSiteLink enforces port and https-only rules for bare rootHost on both root and shop subdomains", () => {
+  // Exact run8 rejected URLs with bare domain rootHost (no scheme/port):
+  assert.equal(
+    sanitizeNotificationSiteLink("https://other-shop.nexusmartai.store:8443/orders/ord-1", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
+    }),
+    null
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("http://gom-men-lam.nexusmart.localhost:9999/orders/ord-1", {
+      currentHost: "nha-co-be.nexusmart.localhost:43000",
+      rootHost: "nexusmart.localhost",
+    }),
+    null
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("http://nexusmartai.store/seller", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
+    }),
+    null
+  );
+
+  // Additional port & http downgrade checks for root, subdomain, and same-site:
+  for (const [badLink, opts] of [
+    // Non-standard port on bare root domain
+    [
+      "https://nexusmartai.store:8443/seller",
+      { currentHost: "gom.nexusmartai.store", rootHost: "nexusmartai.store" },
+    ],
+    // Explicit :80 on https is NOT standard https port
+    [
+      "https://other-shop.nexusmartai.store:80/orders/ord-1",
+      { currentHost: "gom.nexusmartai.store", rootHost: "nexusmartai.store" },
+    ],
+    // Wrong port on localhost root when rootHost is bare "nexusmart.localhost"
+    [
+      "http://nexusmart.localhost:9999/seller",
+      { currentHost: "nha-co-be.nexusmart.localhost:43000", rootHost: "nexusmart.localhost" },
+    ],
+    // Missing port on localhost link when currentHost runs on :43000
+    [
+      "http://gom-men-lam.nexusmart.localhost/orders/ord-1",
+      { currentHost: "nha-co-be.nexusmart.localhost:43000", rootHost: "nexusmart.localhost" },
+    ],
+    // HTTP downgrade on real domain even if rootHost or currentProtocol erroneously mentions http
+    [
+      "http://nexusmartai.store/orders/ord-1",
+      {
+        currentHost: "gom.nexusmartai.store",
+        currentProtocol: "http:",
+        rootHost: "nexusmartai.store",
+      },
+    ],
+    [
+      "http://other-shop.nexusmartai.store/orders/ord-1",
+      {
+        currentHost: "gom.nexusmartai.store",
+        currentProtocol: "http:",
+        rootHost: "http://nexusmartai.store",
+      },
+    ],
+    // Same-site HTTP downgrade or wrong port rejected
+    [
+      "http://gom.nexusmartai.store/orders/ord-1",
+      { currentHost: "gom.nexusmartai.store", rootHost: "nexusmartai.store" },
+    ],
+    [
+      "https://gom.nexusmartai.store:8443/orders/ord-1",
+      { currentHost: "gom.nexusmartai.store", rootHost: "nexusmartai.store" },
+    ],
+    [
+      "http://nha-co-be.nexusmart.localhost:9999/orders/ord-1",
+      { currentHost: "nha-co-be.nexusmart.localhost:43000", rootHost: "nexusmart.localhost" },
+    ],
+  ]) {
+    assert.equal(
+      sanitizeNotificationSiteLink(badLink, opts),
+      null,
+      `expected blocked link: ${badLink}`
+    );
+  }
+
+  // Valid counterparts still pass:
+  assert.equal(
+    sanitizeNotificationSiteLink("https://other-shop.nexusmartai.store:443/orders/ord-1", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
+    }),
+    "https://other-shop.nexusmartai.store/orders/ord-1"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://other-shop.nexusmartai.store/orders/ord-1", {
+      currentHost: "gom.nexusmartai.store:443",
+      currentProtocol: "https:",
+      rootHost: "nexusmartai.store",
+    }),
+    "https://other-shop.nexusmartai.store/orders/ord-1"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("http://gom-men-lam.nexusmart.localhost:43000/orders/ord-1", {
+      currentHost: "nha-co-be.nexusmart.localhost:43000",
+      currentProtocol: "http:",
+      rootHost: "nexusmart.localhost",
+    }),
+    "http://gom-men-lam.nexusmart.localhost:43000/orders/ord-1"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("http://nexusmart.localhost:43000/seller", {
+      currentHost: "nha-co-be.nexusmart.localhost:43000",
+      currentProtocol: "http:",
+      rootHost: "nexusmart.localhost",
+    }),
+    "http://nexusmart.localhost:43000/seller"
+  );
+  assert.equal(
+    sanitizeNotificationSiteLink("https://nexusmartai.store/seller", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "nexusmartai.store",
+    }),
+    "https://nexusmartai.store/seller"
+  );
+});
+
+test("run8 #2: sanitizeNotificationSiteLink reuses host.ts subdomain syntax & reserved brand/punycode checks", () => {
+  const opts = {
+    currentHost: "gom.nexusmartai.store",
+    rootHost: "nexusmartai.store",
+  };
+  for (const badLink of [
+    "https://vietcombank-uudai.nexusmartai.store/orders/1",
+    "https://nexusmart-support.nexusmartai.store/orders/1",
+    "https://xn--pypal-4ve.nexusmartai.store/orders/1",
+    "https://a.nexusmartai.store/orders/1",
+    "https://ab.nexusmartai.store/orders/1",
+    `https://${"a".repeat(41)}.nexusmartai.store/orders/1`,
+  ]) {
+    assert.equal(
+      sanitizeNotificationSiteLink(badLink, opts),
+      null,
+      `expected rejected subdomain link: ${badLink}`
+    );
+  }
+
+  // Valid 3+ char non-reserved storefront subdomains still pass
+  assert.equal(
+    sanitizeNotificationSiteLink("https://gom-men-lam.nexusmartai.store/orders/1", opts),
+    "https://gom-men-lam.nexusmartai.store/orders/1"
+  );
+});
+
+test("run8 review #1: server-side bare currentHost inherits configured rootHost port for same-site links while preserving client host:port checks", () => {
+  // Server account page passes siteHost = decodedHost without port from /s/[host],
+  // while rootHost = platformOrigin with explicit port (e.g. http://nexusmart.localhost:43000).
+  const serverOpts = {
+    currentHost: "gom-men-lam.nexusmart.localhost",
+    rootHost: "http://nexusmart.localhost:43000",
+  };
+  assert.equal(
+    sanitizeNotificationSiteLink(
+      "http://gom-men-lam.nexusmart.localhost:43000/orders/1",
+      serverOpts
+    ),
+    "/orders/1"
+  );
+  // Wrong port on same shop is still rejected even when currentHost omits port.
+  assert.equal(
+    sanitizeNotificationSiteLink(
+      "http://gom-men-lam.nexusmart.localhost:9999/orders/1",
+      serverOpts
+    ),
+    null
+  );
+
+  const serverNormalized = normalizeBuyerNotificationsResponse(
+    {
+      items: [
+        {
+          id: "n-same-server",
+          category: "ORDER",
+          title: "Đơn cùng cửa hàng (SSR)",
+          body: "Đang xử lý",
+          link: "http://gom-men-lam.nexusmart.localhost:43000/orders/1",
+          is_read: false,
+          created_at: "2026-12-02T09:00:00Z",
+        },
+        {
+          id: "n-other-server",
+          category: "ORDER",
+          title: "Đơn cửa hàng khác (SSR)",
+          body: "Đang giao",
+          link: "http://nha-co-be.nexusmart.localhost:43000/orders/2",
+          is_read: false,
+          created_at: "2026-12-02T08:55:00Z",
+        },
+      ],
+      unread_count: 2,
+      total: 2,
+    },
+    serverOpts
+  );
+  const serverById = new Map(serverNormalized.items.map((it) => [it.id, it]));
+  assert.equal(serverById.get("n-same-server")?.link, "/orders/1");
+  assert.equal(serverById.get("n-same-server")?.siteLabel, undefined);
+  assert.equal(
+    serverById.get("n-other-server")?.link,
+    "http://nha-co-be.nexusmart.localhost:43000/orders/2"
+  );
+  assert.equal(serverById.get("n-other-server")?.siteLabel, "nha-co-be");
+
+  // Client scenario (window.location.host includes explicit port) continues to work identically
+  const clientOpts = {
+    currentHost: "gom-men-lam.nexusmart.localhost:43000",
+    currentProtocol: "http:",
+    rootHost: "http://nexusmart.localhost:43000",
+  };
+  const clientNormalized = normalizeBuyerNotificationsResponse(
+    {
+      items: [
+        {
+          id: "n-same-client",
+          category: "ORDER",
+          title: "Đơn cùng cửa hàng (client)",
+          body: "Đang xử lý",
+          link: "http://gom-men-lam.nexusmart.localhost:43000/orders/1",
+          is_read: false,
+          created_at: "2026-12-02T09:00:00Z",
+        },
+        {
+          id: "n-bad-port-client",
+          category: "ORDER",
+          title: "Link sai cổng",
+          body: "Không hợp lệ",
+          link: "http://gom-men-lam.nexusmart.localhost:9999/orders/1",
+          is_read: false,
+          created_at: "2026-12-02T08:50:00Z",
+        },
+      ],
+      unread_count: 2,
+      total: 2,
+    },
+    clientOpts
+  );
+  const clientById = new Map(clientNormalized.items.map((it) => [it.id, it]));
+  assert.equal(clientById.get("n-same-client")?.link, "/orders/1");
+  assert.equal(clientById.get("n-same-client")?.siteLabel, undefined);
+  assert.equal(clientById.get("n-bad-port-client")?.link, null);
+  assert.equal(clientById.get("n-bad-port-client")?.siteLabel, undefined);
+});

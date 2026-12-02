@@ -7,7 +7,13 @@ import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createSseParser } from "./sseParser.ts";
 import { renderAssistantMarkdown, sanitizeAssistantLinkUrl } from "./assistantMarkdown.ts";
-import { extractHandoffToolResult, formatBuyerHandoffReceipt } from "./buyerChatRequest.ts";
+import {
+  extractHandoffToolResult,
+  formatBuyerHandoffReceipt,
+  formatCartFailureReason,
+  hasPendingCartConfirmation,
+  reconcilePendingCartActionsAfterToolResult,
+} from "./buyerChatRequest.ts";
 import {
   extractToolCardData,
   getAssistantOrderStatusLabel,
@@ -1235,5 +1241,149 @@ test("extractHandoffToolResult builds receipt from SSE handoff_to_agent tool_res
       data: {},
     }),
     null
+  );
+});
+
+test("run8 #3: reconcilePendingCartActionsAfterToolResult moves pending cart cards to error on failed add_to_cart and keeps success behavior", () => {
+  const pendingMessages = [
+    {
+      id: "u1",
+      role: "user",
+      content: "Thêm bộ ấm chén vào giỏ",
+    },
+    {
+      id: "a1",
+      role: "assistant",
+      content: "Xác nhận thêm sản phẩm vào giỏ?",
+      pendingCartActions: [
+        {
+          id: "cart-1",
+          skuId: "sku-1",
+          productName: "Bộ ấm chén men lam",
+          quantity: 1,
+          status: "pending",
+        },
+      ],
+    },
+  ];
+
+  // 1. Confirmed turn + out of stock / 409 failure -> transitions pending card to error with short Vietnamese reason
+  const oosMessages = reconcilePendingCartActionsAfterToolResult(
+    pendingMessages,
+    {
+      name: "add_to_cart",
+      ok: false,
+      error: "sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ",
+    },
+    { cartAdded: false, wasConfirmedTurn: true }
+  );
+  assert.equal(oosMessages[1].pendingCartActions[0].status, "error");
+  assert.equal(
+    oosMessages[1].pendingCartActions[0].statusMessage,
+    "Sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ."
+  );
+  assert.equal(oosMessages[1].pendingCartActions[0].requiresAuth, false);
+  // No longer considered pending for subsequent "có" turns
+  assert.equal(hasPendingCartConfirmation(oosMessages), false);
+
+  // 2. Confirmed turn + 503 / technical error -> transitions pending card to error with safe Vietnamese fallback
+  const unavailableMessages = reconcilePendingCartActionsAfterToolResult(
+    pendingMessages,
+    {
+      name: "add_to_cart",
+      ok: false,
+      error: "HTTP 503 grpc unavailable",
+    },
+    { cartAdded: false, wasConfirmedTurn: true }
+  );
+  assert.equal(unavailableMessages[1].pendingCartActions[0].status, "error");
+  assert.equal(
+    unavailableMessages[1].pendingCartActions[0].statusMessage,
+    "Không thể thêm sản phẩm vào giỏ hàng lúc này."
+  );
+
+  // 3. Confirmed turn + 401 requires_auth -> transitions pending card to error with requiresAuth=true and Vietnamese login hint
+  const unauthMessages = reconcilePendingCartActionsAfterToolResult(
+    pendingMessages,
+    {
+      name: "add_to_cart",
+      ok: false,
+      requiresAuth: true,
+      error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    },
+    { cartAdded: false, wasConfirmedTurn: true }
+  );
+  assert.equal(unauthMessages[1].pendingCartActions[0].status, "error");
+  assert.equal(unauthMessages[1].pendingCartActions[0].requiresAuth, true);
+  assert.equal(
+    unauthMessages[1].pendingCartActions[0].statusMessage,
+    "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+  );
+
+  // 4. Non-confirmed turn (e.g. user asked to add product B which is out of stock while product A is pending):
+  // MUST keep pending card A untouched because server did not consume pending A.
+  const otherProductFail = reconcilePendingCartActionsAfterToolResult(
+    pendingMessages,
+    {
+      name: "add_to_cart",
+      ok: false,
+      error: "Sản phẩm B hiện đã hết hàng, không thể thêm vào giỏ hàng.",
+    },
+    { cartAdded: false, wasConfirmedTurn: false }
+  );
+  assert.equal(otherProductFail, pendingMessages);
+  assert.equal(otherProductFail[1].pendingCartActions[0].status, "pending");
+  assert.equal(hasPendingCartConfirmation(otherProductFail), true);
+
+  // Default (omitted wasConfirmedTurn) also fails closed and leaves pending untouched
+  assert.equal(
+    reconcilePendingCartActionsAfterToolResult(
+      pendingMessages,
+      {
+        name: "add_to_cart",
+        ok: false,
+        error: "Sản phẩm B hiện đã hết hàng.",
+      },
+      { cartAdded: false }
+    ),
+    pendingMessages
+  );
+
+  // 5. Success keeps exact existing transition ("added")
+  const addedMessages = reconcilePendingCartActionsAfterToolResult(
+    pendingMessages,
+    { name: "add_to_cart", ok: true, data: { cart: {} } },
+    { cartAdded: true, wasConfirmedTurn: true }
+  );
+  assert.equal(addedMessages[1].pendingCartActions[0].status, "added");
+  assert.equal(addedMessages[1].pendingCartActions[0].statusMessage, "Đã thêm vào giỏ hàng.");
+
+  // 6. Unrelated tool failure or new requiresConfirmation leaves pending messages untouched by reference
+  assert.equal(
+    reconcilePendingCartActionsAfterToolResult(
+      pendingMessages,
+      { name: "search_products", ok: false, error: "Lỗi tìm kiếm" },
+      { cartAdded: false, wasConfirmedTurn: true }
+    ),
+    pendingMessages
+  );
+  assert.equal(
+    reconcilePendingCartActionsAfterToolResult(
+      pendingMessages,
+      { name: "add_to_cart", ok: false, requiresConfirmation: true },
+      { cartAdded: false, wasConfirmedTurn: true }
+    ),
+    pendingMessages
+  );
+
+  // 7. formatCartFailureReason handles empty/technical/Vietnamese inputs cleanly
+  assert.equal(formatCartFailureReason(""), "Không thể thêm sản phẩm vào giỏ hàng lúc này.");
+  assert.equal(
+    formatCartFailureReason("", true),
+    "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+  );
+  assert.equal(
+    formatCartFailureReason("không tìm thấy phân loại sản phẩm (SKU) hợp lệ"),
+    "Không tìm thấy phân loại sản phẩm (SKU) hợp lệ."
   );
 });

@@ -1,7 +1,7 @@
 // Pure account types & helpers (safe for client, server, and `node --test`).
 import { normalizeLegacyRelativeUrl, type LegacyHostKind } from "../../lib/legacyPaths.ts";
 import { sanitizeNextPath } from "../../lib/redirect.ts";
-import { RESERVED_SUBDOMAINS } from "../../lib/site/host.ts";
+import { isValidSubdomainSyntax } from "../../lib/site/host.ts";
 
 export interface GwAddress {
   id: string;
@@ -257,103 +257,169 @@ const ROOT_PLATFORM_EXACT_NOTIFICATION_ROUTES = new Set([
   "/seller",
 ]);
 
-function normalizeHostname(raw: string | null | undefined): string {
-  const clean = (raw ?? "").trim().toLowerCase();
-  if (!clean) return "";
-  if (/^https?:\/\//i.test(clean)) {
-    try {
-      return new URL(clean).hostname.toLowerCase().replace(/\.$/, "");
-    } catch {
-      return "";
-    }
-  }
-  const withoutPort = clean.startsWith("[")
-    ? clean.replace(/\]:\d+$/, "]")
-    : clean.replace(/:\d+$/, "");
-  return withoutPort.replace(/\.$/, "");
+function isLocalhostHostname(hostname: string): boolean {
+  return hostname === "localhost" || hostname.endsWith(".localhost");
 }
 
-function effectiveUrlPort(u: URL): string {
-  if (u.port) return u.port;
-  return u.protocol === "https:" ? "443" : "80";
+function normalizeStandardPort(port: string, protocol?: "http:" | "https:" | null): string {
+  if (!port) return "";
+  if (protocol === "https:") return port === "443" ? "" : port;
+  if (protocol === "http:") return port === "80" ? "" : port;
+  return port === "443" || port === "80" ? "" : port;
 }
 
-const SHOP_SUBDOMAIN_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+function isValidPortString(port: string): boolean {
+  if (!/^\d{1,5}$/.test(port)) return false;
+  const n = Number(port);
+  return n >= 1 && n <= 65535;
+}
 
-interface ParsedConfiguredRoot {
+interface ParsedHostSpec {
   protocol: "http:" | "https:" | null;
   hostname: string;
+  /** Explicit non-default port (443/80 normalized to ""). */
   port: string;
+  /** True when the input fixed a port or full origin (scheme + host). */
+  hasConfiguredPort: boolean;
 }
 
-function parseConfiguredRootHost(rawRoot: string | null | undefined): ParsedConfiguredRoot | null {
-  const clean = (rawRoot ?? "").trim().toLowerCase();
+function parseHostSpec(
+  raw: string | null | undefined,
+  fallbackProtocol?: string | null
+): ParsedHostSpec | null {
+  const clean = (raw ?? "").trim().toLowerCase();
   if (!clean) return null;
+  const normalizedFallbackProto =
+    fallbackProtocol === "http:" || fallbackProtocol === "https:" ? fallbackProtocol : null;
+
   if (/^https?:\/\//i.test(clean)) {
     try {
-      const rootUrl = new URL(clean);
-      if (rootUrl.protocol !== "http:" && rootUrl.protocol !== "https:") return null;
-      const hostname = rootUrl.hostname.toLowerCase().replace(/\.$/, "");
+      const parsedUrl = new URL(clean);
+      if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") return null;
+      const hostname = parsedUrl.hostname.toLowerCase().replace(/\.$/, "");
       if (!hostname) return null;
       return {
-        protocol: rootUrl.protocol,
+        protocol: parsedUrl.protocol,
         hostname,
-        port: effectiveUrlPort(rootUrl),
+        port: normalizeStandardPort(parsedUrl.port, parsedUrl.protocol),
+        hasConfiguredPort: true,
       };
     } catch {
       return null;
     }
   }
+
   const hostPortMatch = clean.startsWith("[")
     ? /^(\[[^\]]+\])(?::(\d+))?$/.exec(clean)
     : /^([^:/?#]+)(?::(\d+))?$/.exec(clean);
   if (!hostPortMatch) return null;
   const hostname = hostPortMatch[1].replace(/\.$/, "");
   if (!hostname) return null;
+  const rawPort = hostPortMatch[2] ?? "";
+  if (rawPort && !isValidPortString(rawPort)) return null;
   return {
     protocol: null,
     hostname,
-    port: hostPortMatch[2] ?? "",
+    port: normalizeStandardPort(rawPort, normalizedFallbackProto),
+    hasConfiguredPort: Boolean(rawPort),
   };
+}
+
+function resolveCurrentProtocol(
+  currentProtocol: string | null | undefined,
+  currentHost: ParsedHostSpec | null
+): "http:" | "https:" | null {
+  if (currentProtocol === "http:" || currentProtocol === "https:") {
+    return currentProtocol;
+  }
+  return currentHost?.protocol ?? null;
+}
+
+function matchesSchemeAndPort(
+  parsed: URL,
+  opts: {
+    configuredProtocol: "http:" | "https:" | null;
+    currentProtocol: "http:" | "https:" | null;
+    expectedPort: string;
+    allowHttp: boolean;
+  }
+): boolean {
+  if (parsed.protocol === "http:" && !opts.allowHttp) {
+    return false;
+  }
+  const expectedProtocol = opts.configuredProtocol ?? opts.currentProtocol;
+  if (expectedProtocol && parsed.protocol !== expectedProtocol) {
+    return false;
+  }
+  const linkPort = normalizeStandardPort(parsed.port, parsed.protocol as "http:" | "https:");
+  return linkPort === opts.expectedPort;
+}
+
+function matchesSameSite(
+  parsed: URL,
+  targetHostname: string,
+  currentHost: ParsedHostSpec | null,
+  configuredRoot: ParsedHostSpec | null,
+  currentProtocol?: string | null
+): boolean {
+  if (!currentHost || targetHostname !== currentHost.hostname) return false;
+  const expectedPort = currentHost.hasConfiguredPort
+    ? currentHost.port
+    : configuredRoot?.hasConfiguredPort
+      ? configuredRoot.port
+      : "";
+  const resolvedCurrentProto = resolveCurrentProtocol(currentProtocol, currentHost);
+  return matchesSchemeAndPort(parsed, {
+    configuredProtocol:
+      currentHost.protocol ?? resolvedCurrentProto ?? configuredRoot?.protocol ?? null,
+    currentProtocol: resolvedCurrentProto,
+    expectedPort,
+    allowHttp: isLocalhostHostname(targetHostname),
+  });
 }
 
 function matchesTrustedRoot(
   parsed: URL,
   targetHostname: string,
-  configuredRoot: ParsedConfiguredRoot | null
+  configuredRoot: ParsedHostSpec | null,
+  currentHost: ParsedHostSpec | null,
+  currentProtocol?: string | null
 ): boolean {
-  if (!configuredRoot) return false;
-  if (configuredRoot.protocol && parsed.protocol !== configuredRoot.protocol) return false;
-  if (configuredRoot.port && effectiveUrlPort(parsed) !== configuredRoot.port) return false;
-  return targetHostname === configuredRoot.hostname;
+  if (!configuredRoot || targetHostname !== configuredRoot.hostname) return false;
+  const expectedPort = configuredRoot.hasConfiguredPort
+    ? configuredRoot.port
+    : (currentHost?.port ?? "");
+  return matchesSchemeAndPort(parsed, {
+    configuredProtocol: configuredRoot.protocol,
+    currentProtocol: resolveCurrentProtocol(currentProtocol, currentHost),
+    expectedPort,
+    allowHttp: isLocalhostHostname(configuredRoot.hostname),
+  });
 }
 
 function matchPlatformShopSubdomain(
   parsed: URL,
   targetHostname: string,
-  configuredRoot: ParsedConfiguredRoot | null,
+  configuredRoot: ParsedHostSpec | null,
+  currentHost: ParsedHostSpec | null,
   currentProtocol?: string | null
 ): string | null {
   if (!configuredRoot) return null;
   const suffix = `.${configuredRoot.hostname}`;
   if (!targetHostname.endsWith(suffix)) return null;
   const sub = targetHostname.slice(0, -suffix.length);
-  if (!sub || sub.includes(".") || !SHOP_SUBDOMAIN_LABEL_RE.test(sub)) return null;
-  if (RESERVED_SUBDOMAINS.has(sub)) return null;
+  if (!sub || sub.includes(".") || !isValidSubdomainSyntax(sub)) return null;
 
-  const expectedProtocol =
-    configuredRoot.protocol ??
-    (currentProtocol === "http:" || currentProtocol === "https:" ? currentProtocol : null);
-  if (expectedProtocol) {
-    if (parsed.protocol !== expectedProtocol) return null;
-  } else {
-    const isLocalRoot =
-      configuredRoot.hostname === "localhost" || configuredRoot.hostname.endsWith(".localhost");
-    if (!isLocalRoot && parsed.protocol !== "https:") return null;
-  }
-
-  if (configuredRoot.port && effectiveUrlPort(parsed) !== configuredRoot.port) return null;
-  return sub;
+  const expectedPort = configuredRoot.hasConfiguredPort
+    ? configuredRoot.port
+    : (currentHost?.port ?? "");
+  const ok = matchesSchemeAndPort(parsed, {
+    configuredProtocol: configuredRoot.protocol,
+    currentProtocol: resolveCurrentProtocol(currentProtocol, currentHost),
+    expectedPort,
+    allowHttp: isLocalhostHostname(configuredRoot.hostname) && isLocalhostHostname(targetHostname),
+  });
+  return ok ? sub : null;
 }
 
 function isValidRootPlatformPathname(pathname: string): boolean {
@@ -428,16 +494,34 @@ export function sanitizeNotificationSiteLink(
     ) {
       return null;
     }
-    const targetHostname = normalizeHostname(parsed.hostname);
+    const targetHostname = parsed.hostname.toLowerCase().replace(/\.$/, "");
     if (!targetHostname) return null;
 
-    const currentHostname = normalizeHostname(opts?.currentHost);
-    const configuredRoot = parseConfiguredRootHost(opts?.rootHost);
-    const isSameSite = Boolean(currentHostname && targetHostname === currentHostname);
-    const isTrustedRoot = matchesTrustedRoot(parsed, targetHostname, configuredRoot);
+    const currentHost = parseHostSpec(opts?.currentHost, opts?.currentProtocol);
+    const configuredRoot = parseHostSpec(opts?.rootHost, opts?.currentProtocol);
+    const isSameSite = matchesSameSite(
+      parsed,
+      targetHostname,
+      currentHost,
+      configuredRoot,
+      opts?.currentProtocol
+    );
+    const isTrustedRoot = matchesTrustedRoot(
+      parsed,
+      targetHostname,
+      configuredRoot,
+      currentHost,
+      opts?.currentProtocol
+    );
     const crossShopSubdomain =
       !isSameSite && !isTrustedRoot
-        ? matchPlatformShopSubdomain(parsed, targetHostname, configuredRoot, opts?.currentProtocol)
+        ? matchPlatformShopSubdomain(
+            parsed,
+            targetHostname,
+            configuredRoot,
+            currentHost,
+            opts?.currentProtocol
+          )
         : null;
 
     if (!isSameSite && !isTrustedRoot && !crossShopSubdomain) {
@@ -497,17 +581,26 @@ function extractCrossShopNotificationLabel(
   }
   try {
     const parsed = new URL(sanitizedLink);
-    const targetHostname = normalizeHostname(parsed.hostname);
-    const currentHostname = normalizeHostname(opts?.currentHost);
-    const configuredRoot = parseConfiguredRootHost(opts?.rootHost);
+    const targetHostname = parsed.hostname.toLowerCase().replace(/\.$/, "");
+    const currentHost = parseHostSpec(opts?.currentHost, opts?.currentProtocol);
+    const configuredRoot = parseHostSpec(opts?.rootHost, opts?.currentProtocol);
     if (!targetHostname) return undefined;
-    if (currentHostname && targetHostname === currentHostname) return undefined;
-    if (matchesTrustedRoot(parsed, targetHostname, configuredRoot)) return undefined;
+    if (
+      matchesSameSite(parsed, targetHostname, currentHost, configuredRoot, opts?.currentProtocol)
+    ) {
+      return undefined;
+    }
+    if (
+      matchesTrustedRoot(parsed, targetHostname, configuredRoot, currentHost, opts?.currentProtocol)
+    ) {
+      return undefined;
+    }
     if (explicitName) return explicitName;
     const sub = matchPlatformShopSubdomain(
       parsed,
       targetHostname,
       configuredRoot,
+      currentHost,
       opts?.currentProtocol
     );
     return sub || targetHostname;
