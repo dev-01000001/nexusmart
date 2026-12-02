@@ -18,6 +18,7 @@ pdb:
   minAvailable: 1
 
 config:
+  SITE_ROOT_DOMAIN: "nexusmart.vn"
   SMTP_HOST: "smtp.resend.com"
   SMTP_PORT: "587"
   SMTP_USERNAME: "resend"

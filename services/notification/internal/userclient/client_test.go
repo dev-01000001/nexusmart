@@ -76,6 +76,7 @@ func TestClientGetShopOwnerAndGetUserContactWithAuthInterceptor(t *testing.T) {
 			FullName: "Nguyễn Chủ Shop",
 		},
 		site: &userv1.Site{
+			Subdomain:   "bach-dang",
 			PrimaryHost: "bach-dang.nexusmart.vn",
 			Status:      userv1.SiteStatus_SITE_STATUS_PUBLISHED,
 		},
@@ -121,10 +122,10 @@ func TestClientGetShopOwnerAndGetUserContactWithAuthInterceptor(t *testing.T) {
 		t.Fatalf("unexpected user contact: email=%q fullName=%q", email, fullName)
 	}
 
-	// 3. GetSitePrimaryHost must call public GetSiteByShop WITHOUT a token through auth.GRPCUnaryServerInterceptor.
-	host, err := client.GetSitePrimaryHost(context.Background(), "shop-42")
-	if err != nil || host != "bach-dang.nexusmart.vn" {
-		t.Fatalf("GetSitePrimaryHost with auth interceptor: host=%q err=%v", host, err)
+	// 3. GetSiteSubdomain must call public GetSiteByShop WITHOUT a token through auth.GRPCUnaryServerInterceptor.
+	sub, err := client.GetSiteSubdomain(context.Background(), "shop-42")
+	if err != nil || sub != "bach-dang" {
+		t.Fatalf("GetSiteSubdomain with auth interceptor: sub=%q err=%v", sub, err)
 	}
 
 	// 4. Transient error from UserService.GetShopInternal must propagate.
@@ -152,11 +153,19 @@ func (fakeSiteServer) GetSiteByShop(_ context.Context, req *userv1.GetSiteByShop
 	switch req.GetShopId() {
 	case "published":
 		return &userv1.GetSiteByShopResponse{Site: &userv1.Site{
-			PrimaryHost: " bach-dang.nexusmart.vn ",
+			Subdomain:   " bach-dang ",
+			PrimaryHost: "bach-dang.nexusmart.vn",
+			Status:      userv1.SiteStatus_SITE_STATUS_PUBLISHED,
+		}}, nil
+	case "custom-domain":
+		return &userv1.GetSiteByShopResponse{Site: &userv1.Site{
+			Subdomain:   "hanoi-knit",
+			PrimaryHost: "shop.hanoiknit.vn",
 			Status:      userv1.SiteStatus_SITE_STATUS_PUBLISHED,
 		}}, nil
 	case "draft":
 		return &userv1.GetSiteByShopResponse{Site: &userv1.Site{
+			Subdomain:   "draft",
 			PrimaryHost: "draft.nexusmart.vn",
 			Status:      userv1.SiteStatus_SITE_STATUS_DRAFT,
 		}}, nil
@@ -167,7 +176,7 @@ func (fakeSiteServer) GetSiteByShop(_ context.Context, req *userv1.GetSiteByShop
 	}
 }
 
-func TestGetSitePrimaryHost(t *testing.T) {
+func TestGetSiteSubdomain(t *testing.T) {
 	lis := bufconn.Listen(1 << 20)
 	srv := grpc.NewServer()
 	userv1.RegisterUserServiceServer(srv, fakeSiteServer{})
@@ -189,14 +198,15 @@ func TestGetSitePrimaryHost(t *testing.T) {
 		want    string
 		wantErr bool
 	}{
-		{"published", "bach-dang.nexusmart.vn", false},
+		{"published", "bach-dang", false},
+		{"custom-domain", "hanoi-knit", false},
 		{"draft", "", false},
 		{"missing", "", false},
 		{"", "", false},
 		{"broken", "", true},
 	}
 	for _, tc := range cases {
-		got, err := c.GetSitePrimaryHost(context.Background(), tc.shop)
+		got, err := c.GetSiteSubdomain(context.Background(), tc.shop)
 		if (err != nil) != tc.wantErr || got != tc.want {
 			t.Errorf("shop %q: got (%q, %v), want (%q, err=%v)", tc.shop, got, err, tc.want, tc.wantErr)
 		}

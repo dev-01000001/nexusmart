@@ -26,6 +26,7 @@ type Config struct {
 	SMTPPassword         string
 	UserGRPCAddr         string
 	WebBaseURL           string
+	SiteRootDomain       string // root domain for platform site links (<subdomain>.<SITE_ROOT_DOMAIN>)
 	SiteURLScheme        string // scheme of absolute order links to shop sites (https; dev http)
 	SiteURLPort          string // optional port appended to site hosts (dev only, e.g. 3300)
 	UserJWTPublicJWKS    string
@@ -43,6 +44,10 @@ func Load() Config {
 	if maxTries < 1 {
 		maxTries = 5
 	}
+	rootDomain := strings.Trim(strings.ToLower(strings.TrimSpace(env.EnvString("SITE_ROOT_DOMAIN", "nexusmart.localhost"))), ".")
+	if rootDomain == "" {
+		rootDomain = "nexusmart.localhost"
+	}
 	return Config{
 		ServiceName:          env.EnvString("SERVICE_NAME", "notification"),
 		GRPCPort:             env.EnvString("GRPC_PORT", "50058"),
@@ -59,6 +64,7 @@ func Load() Config {
 		SMTPPassword:         env.EnvString("SMTP_PASSWORD", ""),
 		UserGRPCAddr:         env.EnvString("USER_GRPC_ADDR", "user:50051"),
 		WebBaseURL:           strings.TrimRight(strings.TrimSpace(env.EnvString("WEB_BASE_URL", "http://localhost:3000")), "/"),
+		SiteRootDomain:       rootDomain,
 		SiteURLScheme:        env.EnvString("SITE_URL_SCHEME", "https"),
 		SiteURLPort:          env.EnvString("SITE_URL_PORT", ""),
 		UserJWTPublicJWKS:    env.EnvString("USER_JWT_PUBLIC_JWKS", ""),

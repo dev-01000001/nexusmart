@@ -105,8 +105,9 @@ func run() error {
 	if uc, ucErr := userclient.New(cfg.UserGRPCAddr, cfg.ServiceName, svcMgr); ucErr == nil {
 		userResolver = uc
 		svcOpts = append(svcOpts, service.WithSiteLinks(uc, service.SiteLinkConfig{
-			Scheme: cfg.SiteURLScheme,
-			Port:   cfg.SiteURLPort,
+			Scheme:     cfg.SiteURLScheme,
+			Port:       cfg.SiteURLPort,
+			RootDomain: cfg.SiteRootDomain,
 		}))
 		defer func() { _ = uc.Close() }()
 	} else {

@@ -33,10 +33,10 @@ func TestZaloPayNotificationContentAndEmails(t *testing.T) {
 		txChecker: &repo.inTx,
 	}
 	siteResolver := &stubSiteResolver{
-		hosts: map[string]string{"shop-zp": "binh-minh.nexusmart.vn"},
+		subdomains: map[string]string{"shop-zp": "binh-minh"},
 	}
 	svc := NewNotificationService(repo, mail, resolver, slog.New(slog.NewTextHandler(io.Discard, nil)),
-		WithSiteLinks(siteResolver, SiteLinkConfig{}))
+		WithSiteLinks(siteResolver, SiteLinkConfig{RootDomain: "nexusmart.vn"}))
 
 	// Verify helper retains VietQR & COD labels while adding ZaloPay (case-insensitive).
 	labelCases := []struct {

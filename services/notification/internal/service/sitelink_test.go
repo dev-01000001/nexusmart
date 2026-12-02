@@ -15,14 +15,14 @@ import (
 )
 
 type stubSiteResolver struct {
-	mu    sync.Mutex
-	hosts map[string]string
-	err   error
-	delay time.Duration
-	calls []string
+	mu         sync.Mutex
+	subdomains map[string]string
+	err        error
+	delay      time.Duration
+	calls      []string
 }
 
-func (r *stubSiteResolver) GetSitePrimaryHost(ctx context.Context, shopID string) (string, error) {
+func (r *stubSiteResolver) GetSiteSubdomain(ctx context.Context, shopID string) (string, error) {
 	r.mu.Lock()
 	r.calls = append(r.calls, shopID)
 	r.mu.Unlock()
@@ -36,7 +36,7 @@ func (r *stubSiteResolver) GetSitePrimaryHost(ctx context.Context, shopID string
 	if r.err != nil {
 		return "", r.err
 	}
-	return r.hosts[shopID], nil
+	return r.subdomains[shopID], nil
 }
 
 const (
@@ -75,8 +75,8 @@ func lastNotification(t *testing.T, repo *memRepo) store.Notification {
 }
 
 func TestStorefrontOrderLinksToSiteHost(t *testing.T) {
-	resolver := &stubSiteResolver{hosts: map[string]string{siteShopID: "bach-dang.nexusmart.vn"}}
-	svc, repo, mail := newSiteLinkService(t, resolver, SiteLinkConfig{})
+	resolver := &stubSiteResolver{subdomains: map[string]string{siteShopID: "bach-dang"}}
+	svc, repo, mail := newSiteLinkService(t, resolver, SiteLinkConfig{RootDomain: "nexusmart.vn"})
 
 	processOrderEvent(t, svc, "evt-site-created", "order.created", map[string]any{
 		"order_id": siteOrder, "order_code": "NM-1", "buyer_id": "buyer-site",
@@ -135,8 +135,8 @@ func TestStorefrontOrderLinksToSiteHost(t *testing.T) {
 }
 
 func TestSiteLinkSchemeAndPortFromConfig(t *testing.T) {
-	resolver := &stubSiteResolver{hosts: map[string]string{siteShopID: "Sai-Gon.nexusmart.localhost"}}
-	svc, repo, _ := newSiteLinkService(t, resolver, SiteLinkConfig{Scheme: "http", Port: "3300"})
+	resolver := &stubSiteResolver{subdomains: map[string]string{siteShopID: "Sai-Gon"}}
+	svc, repo, _ := newSiteLinkService(t, resolver, SiteLinkConfig{Scheme: "http", Port: "3300", RootDomain: "nexusmart.localhost"})
 
 	processOrderEvent(t, svc, "evt-dev", "order.shipped", map[string]any{
 		"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
@@ -157,7 +157,7 @@ func TestOrderWithoutPublishedSiteHasNoLink(t *testing.T) {
 	}{
 		{
 			name:     "marketplace order (no storefront_shop_id) skips lookup",
-			resolver: &stubSiteResolver{hosts: map[string]string{siteShopID: "bach-dang.nexusmart.vn"}},
+			resolver: &stubSiteResolver{subdomains: map[string]string{siteShopID: "bach-dang"}},
 			payload: map[string]any{
 				"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
 				"payment_method": "COD", "total_payable_vnd": 1000,
@@ -166,7 +166,7 @@ func TestOrderWithoutPublishedSiteHasNoLink(t *testing.T) {
 		},
 		{
 			name:     "storefront shop without PUBLISHED site",
-			resolver: &stubSiteResolver{hosts: map[string]string{}},
+			resolver: &stubSiteResolver{subdomains: map[string]string{}},
 			payload: map[string]any{
 				"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
 				"storefront_shop_id": siteShopID, "payment_method": "COD", "total_payable_vnd": 1000,
@@ -183,8 +183,17 @@ func TestOrderWithoutPublishedSiteHasNoLink(t *testing.T) {
 			wantCalls: 1,
 		},
 		{
-			name:     "malformed host is rejected",
-			resolver: &stubSiteResolver{hosts: map[string]string{siteShopID: "evil.com/path?x=1"}},
+			name:     "malformed subdomain with slash or custom domain is rejected",
+			resolver: &stubSiteResolver{subdomains: map[string]string{siteShopID: "evil.com/path?x=1"}},
+			payload: map[string]any{
+				"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
+				"storefront_shop_id": siteShopID, "payment_method": "COD", "total_payable_vnd": 1000,
+			},
+			wantCalls: 1,
+		},
+		{
+			name:     "dotted host returned as subdomain is rejected",
+			resolver: &stubSiteResolver{subdomains: map[string]string{siteShopID: "shop.hanoiknit.vn"}},
 			payload: map[string]any{
 				"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
 				"storefront_shop_id": siteShopID, "payment_method": "COD", "total_payable_vnd": 1000,
@@ -194,7 +203,7 @@ func TestOrderWithoutPublishedSiteHasNoLink(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			svc, repo, mail := newSiteLinkService(t, tc.resolver, SiteLinkConfig{})
+			svc, repo, mail := newSiteLinkService(t, tc.resolver, SiteLinkConfig{RootDomain: "nexusmart.vn"})
 			processOrderEvent(t, svc, "evt-nosite", "order.created", tc.payload)
 
 			n := lastNotification(t, repo)
@@ -215,8 +224,8 @@ func TestOrderWithoutPublishedSiteHasNoLink(t *testing.T) {
 }
 
 func TestSiteLookupTimeoutDoesNotBlockDelivery(t *testing.T) {
-	resolver := &stubSiteResolver{hosts: map[string]string{siteShopID: "bach-dang.nexusmart.vn"}, delay: time.Second}
-	svc, repo, mail := newSiteLinkService(t, resolver, SiteLinkConfig{LookupTimeout: 20 * time.Millisecond})
+	resolver := &stubSiteResolver{subdomains: map[string]string{siteShopID: "bach-dang"}, delay: time.Second}
+	svc, repo, mail := newSiteLinkService(t, resolver, SiteLinkConfig{RootDomain: "nexusmart.vn", LookupTimeout: 20 * time.Millisecond})
 
 	start := time.Now()
 	processOrderEvent(t, svc, "evt-slow", "order.cancelled", map[string]any{
@@ -267,36 +276,54 @@ func TestSiteOrderURL(t *testing.T) {
 	}
 }
 
-func TestStorefrontOrderLinksToCustomPrimaryHost(t *testing.T) {
-	resolver := &stubSiteResolver{hosts: map[string]string{siteShopID: "shop.hanoiknit.vn"}}
-	svc, repo, mail := newSiteLinkService(t, resolver, SiteLinkConfig{})
+// review run8 #13: notification always stores order links on the platform subdomain
+// (<subdomain>.<SITE_ROOT_DOMAIN>), never a custom primary domain, so web's notification
+// link trust filter displays "Xem chi tiết" from any trusted host (middleware 308-redirects
+// to the custom primary domain when active).
+func TestStorefrontOrderLinksUsePlatformSubdomainHost(t *testing.T) {
+	resolver := &stubSiteResolver{subdomains: map[string]string{siteShopID: "hanoi-knit"}}
+	svc, repo, mail := newSiteLinkService(t, resolver, SiteLinkConfig{
+		Scheme:     "https",
+		RootDomain: "nexusmartai.store",
+	})
 
-	processOrderEvent(t, svc, "evt-custom-created", "order.created", map[string]any{
+	processOrderEvent(t, svc, "evt-platform-created", "order.created", map[string]any{
 		"order_id": siteOrder, "order_code": "NM-CUSTOM-1", "buyer_id": "buyer-site",
 		"shop_id": siteShopID, "storefront_shop_id": siteShopID,
 		"payment_method": "VIETQR", "total_payable_vnd": 250000,
 	})
 
-	want := "https://shop.hanoiknit.vn/orders/" + siteOrder
+	want := "https://hanoi-knit.nexusmartai.store/orders/" + siteOrder
 	if got := lastNotification(t, repo).Link; got != want {
-		t.Fatalf("custom primary_host in-app link = %q, want %q", got, want)
+		t.Fatalf("platform subdomain in-app link = %q, want %q", got, want)
 	}
 	if len(mail.sent) != 1 || !strings.Contains(mail.sent[0].Body, want) {
-		t.Fatalf("custom primary_host email must contain %q, got %+v", want, mail.sent)
+		t.Fatalf("platform subdomain email must contain %q, got %+v", want, mail.sent)
 	}
 
 	groupID := "44444444-4444-4444-4444-444444444444"
-	processOrderEvent(t, svc, "evt-custom-paid-group", "payment.succeeded", map[string]any{
+	processOrderEvent(t, svc, "evt-platform-paid-group", "payment.succeeded", map[string]any{
 		"payment_id": "pay-custom-1", "order_group_id": groupID, "order_id": groupID,
 		"user_id": "buyer-site", "amount_vnd": 250000, "method": "VIETQR",
 		"provider_tx_id": "tx-custom-1", "storefront_shop_id": siteShopID,
 	})
-	wantList := "https://shop.hanoiknit.vn/orders"
+	wantList := "https://hanoi-knit.nexusmartai.store/orders"
 	if got := lastNotification(t, repo).Link; got != wantList {
-		t.Fatalf("custom primary_host group payment link = %q, want %q", got, wantList)
+		t.Fatalf("platform subdomain group payment link = %q, want %q", got, wantList)
 	}
 	if len(mail.sent) != 2 || !strings.Contains(mail.sent[1].Body, wantList) {
-		t.Fatalf("custom primary_host group email must contain %q, got %+v", wantList, mail.sent[1].Body)
+		t.Fatalf("platform subdomain group email must contain %q, got %+v", wantList, mail.sent[1].Body)
+	}
+
+	// Missing RootDomain fails closed (drops link rather than emitting an unqualified host).
+	svcNoRoot, repoNoRoot, _ := newSiteLinkService(t, resolver, SiteLinkConfig{Scheme: "https"})
+	processOrderEvent(t, svcNoRoot, "evt-no-root", "order.created", map[string]any{
+		"order_id": siteOrder, "order_code": "NM-NOROOT-1", "buyer_id": "buyer-site",
+		"shop_id": siteShopID, "storefront_shop_id": siteShopID,
+		"payment_method": "COD", "total_payable_vnd": 100000,
+	})
+	if got := lastNotification(t, repoNoRoot).Link; got != "" {
+		t.Fatalf("empty RootDomain must drop link, got %q", got)
 	}
 }
 
@@ -306,9 +333,9 @@ func TestBuyerSiteLinksPreserveSellerLinksAcrossOrderAndShipmentEvents(t *testin
 	repo.contacts["seller-both"] = store.UserContact{UserID: "seller-both", Email: "seller-both@nexusmart.local"}
 	repo.shopOwners[siteShopID] = store.ShopOwner{ShopID: siteShopID, OwnerUserID: "seller-both", ShopName: "Bạch Đằng"}
 	mail := &recordingMailer{txChecker: &repo.inTx}
-	resolver := &stubSiteResolver{hosts: map[string]string{siteShopID: "bach-dang.nexusmart.vn"}}
+	resolver := &stubSiteResolver{subdomains: map[string]string{siteShopID: "bach-dang"}}
 	svc := NewNotificationService(repo, mail, nil, slog.New(slog.NewTextHandler(io.Discard, nil)),
-		WithSiteLinks(resolver, SiteLinkConfig{}))
+		WithSiteLinks(resolver, SiteLinkConfig{RootDomain: "nexusmart.vn"}))
 
 	wantBuyer := "https://bach-dang.nexusmart.vn/orders/" + siteOrder
 	wantSeller := "/seller/orders/" + siteOrder

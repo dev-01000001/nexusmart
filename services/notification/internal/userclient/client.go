@@ -113,15 +113,16 @@ func (c *Client) GetShopOwner(ctx context.Context, shopID string) (string, strin
 	return strings.TrimSpace(resp.GetShop().GetOwnerUserId()), strings.TrimSpace(resp.GetShop().GetName()), nil
 }
 
-// SiteResolver resolves the public host of a shop's PUBLISHED site.
+// SiteResolver resolves the platform subdomain of a shop's PUBLISHED site.
 type SiteResolver interface {
-	// GetSitePrimaryHost returns the primary host (e.g. "bach-dang.nexusmart.vn") of the shop's
+	// GetSiteSubdomain returns the platform subdomain (e.g. "bach-dang") of the shop's
 	// PUBLISHED site, or "" with a nil error when the shop has no published site.
-	GetSitePrimaryHost(ctx context.Context, shopID string) (string, error)
+	GetSiteSubdomain(ctx context.Context, shopID string) (string, error)
 }
 
-// GetSitePrimaryHost calls the public UserService.GetSiteByShop RPC (no JWT required).
-func (c *Client) GetSitePrimaryHost(ctx context.Context, shopID string) (string, error) {
+// GetSiteSubdomain calls the public UserService.GetSiteByShop RPC (no JWT required)
+// and returns the site's platform subdomain regardless of whether a custom primary host is active.
+func (c *Client) GetSiteSubdomain(ctx context.Context, shopID string) (string, error) {
 	if c == nil || c.client == nil || strings.TrimSpace(shopID) == "" {
 		return "", nil
 	}
@@ -139,5 +140,5 @@ func (c *Client) GetSitePrimaryHost(ctx context.Context, shopID string) (string,
 	if site == nil || site.GetStatus() != userv1.SiteStatus_SITE_STATUS_PUBLISHED {
 		return "", nil
 	}
-	return strings.TrimSpace(site.GetPrimaryHost()), nil
+	return strings.TrimSpace(site.GetSubdomain()), nil
 }

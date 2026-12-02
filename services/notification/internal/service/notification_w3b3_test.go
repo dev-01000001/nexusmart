@@ -38,10 +38,10 @@ func TestOrderAddressUpdatedNotificationsLabelReprintFeesAndIdempotency(t *testi
 		txChecker: &repo.inTx,
 	}
 	siteResolver := &stubSiteResolver{
-		hosts: map[string]string{"shop-addr": "trang-an.nexusmart.vn"},
+		subdomains: map[string]string{"shop-addr": "trang-an"},
 	}
 	svc := NewNotificationService(repo, mail, resolver, slog.New(slog.NewJSONHandler(&logBuf, nil)),
-		WithSiteLinks(siteResolver, SiteLinkConfig{}))
+		WithSiteLinks(siteResolver, SiteLinkConfig{RootDomain: "nexusmart.vn"}))
 
 	// 1. shipment_recreated=true, fee increase (30.000 -> 45.000), tracking_code present.
 	// First simulate transient UserService.GetShop failure -> must return error and NOT mark processed_events.

@@ -61,3 +61,21 @@ func TestConfigLoadSMTPDefaults(t *testing.T) {
 		t.Fatalf("expected empty default SMTP credentials, got user=%q pass_len=%d", cfg.SMTPUsername, len(cfg.SMTPPassword))
 	}
 }
+
+func TestConfigLoadSiteRootDomain(t *testing.T) {
+	t.Run("default when unset", func(t *testing.T) {
+		t.Setenv("SITE_ROOT_DOMAIN", "")
+		cfg := Load()
+		if cfg.SiteRootDomain != "nexusmart.localhost" {
+			t.Fatalf("SiteRootDomain = %q, want nexusmart.localhost", cfg.SiteRootDomain)
+		}
+	})
+
+	t.Run("normalizes case, spaces, and outer dots", func(t *testing.T) {
+		t.Setenv("SITE_ROOT_DOMAIN", " .NexusMartAI.Store. ")
+		cfg := Load()
+		if cfg.SiteRootDomain != "nexusmartai.store" {
+			t.Fatalf("SiteRootDomain = %q, want nexusmartai.store", cfg.SiteRootDomain)
+		}
+	})
+}

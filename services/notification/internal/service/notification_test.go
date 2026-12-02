@@ -1006,10 +1006,10 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 	repo := newMemRepo()
 	mail := &recordingMailer{}
 	siteResolver := &stubSiteResolver{
-		hosts: map[string]string{"shop-1": "shop-1.nexusmart.vn"},
+		subdomains: map[string]string{"shop-1": "shop-1"},
 	}
 	svc := NewNotificationService(repo, mail, nil, slog.New(slog.NewTextHandler(io.Discard, nil)),
-		WithSiteLinks(siteResolver, SiteLinkConfig{}))
+		WithSiteLinks(siteResolver, SiteLinkConfig{RootDomain: "nexusmart.vn"}))
 
 	mustSend := func(eventID, eventType string, payload map[string]any) store.Notification {
 		t.Helper()

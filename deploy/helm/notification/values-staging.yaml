@@ -17,6 +17,7 @@ pdb:
   enabled: false
 
 config:
+  SITE_ROOT_DOMAIN: "staging.nexusmart.local"
   SMTP_HOST: "mailpit"
   SMTP_PORT: "1025"
   SMTP_FROM: "no-reply@staging.nexusmart.local"

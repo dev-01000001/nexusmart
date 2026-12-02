@@ -27,10 +27,10 @@ func TestUCS04_OrderPreparingNotification(t *testing.T) {
 		txChecker: &repo.inTx,
 	}
 	siteResolver := &stubSiteResolver{
-		hosts: map[string]string{"shop-prep": "gomsuprep.nexusmart.vn"},
+		subdomains: map[string]string{"shop-prep": "gomsuprep"},
 	}
 	svc := NewNotificationService(repo, mail, resolver, slog.New(slog.NewJSONHandler(&logBuf, nil)),
-		WithSiteLinks(siteResolver, SiteLinkConfig{}))
+		WithSiteLinks(siteResolver, SiteLinkConfig{RootDomain: "nexusmart.vn"}))
 
 	payload, _ := json.Marshal(map[string]any{
 		"order_id":           "ord-prep-1",

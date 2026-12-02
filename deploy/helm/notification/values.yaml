@@ -110,6 +110,7 @@ config:
   SMTP_FROM: "no-reply@nexusmart.local"
   USER_GRPC_ADDR: "user:50051"
   WEB_BASE_URL: "https://nexusmart.local"
+  SITE_ROOT_DOMAIN: "nexusmart.local"
   SITE_URL_SCHEME: "https"
   SITE_URL_PORT: ""
   OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"

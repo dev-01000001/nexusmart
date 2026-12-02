@@ -22,12 +22,18 @@ const defaultSiteLookupTimeout = 2 * time.Second
 // hostnamePattern accepts lowercase DNS hostnames with at least one dot (e.g. "bach-dang.nexusmart.vn").
 var hostnamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
+// subdomainLabelPattern accepts a single lowercase DNS label (1..63 chars, no dots).
+var subdomainLabelPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
 // SiteLinkConfig controls how absolute order links to shop sites are built.
 type SiteLinkConfig struct {
 	// Scheme is "https" (default) or "http" (local dev).
 	Scheme string
 	// Port is appended to the site host when non-empty (local dev, e.g. "3300").
 	Port string
+	// RootDomain is the platform site root domain (SITE_ROOT_DOMAIN, e.g. "nexusmart.localhost"
+	// or "nexusmartai.store") combined with the shop's subdomain into "<subdomain>.<RootDomain>".
+	RootDomain string
 	// LookupTimeout bounds the UserService site lookup; defaults to 2s.
 	LookupTimeout time.Duration
 }
@@ -35,7 +41,9 @@ type SiteLinkConfig struct {
 // Option customizes a NotificationService.
 type Option func(*NotificationService)
 
-// WithSiteLinks enables absolute order links on the site host where the order was placed.
+// WithSiteLinks enables absolute order links on the platform site host (<subdomain>.<RootDomain>)
+// where the order was placed. Web middleware 308-redirects to a verified custom primary domain when
+// active, while web's notification link trust boundary always accepts platform subdomain hosts.
 // Without it (or when the order has no PUBLISHED site) order notifications carry no link.
 func WithSiteLinks(resolver userclient.SiteResolver, cfg SiteLinkConfig) Option {
 	return func(s *NotificationService) {
@@ -47,13 +55,31 @@ func WithSiteLinks(resolver userclient.SiteResolver, cfg SiteLinkConfig) Option 
 		if n, err := strconv.Atoi(port); err != nil || n <= 0 || n > 65535 {
 			port = ""
 		}
+		rootDomain := strings.Trim(strings.ToLower(strings.TrimSpace(cfg.RootDomain)), ".")
+		if h, _, err := net.SplitHostPort(rootDomain); err == nil {
+			rootDomain = strings.Trim(h, ".")
+		}
 		timeout := cfg.LookupTimeout
 		if timeout <= 0 {
 			timeout = defaultSiteLookupTimeout
 		}
 		s.siteResolver = resolver
-		s.siteLinks = SiteLinkConfig{Scheme: scheme, Port: port, LookupTimeout: timeout}
+		s.siteLinks = SiteLinkConfig{Scheme: scheme, Port: port, RootDomain: rootDomain, LookupTimeout: timeout}
 	}
+}
+
+// platformHost combines a single-label shop subdomain with RootDomain ("<subdomain>.<RootDomain>").
+func (c SiteLinkConfig) platformHost(subdomain string) string {
+	sub := strings.ToLower(strings.TrimSpace(subdomain))
+	root := strings.Trim(strings.ToLower(strings.TrimSpace(c.RootDomain)), ".")
+	if sub == "" || root == "" || !subdomainLabelPattern.MatchString(sub) {
+		return ""
+	}
+	host := sub + "." + root
+	if !hostnamePattern.MatchString(host) {
+		return ""
+	}
+	return host
 }
 
 // siteOrderURL builds "<scheme>://<host>[:port]/orders/<orderID>" or "" when host/order are unusable.
@@ -173,15 +199,16 @@ func (s *NotificationService) resolveOrderURL(ctx context.Context, orderID, orde
 
 	lookupCtx, cancel := context.WithTimeout(ctx, s.siteLinks.LookupTimeout)
 	defer cancel()
-	host, err := s.siteResolver.GetSitePrimaryHost(lookupCtx, shopID)
+	subdomain, err := s.siteResolver.GetSiteSubdomain(lookupCtx, shopID)
 	if err != nil {
-		s.logger.WarnContext(ctx, "failed to resolve site host for order link",
+		s.logger.WarnContext(ctx, "failed to resolve site subdomain for order link",
 			slog.String("order_id", orderID),
 			slog.String("shop_id", shopID),
 			slog.String("error", err.Error()),
 		)
 		return ""
 	}
+	host := s.siteLinks.platformHost(subdomain)
 	if listOnly || targetOrderID == "" {
 		return s.siteLinks.siteOrdersListURL(host)
 	}

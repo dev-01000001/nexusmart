@@ -35,10 +35,10 @@ func TestReturnUpdatedNotificationsBuyerAndSellerAllStatuses(t *testing.T) {
 		txChecker: &repo.inTx,
 	}
 	siteResolver := &stubSiteResolver{
-		hosts: map[string]string{"shop-ret": "bach-dang.nexusmart.vn"},
+		subdomains: map[string]string{"shop-ret": "bach-dang"},
 	}
 	svc := NewNotificationService(repo, mail, resolver, slog.New(slog.NewTextHandler(io.Discard, nil)),
-		WithSiteLinks(siteResolver, SiteLinkConfig{}))
+		WithSiteLinks(siteResolver, SiteLinkConfig{RootDomain: "nexusmart.vn"}))
 
 	// 1. Out-of-order: order.return_updated missing buyer_id/shop_id before order.created MUST fail and NOT record processed_events.
 	oooPayload, _ := json.Marshal(map[string]any{
@@ -185,10 +185,10 @@ func TestPaymentRefundSettledNotification(t *testing.T) {
 		emails: map[string]string{"buyer-ref": "buyer-ref@nexusmart.local"},
 	}
 	siteResolver := &stubSiteResolver{
-		hosts: map[string]string{"shop-1": "bach-dang.nexusmart.vn"},
+		subdomains: map[string]string{"shop-1": "bach-dang"},
 	}
 	svc := NewNotificationService(repo, mail, resolver, slog.New(slog.NewTextHandler(io.Discard, nil)),
-		WithSiteLinks(siteResolver, SiteLinkConfig{}))
+		WithSiteLinks(siteResolver, SiteLinkConfig{RootDomain: "nexusmart.vn"}))
 
 	// Seed order_participants for single-shop order and multi-shop group.
 	repo.participants["ord-ref-1"] = store.OrderParticipant{OrderID: "ord-ref-1", BuyerID: "buyer-ref", ShopID: "shop-1", CheckoutGroupID: "grp-single", StorefrontShopID: "shop-1"}

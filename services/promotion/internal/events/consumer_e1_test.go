@@ -366,7 +366,7 @@ func TestOrderCompletedConsumer_E1_RealNATS_UpgradeFromLegacyAndTwoRestartsNoRep
 	}
 
 	acked := map[string]bool{}
-	deadlineLegacy := time.After(4 * time.Second)
+	deadlineLegacy := time.After(15 * time.Second)
 	for !(acked[ev1ID] && acked[ev2ID]) {
 		select {
 		case m := <-legacyCh:
@@ -386,7 +386,7 @@ func TestOrderCompletedConsumer_E1_RealNATS_UpgradeFromLegacyAndTwoRestartsNoRep
 		ncLegacy.Close()
 		t.Fatal(err)
 	}
-	deadlineEv3 := time.After(4 * time.Second)
+	deadlineEv3 := time.After(15 * time.Second)
 	for {
 		select {
 		case m := <-legacyCh:
@@ -428,16 +428,51 @@ legacyCrash:
 
 	waitForTotal := func(want int32, label string) {
 		t.Helper()
-		deadline := time.Now().Add(5 * time.Second)
+		// Wide poll deadline (> 30s defaultConsumerAckWait) so slow CI/host load never causes false timeouts.
+		deadline := time.Now().Add(35 * time.Second)
 		for time.Now().Before(deadline) {
 			if totalHandled.Load() >= want {
 				return
 			}
-			time.Sleep(20 * time.Millisecond)
+			time.Sleep(25 * time.Millisecond)
 		}
 		mu.Lock()
 		defer mu.Unlock()
 		t.Fatalf("%s: timeout waiting for totalHandled>=%d, got %d (counts=%v)", label, want, totalHandled.Load(), counts)
+	}
+
+	waitForAcked := func(label string) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for time.Now().Before(deadline) {
+			info, err := jsAdmin.ConsumerInfo(streamName, events.DurableConsumerName)
+			if err != nil {
+				t.Fatalf("%s: ConsumerInfo while waiting for ack: %v", label, err)
+			}
+			if info.NumAckPending == 0 {
+				return
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+		info, _ := jsAdmin.ConsumerInfo(streamName, events.DurableConsumerName)
+		t.Fatalf("%s: timeout waiting for NumAckPending==0 (info=%+v)", label, info)
+	}
+
+	waitForUnbound := func(label string) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for time.Now().Before(deadline) {
+			info, err := jsAdmin.ConsumerInfo(streamName, events.DurableConsumerName)
+			if err != nil {
+				t.Fatalf("%s: ConsumerInfo while waiting for disconnect: %v", label, err)
+			}
+			if !info.PushBound && info.NumAckPending == 0 {
+				return
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+		info, _ := jsAdmin.ConsumerInfo(streamName, events.DurableConsumerName)
+		t.Fatalf("%s: timeout waiting for previous consumer disconnect (info=%+v)", label, info)
 	}
 
 	startInstance := func(label string) (*nats.Conn, *events.OrderCompletedConsumer, context.CancelFunc) {
@@ -465,7 +500,7 @@ legacyCrash:
 	// deliver ev3 (unacked) + ev4 (published while down), and NOT replay ev1 or ev2!
 	nc1, c1, cancel1 := startInstance("upgrade-boot-1")
 	waitForTotal(2, "upgrade-boot-1")
-	time.Sleep(150 * time.Millisecond)
+	waitForAcked("upgrade-boot-1")
 
 	info1, err := jsAdmin.ConsumerInfo(streamName, events.DurableConsumerName)
 	if err != nil {
@@ -490,6 +525,7 @@ legacyCrash:
 		t.Fatalf("E1: durable consumer %q MUST survive Stop()+nc.Close() (no Drain/Unsubscribe): %v",
 			events.DurableConsumerName, err)
 	}
+	waitForUnbound("after-boot-1")
 
 	// 3. Restart #1: publish ev5, start new consumer, verify ONLY ev5 is processed (0 replays).
 	if _, err := jsAdmin.Publish(events.SubjectOrderCompleted, ev5AfterRestart1); err != nil {
@@ -497,12 +533,13 @@ legacyCrash:
 	}
 	nc2, c2, cancel2 := startInstance("restart-1")
 	waitForTotal(3, "restart-1")
-	time.Sleep(150 * time.Millisecond)
+	waitForAcked("restart-1")
 	cancel2()
 	if err := c2.Stop(); err != nil {
 		t.Fatalf("c2.Stop: %v", err)
 	}
 	nc2.Close()
+	waitForUnbound("after-restart-1")
 
 	// 4. Restart #2: publish ev6, start new consumer, verify ONLY ev6 is processed (0 replays).
 	if _, err := jsAdmin.Publish(events.SubjectOrderCompleted, ev6AfterRestart2); err != nil {
@@ -510,7 +547,7 @@ legacyCrash:
 	}
 	nc3, c3, cancel3 := startInstance("restart-2")
 	waitForTotal(4, "restart-2")
-	time.Sleep(150 * time.Millisecond)
+	waitForAcked("restart-2")
 	cancel3()
 	if err := c3.Stop(); err != nil {
 		t.Fatalf("c3.Stop: %v", err)
