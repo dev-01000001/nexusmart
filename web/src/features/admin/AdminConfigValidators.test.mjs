@@ -493,22 +493,26 @@ describe("AdminConfigValidators — banned-keywords rescan & search reindex", ()
     assert.ok(panelSrc.includes("resolvePaymentMethodCredentialBadge(cfg)"));
   });
 
-  test("manager-17: formatPaymentCredentialPreview renders human-readable Vietnamese without raw key=value or mock mode", () => {
+  test("manager-17 & run10 #1: formatPaymentCredentialPreview localizes [REDACTED]/[EMPTY] and hides mock mode", () => {
     assert.equal(
       formatPaymentCredentialPreview("mode=mock bank=970422 acc=****7890"),
       "Ngân hàng 970422 · Tài khoản ****7890"
     );
     assert.equal(
-      formatPaymentCredentialPreview("mode=mock app_id=1 key1=**** key2=****"),
-      "Mã ứng dụng 1 · Khóa 1 **** · Khóa 2 ****"
+      formatPaymentCredentialPreview("mode=mock app_id=1 key1=[REDACTED] key2=[REDACTED]"),
+      "Mã ứng dụng 1 · Khóa 1: đã cấu hình · Khóa 2: đã cấu hình"
     );
     assert.equal(
-      formatPaymentCredentialPreview("mode=payos client_id=***89ab"),
-      "Đối tác PayOS · Mã đối tác ***89ab"
+      formatPaymentCredentialPreview("mode=sandbox app_id=2553 key1=[REDACTED] key2=[EMPTY]"),
+      "Môi trường thử nghiệm · Mã ứng dụng 2553 · Khóa 1: đã cấu hình · Khóa 2: chưa cấu hình"
     );
     assert.equal(
-      formatPaymentCredentialPreview("mode=sepay bank=VCB token=***abcd"),
-      "Đối tác SePay · Ngân hàng VCB · Mã xác thực ***abcd"
+      formatPaymentCredentialPreview("mode=payos client_id=[REDACTED]"),
+      "Đối tác PayOS · Mã đối tác: đã cấu hình"
+    );
+    assert.equal(
+      formatPaymentCredentialPreview("mode=sepay bank=VCB token=[REDACTED]"),
+      "Đối tác SePay · Ngân hàng VCB · Mã xác thực: đã cấu hình"
     );
     assert.equal(formatPaymentCredentialPreview("mode=sepay (unconfigured)"), "Đối tác SePay");
     assert.equal(
@@ -516,6 +520,10 @@ describe("AdminConfigValidators — banned-keywords rescan & search reindex", ()
       "Môi trường thử nghiệm"
     );
     assert.equal(formatPaymentCredentialPreview("mode=mock custom_key=abc"), "custom_key=abc");
+    assert.equal(
+      formatPaymentCredentialPreview("mode=mock custom_secret=[REDACTED]"),
+      "custom_secret: đã cấu hình"
+    );
     assert.equal(formatPaymentCredentialPreview("mode=mock"), "");
     assert.equal(formatPaymentCredentialPreview(""), "");
     assert.equal(formatPaymentCredentialPreview(null), "");

@@ -227,8 +227,13 @@ function AdminOverviewContent({
       const sid = extractLedgerAccountShopId(acc.account_code);
       if (sid) ids.push(sid);
     }
+    for (const log of auditLogs.slice(0, 6)) {
+      if ((log.target_type ?? "").trim().toLowerCase() === "shop" && log.target_id) {
+        ids.push(log.target_id);
+      }
+    }
     return ids;
-  }, [needsReviewOrders, escalatedReturns, pendingProducts, orders, ledger]);
+  }, [needsReviewOrders, escalatedReturns, pendingProducts, orders, ledger, auditLogs]);
 
   const { shopNames: shopNameRecord, getShopName } = useAdminShopNames(visibleShopIds, {
     initialNames: initialShopNames,

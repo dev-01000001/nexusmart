@@ -764,7 +764,14 @@ export function formatPaymentCredentialPreview(raw: string | null | undefined): 
         continue;
       }
       const keyLabel = PAYMENT_PREVIEW_KEY_LABELS[lowerKey];
-      parts.push(keyLabel ? `${keyLabel} ${value}` : token);
+      const upperVal = value.toUpperCase();
+      if (upperVal === "[REDACTED]") {
+        parts.push(`${keyLabel ?? key}: đã cấu hình`);
+      } else if (upperVal === "[EMPTY]") {
+        parts.push(`${keyLabel ?? key}: chưa cấu hình`);
+      } else {
+        parts.push(keyLabel ? `${keyLabel} ${value}` : token);
+      }
     } else if (token.toLowerCase() === "(unconfigured)") {
       continue;
     } else {

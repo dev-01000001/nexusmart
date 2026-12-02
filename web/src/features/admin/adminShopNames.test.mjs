@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ADMIN_SHOP_NAMES_MAX_IDS,
+  applyAdminShopNameLookupResult,
+  chunkAdminShopNameIds,
   extractAuditLogTargetName,
   formatAdminShopLabel,
   parseAdminShopNameIds,
@@ -61,4 +63,30 @@ test("manager-14: extractAuditLogTargetName uses resolved shop name or audit JSO
     ),
     ""
   );
+});
+
+test("run10 #3: chunkAdminShopNameIds batches >50 IDs and applyAdminShopNameLookupResult caches null only for 404 missing without overwriting resolved names", () => {
+  const ids65 = Array.from({ length: 65 }, (_, i) => `shop-${i}`);
+  const batches = chunkAdminShopNameIds(ids65);
+  assert.deepEqual(
+    batches.map((b) => b.length),
+    [ADMIN_SHOP_NAMES_MAX_IDS, 15]
+  );
+  assert.equal(batches[0][0], "shop-0");
+  assert.equal(batches[1][14], "shop-64");
+
+  const cache = new Map([["shop-known", "Gốm Men Lam"]]);
+  const added = applyAdminShopNameLookupResult(cache, {
+    names: { "shop-ok": "Xưởng Dệt Bạch Đằng" },
+    missing: ["shop-404", "shop-known"],
+  });
+
+  assert.deepEqual(added, { "shop-ok": "Xưởng Dệt Bạch Đằng" });
+  assert.equal(cache.get("shop-ok"), "Xưởng Dệt Bạch Đằng");
+  assert.equal(cache.get("shop-404"), null);
+  assert.equal(cache.has("shop-404"), true);
+  // Existing resolved name must never be overwritten by missing
+  assert.equal(cache.get("shop-known"), "Gốm Men Lam");
+  // Transient 503/429 ID (absent from both names and missing) must NOT be poisoned into cache
+  assert.equal(cache.has("shop-503"), false);
 });

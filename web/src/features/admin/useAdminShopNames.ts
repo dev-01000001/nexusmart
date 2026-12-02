@@ -3,9 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { useAdminCapability } from "./AdminUserContext";
-import { formatAdminShopLabel, parseAdminShopNameIds } from "./adminShopNames";
+import {
+  applyAdminShopNameLookupResult,
+  chunkAdminShopNameIds,
+  formatAdminShopLabel,
+  parseAdminShopNameIds,
+} from "./adminShopNames";
 
-// null = already attempted and unresolved (403/404/error); avoid repeated fetches in the same session.
+// null = confirmed 404 from upstream (`missing`); transient errors are never cached so later renders retry.
 const shopNameCache = new Map<string, string | null>();
 
 export function useAdminShopNames(
@@ -23,27 +28,26 @@ export function useAdminShopNames(
       if (id && name.trim()) shopNameCache.set(id, name.trim());
     }
     if (!enabled || !idKey) return;
-    const missing = parseAdminShopNameIds(idKey.split(",").filter((id) => !shopNameCache.has(id)));
-    if (missing.length === 0) return;
+    const uncached = idKey.split(",").filter((id) => !shopNameCache.has(id));
+    if (uncached.length === 0) return;
 
     let cancelled = false;
-    void api<{ names?: Record<string, string> }>(
-      `/api/admin/shops/names?ids=${encodeURIComponent(missing.join(","))}`
-    )
-      .then((res) => {
-        const added: Record<string, string> = {};
-        for (const id of missing) {
-          const name = res?.names?.[id]?.trim() || null;
-          shopNameCache.set(id, name);
-          if (name) added[id] = name;
+    void (async () => {
+      for (const batch of chunkAdminShopNameIds(uncached)) {
+        if (cancelled) break;
+        try {
+          const res = await api<{ names?: Record<string, string>; missing?: string[] }>(
+            `/api/admin/shops/names?ids=${encodeURIComponent(batch.join(","))}`
+          );
+          const added = applyAdminShopNameLookupResult(shopNameCache, res ?? {});
+          if (!cancelled && Object.keys(added).length > 0) {
+            setFetched((prev) => ({ ...prev, ...added }));
+          }
+        } catch {
+          // Transient/auth error: leave cache untouched so resolved names stay intact and missing IDs retry later.
         }
-        if (!cancelled && Object.keys(added).length > 0) {
-          setFetched((prev) => ({ ...prev, ...added }));
-        }
-      })
-      .catch(() => {
-        for (const id of missing) shopNameCache.set(id, null);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };

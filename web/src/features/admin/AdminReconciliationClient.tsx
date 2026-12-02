@@ -3737,8 +3737,10 @@ function ReconciliationContent({
                       <DetailItem label="Mã vận đơn" numeric>
                         {drawerTarget.order.tracking_code || EMPTY_DASH}
                       </DetailItem>
-                      <DetailItem label="Cửa hàng" numeric>
-                        {drawerTarget.order.shop_id}
+                      <DetailItem label="Cửa hàng">
+                        <span title={drawerTarget.order.shop_id}>
+                          {getShopName(drawerTarget.order.shop_id)}
+                        </span>
                       </DetailItem>
                       <DetailItem label="Khách hàng" numeric>
                         {drawerTarget.order.buyer_id}

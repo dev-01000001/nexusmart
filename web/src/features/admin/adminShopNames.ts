@@ -24,6 +24,41 @@ export function parseAdminShopNameIds(
   return ids;
 }
 
+export function chunkAdminShopNameIds(
+  ids: readonly string[],
+  batchSize = ADMIN_SHOP_NAMES_MAX_IDS
+): string[][] {
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += batchSize) {
+    batches.push(ids.slice(i, i + batchSize));
+  }
+  return batches;
+}
+
+/**
+ * Merges a `/api/admin/shops/names` response (`{ names, missing }`) into the session cache.
+ * Only confirmed 404 IDs in `missing` are recorded as `null`, and an already-resolved name is never overwritten.
+ */
+export function applyAdminShopNameLookupResult(
+  cache: Map<string, string | null>,
+  result: { names?: Readonly<Record<string, string>> | null; missing?: readonly string[] | null }
+): Record<string, string> {
+  const added: Record<string, string> = {};
+  for (const [rawId, rawName] of Object.entries(result.names ?? {})) {
+    const id = rawId.trim();
+    const name = typeof rawName === "string" ? rawName.trim() : "";
+    if (!id || !name) continue;
+    cache.set(id, name);
+    added[id] = name;
+  }
+  for (const rawId of result.missing ?? []) {
+    const id = typeof rawId === "string" ? rawId.trim() : "";
+    if (!id || cache.get(id)) continue;
+    cache.set(id, null);
+  }
+  return added;
+}
+
 export function formatAdminShopLabel(
   shopId: string | null | undefined,
   names?: Readonly<Record<string, string>> | Map<string, string> | null,
