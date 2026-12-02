@@ -4,6 +4,8 @@ import {
   validateAssistantMessages,
   type AssistantChatInputMessage,
   type AssistantMessage,
+  type AssistantPendingCartAction,
+  type AssistantProductCard,
 } from "./assistantTypes.ts";
 
 export const MAX_ASSISTANT_CONVERSATION_ID_LENGTH = 120;
@@ -399,7 +401,7 @@ export function reconcilePendingCartActionsAfterToolResult<
 >(
   messages: T[],
   event: CartToolResultEventLike,
-  opts: { cartAdded: boolean; wasConfirmedTurn?: boolean }
+  opts: { cartAdded: boolean; wasConfirmedTurn?: boolean; addedStatusMessage?: string }
 ): T[] {
   const hasAnyPending = messages.some((m) =>
     m.pendingCartActions?.some((a) => a.status === "pending")
@@ -407,6 +409,7 @@ export function reconcilePendingCartActionsAfterToolResult<
   if (!hasAnyPending) return messages;
 
   if (opts.cartAdded) {
+    const addedMessage = opts.addedStatusMessage || "Đã thêm vào giỏ hàng.";
     return messages.map((m) =>
       m.pendingCartActions?.some((a) => a.status === "pending")
         ? {
@@ -416,7 +419,7 @@ export function reconcilePendingCartActionsAfterToolResult<
                 ? {
                     ...a,
                     status: "added" as const,
-                    statusMessage: "Đã thêm vào giỏ hàng.",
+                    statusMessage: addedMessage,
                   }
                 : a
             ),
@@ -452,4 +455,44 @@ export function reconcilePendingCartActionsAfterToolResult<
         }
       : m
   );
+}
+
+/**
+ * Reconciles prior pending cart cards and decides which product/cart cards to render on the
+ * current assistant reply. On a confirmed turn where `add_to_cart` succeeded and updated an
+ * existing pending card, suppresses duplicate cart/product cards on the current turn's reply
+ * (keeping the reply text and `/cart` link); if no pending card existed (e.g. after reload),
+ * keeps the extracted cards so the buyer still sees the result.
+ */
+export function resolveCartCardsAfterToolResult<
+  T extends Pick<AssistantMessage, "pendingCartActions">,
+>(
+  messages: T[],
+  event: CartToolResultEventLike,
+  opts: {
+    cartAdded: boolean;
+    wasConfirmedTurn?: boolean;
+    extractedProducts: AssistantProductCard[];
+    extractedPendingCartActions: AssistantPendingCartAction[];
+  }
+): {
+  messages: T[];
+  productsForCurrentTurn: AssistantProductCard[];
+  cartActionsForCurrentTurn: AssistantPendingCartAction[];
+} {
+  const addedStatusMessage = opts.extractedPendingCartActions.find(
+    (a) => a.status === "added" && a.statusMessage
+  )?.statusMessage;
+  const reconciled = reconcilePendingCartActionsAfterToolResult(messages, event, {
+    cartAdded: opts.cartAdded,
+    wasConfirmedTurn: opts.wasConfirmedTurn,
+    addedStatusMessage,
+  });
+  const suppressDuplicateCards =
+    opts.wasConfirmedTurn === true && opts.cartAdded && reconciled !== messages;
+  return {
+    messages: reconciled,
+    productsForCurrentTurn: suppressDuplicateCards ? [] : opts.extractedProducts,
+    cartActionsForCurrentTurn: suppressDuplicateCards ? [] : opts.extractedPendingCartActions,
+  };
 }

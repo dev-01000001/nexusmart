@@ -13,6 +13,7 @@ import {
   formatCartFailureReason,
   hasPendingCartConfirmation,
   reconcilePendingCartActionsAfterToolResult,
+  resolveCartCardsAfterToolResult,
 } from "./buyerChatRequest.ts";
 import {
   extractToolCardData,
@@ -1386,4 +1387,132 @@ test("run8 #3: reconcilePendingCartActionsAfterToolResult moves pending cart car
     formatCartFailureReason("không tìm thấy phân loại sản phẩm (SKU) hợp lệ"),
     "Không tìm thấy phân loại sản phẩm (SKU) hợp lệ."
   );
+});
+
+test("round 18: resolveCartCardsAfterToolResult suppresses duplicate cart/product cards on confirmed turn when a prior pending card was updated, and keeps cards when no pending card exists", () => {
+  const addedCard = {
+    id: "cart-2",
+    skuId: "sku-at02-b4",
+    productName: "Ấm trà men lam Bát Tràng",
+    variantLabel: "Xanh ngọc",
+    priceVnd: 450000,
+    quantity: 1,
+    status: "added",
+    statusMessage: "Đã thêm vào giỏ hàng.",
+  };
+  const extractedProducts = [
+    {
+      id: "prod-at02",
+      slug: "am-tra-men-lam",
+      name: "Ấm trà men lam Bát Tràng",
+      priceVnd: 450000,
+      href: "/products/am-tra-men-lam",
+    },
+  ];
+  const addOkEvent = {
+    name: "add_to_cart",
+    ok: true,
+    data: { sku_id: "sku-at02-b4", quantity: 1, cart: {} },
+  };
+
+  // 1. Confirmed turn WITH a prior pending card -> updates prior card to "added" and suppresses duplicate cards on current reply
+  const messagesWithPending = [
+    { id: "u1", role: "user", content: "Thêm mã SKU GML-AT02-B4 vào giỏ" },
+    {
+      id: "a1",
+      role: "assistant",
+      content: "Bạn xác nhận thêm sản phẩm này vào giỏ nhé?",
+      pendingCartActions: [
+        {
+          id: "cart-1",
+          skuId: "sku-at02-b4",
+          productName: "Ấm trà men lam Bát Tràng",
+          variantLabel: "Xanh ngọc",
+          priceVnd: 450000,
+          quantity: 1,
+          status: "pending",
+        },
+      ],
+    },
+    { id: "u2", role: "user", content: "có" },
+    { id: "a2", role: "assistant", content: "" },
+  ];
+
+  const confirmedWithPending = resolveCartCardsAfterToolResult(messagesWithPending, addOkEvent, {
+    cartAdded: true,
+    wasConfirmedTurn: true,
+    extractedProducts,
+    extractedPendingCartActions: [addedCard],
+  });
+  assert.equal(confirmedWithPending.messages[1].pendingCartActions[0].status, "added");
+  assert.equal(
+    confirmedWithPending.messages[1].pendingCartActions[0].statusMessage,
+    "Đã thêm vào giỏ hàng."
+  );
+  assert.deepEqual(confirmedWithPending.cartActionsForCurrentTurn, []);
+  assert.deepEqual(confirmedWithPending.productsForCurrentTurn, []);
+
+  // Clamped-to-stock message from server is preserved on the updated prior card
+  const clampedCard = {
+    ...addedCard,
+    statusMessage: "Đã thêm số lượng tối đa còn sẵn vào giỏ hàng.",
+  };
+  const confirmedClamped = resolveCartCardsAfterToolResult(messagesWithPending, addOkEvent, {
+    cartAdded: true,
+    wasConfirmedTurn: true,
+    extractedProducts,
+    extractedPendingCartActions: [clampedCard],
+  });
+  assert.equal(
+    confirmedClamped.messages[1].pendingCartActions[0].statusMessage,
+    "Đã thêm số lượng tối đa còn sẵn vào giỏ hàng."
+  );
+  assert.deepEqual(confirmedClamped.cartActionsForCurrentTurn, []);
+
+  // 2. Confirmed turn WITHOUT any prior pending card (e.g. page reloaded mid-flow) -> keeps result card on current reply
+  const messagesNoPending = [
+    { id: "u2", role: "user", content: "có" },
+    { id: "a2", role: "assistant", content: "" },
+  ];
+  const confirmedWithoutPending = resolveCartCardsAfterToolResult(messagesNoPending, addOkEvent, {
+    cartAdded: true,
+    wasConfirmedTurn: true,
+    extractedProducts,
+    extractedPendingCartActions: [addedCard],
+  });
+  assert.equal(confirmedWithoutPending.messages, messagesNoPending);
+  assert.deepEqual(confirmedWithoutPending.cartActionsForCurrentTurn, [addedCard]);
+  assert.deepEqual(confirmedWithoutPending.productsForCurrentTurn, extractedProducts);
+
+  // 3. Prior pending card already dismissed/added -> no pending card updated -> keeps result card on current reply
+  const messagesAlreadyResolved = [
+    {
+      id: "a1",
+      role: "assistant",
+      content: "Xác nhận",
+      pendingCartActions: [{ ...addedCard, status: "dismissed" }],
+    },
+    { id: "a2", role: "assistant", content: "" },
+  ];
+  const alreadyResolved = resolveCartCardsAfterToolResult(messagesAlreadyResolved, addOkEvent, {
+    cartAdded: true,
+    wasConfirmedTurn: true,
+    extractedProducts,
+    extractedPendingCartActions: [addedCard],
+  });
+  assert.deepEqual(alreadyResolved.cartActionsForCurrentTurn, [addedCard]);
+  assert.deepEqual(alreadyResolved.productsForCurrentTurn, extractedProducts);
+
+  // 4. Non-confirmed turn (e.g. search_products or unconfirmed add_to_cart) never suppresses cards
+  const searchTurn = resolveCartCardsAfterToolResult(
+    messagesWithPending,
+    { name: "search_products", ok: true, data: {} },
+    {
+      cartAdded: false,
+      wasConfirmedTurn: false,
+      extractedProducts,
+      extractedPendingCartActions: [],
+    }
+  );
+  assert.deepEqual(searchTurn.productsForCurrentTurn, extractedProducts);
 });

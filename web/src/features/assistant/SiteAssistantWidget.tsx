@@ -45,8 +45,7 @@ import {
   extractHandoffToolResult,
   formatBuyerHandoffReceipt,
   formatCartFailureReason,
-  isFailedAddToCartToolResult,
-  reconcilePendingCartActionsAfterToolResult,
+  resolveCartCardsAfterToolResult,
   type BuyerHandoffReceipt,
   type BuyerHandoffResponseLike,
 } from "./buyerChatRequest";
@@ -394,28 +393,36 @@ export function SiteAssistantWidget({
             if (cartAdded) {
               void refreshCart();
             }
-            if (cartAdded || (isConfirmedTurn && isFailedAddToCartToolResult(ev))) {
-              setMessages((prev) =>
-                reconcilePendingCartActionsAfterToolResult(prev, ev, {
-                  cartAdded,
-                  wasConfirmedTurn: isConfirmedTurn,
-                })
+            setMessages((prev) => {
+              const {
+                messages: reconciled,
+                productsForCurrentTurn,
+                cartActionsForCurrentTurn,
+              } = resolveCartCardsAfterToolResult(prev, ev, {
+                cartAdded,
+                wasConfirmedTurn: isConfirmedTurn,
+                extractedProducts: extracted.products,
+                extractedPendingCartActions: extracted.pendingCartActions,
+              });
+              return reconciled.map((m) =>
+                m.id === assistantId
+                  ? {
+                      ...m,
+                      toolStatus: null,
+                      products: mergeUniqueProducts(m.products, productsForCurrentTurn),
+                      pendingCartActions: mergePendingCartActions(
+                        m.pendingCartActions,
+                        cartActionsForCurrentTurn
+                      ),
+                      orders: mergeUniqueOrders(m.orders, extracted.orders),
+                      citations: mergeUniqueCitations(m.citations, extracted.citations),
+                      requiresAuthPrompt:
+                        m.requiresAuthPrompt ||
+                        (handoffOutcome?.kind === "requires_auth" ? false : extracted.requiresAuth),
+                    }
+                  : m
               );
-            }
-            patchAssistant((m) => ({
-              ...m,
-              toolStatus: null,
-              products: mergeUniqueProducts(m.products, extracted.products),
-              pendingCartActions: mergePendingCartActions(
-                m.pendingCartActions,
-                extracted.pendingCartActions
-              ),
-              orders: mergeUniqueOrders(m.orders, extracted.orders),
-              citations: mergeUniqueCitations(m.citations, extracted.citations),
-              requiresAuthPrompt:
-                m.requiresAuthPrompt ||
-                (handoffOutcome?.kind === "requires_auth" ? false : extracted.requiresAuth),
-            }));
+            });
           } else if (ev.type === "done") {
             if (ev.conversationId) {
               conversationIdRef.current = ev.conversationId;
