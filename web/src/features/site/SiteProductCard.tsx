@@ -13,6 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   buildProductHref,
+  resolveProductCardFlashDisplay,
   type ProductFlashSalePreview,
   type ProductWithFlashPreview,
 } from "./homeDiscovery";
@@ -60,10 +61,8 @@ export function SiteProductCard({
     flashSale !== undefined
       ? flashSale
       : ((product as ProductWithFlashPreview).flashSalePreview ?? null);
-  const flashPreview =
-    rawFlashPreview && rawFlashPreview.flashPrice > 0 && rawFlashPreview.remainingQuota > 0
-      ? rawFlashPreview
-      : null;
+  const flashDisplay = resolveProductCardFlashDisplay(rawFlashPreview);
+  const flashPreview = flashDisplay ? rawFlashPreview : null;
 
   const displayPrice = product.price;
   const maxDisplayPrice = resolveProductMaxPrice(product);
@@ -290,51 +289,79 @@ export function SiteProductCard({
           </div>
         )}
 
-        <div
-          className={cn(
-            "mt-auto flex flex-wrap items-baseline gap-x-2.5 gap-y-1 pt-0.5",
-            isLuxury ? "justify-center" : "justify-between"
-          )}
-        >
-          {flashPreview ? (
-            <span className="inline-flex flex-wrap items-baseline gap-1.5 tabular-nums">
+        <div className="mt-auto flex flex-col gap-0.5 pt-0.5">
+          <div
+            className={cn(
+              "flex flex-wrap items-baseline gap-x-2.5 gap-y-1",
+              isLuxury ? "justify-center" : "justify-between"
+            )}
+          >
+            {flashDisplay ? (
+              <span className="inline-flex flex-wrap items-baseline gap-1.5 tabular-nums">
+                <span
+                  className={cn(
+                    "font-medium text-foreground",
+                    isDense
+                      ? "text-[13px] leading-[18px]"
+                      : isSingleWide
+                        ? "text-lg leading-7 font-semibold"
+                        : "text-sm leading-5"
+                  )}
+                >
+                  {flashDisplay.primaryPrefix}
+                  {formatVnd(flashDisplay.primaryPriceVnd)}
+                </span>
+                {flashDisplay.primaryCompareAtVnd ? (
+                  <span className="text-xs text-muted-foreground line-through">
+                    {formatVnd(flashDisplay.primaryCompareAtVnd)}
+                  </span>
+                ) : null}
+              </span>
+            ) : (
+              <Money
+                vnd={displayPrice}
+                maxVnd={maxDisplayPrice}
+                compareAtVnd={hasDiscount ? comparePrice : undefined}
+                size={isDense ? "sm" : isSingleWide ? "lg" : "md"}
+              />
+            )}
+            {stockNotice && (
               <span
                 className={cn(
-                  "font-medium text-foreground",
-                  isDense
-                    ? "text-[13px] leading-[18px]"
-                    : isSingleWide
-                      ? "text-lg leading-7 font-semibold"
-                      : "text-sm leading-5"
+                  "text-xs font-medium tabular-nums",
+                  totalStock <= 0 ? "text-destructive" : "text-brand"
                 )}
               >
-                {flashPreview.isPartial
-                  ? `từ ${formatVnd(flashPreview.flashPrice)}`
-                  : formatVnd(flashPreview.flashPrice)}
+                {stockNotice}
               </span>
-              {flashPreview.originalPrice > flashPreview.flashPrice ? (
-                <span className="text-xs text-muted-foreground line-through">
-                  {formatVnd(flashPreview.originalPrice)}
-                </span>
-              ) : null}
-            </span>
-          ) : (
-            <Money
-              vnd={displayPrice}
-              maxVnd={maxDisplayPrice}
-              compareAtVnd={hasDiscount ? comparePrice : undefined}
-              size={isDense ? "sm" : isSingleWide ? "lg" : "md"}
-            />
-          )}
-          {stockNotice && (
-            <span
+            )}
+          </div>
+          {flashDisplay?.flashNote && (
+            <p
               className={cn(
-                "text-xs font-medium tabular-nums",
-                totalStock <= 0 ? "text-destructive" : "text-brand"
+                "text-xs leading-4 text-muted-foreground tabular-nums",
+                isLuxury && "text-center",
+                flashDisplay.flashNote.kind === "variant-label" && "truncate"
               )}
             >
-              {stockNotice}
-            </span>
+              {flashDisplay.flashNote.kind === "flash-variant-price" ? (
+                <span className="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                  <span className="font-medium text-badge-warning-ink">
+                    Flash {formatVnd(flashDisplay.flashNote.flashPriceVnd ?? 0)}
+                  </span>
+                  {flashDisplay.flashNote.compareAtVnd ? (
+                    <span className="line-through">
+                      {formatVnd(flashDisplay.flashNote.compareAtVnd)}
+                    </span>
+                  ) : null}
+                  {flashDisplay.flashNote.label ? (
+                    <span>· {flashDisplay.flashNote.label}</span>
+                  ) : null}
+                </span>
+              ) : (
+                `Flash Sale: ${flashDisplay.flashNote.label}`
+              )}
+            </p>
           )}
         </div>
 

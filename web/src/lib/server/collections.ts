@@ -4,7 +4,6 @@ import { cache } from "react";
 import { CATEGORIES, PRODUCTS, type Product } from "@/data/products";
 import {
   extendCategoryIndexForShopProducts,
-  markFlashProducts,
   mergeCategories,
   mergeProducts,
   type GwCategory,
@@ -12,6 +11,7 @@ import {
   type ProductMergeContext,
   type SiteFlashSaleSlot,
 } from "@/lib/catalog-map";
+import { enrichProductsWithLiveFlashSale } from "@/features/site/homeDiscovery";
 import type {
   GatewayCollection,
   GatewayGetCollectionResponse,
@@ -146,8 +146,8 @@ function mapGatewayProductsToStorefront(opts: {
     shopIdByBackend,
   };
   let mapped = mergeProducts(ownedRaw, mergeCtx).filter((p) => p.shopId === expectedShopId);
-  if (opts.flashSlots && opts.flashSlots.length > 0) {
-    mapped = markFlashProducts(mapped, opts.flashSlots);
+  if (Array.isArray(opts.flashSlots)) {
+    mapped = enrichProductsWithLiveFlashSale(mapped, opts.flashSlots);
   }
   return mapped;
 }

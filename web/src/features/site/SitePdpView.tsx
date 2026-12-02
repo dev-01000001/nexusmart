@@ -57,16 +57,18 @@ import {
 import { buildDynamicOptionGroups, formatVariantLabel, getSkuOptionMap } from "@/lib/formatVariant";
 import type { SitePublicShopDTO } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
-import { ProductReviewSummary } from "@/features/assistant/ProductReviewSummary";
 import { dispatchOpenSiteChat } from "@/features/chat/chatTypes";
 import { resolveSkuEffectivePromotion } from "@/features/checkout/helpers";
 import { formatServiceLabel } from "@/features/commerce/cartEnrich";
 import {
+  getPdpSkuKey,
   isOptionValueOnFlashSale,
   listActivePdpFlashOptions,
   resolveInitialPdpSku,
+  resolveSelectedPdpSku,
 } from "@/features/product/pdpFlashHelpers";
 import { parseSafeReviewImageUrl } from "@/features/product/reviewHelpers";
+import { isValidLiveFlashSkuOffer } from "./homeDiscovery";
 import {
   buildPdpVoucherLoginHref,
   extractExhaustedVoucherKeys,
@@ -88,6 +90,11 @@ const CartConfirmSheet = dynamic(
 
 const PdpShippingSelects = dynamic(
   () => import("./catalog/PdpShippingSelects").then((mod) => mod.PdpShippingSelects),
+  { ssr: false }
+);
+
+const ProductReviewSummary = dynamic(
+  () => import("@/features/assistant/ProductReviewSummary").then((mod) => mod.ProductReviewSummary),
   { ssr: false }
 );
 
@@ -228,7 +235,10 @@ export function SitePdpView({
         attributes,
         optionMap: getSkuOptionMap(attributes),
         image,
-        label: formatVariantLabel({ attributes, fallback: "Mặc định" }),
+        label: formatVariantLabel({
+          attributes,
+          fallback: product.skus.length > 1 ? sku.skuCode || "Mặc định" : "Mặc định",
+        }),
       };
     });
   }, [product.skus, colorNameMap, skuAttributesById]);
@@ -262,6 +272,9 @@ export function SitePdpView({
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(
     () => initialSkuMeta?.optionMap ?? {}
   );
+  const [selectedSkuKey, setSelectedSkuKey] = useState<string>(() =>
+    getPdpSkuKey(initialSkuMeta?.sku)
+  );
   const [activeImage, setActiveImage] = useState<string>(initialImageForSku);
   const [qty, setQty] = useState<number>(1);
   const [busyAction, setBusyAction] = useState<"add" | "buy" | null>(null);
@@ -274,6 +287,7 @@ export function SitePdpView({
   useEffect(() => {
     if (prevNavSelectionKeyRef.current === navSelectionKey) return;
     prevNavSelectionKeyRef.current = navSelectionKey;
+    setSelectedSkuKey(getPdpSkuKey(initialSkuMeta?.sku));
     setSelectedOptions(initialSkuMeta?.optionMap ?? {});
     setActiveImage(initialImageForSku);
     setQty(1);
@@ -285,20 +299,17 @@ export function SitePdpView({
     [skuMetaList, liveFlashItem]
   );
 
-  const selectedSkuMeta = useMemo(() => {
-    if (skuMetaList.length === 0) return undefined;
-    if (optionGroups.length === 0) return defaultSkuMeta;
-    const exactMatch = skuMetaList.find((m) =>
-      optionGroups.every((g) => m.optionMap[g.key] === selectedOptions[g.key])
-    );
-    if (exactMatch) return exactMatch;
-    const partialMatch = skuMetaList.find((m) =>
-      optionGroups.some(
-        (g) => Boolean(selectedOptions[g.key]) && m.optionMap[g.key] === selectedOptions[g.key]
-      )
-    );
-    return partialMatch ?? defaultSkuMeta;
-  }, [skuMetaList, optionGroups, selectedOptions, defaultSkuMeta]);
+  const selectedSkuMeta = useMemo(
+    () =>
+      resolveSelectedPdpSku({
+        skuMetaList,
+        optionGroups,
+        selectedOptions,
+        selectedSkuKey,
+        defaultSkuMeta,
+      }),
+    [skuMetaList, optionGroups, selectedOptions, selectedSkuKey, defaultSkuMeta]
+  );
 
   const selectedSku = selectedSkuMeta?.sku;
   const effectiveSelectedOptions = selectedSkuMeta?.optionMap ?? selectedOptions;
@@ -510,6 +521,20 @@ export function SitePdpView({
     }
   };
 
+  const selectSkuMeta = (
+    meta: (typeof skuMetaList)[number],
+    opts?: { onlyOnColorChange?: boolean; fallbackImage?: string }
+  ) => {
+    setSelectedSkuKey(getPdpSkuKey(meta.sku));
+    setSelectedOptions(meta.optionMap);
+    const nextImg = sanitizeSafeImageUrl(meta.image || opts?.fallbackImage);
+    if (nextImg && (!opts?.onlyOnColorChange || meta.sku.colorCode !== selectedSku?.colorCode)) {
+      setActiveImage(nextImg);
+    }
+    setQty(1);
+    setAddedNotice(null);
+  };
+
   const handleSelectOption = (groupKey: string, value: string, valueImage?: string) => {
     const candidate = { ...effectiveSelectedOptions, [groupKey]: value };
     const exact =
@@ -521,8 +546,13 @@ export function SitePdpView({
       exact ??
       skuMetaList.find((m) => m.sku.stock > 0 && m.optionMap[groupKey] === value) ??
       skuMetaList.find((m) => m.optionMap[groupKey] === value);
-    setSelectedOptions(fallback ? fallback.optionMap : candidate);
-    const nextImg = sanitizeSafeImageUrl(fallback?.image || valueImage);
+    if (fallback) {
+      selectSkuMeta(fallback, { fallbackImage: valueImage });
+      return;
+    }
+    setSelectedSkuKey("");
+    setSelectedOptions(candidate);
+    const nextImg = sanitizeSafeImageUrl(valueImage);
     if (nextImg) {
       setActiveImage(nextImg);
     }
@@ -533,9 +563,12 @@ export function SitePdpView({
   const selectedVariantLabel = useMemo(
     () =>
       selectedSkuMeta
-        ? formatVariantLabel({ attributes: selectedSkuMeta.attributes, fallback: "" })
+        ? formatVariantLabel({
+            attributes: selectedSkuMeta.attributes,
+            fallback: skuMetaList.length > 1 ? selectedSkuMeta.sku.skuCode : "",
+          })
         : "",
-    [selectedSkuMeta]
+    [selectedSkuMeta, skuMetaList.length]
   );
 
   const handleCartAction = async (mode: "add" | "buy") => {
@@ -732,13 +765,11 @@ export function SitePdpView({
                 const isSelected = selectedSkuMeta?.sku === sku;
                 const available = sku.stock > 0;
                 const rowFlashDetail = getFlashSaleSkuDetail(liveFlashItem, sku.skuId);
-                const rowHasFlash = Boolean(
-                  available &&
-                  rowFlashDetail &&
-                  rowFlashDetail.remainingQuota > 0 &&
-                  rowFlashDetail.flashPrice > 0 &&
-                  rowFlashDetail.flashPrice < sku.price
-                );
+                const rowHasFlash = isValidLiveFlashSkuOffer({
+                  regularPriceVnd: sku.price,
+                  stock: sku.stock,
+                  detail: rowFlashDetail,
+                });
                 return (
                   <TableRow
                     key={sku.skuId || sku.skuCode}
@@ -746,10 +777,7 @@ export function SitePdpView({
                     className={cn(available && "cursor-pointer")}
                     onClick={() => {
                       if (!available) return;
-                      setSelectedOptions(meta.optionMap);
-                      if (meta.image) setActiveImage(meta.image);
-                      setQty(1);
-                      setAddedNotice(null);
+                      selectSkuMeta(meta);
                     }}
                   >
                     <TableCell className="font-mono text-xs text-muted-foreground">
@@ -1191,7 +1219,9 @@ export function SitePdpView({
               <span>
                 Flash Sale{" "}
                 <strong className="font-semibold tabular-nums">
-                  {activeFlashOptions.length > 1
+                  {activeFlashOptions.some(
+                    (opt) => opt.detail.flashPrice > activeFlashOptions[0].detail.flashPrice
+                  )
                     ? `từ ${formatVnd(activeFlashOptions[0].detail.flashPrice)}`
                     : formatVnd(activeFlashOptions[0].detail.flashPrice)}
                 </strong>{" "}
@@ -1213,12 +1243,7 @@ export function SitePdpView({
               onClick={() => {
                 const target = activeFlashOptions[0];
                 if (!target) return;
-                setSelectedOptions(target.meta.optionMap);
-                if (target.meta.sku.colorCode !== selectedSku?.colorCode && target.meta.image) {
-                  setActiveImage(target.meta.image);
-                }
-                setQty(1);
-                setAddedNotice(null);
+                selectSkuMeta(target.meta, { onlyOnColorChange: true });
               }}
             >
               Chọn phân loại ưu đãi
@@ -1253,6 +1278,53 @@ export function SitePdpView({
       )}
 
       {/* CRITICAL E2E INVARIANT: option label span ("<Label>: <value>") and ToggleGroup buttons share the same parent container */}
+      {optionGroups.length === 0 && skuMetaList.length > 1 && (
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold text-muted-foreground">
+            Phân loại: <span className="text-foreground">{selectedSkuMeta?.label ?? ""}</span>
+          </span>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            spacing={2}
+            value={getPdpSkuKey(selectedSkuMeta?.sku)}
+            onValueChange={(nextKey) => {
+              if (!nextKey) return;
+              const matched = skuMetaList.find((m) => getPdpSkuKey(m.sku) === nextKey);
+              if (matched) selectSkuMeta(matched);
+            }}
+            className="flex w-full flex-wrap justify-start gap-2"
+            aria-label="Chọn phân loại"
+          >
+            {skuMetaList.map((meta) => {
+              const key = getPdpSkuKey(meta.sku);
+              const available = meta.sku.stock > 0;
+              const isFlashSku = activeFlashOptions.some((o) => getPdpSkuKey(o.meta.sku) === key);
+              return (
+                <ToggleGroupItem
+                  key={key}
+                  value={key}
+                  disabled={!available}
+                  data-flash-sale={isFlashSku ? "true" : undefined}
+                  title={isFlashSku ? "Đang áp dụng Flash Sale" : undefined}
+                  className={cn(
+                    "min-h-11 min-w-[60px] gap-1.5 rounded-md border border-border bg-background px-3.5 text-sm font-medium text-foreground shadow-none data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground",
+                    !available && "cursor-not-allowed line-through opacity-40"
+                  )}
+                >
+                  <span>{meta.label}</span>
+                  {isFlashSku && (
+                    <Zap
+                      className="size-3.5 shrink-0 text-badge-warning-ink [[data-state=on]_&]:text-primary-foreground"
+                      aria-hidden="true"
+                    />
+                  )}
+                </ToggleGroupItem>
+              );
+            })}
+          </ToggleGroup>
+        </div>
+      )}
       {optionGroups.map((group, groupIdx) => {
         const currentValue = effectiveSelectedOptions[group.key] ?? group.values[0]?.value ?? "";
         const isPrimaryVisual = group.isColorSwatch;

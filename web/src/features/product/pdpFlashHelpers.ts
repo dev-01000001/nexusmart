@@ -6,6 +6,7 @@ import {
   type FlashSaleSkuDetail,
   type SiteFlashSaleItem,
 } from "../../lib/catalog-map.ts";
+import { isValidLiveFlashSkuOffer } from "../site/homeDiscovery.ts";
 
 export interface PdpSkuMetaLike {
   sku: {
@@ -25,6 +26,12 @@ export interface ActivePdpFlashOption<T extends PdpSkuMetaLike = PdpSkuMetaLike>
   meta: T;
   skuId: string;
   detail: FlashSaleSkuDetail;
+}
+
+/** Stable identifier for selecting a specific SKU even when `optionGroups` is empty. */
+export function getPdpSkuKey(sku: { skuId?: string; skuCode: string } | null | undefined): string {
+  if (!sku) return "";
+  return (sku.skuId ?? "").trim() || sku.skuCode.trim();
 }
 
 function foldToken(raw: string | null | undefined): string {
@@ -100,8 +107,49 @@ export function resolveInitialPdpSku<T extends PdpSkuMetaLike>(input: {
 }
 
 /**
- * Lists all purchasable SKUs of the product that currently qualify for Flash Sale pricing,
- * sorted by lowest `flashPrice` first.
+ * Resolves the active SKU on PDP:
+ * - When `optionGroups` is empty (e.g. multi-SKU product with no variant attributes), honors
+ *   `selectedSkuKey` so `?sku=`, SKU matrix clicks, and Flash Sale switchers work reliably.
+ * - When `optionGroups` is non-empty, prefers `selectedSkuKey` when consistent with
+ *   `selectedOptions`, then falls back to exact -> partial attribute match -> default SKU.
+ */
+export function resolveSelectedPdpSku<T extends PdpSkuMetaLike>(input: {
+  skuMetaList: readonly T[];
+  optionGroups: ReadonlyArray<{ key: string }>;
+  selectedOptions: Readonly<Record<string, string>>;
+  selectedSkuKey?: string | null;
+  defaultSkuMeta?: T;
+}): T | undefined {
+  const { skuMetaList, optionGroups, selectedOptions, defaultSkuMeta } = input;
+  if (skuMetaList.length === 0) return undefined;
+
+  const cleanKey = (input.selectedSkuKey ?? "").trim();
+  const byKey = cleanKey ? skuMetaList.find((m) => getPdpSkuKey(m.sku) === cleanKey) : undefined;
+
+  if (optionGroups.length === 0) {
+    return byKey ?? defaultSkuMeta ?? skuMetaList[0];
+  }
+
+  if (byKey && optionGroups.every((g) => byKey.optionMap[g.key] === selectedOptions[g.key])) {
+    return byKey;
+  }
+
+  const exactMatch = skuMetaList.find((m) =>
+    optionGroups.every((g) => m.optionMap[g.key] === selectedOptions[g.key])
+  );
+  if (exactMatch) return exactMatch;
+
+  const partialMatch = skuMetaList.find((m) =>
+    optionGroups.some(
+      (g) => Boolean(selectedOptions[g.key]) && m.optionMap[g.key] === selectedOptions[g.key]
+    )
+  );
+  return partialMatch ?? byKey ?? defaultSkuMeta ?? skuMetaList[0];
+}
+
+/**
+ * Lists all purchasable SKUs of the product that currently qualify for Flash Sale pricing
+ * under the shared `isValidLiveFlashSkuOffer` predicate, sorted by lowest `flashPrice` first.
  */
 export function listActivePdpFlashOptions<T extends PdpSkuMetaLike>(
   skuMetaList: readonly T[],
@@ -111,11 +159,14 @@ export function listActivePdpFlashOptions<T extends PdpSkuMetaLike>(
   const entries: Array<ActivePdpFlashOption<T> & { idx: number }> = [];
   skuMetaList.forEach((meta, idx) => {
     const skuId = (meta.sku.skuId ?? "").trim();
-    if (!skuId || meta.sku.stock <= 0) return;
+    if (!skuId) return;
     const detail = getFlashSaleSkuDetail(liveFlashItem, skuId);
-    if (!detail) return;
-    if (detail.remainingQuota <= 0 || detail.flashPrice <= 0) return;
-    if (meta.sku.price > 0 && detail.flashPrice >= meta.sku.price) return;
+    if (
+      !detail ||
+      !isValidLiveFlashSkuOffer({ regularPriceVnd: meta.sku.price, stock: meta.sku.stock, detail })
+    ) {
+      return;
+    }
     entries.push({ meta, skuId, detail, idx });
   });
   entries.sort((a, b) => a.detail.flashPrice - b.detail.flashPrice || a.idx - b.idx);

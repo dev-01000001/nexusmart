@@ -3,9 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  getPdpSkuKey,
   isOptionValueOnFlashSale,
   listActivePdpFlashOptions,
   resolveInitialPdpSku,
+  resolveSelectedPdpSku,
 } from "./pdpFlashHelpers.ts";
 
 const SAMPLE_SKUS = [
@@ -182,5 +184,113 @@ test("listActivePdpFlashOptions & isOptionValueOnFlashSale highlight only qualif
       activeFlashOptions: active,
     }),
     false
+  );
+});
+
+test("run8 #2: resolveSelectedPdpSku preserves selected SKU by id when optionGroups is empty (multi-SKU without attributes)", () => {
+  const noAttrSkus = [
+    {
+      sku: {
+        skuId: "sku-plain-1",
+        skuCode: "PLAIN-1",
+        colorCode: "mac-dinh",
+        size: "Mặc định",
+        stock: 10,
+        price: 200000,
+      },
+      optionMap: {},
+      image: "/products/a.png",
+      label: "PLAIN-1",
+    },
+    {
+      sku: {
+        skuId: "sku-plain-2",
+        skuCode: "PLAIN-2",
+        colorCode: "mac-dinh",
+        size: "Mặc định",
+        stock: 6,
+        price: 240000,
+      },
+      optionMap: {},
+      image: "/products/b.png",
+      label: "PLAIN-2",
+    },
+  ];
+  const defaultSkuMeta = noAttrSkus[0];
+
+  // Initial load with ?sku=sku-plain-2 resolves sku-plain-2 and stays on sku-plain-2 despite optionGroups=[]
+  const initial = resolveInitialPdpSku({ skuMetaList: noAttrSkus, initialSkuId: "sku-plain-2" });
+  assert.equal(initial?.sku.skuId, "sku-plain-2");
+
+  const resolvedFromParam = resolveSelectedPdpSku({
+    skuMetaList: noAttrSkus,
+    optionGroups: [],
+    selectedOptions: initial?.optionMap ?? {},
+    selectedSkuKey: getPdpSkuKey(initial?.sku),
+    defaultSkuMeta,
+  });
+  assert.equal(resolvedFromParam?.sku.skuId, "sku-plain-2");
+
+  // Switching via SKU matrix row or "Chọn phân loại ưu đãi" updates selectedSkuKey to sku-plain-1 / sku-plain-2
+  const switchedToFirst = resolveSelectedPdpSku({
+    skuMetaList: noAttrSkus,
+    optionGroups: [],
+    selectedOptions: {},
+    selectedSkuKey: getPdpSkuKey(noAttrSkus[0].sku),
+    defaultSkuMeta,
+  });
+  assert.equal(switchedToFirst?.sku.skuId, "sku-plain-1");
+
+  // Missing or unknown selectedSkuKey falls back to defaultSkuMeta
+  const fallback = resolveSelectedPdpSku({
+    skuMetaList: noAttrSkus,
+    optionGroups: [],
+    selectedOptions: {},
+    selectedSkuKey: "unknown-sku",
+    defaultSkuMeta,
+  });
+  assert.equal(fallback?.sku.skuId, "sku-plain-1");
+
+  // Shared predicate: SKU whose regular price was lowered below flashPrice is excluded from activeFlashOptions
+  const loweredSkus = [
+    {
+      ...noAttrSkus[0],
+      sku: { ...noAttrSkus[0].sku, price: 140000 },
+    },
+    noAttrSkus[1],
+  ];
+  const flashItem = {
+    id: "fsi-1",
+    productId: "p-plain",
+    flashPrice: 149000,
+    originalPrice: 200000,
+    totalQuota: 20,
+    remainingQuota: 10,
+    limitPerBuyer: 2,
+    skuDetailsBySku: {
+      "sku-plain-1": {
+        id: "fsi-1",
+        skuId: "sku-plain-1",
+        flashPrice: 149000,
+        originalPrice: 200000,
+        totalQuota: 10,
+        remainingQuota: 5,
+        limitPerBuyer: 2,
+      },
+      "sku-plain-2": {
+        id: "fsi-2",
+        skuId: "sku-plain-2",
+        flashPrice: 199000,
+        originalPrice: 240000,
+        totalQuota: 10,
+        remainingQuota: 5,
+        limitPerBuyer: 2,
+      },
+    },
+  };
+  const activeOpts = listActivePdpFlashOptions(loweredSkus, flashItem);
+  assert.deepEqual(
+    activeOpts.map((o) => o.skuId),
+    ["sku-plain-2"]
   );
 });

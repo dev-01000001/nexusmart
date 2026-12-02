@@ -10,22 +10,44 @@ import {
 const DEFAULT_SIZE_LABEL = "Mặc định";
 
 export interface ProductFlashSalePreview {
-  /** Lowest active flash sale price (integer VND) across purchasable flash SKUs. */
+  /** Lowest active valid flash sale price (integer VND) across purchasable flash SKUs. */
   flashPrice: number;
-  /** Regular price (integer VND) of that primary flash SKU (for compare-at strikethrough). */
+  /** Current regular selling price (integer VND) of that exact primary flash SKU. */
   originalPrice: number;
   /** Backend SKU ID of the primary flash SKU (empty string if fixture has no skuId). */
   skuId: string;
-  /** True when only a subset of sellable SKUs has `flashPrice` (display "từ <price>"). */
+  /** True when only a subset of sellable SKUs is offered at `flashPrice`. */
   isPartial: boolean;
-  /** Remaining flash quota of the primary SKU. */
+  /** Lowest effective selling price across all sellable SKUs (never exceeds `flashPrice`). */
+  minCatalogPrice: number;
+  /** True when another sellable SKU sells cheaper than `flashPrice` (forbids "từ <flashPrice>"). */
+  hasCheaperNonFlashSku: boolean;
+  /** True when `!isPartial` and every sellable SKU shares `originalPrice` as its regular price. */
+  compareAtAppliesToAll: boolean;
+  /** Remaining flash quota of the primary displayed/linked SKU. */
   remainingQuota: number;
   /** Total remaining flash quota across all purchasable flash SKUs of this product. */
   totalRemainingQuota: number;
-  /** Compact variant label for the primary flash SKU (e.g. "Trắng tinh · M" or "M"). */
+  /** Compact variant label for the primary flash SKU (e.g. "Trắng tinh · M", "M", or SKU code). */
   variantLabel: string;
-  /** Count of purchasable flash SKUs on this product. */
+  /** Count of purchasable valid flash SKUs on this product. */
   flashSkuCount: number;
+}
+
+export interface ProductCardFlashDisplay {
+  /** Primary price line amount (integer VND). */
+  primaryPriceVnd: number;
+  /** `"từ "` only when `primaryPriceVnd` is the true minimum across all sellable SKUs of a range. */
+  primaryPrefix: "" | "từ ";
+  /** Strikethrough on primary line ONLY when it strictly matches the quoted SKU/product price. */
+  primaryCompareAtVnd?: number;
+  /** Explicit SKU annotation so strikethrough & flash price always tie back to the exact SKU. */
+  flashNote?: {
+    kind: "variant-label" | "flash-variant-price";
+    label: string;
+    flashPriceVnd?: number;
+    compareAtVnd?: number;
+  };
 }
 
 export type ProductWithFlashPreview = Product & {
@@ -38,6 +60,7 @@ export interface HomeLiveFlashCardItem {
   primarySkuId: string;
   flashPrice: number;
   originalPrice: number;
+  /** Remaining quota of `primarySkuId` (matches the displayed/linked variant). */
   remainingQuota: number;
   isPartial: boolean;
   variantLabel: string;
@@ -52,6 +75,31 @@ function getProductTotalStock(product: Product): number {
   return (product.skus ?? []).reduce((sum, sku) => sum + Math.max(0, Number(sku.stock) || 0), 0);
 }
 
+/**
+ * Single source of truth shared by storefront cards and PDP for whether a SKU's Flash Sale entry
+ * is currently purchasable and cheaper than the SKU's regular selling price (mirrors checkout
+ * `resolveSkuEffectivePromotion`: `stock > 0 && remainingQuota > 0 && 0 < flashPrice < regularPrice`).
+ */
+export function isValidLiveFlashSkuOffer(input: {
+  regularPriceVnd: number;
+  stock: number;
+  detail: FlashSaleSkuDetail | null | undefined;
+}): input is {
+  regularPriceVnd: number;
+  stock: number;
+  detail: FlashSaleSkuDetail;
+} {
+  const { detail } = input;
+  if (!detail) return false;
+  if (!Number.isFinite(input.stock) || input.stock <= 0) return false;
+  if (!Number.isFinite(detail.remainingQuota) || detail.remainingQuota <= 0) return false;
+  const flashPrice = Math.trunc(detail.flashPrice);
+  if (!Number.isFinite(flashPrice) || flashPrice <= 0) return false;
+  const regularPrice = Math.trunc(input.regularPriceVnd);
+  if (!Number.isFinite(regularPrice) || regularPrice <= 0) return false;
+  return flashPrice < regularPrice;
+}
+
 /** Builds a PDP href, optionally targeting a specific SKU via `?sku=<id>`. */
 export function buildProductHref(slug: string, skuId?: string | null): string {
   const base = `/products/${encodeURIComponent(slug)}`;
@@ -61,7 +109,7 @@ export function buildProductHref(slug: string, skuId?: string | null): string {
 
 function formatFlashSkuVariantLabel(
   product: Product,
-  sku: { colorCode: string; size: string }
+  sku: { skuCode?: string; colorCode: string; size: string }
 ): string {
   const realColors = (product.colors ?? []).filter(
     (c) => c.code !== "mac-dinh" && c.name !== DEFAULT_SIZE_LABEL
@@ -76,12 +124,17 @@ function formatFlashSkuVariantLabel(
     return hasRealSize ? `${color.name} · ${rawSize}` : color.name;
   }
   if (hasRealSize) return rawSize;
-  return color?.name ?? "";
+  if (color) return color.name;
+  if ((product.skus?.length ?? 0) > 1 && sku.skuCode?.trim()) {
+    return sku.skuCode.trim();
+  }
+  return "";
 }
 
 /**
- * Resolves the primary purchasable Flash Sale SKU for a product from a live `SiteFlashSaleItem`.
- * Never fabricates prices: returns `null` when no flash SKU has active quota and stock.
+ * Resolves the primary purchasable, price-valid Flash Sale SKU for a product from a live
+ * `SiteFlashSaleItem`. Never fabricates prices: returns `null` when no flash SKU qualifies under
+ * `isValidLiveFlashSkuOffer`.
  */
 export function resolvePrimaryFlashSaleSku(
   product: Product,
@@ -97,75 +150,126 @@ export function resolvePrimaryFlashSaleSku(
     ) || Boolean(item.itemIdBySku && Object.keys(item.itemIdBySku).length > 0);
 
   if (hasPerSkuMapping) {
-    const matched: Array<{
+    const validOffers: Array<{
       sku: Product["skus"][number];
       skuId: string;
+      regularPrice: number;
       detail: FlashSaleSkuDetail;
     }> = [];
     for (const sku of skus) {
       const skuId = (sku.skuId ?? "").trim();
       if (!skuId) continue;
+      const regularPrice = sku.price > 0 ? sku.price : product.price;
       const detail = getFlashSaleSkuDetail(item, skuId);
-      if (!detail || detail.flashPrice <= 0) continue;
-      matched.push({ sku, skuId, detail });
+      if (
+        !detail ||
+        !isValidLiveFlashSkuOffer({ regularPriceVnd: regularPrice, stock: sku.stock, detail })
+      ) {
+        continue;
+      }
+      validOffers.push({ sku, skuId, regularPrice, detail });
     }
 
-    const purchasable = matched.filter(
-      (entry) => entry.sku.stock > 0 && entry.detail.remainingQuota > 0
-    );
-    if (purchasable.length === 0) return null;
+    if (validOffers.length === 0) return null;
 
-    let primary = purchasable[0];
-    for (let i = 1; i < purchasable.length; i += 1) {
-      if (purchasable[i].detail.flashPrice < primary.detail.flashPrice) {
-        primary = purchasable[i];
+    let primary = validOffers[0];
+    for (let i = 1; i < validOffers.length; i += 1) {
+      if (validOffers[i].detail.flashPrice < primary.detail.flashPrice) {
+        primary = validOffers[i];
       }
     }
 
-    const totalRemainingQuota = purchasable.reduce(
+    const totalRemainingQuota = validOffers.reduce(
       (sum, entry) => sum + Math.max(0, entry.detail.remainingQuota),
       0
     );
-    const purchasableById = new Map(purchasable.map((entry) => [entry.skuId, entry]));
+    const validById = new Map(validOffers.map((entry) => [entry.skuId, entry]));
     const sellableSkus = skus.filter((s) => s.stock > 0);
     const referenceSkus = sellableSkus.length > 0 ? sellableSkus : skus;
+    const primaryFlashPrice = Math.trunc(primary.detail.flashPrice);
+    const originalPrice = Math.trunc(primary.regularPrice);
+
     const allAtSameFlashPrice =
       referenceSkus.length > 0 &&
       referenceSkus.every((s) => {
         const sid = (s.skuId ?? "").trim();
-        const found = sid ? purchasableById.get(sid) : undefined;
-        return Boolean(found && found.detail.flashPrice === primary.detail.flashPrice);
+        const found = sid ? validById.get(sid) : undefined;
+        return Boolean(found && Math.trunc(found.detail.flashPrice) === primaryFlashPrice);
       });
 
-    const originalPrice =
-      primary.detail.originalPrice > 0
-        ? primary.detail.originalPrice
-        : primary.sku.price > 0
-          ? primary.sku.price
-          : product.price;
+    const compareAtAppliesToAll =
+      allAtSameFlashPrice &&
+      referenceSkus.every(
+        (s) => Math.trunc(s.price > 0 ? s.price : product.price) === originalPrice
+      );
+
+    let minCatalogPrice = primaryFlashPrice;
+    for (const s of referenceSkus) {
+      const sid = (s.skuId ?? "").trim();
+      const found = sid ? validById.get(sid) : undefined;
+      const eff = found
+        ? Math.trunc(found.detail.flashPrice)
+        : Math.trunc(s.price > 0 ? s.price : product.price);
+      if (eff > 0 && eff < minCatalogPrice) {
+        minCatalogPrice = eff;
+      }
+    }
 
     return {
-      flashPrice: primary.detail.flashPrice,
+      flashPrice: primaryFlashPrice,
       originalPrice,
       skuId: primary.skuId,
       isPartial: !allAtSameFlashPrice,
+      minCatalogPrice,
+      hasCheaperNonFlashSku: minCatalogPrice < primaryFlashPrice,
+      compareAtAppliesToAll,
       remainingQuota: primary.detail.remainingQuota,
       totalRemainingQuota,
       variantLabel: formatFlashSkuVariantLabel(product, primary.sku),
-      flashSkuCount: purchasable.length,
+      flashSkuCount: validOffers.length,
     };
   }
 
   // Fallback when item has only aggregate fields (e.g. minimal fixture without per-SKU map).
-  if (item.remainingQuota <= 0 || item.flashPrice <= 0) return null;
   if (skus.length > 0 && getProductTotalStock(product) <= 0) return null;
   const sellableSkus = skus.filter((s) => s.stock > 0);
   const firstSku = sellableSkus[0] ?? skus[0];
-  return {
-    flashPrice: item.flashPrice,
-    originalPrice: item.originalPrice > 0 ? item.originalPrice : product.price,
+  const regularPrice = product.price > 0 ? product.price : (firstSku?.price ?? 0);
+  const aggregateDetail: FlashSaleSkuDetail = {
+    id: item.id,
     skuId: (firstSku?.skuId ?? "").trim(),
-    isPartial: sellableSkus.length > 1,
+    flashPrice: item.flashPrice,
+    originalPrice: item.originalPrice > 0 ? item.originalPrice : regularPrice,
+    totalQuota: item.totalQuota,
+    remainingQuota: item.remainingQuota,
+    limitPerBuyer: item.limitPerBuyer,
+  };
+  if (
+    !isValidLiveFlashSkuOffer({
+      regularPriceVnd: regularPrice,
+      stock: skus.length > 0 ? getProductTotalStock(product) : 1,
+      detail: aggregateDetail,
+    })
+  ) {
+    return null;
+  }
+
+  const flashPrice = Math.trunc(item.flashPrice);
+  let minCatalogPrice = flashPrice;
+  for (const s of sellableSkus) {
+    if (s !== firstSku && s.price > 0 && s.price < minCatalogPrice) {
+      minCatalogPrice = Math.trunc(s.price);
+    }
+  }
+  const isPartial = sellableSkus.length > 1;
+  return {
+    flashPrice,
+    originalPrice: Math.trunc(regularPrice > 0 ? regularPrice : item.originalPrice),
+    skuId: (firstSku?.skuId ?? "").trim(),
+    isPartial,
+    minCatalogPrice,
+    hasCheaperNonFlashSku: minCatalogPrice < flashPrice,
+    compareAtAppliesToAll: !isPartial,
     remainingQuota: item.remainingQuota,
     totalRemainingQuota: item.remainingQuota,
     variantLabel:
@@ -174,8 +278,69 @@ export function resolvePrimaryFlashSaleSku(
   };
 }
 
-function isSlotLiveAt(slot: SiteFlashSaleSlot, nowMs: number): boolean {
+/**
+ * Formats product card Flash Sale pricing while enforcing two strict invariants:
+ * 1. Never renders `"từ X"` when another sellable SKU is cheaper than `X`.
+ * 2. Strikethrough compare-at price is ONLY rendered alongside the exact SKU/scope it belongs to.
+ */
+export function resolveProductCardFlashDisplay(
+  preview: ProductFlashSalePreview | null | undefined
+): ProductCardFlashDisplay | null {
+  if (!preview || preview.flashPrice <= 0 || preview.remainingQuota <= 0) return null;
+
+  if (!preview.isPartial) {
+    return {
+      primaryPriceVnd: preview.flashPrice,
+      primaryPrefix: "",
+      primaryCompareAtVnd:
+        preview.compareAtAppliesToAll && preview.originalPrice > preview.flashPrice
+          ? preview.originalPrice
+          : undefined,
+    };
+  }
+
+  if (preview.hasCheaperNonFlashSku) {
+    return {
+      primaryPriceVnd: preview.minCatalogPrice,
+      primaryPrefix: "từ ",
+      flashNote: {
+        kind: "flash-variant-price",
+        label: preview.variantLabel,
+        flashPriceVnd: preview.flashPrice,
+        compareAtVnd:
+          preview.variantLabel && preview.originalPrice > preview.flashPrice
+            ? preview.originalPrice
+            : undefined,
+      },
+    };
+  }
+
+  if (preview.variantLabel) {
+    return {
+      primaryPriceVnd: preview.flashPrice,
+      primaryPrefix: "từ ",
+      primaryCompareAtVnd:
+        preview.originalPrice > preview.flashPrice ? preview.originalPrice : undefined,
+      flashNote: {
+        kind: "variant-label",
+        label: preview.variantLabel,
+      },
+    };
+  }
+
+  return {
+    primaryPriceVnd: preview.flashPrice,
+    primaryPrefix: "từ ",
+  };
+}
+
+/** Returns true only when `slot` is marked `"live"` and `startsAt <= nowMs < endsAt`. */
+export function isSlotLiveAt(slot: SiteFlashSaleSlot, nowMs: number): boolean {
   if (slot.status !== "live") return false;
+  if (slot.startsAt) {
+    const startMs = Date.parse(slot.startsAt);
+    if (Number.isFinite(startMs) && startMs > nowMs) return false;
+  }
   if (slot.endsAt) {
     const endMs = Date.parse(slot.endsAt);
     if (Number.isFinite(endMs) && endMs <= nowMs) return false;
@@ -223,8 +388,8 @@ export function buildLiveFlashPreviewMap(
 
 /**
  * Enriches products with live Flash Sale pricing previews when `slots` is supplied.
- * Products with no active live flash SKU (ended, upcoming, or sold-out) have `isFlashSale`
- * cleared so cards never attach a "Flash Sale" badge to a regular-only price.
+ * Products with no active valid live flash SKU (ended, upcoming, sold-out, or regular price <= flash)
+ * have `isFlashSale` cleared so cards never attach a "Flash Sale" badge to a regular-only price.
  */
 export function enrichProductsWithLiveFlashSale(
   products: readonly Product[],
@@ -288,7 +453,7 @@ export function selectHomeLiveFlashSale(
         primarySkuId: preview.skuId,
         flashPrice: preview.flashPrice,
         originalPrice: preview.originalPrice,
-        remainingQuota: preview.totalRemainingQuota,
+        remainingQuota: preview.remainingQuota,
         isPartial: preview.isPartial,
         variantLabel: preview.variantLabel,
       });

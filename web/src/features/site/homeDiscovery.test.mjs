@@ -6,7 +6,10 @@ import {
   buildLiveFlashPreviewMap,
   buildProductHref,
   enrichProductsWithLiveFlashSale,
+  isSlotLiveAt,
+  isValidLiveFlashSkuOffer,
   resolvePrimaryFlashSaleSku,
+  resolveProductCardFlashDisplay,
   selectHomeLiveFlashSale,
   selectHomeTodayRecommendations,
 } from "./homeDiscovery.ts";
@@ -385,4 +388,252 @@ test("enrichProductsWithLiveFlashSale attaches live flash prices and clears stal
   assert.equal(homeFlash.items[0].primarySkuId, "sku-m");
   assert.equal(homeFlash.items[0].flashPrice, 149000);
   assert.equal(homeFlash.items[0].variantLabel, "M");
+});
+
+test("run8 #1: shared isValidLiveFlashSkuOffer rejects flashPrice >= sku.price when seller lowers regular price", () => {
+  const detail = {
+    id: "fsi-1",
+    skuId: "sku-m",
+    flashPrice: 149000,
+    originalPrice: 179000,
+    totalQuota: 20,
+    remainingQuota: 10,
+    limitPerBuyer: 2,
+  };
+  assert.equal(isValidLiveFlashSkuOffer({ regularPriceVnd: 179000, stock: 5, detail }), true);
+  assert.equal(isValidLiveFlashSkuOffer({ regularPriceVnd: 149000, stock: 5, detail }), false);
+  assert.equal(isValidLiveFlashSkuOffer({ regularPriceVnd: 140000, stock: 5, detail }), false);
+  assert.equal(isValidLiveFlashSkuOffer({ regularPriceVnd: 179000, stock: 0, detail }), false);
+  assert.equal(
+    isValidLiveFlashSkuOffer({
+      regularPriceVnd: 179000,
+      stock: 5,
+      detail: { ...detail, remainingQuota: 0 },
+    }),
+    false
+  );
+
+  // Seller lowered regular price of M from 179.000đ to 140.000đ while approved flash price is 149.000đ
+  const loweredProduct = makeProduct({
+    id: "p-lowered",
+    slug: "ao-ha-gia",
+    price: 140000,
+    isFlashSale: true,
+    skus: [{ skuId: "sku-m", skuCode: "M", colorCode: "W", size: "M", stock: 8, price: 140000 }],
+  });
+  const flashItem = {
+    id: "fsi-1",
+    productId: "p-lowered",
+    flashPrice: 149000,
+    originalPrice: 179000,
+    totalQuota: 20,
+    remainingQuota: 10,
+    limitPerBuyer: 2,
+    skuDetailsBySku: { "sku-m": detail },
+  };
+  assert.equal(resolvePrimaryFlashSaleSku(loweredProduct, flashItem), null);
+
+  const nowMs = Date.parse("2026-12-02T10:00:00+07:00");
+  const slots = [
+    {
+      id: "slot-live",
+      label: "07:00",
+      startTime: "07:00",
+      endTime: "20:00",
+      startsAt: "2026-12-02T07:00:00+07:00",
+      endsAt: "2026-12-02T20:00:00+07:00",
+      status: "live",
+      statusLabel: "Đang diễn ra",
+      items: [flashItem],
+    },
+  ];
+  const enriched = enrichProductsWithLiveFlashSale([loweredProduct], slots, nowMs);
+  assert.equal(enriched[0].isFlashSale, false);
+  assert.equal(enriched[0].flashSalePreview, undefined);
+  assert.equal(selectHomeLiveFlashSale(slots, [loweredProduct], nowMs), null);
+});
+
+test("run8 #1b: never renders 'từ 149.000₫' when another sellable SKU is cheaper (120.000₫); ties strikethrough to exact SKU", () => {
+  const mixedProduct = makeProduct({
+    id: "p-mixed",
+    slug: "ao-nhieu-gia",
+    price: 120000,
+    skus: [
+      { skuId: "sku-s", skuCode: "S", colorCode: "W", size: "S", stock: 10, price: 120000 },
+      { skuId: "sku-m", skuCode: "M", colorCode: "W", size: "M", stock: 10, price: 179000 },
+    ],
+  });
+  const flashItem = {
+    id: "fsi-m",
+    productId: "p-mixed",
+    flashPrice: 149000,
+    originalPrice: 179000,
+    totalQuota: 10,
+    remainingQuota: 5,
+    limitPerBuyer: 2,
+    skuDetailsBySku: {
+      "sku-m": {
+        id: "fsi-m",
+        skuId: "sku-m",
+        flashPrice: 149000,
+        originalPrice: 179000,
+        totalQuota: 10,
+        remainingQuota: 5,
+        limitPerBuyer: 2,
+      },
+    },
+  };
+
+  const preview = resolvePrimaryFlashSaleSku(mixedProduct, flashItem);
+  assert.ok(preview);
+  assert.equal(preview.skuId, "sku-m");
+  assert.equal(preview.flashPrice, 149000);
+  assert.equal(preview.originalPrice, 179000);
+  assert.equal(preview.minCatalogPrice, 120000);
+  assert.equal(preview.hasCheaperNonFlashSku, true);
+
+  const display = resolveProductCardFlashDisplay(preview);
+  assert.deepEqual(display, {
+    primaryPriceVnd: 120000,
+    primaryPrefix: "từ ",
+    flashNote: {
+      kind: "flash-variant-price",
+      label: "M",
+      flashPriceVnd: 149000,
+      compareAtVnd: 179000,
+    },
+  });
+
+  // When all SKUs share the same flash price (149k) but different regular prices (169k vs 179k),
+  // omit ambiguous strikethrough on the product-wide line.
+  const allFlashDifferentOrig = makeProduct({
+    id: "p-all-diff-orig",
+    slug: "ao-diff-orig",
+    price: 169000,
+    skus: [
+      { skuId: "sku-1", skuCode: "S1", colorCode: "W", size: "S", stock: 5, price: 169000 },
+      { skuId: "sku-2", skuCode: "S2", colorCode: "W", size: "M", stock: 5, price: 179000 },
+    ],
+  });
+  const allFlashItem = {
+    id: "fsi-1",
+    productId: "p-all-diff-orig",
+    flashPrice: 149000,
+    originalPrice: 169000,
+    totalQuota: 20,
+    remainingQuota: 10,
+    limitPerBuyer: 2,
+    skuDetailsBySku: {
+      "sku-1": {
+        id: "fsi-1",
+        skuId: "sku-1",
+        flashPrice: 149000,
+        originalPrice: 169000,
+        totalQuota: 10,
+        remainingQuota: 5,
+        limitPerBuyer: 2,
+      },
+      "sku-2": {
+        id: "fsi-2",
+        skuId: "sku-2",
+        flashPrice: 149000,
+        originalPrice: 179000,
+        totalQuota: 10,
+        remainingQuota: 5,
+        limitPerBuyer: 2,
+      },
+    },
+  };
+  const allDiffPreview = resolvePrimaryFlashSaleSku(allFlashDifferentOrig, allFlashItem);
+  assert.ok(allDiffPreview);
+  assert.equal(allDiffPreview.isPartial, false);
+  assert.equal(allDiffPreview.compareAtAppliesToAll, false);
+  assert.deepEqual(resolveProductCardFlashDisplay(allDiffPreview), {
+    primaryPriceVnd: 149000,
+    primaryPrefix: "",
+    primaryCompareAtVnd: undefined,
+  });
+});
+
+test("run8 #3: home flash card reports primary SKU remainingQuota (not multi-SKU sum) and isSlotLiveAt checks startsAt", () => {
+  const nowMs = Date.parse("2026-12-02T10:00:00+07:00");
+  const multiFlashProduct = makeProduct({
+    id: "p-multi-fs",
+    slug: "ao-multi-fs",
+    price: 179000,
+    skus: [
+      { skuId: "sku-m", skuCode: "M", colorCode: "W", size: "M", stock: 10, price: 179000 },
+      { skuId: "sku-l", skuCode: "L", colorCode: "W", size: "L", stock: 10, price: 179000 },
+    ],
+  });
+
+  // Future startsAt with status="live" must NOT be treated as live
+  assert.equal(
+    isSlotLiveAt(
+      {
+        id: "slot-future",
+        label: "12:00",
+        startTime: "12:00",
+        endTime: "15:00",
+        startsAt: "2026-12-02T12:00:00+07:00",
+        endsAt: "2026-12-02T15:00:00+07:00",
+        status: "live",
+        statusLabel: "Đang diễn ra",
+        items: [],
+      },
+      nowMs
+    ),
+    false
+  );
+
+  const liveSlot = {
+    id: "slot-now",
+    label: "09:00",
+    startTime: "09:00",
+    endTime: "12:00",
+    startsAt: "2026-12-02T09:00:00+07:00",
+    endsAt: "2026-12-02T12:00:00+07:00",
+    status: "live",
+    statusLabel: "Đang diễn ra",
+    items: [
+      {
+        id: "fsi-m",
+        productId: "p-multi-fs",
+        flashPrice: 149000,
+        originalPrice: 179000,
+        totalQuota: 20,
+        remainingQuota: 10,
+        limitPerBuyer: 2,
+        skuDetailsBySku: {
+          "sku-m": {
+            id: "fsi-m",
+            skuId: "sku-m",
+            flashPrice: 149000,
+            originalPrice: 179000,
+            totalQuota: 10,
+            remainingQuota: 3,
+            limitPerBuyer: 2,
+          },
+          "sku-l": {
+            id: "fsi-l",
+            skuId: "sku-l",
+            flashPrice: 159000,
+            originalPrice: 179000,
+            totalQuota: 10,
+            remainingQuota: 7,
+            limitPerBuyer: 2,
+          },
+        },
+      },
+    ],
+  };
+
+  assert.equal(isSlotLiveAt(liveSlot, nowMs), true);
+  const home = selectHomeLiveFlashSale([liveSlot], [multiFlashProduct], nowMs, 4);
+  assert.ok(home);
+  assert.equal(home.items[0].primarySkuId, "sku-m");
+  assert.equal(home.items[0].variantLabel, "M");
+  assert.equal(home.items[0].flashPrice, 149000);
+  // Must report M's exact quota (3), NOT the multi-SKU sum (3 + 7 = 10)
+  assert.equal(home.items[0].remainingQuota, 3);
 });
