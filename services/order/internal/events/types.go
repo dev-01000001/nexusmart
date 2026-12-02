@@ -205,6 +205,7 @@ type PaymentRefundedPayload struct {
 	IdempotencyKey   string `json:"idempotency_key,omitempty"`
 	IsPostSettlement *bool  `json:"is_post_settlement,omitempty"`
 	IsLatePayment    bool   `json:"is_late_payment,omitempty"`
+	AffectsEscrow    *bool  `json:"affects_escrow,omitempty"`
 }
 
 // PaymentRefundRejectedPayload matches payment.refund_rejected events (F11 large-refund rejection).

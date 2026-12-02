@@ -2174,7 +2174,8 @@ async fn test_qa_order4_refund_settled_and_cancelled_payment_outbox() {
     );
     assert_eq!(settled_evt["is_post_settlement"], json!(false));
     assert_eq!(settled_evt["is_late_payment"], json!(false));
-    assert_eq!(settled_evt["method"], json!("VIETQR"));
+    assert_eq!(settled_evt["affects_escrow"], json!(true));
+    assert_eq!(settled_evt["method"], json!("BANK_TRANSFER"));
 
     db.cleanup().await;
 }

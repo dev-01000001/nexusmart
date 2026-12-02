@@ -248,6 +248,67 @@ func TestQAOrder4_06_PendingVietQRRefundStaysRefundingUntilSettled(t *testing.T)
 			t.Fatalf("late payment refund_settled must not mutate refunded_vnd, got %d", agg.Order.RefundedVND)
 		}
 	})
+
+	t.Run("Reconciliation refund_settled (affects_escrow=false) never mutates refunded_vnd, payment_status, or rewards", func(t *testing.T) {
+		h := newTestHarness()
+		ord := seedDeliveredVietQROrderForQA4(t, h, "run11-01-recon", SalesChannelMarketplace, "")
+		if _, err := h.svc.BuyerConfirmReceived(buyerCtx, &orderv1.BuyerConfirmReceivedRequest{OrderId: ord.Id}); err != nil {
+			t.Fatalf("BuyerConfirmReceived: %v", err)
+		}
+
+		affectsFalse := false
+		// Both group-level order_id (checkout_group_id, as reconciliation_overpayment emits) and
+		// direct sub-order order_id must be ignored financially while still marking event_id processed.
+		for _, tc := range []struct {
+			eventID string
+			orderID string
+		}{
+			{eventID: "ev-recon-group-1", orderID: ord.CheckoutGroupId},
+			{eventID: "ev-recon-sub-1", orderID: ord.Id},
+		} {
+			if err := h.svc.HandlePaymentRefundSettled(context.Background(), tc.eventID, events.PaymentRefundedPayload{
+				RefundID:       "ref-recon-" + tc.eventID,
+				PaymentID:      ord.PaymentId,
+				OrderID:        tc.orderID,
+				AmountVND:      ord.TotalPayableVnd,
+				Reason:         "reconciliation_overpayment",
+				IsLatePayment:  false,
+				AffectsEscrow:  &affectsFalse,
+				IdempotencyKey: "recon-overpay:" + tc.eventID,
+			}); err != nil {
+				t.Fatalf("HandlePaymentRefundSettled(%s): %v", tc.eventID, err)
+			}
+		}
+
+		agg, _ := h.store.GetOrderWithDetails(context.Background(), ord.Id)
+		if agg.Order.RefundedVND != 0 {
+			t.Fatalf("affects_escrow=false mutated refunded_vnd = %d, want 0", agg.Order.RefundedVND)
+		}
+		if agg.Order.PaymentStatus != "SUCCEEDED" {
+			t.Fatalf("affects_escrow=false mutated payment_status = %q, want SUCCEEDED", agg.Order.PaymentStatus)
+		}
+		if len(h.promo.releaseShopCalls) != 0 {
+			t.Fatalf("affects_escrow=false must not claw back reward coins, got %d calls", len(h.promo.releaseShopCalls))
+		}
+
+		// Explicit affects_escrow=true (and nil legacy event) still accumulates refunded_vnd normally.
+		affectsTrue := true
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-real-escrow-1", events.PaymentRefundedPayload{
+			RefundID:      "ref-real-1",
+			PaymentID:     ord.PaymentId,
+			OrderID:       ord.Id,
+			AmountVND:     ord.TotalPayableVnd,
+			Reason:        "Order refund",
+			AffectsEscrow: &affectsTrue,
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled(affects_escrow=true): %v", err)
+		}
+		aggAfter, _ := h.store.GetOrderWithDetails(context.Background(), ord.Id)
+		if aggAfter.Order.RefundedVND != ord.TotalPayableVnd || aggAfter.Order.PaymentStatus != "REFUNDED" {
+			t.Fatalf("affects_escrow=true: refunded=%d payStatus=%q, want %d/REFUNDED",
+				aggAfter.Order.RefundedVND, aggAfter.Order.PaymentStatus, ord.TotalPayableVnd)
+		}
+	})
 }
 
 func TestQAOrder4_07_RefundOnlyFlagAndNotes(t *testing.T) {

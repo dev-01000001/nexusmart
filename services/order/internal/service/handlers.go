@@ -296,8 +296,9 @@ func (s *OrderService) HandlePaymentRefunded(ctx context.Context, eventID string
 // transfer is settled by admin or a ZaloPay wallet refund completes), idempotently accumulating
 // refunded_vnd, advancing any matching REFUNDING return to REFUNDED, and clawing back reward coins.
 func (s *OrderService) HandlePaymentRefundSettled(ctx context.Context, eventID string, payload events.PaymentRefundedPayload) error {
-	if payload.IsLatePayment {
-		// Late/superseded payment refund must never mutate order_db financial fields.
+	if payload.IsLatePayment || (payload.AffectsEscrow != nil && !*payload.AffectsEscrow) {
+		// Late/superseded payment refunds and non-escrow reconciliation refunds (e.g. buyer overpayment)
+		// must never mutate order_db financial fields; still mark event_id processed idempotently.
 		_, err := s.store.RecordPaymentRefunded(ctx, store.PaymentRefundedParams{
 			EventID:     eventID,
 			EventType:   events.SubjectPaymentRefundSettled,

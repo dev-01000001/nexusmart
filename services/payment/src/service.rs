@@ -4428,27 +4428,25 @@ impl PaymentService {
         // D9-bis point 9: lock the parent payment's checkout group (`payments ORDER BY id ASC`)
         // BEFORE locking the refund row so `payment.refund_settled` is strictly serialized with
         // `payment.refunded` / `payment.succeeded` on the same `order_group_id` without AB-BA deadlock.
-        let refund_payment_meta: (Uuid, String, String, String, String, String, String) =
-            sqlx::query_as(
-                r#"
-                SELECT p.id, p.order_id, p.order_group_id, p.user_id, p.method,
-                       p.sales_channel, p.storefront_shop_id
-                FROM refunds r
-                JOIN payments p ON p.id = r.payment_id
-                WHERE r.id = $1
-                "#,
-            )
-            .bind(input.refund_id)
-            .fetch_optional(&mut *tx)
-            .await?
-            .ok_or_else(|| PaymentError::NotFound("refund not found".to_string()))?;
+        let refund_payment_meta: (Uuid, String, String, String, String, String) = sqlx::query_as(
+            r#"
+            SELECT p.id, p.order_id, p.order_group_id, p.user_id,
+                   p.sales_channel, p.storefront_shop_id
+            FROM refunds r
+            JOIN payments p ON p.id = r.payment_id
+            WHERE r.id = $1
+            "#,
+        )
+        .bind(input.refund_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| PaymentError::NotFound("refund not found".to_string()))?;
 
         let (
             _,
             pay_order_id,
             pay_group_id,
             payment_user_id,
-            pay_method,
             pay_sales_channel,
             pay_storefront_shop_id,
         ) = refund_payment_meta;
@@ -4575,7 +4573,7 @@ impl PaymentService {
             build_payment_refund_settled_payload(
                 &updated,
                 &payment_user_id,
-                &pay_method,
+                "BANK_TRANSFER",
                 &pay_sales_channel,
                 &pay_storefront_shop_id,
                 is_post_settlement,
@@ -11037,6 +11035,7 @@ fn build_payment_refund_settled_payload(
         "idempotency_key": refund.idempotency_key,
         "is_post_settlement": is_post_settlement,
         "is_late_payment": refund.is_late_payment,
+        "affects_escrow": refund.affects_escrow,
         "method": payment_method,
         "sales_channel": sales_channel,
         "storefront_shop_id": storefront_shop_id,
@@ -11278,7 +11277,7 @@ mod qa_order4_payload_tests {
         let settled_payload = build_payment_refund_settled_payload(
             &rf_done,
             &p.user_id,
-            &p.method,
+            "BANK_TRANSFER",
             &p.sales_channel,
             &p.storefront_shop_id,
             true,
@@ -11293,8 +11292,36 @@ mod qa_order4_payload_tests {
         );
         assert_eq!(settled_payload["is_post_settlement"], json!(true));
         assert_eq!(settled_payload["is_late_payment"], json!(false));
-        assert_eq!(settled_payload["method"], json!("VIETQR"));
+        assert_eq!(settled_payload["affects_escrow"], json!(true));
+        assert_eq!(settled_payload["method"], json!("BANK_TRANSFER"));
         assert_eq!(settled_payload["storefront_shop_id"], json!("shop-bep"));
+
+        // review-run11 #1 & #5: reconciliation overpayment (affects_escrow=false) settled manually
+        // emits affects_escrow=false and method="BANK_TRANSFER"; ZaloPay wallet poller emits "ZALOPAY".
+        let mut rf_recon = sample_refund(p.id, "completed");
+        rf_recon.affects_escrow = false;
+        let recon_payload = build_payment_refund_settled_payload(
+            &rf_recon,
+            &p.user_id,
+            "BANK_TRANSFER",
+            &p.sales_channel,
+            &p.storefront_shop_id,
+            false,
+        );
+        assert_eq!(recon_payload["affects_escrow"], json!(false));
+        assert_eq!(recon_payload["is_late_payment"], json!(false));
+        assert_eq!(recon_payload["method"], json!("BANK_TRANSFER"));
+
+        let zp_payload = build_payment_refund_settled_payload(
+            &rf_done,
+            &p.user_id,
+            "ZALOPAY",
+            &p.sales_channel,
+            &p.storefront_shop_id,
+            false,
+        );
+        assert_eq!(zp_payload["affects_escrow"], json!(true));
+        assert_eq!(zp_payload["method"], json!("ZALOPAY"));
     }
 
     #[test]
