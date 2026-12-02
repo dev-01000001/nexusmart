@@ -3493,8 +3493,13 @@ function ReconciliationContent({
                   <>
                     <DetailGrid>
                       <DetailItem label="Mã đơn hàng" numeric>
-                        <span title={drawerTarget.refund.order_id || undefined}>
-                          {formatAdminRefundOrderLabel(drawerTarget.refund) || EMPTY_DASH}
+                        <span
+                          className="break-all"
+                          title={drawerTarget.refund.order_id || undefined}
+                        >
+                          {drawerTarget.refund.order_code?.trim() ||
+                            drawerTarget.refund.order_id?.trim() ||
+                            EMPTY_DASH}
                         </span>
                       </DetailItem>
                       <DetailItem label="Mã thanh toán" numeric>
