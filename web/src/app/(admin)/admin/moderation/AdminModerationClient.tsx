@@ -55,6 +55,7 @@ import {
 import { AdminBannedKeywordsTab } from "@/features/admin/AdminBannedKeywordsTab";
 import { AdminStateGate, AdminSuspenseFallback } from "@/features/admin/AdminStateGate";
 import { useAdminContext } from "@/features/admin/AdminShell";
+import { useAdminShopNames } from "@/features/admin/useAdminShopNames";
 import {
   AdminConfirmActionDialog,
   AdminDetailField,
@@ -175,6 +176,13 @@ function ModerationContent({
   } | null>(null);
 
   const categoryById = useMemo(() => new Map(categories.map((cat) => [cat.id, cat])), [categories]);
+
+  const visibleShopIds = useMemo(() => {
+    const ids = products.map((p) => p.shop_id);
+    if (selectedProductSnapshot?.shop_id) ids.push(selectedProductSnapshot.shop_id);
+    return ids;
+  }, [products, selectedProductSnapshot?.shop_id]);
+  const { getShopName } = useAdminShopNames(visibleShopIds);
 
   useEffect(() => {
     if (!canReadProducts || !canReadCategories) return;
@@ -861,7 +869,7 @@ function ModerationContent({
                                   {item.name}
                                 </div>
                                 <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                                  Cửa hàng {item.shop_id.slice(0, 8)}
+                                  {getShopName(item.shop_id)}
                                   {flagged.length > 0 && (
                                     <span className="font-medium text-badge-warning-ink">
                                       {" · "}Gắn cờ: {flagged.join(", ")}
@@ -969,7 +977,7 @@ function ModerationContent({
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <SheetDescription className="tabular-nums">
-                    Mã {activeProduct.id.slice(0, 8)} · Cửa hàng {activeProduct.shop_id.slice(0, 8)}
+                    Mã {activeProduct.id.slice(0, 8)} · {getShopName(activeProduct.shop_id)}
                   </SheetDescription>
                   {products.length > 0 && (
                     <div className="flex items-center gap-1">

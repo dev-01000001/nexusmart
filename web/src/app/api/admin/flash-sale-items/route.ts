@@ -4,6 +4,7 @@ import { apiRoute } from "@/lib/server/http";
 import { gw } from "@/lib/server/gateway";
 import { assertCapability } from "@/lib/server/session";
 import type { GwAdminFlashSaleItemExtended } from "@/features/admin/adminApiTypes";
+import { enrichAdminFlashSaleItemsServer } from "@/features/admin/adminFlashSaleServer";
 import { validateFlashSaleItemStatusFilter } from "@/features/admin/AdminFlashSaleHelpers";
 import { isValidAdminPathId } from "@/features/admin/AdminReturnsHelpers";
 
@@ -39,7 +40,8 @@ export const GET = apiRoute(
         },
       }
     );
-    return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+    const items = await enrichAdminFlashSaleItemsServer(data.items ?? []);
+    return Response.json({ ...data, items }, { headers: { "Cache-Control": "no-store" } });
   },
   {
     messages: {

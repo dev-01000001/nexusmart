@@ -6,9 +6,11 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   canAdminResolveReturn,
+  formatAdminBuyerDisplay,
   getReturnDecisionLabelVi,
   getReturnFeeBearerLabelVi,
   isValidAdminPathId,
+  maskEmailForAdmin,
   normalizeDisputeOrderItems,
   validateReturnResolveInput,
 } from "./AdminReturnsHelpers.ts";
@@ -181,4 +183,46 @@ test("normalizeDisputeOrderItems extracts product name, variant, quantity, and V
   assert.ok(clientSrc.includes("/api/admin/orders/"));
   assert.ok(clientSrc.includes("normalizeDisputeOrderItems("));
   assert.ok(clientSrc.includes("Sản phẩm trong đơn hàng"));
+});
+
+test("manager-13: maskEmailForAdmin and formatAdminBuyerDisplay prioritize full_name, masked email, recipient_name, then fallback", () => {
+  assert.equal(maskEmailForAdmin("nguyen.minh@example.com"), "ng***@example.com");
+  assert.equal(maskEmailForAdmin("a@b.vn"), "a***@b.vn");
+  assert.equal(maskEmailForAdmin("not-an-email"), "");
+
+  assert.deepEqual(
+    formatAdminBuyerDisplay({
+      buyerId: "7f016f4d-73b0-4000-8000-000000000001",
+      user: { full_name: "Nguyễn Minh Quân", email: "quan@example.com" },
+      recipientName: "Người nhận khác",
+    }),
+    { label: "Nguyễn Minh Quân", shortCode: "7f016f4d" }
+  );
+
+  assert.deepEqual(
+    formatAdminBuyerDisplay({
+      buyerId: "7f016f4d-73b0-4000-8000-000000000001",
+      user: { full_name: "   ", email: "quan.buyer@example.com" },
+      recipientName: "Người nhận",
+    }),
+    { label: "qu***@example.com", shortCode: "7f016f4d" }
+  );
+
+  assert.deepEqual(
+    formatAdminBuyerDisplay({
+      buyerId: "7f016f4d-73b0-4000-8000-000000000001",
+      user: null,
+      recipientName: "Đặng Thị Mai Lan",
+    }),
+    { label: "Đặng Thị Mai Lan", shortCode: "7f016f4d" }
+  );
+
+  assert.deepEqual(
+    formatAdminBuyerDisplay({
+      buyerId: "7f016f4d-73b0-4000-8000-000000000001",
+      user: null,
+      recipientName: "",
+    }),
+    { label: "Khách hàng", shortCode: "7f016f4d" }
+  );
 });

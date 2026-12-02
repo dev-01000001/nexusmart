@@ -59,6 +59,7 @@ import { roleHasCapability } from "@/lib/admin-rbac";
 import { formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
 import type {
   GatewayReturnRequest,
+  GatewayUser,
   PaginatedResponse,
   ReturnAdminDecision,
   ReturnFeeBearer,
@@ -78,11 +79,13 @@ import { useAdminContext } from "./AdminShell";
 import { getAdminReturnStatusMeta } from "./types";
 import {
   canAdminResolveReturn,
+  formatAdminBuyerDisplay,
   getReturnDecisionLabelVi,
   getReturnFeeBearerLabelVi,
   normalizeDisputeOrderItems,
   validateReturnResolveInput,
 } from "./AdminReturnsHelpers";
+import { useAdminShopNames } from "./useAdminShopNames";
 import {
   AdminDetailField,
   AdminDetailGrid,
@@ -165,6 +168,8 @@ function ReturnsWorkspace({
   const canResolve = roleHasCapability(user.role, "returns.resolve");
   const canOpenRefunds = roleHasCapability(user.role, "refunds.read");
   const canReadOrders = roleHasCapability(user.role, "orders.read");
+  const canReadShops = roleHasCapability(user.role, "shops.read");
+  const canReadUsers = roleHasCapability(user.role, "users.read");
 
   const [items, setItems] = useState<GatewayReturnRequest[]>(initialItems);
   const [total, setTotal] = useState(initialTotal);
@@ -182,6 +187,10 @@ function ReturnsWorkspace({
   const [orderById, setOrderById] = useState<Record<string, GwAdminOrder>>({});
   const [loadingOrderId, setLoadingOrderId] = useState<string | null>(null);
   const [orderErrorById, setOrderErrorById] = useState<Record<string, string>>({});
+  const [buyerById, setBuyerById] = useState<
+    Record<string, Pick<GatewayUser, "id" | "full_name" | "email">>
+  >({});
+  const buyerLookedUpRef = useRef<Set<string>>(new Set());
   const [drawerOpen, setDrawerOpen] = useState(
     Boolean(initialSelected && initialItems.some((r) => r.id === initialSelected))
   );
@@ -334,6 +343,13 @@ function ReturnsWorkspace({
 
   const activeReturn = activeListItem ? (detailById[activeListItem.id] ?? activeListItem) : null;
 
+  const visibleShopIds = useMemo(() => {
+    const ids = items.map((r) => r.shop_id);
+    if (activeReturn?.shop_id) ids.push(activeReturn.shop_id);
+    return ids;
+  }, [items, activeReturn?.shop_id]);
+  const { shopNames, getShopName } = useAdminShopNames(visibleShopIds, { enabled: canReadShops });
+
   useEffect(() => {
     if (!drawerOpen || !activeListItem) {
       if (!activeListItem && drawerOpen) setDrawerOpen(false);
@@ -350,9 +366,29 @@ function ReturnsWorkspace({
     ) {
       void fetchOrderDetail(activeListItem.order_id);
     }
+    const buyerId = (activeListItem.buyer_id ?? "").trim();
+    if (canReadUsers && buyerId && !buyerLookedUpRef.current.has(buyerId)) {
+      buyerLookedUpRef.current.add(buyerId);
+      void api<PaginatedResponse<GatewayUser>>(
+        `/api/admin/users?query=${encodeURIComponent(buyerId)}&page=1&page_size=1`
+      )
+        .then((res) => {
+          const match = (res?.items ?? []).find((u) => u.id === buyerId);
+          if (match) {
+            setBuyerById((prev) => ({
+              ...prev,
+              [buyerId]: { id: match.id, full_name: match.full_name, email: match.email },
+            }));
+          }
+        })
+        .catch(() => {
+          // Non-fatal: fallback to order recipient name or generic buyer label + short code.
+        });
+    }
   }, [
     activeListItem,
     canReadOrders,
+    canReadUsers,
     detailById,
     drawerOpen,
     fetchDetail,
@@ -512,6 +548,13 @@ function ReturnsWorkspace({
     const orderItems = normalizeDisputeOrderItems(linkedOrder);
     const orderError = ret.order_id ? orderErrorById[ret.order_id] : undefined;
     const isLoadingOrder = Boolean(ret.order_id && loadingOrderId === ret.order_id);
+    const buyerDisplay = formatAdminBuyerDisplay({
+      buyerId: ret.buyer_id,
+      user: buyerById[ret.buyer_id] ?? null,
+      recipientName: linkedOrder?.shipping_address?.recipient_name,
+    });
+    const resolvedShopName = shopNames[ret.shop_id];
+    const shopDisplayName = getShopName(ret.shop_id);
 
     const timelineItems = (ret.events ?? []).map((ev) => {
       const evMeta = getAdminReturnStatusMeta(ev.to_status);
@@ -544,11 +587,42 @@ function ReturnsWorkspace({
             {ret.return_fee_vnd > 0 ? `${formatVnd(ret.return_fee_vnd)} · ` : ""}
             {getReturnFeeBearerLabelVi(ret.return_fee_bearer)}
           </AdminDetailField>
-          <AdminDetailField label="Khách hàng" mono>
-            {ret.buyer_id.slice(0, 12)}
+          <AdminDetailField label="Khách hàng">
+            <div className="min-w-0">
+              <div className="font-medium text-foreground">{buyerDisplay.label}</div>
+              {buyerDisplay.shortCode ? (
+                <div
+                  className="font-mono text-xs text-muted-foreground tabular-nums"
+                  title={ret.buyer_id}
+                >
+                  Mã {buyerDisplay.shortCode}
+                </div>
+              ) : null}
+            </div>
           </AdminDetailField>
-          <AdminDetailField label="Cửa hàng" mono>
-            {ret.shop_id.slice(0, 12)}
+          <AdminDetailField label="Cửa hàng">
+            <div className="min-w-0">
+              {canReadShops && resolvedShopName ? (
+                <>
+                  <Link
+                    href={`/admin/shops?selected=${encodeURIComponent(ret.shop_id)}`}
+                    className="font-medium text-brand hover:underline"
+                  >
+                    {resolvedShopName}
+                  </Link>
+                  <div
+                    className="font-mono text-xs text-muted-foreground tabular-nums"
+                    title={ret.shop_id}
+                  >
+                    Mã {ret.shop_id.slice(0, 8)}
+                  </div>
+                </>
+              ) : (
+                <div className="font-medium text-foreground" title={ret.shop_id}>
+                  {shopDisplayName}
+                </div>
+              )}
+            </div>
           </AdminDetailField>
           <AdminDetailField label="Tình trạng hàng trả">
             {ret.goods_received ? "Cửa hàng đã nhận hàng trả" : "Chưa nhận hàng trả"}

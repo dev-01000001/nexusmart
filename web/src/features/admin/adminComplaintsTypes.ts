@@ -3,6 +3,7 @@
 // Zero I/O, zero DOM, safe for server components, route handlers, client components, and Node tests.
 import type { PillTone } from "./adminMeta.ts";
 import { sanitizeSafeUrl } from "../../lib/site/theme.ts";
+import { formatAdminShopLabel } from "./adminShopNames.ts";
 
 export type ComplaintStatus = "OPEN" | "RESOLVED" | "DISMISSED";
 
@@ -220,7 +221,10 @@ function normalizeTimeline(raw: unknown): ComplaintTimelineEntry[] {
  * Normalizes a complaint DTO returned by the gateway (`handlers_d.go:complaintDTO`).
  * All evidence photo URLs are sanitized via `sanitizeSafeUrl`.
  */
-export function normalizeComplaint(rawInput: unknown): AdminComplaint {
+export function normalizeComplaint(
+  rawInput: unknown,
+  shopNames?: Readonly<Record<string, string>> | null
+): AdminComplaint {
   const raw = asRecord(rawInput);
   const id = asString(raw.id);
   const orderId = asString(raw.order_id);
@@ -251,7 +255,7 @@ export function normalizeComplaint(rawInput: unknown): AdminComplaint {
     buyer_id: buyerId,
     buyer_name: asString(raw.buyer_name) || (buyerId ? `Khách hàng ${buyerId.slice(0, 8)}` : ""),
     shop_id: shopId,
-    shop_name: asString(raw.shop_name) || (shopId ? `Cửa hàng ${shopId.slice(0, 8)}` : ""),
+    shop_name: asString(raw.shop_name) || formatAdminShopLabel(shopId, shopNames),
     status,
     dispute_amount_vnd: disputeAmount,
     buyer_reason: asString(raw.reason),
@@ -267,13 +271,16 @@ export function normalizeComplaint(rawInput: unknown): AdminComplaint {
   };
 }
 
-export function normalizeComplaintsListResponse(raw: unknown): {
+export function normalizeComplaintsListResponse(
+  raw: unknown,
+  shopNames?: Readonly<Record<string, string>> | null
+): {
   items: AdminComplaint[];
   total: number;
 } {
   const rec = asRecord(raw);
   const list = Array.isArray(rec.items) ? rec.items : [];
-  const items = list.map(normalizeComplaint);
+  const items = list.map((entry) => normalizeComplaint(entry, shopNames));
   const total =
     typeof rec.total === "number" && Number.isFinite(rec.total)
       ? Math.max(items.length, Math.trunc(rec.total))

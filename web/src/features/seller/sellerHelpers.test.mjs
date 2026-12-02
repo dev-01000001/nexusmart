@@ -28,6 +28,7 @@ import {
   extractSellerUnreadChatCount,
   formatPaymentMethodVi,
   formatPaymentStatusVi,
+  formatSellerMobileCardMeta,
   getNextBackendOrderAction,
   getSellerOrderStatusMeta,
   getSellerProductStatusMeta,
@@ -409,8 +410,13 @@ test("getSellerOrderStatusMeta, getNextBackendOrderAction, and formatPaymentStat
   // Normal CONFIRMED uses shared GATEWAY_ORDER_STATUS_LABELS.CONFIRMED
   const confirmedPlain = getSellerOrderStatusMeta("CONFIRMED", "", "");
   assert.equal(confirmedPlain.label, "Đã xác nhận");
+  assert.equal(confirmedPlain.description.includes("xác nhận chuẩn bị"), false);
   assert.equal(canSellerConfirmOrder("CONFIRMED", ""), true);
-  assert.equal(getNextBackendOrderAction("CONFIRMED", "", "")?.kind, "confirm");
+  assert.deepEqual(getNextBackendOrderAction("CONFIRMED", "", ""), {
+    kind: "confirm",
+    label: "Chuẩn bị hàng",
+    shortLabel: "Chuẩn bị hàng",
+  });
 
   // PREPARING async job states
   const queued = getSellerOrderStatusMeta("PREPARING", "QUEUED", "");
@@ -810,4 +816,32 @@ test("qa-ops3-10: formatDeletedSkuDisplay hides raw 36-char UUIDs for deleted SK
     productName: "Phân loại đã xóa",
     shortCode: "—",
   });
+});
+
+test("manager-18: mobile 390 seller order/return cards keep full order codes, unify Thực nhận/Hoàn labels, and omit dangling separators", () => {
+  assert.equal(
+    formatSellerMobileCardMeta(["Nguyễn Minh Quân", "TP. Hồ Chí Minh"]),
+    "Nguyễn Minh Quân · TP. Hồ Chí Minh"
+  );
+  assert.equal(formatSellerMobileCardMeta(["Nguyễn Minh Quân", "   ", null]), "Nguyễn Minh Quân");
+  assert.equal(formatSellerMobileCardMeta(["", undefined, "Hà Nội"]), "Hà Nội");
+  assert.equal(formatSellerMobileCardMeta(["", "   ", null]), "");
+
+  const sellerDir = dirname(fileURLToPath(import.meta.url));
+  const ordersSrc = readFileSync(resolve(sellerDir, "SellerOrdersClient.tsx"), "utf8");
+  const overviewSrc = readFileSync(resolve(sellerDir, "SellerOverviewClient.tsx"), "utf8");
+  const returnsSrc = readFileSync(resolve(sellerDir, "SellerReturnsClient.tsx"), "utf8");
+
+  // None of the 3 mobile card lists should pass order_code into IndexRowCard's truncated header
+  assert.equal(ordersSrc.includes("<IndexRowCard"), false);
+  assert.equal(overviewSrc.includes("<IndexRowCard"), false);
+  assert.equal(returnsSrc.includes("<IndexRowCard"), false);
+
+  // Orders & Overview unify to Thực nhận using computeSellerNetReceivable
+  assert.ok(ordersSrc.includes("Thực nhận:"));
+  assert.ok(overviewSrc.includes("computeSellerNetReceivable("));
+  assert.ok(overviewSrc.includes("Thực nhận:"));
+
+  // Returns mobile card labels Hoàn: without inline `·` next to Money
+  assert.ok(returnsSrc.includes("Hoàn:"));
 });

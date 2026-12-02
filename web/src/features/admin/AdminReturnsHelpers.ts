@@ -216,3 +216,32 @@ export function normalizeDisputeOrderItems(
     };
   });
 }
+
+export function maskEmailForAdmin(email: string | null | undefined): string {
+  const clean = (email ?? "").trim();
+  const atIdx = clean.indexOf("@");
+  if (atIdx <= 0 || atIdx >= clean.length - 1) return "";
+  const local = clean.slice(0, atIdx);
+  const domain = clean.slice(atIdx + 1);
+  const visible = local.length <= 1 ? local.slice(0, 1) : local.slice(0, 2);
+  return `${visible}***@${domain}`;
+}
+
+/**
+ * Formats buyer identity for Admin Dispute Detail (manager-13), falling back cleanly
+ * when the viewer role lacks `users.read` or user/order lookup returns no name.
+ */
+export function formatAdminBuyerDisplay(opts: {
+  buyerId: string | null | undefined;
+  user?: { full_name?: string | null; email?: string | null } | null;
+  recipientName?: string | null;
+}): { label: string; shortCode: string } {
+  const shortCode = (opts.buyerId ?? "").trim().slice(0, 8);
+  const fullName = (opts.user?.full_name ?? "").trim();
+  if (fullName) return { label: fullName, shortCode };
+  const masked = maskEmailForAdmin(opts.user?.email);
+  if (masked) return { label: masked, shortCode };
+  const recipient = (opts.recipientName ?? "").trim();
+  if (recipient) return { label: recipient, shortCode };
+  return { label: "Khách hàng", shortCode };
+}

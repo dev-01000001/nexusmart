@@ -128,6 +128,7 @@ export const ADMIN_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
 };
 
 const LEGACY_AUDIT_TARGET_TYPE_LABELS: Record<string, string> = {
+  site_page: "Website cửa hàng",
   payment_method: "Phương thức thanh toán",
   shop_approval: "Phê duyệt tạm khóa cửa hàng",
   staff: "Nhân sự nội bộ",

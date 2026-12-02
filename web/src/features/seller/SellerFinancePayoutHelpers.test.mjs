@@ -8,6 +8,7 @@ import {
   getSellerPayoutStatusMeta,
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
+  summarizeSellerSettledDeductions,
   validateWithdrawAmountInput,
 } from "./SellerFinancePayoutHelpers.ts";
 
@@ -230,4 +231,25 @@ test("qa-ops3-10: formatSellerLedgerReferenceId prefers order code from descript
   );
   assert.equal(formatSellerLedgerReferenceId("FT2612020001", ""), "FT2612020001");
   assert.equal(formatSellerLedgerReferenceId("", "Tiền đơn hàng NM-123"), "");
+});
+
+test("manager-11: summarizeSellerSettledDeductions sums deductions only for COMPLETED ledger-settled orders", () => {
+  const sample = [
+    { status: "COMPLETED", commission_vnd: 19500 },
+    { status: "COMPLETED", commission_vnd: 16000, shop_voucher_discount_vnd: 30000 },
+    { status: "completed", commission_vnd: 38000, shop_voucher_discount_vnd: 60000 },
+    { status: "DELIVERED", commission_vnd: 18000 },
+    { status: "SHIPPING", commission_vnd: 14250 },
+    { status: "RETURN_REQUESTED", commission_vnd: 46500 },
+    { status: "CONFIRMED", commission_vnd: 38000 },
+    { status: "CANCELLED", commission_vnd: 25000 },
+  ];
+  assert.deepEqual(summarizeSellerSettledDeductions(sample), {
+    orderCount: 3,
+    deductionsVnd: 163500,
+  });
+  assert.deepEqual(
+    summarizeSellerSettledDeductions([{ status: "DELIVERED", commission_vnd: 18000 }]),
+    { orderCount: 0, deductionsVnd: 0 }
+  );
 });

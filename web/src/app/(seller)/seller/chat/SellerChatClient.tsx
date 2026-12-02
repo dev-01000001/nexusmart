@@ -42,6 +42,8 @@ import {
   classifySellerChatMessage,
   clearConversationUnreadInList,
   extractLatestProductContextFromMessages,
+  formatSellerChatSourceLabel,
+  getSellerChatInitials,
   markSellerConversationRead,
   shouldClearUnreadAfterReadSync,
   type ReadSyncResult,
@@ -107,12 +109,6 @@ interface SendMessageApiResponse {
 
 interface SuggestReplyApiResponse {
   suggestions?: unknown[];
-}
-
-function getInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/);
-  if (parts.length <= 1) return fullName.slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
 }
 
 function createClientMsgId(): string {
@@ -783,14 +779,22 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           <div className="flex items-center gap-2.5">
             <Avatar className="size-9 shrink-0">
               <AvatarFallback className={cn("text-xs font-semibold", AVATAR_TONE_CLASSES[0])}>
-                {getInitials(activeConv.buyer_name)}
+                {getSellerChatInitials(activeConv.buyer_name)}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0 flex-1">
               <div className="truncate font-semibold text-foreground">{activeConv.buyer_name}</div>
-              <div className="truncate text-xs text-muted-foreground">
-                {activeConv.site_host || shopDisplayName}
-              </div>
+              {(() => {
+                const source = formatSellerChatSourceLabel(shopDisplayName, activeConv.site_host);
+                return (
+                  <div
+                    className="truncate text-xs text-muted-foreground"
+                    title={source.hostHint ? `${source.label} (${source.hostHint})` : source.label}
+                  >
+                    {source.label}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
@@ -1095,7 +1099,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                             AVATAR_TONE_CLASSES[idx % AVATAR_TONE_CLASSES.length]
                           )}
                         >
-                          {getInitials(conv.buyer_name)}
+                          {getSellerChatInitials(conv.buyer_name)}
                         </AvatarFallback>
                       </Avatar>
                       <span className="min-w-0 flex-1 space-y-0.5">
@@ -1125,9 +1129,24 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                           {conv.last_message_preview || "Chưa có tin nhắn"}
                         </span>
                         <span className="flex items-center justify-between gap-2 pt-0.5">
-                          <span className="truncate text-[11px] text-muted-foreground">
-                            {conv.site_host || shopDisplayName}
-                          </span>
+                          {(() => {
+                            const source = formatSellerChatSourceLabel(
+                              shopDisplayName,
+                              conv.site_host
+                            );
+                            return (
+                              <span
+                                className="truncate text-[11px] text-muted-foreground"
+                                title={
+                                  source.hostHint
+                                    ? `${source.label} (${source.hostHint})`
+                                    : source.label
+                                }
+                              >
+                                {source.label}
+                              </span>
+                            );
+                          })()}
                           {unread ? (
                             <Badge variant="info" className="px-1.5 py-0 text-[11px] tabular-nums">
                               {conv.unread_count}
@@ -1167,9 +1186,24 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                       <h2 className="truncate text-sm font-semibold text-foreground">
                         {activeConv.buyer_name}
                       </h2>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {activeConv.site_host || shopDisplayName}
-                      </p>
+                      {(() => {
+                        const source = formatSellerChatSourceLabel(
+                          shopDisplayName,
+                          activeConv.site_host
+                        );
+                        return (
+                          <p
+                            className="truncate text-xs text-muted-foreground"
+                            title={
+                              source.hostHint
+                                ? `${source.label} (${source.hostHint})`
+                                : source.label
+                            }
+                          >
+                            {source.label}
+                          </p>
+                        );
+                      })()}
                     </div>
                   </div>
                   <Button

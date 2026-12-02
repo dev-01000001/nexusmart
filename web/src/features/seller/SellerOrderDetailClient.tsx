@@ -254,9 +254,9 @@ export function SellerOrderDetailClient({
       );
       if (res.order) setOrder(res.order);
       router.refresh();
-      showToast(`Đã xác nhận đơn ${order.order_code}.`);
+      showToast(`Đã chuyển đơn ${order.order_code} sang Đang chuẩn bị.`);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể xác nhận đơn hàng. Vui lòng thử lại."));
+      showToast(getErrorMessage(err, "Không thể chuyển đơn sang Đang chuẩn bị. Vui lòng thử lại."));
     } finally {
       setBusy(false);
     }
@@ -453,7 +453,7 @@ export function SellerOrderDetailClient({
           canConfirm ? (
             <Button type="button" size="sm" disabled={busy} onClick={() => void handleConfirm()}>
               <Check className="size-4" aria-hidden="true" />
-              <span>{busy ? "Đang xác nhận..." : "Xác nhận đơn hàng"}</span>
+              <span>{busy ? "Đang cập nhật..." : "Chuẩn bị hàng"}</span>
             </Button>
           ) : canShip ? (
             <Button type="button" size="sm" disabled={busy} onClick={() => void handleShip()}>
@@ -695,7 +695,7 @@ export function SellerOrderDetailClient({
                         disabled={busy}
                         onClick={() => void handleConfirm()}
                       >
-                        {busy ? "Đang xác nhận..." : "Xác nhận đơn hàng"}
+                        {busy ? "Đang cập nhật..." : "Chuẩn bị hàng"}
                       </Button>
                     ) : null}
                     {canShip && !isShipmentQueued ? (

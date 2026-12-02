@@ -722,3 +722,54 @@ export function resolvePaymentMethodCredentialBadge(cfg: {
   }
   return { label: "Chưa cấu hình khóa", tone: "warning" };
 }
+
+const PAYMENT_PREVIEW_KEY_LABELS: Record<string, string> = {
+  bank: "Ngân hàng",
+  acc: "Tài khoản",
+  app_id: "Mã ứng dụng",
+  key1: "Khóa 1",
+  key2: "Khóa 2",
+  client_id: "Mã đối tác",
+  token: "Mã xác thực",
+};
+
+const PAYMENT_PREVIEW_MODE_LABELS: Record<string, string> = {
+  payos: "Đối tác PayOS",
+  sepay: "Đối tác SePay",
+  sandbox: "Môi trường thử nghiệm",
+};
+
+/**
+ * Formats masked `credential_preview` (`key=value` tokens) into human-readable Vietnamese
+ * for `/admin/settings` (manager-17). Omits `mode=mock` and `(unconfigured)` already shown
+ * as dedicated badges, preserves unknown keys unchanged, and never prints extra data.
+ */
+export function formatPaymentCredentialPreview(raw: string | null | undefined): string {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "";
+  const parts: string[] = [];
+  for (const token of trimmed.split(/\s+/)) {
+    if (!token) continue;
+    const eqIdx = token.indexOf("=");
+    if (eqIdx > 0) {
+      const key = token.slice(0, eqIdx).trim();
+      const value = token.slice(eqIdx + 1).trim();
+      if (!value) continue;
+      const lowerKey = key.toLowerCase();
+      if (lowerKey === "mode") {
+        const lowerMode = value.toLowerCase();
+        if (lowerMode === "mock") continue;
+        const modeLabel = PAYMENT_PREVIEW_MODE_LABELS[lowerMode];
+        parts.push(modeLabel ?? token);
+        continue;
+      }
+      const keyLabel = PAYMENT_PREVIEW_KEY_LABELS[lowerKey];
+      parts.push(keyLabel ? `${keyLabel} ${value}` : token);
+    } else if (token.toLowerCase() === "(unconfigured)") {
+      continue;
+    } else {
+      parts.push(token);
+    }
+  }
+  return parts.join(" · ");
+}

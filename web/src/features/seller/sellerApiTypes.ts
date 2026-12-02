@@ -597,7 +597,7 @@ export function getSellerOrderStatusMeta(
       return {
         label: GATEWAY_ORDER_STATUS_LABELS.CONFIRMED,
         tone: "warn",
-        description: "Đơn đã sẵn sàng, chờ cửa hàng xác nhận chuẩn bị hàng.",
+        description: "Đơn đã xác nhận, chờ cửa hàng chuẩn bị hàng.",
       };
     case "PREPARING":
       return {
@@ -718,7 +718,7 @@ export function getNextBackendOrderAction(
       if (!hasTracking && (job === "QUEUED" || job === "FAILED")) {
         return { kind: "ship", label: "Thử tạo lại ngay", shortLabel: "Thử lại" };
       }
-      return { kind: "confirm", label: "Xác nhận đơn hàng", shortLabel: "Xác nhận" };
+      return { kind: "confirm", label: "Chuẩn bị hàng", shortLabel: "Chuẩn bị hàng" };
     case "PREPARING": {
       if (hasTracking) return null;
       if (job === "QUEUED" || job === "FAILED") {
@@ -856,6 +856,17 @@ export function summarizeOrderItems(items: GwSellerOrderItem[]): string {
   return items
     .map((it) => `${it.product_name}${it.sku_name ? ` (${it.sku_name})` : ""} x${it.quantity}`)
     .join(", ");
+}
+
+/**
+ * Joins non-empty seller mobile card metadata segments with ` · ` so empty/missing fields
+ * never leave dangling separators on 390px cards (manager-18).
+ */
+export function formatSellerMobileCardMeta(parts: readonly (string | null | undefined)[]): string {
+  return parts
+    .map((part) => (part ?? "").trim())
+    .filter((part) => part.length > 0 && part !== "—")
+    .join(" · ");
 }
 
 export function resolvePresentationShopKey(shopName?: string): string {

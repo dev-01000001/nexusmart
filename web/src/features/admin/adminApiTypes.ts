@@ -99,6 +99,7 @@ export interface GwAdminOrder {
   commission_vnd: number;
   total_payable_vnd: number;
   items?: GwAdminOrderItem[];
+  shipping_address?: { recipient_name?: string } | null;
   sales_channel?: SalesChannel | string;
   storefront_shop_id?: string;
   created_at?: string;
@@ -329,6 +330,11 @@ export interface GwAdminProductExtended extends GwAdminProduct {
 export interface GwAdminFlashSaleItemExtended extends GwAdminFlashSaleItem {
   original_price_vnd?: number;
   created_at?: string;
+  product_id?: string;
+  product_name?: string;
+  sku_name?: string;
+  sku_code?: string;
+  product_image?: string;
 }
 
 export interface GwAdminFlashSaleExtended extends GwAdminFlashSale {

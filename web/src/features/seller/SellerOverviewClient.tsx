@@ -7,7 +7,6 @@ import { ChevronRight, Download, Package, Plus, ShoppingBag, Wallet } from "luci
 import {
   EmptyState,
   ErrorState,
-  IndexRowCard,
   KpiChartCard,
   LineChart,
   MetricStrip,
@@ -52,6 +51,7 @@ import { SellerTrendChart } from "./SellerTrendChart";
 import { useSellerContext } from "./SellerShell";
 import { SellerSiteStatus } from "./SellerSiteStatus";
 import {
+  computeSellerNetReceivable,
   getNextBackendOrderAction,
   getSellerOrderStatusMeta,
   summarizeOrderItems,
@@ -68,7 +68,7 @@ type MetricTabKey = "netRevenue" | "gmv" | "orders";
 
 const QUICK_ACTION_SUCCESS_TOAST: Record<SellerOrderAction["kind"], (orderCode: string) => string> =
   {
-    confirm: (orderCode) => `Đã xác nhận đơn ${orderCode}.`,
+    confirm: (orderCode) => `Đã chuyển đơn ${orderCode} sang Đang chuẩn bị.`,
     ship: (orderCode) => `Đã tạo vận đơn cho đơn ${orderCode}.`,
   };
 
@@ -523,7 +523,7 @@ export function SellerOverviewClient({
               href={pendingConfirmCount > 0 ? "/seller/orders?status=CONFIRMED" : "/seller/orders"}
             >
               {pendingConfirmCount > 0
-                ? `Xác nhận đơn (${formatInt(pendingConfirmCount)})`
+                ? `Chuẩn bị hàng (${formatInt(pendingConfirmCount)})`
                 : "Đơn hàng"}
             </Link>
           </Button>
@@ -982,7 +982,7 @@ export function SellerOverviewClient({
                         <TableHead>Đơn hàng</TableHead>
                         <TableHead>Người nhận</TableHead>
                         <TableHead>Kênh</TableHead>
-                        <TableHead className="text-right">Tiền hàng</TableHead>
+                        <TableHead className="text-right">Thực nhận</TableHead>
                         <TableHead>Trạng thái</TableHead>
                         <TableHead className="text-right">Thao tác</TableHead>
                       </TableRow>
@@ -1075,8 +1075,11 @@ export function SellerOverviewClient({
                                 {channelMeta.label}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-right">
-                              <Money vnd={order.subtotal_vnd} />
+                            <TableCell className="text-right tabular-nums">
+                              <Money vnd={computeSellerNetReceivable(order)} />
+                              <div className="text-xs text-muted-foreground">
+                                Tiền hàng: {formatVnd(order.subtotal_vnd)}
+                              </div>
                             </TableCell>
                             <TableCell>
                               <StatusBadge tone={tone}>{meta.label}</StatusBadge>
@@ -1127,21 +1130,26 @@ export function SellerOverviewClient({
                     const recipient = order.shipping_address?.recipient_name || "Khách hàng";
                     return (
                       <div key={order.id} className="border-b border-border last:border-b-0">
-                        <IndexRowCard
-                          title={order.order_code}
-                          badge={<StatusBadge tone={tone}>{meta.label}</StatusBadge>}
-                          meta={
-                            <>
-                              <Money vnd={order.subtotal_vnd} size="sm" />
-                              <span>·</span>
-                              <span>{recipient}</span>
-                              <span>·</span>
-                              <span className="truncate">{summarizeOrderItems(order.items)}</span>
-                            </>
-                          }
+                        <button
+                          type="button"
                           onClick={() => setDrawerOrderId(order.id)}
-                          className="border-b-0 pb-2"
-                        />
+                          className="block w-full space-y-1 px-4 pt-3 pb-2 text-left transition-colors hover:bg-accent/55"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                            <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
+                              {order.order_code}
+                            </span>
+                            <StatusBadge tone={tone}>{meta.label}</StatusBadge>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                            <span>Thực nhận:</span>
+                            <Money vnd={computeSellerNetReceivable(order)} size="sm" />
+                          </div>
+                          <div className="text-xs text-muted-foreground">{recipient}</div>
+                          <p className="line-clamp-2 text-xs text-muted-foreground">
+                            {summarizeOrderItems(order.items)}
+                          </p>
+                        </button>
                         <div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-3">
                           {nextAction ? (
                             <Button

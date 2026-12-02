@@ -13,6 +13,7 @@ import {
   loadAdminFlashSaleItems,
   mergeFlashSaleItems,
 } from "@/features/admin/AdminFlashSaleHelpers";
+import { enrichAdminFlashSaleItemsServer } from "@/features/admin/adminFlashSaleServer";
 import AdminFlashSaleClient from "./AdminFlashSaleClient";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +66,11 @@ export default async function AdminFlashSalePage() {
       : Promise.resolve(null),
   ]);
 
-  const initialFlashSales = mergeFlashSaleItems(flashSalesRes.items, flashItemsRes.items);
+  const enrichedFlashItems =
+    flashItemsRes.items.length > 0
+      ? await enrichAdminFlashSaleItemsServer(flashItemsRes.items)
+      : flashItemsRes.items;
+  const initialFlashSales = mergeFlashSaleItems(flashSalesRes.items, enrichedFlashItems);
 
   const shopNames: Record<string, string> = {};
   for (const shop of shopsRes?.items ?? []) {

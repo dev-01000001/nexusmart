@@ -83,6 +83,7 @@ import {
 } from "@/features/admin/AdminFlashSaleHelpers";
 import { AdminStateGate, AdminSuspenseFallback } from "@/features/admin/AdminStateGate";
 import { useAdminContext } from "@/features/admin/AdminShell";
+import { useAdminShopNames } from "@/features/admin/useAdminShopNames";
 import {
   ConfirmActionDialog,
   DetailGrid,
@@ -600,10 +601,10 @@ function FlashSaleWorkspace({
     return { ...byStatus, all: entries.length, live };
   }, [entries, flashSales, now]);
 
-  const shopLabel = useCallback(
-    (shopId: string) => shopNames[shopId] ?? `Cửa hàng ${shopId.slice(0, 8)}`,
-    [shopNames]
-  );
+  const entryShopIds = useMemo(() => entries.map(({ item }) => item.shop_id), [entries]);
+  const { getShopName: shopLabel } = useAdminShopNames(entryShopIds, {
+    initialNames: shopNames,
+  });
 
   const visibleEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -612,6 +613,9 @@ function FlashSaleWorkspace({
       if (!q) return true;
       return (
         shopLabel(item.shop_id).toLowerCase().includes(q) ||
+        (item.product_name ?? "").toLowerCase().includes(q) ||
+        (item.sku_name ?? "").toLowerCase().includes(q) ||
+        (item.sku_code ?? "").toLowerCase().includes(q) ||
         flashSale.name.toLowerCase().includes(q) ||
         item.sku_id.toLowerCase().includes(q) ||
         item.id.toLowerCase().includes(q)
@@ -1326,7 +1330,7 @@ function FlashSaleWorkspace({
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Cửa hàng &amp; SKU</TableHead>
+                        <TableHead>Sản phẩm &amp; cửa hàng</TableHead>
                         <TableHead>Khung giờ</TableHead>
                         <TableHead className="text-right">Giá Flash Sale</TableHead>
                         <TableHead className="text-right">Suất còn / tổng</TableHead>
@@ -1356,10 +1360,10 @@ function FlashSaleWorkspace({
                               });
                             }}
                           >
-                            <TableCell className="whitespace-normal">
+                            <TableCell className="max-w-[320px] whitespace-normal">
                               <button
                                 type="button"
-                                className="flex flex-col items-start text-left focus-visible:underline focus-visible:outline-none"
+                                className="flex items-start gap-2.5 text-left focus-visible:underline focus-visible:outline-none"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setRejectDraft("");
@@ -1370,12 +1374,29 @@ function FlashSaleWorkspace({
                                   });
                                 }}
                               >
-                                <span className="font-medium text-foreground">
-                                  {shopLabel(item.shop_id)}
-                                </span>
-                                <span className="text-xs text-muted-foreground tabular-nums">
-                                  SKU {item.sku_id.slice(0, 8)} · tối đa{" "}
-                                  {formatInt(item.per_user_limit)} sản phẩm/người
+                                {item.product_image ? (
+                                  <img
+                                    src={item.product_image}
+                                    alt=""
+                                    className="mt-0.5 size-9 shrink-0 rounded-md border border-border bg-muted object-cover"
+                                  />
+                                ) : null}
+                                <span className="flex min-w-0 flex-col items-start">
+                                  <span className="line-clamp-2 font-medium text-foreground">
+                                    {item.product_name || shopLabel(item.shop_id)}
+                                  </span>
+                                  {item.product_name ? (
+                                    <span className="text-xs text-muted-foreground">
+                                      {item.sku_name ? `${item.sku_name} · ` : ""}
+                                      {shopLabel(item.shop_id)}
+                                    </span>
+                                  ) : null}
+                                  <span className="text-xs text-muted-foreground tabular-nums">
+                                    {item.sku_code
+                                      ? `SKU ${item.sku_code}`
+                                      : `SKU ${item.sku_id.slice(0, 8)}`}{" "}
+                                    · tối đa {formatInt(item.per_user_limit)} sản phẩm/người
+                                  </span>
                                 </span>
                               </button>
                             </TableCell>
@@ -1410,17 +1431,30 @@ function FlashSaleWorkspace({
                     return (
                       <IndexRowCard
                         key={item.id}
-                        title={shopLabel(item.shop_id)}
+                        media={
+                          item.product_image ? (
+                            <img
+                              src={item.product_image}
+                              alt=""
+                              className="size-10 rounded-md border border-border bg-muted object-cover"
+                            />
+                          ) : undefined
+                        }
+                        title={item.product_name || shopLabel(item.shop_id)}
                         badge={<StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>}
                         meta={
                           <>
                             <Money vnd={item.flash_price_vnd} size="sm" />
                             <span>·</span>
-                            <span>{flashSale.name}</span>
+                            <span>
+                              {item.product_name
+                                ? `${shopLabel(item.shop_id)}${item.sku_name ? ` (${item.sku_name})` : ""}`
+                                : flashSale.name}
+                            </span>
                             <span>·</span>
                             <span className="tabular-nums">
-                              Còn {formatInt(item.remaining_slots)}/{formatInt(item.total_slots)}{" "}
-                              suất
+                              {item.sku_code || `SKU ${item.sku_id.slice(0, 8)}`} · Còn{" "}
+                              {formatInt(item.remaining_slots)}/{formatInt(item.total_slots)} suất
                             </span>
                           </>
                         }
@@ -2003,7 +2037,9 @@ function FlashSaleWorkspace({
             <>
               <SheetHeader className="border-b border-border pb-4">
                 <div className="flex flex-wrap items-center gap-2 pr-6">
-                  <SheetTitle>{shopLabel(sheetSlotData.item.shop_id)}</SheetTitle>
+                  <SheetTitle>
+                    {sheetSlotData.item.product_name || shopLabel(sheetSlotData.item.shop_id)}
+                  </SheetTitle>
                   <StatusBadge tone={getItemStatusMeta(sheetSlotData.item.status).tone}>
                     {getItemStatusMeta(sheetSlotData.item.status).label}
                   </StatusBadge>
@@ -2012,6 +2048,27 @@ function FlashSaleWorkspace({
               </SheetHeader>
 
               <div className="space-y-4 px-4 pb-6">
+                {sheetSlotData.item.product_image || sheetSlotData.item.product_name ? (
+                  <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/35 p-3">
+                    {sheetSlotData.item.product_image ? (
+                      <img
+                        src={sheetSlotData.item.product_image}
+                        alt={sheetSlotData.item.product_name ?? ""}
+                        className="size-12 shrink-0 rounded-md border border-border bg-muted object-cover"
+                      />
+                    ) : null}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium text-foreground">
+                        {sheetSlotData.item.product_name || "Sản phẩm"}
+                      </div>
+                      {sheetSlotData.item.sku_name ? (
+                        <div className="text-xs text-muted-foreground">
+                          Phân loại: {sheetSlotData.item.sku_name}
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
                 <DetailGrid>
                   <DetailItem label="Cửa hàng">{shopLabel(sheetSlotData.item.shop_id)}</DetailItem>
                   <DetailItem label="Giá Flash Sale" numeric>
@@ -2021,7 +2078,13 @@ function FlashSaleWorkspace({
                       : ""}
                   </DetailItem>
                   <DetailItem label="Mã SKU" numeric>
-                    {sheetSlotData.item.sku_id}
+                    {sheetSlotData.item.sku_code ? (
+                      <span title={sheetSlotData.item.sku_id}>{sheetSlotData.item.sku_code}</span>
+                    ) : (
+                      <span title={sheetSlotData.item.sku_id}>
+                        SKU {sheetSlotData.item.sku_id.slice(0, 8)}
+                      </span>
+                    )}
                   </DetailItem>
                   <DetailItem label="Suất còn / tổng" numeric>
                     {formatInt(sheetSlotData.item.remaining_slots)} /{" "}

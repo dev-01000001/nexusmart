@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils";
 import { EMPTY_DASH } from "@/features/admin/adminMeta";
 import { AdminStateGate, AdminSuspenseFallback } from "@/features/admin/AdminStateGate";
 import { useAdminContext } from "@/features/admin/AdminShell";
+import { useAdminShopNames } from "@/features/admin/useAdminShopNames";
 import {
   AdminConfirmActionDialog,
   AdminDetailField,
@@ -114,10 +115,14 @@ function AdminSitesContent({
   const fetchedShopIdsRef = useRef<Set<string>>(new Set());
   const inflightShopIdsRef = useRef<Set<string>>(new Set());
 
+  const siteShopIds = useMemo(() => sites.map((s) => s.shop_id), [sites]);
+  const { shopNames: resolvedShopNames, getShopName } = useAdminShopNames(siteShopIds, {
+    initialNames: shopNameById,
+  });
+
   const resolveShopName = useCallback(
-    (site: GwSite) =>
-      site.shop_name || shopNameById[site.shop_id] || `Cửa hàng ${site.shop_id.slice(0, 8)}`,
-    [shopNameById]
+    (site: GwSite) => site.shop_name || getShopName(site.shop_id),
+    [getShopName]
   );
 
   const resolveSiteHost = useCallback(
@@ -277,7 +282,7 @@ function AdminSitesContent({
       const res = await api<AdminSitesListResponse>(`/api/admin/sites?${params.toString()}`);
       const next = (res.items ?? []).map((item) => ({
         ...item,
-        shop_name: item.shop_name || shopNameById[item.shop_id] || "",
+        shop_name: item.shop_name || resolvedShopNames[item.shop_id] || "",
       }));
       setSites(next);
       fetchedShopIdsRef.current.clear();
@@ -708,12 +713,11 @@ function AdminSitesContent({
                         onClick={() => openSiteDrawer(site)}
                       >
                         <TableCell className="max-w-[240px] whitespace-normal">
-                          <div className="font-medium text-foreground">{shopName}</div>
+                          <div className="font-medium text-foreground" title={site.shop_id}>
+                            {shopName}
+                          </div>
                           <div className="truncate text-xs text-muted-foreground lg:hidden">
                             {fullHost}
-                          </div>
-                          <div className="hidden text-xs text-muted-foreground tabular-nums lg:block">
-                            {site.shop_id.slice(0, 12)}
                           </div>
                         </TableCell>
                         <TableCell className="hidden max-w-[260px] whitespace-normal lg:table-cell">

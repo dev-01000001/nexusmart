@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  formatPaymentCredentialPreview,
   parseCarrierCode,
   parseEntityId,
   parseOptionalPositiveInt,
@@ -490,5 +491,40 @@ describe("AdminConfigValidators — banned-keywords rescan & search reindex", ()
       "utf8"
     );
     assert.ok(panelSrc.includes("resolvePaymentMethodCredentialBadge(cfg)"));
+  });
+
+  test("manager-17: formatPaymentCredentialPreview renders human-readable Vietnamese without raw key=value or mock mode", () => {
+    assert.equal(
+      formatPaymentCredentialPreview("mode=mock bank=970422 acc=****7890"),
+      "Ngân hàng 970422 · Tài khoản ****7890"
+    );
+    assert.equal(
+      formatPaymentCredentialPreview("mode=mock app_id=1 key1=**** key2=****"),
+      "Mã ứng dụng 1 · Khóa 1 **** · Khóa 2 ****"
+    );
+    assert.equal(
+      formatPaymentCredentialPreview("mode=payos client_id=***89ab"),
+      "Đối tác PayOS · Mã đối tác ***89ab"
+    );
+    assert.equal(
+      formatPaymentCredentialPreview("mode=sepay bank=VCB token=***abcd"),
+      "Đối tác SePay · Ngân hàng VCB · Mã xác thực ***abcd"
+    );
+    assert.equal(formatPaymentCredentialPreview("mode=sepay (unconfigured)"), "Đối tác SePay");
+    assert.equal(
+      formatPaymentCredentialPreview("mode=sandbox (unconfigured)"),
+      "Môi trường thử nghiệm"
+    );
+    assert.equal(formatPaymentCredentialPreview("mode=mock custom_key=abc"), "custom_key=abc");
+    assert.equal(formatPaymentCredentialPreview("mode=mock"), "");
+    assert.equal(formatPaymentCredentialPreview(""), "");
+    assert.equal(formatPaymentCredentialPreview(null), "");
+
+    const panelSrc = readFileSync(
+      resolve(WEB_SRC, "features/admin/AdminPaymentMethodsPanel.tsx"),
+      "utf8"
+    );
+    assert.ok(panelSrc.includes("formatPaymentCredentialPreview("));
+    assert.equal(panelSrc.includes("Khóa: ${cfg.credential_preview}"), false);
   });
 });

@@ -93,6 +93,7 @@ import {
   getSellerPayoutStatusMeta,
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
+  summarizeSellerSettledDeductions,
   validateWithdrawAmountInput,
 } from "./SellerFinancePayoutHelpers";
 import {
@@ -395,8 +396,8 @@ export function SellerFinanceClient({
     return nonCancelledOrders.filter((o) => !isOrderSettled(o.status));
   }, [nonCancelledOrders, orderFilter]);
 
-  const totalDeductionsAll = useMemo(
-    () => nonCancelledOrders.reduce((s, o) => s + computeSellerOrderDeductions(o), 0),
+  const settledSummary = useMemo(
+    () => summarizeSellerSettledDeductions(nonCancelledOrders),
     [nonCancelledOrders]
   );
   const visibleGross = useMemo(
@@ -598,12 +599,15 @@ export function SellerFinanceClient({
                 {
                   label: "Tổng thu tích lũy",
                   value: balance ? <Money vnd={totalEarnedVnd} size="lg" /> : EMPTY_DASH,
-                  hint: (
-                    <span className="tabular-nums">
-                      Chiết khấu &amp; phí ({formatInt(nonCancelledOrders.length)} đơn):{" "}
-                      {formatVnd(totalDeductionsAll)}
-                    </span>
-                  ),
+                  hint:
+                    settledSummary.orderCount > 0 ? (
+                      <span className="tabular-nums">
+                        Chiết khấu &amp; phí ({formatInt(settledSummary.orderCount)} đơn hoàn tất):{" "}
+                        {formatVnd(settledSummary.deductionsVnd)}
+                      </span>
+                    ) : (
+                      "Tổng tiền từ các đơn hoàn tất đã ghi sổ"
+                    ),
                 },
               ]}
             />

@@ -701,3 +701,77 @@ export function buildAdminVoucherUpdatePayload(
     ...(endsIso !== undefined ? { ends_at: endsIso } : {}),
   };
 }
+
+export interface FlashSaleCatalogProduct {
+  id: string;
+  name: string;
+  images?: readonly string[] | null;
+  skus?: ReadonlyArray<{
+    id: string;
+    sku_code?: string | null;
+    name?: string | null;
+  }> | null;
+}
+
+export interface FlashSaleSkuEnrichment {
+  product_id?: string;
+  product_name?: string;
+  sku_name?: string;
+  sku_code?: string;
+  product_image?: string;
+}
+
+const FLASH_SALE_SKU_LOOKUP_BATCH_SIZE = 50;
+
+/**
+ * Enriches admin Flash Sale items with product name, variant, seller `sku_code`, and thumbnail
+ * by querying unique `sku_id`s in bounded batches; silently preserves original items on failure (manager-15).
+ */
+export async function enrichFlashSaleItemsWithSkuCatalog<T extends { sku_id: string }>(
+  items: readonly T[],
+  fetchProductsBySkuIds: (
+    skuIds: string[]
+  ) => Promise<readonly FlashSaleCatalogProduct[] | null | undefined>
+): Promise<Array<T & FlashSaleSkuEnrichment>> {
+  const seen = new Set<string>();
+  const uniqueSkuIds: string[] = [];
+  for (const item of items) {
+    const skuId = (item.sku_id ?? "").trim();
+    if (!skuId || seen.has(skuId) || !isValidAdminPathId(skuId)) continue;
+    seen.add(skuId);
+    uniqueSkuIds.push(skuId);
+  }
+  if (uniqueSkuIds.length === 0) return items.map((item) => ({ ...item }));
+
+  const bySkuId = new Map<string, FlashSaleSkuEnrichment>();
+  for (let i = 0; i < uniqueSkuIds.length; i += FLASH_SALE_SKU_LOOKUP_BATCH_SIZE) {
+    const batch = uniqueSkuIds.slice(i, i + FLASH_SALE_SKU_LOOKUP_BATCH_SIZE);
+    try {
+      const products = await fetchProductsBySkuIds(batch);
+      for (const product of products ?? []) {
+        const productName = (product.name ?? "").trim();
+        const productImage = (product.images?.[0] ?? "").trim() || undefined;
+        for (const sku of product.skus ?? []) {
+          const id = (sku.id ?? "").trim();
+          if (!id) continue;
+          const skuName = (sku.name ?? "").trim() || undefined;
+          const skuCode = (sku.sku_code ?? "").trim() || undefined;
+          bySkuId.set(id, {
+            product_id: product.id || undefined,
+            product_name: productName || undefined,
+            sku_name: skuName,
+            sku_code: skuCode,
+            product_image: productImage,
+          });
+        }
+      }
+    } catch {
+      // Non-fatal: keep short-code fallback when catalog lookup fails.
+    }
+  }
+
+  return items.map((item) => {
+    const meta = bySkuId.get((item.sku_id ?? "").trim());
+    return meta ? { ...item, ...meta } : { ...item };
+  });
+}

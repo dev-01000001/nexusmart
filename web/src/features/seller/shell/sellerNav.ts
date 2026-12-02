@@ -306,10 +306,10 @@ export function buildSellerCommandItems({
       keywords: ["tao bo suu tap moi", "them bo suu tap", "collection"],
     },
     {
-      label: "Đơn chờ xác nhận",
+      label: "Đơn chờ chuẩn bị",
       group: "Thao tác nhanh",
       href: "/seller/orders?status=CONFIRMED",
-      keywords: ["don cho xac nhan", "confirmed", "xu ly"],
+      keywords: ["don cho chuan bi", "don cho xac nhan", "confirmed", "xu ly"],
     },
     {
       label: "SKU sắp hết hàng",

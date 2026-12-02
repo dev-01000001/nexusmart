@@ -15,8 +15,10 @@ import {
   extractLatestProductContextFromMessages,
   extractSellerChatReadDelta,
   formatSellerAddressLine,
+  formatSellerChatSourceLabel,
   getNotificationCategoryLabel,
   getReturnStatusMeta,
+  getSellerChatInitials,
   markSellerConversationRead,
   normalizeAutoReplyConfig,
   normalizeProductReviewSummary,
@@ -793,4 +795,26 @@ test("Review8 (High): classifySellerChatMessage separates buyer, auto_reply, and
   assert.ok(wsBlock.includes('if (actor === "seller_human")'));
   assert.ok(wsBlock.includes('else if (actor === "buyer")'));
   assert.ok(chatSrc.includes("const sellerSent = isSellerMessage(msg);"));
+});
+
+test("manager-05 & manager-19: getSellerChatInitials strips punctuation and formatSellerChatSourceLabel unifies shop name", () => {
+  assert.equal(getSellerChatInitials("Khách hàng #f970dc"), "K");
+  assert.equal(getSellerChatInitials("Khách hàng #6a85f4"), "K");
+  assert.equal(getSellerChatInitials("Nguyễn Minh Quân"), "NQ");
+  assert.equal(getSellerChatInitials("Đặng Lan"), "ĐL");
+  assert.equal(getSellerChatInitials("An"), "AN");
+  assert.equal(getSellerChatInitials("###"), "K");
+  assert.equal(getSellerChatInitials(""), "K");
+
+  assert.deepEqual(
+    formatSellerChatSourceLabel("Gốm Men Lam Bát Tràng", "gom-men-lam.nexusmart.localhost"),
+    { label: "Gốm Men Lam Bát Tràng", hostHint: "gom-men-lam.nexusmart.localhost" }
+  );
+  assert.deepEqual(formatSellerChatSourceLabel("Gốm Men Lam Bát Tràng", ""), {
+    label: "Gốm Men Lam Bát Tràng",
+  });
+  assert.deepEqual(formatSellerChatSourceLabel("", "gom-men-lam.nexusmart.localhost"), {
+    label: "Cửa hàng",
+    hostHint: "gom-men-lam.nexusmart.localhost",
+  });
 });

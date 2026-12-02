@@ -2,6 +2,7 @@
 // Zero I/O, zero DOM — safe for client components, route handlers, and Node unit tests.
 
 import { formatVnd } from "../../lib/format.ts";
+import { computeSellerOrderDeductions, type GwSellerOrder } from "./sellerApiTypes.ts";
 
 export type SellerPayoutStatusTone = "attention" | "success" | "critical" | "neutral";
 
@@ -195,4 +196,24 @@ export function evaluateSellerPayoutReadiness(input: {
     return { ready: false, reason: "zero_balance" };
   }
   return { ready: true };
+}
+
+type SettledDeductionOrder = Pick<GwSellerOrder, "status"> & Partial<GwSellerOrder>;
+
+/**
+ * Sums seller deductions strictly for `COMPLETED` orders (the exact orders settled into
+ * `total_earned_vnd` on `order.completed`), keeping card metric and hint in one scope (manager-11).
+ */
+export function summarizeSellerSettledDeductions(orders: readonly SettledDeductionOrder[]): {
+  orderCount: number;
+  deductionsVnd: number;
+} {
+  let orderCount = 0;
+  let deductionsVnd = 0;
+  for (const order of orders) {
+    if ((order.status ?? "").trim().toUpperCase() !== "COMPLETED") continue;
+    orderCount += 1;
+    deductionsVnd += computeSellerOrderDeductions(order as GwSellerOrder);
+  }
+  return { orderCount, deductionsVnd };
 }

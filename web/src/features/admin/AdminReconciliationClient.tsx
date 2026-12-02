@@ -108,7 +108,6 @@ import {
   getReconItemStatusMeta,
   getReconciliationRunStatusMeta,
   type GwAccountBalance,
-  type GwAdminShop,
   type GwLedgerSummary,
   type GwReconciliationItem,
   type GwReconciliationReportExtended,
@@ -170,6 +169,7 @@ import {
   refundStatusTone,
 } from "./config/adminUiHelpers";
 import { CodCsvImportDialog } from "./finance/CodCsvImportDialog";
+import { useAdminShopNames } from "./useAdminShopNames";
 import { getSellerPayoutStatusMeta } from "@/features/seller/SellerFinancePayoutHelpers";
 
 export type ReconciliationMainTab =
@@ -1101,49 +1101,22 @@ function ReconciliationContent({
     }
   };
 
-  // --- Shop name lookup (for ledger accounts & seller payouts; fallback to 8-char code) ---
-  const [shopNames, setShopNames] = useState<Record<string, string>>(initialShopNames);
-  const resolvedShopIdsRef = useRef<Set<string>>(new Set(Object.keys(initialShopNames)));
-
-  useEffect(() => {
-    if (!canReadShops) return;
-    const missing = new Set<string>();
+  // --- Shop name lookup (for ledger accounts, seller payouts, and needs-review orders) ---
+  const reconciliationShopIds = useMemo(() => {
+    const ids: string[] = [];
     for (const acc of ledger?.accounts ?? []) {
       const sid = extractLedgerAccountShopId(acc.account_code);
-      if (sid && !resolvedShopIdsRef.current.has(sid)) missing.add(sid);
+      if (sid) ids.push(sid);
     }
-    for (const po of payouts) {
-      if (po.shop_id && !resolvedShopIdsRef.current.has(po.shop_id)) missing.add(po.shop_id);
-    }
-    const toLookup = Array.from(missing).slice(0, 10);
-    if (toLookup.length === 0) return;
+    for (const po of payouts) if (po.shop_id) ids.push(po.shop_id);
+    for (const ord of needsReviewOrders) if (ord.shop_id) ids.push(ord.shop_id);
+    return ids;
+  }, [ledger, payouts, needsReviewOrders]);
 
-    let cancelled = false;
-    for (const sid of toLookup) {
-      resolvedShopIdsRef.current.add(sid);
-    }
-    void Promise.all(
-      toLookup.map((sid) =>
-        api<PaginatedResponse<GwAdminShop>>(
-          `/api/admin/shops?keyword=${encodeURIComponent(sid)}&page=1&page_size=1`
-        ).catch(() => null)
-      )
-    ).then((results) => {
-      if (cancelled) return;
-      const updates: Record<string, string> = {};
-      for (const res of results) {
-        for (const sh of res?.items ?? []) {
-          if (sh.id && sh.name) updates[sh.id] = sh.name;
-        }
-      }
-      if (Object.keys(updates).length > 0) {
-        setShopNames((prev) => ({ ...prev, ...updates }));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [canReadShops, ledger, payouts]);
+  const { shopNames, getShopName } = useAdminShopNames(reconciliationShopIds, {
+    initialNames: initialShopNames,
+    enabled: canReadShops,
+  });
 
   const filteredAccounts = useMemo(
     () => filterAdminLedgerAccounts(ledger?.accounts ?? [], query, accountTypeFilter, shopNames),
@@ -2915,7 +2888,7 @@ function ReconciliationContent({
                               </TableCell>
                               <TableCell>
                                 <div className="font-medium text-foreground">
-                                  Cửa hàng {ord.shop_id.slice(0, 8)}
+                                  {getShopName(ord.shop_id)}
                                 </div>
                                 <div className="text-xs text-muted-foreground">
                                   {ord.tracking_code || getPaymentMethodLabel(ord.payment_method)}
@@ -2965,9 +2938,7 @@ function ReconciliationContent({
                             <>
                               <Money vnd={ord.total_payable_vnd} size="sm" />
                               <span>·</span>
-                              <span>
-                                {ord.tracking_code || `Cửa hàng ${ord.shop_id.slice(0, 8)}`}
-                              </span>
+                              <span>{ord.tracking_code || getShopName(ord.shop_id)}</span>
                             </>
                           }
                           onClick={() => {

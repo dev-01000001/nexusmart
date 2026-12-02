@@ -832,3 +832,31 @@ export function extractLatestProductContextFromMessages(
   }
   return null;
 }
+
+/**
+ * Extracts 1-2 uppercase letter/digit initials for seller chat avatars.
+ * Strips non-alphanumeric characters so anonymous names like "Khách hàng #f970dc" yield "K" (manager-19).
+ */
+export function getSellerChatInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  const raw =
+    parts.length === 0
+      ? ""
+      : parts.length === 1
+        ? parts[0].replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2)
+        : `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.replace(/[^\p{L}\p{N}]/gu, "");
+  return raw ? raw.toUpperCase() : "K";
+}
+
+/**
+ * Unifies seller chat conversation source label to the shop/website display name,
+ * keeping raw host strictly secondary as a tooltip/hint (manager-05).
+ */
+export function formatSellerChatSourceLabel(
+  shopDisplayName: string,
+  siteHost?: string | null
+): { label: string; hostHint?: string } {
+  const label = shopDisplayName.trim() || "Cửa hàng";
+  const hostHint = (siteHost ?? "").trim();
+  return hostHint ? { label, hostHint } : { label };
+}

@@ -87,7 +87,12 @@ import {
   type AdminOverviewCounts,
   type AdminOverviewDailyPoint,
 } from "./AdminOverviewHelpers";
-import { formatAdminLedgerAccountDisplay } from "./AdminReconciliationHelpers";
+import {
+  extractLedgerAccountShopId,
+  formatAdminLedgerAccountDisplay,
+} from "./AdminReconciliationHelpers";
+import { extractAuditLogTargetName } from "./adminShopNames";
+import { useAdminShopNames } from "./useAdminShopNames";
 
 type QueueCategory = "all" | "shop" | "product" | "return" | "needs-review" | "ledger";
 
@@ -205,14 +210,30 @@ function AdminOverviewContent({
   const [reportExporting, setReportExporting] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
 
-  const shopNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const sh of shops) map.set(sh.id, sh.name);
-    for (const sh of pendingShops) map.set(sh.id, sh.name);
+  const initialShopNames = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const sh of shops) if (sh.id && sh.name) map[sh.id] = sh.name;
+    for (const sh of pendingShops) if (sh.id && sh.name) map[sh.id] = sh.name;
     return map;
   }, [shops, pendingShops]);
 
-  const shopNameRecord = useMemo(() => Object.fromEntries(shopNameById), [shopNameById]);
+  const visibleShopIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const ord of needsReviewOrders) ids.push(ord.shop_id);
+    for (const ret of escalatedReturns) ids.push(ret.shop_id);
+    for (const prod of pendingProducts) ids.push(prod.shop_id);
+    for (const ord of orders) ids.push(ord.shop_id);
+    for (const acc of ledger?.accounts ?? []) {
+      const sid = extractLedgerAccountShopId(acc.account_code);
+      if (sid) ids.push(sid);
+    }
+    return ids;
+  }, [needsReviewOrders, escalatedReturns, pendingProducts, orders, ledger]);
+
+  const { shopNames: shopNameRecord, getShopName } = useAdminShopNames(visibleShopIds, {
+    initialNames: initialShopNames,
+    enabled: canShops,
+  });
 
   const filteredRecentOrders = useMemo(() => {
     const list = orderChannelFilter
@@ -286,7 +307,7 @@ function AdminOverviewContent({
     }
     if (canOrders) {
       for (const ord of needsReviewOrders) {
-        const shopLabel = shopNameById.get(ord.shop_id) ?? `Cửa hàng ${ord.shop_id.slice(0, 8)}`;
+        const shopLabel = getShopName(ord.shop_id);
         list.push({
           id: `review-${ord.id}`,
           category: "needs-review",
@@ -301,7 +322,7 @@ function AdminOverviewContent({
     }
     if (canReturns) {
       for (const ret of escalatedReturns) {
-        const shopLabel = shopNameById.get(ret.shop_id) ?? `Cửa hàng ${ret.shop_id.slice(0, 8)}`;
+        const shopLabel = getShopName(ret.shop_id);
         list.push({
           id: `ret-${ret.id}`,
           category: "return",
@@ -337,7 +358,7 @@ function AdminOverviewContent({
     }
     if (canProducts) {
       for (const prod of pendingProducts) {
-        const shopLabel = shopNameById.get(prod.shop_id) ?? `Cửa hàng ${prod.shop_id.slice(0, 8)}`;
+        const shopLabel = getShopName(prod.shop_id);
         list.push({
           id: `prod-${prod.id}`,
           category: "product",
@@ -363,7 +384,7 @@ function AdminOverviewContent({
     escalatedReturns,
     pendingShops,
     pendingProducts,
-    shopNameById,
+    getShopName,
   ]);
 
   const visibleQueue = useMemo(
@@ -1267,8 +1288,7 @@ function AdminOverviewContent({
                       {filteredRecentOrders.map((order) => {
                         const statusMeta = getAdminOrderStatusMeta(order.status);
                         const channelMeta = getSalesChannelMeta(order.sales_channel);
-                        const shopName =
-                          shopNameById.get(order.shop_id) ?? order.shop_id.slice(0, 8);
+                        const shopName = getShopName(order.shop_id, { prefix: false });
                         return (
                           <TableRow key={order.id}>
                             <TableCell>
@@ -1310,7 +1330,7 @@ function AdminOverviewContent({
                   {filteredRecentOrders.map((order) => {
                     const statusMeta = getAdminOrderStatusMeta(order.status);
                     const channelMeta = getSalesChannelMeta(order.sales_channel);
-                    const shopName = shopNameById.get(order.shop_id) ?? order.shop_id.slice(0, 8);
+                    const shopName = getShopName(order.shop_id, { prefix: false });
                     return (
                       <IndexRowCard
                         key={order.id}
@@ -1492,23 +1512,26 @@ function AdminOverviewContent({
                   </p>
                 ) : (
                   <ul className="divide-y divide-border" aria-labelledby="rail-audit-heading">
-                    {recentAuditLogs.map((log) => (
-                      <li key={log.id} className="space-y-0.5 py-2.5 first:pt-0 last:pb-0">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-sm font-medium text-foreground">
-                            {getAdminAuditActionLabelVi(log.action)}
-                          </span>
-                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                            {log.created_at ? formatShortTimeDateVi(log.created_at) : ""}
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                          {getAdminAuditTargetTypeLabel(log.target_type)}{" "}
-                          {log.target_id.slice(0, 10)}
-                          {log.reason ? `: ${log.reason}` : ""}
-                        </p>
-                      </li>
-                    ))}
+                    {recentAuditLogs.map((log) => {
+                      const targetName = extractAuditLogTargetName(log, shopNameRecord);
+                      return (
+                        <li key={log.id} className="space-y-0.5 py-2.5 first:pt-0 last:pb-0">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-sm font-medium text-foreground">
+                              {getAdminAuditActionLabelVi(log.action)}
+                            </span>
+                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                              {log.created_at ? formatShortTimeDateVi(log.created_at) : ""}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                            {getAdminAuditTargetTypeLabel(log.target_type)}{" "}
+                            {targetName || log.target_id.slice(0, 10)}
+                            {log.reason ? `: ${log.reason}` : ""}
+                          </p>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </CardContent>

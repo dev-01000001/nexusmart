@@ -16,7 +16,6 @@ import {
 import {
   EmptyState,
   ErrorState,
-  IndexRowCard,
   IndexTable,
   Money,
   PageHeader,
@@ -102,6 +101,7 @@ import {
 import {
   computeSellerNetReceivable,
   formatPaymentMethodVi,
+  formatSellerMobileCardMeta,
   getNextBackendOrderAction,
   getSellerOrderStatusMeta,
   summarizeOrderItems,
@@ -584,9 +584,9 @@ export function SellerOrdersClient({
       );
       await loadOrders();
       router.refresh();
-      showToast(`Đã xác nhận đơn ${order.order_code}.`);
+      showToast(`Đã chuyển đơn ${order.order_code} sang Đang chuẩn bị.`);
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể xác nhận đơn hàng. Vui lòng thử lại."));
+      showToast(getErrorMessage(err, "Không thể chuyển đơn sang Đang chuẩn bị. Vui lòng thử lại."));
     } finally {
       setBusyOrderId(null);
     }
@@ -652,7 +652,9 @@ export function SellerOrdersClient({
       }
       await loadOrders();
       router.refresh();
-      showToast(`Đã xác nhận ${formatInt(okCount)}/${formatInt(pending.length)} đơn hàng.`);
+      showToast(
+        `Đã chuyển ${formatInt(okCount)}/${formatInt(pending.length)} đơn sang Đang chuẩn bị.`
+      );
     } finally {
       setConfirmBatchBusy(false);
     }
@@ -812,8 +814,8 @@ export function SellerOrdersClient({
               <Check className="size-4" aria-hidden="true" />
               <span>
                 {confirmBatchBusy
-                  ? "Đang xác nhận..."
-                  : `Xác nhận đơn (${formatInt(pageConfirmedCount)})`}
+                  ? "Đang cập nhật..."
+                  : `Chuẩn bị hàng (${formatInt(pageConfirmedCount)})`}
               </span>
             </Button>
           ) : null
@@ -1439,7 +1441,7 @@ export function SellerOrdersClient({
                                       disabled={isBusy}
                                       onClick={() => void handleConfirmOrder(o)}
                                     >
-                                      {isBusy ? "Đang xác nhận..." : "Xác nhận"}
+                                      {isBusy ? "Đang cập nhật..." : "Chuẩn bị hàng"}
                                     </Button>
                                   ) : null}
                                   {canShip ? (
@@ -1579,31 +1581,45 @@ export function SellerOrdersClient({
                     const showShipDrawer = shippingOrderId === o.id;
                     const isSelected = selectedSet.has(o.id);
                     const labelHref = buildShippingLabelHref(o.tracking_code);
+                    const recipientMeta = formatSellerMobileCardMeta([
+                      o.shipping_address?.recipient_name || "Khách hàng",
+                      o.shipping_address?.province_name,
+                    ]);
 
                     return (
                       <div key={o.id} className="border-b border-border last:border-b-0">
-                        <IndexRowCard
-                          leading={
+                        <div className="flex min-h-14 items-start gap-3 px-4 pt-3 pb-2 transition-colors hover:bg-accent/55">
+                          <div
+                            className="shrink-0 pt-0.5"
+                            onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
+                          >
                             <Checkbox
                               checked={isSelected}
                               onCheckedChange={() => handleToggleSelectOrder(o)}
                               aria-label={`Chọn đơn ${o.order_code}`}
                             />
-                          }
-                          title={o.order_code}
-                          badge={<StatusBadge tone={tone}>{meta.label}</StatusBadge>}
-                          meta={
-                            <>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDrawerOrderId(o.id)}
+                            className="min-w-0 flex-1 space-y-1 text-left"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                              <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
+                                {o.order_code}
+                              </span>
+                              <StatusBadge tone={tone}>{meta.label}</StatusBadge>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                              <span>Thực nhận:</span>
                               <Money vnd={computeSellerNetReceivable(o)} size="sm" />
-                              <span>·</span>
-                              <span>{o.shipping_address?.recipient_name || "Khách hàng"}</span>
-                              <span>·</span>
-                              <span>{o.shipping_address?.province_name || "—"}</span>
-                            </>
-                          }
-                          onClick={() => setDrawerOrderId(o.id)}
-                          className="border-b-0 pb-2"
-                        />
+                            </div>
+                            {recipientMeta ? (
+                              <div className="text-xs text-muted-foreground">{recipientMeta}</div>
+                            ) : null}
+                          </button>
+                        </div>
                         <div className="space-y-2 px-4 pb-3 pl-11">
                           <p className="line-clamp-2 text-xs text-muted-foreground">
                             {summarizeOrderItems(o.items)}
@@ -1619,7 +1635,7 @@ export function SellerOrdersClient({
                                 disabled={isBusy}
                                 onClick={() => void handleConfirmOrder(o)}
                               >
-                                {isBusy ? "Đang xác nhận..." : "Xác nhận"}
+                                {isBusy ? "Đang cập nhật..." : "Chuẩn bị hàng"}
                               </Button>
                             ) : null}
                             {canShip ? (

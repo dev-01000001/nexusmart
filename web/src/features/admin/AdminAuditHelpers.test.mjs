@@ -504,3 +504,10 @@ test("UC-A11 (Item 44): server-side action prefix and actor_role whitelist acros
   assert.ok(clientSrc.includes("handleActorRoleChange"));
   assert.ok(clientSrc.includes("page: 1"));
 });
+
+test("manager-16: site_page.* actions and site_page target type localize into Vietnamese Website cửa hàng", () => {
+  assert.equal(getAdminAuditActionLabelVi("site_page.publish"), "Xuất bản trang website");
+  assert.equal(getAdminAuditActionLabelVi("site_page.unpublish"), "Gỡ trang website");
+  assert.equal(getAdminAuditActionLabelVi("site_page.delete"), "Xóa trang website");
+  assert.equal(getAdminAuditTargetTypeLabel("site_page"), "Website cửa hàng");
+});

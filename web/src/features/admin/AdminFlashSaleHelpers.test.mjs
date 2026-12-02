@@ -14,6 +14,7 @@ import {
   collectPaginatedFlashSaleItems,
   computeFlashDiscountPercent,
   createLatestRequestGuard,
+  enrichFlashSaleItemsWithSkuCatalog,
   formatFlashSaleItemsNotice,
   getFlashSaleWindowMeta,
   hasLivePromotionCampaign,
@@ -1067,4 +1068,47 @@ test("Review3 #1 & #8: omit unchanged starts_at/ends_at on voucher update and gu
   await p1;
   assert.equal(appliedSales, "ENDED_ONLY", "stale silent refresh must not overwrite newer filter");
   assert.equal(loading, false);
+});
+
+test("manager-15: enrichFlashSaleItemsWithSkuCatalog batches unique sku_ids, attaches product/variant/sku_code, and falls back safely", async () => {
+  const batches = [];
+  const items = [
+    { id: "i-1", sku_id: "a212f633-0000-4000-8000-000000000001", shop_id: "s-1" },
+    { id: "i-2", sku_id: "a212f633-0000-4000-8000-000000000001", shop_id: "s-1" },
+    { id: "i-3", sku_id: "missing-sku-id", shop_id: "s-2" },
+  ];
+
+  const enriched = await enrichFlashSaleItemsWithSkuCatalog(items, async (skuIds) => {
+    batches.push(skuIds);
+    return [
+      {
+        id: "prod-1",
+        name: "Bộ ấm chén men lam bàn trà",
+        images: ["https://cdn.example.com/tea.jpg"],
+        skus: [
+          {
+            id: "a212f633-0000-4000-8000-000000000001",
+            sku_code: "GML-AT02-B4",
+            name: "Bộ 1 ấm 320 ml & 4 chén",
+          },
+        ],
+      },
+    ];
+  });
+
+  assert.deepEqual(batches, [["a212f633-0000-4000-8000-000000000001", "missing-sku-id"]]);
+  assert.equal(enriched[0].product_id, "prod-1");
+  assert.equal(enriched[0].product_name, "Bộ ấm chén men lam bàn trà");
+  assert.equal(enriched[0].sku_name, "Bộ 1 ấm 320 ml & 4 chén");
+  assert.equal(enriched[0].sku_code, "GML-AT02-B4");
+  assert.equal(enriched[0].product_image, "https://cdn.example.com/tea.jpg");
+  assert.equal(enriched[1].sku_code, "GML-AT02-B4");
+  assert.equal(enriched[2].product_name, undefined);
+
+  // Silent fallback when product lookup fails
+  const fallback = await enrichFlashSaleItemsWithSkuCatalog(items, async () => {
+    throw new Error("gateway unavailable");
+  });
+  assert.equal(fallback.length, 3);
+  assert.equal(fallback[0].product_name, undefined);
 });

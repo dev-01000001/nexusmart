@@ -7,7 +7,6 @@ import { ExternalLink, Plus, RefreshCw, RotateCcw, Search, Trash2 } from "lucide
 import {
   EmptyState,
   ErrorState,
-  IndexRowCard,
   IndexTable,
   Money,
   PageHeader,
@@ -488,21 +487,28 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                 {filtered.map((ret) => {
                   const meta = getReturnStatusInfo(ret.status);
                   const tone = resolveSellerReturnTone(ret.status);
+                  const reasonText = (ret.reason ?? "").trim();
                   return (
                     <div key={ret.id} className="border-b border-border last:border-b-0">
-                      <IndexRowCard
-                        title={ret.order_code || ret.order_id.slice(0, 8)}
-                        badge={<StatusBadge tone={tone}>{meta.label}</StatusBadge>}
-                        meta={
-                          <>
-                            <Money vnd={ret.refund_amount_vnd} size="sm" />
-                            <span>·</span>
-                            <span className="truncate">{ret.reason}</span>
-                          </>
-                        }
+                      <button
+                        type="button"
                         onClick={() => openReturnDrawer(ret)}
-                        className="border-b-0 pb-2"
-                      />
+                        className="block w-full space-y-1 px-4 pt-3 pb-2 text-left transition-colors hover:bg-accent/55"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                          <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
+                            {ret.order_code || ret.order_id.slice(0, 8)}
+                          </span>
+                          <StatusBadge tone={tone}>{meta.label}</StatusBadge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                          <span>Hoàn:</span>
+                          <Money vnd={ret.refund_amount_vnd} size="sm" />
+                        </div>
+                        {reasonText ? (
+                          <p className="line-clamp-2 text-xs text-muted-foreground">{reasonText}</p>
+                        ) : null}
+                      </button>
                       <div className="flex justify-end px-4 pb-3">
                         <Button
                           type="button"

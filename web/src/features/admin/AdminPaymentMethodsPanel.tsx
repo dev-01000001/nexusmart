@@ -17,7 +17,10 @@ import type {
   GatewayPaymentMethodsResponse,
 } from "@/lib/gateway-types";
 import { getAdminPaymentMethodLabelVi } from "./adminApiTypes";
-import { resolvePaymentMethodCredentialBadge } from "./AdminConfigValidators";
+import {
+  formatPaymentCredentialPreview,
+  resolvePaymentMethodCredentialBadge,
+} from "./AdminConfigValidators";
 import { useAdminContext } from "./AdminShell";
 import { useAdminCapability } from "./AdminUserContext";
 import { TableLoadingSkeleton } from "./config/adminUiHelpers";
@@ -342,6 +345,7 @@ export function AdminPaymentMethodsPanel() {
             const errText = methodErrors[cfg.method];
             const isCod = cfg.method.toUpperCase() === "COD";
             const credentialBadge = resolvePaymentMethodCredentialBadge(cfg);
+            const credentialPreviewText = formatPaymentCredentialPreview(cfg.credential_preview);
 
             return (
               <React.Fragment key={cfg.method}>
@@ -374,7 +378,7 @@ export function AdminPaymentMethodsPanel() {
                     <p className="text-xs leading-[18px] text-muted-foreground tabular-nums">
                       Phiên bản {cfg.version}
                       {cfg.updated_at ? ` · Cập nhật ${formatDateTimeVi(cfg.updated_at)}` : ""}
-                      {cfg.credential_preview ? ` · Khóa: ${cfg.credential_preview}` : ""}
+                      {credentialPreviewText ? ` · ${credentialPreviewText}` : ""}
                     </p>
                   </div>
 
