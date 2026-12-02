@@ -1354,6 +1354,19 @@ pub fn format_vnd(amount_vnd: i64) -> String {
     out
 }
 
+/// Computes seller-borne promotion discount (`max(0, G - R)`) in integer VND from
+/// `order.completed` gross merchandise subtotal `G` and the allocation's net merchandise
+/// revenue `R` (`payment_shop_allocations.subtotal_vnd`). Missing or non-positive `G` yields `0`.
+pub fn compute_shop_discount_vnd(
+    gross_subtotal_vnd: Option<i64>,
+    allocation_subtotal_vnd: i64,
+) -> i64 {
+    match gross_subtotal_vnd {
+        Some(gross) if gross > 0 => gross.saturating_sub(allocation_subtotal_vnd).max(0),
+        _ => 0,
+    }
+}
+
 /// Formats a human-readable Vietnamese ledger description for seller accounts
 /// (`seller_pending:<shop>` / `seller_available:<shop>`) by `reference_type`.
 pub fn format_seller_ledger_description(
@@ -1361,19 +1374,26 @@ pub fn format_seller_ledger_description(
     reference_id: &str,
     account_code: &str,
     platform_fee_vnd: i64,
+    shop_discount_vnd: i64,
 ) -> String {
     let ref_id = reference_id.trim();
     match reference_type.trim() {
-        "escrow_settle" => {
-            if platform_fee_vnd > 0 {
-                format!(
-                    "Tiền đơn hàng {ref_id} (đã trừ phí nền tảng {})",
-                    format_vnd(platform_fee_vnd)
-                )
-            } else {
-                format!("Tiền đơn hàng {ref_id}")
-            }
-        }
+        "escrow_settle" => match (shop_discount_vnd > 0, platform_fee_vnd > 0) {
+            (true, true) => format!(
+                "Tiền đơn hàng {ref_id} (đã trừ khuyến mãi của cửa hàng {} và phí nền tảng {})",
+                format_vnd(shop_discount_vnd),
+                format_vnd(platform_fee_vnd)
+            ),
+            (true, false) => format!(
+                "Tiền đơn hàng {ref_id} (đã trừ khuyến mãi của cửa hàng {})",
+                format_vnd(shop_discount_vnd)
+            ),
+            (false, true) => format!(
+                "Tiền đơn hàng {ref_id} (đã trừ phí nền tảng {})",
+                format_vnd(platform_fee_vnd)
+            ),
+            (false, false) => format!("Tiền đơn hàng {ref_id}"),
+        },
         "escrow_release" => {
             if account_code.starts_with("seller_pending:") {
                 format!("Giải ngân đơn hàng {ref_id} (chuyển sang số dư khả dụng)")
@@ -1397,6 +1417,7 @@ pub fn format_seller_ledger_description_with_order_code(
     order_code: Option<&str>,
     account_code: &str,
     platform_fee_vnd: i64,
+    shop_discount_vnd: i64,
 ) -> String {
     let display_ref = match reference_type.trim() {
         "escrow_settle" | "escrow_release" | "refund" => order_code
@@ -1405,7 +1426,13 @@ pub fn format_seller_ledger_description_with_order_code(
             .unwrap_or_else(|| reference_id.trim()),
         _ => reference_id.trim(),
     };
-    format_seller_ledger_description(reference_type, display_ref, account_code, platform_fee_vnd)
+    format_seller_ledger_description(
+        reference_type,
+        display_ref,
+        account_code,
+        platform_fee_vnd,
+        shop_discount_vnd,
+    )
 }
 
 /// Validates that an existing payment matched by `idempotency_key` belongs to the exact same
@@ -4293,8 +4320,13 @@ mod tests {
             ));
         }
 
-        let settle_with_fee =
-            format_seller_ledger_description("escrow_settle", "ord-1", "seller_pending:s1", 15_000);
+        let settle_with_fee = format_seller_ledger_description(
+            "escrow_settle",
+            "ord-1",
+            "seller_pending:s1",
+            15_000,
+            0,
+        );
         assert!(settle_with_fee.contains("Tiền đơn hàng ord-1"));
         assert_eq!(
             settle_with_fee,
@@ -4302,30 +4334,35 @@ mod tests {
         );
 
         let settle_no_fee =
-            format_seller_ledger_description("escrow_settle", "ord-2", "seller_pending:s1", 0);
+            format_seller_ledger_description("escrow_settle", "ord-2", "seller_pending:s1", 0, 0);
         assert_eq!(settle_no_fee, "Tiền đơn hàng ord-2");
 
         let rel_pending =
-            format_seller_ledger_description("escrow_release", "ord-1", "seller_pending:s1", 0);
+            format_seller_ledger_description("escrow_release", "ord-1", "seller_pending:s1", 0, 0);
         assert!(rel_pending.contains("Giải ngân"));
-        let rel_avail =
-            format_seller_ledger_description("escrow_release", "ord-1", "seller_available:s1", 0);
+        let rel_avail = format_seller_ledger_description(
+            "escrow_release",
+            "ord-1",
+            "seller_available:s1",
+            0,
+            0,
+        );
         assert!(rel_avail.contains("Giải ngân"));
 
         let refund_desc =
-            format_seller_ledger_description("refund", "rf-1", "seller_available:s1", 0);
+            format_seller_ledger_description("refund", "rf-1", "seller_available:s1", 0, 0);
         assert!(refund_desc.contains("Hoàn tiền"));
 
         let payout_desc =
-            format_seller_ledger_description("payout", "po-1", "seller_available:s1", 0);
+            format_seller_ledger_description("payout", "po-1", "seller_available:s1", 0, 0);
         assert!(payout_desc.contains("Rút tiền"));
 
         let fallback_desc =
-            format_seller_ledger_description("adjustment", "adj-3", "seller_available:s1", 0);
+            format_seller_ledger_description("adjustment", "adj-3", "seller_available:s1", 0, 0);
         assert_eq!(fallback_desc, "Giao dịch khác (adj-3)");
 
         let hold_desc =
-            format_seller_ledger_description("payout_hold", "po-2", "seller_available:s1", 0);
+            format_seller_ledger_description("payout_hold", "po-2", "seller_available:s1", 0, 0);
         assert_eq!(hold_desc, "Tạm giữ tiền chờ phê duyệt rút tiền (po-2)");
     }
 
@@ -5247,6 +5284,7 @@ mod tests {
             Some(code),
             "seller_pending:shop-1",
             17_900,
+            0,
         );
         assert_eq!(
             settle_fee,
@@ -5259,6 +5297,7 @@ mod tests {
             ord_uuid,
             Some(code),
             "seller_available:shop-1",
+            0,
             0,
         );
         assert_eq!(
@@ -5273,6 +5312,7 @@ mod tests {
             Some("  NM-20261201-75856BE3  "),
             "seller_pending:shop-1",
             0,
+            0,
         );
         assert_eq!(
             release_pending,
@@ -5285,6 +5325,7 @@ mod tests {
             Some(code),
             "seller_available:shop-1",
             0,
+            0,
         );
         assert_eq!(refund_desc, "Hoàn tiền cho giao dịch NM-20261201-75856BE3");
 
@@ -5295,6 +5336,7 @@ mod tests {
             None,
             "seller_pending:shop-1",
             0,
+            0,
         );
         assert_eq!(fallback_none, format!("Tiền đơn hàng {ord_uuid}"));
         let fallback_blank = format_seller_ledger_description_with_order_code(
@@ -5302,6 +5344,7 @@ mod tests {
             ord_uuid,
             Some("   "),
             "seller_available:shop-1",
+            0,
             0,
         );
         assert_eq!(
@@ -5316,7 +5359,75 @@ mod tests {
             Some(code),
             "seller_available:shop-1",
             0,
+            0,
         );
         assert_eq!(payout_desc, "Rút tiền về tài khoản ngân hàng (po-1)");
+    }
+
+    #[test]
+    fn test_manager_10_seller_ledger_description_four_combinations_and_shop_discount_math() {
+        let ord_uuid = "b559abfb-1111-4222-8333-123456789abc";
+        let code = "NM-20261202-B559ABFB";
+
+        // 1. Both shop_discount_vnd > 0 and platform_fee_vnd > 0
+        assert_eq!(
+            format_seller_ledger_description_with_order_code(
+                "escrow_settle",
+                ord_uuid,
+                Some(code),
+                "seller_pending:shop-1",
+                16_000,
+                30_000,
+            ),
+            "Tiền đơn hàng NM-20261202-B559ABFB (đã trừ khuyến mãi của cửa hàng 30.000₫ và phí nền tảng 16.000₫)"
+        );
+
+        // 2. Only platform_fee_vnd > 0
+        assert_eq!(
+            format_seller_ledger_description_with_order_code(
+                "escrow_settle",
+                ord_uuid,
+                Some(code),
+                "seller_pending:shop-1",
+                16_000,
+                0,
+            ),
+            "Tiền đơn hàng NM-20261202-B559ABFB (đã trừ phí nền tảng 16.000₫)"
+        );
+
+        // 3. Only shop_discount_vnd > 0
+        assert_eq!(
+            format_seller_ledger_description_with_order_code(
+                "escrow_settle",
+                ord_uuid,
+                Some(code),
+                "seller_pending:shop-1",
+                0,
+                30_000,
+            ),
+            "Tiền đơn hàng NM-20261202-B559ABFB (đã trừ khuyến mãi của cửa hàng 30.000₫)"
+        );
+
+        // 4. Both 0 (or non-positive)
+        assert_eq!(
+            format_seller_ledger_description_with_order_code(
+                "escrow_settle",
+                ord_uuid,
+                Some(code),
+                "seller_pending:shop-1",
+                0,
+                0,
+            ),
+            "Tiền đơn hàng NM-20261202-B559ABFB"
+        );
+
+        // Second example from finding: G=760,000, R=700,000 => shop_discount=60,000, fee=38,000
+        assert_eq!(compute_shop_discount_vnd(Some(320_000), 290_000), 30_000);
+        assert_eq!(compute_shop_discount_vnd(Some(760_000), 700_000), 60_000);
+        assert_eq!(compute_shop_discount_vnd(Some(290_000), 290_000), 0);
+        assert_eq!(compute_shop_discount_vnd(Some(200_000), 290_000), 0);
+        assert_eq!(compute_shop_discount_vnd(Some(0), 290_000), 0);
+        assert_eq!(compute_shop_discount_vnd(Some(-50_000), 290_000), 0);
+        assert_eq!(compute_shop_discount_vnd(None, 290_000), 0);
     }
 }

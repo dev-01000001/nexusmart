@@ -1323,6 +1323,10 @@ trait OrderEventProcessor: Send + Sync {
     ) -> anyhow::Result<()>;
 }
 
+fn extract_order_completed_subtotal_vnd(payload: &serde_json::Value) -> Option<i64> {
+    payload.get("subtotal_vnd").and_then(|v| v.as_i64())
+}
+
 #[tonic::async_trait]
 impl OrderEventProcessor for PaymentService {
     async fn process_event(
@@ -1335,10 +1339,12 @@ impl OrderEventProcessor for PaymentService {
         match event_type {
             "order.completed" => {
                 let order_code = envelope.payload.get("order_code").and_then(|v| v.as_str());
-                self.process_order_completed_event_with_order_code(
+                let gross_subtotal_vnd = extract_order_completed_subtotal_vnd(&envelope.payload);
+                self.process_order_completed_event_with_details(
                     &envelope.event_id,
                     order_id,
                     order_code,
+                    gross_subtotal_vnd,
                     trace_id,
                 )
                 .await
@@ -4875,5 +4881,44 @@ mod tests {
         let (tx2, rx2) = watch::channel(true);
         let _ = tx2;
         run_nats_order_consumer(svc, rx2).await;
+    }
+
+    #[test]
+    fn test_manager_10_extract_order_completed_subtotal_vnd() {
+        assert_eq!(
+            extract_order_completed_subtotal_vnd(&serde_json::json!({
+                "order_id": "ord-1",
+                "order_code": "NM-20261202-B559ABFB",
+                "subtotal_vnd": 320_000
+            })),
+            Some(320_000)
+        );
+        assert_eq!(
+            extract_order_completed_subtotal_vnd(&serde_json::json!({
+                "order_id": "ord-2",
+                "subtotal_vnd": 0
+            })),
+            Some(0)
+        );
+        assert_eq!(
+            extract_order_completed_subtotal_vnd(&serde_json::json!({
+                "order_id": "ord-3"
+            })),
+            None
+        );
+        assert_eq!(
+            extract_order_completed_subtotal_vnd(&serde_json::json!({
+                "order_id": "ord-4",
+                "subtotal_vnd": null
+            })),
+            None
+        );
+        assert_eq!(
+            extract_order_completed_subtotal_vnd(&serde_json::json!({
+                "order_id": "ord-5",
+                "subtotal_vnd": "320000"
+            })),
+            None
+        );
     }
 }

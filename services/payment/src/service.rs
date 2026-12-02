@@ -15,9 +15,9 @@ use crate::domain::{
     build_reconciliation_resolved_event_payload, cod_reconcile_mismatch_provider_tx_id,
     cod_reconcile_provider_tx_id, compute_capped_escrow_release_vnd,
     compute_post_settlement_clawback, compute_reconciliation_assign_split,
-    compute_settlement_split, compute_suborder_refund_amount, decide_cod_allocation_reconciliation,
-    decide_reconciliation_match_action, decide_return_allocation_action,
-    decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
+    compute_settlement_split, compute_shop_discount_vnd, compute_suborder_refund_amount,
+    decide_cod_allocation_reconciliation, decide_reconciliation_match_action,
+    decide_return_allocation_action, decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
     format_seller_ledger_description_with_order_code, format_settlement_note_with_masked_account,
     is_online_method, is_payment_already_cancelled_terminal, late_payment_refund_key,
     normalize_cod_carrier_code, order_cancel_refund_key, order_expiry_candidate_indices,
@@ -4608,7 +4608,8 @@ impl PaymentService {
     /// `platform_fee_revenue`, and `shipping_fee_payable` (UC-PAY05 / UC-S17). Idempotent.
     pub async fn settle_order_to_pending(&self, order_id: &str) -> Result<usize> {
         let mut tx = self.pool.begin().await?;
-        let settled = settle_order_to_pending_tx(&mut tx, order_id, None, &self.metrics).await?;
+        let settled =
+            settle_order_to_pending_tx(&mut tx, order_id, None, None, &self.metrics).await?;
         tx.commit().await?;
         Ok(settled)
     }
@@ -5420,6 +5421,7 @@ impl PaymentService {
                     e.id,
                     e.transaction_id,
                     e.account_id,
+                    a.shop_id,
                     lt.reference_type,
                     lt.reference_id,
                     e.debit_vnd,
@@ -5454,6 +5456,18 @@ impl PaymentService {
                     WHERE fe.transaction_id = pe.transaction_id
                       AND fe.account_id = 'platform_fee_revenue'
                 ), 0)::BIGINT AS platform_fee_vnd,
+                CASE
+                    WHEN pe.reference_type = 'escrow_settle' THEN COALESCE((
+                        SELECT psa.shop_discount_vnd
+                        FROM payment_shop_allocations psa
+                        WHERE psa.order_id = pe.reference_id
+                          AND psa.shop_id = pe.shop_id
+                          AND psa.escrow_status IN ('pending_release', 'released', 'refunded')
+                        ORDER BY psa.settled_at DESC NULLS LAST, psa.created_at DESC
+                        LIMIT 1
+                    ), 0)::BIGINT
+                    ELSE 0::BIGINT
+                END AS shop_discount_vnd,
                 COALESCE(
                     CASE
                         WHEN pe.reference_type IN ('escrow_settle', 'escrow_release') THEN (
@@ -5502,6 +5516,7 @@ impl PaymentService {
             let credit_vnd: i64 = row.try_get("credit_vnd")?;
             let created_at: DateTime<Utc> = row.try_get("created_at")?;
             let platform_fee_vnd: i64 = row.try_get("platform_fee_vnd")?;
+            let shop_discount_vnd: i64 = row.try_get("shop_discount_vnd")?;
             let order_code: String = row.try_get("order_code")?;
             let order_code_opt = (!order_code.trim().is_empty()).then_some(order_code.as_str());
             let description = format_seller_ledger_description_with_order_code(
@@ -5510,6 +5525,7 @@ impl PaymentService {
                 order_code_opt,
                 &account_code,
                 platform_fee_vnd,
+                shop_discount_vnd,
             );
             entries.push(SellerLedgerEntryRecord {
                 id,
@@ -8596,15 +8612,16 @@ impl PaymentService {
         order_id: &str,
         trace_id: &str,
     ) -> Result<bool> {
-        self.process_order_completed_event_with_order_code(event_id, order_id, None, trace_id)
+        self.process_order_completed_event_with_details(event_id, order_id, None, None, trace_id)
             .await
     }
 
-    pub async fn process_order_completed_event_with_order_code(
+    pub async fn process_order_completed_event_with_details(
         &self,
         event_id: &str,
         order_id: &str,
         order_code: Option<&str>,
+        gross_subtotal_vnd: Option<i64>,
         trace_id: &str,
     ) -> Result<bool> {
         let mut tx = self.pool.begin().await?;
@@ -8623,7 +8640,9 @@ impl PaymentService {
         )
         .await?;
         backfill_allocation_order_code_tx(&mut tx, order_id, order_code).await?;
-        let _ = settle_order_to_pending_tx(&mut tx, order_id, None, &self.metrics).await?;
+        let _ =
+            settle_order_to_pending_tx(&mut tx, order_id, None, gross_subtotal_vnd, &self.metrics)
+                .await?;
         tx.commit().await?;
         if let Some(ref u) = cod_sse {
             self.emit_sse(u);
@@ -10821,6 +10840,7 @@ async fn settle_order_to_pending_tx(
     tx: &mut Transaction<'_, Postgres>,
     order_id: &str,
     shop_filter: Option<&str>,
+    gross_subtotal_vnd: Option<i64>,
     metrics: &Metrics,
 ) -> Result<usize> {
     let held_allocs = sqlx::query_as::<_, ShopAllocationRecord>(
@@ -10882,14 +10902,26 @@ async fn settle_order_to_pending_tx(
             }
         }
 
+        let shop_discount_vnd = if alloc.order_id == order_id {
+            compute_shop_discount_vnd(gross_subtotal_vnd, alloc.subtotal_vnd)
+        } else {
+            0
+        };
+
         sqlx::query(
             r#"
             UPDATE payment_shop_allocations
-            SET escrow_status = 'pending_release', settled_at = NOW()
+            SET escrow_status = 'pending_release',
+                settled_at = NOW(),
+                shop_discount_vnd = CASE
+                    WHEN shop_discount_vnd = 0 AND $2 > 0 THEN $2
+                    ELSE shop_discount_vnd
+                END
             WHERE id = $1
             "#,
         )
         .bind(alloc.id)
+        .bind(shop_discount_vnd)
         .execute(&mut **tx)
         .await?;
 

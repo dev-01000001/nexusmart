@@ -7117,10 +7117,11 @@ async fn pg_qa_ops_09_seller_ledger_uses_order_code_from_events() {
     svc.process_verified_webhook(wh1, raw1, "vietqr_mock", "tr-qa09-1")
         .await
         .unwrap();
-    svc.process_order_completed_event_with_order_code(
+    svc.process_order_completed_event_with_details(
         &format!("evt-qa09-comp-{}", Uuid::new_v4()),
         &ord_with_code,
         Some(short_code),
+        None,
         "tr-qa09-1",
     )
     .await
@@ -7202,6 +7203,230 @@ async fn pg_qa_ops_09_seller_ledger_uses_order_code_from_events() {
         settle_fallback.description,
         format!("Tiền đơn hàng {ord_no_code}")
     );
+
+    db.cleanup().await;
+}
+
+/// manager-10: `order.completed` persists `shop_discount_vnd = max(0, G - R)` inside the
+/// settlement transaction idempotently (duplicates never overwrite), and `list_seller_ledger`
+/// formats all 4 combinations of `(shop_discount_vnd, platform_fee_vnd)`.
+#[tokio::test]
+async fn pg_manager_10_order_completed_persists_shop_discount_and_ledger_description() {
+    let Some(db) = TestDb::setup("pg_manager_10_shop_discount_ledger", 4).await else {
+        return;
+    };
+    let svc = db.service();
+    let shop_id = format!("shop-m10-{}", Uuid::new_v4());
+
+    // 1. Both shop discount (30,000) and platform fee (16,000): G=320,000, R=290,000 => net=274,000.
+    let ord_both = Uuid::new_v4().to_string();
+    let p_both = svc
+        .create_payment(sample_vietqr_input(
+            &ord_both,
+            &ord_both,
+            "buyer-m10",
+            &shop_id,
+            290_000,
+            16_000,
+            0,
+            0,
+            Some(format!("idem-m10-both-{}", Uuid::new_v4())),
+        ))
+        .await
+        .unwrap();
+    let (wh_both, raw_both) = succeeded_webhook(
+        p_both.payment.id,
+        &ord_both,
+        &format!("TX-M10-BOTH-{}", Uuid::new_v4()),
+        290_000,
+    );
+    svc.process_verified_webhook(wh_both, raw_both, "vietqr_mock", "tr-m10-1")
+        .await
+        .unwrap();
+    let evt_both = format!("evt-m10-both-{}", Uuid::new_v4());
+    assert!(svc
+        .process_order_completed_event_with_details(
+            &evt_both,
+            &ord_both,
+            Some("NM-20261202-B559ABFB"),
+            Some(320_000),
+            "tr-m10-1",
+        )
+        .await
+        .unwrap());
+
+    // Duplicate replay with same event_id AND different event_id must NOT overwrite shop_discount_vnd.
+    assert!(!svc
+        .process_order_completed_event_with_details(
+            &evt_both,
+            &ord_both,
+            Some("NM-20261202-B559ABFB"),
+            Some(999_000),
+            "tr-m10-1-dup",
+        )
+        .await
+        .unwrap());
+    let _ = svc
+        .process_order_completed_event_with_details(
+            &format!("evt-m10-both-other-{}", Uuid::new_v4()),
+            &ord_both,
+            Some("NM-20261202-B559ABFB"),
+            Some(999_000),
+            "tr-m10-1-dup2",
+        )
+        .await
+        .unwrap();
+
+    let stored_discount: i64 = sqlx::query_scalar(
+        "SELECT shop_discount_vnd FROM payment_shop_allocations WHERE order_id = $1",
+    )
+    .bind(&ord_both)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(stored_discount, 30_000);
+
+    // 2. Shop discount only (30,000), platform fee = 0.
+    let ord_shop_only = Uuid::new_v4().to_string();
+    let p_shop_only = svc
+        .create_payment(sample_vietqr_input(
+            &ord_shop_only,
+            &ord_shop_only,
+            "buyer-m10",
+            &shop_id,
+            290_000,
+            0,
+            0,
+            0,
+            Some(format!("idem-m10-shop-{}", Uuid::new_v4())),
+        ))
+        .await
+        .unwrap();
+    let (wh_shop, raw_shop) = succeeded_webhook(
+        p_shop_only.payment.id,
+        &ord_shop_only,
+        &format!("TX-M10-SHOP-{}", Uuid::new_v4()),
+        290_000,
+    );
+    svc.process_verified_webhook(wh_shop, raw_shop, "vietqr_mock", "tr-m10-2")
+        .await
+        .unwrap();
+    assert!(svc
+        .process_order_completed_event_with_details(
+            &format!("evt-m10-shop-{}", Uuid::new_v4()),
+            &ord_shop_only,
+            Some("NM-20261202-SHOPONLY"),
+            Some(320_000),
+            "tr-m10-2",
+        )
+        .await
+        .unwrap());
+
+    // 3. Missing subtotal_vnd (None) + platform fee 16,000 -> shop_discount_vnd stays 0.
+    let ord_fee_only = Uuid::new_v4().to_string();
+    let p_fee_only = svc
+        .create_payment(sample_vietqr_input(
+            &ord_fee_only,
+            &ord_fee_only,
+            "buyer-m10",
+            &shop_id,
+            320_000,
+            16_000,
+            0,
+            0,
+            Some(format!("idem-m10-fee-{}", Uuid::new_v4())),
+        ))
+        .await
+        .unwrap();
+    let (wh_fee, raw_fee) = succeeded_webhook(
+        p_fee_only.payment.id,
+        &ord_fee_only,
+        &format!("TX-M10-FEE-{}", Uuid::new_v4()),
+        320_000,
+    );
+    svc.process_verified_webhook(wh_fee, raw_fee, "vietqr_mock", "tr-m10-3")
+        .await
+        .unwrap();
+    assert!(svc
+        .process_order_completed_event_with_details(
+            &format!("evt-m10-fee-{}", Uuid::new_v4()),
+            &ord_fee_only,
+            Some("NM-20261202-FEEONLY0"),
+            None,
+            "tr-m10-3",
+        )
+        .await
+        .unwrap());
+
+    // 4. Zero subtotal_vnd payload (Some(0)) + platform fee 0 -> shop_discount_vnd stays 0.
+    let ord_zero = Uuid::new_v4().to_string();
+    let p_zero = svc
+        .create_payment(sample_vietqr_input(
+            &ord_zero,
+            &ord_zero,
+            "buyer-m10",
+            &shop_id,
+            200_000,
+            0,
+            0,
+            0,
+            Some(format!("idem-m10-zero-{}", Uuid::new_v4())),
+        ))
+        .await
+        .unwrap();
+    let (wh_zero, raw_zero) = succeeded_webhook(
+        p_zero.payment.id,
+        &ord_zero,
+        &format!("TX-M10-ZERO-{}", Uuid::new_v4()),
+        200_000,
+    );
+    svc.process_verified_webhook(wh_zero, raw_zero, "vietqr_mock", "tr-m10-4")
+        .await
+        .unwrap();
+    assert!(svc
+        .process_order_completed_event_with_details(
+            &format!("evt-m10-zero-{}", Uuid::new_v4()),
+            &ord_zero,
+            Some("NM-20261202-ZERO0000"),
+            Some(0),
+            "tr-m10-4",
+        )
+        .await
+        .unwrap());
+
+    let ledger = svc
+        .list_seller_ledger(ListSellerLedgerFilter {
+            shop_id: Some(shop_id),
+            account_filter: None,
+            reference_type: Some("escrow_settle".to_string()),
+            page: 1,
+            page_size: 50,
+        })
+        .await
+        .unwrap();
+
+    let desc_for = |oid: &str| {
+        ledger
+            .entries
+            .iter()
+            .find(|e| e.reference_id == oid)
+            .unwrap_or_else(|| panic!("missing escrow_settle entry for {oid}"))
+            .description
+            .clone()
+    };
+    assert_eq!(
+        desc_for(&ord_both),
+        "Tiền đơn hàng NM-20261202-B559ABFB (đã trừ khuyến mãi của cửa hàng 30.000₫ và phí nền tảng 16.000₫)"
+    );
+    assert_eq!(
+        desc_for(&ord_shop_only),
+        "Tiền đơn hàng NM-20261202-SHOPONLY (đã trừ khuyến mãi của cửa hàng 30.000₫)"
+    );
+    assert_eq!(
+        desc_for(&ord_fee_only),
+        "Tiền đơn hàng NM-20261202-FEEONLY0 (đã trừ phí nền tảng 16.000₫)"
+    );
+    assert_eq!(desc_for(&ord_zero), "Tiền đơn hàng NM-20261202-ZERO0000");
 
     db.cleanup().await;
 }
