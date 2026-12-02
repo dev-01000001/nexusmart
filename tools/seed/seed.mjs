@@ -840,11 +840,124 @@ function compute429WaitMs(retryAfterHeader, retryIndex) {
   return backoffSec * 1000;
 }
 
+const defaultSessionsByToken = new Map();
+const inFlightRefreshBySession = new WeakMap();
+
+export function registerSession(session, sessionStore = defaultSessionsByToken) {
+  if (session && typeof session === "object" && typeof session.token === "string" && session.token) {
+    sessionStore.set(session.token, session);
+  }
+  return session;
+}
+
+function isExpiredOrInvalidToken401(status, data) {
+  if (status !== 401) return false;
+  const code = String(data?.error?.code || "").trim().toUpperCase();
+  const message = String(data?.error?.message || data?.raw || "").trim().toLowerCase();
+  if (code === "UNAUTHENTICATED") {
+    return (
+      !message ||
+      message.includes("expired") ||
+      message.includes("invalid") ||
+      message.includes("revoked") ||
+      message.includes("token") ||
+      message.includes("unauthenticated")
+    );
+  }
+  return (
+    message.includes("invalid or expired access token") ||
+    message.includes("token expired") ||
+    message.includes("expired access token")
+  );
+}
+
+async function refreshSessionTokens(
+  session,
+  failedToken,
+  {
+    fetchFn = fetch,
+    sleepFn = sleep,
+    baseUrl = GATEWAY_URL,
+    maxRetries = 6,
+    sessionStore = defaultSessionsByToken,
+  } = {}
+) {
+  const existingPromise = inFlightRefreshBySession.get(session);
+  if (existingPromise) {
+    return existingPromise;
+  }
+  if (session.token && failedToken && session.token !== failedToken) {
+    return session.token;
+  }
+
+  const runRefresh = (async () => {
+    let refreshed = null;
+    if (session.refreshToken) {
+      try {
+        const res = await apiRequest("POST", "/api/v1/auth/refresh", {
+          body: { refresh_token: session.refreshToken },
+          fetchFn,
+          sleepFn,
+          baseUrl,
+          maxRetries,
+          sessionStore,
+        });
+        if (res.data?.access_token) {
+          refreshed = {
+            token: res.data.access_token,
+            refreshToken: res.data.refresh_token || session.refreshToken,
+          };
+        }
+      } catch {
+        // Refresh failed (expired/revoked refresh token); fall back to re-login if credentials exist.
+      }
+    }
+
+    if (!refreshed && session.email && session.password) {
+      const loginRes = await apiRequest("POST", "/api/v1/auth/login", {
+        body: { email: session.email, password: session.password },
+        fetchFn,
+        sleepFn,
+        baseUrl,
+        maxRetries,
+        sessionStore,
+      });
+      if (loginRes.data?.access_token) {
+        refreshed = {
+          token: loginRes.data.access_token,
+          refreshToken: loginRes.data.refresh_token || "",
+          user: loginRes.data.user,
+        };
+      }
+    }
+
+    if (!refreshed?.token) {
+      throw new Error("Session refresh failed");
+    }
+
+    session.token = refreshed.token;
+    session.refreshToken = refreshed.refreshToken;
+    if (refreshed.user) session.user = refreshed.user;
+    registerSession(session, sessionStore);
+    return session.token;
+  })();
+
+  inFlightRefreshBySession.set(session, runRefresh);
+  try {
+    return await runRefresh;
+  } finally {
+    if (inFlightRefreshBySession.get(session) === runRefresh) {
+      inFlightRefreshBySession.delete(session);
+    }
+  }
+}
+
 export async function apiRequest(
   method,
   path,
   {
     token,
+    session,
     body,
     rawBody,
     headers: extraHeaders = {},
@@ -854,18 +967,36 @@ export async function apiRequest(
     sleepFn = sleep,
     baseUrl = GATEWAY_URL,
     maxRetries = 6,
+    sessionStore = defaultSessionsByToken,
   } = {}
 ) {
   const url = `${baseUrl}${path}`;
-  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+  const resolvedSession =
+    session && typeof session === "object"
+      ? session
+      : token && typeof token === "object"
+        ? token
+        : typeof token === "string" && token
+          ? sessionStore.get(token) || null
+          : null;
+
+  let retries429 = 0;
+  let didRefresh = false;
+
+  while (true) {
     const resolvedHeaders =
       typeof buildHeaders === "function"
-        ? buildHeaders(attempt)
+        ? buildHeaders(retries429)
         : typeof extraHeaders === "function"
-          ? extraHeaders(attempt)
+          ? extraHeaders(retries429)
           : extraHeaders;
     const headers = { Accept: "application/json", ...resolvedHeaders };
-    if (token) headers.Authorization = `Bearer ${token}`;
+    const authToken = resolvedSession
+      ? resolvedSession.token
+      : typeof token === "string"
+        ? token
+        : "";
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
     const serialized =
       rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined;
     if (serialized !== undefined && !headers["Content-Type"] && !headers["content-type"]) {
@@ -878,11 +1009,12 @@ export async function apiRequest(
       body: serialized,
     });
 
-    if (res.status === 429 && attempt < maxRetries) {
-      const waitMs = compute429WaitMs(res.headers.get("retry-after"), attempt);
+    if (res.status === 429 && retries429 < maxRetries) {
+      const waitMs = compute429WaitMs(res.headers.get("retry-after"), retries429);
       console.log(
-        `  [429] Rate limited on ${method} ${path} (attempt ${attempt + 1}/${maxRetries}); waiting ${waitMs}ms...`
+        `  [429] Rate limited on ${method} ${path} (attempt ${retries429 + 1}/${maxRetries}); waiting ${waitMs}ms...`
       );
+      retries429 += 1;
       await sleepFn(waitMs);
       continue;
     }
@@ -901,12 +1033,31 @@ export async function apiRequest(
       return { status: res.status, ok: res.ok, data };
     }
 
+    if (!didRefresh && resolvedSession && isExpiredOrInvalidToken401(res.status, data)) {
+      didRefresh = true;
+      let refreshedOk = false;
+      try {
+        await refreshSessionTokens(resolvedSession, authToken, {
+          fetchFn,
+          sleepFn,
+          baseUrl,
+          maxRetries,
+          sessionStore,
+        });
+        refreshedOk = true;
+      } catch {
+        // Unable to refresh or re-login; fall through and throw the original 401 error below.
+      }
+      if (refreshedOk) {
+        continue;
+      }
+    }
+
     const errMsg = data?.error
       ? `${data.error.code || res.status}: ${data.error.message || text}`
       : text || res.statusText;
     throw new Error(`${method} ${path} failed (HTTP ${res.status}): ${errMsg}`);
   }
-  throw new Error(`${method} ${path} exceeded retry budget`);
 }
 
 function extractOtp(...parts) {
@@ -987,15 +1138,28 @@ export async function ensureBuyerPhoneVerified({
   return "created";
 }
 
-async function login(email, password, apiFn = apiRequest) {
+export async function login(
+  email,
+  password,
+  apiFn = apiRequest,
+  sessionStore = defaultSessionsByToken
+) {
   const res = await apiFn("POST", "/api/v1/auth/login", {
     body: { email, password },
   });
-  return {
+  const session = {
     token: res.data.access_token,
-    refreshToken: res.data.refresh_token,
+    refreshToken: res.data.refresh_token || "",
+    email,
     user: res.data.user,
   };
+  Object.defineProperty(session, "password", {
+    value: password,
+    writable: true,
+    enumerable: false,
+    configurable: true,
+  });
+  return registerSession(session, sessionStore);
 }
 
 async function findUserByEmail(adminToken, email, apiFn = apiRequest) {
@@ -1040,7 +1204,7 @@ export async function ensureUser(
         body: { email, otp },
       });
       const session = await doLogin(email, password);
-      return { ...session, created: true };
+      return Object.assign(session, { created: true });
     }
     reg409Res = regRes;
   }
@@ -1065,7 +1229,7 @@ export async function ensureUser(
   }
 
   const session = await doLogin(email, password);
-  return { ...session, created: false };
+  return Object.assign(session, { created: false });
 }
 
 function stripProvincePrefix(norm) {

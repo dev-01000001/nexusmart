@@ -2655,3 +2655,326 @@ test("SEED_PROFILE=prod requires admin credentials from process.env and rejects 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("apiRequest 401 token refresh: refreshes rotated token once, updates session & subsequent calls, never logs secrets", async () => {
+  const { apiRequest, login } = await import(`./seed.mjs?refresh1=${Date.now()}`);
+  assert.equal(typeof login, "function");
+
+  const sessionStore = new Map();
+  const capturedLogs = [];
+  const origLog = console.log;
+  const origWarn = console.warn;
+  const origErr = console.error;
+  console.log = (...args) => capturedLogs.push(args.join(" "));
+  console.warn = (...args) => capturedLogs.push(args.join(" "));
+  console.error = (...args) => capturedLogs.push(args.join(" "));
+
+  let refreshCalls = 0;
+  const orderAuthHeaders = [];
+  const fakeFetch = async (url, init) => {
+    const path = new URL(url).pathname;
+    if (init.method === "POST" && path === "/api/v1/auth/login") {
+      return new Response(
+        JSON.stringify({
+          access_token: "at-initial-secret",
+          refresh_token: "rt-initial-secret",
+          user: { id: "u-b1", email: "buyer@nexusmart.local", role: "buyer" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (init.method === "POST" && path === "/api/v1/auth/refresh") {
+      refreshCalls += 1;
+      const body = JSON.parse(init.body);
+      assert.equal(body.refresh_token, "rt-initial-secret");
+      return new Response(
+        JSON.stringify({
+          access_token: "at-rotated-secret",
+          refresh_token: "rt-rotated-secret",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (init.method === "GET" && path === "/api/v1/orders/ord-1") {
+      orderAuthHeaders.push(init.headers.Authorization);
+      if (init.headers.Authorization === "Bearer at-initial-secret") {
+        return new Response(
+          JSON.stringify({
+            error: { code: "UNAUTHENTICATED", message: "invalid or expired access token" },
+          }),
+          { status: 401, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (init.headers.Authorization === "Bearer at-rotated-secret") {
+        return new Response(JSON.stringify({ order: { id: "ord-1", status: "CONFIRMED" } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    }
+    throw new Error(`unexpected fetch: ${init.method} ${path}`);
+  };
+
+  const boundApi = (method, path, opts = {}) =>
+    apiRequest(method, path, {
+      ...opts,
+      baseUrl: "http://mock.local",
+      fetchFn: fakeFetch,
+      sleepFn: async () => {},
+      sessionStore,
+    });
+
+  try {
+    const session = await login("buyer@nexusmart.local", "BuyerSecret!999", boundApi, sessionStore);
+    const copiedOldToken = session.token;
+    assert.equal(copiedOldToken, "at-initial-secret");
+    assert.equal(
+      JSON.stringify(session).includes("BuyerSecret!999"),
+      false,
+      "session password must not be enumerable in JSON"
+    );
+
+    // First call passes copied string token (like buyerToken / adminToken / sellerEntry.token).
+    const res1 = await boundApi("GET", "/api/v1/orders/ord-1", { token: copiedOldToken });
+    assert.equal(res1.status, 200);
+    assert.equal(res1.data.order.id, "ord-1");
+    assert.equal(refreshCalls, 1);
+    assert.equal(session.token, "at-rotated-secret");
+    assert.equal(session.refreshToken, "rt-rotated-secret");
+
+    // Subsequent call STILL holding copiedOldToken must immediately use the rotated token with 0 extra 401s.
+    const res2 = await boundApi("GET", "/api/v1/orders/ord-1", { token: copiedOldToken });
+    assert.equal(res2.status, 200);
+    assert.equal(refreshCalls, 1);
+    assert.deepEqual(orderAuthHeaders, [
+      "Bearer at-initial-secret",
+      "Bearer at-rotated-secret",
+      "Bearer at-rotated-secret",
+    ]);
+
+    const allLogs = capturedLogs.join("\n");
+    for (const secret of [
+      "BuyerSecret!999",
+      "at-initial-secret",
+      "rt-initial-secret",
+      "at-rotated-secret",
+      "rt-rotated-secret",
+    ]) {
+      assert.equal(allLogs.includes(secret), false, `log must never expose secret ${secret}`);
+    }
+  } finally {
+    console.log = origLog;
+    console.warn = origWarn;
+    console.error = origErr;
+  }
+});
+
+test("apiRequest 401 token refresh: falls back to re-login with email/password when refresh fails", async () => {
+  const { apiRequest } = await import(`./seed.mjs?refresh-fallback=${Date.now()}`);
+
+  const session = {
+    token: "at-expired",
+    refreshToken: "rt-revoked",
+    email: "seller@nexusmart.local",
+    password: "SellerPassword!77",
+  };
+  let refreshCalls = 0;
+  let loginCalls = 0;
+
+  const fakeFetch = async (url, init) => {
+    const path = new URL(url).pathname;
+    if (init.method === "POST" && path === "/api/v1/auth/refresh") {
+      refreshCalls += 1;
+      return new Response(
+        JSON.stringify({ error: { code: "UNAUTHENTICATED", message: "refresh token expired" } }),
+        { status: 401, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (init.method === "POST" && path === "/api/v1/auth/login") {
+      loginCalls += 1;
+      const body = JSON.parse(init.body);
+      assert.equal(body.email, "seller@nexusmart.local");
+      assert.equal(body.password, "SellerPassword!77");
+      return new Response(
+        JSON.stringify({
+          access_token: "at-relogin",
+          refresh_token: "rt-relogin",
+          user: { id: "u-s1", role: "seller" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (init.method === "GET" && path === "/api/v1/seller/products") {
+      if (init.headers.Authorization === "Bearer at-expired") {
+        return new Response(
+          JSON.stringify({
+            error: { code: "UNAUTHENTICATED", message: "invalid or expired access token" },
+          }),
+          { status: 401, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (init.headers.Authorization === "Bearer at-relogin") {
+        return new Response(JSON.stringify({ items: [{ id: "p1" }], total: 1 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    }
+    throw new Error(`unexpected fetch: ${init.method} ${path}`);
+  };
+
+  const res = await apiRequest("GET", "/api/v1/seller/products", {
+    session,
+    baseUrl: "http://mock.local",
+    fetchFn: fakeFetch,
+    sleepFn: async () => {},
+  });
+
+  assert.equal(res.status, 200);
+  assert.equal(res.data.total, 1);
+  assert.equal(refreshCalls, 1);
+  assert.equal(loginCalls, 1);
+  assert.equal(session.token, "at-relogin");
+  assert.equal(session.refreshToken, "rt-relogin");
+});
+
+test("apiRequest 401 token refresh: retries at most once (throws on second 401) and leaves non-session calls untouched", async () => {
+  const { apiRequest } = await import(`./seed.mjs?refresh-once=${Date.now()}`);
+
+  const session = {
+    token: "at-1",
+    refreshToken: "rt-1",
+    email: "buyer@nexusmart.local",
+    password: "BuyerPassword!88",
+  };
+  let orderCalls = 0;
+  let refreshCalls = 0;
+  let webhookCalls = 0;
+
+  const fakeFetch = async (url, init) => {
+    const path = new URL(url).pathname;
+    if (init.method === "POST" && path === "/api/v1/auth/refresh") {
+      refreshCalls += 1;
+      return new Response(
+        JSON.stringify({ access_token: "at-2", refresh_token: "rt-2" }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (init.method === "GET" && path === "/api/v1/orders/still-401") {
+      orderCalls += 1;
+      return new Response(
+        JSON.stringify({
+          error: { code: "UNAUTHENTICATED", message: "invalid or expired access token" },
+        }),
+        { status: 401, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (init.method === "POST" && path === "/webhooks/payment") {
+      webhookCalls += 1;
+      return new Response(
+        JSON.stringify({ error: { code: "INVALID_SIGNATURE", message: "bad sig" } }),
+        { status: 401, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    throw new Error(`unexpected fetch: ${init.method} ${path}`);
+  };
+
+  await assert.rejects(
+    () =>
+      apiRequest("GET", "/api/v1/orders/still-401", {
+        session,
+        baseUrl: "http://mock.local",
+        fetchFn: fakeFetch,
+        sleepFn: async () => {},
+      }),
+    /GET \/api\/v1\/orders\/still-401 failed \(HTTP 401\): UNAUTHENTICATED/
+  );
+  assert.equal(orderCalls, 2, "must try initial + exactly 1 retry after refresh");
+  assert.equal(refreshCalls, 1, "must refresh only once");
+
+  // Non-session call (webhook) must throw immediately without touching refresh.
+  await assert.rejects(
+    () =>
+      apiRequest("POST", "/webhooks/payment", {
+        body: { ok: true },
+        baseUrl: "http://mock.local",
+        fetchFn: fakeFetch,
+        sleepFn: async () => {},
+      }),
+    /HTTP 401.*INVALID_SIGNATURE/
+  );
+  assert.equal(webhookCalls, 1);
+  assert.equal(refreshCalls, 1);
+});
+
+test("apiRequest 401 token refresh: two concurrent 401 calls share a single in-flight refresh", async () => {
+  const { apiRequest } = await import(`./seed.mjs?refresh-concurrent=${Date.now()}`);
+
+  const session = {
+    token: "at-stale",
+    refreshToken: "rt-shared",
+    email: "buyer@nexusmart.local",
+    password: "BuyerPassword!55",
+  };
+  let refreshCalls = 0;
+  let initialArrived = 0;
+  let releaseInitial;
+  const bothInitialArrived = new Promise((r) => {
+    releaseInitial = r;
+  });
+
+  const fakeFetch = async (url, init) => {
+    const path = new URL(url).pathname;
+    if (init.method === "POST" && path === "/api/v1/auth/refresh") {
+      refreshCalls += 1;
+      await new Promise((r) => setTimeout(r, 20));
+      return new Response(
+        JSON.stringify({ access_token: "at-fresh-shared", refresh_token: "rt-fresh-shared" }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (init.method === "GET" && (path === "/api/v1/orders/o1" || path === "/api/v1/orders/o2")) {
+      if (init.headers.Authorization === "Bearer at-stale") {
+        initialArrived += 1;
+        if (initialArrived === 2) releaseInitial();
+        await bothInitialArrived;
+        return new Response(
+          JSON.stringify({
+            error: { code: "UNAUTHENTICATED", message: "invalid or expired access token" },
+          }),
+          { status: 401, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (init.headers.Authorization === "Bearer at-fresh-shared") {
+        return new Response(JSON.stringify({ order: { id: path.split("/").pop(), status: "CONFIRMED" } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    }
+    throw new Error(`unexpected fetch: ${init.method} ${path}`);
+  };
+
+  const [r1, r2] = await Promise.all([
+    apiRequest("GET", "/api/v1/orders/o1", {
+      session,
+      baseUrl: "http://mock.local",
+      fetchFn: fakeFetch,
+      sleepFn: async () => {},
+    }),
+    apiRequest("GET", "/api/v1/orders/o2", {
+      session,
+      baseUrl: "http://mock.local",
+      fetchFn: fakeFetch,
+      sleepFn: async () => {},
+    }),
+  ]);
+
+  assert.equal(r1.status, 200);
+  assert.equal(r2.status, 200);
+  assert.equal(r1.data.order.id, "o1");
+  assert.equal(r2.data.order.id, "o2");
+  assert.equal(refreshCalls, 1, "two concurrent 401s on shared session must trigger exactly ONE refresh");
+  assert.equal(session.token, "at-fresh-shared");
+  assert.equal(session.refreshToken, "rt-fresh-shared");
+});
