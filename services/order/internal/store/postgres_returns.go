@@ -27,6 +27,10 @@ func buildReturnUpdatedOutbox(
 	rr db.ReturnRequest,
 	checkoutGroupID, storefrontShopID, prevStatus, reason, actorRole, traceID, traceparent string,
 ) (db.InsertOutboxEventParams, error) {
+	isRefundOnly := (rr.Status == statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_REFUNDING) ||
+		rr.Status == statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_REFUNDED)) &&
+		!rr.GoodsReceived &&
+		strings.TrimSpace(rr.ReturnTrackingCode) == ""
 	payloadBytes, err := json.Marshal(events.OrderReturnUpdatedPayload{
 		ReturnRequestID:      rr.ID,
 		OrderID:              rr.OrderID,
@@ -42,6 +46,7 @@ func buildReturnUpdatedOutbox(
 		DeadlineAt:           formatOptionalRFC3339(rr.DeadlineAt),
 		ActorRole:            actorRole,
 		RefundApprovalStatus: rr.RefundApprovalStatus,
+		RefundOnly:           isRefundOnly,
 	})
 	if err != nil {
 		return db.InsertOutboxEventParams{}, err
@@ -325,6 +330,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 			TotalPayableVND:  updatedOrd.TotalPayableVND,
 			Reason:           note,
 			WasPaid:          wasPaid,
+			RefundOnly:       !nextGoodsRecv,
 		})
 		if err != nil {
 			return err

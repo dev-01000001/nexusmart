@@ -1211,12 +1211,14 @@ SELECT id
 FROM return_requests
 WHERE status = 'REFUNDING'
   AND refund_approval_status <> 'PENDING_APPROVAL'
+  AND (refund_done = TRUE OR refund_id = '')
 ORDER BY random()
 LIMIT $1::int
 `
 
 // ponytail: P2-1 + ORDER BY random(); downstream CreateRefund/ReleasePromotionShop/RestockOrderItems are idempotent.
-// F11: Skip rows currently awaiting two-person checker approval so watchdog does not re-call CreateRefund every tick.
+// F11 + qa-order4-06: Skip rows awaiting checker approval (PENDING_APPROVAL) or bank/async settlement
+// (refund_id already persisted with refund_done = FALSE) so watchdog does not re-call CreateRefund every tick.
 func (q *Queries) FindRefundingReturnRequests(ctx context.Context, batchLimit int32) ([]string, error) {
 	rows, err := q.db.Query(ctx, findRefundingReturnRequests, batchLimit)
 	if err != nil {

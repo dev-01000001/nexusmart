@@ -824,7 +824,7 @@ func (m *mockPaymentClient) CreateRefund(ctx context.Context, req *paymentv1.Cre
 			PaymentId: req.GetPaymentId(),
 			OrderId:   req.GetOrderId(),
 			AmountVnd: req.GetAmountVnd(),
-			Status:    paymentv1.RefundStatus_REFUND_STATUS_PENDING,
+			Status:    paymentv1.RefundStatus_REFUND_STATUS_DONE,
 		},
 	}, nil
 }

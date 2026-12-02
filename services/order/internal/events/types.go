@@ -22,6 +22,7 @@ const (
 	SubjectPaymentFailed         = "payment.failed"
 	SubjectPaymentExpired        = "payment.expired"
 	SubjectPaymentRefunded       = "payment.refunded"
+	SubjectPaymentRefundSettled  = "payment.refund_settled"
 	SubjectPaymentRefundRejected = "payment.refund_rejected"
 
 	SubjectShipmentUpdated      = "shipment.updated"
@@ -136,6 +137,7 @@ type OrderReturnedPayload struct {
 	TotalPayableVND  int64  `json:"total_payable_vnd"`
 	Reason           string `json:"reason"`
 	WasPaid          bool   `json:"was_paid"`
+	RefundOnly       bool   `json:"refund_only,omitempty"`
 }
 
 // OrderReturnUpdatedPayload matches docs/contracts.md Section 5.
@@ -154,6 +156,7 @@ type OrderReturnUpdatedPayload struct {
 	DeadlineAt           string `json:"deadline_at,omitempty"`
 	ActorRole            string `json:"actor_role"`
 	RefundApprovalStatus string `json:"refund_approval_status,omitempty"`
+	RefundOnly           bool   `json:"refund_only,omitempty"`
 }
 
 // OrderCompletedPayload matches docs/contracts.md Section 5.
@@ -190,7 +193,7 @@ type PaymentFailedPayload struct {
 	Reason       string `json:"reason"`
 }
 
-// PaymentRefundedPayload matches payment.refunded events.
+// PaymentRefundedPayload matches payment.refunded and payment.refund_settled events.
 type PaymentRefundedPayload struct {
 	RefundID         string `json:"refund_id"`
 	PaymentID        string `json:"payment_id"`
@@ -198,8 +201,10 @@ type PaymentRefundedPayload struct {
 	UserID           string `json:"user_id"`
 	AmountVND        int64  `json:"amount_vnd"`
 	Reason           string `json:"reason"`
+	Status           string `json:"status,omitempty"`
 	IdempotencyKey   string `json:"idempotency_key,omitempty"`
 	IsPostSettlement *bool  `json:"is_post_settlement,omitempty"`
+	IsLatePayment    bool   `json:"is_late_payment,omitempty"`
 }
 
 // PaymentRefundRejectedPayload matches payment.refund_rejected events (F11 large-refund rejection).

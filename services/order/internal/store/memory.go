@@ -2581,6 +2581,38 @@ func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRef
 			ProcessedAt: now,
 		}
 	}
+	if params.PendingOnly {
+		if params.OrderID != "" {
+			for rrID, rr := range m.returnRequests {
+				if rr.OrderID != params.OrderID {
+					continue
+				}
+				if statemachine.StringToReturnStatus(rr.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
+					!rr.RefundDone &&
+					statemachine.MatchReturnRefundEvent(
+						rr.OrderID,
+						rr.RefundID,
+						rr.RefundAttempt,
+						params.RefundID,
+						params.IdempotencyKey,
+					) == statemachine.ReturnRefundMatchMatched {
+					if rr.RequireApprovalIfLarge || strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") {
+						rr.RefundApprovalStatus = "APPROVED"
+					}
+					if refID := strings.TrimSpace(params.RefundID); refID != "" {
+						rr.RefundID = refID
+					}
+					if params.AmountVND > 0 {
+						rr.RefundAmountVND = params.AmountVND
+					}
+					rr.UpdatedAt = now
+					m.returnRequests[rrID] = rr
+				}
+				break
+			}
+		}
+		return false, nil
+	}
 	note := fmt.Sprintf("Refund %s processed: %d VND (%s)", params.RefundID, params.AmountVND, params.Reason)
 	if ord, ok := m.orders[params.OrderID]; ok {
 		if params.PaymentID == "" || ord.PaymentID == "" || ord.PaymentID == params.PaymentID {

@@ -260,13 +260,58 @@ func (s *OrderService) refundSupersededPaidOrders(ctx context.Context, supersede
 	return nil
 }
 
-// HandlePaymentRefunded records a payment.refunded event idempotently on the order timeline,
-// settles any REFUNDING return request waiting on F11 large-refund approval, and claws back
-// order-completion reward coins when a COMPLETED order becomes fully refunded.
+func isPendingRefundStatus(status string) bool {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "pending", "manual_review":
+		return true
+	default:
+		return false
+	}
+}
+
+// HandlePaymentRefunded records a payment.refunded event idempotently.
+// When status is pending/manual_review (e.g. VietQR awaiting bank transfer or async ZaloPay),
+// it does NOT accumulate refunded_vnd or finalize REFUNDING -> REFUNDED; settlement is driven
+// by HandlePaymentRefundSettled when payment confirms transfer completion (qa-order4-06).
 func (s *OrderService) HandlePaymentRefunded(ctx context.Context, eventID string, payload events.PaymentRefundedPayload) error {
+	if isPendingRefundStatus(payload.Status) {
+		_, err := s.store.RecordPaymentRefunded(ctx, store.PaymentRefundedParams{
+			EventID:          eventID,
+			EventType:        events.SubjectPaymentRefunded,
+			PaymentID:        payload.PaymentID,
+			OrderID:          payload.OrderID,
+			RefundID:         payload.RefundID,
+			IdempotencyKey:   payload.IdempotencyKey,
+			AmountVND:        payload.AmountVND,
+			Reason:           payload.Reason,
+			IsPostSettlement: payload.IsPostSettlement,
+			PendingOnly:      true,
+		})
+		return err
+	}
+	return s.applySettledPaymentRefund(ctx, eventID, events.SubjectPaymentRefunded, payload, false)
+}
+
+// HandlePaymentRefundSettled handles payment.refund_settled (emitted by payment when a VietQR/manual
+// transfer is settled by admin or a ZaloPay wallet refund completes), idempotently accumulating
+// refunded_vnd, advancing any matching REFUNDING return to REFUNDED, and clawing back reward coins.
+func (s *OrderService) HandlePaymentRefundSettled(ctx context.Context, eventID string, payload events.PaymentRefundedPayload) error {
+	if payload.IsLatePayment {
+		// Late/superseded payment refund must never mutate order_db financial fields.
+		_, err := s.store.RecordPaymentRefunded(ctx, store.PaymentRefundedParams{
+			EventID:     eventID,
+			EventType:   events.SubjectPaymentRefundSettled,
+			PendingOnly: true,
+		})
+		return err
+	}
+	return s.applySettledPaymentRefund(ctx, eventID, events.SubjectPaymentRefundSettled, payload, true)
+}
+
+func (s *OrderService) applySettledPaymentRefund(ctx context.Context, eventID, eventType string, payload events.PaymentRefundedPayload, fromSettlement bool) error {
 	if _, err := s.store.RecordPaymentRefunded(ctx, store.PaymentRefundedParams{
 		EventID:          eventID,
-		EventType:        events.SubjectPaymentRefunded,
+		EventType:        eventType,
 		PaymentID:        payload.PaymentID,
 		OrderID:          payload.OrderID,
 		RefundID:         payload.RefundID,
@@ -278,7 +323,7 @@ func (s *OrderService) HandlePaymentRefunded(ctx context.Context, eventID string
 		return err
 	}
 	if strings.TrimSpace(payload.OrderID) != "" {
-		if err := s.onPaymentRefundApprovedForReturn(ctx, payload); err != nil {
+		if err := s.onPaymentRefundSettledForReturn(ctx, payload, fromSettlement); err != nil {
 			return err
 		}
 		if err := s.clawbackCompletedOrderRewardOnRefund(ctx, payload); err != nil {

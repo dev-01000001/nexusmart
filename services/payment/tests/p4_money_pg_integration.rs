@@ -2009,3 +2009,172 @@ async fn test_pg_p5_zalopay_window_exhausted_unpaid_vs_processing_and_restart_pe
     );
     db.cleanup().await;
 }
+
+/// Covers qa-order4-01 (`CancelPayment` marks `payment.failed` with `cancelled: true`)
+/// and qa-order4-06 (`create_refund` emits `payment.refunded` with `status: "pending"`,
+/// while `settle_refund` emits enriched `payment.refund_settled` with `idempotency_key`,
+/// `reason`, `is_post_settlement`, `is_late_payment`, and `method`).
+#[tokio::test]
+async fn test_qa_order4_refund_settled_and_cancelled_payment_outbox() {
+    let Some(db) = TestDb::setup("qa_order4_outbox", 4).await else {
+        return;
+    };
+    let (svc, _mock) = db.service_with_mock();
+
+    // 1. qa-order4-01: CancelPayment emits payment.failed with cancelled=true.
+    let created = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: "grp-qa4-01".to_string(),
+            order_id: "ord-qa4-01".to_string(),
+            user_id: "buyer-qa4-01".to_string(),
+            amount_vnd: 250_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![ShopAllocationInput {
+                order_id: Some("ord-qa4-01".to_string()),
+                shop_id: "shop-qa4".to_string(),
+                subtotal_vnd: 250_000,
+                commission_vnd: 12_500,
+                shipping_fee_vnd: 0,
+                platform_discount_vnd: 0,
+                sales_channel: "STOREFRONT".to_string(),
+                storefront_shop_id: "shop-qa4".to_string(),
+            }],
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some("checkout:grp-qa4-01".to_string()),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".to_string(),
+            storefront_shop_id: "shop-qa4".to_string(),
+            trace_id: "tr-qa4-01".to_string(),
+        })
+        .await
+        .expect("create VietQR payment");
+
+    svc.cancel_payment(
+        Some(created.payment.id),
+        Some("grp-qa4-01"),
+        "Đổi địa chỉ nhận hàng",
+        "tr-qa4-01-cancel",
+    )
+    .await
+    .expect("cancel VietQR payment");
+
+    let cancel_evt: Value = sqlx::query_scalar(
+        "SELECT payload FROM outbox_events WHERE event_type = 'payment.failed' AND payload->>'payment_id' = $1 LIMIT 1",
+    )
+    .bind(created.payment.id.to_string())
+    .fetch_one(&db.pool)
+    .await
+    .expect("payment.failed outbox event");
+    assert_eq!(cancel_evt["cancelled"], json!(true));
+    assert_eq!(cancel_evt["reason"], json!("Đổi địa chỉ nhận hàng"));
+
+    // 2. qa-order4-06: VietQR create_refund emits status="pending"; settle_refund emits enriched payment.refund_settled.
+    let paid = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: "grp-qa4-06".to_string(),
+            order_id: "ord-qa4-06".to_string(),
+            user_id: "buyer-qa4-06".to_string(),
+            amount_vnd: 489_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![ShopAllocationInput {
+                order_id: Some("ord-qa4-06".to_string()),
+                shop_id: "shop-qa4".to_string(),
+                subtotal_vnd: 489_000,
+                commission_vnd: 24_450,
+                shipping_fee_vnd: 0,
+                platform_discount_vnd: 0,
+                sales_channel: "STOREFRONT".to_string(),
+                storefront_shop_id: "shop-qa4".to_string(),
+            }],
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some("checkout:grp-qa4-06".to_string()),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".to_string(),
+            storefront_shop_id: "shop-qa4".to_string(),
+            trace_id: "tr-qa4-06".to_string(),
+        })
+        .await
+        .expect("create paid VietQR");
+    let wh = IncomingWebhookPayload {
+        provider: Some("vietqr_mock".to_string()),
+        provider_tx_id: "TX-QA4-06".to_string(),
+        payment_id: Some(paid.payment.id.to_string()),
+        order_group_id: Some("grp-qa4-06".to_string()),
+        order_id: Some("ord-qa4-06".to_string()),
+        provider_order_code: Some(paid.payment.provider_order_code.clone()),
+        reference: None,
+        amount_vnd: 489_000,
+        status: "SUCCEEDED".to_string(),
+        occurred_at: Some(Utc::now().to_rfc3339()),
+    };
+    svc.process_verified_webhook(wh, json!({}), "vietqr_mock", "tr-qa4-06-wh")
+        .await
+        .expect("confirm VietQR payment");
+
+    let rf = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(paid.payment.id),
+            order_id: "ord-qa4-06".to_string(),
+            amount_vnd: 489_000,
+            reason: "Order return refund".to_string(),
+            idempotency_key: "order-return-refund:ord-qa4-06".to_string(),
+            trace_id: "tr-qa4-06-ref".to_string(),
+            require_approval_if_large: false,
+            requested_by: None,
+            created_by_service: true,
+        })
+        .await
+        .expect("create VietQR refund");
+    assert_eq!(rf.refund.status, "pending");
+
+    let refunded_evt: Value = sqlx::query_scalar(
+        "SELECT payload FROM outbox_events WHERE event_type = 'payment.refunded' AND payload->>'refund_id' = $1 LIMIT 1",
+    )
+    .bind(rf.refund.id.to_string())
+    .fetch_one(&db.pool)
+    .await
+    .expect("payment.refunded outbox");
+    assert_eq!(refunded_evt["status"], json!("pending"));
+
+    svc.submit_refund_bank_account(SubmitRefundBankAccountInput {
+        refund_id: rf.refund.id,
+        caller_user_id: "buyer-qa4-06".to_string(),
+        bank_code: "VCB".to_string(),
+        bank_account_number: "0123456789".to_string(),
+        bank_account_name: "NGUYEN VAN A".to_string(),
+    })
+    .await
+    .expect("submit bank account");
+
+    let settled = svc
+        .settle_refund(SettleRefundInput {
+            refund_id: rf.refund.id,
+            provider_refund_id: "FT-QA4-06".to_string(),
+            note: "Da chuyen khoan".to_string(),
+            idempotency_key: "settle-qa4-06".to_string(),
+            trace_id: "tr-qa4-06-settle".to_string(),
+        })
+        .await
+        .expect("settle VietQR refund");
+    assert_eq!(settled.refund.status, "completed");
+
+    let settled_evt: Value = sqlx::query_scalar(
+        "SELECT payload FROM outbox_events WHERE event_type = 'payment.refund_settled' AND payload->>'refund_id' = $1 LIMIT 1",
+    )
+    .bind(rf.refund.id.to_string())
+    .fetch_one(&db.pool)
+    .await
+    .expect("payment.refund_settled outbox");
+    assert_eq!(settled_evt["order_id"], json!("ord-qa4-06"));
+    assert_eq!(settled_evt["amount_vnd"], json!(489_000));
+    assert_eq!(settled_evt["reason"], json!("Order return refund"));
+    assert_eq!(
+        settled_evt["idempotency_key"],
+        json!("order-return-refund:ord-qa4-06")
+    );
+    assert_eq!(settled_evt["is_post_settlement"], json!(false));
+    assert_eq!(settled_evt["is_late_payment"], json!(false));
+    assert_eq!(settled_evt["method"], json!("VIETQR"));
+
+    db.cleanup().await;
+}

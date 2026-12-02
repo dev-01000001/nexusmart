@@ -412,9 +412,11 @@ func computeSellerRevenue(ord db.Order) int64 {
 // ComputeOrderRewardCoins calculates reward coins for a completed sub-order based on
 // buyer's actual merchandise payment: min(P, max(0, (G - F - P_shop - V_shop) - V_plat - X)).
 // Shop freeship S_shop subsidizes shipping rather than reducing merchandise paid by the buyer.
-// Zero-payable orders always earn 0 coins.
+// Zero-payable orders and STOREFRONT orders (where coins are disabled) always earn 0 coins.
 func ComputeOrderRewardCoins(ord db.Order, rewardBPS int32) int64 {
-	if ord.TotalPayableVND <= 0 || rewardBPS <= 0 {
+	if ord.TotalPayableVND <= 0 || rewardBPS <= 0 ||
+		strings.EqualFold(strings.TrimSpace(ord.SalesChannel), SalesChannelStorefront) ||
+		strings.TrimSpace(ord.StorefrontShopID) != "" {
 		return 0
 	}
 	merchAfterShopMerch := maxInt64(0, ord.SubtotalVND-ord.FlashSaleDiscountVND-ord.ShopProgramDiscountVND-ord.ShopVoucherDiscountVND)

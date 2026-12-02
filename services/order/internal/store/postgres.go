@@ -2976,6 +2976,60 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 		}
 	}
 
+	if params.PendingOnly {
+		if params.OrderID != "" {
+			if rrPeek, rrErr := q.GetReturnRequestByOrderID(ctx, params.OrderID); rrErr == nil {
+				rrLocked, lockErr := q.GetReturnRequestByIDForUpdate(ctx, rrPeek.ID)
+				if lockErr != nil && !errors.Is(lockErr, pgx.ErrNoRows) {
+					return false, lockErr
+				}
+				if lockErr == nil &&
+					statemachine.StringToReturnStatus(rrLocked.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
+					!rrLocked.RefundDone &&
+					statemachine.MatchReturnRefundEvent(
+						rrLocked.OrderID,
+						rrLocked.RefundID,
+						rrLocked.RefundAttempt,
+						params.RefundID,
+						params.IdempotencyKey,
+					) == statemachine.ReturnRefundMatchMatched {
+					refID := strings.TrimSpace(params.RefundID)
+					var updAmt bool
+					var amt int64
+					if params.AmountVND > 0 {
+						updAmt = true
+						amt = params.AmountVND
+					}
+					isApprovalGated := rrLocked.RequireApprovalIfLarge || strings.EqualFold(rrLocked.RefundApprovalStatus, "PENDING_APPROVAL")
+					nextApprovalStatus := rrLocked.RefundApprovalStatus
+					if isApprovalGated {
+						nextApprovalStatus = "APPROVED"
+					}
+					if _, uErr := q.UpdateReturnRequestSideEffects(ctx, db.UpdateReturnRequestSideEffectsParams{
+						ID:                         rrLocked.ID,
+						RefundDone:                 false,
+						PromoReleased:              rrLocked.PromoReleased,
+						RestockDone:                rrLocked.RestockDone,
+						UpdateRefundAmount:         updAmt,
+						RefundAmountVND:            amt,
+						UpdateRefundID:             refID != "",
+						RefundID:                   refID,
+						UpdateRefundApprovalStatus: isApprovalGated,
+						RefundApprovalStatus:       nextApprovalStatus,
+					}); uErr != nil {
+						return false, uErr
+					}
+				}
+			} else if !errors.Is(rrErr, pgx.ErrNoRows) {
+				return false, rrErr
+			}
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+
 	if params.OrderID != "" {
 		note := fmt.Sprintf("Refund %s processed: %d VND (%s)", params.RefundID, params.AmountVND, params.Reason)
 		peek, err := q.GetOrderByID(ctx, params.OrderID)

@@ -698,6 +698,11 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 	case orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REFUND:
 		// Never restock on admin REFUND branch (goods were either not returned or disputed as wrong/damaged).
 		// F11: Persist maker identity and require_approval_if_large=true so watchdog retries preserve maker != checker.
+		defaultNote := "Admin approved refund"
+		if agg, gErr := s.store.GetReturnRequest(ctx, retID, ""); gErr == nil && agg != nil &&
+			!agg.Request.GoodsReceived && strings.TrimSpace(agg.Request.ReturnTrackingCode) == "" {
+			defaultNote = "Admin approved refund without return shipment"
+		}
 		shouldRestock := false
 		requireApproval := true
 		requestedBy := caller.UserID
@@ -709,7 +714,7 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 		params.RefundID = &empty
 		params.RefundApprovalStatus = &empty
 		params.DeadlineAt = nil
-		params.Note = fallbackStr(note, "Admin approved refund")
+		params.Note = fallbackStr(note, defaultNote)
 	case orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_RETURN_AND_REFUND:
 		agg, gErr := s.store.GetReturnRequest(ctx, retID, "")
 		if gErr != nil {
@@ -972,6 +977,10 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 		if strings.EqualFold(curRR.RefundApprovalStatus, "PENDING_APPROVAL") {
 			return latest, nil
 		}
+		// qa-order4-06: Refund already created in payment_db and waiting for bank transfer / async settlement.
+		if strings.TrimSpace(curRR.RefundID) != "" {
+			return latest, nil
+		}
 
 		remaining := store.ResolveReturnRefundTarget(ord, curRR, isPartial)
 		var refundAmtToSave *int64
@@ -1040,6 +1049,41 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 					return reloaded, nil
 				}
 				return latest, nil
+
+			case paymentv1.RefundStatus_REFUND_STATUS_PENDING, paymentv1.RefundStatus_REFUND_STATUS_MANUAL_REVIEW:
+				// qa-order4-06: Refund created in payment_db but money transfer is not yet settled
+				// (e.g. VietQR awaiting buyer bank account + admin SettleRefund, or async ZaloPay).
+				// Keep return in REFUNDING with refund_id persisted and refund_done=false until
+				// payment.refund_settled arrives (unless an out-of-order settlement already marked refund_done=true).
+				approvalSt := ""
+				if curRR.RequireApprovalIfLarge {
+					approvalSt = "APPROVED"
+				}
+				updated, uErr := s.store.UpdateReturnRefundApprovalState(
+					compCtx,
+					curRR.ID,
+					refundID,
+					approvalSt,
+					false,
+					&actualRefunded,
+				)
+				if uErr != nil {
+					if errors.Is(uErr, statemachine.ErrInvalidReturnTransition) {
+						if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
+							return reloaded, nil
+						}
+						return latest, nil
+					}
+					return nil, fmt.Errorf("record pending settlement refund state for return %s: %w", curRR.ID, uErr)
+				}
+				if updated != nil && updated.RefundDone {
+					curRR = *updated
+				} else {
+					if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
+						return reloaded, nil
+					}
+					return latest, nil
+				}
 
 			case paymentv1.RefundStatus_REFUND_STATUS_REJECTED:
 				// F11: Checker already rejected this refund (e.g. crash recovery replay of idempotent CreateRefund).
@@ -1281,9 +1325,10 @@ func (s *OrderService) onPaymentRefundRejectedForReturn(ctx context.Context, pay
 	return err
 }
 
-// onPaymentRefundApprovedForReturn settles a REFUNDING return waiting on F11 large-refund approval
-// when payment.refunded matches by saved refund_id or idempotency_key, advancing to REFUNDED exactly once.
-func (s *OrderService) onPaymentRefundApprovedForReturn(ctx context.Context, payload events.PaymentRefundedPayload) error {
+// onPaymentRefundSettledForReturn advances a REFUNDING return to REFUNDED once its refund is settled
+// (via payment.refund_settled or legacy/completed payment.refunded), matching strictly by saved
+// refund_id or deterministic idempotency_key.
+func (s *OrderService) onPaymentRefundSettledForReturn(ctx context.Context, payload events.PaymentRefundedPayload, fromSettlement bool) error {
 	orderID := strings.TrimSpace(payload.OrderID)
 	if orderID == "" {
 		return nil
@@ -1325,13 +1370,13 @@ func (s *OrderService) onPaymentRefundApprovedForReturn(ctx context.Context, pay
 			}
 			return
 		}
-		if !curRR.RequireApprovalIfLarge && !strings.EqualFold(curRR.RefundApprovalStatus, "PENDING_APPROVAL") {
+		if !fromSettlement && !curRR.RequireApprovalIfLarge && !strings.EqualFold(curRR.RefundApprovalStatus, "PENDING_APPROVAL") {
 			return
 		}
 		switch statemachine.MatchReturnRefundEvent(curRR.OrderID, curRR.RefundID, curRR.RefundAttempt, payloadRefID, payload.IdempotencyKey) {
 		case statemachine.ReturnRefundMatchMatched:
 		case statemachine.ReturnRefundMatchMissingKeys:
-			s.logger.WarnContext(ctx, "payment.refunded missing refund_id/idempotency_key correlation for approval-gated REFUNDING return; ignoring",
+			s.logger.WarnContext(ctx, "payment refund event missing refund_id/idempotency_key correlation for REFUNDING return; ignoring",
 				"order_id", curRR.OrderID,
 				"return_request_id", curRR.ID,
 				"saved_refund_id", curRR.RefundID,
@@ -1350,11 +1395,15 @@ func (s *OrderService) onPaymentRefundApprovedForReturn(ctx context.Context, pay
 			amt := payload.AmountVND
 			amtPtr = &amt
 		}
+		nextApproval := curRR.RefundApprovalStatus
+		if curRR.RequireApprovalIfLarge || strings.EqualFold(curRR.RefundApprovalStatus, "PENDING_APPROVAL") {
+			nextApproval = "APPROVED"
+		}
 		updated, uErr := s.store.UpdateReturnRefundApprovalState(
 			compCtx,
 			curRR.ID,
 			fallbackStr(payloadRefID, curRR.RefundID),
-			"APPROVED",
+			nextApproval,
 			true,
 			amtPtr,
 		)
@@ -1362,7 +1411,7 @@ func (s *OrderService) onPaymentRefundApprovedForReturn(ctx context.Context, pay
 			if errors.Is(uErr, statemachine.ErrInvalidReturnTransition) {
 				return
 			}
-			err = fmt.Errorf("mark pending-approval return %s approved: %w", curRR.ID, uErr)
+			err = fmt.Errorf("mark settled return %s refund_done: %w", curRR.ID, uErr)
 			return
 		}
 		if updated != nil {

@@ -1657,15 +1657,7 @@ impl PaymentService {
             "payment.failed",
             &updated.order_group_id,
             trace_id,
-            json!({
-                "payment_id": updated.id.to_string(),
-                "order_group_id": updated.order_group_id,
-                "order_id": updated.order_id,
-                "user_id": updated.user_id,
-                "reason": effective_reason,
-                "sales_channel": updated.sales_channel,
-                "storefront_shop_id": updated.storefront_shop_id,
-            }),
+            build_cancelled_payment_failed_payload(&updated, effective_reason),
         )
         .await?;
 
@@ -4112,20 +4104,20 @@ impl PaymentService {
             self.metrics.record_ledger_tx("refund_settle");
         }
 
+        let is_post_settlement = is_refund_post_settlement_tx(&mut tx, updated.id).await?;
         insert_outbox_event(
             &mut tx,
             "payment.refund_settled",
             &row.payment_order_group_id,
             trace_id,
-            json!({
-                "refund_id": updated.id.to_string(),
-                "payment_id": updated.payment_id.to_string(),
-                "order_id": updated.order_id,
-                "user_id": row.payment_user_id,
-                "amount_vnd": updated.amount_vnd,
-                "sales_channel": row.payment_sales_channel,
-                "storefront_shop_id": row.payment_storefront_shop_id,
-            }),
+            build_payment_refund_settled_payload(
+                &updated,
+                &row.payment_user_id,
+                "ZALOPAY",
+                &row.payment_sales_channel,
+                &row.payment_storefront_shop_id,
+                is_post_settlement,
+            ),
         )
         .await?;
 
@@ -4436,25 +4428,27 @@ impl PaymentService {
         // D9-bis point 9: lock the parent payment's checkout group (`payments ORDER BY id ASC`)
         // BEFORE locking the refund row so `payment.refund_settled` is strictly serialized with
         // `payment.refunded` / `payment.succeeded` on the same `order_group_id` without AB-BA deadlock.
-        let refund_payment_meta: (Uuid, String, String, String, String, String) = sqlx::query_as(
-            r#"
-            SELECT p.id, p.order_id, p.order_group_id, p.user_id,
-                   p.sales_channel, p.storefront_shop_id
-            FROM refunds r
-            JOIN payments p ON p.id = r.payment_id
-            WHERE r.id = $1
-            "#,
-        )
-        .bind(input.refund_id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or_else(|| PaymentError::NotFound("refund not found".to_string()))?;
+        let refund_payment_meta: (Uuid, String, String, String, String, String, String) =
+            sqlx::query_as(
+                r#"
+                SELECT p.id, p.order_id, p.order_group_id, p.user_id, p.method,
+                       p.sales_channel, p.storefront_shop_id
+                FROM refunds r
+                JOIN payments p ON p.id = r.payment_id
+                WHERE r.id = $1
+                "#,
+            )
+            .bind(input.refund_id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(|| PaymentError::NotFound("refund not found".to_string()))?;
 
         let (
             _,
             pay_order_id,
             pay_group_id,
             payment_user_id,
+            pay_method,
             pay_sales_channel,
             pay_storefront_shop_id,
         ) = refund_payment_meta;
@@ -4572,20 +4566,20 @@ impl PaymentService {
             self.metrics.record_ledger_tx("refund_settle");
         }
 
+        let is_post_settlement = is_refund_post_settlement_tx(&mut tx, updated.id).await?;
         insert_outbox_event(
             &mut tx,
             "payment.refund_settled",
             &pay_group_id,
             &input.trace_id,
-            json!({
-                "refund_id": updated.id.to_string(),
-                "payment_id": updated.payment_id.to_string(),
-                "order_id": updated.order_id,
-                "user_id": payment_user_id,
-                "amount_vnd": updated.amount_vnd,
-                "sales_channel": pay_sales_channel,
-                "storefront_shop_id": pay_storefront_shop_id,
-            }),
+            build_payment_refund_settled_payload(
+                &updated,
+                &payment_user_id,
+                &pay_method,
+                &pay_sales_channel,
+                &pay_storefront_shop_id,
+                is_post_settlement,
+            ),
         )
         .await?;
 
@@ -10956,6 +10950,22 @@ async fn resolve_refund_channel_tx(
     })
 }
 
+fn build_cancelled_payment_failed_payload(
+    payment: &PaymentRecord,
+    effective_reason: &str,
+) -> serde_json::Value {
+    json!({
+        "payment_id": payment.id.to_string(),
+        "order_group_id": payment.order_group_id,
+        "order_id": payment.order_id,
+        "user_id": payment.user_id,
+        "reason": effective_reason,
+        "cancelled": true,
+        "sales_channel": payment.sales_channel,
+        "storefront_shop_id": payment.storefront_shop_id,
+    })
+}
+
 fn build_payment_refunded_payload(
     refund: &RefundRecord,
     payment: &PaymentRecord,
@@ -10969,11 +10979,59 @@ fn build_payment_refunded_payload(
         "user_id": payment.user_id,
         "amount_vnd": refund.amount_vnd,
         "reason": refund.reason,
+        "status": refund.status,
         "is_post_settlement": is_post_settlement,
         "idempotency_key": refund.idempotency_key,
         "sales_channel": payment.sales_channel,
         "storefront_shop_id": payment.storefront_shop_id,
     })
+}
+
+fn build_payment_refund_settled_payload(
+    refund: &RefundRecord,
+    user_id: &str,
+    payment_method: &str,
+    sales_channel: &str,
+    storefront_shop_id: &str,
+    is_post_settlement: bool,
+) -> serde_json::Value {
+    json!({
+        "refund_id": refund.id.to_string(),
+        "payment_id": refund.payment_id.to_string(),
+        "order_id": refund.order_id,
+        "user_id": user_id,
+        "amount_vnd": refund.amount_vnd,
+        "reason": refund.reason,
+        "idempotency_key": refund.idempotency_key,
+        "is_post_settlement": is_post_settlement,
+        "is_late_payment": refund.is_late_payment,
+        "method": payment_method,
+        "sales_channel": sales_channel,
+        "storefront_shop_id": storefront_shop_id,
+    })
+}
+
+async fn is_refund_post_settlement_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    refund_id: Uuid,
+) -> Result<bool> {
+    let accrual_key = format!("refund-accrual:{refund_id}");
+    let is_post: bool = sqlx::query_scalar(
+        r#"
+        SELECT EXISTS(
+            SELECT 1
+            FROM ledger_transactions lt
+            JOIN ledger_entries le ON le.transaction_id = lt.id
+            WHERE lt.idempotency_key = $1
+              AND le.debit_vnd > 0
+              AND (le.account_code LIKE 'seller_pending:%' OR le.account_code LIKE 'seller_available:%')
+        )
+        "#,
+    )
+    .bind(&accrual_key)
+    .fetch_one(&mut **tx)
+    .await?;
+    Ok(is_post)
 }
 
 async fn insert_outbox_event(
@@ -11093,4 +11151,117 @@ async fn insert_reconciliation_item_ext(
     .fetch_one(&mut **tx)
     .await?;
     Ok(rec)
+}
+
+#[cfg(test)]
+mod qa_order4_payload_tests {
+    use super::*;
+
+    fn sample_payment(method: &str) -> PaymentRecord {
+        let now = Utc::now();
+        PaymentRecord {
+            id: Uuid::new_v4(),
+            order_group_id: "grp-qa-order4".to_string(),
+            order_id: "ord-qa-order4".to_string(),
+            user_id: "buyer-qa-4".to_string(),
+            method: method.to_string(),
+            provider: "vietqr_mock".to_string(),
+            amount_vnd: 489_000,
+            status: "cancelled".to_string(),
+            provider_tx_id: None,
+            provider_order_code: "NM-20261202-2CF529BE".to_string(),
+            qr_code: None,
+            qr_url: None,
+            pay_url: None,
+            idempotency_key: None,
+            expires_at: None,
+            paid_at: None,
+            trace_id: "trace-qa-4".to_string(),
+            sales_channel: "STOREFRONT".to_string(),
+            storefront_shop_id: "shop-bep".to_string(),
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
+    fn sample_refund(payment_id: Uuid, status: &str) -> RefundRecord {
+        let now = Utc::now();
+        RefundRecord {
+            id: Uuid::new_v4(),
+            payment_id,
+            order_id: "ord-qa-order4".to_string(),
+            amount_vnd: 489_000,
+            reason: "Order return refund".to_string(),
+            status: status.to_string(),
+            idempotency_key: "order-return-refund:ord-qa-order4".to_string(),
+            provider_refund_id: None,
+            provider_m_refund_id: None,
+            provider_status: None,
+            provider_lease_token: None,
+            provider_lease_until: None,
+            provider_dispatch_attempted: false,
+            created_by_service: true,
+            requested_by: None,
+            approved_by: None,
+            approved_at: None,
+            approval_note: None,
+            is_late_payment: false,
+            bank_code: None,
+            bank_account_number: None,
+            bank_account_masked: None,
+            bank_account_name: None,
+            settled_at: None,
+            settlement_note: None,
+            settlement_idempotency_key: None,
+            affects_escrow: true,
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
+    #[test]
+    fn test_qa_order4_01_cancelled_payment_failed_payload_marks_cancelled_true() {
+        let p = sample_payment("VIETQR");
+        let payload = build_cancelled_payment_failed_payload(&p, "Đổi địa chỉ nhận hàng");
+        assert_eq!(payload["cancelled"], json!(true));
+        assert_eq!(payload["reason"], json!("Đổi địa chỉ nhận hàng"));
+        assert_eq!(payload["payment_id"], json!(p.id.to_string()));
+        assert_eq!(payload["order_group_id"], json!("grp-qa-order4"));
+        assert_eq!(payload["storefront_shop_id"], json!("shop-bep"));
+    }
+
+    #[test]
+    fn test_qa_order4_06_refund_payloads_carry_status_and_settlement_metadata() {
+        let p = sample_payment("VIETQR");
+        let rf_pending = sample_refund(p.id, "pending");
+        let pending_payload =
+            build_payment_refunded_payload(&rf_pending, &p, &rf_pending.order_id, false);
+        assert_eq!(pending_payload["status"], json!("pending"));
+        assert_eq!(
+            pending_payload["idempotency_key"],
+            json!("order-return-refund:ord-qa-order4")
+        );
+
+        let rf_done = sample_refund(p.id, "completed");
+        let settled_payload = build_payment_refund_settled_payload(
+            &rf_done,
+            &p.user_id,
+            &p.method,
+            &p.sales_channel,
+            &p.storefront_shop_id,
+            true,
+        );
+        assert_eq!(settled_payload["refund_id"], json!(rf_done.id.to_string()));
+        assert_eq!(settled_payload["order_id"], json!("ord-qa-order4"));
+        assert_eq!(settled_payload["amount_vnd"], json!(489_000));
+        assert_eq!(settled_payload["reason"], json!("Order return refund"));
+        assert_eq!(
+            settled_payload["idempotency_key"],
+            json!("order-return-refund:ord-qa-order4")
+        );
+        assert_eq!(settled_payload["is_post_settlement"], json!(true));
+        assert_eq!(settled_payload["is_late_payment"], json!(false));
+        assert_eq!(settled_payload["method"], json!("VIETQR"));
+        assert_eq!(settled_payload["storefront_shop_id"], json!("shop-bep"));
+    }
 }

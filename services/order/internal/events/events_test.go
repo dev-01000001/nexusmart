@@ -80,6 +80,7 @@ type fakeEventHandler struct {
 	failedEvents             []string
 	expiredEvents            []string
 	refundedEvents           []string
+	refundSettledEvents      []string
 	refundRejectedEvents     []string
 	shipmentEvents           []string
 	shipmentCreateFailEvents []string
@@ -110,6 +111,13 @@ func (h *fakeEventHandler) HandlePaymentRefunded(_ context.Context, eventID stri
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.refundedEvents = append(h.refundedEvents, eventID)
+	return h.failErr
+}
+
+func (h *fakeEventHandler) HandlePaymentRefundSettled(_ context.Context, eventID string, _ PaymentRefundedPayload) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.refundSettledEvents = append(h.refundSettledEvents, eventID)
 	return h.failErr
 }
 
@@ -441,6 +449,7 @@ func TestConsumer_AllSubjectsMissingEventIDAndOutboxRun(t *testing.T) {
 	}{
 		{SubjectPaymentExpired, SubjectPaymentExpired, "ev-exp", PaymentFailedPayload{OrderGroupID: "g1"}},
 		{SubjectPaymentRefunded, SubjectPaymentRefunded, "ev-ref", PaymentRefundedPayload{OrderID: "o1", RefundID: "r1"}},
+		{SubjectPaymentRefundSettled, SubjectPaymentRefundSettled, "ev-ref-settle", PaymentRefundedPayload{OrderID: "o1", RefundID: "r1"}},
 		{SubjectShipmentUpdated, "", "ev-ship", ShipmentUpdatedPayload{OrderID: "o1", Status: "returned", Direction: "RETURN", ReturnRequestID: "rr-1"}},
 		{"payment.unknown", "payment.unknown", "ev-unk", map[string]string{"a": "b"}},
 	}
@@ -454,13 +463,13 @@ func TestConsumer_AllSubjectsMissingEventIDAndOutboxRun(t *testing.T) {
 			t.Fatalf("%s: want ActionAck, got act=%v err=%v", tc.subject, act, err)
 		}
 	}
-	if len(handler.expiredEvents) != 1 || len(handler.refundedEvents) != 1 || len(handler.shipmentEvents) != 1 {
-		t.Fatalf("unexpected dispatch counts: exp=%d ref=%d ship=%d",
-			len(handler.expiredEvents), len(handler.refundedEvents), len(handler.shipmentEvents))
+	if len(handler.expiredEvents) != 1 || len(handler.refundedEvents) != 1 || len(handler.refundSettledEvents) != 1 || len(handler.shipmentEvents) != 1 {
+		t.Fatalf("unexpected dispatch counts: exp=%d ref=%d settled=%d ship=%d",
+			len(handler.expiredEvents), len(handler.refundedEvents), len(handler.refundSettledEvents), len(handler.shipmentEvents))
 	}
 
 	// Malformed payload for each known subject returns ActionNak on attempt 1.
-	for _, subj := range []string{SubjectPaymentSucceeded, SubjectPaymentFailed, SubjectPaymentExpired, SubjectPaymentRefunded, SubjectShipmentUpdated} {
+	for _, subj := range []string{SubjectPaymentSucceeded, SubjectPaymentFailed, SubjectPaymentExpired, SubjectPaymentRefunded, SubjectPaymentRefundSettled, SubjectShipmentUpdated} {
 		envBytes, _ := json.Marshal(Envelope{EventID: "bad-" + subj, EventType: subj, Payload: json.RawMessage(`"not-an-object"`)})
 		if act, _ := consumer.ProcessRawMessage(context.Background(), subj, envBytes, nil, 1); act != ActionNak {
 			t.Fatalf("bad payload for %s: want ActionNak, got %v", subj, act)

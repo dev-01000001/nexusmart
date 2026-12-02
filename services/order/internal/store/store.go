@@ -1034,7 +1034,7 @@ type ShipmentUpdateOutcome struct {
 	Order                     *OrderAggregate
 }
 
-// PaymentRefundedParams drives idempotent payment.refunded event consumption.
+// PaymentRefundedParams drives idempotent payment.refunded and payment.refund_settled consumption.
 type PaymentRefundedParams struct {
 	EventID          string
 	EventType        string
@@ -1045,6 +1045,9 @@ type PaymentRefundedParams struct {
 	AmountVND        int64
 	Reason           string
 	IsPostSettlement *bool
+	// PendingOnly records event idempotency (and updates PENDING_APPROVAL -> APPROVED metadata
+	// with refund_done kept false) without accumulating refunded_vnd or marking REFUNDED.
+	PendingOnly bool
 }
 
 // ExpiredGroupCandidate identifies an expired PENDING online (VietQR / ZaloPay) checkout group.

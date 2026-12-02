@@ -164,6 +164,10 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 		return nil, fmt.Errorf("%w: return request has no tracking code", statemachine.ErrInvalidReturnTransition)
 	}
 
+	nextGoodsRecv := rr.GoodsReceived
+	if params.GoodsReceived != nil {
+		nextGoodsRecv = *params.GoodsReceived
+	}
 	nextRefundAmt := rr.RefundAmountVND
 	hasUnrefundedPartialRemainder := false
 	if params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
@@ -229,6 +233,7 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 			TotalPayableVND:  ord.TotalPayableVND,
 			Reason:           note,
 			WasPaid:          wasPaid,
+			RefundOnly:       !nextGoodsRecv,
 		})
 		if err != nil {
 			return err
@@ -837,7 +842,8 @@ func (m *MemoryStore) FindRefundingReturnRequests(_ context.Context, limit int32
 	defer m.mu.Unlock()
 	var matched []string
 	for _, rr := range m.returnRequests {
-		if rr.Status == "REFUNDING" && rr.RefundApprovalStatus != "PENDING_APPROVAL" {
+		if rr.Status == "REFUNDING" && rr.RefundApprovalStatus != "PENDING_APPROVAL" &&
+			(rr.RefundDone || strings.TrimSpace(rr.RefundID) == "") {
 			matched = append(matched, rr.ID)
 		}
 	}

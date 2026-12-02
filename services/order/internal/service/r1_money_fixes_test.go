@@ -579,7 +579,7 @@ func TestR1Money2_Phase0bPartialReturn_RefundAmountRestockAndEscrowSettlement(t 
 					return &paymentv1.CreateRefundResponse{
 						Refund: &paymentv1.Refund{
 							RefundId: retRefundID, PaymentId: req.GetPaymentId(), OrderId: req.GetOrderId(),
-							AmountVnd: req.GetAmountVnd(), Status: paymentv1.RefundStatus_REFUND_STATUS_PENDING,
+							AmountVnd: req.GetAmountVnd(), Status: paymentv1.RefundStatus_REFUND_STATUS_DONE,
 						},
 					}, nil
 				}
@@ -679,7 +679,7 @@ func TestR1Money2_Phase0bPartialReturn_RefundAmountRestockAndEscrowSettlement(t 
 					return &paymentv1.CreateRefundResponse{
 						Refund: &paymentv1.Refund{
 							RefundId: retRefundID, PaymentId: req.GetPaymentId(), OrderId: req.GetOrderId(),
-							AmountVnd: req.GetAmountVnd(), Status: paymentv1.RefundStatus_REFUND_STATUS_PENDING,
+							AmountVnd: req.GetAmountVnd(), Status: paymentv1.RefundStatus_REFUND_STATUS_DONE,
 						},
 					}, nil
 				}
