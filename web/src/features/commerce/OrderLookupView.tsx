@@ -381,7 +381,9 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                           }
                         }}
                       >
-                        <span className="font-mono text-xs tabular-nums">{o.orderCode}</span>
+                        <span className="font-mono text-xs whitespace-nowrap tabular-nums">
+                          {o.orderCode}
+                        </span>
                         <span className="opacity-75">· {meta.label}</span>
                       </Button>
                     );
@@ -452,7 +454,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             <CardHeader className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
+                  <h2 className="text-lg font-semibold tracking-tight whitespace-nowrap text-foreground tabular-nums">
                     {foundOrder.order_code}
                   </h2>
                   <StatusBadge tone={orderStatusTone(foundOrder.status)}>

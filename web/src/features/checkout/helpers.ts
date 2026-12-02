@@ -2213,3 +2213,55 @@ export async function resolveManualVoucherCode(input: {
 
   return { ok: false, message: GENERIC_UNKNOWN_VOUCHER_MESSAGE };
 }
+
+export interface CodShippingQuoteLike {
+  carrier_code: string;
+  service_code: string;
+  fee_vnd: number;
+  cod_supported?: boolean;
+}
+
+export interface CodShippingNoteInput {
+  paymentMethod: GatewayPaymentMethod;
+  hasAuthoritativeShipping: boolean;
+  activeQuote: CodShippingQuoteLike | null;
+  currentBaseKey: string | null;
+  nonCodBaseline: {
+    baseKey: string;
+    quotes: ReadonlyArray<CodShippingQuoteLike>;
+  } | null;
+}
+
+/**
+ * Builds the short note shown under the checkout shipping row when COD is selected.
+ * Computes the exact COD surcharge delta from any already-fetched non-COD quote in client state
+ * for the same address/cart & carrier/service without making extra API calls.
+ */
+export function formatCodShippingFeeNote(input: CodShippingNoteInput): string | null {
+  if (
+    input.paymentMethod !== "COD" ||
+    !input.hasAuthoritativeShipping ||
+    !input.activeQuote ||
+    input.activeQuote.cod_supported === false
+  ) {
+    return null;
+  }
+  if (
+    input.nonCodBaseline &&
+    input.currentBaseKey &&
+    input.nonCodBaseline.baseKey === input.currentBaseKey
+  ) {
+    const matchingNonCod = input.nonCodBaseline.quotes.find(
+      (q) =>
+        q.carrier_code === input.activeQuote!.carrier_code &&
+        q.service_code === input.activeQuote!.service_code
+    );
+    if (matchingNonCod) {
+      const delta = Math.trunc(input.activeQuote.fee_vnd) - Math.trunc(matchingNonCod.fee_vnd);
+      if (delta > 0) {
+        return `Đã gồm phí thu hộ COD ${formatVnd(delta)}`;
+      }
+    }
+  }
+  return "Đã gồm phí thu hộ COD";
+}

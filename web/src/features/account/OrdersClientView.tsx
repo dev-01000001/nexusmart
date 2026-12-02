@@ -321,7 +321,7 @@ function OrdersClientInner({
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
                           href={`/orders/${order.id}`}
-                          className="text-sm font-semibold tracking-tight text-foreground tabular-nums hover:text-brand hover:underline"
+                          className="text-sm font-semibold tracking-tight whitespace-nowrap text-foreground tabular-nums hover:text-brand hover:underline"
                         >
                           {order.orderCode}
                         </Link>

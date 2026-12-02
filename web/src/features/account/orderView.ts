@@ -323,7 +323,7 @@ function timelineText(
           ? "Đã xác nhận thanh toán qua ví ZaloPay và chuyển đơn hàng tới cửa hàng."
           : isVietQr
             ? "Đã xác nhận thanh toán VietQR và chuyển đơn hàng tới cửa hàng."
-            : "Thanh toán khi nhận hàng (COD), cửa hàng sẽ xác nhận đơn hàng sớm.",
+            : "Thanh toán khi nhận hàng (COD), cửa hàng sẽ sớm chuẩn bị hàng.",
       };
     case "PREPARING":
       if (isShipmentCreatedTimelineNote(ev.note)) {
@@ -333,7 +333,7 @@ function timelineText(
         };
       }
       return {
-        title: "Cửa hàng đã xác nhận",
+        title: "Cửa hàng đang chuẩn bị đơn hàng",
         note: "Cửa hàng đang đóng gói và chuẩn bị bàn giao vận chuyển.",
       };
     case "SHIPPING":

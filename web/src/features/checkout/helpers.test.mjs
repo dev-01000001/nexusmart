@@ -14,6 +14,7 @@ import {
   clearPendingCheckoutKey,
   evaluatePaymentMethodForCheckout,
   evaluateShopFlashLines,
+  formatCodShippingFeeNote,
   INITIAL_CHECKOUT_SUBMIT_GUARD_STATE,
   PENDING_CHECKOUT_KEY_TTL_MS,
   prunePendingCheckoutKeyForUser,
@@ -455,4 +456,135 @@ test("Mục 3: pending checkout key enforces 30-minute TTL, clears on logout/use
     checkoutSrc.includes("<EmptyState") && checkoutSrc.includes('href="/orders"'),
     "CheckoutClient must render an EmptyState CTA linking to /orders when cart empties after uncertain checkout"
   );
+});
+
+test("manager-03: formatCodShippingFeeNote explains COD surcharge using cached non-COD quote delta without extra API calls", () => {
+  const baseKey = "addr-1:79:27259:sku-1:1";
+  const nonCodBaseline = {
+    baseKey,
+    quotes: [
+      { carrier_code: "mock_express", service_code: "STANDARD", fee_vnd: 38000 },
+      { carrier_code: "ghn", service_code: "EXPRESS", fee_vnd: 45000 },
+    ],
+  };
+
+  // COD selected + matching non-COD baseline -> shows exact 1.500₫ delta
+  assert.equal(
+    formatCodShippingFeeNote({
+      paymentMethod: "COD",
+      hasAuthoritativeShipping: true,
+      activeQuote: {
+        carrier_code: "mock_express",
+        service_code: "STANDARD",
+        fee_vnd: 39500,
+        cod_supported: true,
+      },
+      currentBaseKey: baseKey,
+      nonCodBaseline,
+    }),
+    "Đã gồm phí thu hộ COD 1.500₫"
+  );
+
+  // COD selected without cached non-COD baseline -> base note without delta
+  assert.equal(
+    formatCodShippingFeeNote({
+      paymentMethod: "COD",
+      hasAuthoritativeShipping: true,
+      activeQuote: {
+        carrier_code: "mock_express",
+        service_code: "STANDARD",
+        fee_vnd: 39500,
+        cod_supported: true,
+      },
+      currentBaseKey: baseKey,
+      nonCodBaseline: null,
+    }),
+    "Đã gồm phí thu hộ COD"
+  );
+
+  // Stale baseline (different address/cart baseKey) -> never computes wrong delta
+  assert.equal(
+    formatCodShippingFeeNote({
+      paymentMethod: "COD",
+      hasAuthoritativeShipping: true,
+      activeQuote: {
+        carrier_code: "mock_express",
+        service_code: "STANDARD",
+        fee_vnd: 42000,
+        cod_supported: true,
+      },
+      currentBaseKey: "addr-2:01:00001:sku-1:1",
+      nonCodBaseline,
+    }),
+    "Đã gồm phí thu hộ COD"
+  );
+
+  // Zero delta -> base note without "0₫"
+  assert.equal(
+    formatCodShippingFeeNote({
+      paymentMethod: "COD",
+      hasAuthoritativeShipping: true,
+      activeQuote: {
+        carrier_code: "ghn",
+        service_code: "EXPRESS",
+        fee_vnd: 45000,
+        cod_supported: true,
+      },
+      currentBaseKey: baseKey,
+      nonCodBaseline,
+    }),
+    "Đã gồm phí thu hộ COD"
+  );
+
+  // Unsupported COD area, non-COD payment method, or missing quote -> null
+  assert.equal(
+    formatCodShippingFeeNote({
+      paymentMethod: "COD",
+      hasAuthoritativeShipping: true,
+      activeQuote: {
+        carrier_code: "mock_express",
+        service_code: "STANDARD",
+        fee_vnd: 39500,
+        cod_supported: false,
+      },
+      currentBaseKey: baseKey,
+      nonCodBaseline,
+    }),
+    null
+  );
+  assert.equal(
+    formatCodShippingFeeNote({
+      paymentMethod: "VIETQR",
+      hasAuthoritativeShipping: true,
+      activeQuote: {
+        carrier_code: "mock_express",
+        service_code: "STANDARD",
+        fee_vnd: 38000,
+        cod_supported: true,
+      },
+      currentBaseKey: baseKey,
+      nonCodBaseline,
+    }),
+    null
+  );
+  assert.equal(
+    formatCodShippingFeeNote({
+      paymentMethod: "COD",
+      hasAuthoritativeShipping: false,
+      activeQuote: null,
+      currentBaseKey: baseKey,
+      nonCodBaseline,
+    }),
+    null
+  );
+
+  // CheckoutClient wires formatCodShippingFeeNote with only 1 shipping-quote endpoint call site
+  const webSrc = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+  const checkoutSrc = readFileSync(
+    resolve(webSrc, "app/(site)/s/[host]/checkout/CheckoutClient.tsx"),
+    "utf8"
+  );
+  assert.ok(checkoutSrc.includes("formatCodShippingFeeNote"));
+  const quoteCalls = checkoutSrc.match(/\/api\/checkout\/shipping-quote/g) ?? [];
+  assert.equal(quoteCalls.length, 1);
 });

@@ -63,6 +63,7 @@ import {
   clearPendingCheckoutKey,
   evaluatePaymentMethodForCheckout,
   evaluateShopFlashLines,
+  formatCodShippingFeeNote,
   INITIAL_CHECKOUT_SUBMIT_GUARD_STATE,
   isTerminalCancelledCheckoutResponse,
   readPendingCheckoutKey,
@@ -235,6 +236,10 @@ export function CheckoutClient({
     status: "ok" | "error";
     quotes: GwCarrierQuote[];
     isEstimated: boolean;
+  } | null>(null);
+  const [nonCodQuoteBaseline, setNonCodQuoteBaseline] = useState<{
+    baseKey: string;
+    quotes: GwCarrierQuote[];
   } | null>(null);
   const [selectedCarrier, setSelectedCarrier] = useState<{
     carrier_code: string;
@@ -498,10 +503,11 @@ export function CheckoutClient({
   const selectedWardCode = selectedAddress?.ward_code ?? "";
   const codAmountForQuote = paymentMethod === "COD" ? rawSubtotal : 0;
 
-  const quoteRequestKey =
+  const quoteBaseKey =
     isAuthenticated && selectedAddressKey && activeShopId && cartItems.length > 0
-      ? `${selectedAddressKey}:${selectedProvinceCode}:${selectedWardCode}:${cartItemsSignature}:${paymentMethod}`
+      ? `${selectedAddressKey}:${selectedProvinceCode}:${selectedWardCode}:${cartItemsSignature}`
       : null;
+  const quoteRequestKey = quoteBaseKey ? `${quoteBaseKey}:${paymentMethod}` : null;
 
   const quotesPending = Boolean(quoteRequestKey && quoteState?.key !== quoteRequestKey);
   const quotesFailed = Boolean(
@@ -549,6 +555,9 @@ export function CheckoutClient({
           quotes: list,
           isEstimated: Boolean(res.is_estimated),
         });
+        if (paymentMethod !== "COD" && quoteBaseKey) {
+          setNonCodQuoteBaseline({ baseKey: quoteBaseKey, quotes: list });
+        }
         setSelectedCarrier((prev) => {
           const stillValid =
             prev &&
@@ -572,6 +581,7 @@ export function CheckoutClient({
       cancelled = true;
     };
   }, [
+    quoteBaseKey,
     quoteRequestKey,
     selectedProvinceCode,
     selectedWardCode,
@@ -731,6 +741,13 @@ export function CheckoutClient({
   const hasAuthoritativeShipping = quotedShippingFee !== null;
   const shippingFeeTotal =
     quotedShippingFee !== null ? (breakdown?.total_shipping_fee_vnd ?? quotedShippingFee) : 0;
+  const codShippingNote = formatCodShippingFeeNote({
+    paymentMethod,
+    hasAuthoritativeShipping,
+    activeQuote,
+    currentBaseKey: quoteBaseKey,
+    nonCodBaseline: nonCodQuoteBaseline,
+  });
   const finalPayable = breakdown?.final_payable_vnd ?? subtotal + shippingFeeTotal;
   const totalQty = cartItems.reduce((sum, it) => sum + it.raw.quantity, 0);
   const codAreaSupported = activeQuote ? activeQuote.cod_supported !== false : undefined;
@@ -1549,21 +1566,26 @@ export function CheckoutClient({
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-muted-foreground">
-            Phí vận chuyển{quotesIsEstimated ? " (tạm tính)" : ""}
+          <dt className="min-w-0 text-muted-foreground">
+            <span>Phí vận chuyển{quotesIsEstimated ? " (tạm tính)" : ""}</span>
+            {codShippingNote && !quotesPending && (
+              <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">
+                {codShippingNote}
+              </span>
+            )}
           </dt>
           {!selectedAddress ? (
-            <dd className="text-xs text-muted-foreground">Tính theo địa chỉ</dd>
+            <dd className="shrink-0 text-xs text-muted-foreground">Tính theo địa chỉ</dd>
           ) : quotesPending ? (
-            <dd>
+            <dd className="shrink-0">
               <Skeleton className="h-4 w-20" aria-label="Đang tính phí vận chuyển" />
             </dd>
           ) : hasAuthoritativeShipping ? (
-            <dd className="font-medium text-foreground tabular-nums">
+            <dd className="shrink-0 font-medium text-foreground tabular-nums">
               {formatVnd(shippingFeeTotal)}
             </dd>
           ) : (
-            <dd className="text-xs text-muted-foreground">Tính khi đặt hàng</dd>
+            <dd className="shrink-0 text-xs text-muted-foreground">Tính khi đặt hàng</dd>
           )}
         </div>
         {shopFreeshipDiscount > 0 && (

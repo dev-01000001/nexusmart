@@ -1,6 +1,9 @@
 // Chạy: node --test web/src/features/account/ (Node 22, type stripping).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   backendStatusesFor,
   countOrdersByBackendStatus,
@@ -118,7 +121,11 @@ test("maps a COD order with catalog presentation data", () => {
   assert.equal(v.canConfirmReceived, false);
   // Không để lộ ghi chú kỹ thuật tiếng Anh của backend.
   assert.equal(v.timeline[0].title, "Đặt hàng thành công");
-  assert.doesNotMatch(v.timeline[0].note, /Order created/);
+  assert.equal(
+    v.timeline[0].note,
+    "Thanh toán khi nhận hàng (COD), cửa hàng sẽ sớm chuẩn bị hàng."
+  );
+  assert.doesNotMatch(v.timeline[0].note, /Order created|sẽ xác nhận/i);
 });
 
 test("falls back to backend names when the product is unknown to the catalog", () => {
@@ -622,7 +629,7 @@ test("timeline titles distinguish switched-to-COD confirmations and shipment cre
   assert.equal(buyerView.timeline[1].title, "Đơn hàng đã xác nhận");
   assert.match(buyerView.timeline[1].note, /COD/);
   assert.doesNotMatch(buyerView.timeline[1].note, /Thanh toán thành công/);
-  assert.equal(buyerView.timeline[2].title, "Cửa hàng đã xác nhận");
+  assert.equal(buyerView.timeline[2].title, "Cửa hàng đang chuẩn bị đơn hàng");
   assert.equal(buyerView.timeline[3].title, "Đã tạo vận đơn");
   assert.match(buyerView.timeline[3].note, /GHN-20261126-001/);
 
@@ -697,4 +704,63 @@ test("return shipment update note (new Vietnamese and legacy English) shows the 
     "Cập nhật vận đơn hoàn trả: Đang vận chuyển."
   );
   assert.doesNotMatch(localizeTimelineNote("Cập nhật vận đơn trả hàng: IN_TRANSIT"), /IN_TRANSIT/);
+});
+
+test("manager-04: site order code headings prevent mid-code line breaks at hyphens via whitespace-nowrap", () => {
+  const featuresDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
+  const detailSrc = readFileSync(resolve(featuresDir, "account/OrderDetailClientView.tsx"), "utf8");
+  const lookupSrc = readFileSync(resolve(featuresDir, "commerce/OrderLookupView.tsx"), "utf8");
+  const listSrc = readFileSync(resolve(featuresDir, "account/OrdersClientView.tsx"), "utf8");
+  const assistantSrc = readFileSync(
+    resolve(featuresDir, "assistant/SiteAssistantWidget.tsx"),
+    "utf8"
+  );
+
+  assert.match(
+    detailSrc,
+    /Chi tiết đơn hàng(?:\{" "\}|\s)+<span className="whitespace-nowrap">\{order\.orderCode\}<\/span>/
+  );
+  assert.match(detailSrc, /whitespace-nowrap[^>]*>\s*\{order\?\.orderCode \?\? orderId\}/);
+  assert.match(
+    detailSrc,
+    /Đơn(?:\{" "\}|\s)+<span className="whitespace-nowrap">\{order\.orderCode\}<\/span>/
+  );
+  assert.match(lookupSrc, /<h2[^>]*whitespace-nowrap[^>]*>\s*\{foundOrder\.order_code\}\s*<\/h2>/);
+  assert.match(listSrc, /whitespace-nowrap[^>]*>\s*\{order\.orderCode\}\s*<\/Link>/);
+  assert.match(assistantSrc, /<span className="whitespace-nowrap">#\{order\.orderCode\}<\/span>/);
+});
+
+test("manager-07 (buyer): CONFIRMED COD order note tells buyer shop will prepare soon and PREPARING never repeats 'đã xác nhận'", () => {
+  const codConfirmed = mapGatewayOrder(
+    gwOrder({
+      status: "CONFIRMED",
+      payment_method: "COD",
+      timeline: [
+        {
+          id: "t-1",
+          from_status: "",
+          to_status: "CONFIRMED",
+          actor_role: "buyer",
+          note: "Order created and confirmed (COD)",
+          created_at: "2026-12-02T05:00:00Z",
+        },
+        {
+          id: "t-2",
+          from_status: "CONFIRMED",
+          to_status: "PREPARING",
+          actor_role: "seller",
+          note: "Seller confirmed order",
+          created_at: "2026-12-02T05:10:00Z",
+        },
+      ],
+    }),
+    lookups
+  );
+  assert.equal(
+    codConfirmed.timeline[0].note,
+    "Thanh toán khi nhận hàng (COD), cửa hàng sẽ sớm chuẩn bị hàng."
+  );
+  assert.doesNotMatch(codConfirmed.timeline[0].note, /sẽ xác nhận/i);
+  assert.equal(codConfirmed.timeline[1].title, "Cửa hàng đang chuẩn bị đơn hàng");
+  assert.doesNotMatch(codConfirmed.timeline[1].title, /đã xác nhận/i);
 });

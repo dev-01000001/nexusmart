@@ -1103,7 +1103,9 @@ function OrderDetailInner({
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          <BreadcrumbPage className="tabular-nums">{order?.orderCode ?? orderId}</BreadcrumbPage>
+          <BreadcrumbPage className="whitespace-nowrap tabular-nums">
+            {order?.orderCode ?? orderId}
+          </BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>
@@ -2621,7 +2623,7 @@ function OrderDetailInner({
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground tabular-nums sm:text-2xl sm:leading-8">
-              Chi tiết đơn hàng {order.orderCode}
+              Chi tiết đơn hàng <span className="whitespace-nowrap">{order.orderCode}</span>
             </h1>
             <StatusBadge tone={orderStatusTone(order.backendStatus)}>
               {statusMeta.label}
@@ -2728,7 +2730,8 @@ function OrderDetailInner({
             <SheetHeader className="border-b border-border px-5 py-4">
               <SheetTitle>Yêu cầu trả hàng/hoàn tiền</SheetTitle>
               <SheetDescription className="tabular-nums">
-                Bước {returnWizardStep} / {RETURN_WIZARD_STEPS.length} · Đơn {order.orderCode}
+                Bước {returnWizardStep} / {RETURN_WIZARD_STEPS.length} · Đơn{" "}
+                <span className="whitespace-nowrap">{order.orderCode}</span>
               </SheetDescription>
               <div className="space-y-2 pt-2">
                 <Progress
