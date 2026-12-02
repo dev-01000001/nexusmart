@@ -11056,7 +11056,7 @@ async fn is_refund_post_settlement_tx(
             JOIN ledger_entries le ON le.transaction_id = lt.id
             WHERE lt.idempotency_key = $1
               AND le.debit_vnd > 0
-              AND (le.account_code LIKE 'seller_pending:%' OR le.account_code LIKE 'seller_available:%')
+              AND (le.account_id LIKE 'seller_pending:%' OR le.account_id LIKE 'seller_available:%')
         )
         "#,
     )
