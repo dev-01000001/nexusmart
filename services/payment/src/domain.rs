@@ -1374,6 +1374,20 @@ pub fn compute_shop_discount_vnd(
     }
 }
 
+/// Shortens a canonical 36-char UUID reference to `#<first-8-chars>` (matching the web
+/// ledger reference column) while preserving human-readable codes such as `NM-...` and
+/// non-UUID legacy identifiers.
+fn format_ledger_display_ref(raw_ref: &str) -> String {
+    let trimmed = raw_ref.trim();
+    if trimmed.len() == 36 {
+        if let Ok(parsed) = Uuid::parse_str(trimmed) {
+            let canonical = parsed.to_string();
+            return format!("#{}", &canonical[..8]);
+        }
+    }
+    trimmed.to_string()
+}
+
 /// Formats a human-readable Vietnamese ledger description for seller accounts
 /// (`seller_pending:<shop>` / `seller_available:<shop>`) by `reference_type`.
 pub fn format_seller_ledger_description(
@@ -1383,7 +1397,7 @@ pub fn format_seller_ledger_description(
     platform_fee_vnd: i64,
     shop_discount_vnd: i64,
 ) -> String {
-    let ref_id = reference_id.trim();
+    let ref_id = format_ledger_display_ref(reference_id);
     match reference_type.trim() {
         "escrow_settle" => match (shop_discount_vnd > 0, platform_fee_vnd > 0) {
             (true, true) => format!(
@@ -5347,7 +5361,7 @@ mod tests {
         );
         assert_eq!(refund_desc, "Hoàn tiền cho giao dịch NM-20261201-75856BE3");
 
-        // Fallback to reference_id when order_code is missing or blank.
+        // Fallback to shortened UUID (#xxxxxxxx) when order_code is missing or blank (qa-ops4-06).
         let fallback_none = format_seller_ledger_description_with_order_code(
             "escrow_settle",
             ord_uuid,
@@ -5356,7 +5370,8 @@ mod tests {
             0,
             0,
         );
-        assert_eq!(fallback_none, format!("Tiền đơn hàng {ord_uuid}"));
+        assert_eq!(fallback_none, "Tiền đơn hàng #e243dd48");
+        assert!(!fallback_none.contains(ord_uuid));
         let fallback_blank = format_seller_ledger_description_with_order_code(
             "escrow_release",
             ord_uuid,
@@ -5367,10 +5382,21 @@ mod tests {
         );
         assert_eq!(
             fallback_blank,
-            format!("Giải ngân đơn hàng {ord_uuid} vào số dư khả dụng")
+            "Giải ngân đơn hàng #e243dd48 vào số dư khả dụng"
         );
+        assert!(!fallback_blank.contains(ord_uuid));
+        let refund_uuid_fallback = format_seller_ledger_description_with_order_code(
+            "refund",
+            ord_uuid,
+            None,
+            "seller_available:shop-1",
+            0,
+            0,
+        );
+        assert_eq!(refund_uuid_fallback, "Hoàn tiền cho giao dịch #e243dd48");
+        assert!(!refund_uuid_fallback.contains(ord_uuid));
 
-        // Payout entries ignore order_code.
+        // Payout entries ignore order_code and shorten raw 36-char UUIDs to #xxxxxxxx (qa-ops4-06).
         let payout_desc = format_seller_ledger_description_with_order_code(
             "payout",
             "po-1",
@@ -5380,6 +5406,55 @@ mod tests {
             0,
         );
         assert_eq!(payout_desc, "Rút tiền về tài khoản ngân hàng (po-1)");
+
+        let payout_uuid_1 = "6854bd60-facd-4b97-9b75-ea1a42575113";
+        let payout_uuid_2 = "616cf6b1-b3b3-43b0-b531-48090437b6f2";
+        let hold_uuid = format_seller_ledger_description_with_order_code(
+            "payout_hold",
+            payout_uuid_1,
+            Some(code),
+            "seller_available:shop-1",
+            0,
+            0,
+        );
+        assert_eq!(hold_uuid, "Tạm giữ tiền chờ phê duyệt rút tiền (#6854bd60)");
+        assert!(!hold_uuid.contains(payout_uuid_1));
+
+        let reject_uuid = format_seller_ledger_description_with_order_code(
+            "payout_reject",
+            payout_uuid_2,
+            None,
+            "seller_available:shop-1",
+            0,
+            0,
+        );
+        assert_eq!(
+            reject_uuid,
+            "Hoàn số dư khả dụng do từ chối rút tiền (#616cf6b1)"
+        );
+        assert!(!reject_uuid.contains(payout_uuid_2));
+
+        let payout_uuid_desc = format_seller_ledger_description(
+            "payout",
+            payout_uuid_1,
+            "seller_available:shop-1",
+            0,
+            0,
+        );
+        assert_eq!(
+            payout_uuid_desc,
+            "Rút tiền về tài khoản ngân hàng (#6854bd60)"
+        );
+        assert!(!payout_uuid_desc.contains(payout_uuid_1));
+
+        let other_uuid = format_seller_ledger_description(
+            "adjustment",
+            "6854BD60-FACD-4B97-9B75-EA1A42575113",
+            "seller_available:shop-1",
+            0,
+            0,
+        );
+        assert_eq!(other_uuid, "Giao dịch khác (#6854bd60)");
     }
 
     #[test]
