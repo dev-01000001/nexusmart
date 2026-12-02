@@ -105,9 +105,14 @@ func TestUCB19_PasswordChanged_EmailInAppAndIdempotency(t *testing.T) {
 		if n.Title != wantTitle {
 			t.Errorf("in-app Title = %q, want %q", n.Title, wantTitle)
 		}
-		for _, want := range []string{"02/12/2026 08:30 (GMT+7)", wantWarning, wantLink} {
+		for _, want := range []string{"02/12/2026 08:30 (GMT+7)", wantWarning} {
 			if !strings.Contains(n.Body, want) {
 				t.Errorf("in-app Body missing %q; got: %q", want, n.Body)
+			}
+		}
+		for _, forbidden := range []string{"http://", "https://", wantLink} {
+			if strings.Contains(n.Body, forbidden) {
+				t.Errorf("in-app Body must not contain raw URL %q (button uses Link); got: %q", forbidden, n.Body)
 			}
 		}
 		if n.Link != "/forgot-password" {
@@ -151,8 +156,16 @@ func TestUCB19_PasswordChanged_EmailInAppAndIdempotency(t *testing.T) {
 			}
 		}
 		notifs, _, total, _ := svc.ListNotifications(context.Background(), "u-pw-2", store.CategorySystem, false, 1, 20)
-		if total != 1 || len(notifs) != 1 || !strings.Contains(notifs[0].Body, "03/12/2026 00:45 (GMT+7)") {
+		if total != 1 || len(notifs) != 1 || !strings.Contains(notifs[0].Body, "03/12/2026 00:45 (GMT+7)") || !strings.Contains(notifs[0].Body, wantWarning) {
 			t.Fatalf("unexpected reset in-app notifications: %+v", notifs)
+		}
+		for _, forbidden := range []string{"http://", "https://", wantLink} {
+			if strings.Contains(notifs[0].Body, forbidden) {
+				t.Errorf("reset in-app Body must not contain raw URL %q; got: %q", forbidden, notifs[0].Body)
+			}
+		}
+		if notifs[0].Link != "/forgot-password" {
+			t.Errorf("reset in-app Link = %q, want /forgot-password", notifs[0].Link)
 		}
 	})
 

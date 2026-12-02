@@ -1937,10 +1937,9 @@ func (s *NotificationService) buildPasswordChangedPlan(raw json.RawMessage, envO
 		action = "được đặt lại qua email"
 	}
 	inAppBody := fmt.Sprintf(
-		"Mật khẩu tài khoản NexusMart của bạn vừa %s vào lúc %s. Nếu không phải bạn, hãy đặt lại mật khẩu ngay tại: %s",
+		"Mật khẩu tài khoản NexusMart của bạn vừa %s vào lúc %s. Nếu không phải bạn, hãy đặt lại mật khẩu ngay.",
 		action,
 		changedAtVN,
-		resetLink,
 	)
 
 	return &eventPlan{
