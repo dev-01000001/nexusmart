@@ -17,8 +17,8 @@ interface UpdateMeInput {
   fullName?: string;
   full_name?: string;
   phone?: string;
-  avatarUrl?: string;
-  avatar_url?: string;
+  avatarUrl?: string | null;
+  avatar_url?: string | null;
 }
 
 export const GET = apiRoute(async () => {
@@ -52,7 +52,7 @@ export const PATCH = apiRoute(
     const payload: { full_name: string; phone: string; avatar_url?: string } = {
       full_name: (body.fullName ?? body.full_name ?? "").trim(),
       phone: (body.phone ?? "").trim(),
-      ...(avatarCheck.url ? { avatar_url: avatarCheck.url } : {}),
+      ...(hasAvatarField ? { avatar_url: avatarCheck.url } : {}),
     };
 
     const res = await gw<{ user: GatewayUser }>("/api/v1/users/me", {

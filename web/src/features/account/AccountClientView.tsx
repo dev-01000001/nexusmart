@@ -66,7 +66,6 @@ import { cn } from "@/lib/utils";
 import { getOrderStatusInfo } from "./orderMeta";
 import { AccountAddressForm } from "./AccountAddressForm";
 import {
-  AVATAR_CLEAR_UNSUPPORTED_NOTICE,
   PASSWORD_CHANGED_LOGIN_HREF,
   applyMarkReadLocally,
   buildMarkNotificationReadKeepaliveInit,
@@ -272,7 +271,6 @@ function AccountClientInner({
   const [avatarUrlDraft, setAvatarUrlDraft] = useState(initialProfile.avatarUrl);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
-  const [profileNotice, setProfileNotice] = useState<string | null>(null);
 
   const [addresses, setAddresses] = useState<AddressView[]>(initialAddresses);
   const [addressSheetMode, setAddressSheetMode] = useState<"closed" | "add" | "edit">("closed");
@@ -732,7 +730,6 @@ function AccountClientInner({
     };
 
     setProfileError(null);
-    setProfileNotice(null);
     setSavingProfile(true);
     try {
       const res = await api<{ user: SessionUser }>("/api/auth/me", {
@@ -756,15 +753,10 @@ function AccountClientInner({
         setOtpFeedback(null);
       }
       setEditingProfile(false);
-      setProfileNotice(avatarDecision.notice);
       showToast(
-        avatarDecision.notice
-          ? phoneChanged && !nextProfile.phoneVerified
-            ? `Đã cập nhật số điện thoại. ${avatarDecision.notice}`
-            : avatarDecision.notice
-          : phoneChanged && !nextProfile.phoneVerified
-            ? "Đã cập nhật số điện thoại. Vui lòng xác minh lại bằng mã OTP."
-            : "Đã cập nhật hồ sơ."
+        phoneChanged && !nextProfile.phoneVerified
+          ? "Đã cập nhật số điện thoại. Vui lòng xác minh lại bằng mã OTP."
+          : "Đã cập nhật hồ sơ."
       );
       router.refresh();
     } catch (err) {
@@ -1076,7 +1068,6 @@ function AccountClientInner({
                         setPhoneDraft(profile.phone);
                         setAvatarUrlDraft(profile.avatarUrl);
                         setProfileError(null);
-                        setProfileNotice(null);
                         setEditingProfile((v) => !v);
                       }}
                     >
@@ -1153,15 +1144,9 @@ function AccountClientInner({
                               className="h-10 flex-1 bg-background"
                             />
                           </div>
-                          {Boolean(profile.avatarUrl.trim()) && !avatarUrlDraft.trim() ? (
-                            <p className="text-xs font-medium text-badge-warning-ink">
-                              {AVATAR_CLEAR_UNSUPPORTED_NOTICE}
-                            </p>
-                          ) : (
-                            <p className="text-xs text-muted-foreground">
-                              Tùy chọn. Dán đường dẫn ảnh https:// hợp lệ.
-                            </p>
-                          )}
+                          <p className="text-xs text-muted-foreground">
+                            Tùy chọn. Dán đường dẫn ảnh https://. Để trống để dùng chữ cái đầu.
+                          </p>
                         </Field>
                       </div>
                       {profileError && <FieldError id="acc-profile-err">{profileError}</FieldError>}
@@ -1186,56 +1171,40 @@ function AccountClientInner({
                       </div>
                     </form>
                   ) : (
-                    <div className="space-y-4">
-                      {profileNotice && (
-                        <Alert
-                          role="status"
-                          className="border-border bg-badge-warning-bg/50 shadow-none"
-                        >
-                          <AlertDescription className="text-foreground">
-                            {profileNotice}
-                          </AlertDescription>
-                        </Alert>
-                      )}
-                      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                          <dt className="text-xs font-medium text-muted-foreground">Họ và tên</dt>
-                          <dd className="mt-1 text-sm font-medium text-foreground">
-                            {profile.fullName || "Chưa cập nhật"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs font-medium text-muted-foreground">Email</dt>
-                          <dd className="mt-1 text-sm font-medium break-all text-foreground">
-                            {profile.email}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs font-medium text-muted-foreground">
-                            Số điện thoại
-                          </dt>
-                          <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-foreground tabular-nums">
-                            <span>{profile.phone || "Chưa cập nhật"}</span>
-                            {profile.phone && !profile.phoneVerified && (
-                              <a
-                                href="#verify-phone"
-                                className="text-xs font-medium text-brand hover:underline"
-                              >
-                                Chưa xác minh · Xác minh OTP
-                              </a>
-                            )}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs font-medium text-muted-foreground">Tham gia</dt>
-                          <dd className="mt-1 text-sm font-medium text-foreground tabular-nums">
-                            {profile.memberSince
-                              ? formatDateVi(profile.memberSince)
-                              : "Đã kích hoạt"}
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
+                    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">Họ và tên</dt>
+                        <dd className="mt-1 text-sm font-medium text-foreground">
+                          {profile.fullName || "Chưa cập nhật"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">Email</dt>
+                        <dd className="mt-1 text-sm font-medium break-all text-foreground">
+                          {profile.email}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">Số điện thoại</dt>
+                        <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-foreground tabular-nums">
+                          <span>{profile.phone || "Chưa cập nhật"}</span>
+                          {profile.phone && !profile.phoneVerified && (
+                            <a
+                              href="#verify-phone"
+                              className="text-xs font-medium text-brand hover:underline"
+                            >
+                              Chưa xác minh · Xác minh OTP
+                            </a>
+                          )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">Tham gia</dt>
+                        <dd className="mt-1 text-sm font-medium text-foreground tabular-nums">
+                          {profile.memberSince ? formatDateVi(profile.memberSince) : "Đã kích hoạt"}
+                        </dd>
+                      </div>
+                    </dl>
                   )}
                 </CardContent>
               </Card>

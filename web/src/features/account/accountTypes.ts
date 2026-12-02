@@ -664,22 +664,17 @@ const INTERNAL_MEDIA_PATH_RE = /^\/media\/[A-Za-z0-9._/-]+$/;
 
 export type OptionalAvatarUrlResult = { ok: true; url: string } | { ok: false; error: string };
 
-export const AVATAR_CLEAR_UNSUPPORTED_NOTICE =
-  "Chưa hỗ trợ gỡ ảnh đại diện; hãy thay bằng ảnh khác.";
-
 export type ProfileAvatarSubmissionResult =
   | {
       ok: true;
-      /** Included only when a non-empty valid avatar URL should be sent to `PATCH /api/auth/me`. */
+      /** Defined only when the avatar changed (including `""` to clear an existing avatar). */
       avatarUrl?: string;
-      /** Shown when user clears the input while an avatar already exists. */
-      notice: string | null;
     }
   | { ok: false; error: string };
 
 /**
  * Validates an optional buyer avatar URL:
- * - Blank / whitespace returns `{ ok: true, url: "" }`.
+ * - Blank / whitespace clears the avatar (`""`).
  * - Allows safe `https://` URLs (no credentials, ≤ 500 chars) or internal `/media/...` paths.
  * - Rejects `http://`, `javascript:`, `data:`, and malformed URLs.
  */
@@ -723,12 +718,10 @@ export function parseOptionalHttpsAvatarUrl(
 }
 
 /**
- * Resolves the avatar field for `PATCH /api/auth/me` while backend `UpdateProfile` ignores empty
- * `avatar_url`:
- * - Non-empty valid URL -> `{ ok: true, avatarUrl, notice: null }`.
- * - Blank input when an avatar already exists -> omits `avatarUrl` and returns
- *   `AVATAR_CLEAR_UNSUPPORTED_NOTICE` so the UI never falsely reports removal succeeded.
- * - Blank input when no avatar exists -> omits `avatarUrl` with `notice: null`.
+ * Resolves the optional `avatarUrl` field for `PATCH /api/auth/me`:
+ * - Unchanged from `existingAvatarUrl` -> omits `avatarUrl` so backend keeps the current value.
+ * - Cleared while an avatar exists -> returns `avatarUrl: ""` so backend clears the avatar.
+ * - Changed to a valid `https://` or `/media/*` URL -> returns the trimmed URL.
  */
 export function resolveProfileAvatarSubmission(
   draftAvatarUrl: string | null | undefined,
@@ -738,14 +731,11 @@ export function resolveProfileAvatarSubmission(
   if (!check.ok) {
     return check;
   }
-  if (check.url) {
-    return { ok: true, avatarUrl: check.url, notice: null };
+  const existing = (existingAvatarUrl ?? "").trim();
+  if (check.url === existing) {
+    return { ok: true };
   }
-  const hadAvatar = Boolean((existingAvatarUrl ?? "").trim());
-  return {
-    ok: true,
-    notice: hadAvatar ? AVATAR_CLEAR_UNSUPPORTED_NOTICE : null,
-  };
+  return { ok: true, avatarUrl: check.url };
 }
 
 /**

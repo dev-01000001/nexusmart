@@ -700,43 +700,43 @@ test("Item 40 (Review3 #7): sanitizeNotificationSiteLink enforces full origin wh
   );
 });
 
-test("Item 41 (Review3 #4): resolveProfileAvatarSubmission omits avatarUrl and surfaces clear-unsupported notice when clearing an existing avatar", () => {
-  const { AVATAR_CLEAR_UNSUPPORTED_NOTICE, resolveProfileAvatarSubmission } = accountTypes;
-  assert.equal(typeof resolveProfileAvatarSubmission, "function");
-  assert.equal(
-    AVATAR_CLEAR_UNSUPPORTED_NOTICE,
-    "Chưa hỗ trợ gỡ ảnh đại diện; hãy thay bằng ảnh khác."
-  );
+test("Item 42: resolveProfileAvatarSubmission sends empty string to clear existing avatar, omits key when unchanged, and mergeUpdatedAccountProfile clears state from response", () => {
+  const { resolveProfileAvatarSubmission } = accountTypes;
+  assert.equal("AVATAR_CLEAR_UNSUPPORTED_NOTICE" in accountTypes, false);
 
-  // Clearing while an existing avatar is set -> omit avatarUrl + return notice
-  const clearedExisting = resolveProfileAvatarSubmission("", "https://cdn.example.com/old.jpg");
-  assert.deepEqual(clearedExisting, {
+  // Clearing while an existing avatar is set -> sends explicit avatarUrl: ""
+  assert.deepEqual(resolveProfileAvatarSubmission("", "https://cdn.example.com/old.jpg"), {
     ok: true,
-    notice: "Chưa hỗ trợ gỡ ảnh đại diện; hãy thay bằng ảnh khác.",
+    avatarUrl: "",
   });
-  assert.equal("avatarUrl" in clearedExisting, false);
+  assert.deepEqual(resolveProfileAvatarSubmission("   ", "https://cdn.example.com/old.jpg"), {
+    ok: true,
+    avatarUrl: "",
+  });
 
-  // Whitespace-only draft while existing avatar is set -> same behavior
-  const clearedSpaces = resolveProfileAvatarSubmission("   ", "https://cdn.example.com/old.jpg");
-  assert.equal(clearedSpaces.ok, true);
-  assert.equal(clearedSpaces.avatarUrl, undefined);
-  assert.equal(clearedSpaces.notice, "Chưa hỗ trợ gỡ ảnh đại diện; hãy thay bằng ảnh khác.");
-
-  // Blank draft when user has NO avatar yet -> omit avatarUrl, no notice
-  const stillEmpty = resolveProfileAvatarSubmission("", "");
-  assert.deepEqual(stillEmpty, { ok: true, notice: null });
-  assert.equal("avatarUrl" in stillEmpty, false);
-
-  // Replacing with a new valid https URL -> includes trimmed avatarUrl, no notice
-  const replaced = resolveProfileAvatarSubmission(
-    "  https://cdn.example.com/new.jpg  ",
+  // Unchanged avatar (either still empty or still the same URL) -> omits avatarUrl key
+  const unchangedExisting = resolveProfileAvatarSubmission(
+    "  https://cdn.example.com/old.jpg  ",
     "https://cdn.example.com/old.jpg"
   );
-  assert.deepEqual(replaced, {
-    ok: true,
-    avatarUrl: "https://cdn.example.com/new.jpg",
-    notice: null,
-  });
+  assert.deepEqual(unchangedExisting, { ok: true });
+  assert.equal("avatarUrl" in unchangedExisting, false);
+
+  const unchangedEmpty = resolveProfileAvatarSubmission("", "");
+  assert.deepEqual(unchangedEmpty, { ok: true });
+  assert.equal("avatarUrl" in unchangedEmpty, false);
+
+  // Replacing with a new valid https URL -> sends trimmed avatarUrl
+  assert.deepEqual(
+    resolveProfileAvatarSubmission(
+      "  https://cdn.example.com/new.jpg  ",
+      "https://cdn.example.com/old.jpg"
+    ),
+    {
+      ok: true,
+      avatarUrl: "https://cdn.example.com/new.jpg",
+    }
+  );
 
   // Invalid URL still fails validation
   const invalid = resolveProfileAvatarSubmission(
@@ -744,4 +744,23 @@ test("Item 41 (Review3 #4): resolveProfileAvatarSubmission omits avatarUrl and s
     "https://cdn.example.com/old.jpg"
   );
   assert.equal(invalid.ok, false);
+
+  // mergeUpdatedAccountProfile immediately clears avatarUrl to "" from backend response
+  const clearedProfile = mergeUpdatedAccountProfile(
+    {
+      id: "u-1",
+      fullName: "Minh Quân",
+      email: "q@example.com",
+      phone: "0912345678",
+      role: "buyer",
+      shopId: "",
+      avatarUrl: "https://cdn.example.com/old.jpg",
+      phoneVerified: true,
+      memberSince: "",
+      coins: 0,
+    },
+    { fullName: "Minh Quân", phone: "0912345678", avatarUrl: "" },
+    { fullName: "Minh Quân", phone: "0912345678", avatarUrl: "" }
+  );
+  assert.equal(clearedProfile.profile.avatarUrl, "");
 });

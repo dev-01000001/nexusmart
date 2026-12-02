@@ -77,7 +77,7 @@ test("PATCH /api/auth/me validates optional https avatar_url and forwards clean 
       avatar_url: "https://cdn.example.com/avatars/quan.jpg",
     });
 
-    // Omitted avatarUrl does not send empty avatar_url to gateway (Item 41)
+    // Omitted avatarUrl does not send avatar_url key to gateway (preserves existing avatar)
     const omitRes = await PATCH(makeReq({ fullName: "Nguyễn Minh Quân", phone: "0912345678" }));
     assert.equal(omitRes.status, 200);
     assert.deepEqual(captured[1], {
@@ -85,6 +85,23 @@ test("PATCH /api/auth/me validates optional https avatar_url and forwards clean 
       phone: "0912345678",
     });
     assert.equal("avatar_url" in captured[1], false);
+
+    // Explicit empty string or null forwards avatar_url: "" to clear avatar (Item 42)
+    for (const clearVal of ["", "   ", null]) {
+      const clearRes = await PATCH(
+        makeReq({ fullName: "Nguyễn Minh Quân", phone: "0912345678", avatarUrl: clearVal })
+      );
+      assert.equal(clearRes.status, 200);
+      const clearData = await clearRes.json();
+      assert.equal(clearData.user.avatarUrl, "");
+      const sent = captured[captured.length - 1];
+      assert.deepEqual(sent, {
+        full_name: "Nguyễn Minh Quân",
+        phone: "0912345678",
+        avatar_url: "",
+      });
+      assert.equal("avatar_url" in sent, true);
+    }
 
     // Rejects http:// and javascript: avatar URLs with 400 Vietnamese message
     for (const badAvatar of ["http://evil.example/a.jpg", "javascript:alert(1)"]) {
@@ -95,7 +112,7 @@ test("PATCH /api/auth/me validates optional https avatar_url and forwards clean 
       const errBody = await badRes.json();
       assert.match(errBody.error.message, /https:\/\//i);
     }
-    assert.equal(captured.length, 2);
+    assert.equal(captured.length, 5);
   } finally {
     globalThis.fetch = origFetch;
   }
