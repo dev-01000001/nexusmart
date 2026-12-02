@@ -2955,6 +2955,70 @@ func (s *PostgresStore) ApplyShipmentUpdate(ctx context.Context, params Shipment
 	return outcome, nil
 }
 
+func markMatchingReturnRefundTx(
+	ctx context.Context,
+	q *db.Queries,
+	orderID string,
+	params PaymentRefundedParams,
+	refundDone bool,
+) error {
+	if orderID == "" {
+		return nil
+	}
+	rrPeek, rrErr := q.GetReturnRequestByOrderID(ctx, orderID)
+	if rrErr != nil {
+		if errors.Is(rrErr, pgx.ErrNoRows) {
+			return nil
+		}
+		return rrErr
+	}
+	rrLocked, lockErr := q.GetReturnRequestByIDForUpdate(ctx, rrPeek.ID)
+	if lockErr != nil {
+		if errors.Is(lockErr, pgx.ErrNoRows) {
+			return nil
+		}
+		return lockErr
+	}
+	needsUpdate := !rrLocked.RefundDone ||
+		(refundDone && strings.TrimSpace(rrLocked.RefundID) == "" && strings.TrimSpace(params.RefundID) != "")
+	if statemachine.StringToReturnStatus(rrLocked.Status) != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING ||
+		!needsUpdate ||
+		statemachine.MatchReturnRefundEvent(
+			rrLocked.OrderID,
+			rrLocked.RefundID,
+			rrLocked.RefundAttempt,
+			params.RefundID,
+			params.IdempotencyKey,
+		) != statemachine.ReturnRefundMatchMatched {
+		return nil
+	}
+	refID := strings.TrimSpace(params.RefundID)
+	var updAmt bool
+	var amt int64
+	if params.AmountVND > 0 {
+		updAmt = true
+		amt = params.AmountVND
+	}
+	isApprovalGated := rrLocked.RequireApprovalIfLarge || strings.EqualFold(rrLocked.RefundApprovalStatus, "PENDING_APPROVAL")
+	nextApprovalStatus := rrLocked.RefundApprovalStatus
+	if isApprovalGated {
+		nextApprovalStatus = "APPROVED"
+	}
+	_, uErr := q.UpdateReturnRequestSideEffects(ctx, db.UpdateReturnRequestSideEffectsParams{
+		ID:                         rrLocked.ID,
+		RefundDone:                 refundDone,
+		PromoReleased:              rrLocked.PromoReleased,
+		RestockDone:                rrLocked.RestockDone,
+		UpdateRefundAmount:         updAmt,
+		RefundAmountVND:            amt,
+		UpdateRefundID:             refID != "",
+		RefundID:                   refID,
+		UpdateRefundApprovalStatus: isApprovalGated,
+		RefundApprovalStatus:       nextApprovalStatus,
+	})
+	return uErr
+}
+
 func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params PaymentRefundedParams) (bool, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -2977,52 +3041,8 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 	}
 
 	if params.PendingOnly {
-		if params.OrderID != "" {
-			if rrPeek, rrErr := q.GetReturnRequestByOrderID(ctx, params.OrderID); rrErr == nil {
-				rrLocked, lockErr := q.GetReturnRequestByIDForUpdate(ctx, rrPeek.ID)
-				if lockErr != nil && !errors.Is(lockErr, pgx.ErrNoRows) {
-					return false, lockErr
-				}
-				if lockErr == nil &&
-					statemachine.StringToReturnStatus(rrLocked.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
-					!rrLocked.RefundDone &&
-					statemachine.MatchReturnRefundEvent(
-						rrLocked.OrderID,
-						rrLocked.RefundID,
-						rrLocked.RefundAttempt,
-						params.RefundID,
-						params.IdempotencyKey,
-					) == statemachine.ReturnRefundMatchMatched {
-					refID := strings.TrimSpace(params.RefundID)
-					var updAmt bool
-					var amt int64
-					if params.AmountVND > 0 {
-						updAmt = true
-						amt = params.AmountVND
-					}
-					isApprovalGated := rrLocked.RequireApprovalIfLarge || strings.EqualFold(rrLocked.RefundApprovalStatus, "PENDING_APPROVAL")
-					nextApprovalStatus := rrLocked.RefundApprovalStatus
-					if isApprovalGated {
-						nextApprovalStatus = "APPROVED"
-					}
-					if _, uErr := q.UpdateReturnRequestSideEffects(ctx, db.UpdateReturnRequestSideEffectsParams{
-						ID:                         rrLocked.ID,
-						RefundDone:                 false,
-						PromoReleased:              rrLocked.PromoReleased,
-						RestockDone:                rrLocked.RestockDone,
-						UpdateRefundAmount:         updAmt,
-						RefundAmountVND:            amt,
-						UpdateRefundID:             refID != "",
-						RefundID:                   refID,
-						UpdateRefundApprovalStatus: isApprovalGated,
-						RefundApprovalStatus:       nextApprovalStatus,
-					}); uErr != nil {
-						return false, uErr
-					}
-				}
-			} else if !errors.Is(rrErr, pgx.ErrNoRows) {
-				return false, rrErr
-			}
+		if err := markMatchingReturnRefundTx(ctx, q, params.OrderID, params, false); err != nil {
+			return false, err
 		}
 		if err := tx.Commit(ctx); err != nil {
 			return false, err
@@ -3089,54 +3109,11 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 						return false, err
 					}
 				}
-				// F11 / Item C (#4c): atomically mark matching approval-gated REFUNDING return as APPROVED + refund_done=TRUE
+				// F11 / Item C (#4c): atomically mark matching REFUNDING return as APPROVED + refund_done=TRUE
 				// inside the same TX (canonical lock order: orders -> return_requests) so ScanRefundingReturns recovers
 				// remaining promo/restock/REFUNDED work even if post-TX side effects fail transiently.
-				if rrPeek, rrErr := q.GetReturnRequestByOrderID(ctx, ord.ID); rrErr == nil {
-					rrLocked, lockErr := q.GetReturnRequestByIDForUpdate(ctx, rrPeek.ID)
-					if lockErr != nil && !errors.Is(lockErr, pgx.ErrNoRows) {
-						return false, lockErr
-					}
-					if lockErr == nil &&
-						statemachine.StringToReturnStatus(rrLocked.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
-						(!rrLocked.RefundDone || (strings.TrimSpace(rrLocked.RefundID) == "" && strings.TrimSpace(params.RefundID) != "")) {
-						if statemachine.MatchReturnRefundEvent(
-							rrLocked.OrderID,
-							rrLocked.RefundID,
-							rrLocked.RefundAttempt,
-							params.RefundID,
-							params.IdempotencyKey,
-						) == statemachine.ReturnRefundMatchMatched {
-							refID := strings.TrimSpace(params.RefundID)
-							var updAmt bool
-							var amt int64
-							if params.AmountVND > 0 {
-								updAmt = true
-								amt = params.AmountVND
-							}
-							isApprovalGated := rrLocked.RequireApprovalIfLarge || strings.EqualFold(rrLocked.RefundApprovalStatus, "PENDING_APPROVAL")
-							nextApprovalStatus := rrLocked.RefundApprovalStatus
-							if isApprovalGated {
-								nextApprovalStatus = "APPROVED"
-							}
-							if _, uErr := q.UpdateReturnRequestSideEffects(ctx, db.UpdateReturnRequestSideEffectsParams{
-								ID:                         rrLocked.ID,
-								RefundDone:                 true,
-								PromoReleased:              rrLocked.PromoReleased,
-								RestockDone:                rrLocked.RestockDone,
-								UpdateRefundAmount:         updAmt,
-								RefundAmountVND:            amt,
-								UpdateRefundID:             refID != "",
-								RefundID:                   refID,
-								UpdateRefundApprovalStatus: isApprovalGated,
-								RefundApprovalStatus:       nextApprovalStatus,
-							}); uErr != nil {
-								return false, uErr
-							}
-						}
-					}
-				} else if !errors.Is(rrErr, pgx.ErrNoRows) {
-					return false, rrErr
+				if err := markMatchingReturnRefundTx(ctx, q, ord.ID, params, true); err != nil {
+					return false, err
 				}
 			}
 		} else if errors.Is(err, pgx.ErrNoRows) {

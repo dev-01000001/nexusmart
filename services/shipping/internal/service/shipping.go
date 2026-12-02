@@ -697,6 +697,7 @@ func (s *ShippingService) CreateShipment(ctx context.Context, in CreateShipmentI
 // CreateReturnShipmentInput represents a RETURN shipment creation request (UC-SHIP08, SHP-B4).
 type CreateReturnShipmentInput struct {
 	OrderID         string
+	OrderCode       string
 	ReturnRequestID string
 	ShopID          string
 	BuyerID         string
@@ -712,6 +713,7 @@ type CreateReturnShipmentInput struct {
 // Fee is calculated via the multi-carrier aggregator using platform-enabled carriers and DB fallback rates.
 func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateReturnShipmentInput) (*store.Shipment, bool, error) {
 	in.OrderID = strings.TrimSpace(in.OrderID)
+	in.OrderCode = strings.TrimSpace(in.OrderCode)
 	in.ReturnRequestID = strings.TrimSpace(in.ReturnRequestID)
 	in.ShopID = strings.TrimSpace(in.ShopID)
 	in.BuyerID = strings.TrimSpace(in.BuyerID)
@@ -939,6 +941,7 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 	sh := &store.Shipment{
 		ID:                uuid.NewString(),
 		OrderID:           in.OrderID,
+		OrderCode:         in.OrderCode,
 		ShopID:            in.ShopID,
 		BuyerID:           in.BuyerID,
 		Direction:         store.DirectionReturn,

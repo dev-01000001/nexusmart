@@ -2567,6 +2567,44 @@ func (m *MemoryStore) ApplyShipmentUpdate(_ context.Context, params ShipmentUpda
 	return outcome, nil
 }
 
+func (m *MemoryStore) markMatchingReturnRefundLocked(orderID string, params PaymentRefundedParams, refundDone bool, now time.Time) {
+	if orderID == "" {
+		return
+	}
+	for rrID, rr := range m.returnRequests {
+		if rr.OrderID != orderID {
+			continue
+		}
+		needsUpdate := !rr.RefundDone ||
+			(refundDone && strings.TrimSpace(rr.RefundID) == "" && strings.TrimSpace(params.RefundID) != "")
+		if statemachine.StringToReturnStatus(rr.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
+			needsUpdate &&
+			statemachine.MatchReturnRefundEvent(
+				rr.OrderID,
+				rr.RefundID,
+				rr.RefundAttempt,
+				params.RefundID,
+				params.IdempotencyKey,
+			) == statemachine.ReturnRefundMatchMatched {
+			if refundDone {
+				rr.RefundDone = true
+			}
+			if rr.RequireApprovalIfLarge || strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") {
+				rr.RefundApprovalStatus = "APPROVED"
+			}
+			if refID := strings.TrimSpace(params.RefundID); refID != "" {
+				rr.RefundID = refID
+			}
+			if params.AmountVND > 0 {
+				rr.RefundAmountVND = params.AmountVND
+			}
+			rr.UpdatedAt = now
+			m.returnRequests[rrID] = rr
+		}
+		break
+	}
+}
+
 func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRefundedParams) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -2582,35 +2620,7 @@ func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRef
 		}
 	}
 	if params.PendingOnly {
-		if params.OrderID != "" {
-			for rrID, rr := range m.returnRequests {
-				if rr.OrderID != params.OrderID {
-					continue
-				}
-				if statemachine.StringToReturnStatus(rr.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
-					!rr.RefundDone &&
-					statemachine.MatchReturnRefundEvent(
-						rr.OrderID,
-						rr.RefundID,
-						rr.RefundAttempt,
-						params.RefundID,
-						params.IdempotencyKey,
-					) == statemachine.ReturnRefundMatchMatched {
-					if rr.RequireApprovalIfLarge || strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") {
-						rr.RefundApprovalStatus = "APPROVED"
-					}
-					if refID := strings.TrimSpace(params.RefundID); refID != "" {
-						rr.RefundID = refID
-					}
-					if params.AmountVND > 0 {
-						rr.RefundAmountVND = params.AmountVND
-					}
-					rr.UpdatedAt = now
-					m.returnRequests[rrID] = rr
-				}
-				break
-			}
-		}
+		m.markMatchingReturnRefundLocked(params.OrderID, params, false, now)
 		return false, nil
 	}
 	note := fmt.Sprintf("Refund %s processed: %d VND (%s)", params.RefundID, params.AmountVND, params.Reason)
@@ -2650,35 +2660,8 @@ func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRef
 					}
 				}
 			}
-			// F11 / Item C (#4c): atomically mark matching approval-gated REFUNDING return as APPROVED + refund_done=TRUE.
-			for rrID, rr := range m.returnRequests {
-				if rr.OrderID != ord.ID {
-					continue
-				}
-				if statemachine.StringToReturnStatus(rr.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
-					(!rr.RefundDone || (strings.TrimSpace(rr.RefundID) == "" && strings.TrimSpace(params.RefundID) != "")) &&
-					statemachine.MatchReturnRefundEvent(
-						rr.OrderID,
-						rr.RefundID,
-						rr.RefundAttempt,
-						params.RefundID,
-						params.IdempotencyKey,
-					) == statemachine.ReturnRefundMatchMatched {
-					rr.RefundDone = true
-					if rr.RequireApprovalIfLarge || strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") {
-						rr.RefundApprovalStatus = "APPROVED"
-					}
-					if refID := strings.TrimSpace(params.RefundID); refID != "" {
-						rr.RefundID = refID
-					}
-					if params.AmountVND > 0 {
-						rr.RefundAmountVND = params.AmountVND
-					}
-					rr.UpdatedAt = now
-					m.returnRequests[rrID] = rr
-				}
-				break
-			}
+			// F11 / Item C (#4c): atomically mark matching REFUNDING return as APPROVED + refund_done=TRUE.
+			m.markMatchingReturnRefundLocked(ord.ID, params, true, now)
 		}
 		return false, nil
 	}

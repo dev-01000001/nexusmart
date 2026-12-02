@@ -968,3 +968,34 @@ func TestW2A_OrderJobs_AutoCancelAndAutoComplete_FakeClock(t *testing.T) {
 		}
 	})
 }
+
+func TestReturnShipmentForwardsOrderCode(t *testing.T) {
+	buyerCtx := ctxWithUser("buyer-1", "buyer", "")
+	sellerCtx := ctxWithUser("seller-1", "seller", "shop-1")
+
+	h := newTestHarness()
+	ord := createDeliveredOrderHelper(t, h, "run10-ret-oc", orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_COD)
+	if ord.OrderCode == "" {
+		t.Fatalf("expected non-empty order_code on created order")
+	}
+	retResp, err := h.svc.RequestReturn(buyerCtx, &orderv1.RequestReturnRequest{
+		OrderId: ord.Id,
+		Reason:  "Hàng lỗi cần trả",
+	})
+	if err != nil {
+		t.Fatalf("RequestReturn: %v", err)
+	}
+	if _, err := h.svc.RespondReturn(sellerCtx, &orderv1.RespondReturnRequest{
+		ReturnRequestId: retResp.ReturnRequestId,
+		Decision:        orderv1.ReturnSellerDecision_RETURN_SELLER_DECISION_ACCEPT_RETURN,
+		Note:            "Đồng ý trả hàng",
+	}); err != nil {
+		t.Fatalf("RespondReturn(ACCEPT_RETURN): %v", err)
+	}
+	if len(h.shipping.createReturnShipCalls) != 1 {
+		t.Fatalf("expected 1 CreateReturnShipment call, got %d", len(h.shipping.createReturnShipCalls))
+	}
+	if got := h.shipping.createReturnShipCalls[0].GetOrderCode(); got != ord.OrderCode {
+		t.Fatalf("CreateReturnShipmentRequest.OrderCode = %q, want %q", got, ord.OrderCode)
+	}
+}

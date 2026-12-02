@@ -174,6 +174,7 @@ func (s *Server) CreateReturnShipment(ctx context.Context, req *shippingv1.Creat
 
 	in := service.CreateReturnShipmentInput{
 		OrderID:         req.GetOrderId(),
+		OrderCode:       req.GetOrderCode(),
 		ReturnRequestID: req.GetReturnRequestId(),
 		ShopID:          req.GetShopId(),
 		BuyerID:         req.GetBuyerId(),

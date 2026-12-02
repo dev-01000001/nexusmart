@@ -451,3 +451,33 @@ func TestCreateShipment_OrderCodeSyncEnqueueOnlyAndTransientRetry(t *testing.T) 
 		}
 	})
 }
+
+func TestCreateReturnShipment_PersistsTrimmedOrderCode(t *testing.T) {
+	now := time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
+	repo := newMemRepo()
+	svc := NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), carrier.NewMockExpressAdapter()), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	svc.nowFn = func() time.Time { return now }
+
+	sh, existed, err := svc.CreateReturnShipment(context.Background(), CreateReturnShipmentInput{
+		OrderID:         "ord-ret-oc",
+		OrderCode:       "  NM-20261202-RET00001  ",
+		ReturnRequestID: "rr-oc-1",
+		ShopID:          "shop-1",
+		BuyerID:         "buyer-1",
+		CarrierCode:     carrier.CodeMockExpress,
+		WeightGrams:     500,
+	})
+	if err != nil || existed || sh == nil {
+		t.Fatalf("CreateReturnShipment: sh=%+v existed=%v err=%v", sh, existed, err)
+	}
+	if sh.OrderCode != "NM-20261202-RET00001" {
+		t.Fatalf("returned shipment OrderCode = %q, want NM-20261202-RET00001", sh.OrderCode)
+	}
+	stored, err := repo.GetActiveShipmentByOrderID(context.Background(), "ord-ret-oc", store.DirectionReturn)
+	if err != nil {
+		t.Fatalf("GetActiveShipmentByOrderID(RETURN): %v", err)
+	}
+	if stored.OrderCode != "NM-20261202-RET00001" {
+		t.Fatalf("stored return shipment OrderCode = %q, want NM-20261202-RET00001", stored.OrderCode)
+	}
+}

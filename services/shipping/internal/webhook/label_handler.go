@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/services/shipping/internal/carrier"
 	"github.com/nexusmart/core/services/shipping/internal/labelpdf"
@@ -141,24 +140,6 @@ func (h *LabelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.WriteHeader(http.StatusOK)
 	_, _ = fmt.Fprint(w, body)
-}
-
-func formatLabelOrderCode(orderCode, orderID string) string {
-	if code := strings.TrimSpace(orderCode); code != "" {
-		return code
-	}
-	return formatShortOrderID(orderID)
-}
-
-func formatShortOrderID(orderID string) string {
-	trimmed := strings.TrimSpace(orderID)
-	if trimmed == "" {
-		return "—"
-	}
-	if _, err := uuid.Parse(trimmed); err == nil {
-		return "#" + strings.ToUpper(trimmed[:8])
-	}
-	return trimmed
 }
 
 func formatLabelContact(name, phone string) string {
@@ -304,7 +285,7 @@ dd{margin:0;font-weight:600}
 		html.EscapeString(dirLabel),
 		html.EscapeString(carrier.FormatCarrierService(data.CarrierCode, data.ServiceCode)),
 		html.EscapeString(carrier.StatusDescriptionVI(data.Status)),
-		html.EscapeString(formatLabelOrderCode(data.OrderCode, data.OrderID)),
+		html.EscapeString(labelpdf.FormatOrderDisplayCode(data.OrderCode, data.OrderID)),
 		data.WeightGrams,
 		html.EscapeString(formatVNDLabel(data.CODAmountVND)),
 		html.EscapeString(codHint),

@@ -869,6 +869,7 @@ func (s *OrderService) ensureReturnShipment(ctx context.Context, rr db.ReturnReq
 		callErr := clients.RetryIdempotent(svcCtx, 3, func(c context.Context) error {
 			resp, cErr := s.clients.Shipping.CreateReturnShipment(c, &shippingv1.CreateReturnShipmentRequest{
 				OrderId:         ord.ID,
+				OrderCode:       ord.OrderCode,
 				ReturnRequestId: latest.Request.ID,
 				ShopId:          ord.ShopID,
 				BuyerId:         ord.BuyerID,

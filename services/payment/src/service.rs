@@ -10896,11 +10896,29 @@ async fn settle_order_to_pending_tx(
             }
         }
 
-        let shop_discount_vnd = if alloc.order_id == order_id {
-            compute_shop_discount_vnd(gross_subtotal_vnd, alloc.subtotal_vnd)
-        } else {
-            0
-        };
+        let matching_order_alloc_count =
+            if alloc.order_id == order_id && gross_subtotal_vnd.is_some() {
+                sqlx::query_scalar::<_, i64>(
+                    r#"
+                SELECT COUNT(*)::BIGINT
+                FROM payment_shop_allocations
+                WHERE payment_id = $1 AND order_id = $2
+                "#,
+                )
+                .bind(alloc.payment_id)
+                .bind(order_id)
+                .fetch_one(&mut **tx)
+                .await?
+            } else {
+                0
+            };
+        let shop_discount_vnd = resolve_allocation_shop_discount_vnd(
+            &alloc.order_id,
+            order_id,
+            matching_order_alloc_count,
+            gross_subtotal_vnd,
+            alloc.subtotal_vnd,
+        );
 
         sqlx::query(
             r#"
@@ -10923,6 +10941,20 @@ async fn settle_order_to_pending_tx(
     }
 
     Ok(settled)
+}
+
+fn resolve_allocation_shop_discount_vnd(
+    alloc_order_id: &str,
+    target_order_id: &str,
+    matching_order_alloc_count: i64,
+    gross_subtotal_vnd: Option<i64>,
+    alloc_subtotal_vnd: i64,
+) -> i64 {
+    if alloc_order_id == target_order_id && matching_order_alloc_count == 1 {
+        compute_shop_discount_vnd(gross_subtotal_vnd, alloc_subtotal_vnd)
+    } else {
+        0
+    }
 }
 
 async fn resolve_refund_channel_tx(
@@ -11263,5 +11295,47 @@ mod qa_order4_payload_tests {
         assert_eq!(settled_payload["is_late_payment"], json!(false));
         assert_eq!(settled_payload["method"], json!("VIETQR"));
         assert_eq!(settled_payload["storefront_shop_id"], json!("shop-bep"));
+    }
+
+    #[test]
+    fn test_run10_06_shop_discount_zero_when_multiple_allocations_share_order_id() {
+        // Exactly one allocation matches order_id -> computes G - R.
+        assert_eq!(
+            resolve_allocation_shop_discount_vnd(
+                "ord-single",
+                "ord-single",
+                1,
+                Some(320_000),
+                290_000,
+            ),
+            30_000
+        );
+        // Two allocations on the same payment share order_id="ord-multi" (Shop A=200k, Shop B=300k,
+        // group gross=500k) -> must NOT attribute sibling subtotal as shop discount; both get 0.
+        assert_eq!(
+            resolve_allocation_shop_discount_vnd(
+                "ord-multi",
+                "ord-multi",
+                2,
+                Some(500_000),
+                200_000,
+            ),
+            0
+        );
+        assert_eq!(
+            resolve_allocation_shop_discount_vnd(
+                "ord-multi",
+                "ord-multi",
+                2,
+                Some(500_000),
+                300_000,
+            ),
+            0
+        );
+        // Group-id fallback (alloc.order_id != target_order_id) -> 0.
+        assert_eq!(
+            resolve_allocation_shop_discount_vnd("sub-order-1", "grp-1", 1, Some(500_000), 200_000),
+            0
+        );
     }
 }

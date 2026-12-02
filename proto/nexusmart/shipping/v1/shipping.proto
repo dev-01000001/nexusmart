@@ -238,6 +238,8 @@ message CreateReturnShipmentRequest {
   // Populated by order service from the order record; shipping never trusts buyer_id from end-user clients.
   // Not returned on Shipment.
   string buyer_id = 10;
+  // Populated by order service from the order record (e.g. NM-YYYYMMDD-XXXXXXXX) for return shipping label display.
+  string order_code = 11;
 }
 
 message CreateReturnShipmentResponse {

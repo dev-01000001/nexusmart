@@ -7430,3 +7430,105 @@ async fn pg_manager_10_order_completed_persists_shop_discount_and_ledger_descrip
 
     db.cleanup().await;
 }
+
+#[tokio::test]
+async fn pg_run10_06_multi_allocation_shared_order_id_sets_zero_shop_discount() {
+    let Some(db) = TestDb::setup("pg_run10_06_shared_order_id_discount", 4).await else {
+        return;
+    };
+    let svc = db.service();
+    let ord_multi = format!("ord-multi-{}", Uuid::new_v4());
+    let shop_a = format!("shop-a-{}", Uuid::new_v4());
+    let shop_b = format!("shop-b-{}", Uuid::new_v4());
+
+    let created = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: ord_multi.clone(),
+            order_id: ord_multi.clone(),
+            user_id: "buyer-run10-06".to_string(),
+            amount_vnd: 500_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![
+                ShopAllocationInput {
+                    order_id: None,
+                    shop_id: shop_a.clone(),
+                    subtotal_vnd: 200_000,
+                    commission_vnd: 0,
+                    shipping_fee_vnd: 0,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".to_string(),
+                    storefront_shop_id: String::new(),
+                },
+                ShopAllocationInput {
+                    order_id: None,
+                    shop_id: shop_b.clone(),
+                    subtotal_vnd: 300_000,
+                    commission_vnd: 0,
+                    shipping_fee_vnd: 0,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".to_string(),
+                    storefront_shop_id: String::new(),
+                },
+            ],
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("idem-run10-06-{}", Uuid::new_v4())),
+            supersede_previous: false,
+            sales_channel: "MARKETPLACE".to_string(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-run10-06".to_string(),
+        })
+        .await
+        .expect("create multi-shop payment with shared order_id");
+
+    let (wh, raw) = succeeded_webhook(
+        created.payment.id,
+        &ord_multi,
+        &format!("TX-RUN10-06-{}", Uuid::new_v4()),
+        500_000,
+    );
+    svc.process_verified_webhook(wh, raw, "vietqr_mock", "tr-run10-06-wh")
+        .await
+        .expect("confirm multi-shop payment");
+
+    assert!(svc
+        .process_order_completed_event_with_details(
+            &format!("evt-run10-06-{}", Uuid::new_v4()),
+            &ord_multi,
+            Some("NM-20261202-MULTI001"),
+            Some(500_000),
+            "tr-run10-06-done",
+        )
+        .await
+        .expect("process order.completed"));
+
+    let rows: Vec<(String, String, i64)> = sqlx::query_as(
+        "SELECT shop_id, escrow_status, shop_discount_vnd FROM payment_shop_allocations WHERE payment_id = $1 ORDER BY subtotal_vnd ASC",
+    )
+    .bind(created.payment.id)
+    .fetch_all(&db.pool)
+    .await
+    .expect("query payment_shop_allocations");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0], (shop_a.clone(), "pending_release".to_string(), 0));
+    assert_eq!(rows[1], (shop_b.clone(), "pending_release".to_string(), 0));
+
+    for sid in [&shop_a, &shop_b] {
+        let ledger = svc
+            .list_seller_ledger(ListSellerLedgerFilter {
+                shop_id: Some(sid.clone()),
+                account_filter: None,
+                reference_type: Some("escrow_settle".to_string()),
+                page: 1,
+                page_size: 10,
+            })
+            .await
+            .expect("list seller ledger");
+        assert_eq!(ledger.entries.len(), 1);
+        assert_eq!(
+            ledger.entries[0].description,
+            "Tiền đơn hàng NM-20261202-MULTI001"
+        );
+    }
+
+    db.cleanup().await;
+}

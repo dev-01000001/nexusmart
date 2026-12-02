@@ -1512,3 +1512,32 @@ func TestRequestRedelivery_GHTKSandboxReturnsFailedPreconditionWithoutMutation(t
 		t.Fatalf("expected 1 event (no redelivery_requested appended), got %d", len(evs))
 	}
 }
+
+func TestCreateReturnShipment_ForwardsOrderCodeToStore(t *testing.T) {
+	repo := newStubRepo()
+	agg := carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), carrier.NewGHNAdapter(carrier.GHNConfig{Mode: "mock"}))
+	svc := service.NewShippingService(repo, agg, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	srv := New(svc)
+
+	resp, err := srv.CreateReturnShipment(ctxWithService("order-service"), &shippingv1.CreateReturnShipmentRequest{
+		OrderId:         "c440a4b1-1111-4222-8333-123456789abc",
+		OrderCode:       "NM-20261202-291FA3BA",
+		ReturnRequestId: "rr-grpc-oc-1",
+		ShopId:          "shop-1",
+		BuyerId:         "buyer-1",
+		WeightGrams:     500,
+		CarrierCode:     "ghn",
+		FromAddress:     &shippingv1.ShipmentAddress{ProvinceCode: "79", WardCode: "26740"},
+		ToAddress:       &shippingv1.ShipmentAddress{ProvinceCode: "01", WardCode: "00070"},
+	})
+	if err != nil || resp.GetShipment() == nil {
+		t.Fatalf("CreateReturnShipment: resp=%+v err=%v", resp, err)
+	}
+	stored, err := repo.GetActiveShipmentByOrderID(context.Background(), "c440a4b1-1111-4222-8333-123456789abc", store.DirectionReturn)
+	if err != nil {
+		t.Fatalf("GetActiveShipmentByOrderID(RETURN): %v", err)
+	}
+	if stored.OrderCode != "NM-20261202-291FA3BA" {
+		t.Fatalf("stored return shipment OrderCode = %q, want NM-20261202-291FA3BA", stored.OrderCode)
+	}
+}
