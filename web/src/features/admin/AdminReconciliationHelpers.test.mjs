@@ -794,8 +794,16 @@ test("filterReconciliationQueueItems matches amount, phone, and approximate orde
 });
 
 test("UC-PAY03 + UC-PAY07: reconciliation CSV builders emit UTF-8 BOM, integer VND, RFC4180 escaping, and formula injection guards", () => {
-  // Cell escaping: commas, quotes, newlines
+  // Cell escaping: commas, quotes, semicolons (vi-VN Excel), tabs, newlines
   assert.equal(sanitizeCsvCell('Ghi chú, có "ngoặc"'), '"Ghi chú, có ""ngoặc"""');
+  assert.equal(sanitizeCsvCell("REF01;=1+1"), '"REF01;=1+1"');
+  assert.equal(
+    sanitizeCsvCell('REF01;=HYPERLINK("http://evil","x")'),
+    '"REF01;=HYPERLINK(""http://evil"",""x"")"'
+  );
+  assert.equal(sanitizeCsvCell("REF01\t=1+1"), '"REF01\t=1+1"');
+  assert.equal(sanitizeCsvCell("\t=1+1"), '"\'\t=1+1"');
+  assert.equal(sanitizeCsvCell("=1+1;2"), '"\'=1+1;2"');
   assert.equal(sanitizeCsvCell("Dòng 1\nDòng 2"), '"Dòng 1\nDòng 2"');
   assert.equal(sanitizeCsvCell("Dòng 1\r\nDòng 2"), '"Dòng 1\r\nDòng 2"');
 

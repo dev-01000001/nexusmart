@@ -232,7 +232,8 @@ const CSV_FORMULA_PREFIX_RE = /^(?:[\s\t\r\n]*[=+\-@]|[\t\r\n])/;
 
 /**
  * Escapes a single CSV cell per RFC 4180 while neutralizing spreadsheet formula injection
- * (`=`, `+`, `-`, `@`, tab/CR/LF or leading whitespace + formula char -> prefixed with `'`).
+ * (`=`, `+`, `-`, `@`, tab/CR/LF or leading whitespace + formula char -> prefixed with `'`)
+ * and quoting cells containing `"`, `,`, `;` (vi-VN Excel delimiter), `\t`, `\r`, or `\n`.
  * Numbers are serialized as unformatted integers (VND).
  */
 export function sanitizeCsvCell(value: string | number | null | undefined): string {
@@ -244,7 +245,7 @@ export function sanitizeCsvCell(value: string | number | null | undefined): stri
   if (CSV_FORMULA_PREFIX_RE.test(text)) {
     text = `'${text}`;
   }
-  if (/[",\r\n]/.test(text)) {
+  if (/[",;\t\r\n]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
   }
   return text;
