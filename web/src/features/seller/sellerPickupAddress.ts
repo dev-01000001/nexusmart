@@ -5,7 +5,7 @@ import type { SellerAddress } from "./sellerReturns.ts";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const PICKUP_ADDRESS_EFFECT_NOTE =
-  "Vận đơn đã tạo giữ địa chỉ kho cũ; đơn mới dùng địa chỉ mới.";
+  "Vận đơn đã tạo giữ địa chỉ kho cũ. Đơn chưa tạo vận đơn sẽ lấy hàng ở kho mới; phí vận chuyển của đơn đã đặt không đổi.";
 
 export const SELLER_PICKUP_ADDRESS_ERROR_MESSAGES: Record<string, string> = {
   INVALID_ADDRESS_ID: "Mã địa chỉ kho lấy hàng không hợp lệ.",

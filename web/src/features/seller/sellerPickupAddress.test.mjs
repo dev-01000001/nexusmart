@@ -157,6 +157,6 @@ test("UC-SHIP06: errorResponse maps 400/403/404/409 pickup-address errors to Vie
 
   assert.equal(
     PICKUP_ADDRESS_EFFECT_NOTE,
-    "Vận đơn đã tạo giữ địa chỉ kho cũ; đơn mới dùng địa chỉ mới."
+    "Vận đơn đã tạo giữ địa chỉ kho cũ. Đơn chưa tạo vận đơn sẽ lấy hàng ở kho mới; phí vận chuyển của đơn đã đặt không đổi."
   );
 });
