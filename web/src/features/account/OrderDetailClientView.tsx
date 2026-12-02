@@ -2489,6 +2489,7 @@ function OrderDetailInner({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                className="size-10 sm:size-8"
                 aria-label="Sao chép địa chỉ nhận hàng"
                 onClick={() => void copyValue(order.shippingAddress, "địa chỉ")}
               >
@@ -2509,6 +2510,7 @@ function OrderDetailInner({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
+                  className="size-10 sm:size-7"
                   aria-label="Sao chép số điện thoại"
                   onClick={() => void copyValue(order.buyerPhone, "số điện thoại")}
                 >
@@ -2530,6 +2532,7 @@ function OrderDetailInner({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
+                className="size-10 sm:size-7"
                 aria-label="Sao chép mã vận đơn"
                 onClick={() => void copyValue(order.trackingCode!, "mã vận đơn")}
               >

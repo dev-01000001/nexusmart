@@ -807,14 +807,18 @@ export function CartClient({
                 >
                   <label
                     htmlFor="cart-select-all"
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-3 text-sm font-medium text-foreground select-none"
+                    className="inline-flex min-h-10 cursor-pointer items-center gap-1 text-sm font-medium text-foreground select-none sm:min-h-9 sm:gap-3"
                   >
-                    <Checkbox
-                      id="cart-select-all"
-                      checked={selectionSummary.allSelected}
-                      disabled={clearing || Boolean(busySkuId)}
-                      onCheckedChange={(checked) => void handleToggleAllSelection(checked === true)}
-                    />
+                    <span className="-ml-2.5 inline-flex size-10 shrink-0 items-center justify-center sm:ml-0 sm:size-auto">
+                      <Checkbox
+                        id="cart-select-all"
+                        checked={selectionSummary.allSelected}
+                        disabled={clearing || Boolean(busySkuId)}
+                        onCheckedChange={(checked) =>
+                          void handleToggleAllSelection(checked === true)
+                        }
+                      />
+                    </span>
                     <span>
                       Chọn tất cả (
                       <span className="tabular-nums">
@@ -876,9 +880,16 @@ export function CartClient({
                           item.isUnavailable && "opacity-60"
                         )}
                       >
-                        <div className="flex items-start gap-2.5 sm:gap-3">
-                          <div className="flex min-h-10 min-w-8 shrink-0 items-center justify-center sm:min-h-8 sm:min-w-6">
+                        <div className="flex items-start gap-1.5 sm:gap-3">
+                          <label
+                            htmlFor={`cart-item-select-${raw.sku_id}`}
+                            className={cn(
+                              "-ml-2.5 inline-flex size-10 shrink-0 items-center justify-center sm:ml-0 sm:size-8",
+                              item.isUnavailable || isBusy ? "cursor-not-allowed" : "cursor-pointer"
+                            )}
+                          >
                             <Checkbox
+                              id={`cart-item-select-${raw.sku_id}`}
                               checked={isSelected}
                               disabled={item.isUnavailable || isBusy}
                               onCheckedChange={(checked) =>
@@ -890,7 +901,7 @@ export function CartClient({
                                 variantLabel: item.variantLabel,
                               })}
                             />
-                          </div>
+                          </label>
                           <Link
                             href={`/products/${item.productSlug}`}
                             className={cn(

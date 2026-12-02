@@ -76,6 +76,8 @@ export function SiteSupportDock({
   pathnameRef.current = pathname;
   const launcherRef = useRef<HTMLButtonElement | null>(null);
   const chooserRef = useRef<HTMLElement | null>(null);
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+  const hideOnTransactionalPage = normalizedPath === "/cart" || normalizedPath === "/checkout";
   const aboveStickyBar = pathname.startsWith("/cart") || pathname.startsWith("/checkout");
 
   const openMode = useCallback((next: Exclude<DockMode, "closed">) => {
@@ -142,6 +144,7 @@ export function SiteSupportDock({
   }, [mode, closeDock]);
 
   if (!showChat && !showAssistant) return null;
+  if (hideOnTransactionalPage && mode === "closed") return null;
 
   const handleTriggerClick = () => {
     if (mode !== "closed") {

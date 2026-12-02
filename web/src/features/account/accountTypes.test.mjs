@@ -161,12 +161,13 @@ test("F-07: sanitizeNotificationSiteLink allows only real relative site routes a
     }),
     null
   );
+  // qa-buyer3-02: cross-shop platform subdomain links are preserved as absolute URLs (same protocol & port)
   assert.equal(
     sanitizeNotificationSiteLink("https://other-shop.nexusmartai.store/orders/ord-1", {
       currentHost: "gom.nexusmartai.store",
       rootHost: "nexusmartai.store",
     }),
-    null
+    "https://other-shop.nexusmartai.store/orders/ord-1"
   );
   // Non-project hardcoded domains MUST be rejected
   assert.equal(
@@ -1013,4 +1014,150 @@ test("Item 43 (Review5 #1): reconcileNotificationMarkRead prevents stale unreadC
   });
   assert.deepEqual(afterCrossGenStale, newTabAllRead);
   assert.equal(afterCrossGenStale.unreadCount, 0);
+});
+
+test("qa-buyer3-02: cross-shop platform subdomain notification links stay absolute with siteLabel while rejecting foreign/reserved/admin/protocol-mismatch hosts", () => {
+  // Valid cross-shop subdomain on configured rootHost (prod https and dev http:43000)
+  assert.equal(
+    sanitizeNotificationSiteLink("http://gom-men-lam.nexusmart.localhost:43000/orders/ord-123", {
+      currentHost: "tra-ca-phe-cao-nguyen.nexusmart.localhost:43000",
+      rootHost: "http://nexusmart.localhost:43000",
+    }),
+    "http://gom-men-lam.nexusmart.localhost:43000/orders/ord-123"
+  );
+  // Legacy VI path on cross-shop subdomain normalizes cleanly
+  assert.equal(
+    sanitizeNotificationSiteLink("https://bach-dang.nexusmartai.store/don-hang/ord-55", {
+      currentHost: "gom.nexusmartai.store",
+      rootHost: "https://nexusmartai.store",
+    }),
+    "https://bach-dang.nexusmartai.store/orders/ord-55"
+  );
+  // Same-site absolute URL still collapses to relative SPA path
+  assert.equal(
+    sanitizeNotificationSiteLink("http://gom-men-lam.nexusmart.localhost:43000/orders/ord-123", {
+      currentHost: "gom-men-lam.nexusmart.localhost:43000",
+      rootHost: "http://nexusmart.localhost:43000",
+    }),
+    "/orders/ord-123"
+  );
+
+  // Security rejections: protocol downgrade, wrong port, multi-level subdomain, reserved subdomain,
+  // blocked paths (/admin, /api, /s, /seller), foreign domain, and missing rootHost
+  for (const [badLink, opts] of [
+    [
+      "http://other-shop.nexusmartai.store/orders/ord-1",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+    [
+      "http://other-shop.nexusmartai.store/orders/ord-1",
+      { currentHost: "gom.nexusmartai.store", rootHost: "nexusmartai.store" },
+    ],
+    [
+      "http://gom-men-lam.nexusmart.localhost:9999/orders/ord-1",
+      {
+        currentHost: "nha-co-be.nexusmart.localhost:43000",
+        rootHost: "http://nexusmart.localhost:43000",
+      },
+    ],
+    [
+      "https://a.b.nexusmartai.store/orders/ord-1",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+    [
+      "https://admin.nexusmartai.store/orders/ord-1",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+    [
+      "https://www.nexusmartai.store/orders/ord-1",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+    [
+      "https://other-shop.nexusmartai.store/admin/disputes",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+    [
+      "https://other-shop.nexusmartai.store/api/orders",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+    [
+      "https://other-shop.nexusmartai.store/s/other-shop/orders/ord-1",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+    [
+      "https://other-shop.nexusmartai.store/seller/orders",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+    [
+      "https://evil-nexusmartai.store/orders/ord-1",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+    ["https://other-shop.nexusmartai.store/orders/ord-1", { currentHost: "gom.nexusmartai.store" }],
+    [
+      "javascript:alert(1)",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+    [
+      "data:text/html,<h1>x</h1>",
+      { currentHost: "gom.nexusmartai.store", rootHost: "https://nexusmartai.store" },
+    ],
+  ]) {
+    assert.equal(
+      sanitizeNotificationSiteLink(badLink, opts),
+      null,
+      `expected blocked link: ${badLink}`
+    );
+  }
+
+  // normalizeBuyerNotificationsResponse attaches siteLabel for cross-shop notifications
+  // (preferring explicit shop_name when provided, else subdomain slug) and omits for same-site.
+  const normalized = normalizeBuyerNotificationsResponse(
+    {
+      items: [
+        {
+          id: "n-cross-sub",
+          category: "ORDER",
+          title: "Đơn ở shop khác",
+          body: "Đang giao",
+          link: "http://gom-men-lam.nexusmart.localhost:43000/orders/ord-1",
+          is_read: false,
+          created_at: "2026-12-02T08:05:00Z",
+        },
+        {
+          id: "n-cross-named",
+          category: "ORDER",
+          title: "Đơn có tên shop",
+          body: "Đã xác nhận",
+          shop_name: "Gốm Men Lam Bát Tràng",
+          link: "http://gom-men-lam.nexusmart.localhost:43000/orders/ord-2",
+          is_read: false,
+          created_at: "2026-12-02T08:04:00Z",
+        },
+        {
+          id: "n-same-shop",
+          category: "ORDER",
+          title: "Đơn cùng shop",
+          body: "Đã giao",
+          link: "http://nha-co-be.nexusmart.localhost:43000/orders/ord-3",
+          is_read: false,
+          created_at: "2026-12-02T08:03:00Z",
+        },
+      ],
+      unread_count: 3,
+      total: 3,
+    },
+    {
+      currentHost: "nha-co-be.nexusmart.localhost:43000",
+      rootHost: "http://nexusmart.localhost:43000",
+    }
+  );
+  const byId = new Map(normalized.items.map((it) => [it.id, it]));
+  assert.equal(
+    byId.get("n-cross-sub")?.link,
+    "http://gom-men-lam.nexusmart.localhost:43000/orders/ord-1"
+  );
+  assert.equal(byId.get("n-cross-sub")?.siteLabel, "gom-men-lam");
+  assert.equal(byId.get("n-cross-named")?.siteLabel, "Gốm Men Lam Bát Tràng");
+  assert.equal(byId.get("n-same-shop")?.link, "/orders/ord-3");
+  assert.equal(byId.get("n-same-shop")?.siteLabel, undefined);
 });

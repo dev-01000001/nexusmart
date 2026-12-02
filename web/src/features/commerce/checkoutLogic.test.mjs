@@ -11,6 +11,7 @@ import {
   resolveCheckoutRouteError,
   translatePromotionWarning,
 } from "./checkoutErrors.ts";
+import { validateOrderLookupInput } from "../../lib/a8-types.ts";
 import {
   buildCheckoutPreviewKey,
   canSubmitCheckoutOrder,
@@ -837,4 +838,33 @@ test("mgr-02: formatCartItemSelectionAriaLabel distinguishes variants of the sam
     }),
     "Bỏ chọn Bình gốm men lam"
   );
+});
+
+test("qa-buyer3-07: validateOrderLookupInput isolates per-field errors and signals clearing stale results", () => {
+  assert.equal(typeof validateOrderLookupInput, "function");
+
+  // Valid order code + invalid phone -> ONLY phone error, NO orderCode error
+  const badPhone = validateOrderLookupInput("NM-20261202-8B446210", "abc@test.com");
+  assert.equal(badPhone.ok, false);
+  assert.equal(badPhone.errors.orderCode, undefined);
+  assert.match(badPhone.errors.phone ?? "", /tối thiểu 8 chữ số/i);
+
+  // Invalid order code + valid phone -> ONLY orderCode error, NO phone error
+  const badCode = validateOrderLookupInput("NM", "0905120399");
+  assert.equal(badCode.ok, false);
+  assert.match(badCode.errors.orderCode ?? "", /mã đơn hàng/i);
+  assert.equal(badCode.errors.phone, undefined);
+
+  // Both invalid -> both errors populated
+  const bothBad = validateOrderLookupInput("", "123");
+  assert.equal(bothBad.ok, false);
+  assert.ok(bothBad.errors.orderCode);
+  assert.ok(bothBad.errors.phone);
+
+  // Both valid -> returns trimmed values
+  assert.deepEqual(validateOrderLookupInput("  NM-20261202-8B446210 ", " 0905 120 399 "), {
+    ok: true,
+    orderCode: "NM-20261202-8B446210",
+    phone: "0905 120 399",
+  });
 });

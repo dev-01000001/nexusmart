@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -246,6 +246,7 @@ function AccountClientInner({
   const rawTabParam = searchParams.get("tab");
   const resolvedTabParam = normalizeAccountTab(rawTabParam);
   const [activeTab, setActiveTab] = useState<AccountTabKey>(resolvedTabParam ?? "overview");
+  const tabButtonRefs = useRef<Partial<Record<AccountTabKey, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
     if (resolvedTabParam) {
@@ -254,6 +255,30 @@ function AccountClientInner({
       setActiveTab("overview");
     }
   }, [rawTabParam, resolvedTabParam]);
+
+  useEffect(() => {
+    const scrollActiveTab = () => {
+      const activeEl = tabButtonRefs.current[activeTab];
+      if (activeEl && typeof activeEl.scrollIntoView === "function") {
+        activeEl.scrollIntoView({ inline: "nearest", block: "nearest" });
+      }
+    };
+    scrollActiveTab();
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    const rafId = window.requestAnimationFrame(() => {
+      if (!cancelled) scrollActiveTab();
+    });
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) scrollActiveTab();
+      });
+    }
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [activeTab]);
 
   const handleTabChange = useCallback((next: string) => {
     if (!VALID_TABS.has(next as AccountTabKey)) return;
@@ -359,7 +384,13 @@ function AccountClientInner({
           `/api/notifications?page=${encodeURIComponent(String(page))}&page_size=20`
         );
         const currentHost = typeof window !== "undefined" ? window.location.host : undefined;
-        const next = normalizeBuyerNotificationsResponse(res, { currentHost, rootHost });
+        const currentProtocol =
+          typeof window !== "undefined" ? window.location.protocol : undefined;
+        const next = normalizeBuyerNotificationsResponse(res, {
+          currentHost,
+          currentProtocol,
+          rootHost,
+        });
         setNotifState((prev) => {
           if (!append) return next;
           const existingIds = new Set(prev.items.map((item) => item.id));
@@ -1025,8 +1056,11 @@ function AccountClientInner({
                 return (
                   <TabsTrigger
                     key={tab.key}
+                    ref={(el) => {
+                      tabButtonRefs.current[tab.key] = el;
+                    }}
                     value={tab.key}
-                    className="min-h-10 px-3 py-2 text-sm sm:min-h-9"
+                    className="min-h-10 scroll-mx-2 px-3 py-2 text-sm sm:min-h-9"
                   >
                     <span>{tab.label}</span>
                     {count !== null && (
@@ -1800,6 +1834,9 @@ function AccountClientInner({
                               <StatusBadge tone={notificationCategoryTone(item.category)}>
                                 {getNotificationCategoryLabel(item.category)}
                               </StatusBadge>
+                              {item.siteLabel && (
+                                <StatusBadge tone="neutral">{item.siteLabel}</StatusBadge>
+                              )}
                               {!item.isRead ? (
                                 <span className="text-xs font-medium text-brand">Chưa đọc</span>
                               ) : (

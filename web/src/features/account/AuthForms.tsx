@@ -359,12 +359,6 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
               Tạo tài khoản
             </Link>
           </span>
-          <Link
-            href="/track-order"
-            className="font-medium text-brand underline-offset-4 hover:underline"
-          >
-            Tra cứu đơn hàng
-          </Link>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-muted-foreground">

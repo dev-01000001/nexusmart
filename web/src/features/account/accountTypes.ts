@@ -1,6 +1,7 @@
 // Pure account types & helpers (safe for client, server, and `node --test`).
 import { normalizeLegacyRelativeUrl, type LegacyHostKind } from "../../lib/legacyPaths.ts";
 import { sanitizeNextPath } from "../../lib/redirect.ts";
+import { RESERVED_SUBDOMAINS } from "../../lib/site/host.ts";
 
 export interface GwAddress {
   id: string;
@@ -208,8 +209,10 @@ export interface BuyerNotificationItem {
   category: BuyerNotificationCategory;
   title: string;
   body: string;
-  /** Sanitized relative storefront link, or `null` when missing/external/non-site route. */
+  /** Sanitized relative storefront link or trusted platform/shop absolute URL, or `null` when unsafe. */
   link: string | null;
+  /** Storefront label when a notification points to another shop on the platform (explicit shop name or subdomain). */
+  siteLabel?: string;
   isRead: boolean;
   createdAt: string;
 }
@@ -275,33 +278,82 @@ function effectiveUrlPort(u: URL): string {
   return u.protocol === "https:" ? "443" : "80";
 }
 
-function matchesTrustedRoot(
-  parsed: URL,
-  targetHostname: string,
-  rawRoot: string | null | undefined
-): boolean {
+const SHOP_SUBDOMAIN_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+interface ParsedConfiguredRoot {
+  protocol: "http:" | "https:" | null;
+  hostname: string;
+  port: string;
+}
+
+function parseConfiguredRootHost(rawRoot: string | null | undefined): ParsedConfiguredRoot | null {
   const clean = (rawRoot ?? "").trim().toLowerCase();
-  if (!clean) return false;
+  if (!clean) return null;
   if (/^https?:\/\//i.test(clean)) {
     try {
       const rootUrl = new URL(clean);
-      if (rootUrl.protocol !== "http:" && rootUrl.protocol !== "https:") return false;
-      return parsed.origin.toLowerCase() === rootUrl.origin.toLowerCase();
+      if (rootUrl.protocol !== "http:" && rootUrl.protocol !== "https:") return null;
+      const hostname = rootUrl.hostname.toLowerCase().replace(/\.$/, "");
+      if (!hostname) return null;
+      return {
+        protocol: rootUrl.protocol,
+        hostname,
+        port: effectiveUrlPort(rootUrl),
+      };
     } catch {
-      return false;
+      return null;
     }
   }
   const hostPortMatch = clean.startsWith("[")
     ? /^(\[[^\]]+\])(?::(\d+))?$/.exec(clean)
     : /^([^:/?#]+)(?::(\d+))?$/.exec(clean);
-  if (!hostPortMatch) return false;
-  const rootHostname = hostPortMatch[1].replace(/\.$/, "");
-  const rootPort = hostPortMatch[2] ?? "";
-  if (!rootHostname) return false;
-  if (rootPort) {
-    return targetHostname === rootHostname && effectiveUrlPort(parsed) === rootPort;
+  if (!hostPortMatch) return null;
+  const hostname = hostPortMatch[1].replace(/\.$/, "");
+  if (!hostname) return null;
+  return {
+    protocol: null,
+    hostname,
+    port: hostPortMatch[2] ?? "",
+  };
+}
+
+function matchesTrustedRoot(
+  parsed: URL,
+  targetHostname: string,
+  configuredRoot: ParsedConfiguredRoot | null
+): boolean {
+  if (!configuredRoot) return false;
+  if (configuredRoot.protocol && parsed.protocol !== configuredRoot.protocol) return false;
+  if (configuredRoot.port && effectiveUrlPort(parsed) !== configuredRoot.port) return false;
+  return targetHostname === configuredRoot.hostname;
+}
+
+function matchPlatformShopSubdomain(
+  parsed: URL,
+  targetHostname: string,
+  configuredRoot: ParsedConfiguredRoot | null,
+  currentProtocol?: string | null
+): string | null {
+  if (!configuredRoot) return null;
+  const suffix = `.${configuredRoot.hostname}`;
+  if (!targetHostname.endsWith(suffix)) return null;
+  const sub = targetHostname.slice(0, -suffix.length);
+  if (!sub || sub.includes(".") || !SHOP_SUBDOMAIN_LABEL_RE.test(sub)) return null;
+  if (RESERVED_SUBDOMAINS.has(sub)) return null;
+
+  const expectedProtocol =
+    configuredRoot.protocol ??
+    (currentProtocol === "http:" || currentProtocol === "https:" ? currentProtocol : null);
+  if (expectedProtocol) {
+    if (parsed.protocol !== expectedProtocol) return null;
+  } else {
+    const isLocalRoot =
+      configuredRoot.hostname === "localhost" || configuredRoot.hostname.endsWith(".localhost");
+    if (!isLocalRoot && parsed.protocol !== "https:") return null;
   }
-  return targetHostname === rootHostname;
+
+  if (configuredRoot.port && effectiveUrlPort(parsed) !== configuredRoot.port) return null;
+  return sub;
 }
 
 function isValidRootPlatformPathname(pathname: string): boolean {
@@ -338,16 +390,21 @@ function isRealSitePathname(pathname: string): boolean {
 export interface SanitizeNotificationLinkOptions {
   /** Current browser/site host (e.g. `gom.nexusmart.localhost:3000`). */
   currentHost?: string | null;
-  /** Optional explicit platform root host (e.g. `nexusmart.localhost`). */
+  /** Optional active browser protocol (`http:` or `https:`) to enforce same-protocol cross-shop links. */
+  currentProtocol?: string | null;
+  /** Optional explicit platform root host or origin (e.g. `https://nexusmartai.store`). */
   rootHost?: string | null;
 }
 
 /**
  * Validates and resolves a notification `link` for a storefront site host:
  * - Relative paths targeting real site routes (including legacy VI slugs) are returned as relative paths.
- * - Absolute `http(s)` URLs on the trusted platform root host or current site host are converted to
- *   site-relative paths when targeting storefront routes (e.g. `/orders/123`, `/account?tab=vouchers`),
- *   or preserved as absolute URLs when targeting valid root-platform routes (e.g. `/shops`, `/seller`).
+ * - Absolute `http(s)` URLs on the current site host or trusted platform root host are converted to
+ *   site-relative paths when targeting storefront routes, or preserved as absolute URLs when targeting
+ *   valid root-platform routes (e.g. `/shops`, `/seller`).
+ * - Absolute `http(s)` URLs on another platform shop subdomain (`<shop>.<rootHost>`, matching protocol/port
+ *   and non-reserved DNS label) targeting a real storefront route are preserved as absolute URLs so
+ *   cross-shop order notifications remain navigable in the same tab.
  * - Rejects untrusted external URLs, protocol-relative URLs, `/admin/*`, `/s/*`, `/api/*`, and unknown paths.
  */
 export function sanitizeNotificationSiteLink(
@@ -375,15 +432,29 @@ export function sanitizeNotificationSiteLink(
     if (!targetHostname) return null;
 
     const currentHostname = normalizeHostname(opts?.currentHost);
+    const configuredRoot = parseConfiguredRootHost(opts?.rootHost);
     const isSameSite = Boolean(currentHostname && targetHostname === currentHostname);
-    const isTrustedRoot = matchesTrustedRoot(parsed, targetHostname, opts?.rootHost);
+    const isTrustedRoot = matchesTrustedRoot(parsed, targetHostname, configuredRoot);
+    const crossShopSubdomain =
+      !isSameSite && !isTrustedRoot
+        ? matchPlatformShopSubdomain(parsed, targetHostname, configuredRoot, opts?.currentProtocol)
+        : null;
 
-    if (!isSameSite && !isTrustedRoot) {
+    if (!isSameSite && !isTrustedRoot && !crossShopSubdomain) {
       return null;
     }
 
     const relative = sanitizeNextPath(`${parsed.pathname}${parsed.search}${parsed.hash}`, "");
     if (!relative) return null;
+
+    if (crossShopSubdomain) {
+      const siteNormalized = normalizeLegacyRelativeUrl(relative, "site");
+      const sitePathname = siteNormalized.split(/[?#]/)[0] ?? "";
+      if (!isRealSitePathname(sitePathname)) {
+        return null;
+      }
+      return `${parsed.origin}${siteNormalized}`;
+    }
 
     if (isTrustedRoot && !isSameSite && isValidRootPlatformPathname(parsed.pathname)) {
       return parsed.toString();
@@ -408,6 +479,41 @@ export function sanitizeNotificationSiteLink(
     return null;
   }
   return normalized;
+}
+
+function extractCrossShopNotificationLabel(
+  sanitizedLink: string | null,
+  rawRecord: Record<string, unknown>,
+  opts?: SanitizeNotificationLinkOptions
+): string | undefined {
+  const explicitName =
+    typeof rawRecord.shop_name === "string"
+      ? rawRecord.shop_name.trim()
+      : typeof rawRecord.shopName === "string"
+        ? rawRecord.shopName.trim()
+        : "";
+  if (!sanitizedLink || !/^https?:\/\//i.test(sanitizedLink)) {
+    return undefined;
+  }
+  try {
+    const parsed = new URL(sanitizedLink);
+    const targetHostname = normalizeHostname(parsed.hostname);
+    const currentHostname = normalizeHostname(opts?.currentHost);
+    const configuredRoot = parseConfiguredRootHost(opts?.rootHost);
+    if (!targetHostname) return undefined;
+    if (currentHostname && targetHostname === currentHostname) return undefined;
+    if (matchesTrustedRoot(parsed, targetHostname, configuredRoot)) return undefined;
+    if (explicitName) return explicitName;
+    const sub = matchPlatformShopSubdomain(
+      parsed,
+      targetHostname,
+      configuredRoot,
+      opts?.currentProtocol
+    );
+    return sub || targetHostname;
+  } catch {
+    return undefined;
+  }
 }
 
 function normalizeNotificationCategory(raw: unknown): BuyerNotificationCategory {
@@ -482,6 +588,7 @@ export function normalizeBuyerNotificationsResponse(
       typeof rec.link === "string" ? rec.link : null,
       linkOpts
     );
+    const siteLabel = extractCrossShopNotificationLabel(link, rec, linkOpts);
 
     parsed.push({
       item: {
@@ -490,6 +597,7 @@ export function normalizeBuyerNotificationsResponse(
         title: title || "Thông báo mới",
         body,
         link,
+        ...(siteLabel ? { siteLabel } : {}),
         isRead,
         createdAt,
       },

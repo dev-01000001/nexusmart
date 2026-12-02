@@ -97,7 +97,9 @@ export function SiteToasterInner() {
 
   return (
     <Toaster
-      position="bottom-right"
+      position="top-center"
+      offset={{ top: 76 }}
+      mobileOffset={{ top: 72, left: 12, right: 12 }}
       theme={themeMode}
       style={SITE_TOASTER_STYLE}
       toastOptions={SITE_TOAST_OPTIONS}

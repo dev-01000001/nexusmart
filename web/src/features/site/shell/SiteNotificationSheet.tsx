@@ -100,7 +100,13 @@ export function SiteNotificationSheet({
         const res = await api<unknown>(`/api/notifications?${qs.toString()}`);
         if (seq !== seqRef.current) return;
         const currentHost = typeof window !== "undefined" ? window.location.host : undefined;
-        const normalized = normalizeBuyerNotificationsResponse(res, { currentHost, rootHost });
+        const currentProtocol =
+          typeof window !== "undefined" ? window.location.protocol : undefined;
+        const normalized = normalizeBuyerNotificationsResponse(res, {
+          currentHost,
+          currentProtocol,
+          rootHost,
+        });
         hasSyncedUnreadRef.current = true;
         setState(normalized);
       } catch (err) {
@@ -382,7 +388,7 @@ export function SiteNotificationSheet({
                     )}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         {!item.isRead && (
                           <span
                             className="size-2 shrink-0 rounded-full bg-brand"
@@ -392,6 +398,9 @@ export function SiteNotificationSheet({
                         <StatusBadge tone={categoryTone(item.category)}>
                           {getNotificationCategoryLabel(item.category)}
                         </StatusBadge>
+                        {item.siteLabel && (
+                          <StatusBadge tone="neutral">{item.siteLabel}</StatusBadge>
+                        )}
                       </div>
                       {item.createdAt && (
                         <span className="text-[11px] text-muted-foreground tabular-nums">

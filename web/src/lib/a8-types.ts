@@ -182,6 +182,40 @@ export function formatLookupRateLimitMessage(retryAfterHeader?: string | null): 
 export const ORDER_LOOKUP_NOT_FOUND_MESSAGE =
   "Không tìm thấy đơn hàng khớp mã đơn hàng và số điện thoại nhận hàng. Vui lòng kiểm tra lại thông tin.";
 
+export interface OrderLookupFieldErrors {
+  orderCode?: string;
+  phone?: string;
+}
+
+export type ValidateOrderLookupResult =
+  { ok: true; orderCode: string; phone: string } | { ok: false; errors: OrderLookupFieldErrors };
+
+/**
+ * Validates public order-lookup inputs per field so an invalid phone never flags a valid order code.
+ */
+export function validateOrderLookupInput(
+  orderCode: string,
+  phone: string
+): ValidateOrderLookupResult {
+  const cleanCode = orderCode.trim();
+  const cleanPhone = phone.trim();
+  const digits = cleanPhone.replace(/\D/g, "");
+  const errors: OrderLookupFieldErrors = {};
+
+  if (cleanCode.length < 3) {
+    errors.orderCode = "Vui lòng nhập mã đơn hàng nhận được trong email hoặc mục Đơn hàng của tôi.";
+  }
+  if (digits.length < 8) {
+    errors.phone =
+      "Vui lòng nhập số điện thoại người nhận đã dùng khi đặt hàng (tối thiểu 8 chữ số).";
+  }
+
+  if (errors.orderCode || errors.phone) {
+    return { ok: false, errors };
+  }
+  return { ok: true, orderCode: cleanCode, phone: cleanPhone };
+}
+
 /**
  * Maps public order lookup HTTP status / error code strictly to Vietnamese user messages.
  * Never surfaces raw English backend `error.message` strings (W4).

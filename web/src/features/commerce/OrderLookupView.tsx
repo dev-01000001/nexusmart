@@ -8,12 +8,14 @@ import { api } from "@/lib/api";
 import { formatCarrierLabel, formatDateTimeVi, formatSignedVnd, formatVnd } from "@/lib/format";
 import {
   ORDER_LOOKUP_NOT_FOUND_MESSAGE,
+  type OrderLookupFieldErrors,
   type OrderLookupResponse,
   type PublicOrderSummary,
   buildPublicOrderDiscountLines,
   formatLookupRateLimitMessage,
   formatPublicOrderArea,
   translateOrderLookupError,
+  validateOrderLookupInput,
 } from "@/lib/a8-types";
 import {
   getOrderStatusInfo,
@@ -84,7 +86,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
   const lookupFormRef = useRef<HTMLFormElement | null>(null);
   const [orderCode, setOrderCode] = useState("");
   const [phone, setPhone] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<OrderLookupFieldErrors>({});
   const [errorPulse, setErrorPulse] = useState(0);
   const [lookupState, setLookupState] = useState<LookupResultState>({ kind: "idle" });
   const [recentOrders, setRecentOrders] = useState<OrderView[]>([]);
@@ -192,22 +194,15 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
 
   const handleLookupSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanCode = orderCode.trim();
-    const digits = phone.replace(/\D/g, "");
-    if (cleanCode.length < 3) {
-      setFormError("Vui lòng nhập mã đơn hàng nhận được trong email hoặc mục Đơn hàng của tôi.");
+    const check = validateOrderLookupInput(orderCode, phone);
+    if (!check.ok) {
+      setFieldErrors(check.errors);
+      setLookupState({ kind: "idle" });
       setErrorPulse((n) => n + 1);
       return;
     }
-    if (digits.length < 8) {
-      setFormError(
-        "Vui lòng nhập số điện thoại người nhận đã dùng khi đặt hàng (tối thiểu 8 chữ số)."
-      );
-      setErrorPulse((n) => n + 1);
-      return;
-    }
-    setFormError(null);
-    void runLookup(cleanCode, phone.trim());
+    setFieldErrors({});
+    void runLookup(check.orderCode, check.phone);
   };
 
   const renderHeroHead = (lead: string) => (
@@ -295,7 +290,10 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
               className="space-y-4"
             >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field data-shake-target="" data-invalid={Boolean(formError) || undefined}>
+                <Field
+                  data-shake-target=""
+                  data-invalid={Boolean(fieldErrors.orderCode) || undefined}
+                >
                   <FieldLabel htmlFor="lookup-code">Mã đơn hàng</FieldLabel>
                   <Input
                     id="lookup-code"
@@ -303,19 +301,24 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                     type="text"
                     autoComplete="off"
                     className="h-11 bg-background text-base sm:h-10 sm:text-sm"
-                    aria-invalid={Boolean(formError) || undefined}
-                    aria-describedby={formError ? "lookup-code-error" : undefined}
+                    aria-invalid={Boolean(fieldErrors.orderCode) || undefined}
+                    aria-describedby={fieldErrors.orderCode ? "lookup-code-error" : undefined}
                     value={orderCode}
                     onChange={(e) => {
                       setOrderCode(e.target.value);
-                      if (formError) setFormError(null);
+                      if (fieldErrors.orderCode) {
+                        setFieldErrors((prev) => ({ ...prev, orderCode: undefined }));
+                      }
                     }}
                     placeholder="Ví dụ: NM-2026..."
                     disabled={isSubmitting}
                   />
+                  {fieldErrors.orderCode && (
+                    <FieldError id="lookup-code-error">{fieldErrors.orderCode}</FieldError>
+                  )}
                 </Field>
 
-                <Field data-shake-target="" data-invalid={Boolean(formError) || undefined}>
+                <Field data-shake-target="" data-invalid={Boolean(fieldErrors.phone) || undefined}>
                   <FieldLabel htmlFor="lookup-phone">Số điện thoại người nhận</FieldLabel>
                   <Input
                     id="lookup-phone"
@@ -323,20 +326,23 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                     type="tel"
                     autoComplete="tel"
                     className="h-11 bg-background text-base sm:h-10 sm:text-sm"
-                    aria-invalid={Boolean(formError) || undefined}
-                    aria-describedby={formError ? "lookup-code-error" : undefined}
+                    aria-invalid={Boolean(fieldErrors.phone) || undefined}
+                    aria-describedby={fieldErrors.phone ? "lookup-phone-error" : undefined}
                     value={phone}
                     onChange={(e) => {
                       setPhone(e.target.value);
-                      if (formError) setFormError(null);
+                      if (fieldErrors.phone) {
+                        setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                      }
                     }}
                     placeholder="0912 486 305"
                     disabled={isSubmitting}
                   />
+                  {fieldErrors.phone && (
+                    <FieldError id="lookup-phone-error">{fieldErrors.phone}</FieldError>
+                  )}
                 </Field>
               </div>
-
-              {formError && <FieldError id="lookup-code-error">{formError}</FieldError>}
 
               <Button
                 type="submit"
@@ -369,7 +375,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                           const nextPhone = o.buyerPhone || phone || user?.phone || "";
                           setOrderCode(o.orderCode);
                           if (nextPhone) setPhone(nextPhone);
-                          setFormError(null);
+                          setFieldErrors({});
                           if (nextPhone.replace(/\D/g, "").length >= 8) {
                             void runLookup(o.orderCode, nextPhone);
                           }
