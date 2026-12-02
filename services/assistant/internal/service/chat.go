@@ -433,10 +433,8 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 					metricRecorded = true
 				} else {
 					res, metricRecorded = s.executeChatHandoffTool(ctx, cc, convID, req.Messages, tc.Arguments)
-					if res.OK {
-						cp := res
-						turnHandoffResult = &cp
-					}
+					cp := res
+					turnHandoffResult = &cp
 				}
 			} else {
 				res = s.tools.Execute(ctx, cc, tc.Name, tc.Arguments)

@@ -70,8 +70,16 @@ func (s *Service) handoff(ctx context.Context, cc tools.CallContext, req Handoff
 	}
 	cc.ShopID = shopID
 
-	// Verify ownership of any supplied conversation_id before linking a ticket to it.
+	// Validate UUID format and ownership of any supplied conversation_id before linking a ticket to it.
 	convID := strings.TrimSpace(req.ConversationID)
+	if convID != "" {
+		if _, err := uuid.Parse(convID); err != nil {
+			s.logger.WarnContext(ctx, "handoff received non-UUID conversation_id; clearing conversation link",
+				slog.String("shop_id", shopID),
+			)
+			convID = ""
+		}
+	}
 	if convID != "" && s.store != nil {
 		if existingConv, err := s.store.GetConversation(ctx, convID); err == nil && existingConv != nil {
 			if existingConv.UserID != cc.UserID || existingConv.ShopID != shopID {
@@ -89,42 +97,107 @@ func (s *Service) handoff(ctx context.Context, cc tools.CallContext, req Handoff
 		}
 	}
 
+	buildDedupResult := func(existing *store.HandoffTicket) *HandoffResult {
+		withinHours, estimatedResp := s.businessHoursEstimate()
+		chatConvID := strings.TrimSpace(existing.ChatConversationID)
+		ticketStatus := strings.TrimSpace(existing.Status)
+		if ticketStatus == "" {
+			ticketStatus = "open"
+		}
+		if !withinHours {
+			ticketStatus = "queued_offline"
+		} else if chatConvID != "" && ticketStatus == "queued_offline" {
+			// Existing ticket created after-hours already has a real chat room; now inside business hours.
+			ticketStatus = "connected"
+		}
+		return &HandoffResult{
+			TicketID:            existing.ID,
+			TicketCode:          FormatHandoffTicketCode(existing.ID),
+			ConversationID:      chatConvID,
+			ChatConversationID:  chatConvID,
+			ShopID:              existing.ShopID,
+			Summary:             existing.Summary,
+			Status:              ticketStatus,
+			WithinBusinessHours: withinHours,
+			EstimatedResponse:   estimatedResp,
+		}
+	}
+
+	lookupRecent := func() *store.HandoffTicket {
+		if s.store == nil {
+			return nil
+		}
+		since := s.now().UTC().Add(-handoffDedupWindow)
+		existing, err := s.store.FindRecentOpenHandoffTicket(ctx, cc.UserID, shopID, since)
+		if err != nil {
+			if !errors.Is(err, store.ErrNotFound) {
+				s.logger.WarnContext(ctx, "failed to look up recent handoff ticket",
+					slog.String("shop_id", shopID),
+					slog.String("error", err.Error()),
+				)
+			}
+			return nil
+		}
+		return existing
+	}
+
 	// Cross-replica deduplication: reuse a recent non-closed ticket for (user_id, shop_id)
 	// within handoffDedupWindow so repeated text requests or button clicks never create
 	// duplicate tickets or post duplicate summary messages into shop chat.
-	if s.store != nil {
-		since := s.now().UTC().Add(-handoffDedupWindow)
-		existing, err := s.store.FindRecentOpenHandoffTicket(ctx, cc.UserID, shopID, since)
-		if err != nil && !errors.Is(err, store.ErrNotFound) {
-			s.logger.WarnContext(ctx, "failed to look up recent handoff ticket",
-				slog.String("shop_id", shopID),
-				slog.String("error", err.Error()),
-			)
-		} else if err == nil && existing != nil {
-			withinHours, estimatedResp := s.businessHoursEstimate()
-			ticketStatus := strings.TrimSpace(existing.Status)
-			if ticketStatus == "" {
-				ticketStatus = "open"
+	if existing := lookupRecent(); existing != nil {
+		return buildDedupResult(existing), false, nil
+	}
+
+	// Serialize concurrent creation per (user_id, shop_id) via short-TTL lock
+	// (Redis SET NX when available; skipped cleanly when no locker is configured).
+	if s.handoffLock != nil {
+		var (
+			lockToken string
+			acquired  bool
+		)
+		deadline := time.Now().Add(handoffLockWaitMax)
+		for {
+			tok, ok, lErr := s.handoffLock.AcquireHandoffLock(ctx, cc.UserID, shopID, handoffLockTTL)
+			if lErr != nil {
+				s.logger.WarnContext(ctx, "handoff lock unavailable; proceeding without lock",
+					slog.String("shop_id", shopID),
+					slog.String("error", lErr.Error()),
+				)
+				break
 			}
-			if !withinHours {
-				ticketStatus = "queued_offline"
+			if ok {
+				lockToken = tok
+				acquired = true
+				break
 			}
-			chatConvID := strings.TrimSpace(existing.ChatConversationID)
-			outConvID := chatConvID
-			if outConvID == "" {
-				outConvID = strings.TrimSpace(existing.ConversationID)
+			if existing := lookupRecent(); existing != nil {
+				return buildDedupResult(existing), false, nil
 			}
-			return &HandoffResult{
-				TicketID:            existing.ID,
-				TicketCode:          FormatHandoffTicketCode(existing.ID),
-				ConversationID:      outConvID,
-				ChatConversationID:  chatConvID,
-				ShopID:              existing.ShopID,
-				Summary:             existing.Summary,
-				Status:              ticketStatus,
-				WithinBusinessHours: withinHours,
-				EstimatedResponse:   estimatedResp,
-			}, false, nil
+			if time.Now().After(deadline) {
+				return nil, false, newDomainErr(ErrRateLimited, "HANDOFF_IN_PROGRESS", "Yêu cầu kết nối nhân viên hỗ trợ đang được xử lý. Vui lòng thử lại sau giây lát.", 3)
+			}
+			timer := time.NewTimer(handoffLockPollInterval)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return nil, false, ctx.Err()
+			case <-timer.C:
+			}
+		}
+		if acquired {
+			defer func() {
+				relCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				defer cancel()
+				if rErr := s.handoffLock.ReleaseHandoffLock(relCtx, cc.UserID, shopID, lockToken); rErr != nil {
+					s.logger.WarnContext(relCtx, "failed to release handoff lock",
+						slog.String("shop_id", shopID),
+						slog.String("error", rErr.Error()),
+					)
+				}
+			}()
+			if existing := lookupRecent(); existing != nil {
+				return buildDedupResult(existing), false, nil
+			}
 		}
 	}
 
@@ -201,17 +274,12 @@ func (s *Service) handoff(ctx context.Context, cc tools.CallContext, req Handoff
 		}
 	}
 
-	outConvID := chatConvID
-	if outConvID == "" {
-		outConvID = convID
-	}
-
 	s.recordUsageLog(ctx, cc.UserID, shopID, "handoff", modelName, usage, time.Since(start).Milliseconds(), 0, false, "")
 
 	return &HandoffResult{
 		TicketID:            ticketID,
 		TicketCode:          FormatHandoffTicketCode(ticketID),
-		ConversationID:      outConvID,
+		ConversationID:      chatConvID,
 		ChatConversationID:  chatConvID,
 		ShopID:              shopID,
 		Summary:             summary,

@@ -106,18 +106,19 @@ func newDomainErr(kind error, code, msg string, retryAfterSec int64) error {
 
 // Deps configures dependencies for Service.
 type Deps struct {
-	Config      config.Config
-	LLM         llm.Provider
-	FallbackLLM llm.Provider
-	Guardrail   guardrail.Engine
-	Tools       tools.Executor
-	Products    retriever.ProductRetriever
-	Policies    policy.Retriever
-	Quota       quota.Manager
-	Store       store.Store
-	Metrics     *Metrics
-	Logger      *slog.Logger
-	Now         func() time.Time
+	Config        config.Config
+	LLM           llm.Provider
+	FallbackLLM   llm.Provider
+	Guardrail     guardrail.Engine
+	Tools         tools.Executor
+	Products      retriever.ProductRetriever
+	Policies      policy.Retriever
+	Quota         quota.Manager
+	Store         store.Store
+	HandoffLocker HandoffLocker
+	Metrics       *Metrics
+	Logger        *slog.Logger
+	Now           func() time.Time
 }
 
 // Service implements all AI assistant capabilities: SSE chat with RAG & tool calling,
@@ -133,6 +134,7 @@ type Service struct {
 	policies    policy.Retriever
 	quota       quota.Manager
 	store       store.Store
+	handoffLock HandoffLocker
 	metrics     *Metrics
 	logger      *slog.Logger
 	now         func() time.Time
@@ -181,6 +183,7 @@ func New(deps Deps) *Service {
 		policies:    deps.Policies,
 		quota:       deps.Quota,
 		store:       deps.Store,
+		handoffLock: deps.HandoffLocker,
 		metrics:     m,
 		logger:      log,
 		now:         nowFn,

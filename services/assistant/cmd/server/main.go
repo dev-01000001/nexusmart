@@ -170,17 +170,18 @@ func run() error {
 	assistantMetrics := service.NewMetrics(prometheus.DefaultRegisterer)
 
 	svc := service.New(service.Deps{
-		Config:      cfg,
-		LLM:         primaryLLM,
-		FallbackLLM: fallbackLLM,
-		Guardrail:   guard,
-		Tools:       toolReg,
-		Products:    prodRet,
-		Policies:    polRet,
-		Quota:       quotaMgr,
-		Store:       dataStore,
-		Metrics:     assistantMetrics,
-		Logger:      log,
+		Config:        cfg,
+		LLM:           primaryLLM,
+		FallbackLLM:   fallbackLLM,
+		Guardrail:     guard,
+		Tools:         toolReg,
+		Products:      prodRet,
+		Policies:      polRet,
+		Quota:         quotaMgr,
+		Store:         dataStore,
+		HandoffLocker: service.NewRedisHandoffLocker(rdb),
+		Metrics:       assistantMetrics,
+		Logger:        log,
 	})
 
 	// 4. Optional NATS JetStream consumer for asynchronous review summarization.

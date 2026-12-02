@@ -54,16 +54,20 @@ func TestEmbeddedMigrationsPresent(t *testing.T) {
 	sqlText := string(raw)
 	for _, want := range []string{
 		"DO $$",
-		"information_schema.columns",
-		"column_name = 'last_human_sender_role'",
-		"pg_indexes",
-		"indexname = 'idx_chat_conversations_shop_unreplied'",
+		"pg_advisory_xact_lock(",
+		"to_regclass('chat_conversations')",
+		"pg_attribute",
+		"attname = 'last_human_sender_role'",
+		"ADD COLUMN IF NOT EXISTS",
+		"pg_index",
+		"idx.relname = 'idx_chat_conversations_shop_unreplied'",
+		"CREATE INDEX IF NOT EXISTS",
 	} {
 		if !strings.Contains(sqlText, want) {
 			t.Errorf("000002_last_human_sender_role.sql missing %q", want)
 		}
 	}
-	if strings.Contains(strings.ToUpper(sqlText), "ADD COLUMN IF NOT EXISTS") {
-		t.Errorf("000002_last_human_sender_role.sql must guard ADD COLUMN via information_schema.columns instead of ADD COLUMN IF NOT EXISTS")
+	if strings.Contains(sqlText, "current_schema()") {
+		t.Errorf("000002_last_human_sender_role.sql must NOT rely on current_schema() (breaks when search_path has another leading schema)")
 	}
 }

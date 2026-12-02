@@ -328,3 +328,178 @@ func TestTurn19Item3_AllReasonCallSitesInAppAndEmail(t *testing.T) {
 		})
 	}
 }
+
+func TestRun9Item2_ShipmentUpdatePrefixesLocalization(t *testing.T) {
+	table := []struct {
+		name      string
+		in        string
+		want      string
+		forbidden []string
+	}{
+		{"Shipment update returned", "Shipment update: returned", "Cập nhật vận đơn: Đã hoàn về kho", []string{"Shipment", "returned"}},
+		{"Shipment update delivered", "Shipment update: delivered", "Cập nhật vận đơn: Giao thành công", []string{"Shipment", "delivered"}},
+		{"Shipment update failed", "Shipment update: failed", "Cập nhật vận đơn: Giao thất bại", []string{"Shipment", "failed"}},
+		{"Shipment update delivering", "Shipment update: delivering", "Cập nhật vận đơn: Đang vận chuyển", []string{"Shipment", "delivering"}},
+		{"Shipment update cancelled", "Shipment update: cancelled", "Cập nhật vận đơn: Đã hủy vận đơn", []string{"Shipment", "cancelled"}},
+		{"Shipment update unknown status omitted", "Shipment update: custom_mystery_state", "", []string{"Shipment", "custom_mystery_state"}},
+		{"Return shipment VN prefix delivered", "Cập nhật vận đơn trả hàng: delivered", "Cập nhật vận đơn trả hàng: Hàng trả đã về kho cửa hàng", []string{"delivered"}},
+		{"Return shipment VN prefix returned", "Cập nhật vận đơn trả hàng: returned", "Cập nhật vận đơn trả hàng: Hàng trả đã hoàn lại người gửi", []string{"returned"}},
+		{"Return shipment VN prefix failed", "Cập nhật vận đơn trả hàng: failed", "Cập nhật vận đơn trả hàng: Lấy hoặc giao hàng trả không thành công", []string{"failed"}},
+		{"Return shipment VN prefix delivering", "Cập nhật vận đơn trả hàng: delivering", "Cập nhật vận đơn trả hàng: Hàng trả đang vận chuyển về cửa hàng", []string{"delivering"}},
+		{"Return shipment VN prefix cancelled", "Cập nhật vận đơn trả hàng: cancelled", "Cập nhật vận đơn trả hàng: Đã hủy vận đơn trả hàng", []string{"cancelled"}},
+		{"Return shipment VN prefix unknown status omitted", "Cập nhật vận đơn trả hàng: mystery_hold", "", []string{"mystery_hold"}},
+		{"Return shipment EN prefix unknown status omitted", "Return shipment update: mystery_hold", "", []string{"Return", "mystery_hold"}},
+	}
+	for _, tc := range table {
+		t.Run(tc.name, func(t *testing.T) {
+			got := localizeReason(tc.in)
+			if got != tc.want {
+				t.Errorf("localizeReason(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+			for _, bad := range tc.forbidden {
+				if strings.Contains(got, bad) {
+					t.Errorf("localizeReason(%q) = %q leaked %q", tc.in, got, bad)
+				}
+			}
+		})
+	}
+
+	// End-to-end ProcessEvent verification on order.returned and order.return_updated.
+	repo := newMemRepo()
+	mail := &recordingMailer{}
+	resolver := &stubUserResolver{
+		emails:     map[string]string{"buyer-1": "buyer1@nexusmart.local", "seller-1": "seller1@nexusmart.local"},
+		shopOwners: map[string]string{"shop-1": "seller-1"},
+	}
+	svc := NewNotificationService(repo, mail, resolver, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ctx := context.Background()
+
+	t.Run("order.returned with 'Shipment update: returned' translates in-app and email", func(t *testing.T) {
+		beforeN, beforeM := len(repo.notifs), len(mail.sent)
+		raw, _ := json.Marshal(map[string]any{
+			"order_id":   "ord-r9-1",
+			"order_code": "NM-20261202-R901",
+			"buyer_id":   "buyer-1",
+			"shop_id":    "shop-1",
+			"reason":     "Shipment update: returned",
+		})
+		if _, err := svc.ProcessEvent(ctx, "order.returned", Envelope{EventID: "evt-r9-returned", EventType: "order.returned", Payload: raw}); err != nil {
+			t.Fatalf("ProcessEvent: %v", err)
+		}
+		for _, text := range []string{repo.notifs[beforeN].Body, mail.sent[beforeM].Body} {
+			if !strings.Contains(text, "Lý do: Cập nhật vận đơn: Đã hoàn về kho") {
+				t.Errorf("expected translated shipment update reason, got %q", text)
+			}
+			if strings.Contains(text, "Shipment update") || strings.Contains(text, "returned") {
+				t.Errorf("leaked raw English shipment update: %q", text)
+			}
+		}
+	})
+
+	t.Run("order.returned with unknown 'Shipment update: mystery_state' omits Lý do", func(t *testing.T) {
+		beforeN, beforeM := len(repo.notifs), len(mail.sent)
+		raw, _ := json.Marshal(map[string]any{
+			"order_id":   "ord-r9-2",
+			"order_code": "NM-20261202-R902",
+			"buyer_id":   "buyer-1",
+			"shop_id":    "shop-1",
+			"reason":     "Shipment update: mystery_state",
+		})
+		if _, err := svc.ProcessEvent(ctx, "order.returned", Envelope{EventID: "evt-r9-returned-unk", EventType: "order.returned", Payload: raw}); err != nil {
+			t.Fatalf("ProcessEvent: %v", err)
+		}
+		for _, text := range []string{repo.notifs[beforeN].Body, mail.sent[beforeM].Body} {
+			if strings.Contains(text, "Lý do:") || strings.Contains(text, "mystery_state") {
+				t.Errorf("unknown status must omit Lý do completely, got %q", text)
+			}
+		}
+	})
+
+	t.Run("order.return_updated with 'Cập nhật vận đơn trả hàng: delivered' translates in-app and email", func(t *testing.T) {
+		beforeN, beforeM := len(repo.notifs), len(mail.sent)
+		raw, _ := json.Marshal(map[string]any{
+			"return_request_id": "rr-r9-1",
+			"order_id":          "ord-r9-3",
+			"order_code":        "NM-20261202-R903",
+			"buyer_id":          "buyer-1",
+			"shop_id":           "shop-1",
+			"status":            "RETURNED_TO_SELLER",
+			"reason":            "Cập nhật vận đơn trả hàng: delivered",
+		})
+		if _, err := svc.ProcessEvent(ctx, "order.return_updated", Envelope{EventID: "evt-r9-retupd", EventType: "order.return_updated", Payload: raw}); err != nil {
+			t.Fatalf("ProcessEvent: %v", err)
+		}
+		for _, text := range []string{repo.notifs[beforeN].Body, mail.sent[beforeM].Body} {
+			if !strings.Contains(text, "Lý do: Cập nhật vận đơn trả hàng: Hàng trả đã về kho cửa hàng") {
+				t.Errorf("expected translated return shipment status, got %q", text)
+			}
+			if strings.Contains(text, "delivered") {
+				t.Errorf("leaked raw English status: %q", text)
+			}
+		}
+	})
+}
+
+func TestManager07_OrderConfirmedSellerWording(t *testing.T) {
+	repo := newMemRepo()
+	mail := &recordingMailer{}
+	resolver := &stubUserResolver{
+		emails:     map[string]string{"buyer-m07": "buyer@nexusmart.local", "seller-m07": "seller@nexusmart.local"},
+		shopOwners: map[string]string{"shop-m07": "seller-m07"},
+	}
+	svc := NewNotificationService(repo, mail, resolver, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name   string
+		evtID  string
+		method string
+	}{
+		{"COD", "evt-m07-cod", "COD"},
+		{"Online VietQR", "evt-m07-vietqr", "VIETQR"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			beforeN, beforeM := len(repo.notifs), len(mail.sent)
+			raw, _ := json.Marshal(map[string]any{
+				"order_id":          "ord-" + tc.evtID,
+				"order_code":        "NM-20261202-" + tc.name,
+				"buyer_id":          "buyer-m07",
+				"shop_id":           "shop-m07",
+				"payment_method":    tc.method,
+				"total_payable_vnd": 350000,
+			})
+			if _, err := svc.ProcessEvent(ctx, "order.confirmed", Envelope{EventID: tc.evtID, EventType: "order.confirmed", Payload: raw}); err != nil {
+				t.Fatalf("ProcessEvent: %v", err)
+			}
+			var foundSellerNotif bool
+			for _, n := range repo.notifs[beforeN:] {
+				if n.UserID != "seller-m07" {
+					continue
+				}
+				foundSellerNotif = true
+				if !strings.Contains(n.Body, "Vui lòng chuẩn bị hàng.") {
+					t.Errorf("seller in-app body = %q, want 'Vui lòng chuẩn bị hàng.'", n.Body)
+				}
+				if strings.Contains(n.Body, "Vui lòng xác nhận và chuẩn bị hàng") {
+					t.Errorf("seller in-app body still has old wording: %q", n.Body)
+				}
+			}
+			if !foundSellerNotif {
+				t.Fatalf("expected seller in-app notification for %s", tc.name)
+			}
+			var foundSellerEmail bool
+			for _, m := range mail.sent[beforeM:] {
+				if m.To != "seller@nexusmart.local" {
+					continue
+				}
+				foundSellerEmail = true
+				if !strings.Contains(m.Body, "Vui lòng chuẩn bị hàng.") || strings.Contains(m.Body, "Vui lòng xác nhận và chuẩn bị hàng") {
+					t.Errorf("seller email body unexpected: %q", m.Body)
+				}
+			}
+			if !foundSellerEmail {
+				t.Fatalf("expected seller email for %s", tc.name)
+			}
+		})
+	}
+}

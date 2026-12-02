@@ -1009,11 +1009,11 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		var buyerBody, sellerBody string
 		if isCOD(p.PaymentMethod) {
 			buyerBody = fmt.Sprintf("Đơn hàng %s đã xác nhận (thanh toán khi nhận hàng: %s) và đang chờ cửa hàng chuẩn bị.", code, amount)
-			sellerBody = fmt.Sprintf("Cửa hàng có đơn hàng mới %s (thanh toán khi nhận hàng: %s). Vui lòng xác nhận và chuẩn bị hàng.", code, amount)
+			sellerBody = fmt.Sprintf("Cửa hàng có đơn hàng mới %s (thanh toán khi nhận hàng: %s). Vui lòng chuẩn bị hàng.", code, amount)
 		} else {
 			methodLabel := paymentMethodLabel(p.PaymentMethod)
 			buyerBody = fmt.Sprintf("Đơn hàng %s đã xác nhận (%s, tổng thanh toán %s) và đang chờ cửa hàng chuẩn bị.", code, methodLabel, amount)
-			sellerBody = fmt.Sprintf("Cửa hàng có đơn hàng mới %s (%s, tổng thanh toán %s). Vui lòng xác nhận và chuẩn bị hàng.", code, methodLabel, amount)
+			sellerBody = fmt.Sprintf("Cửa hàng có đơn hàng mới %s (%s, tổng thanh toán %s). Vui lòng chuẩn bị hàng.", code, methodLabel, amount)
 		}
 		deliveries := []recipientDelivery{{
 			role:               "buyer",
@@ -1078,7 +1078,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			return nil, fmt.Errorf("%w: invalid order.preparing payload", ErrMalformedPayload)
 		}
 		code := orderLabel(p.OrderCode, p.OrderID)
-		body := fmt.Sprintf("Người bán đang chuẩn bị đơn hàng %s.", code)
+		body := fmt.Sprintf("Cửa hàng đang chuẩn bị đơn hàng %s.", code)
 		return &eventPlan{
 			cacheOrder: &store.OrderParticipant{
 				OrderID:          p.OrderID,
@@ -2703,50 +2703,64 @@ func normalizeRefundApprovalStatus(raw string) string {
 	return strings.TrimPrefix(s, "REFUND_STATUS_")
 }
 
-func shipmentStatusLabel(status string) string {
+func knownShipmentStatusLabel(status string) (string, bool) {
 	switch strings.ToUpper(strings.TrimSpace(status)) {
 	case "CREATED":
-		return "Đã tạo vận đơn"
+		return "Đã tạo vận đơn", true
 	case "PICKING":
-		return "Đang lấy hàng"
+		return "Đang lấy hàng", true
 	case "DELIVERING":
-		return "Đang vận chuyển"
+		return "Đang vận chuyển", true
 	case "DELIVERED":
-		return "Giao thành công"
+		return "Giao thành công", true
 	case "FAILED":
-		return "Giao thất bại"
+		return "Giao thất bại", true
 	case "RETURNING":
-		return "Đang hoàn hàng"
+		return "Đang hoàn hàng", true
 	case "RETURNED":
-		return "Đã hoàn về kho"
-	case "CANCELLED":
-		return "Đã hủy vận đơn"
+		return "Đã hoàn về kho", true
+	case "CANCELLED", "CANCELED":
+		return "Đã hủy vận đơn", true
 	default:
-		return "Đang cập nhật"
+		return "", false
+	}
+}
+
+func shipmentStatusLabel(status string) string {
+	if label, ok := knownShipmentStatusLabel(status); ok {
+		return label
+	}
+	return "Đang cập nhật"
+}
+
+func knownReturnShipmentStatusLabel(status string) (string, bool) {
+	switch strings.ToUpper(strings.TrimSpace(status)) {
+	case "CREATED":
+		return "Đã tạo vận đơn trả hàng", true
+	case "PICKING":
+		return "Đang lấy hàng trả", true
+	case "DELIVERING":
+		return "Hàng trả đang vận chuyển về cửa hàng", true
+	case "DELIVERED":
+		return "Hàng trả đã về kho cửa hàng", true
+	case "FAILED":
+		return "Lấy hoặc giao hàng trả không thành công", true
+	case "RETURNING":
+		return "Hàng trả đang được hoàn lại người gửi", true
+	case "RETURNED":
+		return "Hàng trả đã hoàn lại người gửi", true
+	case "CANCELLED", "CANCELED":
+		return "Đã hủy vận đơn trả hàng", true
+	default:
+		return "", false
 	}
 }
 
 func returnShipmentStatusLabel(status string) string {
-	switch strings.ToUpper(strings.TrimSpace(status)) {
-	case "CREATED":
-		return "Đã tạo vận đơn trả hàng"
-	case "PICKING":
-		return "Đang lấy hàng trả"
-	case "DELIVERING":
-		return "Hàng trả đang vận chuyển về cửa hàng"
-	case "DELIVERED":
-		return "Hàng trả đã về kho cửa hàng"
-	case "FAILED":
-		return "Lấy hoặc giao hàng trả không thành công"
-	case "RETURNING":
-		return "Hàng trả đang được hoàn lại người gửi"
-	case "RETURNED":
-		return "Hàng trả đã hoàn lại người gửi"
-	case "CANCELLED":
-		return "Đã hủy vận đơn trả hàng"
-	default:
-		return "Đang cập nhật vận đơn trả hàng"
+	if label, ok := knownReturnShipmentStatusLabel(status); ok {
+		return label
 	}
+	return "Đang cập nhật vận đơn trả hàng"
 }
 
 func carrierLabel(code string) string {
@@ -2887,10 +2901,24 @@ func localizeReason(raw string) string {
 		if strings.HasPrefix(lower, "escalated automatically: return shipment could not be cancelled and remained unsynced after ") {
 			return "Tự động chuyển khiếu nại lên quản trị viên: không thể hủy vận đơn trả hàng sau nhiều lần gia hạn"
 		}
-		for _, prefix := range []string{"synced return shipment status from shipping service:", "return shipment update:"} {
+		if strings.HasPrefix(lower, "shipment update:") {
+			_, rawStatus, _ := strings.Cut(trimmed, ":")
+			if label, ok := knownShipmentStatusLabel(rawStatus); ok {
+				return "Cập nhật vận đơn: " + label
+			}
+			return ""
+		}
+		for _, prefix := range []string{
+			"synced return shipment status from shipping service:",
+			"return shipment update:",
+			"cập nhật vận đơn trả hàng:",
+		} {
 			if strings.HasPrefix(lower, prefix) {
-				rawStatus := strings.TrimSpace(trimmed[len(prefix):])
-				return "Cập nhật vận đơn trả hàng: " + returnShipmentStatusLabel(rawStatus)
+				_, rawStatus, _ := strings.Cut(trimmed, ":")
+				if label, ok := knownReturnShipmentStatusLabel(rawStatus); ok {
+					return "Cập nhật vận đơn trả hàng: " + label
+				}
+				return ""
 			}
 		}
 		// Suppress only technical reasons: (a) containing raw UUID, (b) single-word snake/kebab

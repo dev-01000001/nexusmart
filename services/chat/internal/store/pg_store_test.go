@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -234,5 +235,122 @@ func testMigration000002IsolatedSchema(ctx context.Context, t *testing.T, pool *
 	}
 	if role != "" {
 		t.Fatalf("2nd/3rd pass of 000002 must be a no-op (not re-run backfill UPDATE), got %q", role)
+	}
+
+	// Non-default search_path check (run9 #10): leading empty schema != table schema must still detect column/index via to_regclass.
+	leadSchemaName := "chat_lead_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
+	safeLeadSchema := pgx.Identifier{leadSchemaName}.Sanitize()
+	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+safeLeadSchema); err != nil {
+		t.Fatalf("create leading empty schema %s: %v", leadSchemaName, err)
+	}
+	defer func() {
+		_, _ = conn.Exec(context.Background(), "SET search_path TO public")
+		_, _ = conn.Exec(context.Background(), "DROP SCHEMA IF EXISTS "+safeLeadSchema+" CASCADE")
+	}()
+	if _, err := conn.Exec(ctx, "SET search_path TO "+safeLeadSchema+", "+safeSchema); err != nil {
+		t.Fatalf("set multi-schema search_path: %v", err)
+	}
+	if _, err := conn.Exec(ctx, string(mig002)); err != nil {
+		t.Fatalf("apply 000002 with leading empty schema in search_path: %v", err)
+	}
+
+	// Concurrent 2-replica startup check (run9 #10): two connections applying 000002 simultaneously on a fresh 000001 schema.
+	testMigration000002ConcurrentStart(ctx, t, pool, string(mig001), string(mig002))
+}
+
+func testMigration000002ConcurrentStart(ctx context.Context, t *testing.T, pool *pgxpool.Pool, mig001, mig002 string) {
+	t.Helper()
+
+	schemaName := "chat_conc_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
+	safeSchema := pgx.Identifier{schemaName}.Sanitize()
+
+	setupConn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire setup conn: %v", err)
+	}
+	defer setupConn.Release()
+
+	if _, err := setupConn.Exec(ctx, "CREATE SCHEMA "+safeSchema); err != nil {
+		t.Fatalf("create concurrent test schema: %v", err)
+	}
+	defer func() {
+		_, _ = setupConn.Exec(context.Background(), "SET search_path TO public")
+		_, _ = setupConn.Exec(context.Background(), "DROP SCHEMA IF EXISTS "+safeSchema+" CASCADE")
+	}()
+	if _, err := setupConn.Exec(ctx, "SET search_path TO "+safeSchema); err != nil {
+		t.Fatalf("set setup search_path: %v", err)
+	}
+	if _, err := setupConn.Exec(ctx, mig001); err != nil {
+		t.Fatalf("apply 000001 in concurrent schema: %v", err)
+	}
+	convID := uuid.NewString()
+	if _, err := setupConn.Exec(ctx, `
+		INSERT INTO chat_conversations (id, buyer_id, shop_id, last_message_seq, last_message_sender_role)
+		VALUES ($1, 'buyer-conc', 'shop-conc', 2, 'seller')
+	`, convID); err != nil {
+		t.Fatalf("seed concurrent conversation: %v", err)
+	}
+	if _, err := setupConn.Exec(ctx, `
+		INSERT INTO chat_messages (id, conversation_id, seq, sender_id, sender_role, kind, body, is_auto_reply)
+		VALUES
+			($1, $2, 1, 'buyer-conc', 'buyer', 'text', 'Xin chào', FALSE),
+			($3, $2, 2, 'shop:shop-conc', 'seller', 'text', 'Auto reply', TRUE)
+	`, uuid.NewString(), convID, uuid.NewString()); err != nil {
+		t.Fatalf("seed concurrent messages: %v", err)
+	}
+
+	c1, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire conn 1: %v", err)
+	}
+	defer func() {
+		_, _ = c1.Exec(context.Background(), "SET search_path TO public")
+		c1.Release()
+	}()
+	c2, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire conn 2: %v", err)
+	}
+	defer func() {
+		_, _ = c2.Exec(context.Background(), "SET search_path TO public")
+		c2.Release()
+	}()
+	if _, err := c1.Exec(ctx, "SET search_path TO "+safeSchema); err != nil {
+		t.Fatalf("set c1 search_path: %v", err)
+	}
+	if _, err := c2.Exec(ctx, "SET search_path TO "+safeSchema); err != nil {
+		t.Fatalf("set c2 search_path: %v", err)
+	}
+
+	startGate := make(chan struct{})
+	var (
+		wg   sync.WaitGroup
+		errs [2]error
+	)
+	conns := []*pgxpool.Conn{c1, c2}
+	for i := 0; i < 2; i++ {
+		idx := i
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-startGate
+			_, errs[idx] = conns[idx].Exec(ctx, mig002)
+		}()
+	}
+	close(startGate)
+	wg.Wait()
+
+	for i, execErr := range errs {
+		if execErr != nil {
+			t.Fatalf("concurrent replica %d failed applying 000002: %v", i, execErr)
+		}
+	}
+
+	var role string
+	if err := setupConn.QueryRow(ctx, `SELECT last_human_sender_role FROM chat_conversations WHERE id = $1`, convID).Scan(&role); err != nil {
+		t.Fatalf("query backfilled role after concurrent migration: %v", err)
+	}
+	if role != RoleBuyer {
+		t.Fatalf("concurrent backfill last_human_sender_role = %q, want %q", role, RoleBuyer)
 	}
 }

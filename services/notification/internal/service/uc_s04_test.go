@@ -61,8 +61,11 @@ func TestUCS04_OrderPreparingNotification(t *testing.T) {
 	if bn.Link != "https://gomsuprep.nexusmart.vn/orders/ord-prep-1" {
 		t.Errorf("buyer link = %q, want https://gomsuprep.nexusmart.vn/orders/ord-prep-1", bn.Link)
 	}
-	if !strings.Contains(bn.Body, "Người bán đang chuẩn bị đơn hàng NM-2026-PREP1") {
-		t.Errorf("buyer body = %q, want to contain %q", bn.Body, "Người bán đang chuẩn bị đơn hàng NM-2026-PREP1")
+	if !strings.Contains(bn.Body, "Cửa hàng đang chuẩn bị đơn hàng NM-2026-PREP1") {
+		t.Errorf("buyer body = %q, want to contain %q", bn.Body, "Cửa hàng đang chuẩn bị đơn hàng NM-2026-PREP1")
+	}
+	if strings.Contains(bn.Body, "Người bán") {
+		t.Errorf("buyer body must use 'Cửa hàng', not 'Người bán': %q", bn.Body)
 	}
 
 	// Same channels as order.shipped: buyer gets email too; seller gets nothing.
