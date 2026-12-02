@@ -83,9 +83,9 @@ export const ORDER_STATUS_INFO: Record<GatewayOrderStatus, StatusMeta> = {
     description: "Yêu cầu trả hàng/hoàn tiền của bạn đã được gửi và đang chờ cửa hàng xử lý.",
   },
   RETURNED: {
-    label: GATEWAY_ORDER_STATUS_LABELS.RETURNED,
+    label: "Trả hàng/Hoàn tiền",
     tone: "neutral",
-    description: "Đơn hàng đã hoàn tất thủ tục trả hàng.",
+    description: "Đơn hàng đã được xử lý trả hàng/hoàn tiền.",
   },
 };
 
@@ -98,7 +98,7 @@ export const ORDER_FILTER_TABS: Array<{ key: "" | GatewayOrderStatus; label: str
   { key: "DELIVERED", label: "Đã giao" },
   { key: "COMPLETED", label: "Hoàn tất" },
   { key: "RETURN_REQUESTED", label: "Yêu cầu trả hàng" },
-  { key: "RETURNED", label: "Đã trả hàng" },
+  { key: "RETURNED", label: "Trả hàng/Hoàn tiền" },
   { key: "CANCELLED", label: "Đã hủy" },
 ];
 
@@ -253,6 +253,9 @@ export function getPaymentStatusInfo(
     return { label: "Thu hộ khi giao", tone: "neutral" };
   }
   if (status === "SUCCEEDED" || status === "PAID") {
+    if (ordStatus === "RETURNED") {
+      return { label: "Đang hoàn tiền", tone: "warn" };
+    }
     return { label: "Đã thanh toán", tone: "pos" };
   }
   if (status === "FAILED") {
@@ -1310,7 +1313,7 @@ export function getTimelineEventTitle(
       ) {
         return "Đã hoàn tiền";
       }
-      return "Hoàn tất trả hàng";
+      return "Đã chấp thuận trả hàng/hoàn tiền";
     }
     default:
       return "Cập nhật trạng thái đơn hàng";

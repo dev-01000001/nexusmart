@@ -14,6 +14,7 @@ import {
   orderHasFlashSaleItem,
 } from "./orderView.ts";
 import {
+  ORDER_FILTER_TABS,
   collapseConsecutivePublicTimeline,
   getBuyerOrderDetailStatusMeta,
   getOrderStatusInfo,
@@ -383,7 +384,7 @@ test("maps real gateway COD payment_status (PENDING/CANCELLED/DELIVERED), carrie
   assert.equal(fallbackCarrier.carrier, undefined);
 
   // RETURNED and SHIPPING use unified GATEWAY_ORDER_STATUS_LABELS
-  assert.equal(getOrderStatusInfo("RETURNED").label, "Đã trả hàng");
+  assert.equal(getOrderStatusInfo("RETURNED").label, "Trả hàng/Hoàn tiền");
   assert.equal(getOrderStatusInfo("SHIPPING").label, "Đang giao");
   assert.equal(getOrderStatusInfo("DELIVERED").label, "Đã giao");
 });
@@ -1042,14 +1043,15 @@ test("qa-order4-06: pending refund keeps REFUNDING labels (never 'Đã hoàn ti�
     { label: "Đã hoàn tiền", tone: "neutral" }
   );
 
-  // orders.status = RETURNED alone (e.g. /track-order or /orders without return/refund context) NEVER implies "Đã hoàn tiền"
+  // orders.status = RETURNED with prepaid SUCCEEDED (awaiting refund settlement, e.g. /orders or /track-order)
+  // shows "Đang hoàn tiền" (warn), NEVER "Đã hoàn tiền" and NEVER "Đã thanh toán"
   assert.deepEqual(getPaymentStatusInfo("SUCCEEDED", "VIETQR", "RETURNED"), {
-    label: "Đã thanh toán",
-    tone: "pos",
+    label: "Đang hoàn tiền",
+    tone: "warn",
   });
   assert.deepEqual(getPaymentStatusInfo("SUCCEEDED", "ZALOPAY", "RETURNED"), {
-    label: "Đã thanh toán",
-    tone: "pos",
+    label: "Đang hoàn tiền",
+    tone: "warn",
   });
   assert.deepEqual(getPaymentStatusInfo("SUCCEEDED", "COD", "RETURNED"), {
     label: "Đã thu hộ COD",
@@ -1074,7 +1076,7 @@ test("qa-order4-06: pending refund keeps REFUNDING labels (never 'Đã hoàn ti�
     isRefundOnly: false,
     refunds: pendingBankRefund,
   });
-  assert.equal(detailRefundingPhysical.label, "Đã trả hàng");
+  assert.equal(detailRefundingPhysical.label, "Trả hàng/Hoàn tiền");
   assert.doesNotMatch(detailRefundingPhysical.description, /Đã hoàn tiền/i);
 
   const detailRefundedOnly = getBuyerOrderDetailStatusMeta("RETURNED", {
@@ -1272,4 +1274,69 @@ test("qa-order4-07: isRefundOnlyReturn hides return-shipping milestones and repl
   );
   assert.equal(mappedPhysicalReturn.timeline[0].title, "Đã hoàn tất trả hàng");
   assert.equal(mappedPhysicalReturn.timeline[0].note, "Hàng trả đã được cửa hàng nhận lại.");
+});
+
+test("qa-recheck5-02: shared orderMeta helpers use neutral 'Trả hàng/Hoàn tiền' label, 'Đang hoàn tiền' for unpaid-refund prepaid RETURNED orders, and neutral approval timeline title", () => {
+  // Neutral RETURNED order label & filter tab per glossary:105
+  assert.equal(getOrderStatusInfo("RETURNED").label, "Trả hàng/Hoàn tiền");
+  assert.equal(ORDER_FILTER_TABS.find((t) => t.key === "RETURNED")?.label, "Trả hàng/Hoàn tiền");
+
+  // List-level payment status (without returnRequest): prepaid RETURNED + SUCCEEDED/PAID -> "Đang hoàn tiền" (warn)
+  assert.deepEqual(getPaymentStatusInfo("SUCCEEDED", "VIETQR", "RETURNED"), {
+    label: "Đang hoàn tiền",
+    tone: "warn",
+  });
+  assert.deepEqual(getPaymentStatusInfo("PAID", "ZALOPAY", "RETURNED"), {
+    label: "Đang hoàn tiền",
+    tone: "warn",
+  });
+  // Once settled (REFUNDED) -> "Đã hoàn tiền"
+  assert.deepEqual(getPaymentStatusInfo("REFUNDED", "VIETQR", "RETURNED"), {
+    label: "Đã hoàn tiền",
+    tone: "neutral",
+  });
+  // Unpaid COD RETURNED stays "Không thu hộ"
+  assert.deepEqual(getPaymentStatusInfo("PENDING", "COD", "RETURNED"), {
+    label: "Không thu hộ",
+    tone: "neutral",
+  });
+  assert.deepEqual(getPaymentStatusInfo("CANCELLED", "COD", "RETURNED"), {
+    label: "Không thu hộ",
+    tone: "neutral",
+  });
+
+  // getTimelineEventTitle default for RETURNED is neutral approval title, never "Hoàn tất trả hàng"
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "RETURN_REQUESTED",
+      to_status: "RETURNED",
+      note: "Seller accepted refund without return shipment",
+    }),
+    "Đã chấp thuận trả hàng/hoàn tiền"
+  );
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "RETURN_REQUESTED",
+      to_status: "RETURNED",
+      note: "",
+    }),
+    "Đã chấp thuận trả hàng/hoàn tiền"
+  );
+  // Settled refund notes keep "Đã hoàn tiền"
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "RETURNED",
+      to_status: "RETURNED",
+      note: "Refund rf-1 processed: 537000 VND (Order return refund)",
+    }),
+    "Đã hoàn tiền"
+  );
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "RETURNED",
+      to_status: "RETURNED",
+      note: "Return refund and compensations completed",
+    }),
+    "Đã hoàn tiền"
+  );
 });

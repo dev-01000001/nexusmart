@@ -2185,9 +2185,16 @@ export function CheckoutClient({
                   {!addressDone ? (
                     <p className="text-xs text-muted-foreground">Chọn sau khi nhập địa chỉ.</p>
                   ) : !paymentOpen ? (
-                    <p className="text-sm text-muted-foreground">
-                      {PAYMENT_METHOD_COPY[paymentMethod].title}
-                    </p>
+                    <div className="space-y-0.5">
+                      <p className="text-sm text-muted-foreground">
+                        {PAYMENT_METHOD_COPY[paymentMethod].title}
+                      </p>
+                      {paymentMethod === "COD" && codShippingNote && !quotesPending && (
+                        <p className="text-xs text-muted-foreground tabular-nums lg:hidden">
+                          {codShippingNote}
+                        </p>
+                      )}
+                    </div>
                   ) : null}
                 </div>
               </div>
@@ -2281,6 +2288,14 @@ export function CheckoutClient({
                                 </>
                               )}
                             </span>
+                            {methodKey === "COD" &&
+                              selected &&
+                              codShippingNote &&
+                              !quotesPending && (
+                                <span className="text-xs font-medium text-foreground tabular-nums lg:hidden">
+                                  {codShippingNote}
+                                </span>
+                              )}
                             {!allowed && reason && (
                               <span className="text-xs font-medium text-destructive">{reason}</span>
                             )}
