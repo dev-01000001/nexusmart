@@ -566,8 +566,8 @@ func TestMockProvider_Turn1GroundedRendering(t *testing.T) {
 			t.Errorf("must not leak raw UUID or double period in %q", outTicket)
 		}
 		outUUIDTicketOnly := runTurn1("handoff_to_agent", `{"ok":true,"data":{"ticket_id":"97e5ef7b-0f75-4da8-babf-624723ca3676","status":"queued_offline"}}`)
-		if !strings.Contains(outUUIDTicketOnly, "#HT-23CA3676") || strings.Contains(outUUIDTicketOnly, "97e5ef7b") {
-			t.Errorf("expected UUID ticket_id formatted as #HT-23CA3676 without raw UUID in %q", outUUIDTicketOnly)
+		if strings.Contains(outUUIDTicketOnly, "97e5ef7b") || !strings.Contains(outUUIDTicketOnly, "Đã ghi nhận chờ phản hồi") {
+			t.Errorf("must not leak raw UUID ticket_id and must localize status in %q", outUUIDTicketOnly)
 		}
 		outUUIDConvOnly := runTurn1("handoff_to_agent", `{"ok":true,"data":{"conversation_id":"5ac8378c-16d9-4567-9902-89af6c884e4d","status":"connected"}}`)
 		if strings.Contains(outUUIDConvOnly, "5ac8378c") {

@@ -1390,36 +1390,6 @@ func sanitizeMockDisplayLabel(raw string) string {
 	return trimmed
 }
 
-func formatMockHandoffTicketCode(raw string) string {
-	clean := strings.TrimSpace(raw)
-	if clean == "" {
-		return ""
-	}
-	if _, err := uuid.Parse(clean); err == nil {
-		hexOnly := strings.ReplaceAll(clean, "-", "")
-		if len(hexOnly) >= 8 {
-			return "#HT-" + strings.ToUpper(hexOnly[len(hexOnly)-8:])
-		}
-	}
-	if len(clean) >= 3 && len(clean) <= 24 {
-		valid := true
-		for i := 0; i < len(clean); i++ {
-			c := clean[i]
-			if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '#' || c == '_' || c == '-') {
-				valid = false
-				break
-			}
-		}
-		if valid {
-			if strings.HasPrefix(clean, "#") {
-				return clean
-			}
-			return "#" + clean
-		}
-	}
-	return ""
-}
-
 func renderHandoff(okVal, requiresAuth bool, errMsg string, data map[string]any) string {
 	if requiresAuth {
 		return "Bạn cần đăng nhập để kết nối và chuyển tiếp hội thoại tới nhân viên hỗ trợ."
@@ -1431,10 +1401,7 @@ func renderHandoff(okVal, requiresAuth bool, errMsg string, data map[string]any)
 		return fmt.Sprintf("Hiện chưa thể chuyển tiếp yêu cầu tới nhân viên hỗ trợ (%s). Vui lòng thử lại sau ít phút.", errMsg)
 	}
 
-	ticketCode := firstNonEmpty(
-		strVal(data["ticket_code"]),
-		formatMockHandoffTicketCode(strVal(data["ticket_id"])),
-	)
+	ticketCode := sanitizeMockDisplayLabel(strVal(data["ticket_code"]))
 	est := strings.TrimSuffix(
 		firstNonEmpty(strVal(data["estimated_response"]), "trong khung giờ làm việc 08:00 – 22:00"),
 		".",
