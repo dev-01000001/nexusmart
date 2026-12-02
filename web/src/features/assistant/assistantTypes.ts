@@ -223,7 +223,7 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   CANCELLED: "Đã hủy",
   RETURN_REQUESTED: "Yêu cầu trả hàng",
   RETURN_APPROVED: "Đã duyệt trả hàng",
-  RETURNED: "Đã trả hàng",
+  RETURNED: "Trả hàng/Hoàn tiền",
   REFUNDED: "Đã hoàn tiền",
 };
 

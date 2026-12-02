@@ -83,7 +83,7 @@ export const ORDER_STATUS_INFO: Record<GatewayOrderStatus, StatusMeta> = {
     description: "Yêu cầu trả hàng/hoàn tiền của bạn đã được gửi và đang chờ cửa hàng xử lý.",
   },
   RETURNED: {
-    label: "Trả hàng/Hoàn tiền",
+    label: GATEWAY_ORDER_STATUS_LABELS.RETURNED,
     tone: "neutral",
     description: "Đơn hàng đã được xử lý trả hàng/hoàn tiền.",
   },

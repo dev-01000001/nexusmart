@@ -420,7 +420,7 @@ export const GATEWAY_ORDER_STATUS_LABELS: Record<GatewayOrderStatus, string> = {
   COMPLETED: "Hoàn tất",
   CANCELLED: "Đã hủy",
   RETURN_REQUESTED: "Yêu cầu trả hàng/hoàn tiền",
-  RETURNED: "Đã trả hàng",
+  RETURNED: "Trả hàng/Hoàn tiền",
 };
 
 export const GATEWAY_SHIPMENT_STATUS_LABELS: Record<string, string> = {

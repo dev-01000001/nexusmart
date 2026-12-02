@@ -430,7 +430,7 @@ test("getAdminOrderStatusMeta localizes every proto OrderStatus enum value into 
     RETURN_APPROVED: { label: "Đã duyệt trả hàng", tone: "warning" },
     RETURN_REJECTED: { label: "Từ chối trả hàng", tone: "negative" },
     RETURNING: { label: "Đang hoàn hàng", tone: "warning" },
-    RETURNED: { label: "Đã trả hàng", tone: "negative" },
+    RETURNED: { label: "Trả hàng/Hoàn tiền", tone: "negative" },
     REFUNDED: { label: "Đã hoàn tiền", tone: "positive" },
     UNSPECIFIED: { label: "Đang xử lý", tone: "neutral" },
   };

@@ -316,7 +316,7 @@ test("extractToolCardData parses real gateway orderDTO with total_payable_vnd, c
 
   // Zero payable order (fully discounted) must display 0, not subtotal_vnd; fallback route must be real `/orders`.
   assert.equal(listResult.orders[1].totalVnd, 0);
-  assert.equal(listResult.orders[1].statusLabel, "Đã trả hàng");
+  assert.equal(listResult.orders[1].statusLabel, "Trả hàng/Hoàn tiền");
   assert.equal(listResult.orders[1].href, "/orders");
 
   // Single order shape (`data.order`) with PENDING status
@@ -343,7 +343,7 @@ test("extractToolCardData parses real gateway orderDTO with total_payable_vnd, c
 
   assert.equal(getAssistantOrderStatusLabel("PENDING"), "Chờ thanh toán");
   assert.equal(getAssistantOrderStatusLabel("PREPARING"), "Đang chuẩn bị");
-  assert.equal(getAssistantOrderStatusLabel("RETURNED"), "Đã trả hàng");
+  assert.equal(getAssistantOrderStatusLabel("RETURNED"), "Trả hàng/Hoàn tiền");
 });
 
 test("extractToolCardData maps real search_policies /policies/* citations to real site /policies route", () => {
