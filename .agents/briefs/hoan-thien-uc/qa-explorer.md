@@ -66,9 +66,20 @@ liệu giữa các màn (giỏ ↔ checkout ↔ đơn ↔ email ↔ thông báo 
   `/seller` thẻ "Tổng giá trị đơn hàng" ghi số đơn hợp lệ; `/admin/disputes` 390 không cắt mã đơn; tên shop thay UUID ở quản trị; trợ lý: câu hỏi ("giá mã SKU X bao nhiêu",
   "thêm SKU X được không") KHÔNG thêm giỏ, "mã SALE50"/mã vận đơn KHÔNG thành SKU, "mua GML-AT02-B4" sau khi trợ lý liệt kê thì thêm đúng.
 
+## Đợt 6 (02/12 tối, bản 5f465e8d = prod) — người mua ít được đi + giao diện 8 mẫu + soát lại bản sửa run12/qa-ops4
+- `qa-buyer6` (người mua, 390 trước rồi 1440): tài khoản (sổ địa chỉ thêm/sửa/xoá/mặc định, đổi mật khẩu, cài đặt thông báo, OTP SĐT), tìm kiếm (gợi ý, lịch sử
+  theo TỪNG cửa hàng — lịch sử shop A không hiện ở shop B, xoá lịch sử), lọc/sắp xếp danh mục, trang mã giảm giá (lưu mã → dùng ở checkout), đánh giá sau nhận hàng,
+  chat với người bán (gửi SP/đơn), trợ lý (câu hỏi không dấu "?" như "Làm sao thêm SKU X vào giỏ", "Cho hỏi …" KHÔNG thêm giỏ), giỏ nhiều SKU + đổi số lượng vượt tồn,
+  `/track-order`. Soát lại run12: danh sách `/orders` — đơn COD đã trả hàng chờ hoàn tiền và đơn VietQR đã thanh toán rồi huỷ phải hiện "Đang hoàn tiền" (không "Đã thu hộ COD"/"Đã thanh toán"),
+  tải lại chi tiết đơn hoàn tiền không cần gửi trả vẫn không nói "cửa hàng đã nhận lại hàng"; soát lại qa-ops4: người bán ẩn SP ⇒ site hết hiện NGAY (≤ vài giây, không đợi 30s),
+  PDP SP ngừng kinh doanh không gợi ý lại chính nó, nút "Mua ưu đãi (…)" Flash Sale 390 không tràn (cần quản trị mở khung + người bán đăng ký + duyệt nếu chưa có khung đang mở).
+- `qa-site6` (giao diện, KHÔNG đặt hàng): 8 mẫu site (gồm 2 mẫu nền tối `sport-active`, `luxury-maison`) ở 390/768/1440 — trang chủ, danh sách SP, PDP, giỏ, checkout (tới bước
+  chọn thanh toán, không bấm đặt), đăng nhập, tài khoản, đơn hàng, tìm kiếm modal, menu mobile, chuông thông báo, trợ lý/chat dock: chữ đọc được trên nền tối (tương phản),
+  không tràn ngang, đúng 1 h1, nút icon có nhãn, vùng chạm ≥ 40px, overlay (Sheet/Dialog/Popover) đúng tông nền tối, không chữ tiếng Anh/UUID, font đúng mẫu.
+  Người bán: đổi mẫu ở `/seller/site` + xem trước + xuất bản ⇒ site đổi ngay. Dùng shop RIÊNG (không dùng shop của qa-buyer6).
+
 ## Đã biết / ngoài phạm vi — KHÔNG báo
-- Người mua chưa tải ảnh lên được (chỉ dán URL) ở avatar/đổi trả/đánh giá/chat. Thông báo đơn của shop dùng tên miền riêng không có nút "Xem chi tiết"
-  khi xem từ shop khác (đang sửa). Thông báo cũ tạo trước 12:30 hôm nay có link `https://…:43000` (lỗi cấu hình dev đã sửa) — chỉ xét thông báo mới.
+- Người mua chưa tải ảnh lên được (chỉ dán URL) ở avatar/đổi trả/đánh giá/chat. (Nút "Xem chi tiết" thông báo shop tên miền riêng đã sửa 513b1a83.) Thông báo cũ tạo trước 12:30 hôm nay có link `https://…:43000` (lỗi cấu hình dev đã sửa) — chỉ xét thông báo mới.
 - Lọc "lý do" ở nhật ký và tìm ở hàng đợi đối soát chỉ lọc trong trang (có nhãn).
 - Tính năng đặc tả ghi THIẾU hẳn (yêu thích SP backend, theo dõi shop, báo cáo vi phạm, xoá tài khoản, Google login, tìm bằng ảnh, biên nhận PDF,
   nhân viên shop, trả lời đánh giá, điểm phạt shop, hàng đợi CSKH, banner trang chủ sàn) — không báo là lỗi.
