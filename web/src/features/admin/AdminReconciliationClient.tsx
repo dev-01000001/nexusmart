@@ -6,6 +6,7 @@ import {
   AlertCircle,
   Banknote,
   ClipboardCheck,
+  Copy,
   Download,
   FileSpreadsheet,
   Info,
@@ -123,6 +124,7 @@ import {
   formatReconciliationNote,
   formatReconciliationProviderLabel,
   formatReconciliationReason,
+  formatReconciliationRefDisplay,
   getReconciliationSourceTypeLabelVi,
   paginateCodItems,
   validateCodCsvFile,
@@ -368,6 +370,47 @@ function ReconciliationContent({
     () => filterReconciliationQueueItems(queueItems, queueSearch),
     [queueItems, queueSearch]
   );
+
+  const copyReferenceId = (value: string, label = "mã tham chiếu") => {
+    const clean = value.trim();
+    if (!clean) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard
+        .writeText(clean)
+        .then(() => showToast(`Đã sao chép ${label}.`))
+        .catch(() => showToast("Không thể sao chép. Vui lòng chọn mã để sao chép thủ công."));
+    }
+  };
+
+  const renderCopyableRef = (
+    raw: string | null | undefined,
+    label = "mã tham chiếu",
+    onlyButtonWhenShortened = false
+  ) => {
+    const info = formatReconciliationRefDisplay(raw);
+    if (!info.full) return EMPTY_DASH;
+    return (
+      <span className="inline-flex max-w-full items-center gap-1 align-middle">
+        <span className="tabular-nums" title={info.full}>
+          {info.display}
+        </span>
+        {!onlyButtonWhenShortened || info.shortened ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              copyReferenceId(info.full, label);
+            }}
+            aria-label={`Sao chép ${label} đầy đủ`}
+            title={`Sao chép ${label} đầy đủ`}
+            className="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          >
+            <Copy className="size-3" aria-hidden="true" />
+          </button>
+        ) : null}
+      </span>
+    );
+  };
   const [queueAction, setQueueAction] = useState<GatewayReconciliationAction>("ASSIGN");
   const [queuePaymentId, setQueuePaymentId] = useState("");
   const [queueNote, setQueueNote] = useState("");
@@ -1362,23 +1405,50 @@ function ReconciliationContent({
                                   }
                                 >
                                   <TableCell className="font-medium tabular-nums">
-                                    <button
-                                      type="button"
-                                      className="text-left focus-visible:underline focus-visible:outline-none"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setDrawerTarget({
-                                          kind: "recon",
-                                          item,
-                                          runId: report.run_id,
-                                        });
-                                      }}
-                                    >
-                                      {item.payment_id || EMPTY_DASH}
-                                    </button>
+                                    {(() => {
+                                      const payRef = formatReconciliationRefDisplay(
+                                        item.payment_id
+                                      );
+                                      if (!payRef.full) return EMPTY_DASH;
+                                      return (
+                                        <span className="inline-flex items-center gap-1">
+                                          <button
+                                            type="button"
+                                            className="text-left focus-visible:underline focus-visible:outline-none"
+                                            title={payRef.full}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setDrawerTarget({
+                                                kind: "recon",
+                                                item,
+                                                runId: report.run_id,
+                                              });
+                                            }}
+                                          >
+                                            {payRef.display}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              copyReferenceId(payRef.full, "mã giao dịch nội bộ");
+                                            }}
+                                            aria-label="Sao chép mã giao dịch nội bộ đầy đủ"
+                                            title="Sao chép mã giao dịch nội bộ đầy đủ"
+                                            className="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                                          >
+                                            <Copy className="size-3" aria-hidden="true" />
+                                          </button>
+                                        </span>
+                                      );
+                                    })()}
                                   </TableCell>
                                   <TableCell className="tabular-nums">
-                                    {item.provider_tx_id || EMPTY_DASH}
+                                    {renderCopyableRef(
+                                      item.provider_tx_id,
+                                      "mã tham chiếu cổng",
+                                      true
+                                    )}
                                   </TableCell>
                                   <TableCell>
                                     {channelMeta ? (
@@ -2041,8 +2111,8 @@ function ReconciliationContent({
                     type="search"
                     value={queueSearch}
                     onChange={(e) => setQueueSearch(e.target.value)}
-                    placeholder="Tìm số tiền, SĐT, mã đơn gần đúng..."
-                    aria-label="Tìm giao dịch không khớp theo số tiền, SĐT hoặc mã đơn"
+                    placeholder="Tìm số tiền, số điện thoại, mã đơn gần đúng..."
+                    aria-label="Tìm giao dịch không khớp theo số tiền, số điện thoại hoặc mã đơn"
                     className="h-9 bg-card pl-8"
                   />
                 </div>
@@ -2115,16 +2185,25 @@ function ReconciliationContent({
                             >
                               <TableCell className="whitespace-normal">
                                 <div className="font-medium text-foreground tabular-nums">
-                                  {item.tracking_code ||
-                                    item.provider_tx_id ||
-                                    item.id.slice(0, 10)}
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                  {formatReconciliationProviderLabel(
-                                    item.provider,
-                                    item.source_type
+                                  {renderCopyableRef(
+                                    item.tracking_code || item.provider_tx_id || item.id,
+                                    "mã tham chiếu",
+                                    true
                                   )}
-                                  {item.order_ref ? ` · ${item.order_ref}` : ""}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+                                  <span>
+                                    {formatReconciliationProviderLabel(
+                                      item.provider,
+                                      item.source_type
+                                    )}
+                                  </span>
+                                  {item.order_ref ? (
+                                    <>
+                                      <span>·</span>
+                                      {renderCopyableRef(item.order_ref, "mã tham chiếu đơn")}
+                                    </>
+                                  ) : null}
                                 </div>
                               </TableCell>
                               <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
@@ -2172,7 +2251,11 @@ function ReconciliationContent({
                       return (
                         <IndexRowCard
                           key={item.id}
-                          title={item.tracking_code || item.provider_tx_id || item.id.slice(0, 10)}
+                          title={
+                            formatReconciliationRefDisplay(
+                              item.tracking_code || item.provider_tx_id || item.id
+                            ).display
+                          }
                           badge={
                             <StatusBadge tone={pillToneToStatusTone(meta.tone)}>
                               {meta.label}
@@ -3229,10 +3312,10 @@ function ReconciliationContent({
                 {drawerTarget.kind === "recon" ? (
                   <DetailGrid>
                     <DetailItem label="Mã giao dịch nội bộ" numeric>
-                      {drawerTarget.item.payment_id || EMPTY_DASH}
+                      {renderCopyableRef(drawerTarget.item.payment_id, "mã giao dịch nội bộ")}
                     </DetailItem>
                     <DetailItem label="Mã tham chiếu cổng" numeric>
-                      {drawerTarget.item.provider_tx_id || EMPTY_DASH}
+                      {renderCopyableRef(drawerTarget.item.provider_tx_id, "mã tham chiếu cổng")}
                     </DetailItem>
                     <DetailItem label="Số tiền nội bộ" numeric>
                       {formatVnd(drawerTarget.item.local_amount_vnd)}
@@ -3281,10 +3364,13 @@ function ReconciliationContent({
                         {formatVnd(drawerTarget.item.actual_amount_vnd)}
                       </DetailItem>
                       <DetailItem label="Mã giao dịch dự kiến" numeric>
-                        {drawerTarget.item.expected_payment_id || EMPTY_DASH}
+                        {renderCopyableRef(
+                          drawerTarget.item.expected_payment_id,
+                          "mã giao dịch dự kiến"
+                        )}
                       </DetailItem>
                       <DetailItem label="Tham chiếu đơn" numeric>
-                        {drawerTarget.item.order_ref || EMPTY_DASH}
+                        {renderCopyableRef(drawerTarget.item.order_ref, "mã tham chiếu đơn")}
                       </DetailItem>
                       {drawerTarget.item.notes ? (
                         <DetailItem label="Ghi chú" wide>

@@ -41,6 +41,7 @@ import {
   formatReconciliationNote,
   formatReconciliationProviderLabel,
   formatReconciliationReason,
+  formatReconciliationRefDisplay,
   getReconciliationSourceTypeLabelVi,
   sanitizeCsvCell,
 } from "./codReconciliationHelper.ts";
@@ -900,4 +901,25 @@ test("UC-PAY03 + UC-PAY07: reconciliation CSV builders emit UTF-8 BOM, integer V
     formatReconciliationProviderLabel("mock_express", "cod_file").includes("mock_express"),
     false
   );
+
+  // qa-ops3-11: *_mock providers map to friendly Vietnamese labels and long/UUID refs shorten with full value kept
+  assert.equal(formatReconciliationProviderLabel("vietqr_mock"), "VietQR (thử nghiệm)");
+  assert.equal(formatReconciliationProviderLabel("zalopay_mock"), "ZaloPay (thử nghiệm)");
+  assert.equal(formatReconciliationProviderLabel("sepay_mock"), "SePay (VietQR) (thử nghiệm)");
+
+  assert.deepEqual(formatReconciliationRefDisplay("5a3a160b-5115-49b5-83d6-ead66c16d9d1"), {
+    display: "#5a3a160b",
+    full: "5a3a160b-5115-49b5-83d6-ead66c16d9d1",
+    shortened: true,
+  });
+  assert.deepEqual(formatReconciliationRefDisplay("261202_3006b74f909f4fdd9b7c2af25dfc18db"), {
+    display: "261202_3006b...18db",
+    full: "261202_3006b74f909f4fdd9b7c2af25dfc18db",
+    shortened: true,
+  });
+  assert.deepEqual(formatReconciliationRefDisplay("GHN-B05EDF2FEB56"), {
+    display: "GHN-B05EDF2FEB56",
+    full: "GHN-B05EDF2FEB56",
+    shortened: false,
+  });
 });

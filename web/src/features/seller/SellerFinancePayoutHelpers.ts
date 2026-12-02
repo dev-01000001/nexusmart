@@ -105,6 +105,30 @@ export function formatLedgerAccountLabel(accountCode: string | null | undefined)
   return LEDGER_ACCOUNT_EXACT_LABELS[normalized] ?? "Khác";
 }
 
+const LEDGER_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ORDER_CODE_IN_DESC_RE = /\b((?:NM|ORD)-[A-Z0-9-]+)\b/i;
+
+/**
+ * Formats a seller ledger `reference_id` for display without exposing raw 36-char UUIDs.
+ * When `reference_id` is a UUID and `description` already contains a human order code (`NM-...`),
+ * displays that order code; otherwise shows a compact 8-char code `#xxxxxxxx`.
+ */
+export function formatSellerLedgerReferenceId(
+  referenceId: string | null | undefined,
+  description?: string | null
+): string {
+  const cleanId = (referenceId ?? "").trim();
+  if (!cleanId) return "";
+  if (!LEDGER_UUID_RE.test(cleanId)) {
+    return cleanId;
+  }
+  const match = ORDER_CODE_IN_DESC_RE.exec((description ?? "").trim());
+  if (match?.[1]) {
+    return match[1].toUpperCase();
+  }
+  return `#${cleanId.slice(0, 8)}`;
+}
+
 const LEDGER_REFERENCE_TYPE_LABELS: Record<string, string> = {
   payment_vietqr: "Thanh toán VietQR",
   payment_cod: "Thanh toán COD",

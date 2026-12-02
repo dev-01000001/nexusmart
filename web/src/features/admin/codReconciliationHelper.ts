@@ -6,16 +6,51 @@ export const UTF8_BOM = "\uFEFF";
 
 const RECON_PROVIDER_LABELS: Readonly<Record<string, string>> = {
   vietqr: GATEWAY_PAYMENT_METHOD_LABELS.VIETQR,
+  vietqr_mock: "VietQR (thử nghiệm)",
   sepay: "SePay (VietQR)",
   payos: "payOS (VietQR)",
   zalopay: GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY,
+  zalopay_mock: "ZaloPay (thử nghiệm)",
   cod: GATEWAY_PAYMENT_METHOD_LABELS.COD,
   mock: "Mô phỏng (Mock)",
 };
 
+const RECON_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface ReconciliationRefDisplay {
+  display: string;
+  full: string;
+  shortened: boolean;
+}
+
 /**
- * Formats reconciliation provider / carrier codes (`vietqr`, `sepay`, `payos`, `ghn`,
- * `ghtk`, `mock_express`) into readable Vietnamese labels without leaking raw snake_case.
+ * Shortens raw 36-char UUIDs (and long opaque reference tokens without spaces) for compact
+ * table display while preserving `full` so accountants can copy the complete ID.
+ */
+export function formatReconciliationRefDisplay(
+  raw: string | null | undefined
+): ReconciliationRefDisplay {
+  const clean = (raw ?? "").trim();
+  if (!clean) {
+    return { display: "", full: "", shortened: false };
+  }
+  if (RECON_UUID_RE.test(clean)) {
+    return { display: `#${clean.slice(0, 8)}`, full: clean, shortened: true };
+  }
+  if (clean.length >= 28 && !/\s/.test(clean)) {
+    return {
+      display: `${clean.slice(0, 12)}...${clean.slice(-4)}`,
+      full: clean,
+      shortened: true,
+    };
+  }
+  return { display: clean, full: clean, shortened: false };
+}
+
+/**
+ * Formats reconciliation provider / carrier codes (`vietqr`, `vietqr_mock`, `zalopay_mock`,
+ * `sepay`, `payos`, `ghn`, `ghtk`, `mock_express`) into readable Vietnamese labels without
+ * leaking raw snake_case.
  */
 export function formatReconciliationProviderLabel(
   provider: string | null | undefined,
@@ -32,6 +67,13 @@ export function formatReconciliationProviderLabel(
   }
   if (RECON_PROVIDER_LABELS[key]) {
     return RECON_PROVIDER_LABELS[key];
+  }
+  if (key.endsWith("_mock")) {
+    const baseKey = key.slice(0, -"_mock".length);
+    const baseLabel = RECON_PROVIDER_LABELS[baseKey] || formatCarrierLabel(baseKey);
+    if (baseLabel) {
+      return `${baseLabel} (thử nghiệm)`;
+    }
   }
   return formatCarrierLabel(raw);
 }

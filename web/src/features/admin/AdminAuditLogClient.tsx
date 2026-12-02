@@ -353,7 +353,7 @@ function AuditLogContent({
                 maxLength={AUDIT_ACTION_MAX_LENGTH}
                 value={action}
                 onChange={(e) => setAction(e.target.value)}
-                placeholder="Tiền tố hành động (VD: admin.shop.)"
+                placeholder="Tiền tố hành động (ví dụ: admin.shop.)"
                 className="bg-card"
               />
             </Field>

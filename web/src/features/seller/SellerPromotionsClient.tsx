@@ -73,6 +73,7 @@ import type {
 import {
   buildSellerVoucherUpdatePayload,
   canEditVoucherField,
+  formatDeletedSkuDisplay,
   getFlashItemStatusMeta,
   parseUiState,
   VOUCHER_STATUS_META,
@@ -273,12 +274,13 @@ export function SellerPromotionsClient({
     return sellerFlashItems.map((item) => {
       const win = flashWindowById.get(item.flash_sale_id);
       const info = skuById.get(item.sku_id);
+      const deletedSku = info ? null : formatDeletedSkuDisplay(item.sku_id);
       return {
         item,
-        windowName: win?.name ?? item.flash_sale_id,
+        windowName: win?.name ?? `Khung giờ #${item.flash_sale_id.slice(0, 8)}`,
         windowStatus: win ? flashStatusOf(win, nowMs) : ("upcoming" as const),
-        productName: info?.product.name ?? `SKU ${item.sku_id}`,
-        skuCode: info?.sku.sku_code ?? item.sku_id,
+        productName: info?.product.name ?? deletedSku!.productName,
+        skuCode: info?.sku.sku_code ?? deletedSku!.shortCode,
         originalPrice: item.original_price_vnd || info?.sku.price_vnd || 0,
         thumb: info?.sku.image_url || info?.product.images?.[0] || null,
       };

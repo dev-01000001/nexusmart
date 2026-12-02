@@ -512,6 +512,30 @@ export const BANK_ACCOUNT_STATUS_META: Record<string, StatusMeta> = {
   REJECTED: { label: "Đã từ chối", tone: "neg" },
 };
 
+const SKU_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Display fallback when a Flash Sale or Shop Discount Program references a deleted SKU.
+ * Avoids leaking raw 36-char UUIDs or repeating the same UUID across product name and SKU code.
+ */
+export function formatDeletedSkuDisplay(skuId: string | null | undefined): {
+  productName: string;
+  shortCode: string;
+} {
+  const clean = (skuId ?? "").trim();
+  const shortCode = !clean
+    ? EMPTY_DASH
+    : SKU_UUID_RE.test(clean)
+      ? `#${clean.slice(0, 8)}`
+      : clean.length > 16
+        ? `${clean.slice(0, 8)}...`
+        : clean;
+  return {
+    productName: "Phân loại đã xóa",
+    shortCode,
+  };
+}
+
 export function getDiscountProgramStatusMeta(status: string | null | undefined): StatusMeta {
   const key = (status ?? "").trim().toUpperCase();
   return DISCOUNT_PROGRAM_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };

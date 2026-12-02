@@ -40,6 +40,7 @@ import {
   buildSellerDiscountProgramUpdatePayload,
   buildSellerVoucherUpdatePayload,
   canSellerConfirmOrder,
+  formatDeletedSkuDisplay,
   getBankAccountStatusMeta,
   getDiscountProgramStatusMeta,
   getFlashItemStatusMeta,
@@ -794,4 +795,19 @@ test("qa-ops3-04: seller voucher & shop discount program updates omit unchanged 
     activeProgram
   );
   assert.equal(progChangeActiveStart.ok, false);
+});
+
+test("qa-ops3-10: formatDeletedSkuDisplay hides raw 36-char UUIDs for deleted SKUs", () => {
+  assert.deepEqual(formatDeletedSkuDisplay("7076482c-8fbf-496f-b5c6-3bb2a1f4ed0b"), {
+    productName: "Phân loại đã xóa",
+    shortCode: "#7076482c",
+  });
+  assert.deepEqual(formatDeletedSkuDisplay("BD-AT01-M"), {
+    productName: "Phân loại đã xóa",
+    shortCode: "BD-AT01-M",
+  });
+  assert.deepEqual(formatDeletedSkuDisplay(""), {
+    productName: "Phân loại đã xóa",
+    shortCode: "—",
+  });
 });

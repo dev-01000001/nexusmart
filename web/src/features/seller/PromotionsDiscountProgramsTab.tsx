@@ -57,6 +57,7 @@ import { formatPromotionErrorMessage } from "@/features/checkout/messages";
 import type { GwSellerProduct, GwSellerSku, GwShopDiscountProgram } from "./sellerApiTypes";
 import {
   buildSellerDiscountProgramUpdatePayload,
+  formatDeletedSkuDisplay,
   getDiscountProgramStatusMeta,
   translateShopDiscountWarning,
 } from "./types";
@@ -531,6 +532,9 @@ export function PromotionsDiscountProgramsTab({
                             <div className="space-y-1.5">
                               {(program.items ?? []).slice(0, 3).map((it) => {
                                 const found = skuLookup.get(it.sku_id);
+                                const deletedSku = found
+                                  ? null
+                                  : formatDeletedSkuDisplay(it.sku_id);
                                 const thumb =
                                   found?.sku.image_url || found?.product.images?.[0] || null;
                                 return (
@@ -538,7 +542,7 @@ export function PromotionsDiscountProgramsTab({
                                     {thumb && (
                                       <img
                                         src={thumb}
-                                        alt={found?.product.name ?? it.sku_id}
+                                        alt={found?.product.name ?? deletedSku!.productName}
                                         width={28}
                                         height={28}
                                         className="size-7 shrink-0 rounded border border-border bg-muted object-cover"
@@ -546,8 +550,14 @@ export function PromotionsDiscountProgramsTab({
                                     )}
                                     <div className="min-w-0 text-xs">
                                       <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="font-medium text-foreground">
-                                          {found ? found.sku.sku_code : it.sku_id}:{" "}
+                                        <span
+                                          className="font-medium text-foreground"
+                                          title={found ? undefined : it.sku_id}
+                                        >
+                                          {found
+                                            ? found.sku.sku_code
+                                            : `${deletedSku!.productName} (${deletedSku!.shortCode})`}
+                                          :{" "}
                                           <strong className="tabular-nums">
                                             {formatVnd(it.discounted_price_vnd)}
                                           </strong>
@@ -823,7 +833,10 @@ export function PromotionsDiscountProgramsTab({
                                     <SelectValue>
                                       {found
                                         ? `${found.product.name} · ${found.sku.sku_code} (${formatVnd(found.sku.price_vnd)})`
-                                        : row.sku_id}
+                                        : (() => {
+                                            const del = formatDeletedSkuDisplay(row.sku_id);
+                                            return `${del.productName} (${del.shortCode})`;
+                                          })()}
                                     </SelectValue>
                                   </SelectTrigger>
                                   <SelectContent>

@@ -621,7 +621,7 @@ function ReturnsWorkspace({
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                         {line.variantName ? <span>Phân loại: {line.variantName}</span> : null}
-                        <span className="tabular-nums">SL: {formatInt(line.quantity)}</span>
+                        <span className="tabular-nums">Số lượng: {formatInt(line.quantity)}</span>
                         <span className="tabular-nums">
                           Đơn giá: {formatVnd(line.unitPriceVnd)}
                         </span>

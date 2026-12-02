@@ -46,7 +46,7 @@ export function IndexTable({
   return (
     <div className={cn("overflow-hidden rounded-xl bg-card shadow-card", className)}>
       {showHeader ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5 md:px-4">
+        <div className="flex flex-col items-stretch gap-2 border-b border-border px-3 py-2.5 md:flex-row md:items-center md:justify-between md:px-4">
           {hasSelection && selection ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground tabular-nums">
@@ -70,7 +70,7 @@ export function IndexTable({
                 <div
                   role="tablist"
                   aria-label="Bộ lọc danh sách"
-                  className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pb-0.5"
+                  className="flex w-full min-w-0 items-center gap-1 overflow-x-auto pb-0.5 md:w-auto md:flex-1"
                 >
                   {tabs.map((tab) => {
                     const isActive = tab.key === activeTab;
@@ -120,10 +120,12 @@ export function IndexTable({
                   })}
                 </div>
               ) : (
-                <div className="flex-1" />
+                <div className="hidden md:block md:flex-1" />
               )}
 
-              {toolbar ? <div className="flex shrink-0 items-center gap-2">{toolbar}</div> : null}
+              {toolbar ? (
+                <div className="flex shrink-0 flex-wrap items-center gap-2">{toolbar}</div>
+              ) : null}
             </>
           )}
         </div>

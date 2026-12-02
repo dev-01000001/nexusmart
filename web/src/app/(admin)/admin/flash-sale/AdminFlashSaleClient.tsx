@@ -558,12 +558,17 @@ function FlashSaleWorkspace({
     const nextStatus = isCurrentlyActive ? "PAUSED" : "ACTIVE";
     setTogglingVoucherId(v.id);
     try {
-      await api<{ voucher: GatewayVoucher }>(
+      const res = await api<{ voucher?: GatewayVoucher }>(
         `/api/admin/vouchers/${encodeURIComponent(v.id)}/status`,
         {
           method: "PATCH",
           body: { status: nextStatus },
         }
+      );
+      setEditingVoucher((prev) =>
+        prev && prev.id === v.id
+          ? (res.voucher ?? { ...prev, status: nextStatus, is_active: nextStatus === "ACTIVE" })
+          : prev
       );
       showToast(
         nextStatus === "PAUSED"
@@ -1797,15 +1802,15 @@ function FlashSaleWorkspace({
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Mã &amp; tên chương trình</TableHead>
-                          <TableHead>Phạm vi</TableHead>
-                          <TableHead>Ưu đãi</TableHead>
-                          <TableHead className="text-right">Đã dùng / tổng</TableHead>
-                          <TableHead className="text-right">Ngân sách đã dùng</TableHead>
-                          <TableHead>Hiệu lực</TableHead>
-                          <TableHead>Trạng thái</TableHead>
+                          <TableHead className="px-2">Mã &amp; tên</TableHead>
+                          <TableHead className="px-2">Phạm vi</TableHead>
+                          <TableHead className="px-2">Ưu đãi</TableHead>
+                          <TableHead className="px-2 text-right">Lượt dùng</TableHead>
+                          <TableHead className="px-2 text-right">Ngân sách</TableHead>
+                          <TableHead className="px-2">Hiệu lực</TableHead>
+                          <TableHead className="px-2">Trạng thái</TableHead>
                           {canWriteVouchers ? (
-                            <TableHead className="text-right">Thao tác</TableHead>
+                            <TableHead className="px-2 text-right">Thao tác</TableHead>
                           ) : null}
                         </TableRow>
                       </TableHeader>
@@ -1822,16 +1827,18 @@ function FlashSaleWorkspace({
                             (v.status ?? "").toUpperCase() === "PAUSED" || !v.is_active;
                           return (
                             <TableRow key={v.id}>
-                              <TableCell className="whitespace-normal">
-                                <div className="font-semibold text-foreground">{v.code}</div>
+                              <TableCell className="max-w-[185px] px-2 whitespace-normal">
+                                <div className="break-all font-semibold text-foreground">
+                                  {v.code}
+                                </div>
                                 <div className="text-xs text-muted-foreground">{v.name}</div>
                               </TableCell>
-                              <TableCell>
+                              <TableCell className="px-2">
                                 <StatusBadge tone={pillToneToStatusTone(scopeMeta.tone)}>
                                   {scopeMeta.label}
                                 </StatusBadge>
                               </TableCell>
-                              <TableCell className="whitespace-normal">
+                              <TableCell className="max-w-[140px] px-2 whitespace-normal">
                                 <div className="text-[13px] font-medium text-foreground">
                                   {formatVoucherBenefit(v)}
                                 </div>
@@ -1841,10 +1848,10 @@ function FlashSaleWorkspace({
                                   </div>
                                 ) : null}
                               </TableCell>
-                              <TableCell className="text-right tabular-nums">
+                              <TableCell className="px-2 text-right tabular-nums">
                                 {formatInt(v.used_count)} / {formatInt(v.quota)}
                               </TableCell>
-                              <TableCell className="text-right tabular-nums">
+                              <TableCell className="px-2 text-right tabular-nums">
                                 <div className="font-medium text-foreground">
                                   {formatVnd(v.used_budget_vnd ?? 0)}
                                 </div>
@@ -1854,17 +1861,17 @@ function FlashSaleWorkspace({
                                     : "Không giới hạn"}
                                 </div>
                               </TableCell>
-                              <TableCell className="text-xs text-muted-foreground tabular-nums">
+                              <TableCell className="px-2 text-xs text-muted-foreground tabular-nums">
                                 <div>{v.starts_at ? formatDateTimeVi(v.starts_at) : "—"}</div>
                                 <div>đến {v.ends_at ? formatDateTimeVi(v.ends_at) : "—"}</div>
                               </TableCell>
-                              <TableCell>
+                              <TableCell className="px-2">
                                 <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
                               </TableCell>
                               {canWriteVouchers ? (
-                                <TableCell className="text-right">
+                                <TableCell className="px-2 text-right">
                                   {isPlatformEditable ? (
-                                    <div className="inline-flex items-center justify-end gap-1.5">
+                                    <div className="inline-flex items-center justify-end gap-1">
                                       <Button
                                         type="button"
                                         variant="outline"
@@ -1908,29 +1915,57 @@ function FlashSaleWorkspace({
                         !isDeleted &&
                         (v.scope.toUpperCase() === "PLATFORM" ||
                           v.scope.toUpperCase() === "FREESHIP");
+                      const isPaused = (v.status ?? "").toUpperCase() === "PAUSED" || !v.is_active;
                       return (
-                        <IndexRowCard
-                          key={v.id}
-                          title={v.code}
-                          badge={
-                            <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
-                          }
-                          meta={
-                            <>
-                              <span>{formatVoucherBenefit(v)}</span>
-                              <span>·</span>
-                              <span className="tabular-nums">
-                                {formatInt(v.used_count)}/{formatInt(v.quota)} lượt
-                              </span>
-                              <span>·</span>
-                              <span className="tabular-nums">
-                                Đã dùng {formatVnd(v.used_budget_vnd ?? 0)}
-                                {v.budget_vnd > 0 ? ` / ${formatVnd(v.budget_vnd)}` : ""}
-                              </span>
-                            </>
-                          }
-                          onClick={isPlatformEditable ? () => openEditVoucherSheet(v) : undefined}
-                        />
+                        <div key={v.id} className="border-b border-border last:border-b-0">
+                          <IndexRowCard
+                            className="border-b-0"
+                            title={v.code}
+                            badge={
+                              <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
+                            }
+                            meta={
+                              <>
+                                <span>{formatVoucherBenefit(v)}</span>
+                                <span>·</span>
+                                <span className="tabular-nums">
+                                  {formatInt(v.used_count)}/{formatInt(v.quota)} lượt
+                                </span>
+                                <span>·</span>
+                                <span className="tabular-nums">
+                                  Đã dùng {formatVnd(v.used_budget_vnd ?? 0)}
+                                  {v.budget_vnd > 0 ? ` / ${formatVnd(v.budget_vnd)}` : ""}
+                                </span>
+                              </>
+                            }
+                            onClick={isPlatformEditable ? () => openEditVoucherSheet(v) : undefined}
+                          />
+                          {isPlatformEditable ? (
+                            <div className="flex items-center justify-end gap-2 px-4 pb-3">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => openEditVoucherSheet(v)}
+                              >
+                                Sửa
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                disabled={togglingVoucherId === v.id}
+                                onClick={() => void handleToggleVoucherStatus(v)}
+                              >
+                                {togglingVoucherId === v.id
+                                  ? "Đang lưu..."
+                                  : isPaused
+                                    ? "Kích hoạt lại"
+                                    : "Tạm dừng"}
+                              </Button>
+                            </div>
+                          ) : null}
+                        </div>
                       );
                     })}
                   </div>
@@ -2248,7 +2283,7 @@ function FlashSaleWorkspace({
                             code: e.target.value.toUpperCase(),
                           }))
                         }
-                        placeholder="VD: SAN20K"
+                        placeholder="Ví dụ: SAN20K"
                         className="bg-card uppercase"
                       />
                     </Field>
@@ -2282,7 +2317,7 @@ function FlashSaleWorkspace({
                       onChange={(e) =>
                         setVoucherForm((prev) => ({ ...prev, name: e.target.value }))
                       }
-                      placeholder="VD: Ưu đãi cuối tuần toàn nền tảng"
+                      placeholder="Ví dụ: Ưu đãi cuối tuần toàn nền tảng"
                       className="bg-card"
                     />
                   </Field>
@@ -2490,26 +2525,50 @@ function FlashSaleWorkspace({
 
                   {voucherFormError ? <FieldError>{voucherFormError}</FieldError> : null}
 
-                  <div className="flex items-center justify-end gap-2 pt-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={voucherSaving}
-                      onClick={() => {
-                        setVoucherSheetOpen(false);
-                        setEditingVoucher(null);
-                      }}
-                    >
-                      Hủy
-                    </Button>
-                    <Button type="submit" size="sm" disabled={voucherSaving}>
-                      {voucherSaving
-                        ? "Đang lưu..."
-                        : editingVoucher
-                          ? "Lưu thay đổi"
-                          : "Tạo mã giảm giá"}
-                    </Button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                    <div>
+                      {editingVoucher &&
+                      canWriteVouchers &&
+                      (editingVoucher.status ?? "").toUpperCase() !== "DELETED" &&
+                      (editingVoucher.scope.toUpperCase() === "PLATFORM" ||
+                        editingVoucher.scope.toUpperCase() === "FREESHIP") ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={voucherSaving || togglingVoucherId === editingVoucher.id}
+                          onClick={() => void handleToggleVoucherStatus(editingVoucher)}
+                        >
+                          {togglingVoucherId === editingVoucher.id
+                            ? "Đang lưu..."
+                            : (editingVoucher.status ?? "").toUpperCase() === "PAUSED" ||
+                                !editingVoucher.is_active
+                              ? "Kích hoạt lại"
+                              : "Tạm dừng"}
+                        </Button>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={voucherSaving}
+                        onClick={() => {
+                          setVoucherSheetOpen(false);
+                          setEditingVoucher(null);
+                        }}
+                      >
+                        Hủy
+                      </Button>
+                      <Button type="submit" size="sm" disabled={voucherSaving}>
+                        {voucherSaving
+                          ? "Đang lưu..."
+                          : editingVoucher
+                            ? "Lưu thay đổi"
+                            : "Tạo mã giảm giá"}
+                      </Button>
+                    </div>
                   </div>
                 </FieldGroup>
               );

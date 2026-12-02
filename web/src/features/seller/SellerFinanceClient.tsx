@@ -89,6 +89,7 @@ import {
   evaluateSellerPayoutReadiness,
   formatLedgerAccountLabel,
   formatLedgerReferenceTypeLabel,
+  formatSellerLedgerReferenceId,
   getSellerPayoutStatusMeta,
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
@@ -940,8 +941,14 @@ export function SellerFinanceClient({
                                     {formatLedgerReferenceTypeLabel(entry.reference_type) ||
                                       EMPTY_DASH}
                                   </div>
-                                  <div className="text-xs text-muted-foreground">
-                                    {entry.reference_id || EMPTY_DASH}
+                                  <div
+                                    className="text-xs text-muted-foreground tabular-nums"
+                                    title={entry.reference_id || undefined}
+                                  >
+                                    {formatSellerLedgerReferenceId(
+                                      entry.reference_id,
+                                      entry.description
+                                    ) || EMPTY_DASH}
                                   </div>
                                 </TableCell>
                                 <TableCell className="max-w-[260px] whitespace-normal text-foreground">
@@ -1002,7 +1009,11 @@ export function SellerFinanceClient({
                                   <>
                                     <span>·</span>
                                     <span className="truncate">
-                                      {entry.description || entry.reference_id}
+                                      {entry.description ||
+                                        formatSellerLedgerReferenceId(
+                                          entry.reference_id,
+                                          entry.description
+                                        )}
                                     </span>
                                   </>
                                 )}

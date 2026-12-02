@@ -4,6 +4,7 @@ import {
   evaluateSellerPayoutReadiness,
   formatLedgerAccountLabel,
   formatLedgerReferenceTypeLabel,
+  formatSellerLedgerReferenceId,
   getSellerPayoutStatusMeta,
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
@@ -213,4 +214,20 @@ test("every payment ledger.rs account_code and reference_type maps to a specific
     const label = formatLedgerReferenceTypeLabel(refType);
     assert.ok(label && label !== "Khác", `reference_type ${refType} must map to a specific label`);
   }
+});
+
+test("qa-ops3-10: formatSellerLedgerReferenceId prefers order code from description or shortens UUID", () => {
+  assert.equal(
+    formatSellerLedgerReferenceId(
+      "9520a2b7-10ed-4c1d-81bd-f41f47d13c52",
+      "Tiền đơn hàng NM-20261202-4DBEFAE7 (đã trừ phí nền tảng 12.000₫)"
+    ),
+    "NM-20261202-4DBEFAE7"
+  );
+  assert.equal(
+    formatSellerLedgerReferenceId("9520a2b7-10ed-4c1d-81bd-f41f47d13c52", "Tạm giữ rút tiền"),
+    "#9520a2b7"
+  );
+  assert.equal(formatSellerLedgerReferenceId("FT2612020001", ""), "FT2612020001");
+  assert.equal(formatSellerLedgerReferenceId("", "Tiền đơn hàng NM-123"), "");
 });

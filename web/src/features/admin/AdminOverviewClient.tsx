@@ -988,7 +988,9 @@ function AdminOverviewContent({
                     <TableHead className="text-right">Đã hủy</TableHead>
                     <TableHead className="text-right">GMV</TableHead>
                     <TableHead className="text-right">Doanh thu ròng</TableHead>
-                    <TableHead className="hidden text-right lg:table-cell">Hoa hồng sàn</TableHead>
+                    <TableHead className="hidden text-right lg:table-cell">
+                      Hoa hồng nền tảng
+                    </TableHead>
                     <TableHead className="hidden text-right xl:table-cell">
                       Phí thanh toán
                     </TableHead>
