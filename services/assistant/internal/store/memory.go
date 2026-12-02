@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -57,6 +58,18 @@ func (m *MemoryStore) EnsureConversation(_ context.Context, conv Conversation) (
 	conv.UpdatedAt = now
 	m.conversations[conv.ID] = conv
 	return conv, nil
+}
+
+func (m *MemoryStore) GetConversation(_ context.Context, id string) (*Conversation, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	conv, ok := m.conversations[id]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	cp := conv
+	return &cp, nil
 }
 
 func (m *MemoryStore) SaveMessage(_ context.Context, msg Message) error {
@@ -229,6 +242,33 @@ func (m *MemoryStore) GetHandoffTicket(_ context.Context, id string) (*HandoffTi
 	}
 	cp := t
 	return &cp, nil
+}
+
+func (m *MemoryStore) FindRecentOpenHandoffTicket(_ context.Context, userID, shopID string, since time.Time) (*HandoffTicket, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	var latest *HandoffTicket
+	for _, t := range m.handoffs {
+		if t.UserID != userID || t.ShopID != shopID {
+			continue
+		}
+		if t.CreatedAt.Before(since) {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(t.Status)) {
+		case "closed", "resolved", "cancelled":
+			continue
+		}
+		if latest == nil || t.CreatedAt.After(latest.CreatedAt) {
+			cp := t
+			latest = &cp
+		}
+	}
+	if latest == nil {
+		return nil, ErrNotFound
+	}
+	return latest, nil
 }
 
 func (m *MemoryStore) SaveUsageLog(_ context.Context, log UsageLog) error {

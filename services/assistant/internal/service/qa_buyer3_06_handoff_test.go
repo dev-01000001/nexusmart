@@ -144,23 +144,38 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 			t.Fatalf("expected OK=true RequiresAuth=false, got %+v", handoffRes)
 		}
 
-		ticketID, _ := handoffRes.Data["ticket_id"].(string)
-		if _, err := uuid.Parse(ticketID); err != nil {
-			t.Fatalf("expected valid UUID ticket_id in tool_result.Data, got %q (data=%+v)", ticketID, handoffRes.Data)
+		// Verify SSE tool_result.Data contains ONLY the 5 buyer-safe fields (no internal ticket_id, shop_id, duplicate conversation_id, or summary).
+		wantKeys := map[string]bool{
+			"ticket_code":           true,
+			"chat_conversation_id":  true,
+			"status":                true,
+			"within_business_hours": true,
+			"estimated_response":    true,
 		}
-		wantTicketCode := expectedTicketCodeFromUUID(ticketID)
+		if len(handoffRes.Data) != len(wantKeys) {
+			t.Fatalf("tool_result.Data keys = %+v, want exact 5 fields", handoffRes.Data)
+		}
+		for k := range handoffRes.Data {
+			if !wantKeys[k] {
+				t.Errorf("unexpected extra field %q in handoff tool_result.Data: %+v", k, handoffRes.Data)
+			}
+		}
+
+		// Verify HandoffTicket was persisted in store (same as Service.Handoff button).
+		saved, err := memStore.FindRecentOpenHandoffTicket(context.Background(), "buyer-06", shopID, time.Date(2026, 12, 2, 13, 0, 0, 0, vnLoc).UTC())
+		if err != nil || saved == nil {
+			t.Fatalf("expected persisted HandoffTicket, got ticket=%+v err=%v", saved, err)
+		}
+		if _, err := uuid.Parse(saved.ID); err != nil {
+			t.Fatalf("expected valid UUID saved ticket ID, got %q", saved.ID)
+		}
+		wantTicketCode := expectedTicketCodeFromUUID(saved.ID)
 		gotTicketCode, _ := handoffRes.Data["ticket_code"].(string)
 		if gotTicketCode != wantTicketCode || !qaHandoffTicketCodeRe.MatchString(gotTicketCode) {
 			t.Fatalf("tool_result ticket_code = %q, want %q (data=%+v)", gotTicketCode, wantTicketCode, handoffRes.Data)
 		}
-		if gotConv, _ := handoffRes.Data["conversation_id"].(string); gotConv != chatConvID {
-			t.Errorf("tool_result conversation_id = %q, want %q", gotConv, chatConvID)
-		}
 		if gotChatConv, _ := handoffRes.Data["chat_conversation_id"].(string); gotChatConv != chatConvID {
 			t.Errorf("tool_result chat_conversation_id = %q, want %q", gotChatConv, chatConvID)
-		}
-		if gotShop, _ := handoffRes.Data["shop_id"].(string); gotShop != shopID {
-			t.Errorf("tool_result shop_id = %q, want %q", gotShop, shopID)
 		}
 		if gotStatus, _ := handoffRes.Data["status"].(string); gotStatus != "connected" {
 			t.Errorf("tool_result status = %q, want connected", gotStatus)
@@ -171,16 +186,7 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 		if est, _ := handoffRes.Data["estimated_response"].(string); strings.TrimSpace(est) == "" {
 			t.Errorf("tool_result estimated_response must not be empty: %+v", handoffRes.Data)
 		}
-		if sum, _ := handoffRes.Data["summary"].(string); strings.TrimSpace(sum) == "" {
-			t.Errorf("tool_result summary must not be empty: %+v", handoffRes.Data)
-		}
-
-		// Verify HandoffTicket was persisted in store (same as Service.Handoff button).
-		saved, err := memStore.GetHandoffTicket(context.Background(), ticketID)
-		if err != nil || saved == nil {
-			t.Fatalf("expected persisted HandoffTicket id=%s, got ticket=%+v err=%v", ticketID, saved, err)
-		}
-		if saved.UserID != "buyer-06" || saved.ShopID != shopID || saved.ChatConversationID != chatConvID || saved.Status != "connected" {
+		if saved.UserID != "buyer-06" || saved.ShopID != shopID || saved.ChatConversationID != chatConvID || saved.Status != "connected" || strings.TrimSpace(saved.Summary) == "" {
 			t.Errorf("unexpected persisted HandoffTicket: %+v", saved)
 		}
 
@@ -202,7 +208,7 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 		}
 	})
 
-	t.Run("offline chat fallback still creates #HT-... ticket and leaves conversation_id empty", func(t *testing.T) {
+	t.Run("offline chat fallback still creates #HT-... ticket and leaves chat_conversation_id empty", func(t *testing.T) {
 		gw := &qaBuyer306FakeGW{createErr: errors.New("chat unavailable")}
 		svc, memStore := newSvc(gw, time.Date(2026, 12, 2, 23, 30, 0, 0, vnLoc))
 
@@ -240,23 +246,25 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 		if handoffRes == nil || !handoffRes.OK {
 			t.Fatalf("expected OK handoff tool_result, got %+v", handoffRes)
 		}
-		ticketID, _ := handoffRes.Data["ticket_id"].(string)
-		wantTicketCode := expectedTicketCodeFromUUID(ticketID)
+		if len(handoffRes.Data) != 5 {
+			t.Fatalf("expected exact 5 slim fields in offline handoff data, got %+v", handoffRes.Data)
+		}
+		saved, err := memStore.FindRecentOpenHandoffTicket(context.Background(), "buyer-10", shopID, time.Date(2026, 12, 2, 22, 30, 0, 0, vnLoc).UTC())
+		if err != nil || saved == nil {
+			t.Fatalf("expected offline HandoffTicket persisted, got ticket=%+v err=%v", saved, err)
+		}
+		wantTicketCode := expectedTicketCodeFromUUID(saved.ID)
 		if gotCode, _ := handoffRes.Data["ticket_code"].(string); gotCode != wantTicketCode {
 			t.Fatalf("offline ticket_code = %q, want %q", gotCode, wantTicketCode)
 		}
-		if gotConv, _ := handoffRes.Data["conversation_id"].(string); gotConv != "" {
-			t.Errorf("offline handoff must leave conversation_id empty (never AI conv ID), got %q", gotConv)
+		if gotConv, _ := handoffRes.Data["chat_conversation_id"].(string); gotConv != "" {
+			t.Errorf("offline handoff must leave chat_conversation_id empty (never AI conv ID), got %q", gotConv)
 		}
 		if gotStatus, _ := handoffRes.Data["status"].(string); gotStatus != "queued_offline" {
 			t.Errorf("offline status = %q, want queued_offline", gotStatus)
 		}
 		if within, ok := handoffRes.Data["within_business_hours"].(bool); !ok || within {
 			t.Errorf("expected within_business_hours=false at 23:30 VN, got %v (ok=%v)", handoffRes.Data["within_business_hours"], ok)
-		}
-		saved, err := memStore.GetHandoffTicket(context.Background(), ticketID)
-		if err != nil || saved == nil {
-			t.Fatalf("expected offline HandoffTicket persisted, got ticket=%+v err=%v", saved, err)
 		}
 		reply := textBuilder.String()
 		if !strings.Contains(reply, wantTicketCode) {

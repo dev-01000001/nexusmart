@@ -103,6 +103,7 @@ type UsageLog struct {
 // Store persists AI assistant state, PII-redacted evaluation logs, review summaries, and idempotency keys.
 type Store interface {
 	EnsureConversation(ctx context.Context, conv Conversation) (Conversation, error)
+	GetConversation(ctx context.Context, id string) (*Conversation, error)
 	SaveMessage(ctx context.Context, msg Message) error
 	ListMessages(ctx context.Context, conversationID string, limit int) ([]Message, error)
 	SaveFeedback(ctx context.Context, fb Feedback) error
@@ -112,6 +113,7 @@ type Store interface {
 	UpsertReviewSummary(ctx context.Context, summary ReviewSummary) error
 	SaveHandoffTicket(ctx context.Context, ticket HandoffTicket) error
 	GetHandoffTicket(ctx context.Context, id string) (*HandoffTicket, error)
+	FindRecentOpenHandoffTicket(ctx context.Context, userID, shopID string, since time.Time) (*HandoffTicket, error)
 	SaveUsageLog(ctx context.Context, log UsageLog) error
 	IsEventProcessed(ctx context.Context, eventID string) (bool, error)
 	MarkEventProcessed(ctx context.Context, eventID, subject string) (inserted bool, err error)

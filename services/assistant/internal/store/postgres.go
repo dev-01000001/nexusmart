@@ -53,6 +53,22 @@ func (s *PGStore) EnsureConversation(ctx context.Context, conv Conversation) (Co
 	return out, nil
 }
 
+func (s *PGStore) GetConversation(ctx context.Context, id string) (*Conversation, error) {
+	var out Conversation
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, user_id, shop_id, created_at, updated_at
+		FROM assistant_conversations
+		WHERE id = $1
+	`, id).Scan(&out.ID, &out.UserID, &out.ShopID, &out.CreatedAt, &out.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("get conversation: %w", err)
+	}
+	return &out, nil
+}
+
 func (s *PGStore) SaveMessage(ctx context.Context, msg Message) error {
 	if msg.ID == "" {
 		msg.ID = uuid.NewString()
@@ -289,6 +305,30 @@ func (s *PGStore) GetHandoffTicket(ctx context.Context, id string) (*HandoffTick
 			return nil, ErrNotFound
 		}
 		return nil, fmt.Errorf("get handoff ticket: %w", err)
+	}
+	return &t, nil
+}
+
+func (s *PGStore) FindRecentOpenHandoffTicket(ctx context.Context, userID, shopID string, since time.Time) (*HandoffTicket, error) {
+	var t HandoffTicket
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id, reason, summary, status, created_at
+		FROM assistant_handoff_tickets
+		WHERE user_id = $1
+		  AND shop_id = $2
+		  AND created_at >= $3
+		  AND LOWER(status) NOT IN ('closed', 'resolved', 'cancelled')
+		ORDER BY created_at DESC
+		LIMIT 1
+	`, userID, shopID, since.UTC()).Scan(
+		&t.ID, &t.UserID, &t.ShopID, &t.ConversationID, &t.ChatConversationID,
+		&t.Reason, &t.Summary, &t.Status, &t.CreatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("find recent open handoff ticket: %w", err)
 	}
 	return &t, nil
 }

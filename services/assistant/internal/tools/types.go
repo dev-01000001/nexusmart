@@ -24,6 +24,7 @@ type Result struct {
 	RequiresAuth         bool           `json:"requires_auth,omitempty"`
 	RequiresConfirmation bool           `json:"requires_confirmation,omitempty"`
 	Error                string         `json:"error,omitempty"`
+	ErrorCode            string         `json:"-"` // Internal failure classification (never serialized to SSE/LLM)
 	Data                 map[string]any `json:"data,omitempty"`
 	Private              bool           `json:"-"` // True if result contains user-private data (disables shared cache)
 }

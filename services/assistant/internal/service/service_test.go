@@ -1375,9 +1375,9 @@ func TestStreamChatHistoryGuardrailAssistantLimitsAndSingleStrike(t *testing.T) 
 			t.Fatalf("violating user history leaked into handoff LLM prompt: %q", capturedReq.Prompt)
 		}
 
-		// With fallback summary (no LLM): summary must not leak injection or overlong text.
+		// With fallback summary (no LLM): use a distinct user so 10m dedup does not reuse u-h1's ticket.
 		fq.tokenAllowed = false
-		resFallback, err := svc.Handoff(ctx, tools.CallContext{UserID: "u-h1", RawBearer: "Bearer tok"}, HandoffRequest{
+		resFallback, err := svc.Handoff(ctx, tools.CallContext{UserID: "u-h2", RawBearer: "Bearer tok"}, HandoffRequest{
 			ShopID:   "shop-1",
 			Reason:   "Cần hỗ trợ đơn hàng",
 			Messages: msgs,

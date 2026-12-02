@@ -21,6 +21,7 @@ const (
 	maxHandoffMessageRunes    = 500
 	maxHandoffReasonRunes     = 500
 	maxHandoffTranscriptRunes = 4000
+	handoffDedupWindow        = 10 * time.Minute
 )
 
 // HandoffRequest escalates an AI conversation to a human support agent (UC-AI12).
@@ -46,17 +47,86 @@ type HandoffResult struct {
 
 // Handoff summarizes the conversation, opens a human chat conversation using the
 // caller's JWT via the handoff_to_agent tool, and persists the handoff ticket.
+// Duplicate requests for the same (user_id, shop_id) within handoffDedupWindow
+// while an open ticket exists return the existing ticket without creating a new
+// ticket or posting another summary message into shop chat.
 func (s *Service) Handoff(ctx context.Context, cc tools.CallContext, req HandoffRequest) (*HandoffResult, error) {
+	res, _, err := s.handoff(ctx, cc, req)
+	return res, err
+}
+
+func (s *Service) handoff(ctx context.Context, cc tools.CallContext, req HandoffRequest) (*HandoffResult, bool, error) {
 	start := s.now()
 	if strings.TrimSpace(cc.RawBearer) == "" || strings.TrimSpace(cc.UserID) == "" {
-		return nil, newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", "Bạn cần đăng nhập để chuyển tiếp sang nhân viên hỗ trợ.", 0)
+		return nil, false, newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", "Bạn cần đăng nhập để chuyển tiếp sang nhân viên hỗ trợ.", 0)
 	}
 
-	shopID := strings.TrimSpace(req.ShopID)
+	shopID := strings.TrimSpace(cc.ShopID)
 	if shopID == "" {
-		shopID = strings.TrimSpace(cc.ShopID)
+		shopID = strings.TrimSpace(req.ShopID)
+	}
+	if shopID == "" {
+		return nil, false, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Vui lòng mở Trợ lý AI từ website của cửa hàng bạn muốn liên hệ để kết nối nhân viên hỗ trợ.", 0)
 	}
 	cc.ShopID = shopID
+
+	// Verify ownership of any supplied conversation_id before linking a ticket to it.
+	convID := strings.TrimSpace(req.ConversationID)
+	if convID != "" && s.store != nil {
+		if existingConv, err := s.store.GetConversation(ctx, convID); err == nil && existingConv != nil {
+			if existingConv.UserID != cc.UserID || existingConv.ShopID != shopID {
+				s.logger.WarnContext(ctx, "handoff conversation_id ownership mismatch; clearing conversation link",
+					slog.String("shop_id", shopID),
+				)
+				convID = ""
+			}
+		} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+			s.logger.WarnContext(ctx, "failed to verify handoff conversation_id; clearing conversation link",
+				slog.String("shop_id", shopID),
+				slog.String("error", err.Error()),
+			)
+			convID = ""
+		}
+	}
+
+	// Cross-replica deduplication: reuse a recent non-closed ticket for (user_id, shop_id)
+	// within handoffDedupWindow so repeated text requests or button clicks never create
+	// duplicate tickets or post duplicate summary messages into shop chat.
+	if s.store != nil {
+		since := s.now().UTC().Add(-handoffDedupWindow)
+		existing, err := s.store.FindRecentOpenHandoffTicket(ctx, cc.UserID, shopID, since)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			s.logger.WarnContext(ctx, "failed to look up recent handoff ticket",
+				slog.String("shop_id", shopID),
+				slog.String("error", err.Error()),
+			)
+		} else if err == nil && existing != nil {
+			withinHours, estimatedResp := s.businessHoursEstimate()
+			ticketStatus := strings.TrimSpace(existing.Status)
+			if ticketStatus == "" {
+				ticketStatus = "open"
+			}
+			if !withinHours {
+				ticketStatus = "queued_offline"
+			}
+			chatConvID := strings.TrimSpace(existing.ChatConversationID)
+			outConvID := chatConvID
+			if outConvID == "" {
+				outConvID = strings.TrimSpace(existing.ConversationID)
+			}
+			return &HandoffResult{
+				TicketID:            existing.ID,
+				TicketCode:          FormatHandoffTicketCode(existing.ID),
+				ConversationID:      outConvID,
+				ChatConversationID:  chatConvID,
+				ShopID:              existing.ShopID,
+				Summary:             existing.Summary,
+				Status:              ticketStatus,
+				WithinBusinessHours: withinHours,
+				EstimatedResponse:   estimatedResp,
+			}, false, nil
+		}
+	}
 
 	boundedMsgs := s.boundHandoffMessages(req.Messages)
 
@@ -82,6 +152,7 @@ func (s *Service) Handoff(ctx context.Context, cc tools.CallContext, req Handoff
 	// Execute handoff_to_agent tool with the user's JWT.
 	chatConvID := ""
 	ticketStatus := "open"
+	toolMetricRecorded := false
 	if s.tools != nil {
 		res := s.tools.Execute(ctx, cc, "handoff_to_agent", map[string]any{
 			"shop_id": shopID,
@@ -89,8 +160,12 @@ func (s *Service) Handoff(ctx context.Context, cc tools.CallContext, req Handoff
 			"summary": summary,
 		})
 		s.metrics.IncToolCall("handoff_to_agent", toolOutcomeLabel(res))
+		toolMetricRecorded = true
 		if res.RequiresAuth {
-			return nil, newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", "Bạn cần đăng nhập để chuyển tiếp sang nhân viên hỗ trợ.", 0)
+			return nil, toolMetricRecorded, newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", "Bạn cần đăng nhập để chuyển tiếp sang nhân viên hỗ trợ.", 0)
+		}
+		if !res.OK {
+			return nil, toolMetricRecorded, mapHandoffToolFailure(res)
 		}
 		if res.Data != nil {
 			if v, ok := res.Data["chat_conversation_id"].(string); ok && v != "" {
@@ -102,13 +177,10 @@ func (s *Service) Handoff(ctx context.Context, cc tools.CallContext, req Handoff
 				ticketStatus = st
 			}
 		}
-		if !res.OK && chatConvID == "" {
-			ticketStatus = "queued_offline"
-		}
 	}
 
 	withinHours, estimatedResp := s.businessHoursEstimate()
-	if !withinHours && ticketStatus == "open" {
+	if !withinHours {
 		ticketStatus = "queued_offline"
 	}
 
@@ -118,7 +190,7 @@ func (s *Service) Handoff(ctx context.Context, cc tools.CallContext, req Handoff
 			ID:                 ticketID,
 			UserID:             cc.UserID,
 			ShopID:             shopID,
-			ConversationID:     strings.TrimSpace(req.ConversationID),
+			ConversationID:     convID,
 			ChatConversationID: chatConvID,
 			Reason:             reason,
 			Summary:            summary,
@@ -131,7 +203,7 @@ func (s *Service) Handoff(ctx context.Context, cc tools.CallContext, req Handoff
 
 	outConvID := chatConvID
 	if outConvID == "" {
-		outConvID = strings.TrimSpace(req.ConversationID)
+		outConvID = convID
 	}
 
 	s.recordUsageLog(ctx, cc.UserID, shopID, "handoff", modelName, usage, time.Since(start).Milliseconds(), 0, false, "")
@@ -146,7 +218,26 @@ func (s *Service) Handoff(ctx context.Context, cc tools.CallContext, req Handoff
 		Status:              ticketStatus,
 		WithinBusinessHours: withinHours,
 		EstimatedResponse:   estimatedResp,
-	}, nil
+	}, toolMetricRecorded, nil
+}
+
+func mapHandoffToolFailure(res tools.Result) error {
+	msg := strings.TrimSpace(res.Error)
+	if msg == "" {
+		msg = "Không thể kết nối với nhân viên hỗ trợ lúc này."
+	}
+	switch res.ErrorCode {
+	case "UNAUTHENTICATED":
+		return newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", msg, 0)
+	case "FORBIDDEN":
+		return newDomainErr(ErrForbidden, "FORBIDDEN", msg, 0)
+	case "NOT_FOUND":
+		return newDomainErr(ErrNotFound, "NOT_FOUND", msg, 0)
+	case "RATE_LIMITED":
+		return newDomainErr(ErrRateLimited, "RATE_LIMITED", msg, 60)
+	default:
+		return newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", msg, 0)
+	}
 }
 
 // FormatHandoffTicketCode formats a handoff ticket_id into a buyer-friendly reference
@@ -186,7 +277,7 @@ func isSafeShortTicketCode(s string) bool {
 
 // executeChatHandoffTool routes chat tool calls to handoff_to_agent through Service.Handoff
 // so text-triggered handoffs persist the same HandoffTicket, generate the same #HT-... code,
-// and emit the same receipt/chat fields as the explicit "Gặp nhân viên" button.
+// and emit only buyer-safe receipt/chat fields required by the storefront widget.
 func (s *Service) executeChatHandoffTool(
 	ctx context.Context,
 	cc tools.CallContext,
@@ -194,12 +285,17 @@ func (s *Service) executeChatHandoffTool(
 	messages []ChatMessage,
 	args map[string]any,
 ) (res tools.Result, metricRecorded bool) {
+	// Never trust LLM-generated shop_id when cc.ShopID is absent.
 	shopID := strings.TrimSpace(cc.ShopID)
-	if shopID == "" && args != nil {
-		if raw, ok := args["shop_id"].(string); ok {
-			shopID = strings.TrimSpace(raw)
-		}
+	if shopID == "" {
+		return tools.Result{
+			Name:    tools.ToolHandoffToAgent,
+			OK:      false,
+			Private: true,
+			Error:   "Vui lòng mở Trợ lý AI từ website của cửa hàng bạn muốn liên hệ để kết nối nhân viên hỗ trợ.",
+		}, false
 	}
+
 	reason := ""
 	if args != nil {
 		if raw, ok := args["reason"].(string); ok {
@@ -207,15 +303,12 @@ func (s *Service) executeChatHandoffTool(
 		}
 	}
 
-	hadAuth := strings.TrimSpace(cc.RawBearer) != "" && strings.TrimSpace(cc.UserID) != ""
-	handoffRes, err := s.Handoff(ctx, cc, HandoffRequest{
+	handoffRes, recorded, err := s.handoff(ctx, cc, HandoffRequest{
 		ShopID:         shopID,
 		ConversationID: convID,
 		Reason:         reason,
 		Messages:       messages,
 	})
-	// Service.Handoff records the handoff_to_agent tool metric whenever s.tools != nil and caller passed initial auth.
-	recorded := hadAuth && s.tools != nil
 	if err != nil {
 		if errors.Is(err, ErrUnauthorized) {
 			return tools.Result{
@@ -239,12 +332,8 @@ func (s *Service) executeChatHandoffTool(
 		OK:      true,
 		Private: true,
 		Data: map[string]any{
-			"ticket_id":             handoffRes.TicketID,
 			"ticket_code":           handoffRes.TicketCode,
-			"conversation_id":       handoffRes.ChatConversationID,
 			"chat_conversation_id":  handoffRes.ChatConversationID,
-			"shop_id":               handoffRes.ShopID,
-			"summary":               handoffRes.Summary,
 			"status":                handoffRes.Status,
 			"within_business_hours": handoffRes.WithinBusinessHours,
 			"estimated_response":    handoffRes.EstimatedResponse,

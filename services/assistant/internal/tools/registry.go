@@ -406,14 +406,17 @@ func (r *Registry) execGetOrderStatus(ctx context.Context, cc CallContext, args 
 }
 
 type preparedAddToCart struct {
-	scopedShop   string
-	skuID        string
-	qty          int32
-	skuCode      string
-	productID    string
-	productName  string
-	variantLabel string
-	priceVND     int64
+	scopedShop     string
+	skuID          string
+	qty            int32
+	requestedQty   int32
+	availableStock int32
+	clampedToStock bool
+	skuCode        string
+	productID      string
+	productName    string
+	variantLabel   string
+	priceVND       int64
 }
 
 func (r *Registry) prepareAddToCart(ctx context.Context, cc CallContext, args map[string]any) (preparedAddToCart, *Result) {
@@ -496,11 +499,12 @@ func (r *Registry) prepareAddToCart(ctx context.Context, cc CallContext, args ma
 	}
 
 	out := preparedAddToCart{
-		scopedShop:  scopedShop,
-		skuID:       skuID,
-		qty:         qty,
-		productName: stringArg(args, "product_name"),
-		priceVND:    int64Arg(args, "price_vnd", 0),
+		scopedShop:   scopedShop,
+		skuID:        skuID,
+		qty:          qty,
+		requestedQty: qty,
+		productName:  stringArg(args, "product_name"),
+		priceVND:     int64Arg(args, "price_vnd", 0),
 	}
 	if skuInfo != nil {
 		if skuInfo.AvailableStock <= 0 {
@@ -512,6 +516,11 @@ func (r *Registry) prepareAddToCart(ctx context.Context, cc CallContext, args ma
 				Error:                "Sản phẩm hiện đã hết hàng, không thể thêm vào giỏ hàng.",
 			}
 			return preparedAddToCart{}, &res
+		}
+		out.availableStock = skuInfo.AvailableStock
+		if out.qty > skuInfo.AvailableStock {
+			out.qty = skuInfo.AvailableStock
+			out.clampedToStock = true
 		}
 		if canonicalID := strings.TrimSpace(skuInfo.ID); canonicalID != "" {
 			out.skuID = canonicalID
@@ -557,12 +566,26 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 	if prepared.skuCode != "" && isUUIDString(prepared.skuID) {
 		displaySKU = prepared.skuCode
 	}
+	confirmMsg := fmt.Sprintf("Vui lòng xác nhận thêm %d sản phẩm (SKU %s) vào giỏ hàng của bạn.", prepared.qty, displaySKU)
+	if prepared.clampedToStock {
+		confirmMsg = fmt.Sprintf(
+			"Cửa hàng chỉ còn %d sản phẩm (SKU %s), nên hệ thống điều chỉnh từ %d xuống tối đa %d. Vui lòng xác nhận thêm vào giỏ hàng.",
+			prepared.availableStock, displaySKU, prepared.requestedQty, prepared.qty,
+		)
+	}
 	data := map[string]any{
 		"action":       ToolAddToCart,
 		"sku_id":       prepared.skuID,
 		"quantity":     prepared.qty,
 		"product_name": prepared.productName,
-		"message":      fmt.Sprintf("Vui lòng xác nhận thêm %d sản phẩm (SKU %s) vào giỏ hàng của bạn.", prepared.qty, displaySKU),
+		"message":      confirmMsg,
+	}
+	if prepared.availableStock > 0 {
+		data["available_stock"] = prepared.availableStock
+	}
+	if prepared.clampedToStock {
+		data["requested_quantity"] = prepared.requestedQty
+		data["clamped_to_stock"] = true
 	}
 	if prepared.skuCode != "" {
 		data["sku_code"] = prepared.skuCode
@@ -646,12 +669,44 @@ func (r *Registry) ConfirmPendingAddToCart(ctx context.Context, cc CallContext) 
 		clamped = resp["clamped_to_stock"]
 	}
 
+	scopedCart := scopeCartToShop(rawCart, prepared.scopedShop)
+	cartQty, cartAvailStock, foundInCart := extractCartItemSnapshot(scopedCart, prepared.skuID)
+	clampedToStock := boolFromAny(clamped) || prepared.clampedToStock
+	effectiveAvailStock := cartAvailStock
+	if effectiveAvailStock <= 0 {
+		effectiveAvailStock = prepared.availableStock
+	}
+
+	reportedQty := prepared.qty
+	if !clampedToStock && foundInCart && cartQty > 0 && cartQty < reportedQty {
+		clampedToStock = true
+	}
+	if clampedToStock {
+		switch {
+		case foundInCart && cartQty > 0:
+			reportedQty = cartQty
+		case effectiveAvailStock > 0 && reportedQty > effectiveAvailStock:
+			reportedQty = effectiveAvailStock
+		case !foundInCart && effectiveAvailStock <= 0:
+			reportedQty = 0
+		}
+	}
+
 	data := map[string]any{
 		"sku_id":           prepared.skuID,
-		"quantity":         prepared.qty,
-		"cart":             scopeCartToShop(rawCart, prepared.scopedShop),
-		"clamped_to_stock": clamped,
+		"quantity":         reportedQty,
+		"cart":             scopedCart,
+		"clamped_to_stock": clampedToStock,
 		"cart_url":         "/cart",
+	}
+	if foundInCart && cartQty > 0 {
+		data["cart_quantity"] = cartQty
+	}
+	if effectiveAvailStock > 0 {
+		data["available_stock"] = effectiveAvailStock
+	}
+	if clampedToStock && action.Quantity > 0 {
+		data["requested_quantity"] = action.Quantity
 	}
 	if prepared.skuCode != "" {
 		data["sku_code"] = prepared.skuCode
@@ -843,14 +898,21 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 		}
 	}
 
+	// Never trust LLM-supplied shop_id: require a verified shop_id from CallContext.
 	shopID := strings.TrimSpace(cc.ShopID)
 	if shopID == "" {
-		shopID = stringArg(args, "shop_id")
+		return Result{
+			Name:      ToolHandoffToAgent,
+			OK:        false,
+			Private:   true,
+			ErrorCode: "INVALID_ARGUMENT",
+			Error:     "Vui lòng mở Trợ lý AI từ website của cửa hàng bạn muốn liên hệ để kết nối nhân viên hỗ trợ.",
+		}
 	}
 	reason := stringArg(args, "reason")
 	summary := stringArg(args, "summary")
 
-	if r.gw == nil || shopID == "" {
+	if r.gw == nil {
 		return Result{
 			Name:    ToolHandoffToAgent,
 			OK:      true,
@@ -882,28 +944,46 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 	}
 	if err != nil {
 		var statusErr *resilience.HTTPStatusError
-		if errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusUnauthorized {
+		hasHTTPStatus := errors.As(err, &statusErr)
+		if errors.Is(err, ErrMissingBearerToken) || (hasHTTPStatus && statusErr.StatusCode == http.StatusUnauthorized) {
 			return Result{
 				Name:         ToolHandoffToAgent,
 				OK:           false,
 				RequiresAuth: true,
 				Private:      true,
+				ErrorCode:    "UNAUTHENTICATED",
 				Error:        "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
 			}
 		}
-		r.log.Warn("handoff chat service unavailable, degrading to queued_offline", slog.String("error", err.Error()))
-		return Result{
-			Name:    ToolHandoffToAgent,
-			OK:      true,
-			Private: true,
-			Data: map[string]any{
-				"status":  "queued_offline",
-				"shop_id": shopID,
-				"reason":  reason,
-				"summary": summary,
-				"message": "Hệ thống nhắn tin trực tiếp đang tạm bận. Yêu cầu hỗ trợ của bạn đã được ghi nhận.",
-			},
+		if st, ok := status.FromError(err); ok && st.Code() == codes.Unauthenticated {
+			return Result{
+				Name:         ToolHandoffToAgent,
+				OK:           false,
+				RequiresAuth: true,
+				Private:      true,
+				ErrorCode:    "UNAUTHENTICATED",
+				Error:        "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+			}
 		}
+		if isChatServiceUnavailableError(err) {
+			r.log.Warn("handoff chat service unavailable, degrading to queued_offline",
+				slog.String("shop_id", shopID),
+				slog.String("error", err.Error()),
+			)
+			return Result{
+				Name:    ToolHandoffToAgent,
+				OK:      true,
+				Private: true,
+				Data: map[string]any{
+					"status":  "queued_offline",
+					"shop_id": shopID,
+					"reason":  reason,
+					"summary": summary,
+					"message": "Hệ thống nhắn tin trực tiếp đang tạm bận. Yêu cầu hỗ trợ của bạn đã được ghi nhận.",
+				},
+			}
+		}
+		return mapHandoffBusinessError(r.log, shopID, err, statusErr, hasHTTPStatus)
 	}
 
 	chatConvID := extractConversationID(resp)
@@ -920,6 +1000,70 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 			"reason":               reason,
 			"summary":              summary,
 		},
+	}
+}
+
+func isChatServiceUnavailableError(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, resilience.ErrCircuitOpen) {
+		return true
+	}
+	var statusErr *resilience.HTTPStatusError
+	if errors.As(err, &statusErr) {
+		return statusErr.StatusCode >= http.StatusInternalServerError
+	}
+	if st, ok := status.FromError(err); ok && st.Code() != codes.OK && st.Code() != codes.Unknown {
+		switch st.Code() {
+		case codes.Unavailable, codes.DeadlineExceeded, codes.Internal:
+			return true
+		default:
+			return false
+		}
+	}
+	// Network / transport errors without an HTTP 4xx or non-transient gRPC status.
+	return true
+}
+
+func mapHandoffBusinessError(log *slog.Logger, shopID string, err error, statusErr *resilience.HTTPStatusError, hasHTTPStatus bool) Result {
+	if hasHTTPStatus {
+		log.Warn("handoff chat request rejected",
+			slog.String("shop_id", shopID),
+			slog.Int("status_code", statusErr.StatusCode),
+		)
+		switch statusErr.StatusCode {
+		case http.StatusForbidden:
+			return Result{Name: ToolHandoffToAgent, OK: false, Private: true, ErrorCode: "FORBIDDEN", Error: "Bạn không có quyền nhắn tin với cửa hàng này."}
+		case http.StatusNotFound:
+			return Result{Name: ToolHandoffToAgent, OK: false, Private: true, ErrorCode: "NOT_FOUND", Error: "Không tìm thấy cửa hàng để kết nối nhân viên hỗ trợ."}
+		case http.StatusTooManyRequests:
+			return Result{Name: ToolHandoffToAgent, OK: false, Private: true, ErrorCode: "RATE_LIMITED", Error: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút."}
+		case http.StatusBadRequest, http.StatusUnprocessableEntity:
+			return Result{Name: ToolHandoffToAgent, OK: false, Private: true, ErrorCode: "INVALID_ARGUMENT", Error: "Thông tin yêu cầu kết nối nhân viên hỗ trợ không hợp lệ."}
+		}
+	} else if st, ok := status.FromError(err); ok {
+		log.Warn("handoff chat request rejected",
+			slog.String("shop_id", shopID),
+			slog.String("grpc_code", st.Code().String()),
+		)
+		switch st.Code() {
+		case codes.PermissionDenied:
+			return Result{Name: ToolHandoffToAgent, OK: false, Private: true, ErrorCode: "FORBIDDEN", Error: "Bạn không có quyền nhắn tin với cửa hàng này."}
+		case codes.NotFound:
+			return Result{Name: ToolHandoffToAgent, OK: false, Private: true, ErrorCode: "NOT_FOUND", Error: "Không tìm thấy cửa hàng để kết nối nhân viên hỗ trợ."}
+		case codes.ResourceExhausted:
+			return Result{Name: ToolHandoffToAgent, OK: false, Private: true, ErrorCode: "RATE_LIMITED", Error: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút."}
+		case codes.InvalidArgument, codes.FailedPrecondition:
+			return Result{Name: ToolHandoffToAgent, OK: false, Private: true, ErrorCode: "INVALID_ARGUMENT", Error: "Thông tin yêu cầu kết nối nhân viên hỗ trợ không hợp lệ."}
+		}
+	}
+	return Result{
+		Name:      ToolHandoffToAgent,
+		OK:        false,
+		Private:   true,
+		ErrorCode: "INVALID_ARGUMENT",
+		Error:     "Không thể kết nối với nhân viên hỗ trợ lúc này.",
 	}
 }
 
@@ -1146,6 +1290,31 @@ func toMapSlice(v any) []map[string]any {
 	default:
 		return nil
 	}
+}
+
+func extractCartItemSnapshot(rawCart any, skuID string) (qty int32, availStock int32, found bool) {
+	cartMap, ok := rawCart.(map[string]any)
+	if !ok || cartMap == nil {
+		return 0, 0, false
+	}
+	wantSKU := strings.TrimSpace(skuID)
+	if wantSKU == "" {
+		return 0, 0, false
+	}
+	if rawGroups, hasGroups := cartMap["shop_groups"]; hasGroups {
+		for _, g := range toMapSlice(rawGroups) {
+			for _, it := range toMapSlice(g["items"]) {
+				if strings.EqualFold(strings.TrimSpace(stringFromAny(it["sku_id"])), wantSKU) {
+					return clampInt32(int64FromAny(it["quantity"])), clampInt32(int64FromAny(it["available_stock"])), true
+				}
+			}
+		}
+		return 0, 0, false
+	}
+	if strings.EqualFold(strings.TrimSpace(stringFromAny(cartMap["sku_id"])), wantSKU) {
+		return clampInt32(int64FromAny(cartMap["quantity"])), clampInt32(int64FromAny(cartMap["available_stock"])), true
+	}
+	return 0, 0, false
 }
 
 func boolFromAny(v any) bool {

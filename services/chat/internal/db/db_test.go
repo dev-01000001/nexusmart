@@ -37,13 +37,33 @@ func TestEmbeddedMigrationsPresent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read embedded migrations: %v", err)
 	}
-	found := false
+	found := map[string]bool{}
 	for _, e := range entries {
-		if e.Name() == "000001_init.sql" {
-			found = true
+		found[e.Name()] = true
+	}
+	for _, want := range []string{"000001_init.sql", "000002_last_human_sender_role.sql"} {
+		if !found[want] {
+			t.Fatalf("expected %s in embedded migrations", want)
 		}
 	}
-	if !found {
-		t.Fatal("expected 000001_init.sql in embedded migrations")
+
+	raw, err := fs.ReadFile(migrations.FS, "000002_last_human_sender_role.sql")
+	if err != nil {
+		t.Fatalf("read 000002_last_human_sender_role.sql: %v", err)
+	}
+	sqlText := string(raw)
+	for _, want := range []string{
+		"DO $$",
+		"information_schema.columns",
+		"column_name = 'last_human_sender_role'",
+		"pg_indexes",
+		"indexname = 'idx_chat_conversations_shop_unreplied'",
+	} {
+		if !strings.Contains(sqlText, want) {
+			t.Errorf("000002_last_human_sender_role.sql missing %q", want)
+		}
+	}
+	if strings.Contains(strings.ToUpper(sqlText), "ADD COLUMN IF NOT EXISTS") {
+		t.Errorf("000002_last_human_sender_role.sql must guard ADD COLUMN via information_schema.columns instead of ADD COLUMN IF NOT EXISTS")
 	}
 }

@@ -1275,6 +1275,10 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 	variantLabel := firstNonEmpty(strVal(data["variant_label"]), strVal(cartMap["variant_label"]))
 	price := firstPositiveInt64(int64Val(data["price_vnd"]), int64Val(cartMap["price_vnd"]))
 
+	clamped, _ := data["clamped_to_stock"].(bool)
+	availStock := int64Val(data["available_stock"])
+	reqQty := int64Val(data["requested_quantity"])
+
 	if requiresConfirm {
 		var b strings.Builder
 		b.WriteString("Vui lòng xác nhận thêm sản phẩm vào giỏ hàng:\n")
@@ -1287,7 +1291,11 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 		if displaySKU != "" {
 			fmt.Fprintf(&b, "- Mã SKU: `%s`\n", displaySKU)
 		}
-		fmt.Fprintf(&b, "- Số lượng: %d\n", qty)
+		if clamped && availStock > 0 && reqQty > qty {
+			fmt.Fprintf(&b, "- Số lượng: %d (cửa hàng chỉ còn tối đa %d sản phẩm, đã điều chỉnh từ %d)\n", qty, availStock, reqQty)
+		} else {
+			fmt.Fprintf(&b, "- Số lượng: %d\n", qty)
+		}
 		if price > 0 {
 			fmt.Fprintf(&b, "- Đơn giá: %s\n", formatVND(price))
 		}
@@ -1309,6 +1317,17 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 		label = prodName
 	}
 	cartURL := firstNonEmpty(strVal(data["cart_url"]), "/cart")
+	if clamped {
+		cartQty := firstPositiveInt64(int64Val(data["cart_quantity"]), int64Val(data["quantity"]))
+		switch {
+		case availStock > 0 && cartQty > 0:
+			return fmt.Sprintf("Cửa hàng chỉ còn %d sản phẩm nên giỏ hàng đã được cập nhật tối đa %d × %s. Bạn có thể kiểm tra tại [Giỏ hàng](%s). Lưu ý: Trợ lý AI không tự động thanh toán, vui lòng tự xác nhận đặt hàng trên hệ thống.", availStock, cartQty, label, cartURL)
+		case cartQty > 0:
+			return fmt.Sprintf("Số lượng vượt quá tồn kho hiện tại nên giỏ hàng đã được cập nhật tối đa %d × %s. Bạn có thể kiểm tra tại [Giỏ hàng](%s). Lưu ý: Trợ lý AI không tự động thanh toán, vui lòng tự xác nhận đặt hàng trên hệ thống.", cartQty, label, cartURL)
+		default:
+			return fmt.Sprintf("Số lượng vượt quá tồn kho hiện tại nên giỏ hàng đã được cập nhật tối đa theo tồn kho cho %s. Bạn có thể kiểm tra tại [Giỏ hàng](%s). Lưu ý: Trợ lý AI không tự động thanh toán, vui lòng tự xác nhận đặt hàng trên hệ thống.", label, cartURL)
+		}
+	}
 	return fmt.Sprintf("Đã thêm vào giỏ hàng: %s (số lượng: %d). Bạn có thể kiểm tra tại [Giỏ hàng](%s). Lưu ý: Trợ lý AI không tự động thanh toán, vui lòng tự xác nhận đặt hàng trên hệ thống.", label, qty, cartURL)
 }
 

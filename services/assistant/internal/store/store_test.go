@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRedactPII(t *testing.T) {
@@ -107,18 +108,56 @@ func TestMemoryStoreLifecycle(t *testing.T) {
 	}
 
 	// Handoff ticket.
+	baseTime := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
 	if err := st.SaveHandoffTicket(ctx, HandoffTicket{
-		ID:      "t-1",
-		UserID:  "user-1",
-		ShopID:  "shop-1",
-		Reason:  "Hỗ trợ đơn hàng, gọi 0988777666",
-		Summary: "Khách cần hỗ trợ đổi size",
+		ID:                 "t-old",
+		UserID:             "user-1",
+		ShopID:             "shop-1",
+		ChatConversationID: "chat-old",
+		Status:             "connected",
+		CreatedAt:          baseTime.Add(-20 * time.Minute),
+	}); err != nil {
+		t.Fatalf("SaveHandoffTicket old: %v", err)
+	}
+	if err := st.SaveHandoffTicket(ctx, HandoffTicket{
+		ID:                 "t-closed",
+		UserID:             "user-1",
+		ShopID:             "shop-1",
+		ChatConversationID: "chat-closed",
+		Status:             "closed",
+		CreatedAt:          baseTime.Add(-1 * time.Minute),
+	}); err != nil {
+		t.Fatalf("SaveHandoffTicket closed: %v", err)
+	}
+	if err := st.SaveHandoffTicket(ctx, HandoffTicket{
+		ID:                 "t-1",
+		UserID:             "user-1",
+		ShopID:             "shop-1",
+		ChatConversationID: "chat-1",
+		Reason:             "Hỗ trợ đơn hàng, gọi 0988777666",
+		Summary:            "Khách cần hỗ trợ đổi size",
+		Status:             "connected",
+		CreatedAt:          baseTime.Add(-2 * time.Minute),
 	}); err != nil {
 		t.Fatalf("SaveHandoffTicket: %v", err)
 	}
 	ticket, err := st.GetHandoffTicket(ctx, "t-1")
 	if err != nil || strings.Contains(ticket.Reason, "0988777666") {
 		t.Fatalf("GetHandoffTicket: ticket=%+v err=%v", ticket, err)
+	}
+	recent, err := st.FindRecentOpenHandoffTicket(ctx, "user-1", "shop-1", baseTime.Add(-10*time.Minute))
+	if err != nil || recent == nil || recent.ID != "t-1" {
+		t.Fatalf("FindRecentOpenHandoffTicket: want t-1 (skipping old & closed), got %+v err=%v", recent, err)
+	}
+	if _, err := st.FindRecentOpenHandoffTicket(ctx, "user-1", "shop-other", baseTime.Add(-10*time.Minute)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("FindRecentOpenHandoffTicket other shop: want ErrNotFound, got %v", err)
+	}
+	gotConv, err := st.GetConversation(ctx, conv.ID)
+	if err != nil || gotConv == nil || gotConv.UserID != "user-1" || gotConv.ShopID != "shop-bach-dang" {
+		t.Fatalf("GetConversation: got %+v err=%v", gotConv, err)
+	}
+	if _, err := st.GetConversation(ctx, "missing-conv"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetConversation missing: want ErrNotFound, got %v", err)
 	}
 
 	// Idempotent event marking.

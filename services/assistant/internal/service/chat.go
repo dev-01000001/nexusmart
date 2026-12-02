@@ -134,10 +134,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		cc.Confirmed = true
 	}
 
-	convID := strings.TrimSpace(req.ConversationID)
-	if _, parseErr := uuid.Parse(convID); parseErr != nil {
-		convID = uuid.NewString()
-	}
+	convID := s.resolveOwnedConversationID(ctx, cc, req.ConversationID)
 	msgID := uuid.NewString()
 	subject := s.subjectKey(cc, req.ClientIP)
 
@@ -321,6 +318,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 	)
 
 	// 6. Execute streaming LLM + tool calling loop (up to maxToolRounds).
+	var turnHandoffResult *tools.Result
 	for round := 0; round < maxToolRounds; round++ {
 		var pendingCalls []llm.ToolCall
 		var roundText strings.Builder
@@ -430,7 +428,16 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 					Error: "Thao tác này không được phép với vai trò hiện tại.",
 				}
 			} else if tc.Name == tools.ToolHandoffToAgent {
-				res, metricRecorded = s.executeChatHandoffTool(ctx, cc, convID, req.Messages, tc.Arguments)
+				if turnHandoffResult != nil {
+					res = *turnHandoffResult
+					metricRecorded = true
+				} else {
+					res, metricRecorded = s.executeChatHandoffTool(ctx, cc, convID, req.Messages, tc.Arguments)
+					if res.OK {
+						cp := res
+						turnHandoffResult = &cp
+					}
+				}
 			} else {
 				res = s.tools.Execute(ctx, cc, tc.Name, tc.Arguments)
 			}
@@ -688,7 +695,39 @@ func formatConfirmedAddToCartText(action tools.PendingCartAction, res tools.Resu
 	if strings.TrimSpace(cartURL) == "" {
 		cartURL = "/cart"
 	}
+
+	if clamped, _ := res.Data["clamped_to_stock"].(bool); clamped {
+		cartQty := int32FromAny(res.Data["cart_quantity"])
+		if cartQty <= 0 {
+			cartQty = int32FromAny(res.Data["quantity"])
+		}
+		availStock := int32FromAny(res.Data["available_stock"])
+		switch {
+		case availStock > 0 && cartQty > 0:
+			return fmt.Sprintf("Cửa hàng chỉ còn %d sản phẩm nên giỏ hàng đã được cập nhật tối đa %d × %s. Bạn có thể kiểm tra tại [Giỏ hàng](%s).", availStock, cartQty, label, cartURL)
+		case cartQty > 0:
+			return fmt.Sprintf("Số lượng vượt quá tồn kho hiện tại nên giỏ hàng đã được cập nhật tối đa %d × %s. Bạn có thể kiểm tra tại [Giỏ hàng](%s).", cartQty, label, cartURL)
+		default:
+			return fmt.Sprintf("Số lượng vượt quá tồn kho hiện tại nên giỏ hàng đã được cập nhật tối đa theo tồn kho cho %s. Bạn có thể kiểm tra tại [Giỏ hàng](%s).", label, cartURL)
+		}
+	}
+
 	return fmt.Sprintf("Đã thêm %d × %s vào giỏ hàng. Bạn có thể kiểm tra tại [Giỏ hàng](%s).", qty, label, cartURL)
+}
+
+func int32FromAny(v any) int32 {
+	switch n := v.(type) {
+	case int32:
+		return n
+	case int:
+		return int32(n)
+	case int64:
+		return int32(n)
+	case float64:
+		return int32(n)
+	default:
+		return 0
+	}
 }
 
 // streamKeywordFallback degrades gracefully to shop-scoped keyword product search when
@@ -888,6 +927,34 @@ func (s *Service) isViolatingUserHistory(content string) bool {
 		}
 	}
 	return false
+}
+
+func (s *Service) resolveOwnedConversationID(ctx context.Context, cc tools.CallContext, rawConvID string) string {
+	convID := strings.TrimSpace(rawConvID)
+	if _, parseErr := uuid.Parse(convID); parseErr != nil {
+		return uuid.NewString()
+	}
+	if s.store == nil {
+		return convID
+	}
+	existing, err := s.store.GetConversation(ctx, convID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return convID
+		}
+		s.logger.WarnContext(ctx, "failed to verify conversation_id ownership; allocating new conversation",
+			slog.String("shop_id", cc.ShopID),
+			slog.String("error", err.Error()),
+		)
+		return uuid.NewString()
+	}
+	if existing.UserID != cc.UserID || existing.ShopID != cc.ShopID {
+		s.logger.WarnContext(ctx, "conversation_id ownership mismatch; allocating new conversation",
+			slog.String("shop_id", cc.ShopID),
+		)
+		return uuid.NewString()
+	}
+	return convID
 }
 
 func (s *Service) persistChatTurn(
