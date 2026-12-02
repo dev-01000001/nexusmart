@@ -110,6 +110,7 @@ export interface SearchSuggestion {
   slug?: string;
   categorySlug?: string;
   minPriceVnd?: number;
+  maxPriceVnd?: number;
 }
 
 export interface NormalizedSuggestResponse {
@@ -680,6 +681,7 @@ export function normalizeSuggestResponse(
       const slug = cleanText(rec.slug, 200) || undefined;
       const categorySlug = cleanText(rec.categorySlug, 100) || undefined;
       const price = parseNonNegativeInt(rec.minPriceVnd);
+      const maxPrice = parseNonNegativeInt(rec.maxPriceVnd ?? rec.max_price_vnd);
       push({
         text,
         kind,
@@ -687,6 +689,7 @@ export function normalizeSuggestResponse(
         ...(slug ? { slug } : {}),
         ...(categorySlug ? { categorySlug } : {}),
         ...(price && price > 0 ? { minPriceVnd: price } : {}),
+        ...(price && price > 0 && maxPrice && maxPrice > price ? { maxPriceVnd: maxPrice } : {}),
       });
     }
     return { suggestions, trending };
@@ -762,6 +765,7 @@ export function normalizeSuggestResponse(
         const slug = cleanText(rec.slug, 200) || productId;
         const categorySlug = cleanText(rec.category_slug, 100) || undefined;
         const price = parseNonNegativeInt(rec.min_price_vnd);
+        const maxPrice = parseNonNegativeInt(rec.max_price_vnd ?? rec.maxPriceVnd);
         push({
           text,
           kind: "product",
@@ -769,6 +773,7 @@ export function normalizeSuggestResponse(
           slug,
           ...(categorySlug ? { categorySlug } : {}),
           ...(price && price > 0 ? { minPriceVnd: price } : {}),
+          ...(price && price > 0 && maxPrice && maxPrice > price ? { maxPriceVnd: maxPrice } : {}),
         });
       }
     }

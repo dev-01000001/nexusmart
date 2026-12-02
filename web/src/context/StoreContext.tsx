@@ -23,6 +23,7 @@ import {
   VIEWER_PREFS_STORAGE_KEY,
   isProductWishlisted,
   parseStoredViewerPrefs,
+  resolveAddToCartOutcome,
   shouldShowAddToCartSuccessToast,
   toggleWishlistEntries,
   type WishlistEntry,
@@ -54,6 +55,8 @@ export interface CartMutationResult {
   ok: boolean;
   unauthenticated?: boolean;
   clampedToStock?: boolean;
+  addedQuantity?: number;
+  cartQuantity?: number;
   message?: string;
   cart?: GwCart | null;
 }
@@ -310,12 +313,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, message };
       }
       const quantity = Math.max(1, Math.trunc(input.quantity ?? 1));
+      const beforeCart = cartRef.current;
       try {
         const data = await api<{ cart: GwCart; clamped_to_stock?: boolean }>("/api/cart/items", {
           method: "POST",
           body: { sku_id: skuId, quantity },
         });
-        setCart(data.cart ?? null);
+        const nextCart = data.cart ?? null;
+        cartRef.current = nextCart;
+        setCart(nextCart);
         setCartAuthenticated(true);
         setCartError(null);
         if (input.flashSaleItemId) {
@@ -330,17 +336,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             ? `${input.productName} (${input.size})`
             : input.productName
           : "sản phẩm";
-        const message = data.clamped_to_stock
-          ? `Đã thêm ${label} vào giỏ hàng (đã điều chỉnh theo tồn kho hiện có).`
-          : `Đã thêm ${label} vào giỏ hàng.`;
-        if (shouldShowAddToCartSuccessToast(input)) {
-          showToast(message);
+        const outcome = resolveAddToCartOutcome({
+          requestedQty: quantity,
+          beforeCart,
+          afterCart: nextCart,
+          skuId,
+          clampedToStock: Boolean(data.clamped_to_stock),
+          label,
+        });
+        if (
+          shouldShowAddToCartSuccessToast({
+            silentSuccessToast: input.silentSuccessToast,
+            addedQuantity: outcome.addedQuantity,
+          })
+        ) {
+          showToast(outcome.message);
         }
         return {
           ok: true,
           clampedToStock: Boolean(data.clamped_to_stock),
-          message,
-          cart: data.cart ?? null,
+          addedQuantity: outcome.addedQuantity,
+          cartQuantity: outcome.cartQuantity,
+          message: outcome.message,
+          cart: nextCart,
         };
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {

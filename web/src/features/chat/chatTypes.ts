@@ -784,7 +784,12 @@ export function parseProductRefCard(msg: ChatMessageDTO): ParsedProductRefCard {
 export function parseOrderRefCard(msg: ChatMessageDTO): { label: string; orderCode: string } {
   const meta = msg.metadata;
   const codeFromMeta = meta ? readStr(meta.order_code ?? meta.orderCode).trim() : "";
-  const orderCode = codeFromMeta || msg.ref_id;
+  const bodyWithoutPrefix = msg.body
+    .trim()
+    .replace(/^Đơn(?:\s+hàng)?\s+/i, "")
+    .trim();
+  const orderCode =
+    codeFromMeta || (bodyWithoutPrefix.startsWith("NM-") ? bodyWithoutPrefix : "") || msg.ref_id;
   const label = msg.body || `Đơn hàng ${orderCode}`;
   return { label, orderCode };
 }

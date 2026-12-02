@@ -69,6 +69,7 @@ import {
 } from "@/features/product/pdpFlashHelpers";
 import { parseSafeReviewImageUrl } from "@/features/product/reviewHelpers";
 import { isValidLiveFlashSkuOffer, resolveDisplayFlashQuota } from "./homeDiscovery";
+import { resolvePdpOptionGroupSelection } from "./pdpOptionHelpers";
 import {
   buildPdpVoucherLoginHref,
   extractExhaustedVoucherKeys,
@@ -280,6 +281,10 @@ export function SitePdpView({
   const [busyAction, setBusyAction] = useState<"add" | "buy" | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
+  const [drawerSummary, setDrawerSummary] = useState<{
+    variantLabel: string;
+    subtotalVnd: number;
+  } | null>(null);
   const [addedNotice, setAddedNotice] = useState<string | null>(null);
 
   const navSelectionKey = `${product.id}|${initialSkuId ?? ""}|${initialColor ?? ""}|${initialSize ?? ""}`;
@@ -291,6 +296,7 @@ export function SitePdpView({
     setSelectedOptions(initialSkuMeta?.optionMap ?? {});
     setActiveImage(initialImageForSku);
     setQty(1);
+    setDrawerSummary(null);
     setAddedNotice(null);
   }, [navSelectionKey, initialSkuMeta, initialImageForSku]);
 
@@ -539,6 +545,7 @@ export function SitePdpView({
       setActiveImage(nextImg);
     }
     setQty(1);
+    setDrawerSummary(null);
     setAddedNotice(null);
   };
 
@@ -564,6 +571,7 @@ export function SitePdpView({
       setActiveImage(nextImg);
     }
     setQty(1);
+    setDrawerSummary(null);
     setAddedNotice(null);
   };
 
@@ -608,7 +616,18 @@ export function SitePdpView({
           router.push("/checkout");
           return;
         }
+        const actualAdded = res.addedQuantity ?? clampedQty;
         setAddedNotice(res.message || "Đã thêm vào giỏ hàng.");
+        if (actualAdded <= 0) {
+          setDrawerOpen(false);
+          return;
+        }
+        setDrawerSummary({
+          variantLabel: [selectedVariantLabel, `Số lượng: ${actualAdded}`]
+            .filter(Boolean)
+            .join(" · "),
+          subtotalVnd: displayPrice * actualAdded,
+        });
         setDrawerMounted(true);
         setDrawerOpen(true);
       }
@@ -1335,12 +1354,26 @@ export function SitePdpView({
         </div>
       )}
       {optionGroups.map((group, groupIdx) => {
-        const currentValue = effectiveSelectedOptions[group.key] ?? group.values[0]?.value ?? "";
+        const { selectedValue: currentValue, availabilityByValue } = resolvePdpOptionGroupSelection(
+          {
+            group,
+            groupIdx,
+            optionGroups,
+            skuMetaList,
+            effectiveSelectedOptions,
+          }
+        );
         const isPrimaryVisual = group.isColorSwatch;
         return (
           <div key={group.key} className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-muted-foreground">
-              {group.label}: <span className="text-foreground">{currentValue}</span>
+              {currentValue ? (
+                <>
+                  {group.label}: <span className="text-foreground">{currentValue}</span>
+                </>
+              ) : (
+                group.label
+              )}
             </span>
             <ToggleGroup
               type="single"
@@ -1356,19 +1389,7 @@ export function SitePdpView({
               aria-label={`Chọn ${group.label.toLowerCase()}`}
             >
               {group.values.map((opt) => {
-                const available =
-                  groupIdx === 0 && (group.isColorSwatch || optionGroups.length > 1)
-                    ? true
-                    : skuMetaList.some(
-                        (m) =>
-                          m.sku.stock > 0 &&
-                          m.optionMap[group.key] === opt.value &&
-                          optionGroups
-                            .slice(0, groupIdx)
-                            .every(
-                              (prev) => m.optionMap[prev.key] === effectiveSelectedOptions[prev.key]
-                            )
-                      );
+                const available = availabilityByValue[opt.value] === true;
                 const isFlashOption =
                   available &&
                   isOptionValueOnFlashSale({
@@ -1809,8 +1830,8 @@ export function SitePdpView({
           brandName={brandName}
           productName={product.name}
           imageSrc={activeImage}
-          variantLabel={drawerVariantLabel}
-          subtotalVnd={displayPrice * clampedQty}
+          variantLabel={drawerSummary?.variantLabel ?? drawerVariantLabel}
+          subtotalVnd={drawerSummary?.subtotalVnd ?? displayPrice * clampedQty}
           addedNotice={addedNotice}
         />
       )}

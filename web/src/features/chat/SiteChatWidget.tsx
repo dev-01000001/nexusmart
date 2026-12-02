@@ -517,10 +517,10 @@ export function SiteChatWidget({
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               onClick={handleClose}
               aria-label="Đóng khung trò chuyện"
-              className="size-9 shrink-0 text-primary-foreground hover:bg-white/15 hover:text-primary-foreground"
+              className="size-10 shrink-0 text-primary-foreground hover:bg-white/15 hover:text-primary-foreground"
             >
               <X className="size-4" aria-hidden="true" />
             </Button>
@@ -580,16 +580,16 @@ export function SiteChatWidget({
                   )}
 
                   {orderContext && (
-                    <div className="flex items-center justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
                           <Package className="size-4" aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-medium text-foreground tabular-nums">
-                            Đơn {orderContext.orderCode}
+                          <p className="text-xs font-semibold whitespace-nowrap text-foreground tabular-nums">
+                            {orderContext.orderCode}
                           </p>
-                          <p className="text-xs text-muted-foreground">Đính kèm vào trò chuyện</p>
+                          <p className="text-xs text-muted-foreground">Đính kèm đơn hàng</p>
                         </div>
                       </div>
                       <Button
@@ -647,7 +647,8 @@ export function SiteChatWidget({
                       >
                         <div
                           className={cn(
-                            "max-w-[85%] rounded-xl px-3.5 py-2.5 text-[13px] leading-5 break-words",
+                            msg.kind === "order" ? "max-w-[92%]" : "max-w-[85%]",
+                            "rounded-xl px-3.5 py-2.5 text-[13px] leading-5 break-words",
                             own
                               ? "bg-primary text-primary-foreground"
                               : "border border-border bg-card text-card-foreground"
@@ -725,13 +726,13 @@ export function SiteChatWidget({
                                     <Package className="size-4" aria-hidden="true" />
                                   </span>
                                   <span className="flex min-w-0 flex-col gap-0.5">
-                                    <span className="text-[11px] text-muted-foreground">
+                                    <span className="text-[11px] leading-4 text-muted-foreground">
                                       Đơn hàng
                                     </span>
-                                    <span className="truncate text-xs font-semibold text-foreground tabular-nums">
-                                      {card.label}
+                                    <span className="text-xs font-semibold whitespace-nowrap text-foreground tabular-nums">
+                                      {card.orderCode}
                                     </span>
-                                    <span className="text-[11px] font-medium text-brand">
+                                    <span className="text-[11px] leading-4 font-medium text-brand">
                                       Xem chi tiết đơn hàng
                                     </span>
                                   </span>

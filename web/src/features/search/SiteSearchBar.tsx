@@ -31,6 +31,7 @@ interface DropdownOption {
   text: string;
   kind: "recent" | "trending" | "query" | "product" | "category";
   minPriceVnd?: number;
+  maxPriceVnd?: number;
 }
 
 const KIND_LABELS: Record<Exclude<DropdownOption["kind"], "recent" | "trending">, string> = {
@@ -297,6 +298,7 @@ export function SiteSearchBar({
       text: item.text,
       kind: item.kind,
       minPriceVnd: item.minPriceVnd,
+      maxPriceVnd: item.maxPriceVnd,
     }));
   }, [isShowingRecent, recentQueries, visibleTrendingQueries, suggestions, listboxId]);
 
@@ -677,7 +679,9 @@ export function SiteSearchBar({
                           </span>
                         </span>
                         <span className="flex shrink-0 items-center gap-2 pt-0.5 sm:pt-0">
-                          {hasPrice ? <Money vnd={opt.minPriceVnd!} size="sm" /> : null}
+                          {hasPrice ? (
+                            <Money vnd={opt.minPriceVnd!} maxVnd={opt.maxPriceVnd} size="sm" />
+                          ) : null}
                           {opt.kind !== "recent" && opt.kind !== "trending" && (
                             <Badge
                               variant="secondary"

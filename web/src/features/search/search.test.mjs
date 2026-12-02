@@ -1437,3 +1437,68 @@ test("round3 #1: normalizeSuggestResponse folds Vietnamese accents for dedup and
     "áo khoác gió",
   ]);
 });
+
+test("qa-buyer6-05: normalizeSuggestResponse preserves max_price_vnd when higher than min_price_vnd and omits equal/missing max", () => {
+  const gatewayPayload = {
+    products: [
+      {
+        id: "prod-range",
+        shop_id: "shop-a",
+        name: "Xà phòng thảo mộc yến mạch",
+        slug: "xa-phong-thao-moc-yen-mach",
+        min_price_vnd: 95000,
+        max_price_vnd: 225000,
+      },
+      {
+        id: "prod-flat",
+        shop_id: "shop-a",
+        name: "Khăn mặt sợi tre",
+        slug: "khan-mat-soi-tre",
+        min_price_vnd: 120000,
+        max_price_vnd: 120000,
+      },
+      {
+        id: "prod-single",
+        shop_id: "shop-a",
+        name: "Lược gỗ thủ công",
+        slug: "luoc-go-thu-cong",
+        min_price_vnd: 85000,
+      },
+    ],
+  };
+
+  const normalized = normalizeSuggestResponse(gatewayPayload, { shopId: "shop-a" });
+  assert.equal(normalized.suggestions.length, 3);
+  assert.equal(normalized.suggestions[0]?.minPriceVnd, 95000);
+  assert.equal(normalized.suggestions[0]?.maxPriceVnd, 225000);
+  assert.equal(normalized.suggestions[1]?.minPriceVnd, 120000);
+  assert.equal("maxPriceVnd" in (normalized.suggestions[1] ?? {}), false);
+  assert.equal(normalized.suggestions[2]?.minPriceVnd, 85000);
+  assert.equal("maxPriceVnd" in (normalized.suggestions[2] ?? {}), false);
+
+  // Idempotent on BFF pass-through and drops invalid maxPriceVnd <= minPriceVnd
+  assert.deepEqual(normalizeSuggestResponse(normalized), normalized);
+  const bffInvalidMax = normalizeSuggestResponse({
+    suggestions: [
+      {
+        kind: "product",
+        text: "Gối tựa lưng",
+        productId: "p-1",
+        slug: "goi-tua-lung",
+        minPriceVnd: 420000,
+        maxPriceVnd: 465000,
+      },
+      {
+        kind: "product",
+        text: "Gối đơn giá",
+        productId: "p-2",
+        slug: "goi-don-gia",
+        minPriceVnd: 200000,
+        maxPriceVnd: 180000,
+      },
+    ],
+    trending: [],
+  });
+  assert.equal(bffInvalidMax.suggestions[0]?.maxPriceVnd, 465000);
+  assert.equal("maxPriceVnd" in (bffInvalidMax.suggestions[1] ?? {}), false);
+});

@@ -110,7 +110,9 @@ export function SiteSearchCommandDialog({
                   />
                   <span className="line-clamp-2 min-w-0 flex-1 leading-snug">{item.text}</span>
                   <span className="ml-auto flex shrink-0 items-center gap-2 pt-0.5 sm:pt-0">
-                    {hasPrice ? <Money vnd={item.minPriceVnd!} size="sm" /> : null}
+                    {hasPrice ? (
+                      <Money vnd={item.minPriceVnd!} maxVnd={item.maxPriceVnd} size="sm" />
+                    ) : null}
                     <Badge
                       variant="secondary"
                       className={

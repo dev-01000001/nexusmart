@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   VIEWER_PREFS_STORAGE_KEY,
+  getCartSkuQuantity,
   isProductWishlisted,
   parseStoredViewerPrefs,
+  resolveAddToCartOutcome,
   shouldShowAddToCartSuccessToast,
   toggleWishlistEntries,
 } from "./storeHelpers.ts";
@@ -12,6 +14,87 @@ test("shouldShowAddToCartSuccessToast suppresses global toast when CartConfirmSh
   assert.equal(shouldShowAddToCartSuccessToast({}), true);
   assert.equal(shouldShowAddToCartSuccessToast({ silentSuccessToast: false }), true);
   assert.equal(shouldShowAddToCartSuccessToast({ silentSuccessToast: true }), false);
+  assert.equal(
+    shouldShowAddToCartSuccessToast({ silentSuccessToast: true, addedQuantity: 2 }),
+    false
+  );
+  // When actual added quantity is 0, CartConfirmSheet does not open so toast must fire.
+  assert.equal(
+    shouldShowAddToCartSuccessToast({ silentSuccessToast: true, addedQuantity: 0 }),
+    true
+  );
+});
+
+test("qa-buyer6-02: resolveAddToCartOutcome computes actual delta and suppresses drawer when cart is already at stock limit", () => {
+  const makeCart = (skuId, qty) => ({
+    shop_groups: [{ items: qty > 0 ? [{ sku_id: skuId, quantity: qty }] : [] }],
+  });
+
+  assert.equal(getCartSkuQuantity(makeCart("sku-1", 4), "sku-1"), 4);
+  assert.equal(getCartSkuQuantity(makeCart("sku-1", 4), "sku-other"), 0);
+  assert.equal(getCartSkuQuantity(null, "sku-1"), 0);
+
+  // Already at max stock (4/4): requesting +2 adds 0 -> do not open sheet, report limit 4
+  const atLimit = resolveAddToCartOutcome({
+    requestedQty: 2,
+    beforeCart: makeCart("sku-1", 4),
+    afterCart: makeCart("sku-1", 4),
+    skuId: "sku-1",
+    clampedToStock: true,
+    label: "Gối tựa lưng",
+  });
+  assert.equal(atLimit.addedQuantity, 0);
+  assert.equal(atLimit.cartQuantity, 4);
+  assert.equal(atLimit.atStockLimit, true);
+  assert.equal(atLimit.shouldOpenDrawer, false);
+  assert.equal(atLimit.message, "Giỏ hàng đã có tối đa 4 sản phẩm theo tồn kho.");
+
+  // Partially clamped (2 -> 4 while requesting +3): actual added is 2 -> open sheet with 2
+  const partial = resolveAddToCartOutcome({
+    requestedQty: 3,
+    beforeCart: makeCart("sku-1", 2),
+    afterCart: makeCart("sku-1", 4),
+    skuId: "sku-1",
+    clampedToStock: true,
+    label: "Gối tựa lưng",
+  });
+  assert.equal(partial.addedQuantity, 2);
+  assert.equal(partial.cartQuantity, 4);
+  assert.equal(partial.atStockLimit, false);
+  assert.equal(partial.shouldOpenDrawer, true);
+  assert.equal(
+    partial.message,
+    "Đã thêm 2 Gối tựa lưng vào giỏ hàng (đã điều chỉnh theo tồn kho hiện có)."
+  );
+
+  // Normal add (0 -> 2 while requesting +2)
+  const normal = resolveAddToCartOutcome({
+    requestedQty: 2,
+    beforeCart: makeCart("sku-1", 0),
+    afterCart: makeCart("sku-1", 2),
+    skuId: "sku-1",
+    clampedToStock: false,
+    label: "Gối tựa lưng",
+  });
+  assert.equal(normal.addedQuantity, 2);
+  assert.equal(normal.cartQuantity, 2);
+  assert.equal(normal.atStockLimit, false);
+  assert.equal(normal.shouldOpenDrawer, true);
+  assert.equal(normal.message, "Đã thêm Gối tựa lưng vào giỏ hàng.");
+
+  // Zero stock (0 -> 0 while requesting +1, clamped)
+  const zeroStock = resolveAddToCartOutcome({
+    requestedQty: 1,
+    beforeCart: makeCart("sku-1", 0),
+    afterCart: makeCart("sku-1", 0),
+    skuId: "sku-1",
+    clampedToStock: true,
+    label: "Gối tựa lưng",
+  });
+  assert.equal(zeroStock.addedQuantity, 0);
+  assert.equal(zeroStock.cartQuantity, 0);
+  assert.equal(zeroStock.atStockLimit, true);
+  assert.equal(zeroStock.shouldOpenDrawer, false);
 });
 
 test("toggleWishlistEntries adds and removes cleanly with accurate added boolean", () => {

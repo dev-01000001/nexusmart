@@ -90,6 +90,19 @@ describe("chatTypes normalizers & mergeMessages", () => {
     });
     assert.ok(orderMsg);
     assert.equal(parseOrderRefCard(orderMsg).orderCode, "NM-2026-88");
+
+    // Legacy order ref message without metadata.order_code strips redundant "Đơn hàng " prefix
+    const legacyOrderMsg = normalizeMessage({
+      id: "m-3",
+      conversation_id: "conv-1",
+      sender_id: "u-1",
+      kind: "order",
+      body: "Đơn hàng NM-20261202-5CAB4A7B",
+      ref_id: "5cab4a7b-0000-4000-8000-000000000000",
+      created_at: "2026-11-21T08:03:00Z",
+    });
+    assert.ok(legacyOrderMsg);
+    assert.equal(parseOrderRefCard(legacyOrderMsg).orderCode, "NM-20261202-5CAB4A7B");
   });
 
   it("merges messages, dedupes by id, reconciles client_msg_id, and sorts ascending", () => {
@@ -748,11 +761,19 @@ describe("QA-01 gateway chat REST contract (fixtures from router_chat_test.go)",
 
     // Blank / invalid contexts are ignored
     assert.equal(
-      applyOpenSiteChatContext(null, { productContext: { id: " ", name: "X", priceVnd: 0 } }, "/products/x"),
+      applyOpenSiteChatContext(
+        null,
+        { productContext: { id: " ", name: "X", priceVnd: 0 } },
+        "/products/x"
+      ),
       null
     );
     assert.equal(
-      applyOpenSiteChatContext(null, { orderContext: { id: "ord-1", orderCode: " " } }, "/orders/ord-1"),
+      applyOpenSiteChatContext(
+        null,
+        { orderContext: { id: "ord-1", orderCode: " " } },
+        "/orders/ord-1"
+      ),
       null
     );
 
