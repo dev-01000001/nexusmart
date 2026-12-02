@@ -47,6 +47,7 @@ import {
   type GwShopShippingSettings,
 } from "@/features/seller/sellerApiTypes";
 import {
+  buildSellerOwnerContactPayload,
   formatSellerAddressLine,
   normalizeAutoReplyConfig,
   parseUiStateParam,
@@ -462,10 +463,9 @@ function SellerProfileContent({
 
   const submitOwnerContact = async () => {
     if (profileSaving) return;
-    const trimmedName = fullName.trim();
-    const trimmedPhone = phone.trim();
-    if (trimmedName.length < 2) {
-      setProfileError("Họ tên người phụ trách cần tối thiểu 2 ký tự.");
+    const parsed = buildSellerOwnerContactPayload({ fullName, phone });
+    if (!parsed.ok) {
+      setProfileError(parsed.error);
       return;
     }
     setProfileError("");
@@ -473,11 +473,7 @@ function SellerProfileContent({
     try {
       const res = await api<{ user: SessionUser }>("/api/auth/me", {
         method: "PATCH",
-        body: {
-          full_name: trimmedName,
-          phone: trimmedPhone,
-          avatar_url: owner.avatarUrl,
-        },
+        body: parsed.payload,
       });
       if (res.user) {
         setOwner(res.user);

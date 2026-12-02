@@ -729,6 +729,28 @@ export function clearConversationUnreadInList<T extends { id: string; unread_cou
   return changed ? next : [...list];
 }
 
+/**
+ * Builds the `PATCH /api/auth/me` payload for `/seller/profile` owner contact edits.
+ * Strictly sends only `full_name` and `phone` (omitting `avatar_url` so saving contact info
+ * never triggers `clear_avatar_url` or overwrites an avatar updated in another tab).
+ */
+export function buildSellerOwnerContactPayload(input: {
+  fullName: string;
+  phone: string;
+}): { ok: true; payload: { full_name: string; phone: string } } | { ok: false; error: string } {
+  const fullName = input.fullName.trim();
+  if (fullName.length < 2) {
+    return { ok: false, error: "Họ tên người phụ trách cần tối thiểu 2 ký tự." };
+  }
+  return {
+    ok: true,
+    payload: {
+      full_name: fullName,
+      phone: input.phone.trim(),
+    },
+  };
+}
+
 export interface ChatProductContext {
   productId: string;
   productName?: string;

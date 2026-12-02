@@ -8,6 +8,7 @@ import { readBoundedBody } from "../../lib/server/proxy-security.ts";
 import {
   SELLER_CHAT_READ_EVENT,
   applySellerChatReadDelta,
+  buildSellerOwnerContactPayload,
   clearConversationUnreadInList,
   countPendingReturns,
   extractLatestProductContextFromMessages,
@@ -705,4 +706,38 @@ test("Review #8: seller chat clears unread_count in unrepliedConversations and k
     "WS unreplied_only refetch must preserve unread_count: 0 for selectedIdRef.current"
   );
   assert.ok(wsRefetchBlock.includes("clearConversationUnreadInList("));
+});
+
+test("Review5 #2: buildSellerOwnerContactPayload sends only full_name and phone without avatar_url", () => {
+  const ok = buildSellerOwnerContactPayload({
+    fullName: "  Nguyễn Văn Bán  ",
+    phone: " 0901234567 ",
+  });
+  assert.deepEqual(ok, {
+    ok: true,
+    payload: {
+      full_name: "Nguyễn Văn Bán",
+      phone: "0901234567",
+    },
+  });
+  assert.equal("avatar_url" in ok.payload, false);
+  assert.equal("avatarUrl" in ok.payload, false);
+
+  const tooShort = buildSellerOwnerContactPayload({ fullName: " A ", phone: "0901234567" });
+  assert.equal(tooShort.ok, false);
+
+  const profileSrc = readFileSync(
+    resolve(WEB_SRC, "app/(seller)/seller/profile/SellerProfileClient.tsx"),
+    "utf8"
+  );
+  const start = profileSrc.indexOf("const submitOwnerContact = async () =>");
+  const end = profileSrc.indexOf("const handleSaveOwnerContact", start);
+  assert.ok(start > 0 && end > start, "locate submitOwnerContact block");
+  const block = profileSrc.slice(start, end);
+  assert.equal(
+    block.includes("avatar_url") || block.includes("avatarUrl"),
+    false,
+    "submitOwnerContact must not send avatar_url to PATCH /api/auth/me"
+  );
+  assert.ok(block.includes("buildSellerOwnerContactPayload("));
 });
