@@ -138,11 +138,13 @@ import {
 } from "./types";
 import {
   buildAdminMoneyFingerprint,
+  buildAdminRefundOrderFilter,
   computePendingPayoutTotalVnd,
   extractLedgerAccountShopId,
   filterAdminLedgerAccounts,
   filterReconciliationQueueItems,
   formatAdminLedgerAccountDisplay,
+  formatAdminRefundOrderLabel,
   formatAdminShopDisplay,
   formatEscrowReleaseToastMessage,
   formatReconciliationQueueResolveToast,
@@ -537,7 +539,9 @@ function ReconciliationContent({
           page_size: String(PAGE_SIZE),
         });
         if (nextStatus) qs.set("status", nextStatus);
-        if (nextOrderId.trim()) qs.set("order_id", nextOrderId.trim());
+        const orderFilter = buildAdminRefundOrderFilter(nextOrderId);
+        if (orderFilter.order_code) qs.set("order_code", orderFilter.order_code);
+        if (orderFilter.order_id) qs.set("order_id", orderFilter.order_id);
         const res = await api<PaginatedResponse<GatewayRefund>>(
           `/api/admin/refunds?${qs.toString()}`
         );
@@ -2402,7 +2406,9 @@ function ReconciliationContent({
                                   {rf.refund_id.slice(0, 12)}
                                 </div>
                                 <div className="text-xs text-muted-foreground tabular-nums">
-                                  Đơn {rf.order_id.slice(0, 10)}
+                                  <span title={rf.order_id || undefined}>
+                                    Đơn {formatAdminRefundOrderLabel(rf)}
+                                  </span>
                                   {rf.created_at
                                     ? ` · ${formatShortTimeDateVi(rf.created_at)}`
                                     : ""}
@@ -2459,9 +2465,15 @@ function ReconciliationContent({
                             <>
                               <Money vnd={rf.amount_vnd} size="sm" />
                               <span>·</span>
-                              <span>
-                                {localizeRefundReason(rf.reason) || rf.order_id.slice(0, 10)}
+                              <span title={rf.order_id || undefined} className="tabular-nums">
+                                Đơn {formatAdminRefundOrderLabel(rf)}
                               </span>
+                              {localizeRefundReason(rf.reason) ? (
+                                <>
+                                  <span>·</span>
+                                  <span>{localizeRefundReason(rf.reason)}</span>
+                                </>
+                              ) : null}
                             </>
                           }
                           onClick={() => {
@@ -3481,7 +3493,9 @@ function ReconciliationContent({
                   <>
                     <DetailGrid>
                       <DetailItem label="Mã đơn hàng" numeric>
-                        {drawerTarget.refund.order_id}
+                        <span title={drawerTarget.refund.order_id || undefined}>
+                          {formatAdminRefundOrderLabel(drawerTarget.refund) || EMPTY_DASH}
+                        </span>
                       </DetailItem>
                       <DetailItem label="Mã thanh toán" numeric>
                         {drawerTarget.refund.payment_id}

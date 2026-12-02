@@ -8,11 +8,13 @@ import {
   ESCROW_RELEASE_CONFLICT_MESSAGE,
   ESCROW_RELEASE_NOT_FOUND_MESSAGE,
   buildAdminMoneyFingerprint,
+  buildAdminRefundOrderFilter,
   computePendingPayoutTotalVnd,
   extractLedgerAccountShopId,
   filterAdminLedgerAccounts,
   filterReconciliationQueueItems,
   formatAdminLedgerAccountDisplay,
+  formatAdminRefundOrderLabel,
   formatAdminShopDisplay,
   formatEscrowReleaseToastMessage,
   formatReconciliationQueueResolveToast,
@@ -922,4 +924,51 @@ test("UC-PAY03 + UC-PAY07: reconciliation CSV builders emit UTF-8 BOM, integer V
     full: "GHN-B05EDF2FEB56",
     shortened: false,
   });
+});
+
+test("manager-12: formatAdminRefundOrderLabel prefers order_code and falls back to 10-char order_id", () => {
+  assert.equal(
+    formatAdminRefundOrderLabel({
+      order_code: "  NM-20261202-FF542E66  ",
+      order_id: "132267b9-0bee-4f2d-8123-000000000001",
+    }),
+    "NM-20261202-FF542E66"
+  );
+  assert.equal(
+    formatAdminRefundOrderLabel({
+      order_code: "",
+      order_id: "132267b9-0bee-4f2d-8123-000000000001",
+    }),
+    "132267b9-0"
+  );
+  assert.equal(
+    formatAdminRefundOrderLabel({
+      order_code: "   ",
+      order_id: "132267b9-0bee-4f2d-8123-000000000001",
+    }),
+    "132267b9-0"
+  );
+  assert.equal(
+    formatAdminRefundOrderLabel({
+      order_id: "132267b9-0bee-4f2d-8123-000000000001",
+    }),
+    "132267b9-0"
+  );
+  assert.equal(formatAdminRefundOrderLabel({ order_code: "", order_id: "" }), "");
+});
+
+test("manager-12: buildAdminRefundOrderFilter routes NM-* codes to order_code and UUIDs to order_id", () => {
+  assert.deepEqual(buildAdminRefundOrderFilter("NM-20261202-FF542E66"), {
+    order_code: "NM-20261202-FF542E66",
+  });
+  assert.deepEqual(buildAdminRefundOrderFilter("  nm-20261202-ff542e66  "), {
+    order_code: "nm-20261202-ff542e66",
+  });
+  assert.deepEqual(buildAdminRefundOrderFilter("  132267b9-0bee-4f2d-8123-000000000001  "), {
+    order_id: "132267b9-0bee-4f2d-8123-000000000001",
+  });
+  assert.deepEqual(buildAdminRefundOrderFilter(""), {});
+  assert.deepEqual(buildAdminRefundOrderFilter("   "), {});
+  assert.deepEqual(buildAdminRefundOrderFilter(null), {});
+  assert.deepEqual(buildAdminRefundOrderFilter(undefined), {});
 });

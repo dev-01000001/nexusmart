@@ -889,6 +889,7 @@ export interface GatewayRefund {
   refund_id: string;
   payment_id: string;
   order_id: string;
+  order_code?: string;
   amount_vnd: number;
   status:
     "PENDING_APPROVAL" | "PENDING" | "DONE" | "FAILED" | "REJECTED" | "MANUAL_REVIEW" | string;

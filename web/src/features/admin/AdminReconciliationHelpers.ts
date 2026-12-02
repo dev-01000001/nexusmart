@@ -14,6 +14,29 @@ import { isValidAdminPathId } from "./AdminReturnsHelpers.ts";
 export type { StableReferenceCache };
 
 const IDEMPOTENCY_KEY_RE = /^[a-zA-Z0-9._:-]{4,128}$/;
+const ADMIN_REFUND_ORDER_CODE_PREFIX_RE = /^nm-/i;
+
+export function formatAdminRefundOrderLabel(refund: {
+  order_code?: string | null;
+  order_id?: string | null;
+}): string {
+  const code = (refund.order_code ?? "").trim();
+  if (code) return code;
+  const id = (refund.order_id ?? "").trim();
+  return id ? id.slice(0, 10) : "";
+}
+
+export function buildAdminRefundOrderFilter(raw: string | null | undefined): {
+  order_code?: string;
+  order_id?: string;
+} {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return {};
+  if (ADMIN_REFUND_ORDER_CODE_PREFIX_RE.test(trimmed)) {
+    return { order_code: trimmed };
+  }
+  return { order_id: trimmed };
+}
 
 /**
  * Builds a deterministic fingerprint for an admin money operation payload so the pinned

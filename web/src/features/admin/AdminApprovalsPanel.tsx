@@ -23,6 +23,7 @@ import type {
 } from "@/lib/gateway-types";
 import { localizeRefundReason } from "@/features/account/orderMeta";
 import { EMPTY_DASH } from "./adminMeta";
+import { formatAdminRefundOrderLabel } from "./AdminReconciliationHelpers";
 import { useAdminContext } from "./AdminShell";
 import { useAdminUser } from "./AdminUserContext";
 import {
@@ -508,7 +509,10 @@ export function AdminApprovalsPanel() {
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0 space-y-0.5">
                             <h3 className="text-sm font-semibold text-foreground tabular-nums">
-                              Hoàn tiền {formatVnd(rf.amount_vnd)} · Đơn {rf.order_id}
+                              Hoàn tiền {formatVnd(rf.amount_vnd)} · Đơn{" "}
+                              <span title={rf.order_id || undefined}>
+                                {formatAdminRefundOrderLabel(rf)}
+                              </span>
                             </h3>
                             <p className="text-xs text-muted-foreground tabular-nums">
                               Mã hoàn <span title={rf.refund_id}>#{rf.refund_id.slice(0, 8)}</span>{" "}

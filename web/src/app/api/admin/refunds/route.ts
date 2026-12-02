@@ -31,11 +31,16 @@ export const GET = apiRoute(
     if (orderId && !isValidAdminPathId(orderId)) {
       throw new GatewayError("invalid", "INVALID_ORDER_ID");
     }
+    const orderCode = (q.get("order_code") ?? "").trim();
+    if (orderCode && !isValidAdminPathId(orderCode)) {
+      throw new GatewayError("invalid", "INVALID_ORDER_CODE");
+    }
 
     const data = await gw<PaginatedResponse<GatewayRefund>>("/api/v1/admin/refunds", {
       query: {
         status: status || undefined,
         order_id: orderId || undefined,
+        order_code: orderCode || undefined,
         page: q.get("page"),
         page_size: q.get("page_size"),
       },
@@ -46,6 +51,7 @@ export const GET = apiRoute(
     messages: {
       INVALID_STATUS: "Trạng thái hoàn tiền không hợp lệ.",
       INVALID_ORDER_ID: "Mã đơn hàng lọc hoàn tiền không hợp lệ.",
+      INVALID_ORDER_CODE: "Mã đơn hàng lọc hoàn tiền không hợp lệ.",
     },
   }
 );
