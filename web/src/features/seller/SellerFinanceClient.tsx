@@ -1010,16 +1010,13 @@ export function SellerFinanceClient({
                                 <span>·</span>
                                 <span>{formatLedgerAccountLabel(entry.account_code)}</span>
                                 {(entry.description || entry.reference_id) && (
-                                  <>
-                                    <span>·</span>
-                                    <span className="truncate">
-                                      {entry.description ||
-                                        formatSellerLedgerReferenceId(
-                                          entry.reference_id,
-                                          entry.description
-                                        )}
-                                    </span>
-                                  </>
+                                  <span className="min-w-0 basis-full break-words whitespace-normal">
+                                    {entry.description ||
+                                      formatSellerLedgerReferenceId(
+                                        entry.reference_id,
+                                        entry.description
+                                      )}
+                                  </span>
                                 )}
                               </>
                             }
@@ -1153,7 +1150,7 @@ export function SellerFinanceClient({
                         </Table>
                       </div>
 
-                      <div className="md:hidden">
+                      <div className="divide-y divide-border md:hidden">
                         {filteredOrders.map((o) => {
                           const meta = getSellerOrderStatusMeta(
                             o.status,
@@ -1163,30 +1160,31 @@ export function SellerFinanceClient({
                           const deductions = computeSellerOrderDeductions(o);
                           const net = computeSellerNetReceivable(o);
                           return (
-                            <IndexRowCard
+                            <Link
                               key={o.id}
                               href={`/seller/orders/${o.id}`}
-                              title={o.order_code}
-                              badge={
+                              className="block w-full space-y-1.5 px-4 py-3 text-left transition-colors hover:bg-accent/55"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
+                                  {o.order_code}
+                                </span>
                                 <StatusBadge tone={resolveOrderTone(o)}>{meta.label}</StatusBadge>
-                              }
-                              meta={
-                                <>
-                                  <span className="font-semibold text-badge-success-ink tabular-nums">
-                                    +{formatVnd(net)}
-                                  </span>
-                                  <span>·</span>
-                                  <span className="tabular-nums">
-                                    Chiết khấu &amp; phí: {formatVnd(deductions)}
-                                  </span>
-                                  <span>·</span>
-                                  <span>
-                                    {o.created_at ? formatDateVi(o.created_at) : EMPTY_DASH},{" "}
-                                    {formatPaymentMethodVi(o.payment_method)}
-                                  </span>
-                                </>
-                              }
-                            />
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                                <span className="font-semibold text-badge-success-ink tabular-nums">
+                                  +{formatVnd(net)}
+                                </span>
+                                <span>·</span>
+                                <span className="tabular-nums">
+                                  Chiết khấu &amp; phí: {formatVnd(deductions)}
+                                </span>
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {o.created_at ? formatDateVi(o.created_at) : EMPTY_DASH},{" "}
+                                {formatPaymentMethodVi(o.payment_method)}
+                              </div>
+                            </Link>
                           );
                         })}
                       </div>
