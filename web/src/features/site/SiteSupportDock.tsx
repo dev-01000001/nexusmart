@@ -186,17 +186,17 @@ export function SiteSupportDock({
           role="dialog"
           aria-label={`Chọn kênh hỗ trợ ${brandName}`}
         >
-          <header className="flex items-center justify-between gap-3 border-b border-border bg-muted px-4 py-3">
+          <header className="flex items-center justify-between gap-3 border-b border-border bg-muted py-2 pr-2 pl-4">
             <span className="min-w-0 truncate text-sm font-semibold text-foreground">
               Hỗ trợ {brandName}
             </span>
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               onClick={() => closeDock(true)}
               aria-label="Đóng bảng chọn hỗ trợ"
-              className="size-8 shrink-0 text-muted-foreground hover:bg-card hover:text-foreground"
+              className="size-10 shrink-0 text-muted-foreground hover:bg-card hover:text-foreground"
             >
               <X className="size-4" aria-hidden="true" />
             </Button>

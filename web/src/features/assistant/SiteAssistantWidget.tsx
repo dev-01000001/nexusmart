@@ -762,7 +762,7 @@ export function SiteAssistantWidget({
           aria-label={`Trợ lý mua sắm ${brandName}`}
           className="flex h-[min(560px,calc(100svh-128px))] w-[min(404px,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-overlay outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200"
         >
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3.5 py-3">
+          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card py-2.5 pr-2 pl-3.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span
                 className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground"
@@ -782,7 +782,7 @@ export function SiteAssistantWidget({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 px-2.5 text-xs shadow-none"
+                className="h-10 gap-1.5 px-2.5 text-xs shadow-none"
                 onClick={() => void handleHandoff()}
                 disabled={handoffBusy}
               >
@@ -792,8 +792,8 @@ export function SiteAssistantWidget({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
-                className="size-9 text-muted-foreground hover:text-foreground"
+                size="icon"
+                className="size-10 text-muted-foreground hover:text-foreground"
                 onClick={handleClose}
                 aria-label="Đóng khung trợ lý"
               >

@@ -265,7 +265,7 @@ export function SiteHeaderActions({
 
   return (
     <>
-      <div className="hidden shrink-0 items-center gap-3 lg:flex">
+      <div className="hidden shrink-0 items-center gap-2 lg:flex xl:gap-3">
         <Button
           type="button"
           variant="ghost"

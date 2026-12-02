@@ -141,8 +141,11 @@ export function SiteShell({
   ) => {
     if (opts.centeredWordmark === "maison") {
       return (
-        <span className="inline-flex items-center justify-start text-left text-foreground lg:justify-center lg:text-center">
-          <span className="text-[clamp(19px,1.9vw,26px)] leading-[1.2] font-normal tracking-[0.16em] text-foreground">
+        <span className="inline-flex max-w-full min-w-0 items-center justify-start text-left text-foreground lg:justify-center lg:text-center">
+          <span
+            title={brandName}
+            className="text-[clamp(19px,1.9vw,26px)] leading-[1.2] font-normal tracking-[0.16em] text-foreground max-lg:line-clamp-2 lg:truncate"
+          >
             {brandName}
           </span>
         </span>
@@ -151,8 +154,11 @@ export function SiteShell({
 
     if (opts.centeredWordmark === "editorial") {
       return (
-        <span className="inline-flex items-center justify-start text-left text-foreground lg:justify-center lg:text-center">
-          <span className="text-[clamp(22px,2.6vw,36px)] leading-[1.04] font-bold tracking-[-0.025em] text-foreground">
+        <span className="inline-flex max-w-full min-w-0 items-center justify-start text-left text-foreground lg:justify-center lg:text-center">
+          <span
+            title={brandName}
+            className="text-[clamp(22px,2.6vw,36px)] leading-[1.12] font-bold tracking-[-0.025em] text-foreground max-lg:line-clamp-2 lg:truncate"
+          >
             {brandName}
           </span>
         </span>
@@ -200,9 +206,11 @@ export function SiteShell({
 
   const wrapBrand = (inner: React.ReactNode) =>
     previewMode ? (
-      <span className={brandLinkCls}>{inner}</span>
+      <span className={brandLinkCls} title={brandName}>
+        {inner}
+      </span>
     ) : (
-      <Link href="/" className={brandLinkCls}>
+      <Link href="/" className={brandLinkCls} title={brandName}>
         {inner}
       </Link>
     );
@@ -262,16 +270,23 @@ export function SiteShell({
             className={cn(
               containerCls,
               SITE_PX,
-              "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 pt-4 pb-2.5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+              "flex items-center justify-between gap-3 pt-4 pb-2.5 lg:gap-4"
             )}
           >
-            <span className="hidden min-w-0 truncate text-[13px] text-muted-foreground lg:block">
+            <span
+              title={
+                layout.show_announcement && layout.announcement_text.trim()
+                  ? layout.announcement_text
+                  : brandName
+              }
+              className="hidden min-w-0 truncate text-[13px] text-muted-foreground lg:block lg:flex-1 lg:basis-0"
+            >
               {layout.show_announcement && layout.announcement_text.trim()
                 ? layout.announcement_text
                 : brandName}
             </span>
             {wrapBrand(renderBrandMark({ centeredWordmark: "editorial" }))}
-            <div className="flex min-w-0 items-center justify-end">
+            <div className="flex shrink-0 items-center justify-end lg:min-w-max lg:flex-1 lg:basis-0">
               {!previewMode && (
                 <SiteHeaderActions
                   brandName={brandName}
@@ -306,23 +321,23 @@ export function SiteShell({
             className={cn(
               containerCls,
               SITE_PX,
-              "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 pt-4 pb-2.5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+              "flex items-center justify-between gap-3 pt-4 pb-2.5 lg:gap-4"
             )}
           >
-            <span className="hidden min-w-0 truncate text-[13px] text-muted-foreground lg:block">
+            <div className="hidden min-w-max items-center text-[13px] text-muted-foreground lg:flex lg:flex-1 lg:basis-0">
               {previewMode ? (
-                "Giới thiệu"
+                <span className="whitespace-nowrap">Giới thiệu</span>
               ) : (
                 <Link
                   href="/about"
-                  className="inline-flex min-h-10 items-center text-sm font-medium text-foreground transition-colors hover:text-brand"
+                  className="inline-flex min-h-10 items-center text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:text-brand"
                 >
                   Giới thiệu
                 </Link>
               )}
-            </span>
+            </div>
             {wrapBrand(renderBrandMark({ centeredWordmark: "maison" }))}
-            <div className="flex min-w-0 items-center justify-end">
+            <div className="flex shrink-0 items-center justify-end lg:min-w-max lg:flex-1 lg:basis-0">
               {!previewMode && (
                 <SiteHeaderActions
                   brandName={brandName}

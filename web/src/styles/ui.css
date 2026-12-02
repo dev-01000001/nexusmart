@@ -129,6 +129,7 @@
 
 [data-site-theme-mode="dark"] {
   --ui-destructive: #f07a7a;
+  --ui-destructive-foreground: #12161b;
   --ui-badge-success-bg: #16352a;
   --ui-badge-success-ink: #8ee0b5;
   --ui-badge-attention-bg: #3a3210;

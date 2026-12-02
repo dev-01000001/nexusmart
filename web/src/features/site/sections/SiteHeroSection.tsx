@@ -431,7 +431,7 @@ export function renderHeroSection(
         <div className={innerCls}>
           <div className="flex flex-col gap-[clamp(16px,2.4vw,28px)]">
             <HeadingTag
-              className="text-[clamp(40px,13vw,72px)] leading-[0.96] font-extrabold tracking-[-0.025em] text-balance text-foreground md:text-[clamp(44px,9.4vw,138px)]"
+              className="text-[clamp(40px,13vw,72px)] leading-[1.14] font-extrabold tracking-[-0.025em] text-balance text-foreground md:text-[clamp(44px,9.4vw,138px)]"
               data-rise=""
               style={{ "--i": 0 } as React.CSSProperties}
             >

@@ -92,7 +92,7 @@ export function MultiSkuDirectory({
                   : prod.sizes[0] || "Tiêu chuẩn";
               const isActive = idx === activeIdx;
               const rowBtnCls = cn(
-                "grid min-h-[58px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3.5 text-left transition-colors md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-5",
+                "grid min-h-[58px] w-full grid-cols-1 items-start gap-x-4 gap-y-1.5 px-4 py-3.5 text-left transition-colors sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center md:gap-x-5",
                 isActive
                   ? "bg-accent text-accent-foreground"
                   : "text-foreground hover:bg-accent/70 hover:text-accent-foreground"
@@ -100,17 +100,23 @@ export function MultiSkuDirectory({
 
               const rowInner = (
                 <>
-                  <span className="truncate text-[15px] font-semibold">{prod.name}</span>
-                  <span className="col-span-full flex flex-wrap items-center gap-3 text-xs text-muted-foreground md:col-span-1 md:flex-nowrap">
-                    <span>{prod.colors.length} màu</span>
-                    <span>{sizeRange}</span>
-                    <span className="tabular-nums">Tồn kho: {formatInt(totalStock)}</span>
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="text-[15px] leading-snug font-semibold break-words">
+                      {prod.name}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs leading-relaxed text-muted-foreground">
+                      <span className="shrink-0">{prod.colors.length} màu</span>
+                      <span className="min-w-0 break-words">{sizeRange}</span>
+                      <span className="shrink-0 tabular-nums">
+                        Tồn kho: {formatInt(totalStock)}
+                      </span>
+                    </span>
                   </span>
                   <Money
                     vnd={prod.price}
                     maxVnd={resolveProductMaxPrice(prod)}
                     size="sm"
-                    className="justify-self-end"
+                    className="shrink-0 sm:justify-self-end"
                   />
                 </>
               );

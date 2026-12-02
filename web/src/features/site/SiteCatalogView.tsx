@@ -488,56 +488,124 @@ export function SiteCatalogView({
   };
 
   const renderSkuMatrixTable = () => (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
-      <Table>
-        <TableHeader>
-          <TableRow className="bg-muted/50 hover:bg-muted/50">
-            <TableHead>Sản phẩm</TableHead>
-            <TableHead>SKU</TableHead>
-            <TableHead>Phân loại</TableHead>
-            <TableHead>Đơn giá</TableHead>
-            <TableHead>Tồn kho</TableHead>
-            <TableHead>Đặt mua</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {skuMatrixRows.map((row) => (
-            <TableRow key={row.key}>
-              <TableCell className="font-semibold whitespace-normal text-foreground">
-                {row.product.name}
-              </TableCell>
-              <TableCell className="font-mono text-xs text-muted-foreground">
-                {row.sku.skuCode}
-              </TableCell>
-              <TableCell>{row.variantLabel}</TableCell>
-              <TableCell>
-                <Money vnd={row.sku.price} size="sm" />
-              </TableCell>
-              <TableCell>
-                <Badge
-                  variant={row.sku.stock > 0 ? "success" : "neutral"}
-                  className="rounded-sm tabular-nums"
-                >
-                  {row.sku.stock > 0 ? `Còn ${formatInt(row.sku.stock)}` : "Hết hàng"}
-                </Badge>
-              </TableCell>
-              <TableCell>
+    <>
+      <ul className="space-y-2.5 md:hidden" aria-label="Danh sách SKU">
+        {skuMatrixRows.map((row) => {
+          const productHref = `/products/${encodeURIComponent(row.product.slug)}`;
+          return (
+            <li
+              key={row.key}
+              className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5"
+            >
+              <div className="min-w-0">
                 {previewMode ? (
-                  <span className="text-sm font-semibold text-brand">Chọn</span>
+                  <span className="block text-[15px] leading-snug font-semibold text-foreground">
+                    {row.product.name}
+                  </span>
                 ) : (
                   <Link
-                    href={`/products/${encodeURIComponent(row.product.slug)}`}
-                    className="text-sm font-semibold text-brand underline-offset-4 hover:underline"
+                    href={productHref}
+                    className="block text-[15px] leading-snug font-semibold text-foreground underline-offset-4 hover:text-brand hover:underline"
+                  >
+                    {row.product.name}
+                  </Link>
+                )}
+                <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
+                  <span className="font-mono">{row.sku.skuCode}</span>
+                  <span>{row.variantLabel}</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Money vnd={row.sku.price} size="sm" />
+                  <Badge
+                    variant={row.sku.stock > 0 ? "success" : "neutral"}
+                    className="rounded-sm tabular-nums"
+                  >
+                    {row.sku.stock > 0 ? `Còn ${formatInt(row.sku.stock)}` : "Hết hàng"}
+                  </Badge>
+                </div>
+                {previewMode ? (
+                  <span className="inline-flex min-h-10 items-center text-sm font-semibold text-brand">
+                    Chọn
+                  </span>
+                ) : (
+                  <Link
+                    href={productHref}
+                    className="inline-flex min-h-10 items-center px-1 text-sm font-semibold text-brand underline-offset-4 hover:underline"
                   >
                     Đặt mua
                   </Link>
                 )}
-              </TableCell>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/50 hover:bg-muted/50">
+              <TableHead>Sản phẩm</TableHead>
+              <TableHead>SKU</TableHead>
+              <TableHead>Phân loại</TableHead>
+              <TableHead>Đơn giá</TableHead>
+              <TableHead>Tồn kho</TableHead>
+              <TableHead>Đặt mua</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+          </TableHeader>
+          <TableBody>
+            {skuMatrixRows.map((row) => {
+              const productHref = `/products/${encodeURIComponent(row.product.slug)}`;
+              return (
+                <TableRow key={row.key}>
+                  <TableCell className="font-semibold whitespace-normal text-foreground">
+                    {previewMode ? (
+                      row.product.name
+                    ) : (
+                      <Link
+                        href={productHref}
+                        className="text-foreground underline-offset-4 hover:text-brand hover:underline"
+                      >
+                        {row.product.name}
+                      </Link>
+                    )}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
+                    {row.sku.skuCode}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">{row.variantLabel}</TableCell>
+                  <TableCell>
+                    <Money vnd={row.sku.price} size="sm" />
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={row.sku.stock > 0 ? "success" : "neutral"}
+                      className="rounded-sm tabular-nums"
+                    >
+                      {row.sku.stock > 0 ? `Còn ${formatInt(row.sku.stock)}` : "Hết hàng"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {previewMode ? (
+                      <span className="text-sm font-semibold text-brand">Chọn</span>
+                    ) : (
+                      <Link
+                        href={productHref}
+                        className="text-sm font-semibold text-brand underline-offset-4 hover:underline"
+                      >
+                        Đặt mua
+                      </Link>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   );
 
   const renderResultsArea = () => {

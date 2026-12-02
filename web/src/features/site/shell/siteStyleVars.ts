@@ -130,7 +130,7 @@ export function archetypeTitleTone(archetype: SiteArchetype): string {
     case "editorial":
       return "font-bold tracking-[-0.025em] leading-[1.06]";
     case "sport-active":
-      return "font-extrabold tracking-[-0.025em] leading-[1.02]";
+      return "font-extrabold tracking-[-0.025em] leading-[1.12]";
     case "luxury-maison":
       return "font-normal tracking-[0.02em] leading-[1.15]";
     case "craft-atelier":
