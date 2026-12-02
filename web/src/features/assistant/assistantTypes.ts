@@ -1,6 +1,6 @@
 // Shared types, pure normalizers, and input validators for buyer & seller AI assistant features.
 // Zero React or Next.js imports so this module runs identically in BFF routes, UI, and Node 22 tests.
-import { formatInt, formatPercent, formatVnd } from "../../lib/format.ts";
+import { formatInt, formatPercent, formatVnd, resolveProductMaxPrice } from "../../lib/format.ts";
 import { normalizeLegacyRelativeUrl } from "../../lib/legacyPaths.ts";
 import { sanitizeSafeUrl } from "../../lib/site/theme.ts";
 import type { AssistantSseEvent } from "./sseParser.ts";
@@ -41,6 +41,7 @@ export interface AssistantProductCard {
   slug: string;
   name: string;
   priceVnd: number;
+  maxPriceVnd?: number;
   originalPriceVnd?: number;
   image?: string;
   href: string;
@@ -60,7 +61,7 @@ export interface AssistantPendingCartAction {
   priceVnd?: number;
   quantity: number;
   image?: string;
-  status: "pending" | "adding" | "added" | "dismissed" | "error";
+  status: "pending" | "adding" | "added" | "dismissed" | "expired" | "error";
   statusMessage?: string;
   requiresAuth?: boolean;
 }
@@ -173,7 +174,7 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function asInt(value: unknown): number | undefined {
+export function asInt(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) {
     return Math.trunc(value);
   }
@@ -365,6 +366,19 @@ function parseProductCard(raw: unknown): AssistantProductCard | null {
   );
   const skuPrice = primarySku ? asInt(primarySku.price_vnd ?? primarySku.priceVnd) : undefined;
   const priceVnd = Math.max(0, (topPrice && topPrice > 0 ? topPrice : skuPrice) ?? topPrice ?? 0);
+  const rawMaxPrice = asInt(raw.max_price_vnd ?? raw.maxPriceVnd);
+  const skuPriceList = candidateSkus
+    .map((s) => asInt(s.price_vnd ?? s.priceVnd))
+    .filter((p): p is number => typeof p === "number" && p > 0)
+    .map((price) => ({ price }));
+  const maxPriceVnd =
+    priceVnd > 0
+      ? resolveProductMaxPrice({
+          price: priceVnd,
+          maxPrice: rawMaxPrice && rawMaxPrice > 0 ? rawMaxPrice : undefined,
+          skus: skuPriceList,
+        })
+      : undefined;
   const orig = asInt(raw.original_price_vnd ?? raw.originalPriceVnd);
   const rawImg =
     asString(
@@ -422,6 +436,7 @@ function parseProductCard(raw: unknown): AssistantProductCard | null {
     slug,
     name,
     priceVnd,
+    maxPriceVnd,
     originalPriceVnd: orig && orig > priceVnd ? orig : undefined,
     image: safeImg,
     href,

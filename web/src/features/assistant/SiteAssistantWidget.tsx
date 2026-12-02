@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api } from "@/lib/api";
-import { formatVnd } from "@/lib/format";
+import { formatPriceRangeVnd, formatVnd } from "@/lib/format";
 import { sanitizeSafeUrl } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
 import {
@@ -500,7 +500,14 @@ export function SiteAssistantWidget({
 
   const handleConfirmCartAction = useCallback(
     async (messageId: string, action: AssistantPendingCartAction) => {
-      if (action.status === "adding" || action.status === "added") return;
+      if (
+        action.status === "adding" ||
+        action.status === "added" ||
+        action.status === "expired" ||
+        action.status === "dismissed"
+      ) {
+        return;
+      }
 
       const updateAction = (patch: Partial<AssistantPendingCartAction>) => {
         setMessages((prev) =>
@@ -944,7 +951,7 @@ export function SiteAssistantWidget({
                                 <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
                                   {prod.priceVnd > 0 && (
                                     <span className="font-semibold text-brand">
-                                      {formatVnd(prod.priceVnd)}
+                                      {formatPriceRangeVnd(prod.priceVnd, prod.maxPriceVnd)}
                                     </span>
                                   )}
                                   {prod.stockLabel && (
@@ -967,7 +974,7 @@ export function SiteAssistantWidget({
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="font-semibold text-foreground tabular-nums">
-                                Đơn #{order.orderCode}
+                                Đơn <span className="whitespace-nowrap">#{order.orderCode}</span>
                               </span>
                               <Badge variant="secondary" className="text-[11px]">
                                 {order.statusLabel}
@@ -1005,7 +1012,9 @@ export function SiteAssistantWidget({
                                   ? "Đã thêm vào giỏ hàng"
                                   : action.status === "error"
                                     ? "Không thể thêm vào giỏ hàng"
-                                    : "Xác nhận thêm vào giỏ hàng"}
+                                    : action.status === "expired"
+                                      ? "Đề xuất đã hết hiệu lực"
+                                      : "Xác nhận thêm vào giỏ hàng"}
                               </span>
                             </div>
                             <div className="space-y-0.5">
@@ -1052,6 +1061,11 @@ export function SiteAssistantWidget({
                                   </Link>
                                 )}
                               </div>
+                            ) : action.status === "expired" ? (
+                              <p className="text-muted-foreground">
+                                {action.statusMessage ??
+                                  "Đề xuất này đã hết hiệu lực do có yêu cầu mới hơn."}
+                              </p>
                             ) : action.status === "dismissed" ? (
                               <p className="text-muted-foreground">Đã bỏ qua đề xuất.</p>
                             ) : (

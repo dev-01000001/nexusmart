@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createSseParser } from "./sseParser.ts";
 import { renderAssistantMarkdown, sanitizeAssistantLinkUrl } from "./assistantMarkdown.ts";
+import { formatPriceRangeVnd } from "../../lib/format.ts";
 import {
   extractHandoffToolResult,
   formatBuyerHandoffReceipt,
@@ -1515,4 +1516,302 @@ test("round 18: resolveCartCardsAfterToolResult suppresses duplicate cart/produc
     }
   );
   assert.deepEqual(searchTurn.productsForCurrentTurn, extractedProducts);
+});
+
+test("run9 #3(a): clamped-to-stock confirmed add_to_cart updates prior pending card quantity to data.quantity and clarifies clamp in statusMessage", () => {
+  const messagesWithQty5 = [
+    { id: "u1", role: "user", content: "Thêm 5 ấm trà vào giỏ" },
+    {
+      id: "a1",
+      role: "assistant",
+      content: "Bạn xác nhận thêm 5 sản phẩm vào giỏ?",
+      pendingCartActions: [
+        {
+          id: "cart-qty-5",
+          skuId: "sku-at02-b4",
+          productName: "Ấm trà men lam Bát Tràng",
+          quantity: 5,
+          priceVnd: 450000,
+          status: "pending",
+        },
+      ],
+    },
+    { id: "u2", role: "user", content: "Đồng ý" },
+    { id: "a2", role: "assistant", content: "" },
+  ];
+
+  const clampedEvent = {
+    name: "add_to_cart",
+    ok: true,
+    data: {
+      sku_id: "sku-at02-b4",
+      quantity: 2,
+      cart_quantity: 2,
+      available_stock: 2,
+      requested_quantity: 5,
+      clamped_to_stock: true,
+      cart: {},
+    },
+  };
+  const extractedAdded = [
+    {
+      id: "cart-confirmed",
+      skuId: "sku-at02-b4",
+      productName: "Ấm trà men lam Bát Tràng",
+      quantity: 2,
+      priceVnd: 450000,
+      status: "added",
+      statusMessage: "Đã thêm số lượng tối đa còn sẵn vào giỏ hàng.",
+    },
+  ];
+
+  const result = resolveCartCardsAfterToolResult(messagesWithQty5, clampedEvent, {
+    cartAdded: true,
+    wasConfirmedTurn: true,
+    extractedProducts: [],
+    extractedPendingCartActions: extractedAdded,
+  });
+
+  const updated = result.messages[1].pendingCartActions[0];
+  assert.equal(updated.status, "added");
+  assert.equal(updated.quantity, 2);
+  assert.match(updated.statusMessage ?? "", /2/);
+  assert.match(updated.statusMessage ?? "", /tối đa|tồn kho/i);
+  assert.deepEqual(result.cartActionsForCurrentTurn, []);
+  assert.deepEqual(result.productsForCurrentTurn, []);
+});
+
+test("run9 #3(b): only newest pending card matching sku_id (fallback newest) gets added/error while older pending cards expire", () => {
+  const twoPendingMessages = [
+    { id: "u1", role: "user", content: "Thêm SKU A" },
+    {
+      id: "a1",
+      role: "assistant",
+      content: "Xác nhận thêm sản phẩm A?",
+      pendingCartActions: [
+        {
+          id: "cart-a",
+          skuId: "sku-A",
+          productName: "Sản phẩm A",
+          quantity: 1,
+          status: "pending",
+        },
+      ],
+    },
+    { id: "u2", role: "user", content: "Thôi đổi sang SKU B" },
+    {
+      id: "a2",
+      role: "assistant",
+      content: "Xác nhận thêm sản phẩm B?",
+      pendingCartActions: [
+        {
+          id: "cart-b",
+          skuId: "sku-B",
+          productName: "Sản phẩm B",
+          quantity: 2,
+          status: "pending",
+        },
+      ],
+    },
+    { id: "u3", role: "user", content: "Đồng ý" },
+    { id: "a3", role: "assistant", content: "" },
+  ];
+
+  // 1. Confirmed add_to_cart succeeds for sku-B -> ONLY B becomes "added", A becomes "expired"
+  const confirmedB = resolveCartCardsAfterToolResult(
+    twoPendingMessages,
+    {
+      name: "add_to_cart",
+      ok: true,
+      data: { sku_id: "sku-B", quantity: 2, cart: {} },
+    },
+    {
+      cartAdded: true,
+      wasConfirmedTurn: true,
+      extractedProducts: [],
+      extractedPendingCartActions: [
+        {
+          id: "cart-b-done",
+          skuId: "sku-B",
+          productName: "Sản phẩm B",
+          quantity: 2,
+          status: "added",
+          statusMessage: "Đã thêm vào giỏ hàng.",
+        },
+      ],
+    }
+  );
+  assert.equal(confirmedB.messages[1].pendingCartActions[0].status, "expired");
+  assert.match(confirmedB.messages[1].pendingCartActions[0].statusMessage ?? "", /hết hiệu lực/i);
+  assert.equal(confirmedB.messages[3].pendingCartActions[0].status, "added");
+  assert.equal(confirmedB.messages[3].pendingCartActions[0].quantity, 2);
+  assert.deepEqual(confirmedB.cartActionsForCurrentTurn, []);
+  assert.equal(hasPendingCartConfirmation(confirmedB.messages), false);
+
+  // 2. Confirmed add_to_cart fails without data.sku_id -> fallback newest (B) gets error, older A becomes "expired" (NOT B's error)
+  const failedB = reconcilePendingCartActionsAfterToolResult(
+    twoPendingMessages,
+    {
+      name: "add_to_cart",
+      ok: false,
+      error: "sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ",
+    },
+    { cartAdded: false, wasConfirmedTurn: true }
+  );
+  assert.equal(failedB[1].pendingCartActions[0].status, "expired");
+  assert.equal(failedB[1].pendingCartActions[0].statusMessage?.includes("hết hàng"), false);
+  assert.equal(failedB[3].pendingCartActions[0].status, "error");
+  assert.match(failedB[3].pendingCartActions[0].statusMessage ?? "", /hết hàng/i);
+  assert.equal(hasPendingCartConfirmation(failedB), false);
+
+  // 3. Explicit data.sku_id matching older sku-A picks sku-A and expires sku-B
+  const matchedA = reconcilePendingCartActionsAfterToolResult(
+    twoPendingMessages,
+    {
+      name: "add_to_cart",
+      ok: true,
+      data: { sku_id: "sku-A", quantity: 1, cart: {} },
+    },
+    { cartAdded: true, wasConfirmedTurn: true }
+  );
+  assert.equal(matchedA[1].pendingCartActions[0].status, "added");
+  assert.equal(matchedA[3].pendingCartActions[0].status, "expired");
+
+  // 4. Non-matching data.sku_id must NOT mutate unrelated pending cards (neither added nor error)
+  const unmatchedOk = resolveCartCardsAfterToolResult(
+    twoPendingMessages,
+    {
+      name: "add_to_cart",
+      ok: true,
+      data: { sku_id: "sku-C", quantity: 1, cart: {} },
+    },
+    {
+      cartAdded: true,
+      wasConfirmedTurn: true,
+      extractedProducts: [],
+      extractedPendingCartActions: [
+        {
+          id: "cart-c-done",
+          skuId: "sku-C",
+          productName: "Sản phẩm C",
+          quantity: 1,
+          status: "added",
+          statusMessage: "Đã thêm vào giỏ hàng.",
+        },
+      ],
+    }
+  );
+  assert.equal(unmatchedOk.messages, twoPendingMessages);
+  assert.equal(unmatchedOk.messages[1].pendingCartActions[0].status, "pending");
+  assert.equal(unmatchedOk.messages[3].pendingCartActions[0].status, "pending");
+  assert.equal(unmatchedOk.cartActionsForCurrentTurn.length, 1);
+  assert.equal(unmatchedOk.cartActionsForCurrentTurn[0].skuId, "sku-C");
+
+  const unmatchedErr = reconcilePendingCartActionsAfterToolResult(
+    twoPendingMessages,
+    {
+      name: "add_to_cart",
+      ok: false,
+      error: "sản phẩm tạm hết hàng",
+      data: { sku_id: "sku-C" },
+    },
+    { cartAdded: false, wasConfirmedTurn: true }
+  );
+  assert.equal(unmatchedErr, twoPendingMessages);
+  assert.equal(unmatchedErr[1].pendingCartActions[0].status, "pending");
+  assert.equal(unmatchedErr[3].pendingCartActions[0].status, "pending");
+
+  // 5. Turn 2 receiving a new pending card B immediately expires Turn 1's older pending card A while keeping B for current turn
+  const turn1Only = twoPendingMessages.slice(0, 2);
+  const newPendingB = {
+    id: "cart-b-new",
+    skuId: "sku-B",
+    productName: "Sản phẩm B",
+    quantity: 2,
+    status: "pending",
+  };
+  const replacedPending = resolveCartCardsAfterToolResult(
+    turn1Only,
+    {
+      name: "add_to_cart",
+      ok: true,
+      requiresConfirmation: true,
+      data: { sku_id: "sku-B", quantity: 2 },
+    },
+    {
+      cartAdded: false,
+      wasConfirmedTurn: false,
+      extractedProducts: [],
+      extractedPendingCartActions: [newPendingB],
+    }
+  );
+  assert.equal(replacedPending.messages[1].pendingCartActions[0].status, "expired");
+  assert.deepEqual(replacedPending.cartActionsForCurrentTurn, [newPendingB]);
+});
+
+test("manager-06: extractToolCardData preserves maxPriceVnd for multi-price products and SiteAssistantWidget formats range with formatPriceRangeVnd", () => {
+  const res = extractToolCardData({
+    type: "tool_result",
+    id: "tc_price_range",
+    name: "search_products",
+    ok: true,
+    data: {
+      products: [
+        {
+          id: "prod-range",
+          slug: "bo-am-chen-men-lam",
+          name: "Bộ ấm chén men lam bàn trà",
+          min_price_vnd: 760000,
+          max_price_vnd: 980000,
+          in_stock: true,
+        },
+        {
+          id: "prod-sku-range",
+          slug: "bo-am-chen-gom-moc",
+          name: "Bộ ấm chén gốm mộc",
+          min_price_vnd: 520000,
+          in_stock: true,
+          skus: [
+            { id: "sku-s", price_vnd: 520000, available_stock: 4, is_active: true },
+            { id: "sku-l", price_vnd: 680000, available_stock: 2, is_active: true },
+            { id: "sku-old", price_vnd: 990000, available_stock: 0, is_active: false },
+          ],
+        },
+        {
+          id: "prod-single",
+          slug: "lo-cam-hoa",
+          name: "Lọ cắm hoa",
+          min_price_vnd: 390000,
+          max_price_vnd: 390000,
+          in_stock: true,
+        },
+      ],
+    },
+  });
+
+  assert.equal(res.products.length, 3);
+  assert.equal(res.products[0].priceVnd, 760000);
+  assert.equal(res.products[0].maxPriceVnd, 980000);
+  assert.equal(
+    formatPriceRangeVnd(res.products[0].priceVnd, res.products[0].maxPriceVnd),
+    "760.000₫ – 980.000₫"
+  );
+
+  assert.equal(res.products[1].priceVnd, 520000);
+  assert.equal(res.products[1].maxPriceVnd, 680000);
+  assert.equal(
+    formatPriceRangeVnd(res.products[1].priceVnd, res.products[1].maxPriceVnd),
+    "520.000₫ – 680.000₫"
+  );
+
+  assert.equal(res.products[2].priceVnd, 390000);
+  assert.equal(res.products[2].maxPriceVnd, undefined);
+  assert.equal(
+    formatPriceRangeVnd(res.products[2].priceVnd, res.products[2].maxPriceVnd),
+    "390.000₫"
+  );
+
+  const dir = fileURLToPath(new URL(".", import.meta.url));
+  const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
+  assert.match(widgetSrc, /formatPriceRangeVnd\(prod\.priceVnd,\s*prod\.maxPriceVnd\)/);
 });

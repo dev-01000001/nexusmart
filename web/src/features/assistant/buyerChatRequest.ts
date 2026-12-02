@@ -1,6 +1,7 @@
 // Pure request validator and payload builder for buyer AI assistant chat (Item 22).
 // Kept separate from assistantTypes.ts to stay strictly focused on buyer chat flows.
 import {
+  asInt,
   validateAssistantMessages,
   type AssistantChatInputMessage,
   type AssistantMessage,
@@ -388,13 +389,72 @@ export function isFailedAddToCartToolResult(event: CartToolResultEventLike): boo
   return event.ok === false && !requiresConfirmation;
 }
 
+const EXPIRED_PENDING_CART_MESSAGE = "Đề xuất này đã hết hiệu lực do có yêu cầu mới hơn.";
+
+interface PendingCardPosition {
+  msgIdx: number;
+  actIdx: number;
+}
+
+function findTargetPendingCartCard<T extends Pick<AssistantMessage, "pendingCartActions">>(
+  messages: T[],
+  skuId?: string
+): PendingCardPosition | null {
+  const normalizedTargetSku = (skuId ?? "").trim().toLowerCase();
+  for (let msgIdx = messages.length - 1; msgIdx >= 0; msgIdx -= 1) {
+    const actions = messages[msgIdx].pendingCartActions;
+    if (!actions?.length) continue;
+    for (let actIdx = actions.length - 1; actIdx >= 0; actIdx -= 1) {
+      const action = actions[actIdx];
+      if (action.status !== "pending") continue;
+      if (!normalizedTargetSku || action.skuId.trim().toLowerCase() === normalizedTargetSku) {
+        return { msgIdx, actIdx };
+      }
+    }
+  }
+  return null;
+}
+
+function updatePendingCartActions<T extends Pick<AssistantMessage, "pendingCartActions">>(
+  messages: T[],
+  target: PendingCardPosition | null,
+  patchTarget?: (action: AssistantPendingCartAction) => AssistantPendingCartAction
+): T[] {
+  const hasAnyPending = messages.some((m) =>
+    m.pendingCartActions?.some((a) => a.status === "pending")
+  );
+  if (!hasAnyPending) return messages;
+  return messages.map((m, msgIdx) =>
+    m.pendingCartActions?.some((a) => a.status === "pending")
+      ? {
+          ...m,
+          pendingCartActions: m.pendingCartActions.map((a, actIdx) => {
+            if (a.status !== "pending") return a;
+            if (target && patchTarget && msgIdx === target.msgIdx && actIdx === target.actIdx) {
+              return patchTarget(a);
+            }
+            return {
+              ...a,
+              status: "expired" as const,
+              statusMessage: EXPIRED_PENDING_CART_MESSAGE,
+            };
+          }),
+        }
+      : m
+  );
+}
+
 /**
  * Reconciles prior pending cart confirmation cards after an `add_to_cart` SSE `tool_result`:
- * - When `cartAdded` is true, transitions pending cards to `"added"` (existing behavior).
+ * - When `data.sku_id` is present, selects ONLY the newest pending card matching that SKU
+ *   (returning unchanged if no pending card matches); when `sku_id` is absent, selects the
+ *   newest pending card. Expires any older pending cards to match single-pending server semantics.
+ * - When `cartAdded` is true, transitions the matched card to `"added"`, updates `quantity` from
+ *   `data.quantity` (e.g. when clamped to available stock), and clarifies stock clamping in
+ *   `statusMessage`.
  * - When the current turn explicitly confirmed (`wasConfirmedTurn: true`) and `add_to_cart` fails
- *   (`ok: false`), transitions pending cards to `"error"` with a concise Vietnamese reason so stale
- *   confirmation buttons are removed once the server consumes pending. Non-confirmed turns leave
- *   existing pending cards untouched (e.g. asking about a different out-of-stock product B keeps A).
+ *   (`ok: false`), transitions the matched card to `"error"` with a concise Vietnamese reason and
+ *   expires older pending cards. Non-confirmed turns leave existing pending cards untouched.
  */
 export function reconcilePendingCartActionsAfterToolResult<
   T extends Pick<AssistantMessage, "pendingCartActions">,
@@ -403,66 +463,57 @@ export function reconcilePendingCartActionsAfterToolResult<
   event: CartToolResultEventLike,
   opts: { cartAdded: boolean; wasConfirmedTurn?: boolean; addedStatusMessage?: string }
 ): T[] {
-  const hasAnyPending = messages.some((m) =>
-    m.pendingCartActions?.some((a) => a.status === "pending")
-  );
-  if (!hasAnyPending) return messages;
+  const data = isPlainRecord(event.data) ? event.data : undefined;
+  const targetSkuId =
+    pickOptionalString(data ?? {}, "sku_id") ?? pickOptionalString(data ?? {}, "skuId");
+  const target = findTargetPendingCartCard(messages, targetSkuId);
+  if (!target) return messages;
 
   if (opts.cartAdded) {
-    const addedMessage = opts.addedStatusMessage || "Đã thêm vào giỏ hàng.";
-    return messages.map((m) =>
-      m.pendingCartActions?.some((a) => a.status === "pending")
-        ? {
-            ...m,
-            pendingCartActions: m.pendingCartActions.map((a) =>
-              a.status === "pending"
-                ? {
-                    ...a,
-                    status: "added" as const,
-                    statusMessage: addedMessage,
-                  }
-                : a
-            ),
-          }
-        : m
-    );
+    const reportedQty = asInt(data?.quantity);
+    const cartQty = asInt(data?.cart_quantity);
+    const actualQuantity =
+      reportedQty && reportedQty > 0 ? reportedQty : cartQty && cartQty > 0 ? cartQty : undefined;
+    const clampedToStock = Boolean(data?.clamped_to_stock || data?.clampedToStock);
+    const addedMessage = clampedToStock
+      ? actualQuantity !== undefined
+        ? `Đã thêm tối đa ${actualQuantity} sản phẩm còn sẵn (điều chỉnh theo tồn kho).`
+        : "Đã thêm số lượng tối đa còn sẵn vào giỏ hàng."
+      : opts.addedStatusMessage || "Đã thêm vào giỏ hàng.";
+
+    return updatePendingCartActions(messages, target, (a) => ({
+      ...a,
+      quantity: actualQuantity ?? a.quantity,
+      status: "added" as const,
+      statusMessage: addedMessage,
+    }));
   }
 
   if (opts.wasConfirmedTurn !== true || !isFailedAddToCartToolResult(event)) {
     return messages;
   }
 
-  const data = isPlainRecord(event.data) ? event.data : undefined;
   const requiresAuth = Boolean(
     event.requiresAuth || data?.requires_auth === true || data?.requiresAuth === true
   );
   const statusMessage = formatCartFailureReason(event.error, requiresAuth);
 
-  return messages.map((m) =>
-    m.pendingCartActions?.some((a) => a.status === "pending")
-      ? {
-          ...m,
-          pendingCartActions: m.pendingCartActions.map((a) =>
-            a.status === "pending"
-              ? {
-                  ...a,
-                  status: "error" as const,
-                  requiresAuth,
-                  statusMessage,
-                }
-              : a
-          ),
-        }
-      : m
-  );
+  return updatePendingCartActions(messages, target, (a) => ({
+    ...a,
+    status: "error" as const,
+    requiresAuth,
+    statusMessage,
+  }));
 }
 
 /**
  * Reconciles prior pending cart cards and decides which product/cart cards to render on the
- * current assistant reply. On a confirmed turn where `add_to_cart` succeeded and updated an
- * existing pending card, suppresses duplicate cart/product cards on the current turn's reply
- * (keeping the reply text and `/cart` link); if no pending card existed (e.g. after reload),
- * keeps the extracted cards so the buyer still sees the result.
+ * current assistant reply:
+ * - When a new pending confirmation card arrives, older pending cards expire immediately because
+ *   the server overwrites the single pending slot per buyer/shop.
+ * - On a confirmed turn where `add_to_cart` succeeded and updated an existing pending card,
+ *   suppresses duplicate cart/product cards on the current turn's reply (keeping the reply text
+ *   and `/cart` link); if no pending card existed (e.g. after reload), keeps the extracted cards.
  */
 export function resolveCartCardsAfterToolResult<
   T extends Pick<AssistantMessage, "pendingCartActions">,
@@ -480,6 +531,16 @@ export function resolveCartCardsAfterToolResult<
   productsForCurrentTurn: AssistantProductCard[];
   cartActionsForCurrentTurn: AssistantPendingCartAction[];
 } {
+  const hasNewPendingCard =
+    !opts.cartAdded && opts.extractedPendingCartActions.some((a) => a.status === "pending");
+  if (hasNewPendingCard) {
+    return {
+      messages: updatePendingCartActions(messages, null),
+      productsForCurrentTurn: opts.extractedProducts,
+      cartActionsForCurrentTurn: opts.extractedPendingCartActions,
+    };
+  }
+
   const addedStatusMessage = opts.extractedPendingCartActions.find(
     (a) => a.status === "added" && a.statusMessage
   )?.statusMessage;
