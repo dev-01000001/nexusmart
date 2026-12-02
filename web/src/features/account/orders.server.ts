@@ -15,6 +15,7 @@ import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { ADMIN_ROLES, type Session } from "@/lib/server/session";
 import { assertInStorefront, belongsToStorefront } from "@/lib/server/storefront";
+import { isRefundOnlyReturn } from "./orderMeta";
 import { mapGatewayOrder, type GwOrder, type OrderView } from "./orderView";
 
 export interface BuyerOrdersResult {
@@ -162,7 +163,6 @@ export async function fetchBuyerOrder(
       }
     : baseLookups;
 
-  const order = mapGatewayOrder(raw, lookups);
   const suggestedProducts = (opts.siteProducts ?? []).slice(0, 4);
   const encodedId = encodeURIComponent(raw.id);
   const statusUpper = raw.status.toUpperCase();
@@ -187,6 +187,13 @@ export async function fetchBuyerOrder(
       : Promise.resolve({ addresses: [] as GatewayAddress[] }),
   ]);
 
+  const returnRequest =
+    retRes.status === "fulfilled" ? (retRes.value.return_request ?? null) : null;
+  const order = mapGatewayOrder(raw, lookups, {
+    isRefundOnly: returnRequest ? isRefundOnlyReturn(returnRequest) : undefined,
+    returnStatus: returnRequest?.status,
+  });
+
   return {
     order,
     suggestedProducts,
@@ -194,7 +201,7 @@ export async function fetchBuyerOrder(
     shipment: shipRes.status === "fulfilled" ? (shipRes.value.shipment ?? null) : null,
     shipmentEvents: shipRes.status === "fulfilled" ? (shipRes.value.events ?? []) : [],
     returnShipment: retShipRes.status === "fulfilled" ? (retShipRes.value.shipment ?? null) : null,
-    returnRequest: retRes.status === "fulfilled" ? (retRes.value.return_request ?? null) : null,
+    returnRequest,
     refunds:
       refundsRes.status === "fulfilled"
         ? (refundsRes.value.items ?? refundsRes.value.refunds ?? [])

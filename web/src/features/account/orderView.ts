@@ -27,6 +27,7 @@ import {
   isSwitchedToCodConfirmTimelineEvent,
   isValidOrderStatus,
   localizeTimelineNote,
+  normalizeEnumSuffix,
   parseShipmentStatusTimelinePrefix,
 } from "./orderMeta.ts";
 
@@ -279,9 +280,15 @@ function buyerCancelReason(note: string): string {
   return localizeTimelineNote(trimmed);
 }
 
+export interface MapGatewayOrderOptions {
+  isRefundOnly?: boolean;
+  returnStatus?: string | null;
+}
+
 function timelineText(
   ev: GwTimelineEvent,
-  order: GwOrder
+  order: GwOrder,
+  opts?: MapGatewayOrderOptions
 ): { title: string; note: string } | undefined {
   const to = ev.to_status.toUpperCase();
   const from = ev.from_status.toUpperCase();
@@ -375,8 +382,30 @@ function timelineText(
           ? ev.note.slice(RETURN_NOTE_PREFIX.length)
           : "Cửa hàng đang xem xét yêu cầu của bạn.",
       };
-    case "RETURNED":
-      return { title: "Đã hoàn tất trả hàng", note: "Hàng trả đã được cửa hàng nhận lại." };
+    case "RETURNED": {
+      const returnStatusNorm = normalizeEnumSuffix(
+        opts?.returnStatus ?? undefined,
+        "RETURN_STATUS_"
+      );
+      const isRefundOnly =
+        opts?.isRefundOnly ?? /\bwithout\s+return\s+shipment\b/i.test(ev.note ?? "");
+      if (isRefundOnly) {
+        return {
+          title:
+            returnStatusNorm === "REFUNDING"
+              ? "Đang xử lý hoàn tiền"
+              : "Hoàn tiền không cần trả hàng",
+          note: "Hoàn tiền không cần gửi trả hàng.",
+        };
+      }
+      return {
+        title:
+          returnStatusNorm === "REFUNDING"
+            ? "Cửa hàng đã nhận hàng trả · Đang hoàn tiền"
+            : "Đã hoàn tất trả hàng",
+        note: "Hàng trả đã được cửa hàng nhận lại.",
+      };
+    }
     default:
       return undefined;
   }
@@ -430,7 +459,11 @@ export function orderHasFlashSaleItem(
   return Boolean(order.items?.some((it) => Boolean(it.flash_sale_item_id?.trim())));
 }
 
-export function mapGatewayOrder(o: GwOrder, lookups: OrderLookups): OrderView {
+export function mapGatewayOrder(
+  o: GwOrder,
+  lookups: OrderLookups,
+  opts?: MapGatewayOrderOptions
+): OrderView {
   const backendStatus = o.status.toUpperCase();
   const shop = lookups.shop(o.shop_id);
   const addr = o.shipping_address;
@@ -441,7 +474,7 @@ export function mapGatewayOrder(o: GwOrder, lookups: OrderLookups): OrderView {
   let cancelReason: string | undefined;
   let returnReason: string | undefined;
   for (const ev of events) {
-    const text = timelineText(ev, o);
+    const text = timelineText(ev, o, opts);
     if (!text) continue;
     timeline.push({
       timestamp: ev.created_at ?? o.created_at ?? "",

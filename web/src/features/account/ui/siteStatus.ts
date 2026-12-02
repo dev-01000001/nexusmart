@@ -1,8 +1,23 @@
 import { orderStatusTone, type StatusTone } from "@/components/app/statusTone";
 import { formatDateTimeVi } from "@/lib/format";
-import { type BadgeTone, normalizeEnumSuffix } from "../orderMeta";
+import {
+  RETURN_MAIN_MILESTONES,
+  RETURN_REFUND_ONLY_MILESTONES,
+  type BadgeTone,
+  type PaymentRefundContext,
+  type ReturnLifecycleStep,
+  getPaymentStatusInfo,
+  getReturnLifecycleProgress,
+  normalizeEnumSuffix,
+} from "../orderMeta";
 
-export { orderStatusTone };
+export {
+  RETURN_MAIN_MILESTONES,
+  RETURN_REFUND_ONLY_MILESTONES,
+  getReturnLifecycleProgress,
+  orderStatusTone,
+  type ReturnLifecycleStep,
+};
 
 export const SITE_PAGE_CONTAINER =
   "mx-auto w-full max-w-[var(--site-max-w,1260px)] px-[clamp(1rem,2.2vw,2rem)] py-6 md:py-8";
@@ -23,29 +38,12 @@ export function badgeToneToStatusTone(tone: BadgeTone): StatusTone {
 export function paymentStatusTone(
   paymentStatus: string,
   paymentMethod: string,
-  orderStatus?: string
+  orderStatus?: string,
+  refundContext?: PaymentRefundContext | null
 ): StatusTone {
-  const status = (paymentStatus ?? "").trim().toUpperCase();
-  const method = (paymentMethod ?? "").trim().toUpperCase();
-  const ordStatus = (orderStatus ?? "").trim().toUpperCase();
-
-  if (status === "REFUNDED") return "neutral";
-  if (method === "COD" || status === "COD_PENDING") {
-    if (
-      ordStatus === "DELIVERED" ||
-      ordStatus === "COMPLETED" ||
-      ordStatus === "RETURN_REQUESTED" ||
-      status === "SUCCEEDED" ||
-      status === "PAID"
-    ) {
-      return "success";
-    }
-    return "neutral";
-  }
-  if (status === "SUCCEEDED" || status === "PAID") return "success";
-  if (status === "FAILED" || status === "EXPIRED") return "critical";
-  if (status === "PENDING") return "warning";
-  return "neutral";
+  return badgeToneToStatusTone(
+    getPaymentStatusInfo(paymentStatus, paymentMethod, orderStatus, refundContext).tone
+  );
 }
 
 export function shipmentStatusTone(rawStatus: string | undefined): StatusTone {
@@ -120,43 +118,6 @@ export function refundStatusTone(
     default:
       return "neutral";
   }
-}
-
-export interface ReturnLifecycleStep {
-  key: string;
-  label: string;
-}
-
-/** Main 6 progression milestones of the 10-status return machine (dispute/closed branches shown separately). */
-export const RETURN_MAIN_MILESTONES: readonly ReturnLifecycleStep[] = [
-  { key: "PENDING", label: "Chờ cửa hàng phản hồi" },
-  { key: "AWAITING_SHIPMENT", label: "Chờ gửi trả hàng" },
-  { key: "IN_TRANSIT", label: "Đang vận chuyển hàng trả" },
-  { key: "RECEIVED", label: "Cửa hàng đã nhận" },
-  { key: "REFUNDING", label: "Đang hoàn tiền" },
-  { key: "REFUNDED", label: "Đã hoàn tiền" },
-] as const;
-
-export function getReturnLifecycleProgress(rawStatus: string | undefined): {
-  stepIndex: number;
-  percent: number;
-  isDisputeBranch: boolean;
-  isClosed: boolean;
-} {
-  const key = normalizeEnumSuffix(rawStatus, "RETURN_STATUS_");
-  const idx = RETURN_MAIN_MILESTONES.findIndex((m) => m.key === key);
-  if (idx >= 0) {
-    return {
-      stepIndex: idx,
-      percent: Math.round(((idx + 1) / RETURN_MAIN_MILESTONES.length) * 100),
-      isDisputeBranch: false,
-      isClosed: false,
-    };
-  }
-  if (key === "REJECTED" || key === "ESCALATED" || key === "EVIDENCE_REQUESTED") {
-    return { stepIndex: 0, percent: 25, isDisputeBranch: true, isClosed: false };
-  }
-  return { stepIndex: 5, percent: 100, isDisputeBranch: false, isClosed: key === "CLOSED" };
 }
 
 export function splitDateTimeVi(iso: string): { date: string; time: string } | null {

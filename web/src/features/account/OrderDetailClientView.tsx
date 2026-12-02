@@ -120,13 +120,15 @@ import {
   buildShippingLabelHref,
   canRequestRedelivery,
   canSubmitBuyerRefundBankAccount,
-  getOrderStatusInfo,
+  getBuyerOrderDetailStatusMeta,
   getPaymentMethodLabel,
   getPaymentStatusInfo,
   getRefundStatusInfo,
   getReturnFeeBearerLabel,
   getReturnStatusInfo,
   getShipmentStatusInfo,
+  hasPendingBankTransferRefund,
+  isRefundOnlyReturn,
   isWalletRefund,
   localizeRefundReason,
   needsVietQrPayment,
@@ -137,8 +139,8 @@ import {
   validateEvidenceUrls,
 } from "./orderMeta";
 import {
-  RETURN_MAIN_MILESTONES,
   SITE_PAGE_CONTAINER,
+  badgeToneToStatusTone,
   getReturnLifecycleProgress,
   orderStatusTone,
   paymentStatusTone,
@@ -1181,10 +1183,32 @@ function OrderDetailInner({
     );
   }
 
-  const statusMeta = getOrderStatusInfo(order.backendStatus);
+  const returnStatusNorm = returnRequest
+    ? normalizeEnumSuffix(returnRequest.status, "RETURN_STATUS_")
+    : "";
+  const isRefundOnly = isRefundOnlyReturn(returnRequest);
+  const refundContext = { returnStatus: returnRequest?.status, refunds };
+  const pendingBankRefund = hasPendingBankTransferRefund(refunds);
+  const statusMeta = getBuyerOrderDetailStatusMeta(order.backendStatus, {
+    returnStatus: returnRequest?.status,
+    isRefundOnly,
+    refunds,
+  });
+  const headerOrderStatusTone =
+    order.backendStatus === "RETURNED"
+      ? badgeToneToStatusTone(statusMeta.tone)
+      : orderStatusTone(order.backendStatus);
   const payMeta =
-    order.paymentStatusRaw || order.paymentMethodRaw === "COD"
-      ? getPaymentStatusInfo(order.paymentStatusRaw, order.paymentMethodRaw, order.backendStatus)
+    order.paymentStatusRaw ||
+    order.paymentMethodRaw === "COD" ||
+    returnStatusNorm === "REFUNDING" ||
+    refunds.length > 0
+      ? getPaymentStatusInfo(
+          order.paymentStatusRaw,
+          order.paymentMethodRaw,
+          order.backendStatus,
+          refundContext
+        )
       : null;
   const showOnlinePaymentBox = needsVietQrPayment({
     status: order.backendStatus,
@@ -1212,11 +1236,16 @@ function OrderDetailInner({
   );
   const returnTracking = returnRequest?.return_tracking_code || returnShipment?.tracking_code || "";
   const returnLabelHref = buildShippingLabelHref(returnTracking, order.id);
-  const returnStatusNorm = returnRequest
-    ? normalizeEnumSuffix(returnRequest.status, "RETURN_STATUS_")
-    : "";
   const returnStatusMeta = returnRequest ? getReturnStatusInfo(returnRequest.status) : null;
-  const returnProgress = returnRequest ? getReturnLifecycleProgress(returnRequest.status) : null;
+  const returnStatusDescription =
+    returnStatusNorm === "REFUNDING" && pendingBankRefund
+      ? "Yêu cầu trả hàng/hoàn tiền đã được duyệt. Khoản hoàn tiền đang chờ chuyển khoản; vui lòng kiểm tra hoặc cung cấp tài khoản ngân hàng nhận hoàn bên dưới."
+      : returnStatusNorm === "REFUNDED" && isRefundOnly
+        ? "Yêu cầu hoàn tiền không cần gửi trả hàng đã hoàn tất."
+        : (returnStatusMeta?.description ?? "");
+  const returnProgress = returnRequest
+    ? getReturnLifecycleProgress(returnRequest.status, { isRefundOnly })
+    : null;
   const canRedeliver = canRequestRedelivery(shipment);
   const canReview = canReviewOrderStatus(order.backendStatus);
   const canUpdateAddress = canBuyerUpdateOrderAddress({
@@ -1522,7 +1551,7 @@ function OrderDetailInner({
               />
               {!returnProgress.isDisputeBranch && !returnProgress.isClosed && (
                 <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                  {RETURN_MAIN_MILESTONES.map((step, idx) => {
+                  {returnProgress.milestones.map((step, idx) => {
                     const reached = idx <= returnProgress.stepIndex;
                     return (
                       <li
@@ -1557,7 +1586,7 @@ function OrderDetailInner({
               )}
             </div>
 
-            <p className="text-sm text-muted-foreground">{returnStatusMeta.description}</p>
+            <p className="text-sm text-muted-foreground">{returnStatusDescription}</p>
 
             {returnRequest.reason && (
               <p className="text-sm text-foreground">
@@ -1606,8 +1635,10 @@ function OrderDetailInner({
               <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm">
                 <span className="text-muted-foreground">
                   {returnStatusNorm === "REFUNDED"
-                    ? "Đã tạo lệnh hoàn tiền"
-                    : "Số tiền hoàn dự kiến"}
+                    ? "Đã hoàn tiền"
+                    : returnStatusNorm === "REFUNDING"
+                      ? "Số tiền đang hoàn"
+                      : "Số tiền hoàn dự kiến"}
                 </span>
                 <Money vnd={returnRequest.refund_amount_vnd} size="md" />
               </div>
@@ -2580,7 +2611,8 @@ function OrderDetailInner({
                 tone={paymentStatusTone(
                   order.paymentStatusRaw,
                   order.paymentMethodRaw,
-                  order.backendStatus
+                  order.backendStatus,
+                  refundContext
                 )}
               >
                 {payMeta.label}
@@ -2651,15 +2683,14 @@ function OrderDetailInner({
             <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground tabular-nums sm:text-2xl sm:leading-8">
               Chi tiết đơn hàng <span className="whitespace-nowrap">{order.orderCode}</span>
             </h1>
-            <StatusBadge tone={orderStatusTone(order.backendStatus)}>
-              {statusMeta.label}
-            </StatusBadge>
+            <StatusBadge tone={headerOrderStatusTone}>{statusMeta.label}</StatusBadge>
             {payMeta && shouldShowSeparatePaymentBadge(statusMeta.label, payMeta.label) && (
               <StatusBadge
                 tone={paymentStatusTone(
                   order.paymentStatusRaw,
                   order.paymentMethodRaw,
-                  order.backendStatus
+                  order.backendStatus,
+                  refundContext
                 )}
               >
                 {payMeta.label}

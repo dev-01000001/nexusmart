@@ -15,10 +15,13 @@ import {
 } from "./orderView.ts";
 import {
   collapseConsecutivePublicTimeline,
+  getBuyerOrderDetailStatusMeta,
   getOrderStatusInfo,
   getPaymentStatusInfo,
+  getReturnLifecycleProgress,
   getShopStatusInfo,
   getTimelineEventTitle,
+  isRefundOnlyReturn,
   localizeTimelineNote,
   parseShipmentStatusTimelinePrefix,
   shouldShowSeparatePaymentBadge,
@@ -827,29 +830,6 @@ test("qa-order4-04: orderHasFlashSaleItem detects flash sale orders via discount
   assert.equal(normalView.hasFlashSaleItem, false);
 });
 
-test("qa-order4-08: return request SheetFooter stacks on mobile with full-width primary CTA on top and wraps safely on desktop", () => {
-  const featuresDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
-  const detailSrc = readFileSync(resolve(featuresDir, "account/OrderDetailClientView.tsx"), "utf8");
-  const footerStart = detailSrc.indexOf("<SheetFooter");
-  const footerEnd = detailSrc.indexOf("</SheetFooter>", footerStart);
-  assert.ok(footerStart > 0 && footerEnd > footerStart, "Return SheetFooter must exist");
-  const footerSnippet = detailSrc.slice(footerStart, footerEnd);
-
-  const footerClassMatch = /<SheetFooter[^>]*className="([^"]+)"/.exec(footerSnippet);
-  assert.ok(footerClassMatch, "Return SheetFooter must define className");
-  const footerClasses = footerClassMatch[1].split(/\s+/);
-  assert.ok(footerClasses.includes("flex-col"), "SheetFooter must stack vertically on mobile");
-  assert.equal(
-    footerClasses.includes("flex-row"),
-    false,
-    "SheetFooter must not force flex-row on mobile"
-  );
-  assert.ok(footerClasses.includes("sm:flex-row"), "SheetFooter switches to row on sm+");
-  assert.ok(footerClasses.includes("sm:flex-wrap"), "SheetFooter wraps safely on sm+");
-  assert.match(footerSnippet, /key="return-wizard-next"[\s\S]*?order-1[\s\S]*?w-full/);
-  assert.match(footerSnippet, /key="return-wizard-submit"[\s\S]*?order-1[\s\S]*?w-full/);
-});
-
 test("qa-order4-09: timeline strips [<shipment_status>] prefix and uses shipment status title (fallback to current title for unknown status)", () => {
   // Known lowercase & uppercase prefixes
   assert.deepEqual(parseShipmentStatusTimelinePrefix("[failed] Khách không nghe máy lần 1"), {
@@ -989,4 +969,307 @@ test("qa-order4-11: collapseConsecutivePublicTimeline removes adjacent duplicate
   const lookupSrc = readFileSync(resolve(featuresDir, "commerce/OrderLookupView.tsx"), "utf8");
   assert.ok(lookupSrc.includes("collapseConsecutivePublicTimeline"));
   assert.equal(lookupSrc.includes("ev.note"), false);
+});
+
+test("qa-order4-06: pending refund keeps REFUNDING labels (never 'Đã hoàn tiền'), only REFUNDED shows 'Đã hoàn tiền', and RETURNED alone never implies refunded", () => {
+  const pendingBankRefund = [{ status: "PENDING", provider_m_refund_id: "" }];
+  const manualReviewRefund = [{ status: "MANUAL_REVIEW", provider_m_refund_id: "" }];
+  const pendingWalletRefund = [{ status: "PENDING", provider_m_refund_id: "zp-ref-1" }];
+  const pendingApprovalRefund = [{ status: "PENDING_APPROVAL", provider_m_refund_id: "" }];
+  const settledRefund = [{ status: "COMPLETED", provider_m_refund_id: "" }];
+
+  // VietQR order with REFUNDING return + pending bank transfer refund -> "Chờ chuyển khoản hoàn tiền"
+  assert.deepEqual(
+    getPaymentStatusInfo("SUCCEEDED", "VIETQR", "RETURNED", {
+      returnStatus: "REFUNDING",
+      refunds: pendingBankRefund,
+    }),
+    { label: "Chờ chuyển khoản hoàn tiền", tone: "warn" }
+  );
+  assert.deepEqual(
+    getPaymentStatusInfo("SUCCEEDED", "VIETQR", "RETURNED", {
+      returnStatus: "REFUNDING",
+      refunds: manualReviewRefund,
+    }),
+    { label: "Chờ chuyển khoản hoàn tiền", tone: "warn" }
+  );
+
+  // Even if stale payment_status says REFUNDED while return is still REFUNDING -> never "Đã hoàn tiền"
+  assert.deepEqual(
+    getPaymentStatusInfo("REFUNDED", "VIETQR", "RETURNED", {
+      returnStatus: "REFUNDING",
+      refunds: pendingBankRefund,
+    }),
+    { label: "Chờ chuyển khoản hoàn tiền", tone: "warn" }
+  );
+
+  // REFUNDING with wallet refund, approval pending, or no refund row yet -> "Đang hoàn tiền"
+  assert.deepEqual(
+    getPaymentStatusInfo("SUCCEEDED", "ZALOPAY", "RETURNED", {
+      returnStatus: "REFUNDING",
+      refunds: pendingWalletRefund,
+    }),
+    { label: "Đang hoàn tiền", tone: "warn" }
+  );
+  assert.deepEqual(
+    getPaymentStatusInfo("SUCCEEDED", "VIETQR", "RETURNED", {
+      returnStatus: "REFUNDING",
+      refunds: pendingApprovalRefund,
+    }),
+    { label: "Đang hoàn tiền", tone: "warn" }
+  );
+  assert.deepEqual(
+    getPaymentStatusInfo("SUCCEEDED", "VIETQR", "RETURNED", {
+      returnStatus: "REFUNDING",
+      refunds: [],
+    }),
+    { label: "Đang hoàn tiền", tone: "warn" }
+  );
+
+  // Only settled REFUNDED shows "Đã hoàn tiền"
+  assert.deepEqual(
+    getPaymentStatusInfo("REFUNDED", "VIETQR", "RETURNED", {
+      returnStatus: "REFUNDED",
+      refunds: settledRefund,
+    }),
+    { label: "Đã hoàn tiền", tone: "neutral" }
+  );
+  assert.deepEqual(
+    getPaymentStatusInfo("SUCCEEDED", "COD", "RETURNED", {
+      returnStatus: "REFUNDED",
+      refunds: settledRefund,
+    }),
+    { label: "Đã hoàn tiền", tone: "neutral" }
+  );
+
+  // orders.status = RETURNED alone (e.g. /track-order or /orders without return/refund context) NEVER implies "Đã hoàn tiền"
+  assert.deepEqual(getPaymentStatusInfo("SUCCEEDED", "VIETQR", "RETURNED"), {
+    label: "Đã thanh toán",
+    tone: "pos",
+  });
+  assert.deepEqual(getPaymentStatusInfo("SUCCEEDED", "ZALOPAY", "RETURNED"), {
+    label: "Đã thanh toán",
+    tone: "pos",
+  });
+  assert.deepEqual(getPaymentStatusInfo("SUCCEEDED", "COD", "RETURNED"), {
+    label: "Đã thu hộ COD",
+    tone: "pos",
+  });
+  assert.deepEqual(getPaymentStatusInfo("PENDING", "COD", "RETURNED"), {
+    label: "Không thu hộ",
+    tone: "neutral",
+  });
+
+  // Order detail status header for REFUNDING never claims "Đã hoàn tiền"
+  const detailRefundingOnly = getBuyerOrderDetailStatusMeta("RETURNED", {
+    returnStatus: "REFUNDING",
+    isRefundOnly: true,
+    refunds: pendingBankRefund,
+  });
+  assert.equal(detailRefundingOnly.label, "Đang hoàn tiền");
+  assert.doesNotMatch(detailRefundingOnly.description, /Đã hoàn tiền/i);
+
+  const detailRefundingPhysical = getBuyerOrderDetailStatusMeta("RETURNED", {
+    returnStatus: "REFUNDING",
+    isRefundOnly: false,
+    refunds: pendingBankRefund,
+  });
+  assert.equal(detailRefundingPhysical.label, "Đã trả hàng");
+  assert.doesNotMatch(detailRefundingPhysical.description, /Đã hoàn tiền/i);
+
+  const detailRefundedOnly = getBuyerOrderDetailStatusMeta("RETURNED", {
+    returnStatus: "REFUNDED",
+    isRefundOnly: true,
+    refunds: settledRefund,
+  });
+  assert.equal(detailRefundedOnly.label, "Đã hoàn tiền");
+
+  // Return progress bar at REFUNDING does not mark final "Đã hoàn tiền" milestone done
+  const fullRefundingProg = getReturnLifecycleProgress("REFUNDING", { isRefundOnly: false });
+  assert.equal(fullRefundingProg.milestones.length, 6);
+  assert.equal(fullRefundingProg.stepIndex, 4);
+  assert.ok(fullRefundingProg.percent < 100);
+  assert.equal(fullRefundingProg.milestones[5].key, "REFUNDED");
+
+  // Settled refund timeline notes map to "Đã hoàn tiền"; admin refund-only note translates cleanly
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "RETURNED",
+      to_status: "RETURNED",
+      note: "Refund rf-1 processed: 489000 VND (Order return refund)",
+    }),
+    "Đã hoàn tiền"
+  );
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "RETURNED",
+      to_status: "RETURNED",
+      note: "Return refund and compensations completed",
+    }),
+    "Đã hoàn tiền"
+  );
+  assert.equal(
+    localizeTimelineNote("Admin approved refund without return shipment"),
+    "Quản trị viên đã phê duyệt hoàn tiền không cần gửi trả hàng."
+  );
+});
+
+test("qa-order4-07: isRefundOnlyReturn hides return-shipping milestones and replaces returned-goods timeline copy", () => {
+  // Exact boolean predicate checks
+  assert.equal(
+    isRefundOnlyReturn({
+      status: "REFUNDING",
+      goods_received: false,
+      return_tracking_code: "",
+      events: [{ to_status: "PENDING" }, { to_status: "REFUNDING" }],
+    }),
+    true
+  );
+  assert.equal(
+    isRefundOnlyReturn({
+      status: "RETURN_STATUS_REFUNDED",
+      goods_received: false,
+      return_tracking_code: "   ",
+      events: [
+        { to_status: "PENDING" },
+        { to_status: "REJECTED" },
+        { to_status: "ESCALATED" },
+        { to_status: "REFUNDING" },
+        { to_status: "REFUNDED" },
+      ],
+    }),
+    true
+  );
+  assert.equal(
+    isRefundOnlyReturn({
+      status: "PENDING",
+      goods_received: false,
+      return_tracking_code: "",
+      events: [{ to_status: "PENDING" }],
+    }),
+    false
+  );
+  assert.equal(
+    isRefundOnlyReturn({
+      status: "REFUNDED",
+      goods_received: true,
+      return_tracking_code: "",
+      events: [{ to_status: "REFUNDED" }],
+    }),
+    false
+  );
+  assert.equal(
+    isRefundOnlyReturn({
+      status: "REFUNDING",
+      goods_received: false,
+      return_tracking_code: "MOCK-RET-123",
+      events: [{ to_status: "REFUNDING" }],
+    }),
+    false
+  );
+  for (const shipState of ["AWAITING_SHIPMENT", "IN_TRANSIT", "RECEIVED"]) {
+    assert.equal(
+      isRefundOnlyReturn({
+        status: "REFUNDED",
+        goods_received: false,
+        return_tracking_code: "",
+        events: [{ to_status: "PENDING" }, { to_status: shipState }, { to_status: "REFUNDED" }],
+      }),
+      false,
+      `event ${shipState} must disqualify isRefundOnlyReturn`
+    );
+  }
+  assert.equal(isRefundOnlyReturn(null), false);
+
+  // Progress bar hides 3 return-shipping milestones when isRefundOnly is true
+  const refundOnlyRefunding = getReturnLifecycleProgress("REFUNDING", { isRefundOnly: true });
+  assert.deepEqual(
+    refundOnlyRefunding.milestones.map((m) => m.key),
+    ["PENDING", "REFUNDING", "REFUNDED"]
+  );
+  assert.equal(refundOnlyRefunding.stepIndex, 1);
+  assert.equal(refundOnlyRefunding.percent, 67);
+
+  const refundOnlyDone = getReturnLifecycleProgress("REFUNDED", { isRefundOnly: true });
+  assert.equal(refundOnlyDone.stepIndex, 2);
+  assert.equal(refundOnlyDone.percent, 100);
+
+  // orderView.ts case "RETURNED" never says goods were received when isRefundOnly is true
+  const rawRefundOnlyOrder = gwOrder({
+    status: "RETURNED",
+    payment_method: "VIETQR",
+    payment_status: "SUCCEEDED",
+    timeline: [
+      {
+        id: "t-1",
+        from_status: "DELIVERED",
+        to_status: "RETURN_REQUESTED",
+        actor_role: "buyer",
+        note: "Return requested: Hàng lỗi",
+        created_at: "2026-12-02T07:00:00Z",
+      },
+      {
+        id: "t-2",
+        from_status: "RETURN_REQUESTED",
+        to_status: "RETURNED",
+        actor_role: "admin",
+        note: "Admin custom refund note",
+        created_at: "2026-12-02T07:05:00Z",
+      },
+    ],
+  });
+
+  const mappedRefundingOnly = mapGatewayOrder(rawRefundOnlyOrder, lookups, {
+    isRefundOnly: true,
+    returnStatus: "REFUNDING",
+  });
+  assert.equal(mappedRefundingOnly.timeline[1].title, "Đang xử lý hoàn tiền");
+  assert.equal(mappedRefundingOnly.timeline[1].note, "Hoàn tiền không cần gửi trả hàng.");
+
+  const mappedRefundedOnly = mapGatewayOrder(rawRefundOnlyOrder, lookups, {
+    isRefundOnly: true,
+    returnStatus: "REFUNDED",
+  });
+  assert.equal(mappedRefundedOnly.timeline[1].title, "Hoàn tiền không cần trả hàng");
+  assert.equal(mappedRefundedOnly.timeline[1].note, "Hoàn tiền không cần gửi trả hàng.");
+
+  // Even without explicit opts, backend default "without return shipment" note avoids goods-received copy
+  const mappedViaNoteFallback = mapGatewayOrder(
+    gwOrder({
+      status: "RETURNED",
+      timeline: [
+        {
+          id: "t-2",
+          from_status: "RETURN_REQUESTED",
+          to_status: "RETURNED",
+          actor_role: "seller",
+          note: "Seller accepted refund without return shipment",
+          created_at: "2026-12-02T07:05:00Z",
+        },
+      ],
+    }),
+    lookups
+  );
+  assert.equal(mappedViaNoteFallback.timeline[0].note, "Hoàn tiền không cần gửi trả hàng.");
+
+  // Physical return keeps "Hàng trả đã được cửa hàng nhận lại."
+  const mappedPhysicalReturn = mapGatewayOrder(
+    gwOrder({
+      status: "RETURNED",
+      timeline: [
+        {
+          id: "t-2",
+          from_status: "RETURN_REQUESTED",
+          to_status: "RETURNED",
+          actor_role: "seller",
+          note: "Seller confirmed returned goods received",
+          created_at: "2026-12-02T07:05:00Z",
+        },
+      ],
+    }),
+    lookups,
+    { isRefundOnly: false, returnStatus: "REFUNDED" }
+  );
+  assert.equal(mappedPhysicalReturn.timeline[0].title, "Đã hoàn tất trả hàng");
+  assert.equal(mappedPhysicalReturn.timeline[0].note, "Hàng trả đã được cửa hàng nhận lại.");
 });

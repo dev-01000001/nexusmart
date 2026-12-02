@@ -3,6 +3,7 @@ import type {
   GatewayOrderStatus,
   GatewayOrderTimelineEvent,
   GatewayPaymentMethod,
+  GatewayReturnRequest,
   GatewayShipment,
   GatewayShop,
 } from "@/lib/gateway-types";
@@ -123,16 +124,113 @@ export function getPaymentMethodLabel(method: string): string {
   return GATEWAY_PAYMENT_METHOD_LABELS[key] ?? "Thanh toán trực tuyến";
 }
 
+export interface PaymentRefundContext {
+  returnStatus?: string | null;
+  refunds?: ReadonlyArray<{
+    status?: string | null;
+    provider_m_refund_id?: string | null;
+  }> | null;
+}
+
+export function hasPendingBankTransferRefund(
+  refunds?: ReadonlyArray<{ status?: string | null; provider_m_refund_id?: string | null }> | null
+): boolean {
+  if (!refunds || refunds.length === 0) return false;
+  return refunds.some((rf) => {
+    const st = normalizeEnumSuffix(rf?.status ?? undefined, "REFUND_STATUS_");
+    return st === "MANUAL_REVIEW" || (st === "PENDING" && !isWalletRefund(rf));
+  });
+}
+
+export function hasPendingRefund(
+  refunds?: ReadonlyArray<{ status?: string | null }> | null
+): boolean {
+  if (!refunds || refunds.length === 0) return false;
+  return refunds.some((rf) => {
+    const st = normalizeEnumSuffix(rf?.status ?? undefined, "REFUND_STATUS_");
+    return st === "PENDING" || st === "MANUAL_REVIEW" || st === "PENDING_APPROVAL";
+  });
+}
+
+/**
+ * Buyer order-detail status badge & summary helper.
+ * Never reports "Đã hoàn tiền" while a return is still `REFUNDING` or has a pending refund,
+ * and avoids saying "Đã trả hàng" for refund-only orders where no goods are shipped back.
+ */
+export function getBuyerOrderDetailStatusMeta(
+  orderStatus: string,
+  opts?: {
+    returnStatus?: string | null;
+    isRefundOnly?: boolean;
+    refunds?: ReadonlyArray<{
+      status?: string | null;
+      provider_m_refund_id?: string | null;
+    }> | null;
+  }
+): StatusMeta {
+  const base = getOrderStatusInfo(orderStatus);
+  const ordStatus = (orderStatus ?? "").trim().toUpperCase();
+  if (ordStatus !== "RETURNED") return base;
+
+  const retStatus = normalizeEnumSuffix(opts?.returnStatus ?? undefined, "RETURN_STATUS_");
+  const pendingBank = hasPendingBankTransferRefund(opts?.refunds);
+  const pendingAny = pendingBank || hasPendingRefund(opts?.refunds);
+
+  if (retStatus === "REFUNDING" || pendingAny) {
+    if (opts?.isRefundOnly) {
+      return {
+        label: "Đang hoàn tiền",
+        tone: "warn",
+        description: pendingBank
+          ? "Yêu cầu hoàn tiền không cần gửi trả hàng đã được duyệt và đang chờ chuyển khoản hoàn tiền."
+          : "Yêu cầu hoàn tiền không cần gửi trả hàng đã được duyệt và đang xử lý hoàn tiền.",
+      };
+    }
+    return {
+      label: base.label,
+      tone: base.tone,
+      description: pendingBank
+        ? "Hàng trả đã được xác nhận. Khoản hoàn tiền đang chờ chuyển khoản."
+        : "Hàng trả đã được xác nhận và đang xử lý hoàn tiền.",
+    };
+  }
+
+  if (retStatus === "REFUNDED" && opts?.isRefundOnly) {
+    return {
+      label: "Đã hoàn tiền",
+      tone: "pos",
+      description: "Đơn hàng đã hoàn tiền không cần gửi trả hàng.",
+    };
+  }
+
+  return base;
+}
+
 export function getPaymentStatusInfo(
   paymentStatus: string,
   paymentMethod: string,
-  orderStatus?: string
+  orderStatus?: string,
+  refundContext?: PaymentRefundContext | null
 ): { label: string; tone: BadgeTone } {
   const status = (paymentStatus ?? "").trim().toUpperCase();
   const method = (paymentMethod ?? "").trim().toUpperCase();
   const ordStatus = (orderStatus ?? "").trim().toUpperCase();
+  const retStatus = normalizeEnumSuffix(refundContext?.returnStatus ?? undefined, "RETURN_STATUS_");
+  const refunds = refundContext?.refunds ?? [];
+  const pendingBankRefund = hasPendingBankTransferRefund(refunds);
+  const pendingAnyRefund = pendingBankRefund || hasPendingRefund(refunds);
 
-  if (status === "REFUNDED") {
+  if (retStatus === "REFUNDING" || pendingAnyRefund) {
+    return pendingBankRefund
+      ? { label: "Chờ chuyển khoản hoàn tiền", tone: "warn" }
+      : { label: "Đang hoàn tiền", tone: "warn" };
+  }
+
+  const settledRefund = refunds.some((rf) => {
+    const st = normalizeEnumSuffix(rf?.status ?? undefined, "REFUND_STATUS_");
+    return st === "DONE" || st === "COMPLETED";
+  });
+  if (status === "REFUNDED" || (retStatus === "REFUNDED" && settledRefund)) {
     return { label: "Đã hoàn tiền", tone: "neutral" };
   }
   if (method === "COD" || status === "COD_PENDING") {
@@ -641,6 +739,9 @@ function localizeCoreTimelineNote(trimmed: string): string {
   if (lower === "admin requested additional evidence from buyer") {
     return "Quản trị viên đã yêu cầu khách hàng bổ sung bằng chứng.";
   }
+  if (lower === "admin approved refund without return shipment") {
+    return "Quản trị viên đã phê duyệt hoàn tiền không cần gửi trả hàng.";
+  }
   if (lower === "admin approved refund") {
     return "Quản trị viên đã phê duyệt hoàn tiền cho yêu cầu trả hàng.";
   }
@@ -904,13 +1005,12 @@ export const RETURN_STATUS_INFO: Record<string, StatusMeta> = {
     label: "Đang hoàn tiền",
     tone: "warn",
     description:
-      "Yêu cầu trả hàng/hoàn tiền đã được duyệt. Hệ thống đang tạo lệnh hoàn tiền cho đơn hàng của bạn.",
+      "Yêu cầu trả hàng/hoàn tiền đã được duyệt. Hệ thống đang xử lý hoàn tiền cho đơn hàng của bạn.",
   },
   REFUNDED: {
     label: "Đã hoàn tiền",
     tone: "pos",
-    description:
-      "Đơn hàng đã hoàn tất thủ tục trả hàng và ghi nhận lệnh hoàn tiền. Theo dõi tiến trình chuyển khoản bên dưới.",
+    description: "Đơn hàng đã hoàn tất thủ tục trả hàng và hoàn tiền.",
   },
   REJECTED: {
     label: "Cửa hàng từ chối",
@@ -946,6 +1046,90 @@ export function getReturnStatusInfo(rawStatus: string | undefined): StatusMeta {
       description: "Yêu cầu trả hàng/hoàn tiền đang được hệ thống cập nhật.",
     }
   );
+}
+
+const RETURN_SHIPPING_EVENT_STATUSES = new Set(["AWAITING_SHIPMENT", "IN_TRANSIT", "RECEIVED"]);
+
+/**
+ * True when a return request moved directly to REFUNDING/REFUNDED without requiring
+ * physical return shipping (no goods received, no return tracking code, and no
+ * return-shipping lifecycle events).
+ */
+export function isRefundOnlyReturn(
+  rr:
+    | (Pick<GatewayReturnRequest, "status" | "goods_received" | "return_tracking_code"> & {
+        events?: ReadonlyArray<{ to_status?: string | null }> | null;
+      })
+    | null
+    | undefined
+): boolean {
+  if (!rr) return false;
+  const status = normalizeEnumSuffix(rr.status, "RETURN_STATUS_");
+  if (status !== "REFUNDING" && status !== "REFUNDED") return false;
+  if (rr.goods_received) return false;
+  if ((rr.return_tracking_code ?? "").trim()) return false;
+  const events = Array.isArray(rr.events) ? rr.events : [];
+  return !events.some((e) =>
+    RETURN_SHIPPING_EVENT_STATUSES.has(
+      normalizeEnumSuffix(e?.to_status ?? undefined, "RETURN_STATUS_")
+    )
+  );
+}
+
+export interface ReturnLifecycleStep {
+  key: string;
+  label: string;
+}
+
+/** Main 6 progression milestones of the 10-status return machine (dispute/closed branches shown separately). */
+export const RETURN_MAIN_MILESTONES: readonly ReturnLifecycleStep[] = [
+  { key: "PENDING", label: "Chờ cửa hàng phản hồi" },
+  { key: "AWAITING_SHIPMENT", label: "Chờ gửi trả hàng" },
+  { key: "IN_TRANSIT", label: "Đang vận chuyển hàng trả" },
+  { key: "RECEIVED", label: "Cửa hàng đã nhận" },
+  { key: "REFUNDING", label: "Đang hoàn tiền" },
+  { key: "REFUNDED", label: "Đã hoàn tiền" },
+] as const;
+
+/** Compact 3-step progression for refund-only returns (no physical return shipment). */
+export const RETURN_REFUND_ONLY_MILESTONES: readonly ReturnLifecycleStep[] = [
+  { key: "PENDING", label: "Chờ cửa hàng phản hồi" },
+  { key: "REFUNDING", label: "Đang hoàn tiền" },
+  { key: "REFUNDED", label: "Đã hoàn tiền" },
+] as const;
+
+export function getReturnLifecycleProgress(
+  rawStatus: string | undefined,
+  opts?: { isRefundOnly?: boolean }
+): {
+  milestones: readonly ReturnLifecycleStep[];
+  stepIndex: number;
+  percent: number;
+  isDisputeBranch: boolean;
+  isClosed: boolean;
+} {
+  const milestones = opts?.isRefundOnly ? RETURN_REFUND_ONLY_MILESTONES : RETURN_MAIN_MILESTONES;
+  const key = normalizeEnumSuffix(rawStatus, "RETURN_STATUS_");
+  const idx = milestones.findIndex((m) => m.key === key);
+  if (idx >= 0) {
+    return {
+      milestones,
+      stepIndex: idx,
+      percent: Math.round(((idx + 1) / milestones.length) * 100),
+      isDisputeBranch: false,
+      isClosed: false,
+    };
+  }
+  if (key === "REJECTED" || key === "ESCALATED" || key === "EVIDENCE_REQUESTED") {
+    return { milestones, stepIndex: 0, percent: 25, isDisputeBranch: true, isClosed: false };
+  }
+  return {
+    milestones,
+    stepIndex: milestones.length - 1,
+    percent: 100,
+    isDisputeBranch: false,
+    isClosed: key === "CLOSED",
+  };
 }
 
 export function getReturnFeeBearerLabel(rawBearer: string | undefined): string {
@@ -1117,8 +1301,17 @@ export function getTimelineEventTitle(
       return "Đơn hàng đã hủy";
     case "RETURN_REQUESTED":
       return "Đã gửi yêu cầu trả hàng/hoàn tiền";
-    case "RETURNED":
+    case "RETURNED": {
+      const trimmedNote = (ev.note ?? "").trim();
+      const lowerNote = trimmedNote.toLowerCase();
+      if (
+        /^refund\s+\S+\s+processed:/i.test(trimmedNote) ||
+        lowerNote === "return refund and compensations completed"
+      ) {
+        return "Đã hoàn tiền";
+      }
       return "Hoàn tất trả hàng";
+    }
     default:
       return "Cập nhật trạng thái đơn hàng";
   }
