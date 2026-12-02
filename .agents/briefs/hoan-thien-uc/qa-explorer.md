@@ -1,4 +1,4 @@
-# QA explorer — rà từng luồng bằng trình duyệt thật, tìm lỗi vặt (đợt 2, 02/12)
+# QA explorer — rà từng luồng bằng trình duyệt thật, tìm lỗi vặt (đợt 3, 02/12)
 
 Đọc trước: `AGENTS.md`, `.agents/briefs/thuat-ngu-chuan/glossary.md`, `docs/spec.md` (use case của vai trò bạn), `web/FEATURE_MATRIX.md`.
 Chủ dự án yêu cầu: "đảm bảo từng luồng không có lỗi vặt gì". Bạn là người kiểm thử khó tính: đi hết từng luồng như người dùng thật, ở cả
@@ -36,11 +36,24 @@ Chủ dự án yêu cầu: "đảm bảo từng luồng không có lỗi vặt g
 - Console error / pageerror, request 4xx/5xx không chủ ý (401 khi chưa đăng nhập ở trang công khai là chủ ý thì thôi), request lặp vô ích.
 - Bảo mật nhìn thấy được: xem/sửa được dữ liệu người khác (đổi id trên URL), trang cần đăng nhập mở được khi chưa đăng nhập.
 
-## Đã biết / đang sửa — KHÔNG báo lại
-S03 badge tồn kho seller, A02 nút duyệt SP ẩn + dải ảnh, A09 nhãn lịch phí, A12 kiểm tra kết nối hãng vận chuyển, A01 phân trang + tìm shop admin,
-S07 khoảng giá thẻ SP, B01 định dạng SĐT, B15 lý do mã giảm giá, B03 lọc sao + gợi ý chính tả, S04 thông báo "đang chuẩn bị", PAY05 thông báo
-rút tiền. Tính năng đặc tả ghi THIẾU hẳn (yêu thích SP backend, theo dõi shop, báo cáo vi phạm, xoá tài khoản, Google login, tìm bằng ảnh, biên nhận
-PDF, nhân viên shop, trả lời đánh giá) — không báo là lỗi.
+## Đợt 3 (sau khi sửa ~60 mục) — luồng MỚI phải đi kỹ
+Người mua (site): chọn/bỏ chọn từng món + chọn tất cả trong giỏ → thanh toán chỉ món đã chọn; bỏ chọn hết → Thanh toán khoá, mở thẳng `/checkout`
+thì báo + nút về giỏ; chuông thông báo ở header (số chưa đọc, lọc nhóm, đánh dấu đã đọc/đọc tất cả, mở link); trang chủ site: khối Flash Sale (chỉ khi
+có) + "Gợi ý hôm nay"; cây danh mục (danh mục cha gồm SP danh mục con, ở trang danh mục, tìm kiếm, khối trên PDP/giỏ); lưu mã trên PDP rồi thấy trong
+`/account?tab=vouchers` mục "Ví mã đã lưu"; lịch sử tìm kiếm; đổi mật khẩu (tab Hồ sơ → bị đăng xuất → banner trên trang đăng nhập → email
+"Mật khẩu … đã được thay đổi" trong Mailpit); ảnh đại diện bằng URL; trợ lý AI: hỏi SP, thêm giỏ + xác nhận bằng nút và bằng chữ ngắn ("có", "ok"),
+câu hỏi bắt đầu bằng "Có…?" KHÔNG được tự xác nhận, tra đơn bằng mã `NM-…`, nút Hữu ích/Chưa đúng, "Gặp nhân viên" (mã yêu cầu `#HT-…`), link chính sách.
+Người bán: `/seller/profile` đổi kho lấy hàng (địa chỉ thiếu phường/xã bị mờ, xác nhận, ghi chú), hộp chat tab "Chưa trả lời" + huy hiệu chưa đọc,
+lịch sử tồn kho + lỗi nhập CSV theo dòng/cột, sinh mô tả AI khi thiếu thông tin.
+Quản trị: `/admin` biểu đồ chọn chỉ số + bảng ngày (dính tiêu đề khi cuộn), flash sale/voucher sàn (tạo/sửa mã đã dùng chỉ đổi tên/quota PHẢI lưu được,
+mã FIXED, tự làm mới 30 s), đối soát (cột thời gian, xuất CSV mở bằng Excel), nhật ký (lọc hành động/vai trò qua URL), từ khoá cấm nhóm "Vi phạm chung",
+khiếu nại (danh sách SP trong đơn).
+
+## Đã biết / ngoài phạm vi — KHÔNG báo
+- Ảnh đại diện chưa gỡ được (đang hiện chú thích, backend đang thêm cờ xoá); người mua chưa tải ảnh lên được (chỉ dán URL) ở avatar/đổi trả/đánh giá/chat.
+- Lọc "lý do" ở nhật ký và tìm ở hàng đợi đối soát chỉ lọc trong trang (có nhãn).
+- Tính năng đặc tả ghi THIẾU hẳn (yêu thích SP backend, theo dõi shop, báo cáo vi phạm, xoá tài khoản, Google login, tìm bằng ảnh, biên nhận PDF,
+  nhân viên shop, trả lời đánh giá, điểm phạt shop, hàng đợi CSKH, banner trang chủ sàn) — không báo là lỗi.
 
 ## Báo cáo
 Ghi dần (đừng đợi cuối) vào `.runs/hoan-thien-uc/qa/<tên swarm>/findings.jsonl`, mỗi dòng một lỗi:
