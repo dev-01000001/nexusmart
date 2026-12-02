@@ -54,9 +54,21 @@ liệu giữa các màn (giỏ ↔ checkout ↔ đơn ↔ email ↔ thông báo 
   lần (không tạo ticket/tin trùng trong 10 phút), chat người bán tab "Chưa trả lời" khi shop bật trả lời tự động, chuông thông báo liên cửa hàng,
   thẻ Flash Sale ↔ PDP `?sku=` (giá "từ", suất ≤ tồn), modal tìm kiếm 390.
 
+## Đợt 5 (02/12 chiều) — người bán/quản trị sâu + soát lại bản sửa qa-order4
+- `qa-ops4`: người bán tạo/sửa SP nhiều biến thể (giá, tồn, ảnh URL, ẩn/hiện, nhập CSV), chương trình giảm giá + voucher cửa hàng (sửa khi đã dùng), Flash Sale đăng ký →
+  quản trị duyệt (tên SP/biến thể hiện đúng) → hiện ở site; Thiết kế website (đổi mẫu, khối, xem trước, xuất bản, tên miền) ở 390/1440; Tài chính (số dư, đối soát COD,
+  rút tiền → quản trị duyệt → thông báo); quản trị: duyệt shop, khoá/mở người dùng, vai trò nội bộ, phê duyệt hoàn tiền 2 người, nhật ký, cài đặt thanh toán/vận chuyển.
+- `qa-recheck5`: soát lại bản sửa hôm nay qua đủ vai trò —
+  hoàn tiền VietQR chờ chuyển khoản phải hiện "Chờ chuyển khoản hoàn tiền"/"Đang hoàn tiền" (KHÔNG "Đã hoàn tiền", không email "Đã hoàn tiền") tới khi quản trị "Tất toán",
+  sau đó mới "Đã hoàn tiền" + 1 thông báo; "Hoàn tiền ngay" (không cần gửi trả) không có chữ "hoàn về kho"/"cửa hàng đã nhận hàng", tiến độ 3 bước; huỷ đơn chờ thanh toán
+  KHÔNG có "Thanh toán thất bại"; đơn website cửa hàng hoàn tất KHÔNG nhắc Xu; thông báo vận chuyển mỗi mốc 1 lần, có mã NM-, không lặp câu; thông báo cùng giây đúng thứ tự;
+  nhật ký giao thất bại không lộ "[failed]"; `/track-order` không lặp mốc; hộp trả hàng 390 không tràn; đổi phương thức thanh toán (đơn Flash Sale không cho COD);
+  `/seller` thẻ "Tổng giá trị đơn hàng" ghi số đơn hợp lệ; `/admin/disputes` 390 không cắt mã đơn; tên shop thay UUID ở quản trị; trợ lý: câu hỏi ("giá mã SKU X bao nhiêu",
+  "thêm SKU X được không") KHÔNG thêm giỏ, "mã SALE50"/mã vận đơn KHÔNG thành SKU, "mua GML-AT02-B4" sau khi trợ lý liệt kê thì thêm đúng.
+
 ## Đã biết / ngoài phạm vi — KHÔNG báo
 - Người mua chưa tải ảnh lên được (chỉ dán URL) ở avatar/đổi trả/đánh giá/chat. Thông báo đơn của shop dùng tên miền riêng không có nút "Xem chi tiết"
-  khi xem từ shop khác (đã biết). Thông báo cũ tạo trước 12:30 hôm nay có link `https://…:43000` (lỗi cấu hình dev đã sửa) — chỉ xét thông báo mới.
+  khi xem từ shop khác (đang sửa). Thông báo cũ tạo trước 12:30 hôm nay có link `https://…:43000` (lỗi cấu hình dev đã sửa) — chỉ xét thông báo mới.
 - Lọc "lý do" ở nhật ký và tìm ở hàng đợi đối soát chỉ lọc trong trang (có nhãn).
 - Tính năng đặc tả ghi THIẾU hẳn (yêu thích SP backend, theo dõi shop, báo cáo vi phạm, xoá tài khoản, Google login, tìm bằng ảnh, biên nhận PDF,
   nhân viên shop, trả lời đánh giá, điểm phạt shop, hàng đợi CSKH, banner trang chủ sàn) — không báo là lỗi.
