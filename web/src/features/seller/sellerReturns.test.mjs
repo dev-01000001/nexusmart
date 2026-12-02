@@ -9,6 +9,7 @@ import {
   SELLER_CHAT_READ_EVENT,
   applySellerChatReadDelta,
   buildSellerOwnerContactPayload,
+  classifySellerChatMessage,
   clearConversationUnreadInList,
   countPendingReturns,
   extractLatestProductContextFromMessages,
@@ -740,4 +741,56 @@ test("Review5 #2: buildSellerOwnerContactPayload sends only full_name and phone 
     "submitOwnerContact must not send avatar_url to PATCH /api/auth/me"
   );
   assert.ok(block.includes("buildSellerOwnerContactPayload("));
+});
+
+test("Review8 (High): classifySellerChatMessage separates buyer, auto_reply, and seller_human and wires handleWsEvent", () => {
+  const sellerId = "seller-user-1";
+
+  assert.equal(
+    classifySellerChatMessage({ sender_role: "buyer", sender_id: "buyer-1" }, sellerId),
+    "buyer"
+  );
+  assert.equal(
+    classifySellerChatMessage(
+      { sender_role: "seller", sender_id: sellerId, is_auto_reply: true },
+      sellerId
+    ),
+    "auto_reply"
+  );
+  assert.equal(
+    classifySellerChatMessage(
+      { sender_role: "seller", sender_id: "system", is_auto_reply: true },
+      sellerId
+    ),
+    "auto_reply"
+  );
+  assert.equal(
+    classifySellerChatMessage(
+      { sender_role: "seller", sender_id: sellerId, is_auto_reply: false },
+      sellerId
+    ),
+    "seller_human"
+  );
+  assert.equal(
+    classifySellerChatMessage({ sender_role: "", sender_id: sellerId }, sellerId),
+    "seller_human"
+  );
+  assert.equal(
+    classifySellerChatMessage({ sender_role: "", sender_id: "buyer-1" }, sellerId),
+    "buyer"
+  );
+
+  const chatSrc = readFileSync(
+    resolve(WEB_SRC, "app/(seller)/seller/chat/SellerChatClient.tsx"),
+    "utf8"
+  );
+  const wsStart = chatSrc.indexOf("const handleWsEvent = (ev: WsIncomingEvent) =>");
+  const wsEnd = chatSrc.indexOf("const manager = createChatSocketManager(", wsStart);
+  assert.ok(wsStart > 0 && wsEnd > wsStart, "locate handleWsEvent block");
+  const wsBlock = chatSrc.slice(wsStart, wsEnd);
+  assert.equal(wsBlock.includes("isSellerMessage("), false);
+  assert.ok(wsBlock.includes("classifySellerChatMessage("));
+  assert.ok(wsBlock.includes('if (actor === "seller_human")'));
+  assert.ok(wsBlock.includes('else if (actor === "buyer")'));
+  assert.ok(chatSrc.includes("const sellerSent = isSellerMessage(msg);"));
 });

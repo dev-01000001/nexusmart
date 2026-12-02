@@ -729,6 +729,30 @@ export function clearConversationUnreadInList<T extends { id: string; unread_cou
   return changed ? next : [...list];
 }
 
+export type SellerChatMessageActor = "buyer" | "auto_reply" | "seller_human";
+
+/**
+ * Classifies an incoming seller-inbox chat message to match `services/chat` (`last_human_sender_role`):
+ * - `auto_reply`: automated shop greeting (`is_auto_reply === true`) — rendered on the shop side,
+ *   but does NOT clear seller unread count or resolve an unreplied buyer thread.
+ * - `seller_human`: real human seller reply — clears unread count and removes the thread from "Chưa trả lời".
+ * - `buyer`: customer message — increments unread count and keeps/adds the thread in "Chưa trả lời".
+ */
+export function classifySellerChatMessage(
+  msg: {
+    sender_role?: string | null;
+    sender_id?: string | null;
+    is_auto_reply?: boolean | null;
+  },
+  currentSellerId?: string | null
+): SellerChatMessageActor {
+  if (Boolean(msg.is_auto_reply)) return "auto_reply";
+  if (msg.sender_role === "seller") return "seller_human";
+  if (msg.sender_role === "buyer") return "buyer";
+  if (currentSellerId && msg.sender_id === currentSellerId) return "seller_human";
+  return "buyer";
+}
+
 /**
  * Builds the `PATCH /api/auth/me` payload for `/seller/profile` owner contact edits.
  * Strictly sends only `full_name` and `phone` (omitting `avatar_url` so saving contact info

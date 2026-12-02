@@ -39,6 +39,7 @@ import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import {
   SELLER_CHAT_READ_EVENT,
+  classifySellerChatMessage,
   clearConversationUnreadInList,
   extractLatestProductContextFromMessages,
   markSellerConversationRead,
@@ -385,7 +386,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           [convId]: mergeMessages(prev[convId] ?? [], [ev.message]),
         }));
         const active = selectedIdRef.current === convId;
-        const fromSeller = isSellerMessage(ev.message);
+        const actor = classifySellerChatMessage(ev.message, currentSellerId);
         const prevConv = conversationsRef.current.find((c) => c.id === convId);
         const preWsUnread = prevConv && prevConv.unread_count > 0 ? prevConv.unread_count : 0;
         setConversations((prev) => {
@@ -402,7 +403,12 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   last_message_preview: ev.message.body,
                   last_message_at: ev.message.created_at,
                   updated_at: ev.message.created_at,
-                  unread_count: fromSeller ? 0 : c.unread_count + 1,
+                  unread_count:
+                    actor === "seller_human"
+                      ? 0
+                      : actor === "buyer"
+                        ? c.unread_count + 1
+                        : c.unread_count,
                 }
               : c
           );
@@ -412,9 +418,9 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               Date.parse(a.last_message_at || a.updated_at || "")
           );
         });
-        if (fromSeller) {
+        if (actor === "seller_human") {
           setUnrepliedConversations((prev) => prev.filter((c) => c.id !== convId));
-        } else {
+        } else if (actor === "buyer") {
           void api<ConversationsApiResponse>("/api/seller/chat/conversations?unreplied_only=true")
             .then((res) => {
               const nextUnreplied = (res.conversations ?? [])
@@ -431,7 +437,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
             })
             .catch(() => null);
         }
-        if (active && !fromSeller) {
+        if (active && actor === "buyer") {
           void syncAndClearUnread(convId, ev.message.seq, ev.message.id, preWsUnread);
         }
       } else if (ev.type === "ack") {
@@ -483,7 +489,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   }, [
     loadingConversations,
     conversationsError,
-    isSellerMessage,
+    currentSellerId,
     loadConversations,
     loadMessages,
     syncAndClearUnread,
