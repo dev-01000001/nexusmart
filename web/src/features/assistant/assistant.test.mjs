@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createSseParser } from "./sseParser.ts";
 import { renderAssistantMarkdown, sanitizeAssistantLinkUrl } from "./assistantMarkdown.ts";
+import { extractHandoffToolResult, formatBuyerHandoffReceipt } from "./buyerChatRequest.ts";
 import {
   extractToolCardData,
   getAssistantOrderStatusLabel,
@@ -1098,4 +1099,141 @@ test("AI13: validateAssistantFeedbackInput enforces required fields, types, and 
     assert.equal(okWithComment.data.helpful, false);
     assert.equal(okWithComment.data.comment.length, 1000);
   }
+});
+
+test("extractHandoffToolResult builds receipt from SSE handoff_to_agent tool_result reusing formatBuyerHandoffReceipt", () => {
+  const events = [];
+  const parser = createSseParser((ev) => events.push(ev));
+  const ticketUuid = "123e4567-e89b-12d3-a456-4266141740ab";
+
+  parser.feed(
+    [
+      `event: tool_result\ndata: ${JSON.stringify({
+        id: "tc_handoff_1",
+        name: "handoff_to_agent",
+        ok: true,
+        data: {
+          ticket_id: ticketUuid,
+          ticket_code: "#HT-141740AB",
+          conversation_id: "chat-conv-42",
+          chat_conversation_id: "chat-conv-42",
+          shop_id: "shop-gom",
+          summary: "Khách muốn gặp nhân viên để hỏi đổi size.",
+          status: "open",
+          within_business_hours: true,
+          estimated_response: "Trong khoảng 5–15 phút (giờ hỗ trợ 08:00–22:00)",
+        },
+      })}\n\n`,
+      `event: tool_result\ndata: ${JSON.stringify({
+        id: "tc_handoff_2",
+        name: "handoff_to_agent",
+        ok: false,
+        requires_auth: true,
+        error: "Bạn cần đăng nhập để kết nối với nhân viên hỗ trợ.",
+      })}\n\n`,
+    ].join("")
+  );
+  parser.flush();
+
+  assert.equal(events.length, 2);
+
+  const online = extractHandoffToolResult(events[0]);
+  assert.ok(online && online.kind === "receipt");
+  assert.deepEqual(
+    online.receipt,
+    formatBuyerHandoffReceipt({
+      ticket_id: ticketUuid,
+      ticket_code: "#HT-141740AB",
+      conversation_id: "chat-conv-42",
+      chat_conversation_id: "chat-conv-42",
+      summary: "Khách muốn gặp nhân viên để hỏi đổi size.",
+      status: "open",
+      within_business_hours: true,
+      estimated_response: "Trong khoảng 5–15 phút (giờ hỗ trợ 08:00–22:00)",
+    })
+  );
+  assert.equal(online.receipt.ticketCode, "#HT-141740AB");
+  assert.equal(online.receipt.chatConversationId, "chat-conv-42");
+  assert.equal(online.receipt.isOfflineQueue, false);
+  assert.match(online.receipt.title, /kết nối nhân viên/i);
+
+  const unauth = extractHandoffToolResult(events[1]);
+  assert.deepEqual(unauth, { kind: "requires_auth" });
+
+  // Offline queue without chat_conversation_id still produces a receipt without chat button target.
+  const offline = extractHandoffToolResult({
+    name: "handoff_to_agent",
+    ok: true,
+    data: {
+      ticket_id: ticketUuid,
+      ticket_code: "",
+      conversation_id: "",
+      chat_conversation_id: "",
+      summary: "Hỏi đổi trả buổi tối.",
+      status: "queued_offline",
+      within_business_hours: false,
+      estimated_response: "Ngoài giờ hỗ trợ (08:00–22:00). Nhân viên phản hồi từ 08:00 hôm sau.",
+    },
+  });
+  assert.ok(offline && offline.kind === "receipt");
+  assert.equal(offline.receipt.ticketCode, "#HT-141740AB");
+  assert.equal(offline.receipt.chatConversationId, "");
+  assert.equal(offline.receipt.isOfflineQueue, true);
+  assert.match(offline.receipt.title, /ngoài giờ/i);
+
+  // Prefers chat_conversation_id over conversation_id and sanitizes unsafe ticket_code / control chars.
+  const preferred = extractHandoffToolResult({
+    name: "handoff_to_agent",
+    ok: true,
+    data: {
+      ticket_id: ticketUuid,
+      ticket_code: "<script>alert(1)</script>",
+      conversation_id: "ai-conv-fallback",
+      chat_conversation_id: "chat-conv-99",
+      status: "open",
+      within_business_hours: true,
+    },
+  });
+  assert.ok(preferred && preferred.kind === "receipt");
+  assert.equal(preferred.receipt.ticketCode, "#HT-141740AB");
+  assert.equal(preferred.receipt.chatConversationId, "chat-conv-99");
+
+  const unsafeConv = extractHandoffToolResult({
+    name: "handoff_to_agent",
+    ok: true,
+    data: {
+      ticket_code: "#HT-ABCD1234",
+      chat_conversation_id: "bad\nconv",
+      conversation_id: "also\rbad",
+      status: "open",
+    },
+  });
+  assert.ok(unsafeConv && unsafeConv.kind === "receipt");
+  assert.equal(unsafeConv.receipt.chatConversationId, "");
+
+  // Non-handoff tools, non-auth errors, and empty payloads return null.
+  assert.equal(
+    extractHandoffToolResult({
+      name: "search_products",
+      ok: true,
+      data: { ticket_code: "#HT-11111111", chat_conversation_id: "chat-1" },
+    }),
+    null
+  );
+  assert.equal(
+    extractHandoffToolResult({
+      name: "handoff_to_agent",
+      ok: false,
+      error: "Lỗi tạm thời",
+    }),
+    null
+  );
+  assert.equal(
+    extractHandoffToolResult({
+      name: "handoff_to_agent",
+      ok: true,
+      data: {},
+    }),
+    null
+  );
 });

@@ -37,23 +37,17 @@ import {
   type AssistantProductCard,
   type SiteAssistantWidgetProps,
 } from "./assistantTypes";
+import { dispatchOpenSiteChat } from "@/features/chat/chatTypes";
 import { renderAssistantMarkdown } from "./assistantMarkdown";
 import {
   buildBuyerAssistantChatPayload,
   buildBuyerAssistantFeedbackPayload,
+  extractHandoffToolResult,
   formatBuyerHandoffReceipt,
   type BuyerHandoffReceipt,
+  type BuyerHandoffResponseLike,
 } from "./buyerChatRequest";
 import { createSseParser } from "./sseParser";
-
-interface HandoffApiResponse {
-  conversation_id: string;
-  summary?: string;
-  ticket_id?: string;
-  status?: string;
-  within_business_hours?: boolean;
-  estimated_response?: string;
-}
 
 export interface SiteAssistantWidgetComponentProps extends SiteAssistantWidgetProps {
   /** Render inside SiteSupportDock without a standalone fixed launcher. */
@@ -227,14 +221,14 @@ export function SiteAssistantWidget({
     };
   }, []);
 
-  // Scroll transcript to latest message/chunk.
+  // Scroll transcript to latest message/chunk or handoff receipt/login hint.
   useEffect(() => {
     if (!effectiveOpen) return;
     const el = scrollRef.current;
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [messages, effectiveOpen]);
+  }, [messages, handoffReceipt, handoffLoginHint, effectiveOpen]);
 
   // Escape key closes panel (standalone mode; dock manages Escape when embedded).
   useEffect(() => {
@@ -382,6 +376,15 @@ export function SiteAssistantWidget({
               toolStatus: getToolActivityLabel(ev.name),
             }));
           } else if (ev.type === "tool_result") {
+            const handoffOutcome = extractHandoffToolResult(ev);
+            if (handoffOutcome?.kind === "receipt") {
+              setHandoffError(null);
+              setHandoffLoginHint(false);
+              setHandoffReceipt(handoffOutcome.receipt);
+            } else if (handoffOutcome?.kind === "requires_auth") {
+              setHandoffError(null);
+              setHandoffLoginHint(true);
+            }
             const extracted = extractToolCardData(ev);
             if (shouldRefreshCartAfterToolResult(extracted)) {
               void refreshCart();
@@ -414,7 +417,9 @@ export function SiteAssistantWidget({
               ),
               orders: mergeUniqueOrders(m.orders, extracted.orders),
               citations: mergeUniqueCitations(m.citations, extracted.citations),
-              requiresAuthPrompt: m.requiresAuthPrompt || extracted.requiresAuth,
+              requiresAuthPrompt:
+                m.requiresAuthPrompt ||
+                (handoffOutcome?.kind === "requires_auth" ? false : extracted.requiresAuth),
             }));
           } else if (ev.type === "done") {
             if (ev.conversationId) {
@@ -647,6 +652,19 @@ export function SiteAssistantWidget({
     [isAuthenticated, messages]
   );
 
+  const openHandoffChat = useCallback(
+    (conversationId: string) => {
+      const cleanId = conversationId.trim();
+      if (!cleanId) return;
+      dispatchOpenSiteChat({ conversationId: cleanId });
+      if (!embedded) {
+        restoreFocusOnCloseRef.current = false;
+        setOpen(false);
+      }
+    },
+    [embedded]
+  );
+
   const handleHandoff = useCallback(async () => {
     setHandoffError(null);
     if (!isAuthenticated) {
@@ -667,7 +685,7 @@ export function SiteAssistantWidget({
         )
         .slice(-MAX_CHAT_MESSAGES);
 
-      const res = await api<HandoffApiResponse>("/api/assistant/handoff", {
+      const res = await api<BuyerHandoffResponseLike>("/api/assistant/handoff", {
         method: "POST",
         body: {
           messages: history,
@@ -678,26 +696,15 @@ export function SiteAssistantWidget({
         },
       });
 
-      const conversationId = res.conversation_id;
       const receipt = formatBuyerHandoffReceipt(res);
       setHandoffReceipt(receipt);
-      if (conversationId) {
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(
-            new CustomEvent("nexusmart:open-chat", {
-              detail: { conversationId },
-            })
-          );
-        }
+      if (receipt.chatConversationId) {
+        openHandoffChat(receipt.chatConversationId);
         showToast(
           receipt.ticketCode
             ? `Đã chuyển cuộc trò chuyện tới nhân viên (${receipt.ticketCode}).`
             : "Đã chuyển cuộc trò chuyện tới nhân viên cửa hàng."
         );
-        if (!embedded) {
-          restoreFocusOnCloseRef.current = false;
-          setOpen(false);
-        }
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -712,7 +719,7 @@ export function SiteAssistantWidget({
     } finally {
       setHandoffBusy(false);
     }
-  }, [embedded, handoffBusy, isAuthenticated, messages, productContext?.name, showToast]);
+  }, [handoffBusy, isAuthenticated, messages, openHandoffChat, productContext?.name, showToast]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1168,7 +1175,7 @@ export function SiteAssistantWidget({
 
             {handoffReceipt && (
               <div
-                className="space-y-1 rounded-lg border border-border bg-card px-3 py-2.5 text-xs text-foreground"
+                className="space-y-1.5 rounded-lg border border-border bg-card px-3 py-2.5 text-xs text-foreground"
                 role="status"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1186,6 +1193,20 @@ export function SiteAssistantWidget({
                   <p className="m-0 text-[11px] font-medium text-foreground">
                     {handoffReceipt.estimatedResponse}
                   </p>
+                )}
+                {handoffReceipt.chatConversationId && (
+                  <div className="pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="min-h-10 gap-1.5 sm:min-h-7"
+                      onClick={() => openHandoffChat(handoffReceipt.chatConversationId)}
+                    >
+                      <MessageCircle className="size-3.5" aria-hidden="true" />
+                      <span>Nhắn tin với cửa hàng</span>
+                    </Button>
+                  </div>
                 )}
               </div>
             )}

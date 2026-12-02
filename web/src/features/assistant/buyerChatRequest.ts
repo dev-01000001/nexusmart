@@ -211,8 +211,10 @@ export function formatHandoffTicketCode(rawTicketId?: string | null): string {
 
 export interface BuyerHandoffResponseLike {
   conversation_id?: string;
+  chat_conversation_id?: string;
   summary?: string;
   ticket_id?: string;
+  ticket_code?: string;
   status?: string;
   within_business_hours?: boolean;
   estimated_response?: string;
@@ -224,19 +226,36 @@ export interface BuyerHandoffReceipt {
   summary: string;
   estimatedResponse: string;
   isOfflineQueue: boolean;
+  chatConversationId: string;
 }
 
-/** Normalizes `/api/assistant/handoff` response into safe Vietnamese display fields for buyers. */
+function sanitizeHandoffConversationId(raw?: string | null): string {
+  const clean = (raw ?? "").trim();
+  if (
+    !clean ||
+    clean.length > MAX_ASSISTANT_CONVERSATION_ID_LENGTH ||
+    CONTROL_CHAR_RE.test(clean)
+  ) {
+    return "";
+  }
+  return clean;
+}
+
+/** Normalizes handoff API / tool_result payloads into safe Vietnamese display fields for buyers. */
 export function formatBuyerHandoffReceipt(res: BuyerHandoffResponseLike): BuyerHandoffReceipt {
   const isOfflineQueue =
     res.within_business_hours === false ||
     String(res.status ?? "").toLowerCase() === "queued_offline";
-  const ticketCode = formatHandoffTicketCode(res.ticket_id);
+  const ticketCode =
+    formatHandoffTicketCode(res.ticket_code) || formatHandoffTicketCode(res.ticket_id);
+  const chatConversationId =
+    sanitizeHandoffConversationId(res.chat_conversation_id) ||
+    sanitizeHandoffConversationId(res.conversation_id);
   const summary = (res.summary ?? "").trim();
   const estimatedResponse = (res.estimated_response ?? "").trim();
   const title = isOfflineQueue
     ? "Đã ghi nhận yêu cầu hỗ trợ ngoài giờ"
-    : res.conversation_id
+    : chatConversationId
       ? "Đã tạo yêu cầu và kết nối nhân viên cửa hàng"
       : "Đã tạo yêu cầu hỗ trợ";
 
@@ -246,5 +265,80 @@ export function formatBuyerHandoffReceipt(res: BuyerHandoffResponseLike): BuyerH
     summary: summary || "Đã chuyển tóm tắt cuộc trò chuyện tới nhân viên cửa hàng.",
     estimatedResponse,
     isOfflineQueue,
+    chatConversationId,
+  };
+}
+
+export interface HandoffToolResultEventLike {
+  name?: string;
+  ok?: boolean;
+  requiresAuth?: boolean;
+  error?: string;
+  data?: Record<string, unknown>;
+}
+
+export type HandoffToolResultOutcome =
+  { kind: "receipt"; receipt: BuyerHandoffReceipt } | { kind: "requires_auth" };
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function pickOptionalString(obj: Record<string, unknown>, key: string): string | undefined {
+  const val = obj[key];
+  return typeof val === "string" ? val : undefined;
+}
+
+/**
+ * Converts a `tool_result` SSE event for `handoff_to_agent` into either a buyer handoff receipt
+ * (reusing `formatBuyerHandoffReceipt`) or a login-required signal matching the button flow.
+ */
+export function extractHandoffToolResult(
+  event: HandoffToolResultEventLike
+): HandoffToolResultOutcome | null {
+  if ((event.name ?? "").trim().toLowerCase() !== "handoff_to_agent") {
+    return null;
+  }
+
+  const data = isPlainRecord(event.data) ? event.data : undefined;
+  const requiresAuth = Boolean(
+    event.requiresAuth || data?.requires_auth === true || data?.requiresAuth === true
+  );
+  if (requiresAuth) {
+    return { kind: "requires_auth" };
+  }
+
+  if (!event.ok || !data) {
+    return null;
+  }
+
+  const payload: BuyerHandoffResponseLike = {
+    ticket_id: pickOptionalString(data, "ticket_id"),
+    ticket_code: pickOptionalString(data, "ticket_code"),
+    conversation_id: pickOptionalString(data, "conversation_id"),
+    chat_conversation_id: pickOptionalString(data, "chat_conversation_id"),
+    summary: pickOptionalString(data, "summary"),
+    status: pickOptionalString(data, "status"),
+    within_business_hours:
+      typeof data.within_business_hours === "boolean" ? data.within_business_hours : undefined,
+    estimated_response: pickOptionalString(data, "estimated_response"),
+  };
+
+  const hasReceiptField = Boolean(
+    payload.ticket_code?.trim() ||
+    payload.ticket_id?.trim() ||
+    payload.chat_conversation_id?.trim() ||
+    payload.conversation_id?.trim() ||
+    payload.summary?.trim() ||
+    payload.status?.trim() ||
+    payload.estimated_response?.trim()
+  );
+  if (!hasReceiptField) {
+    return null;
+  }
+
+  return {
+    kind: "receipt",
+    receipt: formatBuyerHandoffReceipt(payload),
   };
 }
