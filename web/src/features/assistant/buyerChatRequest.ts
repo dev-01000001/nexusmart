@@ -93,8 +93,12 @@ function foldForConfirmation(raw: string): string {
 }
 
 const NEGATIVE_CONFIRM_RE = /\b(khong|dung|huy|thoi|bo|chua|no|cancel|khac)\b/;
-const AFFIRMATIVE_CONFIRM_RE =
-  /^(?:(?:da|vang)\s+)?(?:co|dong y|xac nhan|ok|oke|okay|okie|chot|duoc|vang|da|yes|confirm|them di|them luon|them vao gio|them vao gio hang|cho vao gio|cho vao gio hang|mua luon)(?:\s+(?:a|nhe|nha))?$/;
+const AFFIRM_LEAD_PATTERN = "(?:co|dong y|xac nhan|ok|oke|okay|okie|chot|duoc|vang|da|yes|confirm)";
+const CART_ACTION_PATTERN =
+  "(?:them di|them luon|them vao gio(?:\\s+hang)?|cho vao gio(?:\\s+hang)?|mua luon)";
+const AFFIRMATIVE_CONFIRM_RE = new RegExp(
+  `^(?:(?:da|vang)\\s+)?(?:${AFFIRM_LEAD_PATTERN}(?:\\s+${CART_ACTION_PATTERN})?|${CART_ACTION_PATTERN})(?:\\s+(?:a|nhe|nha))?$`
+);
 
 /** True when the latest assistant turn still has an unconfirmed pending cart action. */
 export function hasPendingCartConfirmation(
@@ -112,7 +116,7 @@ export function hasPendingCartConfirmation(
 export function isAffirmativeCartConfirmation(rawText: string): boolean {
   if (rawText.includes("?") || rawText.includes("？")) return false;
   const folded = foldForConfirmation(rawText);
-  if (!folded || folded.length > 32) return false;
+  if (!folded || folded.length > 44) return false;
   if (NEGATIVE_CONFIRM_RE.test(folded)) return false;
   return AFFIRMATIVE_CONFIRM_RE.test(folded);
 }

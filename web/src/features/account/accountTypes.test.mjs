@@ -457,13 +457,23 @@ test("UC-B19: parseOptionalHttpsAvatarUrl accepts empty, https, and /media/* whi
     "javascript:alert(1)",
     "data:image/png;base64,abc",
     "https://user:pass@cdn.example.com/a.jpg",
+    "https://@cdn.example.com/a.jpg",
+    "https://:@cdn.example.com/a.jpg",
+    "https://cdn.example.com/my avatar.jpg",
+    "https://cdn.example.com/a.jpg?x=1 2",
+    "https:cdn.example.com/a.jpg",
     "/media/../secret.png",
+    "/media/my file.png",
     "not-a-url",
     `https://cdn.example.com/${"a".repeat(500)}.jpg`,
   ]) {
     const res = parseOptionalHttpsAvatarUrl(bad);
     assert.equal(res.ok, false, `expected invalid avatar URL rejected: ${bad}`);
   }
+  assert.deepEqual(parseOptionalHttpsAvatarUrl("https://cdn.example.com/@alice/avatar.jpg"), {
+    ok: true,
+    url: "https://cdn.example.com/@alice/avatar.jpg",
+  });
 
   // mergeUpdatedAccountProfile preserves / updates avatarUrl cleanly
   const baseProfile = {
@@ -724,6 +734,34 @@ test("Item 42: resolveProfileAvatarSubmission sends empty string to clear existi
   const unchangedEmpty = resolveProfileAvatarSubmission("", "");
   assert.deepEqual(unchangedEmpty, { ok: true });
   assert.equal("avatarUrl" in unchangedEmpty, false);
+
+  // Run7 #4: unchanged legacy http:// avatar MUST NOT block saving other profile fields
+  const unchangedLegacyHttp = resolveProfileAvatarSubmission(
+    "http://legacy.example.com/old.jpg",
+    "http://legacy.example.com/old.jpg"
+  );
+  assert.deepEqual(unchangedLegacyHttp, { ok: true });
+  assert.equal("avatarUrl" in unchangedLegacyHttp, false);
+
+  const unchangedLegacyTrimmed = resolveProfileAvatarSubmission(
+    "  http://legacy.example.com/old.jpg  ",
+    "http://legacy.example.com/old.jpg"
+  );
+  assert.deepEqual(unchangedLegacyTrimmed, { ok: true });
+  assert.equal("avatarUrl" in unchangedLegacyTrimmed, false);
+
+  // Clearing legacy http:// avatar still works, while changing to another http:// still fails
+  assert.deepEqual(resolveProfileAvatarSubmission("", "http://legacy.example.com/old.jpg"), {
+    ok: true,
+    avatarUrl: "",
+  });
+  assert.equal(
+    resolveProfileAvatarSubmission(
+      "http://other-insecure.example.com/new.jpg",
+      "http://legacy.example.com/old.jpg"
+    ).ok,
+    false
+  );
 
   // Replacing with a new valid https URL -> sends trimmed avatarUrl
   assert.deepEqual(

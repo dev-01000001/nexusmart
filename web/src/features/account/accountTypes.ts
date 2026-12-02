@@ -703,8 +703,29 @@ export function parseOptionalHttpsAvatarUrl(
       error: "Đường dẫn ảnh đại diện phải là URL https:// hợp lệ (tối đa 500 ký tự).",
     };
   }
+  if (/\s/.test(trimmed)) {
+    return {
+      ok: false,
+      error: "Đường dẫn ảnh đại diện không được chứa khoảng trắng.",
+    };
+  }
   if (INTERNAL_MEDIA_PATH_RE.test(trimmed) && !trimmed.includes("..")) {
     return { ok: true, url: trimmed };
+  }
+  if (!/^https:\/\//i.test(trimmed)) {
+    return {
+      ok: false,
+      error: "Đường dẫn ảnh đại diện phải bắt đầu bằng https:// hợp lệ.",
+    };
+  }
+  const afterScheme = trimmed.slice("https://".length);
+  const authorityEnd = afterScheme.search(/[/?#]/);
+  const rawAuthority = authorityEnd === -1 ? afterScheme : afterScheme.slice(0, authorityEnd);
+  if (!rawAuthority || rawAuthority.includes("@") || rawAuthority.includes("\\")) {
+    return {
+      ok: false,
+      error: "Đường dẫn ảnh đại diện phải bắt đầu bằng https:// hợp lệ.",
+    };
   }
   let parsed: URL;
   try {
@@ -719,6 +740,7 @@ export function parseOptionalHttpsAvatarUrl(
     parsed.protocol !== "https:" ||
     parsed.username ||
     parsed.password ||
+    !parsed.hostname ||
     (!parsed.hostname.includes(".") && parsed.hostname !== "localhost")
   ) {
     return {
@@ -731,7 +753,8 @@ export function parseOptionalHttpsAvatarUrl(
 
 /**
  * Resolves the optional `avatarUrl` field for `PATCH /api/auth/me`:
- * - Unchanged from `existingAvatarUrl` -> omits `avatarUrl` so backend keeps the current value.
+ * - Unchanged from `existingAvatarUrl` -> omits `avatarUrl` so backend keeps the current value
+ *   (checked before parsing so legacy `http://` avatars never block updating name/phone).
  * - Cleared while an avatar exists -> returns `avatarUrl: ""` so backend clears the avatar.
  * - Changed to a valid `https://` or `/media/*` URL -> returns the trimmed URL.
  */
@@ -739,13 +762,14 @@ export function resolveProfileAvatarSubmission(
   draftAvatarUrl: string | null | undefined,
   existingAvatarUrl: string | null | undefined
 ): ProfileAvatarSubmissionResult {
-  const check = parseOptionalHttpsAvatarUrl(draftAvatarUrl);
+  const draft = (draftAvatarUrl ?? "").trim();
+  const existing = (existingAvatarUrl ?? "").trim();
+  if (draft === existing) {
+    return { ok: true };
+  }
+  const check = parseOptionalHttpsAvatarUrl(draft);
   if (!check.ok) {
     return check;
-  }
-  const existing = (existingAvatarUrl ?? "").trim();
-  if (check.url === existing) {
-    return { ok: true };
   }
   return { ok: true, avatarUrl: check.url };
 }

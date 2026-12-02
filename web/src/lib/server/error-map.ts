@@ -226,6 +226,22 @@ function resolveSpecificVietnameseMessage(
   if (lower.includes("current password is incorrect")) {
     return "Mật khẩu hiện tại chưa chính xác.";
   }
+  if (
+    lower.includes("quá nhiều lần nhập sai mật khẩu hiện tại") ||
+    lower.includes("too many failed password change")
+  ) {
+    return "Bạn đã nhập sai mật khẩu hiện tại quá nhiều lần. Vui lòng thử lại sau 15 phút.";
+  }
+  if (
+    lower.includes("ảnh đại diện") ||
+    lower.includes("avatar_url") ||
+    lower.includes("avatar url")
+  ) {
+    if (lower.includes("khoảng trắng")) {
+      return "Đường dẫn ảnh đại diện không được chứa khoảng trắng.";
+    }
+    return "Đường dẫn ảnh đại diện không hợp lệ (chỉ chấp nhận /media/... hoặc URL https:// tối đa 500 ký tự).";
+  }
   if (lower.includes("invalid email or password")) {
     return "Email hoặc mật khẩu chưa đúng.";
   }

@@ -103,8 +103,13 @@ test("PATCH /api/auth/me validates optional https avatar_url and forwards clean 
       assert.equal("avatar_url" in sent, true);
     }
 
-    // Rejects http:// and javascript: avatar URLs with 400 Vietnamese message
-    for (const badAvatar of ["http://evil.example/a.jpg", "javascript:alert(1)"]) {
+    // Rejects http://, javascript:, whitespace, and empty userinfo avatar URLs before calling gateway
+    for (const badAvatar of [
+      "http://evil.example/a.jpg",
+      "javascript:alert(1)",
+      "https://@cdn.example.com/a.jpg",
+      "https://:@cdn.example.com/a.jpg",
+    ]) {
       const badRes = await PATCH(
         makeReq({ fullName: "Nguyễn Minh Quân", phone: "0912345678", avatarUrl: badAvatar })
       );
@@ -112,7 +117,63 @@ test("PATCH /api/auth/me validates optional https avatar_url and forwards clean 
       const errBody = await badRes.json();
       assert.match(errBody.error.message, /https:\/\//i);
     }
+
+    const spaceRes = await PATCH(
+      makeReq({
+        fullName: "Nguyễn Minh Quân",
+        phone: "0912345678",
+        avatarUrl: "https://cdn.example.com/my avatar.jpg",
+      })
+    );
+    assert.equal(spaceRes.status, 400);
+    const spaceBody = await spaceRes.json();
+    assert.match(spaceBody.error.message, /ảnh đại diện.*khoảng trắng/i);
+
     assert.equal(captured.length, 5);
+
+    // Run7 #5: backend 400 INVALID_ARGUMENT mentioning avatar returns specific avatar Vietnamese message
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "INVALID_ARGUMENT",
+            message:
+              "đường dẫn ảnh đại diện phải là đường dẫn nội bộ /media/... hoặc URL https:// hợp lệ",
+            trace_id: "t-avatar-400",
+          },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      );
+    const backendAvatarErrRes = await PATCH(
+      makeReq({
+        fullName: "Nguyễn Minh Quân",
+        phone: "0912345678",
+        avatarUrl: "https://cdn.example.com/ok.jpg",
+      })
+    );
+    assert.equal(backendAvatarErrRes.status, 400);
+    const backendAvatarErrBody = await backendAvatarErrRes.json();
+    assert.match(backendAvatarErrBody.error.message, /Đường dẫn ảnh đại diện không hợp lệ/);
+
+    // Non-avatar backend 400 INVALID_ARGUMENT still uses route generic fallback
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "INVALID_ARGUMENT",
+            message: "some other profile validation error",
+            trace_id: "t-other-400",
+          },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      );
+    const otherErrRes = await PATCH(makeReq({ fullName: "Nguyễn Minh Quân", phone: "0912345678" }));
+    assert.equal(otherErrRes.status, 400);
+    const otherErrBody = await otherErrRes.json();
+    assert.equal(
+      otherErrBody.error.message,
+      "Thông tin cập nhật chưa hợp lệ. Vui lòng kiểm tra lại."
+    );
   } finally {
     globalThis.fetch = origFetch;
   }

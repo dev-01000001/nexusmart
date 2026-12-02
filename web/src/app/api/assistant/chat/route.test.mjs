@@ -199,15 +199,21 @@ test("buildBuyerAssistantChatPayload sends conversation_id across turns and sets
     true
   );
 
-  // Item 35 (review run2 #5): long sentences, questions, and new product requests starting with
-  // Có / Dạ / Vâng / Được / Thêm giúp MUST NOT auto-confirm a pending cart action.
+  // Item 35 (review run2 #5) + Run7 #2.2: long sentences, questions, and new product requests
+  // starting with Có / Dạ / Vâng / Được / Thêm giúp MUST NOT auto-confirm a pending cart action.
   const mustNotConfirm = [
     "Dạ shop ơi thêm giúp mình 2 bình hoa gốm xanh vào giỏ",
     "Có sản phẩm nào rẻ hơn tầm 150k hả shop?",
     "Vâng, nhưng mình muốn hỏi màu khác còn không?",
     "Được rồi, cho mình xem thêm áo khoác",
     "Thêm giúp mình bình gốm màu trắng nhé",
+    "Có màu đỏ không?",
     "Có màu đỏ không",
+    "Có màu đỏ",
+    "Đồng ý thêm 2 áo màu đỏ vào giỏ",
+    "Không đồng ý thêm vào giỏ",
+    "Thôi đừng thêm vào giỏ",
+    "Xác nhận thêm vào giỏ?",
     "Đồng ý?",
     "OK?",
     "Ok xem thêm áo polo đi",
@@ -227,7 +233,7 @@ test("buildBuyerAssistantChatPayload sends conversation_id across turns and sets
     );
   }
 
-  // Short closed confirmations MUST still confirm cleanly
+  // Short closed confirmations (including lead + cart action, Run7 #2.2) MUST confirm cleanly
   for (const text of [
     "Có",
     "Đồng ý!",
@@ -244,11 +250,28 @@ test("buildBuyerAssistantChatPayload sends conversation_id across turns and sets
     "Chốt",
     "Yes",
     "Confirm",
+    "Đồng ý thêm vào giỏ",
+    "Đồng ý thêm vào giỏ hàng",
+    "Xác nhận thêm vào giỏ",
+    "Xác nhận thêm vào giỏ hàng nhé",
+    "ok thêm đi",
+    "có, thêm vào giỏ",
+    "Dạ đồng ý thêm vào giỏ hàng ạ",
+    "Vâng, xác nhận thêm vào giỏ hàng nhé",
+    "Được, cho vào giỏ nhé",
+    "Chốt, mua luôn",
   ]) {
     assert.equal(
       isAffirmativeCartConfirmation(text),
       true,
       `expected short confirmation to match: "${text}"`
     );
+    const payload = buildBuyerAssistantChatPayload({
+      messages: [{ role: "user", content: text }],
+      conversationId: "conv-99",
+      latestUserText: text,
+      existingMessages: pendingMsg,
+    });
+    assert.equal(payload.confirmed, true, `expected payload.confirmed === true for "${text}"`);
   }
 });

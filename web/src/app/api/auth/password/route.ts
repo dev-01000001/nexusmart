@@ -54,8 +54,7 @@ export const POST = apiRoute(
       UNAUTHENTICATED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
       PERMISSION_DENIED: "Tài khoản đang bị khóa hoặc không có quyền thực hiện thao tác này.",
       RESOURCE_EXHAUSTED: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
-      RATE_LIMITED: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
-      RATE_LIMIT_EXCEEDED: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+      rate_limited: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
     },
   }
 );

@@ -299,6 +299,34 @@ test("UC-B19 B4: POST /api/auth/password maps 400 INVALID_CURRENT_PASSWORD, 400 
     const rlData = await rlRes.json();
     assert.match(rlData.error.message, /quá nhanh/i);
     assert.equal(mockState.cookieJar.has("nm_at"), true);
+
+    // 7. Run7 #3: 429 password-change lockout from user service -> specific 15-minute lockout message
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "RESOURCE_EXHAUSTED",
+            message: "quá nhiều lần nhập sai mật khẩu hiện tại, vui lòng thử lại sau",
+            trace_id: "t-pw-lock",
+          },
+        }),
+        {
+          status: 429,
+          headers: { "Content-Type": "application/json", "Retry-After": "900" },
+        }
+      );
+    const pwLockRes = await POST(
+      makeReq({ current_password: "WrongPass#5", new_password: "NewSecret#2" })
+    );
+    assert.equal(pwLockRes.status, 429);
+    assert.equal(pwLockRes.headers.get("retry-after"), "900");
+    const pwLockData = await pwLockRes.json();
+    assert.equal(
+      pwLockData.error.message,
+      "Bạn đã nhập sai mật khẩu hiện tại quá nhiều lần. Vui lòng thử lại sau 15 phút."
+    );
+    assert.equal(mockState.cookieJar.has("nm_at"), true);
+    assert.equal(mockState.cookieJar.has("nm_rt"), true);
   } finally {
     globalThis.fetch = origFetch;
   }

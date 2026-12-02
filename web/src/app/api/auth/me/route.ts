@@ -41,12 +41,21 @@ export const PATCH = apiRoute(
     await assertSessionCookie();
     const body = await readJson<UpdateMeInput>(req);
     const hasAvatarField = body.avatarUrl !== undefined || body.avatar_url !== undefined;
+    const rawAvatar = body.avatarUrl !== undefined ? body.avatarUrl : body.avatar_url;
+    if (hasAvatarField && rawAvatar !== null && typeof rawAvatar !== "string") {
+      throw new GatewayError("invalid", "INVALID_AVATAR_URL", "avatar_url must be a string", "", {
+        safeMessage:
+          "Đường dẫn ảnh đại diện không hợp lệ (chỉ chấp nhận /media/... hoặc URL https:// tối đa 500 ký tự).",
+        safeMessageSpecific: true,
+      });
+    }
     const avatarCheck = hasAvatarField
-      ? parseOptionalHttpsAvatarUrl(body.avatarUrl ?? body.avatar_url)
+      ? parseOptionalHttpsAvatarUrl(rawAvatar)
       : { ok: true as const, url: "" };
     if (!avatarCheck.ok) {
       throw new GatewayError("invalid", "INVALID_AVATAR_URL", avatarCheck.error, "", {
         safeMessage: avatarCheck.error,
+        safeMessageSpecific: true,
       });
     }
     const payload: { full_name: string; phone: string; avatar_url?: string } = {
@@ -69,7 +78,6 @@ export const PATCH = apiRoute(
     messages: {
       ALREADY_EXISTS: "Số điện thoại này đã được sử dụng cho tài khoản khác.",
       INVALID_ARGUMENT: "Thông tin cập nhật chưa hợp lệ. Vui lòng kiểm tra lại.",
-      INVALID_AVATAR_URL: "Đường dẫn ảnh đại diện phải bắt đầu bằng https:// hợp lệ.",
     },
   }
 );
