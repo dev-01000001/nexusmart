@@ -138,15 +138,6 @@ func w3b44AssertPreconditionPrefix(t *testing.T, label string, resp *RawResponse
 	}
 }
 
-func w3b44AssertConflictPrefix(t *testing.T, label string, resp *RawResponse, wantPrefix string) {
-	t.Helper()
-	code, msg := w3b44DecodeError(t, label, resp)
-	if code != "ALREADY_EXISTS" || !strings.HasPrefix(strings.TrimSpace(msg), wantPrefix) {
-		t.Fatalf("%s: got error.code=%q message=%q, want ALREADY_EXISTS with prefix %q (HTTP %d body=%s)",
-			label, code, msg, wantPrefix, resp.StatusCode, string(resp.Body))
-	}
-}
-
 func w3b44AssertSafePayURL(t *testing.T, payURL string) {
 	t.Helper()
 	trimmed := strings.TrimSpace(payURL)
@@ -730,7 +721,7 @@ func TestE2E_W3B2_A6_ZaloPayAndPaymentMethods(t *testing.T) {
 		}
 
 		// Manual settle on an active PENDING ZaloPay wallet refund -> strictly 409 ZALOPAY_REFUND_AUTO_MANAGED (payment p4 Item C).
-		// If the 15s background refund poller already settled it to DONE before this read (e.g. under load/429 backoff),
+		// If the 15s background refund poller already settled it to DONE before GET or right before POST /settle ("already settled"),
 		// log and skip only the manual-settle check while keeping all other invariants mandatory.
 		switch {
 		case StatusEquals(lateRf.Status, "PENDING"):
@@ -741,8 +732,31 @@ func TestE2E_W3B2_A6_ZaloPayAndPaymentMethods(t *testing.T) {
 				"provider_refund_id": "FT-W3B44-SHOULD-FAIL",
 				"note":               "manual settle must fail while ZaloPay refund is auto-managed",
 			}, http.StatusConflict)
-			w3b44AssertConflictPrefix(t, "settle auto-managed PENDING ZaloPay refund", settleAutoResp, "ZALOPAY_REFUND_AUTO_MANAGED:")
-		case StatusEquals(lateRf.Status, "DONE"):
+			code, msg := w3b44DecodeError(t, "settle auto-managed PENDING ZaloPay refund", settleAutoResp)
+			if code != "ALREADY_EXISTS" || !strings.HasPrefix(strings.TrimSpace(msg), "ZALOPAY_REFUND_AUTO_MANAGED:") {
+				settled := false
+				if code == "ALREADY_EXISTS" && strings.Contains(strings.ToLower(msg), "already settled") {
+					rfPath := fmt.Sprintf("/api/v1/admin/refunds?order_id=%s&page=1&page_size=50", url.QueryEscape(zaloOrdID))
+					rfResp := env.mustDoJSON(t, http.MethodGet, rfPath, adminTok, nil, nil, http.StatusOK)
+					var rfList w3b44RefundListResponse
+					if err := DecodeJSON(rfResp, &rfList); err != nil {
+						t.Fatalf("refetch refunds for order %s: %v", zaloOrdID, err)
+					}
+					for _, rf := range rfList.Items {
+						if rf.RefundID == lateRf.RefundID && (StatusEquals(rf.Status, "DONE") || StatusEquals(rf.Status, "COMPLETED")) {
+							t.Logf("late ZaloPay wallet refund %s settled by background poller before manual settle (status=%q provider_status=%q); skipping 409 prefix check",
+								rf.RefundID, rf.Status, rf.ProviderStatus)
+							settled = true
+							break
+						}
+					}
+				}
+				if !settled {
+					t.Fatalf("settle auto-managed PENDING ZaloPay refund: got error.code=%q message=%q, want ALREADY_EXISTS with prefix %q (HTTP %d body=%s)",
+						code, msg, "ZALOPAY_REFUND_AUTO_MANAGED:", settleAutoResp.StatusCode, string(settleAutoResp.Body))
+				}
+			}
+		case StatusEquals(lateRf.Status, "DONE") || StatusEquals(lateRf.Status, "COMPLETED"):
 			t.Logf("late ZaloPay wallet refund %s already settled by background poller (status=%q provider_status=%q); skipping manual-settle 409 check",
 				lateRf.RefundID, lateRf.Status, lateRf.ProviderStatus)
 		default:
