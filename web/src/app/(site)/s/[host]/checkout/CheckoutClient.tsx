@@ -1337,12 +1337,12 @@ export function CheckoutClient({
                 <p className="line-clamp-2 text-sm leading-snug font-medium text-foreground">
                   {it.productName}
                 </p>
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-1">
                   {splitVariantParts(it.variantLabel).map((part) => (
                     <Badge
                       key={part}
                       variant="secondary"
-                      className="rounded-sm px-1.5 py-0 text-[11px] font-normal"
+                      className="h-auto max-w-full shrink justify-start rounded-sm px-1.5 py-0.5 text-left text-[11px] leading-snug font-normal whitespace-normal break-words"
                     >
                       {part}
                     </Badge>

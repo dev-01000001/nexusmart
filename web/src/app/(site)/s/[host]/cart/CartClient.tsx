@@ -47,6 +47,7 @@ import { SitePageFrame, SitePageHeader } from "@/features/commerce/ui/SitePageFr
 import {
   computeShopVoucherMinOrderBase,
   enrichCartGroups,
+  formatCartItemSelectionAriaLabel,
   formatVoucherHeadline,
   formatVoucherIneligibleReason,
   shortVoucherHint,
@@ -883,11 +884,11 @@ export function CartClient({
                               onCheckedChange={(checked) =>
                                 void handleToggleItemSelection(raw.sku_id, checked === true)
                               }
-                              aria-label={
-                                isSelected
-                                  ? `Bỏ chọn ${item.productName}`
-                                  : `Chọn ${item.productName}`
-                              }
+                              aria-label={formatCartItemSelectionAriaLabel({
+                                selected: isSelected,
+                                productName: item.productName,
+                                variantLabel: item.variantLabel,
+                              })}
                             />
                           </div>
                           <Link
@@ -916,12 +917,12 @@ export function CartClient({
                           </Link>
 
                           {variantParts.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                               {variantParts.map((part) => (
                                 <Badge
                                   key={part}
                                   variant="secondary"
-                                  className="rounded-sm font-normal"
+                                  className="h-auto max-w-full shrink justify-start rounded-sm text-left leading-snug font-normal whitespace-normal break-words"
                                 >
                                   {part}
                                 </Badge>

@@ -64,7 +64,11 @@ export function CartConfirmSheet({
               <p className="line-clamp-2 text-[15px] leading-snug font-semibold text-foreground">
                 {productName}
               </p>
-              {variantLabel && <p className="text-[13px] text-muted-foreground">{variantLabel}</p>}
+              {variantLabel && (
+                <p className="text-[13px] leading-snug break-words text-muted-foreground">
+                  {variantLabel}
+                </p>
+              )}
               <div className="pt-1">
                 <Money vnd={subtotalVnd} size="md" />
               </div>

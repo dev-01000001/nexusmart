@@ -18,6 +18,7 @@ import {
   enrichCartGroups,
   formatAddressLine,
   formatCarrierLabel,
+  formatCartItemSelectionAriaLabel,
   formatServiceLabel,
   formatUnavailableReason,
   formatVoucherHeadline,
@@ -776,4 +777,64 @@ test("B06: summarizeCheckoutUnavailableItems & canSubmitCheckoutOrder block chec
   );
   assert.ok(checkoutSrc.includes("summarizeCheckoutUnavailableItems"));
   assert.ok(checkoutSrc.includes("canSubmitCheckoutOrder"));
+});
+
+test("mgr-02: formatCartItemSelectionAriaLabel distinguishes variants of the same product and omits default labels", () => {
+  assert.equal(typeof formatCartItemSelectionAriaLabel, "function");
+
+  const label1 = formatCartItemSelectionAriaLabel({
+    selected: true,
+    productName: "Bộ ấm chén gốm mộc pha trà xanh",
+    variantLabel: "Màu men: Gốm đất mộc · Quy cách: 1 ấm 280 ml, 2 chén mộc",
+  });
+  const label2 = formatCartItemSelectionAriaLabel({
+    selected: true,
+    productName: "Bộ ấm chén gốm mộc pha trà xanh",
+    variantLabel: "Màu men: Gốm đất mộc · Quy cách: 1 ấm 280 ml, 4 chén, 1 đĩa đựng trà",
+  });
+  assert.notEqual(label1, label2);
+  assert.equal(
+    label1,
+    "Bỏ chọn Bộ ấm chén gốm mộc pha trà xanh — Màu men: Gốm đất mộc, Quy cách: 1 ấm 280 ml, 2 chén mộc"
+  );
+  assert.equal(
+    label2,
+    "Bỏ chọn Bộ ấm chén gốm mộc pha trà xanh — Màu men: Gốm đất mộc, Quy cách: 1 ấm 280 ml, 4 chén, 1 đĩa đựng trà"
+  );
+
+  // Unselected variant
+  assert.equal(
+    formatCartItemSelectionAriaLabel({
+      selected: false,
+      productName: "Áo thun cotton",
+      variantLabel: "Màu: Đen · Size: L",
+    }),
+    "Chọn Áo thun cotton — Màu: Đen, Size: L"
+  );
+
+  // Default / empty variant stays concise without redundant suffix
+  assert.equal(
+    formatCartItemSelectionAriaLabel({
+      selected: false,
+      productName: "Bình gốm men lam",
+      variantLabel: "Mặc định",
+    }),
+    "Chọn Bình gốm men lam"
+  );
+  assert.equal(
+    formatCartItemSelectionAriaLabel({
+      selected: true,
+      productName: "Bình gốm men lam",
+      variantLabel: "Default",
+    }),
+    "Bỏ chọn Bình gốm men lam"
+  );
+  assert.equal(
+    formatCartItemSelectionAriaLabel({
+      selected: true,
+      productName: "Bình gốm men lam",
+      variantLabel: "",
+    }),
+    "Bỏ chọn Bình gốm men lam"
+  );
 });

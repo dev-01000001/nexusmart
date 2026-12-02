@@ -1356,11 +1356,15 @@ function OrderDetailInner({
                   >
                     {item.productName}
                   </Link>
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     {splitVariantParts(
                       item.variantLabel || [item.colorName, item.size].filter(Boolean).join(" · ")
                     ).map((part) => (
-                      <Badge key={part} variant="secondary" className="rounded-sm">
+                      <Badge
+                        key={part}
+                        variant="secondary"
+                        className="h-auto max-w-full shrink justify-start rounded-sm text-left leading-snug font-normal whitespace-normal break-words"
+                      >
                         {part}
                       </Badge>
                     ))}

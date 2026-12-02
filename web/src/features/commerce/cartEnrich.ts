@@ -173,6 +173,26 @@ export function splitVariantParts(label: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Accessible checkbox label for a cart line so multiple variants of the same product have
+ * distinct labels (omitting generic `"Mặc định"` / `"Default"` / empty labels).
+ */
+export function formatCartItemSelectionAriaLabel(input: {
+  selected: boolean;
+  productName: string;
+  variantLabel?: string | null;
+}): string {
+  const action = input.selected ? "Bỏ chọn" : "Chọn";
+  const name = input.productName.trim() || "sản phẩm";
+  const variantParts = splitVariantParts(input.variantLabel ?? "").filter(
+    (part) => part !== "Mặc định" && !/^default$/i.test(part)
+  );
+  if (variantParts.length === 0) {
+    return `${action} ${name}`;
+  }
+  return `${action} ${name} — ${variantParts.join(", ")}`;
+}
+
 export function shortVoucherHint(v: GwVoucher, currentAmount: number, nowMs?: number): string {
   if (!v.is_active) return "Hết hiệu lực";
   if (v.remaining_quota <= 0) return "Hết lượt";
