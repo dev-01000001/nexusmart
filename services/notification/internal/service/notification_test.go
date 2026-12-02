@@ -952,8 +952,8 @@ func TestVietnameseEmailsAndNoRawEnumsAcrossEvents(t *testing.T) {
 				"user_id":        "buyer-1",
 				"reason":         "payment_timeout_expired",
 			},
-			forbidden: []string{"Payment Expired"},
-			required:  []string{"Thanh toán đã hết hạn", "pay-18"},
+			forbidden: []string{"Payment Expired", "pay-18"},
+			required:  []string{"Thanh toán đã hết hạn", "Phiên thanh toán đã hết hạn"},
 		},
 	}
 

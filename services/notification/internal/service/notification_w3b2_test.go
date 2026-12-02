@@ -92,7 +92,7 @@ func TestZaloPayNotificationContentAndEmails(t *testing.T) {
 		t.Errorf("ZALOPAY order.created email must contain 'ví điện tử ZaloPay' without raw enum, got %+v", mail.sent[0])
 	}
 
-	// 2. payment.succeeded with method = "ZALOPAY" -> in-app + email show "ví ZaloPay", formatted VND, tx id, and order link.
+	// 2. payment.succeeded with method = "ZALOPAY" -> in-app + email show "ví điện tử ZaloPay", formatted VND, resolved order code, order link, and no internal provider_tx_id.
 	payPayload, _ := json.Marshal(map[string]any{
 		"payment_id":     "pay-zp-1",
 		"order_group_id": "grp-zp-1",
@@ -118,8 +118,11 @@ func TestZaloPayNotificationContentAndEmails(t *testing.T) {
 	if payNotif.Link != "https://binh-minh.nexusmart.vn/orders/ord-zp-1" {
 		t.Errorf("ZALOPAY payment.succeeded link = %q, want https://binh-minh.nexusmart.vn/orders/ord-zp-1", payNotif.Link)
 	}
-	if payNotif.Title != "Đã thanh toán đơn hàng" || !strings.Contains(payNotif.Body, "ví điện tử ZaloPay") || !strings.Contains(payNotif.Body, "450.000₫") || !strings.Contains(payNotif.Body, "261124000000123") {
+	if payNotif.Title != "Đã thanh toán đơn hàng" || !strings.Contains(payNotif.Body, "ví điện tử ZaloPay") || !strings.Contains(payNotif.Body, "450.000₫") || !strings.Contains(payNotif.Body, "NM-20261124-ZP01") {
 		t.Errorf("ZALOPAY payment.succeeded in-app mismatch: title=%q body=%q", payNotif.Title, payNotif.Body)
+	}
+	if strings.Contains(payNotif.Body, "261124000000123") || strings.Contains(mail.sent[1].Body, "261124000000123") {
+		t.Errorf("ZALOPAY payment.succeeded must not leak internal provider_tx_id: inApp=%q email=%q", payNotif.Body, mail.sent[1].Body)
 	}
 	if strings.Contains(payNotif.Title+"\n"+payNotif.Body, "ZALOPAY") {
 		t.Errorf("ZALOPAY payment.succeeded in-app leaked raw enum ZALOPAY: %+v", payNotif)

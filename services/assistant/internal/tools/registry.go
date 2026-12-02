@@ -169,7 +169,7 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolHandoffToAgent,
-			Description: "Chuyển tiếp hội thoại sang nhân viên hỗ trợ hoặc tạo hội thoại tin nhắn với cửa hàng.",
+			Description: "Chuyển tiếp hội thoại sang nhân viên hỗ trợ, tạo phiếu yêu cầu (#HT-...) và mở hội thoại tin nhắn với cửa hàng. Khi trả lời khách hàng, luôn nêu rõ mã yêu cầu (ticket_code) và thời gian phản hồi dự kiến (estimated_response), không hiển thị chuỗi UUID nội bộ.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

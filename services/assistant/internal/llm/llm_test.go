@@ -553,10 +553,25 @@ func TestMockProvider_Turn1GroundedRendering(t *testing.T) {
 		}
 	})
 
-	t.Run("handoff_to_agent renders conversation id and localized status", func(t *testing.T) {
+	t.Run("handoff_to_agent renders ticket code without leaking raw UUID and localizes status", func(t *testing.T) {
 		out := runTurn1("handoff_to_agent", `{"ok":true,"data":{"conversation_id":"chat-999","status":"handed_off","estimated_response":"trong 15 phút"}}`)
 		if !strings.Contains(out, "chat-999") || !strings.Contains(out, "Đã chuyển tiếp") || strings.Contains(out, "handed_off") {
 			t.Errorf("expected conversation id and localized status in %q", out)
+		}
+		outTicket := runTurn1("handoff_to_agent", `{"ok":true,"data":{"ticket_id":"97e5ef7b-0f75-4da8-babf-624723ca3676","ticket_code":"#HT-23CA3676","conversation_id":"5ac8378c-16d9-4567-9902-89af6c884e4d","status":"connected","estimated_response":"Ngoài giờ làm việc (08:00–22:00)."}}`)
+		if !strings.Contains(outTicket, "#HT-23CA3676") || !strings.Contains(outTicket, "mã yêu cầu:") || !strings.Contains(outTicket, "Đã kết nối") {
+			t.Errorf("expected #HT-23CA3676 ticket code and localized status in %q", outTicket)
+		}
+		if strings.Contains(outTicket, "97e5ef7b") || strings.Contains(outTicket, "5ac8378c") || strings.Contains(outTicket, "..") {
+			t.Errorf("must not leak raw UUID or double period in %q", outTicket)
+		}
+		outUUIDTicketOnly := runTurn1("handoff_to_agent", `{"ok":true,"data":{"ticket_id":"97e5ef7b-0f75-4da8-babf-624723ca3676","status":"queued_offline"}}`)
+		if !strings.Contains(outUUIDTicketOnly, "#HT-23CA3676") || strings.Contains(outUUIDTicketOnly, "97e5ef7b") {
+			t.Errorf("expected UUID ticket_id formatted as #HT-23CA3676 without raw UUID in %q", outUUIDTicketOnly)
+		}
+		outUUIDConvOnly := runTurn1("handoff_to_agent", `{"ok":true,"data":{"conversation_id":"5ac8378c-16d9-4567-9902-89af6c884e4d","status":"connected"}}`)
+		if strings.Contains(outUUIDConvOnly, "5ac8378c") {
+			t.Errorf("must not leak raw UUID conversation_id in %q", outUUIDConvOnly)
 		}
 		outUnknown := runTurn1("handoff_to_agent", `{"ok":true,"data":{"status":"mystery_state"}}`)
 		if !strings.Contains(outUnknown, "Khác") || strings.Contains(outUnknown, "mystery_state") {

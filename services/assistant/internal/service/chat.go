@@ -422,16 +422,21 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			}
 
 			var res tools.Result
+			metricRecorded := false
 			if s.tools == nil || !allowedToolSet[tc.Name] {
 				res = tools.Result{
 					Name:  tc.Name,
 					OK:    false,
 					Error: "Thao tác này không được phép với vai trò hiện tại.",
 				}
+			} else if tc.Name == tools.ToolHandoffToAgent {
+				res, metricRecorded = s.executeChatHandoffTool(ctx, cc, convID, req.Messages, tc.Arguments)
 			} else {
 				res = s.tools.Execute(ctx, cc, tc.Name, tc.Arguments)
 			}
-			s.metrics.IncToolCall(tc.Name, toolOutcomeLabel(res))
+			if !metricRecorded {
+				s.metrics.IncToolCall(tc.Name, toolOutcomeLabel(res))
+			}
 			if res.Private {
 				usedPrivateTool = true
 			}

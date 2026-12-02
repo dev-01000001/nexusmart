@@ -217,8 +217,8 @@ func TestPaymentRefundSettledNotification(t *testing.T) {
 	if notifs[0].Link != "https://bach-dang.nexusmart.vn/orders/ord-ref-1" {
 		t.Errorf("link = %q, want https://bach-dang.nexusmart.vn/orders/ord-ref-1", notifs[0].Link)
 	}
-	if !strings.Contains(notifs[0].Body, "450.000₫") || !strings.Contains(notifs[0].Body, "ref-settled-1") {
-		t.Errorf("unexpected body: %q", notifs[0].Body)
+	if !strings.Contains(notifs[0].Body, "450.000₫") || strings.Contains(notifs[0].Body, "ref-settled-1") {
+		t.Errorf("unexpected body (must show amount without internal refund_id): %q", notifs[0].Body)
 	}
 	if len(mail.sent) != 1 || mail.sent[0].To != "buyer-ref@nexusmart.local" || !strings.Contains(mail.sent[0].Subject, "450.000₫") {
 		t.Errorf("expected Vietnamese settled refund email with 450.000₫, got %+v", mail.sent)

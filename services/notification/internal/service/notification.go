@@ -164,10 +164,27 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 	}
 
 	// Enrich order-dependent events from cached order_participants OUTSIDE any open Postgres tx.
-	if plan.lookupOrderID != "" {
-		part, found, lookupErr := s.repo.GetOrderParticipant(ctx, plan.lookupOrderID)
-		if lookupErr != nil {
-			return false, fmt.Errorf("lookup order participant: %w", lookupErr)
+	if plan.lookupOrderID != "" || plan.lookupOrderGroupID != "" {
+		var (
+			part  store.OrderParticipant
+			found bool
+		)
+		if plan.lookupOrderID != "" {
+			var lookupErr error
+			part, found, lookupErr = s.repo.GetOrderParticipant(ctx, plan.lookupOrderID)
+			if lookupErr != nil {
+				return false, fmt.Errorf("lookup order participant: %w", lookupErr)
+			}
+		}
+		if !found && plan.lookupOrderGroupID != "" {
+			parts, lookupErr := s.repo.ListOrderParticipantsByGroup(ctx, plan.lookupOrderGroupID)
+			if lookupErr != nil {
+				return false, fmt.Errorf("lookup order participants by group: %w", lookupErr)
+			}
+			if len(parts) == 1 {
+				part = parts[0]
+				found = true
+			}
 		}
 		if plan.applyParticipant != nil {
 			plan.applyParticipant(part, found)
@@ -538,12 +555,13 @@ type recipientDelivery struct {
 }
 
 type eventPlan struct {
-	lookupOrderID    string
-	applyParticipant func(part store.OrderParticipant, found bool)
-	cacheContact     *store.UserContact
-	cacheOrder       *store.OrderParticipant
-	cacheShop        *store.ShopOwner
-	deliveries       []recipientDelivery
+	lookupOrderID      string
+	lookupOrderGroupID string
+	applyParticipant   func(part store.OrderParticipant, found bool)
+	cacheContact       *store.UserContact
+	cacheOrder         *store.OrderParticipant
+	cacheShop          *store.ShopOwner
+	deliveries         []recipientDelivery
 }
 
 func (s *NotificationService) buildNotificationPlan(eventType string, env Envelope) (*eventPlan, error) {
@@ -1175,7 +1193,12 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			return nil, fmt.Errorf("%w: invalid order.shipped payload", ErrMalformedPayload)
 		}
 		code := orderLabel(p.OrderCode, p.OrderID)
-		body := fmt.Sprintf("Đơn hàng %s đã được bàn giao cho %s (mã vận đơn: %s).", code, carrierLabel(p.CarrierCode), p.TrackingCode)
+		var body string
+		if tracking := strings.TrimSpace(p.TrackingCode); tracking != "" {
+			body = fmt.Sprintf("Đơn hàng %s đã được bàn giao cho %s (mã vận đơn: %s).", code, carrierLabel(p.CarrierCode), tracking)
+		} else {
+			body = fmt.Sprintf("Đơn hàng %s đã được bàn giao cho %s.", code, carrierLabel(p.CarrierCode))
+		}
 		return &eventPlan{
 			cacheOrder: &store.OrderParticipant{
 				OrderID:          p.OrderID,
@@ -1219,7 +1242,12 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			return nil, fmt.Errorf("%w: invalid order.delivered payload", ErrMalformedPayload)
 		}
 		code := orderLabel(p.OrderCode, p.OrderID)
-		body := fmt.Sprintf("Đơn hàng %s (mã vận đơn %s) đã giao thành công. Vui lòng kiểm tra và xác nhận đã nhận hàng.", code, p.TrackingCode)
+		var body string
+		if tracking := strings.TrimSpace(p.TrackingCode); tracking != "" {
+			body = fmt.Sprintf("Đơn hàng %s (mã vận đơn %s) đã giao thành công. Vui lòng kiểm tra và xác nhận đã nhận hàng.", code, tracking)
+		} else {
+			body = fmt.Sprintf("Đơn hàng %s đã giao thành công. Vui lòng kiểm tra và xác nhận đã nhận hàng.", code)
+		}
 		return &eventPlan{
 			cacheOrder: &store.OrderParticipant{
 				OrderID:          p.OrderID,
@@ -1354,6 +1382,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			PaymentID        string `json:"payment_id"`
 			OrderID          string `json:"order_id"`
 			OrderGroupID     string `json:"order_group_id"`
+			OrderCode        string `json:"order_code"`
 			UserID           string `json:"user_id"`
 			AmountVND        int64  `json:"amount_vnd"`
 			Method           string `json:"method"`
@@ -1364,22 +1393,30 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			return nil, fmt.Errorf("%w: invalid payment.succeeded payload", ErrMalformedPayload)
 		}
 		amount := FormatVND(p.AmountVND)
-		txSuffix := ""
-		if txID := strings.TrimSpace(p.ProviderTxID); txID != "" {
-			txSuffix = fmt.Sprintf(" (mã giao dịch: %s)", txID)
-		}
-		var title, body, emailSubject string
-		if isCOD(p.Method) {
-			title = "Đã thu tiền thanh toán khi nhận hàng"
-			body = fmt.Sprintf("Đơn hàng của bạn đã giao và thu hộ %s khi nhận hàng%s.", amount, txSuffix)
-			emailSubject = fmt.Sprintf("NexusMart - Đã thu tiền đơn hàng (%s)", amount)
-		} else {
-			title = "Đã thanh toán đơn hàng"
-			body = fmt.Sprintf("Đã thanh toán %s qua %s%s.", amount, paymentMethodLabel(p.Method), txSuffix)
-			emailSubject = fmt.Sprintf("NexusMart - Đã thanh toán đơn hàng (%s)", amount)
-		}
-		return &eventPlan{
-			deliveries: []recipientDelivery{{
+		buildDelivery := func(orderCode string) []recipientDelivery {
+			code := friendlyOrderCode(orderCode)
+			var title, body, emailSubject string
+			if isCOD(p.Method) {
+				title = "Đã thu tiền thanh toán khi nhận hàng"
+				if code != "" {
+					body = fmt.Sprintf("Đơn hàng %s đã giao và thu hộ %s khi nhận hàng.", code, amount)
+					emailSubject = fmt.Sprintf("NexusMart - Đã thu tiền đơn hàng %s (%s)", code, amount)
+				} else {
+					body = fmt.Sprintf("Đơn hàng của bạn đã giao và thu hộ %s khi nhận hàng.", amount)
+					emailSubject = fmt.Sprintf("NexusMart - Đã thu tiền đơn hàng (%s)", amount)
+				}
+			} else {
+				title = "Đã thanh toán đơn hàng"
+				methodLabel := paymentMethodLabel(p.Method)
+				if code != "" {
+					body = fmt.Sprintf("Đơn hàng %s đã thanh toán %s qua %s.", code, amount, methodLabel)
+					emailSubject = fmt.Sprintf("NexusMart - Đã thanh toán đơn hàng %s (%s)", code, amount)
+				} else {
+					body = fmt.Sprintf("Đã thanh toán %s qua %s.", amount, methodLabel)
+					emailSubject = fmt.Sprintf("NexusMart - Đã thanh toán đơn hàng (%s)", amount)
+				}
+			}
+			return []recipientDelivery{{
 				role:               "buyer",
 				userID:             p.UserID,
 				category:           store.CategoryOrder,
@@ -1397,14 +1434,16 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					Subject: emailSubject,
 					Body:    body + "\n",
 				},
-			}},
-		}, nil
+			}}
+		}
+		return buildBuyerPaymentOrderPlan(p.OrderID, p.OrderGroupID, p.OrderCode, buildDelivery), nil
 
 	case "payment.failed":
 		var p struct {
 			PaymentID        string `json:"payment_id"`
 			OrderID          string `json:"order_id"`
 			OrderGroupID     string `json:"order_group_id"`
+			OrderCode        string `json:"order_code"`
 			UserID           string `json:"user_id"`
 			Reason           string `json:"reason"`
 			StorefrontShopID string `json:"storefront_shop_id"`
@@ -1412,12 +1451,21 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		if err := json.Unmarshal(env.Payload, &p); err != nil || p.UserID == "" {
 			return nil, fmt.Errorf("%w: invalid payment.failed payload", ErrMalformedPayload)
 		}
-		body := fmt.Sprintf("Thanh toán cho giao dịch %s không thành công.", p.PaymentID)
-		if reason := localizeReason(p.Reason); reason != "" {
-			body += fmt.Sprintf(" Lý do: %s", reason)
-		}
-		return &eventPlan{
-			deliveries: []recipientDelivery{{
+		reason := localizeReason(p.Reason)
+		buildDelivery := func(orderCode string) []recipientDelivery {
+			code := friendlyOrderCode(orderCode)
+			var body, emailSubject string
+			if code != "" {
+				body = fmt.Sprintf("Thanh toán cho đơn hàng %s không thành công.", code)
+				emailSubject = fmt.Sprintf("NexusMart - Thanh toán thất bại đơn hàng %s", code)
+			} else {
+				body = "Thanh toán cho đơn hàng của bạn không thành công."
+				emailSubject = "NexusMart - Thanh toán thất bại"
+			}
+			if reason != "" {
+				body += fmt.Sprintf(" Lý do: %s", reason)
+			}
+			return []recipientDelivery{{
 				role:               "buyer",
 				userID:             p.UserID,
 				category:           store.CategoryOrder,
@@ -1432,17 +1480,19 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					CreatedAt: now,
 				},
 				email: &mailer.Message{
-					Subject: "NexusMart - Thanh toán thất bại",
+					Subject: emailSubject,
 					Body:    body + "\n",
 				},
-			}},
-		}, nil
+			}}
+		}
+		return buildBuyerPaymentOrderPlan(p.OrderID, p.OrderGroupID, p.OrderCode, buildDelivery), nil
 
 	case "payment.expired":
 		var p struct {
 			PaymentID        string `json:"payment_id"`
 			OrderID          string `json:"order_id"`
 			OrderGroupID     string `json:"order_group_id"`
+			OrderCode        string `json:"order_code"`
 			UserID           string `json:"user_id"`
 			Reason           string `json:"reason"`
 			StorefrontShopID string `json:"storefront_shop_id"`
@@ -1450,9 +1500,17 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		if err := json.Unmarshal(env.Payload, &p); err != nil || p.UserID == "" {
 			return nil, fmt.Errorf("%w: invalid payment.expired payload", ErrMalformedPayload)
 		}
-		body := fmt.Sprintf("Phiên thanh toán %s đã hết hạn và đơn hàng đã tự động hủy.", p.PaymentID)
-		return &eventPlan{
-			deliveries: []recipientDelivery{{
+		buildDelivery := func(orderCode string) []recipientDelivery {
+			code := friendlyOrderCode(orderCode)
+			var body, emailSubject string
+			if code != "" {
+				body = fmt.Sprintf("Phiên thanh toán cho đơn hàng %s đã hết hạn và đơn hàng đã tự động hủy.", code)
+				emailSubject = fmt.Sprintf("NexusMart - Hết hạn thanh toán đơn hàng %s", code)
+			} else {
+				body = "Phiên thanh toán đã hết hạn và đơn hàng đã tự động hủy."
+				emailSubject = "NexusMart - Thanh toán đã hết hạn"
+			}
+			return []recipientDelivery{{
 				role:               "buyer",
 				userID:             p.UserID,
 				category:           store.CategoryOrder,
@@ -1467,11 +1525,12 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					CreatedAt: now,
 				},
 				email: &mailer.Message{
-					Subject: "NexusMart - Thanh toán đã hết hạn",
+					Subject: emailSubject,
 					Body:    body + "\n",
 				},
-			}},
-		}, nil
+			}}
+		}
+		return buildBuyerPaymentOrderPlan(p.OrderID, p.OrderGroupID, p.OrderCode, buildDelivery), nil
 
 	case "payment.refunded":
 		var p struct {
@@ -1479,6 +1538,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			PaymentID        string `json:"payment_id"`
 			OrderID          string `json:"order_id"`
 			OrderGroupID     string `json:"order_group_id"`
+			OrderCode        string `json:"order_code"`
 			UserID           string `json:"user_id"`
 			AmountVND        int64  `json:"amount_vnd"`
 			Reason           string `json:"reason"`
@@ -1488,12 +1548,21 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			return nil, fmt.Errorf("%w: invalid payment.refunded payload", ErrMalformedPayload)
 		}
 		amount := FormatVND(p.AmountVND)
-		body := fmt.Sprintf("Đã xử lý khoản hoàn tiền %s (mã hoàn tiền: %s).", amount, p.RefundID)
-		if reason := localizeReason(p.Reason); reason != "" {
-			body += fmt.Sprintf(" Lý do: %s", reason)
-		}
-		return &eventPlan{
-			deliveries: []recipientDelivery{{
+		reason := localizeReason(p.Reason)
+		buildDelivery := func(orderCode string) []recipientDelivery {
+			code := friendlyOrderCode(orderCode)
+			var body, emailSubject string
+			if code != "" {
+				body = fmt.Sprintf("Đã xử lý khoản hoàn tiền %s cho đơn hàng %s.", amount, code)
+				emailSubject = fmt.Sprintf("NexusMart - Đã hoàn tiền đơn hàng %s (%s)", code, amount)
+			} else {
+				body = fmt.Sprintf("Đã xử lý khoản hoàn tiền %s.", amount)
+				emailSubject = fmt.Sprintf("NexusMart - Đã hoàn tiền (%s)", amount)
+			}
+			if reason != "" {
+				body += fmt.Sprintf(" Lý do: %s", reason)
+			}
+			return []recipientDelivery{{
 				role:               "buyer",
 				userID:             p.UserID,
 				category:           store.CategoryOrder,
@@ -1508,11 +1577,12 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					CreatedAt: now,
 				},
 				email: &mailer.Message{
-					Subject: fmt.Sprintf("NexusMart - Đã hoàn tiền (%s)", amount),
+					Subject: emailSubject,
 					Body:    body + "\n",
 				},
-			}},
-		}, nil
+			}}
+		}
+		return buildBuyerPaymentOrderPlan(p.OrderID, p.OrderGroupID, p.OrderCode, buildDelivery), nil
 
 	case "payment.refund_settled":
 		var p struct {
@@ -1520,6 +1590,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			PaymentID        string `json:"payment_id"`
 			OrderID          string `json:"order_id"`
 			OrderGroupID     string `json:"order_group_id"`
+			OrderCode        string `json:"order_code"`
 			UserID           string `json:"user_id"`
 			AmountVND        int64  `json:"amount_vnd"`
 			ProviderRefundID string `json:"provider_refund_id"`
@@ -1529,17 +1600,17 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			return nil, fmt.Errorf("%w: invalid payment.refund_settled payload", ErrMalformedPayload)
 		}
 		amount := FormatVND(p.AmountVND)
-		var body string
-		if refID := strings.TrimSpace(p.RefundID); refID != "" {
-			body = fmt.Sprintf("Đã chuyển khoản hoàn tiền %s (mã hoàn tiền: %s) vào tài khoản của bạn.", amount, refID)
-		} else {
-			body = fmt.Sprintf("Đã chuyển khoản hoàn tiền %s vào tài khoản của bạn.", amount)
-		}
-		if provRef := strings.TrimSpace(p.ProviderRefundID); provRef != "" {
-			body += fmt.Sprintf(" Mã giao dịch chuyển khoản: %s.", provRef)
-		}
-		return &eventPlan{
-			deliveries: []recipientDelivery{{
+		buildDelivery := func(orderCode string) []recipientDelivery {
+			code := friendlyOrderCode(orderCode)
+			var body, emailSubject string
+			if code != "" {
+				body = fmt.Sprintf("Đã chuyển khoản hoàn tiền %s cho đơn hàng %s vào tài khoản của bạn.", amount, code)
+				emailSubject = fmt.Sprintf("NexusMart - Đã chuyển khoản hoàn tiền đơn hàng %s (%s)", code, amount)
+			} else {
+				body = fmt.Sprintf("Đã chuyển khoản hoàn tiền %s vào tài khoản của bạn.", amount)
+				emailSubject = fmt.Sprintf("NexusMart - Đã chuyển khoản hoàn tiền (%s)", amount)
+			}
+			return []recipientDelivery{{
 				role:               "buyer",
 				userID:             p.UserID,
 				category:           store.CategoryOrder,
@@ -1554,11 +1625,12 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					CreatedAt: now,
 				},
 				email: &mailer.Message{
-					Subject: fmt.Sprintf("NexusMart - Đã chuyển khoản hoàn tiền (%s)", amount),
+					Subject: emailSubject,
 					Body:    body + "\n",
 				},
-			}},
-		}, nil
+			}}
+		}
+		return buildBuyerPaymentOrderPlan(p.OrderID, p.OrderGroupID, p.OrderCode, buildDelivery), nil
 
 	case "payment.payout_decided":
 		var p struct {
@@ -2791,9 +2863,85 @@ func localizeReason(raw string) string {
 	}
 }
 
+func buildBuyerPaymentOrderPlan(
+	orderID, orderGroupID, explicitOrderCode string,
+	buildDeliveries func(orderCode string) []recipientDelivery,
+) *eventPlan {
+	code := friendlyOrderCode(explicitOrderCode)
+	plan := &eventPlan{
+		deliveries: buildDeliveries(code),
+	}
+	if code != "" {
+		return plan
+	}
+	lookupOrderID, lookupGroupID := paymentOrderLookup(orderID, orderGroupID)
+	if lookupOrderID == "" && lookupGroupID == "" {
+		return plan
+	}
+	plan.lookupOrderID = lookupOrderID
+	plan.lookupOrderGroupID = lookupGroupID
+	plan.applyParticipant = func(part store.OrderParticipant, found bool) {
+		if !found {
+			return
+		}
+		if resolved := friendlyOrderCode(part.OrderCode); resolved != "" {
+			plan.deliveries = buildDeliveries(resolved)
+		}
+	}
+	return plan
+}
+
+func paymentOrderLookup(orderID, orderGroupID string) (lookupOrderID, lookupOrderGroupID string) {
+	orderID = strings.TrimSpace(orderID)
+	orderGroupID = strings.TrimSpace(orderGroupID)
+	lookupOrderID = orderID
+	if orderID == "" || orderGroupID == "" || orderID == orderGroupID {
+		if orderGroupID != "" {
+			lookupOrderGroupID = orderGroupID
+		} else {
+			lookupOrderGroupID = orderID
+		}
+	}
+	return lookupOrderID, lookupOrderGroupID
+}
+
+// isUUIDString returns true when s is a canonical 36-character UUID (8-4-4-4-12 hex).
+func isUUIDString(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i := 0; i < 36; i++ {
+		c := s[i]
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func friendlyOrderCode(code string) string {
+	code = strings.TrimSpace(code)
+	if code == "" || isUUIDString(code) {
+		return ""
+	}
+	return code
+}
+
 func orderLabel(code, id string) string {
-	if strings.TrimSpace(code) != "" {
-		return code
+	if clean := friendlyOrderCode(code); clean != "" {
+		return clean
+	}
+	id = strings.TrimSpace(id)
+	if isUUIDString(id) {
+		hexOnly := strings.ReplaceAll(id, "-", "")
+		return "#" + strings.ToUpper(hexOnly[len(hexOnly)-8:])
 	}
 	return id
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -33,7 +34,9 @@ type HandoffRequest struct {
 // HandoffResult contains the created support ticket and chat conversation link.
 type HandoffResult struct {
 	TicketID            string `json:"ticket_id"`
+	TicketCode          string `json:"ticket_code,omitempty"`
 	ConversationID      string `json:"conversation_id"`
+	ChatConversationID  string `json:"chat_conversation_id,omitempty"`
 	ShopID              string `json:"shop_id"`
 	Summary             string `json:"summary"`
 	Status              string `json:"status"`
@@ -135,13 +138,118 @@ func (s *Service) Handoff(ctx context.Context, cc tools.CallContext, req Handoff
 
 	return &HandoffResult{
 		TicketID:            ticketID,
+		TicketCode:          FormatHandoffTicketCode(ticketID),
 		ConversationID:      outConvID,
+		ChatConversationID:  chatConvID,
 		ShopID:              shopID,
 		Summary:             summary,
 		Status:              ticketStatus,
 		WithinBusinessHours: withinHours,
 		EstimatedResponse:   estimatedResp,
 	}, nil
+}
+
+// FormatHandoffTicketCode formats a handoff ticket_id into a buyer-friendly reference
+// (#HT-XXXXXXXX for UUIDs, matching web's formatHandoffTicketCode) without leaking raw UUIDs.
+func FormatHandoffTicketCode(rawTicketID string) string {
+	clean := strings.TrimSpace(rawTicketID)
+	if clean == "" {
+		return ""
+	}
+	if _, err := uuid.Parse(clean); err == nil {
+		hexOnly := strings.ReplaceAll(clean, "-", "")
+		if len(hexOnly) >= 8 {
+			return "#HT-" + strings.ToUpper(hexOnly[len(hexOnly)-8:])
+		}
+	}
+	if isSafeShortTicketCode(clean) {
+		if strings.HasPrefix(clean, "#") {
+			return clean
+		}
+		return "#" + clean
+	}
+	return ""
+}
+
+func isSafeShortTicketCode(s string) bool {
+	if len(s) < 3 || len(s) > 24 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '#' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// executeChatHandoffTool routes chat tool calls to handoff_to_agent through Service.Handoff
+// so text-triggered handoffs persist the same HandoffTicket, generate the same #HT-... code,
+// and emit the same receipt/chat fields as the explicit "Gặp nhân viên" button.
+func (s *Service) executeChatHandoffTool(
+	ctx context.Context,
+	cc tools.CallContext,
+	convID string,
+	messages []ChatMessage,
+	args map[string]any,
+) (res tools.Result, metricRecorded bool) {
+	shopID := strings.TrimSpace(cc.ShopID)
+	if shopID == "" && args != nil {
+		if raw, ok := args["shop_id"].(string); ok {
+			shopID = strings.TrimSpace(raw)
+		}
+	}
+	reason := ""
+	if args != nil {
+		if raw, ok := args["reason"].(string); ok {
+			reason = strings.TrimSpace(raw)
+		}
+	}
+
+	hadAuth := strings.TrimSpace(cc.RawBearer) != "" && strings.TrimSpace(cc.UserID) != ""
+	handoffRes, err := s.Handoff(ctx, cc, HandoffRequest{
+		ShopID:         shopID,
+		ConversationID: convID,
+		Reason:         reason,
+		Messages:       messages,
+	})
+	// Service.Handoff records the handoff_to_agent tool metric whenever s.tools != nil and caller passed initial auth.
+	recorded := hadAuth && s.tools != nil
+	if err != nil {
+		if errors.Is(err, ErrUnauthorized) {
+			return tools.Result{
+				Name:         tools.ToolHandoffToAgent,
+				OK:           false,
+				RequiresAuth: true,
+				Private:      true,
+				Error:        "Bạn cần đăng nhập để kết nối với nhân viên hỗ trợ.",
+			}, recorded
+		}
+		return tools.Result{
+			Name:    tools.ToolHandoffToAgent,
+			OK:      false,
+			Private: true,
+			Error:   err.Error(),
+		}, recorded
+	}
+
+	return tools.Result{
+		Name:    tools.ToolHandoffToAgent,
+		OK:      true,
+		Private: true,
+		Data: map[string]any{
+			"ticket_id":             handoffRes.TicketID,
+			"ticket_code":           handoffRes.TicketCode,
+			"conversation_id":       handoffRes.ChatConversationID,
+			"chat_conversation_id":  handoffRes.ChatConversationID,
+			"shop_id":               handoffRes.ShopID,
+			"summary":               handoffRes.Summary,
+			"status":                handoffRes.Status,
+			"within_business_hours": handoffRes.WithinBusinessHours,
+			"estimated_response":    handoffRes.EstimatedResponse,
+		},
+	}, recorded
 }
 
 func (s *Service) summarizeForHandoff(ctx context.Context, cc tools.CallContext, subject, reason string, msgs []ChatMessage) (string, llm.Usage, string) {
