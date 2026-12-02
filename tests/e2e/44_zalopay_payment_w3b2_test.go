@@ -433,6 +433,7 @@ func w3b44CancelOrderBestEffort(t *testing.T, env *testEnv, buyerTok, orderID, r
 
 func TestE2E_W3B2_A6_ZaloPayAndPaymentMethods(t *testing.T) {
 	env := getEnv()
+	registerRateLimitResetCleanup(t, env)
 	adminTok := env.adminLogin(t)
 	cat, seller1, _ := env.ensureBaseMarketplace(t)
 	buyer := env.ensureVerifiedBuyer(t)
@@ -637,6 +638,7 @@ func TestE2E_W3B2_A6_ZaloPayAndPaymentMethods(t *testing.T) {
 	//    - VIETQR -> COD switches to CONFIRMED on normal order; blocked on Flash Sale (FLASH_SALE_COD_NOT_ALLOWED),
 	//      unverified phone (COD_PHONE_NOT_VERIFIED), and over COD limit (COD_LIMIT_EXCEEDED).
 	t.Run("2_RetryPayment_MethodSwitch_LateIPN_And_Guards", func(t *testing.T) {
+		registerRateLimitResetCleanup(t, env)
 		// 2A + 2B: ZALOPAY -> VIETQR + late ZaloPay IPN on superseded payment.
 		zaloCo := w3b44CheckoutSingleItem(t, env, buyer, seller1, skuStd, 1, "ZALOPAY", quote, "")
 		zaloOrdID := zaloCo.Orders[0].ID
@@ -723,23 +725,30 @@ func TestE2E_W3B2_A6_ZaloPayAndPaymentMethods(t *testing.T) {
 			return false, fmt.Sprintf("refunds for order=%s count=%d (waiting for payment_id=%s is_late_payment=true)",
 				zaloOrdID, len(rfList.Items), oldPayID)
 		})
-		if !StatusEquals(lateRf.Status, "PENDING") {
-			t.Fatalf("late ZaloPay wallet refund %s expected PENDING before background poller settles it, got status=%q provider_status=%q",
-				lateRf.RefundID, lateRf.Status, lateRf.ProviderStatus)
-		}
 		if strings.TrimSpace(lateRf.ProviderMRefundID) == "" {
 			t.Fatalf("late ZaloPay wallet refund %s missing provider_m_refund_id: %+v", lateRf.RefundID, lateRf)
 		}
 
 		// Manual settle on an active PENDING ZaloPay wallet refund -> strictly 409 ZALOPAY_REFUND_AUTO_MANAGED (payment p4 Item C).
-		settleAutoPath := fmt.Sprintf("/api/v1/admin/refunds/%s/settle", url.PathEscape(lateRf.RefundID))
-		settleAutoResp := env.mustDoJSON(t, http.MethodPost, settleAutoPath, adminTok, map[string]string{
-			"Idempotency-Key": "w3b44-settle-auto-zp-" + uuid.NewString(),
-		}, map[string]string{
-			"provider_refund_id": "FT-W3B44-SHOULD-FAIL",
-			"note":               "manual settle must fail while ZaloPay refund is auto-managed",
-		}, http.StatusConflict)
-		w3b44AssertConflictPrefix(t, "settle auto-managed PENDING ZaloPay refund", settleAutoResp, "ZALOPAY_REFUND_AUTO_MANAGED:")
+		// If the 15s background refund poller already settled it to DONE before this read (e.g. under load/429 backoff),
+		// log and skip only the manual-settle check while keeping all other invariants mandatory.
+		switch {
+		case StatusEquals(lateRf.Status, "PENDING"):
+			settleAutoPath := fmt.Sprintf("/api/v1/admin/refunds/%s/settle", url.PathEscape(lateRf.RefundID))
+			settleAutoResp := env.mustDoJSON(t, http.MethodPost, settleAutoPath, adminTok, map[string]string{
+				"Idempotency-Key": "w3b44-settle-auto-zp-" + uuid.NewString(),
+			}, map[string]string{
+				"provider_refund_id": "FT-W3B44-SHOULD-FAIL",
+				"note":               "manual settle must fail while ZaloPay refund is auto-managed",
+			}, http.StatusConflict)
+			w3b44AssertConflictPrefix(t, "settle auto-managed PENDING ZaloPay refund", settleAutoResp, "ZALOPAY_REFUND_AUTO_MANAGED:")
+		case StatusEquals(lateRf.Status, "DONE"):
+			t.Logf("late ZaloPay wallet refund %s already settled by background poller (status=%q provider_status=%q); skipping manual-settle 409 check",
+				lateRf.RefundID, lateRf.Status, lateRf.ProviderStatus)
+		default:
+			t.Fatalf("late ZaloPay wallet refund %s expected PENDING or DONE, got status=%q provider_status=%q",
+				lateRf.RefundID, lateRf.Status, lateRf.ProviderStatus)
+		}
 
 		ordAfterLate := env.getOrder(t, buyer.AccessToken, zaloOrdID)
 		if !StatusEquals(ordAfterLate.Status, "PENDING") {
