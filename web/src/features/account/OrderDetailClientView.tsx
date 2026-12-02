@@ -2769,7 +2769,7 @@ function OrderDetailInner({
                     const active = st.id === returnWizardStep;
                     const done = st.id < returnWizardStep;
                     return (
-                      <li key={st.id}>
+                      <li key={st.id} className="min-w-0">
                         <button
                           type="button"
                           disabled={st.id > returnWizardStep}
@@ -2777,7 +2777,7 @@ function OrderDetailInner({
                             if (st.id < returnWizardStep) setReturnWizardStep(st.id);
                           }}
                           className={cn(
-                            "flex w-full items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-xs transition-colors disabled:cursor-default",
+                            "flex w-full min-w-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-xs transition-colors disabled:cursor-default",
                             active
                               ? "border-brand bg-background font-semibold text-foreground"
                               : done
@@ -2947,10 +2947,10 @@ function OrderDetailInner({
                         <span className="text-xs font-medium text-muted-foreground">
                           Mô tả tình trạng
                         </span>
-                        <p className="text-foreground">{returnDetail.trim()}</p>
+                        <p className="break-words text-foreground">{returnDetail.trim()}</p>
                       </div>
                       <Separator />
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-xs font-medium text-muted-foreground">
                           Liên kết bằng chứng ({returnEvidenceUrls.length}/{MAX_EVIDENCE_URLS})
                         </span>
@@ -2983,14 +2983,34 @@ function OrderDetailInner({
                 {returnError && <FieldError id="return-form-error">{returnError}</FieldError>}
               </div>
 
-              <SheetFooter className="flex-row items-center justify-between gap-2 border-t border-border px-5 py-4">
+              <SheetFooter className="flex-col gap-2 border-t border-border px-5 py-4 sm:flex-row sm:flex-wrap sm:items-center">
+                {returnWizardStep < 3 ? (
+                  <Button
+                    key="return-wizard-next"
+                    type="button"
+                    onClick={handleAdvanceReturnStep}
+                    className="order-1 min-h-10 w-full shadow-none sm:order-3 sm:ml-auto sm:w-auto"
+                  >
+                    Tiếp theo
+                  </Button>
+                ) : (
+                  <Button
+                    key="return-wizard-submit"
+                    type="submit"
+                    disabled={submittingReturn}
+                    className="order-1 min-h-10 w-full whitespace-normal shadow-none sm:order-3 sm:w-auto"
+                  >
+                    {submittingReturn ? "Đang gửi..." : "Gửi yêu cầu trả hàng/hoàn tiền"}
+                  </Button>
+                )}
+
                 {returnWizardStep > 1 ? (
                   <Button
                     type="button"
                     variant="outline"
                     disabled={submittingReturn}
                     onClick={() => setReturnWizardStep((prev) => (prev === 3 ? 2 : 1))}
-                    className="min-h-10 shadow-none"
+                    className="order-2 min-h-10 w-full shadow-none sm:order-1 sm:w-auto"
                   >
                     Quay lại
                   </Button>
@@ -3000,44 +3020,23 @@ function OrderDetailInner({
                     variant="outline"
                     disabled={submittingReturn}
                     onClick={() => setReturnSheetOpen(false)}
-                    className="min-h-10 shadow-none"
+                    className="order-2 min-h-10 w-full shadow-none sm:order-1 sm:w-auto"
                   >
                     Đóng
                   </Button>
                 )}
 
-                <div className="flex items-center gap-2">
-                  {returnWizardStep === 3 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={submittingReturn}
-                      onClick={() => setReturnSheetOpen(false)}
-                      className="min-h-10"
-                    >
-                      Hủy
-                    </Button>
-                  )}
-                  {returnWizardStep < 3 ? (
-                    <Button
-                      key="return-wizard-next"
-                      type="button"
-                      onClick={handleAdvanceReturnStep}
-                      className="min-h-10 shadow-none"
-                    >
-                      Tiếp theo
-                    </Button>
-                  ) : (
-                    <Button
-                      key="return-wizard-submit"
-                      type="submit"
-                      disabled={submittingReturn}
-                      className="min-h-10 shadow-none"
-                    >
-                      {submittingReturn ? "Đang gửi..." : "Gửi yêu cầu trả hàng/hoàn tiền"}
-                    </Button>
-                  )}
-                </div>
+                {returnWizardStep === 3 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={submittingReturn}
+                    onClick={() => setReturnSheetOpen(false)}
+                    className="order-3 min-h-10 w-full sm:order-2 sm:ml-auto sm:w-auto"
+                  >
+                    Hủy
+                  </Button>
+                )}
               </SheetFooter>
             </form>
           </SheetContent>

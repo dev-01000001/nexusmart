@@ -409,6 +409,59 @@ export function localizeRefundReason(raw: string | null | undefined): string {
 const BUYER_UPDATED_ADDRESS_NOTE_RE =
   /^buyer\s+updated\s+shipping\s+address(?:\s*\((.+)\))?(?:;\s*shipping\s+fee\s+adjusted\s+from\s+(\d+)\s+to\s+(\d+)\s+vnd)?$/i;
 
+const BRACKET_SHIPMENT_STATUS_RE = /^\[([a-z0-9_-]+)\]\s*(.*)$/i;
+
+const SHIPMENT_TIMELINE_TITLES: Record<string, string> = {
+  ...GATEWAY_SHIPMENT_STATUS_LABELS,
+  FAILED: "Giao hàng thất bại",
+  DELIVERING: "Đang giao hàng",
+  IN_TRANSIT: "Đang giao hàng",
+  DELIVERED: "Giao hàng thành công",
+};
+
+/**
+ * Parses leading `[<shipment_status>] <note>` emitted by services/order when recording
+ * shipment webhook updates (e.g. `[failed] Khách không nghe máy lần 1`).
+ */
+export function parseShipmentStatusTimelinePrefix(
+  rawNote: string | null | undefined
+): { status: string; title: string | null; rest: string } | null {
+  const trimmed = (rawNote ?? "").trim();
+  const match = BRACKET_SHIPMENT_STATUS_RE.exec(trimmed);
+  if (!match) return null;
+  const status = match[1].toUpperCase();
+  return {
+    status,
+    title: SHIPMENT_TIMELINE_TITLES[status] ?? null,
+    rest: match[2].trim(),
+  };
+}
+
+/**
+ * Sorts public order timeline events (newest first) and collapses consecutive entries
+ * with the same `to_status` (e.g. seller confirming PREPARING then creating shipment
+ * while still in PREPARING), keeping the latest timestamp in each consecutive run.
+ */
+export function collapseConsecutivePublicTimeline<
+  T extends { to_status: string; created_at?: string },
+>(events: readonly T[] | null | undefined): T[] {
+  if (!events || events.length === 0) return [];
+  const sorted = [...events].reverse().sort((a, b) => {
+    const ta = a.created_at ? Date.parse(a.created_at) : 0;
+    const tb = b.created_at ? Date.parse(b.created_at) : 0;
+    return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
+  });
+  const collapsed: T[] = [];
+  let prevStatus = "";
+  for (const ev of sorted) {
+    const status = (ev.to_status ?? "").trim().toUpperCase();
+    if (status && status === prevStatus) continue;
+    collapsed.push(ev);
+    prevStatus = status;
+  }
+  return collapsed;
+}
+
 export function isAddressUpdatedTimelineNote(rawNote: string | null | undefined): boolean {
   return BUYER_UPDATED_ADDRESS_NOTE_RE.test((rawNote ?? "").trim());
 }
@@ -470,20 +523,10 @@ function localizeCoreTimelineNote(trimmed: string): string {
     return "Khôi phục vận đơn về địa chỉ cũ thất bại; cửa hàng có thể tạo lại vận đơn.";
   }
 
-  // [SHIPMENT_STATUS] <inner note>
-  const bracketStatusMatch = /^\[([A-Z0-9_]+)\]\s*(.+)$/.exec(trimmed);
-  if (bracketStatusMatch) {
-    const statusCode = bracketStatusMatch[1];
-    const statusLabel = getShipmentStatusInfo(statusCode).label;
-    const inner = localizeCoreTimelineNote(bracketStatusMatch[2].trim());
-    if (
-      inner.startsWith("Cập nhật vận chuyển:") ||
-      inner.startsWith("Cập nhật vận đơn hoàn trả:") ||
-      inner.startsWith("Đơn hàng đang trên đường vận chuyển")
-    ) {
-      return inner;
-    }
-    return `Cập nhật vận chuyển (${statusLabel}): ${inner}`;
+  // [<shipment_status>] <inner note> (services/order/internal/store/postgres.go:2723,2744,2940)
+  const bracketPrefix = parseShipmentStatusTimelinePrefix(trimmed);
+  if (bracketPrefix) {
+    return bracketPrefix.rest ? localizeCoreTimelineNote(bracketPrefix.rest) : "";
   }
 
   // Switched payment method notes emitted by services/order/internal/store/postgres.go
@@ -1043,6 +1086,10 @@ export function getTimelineEventTitle(
 ): string {
   if (isAddressUpdatedTimelineNote(ev.note)) {
     return "Đã cập nhật địa chỉ nhận hàng";
+  }
+  const shipmentPrefix = parseShipmentStatusTimelinePrefix(ev.note);
+  if (shipmentPrefix?.title) {
+    return shipmentPrefix.title;
   }
   const fromStatus = (ev.from_status ?? "").trim().toUpperCase();
   const toStatus = (ev.to_status ?? "").trim().toUpperCase();

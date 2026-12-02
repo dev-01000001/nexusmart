@@ -14,11 +14,13 @@ import {
   orderHasFlashSaleItem,
 } from "./orderView.ts";
 import {
+  collapseConsecutivePublicTimeline,
   getOrderStatusInfo,
   getPaymentStatusInfo,
   getShopStatusInfo,
   getTimelineEventTitle,
   localizeTimelineNote,
+  parseShipmentStatusTimelinePrefix,
   shouldShowSeparatePaymentBadge,
 } from "./orderMeta.ts";
 
@@ -823,4 +825,168 @@ test("qa-order4-04: orderHasFlashSaleItem detects flash sale orders via discount
   assert.equal(flashView.hasFlashSaleItem, true);
   const normalView = mapGatewayOrder(gwOrder({ flash_sale_discount_vnd: 0 }), lookups);
   assert.equal(normalView.hasFlashSaleItem, false);
+});
+
+test("qa-order4-08: return request SheetFooter stacks on mobile with full-width primary CTA on top and wraps safely on desktop", () => {
+  const featuresDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
+  const detailSrc = readFileSync(resolve(featuresDir, "account/OrderDetailClientView.tsx"), "utf8");
+  const footerStart = detailSrc.indexOf("<SheetFooter");
+  const footerEnd = detailSrc.indexOf("</SheetFooter>", footerStart);
+  assert.ok(footerStart > 0 && footerEnd > footerStart, "Return SheetFooter must exist");
+  const footerSnippet = detailSrc.slice(footerStart, footerEnd);
+
+  const footerClassMatch = /<SheetFooter[^>]*className="([^"]+)"/.exec(footerSnippet);
+  assert.ok(footerClassMatch, "Return SheetFooter must define className");
+  const footerClasses = footerClassMatch[1].split(/\s+/);
+  assert.ok(footerClasses.includes("flex-col"), "SheetFooter must stack vertically on mobile");
+  assert.equal(
+    footerClasses.includes("flex-row"),
+    false,
+    "SheetFooter must not force flex-row on mobile"
+  );
+  assert.ok(footerClasses.includes("sm:flex-row"), "SheetFooter switches to row on sm+");
+  assert.ok(footerClasses.includes("sm:flex-wrap"), "SheetFooter wraps safely on sm+");
+  assert.match(footerSnippet, /key="return-wizard-next"[\s\S]*?order-1[\s\S]*?w-full/);
+  assert.match(footerSnippet, /key="return-wizard-submit"[\s\S]*?order-1[\s\S]*?w-full/);
+});
+
+test("qa-order4-09: timeline strips [<shipment_status>] prefix and uses shipment status title (fallback to current title for unknown status)", () => {
+  // Known lowercase & uppercase prefixes
+  assert.deepEqual(parseShipmentStatusTimelinePrefix("[failed] Khách không nghe máy lần 1"), {
+    status: "FAILED",
+    title: "Giao hàng thất bại",
+    rest: "Khách không nghe máy lần 1",
+  });
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "SHIPPING",
+      to_status: "SHIPPING",
+      note: "[failed] Khách không nghe máy lần 1",
+    }),
+    "Giao hàng thất bại"
+  );
+  assert.equal(
+    localizeTimelineNote("[failed] Khách không nghe máy lần 1"),
+    "Khách không nghe máy lần 1"
+  );
+
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "SHIPPING",
+      to_status: "SHIPPING",
+      note: "[delivering] Bưu tá đang giao hàng",
+    }),
+    "Đang giao hàng"
+  );
+  assert.equal(localizeTimelineNote("[delivering] Bưu tá đang giao hàng"), "Bưu tá đang giao hàng");
+
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "SHIPPING",
+      to_status: "SHIPPING",
+      note: "[returning] Hàng đang chuyển hoàn",
+    }),
+    "Đang hoàn hàng"
+  );
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "SHIPPING",
+      to_status: "SHIPPING",
+      note: "[returned] Hàng đã về kho cửa hàng",
+    }),
+    "Đã hoàn về kho"
+  );
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "PREPARING",
+      to_status: "PREPARING",
+      note: "[PICKING] Shipment update: PICKING",
+    }),
+    "Đang lấy hàng"
+  );
+  assert.equal(
+    localizeTimelineNote("[PICKING] Shipment update: PICKING"),
+    "Cập nhật vận chuyển: Đang lấy hàng."
+  );
+
+  // Empty detail after prefix still strips raw prefix cleanly
+  assert.equal(localizeTimelineNote("[failed]"), "");
+
+  // Unknown prefix: strip prefix from note, keep existing status title
+  assert.equal(
+    getTimelineEventTitle({
+      from_status: "SHIPPING",
+      to_status: "SHIPPING",
+      note: "[custom_carrier_hold] Địa chỉ hẹn giao lại chiều nay",
+    }),
+    "Đã bàn giao cho đơn vị vận chuyển"
+  );
+  assert.equal(
+    localizeTimelineNote("[custom_carrier_hold] Địa chỉ hẹn giao lại chiều nay"),
+    "Địa chỉ hẹn giao lại chiều nay"
+  );
+
+  // End-to-end buyer mapGatewayOrder timeline
+  const failedOrder = mapGatewayOrder(
+    gwOrder({
+      status: "SHIPPING",
+      timeline: [
+        {
+          id: "t-1",
+          from_status: "PREPARING",
+          to_status: "SHIPPING",
+          actor_role: "system",
+          note: "Đơn vị vận chuyển đã lấy hàng và đang giao.",
+          created_at: "2026-12-02T07:00:00Z",
+        },
+        {
+          id: "t-2",
+          from_status: "SHIPPING",
+          to_status: "SHIPPING",
+          actor_role: "system",
+          note: "[failed] Khách không nghe máy lần 1",
+          created_at: "2026-12-02T08:00:00Z",
+        },
+      ],
+    }),
+    lookups
+  );
+  assert.equal(failedOrder.timeline[1].title, "Giao hàng thất bại");
+  assert.equal(failedOrder.timeline[1].note, "Khách không nghe máy lần 1");
+});
+
+test("qa-order4-11: collapseConsecutivePublicTimeline removes adjacent duplicate statuses on /track-order while keeping latest timestamp and non-adjacent revisits", () => {
+  const collapsed = collapseConsecutivePublicTimeline([
+    { to_status: "CONFIRMED", created_at: "2026-12-02T07:30:00Z" },
+    { to_status: "PREPARING", created_at: "2026-12-02T07:34:01Z" },
+    { to_status: "PREPARING", created_at: "2026-12-02T07:34:15Z" },
+    { to_status: "SHIPPING", created_at: "2026-12-02T08:00:00Z" },
+    { to_status: "SHIPPING", created_at: "2026-12-02T09:00:00Z" },
+    { to_status: "DELIVERED", created_at: "2026-12-02T10:00:00Z" },
+  ]);
+  assert.deepEqual(collapsed, [
+    { to_status: "DELIVERED", created_at: "2026-12-02T10:00:00Z" },
+    { to_status: "SHIPPING", created_at: "2026-12-02T09:00:00Z" },
+    { to_status: "PREPARING", created_at: "2026-12-02T07:34:15Z" },
+    { to_status: "CONFIRMED", created_at: "2026-12-02T07:30:00Z" },
+  ]);
+
+  // Same-millisecond duplicate status collapses; non-adjacent revisit is preserved
+  const nonAdjacent = collapseConsecutivePublicTimeline([
+    { to_status: "PENDING", created_at: "2026-12-02T07:00:00Z" },
+    { to_status: "PREPARING", created_at: "2026-12-02T07:34:00Z" },
+    { to_status: "preparing", created_at: "2026-12-02T07:34:00Z" },
+    { to_status: "SHIPPING", created_at: "2026-12-02T08:00:00Z" },
+    { to_status: "PREPARING", created_at: "2026-12-02T09:00:00Z" },
+  ]);
+  assert.deepEqual(
+    nonAdjacent.map((ev) => ev.to_status.toUpperCase()),
+    ["PREPARING", "SHIPPING", "PREPARING", "PENDING"]
+  );
+
+  // OrderLookupView wires collapseConsecutivePublicTimeline without exposing ev.note
+  const featuresDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
+  const lookupSrc = readFileSync(resolve(featuresDir, "commerce/OrderLookupView.tsx"), "utf8");
+  assert.ok(lookupSrc.includes("collapseConsecutivePublicTimeline"));
+  assert.equal(lookupSrc.includes("ev.note"), false);
 });

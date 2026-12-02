@@ -18,6 +18,7 @@ import {
   validateOrderLookupInput,
 } from "@/lib/a8-types";
 import {
+  collapseConsecutivePublicTimeline,
   getOrderStatusInfo,
   getPaymentMethodLabel,
   getPaymentStatusInfo,
@@ -254,13 +255,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
   const payMeta = foundOrder
     ? getPaymentStatusInfo(foundOrder.payment_status, foundOrder.payment_method, foundOrder.status)
     : null;
-  const sortedTimeline = foundOrder
-    ? [...(foundOrder.timeline ?? [])].sort((a, b) => {
-        const ta = a.created_at ? Date.parse(a.created_at) : 0;
-        const tb = b.created_at ? Date.parse(b.created_at) : 0;
-        return tb - ta;
-      })
-    : [];
+  const sortedTimeline = foundOrder ? collapseConsecutivePublicTimeline(foundOrder.timeline) : [];
   const timelineItems: TimelineItem[] = sortedTimeline.map((ev, i) => {
     const evMeta = getOrderStatusInfo(ev.to_status);
     return {

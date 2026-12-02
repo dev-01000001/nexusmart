@@ -27,6 +27,7 @@ import {
   isSwitchedToCodConfirmTimelineEvent,
   isValidOrderStatus,
   localizeTimelineNote,
+  parseShipmentStatusTimelinePrefix,
 } from "./orderMeta.ts";
 
 export interface GwAddressSnapshot {
@@ -288,7 +289,11 @@ function timelineText(
   const isVietQr = methodKey === "VIETQR";
   const isZaloPay = methodKey === "ZALOPAY";
   const isOnline = isVietQr || isZaloPay;
-  if (isAddressUpdatedTimelineNote(ev.note) || (from && from === to && ev.note.trim())) {
+  if (
+    isAddressUpdatedTimelineNote(ev.note) ||
+    parseShipmentStatusTimelinePrefix(ev.note) ||
+    (from && from === to && ev.note.trim())
+  ) {
     return {
       title: getTimelineEventTitle(ev, order.payment_method),
       note: localizeTimelineNote(ev.note),
