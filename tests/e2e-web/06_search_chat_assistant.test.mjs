@@ -48,6 +48,7 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
 
   before(async () => {
     await resetRateLimitKeys();
+    await resetRateLimitKeys("assistant:quota:tokens:*");
     siteA = await resolveSite(SEEDED.bachDang.sub);
     siteB = await resolveSite(SEEDED.saiGon.sub);
     [productsA, productsB] = await Promise.all([

@@ -76,6 +76,7 @@ function extractCollectionSectionCtaHref(html) {
 describe("24. Audit-14 Regressions (F-03, F-07, AI13, F-01)", () => {
   before(async () => {
     await resetRateLimitKeys();
+    await resetRateLimitKeys("assistant:quota:tokens:*");
   });
 
   after(async () => {
