@@ -575,7 +575,7 @@ func (h *handler) handleSearchProducts(w http.ResponseWriter, r *http.Request) {
 		Q:             strings.TrimSpace(q.Get("q")),
 		CategoryId:    strings.TrimSpace(q.Get("category_id")),
 		CategorySlug:  strings.TrimSpace(q.Get("category_slug")),
-		ShopId:        strings.TrimSpace(q.Get("shop_id")),
+		ShopId:        strings.ToLower(strings.TrimSpace(q.Get("shop_id"))),
 		ShopSlug:      strings.TrimSpace(q.Get("shop_slug")),
 		MinPriceVnd:   minPriceVND,
 		MaxPriceVnd:   maxPriceVND,

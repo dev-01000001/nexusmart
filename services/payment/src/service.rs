@@ -4319,7 +4319,11 @@ impl PaymentService {
                       SELECT 1
                       FROM payment_shop_allocations a
                       WHERE a.payment_id = r.payment_id
-                        AND a.order_id = r.order_id
+                        AND (
+                            a.order_id = r.order_id
+                            OR r.is_late_payment
+                            OR NOT r.affects_escrow
+                        )
                         AND a.order_code IS NOT NULL
                         AND LOWER(BTRIM(a.order_code)) = LOWER($4)
                   )
@@ -4337,15 +4341,26 @@ impl PaymentService {
             r#"
             SELECT
                 r.*,
-                (
-                    SELECT BTRIM(a.order_code)
-                    FROM payment_shop_allocations a
-                    WHERE a.payment_id = r.payment_id
-                      AND a.order_id = r.order_id
-                      AND a.order_code IS NOT NULL
-                      AND BTRIM(a.order_code) <> ''
-                    ORDER BY a.created_at ASC, a.id ASC
-                    LIMIT 1
+                COALESCE(
+                    (
+                        SELECT BTRIM(a.order_code)
+                        FROM payment_shop_allocations a
+                        WHERE a.payment_id = r.payment_id
+                          AND a.order_id = r.order_id
+                          AND a.order_code IS NOT NULL
+                          AND BTRIM(a.order_code) <> ''
+                        ORDER BY a.created_at ASC, a.id ASC
+                        LIMIT 1
+                    ),
+                    CASE
+                        WHEN r.is_late_payment OR NOT r.affects_escrow THEN (
+                            SELECT NULLIF(BTRIM(MIN(a.order_code)), '')
+                            FROM payment_shop_allocations a
+                            WHERE a.payment_id = r.payment_id
+                            HAVING COUNT(*) = 1
+                        )
+                        ELSE NULL
+                    END
                 ) AS order_code
             FROM refunds r
             JOIN payments p ON p.id = r.payment_id
@@ -4370,7 +4385,11 @@ impl PaymentService {
                       SELECT 1
                       FROM payment_shop_allocations a
                       WHERE a.payment_id = r.payment_id
-                        AND a.order_id = r.order_id
+                        AND (
+                            a.order_id = r.order_id
+                            OR r.is_late_payment
+                            OR NOT r.affects_escrow
+                        )
                         AND a.order_code IS NOT NULL
                         AND LOWER(BTRIM(a.order_code)) = LOWER($4)
                   )
@@ -4399,7 +4418,7 @@ impl PaymentService {
         {
             return Ok(());
         }
-        refund.order_code = sqlx::query_scalar::<_, String>(
+        let direct = sqlx::query_scalar::<_, String>(
             r#"
             SELECT BTRIM(order_code)
             FROM payment_shop_allocations
@@ -4415,6 +4434,24 @@ impl PaymentService {
         .bind(&refund.order_id)
         .fetch_optional(&self.pool)
         .await?;
+
+        if direct.is_some() || (!refund.is_late_payment && refund.affects_escrow) {
+            refund.order_code = direct;
+            return Ok(());
+        }
+
+        refund.order_code = sqlx::query_scalar::<_, Option<String>>(
+            r#"
+            SELECT NULLIF(BTRIM(MIN(order_code)), '')
+            FROM payment_shop_allocations
+            WHERE payment_id = $1
+            HAVING COUNT(*) = 1
+            "#,
+        )
+        .bind(refund.payment_id)
+        .fetch_optional(&self.pool)
+        .await?
+        .flatten();
         Ok(())
     }
 

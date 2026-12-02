@@ -7797,5 +7797,175 @@ async fn pg_manager_12_refund_order_code_persisted_returned_and_filtered() {
         .expect("create legacy refund");
     assert_eq!(rf_leg.refund.order_code, None);
 
+    // 6. review-run12 #1: group-level late-payment refund (r.order_id = checkout_group_id != alloc.order_id)
+    //    (a) single-allocation payment (e.g. storefront) -> list & settle return order_code, filter by order_code returns 1.
+    let grp_late_1 = format!("grp-m12-late1-{}", Uuid::new_v4());
+    let ord_late_1 = format!("ord-m12-late1-{}", Uuid::new_v4());
+    let code_late_1 = "NM-20261202-LATE0001";
+    let p_late_1 = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_late_1.clone(),
+            order_id: grp_late_1.clone(),
+            user_id: "buyer-m12".to_string(),
+            amount_vnd: 250_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![ShopAllocationInput {
+                order_id: Some(ord_late_1.clone()),
+                order_code: Some(code_late_1.to_string()),
+                shop_id: "shop-m12-a".to_string(),
+                subtotal_vnd: 250_000,
+                commission_vnd: 12_500,
+                shipping_fee_vnd: 0,
+                platform_discount_vnd: 0,
+                sales_channel: "STOREFRONT".to_string(),
+                storefront_shop_id: "shop-m12-a".to_string(),
+            }],
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("idem-m12-late1-{}", Uuid::new_v4())),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".to_string(),
+            storefront_shop_id: "shop-m12-a".to_string(),
+            trace_id: "tr-m12-late1".to_string(),
+        })
+        .await
+        .expect("create single-alloc payment for late refund");
+    svc.cancel_payment(
+        Some(p_late_1.payment.id),
+        None,
+        "expired",
+        "tr-m12-late1-can",
+    )
+    .await
+    .expect("cancel single-alloc payment");
+    let (wh_late_1, raw_late_1) = succeeded_webhook(
+        p_late_1.payment.id,
+        &grp_late_1,
+        &format!("TX-M12-LATE1-{}", Uuid::new_v4()),
+        250_000,
+    );
+    svc.process_verified_webhook(wh_late_1, raw_late_1, "vietqr_mock", "tr-m12-late1-wh")
+        .await
+        .expect("late webhook queues late_payment refund");
+
+    let late_1_list = svc
+        .list_refunds(ListRefundsFilter {
+            caller_user_id: Some("accountant-1".to_string()),
+            is_admin: true,
+            status: None,
+            order_id: None,
+            order_code: Some("  nm-20261202-late0001  ".to_string()),
+            page: 1,
+            page_size: 20,
+        })
+        .await
+        .expect("list_refunds by order_code for single-alloc late refund");
+    assert_eq!(late_1_list.total, 1);
+    assert_eq!(late_1_list.refunds.len(), 1);
+    assert!(late_1_list.refunds[0].is_late_payment);
+    assert_eq!(late_1_list.refunds[0].order_id, grp_late_1);
+    assert_ne!(late_1_list.refunds[0].order_id, ord_late_1);
+    assert_eq!(
+        late_1_list.refunds[0].order_code.as_deref(),
+        Some(code_late_1)
+    );
+
+    let late_1_settled = svc
+        .settle_refund(SettleRefundInput {
+            refund_id: late_1_list.refunds[0].id,
+            provider_refund_id: "FT-M12-LATE1".to_string(),
+            note: "manual transfer".to_string(),
+            idempotency_key: format!("settle-m12-late1-{}", Uuid::new_v4()),
+            trace_id: "tr-m12-late1-settle".to_string(),
+        })
+        .await
+        .expect("settle single-alloc late refund");
+    assert_eq!(
+        late_1_settled.refund.order_code.as_deref(),
+        Some(code_late_1)
+    );
+
+    //    (b) multi-allocation payment (2 shops) -> filter by either order_code returns 1,
+    //        but displayed order_code stays None (never guesses across multiple sub-orders).
+    let grp_late_2 = format!("grp-m12-late2-{}", Uuid::new_v4());
+    let ord_late_2a = format!("ord-m12-late2a-{}", Uuid::new_v4());
+    let ord_late_2b = format!("ord-m12-late2b-{}", Uuid::new_v4());
+    let code_late_2a = "NM-20261202-LATE2A01";
+    let code_late_2b = "NM-20261202-LATE2B02";
+    let p_late_2 = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_late_2.clone(),
+            order_id: grp_late_2.clone(),
+            user_id: "buyer-m12".to_string(),
+            amount_vnd: 500_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![
+                ShopAllocationInput {
+                    order_id: Some(ord_late_2a),
+                    order_code: Some(code_late_2a.to_string()),
+                    shop_id: "shop-m12-a".to_string(),
+                    subtotal_vnd: 200_000,
+                    commission_vnd: 10_000,
+                    shipping_fee_vnd: 0,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".to_string(),
+                    storefront_shop_id: String::new(),
+                },
+                ShopAllocationInput {
+                    order_id: Some(ord_late_2b),
+                    order_code: Some(code_late_2b.to_string()),
+                    shop_id: "shop-m12-b".to_string(),
+                    subtotal_vnd: 300_000,
+                    commission_vnd: 15_000,
+                    shipping_fee_vnd: 0,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".to_string(),
+                    storefront_shop_id: String::new(),
+                },
+            ],
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("idem-m12-late2-{}", Uuid::new_v4())),
+            supersede_previous: false,
+            sales_channel: "MARKETPLACE".to_string(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-m12-late2".to_string(),
+        })
+        .await
+        .expect("create multi-alloc payment for late refund");
+    svc.cancel_payment(
+        Some(p_late_2.payment.id),
+        None,
+        "expired",
+        "tr-m12-late2-can",
+    )
+    .await
+    .expect("cancel multi-alloc payment");
+    let (wh_late_2, raw_late_2) = succeeded_webhook(
+        p_late_2.payment.id,
+        &grp_late_2,
+        &format!("TX-M12-LATE2-{}", Uuid::new_v4()),
+        500_000,
+    );
+    svc.process_verified_webhook(wh_late_2, raw_late_2, "vietqr_mock", "tr-m12-late2-wh")
+        .await
+        .expect("late webhook queues multi-alloc late_payment refund");
+
+    for code in [code_late_2a, code_late_2b] {
+        let multi_list = svc
+            .list_refunds(ListRefundsFilter {
+                caller_user_id: Some("accountant-1".to_string()),
+                is_admin: true,
+                status: None,
+                order_id: None,
+                order_code: Some(code.to_string()),
+                page: 1,
+                page_size: 20,
+            })
+            .await
+            .expect("list_refunds multi-alloc late refund by order_code");
+        assert_eq!(multi_list.total, 1, "expected match for {code}");
+        assert!(multi_list.refunds[0].is_late_payment);
+        assert_eq!(multi_list.refunds[0].order_code, None);
+    }
+
     db.cleanup().await;
 }
