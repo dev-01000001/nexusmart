@@ -13,7 +13,7 @@ import {
 
 const SITE_A_HOST = siteHost(SEEDED.bachDang.sub);
 
-describe("22. Wave 3b-3 B1 Search (site search & isolation, root search retired 404, gateway filters/suggest/history & admin reindex RBAC)", () => {
+describe("22. Wave 3b-3 B1 Search (site search, suggest & history BFF + isolation, root search retired 404, gateway filters/suggest/history & admin reindex RBAC)", () => {
   let siteA;
   let siteB;
 
@@ -27,7 +27,7 @@ describe("22. Wave 3b-3 B1 Search (site search & isolation, root search retired 
     await resetRateLimitKeys();
   });
 
-  it("1. Root host retires /danh-muc, /search, /api/search*; site host serves /search, /api/search, /api/search/suggest & static asset", async () => {
+  it("1. Root host retires /danh-muc, /search, /api/search*; site host serves /search, /api/search, /api/search/suggest, guest /api/search/history & static asset", async () => {
     const anonRoot = new Browser("b1-root").at(ROOT_HOST);
     const anonA = new Browser("b1-site-a").at(SITE_A_HOST);
 
@@ -37,11 +37,21 @@ describe("22. Wave 3b-3 B1 Search (site search & isolation, root search retired 
       assert.equal(r.status, 404, `root ${path} must return 404, got ${r.status}`);
     }
 
-    // Site host does not expose /api/search/history (retired on site per DECISIONS.md).
+    // Site host exposes /api/search/history (UC-B12): guests get 200 { items: [] } and DELETE requires session (401).
+    const guestHist = expectStatus(
+      await anonA.get("/api/search/history"),
+      200,
+      `GET ${SITE_A_HOST}/api/search/history (guest)`
+    );
+    assert.deepEqual(
+      guestHist.items,
+      [],
+      `site ${SITE_A_HOST}/api/search/history guest must return empty items, got ${JSON.stringify(guestHist)}`
+    );
     assert.equal(
-      (await anonA.get("/api/search/history")).status,
-      404,
-      `site ${SITE_A_HOST}/api/search/history must return 404`
+      (await anonA.del("/api/search/history")).status,
+      401,
+      `DELETE ${SITE_A_HOST}/api/search/history (guest) must return 401`
     );
 
     // Site SSR /search renders 200.
@@ -91,7 +101,7 @@ describe("22. Wave 3b-3 B1 Search (site search & isolation, root search retired 
     );
   });
 
-  it("2. Gateway B1 Search contract: Vietnamese folding, typo/synonym, price/sort/in_stock filters, suggest, history & admin reindex RBAC", async () => {
+  it("2. Site BFF search history & Gateway B1 Search contract: Vietnamese folding, typo/synonym, price/sort/in_stock filters, suggest, history & admin reindex RBAC", async () => {
     // Vietnamese unaccented + sort_by=price_asc + in_stock_only on gateway scoped to siteA.
     const gwSearch = await gw(
       "GET",
@@ -129,10 +139,49 @@ describe("22. Wave 3b-3 B1 Search (site search & isolation, root search retired 
       `gateway suggest expected >= 1 keyword or product: ${gwSug.text}`
     );
 
-    // Authenticated search history record + list + clear via gateway.
+    // Authenticated search history record + list + clear via site BFF (UC-B12) and gateway.
     const buyerA = new Browser("b1-hist-buyer").at(SITE_A_HOST);
     try {
       const acct = await registerBuyer(buyerA, "b1-hist");
+
+      // Site BFF: search records history, GET returns it, DELETE (same-origin CSRF) clears it.
+      const siteHistQuery = "ao thun cotton";
+      const siteAuthSearch = expectStatus(
+        await buyerA.get(`/api/search?q=${encodeURIComponent(siteHistQuery)}&page=1&page_size=5`),
+        200,
+        `GET ${SITE_A_HOST}/api/search?q=${siteHistQuery} (buyer)`
+      );
+      if (!config.expectProductFallback && siteAuthSearch.degradedMode !== "product_fallback") {
+        const bffHist = expectStatus(
+          await buyerA.get("/api/search/history?limit=10"),
+          200,
+          `GET ${SITE_A_HOST}/api/search/history (buyer)`
+        );
+        assert.ok(
+          Array.isArray(bffHist.items) &&
+            bffHist.items.some((it) => String(it?.query ?? "").toLowerCase() === siteHistQuery),
+          `site BFF /api/search/history must contain "${siteHistQuery}", got ${JSON.stringify(bffHist)}`
+        );
+
+        const bffClear = expectStatus(
+          await buyerA.del("/api/search/history"),
+          200,
+          `DELETE ${SITE_A_HOST}/api/search/history (buyer)`
+        );
+        assert.equal(bffClear.ok, true, `DELETE ${SITE_A_HOST}/api/search/history must return { ok: true }`);
+
+        const bffHistAfter = expectStatus(
+          await buyerA.get("/api/search/history?limit=10"),
+          200,
+          `GET ${SITE_A_HOST}/api/search/history after DELETE (buyer)`
+        );
+        assert.deepEqual(
+          bffHistAfter.items,
+          [],
+          `site BFF /api/search/history must be empty after DELETE, got ${JSON.stringify(bffHistAfter)}`
+        );
+      }
+
       const buyerGwLogin = await gw("POST", "/api/v1/auth/login", {
         body: { email: acct.creds.email, password: acct.creds.password },
       });
