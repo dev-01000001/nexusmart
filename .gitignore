@@ -25,3 +25,6 @@ __pycache__/
 .taste-skill/review*/
 .DS_Store
 tools/seed/.cache/
+
+# Microsoft Office temporary lock files
+~$*
