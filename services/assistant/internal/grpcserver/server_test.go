@@ -105,6 +105,39 @@ func (f *fakeBackend) SubmitFeedback(_ context.Context, _ string, _ service.Feed
 	return nil
 }
 
+func (f *fakeBackend) ListHandoffTickets(_ context.Context, filter service.ListHandoffTicketsFilter) (*service.ListHandoffTicketsResult, error) {
+	return &service.ListHandoffTicketsResult{
+		Items: []service.HandoffTicketRecord{
+			{
+				ID:         "11111111-1111-4111-8111-111111111111",
+				TicketCode: "#HT-11111111",
+				UserID:     "buyer-1",
+				ShopID:     "shop-1",
+				Reason:     "Cần hỗ trợ đơn hàng",
+				Summary:    "Khách cần đổi địa chỉ giao hàng",
+				Status:     "open",
+				CreatedAt:  time.Now().UTC(),
+				UpdatedAt:  time.Now().UTC(),
+			},
+		},
+		Total:    1,
+		Page:     max(1, filter.Page),
+		PageSize: 20,
+	}, nil
+}
+
+func (f *fakeBackend) UpdateHandoffTicket(_ context.Context, actorID string, req service.UpdateHandoffTicketRequest) (*service.HandoffTicketRecord, error) {
+	return &service.HandoffTicketRecord{
+		ID:             req.TicketID,
+		TicketCode:     service.FormatHandoffTicketCode(req.TicketID),
+		Status:         req.Status,
+		AssignedTo:     actorID,
+		ResolutionNote: req.ResolutionNote,
+		CreatedAt:      time.Now().UTC(),
+		UpdatedAt:      time.Now().UTC(),
+	}, nil
+}
+
 func TestGRPCServerNeverTrustsPlainHeaders(t *testing.T) {
 	srv := New(&fakeBackend{})
 
@@ -235,5 +268,65 @@ func TestGRPCRefreshReviewSummarySellerCannotOverwriteOtherShopProduct(t *testin
 	})
 	if err != nil || !resp.GetSummary().GetAvailable() {
 		t.Fatalf("seller A refreshing own product failed: resp=%+v err=%v", resp, err)
+	}
+}
+
+func TestGRPCSupportTicketQueueRBAC(t *testing.T) {
+	srv := New(&fakeBackend{})
+
+	// Unauthenticated requests must be rejected.
+	if _, err := srv.ListHandoffTickets(context.Background(), &assistantv1.ListHandoffTicketsRequest{}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("unauthenticated ListHandoffTickets: want Unauthenticated, got %v", err)
+	}
+	if _, err := srv.UpdateHandoffTicket(context.Background(), &assistantv1.UpdateHandoffTicketRequest{TicketId: "t-1", Status: "in_progress"}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("unauthenticated UpdateHandoffTicket: want Unauthenticated, got %v", err)
+	}
+
+	// Read capability: super_admin, admin, cskh, ops allowed; buyer, seller, moderator, accountant, service token denied.
+	for _, role := range []string{auth.RoleSuperAdmin, auth.RoleAdmin, auth.RoleCSKH, auth.RoleOps} {
+		claims := &auth.Claims{Role: role}
+		claims.Subject = "staff-" + role
+		resp, err := srv.ListHandoffTickets(auth.WithClaims(context.Background(), claims), &assistantv1.ListHandoffTicketsRequest{Page: 1, PageSize: 20})
+		if err != nil || resp.GetTotal() != 1 {
+			t.Fatalf("role %q ListHandoffTickets: resp=%+v err=%v", role, resp, err)
+		}
+	}
+	for _, role := range []string{auth.RoleBuyer, auth.RoleSeller, auth.RoleModerator, auth.RoleAccountant} {
+		claims := &auth.Claims{Role: role}
+		claims.Subject = "user-" + role
+		if _, err := srv.ListHandoffTickets(auth.WithClaims(context.Background(), claims), &assistantv1.ListHandoffTicketsRequest{}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("role %q ListHandoffTickets: want PermissionDenied, got %v", role, err)
+		}
+	}
+
+	// Write capability: super_admin, admin, cskh allowed; ops, moderator, accountant, buyer, seller denied.
+	for _, role := range []string{auth.RoleSuperAdmin, auth.RoleAdmin, auth.RoleCSKH} {
+		claims := &auth.Claims{Role: role}
+		claims.Subject = "staff-" + role
+		resp, err := srv.UpdateHandoffTicket(auth.WithClaims(context.Background(), claims), &assistantv1.UpdateHandoffTicketRequest{
+			TicketId:       "11111111-1111-4111-8111-111111111111",
+			Status:         "resolved",
+			ResolutionNote: "Đã liên hệ khách hàng",
+		})
+		if err != nil || resp.GetTicket().GetAssignedTo() != "staff-"+role {
+			t.Fatalf("role %q UpdateHandoffTicket: resp=%+v err=%v", role, resp, err)
+		}
+	}
+	for _, role := range []string{auth.RoleOps, auth.RoleModerator, auth.RoleAccountant, auth.RoleBuyer, auth.RoleSeller} {
+		claims := &auth.Claims{Role: role}
+		claims.Subject = "user-" + role
+		if _, err := srv.UpdateHandoffTicket(auth.WithClaims(context.Background(), claims), &assistantv1.UpdateHandoffTicketRequest{
+			TicketId: "11111111-1111-4111-8111-111111111111",
+			Status:   "in_progress",
+		}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("role %q UpdateHandoffTicket: want PermissionDenied, got %v", role, err)
+		}
+	}
+
+	// Service token must be rejected even with admin role.
+	svcClaims := &auth.Claims{Service: "order-service", Role: auth.ServiceRole}
+	svcClaims.Subject = "order-service"
+	if _, err := srv.ListHandoffTickets(auth.WithClaims(context.Background(), svcClaims), &assistantv1.ListHandoffTicketsRequest{}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("service token ListHandoffTickets: want PermissionDenied, got %v", err)
 	}
 }

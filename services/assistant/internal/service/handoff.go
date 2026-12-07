@@ -589,3 +589,217 @@ func (s *Service) businessHoursEstimate() (bool, string) {
 	}
 	return false, fmt.Sprintf("Ngoài giờ làm việc (%02d:00–%02d:00). Yêu cầu đã được lưu, nhân viên sẽ phản hồi từ %02d:00 sáng hôm sau.", s.cfg.BusinessHourStart, s.cfg.BusinessHourEnd, s.cfg.BusinessHourStart)
 }
+
+const maxResolutionNoteRunes = 2000
+
+// ListHandoffTicketsFilter configures staff queries over the CSKH support ticket queue (UC-AI12).
+type ListHandoffTicketsFilter struct {
+	Status     string
+	ShopID     string
+	AssignedTo string
+	Page       int32
+	PageSize   int32
+}
+
+// HandoffTicketRecord is the staff-facing view of a support handoff ticket.
+type HandoffTicketRecord struct {
+	ID                 string
+	TicketCode         string
+	UserID             string
+	ShopID             string
+	ConversationID     string
+	ChatConversationID string
+	Reason             string
+	Summary            string
+	Status             string
+	AssignedTo         string
+	ResolutionNote     string
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	ClosedAt           *time.Time
+}
+
+// ListHandoffTicketsResult holds a paginated slice of CSKH support tickets.
+type ListHandoffTicketsResult struct {
+	Items    []HandoffTicketRecord
+	Total    int32
+	Page     int32
+	PageSize int32
+}
+
+// UpdateHandoffTicketRequest carries a CSKH staff update to a support ticket.
+type UpdateHandoffTicketRequest struct {
+	TicketID       string
+	Status         string
+	AssignedTo     string
+	ResolutionNote string
+}
+
+// ListHandoffTickets returns paginated handoff tickets for the admin/CSKH queue (UC-AI12).
+func (s *Service) ListHandoffTickets(ctx context.Context, filter ListHandoffTicketsFilter) (*ListHandoffTicketsResult, error) {
+	statusFilter := strings.ToLower(strings.TrimSpace(filter.Status))
+	switch statusFilter {
+	case "", "active", "open", "connected", "queued_offline", "in_progress", "resolved", "closed":
+	default:
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_STATUS", "Trạng thái lọc phiếu hỗ trợ không hợp lệ.", 0)
+	}
+
+	page := int(filter.Page)
+	if page < 1 {
+		page = 1
+	}
+	pageSize := int(filter.PageSize)
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	if s.store == nil {
+		return &ListHandoffTicketsResult{
+			Items:    []HandoffTicketRecord{},
+			Total:    0,
+			Page:     int32(page),
+			PageSize: int32(pageSize),
+		}, nil
+	}
+
+	rows, total, err := s.store.ListHandoffTickets(ctx, store.ListHandoffTicketsFilter{
+		Status:     statusFilter,
+		ShopID:     strings.TrimSpace(filter.ShopID),
+		AssignedTo: strings.TrimSpace(filter.AssignedTo),
+		Page:       page,
+		PageSize:   pageSize,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list handoff tickets: %w", err)
+	}
+
+	items := make([]HandoffTicketRecord, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, toHandoffTicketRecord(row))
+	}
+	return &ListHandoffTicketsResult{
+		Items:    items,
+		Total:    int32(total),
+		Page:     int32(page),
+		PageSize: int32(pageSize),
+	}, nil
+}
+
+// UpdateHandoffTicket transitions a support ticket through the CSKH queue workflow
+// (open/connected/queued_offline -> in_progress -> resolved -> closed), auto-assigning
+// the acting staff member when claiming an unassigned ticket and redacting PII in notes.
+func (s *Service) UpdateHandoffTicket(ctx context.Context, actorID string, req UpdateHandoffTicketRequest) (*HandoffTicketRecord, error) {
+	ticketID := strings.TrimSpace(req.TicketID)
+	if ticketID == "" {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Mã phiếu hỗ trợ không hợp lệ.", 0)
+	}
+	actorID = strings.TrimSpace(actorID)
+	if actorID == "" {
+		return nil, newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", "Yêu cầu xác thực nhân viên hỗ trợ.", 0)
+	}
+	if s.store == nil {
+		return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy phiếu hỗ trợ.", 0)
+	}
+
+	existing, err := s.store.GetHandoffTicket(ctx, ticketID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy phiếu hỗ trợ.", 0)
+		}
+		return nil, fmt.Errorf("get handoff ticket: %w", err)
+	}
+
+	curStatus := strings.ToLower(strings.TrimSpace(existing.Status))
+	if curStatus == "closed" {
+		return nil, newDomainErr(ErrInvalidArgument, "TICKET_CLOSED", "Phiếu hỗ trợ đã đóng, không thể cập nhật thêm.", 0)
+	}
+
+	targetStatus := strings.ToLower(strings.TrimSpace(req.Status))
+	assignedTo := strings.TrimSpace(req.AssignedTo)
+	note := strings.TrimSpace(req.ResolutionNote)
+	if utf8.RuneCountInString(note) > maxResolutionNoteRunes {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Ghi chú xử lý tối đa 2000 ký tự.", 0)
+	}
+
+	if targetStatus == "" && assignedTo == "" && note == "" {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Cần cung cấp trạng thái, người phụ trách hoặc ghi chú xử lý.", 0)
+	}
+
+	switch targetStatus {
+	case "":
+		// Allow updating note/assignee without changing status; if ticket is still waiting and being assigned, move to in_progress.
+		if assignedTo != "" && (curStatus == "open" || curStatus == "connected" || curStatus == "queued_offline") {
+			targetStatus = "in_progress"
+		}
+	case "in_progress", "resolved", "closed":
+	default:
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_STATUS", "Trạng thái cập nhật chỉ hỗ trợ: in_progress, resolved hoặc closed.", 0)
+	}
+
+	now := s.now().UTC()
+	updateIn := store.UpdateHandoffTicketInput{
+		ID:        ticketID,
+		Status:    targetStatus,
+		UpdatedAt: now,
+	}
+
+	if assignedTo != "" {
+		updateIn.AssignedTo = assignedTo
+		updateIn.HasAssignedTo = true
+	} else if (targetStatus == "in_progress" || targetStatus == "resolved" || targetStatus == "closed") && strings.TrimSpace(existing.AssignedTo) == "" {
+		// Claim unassigned ticket automatically for the acting staff member.
+		updateIn.AssignedTo = actorID
+		updateIn.HasAssignedTo = true
+	}
+
+	if note != "" {
+		updateIn.ResolutionNote = store.RedactPII(note)
+		updateIn.HasResolutionNote = true
+	}
+
+	switch targetStatus {
+	case "resolved", "closed":
+		updateIn.ClosedAt = &now
+	case "in_progress":
+		if existing.ClosedAt != nil {
+			updateIn.ClearClosedAt = true
+		}
+	}
+
+	updated, err := s.store.UpdateHandoffTicket(ctx, updateIn)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy phiếu hỗ trợ.", 0)
+		}
+		return nil, fmt.Errorf("update handoff ticket: %w", err)
+	}
+
+	rec := toHandoffTicketRecord(*updated)
+	return &rec, nil
+}
+
+func toHandoffTicketRecord(t store.HandoffTicket) HandoffTicketRecord {
+	updatedAt := t.UpdatedAt
+	if updatedAt.IsZero() {
+		updatedAt = t.CreatedAt
+	}
+	return HandoffTicketRecord{
+		ID:                 t.ID,
+		TicketCode:         FormatHandoffTicketCode(t.ID),
+		UserID:             t.UserID,
+		ShopID:             t.ShopID,
+		ConversationID:     t.ConversationID,
+		ChatConversationID: t.ChatConversationID,
+		Reason:             t.Reason,
+		Summary:            t.Summary,
+		Status:             t.Status,
+		AssignedTo:         t.AssignedTo,
+		ResolutionNote:     t.ResolutionNote,
+		CreatedAt:          t.CreatedAt,
+		UpdatedAt:          updatedAt,
+		ClosedAt:           t.ClosedAt,
+	}
+}

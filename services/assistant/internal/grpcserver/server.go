@@ -24,6 +24,8 @@ type AssistantBackend interface {
 	GetReviewSummary(ctx context.Context, productID string) (*service.ReviewSummaryResult, error)
 	RefreshReviewSummary(ctx context.Context, productID, shopID string, reviews []service.ReviewInput) (*service.ReviewSummaryResult, error)
 	SubmitFeedback(ctx context.Context, userID string, req service.FeedbackRequest) error
+	ListHandoffTickets(ctx context.Context, filter service.ListHandoffTicketsFilter) (*service.ListHandoffTicketsResult, error)
+	UpdateHandoffTicket(ctx context.Context, actorID string, req service.UpdateHandoffTicketRequest) (*service.HandoffTicketRecord, error)
 }
 
 // Server implements assistantv1.AssistantServiceServer.
@@ -228,6 +230,58 @@ func (s *Server) SubmitFeedback(ctx context.Context, req *assistantv1.SubmitFeed
 	return &assistantv1.SubmitFeedbackResponse{Ok: true}, nil
 }
 
+func (s *Server) ListHandoffTickets(ctx context.Context, req *assistantv1.ListHandoffTicketsRequest) (*assistantv1.ListHandoffTicketsResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if !auth.HasCapability(claims, auth.CapSupportTicketsRead) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to list support tickets")
+	}
+	res, err := s.svc.ListHandoffTickets(ctx, service.ListHandoffTicketsFilter{
+		Status:     req.GetStatus(),
+		ShopID:     req.GetShopId(),
+		AssignedTo: req.GetAssignedTo(),
+		Page:       req.GetPage(),
+		PageSize:   req.GetPageSize(),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	items := make([]*assistantv1.HandoffTicketItem, 0, len(res.Items))
+	for _, it := range res.Items {
+		items = append(items, toProtoHandoffTicket(it))
+	}
+	return &assistantv1.ListHandoffTicketsResponse{
+		Items:    items,
+		Total:    res.Total,
+		Page:     res.Page,
+		PageSize: res.PageSize,
+	}, nil
+}
+
+func (s *Server) UpdateHandoffTicket(ctx context.Context, req *assistantv1.UpdateHandoffTicketRequest) (*assistantv1.UpdateHandoffTicketResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if !auth.HasCapability(claims, auth.CapSupportTicketsWrite) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to update support tickets")
+	}
+	updated, err := s.svc.UpdateHandoffTicket(ctx, claims.UserID(), service.UpdateHandoffTicketRequest{
+		TicketID:       req.GetTicketId(),
+		Status:         req.GetStatus(),
+		AssignedTo:     req.GetAssignedTo(),
+		ResolutionNote: req.GetResolutionNote(),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.UpdateHandoffTicketResponse{
+		Ticket: toProtoHandoffTicket(*updated),
+	}, nil
+}
+
 // requireAuthCallContext extracts verified JWT claims & raw Bearer token ONLY from
 // auth.ClaimsFromContext / auth.RawTokenFromContext (never plain gRPC metadata).
 func requireAuthCallContext(ctx context.Context) (tools.CallContext, error) {
@@ -292,4 +346,30 @@ func toProtoReviewSummary(res *service.ReviewSummaryResult) *assistantv1.GetRevi
 		out.UpdatedAt = timestamppb.New(res.UpdatedAt)
 	}
 	return out
+}
+
+func toProtoHandoffTicket(t service.HandoffTicketRecord) *assistantv1.HandoffTicketItem {
+	item := &assistantv1.HandoffTicketItem{
+		Id:                 t.ID,
+		TicketCode:         t.TicketCode,
+		UserId:             t.UserID,
+		ShopId:             t.ShopID,
+		ConversationId:     t.ConversationID,
+		ChatConversationId: t.ChatConversationID,
+		Reason:             t.Reason,
+		Summary:            t.Summary,
+		Status:             t.Status,
+		AssignedTo:         t.AssignedTo,
+		ResolutionNote:     t.ResolutionNote,
+	}
+	if !t.CreatedAt.IsZero() {
+		item.CreatedAt = timestamppb.New(t.CreatedAt)
+	}
+	if !t.UpdatedAt.IsZero() {
+		item.UpdatedAt = timestamppb.New(t.UpdatedAt)
+	}
+	if t.ClosedAt != nil && !t.ClosedAt.IsZero() {
+		item.ClosedAt = timestamppb.New(*t.ClosedAt)
+	}
+	return item
 }
