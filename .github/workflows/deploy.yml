@@ -1,0 +1,296 @@
+name: NexusMart CD Deploy
+
+# Manual trigger only to preserve Actions quota (see AGENTS.md):
+#   gh workflow run deploy.yml -f environment=staging -f service=all
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target deployment environment (production runs staging first, then awaits approval)"
+        type: choice
+        default: staging
+        options:
+          - staging
+          - production
+      service:
+        description: "Service to deploy ('all' deploys all 14 services)"
+        type: choice
+        default: all
+        options:
+          - all
+          - gateway
+          - user
+          - product
+          - cart
+          - promotion
+          - order
+          - payment
+          - shipping
+          - notification
+          - search
+          - chat
+          - assistant
+          - aiops
+          - web
+      image_tag:
+        description: "Image tag to build/deploy (leave empty to use short commit SHA)"
+        type: string
+        default: ""
+      push_images:
+        description: "Build, scan with Trivy, and push container images to GHCR"
+        type: boolean
+        default: true
+      dry_run:
+        description: "Run Helm dry-run validation without mutating the target cluster"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: cd-${{ inputs.environment }}-${{ inputs.service }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Helm Charts & Deploy Scripts
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+      matrix: ${{ steps.meta.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve image tag and target service matrix
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          INPUT_SERVICE: ${{ inputs.service }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG}"
+          if [[ -z "${TAG}" ]]; then
+            TAG="sha-${GITHUB_SHA::7}"
+          fi
+          if ! [[ "${TAG}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::Invalid image_tag '${TAG}'"
+            exit 1
+          fi
+          echo "image_tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          ALL_TARGETS='[
+            {"service":"gateway","dockerfile":"services/gateway/Dockerfile"},
+            {"service":"user","dockerfile":"services/user/Dockerfile"},
+            {"service":"product","dockerfile":"services/product/Dockerfile"},
+            {"service":"cart","dockerfile":"services/cart/Dockerfile"},
+            {"service":"promotion","dockerfile":"services/promotion/Dockerfile"},
+            {"service":"order","dockerfile":"services/order/Dockerfile"},
+            {"service":"payment","dockerfile":"services/payment/Dockerfile"},
+            {"service":"shipping","dockerfile":"services/shipping/Dockerfile"},
+            {"service":"notification","dockerfile":"services/notification/Dockerfile"},
+            {"service":"search","dockerfile":"services/search/Dockerfile"},
+            {"service":"chat","dockerfile":"services/chat/Dockerfile"},
+            {"service":"assistant","dockerfile":"services/assistant/Dockerfile"},
+            {"service":"aiops","dockerfile":"services/aiops/Dockerfile"},
+            {"service":"web","dockerfile":"web/Dockerfile"}
+          ]'
+
+          if [[ "${INPUT_SERVICE}" == "all" ]]; then
+            MATRIX="$(printf '%s' "${ALL_TARGETS}" | jq -c '{include: .}')"
+          else
+            MATRIX="$(printf '%s' "${ALL_TARGETS}" | jq -c --arg svc "${INPUT_SERVICE}" '{include: [.[] | select(.service == $svc)]}')"
+          fi
+          echo "matrix=${MATRIX}" >> "$GITHUB_OUTPUT"
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+
+      - name: Install kubeconform
+        run: |
+          KUBECONFORM_VERSION=v0.6.7
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin kubeconform
+
+      - name: Lint Helm charts, K8s manifests, and deploy scripts
+        run: ./deploy/k8s/scripts/lint.sh
+
+  build-and-push:
+    name: Build, Scan & Push (${{ matrix.service }})
+    needs: validate
+    if: inputs.push_images == true
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.validate.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image locally for Trivy vulnerability scan
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: false
+          load: true
+          tags: ghcr.io/${{ github.repository_owner }}/nexusmart/${{ matrix.service }}:${{ needs.validate.outputs.image_tag }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      - name: Scan image with Trivy (fail on fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: "v0.76.2"
+          scan-type: "image"
+          image-ref: "ghcr.io/${{ github.repository_owner }}/nexusmart/${{ matrix.service }}:${{ needs.validate.outputs.image_tag }}"
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL,HIGH"
+
+      - name: Push scanned image to GHCR
+        if: inputs.dry_run == false
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/nexusmart/${{ matrix.service }}:${{ needs.validate.outputs.image_tag }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+
+  deploy-staging:
+    name: Deploy to Staging (nexusmart-staging)
+    needs: [validate, build-and-push]
+    if: always() && needs.validate.result == 'success' && (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.31.2
+
+      - name: Configure kubeconfig (staging)
+        id: kube
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_STAGING }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${KUBECONFIG_B64}" ]]; then
+            if [[ "${DRY_RUN}" == "true" ]]; then
+              echo "offline_template=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::KUBECONFIG_STAGING not configured; running offline helm template verification."
+              exit 0
+            fi
+            echo "::error::KUBECONFIG_STAGING secret is required to deploy to staging."
+            exit 1
+          fi
+          mkdir -p "${HOME}/.kube"
+          printf '%s' "${KUBECONFIG_B64}" | base64 -d > "${HOME}/.kube/config"
+          chmod 600 "${HOME}/.kube/config"
+          echo "offline_template=false" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy staging release (atomic rolling update)
+        env:
+          ENV: staging
+          SERVICE: ${{ inputs.service }}
+          IMAGE_TAG: ${{ needs.validate.outputs.image_tag }}
+          IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}/nexusmart
+          DRY_RUN: ${{ inputs.dry_run }}
+          OFFLINE_TEMPLATE: ${{ steps.kube.outputs.offline_template }}
+        run: |
+          set -euo pipefail
+          if [[ "${OFFLINE_TEMPLATE}" == "true" ]]; then
+            if [[ "${SERVICE}" == "all" ]]; then
+              ./deploy/k8s/scripts/lint.sh
+            else
+              helm template "${SERVICE}" "deploy/helm/${SERVICE}" \
+                --namespace nexusmart-staging \
+                -f "deploy/helm/${SERVICE}/values-staging.yaml" \
+                --set "image.repository=${IMAGE_REGISTRY}/${SERVICE}" \
+                --set "image.tag=${IMAGE_TAG}" >/dev/null
+            fi
+            exit 0
+          fi
+          ./deploy/k8s/scripts/deploy.sh
+
+  deploy-production:
+    name: Deploy to Production (nexusmart-production)
+    needs: [validate, build-and-push, deploy-staging]
+    if: always() && inputs.environment == 'production' && needs.validate.result == 'success' && needs.deploy-staging.result == 'success' && (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped')
+    runs-on: ubuntu-latest
+    # Configure required reviewers on the 'production' GitHub Environment for manual approval (UC-OPS05).
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.31.2
+
+      - name: Configure kubeconfig (production)
+        id: kube
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_PRODUCTION }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${KUBECONFIG_B64}" ]]; then
+            if [[ "${DRY_RUN}" == "true" ]]; then
+              echo "offline_template=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::KUBECONFIG_PRODUCTION not configured; running offline helm template verification."
+              exit 0
+            fi
+            echo "::error::KUBECONFIG_PRODUCTION secret is required to deploy to production."
+            exit 1
+          fi
+          mkdir -p "${HOME}/.kube"
+          printf '%s' "${KUBECONFIG_B64}" | base64 -d > "${HOME}/.kube/config"
+          chmod 600 "${HOME}/.kube/config"
+          echo "offline_template=false" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy production release (atomic rolling update)
+        env:
+          ENV: production
+          SERVICE: ${{ inputs.service }}
+          IMAGE_TAG: ${{ needs.validate.outputs.image_tag }}
+          IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}/nexusmart
+          DRY_RUN: ${{ inputs.dry_run }}
+          OFFLINE_TEMPLATE: ${{ steps.kube.outputs.offline_template }}
+        run: |
+          set -euo pipefail
+          if [[ "${OFFLINE_TEMPLATE}" == "true" ]]; then
+            if [[ "${SERVICE}" == "all" ]]; then
+              ./deploy/k8s/scripts/lint.sh
+            else
+              helm template "${SERVICE}" "deploy/helm/${SERVICE}" \
+                --namespace nexusmart-production \
+                -f "deploy/helm/${SERVICE}/values-production.yaml" \
+                --set "image.repository=${IMAGE_REGISTRY}/${SERVICE}" \
+                --set "image.tag=${IMAGE_TAG}" >/dev/null
+            fi
+            exit 0
+          fi
+          ./deploy/k8s/scripts/deploy.sh
