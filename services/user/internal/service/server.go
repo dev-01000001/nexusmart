@@ -274,6 +274,27 @@ func (s *Server) resolveOwnerUserID(ctx context.Context, requestedUserID string)
 	return target, nil
 }
 
+func (s *Server) cleanupPendingRegistration(ctx context.Context, userID, email string) {
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if email != "" && s.sec != nil {
+		if delErr := s.sec.DeleteOTP(cleanupCtx, email); delErr != nil {
+			s.log.WarnContext(cleanupCtx, "register rollback: failed to delete otp",
+				slog.String("user_id", userID),
+				slog.String("error", delErr.Error()),
+			)
+		}
+	}
+	if userID != "" {
+		if _, delErr := s.store.DeletePendingUserByID(cleanupCtx, userID); delErr != nil {
+			s.log.WarnContext(cleanupCtx, "register rollback: failed to delete pending user",
+				slog.String("user_id", userID),
+				slog.String("error", delErr.Error()),
+			)
+		}
+	}
+}
+
 func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*userv1.RegisterResponse, error) {
 	fullName := strings.TrimSpace(req.GetFullName())
 	email := normalizeEmail(req.GetEmail())
@@ -298,9 +319,15 @@ func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*us
 		phone = canon
 	}
 
+	if s.sec == nil {
+		s.log.ErrorContext(ctx, "register: security store is unavailable")
+		return nil, status.Error(codes.Unavailable, "registration service temporarily unavailable")
+	}
+
 	if _, err := s.store.GetUserByEmail(ctx, email); err == nil {
 		return nil, status.Error(codes.AlreadyExists, "email is already registered")
 	} else if !isNotFoundErr(err) {
+		s.log.ErrorContext(ctx, "register: failed to check email uniqueness", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to check email uniqueness")
 	}
 
@@ -308,12 +335,14 @@ func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*us
 		if _, err := s.store.GetUserByPhone(ctx, phone); err == nil {
 			return nil, status.Error(codes.AlreadyExists, "phone is already registered")
 		} else if !isNotFoundErr(err) {
+			s.log.ErrorContext(ctx, "register: failed to check phone uniqueness", slog.String("error", err.Error()))
 			return nil, status.Error(codes.Internal, "failed to check phone uniqueness")
 		}
 	}
 
 	hash, err := s.hasher.Hash(plainPassword)
 	if err != nil {
+		s.log.ErrorContext(ctx, "register: failed to hash password", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to hash password")
 	}
 
@@ -332,19 +361,24 @@ func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*us
 		if isUniqueViolation(err) {
 			return nil, status.Error(codes.AlreadyExists, "email or phone already registered")
 		}
+		s.log.ErrorContext(ctx, "register: failed to create user", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to create user")
 	}
 
 	otpCode, err := generateOTP()
 	if err != nil {
+		s.log.ErrorContext(ctx, "register: failed to generate otp", slog.String("user_id", created.ID), slog.String("error", err.Error()))
+		s.cleanupPendingRegistration(ctx, created.ID, "")
 		return nil, status.Error(codes.Internal, "failed to generate otp")
 	}
 	if err := s.sec.SaveOTP(ctx, email, otpCode, s.opts.OTPTTL); err != nil {
-		return nil, status.Error(codes.Internal, "failed to persist otp")
+		s.log.ErrorContext(ctx, "register: failed to persist otp", slog.String("user_id", created.ID), slog.String("error", err.Error()))
+		s.cleanupPendingRegistration(ctx, created.ID, "")
+		return nil, status.Error(codes.Unavailable, "registration service temporarily unavailable")
 	}
 
 	if s.pub != nil {
-		expiresAt := time.Now().UTC().Add(s.opts.OTPTTL).Format(time.RFC3339)
+		expiresAt := s.now().Add(s.opts.OTPTTL).Format(time.RFC3339)
 		if err := s.pub.PublishUserRegistered(ctx, events.UserRegisteredPayload{
 			UserID:    created.ID,
 			Email:     created.Email,
@@ -353,7 +387,8 @@ func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*us
 			ExpiresAt: expiresAt,
 		}); err != nil {
 			s.log.ErrorContext(ctx, "failed to publish user.registered", slog.String("user_id", created.ID), slog.String("error", err.Error()))
-			return nil, status.Error(codes.Internal, "failed to emit registration event")
+			s.cleanupPendingRegistration(ctx, created.ID, email)
+			return nil, status.Error(codes.Unavailable, "failed to emit registration event")
 		}
 	}
 
@@ -371,12 +406,17 @@ func (s *Server) VerifyOTP(ctx context.Context, req *userv1.VerifyOTPRequest) (*
 	if !isValidEmail(email) || otp == "" {
 		return nil, status.Error(codes.InvalidArgument, "email and otp are required")
 	}
+	if s.sec == nil {
+		s.log.ErrorContext(ctx, "verify_otp: security store is unavailable")
+		return nil, status.Error(codes.Unavailable, "otp verification temporarily unavailable")
+	}
 
 	user, err := s.store.GetUserByEmail(ctx, email)
 	if err != nil {
 		if isNotFoundErr(err) {
 			return nil, status.Error(codes.InvalidArgument, errMsgInvalidOrExpiredOTP)
 		}
+		s.log.ErrorContext(ctx, "verify_otp: failed to lookup user", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to lookup user")
 	}
 	if user.Status != StatusPendingVerification {
@@ -389,7 +429,8 @@ func (s *Server) VerifyOTP(ctx context.Context, req *userv1.VerifyOTPRequest) (*
 			// Return identical 400 error even when the 5th failure deletes the OTP so email state cannot be enumerated.
 			return nil, status.Error(codes.InvalidArgument, errMsgInvalidOrExpiredOTP)
 		default:
-			return nil, status.Error(codes.Internal, "failed to verify otp")
+			s.log.ErrorContext(ctx, "verify_otp: failed to verify otp in security store", slog.String("user_id", user.ID), slog.String("error", err.Error()))
+			return nil, status.Error(codes.Unavailable, "failed to verify otp")
 		}
 	}
 
@@ -398,6 +439,7 @@ func (s *Server) VerifyOTP(ctx context.Context, req *userv1.VerifyOTPRequest) (*
 		PhoneVerified: user.PhoneVerified,
 	})
 	if err != nil {
+		s.log.ErrorContext(ctx, "verify_otp: failed to activate user", slog.String("user_id", user.ID), slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to activate user")
 	}
 
@@ -413,12 +455,17 @@ func (s *Server) ResendOTP(ctx context.Context, req *userv1.ResendOTPRequest) (*
 	if !isValidEmail(email) {
 		return nil, status.Error(codes.InvalidArgument, "valid email is required")
 	}
+	if s.sec == nil {
+		s.log.ErrorContext(ctx, "resend_otp: security store is unavailable")
+		return nil, status.Error(codes.Unavailable, "otp resend temporarily unavailable")
+	}
 
 	if err := s.sec.IncrementOTPResend(ctx, email, s.opts.OTPMaxResends); err != nil {
 		if errors.Is(err, security.ErrOTPResendLimitReached) {
 			return nil, status.Error(codes.ResourceExhausted, err.Error())
 		}
-		return nil, status.Error(codes.Internal, "failed to track otp resend")
+		s.log.ErrorContext(ctx, "resend_otp: failed to track otp resend", slog.String("error", err.Error()))
+		return nil, status.Error(codes.Unavailable, "failed to track otp resend")
 	}
 
 	user, err := s.store.GetUserByEmail(ctx, email)
@@ -426,6 +473,7 @@ func (s *Server) ResendOTP(ctx context.Context, req *userv1.ResendOTPRequest) (*
 		if isNotFoundErr(err) {
 			return &userv1.ResendOTPResponse{Sent: true}, nil
 		}
+		s.log.ErrorContext(ctx, "resend_otp: failed to lookup user", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to lookup user")
 	}
 	if user.Status != StatusPendingVerification {
@@ -434,10 +482,12 @@ func (s *Server) ResendOTP(ctx context.Context, req *userv1.ResendOTPRequest) (*
 
 	otpCode, err := generateOTP()
 	if err != nil {
+		s.log.ErrorContext(ctx, "resend_otp: failed to generate otp", slog.String("user_id", user.ID), slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to generate otp")
 	}
 	if err := s.sec.SaveOTP(ctx, email, otpCode, s.opts.OTPTTL); err != nil {
-		return nil, status.Error(codes.Internal, "failed to save otp")
+		s.log.ErrorContext(ctx, "resend_otp: failed to save otp", slog.String("user_id", user.ID), slog.String("error", err.Error()))
+		return nil, status.Error(codes.Unavailable, "failed to save otp")
 	}
 
 	if s.pub != nil {
@@ -451,7 +501,12 @@ func (s *Server) ResendOTP(ctx context.Context, req *userv1.ResendOTPRequest) (*
 			IsResend:  true,
 		}); err != nil {
 			s.log.ErrorContext(ctx, "failed to publish resent otp event", slog.String("user_id", user.ID), slog.String("error", err.Error()))
-			return nil, status.Error(codes.Internal, "failed to emit otp event")
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			if delErr := s.sec.DeleteOTP(cleanupCtx, email); delErr != nil {
+				s.log.WarnContext(cleanupCtx, "resend_otp rollback: failed to delete otp", slog.String("user_id", user.ID), slog.String("error", delErr.Error()))
+			}
+			cancel()
+			return nil, status.Error(codes.Unavailable, "failed to emit otp event")
 		}
 	}
 
@@ -463,11 +518,16 @@ func (s *Server) ForgotPassword(ctx context.Context, req *userv1.ForgotPasswordR
 	if !isValidEmail(email) {
 		return nil, status.Error(codes.InvalidArgument, "valid email is required")
 	}
+	if s.sec == nil {
+		s.log.ErrorContext(ctx, "forgot_password: security store is unavailable")
+		return nil, status.Error(codes.Unavailable, "password reset temporarily unavailable")
+	}
 
 	if err := s.sec.IncrementPasswordResetRequest(ctx, email, s.opts.PasswordResetMaxPerHour, s.opts.PasswordResetRateWindow); err != nil {
 		if errors.Is(err, security.ErrPasswordResetLimitReached) {
 			return nil, status.Error(codes.ResourceExhausted, err.Error())
 		}
+		s.log.ErrorContext(ctx, "forgot_password: failed to check rate limit", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Unavailable, "failed to check password reset rate limit")
 	}
 
@@ -476,6 +536,7 @@ func (s *Server) ForgotPassword(ctx context.Context, req *userv1.ForgotPasswordR
 		if isNotFoundErr(err) {
 			return &userv1.ForgotPasswordResponse{Sent: true}, nil
 		}
+		s.log.ErrorContext(ctx, "forgot_password: failed to lookup user", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to lookup user")
 	}
 	if user.Status != StatusActive {
@@ -484,6 +545,7 @@ func (s *Server) ForgotPassword(ctx context.Context, req *userv1.ForgotPasswordR
 
 	resetPlain, resetHash, err := generateOpaqueToken()
 	if err != nil {
+		s.log.ErrorContext(ctx, "forgot_password: failed to generate token", slog.String("user_id", user.ID), slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to generate password reset token")
 	}
 	resetID := uuid.NewString()
@@ -511,6 +573,7 @@ func (s *Server) ForgotPassword(ctx context.Context, req *userv1.ForgotPasswordR
 		})
 	})
 	if err != nil {
+		s.log.ErrorContext(ctx, "forgot_password: failed to persist password reset request", slog.String("user_id", user.ID), slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to persist password reset request")
 	}
 
@@ -631,6 +694,7 @@ func (s *Server) ResetPassword(ctx context.Context, req *userv1.ResetPasswordReq
 		if _, ok := status.FromError(err); ok {
 			return nil, err
 		}
+		s.log.ErrorContext(ctx, "reset_password: failed to reset password", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to reset password")
 	}
 
@@ -653,10 +717,15 @@ func (s *Server) Login(ctx context.Context, req *userv1.LoginRequest) (*userv1.L
 	if !isValidEmail(email) || plainPassword == "" {
 		return nil, status.Error(codes.InvalidArgument, "email and password are required")
 	}
+	if s.sec == nil {
+		s.log.ErrorContext(ctx, "login: security store is unavailable")
+		return nil, status.Error(codes.Unavailable, "login service temporarily unavailable")
+	}
 
 	locked, err := s.sec.IsLoginLocked(ctx, email)
 	if err != nil {
-		return nil, status.Error(codes.Internal, "failed to check login lock status")
+		s.log.ErrorContext(ctx, "login: failed to check login lock status", slog.String("error", err.Error()))
+		return nil, status.Error(codes.Unavailable, "failed to check login lock status")
 	}
 	if locked {
 		return nil, status.Error(codes.ResourceExhausted, "account temporarily locked due to too many failed login attempts")
@@ -672,6 +741,7 @@ func (s *Server) Login(ctx context.Context, req *userv1.LoginRequest) (*userv1.L
 			}
 			return nil, status.Error(codes.Unauthenticated, "invalid email or password")
 		}
+		s.log.ErrorContext(ctx, "login: failed to lookup user", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to lookup user")
 	}
 
@@ -743,18 +813,24 @@ func (s *Server) Login(ctx context.Context, req *userv1.LoginRequest) (*userv1.L
 
 		tok, _, _, signErr := s.authMgr.SignAccessToken(u.ID, u.Role, effectiveSellerShopID(u))
 		if signErr != nil {
+			s.log.ErrorContext(ctx, "login: failed to sign access token", slog.String("user_id", u.ID), slog.String("error", signErr.Error()))
 			return status.Error(codes.Internal, "failed to sign access token")
 		}
 		rPlain, rHash, genErr := generateOpaqueToken()
 		if genErr != nil {
+			s.log.ErrorContext(ctx, "login: failed to generate refresh token", slog.String("user_id", u.ID), slog.String("error", genErr.Error()))
 			return status.Error(codes.Internal, "failed to generate refresh token")
 		}
+		now := s.now()
 		if _, txErr = q.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
-			ID:        uuid.NewString(),
-			UserID:    u.ID,
-			FamilyID:  uuid.NewString(),
-			TokenHash: rHash,
-			ExpiresAt: s.now().Add(s.opts.RefreshTTL),
+			ID:         uuid.NewString(),
+			UserID:     u.ID,
+			FamilyID:   uuid.NewString(),
+			TokenHash:  rHash,
+			ExpiresAt:  now.Add(s.opts.RefreshTTL),
+			UserAgent:  sanitizeUserAgent(req.GetUserAgent()),
+			IPAddress:  rawIP,
+			LastUsedAt: now,
 		}); txErr != nil {
 			return txErr
 		}
@@ -778,6 +854,7 @@ func (s *Server) Login(ctx context.Context, req *userv1.LoginRequest) (*userv1.L
 			}
 			return nil, err
 		}
+		s.log.ErrorContext(ctx, "login: failed to issue login session", slog.String("user_id", user.ID), slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to issue login session")
 	}
 
@@ -803,6 +880,7 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 		if isNotFoundErr(err) {
 			return nil, status.Error(codes.Unauthenticated, "invalid refresh token")
 		}
+		s.log.ErrorContext(ctx, "refresh_token: failed to lookup refresh token", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to lookup refresh token")
 	}
 
@@ -826,6 +904,7 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 
 	newPlain, newHash, err := generateOpaqueToken()
 	if err != nil {
+		s.log.ErrorContext(ctx, "refresh_token: failed to generate refresh token", slog.String("user_id", existing.UserID), slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to generate refresh token")
 	}
 	newID := uuid.NewString()
@@ -857,14 +936,27 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 
 		tok, _, _, signErr := s.authMgr.SignAccessToken(user.ID, user.Role, effectiveSellerShopID(user))
 		if signErr != nil {
+			s.log.ErrorContext(ctx, "refresh_token: failed to sign access token", slog.String("user_id", user.ID), slog.String("error", signErr.Error()))
 			return status.Error(codes.Internal, "failed to sign access token")
 		}
+		ua := sanitizeUserAgent(req.GetUserAgent())
+		if ua == "" {
+			ua = existing.UserAgent
+		}
+		ip := auditIPFromContext(ctx, nil, "")
+		if ip == "" {
+			ip = existing.IPAddress
+		}
+		now := s.now()
 		if _, txErr = q.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
-			ID:        newID,
-			UserID:    user.ID,
-			FamilyID:  existing.FamilyID,
-			TokenHash: newHash,
-			ExpiresAt: s.now().Add(s.opts.RefreshTTL),
+			ID:         newID,
+			UserID:     user.ID,
+			FamilyID:   existing.FamilyID,
+			TokenHash:  newHash,
+			ExpiresAt:  now.Add(s.opts.RefreshTTL),
+			UserAgent:  ua,
+			IPAddress:  ip,
+			LastUsedAt: now,
 		}); txErr != nil {
 			return txErr
 		}
@@ -886,6 +978,7 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 		if _, ok := status.FromError(err); ok {
 			return nil, err
 		}
+		s.log.ErrorContext(ctx, "refresh_token: failed to rotate refresh token", slog.String("user_id", existing.UserID), slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to rotate refresh token")
 	}
 
@@ -1408,6 +1501,7 @@ func (s *Server) RegisterShop(ctx context.Context, req *userv1.RegisterShopReque
 		if _, ok := status.FromError(err); ok {
 			return nil, err
 		}
+		s.log.ErrorContext(ctx, "register_shop: failed to register shop", slog.String("owner_user_id", ownerID), slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to register shop")
 	}
 

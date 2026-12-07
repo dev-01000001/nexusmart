@@ -274,6 +274,21 @@ func (t *memTx) CreateUser(ctx context.Context, arg db.CreateUserParams) (db.Use
 	return u, err
 }
 
+func (t *memTx) DeletePendingUserByID(ctx context.Context, id string) (int64, error) {
+	t.mu.Lock()
+	prev, hadPrev := t.users[id]
+	t.mu.Unlock()
+	rows, err := t.memStore.DeletePendingUserByID(ctx, id)
+	if err == nil && rows > 0 && hadPrev {
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			t.users[id] = prev
+			t.mu.Unlock()
+		})
+	}
+	return rows, err
+}
+
 func (t *memTx) SuspendShop(ctx context.Context, arg db.SuspendShopParams) (db.Shop, error) {
 	t.lockShop(arg.ID)
 	t.mu.Lock()
@@ -429,6 +444,22 @@ func (t *memTx) UpdateUserPassword(ctx context.Context, arg db.UpdateUserPasswor
 	prev, hadPrev := t.users[arg.ID]
 	t.mu.Unlock()
 	u, err := t.memStore.UpdateUserPassword(ctx, arg)
+	if err == nil && hadPrev {
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			t.users[arg.ID] = prev
+			t.mu.Unlock()
+		})
+	}
+	return u, err
+}
+
+func (t *memTx) UpdateUserEmail(ctx context.Context, arg db.UpdateUserEmailParams) (db.User, error) {
+	t.lockExcl(arg.ID)
+	t.mu.Lock()
+	prev, hadPrev := t.users[arg.ID]
+	t.mu.Unlock()
+	u, err := t.memStore.UpdateUserEmail(ctx, arg)
 	if err == nil && hadPrev {
 		t.undo = append(t.undo, func() {
 			t.mu.Lock()
@@ -994,6 +1025,17 @@ func (m *memStore) CreateUser(_ context.Context, arg db.CreateUserParams) (db.Us
 	return u, nil
 }
 
+func (m *memStore) DeletePendingUserByID(_ context.Context, id string) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.users[id]
+	if !ok || u.Status != StatusPendingVerification {
+		return 0, nil
+	}
+	delete(m.users, id)
+	return 1, nil
+}
+
 func (m *memStore) GetUserByID(_ context.Context, id string) (db.User, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1225,16 +1267,90 @@ func (m *memStore) CountUsers(ctx context.Context, arg db.CountUsersParams) (int
 func (m *memStore) CreateRefreshToken(_ context.Context, arg db.CreateRefreshTokenParams) (db.RefreshToken, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	lastUsed := arg.LastUsedAt
+	if lastUsed.IsZero() {
+		lastUsed = time.Now().UTC()
+	}
 	rt := db.RefreshToken{
-		ID:        arg.ID,
-		UserID:    arg.UserID,
-		FamilyID:  arg.FamilyID,
-		TokenHash: arg.TokenHash,
-		ExpiresAt: arg.ExpiresAt,
-		CreatedAt: time.Now().UTC(),
+		ID:         arg.ID,
+		UserID:     arg.UserID,
+		FamilyID:   arg.FamilyID,
+		TokenHash:  arg.TokenHash,
+		ExpiresAt:  arg.ExpiresAt,
+		UserAgent:  arg.UserAgent,
+		IPAddress:  arg.IPAddress,
+		LastUsedAt: lastUsed,
+		CreatedAt:  time.Now().UTC(),
 	}
 	m.refreshTokens[rt.ID] = rt
 	return rt, nil
+}
+
+func (m *memStore) UpdateUserEmail(_ context.Context, arg db.UpdateUserEmailParams) (db.User, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.users[arg.ID]
+	if !ok {
+		return db.User{}, pgx.ErrNoRows
+	}
+	for id, other := range m.users {
+		if id != arg.ID && strings.EqualFold(other.Email, arg.Email) {
+			return db.User{}, &pgconn.PgError{Code: "23505"}
+		}
+	}
+	u.Email = arg.Email
+	u.UpdatedAt = time.Now().UTC()
+	m.users[arg.ID] = u
+	return u, nil
+}
+
+func (m *memStore) ListActiveUserSessions(_ context.Context, userID string) ([]db.RefreshToken, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := time.Now().UTC()
+	out := make([]db.RefreshToken, 0)
+	for _, rt := range m.refreshTokens {
+		if rt.UserID == userID && rt.RevokedAt == nil && rt.ExpiresAt.After(now) {
+			out = append(out, rt)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].LastUsedAt.Equal(out[j].LastUsedAt) {
+			return out[i].LastUsedAt.After(out[j].LastUsedAt)
+		}
+		return out[i].CreatedAt.After(out[j].CreatedAt)
+	})
+	return out, nil
+}
+
+func (m *memStore) RevokeUserSessionByFamily(_ context.Context, arg db.RevokeUserSessionByFamilyParams) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := time.Now().UTC()
+	var count int64
+	for id, rt := range m.refreshTokens {
+		if rt.UserID == arg.UserID && rt.FamilyID == arg.FamilyID && rt.RevokedAt == nil {
+			rt.RevokedAt = &now
+			m.refreshTokens[id] = rt
+			count++
+		}
+	}
+	return count, nil
+}
+
+func (m *memStore) RevokeOtherUserSessions(_ context.Context, arg db.RevokeOtherUserSessionsParams) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := time.Now().UTC()
+	var count int64
+	for id, rt := range m.refreshTokens {
+		if rt.UserID == arg.UserID && rt.FamilyID != arg.FamilyID && rt.RevokedAt == nil {
+			rt.RevokedAt = &now
+			m.refreshTokens[id] = rt
+			count++
+		}
+	}
+	return count, nil
 }
 
 func (m *memStore) GetRefreshTokenByHash(_ context.Context, tokenHash string) (db.RefreshToken, error) {
@@ -3214,6 +3330,14 @@ type memPhoneRate struct {
 	expiresAt time.Time
 }
 
+type memEmailOTP struct {
+	newEmail     string
+	currentEmail string
+	code         string
+	attempts     int
+	expiresAt    time.Time
+}
+
 type memSecurity struct {
 	mu                   sync.Mutex
 	otps                 map[string]memOTP
@@ -3221,6 +3345,9 @@ type memSecurity struct {
 	phoneOTPs            map[string]memPhoneOTP
 	phoneCooldowns       map[string]time.Time
 	phoneHourly          map[string]memPhoneRate
+	emailOTPs            map[string]memEmailOTP
+	emailCooldowns       map[string]time.Time
+	emailHourly          map[string]memPhoneRate
 	pwdResetReqs         map[string]memPwdResetRate
 	loginFails           map[string]int
 	loginLocks           map[string]time.Time
@@ -3237,6 +3364,10 @@ type memSecurity struct {
 	savePhoneOTPErr      error
 	verifyPhoneOTPErr    error
 	deletePhoneOTPErr    error
+	saveEmailOTPErr      error
+	verifyEmailOTPErr    error
+	saveOTPErr           error
+	deleteOTPErr         error
 	onGetRevokedBefore   func(userID string)
 }
 
@@ -3247,6 +3378,9 @@ func newMemSecurity() *memSecurity {
 		phoneOTPs:        make(map[string]memPhoneOTP),
 		phoneCooldowns:   make(map[string]time.Time),
 		phoneHourly:      make(map[string]memPhoneRate),
+		emailOTPs:        make(map[string]memEmailOTP),
+		emailCooldowns:   make(map[string]time.Time),
+		emailHourly:      make(map[string]memPhoneRate),
 		pwdResetReqs:     make(map[string]memPwdResetRate),
 		loginFails:       make(map[string]int),
 		loginLocks:       make(map[string]time.Time),
@@ -3268,7 +3402,20 @@ func (s *memSecurity) now() time.Time {
 func (s *memSecurity) SaveOTP(_ context.Context, email, code string, ttl time.Duration) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.saveOTPErr != nil {
+		return s.saveOTPErr
+	}
 	s.otps[normalizeEmail(email)] = memOTP{code: code, expiresAt: time.Now().UTC().Add(ttl)}
+	return nil
+}
+
+func (s *memSecurity) DeleteOTP(_ context.Context, email string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.deleteOTPErr != nil {
+		return s.deleteOTPErr
+	}
+	delete(s.otps, normalizeEmail(email))
 	return nil
 }
 
@@ -3582,15 +3729,131 @@ func (s *memSecurity) IsTokenRevoked(_ context.Context, userID, jti string, issu
 
 func (s *memSecurity) Ping(_ context.Context) error { return nil }
 
+func (s *memSecurity) SaveEmailOTP(
+	ctx context.Context,
+	userID, newEmail, currentEmail, code string,
+	ttl, cooldown time.Duration,
+	maxPerHour int,
+	window time.Duration,
+) (time.Duration, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.saveEmailOTPErr != nil {
+		return 0, s.saveEmailOTPErr
+	}
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	if maxPerHour <= 0 {
+		maxPerHour = 5
+	}
+	if window <= 0 {
+		window = time.Hour
+	}
+	k := strings.TrimSpace(userID)
+	now := s.now()
+	if exp, ok := s.emailCooldowns[k]; ok && now.Before(exp) {
+		return exp.Sub(now), security.ErrEmailOTPCooldown
+	}
+	rate, ok := s.emailHourly[k]
+	if !ok || !now.Before(rate.expiresAt) {
+		rate = memPhoneRate{count: 0, expiresAt: now.Add(window)}
+	}
+	if rate.count >= maxPerHour {
+		return rate.expiresAt.Sub(now), security.ErrEmailOTPRateLimitReached
+	}
+	rate.count++
+	s.emailHourly[k] = rate
+	s.emailOTPs[k] = memEmailOTP{
+		newEmail:     normalizeEmail(newEmail),
+		currentEmail: normalizeEmail(currentEmail),
+		code:         strings.TrimSpace(code),
+		attempts:     0,
+		expiresAt:    now.Add(ttl),
+	}
+	if cooldown > 0 {
+		s.emailCooldowns[k] = now.Add(cooldown)
+	}
+	return 0, nil
+}
+
+func (s *memSecurity) VerifyEmailOTP(ctx context.Context, userID, newEmail, currentEmail, code string, maxAttempts int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.verifyEmailOTPErr != nil {
+		return s.verifyEmailOTPErr
+	}
+	if maxAttempts <= 0 {
+		maxAttempts = 5
+	}
+	k := strings.TrimSpace(userID)
+	entry, ok := s.emailOTPs[k]
+	if !ok || s.now().After(entry.expiresAt) {
+		delete(s.emailOTPs, k)
+		return security.ErrOTPNotFound
+	}
+	if entry.newEmail == normalizeEmail(newEmail) &&
+		entry.currentEmail == normalizeEmail(currentEmail) &&
+		entry.code == strings.TrimSpace(code) {
+		delete(s.emailOTPs, k)
+		return nil
+	}
+	entry.attempts++
+	if entry.attempts >= maxAttempts {
+		delete(s.emailOTPs, k)
+		return security.ErrOTPTooManyAttempts
+	}
+	s.emailOTPs[k] = entry
+	return security.ErrOTPInvalid
+}
+
+func (s *memSecurity) RollbackEmailOTP(_ context.Context, userID, newEmail, currentEmail, code string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := strings.TrimSpace(userID)
+	entry, ok := s.emailOTPs[k]
+	if ok && entry.newEmail == normalizeEmail(newEmail) &&
+		entry.currentEmail == normalizeEmail(currentEmail) &&
+		entry.code == strings.TrimSpace(code) {
+		delete(s.emailOTPs, k)
+		delete(s.emailCooldowns, k)
+		if rate, rok := s.emailHourly[k]; rok {
+			rate.count--
+			if rate.count <= 0 {
+				delete(s.emailHourly, k)
+			} else {
+				s.emailHourly[k] = rate
+			}
+		}
+	}
+	return nil
+}
+
+func (s *memSecurity) DeleteEmailOTP(_ context.Context, userID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.emailOTPs, strings.TrimSpace(userID))
+	return nil
+}
+
 type memPublisher struct {
 	mu                      sync.Mutex
 	userRegistered          []events.UserRegisteredPayload
 	passwordResetRequested  []events.PasswordResetRequestedPayload
 	shopBankAccountOTP      []events.ShopBankAccountOTPPayload
 	phoneOTPRequested       []events.PhoneOTPRequestedPayload
-	publishPasswordResetErr error
+	emailOTPRequested        []events.EmailOTPRequestedPayload
+	publishUserRegisteredErr error
+	publishPasswordResetErr  error
 	publishBankOTPErr       error
 	publishPhoneOTPErr      error
+	publishEmailOTPErr      error
 	onPublishBankOTP        func(ctx context.Context) error
 	onPublishPhoneOTP       func(ctx context.Context, payload events.PhoneOTPRequestedPayload) error
 }
@@ -3598,6 +3861,9 @@ type memPublisher struct {
 func (p *memPublisher) PublishUserRegistered(_ context.Context, payload events.UserRegisteredPayload) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.publishUserRegisteredErr != nil {
+		return p.publishUserRegisteredErr
+	}
 	p.userRegistered = append(p.userRegistered, payload)
 	return nil
 }
@@ -3647,6 +3913,16 @@ func (p *memPublisher) PublishPhoneOTPRequested(ctx context.Context, payload eve
 		return pubErr
 	}
 	p.phoneOTPRequested = append(p.phoneOTPRequested, payload)
+	return nil
+}
+
+func (p *memPublisher) PublishEmailOTPRequested(_ context.Context, payload events.EmailOTPRequestedPayload) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.publishEmailOTPErr != nil {
+		return p.publishEmailOTPErr
+	}
+	p.emailOTPRequested = append(p.emailOTPRequested, payload)
 	return nil
 }
 

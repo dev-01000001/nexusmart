@@ -33,10 +33,12 @@ const (
 	ActivityCategoryStatus  = "status"
 	ActivityCategoryRole    = "role"
 	ActivityCategoryPhone   = "phone"
+	ActivityCategoryEmail   = "email"
 
 	ActivityEventLoginSucceeded         = "login_succeeded"
 	ActivityEventLoginFailed            = "login_failed"
 	ActivityEventLogout                 = "logout"
+	ActivityEventSessionRevoked         = "session_revoked"
 	ActivityEventPasswordResetRequested = "password_reset_requested"
 	ActivityEventPasswordResetFailed    = "password_reset_failed"
 	ActivityEventPasswordResetCompleted = "password_reset_completed"
@@ -48,6 +50,9 @@ const (
 	ActivityEventPhoneOTPRequested      = "phone_otp_requested"
 	ActivityEventPhoneOTPVerified       = "phone_otp_verified"
 	ActivityEventPhoneOTPFailed         = "phone_otp_failed"
+	ActivityEventEmailOTPRequested      = "email_otp_requested"
+	ActivityEventEmailOTPVerified       = "email_otp_verified"
+	ActivityEventEmailOTPFailed         = "email_otp_failed"
 	ActivityEventShopSuspended          = "shop_suspended"
 	ActivityEventShopUnsuspended        = "shop_unsuspended"
 )
