@@ -60,6 +60,7 @@ func run(serviceName string, log *slog.Logger) error {
 	servicePublicJWKS := env.EnvString("SERVICE_PUBLIC_JWKS", "")
 	allowDevKeys := auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", ""))
 	otelEndpoint := env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+	otelInsecure := env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true)
 	importMaxBytes := env.EnvInt("PRODUCT_IMPORT_MAX_BYTES", server.DefaultProductImportMaxBytes)
 	importMaxRows := env.EnvInt("PRODUCT_IMPORT_MAX_ROWS", server.DefaultProductImportMaxRows)
 
@@ -70,7 +71,7 @@ func run(serviceName string, log *slog.Logger) error {
 	shutdownTelemetry, err := telemetry.Init(ctx, telemetry.Config{
 		ServiceName:  serviceName,
 		OTLPEndpoint: otelEndpoint,
-		Insecure:     true,
+		Insecure:     otelInsecure,
 	})
 	if err != nil {
 		return fmt.Errorf("init telemetry: %w", err)
