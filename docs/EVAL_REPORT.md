@@ -1,6 +1,6 @@
 # Báo cáo Đánh giá Định lượng – NexusMart (`docs/EVAL_REPORT.md`)
 
-- **Ngày đo kiểm cuối:** `2026-11-21` (nhánh `phase-0b`, toàn bộ 11 microservice + AIOps + Gateway + Web + stack Observability đang chạy đồng thời trên Docker Compose với **20.021 sản phẩm** đã đồng bộ vào `product_db`, `search_db` pgvector và Meilisearch).
+- **Ngày đo kiểm định lượng (load/eval/chaos/backup):** `2026-11-21` (nhánh `phase-0b`, 20.021 sản phẩm trên `product_db`, `search_db` pgvector và Meilisearch). **Cập nhật đồng bộ hiện trạng kỹ thuật trên nhánh `main`:** `2026-12-07` (xem mục 3).
 - **Cơ sở đối chiếu:** Toàn bộ 17 hạng mục thuộc cột **"Yêu cầu kỹ thuật và tiêu chí đo"** trong `docs/spec.md` (tương đương tệp đặc tả `NexusMart – Phân công và lộ trình 6 tháng.xlsx`), bổ sung tiêu chí hệ thống Template gian hàng của Swarm T.
 - **Nguyên tắc trung thực:** Mọi con số dưới đây đều đến từ lệnh thực thi thật, có nguồn lệnh/báo cáo kiểm chứng rõ ràng. Mọi tiêu chí mới đạt ở chế độ mock/cục bộ hoặc còn giới hạn hạ tầng/tính năng đều được đánh dấu rõ **Đạt một phần** hoặc **Chưa đạt** kèm nguyên nhân gốc.
 
@@ -11,9 +11,9 @@
 | # | Hạng mục (`docs/spec.md`) | Tổng tiêu chí | Đạt | Đạt một phần | Chưa đạt | Ghi chú trọng yếu |
 |---|---|---:|---:|---:|---:|---|
 | 1 | Kiến trúc tổng thể | 5 | 5 | 0 | 0 | 11 service + AIOps + Gateway + Web; 10 DB riêng; 0 cổng gRPC public |
-| 2 | Ngôn ngữ và nền tảng | 4 | 3 | 1 | 0 | Lint/format/build xanh; 15/15 Dockerfile non-root, 14/15 multi-stage (`PLT-05`) |
+| 2 | Ngôn ngữ và nền tảng | 4 | 4 | 0 | 0 | Lint/format/build xanh; **15/15 Dockerfile multi-stage + UID số non-root** (`PLT-04`/`PLT-05` đã khép 2026-12-07) |
 | 3 | Luồng mua hàng | 4 | 3 | 1 | 0 | Checkout 200 VU máy sạch: Read p95 `38.75 ms`, Checkout p95 `204.95 ms`, `0` 5xx (có 429 theo user/phút); máy tải nặng 0-429 (`PLT-07`) vượt ngưỡng do 1 replica |
-| 4 | Người bán và quản trị | 3 | 2 | 1 | 0 | RBAC 2 lớp + Audit log append-only đạt; chưa có job nền nhập file CSV hàng loạt |
+| 4 | Người bán và quản trị | 3 | 3 | 0 | 0 | RBAC 2 lớp + Audit log append-only + **job nền nhập file CSV sản phẩm (`UC-S13`)** đã cài đặt đầy đủ ở `product` & `/seller/products` |
 | 5 | Thanh toán | 5 | 5 | 0 | 0 | VND số nguyên, sổ cái ghi kép, ZaloPay+VietQR HMAC/replay/10x idempotent, đối soát & chặn mock-key ở prod (`D2`) |
 | 6 | Vận chuyển | 4 | 4 | 0 | 0 | Interface `Carrier` (GHN + GHTK + Mock), circuit breaker, polling dự phòng, mapping 63→34 tỉnh |
 | 7 | Khuyến mãi | 3 | 3 | 0 | 0 | Redis Lua script; 1.000 req / 100 suất → `100/100`, `oversell = 0`; hoàn voucher/xu khi trả hàng |
@@ -49,7 +49,7 @@
 | Go cho 10 service + Gateway; Rust cho Payment + AIOps; TS + Next.js cho Web | 10 Go microservices + `gateway` + `pkg/common` + `tools/catalog-gen` + `evals/assistant`; Rust `services/payment` & `services/aiops`; Next.js `15.5.29` / TS cho `web` (58 routes) | `Makefile`, `web/package.json`, `services/{payment,aiops}/Cargo.toml` | **Đạt** |
 | Protobuf dùng chung sinh code Go & Rust | `buf lint` = **0 lỗi** trên toàn bộ `proto/nexusmart/*` (gồm 11 domain) | `make lint` (`FINAL_GATE_MAKE_LINT_RC=0`) | **Đạt** |
 | Lint & format bắt buộc (`golangci-lint`, `gofmt`, `clippy`, `rustfmt`, eslint/prettier) | `make lint` **EXIT 0** (15 Go modules + `payment` + `aiops`); `tests/e2e` `gofmt` + `golangci-lint` **EXIT 0**; `web`: `eslint` 0 lỗi, `prettier --check` 100% khớp, `tsc --noEmit` 0 lỗi | H Final Gate (`task-430`) | **Đạt** |
-| Image build nhiều giai đoạn, chạy user không phải root | **15/15** Dockerfile chạy non-root (`10/15` UID số `10001:10001`, `3/15` `appuser`, `2/15` `node`); **14/15** multi-stage (riêng `deploy/observability/telegram-relay/Dockerfile` là 1-stage `FROM node:22-alpine` — đã ghi `PLT-05`) | H Final Gate audit 15 Dockerfile + `docs/reports/{f-platform,d-order-depth,k-core-fix}.md` | **Đạt một phần** *(còn `PLT-05`)* |
+| Image build nhiều giai đoạn, chạy user không phải root | **15/15** Dockerfile multi-stage & chạy non-root bằng UID số cố định (`13/13` service backend + `web`: `10001:10001`; `telegram-relay`: `1000:1000`), đã khép `PLT-04` & `PLT-05` (2026-12-07) | Audit 15/15 Dockerfile + `deploy/helm/web/values.yaml` | **Đạt** |
 
 ### 2.3 Luồng mua hàng
 
@@ -66,7 +66,7 @@
 |---|---|---|---|
 | RBAC theo role và theo gian hàng ở cả gateway và service | Kiểm chứng buyer/seller khác shop/admin/ẩn danh bị từ chối `403`/`404` trên site, chat, assistant, returns, complaints, admin config & gRPC trực tiếp | `TestE2E_GRPCTrust_B1`, `17_chat`, `18_assistant`, `19_order_depth`, `20_site_templates`, `tests/e2e-web/03,04,05,06,07,08` | **Đạt** |
 | Audit log chỉ ghi thêm (append-only) cho thao tác quản trị | Trigger DB chặn UPDATE/DELETE, ghi đầy đủ duyệt shop/SP, suspend site, apply template, phân xử khiếu nại | `services/user`, `tests/e2e-web/04`, `docs/reports/t-templates.md` | **Đạt** |
-| Job nền cho nhập file và xử lý hàng loạt | Hiện có CLI nạp hàng loạt `tools/catalog-gen` (20k SP trong `34.3 s`), các background job đối soát/hết hạn/polling/outbox, **nhưng chưa xây dựng UI/endpoint nhập CSV sản phẩm nền cho người bán** | Khảo sát mã nguồn `services/product` & `web/src/app/(seller)` | **Đạt một phần** *(có batch CLI/background workers, chưa có Seller CSV import job)* |
+| Job nền cho nhập file và xử lý hàng loạt | Đã cài đặt đầy đủ job nền nhập file CSV sản phẩm cho người bán (`CreateProductImportJob`, `GetProductImportJob`, `ListProductImportRows`, `ConfirmProductImportJob` + tải file mẫu/file lỗi tại `/api/seller/products/import/*` & `/seller/products`), nhập CSV đối soát COD, xử lý vận đơn hàng loạt, và CLI `tools/catalog-gen` (20k SP trong `34.3 s`) | `proto/nexusmart/product/v1/product.proto`, `web/src/app/api/seller/products/import/` | **Đạt** |
 
 ### 2.5 Thanh toán
 
@@ -193,9 +193,12 @@
 
 *Ghi nhận đã khép ở vòng vá cuối:* `QA-03` và `QA-04` đã được Swarm Q sửa và kiểm chứng xanh (`make e2e` **20/20 PASS**, `make seed` idempotent, `make e2e-web` **41/41 PASS**, Playwright `buyer-flow` **1/1 PASS** — `docs/reports/q-final-fix.md`); `OBS-09`/`OBS-13` phần `services/user` và việc nạp `ZALOPAY_KEY1`/`ZALOPAY_KEY2` cùng kiểm tra fail-fast production trong `deploy/k8s/create-secrets.sh` (khớp `docs/reports/d2-payment-fix.md`) đã được Swarm Z hoàn tất (`docs/reports/z-cleanup.md`).
 
+*Ghi nhận đã khép bổ sung trên nhánh `main` (2026-12-07):*
+- Đã hoàn thiện job nền nhập CSV sản phẩm cho người bán (`UC-S13`), chi trả người bán (`UC-PAY05`), danh mục 34 tỉnh / 3.321 phường xã (QĐ 19/2025), quy mô web hiện tại **63 trang `page.tsx`** và **212 BFF route `/api/*`**, **239 RPC Protobuf**, **101 migration SQL**.
+- Đã khép `PLT-04`, `PLT-05` (**15/15 Dockerfile** multi-stage + UID số non-root), `OBS-13` (`OTEL_EXPORTER_OTLP_INSECURE` trên đủ 11/11 Go service), bổ sung script `deploy/k8s/scripts/deploy.sh` + workflow CD `.github/workflows/deploy.yml` (`workflow_dispatch`, staging → duyệt tay → production) và tuỳ chọn mã hoá + upload S3/SeaweedFS trong `tools/backup/backup.sh`.
+
 Các hạng mục vẫn còn giới hạn/chưa đạt tuyệt đối:
 
 1. **`PLT-07` (Medium — 200 VU checkout không giới hạn 429 trên 1 replica Compose khi máy tải nặng):** Trên máy sạch có rate limit mặc định, checkout 200 VU đạt `Read p95 = 38.75 ms`, `Checkout p95 = 204.95 ms`, `0` lỗi 5xx; để đạt cùng ngưỡng khi gỡ rate limit trên tải ghi đồng thời cực đại, cần chạy multi-replica trên Kubernetes với HPA (`deploy/helm/{gateway,order,search}` đã cấu hình sẵn).
-2. **Job nền nhập file CSV sản phẩm cho người bán (mục 2.4):** Đã có CLI nạp hàng loạt `tools/catalog-gen` và các background workers nghiệp vụ, nhưng chưa có UI/endpoint nhập CSV sản phẩm nền cho người bán.
-3. **Kiểm chứng live với API trả phí (`LLM_MODE=anthropic`, `EMBED_MODE=voyage`, `ZALOPAY_MODE=sandbox`, Telegram thật):** Chưa gọi ra Internet bằng key thật vì không có secret trong môi trường; mọi adapter đều đã có unit test HTTP mock đầy đủ và hướng dẫn chạy live trong `docs/reports/c-assistant.md` & `docs/DEMO.md`.
-4. **Tồn đọng kỹ thuật nhỏ:** `PLT-05` (`deploy/observability/telegram-relay/Dockerfile` 1-stage), `PLT-04` (đổi sang UID số `10001:10001` cho `services/{user,product,search}/Dockerfile` và `1000:1000` cho `web`/`telegram-relay`), `OBS-13` phần `services/product` (dòng fatal stderr khởi động & `OTEL_EXPORTER_OTLP_INSECURE`), và nâng Go toolchain từ `1.22` lên bản hỗ trợ dài hạn (`PLT-06`).
+2. **Kiểm chứng live với API trả phí / sandbox bên ngoài (`LLM_MODE=anthropic`, `EMBED_MODE=voyage`, `ZALOPAY_MODE=sandbox`, payOS/SePay, GHN/GHTK, Telegram thật):** Chưa gọi ra Internet bằng key thật vì không có secret trong môi trường; mọi adapter đều đã có unit test HTTP mock đầy đủ và hướng dẫn chạy live trong `docs/reports/c-assistant.md` & `docs/DEMO.md`.
+3. **Tồn đọng kỹ thuật & tính năng phụ nhỏ:** Nâng Go toolchain từ `1.22` lên bản hỗ trợ dài hạn (`PLT-06`); chưa triển khai cụm K8s cloud thật (ADR-0008 chốt cục bộ `kind`/`k3d`); chưa có Google OAuth (`UC-B11`), danh sách thiết bị/đổi email OTP (`UC-B19`), thông báo offline `chat.message_created` (`UC-B14`) và WAL/PITR cho backup (`UC-OPS09`).
