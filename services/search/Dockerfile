@@ -17,11 +17,12 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/search 
 FROM alpine:3.20
 
 RUN apk add --no-cache ca-certificates wget \
-    && adduser -D -u 10001 appuser
+    && addgroup -g 10001 -S appgroup \
+    && adduser -D -u 10001 -G appgroup -H appuser
 
 COPY --from=builder /out/search /usr/local/bin/search
 
-USER appuser
+USER 10001:10001
 
 EXPOSE 50059 8089
 
