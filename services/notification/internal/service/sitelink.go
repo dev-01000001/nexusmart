@@ -231,6 +231,35 @@ func commonStorefrontShopID(parts []store.OrderParticipant) string {
 	return common
 }
 
+// resolveChatURL returns the absolute storefront URL for a buyer chat notification
+// ("<scheme>://<subdomain>.<RootDomain>[:port]/?chat=<conversationID>"), or "" when the shop has no PUBLISHED site.
+func (s *NotificationService) resolveChatURL(ctx context.Context, shopID, conversationID string) string {
+	shopID = strings.TrimSpace(shopID)
+	conversationID = strings.TrimSpace(conversationID)
+	if s.siteResolver == nil || shopID == "" {
+		return ""
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, s.siteLinks.LookupTimeout)
+	defer cancel()
+	subdomain, err := s.siteResolver.GetSiteSubdomain(lookupCtx, shopID)
+	if err != nil {
+		s.logger.WarnContext(ctx, "failed to resolve site subdomain for chat link",
+			slog.String("shop_id", shopID),
+			slog.String("error", err.Error()),
+		)
+		return ""
+	}
+	host := s.siteLinks.platformHost(subdomain)
+	base := s.siteLinks.sitePathURL(host, "/", "")
+	if base == "" {
+		return ""
+	}
+	if conversationID == "" || strings.ContainsAny(conversationID, "/?#") {
+		return base
+	}
+	return base + "?chat=" + url.QueryEscape(conversationID)
+}
+
 // applyDeliveryOrderLink sets the buyer in-app link and appends the link to the buyer email body.
 // An empty link leaves the notification without a link (no platform page to point to).
 func applyDeliveryOrderLink(d *recipientDelivery, link string) {

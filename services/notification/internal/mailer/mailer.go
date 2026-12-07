@@ -253,6 +253,54 @@ func FormatPhoneOTPEmail(to, fullName, phoneMasked, otp, expiresAt string) Messa
 	}
 }
 
+// FormatEmailChangeOTPEmail formats a Vietnamese email-change OTP message sent to the proposed new address.
+// SECURITY: Never include the OTP code in the Subject header.
+func FormatEmailChangeOTPEmail(to, fullName, otp, expiresAt string) Message {
+	name := strings.TrimSpace(fullName)
+	if name == "" {
+		name = "bạn"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Xin chào %s,\n\n", name)
+	b.WriteString("Bạn vừa yêu cầu thay đổi địa chỉ email cho tài khoản NexusMart sang địa chỉ này.\n")
+	fmt.Fprintf(&b, "Mã xác thực OTP của bạn là: %s\n", strings.TrimSpace(otp))
+	if exp := formatOTPExpiry(expiresAt); exp != "" {
+		fmt.Fprintf(&b, "Mã có hiệu lực đến: %s\n", exp)
+	}
+	b.WriteString("\nVui lòng không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này.\n")
+
+	return Message{
+		To:      to,
+		Subject: "NexusMart - Mã xác thực thay đổi địa chỉ email",
+		Body:    b.String(),
+	}
+}
+
+// FormatEmailChangedAlertEmail formats a Vietnamese security alert sent to the previous email address.
+func FormatEmailChangedAlertEmail(to, fullName, newEmailMasked, changedAt string) Message {
+	name := strings.TrimSpace(fullName)
+	if name == "" {
+		name = "bạn"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Xin chào %s,\n\n", name)
+	if ts := formatOTPExpiry(changedAt); ts != "" {
+		fmt.Fprintf(&b, "Địa chỉ email tài khoản NexusMart của bạn vừa được thay đổi vào lúc %s.\n", ts)
+	} else {
+		b.WriteString("Địa chỉ email tài khoản NexusMart của bạn vừa được thay đổi.\n")
+	}
+	if masked := strings.TrimSpace(newEmailMasked); masked != "" {
+		fmt.Fprintf(&b, "Email mới: %s\n", masked)
+	}
+	b.WriteString("\nNếu không phải bạn thực hiện thay đổi này, vui lòng liên hệ ngay bộ phận chăm sóc khách hàng NexusMart để bảo vệ tài khoản.\n")
+
+	return Message{
+		To:      to,
+		Subject: "NexusMart - Thông báo thay đổi địa chỉ email tài khoản",
+		Body:    b.String(),
+	}
+}
+
 func formatOTPExpiry(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {

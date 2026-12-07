@@ -294,16 +294,22 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 		}
 	}
 
-	// Buyer order links point to the order page on the shop site host where the order was placed
-	// (resolved via UserService OUTSIDE Postgres tx; lookup failures only drop the link).
-	// Seller (/seller/...) and non-order links remain untouched.
+	// Buyer order & chat links point to the shop site host (resolved via UserService OUTSIDE Postgres tx).
+	// Seller (/seller/...) and non-site links remain untouched.
 	for i := range plan.deliveries {
 		d := &plan.deliveries[i]
-		if !d.resolveOrderSite || d.userID == "" {
+		if d.userID == "" {
 			continue
 		}
-		link := s.resolveOrderURL(ctx, d.siteOrderID, d.siteOrderGroupID, d.siteStorefrontShop)
-		applyDeliveryOrderLink(d, link)
+		if d.resolveOrderSite {
+			link := s.resolveOrderURL(ctx, d.siteOrderID, d.siteOrderGroupID, d.siteStorefrontShop)
+			applyDeliveryOrderLink(d, link)
+		} else if d.resolveChatSite {
+			link := s.resolveChatURL(ctx, d.siteStorefrontShop, d.siteConversationID)
+			if d.inApp != nil && link != "" {
+				d.inApp.Link = link
+			}
+		}
 	}
 
 	// Short DB-only transaction: atomic processed_events dedup + cache upserts + in-app notifications + email dedup claims.
@@ -550,9 +556,11 @@ type recipientDelivery struct {
 	forceEmail         bool
 	emailDedupKey      string
 	resolveOrderSite   bool // buyer order/payment/shipment/return/address links resolved via sitelink.go
+	resolveChatSite    bool // buyer chat notification links resolved via sitelink.go
 	siteOrderID        string
 	siteOrderGroupID   string
 	siteStorefrontShop string
+	siteConversationID string
 }
 
 type eventPlan struct {
@@ -814,6 +822,82 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			}},
 		}, nil
 
+	case "user.email_otp_requested":
+		var p struct {
+			UserID    string `json:"user_id"`
+			NewEmail  string `json:"new_email"`
+			FullName  string `json:"full_name"`
+			OTP       string `json:"otp"`
+			ExpiresAt string `json:"expires_at"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil ||
+			strings.TrimSpace(p.UserID) == "" ||
+			strings.TrimSpace(p.NewEmail) == "" ||
+			strings.TrimSpace(p.OTP) == "" {
+			return nil, fmt.Errorf("%w: invalid user.email_otp_requested payload", ErrMalformedPayload)
+		}
+		userID := strings.TrimSpace(p.UserID)
+		newEmail := strings.TrimSpace(p.NewEmail)
+		otpMsg := mailer.FormatEmailChangeOTPEmail(newEmail, p.FullName, p.OTP, p.ExpiresAt)
+		return &eventPlan{
+			// Do not overwrite user_contacts before the user proves ownership of new_email via OTP.
+			deliveries: []recipientDelivery{{
+				role:       "user",
+				userID:     userID,
+				category:   store.CategorySystem,
+				forceEmail: true, // Security OTP email always sends to new_email; never stored in-app
+				inApp:      nil,
+				email:      &otpMsg,
+			}},
+		}, nil
+
+	case "user.email_changed":
+		var p struct {
+			UserID    string `json:"user_id"`
+			OldEmail  string `json:"old_email"`
+			NewEmail  string `json:"new_email"`
+			FullName  string `json:"full_name"`
+			ChangedAt string `json:"changed_at"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil ||
+			strings.TrimSpace(p.UserID) == "" ||
+			strings.TrimSpace(p.NewEmail) == "" {
+			return nil, fmt.Errorf("%w: invalid user.email_changed payload", ErrMalformedPayload)
+		}
+		userID := strings.TrimSpace(p.UserID)
+		oldEmail := strings.TrimSpace(p.OldEmail)
+		newEmail := strings.TrimSpace(p.NewEmail)
+		changedAt := strings.TrimSpace(p.ChangedAt)
+		if changedAt == "" {
+			changedAt = env.OccurredAt
+		}
+		maskedNew := maskEmailAddress(newEmail)
+		var alertMsg *mailer.Message
+		if oldEmail != "" {
+			m := mailer.FormatEmailChangedAlertEmail(oldEmail, p.FullName, maskedNew, changedAt)
+			alertMsg = &m
+		}
+		return &eventPlan{
+			cacheContact: &store.UserContact{
+				UserID:   userID,
+				Email:    newEmail,
+				FullName: strings.TrimSpace(p.FullName),
+			},
+			deliveries: []recipientDelivery{{
+				role:       "user",
+				userID:     userID,
+				category:   store.CategorySystem,
+				forceEmail: true, // Security notice to old email always sends regardless of preference
+				inApp: &store.Notification{
+					Category:  store.CategorySystem,
+					Title:     "Địa chỉ email tài khoản đã thay đổi",
+					Body:      fmt.Sprintf("Địa chỉ email tài khoản của bạn đã được cập nhật sang %s. Nếu không phải bạn thực hiện, vui lòng liên hệ hỗ trợ ngay.", maskedNew),
+					CreatedAt: now,
+				},
+				email: alertMsg,
+			}},
+		}, nil
+
 	case "product.reviewed":
 		var p struct {
 			ProductID   string `json:"product_id"`
@@ -881,6 +965,78 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				email: &mailer.Message{
 					Subject: emailSubject,
 					Body:    body + "\n",
+				},
+			}},
+		}, nil
+
+	case "chat.message_created":
+		var p struct {
+			MessageID        string `json:"message_id"`
+			ConversationID   string `json:"conversation_id"`
+			ShopID           string `json:"shop_id"`
+			BuyerID          string `json:"buyer_id"`
+			SenderRole       string `json:"sender_role"`
+			RecipientRole    string `json:"recipient_role"`
+			Kind             string `json:"kind"`
+			Preview          string `json:"preview"`
+			RecipientOffline bool   `json:"recipient_offline"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil ||
+			strings.TrimSpace(p.MessageID) == "" ||
+			strings.TrimSpace(p.ConversationID) == "" ||
+			strings.TrimSpace(p.ShopID) == "" ||
+			strings.TrimSpace(p.BuyerID) == "" {
+			return nil, fmt.Errorf("%w: invalid chat.message_created payload", ErrMalformedPayload)
+		}
+		senderRole := strings.ToLower(strings.TrimSpace(p.SenderRole))
+		if senderRole != "buyer" && senderRole != "seller" {
+			return nil, fmt.Errorf("%w: invalid chat.message_created sender_role", ErrMalformedPayload)
+		}
+		msgID := strings.TrimSpace(p.MessageID)
+		convID := strings.TrimSpace(p.ConversationID)
+		shopID := strings.TrimSpace(p.ShopID)
+		buyerID := strings.TrimSpace(p.BuyerID)
+		preview := strings.TrimSpace(p.Preview)
+		dedupKey := "chat:msg:" + msgID
+
+		if senderRole == "buyer" {
+			if preview == "" {
+				preview = "Bạn có tin nhắn mới từ khách hàng."
+			}
+			return &eventPlan{
+				deliveries: []recipientDelivery{{
+					role:     "seller",
+					shopID:   shopID,
+					category: store.CategorySystem,
+					inApp: &store.Notification{
+						Category:  store.CategorySystem,
+						Title:     "Tin nhắn mới từ khách hàng",
+						Body:      preview,
+						Link:      "/seller/chat?conversation_id=" + url.QueryEscape(convID),
+						DedupKey:  dedupKey,
+						CreatedAt: now,
+					},
+				}},
+			}, nil
+		}
+
+		if preview == "" {
+			preview = "Bạn có tin nhắn mới từ cửa hàng."
+		}
+		return &eventPlan{
+			deliveries: []recipientDelivery{{
+				role:               "buyer",
+				userID:             buyerID,
+				category:           store.CategorySystem,
+				resolveChatSite:    true,
+				siteStorefrontShop: shopID,
+				siteConversationID: convID,
+				inApp: &store.Notification{
+					Category:  store.CategorySystem,
+					Title:     "Tin nhắn mới từ cửa hàng",
+					Body:      preview,
+					DedupKey:  dedupKey,
+					CreatedAt: now,
 				},
 			}},
 		}, nil
