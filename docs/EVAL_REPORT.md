@@ -17,14 +17,14 @@
 | 5 | Thanh toán | 5 | 5 | 0 | 0 | VND số nguyên, sổ cái ghi kép, ZaloPay+VietQR HMAC/replay/10x idempotent, đối soát & chặn mock-key ở prod (`D2`) |
 | 6 | Vận chuyển | 4 | 4 | 0 | 0 | Interface `Carrier` (GHN + GHTK + Mock), circuit breaker, polling dự phòng, mapping 63→34 tỉnh |
 | 7 | Khuyến mãi | 3 | 3 | 0 | 0 | Redis Lua script; 1.000 req / 100 suất → `100/100`, `oversell = 0`; hoàn voucher/xu khi trả hàng |
-| 8 | Chat | 3 | 3 | 0 | 0 | 2-instance Redis Pub/Sub PASS; **1.000 kết nối WS đồng thời** (`0` lỗi, `0` drop, RSS ~71 MB) |
+| 8 | Chat | 3 | 3 | 0 | 0 | 2-instance Redis Pub/Sub PASS; **1.000 kết nối WS đồng thời** (`0` lỗi, `0` drop, RSS ~71 MB); thêm outbox `chat.message_created` thông báo khi người nhận offline (`UC-B14`) |
 | 9 | Tìm kiếm | 4 | 4 | 0 | 0 | Có dấu = không dấu (`17.262 = 17.262`), sync **`368.5 ms` (< 5 s)**, **20.021 SP**, k6 live **p95 `42.97 ms` (< 200 ms)** |
-| 10 | Trợ lý AI | 5 | 4 | 1 | 0 | Eval **100/100** (`Grounded 100%`, `Hallucination 0%`), Injection **36/36**, live SSE TTFT **`46.43 ms`** (chạy `LLM_MODE=mock`, chưa đo key Anthropic thật) |
+| 10 | Trợ lý AI | 5 | 4 | 1 | 0 | Eval **100/100** (`Grounded 100%`, `Hallucination 0%`), Injection **36/36**, live SSE TTFT **`46.43 ms`**, đã có hàng đợi phiếu hỗ trợ CSKH `/admin/support` (`UC-AI12`) (chạy `LLM_MODE=mock`, chưa đo key Anthropic thật) |
 | 11 | Giám sát và log | 4 | 4 | 0 | 0 | Trace sống vào Tempo `HTTP 200` (`gateway → search`), 16/16 target Prometheus `up`, 4 dashboard Grafana, 24 SLO rules, Telegram mock 98 alerts; `OBS-09`/`OBS-13` phần `services/user` đã vá (`Z`) |
 | 12 | AIOps | 4 | 4 | 0 | 0 | Rust z-score + EWMA, Loki+Tempo context, allowlist + dry-run; Chaos **5/5 phát hiện < 31s (< 2 phút)**, **5/5 đúng RCA (>= 4/5)** |
-| 13 | Bảo mật | 6 | 6 | 0 | 0 | Argon2id, JWT 15m + rotating refresh, rate limit, OWASP/XSS/SSRF, 0 K8s Secret trong repo (`create-secrets.sh` nạp `ZALOPAY_KEY1`/`KEY2` & fail-fast prod), `npm audit` = `0 vulnerabilities`, chỉ `28080` & `3300` public |
+| 13 | Bảo mật | 6 | 6 | 0 | 0 | Argon2id, JWT Ed25519 15m + rotating refresh, quản lý phiên & đổi email OTP (`UC-B19`), RBAC 6 vai trò / 54 capabilities, rate limit, OWASP/XSS/SSRF, 0 K8s Secret trong repo, `npm audit` = `0 vulnerabilities`, chỉ `28080` & `3300` public |
 | 14 | Dữ liệu | 3 | 3 | 0 | 0 | Migration riêng từng service; Restore Drill **9 DB / 77 bảng / 328.473 dòng khớp 100%** trong `2.45 s`; `make seed` 20k SP idempotent |
-| 15 | Hạ tầng và CI/CD | 5 | 5 | 0 | 0 | 14 Helm charts (**28/28** lint + `kubeconform`), deploy + HPA + rollback 1 lệnh trên `kind`, CI chỉ `workflow_dispatch` |
+| 15 | Hạ tầng và CI/CD | 5 | 5 | 0 | 0 | 14 Helm charts (**28/28** lint + `kubeconform`), `make deploy` + workflow CD `.github/workflows/deploy.yml` (`UC-OPS05`), HPA + rollback 1 lệnh trên `kind`, CI/CD chỉ `workflow_dispatch` |
 | 16 | Kiểm thử | 5 | 5 | 0 | 0 | Coverage `order 65.9%`, `payment 85.25%`, `promotion 68.5%`, `shipping 62.9%`; `make e2e` **`20/20` PASS**, `make seed` idempotent, `make e2e-web` **`41/41` PASS**, Playwright `buyer-flow` **`1/1` PASS** (`QA-03`/`QA-04` đã vá bởi `Q`) |
 | 17 | Mức ưu tiên & Template gian hàng | 3 | 3 | 0 | 0 | 8 template khác biệt bố cục (ADR 3–0), editor trực quan ↔ JSON báo dòng/cột, chặn XSS/SSRF/SVG, mock cho mọi tích hợp ngoài |
 
@@ -46,7 +46,7 @@
 
 | Tiêu chí đo (`docs/spec.md`) | Kết quả đo thật | Nguồn đo (Lệnh / Báo cáo) | Trạng thái |
 |---|---|---|---|
-| Go cho 10 service + Gateway; Rust cho Payment + AIOps; TS + Next.js cho Web | 10 Go microservices + `gateway` + `pkg/common` + `tools/catalog-gen` + `evals/assistant`; Rust `services/payment` & `services/aiops`; Next.js `15.5.29` / TS cho `web` (58 routes) | `Makefile`, `web/package.json`, `services/{payment,aiops}/Cargo.toml` | **Đạt** |
+| Go cho 10 service + Gateway; Rust cho Payment + AIOps; TS + Next.js cho Web | 10 Go microservices + `gateway` + `pkg/common` + `tools/catalog-gen` + `evals/assistant`; Rust `services/payment` & `services/aiops`; Next.js `15.5.29` / TS cho `web` (**64 trang `page.tsx`**, **219 BFF route**) | `Makefile`, `web/package.json`, `web/FEATURE_MATRIX.md`, `services/{payment,aiops}/Cargo.toml` | **Đạt** |
 | Protobuf dùng chung sinh code Go & Rust | `buf lint` = **0 lỗi** trên toàn bộ `proto/nexusmart/*` (gồm 11 domain) | `make lint` (`FINAL_GATE_MAKE_LINT_RC=0`) | **Đạt** |
 | Lint & format bắt buộc (`golangci-lint`, `gofmt`, `clippy`, `rustfmt`, eslint/prettier) | `make lint` **EXIT 0** (15 Go modules + `payment` + `aiops`); `tests/e2e` `gofmt` + `golangci-lint` **EXIT 0**; `web`: `eslint` 0 lỗi, `prettier --check` 100% khớp, `tsc --noEmit` 0 lỗi | H Final Gate (`task-430`) | **Đạt** |
 | Image build nhiều giai đoạn, chạy user không phải root | **15/15** Dockerfile multi-stage & chạy non-root bằng UID số cố định (`13/13` service backend + `web`: `10001:10001`; `telegram-relay`: `1000:1000`), đã khép `PLT-04` & `PLT-05` (2026-12-07) | Audit 15/15 Dockerfile + `deploy/helm/web/values.yaml` | **Đạt** |
@@ -167,7 +167,7 @@
 | Rolling update + readiness/liveness probe | `RollingUpdate (maxUnavailable: 0, maxSurge: 1)`, probe `/healthz` & `/readyz`; chạy thật `gateway` & `web` `1/1 Running` trên `kind` | `docs/reports/f-platform.md` (mục 3.1) | **Đạt** |
 | Horizontal Pod Autoscaler (HPA) cho service chịu tải | `autoscaling/v2` bật mặc định cho `gateway`, `order`, `search` (CPU 70% / Memory 80%), đã xác minh trên `kind` | `deploy/helm/{gateway,order,search}/`, `docs/reports/f-platform.md` | **Đạt** |
 | Rollback bằng một lệnh | `make rollback SERVICE=gateway REV=1` diễn tập thật trên cụm `kind` (`Rev 2 -> Rev 1`, `LOG_LEVEL` về `info`) | `docs/reports/f-platform.md` (mục 3.1) | **Đạt** |
-| CI chỉ `workflow_dispatch` | Cả `.github/workflows/ci.yml` và `.github/workflows/security.yml` chỉ có duy nhất `on: workflow_dispatch:` (0 `push`/`pull_request`/`schedule`) | H Final Gate (`task-368`, `task-430`) | **Đạt** |
+| CI/CD chỉ `workflow_dispatch` | Cả 3 workflow `.github/workflows/{ci,security,deploy}.yml` chỉ có duy nhất `on: workflow_dispatch:` (0 `push`/`pull_request`/`schedule`) | H Final Gate (`task-368`, `task-430`) + cập nhật CD `deploy.yml` (2026-12-07) | **Đạt** |
 
 ### 2.16 Kiểm thử
 
@@ -194,11 +194,12 @@
 *Ghi nhận đã khép ở vòng vá cuối:* `QA-03` và `QA-04` đã được Swarm Q sửa và kiểm chứng xanh (`make e2e` **20/20 PASS**, `make seed` idempotent, `make e2e-web` **41/41 PASS**, Playwright `buyer-flow` **1/1 PASS** — `docs/reports/q-final-fix.md`); `OBS-09`/`OBS-13` phần `services/user` và việc nạp `ZALOPAY_KEY1`/`ZALOPAY_KEY2` cùng kiểm tra fail-fast production trong `deploy/k8s/create-secrets.sh` (khớp `docs/reports/d2-payment-fix.md`) đã được Swarm Z hoàn tất (`docs/reports/z-cleanup.md`).
 
 *Ghi nhận đã khép bổ sung trên nhánh `main` (2026-12-07):*
-- Đã hoàn thiện job nền nhập CSV sản phẩm cho người bán (`UC-S13`), chi trả người bán (`UC-PAY05`), danh mục 34 tỉnh / 3.321 phường xã (QĐ 19/2025), quy mô web hiện tại **63 trang `page.tsx`** và **212 BFF route `/api/*`**, **239 RPC Protobuf**, **101 migration SQL**.
-- Đã khép `PLT-04`, `PLT-05` (**15/15 Dockerfile** multi-stage + UID số non-root), `OBS-13` (`OTEL_EXPORTER_OTLP_INSECURE` trên đủ 11/11 Go service), bổ sung script `deploy/k8s/scripts/deploy.sh` + workflow CD `.github/workflows/deploy.yml` (`workflow_dispatch`, staging → duyệt tay → production) và tuỳ chọn mã hoá + upload S3/SeaweedFS trong `tools/backup/backup.sh`.
+- Đã hoàn thiện job nền nhập CSV sản phẩm cho người bán (`UC-S13`), chi trả người bán (`UC-PAY05`), danh mục 34 tỉnh / 3.321 phường xã (QĐ 19/2025), quy mô hiện tại **64 trang `page.tsx`** và **219 BFF route `/api/*`**, **245 RPC Protobuf**, **104 migration SQL**, **54 RBAC capabilities / 6 vai trò**, **8 canonical JetStream subjects (`chat.>`)**, **698+ Web unit tests**.
+- Đã khép `PLT-04`, `PLT-05` (**15/15 Dockerfile** multi-stage + UID số non-root), `OBS-13` (`OTEL_EXPORTER_OTLP_INSECURE` trên đủ 11/11 Go service), bổ sung script `deploy/k8s/scripts/deploy.sh` + `make deploy` + workflow CD `.github/workflows/deploy.yml` (`UC-OPS05`, staging → duyệt tay → production) và tuỳ chọn mã hoá + upload S3/SeaweedFS trong `tools/backup/backup.sh` (`UC-OPS09`).
+- Đã hoàn thiện **Nhóm 2 Use Case** và gia cố luồng đăng ký/đăng nhập: thông báo offline `chat.message_created` + theo dõi hiện diện đa replica (`UC-B14`), hàng đợi phiếu hỗ trợ CSKH `/admin/support` + gRPC/Gateway/BFF (`UC-AI12`), quản lý phiên đăng nhập/thiết bị & đổi email xác thực OTP + cảnh báo email cũ (`UC-B19`), và bản vá `UserService.Register`/`NATSPublisher` (tự tạo lại stream `NEXUSMART`, kiểm tra NATS trong `/readyz`, rollback user `PENDING_VERIFICATION` + OTP khi Redis/NATS lỗi, advisory lock migration, chẩn đoán `bff_gateway_unavailable`).
 
 Các hạng mục vẫn còn giới hạn/chưa đạt tuyệt đối:
 
 1. **`PLT-07` (Medium — 200 VU checkout không giới hạn 429 trên 1 replica Compose khi máy tải nặng):** Trên máy sạch có rate limit mặc định, checkout 200 VU đạt `Read p95 = 38.75 ms`, `Checkout p95 = 204.95 ms`, `0` lỗi 5xx; để đạt cùng ngưỡng khi gỡ rate limit trên tải ghi đồng thời cực đại, cần chạy multi-replica trên Kubernetes với HPA (`deploy/helm/{gateway,order,search}` đã cấu hình sẵn).
 2. **Kiểm chứng live với API trả phí / sandbox bên ngoài (`LLM_MODE=anthropic`, `EMBED_MODE=voyage`, `ZALOPAY_MODE=sandbox`, payOS/SePay, GHN/GHTK, Telegram thật):** Chưa gọi ra Internet bằng key thật vì không có secret trong môi trường; mọi adapter đều đã có unit test HTTP mock đầy đủ và hướng dẫn chạy live trong `docs/reports/c-assistant.md` & `docs/DEMO.md`.
-3. **Tồn đọng kỹ thuật & tính năng phụ nhỏ:** Nâng Go toolchain từ `1.22` lên bản hỗ trợ dài hạn (`PLT-06`); chưa triển khai cụm K8s cloud thật (ADR-0008 chốt cục bộ `kind`/`k3d`); chưa có Google OAuth (`UC-B11`), danh sách thiết bị/đổi email OTP (`UC-B19`), thông báo offline `chat.message_created` (`UC-B14`) và WAL/PITR cho backup (`UC-OPS09`).
+3. **Tồn đọng kỹ thuật & tính năng phụ nhỏ:** Nâng Go toolchain từ `1.22` lên bản hỗ trợ dài hạn (`PLT-06`); chưa triển khai cụm K8s cloud thật (ADR-0008 chốt cục bộ `kind`/`k3d`); chưa có Google OAuth (`UC-B11`) và continuous WAL archiving / PITR cho backup (`UC-OPS09`).

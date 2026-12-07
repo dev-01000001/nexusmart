@@ -44,7 +44,7 @@ flowchart LR
         NATS["NATS JetStream (NEXUSMART + DLQ)"]
     end
 
-    Product & Order & Payment & Shipping -.->|"Outbox -> JetStream"| NATS
+    Product & Order & Payment & Shipping & User & Chat -.->|"Outbox -> JetStream"| NATS
     NATS -.->|"Idempotent Consumers + DLQ"| Search & Order & Promo & Notif & Payment & Shipping & Assistant
     Search --> PGV & Meili
     Cart & Promo & Chat & Assistant --> Redis
@@ -68,17 +68,17 @@ flowchart LR
 |---|---|---|---|---|
 | **gateway** | Go 1.22 | `—` / `0.0.0.0:28080` | Redis (rate limit) | Cổng REST/SSE/WS duy nhất, xác thực JWT, RBAC biên, rate limit IP/User, OTel propagation |
 | **web** | TypeScript / Next.js `15.5.29` | `—` / `0.0.0.0:3300` | Stateless BFF | Host-isolated storefronts (`*.nexusmart.localhost`, custom domain), Seller Studio (8 templates), Admin Portal |
-| **user** | Go 1.22 | `50051` / `127.0.0.1:8081` | `user_db` | Argon2id auth, JWT 15m + rotating refresh, RBAC, shop KYC, audit log append-only, site templates & custom domains |
+| **user** | Go 1.22 | `50051` / `127.0.0.1:8081` | `user_db` | Argon2id auth, JWT 15m + rotating refresh, quản lý phiên & đổi email OTP (`UC-B19`), rollback đăng ký + tự phục hồi JetStream, RBAC 6 vai trò (54 capabilities), shop KYC, audit log append-only, site templates & custom domains |
 | **product** | Go 1.22 | `50052` / `127.0.0.1:28082` | `product_db` | Danh mục, sản phẩm/SKU, optimistic locking tồn kho, giữ tồn Flash Sale Phase 2b, transactional outbox `product.*` |
 | **cart** | Go 1.22 | `50053` / `127.0.0.1:28083` | Redis | Giỏ hàng đa gian hàng, kiểm tra tồn kho thực |
 | **promotion** | Go 1.22 | `50054` / `127.0.0.1:8084` | `promotion_db` + Redis Lua | Voucher sàn/shop/freeship, xu thưởng, Flash Sale nguyên tử bằng Lua Redis, consumer `order.completed`/`order.refunded` |
 | **order** | Go 1.22 | `50055` / `127.0.0.1:28085` | `order_db` | Saga orchestration đặt hàng đa shop, Idempotency-Key, máy trạng thái đơn & trả hàng, Refund Saga, khiếu nại admin |
 | **payment** | **Rust** (Axum/Tonic) | `50056` / `127.0.0.1:8086` | `payment_db` | Tiền nguyên VND, sổ cái ghi kép bất biến, COD/VietQR/ZaloPay v2, webhook HMAC/replay/10x idempotent, đối soát & số dư seller |
 | **shipping** | Go 1.22 | `50057` / `127.0.0.1:8087` | `shipping_db` | Interface `Carrier` (GHN, GHTK, Mock), resilience (timeout/retry/circuit breaker), vận đơn hoàn, polling dự phòng, mapping 63→34 tỉnh |
-| **notification** | Go 1.22 | `50058` / `127.0.0.1:8088` | `notification_db` + Mailpit | Consumer NATS idempotent gửi email OTP & thông báo đơn hàng, DLQ có che OTP/PII |
+| **notification** | Go 1.22 | `50058` / `127.0.0.1:8088` | `notification_db` + Mailpit | Consumer NATS idempotent gửi email OTP đăng ký/đổi email/cảnh báo bảo mật, thông báo đơn hàng & tin nhắn chat offline (`chat.message_created`), DLQ có che OTP/PII |
 | **search** | Go 1.22 | `50059` / `127.0.0.1:8089` | `search_db` (pgvector) + Meilisearch | Chuẩn hóa dấu tiếng Việt (`đ→d`), tìm kiếm hybrid Meilisearch + pgvector 256-dim RRF, facet, suggest, `SimilarProducts` cho AI |
-| **chat** | Go 1.22 | `50060` / `127.0.0.1:28090` | `chat_db` + Redis Pub/Sub | WebSocket `coder/websocket`, single-use `?ticket=`, nhiều instance qua Redis Pub/Sub, cursor sync `before`/`after`, auto-reply, kiểm tra ảnh chống SSRF |
-| **assistant** | Go 1.22 | `50061` / `127.0.0.1:28091` | `assistant_db` + Redis Lua | SSE streaming, RAG sản phẩm (gọi gRPC `search`, cô lập `shop_id`), RAG chính sách, 6 tools chạy bằng JWT user, guardrail 36/36, quota/chi phí VND |
+| **chat** | Go 1.22 | `50060` / `127.0.0.1:28090` | `chat_db` + Redis Pub/Sub | WebSocket `coder/websocket`, single-use `?ticket=`, nhiều instance qua Redis Pub/Sub & theo dõi hiện diện đa replica, outbox `chat.message_created` khi người nhận offline (`UC-B14`), cursor sync `before`/`after`, auto-reply, kiểm tra ảnh chống SSRF |
+| **assistant** | Go 1.22 | `50061` / `127.0.0.1:28091` | `assistant_db` + Redis Lua | SSE streaming, RAG sản phẩm (gọi gRPC `search`, cô lập `shop_id`), RAG chính sách, 6 tools chạy bằng JWT user, guardrail 36/36, hàng đợi phiếu hỗ trợ CSKH `handoff_tickets` (`UC-AI12`), quota/chi phí VND |
 | **aiops** | **Rust** (Tokio/Axum) | `—` / `127.0.0.1:8092` | Stateless (Prom/Loki/Tempo) | Phát hiện bất thường Z-score + EWMA, gom ngữ cảnh Loki/Tempo/Deploy (che PII), RCA LLM, tự khắc phục allowlist + giới hạn/giờ + `dry-run` |
 
 ---
@@ -87,7 +87,7 @@ flowchart LR
 
 1. **Database-per-Service & Giao tiếp bất đồng bộ tin cậy (Outbox + JetStream + DLQ):**
    - Mỗi microservice sở hữu cơ sở dữ liệu độc lập (9 DB trong PostgreSQL 16 + `search_db` riêng chạy `pgvector/pgvector:pg16`); tuyệt đối không truy vấn SQL chéo service.
-   - Mọi sự kiện nghiệp vụ quan trọng (`product.*`, `order.*`, `payment.*`, `shipment.*`) được ghi vào bảng `outbox_events` trong cùng transaction DB trước khi relay lên NATS JetStream (`NEXUSMART`) kèm header `Nats-Msg-Id` và W3C `traceparent`. Consumer kiểm tra idempotency theo `processed_events`, retry có backoff, và định tuyến lỗi bền vững sang `NEXUSMART_DLQ` (đã che OTP/PII ở `notification`).
+   - Mọi sự kiện nghiệp vụ quan trọng (`product.*`, `order.*`, `payment.*`, `shipment.*`, `user.*`, `chat.*`) được ghi vào bảng `outbox_events` trong cùng transaction DB trước khi relay lên NATS JetStream (`NEXUSMART` với 8 subject chuẩn) kèm header `Nats-Msg-Id` và W3C `traceparent`. Consumer kiểm tra idempotency theo `processed_events`, retry có backoff, và định tuyến lỗi bền vững sang `NEXUSMART_DLQ` (đã che OTP/PII ở `notification`).
 
 2. **Tài chính nguyên VND & Sổ cái ghi kép bằng Rust (`services/payment`):**
    - Mọi số tiền lưu bằng `BIGINT`/`i64` đơn vị VND (không dùng float). Mọi giao dịch thanh toán, giải ngân ký quỹ và hoàn tiền (trước hoặc sau đối soát) đều sinh cặp bút toán đảm bảo bất biến `SUM(debit) == SUM(credit)`.
@@ -138,9 +138,9 @@ Nhằm bảo đảm tính khách quan cho hội đồng đánh giá và người
 
 *Các điểm chặn phát hiện ở vòng tích hợp trước đã được khép và xác minh xanh:* `QA-03` & `QA-04` đã được Swarm Q sửa ([q-final-fix.md](reports/q-final-fix.md)) giúp toàn bộ chuỗi gate cuối `make e2e` (**20/20 PASS**, giữ nguyên bảo vệ SSRF `.local`), `make seed` (idempotent), `make e2e-web` (**41/41 PASS**) và Playwright `buyer-flow` (**1/1 PASS**) đều đạt `EXIT 0`; `OBS-09`/`OBS-13` phần `services/user` và bổ sung `ZALOPAY_KEY1`/`ZALOPAY_KEY2` kèm kiểm tra fail-fast production trong `deploy/k8s/create-secrets.sh` (khớp khuyến nghị Swarm D2 tại [d2-payment-fix.md](reports/d2-payment-fix.md)) đã được Swarm Z hoàn tất ([z-cleanup.md](reports/z-cleanup.md)).
 
-*Cập nhật bổ sung trên nhánh `main` (đến `2026-12-07`, sau hợp nhất `ADR-0010`, redesign `ADR-0011`, bộ dữ liệu chuẩn 10 cửa hàng đa ngành và đợt hoàn thiện UC):*
-- Quy mô mã nguồn hiện tại: **13 backend service** + `web` (**63 trang `page.tsx`**, **212 BFF route `/api/*`**), **239 RPC Protobuf** (11 domain), **101 file migration SQL**, danh mục đầy đủ **34 tỉnh / 3.321 phường xã** (QĐ 19/2025/QĐ-TTg), khoá ký JWT Ed25519 tách riêng từng service, SeaweedFS upload ảnh cho người bán.
-- Đã hoàn thiện các hạng mục mở trước đây: nhập CSV sản phẩm hàng loạt (`UC-S13`), chi trả/rút tiền người bán (`UC-PAY05` + outbox `payment.payout_decided`), đổi mật khẩu (`UC-B19`), bộ sưu tập/trang nội dung CMS/CRM khách hàng cửa hàng, đồng bộ **15/15 Dockerfile multi-stage + UID số non-root** (`PLT-04`/`PLT-05`), `OTEL_EXPORTER_OTLP_INSECURE` trên đủ **11/11 Go service** (`OBS-13`), script `deploy/k8s/scripts/deploy.sh` + workflow CD `.github/workflows/deploy.yml` (`UC-OPS05`), và tuỳ chọn mã hoá + tải sao lưu lên S3/SeaweedFS trong `tools/backup/backup.sh` (`UC-OPS09`).
+*Cập nhật bổ sung trên nhánh `main` (đến `2026-12-07`, sau hợp nhất `ADR-0010`, redesign `ADR-0011`, bộ dữ liệu chuẩn 10 cửa hàng đa ngành, đợt hoàn thiện Nhóm 1–2 và bản gia cố luồng đăng ký/đăng nhập):*
+- Quy mô mã nguồn hiện tại: **13 backend service** + `web` (**64 trang `page.tsx`**, **219 BFF route `/api/*`**), **245 RPC Protobuf** (11 domain), **104 file migration SQL**, **54 RBAC capabilities** cho **6 vai trò** (`pkg/common/auth/capabilities.json`), **8 canonical JetStream subjects** (gồm `chat.>`), **698+ unit test web** (`node --test`), danh mục đầy đủ **34 tỉnh / 3.321 phường xã** (QĐ 19/2025/QĐ-TTg), khoá ký JWT Ed25519 tách riêng từng service, SeaweedFS upload ảnh cho người bán.
+- Đã hoàn thiện toàn bộ các hạng mục mở nhóm 1 & nhóm 2: nhập CSV sản phẩm hàng loạt (`UC-S13`), chi trả/rút tiền người bán (`UC-PAY05` + outbox `payment.payout_decided`), bộ sưu tập/trang nội dung CMS/CRM khách hàng cửa hàng, đồng bộ **15/15 Dockerfile multi-stage + UID số non-root** (`PLT-04`/`PLT-05`), `OTEL_EXPORTER_OTLP_INSECURE` trên đủ **11/11 Go service** (`OBS-13`), script `deploy/k8s/scripts/deploy.sh` + `make deploy` + workflow CD `.github/workflows/deploy.yml` (`UC-OPS05`), tuỳ chọn mã hoá + tải sao lưu lên S3/SeaweedFS trong `tools/backup/backup.sh` (`UC-OPS09`), thông báo tin nhắn chat khi người nhận offline (`UC-B14`: presence đa replica + outbox `chat.message_created` → `notification`), hàng đợi phiếu hỗ trợ CSKH từ Trợ lý AI (`UC-AI12`: `handoff_tickets` + `/admin/support` + quyền `support_tickets.read`/`write`), quản lý phiên đăng nhập/thiết bị & đổi email xác thực OTP + cảnh báo email cũ (`UC-B19`), cùng bản gia cố luồng đăng ký (`NATSPublisher` tự tạo lại stream `NEXUSMART` + kiểm tra NATS trong `/readyz`, rollback user `PENDING_VERIFICATION` & OTP khi Redis/NATS lỗi, advisory lock migration, nâng timeout & chẩn đoán `bff_gateway_unavailable` phía Web BFF).
 
 Các giới hạn và hạng mục phát triển tiếp theo còn mở:
 
@@ -152,4 +152,4 @@ Các giới hạn và hạng mục phát triển tiếp theo còn mở:
 
 3. **Một số hạng mục hoàn thiện vận hành và tính năng phụ còn mở:**
    - Nâng Go toolchain từ `1.22` lên bản được hỗ trợ dài hạn (`PLT-06`).
-   - Bổ sung đăng nhập Google OAuth (`UC-B11`), danh sách thiết bị/đổi email OTP (`UC-B19`), hàng đợi ticket CSKH riêng (`UC-AI12`), thông báo đẩy `chat.message_created` khi người nhận chat offline (`UC-B14`) và continuous WAL archiving (PITR) cho cụm production (`UC-OPS09`).
+   - Bổ sung đăng nhập Google OAuth (`UC-B11`), continuous WAL archiving (PITR) cho cụm production (`UC-OPS09`) và triển khai cụm Kubernetes thật trên cloud (hiện chuẩn bị 14 Helm chart + CD workflow và xác minh trên cụm cục bộ `kind`/`k3d` theo ADR-0008).
