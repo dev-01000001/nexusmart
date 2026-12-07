@@ -79,6 +79,10 @@ export function SellerShopOnboarding({
   const [showAddrForm, setShowAddrForm] = useState(initialAddresses.length === 0);
   const [provinces, setProvinces] = useState<GwProvince[]>([]);
   const [wards, setWards] = useState<GwWard[]>([]);
+  const [provincesError, setProvincesError] = useState<string | null>(null);
+  const [wardsError, setWardsError] = useState<string | null>(null);
+  const [provincesRetrySeq, setProvincesRetrySeq] = useState(0);
+  const [wardsRetrySeq, setWardsRetrySeq] = useState(0);
   const [addrRecipient, setAddrRecipient] = useState(user.fullName || "");
   const [addrPhone, setAddrPhone] = useState(user.phone || "");
   const [addrProvinceCode, setAddrProvinceCode] = useState("");
@@ -180,38 +184,57 @@ export function SellerShopOnboarding({
   useEffect(() => {
     if (!showAddrForm || provinces.length > 0) return;
     let active = true;
+    setProvincesError(null);
     void api<{ provinces?: GwProvince[] }>("/api/shops/locations")
       .then((res) => {
-        if (active) setProvinces(res.provinces ?? []);
+        if (!active) return;
+        const list = res.provinces ?? [];
+        setProvinces(list);
+        if (list.length === 0) {
+          setProvincesError("Chưa tải được danh sách tỉnh/thành phố. Vui lòng thử lại.");
+        }
       })
-      .catch(() => {
-        if (active) setProvinces([]);
+      .catch((err) => {
+        if (!active) return;
+        setProvinces([]);
+        setProvincesError(
+          getErrorMessage(err, "Không thể tải danh sách tỉnh/thành phố. Vui lòng thử lại.")
+        );
       });
     return () => {
       active = false;
     };
-  }, [showAddrForm, provinces.length]);
+  }, [showAddrForm, provinces.length, provincesRetrySeq]);
 
   useEffect(() => {
     if (!addrProvinceCode) {
       setWards([]);
       setAddrWardCode("");
+      setWardsError(null);
       return;
     }
     let active = true;
+    setWardsError(null);
     void api<{ wards?: GwWard[] }>(
       `/api/shops/locations?province_code=${encodeURIComponent(addrProvinceCode)}`
     )
       .then((res) => {
-        if (active) setWards(res.wards ?? []);
+        if (!active) return;
+        const list = res.wards ?? [];
+        setWards(list);
+        if (list.length === 0) {
+          setWardsError("Chưa tải được danh sách phường/xã. Vui lòng thử lại.");
+        }
       })
-      .catch(() => {
-        if (active) setWards([]);
+      .catch((err) => {
+        if (!active) return;
+        setWards([]);
+        setWardsError(getErrorMessage(err, "Không thể tải danh sách phường/xã. Vui lòng thử lại."));
       });
     return () => {
       active = false;
     };
-  }, [addrProvinceCode]);
+  }, [addrProvinceCode, wardsRetrySeq]);
 
   const handleCreateAddress = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -733,6 +756,19 @@ export function SellerShopOnboarding({
                                 ))}
                               </SelectContent>
                             </Select>
+                            {provincesError ? (
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <FieldError role="alert">{provincesError}</FieldError>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() => setProvincesRetrySeq((n) => n + 1)}
+                                >
+                                  Thử lại
+                                </Button>
+                              </div>
+                            ) : null}
                           </Field>
                           <Field>
                             <FieldLabel htmlFor="addr-ward">Phường/Xã</FieldLabel>
@@ -752,6 +788,19 @@ export function SellerShopOnboarding({
                                 ))}
                               </SelectContent>
                             </Select>
+                            {wardsError ? (
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <FieldError role="alert">{wardsError}</FieldError>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() => setWardsRetrySeq((n) => n + 1)}
+                                >
+                                  Thử lại
+                                </Button>
+                              </div>
+                            ) : null}
                           </Field>
                         </div>
 

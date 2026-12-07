@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { GATEWAY_TIMEOUT_MS } from "@/lib/server/config";
 import { gw } from "@/lib/server/gateway";
 import { GatewayError } from "@/lib/server/errors";
 import { apiRoute, readJson } from "@/lib/server/http";
@@ -31,11 +32,18 @@ export const POST = apiRoute(
     const res = await gw<GatewayLoginResponse>("/api/v1/auth/login", {
       method: "POST",
       auth: "none",
+      timeoutMs: Math.max(GATEWAY_TIMEOUT_MS, 12_000),
       body: { email, password },
     });
 
     if (!res.access_token || !res.refresh_token || !res.user?.id) {
-      throw new GatewayError("unavailable");
+      throw new GatewayError("unavailable", undefined, "", "", {
+        diagnostics: {
+          method: "POST",
+          path: "/api/v1/auth/login",
+          reason: "invalid_payload",
+        },
+      });
     }
 
     const store = await cookies();

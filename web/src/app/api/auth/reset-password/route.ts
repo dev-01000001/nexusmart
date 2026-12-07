@@ -13,6 +13,7 @@ interface ResetPasswordInput {
 }
 
 interface GatewayResetPasswordResponse {
+  ok?: boolean;
   reset?: boolean;
 }
 
@@ -34,10 +35,8 @@ export const POST = apiRoute(
     const store = await cookies();
     clearAuthCookies(store);
 
-    return Response.json(
-      { reset: Boolean(res.reset ?? true) },
-      { headers: { "Cache-Control": "no-store" } }
-    );
+    const ok = Boolean(res.ok ?? res.reset ?? true);
+    return Response.json({ ok, reset: ok }, { headers: { "Cache-Control": "no-store" } });
   },
   {
     messages: {

@@ -1,3 +1,4 @@
+import { GATEWAY_TIMEOUT_MS } from "@/lib/server/config";
 import { gw } from "@/lib/server/gateway";
 import { GatewayError } from "@/lib/server/errors";
 import { apiRoute, readJson } from "@/lib/server/http";
@@ -23,6 +24,7 @@ export const POST = apiRoute(
     const res = await gw<GatewayResendOtpResponse>("/api/v1/auth/resend-otp", {
       method: "POST",
       auth: "none",
+      timeoutMs: Math.max(GATEWAY_TIMEOUT_MS, 12_000),
       body: { email },
     });
 
