@@ -223,11 +223,19 @@ func (m *MemoryStore) SaveHandoffTicket(_ context.Context, ticket HandoffTicket)
 	if ticket.CreatedAt.IsZero() {
 		ticket.CreatedAt = time.Now().UTC()
 	}
+	if ticket.UpdatedAt.IsZero() {
+		ticket.UpdatedAt = ticket.CreatedAt
+	}
 	if ticket.Status == "" {
 		ticket.Status = "open"
 	}
 	ticket.Reason = RedactPII(ticket.Reason)
 	ticket.Summary = RedactPII(ticket.Summary)
+	ticket.ResolutionNote = RedactPII(ticket.ResolutionNote)
+	if ticket.ClosedAt != nil {
+		ts := ticket.ClosedAt.UTC()
+		ticket.ClosedAt = &ts
+	}
 	m.handoffs[ticket.ID] = ticket
 	return nil
 }
@@ -240,7 +248,7 @@ func (m *MemoryStore) GetHandoffTicket(_ context.Context, id string) (*HandoffTi
 	if !ok {
 		return nil, ErrNotFound
 	}
-	cp := t
+	cp := cloneHandoffTicket(t)
 	return &cp, nil
 }
 
@@ -261,7 +269,7 @@ func (m *MemoryStore) FindRecentOpenHandoffTicket(_ context.Context, userID, sho
 			continue
 		}
 		if latest == nil || t.CreatedAt.After(latest.CreatedAt) {
-			cp := t
+			cp := cloneHandoffTicket(t)
 			latest = &cp
 		}
 	}
@@ -269,6 +277,115 @@ func (m *MemoryStore) FindRecentOpenHandoffTicket(_ context.Context, userID, sho
 		return nil, ErrNotFound
 	}
 	return latest, nil
+}
+
+func (m *MemoryStore) ListHandoffTickets(_ context.Context, filter ListHandoffTicketsFilter) ([]HandoffTicket, int, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	page := filter.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := filter.PageSize
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	wantStatus := strings.ToLower(strings.TrimSpace(filter.Status))
+	wantShop := strings.TrimSpace(filter.ShopID)
+	wantAssigned := strings.TrimSpace(filter.AssignedTo)
+
+	matched := make([]HandoffTicket, 0, len(m.handoffs))
+	for _, t := range m.handoffs {
+		st := strings.ToLower(strings.TrimSpace(t.Status))
+		if wantStatus != "" {
+			if wantStatus == "active" {
+				if st != "open" && st != "connected" && st != "queued_offline" {
+					continue
+				}
+			} else if st != wantStatus {
+				continue
+			}
+		}
+		if wantShop != "" && t.ShopID != wantShop {
+			continue
+		}
+		if wantAssigned != "" {
+			if strings.EqualFold(wantAssigned, "unassigned") {
+				if t.AssignedTo != "" {
+					continue
+				}
+			} else if t.AssignedTo != wantAssigned {
+				continue
+			}
+		}
+		matched = append(matched, cloneHandoffTicket(t))
+	}
+
+	sort.Slice(matched, func(i, j int) bool {
+		if matched[i].CreatedAt.Equal(matched[j].CreatedAt) {
+			return matched[i].ID > matched[j].ID
+		}
+		return matched[i].CreatedAt.After(matched[j].CreatedAt)
+	})
+
+	total := len(matched)
+	offset := (page - 1) * pageSize
+	if offset >= total {
+		return []HandoffTicket{}, total, nil
+	}
+	end := offset + pageSize
+	if end > total {
+		end = total
+	}
+	return matched[offset:end], total, nil
+}
+
+func (m *MemoryStore) UpdateHandoffTicket(_ context.Context, in UpdateHandoffTicketInput) (*HandoffTicket, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	id := strings.TrimSpace(in.ID)
+	t, ok := m.handoffs[id]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	if st := strings.ToLower(strings.TrimSpace(in.Status)); st != "" {
+		t.Status = st
+	}
+	if in.HasAssignedTo {
+		t.AssignedTo = strings.TrimSpace(in.AssignedTo)
+	}
+	if in.HasResolutionNote {
+		t.ResolutionNote = RedactPII(strings.TrimSpace(in.ResolutionNote))
+	}
+	if in.UpdatedAt.IsZero() {
+		t.UpdatedAt = time.Now().UTC()
+	} else {
+		t.UpdatedAt = in.UpdatedAt.UTC()
+	}
+	if in.ClearClosedAt {
+		t.ClosedAt = nil
+	} else if in.ClosedAt != nil {
+		ts := in.ClosedAt.UTC()
+		t.ClosedAt = &ts
+	}
+	m.handoffs[id] = t
+	cp := cloneHandoffTicket(t)
+	return &cp, nil
+}
+
+func cloneHandoffTicket(t HandoffTicket) HandoffTicket {
+	cp := t
+	if t.ClosedAt != nil {
+		ts := t.ClosedAt.UTC()
+		cp.ClosedAt = &ts
+	}
+	return cp
 }
 
 func (m *MemoryStore) SaveUsageLog(_ context.Context, log UsageLog) error {

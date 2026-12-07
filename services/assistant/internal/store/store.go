@@ -71,15 +71,41 @@ type ReviewSummary struct {
 
 // HandoffTicket records an escalation from AI assistant to a human support agent.
 type HandoffTicket struct {
-	ID                 string    `json:"id"`
-	UserID             string    `json:"user_id"`
-	ShopID             string    `json:"shop_id"`
-	ConversationID     string    `json:"conversation_id"`
-	ChatConversationID string    `json:"chat_conversation_id"`
-	Reason             string    `json:"reason"`
-	Summary            string    `json:"summary"`
-	Status             string    `json:"status"`
-	CreatedAt          time.Time `json:"created_at"`
+	ID                 string     `json:"id"`
+	UserID             string     `json:"user_id"`
+	ShopID             string     `json:"shop_id"`
+	ConversationID     string     `json:"conversation_id"`
+	ChatConversationID string     `json:"chat_conversation_id"`
+	Reason             string     `json:"reason"`
+	Summary            string     `json:"summary"`
+	Status             string     `json:"status"`
+	AssignedTo         string     `json:"assigned_to"`
+	ResolutionNote     string     `json:"resolution_note"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+	ClosedAt           *time.Time `json:"closed_at,omitempty"`
+}
+
+// ListHandoffTicketsFilter configures pagination and filters for the CSKH ticket queue (UC-AI12).
+type ListHandoffTicketsFilter struct {
+	Status     string
+	ShopID     string
+	AssignedTo string
+	Page       int
+	PageSize   int
+}
+
+// UpdateHandoffTicketInput carries validated field updates for a CSKH handoff ticket.
+type UpdateHandoffTicketInput struct {
+	ID                string
+	Status            string
+	AssignedTo        string
+	HasAssignedTo     bool
+	ResolutionNote    string
+	HasResolutionNote bool
+	UpdatedAt         time.Time
+	ClosedAt          *time.Time
+	ClearClosedAt     bool
 }
 
 // UsageLog records token consumption, integer VND cost, latency, and guardrail blocks.
@@ -114,6 +140,8 @@ type Store interface {
 	SaveHandoffTicket(ctx context.Context, ticket HandoffTicket) error
 	GetHandoffTicket(ctx context.Context, id string) (*HandoffTicket, error)
 	FindRecentOpenHandoffTicket(ctx context.Context, userID, shopID string, since time.Time) (*HandoffTicket, error)
+	ListHandoffTickets(ctx context.Context, filter ListHandoffTicketsFilter) ([]HandoffTicket, int, error)
+	UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicketInput) (*HandoffTicket, error)
 	SaveUsageLog(ctx context.Context, log UsageLog) error
 	IsEventProcessed(ctx context.Context, eventID string) (bool, error)
 	MarkEventProcessed(ctx context.Context, eventID, subject string) (inserted bool, err error)

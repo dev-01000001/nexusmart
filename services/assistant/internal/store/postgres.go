@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -273,17 +274,26 @@ func (s *PGStore) SaveHandoffTicket(ctx context.Context, ticket HandoffTicket) e
 	if ticket.CreatedAt.IsZero() {
 		ticket.CreatedAt = time.Now().UTC()
 	}
+	if ticket.UpdatedAt.IsZero() {
+		ticket.UpdatedAt = ticket.CreatedAt
+	}
 	if ticket.Status == "" {
 		ticket.Status = "open"
 	}
 	ticket.Reason = RedactPII(ticket.Reason)
 	ticket.Summary = RedactPII(ticket.Summary)
+	ticket.ResolutionNote = RedactPII(ticket.ResolutionNote)
 
 	_, err := s.pool.Exec(ctx, `
-		INSERT INTO assistant_handoff_tickets (id, user_id, shop_id, conversation_id, chat_conversation_id, reason, summary, status, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO assistant_handoff_tickets (
+			id, user_id, shop_id, conversation_id, chat_conversation_id,
+			reason, summary, status, assigned_to, resolution_note,
+			created_at, updated_at, closed_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 	`, ticket.ID, ticket.UserID, ticket.ShopID, ticket.ConversationID, ticket.ChatConversationID,
-		ticket.Reason, ticket.Summary, ticket.Status, ticket.CreatedAt)
+		ticket.Reason, ticket.Summary, ticket.Status, ticket.AssignedTo, ticket.ResolutionNote,
+		ticket.CreatedAt, ticket.UpdatedAt, ticket.ClosedAt)
 	if err != nil {
 		return fmt.Errorf("save handoff ticket: %w", err)
 	}
@@ -293,12 +303,15 @@ func (s *PGStore) SaveHandoffTicket(ctx context.Context, ticket HandoffTicket) e
 func (s *PGStore) GetHandoffTicket(ctx context.Context, id string) (*HandoffTicket, error) {
 	var t HandoffTicket
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id, reason, summary, status, created_at
+		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id,
+		       reason, summary, status, assigned_to, resolution_note,
+		       created_at, updated_at, closed_at
 		FROM assistant_handoff_tickets
 		WHERE id = $1
 	`, id).Scan(
 		&t.ID, &t.UserID, &t.ShopID, &t.ConversationID, &t.ChatConversationID,
-		&t.Reason, &t.Summary, &t.Status, &t.CreatedAt,
+		&t.Reason, &t.Summary, &t.Status, &t.AssignedTo, &t.ResolutionNote,
+		&t.CreatedAt, &t.UpdatedAt, &t.ClosedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -312,7 +325,9 @@ func (s *PGStore) GetHandoffTicket(ctx context.Context, id string) (*HandoffTick
 func (s *PGStore) FindRecentOpenHandoffTicket(ctx context.Context, userID, shopID string, since time.Time) (*HandoffTicket, error) {
 	var t HandoffTicket
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id, reason, summary, status, created_at
+		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id,
+		       reason, summary, status, assigned_to, resolution_note,
+		       created_at, updated_at, closed_at
 		FROM assistant_handoff_tickets
 		WHERE user_id = $1
 		  AND shop_id = $2
@@ -322,13 +337,150 @@ func (s *PGStore) FindRecentOpenHandoffTicket(ctx context.Context, userID, shopI
 		LIMIT 1
 	`, userID, shopID, since.UTC()).Scan(
 		&t.ID, &t.UserID, &t.ShopID, &t.ConversationID, &t.ChatConversationID,
-		&t.Reason, &t.Summary, &t.Status, &t.CreatedAt,
+		&t.Reason, &t.Summary, &t.Status, &t.AssignedTo, &t.ResolutionNote,
+		&t.CreatedAt, &t.UpdatedAt, &t.ClosedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, fmt.Errorf("find recent open handoff ticket: %w", err)
+	}
+	return &t, nil
+}
+
+func (s *PGStore) ListHandoffTickets(ctx context.Context, filter ListHandoffTicketsFilter) ([]HandoffTicket, int, error) {
+	page := filter.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := filter.PageSize
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	where := make([]string, 0, 3)
+	args := make([]any, 0, 5)
+
+	if st := strings.ToLower(strings.TrimSpace(filter.Status)); st != "" {
+		if st == "active" {
+			where = append(where, "LOWER(status) IN ('open', 'connected', 'queued_offline')")
+		} else {
+			args = append(args, st)
+			where = append(where, fmt.Sprintf("LOWER(status) = $%d", len(args)))
+		}
+	}
+	if shopID := strings.TrimSpace(filter.ShopID); shopID != "" {
+		args = append(args, shopID)
+		where = append(where, fmt.Sprintf("shop_id = $%d", len(args)))
+	}
+	if assignedTo := strings.TrimSpace(filter.AssignedTo); assignedTo != "" {
+		if strings.EqualFold(assignedTo, "unassigned") {
+			where = append(where, "assigned_to = ''")
+		} else {
+			args = append(args, assignedTo)
+			where = append(where, fmt.Sprintf("assigned_to = $%d", len(args)))
+		}
+	}
+
+	whereClause := ""
+	if len(where) > 0 {
+		whereClause = " WHERE " + strings.Join(where, " AND ")
+	}
+
+	var total int
+	if err := s.pool.QueryRow(ctx, "SELECT COUNT(*) FROM assistant_handoff_tickets"+whereClause, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count handoff tickets: %w", err)
+	}
+
+	limitIdx := len(args) + 1
+	offsetIdx := len(args) + 2
+	listArgs := append(append([]any(nil), args...), pageSize, (page-1)*pageSize)
+
+	rows, err := s.pool.Query(ctx, fmt.Sprintf(`
+		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id,
+		       reason, summary, status, assigned_to, resolution_note,
+		       created_at, updated_at, closed_at
+		FROM assistant_handoff_tickets%s
+		ORDER BY created_at DESC, id DESC
+		LIMIT $%d OFFSET $%d
+	`, whereClause, limitIdx, offsetIdx), listArgs...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list handoff tickets: %w", err)
+	}
+	defer rows.Close()
+
+	items := make([]HandoffTicket, 0, pageSize)
+	for rows.Next() {
+		var t HandoffTicket
+		if err := rows.Scan(
+			&t.ID, &t.UserID, &t.ShopID, &t.ConversationID, &t.ChatConversationID,
+			&t.Reason, &t.Summary, &t.Status, &t.AssignedTo, &t.ResolutionNote,
+			&t.CreatedAt, &t.UpdatedAt, &t.ClosedAt,
+		); err != nil {
+			return nil, 0, fmt.Errorf("scan handoff ticket: %w", err)
+		}
+		items = append(items, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate handoff tickets: %w", err)
+	}
+	return items, total, nil
+}
+
+func (s *PGStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicketInput) (*HandoffTicket, error) {
+	updatedAt := in.UpdatedAt
+	if updatedAt.IsZero() {
+		updatedAt = time.Now().UTC()
+	}
+
+	setClauses := []string{"updated_at = $1"}
+	args := []any{updatedAt.UTC()}
+
+	if st := strings.ToLower(strings.TrimSpace(in.Status)); st != "" {
+		args = append(args, st)
+		setClauses = append(setClauses, fmt.Sprintf("status = $%d", len(args)))
+	}
+	if in.HasAssignedTo {
+		args = append(args, strings.TrimSpace(in.AssignedTo))
+		setClauses = append(setClauses, fmt.Sprintf("assigned_to = $%d", len(args)))
+	}
+	if in.HasResolutionNote {
+		args = append(args, RedactPII(strings.TrimSpace(in.ResolutionNote)))
+		setClauses = append(setClauses, fmt.Sprintf("resolution_note = $%d", len(args)))
+	}
+	if in.ClearClosedAt {
+		setClauses = append(setClauses, "closed_at = NULL")
+	} else if in.ClosedAt != nil {
+		closedUTC := in.ClosedAt.UTC()
+		args = append(args, closedUTC)
+		setClauses = append(setClauses, fmt.Sprintf("closed_at = $%d", len(args)))
+	}
+
+	args = append(args, strings.TrimSpace(in.ID))
+	idIdx := len(args)
+
+	var t HandoffTicket
+	err := s.pool.QueryRow(ctx, fmt.Sprintf(`
+		UPDATE assistant_handoff_tickets
+		SET %s
+		WHERE id = $%d
+		RETURNING id, user_id, shop_id, conversation_id, chat_conversation_id,
+		          reason, summary, status, assigned_to, resolution_note,
+		          created_at, updated_at, closed_at
+	`, strings.Join(setClauses, ", "), idIdx), args...).Scan(
+		&t.ID, &t.UserID, &t.ShopID, &t.ConversationID, &t.ChatConversationID,
+		&t.Reason, &t.Summary, &t.Status, &t.AssignedTo, &t.ResolutionNote,
+		&t.CreatedAt, &t.UpdatedAt, &t.ClosedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("update handoff ticket: %w", err)
 	}
 	return &t, nil
 }
