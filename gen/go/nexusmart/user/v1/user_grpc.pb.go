@@ -89,6 +89,10 @@ const (
 	UserService_DeleteSitePage_FullMethodName              = "/nexusmart.user.v1.UserService/DeleteSitePage"
 	UserService_GetPublicSitePageByHost_FullMethodName     = "/nexusmart.user.v1.UserService/GetPublicSitePageByHost"
 	UserService_ListPublicSitePagesByHost_FullMethodName   = "/nexusmart.user.v1.UserService/ListPublicSitePagesByHost"
+	UserService_ListSessions_FullMethodName                = "/nexusmart.user.v1.UserService/ListSessions"
+	UserService_RevokeSession_FullMethodName               = "/nexusmart.user.v1.UserService/RevokeSession"
+	UserService_RequestEmailOTP_FullMethodName             = "/nexusmart.user.v1.UserService/RequestEmailOTP"
+	UserService_VerifyEmailOTP_FullMethodName              = "/nexusmart.user.v1.UserService/VerifyEmailOTP"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -165,6 +169,10 @@ type UserServiceClient interface {
 	DeleteSitePage(ctx context.Context, in *DeleteSitePageRequest, opts ...grpc.CallOption) (*DeleteSitePageResponse, error)
 	GetPublicSitePageByHost(ctx context.Context, in *GetPublicSitePageByHostRequest, opts ...grpc.CallOption) (*GetPublicSitePageByHostResponse, error)
 	ListPublicSitePagesByHost(ctx context.Context, in *ListPublicSitePagesByHostRequest, opts ...grpc.CallOption) (*ListPublicSitePagesByHostResponse, error)
+	ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...grpc.CallOption) (*ListSessionsResponse, error)
+	RevokeSession(ctx context.Context, in *RevokeSessionRequest, opts ...grpc.CallOption) (*RevokeSessionResponse, error)
+	RequestEmailOTP(ctx context.Context, in *RequestEmailOTPRequest, opts ...grpc.CallOption) (*RequestEmailOTPResponse, error)
+	VerifyEmailOTP(ctx context.Context, in *VerifyEmailOTPRequest, opts ...grpc.CallOption) (*VerifyEmailOTPResponse, error)
 }
 
 type userServiceClient struct {
@@ -875,6 +883,46 @@ func (c *userServiceClient) ListPublicSitePagesByHost(ctx context.Context, in *L
 	return out, nil
 }
 
+func (c *userServiceClient) ListSessions(ctx context.Context, in *ListSessionsRequest, opts ...grpc.CallOption) (*ListSessionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSessionsResponse)
+	err := c.cc.Invoke(ctx, UserService_ListSessions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) RevokeSession(ctx context.Context, in *RevokeSessionRequest, opts ...grpc.CallOption) (*RevokeSessionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeSessionResponse)
+	err := c.cc.Invoke(ctx, UserService_RevokeSession_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) RequestEmailOTP(ctx context.Context, in *RequestEmailOTPRequest, opts ...grpc.CallOption) (*RequestEmailOTPResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestEmailOTPResponse)
+	err := c.cc.Invoke(ctx, UserService_RequestEmailOTP_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) VerifyEmailOTP(ctx context.Context, in *VerifyEmailOTPRequest, opts ...grpc.CallOption) (*VerifyEmailOTPResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(VerifyEmailOTPResponse)
+	err := c.cc.Invoke(ctx, UserService_VerifyEmailOTP_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserServiceServer is the server API for UserService service.
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
@@ -949,6 +997,10 @@ type UserServiceServer interface {
 	DeleteSitePage(context.Context, *DeleteSitePageRequest) (*DeleteSitePageResponse, error)
 	GetPublicSitePageByHost(context.Context, *GetPublicSitePageByHostRequest) (*GetPublicSitePageByHostResponse, error)
 	ListPublicSitePagesByHost(context.Context, *ListPublicSitePagesByHostRequest) (*ListPublicSitePagesByHostResponse, error)
+	ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error)
+	RevokeSession(context.Context, *RevokeSessionRequest) (*RevokeSessionResponse, error)
+	RequestEmailOTP(context.Context, *RequestEmailOTPRequest) (*RequestEmailOTPResponse, error)
+	VerifyEmailOTP(context.Context, *VerifyEmailOTPRequest) (*VerifyEmailOTPResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
 
@@ -1168,6 +1220,18 @@ func (UnimplementedUserServiceServer) GetPublicSitePageByHost(context.Context, *
 }
 func (UnimplementedUserServiceServer) ListPublicSitePagesByHost(context.Context, *ListPublicSitePagesByHostRequest) (*ListPublicSitePagesByHostResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListPublicSitePagesByHost not implemented")
+}
+func (UnimplementedUserServiceServer) ListSessions(context.Context, *ListSessionsRequest) (*ListSessionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListSessions not implemented")
+}
+func (UnimplementedUserServiceServer) RevokeSession(context.Context, *RevokeSessionRequest) (*RevokeSessionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RevokeSession not implemented")
+}
+func (UnimplementedUserServiceServer) RequestEmailOTP(context.Context, *RequestEmailOTPRequest) (*RequestEmailOTPResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RequestEmailOTP not implemented")
+}
+func (UnimplementedUserServiceServer) VerifyEmailOTP(context.Context, *VerifyEmailOTPRequest) (*VerifyEmailOTPResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method VerifyEmailOTP not implemented")
 }
 func (UnimplementedUserServiceServer) mustEmbedUnimplementedUserServiceServer() {}
 func (UnimplementedUserServiceServer) testEmbeddedByValue()                     {}
@@ -2450,6 +2514,78 @@ func _UserService_ListPublicSitePagesByHost_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_ListSessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSessionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).ListSessions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_ListSessions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).ListSessions(ctx, req.(*ListSessionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_RevokeSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).RevokeSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_RevokeSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).RevokeSession(ctx, req.(*RevokeSessionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_RequestEmailOTP_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestEmailOTPRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).RequestEmailOTP(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_RequestEmailOTP_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).RequestEmailOTP(ctx, req.(*RequestEmailOTPRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_VerifyEmailOTP_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VerifyEmailOTPRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).VerifyEmailOTP(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_VerifyEmailOTP_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).VerifyEmailOTP(ctx, req.(*VerifyEmailOTPRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserService_ServiceDesc is the grpc.ServiceDesc for UserService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2736,6 +2872,22 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPublicSitePagesByHost",
 			Handler:    _UserService_ListPublicSitePagesByHost_Handler,
+		},
+		{
+			MethodName: "ListSessions",
+			Handler:    _UserService_ListSessions_Handler,
+		},
+		{
+			MethodName: "RevokeSession",
+			Handler:    _UserService_RevokeSession_Handler,
+		},
+		{
+			MethodName: "RequestEmailOTP",
+			Handler:    _UserService_RequestEmailOTP_Handler,
+		},
+		{
+			MethodName: "VerifyEmailOTP",
+			Handler:    _UserService_VerifyEmailOTP_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

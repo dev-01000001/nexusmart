@@ -166,6 +166,7 @@ message ResendOTPResponse {
 message LoginRequest {
   string email = 1;
   string password = 2;
+  string user_agent = 3;
 }
 
 message LoginResponse {
@@ -177,6 +178,7 @@ message LoginResponse {
 
 message RefreshTokenRequest {
   string refresh_token = 1;
+  string user_agent = 2;
 }
 
 message RefreshTokenResponse {
@@ -1058,6 +1060,58 @@ message ListPublicSitePagesByHostResponse {
   repeated SitePage pages = 1;
 }
 
+// --- UC-B19: Active Sessions & Email Change with OTP ---
+
+message UserSession {
+  string session_id = 1;
+  string user_agent = 2;
+  string ip_address = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp last_used_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  bool is_current = 7;
+}
+
+message ListSessionsRequest {
+  string current_refresh_token = 1;
+}
+
+message ListSessionsResponse {
+  repeated UserSession sessions = 1;
+}
+
+message RevokeSessionRequest {
+  string session_id = 1;
+  bool revoke_others = 2;
+  string current_refresh_token = 3;
+}
+
+message RevokeSessionResponse {
+  bool ok = 1;
+  int32 revoked_count = 2;
+}
+
+message RequestEmailOTPRequest {
+  string new_email = 1;
+}
+
+message RequestEmailOTPResponse {
+  bool sent = 1;
+  int32 expires_in_seconds = 2;
+  int32 retry_after_seconds = 3;
+  string email_masked = 4;
+}
+
+message VerifyEmailOTPRequest {
+  string new_email = 1;
+  string otp = 2;
+}
+
+message VerifyEmailOTPResponse {
+  bool verified = 1;
+  User user = 2;
+}
+
 service UserService {
   rpc Register(RegisterRequest) returns (RegisterResponse);
   rpc VerifyOTP(VerifyOTPRequest) returns (VerifyOTPResponse);
@@ -1129,4 +1183,8 @@ service UserService {
   rpc DeleteSitePage(DeleteSitePageRequest) returns (DeleteSitePageResponse);
   rpc GetPublicSitePageByHost(GetPublicSitePageByHostRequest) returns (GetPublicSitePageByHostResponse);
   rpc ListPublicSitePagesByHost(ListPublicSitePagesByHostRequest) returns (ListPublicSitePagesByHostResponse);
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+  rpc RequestEmailOTP(RequestEmailOTPRequest) returns (RequestEmailOTPResponse);
+  rpc VerifyEmailOTP(VerifyEmailOTPRequest) returns (VerifyEmailOTPResponse);
 }
