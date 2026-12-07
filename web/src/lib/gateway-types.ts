@@ -1676,3 +1676,75 @@ export interface GatewayUpsertSitePageRequest {
 export interface GatewayDeleteSitePageResponse {
   ok: boolean;
 }
+
+// --- Section 4.8b: Admin Support Ticket Queue (UC-AI12, assistant service) ---
+
+export type GatewaySupportTicketStatus =
+  "open" | "connected" | "queued_offline" | "in_progress" | "resolved" | "closed";
+
+export interface GatewaySupportTicket {
+  id: string;
+  ticket_code: string;
+  user_id: string;
+  shop_id: string;
+  conversation_id: string;
+  chat_conversation_id: string;
+  reason: string;
+  summary: string;
+  status: GatewaySupportTicketStatus | string;
+  assigned_to: string;
+  resolution_note: string;
+  created_at?: string;
+  updated_at?: string;
+  closed_at?: string;
+}
+
+export interface GatewaySupportTicketsResponse {
+  items: GatewaySupportTicket[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface GatewayUpdateSupportTicketRequest {
+  status?: "in_progress" | "resolved" | "closed";
+  assigned_to?: string;
+  resolution_note?: string;
+}
+
+export interface GatewayUpdateSupportTicketResponse {
+  ticket: GatewaySupportTicket;
+}
+
+// --- Section 4.1: Active Sessions & Email Change OTP (UC-B19, user service) ---
+
+export interface GatewayUserSession {
+  session_id: string;
+  user_agent: string;
+  ip_address: string;
+  created_at?: string;
+  last_used_at?: string;
+  expires_at?: string;
+  is_current: boolean;
+}
+
+export interface GatewayListSessionsResponse {
+  sessions: GatewayUserSession[];
+}
+
+export interface GatewayRevokeSessionResponse {
+  ok: boolean;
+  revoked_count: number;
+}
+
+export interface GatewayRequestEmailOTPResponse {
+  sent: boolean;
+  expires_in_seconds: number;
+  retry_after_seconds: number;
+  email_masked: string;
+}
+
+export interface GatewayVerifyEmailOTPResponse {
+  verified: boolean;
+  user: GatewayUser | null;
+}

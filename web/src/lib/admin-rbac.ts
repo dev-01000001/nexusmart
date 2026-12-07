@@ -126,6 +126,8 @@ export const CAPABILITY_MATRIX = {
   "payment_methods.write": ["super_admin", "admin", "ops"],
   "approvals.read": ["super_admin", "admin", "moderator", "cskh", "accountant", "ops"],
   "search.reindex": ["super_admin", "admin", "ops"],
+  "support_tickets.read": ["super_admin", "admin", "cskh", "ops"],
+  "support_tickets.write": ["super_admin", "admin", "cskh"],
 } as const satisfies Record<string, readonly AdminStaffRole[]>;
 
 export type AdminCapability = keyof typeof CAPABILITY_MATRIX;
@@ -206,6 +208,9 @@ export function canAccessAdminPath(
   }
   if (clean === "/admin/disputes" || clean.startsWith("/admin/disputes/")) {
     return roleHasCapability(normRole, "returns.read");
+  }
+  if (clean === "/admin/support" || clean.startsWith("/admin/support/")) {
+    return roleHasCapability(normRole, "support_tickets.read");
   }
   if (clean === "/admin/reconciliation" || clean.startsWith("/admin/reconciliation/")) {
     return roleHasAnyCapability(normRole, [
