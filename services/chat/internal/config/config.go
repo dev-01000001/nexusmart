@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
+	"github.com/nexusmart/core/pkg/common/jetstream"
 )
 
 const defaultMaxImageBytes = 5 * 1024 * 1024 // 5 MiB
@@ -22,6 +23,9 @@ type Config struct {
 	DatabaseURL        string
 	RedisAddr          string
 	RedisPassword      string
+	NATSURL            string
+	NATSStream         string
+	OutboxPollInterval time.Duration
 	UserJWTPublicJWKS  string
 	ServicePublicJWKS  string
 	ChatWSTicketSecret string
@@ -67,6 +71,9 @@ func Load() Config {
 		DatabaseURL:        env.EnvString("DATABASE_URL", "postgres://nexusmart:nexusmart_dev_password@localhost:5432/chat_db?sslmode=disable"),
 		RedisAddr:          env.EnvString("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:      env.EnvString("REDIS_PASSWORD", ""),
+		NATSURL:            env.EnvString("NATS_URL", ""),
+		NATSStream:         env.EnvString("NATS_STREAM", jetstream.DefaultPrimaryStream),
+		OutboxPollInterval: env.EnvDuration("OUTBOX_POLL_INTERVAL", jetstream.DefaultOutboxPollInterval),
 		UserJWTPublicJWKS:  env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
 		ServicePublicJWKS:  env.EnvString("SERVICE_PUBLIC_JWKS", ""),
 		ChatWSTicketSecret: env.EnvString("CHAT_WS_TICKET_SECRET", ""),

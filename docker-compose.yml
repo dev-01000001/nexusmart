@@ -673,6 +673,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-nexusmart}:${POSTGRES_PASSWORD:-nexusmart_dev_password}@postgres:5432/chat_db?sslmode=disable
       REDIS_ADDR: ${REDIS_ADDR:-redis:6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      NATS_STREAM: ${NATS_STREAM:-NEXUSMART}
       USER_GRPC_ADDR: user:50051
       SITE_ROOT_DOMAIN: ${SITE_ROOT_DOMAIN:-nexusmart.localhost}
       USER_JWT_PUBLIC_JWKS: ${USER_JWT_PUBLIC_JWKS:?USER_JWT_PUBLIC_JWKS is required}
@@ -693,6 +695,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      nats:
         condition: service_healthy
       user:
         condition: service_healthy
