@@ -604,19 +604,22 @@ func (q *Queries) CreatePasswordReset(ctx context.Context, arg CreatePasswordRes
 
 const createRefreshToken = `-- name: CreateRefreshToken :one
 INSERT INTO refresh_tokens (
-    id, user_id, family_id, token_hash, expires_at
+    id, user_id, family_id, token_hash, expires_at, user_agent, ip_address, last_used_at
 ) VALUES (
-    $1, $2, $3, $4, $5
+    $1, $2, $3, $4, $5, $6, $7, $8
 )
-RETURNING id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at
+RETURNING id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at, user_agent, ip_address, last_used_at
 `
 
 type CreateRefreshTokenParams struct {
-	ID        string    `json:"id"`
-	UserID    string    `json:"user_id"`
-	FamilyID  string    `json:"family_id"`
-	TokenHash string    `json:"token_hash"`
-	ExpiresAt time.Time `json:"expires_at"`
+	ID         string    `json:"id"`
+	UserID     string    `json:"user_id"`
+	FamilyID   string    `json:"family_id"`
+	TokenHash  string    `json:"token_hash"`
+	ExpiresAt  time.Time `json:"expires_at"`
+	UserAgent  string    `json:"user_agent"`
+	IPAddress  string    `json:"ip_address"`
+	LastUsedAt time.Time `json:"last_used_at"`
 }
 
 func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error) {
@@ -626,6 +629,9 @@ func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshToken
 		arg.FamilyID,
 		arg.TokenHash,
 		arg.ExpiresAt,
+		arg.UserAgent,
+		arg.IPAddress,
+		arg.LastUsedAt,
 	)
 	var i RefreshToken
 	err := row.Scan(
@@ -637,6 +643,9 @@ func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshToken
 		&i.RevokedAt,
 		&i.ReplacedByID,
 		&i.CreatedAt,
+		&i.UserAgent,
+		&i.IPAddress,
+		&i.LastUsedAt,
 	)
 	return i, err
 }
@@ -946,6 +955,19 @@ func (q *Queries) DeleteExpiredUserActivityLogs(ctx context.Context, arg DeleteE
 	return result.RowsAffected(), nil
 }
 
+const deletePendingUserByID = `-- name: DeletePendingUserByID :execrows
+DELETE FROM users
+WHERE id = $1 AND status = 'PENDING_VERIFICATION'
+`
+
+func (q *Queries) DeletePendingUserByID(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePendingUserByID, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const existsActiveShopByPickupAddressID = `-- name: ExistsActiveShopByPickupAddressID :one
 SELECT EXISTS (
     SELECT 1 FROM shops
@@ -1202,7 +1224,7 @@ func (q *Queries) GetPendingShopSuspensionApprovalByShopID(ctx context.Context, 
 }
 
 const getRefreshTokenByHash = `-- name: GetRefreshTokenByHash :one
-SELECT id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at FROM refresh_tokens
+SELECT id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at, user_agent, ip_address, last_used_at FROM refresh_tokens
 WHERE token_hash = $1
 LIMIT 1
 `
@@ -1219,6 +1241,9 @@ func (q *Queries) GetRefreshTokenByHash(ctx context.Context, tokenHash string) (
 		&i.RevokedAt,
 		&i.ReplacedByID,
 		&i.CreatedAt,
+		&i.UserAgent,
+		&i.IPAddress,
+		&i.LastUsedAt,
 	)
 	return i, err
 }
@@ -1905,6 +1930,46 @@ type InvalidateUserPasswordResetsParams struct {
 func (q *Queries) InvalidateUserPasswordResets(ctx context.Context, arg InvalidateUserPasswordResetsParams) error {
 	_, err := q.db.Exec(ctx, invalidateUserPasswordResets, arg.UserID, arg.UsedAt)
 	return err
+}
+
+const listActiveUserSessions = `-- name: ListActiveUserSessions :many
+SELECT id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at, user_agent, ip_address, last_used_at FROM refresh_tokens
+WHERE user_id = $1
+  AND revoked_at IS NULL
+  AND expires_at > NOW()
+ORDER BY last_used_at DESC, created_at DESC
+`
+
+func (q *Queries) ListActiveUserSessions(ctx context.Context, userID string) ([]RefreshToken, error) {
+	rows, err := q.db.Query(ctx, listActiveUserSessions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RefreshToken{}
+	for rows.Next() {
+		var i RefreshToken
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.FamilyID,
+			&i.TokenHash,
+			&i.ExpiresAt,
+			&i.RevokedAt,
+			&i.ReplacedByID,
+			&i.CreatedAt,
+			&i.UserAgent,
+			&i.IPAddress,
+			&i.LastUsedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAddressesByUserID = `-- name: ListAddressesByUserID :many
@@ -2638,6 +2703,27 @@ func (q *Queries) RevokeAllUserRefreshTokens(ctx context.Context, userID string)
 	return err
 }
 
+const revokeOtherUserSessions = `-- name: RevokeOtherUserSessions :execrows
+UPDATE refresh_tokens
+SET revoked_at = NOW()
+WHERE user_id = $1
+  AND family_id <> $2
+  AND revoked_at IS NULL
+`
+
+type RevokeOtherUserSessionsParams struct {
+	UserID   string `json:"user_id"`
+	FamilyID string `json:"family_id"`
+}
+
+func (q *Queries) RevokeOtherUserSessions(ctx context.Context, arg RevokeOtherUserSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeOtherUserSessions, arg.UserID, arg.FamilyID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const revokeRefreshTokenByHash = `-- name: RevokeRefreshTokenByHash :exec
 UPDATE refresh_tokens
 SET revoked_at = NOW()
@@ -2677,6 +2763,27 @@ type RevokeRefreshTokenWithReplacementParams struct {
 
 func (q *Queries) RevokeRefreshTokenWithReplacement(ctx context.Context, arg RevokeRefreshTokenWithReplacementParams) (int64, error) {
 	result, err := q.db.Exec(ctx, revokeRefreshTokenWithReplacement, arg.ID, arg.ReplacedByID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeUserSessionByFamily = `-- name: RevokeUserSessionByFamily :execrows
+UPDATE refresh_tokens
+SET revoked_at = NOW()
+WHERE user_id = $1
+  AND family_id = $2
+  AND revoked_at IS NULL
+`
+
+type RevokeUserSessionByFamilyParams struct {
+	UserID   string `json:"user_id"`
+	FamilyID string `json:"family_id"`
+}
+
+func (q *Queries) RevokeUserSessionByFamily(ctx context.Context, arg RevokeUserSessionByFamilyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeUserSessionByFamily, arg.UserID, arg.FamilyID)
 	if err != nil {
 		return 0, err
 	}
@@ -3030,6 +3137,41 @@ func (q *Queries) UpdateShopReview(ctx context.Context, arg UpdateShopReviewPara
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+	)
+	return i, err
+}
+
+const updateUserEmail = `-- name: UpdateUserEmail :one
+UPDATE users
+SET email = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+`
+
+type UpdateUserEmailParams struct {
+	ID    string `json:"id"`
+	Email string `json:"email"`
+}
+
+func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserEmail, arg.ID, arg.Email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.FullName,
+		&i.Email,
+		&i.Phone,
+		&i.PasswordHash,
+		&i.Role,
+		&i.Status,
+		&i.ShopID,
+		&i.PhoneVerified,
+		&i.CODRejectedCount,
+		&i.AvatarURL,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LockReason,
 	)
 	return i, err
 }

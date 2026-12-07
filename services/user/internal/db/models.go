@@ -99,6 +99,9 @@ type RefreshToken struct {
 	RevokedAt    *time.Time `json:"revoked_at"`
 	ReplacedByID *string    `json:"replaced_by_id"`
 	CreatedAt    time.Time  `json:"created_at"`
+	UserAgent    string     `json:"user_agent"`
+	IPAddress    string     `json:"ip_address"`
+	LastUsedAt   time.Time  `json:"last_used_at"`
 }
 
 type Shop struct {

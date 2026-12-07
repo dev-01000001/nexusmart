@@ -6,6 +6,10 @@ INSERT INTO users (
 )
 RETURNING *;
 
+-- name: DeletePendingUserByID :execrows
+DELETE FROM users
+WHERE id = $1 AND status = 'PENDING_VERIFICATION';
+
 -- name: GetUserByID :one
 SELECT * FROM users
 WHERE id = $1
@@ -56,6 +60,13 @@ RETURNING *;
 UPDATE users
 SET phone = $2,
     phone_verified = TRUE,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+-- name: UpdateUserEmail :one
+UPDATE users
+SET email = $2,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;
@@ -140,9 +151,9 @@ WHERE (
 
 -- name: CreateRefreshToken :one
 INSERT INTO refresh_tokens (
-    id, user_id, family_id, token_hash, expires_at
+    id, user_id, family_id, token_hash, expires_at, user_agent, ip_address, last_used_at
 ) VALUES (
-    $1, $2, $3, $4, $5
+    $1, $2, $3, $4, $5, $6, $7, $8
 )
 RETURNING *;
 
@@ -150,6 +161,27 @@ RETURNING *;
 SELECT * FROM refresh_tokens
 WHERE token_hash = $1
 LIMIT 1;
+
+-- name: ListActiveUserSessions :many
+SELECT * FROM refresh_tokens
+WHERE user_id = $1
+  AND revoked_at IS NULL
+  AND expires_at > NOW()
+ORDER BY last_used_at DESC, created_at DESC;
+
+-- name: RevokeUserSessionByFamily :execrows
+UPDATE refresh_tokens
+SET revoked_at = NOW()
+WHERE user_id = $1
+  AND family_id = $2
+  AND revoked_at IS NULL;
+
+-- name: RevokeOtherUserSessions :execrows
+UPDATE refresh_tokens
+SET revoked_at = NOW()
+WHERE user_id = $1
+  AND family_id <> $2
+  AND revoked_at IS NULL;
 
 -- name: RevokeRefreshTokenWithReplacement :execrows
 UPDATE refresh_tokens

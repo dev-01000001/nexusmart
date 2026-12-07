@@ -42,6 +42,7 @@ type Querier interface {
 	DeleteCustomSitePage(ctx context.Context, arg DeleteCustomSitePageParams) (int64, error)
 	DeleteDomain(ctx context.Context, id string) error
 	DeleteExpiredUserActivityLogs(ctx context.Context, arg DeleteExpiredUserActivityLogsParams) (int64, error)
+	DeletePendingUserByID(ctx context.Context, id string) (int64, error)
 	ExistsActiveShopByPickupAddressID(ctx context.Context, pickupAddressID string) (bool, error)
 	ExistsPendingBankReviewByShopID(ctx context.Context, shopID string) (bool, error)
 	GetAddressByID(ctx context.Context, id string) (Address, error)
@@ -99,6 +100,7 @@ type Querier interface {
 	InsertUserActivityLog(ctx context.Context, arg InsertUserActivityLogParams) (UserActivityLog, error)
 	InvalidateUserPasswordResets(ctx context.Context, arg InvalidateUserPasswordResetsParams) error
 	ListActiveSiteTemplates(ctx context.Context) ([]SiteTemplate, error)
+	ListActiveUserSessions(ctx context.Context, userID string) ([]RefreshToken, error)
 	ListAddressesByUserID(ctx context.Context, userID string) ([]Address, error)
 	ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([]AuditLog, error)
 	ListCustomDomainsByStatus(ctx context.Context, status string) ([]Domain, error)
@@ -127,9 +129,11 @@ type Querier interface {
 	ReleaseOutboxEventClaims(ctx context.Context, arg ReleaseOutboxEventClaimsParams) (int64, error)
 	ResubmitShop(ctx context.Context, arg ResubmitShopParams) (Shop, error)
 	RevokeAllUserRefreshTokens(ctx context.Context, userID string) error
+	RevokeOtherUserSessions(ctx context.Context, arg RevokeOtherUserSessionsParams) (int64, error)
 	RevokeRefreshTokenByHash(ctx context.Context, tokenHash string) error
 	RevokeRefreshTokenFamily(ctx context.Context, familyID string) error
 	RevokeRefreshTokenWithReplacement(ctx context.Context, arg RevokeRefreshTokenWithReplacementParams) (int64, error)
+	RevokeUserSessionByFamily(ctx context.Context, arg RevokeUserSessionByFamilyParams) (int64, error)
 	SetSiteDomainPrimary(ctx context.Context, arg SetSiteDomainPrimaryParams) error
 	SupersedePendingAdminReviewShopBankAccounts(ctx context.Context, arg SupersedePendingAdminReviewShopBankAccountsParams) error
 	SupersedePendingOTPShopBankAccounts(ctx context.Context, arg SupersedePendingOTPShopBankAccountsParams) error
@@ -150,6 +154,7 @@ type Querier interface {
 	UpdateSiteRollback(ctx context.Context, arg UpdateSiteRollbackParams) (Site, error)
 	UpdateSiteStatus(ctx context.Context, arg UpdateSiteStatusParams) (Site, error)
 	UpdateSiteTemplateID(ctx context.Context, arg UpdateSiteTemplateIDParams) error
+	UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) (User, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (User, error)
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
 	UpdateUserRole(ctx context.Context, arg UpdateUserRoleParams) (User, error)

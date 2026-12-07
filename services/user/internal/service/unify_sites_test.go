@@ -448,6 +448,7 @@ func TestUnify_MigrationsLexicalOrderAndShopSlugBackfillSQL(t *testing.T) {
 		"0012_governance_approvals_activity.sql",
 		"0013_pickup_address_guard_index.sql",
 		"0014_site_pages.sql",
+		"0015_sessions_and_email_change.sql",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("migration count = %d, want %d; got=%v", len(got), len(want), got)
