@@ -35,6 +35,8 @@ type fakeAssistantClient struct {
 	lastDescribeReq  *assistantv1.DescribeProductRequest
 	lastSuggestReq   *assistantv1.SuggestReplyRequest
 	lastReviewProdID string
+	lastListTickets  *assistantv1.ListHandoffTicketsRequest
+	lastUpdateTicket *assistantv1.UpdateHandoffTicketRequest
 	reviewCalls      int
 	reviewResp       *assistantv1.GetReviewSummaryResponse
 }
@@ -125,6 +127,45 @@ func (f *fakeAssistantClient) GetReviewSummary(_ context.Context, in *assistantv
 func (f *fakeAssistantClient) SubmitFeedback(ctx context.Context, _ *assistantv1.SubmitFeedbackRequest, _ ...grpc.CallOption) (*assistantv1.SubmitFeedbackResponse, error) {
 	f.lastMD, _ = metadata.FromOutgoingContext(ctx)
 	return &assistantv1.SubmitFeedbackResponse{Ok: true}, nil
+}
+
+func (f *fakeAssistantClient) ListHandoffTickets(ctx context.Context, in *assistantv1.ListHandoffTicketsRequest, _ ...grpc.CallOption) (*assistantv1.ListHandoffTicketsResponse, error) {
+	f.lastMD, _ = metadata.FromOutgoingContext(ctx)
+	f.lastListTickets = in
+	return &assistantv1.ListHandoffTicketsResponse{
+		Items: []*assistantv1.HandoffTicketItem{
+			{
+				Id:         "11111111-1111-4111-8111-111111111111",
+				TicketCode: "#HT-11111111",
+				UserId:     "buyer-1",
+				ShopId:     "shop-1",
+				Reason:     "Hỏi tiến độ giao hàng",
+				Summary:    "Khách cần kiểm tra đơn trễ",
+				Status:     "open",
+				CreatedAt:  timestamppb.New(time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)),
+				UpdatedAt:  timestamppb.New(time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)),
+			},
+		},
+		Total:    1,
+		Page:     in.GetPage(),
+		PageSize: in.GetPageSize(),
+	}, nil
+}
+
+func (f *fakeAssistantClient) UpdateHandoffTicket(ctx context.Context, in *assistantv1.UpdateHandoffTicketRequest, _ ...grpc.CallOption) (*assistantv1.UpdateHandoffTicketResponse, error) {
+	f.lastMD, _ = metadata.FromOutgoingContext(ctx)
+	f.lastUpdateTicket = in
+	return &assistantv1.UpdateHandoffTicketResponse{
+		Ticket: &assistantv1.HandoffTicketItem{
+			Id:             in.GetTicketId(),
+			TicketCode:     "#HT-11111111",
+			Status:         in.GetStatus(),
+			AssignedTo:     in.GetAssignedTo(),
+			ResolutionNote: in.GetResolutionNote(),
+			CreatedAt:      timestamppb.New(time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)),
+			UpdatedAt:      timestamppb.New(time.Date(2026, 12, 7, 10, 5, 0, 0, time.UTC)),
+		},
+	}, nil
 }
 
 type fakeAssistantProductClient struct {
@@ -625,5 +666,89 @@ func TestGatewayReviewSummaryShopIDIsolation(t *testing.T) {
 	}
 	if assistMock.reviewCalls != 0 {
 		t.Fatalf("non-public product with matching shop_id: must not call AssistantService, got %d", assistMock.reviewCalls)
+	}
+}
+
+func TestGatewayAdminSupportTicketsRBACAndFlow(t *testing.T) {
+	authMgr, err := authtest.NewManager("support-tickets-secret", 15*time.Minute)
+	if err != nil {
+		t.Fatalf("auth.NewManager: %v", err)
+	}
+	buyerTok, _, _, _ := authMgr.SignAccessToken("buyer-1", auth.RoleBuyer, "")
+	opsTok, _, _, _ := authMgr.SignAccessToken("ops-1", auth.RoleOps, "")
+	cskhTok, _, _, _ := authMgr.SignAccessToken("cskh-1", auth.RoleCSKH, "")
+	modTok, _, _, _ := authMgr.SignAccessToken("mod-1", auth.RoleModerator, "")
+
+	assistMock := &fakeAssistantClient{}
+	restore := setAssistantTestUpstream(assistMock, "")
+	defer restore()
+
+	h := New(Dependencies{
+		ServiceName: "gateway-support-tickets-test",
+		AuthManager: authMgr,
+		Logger:      logger.New("gateway-support-tickets-test", logger.WithWriter(io.Discard)),
+	})
+
+	const ticketID = "11111111-1111-4111-8111-111111111111"
+
+	// 1. Unauthenticated -> 401.
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/support-tickets", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated GET support-tickets: want 401, got %d", rec.Code)
+	}
+
+	// 2. Buyer & moderator denied read -> 403.
+	for name, tok := range map[string]string{"buyer": buyerTok, "moderator": modTok} {
+		rec = httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/support-tickets", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s GET support-tickets: want 403, got %d", name, rec.Code)
+		}
+	}
+
+	// 3. Ops can read (200) but cannot mutate (403).
+	rec = httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/support-tickets?status=active&page=2&page_size=10", nil)
+	req.Header.Set("Authorization", "Bearer "+opsTok)
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || assistMock.lastListTickets.GetStatus() != "active" || assistMock.lastListTickets.GetPage() != 2 {
+		t.Fatalf("ops GET support-tickets: code=%d req=%+v body=%s", rec.Code, assistMock.lastListTickets, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPatch, "/api/v1/admin/support-tickets/"+ticketID, strings.NewReader(`{"status":"in_progress"}`))
+	req.Header.Set("Authorization", "Bearer "+opsTok)
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("ops PATCH support-tickets: want 403, got %d", rec.Code)
+	}
+
+	// 4. CSKH can update ticket with valid UUID (200) and invalid UUID returns 400.
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPatch, "/api/v1/admin/support-tickets/not-a-uuid", strings.NewReader(`{"status":"in_progress"}`))
+	req.Header.Set("Authorization", "Bearer "+cskhTok)
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid ticket UUID PATCH: want 400, got %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPatch, "/api/v1/admin/support-tickets/"+ticketID, strings.NewReader(`{"status":"resolved","resolution_note":"Đã xử lý xong"}`))
+	req.Header.Set("Authorization", "Bearer "+cskhTok)
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cskh PATCH support-tickets: want 200, got %d (%s)", rec.Code, rec.Body.String())
+	}
+	if assistMock.lastUpdateTicket.GetTicketId() != ticketID || assistMock.lastUpdateTicket.GetStatus() != "resolved" || assistMock.lastUpdateTicket.GetResolutionNote() != "Đã xử lý xong" {
+		t.Fatalf("unexpected UpdateHandoffTicket request: %+v", assistMock.lastUpdateTicket)
+	}
+	if got := assistMock.lastMD.Get(auth.MDAuthorization); len(got) == 0 || got[0] != "Bearer "+cskhTok {
+		t.Fatalf("expected forwarded Bearer token, got %v", got)
 	}
 }

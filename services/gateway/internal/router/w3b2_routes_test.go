@@ -1013,6 +1013,8 @@ func (hw *w3b2Harness) do(method, target, token, contentType, body string, heade
 }
 
 func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
+	restoreAssistant := setAssistantTestUpstream(&fakeAssistantClient{}, "")
+	defer restoreAssistant()
 	hw := newW3B2Harness(t, 0)
 
 	type adminRouteCase struct {
@@ -1117,6 +1119,10 @@ func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
 		// Section 4.8a Search Reindex (B1 / G11)
 		{http.MethodPost, "/api/v1/admin/search/reindex", "/api/v1/admin/search/reindex", auth.CapSearchReindex, "", `{"batch_size":200}`, nil},
 		{http.MethodGet, "/api/v1/admin/search/reindex/{job_id}", "/api/v1/admin/search/reindex/reindex-1", auth.CapSearchReindex, "", "", nil},
+
+		// Section 4.8b Admin Support Tickets (UC-AI12)
+		{http.MethodGet, "/api/v1/admin/support-tickets", "/api/v1/admin/support-tickets", auth.CapSupportTicketsRead, "", "", nil},
+		{http.MethodPatch, "/api/v1/admin/support-tickets/{id}", "/api/v1/admin/support-tickets/11111111-1111-4111-8111-111111111111", auth.CapSupportTicketsWrite, "", `{"status":"in_progress","resolution_note":"Đang kiểm tra"}`, nil},
 	}
 
 	// 1. Verify EVERY /api/v1/admin/* route registered in chi router is present in the test matrix.
