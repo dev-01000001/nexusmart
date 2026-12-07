@@ -9,17 +9,21 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/nats-io/nats.go"
 	chatv1 "github.com/nexusmart/core/gen/go/nexusmart/chat/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/jetstream"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"github.com/nexusmart/core/services/chat/internal/config"
 	"github.com/nexusmart/core/services/chat/internal/db"
+	"github.com/nexusmart/core/services/chat/internal/events"
 	"github.com/nexusmart/core/services/chat/internal/grpcserver"
 	"github.com/nexusmart/core/services/chat/internal/hub"
 	chatmetrics "github.com/nexusmart/core/services/chat/internal/metrics"
@@ -144,6 +148,37 @@ func run() error {
 		AllowedHosts: cfg.ImageAllowedHosts,
 	})
 	pgStore := store.NewPGStore(pool)
+
+	var (
+		nc          *nats.Conn
+		relayCancel context.CancelFunc
+		relayWG     sync.WaitGroup
+	)
+	if cfg.NATSURL != "" {
+		var js nats.JetStreamContext
+		nc, js, err = connectNATS(ctx, cfg.NATSURL, cfg.NATSStream, log)
+		if err != nil {
+			log.Error("failed to connect nats", slog.String("error", err.Error()))
+			return err
+		}
+		outboxWakeCh := make(chan struct{}, 1)
+		svcOpts = append(svcOpts, service.WithOutboxNotify(func() {
+			select {
+			case outboxWakeCh <- struct{}{}:
+			default:
+			}
+		}))
+		relayCtx, cancelRelay := context.WithCancel(context.Background())
+		relayCancel = cancelRelay
+		relay := events.NewOutboxRelay(pgStore, js, log, cfg.OutboxPollInterval, outboxWakeCh)
+		relayWG.Add(1)
+		go func() {
+			defer relayWG.Done()
+			relay.Run(relayCtx)
+		}()
+		log.Info("chat outbox relay started", slog.String("stream", cfg.NATSStream))
+	}
+
 	chatSvc := service.NewChatService(pgStore, chatHub, ticketMgr, imgValidator, log, svcOpts...)
 
 	// gRPC server (:50060).
@@ -178,6 +213,9 @@ func run() error {
 		}
 		if err := rdb.Ping(checkCtx).Err(); err != nil {
 			return fmt.Errorf("redis: %w", err)
+		}
+		if nc != nil && !nc.IsConnected() {
+			return errors.New("nats: not connected")
 		}
 		return nil
 	}
@@ -233,8 +271,47 @@ func run() error {
 	defer cancel()
 	_ = httpSrv.Shutdown(shutCtx)
 	grpcSrv.GracefulStop()
+	if relayCancel != nil {
+		relayCancel()
+		relayWG.Wait()
+	}
+	if nc != nil {
+		nc.Close()
+	}
 	log.Info("chat service stopped cleanly")
 	return nil
+}
+
+func connectNATS(ctx context.Context, natsURL, streamName string, log *slog.Logger) (*nats.Conn, nats.JetStreamContext, error) {
+	var lastErr error
+	for attempt := 1; attempt <= 20; attempt++ {
+		nc, err := nats.Connect(natsURL,
+			nats.Name("nexusmart-chat"),
+			nats.MaxReconnects(-1),
+			nats.ReconnectWait(time.Second),
+		)
+		if err == nil {
+			js, jsErr := nc.JetStream()
+			if jsErr == nil {
+				if ensErr := jetstream.EnsurePrimaryStream(js, streamName); ensErr == nil {
+					return nc, js, nil
+				} else {
+					err = ensErr
+				}
+			} else {
+				err = jsErr
+			}
+			nc.Close()
+		}
+		lastErr = err
+		log.Warn("waiting for nats...", slog.Int("attempt", attempt), slog.String("error", err.Error()))
+		select {
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+	return nil, nil, fmt.Errorf("nats unavailable after retries: %w", lastErr)
 }
 
 func connectPostgres(ctx context.Context, dsn string, log *slog.Logger) (*pgxpool.Pool, error) {

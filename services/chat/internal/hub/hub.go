@@ -22,6 +22,10 @@ const (
 
 	EventTypeMessage     = "message"
 	EventTypeReadReceipt = "read_receipt"
+
+	presenceKeyTTL        = 5 * time.Minute
+	presenceHeartbeatTick = 2 * time.Minute
+	presenceOpTimeout     = 500 * time.Millisecond
 )
 
 // Event is the envelope published on Redis Pub/Sub to fan out messages and read receipts
@@ -153,7 +157,13 @@ func (h *Hub) Register(c *Client) {
 			h.metrics.WSConnectionsActive.Set(float64(h.active))
 		}
 	}
+	userFirst := c.UserID != "" && len(h.byUser[c.UserID]) == 1
+	shopFirst := c.ShopID != "" && len(h.byShop[c.ShopID]) == 1
 	h.mu.Unlock()
+
+	if h.rdb != nil && (userFirst || shopFirst) {
+		h.markPresenceOnline(c.UserID, userFirst, c.ShopID, shopFirst)
+	}
 }
 
 // Unregister removes c from all indexes idempotently and updates the active gauge.
@@ -163,6 +173,8 @@ func (h *Hub) Unregister(c *Client) {
 	}
 	h.mu.Lock()
 	removed := false
+	userEmpty := false
+	shopEmpty := false
 	if c.UserID != "" {
 		if set, ok := h.byUser[c.UserID]; ok {
 			if _, exists := set[c]; exists {
@@ -171,6 +183,7 @@ func (h *Hub) Unregister(c *Client) {
 			}
 			if len(set) == 0 {
 				delete(h.byUser, c.UserID)
+				userEmpty = true
 			}
 		}
 	}
@@ -182,6 +195,7 @@ func (h *Hub) Unregister(c *Client) {
 			}
 			if len(set) == 0 {
 				delete(h.byShop, c.ShopID)
+				shopEmpty = true
 			}
 		}
 	}
@@ -192,6 +206,150 @@ func (h *Hub) Unregister(c *Client) {
 		}
 	}
 	h.mu.Unlock()
+
+	if h.rdb != nil && (userEmpty || shopEmpty) {
+		h.markPresenceOffline(c.UserID, userEmpty, c.ShopID, shopEmpty)
+	}
+}
+
+// IsUserOnline reports whether userID has at least one active WebSocket connection on any Chat instance.
+func (h *Hub) IsUserOnline(ctx context.Context, userID string) bool {
+	if userID == "" {
+		return false
+	}
+	h.mu.RLock()
+	local := len(h.byUser[userID]) > 0
+	h.mu.RUnlock()
+	if local {
+		return true
+	}
+	if h.rdb == nil {
+		return false
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, presenceOpTimeout)
+	defer cancel()
+	n, err := h.rdb.SCard(checkCtx, presenceUserKey(userID)).Result()
+	return err == nil && n > 0
+}
+
+// IsShopOnline reports whether shopID has at least one active seller WebSocket connection on any Chat instance.
+func (h *Hub) IsShopOnline(ctx context.Context, shopID string) bool {
+	if shopID == "" {
+		return false
+	}
+	h.mu.RLock()
+	local := len(h.byShop[shopID]) > 0
+	h.mu.RUnlock()
+	if local {
+		return true
+	}
+	if h.rdb == nil {
+		return false
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, presenceOpTimeout)
+	defer cancel()
+	n, err := h.rdb.SCard(checkCtx, presenceShopKey(shopID)).Result()
+	return err == nil && n > 0
+}
+
+func presenceUserKey(userID string) string {
+	return "chat:presence:user:" + userID
+}
+
+func presenceShopKey(shopID string) string {
+	return "chat:presence:shop:" + shopID
+}
+
+func (h *Hub) markPresenceOnline(userID string, setUser bool, shopID string, setShop bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), presenceOpTimeout)
+	defer cancel()
+	pipe := h.rdb.Pipeline()
+	if setUser && userID != "" {
+		key := presenceUserKey(userID)
+		pipe.SAdd(ctx, key, h.instanceID)
+		pipe.Expire(ctx, key, presenceKeyTTL)
+	}
+	if setShop && shopID != "" {
+		key := presenceShopKey(shopID)
+		pipe.SAdd(ctx, key, h.instanceID)
+		pipe.Expire(ctx, key, presenceKeyTTL)
+	}
+	_, _ = pipe.Exec(ctx)
+}
+
+func (h *Hub) markPresenceOffline(userID string, clearUser bool, shopID string, clearShop bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), presenceOpTimeout)
+	defer cancel()
+	pipe := h.rdb.Pipeline()
+	if clearUser && userID != "" {
+		pipe.SRem(ctx, presenceUserKey(userID), h.instanceID)
+	}
+	if clearShop && shopID != "" {
+		pipe.SRem(ctx, presenceShopKey(shopID), h.instanceID)
+	}
+	_, _ = pipe.Exec(ctx)
+}
+
+func (h *Hub) refreshPresenceHeartbeat(ctx context.Context) {
+	if h.rdb == nil {
+		return
+	}
+	h.mu.RLock()
+	users := make([]string, 0, len(h.byUser))
+	for uid := range h.byUser {
+		users = append(users, uid)
+	}
+	shops := make([]string, 0, len(h.byShop))
+	for sid := range h.byShop {
+		shops = append(shops, sid)
+	}
+	h.mu.RUnlock()
+	if len(users) == 0 && len(shops) == 0 {
+		return
+	}
+	opCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	pipe := h.rdb.Pipeline()
+	for _, uid := range users {
+		k := presenceUserKey(uid)
+		pipe.SAdd(opCtx, k, h.instanceID)
+		pipe.Expire(opCtx, k, presenceKeyTTL)
+	}
+	for _, sid := range shops {
+		k := presenceShopKey(sid)
+		pipe.SAdd(opCtx, k, h.instanceID)
+		pipe.Expire(opCtx, k, presenceKeyTTL)
+	}
+	_, _ = pipe.Exec(opCtx)
+}
+
+func (h *Hub) cleanupAllPresence() {
+	if h.rdb == nil {
+		return
+	}
+	h.mu.RLock()
+	users := make([]string, 0, len(h.byUser))
+	for uid := range h.byUser {
+		users = append(users, uid)
+	}
+	shops := make([]string, 0, len(h.byShop))
+	for sid := range h.byShop {
+		shops = append(shops, sid)
+	}
+	h.mu.RUnlock()
+	if len(users) == 0 && len(shops) == 0 {
+		return
+	}
+	opCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	pipe := h.rdb.Pipeline()
+	for _, uid := range users {
+		pipe.SRem(opCtx, presenceUserKey(uid), h.instanceID)
+	}
+	for _, sid := range shops {
+		pipe.SRem(opCtx, presenceShopKey(sid), h.instanceID)
+	}
+	_, _ = pipe.Exec(opCtx)
 }
 
 // Publish sends ev to Redis Pub/Sub (or dispatches locally if Redis is not configured).
@@ -215,13 +373,27 @@ func (h *Hub) Publish(ctx context.Context, ev Event) error {
 }
 
 // Run maintains ONE shared Redis Pub/Sub subscription with exponential reconnect backoff
-// until ctx is cancelled.
+// until ctx is cancelled, while keeping Redis presence TTLs refreshed.
 func (h *Hub) Run(ctx context.Context) {
 	if h.rdb == nil {
 		h.subOnce.Do(func() { close(h.subReady) })
 		<-ctx.Done()
 		return
 	}
+
+	defer h.cleanupAllPresence()
+	go func() {
+		ticker := time.NewTicker(presenceHeartbeatTick)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				h.refreshPresenceHeartbeat(ctx)
+			}
+		}
+	}()
 
 	backoff := 200 * time.Millisecond
 	const maxBackoff = 5 * time.Second

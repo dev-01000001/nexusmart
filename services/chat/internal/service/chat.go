@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/telemetry"
+	"github.com/nexusmart/core/services/chat/internal/events"
 	"github.com/nexusmart/core/services/chat/internal/hub"
 	chatmetrics "github.com/nexusmart/core/services/chat/internal/metrics"
 	"github.com/nexusmart/core/services/chat/internal/store"
@@ -53,6 +55,12 @@ type TicketStore interface {
 type Publisher interface {
 	Publish(ctx context.Context, ev hub.Event) error
 	InstanceID() string
+}
+
+// PresenceChecker reports whether a buyer or shop currently has an active WebSocket connection.
+type PresenceChecker interface {
+	IsUserOnline(ctx context.Context, userID string) bool
+	IsShopOnline(ctx context.Context, shopID string) bool
 }
 
 // WireMessage is the canonical JSON representation of a chat message over WebSocket.
@@ -124,6 +132,16 @@ func WithMetrics(m *chatmetrics.Metrics) Option {
 	return func(s *ChatService) { s.metrics = m }
 }
 
+// WithPresenceChecker overrides recipient online/offline detection for offline notifications (UC-B14).
+func WithPresenceChecker(pc PresenceChecker) Option {
+	return func(s *ChatService) { s.presence = pc }
+}
+
+// WithOutboxNotify registers a non-blocking wake callback invoked after persisting an outbox event.
+func WithOutboxNotify(fn func()) Option {
+	return func(s *ChatService) { s.outboxNotify = fn }
+}
+
 // WithNowFunc overrides the wall clock for deterministic tests.
 func WithNowFunc(fn func() time.Time) Option {
 	return func(s *ChatService) {
@@ -138,6 +156,8 @@ func WithNowFunc(fn func() time.Time) Option {
 type ChatService struct {
 	store          store.Store
 	pub            Publisher
+	presence       PresenceChecker
+	outboxNotify   func()
 	tickets        TicketStore
 	imgValidator   *validator.ImageValidator
 	shopChecker    ShopChecker
@@ -172,6 +192,11 @@ func NewChatService(
 	}
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.presence == nil {
+		if pc, ok := pub.(PresenceChecker); ok {
+			s.presence = pc
+		}
 	}
 	return s
 }
@@ -442,6 +467,47 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 	senderRole := callerRoleForConv(claims, conv)
 	now := s.nowFn().UTC()
 
+	recipientOffline := !s.isRecipientOnline(ctx, conv, senderRole)
+	var buildOutboxFn func(msg store.Message) *store.OutboxEventInput
+	if recipientOffline {
+		recipientRole := store.RoleSeller
+		if senderRole == store.RoleSeller {
+			recipientRole = store.RoleBuyer
+		}
+		traceID := telemetry.TraceIDFromContext(ctx)
+		carrier := map[string]string{}
+		telemetry.InjectTraceHeaders(ctx, carrier)
+		traceparent := carrier["traceparent"]
+		buildOutboxFn = func(msg store.Message) *store.OutboxEventInput {
+			payload, pErr := json.Marshal(events.MessageCreatedPayload{
+				MessageID:        msg.ID,
+				ConversationID:   conv.ID,
+				Seq:              msg.Seq,
+				ShopID:           conv.ShopID,
+				BuyerID:          conv.BuyerID,
+				SiteHost:         conv.SiteHost,
+				SenderID:         msg.SenderID,
+				SenderRole:       msg.SenderRole,
+				RecipientRole:    recipientRole,
+				Kind:             msg.Kind,
+				Preview:          store.BuildMessagePreview(msg.Kind, msg.Body, msg.RefID),
+				RecipientOffline: true,
+				CreatedAt:        msg.CreatedAt.UTC().Format(time.RFC3339),
+			})
+			if pErr != nil {
+				return nil
+			}
+			return &store.OutboxEventInput{
+				AggregateType: "chat_conversation",
+				AggregateID:   conv.ID,
+				EventType:     events.SubjectMessageCreated,
+				PayloadJSON:   payload,
+				TraceID:       traceID,
+				Traceparent:   traceparent,
+			}
+		}
+	}
+
 	msg, created, err := s.store.CreateMessage(ctx, store.CreateMessageInput{
 		ConversationID: conv.ID,
 		SenderID:       claims.UserID(),
@@ -453,6 +519,7 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 		IsAutoReply:    false,
 		ClientMsgID:    strings.TrimSpace(in.ClientMsgID),
 		Now:            now,
+		BuildOutboxFn:  buildOutboxFn,
 	})
 	if err != nil {
 		return SendMessageOutput{}, mapStoreError(err)
@@ -463,6 +530,9 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 		return out, nil
 	}
 
+	if buildOutboxFn != nil && s.outboxNotify != nil {
+		s.outboxNotify()
+	}
 	if s.metrics != nil {
 		s.metrics.MessagesTotal.WithLabelValues(msg.Kind, msg.SenderRole, "false").Inc()
 	}
@@ -777,6 +847,16 @@ func (s *ChatService) publishReadReceipt(ctx context.Context, conv store.Convers
 			slog.String("error", err.Error()),
 		)
 	}
+}
+
+func (s *ChatService) isRecipientOnline(ctx context.Context, conv store.Conversation, senderRole string) bool {
+	if s.presence == nil {
+		return false
+	}
+	if senderRole == store.RoleBuyer {
+		return s.presence.IsShopOnline(ctx, conv.ShopID)
+	}
+	return s.presence.IsUserOnline(ctx, conv.BuyerID)
 }
 
 func requireClaims(claims *auth.Claims) error {
