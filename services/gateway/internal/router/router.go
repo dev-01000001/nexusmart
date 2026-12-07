@@ -55,6 +55,7 @@ type Dependencies struct {
 type handler struct {
 	clients                          *clients.Clients
 	chat                             *chatHandler
+	assistant                        *assistantHandler
 	log                              *slog.Logger
 	rateLimiter                      middleware.RateLimiter
 	rateLimitOrderLookupCodePer10Min int
@@ -152,7 +153,7 @@ func New(deps Dependencies) http.Handler {
 	})
 
 	h.chat = mountChatRoutes(r, deps)
-	mountAssistantRoutes(r, deps)
+	h.assistant = mountAssistantRoutes(r, deps)
 
 	// All standard REST & webhook routes share OTel trace + RED metrics + structured JSON logger.
 	r.Group(func(main chi.Router) {
@@ -277,10 +278,15 @@ func New(deps Dependencies) http.Handler {
 					pwChange.Use(middleware.RateLimitPasswordChange(deps.RateLimiter, deps.RateLimitPasswordChangePer15Min, deps.Logger))
 					pwChange.Post("/users/me/password", h.handleChangePassword)
 				})
+				authed.Get("/users/me/sessions", h.handleListMySessions)
+				authed.Post("/users/me/sessions/revoke-others", h.handleRevokeOtherSessions)
+				authed.Delete("/users/me/sessions/{id}", h.handleRevokeMySession)
 				authed.Group(func(phoneOTP chi.Router) {
 					phoneOTP.Use(middleware.RateLimitPhoneOTP(deps.RateLimiter, deps.RateLimitPhoneOTPPerMin, deps.Logger))
 					phoneOTP.Post("/users/me/phone/otp", h.handleRequestPhoneOTP)
 					phoneOTP.Post("/users/me/phone/verify", h.handleVerifyPhoneOTP)
+					phoneOTP.Post("/users/me/email/otp", h.handleRequestEmailOTP)
+					phoneOTP.Post("/users/me/email/verify", h.handleVerifyEmailOTP)
 				})
 				authed.Get("/users/me/addresses", h.handleListAddresses)
 				authed.Post("/users/me/addresses", h.handleCreateAddress)
@@ -566,6 +572,10 @@ func New(deps Dependencies) http.Handler {
 					// Section 4.8a Admin Search Reindex (B1 / G11)
 					admin.With(middleware.RequireCapability(auth.CapSearchReindex)).Post("/search/reindex", h.handleAdminSearchReindex)
 					admin.With(middleware.RequireCapability(auth.CapSearchReindex)).Get("/search/reindex/{job_id}", h.handleAdminGetSearchReindexStatus)
+
+					// Section 4.8b Admin Support Tickets (UC-AI12)
+					admin.With(middleware.RequireCapability(auth.CapSupportTicketsRead)).Get("/support-tickets", h.assistant.handleAdminListSupportTickets)
+					admin.With(middleware.RequireCapability(auth.CapSupportTicketsWrite)).Patch("/support-tickets/{id}", h.assistant.handleAdminUpdateSupportTicket)
 				})
 			})
 		})

@@ -629,8 +629,9 @@ func (h *handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	resp, err := h.clients.User.Login(ctx, &userv1.LoginRequest{
-		Email:    body.Email,
-		Password: body.Password,
+		Email:     body.Email,
+		Password:  body.Password,
+		UserAgent: strings.TrimSpace(r.UserAgent()),
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -657,6 +658,7 @@ func (h *handler) handleRefreshToken(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := h.clients.User.RefreshToken(ctx, &userv1.RefreshTokenRequest{
 		RefreshToken: body.RefreshToken,
+		UserAgent:    strings.TrimSpace(r.UserAgent()),
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -831,6 +833,171 @@ func (h *handler) handleVerifyPhoneOTP(w http.ResponseWriter, r *http.Request) {
 	resp, err := h.clients.User.VerifyPhoneOTP(ctx, &userv1.VerifyPhoneOTPRequest{
 		Phone: strings.TrimSpace(body.Phone),
 		Otp:   otp,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"verified": resp.GetVerified(),
+		"user":     mapUser(resp.GetUser()),
+	})
+}
+
+type userSessionDTO struct {
+	SessionID  string `json:"session_id"`
+	UserAgent  string `json:"user_agent"`
+	IPAddress  string `json:"ip_address"`
+	CreatedAt  string `json:"created_at,omitempty"`
+	LastUsedAt string `json:"last_used_at,omitempty"`
+	ExpiresAt  string `json:"expires_at,omitempty"`
+	IsCurrent  bool   `json:"is_current"`
+}
+
+func mapUserSession(s *userv1.UserSession) *userSessionDTO {
+	if s == nil {
+		return nil
+	}
+	return &userSessionDTO{
+		SessionID:  s.GetSessionId(),
+		UserAgent:  s.GetUserAgent(),
+		IPAddress:  s.GetIpAddress(),
+		CreatedAt:  httpx.FormatTimestamp(s.GetCreatedAt()),
+		LastUsedAt: httpx.FormatTimestamp(s.GetLastUsedAt()),
+		ExpiresAt:  httpx.FormatTimestamp(s.GetExpiresAt()),
+		IsCurrent:  s.GetIsCurrent(),
+	}
+}
+
+func (h *handler) handleListMySessions(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.ListSessions(ctx, &userv1.ListSessionsRequest{
+		CurrentRefreshToken: strings.TrimSpace(r.Header.Get("X-Refresh-Token")),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	sessions := make([]*userSessionDTO, 0, len(resp.GetSessions()))
+	for _, s := range resp.GetSessions() {
+		sessions = append(sessions, mapUserSession(s))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"sessions": sessions,
+	})
+}
+
+func (h *handler) handleRevokeMySession(w http.ResponseWriter, r *http.Request) {
+	sessionID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if sessionID == "" || uuid.Validate(sessionID) != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "session id must be a valid UUID")
+		return
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.RevokeSession(ctx, &userv1.RevokeSessionRequest{
+		SessionId:           sessionID,
+		CurrentRefreshToken: strings.TrimSpace(r.Header.Get("X-Refresh-Token")),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":            resp.GetOk(),
+		"revoked_count": resp.GetRevokedCount(),
+	})
+}
+
+func (h *handler) handleRevokeOtherSessions(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := httpx.DecodeOptionalJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	currentRefresh := strings.TrimSpace(r.Header.Get("X-Refresh-Token"))
+	if currentRefresh == "" {
+		currentRefresh = strings.TrimSpace(body.RefreshToken)
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.RevokeSession(ctx, &userv1.RevokeSessionRequest{
+		RevokeOthers:        true,
+		CurrentRefreshToken: currentRefresh,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":            resp.GetOk(),
+		"revoked_count": resp.GetRevokedCount(),
+	})
+}
+
+func (h *handler) handleRequestEmailOTP(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		NewEmail string `json:"new_email"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	newEmail := strings.TrimSpace(body.NewEmail)
+	if newEmail == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "new_email is required")
+		return
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.RequestEmailOTP(ctx, &userv1.RequestEmailOTPRequest{
+		NewEmail: newEmail,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"sent":                resp.GetSent(),
+		"expires_in_seconds":  resp.GetExpiresInSeconds(),
+		"retry_after_seconds": resp.GetRetryAfterSeconds(),
+		"email_masked":        resp.GetEmailMasked(),
+	})
+}
+
+func (h *handler) handleVerifyEmailOTP(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		NewEmail string `json:"new_email"`
+		OTP      string `json:"otp"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	newEmail := strings.TrimSpace(body.NewEmail)
+	otp := strings.TrimSpace(body.OTP)
+	if newEmail == "" || otp == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "new_email and otp are required")
+		return
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.VerifyEmailOTP(ctx, &userv1.VerifyEmailOTPRequest{
+		NewEmail: newEmail,
+		Otp:      otp,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
