@@ -55,6 +55,21 @@ BACKUP_DIR=/var/backups/nexusmart RETENTION_DAYS=14 ./tools/backup/backup.sh
 ./tools/backup/backup.sh --format=sql           # Plain SQL + gzip (.sql.gz)
 ./tools/backup/backup.sh --verify               # Backup + immediate restore drill
 PG_DATABASES="order_db payment_db" ./tools/backup/backup.sh  # Subset override
+
+# Optional: encrypt and upload snapshot to S3-compatible object storage (e.g., SeaweedFS S3 or AWS S3)
+./tools/backup/backup.sh \
+  --upload-s3 \
+  --s3-bucket nexusmart-backups \
+  --s3-endpoint http://127.0.0.1:8333 \
+  --encrypt-key-file /run/secrets/backup-passphrase
+```
+
+Decrypting an uploaded archive before running `restore-drill.sh`:
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -pass file:/run/secrets/backup-passphrase \
+  -in 20261207T020000Z.tar.gz.enc | tar -xz -C /tmp/nexusmart-backups
+./tools/backup/restore-drill.sh /tmp/nexusmart-backups/20261207T020000Z
 ```
 
 ### Daily schedule — Host Cron

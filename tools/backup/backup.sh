@@ -18,6 +18,11 @@ RETENTION_DAYS="${RETENTION_DAYS:-7}"
 DUMP_FORMAT="${DUMP_FORMAT:-custom}"
 INCLUDE_GLOBALS="${INCLUDE_GLOBALS:-true}"
 VERIFY_AFTER_BACKUP="false"
+UPLOAD_S3="${UPLOAD_S3:-false}"
+BACKUP_S3_BUCKET="${BACKUP_S3_BUCKET:-}"
+BACKUP_S3_ENDPOINT="${BACKUP_S3_ENDPOINT:-}"
+BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX:-postgres-backups}"
+BACKUP_ENCRYPTION_KEY_FILE="${BACKUP_ENCRYPTION_KEY_FILE:-}"
 
 usage() {
   cat <<'EOF'
@@ -33,11 +38,18 @@ Options:
   --retention-days <days>  Delete snapshots older than N days; 0 disables pruning (default: 7)
   --no-globals             Skip pg_dumpall --globals-only
   --verify                 Run restore-drill.sh on the newly created snapshot
+  --upload-s3              Upload completed snapshot to S3-compatible storage (SeaweedFS/S3)
+  --s3-bucket <bucket>     Target S3 bucket (implies --upload-s3; env: BACKUP_S3_BUCKET)
+  --s3-endpoint <url>      Custom S3 endpoint URL, e.g. http://127.0.0.1:8333 (env: BACKUP_S3_ENDPOINT)
+  --s3-prefix <prefix>     Object key prefix inside bucket (default: postgres-backups)
+  --encrypt-key-file <f>   Encrypt archive with AES-256-CBC (PBKDF2) using passphrase file before S3 upload
   -h, --help               Show this help
 
 Environment variables:
   PG_CONTAINER, PG_HOST, PG_PORT, PG_USER, PGPASSWORD, PG_DATABASES,
-  BACKUP_DIR, RETENTION_DAYS, DUMP_FORMAT, INCLUDE_GLOBALS
+  BACKUP_DIR, RETENTION_DAYS, DUMP_FORMAT, INCLUDE_GLOBALS,
+  UPLOAD_S3, BACKUP_S3_BUCKET, BACKUP_S3_ENDPOINT, BACKUP_S3_PREFIX,
+  BACKUP_ENCRYPTION_KEY_FILE
 EOF
 }
 
@@ -99,6 +111,31 @@ while [[ $# -gt 0 ]]; do
       VERIFY_AFTER_BACKUP="true"
       shift
       ;;
+    --upload-s3)
+      UPLOAD_S3="true"
+      shift
+      ;;
+    --s3-bucket)
+      [[ $# -ge 2 ]] || die "--s3-bucket requires an argument"
+      BACKUP_S3_BUCKET="$2"
+      UPLOAD_S3="true"
+      shift 2
+      ;;
+    --s3-endpoint)
+      [[ $# -ge 2 ]] || die "--s3-endpoint requires an argument"
+      BACKUP_S3_ENDPOINT="$2"
+      shift 2
+      ;;
+    --s3-prefix)
+      [[ $# -ge 2 ]] || die "--s3-prefix requires an argument"
+      BACKUP_S3_PREFIX="$2"
+      shift 2
+      ;;
+    --encrypt-key-file)
+      [[ $# -ge 2 ]] || die "--encrypt-key-file requires an argument"
+      BACKUP_ENCRYPTION_KEY_FILE="$2"
+      shift 2
+      ;;
     -h|--help)
       usage
       exit 0
@@ -116,6 +153,22 @@ esac
 
 if ! [[ "$RETENTION_DAYS" =~ ^[0-9]+$ ]]; then
   die "RETENTION_DAYS must be a non-negative integer, got '$RETENTION_DAYS'"
+fi
+
+if [[ -n "$BACKUP_S3_BUCKET" && "$UPLOAD_S3" == "false" ]]; then
+  UPLOAD_S3="true"
+fi
+if [[ "$UPLOAD_S3" == "true" ]]; then
+  [[ -n "$BACKUP_S3_BUCKET" ]] || die "--upload-s3 requires --s3-bucket or BACKUP_S3_BUCKET"
+  [[ "$BACKUP_S3_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]] || die "Invalid S3 bucket name '$BACKUP_S3_BUCKET'"
+  BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX#/}"
+  BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX%/}"
+  if [[ -n "$BACKUP_S3_PREFIX" ]] && ! [[ "$BACKUP_S3_PREFIX" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+    die "Invalid S3 prefix '$BACKUP_S3_PREFIX'"
+  fi
+fi
+if [[ -n "$BACKUP_ENCRYPTION_KEY_FILE" && ! -r "$BACKUP_ENCRYPTION_KEY_FILE" ]]; then
+  die "Encryption key file not readable: '$BACKUP_ENCRYPTION_KEY_FILE'"
 fi
 
 USE_DOCKER="true"
@@ -150,6 +203,7 @@ run_pg_dumpall() {
 }
 
 STAGING_DIR=""
+ENC_TMP_DIR=""
 ACTIVE_SNAP_PID=""
 
 cleanup() {
@@ -163,6 +217,9 @@ cleanup() {
   fi
   if [[ -n "$STAGING_DIR" && -d "$STAGING_DIR" ]]; then
     rm -rf "$STAGING_DIR"
+  fi
+  if [[ -n "$ENC_TMP_DIR" && -d "$ENC_TMP_DIR" ]]; then
+    rm -rf "$ENC_TMP_DIR"
   fi
   exit "$rc"
 }
@@ -181,6 +238,13 @@ fi
 command -v sha256sum >/dev/null 2>&1 || die "sha256sum not found in PATH"
 if [[ "$DUMP_FORMAT" == "sql" ]]; then
   command -v gzip >/dev/null 2>&1 || die "gzip not found in PATH"
+fi
+if [[ "$UPLOAD_S3" == "true" ]]; then
+  command -v aws >/dev/null 2>&1 || die "aws CLI is required when --upload-s3 is enabled"
+fi
+if [[ -n "$BACKUP_ENCRYPTION_KEY_FILE" ]]; then
+  command -v openssl >/dev/null 2>&1 || die "openssl is required when --encrypt-key-file is set"
+  command -v tar >/dev/null 2>&1 || die "tar is required when --encrypt-key-file is set"
 fi
 
 PG_VERSION="$(run_psql -d postgres -X -Atc "SELECT current_setting('server_version');" </dev/null)"
@@ -354,6 +418,34 @@ if [[ "$RETENTION_DAYS" -gt 0 ]]; then
       -mtime "+${RETENTION_DAYS}" | LC_ALL=C sort
   )
   log "Retention check complete (RETENTION_DAYS=${RETENTION_DAYS}, pruned=${pruned})"
+fi
+
+if [[ "$UPLOAD_S3" == "true" ]]; then
+  s3_base="s3://${BACKUP_S3_BUCKET}"
+  if [[ -n "$BACKUP_S3_PREFIX" ]]; then
+    s3_base="${s3_base}/${BACKUP_S3_PREFIX}"
+  fi
+  s3_args=()
+  if [[ -n "$BACKUP_S3_ENDPOINT" ]]; then
+    s3_args+=(--endpoint-url "$BACKUP_S3_ENDPOINT")
+  fi
+
+  if [[ -n "$BACKUP_ENCRYPTION_KEY_FILE" ]]; then
+    ENC_TMP_DIR="$(mktemp -d)"
+    enc_archive="${ENC_TMP_DIR}/${TIMESTAMP}.tar.gz.enc"
+    enc_sha="${ENC_TMP_DIR}/${TIMESTAMP}.tar.gz.enc.sha256"
+    tar -C "$BACKUP_DIR" -czf - "$TIMESTAMP" \
+      | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "file:${BACKUP_ENCRYPTION_KEY_FILE}" -out "$enc_archive"
+    (cd "$ENC_TMP_DIR" && sha256sum "${TIMESTAMP}.tar.gz.enc" > "$enc_sha")
+    aws "${s3_args[@]}" s3 cp "$enc_archive" "${s3_base}/${TIMESTAMP}.tar.gz.enc" --only-show-errors
+    aws "${s3_args[@]}" s3 cp "$enc_sha" "${s3_base}/${TIMESTAMP}.tar.gz.enc.sha256" --only-show-errors
+    rm -rf "$ENC_TMP_DIR"
+    ENC_TMP_DIR=""
+    log "Uploaded encrypted snapshot -> ${s3_base}/${TIMESTAMP}.tar.gz.enc"
+  else
+    aws "${s3_args[@]}" s3 cp "$SNAPSHOT_DIR" "${s3_base}/${TIMESTAMP}/" --recursive --only-show-errors
+    log "Uploaded snapshot directory -> ${s3_base}/${TIMESTAMP}/"
+  fi
 fi
 
 if [[ "$VERIFY_AFTER_BACKUP" == "true" ]]; then
