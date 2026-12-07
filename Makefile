@@ -5,7 +5,7 @@ export PROTOC := $(HOME)/.local/bin/protoc
 GO_MODULES := pkg/common gen/go \
 	$(wildcard services/gateway services/user services/product services/cart services/promotion services/order services/shipping services/notification services/search services/chat services/assistant tools/catalog-gen evals/assistant)
 
-.PHONY: proto lint test test-db coverage up down demo-reset e2e seed e2e-web eval-assistant obs-up obs-down chaos helm-lint rollback backup restore-drill
+.PHONY: proto lint test test-db coverage up down demo-reset e2e seed e2e-web eval-assistant obs-up obs-down chaos helm-lint deploy rollback backup restore-drill
 
 proto:
 	buf lint
@@ -111,6 +111,9 @@ chaos:
 # Swarm F: Helm/K8s lint, one-command rollback, and database backup/restore drill
 helm-lint:
 	./deploy/k8s/scripts/lint.sh
+
+deploy:
+	ENV="$${ENV:-staging}" SERVICE="$${SERVICE:-all}" IMAGE_TAG="$(IMAGE_TAG)" DRY_RUN="$${DRY_RUN:-false}" ./deploy/k8s/scripts/deploy.sh
 
 rollback:
 	SERVICE="$(SERVICE)" REV="$(REV)" NAMESPACE="$${NAMESPACE:-nexusmart-staging}" ./deploy/k8s/scripts/rollback.sh
