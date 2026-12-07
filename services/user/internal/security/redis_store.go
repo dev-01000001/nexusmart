@@ -191,11 +191,14 @@ var (
 	ErrPasswordResetLimitReached = errors.New("too many password reset requests")
 	ErrPhoneOTPCooldown          = errors.New("phone otp cooldown active")
 	ErrPhoneOTPRateLimitReached  = errors.New("too many phone otp requests")
+	ErrEmailOTPCooldown          = errors.New("email otp cooldown active")
+	ErrEmailOTPRateLimitReached  = errors.New("too many email otp requests")
 )
 
 // Store manages OTP codes, password reset rate limits, login brute-force lockouts, and token revocations.
 type Store interface {
 	SaveOTP(ctx context.Context, email, code string, ttl time.Duration) error
+	DeleteOTP(ctx context.Context, email string) error
 	VerifyOTP(ctx context.Context, email, code string) error
 	IncrementOTPResend(ctx context.Context, email string, maxResends int) error
 	IncrementPasswordResetRequest(ctx context.Context, email string, maxRequests int, window time.Duration) error
@@ -204,6 +207,11 @@ type Store interface {
 	VerifyPhoneOTP(ctx context.Context, userID, phone, profilePhone, code string, maxAttempts int) error
 	RollbackPhoneOTP(ctx context.Context, userID, phone, profilePhone, code string) error
 	DeletePhoneOTP(ctx context.Context, userID string) error
+
+	SaveEmailOTP(ctx context.Context, userID, newEmail, currentEmail, code string, ttl, cooldown time.Duration, maxPerHour int, window time.Duration) (retryAfter time.Duration, err error)
+	VerifyEmailOTP(ctx context.Context, userID, newEmail, currentEmail, code string, maxAttempts int) error
+	RollbackEmailOTP(ctx context.Context, userID, newEmail, currentEmail, code string) error
+	DeleteEmailOTP(ctx context.Context, userID string) error
 
 	IsLoginLocked(ctx context.Context, email string) (bool, error)
 	RecordLoginFailure(ctx context.Context, email string, maxAttempts int, lockout time.Duration) (locked bool, attempts int, err error)
@@ -297,6 +305,33 @@ func phoneOTPCooldownKey(userID string) string {
 
 func phoneOTPHourlyKey(userID string) string {
 	return "user:phone_otp_hourly:" + strings.TrimSpace(userID)
+}
+
+func emailOTPKey(userID string) string {
+	return "user:email_otp:" + strings.TrimSpace(userID)
+}
+
+func emailOTPAttemptsKey(userID string) string {
+	return "user:email_otp_attempts:" + strings.TrimSpace(userID)
+}
+
+func emailOTPCooldownKey(userID string) string {
+	return "user:email_otp_cooldown:" + strings.TrimSpace(userID)
+}
+
+func emailOTPHourlyKey(userID string) string {
+	return "user:email_otp_hourly:" + strings.TrimSpace(userID)
+}
+
+func hashEmailOTP(userID, newEmail, currentEmail, code string) string {
+	sum := sha256.Sum256([]byte(
+		"email_otp\x00" +
+			strings.TrimSpace(userID) + "\x00" +
+			strings.ToLower(strings.TrimSpace(newEmail)) + "\x00" +
+			strings.ToLower(strings.TrimSpace(currentEmail)) + "\x00" +
+			strings.TrimSpace(code),
+	))
+	return hex.EncodeToString(sum[:])
 }
 
 func hashOTP(email, code string) string {
@@ -418,6 +453,99 @@ func (s *RedisStore) DeletePhoneOTP(ctx context.Context, userID string) error {
 	return nil
 }
 
+func (s *RedisStore) SaveEmailOTP(
+	ctx context.Context,
+	userID, newEmail, currentEmail, code string,
+	ttl, cooldown time.Duration,
+	maxPerHour int,
+	window time.Duration,
+) (time.Duration, error) {
+	if ttl <= 0 {
+		ttl = defaultPhoneOTPTTL
+	}
+	if cooldown < 0 {
+		cooldown = 0
+	}
+	if maxPerHour <= 0 {
+		maxPerHour = defaultPhoneOTPMaxHr
+	}
+	if window <= 0 {
+		window = time.Hour
+	}
+
+	res, err := s.savePhoneScript.Run(
+		ctx,
+		s.client,
+		[]string{
+			emailOTPKey(userID),
+			emailOTPAttemptsKey(userID),
+			emailOTPCooldownKey(userID),
+			emailOTPHourlyKey(userID),
+		},
+		hashEmailOTP(userID, newEmail, currentEmail, code),
+		ttl.Milliseconds(),
+		cooldown.Milliseconds(),
+		maxPerHour,
+		window.Milliseconds(),
+	).Int64Slice()
+	if err != nil {
+		return 0, fmt.Errorf("save email otp lua: %w", err)
+	}
+	retryAfter, mapErr := mapSavePhoneOTPResult(res)
+	if errors.Is(mapErr, ErrPhoneOTPCooldown) {
+		return retryAfter, ErrEmailOTPCooldown
+	}
+	if errors.Is(mapErr, ErrPhoneOTPRateLimitReached) {
+		return retryAfter, ErrEmailOTPRateLimitReached
+	}
+	return retryAfter, mapErr
+}
+
+func (s *RedisStore) VerifyEmailOTP(ctx context.Context, userID, newEmail, currentEmail, code string, maxAttempts int) error {
+	if maxAttempts <= 0 {
+		maxAttempts = s.otpMaxAttempts
+	}
+	res, err := s.verifyPhoneScript.Run(
+		ctx,
+		s.client,
+		[]string{emailOTPKey(userID), emailOTPAttemptsKey(userID)},
+		hashEmailOTP(userID, newEmail, currentEmail, code),
+		maxAttempts,
+	).Int64()
+	if err != nil {
+		return fmt.Errorf("verify email otp lua: %w", err)
+	}
+	return mapVerifyOTPResult(res)
+}
+
+func (s *RedisStore) RollbackEmailOTP(ctx context.Context, userID, newEmail, currentEmail, code string) error {
+	if _, err := s.rollbackPhoneScript.Run(
+		ctx,
+		s.client,
+		[]string{
+			emailOTPKey(userID),
+			emailOTPAttemptsKey(userID),
+			emailOTPCooldownKey(userID),
+			emailOTPHourlyKey(userID),
+		},
+		hashEmailOTP(userID, newEmail, currentEmail, code),
+	).Int64(); err != nil {
+		return fmt.Errorf("rollback email otp lua: %w", err)
+	}
+	return nil
+}
+
+func (s *RedisStore) DeleteEmailOTP(ctx context.Context, userID string) error {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return nil
+	}
+	if err := s.client.Del(ctx, emailOTPKey(userID), emailOTPAttemptsKey(userID)).Err(); err != nil {
+		return fmt.Errorf("delete email otp: %w", err)
+	}
+	return nil
+}
+
 func (s *RedisStore) SaveOTP(ctx context.Context, email, code string, ttl time.Duration) error {
 	if ttl <= 0 {
 		ttl = 10 * time.Minute
@@ -427,6 +555,17 @@ func (s *RedisStore) SaveOTP(ctx context.Context, email, code string, ttl time.D
 	pipe.Del(ctx, otpAttemptsKey(email))
 	if _, err := pipe.Exec(ctx); err != nil {
 		return fmt.Errorf("save otp: %w", err)
+	}
+	return nil
+}
+
+func (s *RedisStore) DeleteOTP(ctx context.Context, email string) error {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return nil
+	}
+	if err := s.client.Del(ctx, otpKey(email), otpAttemptsKey(email)).Err(); err != nil {
+		return fmt.Errorf("delete otp: %w", err)
 	}
 	return nil
 }
