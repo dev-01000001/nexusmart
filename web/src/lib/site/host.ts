@@ -289,7 +289,9 @@ const SITE_ALLOWED_API_PREFIXES = [
   "/api/shipping/shipments",
   "/api/shop-discounts",
   "/api/site-pages",
+  "/api/users/me/email",
   "/api/users/me/phone",
+  "/api/users/me/sessions",
   "/api/vouchers",
 ] as const;
 
