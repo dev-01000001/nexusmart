@@ -260,6 +260,17 @@ func (s *PGStore) CreateMessage(ctx context.Context, in CreateMessageInput) (Mes
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	// Lock the parent conversation row first so outbox_events.seq strictly reflects commit order per conversation.
+	var lockedID uuid.UUID
+	if lockErr := tx.QueryRow(ctx, `
+		SELECT id FROM chat_conversations WHERE id = $1 FOR UPDATE
+	`, convUUID).Scan(&lockedID); lockErr != nil {
+		if errors.Is(lockErr, pgx.ErrNoRows) {
+			return Message{}, false, ErrNotFound
+		}
+		return Message{}, false, fmt.Errorf("lock conversation: %w", lockErr)
+	}
+
 	msgID := uuid.New()
 	clientMsgID := strings.TrimSpace(in.ClientMsgID)
 
@@ -314,6 +325,22 @@ func (s *PGStore) CreateMessage(ctx context.Context, in CreateMessageInput) (Mes
 	}
 	if tag.RowsAffected() == 0 {
 		return Message{}, false, ErrNotFound
+	}
+
+	if in.BuildOutboxFn != nil {
+		if ev := in.BuildOutboxFn(msg); ev != nil {
+			outboxID := uuid.New()
+			payloadBytes := ev.PayloadJSON
+			if len(payloadBytes) == 0 {
+				payloadBytes = []byte("{}")
+			}
+			if _, obErr := tx.Exec(ctx, `
+				INSERT INTO outbox_events (id, aggregate_type, aggregate_id, event_type, payload_json, trace_id, traceparent, created_at)
+				VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8)
+			`, outboxID, ev.AggregateType, ev.AggregateID, ev.EventType, string(payloadBytes), ev.TraceID, ev.Traceparent, msg.CreatedAt); obErr != nil {
+				return Message{}, false, fmt.Errorf("insert chat outbox event: %w", obErr)
+			}
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {

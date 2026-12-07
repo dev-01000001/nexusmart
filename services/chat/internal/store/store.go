@@ -123,6 +123,31 @@ type ListConversationsResult struct {
 	TotalUnread   int64
 }
 
+// OutboxEvent represents a persisted transactional outbox record for NATS JetStream relay.
+type OutboxEvent struct {
+	ID            string
+	Seq           int64
+	AggregateType string
+	AggregateID   string
+	EventType     string
+	PayloadJSON   []byte
+	TraceID       string
+	Traceparent   string
+	Attempts      int32
+	LastError     string
+	CreatedAt     time.Time
+}
+
+// OutboxEventInput holds fields to insert into outbox_events inside the message transaction.
+type OutboxEventInput struct {
+	AggregateType string
+	AggregateID   string
+	EventType     string
+	PayloadJSON   []byte
+	TraceID       string
+	Traceparent   string
+}
+
 // CreateMessageInput describes a message to persist.
 type CreateMessageInput struct {
 	ConversationID string
@@ -135,6 +160,9 @@ type CreateMessageInput struct {
 	IsAutoReply    bool
 	ClientMsgID    string
 	Now            time.Time
+	// BuildOutboxFn is optionally invoked inside the same DB transaction after the message
+	// is inserted (never called on idempotent duplicate retries) to enqueue an outbox event.
+	BuildOutboxFn func(msg Message) *OutboxEventInput
 }
 
 // ListMessagesInput specifies cursor-paginated message retrieval.
@@ -180,6 +208,7 @@ type Store interface {
 	ClaimAutoReplySlot(ctx context.Context, conversationID string, now time.Time, cooldown time.Duration) (bool, error)
 	GetAutoReplyConfig(ctx context.Context, shopID string) (AutoReplyConfig, error)
 	UpsertAutoReplyConfig(ctx context.Context, cfg AutoReplyConfig) (AutoReplyConfig, error)
+	ProcessPendingOutbox(ctx context.Context, limit int32, publishFn func(ctx context.Context, ev OutboxEvent) error) (int, error)
 }
 
 // BuildMessagePreview generates a bounded conversation preview snippet from a message.

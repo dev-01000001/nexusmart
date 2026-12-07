@@ -12,16 +12,23 @@ import (
 	"github.com/google/uuid"
 )
 
+type memOutboxRow struct {
+	ev        OutboxEvent
+	published bool
+}
+
 // MemStore is a thread-safe in-memory implementation of Store intended for unit tests.
 type MemStore struct {
-	mu           sync.RWMutex
-	convsByID    map[string]*Conversation
-	convByPair   map[string]string
-	messages     []Message
-	msgByID      map[string]int64
-	clientMsgIdx map[string]int64
-	autoReplies  map[string]AutoReplyConfig
-	nextSeq      int64
+	mu            sync.RWMutex
+	convsByID     map[string]*Conversation
+	convByPair    map[string]string
+	messages      []Message
+	msgByID       map[string]int64
+	clientMsgIdx  map[string]int64
+	autoReplies   map[string]AutoReplyConfig
+	nextSeq       int64
+	outbox        []*memOutboxRow
+	nextOutboxSeq int64
 }
 
 // NewMemStore creates an empty in-memory Store.
@@ -280,6 +287,29 @@ func (m *MemStore) CreateMessage(_ context.Context, in CreateMessageInput) (Mess
 	c.LastMessageAt = &ts
 	if ts.After(c.UpdatedAt) {
 		c.UpdatedAt = ts
+	}
+
+	if in.BuildOutboxFn != nil {
+		if ob := in.BuildOutboxFn(copyMessage(msg)); ob != nil {
+			m.nextOutboxSeq++
+			payloadCopy := append([]byte(nil), ob.PayloadJSON...)
+			if len(payloadCopy) == 0 {
+				payloadCopy = []byte("{}")
+			}
+			m.outbox = append(m.outbox, &memOutboxRow{
+				ev: OutboxEvent{
+					ID:            uuid.NewString(),
+					Seq:           m.nextOutboxSeq,
+					AggregateType: ob.AggregateType,
+					AggregateID:   ob.AggregateID,
+					EventType:     ob.EventType,
+					PayloadJSON:   payloadCopy,
+					TraceID:       ob.TraceID,
+					Traceparent:   ob.Traceparent,
+					CreatedAt:     msg.CreatedAt,
+				},
+			})
+		}
 	}
 
 	return copyMessage(msg), true, nil
@@ -577,4 +607,61 @@ func cloneAutoReplyConfig(in AutoReplyConfig) AutoReplyConfig {
 		}
 	}
 	return out
+}
+
+// PendingOutboxEvents returns a snapshot of unpublished outbox events for unit tests.
+func (m *MemStore) PendingOutboxEvents() []OutboxEvent {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var out []OutboxEvent
+	for _, row := range m.outbox {
+		if row.published {
+			continue
+		}
+		cp := row.ev
+		cp.PayloadJSON = append([]byte(nil), row.ev.PayloadJSON...)
+		out = append(out, cp)
+	}
+	return out
+}
+
+// ProcessPendingOutbox publishes unpublished outbox rows in seq order outside the store lock.
+func (m *MemStore) ProcessPendingOutbox(ctx context.Context, limit int32, publishFn func(ctx context.Context, ev OutboxEvent) error) (int, error) {
+	if limit <= 0 {
+		return 0, nil
+	}
+	m.mu.RLock()
+	var batch []*memOutboxRow
+	for _, row := range m.outbox {
+		if row.published {
+			continue
+		}
+		batch = append(batch, row)
+		if int32(len(batch)) >= limit {
+			break
+		}
+	}
+	snapshots := make([]OutboxEvent, len(batch))
+	for i, row := range batch {
+		cp := row.ev
+		cp.PayloadJSON = append([]byte(nil), row.ev.PayloadJSON...)
+		snapshots[i] = cp
+	}
+	m.mu.RUnlock()
+
+	published := 0
+	for i, ev := range snapshots {
+		if err := publishFn(ctx, ev); err != nil {
+			m.mu.Lock()
+			batch[i].ev.Attempts++
+			batch[i].ev.LastError = err.Error()
+			m.mu.Unlock()
+			return published, err
+		}
+		m.mu.Lock()
+		batch[i].published = true
+		m.mu.Unlock()
+		published++
+	}
+	return published, nil
 }
