@@ -36,7 +36,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/web/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/web/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/web/.next/static ./.next/static
 
-USER nextjs
+USER 10001:10001
 
 EXPOSE 3000
 
