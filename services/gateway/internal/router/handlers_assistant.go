@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -91,7 +92,7 @@ type assistantUsageDTO struct {
 // mountAssistantRoutes attaches self-contained AI Assistant SSE and REST routes onto r.
 // Explicit paths on r.Group are used rather than r.Route("/api/v1", ...) so existing API
 // mounts in router.go are never shadowed.
-func mountAssistantRoutes(r chi.Router, deps Dependencies) {
+func mountAssistantRoutes(r chi.Router, deps Dependencies) *assistantHandler {
 	serviceName := deps.ServiceName
 	if serviceName == "" {
 		serviceName = "gateway"
@@ -173,6 +174,8 @@ func mountAssistantRoutes(r chi.Router, deps Dependencies) {
 			seller.Post("/api/v1/seller/assistant/suggest-reply", ah.handleSellerSuggestReply)
 		})
 	})
+
+	return ah
 }
 
 func (h *assistantHandler) client() (assistantv1.AssistantServiceClient, error) {
@@ -658,4 +661,127 @@ func mapAssistantUsage(u *assistantv1.UsageMetrics) assistantUsageDTO {
 		TotalTokens:  u.GetTotalTokens(),
 		CostVND:      u.GetCostVnd(),
 	}
+}
+
+func (h *assistantHandler) handleAdminListSupportTickets(w http.ResponseWriter, r *http.Request) {
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	q := r.URL.Query()
+	page := int32(1)
+	if raw := strings.TrimSpace(q.Get("page")); raw != "" {
+		if v, err := strconv.Atoi(raw); err == nil && v >= 1 {
+			page = int32(v)
+		}
+	}
+	pageSize := int32(20)
+	if raw := strings.TrimSpace(q.Get("page_size")); raw != "" {
+		if v, err := strconv.Atoi(raw); err == nil && v >= 1 {
+			if v > 100 {
+				v = 100
+			}
+			pageSize = int32(v)
+		}
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.ListHandoffTickets(ctx, &assistantv1.ListHandoffTicketsRequest{
+		Status:     strings.TrimSpace(q.Get("status")),
+		ShopId:     strings.TrimSpace(q.Get("shop_id")),
+		AssignedTo: strings.TrimSpace(q.Get("assigned_to")),
+		Page:       page,
+		PageSize:   pageSize,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	items := make([]map[string]any, 0, len(resp.GetItems()))
+	for _, it := range resp.GetItems() {
+		items = append(items, mapHandoffTicketItem(it))
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"items":     items,
+		"total":     resp.GetTotal(),
+		"page":      resp.GetPage(),
+		"page_size": resp.GetPageSize(),
+	})
+}
+
+func (h *assistantHandler) handleAdminUpdateSupportTicket(w http.ResponseWriter, r *http.Request) {
+	ticketID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if ticketID == "" || uuid.Validate(ticketID) != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "ticket id must be a valid UUID")
+		return
+	}
+
+	var body struct {
+		Status         string `json:"status"`
+		AssignedTo     string `json:"assigned_to"`
+		ResolutionNote string `json:"resolution_note"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.UpdateHandoffTicket(ctx, &assistantv1.UpdateHandoffTicketRequest{
+		TicketId:       ticketID,
+		Status:         strings.TrimSpace(body.Status),
+		AssignedTo:     strings.TrimSpace(body.AssignedTo),
+		ResolutionNote: strings.TrimSpace(body.ResolutionNote),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ticket": mapHandoffTicketItem(resp.GetTicket()),
+	})
+}
+
+func mapHandoffTicketItem(it *assistantv1.HandoffTicketItem) map[string]any {
+	if it == nil {
+		return map[string]any{}
+	}
+	out := map[string]any{
+		"id":                   it.GetId(),
+		"ticket_code":          it.GetTicketCode(),
+		"user_id":              it.GetUserId(),
+		"shop_id":              it.GetShopId(),
+		"conversation_id":      it.GetConversationId(),
+		"chat_conversation_id": it.GetChatConversationId(),
+		"reason":               it.GetReason(),
+		"summary":              it.GetSummary(),
+		"status":               it.GetStatus(),
+		"assigned_to":          it.GetAssignedTo(),
+		"resolution_note":      it.GetResolutionNote(),
+	}
+	if ts := httpx.FormatTimestamp(it.GetCreatedAt()); ts != "" {
+		out["created_at"] = ts
+	}
+	if ts := httpx.FormatTimestamp(it.GetUpdatedAt()); ts != "" {
+		out["updated_at"] = ts
+	}
+	if ts := httpx.FormatTimestamp(it.GetClosedAt()); ts != "" {
+		out["closed_at"] = ts
+	}
+	return out
 }
