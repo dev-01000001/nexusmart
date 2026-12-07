@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="500" viewBox="0 0 1120 500" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1120" height="500" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<rect x="30.0" y="45.0" width="225.0" height="86.0" fill="#E1EFFB" stroke="#152330" stroke-width="1.6"/>
+<g transform="translate(231.0,52.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="142.5" y="80.7" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">Host gốc nền tảng</text>
+<text x="142.5" y="102.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">nexusmart.localhost:3300</text>
+<text x="142.5" y="116.4" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">(shop) · /seller · /admin</text>
+<rect x="30.0" y="190.0" width="225.0" height="86.0" fill="#E8F4EB" stroke="#152330" stroke-width="1.6"/>
+<g transform="translate(231.0,197.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="142.5" y="225.7" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">Subdomain Storefront</text>
+<text x="142.5" y="247.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">bach-dang.nexusmart.localhost</text>
+<text x="142.5" y="261.4" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">sai-gon.nexusmart.localhost</text>
+<rect x="30.0" y="335.0" width="225.0" height="86.0" fill="#FFF5D2" stroke="#152330" stroke-width="1.6"/>
+<g transform="translate(231.0,342.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="142.5" y="370.7" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">Custom Domain (ACTIVE)</text>
+<text x="142.5" y="392.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">hanoi-knit.verified.test</text>
+<text x="142.5" y="406.4" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">(Subdomain -&gt; 308 Redirect)</text>
+<rect x="330.0" y="120.0" width="285.0" height="235.0" fill="#E1EFFB" stroke="#152330" stroke-width="1.6"/>
+<g transform="translate(591.0,127.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="472.5" y="201.0" text-anchor="middle" font-size="13" font-weight="700" font-style="normal" fill="#152330">Next.js Middleware &amp; BFF</text>
+<text x="472.5" y="217.3" text-anchor="middle" font-size="13" font-weight="700" font-style="normal" fill="#152330">(web/src/middleware.ts)</text>
+<text x="472.5" y="252.6" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">1. Xóa sạch x-site-* từ client</text>
+<text x="472.5" y="267.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">2. Phân loại Host &amp; tra site_id</text>
+<text x="472.5" y="281.3" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">3. Chặn /seller, /admin trên site</text>
+<text x="472.5" y="295.7" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">4. Cookie HttpOnly Host-Only</text>
+<text x="472.5" y="310.1" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">5. Ép sales_channel=STOREFRONT</text>
+<text x="472.5" y="324.5" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">   &amp; storefront_shop_id từ Host</text>
+<rect x="690.0" y="45.0" width="395.0" height="110.0" fill="#FFF5D2" stroke="#152330" stroke-width="1.6"/>
+<g transform="translate(1061.0,52.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="887.5" y="89.3" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">Site Renderer &amp; 8 Template JSON v2</text>
+<text x="887.5" y="111.7" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">Declarative Schema (&lt;=128 KiB, depth &lt;=8)</text>
+<text x="887.5" y="126.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">5 font Google · WCAG &gt;=4.5:1 · Chặn XSS/SSRF/SVG</text>
+<text x="887.5" y="140.4" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">site_versions bất biến · Rollback tức thì</text>
+<rect x="690.0" y="195.0" width="395.0" height="100.0" fill="#E1EFFB" stroke="#152330" stroke-width="1.6"/>
+<g transform="translate(1061.0,202.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="887.5" y="235.7" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">API Gateway (Mạng nội bộ bff)</text>
+<text x="887.5" y="261.8" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">172.31.250.0/28 · 0 CORS trên Gateway</text>
+<text x="887.5" y="276.2" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">Kiểm tra JWT + RBAC + RateLimit Redis</text>
+<rect x="690.0" y="335.0" width="395.0" height="100.0" fill="#E8F4EB" stroke="#152330" stroke-width="1.6"/>
+<g transform="translate(1061.0,342.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="887.5" y="375.7" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">User / Product / Search / Order Services</text>
+<text x="887.5" y="401.8" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">Mọi truy vấn lọc cứng theo shop_id đã xác minh</text>
+<text x="887.5" y="416.2" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">Cô lập hoàn toàn giỏ hàng, đơn hàng, chat &amp; RAG AI</text>
+<polyline points="255.0,88.0 295.0,88.0 295.0,180.0 330.0,180.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="255.0,233.0 330.0,233.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="255.0,378.0 295.0,378.0 295.0,290.0 330.0,290.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="615.0,175.0 650.0,175.0 650.0,100.0 690.0,100.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="642.0" y="88.0" text-anchor="middle" font-size="11" fill="#152330">Rewrite</text>
+<polyline points="615.0,245.0 690.0,245.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="652.0" y="235.0" text-anchor="middle" font-size="11" fill="#152330">219 BFF</text>
+<polyline points="887.0,295.0 887.0,335.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="945.0" y="318.0" text-anchor="middle" font-size="11" fill="#152330">gRPC (shop_id)</text>
+<text x="560.0" y="478.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Cô lập đa cửa hàng nhiều lớp: Host Header -&gt; Middleware -&gt; BFF Cookie Host-Only -&gt; Gateway -&gt; Microservice shop_id</text>
+</svg>

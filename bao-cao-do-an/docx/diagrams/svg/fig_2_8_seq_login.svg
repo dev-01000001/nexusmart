@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1222" height="766" viewBox="0 0 1222 766" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1222" height="766" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<line x1="100.0" y1="100.0" x2="100.0" y2="740.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="348.0" y1="100.0" x2="348.0" y2="740.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="596.0" y1="100.0" x2="596.0" y2="740.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="844.0" y1="100.0" x2="844.0" y2="740.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="1092.0" y1="100.0" x2="1092.0" y2="740.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<rect x="95.0" y="110.0" width="10" height="622.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="343.0" y="126.0" width="10" height="582.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="591.0" y="206.0" width="10" height="422.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="839.0" y="286.0" width="10" height="302.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="1087.0" y="326.0" width="10" height="222.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<circle cx="100.0" cy="30.0" r="7" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="37.0" x2="100.0" y2="52.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="89.0" y1="43.0" x2="111.0" y2="43.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="52.0" x2="91.0" y2="64.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="52.0" x2="109.0" y2="64.0" stroke="#152330" stroke-width="1.3"/>
+<text x="100.0" y="85.2" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Người dùng</text>
+<line x1="322.0" y1="32.0" x2="322.0" y2="64.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="322.0" y1="48.0" x2="332.0" y2="48.0" stroke="#152330" stroke-width="1.4"/>
+<circle cx="348.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="348.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Web BFF</text>
+<text x="348.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(/api/auth/login)</text>
+<circle cx="596.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polyline points="600.0,27.0 593.0,32.0 600.0,37.0" fill="none" stroke="#152330" stroke-width="1.4"/>
+<text x="596.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">API Gateway</text>
+<text x="596.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(RateLimit)</text>
+<circle cx="844.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polyline points="848.0,27.0 841.0,32.0 848.0,37.0" fill="none" stroke="#152330" stroke-width="1.4"/>
+<text x="844.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">UserService</text>
+<text x="844.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Argon2id/Ed25519)</text>
+<circle cx="1092.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="1070.0" y1="66.0" x2="1114.0" y2="66.0" stroke="#152330" stroke-width="1.4"/>
+<text x="1092.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">PostgreSQL &amp;</text>
+<text x="1092.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Redis Security</text>
+<line x1="105.0" y1="134.0" x2="343.0" y2="134.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="93.0" y="115.0" width="262.0" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="224.0" y="127.0" text-anchor="middle" font-size="11.2" fill="#152330">1: Nhập email, mật khẩu và bấm Đăng nhập</text>
+<polyline points="353.0,174.0 393.0,174.0 393.0,192.0 353.0,192.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="361.0" y="155.0" width="241.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="365.0" y="167.0" text-anchor="start" font-size="11.2" fill="#152330">2: Kiểm tra CSRF Origin / Same-Origin</text>
+<line x1="353.0" y1="214.0" x2="591.0" y2="214.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="325.5" y="195.0" width="293.0" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="472.0" y="207.0" text-anchor="middle" font-size="11.2" fill="#152330">3: POST /api/v1/auth/login (traceparent, XFF)</text>
+<polyline points="601.0,254.0 641.0,254.0 641.0,272.0 601.0,272.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="609.0" y="235.0" width="272.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="613.0" y="247.0" text-anchor="start" font-size="11.2" fill="#152330">4: Kiểm tra RateLimitAuth (10 req/phút/IP)</text>
+<line x1="601.0" y1="294.0" x2="839.0" y2="294.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="582.8" y="275.0" width="274.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="720.0" y="287.0" text-anchor="middle" font-size="11.2" fill="#152330">5: gRPC UserService.Login(email, password)</text>
+<line x1="849.0" y1="334.0" x2="1087.0" y2="334.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="837.0" y="315.0" width="262.0" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="968.0" y="327.0" text-anchor="middle" font-size="11.2" fill="#152330">6: IsLoginLocked(email) &amp; GetUserByEmail</text>
+<line x1="1087.0" y1="374.0" x2="849.0" y2="374.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="827.7" y="355.0" width="280.6" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="968.0" y="367.0" text-anchor="middle" font-size="11.2" fill="#152330">7: Trả bản ghi user (hash Argon2id, status)</text>
+<polyline points="849.0,414.0 889.0,414.0 889.0,432.0 849.0,432.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="857.0" y="395.0" width="278.6" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="861.0" y="407.0" text-anchor="start" font-size="11.2" fill="#152330">8: Verify(password, hash) &amp; kiểm tra ACTIVE</text>
+<polyline points="849.0,454.0 889.0,454.0 889.0,472.0 849.0,472.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="857.0" y="435.0" width="303.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="861.0" y="447.0" text-anchor="start" font-size="11.2" fill="#152330">9: Ký Access JWT (Ed25519, 15m) + Refresh Token</text>
+<line x1="849.0" y1="494.0" x2="1087.0" y2="494.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="809.1" y="475.0" width="317.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="968.0" y="487.0" text-anchor="middle" font-size="11.2" fill="#152330">10: Lưu refresh_tokens (family_id) &amp; activity log</text>
+<line x1="1087.0" y1="534.0" x2="849.0" y2="534.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="818.4" y="515.0" width="299.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="968.0" y="527.0" text-anchor="middle" font-size="11.2" fill="#152330">11: Commit giao dịch &amp; xóa bộ đếm sai mật khẩu</text>
+<line x1="839.0" y1="574.0" x2="601.0" y2="574.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="551.8" y="555.0" width="336.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="720.0" y="567.0" text-anchor="middle" font-size="11.2" fill="#152330">12: LoginResponse(access_token, refresh_token, user)</text>
+<line x1="591.0" y1="614.0" x2="353.0" y2="614.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="378.2" y="595.0" width="187.6" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="472.0" y="607.0" text-anchor="middle" font-size="11.2" fill="#152330">13: 200 OK JSON + X-Trace-Id</text>
+<polyline points="353.0,654.0 393.0,654.0 393.0,672.0 353.0,672.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="361.0" y="635.0" width="328.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="365.0" y="647.0" text-anchor="start" font-size="11.2" fill="#152330">14: Set Cookie HttpOnly Host-Only (__Host-nm_at/rt)</text>
+<line x1="343.0" y1="694.0" x2="105.0" y2="694.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="77.5" y="675.0" width="293.0" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="224.0" y="687.0" text-anchor="middle" font-size="11.2" fill="#152330">15: Trả user JSON &amp; chuyển hướng theo vai trò</text>
+</svg>

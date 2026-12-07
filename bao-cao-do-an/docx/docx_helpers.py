@@ -1,0 +1,1013 @@
+"""
+Bộ tiện ích tạo tài liệu Word (.docx) chuẩn học thuật PTIT cho Báo cáo ĐATN NexusMart.
+
+Thiết kế để tài liệu xuất ra:
+- Dùng 100% Native Word Styles (Heading 1/2/3, Normal, FigureCaption, TableCaption) để dễ chỉnh sửa trực tiếp.
+- Tự động sinh Mục lục (TOC), Danh mục hình ảnh (LOF), Danh mục bảng biểu (LOT) bằng trường động Word (Ctrl+A, F9).
+- Bảng biểu chuẩn Visual Paradigm / Demo quyển đồ án (lặp dòng tiêu đề w:tblHeader, chống cắt dòng w:cantSplit).
+- Phân trang chuẩn học thuật: Bìa (không đánh số, khung viền đôi) -> Phần đầu (số La Mã i, ii...) -> Thân báo cáo (số Ả Rập 1, 2...).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Iterable, Sequence
+
+from PIL import Image
+from docx import Document
+from docx.enum.section import WD_SECTION
+from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.ns import nsdecls, qn
+from docx.shared import Cm, Pt, RGBColor
+
+from config import (
+    DIAGRAMS_PNG_DIR,
+    FONT_MAIN,
+    FONT_MONO,
+    SHORT_GROUP_FOOTER,
+    WORD_CALLOUT_BORDER,
+    WORD_CALLOUT_FILL,
+    WORD_PLACEHOLDER_BORDER,
+    WORD_PLACEHOLDER_FILL,
+    WORD_TBL_ALT_FILL,
+    WORD_TBL_HEADER_FILL,
+)
+
+# Chiều rộng vùng in chuẩn A4 PTIT: 21.0 - 3.0 (trái) - 2.0 (phải) = 16.0 cm
+PRINT_WIDTH_CM = 16.0
+INK_RGB = RGBColor(0x15, 0x23, 0x30)
+MUTED_RGB = RGBColor(0x47, 0x55, 0x69)
+ACCENT_RGB = RGBColor(0x1D, 0x4E, 0xD8)
+BORDER_HEX = "334155"
+
+
+# ---------------------------------------------------------------------------
+# Low-level OOXML helpers
+# ---------------------------------------------------------------------------
+def _set_run_font(
+    run,
+    font_name: str = FONT_MAIN,
+    size_pt: float | None = None,
+    bold: bool | None = None,
+    italic: bool | None = None,
+    color: RGBColor | None = None,
+) -> None:
+    run.font.name = font_name
+    rPr = run._r.get_or_add_rPr()
+    rFonts = rPr.find(qn("w:rFonts"))
+    if rFonts is None:
+        rFonts = OxmlElement("w:rFonts")
+        rPr.insert(0, rFonts)
+    rFonts.set(qn("w:ascii"), font_name)
+    rFonts.set(qn("w:hAnsi"), font_name)
+    rFonts.set(qn("w:cs"), font_name)
+    rFonts.set(qn("w:eastAsia"), font_name)
+    if size_pt is not None:
+        run.font.size = Pt(size_pt)
+    if bold is not None:
+        run.bold = bold
+    if italic is not None:
+        run.italic = italic
+    if color is not None:
+        run.font.color.rgb = color
+
+
+def _set_style_font(
+    style,
+    font_name: str = FONT_MAIN,
+    size_pt: float = 13.0,
+    bold: bool = False,
+    italic: bool = False,
+    color: RGBColor | None = None,
+) -> None:
+    style.font.name = font_name
+    style.font.size = Pt(size_pt)
+    style.font.bold = bold
+    style.font.italic = italic
+    if color is not None:
+        style.font.color.rgb = color
+    rPr = style.element.get_or_add_rPr()
+    rFonts = rPr.find(qn("w:rFonts"))
+    if rFonts is None:
+        rFonts = OxmlElement("w:rFonts")
+        rPr.insert(0, rFonts)
+    for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        rFonts.set(qn(attr), font_name)
+
+
+def _set_cell_shading(cell, fill_hex: str) -> None:
+    tcPr = cell._tc.get_or_add_tcPr()
+    for old in tcPr.findall(qn("w:shd")):
+        tcPr.remove(old)
+    shd = parse_xml(f'<w:shd {nsdecls("w")} w:val="clear" w:color="auto" w:fill="{fill_hex}"/>')
+    tcPr.append(shd)
+
+
+def _set_cell_margins(cell, top: int = 65, bottom: int = 65, left: int = 105, right: int = 105) -> None:
+    tcPr = cell._tc.get_or_add_tcPr()
+    for old in tcPr.findall(qn("w:tcMar")):
+        tcPr.remove(old)
+    tcMar = OxmlElement("w:tcMar")
+    for side, val in (("top", top), ("bottom", bottom), ("left", left), ("right", right)):
+        el = OxmlElement(f"w:{side}")
+        el.set(qn("w:w"), str(val))
+        el.set(qn("w:type"), "dxa")
+        tcMar.append(el)
+    tcPr.append(tcMar)
+
+
+def _set_cell_width(cell, width_cm: float) -> None:
+    dxa = int(round(width_cm * 566.929))
+    tcPr = cell._tc.get_or_add_tcPr()
+    for old in tcPr.findall(qn("w:tcW")):
+        tcPr.remove(old)
+    tcW = OxmlElement("w:tcW")
+    tcW.set(qn("w:w"), str(dxa))
+    tcW.set(qn("w:type"), "dxa")
+    tcPr.append(tcW)
+
+
+def _set_table_borders(table, color: str = BORDER_HEX, sz: str = "4", val: str = "single") -> None:
+    tblPr = table._tbl.tblPr
+    for old in tblPr.findall(qn("w:tblBorders")):
+        tblPr.remove(old)
+    borders = parse_xml(
+        f'<w:tblBorders {nsdecls("w")}>'
+        f'  <w:top w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'  <w:left w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'  <w:bottom w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'  <w:right w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'  <w:insideH w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f'  <w:insideV w:val="{val}" w:sz="{sz}" w:space="0" w:color="{color}"/>'
+        f"</w:tblBorders>"
+    )
+    tblPr.append(borders)
+
+
+def _set_table_width(table, width_cm: float = PRINT_WIDTH_CM) -> None:
+    dxa = int(round(width_cm * 566.929))
+    tblPr = table._tbl.tblPr
+    for old in tblPr.findall(qn("w:tblW")):
+        tblPr.remove(old)
+    tblW = OxmlElement("w:tblW")
+    tblW.set(qn("w:w"), str(dxa))
+    tblW.set(qn("w:type"), "dxa")
+    tblPr.append(tblW)
+    for old in tblPr.findall(qn("w:tblLayout")):
+        tblPr.remove(old)
+    layout = OxmlElement("w:tblLayout")
+    layout.set(qn("w:type"), "fixed")
+    tblPr.append(layout)
+
+
+def _set_row_cant_split(row) -> None:
+    trPr = row._tr.get_or_add_trPr()
+    if trPr.find(qn("w:cantSplit")) is None:
+        trPr.append(OxmlElement("w:cantSplit"))
+
+
+def _set_row_header(row) -> None:
+    trPr = row._tr.get_or_add_trPr()
+    if trPr.find(qn("w:tblHeader")) is None:
+        trPr.append(OxmlElement("w:tblHeader"))
+
+
+def _set_paragraph_border(paragraph, side: str = "bottom", color: str = "94A3B8", sz: str = "4") -> None:
+    pPr = paragraph._p.get_or_add_pPr()
+    pBdr = pPr.find(qn("w:pBdr"))
+    if pBdr is None:
+        pBdr = OxmlElement("w:pBdr")
+        pPr.append(pBdr)
+    b = OxmlElement(f"w:{side}")
+    b.set(qn("w:val"), "single")
+    b.set(qn("w:sz"), sz)
+    b.set(qn("w:space"), "4")
+    b.set(qn("w:color"), color)
+    pBdr.append(b)
+
+
+def _add_field(paragraph, instr_text: str, placeholder_text: str = "", size_pt: float = 12.0, italic: bool = False) -> None:
+    """Chèn trường động Word (PAGE, TOC, ...) kèm văn bản hiển thị trước khi F9."""
+    run_begin = paragraph.add_run()
+    _set_run_font(run_begin, size_pt=size_pt)
+    fld_begin = OxmlElement("w:fldChar")
+    fld_begin.set(qn("w:fldCharType"), "begin")
+    fld_begin.set(qn("w:dirty"), "true")
+    run_begin._r.append(fld_begin)
+
+    run_instr = paragraph.add_run()
+    _set_run_font(run_instr, size_pt=size_pt)
+    instr = OxmlElement("w:instrText")
+    instr.set(qn("xml:space"), "preserve")
+    instr.text = f" {instr_text} "
+    run_instr._r.append(instr)
+
+    run_sep = paragraph.add_run()
+    _set_run_font(run_sep, size_pt=size_pt)
+    fld_sep = OxmlElement("w:fldChar")
+    fld_sep.set(qn("w:fldCharType"), "separate")
+    run_sep._r.append(fld_sep)
+
+    if placeholder_text:
+        run_ph = paragraph.add_run(placeholder_text)
+        _set_run_font(run_ph, size_pt=size_pt, italic=italic, color=MUTED_RGB if italic else None)
+
+    run_end = paragraph.add_run()
+    _set_run_font(run_end, size_pt=size_pt)
+    fld_end = OxmlElement("w:fldChar")
+    fld_end.set(qn("w:fldCharType"), "end")
+    run_end._r.append(fld_end)
+
+
+def _configure_page_setup(section) -> None:
+    """Chuẩn A4 PTIT: 21.0 x 29.7 cm; lề Trái 3.0, Phải 2.0, Trên 2.0, Dưới 2.0 cm."""
+    section.page_width = Cm(21.0)
+    section.page_height = Cm(29.7)
+    section.left_margin = Cm(3.0)
+    section.right_margin = Cm(2.0)
+    section.top_margin = Cm(2.0)
+    section.bottom_margin = Cm(2.0)
+    section.header_distance = Cm(1.1)
+    section.footer_distance = Cm(1.1)
+
+
+def _set_page_numbering(section, fmt: str = "decimal", start: int | None = None) -> None:
+    sectPr = section._sectPr
+    for old in sectPr.findall(qn("w:pgNumType")):
+        sectPr.remove(old)
+    pgNumType = OxmlElement("w:pgNumType")
+    pgNumType.set(qn("w:fmt"), fmt)
+    if start is not None:
+        pgNumType.set(qn("w:start"), str(start))
+    sectPr.append(pgNumType)
+
+
+def apply_cover_border(section) -> None:
+    """Áp dụng khung viền đôi chuẩn bìa đồ án PTIT cho Section bìa."""
+    sectPr = section._sectPr
+    for old in sectPr.findall(qn("w:pgBorders")):
+        sectPr.remove(old)
+    pgBorders = parse_xml(
+        f'<w:pgBorders {nsdecls("w")} w:offsetFrom="page">'
+        f'  <w:top w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="152330"/>'
+        f'  <w:left w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="152330"/>'
+        f'  <w:bottom w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="152330"/>'
+        f'  <w:right w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="152330"/>'
+        f"</w:pgBorders>"
+    )
+    sectPr.append(pgBorders)
+
+
+def remove_page_border(section) -> None:
+    sectPr = section._sectPr
+    for old in sectPr.findall(qn("w:pgBorders")):
+        sectPr.remove(old)
+
+
+def enable_auto_update_fields(doc: Document) -> None:
+    """Bật w:updateFields trong settings.xml để Word nhắc tự động cập nhật Mục lục khi mở."""
+    settings = doc.settings.element
+    if settings.find(qn("w:updateFields")) is None:
+        upd = OxmlElement("w:updateFields")
+        upd.set(qn("w:val"), "true")
+        settings.append(upd)
+
+
+# ---------------------------------------------------------------------------
+# Document initialization & Styles
+# ---------------------------------------------------------------------------
+def create_ptit_document(prompt_update_fields: bool = False) -> Document:
+    """Khởi tạo Document chuẩn PTIT với bộ Native Styles đồng nhất."""
+    doc = Document()
+    if prompt_update_fields:
+        enable_auto_update_fields(doc)
+
+    # Section 0: Bìa chính & Bìa phụ
+    sec0 = doc.sections[0]
+    _configure_page_setup(sec0)
+    sec0.header.is_linked_to_previous = False
+    sec0.footer.is_linked_to_previous = False
+    apply_cover_border(sec0)
+
+    # Normal style: Times New Roman 13pt, giãn dòng 1.35, căn đều
+    normal = doc.styles["Normal"]
+    _set_style_font(normal, FONT_MAIN, 13.0, bold=False, italic=False, color=RGBColor(0x00, 0x00, 0x00))
+    normal.paragraph_format.line_spacing = 1.35
+    normal.paragraph_format.space_before = Pt(0)
+    normal.paragraph_format.space_after = Pt(5)
+    normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+
+    # Heading 1: Chương (15pt Bold UPPERCASE)
+    h1 = doc.styles["Heading 1"]
+    _set_style_font(h1, FONT_MAIN, 15.0, bold=True, color=INK_RGB)
+    h1.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    h1.paragraph_format.space_before = Pt(6)
+    h1.paragraph_format.space_after = Pt(12)
+    h1.paragraph_format.line_spacing = 1.25
+    h1.paragraph_format.keep_with_next = True
+    h1.paragraph_format.first_line_indent = Cm(0)
+
+    # Heading 2: Mục cấp 2 (13.5pt Bold)
+    h2 = doc.styles["Heading 2"]
+    _set_style_font(h2, FONT_MAIN, 13.5, bold=True, color=INK_RGB)
+    h2.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    h2.paragraph_format.space_before = Pt(12)
+    h2.paragraph_format.space_after = Pt(5)
+    h2.paragraph_format.line_spacing = 1.25
+    h2.paragraph_format.keep_with_next = True
+    h2.paragraph_format.first_line_indent = Cm(0)
+
+    # Heading 3: Mục cấp 3 (13pt Bold Italic)
+    h3 = doc.styles["Heading 3"]
+    _set_style_font(h3, FONT_MAIN, 13.0, bold=True, italic=True, color=INK_RGB)
+    h3.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    h3.paragraph_format.space_before = Pt(8)
+    h3.paragraph_format.space_after = Pt(4)
+    h3.paragraph_format.line_spacing = 1.25
+    h3.paragraph_format.keep_with_next = True
+    h3.paragraph_format.first_line_indent = Cm(0)
+
+    # Custom native caption styles cho Danh mục hình ảnh & Danh mục bảng biểu tự động
+    from docx.enum.style import WD_STYLE_TYPE
+
+    for style_name in ("FigureCaption", "TableCaption"):
+        if style_name not in doc.styles:
+            st = doc.styles.add_style(style_name, WD_STYLE_TYPE.PARAGRAPH)
+            _set_style_font(st, FONT_MAIN, 11.5, bold=False, italic=True, color=INK_RGB)
+            st.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            st.paragraph_format.space_before = Pt(3)
+            st.paragraph_format.space_after = Pt(10)
+            st.paragraph_format.line_spacing = 1.2
+            st.paragraph_format.first_line_indent = Cm(0)
+
+    return doc
+
+
+# ---------------------------------------------------------------------------
+# Section transitions & Headers / Footers
+# ---------------------------------------------------------------------------
+def _configure_running_header_footer(section, right_header_text: str, left_footer_text: str = SHORT_GROUP_FOOTER) -> None:
+    """Dùng bảng 1×2 không viền ngoài để căn trái/phải tuyệt đối, tránh đè tab stop mặc định của Word."""
+    section.header.is_linked_to_previous = False
+    section.footer.is_linked_to_previous = False
+
+    def _build_hf_bar(container, left_text: str, right_text: str | None, border_side: str, is_page_num: bool = False) -> None:
+        # Xóa đoạn rỗng mặc định thừa để không tăng chiều cao header/footer
+        for p in list(container.paragraphs):
+            p.text = ""
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(0)
+        tbl = container.add_table(rows=1, cols=2, width=Cm(PRINT_WIDTH_CM))
+        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        _set_table_width(tbl, PRINT_WIDTH_CM)
+        _set_row_cant_split(tbl.rows[0])
+
+        # Chỉ kẻ 1 đường mảnh dưới (Header) hoặc trên (Footer)
+        tblPr = tbl._tbl.tblPr
+        for old in tblPr.findall(qn("w:tblBorders")):
+            tblPr.remove(old)
+        b_top = 'w:val="single" w:sz="4" w:space="0" w:color="94A3B8"' if border_side == "top" else 'w:val="none" w:sz="0" w:space="0" w:color="auto"'
+        b_bot = 'w:val="single" w:sz="4" w:space="0" w:color="94A3B8"' if border_side == "bottom" else 'w:val="none" w:sz="0" w:space="0" w:color="auto"'
+        tblPr.append(
+            parse_xml(
+                f'<w:tblBorders {nsdecls("w")}>'
+                f'  <w:top {b_top}/>'
+                f'  <w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+                f'  <w:bottom {b_bot}/>'
+                f'  <w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+                f'  <w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+                f'  <w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+                f"</w:tblBorders>"
+            )
+        )
+
+        c0, c1 = tbl.rows[0].cells[0], tbl.rows[0].cells[1]
+        left_w = 12.2 if is_page_num else 8.8
+        right_w = round(PRINT_WIDTH_CM - left_w, 2)
+        _set_cell_width(c0, left_w)
+        _set_cell_width(c1, right_w)
+        pad_top = 45 if border_side == "top" else 0
+        pad_bot = 45 if border_side == "bottom" else 0
+        _set_cell_margins(c0, top=pad_top, bottom=pad_bot, left=0, right=40)
+        _set_cell_margins(c1, top=pad_top, bottom=pad_bot, left=40, right=0)
+
+        p0 = c0.paragraphs[0]
+        p0.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p0.paragraph_format.space_before = Pt(0)
+        p0.paragraph_format.space_after = Pt(0)
+        p0.paragraph_format.first_line_indent = Cm(0)
+        r0 = p0.add_run(left_text)
+        _set_run_font(r0, FONT_MAIN, size_pt=10.5, italic=True, color=MUTED_RGB)
+
+        p1 = c1.paragraphs[0]
+        p1.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        p1.paragraph_format.space_before = Pt(0)
+        p1.paragraph_format.space_after = Pt(0)
+        p1.paragraph_format.first_line_indent = Cm(0)
+        if is_page_num:
+            _add_field(p1, "PAGE", placeholder_text="1", size_pt=10.5)
+        else:
+            r1 = p1.add_run(right_text or "")
+            _set_run_font(r1, FONT_MAIN, size_pt=10.5, italic=True, color=MUTED_RGB)
+
+        # Xóa paragraph rỗng ban đầu đứng trước bảng trong header/footer
+        first_p = container.paragraphs[0]._element
+        if first_p.getparent() is not None and len(container.paragraphs) >= 1:
+            first_p.getparent().remove(first_p)
+
+    _build_hf_bar(section.header, "Đồ án tốt nghiệp đại học – NexusMart", right_header_text, border_side="bottom", is_page_num=False)
+    _build_hf_bar(section.footer, left_footer_text, None, border_side="top", is_page_num=True)
+
+
+def start_front_matter_section(doc: Document):
+    """Bắt đầu Section Phần đầu quyển: gỡ khung bìa, đánh số trang La Mã (i, ii, iii...)."""
+    sec = doc.add_section(WD_SECTION.NEW_PAGE)
+    _configure_page_setup(sec)
+    remove_page_border(sec)
+    _set_page_numbering(sec, fmt="lowerRoman", start=1)
+    _configure_running_header_footer(sec, right_header_text="Phần mở đầu")
+    return sec
+
+
+def start_body_section(doc: Document):
+    """Bắt đầu Section Thân báo cáo (Chương I–V + Kết luận + TLTK + Phụ lục): đánh số Ả Rập từ 1."""
+    sec = doc.add_section(WD_SECTION.NEW_PAGE)
+    _configure_page_setup(sec)
+    remove_page_border(sec)
+    _set_page_numbering(sec, fmt="decimal", start=1)
+    _configure_running_header_footer(sec, right_header_text="Học viện Công nghệ Bưu chính Viễn thông")
+    return sec
+
+
+# ---------------------------------------------------------------------------
+# Headings, Body Paragraphs, Bullets, Callouts, Code Blocks
+# ---------------------------------------------------------------------------
+def add_chapter_heading(doc: Document, title: str, page_break: bool = True):
+    """Tiêu đề Chương (Heading 1) chuẩn PTIT, dùng page_break_before để không bao giờ sinh trang trắng."""
+    p = doc.add_paragraph(style="Heading 1")
+    if page_break:
+        p.paragraph_format.page_break_before = True
+    r = p.add_run(title.upper())
+    _set_run_font(r, FONT_MAIN, size_pt=15.0, bold=True, color=INK_RGB)
+    _set_paragraph_border(p, side="bottom", color="CBD5E1", sz="6")
+    return p
+
+
+def add_front_heading(doc: Document, title: str, page_break: bool = True, in_toc: bool = False):
+    """Tiêu đề trang phần đầu / phần cuối, dùng page_break_before để tránh trang trắng thừa."""
+    if in_toc:
+        p = doc.add_paragraph(style="Heading 1")
+    else:
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(4)
+        p.paragraph_format.space_after = Pt(10)
+        p.paragraph_format.keep_with_next = True
+        p.paragraph_format.first_line_indent = Cm(0)
+    if page_break:
+        p.paragraph_format.page_break_before = True
+    r = p.add_run(title.upper())
+    _set_run_font(r, FONT_MAIN, size_pt=14.5, bold=True, color=INK_RGB)
+    return p
+
+
+def add_h2(doc: Document, title: str):
+    p = doc.add_paragraph(style="Heading 2")
+    r = p.add_run(title)
+    _set_run_font(r, FONT_MAIN, size_pt=13.5, bold=True, color=INK_RGB)
+    return p
+
+
+def add_h3(doc: Document, title: str):
+    p = doc.add_paragraph(style="Heading 3")
+    r = p.add_run(title)
+    _set_run_font(r, FONT_MAIN, size_pt=13.0, bold=True, italic=True, color=INK_RGB)
+    return p
+
+
+def add_para(
+    doc: Document,
+    text: str,
+    indent: bool = True,
+    bold_prefix: str | None = None,
+    space_after: float = 5.0,
+    italic: bool = False,
+):
+    """Đoạn văn chính chuẩn PTIT (13pt, căn đều, thụt đầu dòng 1.0 cm)."""
+    p = doc.add_paragraph(style="Normal")
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.paragraph_format.first_line_indent = Cm(1.0) if indent else Cm(0)
+    p.paragraph_format.space_after = Pt(space_after)
+    p.paragraph_format.line_spacing = 1.35
+    if bold_prefix:
+        rp = p.add_run(bold_prefix)
+        _set_run_font(rp, FONT_MAIN, size_pt=13.0, bold=True, italic=italic)
+    r = p.add_run(text)
+    _set_run_font(r, FONT_MAIN, size_pt=13.0, bold=False, italic=italic)
+    return p
+
+
+def add_bullet(doc: Document, text: str, bold_prefix: str | None = None, level: int = 0):
+    """Gạch đầu dòng chuẩn học thuật, căn đều, thụt lề sạch đẹp."""
+    p = doc.add_paragraph(style="Normal")
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    left_cm = 1.0 + level * 0.65
+    p.paragraph_format.left_indent = Cm(left_cm)
+    p.paragraph_format.first_line_indent = Cm(-0.45)
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(3.5)
+    p.paragraph_format.line_spacing = 1.32
+
+    marker = "•  " if level == 0 else "–  "
+    rm = p.add_run(marker)
+    _set_run_font(rm, FONT_MAIN, size_pt=13.0, bold=(level == 0))
+    if bold_prefix:
+        rp = p.add_run(bold_prefix)
+        _set_run_font(rp, FONT_MAIN, size_pt=13.0, bold=True)
+    rt = p.add_run(text)
+    _set_run_font(rt, FONT_MAIN, size_pt=13.0)
+    return p
+
+
+def add_numbered_item(doc: Document, index_label: str, text: str, bold_prefix: str | None = None):
+    p = doc.add_paragraph(style="Normal")
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.paragraph_format.left_indent = Cm(1.1)
+    p.paragraph_format.first_line_indent = Cm(-0.6)
+    p.paragraph_format.space_after = Pt(4)
+    p.paragraph_format.line_spacing = 1.32
+
+    ri = p.add_run(f"{index_label} ")
+    _set_run_font(ri, FONT_MAIN, size_pt=13.0, bold=True)
+    if bold_prefix:
+        rp = p.add_run(bold_prefix)
+        _set_run_font(rp, FONT_MAIN, size_pt=13.0, bold=True)
+    rt = p.add_run(text)
+    _set_run_font(rt, FONT_MAIN, size_pt=13.0)
+    return p
+
+
+def add_callout(doc: Document, title: str, paragraphs: Sequence[str]):
+    """Hộp nhấn mạnh kỹ thuật / ghi chú minh chứng (1 ô, viền trái nổi bật)."""
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_width(tbl, PRINT_WIDTH_CM)
+    cell = tbl.cell(0, 0)
+    _set_cell_width(cell, PRINT_WIDTH_CM)
+    _set_cell_shading(cell, WORD_CALLOUT_FILL)
+    _set_cell_margins(cell, top=110, bottom=110, left=160, right=140)
+    _set_row_cant_split(tbl.rows[0])
+
+    # Viền mảnh xung quanh + viền trái dày màu xanh
+    tblPr = tbl._tbl.tblPr
+    for old in tblPr.findall(qn("w:tblBorders")):
+        tblPr.remove(old)
+    tblPr.append(
+        parse_xml(
+            f'<w:tblBorders {nsdecls("w")}>'
+            f'  <w:top w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>'
+            f'  <w:left w:val="single" w:sz="24" w:space="0" w:color="{WORD_CALLOUT_BORDER}"/>'
+            f'  <w:bottom w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>'
+            f'  <w:right w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>'
+            f"</w:tblBorders>"
+        )
+    )
+
+    p0 = cell.paragraphs[0]
+    p0.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p0.paragraph_format.space_before = Pt(0)
+    p0.paragraph_format.space_after = Pt(4)
+    p0.paragraph_format.first_line_indent = Cm(0)
+    r0 = p0.add_run(title)
+    _set_run_font(r0, FONT_MAIN, size_pt=12.0, bold=True, color=INK_RGB)
+
+    for idx, text in enumerate(paragraphs):
+        p = cell.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0 if idx == len(paragraphs) - 1 else 3)
+        p.paragraph_format.line_spacing = 1.25
+        p.paragraph_format.first_line_indent = Cm(0)
+        r = p.add_run(text)
+        _set_run_font(r, FONT_MAIN, size_pt=11.5, color=INK_RGB)
+
+    sp = doc.add_paragraph()
+    sp.paragraph_format.space_before = Pt(0)
+    sp.paragraph_format.space_after = Pt(4)
+
+
+def add_code_block(doc: Document, code: str, caption: str | None = None):
+    """Khung hiển thị cấu trúc JSON / SQL / lệnh CLI / Lua script bằng font Consolas."""
+    if caption:
+        pc = doc.add_paragraph()
+        pc.paragraph_format.space_before = Pt(4)
+        pc.paragraph_format.space_after = Pt(2)
+        pc.paragraph_format.first_line_indent = Cm(0)
+        pc.paragraph_format.keep_with_next = True
+        rc = pc.add_run(caption)
+        _set_run_font(rc, FONT_MAIN, size_pt=11.5, bold=True, italic=True, color=MUTED_RGB)
+
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_width(tbl, PRINT_WIDTH_CM)
+    _set_table_borders(tbl, color="CBD5E1", sz="4")
+    cell = tbl.cell(0, 0)
+    _set_cell_width(cell, PRINT_WIDTH_CM)
+    _set_cell_shading(cell, "F8FAFC")
+    _set_cell_margins(cell, top=90, bottom=90, left=130, right=120)
+    _set_row_cant_split(tbl.rows[0])
+
+    p = cell.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    p.paragraph_format.line_spacing = 1.12
+    p.paragraph_format.first_line_indent = Cm(0)
+    r = p.add_run(code.strip("\n"))
+    _set_run_font(r, FONT_MONO, size_pt=9.0, color=INK_RGB)
+
+    sp = doc.add_paragraph()
+    sp.paragraph_format.space_before = Pt(0)
+    sp.paragraph_format.space_after = Pt(4)
+
+
+# ---------------------------------------------------------------------------
+# Dynamic Word TOC / LOF / LOT Fields
+# ---------------------------------------------------------------------------
+def add_toc_field(doc: Document) -> None:
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.first_line_indent = Cm(0)
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    _add_field(
+        p,
+        r'TOC \o "1-3" \h \z \u',
+        placeholder_text="[Mục lục tự động: nhấn Ctrl+A rồi nhấn F9 trong Microsoft Word để cập nhật số trang.]",
+        size_pt=11.5,
+        italic=True,
+    )
+
+
+def add_lof_field(doc: Document) -> None:
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.first_line_indent = Cm(0)
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    _add_field(
+        p,
+        r'TOC \h \z \t "FigureCaption,1"',
+        placeholder_text="[Danh mục hình ảnh tự động: nhấn Ctrl+A rồi F9 trong Microsoft Word để cập nhật số trang.]",
+        size_pt=11.5,
+        italic=True,
+    )
+
+
+def add_lot_field(doc: Document) -> None:
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.first_line_indent = Cm(0)
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    _add_field(
+        p,
+        r'TOC \h \z \t "TableCaption,1"',
+        placeholder_text="[Danh mục bảng biểu tự động: nhấn Ctrl+A rồi F9 trong Microsoft Word để cập nhật số trang.]",
+        size_pt=11.5,
+        italic=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Captions, Diagrams & Screenshot Placeholders
+# ---------------------------------------------------------------------------
+def add_table_caption(doc: Document, table_num: str, title: str):
+    """Chú thích bảng đặt PHÍA TRÊN bảng, gắn keep_with_next để không tách khỏi bảng."""
+    p = doc.add_paragraph(style="TableCaption")
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(8)
+    p.paragraph_format.space_after = Pt(4)
+    p.paragraph_format.keep_with_next = True
+    r1 = p.add_run(f"Bảng {table_num}: ")
+    _set_run_font(r1, FONT_MAIN, size_pt=11.5, bold=True, italic=False, color=INK_RGB)
+    r2 = p.add_run(title)
+    _set_run_font(r2, FONT_MAIN, size_pt=11.5, bold=False, italic=True, color=INK_RGB)
+    return p
+
+
+def add_figure_caption(doc: Document, fig_num: str, title: str):
+    """Chú thích hình đặt PHÍA DƯỚI hình."""
+    p = doc.add_paragraph(style="FigureCaption")
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(3)
+    p.paragraph_format.space_after = Pt(10)
+    r1 = p.add_run(f"Hình {fig_num}: ")
+    _set_run_font(r1, FONT_MAIN, size_pt=11.5, bold=True, italic=False, color=INK_RGB)
+    r2 = p.add_run(title)
+    _set_run_font(r2, FONT_MAIN, size_pt=11.5, bold=False, italic=True, color=INK_RGB)
+    return p
+
+
+def add_diagram(
+    doc: Document,
+    fig_key: str,
+    fig_num: str,
+    caption: str,
+    width_cm: float = 15.6,
+    max_height_cm: float = 20.0,
+) -> Path:
+    """Chèn sơ đồ PNG đã render từ diagrams/png/, tự co tỷ lệ tránh tràn trang."""
+    png_path = DIAGRAMS_PNG_DIR / f"{fig_key}.png"
+    if not png_path.exists():
+        raise FileNotFoundError(f"Thiếu file sơ đồ PNG: {png_path}")
+
+    with Image.open(png_path) as img:
+        px_w, px_h = img.size
+
+    target_w = min(width_cm, PRINT_WIDTH_CM)
+    target_h = target_w * (px_h / px_w)
+    if target_h > max_height_cm:
+        target_h = max_height_cm
+        target_w = target_h * (px_w / px_h)
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_after = Pt(2)
+    p.paragraph_format.first_line_indent = Cm(0)
+    p.paragraph_format.keep_with_next = True
+    run = p.add_run()
+    run.add_picture(str(png_path), width=Cm(target_w))
+
+    add_figure_caption(doc, fig_num, caption)
+    return png_path
+
+
+def add_screenshot_placeholder(
+    doc: Document,
+    fig_num: str,
+    caption: str,
+    route_url: str,
+    viewport: str = "Desktop 1440×900",
+    capture_notes: str = "",
+):
+    """Khung chèn ảnh chụp màn hình chuẩn hóa (dễ dàng bấm vào ô và dán ảnh thật trong Word)."""
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_width(tbl, 15.2)
+    _set_table_borders(tbl, color=WORD_PLACEHOLDER_BORDER, sz="8", val="dashed")
+    _set_row_cant_split(tbl.rows[0])
+
+    # Đặt chiều cao tối thiểu ~5.2 cm tạo khung ảnh trực quan
+    trPr = tbl.rows[0]._tr.get_or_add_trPr()
+    trHeight = OxmlElement("w:trHeight")
+    trHeight.set(qn("w:val"), "2900")
+    trHeight.set(qn("w:hRule"), "atLeast")
+    trPr.append(trHeight)
+
+    cell = tbl.cell(0, 0)
+    _set_cell_width(cell, 15.2)
+    _set_cell_shading(cell, WORD_PLACEHOLDER_FILL)
+    _set_cell_margins(cell, top=180, bottom=180, left=200, right=200)
+    cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+
+    p0 = cell.paragraphs[0]
+    p0.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p0.paragraph_format.space_before = Pt(0)
+    p0.paragraph_format.space_after = Pt(5)
+    p0.paragraph_format.first_line_indent = Cm(0)
+    p0.paragraph_format.keep_with_next = True
+    r0 = p0.add_run("[ KHUNG CHÈN ẢNH CHỤP MÀN HÌNH – DÁN ẢNH THẬT VÀO ĐÂY ]")
+    _set_run_font(r0, FONT_MAIN, size_pt=11.5, bold=True, color=ACCENT_RGB)
+
+    p1 = cell.add_paragraph()
+    p1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p1.paragraph_format.space_before = Pt(0)
+    p1.paragraph_format.space_after = Pt(4)
+    p1.paragraph_format.first_line_indent = Cm(0)
+    r1a = p1.add_run("Màn hình: ")
+    _set_run_font(r1a, FONT_MAIN, size_pt=11.0, bold=True, color=INK_RGB)
+    r1b = p1.add_run(caption)
+    _set_run_font(r1b, FONT_MAIN, size_pt=11.0, bold=False, color=INK_RGB)
+
+    p2 = cell.add_paragraph()
+    p2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p2.paragraph_format.space_before = Pt(0)
+    p2.paragraph_format.space_after = Pt(4)
+    p2.paragraph_format.first_line_indent = Cm(0)
+    r2a = p2.add_run("URL / Tuyến trang: ")
+    _set_run_font(r2a, FONT_MAIN, size_pt=10.5, bold=True, color=MUTED_RGB)
+    r2b = p2.add_run(route_url)
+    _set_run_font(r2b, FONT_MONO, size_pt=9.5, color=MUTED_RGB)
+    r2c = p2.add_run(f"   |   Khung hình gợi ý: {viewport}")
+    _set_run_font(r2c, FONT_MAIN, size_pt=10.5, italic=True, color=MUTED_RGB)
+
+    if capture_notes:
+        p3 = cell.add_paragraph()
+        p3.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p3.paragraph_format.space_before = Pt(2)
+        p3.paragraph_format.space_after = Pt(0)
+        p3.paragraph_format.first_line_indent = Cm(0)
+        r3a = p3.add_run("Điểm nhấn cần thể hiện: ")
+        _set_run_font(r3a, FONT_MAIN, size_pt=10.5, bold=True, italic=True, color=MUTED_RGB)
+        r3b = p3.add_run(capture_notes)
+        _set_run_font(r3b, FONT_MAIN, size_pt=10.5, italic=True, color=MUTED_RGB)
+
+    add_figure_caption(doc, fig_num, caption)
+
+
+# ---------------------------------------------------------------------------
+# Styled Tables (General, 9-row Use Case Spec, 4-col DB Dictionary)
+# ---------------------------------------------------------------------------
+def add_styled_table(
+    doc: Document,
+    headers: Sequence[str],
+    rows: Sequence[Sequence[str]],
+    col_widths: Sequence[float] | None = None,
+    table_num: str | None = None,
+    caption: str | None = None,
+    font_size: float = 11.0,
+    align_cols: Sequence[str] | None = None,
+):
+    """
+    Bảng dữ liệu chuẩn học thuật (viền sắc nét, tiêu đề xanh pastel lặp qua trang,
+    chống cắt dòng, zebra shading nhẹ).
+    align_cols: danh sách 'L', 'C', 'R', 'J' tương ứng từng cột.
+    """
+    if table_num and caption:
+        add_table_caption(doc, table_num, caption)
+
+    ncols = len(headers)
+    if col_widths is None:
+        w = round(PRINT_WIDTH_CM / ncols, 2)
+        col_widths = [w] * ncols
+    else:
+        total = sum(col_widths)
+        if abs(total - PRINT_WIDTH_CM) > 0.05:
+            scale = PRINT_WIDTH_CM / total
+            col_widths = [round(c * scale, 2) for c in col_widths]
+
+    tbl = doc.add_table(rows=1 + len(rows), cols=ncols)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_width(tbl, sum(col_widths))
+    _set_table_borders(tbl, color=BORDER_HEX, sz="4")
+
+    # Header row
+    hdr_row = tbl.rows[0]
+    _set_row_header(hdr_row)
+    _set_row_cant_split(hdr_row)
+    for j, h_text in enumerate(headers):
+        cell = hdr_row.cells[j]
+        _set_cell_width(cell, col_widths[j])
+        _set_cell_shading(cell, WORD_TBL_HEADER_FILL)
+        _set_cell_margins(cell, top=75, bottom=75, left=85, right=85)
+        cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.line_spacing = 1.15
+        p.paragraph_format.first_line_indent = Cm(0)
+        r = p.add_run(str(h_text))
+        _set_run_font(r, FONT_MAIN, size_pt=font_size, bold=True, color=INK_RGB)
+
+    align_map = {
+        "L": WD_ALIGN_PARAGRAPH.LEFT,
+        "C": WD_ALIGN_PARAGRAPH.CENTER,
+        "R": WD_ALIGN_PARAGRAPH.RIGHT,
+        "J": WD_ALIGN_PARAGRAPH.JUSTIFY,
+    }
+
+    # Body rows
+    for i, row_data in enumerate(rows):
+        row = tbl.rows[i + 1]
+        _set_row_cant_split(row)
+        use_alt = (i % 2 == 1)
+        for j in range(ncols):
+            val = str(row_data[j]) if j < len(row_data) else ""
+            cell = row.cells[j]
+            _set_cell_width(cell, col_widths[j])
+            if use_alt:
+                _set_cell_shading(cell, WORD_TBL_ALT_FILL)
+            _set_cell_margins(cell, top=55, bottom=55, left=85, right=85)
+            cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+
+            al = WD_ALIGN_PARAGRAPH.LEFT
+            if align_cols and j < len(align_cols):
+                al = align_map.get(align_cols[j], WD_ALIGN_PARAGRAPH.LEFT)
+
+            lines = val.split("\n")
+            for li, line in enumerate(lines):
+                p = cell.paragraphs[0] if li == 0 else cell.add_paragraph()
+                p.alignment = al
+                p.paragraph_format.space_before = Pt(0)
+                p.paragraph_format.space_after = Pt(1.5 if li < len(lines) - 1 else 0)
+                p.paragraph_format.line_spacing = 1.18
+                p.paragraph_format.first_line_indent = Cm(0)
+                r = p.add_run(line)
+                _set_run_font(r, FONT_MAIN, size_pt=font_size, bold=(j == 0 and ncols <= 4 and len(line) <= 28 and line.startswith("UC-")))
+
+    sp = doc.add_paragraph()
+    sp.paragraph_format.space_before = Pt(0)
+    sp.paragraph_format.space_after = Pt(4)
+    return tbl
+
+
+def add_usecase_spec_table(
+    doc: Document,
+    table_num: str,
+    uc_title: str,
+    actor: str,
+    trigger: str,
+    precondition: str,
+    min_guarantee: str,
+    postcondition: str,
+    main_flow: str,
+    alt_flow: str,
+    exception_flow: str,
+):
+    """
+    Bảng đặc tả Use Case chuẩn 9 dòng theo form 'Demo quyển đồ án (1).docx':
+    Use Case | Tác nhân | Kích hoạt | Tiền điều kiện | Đảm bảo tối thiểu |
+    Hậu điều kiện | Luồng chính | Luồng thay thế | Ngoại lệ.
+    """
+    add_table_caption(doc, table_num, f"Đặc tả Use Case – {uc_title}")
+    spec_rows = [
+        ("Use Case", uc_title),
+        ("Tác nhân", actor),
+        ("Kích hoạt", trigger),
+        ("Tiền điều kiện", precondition),
+        ("Đảm bảo tối thiểu", min_guarantee),
+        ("Hậu điều kiện", postcondition),
+        ("Luồng chính", main_flow),
+        ("Luồng thay thế", alt_flow),
+        ("Ngoại lệ", exception_flow),
+    ]
+    col_widths = [3.8, 12.2]
+    tbl = doc.add_table(rows=len(spec_rows), cols=2)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_width(tbl, PRINT_WIDTH_CM)
+    _set_table_borders(tbl, color=BORDER_HEX, sz="4")
+
+    for i, (label, content) in enumerate(spec_rows):
+        row = tbl.rows[i]
+        _set_row_cant_split(row)
+        c0, c1 = row.cells[0], row.cells[1]
+        _set_cell_width(c0, col_widths[0])
+        _set_cell_width(c1, col_widths[1])
+        _set_cell_shading(c0, WORD_TBL_HEADER_FILL if i == 0 else "F1F5F9")
+        if i == 0:
+            _set_cell_shading(c1, WORD_TBL_HEADER_FILL)
+        _set_cell_margins(c0, top=55, bottom=55, left=85, right=85)
+        _set_cell_margins(c1, top=55, bottom=55, left=95, right=85)
+        c0.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+        c1.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+
+        p0 = c0.paragraphs[0]
+        p0.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p0.paragraph_format.space_before = Pt(0)
+        p0.paragraph_format.space_after = Pt(0)
+        p0.paragraph_format.line_spacing = 1.15
+        p0.paragraph_format.first_line_indent = Cm(0)
+        r0 = p0.add_run(label)
+        _set_run_font(r0, FONT_MAIN, size_pt=11.0, bold=True, color=INK_RGB)
+
+        lines = content.strip().split("\n")
+        for li, line in enumerate(lines):
+            p1 = c1.paragraphs[0] if li == 0 else c1.add_paragraph()
+            p1.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY if len(line) > 55 else WD_ALIGN_PARAGRAPH.LEFT
+            p1.paragraph_format.space_before = Pt(0)
+            p1.paragraph_format.space_after = Pt(2 if li < len(lines) - 1 else 0)
+            p1.paragraph_format.line_spacing = 1.18
+            p1.paragraph_format.first_line_indent = Cm(0)
+            r1 = p1.add_run(line)
+            _set_run_font(r1, FONT_MAIN, size_pt=11.0, bold=(i == 0), color=INK_RGB)
+
+    sp = doc.add_paragraph()
+    sp.paragraph_format.space_before = Pt(0)
+    sp.paragraph_format.space_after = Pt(5)
+    return tbl
+
+
+def add_db_schema_table(
+    doc: Document,
+    table_num: str,
+    db_name: str,
+    table_name: str,
+    purpose: str,
+    columns: Sequence[tuple[str, str, str, str]],
+):
+    """Bảng từ điển dữ liệu 4 cột chuẩn form Demo quyển đồ án (1).docx."""
+    return add_styled_table(
+        doc,
+        headers=["Tên cột", "Kiểu dữ liệu", "Nullable", "Giá trị mặc định / Ràng buộc & Ý nghĩa"],
+        rows=columns,
+        col_widths=[3.6, 3.0, 1.8, 7.6],
+        table_num=table_num,
+        caption=f"Cấu trúc bảng {table_name} ({db_name}) – {purpose}",
+        font_size=10.5,
+        align_cols=["L", "L", "C", "L"],
+    )

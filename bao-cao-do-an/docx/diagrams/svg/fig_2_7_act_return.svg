@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="952" height="682" viewBox="0 0 952 682" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="952" height="682" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<rect x="16.0" y="16.0" width="920.0" height="650.0" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
+<line x1="16.0" y1="50.0" x2="936.0" y2="50.0" stroke="#111111" stroke-width="1.2"/>
+<text x="126.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Người mua</text>
+<line x1="236.0" y1="16.0" x2="236.0" y2="666.0" stroke="#111111" stroke-width="1.4"/>
+<text x="351.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Người bán</text>
+<line x1="466.0" y1="16.0" x2="466.0" y2="666.0" stroke="#111111" stroke-width="1.4"/>
+<text x="581.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Quản trị (Admin/CSKH)</text>
+<line x1="696.0" y1="16.0" x2="696.0" y2="666.0" stroke="#111111" stroke-width="1.4"/>
+<text x="816.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Order / Payment / Ship</text>
+<circle cx="126.0" cy="76.0" r="11" fill="#111111"/>
+<rect x="34.0" y="107.0" width="184.0" height="46.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="126.0" y="126.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Gửi yêu cầu đổi trả</text>
+<text x="126.0" y="141.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">(&lt;=7 ngày) + bằng chứng</text>
+<rect x="256.0" y="107.0" width="190.0" height="46.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="351.0" y="126.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Xem xét yêu cầu trả</text>
+<text x="351.0" y="141.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">(tự duyệt sau 3 ngày)</text>
+<polygon points="351.0,192.0 425.0,220.0 351.0,248.0 277.0,220.0" fill="#FEF3C7" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="351.0" y="216.8" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Người bán</text>
+<text x="351.0" y="231.2" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">chấp nhận?</text>
+<rect x="34.0" y="197.0" width="184.0" height="46.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="126.0" y="216.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Khiếu nại leo thang</text>
+<text x="126.0" y="231.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">(ESCALATED)</text>
+<rect x="486.0" y="274.0" width="190.0" height="48.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="581.0" y="294.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Yêu cầu bằng chứng &amp;</text>
+<text x="581.0" y="309.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">phân xử (REFUND/DISMISS)</text>
+<rect x="713.0" y="362.0" width="206.0" height="48.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="816.0" y="382.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Tạo vận đơn chiều hoàn</text>
+<text x="816.0" y="397.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">(GHN/GHTK, COD = 0)</text>
+<rect x="256.0" y="450.0" width="190.0" height="44.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="351.0" y="468.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Xác nhận đã nhận lại</text>
+<text x="351.0" y="483.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">hàng hoàn đúng mô tả</text>
+<rect x="711.0" y="531.0" width="210.0" height="50.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="816.0" y="552.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Refund Saga (Payment Rust):</text>
+<text x="816.0" y="567.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">hoàn tiền, trả xu/voucher &amp; kho</text>
+<circle cx="126.0" cy="556.0" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="1.6"/>
+<circle cx="126.0" cy="556.0" r="7.5" fill="#111111"/>
+<polyline points="126.0,87.0 126.0,107.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="218.0,130.0 256.0,130.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="351.0,153.0 351.0,192.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="277.0,220.0 218.0,220.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="249.0" y="212.0" text-anchor="middle" font-size="11" fill="#152330">[Từ chối]</text>
+<polyline points="126.0,243.0 126.0,298.0 486.0,298.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="351.0,248.0 351.0,386.0 713.0,386.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="406.0" y="378.0" text-anchor="middle" font-size="11" fill="#152330">[Chấp nhận]</text>
+<polyline points="581.0,322.0 581.0,350.0 816.0,350.0 816.0,362.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="671.0" y="343.0" text-anchor="middle" font-size="11" fill="#152330">[Hoàn tiền/Trả hàng]</text>
+<polyline points="816.0,410.0 816.0,472.0 446.0,472.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="351.0,494.0 351.0,556.0 711.0,556.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="816.0,581.0 816.0,612.0 126.0,612.0 126.0,568.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="581.0" y="605.0" text-anchor="middle" font-size="11" fill="#152330">[REFUNDED]</text>
+</svg>

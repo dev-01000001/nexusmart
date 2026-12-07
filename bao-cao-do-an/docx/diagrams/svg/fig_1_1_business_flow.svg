@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1032" height="652" viewBox="0 0 1032 652" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1032" height="652" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<rect x="16.0" y="16.0" width="1000.0" height="620.0" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
+<line x1="16.0" y1="50.0" x2="1016.0" y2="50.0" stroke="#111111" stroke-width="1.2"/>
+<text x="136.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Người bán</text>
+<line x1="256.0" y1="16.0" x2="256.0" y2="636.0" stroke="#111111" stroke-width="1.4"/>
+<text x="376.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Quản trị nền tảng</text>
+<line x1="496.0" y1="16.0" x2="496.0" y2="636.0" stroke="#111111" stroke-width="1.4"/>
+<text x="636.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Storefront &amp; Nền tảng</text>
+<line x1="776.0" y1="16.0" x2="776.0" y2="636.0" stroke="#111111" stroke-width="1.4"/>
+<text x="896.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Người mua</text>
+<circle cx="136.0" cy="78.0" r="11" fill="#111111"/>
+<rect x="38.0" y="110.0" width="196.0" height="44.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="136.0" y="128.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Đăng ký mở cửa hàng</text>
+<text x="136.0" y="143.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">(KYC &amp; địa chỉ kho)</text>
+<rect x="38.0" y="204.0" width="196.0" height="48.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="136.0" y="224.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Đăng sản phẩm / SKU,</text>
+<text x="136.0" y="239.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">thiết kế Site Studio 8 mẫu</text>
+<rect x="38.0" y="373.0" width="196.0" height="46.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="136.0" y="392.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Xác nhận đơn, tạo vận đơn</text>
+<text x="136.0" y="407.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">GHN/GHTK &amp; giao hàng</text>
+<rect x="38.0" y="524.0" width="196.0" height="48.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="136.0" y="544.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Nhận giải ngân vào số dư</text>
+<text x="136.0" y="559.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">khả dụng &amp; yêu cầu rút tiền</text>
+<rect x="278.0" y="110.0" width="196.0" height="44.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="376.0" y="128.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Thẩm định &amp; duyệt</text>
+<text x="376.0" y="143.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">hồ sơ cửa hàng (RBAC)</text>
+<rect x="278.0" y="206.0" width="196.0" height="44.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="376.0" y="224.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Kiểm duyệt sản phẩm</text>
+<text x="376.0" y="239.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">&amp; ghi nhận Audit Log</text>
+<rect x="278.0" y="524.0" width="196.0" height="48.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="376.0" y="544.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Đối soát sổ cái VND,</text>
+<text x="376.0" y="559.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">duyệt rút tiền &amp; phân xử</text>
+<rect x="520.0" y="204.0" width="232.0" height="48.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="636.0" y="224.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Xuất bản website riêng theo Host</text>
+<text x="636.0" y="239.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">&amp; đồng bộ chỉ mục Search (&lt;5s)</text>
+<rect x="520.0" y="294.0" width="232.0" height="52.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="636.0" y="316.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Điều phối Checkout Saga:</text>
+<text x="636.0" y="331.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Giữ tồn + Flash Sale + Thanh toán</text>
+<rect x="520.0" y="449.0" width="232.0" height="50.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="636.0" y="470.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Webhook giao thành công,</text>
+<text x="636.0" y="485.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">cộng xu &amp; chốt sổ cái (Escrow)</text>
+<rect x="798.0" y="204.0" width="196.0" height="48.0" rx="10" ry="10" fill="#FEF3C7" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="896.0" y="224.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Truy cập website riêng của shop,</text>
+<text x="896.0" y="239.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">tìm kiếm &amp; hỏi Trợ lý AI</text>
+<rect x="798.0" y="296.0" width="196.0" height="48.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="896.0" y="316.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Thêm giỏ, áp voucher/xu</text>
+<text x="896.0" y="331.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">&amp; chọn COD/VietQR/ZaloPay</text>
+<rect x="798.0" y="450.0" width="196.0" height="48.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="896.0" y="470.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Nhận hàng, xác nhận hoàn tất</text>
+<text x="896.0" y="485.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">(hoặc yêu cầu đổi trả &lt;=7 ngày)</text>
+<circle cx="896.0" cy="560.0" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="1.6"/>
+<circle cx="896.0" cy="560.0" r="7.5" fill="#111111"/>
+<polyline points="136.0,89.0 136.0,110.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="234.0,132.0 278.0,132.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="376.0,154.0 376.0,178.0 136.0,178.0 136.0,204.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="256.0" y="172.0" text-anchor="middle" font-size="11" fill="#152330">[Đã duyệt]</text>
+<polyline points="234.0,228.0 278.0,228.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="474.0,228.0 520.0,228.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="752.0,228.0 798.0,228.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="896.0,252.0 896.0,296.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="798.0,320.0 752.0,320.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="636.0,346.0 636.0,396.0 234.0,396.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="396.0" y="388.0" text-anchor="middle" font-size="11" fill="#152330">[Đơn CONFIRMED]</text>
+<polyline points="136.0,419.0 136.0,474.0 520.0,474.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="386.0" y="466.0" text-anchor="middle" font-size="11" fill="#152330">[Đã giao hàng]</text>
+<polyline points="752.0,474.0 798.0,474.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="896.0,498.0 896.0,548.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="636.0,499.0 636.0,548.0 474.0,548.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="556.0" y="540.0" text-anchor="middle" font-size="11" fill="#152330">[Sau 72h giữ tiền]</text>
+<polyline points="278.0,548.0 234.0,548.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+</svg>

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="882" height="802" viewBox="0 0 882 802" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="882" height="802" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<rect x="16.0" y="16.0" width="850.0" height="770.0" fill="#FFFFFF" stroke="#111111" stroke-width="1.5"/>
+<line x1="16.0" y1="50.0" x2="866.0" y2="50.0" stroke="#111111" stroke-width="1.2"/>
+<text x="141.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Người dùng</text>
+<line x1="266.0" y1="16.0" x2="266.0" y2="786.0" stroke="#111111" stroke-width="1.4"/>
+<text x="396.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Web BFF / Gateway</text>
+<line x1="526.0" y1="16.0" x2="526.0" y2="786.0" stroke="#111111" stroke-width="1.4"/>
+<text x="696.0" y="38.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">User Service &amp; Infra</text>
+<circle cx="141.0" cy="78.0" r="11" fill="#111111"/>
+<rect x="41.0" y="110.0" width="200.0" height="44.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="141.0" y="128.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Nhập họ tên, email, SĐT,</text>
+<text x="141.0" y="143.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">mật khẩu mạnh &amp; gửi</text>
+<rect x="291.0" y="110.0" width="210.0" height="44.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="396.0" y="128.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Kiểm tra Origin CSRF,</text>
+<text x="396.0" y="143.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Rate Limit &amp; chuyển gRPC</text>
+<rect x="566.0" y="110.0" width="260.0" height="44.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="696.0" y="128.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Chuẩn hóa email/SĐT VN,</text>
+<text x="696.0" y="143.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">kiểm tra trùng lặp trong DB</text>
+<polygon points="696.0,188.0 774.0,216.0 696.0,244.0 618.0,216.0" fill="#FEF3C7" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="696.0" y="212.8" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Hợp lệ &amp;</text>
+<text x="696.0" y="227.2" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">chưa tồn tại?</text>
+<rect x="296.0" y="195.0" width="200.0" height="42.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="396.0" y="212.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Trả lỗi 400 / 409</text>
+<text x="396.0" y="227.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">tiếng Việt an toàn</text>
+<rect x="566.0" y="282.0" width="260.0" height="44.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="696.0" y="300.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Băm Argon2id &amp; tạo user</text>
+<text x="696.0" y="315.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">trạng thái PENDING_VERIFICATION</text>
+<rect x="566.0" y="363.0" width="260.0" height="46.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="696.0" y="382.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Lưu OTP 6 số vào Redis</text>
+<text x="696.0" y="397.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">&amp; publish user.registered (NATS)</text>
+<polygon points="696.0,444.0 781.0,472.0 696.0,500.0 611.0,472.0" fill="#FEF3C7" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="696.0" y="468.8" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Redis &amp; NATS</text>
+<text x="696.0" y="483.2" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">thành công?</text>
+<rect x="288.0" y="448.0" width="216.0" height="48.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="396.0" y="468.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Trả 503 &#x27;Hệ thống đang bận&#x27;</text>
+<text x="396.0" y="483.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">&amp; ghi log chẩn đoán an toàn</text>
+<rect x="553.5" y="534.0" width="285.0" height="48.0" rx="10" ry="10" fill="#FCE8E6" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="696.0" y="554.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Rollback: Xóa OTP Redis &amp;</text>
+<text x="696.0" y="569.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">xóa user PENDING_VERIFICATION</text>
+<rect x="39.0" y="607.0" width="204.0" height="46.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="141.0" y="626.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Nhận email OTP (Mailpit/SMTP)</text>
+<text x="141.0" y="641.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">&amp; nhập mã OTP 6 số</text>
+<rect x="566.0" y="607.0" width="260.0" height="46.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="696.0" y="626.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Xác thực OTP nguyên tử (Lua)</text>
+<text x="696.0" y="641.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">&amp; kích hoạt status = ACTIVE</text>
+<rect x="39.0" y="693.0" width="204.0" height="42.0" rx="10" ry="10" fill="#E0F2FE" stroke="#3D3D3D" stroke-width="1.25"/>
+<text x="141.0" y="710.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">Chuyển tới màn Đăng nhập</text>
+<text x="141.0" y="725.7" text-anchor="middle" font-size="12" font-weight="400" font-style="normal" fill="#152330">và cấp phiên làm việc</text>
+<circle cx="696.0" cy="714.0" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="1.6"/>
+<circle cx="696.0" cy="714.0" r="7.5" fill="#111111"/>
+<polyline points="141.0,89.0 141.0,110.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="241.0,132.0 291.0,132.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="501.0,132.0 566.0,132.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="696.0,154.0 696.0,188.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="618.0,216.0 496.0,216.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="581.0" y="208.0" text-anchor="middle" font-size="11" fill="#152330">[Không]</text>
+<polyline points="396.0,237.0 396.0,266.0 141.0,266.0 141.0,154.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="696.0,244.0 696.0,282.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="718.0" y="264.0" text-anchor="middle" font-size="11" fill="#152330">[Có]</text>
+<polyline points="696.0,326.0 696.0,363.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="696.0,409.0 696.0,444.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="696.0,500.0 696.0,534.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="724.0" y="518.0" text-anchor="middle" font-size="11" fill="#152330">[Không]</text>
+<polyline points="554.0,558.0 396.0,558.0 396.0,496.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="288.0,472.0 181.0,472.0 181.0,154.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="781.0,472.0 851.0,472.0 851.0,594.0 141.0,594.0 141.0,607.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<text x="811.0" y="464.0" text-anchor="middle" font-size="11" fill="#152330">[Có — 201]</text>
+<polyline points="243.0,630.0 566.0,630.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="696.0,653.0 696.0,676.0 141.0,676.0 141.0,693.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+<polyline points="243.0,714.0 684.0,714.0" fill="none" stroke="#152330" stroke-width="1.3" marker-end="url(#arrow-open)"/>
+</svg>

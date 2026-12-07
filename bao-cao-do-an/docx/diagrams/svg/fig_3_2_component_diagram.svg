@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="620" viewBox="0 0 1180 620" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1180" height="620" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<rect x="20.0" y="20.0" width="110.0" height="22.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<rect x="20.0" y="42.0" width="250.0" height="538.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<text x="145.0" y="62.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Web Frontend &amp; BFF</text>
+<rect x="42.0" y="86.0" width="206.0" height="78.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(225.0,92.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="139.0" y="107.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="141.0" y="131.1" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Storefront Multi-tenant</text>
+<text x="141.0" y="146.1" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(8 mẫu JSON v2)</text>
+<rect x="42.0" y="194.0" width="206.0" height="78.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(225.0,200.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="139.0" y="215.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="141.0" y="239.1" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Kênh Người Bán</text>
+<text x="141.0" y="254.1" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">&amp; Site Studio</text>
+<rect x="42.0" y="302.0" width="206.0" height="78.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(225.0,308.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="139.0" y="323.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="141.0" y="347.1" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Trang Quản Trị</text>
+<text x="141.0" y="362.1" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(RBAC 6 vai trò)</text>
+<rect x="42.0" y="410.0" width="206.0" height="78.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(225.0,416.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="139.0" y="431.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="141.0" y="455.1" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Lớp BFF API</text>
+<text x="141.0" y="470.1" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(219 route · HttpOnly)</text>
+<rect x="320.0" y="20.0" width="160.0" height="22.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<rect x="320.0" y="42.0" width="560.0" height="538.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<text x="600.0" y="62.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Backend Services (Go &amp; Rust)</text>
+<rect x="344.0" y="86.0" width="162.0" height="80.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(483.0,92.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="419.0" y="107.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="421.0" y="132.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">API Gateway</text>
+<text x="421.0" y="147.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(REST/SSE/WS)</text>
+<rect x="536.0" y="86.0" width="152.0" height="72.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(665.0,92.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="606.0" y="107.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="608.0" y="127.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">User &amp; Site</text>
+<text x="608.0" y="142.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Service</text>
+<rect x="708.0" y="86.0" width="152.0" height="72.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(837.0,92.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="778.0" y="107.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="780.0" y="127.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Product &amp; Search</text>
+<text x="780.0" y="142.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Services</text>
+<rect x="536.0" y="192.0" width="152.0" height="72.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(665.0,198.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="606.0" y="213.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="608.0" y="233.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Cart &amp; Promotion</text>
+<text x="608.0" y="248.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Services</text>
+<rect x="708.0" y="192.0" width="152.0" height="72.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(837.0,198.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="778.0" y="213.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="780.0" y="233.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Order Saga</text>
+<text x="780.0" y="248.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Service</text>
+<rect x="536.0" y="298.0" width="152.0" height="72.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(665.0,304.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="606.0" y="319.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="608.0" y="339.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Payment Service</text>
+<text x="608.0" y="354.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Rust Ledger)</text>
+<rect x="708.0" y="298.0" width="152.0" height="72.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(837.0,304.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="778.0" y="319.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="780.0" y="339.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Shipping Service</text>
+<text x="780.0" y="354.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(GHN / GHTK)</text>
+<rect x="344.0" y="340.0" width="162.0" height="78.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(483.0,346.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="419.0" y="361.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="421.0" y="385.1" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Chat Realtime</text>
+<text x="421.0" y="400.1" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(WS + Pub/Sub)</text>
+<rect x="536.0" y="404.0" width="152.0" height="72.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(665.0,410.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="606.0" y="425.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="608.0" y="445.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">AI Assistant</text>
+<text x="608.0" y="460.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(RAG / Guardrail)</text>
+<rect x="708.0" y="404.0" width="152.0" height="72.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(837.0,410.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="778.0" y="425.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="780.0" y="445.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Notification</text>
+<text x="780.0" y="460.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Service</text>
+<rect x="344.0" y="468.0" width="162.0" height="72.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(483.0,474.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="419.0" y="489.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="421.0" y="509.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">AIOps Engine</text>
+<text x="421.0" y="524.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Rust Z-score)</text>
+<rect x="930.0" y="20.0" width="110.0" height="22.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<rect x="930.0" y="42.0" width="230.0" height="538.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<text x="1045.0" y="62.0" text-anchor="middle" font-size="13.5" font-weight="700" fill="#152330">Data &amp; External</text>
+<rect x="950.0" y="86.0" width="190.0" height="72.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(1117.0,92.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="1039.0" y="107.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="1041.0" y="127.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">PostgreSQL 16</text>
+<text x="1041.0" y="142.3" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(9 DB + pgvector)</text>
+<rect x="950.0" y="186.0" width="190.0" height="68.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(1117.0,192.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="1039.0" y="207.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="1041.0" y="224.9" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Redis 7 &amp;</text>
+<text x="1041.0" y="239.9" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Meilisearch</text>
+<rect x="950.0" y="282.0" width="190.0" height="68.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(1117.0,288.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="1039.0" y="303.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="1041.0" y="320.9" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">NATS JetStream</text>
+<text x="1041.0" y="335.9" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(NEXUSMART + DLQ)</text>
+<rect x="950.0" y="378.0" width="190.0" height="68.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(1117.0,384.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="1039.0" y="399.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="1041.0" y="416.9" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">SeaweedFS S3</text>
+<text x="1041.0" y="431.9" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">&amp; Mailpit/SMTP</text>
+<rect x="950.0" y="474.0" width="190.0" height="74.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.25"/>
+<g transform="translate(1117.0,480.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
+<text x="1039.0" y="495.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;component&gt;&gt;</text>
+<text x="1041.0" y="516.6" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Payment / Carrier</text>
+<text x="1041.0" y="531.6" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">/ LLM APIs</text>
+<polyline points="248.0,449.0 295.0,449.0 295.0,126.0 344.0,126.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="295.0" y="112.0" text-anchor="middle" font-size="11" fill="#152330">HTTPS</text>
+<polyline points="248.0,125.0 282.0,125.0 282.0,435.0 248.0,435.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="506.0,122.0 536.0,122.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="506.0,140.0 520.0,140.0 520.0,228.0 536.0,228.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="425.0,166.0 425.0,340.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="455.0" y="255.0" text-anchor="middle" font-size="11" fill="#152330">WS/SSE</text>
+<polyline points="688.0,228.0 708.0,228.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="784.0,264.0 784.0,298.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="708.0,334.0 688.0,334.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="860.0,122.0 950.0,122.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="905.0" y="114.0" text-anchor="middle" font-size="11" fill="#152330">SQL</text>
+<polyline points="860.0,228.0 905.0,228.0 905.0,316.0 950.0,316.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="905.0" y="272.0" text-anchor="middle" font-size="11" fill="#152330">NATS</text>
+<polyline points="860.0,440.0 905.0,440.0 905.0,332.0 950.0,332.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="688.0,440.0 708.0,440.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<polyline points="860.0,334.0 918.0,334.0 918.0,510.0 950.0,510.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<text x="918.0" y="466.0" text-anchor="middle" font-size="11" fill="#152330">HTTPS</text>
+</svg>

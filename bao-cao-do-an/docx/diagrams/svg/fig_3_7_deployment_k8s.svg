@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="690" viewBox="0 0 1180 690" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1180" height="690" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<polygon points="450,26 463,13 743,13 730,26" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polygon points="730,26 743,13 743,121 730,134" fill="#5ABBE8" stroke="#152330" stroke-width="1.3"/>
+<rect x="450.0" y="26.0" width="280.0" height="108.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="590.0" y="52.7" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">Client Device</text>
+<polygon points="478,68 487,59 707,59 698,68" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polygon points="698,68 707,59 707,111 698,120" fill="#5ABBE8" stroke="#152330" stroke-width="1.3"/>
+<rect x="478.0" y="68.0" width="220.0" height="52.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="588.0" y="89.8" text-anchor="middle" font-size="11" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;executionEnvironment&gt;&gt;</text>
+<text x="588.0" y="108.5" text-anchor="middle" font-size="13" font-weight="700" font-style="normal" fill="#152330">Web Browser</text>
+<polygon points="30,180 43,167 1153,167 1140,180" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polygon points="1140,180 1153,167 1153,502 1140,515" fill="#5ABBE8" stroke="#152330" stroke-width="1.3"/>
+<rect x="30.0" y="180.0" width="1110.0" height="335.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="585.0" y="206.7" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">Kubernetes Cluster (Helm 14 Charts · Staging / Production · Non-root UID 10001)</text>
+<polygon points="54,232 64,222 294,222 284,232" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polygon points="284,232 294,222 294,474 284,484" fill="#5ABBE8" stroke="#152330" stroke-width="1.3"/>
+<rect x="54.0" y="232.0" width="230.0" height="252.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="169.0" y="253.8" text-anchor="middle" font-size="11" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;namespace: ingress&gt;&gt;</text>
+<text x="169.0" y="272.6" text-anchor="middle" font-size="13" font-weight="700" font-style="normal" fill="#152330">Edge / Public Tier</text>
+<rect x="70.0" y="290.0" width="198.0" height="66.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<polygon points="248,297 257,297 261,301 261,313 248,313" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><polyline points="257,297 257,301 261,301" fill="none" stroke="#152330" stroke-width="1.1"/>
+<text x="161.0" y="308.6" text-anchor="middle" font-size="10.2" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;artifact&gt;&gt;</text>
+<text x="161.0" y="331.1" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">web (Next.js 15)</text>
+<text x="161.0" y="345.4" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">Port :3300 -&gt; :3000</text>
+<rect x="70.0" y="382.0" width="198.0" height="74.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<polygon points="248,389 257,389 261,393 261,405 248,405" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><polyline points="257,389 257,393 261,393" fill="none" stroke="#152330" stroke-width="1.1"/>
+<text x="161.0" y="400.6" text-anchor="middle" font-size="10.2" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;artifact&gt;&gt;</text>
+<text x="161.0" y="428.4" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">gateway (Go + HPA)</text>
+<text x="161.0" y="442.8" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">Port :28080 -&gt; :8080</text>
+<polygon points="338,232 348,222 768,222 758,232" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polygon points="758,232 768,222 768,474 758,484" fill="#5ABBE8" stroke="#152330" stroke-width="1.3"/>
+<rect x="338.0" y="232.0" width="420.0" height="252.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="548.0" y="253.8" text-anchor="middle" font-size="11" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;executionEnvironment: Pods + HPA&gt;&gt;</text>
+<text x="548.0" y="272.6" text-anchor="middle" font-size="13" font-weight="700" font-style="normal" fill="#152330">Application Microservices Tier</text>
+<rect x="354.0" y="290.0" width="184.0" height="54.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<polygon points="518,297 527,297 531,301 531,313 518,313" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><polyline points="527,297 527,301 531,301" fill="none" stroke="#152330" stroke-width="1.1"/>
+<text x="438.0" y="308.6" text-anchor="middle" font-size="10.2" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;artifact&gt;&gt;</text>
+<text x="438.0" y="323.0" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">user · product · cart</text>
+<text x="438.0" y="337.4" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">promotion · shipping</text>
+<rect x="556.0" y="290.0" width="184.0" height="54.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<polygon points="720,297 729,297 733,301 733,313 720,313" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><polyline points="729,297 729,301 733,301" fill="none" stroke="#152330" stroke-width="1.1"/>
+<text x="640.0" y="308.6" text-anchor="middle" font-size="10.2" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;artifact&gt;&gt;</text>
+<text x="640.0" y="323.0" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">order · search (HPA)</text>
+<text x="640.0" y="337.4" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">notification · chat</text>
+<rect x="354.0" y="358.0" width="184.0" height="54.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<polygon points="518,365 527,365 531,369 531,381 518,381" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><polyline points="527,365 527,369 531,369" fill="none" stroke="#152330" stroke-width="1.1"/>
+<text x="438.0" y="376.6" text-anchor="middle" font-size="10.2" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;artifact&gt;&gt;</text>
+<text x="438.0" y="391.0" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">payment (Rust)</text>
+<text x="438.0" y="405.4" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">Ledger · Webhook</text>
+<rect x="556.0" y="358.0" width="184.0" height="54.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<polygon points="720,365 729,365 733,369 733,381 720,381" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><polyline points="729,365 729,369 733,369" fill="none" stroke="#152330" stroke-width="1.1"/>
+<text x="640.0" y="376.6" text-anchor="middle" font-size="10.2" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;artifact&gt;&gt;</text>
+<text x="640.0" y="391.0" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">assistant (Go)</text>
+<text x="640.0" y="405.4" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">RAG · Guardrail</text>
+<rect x="354.0" y="424.0" width="386.0" height="46.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<polygon points="720,431 729,431 733,435 733,447 720,447" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><polyline points="729,431 729,435 733,435" fill="none" stroke="#152330" stroke-width="1.1"/>
+<text x="539.0" y="442.6" text-anchor="middle" font-size="10.2" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;artifact&gt;&gt;</text>
+<text x="539.0" y="458.8" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">ConfigMap + K8s Secret (create-secrets.sh) · RollingUpdate</text>
+<polygon points="814,232 824,222 1120,222 1110,232" fill="#FEF3C7" stroke="#152330" stroke-width="1.3"/>
+<polygon points="1110,232 1120,222 1120,474 1110,484" fill="#5ABBE8" stroke="#152330" stroke-width="1.3"/>
+<rect x="814.0" y="232.0" width="296.0" height="252.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.3"/>
+<text x="962.0" y="253.8" text-anchor="middle" font-size="11" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;profile: obs&gt;&gt;</text>
+<text x="962.0" y="272.6" text-anchor="middle" font-size="13" font-weight="700" font-style="normal" fill="#152330">Observability &amp; AIOps</text>
+<rect x="830.0" y="290.0" width="264.0" height="54.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<polygon points="1074,297 1083,297 1087,301 1087,313 1074,313" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><polyline points="1083,297 1083,301 1087,301" fill="none" stroke="#152330" stroke-width="1.1"/>
+<text x="954.0" y="308.6" text-anchor="middle" font-size="10.2" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;artifact&gt;&gt;</text>
+<text x="954.0" y="323.0" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">OTel · Prometheus (24 SLO)</text>
+<text x="954.0" y="337.4" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">Loki · Tempo · Grafana (:3400)</text>
+<rect x="830.0" y="358.0" width="264.0" height="54.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<polygon points="1074,365 1083,365 1087,369 1087,381 1074,381" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><polyline points="1083,365 1083,369 1087,369" fill="none" stroke="#152330" stroke-width="1.1"/>
+<text x="954.0" y="376.6" text-anchor="middle" font-size="10.2" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;artifact&gt;&gt;</text>
+<text x="954.0" y="391.0" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">aiops (Rust :8092)</text>
+<text x="954.0" y="405.4" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">Z-score · EWMA · RCA</text>
+<rect x="830.0" y="424.0" width="264.0" height="46.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<polygon points="1074,431 1083,431 1087,435 1087,447 1074,447" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><polyline points="1083,431 1083,435 1087,435" fill="none" stroke="#152330" stroke-width="1.1"/>
+<text x="954.0" y="442.6" text-anchor="middle" font-size="10.2" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;artifact&gt;&gt;</text>
+<text x="954.0" y="458.8" text-anchor="middle" font-size="11.5" font-weight="700" font-style="normal" fill="#152330">Alertmanager -&gt; Telegram Relay</text>
+<polygon points="30,565 40,555 295,555 285,565" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polygon points="285,565 295,555 295,651 285,661" fill="#5ABBE8" stroke="#152330" stroke-width="1.3"/>
+<rect x="30.0" y="565.0" width="255.0" height="96.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="157.5" y="586.9" text-anchor="middle" font-size="11" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;statefulStorage&gt;&gt;</text>
+<text x="157.5" y="605.5" text-anchor="middle" font-size="13" font-weight="700" font-style="normal" fill="#152330">PostgreSQL 16 + pgvector</text>
+<polygon points="325,565 335,555 575,555 565,565" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polygon points="565,565 575,555 575,651 565,661" fill="#5ABBE8" stroke="#152330" stroke-width="1.3"/>
+<rect x="325.0" y="565.0" width="240.0" height="96.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="445.0" y="586.9" text-anchor="middle" font-size="11" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;cache / search&gt;&gt;</text>
+<text x="445.0" y="605.5" text-anchor="middle" font-size="13" font-weight="700" font-style="normal" fill="#152330">Redis 7 &amp; Meilisearch</text>
+<polygon points="605,565 615,555 855,555 845,565" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polygon points="845,565 855,555 855,651 845,661" fill="#5ABBE8" stroke="#152330" stroke-width="1.3"/>
+<rect x="605.0" y="565.0" width="240.0" height="96.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="725.0" y="586.9" text-anchor="middle" font-size="11" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;messageBroker&gt;&gt;</text>
+<text x="725.0" y="605.5" text-anchor="middle" font-size="13" font-weight="700" font-style="normal" fill="#152330">NATS JetStream</text>
+<polygon points="885,565 895,555 1150,555 1140,565" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polygon points="1140,565 1150,555 1150,651 1140,661" fill="#5ABBE8" stroke="#152330" stroke-width="1.3"/>
+<rect x="885.0" y="565.0" width="255.0" height="96.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="1012.5" y="586.9" text-anchor="middle" font-size="11" font-weight="400" font-style="normal" fill="#152330">&lt;&lt;objectStorage&gt;&gt;</text>
+<text x="1012.5" y="605.5" text-anchor="middle" font-size="13" font-weight="700" font-style="normal" fill="#152330">SeaweedFS S3 &amp; Backup</text>
+<polyline points="590.0,134.0 590.0,155.0 169.0,155.0 169.0,180.0" fill="none" stroke="#152330" stroke-width="1.3"/>
+<text x="385.0" y="148.0" text-anchor="middle" font-size="11" fill="#152330">HTTPS / SSE / WSS (:3300, :28080)</text>
+<polyline points="294.0,360.0 338.0,360.0" fill="none" stroke="#152330" stroke-width="1.3"/>
+<text x="316.0" y="348.0" text-anchor="middle" font-size="11" fill="#152330">gRPC</text>
+<polyline points="768.0,360.0 814.0,360.0" fill="none" stroke="#152330" stroke-width="1.3"/>
+<text x="791.0" y="348.0" text-anchor="middle" font-size="11" fill="#152330">OTel</text>
+<polyline points="157.0,515.0 157.0,565.0" fill="none" stroke="#152330" stroke-width="1.3"/>
+<text x="192.0" y="544.0" text-anchor="middle" font-size="11" fill="#152330">TCP/SQL</text>
+<polyline points="445.0,515.0 445.0,565.0" fill="none" stroke="#152330" stroke-width="1.3"/>
+<text x="486.0" y="544.0" text-anchor="middle" font-size="11" fill="#152330">Redis/HTTP</text>
+<polyline points="725.0,515.0 725.0,565.0" fill="none" stroke="#152330" stroke-width="1.3"/>
+<text x="766.0" y="544.0" text-anchor="middle" font-size="11" fill="#152330">NATS :4222</text>
+<polyline points="1012.0,515.0 1012.0,565.0" fill="none" stroke="#152330" stroke-width="1.3"/>
+<text x="1044.0" y="544.0" text-anchor="middle" font-size="11" fill="#152330">S3 API</text>
+</svg>

@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="740" viewBox="0 0 1180 740" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1180" height="740" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<rect x="30.0" y="30.0" width="210.0" height="159.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="30.0" y1="58.0" x2="240.0" y2="58.0" stroke="#152330" stroke-width="1.2"/>
+<text x="135.0" y="49.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">User (user_db)</text>
+<text x="38.0" y="74.0" text-anchor="start" font-size="11.5" fill="#152330">-id: UUID &lt;&lt;PK&gt;&gt;</text>
+<text x="38.0" y="91.0" text-anchor="start" font-size="11.5" fill="#152330">-email: TEXT &lt;&lt;UK&gt;&gt;</text>
+<text x="38.0" y="108.0" text-anchor="start" font-size="11.5" fill="#152330">-phone: TEXT</text>
+<text x="38.0" y="125.0" text-anchor="start" font-size="11.5" fill="#152330">-password_hash: TEXT</text>
+<text x="38.0" y="142.0" text-anchor="start" font-size="11.5" fill="#152330">-role: TEXT (6 roles)</text>
+<text x="38.0" y="159.0" text-anchor="start" font-size="11.5" fill="#152330">-status: TEXT</text>
+<text x="38.0" y="176.0" text-anchor="start" font-size="11.5" fill="#152330">-shop_id: UUID</text>
+<rect x="30.0" y="240.0" width="210.0" height="159.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="30.0" y1="268.0" x2="240.0" y2="268.0" stroke="#152330" stroke-width="1.2"/>
+<text x="135.0" y="259.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">Shop &amp; Site (user_db)</text>
+<text x="38.0" y="284.0" text-anchor="start" font-size="11.5" fill="#152330">-id: UUID &lt;&lt;PK&gt;&gt;</text>
+<text x="38.0" y="301.0" text-anchor="start" font-size="11.5" fill="#152330">-owner_user_id: UUID</text>
+<text x="38.0" y="318.0" text-anchor="start" font-size="11.5" fill="#152330">-slug: TEXT &lt;&lt;UK&gt;&gt;</text>
+<text x="38.0" y="335.0" text-anchor="start" font-size="11.5" fill="#152330">-status: TEXT</text>
+<text x="38.0" y="352.0" text-anchor="start" font-size="11.5" fill="#152330">-subdomain: TEXT</text>
+<text x="38.0" y="369.0" text-anchor="start" font-size="11.5" fill="#152330">-primary_host: TEXT</text>
+<text x="38.0" y="386.0" text-anchor="start" font-size="11.5" fill="#152330">-draft_config: JSONB</text>
+<rect x="30.0" y="460.0" width="210.0" height="142.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="30.0" y1="488.0" x2="240.0" y2="488.0" stroke="#152330" stroke-width="1.2"/>
+<text x="135.0" y="479.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">RefreshToken (user_db)</text>
+<text x="38.0" y="504.0" text-anchor="start" font-size="11.5" fill="#152330">-id: UUID &lt;&lt;PK&gt;&gt;</text>
+<text x="38.0" y="521.0" text-anchor="start" font-size="11.5" fill="#152330">-user_id: UUID &lt;&lt;FK&gt;&gt;</text>
+<text x="38.0" y="538.0" text-anchor="start" font-size="11.5" fill="#152330">-family_id: UUID</text>
+<text x="38.0" y="555.0" text-anchor="start" font-size="11.5" fill="#152330">-token_hash: TEXT &lt;&lt;UK&gt;&gt;</text>
+<text x="38.0" y="572.0" text-anchor="start" font-size="11.5" fill="#152330">-expires_at: TIMESTAMPTZ</text>
+<text x="38.0" y="589.0" text-anchor="start" font-size="11.5" fill="#152330">-revoked_at: TIMESTAMPTZ</text>
+<rect x="320.0" y="30.0" width="225.0" height="159.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="320.0" y1="58.0" x2="545.0" y2="58.0" stroke="#152330" stroke-width="1.2"/>
+<text x="432.5" y="49.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">Product &amp; SKU (product_db)</text>
+<text x="328.0" y="74.0" text-anchor="start" font-size="11.5" fill="#152330">-product_id: TEXT &lt;&lt;PK&gt;&gt;</text>
+<text x="328.0" y="91.0" text-anchor="start" font-size="11.5" fill="#152330">-shop_id: TEXT</text>
+<text x="328.0" y="108.0" text-anchor="start" font-size="11.5" fill="#152330">-category_id: TEXT &lt;&lt;FK&gt;&gt;</text>
+<text x="328.0" y="125.0" text-anchor="start" font-size="11.5" fill="#152330">-sku_id: TEXT &lt;&lt;PK&gt;&gt;</text>
+<text x="328.0" y="142.0" text-anchor="start" font-size="11.5" fill="#152330">-price_vnd: BIGINT</text>
+<text x="328.0" y="159.0" text-anchor="start" font-size="11.5" fill="#152330">-stock / reserved: INT</text>
+<text x="328.0" y="176.0" text-anchor="start" font-size="11.5" fill="#152330">-version: INT (Lock)</text>
+<rect x="320.0" y="260.0" width="225.0" height="142.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="320.0" y1="288.0" x2="545.0" y2="288.0" stroke="#152330" stroke-width="1.2"/>
+<text x="432.5" y="279.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">Voucher &amp; FlashSale (promo)</text>
+<text x="328.0" y="304.0" text-anchor="start" font-size="11.5" fill="#152330">-voucher_id: TEXT &lt;&lt;PK&gt;&gt;</text>
+<text x="328.0" y="321.0" text-anchor="start" font-size="11.5" fill="#152330">-code: TEXT &lt;&lt;UK&gt;&gt;</text>
+<text x="328.0" y="338.0" text-anchor="start" font-size="11.5" fill="#152330">-scope: PLATFORM|SHOP</text>
+<text x="328.0" y="355.0" text-anchor="start" font-size="11.5" fill="#152330">-flash_sale_id: TEXT</text>
+<text x="328.0" y="372.0" text-anchor="start" font-size="11.5" fill="#152330">-flash_price_vnd: BIGINT</text>
+<text x="328.0" y="389.0" text-anchor="start" font-size="11.5" fill="#152330">-total_slots: INT</text>
+<rect x="620.0" y="30.0" width="235.0" height="159.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="620.0" y1="58.0" x2="855.0" y2="58.0" stroke="#152330" stroke-width="1.2"/>
+<text x="737.5" y="49.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">Order &amp; Group (order_db)</text>
+<text x="628.0" y="74.0" text-anchor="start" font-size="11.5" fill="#152330">-checkout_group_id: TEXT</text>
+<text x="628.0" y="91.0" text-anchor="start" font-size="11.5" fill="#152330">-idempotency_key: TEXT</text>
+<text x="628.0" y="108.0" text-anchor="start" font-size="11.5" fill="#152330">-order_id: TEXT &lt;&lt;PK&gt;&gt;</text>
+<text x="628.0" y="125.0" text-anchor="start" font-size="11.5" fill="#152330">-order_code: TEXT &lt;&lt;UK&gt;&gt;</text>
+<text x="628.0" y="142.0" text-anchor="start" font-size="11.5" fill="#152330">-buyer_id / shop_id: TEXT</text>
+<text x="628.0" y="159.0" text-anchor="start" font-size="11.5" fill="#152330">-total_vnd: BIGINT</text>
+<text x="628.0" y="176.0" text-anchor="start" font-size="11.5" fill="#152330">-status: StateMachine</text>
+<rect x="620.0" y="260.0" width="235.0" height="125.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="620.0" y1="288.0" x2="855.0" y2="288.0" stroke="#152330" stroke-width="1.2"/>
+<text x="737.5" y="279.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">Return &amp; Complaint (order)</text>
+<text x="628.0" y="304.0" text-anchor="start" font-size="11.5" fill="#152330">-return_id: TEXT &lt;&lt;PK&gt;&gt;</text>
+<text x="628.0" y="321.0" text-anchor="start" font-size="11.5" fill="#152330">-order_id: TEXT &lt;&lt;FK&gt;&gt;</text>
+<text x="628.0" y="338.0" text-anchor="start" font-size="11.5" fill="#152330">-status: PENDING..REFUNDED</text>
+<text x="628.0" y="355.0" text-anchor="start" font-size="11.5" fill="#152330">-complaint_id: TEXT</text>
+<text x="628.0" y="372.0" text-anchor="start" font-size="11.5" fill="#152330">-decision: REFUND|DISMISS</text>
+<rect x="925.0" y="30.0" width="225.0" height="142.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.3"/>
+<line x1="925.0" y1="58.0" x2="1150.0" y2="58.0" stroke="#152330" stroke-width="1.2"/>
+<text x="1037.5" y="49.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">Payment (payment_db)</text>
+<text x="933.0" y="74.0" text-anchor="start" font-size="11.5" fill="#152330">-id: UUID &lt;&lt;PK&gt;&gt;</text>
+<text x="933.0" y="91.0" text-anchor="start" font-size="11.5" fill="#152330">-order_group_id: TEXT</text>
+<text x="933.0" y="108.0" text-anchor="start" font-size="11.5" fill="#152330">-method: COD|VIETQR|ZLP</text>
+<text x="933.0" y="125.0" text-anchor="start" font-size="11.5" fill="#152330">-amount_vnd: BIGINT</text>
+<text x="933.0" y="142.0" text-anchor="start" font-size="11.5" fill="#152330">-status: PENDING|PAID</text>
+<text x="933.0" y="159.0" text-anchor="start" font-size="11.5" fill="#152330">-provider_tx_id: &lt;&lt;UK&gt;&gt;</text>
+<rect x="925.0" y="250.0" width="225.0" height="125.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.3"/>
+<line x1="925.0" y1="278.0" x2="1150.0" y2="278.0" stroke="#152330" stroke-width="1.2"/>
+<text x="1037.5" y="269.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">LedgerEntry (payment_db)</text>
+<text x="933.0" y="294.0" text-anchor="start" font-size="11.5" fill="#152330">-transaction_id: UUID</text>
+<text x="933.0" y="311.0" text-anchor="start" font-size="11.5" fill="#152330">-account_id: TEXT &lt;&lt;FK&gt;&gt;</text>
+<text x="933.0" y="328.0" text-anchor="start" font-size="11.5" fill="#152330">-debit_vnd: BIGINT &gt;=0</text>
+<text x="933.0" y="345.0" text-anchor="start" font-size="11.5" fill="#152330">-credit_vnd: BIGINT &gt;=0</text>
+<text x="933.0" y="362.0" text-anchor="start" font-size="11.5" fill="#152330">-CHECK SUM(D)==SUM(C)</text>
+<rect x="620.0" y="470.0" width="235.0" height="142.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="620.0" y1="498.0" x2="855.0" y2="498.0" stroke="#152330" stroke-width="1.2"/>
+<text x="737.5" y="489.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">Shipment (shipping_db)</text>
+<text x="628.0" y="514.0" text-anchor="start" font-size="11.5" fill="#152330">-id: UUID &lt;&lt;PK&gt;&gt;</text>
+<text x="628.0" y="531.0" text-anchor="start" font-size="11.5" fill="#152330">-order_id: TEXT</text>
+<text x="628.0" y="548.0" text-anchor="start" font-size="11.5" fill="#152330">-carrier_code: GHN|GHTK</text>
+<text x="628.0" y="565.0" text-anchor="start" font-size="11.5" fill="#152330">-tracking_code: TEXT</text>
+<text x="628.0" y="582.0" text-anchor="start" font-size="11.5" fill="#152330">-direction: FWD|RETURN</text>
+<text x="628.0" y="599.0" text-anchor="start" font-size="11.5" fill="#152330">-status: TEXT</text>
+<rect x="320.0" y="480.0" width="225.0" height="125.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="320.0" y1="508.0" x2="545.0" y2="508.0" stroke="#152330" stroke-width="1.2"/>
+<text x="432.5" y="499.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">Chat &amp; Outbox (chat_db)</text>
+<text x="328.0" y="524.0" text-anchor="start" font-size="11.5" fill="#152330">-conversation_id: UUID</text>
+<text x="328.0" y="541.0" text-anchor="start" font-size="11.5" fill="#152330">-buyer_id / shop_id</text>
+<text x="328.0" y="558.0" text-anchor="start" font-size="11.5" fill="#152330">-message_seq: BIGSERIAL</text>
+<text x="328.0" y="575.0" text-anchor="start" font-size="11.5" fill="#152330">-outbox_event_id: UUID</text>
+<text x="328.0" y="592.0" text-anchor="start" font-size="11.5" fill="#152330">-event_type: TEXT</text>
+<rect x="925.0" y="470.0" width="225.0" height="142.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.3"/>
+<line x1="925.0" y1="498.0" x2="1150.0" y2="498.0" stroke="#152330" stroke-width="1.2"/>
+<text x="1037.5" y="489.0" text-anchor="middle" font-size="13" font-weight="700" fill="#152330">HandoffTicket (assistant)</text>
+<text x="933.0" y="514.0" text-anchor="start" font-size="11.5" fill="#152330">-id: TEXT &lt;&lt;PK&gt;&gt;</text>
+<text x="933.0" y="531.0" text-anchor="start" font-size="11.5" fill="#152330">-user_id / shop_id</text>
+<text x="933.0" y="548.0" text-anchor="start" font-size="11.5" fill="#152330">-conversation_id: TEXT</text>
+<text x="933.0" y="565.0" text-anchor="start" font-size="11.5" fill="#152330">-status: OPEN..RESOLVED</text>
+<text x="933.0" y="582.0" text-anchor="start" font-size="11.5" fill="#152330">-summary: TEXT</text>
+<text x="933.0" y="599.0" text-anchor="start" font-size="11.5" fill="#152330">-assigned_to: TEXT</text>
+<line x1="135.0" y1="189.0" x2="135.0" y2="240.0" stroke="#152330" stroke-width="1.25"/>
+<text x="151.0" y="204.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">1</text>
+<text x="151.0" y="233.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">0..1</text>
+<line x1="135.0" y1="399.0" x2="135.0" y2="460.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4"/>
+<text x="151.0" y="414.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330"></text>
+<text x="151.0" y="453.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330"></text>
+<line x1="240.0" y1="319.5" x2="320.0" y2="109.5" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4"/>
+<text x="256.0" y="313.2" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">1</text>
+<text x="302.0" y="103.2" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">0..*</text>
+<line x1="545.0" y1="109.5" x2="620.0" y2="109.5" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4"/>
+<text x="561.0" y="103.2" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">1..*</text>
+<text x="602.0" y="103.2" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">0..*</text>
+<line x1="545.0" y1="331.0" x2="620.0" y2="109.5" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4"/>
+<text x="561.0" y="324.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">0..*</text>
+<text x="602.0" y="103.2" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">0..*</text>
+<line x1="737.5" y1="189.0" x2="737.5" y2="260.0" stroke="#152330" stroke-width="1.25"/>
+<text x="753.5" y="204.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">1</text>
+<text x="753.5" y="253.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">0..1</text>
+<line x1="737.5" y1="385.0" x2="737.5" y2="470.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4"/>
+<text x="753.5" y="400.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">1</text>
+<text x="753.5" y="463.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">0..2</text>
+<line x1="855.0" y1="109.5" x2="925.0" y2="101.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4"/>
+<text x="871.0" y="103.2" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">1..*</text>
+<text x="907.0" y="94.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">1</text>
+<line x1="1037.5" y1="172.0" x2="1037.5" y2="250.0" stroke="#152330" stroke-width="1.25"/>
+<text x="1053.5" y="187.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">1</text>
+<text x="1053.5" y="243.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330">2..*</text>
+<line x1="545.0" y1="542.5" x2="620.0" y2="541.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4"/>
+<text x="561.0" y="536.2" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330"></text>
+<text x="602.0" y="534.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330"></text>
+<line x1="855.0" y1="541.0" x2="925.0" y2="541.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4"/>
+<text x="871.0" y="534.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330"></text>
+<text x="907.0" y="534.7" text-anchor="middle" font-size="10.5" font-weight="400" font-style="normal" fill="#152330"></text>
+<text x="590.0" y="716.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Nét liền: Khóa ngoại (FK) cùng CSDL · Nét đứt: Tham chiếu định danh logic giữa các Microservice (Database-per-Service, không JOIN chéo DB)</text>
+</svg>

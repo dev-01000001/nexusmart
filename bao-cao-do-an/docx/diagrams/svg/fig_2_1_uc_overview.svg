@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="860" viewBox="0 0 1140 860" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1140" height="860" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<rect x="190.0" y="16.0" width="750.0" height="775.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<text x="565.0" y="38.0" text-anchor="middle" font-size="14" font-weight="700" fill="#152330">Nền tảng Thương mại Điện tử Đa cửa hàng NexusMart</text>
+<circle cx="90.0" cy="98.0" r="9" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<line x1="90.0" y1="107.0" x2="90.0" y2="132.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="75.0" y1="115.0" x2="105.0" y2="115.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="90.0" y1="132.0" x2="78.0" y2="150.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="90.0" y1="132.0" x2="102.0" y2="150.0" stroke="#152330" stroke-width="1.4"/>
+<text x="90.0" y="172.4" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">Khách vãng lai</text>
+<circle cx="90.0" cy="368.0" r="9" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<line x1="90.0" y1="377.0" x2="90.0" y2="402.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="75.0" y1="385.0" x2="105.0" y2="385.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="90.0" y1="402.0" x2="78.0" y2="420.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="90.0" y1="402.0" x2="102.0" y2="420.0" stroke="#152330" stroke-width="1.4"/>
+<text x="90.0" y="442.4" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">Người mua</text>
+<circle cx="90.0" cy="658.0" r="9" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<line x1="90.0" y1="667.0" x2="90.0" y2="692.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="75.0" y1="675.0" x2="105.0" y2="675.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="90.0" y1="692.0" x2="78.0" y2="710.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="90.0" y1="692.0" x2="102.0" y2="710.0" stroke="#152330" stroke-width="1.4"/>
+<text x="90.0" y="732.4" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">Người bán</text>
+<line x1="90.0" y1="345.0" x2="90.0" y2="185.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-inherit)"/>
+<circle cx="1045.0" cy="228.0" r="9" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<line x1="1045.0" y1="237.0" x2="1045.0" y2="262.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="1030.0" y1="245.0" x2="1060.0" y2="245.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="1045.0" y1="262.0" x2="1033.0" y2="280.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="1045.0" y1="262.0" x2="1057.0" y2="280.0" stroke="#152330" stroke-width="1.4"/>
+<text x="1045.0" y="294.6" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">Quản trị nền tảng</text>
+<text x="1045.0" y="310.2" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">(6 vai trò RBAC)</text>
+<circle cx="1045.0" cy="598.0" r="9" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
+<line x1="1045.0" y1="607.0" x2="1045.0" y2="632.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="1030.0" y1="615.0" x2="1060.0" y2="615.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="1045.0" y1="632.0" x2="1033.0" y2="650.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="1045.0" y1="632.0" x2="1057.0" y2="650.0" stroke="#152330" stroke-width="1.4"/>
+<text x="1045.0" y="656.8" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">Hệ thống ngoài</text>
+<text x="1045.0" y="672.4" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">(Payment / Carrier /</text>
+<text x="1045.0" y="688.0" text-anchor="middle" font-size="12.5" font-weight="700" font-style="normal" fill="#152330">LLM / AIOps)</text>
+<line x1="106.0" y1="120.0" x2="245.0" y2="80.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="120.0" x2="245.0" y2="142.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="120.0" x2="245.0" y2="204.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="390.0" x2="245.0" y2="266.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="390.0" x2="245.0" y2="328.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="390.0" x2="245.0" y2="390.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="390.0" x2="245.0" y2="452.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="390.0" x2="245.0" y2="514.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="390.0" x2="240.0" y2="576.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="680.0" x2="245.0" y2="514.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="680.0" x2="245.0" y2="646.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="680.0" x2="245.0" y2="708.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="106.0" y1="680.0" x2="240.0" y2="764.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="1028.0" y1="250.0" x2="870.0" y2="110.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="1028.0" y1="250.0" x2="870.0" y2="178.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="1028.0" y1="250.0" x2="870.0" y2="246.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="1028.0" y1="250.0" x2="870.0" y2="314.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="1028.0" y1="250.0" x2="870.0" y2="382.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="1028.0" y1="250.0" x2="870.0" y2="450.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="1028.0" y1="620.0" x2="870.0" y2="550.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="1028.0" y1="620.0" x2="870.0" y2="625.0" stroke="#152330" stroke-width="1.25"/>
+<line x1="1028.0" y1="620.0" x2="870.0" y2="700.0" stroke="#152330" stroke-width="1.25"/>
+<ellipse cx="375.0" cy="80.0" rx="130.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="84.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Duyệt storefront &amp; tìm kiếm hybrid</text>
+<ellipse cx="375.0" cy="142.0" rx="130.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="146.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Xem sản phẩm &amp; tra cứu đơn hàng</text>
+<ellipse cx="375.0" cy="204.0" rx="130.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="208.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Đăng ký OTP &amp; Đăng nhập</text>
+<ellipse cx="375.0" cy="266.0" rx="130.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="270.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Quản lý hồ sơ, phiên &amp; đổi email OTP</text>
+<ellipse cx="375.0" cy="328.0" rx="130.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="332.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Quản lý giỏ hàng &amp; áp voucher/xu</text>
+<ellipse cx="375.0" cy="390.0" rx="130.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="394.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Đặt hàng (COD / VietQR / ZaloPay)</text>
+<ellipse cx="375.0" cy="452.0" rx="130.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="456.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Theo dõi đơn, đổi trả &amp; đánh giá</text>
+<ellipse cx="375.0" cy="514.0" rx="130.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="518.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Chat thời gian thực &amp; nhận thông báo</text>
+<ellipse cx="375.0" cy="576.0" rx="135.0" ry="25.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="580.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Hỏi Trợ lý AI (RAG, tra đơn, giỏ)</text>
+<ellipse cx="375.0" cy="646.0" rx="130.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="650.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Đăng ký shop &amp; quản lý sản phẩm/SKU</text>
+<ellipse cx="375.0" cy="708.0" rx="130.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="712.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Xử lý đơn, vận đơn, khuyến mãi &amp; rút tiền</text>
+<ellipse cx="375.0" cy="764.0" rx="135.0" ry="24.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<text x="375.0" y="768.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Thiết kế website 8 mẫu &amp; AI Người bán</text>
+<ellipse cx="735.0" cy="110.0" rx="135.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="735.0" y="114.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Duyệt hồ sơ shop &amp; tài khoản NH</text>
+<ellipse cx="735.0" cy="178.0" rx="135.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="735.0" y="182.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Kiểm duyệt sản phẩm &amp; từ khóa cấm</text>
+<ellipse cx="735.0" cy="246.0" rx="135.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="735.0" y="250.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Quản lý người dùng, RBAC &amp; Audit Log</text>
+<ellipse cx="735.0" cy="314.0" rx="135.0" ry="24.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<text x="735.0" y="318.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Phân xử khiếu nại &amp; phiếu hỗ trợ CSKH</text>
+<ellipse cx="735.0" cy="382.0" rx="135.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="735.0" y="386.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Đối soát sổ cái VND &amp; duyệt rút tiền</text>
+<ellipse cx="735.0" cy="450.0" rx="135.0" ry="24.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="735.0" y="454.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Cấu hình phí, vận chuyển &amp; thanh toán</text>
+<ellipse cx="735.0" cy="550.0" rx="135.0" ry="25.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="735.0" y="554.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Xử lý Webhook Thanh toán &amp; Vận chuyển</text>
+<ellipse cx="735.0" cy="625.0" rx="135.0" ry="25.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<text x="735.0" y="629.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Suy luận LLM/RAG &amp; Guardrail AI</text>
+<ellipse cx="735.0" cy="700.0" rx="135.0" ry="25.0" fill="#FEF3C7" stroke="#152330" stroke-width="1.2"/>
+<text x="735.0" y="704.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Giám sát RED/Trace &amp; AIOps RCA</text>
+<polygon points="545,804 926,804 940,818 940,844 545,844" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<polyline points="926,804 926,818 940,818" fill="none" stroke="#152330" stroke-width="1.2"/>
+<text x="742.5" y="828.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Màu vàng: Nhóm Use Case tích hợp Trợ lý AI / Handoff CSKH / AIOps</text>
+</svg>

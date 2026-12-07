@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1222" height="646" viewBox="0 0 1222 646" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1222" height="646" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<line x1="100.0" y1="100.0" x2="100.0" y2="620.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="348.0" y1="100.0" x2="348.0" y2="620.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="596.0" y1="100.0" x2="596.0" y2="620.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="844.0" y1="100.0" x2="844.0" y2="620.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="1092.0" y1="100.0" x2="1092.0" y2="620.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<rect x="95.0" y="110.0" width="10" height="502.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="343.0" y="126.0" width="10" height="62.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="591.0" y="166.0" width="10" height="422.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="839.0" y="246.0" width="10" height="62.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="1087.0" y="366.0" width="10" height="142.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<circle cx="100.0" cy="30.0" r="7" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="37.0" x2="100.0" y2="52.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="89.0" y1="43.0" x2="111.0" y2="43.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="52.0" x2="91.0" y2="64.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="52.0" x2="109.0" y2="64.0" stroke="#152330" stroke-width="1.3"/>
+<text x="100.0" y="85.2" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Người mua</text>
+<line x1="322.0" y1="32.0" x2="322.0" y2="64.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="322.0" y1="48.0" x2="332.0" y2="48.0" stroke="#152330" stroke-width="1.4"/>
+<circle cx="348.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="348.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Web BFF</text>
+<text x="348.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(/api/assistant)</text>
+<circle cx="596.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polyline points="600.0,27.0 593.0,32.0 600.0,37.0" fill="none" stroke="#152330" stroke-width="1.4"/>
+<text x="596.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">AssistantService</text>
+<text x="596.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Guardrail/Quota)</text>
+<circle cx="844.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="822.0" y1="66.0" x2="866.0" y2="66.0" stroke="#152330" stroke-width="1.4"/>
+<text x="844.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">SearchService</text>
+<text x="844.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Meili+pgvector)</text>
+<circle cx="1092.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="1070.0" y1="66.0" x2="1114.0" y2="66.0" stroke="#152330" stroke-width="1.4"/>
+<text x="1092.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">LLM API &amp;</text>
+<text x="1092.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Gateway Tools</text>
+<line x1="105.0" y1="134.0" x2="343.0" y2="134.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="65.1" y="115.0" width="317.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="224.0" y="127.0" text-anchor="middle" font-size="11.2" fill="#152330">1: Gửi câu hỏi tư vấn / tra đơn trên website shop</text>
+<line x1="353.0" y1="174.0" x2="591.0" y2="174.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="313.1" y="155.0" width="317.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="472.0" y="167.0" text-anchor="middle" font-size="11.2" fill="#152330">2: POST SSE (đính kèm User JWT + shop_id từ Host)</text>
+<polyline points="601.0,214.0 641.0,214.0 641.0,232.0 601.0,232.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="609.0" y="195.0" width="384.0" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="613.0" y="207.0" text-anchor="start" font-size="11.2" fill="#152330">3: Kiểm tra Redis Quota (50k token/ngày) &amp; Guardrail đầu vào</text>
+<line x1="601.0" y1="254.0" x2="839.0" y2="254.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="545.6" y="235.0" width="348.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="720.0" y="247.0" text-anchor="middle" font-size="11.2" fill="#152330">4: gRPC Search(query, shop_id bắt buộc) [RAG Sản phẩm]</text>
+<line x1="839.0" y1="294.0" x2="601.0" y2="294.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="554.9" y="275.0" width="330.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="720.0" y="287.0" text-anchor="middle" font-size="11.2" fill="#152330">5: Trả top sản phẩm đúng shop + tài liệu chính sách</text>
+<polyline points="601.0,334.0 641.0,334.0 641.0,352.0 601.0,352.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="609.0" y="315.0" width="309.6" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="613.0" y="327.0" text-anchor="start" font-size="11.2" fill="#152330">6: Lọc Indirect Injection &amp; bọc &lt;untrusted_data&gt;</text>
+<line x1="601.0" y1="374.0" x2="1087.0" y2="374.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="663.4" y="355.0" width="361.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="844.0" y="367.0" text-anchor="middle" font-size="11.2" fill="#152330">7: Gọi LLM với ngữ cảnh RAG + định nghĩa 6 Tools an toàn</text>
+<line x1="1087.0" y1="414.0" x2="601.0" y2="414.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="675.8" y="395.0" width="336.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="844.0" y="407.0" text-anchor="middle" font-size="11.2" fill="#152330">8: Yêu cầu gọi Tool (vd: get_order_status / handoff)</text>
+<line x1="601.0" y1="454.0" x2="1087.0" y2="454.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="654.1" y="435.0" width="379.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="844.0" y="447.0" text-anchor="middle" font-size="11.2" fill="#152330">9: Gọi Gateway bằng CHÍNH User JWT (Zero Ambient Authority)</text>
+<line x1="1087.0" y1="494.0" x2="601.0" y2="494.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="672.7" y="475.0" width="342.6" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="844.0" y="487.0" text-anchor="middle" font-size="11.2" fill="#152330">10: Trả dữ liệu đúng quyền user (hoặc tạo phiếu CSKH)</text>
+<polyline points="601.0,534.0 641.0,534.0 641.0,552.0 601.0,552.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="609.0" y="515.0" width="359.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="613.0" y="527.0" text-anchor="start" font-size="11.2" fill="#152330">11: Grounding Check (ID/giá VND) &amp; lọc PII/Secret đầu ra</text>
+<line x1="591.0" y1="574.0" x2="105.0" y2="574.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="176.7" y="555.0" width="342.6" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="348.0" y="567.0" text-anchor="middle" font-size="11.2" fill="#152330">12: Stream câu trả lời SSE + thẻ sản phẩm (&lt; 2s TTFT)</text>
+</svg>

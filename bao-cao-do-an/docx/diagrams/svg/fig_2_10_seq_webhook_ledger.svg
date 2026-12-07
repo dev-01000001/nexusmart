@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1222" height="626" viewBox="0 0 1222 626" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1222" height="626" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<line x1="100.0" y1="100.0" x2="100.0" y2="600.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="348.0" y1="100.0" x2="348.0" y2="600.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="596.0" y1="100.0" x2="596.0" y2="600.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="844.0" y1="100.0" x2="844.0" y2="600.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="1092.0" y1="100.0" x2="1092.0" y2="600.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<rect x="95.0" y="110.0" width="10" height="482.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="343.0" y="126.0" width="10" height="64.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="591.0" y="168.0" width="10" height="358.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="839.0" y="252.0" width="10" height="316.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="1087.0" y="546.0" width="10" height="22.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="54.0" y="228.0" width="1108.0" height="120.0" fill="none" stroke="#152330" stroke-width="1.35"/>
+<polygon points="54,228 108,228 108,243 100,250 54,250" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="64.0" y="243.0" font-size="11.5" font-weight="700" fill="#152330">opt</text>
+<rect x="114.0" y="231.0" width="278.4" height="18" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="120.0" y="244.0" font-size="11.2" font-weight="700" fill="#152330">[Webhook gửi lặp lại cùng provider_tx_id]</text>
+<circle cx="100.0" cy="30.0" r="7" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="37.0" x2="100.0" y2="52.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="89.0" y1="43.0" x2="111.0" y2="43.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="52.0" x2="91.0" y2="64.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="52.0" x2="109.0" y2="64.0" stroke="#152330" stroke-width="1.3"/>
+<text x="100.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Cổng thanh toán</text>
+<text x="100.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(VietQR/ZaloPay)</text>
+<line x1="322.0" y1="32.0" x2="322.0" y2="64.0" stroke="#152330" stroke-width="1.4"/>
+<line x1="322.0" y1="48.0" x2="332.0" y2="48.0" stroke="#152330" stroke-width="1.4"/>
+<circle cx="348.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<text x="348.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">API Gateway</text>
+<text x="348.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Webhook Route)</text>
+<circle cx="596.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polyline points="600.0,27.0 593.0,32.0 600.0,37.0" fill="none" stroke="#152330" stroke-width="1.4"/>
+<text x="596.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">PaymentService</text>
+<text x="596.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Rust Axum)</text>
+<circle cx="844.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="822.0" y1="66.0" x2="866.0" y2="66.0" stroke="#152330" stroke-width="1.4"/>
+<text x="844.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">payment_db</text>
+<text x="844.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Ledger &amp; Outbox)</text>
+<circle cx="1092.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="1070.0" y1="66.0" x2="1114.0" y2="66.0" stroke="#152330" stroke-width="1.4"/>
+<text x="1092.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">NATS JetStream</text>
+<text x="1092.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">&amp; OrderService</text>
+<line x1="105.0" y1="134.0" x2="343.0" y2="134.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="46.5" y="115.0" width="355.0" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="224.0" y="127.0" text-anchor="middle" font-size="11.2" fill="#152330">1: POST /webhooks/{provider} (X-Signature, X-Timestamp)</text>
+<line x1="353.0" y1="176.0" x2="591.0" y2="176.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="303.8" y="157.0" width="336.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="472.0" y="169.0" text-anchor="middle" font-size="11.2" fill="#152330">2: Chuyển tiếp raw body &amp; headers (RateLimitWebhook)</text>
+<polyline points="601.0,218.0 641.0,218.0 641.0,236.0 601.0,236.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="609.0" y="199.0" width="346.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="613.0" y="211.0" text-anchor="start" font-size="11.2" fill="#152330">3: Kiểm tra HMAC-SHA256 (constant-time) &amp; |Δt| &lt;= 300s</text>
+<line x1="601.0" y1="260.0" x2="839.0" y2="260.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="564.2" y="241.0" width="311.6" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="720.0" y="253.0" text-anchor="middle" font-size="11.2" fill="#152330">4: INSERT webhook_events (UNIQUE provider_tx_id)</text>
+<line x1="839.0" y1="302.0" x2="601.0" y2="302.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="558.0" y="283.0" width="324.0" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="720.0" y="295.0" text-anchor="middle" font-size="11.2" fill="#152330">5: [Trùng giao dịch] Bỏ qua (Idempotent 10x -&gt; 1x)</text>
+<polyline points="601.0,344.0 641.0,344.0 641.0,362.0 601.0,362.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="609.0" y="325.0" width="334.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="613.0" y="337.0" text-anchor="start" font-size="11.2" fill="#152330">6: Đối chiếu mã đơn &amp; kiểm khớp chính xác amount_vnd</text>
+<line x1="601.0" y1="386.0" x2="839.0" y2="386.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="542.5" y="367.0" width="355.0" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="720.0" y="379.0" text-anchor="middle" font-size="11.2" fill="#152330">7: TX: Ghi cặp bút toán Nợ/Có (SUM debit == SUM credit)</text>
+<line x1="601.0" y1="428.0" x2="839.0" y2="428.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="530.1" y="409.0" width="379.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="720.0" y="421.0" text-anchor="middle" font-size="11.2" fill="#152330">8: TX: Cập nhật payment=PAID + ghi outbox payment.succeeded</text>
+<line x1="839.0" y1="470.0" x2="601.0" y2="470.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="545.6" y="451.0" width="348.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="720.0" y="463.0" text-anchor="middle" font-size="11.2" fill="#152330">9: Commit TX thành công (Trigger DB xác nhận cân bằng)</text>
+<line x1="591.0" y1="512.0" x2="105.0" y2="512.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="204.6" y="493.0" width="286.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="348.0" y="505.0" text-anchor="middle" font-size="11.2" fill="#152330">10: Trả 200 OK xác nhận đã tiếp nhận webhook</text>
+<line x1="849.0" y1="554.0" x2="1087.0" y2="554.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-open)"/>
+<rect x="784.3" y="535.0" width="367.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="968.0" y="547.0" text-anchor="middle" font-size="11.2" fill="#152330">11: OutboxRelay phát payment.succeeded -&gt; Order CONFIRMED</text>
+</svg>

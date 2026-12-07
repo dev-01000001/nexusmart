@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1238" height="752" viewBox="0 0 1238 752" style="font-family:'Segoe UI', 'Arial', 'DejaVu Sans', sans-serif;">
+  <rect width="1238" height="752" fill="#FFFFFF"/>
+
+  <defs>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#152330"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#152330" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#152330" stroke-width="1.3"/>
+    </marker>
+  </defs>
+<line x1="100.0" y1="100.0" x2="100.0" y2="726.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="352.0" y1="100.0" x2="352.0" y2="726.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="604.0" y1="100.0" x2="604.0" y2="726.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="856.0" y1="100.0" x2="856.0" y2="726.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<line x1="1108.0" y1="100.0" x2="1108.0" y2="726.0" stroke="#152330" stroke-width="1.2" stroke-dasharray="6,5"/>
+<rect x="95.0" y="110.0" width="10" height="608.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="347.0" y="126.0" width="10" height="568.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="599.0" y="210.0" width="10" height="442.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="851.0" y="294.0" width="10" height="316.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="1103.0" y="420.0" width="10" height="148.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.15"/>
+<rect x="54.0" y="438.0" width="1124.0" height="288.0" fill="none" stroke="#152330" stroke-width="1.35"/>
+<polygon points="54,438 108,438 108,453 100,460 54,460" fill="#7ACFF5" stroke="#152330" stroke-width="1.2"/>
+<text x="64.0" y="453.0" font-size="11.5" font-weight="700" fill="#152330">alt</text>
+<rect x="114.0" y="441.0" width="278.4" height="18" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="120.0" y="454.0" font-size="11.2" font-weight="700" fill="#152330">[CreatePayment OK] / [Lỗi -&gt; Bù trừ Saga]</text>
+<line x1="54.0" y1="532.0" x2="1178.0" y2="532.0" stroke="#152330" stroke-width="1.15" stroke-dasharray="6,4"/>
+<circle cx="100.0" cy="30.0" r="7" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="37.0" x2="100.0" y2="52.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="89.0" y1="43.0" x2="111.0" y2="43.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="52.0" x2="91.0" y2="64.0" stroke="#152330" stroke-width="1.3"/>
+<line x1="100.0" y1="52.0" x2="109.0" y2="64.0" stroke="#152330" stroke-width="1.3"/>
+<text x="100.0" y="85.2" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">Người mua</text>
+<circle cx="352.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<polyline points="356.0,27.0 349.0,32.0 356.0,37.0" fill="none" stroke="#152330" stroke-width="1.4"/>
+<text x="352.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">OrderService</text>
+<text x="352.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Saga Orchestrator)</text>
+<circle cx="604.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="582.0" y1="66.0" x2="626.0" y2="66.0" stroke="#152330" stroke-width="1.4"/>
+<text x="604.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">ProductService</text>
+<text x="604.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(SKU Lock)</text>
+<circle cx="856.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="834.0" y1="66.0" x2="878.0" y2="66.0" stroke="#152330" stroke-width="1.4"/>
+<text x="856.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">PromotionService</text>
+<text x="856.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Redis Lua)</text>
+<circle cx="1108.0" cy="48.0" r="16" fill="#7ACFF5" stroke="#152330" stroke-width="1.3"/>
+<line x1="1086.0" y1="66.0" x2="1130.0" y2="66.0" stroke="#152330" stroke-width="1.4"/>
+<text x="1108.0" y="77.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">PaymentService</text>
+<text x="1108.0" y="92.7" text-anchor="middle" font-size="12" font-weight="700" font-style="normal" fill="#152330">(Rust Ledger)</text>
+<line x1="105.0" y1="134.0" x2="347.0" y2="134.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="98.1" y="115.0" width="255.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="226.0" y="127.0" text-anchor="middle" font-size="11.2" fill="#152330">1: POST /api/checkout (Idempotency-Key)</text>
+<polyline points="357.0,176.0 397.0,176.0 397.0,194.0 357.0,194.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="365.0" y="157.0" width="328.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="369.0" y="169.0" text-anchor="start" font-size="11.2" fill="#152330">2: Kiểm tra Idempotency, giá, rủi ro COD &amp; phí ship</text>
+<line x1="357.0" y1="218.0" x2="599.0" y2="218.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="350.1" y="199.0" width="255.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="478.0" y="211.0" text-anchor="middle" font-size="11.2" fill="#152330">3: ReserveStock(skus) [Optimistic Lock]</text>
+<line x1="599.0" y1="260.0" x2="357.0" y2="260.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="356.3" y="241.0" width="243.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="478.0" y="253.0" text-anchor="middle" font-size="11.2" fill="#152330">4: Reserved OK (reservation_group_id)</text>
+<line x1="357.0" y1="302.0" x2="851.0" y2="302.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="445.1" y="283.0" width="317.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="604.0" y="295.0" text-anchor="middle" font-size="11.2" fill="#152330">5: ReservePromotion(vouchers, coins, flash) [Lua]</text>
+<line x1="851.0" y1="344.0" x2="357.0" y2="344.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="522.6" y="325.0" width="162.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="604.0" y="337.0" text-anchor="middle" font-size="11.2" fill="#152330">6: Promotion Reserved OK</text>
+<polyline points="357.0,386.0 397.0,386.0 397.0,404.0 357.0,404.0" fill="none" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="365.0" y="367.0" width="297.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="369.0" y="379.0" text-anchor="start" font-size="11.2" fill="#152330">7: TX DB: Lưu checkout_group + orders + outbox</text>
+<line x1="357.0" y1="428.0" x2="1103.0" y2="428.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="561.8" y="409.0" width="336.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="730.0" y="421.0" text-anchor="middle" font-size="11.2" fill="#152330">8: CreatePayment(order_group_id, method, amount_vnd)</text>
+<line x1="1103.0" y1="470.0" x2="357.0" y2="470.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="564.9" y="451.0" width="330.2" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="730.0" y="463.0" text-anchor="middle" font-size="11.2" fill="#152330">9: [Thành công] PaymentCreated (COD / QR / ZaloPay)</text>
+<line x1="347.0" y1="512.0" x2="105.0" y2="512.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="119.8" y="493.0" width="212.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="226.0" y="505.0" text-anchor="middle" font-size="11.2" fill="#152330">10: Trả 201 Created + thanh toán</text>
+<line x1="1103.0" y1="554.0" x2="357.0" y2="554.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="592.8" y="535.0" width="274.4" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="730.0" y="547.0" text-anchor="middle" font-size="11.2" fill="#152330">11: [Lỗi tạo thanh toán] Trả lỗi / Timeout</text>
+<line x1="357.0" y1="596.0" x2="851.0" y2="596.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="460.6" y="577.0" width="286.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="604.0" y="589.0" text-anchor="middle" font-size="11.2" fill="#152330">12: Bù trừ: ReleasePromotion(order_group_id)</text>
+<line x1="357.0" y1="638.0" x2="599.0" y2="638.0" stroke="#152330" stroke-width="1.25" marker-end="url(#arrow-solid)"/>
+<rect x="365.6" y="619.0" width="224.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="478.0" y="631.0" text-anchor="middle" font-size="11.2" fill="#152330">13: Bù trừ: ReleaseStock(group_id)</text>
+<line x1="347.0" y1="680.0" x2="105.0" y2="680.0" stroke="#152330" stroke-width="1.25" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="113.6" y="661.0" width="224.8" height="15" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="226.0" y="673.0" text-anchor="middle" font-size="11.2" fill="#152330">14: Hủy nhóm đơn &amp; trả lỗi an toàn</text>
+</svg>
