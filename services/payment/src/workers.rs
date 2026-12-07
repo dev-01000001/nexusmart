@@ -52,6 +52,7 @@ pub const CANONICAL_PRIMARY_SUBJECTS: &[&str] = &[
     "product.>",
     "promotion.>",
     "review.>",
+    "chat.>",
 ];
 
 /// Order lifecycle subjects consumed by the payment service.
@@ -1918,7 +1919,8 @@ mod tests {
                 "shipment.>",
                 "product.>",
                 "promotion.>",
-                "review.>"
+                "review.>",
+                "chat.>"
             ]
         );
 
@@ -1941,7 +1943,8 @@ mod tests {
                 "audit.>",
                 "product.>",
                 "promotion.>",
-                "review.>"
+                "review.>",
+                "chat.>"
             ]
         );
 
@@ -2041,10 +2044,11 @@ mod tests {
             assert_eq!(st.create_calls, 1);
             assert_eq!(st.update_calls, 0);
             let got = st.cfg.as_ref().unwrap();
-            assert_eq!(got.subjects.len(), 7);
+            assert_eq!(got.subjects.len(), 8);
             assert!(got.subjects.contains(&"product.>".to_string()));
             assert!(got.subjects.contains(&"promotion.>".to_string()));
             assert!(got.subjects.contains(&"review.>".to_string()));
+            assert!(got.subjects.contains(&"chat.>".to_string()));
         }
 
         // Calling again when all subjects exist is a strict no-op (0 extra updates)
@@ -2093,7 +2097,8 @@ mod tests {
                 "product.>",
                 "custom.>",
                 "promotion.>",
-                "review.>"
+                "review.>",
+                "chat.>"
             ]
         );
     }
