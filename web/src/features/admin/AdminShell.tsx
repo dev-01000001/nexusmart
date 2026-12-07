@@ -56,6 +56,7 @@ export interface AdminShellProps {
   pendingShopApprovals: number;
   pendingProductReviews: number;
   openComplaintsCount?: number;
+  openSupportTicketsCount?: number;
   ledgerUnbalanced: boolean;
   pendingApprovalsCount?: number;
   children: React.ReactNode;
@@ -66,6 +67,7 @@ export function AdminShell({
   pendingShopApprovals,
   pendingProductReviews,
   openComplaintsCount = 0,
+  openSupportTicketsCount = 0,
   ledgerUnbalanced,
   pendingApprovalsCount = 0,
   children,
@@ -88,6 +90,7 @@ export function AdminShell({
         pendingShopApprovals,
         pendingProductReviews,
         openComplaintsCount,
+        openSupportTicketsCount,
         ledgerUnbalanced,
         pendingApprovalsCount: canReadApprovals ? pendingApprovalsCount : 0,
       }),
@@ -96,6 +99,7 @@ export function AdminShell({
       pendingShopApprovals,
       pendingProductReviews,
       openComplaintsCount,
+      openSupportTicketsCount,
       ledgerUnbalanced,
       canReadApprovals,
       pendingApprovalsCount,

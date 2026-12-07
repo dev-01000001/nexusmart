@@ -2,6 +2,7 @@ import {
   FileText,
   Flag,
   Globe,
+  Headset,
   LayoutDashboard,
   ShieldCheck,
   SlidersHorizontal,
@@ -18,6 +19,7 @@ export interface AdminNavCounts {
   pendingShopApprovals: number;
   pendingProductReviews: number;
   openComplaintsCount: number;
+  openSupportTicketsCount?: number;
   ledgerUnbalanced: boolean;
   pendingApprovalsCount: number;
 }
@@ -74,6 +76,22 @@ function getAdminNavSpecs(role: string, counts: AdminNavCounts): AdminNavSpec[] 
           icon: Flag,
           badge: counts.openComplaintsCount > 0 ? counts.openComplaintsCount : undefined,
           keywords: ["khieu nai", "tranh chap", "hoan tien", "tra hang", "returns"],
+        },
+        {
+          href: "/admin/support",
+          label: "Hỗ trợ CSKH",
+          icon: Headset,
+          badge:
+            (counts.openSupportTicketsCount ?? 0) > 0 ? counts.openSupportTicketsCount : undefined,
+          keywords: [
+            "ho tro",
+            "cskh",
+            "phieu ho tro",
+            "ticket",
+            "handoff",
+            "tro ly ai",
+            "cham soc khach hang",
+          ],
         },
       ],
     },
@@ -175,6 +193,7 @@ export function buildAdminCommandItems(role: string): AppCommandItem[] {
     pendingShopApprovals: 0,
     pendingProductReviews: 0,
     openComplaintsCount: 0,
+    openSupportTicketsCount: 0,
     ledgerUnbalanced: false,
     pendingApprovalsCount: 0,
   };

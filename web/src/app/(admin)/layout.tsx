@@ -39,36 +39,48 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const canReadShops = roleHasCapability(role, "shops.read");
   const canReadProducts = roleHasCapability(role, "products.read");
   const canReadReturns = roleHasCapability(role, "returns.read");
+  const canReadSupportTickets = roleHasCapability(role, "support_tickets.read");
   const canReadLedger = roleHasCapability(role, "ledger.read");
   const canReadApprovals = roleHasCapability(role, "approvals.read");
 
   // Zero-403: only query badge counts for capabilities held by the verified staff role.
-  const [pendingShopsRes, pendingProductsRes, escalatedReturnsRes, ledgerRes, approvalsRes] =
-    await Promise.all([
-      canReadShops
-        ? gw<{ total?: number; items?: unknown[] }>("/api/v1/admin/shops", {
-            query: { status: "PENDING", page: 1, page_size: 1 },
-          }).catch(() => null)
-        : Promise.resolve(null),
-      canReadProducts
-        ? gw<{ total?: number; items?: unknown[] }>("/api/v1/admin/products", {
-            query: { status: "PENDING", page: 1, page_size: 1 },
-          }).catch(() => null)
-        : Promise.resolve(null),
-      canReadReturns
-        ? gw<{ total?: number; items?: unknown[] }>("/api/v1/admin/returns", {
-            query: { status: "ESCALATED", page: 1, page_size: 1 },
-          }).catch(() => null)
-        : Promise.resolve(null),
-      canReadLedger
-        ? gw<GatewayLedgerSummary>("/api/v1/admin/ledger/summary").catch(() => null)
-        : Promise.resolve(null),
-      canReadApprovals
-        ? gw<GatewayAdminApprovalsResponse>("/api/v1/admin/approvals", {
-            query: { status: "PENDING", page: 1, page_size: 1 },
-          }).catch(() => null)
-        : Promise.resolve(null),
-    ]);
+  const [
+    pendingShopsRes,
+    pendingProductsRes,
+    escalatedReturnsRes,
+    activeSupportTicketsRes,
+    ledgerRes,
+    approvalsRes,
+  ] = await Promise.all([
+    canReadShops
+      ? gw<{ total?: number; items?: unknown[] }>("/api/v1/admin/shops", {
+          query: { status: "PENDING", page: 1, page_size: 1 },
+        }).catch(() => null)
+      : Promise.resolve(null),
+    canReadProducts
+      ? gw<{ total?: number; items?: unknown[] }>("/api/v1/admin/products", {
+          query: { status: "PENDING", page: 1, page_size: 1 },
+        }).catch(() => null)
+      : Promise.resolve(null),
+    canReadReturns
+      ? gw<{ total?: number; items?: unknown[] }>("/api/v1/admin/returns", {
+          query: { status: "ESCALATED", page: 1, page_size: 1 },
+        }).catch(() => null)
+      : Promise.resolve(null),
+    canReadSupportTickets
+      ? gw<{ total?: number; items?: unknown[] }>("/api/v1/admin/support-tickets", {
+          query: { status: "active", page: 1, page_size: 1 },
+        }).catch(() => null)
+      : Promise.resolve(null),
+    canReadLedger
+      ? gw<GatewayLedgerSummary>("/api/v1/admin/ledger/summary").catch(() => null)
+      : Promise.resolve(null),
+    canReadApprovals
+      ? gw<GatewayAdminApprovalsResponse>("/api/v1/admin/approvals", {
+          query: { status: "PENDING", page: 1, page_size: 1 },
+        }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
 
   const pendingShopApprovals = pendingShopsRes
     ? (pendingShopsRes.total ?? pendingShopsRes.items?.length ?? 0)
@@ -78,6 +90,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     : 0;
   const openComplaintsCount = escalatedReturnsRes
     ? (escalatedReturnsRes.total ?? escalatedReturnsRes.items?.length ?? 0)
+    : 0;
+  const openSupportTicketsCount = activeSupportTicketsRes
+    ? (activeSupportTicketsRes.total ?? activeSupportTicketsRes.items?.length ?? 0)
     : 0;
   const ledgerUnbalanced = Boolean(ledgerRes && !ledgerRes.is_balanced);
   const pendingApprovalsCount = approvalsRes
@@ -92,6 +107,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         pendingShopApprovals={pendingShopApprovals}
         pendingProductReviews={pendingProductReviews}
         openComplaintsCount={openComplaintsCount}
+        openSupportTicketsCount={openSupportTicketsCount}
         ledgerUnbalanced={ledgerUnbalanced}
         pendingApprovalsCount={pendingApprovalsCount}
       >
