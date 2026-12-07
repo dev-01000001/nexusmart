@@ -26,6 +26,8 @@ const (
 	AssistantService_GetReviewSummary_FullMethodName     = "/nexusmart.assistant.v1.AssistantService/GetReviewSummary"
 	AssistantService_RefreshReviewSummary_FullMethodName = "/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary"
 	AssistantService_SubmitFeedback_FullMethodName       = "/nexusmart.assistant.v1.AssistantService/SubmitFeedback"
+	AssistantService_ListHandoffTickets_FullMethodName   = "/nexusmart.assistant.v1.AssistantService/ListHandoffTickets"
+	AssistantService_UpdateHandoffTicket_FullMethodName  = "/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket"
 )
 
 // AssistantServiceClient is the client API for AssistantService service.
@@ -39,6 +41,8 @@ type AssistantServiceClient interface {
 	GetReviewSummary(ctx context.Context, in *GetReviewSummaryRequest, opts ...grpc.CallOption) (*GetReviewSummaryResponse, error)
 	RefreshReviewSummary(ctx context.Context, in *RefreshReviewSummaryRequest, opts ...grpc.CallOption) (*RefreshReviewSummaryResponse, error)
 	SubmitFeedback(ctx context.Context, in *SubmitFeedbackRequest, opts ...grpc.CallOption) (*SubmitFeedbackResponse, error)
+	ListHandoffTickets(ctx context.Context, in *ListHandoffTicketsRequest, opts ...grpc.CallOption) (*ListHandoffTicketsResponse, error)
+	UpdateHandoffTicket(ctx context.Context, in *UpdateHandoffTicketRequest, opts ...grpc.CallOption) (*UpdateHandoffTicketResponse, error)
 }
 
 type assistantServiceClient struct {
@@ -119,6 +123,26 @@ func (c *assistantServiceClient) SubmitFeedback(ctx context.Context, in *SubmitF
 	return out, nil
 }
 
+func (c *assistantServiceClient) ListHandoffTickets(ctx context.Context, in *ListHandoffTicketsRequest, opts ...grpc.CallOption) (*ListHandoffTicketsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListHandoffTicketsResponse)
+	err := c.cc.Invoke(ctx, AssistantService_ListHandoffTickets_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) UpdateHandoffTicket(ctx context.Context, in *UpdateHandoffTicketRequest, opts ...grpc.CallOption) (*UpdateHandoffTicketResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateHandoffTicketResponse)
+	err := c.cc.Invoke(ctx, AssistantService_UpdateHandoffTicket_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AssistantServiceServer is the server API for AssistantService service.
 // All implementations must embed UnimplementedAssistantServiceServer
 // for forward compatibility.
@@ -130,6 +154,8 @@ type AssistantServiceServer interface {
 	GetReviewSummary(context.Context, *GetReviewSummaryRequest) (*GetReviewSummaryResponse, error)
 	RefreshReviewSummary(context.Context, *RefreshReviewSummaryRequest) (*RefreshReviewSummaryResponse, error)
 	SubmitFeedback(context.Context, *SubmitFeedbackRequest) (*SubmitFeedbackResponse, error)
+	ListHandoffTickets(context.Context, *ListHandoffTicketsRequest) (*ListHandoffTicketsResponse, error)
+	UpdateHandoffTicket(context.Context, *UpdateHandoffTicketRequest) (*UpdateHandoffTicketResponse, error)
 	mustEmbedUnimplementedAssistantServiceServer()
 }
 
@@ -160,6 +186,12 @@ func (UnimplementedAssistantServiceServer) RefreshReviewSummary(context.Context,
 }
 func (UnimplementedAssistantServiceServer) SubmitFeedback(context.Context, *SubmitFeedbackRequest) (*SubmitFeedbackResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SubmitFeedback not implemented")
+}
+func (UnimplementedAssistantServiceServer) ListHandoffTickets(context.Context, *ListHandoffTicketsRequest) (*ListHandoffTicketsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListHandoffTickets not implemented")
+}
+func (UnimplementedAssistantServiceServer) UpdateHandoffTicket(context.Context, *UpdateHandoffTicketRequest) (*UpdateHandoffTicketResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateHandoffTicket not implemented")
 }
 func (UnimplementedAssistantServiceServer) mustEmbedUnimplementedAssistantServiceServer() {}
 func (UnimplementedAssistantServiceServer) testEmbeddedByValue()                          {}
@@ -308,6 +340,42 @@ func _AssistantService_SubmitFeedback_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AssistantService_ListHandoffTickets_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListHandoffTicketsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).ListHandoffTickets(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_ListHandoffTickets_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).ListHandoffTickets(ctx, req.(*ListHandoffTicketsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_UpdateHandoffTicket_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateHandoffTicketRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).UpdateHandoffTicket(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_UpdateHandoffTicket_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).UpdateHandoffTicket(ctx, req.(*UpdateHandoffTicketRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AssistantService_ServiceDesc is the grpc.ServiceDesc for AssistantService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -342,6 +410,14 @@ var AssistantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SubmitFeedback",
 			Handler:    _AssistantService_SubmitFeedback_Handler,
+		},
+		{
+			MethodName: "ListHandoffTickets",
+			Handler:    _AssistantService_ListHandoffTickets_Handler,
+		},
+		{
+			MethodName: "UpdateHandoffTicket",
+			Handler:    _AssistantService_UpdateHandoffTicket_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

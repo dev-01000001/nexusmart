@@ -152,6 +152,49 @@ message SubmitFeedbackResponse {
   bool ok = 1;
 }
 
+message HandoffTicketItem {
+  string id = 1;
+  string ticket_code = 2;
+  string user_id = 3;
+  string shop_id = 4;
+  string conversation_id = 5;
+  string chat_conversation_id = 6;
+  string reason = 7;
+  string summary = 8;
+  string status = 9;
+  string assigned_to = 10;
+  string resolution_note = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  google.protobuf.Timestamp closed_at = 14;
+}
+
+message ListHandoffTicketsRequest {
+  string status = 1;
+  string shop_id = 2;
+  string assigned_to = 3;
+  int32 page = 4;
+  int32 page_size = 5;
+}
+
+message ListHandoffTicketsResponse {
+  repeated HandoffTicketItem items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message UpdateHandoffTicketRequest {
+  string ticket_id = 1;
+  string status = 2;
+  string assigned_to = 3;
+  string resolution_note = 4;
+}
+
+message UpdateHandoffTicketResponse {
+  HandoffTicketItem ticket = 1;
+}
+
 service AssistantService {
   rpc Handoff(HandoffRequest) returns (HandoffResponse);
   rpc SellerReport(SellerReportRequest) returns (SellerReportResponse);
@@ -160,4 +203,6 @@ service AssistantService {
   rpc GetReviewSummary(GetReviewSummaryRequest) returns (GetReviewSummaryResponse);
   rpc RefreshReviewSummary(RefreshReviewSummaryRequest) returns (RefreshReviewSummaryResponse);
   rpc SubmitFeedback(SubmitFeedbackRequest) returns (SubmitFeedbackResponse);
+  rpc ListHandoffTickets(ListHandoffTicketsRequest) returns (ListHandoffTicketsResponse);
+  rpc UpdateHandoffTicket(UpdateHandoffTicketRequest) returns (UpdateHandoffTicketResponse);
 }
