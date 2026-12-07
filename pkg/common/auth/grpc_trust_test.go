@@ -296,6 +296,10 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/PublishSitePage",
 		"/nexusmart.user.v1.UserService/UnpublishSitePage",
 		"/nexusmart.user.v1.UserService/DeleteSitePage",
+		"/nexusmart.user.v1.UserService/ListSessions",
+		"/nexusmart.user.v1.UserService/RevokeSession",
+		"/nexusmart.user.v1.UserService/RequestEmailOTP",
+		"/nexusmart.user.v1.UserService/VerifyEmailOTP",
 		// ProductService
 		"/nexusmart.product.v1.ProductService/CreateCategory",
 		"/nexusmart.product.v1.ProductService/UpdateCategory",
@@ -414,6 +418,8 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.assistant.v1.AssistantService/SuggestReply",
 		"/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary",
 		"/nexusmart.assistant.v1.AssistantService/SubmitFeedback",
+		"/nexusmart.assistant.v1.AssistantService/ListHandoffTickets",
+		"/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket",
 	}
 	expectedPublicRPCs := []string{
 		"/nexusmart.user.v1.UserService/Register",
@@ -530,6 +536,10 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		{"/nexusmart.promotion.v1.PromotionService/CreditCoins", adminTok, "admin-1"},
 		{"/nexusmart.product.v1.ProductService/CreateProduct", sellerTok, "seller-1"},
 		{"/nexusmart.user.v1.UserService/Logout", buyerTok, "buyer-1"},
+		{"/nexusmart.user.v1.UserService/ListSessions", buyerTok, "buyer-1"},
+		{"/nexusmart.user.v1.UserService/RevokeSession", buyerTok, "buyer-1"},
+		{"/nexusmart.user.v1.UserService/RequestEmailOTP", buyerTok, "buyer-1"},
+		{"/nexusmart.user.v1.UserService/VerifyEmailOTP", buyerTok, "buyer-1"},
 		{"/nexusmart.user.v1.UserService/ListAddresses", buyerTok, "buyer-1"},
 		{"/nexusmart.user.v1.UserService/ValidateUser", buyerTok, "buyer-1"},
 		{"/nexusmart.user.v1.UserService/WriteAuditLog", adminTok, "admin-1"},
@@ -541,6 +551,8 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		{"/nexusmart.cart.v1.CartService/GetCart", buyerTok, "buyer-1"},
 		{"/nexusmart.chat.v1.ChatService/SendMessage", buyerTok, "buyer-1"},
 		{"/nexusmart.assistant.v1.AssistantService/Handoff", buyerTok, "buyer-1"},
+		{"/nexusmart.assistant.v1.AssistantService/ListHandoffTickets", adminTok, "admin-1"},
+		{"/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket", adminTok, "admin-1"},
 	} {
 		claims, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, tc.method, MDAuthorization, "Bearer "+tc.tok)
 		if err != nil || claims == nil || claims.UserID() != tc.wantID {

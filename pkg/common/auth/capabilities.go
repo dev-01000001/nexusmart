@@ -75,6 +75,8 @@ const (
 	CapSitesRead             = "sites.read"
 	CapSitesSuspend          = "sites.suspend"
 	CapSitesDomainsWrite     = "sites.domains.write"
+	CapSupportTicketsRead    = "support_tickets.read"
+	CapSupportTicketsWrite   = "support_tickets.write"
 )
 
 //go:embed capabilities.json

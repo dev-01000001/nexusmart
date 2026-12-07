@@ -96,6 +96,10 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.user.v1.UserService/PublishSitePage":             nil,
 	"/nexusmart.user.v1.UserService/UnpublishSitePage":           nil,
 	"/nexusmart.user.v1.UserService/DeleteSitePage":              nil,
+	"/nexusmart.user.v1.UserService/ListSessions":                nil,
+	"/nexusmart.user.v1.UserService/RevokeSession":               nil,
+	"/nexusmart.user.v1.UserService/RequestEmailOTP":             nil,
+	"/nexusmart.user.v1.UserService/VerifyEmailOTP":              nil,
 	// ProductService (public: ListCategories, GetProduct, ListProducts, GetSKUsBatch, ListProductReviews, GetCollection, ListCollections)
 	"/nexusmart.product.v1.ProductService/ReleaseStock":                   {"order-service"},
 	"/nexusmart.product.v1.ProductService/ConfirmStock":                   {"order-service"},
@@ -228,6 +232,8 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.assistant.v1.AssistantService/SuggestReply":         nil,
 	"/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary": nil,
 	"/nexusmart.assistant.v1.AssistantService/SubmitFeedback":       nil,
+	"/nexusmart.assistant.v1.AssistantService/ListHandoffTickets":   nil,
+	"/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket":  nil,
 }
 
 // publicRPCs are Go service RPCs explicitly permitted for anonymous callers
