@@ -30,6 +30,8 @@ export interface GwOptions {
   auth?: "user" | "none";
   /** Sent as the `Idempotency-Key` header (checkout, payments). */
   idempotencyKey?: string;
+  /** Additional sanitized server-to-server headers (e.g. X-Refresh-Token). */
+  headers?: Record<string, string>;
   timeoutMs?: number;
   /**
    * Public, cacheable read: implies auth "none", reads no cookies/headers so the page can stay
@@ -49,6 +51,13 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
   const reqHeaders: Record<string, string> = { Accept: "application/json" };
   if (opts.body !== undefined) reqHeaders["Content-Type"] = "application/json";
   if (opts.idempotencyKey) reqHeaders["Idempotency-Key"] = opts.idempotencyKey;
+  if (opts.headers) {
+    for (const [k, v] of Object.entries(opts.headers)) {
+      if (!v || k.toLowerCase() === "authorization") continue;
+      const clean = v.replace(/[\r\n]/g, "").trim();
+      if (clean) reqHeaders[k] = clean;
+    }
+  }
 
   let store: Awaited<ReturnType<typeof cookies>> | undefined;
   let access: string | undefined;
@@ -60,6 +69,11 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
     const h = await headers();
     clientIp = resolveForwardedClientIp(h);
     if (clientIp) reqHeaders["X-Forwarded-For"] = clientIp;
+    const rawUA = h
+      .get("user-agent")
+      ?.replace(/[\r\n]/g, "")
+      .trim();
+    if (rawUA) reqHeaders["User-Agent"] = rawUA.slice(0, 256);
     trace = resolveTraceContext(h);
     reqHeaders["traceparent"] = trace.traceparent;
     if (trace.tracestate) reqHeaders["tracestate"] = trace.tracestate;
@@ -73,11 +87,13 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
   }
 
   const url = buildUrl(path, opts.query);
+  const logPath = sanitizeLogPath(path);
   const send = (token?: string) =>
     doFetch(
       url,
       {
         method,
+        logPath,
         headers: token ? { ...reqHeaders, Authorization: `Bearer ${token}` } : reqHeaders,
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
         timeoutMs: opts.timeoutMs ?? GATEWAY_TIMEOUT_MS,
@@ -95,12 +111,19 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
     const fresh = await refreshInPlace(store, trace, clientIp);
     if (fresh) res = await send(fresh);
   }
-  if (!res.ok) throw await errorFromResponse(res, trace.traceId);
+  if (!res.ok) throw await errorFromResponse(res, trace.traceId, { method, path: logPath });
   if (res.status === 204) return undefined as T;
   try {
     return (await res.json()) as T;
   } catch {
-    throw new GatewayError("unavailable", undefined, "", trace.traceId);
+    throw new GatewayError("unavailable", undefined, "", trace.traceId, {
+      diagnostics: {
+        method,
+        path: logPath,
+        upstreamStatus: res.status,
+        reason: "invalid_json",
+      },
+    });
   }
 }
 
@@ -153,6 +176,7 @@ export async function gwRaw(path: string, opts: GwRawOptions = {}): Promise<Resp
   }
 
   const url = buildUrl(path, opts.query);
+  const logPath = sanitizeLogPath(path);
   const timeoutMs = opts.timeoutMs ?? 60_000;
   const payload: BodyInit | undefined =
     opts.rawBody !== undefined
@@ -176,8 +200,14 @@ export async function gwRaw(path: string, opts: GwRawOptions = {}): Promise<Resp
         cache: "no-store",
         signal: combinedSignal,
       });
-    } catch {
-      throw new GatewayError("unavailable", undefined, "", trace.traceId);
+    } catch (err) {
+      throw new GatewayError("unavailable", undefined, "", trace.traceId, {
+        diagnostics: {
+          method,
+          path: logPath,
+          reason: classifyFetchError(err),
+        },
+      });
     }
   };
 
@@ -186,8 +216,20 @@ export async function gwRaw(path: string, opts: GwRawOptions = {}): Promise<Resp
     const fresh = await refreshInPlace(store, trace, clientIp);
     if (fresh) res = await send(fresh);
   }
-  if (!res.ok) throw await errorFromResponse(res, trace.traceId);
+  if (!res.ok) throw await errorFromResponse(res, trace.traceId, { method, path: logPath });
   return res;
+}
+
+function sanitizeLogPath(path: string): string {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return normalized.split("?")[0] || "/";
+}
+
+function classifyFetchError(err: unknown): "timeout" | "network" {
+  if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+    return "timeout";
+  }
+  return "network";
 }
 
 function buildUrl(path: string, query?: GwOptions["query"]): string {
@@ -203,6 +245,7 @@ function buildUrl(path: string, query?: GwOptions["query"]): string {
 
 interface FetchInit {
   method: string;
+  logPath: string;
   headers: Record<string, string>;
   body?: string;
   timeoutMs: number;
@@ -230,12 +273,18 @@ async function doFetch(url: string, init: FetchInit, attempt = 0): Promise<Respo
       return doFetch(url, init, 1);
     }
     return res;
-  } catch {
+  } catch (err) {
     if (init.retry && attempt === 0) {
       await sleep(200);
       return doFetch(url, init, 1);
     }
-    throw new GatewayError("unavailable", undefined, "", init.traceId);
+    throw new GatewayError("unavailable", undefined, "", init.traceId, {
+      diagnostics: {
+        method: init.method,
+        path: init.logPath,
+        reason: classifyFetchError(err),
+      },
+    });
   }
 }
 

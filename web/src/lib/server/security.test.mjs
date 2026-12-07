@@ -2509,3 +2509,50 @@ test("error-map §4.3 maps all newly added backend domain codes and business mes
     "Hành động xử lý từ khóa cấm chỉ chấp nhận Chặn hoặc Chuyển duyệt thủ công."
   );
 });
+
+test("errorFromResponse and errorResponse log safe diagnostics on unavailable without leaking to client", async () => {
+  const prevLog = console.log;
+  const lines = [];
+  console.log = (line) => lines.push(String(line));
+
+  try {
+    const upstream = new Response(
+      JSON.stringify({
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "secret internal detail: postgres password=xyz",
+          trace_id: "4bf92f3577b34da6a3ce929d0e0e4736",
+        },
+      }),
+      { status: 500, headers: { "Content-Type": "application/json" } }
+    );
+    const gwErr = await errorFromResponse(upstream, "", {
+      method: "POST",
+      path: "/api/v1/auth/register",
+    });
+    const res = errorResponse(gwErr);
+    assert.equal(res.status, 503);
+    const body = await res.json();
+    assert.deepEqual(body, {
+      error: {
+        code: "UNAVAILABLE",
+        message: SAFE_MESSAGES.unavailable,
+      },
+    });
+    const serializedBody = JSON.stringify(body);
+    assert.equal(serializedBody.includes("4bf92f3577b34da6a3ce929d0e0e4736"), false);
+    assert.equal(serializedBody.includes("/api/v1/auth/register"), false);
+    assert.equal(serializedBody.includes("postgres"), false);
+
+    const parsed = JSON.parse(lines.at(-1));
+    assert.equal(parsed.msg, "bff_gateway_unavailable");
+    assert.equal(parsed.trace_id, "4bf92f3577b34da6a3ce929d0e0e4736");
+    assert.equal(parsed.method, "POST");
+    assert.equal(parsed.path, "/api/v1/auth/register");
+    assert.equal(parsed.upstream_status, 500);
+    assert.equal(parsed.reason, "http_5xx");
+    assert.equal(lines.at(-1).includes("postgres"), false);
+  } finally {
+    console.log = prevLog;
+  }
+});

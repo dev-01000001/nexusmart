@@ -38,12 +38,24 @@ export const SAFE_MESSAGES: Record<GatewayErrorKind, string> = {
 
 export type SafeAddressFeeQuote = AddressFeeChangedQuote;
 
+export type GatewayUnavailableReason =
+  "timeout" | "network" | "http_5xx" | "invalid_json" | "invalid_payload";
+
+/** Safe server-only diagnostic fields attached to `unavailable` errors for structured logs. */
+export interface GatewayErrorDiagnostics {
+  method?: string;
+  path?: string;
+  upstreamStatus?: number;
+  reason?: GatewayUnavailableReason;
+}
+
 export interface GatewayErrorExtras {
   retryAfter?: string;
   safeMessage?: string;
   /** True when `safeMessage` came from a specific domain rule in `error-map.ts`, not a generic HTTP/code fallback. */
   safeMessageSpecific?: boolean;
   quote?: SafeAddressFeeQuote;
+  diagnostics?: GatewayErrorDiagnostics;
 }
 
 const GENERIC_GATEWAY_ERROR_CODES = new Set<string>([
@@ -81,6 +93,8 @@ export class GatewayError extends Error {
   readonly safeMessageSpecific: boolean;
   /** Strictly whitelisted integer quote forwarded only on 409 ADDRESS_FEE_CHANGED. */
   readonly quote?: SafeAddressFeeQuote;
+  /** SERVER-ONLY diagnostic metadata for structured logs; never sent to the browser. */
+  readonly diagnostics?: GatewayErrorDiagnostics;
 
   constructor(
     kind: GatewayErrorKind,
@@ -100,6 +114,7 @@ export class GatewayError extends Error {
     if (extras?.safeMessage) this.safeMessage = extras.safeMessage;
     this.safeMessageSpecific = Boolean(extras?.safeMessageSpecific);
     if (extras?.quote) this.quote = extras.quote;
+    if (extras?.diagnostics) this.diagnostics = extras.diagnostics;
   }
 }
 
@@ -117,7 +132,8 @@ export function kindFromStatus(status: number): GatewayErrorKind {
 /** Build a GatewayError from a non-2xx gateway response (reads the standard error envelope). */
 export async function errorFromResponse(
   res: Response,
-  fallbackTraceId = ""
+  fallbackTraceId = "",
+  diagnostics?: Pick<GatewayErrorDiagnostics, "method" | "path">
 ): Promise<GatewayError> {
   const kind = kindFromStatus(res.status);
   let rawCode = "";
@@ -142,7 +158,15 @@ export async function errorFromResponse(
 
   // Internal failures (5xx / network) never expose the backend code or detail.
   if (kind === "unavailable") {
-    return new GatewayError("unavailable", "UNAVAILABLE", detail, traceId, { retryAfter });
+    return new GatewayError("unavailable", "UNAVAILABLE", detail, traceId, {
+      retryAfter,
+      diagnostics: {
+        method: diagnostics?.method,
+        path: diagnostics?.path,
+        upstreamStatus: res.status,
+        reason: "http_5xx",
+      },
+    });
   }
 
   const sanitized = sanitizeGatewayError(res.status, parsedBody);
@@ -210,7 +234,14 @@ export function errorResponse(
       error: err instanceof Error ? err.name : typeof err,
     });
   } else if (e.kind === "unavailable") {
-    logServer("warn", "bff_gateway_unavailable", { trace_id: traceId });
+    const diag: Record<string, unknown> = { trace_id: traceId };
+    if (e.diagnostics?.method) diag.method = e.diagnostics.method;
+    if (e.diagnostics?.path) diag.path = e.diagnostics.path;
+    if (e.diagnostics?.upstreamStatus !== undefined) {
+      diag.upstream_status = e.diagnostics.upstreamStatus;
+    }
+    if (e.diagnostics?.reason) diag.reason = e.diagnostics.reason;
+    logServer("warn", "bff_gateway_unavailable", diag);
   }
   const specificCodeOverride =
     !GENERIC_GATEWAY_ERROR_CODES.has(e.code) && messages[e.code] !== undefined
