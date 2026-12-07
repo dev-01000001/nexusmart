@@ -41,6 +41,7 @@ done
 echo "==> [1/5] Shell script syntax checks"
 bash -n "${K8S_DIR}/create-secrets.sh"
 bash -n "${K8S_DIR}/scripts/lint.sh"
+bash -n "${K8S_DIR}/scripts/deploy.sh"
 bash -n "${K8S_DIR}/scripts/rollback.sh"
 echo "  OK: all deploy/k8s shell scripts pass bash -n"
 
