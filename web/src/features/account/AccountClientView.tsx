@@ -65,6 +65,7 @@ import {
 import { cn } from "@/lib/utils";
 import { getOrderStatusInfo } from "./orderMeta";
 import { AccountAddressForm } from "./AccountAddressForm";
+import { AccountSecuritySections } from "./AccountSecuritySections";
 import {
   PASSWORD_CHANGED_LOGIN_HREF,
   applyMarkReadLocally,
@@ -115,7 +116,9 @@ const VALID_TABS = new Set<AccountTabKey>(ACCOUNT_TABS.map((t) => t.key));
 const OVERVIEW_SECTION_ANCHORS = new Set([
   "profile-info",
   "verify-phone",
+  "change-email",
   "change-password",
+  "active-sessions",
   "notification-settings",
   "recent-orders",
 ]);
@@ -1572,6 +1575,22 @@ function AccountClientInner({
                 </CardContent>
               </Card>
             </AccountSettingsRow>
+
+            <AccountSecuritySections
+              currentEmail={profile.email}
+              onEmailUpdated={(nextEmail, updatedUser) => {
+                setProfile((prev) => ({ ...prev, email: nextEmail }));
+                if (updatedUser) {
+                  setUser(updatedUser);
+                } else if (sessionUser) {
+                  setUser({ ...sessionUser, email: nextEmail });
+                }
+              }}
+              onLogoutCurrent={async () => {
+                await logout("/login");
+              }}
+              showToast={showToast}
+            />
 
             <Separator />
 
