@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -100,7 +101,27 @@ func run(cfg config.Config, log *slog.Logger) error {
 		return fmt.Errorf("ping redis: %w", err)
 	}
 
-	nc, err := nats.Connect(cfg.NATSURL, nats.Name(cfg.ServiceName), nats.MaxReconnects(-1))
+	var pubRef atomic.Pointer[events.NATSPublisher]
+	nc, err := nats.Connect(
+		cfg.NATSURL,
+		nats.Name(cfg.ServiceName),
+		nats.MaxReconnects(-1),
+		nats.DisconnectErrHandler(func(_ *nats.Conn, disconnectErr error) {
+			if disconnectErr != nil {
+				log.Warn("nats disconnected", slog.String("error", disconnectErr.Error()))
+			} else {
+				log.Warn("nats disconnected")
+			}
+		}),
+		nats.ReconnectHandler(func(conn *nats.Conn) {
+			log.Info("nats reconnected", slog.String("url", conn.ConnectedUrl()))
+			if p := pubRef.Load(); p != nil {
+				if ensureErr := p.EnsureStream(); ensureErr != nil {
+					log.Error("failed to re-ensure jetstream stream after reconnect", slog.String("error", ensureErr.Error()))
+				}
+			}
+		}),
+	)
 	if err != nil {
 		return fmt.Errorf("connect nats: %w", err)
 	}
@@ -110,6 +131,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("init nats publisher: %w", err)
 	}
+	pubRef.Store(pub)
 
 	authMgr, err := auth.NewUserSigner(cfg.UserJWTPrivateKey, cfg.UserJWTKID, cfg.UserJWTPublicJWKS, cfg.JWTAccessTTL, cfg.AllowDevKeys)
 	if err != nil {
@@ -233,6 +255,9 @@ func run(cfg config.Config, log *slog.Logger) error {
 		}
 		if err := secStore.Ping(checkCtx); err != nil {
 			return fmt.Errorf("redis not ready: %w", err)
+		}
+		if !nc.IsConnected() {
+			return fmt.Errorf("nats not ready: status=%s", nc.Status().String())
 		}
 		return nil
 	}

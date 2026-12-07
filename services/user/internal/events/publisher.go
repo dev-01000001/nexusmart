@@ -3,6 +3,7 @@ package events
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -11,6 +12,8 @@ import (
 	"github.com/nexusmart/core/pkg/common/jetstream"
 	"github.com/nexusmart/core/pkg/common/telemetry"
 )
+
+const defaultPublishTimeout = 5 * time.Second
 
 // Envelope matches docs/contracts.md Section 5 canonical JSON event envelope.
 type Envelope struct {
@@ -88,6 +91,28 @@ type PhoneOTPRequestedPayload struct {
 	ExpiresAt   string `json:"expires_at"`
 }
 
+// EmailOTPRequestedPayload is emitted directly on `user.email_otp_requested` (UC-B19).
+// SECURITY: OTP must never be stored in outbox_events or logged by publisher or consumer.
+type EmailOTPRequestedPayload struct {
+	UserID    string `json:"user_id"`
+	NewEmail  string `json:"new_email"`
+	FullName  string `json:"full_name"`
+	OTP       string `json:"otp"`
+	ExpiresAt string `json:"expires_at"`
+}
+
+// SubjectEmailChanged is the NATS JetStream subject emitted via outbox when a user changes their email (UC-B19).
+const SubjectEmailChanged = "user.email_changed"
+
+// EmailChangedPayload is emitted on `user.email_changed` via outbox_events (docs/contracts.md §5).
+type EmailChangedPayload struct {
+	UserID    string `json:"user_id"`
+	OldEmail  string `json:"old_email"`
+	NewEmail  string `json:"new_email"`
+	FullName  string `json:"full_name"`
+	ChangedAt string `json:"changed_at"`
+}
+
 // SubjectShopStatusChanged is the NATS JetStream subject for shop status transitions (F12).
 const SubjectShopStatusChanged = "user.shop_status_changed"
 
@@ -111,12 +136,20 @@ type Publisher interface {
 	PublishPasswordResetRequested(ctx context.Context, payload PasswordResetRequestedPayload) error
 	PublishShopBankAccountOTP(ctx context.Context, payload ShopBankAccountOTPPayload) error
 	PublishPhoneOTPRequested(ctx context.Context, payload PhoneOTPRequestedPayload) error
+	PublishEmailOTPRequested(ctx context.Context, payload EmailOTPRequestedPayload) error
+}
+
+type jsPublisher interface {
+	PublishMsg(m *nats.Msg, opts ...nats.PubOpt) (*nats.PubAck, error)
 }
 
 // NATSPublisher implements Publisher using NATS JetStream.
 type NATSPublisher struct {
-	js     nats.JetStreamContext
-	stream string
+	js             nats.JetStreamContext
+	pubJS          jsPublisher
+	stream         string
+	ensureStreamFn func() error
+	publishTimeout time.Duration
 }
 
 // NewNATSPublisher initializes JetStream and ensures the NEXUSMART stream exists idempotently.
@@ -129,14 +162,39 @@ func NewNATSPublisher(nc *nats.Conn, stream string) (*NATSPublisher, error) {
 		return nil, fmt.Errorf("init jetstream: %w", err)
 	}
 
-	if err := ensureStream(js, stream); err != nil {
+	p := &NATSPublisher{
+		js:             js,
+		pubJS:          js,
+		stream:         stream,
+		publishTimeout: defaultPublishTimeout,
+		ensureStreamFn: func() error {
+			return ensureStream(js, stream)
+		},
+	}
+	if err := p.EnsureStream(); err != nil {
 		return nil, err
 	}
-	return &NATSPublisher{js: js, stream: stream}, nil
+	return p, nil
 }
 
 func ensureStream(js nats.JetStreamContext, stream string) error {
 	return jetstream.EnsurePrimaryStream(js, stream)
+}
+
+// EnsureStream idempotently ensures the primary JetStream stream exists with canonical subjects.
+// Safe to invoke on NATS reconnect or after transient stream recreation.
+func (p *NATSPublisher) EnsureStream() error {
+	if p.ensureStreamFn != nil {
+		return p.ensureStreamFn()
+	}
+	if p.js == nil {
+		return errors.New("jetstream context is not initialized")
+	}
+	return ensureStream(p.js, p.stream)
+}
+
+func isMissingStreamPublishErr(err error) bool {
+	return errors.Is(err, nats.ErrNoStreamResponse) || errors.Is(err, nats.ErrStreamNotFound)
 }
 
 // JetStream returns the underlying JetStreamContext for OutboxRelay publishing.
@@ -158,6 +216,10 @@ func (p *NATSPublisher) PublishShopBankAccountOTP(ctx context.Context, payload S
 
 func (p *NATSPublisher) PublishPhoneOTPRequested(ctx context.Context, payload PhoneOTPRequestedPayload) error {
 	return p.publish(ctx, "user.phone_otp_requested", payload)
+}
+
+func (p *NATSPublisher) PublishEmailOTPRequested(ctx context.Context, payload EmailOTPRequestedPayload) error {
+	return p.publish(ctx, "user.email_otp_requested", payload)
 }
 
 func (p *NATSPublisher) publish(ctx context.Context, subject string, payload any) error {
@@ -186,7 +248,36 @@ func (p *NATSPublisher) publish(ctx context.Context, subject string, payload any
 		msg.Header.Set(k, v)
 	}
 
-	if _, err := p.js.PublishMsg(msg, nats.Context(ctx)); err != nil {
+	pubJS := p.pubJS
+	if pubJS == nil {
+		pubJS = p.js
+	}
+	if pubJS == nil {
+		return fmt.Errorf("publish %s: jetstream publisher not initialized", subject)
+	}
+
+	pubCtx := ctx
+	cancel := func() {}
+	timeout := p.publishTimeout
+	if timeout <= 0 {
+		timeout = defaultPublishTimeout
+	}
+	if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > timeout {
+		pubCtx, cancel = context.WithTimeout(ctx, timeout)
+	}
+	defer cancel()
+
+	if _, err := pubJS.PublishMsg(msg, nats.Context(pubCtx)); err != nil {
+		if isMissingStreamPublishErr(err) {
+			if ensureErr := p.EnsureStream(); ensureErr != nil {
+				return fmt.Errorf("publish %s (re-ensure stream %s failed: %v): %w", subject, p.stream, ensureErr, err)
+			}
+			if _, retryErr := pubJS.PublishMsg(msg, nats.Context(pubCtx)); retryErr == nil {
+				return nil
+			} else {
+				return fmt.Errorf("publish %s after re-ensuring stream %s: %w", subject, p.stream, retryErr)
+			}
+		}
 		return fmt.Errorf("publish %s: %w", subject, err)
 	}
 	return nil
