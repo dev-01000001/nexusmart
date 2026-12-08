@@ -706,6 +706,7 @@ func (s *Server) ResetPassword(ctx context.Context, req *userv1.ResetPasswordReq
 				s.log.ErrorContext(ctx, "failed to set revoked_before on password reset", slog.String("user_id", user.ID), slog.String("error", rErr.Error()))
 				return status.Error(codes.Unavailable, "failed to revoke active sessions")
 			}
+			_ = s.sec.DeleteEmailOTP(ctx, user.ID)
 		}
 		resetUser = user
 		return nil
@@ -1362,6 +1363,7 @@ func (s *Server) AdminUpdateUserStatus(ctx context.Context, req *userv1.AdminUpd
 				s.log.ErrorContext(ctx, "failed to set revoked_before on user lock", slog.String("user_id", target.ID), slog.String("error", rErr.Error()))
 				return status.Error(codes.Unavailable, "failed to revoke active sessions")
 			}
+			_ = s.sec.DeleteEmailOTP(ctx, target.ID)
 		}
 		return nil
 	})

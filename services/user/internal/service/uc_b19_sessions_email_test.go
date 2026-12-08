@@ -160,13 +160,25 @@ func TestUCB19ActiveSessionsListAndRemoteRevoke(t *testing.T) {
 		t.Fatalf("after revoke_others want only current session, got %+v err=%v", afterOthers, err)
 	}
 
-	// Revoking current session also blacklists the caller's JTI in Redis.
-	claims, _ := auth.ClaimsFromContext(userACtx)
+	// Non-owned fallback session_id on revoke_others must be rejected instead of revoking all sessions.
 	if _, err := srv.RevokeSession(userACtx, &userv1.RevokeSessionRequest{
+		RevokeOthers: true,
+		SessionId:    listB.GetSessions()[0].GetSessionId(),
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("revoke_others with foreign session_id: want InvalidArgument, got %v", err)
+	}
+
+	// Revoking current session also blacklists the caller's JTI in Redis and flags revoked_current=true.
+	claims, _ := auth.ClaimsFromContext(userACtx)
+	revCurResp, err := srv.RevokeSession(userACtx, &userv1.RevokeSessionRequest{
 		SessionId:           dev1Session.GetSessionId(),
 		CurrentRefreshToken: ref1.GetRefreshToken(),
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatalf("RevokeSession(current): %v", err)
+	}
+	if !revCurResp.GetRevokedCurrent() {
+		t.Fatalf("expected RevokedCurrent=true when revoking own session")
 	}
 	if revoked, _ := sec.IsJTIRevoked(ctx, claims.JTI()); !revoked {
 		t.Fatalf("expected current session JTI to be revoked immediately")
@@ -190,26 +202,32 @@ func TestUCB19ChangeEmailOTPFlowAndSecurity(t *testing.T) {
 	}
 	userACtx := ctxWithToken(t, authMgr, loginA.GetAccessToken())
 
-	// 1. Invalid email, same email, already-used email rejected.
-	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "not-an-email"}); status.Code(err) != codes.InvalidArgument {
+	// 1. Missing or wrong current_password, invalid email, same email, already-used email rejected.
+	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "new-email@nexusmart.vn"}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("missing current_password: want InvalidArgument, got %v", err)
+	}
+	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "new-email@nexusmart.vn", CurrentPassword: "WrongPassword123!"}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("wrong current_password: want InvalidArgument, got %v", err)
+	}
+	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "not-an-email", CurrentPassword: "StrongPass123!"}); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("invalid email: want InvalidArgument, got %v", err)
 	}
-	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "OLD-EMAIL@nexusmart.vn"}); status.Code(err) != codes.InvalidArgument {
+	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "OLD-EMAIL@nexusmart.vn", CurrentPassword: "StrongPass123!"}); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("same email: want InvalidArgument, got %v", err)
 	}
-	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "taken@nexusmart.vn"}); status.Code(err) != codes.AlreadyExists {
+	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "taken@nexusmart.vn", CurrentPassword: "StrongPass123!"}); status.Code(err) != codes.AlreadyExists {
 		t.Fatalf("taken email: want AlreadyExists, got %v", err)
 	}
 
 	// 2. Publish failure rolls back Redis OTP & cooldown so user can retry immediately.
 	pub.publishEmailOTPErr = errors.New("nats temporary error")
-	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "new-email@nexusmart.vn"}); status.Code(err) != codes.Internal {
+	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "new-email@nexusmart.vn", CurrentPassword: "StrongPass123!"}); status.Code(err) != codes.Internal {
 		t.Fatalf("publish failure: want Internal, got %v", err)
 	}
 	pub.publishEmailOTPErr = nil
 
 	// 3. Successful OTP request emits direct event (never persisted in outbox_events).
-	reqResp, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "New-Email@NexusMart.vn"})
+	reqResp, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "New-Email@NexusMart.vn", CurrentPassword: "StrongPass123!"})
 	if err != nil || !reqResp.GetSent() || reqResp.GetExpiresInSeconds() <= 0 {
 		t.Fatalf("RequestEmailOTP: resp=%+v err=%v", reqResp, err)
 	}
@@ -221,7 +239,7 @@ func TestUCB19ChangeEmailOTPFlowAndSecurity(t *testing.T) {
 	}
 
 	// 4. Cooldown rejects immediate resend.
-	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "new-email@nexusmart.vn"}); status.Code(err) != codes.ResourceExhausted {
+	if _, err := srv.RequestEmailOTP(userACtx, &userv1.RequestEmailOTPRequest{NewEmail: "new-email@nexusmart.vn", CurrentPassword: "StrongPass123!"}); status.Code(err) != codes.ResourceExhausted {
 		t.Fatalf("immediate resend: want ResourceExhausted, got %v", err)
 	}
 
@@ -239,13 +257,20 @@ func TestUCB19ChangeEmailOTPFlowAndSecurity(t *testing.T) {
 		t.Fatalf("mismatched email: want InvalidArgument, got %v", err)
 	}
 
-	// 6. Correct OTP updates email, writes masked audit log, and inserts transactional user.email_changed outbox event.
+	// 6. Correct OTP updates email, revokes existing sessions, writes masked audit log, and inserts transactional outbox event.
 	verResp, err := srv.VerifyEmailOTP(userACtx, &userv1.VerifyEmailOTPRequest{
 		NewEmail: "new-email@nexusmart.vn",
 		Otp:      pub.emailOTPRequested[0].OTP,
 	})
 	if err != nil || !verResp.GetVerified() || verResp.GetUser().GetEmail() != "new-email@nexusmart.vn" {
 		t.Fatalf("VerifyEmailOTP: resp=%+v err=%v", verResp, err)
+	}
+
+	// Prior refresh token must be revoked immediately after email change.
+	if _, err := srv.RefreshToken(ctx, &userv1.RefreshTokenRequest{
+		RefreshToken: loginA.GetRefreshToken(),
+	}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("prior RefreshToken after email change: want Unauthenticated, got %v", err)
 	}
 
 	// Reusing the same OTP fails.

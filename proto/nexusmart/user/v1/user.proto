@@ -1089,10 +1089,12 @@ message RevokeSessionRequest {
 message RevokeSessionResponse {
   bool ok = 1;
   int32 revoked_count = 2;
+  bool revoked_current = 3;
 }
 
 message RequestEmailOTPRequest {
   string new_email = 1;
+  string current_password = 2;
 }
 
 message RequestEmailOTPResponse {

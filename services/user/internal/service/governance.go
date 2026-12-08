@@ -798,6 +798,7 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 				slog.String("error", clearErr.Error()),
 			)
 		}
+		_ = s.sec.DeleteEmailOTP(ctx, userID)
 	}
 	s.notifyOutbox()
 	s.log.InfoContext(ctx, "user password changed", slog.String("user_id", userID))

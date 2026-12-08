@@ -153,7 +153,20 @@ func (s *Server) RevokeSession(ctx context.Context, req *userv1.RevokeSessionReq
 	if req.GetRevokeOthers() {
 		keepFamily := currentFamilyID
 		if keepFamily == "" {
-			keepFamily = strings.TrimSpace(req.GetSessionId())
+			candidate := strings.TrimSpace(req.GetSessionId())
+			if !isValidUUID(candidate) {
+				return nil, status.Error(codes.InvalidArgument, "current session could not be identified")
+			}
+			activeRows, listErr := s.store.ListActiveUserSessions(ctx, userID)
+			if listErr != nil {
+				return nil, status.Error(codes.Internal, "failed to verify current session")
+			}
+			for _, rt := range activeRows {
+				if rt.FamilyID == candidate {
+					keepFamily = candidate
+					break
+				}
+			}
 		}
 		if !isValidUUID(keepFamily) {
 			return nil, status.Error(codes.InvalidArgument, "current session could not be identified")
@@ -170,8 +183,9 @@ func (s *Server) RevokeSession(ctx context.Context, req *userv1.RevokeSessionReq
 			"revoked_count": revoked,
 		})
 		return &userv1.RevokeSessionResponse{
-			Ok:           true,
-			RevokedCount: int32(revoked),
+			Ok:             true,
+			RevokedCount:   int32(revoked),
+			RevokedCurrent: false,
 		}, nil
 	}
 
@@ -192,14 +206,24 @@ func (s *Server) RevokeSession(ctx context.Context, req *userv1.RevokeSessionReq
 	}
 
 	// If revoking the current session, also immediately blacklist the caller's access token JTI.
-	if currentFamilyID != "" && currentFamilyID == sessionID && claims.JTI() != "" && s.sec != nil {
+	revokedCurrent := currentFamilyID != "" && currentFamilyID == sessionID
+	if revokedCurrent && claims.JTI() != "" {
+		if s.sec == nil {
+			return nil, status.Error(codes.Unavailable, "token revocation service unavailable")
+		}
 		ttl := s.opts.AccessTTL
 		if claims.ExpiresAt != nil {
 			if rem := time.Until(claims.ExpiresAt.Time); rem > 0 {
 				ttl = rem
 			}
 		}
-		_ = s.sec.RevokeJTI(ctx, claims.JTI(), ttl)
+		if revErr := s.sec.RevokeJTI(ctx, claims.JTI(), ttl); revErr != nil {
+			s.log.ErrorContext(ctx, "failed to revoke current session access token jti",
+				slog.String("user_id", userID),
+				slog.String("error", revErr.Error()),
+			)
+			return nil, status.Error(codes.Unavailable, "failed to revoke access token")
+		}
 	}
 
 	s.recordActivityBestEffort(ctx, userID, ActivityEventSessionRevoked, ActivityCategoryAuth, rawIP, map[string]any{
@@ -208,8 +232,9 @@ func (s *Server) RevokeSession(ctx context.Context, req *userv1.RevokeSessionReq
 	})
 
 	return &userv1.RevokeSessionResponse{
-		Ok:           true,
-		RevokedCount: int32(revoked),
+		Ok:             true,
+		RevokedCount:   int32(revoked),
+		RevokedCurrent: revokedCurrent,
 	}, nil
 }
 
@@ -235,6 +260,24 @@ func (s *Server) RequestEmailOTP(ctx context.Context, req *userv1.RequestEmailOT
 	if !isValidEmail(newEmail) || utf8.RuneCountInString(newEmail) > 254 {
 		return nil, status.Error(codes.InvalidArgument, "valid email address is required")
 	}
+	currentPassword := req.GetCurrentPassword()
+	if currentPassword == "" {
+		return nil, status.Error(codes.InvalidArgument, "current_password is required")
+	}
+
+	// SECURITY (H-02): Require current-password re-authentication with brute-force lockout so a
+	// stolen short-lived access token cannot swap the account email and trigger password reset.
+	locked, lockErr := s.sec.IsPasswordChangeLocked(ctx, userID)
+	if lockErr != nil {
+		s.log.ErrorContext(ctx, "failed to check password verification lock status for email change",
+			slog.String("user_id", userID),
+			slog.String("error", lockErr.Error()),
+		)
+		return nil, status.Error(codes.Unavailable, "email verification service unavailable")
+	}
+	if locked {
+		return nil, status.Error(codes.ResourceExhausted, "quá nhiều lần nhập sai mật khẩu hiện tại, vui lòng thử lại sau")
+	}
 
 	user, err := s.store.GetUserByID(ctx, userID)
 	if err != nil {
@@ -246,6 +289,28 @@ func (s *Server) RequestEmailOTP(ctx context.Context, req *userv1.RequestEmailOT
 	if user.Status != StatusActive {
 		return nil, status.Error(codes.FailedPrecondition, "user account is not active")
 	}
+
+	passOK, passErr := s.hasher.Verify(currentPassword, user.PasswordHash)
+	if passErr != nil || !passOK {
+		nowLocked, _, recErr := s.sec.RecordPasswordChangeFailure(
+			ctx,
+			userID,
+			s.opts.LoginMaxFailedAttempts,
+			s.opts.LoginLockoutDuration,
+		)
+		if recErr != nil {
+			s.log.WarnContext(ctx, "failed to record password verification failure for email change",
+				slog.String("user_id", userID),
+				slog.String("error", recErr.Error()),
+			)
+		}
+		if nowLocked {
+			return nil, status.Error(codes.ResourceExhausted, "quá nhiều lần nhập sai mật khẩu hiện tại, vui lòng thử lại sau")
+		}
+		return nil, status.Error(codes.InvalidArgument, "INVALID_CURRENT_PASSWORD: current password is incorrect")
+	}
+	_ = s.sec.ClearPasswordChangeFailures(ctx, userID)
+
 	currentEmail := normalizeEmail(user.Email)
 	if newEmail == currentEmail {
 		return nil, status.Error(codes.InvalidArgument, "new email must differ from current email")
@@ -455,14 +520,37 @@ func (s *Server) VerifyEmailOTP(ctx context.Context, req *userv1.VerifyEmailOTPR
 		if mErr != nil {
 			return fmt.Errorf("marshal email changed payload: %w", mErr)
 		}
-		return q.InsertOutboxEvent(ctx, db.InsertOutboxEventParams{
+		if txErr = q.InsertOutboxEvent(ctx, db.InsertOutboxEventParams{
 			ID:          uuid.NewString(),
 			AggregateID: updated.ID,
 			EventType:   events.SubjectEmailChanged,
 			TraceID:     traceID,
 			Traceparent: traceparent,
 			PayloadJSON: payloadBytes,
-		})
+		}); txErr != nil {
+			return txErr
+		}
+
+		// SECURITY (H-02): Invalidate pending password-reset tokens and revoke all existing
+		// sessions on email change so compromised sessions/reset links cannot hijack the account.
+		revokedAt := s.now()
+		if txErr = q.InvalidateUserPasswordResets(ctx, db.InvalidateUserPasswordResetsParams{
+			UserID: updated.ID,
+			UsedAt: &revokedAt,
+		}); txErr != nil {
+			return txErr
+		}
+		if txErr = q.RevokeAllUserRefreshTokens(ctx, updated.ID); txErr != nil {
+			return txErr
+		}
+		if rErr := s.sec.SetRevokedBefore(ctx, updated.ID, revokedAt.Unix(), s.revokedBeforeTTL()); rErr != nil {
+			s.log.ErrorContext(ctx, "failed to set revoked_before on email change",
+				slog.String("user_id", updated.ID),
+				slog.String("error", rErr.Error()),
+			)
+			return status.Error(codes.Unavailable, "failed to revoke active sessions")
+		}
+		return nil
 	})
 	if err != nil {
 		if otpFailed {

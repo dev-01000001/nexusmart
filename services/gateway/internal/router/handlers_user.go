@@ -909,8 +909,9 @@ func (h *handler) handleRevokeMySession(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"ok":            resp.GetOk(),
-		"revoked_count": resp.GetRevokedCount(),
+		"ok":              resp.GetOk(),
+		"revoked_count":   resp.GetRevokedCount(),
+		"revoked_current": resp.GetRevokedCurrent(),
 	})
 }
 
@@ -939,14 +940,16 @@ func (h *handler) handleRevokeOtherSessions(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"ok":            resp.GetOk(),
-		"revoked_count": resp.GetRevokedCount(),
+		"ok":              resp.GetOk(),
+		"revoked_count":   resp.GetRevokedCount(),
+		"revoked_current": resp.GetRevokedCurrent(),
 	})
 }
 
 func (h *handler) handleRequestEmailOTP(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		NewEmail string `json:"new_email"`
+		NewEmail        string `json:"new_email"`
+		CurrentPassword string `json:"current_password"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -957,12 +960,17 @@ func (h *handler) handleRequestEmailOTP(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "new_email is required")
 		return
 	}
+	if body.CurrentPassword == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "current_password is required")
+		return
+	}
 
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
 	resp, err := h.clients.User.RequestEmailOTP(ctx, &userv1.RequestEmailOTPRequest{
-		NewEmail: newEmail,
+		NewEmail:        newEmail,
+		CurrentPassword: body.CurrentPassword,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

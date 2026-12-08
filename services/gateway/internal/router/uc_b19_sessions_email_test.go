@@ -183,7 +183,16 @@ func TestUCB19GatewaySessionsAndEmailOTPRoutes(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+buyerTok)
 	req.Header.Set("Content-Type", "application/json")
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || uc.lastEmailOTPReq.GetNewEmail() != "new@nexusmart.vn" {
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST email/otp without current_password: want 400, got %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/users/me/email/otp", strings.NewReader(`{"new_email":"new@nexusmart.vn","current_password":"StrongPass123!"}`))
+	req.Header.Set("Authorization", "Bearer "+buyerTok)
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || uc.lastEmailOTPReq.GetNewEmail() != "new@nexusmart.vn" || uc.lastEmailOTPReq.GetCurrentPassword() != "StrongPass123!" {
 		t.Fatalf("POST email/otp: code=%d req=%+v", rec.Code, uc.lastEmailOTPReq)
 	}
 
