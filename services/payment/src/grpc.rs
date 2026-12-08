@@ -4702,8 +4702,8 @@ mod tests {
                 );
             }
 
-            // 12. UpdatePaymentMethodConfig -> payment_methods.write (super_admin, admin, ops)
-            let allowed = matches!(role, "super_admin" | "admin" | "ops");
+            // 12. UpdatePaymentMethodConfig -> payment_methods.write (super_admin, admin, accountant, ops)
+            let allowed = matches!(role, "super_admin" | "admin" | "accountant" | "ops");
             let err = server
                 .update_payment_method_config(with_auth(
                     UpdatePaymentMethodConfigRequest {

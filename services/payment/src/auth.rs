@@ -1493,7 +1493,10 @@ mod tests {
                 CAP_PAYMENT_METHODS_READ,
                 &["super_admin", "admin", "accountant", "ops"],
             ),
-            (CAP_PAYMENT_METHODS_WRITE, &["super_admin", "admin", "ops"]),
+            (
+                CAP_PAYMENT_METHODS_WRITE,
+                &["super_admin", "admin", "accountant", "ops"],
+            ),
         ];
 
         for &(cap, allowed_roles) in expected_payment_matrix {
