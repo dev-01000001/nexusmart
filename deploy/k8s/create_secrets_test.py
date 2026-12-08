@@ -1,4 +1,4 @@
-"""Tests for deploy/k8s/create-secrets.sh production validation (GHN_TOKEN / GHTK_TOKEN)."""
+"""Tests for deploy/k8s/create-secrets.sh production validation (carrier tokens & service JWT keys)."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ BASE_PROD_ENV = {
     "USER_JWT_PUBLIC_JWKS": '{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"prod-ed25519-2026-01","x":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}]}',
     "SERVICE_PUBLIC_JWKS": '{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"svc-prod-1","x":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"}]}',
     "ORDER_SERVICE_JWT_PRIVATE_KEY": "prod-order-svc-seed-material-01",
+    "PRODUCT_SERVICE_JWT_PRIVATE_KEY": "prod-product-svc-seed-material-07",
     "PROMOTION_SERVICE_JWT_PRIVATE_KEY": "prod-promotion-svc-seed-material-02",
     "PAYMENT_SERVICE_JWT_PRIVATE_KEY": "prod-payment-svc-seed-material-03",
     "SHIPPING_SERVICE_JWT_PRIVATE_KEY": "prod-shipping-svc-seed-material-04",
@@ -155,6 +156,44 @@ class TestCreateSecretsProdCarrierTokens(unittest.TestCase):
         shipping_secret = secrets.get("nexusmart-shipping-secret", "")
         self.assertIn("GHN_TOKEN=prod-ghn-live-token-2026-abc", shipping_secret)
         self.assertIn("GHTK_TOKEN=prod-ghtk-live-token-2026-xyz", shipping_secret)
+        product_secret = secrets.get("nexusmart-product-secret", "")
+        self.assertIn(
+            "SERVICE_JWT_PRIVATE_KEY=prod-product-svc-seed-material-07",
+            product_secret,
+        )
+
+    def test_production_fails_when_product_service_jwt_private_key_missing(self) -> None:
+        env = {
+            **BASE_PROD_ENV,
+            "GHN_TOKEN": "prod-ghn-live-token-2026-abc",
+            "GHTK_TOKEN": "prod-ghtk-live-token-2026-xyz",
+        }
+        env.pop("PRODUCT_SERVICE_JWT_PRIVATE_KEY")
+        res, secrets = self._run_script("nexusmart-production", env)
+        self.assertNotEqual(
+            res.returncode,
+            0,
+            "create-secrets.sh nexusmart-production must fail when PRODUCT_SERVICE_JWT_PRIVATE_KEY is unset",
+        )
+        self.assertIn("PRODUCT_SERVICE_JWT_PRIVATE_KEY", res.stderr)
+        self.assertEqual(secrets, {}, "no secrets should be applied when validation fails")
+
+    def test_production_rejects_dev_placeholder_product_service_jwt_private_key(self) -> None:
+        env = {
+            **BASE_PROD_ENV,
+            "GHN_TOKEN": "prod-ghn-live-token-2026-abc",
+            "GHTK_TOKEN": "prod-ghtk-live-token-2026-xyz",
+            # Dev seed committed in .env.example must be rejected in production.
+            "PRODUCT_SERVICE_JWT_PRIVATE_KEY": "tXJ37t06TYdKF8wxVDYEVKYfrHot-uyD0McJ5vvjJ7w",
+        }
+        res, secrets = self._run_script("nexusmart-production", env)
+        self.assertNotEqual(
+            res.returncode,
+            0,
+            "create-secrets.sh nexusmart-production must reject .env.example dev key for product",
+        )
+        self.assertIn("PRODUCT_SERVICE_JWT_PRIVATE_KEY", res.stderr)
+        self.assertEqual(secrets, {})
 
     def test_staging_allows_empty_ghn_and_ghtk_tokens(self) -> None:
         res, secrets = self._run_script("nexusmart-staging", {})
@@ -164,6 +203,15 @@ class TestCreateSecretsProdCarrierTokens(unittest.TestCase):
             f"create-secrets.sh nexusmart-staging should allow empty carrier tokens:\nstderr={res.stderr}",
         )
         self.assertIn("nexusmart-shipping-secret", secrets)
+        product_lines = dict(
+            line.split("=", 1)
+            for line in secrets.get("nexusmart-product-secret", "").splitlines()
+            if "=" in line
+        )
+        self.assertTrue(
+            product_lines.get("SERVICE_JWT_PRIVATE_KEY"),
+            "staging nexusmart-product-secret must contain generated SERVICE_JWT_PRIVATE_KEY",
+        )
 
 
 if __name__ == "__main__":

@@ -170,6 +170,7 @@ if [[ "${NAMESPACE}" == "nexusmart-production" ]]; then
   require_prod_var USER_JWT_PUBLIC_JWKS "Ed25519 JWKS for verifying end-user JWTs"
   require_prod_var SERVICE_PUBLIC_JWKS "Ed25519 JWKS for verifying internal service JWTs"
   require_prod_var ORDER_SERVICE_JWT_PRIVATE_KEY "Ed25519 seed for order-service"
+  require_prod_var PRODUCT_SERVICE_JWT_PRIVATE_KEY "Ed25519 seed for product-service"
   require_prod_var PROMOTION_SERVICE_JWT_PRIVATE_KEY "Ed25519 seed for promotion-service"
   require_prod_var PAYMENT_SERVICE_JWT_PRIVATE_KEY "Ed25519 seed for payment-service"
   require_prod_var SHIPPING_SERVICE_JWT_PRIVATE_KEY "Ed25519 seed for shipping-service"
@@ -323,6 +324,7 @@ apply_secret nexusmart-user-secret \
 apply_secret nexusmart-product-secret \
   "DATABASE_URL=$(db_url product_db)" \
   "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_JWT_PRIVATE_KEY=${PRODUCT_SERVICE_JWT_PRIVATE_KEY}" \
   "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
 
 apply_secret nexusmart-cart-secret \
