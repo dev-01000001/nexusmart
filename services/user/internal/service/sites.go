@@ -368,6 +368,11 @@ func (s *Server) SaveSiteDraft(ctx context.Context, req *userv1.SaveSiteDraftReq
 		return txErr
 	})
 	if err != nil {
+		if newRecordID != "" && newRecordID != oldRecordID && s.cf != nil {
+			cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			_ = s.cf.DeleteDNSRecord(cleanupCtx, newRecordID)
+			cleanupCancel()
+		}
 		if _, ok := status.FromError(err); ok {
 			return nil, err
 		}
@@ -589,6 +594,11 @@ func (s *Server) PublishSite(ctx context.Context, req *userv1.PublishSiteRequest
 		return txErr
 	})
 	if err != nil {
+		if cfRecordID != "" && cfRecordID != oldRecordID && s.cf != nil {
+			cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			_ = s.cf.DeleteDNSRecord(cleanupCtx, cfRecordID)
+			cleanupCancel()
+		}
 		if _, ok := status.FromError(err); ok {
 			return nil, err
 		}

@@ -1900,6 +1900,17 @@ func (s *Server) AdminReviewShop(ctx context.Context, req *userv1.AdminReviewSho
 			txErr             error
 			verifiedOwnerName string
 		)
+		lockedShop, sErr := q.GetShopByIDForUpdate(ctx, existing.ID)
+		if sErr != nil {
+			if isNotFoundErr(sErr) {
+				return status.Error(codes.NotFound, "shop not found")
+			}
+			return sErr
+		}
+		if lockedShop.Status != ShopStatusPending {
+			return status.Error(codes.FailedPrecondition, "only PENDING shops can be reviewed")
+		}
+		existing = lockedShop
 		if req.GetDecision() == userv1.ReviewDecision_REVIEW_DECISION_APPROVE {
 			owner, uErr := q.GetUserByIDForUpdate(ctx, existing.OwnerUserID)
 			if uErr != nil {
@@ -1907,6 +1918,9 @@ func (s *Server) AdminReviewShop(ctx context.Context, req *userv1.AdminReviewSho
 					return status.Error(codes.NotFound, "shop owner not found")
 				}
 				return uErr
+			}
+			if owner.Status != StatusActive {
+				return status.Error(codes.FailedPrecondition, "cannot approve shop owned by an inactive or locked user")
 			}
 			verifiedOwnerName = strings.TrimSpace(owner.FullName)
 			if expectedOwnerName != "" && verifiedOwnerName != expectedOwnerName {

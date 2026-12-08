@@ -201,6 +201,8 @@ func TestW2PageMeta(t *testing.T) {
 		"meta title 71":      {"t", strings.Repeat("a", 71), "", ""},
 		"meta desc 161":      {"t", "", strings.Repeat("a", 161), ""},
 		"og other shop":      {"t", "", "", "/media/shops/99999999-2222-4333-8444-555555555555/" + strings.Repeat("a", 64) + ".png"},
+		"og dot segment":     {"t", "", "", "/./media/shops/99999999-2222-4333-8444-555555555555/" + strings.Repeat("a", 64) + ".png"},
+		"og abs dot segment": {"t", "", "", "https://cdn.example.com/./media/shops/99999999-2222-4333-8444-555555555555/" + strings.Repeat("a", 64) + ".png"},
 		"og svg":             {"t", "", "", "https://cdn.example.com/og.svg"},
 		"og javascript":      {"t", "", "", "javascript:alert(1)"},
 		"og metadata ip":     {"t", "", "", "https://169.254.169.254/og.png"},

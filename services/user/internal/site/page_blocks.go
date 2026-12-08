@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	stdpath "path"
 	"regexp"
 	"strings"
 )
@@ -136,7 +137,14 @@ func ValidateShopMediaOwnership(raw, shopID string) error {
 	if strings.Contains(decoded, "..") || strings.Contains(decoded, "//") || strings.Contains(decoded, `\`) {
 		return errors.New(`UNSAFE_URL: image path must not contain "..", "//" or "\"`)
 	}
-	if !strings.HasPrefix(strings.ToLower(decoded), "/media/shops/") {
+	// SECURITY (M-01): Canonicalize single-dot segments ("/./media/shops/...") before checking
+	// prefix so RFC 3986 browser path normalization cannot bypass cross-shop media isolation.
+	cleaned := stdpath.Clean(decoded)
+	cleanedLower := strings.ToLower(cleaned)
+	if strings.HasPrefix(cleanedLower, "/media/shops/") && cleaned != decoded {
+		return errors.New("UNSAFE_URL: image path must not contain dot segments")
+	}
+	if !strings.HasPrefix(cleanedLower, "/media/shops/") {
 		return nil
 	}
 	errNotOwned := errors.New("UNSAFE_URL: Ảnh phải thuộc thư viện ảnh của cửa hàng bạn.")
