@@ -158,7 +158,7 @@ func TestReviewR3_F04_F05_ProductViolationAfterCommitOnly(t *testing.T) {
 	t.Run("AdminReviewProduct_ViolationRPCErrorDoesNotBlockReject", func(t *testing.T) {
 		mem := store.NewMemoryStore()
 		srv := New(mem, nil)
-		red := metrics.NewIsolatedRED("product")
+		red, reg := metrics.NewIsolatedRED("product")
 		srv.SetMetrics(red)
 
 		svcMgr, err := authtest.NewServiceManager(productInternalServiceName, "r3-admin-vfail-secret", auth.ServiceTokenTTL)
@@ -193,7 +193,31 @@ func TestReviewR3_F04_F05_ProductViolationAfterCommitOnly(t *testing.T) {
 		if resp.GetProduct().GetStatus() != productv1.ProductStatus_PRODUCT_STATUS_REJECTED {
 			t.Fatalf("want REJECTED, got %v", resp.GetProduct().GetStatus())
 		}
-		if got := red.ShopViolationRecordErrors(shopViolationKindProhibitedCat); got != 1 {
+		families, err := reg.Gather()
+		if err != nil {
+			t.Fatalf("Gather metrics: %v", err)
+		}
+		var got float64
+		for _, fam := range families {
+			if fam.GetName() != "shop_violation_record_errors_total" {
+				continue
+			}
+			for _, m := range fam.GetMetric() {
+				var svcLabel, kindLabel string
+				for _, lp := range m.GetLabel() {
+					switch lp.GetName() {
+					case "service":
+						svcLabel = lp.GetValue()
+					case "kind":
+						kindLabel = lp.GetValue()
+					}
+				}
+				if svcLabel == "product" && kindLabel == shopViolationKindProhibitedCat {
+					got = m.GetCounter().GetValue()
+				}
+			}
+		}
+		if got != 1 {
 			t.Fatalf("F-04/F-05: shop_violation_record_errors_total = %v, want 1", got)
 		}
 	})

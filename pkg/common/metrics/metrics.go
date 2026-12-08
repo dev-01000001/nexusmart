@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -29,8 +28,6 @@ type RED struct {
 	grpcRequestDuration *prometheus.HistogramVec
 
 	shopViolationRecordErrors *prometheus.CounterVec
-	violationErrMu            sync.Mutex
-	violationErrCounts        map[string]int64
 }
 
 // NewRED registers RED metrics for service on reg (defaults to prometheus.DefaultRegisterer).
@@ -87,8 +84,9 @@ func NewRED(service string, reg prometheus.Registerer) *RED {
 }
 
 // NewIsolatedRED registers RED metrics on a fresh isolated Registry (handy for unit tests).
-func NewIsolatedRED(service string) *RED {
-	return NewRED(service, prometheus.NewRegistry())
+func NewIsolatedRED(service string) (*RED, *prometheus.Registry) {
+	reg := prometheus.NewRegistry()
+	return NewRED(service, reg), reg
 }
 
 // IncShopViolationRecordError increments the counter of failed post-action RecordShopViolation RPCs.
@@ -97,22 +95,6 @@ func (r *RED) IncShopViolationRecordError(kind string) {
 		return
 	}
 	r.shopViolationRecordErrors.WithLabelValues(r.service, kind).Inc()
-	r.violationErrMu.Lock()
-	if r.violationErrCounts == nil {
-		r.violationErrCounts = make(map[string]int64)
-	}
-	r.violationErrCounts[kind]++
-	r.violationErrMu.Unlock()
-}
-
-// ShopViolationRecordErrors returns the current failed RecordShopViolation counter for kind.
-func (r *RED) ShopViolationRecordErrors(kind string) float64 {
-	if r == nil {
-		return 0
-	}
-	r.violationErrMu.Lock()
-	defer r.violationErrMu.Unlock()
-	return float64(r.violationErrCounts[kind])
 }
 
 // HTTPMiddleware records HTTP RED metrics compatible with chi routers.

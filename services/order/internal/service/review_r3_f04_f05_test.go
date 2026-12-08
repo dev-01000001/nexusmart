@@ -79,7 +79,7 @@ func TestReviewR3_F04_F05_OrderAutoCancelViolationOrdering(t *testing.T) {
 
 	t.Run("PermanentViolationRPCError_StillCancelsOrder", func(t *testing.T) {
 		h := newTestHarness()
-		red := metrics.NewIsolatedRED("order")
+		red, reg := metrics.NewIsolatedRED("order")
 		h.svc.SetMetrics(red)
 		now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 		h.svc.nowFn = func() time.Time { return now }
@@ -116,7 +116,31 @@ func TestReviewR3_F04_F05_OrderAutoCancelViolationOrdering(t *testing.T) {
 		if after.Order.Status != "CANCELLED" || after.Order.CancelReason != "seller_confirm_timeout" {
 			t.Fatalf("F-05: want CANCELLED(seller_confirm_timeout), got status=%q reason=%q", after.Order.Status, after.Order.CancelReason)
 		}
-		if got := red.ShopViolationRecordErrors("ORDER_CONFIRM_TIMEOUT"); got != 1 {
+		families, err := reg.Gather()
+		if err != nil {
+			t.Fatalf("Gather metrics: %v", err)
+		}
+		var got float64
+		for _, fam := range families {
+			if fam.GetName() != "shop_violation_record_errors_total" {
+				continue
+			}
+			for _, m := range fam.GetMetric() {
+				var svcLabel, kindLabel string
+				for _, lp := range m.GetLabel() {
+					switch lp.GetName() {
+					case "service":
+						svcLabel = lp.GetValue()
+					case "kind":
+						kindLabel = lp.GetValue()
+					}
+				}
+				if svcLabel == "order" && kindLabel == "ORDER_CONFIRM_TIMEOUT" {
+					got = m.GetCounter().GetValue()
+				}
+			}
+		}
+		if got != 1 {
 			t.Fatalf("F-05: shop_violation_record_errors_total = %v, want 1", got)
 		}
 	})
