@@ -80,6 +80,12 @@ import {
   PICKUP_ADDRESS_EFFECT_NOTE,
 } from "@/features/seller/sellerPickupAddress";
 import { CARRIER_OPTIONS, parseSellerFreeshipSettings } from "@/features/seller/types";
+import {
+  formatAdoptionRatePct,
+  normalizeSuggestReplySettings,
+  normalizeSuggestReplyStats,
+  type SellerSuggestReplyStats,
+} from "@/features/seller/sellerSuggestReplyHelpers";
 import type { SellerSiteSummary } from "@/features/seller/site/siteSummary";
 
 type ProfileTab = "shop" | "shipping" | "warehouse" | "autoreply" | "violations";
@@ -285,6 +291,17 @@ function SellerProfileContent({
   const [autoReplySaving, setAutoReplySaving] = useState(false);
   const [autoReplyError, setAutoReplyError] = useState("");
 
+  // AI suggest-reply settings & 30-day adoption stats (/api/seller/assistant/settings, /stats?days=30)
+  const [aiSuggestLoaded, setAiSuggestLoaded] = useState(false);
+  const [aiSuggestLoading, setAiSuggestLoading] = useState(false);
+  const [aiSuggestUnavailable, setAiSuggestUnavailable] = useState(false);
+  const [aiSuggestEnabled, setAiSuggestEnabled] = useState(true);
+  const [aiSuggestUpdatedAt, setAiSuggestUpdatedAt] = useState("");
+  const [aiSuggestSaving, setAiSuggestSaving] = useState(false);
+  const [aiSuggestError, setAiSuggestError] = useState("");
+  const [aiSuggestStats, setAiSuggestStats] = useState<SellerSuggestReplyStats | null>(null);
+  const [aiSuggestStatsError, setAiSuggestStatsError] = useState("");
+
   const applyShippingSettings = useCallback((settings: GwShopShippingSettings) => {
     const snap: ShippingSnapshot = {
       enabledCarriers: settings.enabled_carrier_codes?.length
@@ -363,12 +380,92 @@ function SellerProfileContent({
     }
   }, []);
 
+  const loadAiSuggestData = useCallback(async (signal?: AbortSignal) => {
+    setAiSuggestLoading(true);
+    setAiSuggestUnavailable(false);
+    setAiSuggestError("");
+    setAiSuggestStatsError("");
+    try {
+      const [settingsRes, statsRes] = await Promise.allSettled([
+        api<unknown>("/api/seller/assistant/settings", { signal }),
+        api<unknown>("/api/seller/assistant/suggest-reply/stats?days=30", { signal }),
+      ]);
+      if (signal?.aborted) return;
+
+      if (settingsRes.status === "fulfilled") {
+        const cfg = normalizeSuggestReplySettings(settingsRes.value);
+        setAiSuggestEnabled(cfg.suggest_reply_enabled);
+        setAiSuggestUpdatedAt(cfg.updated_at ?? "");
+      } else {
+        const err = settingsRes.reason;
+        if (
+          err instanceof ApiError &&
+          (err.status === 404 || err.status === 503 || err.status === 0)
+        ) {
+          setAiSuggestUnavailable(true);
+        } else {
+          setAiSuggestError(
+            getErrorMessage(err, "Không thể tải cài đặt gợi ý trả lời AI. Vui lòng thử lại.")
+          );
+        }
+      }
+
+      if (statsRes.status === "fulfilled") {
+        setAiSuggestStats(normalizeSuggestReplyStats(statsRes.value));
+      } else {
+        setAiSuggestStats(null);
+        setAiSuggestStatsError("Chưa thể tải thống kê 30 ngày lúc này.");
+      }
+      setAiSuggestLoaded(true);
+    } finally {
+      if (!signal?.aborted) {
+        setAiSuggestLoading(false);
+      }
+    }
+  }, []);
+
+  const handleToggleAiSuggest = async (nextEnabled: boolean) => {
+    if (aiSuggestSaving || aiSuggestLoading || aiSuggestUnavailable) return;
+    const prevEnabled = aiSuggestEnabled;
+    setAiSuggestEnabled(nextEnabled);
+    setAiSuggestSaving(true);
+    setAiSuggestError("");
+    try {
+      const raw = await api<unknown>("/api/seller/assistant/settings", {
+        method: "PUT",
+        body: { suggest_reply_enabled: nextEnabled },
+      });
+      const cfg = normalizeSuggestReplySettings(raw, nextEnabled);
+      setAiSuggestEnabled(cfg.suggest_reply_enabled);
+      if (cfg.updated_at) setAiSuggestUpdatedAt(cfg.updated_at);
+      showToast(
+        cfg.suggest_reply_enabled
+          ? "Đã bật gợi ý trả lời AI cho cửa hàng."
+          : "Đã tắt gợi ý trả lời AI cho cửa hàng."
+      );
+    } catch (err) {
+      setAiSuggestEnabled(prevEnabled);
+      setAiSuggestError(
+        getErrorMessage(err, "Không thể cập nhật cài đặt gợi ý trả lời AI. Vui lòng thử lại.")
+      );
+    } finally {
+      setAiSuggestSaving(false);
+    }
+  };
+
   useEffect(() => {
     if (tab !== "autoreply" || autoReplyLoaded) return;
     const ctrl = new AbortController();
     void loadAutoReply(ctrl.signal);
     return () => ctrl.abort();
   }, [tab, autoReplyLoaded, loadAutoReply]);
+
+  useEffect(() => {
+    if (tab !== "autoreply" || aiSuggestLoaded) return;
+    const ctrl = new AbortController();
+    void loadAiSuggestData(ctrl.signal);
+    return () => ctrl.abort();
+  }, [tab, aiSuggestLoaded, loadAiSuggestData]);
 
   const carrierChoices = useMemo(() => {
     const known = new Map(CARRIER_OPTIONS.map((c) => [c.carrierCode, c.carrierLabel]));
@@ -728,7 +825,7 @@ function SellerProfileContent({
                 </span>
               </TabsTrigger>
               <TabsTrigger value="autoreply" className="min-h-10 md:min-h-8">
-                Trả lời tự động
+                Trả lời tự động &amp; AI
               </TabsTrigger>
               <TabsTrigger value="violations" className="min-h-10 gap-1.5 md:min-h-8">
                 <span>Vi phạm</span>
@@ -1600,6 +1697,150 @@ function SellerProfileContent({
                 <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[13px]">
                   <span className="text-muted-foreground">Hội thoại trực tiếp với khách hàng</span>
                   <Link href="/seller/chat" className="font-medium text-brand hover:underline">
+                    Mở tin nhắn
+                  </Link>
+                </CardFooter>
+              </Card>
+            </section>
+
+            <Separator />
+
+            <section
+              aria-labelledby="ai-suggest-reply-heading"
+              className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+            >
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="ai-suggest-reply-heading"
+                    className="text-sm font-semibold text-foreground"
+                  >
+                    Gợi ý trả lời AI
+                  </h2>
+                  <StatusBadge tone={aiSuggestEnabled ? "success" : "neutral"}>
+                    {aiSuggestEnabled ? "Đang bật" : "Đang tắt"}
+                  </StatusBadge>
+                </div>
+                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                  Gợi ý phương án phản hồi nhanh cho người bán trong hộp thư và theo dõi tỷ lệ chọn
+                  dùng 30 ngày gần nhất.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={aiSuggestLoading}
+                  onClick={() => void loadAiSuggestData()}
+                >
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  <span>{aiSuggestLoading ? "Đang tải..." : "Tải lại"}</span>
+                </Button>
+              </div>
+
+              <Card>
+                <CardContent className="space-y-4 pt-4">
+                  {aiSuggestUnavailable && (
+                    <Alert>
+                      <Info className="size-4" aria-hidden="true" />
+                      <AlertDescription>
+                        Dịch vụ trợ lý AI hiện chưa phản hồi. Vui lòng thử lại sau.
+                      </AlertDescription>
+                    </Alert>
+                  )}
+
+                  <div className="flex min-h-11 items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-foreground">
+                        Bật gợi ý trả lời AI trong hộp thư
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Khi tắt, khối gợi ý AI sẽ ẩn khỏi màn hình tin nhắn của cửa hàng.
+                      </div>
+                    </div>
+                    <Switch
+                      checked={aiSuggestEnabled}
+                      disabled={aiSuggestLoading || aiSuggestSaving || aiSuggestUnavailable}
+                      onCheckedChange={(checked) => void handleToggleAiSuggest(checked)}
+                      aria-label="Bật hoặc tắt gợi ý trả lời AI trong hộp thư"
+                    />
+                  </div>
+
+                  {aiSuggestError ? <FieldError>{aiSuggestError}</FieldError> : null}
+
+                  <Separator />
+
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-medium text-foreground">
+                          Tỷ lệ chọn dùng (30 ngày)
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Tính trên lượt chọn nguyên văn và chỉnh sửa rồi gửi.
+                        </div>
+                      </div>
+                      {aiSuggestStats ? (
+                        <div className="text-right tabular-nums">
+                          <div className="text-xl font-semibold text-foreground">
+                            {formatAdoptionRatePct(aiSuggestStats.adoption_rate_pct)}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {formatInt(aiSuggestStats.total_suggestions)} lượt gợi ý
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {aiSuggestLoading && !aiSuggestLoaded ? (
+                      <div className="grid grid-cols-3 gap-2">
+                        <Skeleton className="h-14 w-full rounded-lg" />
+                        <Skeleton className="h-14 w-full rounded-lg" />
+                        <Skeleton className="h-14 w-full rounded-lg" />
+                      </div>
+                    ) : aiSuggestStatsError ? (
+                      <p className="text-xs text-muted-foreground">{aiSuggestStatsError}</p>
+                    ) : aiSuggestStats ? (
+                      aiSuggestStats.total_suggestions === 0 ? (
+                        <p className="rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
+                          Chưa có lượt gợi ý trả lời AI nào trong 30 ngày gần nhất.
+                        </p>
+                      ) : (
+                        <dl className="grid grid-cols-3 gap-2 text-center tabular-nums">
+                          <div className="rounded-lg border border-border bg-muted/40 p-2.5">
+                            <dt className="text-[11px] text-muted-foreground">Dùng nguyên văn</dt>
+                            <dd className="mt-0.5 text-sm font-semibold text-foreground">
+                              {formatInt(aiSuggestStats.accepted_count)}
+                            </dd>
+                          </div>
+                          <div className="rounded-lg border border-border bg-muted/40 p-2.5">
+                            <dt className="text-[11px] text-muted-foreground">Chỉnh sửa rồi gửi</dt>
+                            <dd className="mt-0.5 text-sm font-semibold text-foreground">
+                              {formatInt(aiSuggestStats.edited_count)}
+                            </dd>
+                          </div>
+                          <div className="rounded-lg border border-border bg-muted/40 p-2.5">
+                            <dt className="text-[11px] text-muted-foreground">Bỏ qua</dt>
+                            <dd className="mt-0.5 text-sm font-semibold text-foreground">
+                              {formatInt(aiSuggestStats.dismissed_count)}
+                            </dd>
+                          </div>
+                        </dl>
+                      )
+                    ) : null}
+                  </div>
+                </CardContent>
+                <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+                  {aiSuggestUpdatedAt ? (
+                    <span className="tabular-nums">
+                      Cập nhật lúc {formatDateTimeVi(aiSuggestUpdatedAt)}
+                    </span>
+                  ) : (
+                    <span>Áp dụng ngay trong hộp thư cửa hàng</span>
+                  )}
+                  <Link
+                    href="/seller/chat"
+                    className="text-[13px] font-medium text-brand hover:underline"
+                  >
                     Mở tin nhắn
                   </Link>
                 </CardFooter>

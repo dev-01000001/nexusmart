@@ -2,7 +2,7 @@ import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { assertSellerSession } from "@/features/seller/sellerServer";
-import { normalizeSuggestReply } from "@/features/assistant/assistantTypes";
+import { normalizeSellerSuggestReplyResponse } from "@/features/seller/sellerSuggestReplyHelpers";
 
 export const dynamic = "force-dynamic";
 
@@ -85,12 +85,14 @@ export const POST = apiRoute(
       timeoutMs: 30_000,
     });
 
-    const normalized = normalizeSuggestReply(upstream);
+    const normalized = normalizeSellerSuggestReplyResponse(upstream);
     return Response.json(normalized, { headers: { "Cache-Control": "no-store" } });
   },
   {
     messages: {
       INVALID_SUGGEST_REPLY_INPUT: "Cần có nội dung hội thoại để tạo gợi ý trả lời.",
+      FAILED_PRECONDITION: "Gợi ý trả lời AI đang tắt trong cài đặt cửa hàng.",
+      conflict: "Gợi ý trả lời AI đang tắt trong cài đặt cửa hàng.",
       rate_limited: "Bạn thao tác gợi ý trả lời quá nhanh. Vui lòng thử lại sau ít phút.",
       unavailable: "Dịch vụ gợi ý trả lời AI tạm thời chưa sẵn sàng.",
     },

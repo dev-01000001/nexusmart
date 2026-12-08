@@ -54,6 +54,15 @@ import {
   mergeBuyerReadCursorsFromConversations,
   resolveSellerReadCursorForConversation,
 } from "@/features/seller/sellerChatReadReceipts";
+import {
+  buildSuggestReplyFeedbackOnSend,
+  isSuggestReplyDisabledError,
+  normalizeSellerSuggestReplyResponse,
+  normalizeSuggestReplySettings,
+  type PickedAiSuggestion,
+  type SellerSuggestReplyOption,
+  type SuggestReplyOutcome,
+} from "@/features/seller/sellerSuggestReplyHelpers";
 import { createChatSocketManager, type ChatSocketManager } from "@/features/chat/chatClient";
 import {
   detectOffPlatformContact,
@@ -114,32 +123,8 @@ interface SendMessageApiResponse {
   auto_reply?: unknown;
 }
 
-interface SuggestReplyApiResponse {
-  suggestions?: unknown[];
-}
-
 function createClientMsgId(): string {
   return `scli-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function extractSuggestionStrings(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  const list: string[] = [];
-  for (const item of raw) {
-    if (typeof item === "string" && item.trim()) {
-      list.push(item.trim());
-    } else if (item && typeof item === "object") {
-      const rec = item as Record<string, unknown>;
-      const text =
-        (typeof rec.text === "string" && rec.text.trim()) ||
-        (typeof rec.reply === "string" && rec.reply.trim()) ||
-        (typeof rec.body === "string" && rec.body.trim()) ||
-        "";
-      if (text) list.push(text);
-    }
-    if (list.length >= 3) break;
-  }
-  return list;
 }
 
 function connectionStatusMeta(status: ChatConnectionStatus): {
@@ -193,7 +178,10 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
 
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
+  const [aiSuggestDisabled, setAiSuggestDisabled] = useState(false);
+  const [aiSuggestionId, setAiSuggestionId] = useState("");
+  const [aiSuggestions, setAiSuggestions] = useState<SellerSuggestReplyOption[]>([]);
+  const [pickedAiSuggestion, setPickedAiSuggestion] = useState<PickedAiSuggestion | null>(null);
 
   const [connStatus, setConnStatus] = useState<ChatConnectionStatus>("idle");
   const [buyerReadSeqByConv, setBuyerReadSeqByConv] = useState<Record<string, number>>({});
@@ -203,6 +191,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const conversationsRef = useRef<ChatConversationDTO[]>([]);
   const messagesByConvRef = useRef<Record<string, ChatMessageDTO[]>>({});
   const sellerMarkedReadSeqRef = useRef<Record<string, number>>({});
+  const reportedSuggestionIdsRef = useRef<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const composerInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -411,8 +400,24 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   }, [loadConversations]);
 
   useEffect(() => {
+    const ctrl = new AbortController();
+    void api<unknown>("/api/seller/assistant/settings", { signal: ctrl.signal })
+      .then((raw) => {
+        if (ctrl.signal.aborted) return;
+        const cfg = normalizeSuggestReplySettings(raw);
+        setAiSuggestDisabled(!cfg.suggest_reply_enabled);
+      })
+      .catch(() => {
+        // Default enabled when settings endpoint is unavailable; 409 on suggest-reply still disables cleanly.
+      });
+    return () => ctrl.abort();
+  }, []);
+
+  useEffect(() => {
     if (!selectedId) return;
     setAiSuggestions([]);
+    setAiSuggestionId("");
+    setPickedAiSuggestion(null);
     setAiError(null);
     setSendError(null);
     void loadMessages(selectedId);
@@ -736,14 +741,44 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     [activeConv, currentSellerId]
   );
 
+  const reportSuggestReplyFeedback = useCallback(
+    (payload: {
+      suggestion_id: string;
+      outcome: SuggestReplyOutcome;
+      selected_option_id?: string;
+    }) => {
+      const id = payload.suggestion_id.trim();
+      if (!id || reportedSuggestionIdsRef.current.has(id)) return;
+      reportedSuggestionIdsRef.current.add(id);
+      void api("/api/seller/assistant/suggest-reply/feedback", {
+        method: "POST",
+        body: {
+          suggestion_id: id,
+          outcome: payload.outcome,
+          ...(payload.selected_option_id ? { selected_option_id: payload.selected_option_id } : {}),
+        },
+      }).catch(() => {
+        // Feedback recording is best-effort and must never block sending messages.
+      });
+    },
+    []
+  );
+
   const handleSendText = async (ev: React.FormEvent) => {
     ev.preventDefault();
     const clean = draft.trim();
     if (!clean || !activeConv || sending) return;
+    const picked = pickedAiSuggestion;
     const ok = await sendOutgoing({ kind: "text", body: clean });
     if (ok) {
+      const feedbackPayload = buildSuggestReplyFeedbackOnSend(picked, clean);
+      if (feedbackPayload) {
+        reportSuggestReplyFeedback(feedbackPayload);
+      }
       setDraft("");
       setAiSuggestions([]);
+      setAiSuggestionId("");
+      setPickedAiSuggestion(null);
       showToast(`Đã gửi tin nhắn đến ${activeConv.buyer_name}.`);
     }
   };
@@ -785,7 +820,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   };
 
   const handleSuggestAiReplies = async () => {
-    if (!activeConv || aiLoading) return;
+    if (!activeConv || aiLoading || aiSuggestDisabled) return;
     setAiLoading(true);
     setAiError(null);
     try {
@@ -796,7 +831,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         body: m.body,
       }));
       const latestProduct = extractLatestProductContextFromMessages(activeMessages);
-      const res = await api<SuggestReplyApiResponse>("/api/seller/assistant/suggest-reply", {
+      const res = await api<unknown>("/api/seller/assistant/suggest-reply", {
         method: "POST",
         body: {
           conversation_id: activeConv.id,
@@ -810,22 +845,59 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
             : {}),
         },
       });
-      const list = extractSuggestionStrings(res.suggestions);
-      if (list.length === 0) {
-        setAiError("AI chưa tạo được gợi ý cho hội thoại này.");
+      const normalized = normalizeSellerSuggestReplyResponse(res);
+      if (normalized.suggestions.length === 0) {
+        setAiSuggestionId("");
+        setAiSuggestions([]);
+        setPickedAiSuggestion(null);
+        setAiError("Trợ lý AI chưa tạo được gợi ý cho hội thoại này.");
       } else {
-        setAiSuggestions(list);
+        setAiSuggestDisabled(false);
+        setAiSuggestionId(normalized.suggestion_id);
+        setAiSuggestions(normalized.suggestions);
+        setPickedAiSuggestion(null);
       }
     } catch (err) {
-      setAiError(
-        err instanceof ApiError ? err.message : "Không thể tạo gợi ý trả lời AI. Vui lòng thử lại."
-      );
+      if (isSuggestReplyDisabledError(err)) {
+        setAiSuggestDisabled(true);
+        setAiSuggestionId("");
+        setAiSuggestions([]);
+        setPickedAiSuggestion(null);
+        setAiError(null);
+      } else {
+        setAiError(
+          err instanceof ApiError
+            ? err.message
+            : "Không thể tạo gợi ý trả lời AI. Vui lòng thử lại."
+        );
+      }
     } finally {
       setAiLoading(false);
     }
   };
 
-  const handlePickReply = (text: string) => {
+  const handleDismissAiSuggestions = () => {
+    if (aiSuggestionId) {
+      reportSuggestReplyFeedback({
+        suggestion_id: aiSuggestionId,
+        outcome: "dismissed",
+      });
+    }
+    setAiSuggestions([]);
+    setAiSuggestionId("");
+    setPickedAiSuggestion(null);
+  };
+
+  const handlePickReply = (text: string, aiMeta?: { suggestionId: string; optionId?: string }) => {
+    if (aiMeta?.suggestionId) {
+      setPickedAiSuggestion({
+        suggestionId: aiMeta.suggestionId,
+        optionId: aiMeta.optionId,
+        text,
+      });
+    } else {
+      setPickedAiSuggestion(null);
+    }
     setDraft(text);
     setMobilePane("thread");
     setContextSheetOpen(false);
@@ -1426,7 +1498,20 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   <div ref={messagesEndRef} />
                 </div>
 
-                {aiSuggestions.length > 0 ? (
+                {aiSuggestDisabled ? (
+                  <div
+                    role="status"
+                    className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/60 px-4 py-2 text-xs text-muted-foreground"
+                  >
+                    <span>Gợi ý trả lời AI đang tắt trong cài đặt cửa hàng.</span>
+                    <Link
+                      href="/seller/profile?tab=autoreply"
+                      className="font-medium text-brand hover:underline"
+                    >
+                      Bật lại trong cài đặt
+                    </Link>
+                  </div>
+                ) : aiSuggestions.length > 0 ? (
                   <div
                     aria-label="Gợi ý trả lời từ trợ lý AI"
                     className="space-y-2 border-t border-border bg-badge-info-bg/45 px-4 py-2.5"
@@ -1440,20 +1525,27 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                         type="button"
                         variant="ghost"
                         size="xs"
-                        onClick={() => setAiSuggestions([])}
+                        onClick={handleDismissAiSuggestions}
                       >
                         Ẩn
                       </Button>
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      {aiSuggestions.map((suggestion, idx) => (
+                      {aiSuggestions.map((option, idx) => (
                         <button
-                          key={`${idx}-${suggestion.slice(0, 16)}`}
+                          key={option.id ?? `${idx}-${option.text.slice(0, 16)}`}
                           type="button"
-                          onClick={() => handlePickReply(suggestion)}
+                          onClick={() =>
+                            handlePickReply(
+                              option.text,
+                              aiSuggestionId
+                                ? { suggestionId: aiSuggestionId, optionId: option.id }
+                                : undefined
+                            )
+                          }
                           className="rounded-lg border border-border bg-card px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-accent/55"
                         >
-                          {suggestion}
+                          {option.text}
                         </button>
                       ))}
                     </div>
@@ -1557,7 +1649,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                       variant="outline"
                       size="xs"
                       onClick={() => void handleSuggestAiReplies()}
-                      disabled={aiLoading}
+                      disabled={aiLoading || aiSuggestDisabled}
                       className="border-brand/40 text-brand hover:bg-badge-info-bg/40"
                     >
                       <Sparkles className="size-3.5" aria-hidden="true" />
