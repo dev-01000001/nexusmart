@@ -172,7 +172,7 @@ curl -fsS http://127.0.0.1:8092/readyz && echo
 2. **Tiêm lỗi trực tiếp trên terminal (chọn 1 kịch bản nhanh ~25 giây để tiết kiệm thời gian demo):**
    ```bash
    # Chạy 1 kịch bản tiêm lỗi có kiểm soát (ví dụ dừng order hoặc CPU cao ở search; tự khôi phục sau khi AIOps phát hiện)
-   python3 tools/chaos/run_chaos.py --scenarios stop-order --cooldown 10 --detect-timeout 90
+   python3 tools/chaos/run_chaos.py --scenario stop-order --cooldown 10 --detect-timeout 90
    ```
    - Quan sát output AIOps (Rust) phát hiện bất thường bằng z-score/EWMA trong ~15–30 giây (`< 2 phút`), tự gom log lỗi Loki + trace Tempo + lịch sử deploy để phân tích nguyên nhân gốc (`order / service_unavailable`), ghi nhận hành động khắc phục trong allow-list (`dry_run=true` mặc định), và gửi báo cáo tới Telegram Relay:
      ```bash

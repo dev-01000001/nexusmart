@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import signal
 import sys
 import threading
@@ -33,7 +34,7 @@ if __package__ in (None, ""):
         select_new_incident,
         utc_now_iso,
     )
-    from docker_ops import DockerOps
+    from docker_ops import DockerOps, default_compose_project
     from lock import StackLock
     from report import ScenarioResult, build_json_report, write_reports
     from scenarios import (
@@ -53,7 +54,7 @@ else:
         select_new_incident,
         utc_now_iso,
     )
-    from .docker_ops import DockerOps
+    from .docker_ops import DockerOps, default_compose_project
     from .lock import StackLock
     from .report import ScenarioResult, build_json_report, write_reports
     from .scenarios import (
@@ -66,6 +67,56 @@ else:
 
 class ChaosInterrupted(BaseException):
     """Raised on SIGINT/SIGTERM so finally blocks always clean up faults and stack.lock."""
+
+
+_PROD_TOKEN_RE = re.compile(r"(^|[-_/.:])(prod|production)($|[-_/.:])", re.IGNORECASE)
+
+
+def detect_kube_context(explicit_context: Optional[str] = None) -> str:
+    """Detect active Kubernetes context from explicit flag, KUBE_CONTEXT env, or kubeconfig file."""
+    if explicit_context and explicit_context.strip():
+        return explicit_context.strip()
+    env_ctx = (os.environ.get("KUBE_CONTEXT") or "").strip()
+    if env_ctx:
+        return env_ctx
+    kubeconfig_env = os.environ.get("KUBECONFIG", "")
+    candidates = [p for p in kubeconfig_env.split(os.pathsep) if p.strip()]
+    if not candidates:
+        candidates = [str(Path.home() / ".kube" / "config")]
+    for cfg_path in candidates:
+        path = Path(cfg_path).expanduser()
+        if not path.is_file():
+            continue
+        try:
+            for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                stripped = line.strip()
+                if stripped.startswith("current-context:"):
+                    val = stripped.split(":", 1)[1].strip().strip("\"'")
+                    if val:
+                        return val
+        except OSError:
+            continue
+    return ""
+
+
+def check_production_guard(
+    *,
+    app_env: str,
+    compose_project: str,
+    kube_context: str,
+    allow_production: bool,
+) -> list[str]:
+    """Return blocking reasons if chaos is targeting a production environment without confirmation."""
+    if allow_production:
+        return []
+    reasons: list[str] = []
+    if app_env.strip().lower() in ("production", "prod"):
+        reasons.append(f"APP_ENV={app_env!r}")
+    if _PROD_TOKEN_RE.search(compose_project.strip()):
+        reasons.append(f"compose_project={compose_project!r}")
+    if kube_context.strip() and _PROD_TOKEN_RE.search(kube_context.strip()):
+        reasons.append(f"kube_context={kube_context!r}")
+    return reasons
 
 
 def _log(msg: str, stream: Optional[TextIO] = None) -> None:
@@ -415,7 +466,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         default=None,
         help=(
             "Scenario(s) to run (repeatable or comma-separated). "
-            f"Valid: {', '.join(ALL_SCENARIO_NAMES)}. Default: all 5."
+            f"Valid: {', '.join(ALL_SCENARIO_NAMES)}. Default: all."
         ),
     )
     parser.add_argument(
@@ -502,10 +553,16 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument("--promotion-url", default=None, help="Promotion base URL (auto-discovered or 127.0.0.1:8084).")
     parser.add_argument("--order-url", default=None, help="Order base URL (auto-discovered or 127.0.0.1:8085).")
     parser.add_argument("--nats-monitor-url", default=None, help="NATS monitor URL (default: 127.0.0.1:8222).")
-    parser.add_argument("--postgres-container", default=None, help="Postgres container name (default: nexus_ecom-postgres-1).")
+    parser.add_argument("--postgres-container", default=None, help="Postgres container name (default: <compose-project>-postgres-1).")
     parser.add_argument("--postgres-user", default=None, help="Postgres user (default: $POSTGRES_USER or nexusmart).")
-    parser.add_argument("--compose-project", default="nexus_ecom", help="Docker Compose project name (default: nexus_ecom).")
-    parser.add_argument("--compose-network", default="nexus_ecom_default", help="Docker Compose network name (default: nexus_ecom_default).")
+    parser.add_argument("--compose-project", default=None, help="Docker Compose project name (default: $COMPOSE_PROJECT_NAME or nexusmart).")
+    parser.add_argument("--compose-network", default=None, help="Docker Compose network name (default: <compose-project>_default).")
+    parser.add_argument("--kube-context", default=None, help="Optional Kubernetes context name checked by the production safety guard.")
+    parser.add_argument(
+        "--allow-production",
+        action="store_true",
+        help="Explicitly override the production safety guard (REFUSES production by default).",
+    )
     parser.add_argument("--netem-image", default=None, help="Optional cached Docker image with `tc` for netem latency injection.")
     parser.add_argument("--buyer-token", default=None, help="Optional buyer JWT for authenticated gateway /api/v1/orders probes.")
     return parser.parse_args(argv)
@@ -525,12 +582,33 @@ def _expand_scenario_names(raw_list: Optional[list[str]]) -> list[str]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
+    compose_project = (args.compose_project or "").strip() or default_compose_project()
+    compose_network = (
+        args.compose_network
+        if args.compose_network is not None
+        else f"{compose_project}_default"
+    )
+    app_env = os.environ.get("APP_ENV", "development")
+    kube_context = detect_kube_context(args.kube_context)
+    guard_reasons = check_production_guard(
+        app_env=app_env,
+        compose_project=compose_project,
+        kube_context=kube_context,
+        allow_production=args.allow_production,
+    )
+    if guard_reasons:
+        _log(
+            "REFUSING to run chaos against production environment "
+            f"({', '.join(guard_reasons)}). Pass --allow-production only if explicitly intended."
+        )
+        return 3
+
     scenario_names = _expand_scenario_names(args.scenarios)
 
     docker = DockerOps(
         dry_run=args.dry_run,
-        compose_project=args.compose_project,
-        compose_network=args.compose_network,
+        compose_project=compose_project,
+        compose_network=compose_network,
     )
     endpoints = _resolve_endpoints(args, docker)
     scenarios = build_scenarios(scenario_names, docker, endpoints)

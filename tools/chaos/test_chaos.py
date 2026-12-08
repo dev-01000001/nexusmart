@@ -280,8 +280,8 @@ class DockerAndScenarioUnitTests(unittest.TestCase):
             recorded_cmds.append(list(cmd))
             return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
-        docker = DockerOps(dry_run=False, run_fn=fake_run, log_stream=io.StringIO())
-        endpoints = ChaosEndpoints(postgres_container="nexus_ecom-postgres-1", postgres_user="nexusmart")
+        docker = DockerOps(dry_run=False, compose_project="nexusmart", run_fn=fake_run, log_stream=io.StringIO())
+        endpoints = ChaosEndpoints(postgres_container="nexusmart-postgres-1", postgres_user="nexusmart")
         scenario = PromotionDbErrorScenario(docker, endpoints, log_stream=io.StringIO())
         scenario.prepare()
         scenario.inject()
@@ -297,7 +297,7 @@ class DockerAndScenarioUnitTests(unittest.TestCase):
 
     def test_search_high_cpu_selects_live_or_standin_accurately(self) -> None:
         # Case 1: live search container running with /bin/sh
-        docker_live = DockerOps(dry_run=False, run_fn=mock.MagicMock(), log_stream=io.StringIO())
+        docker_live = DockerOps(dry_run=False, compose_project="nexusmart", run_fn=mock.MagicMock(), log_stream=io.StringIO())
         docker_live.container_is_running = mock.MagicMock(return_value=True)
         docker_live.has_shell = mock.MagicMock(return_value=True)
         docker_live.exec_detached_cpu_burn = mock.MagicMock()
@@ -305,7 +305,7 @@ class DockerAndScenarioUnitTests(unittest.TestCase):
 
         sc_live = SearchHighCpuScenario(docker_live, ChaosEndpoints(), log_stream=io.StringIO())
         sc_live.prepare()
-        self.assertEqual(sc_live.runtime.target_container, "nexus_ecom-search-1")
+        self.assertEqual(sc_live.runtime.target_container, "nexusmart-search-1")
         self.assertEqual(sc_live.runtime.target_mode, "live_container")
         sc_live.inject()
         docker_live.exec_detached_cpu_burn.assert_called_once()
@@ -357,7 +357,7 @@ class DockerAndScenarioUnitTests(unittest.TestCase):
         self.assertIn("simulated docker error", result.error or "")
 
     def test_slow_payment_fallback_always_unpauses_on_cleanup(self) -> None:
-        docker = DockerOps(dry_run=False, run_fn=mock.MagicMock(), log_stream=io.StringIO())
+        docker = DockerOps(dry_run=False, compose_project="nexusmart", run_fn=mock.MagicMock(), log_stream=io.StringIO())
         docker.try_apply_tc_netem = mock.MagicMock(return_value=None)
         docker.unpause_container = mock.MagicMock(return_value=True)
         docker.pause_container = mock.MagicMock(return_value=True)
@@ -376,7 +376,7 @@ class DockerAndScenarioUnitTests(unittest.TestCase):
         scenario.cleanup()
 
         self.assertEqual(scenario.runtime.injection_method, "docker_pause_pulse")
-        docker.unpause_container.assert_called_with("nexus_ecom-payment-1")
+        docker.unpause_container.assert_called_with("nexusmart-payment-1")
 
 
 class DryRunEndToEndTests(unittest.TestCase):
@@ -407,10 +407,10 @@ class DryRunEndToEndTests(unittest.TestCase):
 
             data = json.loads(out_json.read_text(encoding="utf-8"))
             self.assertEqual(data["mode"], "dry_run")
-            self.assertEqual(data["summary"]["total_scenarios"], 5)
-            self.assertEqual(data["summary"]["detected_under_120s_count"], 5)
-            self.assertEqual(data["summary"]["rca_match_count"], 5)
-            self.assertEqual(data["summary"]["rca_required_min"], 4)
+            self.assertEqual(data["summary"]["total_scenarios"], len(ALL_SCENARIO_NAMES))
+            self.assertEqual(data["summary"]["detected_under_120s_count"], len(ALL_SCENARIO_NAMES))
+            self.assertEqual(data["summary"]["rca_match_count"], len(ALL_SCENARIO_NAMES))
+            self.assertEqual(data["summary"]["rca_required_min"], 5)
             self.assertTrue(data["summary"]["overall_gate_passed"])
 
             scenario_names = [row["scenario"] for row in data["scenarios"]]
@@ -432,7 +432,7 @@ class DryRunEndToEndTests(unittest.TestCase):
                 scenario=name,
                 title=name,
                 target_service=svc,
-                target_container=f"nexus_ecom-{svc}-1",
+                target_container=f"nexusmart-{svc}-1",
                 target_mode="live_container",
                 injection_method="test",
                 fault_started_at="2026-11-21T08:00:00+00:00",

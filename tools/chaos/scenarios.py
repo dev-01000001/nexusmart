@@ -1,11 +1,12 @@
-"""The 5 NexusMart Chaos Engineering fault-injection scenarios (UC-OPS08).
+"""NexusMart Chaos Engineering fault-injection scenarios (UC-OPS08).
 
 Scenarios:
   1. slow-payment       - Latency injection on payment (tc netem -> docker pause/unpause pulse fallback)
-  2. stop-order         - Stop nexus_ecom-order-1 container
+  2. stop-order         - Stop <project>-order-1 container
   3. promotion-db-error - Isolate ONLY promotion_db in postgres (ALLOW_CONNECTIONS false + terminate)
-  4. nats-outage        - Stop nexus_ecom-nats-1 container
-  5. search-high-cpu    - Bounded CPU burn in nexus_ecom-search-1 or labeled e-test-search stand-in
+  4. nats-outage        - Stop <project>-nats-1 container
+  5. search-high-cpu    - Bounded CPU burn in <project>-search-1 or labeled e-test-search stand-in
+  6. memory-pressure    - Bounded tmpfs memory pressure in labeled e-test-memory stand-in (hard-capped, auto-cleaned)
 
 Every scenario implements idempotent cleanup() and verify_recovered().
 """
@@ -24,14 +25,14 @@ try:
         TrafficTarget,
         http_request_status,
     )
-    from .docker_ops import DockerOps
+    from .docker_ops import DockerOps, default_compose_project
 except ImportError:
     from aiops_client import (
         SCENARIO_RCA_EXPECTATIONS,
         TrafficTarget,
         http_request_status,
     )
-    from docker_ops import DockerOps
+    from docker_ops import DockerOps, default_compose_project
 
 
 @dataclass
@@ -44,7 +45,7 @@ class ChaosEndpoints:
     promotion_url: str = "http://127.0.0.1:8084"
     order_url: str = "http://127.0.0.1:8085"
     nats_monitor_url: str = "http://127.0.0.1:8222"
-    postgres_container: str = "nexus_ecom-postgres-1"
+    postgres_container: str = field(default_factory=lambda: f"{default_compose_project()}-postgres-1")
     postgres_user: str = "nexusmart"
     netem_images: tuple[str, ...] = ("nicolaka/netshoot:latest", "nicolaka/netshoot")
     buyer_bearer_token: str = ""
@@ -146,7 +147,7 @@ def _wait_http_200(url: str, *, timeout: float = 60.0, poll_interval: float = 2.
 
 
 class SlowPaymentScenario(ChaosScenario):
-    """Scenario 1: Inject latency into payment (port 8086, nexus_ecom-payment-1).
+    """Scenario 1: Inject latency into payment (port 8086, <project>-payment-1).
 
     Primary strategy: `tc netem delay 1200ms 100ms` via ephemeral NET_ADMIN container sharing
     payment's network namespace (if a local image with `tc` is cached and supported).
@@ -315,7 +316,7 @@ class SlowPaymentScenario(ChaosScenario):
 
 
 class StopOrderScenario(ChaosScenario):
-    """Scenario 2: Stop nexus_ecom-order-1 while traffic hits gateway /api/v1/orders and order /healthz."""
+    """Scenario 2: Stop <project>-order-1 while traffic hits gateway /api/v1/orders and order /healthz."""
 
     name = "stop-order"
     title = "Tắt order"
@@ -371,7 +372,7 @@ class StopOrderScenario(ChaosScenario):
 
 
 class PromotionDbErrorScenario(ChaosScenario):
-    """Scenario 3: Isolate ONLY promotion_db in nexus_ecom-postgres-1 (never touch other DBs)."""
+    """Scenario 3: Isolate ONLY promotion_db in <project>-postgres-1 (never touch other DBs)."""
 
     name = "promotion-db-error"
     title = "Lỗi DB promotion"
@@ -452,7 +453,7 @@ class PromotionDbErrorScenario(ChaosScenario):
 
 
 class NatsOutageScenario(ChaosScenario):
-    """Scenario 4: Stop nexus_ecom-nats-1 cleanly so AIOps NATS probe and services detect broker loss."""
+    """Scenario 4: Stop <project>-nats-1 cleanly so AIOps NATS probe and services detect broker loss."""
 
     name = "nats-outage"
     title = "Mất NATS"
@@ -501,7 +502,7 @@ class NatsOutageScenario(ChaosScenario):
 
 
 class SearchHighCpuScenario(ChaosScenario):
-    """Scenario 5: High CPU on search (live nexus_ecom-search-1 or labeled e-test-search stand-in)."""
+    """Scenario 5: High CPU on search (live <project>-search-1 or labeled e-test-search stand-in)."""
 
     name = "search-high-cpu"
     title = "CPU cao ở search"
@@ -584,12 +585,78 @@ class SearchHighCpuScenario(ChaosScenario):
         return self.docker.wait_container_healthy(self.runtime.target_container, timeout=timeout)
 
 
+class MemoryExhaustionScenario(ChaosScenario):
+    """Scenario 6: Bounded memory pressure via hard-capped labeled stand-in container with auto-cleanup."""
+
+    name = "memory-pressure"
+    title = "Làm đầy bộ nhớ (giới hạn an toàn)"
+    target_service = "cart"
+    standin_name = "e-test-memory"
+    standin_image = "alpine:3.20"
+    MAX_SAFE_ALLOC_MB = 640
+    MAX_SAFE_DURATION_SECS = 300
+
+    def __init__(
+        self,
+        docker: DockerOps,
+        endpoints: ChaosEndpoints,
+        *,
+        alloc_mb: int = 544,
+        mem_limit_mb: int = 640,
+        max_duration_secs: int = 180,
+        log_stream: Optional[TextIO] = None,
+    ) -> None:
+        super().__init__(docker, endpoints, log_stream=log_stream)
+        self.alloc_mb = max(64, min(alloc_mb, self.MAX_SAFE_ALLOC_MB))
+        self.mem_limit_mb = max(self.alloc_mb + 64, min(mem_limit_mb, self.MAX_SAFE_ALLOC_MB + 128))
+        self.max_duration_secs = max(30, min(max_duration_secs, self.MAX_SAFE_DURATION_SECS))
+
+    def prepare(self) -> None:
+        self.runtime.target_container = self.standin_name
+        self.runtime.target_mode = "stand_in"
+        self.runtime.injection_method = "stand_in_bounded_tmpfs_memory"
+        self.runtime.details["alloc_mb"] = self.alloc_mb
+        self.runtime.details["mem_limit_mb"] = self.mem_limit_mb
+        self.runtime.details["max_duration_secs"] = self.max_duration_secs
+
+    def traffic_targets(self) -> list[TrafficTarget]:
+        gw_base = self.endpoints.gateway_url.rstrip("/")
+        return [
+            TrafficTarget(url=f"{gw_base}/healthz", interval_secs=2.0, workers=1, timeout_secs=3.0),
+        ]
+
+    def inject(self) -> None:
+        self.docker.start_memory_standin(
+            name=self.standin_name,
+            image=self.standin_image,
+            target_service=self.target_service,
+            alloc_mb=self.alloc_mb,
+            mem_limit_mb=self.mem_limit_mb,
+            max_duration_secs=self.max_duration_secs,
+        )
+
+    def cleanup(self) -> None:
+        self.docker.remove_container_force(self.standin_name)
+
+    def verify_recovered(self, timeout: float = 90.0) -> bool:
+        if self.docker.dry_run:
+            return True
+        deadline = time.monotonic() + min(timeout, 30.0)
+        while time.monotonic() < deadline:
+            if not self.docker.container_exists(self.standin_name):
+                return True
+            self.docker.remove_container_force(self.standin_name)
+            time.sleep(1.0)
+        return not self.docker.container_exists(self.standin_name)
+
+
 ALL_SCENARIO_NAMES: tuple[str, ...] = (
     "slow-payment",
     "stop-order",
     "promotion-db-error",
     "nats-outage",
     "search-high-cpu",
+    "memory-pressure",
 )
 
 SCENARIO_REGISTRY: dict[str, type[ChaosScenario]] = {
@@ -598,6 +665,7 @@ SCENARIO_REGISTRY: dict[str, type[ChaosScenario]] = {
     "promotion-db-error": PromotionDbErrorScenario,
     "nats-outage": NatsOutageScenario,
     "search-high-cpu": SearchHighCpuScenario,
+    "memory-pressure": MemoryExhaustionScenario,
 }
 
 

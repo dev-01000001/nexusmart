@@ -70,6 +70,14 @@ def parse_docker_port_output(raw: str) -> Optional[str]:
     return None
 
 
+DEFAULT_COMPOSE_PROJECT = "nexusmart"
+
+
+def default_compose_project() -> str:
+    """Resolve Docker Compose project name from COMPOSE_PROJECT_NAME, defaulting to 'nexusmart'."""
+    return (os.environ.get("COMPOSE_PROJECT_NAME") or "").strip() or DEFAULT_COMPOSE_PROJECT
+
+
 class DockerOps:
     """Safe wrapper around Docker Engine operations with dry-run support."""
 
@@ -78,15 +86,19 @@ class DockerOps:
         *,
         dry_run: bool = False,
         docker_socket: str = "/var/run/docker.sock",
-        compose_project: str = "nexus_ecom",
-        compose_network: str = "nexus_ecom_default",
+        compose_project: Optional[str] = None,
+        compose_network: Optional[str] = None,
         log_stream: Optional[TextIO] = None,
         run_fn: Optional[Callable[..., subprocess.CompletedProcess[str]]] = None,
     ) -> None:
         self.dry_run = dry_run
         self.docker_socket = docker_socket
-        self.compose_project = compose_project
-        self.compose_network = compose_network
+        self.compose_project = (compose_project or "").strip() or default_compose_project()
+        self.compose_network = (
+            compose_network
+            if compose_network is not None
+            else f"{self.compose_project}_default"
+        )
         self.log_stream = log_stream if log_stream is not None else sys.stderr
         self._run_fn = run_fn or subprocess.run
         self._socket_available = (
@@ -433,6 +445,48 @@ class DockerOps:
             f"--cpus={cpus}",
             "--label",
             "com.docker.compose.service=search",
+            "--label",
+            f"com.docker.compose.project={self.compose_project}",
+        ]
+        if self.compose_network:
+            args.extend(["--network", self.compose_network])
+        args.extend([image, "/bin/sh", "-c", script])
+        self.run_cli(args, check=True, timeout=60.0)
+
+    def start_memory_standin(
+        self,
+        *,
+        name: str = "e-test-memory",
+        image: str = "alpine:3.20",
+        target_service: str = "cart",
+        alloc_mb: int = 544,
+        mem_limit_mb: int = 640,
+        max_duration_secs: int = 180,
+    ) -> None:
+        """Spin up a hard-capped stand-in container that allocates bounded tmpfs memory and auto-cleans."""
+        self.remove_container_force(name)
+        script = (
+            "trap 'rm -f /chaos-mem/fill; exit 0' TERM INT; "
+            f"dd if=/dev/zero of=/chaos-mem/fill bs=1M count={alloc_mb} 2>/dev/null; "
+            f"sleep {max_duration_secs}; "
+            "rm -f /chaos-mem/fill"
+        )
+        self._log(
+            f"starting bounded memory stand-in {name} (image={image}, service={target_service}, "
+            f"project={self.compose_project}, alloc={alloc_mb}MiB, limit={mem_limit_mb}MiB, ttl={max_duration_secs}s)"
+        )
+        args = [
+            "run",
+            "-d",
+            "--pull=never",
+            "--name",
+            name,
+            f"--memory={mem_limit_mb}m",
+            f"--memory-swap={mem_limit_mb}m",
+            "--tmpfs",
+            f"/chaos-mem:rw,size={mem_limit_mb}m",
+            "--label",
+            f"com.docker.compose.service={target_service}",
             "--label",
             f"com.docker.compose.project={self.compose_project}",
         ]

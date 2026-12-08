@@ -307,7 +307,7 @@ class RcaExpectation:
 SCENARIO_RCA_EXPECTATIONS: dict[str, RcaExpectation] = {
     "slow-payment": RcaExpectation(
         expected_service="payment",
-        accepted_services=("payment", "payment-service", "nexus_ecom-payment-1"),
+        accepted_services=("payment", "payment-service", "nexusmart-payment-1"),
         expected_categories=(
             "latency_degradation",
             "high_latency",
@@ -318,7 +318,7 @@ SCENARIO_RCA_EXPECTATIONS: dict[str, RcaExpectation] = {
     ),
     "stop-order": RcaExpectation(
         expected_service="order",
-        accepted_services=("order", "order-service", "nexus_ecom-order-1"),
+        accepted_services=("order", "order-service", "nexusmart-order-1"),
         expected_categories=(
             "service_unavailable",
             "service_down",
@@ -334,7 +334,7 @@ SCENARIO_RCA_EXPECTATIONS: dict[str, RcaExpectation] = {
             "promotion-db",
             "promotion_db",
             "promotion-service",
-            "nexus_ecom-promotion-1",
+            "nexusmart-promotion-1",
         ),
         expected_categories=(
             "database_error",
@@ -347,7 +347,7 @@ SCENARIO_RCA_EXPECTATIONS: dict[str, RcaExpectation] = {
     ),
     "nats-outage": RcaExpectation(
         expected_service="nats",
-        accepted_services=("nats", "nats-broker", "message-broker", "nexus_ecom-nats-1"),
+        accepted_services=("nats", "nats-broker", "message-broker", "nexusmart-nats-1"),
         expected_categories=(
             "message_broker_outage",
             "broker_outage",
@@ -359,11 +359,22 @@ SCENARIO_RCA_EXPECTATIONS: dict[str, RcaExpectation] = {
     ),
     "search-high-cpu": RcaExpectation(
         expected_service="search",
-        accepted_services=("search", "search-service", "e-test-search", "nexus_ecom-search-1"),
+        accepted_services=("search", "search-service", "e-test-search", "nexusmart-search-1"),
         expected_categories=(
             "cpu_saturation",
             "high_cpu",
             "cpu_exhaustion",
+            "resource_saturation",
+        ),
+    ),
+    "memory-pressure": RcaExpectation(
+        expected_service="cart",
+        accepted_services=("cart", "cart-service", "e-test-memory", "nexusmart-cart-1"),
+        expected_categories=(
+            "memory_pressure",
+            "high_memory",
+            "memory_exhaustion",
+            "oom",
             "resource_saturation",
         ),
     ),
@@ -409,7 +420,9 @@ def evaluate_rca_match(
             reason="AIOps flagged insufficient_data=true",
         )
 
-    service_match = pred_svc in expectation.accepted_services
+    service_match = pred_svc in expectation.accepted_services or pred_svc.endswith(
+        f"-{expectation.expected_service}-1"
+    )
     if pred_cat:
         category_match = pred_cat in expectation.expected_categories
     else:
