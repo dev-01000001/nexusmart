@@ -37,12 +37,19 @@ var (
 	ErrForbidden       = errors.New("forbidden: access denied")
 	ErrNotFound        = errors.New("not found")
 	ErrInvalidArgument = errors.New("invalid argument")
+	ErrBannedContent   = errors.New("BANNED_CONTENT: Nội dung tin nhắn chứa từ khóa không được phép. Vui lòng chỉnh sửa và thử lại.")
 	ErrShopInactive    = errors.New("shop is not active")
 )
 
 // ShopChecker verifies that a target shop exists and is ACTIVE before creating a conversation.
 type ShopChecker interface {
 	VerifyActiveShop(ctx context.Context, shopID string) error
+}
+
+// BannedKeywordChecker checks text messages against active platform banned keywords (UC-A15),
+// distinguishing BLOCK rules (blocked=true) from REVIEW rules (reviewMatch=true).
+type BannedKeywordChecker interface {
+	CheckBannedKeyword(ctx context.Context, text string) (blocked bool, reviewMatch bool, err error)
 }
 
 // TicketStore abstracts single-use WebSocket ticket issuance and redemption.
@@ -122,6 +129,11 @@ func WithShopChecker(sc ShopChecker) Option {
 	return func(s *ChatService) { s.shopChecker = sc }
 }
 
+// WithBannedKeywordChecker configures platform banned-keyword moderation for text messages (UC-A15).
+func WithBannedKeywordChecker(bc BannedKeywordChecker) Option {
+	return func(s *ChatService) { s.bannedChecker = bc }
+}
+
 // WithSiteRootDomain configures the platform root domain for off-platform link warnings.
 func WithSiteRootDomain(domain string) Option {
 	return func(s *ChatService) { s.siteRootDomain = strings.TrimSpace(domain) }
@@ -168,6 +180,7 @@ type ChatService struct {
 	tickets        TicketStore
 	imgValidator   *validator.ImageValidator
 	shopChecker    ShopChecker
+	bannedChecker  BannedKeywordChecker
 	siteRootDomain string
 	metrics        *chatmetrics.Metrics
 	log            *slog.Logger
@@ -431,6 +444,38 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 		}
 		if utf8.RuneCountInString(body) > MaxBodyRunes {
 			return SendMessageOutput{}, fmt.Errorf("%w: text body exceeds %d characters", ErrInvalidArgument, MaxBodyRunes)
+		}
+		if s.bannedChecker != nil {
+			blocked, reviewMatch, checkErr := s.bannedChecker.CheckBannedKeyword(ctx, body)
+			if checkErr != nil {
+				// ponytail: fail-open when product service is unavailable so chat stays operational;
+				// surface degraded moderation via Warn log + chat_banned_keyword_checks_total{result="fail_open"}.
+				s.log.WarnContext(ctx, "banned keyword check failed; failing open",
+					slog.String("conversation_id", conv.ID),
+					slog.String("error", checkErr.Error()),
+				)
+				if s.metrics != nil {
+					s.metrics.BannedKeywordChecksTotal.WithLabelValues("fail_open").Inc()
+				}
+			} else if blocked {
+				s.log.WarnContext(ctx, "chat text message blocked by banned keyword rule",
+					slog.String("conversation_id", conv.ID),
+					slog.String("sender_id", claims.UserID()),
+				)
+				if s.metrics != nil {
+					s.metrics.BannedKeywordChecksTotal.WithLabelValues("blocked").Inc()
+				}
+				return SendMessageOutput{}, ErrBannedContent
+			} else if reviewMatch {
+				// UC-A15 step 2 distinguishes BLOCK ("chặn") vs REVIEW ("chờ duyệt"). Realtime chat has no
+				// moderator approval queue, so REVIEW-only matches are NOT blocked; track via metric only
+				// without logging raw message content.
+				if s.metrics != nil {
+					s.metrics.BannedKeywordChecksTotal.WithLabelValues("review_match").Inc()
+				}
+			} else if s.metrics != nil {
+				s.metrics.BannedKeywordChecksTotal.WithLabelValues("allowed").Inc()
+			}
 		}
 		if validator.DetectExternalContactWarning(body, s.siteRootDomain) {
 			if meta == nil {

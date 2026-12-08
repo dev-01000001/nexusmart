@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -27,6 +28,7 @@ import (
 	"github.com/nexusmart/core/services/chat/internal/grpcserver"
 	"github.com/nexusmart/core/services/chat/internal/hub"
 	chatmetrics "github.com/nexusmart/core/services/chat/internal/metrics"
+	"github.com/nexusmart/core/services/chat/internal/productclient"
 	"github.com/nexusmart/core/services/chat/internal/service"
 	"github.com/nexusmart/core/services/chat/internal/store"
 	"github.com/nexusmart/core/services/chat/internal/ticket"
@@ -70,16 +72,26 @@ func run() error {
 		_ = shutdownTelemetry(shutCtx)
 	}()
 
+	if err := cfg.Validate(); err != nil {
+		log.Error("invalid chat configuration", slog.String("error", err.Error()))
+		return err
+	}
+
 	jwtMgr, err := auth.NewUserVerifier(cfg.UserJWTPublicJWKS, cfg.AllowDevKeys)
 	if err != nil {
 		log.Error("failed to init user JWT verifier", slog.String("error", err.Error()))
 		return err
 	}
 
-	svcMgr, err := auth.NewServiceVerifier(cfg.ServicePublicJWKS, cfg.AllowDevKeys)
+	cm := chatmetrics.New(prometheus.DefaultRegisterer)
+
+	svcMgr, bannedChecker, closeProductClient, err := initServiceAuthAndBannedKeywordChecker(cfg, cm, log)
 	if err != nil {
-		log.Error("failed to init service JWT verifier", slog.String("error", err.Error()))
+		log.Error("failed to init service JWT manager / product moderation client", slog.String("error", err.Error()))
 		return err
+	}
+	if closeProductClient != nil {
+		defer func() { _ = closeProductClient() }()
 	}
 	if err := auth.CheckDisjointKids(jwtMgr, svcMgr); err != nil {
 		log.Error("JWT key separation validation failed", slog.String("error", err.Error()))
@@ -117,7 +129,6 @@ func run() error {
 	}
 
 	red := metrics.NewRED(cfg.ServiceName, prometheus.DefaultRegisterer)
-	cm := chatmetrics.New(prometheus.DefaultRegisterer)
 
 	chatHub := hub.New(rdb, cfg.InstanceID, cm, log)
 	hubCtx, hubCancel := context.WithCancel(ctx)
@@ -157,6 +168,9 @@ func run() error {
 		service.WithMetrics(cm),
 		service.WithOutboxEnabled(cfg.NATSURL != ""),
 	)
+	if bannedChecker != nil {
+		svcOpts = append(svcOpts, service.WithBannedKeywordChecker(bannedChecker))
+	}
 	if cfg.UserGRPCAddr != "" {
 		uc, ucErr := userclient.New(cfg.UserGRPCAddr, cfg.ServiceName)
 		if ucErr != nil {
@@ -306,6 +320,64 @@ func run() error {
 	}
 	log.Info("chat service stopped cleanly")
 	return nil
+}
+
+func initServiceAuthAndBannedKeywordChecker(
+	cfg config.Config,
+	cm *chatmetrics.Metrics,
+	log *slog.Logger,
+) (*auth.Manager, service.BannedKeywordChecker, func() error, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, nil, nil, err
+	}
+	hasKey := strings.TrimSpace(cfg.ServiceJWTPrivateKey) != ""
+	hasProductAddr := strings.TrimSpace(cfg.ProductGRPCAddr) != ""
+
+	var (
+		svcMgr *auth.Manager
+		err    error
+	)
+	if hasKey {
+		svcMgr, err = auth.NewServiceManager(
+			productclient.InternalServiceName,
+			cfg.ServiceJWTPrivateKey,
+			cfg.ServicePublicJWKS,
+			auth.ServiceTokenTTL,
+			cfg.AllowDevKeys,
+		)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("init service JWT manager: %w", err)
+		}
+	} else {
+		svcMgr, err = auth.NewServiceVerifier(cfg.ServicePublicJWKS, cfg.AllowDevKeys)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("init service JWT verifier: %w", err)
+		}
+	}
+
+	if !hasKey || !hasProductAddr {
+		if log != nil {
+			log.Warn("banned keyword moderation disabled: missing SERVICE_JWT_PRIVATE_KEY or PRODUCT_GRPC_ADDR",
+				slog.Bool("has_service_key", hasKey),
+				slog.Bool("has_product_addr", hasProductAddr),
+				slog.String("app_env", cfg.AppEnv),
+			)
+		}
+		return svcMgr, nil, nil, nil
+	}
+
+	pc, err := productclient.New(
+		cfg.ProductGRPCAddr,
+		cfg.ServiceName,
+		svcMgr,
+		cfg.BannedKeywordsCacheTTL,
+		productclient.WithLogger(log),
+		productclient.WithMetrics(cm),
+	)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("init product banned keyword client: %w", err)
+	}
+	return svcMgr, pc, pc.Close, nil
 }
 
 func connectNATS(ctx context.Context, natsURL, streamName string, log *slog.Logger) (*nats.Conn, nats.JetStreamContext, error) {

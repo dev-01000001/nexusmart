@@ -17,4 +17,5 @@ pdb:
   enabled: false
 
 config:
+  APP_ENV: "staging"
   LOG_LEVEL: "info"

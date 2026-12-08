@@ -677,13 +677,16 @@ services:
       NATS_URL: ${NATS_URL:-nats://nats:4222}
       NATS_STREAM: ${NATS_STREAM:-NEXUSMART}
       USER_GRPC_ADDR: user:50051
+      PRODUCT_GRPC_ADDR: product:50052
       SITE_ROOT_DOMAIN: ${SITE_ROOT_DOMAIN:-nexusmart.localhost}
       USER_JWT_PUBLIC_JWKS: ${USER_JWT_PUBLIC_JWKS:?USER_JWT_PUBLIC_JWKS is required}
+      SERVICE_JWT_PRIVATE_KEY: ${CHAT_SERVICE_JWT_PRIVATE_KEY:?CHAT_SERVICE_JWT_PRIVATE_KEY is required}
       SERVICE_PUBLIC_JWKS: ${SERVICE_PUBLIC_JWKS:?SERVICE_PUBLIC_JWKS is required}
       CHAT_WS_TICKET_SECRET: ${CHAT_WS_TICKET_SECRET:?CHAT_WS_TICKET_SECRET is required}
       ALLOW_DEV_KEYS: ${ALLOW_DEV_KEYS:-false}
       CHAT_WS_TICKET_TTL: ${CHAT_WS_TICKET_TTL:-60s}
       CHAT_WS_ALLOWED_ORIGINS: ${CHAT_WS_ALLOWED_ORIGINS:-}
+      CHAT_BANNED_KEYWORDS_CACHE_TTL: ${CHAT_BANNED_KEYWORDS_CACHE_TTL:-5m}
       CHAT_IMAGE_MAX_BYTES: ${CHAT_IMAGE_MAX_BYTES:-5242880}
       CHAT_IMAGE_VALIDATE_MODE: ${CHAT_IMAGE_VALIDATE_MODE:-hybrid}
       # Allow platform-served media (gateway:8080 for compose/e2e, SITE_ROOT_DOMAIN for storefront);
@@ -702,6 +705,8 @@ services:
       nats:
         condition: service_healthy
       user:
+        condition: service_healthy
+      product:
         condition: service_healthy
       otel-collector:
         condition: service_started

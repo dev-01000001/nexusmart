@@ -531,6 +531,8 @@ func classifyFrameError(err error) (string, string) {
 		return "FORBIDDEN", "Bạn không có quyền thao tác trên hội thoại này."
 	case errors.Is(err, service.ErrNotFound), errors.Is(err, store.ErrNotFound):
 		return "NOT_FOUND", "Không tìm thấy hội thoại hoặc tin nhắn tương ứng."
+	case errors.Is(err, service.ErrBannedContent):
+		return "BANNED_CONTENT", "Nội dung tin nhắn chứa từ khóa không được phép. Vui lòng chỉnh sửa và thử lại."
 	case errors.Is(err, service.ErrInvalidArgument),
 		errors.Is(err, store.ErrInvalidArgument),
 		errors.Is(err, store.ErrInvalidCursor),

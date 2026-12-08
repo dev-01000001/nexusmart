@@ -173,6 +173,50 @@ class TestO3CicdAndHelm(unittest.TestCase):
         self.assertIsNone(aiops_prod["pdb"]["minAvailable"])
         self.assertEqual(aiops_prod["pdb"]["maxUnavailable"], 1)
 
+    def test_chat_helm_chart_configures_product_grpc_app_env_and_chat_secret(self) -> None:
+        helm_bin = pathlib.Path.home() / ".local" / "bin" / "helm"
+        helm_cmd = str(helm_bin) if helm_bin.is_file() else "helm"
+        for env_name, expected_app_env in (("staging", "staging"), ("production", "production")):
+            rendered = subprocess.check_output(
+                [
+                    helm_cmd,
+                    "template",
+                    "chat",
+                    str(HELM_DIR / "chat"),
+                    "-f",
+                    str(HELM_DIR / "chat" / f"values-{env_name}.yaml"),
+                ],
+                text=True,
+                timeout=20,
+            )
+            docs = [d for d in yaml.safe_load_all(rendered) if d]
+            cm = next(d for d in docs if d.get("kind") == "ConfigMap")
+            dep = next(d for d in docs if d.get("kind") == "Deployment")
+            cm_data = cm["data"]
+            self.assertEqual(
+                cm_data.get("PRODUCT_GRPC_ADDR"),
+                "product:50052",
+                f"chat ({env_name}) ConfigMap must point PRODUCT_GRPC_ADDR to product:50052",
+            )
+            self.assertEqual(
+                cm_data.get("APP_ENV"),
+                expected_app_env,
+                f"chat ({env_name}) ConfigMap must set APP_ENV={expected_app_env}",
+            )
+            self.assertTrue(
+                cm_data.get("CHAT_BANNED_KEYWORDS_CACHE_TTL"),
+                f"chat ({env_name}) ConfigMap should configure CHAT_BANNED_KEYWORDS_CACHE_TTL",
+            )
+            env_from = dep["spec"]["template"]["spec"]["containers"][0]["envFrom"]
+            secret_refs = [item["secretRef"] for item in env_from if "secretRef" in item]
+            self.assertTrue(
+                any(
+                    sr.get("name") == "nexusmart-chat-secret" and sr.get("optional") is False
+                    for sr in secret_refs
+                ),
+                f"chat ({env_name}) Deployment must mount nexusmart-chat-secret (optional: false), got {secret_refs}",
+            )
+
     def test_smoke_test_script_passes_on_healthy_and_fails_on_broken_read_flow(self) -> None:
         script = SCRIPTS_DIR / "smoke-test.sh"
         self.assertTrue(script.is_file(), "deploy/k8s/scripts/smoke-test.sh must exist")

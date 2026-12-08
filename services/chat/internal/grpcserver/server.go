@@ -370,6 +370,8 @@ func mapError(err error) error {
 		return status.Error(codes.PermissionDenied, err.Error())
 	case errors.Is(err, service.ErrNotFound), errors.Is(err, store.ErrNotFound):
 		return status.Error(codes.NotFound, err.Error())
+	case errors.Is(err, service.ErrBannedContent):
+		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, service.ErrInvalidArgument),
 		errors.Is(err, store.ErrInvalidArgument),
 		errors.Is(err, store.ErrInvalidCursor),

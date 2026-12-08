@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import stat
@@ -31,6 +32,7 @@ BASE_PROD_ENV = {
     "SHIPPING_SERVICE_JWT_PRIVATE_KEY": "prod-shipping-svc-seed-material-04",
     "NOTIFICATION_SERVICE_JWT_PRIVATE_KEY": "prod-notification-svc-seed-material-05",
     "SEARCH_SERVICE_JWT_PRIVATE_KEY": "prod-search-svc-seed-material-06",
+    "CHAT_SERVICE_JWT_PRIVATE_KEY": "prod-chat-svc-seed-material-08",
     "CHAT_WS_TICKET_SECRET": "ProdChatWsTicketHmacSecret_2026_99",
     "ADMIN_BOOTSTRAP_PASSWORD": "ProdAdminStrongPassword_2026!",
     "BANK_ACCOUNT_KEY": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
@@ -161,6 +163,44 @@ class TestCreateSecretsProdCarrierTokens(unittest.TestCase):
             "SERVICE_JWT_PRIVATE_KEY=prod-product-svc-seed-material-07",
             product_secret,
         )
+        chat_secret = secrets.get("nexusmart-chat-secret", "")
+        self.assertIn(
+            "SERVICE_JWT_PRIVATE_KEY=prod-chat-svc-seed-material-08",
+            chat_secret,
+        )
+
+    def test_production_fails_when_chat_service_jwt_private_key_missing(self) -> None:
+        env = {
+            **BASE_PROD_ENV,
+            "GHN_TOKEN": "prod-ghn-live-token-2026-abc",
+            "GHTK_TOKEN": "prod-ghtk-live-token-2026-xyz",
+        }
+        env.pop("CHAT_SERVICE_JWT_PRIVATE_KEY")
+        res, secrets = self._run_script("nexusmart-production", env)
+        self.assertNotEqual(
+            res.returncode,
+            0,
+            "create-secrets.sh nexusmart-production must fail when CHAT_SERVICE_JWT_PRIVATE_KEY is unset",
+        )
+        self.assertIn("CHAT_SERVICE_JWT_PRIVATE_KEY", res.stderr)
+        self.assertEqual(secrets, {}, "no secrets should be applied when validation fails")
+
+    def test_production_rejects_dev_placeholder_chat_service_jwt_private_key(self) -> None:
+        env = {
+            **BASE_PROD_ENV,
+            "GHN_TOKEN": "prod-ghn-live-token-2026-abc",
+            "GHTK_TOKEN": "prod-ghtk-live-token-2026-xyz",
+            # Dev seed committed in .env.example must be rejected in production.
+            "CHAT_SERVICE_JWT_PRIVATE_KEY": "BbgrPtBINHZVo3CoHH8ryf2qIoYPzUITIhG9l60Nm4Y",
+        }
+        res, secrets = self._run_script("nexusmart-production", env)
+        self.assertNotEqual(
+            res.returncode,
+            0,
+            "create-secrets.sh nexusmart-production must reject .env.example dev key for chat",
+        )
+        self.assertIn("CHAT_SERVICE_JWT_PRIVATE_KEY", res.stderr)
+        self.assertEqual(secrets, {})
 
     def test_production_fails_when_product_service_jwt_private_key_missing(self) -> None:
         env = {
@@ -211,6 +251,22 @@ class TestCreateSecretsProdCarrierTokens(unittest.TestCase):
         self.assertTrue(
             product_lines.get("SERVICE_JWT_PRIVATE_KEY"),
             "staging nexusmart-product-secret must contain generated SERVICE_JWT_PRIVATE_KEY",
+        )
+        chat_lines = dict(
+            line.split("=", 1)
+            for line in secrets.get("nexusmart-chat-secret", "").splitlines()
+            if "=" in line
+        )
+        self.assertTrue(
+            chat_lines.get("SERVICE_JWT_PRIVATE_KEY"),
+            "staging nexusmart-chat-secret must contain generated SERVICE_JWT_PRIVATE_KEY",
+        )
+        product_jwks = json.loads(product_lines.get("SERVICE_PUBLIC_JWKS", "{}"))
+        kids = {k.get("kid") for k in product_jwks.get("keys", [])}
+        self.assertIn(
+            "chat-service",
+            kids,
+            f"product SERVICE_PUBLIC_JWKS must contain chat-service public key, got kids={kids}",
         )
 
 

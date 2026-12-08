@@ -101,12 +101,15 @@ ingress:
 # Non-secret configuration rendered into ConfigMap (separated from image).
 config:
   SERVICE_NAME: "chat"
+  APP_ENV: "development"
   HTTP_PORT: "8090"
   GRPC_PORT: "50060"
   REDIS_ADDR: "redis:6379"
   NATS_URL: "nats://nats:4222"
   NATS_STREAM: "NEXUSMART"
   USER_GRPC_ADDR: "user:50051"
+  PRODUCT_GRPC_ADDR: "product:50052"
+  CHAT_BANNED_KEYWORDS_CACHE_TTL: "5m"
   SITE_ROOT_DOMAIN: "nexusmart.localhost"
   OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"
   OTEL_EXPORTER_OTLP_INSECURE: "true"

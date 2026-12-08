@@ -18,5 +18,6 @@ pdb:
   minAvailable: 1
 
 config:
+  APP_ENV: "production"
   SITE_ROOT_DOMAIN: "nexusmart.vn"
   LOG_LEVEL: "info"
