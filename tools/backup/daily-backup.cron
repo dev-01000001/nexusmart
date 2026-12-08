@@ -3,7 +3,7 @@
 # Install on a host running Docker Compose:
 #   1. Create persistent backup and log directories owned by the operator user:
 #        mkdir -p /var/backups/nexusmart /var/log/nexusmart
-#   2. Adjust REPO_DIR, PG_CONTAINER, and PG_USER below, then install via:
+#   2. Adjust REPO_DIR, COMPOSE_PROJECT_NAME (e.g. nexusmart / nexusmart-prod), and PG_USER below, then install via:
 #        crontab -e   # or copy into /etc/cron.d/nexusmart-backup (add user column)
 #
 SHELL=/bin/bash
@@ -11,7 +11,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 REPO_DIR=/opt/nexusmart
 BACKUP_DIR=/var/backups/nexusmart
-PG_CONTAINER=nexus_ecom-postgres-1
+COMPOSE_PROJECT_NAME=nexusmart
 PG_USER=nexusmart
 RETENTION_DAYS=7
 

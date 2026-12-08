@@ -9,11 +9,19 @@ umask 077
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-PG_CONTAINER="${PG_CONTAINER:-nexus_ecom-postgres-1}"
+COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-nexusmart}"
+PG_CONTAINER="${PG_CONTAINER:-${COMPOSE_PROJECT_NAME}-postgres-1}"
 PG_HOST="${PG_HOST:-}"
 PG_PORT="${PG_PORT:-5432}"
 PG_USER="${PG_USER:-nexusmart}"
 PG_DATABASES="${PG_DATABASES:-}"
+SEARCH_PG_CONTAINER="${SEARCH_PG_CONTAINER:-${COMPOSE_PROJECT_NAME}-search-postgres-1}"
+SEARCH_PG_CONTAINER_EXPLICIT="false"
+SEARCH_PG_HOST="${SEARCH_PG_HOST:-}"
+SEARCH_PG_PORT="${SEARCH_PG_PORT:-5432}"
+SEARCH_PG_DB="${SEARCH_PG_DB:-search_db}"
+INCLUDE_SEARCH_DB="${INCLUDE_SEARCH_DB:-true}"
+REQUIRE_SEARCH_DB="${REQUIRE_SEARCH_DB:-false}"
 BACKUP_DIR="${BACKUP_DIR:-/tmp/nexusmart-backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-7}"
 DUMP_FORMAT="${DUMP_FORMAT:-custom}"
@@ -30,7 +38,11 @@ usage() {
 Usage: backup.sh [options]
 
 Options:
-  --container <name>       Target Postgres Docker container (default: nexus_ecom-postgres-1)
+  --container <name>       Target Postgres Docker container (default: ${COMPOSE_PROJECT_NAME:-nexusmart}-postgres-1)
+  --search-container <n>   Dedicated pgvector Postgres container for search_db (default: ${COMPOSE_PROJECT_NAME:-nexusmart}-search-postgres-1)
+  --search-host <host>     Direct host for search_db Postgres (overrides --search-container)
+  --search-port <port>     Direct port for search_db Postgres (default: 5432)
+  --no-search-db           Skip dedicated search-postgres backup
   --direct                 Use local psql/pg_dump over PGHOST/PGPORT instead of docker exec
   --user <user>            PostgreSQL role (default: nexusmart)
   --databases "<db1 db2>"  Space-separated DB list override (default: discover all non-system DBs)
@@ -47,7 +59,8 @@ Options:
   -h, --help               Show this help
 
 Environment variables:
-  PG_CONTAINER, PG_HOST, PG_PORT, PG_USER, PGPASSWORD, PG_DATABASES,
+  COMPOSE_PROJECT_NAME, PG_CONTAINER, PG_HOST, PG_PORT, PG_USER, PGPASSWORD, PG_DATABASES,
+  SEARCH_PG_CONTAINER, SEARCH_PG_HOST, SEARCH_PG_PORT, SEARCH_PG_DB, INCLUDE_SEARCH_DB, REQUIRE_SEARCH_DB,
   BACKUP_DIR, RETENTION_DAYS, DUMP_FORMAT, INCLUDE_GLOBALS,
   UPLOAD_S3, BACKUP_S3_BUCKET, BACKUP_S3_ENDPOINT, BACKUP_S3_PREFIX,
   BACKUP_ENCRYPTION_KEY_FILE
@@ -69,6 +82,26 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 ]] || die "--container requires an argument"
       PG_CONTAINER="$2"
       shift 2
+      ;;
+    --search-container)
+      [[ $# -ge 2 ]] || die "--search-container requires an argument"
+      SEARCH_PG_CONTAINER="$2"
+      SEARCH_PG_CONTAINER_EXPLICIT="true"
+      shift 2
+      ;;
+    --search-host)
+      [[ $# -ge 2 ]] || die "--search-host requires an argument"
+      SEARCH_PG_HOST="$2"
+      shift 2
+      ;;
+    --search-port)
+      [[ $# -ge 2 ]] || die "--search-port requires an argument"
+      SEARCH_PG_PORT="$2"
+      shift 2
+      ;;
+    --no-search-db)
+      INCLUDE_SEARCH_DB="false"
+      shift
       ;;
     --direct)
       PG_CONTAINER=""
@@ -178,21 +211,29 @@ if [[ -n "$PG_HOST" || -z "$PG_CONTAINER" ]]; then
   PG_HOST="${PG_HOST:-127.0.0.1}"
 fi
 
-# Wrappers execute strictly read-only client commands against the source Postgres.
-run_psql() {
-  if [[ "$USE_DOCKER" == "true" ]]; then
-    docker exec -i "$PG_CONTAINER" psql -U "$PG_USER" "$@"
+# Wrappers execute strictly read-only client commands against a source Postgres instance.
+run_psql_target() {
+  local use_docker="$1" container="$2" host="$3" port="$4"
+  shift 4
+  if [[ "$use_docker" == "true" ]]; then
+    docker exec -i "$container" psql -U "$PG_USER" "$@"
   else
-    psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" "$@"
+    psql -h "$host" -p "$port" -U "$PG_USER" "$@"
   fi
 }
 
-run_pg_dump() {
-  if [[ "$USE_DOCKER" == "true" ]]; then
-    docker exec "$PG_CONTAINER" pg_dump -U "$PG_USER" "$@"
+run_pg_dump_target() {
+  local use_docker="$1" container="$2" host="$3" port="$4"
+  shift 4
+  if [[ "$use_docker" == "true" ]]; then
+    docker exec "$container" pg_dump -U "$PG_USER" "$@"
   else
-    pg_dump -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" "$@"
+    pg_dump -h "$host" -p "$port" -U "$PG_USER" "$@"
   fi
+}
+
+run_psql() {
+  run_psql_target "$USE_DOCKER" "$PG_CONTAINER" "$PG_HOST" "$PG_PORT" "$@"
 }
 
 run_pg_dumpall() {
@@ -323,17 +364,21 @@ ORDER BY n.nspname, c.relname;
 SQL
 )"
 
+TOTAL_DBS=0
 TOTAL_TABLES=0
 TOTAL_ROWS=0
+SEARCH_SOURCE=""
 START_EPOCH="$(date +%s)"
 
-for db in "${DATABASES[@]}"; do
+backup_one_db() {
+  local use_docker="$1" container="$2" host="$3" port="$4" db="$5"
+  local db_start dump_name snap_id db_tables db_rows tbl cnt dump_bytes db_elapsed
   db_start="$(date +%s)"
 
   # Hold a REPEATABLE READ READ ONLY transaction and export its MVCC snapshot so
   # pg_dump and exact per-table SELECT count(*) read the exact same point in time.
   coproc PSQL_SNAP {
-    run_psql -d "$db" -X -q -v ON_ERROR_STOP=1 -At
+    run_psql_target "$use_docker" "$container" "$host" "$port" -d "$db" -X -q -v ON_ERROR_STOP=1 -At
   }
   ACTIVE_SNAP_PID="$PSQL_SNAP_PID"
   exec 3>&"${PSQL_SNAP[1]}" 4<&"${PSQL_SNAP[0]}"
@@ -348,10 +393,10 @@ for db in "${DATABASES[@]}"; do
 
   if [[ "$DUMP_FORMAT" == "custom" ]]; then
     dump_name="${db}.dump"
-    run_pg_dump -d "$db" --snapshot="$snap_id" --format=custom --compress=6 > "${STAGING_DIR}/${dump_name}"
+    run_pg_dump_target "$use_docker" "$container" "$host" "$port" -d "$db" --snapshot="$snap_id" --format=custom --compress=6 > "${STAGING_DIR}/${dump_name}"
   else
     dump_name="${db}.sql.gz"
-    run_pg_dump -d "$db" --snapshot="$snap_id" --format=plain | gzip -6 > "${STAGING_DIR}/${dump_name}"
+    run_pg_dump_target "$use_docker" "$container" "$host" "$port" -d "$db" --snapshot="$snap_id" --format=plain | gzip -6 > "${STAGING_DIR}/${dump_name}"
   fi
   CHECKSUM_FILES+=("$dump_name")
 
@@ -373,11 +418,42 @@ for db in "${DATABASES[@]}"; do
 
   dump_bytes="$(wc -c < "${STAGING_DIR}/${dump_name}")"
   db_elapsed=$(( $(date +%s) - db_start ))
+  TOTAL_DBS=$((TOTAL_DBS + 1))
   TOTAL_TABLES=$((TOTAL_TABLES + db_tables))
   TOTAL_ROWS=$((TOTAL_ROWS + db_rows))
 
   log "Backed up ${db} -> ${dump_name} (${dump_bytes} bytes, ${db_tables} tables, ${db_rows} rows, ${db_elapsed}s)"
+}
+
+has_search_db="false"
+for db in "${DATABASES[@]}"; do
+  if [[ "$db" == "$SEARCH_PG_DB" ]]; then
+    has_search_db="true"
+  fi
+  backup_one_db "$USE_DOCKER" "$PG_CONTAINER" "$PG_HOST" "$PG_PORT" "$db"
 done
+
+# Back up the dedicated pgvector search-postgres container (search_db) unless skipped or already included.
+if [[ "$INCLUDE_SEARCH_DB" == "true" && -z "$PG_DATABASES" && "$has_search_db" == "false" ]]; then
+  if ! [[ "$SEARCH_PG_DB" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+    die "Refusing unsafe SEARCH_PG_DB name '$SEARCH_PG_DB'"
+  fi
+  if [[ -n "$SEARCH_PG_HOST" ]]; then
+    SEARCH_SOURCE="${SEARCH_PG_HOST}:${SEARCH_PG_PORT}"
+    log "Backing up dedicated search database '${SEARCH_PG_DB}' from ${SEARCH_SOURCE}"
+    backup_one_db "false" "" "$SEARCH_PG_HOST" "$SEARCH_PG_PORT" "$SEARCH_PG_DB"
+  elif [[ "$USE_DOCKER" == "true" && -n "$SEARCH_PG_CONTAINER" ]]; then
+    if [[ "$(docker inspect -f '{{.State.Running}}' "$SEARCH_PG_CONTAINER" 2>/dev/null || true)" == "true" ]]; then
+      SEARCH_SOURCE="docker:${SEARCH_PG_CONTAINER}"
+      log "Backing up dedicated search database '${SEARCH_PG_DB}' from ${SEARCH_SOURCE}"
+      backup_one_db "true" "$SEARCH_PG_CONTAINER" "" "" "$SEARCH_PG_DB"
+    elif [[ "$REQUIRE_SEARCH_DB" == "true" || "$SEARCH_PG_CONTAINER_EXPLICIT" == "true" ]]; then
+      die "Dedicated search Postgres container '${SEARCH_PG_CONTAINER}' is not running"
+    else
+      log "WARN: Dedicated search Postgres container '${SEARCH_PG_CONTAINER}' is not running; skipping ${SEARCH_PG_DB} (set REQUIRE_SEARCH_DB=true to fail)"
+    fi
+  fi
+fi
 
 CHECKSUM_FILES+=("manifest.tsv")
 
@@ -393,8 +469,9 @@ TIMESTAMP=${TIMESTAMP}
 PG_VERSION=${PG_VERSION}
 DUMP_FORMAT=${DUMP_FORMAT}
 SOURCE=${SOURCE_DESC}
+SEARCH_SOURCE=${SEARCH_SOURCE}
 PG_USER=${PG_USER}
-DB_COUNT=${#DATABASES[@]}
+DB_COUNT=${TOTAL_DBS}
 TOTAL_TABLES=${TOTAL_TABLES}
 TOTAL_ROWS=${TOTAL_ROWS}
 EOF
@@ -405,7 +482,7 @@ STAGING_DIR=""
 ln -sfn "$TIMESTAMP" "${BACKUP_DIR}/latest"
 
 TOTAL_ELAPSED=$(( $(date +%s) - START_EPOCH ))
-log "Snapshot complete: ${SNAPSHOT_DIR} (${#DATABASES[@]} DBs, ${TOTAL_TABLES} tables, ${TOTAL_ROWS} rows, ${TOTAL_ELAPSED}s)"
+log "Snapshot complete: ${SNAPSHOT_DIR} (${TOTAL_DBS} DBs, ${TOTAL_TABLES} tables, ${TOTAL_ROWS} rows, ${TOTAL_ELAPSED}s)"
 
 # Retention policy: prune completed timestamped snapshots older than RETENTION_DAYS.
 if [[ "$RETENTION_DAYS" -gt 0 ]]; then

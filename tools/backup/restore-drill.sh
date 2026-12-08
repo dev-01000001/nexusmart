@@ -11,31 +11,40 @@
 #   5. Print a summary table and exit 0 ONLY if checksums, restores, and 100% of
 #      table row counts match exactly.
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 BACKUP_DIR="${BACKUP_DIR:-/tmp/nexusmart-backups}"
 RESTORE_CONTAINER="${RESTORE_CONTAINER:-f-test-restore-pg}"
-PG_IMAGE="${PG_IMAGE:-postgres:16-alpine}"
+PG_IMAGE="${PG_IMAGE:-pgvector/pgvector:0.8.7-pg16}"
 RESTORE_USER="${RESTORE_USER:-nexusmart}"
+RESTORE_S3_URI="${RESTORE_S3_URI:-}"
+BACKUP_S3_ENDPOINT="${BACKUP_S3_ENDPOINT:-}"
+BACKUP_ENCRYPTION_KEY_FILE="${BACKUP_ENCRYPTION_KEY_FILE:-}"
+VERIFY_ARCHIVE_ONLY="false"
 RUN_FRESH="false"
 SNAPSHOT_DIR=""
 
 usage() {
   cat <<'EOF'
-Usage: restore-drill.sh [options] [snapshot_dir]
+Usage: restore-drill.sh [options] [snapshot_dir_or_enc_archive]
 
 Options:
-  --fresh                Run backup.sh first into BACKUP_DIR, then drill the new snapshot
-  --backup-dir <dir>     Backup root directory used to find latest snapshot (default: /tmp/nexusmart-backups)
-  --container <name>     Isolated temporary container name (default: f-test-restore-pg)
-  --image <image>        Postgres image for restore container (default: postgres:16-alpine;
-                         use pgvector/pgvector:0.8.7-pg16 when snapshots include pgvector DBs)
-  --user <user>          PostgreSQL superuser inside temporary container (default: nexusmart)
-  -h, --help             Show this help
+  --fresh                   Run backup.sh first into BACKUP_DIR, then drill the new snapshot
+  --backup-dir <dir>        Backup root directory used to find latest snapshot (default: /tmp/nexusmart-backups)
+  --container <name>        Isolated temporary container name (default: f-test-restore-pg)
+  --image <image>           Postgres image for restore container (default: pgvector/pgvector:0.8.7-pg16)
+  --user <user>             PostgreSQL superuser inside temporary container (default: nexusmart)
+  --from-s3 <s3://...>      Download snapshot directory or .tar.gz.enc archive from S3/SeaweedFS before restoring
+  --s3-endpoint <url>       Custom S3 endpoint URL (env: BACKUP_S3_ENDPOINT)
+  --decrypt-key-file <file> Passphrase file to verify HMAC-SHA256 & decrypt .tar.gz.enc (env: BACKUP_ENCRYPTION_KEY_FILE)
+  --verify-archive-only     Verify S3 download, HMAC-SHA256, decryption, SHA256SUMS & manifest without starting Postgres
+  -h, --help                Show this help
 
 Environment variables:
-  BACKUP_DIR, RESTORE_CONTAINER, PG_IMAGE, RESTORE_USER
+  BACKUP_DIR, RESTORE_CONTAINER, PG_IMAGE, RESTORE_USER,
+  RESTORE_S3_URI, BACKUP_S3_ENDPOINT, BACKUP_ENCRYPTION_KEY_FILE
 EOF
 }
 
@@ -89,6 +98,25 @@ while [[ $# -gt 0 ]]; do
       RESTORE_USER="$2"
       shift 2
       ;;
+    --from-s3)
+      [[ $# -ge 2 ]] || die "--from-s3 requires an argument"
+      RESTORE_S3_URI="$2"
+      shift 2
+      ;;
+    --s3-endpoint)
+      [[ $# -ge 2 ]] || die "--s3-endpoint requires an argument"
+      BACKUP_S3_ENDPOINT="$2"
+      shift 2
+      ;;
+    --decrypt-key-file)
+      [[ $# -ge 2 ]] || die "--decrypt-key-file requires an argument"
+      BACKUP_ENCRYPTION_KEY_FILE="$2"
+      shift 2
+      ;;
+    --verify-archive-only)
+      VERIFY_ARCHIVE_ONLY="true"
+      shift
+      ;;
     -h|--help)
       usage
       exit 0
@@ -106,13 +134,110 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-command -v docker >/dev/null 2>&1 || die "docker CLI not found in PATH"
+if [[ "$VERIFY_ARCHIVE_ONLY" != "true" ]]; then
+  command -v docker >/dev/null 2>&1 || die "docker CLI not found in PATH"
+fi
 command -v sha256sum >/dev/null 2>&1 || die "sha256sum not found in PATH"
 
+DRILL_START_MS="$(now_ms)"
+STARTED_CONTAINER="false"
+TMP_DIR="$(mktemp -d -t nexusmart-restore-drill.XXXXXX)"
+chmod 700 "$TMP_DIR"
+
+cleanup() {
+  local rc=$?
+  if [[ "$STARTED_CONTAINER" == "true" ]]; then
+    log "Cleaning up temporary container ${RESTORE_CONTAINER}..."
+    docker rm -f "$RESTORE_CONTAINER" >/dev/null 2>&1 || true
+  fi
+  if [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]]; then
+    rm -rf "$TMP_DIR"
+  fi
+  exit "$rc"
+}
+trap cleanup EXIT INT TERM
+
+decrypt_and_extract_archive() {
+  local enc_archive="$1"
+  local enc_dir enc_base enc_sha enc_hmac hmac_key_hex expected_hmac actual_hmac tar_plain extract_dir
+  [[ -f "$enc_archive" ]] || die "Encrypted archive not found: ${enc_archive}"
+  [[ -n "$BACKUP_ENCRYPTION_KEY_FILE" ]] || die "Encrypted archive requires --decrypt-key-file or BACKUP_ENCRYPTION_KEY_FILE"
+  [[ -r "$BACKUP_ENCRYPTION_KEY_FILE" ]] || die "Decryption key file not readable: '${BACKUP_ENCRYPTION_KEY_FILE}'"
+  command -v openssl >/dev/null 2>&1 || die "openssl is required to decrypt .tar.gz.enc archives"
+  command -v tar >/dev/null 2>&1 || die "tar is required to extract decrypted archives"
+
+  enc_dir="$(cd -P -- "$(dirname -- "$enc_archive")" && pwd -P)"
+  enc_base="$(basename -- "$enc_archive")"
+  enc_sha="${enc_dir}/${enc_base}.sha256"
+  enc_hmac="${enc_dir}/${enc_base}.hmac"
+
+  if [[ -f "$enc_sha" ]]; then
+    log "Verifying ciphertext SHA-256 (${enc_base}.sha256)..."
+    (cd "$enc_dir" && sha256sum -c --strict "${enc_base}.sha256") || die "Ciphertext SHA-256 verification failed"
+  fi
+
+  # Encrypt-then-MAC: ALWAYS authenticate ciphertext before invoking openssl decrypt.
+  [[ -f "$enc_hmac" ]] || die "Missing HMAC tag '${enc_hmac}'; refusing to decrypt unauthenticated ciphertext"
+  hmac_key_hex="$(openssl dgst -sha256 -r "$BACKUP_ENCRYPTION_KEY_FILE" | awk '{print $1}')"
+  actual_hmac="$(openssl dgst -sha256 -mac HMAC -macopt "hexkey:${hmac_key_hex}" -r "$enc_archive" | awk '{print $1}')"
+  expected_hmac="$(awk '{print $1}' "$enc_hmac")"
+  if [[ -z "$expected_hmac" || "$actual_hmac" != "$expected_hmac" ]]; then
+    die "HMAC-SHA256 authentication failed for '${enc_base}' (wrong key or tampered ciphertext)"
+  fi
+  log "Verified Encrypt-then-MAC HMAC-SHA256 tag for ${enc_base}"
+
+  tar_plain="${TMP_DIR}/decrypted.tar.gz"
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:${BACKUP_ENCRYPTION_KEY_FILE}" \
+    -in "$enc_archive" -out "$tar_plain" || die "OpenSSL decryption failed for '${enc_base}'"
+
+  # Reject unsafe archive member paths (absolute paths or '..' traversal) before extraction.
+  if tar -tzf "$tar_plain" | grep -Eq '^/|(^|/)\.\.(/|$)'; then
+    die "Refusing to extract archive with unsafe path traversal entries"
+  fi
+
+  extract_dir="${TMP_DIR}/extracted"
+  mkdir -p "$extract_dir"
+  chmod 700 "$extract_dir"
+  tar -xzf "$tar_plain" -C "$extract_dir"
+  rm -f "$tar_plain"
+
+  local found_snap
+  found_snap="$(find "$extract_dir" -mindepth 1 -maxdepth 2 -type f -name 'SHA256SUMS' | head -n 1)"
+  [[ -n "$found_snap" ]] || die "Decrypted archive did not contain a snapshot directory with SHA256SUMS"
+  SNAPSHOT_DIR="$(dirname "$found_snap")"
+}
+
 if [[ "$RUN_FRESH" == "true" ]]; then
-  [[ -z "$SNAPSHOT_DIR" ]] || die "Do not pass both --fresh and a snapshot_dir"
+  [[ -z "$SNAPSHOT_DIR" && -z "$RESTORE_S3_URI" ]] || die "Do not pass --fresh together with snapshot_dir or --from-s3"
   log "Running fresh backup via backup.sh into ${BACKUP_DIR}..."
   BACKUP_DIR="$BACKUP_DIR" "${SCRIPT_DIR}/backup.sh"
+fi
+
+if [[ -n "$RESTORE_S3_URI" ]]; then
+  [[ "$RESTORE_S3_URI" == s3://* ]] || die "--from-s3 must be an s3:// URI (got '${RESTORE_S3_URI}')"
+  command -v aws >/dev/null 2>&1 || die "aws CLI is required when --from-s3 is set"
+  s3_args=()
+  if [[ -n "$BACKUP_S3_ENDPOINT" ]]; then
+    s3_args+=(--endpoint-url "$BACKUP_S3_ENDPOINT")
+  fi
+  s3_work="${TMP_DIR}/s3"
+  mkdir -p "$s3_work"
+  chmod 700 "$s3_work"
+
+  if [[ "$RESTORE_S3_URI" == *.tar.gz.enc ]]; then
+    enc_name="$(basename -- "$RESTORE_S3_URI")"
+    log "Downloading encrypted snapshot from ${RESTORE_S3_URI}..."
+    aws "${s3_args[@]}" s3 cp "$RESTORE_S3_URI" "${s3_work}/${enc_name}" --only-show-errors
+    aws "${s3_args[@]}" s3 cp "${RESTORE_S3_URI}.sha256" "${s3_work}/${enc_name}.sha256" --only-show-errors
+    aws "${s3_args[@]}" s3 cp "${RESTORE_S3_URI}.hmac" "${s3_work}/${enc_name}.hmac" --only-show-errors
+    decrypt_and_extract_archive "${s3_work}/${enc_name}"
+  else
+    log "Downloading snapshot directory from ${RESTORE_S3_URI}..."
+    aws "${s3_args[@]}" s3 cp "${RESTORE_S3_URI%/}/" "${s3_work}/snapshot/" --recursive --only-show-errors
+    SNAPSHOT_DIR="${s3_work}/snapshot"
+  fi
+elif [[ -n "$SNAPSHOT_DIR" && -f "$SNAPSHOT_DIR" && "$SNAPSHOT_DIR" == *.tar.gz.enc ]]; then
+  decrypt_and_extract_archive "$SNAPSHOT_DIR"
 fi
 
 if [[ -z "$SNAPSHOT_DIR" ]]; then
@@ -145,29 +270,17 @@ if [[ ${#DUMP_FILES[@]} -eq 0 ]]; then
   die "No .dump or .sql.gz database archives found in ${SNAPSHOT_DIR}"
 fi
 
-DRILL_START_MS="$(now_ms)"
-STARTED_CONTAINER="false"
-TMP_DIR="$(mktemp -d -t nexusmart-restore-drill.XXXXXX)"
-
-cleanup() {
-  local rc=$?
-  if [[ "$STARTED_CONTAINER" == "true" ]]; then
-    log "Cleaning up temporary container ${RESTORE_CONTAINER}..."
-    docker rm -f "$RESTORE_CONTAINER" >/dev/null 2>&1 || true
-  fi
-  if [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]]; then
-    rm -rf "$TMP_DIR"
-  fi
-  exit "$rc"
-}
-trap cleanup EXIT INT TERM
-
 # Step 1: Verify SHA256SUMS.
 log "Step 1/4: Verifying SHA256SUMS in ${SNAPSHOT_DIR}"
 (
   cd "$SNAPSHOT_DIR"
   sha256sum -c --strict SHA256SUMS
 ) || die "SHA256SUMS verification failed"
+
+if [[ "$VERIFY_ARCHIVE_ONLY" == "true" ]]; then
+  log "Archive verification PASSED (--verify-archive-only): ${#DUMP_FILES[@]} DB dump(s) verified."
+  exit 0
+fi
 
 # Ensure no conflicting container already exists before starting our isolated instance.
 if docker ps -a --format '{{.Names}}' | grep -Fxq "$RESTORE_CONTAINER"; then
