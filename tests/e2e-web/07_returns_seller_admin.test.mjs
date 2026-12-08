@@ -368,23 +368,155 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
     assert.ok(Array.isArray(describeData.highlights), "describe-product must return highlights array");
     assert.equal(describeData.aiGenerated, true);
 
-    const suggestRes = await sellerRoot.post("/api/seller/assistant/suggest-reply", {
+    const settingsInitRes = await sellerRoot.get("/api/seller/assistant/settings");
+    const settingsInitData = expectStatus(
+      settingsInitRes,
+      200,
+      "GET /api/seller/assistant/settings"
+    );
+    assertNoTokenLeak(settingsInitRes.text, "GET /api/seller/assistant/settings");
+    assertNoInternalErrorLeak(settingsInitRes.text, "GET /api/seller/assistant/settings");
+    assert.equal(
+      typeof settingsInitData.suggest_reply_enabled,
+      "boolean",
+      "settings must return boolean suggest_reply_enabled"
+    );
+    if (!settingsInitData.suggest_reply_enabled) {
+      const reEnableInitRes = await sellerRoot.put("/api/seller/assistant/settings", {
+        suggest_reply_enabled: true,
+      });
+      expectStatus(reEnableInitRes, 200, "PUT /api/seller/assistant/settings (ensure enabled)");
+    }
+
+    const suggestPayload = {
       customer_message: "Shop ơi áo thun cotton này cao 1m72 nặng 68kg mặc size gì vừa ạ?",
       messages: [
         { role: "buyer", content: "Shop ơi áo thun cotton này cao 1m72 nặng 68kg mặc size gì vừa ạ?" },
       ],
       product_name: "Áo thun cotton compact",
-    });
+    };
+    const suggestRes = await sellerRoot.post("/api/seller/assistant/suggest-reply", suggestPayload);
     const suggestData = expectStatus(suggestRes, 200, "POST /api/seller/assistant/suggest-reply");
     assertNoTokenLeak(suggestRes.text, "POST /api/seller/assistant/suggest-reply");
     assertNoInternalErrorLeak(suggestRes.text, "POST /api/seller/assistant/suggest-reply");
+    assert.ok(
+      typeof suggestData.suggestion_id === "string" && suggestData.suggestion_id.trim().length > 0,
+      "suggest-reply must return non-empty suggestion_id"
+    );
     assert.ok(
       Array.isArray(suggestData.suggestions) && suggestData.suggestions.length > 0,
       "suggest-reply must return non-empty suggestions array"
     );
     for (const s of suggestData.suggestions) {
-      assert.ok(typeof s === "string" && s.trim().length > 0, "each reply suggestion must be a non-empty string");
+      assert.ok(
+        s && typeof s === "object" && typeof s.id === "string" && s.id.trim().length > 0,
+        "each reply suggestion must include a non-empty id string"
+      );
+      assert.ok(
+        typeof s.text === "string" && s.text.trim().length > 0,
+        "each reply suggestion must include a non-empty text string"
+      );
     }
+
+    // UC-AI10 flow: toggle setting off -> 409 -> re-enable (always restored in finally),
+    // then record feedback for the received suggestion_id + option id and check stats.
+    try {
+      const disableRes = await sellerRoot.put("/api/seller/assistant/settings", {
+        suggest_reply_enabled: false,
+      });
+      const disableData = expectStatus(
+        disableRes,
+        200,
+        "PUT /api/seller/assistant/settings (disable)"
+      );
+      assertNoTokenLeak(disableRes.text, "PUT /api/seller/assistant/settings (disable)");
+      assertNoInternalErrorLeak(disableRes.text, "PUT /api/seller/assistant/settings (disable)");
+      assert.equal(disableData.suggest_reply_enabled, false);
+
+      const disabledSuggestRes = await sellerRoot.post(
+        "/api/seller/assistant/suggest-reply",
+        suggestPayload
+      );
+      const disabledSuggestData = expectStatus(
+        disabledSuggestRes,
+        409,
+        "POST /api/seller/assistant/suggest-reply (disabled)"
+      );
+      assertNoInternalErrorLeak(
+        disabledSuggestRes.text,
+        "POST /api/seller/assistant/suggest-reply (disabled)"
+      );
+      assert.equal(disabledSuggestData?.error?.code, "FAILED_PRECONDITION");
+
+      const enableRes = await sellerRoot.put("/api/seller/assistant/settings", {
+        suggest_reply_enabled: true,
+      });
+      const enableData = expectStatus(
+        enableRes,
+        200,
+        "PUT /api/seller/assistant/settings (re-enable)"
+      );
+      assertNoTokenLeak(enableRes.text, "PUT /api/seller/assistant/settings (re-enable)");
+      assertNoInternalErrorLeak(enableRes.text, "PUT /api/seller/assistant/settings (re-enable)");
+      assert.equal(enableData.suggest_reply_enabled, true);
+    } finally {
+      try {
+        await sellerRoot.put("/api/seller/assistant/settings", {
+          suggest_reply_enabled: true,
+        });
+      } catch {
+        // Best-effort restore so an inner assertion failure is not masked.
+      }
+    }
+
+    const firstOptionId = suggestData.suggestions[0].id;
+    const feedbackRes = await sellerRoot.post("/api/seller/assistant/suggest-reply/feedback", {
+      suggestion_id: suggestData.suggestion_id,
+      outcome: "accepted",
+      selected_option_id: firstOptionId,
+    });
+    const feedbackData = expectStatus(
+      feedbackRes,
+      200,
+      "POST /api/seller/assistant/suggest-reply/feedback"
+    );
+    assertNoTokenLeak(feedbackRes.text, "POST /api/seller/assistant/suggest-reply/feedback");
+    assertNoInternalErrorLeak(
+      feedbackRes.text,
+      "POST /api/seller/assistant/suggest-reply/feedback"
+    );
+    assert.equal(feedbackData.ok, true);
+    assert.equal(feedbackData.suggestion_id, suggestData.suggestion_id);
+    assert.equal(feedbackData.outcome, "accepted");
+    assert.equal(typeof feedbackData.already_recorded, "boolean");
+
+    const statsRes = await sellerRoot.get("/api/seller/assistant/suggest-reply/stats?days=30");
+    const statsData = expectStatus(
+      statsRes,
+      200,
+      "GET /api/seller/assistant/suggest-reply/stats?days=30"
+    );
+    assertNoTokenLeak(statsRes.text, "GET /api/seller/assistant/suggest-reply/stats?days=30");
+    assertNoInternalErrorLeak(
+      statsRes.text,
+      "GET /api/seller/assistant/suggest-reply/stats?days=30"
+    );
+    assert.ok(
+      typeof statsData.total_suggestions === "number" && statsData.total_suggestions >= 1,
+      `suggest-reply stats total_suggestions must be >= 1, got ${statsData.total_suggestions}`
+    );
+    assert.ok(
+      typeof statsData.accepted_count === "number" && statsData.accepted_count >= 1,
+      `suggest-reply stats accepted_count must be >= 1, got ${statsData.accepted_count}`
+    );
+    assert.equal(typeof statsData.edited_count, "number");
+    assert.equal(typeof statsData.dismissed_count, "number");
+    assert.ok(
+      typeof statsData.adoption_rate_pct === "number" &&
+        statsData.adoption_rate_pct > 0 &&
+        statsData.adoption_rate_pct <= 100,
+      `suggest-reply stats adoption_rate_pct must be in (0, 100], got ${statsData.adoption_rate_pct}`
+    );
 
     // Seller notifications BFF used by /seller/engagement.
     const notifRes = await sellerRoot.get("/api/seller/notifications");
@@ -397,6 +529,14 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
       ["POST", "/api/seller/assistant/report", { question: "Doanh thu", period: "7d" }],
       ["POST", "/api/seller/assistant/describe-product", { name: "Áo thun test", category_name: "Áo thun" }],
       ["POST", "/api/seller/assistant/suggest-reply", { customer_message: "Còn size M không?" }],
+      ["GET", "/api/seller/assistant/settings"],
+      ["PUT", "/api/seller/assistant/settings", { suggest_reply_enabled: false }],
+      [
+        "POST",
+        "/api/seller/assistant/suggest-reply/feedback",
+        { suggestion_id: FAKE_ID, outcome: "accepted" },
+      ],
+      ["GET", "/api/seller/assistant/suggest-reply/stats?days=30"],
       ["GET", "/api/seller/returns"],
       [
         "POST",
@@ -430,6 +570,24 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
           sellerRoot.post(
             "/api/seller/assistant/describe-product",
             { name: "Áo thun", category_name: "Áo thun" },
+            { origin: "https://evil.example" }
+          ),
+      ],
+      [
+        "PUT /api/seller/assistant/settings",
+        () =>
+          sellerRoot.put(
+            "/api/seller/assistant/settings",
+            { suggest_reply_enabled: false },
+            { origin: originOf(SITE_A_HOST) }
+          ),
+      ],
+      [
+        "POST /api/seller/assistant/suggest-reply/feedback",
+        () =>
+          sellerRoot.post(
+            "/api/seller/assistant/suggest-reply/feedback",
+            { suggestion_id: suggestData.suggestion_id, outcome: "accepted" },
             { origin: "https://evil.example" }
           ),
       ],

@@ -158,10 +158,6 @@ export interface DescribeProductResult {
   aiGenerated: boolean;
 }
 
-export interface SuggestReplyResult {
-  suggestions: string[];
-}
-
 export type ToolResultEventLike = Extract<AssistantSseEvent, { type: "tool_result" }>;
 
 // ---- Internal coercion utilities ----
@@ -968,30 +964,6 @@ export function normalizeDescribeProduct(raw: unknown): DescribeProductResult {
     highlights,
     aiGenerated,
   };
-}
-
-export function normalizeSuggestReply(raw: unknown): SuggestReplyResult {
-  const src = isRecord(raw) ? raw : {};
-  const list = Array.isArray(src.suggestions)
-    ? src.suggestions
-    : Array.isArray(src.replies)
-      ? src.replies
-      : [];
-  const seen = new Set<string>();
-  const suggestions: string[] = [];
-  for (const item of list) {
-    let text = "";
-    if (typeof item === "string") {
-      text = item.trim();
-    } else if (isRecord(item)) {
-      text = asString(item.text ?? item.content ?? item.body ?? item.reply);
-    }
-    if (!text || seen.has(text)) continue;
-    seen.add(text);
-    suggestions.push(text);
-    if (suggestions.length >= 5) break;
-  }
-  return { suggestions };
 }
 
 // ---- Pure request validators (used by BFF routes & unit-tested directly) ----

@@ -23,7 +23,6 @@ import {
   normalizeDescribeProduct,
   normalizeReviewSummary,
   normalizeSellerReport,
-  normalizeSuggestReply,
   sanitizeAssistantError,
   shouldDisplayReviewSummary,
   shouldRefreshCartAfterToolResult,
@@ -533,7 +532,7 @@ test("normalizeSellerReport maps real gateway/assistant metrics, stays idempoten
   assert.equal(genericStyle.rows[0].extra, "Cần nhập");
 });
 
-test("normalizeDescribeProduct & normalizeSuggestReply handle both object and string payloads", () => {
+test("normalizeDescribeProduct handles object payloads and deduplicates highlights", () => {
   const desc = normalizeDescribeProduct({
     title_suggestion: "Áo thun Cotton Compact 220gsm mặc mát hằng ngày",
     description: "Vải cotton chải kỹ 220gsm giúp đứng phom và thấm hút mồ hôi tốt.",
@@ -542,20 +541,6 @@ test("normalizeDescribeProduct & normalizeSuggestReply handle both object and st
   });
   assert.equal(desc.highlights.length, 2);
   assert.equal(desc.aiGenerated, true);
-
-  const repliesFromObjects = normalizeSuggestReply({
-    suggestions: [
-      { id: "1", text: "Chào bạn, mẫu này hiện còn đủ size M và L ạ.", tone: "friendly" },
-      { id: "2", text: "Bạn cao 1m70 nặng 65kg mặc size L sẽ thoải mái ạ.", tone: "helpful" },
-      { id: "3", text: "Chào bạn, mẫu này hiện còn đủ size M và L ạ.", tone: "dup" },
-    ],
-  });
-  assert.equal(repliesFromObjects.suggestions.length, 2);
-
-  const repliesFromStrings = normalizeSuggestReply({
-    suggestions: ["Cảm ơn bạn đã nhắn tin.", "Đơn của bạn đang được đóng gói."],
-  });
-  assert.equal(repliesFromStrings.suggestions.length, 2);
 });
 
 // ---- 5. Validators & buyer-safe error sanitizer ----

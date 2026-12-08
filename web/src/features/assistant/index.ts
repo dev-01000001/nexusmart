@@ -19,7 +19,6 @@ export {
   normalizeReviewSummary,
   normalizeSellerPeriod,
   normalizeSellerReport,
-  normalizeSuggestReply,
   sanitizeAssistantError,
   shouldDisplayReviewSummary,
   validateAssistantMessages,
@@ -41,5 +40,4 @@ export {
   type SellerReportRow,
   type SiteAssistantProductContext,
   type SiteAssistantWidgetProps,
-  type SuggestReplyResult,
 } from "./assistantTypes";
