@@ -1,0 +1,91 @@
+- generic [ref=f4e2]:
+  - banner [ref=f4e3]:
+    - generic [ref=f4e4]:
+      - link "Gốm Men Lam Bát Tràng" [ref=f4e5] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f4e9]:
+        - button "Tìm kiếm tại Gốm Men Lam Bát Tràng" [ref=f4e10] [cursor=pointer]
+        - button "Thông báo" [ref=f4e11] [cursor=pointer]
+        - link "Giỏ hàng" [ref=f4e12] [cursor=pointer]:
+          - /url: /cart
+        - button "Mở trình đơn cửa hàng" [ref=f4e13] [cursor=pointer]
+  - main [ref=f4e14]:
+    - generic [ref=f4e16]:
+      - generic [ref=f4e17]:
+        - generic [ref=f4e18]:
+          - heading "Thanh toán" [level=1] [ref=f4e19]
+          - paragraph [ref=f4e20]: Gốm Men Lam Bát Tràng
+        - link "Giỏ hàng" [ref=f4e22] [cursor=pointer]:
+          - /url: /cart
+      - generic [ref=f4e23]:
+        - heading "Chưa có sản phẩm nào để thanh toán" [level=3] [ref=f4e28]
+        - paragraph [ref=f4e29]: Chọn sản phẩm tại Gốm Men Lam Bát Tràng rồi quay lại hoàn tất đơn hàng.
+        - link "Xem sản phẩm" [ref=f4e31] [cursor=pointer]:
+          - /url: /products
+      - region "Gợi ý từ Gốm Men Lam Bát Tràng" [ref=f4e32]:
+        - heading "Gợi ý từ Gốm Men Lam Bát Tràng" [level=2] [ref=f4e34]
+        - generic [ref=f4e35]:
+          - article [ref=f4e36]:
+            - link [aria-hidden] [ref=f4e37] [cursor=pointer]:
+              - /url: /products/bo-am-chen-gom-moc-pha-tra
+            - generic [ref=f4e40]:
+              - generic [ref=f4e41]: 520.000₫ – 740.000₫
+              - link "Bộ ấm chén gốm mộc pha trà xanh" [ref=f4e44] [cursor=pointer]:
+                - /url: /products/bo-am-chen-gom-moc-pha-tra
+          - article [ref=f4e45]:
+            - link [aria-hidden] [ref=f4e46] [cursor=pointer]:
+              - /url: /products/bo-hu-su-nap-ban-dung-tra
+            - generic [ref=f4e49]:
+              - generic [ref=f4e50]: 145.000₫ – 395.000₫
+              - link "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị" [ref=f4e53] [cursor=pointer]:
+                - /url: /products/bo-hu-su-nap-ban-dung-tra
+          - article [ref=f4e54]:
+            - link [aria-hidden] [ref=f4e55] [cursor=pointer]:
+              - /url: /products/binh-rot-gom-men-kem
+            - generic [ref=f4e58]:
+              - generic [ref=f4e59]: 275.000₫ – 315.000₫
+              - link "Bình rót nước gốm men kem có quai" [ref=f4e62] [cursor=pointer]:
+                - /url: /products/binh-rot-gom-men-kem
+          - article [ref=f4e63]:
+            - link [aria-hidden] [ref=f4e64] [cursor=pointer]:
+              - /url: /products/coc-su-men-gom-uong-ca-phe
+            - generic [ref=f4e67]:
+              - generic [ref=f4e68]: 125.000₫ – 155.000₫
+              - link "Cốc sứ men gốm có quai uống cà phê" [ref=f4e71] [cursor=pointer]:
+                - /url: /products/coc-su-men-gom-uong-ca-phe
+  - contentinfo [ref=f4e72]:
+    - generic [ref=f4e73]:
+      - generic [ref=f4e74]:
+        - paragraph [ref=f4e75]: Gốm Men Lam Bát Tràng
+        - paragraph [ref=f4e76]: Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng
+      - generic [ref=f4e77]:
+        - paragraph [ref=f4e78]: Cửa hàng
+        - link "Sản phẩm" [ref=f4e79] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=f4e80] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=f4e81] [cursor=pointer]:
+          - /url: /vouchers
+      - generic [ref=f4e82]:
+        - paragraph [ref=f4e83]: Thông tin
+        - link "Giới thiệu" [ref=f4e84] [cursor=pointer]:
+          - /url: /about
+        - link "Chính sách" [ref=f4e85] [cursor=pointer]:
+          - /url: /policies
+      - generic [ref=f4e86]:
+        - paragraph [ref=f4e87]: Khách hàng
+        - link "Giỏ hàng" [ref=f4e88] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=f4e89] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=f4e90] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=f4e91] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=f4e93]:
+      - generic [ref=f4e94]: © Gốm Men Lam Bát Tràng
+      - generic [ref=f4e95]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=f4e96] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=f4e98] [cursor=pointer]

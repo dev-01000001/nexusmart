@@ -1,0 +1,457 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e5]:
+      - button "Mở hoặc thu gọn thanh điều hướng" [ref=e6] [cursor=pointer]
+      - link "NexusMart Người bán" [ref=e7] [cursor=pointer]:
+        - /url: /seller
+        - generic [ref=e10]: NexusMart
+        - generic [ref=e11]: Người bán
+    - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=e13] [cursor=pointer]:
+      - generic [ref=e14]: Tìm kiếm hoặc thao tác…
+      - generic [ref=e19]: ⌘K
+    - button "Trình đơn tài khoản" [ref=e21] [cursor=pointer]:
+      - generic [ref=e22]: TN
+      - generic [ref=e24]: Trà Cà Phê Cao Nguyên
+  - generic [ref=e27]:
+    - navigation "Điều hướng chính" [ref=e32]:
+      - generic [ref=e33]:
+        - generic [ref=e34]: Vận hành
+        - list [ref=e36]:
+          - listitem [ref=e37]:
+            - link "Tổng quan" [ref=e38] [cursor=pointer]:
+              - /url: /seller
+          - listitem [ref=e43]:
+            - link "Đơn hàng 3" [ref=e44] [cursor=pointer]:
+              - /url: /seller/orders
+              - generic [ref=e48]: Đơn hàng
+              - generic [ref=e49]: "3"
+          - listitem [ref=e50]:
+            - link "Trả hàng/Hoàn tiền" [ref=e51] [cursor=pointer]:
+              - /url: /seller/returns
+          - listitem [ref=e56]:
+            - link "Sản phẩm" [ref=e57] [cursor=pointer]:
+              - /url: /seller/products
+          - listitem [ref=e63]:
+            - link "Khuyến mãi" [ref=e64] [cursor=pointer]:
+              - /url: /seller/promotions
+      - generic [ref=e69]:
+        - generic [ref=e70]: Khách hàng
+        - list [ref=e72]:
+          - listitem [ref=e73]:
+            - link "Danh sách khách hàng" [ref=e74] [cursor=pointer]:
+              - /url: /seller/customers
+          - listitem [ref=e81]:
+            - link "Tin nhắn 3" [ref=e82] [cursor=pointer]:
+              - /url: /seller/chat
+              - generic [ref=e85]: Tin nhắn
+              - generic [ref=e86]: "3"
+          - listitem [ref=e87]:
+            - link "Thông báo & đánh giá" [ref=e88] [cursor=pointer]:
+              - /url: /seller/engagement
+      - generic [ref=e93]:
+        - generic [ref=e94]: Cửa hàng
+        - list [ref=e96]:
+          - listitem [ref=e97]:
+            - link "Thiết kế website" [ref=e98] [cursor=pointer]:
+              - /url: /seller/site
+          - listitem [ref=e104]:
+            - link "Xem website" [ref=e105] [cursor=pointer]:
+              - /url: http://tra-ca-phe-cao-nguyen.nexusmart.localhost:43000
+          - listitem [ref=e115]:
+            - link "Tài chính" [ref=e116] [cursor=pointer]:
+              - /url: /seller/finance
+          - listitem [ref=e121]:
+            - link "Báo cáo AI" [ref=e122] [cursor=pointer]:
+              - /url: /seller/ai-reports
+          - listitem [ref=e127]:
+            - link "Hồ sơ cửa hàng" [ref=e128] [cursor=pointer]:
+              - /url: /seller/profile
+    - main [ref=e133]:
+      - generic [ref=e135]:
+        - generic [ref=e136]:
+          - heading "Tổng quan" [level=1] [ref=e140]
+          - generic [ref=e141]:
+            - link "Thêm sản phẩm" [ref=e143] [cursor=pointer]:
+              - /url: /seller/products/new
+            - link "Chuẩn bị hàng (2)" [ref=e145] [cursor=pointer]:
+              - /url: /seller/orders?status=CONFIRMED
+        - generic [ref=e147]:
+          - generic [ref=e149]:
+            - generic [ref=e150]:
+              - generic [ref=e151]: Hướng dẫn thiết lập
+              - generic [ref=e152]:
+                - generic [ref=e153]: 2 / 3 bước hoàn thành
+                - progressbar "Tiến độ thiết lập" [ref=e154]
+            - button "Thu gọn hướng dẫn thiết lập" [expanded] [ref=e156] [cursor=pointer]
+          - generic [ref=e159]:
+            - button "Đã hoàn thành Thêm sản phẩm đầu tiên" [ref=e161] [cursor=pointer]:
+              - img "Đã hoàn thành" [ref=e163]
+              - generic [ref=e166]: Thêm sản phẩm đầu tiên
+            - generic [ref=e168]:
+              - button "Chưa hoàn thành Thêm tài khoản ngân hàng nhận tiền" [expanded] [ref=e169] [cursor=pointer]:
+                - img "Chưa hoàn thành" [ref=e171]
+                - generic [ref=e180]: Thêm tài khoản ngân hàng nhận tiền
+              - generic [ref=e183]:
+                - generic [ref=e184]:
+                  - paragraph [ref=e185]: Liên kết và xác thực OTP tài khoản ngân hàng để nhận đối soát VietQR và thu hộ COD.
+                  - link "Thêm tài khoản" [ref=e187] [cursor=pointer]:
+                    - /url: /seller/finance
+                - img "Tài khoản ngân hàng nhận tiền đối soát" [ref=e189]
+            - button "Đã hoàn thành Chọn mẫu và xuất bản website" [ref=e191] [cursor=pointer]:
+              - img "Đã hoàn thành" [ref=e193]
+              - generic [ref=e196]: Chọn mẫu và xuất bản website
+            - button "Chưa hoàn thành Kết nối tên miền riêng Tùy chọn" [ref=e199] [cursor=pointer]:
+              - img "Chưa hoàn thành" [ref=e201]
+              - generic [ref=e210]:
+                - generic [ref=e211]: Kết nối tên miền riêng
+                - generic [ref=e212]: Tùy chọn
+        - generic [ref=e215]:
+          - generic [ref=e216]:
+            - generic [ref=e217]: Đang hoạt động
+            - heading "tra-ca-phe-cao-nguyen.nexusmart.localhost" [level=2] [ref=e223]
+          - generic [ref=e224]:
+            - link "Chỉnh sửa website" [ref=e225] [cursor=pointer]:
+              - /url: /seller/site
+            - link "Xem website" [ref=e226] [cursor=pointer]:
+              - /url: http://tra-ca-phe-cao-nguyen.nexusmart.localhost:43000
+        - region "Hôm nay cần làm gì?" [ref=e228]:
+          - generic [ref=e229]:
+            - heading "Hôm nay cần làm gì?" [level=2] [ref=e230]
+            - link "Khả dụng 0₫ (Tạm giữ 1.024.200₫)" [ref=e231] [cursor=pointer]:
+              - /url: /seller/finance
+              - generic [ref=e235]: Khả dụng
+              - strong [ref=e236]: 0₫
+              - generic [ref=e237]: (Tạm giữ 1.024.200₫)
+          - generic [ref=e238]:
+            - link "Đơn mới cần xử lý 2" [ref=e239] [cursor=pointer]:
+              - /url: /seller/orders?status=CONFIRMED
+              - generic [ref=e240]: Đơn mới cần xử lý
+              - strong [ref=e244]: "2"
+            - link "Đang chuẩn bị 1" [ref=e245] [cursor=pointer]:
+              - /url: /seller/orders?status=PREPARING
+              - generic [ref=e246]: Đang chuẩn bị
+              - strong [ref=e250]: "1"
+            - link "Yêu cầu trả hàng 0" [ref=e251] [cursor=pointer]:
+              - /url: /seller/returns
+              - generic [ref=e252]: Yêu cầu trả hàng
+              - strong [ref=e256]: "0"
+            - link "Sắp hết hàng 4" [ref=e257] [cursor=pointer]:
+              - /url: /seller/products?filter=LOW_OOS
+              - generic [ref=e258]: Sắp hết hàng
+              - strong [ref=e262]: "4"
+        - generic "Bộ lọc kỳ báo cáo cửa hàng" [ref=e263]:
+          - generic [ref=e265]:
+            - generic [ref=e266]:
+              - group "Chọn nhanh kỳ báo cáo" [ref=e267]:
+                - button "7 ngày" [ref=e268] [cursor=pointer]
+                - button "30 ngày" [ref=e269] [cursor=pointer]
+                - button "90 ngày" [ref=e270] [cursor=pointer]
+              - generic [ref=e271]:
+                - generic [ref=e272]:
+                  - generic [ref=e273]: Từ
+                  - textbox "Từ" [ref=e274]: 2026-11-03
+                - generic [ref=e275]:
+                  - generic [ref=e276]: Đến
+                  - textbox "Đến" [ref=e277]: 2026-12-02
+            - button "Xuất CSV" [ref=e278] [cursor=pointer]
+        - region "Tổng hợp báo cáo kỳ đã chọn" [ref=e280]:
+          - generic [ref=e281]:
+            - generic [ref=e282]:
+              - button "Doanh thu thuần" [ref=e284] [cursor=pointer]
+              - generic [ref=e288]: 1.024.200₫
+            - img "Biểu đồ doanh thu thuần từ 03/11/2026 đến 02/12/2026" [ref=e291]:
+              - generic [ref=e292]: 0₫
+              - generic [ref=e294]: 500k₫
+              - generic [ref=e296]: 1 tr₫
+              - generic [ref=e298]: 1,5 tr₫
+              - generic [ref=e300]: 03/11
+              - generic [ref=e302]: 08/11
+              - generic [ref=e304]: 13/11
+              - generic [ref=e306]: 18/11
+              - generic [ref=e308]: 23/11
+              - generic [ref=e310]: 28/11
+            - generic [ref=e317]: 4 đơn hoàn tất · 03/11/2026 → 02/12/2026
+          - generic [ref=e318]:
+            - generic [ref=e319]:
+              - button "Tổng giá trị đơn hàng" [ref=e321] [cursor=pointer]
+              - generic [ref=e325]: 2.049.000₫
+            - img "Biểu đồ tổng giá trị đơn hàng từ 03/11/2026 đến 02/12/2026" [ref=e328]:
+              - generic [ref=e329]: 0₫
+              - generic [ref=e331]: 1 tr₫
+              - generic [ref=e333]: 2 tr₫
+              - generic [ref=e335]: 3 tr₫
+              - generic [ref=e337]: 03/11
+              - generic [ref=e339]: 08/11
+              - generic [ref=e341]: 13/11
+              - generic [ref=e343]: 18/11
+              - generic [ref=e345]: 23/11
+              - generic [ref=e347]: 28/11
+            - generic [ref=e354]: 8 đơn hợp lệ · 03/11/2026 → 02/12/2026
+          - generic [ref=e355]:
+            - generic [ref=e356]:
+              - button "Số đơn hàng" [ref=e358] [cursor=pointer]
+              - generic [ref=e362]: "8"
+            - img "Biểu đồ số đơn hàng từ 03/11/2026 đến 02/12/2026" [ref=e365]:
+              - generic [ref=e366]: "0"
+              - generic [ref=e368]: "2"
+              - generic [ref=e370]: "4"
+              - generic [ref=e372]: "6"
+              - generic [ref=e374]: "8"
+              - generic [ref=e376]: "10"
+              - generic [ref=e378]: 03/11
+              - generic [ref=e380]: 08/11
+              - generic [ref=e382]: 13/11
+              - generic [ref=e384]: 18/11
+              - generic [ref=e386]: 23/11
+              - generic [ref=e388]: 28/11
+            - generic [ref=e394]: Hoàn tất 4 · Hủy 0 · Trả 0
+        - generic [ref=e395]:
+          - generic [ref=e396]:
+            - generic [ref=e397]: Phí nền tảng & thanh toán
+            - generic [ref=e398]:
+              - generic [ref=e399]: 44.800₫
+              - generic [ref=e400]: Hoa hồng 44.800₫ · Thanh toán 0₫
+          - generic [ref=e401]:
+            - generic [ref=e402]: Tỷ lệ hủy / trả hàng
+            - generic [ref=e403]:
+              - generic [ref=e404]: 0% / 0%
+              - generic [ref=e405]: 0 hủy · 0 trả hàng
+        - generic "Biểu đồ báo cáo doanh thu" [ref=e406]:
+          - generic [ref=e408]:
+            - generic [ref=e409]:
+              - generic [ref=e410]: Doanh thu thuần (03/11/2026 → 02/12/2026)
+              - paragraph [ref=e411]: Tối đa 366 ngày
+            - tablist "Chỉ số theo ngày" [ref=e413]:
+              - tab "Doanh thu thuần" [selected] [ref=e414] [cursor=pointer]
+              - tab "Tổng giá trị đơn hàng" [ref=e415] [cursor=pointer]
+              - tab "Số đơn hàng" [ref=e416] [cursor=pointer]
+          - generic [ref=e417]:
+            - img "Doanh thu thuần (03/11/2026 → 02/12/2026)" [ref=e419]:
+              - generic [ref=e420]: 0₫
+              - generic [ref=e422]: 500k₫
+              - generic [ref=e424]: 1 tr₫
+              - generic [ref=e426]: 1,5 tr₫
+              - generic [ref=e428]: 03/11
+              - generic [ref=e430]: 08/11
+              - generic [ref=e432]: 13/11
+              - generic [ref=e434]: 18/11
+              - generic [ref=e436]: 23/11
+              - generic [ref=e438]: 28/11
+            - generic [ref=e445]:
+              - generic [ref=e446]: "Đã xác nhận: 2"
+              - generic [ref=e448]: "Đang chuẩn bị: 1"
+              - generic [ref=e450]: "Đang giao: 1"
+              - generic [ref=e452]: "Hoàn tất: 4"
+        - generic "Sản phẩm bán chạy (5)" [ref=e454]:
+          - generic [ref=e455]:
+            - generic [ref=e456]: Sản phẩm bán chạy (5)
+            - generic [ref=e457]: 03/11/2026 → 02/12/2026
+          - generic [ref=e460]:
+            - generic [ref=e462]:
+              - generic [ref=e463]:
+                - generic [ref=e464]: Trà ô long tứ quý lên men bán phần
+                - generic [ref=e465]: 2 sản phẩm đã bán
+              - generic [ref=e466]: 350.000₫
+            - generic [ref=e471]:
+              - generic [ref=e472]:
+                - generic [ref=e473]: Bộ phễu rót cà phê thủ công Pour-Over kèm bình thủy tinh
+                - generic [ref=e474]: 1 sản phẩm đã bán
+              - generic [ref=e475]: 345.000₫
+            - generic [ref=e480]:
+              - generic [ref=e481]:
+                - generic [ref=e482]: Bột trà xanh Matcha nghiền mịn nguyên chất
+                - generic [ref=e483]: 1 sản phẩm đã bán
+              - generic [ref=e484]: 165.000₫
+            - generic [ref=e489]:
+              - generic [ref=e490]:
+                - generic [ref=e491]: Cà phê hạt Arabica cao nguyên rang vừa
+                - generic [ref=e492]: 1 sản phẩm đã bán
+              - generic [ref=e493]: 145.000₫
+            - generic [ref=e498]:
+              - generic [ref=e499]:
+                - generic [ref=e500]: Cà phê hạt rang mộc Robusta Buôn Ma Thuột
+                - generic [ref=e501]: 1 sản phẩm đã bán
+              - generic [ref=e502]: 115.000₫
+        - generic "Đơn hàng mới" [ref=e506]:
+          - generic [ref=e507]:
+            - generic [ref=e508]: Đơn hàng mới
+            - link "Tất cả (8)" [ref=e510] [cursor=pointer]:
+              - /url: /seller/orders
+          - table [ref=e514]:
+            - rowgroup [ref=e515]:
+              - row [ref=e516]:
+                - columnheader "Đơn hàng" [ref=e517]
+                - columnheader "Người nhận" [ref=e518]
+                - columnheader "Kênh" [ref=e519]
+                - columnheader "Thực nhận" [ref=e520]
+                - columnheader "Trạng thái" [ref=e521]
+                - columnheader "Thao tác" [ref=e522]
+            - rowgroup [ref=e523]:
+              - row [ref=e524] [cursor=pointer]:
+                - 'cell "Trà Ô Long Cổ Thụ QA4 a65612 NM-20261202-534171ED Trà Ô Long Cổ Thụ QA4 a65612 (Khối lượng: 100g · Quy cách: Túi zip) x1" [ref=e525]':
+                  - generic [ref=e526]:
+                    - img "Trà Ô Long Cổ Thụ QA4 a65612" [ref=e527]
+                    - generic [ref=e528]:
+                      - button "NM-20261202-534171ED" [ref=e529]
+                      - generic [ref=e530]: "Trà Ô Long Cổ Thụ QA4 a65612 (Khối lượng: 100g · Quy cách: Túi zip) x1"
+                - cell "Trương Gia Bảo Tỉnh Gia Lai" [ref=e531]:
+                  - generic "Trương Gia Bảo" [ref=e532]
+                  - generic "Tỉnh Gia Lai" [ref=e533]
+                - cell "Website cửa hàng" [ref=e534]
+                - 'cell "84.640₫ Tiền hàng: 135.000₫" [ref=e536]':
+                  - generic [ref=e537]: 84.640₫
+                  - generic [ref=e539]: "Tiền hàng: 135.000₫"
+                - cell "Đã xác nhận" [ref=e540]
+                - cell [ref=e543]:
+                  - generic [ref=e544]:
+                    - button "Chuẩn bị hàng" [ref=e545]
+                    - link "Chi tiết" [ref=e546]:
+                      - /url: /seller/orders/8ea2418b-b88c-40fd-bd82-e4f28a02cdbd
+              - row [ref=e547] [cursor=pointer]:
+                - cell "Hồng trà lên men toàn phần nước đỏ hổ phách NM-20261202-BA9C23AD Hồng trà lên men toàn phần nước đỏ hổ phách (Túi 150 g — Cánh rời nguyên lá) x1" [ref=e548]:
+                  - generic [ref=e549]:
+                    - img "Hồng trà lên men toàn phần nước đỏ hổ phách" [ref=e550]
+                    - generic [ref=e551]:
+                      - button "NM-20261202-BA9C23AD" [ref=e552]
+                      - generic [ref=e553]: Hồng trà lên men toàn phần nước đỏ hổ phách (Túi 150 g — Cánh rời nguyên lá) x1
+                - cell "Phạm Ngọc Anh Thành phố Hải Phòng" [ref=e554]:
+                  - generic "Phạm Ngọc Anh" [ref=e555]
+                  - generic "Thành phố Hải Phòng" [ref=e556]
+                - cell "Website cửa hàng" [ref=e557]
+                - 'cell "139.200₫ Tiền hàng: 145.000₫" [ref=e559]':
+                  - generic [ref=e560]: 139.200₫
+                  - generic [ref=e562]: "Tiền hàng: 145.000₫"
+                - cell "Đã xác nhận" [ref=e563]
+                - cell [ref=e566]:
+                  - generic [ref=e567]:
+                    - button "Chuẩn bị hàng" [ref=e568]
+                    - link "Chi tiết" [ref=e569]:
+                      - /url: /seller/orders/07686e95-e3d3-4137-9323-9cd6e76abe5a
+              - row [ref=e570] [cursor=pointer]:
+                - cell "Cà phê bột rang xay nguyên chất pha phin NM-20261202-D659D7B9 Cà phê bột rang xay nguyên chất pha phin (Túi 250 g — Xay pha phin) x2" [ref=e571]:
+                  - generic [ref=e572]:
+                    - img "Cà phê bột rang xay nguyên chất pha phin" [ref=e573]
+                    - generic [ref=e574]:
+                      - button "NM-20261202-D659D7B9" [ref=e575]
+                      - generic [ref=e576]: Cà phê bột rang xay nguyên chất pha phin (Túi 250 g — Xay pha phin) x2
+                - cell "Lê Hoàng Phúc Thành phố Đà Nẵng" [ref=e577]:
+                  - generic "Lê Hoàng Phúc" [ref=e578]
+                  - generic "Thành phố Đà Nẵng" [ref=e579]
+                - cell "Website cửa hàng" [ref=e580]
+                - 'cell "230.400₫ Tiền hàng: 240.000₫" [ref=e582]':
+                  - generic [ref=e583]: 230.400₫
+                  - generic [ref=e585]: "Tiền hàng: 240.000₫"
+                - cell "Đang chuẩn bị" [ref=e586]
+                - cell [ref=e589]:
+                  - generic [ref=e590]:
+                    - button "Tạo vận đơn" [ref=e591]
+                    - link "Chi tiết" [ref=e592]:
+                      - /url: /seller/orders/834dac8b-60bf-45b9-adb9-95d2fea5a1fc
+              - row [ref=e593] [cursor=pointer]:
+                - cell "Trà hoa cúc vàng sấy lạnh nguyên bông NM-20261202-07D1B42A Trà hoa cúc vàng sấy lạnh nguyên bông (Lọ thủy tinh 50 g — Nguyên bông) x2" [ref=e594]:
+                  - generic [ref=e595]:
+                    - img "Trà hoa cúc vàng sấy lạnh nguyên bông" [ref=e596]
+                    - generic [ref=e597]:
+                      - button "NM-20261202-07D1B42A" [ref=e598]
+                      - generic [ref=e599]: Trà hoa cúc vàng sấy lạnh nguyên bông (Lọ thủy tinh 50 g — Nguyên bông) x2
+                - cell "Trần Thị Thu Hà Thành phố Hồ Chí Minh" [ref=e600]:
+                  - generic "Trần Thị Thu Hà" [ref=e601]
+                  - generic "Thành phố Hồ Chí Minh" [ref=e602]
+                - cell "Website cửa hàng" [ref=e603]
+                - 'cell "215.000₫ Tiền hàng: 250.000₫" [ref=e605]':
+                  - generic [ref=e606]: 215.000₫
+                  - generic [ref=e608]: "Tiền hàng: 250.000₫"
+                - cell "Đang giao" [ref=e609]
+                - cell [ref=e612]:
+                  - link "Chi tiết" [ref=e614]:
+                    - /url: /seller/orders/e4dd8e45-f027-46c8-ae23-6a9e072b312e
+              - row [ref=e615] [cursor=pointer]:
+                - cell "Bột trà xanh Matcha nghiền mịn nguyên chất NM-20261202-753FB24D Bột trà xanh Matcha nghiền mịn nguyên chất (Lon thiếc 50 g — Pha thưởng thức) x1" [ref=e616]:
+                  - generic [ref=e617]:
+                    - img "Bột trà xanh Matcha nghiền mịn nguyên chất" [ref=e618]
+                    - generic [ref=e619]:
+                      - button "NM-20261202-753FB24D" [ref=e620]
+                      - generic [ref=e621]: Bột trà xanh Matcha nghiền mịn nguyên chất (Lon thiếc 50 g — Pha thưởng thức) x1
+                - cell "Trương Gia Bảo Tỉnh Gia Lai" [ref=e622]:
+                  - generic "Trương Gia Bảo" [ref=e623]
+                  - generic "Tỉnh Gia Lai" [ref=e624]
+                - cell "Website cửa hàng" [ref=e625]
+                - 'cell "158.400₫ Tiền hàng: 165.000₫" [ref=e627]':
+                  - generic [ref=e628]: 158.400₫
+                  - generic [ref=e630]: "Tiền hàng: 165.000₫"
+                - cell "Hoàn tất" [ref=e631]
+                - cell [ref=e634]:
+                  - link "Chi tiết" [ref=e636]:
+                    - /url: /seller/orders/017e6193-8d25-407b-b1b9-ea5cf46ff71a
+              - row [ref=e637] [cursor=pointer]:
+                - cell "Bộ phễu rót cà phê thủ công Pour-Over kèm bình thủy tinh NM-20261202-EA49F90E Bộ phễu rót cà phê thủ công Pour-Over kèm bình thủy tinh (Cỡ 01 (1–2 tách) — Bình 300 ml + 40 giấy lọc) x1" [ref=e638]:
+                  - generic [ref=e639]:
+                    - img "Bộ phễu rót cà phê thủ công Pour-Over kèm bình thủy tinh" [ref=e640]
+                    - generic [ref=e641]:
+                      - button "NM-20261202-EA49F90E" [ref=e642]
+                      - generic [ref=e643]: Bộ phễu rót cà phê thủ công Pour-Over kèm bình thủy tinh (Cỡ 01 (1–2 tách) — Bình 300 ml + 40 giấy lọc) x1
+                - cell "Nguyễn Minh Quân Thành phố Hà Nội" [ref=e644]:
+                  - generic "Nguyễn Minh Quân" [ref=e645]
+                  - generic "Thành phố Hà Nội" [ref=e646]
+                - cell "Website cửa hàng" [ref=e647]
+                - 'cell "331.200₫ Tiền hàng: 345.000₫" [ref=e649]':
+                  - generic [ref=e650]: 331.200₫
+                  - generic [ref=e652]: "Tiền hàng: 345.000₫"
+                - cell "Hoàn tất" [ref=e653]
+                - cell [ref=e656]:
+                  - link "Chi tiết" [ref=e658]:
+                    - /url: /seller/orders/9d394454-f31a-4228-a8fb-8315a5d89b44
+        - generic "SKU sắp hết hàng (4)" [ref=e659]:
+          - generic [ref=e660]:
+            - generic [ref=e661]: SKU sắp hết hàng (4)
+            - link "Kho sản phẩm" [ref=e663] [cursor=pointer]:
+              - /url: /seller/products?filter=LOW_OOS
+          - generic [ref=e665]:
+            - generic [ref=e666]:
+              - generic [ref=e667]:
+                - img "Bột trà xanh Matcha nghiền mịn nguyên chất" [ref=e668]
+                - generic [ref=e669]:
+                  - link "Bột trà xanh Matcha nghiền mịn nguyên chất (Túi thiếc 100 g — Pha chế & làm bánh)" [ref=e670] [cursor=pointer]:
+                    - /url: /seller/products/3f7e0262-6b3b-4605-a2b8-6fd02b57c979
+                  - generic [ref=e671]: TCN-MC10-100, 285.000₫
+              - generic [ref=e672]:
+                - generic [ref=e673]: Hết hàng
+                - link "Xem sản phẩm" [ref=e674] [cursor=pointer]:
+                  - /url: /seller/products/3f7e0262-6b3b-4605-a2b8-6fd02b57c979
+            - generic [ref=e675]:
+              - generic [ref=e676]:
+                - img "Trà hoa nhài ướp hương tự nhiên" [ref=e677]
+                - generic [ref=e678]:
+                  - link "Trà hoa nhài ướp hương tự nhiên (Hộp 200 g — Biếu tặng)" [ref=e679] [cursor=pointer]:
+                    - /url: /seller/products/561d1832-82fb-451b-b096-96c0c142f88e
+                  - generic [ref=e680]: TCN-HN09-200, 285.000₫
+              - generic [ref=e681]:
+                - generic [ref=e682]: Còn 3 sản phẩm
+                - link "Xem sản phẩm" [ref=e683] [cursor=pointer]:
+                  - /url: /seller/products/561d1832-82fb-451b-b096-96c0c142f88e
+            - generic [ref=e684]:
+              - generic [ref=e685]:
+                - img "Trà Ô Long Cổ Thụ QA4 a65612" [ref=e686]
+                - generic [ref=e687]:
+                  - 'link "Trà Ô Long Cổ Thụ QA4 a65612 (Khối lượng: 250g · Quy cách: Hộp thiếc)" [ref=e688] [cursor=pointer]':
+                    - /url: /seller/products/82795d58-4560-420a-9fec-730c72db2084
+                  - generic [ref=e689]: QA4-a65612-250H, 340.000₫
+              - generic [ref=e690]:
+                - generic [ref=e691]: Còn 5 sản phẩm
+                - link "Xem sản phẩm" [ref=e692] [cursor=pointer]:
+                  - /url: /seller/products/82795d58-4560-420a-9fec-730c72db2084
+            - generic [ref=e693]:
+              - generic [ref=e694]:
+                - img "Bộ phễu rót cà phê thủ công Pour-Over kèm bình thủy tinh" [ref=e695]
+                - generic [ref=e696]:
+                  - link "Bộ phễu rót cà phê thủ công Pour-Over kèm bình thủy tinh (Cỡ 02 (2–4 tách) — Bình 600 ml + 40 giấy lọc)" [ref=e697] [cursor=pointer]:
+                    - /url: /seller/products/881a6881-5676-4396-bff5-9c7838881071
+                  - generic [ref=e698]: TCN-PO04-600, 425.000₫
+              - generic [ref=e699]:
+                - generic [ref=e700]: Còn 5 sản phẩm
+                - link "Xem sản phẩm" [ref=e701] [cursor=pointer]:
+                  - /url: /seller/products/881a6881-5676-4396-bff5-9c7838881071
+      - region "Thông báo alt+T"
+  - generic [ref=e702]:
+    - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=e703]
+    - paragraph [ref=e704]: Nhập tên trang hoặc thao tác trong khu vực làm việc.

@@ -1,0 +1,89 @@
+- generic [ref=f30e2]:
+  - generic [ref=f30e4]:
+    - banner [ref=f30e5]:
+      - generic [ref=f30e6]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f30e7] [cursor=pointer]
+        - link "NexusMart Quản trị" [ref=f30e8] [cursor=pointer]:
+          - /url: /admin
+          - generic [ref=f30e11]: NexusMart
+          - generic [ref=f30e12]: Quản trị
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f30e14] [cursor=pointer]:
+        - generic [ref=f30e15]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f30e20]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f30e22] [cursor=pointer]:
+        - generic [ref=f30e23]: QN
+        - generic [ref=f30e25]: Quản trị viên cấp cao NexusMart
+    - generic [ref=f30e28]:
+      - navigation "Điều hướng chính" [ref=f30e33]:
+        - generic [ref=f30e34]:
+          - generic [ref=f30e35]: Điều hành
+          - list [ref=f30e37]:
+            - listitem [ref=f30e38]:
+              - link "Tổng quan" [ref=f30e39] [cursor=pointer]:
+                - /url: /admin
+            - listitem [ref=f30e46]:
+              - link "Duyệt cửa hàng 6" [ref=f30e47] [cursor=pointer]:
+                - /url: /admin/shops
+                - generic [ref=f30e52]: Duyệt cửa hàng
+                - generic [ref=f30e53]: "6"
+            - listitem [ref=f30e54]:
+              - link "Kiểm duyệt sản phẩm 2972" [ref=f30e55] [cursor=pointer]:
+                - /url: /admin/moderation
+                - generic [ref=f30e59]: Kiểm duyệt sản phẩm
+                - generic [ref=f30e60]: "2972"
+            - listitem [ref=f30e61]:
+              - link "Khiếu nại 6" [ref=f30e62] [cursor=pointer]:
+                - /url: /admin/disputes
+                - generic [ref=f30e65]: Khiếu nại
+                - generic [ref=f30e66]: "6"
+        - generic [ref=f30e67]:
+          - generic [ref=f30e68]: Kinh doanh
+          - list [ref=f30e70]:
+            - listitem [ref=f30e71]:
+              - link "Website cửa hàng" [ref=f30e72] [cursor=pointer]:
+                - /url: /admin/sites
+            - listitem [ref=f30e77]:
+              - link "Flash Sale" [ref=f30e78] [cursor=pointer]:
+                - /url: /admin/flash-sale
+        - generic [ref=f30e82]:
+          - generic [ref=f30e83]: Hệ thống
+          - list [ref=f30e85]:
+            - listitem [ref=f30e86]:
+              - link "Đối soát & sổ cái" [ref=f30e87] [cursor=pointer]:
+                - /url: /admin/reconciliation
+            - listitem [ref=f30e92]:
+              - link "Cài đặt nền tảng" [ref=f30e93] [cursor=pointer]:
+                - /url: /admin/settings
+            - listitem [ref=f30e96]:
+              - link "Nhật ký hoạt động" [ref=f30e97] [cursor=pointer]:
+                - /url: /admin/audit-log
+      - main [ref=f30e102]:
+        - generic [ref=f30e104]:
+          - generic [ref=f30e107]:
+            - heading "Cài đặt nền tảng" [level=1] [ref=f30e109]
+            - generic [ref=f30e110]: Thiết lập cổng thanh toán, phê duyệt 2 người, biểu phí, vận chuyển, danh mục và nhân sự.
+          - generic [ref=f30e111]:
+            - tablist "Nhóm cài đặt nền tảng" [ref=f30e113]:
+              - tab "Cổng thanh toán" [selected] [ref=f30e114] [cursor=pointer]
+              - tab "Phê duyệt 2 người" [ref=f30e116] [cursor=pointer]
+              - tab "Biểu phí" [ref=f30e118] [cursor=pointer]
+              - tab "Đơn vị vận chuyển" [ref=f30e120] [cursor=pointer]
+              - tab "Danh mục 166" [ref=f30e122] [cursor=pointer]:
+                - generic [ref=f30e123]: Danh mục
+                - generic [ref=f30e124]: "166"
+              - tab "Người dùng" [ref=f30e125] [cursor=pointer]
+              - tab "Mã giảm giá nền tảng & Xu 151" [ref=f30e127] [cursor=pointer]:
+                - generic [ref=f30e128]: Mã giảm giá nền tảng & Xu
+                - generic [ref=f30e129]: "151"
+            - tabpanel "Cổng thanh toán" [ref=f30e130]:
+              - status [ref=f30e131]:
+                - paragraph [ref=f30e132]: Đang tải cấu hình cổng thanh toán...
+          - region "Chỉ mục tìm kiếm" [ref=f30e150]:
+            - generic [ref=f30e151]:
+              - heading "Chỉ mục tìm kiếm" [level=2] [ref=f30e152]
+              - paragraph [ref=f30e153]: Đồng bộ lại dữ liệu sản phẩm, danh mục và cửa hàng cho tìm kiếm.
+            - button "Dựng lại chỉ mục" [ref=f30e157] [cursor=pointer]
+    - generic [ref=f30e159]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f30e160]
+      - paragraph [ref=f30e161]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - region "Thông báo alt+T"

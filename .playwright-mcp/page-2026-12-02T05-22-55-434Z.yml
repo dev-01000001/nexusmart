@@ -1,0 +1,314 @@
+- generic [ref=f5e2]:
+  - banner [ref=f5e3]:
+    - generic [ref=f5e4]:
+      - link "Logo Xưởng Dệt Bạch Đằng Xưởng Dệt Bạch Đằng" [ref=f5e5] [cursor=pointer]:
+        - /url: /
+        - img "Logo Xưởng Dệt Bạch Đằng" [ref=f5e7]
+        - generic [ref=f5e8]: Xưởng Dệt Bạch Đằng
+      - generic [ref=f5e10]:
+        - button "Tìm kiếm tại Xưởng Dệt Bạch Đằng" [ref=f5e11] [cursor=pointer]
+        - link "Giỏ hàng" [ref=f5e12] [cursor=pointer]:
+          - /url: /cart
+        - button "Mở trình đơn cửa hàng" [ref=f5e13] [cursor=pointer]
+  - main [ref=f5e14]:
+    - generic [ref=f5e15]:
+      - generic [ref=f5e17]:
+        - figure [ref=f5e18]:
+          - img "Cotton Compact 220gsm từ xưởng Hải Phòng" [ref=f5e19]
+        - generic [ref=f5e20]:
+          - heading "Cotton Compact 220gsm từ xưởng Hải Phòng" [level=1] [ref=f5e21]
+          - paragraph [ref=f5e24]: Cửa hàng mẫu minh hoạ nền tảng NexusMart. Dệt kim tròn chủ động, xử lý chống co rút trước khi cắt rập. Mặt vải mịn đứng vai và giữ form cổ áo bền bỉ qua hơn 40 lần giặt máy.
+          - link "Xem sản phẩm xưởng" [ref=f5e26] [cursor=pointer]:
+            - /url: /products
+      - region "Flash Sale hôm nay" [ref=f5e27]:
+        - generic [ref=f5e28]:
+          - generic [ref=f5e29]:
+            - generic [ref=f5e30]:
+              - generic [ref=f5e31]: Đang diễn ra · 07:00–20:00
+              - heading "Flash Sale hôm nay" [level=2] [ref=f5e35]
+            - link "Xem tất cả ưu đãi" [ref=f5e36] [cursor=pointer]:
+              - /url: /flash-sale
+          - generic [ref=f5e37]:
+            - article [ref=f5e38]:
+              - link "Áo thun Cotton Compact 220gsm Trắng -17%" [ref=f5e39] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-trang?sku=8d447237-6019-4c1b-a131-116fb08c5e70
+                - img "Áo thun Cotton Compact 220gsm Trắng" [ref=f5e40]
+                - generic [ref=f5e41]: "-17%"
+              - generic [ref=f5e42]:
+                - link "Áo thun Cotton Compact 220gsm Trắng" [ref=f5e43] [cursor=pointer]:
+                  - /url: /products/ao-thun-cotton-compact-trang?sku=8d447237-6019-4c1b-a131-116fb08c5e70
+                - paragraph [ref=f5e44]: "Áp dụng: Trắng tinh · M"
+                - generic [ref=f5e45]:
+                  - generic [ref=f5e46]:
+                    - generic [ref=f5e47]: 149.000₫
+                    - generic [ref=f5e48]: 179.000₫
+                  - paragraph [ref=f5e49]: Còn 34 suất ưu đãi
+            - article [ref=f5e50]:
+              - link "Combo 3 Quần lót Boxer Sợi Modal -17%" [ref=f5e51] [cursor=pointer]:
+                - /url: /products/combo-3-quan-lot-boxer-modal?sku=88ff09ad-ae45-4b13-859c-4f87053fc01f
+                - img "Combo 3 Quần lót Boxer Sợi Modal" [ref=f5e52]
+                - generic [ref=f5e53]: "-17%"
+              - generic [ref=f5e54]:
+                - link "Combo 3 Quần lót Boxer Sợi Modal" [ref=f5e55] [cursor=pointer]:
+                  - /url: /products/combo-3-quan-lot-boxer-modal?sku=88ff09ad-ae45-4b13-859c-4f87053fc01f
+                - paragraph [ref=f5e56]: "Áp dụng: L"
+                - generic [ref=f5e57]:
+                  - generic [ref=f5e58]:
+                    - generic [ref=f5e59]: 189.000₫
+                    - generic [ref=f5e60]: 229.000₫
+                  - paragraph [ref=f5e61]: Còn 35 suất ưu đãi
+      - generic [ref=f5e63]:
+        - generic [ref=f5e64]:
+          - generic [ref=f5e65]:
+            - heading "Sản phẩm chủ lực tại xưởng" [level=2] [ref=f5e66]
+            - paragraph [ref=f5e69]: Đồ mặc hằng ngày từ bông chải kỹ 220gsm và sợi gỗ sồi Modal, giá trực tiếp từ Xưởng Dệt Bạch Đằng.
+          - link "Xem tất cả" [ref=f5e70] [cursor=pointer]:
+            - /url: /products
+        - generic [ref=f5e71]:
+          - article [ref=f5e72]:
+            - link [aria-hidden] [ref=f5e73] [cursor=pointer]:
+              - /url: /products/ao-thun-cotton-compact-trang?sku=8d447237-6019-4c1b-a131-116fb08c5e70
+              - generic: Flash Sale
+            - generic [ref=f5e76]:
+              - generic "3 màu" [ref=f5e78]:
+                - generic "Trắng tinh" [ref=f5e79]
+                - generic "Xám đá" [ref=f5e80]
+                - generic "Xanh than" [ref=f5e81]
+              - generic [ref=f5e83]:
+                - generic [ref=f5e84]: từ 149.000₫
+                - generic [ref=f5e85]: 179.000₫
+              - link "Áo thun Cotton Compact 220gsm Trắng" [ref=f5e86] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-trang?sku=8d447237-6019-4c1b-a131-116fb08c5e70
+          - article [ref=f5e87]:
+            - link [aria-hidden] [ref=f5e88] [cursor=pointer]:
+              - /url: /products/ao-thun-cotton-compact-xam-da
+            - generic [ref=f5e91]:
+              - generic "3 màu" [ref=f5e93]:
+                - generic "Xám đá" [ref=f5e94]
+                - generic "Trắng tinh" [ref=f5e95]
+                - generic "Xanh than" [ref=f5e96]
+              - generic [ref=f5e97]: 189.000₫
+              - link "Áo thun Cotton Compact 220gsm Xám đá" [ref=f5e100] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-xam-da
+          - article [ref=f5e101]:
+            - link [aria-hidden] [ref=f5e102] [cursor=pointer]:
+              - /url: /products/ao-thun-cotton-compact-xanh-than
+              - generic: "-17%"
+            - generic [ref=f5e105]:
+              - generic "2 màu" [ref=f5e107]:
+                - generic "Xanh than" [ref=f5e108]
+                - generic "Xám đá" [ref=f5e109]
+              - generic [ref=f5e111]:
+                - generic [ref=f5e112]: 189.000₫
+                - generic [ref=f5e113]: 229.000₫
+              - link "Áo thun Cotton Compact 220gsm Xanh than" [ref=f5e114] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-xanh-than
+          - article [ref=f5e115]:
+            - link [aria-hidden] [ref=f5e116] [cursor=pointer]:
+              - /url: /products/combo-3-quan-lot-boxer-modal?sku=88ff09ad-ae45-4b13-859c-4f87053fc01f
+              - generic: Flash Sale
+            - generic [ref=f5e119]:
+              - generic "1 màu" [ref=f5e121]:
+                - generic "Combo Xám / Than / Đen" [ref=f5e122]
+              - generic [ref=f5e124]:
+                - generic [ref=f5e125]: từ 189.000₫
+                - generic [ref=f5e126]: 229.000₫
+              - link "Combo 3 Quần lót Boxer Sợi Modal" [ref=f5e127] [cursor=pointer]:
+                - /url: /products/combo-3-quan-lot-boxer-modal?sku=88ff09ad-ae45-4b13-859c-4f87053fc01f
+      - generic [ref=f5e129]:
+        - generic [ref=f5e130]:
+          - generic [ref=f5e131]:
+            - heading "Ưu đãi riêng của Xưởng Dệt Bạch Đằng" [level=2] [ref=f5e132]
+            - paragraph [ref=f5e135]: Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi mua hàng.
+          - link "Tất cả mã giảm giá" [ref=f5e136] [cursor=pointer]:
+            - /url: /vouchers
+        - generic [ref=f5e137]:
+          - article [ref=f5e138]:
+            - paragraph [ref=f5e139]: BACHDANG20
+            - heading "Giảm 20.000₫" [level=3] [ref=f5e140]
+            - paragraph [ref=f5e141]: Đơn từ 300.000₫
+            - generic [ref=f5e142]:
+              - generic [ref=f5e143]: Còn 115 lượt
+              - link "Lưu mã" [ref=f5e144] [cursor=pointer]:
+                - /url: /vouchers
+          - article [ref=f5e145]:
+            - paragraph [ref=f5e146]: QAOPS8102
+            - heading "Giảm 25.000₫" [level=3] [ref=f5e147]
+            - paragraph [ref=f5e148]: Đơn từ 300.000₫
+            - generic [ref=f5e149]:
+              - generic [ref=f5e150]: Còn 100 lượt
+              - link "Lưu mã" [ref=f5e151] [cursor=pointer]:
+                - /url: /vouchers
+      - generic [ref=f5e153]:
+        - generic [ref=f5e154]:
+          - img "Dòng áo thun Cotton Compact 220gsm" [ref=f5e156]
+          - generic [ref=f5e157]:
+            - heading "Dòng áo thun Cotton Compact 220gsm" [level=2] [ref=f5e158]
+            - paragraph [ref=f5e161]: Ba tông màu cơ bản trắng tinh, xám đá và xanh than dễ phối đồ đi làm lẫn dạo phố.
+            - link "Khám phá" [ref=f5e163] [cursor=pointer]:
+              - /url: /collections/cotton-220gsm-bach-dang
+        - generic [ref=f5e164]:
+          - article [ref=f5e165]:
+            - link [aria-hidden] [ref=f5e166] [cursor=pointer]:
+              - /url: /products/ao-thun-cotton-compact-trang?sku=8d447237-6019-4c1b-a131-116fb08c5e70
+              - generic: Flash Sale
+            - generic [ref=f5e169]:
+              - generic "3 màu" [ref=f5e171]:
+                - generic "Trắng tinh" [ref=f5e172]
+                - generic "Xám đá" [ref=f5e173]
+                - generic "Xanh than" [ref=f5e174]
+              - generic [ref=f5e176]:
+                - generic [ref=f5e177]: từ 149.000₫
+                - generic [ref=f5e178]: 179.000₫
+              - link "Áo thun Cotton Compact 220gsm Trắng" [ref=f5e179] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-trang?sku=8d447237-6019-4c1b-a131-116fb08c5e70
+          - article [ref=f5e180]:
+            - link [aria-hidden] [ref=f5e181] [cursor=pointer]:
+              - /url: /products/ao-thun-cotton-compact-xam-da
+            - generic [ref=f5e184]:
+              - generic "3 màu" [ref=f5e186]:
+                - generic "Xám đá" [ref=f5e187]
+                - generic "Trắng tinh" [ref=f5e188]
+                - generic "Xanh than" [ref=f5e189]
+              - generic [ref=f5e190]: 189.000₫
+              - link "Áo thun Cotton Compact 220gsm Xám đá" [ref=f5e193] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-xam-da
+          - article [ref=f5e194]:
+            - link [aria-hidden] [ref=f5e195] [cursor=pointer]:
+              - /url: /products/ao-thun-cotton-compact-xanh-than
+              - generic: "-17%"
+            - generic [ref=f5e198]:
+              - generic "2 màu" [ref=f5e200]:
+                - generic "Xanh than" [ref=f5e201]
+                - generic "Xám đá" [ref=f5e202]
+              - generic [ref=f5e204]:
+                - generic [ref=f5e205]: 189.000₫
+                - generic [ref=f5e206]: 229.000₫
+              - link "Áo thun Cotton Compact 220gsm Xanh than" [ref=f5e207] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-xanh-than
+      - generic [ref=f5e210]:
+        - generic [ref=f5e211]:
+          - heading "Kiểm định 3 bước tại nhà máy Hải Phòng" [level=2] [ref=f5e212]
+          - paragraph [ref=f5e215]: Mỗi lô vải mộc đều trải qua 3 chu kỳ giặt thử đo co rút, soi mật độ mũi kim và kiểm bền màu trước khi đóng gói.
+          - link "Tìm hiểu xưởng dệt" [ref=f5e217] [cursor=pointer]:
+            - /url: /about
+        - img "Kiểm định 3 bước tại nhà máy Hải Phòng" [ref=f5e219]
+      - generic [ref=f5e222]:
+        - heading "Triết lý dệt may bền bỉ từ năm 2019" [level=2] [ref=f5e224]
+        - paragraph [ref=f5e228]: Cửa hàng mẫu minh hoạ nền tảng NexusMart. Xưởng Dệt Bạch Đằng đặt tại Hải Phòng, chủ động từ khâu dệt kim tròn đến cắt rập và hoàn thiện. Chúng tôi tập trung vào hai dòng sản phẩm cốt lõi là áo thun Cotton Compact 220gsm và đồ lót sợi gỗ sồi Modal may phẳng Flatlock, để mỗi đường kim mũi chỉ đều đồng đều qua từng đợt sản xuất. Khách hàng nhận giao tiêu chuẩn liên tỉnh 1 đến 3 ngày cùng chính sách đổi size hai chiều tận nhà trong 45 ngày.
+      - generic [ref=f5e230]:
+        - heading "Cam kết bán hàng và hậu mãi" [level=2] [ref=f5e233]
+        - list "Cam kết bán hàng và hậu mãi" [ref=f5e236]:
+          - listitem [ref=f5e237]:
+            - img "Đổi trả miễn phí 45 ngày" [ref=f5e239]
+            - generic [ref=f5e240]:
+              - heading "Đổi trả miễn phí 45 ngày" [level=3] [ref=f5e241]
+              - paragraph [ref=f5e242]: Hỗ trợ đổi size hai chiều tận nơi với bưu tá nhận và giao lại trong một lượt cho sản phẩm còn nguyên tem mác.
+          - listitem [ref=f5e243]:
+            - img "Giao hàng từ kho Hải Phòng" [ref=f5e245]
+            - generic [ref=f5e246]:
+              - heading "Giao hàng từ kho Hải Phòng" [level=3] [ref=f5e247]
+              - paragraph [ref=f5e248]: Đóng gói trong ngày và giao tiêu chuẩn liên tỉnh từ 1 đến 3 ngày trên toàn quốc 34 tỉnh thành.
+          - listitem [ref=f5e249]:
+            - img "Kiểm hàng trước khi nhận" [ref=f5e251]
+            - generic [ref=f5e252]:
+              - heading "Kiểm hàng trước khi nhận" [level=3] [ref=f5e253]
+              - paragraph [ref=f5e254]: Cho phép đồng kiểm đúng màu sắc, đúng cỡ và chất lượng đường may đối với mọi đơn thanh toán khi nhận hàng.
+          - listitem [ref=f5e255]:
+            - img "Nguồn sợi minh bạch" [ref=f5e257]
+            - generic [ref=f5e258]:
+              - heading "Nguồn sợi minh bạch" [level=3] [ref=f5e259]
+              - paragraph [ref=f5e260]: Công bố rõ định lượng 220gsm, thành phần 95% Cotton chải kỹ Compact pha 5% Spandex không chứa chất huỳnh quang.
+      - region "Gợi ý hôm nay" [ref=f5e261]:
+        - generic [ref=f5e262]:
+          - generic [ref=f5e263]:
+            - generic [ref=f5e264]:
+              - heading "Gợi ý hôm nay" [level=2] [ref=f5e265]
+              - paragraph [ref=f5e266]: Sản phẩm nổi bật và mới cập nhật tại Xưởng Dệt Bạch Đằng
+            - link "Xem tất cả sản phẩm" [ref=f5e267] [cursor=pointer]:
+              - /url: /products
+          - generic [ref=f5e268]:
+            - article [ref=f5e269]:
+              - link [aria-hidden] [ref=f5e270] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-xam-da
+              - generic [ref=f5e273]:
+                - generic "3 màu" [ref=f5e275]:
+                  - generic "Xám đá" [ref=f5e276]
+                  - generic "Trắng tinh" [ref=f5e277]
+                  - generic "Xanh than" [ref=f5e278]
+                - generic [ref=f5e279]: 189.000₫
+                - link "Áo thun Cotton Compact 220gsm Xám đá" [ref=f5e282] [cursor=pointer]:
+                  - /url: /products/ao-thun-cotton-compact-xam-da
+            - article [ref=f5e283]:
+              - link [aria-hidden] [ref=f5e284] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-xanh-than
+                - generic: "-17%"
+              - generic [ref=f5e287]:
+                - generic "2 màu" [ref=f5e289]:
+                  - generic "Xanh than" [ref=f5e290]
+                  - generic "Xám đá" [ref=f5e291]
+                - generic [ref=f5e293]:
+                  - generic [ref=f5e294]: 189.000₫
+                  - generic [ref=f5e295]: 229.000₫
+                - link "Áo thun Cotton Compact 220gsm Xanh than" [ref=f5e296] [cursor=pointer]:
+                  - /url: /products/ao-thun-cotton-compact-xanh-than
+            - article [ref=f5e297]:
+              - link [aria-hidden] [ref=f5e298] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-trang?sku=8d447237-6019-4c1b-a131-116fb08c5e70
+                - generic: Flash Sale
+              - generic [ref=f5e301]:
+                - generic "3 màu" [ref=f5e303]:
+                  - generic "Trắng tinh" [ref=f5e304]
+                  - generic "Xám đá" [ref=f5e305]
+                  - generic "Xanh than" [ref=f5e306]
+                - generic [ref=f5e308]:
+                  - generic [ref=f5e309]: từ 149.000₫
+                  - generic [ref=f5e310]: 179.000₫
+                - link "Áo thun Cotton Compact 220gsm Trắng" [ref=f5e311] [cursor=pointer]:
+                  - /url: /products/ao-thun-cotton-compact-trang?sku=8d447237-6019-4c1b-a131-116fb08c5e70
+            - article [ref=f5e312]:
+              - link [aria-hidden] [ref=f5e313] [cursor=pointer]:
+                - /url: /products/combo-3-quan-lot-boxer-modal?sku=88ff09ad-ae45-4b13-859c-4f87053fc01f
+                - generic: Flash Sale
+              - generic [ref=f5e316]:
+                - generic "1 màu" [ref=f5e318]:
+                  - generic "Combo Xám / Than / Đen" [ref=f5e319]
+                - generic [ref=f5e321]:
+                  - generic [ref=f5e322]: từ 189.000₫
+                  - generic [ref=f5e323]: 229.000₫
+                - link "Combo 3 Quần lót Boxer Sợi Modal" [ref=f5e324] [cursor=pointer]:
+                  - /url: /products/combo-3-quan-lot-boxer-modal?sku=88ff09ad-ae45-4b13-859c-4f87053fc01f
+  - contentinfo [ref=f5e325]:
+    - generic [ref=f5e326]:
+      - generic [ref=f5e327]:
+        - paragraph [ref=f5e328]: Xưởng Dệt Bạch Đằng
+        - paragraph [ref=f5e329]: Áo thun Cotton Compact 220gsm may trực tiếp tại xưởng Hải Phòng
+      - generic [ref=f5e330]:
+        - paragraph [ref=f5e331]: Cửa hàng
+        - link "Sản phẩm" [ref=f5e332] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=f5e333] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=f5e334] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Giới thiệu" [ref=f5e335] [cursor=pointer]:
+          - /url: /about
+        - link "Chính sách" [ref=f5e336] [cursor=pointer]:
+          - /url: /policies
+      - generic [ref=f5e337]:
+        - paragraph [ref=f5e338]: Đơn hàng
+        - link "Giỏ hàng" [ref=f5e339] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=f5e340] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=f5e341] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=f5e342] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=f5e344]:
+      - generic [ref=f5e345]: © Xưởng Dệt Bạch Đằng
+      - generic [ref=f5e346]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=f5e347] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=f5e349] [cursor=pointer]

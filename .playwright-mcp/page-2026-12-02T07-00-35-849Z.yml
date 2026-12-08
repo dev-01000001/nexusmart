@@ -1,0 +1,117 @@
+- generic [active] [ref=f35e1]:
+  - generic [ref=f35e3]:
+    - banner [ref=f35e4]:
+      - generic [ref=f35e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f35e6] [cursor=pointer]
+        - link "Người bán" [ref=f35e7] [cursor=pointer]:
+          - /url: /seller
+      - generic [ref=f35e11]:
+        - button "Tìm kiếm nhanh" [ref=f35e12] [cursor=pointer]
+        - button "Trình đơn tài khoản" [ref=f35e13] [cursor=pointer]:
+          - generic [ref=f35e14]: GT
+          - generic [ref=f35e16]: Gốm Men Lam Bát Tràng
+    - main [ref=f35e20]:
+      - generic [ref=f35e22]:
+        - generic [ref=f35e23]:
+          - generic [ref=f35e26]:
+            - heading "Tin nhắn" [level=1] [ref=f35e27]
+            - generic [ref=f35e28]: Trực tuyến
+          - button "Làm mới" [ref=f35e75] [cursor=pointer]
+        - region "Hộp thư khách hàng" [ref=f35e77]:
+          - generic [ref=f35e78]:
+            - generic [ref=f35e79]:
+              - searchbox "Tìm hội thoại khách hàng" [ref=f35e81]
+              - tablist "Lọc hội thoại" [ref=f35e82]:
+                - tab "Tất cả (7)" [selected] [ref=f35e83] [cursor=pointer]
+                - tab "Chưa đọc (6)" [ref=f35e84] [cursor=pointer]
+                - tab "Chưa trả lời (5)" [ref=f35e85] [cursor=pointer]
+            - listbox "Danh sách hội thoại" [ref=f35e86]:
+              - 'option "K# Khách hàng #f970dc 12:58 Chào bạn, cửa hàng đã nhận yêu cầu và hỗ trợ ngay ạ. Gốm Men Lam Bát Tràng" [selected] [ref=f35e87] [cursor=pointer]':
+                - generic [ref=f35e89]: K#
+                - generic [ref=f35e91]:
+                  - generic [ref=f35e92]:
+                    - generic [ref=f35e93]: "Khách hàng #f970dc"
+                    - generic [ref=f35e94]: 12:58
+                  - generic [ref=f35e95]: Chào bạn, cửa hàng đã nhận yêu cầu và hỗ trợ ngay ạ.
+                  - generic [ref=f35e96]: Gốm Men Lam Bát Tràng
+              - 'option "K# Khách hàng #6a85f4 10:54 Tôi cần gặp nhân viên hỗ trợ Gốm Men Lam Bát Tràng 1" [ref=f35e98] [cursor=pointer]':
+                - generic [ref=f35e100]: K#
+                - generic [ref=f35e102]:
+                  - generic [ref=f35e103]:
+                    - generic [ref=f35e104]: "Khách hàng #6a85f4"
+                    - generic [ref=f35e105]: 10:54
+                  - generic [ref=f35e106]: Tôi cần gặp nhân viên hỗ trợ
+                  - generic [ref=f35e107]:
+                    - generic [ref=f35e108]: Gốm Men Lam Bát Tràng
+                    - generic [ref=f35e109]: "1"
+              - 'option "K# Khách hàng #d0fd0d 10:52 Lý do yêu cầu hỗ trợ: Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng Gốm Men Lam Bát Tràng 1" [ref=f35e110] [cursor=pointer]':
+                - generic [ref=f35e112]: K#
+                - generic [ref=f35e114]:
+                  - generic [ref=f35e115]:
+                    - generic [ref=f35e116]: "Khách hàng #d0fd0d"
+                    - generic [ref=f35e117]: 10:52
+                  - generic [ref=f35e118]: "Lý do yêu cầu hỗ trợ: Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng"
+                  - generic [ref=f35e119]:
+                    - generic [ref=f35e120]: Gốm Men Lam Bát Tràng
+                    - generic [ref=f35e121]: "1"
+              - 'option "K# Khách hàng #8279f6 10:52 Bộ ấm chén gốm mộc pha trà xanh (740.000₫) gom-men-lam.nexusmart.localhost 1" [ref=f35e122] [cursor=pointer]':
+                - generic [ref=f35e124]: K#
+                - generic [ref=f35e126]:
+                  - generic [ref=f35e127]:
+                    - generic [ref=f35e128]: "Khách hàng #8279f6"
+                    - generic [ref=f35e129]: 10:52
+                  - generic [ref=f35e130]: Bộ ấm chén gốm mộc pha trà xanh (740.000₫)
+                  - generic [ref=f35e131]:
+                    - generic [ref=f35e132]: gom-men-lam.nexusmart.localhost
+                    - generic [ref=f35e133]: "1"
+              - 'option "K# Khách hàng #c5f50c 10:45 Lý do yêu cầu hỗ trợ: Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng. Nội dung trao đổi gần nhất của kh... Gốm Men Lam Bát Tràng 1" [ref=f35e134] [cursor=pointer]':
+                - generic [ref=f35e136]: K#
+                - generic [ref=f35e138]:
+                  - generic [ref=f35e139]:
+                    - generic [ref=f35e140]: "Khách hàng #c5f50c"
+                    - generic [ref=f35e141]: 10:45
+                  - generic [ref=f35e142]: "Lý do yêu cầu hỗ trợ: Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng. Nội dung trao đổi gần nhất của kh..."
+                  - generic [ref=f35e143]:
+                    - generic [ref=f35e144]: Gốm Men Lam Bát Tràng
+                    - generic [ref=f35e145]: "1"
+              - 'option "K# Khách hàng #a31726 08:05 Dạ được ạ, sản phẩm nung khử ở nhiệt độ cao nên chịu nhiệt tốt và không phai họa tiết vẽ dưới men khi rửa máy. gom-men-lam.nexusmart.localhost 1" [ref=f35e146] [cursor=pointer]':
+                - generic [ref=f35e148]: K#
+                - generic [ref=f35e150]:
+                  - generic [ref=f35e151]:
+                    - generic [ref=f35e152]: "Khách hàng #a31726"
+                    - generic [ref=f35e153]: 08:05
+                  - generic [ref=f35e154]: Dạ được ạ, sản phẩm nung khử ở nhiệt độ cao nên chịu nhiệt tốt và không phai họa tiết vẽ dưới men khi rửa máy.
+                  - generic [ref=f35e155]:
+                    - generic [ref=f35e156]: gom-men-lam.nexusmart.localhost
+                    - generic [ref=f35e157]: "1"
+              - 'option "K# Khách hàng #7ff082 08:05 Cảm ơn cửa hàng, mình đặt ngay một bộ dùng mã giảm giá nhé. gom-men-lam.nexusmart.localhost 2" [ref=f35e158] [cursor=pointer]':
+                - generic [ref=f35e160]: K#
+                - generic [ref=f35e162]:
+                  - generic [ref=f35e163]:
+                    - generic [ref=f35e164]: "Khách hàng #7ff082"
+                    - generic [ref=f35e165]: 08:05
+                  - generic [ref=f35e166]: Cảm ơn cửa hàng, mình đặt ngay một bộ dùng mã giảm giá nhé.
+                  - generic [ref=f35e167]:
+                    - generic [ref=f35e168]: gom-men-lam.nexusmart.localhost
+                    - generic [ref=f35e169]: "2"
+      - region "Thông báo alt+T"
+    - navigation "Điều hướng nhanh di động" [ref=f35e40]:
+      - link "Tổng quan" [ref=f35e41] [cursor=pointer]:
+        - /url: /seller
+      - link "1 Đơn hàng" [ref=f35e47] [cursor=pointer]:
+        - /url: /seller/orders
+        - generic [ref=f35e48]: "1"
+        - generic [ref=f35e53]: Đơn hàng
+      - link "Sản phẩm" [ref=f35e54] [cursor=pointer]:
+        - /url: /seller/products
+      - link "7 Tin nhắn" [ref=f35e61] [cursor=pointer]:
+        - /url: /seller/chat
+        - generic [ref=f35e62]: "7"
+        - generic [ref=f35e66]: Tin nhắn
+      - button "Mở thêm mục quản lý" [ref=f35e67] [cursor=pointer]:
+        - generic [ref=f35e68]: "1"
+        - generic [ref=f35e71]: Thêm
+    - generic [ref=f35e72]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f35e73]
+      - paragraph [ref=f35e74]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f35e170]

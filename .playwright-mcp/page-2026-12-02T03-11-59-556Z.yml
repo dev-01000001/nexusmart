@@ -1,0 +1,221 @@
+- generic:
+  - generic:
+    - banner [aria-hidden]:
+      - generic:
+        - link:
+          - /url: /
+          - generic: Gốm Men Lam Bát Tràng
+        - generic:
+          - generic:
+            - button
+            - button:
+              - generic [aria-hidden]: "41"
+            - link:
+              - /url: /cart
+              - generic: "2"
+            - button
+    - main [aria-hidden]:
+      - generic:
+        - generic:
+          - generic:
+            - generic:
+              - navigation:
+                - list:
+                  - listitem:
+                    - link:
+                      - /url: /
+                      - text: Trang chủ
+                  - listitem [aria-hidden]
+                  - listitem:
+                    - link:
+                      - /url: /products
+                      - text: Sản phẩm
+                  - listitem [aria-hidden]
+                  - listitem:
+                    - link [disabled]: Bộ ấm chén gốm mộc pha trà xanh
+              - generic:
+                - generic:
+                  - generic:
+                    - button [pressed]
+                    - button
+                    - button
+                - generic:
+                  - generic:
+                    - generic:
+                      - heading [level=1]: Bộ ấm chén gốm mộc pha trà xanh
+                      - button
+                    - generic: 740.000₫
+                  - generic:
+                    - generic: "Màu men: Gốm đất mộc"
+                    - radiogroup:
+                      - radio [checked]:
+                        - generic: Gốm đất mộc
+                  - generic:
+                    - generic: "Quy cách: 1 ấm 280 ml, 4 chén, 1 đĩa đựng trà"
+                    - radiogroup:
+                      - radio:
+                        - generic: 1 ấm 280 ml, 2 chén mộc
+                      - radio [checked]:
+                        - generic: 1 ấm 280 ml, 4 chén, 1 đĩa đựng trà
+                  - generic:
+                    - generic:
+                      - button [disabled]
+                      - generic: "1"
+                      - button
+                    - generic: Còn 3 sản phẩm sẵn giao
+                  - generic:
+                    - generic:
+                      - generic: Mã giảm giá Gốm Men Lam Bát Tràng
+                      - link:
+                        - /url: /vouchers
+                        - text: Xem tất cả
+                    - generic:
+                      - generic:
+                        - generic:
+                          - strong: GOMBATRANG30
+                          - text: ·
+                          - generic: Giảm 30.000₫ (đơn từ 250.000₫)
+                        - button: Lưu
+                      - generic:
+                        - generic:
+                          - strong: GOMMENLAM10
+                          - text: ·
+                          - generic: Giảm 10% (đơn từ 400.000₫)
+                        - button: Lưu
+                  - generic:
+                    - generic:
+                      - button: Thêm vào giỏ
+                      - button: Mua ngay (740.000₫)
+                    - button:
+                      - generic: Chat với cửa hàng
+                  - generic:
+                    - generic:
+                      - heading [level=3]:
+                        - button [expanded]: Thông tin sản phẩm
+                      - region:
+                        - generic:
+                          - paragraph: Bộ ấm chén gốm mộc đất nâu không tráng men bóng bên ngoài, giữ nguyên độ nhám ấm tự nhiên của đất sét nung nhiệt cao tại Bát Tràng. Lòng ấm và lòng chén tráng lớp men khoáng mịn giúp rửa sạch dễ dàng, không đọng cặn trà nhưng vẫn giữ nhiệt tốt cho các dòng trà xanh thái nguyên, trà móc câu và trà thảo mộc. Bộ đi kèm chén miệng loe dễ tỏa hương trà mới pha và hũ trà đồng bộ ở phiên bản đầy đủ. Tráng nước sôi làm nóng ấm trước khi pha và để ráo tự nhiên trên khay tre sau khi dùng.
+                    - generic:
+                      - heading [level=3]:
+                        - button: Đổi trả & giao hàng
+                    - generic:
+                      - heading [level=3]:
+                        - button:
+                          - generic: Đánh giá khách hàng
+          - region:
+            - generic:
+              - generic:
+                - heading [level=2]: Sản phẩm cùng cửa hàng
+                - link:
+                  - /url: /products
+                  - text: Xem tất cả
+              - generic:
+                - article:
+                  - link [aria-hidden]:
+                    - /url: /products/bo-hu-su-nap-ban-dung-tra
+                  - generic:
+                    - generic: 145.000₫ – 395.000₫
+                    - link:
+                      - /url: /products/bo-hu-su-nap-ban-dung-tra
+                      - text: Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị
+                - article:
+                  - link [aria-hidden]:
+                    - /url: /products/binh-rot-gom-men-kem
+                  - generic:
+                    - generic: 275.000₫ – 315.000₫
+                    - link:
+                      - /url: /products/binh-rot-gom-men-kem
+                      - text: Bình rót nước gốm men kem có quai
+                - article:
+                  - link [aria-hidden]:
+                    - /url: /products/coc-su-men-gom-uong-ca-phe
+                  - generic:
+                    - generic: 125.000₫ – 155.000₫
+                    - link:
+                      - /url: /products/coc-su-men-gom-uong-ca-phe
+                      - text: Cốc sứ men gốm có quai uống cà phê
+                - article:
+                  - link [aria-hidden]:
+                    - /url: /products/bo-dia-su-trang-men-bong
+                  - generic:
+                    - generic: 310.000₫ – 560.000₫
+                    - link:
+                      - /url: /products/bo-dia-su-trang-men-bong
+                      - text: Bộ đĩa sứ trắng men bóng xếp chồng
+          - generic:
+            - generic:
+              - generic: 740.000₫
+              - generic: "Màu men: Gốm đất mộc · Quy cách: 1 ấm 280 ml, 4 chén, 1 đĩa đựng trà"
+            - generic:
+              - button
+              - button: Mua ngay
+    - contentinfo [aria-hidden]:
+      - generic:
+        - generic:
+          - paragraph: Gốm Men Lam Bát Tràng
+          - paragraph: Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng
+        - generic:
+          - paragraph: Cửa hàng
+          - link:
+            - /url: /products
+            - text: Sản phẩm
+          - link:
+            - /url: /flash-sale
+            - text: Flash Sale
+          - link:
+            - /url: /vouchers
+            - text: Mã giảm giá
+        - generic:
+          - paragraph: Thông tin
+          - link:
+            - /url: /about
+            - text: Giới thiệu
+          - link:
+            - /url: /policies
+            - text: Chính sách
+        - generic:
+          - paragraph: Khách hàng
+          - link:
+            - /url: /cart
+            - text: Giỏ hàng
+          - link:
+            - /url: /orders
+            - text: Đơn hàng
+          - link:
+            - /url: /track-order
+            - text: Tra cứu đơn hàng
+          - link:
+            - /url: /account
+            - text: Tài khoản
+      - generic:
+        - generic:
+          - generic: © Gốm Men Lam Bát Tràng
+          - generic:
+            - text: Vận hành trên
+            - link:
+              - /url: http://nexusmart.localhost:43000
+              - text: NexusMart
+    - region "Thông báo alt+T"
+    - dialog "Đã thêm vào giỏ hàng" [ref=f2e226]:
+      - generic [ref=f2e227]:
+        - heading "Đã thêm vào giỏ hàng" [level=2] [ref=f2e228]
+        - paragraph [ref=f2e233]: Gốm Men Lam Bát Tràng
+      - generic [ref=f2e234]:
+        - generic [ref=f2e235]:
+          - img "Bộ ấm chén gốm mộc pha trà xanh" [ref=f2e236]
+          - generic [ref=f2e237]:
+            - paragraph [ref=f2e238]: Bộ ấm chén gốm mộc pha trà xanh
+            - paragraph [ref=f2e239]: "Màu men: Gốm đất mộc · Quy cách: 1 ấm 280 ml, 4 chén, 1 đĩa đựng trà · Số lượng: 1"
+            - generic [ref=f2e240]: 740.000₫
+        - status [ref=f2e243]: "Đã thêm Bộ ấm chén gốm mộc pha trà xanh (Màu men: Gốm đất mộc · Quy cách: 1 ấm 280 ml, 4 chén, 1 đĩa đựng trà) vào giỏ hàng."
+        - generic [ref=f2e245]:
+          - generic [ref=f2e246]: Tạm tính
+          - generic [ref=f2e247]: 740.000₫
+      - generic [ref=f2e249]:
+        - link "Xem giỏ hàng" [ref=f2e250] [cursor=pointer]:
+          - /url: /cart
+        - link "Thanh toán" [ref=f2e251] [cursor=pointer]:
+          - /url: /checkout
+        - button "Tiếp tục xem" [active] [ref=f2e252] [cursor=pointer]
+      - button "Đóng" [ref=f2e253] [cursor=pointer]
+  - alert

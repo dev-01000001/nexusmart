@@ -1,0 +1,222 @@
+- generic [active] [ref=f5e1]:
+  - generic [ref=f5e2]:
+    - banner [ref=f5e3]:
+      - generic [ref=f5e4]:
+        - link "Giới thiệu" [ref=f5e6] [cursor=pointer]:
+          - /url: /about
+        - link "Đồ Gỗ Mộc Đồng Kỵ" [ref=f5e7] [cursor=pointer]:
+          - /url: /
+          - generic "Đồ Gỗ Mộc Đồng Kỵ" [ref=f5e9]
+        - generic [ref=f5e11]:
+          - button "Tìm kiếm tại Đồ Gỗ Mộc Đồng Kỵ" [ref=f5e12] [cursor=pointer]
+          - button "Thông báo, 32 chưa đọc" [ref=f5e13] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e14]: "32"
+          - link "Đơn hàng" [ref=f5e15] [cursor=pointer]:
+            - /url: /orders
+          - link "Tài khoản" [ref=f5e16] [cursor=pointer]:
+            - /url: /account
+          - link "Giỏ hàng" [ref=f5e17] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f5e18]: Giỏ
+      - navigation "Điều hướng cửa hàng" [ref=f5e20]:
+        - link "Sản phẩm" [ref=f5e21] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=f5e22] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=f5e23] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Giới thiệu" [ref=f5e24] [cursor=pointer]:
+          - /url: /about
+    - main [ref=f5e25]:
+      - generic [ref=f5e26]:
+        - generic [ref=f5e29]:
+          - heading "Vẻ trầm ấm của thớ gỗ tự nhiên" [level=1] [ref=f5e30]
+          - figure [ref=f5e31]:
+            - img "Vẻ trầm ấm của thớ gỗ tự nhiên" [ref=f5e32]
+          - generic [ref=f5e33]:
+            - paragraph [ref=f5e34]: Cửa hàng mẫu minh hoạ nền tảng NexusMart. Nội thất nhỏ, khay thớt nguyên tấm và vật dụng gỗ hoàn thiện bằng dầu lau thực vật.
+            - link "Khám phá bộ sưu tập" [ref=f5e35] [cursor=pointer]:
+              - /url: /products
+        - generic [ref=f5e37]:
+          - generic [ref=f5e38]:
+            - generic [ref=f5e39]:
+              - heading "Tuyển tập đồ gỗ thủ công" [level=2] [ref=f5e40]
+              - paragraph [ref=f5e43]: Gỗ sồi, gỗ keo và gỗ vân tự nhiên sấy chuẩn độ ẩm, chà nhám mịn và đánh sáp ong.
+            - link "Xem tất cả" [ref=f5e44] [cursor=pointer]:
+              - /url: /products
+          - generic [ref=f5e45]:
+            - article [ref=f5e46]:
+              - link [aria-hidden] [ref=f5e47] [cursor=pointer]:
+                - /url: /products/den-ban-go-anh-sang-am
+              - generic [ref=f5e51]:
+                - generic [ref=f5e52]: 490.000₫ – 620.000₫
+                - link "Đèn bàn đọc sách chân gỗ ánh sáng vàng ấm" [ref=f5e56] [cursor=pointer]:
+                  - /url: /products/den-ban-go-anh-sang-am
+            - article [ref=f5e57]:
+              - link [aria-hidden] [ref=f5e58] [cursor=pointer]:
+                - /url: /products/dong-ho-go-treo-tuong-co-dien
+              - generic [ref=f5e62]:
+                - generic [ref=f5e63]: 540.000₫ – 1.490.000₫
+                - link "Đồng hồ gỗ treo tường mặt số cổ điển" [ref=f5e67] [cursor=pointer]:
+                  - /url: /products/dong-ho-go-treo-tuong-co-dien
+            - article [ref=f5e68]:
+              - link [aria-hidden] [ref=f5e69] [cursor=pointer]:
+                - /url: /products/hop-go-moc-khoa-dong-dung-trang-suc
+              - generic [ref=f5e73]:
+                - generic [ref=f5e74]: 235.000₫ – 360.000₫
+                - link "Hộp gỗ mộc khóa đồng đựng trang sức và kỷ vật" [ref=f5e78] [cursor=pointer]:
+                  - /url: /products/hop-go-moc-khoa-dong-dung-trang-suc
+            - article [ref=f5e79]:
+              - link [aria-hidden] [ref=f5e80] [cursor=pointer]:
+                - /url: /products/coi-chay-go-gia-gia-vi
+              - generic [ref=f5e84]:
+                - generic [ref=f5e85]: 215.000₫ – 275.000₫
+                - link "Bộ cối chày gỗ tự nhiên giã gia vị" [ref=f5e89] [cursor=pointer]:
+                  - /url: /products/coi-chay-go-gia-gia-vi
+        - generic [ref=f5e91]:
+          - generic [ref=f5e92]:
+            - generic [ref=f5e93]:
+              - heading "Từ xưởng mộc đến không gian sống" [level=2] [ref=f5e94]
+              - paragraph [ref=f5e97]: Đường mộng kín khít và vân gỗ tự nhiên không lặp lại trên từng sản phẩm.
+            - link "Xem giới thiệu xưởng" [ref=f5e98] [cursor=pointer]:
+              - /url: /about
+          - generic [ref=f5e99]:
+            - figure "Bàn trà và kệ gỗ tối giản cho căn hộ hiện đại" [ref=f5e100]:
+              - img "Bàn trà gỗ tự nhiên bày trong phòng khách sáng thoáng" [ref=f5e102]
+            - figure "Khay thớt và đồ gỗ bàn ăn lau dầu thực vật an toàn" [ref=f5e104]:
+              - img "Khay gỗ mộc hai tay cầm hoàn thiện tông nâu trầm" [ref=f5e106]
+        - generic [ref=f5e109]:
+          - generic [ref=f5e110]:
+            - generic [ref=f5e111]:
+              - heading "Mã giảm giá Đồ Gỗ Mộc Đồng Kỵ" [level=2] [ref=f5e112]
+              - paragraph [ref=f5e115]: Lưu mã giảm giá cửa hàng và áp dụng trực tiếp khi đặt hàng.
+            - link "Tất cả mã giảm giá" [ref=f5e116] [cursor=pointer]:
+              - /url: /vouchers
+          - generic [ref=f5e117]:
+            - article [ref=f5e118]:
+              - paragraph [ref=f5e119]: GOMOC50
+              - heading "Giảm 50.000₫" [level=3] [ref=f5e120]
+              - paragraph [ref=f5e121]: Đơn từ 350.000₫
+              - generic [ref=f5e122]:
+                - generic [ref=f5e123]: Còn 198 lượt
+                - link "Lưu mã" [ref=f5e124] [cursor=pointer]:
+                  - /url: /vouchers
+            - article [ref=f5e125]:
+              - paragraph [ref=f5e126]: DONGKY10
+              - heading "Giảm 10% (tối đa 150.000₫)" [level=3] [ref=f5e127]
+              - paragraph [ref=f5e128]: Đơn từ 600.000₫
+              - generic [ref=f5e129]:
+                - generic [ref=f5e130]: Còn 199 lượt
+                - link "Lưu mã" [ref=f5e131] [cursor=pointer]:
+                  - /url: /vouchers
+        - generic [ref=f5e134]:
+          - heading "Nghề mộc bền bỉ từ Đồng Kỵ, Bắc Ninh" [level=2] [ref=f5e135]
+          - paragraph [ref=f5e138]: Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đồ Gỗ Mộc Đồng Kỵ đặt xưởng tại phường Đồng Nguyên, Thành phố Bắc Ninh, tập trung vào các dòng nội thất nhỏ gọn, bàn trà, kệ treo tường, thớt nguyên tấm và vật dụng gỗ hoàn thiện bằng sáp ong, dầu lau gốc thực vật.
+          - paragraph [ref=f5e139]: Mỗi phôi gỗ đều được sấy ổn định độ ẩm, kiểm tra mặt phẳng và góc bo trước khi bọc xốp góc và đóng thùng bìa cứng nhiều lớp.
+          - paragraph [ref=f5e140]: "Ảnh minh hoạ: Pixabay."
+        - generic [ref=f5e142]:
+          - heading "Cam kết chế tác và giao nhận" [level=2] [ref=f5e145]
+          - generic [ref=f5e148]:
+            - article [ref=f5e149]:
+              - heading "Gỗ tự nhiên sấy chuẩn độ ẩm" [level=3] [ref=f5e150]
+              - paragraph [ref=f5e151]: Kiểm soát độ ẩm phôi gỗ 10–12% giúp hạn chế cong vênh, nứt răm theo thời tiết.
+            - article [ref=f5e152]:
+              - heading "Bọc góc chống va đập" [level=3] [ref=f5e153]
+              - paragraph [ref=f5e154]: Gia cố nẹp góc xốp dày cho bàn trà, đồng hồ và kệ gỗ khi giao liên tỉnh.
+            - article [ref=f5e155]:
+              - heading "Đổi trả minh bạch 7 ngày" [level=3] [ref=f5e156]
+              - paragraph [ref=f5e157]: Hỗ trợ yêu cầu trả hàng/hoàn tiền nếu sản phẩm trầy xước do vận chuyển hoặc lỗi kỹ thuật.
+        - region "Gợi ý hôm nay" [ref=f5e158]:
+          - generic [ref=f5e159]:
+            - generic [ref=f5e160]:
+              - generic [ref=f5e161]:
+                - heading "Gợi ý hôm nay" [level=2] [ref=f5e162]
+                - paragraph [ref=f5e163]: Sản phẩm nổi bật và mới cập nhật tại Đồ Gỗ Mộc Đồng Kỵ
+              - link "Xem tất cả sản phẩm" [ref=f5e164] [cursor=pointer]:
+                - /url: /products
+            - generic [ref=f5e165]:
+              - article [ref=f5e166]:
+                - link [aria-hidden] [ref=f5e167] [cursor=pointer]:
+                  - /url: /products/ghe-don-go-soi-toi-gian
+                - generic [ref=f5e171]:
+                  - generic [ref=f5e172]: 890.000₫ – 960.000₫
+                  - link "Ghế đôn gỗ sồi chân thon tối giản" [ref=f5e176] [cursor=pointer]:
+                    - /url: /products/ghe-don-go-soi-toi-gian
+              - article [ref=f5e177]:
+                - link [aria-hidden] [ref=f5e178] [cursor=pointer]:
+                  - /url: /products/thot-go-nguyen-tam-nha-bep
+                - generic [ref=f5e182]:
+                  - generic [ref=f5e183]: 245.000₫ – 275.000₫
+                  - link "Thớt gỗ nguyên tấm cắt bánh và thái thực phẩm" [ref=f5e187] [cursor=pointer]:
+                    - /url: /products/thot-go-nguyen-tam-nha-bep
+              - article [ref=f5e188]:
+                - link [aria-hidden] [ref=f5e189] [cursor=pointer]:
+                  - /url: /products/ke-go-treo-tuong-thanh-ngang
+                - generic [ref=f5e193]:
+                  - generic [ref=f5e194]: 460.000₫ – 580.000₫
+                  - link "Bộ 2 kệ gỗ sồi treo tường thanh ngang" [ref=f5e198] [cursor=pointer]:
+                    - /url: /products/ke-go-treo-tuong-thanh-ngang
+              - article [ref=f5e199]:
+                - link [aria-hidden] [ref=f5e200] [cursor=pointer]:
+                  - /url: /products/ban-tra-go-tu-nhien-chan-thap
+                - generic [ref=f5e204]:
+                  - generic [ref=f5e205]: 2.150.000₫ – 2.650.000₫
+                  - link "Bàn trà gỗ tự nhiên chân thấp phòng khách" [ref=f5e209] [cursor=pointer]:
+                    - /url: /products/ban-tra-go-tu-nhien-chan-thap
+              - article [ref=f5e210]:
+                - link [aria-hidden] [ref=f5e211] [cursor=pointer]:
+                  - /url: /products/bat-go-van-tu-nhien-tien-tay
+                - generic [ref=f5e215]:
+                  - generic [ref=f5e216]: 195.000₫ – 295.000₫
+                  - link "Bát gỗ vân tự nhiên tiện thủ công" [ref=f5e220] [cursor=pointer]:
+                    - /url: /products/bat-go-van-tu-nhien-tien-tay
+              - article [ref=f5e221]:
+                - link [aria-hidden] [ref=f5e222] [cursor=pointer]:
+                  - /url: /products/coi-chay-go-gia-gia-vi
+                - generic [ref=f5e226]:
+                  - generic [ref=f5e227]: 215.000₫ – 275.000₫
+                  - link "Bộ cối chày gỗ tự nhiên giã gia vị" [ref=f5e231] [cursor=pointer]:
+                    - /url: /products/coi-chay-go-gia-gia-vi
+              - article [ref=f5e232]:
+                - link [aria-hidden] [ref=f5e233] [cursor=pointer]:
+                  - /url: /products/den-ban-go-anh-sang-am
+                - generic [ref=f5e237]:
+                  - generic [ref=f5e238]: 490.000₫ – 620.000₫
+                  - link "Đèn bàn đọc sách chân gỗ ánh sáng vàng ấm" [ref=f5e242] [cursor=pointer]:
+                    - /url: /products/den-ban-go-anh-sang-am
+              - article [ref=f5e243]:
+                - link [aria-hidden] [ref=f5e244] [cursor=pointer]:
+                  - /url: /products/dong-ho-go-treo-tuong-co-dien
+                - generic [ref=f5e248]:
+                  - generic [ref=f5e249]: 540.000₫ – 1.490.000₫
+                  - link "Đồng hồ gỗ treo tường mặt số cổ điển" [ref=f5e253] [cursor=pointer]:
+                    - /url: /products/dong-ho-go-treo-tuong-co-dien
+    - contentinfo [ref=f5e254]:
+      - generic [ref=f5e255]:
+        - paragraph [ref=f5e256]: Đồ Gỗ Mộc Đồng Kỵ
+        - generic [ref=f5e257]:
+          - link "Sản phẩm" [ref=f5e258] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f5e259] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f5e260] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f5e261] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f5e262] [cursor=pointer]:
+            - /url: /policies
+          - link "Giỏ hàng" [ref=f5e263] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f5e264] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f5e265] [cursor=pointer]:
+            - /url: /track-order
+      - generic [ref=f5e267]:
+        - generic [ref=f5e268]: © Đồ Gỗ Mộc Đồng Kỵ
+        - generic [ref=f5e269]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f5e270] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f5e272] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert [ref=f5e276]

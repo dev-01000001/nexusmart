@@ -1,0 +1,68 @@
+- generic [ref=f23e2]:
+  - generic [ref=f23e4]:
+    - banner [ref=f23e5]:
+      - generic [ref=f23e6]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f23e7] [cursor=pointer]
+        - link "NexusMart Quản trị" [ref=f23e8] [cursor=pointer]:
+          - /url: /admin
+          - generic [ref=f23e11]: NexusMart
+          - generic [ref=f23e12]: Quản trị
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f23e14] [cursor=pointer]:
+        - generic [ref=f23e15]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f23e20]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f23e22] [cursor=pointer]:
+        - generic [ref=f23e23]: QN
+        - generic [ref=f23e25]: Quản trị viên cấp cao NexusMart
+    - generic [ref=f23e28]:
+      - navigation "Điều hướng chính" [ref=f23e33]:
+        - generic [ref=f23e34]:
+          - generic [ref=f23e35]: Điều hành
+          - list [ref=f23e37]:
+            - listitem [ref=f23e38]:
+              - link "Tổng quan" [ref=f23e39] [cursor=pointer]:
+                - /url: /admin
+            - listitem [ref=f23e46]:
+              - link "Duyệt cửa hàng 6" [ref=f23e47] [cursor=pointer]:
+                - /url: /admin/shops
+                - generic [ref=f23e52]: Duyệt cửa hàng
+                - generic [ref=f23e53]: "6"
+            - listitem [ref=f23e54]:
+              - link "Kiểm duyệt sản phẩm 2972" [ref=f23e55] [cursor=pointer]:
+                - /url: /admin/moderation
+                - generic [ref=f23e59]: Kiểm duyệt sản phẩm
+                - generic [ref=f23e60]: "2972"
+            - listitem [ref=f23e61]:
+              - link "Khiếu nại 6" [ref=f23e62] [cursor=pointer]:
+                - /url: /admin/disputes
+                - generic [ref=f23e65]: Khiếu nại
+                - generic [ref=f23e66]: "6"
+        - generic [ref=f23e67]:
+          - generic [ref=f23e68]: Kinh doanh
+          - list [ref=f23e70]:
+            - listitem [ref=f23e71]:
+              - link "Website cửa hàng" [ref=f23e72] [cursor=pointer]:
+                - /url: /admin/sites
+            - listitem [ref=f23e77]:
+              - link "Flash Sale" [ref=f23e78] [cursor=pointer]:
+                - /url: /admin/flash-sale
+        - generic [ref=f23e82]:
+          - generic [ref=f23e83]: Hệ thống
+          - list [ref=f23e85]:
+            - listitem [ref=f23e86]:
+              - link "Đối soát & sổ cái" [ref=f23e87] [cursor=pointer]:
+                - /url: /admin/reconciliation
+            - listitem [ref=f23e92]:
+              - link "Cài đặt nền tảng" [ref=f23e93] [cursor=pointer]:
+                - /url: /admin/settings
+            - listitem [ref=f23e96]:
+              - link "Nhật ký hoạt động" [ref=f23e97] [cursor=pointer]:
+                - /url: /admin/audit-log
+      - main [ref=f23e102]:
+        - generic [ref=f23e104]:
+          - heading "Khiếu nại & trả hàng/hoàn tiền" [level=1] [ref=f23e109]
+          - status [ref=f23e110]:
+            - paragraph [ref=f23e111]: Đang tải dữ liệu...
+    - generic [ref=f23e129]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f23e130]
+      - paragraph [ref=f23e131]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - region "Thông báo alt+T"

@@ -1,0 +1,307 @@
+- generic [ref=f1e2]:
+  - generic [ref=f1e4]:
+    - banner [ref=f1e5]:
+      - generic [ref=f1e6]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f1e7] [cursor=pointer]
+        - link "Quản trị" [ref=f1e8] [cursor=pointer]:
+          - /url: /admin
+      - generic [ref=f1e12]:
+        - button "Tìm kiếm nhanh" [ref=f1e13] [cursor=pointer]
+        - button "Trình đơn tài khoản" [ref=f1e14] [cursor=pointer]:
+          - generic [ref=f1e15]: QN
+          - generic [ref=f1e17]: Quản trị viên cấp cao NexusMart
+    - main [ref=f1e21]:
+      - generic [ref=f1e23]:
+        - generic [ref=f1e26]:
+          - generic [ref=f1e27]:
+            - heading "Nhật ký hoạt động" [level=1] [ref=f1e28]
+            - generic [ref=f1e29]: 22 bản ghi
+          - generic [ref=f1e31]: Chế độ chỉ đọc — tra cứu lịch sử thao tác quản trị theo phân hệ, thời gian và người thực hiện.
+        - generic [ref=f1e34]:
+          - group [ref=f1e35]:
+            - generic [ref=f1e36]: Phân hệ
+            - combobox "Phân hệ" [ref=f1e37] [cursor=pointer]:
+              - generic: Yêu cầu rút tiền
+            - combobox [aria-hidden] [ref=f1e38]
+          - group [ref=f1e39]:
+            - generic [ref=f1e40]: Vai trò thực hiện
+            - combobox "Vai trò thực hiện" [ref=f1e41] [cursor=pointer]:
+              - generic: Tất cả vai trò
+            - combobox [aria-hidden] [ref=f1e42]
+          - group [ref=f1e43]:
+            - generic [ref=f1e44]: Từ ngày
+            - textbox "Từ ngày" [ref=f1e45]
+          - group [ref=f1e46]:
+            - generic [ref=f1e47]: Đến ngày
+            - textbox "Đến ngày" [ref=f1e48]
+          - group [ref=f1e49]:
+            - generic [ref=f1e50]: Hành động
+            - textbox "Hành động" [ref=f1e51]:
+              - /placeholder: "Tiền tố hành động (ví dụ: admin.shop.)"
+          - group [ref=f1e52]:
+            - generic [ref=f1e53]: Mã người thực hiện
+            - textbox "Mã người thực hiện" [ref=f1e54]:
+              - /placeholder: Nhập mã người thực hiện...
+          - group [ref=f1e55]:
+            - generic [ref=f1e56]: Mã đối tượng
+            - textbox "Mã đối tượng" [ref=f1e57]:
+              - /placeholder: Nhập mã cửa hàng, đơn hàng, hoàn tiền...
+          - group [ref=f1e58]:
+            - generic [ref=f1e59]: Lý do (Lọc trong trang hiện tại)
+            - searchbox "Lý do (Lọc trong trang hiện tại)" [ref=f1e61]
+          - generic [ref=f1e62]:
+            - generic [ref=f1e63]: Hiển thị 20 / 20 bản ghi trang này
+            - generic [ref=f1e64]:
+              - button "Đặt lại" [ref=f1e65] [cursor=pointer]
+              - button "Áp dụng bộ lọc" [ref=f1e67] [cursor=pointer]
+        - generic [ref=f1e68]:
+          - generic [ref=f1e70]:
+            - button "Duyệt yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 19:13 02/12 · 93879127-8" [ref=f1e72] [cursor=pointer]:
+              - generic [ref=f1e74]:
+                - generic [ref=f1e75]:
+                  - generic [ref=f1e76]: Duyệt yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e77]: Yêu cầu rút tiền
+                - generic [ref=f1e82]:
+                  - generic [ref=f1e83]: Siêu quản trị
+                  - generic [ref=f1e84]: ·
+                  - generic [ref=f1e85]: 19:13 02/12
+                  - generic [ref=f1e86]: ·
+                  - generic [ref=f1e87]: 93879127-8
+            - button "Từ chối yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 19:13 02/12 · 78e9500c-5 Kiểm tra lại thông tin tài khoản" [ref=f1e89] [cursor=pointer]:
+              - generic [ref=f1e91]:
+                - generic [ref=f1e92]:
+                  - generic [ref=f1e93]: Từ chối yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e94]: Yêu cầu rút tiền
+                - generic [ref=f1e98]:
+                  - generic [ref=f1e99]:
+                    - generic [ref=f1e100]: Siêu quản trị
+                    - generic [ref=f1e101]: ·
+                    - generic [ref=f1e102]: 19:13 02/12
+                    - generic [ref=f1e103]: ·
+                    - generic [ref=f1e104]: 78e9500c-5
+                  - generic [ref=f1e105]: Kiểm tra lại thông tin tài khoản
+            - button "Duyệt yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 18:54 02/12 · 1a177700-0" [ref=f1e107] [cursor=pointer]:
+              - generic [ref=f1e109]:
+                - generic [ref=f1e110]:
+                  - generic [ref=f1e111]: Duyệt yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e112]: Yêu cầu rút tiền
+                - generic [ref=f1e117]:
+                  - generic [ref=f1e118]: Siêu quản trị
+                  - generic [ref=f1e119]: ·
+                  - generic [ref=f1e120]: 18:54 02/12
+                  - generic [ref=f1e121]: ·
+                  - generic [ref=f1e122]: 1a177700-0
+            - button "Từ chối yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 18:54 02/12 · 065c29fe-9 Kiểm tra lại thông tin tài khoản" [ref=f1e124] [cursor=pointer]:
+              - generic [ref=f1e126]:
+                - generic [ref=f1e127]:
+                  - generic [ref=f1e128]: Từ chối yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e129]: Yêu cầu rút tiền
+                - generic [ref=f1e133]:
+                  - generic [ref=f1e134]:
+                    - generic [ref=f1e135]: Siêu quản trị
+                    - generic [ref=f1e136]: ·
+                    - generic [ref=f1e137]: 18:54 02/12
+                    - generic [ref=f1e138]: ·
+                    - generic [ref=f1e139]: 065c29fe-9
+                  - generic [ref=f1e140]: Kiểm tra lại thông tin tài khoản
+            - button "Từ chối yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 18:16 02/12 · 616cf6b1-b Kiểm thử từ chối rút tiền QA4" [ref=f1e142] [cursor=pointer]:
+              - generic [ref=f1e144]:
+                - generic [ref=f1e145]:
+                  - generic [ref=f1e146]: Từ chối yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e147]: Yêu cầu rút tiền
+                - generic [ref=f1e151]:
+                  - generic [ref=f1e152]:
+                    - generic [ref=f1e153]: Siêu quản trị
+                    - generic [ref=f1e154]: ·
+                    - generic [ref=f1e155]: 18:16 02/12
+                    - generic [ref=f1e156]: ·
+                    - generic [ref=f1e157]: 616cf6b1-b
+                  - generic [ref=f1e158]: Kiểm thử từ chối rút tiền QA4
+            - button "Duyệt yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 17:33 02/12 · 6854bd60-f" [ref=f1e160] [cursor=pointer]:
+              - generic [ref=f1e162]:
+                - generic [ref=f1e163]:
+                  - generic [ref=f1e164]: Duyệt yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e165]: Yêu cầu rút tiền
+                - generic [ref=f1e170]:
+                  - generic [ref=f1e171]: Siêu quản trị
+                  - generic [ref=f1e172]: ·
+                  - generic [ref=f1e173]: 17:33 02/12
+                  - generic [ref=f1e174]: ·
+                  - generic [ref=f1e175]: 6854bd60-f
+            - button "Duyệt yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 16:24 02/12 · e1b59247-4" [ref=f1e177] [cursor=pointer]:
+              - generic [ref=f1e179]:
+                - generic [ref=f1e180]:
+                  - generic [ref=f1e181]: Duyệt yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e182]: Yêu cầu rút tiền
+                - generic [ref=f1e187]:
+                  - generic [ref=f1e188]: Siêu quản trị
+                  - generic [ref=f1e189]: ·
+                  - generic [ref=f1e190]: 16:24 02/12
+                  - generic [ref=f1e191]: ·
+                  - generic [ref=f1e192]: e1b59247-4
+            - button "Từ chối yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 16:24 02/12 · 324cc806-4 Kiểm tra lại thông tin tài khoản" [ref=f1e194] [cursor=pointer]:
+              - generic [ref=f1e196]:
+                - generic [ref=f1e197]:
+                  - generic [ref=f1e198]: Từ chối yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e199]: Yêu cầu rút tiền
+                - generic [ref=f1e203]:
+                  - generic [ref=f1e204]:
+                    - generic [ref=f1e205]: Siêu quản trị
+                    - generic [ref=f1e206]: ·
+                    - generic [ref=f1e207]: 16:24 02/12
+                    - generic [ref=f1e208]: ·
+                    - generic [ref=f1e209]: 324cc806-4
+                  - generic [ref=f1e210]: Kiểm tra lại thông tin tài khoản
+            - button "Duyệt yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 15:46 02/12 · 044290c0-e" [ref=f1e212] [cursor=pointer]:
+              - generic [ref=f1e214]:
+                - generic [ref=f1e215]:
+                  - generic [ref=f1e216]: Duyệt yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e217]: Yêu cầu rút tiền
+                - generic [ref=f1e222]:
+                  - generic [ref=f1e223]: Siêu quản trị
+                  - generic [ref=f1e224]: ·
+                  - generic [ref=f1e225]: 15:46 02/12
+                  - generic [ref=f1e226]: ·
+                  - generic [ref=f1e227]: 044290c0-e
+            - button "Từ chối yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 15:46 02/12 · f9531609-1 Kiểm tra lại thông tin tài khoản" [ref=f1e229] [cursor=pointer]:
+              - generic [ref=f1e231]:
+                - generic [ref=f1e232]:
+                  - generic [ref=f1e233]: Từ chối yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e234]: Yêu cầu rút tiền
+                - generic [ref=f1e238]:
+                  - generic [ref=f1e239]:
+                    - generic [ref=f1e240]: Siêu quản trị
+                    - generic [ref=f1e241]: ·
+                    - generic [ref=f1e242]: 15:46 02/12
+                    - generic [ref=f1e243]: ·
+                    - generic [ref=f1e244]: f9531609-1
+                  - generic [ref=f1e245]: Kiểm tra lại thông tin tài khoản
+            - button "Duyệt yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 13:10 02/12 · a79b21ec-d" [ref=f1e247] [cursor=pointer]:
+              - generic [ref=f1e249]:
+                - generic [ref=f1e250]:
+                  - generic [ref=f1e251]: Duyệt yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e252]: Yêu cầu rút tiền
+                - generic [ref=f1e257]:
+                  - generic [ref=f1e258]: Siêu quản trị
+                  - generic [ref=f1e259]: ·
+                  - generic [ref=f1e260]: 13:10 02/12
+                  - generic [ref=f1e261]: ·
+                  - generic [ref=f1e262]: a79b21ec-d
+            - button "Từ chối yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 13:10 02/12 · 335e294f-7 Kiểm tra lại thông tin tài khoản" [ref=f1e264] [cursor=pointer]:
+              - generic [ref=f1e266]:
+                - generic [ref=f1e267]:
+                  - generic [ref=f1e268]: Từ chối yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e269]: Yêu cầu rút tiền
+                - generic [ref=f1e273]:
+                  - generic [ref=f1e274]:
+                    - generic [ref=f1e275]: Siêu quản trị
+                    - generic [ref=f1e276]: ·
+                    - generic [ref=f1e277]: 13:10 02/12
+                    - generic [ref=f1e278]: ·
+                    - generic [ref=f1e279]: 335e294f-7
+                  - generic [ref=f1e280]: Kiểm tra lại thông tin tài khoản
+            - button "Duyệt yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 12:39 02/12 · bb1ad8fc-2" [ref=f1e282] [cursor=pointer]:
+              - generic [ref=f1e284]:
+                - generic [ref=f1e285]:
+                  - generic [ref=f1e286]: Duyệt yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e287]: Yêu cầu rút tiền
+                - generic [ref=f1e292]:
+                  - generic [ref=f1e293]: Siêu quản trị
+                  - generic [ref=f1e294]: ·
+                  - generic [ref=f1e295]: 12:39 02/12
+                  - generic [ref=f1e296]: ·
+                  - generic [ref=f1e297]: bb1ad8fc-2
+            - button "Từ chối yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 12:39 02/12 · d9f296ca-a Kiểm tra lại thông tin tài khoản" [ref=f1e299] [cursor=pointer]:
+              - generic [ref=f1e301]:
+                - generic [ref=f1e302]:
+                  - generic [ref=f1e303]: Từ chối yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e304]: Yêu cầu rút tiền
+                - generic [ref=f1e308]:
+                  - generic [ref=f1e309]:
+                    - generic [ref=f1e310]: Siêu quản trị
+                    - generic [ref=f1e311]: ·
+                    - generic [ref=f1e312]: 12:39 02/12
+                    - generic [ref=f1e313]: ·
+                    - generic [ref=f1e314]: d9f296ca-a
+                  - generic [ref=f1e315]: Kiểm tra lại thông tin tài khoản
+            - button "Duyệt yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 12:03 02/12 · 46329c7c-7" [ref=f1e317] [cursor=pointer]:
+              - generic [ref=f1e319]:
+                - generic [ref=f1e320]:
+                  - generic [ref=f1e321]: Duyệt yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e322]: Yêu cầu rút tiền
+                - generic [ref=f1e327]:
+                  - generic [ref=f1e328]: Siêu quản trị
+                  - generic [ref=f1e329]: ·
+                  - generic [ref=f1e330]: 12:03 02/12
+                  - generic [ref=f1e331]: ·
+                  - generic [ref=f1e332]: 46329c7c-7
+            - button "Từ chối yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 12:03 02/12 · 04855bae-8 Kiểm tra lại thông tin tài khoản" [ref=f1e334] [cursor=pointer]:
+              - generic [ref=f1e336]:
+                - generic [ref=f1e337]:
+                  - generic [ref=f1e338]: Từ chối yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e339]: Yêu cầu rút tiền
+                - generic [ref=f1e343]:
+                  - generic [ref=f1e344]:
+                    - generic [ref=f1e345]: Siêu quản trị
+                    - generic [ref=f1e346]: ·
+                    - generic [ref=f1e347]: 12:03 02/12
+                    - generic [ref=f1e348]: ·
+                    - generic [ref=f1e349]: 04855bae-8
+                  - generic [ref=f1e350]: Kiểm tra lại thông tin tài khoản
+            - button "Duyệt yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 11:11 02/12 · d26e292c-2" [ref=f1e352] [cursor=pointer]:
+              - generic [ref=f1e354]:
+                - generic [ref=f1e355]:
+                  - generic [ref=f1e356]: Duyệt yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e357]: Yêu cầu rút tiền
+                - generic [ref=f1e362]:
+                  - generic [ref=f1e363]: Siêu quản trị
+                  - generic [ref=f1e364]: ·
+                  - generic [ref=f1e365]: 11:11 02/12
+                  - generic [ref=f1e366]: ·
+                  - generic [ref=f1e367]: d26e292c-2
+            - button "Từ chối yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 11:11 02/12 · 809a2d1a-f Kiểm tra lại thông tin tài khoản" [ref=f1e369] [cursor=pointer]:
+              - generic [ref=f1e371]:
+                - generic [ref=f1e372]:
+                  - generic [ref=f1e373]: Từ chối yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e374]: Yêu cầu rút tiền
+                - generic [ref=f1e378]:
+                  - generic [ref=f1e379]:
+                    - generic [ref=f1e380]: Siêu quản trị
+                    - generic [ref=f1e381]: ·
+                    - generic [ref=f1e382]: 11:11 02/12
+                    - generic [ref=f1e383]: ·
+                    - generic [ref=f1e384]: 809a2d1a-f
+                  - generic [ref=f1e385]: Kiểm tra lại thông tin tài khoản
+            - button "Duyệt yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 09:57 02/12 · bc41f42f-7" [ref=f1e387] [cursor=pointer]:
+              - generic [ref=f1e389]:
+                - generic [ref=f1e390]:
+                  - generic [ref=f1e391]: Duyệt yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e392]: Yêu cầu rút tiền
+                - generic [ref=f1e397]:
+                  - generic [ref=f1e398]: Siêu quản trị
+                  - generic [ref=f1e399]: ·
+                  - generic [ref=f1e400]: 09:57 02/12
+                  - generic [ref=f1e401]: ·
+                  - generic [ref=f1e402]: bc41f42f-7
+            - button "Từ chối yêu cầu rút tiền cửa hàng Yêu cầu rút tiền Siêu quản trị · 09:57 02/12 · f2463b3f-b Kiểm tra lại thông tin tài khoản" [ref=f1e404] [cursor=pointer]:
+              - generic [ref=f1e406]:
+                - generic [ref=f1e407]:
+                  - generic [ref=f1e408]: Từ chối yêu cầu rút tiền cửa hàng
+                  - generic [ref=f1e409]: Yêu cầu rút tiền
+                - generic [ref=f1e413]:
+                  - generic [ref=f1e414]:
+                    - generic [ref=f1e415]: Siêu quản trị
+                    - generic [ref=f1e416]: ·
+                    - generic [ref=f1e417]: 09:57 02/12
+                    - generic [ref=f1e418]: ·
+                    - generic [ref=f1e419]: f2463b3f-b
+                  - generic [ref=f1e420]: Kiểm tra lại thông tin tài khoản
+          - generic [ref=f1e421]:
+            - generic [ref=f1e422]: Trang 1 / 2 (22 bản ghi)
+            - generic [ref=f1e423]:
+              - button "Trang trước" [disabled]
+              - button "Trang sau" [ref=f1e424] [cursor=pointer]
+    - generic [ref=f1e426]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f1e427]
+      - paragraph [ref=f1e428]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - region "Thông báo alt+T"

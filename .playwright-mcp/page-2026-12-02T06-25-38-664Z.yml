@@ -1,0 +1,149 @@
+- generic [ref=f13e1]:
+  - generic [ref=f13e2]:
+    - banner [ref=f13e3]:
+      - generic [ref=f13e4]:
+        - link "Gốm Men Lam Bát Tràng" [ref=f13e5] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f13e9]:
+          - button "Tìm kiếm tại Gốm Men Lam Bát Tràng" [ref=f13e10] [cursor=pointer]
+          - button "Thông báo, 41 chưa đọc" [ref=f13e11] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f13e12]: "41"
+          - link "Giỏ hàng, 3 sản phẩm" [ref=f13e13] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f13e14]: "3"
+          - button "Mở trình đơn cửa hàng" [ref=f13e15] [cursor=pointer]
+    - main [ref=f13e16]:
+      - generic [ref=f13e221]:
+        - generic [ref=f13e222]:
+          - generic [ref=f13e223]:
+            - heading "Thanh toán" [level=1] [ref=f13e224]
+            - paragraph [ref=f13e225]: Gốm Men Lam Bát Tràng
+          - link "Giỏ hàng" [ref=f13e227] [cursor=pointer]:
+            - /url: /cart
+        - generic [ref=f13e231]:
+          - heading [level=3] [ref=f13e321]:
+            - button "Xem đơn hàng · 799.500₫ 1 sản phẩm" [expanded] [active] [ref=f13e322] [cursor=pointer]:
+              - generic [ref=f13e234]:
+                - generic [ref=f13e235]: Xem đơn hàng · 799.500₫
+                - generic [ref=f13e240]: 1 sản phẩm
+          - region "Xem đơn hàng · 799.500₫ 1 sản phẩm" [ref=f13e337]:
+            - generic [ref=f13e339]:
+              - generic [ref=f13e341]:
+                - img "Bộ ấm chén men lam bàn trà" [ref=f13e342]
+                - generic [ref=f13e343]:
+                  - paragraph [ref=f13e344]: Bộ ấm chén men lam bàn trà
+                  - generic [ref=f13e345]:
+                    - generic [ref=f13e346]: "Màu men: Men lam vẽ tay"
+                    - generic [ref=f13e347]: "Quy cách: 1 ấm 320 ml, 4 chén 55 ml"
+                    - generic [ref=f13e348]: ×1
+                - generic [ref=f13e349]: 760.000₫
+              - generic [ref=f13e350]:
+                - generic [ref=f13e351]: Mã giảm giá
+                - generic [ref=f13e356]:
+                  - textbox "Mã giảm giá" [ref=f13e357]:
+                    - /placeholder: Nhập mã giảm giá
+                  - button "Áp dụng" [ref=f13e358] [cursor=pointer]
+                - generic [ref=f13e359]:
+                  - button "GOMBATRANG30 Giảm 30.000₫" [ref=f13e361] [cursor=pointer]:
+                    - generic [ref=f13e362]: GOMBATRANG30
+                    - generic [ref=f13e363]: Giảm 30.000₫
+                  - button "GOMMENLAM10 Giảm 10% (tối đa 60.000₫)" [ref=f13e365] [cursor=pointer]:
+                    - generic [ref=f13e366]: GOMMENLAM10
+                    - generic [ref=f13e367]: Giảm 10% (tối đa 60.000₫)
+              - generic [ref=f13e368]:
+                - generic [ref=f13e369]:
+                  - term [ref=f13e370]: Tạm tính (1 sản phẩm)
+                  - definition [ref=f13e371]: 760.000₫
+                - generic [ref=f13e372]:
+                  - term [ref=f13e373]: Mã giảm giá
+                  - definition [ref=f13e374]: 0₫
+                - generic [ref=f13e375]:
+                  - term [ref=f13e376]: Phí vận chuyển
+                  - definition [ref=f13e377]: 39.500₫
+        - generic [ref=f13e242]:
+          - generic [ref=f13e244]:
+            - generic [ref=f13e250]:
+              - paragraph [ref=f13e251]: Liên hệ
+              - paragraph [ref=f13e252]:
+                - text: Nguyễn Minh Quân
+                - generic [ref=f13e253]: · buyer@nexusmart.local
+            - generic [ref=f13e254]: "0912486305"
+          - generic [ref=f13e256]:
+            - generic [ref=f13e261]:
+              - heading "Địa chỉ nhận hàng" [level=2] [ref=f13e262]
+              - button "Nguyễn Minh Quân 0912486305 Số 248 đường Võ Văn Tần, Phường Xuân Hòa, Thành phố Hồ Chí Minh" [ref=f13e263] [cursor=pointer]:
+                - generic [ref=f13e264]:
+                  - strong [ref=f13e265]: Nguyễn Minh Quân
+                  - generic [ref=f13e266]: "0912486305"
+                - generic [ref=f13e267]: Số 248 đường Võ Văn Tần, Phường Xuân Hòa, Thành phố Hồ Chí Minh
+            - button "Sửa địa chỉ nhận hàng" [ref=f13e268] [cursor=pointer]: Sửa
+          - generic [ref=f13e270]:
+            - generic [ref=f13e275]:
+              - heading "Giao hàng" [level=2] [ref=f13e276]
+              - button "Chuyển phát Nexus Chuyển phát Nexus tiêu chuẩn 39.500₫" [ref=f13e325] [cursor=pointer]:
+                - strong [ref=f13e326]: Chuyển phát Nexus
+                - generic [ref=f13e327]: Chuyển phát Nexus tiêu chuẩn
+                - generic [ref=f13e328]: 39.500₫
+            - button "Sửa đơn vị vận chuyển" [ref=f13e281] [cursor=pointer]: Sửa
+          - generic [ref=f13e282]:
+            - heading "Thanh toán" [level=2] [ref=f13e289]
+            - radiogroup "Chọn phương thức thanh toán" [ref=f13e292]:
+              - generic [ref=f13e293] [cursor=pointer]:
+                - radio "Chuyển khoản VietQR Quét mã bằng ứng dụng ngân hàng, xác nhận tự động." [ref=f13e329]
+                - generic [ref=f13e297]:
+                  - generic [ref=f13e298]: Chuyển khoản VietQR
+                  - generic [ref=f13e302]: Quét mã bằng ứng dụng ngân hàng, xác nhận tự động.
+              - generic [ref=f13e303] [cursor=pointer]:
+                - radio "Ví ZaloPay Thanh toán qua ứng dụng hoặc cổng thanh toán ví ZaloPay." [ref=f13e304]
+                - generic [ref=f13e305]:
+                  - generic [ref=f13e306]: Ví ZaloPay
+                  - generic [ref=f13e308]: Thanh toán qua ứng dụng hoặc cổng thanh toán ví ZaloPay.
+              - generic [ref=f13e309] [cursor=pointer]:
+                - radio "Thanh toán khi nhận hàng (COD) Đang chọn Trả tiền trực tiếp cho bưu tá khi nhận hàng. Tối đa 5.000.000₫." [checked] [ref=f13e330]
+                - generic [ref=f13e311]:
+                  - generic [ref=f13e312]:
+                    - generic [ref=f13e313]: Thanh toán khi nhận hàng (COD)
+                    - generic [ref=f13e333]: Đang chọn
+                  - generic [ref=f13e314]: Trả tiền trực tiếp cho bưu tá khi nhận hàng. Tối đa 5.000.000₫.
+          - generic [ref=f13e316]:
+            - generic [ref=f13e317]:
+              - generic [ref=f13e318]: Tổng thanh toán
+              - generic [ref=f13e335]: 799.500₫
+            - button "Đặt hàng 799.500₫ (COD)" [ref=f13e336] [cursor=pointer]
+    - contentinfo [ref=f13e194]:
+      - generic [ref=f13e195]:
+        - generic [ref=f13e196]:
+          - paragraph [ref=f13e197]: Gốm Men Lam Bát Tràng
+          - paragraph [ref=f13e198]: Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng
+        - generic [ref=f13e199]:
+          - paragraph [ref=f13e200]: Cửa hàng
+          - link "Sản phẩm" [ref=f13e201] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f13e202] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f13e203] [cursor=pointer]:
+            - /url: /vouchers
+        - generic [ref=f13e204]:
+          - paragraph [ref=f13e205]: Thông tin
+          - link "Giới thiệu" [ref=f13e206] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f13e207] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f13e208]:
+          - paragraph [ref=f13e209]: Khách hàng
+          - link "Giỏ hàng" [ref=f13e210] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f13e211] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f13e212] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f13e213] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f13e215]:
+        - generic [ref=f13e216]: © Gốm Men Lam Bát Tràng
+        - generic [ref=f13e217]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f13e218] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - region "Thông báo alt+T"
+  - alert [ref=f13e219]: Thanh toán · Gốm Men Lam Bát Tràng · NexusMart

@@ -1,0 +1,443 @@
+- generic [active] [ref=f36e1]:
+  - generic [ref=f36e3]:
+    - banner [ref=f36e4]:
+      - generic [ref=f36e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f36e6] [cursor=pointer]
+        - link "Người bán" [ref=f36e7] [cursor=pointer]:
+          - /url: /seller
+      - generic [ref=f36e11]:
+        - button "Tìm kiếm nhanh" [ref=f36e12] [cursor=pointer]
+        - button "Trình đơn tài khoản" [ref=f36e13] [cursor=pointer]:
+          - generic [ref=f36e14]: GT
+          - generic [ref=f36e16]: Gốm Men Lam Bát Tràng
+    - main [ref=f36e20]:
+      - generic [ref=f36e67]:
+        - generic [ref=f36e68]:
+          - generic [ref=f36e70]:
+            - heading "Sản phẩm" [level=1] [ref=f36e72]
+            - generic [ref=f36e73]: Gốm Men Lam Bát Tràng · 15 sản phẩm · 14 đang bán · 1 chờ duyệt · 7 hết/sắp hết hàng
+          - generic [ref=f36e74]:
+            - button "Thêm thao tác" [ref=f36e76] [cursor=pointer]
+            - link "Thêm sản phẩm" [ref=f36e78] [cursor=pointer]:
+              - /url: /seller/products/new
+        - generic [ref=f36e80]:
+          - generic [ref=f36e81]:
+            - generic [ref=f36e82]: Đang bán
+            - generic [ref=f36e83]: "14"
+          - generic [ref=f36e85]:
+            - generic [ref=f36e86]: Hết / Sắp hết
+            - generic [ref=f36e87]:
+              - generic [ref=f36e88]: "7"
+              - generic [ref=f36e89]: Tồn khả dụng ≤ 5
+          - generic [ref=f36e90]:
+            - generic [ref=f36e91]: Chờ duyệt
+            - generic [ref=f36e92]: "1"
+        - region "Danh sách sản phẩm" [ref=f36e94]:
+          - generic [ref=f36e95]:
+            - generic [ref=f36e96]:
+              - tablist "Bộ lọc danh sách" [ref=f36e97]:
+                - tab "Tất cả 15" [selected] [ref=f36e98] [cursor=pointer]:
+                  - generic [ref=f36e99]: Tất cả
+                  - generic [ref=f36e100]: "15"
+                - tab "Đang bán 14" [ref=f36e101] [cursor=pointer]:
+                  - generic [ref=f36e102]: Đang bán
+                  - generic [ref=f36e103]: "14"
+                - tab "Chờ duyệt 1" [ref=f36e104] [cursor=pointer]:
+                  - generic [ref=f36e105]: Chờ duyệt
+                  - generic [ref=f36e106]: "1"
+                - tab "Đã từ chối 0" [ref=f36e107] [cursor=pointer]:
+                  - generic [ref=f36e108]: Đã từ chối
+                  - generic [ref=f36e109]: "0"
+                - tab "Đang ẩn 0" [ref=f36e110] [cursor=pointer]:
+                  - generic [ref=f36e111]: Đang ẩn
+                  - generic [ref=f36e112]: "0"
+                - tab "Hết / Sắp hết 7" [ref=f36e113] [cursor=pointer]:
+                  - generic [ref=f36e114]: Hết / Sắp hết
+                  - generic [ref=f36e115]: "7"
+              - button "Mở hoặc ẩn thanh tìm kiếm và bộ lọc" [pressed] [ref=f36e117] [cursor=pointer]
+            - generic [ref=f36e118]:
+              - generic [ref=f36e119]:
+                - searchbox "Tìm sản phẩm hoặc mã SKU" [ref=f36e121]
+                - combobox "Lọc theo danh mục" [ref=f36e122] [cursor=pointer]:
+                  - generic: Mọi danh mục
+              - generic [ref=f36e123]:
+                - generic [ref=f36e124]:
+                  - generic [ref=f36e125]:
+                    - img "Bình gốm men rạn cổ phiên bản thử nghiệm mùa đông" [ref=f36e126]
+                    - generic [ref=f36e127]:
+                      - generic [ref=f36e128]:
+                        - button "Bình gốm men rạn cổ phiên bản thử nghiệm mùa đông" [ref=f36e129] [cursor=pointer]
+                        - generic [ref=f36e130]: 490.000₫
+                      - generic [ref=f36e131]:
+                        - generic [ref=f36e132]: Khả dụng 6
+                        - generic [ref=f36e133]: ·
+                        - generic [ref=f36e134]: 1 SKU
+                  - generic [ref=f36e135]:
+                    - generic [ref=f36e136]: Chờ duyệt
+                    - generic [ref=f36e138]:
+                      - button "Sửa tồn kho" [ref=f36e139] [cursor=pointer]
+                      - link "Sửa" [ref=f36e140] [cursor=pointer]:
+                        - /url: /seller/products/f1bbd2d4-26e6-42c6-b22e-1730d57b29ce
+                - generic [ref=f36e141]:
+                  - generic [ref=f36e142]:
+                    - img "Bộ ấm chén gốm mộc pha trà xanh" [ref=f36e143]
+                    - generic [ref=f36e144]:
+                      - generic [ref=f36e145]:
+                        - button "Bộ ấm chén gốm mộc pha trà xanh" [ref=f36e146] [cursor=pointer]
+                        - generic [ref=f36e147]: 520.000₫
+                      - generic [ref=f36e148]:
+                        - generic [ref=f36e149]: Khả dụng 17
+                        - generic [ref=f36e150]: ·
+                        - generic [ref=f36e151]: 2 SKU
+                  - generic [ref=f36e152]:
+                    - generic [ref=f36e153]: Đang bán
+                    - generic [ref=f36e155]:
+                      - button "Sửa tồn kho" [ref=f36e156] [cursor=pointer]
+                      - link "Sửa" [ref=f36e157] [cursor=pointer]:
+                        - /url: /seller/products/0641a0ae-d06f-40fd-a7a1-3bf3ff870826
+                - generic [ref=f36e158]:
+                  - generic [ref=f36e159]:
+                    - img "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị" [ref=f36e160]
+                    - generic [ref=f36e161]:
+                      - generic [ref=f36e162]:
+                        - button "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị" [ref=f36e163] [cursor=pointer]
+                        - generic [ref=f36e164]: 145.000₫
+                      - generic [ref=f36e165]:
+                        - generic [ref=f36e166]: Khả dụng 49
+                        - generic [ref=f36e167]: ·
+                        - generic [ref=f36e168]: 3 SKU
+                  - generic [ref=f36e169]:
+                    - generic [ref=f36e170]: Đang bán
+                    - generic [ref=f36e172]:
+                      - button "Sửa tồn kho" [ref=f36e173] [cursor=pointer]
+                      - link "Sửa" [ref=f36e174] [cursor=pointer]:
+                        - /url: /seller/products/28f17a5d-bc9b-45c8-b72e-2c674276e401
+                - generic [ref=f36e175]:
+                  - generic [ref=f36e176]:
+                    - img "Bình rót nước gốm men kem có quai" [ref=f36e177]
+                    - generic [ref=f36e178]:
+                      - generic [ref=f36e179]:
+                        - button "Bình rót nước gốm men kem có quai" [ref=f36e180] [cursor=pointer]
+                        - generic [ref=f36e181]: 275.000₫
+                      - generic [ref=f36e182]:
+                        - generic [ref=f36e183]: Khả dụng 29
+                        - generic [ref=f36e184]: ·
+                        - generic [ref=f36e185]: 2 SKU
+                  - generic [ref=f36e186]:
+                    - generic [ref=f36e187]: Đang bán
+                    - generic [ref=f36e189]:
+                      - button "Sửa tồn kho" [ref=f36e190] [cursor=pointer]
+                      - link "Sửa" [ref=f36e191] [cursor=pointer]:
+                        - /url: /seller/products/c80af912-d170-4737-ae38-2760be06b986
+                - generic [ref=f36e192]:
+                  - generic [ref=f36e193]:
+                    - img "Cốc sứ men gốm có quai uống cà phê" [ref=f36e194]
+                    - generic [ref=f36e195]:
+                      - generic [ref=f36e196]:
+                        - button "Cốc sứ men gốm có quai uống cà phê" [ref=f36e197] [cursor=pointer]
+                        - generic [ref=f36e198]: 125.000₫
+                      - generic [ref=f36e199]:
+                        - generic [ref=f36e200]: Khả dụng 56
+                        - generic [ref=f36e201]: ·
+                        - generic [ref=f36e202]: 3 SKU
+                  - generic [ref=f36e203]:
+                    - generic [ref=f36e204]: Đang bán
+                    - generic [ref=f36e206]:
+                      - button "Sửa tồn kho" [ref=f36e207] [cursor=pointer]
+                      - link "Sửa" [ref=f36e208] [cursor=pointer]:
+                        - /url: /seller/products/8bacca33-4d6f-447a-bea8-a702bb7e7c50
+                - generic [ref=f36e209]:
+                  - generic [ref=f36e210]:
+                    - img "Bộ đĩa sứ trắng men bóng xếp chồng" [ref=f36e211]
+                    - generic [ref=f36e212]:
+                      - generic [ref=f36e213]:
+                        - button "Bộ đĩa sứ trắng men bóng xếp chồng" [ref=f36e214] [cursor=pointer]
+                        - generic [ref=f36e215]: 310.000₫
+                      - generic [ref=f36e216]:
+                        - generic [ref=f36e217]: Khả dụng 44
+                        - generic [ref=f36e218]: ·
+                        - generic [ref=f36e219]: 3 SKU
+                  - generic [ref=f36e220]:
+                    - generic [ref=f36e221]: Đang bán
+                    - generic [ref=f36e223]:
+                      - button "Sửa tồn kho" [ref=f36e224] [cursor=pointer]
+                      - link "Sửa" [ref=f36e225] [cursor=pointer]:
+                        - /url: /seller/products/b4358e32-42ad-41c8-b02c-2e83429c47f1
+                - generic [ref=f36e226]:
+                  - generic [ref=f36e227]:
+                    - img "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn" [ref=f36e228]
+                    - generic [ref=f36e229]:
+                      - generic [ref=f36e230]:
+                        - button "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn" [ref=f36e231] [cursor=pointer]
+                        - generic [ref=f36e232]: 580.000₫
+                      - generic [ref=f36e233]:
+                        - generic [ref=f36e234]: Khả dụng 17
+                        - generic [ref=f36e235]: ·
+                        - generic [ref=f36e236]: 2 SKU
+                  - generic [ref=f36e237]:
+                    - generic [ref=f36e238]: Đang bán
+                    - generic [ref=f36e240]:
+                      - button "Sửa tồn kho" [ref=f36e241] [cursor=pointer]
+                      - link "Sửa" [ref=f36e242] [cursor=pointer]:
+                        - /url: /seller/products/33d3de4d-31d0-4183-84f0-d3dc6cd34074
+                - generic [ref=f36e243]:
+                  - generic [ref=f36e244]:
+                    - img "Bát sứ trắng vẽ họa tiết men lam" [ref=f36e245]
+                    - generic [ref=f36e246]:
+                      - generic [ref=f36e247]:
+                        - button "Bát sứ trắng vẽ họa tiết men lam" [ref=f36e248] [cursor=pointer]
+                        - generic [ref=f36e249]: 165.000₫
+                      - generic [ref=f36e250]:
+                        - generic [ref=f36e251]: Khả dụng 55
+                        - generic [ref=f36e252]: ·
+                        - generic [ref=f36e253]: 3 SKU
+                  - generic [ref=f36e254]:
+                    - generic [ref=f36e255]: Đang bán
+                    - generic [ref=f36e257]:
+                      - button "Sửa tồn kho" [ref=f36e258] [cursor=pointer]
+                      - link "Sửa" [ref=f36e259] [cursor=pointer]:
+                        - /url: /seller/products/ede9778b-f2aa-4b85-83f3-d81c0de0ff20
+                - generic [ref=f36e260]:
+                  - generic [ref=f36e261]:
+                    - img "Chậu cây gốm họa tiết để bàn kèm đĩa lót" [ref=f36e262]
+                    - generic [ref=f36e263]:
+                      - generic [ref=f36e264]:
+                        - button "Chậu cây gốm họa tiết để bàn kèm đĩa lót" [ref=f36e265] [cursor=pointer]
+                        - generic [ref=f36e266]: 220.000₫
+                      - generic [ref=f36e267]:
+                        - generic [ref=f36e268]: Khả dụng 29
+                        - generic [ref=f36e269]: ·
+                        - generic [ref=f36e270]: 2 SKU
+                  - generic [ref=f36e271]:
+                    - generic [ref=f36e272]: Đang bán
+                    - generic [ref=f36e274]:
+                      - button "Sửa tồn kho" [ref=f36e275] [cursor=pointer]
+                      - link "Sửa" [ref=f36e276] [cursor=pointer]:
+                        - /url: /seller/products/14599da5-4f8a-4486-bdd9-7a9f0075ef40
+                - generic [ref=f36e277]:
+                  - generic [ref=f36e278]:
+                    - img "Chân nến gốm men ngọc & sứ trắng" [ref=f36e279]
+                    - generic [ref=f36e280]:
+                      - generic [ref=f36e281]:
+                        - button "Chân nến gốm men ngọc & sứ trắng" [ref=f36e282] [cursor=pointer]
+                        - generic [ref=f36e283]: 185.000₫
+                      - generic [ref=f36e284]:
+                        - generic [ref=f36e285]: Khả dụng 34
+                        - generic [ref=f36e286]: ·
+                        - generic [ref=f36e287]: 2 SKU
+                  - generic [ref=f36e288]:
+                    - generic [ref=f36e289]: Đang bán
+                    - generic [ref=f36e291]:
+                      - button "Sửa tồn kho" [ref=f36e292] [cursor=pointer]
+                      - link "Sửa" [ref=f36e293] [cursor=pointer]:
+                        - /url: /seller/products/58c8681e-aff5-44fe-bb5a-c750abf54be9
+                - generic [ref=f36e294]:
+                  - generic [ref=f36e295]:
+                    - img "Lư xông trầm gốm nắp chạm thủ công" [ref=f36e296]
+                    - generic [ref=f36e297]:
+                      - generic [ref=f36e298]:
+                        - button "Lư xông trầm gốm nắp chạm thủ công" [ref=f36e299] [cursor=pointer]
+                        - generic [ref=f36e300]: 285.000₫
+                      - generic [ref=f36e301]:
+                        - generic [ref=f36e302]: Khả dụng 27
+                        - generic [ref=f36e303]: ·
+                        - generic [ref=f36e304]: 2 SKU
+                  - generic [ref=f36e305]:
+                    - generic [ref=f36e306]: Đang bán
+                    - generic [ref=f36e308]:
+                      - button "Sửa tồn kho" [ref=f36e309] [cursor=pointer]
+                      - link "Sửa" [ref=f36e310] [cursor=pointer]:
+                        - /url: /seller/products/ef3feb16-f798-4daf-8293-20c32639c62c
+                - generic [ref=f36e311]:
+                  - generic [ref=f36e312]:
+                    - img "Lọ cắm hoa gốm men rạn xanh ngọc" [ref=f36e313]
+                    - generic [ref=f36e314]:
+                      - generic [ref=f36e315]:
+                        - button "Lọ cắm hoa gốm men rạn xanh ngọc" [ref=f36e316] [cursor=pointer]
+                        - generic [ref=f36e317]: 340.000₫
+                      - generic [ref=f36e318]:
+                        - generic [ref=f36e319]: Khả dụng 24
+                        - generic [ref=f36e320]: ·
+                        - generic [ref=f36e321]: 2 SKU
+                  - generic [ref=f36e322]:
+                    - generic [ref=f36e323]: Đang bán
+                    - generic [ref=f36e325]:
+                      - button "Sửa tồn kho" [ref=f36e326] [cursor=pointer]
+                      - link "Sửa" [ref=f36e327] [cursor=pointer]:
+                        - /url: /seller/products/025240fa-5d56-4a32-b991-cca38d07d23c
+                - generic [ref=f36e328]:
+                  - generic [ref=f36e329]:
+                    - img "Ấm pha trà sứ trắng dáng tròn thủ công" [ref=f36e330]
+                    - generic [ref=f36e331]:
+                      - generic [ref=f36e332]:
+                        - button "Ấm pha trà sứ trắng dáng tròn thủ công" [ref=f36e333] [cursor=pointer]
+                        - generic [ref=f36e334]: 390.000₫
+                      - generic [ref=f36e335]:
+                        - generic [ref=f36e336]: Khả dụng 24
+                        - generic [ref=f36e337]: ·
+                        - generic [ref=f36e338]: 3 SKU
+                  - generic [ref=f36e339]:
+                    - generic [ref=f36e340]: Đang bán
+                    - generic [ref=f36e342]:
+                      - button "Sửa tồn kho" [ref=f36e343] [cursor=pointer]
+                      - link "Sửa" [ref=f36e344] [cursor=pointer]:
+                        - /url: /seller/products/c5c1ed35-f897-44ac-b30e-20533142b725
+                - generic [ref=f36e345]:
+                  - generic [ref=f36e346]:
+                    - img "Bộ ấm chén men lam bàn trà" [ref=f36e347]
+                    - generic [ref=f36e348]:
+                      - generic [ref=f36e349]:
+                        - button "Bộ ấm chén men lam bàn trà" [ref=f36e350] [cursor=pointer]
+                        - generic [ref=f36e351]: 760.000₫
+                      - generic [ref=f36e352]:
+                        - generic [ref=f36e353]: Khả dụng 12
+                        - generic [ref=f36e354]: ·
+                        - generic [ref=f36e355]: 2 SKU
+                  - generic [ref=f36e356]:
+                    - generic [ref=f36e357]: Đang bán
+                    - generic [ref=f36e359]:
+                      - button "Sửa tồn kho" [ref=f36e360] [cursor=pointer]
+                      - link "Sửa" [ref=f36e361] [cursor=pointer]:
+                        - /url: /seller/products/fe19931c-28e5-458a-aedc-eb3dfd8511ab
+                - generic [ref=f36e362]:
+                  - generic [ref=f36e363]:
+                    - img "Bình hoa gốm men lam dáng bầu cổ điển" [ref=f36e364]
+                    - generic [ref=f36e365]:
+                      - generic [ref=f36e366]:
+                        - button "Bình hoa gốm men lam dáng bầu cổ điển" [ref=f36e367] [cursor=pointer]
+                        - generic [ref=f36e368]: 320.000₫
+                      - generic [ref=f36e369]:
+                        - generic [ref=f36e370]: Khả dụng 32
+                        - generic [ref=f36e371]: ·
+                        - generic [ref=f36e372]: 3 SKU
+                  - generic [ref=f36e373]:
+                    - generic [ref=f36e374]: Đang bán
+                    - generic [ref=f36e376]:
+                      - button "Sửa tồn kho" [ref=f36e377] [cursor=pointer]
+                      - link "Sửa" [ref=f36e378] [cursor=pointer]:
+                        - /url: /seller/products/4a6fdd03-dee8-4e12-b10a-f462db8e886e
+            - generic [ref=f36e379]: Hiển thị 1–15 / 15 sản phẩm
+        - generic "SKU cần nhập kho (7)" [ref=f36e381]:
+          - generic [ref=f36e382]:
+            - generic [ref=f36e383]: SKU cần nhập kho (7)
+            - generic [ref=f36e384]: Tồn khả dụng ≤ 5 trên trang hiện tại
+          - generic [ref=f36e386]:
+            - generic [ref=f36e387]:
+              - generic [ref=f36e388]:
+                - generic [ref=f36e389]:
+                  - link "Ấm pha trà sứ trắng dáng tròn thủ công (Dung tích 500 ml — Bàn trà gia đình)" [ref=f36e390] [cursor=pointer]:
+                    - /url: /seller/products/c5c1ed35-f897-44ac-b30e-20533142b725
+                  - generic [ref=f36e391]: GML-AS03-500
+                - generic [ref=f36e392]: Hết hàng
+              - generic [ref=f36e393]:
+                - generic [ref=f36e394]: 590.000₫
+                - generic [ref=f36e395]:
+                  - button "+10 sản phẩm" [ref=f36e396] [cursor=pointer]
+                  - button "Lịch sử tồn kho" [ref=f36e397] [cursor=pointer]
+                  - link "Sửa" [ref=f36e398] [cursor=pointer]:
+                    - /url: /seller/products/c5c1ed35-f897-44ac-b30e-20533142b725
+            - generic [ref=f36e399]:
+              - generic [ref=f36e400]:
+                - generic [ref=f36e401]:
+                  - link "Bộ đĩa sứ trắng men bóng xếp chồng (Đĩa phẳng 24 cm — Bộ 6 chiếc)" [ref=f36e402] [cursor=pointer]:
+                    - /url: /seller/products/b4358e32-42ad-41c8-b02c-2e83429c47f1
+                  - generic [ref=f36e403]: GML-DS10-24X6
+                - generic [ref=f36e404]: Còn 2 sản phẩm
+              - generic [ref=f36e405]:
+                - generic [ref=f36e406]: 560.000₫
+                - generic [ref=f36e407]:
+                  - button "+10 sản phẩm" [ref=f36e408] [cursor=pointer]
+                  - button "Lịch sử tồn kho" [ref=f36e409] [cursor=pointer]
+                  - link "Sửa" [ref=f36e410] [cursor=pointer]:
+                    - /url: /seller/products/b4358e32-42ad-41c8-b02c-2e83429c47f1
+            - generic [ref=f36e411]:
+              - generic [ref=f36e412]:
+                - generic [ref=f36e413]:
+                  - link "Bộ ấm chén gốm mộc pha trà xanh (Bộ ấm 280 ml, 4 chén & đĩa trà mộc)" [ref=f36e414] [cursor=pointer]:
+                    - /url: /seller/products/0641a0ae-d06f-40fd-a7a1-3bf3ff870826
+                  - generic [ref=f36e415]: GML-GM14-B4
+                - generic [ref=f36e416]: Còn 3 sản phẩm
+              - generic [ref=f36e417]:
+                - generic [ref=f36e418]: 740.000₫
+                - generic [ref=f36e419]:
+                  - button "+10 sản phẩm" [ref=f36e420] [cursor=pointer]
+                  - button "Lịch sử tồn kho" [ref=f36e421] [cursor=pointer]
+                  - link "Sửa" [ref=f36e422] [cursor=pointer]:
+                    - /url: /seller/products/0641a0ae-d06f-40fd-a7a1-3bf3ff870826
+            - generic [ref=f36e423]:
+              - generic [ref=f36e424]:
+                - generic [ref=f36e425]:
+                  - link "Bình hoa gốm men lam dáng bầu cổ điển (Cỡ lớn — Cao 30 cm)" [ref=f36e426] [cursor=pointer]:
+                    - /url: /seller/products/4a6fdd03-dee8-4e12-b10a-f462db8e886e
+                  - generic [ref=f36e427]: GML-BH01-L
+                - generic [ref=f36e428]: Còn 3 sản phẩm
+              - generic [ref=f36e429]:
+                - generic [ref=f36e430]: 690.000₫
+                - generic [ref=f36e431]:
+                  - button "+10 sản phẩm" [ref=f36e432] [cursor=pointer]
+                  - button "Lịch sử tồn kho" [ref=f36e433] [cursor=pointer]
+                  - link "Sửa" [ref=f36e434] [cursor=pointer]:
+                    - /url: /seller/products/4a6fdd03-dee8-4e12-b10a-f462db8e886e
+            - generic [ref=f36e435]:
+              - generic [ref=f36e436]:
+                - generic [ref=f36e437]:
+                  - link "Cốc sứ men gốm có quai uống cà phê (Vẽ kẻ sọc thủ công — 350 ml)" [ref=f36e438] [cursor=pointer]:
+                    - /url: /seller/products/8bacca33-4d6f-447a-bea8-a702bb7e7c50
+                  - generic [ref=f36e439]: GML-CS11-SOC
+                - generic [ref=f36e440]: Còn 4 sản phẩm
+              - generic [ref=f36e441]:
+                - generic [ref=f36e442]: 155.000₫
+                - generic [ref=f36e443]:
+                  - button "+10 sản phẩm" [ref=f36e444] [cursor=pointer]
+                  - button "Lịch sử tồn kho" [ref=f36e445] [cursor=pointer]
+                  - link "Sửa" [ref=f36e446] [cursor=pointer]:
+                    - /url: /seller/products/8bacca33-4d6f-447a-bea8-a702bb7e7c50
+            - generic [ref=f36e447]:
+              - generic [ref=f36e448]:
+                - generic [ref=f36e449]:
+                  - link "Bộ ấm chén men lam bàn trà (Bộ 1 ấm 450 ml & 6 chén kèm đĩa lót)" [ref=f36e450] [cursor=pointer]:
+                    - /url: /seller/products/fe19931c-28e5-458a-aedc-eb3dfd8511ab
+                  - generic [ref=f36e451]: GML-AT02-B6
+                - generic [ref=f36e452]: Còn 4 sản phẩm
+              - generic [ref=f36e453]:
+                - generic [ref=f36e454]: 980.000₫
+                - generic [ref=f36e455]:
+                  - button "+10 sản phẩm" [ref=f36e456] [cursor=pointer]
+                  - button "Lịch sử tồn kho" [ref=f36e457] [cursor=pointer]
+                  - link "Sửa" [ref=f36e458] [cursor=pointer]:
+                    - /url: /seller/products/fe19931c-28e5-458a-aedc-eb3dfd8511ab
+            - generic [ref=f36e459]:
+              - generic [ref=f36e460]:
+                - generic [ref=f36e461]:
+                  - link "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn (Bộ 12 món gia đình 4–6 người)" [ref=f36e462] [cursor=pointer]:
+                    - /url: /seller/products/33d3de4d-31d0-4183-84f0-d3dc6cd34074
+                  - generic [ref=f36e463]: GML-BD09-12M
+                - generic [ref=f36e464]: Còn 5 sản phẩm
+              - generic [ref=f36e465]:
+                - generic [ref=f36e466]: 1.090.000₫
+                - generic [ref=f36e467]:
+                  - button "+10 sản phẩm" [ref=f36e468] [cursor=pointer]
+                  - button "Lịch sử tồn kho" [ref=f36e469] [cursor=pointer]
+                  - link "Sửa" [ref=f36e470] [cursor=pointer]:
+                    - /url: /seller/products/33d3de4d-31d0-4183-84f0-d3dc6cd34074
+      - region "Thông báo alt+T"
+    - navigation "Điều hướng nhanh di động" [ref=f36e32]:
+      - link "Tổng quan" [ref=f36e33] [cursor=pointer]:
+        - /url: /seller
+      - link "1 Đơn hàng" [ref=f36e39] [cursor=pointer]:
+        - /url: /seller/orders
+        - generic [ref=f36e40]: "1"
+        - generic [ref=f36e45]: Đơn hàng
+      - link "Sản phẩm" [ref=f36e46] [cursor=pointer]:
+        - /url: /seller/products
+      - link "7 Tin nhắn" [ref=f36e53] [cursor=pointer]:
+        - /url: /seller/chat
+        - generic [ref=f36e54]: "7"
+        - generic [ref=f36e58]: Tin nhắn
+      - button "Mở thêm mục quản lý" [ref=f36e59] [cursor=pointer]:
+        - generic [ref=f36e60]: "1"
+        - generic [ref=f36e63]: Thêm
+    - generic [ref=f36e64]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f36e65]
+      - paragraph [ref=f36e66]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f36e471]

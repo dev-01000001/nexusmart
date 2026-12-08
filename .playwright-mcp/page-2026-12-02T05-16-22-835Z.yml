@@ -1,0 +1,401 @@
+- generic [active] [ref=f2e1]:
+  - generic [ref=f2e2]:
+    - banner [ref=f2e3]:
+      - generic [ref=f2e4]:
+        - link "Gốm Men Lam Bát Tràng" [ref=f2e5] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f2e9]:
+          - button "Tìm kiếm tại Gốm Men Lam Bát Tràng" [ref=f2e10] [cursor=pointer]
+          - button "Thông báo, 41 chưa đọc" [ref=f2e331] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f2e332]: "41"
+          - link "Giỏ hàng, 2 sản phẩm" [ref=f2e333] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f2e334]: "2"
+          - button "Mở trình đơn cửa hàng" [ref=f2e13] [cursor=pointer]
+    - main [ref=f2e14]:
+      - generic [ref=f2e15]:
+        - generic [ref=f2e17]:
+          - generic [ref=f2e18]:
+            - generic [ref=f2e19]:
+              - heading "Nét men lam thủ công cho bàn trà và bữa cơm Việt" [level=1] [ref=f2e20]
+              - generic [ref=f2e23]:
+                - paragraph [ref=f2e24]: Cửa hàng mẫu minh hoạ nền tảng NexusMart. Đất sét trắng lọc kỹ, chuốt bàn xoay thủ công, vẽ họa tiết lam coban dưới men và nung khử ở 1.250 độ C.
+                - link "Khám phá sản phẩm" [ref=f2e25] [cursor=pointer]:
+                  - /url: /products
+            - figure [ref=f2e26]:
+              - img "Nét men lam thủ công cho bàn trà và bữa cơm Việt" [ref=f2e27]
+            - figure [ref=f2e28]:
+              - img "Chi tiết sản phẩm Gốm Men Lam Bát Tràng" [ref=f2e29]
+          - blockquote [ref=f2e31]:
+            - paragraph [ref=f2e32]: “Mỗi mẻ gốm ra lò mang sắc men lam trầm ấm riêng từ ngọn lửa 1.250 độ C và đôi tay người thợ chuốt.”
+            - generic [ref=f2e33]: Xưởng Gốm Men Lam Bát Tràng, Xã Bát Tràng, Thành phố Hà Nội
+        - generic [ref=f2e35]:
+          - generic [ref=f2e36]:
+            - generic [ref=f2e37]:
+              - heading "Hành trình từ đất sét đến lớp men lam" [level=2] [ref=f2e38]
+              - paragraph [ref=f2e41]: Ghi lại ba công đoạn tạo hình bàn xoay, phơi mộc và hoàn thiện bộ bàn trà tại xưởng Bát Tràng.
+            - link "Xem toàn bộ danh mục" [ref=f2e42] [cursor=pointer]:
+              - /url: /products
+          - generic [ref=f2e43]:
+            - figure "Bộ ấm chén men lam cho không gian trà đạo yên tĩnh" [ref=f2e44]:
+              - img "Bộ ấm chén gốm men lam bày trên khay trà đá" [ref=f2e46]
+            - figure "Chuốt dáng thủ công trên bàn xoay từ đất sét trắng tinh luyện" [ref=f2e48]:
+              - img "Đôi tay nghệ nhân vuốt đất sét trên bàn xoay gốm" [ref=f2e50]
+            - figure "Hoàn thiện xương gốm mộc kỹ lưỡng trước khi vẽ lam và vào lò" [ref=f2e52]:
+              - img "Tạo hình thân bình gốm mộc trước khi phơi và tráng men" [ref=f2e54]
+        - generic [ref=f2e57]:
+          - generic [ref=f2e58]:
+            - generic [ref=f2e59]:
+              - heading "Tác phẩm gốm tiêu biểu" [level=2] [ref=f2e60]
+              - paragraph [ref=f2e63]: Bình hoa men lam, bộ ấm chén bàn trà và bát đĩa sứ trắng sẵn kho tại xưởng.
+            - link "Xem tất cả" [ref=f2e64] [cursor=pointer]:
+              - /url: /products
+          - generic [ref=f2e65]:
+            - article [ref=f2e66]:
+              - link [aria-hidden] [ref=f2e67] [cursor=pointer]:
+                - /url: /products/bo-am-chen-gom-moc-pha-tra
+              - generic [ref=f2e70]:
+                - paragraph [ref=f2e71]: Bộ ấm chén gốm mộc đất nâu không tráng men bóng bên ngoài, giữ nguyên độ nhám ấm tự nhiên của đất sét nung nhiệt cao tại Bát Tràng. Lòng ấm và lòng chén tráng lớp men khoáng mịn giúp rửa sạch dễ dàng, không đọng cặn trà nhưng vẫn giữ nhiệt tốt cho các dòng trà xanh thái nguyên, trà móc câu và trà thảo mộc. Bộ đi kèm chén miệng loe dễ tỏa hương trà mới pha và hũ trà đồng bộ ở phiên bản đầy đủ. Tráng nước sôi làm nóng ấm trước khi pha và để ráo tự nhiên trên khay tre sau khi dùng.
+                - generic [ref=f2e72]: 520.000₫ – 740.000₫
+                - link "Bộ ấm chén gốm mộc pha trà xanh" [ref=f2e75] [cursor=pointer]:
+                  - /url: /products/bo-am-chen-gom-moc-pha-tra
+            - article [ref=f2e76]:
+              - link [aria-hidden] [ref=f2e77] [cursor=pointer]:
+                - /url: /products/bo-hu-su-nap-ban-dung-tra
+              - generic [ref=f2e80]:
+                - generic [ref=f2e81]: 145.000₫ – 395.000₫
+                - link "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị" [ref=f2e84] [cursor=pointer]:
+                  - /url: /products/bo-hu-su-nap-ban-dung-tra
+            - article [ref=f2e85]:
+              - link [aria-hidden] [ref=f2e86] [cursor=pointer]:
+                - /url: /products/binh-rot-gom-men-kem
+              - generic [ref=f2e89]:
+                - generic [ref=f2e90]: 275.000₫ – 315.000₫
+                - link "Bình rót nước gốm men kem có quai" [ref=f2e93] [cursor=pointer]:
+                  - /url: /products/binh-rot-gom-men-kem
+            - article [ref=f2e94]:
+              - link [aria-hidden] [ref=f2e95] [cursor=pointer]:
+                - /url: /products/coc-su-men-gom-uong-ca-phe
+              - generic [ref=f2e98]:
+                - generic [ref=f2e99]: 125.000₫ – 155.000₫
+                - link "Cốc sứ men gốm có quai uống cà phê" [ref=f2e102] [cursor=pointer]:
+                  - /url: /products/coc-su-men-gom-uong-ca-phe
+            - article [ref=f2e103]:
+              - link [aria-hidden] [ref=f2e104] [cursor=pointer]:
+                - /url: /products/bo-dia-su-trang-men-bong
+              - generic [ref=f2e107]:
+                - generic [ref=f2e108]: 310.000₫ – 560.000₫
+                - link "Bộ đĩa sứ trắng men bóng xếp chồng" [ref=f2e111] [cursor=pointer]:
+                  - /url: /products/bo-dia-su-trang-men-bong
+            - article [ref=f2e112]:
+              - link [aria-hidden] [ref=f2e113] [cursor=pointer]:
+                - /url: /products/bo-bat-dia-hoa-tiet-men-lam
+              - generic [ref=f2e116]:
+                - generic [ref=f2e117]: 580.000₫ – 1.090.000₫
+                - link "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn" [ref=f2e120] [cursor=pointer]:
+                  - /url: /products/bo-bat-dia-hoa-tiet-men-lam
+        - generic [ref=f2e122]:
+          - generic [ref=f2e123]:
+            - img "Gốm Men Lam & Không Gian Trà Đạo" [ref=f2e125]
+            - generic [ref=f2e126]:
+              - heading "Gốm Men Lam & Không Gian Trà Đạo" [level=2] [ref=f2e127]
+              - paragraph [ref=f2e130]: Bộ ấm chén vẽ lam, ấm sứ trắng dáng tròn, lư trầm nắp chạm và bộ trà gốm mộc.
+              - link "Khám phá" [ref=f2e132] [cursor=pointer]:
+                - /url: /collections/gom-men-lam-tra-dao
+          - generic [ref=f2e133]:
+            - article [ref=f2e134]:
+              - link [aria-hidden] [ref=f2e135] [cursor=pointer]:
+                - /url: /products/binh-hoa-men-lam-co-dien
+              - generic [ref=f2e138]:
+                - generic [ref=f2e139]: 320.000₫ – 690.000₫
+                - link "Bình hoa gốm men lam dáng bầu cổ điển" [ref=f2e142] [cursor=pointer]:
+                  - /url: /products/binh-hoa-men-lam-co-dien
+            - article [ref=f2e143]:
+              - link [aria-hidden] [ref=f2e144] [cursor=pointer]:
+                - /url: /products/bo-am-chen-men-lam-tra-dao
+              - generic [ref=f2e147]:
+                - generic [ref=f2e148]: 760.000₫ – 980.000₫
+                - link "Bộ ấm chén men lam bàn trà" [ref=f2e151] [cursor=pointer]:
+                  - /url: /products/bo-am-chen-men-lam-tra-dao
+            - article [ref=f2e152]:
+              - link [aria-hidden] [ref=f2e153] [cursor=pointer]:
+                - /url: /products/am-tra-su-trang-men-ngoc
+              - generic [ref=f2e156]:
+                - generic [ref=f2e157]: 390.000₫ – 590.000₫
+                - link "Ấm pha trà sứ trắng dáng tròn thủ công" [ref=f2e160] [cursor=pointer]:
+                  - /url: /products/am-tra-su-trang-men-ngoc
+            - article [ref=f2e161]:
+              - link [aria-hidden] [ref=f2e162] [cursor=pointer]:
+                - /url: /products/lo-hoa-men-ran-xanh-ngoc
+              - generic [ref=f2e165]:
+                - generic [ref=f2e166]: 340.000₫ – 360.000₫
+                - link "Lọ cắm hoa gốm men rạn xanh ngọc" [ref=f2e169] [cursor=pointer]:
+                  - /url: /products/lo-hoa-men-ran-xanh-ngoc
+        - generic [ref=f2e171]:
+          - generic [ref=f2e172]:
+            - generic [ref=f2e173]:
+              - heading "Mã giảm giá của cửa hàng" [level=2] [ref=f2e174]
+              - paragraph [ref=f2e177]: Lưu mã giảm giá cửa hàng và áp dụng trực tiếp tại bước thanh toán.
+            - link "Tất cả mã giảm giá" [ref=f2e178] [cursor=pointer]:
+              - /url: /vouchers
+          - generic [ref=f2e179]:
+            - article [ref=f2e180]:
+              - paragraph [ref=f2e181]: GOMBATRANG30
+              - heading "Giảm 30.000₫" [level=3] [ref=f2e182]
+              - paragraph [ref=f2e183]: Đơn từ 250.000₫
+              - generic [ref=f2e184]:
+                - generic [ref=f2e185]: Còn 198 lượt
+                - link "Lưu mã" [ref=f2e186] [cursor=pointer]:
+                  - /url: /vouchers
+            - article [ref=f2e187]:
+              - paragraph [ref=f2e188]: GOMMENLAM10
+              - heading "Giảm 10% (tối đa 60.000₫)" [level=3] [ref=f2e189]
+              - paragraph [ref=f2e190]: Đơn từ 400.000₫
+              - generic [ref=f2e191]:
+                - generic [ref=f2e192]: Còn 199 lượt
+                - link "Lưu mã" [ref=f2e193] [cursor=pointer]:
+                  - /url: /vouchers
+        - generic [ref=f2e196]:
+          - heading "Từ bàn xoay đất sét đến lớp men lam 1.250 độ C" [level=2] [ref=f2e197]
+          - generic [ref=f2e198]:
+            - paragraph [ref=f2e199]: Cửa hàng mẫu minh hoạ nền tảng NexusMart. Gốm Men Lam Bát Tràng đặt xưởng tại thôn Giang Cao, xã Bát Tràng, Thành phố Hà Nội, giữ trọn quy trình thủ công từ khâu lắng lọc đất sét trắng, tạo dáng bàn xoay, vẽ họa tiết lam coban dưới men đến nung khử ở nhiệt độ 1.250 độ C.
+            - paragraph [ref=f2e200]: Toàn bộ bát đĩa, ấm chén và bình hoa đều sử dụng lớp men trong không chì, kiểm tra độ kín nước, độ phẳng chân đế và âm thanh xương sứ trước khi đóng hộp chống sốc hai lớp gửi đi toàn quốc.
+            - paragraph [ref=f2e201]: "Ảnh minh hoạ: Pixabay."
+        - generic [ref=f2e203]:
+          - heading "Cam kết đóng gói và hậu mãi" [level=2] [ref=f2e206]
+          - generic [ref=f2e209]:
+            - article [ref=f2e210]:
+              - heading "Đóng gói chống sốc hai lớp" [level=3] [ref=f2e211]
+              - paragraph [ref=f2e212]: Từng món gốm được bọc xốp khí dày, chèn vách bìa sóng riêng và bù mới 100% nếu sứt mẻ trong quá trình vận chuyển.
+            - article [ref=f2e213]:
+              - heading "Đồng kiểm khi nhận hàng" [level=3] [ref=f2e214]
+              - paragraph [ref=f2e215]: Hỗ trợ mở hộp kiểm tra ngoại quan, màu men và số lượng sản phẩm trước khi thanh toán đơn hàng COD.
+            - article [ref=f2e216]:
+              - heading "Men gốm nung 1.250 độ C an toàn" [level=3] [ref=f2e217]
+              - paragraph [ref=f2e218]: Họa tiết vẽ dưới lớp men kính không chì, dùng an toàn cho thực phẩm nóng, lò vi sóng và máy rửa bát.
+            - article [ref=f2e219]:
+              - heading "Đổi trả minh bạch trong 7 ngày" [level=3] [ref=f2e220]
+              - paragraph [ref=f2e221]: Hỗ trợ yêu cầu trả hàng/hoàn tiền nhanh gọn trong 7 ngày kể từ lúc nhận đối với sản phẩm lỗi men hoặc giao sai phân loại.
+        - region "Gợi ý hôm nay" [ref=f2e222]:
+          - generic [ref=f2e223]:
+            - generic [ref=f2e224]:
+              - generic [ref=f2e225]:
+                - heading "Gợi ý hôm nay" [level=2] [ref=f2e226]
+                - paragraph [ref=f2e227]: Sản phẩm nổi bật và mới cập nhật tại Gốm Men Lam Bát Tràng
+              - link "Xem tất cả sản phẩm" [ref=f2e228] [cursor=pointer]:
+                - /url: /products
+            - generic [ref=f2e229]:
+              - article [ref=f2e230]:
+                - link [aria-hidden] [ref=f2e231] [cursor=pointer]:
+                  - /url: /products/bo-am-chen-men-lam-tra-dao
+                - generic [ref=f2e234]:
+                  - generic [ref=f2e235]: 760.000₫ – 980.000₫
+                  - link "Bộ ấm chén men lam bàn trà" [ref=f2e238] [cursor=pointer]:
+                    - /url: /products/bo-am-chen-men-lam-tra-dao
+              - article [ref=f2e239]:
+                - link [aria-hidden] [ref=f2e240] [cursor=pointer]:
+                  - /url: /products/binh-hoa-men-lam-co-dien
+                - generic [ref=f2e243]:
+                  - generic [ref=f2e244]: 320.000₫ – 690.000₫
+                  - link "Bình hoa gốm men lam dáng bầu cổ điển" [ref=f2e247] [cursor=pointer]:
+                    - /url: /products/binh-hoa-men-lam-co-dien
+              - article [ref=f2e248]:
+                - link [aria-hidden] [ref=f2e249] [cursor=pointer]:
+                  - /url: /products/am-tra-su-trang-men-ngoc
+                - generic [ref=f2e252]:
+                  - generic [ref=f2e253]: 390.000₫ – 590.000₫
+                  - link "Ấm pha trà sứ trắng dáng tròn thủ công" [ref=f2e256] [cursor=pointer]:
+                    - /url: /products/am-tra-su-trang-men-ngoc
+              - article [ref=f2e257]:
+                - link [aria-hidden] [ref=f2e258] [cursor=pointer]:
+                  - /url: /products/bat-su-ve-men-lam-thu-cong
+                - generic [ref=f2e261]:
+                  - generic [ref=f2e262]: 165.000₫ – 450.000₫
+                  - link "Bát sứ trắng vẽ họa tiết men lam" [ref=f2e265] [cursor=pointer]:
+                    - /url: /products/bat-su-ve-men-lam-thu-cong
+              - article [ref=f2e266]:
+                - link [aria-hidden] [ref=f2e267] [cursor=pointer]:
+                  - /url: /products/binh-rot-gom-men-kem
+                - generic [ref=f2e270]:
+                  - generic [ref=f2e271]: 275.000₫ – 315.000₫
+                  - link "Bình rót nước gốm men kem có quai" [ref=f2e274] [cursor=pointer]:
+                    - /url: /products/binh-rot-gom-men-kem
+              - article [ref=f2e275]:
+                - link [aria-hidden] [ref=f2e276] [cursor=pointer]:
+                  - /url: /products/bo-am-chen-gom-moc-pha-tra
+                - generic [ref=f2e279]:
+                  - generic [ref=f2e280]: 520.000₫ – 740.000₫
+                  - link "Bộ ấm chén gốm mộc pha trà xanh" [ref=f2e283] [cursor=pointer]:
+                    - /url: /products/bo-am-chen-gom-moc-pha-tra
+              - article [ref=f2e284]:
+                - link [aria-hidden] [ref=f2e285] [cursor=pointer]:
+                  - /url: /products/bo-bat-dia-hoa-tiet-men-lam
+                - generic [ref=f2e288]:
+                  - generic [ref=f2e289]: 580.000₫ – 1.090.000₫
+                  - link "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn" [ref=f2e292] [cursor=pointer]:
+                    - /url: /products/bo-bat-dia-hoa-tiet-men-lam
+              - article [ref=f2e293]:
+                - link [aria-hidden] [ref=f2e294] [cursor=pointer]:
+                  - /url: /products/bo-dia-su-trang-men-bong
+                - generic [ref=f2e297]:
+                  - generic [ref=f2e298]: 310.000₫ – 560.000₫
+                  - link "Bộ đĩa sứ trắng men bóng xếp chồng" [ref=f2e301] [cursor=pointer]:
+                    - /url: /products/bo-dia-su-trang-men-bong
+    - contentinfo [ref=f2e302]:
+      - generic [ref=f2e303]:
+        - generic [ref=f2e304]:
+          - paragraph [ref=f2e305]: Gốm Men Lam Bát Tràng
+          - paragraph [ref=f2e306]: Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng
+        - generic [ref=f2e307]:
+          - paragraph [ref=f2e308]: Cửa hàng
+          - link "Sản phẩm" [ref=f2e309] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f2e310] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f2e311] [cursor=pointer]:
+            - /url: /vouchers
+        - generic [ref=f2e312]:
+          - paragraph [ref=f2e313]: Thông tin
+          - link "Giới thiệu" [ref=f2e314] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f2e315] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f2e316]:
+          - paragraph [ref=f2e317]: Khách hàng
+          - link "Giỏ hàng" [ref=f2e318] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f2e319] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f2e320] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f2e321] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f2e323]:
+        - generic [ref=f2e324]: © Gốm Men Lam Bát Tràng
+        - generic [ref=f2e325]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f2e326] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - generic [ref=f2e327]:
+      - dialog "Trợ lý mua sắm Gốm Men Lam Bát Tràng" [ref=f2e362]:
+        - banner [ref=f2e363]:
+          - generic [ref=f2e369]:
+            - heading "Trợ lý AI" [level=2] [ref=f2e370]
+            - paragraph [ref=f2e371]: Gốm Men Lam Bát Tràng
+          - generic [ref=f2e372]:
+            - button "Gặp nhân viên" [ref=f2e373] [cursor=pointer]
+            - button "Đóng khung trợ lý" [ref=f2e375] [cursor=pointer]
+        - generic [ref=f2e376]:
+          - paragraph [ref=f2e393]: Thêm bộ ấm chén men lam bàn trà vào giỏ
+          - generic [ref=f2e394]:
+            - generic [ref=f2e395]:
+              - generic [ref=f2e396]:
+                - paragraph [ref=f2e397]:
+                  - text: Sản phẩm
+                  - strong [ref=f2e398]: Bộ ấm chén men lam bàn trà
+                  - text: "có nhiều phân loại, vui lòng chọn phân loại hoặc nhập mã SKU để thêm vào giỏ hàng:"
+                - list [ref=f2e399]:
+                  - listitem [ref=f2e400]: "Bộ 1 ấm 450 ml & 6 chén kèm đĩa lót (Mã SKU: GML-AT02-B6) — 980.000₫ (còn 4)"
+                  - listitem [ref=f2e401]: "Bộ 1 ấm 320 ml & 4 chén (Mã SKU: GML-AT02-B4) — 760.000₫ (còn 9)"
+              - generic [ref=f2e402]:
+                - link "Bộ ấm chén men lam bàn trà Bộ ấm chén men lam bàn trà 760.000₫ Còn hàng" [ref=f2e403] [cursor=pointer]:
+                  - /url: /products/bo-am-chen-men-lam-tra-dao
+                  - img "Bộ ấm chén men lam bàn trà" [ref=f2e404]
+                  - generic [ref=f2e405]:
+                    - paragraph [ref=f2e406]: Bộ ấm chén men lam bàn trà
+                    - generic [ref=f2e407]:
+                      - generic [ref=f2e408]: 760.000₫
+                      - generic [ref=f2e409]: Còn hàng
+                - link "Bộ ấm chén gốm mộc pha trà xanh Bộ ấm chén gốm mộc pha trà xanh 520.000₫ Còn hàng" [ref=f2e410] [cursor=pointer]:
+                  - /url: /products/bo-am-chen-gom-moc-pha-tra
+                  - img "Bộ ấm chén gốm mộc pha trà xanh" [ref=f2e411]
+                  - generic [ref=f2e412]:
+                    - paragraph [ref=f2e413]: Bộ ấm chén gốm mộc pha trà xanh
+                    - generic [ref=f2e414]:
+                      - generic [ref=f2e415]: 520.000₫
+                      - generic [ref=f2e416]: Còn hàng
+                - link "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn Bộ bát đĩa gốm vẽ hoa men lam bàn ăn 580.000₫ Còn hàng" [ref=f2e417] [cursor=pointer]:
+                  - /url: /products/bo-bat-dia-hoa-tiet-men-lam
+                  - img "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn" [ref=f2e418]
+                  - generic [ref=f2e419]:
+                    - paragraph [ref=f2e420]: Bộ bát đĩa gốm vẽ hoa men lam bàn ăn
+                    - generic [ref=f2e421]:
+                      - generic [ref=f2e422]: 580.000₫
+                      - generic [ref=f2e423]: Còn hàng
+                - link "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị 145.000₫ Còn hàng" [ref=f2e424] [cursor=pointer]:
+                  - /url: /products/bo-hu-su-nap-ban-dung-tra
+                  - img "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị" [ref=f2e425]
+                  - generic [ref=f2e426]:
+                    - paragraph [ref=f2e427]: Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị
+                    - generic [ref=f2e428]:
+                      - generic [ref=f2e429]: 145.000₫
+                      - generic [ref=f2e430]: Còn hàng
+                - link "Chậu cây gốm họa tiết để bàn kèm đĩa lót Chậu cây gốm họa tiết để bàn kèm đĩa lót 220.000₫ Còn hàng" [ref=f2e431] [cursor=pointer]:
+                  - /url: /products/chau-cay-gom-hoa-tiet-mini
+                  - img "Chậu cây gốm họa tiết để bàn kèm đĩa lót" [ref=f2e432]
+                  - generic [ref=f2e433]:
+                    - paragraph [ref=f2e434]: Chậu cây gốm họa tiết để bàn kèm đĩa lót
+                    - generic [ref=f2e435]:
+                      - generic [ref=f2e436]: 220.000₫
+                      - generic [ref=f2e437]: Còn hàng
+                - link "Bộ đĩa sứ trắng men bóng xếp chồng Bộ đĩa sứ trắng men bóng xếp chồng 310.000₫ Còn hàng" [ref=f2e438] [cursor=pointer]:
+                  - /url: /products/bo-dia-su-trang-men-bong
+                  - img "Bộ đĩa sứ trắng men bóng xếp chồng" [ref=f2e439]
+                  - generic [ref=f2e440]:
+                    - paragraph [ref=f2e441]: Bộ đĩa sứ trắng men bóng xếp chồng
+                    - generic [ref=f2e442]:
+                      - generic [ref=f2e443]: 310.000₫
+                      - generic [ref=f2e444]: Còn hàng
+            - generic [ref=f2e446]:
+              - button "Hữu ích" [ref=f2e447] [cursor=pointer]
+              - button "Chưa đúng" [ref=f2e449] [cursor=pointer]
+          - paragraph [ref=f2e454]: Thêm mã GML-AT02-B4 vào giỏ
+          - generic [ref=f2e455]:
+            - generic [ref=f2e456]:
+              - generic [ref=f2e457]:
+                - paragraph [ref=f2e458]:
+                  - text: Sản phẩm
+                  - strong [ref=f2e459]: Lọ cắm hoa gốm men rạn xanh ngọc
+                  - text: "có nhiều phân loại, vui lòng chọn phân loại hoặc nhập mã SKU để thêm vào giỏ hàng:"
+                - list [ref=f2e460]:
+                  - listitem [ref=f2e461]: "Men tro mộc — Cao 22 cm (Mã SKU: GML-LH04-TROMOC) — 340.000₫ (còn 11)"
+                  - listitem [ref=f2e462]: "Men rạn xanh ngọc — Cao 22 cm (Mã SKU: GML-LH04-NGOC) — 360.000₫ (còn 13)"
+              - generic [ref=f2e463]:
+                - link "Lọ cắm hoa gốm men rạn xanh ngọc Lọ cắm hoa gốm men rạn xanh ngọc 340.000₫ Còn hàng" [ref=f2e464] [cursor=pointer]:
+                  - /url: /products/lo-hoa-men-ran-xanh-ngoc
+                  - img "Lọ cắm hoa gốm men rạn xanh ngọc" [ref=f2e465]
+                  - generic [ref=f2e466]:
+                    - paragraph [ref=f2e467]: Lọ cắm hoa gốm men rạn xanh ngọc
+                    - generic [ref=f2e468]:
+                      - generic [ref=f2e469]: 340.000₫
+                      - generic [ref=f2e470]: Còn hàng
+                - link "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn Bộ bát đĩa gốm vẽ hoa men lam bàn ăn 580.000₫ Còn hàng" [ref=f2e471] [cursor=pointer]:
+                  - /url: /products/bo-bat-dia-hoa-tiet-men-lam
+                  - img "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn" [ref=f2e472]
+                  - generic [ref=f2e473]:
+                    - paragraph [ref=f2e474]: Bộ bát đĩa gốm vẽ hoa men lam bàn ăn
+                    - generic [ref=f2e475]:
+                      - generic [ref=f2e476]: 580.000₫
+                      - generic [ref=f2e477]: Còn hàng
+                - link "Ấm pha trà sứ trắng dáng tròn thủ công Ấm pha trà sứ trắng dáng tròn thủ công 390.000₫ Còn hàng" [ref=f2e478] [cursor=pointer]:
+                  - /url: /products/am-tra-su-trang-men-ngoc
+                  - img "Ấm pha trà sứ trắng dáng tròn thủ công" [ref=f2e479]
+                  - generic [ref=f2e480]:
+                    - paragraph [ref=f2e481]: Ấm pha trà sứ trắng dáng tròn thủ công
+                    - generic [ref=f2e482]:
+                      - generic [ref=f2e483]: 390.000₫
+                      - generic [ref=f2e484]: Còn hàng
+            - generic [ref=f2e486]:
+              - button "Hữu ích" [ref=f2e487] [cursor=pointer]
+              - button "Chưa đúng" [ref=f2e489] [cursor=pointer]
+        - contentinfo [ref=f2e385]:
+          - generic [ref=f2e386]:
+            - generic [ref=f2e387]: Gợi ý theo dữ liệu cửa hàng
+            - button "Gặp nhân viên" [ref=f2e491] [cursor=pointer]
+          - generic [ref=f2e389]:
+            - textbox "Nhập câu hỏi cho trợ lý mua sắm" [ref=f2e390]:
+              - /placeholder: Hỏi về sản phẩm, phân loại, đổi trả...
+            - button "Gửi câu hỏi" [disabled]
+      - button "Đóng hỗ trợ" [expanded] [ref=f2e355] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert [ref=f2e359]

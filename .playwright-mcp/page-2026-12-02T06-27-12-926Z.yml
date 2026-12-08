@@ -1,0 +1,76 @@
+- generic [ref=f14e3]:
+  - banner [ref=f14e4]:
+    - generic [ref=f14e5]:
+      - button "Mở hoặc thu gọn thanh điều hướng" [ref=f14e6] [cursor=pointer]
+      - link "NexusMart Người bán" [ref=f14e7] [cursor=pointer]:
+        - /url: /seller
+        - generic [ref=f14e10]: NexusMart
+        - generic [ref=f14e11]: Người bán
+    - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f14e13] [cursor=pointer]:
+      - generic [ref=f14e14]: Tìm kiếm hoặc thao tác…
+      - generic [ref=f14e19]: ⌘K
+    - button "Trình đơn tài khoản" [ref=f14e21] [cursor=pointer]:
+      - generic [ref=f14e22]: GT
+      - generic [ref=f14e24]: Gốm Men Lam Bát Tràng
+  - generic [ref=f14e27]:
+    - navigation "Điều hướng chính" [ref=f14e32]:
+      - generic [ref=f14e33]:
+        - generic [ref=f14e34]: Vận hành
+        - list [ref=f14e36]:
+          - listitem [ref=f14e37]:
+            - link "Tổng quan" [ref=f14e38] [cursor=pointer]:
+              - /url: /seller
+          - listitem [ref=f14e43]:
+            - link "Đơn hàng 1" [ref=f14e44] [cursor=pointer]:
+              - /url: /seller/orders
+              - generic [ref=f14e48]: Đơn hàng
+              - generic [ref=f14e49]: "1"
+          - listitem [ref=f14e50]:
+            - link "Trả hàng/Hoàn tiền 1" [ref=f14e51] [cursor=pointer]:
+              - /url: /seller/returns
+              - generic [ref=f14e55]: Trả hàng/Hoàn tiền
+              - generic [ref=f14e56]: "1"
+          - listitem [ref=f14e57]:
+            - link "Sản phẩm" [ref=f14e58] [cursor=pointer]:
+              - /url: /seller/products
+          - listitem [ref=f14e64]:
+            - link "Khuyến mãi" [ref=f14e65] [cursor=pointer]:
+              - /url: /seller/promotions
+      - generic [ref=f14e70]:
+        - generic [ref=f14e71]: Khách hàng
+        - list [ref=f14e73]:
+          - listitem [ref=f14e74]:
+            - link "Danh sách khách hàng" [ref=f14e75] [cursor=pointer]:
+              - /url: /seller/customers
+          - listitem [ref=f14e82]:
+            - link "Tin nhắn 7" [ref=f14e83] [cursor=pointer]:
+              - /url: /seller/chat
+              - generic [ref=f14e86]: Tin nhắn
+              - generic [ref=f14e87]: "7"
+          - listitem [ref=f14e88]:
+            - link "Thông báo & đánh giá" [ref=f14e89] [cursor=pointer]:
+              - /url: /seller/engagement
+      - generic [ref=f14e94]:
+        - generic [ref=f14e95]: Cửa hàng
+        - list [ref=f14e97]:
+          - listitem [ref=f14e98]:
+            - link "Thiết kế website" [ref=f14e99] [cursor=pointer]:
+              - /url: /seller/site
+          - listitem [ref=f14e105]:
+            - link "Xem website" [ref=f14e106] [cursor=pointer]:
+              - /url: http://gom-men-lam.nexusmart.localhost:43000
+          - listitem [ref=f14e116]:
+            - link "Tài chính" [ref=f14e117] [cursor=pointer]:
+              - /url: /seller/finance
+          - listitem [ref=f14e122]:
+            - link "Báo cáo AI" [ref=f14e123] [cursor=pointer]:
+              - /url: /seller/ai-reports
+          - listitem [ref=f14e128]:
+            - link "Hồ sơ cửa hàng" [ref=f14e129] [cursor=pointer]:
+              - /url: /seller/profile
+    - main [ref=f14e134]:
+      - status "Đang tải dữ liệu..." [ref=f14e136]
+      - region "Thông báo alt+T"
+  - generic [ref=f14e145]:
+    - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f14e146]
+    - paragraph [ref=f14e147]: Nhập tên trang hoặc thao tác trong khu vực làm việc.

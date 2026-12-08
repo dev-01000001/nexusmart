@@ -1,0 +1,357 @@
+- generic [active] [ref=f34e1]:
+  - generic [ref=f34e3]:
+    - banner [ref=f34e4]:
+      - generic [ref=f34e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f34e6] [cursor=pointer]
+        - link "Người bán" [ref=f34e7] [cursor=pointer]:
+          - /url: /seller
+      - generic [ref=f34e11]:
+        - button "Tìm kiếm nhanh" [ref=f34e12] [cursor=pointer]
+        - button "Trình đơn tài khoản" [ref=f34e13] [cursor=pointer]:
+          - generic [ref=f34e14]: GT
+          - generic [ref=f34e16]: Gốm Men Lam Bát Tràng
+    - main [ref=f34e20]:
+      - generic [ref=f34e67]:
+        - generic [ref=f34e68]:
+          - heading "Tổng quan" [level=1] [ref=f34e72]
+          - generic [ref=f34e73]:
+            - button "Thêm thao tác" [ref=f34e75] [cursor=pointer]
+            - link "Đơn hàng" [ref=f34e77] [cursor=pointer]:
+              - /url: /seller/orders
+        - generic [ref=f34e79]:
+          - generic [ref=f34e81]:
+            - generic [ref=f34e82]:
+              - generic [ref=f34e83]: Hướng dẫn thiết lập
+              - generic [ref=f34e84]:
+                - generic [ref=f34e85]: 2 / 3 bước hoàn thành
+                - progressbar "Tiến độ thiết lập" [ref=f34e86]
+            - button "Thu gọn hướng dẫn thiết lập" [expanded] [ref=f34e88] [cursor=pointer]
+          - generic [ref=f34e91]:
+            - button "Đã hoàn thành Thêm sản phẩm đầu tiên" [ref=f34e93] [cursor=pointer]:
+              - img "Đã hoàn thành" [ref=f34e95]
+              - generic [ref=f34e98]: Thêm sản phẩm đầu tiên
+            - generic [ref=f34e100]:
+              - button "Chưa hoàn thành Thêm tài khoản ngân hàng nhận tiền" [expanded] [ref=f34e101] [cursor=pointer]:
+                - img "Chưa hoàn thành" [ref=f34e103]
+                - generic [ref=f34e112]: Thêm tài khoản ngân hàng nhận tiền
+              - generic [ref=f34e116]:
+                - paragraph [ref=f34e117]: Liên kết và xác thực OTP tài khoản ngân hàng để nhận đối soát VietQR và thu hộ COD.
+                - link "Thêm tài khoản" [ref=f34e119] [cursor=pointer]:
+                  - /url: /seller/finance
+            - button "Đã hoàn thành Chọn mẫu và xuất bản website" [ref=f34e121] [cursor=pointer]:
+              - img "Đã hoàn thành" [ref=f34e123]
+              - generic [ref=f34e126]: Chọn mẫu và xuất bản website
+            - button "Chưa hoàn thành Kết nối tên miền riêng Tùy chọn" [ref=f34e129] [cursor=pointer]:
+              - img "Chưa hoàn thành" [ref=f34e131]
+              - generic [ref=f34e140]:
+                - generic [ref=f34e141]: Kết nối tên miền riêng
+                - generic [ref=f34e142]: Tùy chọn
+        - generic [ref=f34e145]:
+          - generic [ref=f34e146]:
+            - generic [ref=f34e147]: Đang hoạt động
+            - heading "gom-men-lam.nexusmart.localhost" [level=2] [ref=f34e153]
+          - generic [ref=f34e154]:
+            - link "Chỉnh sửa website" [ref=f34e155] [cursor=pointer]:
+              - /url: /seller/site
+            - link "Xem website" [ref=f34e156] [cursor=pointer]:
+              - /url: http://gom-men-lam.nexusmart.localhost:43000
+        - region "Hôm nay cần làm gì?" [ref=f34e158]:
+          - generic [ref=f34e159]:
+            - heading "Hôm nay cần làm gì?" [level=2] [ref=f34e160]
+            - link "Khả dụng 0₫ (Tạm giữ 1.306.500₫)" [ref=f34e161] [cursor=pointer]:
+              - /url: /seller/finance
+              - generic [ref=f34e165]: Khả dụng
+              - strong [ref=f34e166]: 0₫
+              - generic [ref=f34e167]: (Tạm giữ 1.306.500₫)
+          - generic [ref=f34e168]:
+            - link "Đơn mới cần xử lý 0" [ref=f34e169] [cursor=pointer]:
+              - /url: /seller/orders?status=CONFIRMED
+              - generic [ref=f34e170]: Đơn mới cần xử lý
+              - strong [ref=f34e174]: "0"
+            - link "Đang chuẩn bị 1" [ref=f34e175] [cursor=pointer]:
+              - /url: /seller/orders?status=PREPARING
+              - generic [ref=f34e176]: Đang chuẩn bị
+              - strong [ref=f34e180]: "1"
+            - link "Yêu cầu trả hàng 1" [ref=f34e181] [cursor=pointer]:
+              - /url: /seller/returns
+              - generic [ref=f34e182]: Yêu cầu trả hàng
+              - strong [ref=f34e186]: "1"
+            - link "Sắp hết hàng 7" [ref=f34e187] [cursor=pointer]:
+              - /url: /seller/products?filter=LOW_OOS
+              - generic [ref=f34e188]: Sắp hết hàng
+              - strong [ref=f34e192]: "7"
+        - generic "Bộ lọc kỳ báo cáo cửa hàng" [ref=f34e193]:
+          - generic [ref=f34e195]:
+            - generic [ref=f34e196]:
+              - group "Chọn nhanh kỳ báo cáo" [ref=f34e197]:
+                - button "7 ngày" [ref=f34e198] [cursor=pointer]
+                - button "30 ngày" [ref=f34e199] [cursor=pointer]
+                - button "90 ngày" [ref=f34e200] [cursor=pointer]
+              - generic [ref=f34e201]:
+                - generic [ref=f34e202]:
+                  - generic [ref=f34e203]: Từ
+                  - textbox "Từ" [ref=f34e204]: 2026-11-03
+                - generic [ref=f34e205]:
+                  - generic [ref=f34e206]: Đến
+                  - textbox "Đến" [ref=f34e207]: 2026-12-02
+            - button "Xuất CSV" [ref=f34e208] [cursor=pointer]
+        - region "Tổng hợp báo cáo kỳ đã chọn" [ref=f34e210]:
+          - generic [ref=f34e211]:
+            - generic [ref=f34e212]:
+              - button "Doanh thu thuần" [ref=f34e214] [cursor=pointer]
+              - generic [ref=f34e218]: 1.306.500₫
+            - img "Biểu đồ doanh thu thuần từ 03/11/2026 đến 02/12/2026" [ref=f34e221]:
+              - generic [ref=f34e222]: 0₫
+              - generic [ref=f34e224]: 500k₫
+              - generic [ref=f34e226]: 1 tr₫
+              - generic [ref=f34e228]: 1,5 tr₫
+              - generic [ref=f34e230]: 03/11
+              - generic [ref=f34e232]: 13/11
+              - generic [ref=f34e234]: 23/11
+            - generic [ref=f34e241]: 3 đơn hoàn tất · 03/11/2026 → 02/12/2026
+          - generic [ref=f34e242]:
+            - generic [ref=f34e243]:
+              - button "Tổng giá trị đơn hàng" [ref=f34e245] [cursor=pointer]
+              - generic [ref=f34e249]: 3.344.500₫
+            - img "Biểu đồ tổng giá trị đơn hàng từ 03/11/2026 đến 02/12/2026" [ref=f34e252]:
+              - generic [ref=f34e253]: 0₫
+              - generic [ref=f34e255]: 1 tr₫
+              - generic [ref=f34e257]: 2 tr₫
+              - generic [ref=f34e259]: 3 tr₫
+              - generic [ref=f34e261]: 4 tr₫
+              - generic [ref=f34e263]: 03/11
+              - generic [ref=f34e265]: 13/11
+              - generic [ref=f34e267]: 23/11
+            - generic [ref=f34e274]: 8 đơn trong kỳ · 03/11/2026 → 02/12/2026
+          - generic [ref=f34e275]:
+            - generic [ref=f34e276]:
+              - button "Số đơn hàng" [ref=f34e278] [cursor=pointer]
+              - generic [ref=f34e282]: "8"
+            - img "Biểu đồ số đơn hàng từ 03/11/2026 đến 02/12/2026" [ref=f34e285]:
+              - generic [ref=f34e286]: "0"
+              - generic [ref=f34e288]: "2"
+              - generic [ref=f34e290]: "4"
+              - generic [ref=f34e292]: "6"
+              - generic [ref=f34e294]: "8"
+              - generic [ref=f34e296]: "10"
+              - generic [ref=f34e298]: 03/11
+              - generic [ref=f34e300]: 13/11
+              - generic [ref=f34e302]: 23/11
+            - generic [ref=f34e308]: Hoàn tất 3 · Hủy 1 · Trả 0
+        - generic [ref=f34e309]:
+          - generic [ref=f34e310]:
+            - generic [ref=f34e311]: Phí nền tảng & thanh toán
+            - generic [ref=f34e312]:
+              - generic [ref=f34e313]: 73.500₫
+              - generic [ref=f34e314]: Hoa hồng 73.500₫ · Thanh toán 0₫
+          - generic [ref=f34e315]:
+            - generic [ref=f34e316]: Tỷ lệ hủy / trả hàng
+            - generic [ref=f34e317]:
+              - generic [ref=f34e318]: 12,5% / 0%
+              - generic [ref=f34e319]: 1 hủy · 0 trả hàng
+        - generic "Biểu đồ báo cáo doanh thu" [ref=f34e320]:
+          - generic [ref=f34e322]:
+            - generic [ref=f34e323]:
+              - generic [ref=f34e324]: Doanh thu thuần (03/11/2026 → 02/12/2026)
+              - paragraph [ref=f34e325]: Tối đa 366 ngày
+            - tablist "Chỉ số theo ngày" [ref=f34e327]:
+              - tab "Doanh thu thuần" [selected] [ref=f34e328] [cursor=pointer]
+              - tab "Tổng giá trị đơn hàng" [ref=f34e329] [cursor=pointer]
+              - tab "Số đơn hàng" [ref=f34e330] [cursor=pointer]
+          - generic [ref=f34e331]:
+            - img "Doanh thu thuần (03/11/2026 → 02/12/2026)" [ref=f34e333]:
+              - generic [ref=f34e334]: 0₫
+              - generic [ref=f34e336]: 500k₫
+              - generic [ref=f34e338]: 1 tr₫
+              - generic [ref=f34e340]: 1,5 tr₫
+              - generic [ref=f34e342]: 03/11
+              - generic [ref=f34e344]: 13/11
+              - generic [ref=f34e346]: 23/11
+            - generic [ref=f34e353]:
+              - generic [ref=f34e354]: "Đang chuẩn bị: 1"
+              - generic [ref=f34e356]: "Đang giao: 1"
+              - generic [ref=f34e358]: "Đã giao: 1"
+              - generic [ref=f34e360]: "Hoàn tất: 3"
+              - generic [ref=f34e362]: "Đã hủy: 1"
+              - generic [ref=f34e364]: "Yêu cầu trả hàng/hoàn tiền: 1"
+        - generic "Sản phẩm bán chạy (3)" [ref=f34e366]:
+          - generic [ref=f34e367]:
+            - generic [ref=f34e368]: Sản phẩm bán chạy (3)
+            - generic [ref=f34e369]: 03/11/2026 → 02/12/2026
+          - generic [ref=f34e372]:
+            - generic [ref=f34e374]:
+              - generic [ref=f34e375]:
+                - generic [ref=f34e376]: Bộ ấm chén men lam bàn trà
+                - generic [ref=f34e377]: 1 sản phẩm đã bán
+              - generic [ref=f34e378]: 760.000₫
+            - generic [ref=f34e383]:
+              - generic [ref=f34e384]:
+                - generic [ref=f34e385]: Ấm pha trà sứ trắng dáng tròn thủ công
+                - generic [ref=f34e386]: 1 sản phẩm đã bán
+              - generic [ref=f34e387]: 390.000₫
+            - generic [ref=f34e392]:
+              - generic [ref=f34e393]:
+                - generic [ref=f34e394]: Bình hoa gốm men lam dáng bầu cổ điển
+                - generic [ref=f34e395]: 1 sản phẩm đã bán
+              - generic [ref=f34e396]: 320.000₫
+        - generic "Đơn hàng mới" [ref=f34e400]:
+          - generic [ref=f34e401]:
+            - generic [ref=f34e402]: Đơn hàng mới
+            - link "Tất cả (8)" [ref=f34e404] [cursor=pointer]:
+              - /url: /seller/orders
+          - generic [ref=f34e406]:
+            - generic [ref=f34e407]:
+              - button "NM-20261202-291FA3BA Chờ lấy hàng 760.000₫ · Nguyễn Minh Quân · Bộ ấm chén men lam bàn trà (Bộ 1 ấm 320 ml & 4 chén) x1" [ref=f34e409] [cursor=pointer]:
+                - generic [ref=f34e411]:
+                  - generic [ref=f34e412]:
+                    - generic [ref=f34e413]: NM-20261202-291FA3BA
+                    - generic [ref=f34e414]: Chờ lấy hàng
+                  - generic [ref=f34e417]:
+                    - generic [ref=f34e418]: 760.000₫
+                    - generic [ref=f34e420]: ·
+                    - generic [ref=f34e421]: Nguyễn Minh Quân
+                    - generic [ref=f34e422]: ·
+                    - generic [ref=f34e423]: Bộ ấm chén men lam bàn trà (Bộ 1 ấm 320 ml & 4 chén) x1
+              - link "Chi tiết" [ref=f34e425] [cursor=pointer]:
+                - /url: /seller/orders/c440a4b1-bfc3-40a9-871e-85c261086dac
+            - generic [ref=f34e426]:
+              - button "NM-20261202-159CA411 Yêu cầu trả hàng/hoàn tiền 330.000₫ · Đặng Thị Mai Lan · Bát sứ trắng vẽ họa tiết men lam (Bát cơm 11,5 cm — Bộ 2 chiếc) x2" [ref=f34e428] [cursor=pointer]:
+                - generic [ref=f34e430]:
+                  - generic [ref=f34e431]:
+                    - generic [ref=f34e432]: NM-20261202-159CA411
+                    - generic [ref=f34e433]: Yêu cầu trả hàng/hoàn tiền
+                  - generic [ref=f34e436]:
+                    - generic [ref=f34e437]: 330.000₫
+                    - generic [ref=f34e439]: ·
+                    - generic [ref=f34e440]: Đặng Thị Mai Lan
+                    - generic [ref=f34e441]: ·
+                    - generic [ref=f34e442]: Bát sứ trắng vẽ họa tiết men lam (Bát cơm 11,5 cm — Bộ 2 chiếc) x2
+              - link "Chi tiết" [ref=f34e444] [cursor=pointer]:
+                - /url: /seller/orders/a802b11c-0990-42f8-810a-7406a77e1c8d
+            - generic [ref=f34e445]:
+              - button "NM-20261202-18786A54 Đang giao 285.000₫ · Võ Thanh Tùng · Lư xông trầm gốm nắp chạm thủ công (Đường kính 10 cm — Bàn trà nhỏ) x1" [ref=f34e447] [cursor=pointer]:
+                - generic [ref=f34e449]:
+                  - generic [ref=f34e450]:
+                    - generic [ref=f34e451]: NM-20261202-18786A54
+                    - generic [ref=f34e452]: Đang giao
+                  - generic [ref=f34e455]:
+                    - generic [ref=f34e456]: 285.000₫
+                    - generic [ref=f34e458]: ·
+                    - generic [ref=f34e459]: Võ Thanh Tùng
+                    - generic [ref=f34e460]: ·
+                    - generic [ref=f34e461]: Lư xông trầm gốm nắp chạm thủ công (Đường kính 10 cm — Bàn trà nhỏ) x1
+              - link "Chi tiết" [ref=f34e463] [cursor=pointer]:
+                - /url: /seller/orders/e74349e5-bd6e-419f-8980-caf97570f02b
+            - generic [ref=f34e464]:
+              - button "NM-20261202-D0FEACB2 Đã giao 360.000₫ · Phạm Ngọc Anh · Lọ cắm hoa gốm men rạn xanh ngọc (Men rạn xanh ngọc — Cao 22 cm) x1" [ref=f34e466] [cursor=pointer]:
+                - generic [ref=f34e468]:
+                  - generic [ref=f34e469]:
+                    - generic [ref=f34e470]: NM-20261202-D0FEACB2
+                    - generic [ref=f34e471]: Đã giao
+                  - generic [ref=f34e474]:
+                    - generic [ref=f34e475]: 360.000₫
+                    - generic [ref=f34e477]: ·
+                    - generic [ref=f34e478]: Phạm Ngọc Anh
+                    - generic [ref=f34e479]: ·
+                    - generic [ref=f34e480]: Lọ cắm hoa gốm men rạn xanh ngọc (Men rạn xanh ngọc — Cao 22 cm) x1
+              - link "Chi tiết" [ref=f34e482] [cursor=pointer]:
+                - /url: /seller/orders/1d8caed1-a265-4131-921c-789277ddde9f
+            - generic [ref=f34e483]:
+              - button "NM-20261202-52452BCD Hoàn tất 390.000₫ · Lê Hoàng Phúc · Ấm pha trà sứ trắng dáng tròn thủ công (Dung tích 220 ml — Độc ẩm & song ẩm) x1" [ref=f34e485] [cursor=pointer]:
+                - generic [ref=f34e487]:
+                  - generic [ref=f34e488]:
+                    - generic [ref=f34e489]: NM-20261202-52452BCD
+                    - generic [ref=f34e490]: Hoàn tất
+                  - generic [ref=f34e493]:
+                    - generic [ref=f34e494]: 390.000₫
+                    - generic [ref=f34e496]: ·
+                    - generic [ref=f34e497]: Lê Hoàng Phúc
+                    - generic [ref=f34e498]: ·
+                    - generic [ref=f34e499]: Ấm pha trà sứ trắng dáng tròn thủ công (Dung tích 220 ml — Độc ẩm & song ẩm) x1
+              - link "Chi tiết" [ref=f34e501] [cursor=pointer]:
+                - /url: /seller/orders/7be9c3c1-b37b-4516-9024-aa3ab605beec
+            - generic [ref=f34e502]:
+              - button "NM-20261202-B559ABFB Hoàn tất 320.000₫ · Trần Thị Thu Hà · Bình hoa gốm men lam dáng bầu cổ điển (Cỡ nhỏ — Cao 18 cm) x1" [ref=f34e504] [cursor=pointer]:
+                - generic [ref=f34e506]:
+                  - generic [ref=f34e507]:
+                    - generic [ref=f34e508]: NM-20261202-B559ABFB
+                    - generic [ref=f34e509]: Hoàn tất
+                  - generic [ref=f34e512]:
+                    - generic [ref=f34e513]: 320.000₫
+                    - generic [ref=f34e515]: ·
+                    - generic [ref=f34e516]: Trần Thị Thu Hà
+                    - generic [ref=f34e517]: ·
+                    - generic [ref=f34e518]: Bình hoa gốm men lam dáng bầu cổ điển (Cỡ nhỏ — Cao 18 cm) x1
+              - link "Chi tiết" [ref=f34e520] [cursor=pointer]:
+                - /url: /seller/orders/6a3c9a7f-b228-4195-8433-f47d226f31cd
+        - generic "SKU sắp hết hàng (7)" [ref=f34e521]:
+          - generic [ref=f34e522]:
+            - generic [ref=f34e523]: SKU sắp hết hàng (7)
+            - link "Kho sản phẩm" [ref=f34e525] [cursor=pointer]:
+              - /url: /seller/products?filter=LOW_OOS
+          - generic [ref=f34e527]:
+            - generic [ref=f34e528]:
+              - generic [ref=f34e529]:
+                - img "Ấm pha trà sứ trắng dáng tròn thủ công" [ref=f34e530]
+                - generic [ref=f34e531]:
+                  - link "Ấm pha trà sứ trắng dáng tròn thủ công (Dung tích 500 ml — Bàn trà gia đình)" [ref=f34e532] [cursor=pointer]:
+                    - /url: /seller/products/c5c1ed35-f897-44ac-b30e-20533142b725
+                  - generic [ref=f34e533]: GML-AS03-500, 590.000₫
+              - generic [ref=f34e534]:
+                - generic [ref=f34e535]: Hết hàng
+                - link "Xem sản phẩm" [ref=f34e536] [cursor=pointer]:
+                  - /url: /seller/products/c5c1ed35-f897-44ac-b30e-20533142b725
+            - generic [ref=f34e537]:
+              - generic [ref=f34e538]:
+                - img "Bộ đĩa sứ trắng men bóng xếp chồng" [ref=f34e539]
+                - generic [ref=f34e540]:
+                  - link "Bộ đĩa sứ trắng men bóng xếp chồng (Đĩa phẳng 24 cm — Bộ 6 chiếc)" [ref=f34e541] [cursor=pointer]:
+                    - /url: /seller/products/b4358e32-42ad-41c8-b02c-2e83429c47f1
+                  - generic [ref=f34e542]: GML-DS10-24X6, 560.000₫
+              - generic [ref=f34e543]:
+                - generic [ref=f34e544]: Còn 2 sản phẩm
+                - link "Xem sản phẩm" [ref=f34e545] [cursor=pointer]:
+                  - /url: /seller/products/b4358e32-42ad-41c8-b02c-2e83429c47f1
+            - generic [ref=f34e546]:
+              - generic [ref=f34e547]:
+                - img "Bộ ấm chén gốm mộc pha trà xanh" [ref=f34e548]
+                - generic [ref=f34e549]:
+                  - link "Bộ ấm chén gốm mộc pha trà xanh (Bộ ấm 280 ml, 4 chén & đĩa trà mộc)" [ref=f34e550] [cursor=pointer]:
+                    - /url: /seller/products/0641a0ae-d06f-40fd-a7a1-3bf3ff870826
+                  - generic [ref=f34e551]: GML-GM14-B4, 740.000₫
+              - generic [ref=f34e552]:
+                - generic [ref=f34e553]: Còn 3 sản phẩm
+                - link "Xem sản phẩm" [ref=f34e554] [cursor=pointer]:
+                  - /url: /seller/products/0641a0ae-d06f-40fd-a7a1-3bf3ff870826
+            - generic [ref=f34e555]:
+              - generic [ref=f34e556]:
+                - img "Bình hoa gốm men lam dáng bầu cổ điển" [ref=f34e557]
+                - generic [ref=f34e558]:
+                  - link "Bình hoa gốm men lam dáng bầu cổ điển (Cỡ lớn — Cao 30 cm)" [ref=f34e559] [cursor=pointer]:
+                    - /url: /seller/products/4a6fdd03-dee8-4e12-b10a-f462db8e886e
+                  - generic [ref=f34e560]: GML-BH01-L, 690.000₫
+              - generic [ref=f34e561]:
+                - generic [ref=f34e562]: Còn 3 sản phẩm
+                - link "Xem sản phẩm" [ref=f34e563] [cursor=pointer]:
+                  - /url: /seller/products/4a6fdd03-dee8-4e12-b10a-f462db8e886e
+      - region "Thông báo alt+T"
+    - navigation "Điều hướng nhanh di động" [ref=f34e32]:
+      - link "Tổng quan" [ref=f34e33] [cursor=pointer]:
+        - /url: /seller
+      - link "1 Đơn hàng" [ref=f34e39] [cursor=pointer]:
+        - /url: /seller/orders
+        - generic [ref=f34e40]: "1"
+        - generic [ref=f34e45]: Đơn hàng
+      - link "Sản phẩm" [ref=f34e46] [cursor=pointer]:
+        - /url: /seller/products
+      - link "7 Tin nhắn" [ref=f34e53] [cursor=pointer]:
+        - /url: /seller/chat
+        - generic [ref=f34e54]: "7"
+        - generic [ref=f34e58]: Tin nhắn
+      - button "Mở thêm mục quản lý" [ref=f34e59] [cursor=pointer]:
+        - generic [ref=f34e60]: "1"
+        - generic [ref=f34e63]: Thêm
+    - generic [ref=f34e64]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f34e65]
+      - paragraph [ref=f34e66]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f34e564]

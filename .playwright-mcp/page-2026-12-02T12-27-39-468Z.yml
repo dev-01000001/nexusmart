@@ -1,0 +1,183 @@
+- generic [active] [ref=f5e1]:
+  - generic [ref=f5e3]:
+    - banner [ref=f5e4]:
+      - generic [ref=f5e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f5e6] [cursor=pointer]
+        - link "Người bán" [ref=f5e7] [cursor=pointer]:
+          - /url: /seller
+      - generic [ref=f5e11]:
+        - button "Tìm kiếm nhanh" [ref=f5e12] [cursor=pointer]
+        - button "Trình đơn tài khoản" [ref=f5e13] [cursor=pointer]:
+          - generic [ref=f5e14]: TN
+          - generic [ref=f5e16]: Trà Cà Phê Cao Nguyên
+    - main [ref=f5e20]:
+      - generic [ref=f5e22]:
+        - generic [ref=f5e23]:
+          - generic [ref=f5e25]:
+            - heading "Tài chính" [level=1] [ref=f5e27]
+            - generic [ref=f5e28]: Theo dõi số dư chờ đối soát, khả dụng, yêu cầu rút tiền và tài khoản ngân hàng nhận giải ngân.
+          - generic [ref=f5e30]:
+            - button "Làm mới" [ref=f5e31] [cursor=pointer]
+            - button "Rút tiền" [ref=f5e33] [cursor=pointer]
+        - region "Tổng hợp số dư cửa hàng" [ref=f5e35]:
+          - generic [ref=f5e36]:
+            - generic [ref=f5e37]:
+              - generic [ref=f5e38]: Chờ đối soát
+              - generic [ref=f5e39]:
+                - generic [ref=f5e40]: 1.024.200₫
+                - generic [ref=f5e43]: Đơn hoàn tất đang giữ tiền 72 giờ trước khi mở rút
+            - generic [ref=f5e44]:
+              - generic [ref=f5e45]: Khả dụng
+              - generic [ref=f5e46]:
+                - generic [ref=f5e47]: 0₫
+                - generic [ref=f5e50]: Có thể tạo lệnh rút về ngân hàng
+            - generic [ref=f5e51]:
+              - generic [ref=f5e52]: Đang rút
+              - generic [ref=f5e53]:
+                - generic [ref=f5e54]: 0₫
+                - generic [ref=f5e57]: Chưa có yêu cầu rút đang chờ
+            - generic [ref=f5e58]:
+              - generic [ref=f5e59]: Tổng thu tích lũy
+              - generic [ref=f5e60]:
+                - generic [ref=f5e61]: 1.024.200₫
+                - generic [ref=f5e64]: "Chiết khấu & phí (4 đơn hoàn tất): 95.800₫"
+        - generic [ref=f5e66]:
+          - tablist "Phân mục tài chính" [ref=f5e67]:
+            - tab "Sổ cái & đối soát 0" [selected] [ref=f5e68] [cursor=pointer]:
+              - generic [ref=f5e69]: Sổ cái & đối soát
+              - generic [ref=f5e70]: "0"
+            - tab "Tài khoản ngân hàng" [ref=f5e71] [cursor=pointer]
+          - tabpanel "Sổ cái & đối soát 0" [ref=f5e73]:
+            - region "Lịch sử rút tiền (0)" [ref=f5e74]:
+              - generic [ref=f5e75]:
+                - generic [ref=f5e76]:
+                  - heading "Lịch sử rút tiền (0)" [level=2] [ref=f5e77]
+                  - paragraph [ref=f5e78]: Theo dõi trạng thái các lệnh rút tiền về tài khoản ngân hàng của cửa hàng.
+                - button "Tạo yêu cầu rút tiền" [ref=f5e79] [cursor=pointer]
+              - generic [ref=f5e84]:
+                - heading "Chưa có yêu cầu rút tiền nào" [level=3] [ref=f5e89]
+                - paragraph [ref=f5e90]: Khi có số dư khả dụng và tài khoản ngân hàng đã xác minh, bạn có thể tạo yêu cầu rút tiền về ngân hàng.
+            - region "Sổ cái giao dịch (0)" [ref=f5e91]:
+              - generic [ref=f5e92]:
+                - heading "Sổ cái giao dịch (0)" [level=2] [ref=f5e93]
+                - paragraph [ref=f5e94]: Bút toán trên tài khoản tạm giữ và khả dụng.
+              - generic [ref=f5e95]:
+                - tablist "Bộ lọc danh sách" [ref=f5e97]:
+                  - tab "Tất cả" [selected] [ref=f5e98] [cursor=pointer]
+                  - tab "Đang tạm giữ" [ref=f5e100] [cursor=pointer]
+                  - tab "Khả dụng" [ref=f5e102] [cursor=pointer]
+                - status "Đang tải sổ cái giao dịch..." [ref=f5e105]
+            - region "Đối chiếu doanh thu theo đơn hàng" [ref=f5e111]:
+              - generic [ref=f5e112]:
+                - heading "Đối chiếu doanh thu theo đơn hàng" [level=2] [ref=f5e113]
+                - paragraph [ref=f5e114]:
+                  - text: Tiền hàng (1.890.000₫) − Chiết khấu & phí (196.560₫) = Thực nhận dự kiến
+                  - strong [ref=f5e115]: 1.693.440₫
+              - generic [ref=f5e116]:
+                - tablist "Bộ lọc danh sách" [ref=f5e118]:
+                  - tab "Tất cả 8" [selected] [ref=f5e119] [cursor=pointer]:
+                    - generic [ref=f5e120]: Tất cả
+                    - generic [ref=f5e121]: "8"
+                  - tab "Đã giao" [ref=f5e122] [cursor=pointer]
+                  - tab "Đang xử lý" [ref=f5e124] [cursor=pointer]
+                - generic [ref=f5e127]:
+                  - 'link "NM-20261202-534171ED Đã xác nhận +84.640₫ · Chiết khấu & phí: 50.360₫ 02/12/2026, Thanh toán khi nhận hàng (COD)" [ref=f5e128] [cursor=pointer]':
+                    - /url: /seller/orders/8ea2418b-b88c-40fd-bd82-e4f28a02cdbd
+                    - generic [ref=f5e129]:
+                      - generic [ref=f5e130]: NM-20261202-534171ED
+                      - generic [ref=f5e131]: Đã xác nhận
+                    - generic [ref=f5e133]:
+                      - generic [ref=f5e134]: +84.640₫
+                      - generic [ref=f5e135]: ·
+                      - generic [ref=f5e136]: "Chiết khấu & phí: 50.360₫"
+                    - generic [ref=f5e137]: 02/12/2026, Thanh toán khi nhận hàng (COD)
+                  - 'link "NM-20261202-753FB24D Hoàn tất +158.400₫ · Chiết khấu & phí: 6.600₫ 02/12/2026, Thanh toán khi nhận hàng (COD)" [ref=f5e138] [cursor=pointer]':
+                    - /url: /seller/orders/017e6193-8d25-407b-b1b9-ea5cf46ff71a
+                    - generic [ref=f5e139]:
+                      - generic [ref=f5e140]: NM-20261202-753FB24D
+                      - generic [ref=f5e141]: Hoàn tất
+                    - generic [ref=f5e143]:
+                      - generic [ref=f5e144]: +158.400₫
+                      - generic [ref=f5e145]: ·
+                      - generic [ref=f5e146]: "Chiết khấu & phí: 6.600₫"
+                    - generic [ref=f5e147]: 02/12/2026, Thanh toán khi nhận hàng (COD)
+                  - 'link "NM-20261202-BA9C23AD Đã xác nhận +139.200₫ · Chiết khấu & phí: 5.800₫ 02/12/2026, Thanh toán khi nhận hàng (COD)" [ref=f5e148] [cursor=pointer]':
+                    - /url: /seller/orders/07686e95-e3d3-4137-9323-9cd6e76abe5a
+                    - generic [ref=f5e149]:
+                      - generic [ref=f5e150]: NM-20261202-BA9C23AD
+                      - generic [ref=f5e151]: Đã xác nhận
+                    - generic [ref=f5e153]:
+                      - generic [ref=f5e154]: +139.200₫
+                      - generic [ref=f5e155]: ·
+                      - generic [ref=f5e156]: "Chiết khấu & phí: 5.800₫"
+                    - generic [ref=f5e157]: 02/12/2026, Thanh toán khi nhận hàng (COD)
+                  - 'link "NM-20261202-D659D7B9 Đang chuẩn bị +230.400₫ · Chiết khấu & phí: 9.600₫ 02/12/2026, Chuyển khoản VietQR" [ref=f5e158] [cursor=pointer]':
+                    - /url: /seller/orders/834dac8b-60bf-45b9-adb9-95d2fea5a1fc
+                    - generic [ref=f5e159]:
+                      - generic [ref=f5e160]: NM-20261202-D659D7B9
+                      - generic [ref=f5e161]: Đang chuẩn bị
+                    - generic [ref=f5e163]:
+                      - generic [ref=f5e164]: +230.400₫
+                      - generic [ref=f5e165]: ·
+                      - generic [ref=f5e166]: "Chiết khấu & phí: 9.600₫"
+                    - generic [ref=f5e167]: 02/12/2026, Chuyển khoản VietQR
+                  - 'link "NM-20261202-07D1B42A Đang giao +215.000₫ · Chiết khấu & phí: 35.000₫ 02/12/2026, Thanh toán khi nhận hàng (COD)" [ref=f5e168] [cursor=pointer]':
+                    - /url: /seller/orders/e4dd8e45-f027-46c8-ae23-6a9e072b312e
+                    - generic [ref=f5e169]:
+                      - generic [ref=f5e170]: NM-20261202-07D1B42A
+                      - generic [ref=f5e171]: Đang giao
+                    - generic [ref=f5e173]:
+                      - generic [ref=f5e174]: +215.000₫
+                      - generic [ref=f5e175]: ·
+                      - generic [ref=f5e176]: "Chiết khấu & phí: 35.000₫"
+                    - generic [ref=f5e177]: 02/12/2026, Thanh toán khi nhận hàng (COD)
+                  - 'link "NM-20261202-EA49F90E Hoàn tất +331.200₫ · Chiết khấu & phí: 13.800₫ 02/12/2026, Thanh toán khi nhận hàng (COD)" [ref=f5e178] [cursor=pointer]':
+                    - /url: /seller/orders/9d394454-f31a-4228-a8fb-8315a5d89b44
+                    - generic [ref=f5e179]:
+                      - generic [ref=f5e180]: NM-20261202-EA49F90E
+                      - generic [ref=f5e181]: Hoàn tất
+                    - generic [ref=f5e183]:
+                      - generic [ref=f5e184]: +331.200₫
+                      - generic [ref=f5e185]: ·
+                      - generic [ref=f5e186]: "Chiết khấu & phí: 13.800₫"
+                    - generic [ref=f5e187]: 02/12/2026, Thanh toán khi nhận hàng (COD)
+                  - 'link "NM-20261202-C83D6D03 Hoàn tất +311.000₫ · Chiết khấu & phí: 39.000₫ 02/12/2026, Ví ZaloPay" [ref=f5e188] [cursor=pointer]':
+                    - /url: /seller/orders/49194e63-2dc8-45df-9b25-6efb47ba8798
+                    - generic [ref=f5e189]:
+                      - generic [ref=f5e190]: NM-20261202-C83D6D03
+                      - generic [ref=f5e191]: Hoàn tất
+                    - generic [ref=f5e193]:
+                      - generic [ref=f5e194]: +311.000₫
+                      - generic [ref=f5e195]: ·
+                      - generic [ref=f5e196]: "Chiết khấu & phí: 39.000₫"
+                    - generic [ref=f5e197]: 02/12/2026, Ví ZaloPay
+                  - 'link "NM-20261202-3298A4BC Hoàn tất +223.600₫ · Chiết khấu & phí: 36.400₫ 02/12/2026, Chuyển khoản VietQR" [ref=f5e198] [cursor=pointer]':
+                    - /url: /seller/orders/dab67c2f-2b46-4b87-8873-1b892dbd4ee0
+                    - generic [ref=f5e199]:
+                      - generic [ref=f5e200]: NM-20261202-3298A4BC
+                      - generic [ref=f5e201]: Hoàn tất
+                    - generic [ref=f5e203]:
+                      - generic [ref=f5e204]: +223.600₫
+                      - generic [ref=f5e205]: ·
+                      - generic [ref=f5e206]: "Chiết khấu & phí: 36.400₫"
+                    - generic [ref=f5e207]: 02/12/2026, Chuyển khoản VietQR
+      - region "Thông báo alt+T"
+    - navigation "Điều hướng nhanh di động" [ref=f5e209]:
+      - link "Tổng quan" [ref=f5e210] [cursor=pointer]:
+        - /url: /seller
+      - link "3 Đơn hàng" [ref=f5e216] [cursor=pointer]:
+        - /url: /seller/orders
+        - generic [ref=f5e217]: "3"
+        - generic [ref=f5e222]: Đơn hàng
+      - link "Sản phẩm" [ref=f5e223] [cursor=pointer]:
+        - /url: /seller/products
+      - link "3 Tin nhắn" [ref=f5e230] [cursor=pointer]:
+        - /url: /seller/chat
+        - generic [ref=f5e231]: "3"
+        - generic [ref=f5e235]: Tin nhắn
+      - button "Mở thêm mục quản lý" [ref=f5e236] [cursor=pointer]:
+        - generic [ref=f5e239]: Thêm
+    - generic [ref=f5e240]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f5e241]
+      - paragraph [ref=f5e242]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f5e243]

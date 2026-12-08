@@ -1,0 +1,183 @@
+- generic [active] [ref=f13e1]:
+  - generic [ref=f13e2]:
+    - banner [ref=f13e3]:
+      - generic [ref=f13e4]:
+        - link "Gốm Men Lam Bát Tràng" [ref=f13e5] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f13e9]:
+          - button "Tìm kiếm tại Gốm Men Lam Bát Tràng" [ref=f13e10] [cursor=pointer]
+          - button "Thông báo, 41 chưa đọc" [ref=f13e11] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f13e12]: "41"
+          - link "Giỏ hàng, 2 sản phẩm" [ref=f13e378] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f13e14]: "2"
+          - button "Mở trình đơn cửa hàng" [ref=f13e15] [cursor=pointer]
+    - main [ref=f13e16]:
+      - generic [ref=f13e380]:
+        - navigation "Điều hướng phân cấp" [ref=f13e381]:
+          - list [ref=f13e382]:
+            - listitem [ref=f13e383]:
+              - link "Đơn hàng của tôi" [ref=f13e384] [cursor=pointer]:
+                - /url: /orders
+            - listitem [aria-hidden] [ref=f13e385]
+            - listitem [ref=f13e388]:
+              - link "NM-20261202-291FA3BA" [disabled] [ref=f13e389]
+        - generic [ref=f13e390]:
+          - generic [ref=f13e391]:
+            - generic [ref=f13e392]:
+              - heading "Chi tiết đơn hàng NM-20261202-291FA3BA" [level=1] [ref=f13e393]
+              - generic [ref=f13e394]: Đã xác nhận
+              - generic [ref=f13e396]: Thu hộ khi giao
+            - paragraph [ref=f13e398]: Gốm Men Lam Bát Tràng · 13:25, 02/12/2026
+          - generic [ref=f13e399]:
+            - button "Chat với cửa hàng" [ref=f13e400] [cursor=pointer]
+            - button "Mua lại" [ref=f13e402] [cursor=pointer]
+        - generic [ref=f13e403]:
+          - generic [ref=f13e404]:
+            - generic [ref=f13e405]:
+              - generic [ref=f13e406]:
+                - generic [ref=f13e407]: Trạng thái đơn hàng
+                - generic [ref=f13e408]: 13:25, 02/12/2026
+              - generic [ref=f13e410]:
+                - progressbar "Tiến trình giao hàng" [ref=f13e411]
+                - list "Các bước xử lý đơn hàng" [ref=f13e413]:
+                  - listitem [ref=f13e414]:
+                    - generic [aria-hidden] [ref=f13e415]: "1"
+                    - generic [ref=f13e416]: Đã xác nhận
+                  - listitem [ref=f13e417]:
+                    - generic [aria-hidden] [ref=f13e418]: "2"
+                    - generic [ref=f13e419]: Đang chuẩn bị
+                  - listitem [ref=f13e420]:
+                    - generic [aria-hidden] [ref=f13e421]: "3"
+                    - generic [ref=f13e422]: Đang giao
+                  - listitem [ref=f13e423]:
+                    - generic [aria-hidden] [ref=f13e424]: "4"
+                    - generic [ref=f13e425]: Đã giao
+            - generic [ref=f13e426]:
+              - generic [ref=f13e427]:
+                - generic [ref=f13e428]: Sản phẩm
+                - generic [ref=f13e429]: 1 mục
+              - generic [ref=f13e432]:
+                - link [ref=f13e433] [cursor=pointer]:
+                  - /url: /products/bo-am-chen-men-lam-tra-dao
+                  - img "Bộ ấm chén men lam bàn trà" [ref=f13e434]
+                - generic [ref=f13e435]:
+                  - link "Bộ ấm chén men lam bàn trà" [ref=f13e436] [cursor=pointer]:
+                    - /url: /products/bo-am-chen-men-lam-tra-dao
+                  - generic [ref=f13e437]:
+                    - generic [ref=f13e438]: "Màu men: Men lam vẽ tay"
+                    - generic [ref=f13e439]: "Quy cách: 1 ấm 320 ml, 4 chén 55 ml"
+                    - generic [ref=f13e440]: 760.000₫ × 1
+                - generic [ref=f13e441]: 760.000₫
+            - button "Sửa địa chỉ nhận hàng (trước khi lấy hàng)" [ref=f13e445] [cursor=pointer]
+            - generic [ref=f13e449]:
+              - generic [ref=f13e450]:
+                - generic [ref=f13e451]: Nhật ký hành trình
+                - generic [ref=f13e452]: 1 mốc
+              - list [ref=f13e455]:
+                - listitem [ref=f13e457]:
+                  - generic [ref=f13e459]:
+                    - generic [ref=f13e460]: Đặt hàng thành công
+                    - time [ref=f13e461]: 13:25, 02/12/2026
+                  - paragraph [ref=f13e462]: Thanh toán khi nhận hàng (COD), cửa hàng sẽ xác nhận đơn hàng sớm.
+            - button "Hủy đơn hàng" [ref=f13e465] [cursor=pointer]
+          - complementary [ref=f13e469]:
+            - generic [ref=f13e470]:
+              - generic [ref=f13e471]:
+                - generic [ref=f13e472]: Địa chỉ nhận hàng
+                - button "Sao chép địa chỉ nhận hàng" [ref=f13e474] [cursor=pointer]
+              - generic [ref=f13e475]:
+                - generic [ref=f13e476]:
+                  - generic [ref=f13e477]: Nguyễn Minh Quân
+                  - generic [ref=f13e478]:
+                    - generic [ref=f13e479]: "0912486305"
+                    - button "Sao chép số điện thoại" [ref=f13e480] [cursor=pointer]
+                - paragraph [ref=f13e481]: Số 248 đường Võ Văn Tần, Phường Xuân Hòa, Thành phố Hồ Chí Minh
+            - generic [ref=f13e482]:
+              - generic [ref=f13e483]:
+                - generic [ref=f13e484]: Thanh toán
+                - generic [ref=f13e485]: Thu hộ khi giao
+              - generic [ref=f13e488]:
+                - paragraph [ref=f13e489]: Thanh toán khi nhận hàng (COD)
+                - generic [ref=f13e490]:
+                  - generic [ref=f13e491]:
+                    - term [ref=f13e492]: Tạm tính
+                    - definition [ref=f13e493]: 760.000₫
+                  - generic [ref=f13e494]:
+                    - term [ref=f13e495]: Mã giảm giá
+                    - definition [ref=f13e496]: 0₫
+                  - generic [ref=f13e497]:
+                    - term [ref=f13e498]: Phí vận chuyển
+                    - definition [ref=f13e499]: 39.500₫
+                - generic [ref=f13e500]:
+                  - generic [ref=f13e501]: Tổng thanh toán
+                  - generic [ref=f13e502]: 799.500₫
+        - region "Gợi ý từ Gốm Men Lam Bát Tràng" [ref=f13e505]:
+          - heading "Gợi ý từ Gốm Men Lam Bát Tràng" [level=2] [ref=f13e507]
+          - generic [ref=f13e508]:
+            - article [ref=f13e509]:
+              - link [aria-hidden] [ref=f13e510] [cursor=pointer]:
+                - /url: /products/bo-am-chen-gom-moc-pha-tra
+              - generic [ref=f13e513]:
+                - generic [ref=f13e514]: 520.000₫ – 740.000₫
+                - link "Bộ ấm chén gốm mộc pha trà xanh" [ref=f13e518] [cursor=pointer]:
+                  - /url: /products/bo-am-chen-gom-moc-pha-tra
+            - article [ref=f13e519]:
+              - link [aria-hidden] [ref=f13e520] [cursor=pointer]:
+                - /url: /products/bo-hu-su-nap-ban-dung-tra
+              - generic [ref=f13e523]:
+                - generic [ref=f13e524]: 145.000₫ – 395.000₫
+                - link "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị" [ref=f13e528] [cursor=pointer]:
+                  - /url: /products/bo-hu-su-nap-ban-dung-tra
+            - article [ref=f13e529]:
+              - link [aria-hidden] [ref=f13e530] [cursor=pointer]:
+                - /url: /products/binh-rot-gom-men-kem
+              - generic [ref=f13e533]:
+                - generic [ref=f13e534]: 275.000₫ – 315.000₫
+                - link "Bình rót nước gốm men kem có quai" [ref=f13e538] [cursor=pointer]:
+                  - /url: /products/binh-rot-gom-men-kem
+            - article [ref=f13e539]:
+              - link [aria-hidden] [ref=f13e540] [cursor=pointer]:
+                - /url: /products/coc-su-men-gom-uong-ca-phe
+              - generic [ref=f13e543]:
+                - generic [ref=f13e544]: 125.000₫ – 155.000₫
+                - link "Cốc sứ men gốm có quai uống cà phê" [ref=f13e548] [cursor=pointer]:
+                  - /url: /products/coc-su-men-gom-uong-ca-phe
+    - contentinfo [ref=f13e194]:
+      - generic [ref=f13e195]:
+        - generic [ref=f13e196]:
+          - paragraph [ref=f13e197]: Gốm Men Lam Bát Tràng
+          - paragraph [ref=f13e198]: Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng
+        - generic [ref=f13e199]:
+          - paragraph [ref=f13e200]: Cửa hàng
+          - link "Sản phẩm" [ref=f13e201] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f13e202] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f13e203] [cursor=pointer]:
+            - /url: /vouchers
+        - generic [ref=f13e204]:
+          - paragraph [ref=f13e205]: Thông tin
+          - link "Giới thiệu" [ref=f13e206] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f13e207] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f13e208]:
+          - paragraph [ref=f13e209]: Khách hàng
+          - link "Giỏ hàng" [ref=f13e210] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f13e211] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f13e212] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f13e213] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f13e215]:
+        - generic [ref=f13e216]: © Gốm Men Lam Bát Tràng
+        - generic [ref=f13e217]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f13e218] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f13e550] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert [ref=f13e219]: Chi tiết đơn hàng · Gốm Men Lam Bát Tràng · NexusMart

@@ -1,0 +1,5 @@
+[ 1672443ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_RESET @ http://do-go-dong-ky.nexusmart.localhost:43000/api/notifications?page=1&page_size=1:1
+[ 1681810ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://do-go-dong-ky.nexusmart.localhost:43000/api/notifications?page=1&page_size=1:1
+[ 1741848ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://do-go-dong-ky.nexusmart.localhost:43000/api/notifications?page=1&page_size=1:1
+[ 1801809ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://do-go-dong-ky.nexusmart.localhost:43000/api/notifications?page=1&page_size=1:1
+[ 1879402ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_RESET @ http://do-go-dong-ky.nexusmart.localhost:43000/api/notifications?page=1&page_size=1:1

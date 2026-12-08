@@ -1,0 +1,382 @@
+- generic [ref=f28e2]:
+  - generic [ref=f28e4]:
+    - banner [ref=f28e5]:
+      - generic [ref=f28e6]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f28e7] [cursor=pointer]
+        - link "NexusMart Quản trị" [ref=f28e8] [cursor=pointer]:
+          - /url: /admin
+          - generic [ref=f28e11]: NexusMart
+          - generic [ref=f28e12]: Quản trị
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f28e14] [cursor=pointer]:
+        - generic [ref=f28e15]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f28e20]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f28e22] [cursor=pointer]:
+        - generic [ref=f28e23]: QN
+        - generic [ref=f28e25]: Quản trị viên cấp cao NexusMart
+    - generic [ref=f28e28]:
+      - navigation "Điều hướng chính" [ref=f28e33]:
+        - generic [ref=f28e34]:
+          - generic [ref=f28e35]: Điều hành
+          - list [ref=f28e37]:
+            - listitem [ref=f28e38]:
+              - link "Tổng quan" [ref=f28e39] [cursor=pointer]:
+                - /url: /admin
+            - listitem [ref=f28e46]:
+              - link "Duyệt cửa hàng 6" [ref=f28e47] [cursor=pointer]:
+                - /url: /admin/shops
+                - generic [ref=f28e52]: Duyệt cửa hàng
+                - generic [ref=f28e53]: "6"
+            - listitem [ref=f28e54]:
+              - link "Kiểm duyệt sản phẩm 2972" [ref=f28e55] [cursor=pointer]:
+                - /url: /admin/moderation
+                - generic [ref=f28e59]: Kiểm duyệt sản phẩm
+                - generic [ref=f28e60]: "2972"
+            - listitem [ref=f28e61]:
+              - link "Khiếu nại 6" [ref=f28e62] [cursor=pointer]:
+                - /url: /admin/disputes
+                - generic [ref=f28e65]: Khiếu nại
+                - generic [ref=f28e66]: "6"
+        - generic [ref=f28e67]:
+          - generic [ref=f28e68]: Kinh doanh
+          - list [ref=f28e70]:
+            - listitem [ref=f28e71]:
+              - link "Website cửa hàng" [ref=f28e72] [cursor=pointer]:
+                - /url: /admin/sites
+            - listitem [ref=f28e77]:
+              - link "Flash Sale" [ref=f28e78] [cursor=pointer]:
+                - /url: /admin/flash-sale
+        - generic [ref=f28e82]:
+          - generic [ref=f28e83]: Hệ thống
+          - list [ref=f28e85]:
+            - listitem [ref=f28e86]:
+              - link "Đối soát & sổ cái" [ref=f28e87] [cursor=pointer]:
+                - /url: /admin/reconciliation
+            - listitem [ref=f28e92]:
+              - link "Cài đặt nền tảng" [ref=f28e93] [cursor=pointer]:
+                - /url: /admin/settings
+            - listitem [ref=f28e96]:
+              - link "Nhật ký hoạt động" [ref=f28e97] [cursor=pointer]:
+                - /url: /admin/audit-log
+      - main [ref=f28e102]:
+        - generic [ref=f28e104]:
+          - generic [ref=f28e107]:
+            - generic [ref=f28e108]:
+              - heading "Nhật ký hoạt động" [level=1] [ref=f28e109]
+              - generic [ref=f28e110]: 5.504 bản ghi
+            - generic [ref=f28e112]: Chế độ chỉ đọc — tra cứu lịch sử thao tác quản trị theo phân hệ, thời gian và người thực hiện.
+          - generic [ref=f28e115]:
+            - group [ref=f28e116]:
+              - generic [ref=f28e117]: Phân hệ
+              - combobox "Phân hệ" [ref=f28e118] [cursor=pointer]:
+                - generic: Tất cả phân hệ
+              - combobox [aria-hidden] [ref=f28e119]
+            - group [ref=f28e120]:
+              - generic [ref=f28e121]: Vai trò thực hiện
+              - combobox "Vai trò thực hiện" [ref=f28e122] [cursor=pointer]:
+                - generic: Tất cả vai trò
+              - combobox [aria-hidden] [ref=f28e123]
+            - group [ref=f28e124]:
+              - generic [ref=f28e125]: Từ ngày
+              - textbox "Từ ngày" [ref=f28e126]
+            - group [ref=f28e127]:
+              - generic [ref=f28e128]: Đến ngày
+              - textbox "Đến ngày" [ref=f28e129]
+            - group [ref=f28e130]:
+              - generic [ref=f28e131]: Hành động
+              - textbox "Hành động" [ref=f28e132]:
+                - /placeholder: "Tiền tố hành động (ví dụ: admin.shop.)"
+            - group [ref=f28e133]:
+              - generic [ref=f28e134]: Mã người thực hiện
+              - textbox "Mã người thực hiện" [ref=f28e135]:
+                - /placeholder: Nhập mã người thực hiện...
+            - group [ref=f28e136]:
+              - generic [ref=f28e137]: Mã đối tượng
+              - textbox "Mã đối tượng" [ref=f28e138]:
+                - /placeholder: Nhập mã cửa hàng, đơn hàng, hoàn tiền...
+            - group [ref=f28e139]:
+              - generic [ref=f28e140]: Lý do (Lọc trong trang hiện tại)
+              - searchbox "Lý do (Lọc trong trang hiện tại)" [ref=f28e142]
+            - generic [ref=f28e143]:
+              - generic [ref=f28e144]: Hiển thị 20 / 20 bản ghi trang này
+              - generic [ref=f28e145]:
+                - button "Đặt lại" [ref=f28e146] [cursor=pointer]
+                - button "Áp dụng bộ lọc" [ref=f28e148] [cursor=pointer]
+          - generic [ref=f28e149]:
+            - table [ref=f28e153]:
+              - rowgroup [ref=f28e154]:
+                - row [ref=f28e155]:
+                  - columnheader "Thời gian" [ref=f28e156]
+                  - columnheader "Người thực hiện" [ref=f28e157]
+                  - columnheader "Phân hệ" [ref=f28e158]
+                  - columnheader "Hành động & lý do" [ref=f28e159]
+                  - columnheader "Đối tượng" [ref=f28e160]
+              - rowgroup [ref=f28e161]:
+                - row [ref=f28e162] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e163]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e164]:
+                    - generic [ref=f28e165]: Siêu quản trị
+                    - generic [ref=f28e166]: 914a780a-07c
+                  - cell "Website cửa hàng" [ref=f28e167]
+                  - cell [ref=f28e170]:
+                    - button "Tạm khóa website cửa hàng E2E Web Wave 2 cleanup" [ref=f28e171]:
+                      - generic [ref=f28e172]: Tạm khóa website cửa hàng
+                      - generic [ref=f28e173]: E2E Web Wave 2 cleanup
+                  - cell "366ba032-ee5 172.31.253.3" [ref=f28e174]:
+                    - generic [ref=f28e175]: 366ba032-ee5
+                    - generic [ref=f28e176]: 172.31.253.3
+                - row [ref=f28e177] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e178]
+                  - cell "Khách hàng e736472d-efd" [ref=f28e179]:
+                    - generic [ref=f28e180]: Khách hàng
+                    - generic [ref=f28e181]: e736472d-efd
+                  - cell "Người dùng & nhân sự" [ref=f28e182]
+                  - cell [ref=f28e185]:
+                    - button "Người dùng xác minh số điện thoại Chưa có" [ref=f28e186]:
+                      - generic [ref=f28e187]: Người dùng xác minh số điện thoại
+                      - generic [ref=f28e188]: Chưa có
+                  - cell "e736472d-efd 172.31.253.3" [ref=f28e189]:
+                    - generic [ref=f28e190]: e736472d-efd
+                    - generic [ref=f28e191]: 172.31.253.3
+                - row [ref=f28e192] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e193]
+                  - cell "Người bán f68a06ec-08a" [ref=f28e194]:
+                    - generic [ref=f28e195]: Người bán
+                    - generic [ref=f28e196]: f68a06ec-08a
+                  - cell "Trang quản trị" [ref=f28e197]
+                  - cell [ref=f28e200]:
+                    - button "Thao tác quản trị Chưa có" [ref=f28e201]:
+                      - generic [ref=f28e202]: Thao tác quản trị
+                      - generic [ref=f28e203]: Chưa có
+                  - cell "950b06ca-335 172.31.253.3" [ref=f28e204]:
+                    - generic [ref=f28e205]: 950b06ca-335
+                    - generic [ref=f28e206]: 172.31.253.3
+                - row [ref=f28e207] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e208]
+                  - cell "Người bán f68a06ec-08a" [ref=f28e209]:
+                    - generic [ref=f28e210]: Người bán
+                    - generic [ref=f28e211]: f68a06ec-08a
+                  - cell "Trang quản trị" [ref=f28e212]
+                  - cell [ref=f28e215]:
+                    - button "Thao tác quản trị Chưa có" [ref=f28e216]:
+                      - generic [ref=f28e217]: Thao tác quản trị
+                      - generic [ref=f28e218]: Chưa có
+                  - cell "e2d21831-eb9 172.31.253.3" [ref=f28e219]:
+                    - generic [ref=f28e220]: e2d21831-eb9
+                    - generic [ref=f28e221]: 172.31.253.3
+                - row [ref=f28e222] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e223]
+                  - cell "Người bán f68a06ec-08a" [ref=f28e224]:
+                    - generic [ref=f28e225]: Người bán
+                    - generic [ref=f28e226]: f68a06ec-08a
+                  - cell "Trang quản trị" [ref=f28e227]
+                  - cell [ref=f28e230]:
+                    - button "Thao tác quản trị Chưa có" [ref=f28e231]:
+                      - generic [ref=f28e232]: Thao tác quản trị
+                      - generic [ref=f28e233]: Chưa có
+                  - cell "ddac141b-5d9 172.31.253.3" [ref=f28e234]:
+                    - generic [ref=f28e235]: ddac141b-5d9
+                    - generic [ref=f28e236]: 172.31.253.3
+                - row [ref=f28e237] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e238]
+                  - cell "Người bán f68a06ec-08a" [ref=f28e239]:
+                    - generic [ref=f28e240]: Người bán
+                    - generic [ref=f28e241]: f68a06ec-08a
+                  - cell "Website cửa hàng" [ref=f28e242]
+                  - cell [ref=f28e245]:
+                    - button "Xuất bản website cửa hàng Publish W2 web e2e" [ref=f28e246]:
+                      - generic [ref=f28e247]: Xuất bản website cửa hàng
+                      - generic [ref=f28e248]: Publish W2 web e2e
+                  - cell "366ba032-ee5 172.31.253.3" [ref=f28e249]:
+                    - generic [ref=f28e250]: 366ba032-ee5
+                    - generic [ref=f28e251]: 172.31.253.3
+                - row [ref=f28e252] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e253]
+                  - cell "Người bán f68a06ec-08a" [ref=f28e254]:
+                    - generic [ref=f28e255]: Người bán
+                    - generic [ref=f28e256]: f68a06ec-08a
+                  - cell "Website cửa hàng" [ref=f28e257]
+                  - cell [ref=f28e260]:
+                    - button "Lưu bản nháp website Chưa có" [ref=f28e261]:
+                      - generic [ref=f28e262]: Lưu bản nháp website
+                      - generic [ref=f28e263]: Chưa có
+                  - cell "366ba032-ee5 172.31.253.3" [ref=f28e264]:
+                    - generic [ref=f28e265]: 366ba032-ee5
+                    - generic [ref=f28e266]: 172.31.253.3
+                - row [ref=f28e267] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e268]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e269]:
+                    - generic [ref=f28e270]: Siêu quản trị
+                    - generic [ref=f28e271]: 914a780a-07c
+                  - cell "Sản phẩm" [ref=f28e272]
+                  - cell [ref=f28e275]:
+                    - button "Kiểm duyệt sản phẩm Chưa có" [ref=f28e276]:
+                      - generic [ref=f28e277]: Kiểm duyệt sản phẩm
+                      - generic [ref=f28e278]: Chưa có
+                  - cell "025d8673-7b1 172.31.253.3" [ref=f28e279]:
+                    - generic [ref=f28e280]: 025d8673-7b1
+                    - generic [ref=f28e281]: 172.31.253.3
+                - row [ref=f28e282] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e283]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e284]:
+                    - generic [ref=f28e285]: Siêu quản trị
+                    - generic [ref=f28e286]: 914a780a-07c
+                  - cell "Cửa hàng" [ref=f28e287]
+                  - cell [ref=f28e290]:
+                    - button "Thẩm định hồ sơ cửa hàng E2E web ephemeral site shop approval" [ref=f28e291]:
+                      - generic [ref=f28e292]: Thẩm định hồ sơ cửa hàng
+                      - generic [ref=f28e293]: E2E web ephemeral site shop approval
+                  - cell "d84c3847-2db 172.18.0.23" [ref=f28e294]:
+                    - generic [ref=f28e295]: d84c3847-2db
+                    - generic [ref=f28e296]: 172.18.0.23
+                - row [ref=f28e297] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e298]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e299]:
+                    - generic [ref=f28e300]: Siêu quản trị
+                    - generic [ref=f28e301]: 914a780a-07c
+                  - cell "Dựng lại chỉ mục tìm kiếm" [ref=f28e302]
+                  - cell [ref=f28e305]:
+                    - button "Dựng lại chỉ mục tìm kiếm Chưa có" [ref=f28e306]:
+                      - generic [ref=f28e307]: Dựng lại chỉ mục tìm kiếm
+                      - generic [ref=f28e308]: Chưa có
+                  - cell "5edc882b-765 172.18.0.23" [ref=f28e309]:
+                    - generic [ref=f28e310]: 5edc882b-765
+                    - generic [ref=f28e311]: 172.18.0.23
+                - row [ref=f28e312] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e313]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e314]:
+                    - generic [ref=f28e315]: Siêu quản trị
+                    - generic [ref=f28e316]: 914a780a-07c
+                  - cell "Sản phẩm" [ref=f28e317]
+                  - cell [ref=f28e320]:
+                    - button "Kiểm duyệt sản phẩm Chưa có" [ref=f28e321]:
+                      - generic [ref=f28e322]: Kiểm duyệt sản phẩm
+                      - generic [ref=f28e323]: Chưa có
+                  - cell "bf2a4d11-c43 172.31.253.3" [ref=f28e324]:
+                    - generic [ref=f28e325]: bf2a4d11-c43
+                    - generic [ref=f28e326]: 172.31.253.3
+                - row [ref=f28e327] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e328]
+                  - cell "Khách hàng 328bcec0-47b" [ref=f28e329]:
+                    - generic [ref=f28e330]: Khách hàng
+                    - generic [ref=f28e331]: 328bcec0-47b
+                  - cell "Người dùng & nhân sự" [ref=f28e332]
+                  - cell [ref=f28e335]:
+                    - button "Người dùng xác minh số điện thoại Chưa có" [ref=f28e336]:
+                      - generic [ref=f28e337]: Người dùng xác minh số điện thoại
+                      - generic [ref=f28e338]: Chưa có
+                  - cell "328bcec0-47b 172.31.253.3" [ref=f28e339]:
+                    - generic [ref=f28e340]: 328bcec0-47b
+                    - generic [ref=f28e341]: 172.31.253.3
+                - row [ref=f28e342] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e343]
+                  - cell "Khách hàng 5a6d532c-9e1" [ref=f28e344]:
+                    - generic [ref=f28e345]: Khách hàng
+                    - generic [ref=f28e346]: 5a6d532c-9e1
+                  - cell "Người dùng & nhân sự" [ref=f28e347]
+                  - cell [ref=f28e350]:
+                    - button "Người dùng xác minh số điện thoại Chưa có" [ref=f28e351]:
+                      - generic [ref=f28e352]: Người dùng xác minh số điện thoại
+                      - generic [ref=f28e353]: Chưa có
+                  - cell "5a6d532c-9e1 172.31.253.3" [ref=f28e354]:
+                    - generic [ref=f28e355]: 5a6d532c-9e1
+                    - generic [ref=f28e356]: 172.31.253.3
+                - row [ref=f28e357] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e358]
+                  - cell "Khách hàng a6333956-8c8" [ref=f28e359]:
+                    - generic [ref=f28e360]: Khách hàng
+                    - generic [ref=f28e361]: a6333956-8c8
+                  - cell "Người dùng & nhân sự" [ref=f28e362]
+                  - cell [ref=f28e365]:
+                    - button "Người dùng xác minh số điện thoại Chưa có" [ref=f28e366]:
+                      - generic [ref=f28e367]: Người dùng xác minh số điện thoại
+                      - generic [ref=f28e368]: Chưa có
+                  - cell "a6333956-8c8 172.31.253.3" [ref=f28e369]:
+                    - generic [ref=f28e370]: a6333956-8c8
+                    - generic [ref=f28e371]: 172.31.253.3
+                - row [ref=f28e372] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e373]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e374]:
+                    - generic [ref=f28e375]: Siêu quản trị
+                    - generic [ref=f28e376]: 914a780a-07c
+                  - cell "Người dùng & nhân sự" [ref=f28e377]
+                  - cell [ref=f28e380]:
+                    - button "Cập nhật trạng thái tài khoản E2E cleanup lock ephemeral staff" [ref=f28e381]:
+                      - generic [ref=f28e382]: Cập nhật trạng thái tài khoản
+                      - generic [ref=f28e383]: E2E cleanup lock ephemeral staff
+                  - cell "604c078e-44b 172.31.253.3" [ref=f28e384]:
+                    - generic [ref=f28e385]: 604c078e-44b
+                    - generic [ref=f28e386]: 172.31.253.3
+                - row [ref=f28e387] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e388]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e389]:
+                    - generic [ref=f28e390]: Siêu quản trị
+                    - generic [ref=f28e391]: 914a780a-07c
+                  - cell "Người dùng & nhân sự" [ref=f28e392]
+                  - cell [ref=f28e395]:
+                    - button "Thay đổi phân quyền tài khoản E2E cleanup demote ephemeral staff" [ref=f28e396]:
+                      - generic [ref=f28e397]: Thay đổi phân quyền tài khoản
+                      - generic [ref=f28e398]: E2E cleanup demote ephemeral staff
+                  - cell "604c078e-44b 172.31.253.3" [ref=f28e399]:
+                    - generic [ref=f28e400]: 604c078e-44b
+                    - generic [ref=f28e401]: 172.31.253.3
+                - row [ref=f28e402] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e403]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e404]:
+                    - generic [ref=f28e405]: Siêu quản trị
+                    - generic [ref=f28e406]: 914a780a-07c
+                  - cell "Người dùng & nhân sự" [ref=f28e407]
+                  - cell [ref=f28e410]:
+                    - button "Cập nhật trạng thái tài khoản E2E cleanup lock ephemeral staff" [ref=f28e411]:
+                      - generic [ref=f28e412]: Cập nhật trạng thái tài khoản
+                      - generic [ref=f28e413]: E2E cleanup lock ephemeral staff
+                  - cell "cb5056ae-ddc 172.31.253.3" [ref=f28e414]:
+                    - generic [ref=f28e415]: cb5056ae-ddc
+                    - generic [ref=f28e416]: 172.31.253.3
+                - row [ref=f28e417] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e418]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e419]:
+                    - generic [ref=f28e420]: Siêu quản trị
+                    - generic [ref=f28e421]: 914a780a-07c
+                  - cell "Người dùng & nhân sự" [ref=f28e422]
+                  - cell [ref=f28e425]:
+                    - button "Thay đổi phân quyền tài khoản E2E cleanup demote ephemeral staff" [ref=f28e426]:
+                      - generic [ref=f28e427]: Thay đổi phân quyền tài khoản
+                      - generic [ref=f28e428]: E2E cleanup demote ephemeral staff
+                  - cell "cb5056ae-ddc 172.31.253.3" [ref=f28e429]:
+                    - generic [ref=f28e430]: cb5056ae-ddc
+                    - generic [ref=f28e431]: 172.31.253.3
+                - row [ref=f28e432] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e433]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e434]:
+                    - generic [ref=f28e435]: Siêu quản trị
+                    - generic [ref=f28e436]: 914a780a-07c
+                  - cell "Người dùng & nhân sự" [ref=f28e437]
+                  - cell [ref=f28e440]:
+                    - button "Cập nhật trạng thái tài khoản E2E cleanup lock ephemeral staff" [ref=f28e441]:
+                      - generic [ref=f28e442]: Cập nhật trạng thái tài khoản
+                      - generic [ref=f28e443]: E2E cleanup lock ephemeral staff
+                  - cell "10474bad-c3d 172.31.253.3" [ref=f28e444]:
+                    - generic [ref=f28e445]: 10474bad-c3d
+                    - generic [ref=f28e446]: 172.31.253.3
+                - row [ref=f28e447] [cursor=pointer]:
+                  - cell "13:19, 02/12/2026" [ref=f28e448]
+                  - cell "Siêu quản trị 914a780a-07c" [ref=f28e449]:
+                    - generic [ref=f28e450]: Siêu quản trị
+                    - generic [ref=f28e451]: 914a780a-07c
+                  - cell "Người dùng & nhân sự" [ref=f28e452]
+                  - cell [ref=f28e455]:
+                    - button "Thay đổi phân quyền tài khoản E2E cleanup demote ephemeral staff" [ref=f28e456]:
+                      - generic [ref=f28e457]: Thay đổi phân quyền tài khoản
+                      - generic [ref=f28e458]: E2E cleanup demote ephemeral staff
+                  - cell "10474bad-c3d 172.31.253.3" [ref=f28e459]:
+                    - generic [ref=f28e460]: 10474bad-c3d
+                    - generic [ref=f28e461]: 172.31.253.3
+            - generic [ref=f28e462]:
+              - generic [ref=f28e463]: Trang 1 / 276 (5.504 bản ghi)
+              - generic [ref=f28e464]:
+                - button "Trang trước" [disabled]
+                - button "Trang sau" [ref=f28e465] [cursor=pointer]
+    - generic [ref=f28e467]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f28e468]
+      - paragraph [ref=f28e469]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - region "Thông báo alt+T"

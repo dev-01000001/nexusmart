@@ -1,0 +1,65 @@
+- generic [active] [ref=f4e1]:
+  - generic [ref=f4e2]:
+    - banner [ref=f4e3]:
+      - generic [ref=f4e4]:
+        - link "Gốm Men Lam Bát Tràng" [ref=f4e5] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f4e9]:
+          - button "Tìm kiếm tại Gốm Men Lam Bát Tràng" [ref=f4e10] [cursor=pointer]
+          - button "Thông báo" [ref=f4e11] [cursor=pointer]
+          - link "Giỏ hàng" [ref=f4e12] [cursor=pointer]:
+            - /url: /cart
+          - button "Mở trình đơn cửa hàng" [ref=f4e13] [cursor=pointer]
+    - main [ref=f4e14]:
+      - generic [ref=f4e16]:
+        - generic [ref=f4e17]:
+          - generic [ref=f4e18]:
+            - heading "Flash Sale Gốm Men Lam Bát Tràng" [level=1] [ref=f4e19]
+            - paragraph [ref=f4e20]: Giá ưu đãi theo khung giờ, suất cập nhật trực tiếp.
+          - generic [ref=f4e21]:
+            - link "Mã giảm giá cửa hàng" [ref=f4e22] [cursor=pointer]:
+              - /url: /vouchers
+            - link "Tất cả sản phẩm" [ref=f4e23] [cursor=pointer]:
+              - /url: /products
+        - generic [ref=f4e24]:
+          - heading "Gốm Men Lam Bát Tràng chưa mở khung Flash Sale" [level=3] [ref=f4e28]
+          - paragraph [ref=f4e29]: Xem toàn bộ sản phẩm hoặc lưu mã giảm giá riêng của Gốm Men Lam Bát Tràng.
+          - link "Xem sản phẩm" [ref=f4e31] [cursor=pointer]:
+            - /url: /products
+    - contentinfo [ref=f4e32]:
+      - generic [ref=f4e33]:
+        - generic [ref=f4e34]:
+          - paragraph [ref=f4e35]: Gốm Men Lam Bát Tràng
+          - paragraph [ref=f4e36]: Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng
+        - generic [ref=f4e37]:
+          - paragraph [ref=f4e38]: Cửa hàng
+          - link "Sản phẩm" [ref=f4e39] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f4e40] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f4e41] [cursor=pointer]:
+            - /url: /vouchers
+        - generic [ref=f4e42]:
+          - paragraph [ref=f4e43]: Thông tin
+          - link "Giới thiệu" [ref=f4e44] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f4e45] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f4e46]:
+          - paragraph [ref=f4e47]: Khách hàng
+          - link "Giỏ hàng" [ref=f4e48] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f4e49] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f4e50] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f4e51] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f4e53]:
+        - generic [ref=f4e54]: © Gốm Men Lam Bát Tràng
+        - generic [ref=f4e55]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f4e56] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f4e58] [cursor=pointer]
+  - alert [ref=f4e61]

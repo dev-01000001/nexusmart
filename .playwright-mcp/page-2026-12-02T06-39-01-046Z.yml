@@ -1,0 +1,108 @@
+- generic [ref=f22e1]:
+  - generic [ref=f22e2]:
+    - generic [ref=f22e4]:
+      - banner [ref=f22e5]:
+        - generic [ref=f22e6]:
+          - button "Mở hoặc thu gọn thanh điều hướng" [ref=f22e7] [cursor=pointer]
+          - link "NexusMart Quản trị" [ref=f22e8] [cursor=pointer]:
+            - /url: /admin
+            - generic [ref=f22e11]: NexusMart
+            - generic [ref=f22e12]: Quản trị
+        - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f22e14] [cursor=pointer]:
+          - generic [ref=f22e15]: Tìm kiếm hoặc thao tác…
+          - generic [ref=f22e20]: ⌘K
+        - button "Trình đơn tài khoản" [ref=f22e22] [cursor=pointer]:
+          - generic [ref=f22e23]: QN
+          - generic [ref=f22e25]: Quản trị viên cấp cao NexusMart
+      - generic [ref=f22e28]:
+        - navigation "Điều hướng chính" [ref=f22e33]:
+          - generic [ref=f22e34]:
+            - generic [ref=f22e35]: Điều hành
+            - list [ref=f22e37]:
+              - listitem [ref=f22e38]:
+                - link "Tổng quan" [ref=f22e39] [cursor=pointer]:
+                  - /url: /admin
+              - listitem [ref=f22e46]:
+                - link "Duyệt cửa hàng 6" [ref=f22e47] [cursor=pointer]:
+                  - /url: /admin/shops
+                  - generic [ref=f22e52]: Duyệt cửa hàng
+                  - generic [ref=f22e53]: "6"
+              - listitem [ref=f22e54]:
+                - link "Kiểm duyệt sản phẩm 2972" [ref=f22e55] [cursor=pointer]:
+                  - /url: /admin/moderation
+                  - generic [ref=f22e59]: Kiểm duyệt sản phẩm
+                  - generic [ref=f22e60]: "2972"
+              - listitem [ref=f22e61]:
+                - link "Khiếu nại 6" [ref=f22e62] [cursor=pointer]:
+                  - /url: /admin/disputes
+                  - generic [ref=f22e65]: Khiếu nại
+                  - generic [ref=f22e66]: "6"
+          - generic [ref=f22e67]:
+            - generic [ref=f22e68]: Kinh doanh
+            - list [ref=f22e70]:
+              - listitem [ref=f22e71]:
+                - link "Website cửa hàng" [ref=f22e72] [cursor=pointer]:
+                  - /url: /admin/sites
+              - listitem [ref=f22e77]:
+                - link "Flash Sale" [ref=f22e78] [cursor=pointer]:
+                  - /url: /admin/flash-sale
+          - generic [ref=f22e82]:
+            - generic [ref=f22e83]: Hệ thống
+            - list [ref=f22e85]:
+              - listitem [ref=f22e86]:
+                - link "Đối soát & sổ cái" [ref=f22e87] [cursor=pointer]:
+                  - /url: /admin/reconciliation
+              - listitem [ref=f22e92]:
+                - link "Cài đặt nền tảng" [ref=f22e93] [cursor=pointer]:
+                  - /url: /admin/settings
+              - listitem [ref=f22e96]:
+                - link "Nhật ký hoạt động" [ref=f22e97] [cursor=pointer]:
+                  - /url: /admin/audit-log
+        - main [ref=f22e102]:
+          - generic [ref=f22e132]:
+            - generic [ref=f22e133]:
+              - generic [ref=f22e135]:
+                - heading "Đối soát & sổ cái" [level=1] [ref=f22e137]
+                - generic [ref=f22e138]: Theo dõi sổ cái ghi kép, đối soát VietQR và COD CSV, xử lý giao dịch lệch và hoàn tiền phê duyệt 2 người.
+              - button "Tạo lệnh hoàn tiền" [ref=f22e2087] [cursor=pointer]
+            - generic [ref=f22e144]:
+              - tablist "Phân hệ đối soát và sổ cái" [ref=f22e146]:
+                - tab "Sổ cái & đối soát ngày" [ref=f22e147] [cursor=pointer]
+                - tab "COD & lịch sử" [ref=f22e149] [cursor=pointer]
+                - tab "Giao dịch lệch 27" [ref=f22e151] [cursor=pointer]:
+                  - generic [ref=f22e152]: Giao dịch lệch
+                  - generic [ref=f22e153]: "27"
+                - tab "Hoàn tiền 0" [selected] [ref=f22e2377] [cursor=pointer]:
+                  - generic [ref=f22e155]: Hoàn tiền
+                  - generic [ref=f22e156]: "0"
+                - tab "Chi trả người bán 0" [ref=f22e157] [cursor=pointer]:
+                  - generic [ref=f22e158]: Chi trả người bán
+                  - generic [ref=f22e159]: "0"
+                - tab "Đơn cần rà soát 0" [ref=f22e160] [cursor=pointer]:
+                  - generic [ref=f22e161]: Đơn cần rà soát
+                  - generic [ref=f22e162]: "0"
+              - tabpanel "Hoàn tiền 0" [ref=f22e2378]:
+                - generic [ref=f22e2090]:
+                  - generic [ref=f22e2091]: 0 lệnh
+                  - generic [ref=f22e2094]:
+                    - generic [ref=f22e2095]:
+                      - combobox "Lọc trạng thái lệnh hoàn tiền" [ref=f22e2097] [cursor=pointer]:
+                        - generic: Tất cả trạng thái
+                      - searchbox "Lọc lệnh hoàn tiền theo mã đơn hàng" [active] [ref=f22e2099]: NM-20261202-FF542E66
+                      - button "Lọc" [ref=f22e2100] [cursor=pointer]
+                    - heading "Chưa có lệnh hoàn tiền nào khớp bộ lọc" [level=3] [ref=f22e2385]
+            - generic [ref=f22e2075]:
+              - generic [ref=f22e2076]:
+                - heading "Giải ngân sớm" [level=2] [ref=f22e2078]
+                - generic [ref=f22e2079]: Chuyển ngay tiền ký quỹ của đơn hàng đã hoàn tất vào số dư khả dụng của người bán mà không chờ hết thời gian giữ tiền.
+              - generic [ref=f22e2081]:
+                - group [ref=f22e2082]:
+                  - generic [ref=f22e2083]: Mã đơn hàng
+                  - textbox "Mã đơn hàng" [ref=f22e2084]:
+                    - /placeholder: Dán mã định danh đơn hàng con từ chi tiết đơn hàng...
+                - button "Giải ngân" [ref=f22e2085] [cursor=pointer]
+      - generic [ref=f22e129]:
+        - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f22e130]
+        - paragraph [ref=f22e131]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+    - region "Thông báo alt+T"
+  - alert [ref=f22e2086]

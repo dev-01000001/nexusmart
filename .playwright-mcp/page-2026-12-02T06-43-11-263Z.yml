@@ -1,0 +1,295 @@
+- generic [ref=f25e2]:
+  - generic [ref=f25e4]:
+    - banner [ref=f25e5]:
+      - generic [ref=f25e6]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f25e7] [cursor=pointer]
+        - link "NexusMart Quản trị" [ref=f25e8] [cursor=pointer]:
+          - /url: /admin
+          - generic [ref=f25e11]: NexusMart
+          - generic [ref=f25e12]: Quản trị
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f25e14] [cursor=pointer]:
+        - generic [ref=f25e15]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f25e20]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f25e22] [cursor=pointer]:
+        - generic [ref=f25e23]: QN
+        - generic [ref=f25e25]: Quản trị viên cấp cao NexusMart
+    - generic [ref=f25e28]:
+      - navigation "Điều hướng chính" [ref=f25e33]:
+        - generic [ref=f25e34]:
+          - generic [ref=f25e35]: Điều hành
+          - list [ref=f25e37]:
+            - listitem [ref=f25e38]:
+              - link "Tổng quan" [ref=f25e39] [cursor=pointer]:
+                - /url: /admin
+            - listitem [ref=f25e46]:
+              - link "Duyệt cửa hàng 6" [ref=f25e47] [cursor=pointer]:
+                - /url: /admin/shops
+                - generic [ref=f25e52]: Duyệt cửa hàng
+                - generic [ref=f25e53]: "6"
+            - listitem [ref=f25e54]:
+              - link "Kiểm duyệt sản phẩm 2972" [ref=f25e55] [cursor=pointer]:
+                - /url: /admin/moderation
+                - generic [ref=f25e59]: Kiểm duyệt sản phẩm
+                - generic [ref=f25e60]: "2972"
+            - listitem [ref=f25e61]:
+              - link "Khiếu nại 6" [ref=f25e62] [cursor=pointer]:
+                - /url: /admin/disputes
+                - generic [ref=f25e65]: Khiếu nại
+                - generic [ref=f25e66]: "6"
+        - generic [ref=f25e67]:
+          - generic [ref=f25e68]: Kinh doanh
+          - list [ref=f25e70]:
+            - listitem [ref=f25e71]:
+              - link "Website cửa hàng" [ref=f25e72] [cursor=pointer]:
+                - /url: /admin/sites
+            - listitem [ref=f25e77]:
+              - link "Flash Sale" [ref=f25e78] [cursor=pointer]:
+                - /url: /admin/flash-sale
+        - generic [ref=f25e82]:
+          - generic [ref=f25e83]: Hệ thống
+          - list [ref=f25e85]:
+            - listitem [ref=f25e86]:
+              - link "Đối soát & sổ cái" [ref=f25e87] [cursor=pointer]:
+                - /url: /admin/reconciliation
+            - listitem [ref=f25e92]:
+              - link "Cài đặt nền tảng" [ref=f25e93] [cursor=pointer]:
+                - /url: /admin/settings
+            - listitem [ref=f25e96]:
+              - link "Nhật ký hoạt động" [ref=f25e97] [cursor=pointer]:
+                - /url: /admin/audit-log
+      - main [ref=f25e102]:
+        - generic [ref=f25e104]:
+          - generic [ref=f25e105]:
+            - generic [ref=f25e107]:
+              - heading "Duyệt cửa hàng" [level=1] [ref=f25e109]
+              - generic [ref=f25e110]: Thẩm định hồ sơ mở cửa hàng, tài khoản ngân hàng và yêu cầu tạm khóa phê duyệt 2 người.
+            - button "Làm mới" [ref=f25e112] [cursor=pointer]
+          - generic [ref=f25e114]:
+            - generic [ref=f25e115]:
+              - generic [ref=f25e116]: Tổng cửa hàng
+              - generic [ref=f25e117]: "533"
+            - generic [ref=f25e119]:
+              - generic [ref=f25e120]: Chờ duyệt hồ sơ
+              - generic [ref=f25e121]: "6"
+            - generic [ref=f25e123]:
+              - generic [ref=f25e124]: Chờ duyệt ngân hàng
+              - generic [ref=f25e125]: "6"
+            - generic [ref=f25e127]:
+              - generic [ref=f25e128]: Đang hoạt động
+              - generic [ref=f25e129]: "527"
+          - generic [ref=f25e131]:
+            - generic [ref=f25e132]:
+              - tablist "Bộ lọc danh sách" [ref=f25e133]:
+                - tab "Tất cả 533" [selected] [ref=f25e134] [cursor=pointer]:
+                  - generic [ref=f25e135]: Tất cả
+                  - generic [ref=f25e136]: "533"
+                - tab "Chờ duyệt 6" [ref=f25e137] [cursor=pointer]:
+                  - generic [ref=f25e138]: Chờ duyệt
+                  - generic [ref=f25e139]: "6"
+                - tab "Chờ duyệt tài khoản ngân hàng 6" [ref=f25e140] [cursor=pointer]:
+                  - generic [ref=f25e141]: Chờ duyệt tài khoản ngân hàng
+                  - generic [ref=f25e142]: "6"
+                - tab "Đang hoạt động 527" [ref=f25e143] [cursor=pointer]:
+                  - generic [ref=f25e144]: Đang hoạt động
+                  - generic [ref=f25e145]: "527"
+                - tab "Đã từ chối 0" [ref=f25e146] [cursor=pointer]:
+                  - generic [ref=f25e147]: Đã từ chối
+                  - generic [ref=f25e148]: "0"
+                - tab "Tạm khóa 0" [ref=f25e149] [cursor=pointer]:
+                  - generic [ref=f25e150]: Tạm khóa
+                  - generic [ref=f25e151]: "0"
+              - generic [ref=f25e153]:
+                - generic "Phím tắt chuyển hồ sơ" [ref=f25e154]:
+                  - generic [ref=f25e155]: J
+                  - generic [ref=f25e156]: K
+                  - generic [ref=f25e157]: chuyển hồ sơ
+                - generic [ref=f25e158]: 533 cửa hàng
+            - generic [ref=f25e160]:
+              - generic [ref=f25e161]:
+                - searchbox "Tìm kiếm hồ sơ cửa hàng" [ref=f25e163]
+                - combobox "Sắp xếp hồ sơ cửa hàng" [ref=f25e164] [cursor=pointer]:
+                  - generic: Ưu tiên chờ duyệt
+                - combobox [aria-hidden] [ref=f25e165]
+              - table "Danh sách hồ sơ cửa hàng" [ref=f25e169]:
+                - rowgroup [ref=f25e170]:
+                  - row [ref=f25e171]:
+                    - columnheader "Cửa hàng" [ref=f25e172]
+                    - columnheader "Liên hệ & giấy phép kinh doanh" [ref=f25e173]
+                    - columnheader "Trạng thái" [ref=f25e174]
+                    - columnheader "Đăng ký" [ref=f25e175]
+                    - columnheader "Thao tác" [ref=f25e176]
+                - rowgroup [ref=f25e177]:
+                  - row [ref=f25e178] [cursor=pointer]:
+                    - cell "PendingShop-eae07c50 /pendingshop-eae07c50 · a0a64627-8fa" [ref=f25e179]:
+                      - generic [ref=f25e180]: PendingShop-eae07c50
+                      - generic [ref=f25e181]: /pendingshop-eae07c50 · a0a64627-8fa
+                    - cell "0919347395 https://sandbox.nexusmart.local/docs/pending.pdf" [ref=f25e182]:
+                      - generic [ref=f25e183]: "0919347395"
+                      - generic [ref=f25e184]: https://sandbox.nexusmart.local/docs/pending.pdf
+                    - cell "Chờ duyệt" [ref=f25e185]
+                    - cell "13:04 02/12" [ref=f25e189]
+                    - cell [ref=f25e190]:
+                      - button "Xem chi tiết" [ref=f25e191]
+                  - row [ref=f25e192] [cursor=pointer]:
+                    - cell "PendingShop-20cc63ce /pendingshop-20cc63ce · 3b651396-13f" [ref=f25e193]:
+                      - generic [ref=f25e194]: PendingShop-20cc63ce
+                      - generic [ref=f25e195]: /pendingshop-20cc63ce · 3b651396-13f
+                    - cell "0985195544 https://sandbox.nexusmart.local/docs/pending.pdf" [ref=f25e196]:
+                      - generic [ref=f25e197]: "0985195544"
+                      - generic [ref=f25e198]: https://sandbox.nexusmart.local/docs/pending.pdf
+                    - cell "Chờ duyệt" [ref=f25e199]
+                    - cell "12:34 02/12" [ref=f25e203]
+                    - cell [ref=f25e204]:
+                      - button "Xem chi tiết" [ref=f25e205]
+                  - row [ref=f25e206] [cursor=pointer]:
+                    - cell "PendingShop-7f11c27f /pendingshop-7f11c27f · 97343439-c6d" [ref=f25e207]:
+                      - generic [ref=f25e208]: PendingShop-7f11c27f
+                      - generic [ref=f25e209]: /pendingshop-7f11c27f · 97343439-c6d
+                    - cell "0985430557 https://sandbox.nexusmart.local/docs/pending.pdf" [ref=f25e210]:
+                      - generic [ref=f25e211]: "0985430557"
+                      - generic [ref=f25e212]: https://sandbox.nexusmart.local/docs/pending.pdf
+                    - cell "Chờ duyệt" [ref=f25e213]
+                    - cell "11:57 02/12" [ref=f25e217]
+                    - cell [ref=f25e218]:
+                      - button "Xem chi tiết" [ref=f25e219]
+                  - row [ref=f25e220] [cursor=pointer]:
+                    - cell "PendingShop-9e73a35c /pendingshop-9e73a35c · 9ec85f88-520" [ref=f25e221]:
+                      - generic [ref=f25e222]: PendingShop-9e73a35c
+                      - generic [ref=f25e223]: /pendingshop-9e73a35c · 9ec85f88-520
+                    - cell "0927920278 https://sandbox.nexusmart.local/docs/pending.pdf" [ref=f25e224]:
+                      - generic [ref=f25e225]: "0927920278"
+                      - generic [ref=f25e226]: https://sandbox.nexusmart.local/docs/pending.pdf
+                    - cell "Chờ duyệt" [ref=f25e227]
+                    - cell "11:05 02/12" [ref=f25e231]
+                    - cell [ref=f25e232]:
+                      - button "Xem chi tiết" [ref=f25e233]
+                  - row [ref=f25e234] [cursor=pointer]:
+                    - cell "PendingShop-a84c96df /pendingshop-a84c96df · d361bbf0-9d3" [ref=f25e235]:
+                      - generic [ref=f25e236]: PendingShop-a84c96df
+                      - generic [ref=f25e237]: /pendingshop-a84c96df · d361bbf0-9d3
+                    - cell "0924167738 https://sandbox.nexusmart.local/docs/pending.pdf" [ref=f25e238]:
+                      - generic [ref=f25e239]: "0924167738"
+                      - generic [ref=f25e240]: https://sandbox.nexusmart.local/docs/pending.pdf
+                    - cell "Chờ duyệt" [ref=f25e241]
+                    - cell "09:52 02/12" [ref=f25e245]
+                    - cell [ref=f25e246]:
+                      - button "Xem chi tiết" [ref=f25e247]
+                  - row [ref=f25e248] [cursor=pointer]:
+                    - cell "PendingShop-fca293af /pendingshop-fca293af · 42d1c8d9-e60" [ref=f25e249]:
+                      - generic [ref=f25e250]: PendingShop-fca293af
+                      - generic [ref=f25e251]: /pendingshop-fca293af · 42d1c8d9-e60
+                    - cell "0989106248 https://sandbox.nexusmart.local/docs/pending.pdf" [ref=f25e252]:
+                      - generic [ref=f25e253]: "0989106248"
+                      - generic [ref=f25e254]: https://sandbox.nexusmart.local/docs/pending.pdf
+                    - cell "Chờ duyệt" [ref=f25e255]
+                    - cell "08:09 02/12" [ref=f25e259]
+                    - cell [ref=f25e260]:
+                      - button "Xem chi tiết" [ref=f25e261]
+                  - row [ref=f25e262] [cursor=pointer]:
+                    - cell "SiteE2E-mx5qkqq9tjnwlf /sitee2e-mx5qkqq9tjnwlf · d84c3847-2db" [ref=f25e263]:
+                      - generic [ref=f25e264]: SiteE2E-mx5qkqq9tjnwlf
+                      - generic [ref=f25e265]: /sitee2e-mx5qkqq9tjnwlf · d84c3847-2db
+                    - cell "0980883618 https://sandbox.nexusmart.local/docs/e2e-site.pdf" [ref=f25e266]:
+                      - generic [ref=f25e267]: "0980883618"
+                      - generic [ref=f25e268]: https://sandbox.nexusmart.local/docs/e2e-site.pdf
+                    - cell "Đang hoạt động" [ref=f25e269]
+                    - cell "13:19 02/12" [ref=f25e273]
+                    - cell [ref=f25e274]:
+                      - button "Xem chi tiết" [ref=f25e275]
+                  - row [ref=f25e276] [cursor=pointer]:
+                    - cell "SiteE2E-mx5qklu8qkrx64 /sitee2e-mx5qklu8qkrx64 · d7fe8db1-ad8" [ref=f25e277]:
+                      - generic [ref=f25e278]: SiteE2E-mx5qklu8qkrx64
+                      - generic [ref=f25e279]: /sitee2e-mx5qklu8qkrx64 · d7fe8db1-ad8
+                    - cell "0981469604 https://sandbox.nexusmart.local/docs/e2e-site.pdf" [ref=f25e280]:
+                      - generic [ref=f25e281]: "0981469604"
+                      - generic [ref=f25e282]: https://sandbox.nexusmart.local/docs/e2e-site.pdf
+                    - cell "Đang hoạt động" [ref=f25e283]
+                    - cell "13:19 02/12" [ref=f25e287]
+                    - cell [ref=f25e288]:
+                      - button "Xem chi tiết" [ref=f25e289]
+                  - row [ref=f25e290] [cursor=pointer]:
+                    - cell "ShopD6-mx5qkavu12dh4j /shopd6-mx5qkavu12dh4j · 2c319e25-370" [ref=f25e291]:
+                      - generic [ref=f25e292]: ShopD6-mx5qkavu12dh4j
+                      - generic [ref=f25e293]: /shopd6-mx5qkavu12dh4j · 2c319e25-370
+                    - cell "0981024095 https://example.com/d6-license.pdf" [ref=f25e294]:
+                      - generic [ref=f25e295]: "0981024095"
+                      - generic [ref=f25e296]: https://example.com/d6-license.pdf
+                    - cell "Đang hoạt động" [ref=f25e297]
+                    - cell "13:19 02/12" [ref=f25e301]
+                    - cell [ref=f25e302]:
+                      - button "Xem chi tiết" [ref=f25e303]
+                  - row [ref=f25e304] [cursor=pointer]:
+                    - cell "SiteE2E-mx5qk87df3pp55 /sitee2e-mx5qk87df3pp55 · a554c1c8-052" [ref=f25e305]:
+                      - generic [ref=f25e306]: SiteE2E-mx5qk87df3pp55
+                      - generic [ref=f25e307]: /sitee2e-mx5qk87df3pp55 · a554c1c8-052
+                    - cell "0981066532 https://sandbox.nexusmart.local/docs/e2e-site.pdf" [ref=f25e308]:
+                      - generic [ref=f25e309]: "0981066532"
+                      - generic [ref=f25e310]: https://sandbox.nexusmart.local/docs/e2e-site.pdf
+                    - cell "Đang hoạt động" [ref=f25e311]
+                    - cell "13:19 02/12" [ref=f25e315]
+                    - cell [ref=f25e316]:
+                      - button "Xem chi tiết" [ref=f25e317]
+                  - row [ref=f25e318] [cursor=pointer]:
+                    - cell "Shop5i-mx5qk2sg827atb /shop5i-mx5qk2sg827atb · e1b3169f-f0a" [ref=f25e319]:
+                      - generic [ref=f25e320]: Shop5i-mx5qk2sg827atb
+                      - generic [ref=f25e321]: /shop5i-mx5qk2sg827atb · e1b3169f-f0a
+                    - cell "0980579103 https://example.com/gpkd-5i-v2-clear.pdf" [ref=f25e322]:
+                      - generic [ref=f25e323]: "0980579103"
+                      - generic [ref=f25e324]: https://example.com/gpkd-5i-v2-clear.pdf
+                    - cell "Đang hoạt động" [ref=f25e325]
+                    - cell "13:19 02/12" [ref=f25e329]
+                    - cell [ref=f25e330]:
+                      - button "Xem chi tiết" [ref=f25e331]
+                  - row [ref=f25e332] [cursor=pointer]:
+                    - cell "SiteE2E-mx5qjrsgsdwi3a /sitee2e-mx5qjrsgsdwi3a · 429d0c91-019" [ref=f25e333]:
+                      - generic [ref=f25e334]: SiteE2E-mx5qjrsgsdwi3a
+                      - generic [ref=f25e335]: /sitee2e-mx5qjrsgsdwi3a · 429d0c91-019
+                    - cell "0980324322 https://sandbox.nexusmart.local/docs/e2e-site.pdf" [ref=f25e336]:
+                      - generic [ref=f25e337]: "0980324322"
+                      - generic [ref=f25e338]: https://sandbox.nexusmart.local/docs/e2e-site.pdf
+                    - cell "Đang hoạt động" [ref=f25e339]
+                    - cell "13:19 02/12" [ref=f25e343]
+                    - cell [ref=f25e344]:
+                      - button "Xem chi tiết" [ref=f25e345]
+                  - row [ref=f25e346] [cursor=pointer]:
+                    - cell "SiteE2E-mx5qjhpvhzuxjs /sitee2e-mx5qjhpvhzuxjs · 90545964-edb" [ref=f25e347]:
+                      - generic [ref=f25e348]: SiteE2E-mx5qjhpvhzuxjs
+                      - generic [ref=f25e349]: /sitee2e-mx5qjhpvhzuxjs · 90545964-edb
+                    - cell "0980334662 https://sandbox.nexusmart.local/docs/e2e-site.pdf" [ref=f25e350]:
+                      - generic [ref=f25e351]: "0980334662"
+                      - generic [ref=f25e352]: https://sandbox.nexusmart.local/docs/e2e-site.pdf
+                    - cell "Đang hoạt động" [ref=f25e353]
+                    - cell "13:18 02/12" [ref=f25e357]
+                    - cell [ref=f25e358]:
+                      - button "Xem chi tiết" [ref=f25e359]
+                  - row [ref=f25e360] [cursor=pointer]:
+                    - cell "NexusShop-w2site-b-eae07c50-968 /nexusshop-w2site-b-eae07c50-968 · 1db4b3e4-bd4" [ref=f25e361]:
+                      - generic [ref=f25e362]: NexusShop-w2site-b-eae07c50-968
+                      - generic [ref=f25e363]: /nexusshop-w2site-b-eae07c50-968 · 1db4b3e4-bd4
+                    - cell "0919353758 https://sandbox.nexusmart.local/docs/license.pdf" [ref=f25e364]:
+                      - generic [ref=f25e365]: "0919353758"
+                      - generic [ref=f25e366]: https://sandbox.nexusmart.local/docs/license.pdf
+                    - cell "Đang hoạt động" [ref=f25e367]
+                    - cell "13:18 02/12" [ref=f25e371]
+                    - cell [ref=f25e372]:
+                      - button "Xem chi tiết" [ref=f25e373]
+                  - row [ref=f25e374] [cursor=pointer]:
+                    - cell "NexusShop-w2site-a-eae07c50-964 /nexusshop-w2site-a-eae07c50-964 · 0a3d6055-1ee" [ref=f25e375]:
+                      - generic [ref=f25e376]: NexusShop-w2site-a-eae07c50-964
+                      - generic [ref=f25e377]: /nexusshop-w2site-a-eae07c50-964 · 0a3d6055-1ee
+                    - cell "0919353730 https://sandbox.nexusmart.local/docs/license.pdf" [ref=f25e378]:
+                      - generic [ref=f25e379]: "0919353730"
+                      - generic [ref=f25e380]: https://sandbox.nexusmart.local/docs/license.pdf
+                    - cell "Đang hoạt động" [ref=f25e381]
+                    - cell "13:18 02/12" [ref=f25e385]
+                    - cell [ref=f25e386]:
+                      - button "Xem chi tiết" [ref=f25e387]
+            - generic [ref=f25e388]:
+              - generic [ref=f25e389]: Trang 1 / 36 (533 cửa hàng)
+              - generic [ref=f25e390]:
+                - button "Trang trước" [disabled]
+                - button "Trang sau" [ref=f25e391] [cursor=pointer]
+    - generic [ref=f25e393]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f25e394]
+      - paragraph [ref=f25e395]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - region "Thông báo alt+T"

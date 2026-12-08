@@ -1,0 +1,129 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - link "Gốm Men Lam Bát Tràng" [ref=e5] [cursor=pointer]:
+        - /url: /
+      - generic [ref=e9]:
+        - button "Tìm kiếm tại Gốm Men Lam Bát Tràng" [ref=e10] [cursor=pointer]
+        - link "Giỏ hàng" [ref=e11] [cursor=pointer]:
+          - /url: /cart
+        - button "Mở trình đơn cửa hàng" [ref=e12] [cursor=pointer]
+  - main [ref=e13]:
+    - generic [ref=e15]:
+      - region "Danh mục gốm sứ Bát Tràng" [ref=e16]:
+        - generic [ref=e17]:
+          - heading "Danh mục gốm sứ Bát Tràng" [level=1] [ref=e18]
+          - paragraph [ref=e19]: Bình hoa men lam, bộ ấm chén bàn trà, bát đĩa sứ trắng và phụ kiện trang trí thủ công.
+      - generic [ref=e21]:
+        - generic [ref=e22]:
+          - generic [ref=e23]:
+            - button "Bộ lọc" [ref=e24] [cursor=pointer]
+            - generic [ref=e26]: 14 sản phẩm
+          - generic [ref=e27]:
+            - generic [ref=e28]: Sắp xếp
+            - combobox "Sắp xếp sản phẩm" [ref=e29] [cursor=pointer]
+            - combobox [aria-hidden] [ref=e30]
+        - generic [ref=e31]:
+          - article [ref=e32]:
+            - link [aria-hidden] [ref=e33] [cursor=pointer]:
+              - /url: /products/bo-am-chen-gom-moc-pha-tra
+            - generic [ref=e36]:
+              - paragraph [ref=e37]: Bộ ấm chén gốm mộc đất nâu không tráng men bóng bên ngoài, giữ nguyên độ nhám ấm tự nhiên của đất sét nung nhiệt cao tại Bát Tràng. Lòng ấm và lòng chén tráng lớp men khoáng mịn giúp rửa sạch dễ dàng, không đọng cặn trà nhưng vẫn giữ nhiệt tốt cho các dòng trà xanh thái nguyên, trà móc câu và trà thảo mộc. Bộ đi kèm chén miệng loe dễ tỏa hương trà mới pha và hũ trà đồng bộ ở phiên bản đầy đủ. Tráng nước sôi làm nóng ấm trước khi pha và để ráo tự nhiên trên khay tre sau khi dùng.
+              - generic [ref=e38]: 520.000₫ – 740.000₫
+              - link "Bộ ấm chén gốm mộc pha trà xanh" [ref=e41] [cursor=pointer]:
+                - /url: /products/bo-am-chen-gom-moc-pha-tra
+          - article [ref=e42]:
+            - link [aria-hidden] [ref=e43] [cursor=pointer]:
+              - /url: /products/bo-hu-su-nap-ban-dung-tra
+            - generic [ref=e46]:
+              - paragraph [ref=e47]: Hũ sứ trắng dày cản sáng hoàn toàn đi kèm nắp gỗ bần ép khít miệng, giúp bảo quản lá trà khô, cà phê rang xay, đường hoặc các loại hạt gia vị luôn khô ráo và giữ trọn hương thơm trên kệ bếp. Phiên bản hũ gốm mộc đi kèm muỗng gỗ thủ công phù hợp đặt trực tiếp trên bàn trà. Thân hũ tráng men láng trong và ngoài nên không hút ẩm, không ám mùi khi thay nguyên liệu bảo quản. Rửa phần thân sứ bằng nước rửa chén thông thường, riêng nắp gỗ bần chỉ nên lau khăn khô và để nơi thoáng gió.
+              - generic [ref=e48]: 145.000₫ – 395.000₫
+              - link "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị" [ref=e51] [cursor=pointer]:
+                - /url: /products/bo-hu-su-nap-ban-dung-tra
+          - article [ref=e52]:
+            - link [aria-hidden] [ref=e53] [cursor=pointer]:
+              - /url: /products/binh-rot-gom-men-kem
+            - generic [ref=e56]:
+              - paragraph [ref=e57]: Bình rót nước gốm có quai miệng vát gọn, dùng đựng nước lọc, nước trà đá, sữa tươi trên bàn ăn hoặc chuyển công năng làm bình cắm hoa đồng nội rất thanh lịch. Miệng rót tạo rãnh nhọn giúp dòng nước chảy thẳng không bám rỉ dọc thân bình, tay cầm gắn liền khối chắc chắn chịu lực tốt khi đầy nước. Lớp men kem ngà và men trắng sữa nung 1.250 độ C hoàn toàn kín nước, không ám mùi đồ uống và dễ cọ rửa bên trong nhờ cổ bình mở thoáng. Đựng được cả nước nóng lẫn đồ uống ướp lạnh.
+              - generic [ref=e58]: 275.000₫ – 315.000₫
+              - link "Bình rót nước gốm men kem có quai" [ref=e61] [cursor=pointer]:
+                - /url: /products/binh-rot-gom-men-kem
+          - article [ref=e62]:
+            - link [aria-hidden] [ref=e63] [cursor=pointer]:
+              - /url: /products/coc-su-men-gom-uong-ca-phe
+            - generic [ref=e66]:
+              - paragraph [ref=e67]: "Cốc sứ có quai dung tích tiêu chuẩn 320–350 ml dành cho cà phê phin, trà nóng, ca cao hoặc sữa ấm mỗi sáng. Thân cốc dày giữ nhiệt lâu hơn sứ mỏng thông thường, mép miệng vuốt tròn êm môi và quai cầm uốn rộng đủ hai ngón tay thoải mái không bị nóng. Xưởng cung cấp ba lựa chọn bề mặt: men nâu gốm lòng trắng cổ điển, men trắng mờ tối giản và phiên bản vẽ kẻ sọc thủ công cá tính. Dùng tốt trong lò vi sóng và máy rửa bát; nếu bám vết trà cà phê lâu ngày có thể lau nhẹ với baking soda pha nước ấm."
+              - generic [ref=e68]: 125.000₫ – 155.000₫
+              - link "Cốc sứ men gốm có quai uống cà phê" [ref=e71] [cursor=pointer]:
+                - /url: /products/coc-su-men-gom-uong-ca-phe
+          - article [ref=e72]:
+            - link [aria-hidden] [ref=e73] [cursor=pointer]:
+              - /url: /products/bo-dia-su-trang-men-bong
+            - generic [ref=e76]:
+              - paragraph [ref=e77]: Bộ đĩa sứ trắng tinh thiết kế vành nâng nhẹ tinh gọn, giúp món ăn nổi bật trên bàn tiệc gia đình lẫn không gian bếp hiện đại. Xương sứ trắng nung nhiệt cao có độ cứng cơ học tốt, hạn chế sứt mẻ mép khi sử dụng hằng ngày và xếp chồng tiết kiệm diện tích kệ chén. Bề mặt men trắng bóng chống bám màu nước sốt, không ố vàng sau thời gian dài sử dụng. Sản phẩm an toàn với lò vi sóng, lò nướng dưới 200 độ C và máy rửa bát. Nên đặt miếng lót mỏng khi chồng nhiều đĩa để giữ lớp men luôn mới.
+              - generic [ref=e78]: 310.000₫ – 560.000₫
+              - link "Bộ đĩa sứ trắng men bóng xếp chồng" [ref=e81] [cursor=pointer]:
+                - /url: /products/bo-dia-su-trang-men-bong
+          - article [ref=e82]:
+            - link [aria-hidden] [ref=e83] [cursor=pointer]:
+              - /url: /products/bo-bat-dia-hoa-tiet-men-lam
+            - generic [ref=e86]:
+              - paragraph [ref=e87]: Bộ bát đĩa đồng bộ vẽ hoa lam cổ điển dành cho bữa cơm gia đình hoặc làm quà tặng tân gia trang trọng. Toàn bộ chi tiết được vẽ tay dưới men và nung hai lửa ở 1.250 độ C cho bề mặt bóng mịn, ít bám dầu mỡ và dễ chùi rửa. Đường viền miệng bát đĩa bo tròn đều, xếp chồng gọn gàng trong tủ bếp mà không cấn men. Mỗi bộ đều đóng gói kèm vách ngăn bìa sóng và xốp khí từng món trước khi bàn giao đơn vị vận chuyển. Dùng được trong lò vi sóng và máy rửa bát gia đình.
+              - generic [ref=e88]: 580.000₫ – 1.090.000₫
+              - link "Bộ bát đĩa gốm vẽ hoa men lam bàn ăn" [ref=e91] [cursor=pointer]:
+                - /url: /products/bo-bat-dia-hoa-tiet-men-lam
+        - generic [ref=e92]:
+          - generic [ref=e93]: Trang 1 / 3
+          - navigation "Phân trang sản phẩm" [ref=e94]:
+            - list [ref=e95]:
+              - listitem [ref=e96]:
+                - link "Trang trước" [disabled]:
+                  - /url: /products
+              - listitem [ref=e97]:
+                - link "1" [ref=e98] [cursor=pointer]:
+                  - /url: /products
+              - listitem [ref=e99]:
+                - link "2" [ref=e100] [cursor=pointer]:
+                  - /url: /products?page=2
+              - listitem [ref=e101]:
+                - link "3" [ref=e102] [cursor=pointer]:
+                  - /url: /products?page=3
+              - listitem [ref=e103]:
+                - link "Trang sau" [ref=e104] [cursor=pointer]:
+                  - /url: /products?page=2
+  - contentinfo [ref=e105]:
+    - generic [ref=e106]:
+      - generic [ref=e107]:
+        - paragraph [ref=e108]: Gốm Men Lam Bát Tràng
+        - paragraph [ref=e109]: Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng
+      - generic [ref=e110]:
+        - paragraph [ref=e111]: Cửa hàng
+        - link "Sản phẩm" [ref=e112] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=e113] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=e114] [cursor=pointer]:
+          - /url: /vouchers
+      - generic [ref=e115]:
+        - paragraph [ref=e116]: Thông tin
+        - link "Giới thiệu" [ref=e117] [cursor=pointer]:
+          - /url: /about
+        - link "Chính sách" [ref=e118] [cursor=pointer]:
+          - /url: /policies
+      - generic [ref=e119]:
+        - paragraph [ref=e120]: Khách hàng
+        - link "Giỏ hàng" [ref=e121] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=e122] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=e123] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=e124] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=e126]:
+      - generic [ref=e127]: © Gốm Men Lam Bát Tràng
+      - generic [ref=e128]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=e129] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=e131] [cursor=pointer]

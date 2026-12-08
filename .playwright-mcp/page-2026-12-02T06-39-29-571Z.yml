@@ -1,0 +1,180 @@
+- generic:
+  - generic:
+    - generic:
+      - generic [aria-hidden]:
+        - banner:
+          - generic:
+            - button
+            - link:
+              - /url: /admin
+              - generic: NexusMart
+              - generic: Quản trị
+          - generic:
+            - button:
+              - generic: Tìm kiếm hoặc thao tác…
+              - generic: ⌘K
+          - generic:
+            - button:
+              - generic: QN
+              - generic: Quản trị viên cấp cao NexusMart
+        - generic:
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - navigation:
+                    - generic:
+                      - generic: Điều hành
+                      - generic:
+                        - list:
+                          - listitem:
+                            - link:
+                              - /url: /admin
+                              - generic: Tổng quan
+                          - listitem:
+                            - link:
+                              - /url: /admin/shops
+                              - generic: Duyệt cửa hàng
+                              - generic: "6"
+                          - listitem:
+                            - link:
+                              - /url: /admin/moderation
+                              - generic: Kiểm duyệt sản phẩm
+                              - generic: "2972"
+                          - listitem:
+                            - link:
+                              - /url: /admin/disputes
+                              - generic: Khiếu nại
+                              - generic: "6"
+                    - generic:
+                      - generic: Kinh doanh
+                      - generic:
+                        - list:
+                          - listitem:
+                            - link:
+                              - /url: /admin/sites
+                              - generic: Website cửa hàng
+                          - listitem:
+                            - link:
+                              - /url: /admin/flash-sale
+                              - generic: Flash Sale
+                    - generic:
+                      - generic: Hệ thống
+                      - generic:
+                        - list:
+                          - listitem:
+                            - link:
+                              - /url: /admin/reconciliation
+                              - generic: Đối soát & sổ cái
+                          - listitem:
+                            - link:
+                              - /url: /admin/settings
+                              - generic: Cài đặt nền tảng
+                          - listitem:
+                            - link:
+                              - /url: /admin/audit-log
+                              - generic: Nhật ký hoạt động
+          - main:
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic:
+                        - heading [level=1]: Đối soát & sổ cái
+                      - generic: Theo dõi sổ cái ghi kép, đối soát VietQR và COD CSV, xử lý giao dịch lệch và hoàn tiền phê duyệt 2 người.
+                  - generic:
+                    - button:
+                      - generic: Tạo lệnh hoàn tiền
+                - generic:
+                  - generic:
+                    - tablist:
+                      - tab:
+                        - generic: Sổ cái & đối soát ngày
+                      - tab:
+                        - generic: COD & lịch sử
+                      - tab:
+                        - generic: Giao dịch lệch
+                        - generic: "27"
+                      - tab [selected]:
+                        - generic: Hoàn tiền
+                        - generic: "1"
+                      - tab:
+                        - generic: Chi trả người bán
+                        - generic: "0"
+                      - tab:
+                        - generic: Đơn cần rà soát
+                        - generic: "0"
+                  - tabpanel:
+                    - generic:
+                      - generic: 1 lệnh
+                      - generic:
+                        - generic:
+                          - generic:
+                            - combobox:
+                              - generic: Tất cả trạng thái
+                          - generic:
+                            - searchbox: 132267b9-0bee-4a62-a3a1-45e0e0f1a425
+                          - button: Lọc
+                        - generic:
+                          - generic:
+                            - table:
+                              - rowgroup:
+                                - row:
+                                  - columnheader: Mã lệnh & đơn hàng
+                                  - columnheader: Lý do
+                                  - columnheader: Số tiền hoàn
+                                  - columnheader: Trạng thái
+                                  - columnheader: Thao tác
+                              - rowgroup:
+                                - row:
+                                  - cell:
+                                    - generic: 04ac226e-504
+                                    - generic: Đơn 132267b9-0 · 13:19 02/12
+                                  - cell: Hoàn tiền cho yêu cầu trả hàng
+                                  - cell:
+                                    - generic: 205.000₫
+                                  - cell:
+                                    - generic: Đã hoàn tiền
+                                  - cell:
+                                    - button: Xem chi tiết
+                - generic:
+                  - generic:
+                    - generic:
+                      - heading [level=2]: Giải ngân sớm
+                    - generic: Chuyển ngay tiền ký quỹ của đơn hàng đã hoàn tất vào số dư khả dụng của người bán mà không chờ hết thời gian giữ tiền.
+                  - generic:
+                    - generic:
+                      - group:
+                        - generic: Mã đơn hàng
+                        - textbox:
+                          - /placeholder: Dán mã định danh đơn hàng con từ chi tiết đơn hàng...
+                      - button: Giải ngân
+        - generic:
+          - heading [level=2]: Tìm kiếm hoặc mở thao tác nhanh
+          - paragraph: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+      - dialog "Tạo lệnh hoàn tiền thủ công" [ref=f22e2413]:
+        - heading "Tạo lệnh hoàn tiền thủ công" [level=2] [ref=f22e2416]
+        - generic [ref=f22e2418]:
+          - generic [ref=f22e2419]:
+            - group [ref=f22e2420]:
+              - generic [ref=f22e2421]: Mã thanh toán
+              - textbox "Mã thanh toán" [active] [ref=f22e2422]:
+                - /placeholder: Nhập mã giao dịch thanh toán...
+            - group [ref=f22e2423]:
+              - generic [ref=f22e2424]: Mã đơn hàng
+              - textbox "Mã đơn hàng" [ref=f22e2425]:
+                - /placeholder: Nhập mã đơn hàng...
+            - group [ref=f22e2426]:
+              - generic [ref=f22e2427]: Số tiền hoàn (₫)
+              - spinbutton "Số tiền hoàn (₫)" [ref=f22e2428]
+            - group [ref=f22e2429]:
+              - generic [ref=f22e2430]: Lý do hoàn tiền
+              - textbox "Lý do hoàn tiền" [ref=f22e2431]:
+                - /placeholder: Ghi rõ căn cứ tạo lệnh hoàn tiền thủ công...
+          - generic [ref=f22e2432]:
+            - button "Tạo lệnh hoàn tiền" [ref=f22e2433] [cursor=pointer]
+            - button "Hủy" [ref=f22e2434] [cursor=pointer]
+        - button "Đóng" [ref=f22e2435] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert

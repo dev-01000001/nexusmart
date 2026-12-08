@@ -1,0 +1,302 @@
+- generic [active] [ref=f3e1]:
+  - generic [ref=f3e2]:
+    - generic [ref=f3e4]:
+      - banner [ref=f3e5]:
+        - generic [ref=f3e6]:
+          - button "Mở hoặc thu gọn thanh điều hướng" [ref=f3e7] [cursor=pointer]
+          - link "NexusMart Quản trị" [ref=f3e8] [cursor=pointer]:
+            - /url: /admin
+            - generic [ref=f3e11]: NexusMart
+            - generic [ref=f3e12]: Quản trị
+        - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f3e14] [cursor=pointer]:
+          - generic [ref=f3e15]: Tìm kiếm hoặc thao tác…
+          - generic [ref=f3e20]: ⌘K
+        - button "Trình đơn tài khoản" [ref=f3e22] [cursor=pointer]:
+          - generic [ref=f3e23]: QN
+          - generic [ref=f3e25]: Quản trị viên cấp cao NexusMart
+      - generic [ref=f3e28]:
+        - navigation "Điều hướng chính" [ref=f3e33]:
+          - generic [ref=f3e34]:
+            - generic [ref=f3e35]: Điều hành
+            - list [ref=f3e37]:
+              - listitem [ref=f3e38]:
+                - link "Tổng quan" [ref=f3e39] [cursor=pointer]:
+                  - /url: /admin
+              - listitem [ref=f3e46]:
+                - link "Duyệt cửa hàng 10" [ref=f3e47] [cursor=pointer]:
+                  - /url: /admin/shops
+                  - generic [ref=f3e52]: Duyệt cửa hàng
+                  - generic [ref=f3e53]: "10"
+              - listitem [ref=f3e54]:
+                - link "Kiểm duyệt sản phẩm 4953" [ref=f3e55] [cursor=pointer]:
+                  - /url: /admin/moderation
+                  - generic [ref=f3e59]: Kiểm duyệt sản phẩm
+                  - generic [ref=f3e60]: "4953"
+              - listitem [ref=f3e61]:
+                - link "Khiếu nại 10" [ref=f3e62] [cursor=pointer]:
+                  - /url: /admin/disputes
+                  - generic [ref=f3e65]: Khiếu nại
+                  - generic [ref=f3e66]: "10"
+          - generic [ref=f3e67]:
+            - generic [ref=f3e68]: Kinh doanh
+            - list [ref=f3e70]:
+              - listitem [ref=f3e71]:
+                - link "Website cửa hàng" [ref=f3e72] [cursor=pointer]:
+                  - /url: /admin/sites
+              - listitem [ref=f3e77]:
+                - link "Flash Sale" [ref=f3e78] [cursor=pointer]:
+                  - /url: /admin/flash-sale
+          - generic [ref=f3e82]:
+            - generic [ref=f3e83]: Hệ thống
+            - list [ref=f3e85]:
+              - listitem [ref=f3e86]:
+                - link "Đối soát & sổ cái" [ref=f3e87] [cursor=pointer]:
+                  - /url: /admin/reconciliation
+              - listitem [ref=f3e92]:
+                - link "Cài đặt nền tảng" [ref=f3e93] [cursor=pointer]:
+                  - /url: /admin/settings
+              - listitem [ref=f3e96]:
+                - link "Nhật ký hoạt động" [ref=f3e97] [cursor=pointer]:
+                  - /url: /admin/audit-log
+        - main [ref=f3e102]:
+          - generic [ref=f3e104]:
+            - generic [ref=f3e107]:
+              - heading "Kiểm duyệt sản phẩm" [level=1] [ref=f3e109]
+              - generic [ref=f3e110]: Kiểm duyệt sản phẩm cửa hàng đăng bán và quản lý quy tắc từ khóa cấm.
+            - generic [ref=f3e111]:
+              - tablist "Chuyển khu vực kiểm duyệt" [ref=f3e112]:
+                - tab "Sản phẩm 4.953" [selected] [ref=f3e113] [cursor=pointer]:
+                  - generic [ref=f3e114]: Sản phẩm
+                  - generic [ref=f3e115]: "4.953"
+                - tab "Từ khóa cấm 28" [ref=f3e116] [cursor=pointer]:
+                  - generic [ref=f3e117]: Từ khóa cấm
+                  - generic [ref=f3e118]: "28"
+              - tabpanel "Sản phẩm 4.953" [ref=f3e119]:
+                - generic [ref=f3e120]:
+                  - generic [ref=f3e121]:
+                    - tablist "Bộ lọc danh sách" [ref=f3e122]:
+                      - tab "Tất cả 26630" [selected] [ref=f3e123] [cursor=pointer]:
+                        - generic [ref=f3e124]: Tất cả
+                        - generic [ref=f3e125]: "26630"
+                      - tab "Chờ duyệt 4953" [ref=f3e126] [cursor=pointer]:
+                        - generic [ref=f3e127]: Chờ duyệt
+                        - generic [ref=f3e128]: "4953"
+                      - tab "Đã duyệt 20530" [ref=f3e129] [cursor=pointer]:
+                        - generic [ref=f3e130]: Đã duyệt
+                        - generic [ref=f3e131]: "20530"
+                      - tab "Đã từ chối 64" [ref=f3e132] [cursor=pointer]:
+                        - generic [ref=f3e133]: Đã từ chối
+                        - generic [ref=f3e134]: "64"
+                      - tab "Hết hàng 991" [ref=f3e135] [cursor=pointer]:
+                        - generic [ref=f3e136]: Hết hàng
+                        - generic [ref=f3e137]: "991"
+                      - tab "Đang ẩn 92" [ref=f3e138] [cursor=pointer]:
+                        - generic [ref=f3e139]: Đang ẩn
+                        - generic [ref=f3e140]: "92"
+                    - generic [ref=f3e142]:
+                      - generic "Phím tắt chuyển sản phẩm" [ref=f3e143]:
+                        - generic [ref=f3e144]: J
+                        - generic [ref=f3e145]: K
+                        - generic [ref=f3e146]: chuyển sản phẩm
+                      - generic [ref=f3e147]: 26.630 sản phẩm
+                  - generic [ref=f3e151]:
+                    - searchbox "Tìm kiếm trong hàng đợi kiểm duyệt sản phẩm" [ref=f3e154]: Robusta
+                    - table "Danh sách sản phẩm kiểm duyệt" [ref=f3e158]:
+                      - rowgroup [ref=f3e159]:
+                        - row [ref=f3e160]:
+                          - columnheader "Sản phẩm" [ref=f3e161]
+                          - columnheader "Trạng thái" [ref=f3e162]
+                          - columnheader "Tồn kho & SKU" [ref=f3e163]
+                          - columnheader "Giá bán" [ref=f3e164]
+                          - columnheader "Thao tác" [ref=f3e165]
+                      - rowgroup [ref=f3e166]:
+                        - row [ref=f3e167] [cursor=pointer]:
+                          - cell "Ấm chén W2 mx63l2fyc1 Cửa hàng fb65fabc" [ref=f3e168]:
+                            - generic [ref=f3e170]:
+                              - generic [ref=f3e171]: Ấm chén W2 mx63l2fyc1
+                              - generic [ref=f3e172]: Cửa hàng fb65fabc
+                          - cell "Đã duyệt" [ref=f3e173]
+                          - cell "Tồn 19 sản phẩm · 1 SKU" [ref=f3e176]:
+                            - generic [ref=f3e177]: Tồn 19 sản phẩm
+                            - generic [ref=f3e178]: · 1 SKU
+                          - cell "240.000₫" [ref=f3e179]
+                          - cell [ref=f3e182]:
+                            - button "Kiểm duyệt" [ref=f3e183]
+                        - row [ref=f3e184] [cursor=pointer]:
+                          - cell "W2 Col Shop B 4005a547 Cửa hàng 4128915e" [ref=f3e185]:
+                            - generic [ref=f3e187]:
+                              - generic [ref=f3e188]: W2 Col Shop B 4005a547
+                              - generic [ref=f3e189]: Cửa hàng 4128915e
+                          - cell "Đã duyệt" [ref=f3e190]
+                          - cell "Tồn 10 sản phẩm · 1 SKU" [ref=f3e193]:
+                            - generic [ref=f3e194]: Tồn 10 sản phẩm
+                            - generic [ref=f3e195]: · 1 SKU
+                          - cell "220.000₫" [ref=f3e196]
+                          - cell [ref=f3e199]:
+                            - button "Kiểm duyệt" [ref=f3e200]
+                        - row [ref=f3e201] [cursor=pointer]:
+                          - cell "W2 Col Cao Cấp 4005a547 Cửa hàng 8ee6b64b" [ref=f3e202]:
+                            - generic [ref=f3e204]:
+                              - generic [ref=f3e205]: W2 Col Cao Cấp 4005a547
+                              - generic [ref=f3e206]: Cửa hàng 8ee6b64b
+                          - cell "Đã duyệt" [ref=f3e207]
+                          - cell "Tồn 5 sản phẩm · 1 SKU" [ref=f3e210]:
+                            - generic [ref=f3e211]: Tồn 5 sản phẩm
+                            - generic [ref=f3e212]: · 1 SKU
+                          - cell "950.000₫" [ref=f3e213]
+                          - cell [ref=f3e216]:
+                            - button "Kiểm duyệt" [ref=f3e217]
+                        - row [ref=f3e218] [cursor=pointer]:
+                          - cell "W2 Col Bình Hoa 4005a547 Cửa hàng 8ee6b64b" [ref=f3e219]:
+                            - generic [ref=f3e221]:
+                              - generic [ref=f3e222]: W2 Col Bình Hoa 4005a547
+                              - generic [ref=f3e223]: Cửa hàng 8ee6b64b
+                          - cell "Đã duyệt" [ref=f3e224]
+                          - cell "Tồn 10 sản phẩm · 1 SKU" [ref=f3e227]:
+                            - generic [ref=f3e228]: Tồn 10 sản phẩm
+                            - generic [ref=f3e229]: · 1 SKU
+                          - cell "450.000₫" [ref=f3e230]
+                          - cell [ref=f3e233]:
+                            - button "Kiểm duyệt" [ref=f3e234]
+                        - row [ref=f3e235] [cursor=pointer]:
+                          - cell "W2 Col Trà Sen 4005a547 Cửa hàng 8ee6b64b" [ref=f3e236]:
+                            - generic [ref=f3e238]:
+                              - generic [ref=f3e239]: W2 Col Trà Sen 4005a547
+                              - generic [ref=f3e240]: Cửa hàng 8ee6b64b
+                          - cell "Đã duyệt" [ref=f3e241]
+                          - cell "Tồn 5 sản phẩm · 1 SKU" [ref=f3e244]:
+                            - generic [ref=f3e245]: Tồn 5 sản phẩm
+                            - generic [ref=f3e246]: · 1 SKU
+                          - cell "150.000₫" [ref=f3e247]
+                          - cell [ref=f3e250]:
+                            - button "Kiểm duyệt" [ref=f3e251]
+                        - row [ref=f3e252] [cursor=pointer]:
+                          - cell "W2 Cust Ấm Chén 4005a547 Cửa hàng 6e2c6e21" [ref=f3e253]:
+                            - generic [ref=f3e255]:
+                              - generic [ref=f3e256]: W2 Cust Ấm Chén 4005a547
+                              - generic [ref=f3e257]: Cửa hàng 6e2c6e21
+                          - cell "Đã duyệt" [ref=f3e258]
+                          - cell "Tồn 46 sản phẩm · 1 SKU" [ref=f3e261]:
+                            - generic [ref=f3e262]: Tồn 46 sản phẩm
+                            - generic [ref=f3e263]: · 1 SKU
+                          - cell "200.000₫" [ref=f3e264]
+                          - cell [ref=f3e267]:
+                            - button "Kiểm duyệt" [ref=f3e268]
+                        - row [ref=f3e269] [cursor=pointer]:
+                          - cell "SP Còn Tồn Tại Reindex kgglalknjaj Cửa hàng c771df4a" [ref=f3e270]:
+                            - generic [ref=f3e272]:
+                              - generic [ref=f3e273]: SP Còn Tồn Tại Reindex kgglalknjaj
+                              - generic [ref=f3e274]: Cửa hàng c771df4a
+                          - cell "Đã duyệt" [ref=f3e275]
+                          - cell "Tồn 5 sản phẩm · 1 SKU" [ref=f3e278]:
+                            - generic [ref=f3e279]: Tồn 5 sản phẩm
+                            - generic [ref=f3e280]: · 1 SKU
+                          - cell "140.000₫" [ref=f3e281]
+                          - cell [ref=f3e284]:
+                            - button "Kiểm duyệt" [ref=f3e285]
+                        - row [ref=f3e286] [cursor=pointer]:
+                          - cell "Áo Len Đã Ẩn kgglalknjoe Cửa hàng 52edfd3c" [ref=f3e287]:
+                            - generic [ref=f3e289]:
+                              - generic [ref=f3e290]: Áo Len Đã Ẩn kgglalknjoe
+                              - generic [ref=f3e291]: Cửa hàng 52edfd3c
+                          - cell "Đang ẩn" [ref=f3e292]
+                          - cell "Tồn 10 sản phẩm · 1 SKU" [ref=f3e295]:
+                            - generic [ref=f3e296]: Tồn 10 sản phẩm
+                            - generic [ref=f3e297]: · 1 SKU
+                          - cell "220.000₫" [ref=f3e298]
+                          - cell [ref=f3e301]:
+                            - button "Kiểm duyệt" [ref=f3e302]
+                        - row [ref=f3e303] [cursor=pointer]:
+                          - cell "Áo Len Đóng Gian kgglalknjoe Cửa hàng 52edfd3c" [ref=f3e304]:
+                            - generic [ref=f3e306]:
+                              - generic [ref=f3e307]: Áo Len Đóng Gian kgglalknjoe
+                              - generic [ref=f3e308]: Cửa hàng 52edfd3c
+                          - cell "Đã duyệt" [ref=f3e309]
+                          - cell "Tồn 10 sản phẩm · 1 SKU" [ref=f3e312]:
+                            - generic [ref=f3e313]: Tồn 10 sản phẩm
+                            - generic [ref=f3e314]: · 1 SKU
+                          - cell "210.000₫" [ref=f3e315]
+                          - cell [ref=f3e318]:
+                            - button "Kiểm duyệt" [ref=f3e319]
+                        - row [ref=f3e320] [cursor=pointer]:
+                          - cell "Bàn chải gỗ nội thất kgglalknjog Cửa hàng a5a942eb" [ref=f3e321]:
+                            - generic [ref=f3e323]:
+                              - generic [ref=f3e324]: Bàn chải gỗ nội thất kgglalknjog
+                              - generic [ref=f3e325]: Cửa hàng a5a942eb
+                          - cell "Đã duyệt" [ref=f3e326]
+                          - cell "Tồn 50 sản phẩm · 1 SKU" [ref=f3e329]:
+                            - generic [ref=f3e330]: Tồn 50 sản phẩm
+                            - generic [ref=f3e331]: · 1 SKU
+                          - cell "15.000₫" [ref=f3e332]
+                          - cell [ref=f3e335]:
+                            - button "Kiểm duyệt" [ref=f3e336]
+                        - row [ref=f3e337] [cursor=pointer]:
+                          - cell "Quần sịp boxer modal kgglalknjog Cửa hàng a5a942eb" [ref=f3e338]:
+                            - generic [ref=f3e340]:
+                              - generic [ref=f3e341]: Quần sịp boxer modal kgglalknjog
+                              - generic [ref=f3e342]: Cửa hàng a5a942eb
+                          - cell "Đã duyệt" [ref=f3e343]
+                          - cell "Tồn 25 sản phẩm · 1 SKU" [ref=f3e346]:
+                            - generic [ref=f3e347]: Tồn 25 sản phẩm
+                            - generic [ref=f3e348]: · 1 SKU
+                          - cell "150.000₫" [ref=f3e349]
+                          - cell [ref=f3e352]:
+                            - button "Kiểm duyệt" [ref=f3e353]
+                        - row [ref=f3e354] [cursor=pointer]:
+                          - cell "Đường phèn hữu cơ kgglalknjog Cửa hàng a5a942eb" [ref=f3e355]:
+                            - generic [ref=f3e357]:
+                              - generic [ref=f3e358]: Đường phèn hữu cơ kgglalknjog
+                              - generic [ref=f3e359]: Cửa hàng a5a942eb
+                          - cell "Đã duyệt" [ref=f3e360]
+                          - cell "Tồn 40 sản phẩm · 1 SKU" [ref=f3e363]:
+                            - generic [ref=f3e364]: Tồn 40 sản phẩm
+                            - generic [ref=f3e365]: · 1 SKU
+                          - cell "95.000₫" [ref=f3e366]
+                          - cell [ref=f3e369]:
+                            - button "Kiểm duyệt" [ref=f3e370]
+                        - row [ref=f3e371] [cursor=pointer]:
+                          - cell "Áo thun cotton cao cấp kgglalknjog Cửa hàng a5a942eb" [ref=f3e372]:
+                            - generic [ref=f3e374]:
+                              - generic [ref=f3e375]: Áo thun cotton cao cấp kgglalknjog
+                              - generic [ref=f3e376]: Cửa hàng a5a942eb
+                          - cell "Đã duyệt" [ref=f3e377]
+                          - cell "Tồn 15 sản phẩm · 1 SKU" [ref=f3e380]:
+                            - generic [ref=f3e381]: Tồn 15 sản phẩm
+                            - generic [ref=f3e382]: · 1 SKU
+                          - cell "420.000₫" [ref=f3e383]
+                          - cell [ref=f3e386]:
+                            - button "Kiểm duyệt" [ref=f3e387]
+                        - row [ref=f3e388] [cursor=pointer]:
+                          - cell "Áo thun thể thao cổ tròn kgglalknjog Cửa hàng a5a942eb" [ref=f3e389]:
+                            - generic [ref=f3e391]:
+                              - generic [ref=f3e392]: Áo thun thể thao cổ tròn kgglalknjog
+                              - generic [ref=f3e393]: Cửa hàng a5a942eb
+                          - cell "Đã duyệt" [ref=f3e394]
+                          - cell "Tồn 20 sản phẩm · 1 SKU" [ref=f3e397]:
+                            - generic [ref=f3e398]: Tồn 20 sản phẩm
+                            - generic [ref=f3e399]: · 1 SKU
+                          - cell "250.000₫" [ref=f3e400]
+                          - cell [ref=f3e403]:
+                            - button "Kiểm duyệt" [ref=f3e404]
+                        - row [ref=f3e405] [cursor=pointer]:
+                          - cell "Áo thun cotton thoáng khí kgglalknjog Cửa hàng a5a942eb" [ref=f3e406]:
+                            - generic [ref=f3e408]:
+                              - generic [ref=f3e409]: Áo thun cotton thoáng khí kgglalknjog
+                              - generic [ref=f3e410]: Cửa hàng a5a942eb
+                          - cell "Đã duyệt" [ref=f3e411]
+                          - cell "Tồn 30 sản phẩm · 1 SKU" [ref=f3e414]:
+                            - generic [ref=f3e415]: Tồn 30 sản phẩm
+                            - generic [ref=f3e416]: · 1 SKU
+                          - cell "180.000₫" [ref=f3e417]
+                          - cell [ref=f3e420]:
+                            - button "Kiểm duyệt" [ref=f3e421]
+                  - generic [ref=f3e422]:
+                    - generic [ref=f3e423]: Trang 1 / 1.776 (26.630 sản phẩm)
+                    - generic [ref=f3e424]:
+                      - button "Trang trước" [disabled]
+                      - button "Trang sau" [ref=f3e425] [cursor=pointer]
+      - generic [ref=f3e427]:
+        - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f3e428]
+        - paragraph [ref=f3e429]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+    - region "Thông báo alt+T"
+  - alert [ref=f3e430]

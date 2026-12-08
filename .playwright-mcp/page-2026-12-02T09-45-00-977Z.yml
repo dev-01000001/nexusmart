@@ -1,0 +1,242 @@
+- generic [active] [ref=f3e1]:
+  - generic [ref=f3e2]:
+    - generic [ref=f3e4]:
+      - banner [ref=f3e5]:
+        - generic [ref=f3e6]:
+          - button "Mở hoặc thu gọn thanh điều hướng" [ref=f3e7] [cursor=pointer]
+          - link "Quản trị" [ref=f3e8] [cursor=pointer]:
+            - /url: /admin
+        - generic [ref=f3e12]:
+          - button "Tìm kiếm nhanh" [ref=f3e13] [cursor=pointer]
+          - button "Trình đơn tài khoản" [ref=f3e14] [cursor=pointer]:
+            - generic [ref=f3e15]: QN
+            - generic [ref=f3e17]: Quản trị viên cấp cao NexusMart
+      - main [ref=f3e21]:
+        - generic [ref=f3e23]:
+          - generic [ref=f3e24]:
+            - generic [ref=f3e26]:
+              - heading "Khiếu nại & trả hàng/hoàn tiền" [level=1] [ref=f3e28]
+              - generic [ref=f3e29]: Xem chứng từ của khách hàng và cửa hàng, phân xử hoàn tiền hoặc trả hàng.
+            - button "Làm mới" [ref=f3e31] [cursor=pointer]
+          - generic [ref=f3e33]:
+            - generic [ref=f3e34]:
+              - generic [ref=f3e35]: Hồ sơ trong bộ lọc
+              - generic [ref=f3e36]: "163"
+            - generic [ref=f3e38]:
+              - generic [ref=f3e39]: Cần phân xử
+              - generic [ref=f3e40]: "8"
+            - generic [ref=f3e42]:
+              - generic [ref=f3e43]: Chờ bằng chứng
+              - generic [ref=f3e44]: "0"
+          - generic [ref=f3e46]:
+            - generic [ref=f3e47]:
+              - tablist "Lọc hồ sơ khiếu nại theo trạng thái" [ref=f3e48]:
+                - tab "Tất cả 163" [selected] [ref=f3e49] [cursor=pointer]:
+                  - generic [ref=f3e50]: Tất cả
+                  - generic [ref=f3e51]: "163"
+                - tab "Cần phân xử 8" [ref=f3e52] [cursor=pointer]:
+                  - generic [ref=f3e53]: Cần phân xử
+                  - generic [ref=f3e54]: "8"
+                - tab "Cần bổ sung bằng chứng 0" [ref=f3e55] [cursor=pointer]:
+                  - generic [ref=f3e56]: Cần bổ sung bằng chứng
+                  - generic [ref=f3e57]: "0"
+                - tab "Chờ cửa hàng phản hồi" [ref=f3e58] [cursor=pointer]
+                - tab "Chờ gửi trả hàng" [ref=f3e60] [cursor=pointer]
+                - tab "Cửa hàng đã nhận" [ref=f3e62] [cursor=pointer]
+                - tab "Đang hoàn tiền" [ref=f3e64] [cursor=pointer]
+                - tab "Đã hoàn tiền" [ref=f3e66] [cursor=pointer]
+                - tab "Đã đóng" [ref=f3e68] [cursor=pointer]
+              - generic [ref=f3e70]:
+                - searchbox "Tìm kiếm hồ sơ khiếu nại và trả hàng" [ref=f3e72]
+                - generic [ref=f3e73]: 163 hồ sơ
+              - generic [ref=f3e75]:
+                - button "Đơn NM-20261202-0F974CB2 Đã hoàn tiền 192.320₫ · 16:34 02/12 Sản phẩm sai kích cỡ cần đổi trả hoàn tiền" [ref=f3e76] [cursor=pointer]:
+                  - generic [ref=f3e77]:
+                    - generic [ref=f3e78]: Đơn NM-20261202-0F974CB2
+                    - generic [ref=f3e79]: Đã hoàn tiền
+                  - generic [ref=f3e81]:
+                    - generic [ref=f3e82]: 192.320₫
+                    - generic [ref=f3e83]: ·
+                    - generic [ref=f3e84]: 16:34 02/12
+                  - paragraph [ref=f3e85]: Sản phẩm sai kích cỡ cần đổi trả hoàn tiền
+                - button "Đơn NM-20261202-A3AE8594 Đã đóng 256.500₫ · 16:33 02/12 Sản phẩm còn nguyên tem mác, đề nghị quản trị viên xem xét phân xử" [ref=f3e86] [cursor=pointer]:
+                  - generic [ref=f3e87]:
+                    - generic [ref=f3e88]: Đơn NM-20261202-A3AE8594
+                    - generic [ref=f3e89]: Đã đóng
+                  - generic [ref=f3e91]:
+                    - generic [ref=f3e92]: 256.500₫
+                    - generic [ref=f3e93]: ·
+                    - generic [ref=f3e94]: 16:33 02/12
+                  - paragraph [ref=f3e95]: Sản phẩm còn nguyên tem mác, đề nghị quản trị viên xem xét phân xử
+                - button "Đơn NM-20261202-65842997 Chờ gửi trả hàng 256.500₫ · 16:33 02/12 Sản phẩm giao sai kích cỡ, yêu cầu đổi trả E2E mx5xi842gmxgu3" [ref=f3e96] [cursor=pointer]:
+                  - generic [ref=f3e97]:
+                    - generic [ref=f3e98]: Đơn NM-20261202-65842997
+                    - generic [ref=f3e99]: Chờ gửi trả hàng
+                  - generic [ref=f3e101]:
+                    - generic [ref=f3e102]: 256.500₫
+                    - generic [ref=f3e103]: ·
+                    - generic [ref=f3e104]: 16:33 02/12
+                  - paragraph [ref=f3e105]: Sản phẩm giao sai kích cỡ, yêu cầu đổi trả E2E mx5xi842gmxgu3
+                - button "Đơn NM-20261202-0E2B01F4 Đang khiếu nại 6.522.000₫ · 16:30 02/12 w3b45 escalate large return" [ref=f3e106] [cursor=pointer]:
+                  - generic [ref=f3e107]:
+                    - generic [ref=f3e108]: Đơn NM-20261202-0E2B01F4
+                    - generic [ref=f3e109]: Đang khiếu nại
+                  - generic [ref=f3e111]:
+                    - generic [ref=f3e112]: 6.522.000₫
+                    - generic [ref=f3e113]: ·
+                    - generic [ref=f3e114]: 16:30 02/12
+                  - paragraph [ref=f3e115]: w3b45 escalate large return
+                - button "Đơn NM-20261202-0B3B887F Đã đóng 142.000₫ · 16:30 02/12 w3b45 escalate to cskh" [ref=f3e116] [cursor=pointer]:
+                  - generic [ref=f3e117]:
+                    - generic [ref=f3e118]: Đơn NM-20261202-0B3B887F
+                    - generic [ref=f3e119]: Đã đóng
+                  - generic [ref=f3e121]:
+                    - generic [ref=f3e122]: 142.000₫
+                    - generic [ref=f3e123]: ·
+                    - generic [ref=f3e124]: 16:30 02/12
+                  - paragraph [ref=f3e125]: w3b45 escalate to cskh
+                - button "Đơn NM-20261202-B246019E Đang hoàn tiền 134.000₫ · 16:29 02/12 Đổi trả sau khi đã nhận hàng" [ref=f3e126] [cursor=pointer]:
+                  - generic [ref=f3e127]:
+                    - generic [ref=f3e128]: Đơn NM-20261202-B246019E
+                    - generic [ref=f3e129]: Đang hoàn tiền
+                  - generic [ref=f3e131]:
+                    - generic [ref=f3e132]: 134.000₫
+                    - generic [ref=f3e133]: ·
+                    - generic [ref=f3e134]: 16:29 02/12
+                  - paragraph [ref=f3e135]: Đổi trả sau khi đã nhận hàng
+                - button "Đơn NM-20261202-E7A7023A Đang hoàn tiền 207.000₫ · 16:23 02/12 Hoàn hàng có P_shop và S_shop" [ref=f3e136] [cursor=pointer]:
+                  - generic [ref=f3e137]:
+                    - generic [ref=f3e138]: Đơn NM-20261202-E7A7023A
+                    - generic [ref=f3e139]: Đang hoàn tiền
+                  - generic [ref=f3e141]:
+                    - generic [ref=f3e142]: 207.000₫
+                    - generic [ref=f3e143]: ·
+                    - generic [ref=f3e144]: 16:23 02/12
+                  - paragraph [ref=f3e145]: Hoàn hàng có P_shop và S_shop
+                - button "Đơn NM-20261202-5CE738EE Cửa hàng đã nhận 274.000₫ · 16:21 02/12 Sai kích cỡ" [ref=f3e146] [cursor=pointer]:
+                  - generic [ref=f3e147]:
+                    - generic [ref=f3e148]: Đơn NM-20261202-5CE738EE
+                    - generic [ref=f3e149]: Cửa hàng đã nhận
+                  - generic [ref=f3e151]:
+                    - generic [ref=f3e152]: 274.000₫
+                    - generic [ref=f3e153]: ·
+                    - generic [ref=f3e154]: 16:21 02/12
+                  - paragraph [ref=f3e155]: Sai kích cỡ
+                - button "Đơn NM-20261202-874C772A Đang hoàn tiền 242.000₫ · 16:20 02/12 stale cancel event while carrier still delivering" [ref=f3e156] [cursor=pointer]:
+                  - generic [ref=f3e157]:
+                    - generic [ref=f3e158]: Đơn NM-20261202-874C772A
+                    - generic [ref=f3e159]: Đang hoàn tiền
+                  - generic [ref=f3e161]:
+                    - generic [ref=f3e162]: 242.000₫
+                    - generic [ref=f3e163]: ·
+                    - generic [ref=f3e164]: 16:20 02/12
+                  - paragraph [ref=f3e165]: stale cancel event while carrier still delivering
+                - button "Đơn NM-20261202-5D8C3B72 Đang hoàn tiền 242.000₫ · 16:20 02/12 Thất lạc kiện hoàn" [ref=f3e166] [cursor=pointer]:
+                  - generic [ref=f3e167]:
+                    - generic [ref=f3e168]: Đơn NM-20261202-5D8C3B72
+                    - generic [ref=f3e169]: Đang hoàn tiền
+                  - generic [ref=f3e171]:
+                    - generic [ref=f3e172]: 242.000₫
+                    - generic [ref=f3e173]: ·
+                    - generic [ref=f3e174]: 16:20 02/12
+                  - paragraph [ref=f3e175]: Thất lạc kiện hoàn
+                - button "Đơn NM-20261202-AB547535 Đang hoàn tiền 232.000₫ · 16:19 02/12 Không giao được hàng hoàn, trả lại người mua" [ref=f3e176] [cursor=pointer]:
+                  - generic [ref=f3e177]:
+                    - generic [ref=f3e178]: Đơn NM-20261202-AB547535
+                    - generic [ref=f3e179]: Đang hoàn tiền
+                  - generic [ref=f3e181]:
+                    - generic [ref=f3e182]: 232.000₫
+                    - generic [ref=f3e183]: ·
+                    - generic [ref=f3e184]: 16:19 02/12
+                  - paragraph [ref=f3e185]: Không giao được hàng hoàn, trả lại người mua
+                - button "Đơn NM-20261202-403B316B Đang hoàn tiền 204.000₫ · 16:19 02/12 Sản phẩm hỏng khi mở hộp" [ref=f3e186] [cursor=pointer]:
+                  - generic [ref=f3e187]:
+                    - generic [ref=f3e188]: Đơn NM-20261202-403B316B
+                    - generic [ref=f3e189]: Đang hoàn tiền
+                  - generic [ref=f3e191]:
+                    - generic [ref=f3e192]: 204.000₫
+                    - generic [ref=f3e193]: ·
+                    - generic [ref=f3e194]: 16:19 02/12
+                  - paragraph [ref=f3e195]: Sản phẩm hỏng khi mở hộp
+                - button "Đơn NM-20261202-C6B4FF93 Đang hoàn tiền 322.000₫ · 16:18 02/12 Thiếu phụ kiện nhỏ" [ref=f3e196] [cursor=pointer]:
+                  - generic [ref=f3e197]:
+                    - generic [ref=f3e198]: Đơn NM-20261202-C6B4FF93
+                    - generic [ref=f3e199]: Đang hoàn tiền
+                  - generic [ref=f3e201]:
+                    - generic [ref=f3e202]: 322.000₫
+                    - generic [ref=f3e203]: ·
+                    - generic [ref=f3e204]: 16:18 02/12
+                  - paragraph [ref=f3e205]: Thiếu phụ kiện nhỏ
+                - button "Đơn NM-20261202-49038C20 Đã đóng 272.000₫ · 16:18 02/12 Đề nghị sàn xem xét lại" [ref=f3e206] [cursor=pointer]:
+                  - generic [ref=f3e207]:
+                    - generic [ref=f3e208]: Đơn NM-20261202-49038C20
+                    - generic [ref=f3e209]: Đã đóng
+                  - generic [ref=f3e211]:
+                    - generic [ref=f3e212]: 272.000₫
+                    - generic [ref=f3e213]: ·
+                    - generic [ref=f3e214]: 16:18 02/12
+                  - paragraph [ref=f3e215]: Đề nghị sàn xem xét lại
+                - button "Đơn NM-20261202-F0AE90AF Đang hoàn tiền 422.000₫ · 16:18 02/12 Sản phẩm bị móp góc" [ref=f3e216] [cursor=pointer]:
+                  - generic [ref=f3e217]:
+                    - generic [ref=f3e218]: Đơn NM-20261202-F0AE90AF
+                    - generic [ref=f3e219]: Đang hoàn tiền
+                  - generic [ref=f3e221]:
+                    - generic [ref=f3e222]: 422.000₫
+                    - generic [ref=f3e223]: ·
+                    - generic [ref=f3e224]: 16:18 02/12
+                  - paragraph [ref=f3e225]: Sản phẩm bị móp góc
+                - button "Đơn NM-20261202-CA98A0A1 Đang hoàn tiền 332.000₫ · 16:17 02/12 Bổ sung hình ảnh tem size thực tế không khớp đơn hàng" [ref=f3e226] [cursor=pointer]:
+                  - generic [ref=f3e227]:
+                    - generic [ref=f3e228]: Đơn NM-20261202-CA98A0A1
+                    - generic [ref=f3e229]: Đang hoàn tiền
+                  - generic [ref=f3e231]:
+                    - generic [ref=f3e232]: 332.000₫
+                    - generic [ref=f3e233]: ·
+                    - generic [ref=f3e234]: 16:17 02/12
+                  - paragraph [ref=f3e235]: Bổ sung hình ảnh tem size thực tế không khớp đơn hàng
+                - button "Đơn NM-20261202-ACCD5EE4 Đang hoàn tiền 302.000₫ · 16:16 02/12 Sản phẩm có vết rách ở đường may cổ áo" [ref=f3e236] [cursor=pointer]:
+                  - generic [ref=f3e237]:
+                    - generic [ref=f3e238]: Đơn NM-20261202-ACCD5EE4
+                    - generic [ref=f3e239]: Đang hoàn tiền
+                  - generic [ref=f3e241]:
+                    - generic [ref=f3e242]: 302.000₫
+                    - generic [ref=f3e243]: ·
+                    - generic [ref=f3e244]: 16:16 02/12
+                  - paragraph [ref=f3e245]: Sản phẩm có vết rách ở đường may cổ áo
+                - button "Đơn NM-20261202-37CC3A0F Chờ cửa hàng phản hồi 164.000₫ · 16:16 02/12 Defective item" [ref=f3e246] [cursor=pointer]:
+                  - generic [ref=f3e247]:
+                    - generic [ref=f3e248]: Đơn NM-20261202-37CC3A0F
+                    - generic [ref=f3e249]: Chờ cửa hàng phản hồi
+                  - generic [ref=f3e251]:
+                    - generic [ref=f3e252]: 164.000₫
+                    - generic [ref=f3e253]: ·
+                    - generic [ref=f3e254]: 16:16 02/12
+                  - paragraph [ref=f3e255]: Defective item
+                - button "Đơn NM-20261202-6BE72D98 Đã hoàn tiền 192.320₫ · 15:55 02/12 Sản phẩm sai kích cỡ cần đổi trả hoàn tiền" [ref=f3e256] [cursor=pointer]:
+                  - generic [ref=f3e257]:
+                    - generic [ref=f3e258]: Đơn NM-20261202-6BE72D98
+                    - generic [ref=f3e259]: Đã hoàn tiền
+                  - generic [ref=f3e261]:
+                    - generic [ref=f3e262]: 192.320₫
+                    - generic [ref=f3e263]: ·
+                    - generic [ref=f3e264]: 15:55 02/12
+                  - paragraph [ref=f3e265]: Sản phẩm sai kích cỡ cần đổi trả hoàn tiền
+                - button "Đơn NM-20261202-90AF45FF Đã đóng 256.500₫ · 15:55 02/12 Sản phẩm còn nguyên tem mác, đề nghị quản trị viên xem xét phân xử" [ref=f3e266] [cursor=pointer]:
+                  - generic [ref=f3e267]:
+                    - generic [ref=f3e268]: Đơn NM-20261202-90AF45FF
+                    - generic [ref=f3e269]: Đã đóng
+                  - generic [ref=f3e271]:
+                    - generic [ref=f3e272]: 256.500₫
+                    - generic [ref=f3e273]: ·
+                    - generic [ref=f3e274]: 15:55 02/12
+                  - paragraph [ref=f3e275]: Sản phẩm còn nguyên tem mác, đề nghị quản trị viên xem xét phân xử
+            - generic [ref=f3e276]:
+              - generic [ref=f3e277]: Trang 1 / 9 (163 hồ sơ)
+              - generic [ref=f3e278]:
+                - button "Trang trước" [disabled]
+                - button "Trang sau" [ref=f3e279] [cursor=pointer]
+      - generic [ref=f3e281]:
+        - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f3e282]
+        - paragraph [ref=f3e283]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+    - region "Thông báo alt+T"
+  - alert [ref=f3e284]

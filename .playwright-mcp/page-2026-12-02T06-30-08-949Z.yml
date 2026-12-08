@@ -1,0 +1,343 @@
+- generic [ref=f14e1]:
+  - generic [ref=f14e3]:
+    - banner [ref=f14e4]:
+      - generic [ref=f14e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f14e6] [cursor=pointer]
+        - link "NexusMart Người bán" [ref=f14e7] [cursor=pointer]:
+          - /url: /seller
+          - generic [ref=f14e10]: NexusMart
+          - generic [ref=f14e11]: Người bán
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f14e13] [cursor=pointer]:
+        - generic [ref=f14e14]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f14e19]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f14e21] [cursor=pointer]:
+        - generic [ref=f14e22]: GT
+        - generic [ref=f14e24]: Gốm Men Lam Bát Tràng
+    - generic [ref=f14e27]:
+      - navigation "Điều hướng chính" [ref=f14e32]:
+        - generic [ref=f14e33]:
+          - generic [ref=f14e34]: Vận hành
+          - list [ref=f14e36]:
+            - listitem [ref=f14e37]:
+              - link "Tổng quan" [ref=f14e38] [cursor=pointer]:
+                - /url: /seller
+            - listitem [ref=f14e43]:
+              - link "Đơn hàng 1" [ref=f14e44] [cursor=pointer]:
+                - /url: /seller/orders
+                - generic [ref=f14e48]: Đơn hàng
+                - generic [ref=f14e49]: "1"
+            - listitem [ref=f14e50]:
+              - link "Trả hàng/Hoàn tiền 1" [ref=f14e51] [cursor=pointer]:
+                - /url: /seller/returns
+                - generic [ref=f14e55]: Trả hàng/Hoàn tiền
+                - generic [ref=f14e56]: "1"
+            - listitem [ref=f14e57]:
+              - link "Sản phẩm" [ref=f14e58] [cursor=pointer]:
+                - /url: /seller/products
+            - listitem [ref=f14e64]:
+              - link "Khuyến mãi" [ref=f14e65] [cursor=pointer]:
+                - /url: /seller/promotions
+        - generic [ref=f14e70]:
+          - generic [ref=f14e71]: Khách hàng
+          - list [ref=f14e73]:
+            - listitem [ref=f14e74]:
+              - link "Danh sách khách hàng" [ref=f14e75] [cursor=pointer]:
+                - /url: /seller/customers
+            - listitem [ref=f14e82]:
+              - link "Tin nhắn 7" [ref=f14e83] [cursor=pointer]:
+                - /url: /seller/chat
+                - generic [ref=f14e86]: Tin nhắn
+                - generic [ref=f14e87]: "7"
+            - listitem [ref=f14e88]:
+              - link "Thông báo & đánh giá" [ref=f14e89] [cursor=pointer]:
+                - /url: /seller/engagement
+        - generic [ref=f14e94]:
+          - generic [ref=f14e95]: Cửa hàng
+          - list [ref=f14e97]:
+            - listitem [ref=f14e98]:
+              - link "Thiết kế website" [ref=f14e99] [cursor=pointer]:
+                - /url: /seller/site
+            - listitem [ref=f14e105]:
+              - link "Xem website" [ref=f14e106] [cursor=pointer]:
+                - /url: http://gom-men-lam.nexusmart.localhost:43000
+            - listitem [ref=f14e116]:
+              - link "Tài chính" [ref=f14e117] [cursor=pointer]:
+                - /url: /seller/finance
+            - listitem [ref=f14e122]:
+              - link "Báo cáo AI" [ref=f14e123] [cursor=pointer]:
+                - /url: /seller/ai-reports
+            - listitem [ref=f14e128]:
+              - link "Hồ sơ cửa hàng" [ref=f14e129] [cursor=pointer]:
+                - /url: /seller/profile
+      - main [ref=f14e134]:
+        - generic [ref=f14e148]:
+          - generic [ref=f14e149]:
+            - heading "Đơn hàng" [level=1] [ref=f14e153]
+            - button "Làm mới" [ref=f14e156] [cursor=pointer]
+          - generic [ref=f14e158]:
+            - generic [ref=f14e159]:
+              - tablist "Bộ lọc danh sách" [ref=f14e160]:
+                - tab "Tất cả 8" [selected] [ref=f14e161] [cursor=pointer]:
+                  - generic [ref=f14e162]: Tất cả
+                  - generic [ref=f14e163]: "8"
+                - tab "Đã xác nhận 0" [ref=f14e164] [cursor=pointer]:
+                  - generic [ref=f14e165]: Đã xác nhận
+                  - generic [ref=f14e166]: "0"
+                - tab "Đang chuẩn bị 1" [ref=f14e167] [cursor=pointer]:
+                  - generic [ref=f14e168]: Đang chuẩn bị
+                  - generic [ref=f14e169]: "1"
+                - tab "Đang giao 1" [ref=f14e170] [cursor=pointer]:
+                  - generic [ref=f14e171]: Đang giao
+                  - generic [ref=f14e172]: "1"
+                - tab "Đã giao / Hoàn tất 4" [ref=f14e173] [cursor=pointer]:
+                  - generic [ref=f14e174]: Đã giao / Hoàn tất
+                  - generic [ref=f14e175]: "4"
+                - tab "Chờ thanh toán / Hủy / Trả 2" [ref=f14e176] [cursor=pointer]:
+                  - generic [ref=f14e177]: Chờ thanh toán / Hủy / Trả
+                  - generic [ref=f14e178]: "2"
+              - generic [ref=f14e180]:
+                - generic [ref=f14e181]: Hiển thị 1–8 / 8
+                - button "Ẩn hoặc hiện bộ lọc đơn hàng" [expanded] [ref=f14e182] [cursor=pointer]
+            - generic [ref=f14e183]:
+              - generic [ref=f14e184]:
+                - searchbox "Tìm kiếm đơn hàng" [ref=f14e186]
+                - combobox "Lọc theo đơn vị vận chuyển" [ref=f14e187] [cursor=pointer]:
+                  - generic: Mọi đơn vị vận chuyển
+                - combobox "Lọc theo phương thức thanh toán" [ref=f14e188] [cursor=pointer]:
+                  - generic: Mọi phương thức thanh toán
+                - combobox "Lọc theo kênh bán" [ref=f14e189] [cursor=pointer]:
+                  - generic: Mọi kênh bán
+                - generic [ref=f14e190]:
+                  - generic [ref=f14e191]: "Hạn giao trước:"
+                  - textbox "Lọc theo hạn giao trước ngày" [ref=f14e192]
+              - table [ref=f14e195]:
+                - rowgroup [ref=f14e196]:
+                  - row [ref=f14e197]:
+                    - columnheader "Chọn tất cả đơn hàng trên trang này" [ref=f14e198]:
+                      - checkbox "Chọn tất cả đơn hàng trên trang này" [ref=f14e199] [cursor=pointer]
+                    - columnheader "Đơn hàng" [ref=f14e200]
+                    - columnheader "Người nhận" [ref=f14e201]
+                    - columnheader "Sản phẩm & vận chuyển" [ref=f14e202]
+                    - columnheader "Thực nhận" [ref=f14e203]
+                    - columnheader "Trạng thái" [ref=f14e204]
+                    - columnheader "Thao tác" [ref=f14e205]
+                - rowgroup [ref=f14e206]:
+                  - row [ref=f14e430] [cursor=pointer]:
+                    - cell [ref=f14e208]:
+                      - checkbox "Chọn đơn NM-20261202-291FA3BA" [ref=f14e209]
+                    - cell "NM-20261202-291FA3BA 13:25, 02/12/2026 Website cửa hàng" [ref=f14e210]:
+                      - generic [ref=f14e212]:
+                        - button "NM-20261202-291FA3BA" [ref=f14e213]
+                        - generic [ref=f14e214]:
+                          - generic [ref=f14e215]: 13:25, 02/12/2026
+                          - generic [ref=f14e216]: Website cửa hàng
+                    - cell "Nguyễn Minh Quân Thành phố Hồ Chí Minh" [ref=f14e217]:
+                      - generic [ref=f14e218]: Nguyễn Minh Quân
+                      - generic [ref=f14e219]: Thành phố Hồ Chí Minh
+                    - cell "Bộ ấm chén men lam bàn trà (Bộ 1 ấm 320 ml & 4 chén) x1 Thanh toán khi nhận hàng (COD) · Chuyển phát Nexus" [ref=f14e220]:
+                      - generic "Bộ ấm chén men lam bàn trà (Bộ 1 ấm 320 ml & 4 chén) x1" [ref=f14e221]
+                      - generic "Thanh toán khi nhận hàng (COD) · Chuyển phát Nexus" [ref=f14e222]
+                    - 'cell "722.000₫ Tiền hàng: 760.000₫" [ref=f14e223]':
+                      - generic [ref=f14e224]: 722.000₫
+                      - generic [ref=f14e226]: "Tiền hàng: 760.000₫"
+                    - cell "Đang chuẩn bị" [ref=f14e227]
+                    - cell [ref=f14e431]:
+                      - generic [ref=f14e231]:
+                        - button "Đóng" [active] [ref=f14e432]
+                        - link "Chi tiết" [ref=f14e233]:
+                          - /url: /seller/orders/c440a4b1-bfc3-40a9-871e-85c261086dac
+                  - row [ref=f14e433]:
+                    - cell [ref=f14e434]:
+                      - generic [ref=f14e435]:
+                        - generic [ref=f14e436]:
+                          - text: Tạo vận đơn cho đơn
+                          - strong [ref=f14e437]: NM-20261202-291FA3BA
+                        - generic [ref=f14e438]:
+                          - combobox "Chọn đơn vị vận chuyển" [ref=f14e439] [cursor=pointer]:
+                            - generic: Chuyển phát Nexus
+                          - combobox "Chọn gói dịch vụ vận chuyển" [ref=f14e440] [cursor=pointer]:
+                            - generic: Gói Tiêu chuẩn
+                          - button "Xác nhận tạo vận đơn" [ref=f14e441] [cursor=pointer]
+                  - row [ref=f14e234] [cursor=pointer]:
+                    - cell [ref=f14e235]:
+                      - checkbox "Chọn đơn NM-20261202-8B446210" [ref=f14e236]
+                    - cell "NM-20261202-8B446210 10:26, 02/12/2026 Website cửa hàng" [ref=f14e237]:
+                      - generic [ref=f14e239]:
+                        - button "NM-20261202-8B446210" [ref=f14e240]
+                        - generic [ref=f14e241]:
+                          - generic [ref=f14e242]: 10:26, 02/12/2026
+                          - generic [ref=f14e243]: Website cửa hàng
+                    - cell "Lê Hoàng Phúc QA Thành phố Hồ Chí Minh" [ref=f14e244]:
+                      - generic [ref=f14e245]: Lê Hoàng Phúc QA
+                      - generic [ref=f14e246]: Thành phố Hồ Chí Minh
+                    - cell "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị (Hũ gốm mộc đựng trà kèm muỗng gỗ — 200 g) x2 Thanh toán khi nhận hàng (COD) · Chuyển phát Nexus" [ref=f14e247]:
+                      - generic "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị (Hũ gốm mộc đựng trà kèm muỗng gỗ — 200 g) x2" [ref=f14e248]
+                      - generic "Thanh toán khi nhận hàng (COD) · Chuyển phát Nexus" [ref=f14e249]
+                    - 'cell "473.500₫ Tiền hàng: 530.000₫" [ref=f14e250]':
+                      - generic [ref=f14e251]: 473.500₫
+                      - generic [ref=f14e253]: "Tiền hàng: 530.000₫"
+                    - cell "Đã hủy" [ref=f14e254]
+                    - cell [ref=f14e257]:
+                      - link "Chi tiết" [ref=f14e259]:
+                        - /url: /seller/orders/81acf029-b717-4323-90a6-9a9cb6e31010
+                  - row [ref=f14e260] [cursor=pointer]:
+                    - cell [ref=f14e261]:
+                      - checkbox "Chọn đơn NM-20261202-159CA411" [ref=f14e262]
+                    - cell "NM-20261202-159CA411 08:03, 02/12/2026 Website cửa hàng" [ref=f14e263]:
+                      - generic [ref=f14e265]:
+                        - button "NM-20261202-159CA411" [ref=f14e266]
+                        - generic [ref=f14e267]:
+                          - generic [ref=f14e268]: 08:03, 02/12/2026
+                          - generic [ref=f14e269]: Website cửa hàng
+                    - cell "Đặng Thị Mai Lan Thành phố Huế" [ref=f14e270]:
+                      - generic [ref=f14e271]: Đặng Thị Mai Lan
+                      - generic [ref=f14e272]: Thành phố Huế
+                    - cell "Bát sứ trắng vẽ họa tiết men lam (Bát cơm 11,5 cm — Bộ 2 chiếc) x2 Thanh toán khi nhận hàng (COD) · Giao Hàng Nhanh (GHN) · GHN-54683405D921" [ref=f14e273]:
+                      - generic "Bát sứ trắng vẽ họa tiết men lam (Bát cơm 11,5 cm — Bộ 2 chiếc) x2" [ref=f14e274]
+                      - generic "Thanh toán khi nhận hàng (COD) · Giao Hàng Nhanh (GHN) · GHN-54683405D921" [ref=f14e275]
+                    - 'cell "283.500₫ Tiền hàng: 330.000₫" [ref=f14e276]':
+                      - generic [ref=f14e277]: 283.500₫
+                      - generic [ref=f14e279]: "Tiền hàng: 330.000₫"
+                    - cell "Yêu cầu trả hàng/hoàn tiền" [ref=f14e280]
+                    - cell [ref=f14e283]:
+                      - generic [ref=f14e284]:
+                        - link "In nhãn" [ref=f14e285]:
+                          - /url: /api/shipping/labels/GHN-54683405D921
+                        - link "Chi tiết" [ref=f14e286]:
+                          - /url: /seller/orders/a802b11c-0990-42f8-810a-7406a77e1c8d
+                  - row [ref=f14e287] [cursor=pointer]:
+                    - cell [ref=f14e288]:
+                      - checkbox "Chọn đơn NM-20261202-18786A54" [ref=f14e289]
+                    - cell "NM-20261202-18786A54 08:03, 02/12/2026 Website cửa hàng" [ref=f14e290]:
+                      - generic [ref=f14e292]:
+                        - button "NM-20261202-18786A54" [ref=f14e293]
+                        - generic [ref=f14e294]:
+                          - generic [ref=f14e295]: 08:03, 02/12/2026
+                          - generic [ref=f14e296]: Website cửa hàng
+                    - cell "Võ Thanh Tùng Thành phố Cần Thơ" [ref=f14e297]:
+                      - generic [ref=f14e298]: Võ Thanh Tùng
+                      - generic [ref=f14e299]: Thành phố Cần Thơ
+                    - cell "Lư xông trầm gốm nắp chạm thủ công (Đường kính 10 cm — Bàn trà nhỏ) x1 Chuyển khoản VietQR · Giao Hàng Nhanh (GHN) · GHN-63FAD2FE72FC" [ref=f14e300]:
+                      - generic "Lư xông trầm gốm nắp chạm thủ công (Đường kính 10 cm — Bàn trà nhỏ) x1" [ref=f14e301]
+                      - generic "Chuyển khoản VietQR · Giao Hàng Nhanh (GHN) · GHN-63FAD2FE72FC" [ref=f14e302]
+                    - 'cell "270.750₫ Tiền hàng: 285.000₫" [ref=f14e303]':
+                      - generic [ref=f14e304]: 270.750₫
+                      - generic [ref=f14e306]: "Tiền hàng: 285.000₫"
+                    - cell "Đang giao" [ref=f14e307]
+                    - cell [ref=f14e310]:
+                      - generic [ref=f14e311]:
+                        - link "In nhãn" [ref=f14e312]:
+                          - /url: /api/shipping/labels/GHN-63FAD2FE72FC
+                        - link "Chi tiết" [ref=f14e313]:
+                          - /url: /seller/orders/e74349e5-bd6e-419f-8980-caf97570f02b
+                  - row [ref=f14e314] [cursor=pointer]:
+                    - cell [ref=f14e315]:
+                      - checkbox "Chọn đơn NM-20261202-D0FEACB2" [ref=f14e316]
+                    - cell "NM-20261202-D0FEACB2 08:03, 02/12/2026 Website cửa hàng" [ref=f14e317]:
+                      - generic [ref=f14e319]:
+                        - button "NM-20261202-D0FEACB2" [ref=f14e320]
+                        - generic [ref=f14e321]:
+                          - generic [ref=f14e322]: 08:03, 02/12/2026
+                          - generic [ref=f14e323]: Website cửa hàng
+                    - cell "Phạm Ngọc Anh Thành phố Hải Phòng" [ref=f14e324]:
+                      - generic [ref=f14e325]: Phạm Ngọc Anh
+                      - generic [ref=f14e326]: Thành phố Hải Phòng
+                    - cell "Lọ cắm hoa gốm men rạn xanh ngọc (Men rạn xanh ngọc — Cao 22 cm) x1 Thanh toán khi nhận hàng (COD) · Giao Hàng Nhanh (GHN) · GHN-85BC5DCF87B2" [ref=f14e327]:
+                      - generic "Lọ cắm hoa gốm men rạn xanh ngọc (Men rạn xanh ngọc — Cao 22 cm) x1" [ref=f14e328]
+                      - generic "Thanh toán khi nhận hàng (COD) · Giao Hàng Nhanh (GHN) · GHN-85BC5DCF87B2" [ref=f14e329]
+                    - 'cell "342.000₫ Tiền hàng: 360.000₫" [ref=f14e330]':
+                      - generic [ref=f14e331]: 342.000₫
+                      - generic [ref=f14e333]: "Tiền hàng: 360.000₫"
+                    - cell "Đã giao" [ref=f14e334]
+                    - cell [ref=f14e337]:
+                      - generic [ref=f14e338]:
+                        - link "In nhãn" [ref=f14e339]:
+                          - /url: /api/shipping/labels/GHN-85BC5DCF87B2
+                        - link "Chi tiết" [ref=f14e340]:
+                          - /url: /seller/orders/1d8caed1-a265-4131-921c-789277ddde9f
+                  - row [ref=f14e341] [cursor=pointer]:
+                    - cell [ref=f14e342]:
+                      - checkbox "Chọn đơn NM-20261202-52452BCD" [ref=f14e343]
+                    - cell "NM-20261202-52452BCD 08:03, 02/12/2026 Website cửa hàng" [ref=f14e344]:
+                      - generic [ref=f14e346]:
+                        - button "NM-20261202-52452BCD" [ref=f14e347]
+                        - generic [ref=f14e348]:
+                          - generic [ref=f14e349]: 08:03, 02/12/2026
+                          - generic [ref=f14e350]: Website cửa hàng
+                    - cell "Lê Hoàng Phúc Thành phố Đà Nẵng" [ref=f14e351]:
+                      - generic [ref=f14e352]: Lê Hoàng Phúc
+                      - generic [ref=f14e353]: Thành phố Đà Nẵng
+                    - cell "Ấm pha trà sứ trắng dáng tròn thủ công (Dung tích 220 ml — Độc ẩm & song ẩm) x1 Ví ZaloPay · Giao Hàng Nhanh (GHN) · GHN-92B1ADC4BA7D" [ref=f14e354]:
+                      - generic "Ấm pha trà sứ trắng dáng tròn thủ công (Dung tích 220 ml — Độc ẩm & song ẩm) x1" [ref=f14e355]
+                      - generic "Ví ZaloPay · Giao Hàng Nhanh (GHN) · GHN-92B1ADC4BA7D" [ref=f14e356]
+                    - 'cell "370.500₫ Tiền hàng: 390.000₫" [ref=f14e357]':
+                      - generic [ref=f14e358]: 370.500₫
+                      - generic [ref=f14e360]: "Tiền hàng: 390.000₫"
+                    - cell "Hoàn tất" [ref=f14e361]
+                    - cell [ref=f14e364]:
+                      - generic [ref=f14e365]:
+                        - link "In nhãn" [ref=f14e366]:
+                          - /url: /api/shipping/labels/GHN-92B1ADC4BA7D
+                        - link "Chi tiết" [ref=f14e367]:
+                          - /url: /seller/orders/7be9c3c1-b37b-4516-9024-aa3ab605beec
+                  - row [ref=f14e368] [cursor=pointer]:
+                    - cell [ref=f14e369]:
+                      - checkbox "Chọn đơn NM-20261202-B559ABFB" [ref=f14e370]
+                    - cell "NM-20261202-B559ABFB 08:03, 02/12/2026 Website cửa hàng" [ref=f14e371]:
+                      - generic [ref=f14e373]:
+                        - button "NM-20261202-B559ABFB" [ref=f14e374]
+                        - generic [ref=f14e375]:
+                          - generic [ref=f14e376]: 08:03, 02/12/2026
+                          - generic [ref=f14e377]: Website cửa hàng
+                    - cell "Trần Thị Thu Hà Thành phố Hồ Chí Minh" [ref=f14e378]:
+                      - generic [ref=f14e379]: Trần Thị Thu Hà
+                      - generic [ref=f14e380]: Thành phố Hồ Chí Minh
+                    - cell "Bình hoa gốm men lam dáng bầu cổ điển (Cỡ nhỏ — Cao 18 cm) x1 Thanh toán khi nhận hàng (COD) · Giao Hàng Nhanh (GHN) · GHN-2FF300640D3E" [ref=f14e381]:
+                      - generic "Bình hoa gốm men lam dáng bầu cổ điển (Cỡ nhỏ — Cao 18 cm) x1" [ref=f14e382]
+                      - generic "Thanh toán khi nhận hàng (COD) · Giao Hàng Nhanh (GHN) · GHN-2FF300640D3E" [ref=f14e383]
+                    - 'cell "274.000₫ Tiền hàng: 320.000₫" [ref=f14e384]':
+                      - generic [ref=f14e385]: 274.000₫
+                      - generic [ref=f14e387]: "Tiền hàng: 320.000₫"
+                    - cell "Hoàn tất" [ref=f14e388]
+                    - cell [ref=f14e391]:
+                      - generic [ref=f14e392]:
+                        - link "In nhãn" [ref=f14e393]:
+                          - /url: /api/shipping/labels/GHN-2FF300640D3E
+                        - link "Chi tiết" [ref=f14e394]:
+                          - /url: /seller/orders/6a3c9a7f-b228-4195-8433-f47d226f31cd
+                  - row [ref=f14e395] [cursor=pointer]:
+                    - cell [ref=f14e396]:
+                      - checkbox "Chọn đơn NM-20261202-0B507D88" [ref=f14e397]
+                    - cell "NM-20261202-0B507D88 08:03, 02/12/2026 Website cửa hàng" [ref=f14e398]:
+                      - generic [ref=f14e400]:
+                        - button "NM-20261202-0B507D88" [ref=f14e401]
+                        - generic [ref=f14e402]:
+                          - generic [ref=f14e403]: 08:03, 02/12/2026
+                          - generic [ref=f14e404]: Website cửa hàng
+                    - cell "Nguyễn Minh Quân Thành phố Hà Nội" [ref=f14e405]:
+                      - generic [ref=f14e406]: Nguyễn Minh Quân
+                      - generic [ref=f14e407]: Thành phố Hà Nội
+                    - cell "Bộ ấm chén men lam bàn trà (Bộ 1 ấm 320 ml & 4 chén) x1 Chuyển khoản VietQR · Giao Hàng Nhanh (GHN) · GHN-B3E55329FCAF" [ref=f14e408]:
+                      - generic "Bộ ấm chén men lam bàn trà (Bộ 1 ấm 320 ml & 4 chén) x1" [ref=f14e409]
+                      - generic "Chuyển khoản VietQR · Giao Hàng Nhanh (GHN) · GHN-B3E55329FCAF" [ref=f14e410]
+                    - 'cell "662.000₫ Tiền hàng: 760.000₫" [ref=f14e411]':
+                      - generic [ref=f14e412]: 662.000₫
+                      - generic [ref=f14e414]: "Tiền hàng: 760.000₫"
+                    - cell "Hoàn tất" [ref=f14e415]
+                    - cell [ref=f14e418]:
+                      - generic [ref=f14e419]:
+                        - link "In nhãn" [ref=f14e420]:
+                          - /url: /api/shipping/labels/GHN-B3E55329FCAF
+                        - link "Chi tiết" [ref=f14e421]:
+                          - /url: /seller/orders/c04961c2-1410-4905-b2dd-33245da027e3
+            - generic [ref=f14e422]:
+              - generic [ref=f14e423]: Trang 1 / 1 · Tổng 8 đơn
+              - generic "Phân trang đơn hàng" [ref=f14e424]:
+                - button "Trang trước" [disabled]
+                - button "1" [ref=f14e425] [cursor=pointer]
+                - button "Trang sau" [disabled]
+        - region "Thông báo alt+T"
+    - generic [ref=f14e145]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f14e146]
+      - paragraph [ref=f14e147]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f14e429]

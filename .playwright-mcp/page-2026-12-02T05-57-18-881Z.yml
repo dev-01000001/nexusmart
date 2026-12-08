@@ -1,0 +1,469 @@
+- generic [ref=f9e2]:
+  - generic:
+    - link "Chuyển đến nội dung chính" [ref=f9e3] [cursor=pointer]:
+      - /url: "#main-content"
+    - banner [ref=f9e4]:
+      - generic [ref=f9e5]:
+        - link "NexusMart trang chủ" [ref=f9e6] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f9e9]: NexusMart
+        - navigation "Điều hướng nền tảng" [ref=f9e10]:
+          - link "Cửa hàng" [ref=f9e11] [cursor=pointer]:
+            - /url: /shops
+          - link "Về NexusMart" [ref=f9e12] [cursor=pointer]:
+            - /url: /about
+          - link "Trợ giúp" [ref=f9e13] [cursor=pointer]:
+            - /url: /help
+        - generic [ref=f9e14]:
+          - button "Tài khoản của bạn" [ref=f9e15] [cursor=pointer]:
+            - generic [ref=f9e19]: Minh Quân
+          - link "Mở cửa hàng" [ref=f9e22] [cursor=pointer]:
+            - /url: /register?role=seller
+  - main [ref=f9e24]:
+    - generic [ref=f9e25]:
+      - region "Cửa hàng mang tên bạn" [ref=f9e26]:
+        - img "Chủ thương hiệu Việt trao đổi kế hoạch vận hành cửa hàng trực tuyến" [ref=f9e28]
+        - generic [ref=f9e31]:
+          - heading "Cửa hàng mang tên bạn" [level=1] [ref=f9e32]:
+            - generic [aria-hidden] [ref=f9e34]: Cửa hàng
+            - generic [aria-hidden] [ref=f9e35]:
+              - generic [ref=f9e36]: mang tên bạn
+              - generic [ref=f9e37]: trên tên miền riêng
+              - generic [ref=f9e38]: tích hợp COD, VietQR
+          - paragraph [ref=f9e39]: Khởi tạo website cửa hàng mang tên thương hiệu. Giao diện tùy biến, tích hợp COD và VietQR.
+          - generic [ref=f9e40]:
+            - link "Mở cửa hàng" [ref=f9e41] [cursor=pointer]:
+              - /url: /register?role=seller
+            - link "Xem danh sách cửa hàng" [ref=f9e42] [cursor=pointer]:
+              - /url: "#shop-directory"
+      - region "Kinh doanh trên tên miền riêng. Giao diện riêng. Tập khách hàng riêng. Giỏ hàng và thanh toán ngay trên website." [ref=f9e43]:
+        - generic [ref=f9e45]:
+          - generic [ref=f9e46]:
+            - heading "Kinh doanh trên tên miền riêng. Giao diện riêng. Tập khách hàng riêng. Giỏ hàng và thanh toán ngay trên website." [level=2] [ref=f9e47]
+            - paragraph [ref=f9e48]: 14 cửa hàng
+          - generic [ref=f9e49]:
+            - generic [ref=f9e50]:
+              - generic [ref=f9e51]:
+                - link [ref=f9e52] [cursor=pointer]:
+                  - /url: http://tra-ca-phe-cao-nguyen.nexusmart.localhost:43000
+                  - img "Ảnh bìa cửa hàng Trà Cà Phê Cao Nguyên" [ref=f9e54]
+                  - generic [ref=f9e55]:
+                    - heading "Trà Cà Phê Cao Nguyên" [level=3] [ref=f9e59]
+                    - paragraph [ref=f9e64]: tra-ca-phe-cao-nguyen.nexusmart.localhost
+                - link [ref=f9e65] [cursor=pointer]:
+                  - /url: http://nha-co-be.nexusmart.localhost:43000
+                  - img "Ảnh bìa cửa hàng Nhà Có Bé" [ref=f9e67]
+                  - generic [ref=f9e68]:
+                    - heading "Nhà Có Bé" [level=3] [ref=f9e72]
+                    - paragraph [ref=f9e77]: nha-co-be.nexusmart.localhost
+                - link [ref=f9e78] [cursor=pointer]:
+                  - /url: http://moc-lan-thao-moc.nexusmart.localhost:43000
+                  - img "Ảnh bìa cửa hàng Mộc Lan Thảo Mộc" [ref=f9e80]
+                  - generic [ref=f9e81]:
+                    - heading "Mộc Lan Thảo Mộc" [level=3] [ref=f9e85]
+                    - paragraph [ref=f9e90]: moc-lan-thao-moc.nexusmart.localhost
+              - generic [ref=f9e91]:
+                - link [ref=f9e92] [cursor=pointer]:
+                  - /url: http://may-tre-phu-vinh.nexusmart.localhost:43000
+                  - img "Ảnh bìa cửa hàng Mây Tre Phú Vinh" [ref=f9e94]
+                  - generic [ref=f9e95]:
+                    - heading "Mây Tre Phú Vinh" [level=3] [ref=f9e99]
+                    - paragraph [ref=f9e104]: may-tre-phu-vinh.nexusmart.localhost
+                - link [ref=f9e105] [cursor=pointer]:
+                  - /url: http://linh-kien-so-pho-hue.nexusmart.localhost:43000
+                  - img "Ảnh bìa cửa hàng Linh Kiện Số Phố Huế" [ref=f9e107]
+                  - generic [ref=f9e108]:
+                    - heading "Linh Kiện Số Phố Huế" [level=3] [ref=f9e112]
+                    - paragraph [ref=f9e117]: linh-kien-so-pho-hue.nexusmart.localhost
+                - link [ref=f9e118] [cursor=pointer]:
+                  - /url: http://gom-men-lam.nexusmart.localhost:43000
+                  - img "Ảnh bìa cửa hàng Gốm Men Lam Bát Tràng" [ref=f9e120]
+                  - generic [ref=f9e121]:
+                    - heading "Gốm Men Lam Bát Tràng" [level=3] [ref=f9e125]
+                    - paragraph [ref=f9e130]: gom-men-lam.nexusmart.localhost
+            - list [ref=f9e131]:
+              - listitem [ref=f9e132]:
+                - link "Giấy Dó & Sổ Tay Huế Sổ tay khâu gáy thủ công, giấy viết thư mộc mạc và quà tặng văn phòng phẩm từ Huế giay-do-so-tay-hue.nexusmart.localhost" [ref=f9e133] [cursor=pointer]:
+                  - /url: http://giay-do-so-tay-hue.nexusmart.localhost:43000
+                  - generic [ref=f9e134]:
+                    - generic [ref=f9e135]: Giấy Dó & Sổ Tay Huế
+                    - generic [ref=f9e136]: Sổ tay khâu gáy thủ công, giấy viết thư mộc mạc và quà tặng văn phòng phẩm từ Huế
+                  - generic [ref=f9e137]: giay-do-so-tay-hue.nexusmart.localhost
+              - listitem [ref=f9e142]:
+                - link "Đồ Gỗ Mộc Đồng Kỵ Nội thất nhỏ và đồ gia dụng gỗ tự nhiên hoàn thiện thủ công tại Đồng Kỵ, Bắc Ninh do-go-dong-ky.nexusmart.localhost" [ref=f9e143] [cursor=pointer]:
+                  - /url: http://do-go-dong-ky.nexusmart.localhost:43000
+                  - generic [ref=f9e144]:
+                    - generic [ref=f9e145]: Đồ Gỗ Mộc Đồng Kỵ
+                    - generic [ref=f9e146]: Nội thất nhỏ và đồ gia dụng gỗ tự nhiên hoàn thiện thủ công tại Đồng Kỵ, Bắc Ninh
+                  - generic [ref=f9e147]: do-go-dong-ky.nexusmart.localhost
+              - listitem [ref=f9e152]:
+                - link "Đặc Sản Miệt Vườn Nông sản sấy, hạt rang mộc và đặc sản khô miền Tây đóng gói sạch từ Cần Thơ dac-san-miet-vuon.nexusmart.localhost" [ref=f9e153] [cursor=pointer]:
+                  - /url: http://dac-san-miet-vuon.nexusmart.localhost:43000
+                  - generic [ref=f9e154]:
+                    - generic [ref=f9e155]: Đặc Sản Miệt Vườn
+                    - generic [ref=f9e156]: Nông sản sấy, hạt rang mộc và đặc sản khô miền Tây đóng gói sạch từ Cần Thơ
+                  - generic [ref=f9e157]: dac-san-miet-vuon.nexusmart.localhost
+              - listitem [ref=f9e162]:
+                - link "Bếp Nhỏ Tiện Ích Gia dụng điện nhỏ gọn, tiết kiệm diện tích và bền bỉ cho gian bếp mỗi ngày bep-nho-tien-ich.nexusmart.localhost" [ref=f9e163] [cursor=pointer]:
+                  - /url: http://bep-nho-tien-ich.nexusmart.localhost:43000
+                  - generic [ref=f9e164]:
+                    - generic [ref=f9e165]: Bếp Nhỏ Tiện Ích
+                    - generic [ref=f9e166]: Gia dụng điện nhỏ gọn, tiết kiệm diện tích và bền bỉ cho gian bếp mỗi ngày
+                  - generic [ref=f9e167]: bep-nho-tien-ich.nexusmart.localhost
+              - listitem [ref=f9e172]:
+                - link "Dệt Kim Hà Nội Áo polo dệt kim, jogger nỉ chân cua và tất cotton gân theo tay nghề dệt kim miền Bắc hanoi-knit.verified.test" [ref=f9e173] [cursor=pointer]:
+                  - /url: http://hanoi-knit.verified.test:43000
+                  - generic [ref=f9e174]:
+                    - generic [ref=f9e175]: Dệt Kim Hà Nội
+                    - generic [ref=f9e176]: Áo polo dệt kim, jogger nỉ chân cua và tất cotton gân theo tay nghề dệt kim miền Bắc
+                  - generic [ref=f9e177]: hanoi-knit.verified.test
+              - listitem [ref=f9e182]:
+                - link "Sợi Tự Nhiên Đà Nẵng Áo polo pique, quần short linen và đồ lót sợi tre thoáng mát cho miền Trung nắng gió da-nang.nexusmart.localhost" [ref=f9e183] [cursor=pointer]:
+                  - /url: http://da-nang.nexusmart.localhost:43000
+                  - generic [ref=f9e184]:
+                    - generic [ref=f9e185]: Sợi Tự Nhiên Đà Nẵng
+                    - generic [ref=f9e186]: Áo polo pique, quần short linen và đồ lót sợi tre thoáng mát cho miền Trung nắng gió
+                  - generic [ref=f9e187]: da-nang.nexusmart.localhost
+              - listitem [ref=f9e192]:
+                - link "Kho Basic Sài Gòn Đồ chạy bộ Dry-Fit siêu nhẹ và trang phục vận động cho khí hậu miền Nam sai-gon.nexusmart.localhost" [ref=f9e193] [cursor=pointer]:
+                  - /url: http://sai-gon.nexusmart.localhost:43000
+                  - generic [ref=f9e194]:
+                    - generic [ref=f9e195]: Kho Basic Sài Gòn
+                    - generic [ref=f9e196]: Đồ chạy bộ Dry-Fit siêu nhẹ và trang phục vận động cho khí hậu miền Nam
+                  - generic [ref=f9e197]: sai-gon.nexusmart.localhost
+              - listitem [ref=f9e202]:
+                - link "Xưởng Dệt Bạch Đằng Áo thun Cotton Compact 220gsm may trực tiếp tại xưởng Hải Phòng bach-dang.nexusmart.localhost" [ref=f9e203] [cursor=pointer]:
+                  - /url: http://bach-dang.nexusmart.localhost:43000
+                  - generic [ref=f9e204]:
+                    - generic [ref=f9e205]: Xưởng Dệt Bạch Đằng
+                    - generic [ref=f9e206]: Áo thun Cotton Compact 220gsm may trực tiếp tại xưởng Hải Phòng
+                  - generic [ref=f9e207]: bach-dang.nexusmart.localhost
+      - generic [ref=f9e212]:
+        - region "Trợ lý AI hỗ trợ khách hàng tức thì" [ref=f9e213]:
+          - generic [ref=f9e215]:
+            - generic [ref=f9e216]:
+              - generic [ref=f9e217]: Trợ lý AI
+              - heading "Trợ lý AI hỗ trợ khách hàng tức thì" [level=2] [ref=f9e221]
+              - paragraph [ref=f9e222]: Giải đáp kích cỡ, chất liệu và tra cứu đơn hàng ngay trên website cửa hàng. Trợ lý chỉ truy cập đúng phạm vi dữ liệu của khách hàng đang trò chuyện.
+            - img "Minh họa Trợ lý AI giải đáp kích cỡ và chất liệu áo polo ngay trên website cửa hàng" [ref=f9e223]:
+              - generic [aria-hidden] [ref=f9e224]: Áo polo này còn size L không?
+              - paragraph [ref=f9e227]: Áo Polo Pique Xanh Đá
+              - generic [aria-hidden] [ref=f9e228]: Hiện còn size L màu xanh đá. Chất liệu cotton pique, phù hợp người 68–74 kg.
+        - region "Một nền tảng vận hành trọn vẹn. Không cần tích hợp rời rạc." [ref=f9e229]:
+          - generic [ref=f9e230]:
+            - heading "Một nền tảng vận hành trọn vẹn. Không cần tích hợp rời rạc." [level=2] [ref=f9e231]: Một nền tảng vận hành trọn vẹn.Không cần tích hợp rời rạc.
+            - generic [ref=f9e232]:
+              - article [ref=f9e233]:
+                - img "Minh họa trình chỉnh sửa giao diện với khối Ảnh bìa đang được chọn" [ref=f9e234]:
+                  - generic [aria-hidden] [ref=f9e236]:
+                    - generic [aria-hidden] [ref=f9e237]:
+                      - generic [ref=f9e238]: Phố Thời Trang
+                      - generic [ref=f9e239]:
+                        - generic [ref=f9e240]: Hàng mới
+                        - generic [ref=f9e241]: Bộ sưu tập
+                    - generic [aria-hidden] [ref=f9e245]:
+                      - generic [ref=f9e247]: Ảnh bìa
+                      - generic [ref=f9e248]:
+                        - generic [ref=f9e249]: Áo khoác nhẹ giữa phố
+                        - generic [ref=f9e250]: Xem bộ sưu tập
+                    - generic [aria-hidden] [ref=f9e251]:
+                      - generic [ref=f9e252]: Dry-Fit 145gsm
+                      - generic [ref=f9e255]: Co giãn 4 chiều
+                      - generic [ref=f9e258]:
+                        - generic [ref=f9e259]: Áo Dry-Fit 145gsm
+                        - generic [ref=f9e260]: 249.000₫
+                - generic [ref=f9e261]:
+                  - heading "Giao diện mang dấu ấn riêng" [level=3] [ref=f9e262]
+                  - paragraph [ref=f9e263]: 8 mẫu chuyên nghiệp trong trình chỉnh sửa giao diện, xem trước bản nháp trước khi xuất bản.
+              - article [ref=f9e264]:
+                - img "Minh họa thẻ xác nhận đơn hàng hoàn tất ở trung tâm cùng sáu phân hệ vận hành của Kênh Người Bán" [ref=f9e265]:
+                  - generic [aria-hidden] [ref=f9e266]: Thanh toán
+                  - generic [aria-hidden] [ref=f9e267]: Vận chuyển
+                  - generic [aria-hidden] [ref=f9e268]: Sản phẩm
+                  - generic [aria-hidden] [ref=f9e269]: Khách hàng
+                  - generic [aria-hidden] [ref=f9e270]: Tồn kho
+                  - generic [aria-hidden] [ref=f9e271]: Khuyến mãi
+                  - generic [aria-hidden] [ref=f9e272]:
+                    - generic [ref=f9e277]:
+                      - paragraph [ref=f9e278]: Cảm ơn bạn, Minh.
+                      - paragraph [ref=f9e279]: Chi tiết đơn hàng
+                    - generic [ref=f9e282]:
+                      - paragraph [ref=f9e283]: Áo Polo Pique Xanh Đá · Size L
+                      - paragraph [ref=f9e284]: 299.000₫
+                    - generic [ref=f9e285]: Đơn hàng đã hoàn tất
+                - generic [ref=f9e286]:
+                  - heading "Quản lý tập trung tại một nơi" [level=3] [ref=f9e287]
+                  - paragraph [ref=f9e288]: Đơn hàng, tồn kho, thanh toán và khuyến mãi đồng bộ trong Kênh Người Bán.
+              - article [ref=f9e289]:
+                - img "Minh họa tên miền phụ và tên miền riêng của website cửa hàng" [ref=f9e290]:
+                  - generic [aria-hidden] [ref=f9e291]:
+                    - generic [ref=f9e292]: Cửa hàng
+                    - generic [ref=f9e298]: Tên miền riêng
+                    - generic [ref=f9e303]: .nexusmart.localhost
+                    - generic [ref=f9e305]: HTTPS
+                - generic [ref=f9e310]:
+                  - heading "Tên miền mang thương hiệu riêng" [level=3] [ref=f9e311]
+                  - paragraph [ref=f9e312]: Khởi tạo sẵn ten-cua-hang.nexusmart.localhost hoặc kết nối tên miền riêng của bạn.
+        - region "Giao hàng khắp 34 tỉnh thành" [ref=f9e313]:
+          - generic [ref=f9e314]:
+            - heading "Giao hàng khắp 34 tỉnh thành" [level=2] [ref=f9e315]
+            - generic [ref=f9e316]:
+              - img "Minh họa đơn hàng giao tới Đà Nẵng, danh sách tỉnh thành, bảng phí vận chuyển theo phường và trạng thái đang giao" [ref=f9e317]:
+                - generic [aria-hidden] [ref=f9e318]:
+                  - generic [ref=f9e319]: Hà Nội
+                  - generic [ref=f9e321]: Hải Phòng
+                  - generic [ref=f9e323]: Đà Nẵng
+                  - generic [ref=f9e326]: TP.HCM
+                  - generic [ref=f9e328]: Cần Thơ
+                - generic [aria-hidden] [ref=f9e330]:
+                  - generic [ref=f9e333]: Mua ngay
+                  - generic [ref=f9e336]: Đơn hàng 349.000₫ · Đà Nẵng
+                - generic [aria-hidden] [ref=f9e339]:
+                  - generic [ref=f9e340]: Phí vận chuyển
+                  - list [ref=f9e347]:
+                    - listitem [ref=f9e348]:
+                      - generic [ref=f9e349]: Hà Nội · P. Hoàn Kiếm
+                      - generic [ref=f9e350]: 22.000₫
+                    - listitem [ref=f9e351]:
+                      - generic [ref=f9e352]: Đà Nẵng · P. Hải Châu
+                      - generic [ref=f9e353]: 30.000₫
+                    - listitem [ref=f9e354]:
+                      - generic [ref=f9e355]: TP.HCM · P. Bến Nghé
+                      - generic [ref=f9e356]: 22.000₫
+                    - listitem [ref=f9e357]:
+                      - generic [ref=f9e358]: Cần Thơ · P. Ninh Kiều
+                      - generic [ref=f9e359]: 35.000₫
+                  - generic [ref=f9e360]:
+                    - generic [ref=f9e361]: Đã lấy hàng
+                    - generic [ref=f9e362]: ·
+                    - generic [ref=f9e363]: Đang giao
+                    - generic [ref=f9e365]: ·
+                    - generic [ref=f9e366]: Đã giao
+              - generic [ref=f9e367]:
+                - heading "Tính phí vận chuyển theo tỉnh và phường" [level=3] [ref=f9e368]
+                - paragraph [ref=f9e369]: Khách hàng thấy phí vận chuyển ngay khi nhập địa chỉ. In nhãn và theo dõi hành trình giao hàng trong Kênh Người Bán.
+        - region "Phù hợp mọi quy mô, từ cửa hàng mới mở đến xưởng sản xuất" [ref=f9e370]:
+          - generic [ref=f9e371]:
+            - heading "Phù hợp mọi quy mô, từ cửa hàng mới mở đến xưởng sản xuất" [level=2] [ref=f9e372]
+            - generic [ref=f9e373]:
+              - article [ref=f9e374]:
+                - img "Cuộn vải tự nhiên và mẫu sợi chuẩn bị cho cửa hàng mới bắt đầu" [ref=f9e376]
+                - generic [ref=f9e377]:
+                  - heading "Cửa hàng mới khởi tạo" [level=3] [ref=f9e378]
+                  - paragraph [ref=f9e379]: Bắt đầu với danh mục gọn nhẹ, dễ dàng mở rộng khi lượng đơn tăng.
+              - article [ref=f9e380]:
+                - img "Trang phục thường ngày của thương hiệu thời trang Việt" [ref=f9e382]
+                - generic [ref=f9e383]:
+                  - heading "Thương hiệu thời trang" [level=3] [ref=f9e384]
+                  - paragraph [ref=f9e385]: Duy trì nhận diện thương hiệu đồng nhất trên mọi trang sản phẩm.
+              - article [ref=f9e386]:
+                - img "Xưởng may Việt Nam kiểm tra chất liệu vải trên bàn cắt" [ref=f9e388]
+                - generic [ref=f9e389]:
+                  - heading "Xưởng sản xuất" [level=3] [ref=f9e390]
+                  - paragraph [ref=f9e391]: Phân phối trực tiếp sản phẩm từ xưởng đến tay khách hàng.
+            - link "Mở cửa hàng" [ref=f9e393] [cursor=pointer]:
+              - /url: /register?role=seller
+      - generic [ref=f9e394]:
+        - region "Kênh Người Bán đồng hành cùng AI" [ref=f9e395]:
+          - generic [ref=f9e396]:
+            - heading "Kênh Người Bán đồng hành cùng AI" [level=2] [ref=f9e397]
+            - generic [ref=f9e398]:
+              - article [ref=f9e399]:
+                - img "Minh họa ô hỏi Báo cáo AI bằng tiếng Việt về tỷ lệ hoàn hủy trong 30 ngày qua" [ref=f9e400]:
+                  - generic [ref=f9e405]: Doanh thu 30 ngày
+                  - paragraph [ref=f9e413]: Sản phẩm nào có tỷ lệ hoàn hủy cao nhất trong 30 ngày qua?
+                - generic [ref=f9e422]:
+                  - heading "Báo cáo AI cho người bán" [level=3] [ref=f9e423]
+                  - paragraph [ref=f9e427]: Đặt câu hỏi bằng tiếng Việt về doanh thu, đơn hàng và tỷ lệ hoàn hủy, nhận phân tích từ dữ liệu thực tế của cửa hàng.
+              - article [ref=f9e428]:
+                - img "Minh họa khung tin nhắn hai chiều giữa khách hàng và người bán trong Kênh Người Bán" [ref=f9e429]:
+                  - generic [aria-hidden] [ref=f9e430]:
+                    - generic [ref=f9e431]: Cho tôi hỏi đơn hàng áo polo đã được bàn giao đơn vị vận chuyển chưa?
+                    - generic [ref=f9e432]: Đơn hàng đã bàn giao đơn vị vận chuyển lúc 14:00, dự kiến giao ngày mai.
+                    - generic [ref=f9e433]: Cảm ơn cửa hàng đã hỗ trợ nhanh.
+                - generic [ref=f9e434]:
+                  - heading "Tin nhắn với khách hàng" [level=3] [ref=f9e435]
+                  - paragraph [ref=f9e436]: Phản hồi tin nhắn của khách hàng tập trung ngay trong Kênh Người Bán.
+        - region "Đầy đủ công cụ vận hành cửa hàng" [ref=f9e437]:
+          - generic [ref=f9e439]:
+            - heading "Đầy đủ công cụ vận hành cửa hàng" [level=2] [ref=f9e440]
+            - paragraph [ref=f9e441]: Sản phẩm, nhập CSV, tồn kho, đơn hàng, in vận đơn, trả hàng/hoàn tiền, mã giảm giá, Flash Sale và báo cáo. Tích hợp sẵn trong Kênh Người Bán.
+        - region "Tùy chỉnh giao diện. Không cần lập trình." [ref=f9e442]:
+          - generic [ref=f9e443]:
+            - generic [ref=f9e444]:
+              - heading "Tùy chỉnh giao diện. Không cần lập trình." [level=2] [ref=f9e445]: Tùy chỉnh giao diện.Không cần lập trình.
+              - paragraph [ref=f9e446]: Trình chỉnh sửa giao diện cung cấp 8 mẫu thiết kế. Chỉnh sửa bản nháp, xem trước, xuất bản và khôi phục phiên bản cũ linh hoạt, đồng thời quản lý tên miền riêng tại một nơi.
+            - img "Minh họa trình chỉnh sửa giao diện ở trạng thái bản nháp gồm danh sách khối bên trái và khung xem trước website bên phải" [ref=f9e447]:
+              - generic [aria-hidden] [ref=f9e448]: Chọn mẫu giao diện
+              - generic [aria-hidden] [ref=f9e450]: Xem trước rồi xuất bản
+              - generic [aria-hidden] [ref=f9e452]: Khôi phục phiên bản cũ
+              - generic [ref=f9e460]:
+                - generic [ref=f9e461]: Thiết kế website · Bản nháp
+                - generic [ref=f9e467]:
+                  - generic [ref=f9e468]:
+                    - paragraph [ref=f9e469]: Bố cục trang chủ
+                    - list [ref=f9e470]:
+                      - listitem [ref=f9e471]:
+                        - generic [ref=f9e473]: Đầu trang
+                      - listitem [ref=f9e474]:
+                        - generic [ref=f9e476]: Ảnh bìa
+                      - listitem [ref=f9e477]:
+                        - generic [ref=f9e479]: Bộ sưu tập
+                      - listitem [ref=f9e480]:
+                        - generic [ref=f9e482]: Sản phẩm nổi bật
+                      - listitem [ref=f9e483]:
+                        - generic [ref=f9e485]: Chân trang
+                  - generic [aria-hidden] [ref=f9e487]:
+                    - generic [aria-hidden] [ref=f9e488]:
+                      - generic [ref=f9e489]: Ấn Phẩm Cửa Hàng
+                      - generic [ref=f9e490]:
+                        - generic [ref=f9e491]: Hàng mới
+                        - generic [ref=f9e492]: Bộ sưu tập
+                    - generic [aria-hidden] [ref=f9e496]:
+                      - generic [ref=f9e498]: Ảnh bìa
+                      - generic [ref=f9e499]:
+                        - generic [ref=f9e500]: Đường cắt nhẹ vai đô thị
+                        - generic [ref=f9e501]: Xem bộ sưu tập
+                    - generic [aria-hidden] [ref=f9e502]:
+                      - generic [ref=f9e503]: Thu Đông
+                      - generic [ref=f9e506]: Phối theo bộ
+                      - generic [ref=f9e509]:
+                        - generic [ref=f9e510]: Áo Thun Xanh Than
+                        - generic [ref=f9e511]: 259.000₫
+      - generic [ref=f9e512]:
+        - region "Tối ưu thanh toán cho khách hàng Việt Nam" [ref=f9e513]:
+          - generic [ref=f9e514]:
+            - heading "Tối ưu thanh toán cho khách hàng Việt Nam" [level=2] [ref=f9e515]
+            - generic [ref=f9e516]:
+              - generic [ref=f9e517]:
+                - heading "Thanh toán thuận tiện cho khách hàng Việt" [level=3] [ref=f9e518]
+                - generic [ref=f9e519]:
+                  - generic [ref=f9e520]:
+                    - generic [ref=f9e521]: Thu hộ khi giao hàng
+                    - generic [ref=f9e528]: COD
+                  - generic [ref=f9e529]:
+                    - generic [ref=f9e530]: Tự động xác nhận thanh toán
+                    - generic [ref=f9e534]: VietQR
+                - paragraph [ref=f9e535]: Khách hàng thanh toán khi nhận hàng (COD) hoặc chuyển khoản quét mã VietQR. Hệ thống tự động xác nhận giao dịch ngay khi nhận thanh toán, giảm thao tác đối soát thủ công.
+              - img "Minh họa trang thanh toán tóm tắt đơn hàng với lựa chọn COD và mã VietQR" [ref=f9e536]:
+                - generic [aria-hidden] [ref=f9e545]:
+                  - generic [ref=f9e546]:
+                    - generic [ref=f9e547]: Tóm tắt đơn hàng
+                    - generic [ref=f9e548]: 2 sản phẩm
+                  - list [ref=f9e549]:
+                    - listitem [ref=f9e550]:
+                      - generic [ref=f9e551]: Áo Polo Pique Xanh Đá · Size L
+                      - generic [ref=f9e552]: 299.000₫
+                    - listitem [ref=f9e553]:
+                      - generic [ref=f9e554]: Quần Short Daily Be · Size 31
+                      - generic [ref=f9e555]: 249.000₫
+                    - listitem [ref=f9e556]:
+                      - generic [ref=f9e557]: Phí vận chuyển (Hà Nội)
+                      - generic [ref=f9e558]: 22.000₫
+                  - generic [ref=f9e559]:
+                    - generic [ref=f9e560]: Tổng thanh toán
+                    - generic [ref=f9e561]: 570.000₫
+                  - generic [ref=f9e562]:
+                    - generic [ref=f9e563]: COD · Thanh toán khi nhận hàng
+                    - generic [ref=f9e566]: VietQR · Chuyển khoản quét mã
+                  - generic [ref=f9e692]:
+                    - generic [ref=f9e693]: Tự động xác nhận
+                    - paragraph [ref=f9e697]: Quét mã bằng ứng dụng ngân hàng để hoàn tất đơn hàng 570.000₫.
+        - region "Ổn định khi lưu lượng cao. Chính xác từng đơn hàng." [ref=f9e698]:
+          - generic [ref=f9e700]:
+            - generic [ref=f9e702]:
+              - list:
+                - listitem [ref=f9e703]:
+                  - generic [ref=f9e710]:
+                    - generic [ref=f9e711]: 34 TỈNH THÀNH
+                    - generic [ref=f9e712]: TÍNH PHÍ VẬN CHUYỂN THEO KHU VỰC
+                - listitem [ref=f9e713]:
+                  - generic [ref=f9e718]:
+                    - generic [ref=f9e719]: COD VÀ VIETQR
+                    - generic [ref=f9e720]: TÍCH HỢP SẴN TRÊN MỌI CỬA HÀNG
+            - generic [ref=f9e721]:
+              - heading "Ổn định khi lưu lượng cao. Chính xác từng đơn hàng." [level=2] [ref=f9e722]: Ổn định khi lưu lượng cao.Chính xác từng đơn hàng.
+              - paragraph [ref=f9e723]: Flash Sale và mã giảm giá trừ suất tức thời khi đặt hàng, tồn kho được giữ chính xác theo từng SKU, ngăn ngừa bán vượt tồn ngay cả trong khung giờ cao điểm.
+        - region "Câu hỏi thường gặp" [ref=f9e724]:
+          - generic [ref=f9e726]:
+            - heading "Câu hỏi thường gặp" [level=2] [ref=f9e728]
+            - generic [ref=f9e729]:
+              - group [ref=f9e730]:
+                - generic "NexusMart khác gì sàn thương mại điện tử?" [ref=f9e731] [cursor=pointer]
+              - group [ref=f9e734]:
+                - generic "Khách hàng mua sắm và theo dõi đơn hàng ở đâu?" [ref=f9e735] [cursor=pointer]
+              - group [ref=f9e738]:
+                - generic "Có thể thay đổi giao diện sau khi xuất bản không?" [ref=f9e739] [cursor=pointer]
+              - group [ref=f9e742]:
+                - generic "Website cửa hàng hỗ trợ những phương thức thanh toán nào?" [ref=f9e743] [cursor=pointer]
+              - group [ref=f9e746]:
+                - generic "Khi nào cửa hàng hiển thị trong danh sách cửa hàng?" [ref=f9e747] [cursor=pointer]
+      - region "Khởi tạo website trong ba bước" [ref=f9e750]:
+        - generic [ref=f9e751]:
+          - heading "Khởi tạo website trong ba bước" [level=2] [ref=f9e752]
+          - generic [ref=f9e753]:
+            - generic [ref=f9e754]:
+              - img "Sản phẩm áo thun cotton trưng bày trên cửa hàng trực tuyến" [ref=f9e756]
+              - img "Bề mặt vải dệt tinh chọn của sản phẩm Việt" [ref=f9e758]
+            - generic [ref=f9e759]:
+              - list [ref=f9e760]:
+                - listitem [ref=f9e761]:
+                  - generic [ref=f9e762]: "01"
+                  - generic [ref=f9e763]: Thiết kế giao diện cửa hàng
+                - listitem [ref=f9e764]:
+                  - generic [ref=f9e765]: "02"
+                  - generic [ref=f9e766]: Đăng bán sản phẩm
+                - listitem [ref=f9e767]:
+                  - generic [ref=f9e768]: "03"
+                  - generic [ref=f9e769]: Nhận đơn và thanh toán VietQR
+              - generic [ref=f9e771]:
+                - generic [ref=f9e772]:
+                  - generic [ref=f9e773]: Tên thương hiệu của bạn
+                  - generic [ref=f9e774]:
+                    - textbox "Tên thương hiệu của bạn" [ref=f9e775]:
+                      - /placeholder: ten-thuong-hieu
+                    - generic [aria-hidden] [ref=f9e776]: .nexusmart.localhost
+                  - link "Mở cửa hàng" [ref=f9e777] [cursor=pointer]:
+                    - /url: /register?role=seller
+                - paragraph [ref=f9e778]
+  - contentinfo [ref=f9e780]:
+    - generic [ref=f9e781]:
+      - generic [ref=f9e782]:
+        - link "NexusMart trang chủ" [ref=f9e784] [cursor=pointer]:
+          - /url: /
+        - navigation "Liên kết chân trang" [ref=f9e787]:
+          - generic [ref=f9e788]:
+            - paragraph [ref=f9e789]: NexusMart
+            - list [ref=f9e790]:
+              - listitem [ref=f9e791]:
+                - link "Về NexusMart" [ref=f9e792] [cursor=pointer]:
+                  - /url: /about
+              - listitem [ref=f9e793]:
+                - link "Trợ giúp" [ref=f9e794] [cursor=pointer]:
+                  - /url: /help
+          - generic [ref=f9e795]:
+            - paragraph [ref=f9e796]: Người bán
+            - list [ref=f9e797]:
+              - listitem [ref=f9e798]:
+                - link "Mở cửa hàng" [ref=f9e799] [cursor=pointer]:
+                  - /url: /register?role=seller
+              - listitem [ref=f9e800]:
+                - link "Kênh Người Bán" [ref=f9e801] [cursor=pointer]:
+                  - /url: /seller
+              - listitem [ref=f9e802]:
+                - link "Đăng nhập" [ref=f9e803] [cursor=pointer]:
+                  - /url: /login
+          - generic [ref=f9e804]:
+            - paragraph [ref=f9e805]: Mua sắm
+            - list [ref=f9e806]:
+              - listitem [ref=f9e807]:
+                - link "Danh sách cửa hàng" [ref=f9e808] [cursor=pointer]:
+                  - /url: /shops
+          - generic [ref=f9e809]:
+            - paragraph [ref=f9e810]: Liên hệ
+            - list [ref=f9e811]:
+              - listitem [ref=f9e812]:
+                - link "hotro@nexusmart.vn" [ref=f9e813] [cursor=pointer]:
+                  - /url: mailto:hotro@nexusmart.vn
+      - paragraph [ref=f9e815]: © 2026 NexusMart · Nền tảng cửa hàng độc lập
+  - region "Thông báo alt+T"

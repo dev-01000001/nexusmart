@@ -1,0 +1,58 @@
+- generic [active] [ref=f8e1]:
+  - generic [ref=f8e2]:
+    - note [ref=f8e3]: Cửa hàng mẫu minh hoạ nền tảng NexusMart · Rang mẻ mới hằng tuần tại Buôn Ma Thuột
+    - banner [ref=f8e4]:
+      - generic [ref=f8e5]:
+        - link "Logo Trà Cà Phê Cao Nguyên Trà Cà Phê Cao Nguyên" [ref=f8e6] [cursor=pointer]:
+          - /url: /
+          - img "Logo Trà Cà Phê Cao Nguyên" [ref=f8e8]
+          - generic [ref=f8e9]: Trà Cà Phê Cao Nguyên
+        - generic [ref=f8e11]:
+          - button "Tìm kiếm tại Trà Cà Phê Cao Nguyên" [ref=f8e12] [cursor=pointer]
+          - link "Giỏ hàng" [ref=f8e13] [cursor=pointer]:
+            - /url: /cart
+          - button "Mở trình đơn cửa hàng" [ref=f8e14] [cursor=pointer]
+    - main [ref=f8e15]:
+      - generic [ref=f8e17]:
+        - generic [ref=f8e18]:
+          - generic [ref=f8e19]:
+            - heading "Flash Sale Trà Cà Phê Cao Nguyên" [level=1] [ref=f8e20]
+            - paragraph [ref=f8e21]: Giá ưu đãi theo khung giờ, suất cập nhật trực tiếp.
+          - generic [ref=f8e22]:
+            - link "Mã giảm giá cửa hàng" [ref=f8e23] [cursor=pointer]:
+              - /url: /vouchers
+            - link "Tất cả sản phẩm" [ref=f8e24] [cursor=pointer]:
+              - /url: /products
+        - generic [ref=f8e25]:
+          - heading "Trà Cà Phê Cao Nguyên chưa mở khung Flash Sale" [level=3] [ref=f8e29]
+          - paragraph [ref=f8e30]: Xem toàn bộ sản phẩm hoặc lưu mã giảm giá riêng của Trà Cà Phê Cao Nguyên.
+          - link "Xem sản phẩm" [ref=f8e32] [cursor=pointer]:
+            - /url: /products
+    - contentinfo [ref=f8e33]:
+      - generic [ref=f8e34]:
+        - generic [ref=f8e35]:
+          - paragraph [ref=f8e36]: Trà Cà Phê Cao Nguyên
+          - paragraph [ref=f8e37]: Cà phê hạt rang mộc Đắk Lắk và trà lá cao nguyên đóng gói mới mỗi tuần
+        - generic [ref=f8e38]:
+          - link "Sản phẩm" [ref=f8e39] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f8e40] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f8e41] [cursor=pointer]:
+            - /url: /vouchers
+          - link "Giới thiệu" [ref=f8e42] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f8e43] [cursor=pointer]:
+            - /url: /policies
+          - link "Giỏ hàng" [ref=f8e44] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f8e45] [cursor=pointer]:
+            - /url: /orders
+      - generic [ref=f8e47]:
+        - generic [ref=f8e48]: © Trà Cà Phê Cao Nguyên
+        - generic [ref=f8e49]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f8e50] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f8e52] [cursor=pointer]
+  - alert [ref=f8e55]

@@ -1,0 +1,314 @@
+- generic [active] [ref=f15e1]:
+  - generic [ref=f15e2]:
+    - banner [ref=f15e3]:
+      - generic [ref=f15e4]:
+        - generic [ref=f15e5]: Cửa hàng mẫu minh hoạ nền tảng NexusMart · Đóng gói chống sốc hai lớp, giao toàn quốc
+        - link "Gốm Men Lam Bát Tràng" [ref=f15e6] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f15e10]:
+          - button "Tìm kiếm tại Gốm Men Lam Bát Tràng" [ref=f15e11] [cursor=pointer]
+          - button "Thông báo, 44 chưa đọc" [ref=f15e12] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f15e13]: "44"
+          - link "Đơn hàng" [ref=f15e14] [cursor=pointer]:
+            - /url: /orders
+          - link "Tài khoản" [ref=f15e15] [cursor=pointer]:
+            - /url: /account
+          - link "Giỏ hàng, 2 sản phẩm" [ref=f15e16] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f15e17]: Giỏ
+            - generic [ref=f15e18]: "2"
+      - navigation "Điều hướng cửa hàng" [ref=f15e20]:
+        - link "Sản phẩm" [ref=f15e21] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=f15e22] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=f15e23] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Giới thiệu" [ref=f15e24] [cursor=pointer]:
+          - /url: /about
+    - main [ref=f15e25]:
+      - generic [ref=f15e28]:
+        - generic [ref=f15e29]:
+          - generic [ref=f15e30]:
+            - generic [aria-hidden] [ref=f15e31]: "N"
+            - generic [ref=f15e32]:
+              - heading "Tài khoản" [level=1] [ref=f15e33]
+              - paragraph [ref=f15e34]: Nguyễn Minh Quân · Gốm Men Lam Bát Tràng
+          - generic [ref=f15e35]:
+            - link "Đơn hàng 1" [ref=f15e36] [cursor=pointer]:
+              - /url: /orders
+              - generic [ref=f15e37]: Đơn hàng
+              - generic [ref=f15e38]: "1"
+            - button "Đăng xuất" [ref=f15e39] [cursor=pointer]
+        - generic [ref=f15e41]:
+          - tablist "Danh mục tài khoản" [ref=f15e43]:
+            - tab "Hồ sơ" [ref=f15e44] [cursor=pointer]
+            - tab "Thông báo 44" [selected] [ref=f15e46] [cursor=pointer]:
+              - generic [ref=f15e47]: Thông báo
+              - generic [ref=f15e48]: "44"
+            - tab "Sổ địa chỉ 1" [ref=f15e49] [cursor=pointer]:
+              - generic [ref=f15e50]: Sổ địa chỉ
+              - generic [ref=f15e51]: "1"
+            - tab "Mã giảm giá 0" [ref=f15e52] [cursor=pointer]:
+              - generic [ref=f15e53]: Mã giảm giá
+              - generic [ref=f15e54]: "0"
+            - tab "Yêu thích 0" [ref=f15e55] [cursor=pointer]:
+              - generic [ref=f15e56]: Yêu thích
+              - generic [ref=f15e57]: "0"
+          - tabpanel "Thông báo 44" [ref=f15e58]:
+            - generic [ref=f15e59]:
+              - generic [ref=f15e60]:
+                - heading "Thông báo" [level=2] [ref=f15e61]
+                - paragraph [ref=f15e62]: Bạn có 44 thông báo chưa đọc.
+              - generic [ref=f15e63]:
+                - button "Làm mới" [ref=f15e64] [cursor=pointer]
+                - button "Đánh dấu tất cả đã đọc" [ref=f15e66] [cursor=pointer]
+            - generic [ref=f15e68]:
+              - list "Danh sách thông báo" [ref=f15e70]:
+                - listitem [ref=f15e71]:
+                  - generic [ref=f15e72]:
+                    - generic [ref=f15e73]:
+                      - generic "Chưa đọc" [ref=f15e74]
+                      - generic [ref=f15e75]: Đơn hàng
+                      - generic [ref=f15e77]: Chưa đọc
+                      - generic [ref=f15e78]: · 13:29, 02/12/2026
+                    - paragraph [ref=f15e79]: Đơn hàng NM-20261202-291FA3BA đang chuẩn bị
+                    - paragraph [ref=f15e80]: Người bán đang chuẩn bị đơn hàng NM-20261202-291FA3BA.
+                  - generic [ref=f15e81]:
+                    - link "Xem chi tiết" [ref=f15e82] [cursor=pointer]:
+                      - /url: /orders/c440a4b1-bfc3-40a9-871e-85c261086dac
+                    - button "Đánh dấu đã đọc" [ref=f15e83] [cursor=pointer]
+                - listitem [ref=f15e84]:
+                  - generic [ref=f15e85]:
+                    - generic [ref=f15e86]:
+                      - generic "Chưa đọc" [ref=f15e87]
+                      - generic [ref=f15e88]: Đơn hàng
+                      - generic [ref=f15e90]: Chưa đọc
+                      - generic [ref=f15e91]: · 13:25, 02/12/2026
+                    - paragraph [ref=f15e92]: Đã đặt hàng (thanh toán khi nhận hàng)
+                    - paragraph [ref=f15e93]: Đã đặt đơn hàng NM-20261202-291FA3BA với hình thức thanh toán khi nhận hàng, tổng thanh toán 799.500₫.
+                  - generic [ref=f15e94]:
+                    - link "Xem chi tiết" [ref=f15e95] [cursor=pointer]:
+                      - /url: /orders/c440a4b1-bfc3-40a9-871e-85c261086dac
+                    - button "Đánh dấu đã đọc" [ref=f15e96] [cursor=pointer]
+                - listitem [ref=f15e97]:
+                  - generic [ref=f15e98]:
+                    - generic [ref=f15e99]:
+                      - generic "Chưa đọc" [ref=f15e100]
+                      - generic [ref=f15e101]: Đơn hàng
+                      - generic [ref=f15e103]: Chưa đọc
+                      - generic [ref=f15e104]: · 13:25, 02/12/2026
+                    - paragraph [ref=f15e105]: Đơn hàng NM-20261202-291FA3BA đã được xác nhận
+                    - paragraph [ref=f15e106]: "Đơn hàng NM-20261202-291FA3BA đã xác nhận (thanh toán khi nhận hàng: 799.500₫) và đang chờ cửa hàng chuẩn bị."
+                  - generic [ref=f15e107]:
+                    - link "Xem chi tiết" [ref=f15e108] [cursor=pointer]:
+                      - /url: /orders/c440a4b1-bfc3-40a9-871e-85c261086dac
+                    - button "Đánh dấu đã đọc" [ref=f15e109] [cursor=pointer]
+                - listitem [ref=f15e110]:
+                  - generic [ref=f15e111]:
+                    - generic [ref=f15e112]:
+                      - generic "Chưa đọc" [ref=f15e113]
+                      - generic [ref=f15e114]: Đơn hàng
+                      - generic [ref=f15e116]: Chưa đọc
+                      - generic [ref=f15e117]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e118]: Đơn hàng NM-20261202-8D30FDC6 đã hoàn tất trả hàng/hoàn tiền
+                    - paragraph [ref=f15e119]: "Yêu cầu trả hàng cho đơn NM-20261202-8D30FDC6 đã được hoàn tiền. Vui lòng kiểm tra thông tin tài khoản nhận hoàn tiền. Lý do: Đã hoàn tất hoàn tiền và xử lý trả hàng."
+                  - button "Đánh dấu đã đọc" [ref=f15e121] [cursor=pointer]
+                - listitem [ref=f15e122]:
+                  - generic [ref=f15e123]:
+                    - generic [ref=f15e124]:
+                      - generic "Chưa đọc" [ref=f15e125]
+                      - generic [ref=f15e126]: Đơn hàng
+                      - generic [ref=f15e128]: Chưa đọc
+                      - generic [ref=f15e129]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e130]: Đã hoàn tiền
+                    - paragraph [ref=f15e131]: "Đã xử lý khoản hoàn tiền 427.000₫ (mã hoàn tiền: 98b05a4e-a314-4137-b728-d7129629476a). Lý do: Order return refund"
+                  - button "Đánh dấu đã đọc" [ref=f15e133] [cursor=pointer]
+                - listitem [ref=f15e134]:
+                  - generic [ref=f15e135]:
+                    - generic [ref=f15e136]:
+                      - generic "Chưa đọc" [ref=f15e137]
+                      - generic [ref=f15e138]: Đơn hàng
+                      - generic [ref=f15e140]: Chưa đọc
+                      - generic [ref=f15e141]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e142]: Đơn hàng NM-20261202-8D30FDC6 đã hoàn về kho
+                    - paragraph [ref=f15e143]: "Đơn hàng NM-20261202-8D30FDC6 đã chuyển sang trạng thái hoàn về kho. Lý do: Cửa hàng xác nhận hoàn tiền ngay cho khách hàng."
+                  - button "Đánh dấu đã đọc" [ref=f15e145] [cursor=pointer]
+                - listitem [ref=f15e146]:
+                  - generic [ref=f15e147]:
+                    - generic [ref=f15e148]:
+                      - generic "Chưa đọc" [ref=f15e149]
+                      - generic [ref=f15e150]: Đơn hàng
+                      - generic [ref=f15e152]: Chưa đọc
+                      - generic [ref=f15e153]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e154]: Đơn NM-20261202-8D30FDC6 đang xử lý hoàn tiền
+                    - paragraph [ref=f15e155]: "Yêu cầu trả hàng cho đơn NM-20261202-8D30FDC6 đã được chấp thuận, khoản hoàn đang được xử lý. Lý do: Cửa hàng xác nhận hoàn tiền ngay cho khách hàng."
+                  - button "Đánh dấu đã đọc" [ref=f15e157] [cursor=pointer]
+                - listitem [ref=f15e158]:
+                  - generic [ref=f15e159]:
+                    - generic [ref=f15e160]:
+                      - generic "Chưa đọc" [ref=f15e161]
+                      - generic [ref=f15e162]: Đơn hàng
+                      - generic [ref=f15e164]: Chưa đọc
+                      - generic [ref=f15e165]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e166]: Đã gửi yêu cầu trả hàng/hoàn tiền đơn hàng NM-20261202-8D30FDC6
+                    - paragraph [ref=f15e167]: "Yêu cầu trả hàng/hoàn tiền cho đơn hàng NM-20261202-8D30FDC6 đã gửi đến cửa hàng và đang chờ phản hồi. Lý do: Sản phẩm bị lỗi đường may bo gấu, yêu cầu hoàn tiền. Hạn xử lý: 05/12/2026 08:02 (GMT+7)."
+                  - button "Đánh dấu đã đọc" [ref=f15e169] [cursor=pointer]
+                - listitem [ref=f15e170]:
+                  - generic [ref=f15e171]:
+                    - generic [ref=f15e172]:
+                      - generic "Chưa đọc" [ref=f15e173]
+                      - generic [ref=f15e174]: Đơn hàng
+                      - generic [ref=f15e176]: Chưa đọc
+                      - generic [ref=f15e177]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e178]: Đơn hàng NM-20261202-8D30FDC6 đang được giao
+                    - paragraph [ref=f15e179]: "Đơn hàng NM-20261202-8D30FDC6 đã được bàn giao cho Giao Hàng Nhanh (mã vận đơn: GHN-6D007D82D4D9)."
+                  - button "Đánh dấu đã đọc" [ref=f15e181] [cursor=pointer]
+                - listitem [ref=f15e182]:
+                  - generic [ref=f15e183]:
+                    - generic [ref=f15e184]:
+                      - generic "Chưa đọc" [ref=f15e185]
+                      - generic [ref=f15e186]: Đơn hàng
+                      - generic [ref=f15e188]: Chưa đọc
+                      - generic [ref=f15e189]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e190]: Đơn hàng NM-20261202-8D30FDC6 đã giao thành công
+                    - paragraph [ref=f15e191]: Đơn hàng NM-20261202-8D30FDC6 (mã vận đơn GHN-6D007D82D4D9) đã giao thành công. Vui lòng kiểm tra và xác nhận đã nhận hàng.
+                  - button "Đánh dấu đã đọc" [ref=f15e193] [cursor=pointer]
+                - listitem [ref=f15e194]:
+                  - generic [ref=f15e195]:
+                    - generic [ref=f15e196]:
+                      - generic "Chưa đọc" [ref=f15e197]
+                      - generic [ref=f15e198]: Đơn hàng
+                      - generic [ref=f15e200]: Chưa đọc
+                      - generic [ref=f15e201]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e202]: Đơn hàng NM-20261202-8D30FDC6 đang chuẩn bị
+                    - paragraph [ref=f15e203]: Người bán đang chuẩn bị đơn hàng NM-20261202-8D30FDC6.
+                  - button "Đánh dấu đã đọc" [ref=f15e205] [cursor=pointer]
+                - listitem [ref=f15e206]:
+                  - generic [ref=f15e207]:
+                    - generic [ref=f15e208]:
+                      - generic "Chưa đọc" [ref=f15e209]
+                      - generic [ref=f15e210]: Đơn hàng
+                      - generic [ref=f15e212]: Chưa đọc
+                      - generic [ref=f15e213]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e214]: Đơn hàng NM-20261202-8D30FDC6 đã được xác nhận
+                    - paragraph [ref=f15e215]: Đơn hàng NM-20261202-8D30FDC6 đã xác nhận (chuyển khoản VietQR, tổng thanh toán 427.000₫) và đang chờ cửa hàng chuẩn bị.
+                  - button "Đánh dấu đã đọc" [ref=f15e217] [cursor=pointer]
+                - listitem [ref=f15e218]:
+                  - generic [ref=f15e219]:
+                    - generic [ref=f15e220]:
+                      - generic "Chưa đọc" [ref=f15e221]
+                      - generic [ref=f15e222]: Đơn hàng
+                      - generic [ref=f15e224]: Chưa đọc
+                      - generic [ref=f15e225]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e226]: Đã thanh toán đơn hàng
+                    - paragraph [ref=f15e227]: "Đã thanh toán 427.000₫ qua chuyển khoản VietQR (mã giao dịch: SEED-PAY-7bae7015-7998-4575-9425-cea4b4ac5bd4)."
+                  - button "Đánh dấu đã đọc" [ref=f15e229] [cursor=pointer]
+                - listitem [ref=f15e230]:
+                  - generic [ref=f15e231]:
+                    - generic [ref=f15e232]:
+                      - generic "Chưa đọc" [ref=f15e233]
+                      - generic [ref=f15e234]: Đơn hàng
+                      - generic [ref=f15e236]: Chưa đọc
+                      - generic [ref=f15e237]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e238]: Đã đặt đơn hàng NM-20261202-8D30FDC6
+                    - paragraph [ref=f15e239]: Đã tạo đơn hàng NM-20261202-8D30FDC6 (chuyển khoản VietQR), tổng thanh toán 427.000₫. Vui lòng hoàn tất thanh toán để xác nhận đơn hàng.
+                  - button "Đánh dấu đã đọc" [ref=f15e241] [cursor=pointer]
+                - listitem [ref=f15e242]:
+                  - generic [ref=f15e243]:
+                    - generic [ref=f15e244]:
+                      - generic "Chưa đọc" [ref=f15e245]
+                      - generic [ref=f15e246]: Đơn hàng
+                      - generic [ref=f15e248]: Chưa đọc
+                      - generic [ref=f15e249]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e250]: Đã gửi yêu cầu trả hàng/hoàn tiền đơn hàng NM-20261202-9F73A5B4
+                    - paragraph [ref=f15e251]: "Yêu cầu trả hàng/hoàn tiền cho đơn hàng NM-20261202-9F73A5B4 đã gửi đến cửa hàng và đang chờ phản hồi. Lý do: Cần đổi size từ M sang L vì hơi kích vai. Hạn xử lý: 05/12/2026 08:02 (GMT+7)."
+                  - button "Đánh dấu đã đọc" [ref=f15e253] [cursor=pointer]
+                - listitem [ref=f15e254]:
+                  - generic [ref=f15e255]:
+                    - generic [ref=f15e256]:
+                      - generic "Chưa đọc" [ref=f15e257]
+                      - generic [ref=f15e258]: Đơn hàng
+                      - generic [ref=f15e260]: Chưa đọc
+                      - generic [ref=f15e261]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e262]: "Cập nhật vận chuyển: Giao thành công"
+                    - paragraph [ref=f15e263]: "Vận đơn GHN-6D007D82D4D9 (Giao Hàng Nhanh) cập nhật trạng thái: Giao thành công. Giao hàng thành công (đơn mẫu)."
+                  - button "Đánh dấu đã đọc" [ref=f15e265] [cursor=pointer]
+                - listitem [ref=f15e266]:
+                  - generic [ref=f15e267]:
+                    - generic [ref=f15e268]:
+                      - generic "Chưa đọc" [ref=f15e269]
+                      - generic [ref=f15e270]: Đơn hàng
+                      - generic [ref=f15e272]: Chưa đọc
+                      - generic [ref=f15e273]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e274]: Đơn hàng NM-20261202-9F73A5B4 đang được giao
+                    - paragraph [ref=f15e275]: "Đơn hàng NM-20261202-9F73A5B4 đã được bàn giao cho Giao Hàng Nhanh (mã vận đơn: GHN-B428AFD13DF4)."
+                  - button "Đánh dấu đã đọc" [ref=f15e277] [cursor=pointer]
+                - listitem [ref=f15e278]:
+                  - generic [ref=f15e279]:
+                    - generic [ref=f15e280]:
+                      - generic "Chưa đọc" [ref=f15e281]
+                      - generic [ref=f15e282]: Đơn hàng
+                      - generic [ref=f15e284]: Chưa đọc
+                      - generic [ref=f15e285]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e286]: Đơn hàng NM-20261202-9F73A5B4 đã giao thành công
+                    - paragraph [ref=f15e287]: Đơn hàng NM-20261202-9F73A5B4 (mã vận đơn GHN-B428AFD13DF4) đã giao thành công. Vui lòng kiểm tra và xác nhận đã nhận hàng.
+                  - button "Đánh dấu đã đọc" [ref=f15e289] [cursor=pointer]
+                - listitem [ref=f15e290]:
+                  - generic [ref=f15e291]:
+                    - generic [ref=f15e292]:
+                      - generic "Chưa đọc" [ref=f15e293]
+                      - generic [ref=f15e294]: Đơn hàng
+                      - generic [ref=f15e296]: Chưa đọc
+                      - generic [ref=f15e297]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e298]: Đơn hàng NM-20261202-9F73A5B4 đang chuẩn bị
+                    - paragraph [ref=f15e299]: Người bán đang chuẩn bị đơn hàng NM-20261202-9F73A5B4.
+                  - button "Đánh dấu đã đọc" [ref=f15e301] [cursor=pointer]
+                - listitem [ref=f15e302]:
+                  - generic [ref=f15e303]:
+                    - generic [ref=f15e304]:
+                      - generic "Chưa đọc" [ref=f15e305]
+                      - generic [ref=f15e306]: Đơn hàng
+                      - generic [ref=f15e308]: Chưa đọc
+                      - generic [ref=f15e309]: · 08:02, 02/12/2026
+                    - paragraph [ref=f15e310]: Đơn hàng NM-20261202-9F73A5B4 đã được xác nhận
+                    - paragraph [ref=f15e311]: Đơn hàng NM-20261202-9F73A5B4 đã xác nhận (chuyển khoản VietQR, tổng thanh toán 247.000₫) và đang chờ cửa hàng chuẩn bị.
+                  - button "Đánh dấu đã đọc" [ref=f15e313] [cursor=pointer]
+              - button "Xem thêm thông báo" [ref=f15e315] [cursor=pointer]
+    - contentinfo [ref=f15e316]:
+      - generic [ref=f15e317]:
+        - generic [ref=f15e318]:
+          - paragraph [ref=f15e319]: Gốm Men Lam Bát Tràng
+          - paragraph [ref=f15e320]: Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng
+        - generic [ref=f15e321]:
+          - paragraph [ref=f15e322]: Cửa hàng
+          - link "Sản phẩm" [ref=f15e323] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f15e324] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f15e325] [cursor=pointer]:
+            - /url: /vouchers
+        - generic [ref=f15e326]:
+          - paragraph [ref=f15e327]: Thông tin
+          - link "Giới thiệu" [ref=f15e328] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f15e329] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f15e330]:
+          - paragraph [ref=f15e331]: Khách hàng
+          - link "Giỏ hàng" [ref=f15e332] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f15e333] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f15e334] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f15e335] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f15e337]:
+        - generic [ref=f15e338]: © Gốm Men Lam Bát Tràng
+        - generic [ref=f15e339]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f15e340] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f15e342] [cursor=pointer]
+  - alert [ref=f15e346]

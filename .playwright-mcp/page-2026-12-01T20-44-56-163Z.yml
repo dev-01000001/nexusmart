@@ -1,0 +1,82 @@
+- generic [ref=f1e2]:
+  - banner [ref=f1e3]:
+    - generic [ref=f1e4]:
+      - link "Gốm Men Lam Bát Tràng" [ref=f1e5] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f1e9]:
+        - button "Tìm kiếm tại Gốm Men Lam Bát Tràng" [ref=f1e10] [cursor=pointer]
+        - link "Giỏ hàng" [ref=f1e11] [cursor=pointer]:
+          - /url: /cart
+        - button "Mở trình đơn cửa hàng" [ref=f1e12] [cursor=pointer]
+  - main [ref=f1e13]:
+    - generic [ref=f1e15]:
+      - region "Kết quả cho “binh hao”" [ref=f1e16]:
+        - heading "Kết quả cho “binh hao”" [level=1] [ref=f1e18]
+        - search "Tìm kiếm tại Gốm Men Lam Bát Tràng" [ref=f1e21]:
+          - generic [ref=f1e22]: Tìm kiếm sản phẩm tại Gốm Men Lam Bát Tràng
+          - generic [ref=f1e23]:
+            - combobox "Tìm kiếm sản phẩm tại Gốm Men Lam Bát Tràng" [ref=f1e24]: binh hao
+            - generic [ref=f1e25]:
+              - button "Xóa từ khóa" [ref=f1e26] [cursor=pointer]
+              - button "Mở hộp thoại tìm nhanh tại Gốm Men Lam Bát Tràng" [ref=f1e27] [cursor=pointer]
+          - button "Tìm kiếm" [ref=f1e28] [cursor=pointer]
+      - generic [ref=f1e30]:
+        - region "Bộ lọc và sắp xếp" [ref=f1e31]:
+          - generic [ref=f1e32]:
+            - button "Bộ lọc 1" [ref=f1e33] [cursor=pointer]:
+              - generic [ref=f1e34]: Bộ lọc
+              - generic [ref=f1e35]: "1"
+            - generic [ref=f1e36]: 0 kết quả
+          - generic [ref=f1e37]:
+            - generic [ref=f1e38]: Sắp xếp
+            - combobox "Sắp xếp kết quả" [ref=f1e39] [cursor=pointer]
+            - combobox [aria-hidden] [ref=f1e40]
+        - generic [ref=f1e41]:
+          - button "Bỏ lọc từ khóa binh hao" [ref=f1e42] [cursor=pointer]:
+            - generic [ref=f1e43]: “binh hao”
+          - button "Bỏ lọc đánh giá Từ 4★" [ref=f1e44] [cursor=pointer]:
+            - generic [ref=f1e45]: Từ 4★
+          - button "Xóa tất cả" [ref=f1e46] [cursor=pointer]
+        - generic [ref=f1e48]:
+          - heading "Không tìm thấy sản phẩm phù hợp" [level=3] [ref=f1e55]
+          - paragraph [ref=f1e56]: Thử đổi từ khóa ngắn hơn hoặc bỏ bớt bộ lọc.
+          - generic [ref=f1e58]:
+            - button "Xóa bộ lọc" [ref=f1e59] [cursor=pointer]
+            - link "Tất cả sản phẩm" [ref=f1e60] [cursor=pointer]:
+              - /url: /products
+  - contentinfo [ref=f1e61]:
+    - generic [ref=f1e62]:
+      - generic [ref=f1e63]:
+        - paragraph [ref=f1e64]: Gốm Men Lam Bát Tràng
+        - paragraph [ref=f1e65]: Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng
+      - generic [ref=f1e66]:
+        - paragraph [ref=f1e67]: Cửa hàng
+        - link "Sản phẩm" [ref=f1e68] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=f1e69] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=f1e70] [cursor=pointer]:
+          - /url: /vouchers
+      - generic [ref=f1e71]:
+        - paragraph [ref=f1e72]: Thông tin
+        - link "Giới thiệu" [ref=f1e73] [cursor=pointer]:
+          - /url: /about
+        - link "Chính sách" [ref=f1e74] [cursor=pointer]:
+          - /url: /policies
+      - generic [ref=f1e75]:
+        - paragraph [ref=f1e76]: Khách hàng
+        - link "Giỏ hàng" [ref=f1e77] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=f1e78] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=f1e79] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=f1e80] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=f1e82]:
+      - generic [ref=f1e83]: © Gốm Men Lam Bát Tràng
+      - generic [ref=f1e84]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=f1e85] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=f1e87] [cursor=pointer]

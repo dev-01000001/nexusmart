@@ -1,0 +1,546 @@
+- generic:
+  - generic:
+    - generic:
+      - generic [aria-hidden]:
+        - banner:
+          - generic:
+            - button
+            - link:
+              - /url: /admin
+              - generic: NexusMart
+              - generic: Quản trị
+          - generic:
+            - button:
+              - generic: Tìm kiếm hoặc thao tác…
+              - generic: ⌘K
+          - generic:
+            - button:
+              - generic: QN
+              - generic: Quản trị viên cấp cao NexusMart
+        - generic:
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - navigation:
+                    - generic:
+                      - generic: Điều hành
+                      - generic:
+                        - list:
+                          - listitem:
+                            - link:
+                              - /url: /admin
+                              - generic: Tổng quan
+                          - listitem:
+                            - link:
+                              - /url: /admin/shops
+                              - generic: Duyệt cửa hàng
+                              - generic: "6"
+                          - listitem:
+                            - link:
+                              - /url: /admin/moderation
+                              - generic: Kiểm duyệt sản phẩm
+                              - generic: "2972"
+                          - listitem:
+                            - link:
+                              - /url: /admin/disputes
+                              - generic: Khiếu nại
+                              - generic: "6"
+                    - generic:
+                      - generic: Kinh doanh
+                      - generic:
+                        - list:
+                          - listitem:
+                            - link:
+                              - /url: /admin/sites
+                              - generic: Website cửa hàng
+                          - listitem:
+                            - link:
+                              - /url: /admin/flash-sale
+                              - generic: Flash Sale
+                    - generic:
+                      - generic: Hệ thống
+                      - generic:
+                        - list:
+                          - listitem:
+                            - link:
+                              - /url: /admin/reconciliation
+                              - generic: Đối soát & sổ cái
+                          - listitem:
+                            - link:
+                              - /url: /admin/settings
+                              - generic: Cài đặt nền tảng
+                          - listitem:
+                            - link:
+                              - /url: /admin/audit-log
+                              - generic: Nhật ký hoạt động
+          - main:
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic:
+                        - heading [level=1]: Khiếu nại & trả hàng/hoàn tiền
+                      - generic: Xem chứng từ của khách hàng và cửa hàng, phân xử hoàn tiền hoặc trả hàng.
+                  - generic:
+                    - button:
+                      - generic: Làm mới
+                - generic:
+                  - generic:
+                    - generic: Hồ sơ trong bộ lọc
+                    - generic: "123"
+                  - generic:
+                    - generic: Cần phân xử
+                    - generic: "6"
+                  - generic:
+                    - generic: Chờ bằng chứng
+                    - generic: "0"
+                - generic:
+                  - generic:
+                    - tablist:
+                      - tab [selected]:
+                        - generic: Tất cả
+                        - generic: "123"
+                      - tab:
+                        - generic: Cần phân xử
+                        - generic: "6"
+                      - tab:
+                        - generic: Cần bổ sung bằng chứng
+                        - generic: "0"
+                      - tab:
+                        - generic: Chờ cửa hàng phản hồi
+                      - tab:
+                        - generic: Chờ gửi trả hàng
+                      - tab:
+                        - generic: Cửa hàng đã nhận
+                      - tab:
+                        - generic: Đang hoàn tiền
+                      - tab:
+                        - generic: Đã hoàn tiền
+                      - tab:
+                        - generic: Đã đóng
+                    - generic:
+                      - generic:
+                        - searchbox
+                      - generic:
+                        - generic:
+                          - generic: J
+                          - generic: K
+                          - generic: chuyển hồ sơ
+                        - generic: 123 hồ sơ
+                    - generic:
+                      - generic:
+                        - table:
+                          - rowgroup:
+                            - row:
+                              - columnheader: Đơn hàng
+                              - columnheader: Trạng thái
+                              - columnheader: Lý do / khiếu nại
+                              - columnheader: Hoàn dự kiến
+                              - columnheader: Tạo lúc
+                              - columnheader: Thao tác
+                          - rowgroup:
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-FF542E66
+                                - generic: b9b44e92-0aa
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Sản phẩm sai kích cỡ cần đổi trả hoàn tiền
+                              - cell:
+                                - generic: 205.000₫
+                              - cell: 13:19 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-12250DC7
+                                - generic: 1c94d5d8-c6b
+                              - cell:
+                                - generic: Đã đóng
+                              - cell:
+                                - generic: Sản phẩm còn nguyên tem mác, đề nghị quản trị viên xem xét phân xử
+                              - cell:
+                                - generic: 256.500₫
+                              - cell: 13:19 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-FE695E9D
+                                - generic: d7389e20-4da
+                              - cell:
+                                - generic: Chờ gửi trả hàng
+                              - cell:
+                                - generic: Sản phẩm giao sai kích cỡ, yêu cầu đổi trả E2E mx5qjqugi5ijqp
+                              - cell:
+                                - generic: 256.500₫
+                              - cell: 13:19 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-E6F64960
+                                - generic: e235fdf0-7f7
+                              - cell:
+                                - generic: Đang khiếu nại
+                              - cell:
+                                - generic: w3b45 escalate large return
+                              - cell:
+                                - generic: 6.522.000₫
+                              - cell: 13:16 02/12
+                              - cell:
+                                - button: Phân xử
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-D3D3179D
+                                - generic: 1fa887dd-b47
+                              - cell:
+                                - generic: Đã đóng
+                              - cell:
+                                - generic: w3b45 escalate to cskh
+                              - cell:
+                                - generic: 142.000₫
+                              - cell: 13:15 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-35ADBD53
+                                - generic: a4cf20d3-f03
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Đổi trả sau khi đã nhận hàng
+                              - cell:
+                                - generic: 134.000₫
+                              - cell: 13:15 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-C506536F
+                                - generic: 01875568-195
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Hoàn hàng có P_shop và S_shop
+                              - cell:
+                                - generic: 207.000₫
+                              - cell: 13:09 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-E473B6FA
+                                - generic: 98eef3fc-9b3
+                              - cell:
+                                - generic: Chờ cửa hàng phản hồi
+                              - cell:
+                                - generic: San pham bi loi duong may
+                              - cell:
+                                - generic: 274.000₫
+                              - cell: 13:08 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-537525E5
+                                - generic: 8a9b06ce-805
+                              - cell:
+                                - generic: Cửa hàng đã nhận
+                              - cell:
+                                - generic: Sai kích cỡ
+                              - cell:
+                                - generic: 274.000₫
+                              - cell: 13:07 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-E36F67CD
+                                - generic: cceb8af4-115
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: stale cancel event while carrier still delivering
+                              - cell:
+                                - generic: 242.000₫
+                              - cell: 13:06 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-A9F09D69
+                                - generic: 8bd16617-63c
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Thất lạc kiện hoàn
+                              - cell:
+                                - generic: 242.000₫
+                              - cell: 13:06 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-69083A6B
+                                - generic: d025d560-ff9
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Không giao được hàng hoàn, trả lại người mua
+                              - cell:
+                                - generic: 232.000₫
+                              - cell: 13:05 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-6D558A58
+                                - generic: 711125c3-a11
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Sản phẩm hỏng khi mở hộp
+                              - cell:
+                                - generic: 204.000₫
+                              - cell: 13:05 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-8425CB57
+                                - generic: 1e600c2b-af2
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Thiếu phụ kiện nhỏ
+                              - cell:
+                                - generic: 322.000₫
+                              - cell: 13:05 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-2D75EDE0
+                                - generic: 798063ea-aa6
+                              - cell:
+                                - generic: Đã đóng
+                              - cell:
+                                - generic: Đề nghị sàn xem xét lại
+                              - cell:
+                                - generic: 272.000₫
+                              - cell: 13:05 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-D15C42AC
+                                - generic: 0f962c20-27e
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Sản phẩm bị móp góc
+                              - cell:
+                                - generic: 422.000₫
+                              - cell: 13:05 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-A6F7DE56
+                                - generic: bb000570-2d8
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Bổ sung hình ảnh tem size thực tế không khớp đơn hàng
+                              - cell:
+                                - generic: 332.000₫
+                              - cell: 13:05 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-A2AD0041
+                                - generic: 506f9cda-e71
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Sản phẩm có vết rách ở đường may cổ áo
+                              - cell:
+                                - generic: 302.000₫
+                              - cell: 13:05 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-4F0983E1
+                                - generic: 0a2bebc4-3ca
+                              - cell:
+                                - generic: Chờ cửa hàng phản hồi
+                              - cell:
+                                - generic: Defective item
+                              - cell:
+                                - generic: 164.000₫
+                              - cell: 13:05 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                            - row:
+                              - cell:
+                                - generic: Đơn NM-20261202-5B20B99A
+                                - generic: 94d8ec02-e0c
+                              - cell:
+                                - generic: Đã hoàn tiền
+                              - cell:
+                                - generic: Sản phẩm sai kích cỡ cần đổi trả hoàn tiền
+                              - cell:
+                                - generic: 205.000₫
+                              - cell: 12:49 02/12
+                              - cell:
+                                - button: Xem chi tiết
+                  - generic:
+                    - generic: Trang 1 / 7 (123 hồ sơ)
+                    - generic:
+                      - button [disabled]:
+                        - generic: Trang trước
+                      - button:
+                        - generic: Trang sau
+        - generic:
+          - heading [level=2]: Tìm kiếm hoặc mở thao tác nhanh
+          - paragraph: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+      - dialog "Đơn NM-20261202-E6F64960" [ref=f23e507]:
+        - generic [ref=f23e508]:
+          - generic [ref=f23e509]:
+            - heading "Đơn NM-20261202-E6F64960" [level=2] [ref=f23e510]
+            - generic [ref=f23e511]: Đang khiếu nại
+          - generic [ref=f23e513]:
+            - paragraph [ref=f23e514]: Mã yêu cầu e235fdf0-7f7 · Tạo lúc 13:16, 02/12/2026
+            - generic [ref=f23e515]:
+              - button "Hồ sơ trước (K)" [active] [ref=f23e516] [cursor=pointer]
+              - button "Hồ sơ tiếp theo (J)" [ref=f23e517] [cursor=pointer]
+        - generic [ref=f23e518]:
+          - generic [ref=f23e519]:
+            - generic [ref=f23e520]:
+              - term [ref=f23e521]: Số tiền hoàn dự kiến
+              - definition [ref=f23e522]:
+                - generic [ref=f23e523]: 6.522.000₫
+            - generic [ref=f23e525]:
+              - term [ref=f23e526]: Phí hoàn hàng
+              - definition [ref=f23e527]: Chưa ấn định
+            - generic [ref=f23e528]:
+              - term [ref=f23e529]: Khách hàng
+              - definition [ref=f23e530]: 7f016f4d-73b
+            - generic [ref=f23e531]:
+              - term [ref=f23e532]: Cửa hàng
+              - definition [ref=f23e533]: b811b85c-564
+            - generic [ref=f23e534]:
+              - term [ref=f23e535]: Tình trạng hàng trả
+              - definition [ref=f23e536]: Chưa nhận hàng trả
+            - generic [ref=f23e537]:
+              - term [ref=f23e538]: Hạn xử lý
+              - definition [ref=f23e539]: Chưa có
+          - generic [ref=f23e540]:
+            - generic [ref=f23e541]:
+              - heading "Sản phẩm trong đơn hàng" [level=3] [ref=f23e542]
+              - generic [ref=f23e543]: 1 dòng · Tổng đơn 6.522.000₫
+            - list [ref=f23e544]:
+              - listitem [ref=f23e545]:
+                - generic [ref=f23e546]:
+                  - generic [ref=f23e547]: W3B2 A7 Large Refund Item
+                  - generic [ref=f23e548]:
+                    - generic [ref=f23e549]: "Phân loại: Default Variant"
+                    - generic [ref=f23e550]: "Số lượng: 1"
+                    - generic [ref=f23e551]: "Đơn giá: 6.500.000₫"
+                - generic [ref=f23e552]: 6.500.000₫
+          - generic [ref=f23e553]:
+            - generic [ref=f23e554]:
+              - generic [ref=f23e555]: Lý do khách hàng yêu cầu trả hàng
+              - paragraph [ref=f23e556]: w3b45 large return refund test
+            - generic [ref=f23e557]:
+              - generic [ref=f23e558]: Phản hồi từ cửa hàng
+              - paragraph [ref=f23e559]: w3b45 seller reject large return
+            - generic [ref=f23e560]:
+              - generic [ref=f23e561]: Nội dung khiếu nại lên nền tảng
+              - paragraph [ref=f23e562]: w3b45 escalate large return
+            - generic [ref=f23e563]:
+              - generic [ref=f23e564]: Ghi chú quản trị viên
+              - paragraph [ref=f23e565]: w3b45 cskh large return refund
+          - generic [ref=f23e566]:
+            - generic [ref=f23e567]:
+              - generic [ref=f23e568]: Bằng chứng khách hàng (0)
+              - paragraph [ref=f23e569]: Chưa đính kèm bằng chứng.
+            - generic [ref=f23e570]:
+              - generic [ref=f23e571]: Bằng chứng cửa hàng (0)
+              - paragraph [ref=f23e572]: Chưa đính kèm bằng chứng.
+          - generic [ref=f23e573]:
+            - heading "Diễn biến xử lý" [level=3] [ref=f23e574]
+            - list [ref=f23e575]:
+              - listitem [ref=f23e577]:
+                - generic [ref=f23e579]:
+                  - generic [ref=f23e580]: Chờ cửa hàng phản hồi
+                  - time [ref=f23e581]: 13:16 02/12
+                - paragraph [ref=f23e582]: w3b45 large return refund test
+              - listitem [ref=f23e583]:
+                - generic [ref=f23e585]:
+                  - generic [ref=f23e586]: Cửa hàng từ chối
+                  - time [ref=f23e587]: 13:16 02/12
+                - paragraph [ref=f23e588]: w3b45 seller reject large return
+              - listitem [ref=f23e589]:
+                - generic [ref=f23e591]:
+                  - generic [ref=f23e592]: Đang khiếu nại
+                  - time [ref=f23e593]: 13:16 02/12
+                - paragraph [ref=f23e594]: w3b45 escalate large return
+              - listitem [ref=f23e595]:
+                - generic [ref=f23e597]:
+                  - generic [ref=f23e598]: Đang hoàn tiền
+                  - time [ref=f23e599]: 13:16 02/12
+                - paragraph [ref=f23e600]: w3b45 cskh large return refund
+              - listitem [ref=f23e601]:
+                - generic [ref=f23e603]:
+                  - generic [ref=f23e604]: Đang khiếu nại
+                  - time [ref=f23e605]: 13:16 02/12
+                - paragraph [ref=f23e606]: "Yêu cầu phê duyệt hoàn tiền lớn bị từ chối: w3b45 accountant rejects large return refund"
+          - generic [ref=f23e607]:
+            - heading "Quyết định phân xử" [level=3] [ref=f23e608]
+            - radiogroup "Chọn quyết định phân xử trả hàng" [ref=f23e609]:
+              - generic [ref=f23e610] [cursor=pointer]:
+                - radio "Hoàn tiền ngay Tạo lệnh hoàn tiền trực tiếp, không yêu cầu gửi trả hàng." [checked] [ref=f23e611]
+                - radio [checked] [aria-hidden]
+                - generic [ref=f23e614]:
+                  - generic [ref=f23e615]: Hoàn tiền ngay
+                  - generic [ref=f23e616]: Tạo lệnh hoàn tiền trực tiếp, không yêu cầu gửi trả hàng.
+              - generic [ref=f23e617] [cursor=pointer]:
+                - radio "Trả hàng và hoàn tiền Tạo vận đơn hoàn về cửa hàng, hoàn tiền sau khi nhận hàng." [ref=f23e618]
+                - radio [aria-hidden]
+                - generic [ref=f23e619]:
+                  - generic [ref=f23e620]: Trả hàng và hoàn tiền
+                  - generic [ref=f23e621]: Tạo vận đơn hoàn về cửa hàng, hoàn tiền sau khi nhận hàng.
+              - generic [ref=f23e622] [cursor=pointer]:
+                - radio "Yêu cầu bổ sung bằng chứng Gia hạn 3 ngày để khách hàng gửi thêm chứng từ xác minh." [ref=f23e623]
+                - radio [aria-hidden]
+                - generic [ref=f23e624]:
+                  - generic [ref=f23e625]: Yêu cầu bổ sung bằng chứng
+                  - generic [ref=f23e626]: Gia hạn 3 ngày để khách hàng gửi thêm chứng từ xác minh.
+              - generic [ref=f23e627] [cursor=pointer]:
+                - radio "Từ chối khiếu nại Đóng khiếu nại và chuyển đơn về trạng thái Hoàn tất." [ref=f23e628]
+                - radio [aria-hidden]
+                - generic [ref=f23e629]:
+                  - generic [ref=f23e630]: Từ chối khiếu nại
+                  - generic [ref=f23e631]: Đóng khiếu nại và chuyển đơn về trạng thái Hoàn tất.
+            - group [ref=f23e632]:
+              - generic [ref=f23e633]: Bên chịu phí hoàn hàng
+              - combobox "Bên chịu phí hoàn hàng" [ref=f23e634] [cursor=pointer]:
+                - generic: Cửa hàng chịu phí hoàn hàng
+              - combobox [aria-hidden] [ref=f23e635]
+              - paragraph [ref=f23e636]: Lệnh hoàn tiền vượt ngưỡng tự động chuyển phê duyệt 2 người tại mục Đối soát & sổ cái.
+            - group [ref=f23e637]:
+              - generic [ref=f23e638]: Ghi chú phân xử (lưu nhật ký hoạt động)
+              - textbox "Ghi chú phân xử (lưu nhật ký hoạt động)" [ref=f23e639]:
+                - /placeholder: Ghi rõ căn cứ bằng chứng và hướng xử lý...
+            - button "Xác nhận phân xử" [ref=f23e641] [cursor=pointer]
+        - button "Đóng" [ref=f23e642] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert

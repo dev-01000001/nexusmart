@@ -1,0 +1,73 @@
+- generic [ref=f37e3]:
+  - banner [ref=f37e4]:
+    - generic [ref=f37e5]:
+      - button "Mở hoặc thu gọn thanh điều hướng" [ref=f37e6] [cursor=pointer]
+      - link "Người bán" [ref=f37e7] [cursor=pointer]:
+        - /url: /seller
+    - generic [ref=f37e11]:
+      - button "Tìm kiếm nhanh" [ref=f37e12] [cursor=pointer]
+      - button "Trình đơn tài khoản" [ref=f37e13] [cursor=pointer]:
+        - generic [ref=f37e14]: GT
+        - generic [ref=f37e16]: Gốm Men Lam Bát Tràng
+  - main [ref=f37e20]:
+    - generic [ref=f37e22]:
+      - generic [ref=f37e23]:
+        - heading "Trả hàng/Hoàn tiền" [level=1] [ref=f37e27]
+        - generic [ref=f37e28]:
+          - button "Thêm thao tác" [ref=f37e30] [cursor=pointer]
+          - button "Làm mới" [ref=f37e32] [cursor=pointer]
+      - generic [ref=f37e34]:
+        - generic [ref=f37e35]:
+          - tablist "Bộ lọc danh sách" [ref=f37e36]:
+            - tab "Tất cả 1" [selected] [ref=f37e37] [cursor=pointer]:
+              - generic [ref=f37e38]: Tất cả
+              - generic [ref=f37e39]: "1"
+            - tab "Chờ cửa hàng phản hồi 1" [ref=f37e40] [cursor=pointer]:
+              - generic [ref=f37e41]: Chờ cửa hàng phản hồi
+              - generic [ref=f37e42]: "1"
+            - tab "Đang vận chuyển hàng trả 0" [ref=f37e43] [cursor=pointer]:
+              - generic [ref=f37e44]: Đang vận chuyển hàng trả
+              - generic [ref=f37e45]: "0"
+            - tab "Cửa hàng đã nhận 0" [ref=f37e46] [cursor=pointer]:
+              - generic [ref=f37e47]: Cửa hàng đã nhận
+              - generic [ref=f37e48]: "0"
+            - tab "Đang khiếu nại 0" [ref=f37e49] [cursor=pointer]:
+              - generic [ref=f37e50]: Đang khiếu nại
+              - generic [ref=f37e51]: "0"
+            - tab "Hoàn tiền / Đóng 0" [ref=f37e52] [cursor=pointer]:
+              - generic [ref=f37e53]: Hoàn tiền / Đóng
+              - generic [ref=f37e54]: "0"
+          - generic [ref=f37e55]: 1 / 1 yêu cầu
+        - generic [ref=f37e57]:
+          - searchbox "Tìm yêu cầu trả hàng" [ref=f37e60]
+          - generic [ref=f37e62]:
+            - button "NM-20261202-159CA411 Chờ cửa hàng phản hồi 345.000₫ · Một chiếc bát bị lệch men ở đáy, muốn đổi sang bộ khác." [ref=f37e64] [cursor=pointer]:
+              - generic [ref=f37e66]:
+                - generic [ref=f37e67]:
+                  - generic [ref=f37e68]: NM-20261202-159CA411
+                  - generic [ref=f37e69]: Chờ cửa hàng phản hồi
+                - generic [ref=f37e72]:
+                  - generic [ref=f37e73]: 345.000₫
+                  - generic [ref=f37e75]: ·
+                  - generic [ref=f37e76]: Một chiếc bát bị lệch men ở đáy, muốn đổi sang bộ khác.
+            - button "Chi tiết" [ref=f37e78] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - navigation "Điều hướng nhanh di động" [ref=f37e80]:
+    - link "Tổng quan" [ref=f37e81] [cursor=pointer]:
+      - /url: /seller
+    - link "1 Đơn hàng" [ref=f37e87] [cursor=pointer]:
+      - /url: /seller/orders
+      - generic [ref=f37e88]: "1"
+      - generic [ref=f37e93]: Đơn hàng
+    - link "Sản phẩm" [ref=f37e94] [cursor=pointer]:
+      - /url: /seller/products
+    - link "7 Tin nhắn" [ref=f37e101] [cursor=pointer]:
+      - /url: /seller/chat
+      - generic [ref=f37e102]: "7"
+      - generic [ref=f37e106]: Tin nhắn
+    - button "Mở thêm mục quản lý" [ref=f37e107] [cursor=pointer]:
+      - generic [ref=f37e108]: "1"
+      - generic [ref=f37e111]: Thêm
+  - generic [ref=f37e112]:
+    - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f37e113]
+    - paragraph [ref=f37e114]: Nhập tên trang hoặc thao tác trong khu vực làm việc.

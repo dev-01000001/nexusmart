@@ -1,0 +1,190 @@
+- generic [ref=f3e1]:
+  - generic [ref=f3e2]:
+    - banner [ref=f3e3]:
+      - generic [ref=f3e4]:
+        - link "Gốm Men Lam Bát Tràng" [ref=f3e5] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f3e9]:
+          - button "Tìm kiếm tại Gốm Men Lam Bát Tràng" [ref=f3e10] [cursor=pointer]
+          - button "Thông báo, 41 chưa đọc" [ref=f3e101] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e102]: "41"
+          - link "Giỏ hàng, 2 sản phẩm" [ref=f3e103] [cursor=pointer]:
+            - /url: /cart
+            - generic [ref=f3e104]: "2"
+          - button "Mở trình đơn cửa hàng" [ref=f3e13] [cursor=pointer]
+    - main [ref=f3e14]:
+      - generic [ref=f3e105]:
+        - generic [ref=f3e106]:
+          - generic [ref=f3e107]:
+            - generic [ref=f3e108]:
+              - heading "Giỏ hàng" [level=1] [ref=f3e109]
+              - paragraph [ref=f3e110]: 2 sản phẩm tại Gốm Men Lam Bát Tràng
+            - link "Tiếp tục mua sắm" [ref=f3e112] [cursor=pointer]:
+              - /url: /products
+          - generic [ref=f3e113]:
+            - generic [ref=f3e115]:
+              - generic [ref=f3e117] [cursor=pointer]:
+                - checkbox "Chọn tất cả (0/2 sản phẩm)" [active] [ref=f3e257]
+                - generic [ref=f3e119]:
+                  - text: Chọn tất cả (
+                  - generic [ref=f3e120]: 0/2
+                  - text: sản phẩm)
+              - list [ref=f3e122]:
+                - listitem [ref=f3e123]:
+                  - generic [ref=f3e124]:
+                    - checkbox "Chọn Bộ ấm chén gốm mộc pha trà xanh" [ref=f3e258] [cursor=pointer]
+                    - link [ref=f3e127] [cursor=pointer]:
+                      - /url: /products/bo-am-chen-gom-moc-pha-tra
+                      - img "Bộ ấm chén gốm mộc pha trà xanh" [ref=f3e128]
+                  - generic [ref=f3e129]:
+                    - link "Bộ ấm chén gốm mộc pha trà xanh" [ref=f3e130] [cursor=pointer]:
+                      - /url: /products/bo-am-chen-gom-moc-pha-tra
+                    - generic [ref=f3e131]:
+                      - generic [ref=f3e132]: "Màu men: Gốm đất mộc"
+                      - generic [ref=f3e133]: "Quy cách: 1 ấm 280 ml, 2 chén mộc"
+                  - generic [ref=f3e134]:
+                    - generic [ref=f3e135]: 520.000₫
+                    - generic [ref=f3e136]:
+                      - generic "Điều chỉnh số lượng" [ref=f3e137]:
+                        - button "Giảm số lượng Bộ ấm chén gốm mộc pha trà xanh" [ref=f3e138] [cursor=pointer]
+                        - generic [ref=f3e139]: "1"
+                        - button "Tăng số lượng Bộ ấm chén gốm mộc pha trà xanh" [ref=f3e140] [cursor=pointer]
+                      - button "Xóa" [ref=f3e141] [cursor=pointer]
+                - listitem [ref=f3e143]:
+                  - generic [ref=f3e144]:
+                    - checkbox "Chọn Bộ ấm chén gốm mộc pha trà xanh" [ref=f3e259] [cursor=pointer]
+                    - link [ref=f3e147] [cursor=pointer]:
+                      - /url: /products/bo-am-chen-gom-moc-pha-tra
+                      - img "Bộ ấm chén gốm mộc pha trà xanh" [ref=f3e148]
+                  - generic [ref=f3e149]:
+                    - link "Bộ ấm chén gốm mộc pha trà xanh" [ref=f3e150] [cursor=pointer]:
+                      - /url: /products/bo-am-chen-gom-moc-pha-tra
+                    - generic [ref=f3e151]:
+                      - generic [ref=f3e152]: "Màu men: Gốm đất mộc"
+                      - generic [ref=f3e153]: "Quy cách: 1 ấm 280 ml, 4 chén, 1 đĩa đựng trà"
+                    - generic [ref=f3e154]: Còn 3
+                  - generic [ref=f3e157]:
+                    - generic [ref=f3e158]: 740.000₫
+                    - generic [ref=f3e159]:
+                      - generic "Điều chỉnh số lượng" [ref=f3e160]:
+                        - button "Giảm số lượng Bộ ấm chén gốm mộc pha trà xanh" [ref=f3e161] [cursor=pointer]
+                        - generic [ref=f3e162]: "1"
+                        - button "Tăng số lượng Bộ ấm chén gốm mộc pha trà xanh" [ref=f3e163] [cursor=pointer]
+                      - button "Xóa" [ref=f3e164] [cursor=pointer]
+              - button "Xóa giỏ hàng" [ref=f3e167] [cursor=pointer]
+            - complementary "Tóm tắt đơn hàng và mã giảm giá" [ref=f3e168]:
+              - generic [ref=f3e169]:
+                - generic [ref=f3e170]:
+                  - generic [ref=f3e171]: Tóm tắt đơn hàng
+                  - paragraph [ref=f3e172]: Đóng gói chống sốc hai lớp, hỗ trợ đồng kiểm COD và bù mới nếu vỡ khi vận chuyển.
+                - generic [ref=f3e173]:
+                  - generic [ref=f3e174]:
+                    - generic [ref=f3e175]:
+                      - generic [ref=f3e176]: Mã giảm giá
+                      - generic [ref=f3e181]:
+                        - textbox "Mã giảm giá" [ref=f3e182]:
+                          - /placeholder: Nhập mã giảm giá
+                        - button "Áp dụng" [ref=f3e183] [cursor=pointer]
+                    - generic [ref=f3e184]:
+                      - generic [ref=f3e185]:
+                        - button "GOMBATRANG30 Giảm 30.000₫ Thêm 250.000₫" [disabled] [ref=f3e260]:
+                          - generic [ref=f3e187]:
+                            - generic [ref=f3e188]: GOMBATRANG30
+                            - generic [ref=f3e189]: Giảm 30.000₫
+                          - generic [ref=f3e190]: Thêm 250.000₫
+                        - button "Lưu mã" [ref=f3e191] [cursor=pointer]
+                      - generic [ref=f3e192]:
+                        - button "GOMMENLAM10 Giảm 10% (tối đa 60.000₫) Thêm 400.000₫" [disabled] [ref=f3e261]:
+                          - generic [ref=f3e194]:
+                            - generic [ref=f3e195]: GOMMENLAM10
+                            - generic [ref=f3e196]: Giảm 10% (tối đa 60.000₫)
+                          - generic [ref=f3e197]: Thêm 400.000₫
+                        - button "Lưu mã" [ref=f3e198] [cursor=pointer]
+                  - generic [ref=f3e199]:
+                    - generic [ref=f3e200]:
+                      - term [ref=f3e201]: Tạm tính (0 sản phẩm)
+                      - definition [ref=f3e202]: 0₫
+                    - generic [ref=f3e203]:
+                      - term [ref=f3e204]: Mã giảm giá
+                      - definition [ref=f3e205]: 0₫
+                - generic [ref=f3e206]:
+                  - generic [ref=f3e207]:
+                    - generic [ref=f3e208]: Tổng tạm tính
+                    - generic [ref=f3e209]: 0₫
+                  - generic [ref=f3e262]:
+                    - button "Tiến hành thanh toán" [disabled]
+                    - paragraph [ref=f3e263]: Chọn ít nhất 1 sản phẩm để tiếp tục thanh toán.
+          - region "Gợi ý từ Gốm Men Lam Bát Tràng" [ref=f3e211]:
+            - heading "Gợi ý từ Gốm Men Lam Bát Tràng" [level=2] [ref=f3e213]
+            - generic [ref=f3e214]:
+              - article [ref=f3e215]:
+                - link [aria-hidden] [ref=f3e216] [cursor=pointer]:
+                  - /url: /products/bo-hu-su-nap-ban-dung-tra
+                - generic [ref=f3e219]:
+                  - generic [ref=f3e220]: 145.000₫ – 395.000₫
+                  - link "Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị" [ref=f3e223] [cursor=pointer]:
+                    - /url: /products/bo-hu-su-nap-ban-dung-tra
+              - article [ref=f3e224]:
+                - link [aria-hidden] [ref=f3e225] [cursor=pointer]:
+                  - /url: /products/binh-rot-gom-men-kem
+                - generic [ref=f3e228]:
+                  - generic [ref=f3e229]: 275.000₫ – 315.000₫
+                  - link "Bình rót nước gốm men kem có quai" [ref=f3e232] [cursor=pointer]:
+                    - /url: /products/binh-rot-gom-men-kem
+              - article [ref=f3e233]:
+                - link [aria-hidden] [ref=f3e234] [cursor=pointer]:
+                  - /url: /products/coc-su-men-gom-uong-ca-phe
+                - generic [ref=f3e237]:
+                  - generic [ref=f3e238]: 125.000₫ – 155.000₫
+                  - link "Cốc sứ men gốm có quai uống cà phê" [ref=f3e241] [cursor=pointer]:
+                    - /url: /products/coc-su-men-gom-uong-ca-phe
+              - article [ref=f3e242]:
+                - link [aria-hidden] [ref=f3e243] [cursor=pointer]:
+                  - /url: /products/bo-dia-su-trang-men-bong
+                - generic [ref=f3e246]:
+                  - generic [ref=f3e247]: 310.000₫ – 560.000₫
+                  - link "Bộ đĩa sứ trắng men bóng xếp chồng" [ref=f3e250] [cursor=pointer]:
+                    - /url: /products/bo-dia-su-trang-men-bong
+        - generic "Thanh toán nhanh" [ref=f3e251]:
+          - generic [ref=f3e252]:
+            - generic [ref=f3e253]: Đã chọn (0 sản phẩm)
+            - generic [ref=f3e254]: 0₫
+          - button "Chưa chọn sản phẩm" [disabled]
+    - contentinfo [ref=f3e72]:
+      - generic [ref=f3e73]:
+        - generic [ref=f3e74]:
+          - paragraph [ref=f3e75]: Gốm Men Lam Bát Tràng
+          - paragraph [ref=f3e76]: Gốm sứ vẽ lam thủ công từ đất sét trắng, nung 1.250 độ C tại làng nghề Bát Tràng
+        - generic [ref=f3e77]:
+          - paragraph [ref=f3e78]: Cửa hàng
+          - link "Sản phẩm" [ref=f3e79] [cursor=pointer]:
+            - /url: /products
+          - link "Flash Sale" [ref=f3e80] [cursor=pointer]:
+            - /url: /flash-sale
+          - link "Mã giảm giá" [ref=f3e81] [cursor=pointer]:
+            - /url: /vouchers
+        - generic [ref=f3e82]:
+          - paragraph [ref=f3e83]: Thông tin
+          - link "Giới thiệu" [ref=f3e84] [cursor=pointer]:
+            - /url: /about
+          - link "Chính sách" [ref=f3e85] [cursor=pointer]:
+            - /url: /policies
+        - generic [ref=f3e86]:
+          - paragraph [ref=f3e87]: Khách hàng
+          - link "Giỏ hàng" [ref=f3e88] [cursor=pointer]:
+            - /url: /cart
+          - link "Đơn hàng" [ref=f3e89] [cursor=pointer]:
+            - /url: /orders
+          - link "Tra cứu đơn hàng" [ref=f3e90] [cursor=pointer]:
+            - /url: /track-order
+          - link "Tài khoản" [ref=f3e91] [cursor=pointer]:
+            - /url: /account
+      - generic [ref=f3e93]:
+        - generic [ref=f3e94]: © Gốm Men Lam Bát Tràng
+        - generic [ref=f3e95]:
+          - text: Vận hành trên
+          - link "NexusMart" [ref=f3e96] [cursor=pointer]:
+            - /url: http://nexusmart.localhost:43000
+    - button "Hỗ trợ" [ref=f3e98] [cursor=pointer]
+    - region "Thông báo alt+T"
+  - alert [ref=f3e256]

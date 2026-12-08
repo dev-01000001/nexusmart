@@ -1,0 +1,214 @@
+- generic [active] [ref=f12e1]:
+  - generic [ref=f12e3]:
+    - banner [ref=f12e4]:
+      - generic [ref=f12e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f12e6] [cursor=pointer]
+        - link "NexusMart Người bán" [ref=f12e7] [cursor=pointer]:
+          - /url: /seller
+          - generic [ref=f12e10]: NexusMart
+          - generic [ref=f12e11]: Người bán
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f12e13] [cursor=pointer]:
+        - generic [ref=f12e14]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f12e19]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f12e21] [cursor=pointer]:
+        - generic [ref=f12e22]: GT
+        - generic [ref=f12e24]: Gốm Men Lam Bát Tràng
+    - generic [ref=f12e27]:
+      - navigation "Điều hướng chính" [ref=f12e32]:
+        - generic [ref=f12e33]:
+          - generic [ref=f12e34]: Vận hành
+          - list [ref=f12e36]:
+            - listitem [ref=f12e37]:
+              - link "Tổng quan" [ref=f12e38] [cursor=pointer]:
+                - /url: /seller
+            - listitem [ref=f12e43]:
+              - link "Đơn hàng" [ref=f12e44] [cursor=pointer]:
+                - /url: /seller/orders
+            - listitem [ref=f12e49]:
+              - link "Trả hàng/Hoàn tiền 1" [ref=f12e50] [cursor=pointer]:
+                - /url: /seller/returns
+                - generic [ref=f12e54]: Trả hàng/Hoàn tiền
+                - generic [ref=f12e55]: "1"
+            - listitem [ref=f12e56]:
+              - link "Sản phẩm" [ref=f12e57] [cursor=pointer]:
+                - /url: /seller/products
+            - listitem [ref=f12e63]:
+              - link "Khuyến mãi" [ref=f12e64] [cursor=pointer]:
+                - /url: /seller/promotions
+        - generic [ref=f12e69]:
+          - generic [ref=f12e70]: Khách hàng
+          - list [ref=f12e72]:
+            - listitem [ref=f12e73]:
+              - link "Danh sách khách hàng" [ref=f12e74] [cursor=pointer]:
+                - /url: /seller/customers
+            - listitem [ref=f12e81]:
+              - link "Tin nhắn 9" [ref=f12e82] [cursor=pointer]:
+                - /url: /seller/chat
+                - generic [ref=f12e85]: Tin nhắn
+                - generic [ref=f12e86]: "9"
+            - listitem [ref=f12e87]:
+              - link "Thông báo & đánh giá" [ref=f12e88] [cursor=pointer]:
+                - /url: /seller/engagement
+        - generic [ref=f12e93]:
+          - generic [ref=f12e94]: Cửa hàng
+          - list [ref=f12e96]:
+            - listitem [ref=f12e97]:
+              - link "Thiết kế website" [ref=f12e98] [cursor=pointer]:
+                - /url: /seller/site
+            - listitem [ref=f12e104]:
+              - link "Xem website" [ref=f12e105] [cursor=pointer]:
+                - /url: http://gom-men-lam.nexusmart.localhost:43000
+            - listitem [ref=f12e115]:
+              - link "Tài chính" [ref=f12e116] [cursor=pointer]:
+                - /url: /seller/finance
+            - listitem [ref=f12e121]:
+              - link "Báo cáo AI" [ref=f12e122] [cursor=pointer]:
+                - /url: /seller/ai-reports
+            - listitem [ref=f12e127]:
+              - link "Hồ sơ cửa hàng" [ref=f12e128] [cursor=pointer]:
+                - /url: /seller/profile
+      - main [ref=f12e133]:
+        - generic [ref=f12e135]:
+          - generic [ref=f12e136]:
+            - generic [ref=f12e139]:
+              - heading "Tin nhắn" [level=1] [ref=f12e140]
+              - generic [ref=f12e141]: Đang kết nối
+            - button "Làm mới" [ref=f12e145] [cursor=pointer]
+          - region "Hộp thư khách hàng" [ref=f12e147]:
+            - generic [ref=f12e148]:
+              - generic [ref=f12e149]:
+                - searchbox "Tìm hội thoại khách hàng" [ref=f12e151]
+                - tablist "Lọc hội thoại" [ref=f12e152]:
+                  - tab "Tất cả (7)" [selected] [ref=f12e153] [cursor=pointer]
+                  - tab "Chưa đọc (7)" [ref=f12e154] [cursor=pointer]
+                  - tab "Chưa trả lời (6)" [ref=f12e155] [cursor=pointer]
+              - listbox "Danh sách hội thoại" [ref=f12e156]:
+                - 'option "K# Khách hàng #f970dc 12:54 Lý do yêu cầu hỗ trợ: Tôi cần gặp nhân viên. Nội dung trao đổi gần nhất của khách hàng: Tôi cần gặp nhân viên Gốm Men Lam Bát Tràng 2" [selected] [ref=f12e157] [cursor=pointer]':
+                  - generic [ref=f12e159]: K#
+                  - generic [ref=f12e161]:
+                    - generic [ref=f12e162]:
+                      - generic [ref=f12e163]: "Khách hàng #f970dc"
+                      - generic [ref=f12e164]: 12:54
+                    - generic [ref=f12e165]: "Lý do yêu cầu hỗ trợ: Tôi cần gặp nhân viên. Nội dung trao đổi gần nhất của khách hàng: Tôi cần gặp nhân viên"
+                    - generic [ref=f12e166]:
+                      - generic [ref=f12e167]: Gốm Men Lam Bát Tràng
+                      - generic [ref=f12e168]: "2"
+                - 'option "K# Khách hàng #6a85f4 10:54 Tôi cần gặp nhân viên hỗ trợ Gốm Men Lam Bát Tràng 1" [ref=f12e169] [cursor=pointer]':
+                  - generic [ref=f12e171]: K#
+                  - generic [ref=f12e173]:
+                    - generic [ref=f12e174]:
+                      - generic [ref=f12e175]: "Khách hàng #6a85f4"
+                      - generic [ref=f12e176]: 10:54
+                    - generic [ref=f12e177]: Tôi cần gặp nhân viên hỗ trợ
+                    - generic [ref=f12e178]:
+                      - generic [ref=f12e179]: Gốm Men Lam Bát Tràng
+                      - generic [ref=f12e180]: "1"
+                - 'option "K# Khách hàng #d0fd0d 10:52 Lý do yêu cầu hỗ trợ: Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng Gốm Men Lam Bát Tràng 1" [ref=f12e181] [cursor=pointer]':
+                  - generic [ref=f12e183]: K#
+                  - generic [ref=f12e185]:
+                    - generic [ref=f12e186]:
+                      - generic [ref=f12e187]: "Khách hàng #d0fd0d"
+                      - generic [ref=f12e188]: 10:52
+                    - generic [ref=f12e189]: "Lý do yêu cầu hỗ trợ: Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng"
+                    - generic [ref=f12e190]:
+                      - generic [ref=f12e191]: Gốm Men Lam Bát Tràng
+                      - generic [ref=f12e192]: "1"
+                - 'option "K# Khách hàng #8279f6 10:52 Bộ ấm chén gốm mộc pha trà xanh (740.000₫) gom-men-lam.nexusmart.localhost 1" [ref=f12e193] [cursor=pointer]':
+                  - generic [ref=f12e195]: K#
+                  - generic [ref=f12e197]:
+                    - generic [ref=f12e198]:
+                      - generic [ref=f12e199]: "Khách hàng #8279f6"
+                      - generic [ref=f12e200]: 10:52
+                    - generic [ref=f12e201]: Bộ ấm chén gốm mộc pha trà xanh (740.000₫)
+                    - generic [ref=f12e202]:
+                      - generic [ref=f12e203]: gom-men-lam.nexusmart.localhost
+                      - generic [ref=f12e204]: "1"
+                - 'option "K# Khách hàng #c5f50c 10:45 Lý do yêu cầu hỗ trợ: Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng. Nội dung trao đổi gần nhất của kh... Gốm Men Lam Bát Tràng 1" [ref=f12e205] [cursor=pointer]':
+                  - generic [ref=f12e207]: K#
+                  - generic [ref=f12e209]:
+                    - generic [ref=f12e210]:
+                      - generic [ref=f12e211]: "Khách hàng #c5f50c"
+                      - generic [ref=f12e212]: 10:45
+                    - generic [ref=f12e213]: "Lý do yêu cầu hỗ trợ: Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng. Nội dung trao đổi gần nhất của kh..."
+                    - generic [ref=f12e214]:
+                      - generic [ref=f12e215]: Gốm Men Lam Bát Tràng
+                      - generic [ref=f12e216]: "1"
+                - 'option "K# Khách hàng #a31726 08:05 Dạ được ạ, sản phẩm nung khử ở nhiệt độ cao nên chịu nhiệt tốt và không phai họa tiết vẽ dưới men khi rửa máy. gom-men-lam.nexusmart.localhost 1" [ref=f12e217] [cursor=pointer]':
+                  - generic [ref=f12e219]: K#
+                  - generic [ref=f12e221]:
+                    - generic [ref=f12e222]:
+                      - generic [ref=f12e223]: "Khách hàng #a31726"
+                      - generic [ref=f12e224]: 08:05
+                    - generic [ref=f12e225]: Dạ được ạ, sản phẩm nung khử ở nhiệt độ cao nên chịu nhiệt tốt và không phai họa tiết vẽ dưới men khi rửa máy.
+                    - generic [ref=f12e226]:
+                      - generic [ref=f12e227]: gom-men-lam.nexusmart.localhost
+                      - generic [ref=f12e228]: "1"
+                - 'option "K# Khách hàng #7ff082 08:05 Cảm ơn cửa hàng, mình đặt ngay một bộ dùng mã giảm giá nhé. gom-men-lam.nexusmart.localhost 2" [ref=f12e229] [cursor=pointer]':
+                  - generic [ref=f12e231]: K#
+                  - generic [ref=f12e233]:
+                    - generic [ref=f12e234]:
+                      - generic [ref=f12e235]: "Khách hàng #7ff082"
+                      - generic [ref=f12e236]: 08:05
+                    - generic [ref=f12e237]: Cảm ơn cửa hàng, mình đặt ngay một bộ dùng mã giảm giá nhé.
+                    - generic [ref=f12e238]:
+                      - generic [ref=f12e239]: gom-men-lam.nexusmart.localhost
+                      - generic [ref=f12e240]: "2"
+            - generic [ref=f12e241]:
+              - generic [ref=f12e244]:
+                - 'heading "Khách hàng #f970dc" [level=2] [ref=f12e245]'
+                - paragraph [ref=f12e246]: Gốm Men Lam Bát Tràng
+              - generic [ref=f12e252]:
+                - generic [ref=f12e253]:
+                  - button "Gợi ý AI" [ref=f12e254] [cursor=pointer]
+                  - button "Ảnh" [ref=f12e256] [cursor=pointer]
+                  - button "Sản phẩm" [ref=f12e258] [cursor=pointer]
+                  - button "Đơn hàng" [ref=f12e260] [cursor=pointer]
+                - generic [ref=f12e262]:
+                  - textbox "Nhập nội dung phản hồi" [ref=f12e263]:
+                    - /placeholder: "Nhắn cho Khách hàng #f970dc..."
+                  - button "Gửi" [disabled]
+            - complementary "Thông tin khách hàng và đơn hàng" [ref=f12e264]:
+              - generic [ref=f12e265]: Thông tin khách hàng
+              - generic [ref=f12e267]:
+                - generic [ref=f12e268]:
+                  - generic [ref=f12e269]:
+                    - generic [ref=f12e270]: K#
+                    - generic [ref=f12e272]:
+                      - generic [ref=f12e273]: "Khách hàng #f970dc"
+                      - generic [ref=f12e274]: Gốm Men Lam Bát Tràng
+                  - generic [ref=f12e275]:
+                    - generic [ref=f12e276]:
+                      - generic [ref=f12e277]: Tin nhắn
+                      - strong [ref=f12e278]: "0"
+                    - generic [ref=f12e279]:
+                      - generic [ref=f12e280]: Gần nhất
+                      - strong [ref=f12e281]: 12:54
+                  - generic [ref=f12e282]:
+                    - link "Đơn hàng của cửa hàng" [ref=f12e283] [cursor=pointer]:
+                      - /url: /seller/orders
+                    - link "Trả lời tự động" [ref=f12e285] [cursor=pointer]:
+                      - /url: /seller/profile?tab=autoreply
+                - generic [ref=f12e287]:
+                  - heading "Đơn hàng & sản phẩm đã nhắc" [level=3] [ref=f12e288]
+                  - generic [ref=f12e289]:
+                    - paragraph [ref=f12e290]: Chưa có đơn hàng hoặc sản phẩm nào trong hội thoại.
+                    - generic [ref=f12e291]:
+                      - button "Gửi sản phẩm" [ref=f12e292] [cursor=pointer]
+                      - button "Gửi đơn hàng" [ref=f12e293] [cursor=pointer]
+                - generic [ref=f12e294]:
+                  - heading "Mẫu trả lời nhanh" [level=3] [ref=f12e295]
+                  - generic [ref=f12e296]:
+                    - button "Tư vấn sản phẩm Chào bạn, vui lòng cho cửa hàng biết nhu cầu sử dụng hoặc phân loại bạn quan tâm để được tư vấn chi tiết." [ref=f12e297] [cursor=pointer]:
+                      - generic [ref=f12e298]: Tư vấn sản phẩm
+                      - generic [ref=f12e299]: Chào bạn, vui lòng cho cửa hàng biết nhu cầu sử dụng hoặc phân loại bạn quan tâm để được tư vấn chi tiết.
+                    - button "Xác nhận giao trong ngày Đơn hàng của bạn đã đủ hàng và sẽ được đóng gói, bàn giao đơn vị vận chuyển trong hôm nay." [ref=f12e300] [cursor=pointer]:
+                      - generic [ref=f12e301]: Xác nhận giao trong ngày
+                      - generic [ref=f12e302]: Đơn hàng của bạn đã đủ hàng và sẽ được đóng gói, bàn giao đơn vị vận chuyển trong hôm nay.
+                    - button "Chính sách đổi trả Cửa hàng hỗ trợ đổi trả theo chính sách công bố khi sản phẩm còn nguyên vẹn bao bì và chưa qua sử dụng." [ref=f12e303] [cursor=pointer]:
+                      - generic [ref=f12e304]: Chính sách đổi trả
+                      - generic [ref=f12e305]: Cửa hàng hỗ trợ đổi trả theo chính sách công bố khi sản phẩm còn nguyên vẹn bao bì và chưa qua sử dụng.
+        - region "Thông báo alt+T"
+    - generic [ref=f12e306]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f12e307]
+      - paragraph [ref=f12e308]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f12e309]

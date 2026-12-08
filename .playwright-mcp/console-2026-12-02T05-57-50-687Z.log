@@ -1,0 +1,4 @@
+[  340137ms] [ERROR] Failed to load resource: the server responded with a status of 503 (Service Unavailable) @ http://nexusmart.localhost:43000/api/seller/chat/ws-ticket:1
+[  342253ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_RESET @ http://nexusmart.localhost:43000/api/seller/chat/ws-ticket:1
+[  346264ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_RESET @ http://nexusmart.localhost:43000/api/seller/chat/ws-ticket:1
+[  354323ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_RESET @ http://nexusmart.localhost:43000/api/seller/chat/ws-ticket:1

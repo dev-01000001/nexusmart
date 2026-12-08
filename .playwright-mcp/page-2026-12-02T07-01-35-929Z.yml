@@ -1,0 +1,33 @@
+- generic [ref=f36e3]:
+  - banner [ref=f36e4]:
+    - generic [ref=f36e5]:
+      - button "Mở hoặc thu gọn thanh điều hướng" [ref=f36e6] [cursor=pointer]
+      - link "Người bán" [ref=f36e7] [cursor=pointer]:
+        - /url: /seller
+    - generic [ref=f36e11]:
+      - button "Tìm kiếm nhanh" [ref=f36e12] [cursor=pointer]
+      - button "Trình đơn tài khoản" [ref=f36e13] [cursor=pointer]:
+        - generic [ref=f36e14]: GT
+        - generic [ref=f36e16]: Gốm Men Lam Bát Tràng
+  - main [ref=f36e20]:
+    - status "Đang tải dữ liệu..." [ref=f36e22]
+    - region "Thông báo alt+T"
+  - navigation "Điều hướng nhanh di động" [ref=f36e32]:
+    - link "Tổng quan" [ref=f36e33] [cursor=pointer]:
+      - /url: /seller
+    - link "1 Đơn hàng" [ref=f36e39] [cursor=pointer]:
+      - /url: /seller/orders
+      - generic [ref=f36e40]: "1"
+      - generic [ref=f36e45]: Đơn hàng
+    - link "Sản phẩm" [ref=f36e46] [cursor=pointer]:
+      - /url: /seller/products
+    - link "7 Tin nhắn" [ref=f36e53] [cursor=pointer]:
+      - /url: /seller/chat
+      - generic [ref=f36e54]: "7"
+      - generic [ref=f36e58]: Tin nhắn
+    - button "Mở thêm mục quản lý" [ref=f36e59] [cursor=pointer]:
+      - generic [ref=f36e60]: "1"
+      - generic [ref=f36e63]: Thêm
+  - generic [ref=f36e64]:
+    - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f36e65]
+    - paragraph [ref=f36e66]: Nhập tên trang hoặc thao tác trong khu vực làm việc.

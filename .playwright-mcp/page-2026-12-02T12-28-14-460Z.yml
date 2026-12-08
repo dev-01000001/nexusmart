@@ -1,0 +1,344 @@
+- generic [active] [ref=f7e1]:
+  - generic [ref=f7e3]:
+    - banner [ref=f7e4]:
+      - generic [ref=f7e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f7e6] [cursor=pointer]
+        - link "Người bán" [ref=f7e7] [cursor=pointer]:
+          - /url: /seller
+      - generic [ref=f7e11]:
+        - button "Tìm kiếm nhanh" [ref=f7e12] [cursor=pointer]
+        - button "Trình đơn tài khoản" [ref=f7e13] [cursor=pointer]:
+          - generic [ref=f7e14]: TN
+          - generic [ref=f7e16]: Trà Cà Phê Cao Nguyên
+    - main [ref=f7e20]:
+      - generic [ref=f7e22]:
+        - generic [ref=f7e23]:
+          - generic [ref=f7e24]:
+            - link "Quay lại" [ref=f7e25] [cursor=pointer]:
+              - /url: /seller/products
+            - generic [ref=f7e26]:
+              - generic [ref=f7e27]:
+                - heading "Trà Ô Long Cổ Thụ QA4 a65612" [level=1] [ref=f7e28]
+                - generic [ref=f7e29]: Đang bán
+              - generic [ref=f7e32]: "Trà & Cà phê · 4 SKU · Tồn kho: 59 sản phẩm"
+          - generic [ref=f7e33]:
+            - button "Thêm thao tác" [ref=f7e35] [cursor=pointer]
+            - button "Lưu thay đổi" [ref=f7e37] [cursor=pointer]
+        - generic [ref=f7e39]:
+          - generic [ref=f7e40]:
+            - generic "Thông tin" [ref=f7e41]:
+              - generic [ref=f7e42]:
+                - generic [ref=f7e43]: Thông tin
+                - generic [ref=f7e44]: Tên hiển thị và mô tả chi tiết sản phẩm trên website cửa hàng.
+              - generic [ref=f7e46]:
+                - group [ref=f7e47]:
+                  - generic [ref=f7e48]: Tên sản phẩm
+                  - textbox "Tên sản phẩm" [ref=f7e49]:
+                    - /placeholder: "Ví dụ: Bộ ấm trà gốm men lam, Kem dưỡng ẩm, Cà phê rang xay..."
+                    - text: Trà Ô Long Cổ Thụ QA4 a65612
+                - group [ref=f7e50]:
+                  - generic [ref=f7e51]: Mô tả sản phẩm
+                  - generic [ref=f7e53]:
+                    - generic [ref=f7e54]: Gợi ý mô tả AI
+                    - generic [ref=f7e59]:
+                      - combobox "Chọn văn phong mô tả AI" [ref=f7e60] [cursor=pointer]:
+                        - generic: Gọn gàng, thực tế
+                      - combobox [aria-hidden] [ref=f7e61]
+                      - button "Tạo mô tả bằng AI" [ref=f7e62] [cursor=pointer]
+                  - textbox "Mô tả sản phẩm" [ref=f7e64]:
+                    - /placeholder: Nhập thông tin chi tiết về chất liệu, kích thước, công dụng và hướng dẫn sử dụng hoặc bảo quản...
+                    - text: Trà Ô Long Cổ Thụ vùng cao, thu hái thủ công, sao mộc giữ nguyên hương hoa lan.
+            - generic "Hình ảnh" [ref=f7e65]:
+              - generic [ref=f7e66]:
+                - generic [ref=f7e67]: Hình ảnh
+                - generic [ref=f7e68]: 2/9 ảnh · Ảnh đầu tiên là ảnh chính hiển thị trên cửa hàng
+                - generic [ref=f7e70]:
+                  - button "Xóa tất cả" [ref=f7e71] [cursor=pointer]
+                  - button "Thư viện ảnh mẫu" [ref=f7e72] [cursor=pointer]
+              - generic [ref=f7e75]:
+                - generic [ref=f7e76]:
+                  - button "Choose File" [ref=f7e77]
+                  - generic [ref=f7e83]:
+                    - paragraph [ref=f7e84]: Kéo thả ảnh vào đây hoặc chọn tệp từ thiết bị
+                    - paragraph [ref=f7e85]: Hỗ trợ JPEG, PNG, WebP · Tối đa 5 MB/ảnh · Đã có 2/9 ảnh
+                  - button "Chọn ảnh tải lên" [ref=f7e86] [cursor=pointer]
+                - generic [ref=f7e88]:
+                  - generic [ref=f7e89]:
+                    - generic [ref=f7e90]:
+                      - img "Ảnh chính sản phẩm" [ref=f7e91]
+                      - generic [ref=f7e92]: Ảnh chính
+                      - button "Xóa ảnh 1" [ref=f7e93] [cursor=pointer]
+                    - generic [ref=f7e94]:
+                      - generic [ref=f7e95]: Ảnh chính
+                      - generic [ref=f7e99]:
+                        - button "Di chuyển ảnh 1 sang trái" [disabled]
+                        - button "Di chuyển ảnh 1 sang phải" [ref=f7e100] [cursor=pointer]
+                  - generic [ref=f7e101]:
+                    - generic [ref=f7e102]:
+                      - img "Ảnh sản phẩm 2" [ref=f7e103]
+                      - generic [ref=f7e104]: "#2"
+                      - button "Xóa ảnh 2" [ref=f7e105] [cursor=pointer]
+                    - generic [ref=f7e106]:
+                      - button "Đặt ảnh chính" [ref=f7e107] [cursor=pointer]
+                      - generic [ref=f7e108]:
+                        - button "Di chuyển ảnh 2 sang trái" [ref=f7e109] [cursor=pointer]
+                        - button "Di chuyển ảnh 2 sang phải" [disabled]
+            - generic "Giá" [ref=f7e110]:
+              - generic [ref=f7e111]:
+                - generic [ref=f7e112]: Giá
+                - generic [ref=f7e113]:
+                  - text: "Khoảng giá hiện tại:"
+                  - strong [ref=f7e114]: 135.000₫ – 340.000₫
+              - generic [ref=f7e115]:
+                - generic [ref=f7e116]:
+                  - group [ref=f7e117]:
+                    - generic [ref=f7e118]: Đặt nhanh đơn giá đồng loạt (VND)
+                    - spinbutton "Đặt nhanh đơn giá đồng loạt (VND)" [ref=f7e119]: "175000"
+                  - button "Áp dụng cho 4 SKU" [ref=f7e120] [cursor=pointer]
+                - paragraph [ref=f7e121]: Mỗi biến thể SKU vẫn có thể chỉnh đơn giá riêng trong bảng bên dưới. Đơn giá tính bằng số nguyên (tối thiểu 1.000₫).
+            - generic "Biến thể & SKU" [ref=f7e122]:
+              - generic [ref=f7e123]:
+                - generic [ref=f7e124]:
+                  - generic [ref=f7e125]: Biến thể & SKU
+                  - generic [ref=f7e126]: "4 SKU · Tồn kho: 59 sản phẩm"
+                - generic [ref=f7e127]:
+                  - spinbutton "Số lượng tồn kho áp dụng hàng loạt" [ref=f7e128]
+                  - button "Đặt tồn kho đồng loạt" [ref=f7e129] [cursor=pointer]
+              - generic [ref=f7e130]:
+                - generic [ref=f7e131]:
+                  - generic [ref=f7e132]:
+                    - generic [ref=f7e133]:
+                      - heading "Tùy chọn phân loại (tối đa 3)" [level=3] [ref=f7e134]
+                      - paragraph [ref=f7e135]: Để trống nếu sản phẩm chỉ có 1 biến thể mặc định, hoặc tự đặt tên tùy chọn như “Màu men”, “Quy cách”, “Dung tích”.
+                    - button "Thêm tùy chọn" [ref=f7e136] [cursor=pointer]
+                  - generic [ref=f7e138]:
+                    - generic [ref=f7e139]: "Gợi ý nhanh:"
+                    - button "+ Màu sắc" [ref=f7e140] [cursor=pointer]
+                    - button "+ Kích cỡ" [ref=f7e141] [cursor=pointer]
+                    - button "+ Chất liệu" [ref=f7e142] [cursor=pointer]
+                    - button "+ Dung tích" [ref=f7e143] [cursor=pointer]
+                  - generic [ref=f7e144]:
+                    - generic [ref=f7e145]:
+                      - generic [ref=f7e146]:
+                        - group [ref=f7e147]:
+                          - generic [ref=f7e148]: Tên tùy chọn 1
+                          - textbox "Tên tùy chọn 1" [ref=f7e149]:
+                            - /placeholder: "Ví dụ: Màu men, Quy cách, Dung tích..."
+                            - text: Khối lượng
+                        - button "Xóa tùy chọn Khối lượng" [ref=f7e150] [cursor=pointer]
+                      - generic [ref=f7e151]:
+                        - generic [ref=f7e152]:
+                          - textbox "Giá trị cho tùy chọn Khối lượng" [ref=f7e153]:
+                            - /placeholder: "Nhập giá trị (ngăn cách bằng dấu phẩy, ví dụ: Men lam, Men ngọc)"
+                          - button "Thêm giá trị" [ref=f7e154] [cursor=pointer]
+                        - generic [ref=f7e155]:
+                          - generic [ref=f7e156]:
+                            - generic [ref=f7e157]: 100g
+                            - button "Bỏ giá trị 100g" [ref=f7e158] [cursor=pointer]
+                          - generic [ref=f7e162]:
+                            - generic [ref=f7e163]: 250g
+                            - button "Bỏ giá trị 250g" [ref=f7e164] [cursor=pointer]
+                    - generic [ref=f7e168]:
+                      - generic [ref=f7e169]:
+                        - group [ref=f7e170]:
+                          - generic [ref=f7e171]: Tên tùy chọn 2
+                          - textbox "Tên tùy chọn 2" [ref=f7e172]:
+                            - /placeholder: "Ví dụ: Màu men, Quy cách, Dung tích..."
+                            - text: Quy cách
+                        - button "Xóa tùy chọn Quy cách" [ref=f7e173] [cursor=pointer]
+                      - generic [ref=f7e174]:
+                        - generic [ref=f7e175]:
+                          - textbox "Giá trị cho tùy chọn Quy cách" [ref=f7e176]:
+                            - /placeholder: "Nhập giá trị (ngăn cách bằng dấu phẩy, ví dụ: Men lam, Men ngọc)"
+                          - button "Thêm giá trị" [ref=f7e177] [cursor=pointer]
+                        - generic [ref=f7e178]:
+                          - generic [ref=f7e179]:
+                            - generic [ref=f7e180]: Hộp thiếc
+                            - button "Bỏ giá trị Hộp thiếc" [ref=f7e181] [cursor=pointer]
+                          - generic [ref=f7e185]:
+                            - generic [ref=f7e186]: Túi zip
+                            - button "Bỏ giá trị Túi zip" [ref=f7e187] [cursor=pointer]
+                - generic [ref=f7e191]:
+                  - generic [ref=f7e192]:
+                    - generic [ref=f7e193]:
+                      - generic [ref=f7e194]: "Khối lượng: 100g · Quy cách: Hộp thiếc"
+                      - generic [ref=f7e196]:
+                        - button "Lưu tồn kho" [ref=f7e197] [cursor=pointer]
+                        - button "Xóa" [ref=f7e198] [cursor=pointer]
+                    - generic [ref=f7e199]:
+                      - group [ref=f7e200]:
+                        - generic [ref=f7e201]: Mã SKU
+                        - textbox [ref=f7e202]: QA4-a65612-100H
+                      - group [ref=f7e203]:
+                        - generic [ref=f7e204]: Giá (VND)
+                        - spinbutton "150000" [ref=f7e205]: "175000"
+                      - generic [ref=f7e206]:
+                        - group [ref=f7e207]:
+                          - generic [ref=f7e208]: "Tồn kho (đang giữ: 0)"
+                          - spinbutton [ref=f7e209]: "22"
+                        - group [ref=f7e210]:
+                          - generic [ref=f7e211]: Khối lượng (g)
+                          - spinbutton "Khối lượng QA4-a65612-100H" [ref=f7e212]: "250"
+                      - group [ref=f7e213]:
+                        - generic [ref=f7e214]: Ảnh biến thể
+                        - generic [ref=f7e215]:
+                          - 'img "Ảnh biến thể Khối lượng: 100g · Quy cách: Hộp thiếc" [ref=f7e216]'
+                          - 'combobox "Chọn ảnh cho biến thể Khối lượng: 100g · Quy cách: Hộp thiếc" [ref=f7e217] [cursor=pointer]':
+                            - generic: Ảnh 1 (Ảnh chính)
+                          - combobox [aria-hidden] [ref=f7e218]
+                  - generic [ref=f7e219]:
+                    - generic [ref=f7e220]:
+                      - generic [ref=f7e221]: "Khối lượng: 250g · Quy cách: Túi zip"
+                      - generic [ref=f7e223]:
+                        - button "Lưu tồn kho" [ref=f7e224] [cursor=pointer]
+                        - button "Xóa" [ref=f7e225] [cursor=pointer]
+                    - generic [ref=f7e226]:
+                      - group [ref=f7e227]:
+                        - generic [ref=f7e228]: Mã SKU
+                        - textbox [ref=f7e229]: QA4-a65612-250Z
+                      - group [ref=f7e230]:
+                        - generic [ref=f7e231]: Giá (VND)
+                        - spinbutton "150000" [ref=f7e232]: "260000"
+                      - generic [ref=f7e233]:
+                        - group [ref=f7e234]:
+                          - generic [ref=f7e235]: "Tồn kho (đang giữ: 0)"
+                          - spinbutton [ref=f7e236]: "8"
+                        - group [ref=f7e237]:
+                          - generic [ref=f7e238]: Khối lượng (g)
+                          - spinbutton "Khối lượng QA4-a65612-250Z" [ref=f7e239]: "250"
+                      - group [ref=f7e240]:
+                        - generic [ref=f7e241]: Ảnh biến thể
+                        - generic [ref=f7e242]:
+                          - 'img "Ảnh biến thể Khối lượng: 250g · Quy cách: Túi zip" [ref=f7e243]'
+                          - 'combobox "Chọn ảnh cho biến thể Khối lượng: 250g · Quy cách: Túi zip" [ref=f7e244] [cursor=pointer]':
+                            - generic: Ảnh 2
+                          - combobox [aria-hidden] [ref=f7e245]
+                  - generic [ref=f7e246]:
+                    - generic [ref=f7e247]:
+                      - generic [ref=f7e248]: "Khối lượng: 100g · Quy cách: Túi zip"
+                      - generic [ref=f7e250]:
+                        - button "Lưu tồn kho" [ref=f7e251] [cursor=pointer]
+                        - button "Xóa" [ref=f7e252] [cursor=pointer]
+                    - generic [ref=f7e253]:
+                      - group [ref=f7e254]:
+                        - generic [ref=f7e255]: Mã SKU
+                        - textbox [ref=f7e256]: QA4-a65612-100Z
+                      - group [ref=f7e257]:
+                        - generic [ref=f7e258]: Giá (VND)
+                        - spinbutton "150000" [ref=f7e259]: "135000"
+                      - generic [ref=f7e260]:
+                        - group [ref=f7e261]:
+                          - generic [ref=f7e262]: "Tồn kho (đang giữ: 0)"
+                          - spinbutton [ref=f7e263]: "24"
+                        - group [ref=f7e264]:
+                          - generic [ref=f7e265]: Khối lượng (g)
+                          - spinbutton "Khối lượng QA4-a65612-100Z" [ref=f7e266]: "250"
+                      - group [ref=f7e267]:
+                        - generic [ref=f7e268]: Ảnh biến thể
+                        - generic [ref=f7e269]:
+                          - 'img "Ảnh biến thể Khối lượng: 100g · Quy cách: Túi zip" [ref=f7e270]'
+                          - 'combobox "Chọn ảnh cho biến thể Khối lượng: 100g · Quy cách: Túi zip" [ref=f7e271] [cursor=pointer]':
+                            - generic: Ảnh 1 (Ảnh chính)
+                          - combobox [aria-hidden] [ref=f7e272]
+                  - generic [ref=f7e273]:
+                    - generic [ref=f7e274]:
+                      - generic [ref=f7e275]: "Khối lượng: 250g · Quy cách: Hộp thiếc"
+                      - generic [ref=f7e277]:
+                        - button "Lưu tồn kho" [ref=f7e278] [cursor=pointer]
+                        - button "Xóa" [ref=f7e279] [cursor=pointer]
+                    - generic [ref=f7e280]:
+                      - group [ref=f7e281]:
+                        - generic [ref=f7e282]: Mã SKU
+                        - textbox [ref=f7e283]: QA4-a65612-250H
+                      - group [ref=f7e284]:
+                        - generic [ref=f7e285]: Giá (VND)
+                        - spinbutton "150000" [ref=f7e286]: "340000"
+                      - generic [ref=f7e287]:
+                        - group [ref=f7e288]:
+                          - generic [ref=f7e289]: "Tồn kho (đang giữ: 0)"
+                          - spinbutton [ref=f7e290]: "5"
+                        - group [ref=f7e291]:
+                          - generic [ref=f7e292]: Khối lượng (g)
+                          - spinbutton "Khối lượng QA4-a65612-250H" [ref=f7e293]: "250"
+                      - group [ref=f7e294]:
+                        - generic [ref=f7e295]: Ảnh biến thể
+                        - generic [ref=f7e296]:
+                          - 'img "Ảnh biến thể Khối lượng: 250g · Quy cách: Hộp thiếc" [ref=f7e297]'
+                          - 'combobox "Chọn ảnh cho biến thể Khối lượng: 250g · Quy cách: Hộp thiếc" [ref=f7e298] [cursor=pointer]':
+                            - generic: Ảnh 1 (Ảnh chính)
+                          - combobox [aria-hidden] [ref=f7e299]
+              - generic [ref=f7e300]:
+                - generic [ref=f7e301]:
+                  - generic [ref=f7e302]: "4 SKU · Tồn kho: 59 sản phẩm"
+                  - generic [ref=f7e303]: 1 SKU sắp hết
+                - generic [ref=f7e304]:
+                  - button "Hủy" [ref=f7e305] [cursor=pointer]
+                  - button "Lưu thay đổi" [ref=f7e306] [cursor=pointer]
+          - complementary [ref=f7e308]:
+            - generic "Trạng thái" [ref=f7e309]:
+              - group [ref=f7e313]:
+                - generic [ref=f7e314]: Trạng thái hiển thị
+                - combobox "Trạng thái hiển thị" [ref=f7e315] [cursor=pointer]:
+                  - generic: Đang bán
+                - combobox [aria-hidden] [ref=f7e316]
+                - paragraph [ref=f7e317]: Có thể ẩn/hiện sản phẩm đã duyệt hoặc gửi duyệt lại sản phẩm bị từ chối.
+            - generic "Phân loại" [ref=f7e318]:
+              - generic [ref=f7e322]:
+                - group [ref=f7e323]:
+                  - generic [ref=f7e324]: Ngành hàng
+                  - combobox "Ngành hàng" [ref=f7e325] [cursor=pointer]:
+                    - generic: Trà & Cà phê (Hoa hồng 4%)
+                  - combobox [aria-hidden] [ref=f7e326]
+                - group [ref=f7e327]:
+                  - generic [ref=f7e328]: Đường dẫn tùy chỉnh (tùy chọn)
+                  - textbox "Đường dẫn tùy chỉnh (tùy chọn)" [ref=f7e329]:
+                    - /placeholder: tra-o-long-co-thu-qa4-a65612
+                    - text: tra-o-long-co-thu-qa4-a65612
+            - generic "Xem trước thẻ sản phẩm" [ref=f7e330]:
+              - generic [ref=f7e333]:
+                - article [ref=f7e334]:
+                  - img "Trà Ô Long Cổ Thụ QA4 a65612" [ref=f7e336]
+                  - generic [ref=f7e337]:
+                    - generic [ref=f7e338]: Trà & Cà phê
+                    - heading "Trà Ô Long Cổ Thụ QA4 a65612" [level=2] [ref=f7e339]
+                    - generic [ref=f7e340]: 135.000₫ – 340.000₫
+                    - generic [ref=f7e341]:
+                      - generic [ref=f7e342]:
+                        - generic [ref=f7e343]: "Khối lượng:"
+                        - generic [ref=f7e344]: 100g
+                        - generic [ref=f7e345]: 250g
+                      - generic [ref=f7e346]:
+                        - generic [ref=f7e347]: "Quy cách:"
+                        - generic [ref=f7e348]: Hộp thiếc
+                        - generic [ref=f7e349]: Túi zip
+                    - generic [ref=f7e350]: Trà Cà Phê Cao Nguyên
+                - generic [ref=f7e351]:
+                  - generic [ref=f7e352]:
+                    - term [ref=f7e353]: Biến thể SKU
+                    - definition [ref=f7e354]: "4"
+                  - generic [ref=f7e355]:
+                    - term [ref=f7e356]: Tổng tồn kho
+                    - definition [ref=f7e357]: 59 sản phẩm
+                  - generic [ref=f7e358]:
+                    - term [ref=f7e359]: SKU dưới ngưỡng 5
+                    - definition [ref=f7e360]: "1"
+      - region "Thông báo alt+T"
+    - navigation "Điều hướng nhanh di động" [ref=f7e362]:
+      - link "Tổng quan" [ref=f7e363] [cursor=pointer]:
+        - /url: /seller
+      - link "3 Đơn hàng" [ref=f7e369] [cursor=pointer]:
+        - /url: /seller/orders
+        - generic [ref=f7e370]: "3"
+        - generic [ref=f7e375]: Đơn hàng
+      - link "Sản phẩm" [ref=f7e376] [cursor=pointer]:
+        - /url: /seller/products
+      - link "3 Tin nhắn" [ref=f7e383] [cursor=pointer]:
+        - /url: /seller/chat
+        - generic [ref=f7e384]: "3"
+        - generic [ref=f7e388]: Tin nhắn
+      - button "Mở thêm mục quản lý" [ref=f7e389] [cursor=pointer]:
+        - generic [ref=f7e392]: Thêm
+    - generic [ref=f7e393]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f7e394]
+      - paragraph [ref=f7e395]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f7e396]

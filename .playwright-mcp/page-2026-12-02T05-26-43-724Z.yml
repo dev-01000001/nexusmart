@@ -1,0 +1,124 @@
+- generic [ref=f6e2]:
+  - banner [ref=f6e3]:
+    - generic [ref=f6e4]:
+      - link "Logo Xưởng Dệt Bạch Đằng Xưởng Dệt Bạch Đằng" [ref=f6e5] [cursor=pointer]:
+        - /url: /
+        - img "Logo Xưởng Dệt Bạch Đằng" [ref=f6e7]
+        - generic [ref=f6e8]: Xưởng Dệt Bạch Đằng
+      - generic [ref=f6e10]:
+        - button "Tìm kiếm tại Xưởng Dệt Bạch Đằng" [ref=f6e11] [cursor=pointer]
+        - link "Giỏ hàng" [ref=f6e12] [cursor=pointer]:
+          - /url: /cart
+        - button "Mở trình đơn cửa hàng" [ref=f6e13] [cursor=pointer]
+  - main [ref=f6e14]:
+    - generic [ref=f6e16]:
+      - region "Biểu mẫu tra cứu đơn hàng" [ref=f6e17]:
+        - generic [ref=f6e18]:
+          - heading "Tra cứu đơn hàng" [level=1] [ref=f6e19]
+          - paragraph [ref=f6e20]: Nhập mã đơn hàng và số điện thoại người nhận để theo dõi tiến trình giao nhận tại Xưởng Dệt Bạch Đằng mà không cần đăng nhập.
+        - generic [ref=f6e21]:
+          - generic [ref=f6e22]: Biểu mẫu tra cứu đơn hàng
+          - generic [ref=f6e25]:
+            - generic [ref=f6e26]:
+              - group [ref=f6e27]:
+                - generic [ref=f6e28]: Mã đơn hàng
+                - textbox "Mã đơn hàng" [ref=f6e29]:
+                  - /placeholder: "Ví dụ: NM-2026..."
+              - group [ref=f6e30]:
+                - generic [ref=f6e31]: Số điện thoại người nhận
+                - textbox "Số điện thoại người nhận" [ref=f6e32]:
+                  - /placeholder: 0912 486 305
+            - button "Tra cứu đơn hàng" [ref=f6e33] [cursor=pointer]
+      - region "Kết quả tra cứu đơn hàng" [ref=f6e35]:
+        - generic [ref=f6e36]:
+          - heading "Nhập mã đơn hàng và số điện thoại để bắt đầu" [level=3] [ref=f6e43]
+          - paragraph [ref=f6e44]: Để bảo vệ quyền riêng tư, trang tra cứu công khai chỉ hiển thị thông tin người nhận đã che và khu vực giao hàng (phường/xã, tỉnh/thành phố).
+          - link "Xem đơn hàng của tôi" [ref=f6e46] [cursor=pointer]:
+            - /url: /orders
+      - region "Sản phẩm tại Xưởng Dệt Bạch Đằng" [ref=f6e47]:
+        - heading "Sản phẩm tại Xưởng Dệt Bạch Đằng" [level=2] [ref=f6e49]
+        - generic [ref=f6e50]:
+          - article [ref=f6e51]:
+            - link [aria-hidden] [ref=f6e52] [cursor=pointer]:
+              - /url: /products/combo-3-quan-lot-boxer-modal
+              - generic: Flash Sale một số phân loại
+            - generic [ref=f6e55]:
+              - generic "1 màu" [ref=f6e57]:
+                - generic "Combo Xám / Than / Đen" [ref=f6e58]
+              - generic [ref=f6e60]:
+                - generic [ref=f6e61]: 229.000₫
+                - generic [ref=f6e62]: 269.000₫
+              - link "Combo 3 Quần lót Boxer Sợi Modal" [ref=f6e63] [cursor=pointer]:
+                - /url: /products/combo-3-quan-lot-boxer-modal
+          - article [ref=f6e64]:
+            - link [aria-hidden] [ref=f6e65] [cursor=pointer]:
+              - /url: /products/ao-thun-cotton-compact-xanh-than
+              - generic: "-17%"
+            - generic [ref=f6e68]:
+              - generic "2 màu" [ref=f6e70]:
+                - generic "Xanh than" [ref=f6e71]
+                - generic "Xám đá" [ref=f6e72]
+              - generic [ref=f6e74]:
+                - generic [ref=f6e75]: 189.000₫
+                - generic [ref=f6e76]: 229.000₫
+              - link "Áo thun Cotton Compact 220gsm Xanh than" [ref=f6e77] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-xanh-than
+          - article [ref=f6e78]:
+            - link [aria-hidden] [ref=f6e79] [cursor=pointer]:
+              - /url: /products/ao-thun-cotton-compact-xam-da
+            - generic [ref=f6e82]:
+              - generic "3 màu" [ref=f6e84]:
+                - generic "Xám đá" [ref=f6e85]
+                - generic "Trắng tinh" [ref=f6e86]
+                - generic "Xanh than" [ref=f6e87]
+              - generic [ref=f6e88]: 189.000₫
+              - link "Áo thun Cotton Compact 220gsm Xám đá" [ref=f6e91] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-xam-da
+          - article [ref=f6e92]:
+            - link [aria-hidden] [ref=f6e93] [cursor=pointer]:
+              - /url: /products/ao-thun-cotton-compact-trang
+              - generic: Flash Sale một số phân loại
+            - generic [ref=f6e96]:
+              - generic "3 màu" [ref=f6e98]:
+                - generic "Trắng tinh" [ref=f6e99]
+                - generic "Xám đá" [ref=f6e100]
+                - generic "Xanh than" [ref=f6e101]
+              - generic [ref=f6e103]:
+                - generic [ref=f6e104]: 179.000₫
+                - generic [ref=f6e105]: 219.000₫
+              - link "Áo thun Cotton Compact 220gsm Trắng" [ref=f6e106] [cursor=pointer]:
+                - /url: /products/ao-thun-cotton-compact-trang
+  - contentinfo [ref=f6e107]:
+    - generic [ref=f6e108]:
+      - generic [ref=f6e109]:
+        - paragraph [ref=f6e110]: Xưởng Dệt Bạch Đằng
+        - paragraph [ref=f6e111]: Áo thun Cotton Compact 220gsm may trực tiếp tại xưởng Hải Phòng
+      - generic [ref=f6e112]:
+        - paragraph [ref=f6e113]: Cửa hàng
+        - link "Sản phẩm" [ref=f6e114] [cursor=pointer]:
+          - /url: /products
+        - link "Flash Sale" [ref=f6e115] [cursor=pointer]:
+          - /url: /flash-sale
+        - link "Mã giảm giá" [ref=f6e116] [cursor=pointer]:
+          - /url: /vouchers
+        - link "Giới thiệu" [ref=f6e117] [cursor=pointer]:
+          - /url: /about
+        - link "Chính sách" [ref=f6e118] [cursor=pointer]:
+          - /url: /policies
+      - generic [ref=f6e119]:
+        - paragraph [ref=f6e120]: Đơn hàng
+        - link "Giỏ hàng" [ref=f6e121] [cursor=pointer]:
+          - /url: /cart
+        - link "Đơn hàng" [ref=f6e122] [cursor=pointer]:
+          - /url: /orders
+        - link "Tra cứu đơn hàng" [ref=f6e123] [cursor=pointer]:
+          - /url: /track-order
+        - link "Tài khoản" [ref=f6e124] [cursor=pointer]:
+          - /url: /account
+    - generic [ref=f6e126]:
+      - generic [ref=f6e127]: © Xưởng Dệt Bạch Đằng
+      - generic [ref=f6e128]:
+        - text: Vận hành trên
+        - link "NexusMart" [ref=f6e129] [cursor=pointer]:
+          - /url: http://nexusmart.localhost:43000
+  - button "Hỗ trợ" [ref=f6e131] [cursor=pointer]

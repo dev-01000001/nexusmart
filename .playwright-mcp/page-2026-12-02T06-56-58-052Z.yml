@@ -1,0 +1,74 @@
+- generic [ref=f31e2]:
+  - generic:
+    - link "Chuyển đến nội dung chính" [ref=f31e3] [cursor=pointer]:
+      - /url: "#main-content"
+    - banner [ref=f31e4]:
+      - generic [ref=f31e5]:
+        - link "NexusMart trang chủ" [ref=f31e6] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f31e9]: NexusMart
+        - generic [ref=f31e10]:
+          - link "Mở cửa hàng" [ref=f31e11] [cursor=pointer]:
+            - /url: /register?role=seller
+          - button "Mở trình đơn điều hướng" [ref=f31e12] [cursor=pointer]
+  - main [ref=f31e15]:
+    - generic [ref=f31e19]:
+      - generic [ref=f31e20]:
+        - heading "Đăng nhập" [level=1] [ref=f31e21]
+        - paragraph [ref=f31e23]: Vào Kênh Người Bán hoặc Trang quản trị trên nền tảng NexusMart.
+        - generic [ref=f31e24]:
+          - generic [ref=f31e25]:
+            - generic [ref=f31e26]: Vai trò sử dụng
+            - radiogroup "Chọn vai trò" [ref=f31e27]:
+              - radio "Người bán" [checked] [ref=f31e28] [cursor=pointer]
+              - radio "Khách hàng" [ref=f31e29] [cursor=pointer]
+          - status "Đang mở biểu mẫu đăng nhập..." [ref=f31e31]
+      - generic [ref=f31e39]:
+        - link "Danh sách cửa hàng" [ref=f31e40] [cursor=pointer]:
+          - /url: /shops
+        - generic [ref=f31e41]:
+          - link "Trợ giúp" [ref=f31e42] [cursor=pointer]:
+            - /url: /help
+          - link "Về NexusMart" [ref=f31e43] [cursor=pointer]:
+            - /url: /about
+  - contentinfo [ref=f31e45]:
+    - generic [ref=f31e46]:
+      - generic [ref=f31e47]:
+        - link "NexusMart trang chủ" [ref=f31e49] [cursor=pointer]:
+          - /url: /
+        - navigation "Liên kết chân trang" [ref=f31e52]:
+          - generic [ref=f31e53]:
+            - paragraph [ref=f31e54]: NexusMart
+            - list [ref=f31e55]:
+              - listitem [ref=f31e56]:
+                - link "Về NexusMart" [ref=f31e57] [cursor=pointer]:
+                  - /url: /about
+              - listitem [ref=f31e58]:
+                - link "Trợ giúp" [ref=f31e59] [cursor=pointer]:
+                  - /url: /help
+          - generic [ref=f31e60]:
+            - paragraph [ref=f31e61]: Người bán
+            - list [ref=f31e62]:
+              - listitem [ref=f31e63]:
+                - link "Mở cửa hàng" [ref=f31e64] [cursor=pointer]:
+                  - /url: /register?role=seller
+              - listitem [ref=f31e65]:
+                - link "Kênh Người Bán" [ref=f31e66] [cursor=pointer]:
+                  - /url: /seller
+              - listitem [ref=f31e67]:
+                - link "Đăng nhập" [ref=f31e68] [cursor=pointer]:
+                  - /url: /login
+          - generic [ref=f31e69]:
+            - paragraph [ref=f31e70]: Mua sắm
+            - list [ref=f31e71]:
+              - listitem [ref=f31e72]:
+                - link "Danh sách cửa hàng" [ref=f31e73] [cursor=pointer]:
+                  - /url: /shops
+          - generic [ref=f31e74]:
+            - paragraph [ref=f31e75]: Liên hệ
+            - list [ref=f31e76]:
+              - listitem [ref=f31e77]:
+                - link "hotro@nexusmart.vn" [ref=f31e78] [cursor=pointer]:
+                  - /url: mailto:hotro@nexusmart.vn
+      - paragraph [ref=f31e80]: © 2026 NexusMart · Nền tảng cửa hàng độc lập
+  - region "Thông báo alt+T"

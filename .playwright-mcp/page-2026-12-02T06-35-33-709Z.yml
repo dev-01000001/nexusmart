@@ -1,0 +1,1846 @@
+- generic [active] [ref=f22e1]:
+  - generic [ref=f22e2]:
+    - generic [ref=f22e4]:
+      - banner [ref=f22e5]:
+        - generic [ref=f22e6]:
+          - button "Mở hoặc thu gọn thanh điều hướng" [ref=f22e7] [cursor=pointer]
+          - link "NexusMart Quản trị" [ref=f22e8] [cursor=pointer]:
+            - /url: /admin
+            - generic [ref=f22e11]: NexusMart
+            - generic [ref=f22e12]: Quản trị
+        - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f22e14] [cursor=pointer]:
+          - generic [ref=f22e15]: Tìm kiếm hoặc thao tác…
+          - generic [ref=f22e20]: ⌘K
+        - button "Trình đơn tài khoản" [ref=f22e22] [cursor=pointer]:
+          - generic [ref=f22e23]: QN
+          - generic [ref=f22e25]: Quản trị viên cấp cao NexusMart
+      - generic [ref=f22e28]:
+        - navigation "Điều hướng chính" [ref=f22e33]:
+          - generic [ref=f22e34]:
+            - generic [ref=f22e35]: Điều hành
+            - list [ref=f22e37]:
+              - listitem [ref=f22e38]:
+                - link "Tổng quan" [ref=f22e39] [cursor=pointer]:
+                  - /url: /admin
+              - listitem [ref=f22e46]:
+                - link "Duyệt cửa hàng 6" [ref=f22e47] [cursor=pointer]:
+                  - /url: /admin/shops
+                  - generic [ref=f22e52]: Duyệt cửa hàng
+                  - generic [ref=f22e53]: "6"
+              - listitem [ref=f22e54]:
+                - link "Kiểm duyệt sản phẩm 2972" [ref=f22e55] [cursor=pointer]:
+                  - /url: /admin/moderation
+                  - generic [ref=f22e59]: Kiểm duyệt sản phẩm
+                  - generic [ref=f22e60]: "2972"
+              - listitem [ref=f22e61]:
+                - link "Khiếu nại 6" [ref=f22e62] [cursor=pointer]:
+                  - /url: /admin/disputes
+                  - generic [ref=f22e65]: Khiếu nại
+                  - generic [ref=f22e66]: "6"
+          - generic [ref=f22e67]:
+            - generic [ref=f22e68]: Kinh doanh
+            - list [ref=f22e70]:
+              - listitem [ref=f22e71]:
+                - link "Website cửa hàng" [ref=f22e72] [cursor=pointer]:
+                  - /url: /admin/sites
+              - listitem [ref=f22e77]:
+                - link "Flash Sale" [ref=f22e78] [cursor=pointer]:
+                  - /url: /admin/flash-sale
+          - generic [ref=f22e82]:
+            - generic [ref=f22e83]: Hệ thống
+            - list [ref=f22e85]:
+              - listitem [ref=f22e86]:
+                - link "Đối soát & sổ cái" [ref=f22e87] [cursor=pointer]:
+                  - /url: /admin/reconciliation
+              - listitem [ref=f22e92]:
+                - link "Cài đặt nền tảng" [ref=f22e93] [cursor=pointer]:
+                  - /url: /admin/settings
+              - listitem [ref=f22e96]:
+                - link "Nhật ký hoạt động" [ref=f22e97] [cursor=pointer]:
+                  - /url: /admin/audit-log
+        - main [ref=f22e102]:
+          - generic [ref=f22e132]:
+            - generic [ref=f22e133]:
+              - generic [ref=f22e135]:
+                - heading "Đối soát & sổ cái" [level=1] [ref=f22e137]
+                - generic [ref=f22e138]: Theo dõi sổ cái ghi kép, đối soát VietQR và COD CSV, xử lý giao dịch lệch và hoàn tiền phê duyệt 2 người.
+              - generic [ref=f22e140]:
+                - generic [ref=f22e141]: Ngày đối soát
+                - textbox "Chọn ngày đối soát" [ref=f22e142]: 2026-12-02
+                - button "Chạy đối soát ngày" [ref=f22e143] [cursor=pointer]
+            - generic [ref=f22e144]:
+              - tablist "Phân hệ đối soát và sổ cái" [ref=f22e146]:
+                - tab "Sổ cái & đối soát ngày" [selected] [ref=f22e147] [cursor=pointer]
+                - tab "COD & lịch sử" [ref=f22e149] [cursor=pointer]
+                - tab "Giao dịch lệch 27" [ref=f22e151] [cursor=pointer]:
+                  - generic [ref=f22e152]: Giao dịch lệch
+                  - generic [ref=f22e153]: "27"
+                - tab "Hoàn tiền 407" [ref=f22e154] [cursor=pointer]:
+                  - generic [ref=f22e155]: Hoàn tiền
+                  - generic [ref=f22e156]: "407"
+                - tab "Chi trả người bán 0" [ref=f22e157] [cursor=pointer]:
+                  - generic [ref=f22e158]: Chi trả người bán
+                  - generic [ref=f22e159]: "0"
+                - tab "Đơn cần rà soát 0" [ref=f22e160] [cursor=pointer]:
+                  - generic [ref=f22e161]: Đơn cần rà soát
+                  - generic [ref=f22e162]: "0"
+              - tabpanel "Sổ cái & đối soát ngày" [ref=f22e163]:
+                - generic [ref=f22e164]:
+                  - tablist "Lọc sổ cái và đối soát theo kênh bán" [ref=f22e165]:
+                    - tab "Tất cả kênh" [selected] [ref=f22e166] [cursor=pointer]
+                    - tab "Sàn NexusMart" [ref=f22e167] [cursor=pointer]
+                    - tab "Website cửa hàng" [ref=f22e168] [cursor=pointer]
+                  - generic [ref=f22e169]: "Phạm vi: tất cả kênh"
+                - generic [ref=f22e170]:
+                  - generic [ref=f22e171]:
+                    - generic [ref=f22e172]: Tổng ghi có
+                    - generic [ref=f22e173]:
+                      - generic [ref=f22e174]: 530.376.810₫
+                      - generic [ref=f22e175]: Tổng phát sinh ghi có
+                  - generic [ref=f22e176]:
+                    - generic [ref=f22e177]: Tổng ghi nợ
+                    - generic [ref=f22e178]:
+                      - generic [ref=f22e179]: 530.376.810₫
+                      - generic [ref=f22e180]: Đối ứng ghi kép
+                  - generic [ref=f22e181]:
+                    - generic [ref=f22e182]: Chênh lệch Nợ và Có
+                    - generic [ref=f22e183]:
+                      - generic [ref=f22e184]: 0₫
+                      - generic [ref=f22e185]: Cân đối tuyệt đối
+                  - generic [ref=f22e186]:
+                    - generic [ref=f22e187]: Tài khoản sổ cái
+                    - generic [ref=f22e188]:
+                      - generic [ref=f22e189]: "225"
+                      - generic [ref=f22e190]: Ký quỹ, cửa hàng & nền tảng
+                - generic [ref=f22e191]:
+                  - generic [ref=f22e192]: 225 tài khoản
+                  - generic [ref=f22e195]:
+                    - generic [ref=f22e196]:
+                      - searchbox "Tìm kiếm tài khoản sổ cái" [ref=f22e198]
+                      - combobox "Lọc theo nhóm tài khoản" [ref=f22e200] [cursor=pointer]:
+                        - generic: Tất cả nhóm tài khoản
+                    - table [ref=f22e203]:
+                      - rowgroup [ref=f22e204]:
+                        - row [ref=f22e205]:
+                          - columnheader "Tài khoản sổ cái" [ref=f22e206]
+                          - columnheader "Nhóm tài khoản" [ref=f22e207]
+                          - columnheader "Tổng ghi nợ" [ref=f22e208]
+                          - columnheader "Tổng ghi có" [ref=f22e209]
+                          - columnheader "Số dư hiện tại" [ref=f22e210]
+                      - rowgroup [ref=f22e211]:
+                        - row [ref=f22e212] [cursor=pointer]:
+                          - cell [ref=f22e213]:
+                            - button "Phải thu COD" [ref=f22e214]
+                          - cell "Tài sản" [ref=f22e216]
+                          - cell "52.622.750₫" [ref=f22e217]
+                          - cell "4.212.000₫" [ref=f22e218]
+                          - cell "48.410.750₫" [ref=f22e219]
+                        - row [ref=f22e220] [cursor=pointer]:
+                          - cell [ref=f22e221]:
+                            - button "Ký quỹ đơn hàng" [ref=f22e222]
+                          - cell "Công nợ phải trả" [ref=f22e224]
+                          - cell "156.798.570₫" [ref=f22e225]
+                          - cell "274.444.710₫" [ref=f22e226]
+                          - cell "117.646.140₫" [ref=f22e227]
+                        - row [ref=f22e228] [cursor=pointer]:
+                          - cell [ref=f22e229]:
+                            - button "Trung gian thanh toán" [ref=f22e230]
+                          - cell "Tài sản" [ref=f22e232]
+                          - cell "254.837.280₫" [ref=f22e233]
+                          - cell "43.902.640₫" [ref=f22e234]
+                          - cell "210.934.640₫" [ref=f22e235]
+                        - row [ref=f22e236] [cursor=pointer]:
+                          - cell [ref=f22e237]:
+                            - button "Phí nền tảng" [ref=f22e238]
+                          - cell "Doanh thu nền tảng" [ref=f22e240]
+                          - cell "0₫" [ref=f22e241]
+                          - cell "3.217.340₫" [ref=f22e242]
+                          - cell "3.217.340₫" [ref=f22e243]
+                        - row [ref=f22e244] [cursor=pointer]:
+                          - cell [ref=f22e245]:
+                            - button "Khuyến mãi nền tảng" [ref=f22e246]
+                          - cell "Chi phí / hoàn trả" [ref=f22e248]
+                          - cell "1.872.270₫" [ref=f22e249]
+                          - cell "0₫" [ref=f22e250]
+                          - cell "1.872.270₫" [ref=f22e251]
+                        - row [ref=f22e252] [cursor=pointer]:
+                          - cell [ref=f22e253]:
+                            - button "Hoàn tiền phải trả" [ref=f22e254]
+                          - cell "Công nợ phải trả" [ref=f22e256]
+                          - cell "43.002.640₫" [ref=f22e257]
+                          - cell "119.195.960₫" [ref=f22e258]
+                          - cell "76.193.320₫" [ref=f22e259]
+                        - row [ref=f22e260] [cursor=pointer]:
+                          - cell [ref=f22e261]:
+                            - 'button "Khả dụng – NexusShop-payw2b-ledger-a-9e73a35c-537 Mã #016bbee9" [ref=f22e262]':
+                              - generic [ref=f22e263]: Khả dụng – NexusShop-payw2b-ledger-a-9e73a35c-537
+                              - generic [ref=f22e264]: "Mã #016bbee9"
+                          - cell "Công nợ phải trả" [ref=f22e265]
+                          - cell "20.000₫" [ref=f22e266]
+                          - cell "190.000₫" [ref=f22e267]
+                          - cell "170.000₫" [ref=f22e268]
+                        - row [ref=f22e269] [cursor=pointer]:
+                          - cell [ref=f22e270]:
+                            - 'button "Khả dụng – NexusShop-payfix-b2-shop1-eae07c50-118 Mã #34fbe542" [ref=f22e271]':
+                              - generic [ref=f22e272]: Khả dụng – NexusShop-payfix-b2-shop1-eae07c50-118
+                              - generic [ref=f22e273]: "Mã #34fbe542"
+                          - cell "Công nợ phải trả" [ref=f22e274]
+                          - cell "0₫" [ref=f22e275]
+                          - cell "0₫" [ref=f22e276]
+                          - cell "0₫" [ref=f22e277]
+                        - row [ref=f22e278] [cursor=pointer]:
+                          - cell [ref=f22e279]:
+                            - 'button "Khả dụng – NexusShop-payw2-hold-seller-eae07c50-339 Mã #4d79826c" [ref=f22e280]':
+                              - generic [ref=f22e281]: Khả dụng – NexusShop-payw2-hold-seller-eae07c50-339
+                              - generic [ref=f22e282]: "Mã #4d79826c"
+                          - cell "Công nợ phải trả" [ref=f22e283]
+                          - cell "0₫" [ref=f22e284]
+                          - cell "228.000₫" [ref=f22e285]
+                          - cell "228.000₫" [ref=f22e286]
+                        - row [ref=f22e287] [cursor=pointer]:
+                          - cell [ref=f22e288]:
+                            - 'button "Khả dụng – NexusShop-payout-seller-9e73a35c-563 Mã #581fb3c6" [ref=f22e289]':
+                              - generic [ref=f22e290]: Khả dụng – NexusShop-payout-seller-9e73a35c-563
+                              - generic [ref=f22e291]: "Mã #581fb3c6"
+                          - cell "Công nợ phải trả" [ref=f22e292]
+                          - cell "250.000₫" [ref=f22e293]
+                          - cell "385.000₫" [ref=f22e294]
+                          - cell "135.000₫" [ref=f22e295]
+                        - row [ref=f22e296] [cursor=pointer]:
+                          - cell [ref=f22e297]:
+                            - 'button "Khả dụng – NexusShop-payout-seller-eae07c50-563 Mã #5d2b6b55" [ref=f22e298]':
+                              - generic [ref=f22e299]: Khả dụng – NexusShop-payout-seller-eae07c50-563
+                              - generic [ref=f22e300]: "Mã #5d2b6b55"
+                          - cell "Công nợ phải trả" [ref=f22e301]
+                          - cell "250.000₫" [ref=f22e302]
+                          - cell "385.000₫" [ref=f22e303]
+                          - cell "135.000₫" [ref=f22e304]
+                        - row [ref=f22e305] [cursor=pointer]:
+                          - cell [ref=f22e306]:
+                            - 'button "Khả dụng – NexusShop-payw2-hold-seller-20cc63ce-339 Mã #79d940b1" [ref=f22e307]':
+                              - generic [ref=f22e308]: Khả dụng – NexusShop-payw2-hold-seller-20cc63ce-339
+                              - generic [ref=f22e309]: "Mã #79d940b1"
+                          - cell "Công nợ phải trả" [ref=f22e310]
+                          - cell "0₫" [ref=f22e311]
+                          - cell "228.000₫" [ref=f22e312]
+                          - cell "228.000₫" [ref=f22e313]
+                        - row [ref=f22e314] [cursor=pointer]:
+                          - cell [ref=f22e315]:
+                            - 'button "Khả dụng – NexusShop-payw2b-ledger-a-eae07c50-537 Mã #7a2079f9" [ref=f22e316]':
+                              - generic [ref=f22e317]: Khả dụng – NexusShop-payw2b-ledger-a-eae07c50-537
+                              - generic [ref=f22e318]: "Mã #7a2079f9"
+                          - cell "Công nợ phải trả" [ref=f22e319]
+                          - cell "20.000₫" [ref=f22e320]
+                          - cell "190.000₫" [ref=f22e321]
+                          - cell "170.000₫" [ref=f22e322]
+                        - row [ref=f22e323] [cursor=pointer]:
+                          - cell [ref=f22e324]:
+                            - 'button "Khả dụng – NexusShop-payfix-b2-shop1-fca293af-118 Mã #7a700ad0" [ref=f22e325]':
+                              - generic [ref=f22e326]: Khả dụng – NexusShop-payfix-b2-shop1-fca293af-118
+                              - generic [ref=f22e327]: "Mã #7a700ad0"
+                          - cell "Công nợ phải trả" [ref=f22e328]
+                          - cell "0₫" [ref=f22e329]
+                          - cell "0₫" [ref=f22e330]
+                          - cell "0₫" [ref=f22e331]
+                        - row [ref=f22e332] [cursor=pointer]:
+                          - cell [ref=f22e333]:
+                            - 'button "Khả dụng – NexusShop-payw2-hold-seller-fca293af-330 Mã #7b5d90aa" [ref=f22e334]':
+                              - generic [ref=f22e335]: Khả dụng – NexusShop-payw2-hold-seller-fca293af-330
+                              - generic [ref=f22e336]: "Mã #7b5d90aa"
+                          - cell "Công nợ phải trả" [ref=f22e337]
+                          - cell "0₫" [ref=f22e338]
+                          - cell "228.000₫" [ref=f22e339]
+                          - cell "228.000₫" [ref=f22e340]
+                        - row [ref=f22e341] [cursor=pointer]:
+                          - cell [ref=f22e342]:
+                            - 'button "Khả dụng – NexusShop-payw2-hold-seller-7f11c27f-339 Mã #7d2ddcdd" [ref=f22e343]':
+                              - generic [ref=f22e344]: Khả dụng – NexusShop-payw2-hold-seller-7f11c27f-339
+                              - generic [ref=f22e345]: "Mã #7d2ddcdd"
+                          - cell "Công nợ phải trả" [ref=f22e346]
+                          - cell "0₫" [ref=f22e347]
+                          - cell "228.000₫" [ref=f22e348]
+                          - cell "228.000₫" [ref=f22e349]
+                        - row [ref=f22e350] [cursor=pointer]:
+                          - cell [ref=f22e351]:
+                            - 'button "Khả dụng – NexusShop-payout-seller-a84c96df-563 Mã #810068be" [ref=f22e352]':
+                              - generic [ref=f22e353]: Khả dụng – NexusShop-payout-seller-a84c96df-563
+                              - generic [ref=f22e354]: "Mã #810068be"
+                          - cell "Công nợ phải trả" [ref=f22e355]
+                          - cell "250.000₫" [ref=f22e356]
+                          - cell "385.000₫" [ref=f22e357]
+                          - cell "135.000₫" [ref=f22e358]
+                        - row [ref=f22e359] [cursor=pointer]:
+                          - cell [ref=f22e360]:
+                            - 'button "Khả dụng – NexusShop-payw2b-ledger-a-fca293af-528 Mã #854cb2f9" [ref=f22e361]':
+                              - generic [ref=f22e362]: Khả dụng – NexusShop-payw2b-ledger-a-fca293af-528
+                              - generic [ref=f22e363]: "Mã #854cb2f9"
+                          - cell "Công nợ phải trả" [ref=f22e364]
+                          - cell "20.000₫" [ref=f22e365]
+                          - cell "190.000₫" [ref=f22e366]
+                          - cell "170.000₫" [ref=f22e367]
+                        - row [ref=f22e368] [cursor=pointer]:
+                          - cell [ref=f22e369]:
+                            - 'button "Khả dụng – NexusShop-payfix-b2-shop1-a84c96df-118 Mã #8cb06d54" [ref=f22e370]':
+                              - generic [ref=f22e371]: Khả dụng – NexusShop-payfix-b2-shop1-a84c96df-118
+                              - generic [ref=f22e372]: "Mã #8cb06d54"
+                          - cell "Công nợ phải trả" [ref=f22e373]
+                          - cell "0₫" [ref=f22e374]
+                          - cell "0₫" [ref=f22e375]
+                          - cell "0₫" [ref=f22e376]
+                        - row [ref=f22e377] [cursor=pointer]:
+                          - cell [ref=f22e378]:
+                            - 'button "Khả dụng – NexusShop-payw2b-ledger-a-7f11c27f-537 Mã #9058c652" [ref=f22e379]':
+                              - generic [ref=f22e380]: Khả dụng – NexusShop-payw2b-ledger-a-7f11c27f-537
+                              - generic [ref=f22e381]: "Mã #9058c652"
+                          - cell "Công nợ phải trả" [ref=f22e382]
+                          - cell "20.000₫" [ref=f22e383]
+                          - cell "190.000₫" [ref=f22e384]
+                          - cell "170.000₫" [ref=f22e385]
+                        - row [ref=f22e386] [cursor=pointer]:
+                          - cell [ref=f22e387]:
+                            - 'button "Khả dụng – NexusShop-payout-seller-7f11c27f-563 Mã #9bb0516d" [ref=f22e388]':
+                              - generic [ref=f22e389]: Khả dụng – NexusShop-payout-seller-7f11c27f-563
+                              - generic [ref=f22e390]: "Mã #9bb0516d"
+                          - cell "Công nợ phải trả" [ref=f22e391]
+                          - cell "250.000₫" [ref=f22e392]
+                          - cell "385.000₫" [ref=f22e393]
+                          - cell "135.000₫" [ref=f22e394]
+                        - row [ref=f22e395] [cursor=pointer]:
+                          - cell [ref=f22e396]:
+                            - 'button "Khả dụng – NexusShop-payfix-b2-shop1-20cc63ce-118 Mã #a332b3b3" [ref=f22e397]':
+                              - generic [ref=f22e398]: Khả dụng – NexusShop-payfix-b2-shop1-20cc63ce-118
+                              - generic [ref=f22e399]: "Mã #a332b3b3"
+                          - cell "Công nợ phải trả" [ref=f22e400]
+                          - cell "0₫" [ref=f22e401]
+                          - cell "0₫" [ref=f22e402]
+                          - cell "0₫" [ref=f22e403]
+                        - row [ref=f22e404] [cursor=pointer]:
+                          - cell [ref=f22e405]:
+                            - 'button "Khả dụng – NexusShop-payfix-b2-shop1-7f11c27f-118 Mã #ab8be44a" [ref=f22e406]':
+                              - generic [ref=f22e407]: Khả dụng – NexusShop-payfix-b2-shop1-7f11c27f-118
+                              - generic [ref=f22e408]: "Mã #ab8be44a"
+                          - cell "Công nợ phải trả" [ref=f22e409]
+                          - cell "0₫" [ref=f22e410]
+                          - cell "0₫" [ref=f22e411]
+                          - cell "0₫" [ref=f22e412]
+                        - row [ref=f22e413] [cursor=pointer]:
+                          - cell [ref=f22e414]:
+                            - 'button "Khả dụng – NexusShop-payw2-hold-seller-a84c96df-339 Mã #c38e2e78" [ref=f22e415]':
+                              - generic [ref=f22e416]: Khả dụng – NexusShop-payw2-hold-seller-a84c96df-339
+                              - generic [ref=f22e417]: "Mã #c38e2e78"
+                          - cell "Công nợ phải trả" [ref=f22e418]
+                          - cell "0₫" [ref=f22e419]
+                          - cell "228.000₫" [ref=f22e420]
+                          - cell "228.000₫" [ref=f22e421]
+                        - row [ref=f22e422] [cursor=pointer]:
+                          - cell [ref=f22e423]:
+                            - 'button "Khả dụng – NexusShop-payout-seller-fca293af-554 Mã #c846c9a1" [ref=f22e424]':
+                              - generic [ref=f22e425]: Khả dụng – NexusShop-payout-seller-fca293af-554
+                              - generic [ref=f22e426]: "Mã #c846c9a1"
+                          - cell "Công nợ phải trả" [ref=f22e427]
+                          - cell "250.000₫" [ref=f22e428]
+                          - cell "385.000₫" [ref=f22e429]
+                          - cell "135.000₫" [ref=f22e430]
+                        - row [ref=f22e431] [cursor=pointer]:
+                          - cell [ref=f22e432]:
+                            - 'button "Khả dụng – NexusShop-payout-seller-20cc63ce-563 Mã #d48cc70b" [ref=f22e433]':
+                              - generic [ref=f22e434]: Khả dụng – NexusShop-payout-seller-20cc63ce-563
+                              - generic [ref=f22e435]: "Mã #d48cc70b"
+                          - cell "Công nợ phải trả" [ref=f22e436]
+                          - cell "250.000₫" [ref=f22e437]
+                          - cell "385.000₫" [ref=f22e438]
+                          - cell "135.000₫" [ref=f22e439]
+                        - row [ref=f22e440] [cursor=pointer]:
+                          - cell [ref=f22e441]:
+                            - 'button "Khả dụng – NexusShop-payfix-b2-shop1-9e73a35c-118 Mã #dfd668ab" [ref=f22e442]':
+                              - generic [ref=f22e443]: Khả dụng – NexusShop-payfix-b2-shop1-9e73a35c-118
+                              - generic [ref=f22e444]: "Mã #dfd668ab"
+                          - cell "Công nợ phải trả" [ref=f22e445]
+                          - cell "0₫" [ref=f22e446]
+                          - cell "0₫" [ref=f22e447]
+                          - cell "0₫" [ref=f22e448]
+                        - row [ref=f22e449] [cursor=pointer]:
+                          - cell [ref=f22e450]:
+                            - 'button "Khả dụng – NexusShop-payw2b-ledger-a-20cc63ce-537 Mã #ea1f2b36" [ref=f22e451]':
+                              - generic [ref=f22e452]: Khả dụng – NexusShop-payw2b-ledger-a-20cc63ce-537
+                              - generic [ref=f22e453]: "Mã #ea1f2b36"
+                          - cell "Công nợ phải trả" [ref=f22e454]
+                          - cell "20.000₫" [ref=f22e455]
+                          - cell "190.000₫" [ref=f22e456]
+                          - cell "170.000₫" [ref=f22e457]
+                        - row [ref=f22e458] [cursor=pointer]:
+                          - cell [ref=f22e459]:
+                            - 'button "Khả dụng – NexusShop-payw2-hold-seller-9e73a35c-339 Mã #ee0658ae" [ref=f22e460]':
+                              - generic [ref=f22e461]: Khả dụng – NexusShop-payw2-hold-seller-9e73a35c-339
+                              - generic [ref=f22e462]: "Mã #ee0658ae"
+                          - cell "Công nợ phải trả" [ref=f22e463]
+                          - cell "0₫" [ref=f22e464]
+                          - cell "228.000₫" [ref=f22e465]
+                          - cell "228.000₫" [ref=f22e466]
+                        - row [ref=f22e467] [cursor=pointer]:
+                          - cell [ref=f22e468]:
+                            - 'button "Khả dụng – NexusShop-payw2b-ledger-a-a84c96df-537 Mã #f7236a03" [ref=f22e469]':
+                              - generic [ref=f22e470]: Khả dụng – NexusShop-payw2b-ledger-a-a84c96df-537
+                              - generic [ref=f22e471]: "Mã #f7236a03"
+                          - cell "Công nợ phải trả" [ref=f22e472]
+                          - cell "20.000₫" [ref=f22e473]
+                          - cell "190.000₫" [ref=f22e474]
+                          - cell "170.000₫" [ref=f22e475]
+                        - row [ref=f22e476] [cursor=pointer]:
+                          - cell [ref=f22e477]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e478]'
+                          - cell "Công nợ phải trả" [ref=f22e480]
+                          - cell "0₫" [ref=f22e481]
+                          - cell "0₫" [ref=f22e482]
+                          - cell "0₫" [ref=f22e483]
+                        - row [ref=f22e484] [cursor=pointer]:
+                          - cell [ref=f22e485]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e486]'
+                          - cell "Công nợ phải trả" [ref=f22e488]
+                          - cell "0₫" [ref=f22e489]
+                          - cell "0₫" [ref=f22e490]
+                          - cell "0₫" [ref=f22e491]
+                        - row [ref=f22e492] [cursor=pointer]:
+                          - cell [ref=f22e493]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e494]'
+                          - cell "Công nợ phải trả" [ref=f22e496]
+                          - cell "0₫" [ref=f22e497]
+                          - cell "0₫" [ref=f22e498]
+                          - cell "0₫" [ref=f22e499]
+                        - row [ref=f22e500] [cursor=pointer]:
+                          - cell [ref=f22e501]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e502]'
+                          - cell "Công nợ phải trả" [ref=f22e504]
+                          - cell "0₫" [ref=f22e505]
+                          - cell "0₫" [ref=f22e506]
+                          - cell "0₫" [ref=f22e507]
+                        - row [ref=f22e508] [cursor=pointer]:
+                          - cell [ref=f22e509]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e510]'
+                          - cell "Công nợ phải trả" [ref=f22e512]
+                          - cell "0₫" [ref=f22e513]
+                          - cell "0₫" [ref=f22e514]
+                          - cell "0₫" [ref=f22e515]
+                        - row [ref=f22e516] [cursor=pointer]:
+                          - cell [ref=f22e517]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e518]'
+                          - cell "Công nợ phải trả" [ref=f22e520]
+                          - cell "0₫" [ref=f22e521]
+                          - cell "0₫" [ref=f22e522]
+                          - cell "0₫" [ref=f22e523]
+                        - row [ref=f22e524] [cursor=pointer]:
+                          - cell [ref=f22e525]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e526]'
+                          - cell "Công nợ phải trả" [ref=f22e528]
+                          - cell "0₫" [ref=f22e529]
+                          - cell "1.140.000₫" [ref=f22e530]
+                          - cell "1.140.000₫" [ref=f22e531]
+                        - row [ref=f22e532] [cursor=pointer]:
+                          - cell [ref=f22e533]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e534]'
+                          - cell "Công nợ phải trả" [ref=f22e536]
+                          - cell "0₫" [ref=f22e537]
+                          - cell "1.140.000₫" [ref=f22e538]
+                          - cell "1.140.000₫" [ref=f22e539]
+                        - row [ref=f22e540] [cursor=pointer]:
+                          - cell [ref=f22e541]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e542]'
+                          - cell "Công nợ phải trả" [ref=f22e544]
+                          - cell "0₫" [ref=f22e545]
+                          - cell "1.140.000₫" [ref=f22e546]
+                          - cell "1.140.000₫" [ref=f22e547]
+                        - row [ref=f22e548] [cursor=pointer]:
+                          - cell [ref=f22e549]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e550]'
+                          - cell "Công nợ phải trả" [ref=f22e552]
+                          - cell "0₫" [ref=f22e553]
+                          - cell "1.140.000₫" [ref=f22e554]
+                          - cell "1.140.000₫" [ref=f22e555]
+                        - row [ref=f22e556] [cursor=pointer]:
+                          - cell [ref=f22e557]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e558]'
+                          - cell "Công nợ phải trả" [ref=f22e560]
+                          - cell "0₫" [ref=f22e561]
+                          - cell "1.140.000₫" [ref=f22e562]
+                          - cell "1.140.000₫" [ref=f22e563]
+                        - row [ref=f22e564] [cursor=pointer]:
+                          - cell [ref=f22e565]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e566]'
+                          - cell "Công nợ phải trả" [ref=f22e568]
+                          - cell "0₫" [ref=f22e569]
+                          - cell "1.140.000₫" [ref=f22e570]
+                          - cell "1.140.000₫" [ref=f22e571]
+                        - row [ref=f22e572] [cursor=pointer]:
+                          - cell [ref=f22e573]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e574]'
+                          - cell "Công nợ phải trả" [ref=f22e576]
+                          - cell "0₫" [ref=f22e577]
+                          - cell "95.000₫" [ref=f22e578]
+                          - cell "95.000₫" [ref=f22e579]
+                        - row [ref=f22e580] [cursor=pointer]:
+                          - cell [ref=f22e581]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e582]'
+                          - cell "Công nợ phải trả" [ref=f22e584]
+                          - cell "0₫" [ref=f22e585]
+                          - cell "95.000₫" [ref=f22e586]
+                          - cell "95.000₫" [ref=f22e587]
+                        - row [ref=f22e588] [cursor=pointer]:
+                          - cell [ref=f22e589]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e590]'
+                          - cell "Công nợ phải trả" [ref=f22e592]
+                          - cell "0₫" [ref=f22e593]
+                          - cell "95.000₫" [ref=f22e594]
+                          - cell "95.000₫" [ref=f22e595]
+                        - row [ref=f22e596] [cursor=pointer]:
+                          - cell [ref=f22e597]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e598]'
+                          - cell "Công nợ phải trả" [ref=f22e600]
+                          - cell "0₫" [ref=f22e601]
+                          - cell "95.000₫" [ref=f22e602]
+                          - cell "95.000₫" [ref=f22e603]
+                        - row [ref=f22e604] [cursor=pointer]:
+                          - cell [ref=f22e605]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e606]'
+                          - cell "Công nợ phải trả" [ref=f22e608]
+                          - cell "0₫" [ref=f22e609]
+                          - cell "95.000₫" [ref=f22e610]
+                          - cell "95.000₫" [ref=f22e611]
+                        - row [ref=f22e612] [cursor=pointer]:
+                          - cell [ref=f22e613]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e614]'
+                          - cell "Công nợ phải trả" [ref=f22e616]
+                          - cell "0₫" [ref=f22e617]
+                          - cell "95.000₫" [ref=f22e618]
+                          - cell "95.000₫" [ref=f22e619]
+                        - row [ref=f22e620] [cursor=pointer]:
+                          - cell [ref=f22e621]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e622]'
+                          - cell "Công nợ phải trả" [ref=f22e624]
+                          - cell "0₫" [ref=f22e625]
+                          - cell "190.000₫" [ref=f22e626]
+                          - cell "190.000₫" [ref=f22e627]
+                        - row [ref=f22e628] [cursor=pointer]:
+                          - cell [ref=f22e629]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e630]'
+                          - cell "Công nợ phải trả" [ref=f22e632]
+                          - cell "0₫" [ref=f22e633]
+                          - cell "190.000₫" [ref=f22e634]
+                          - cell "190.000₫" [ref=f22e635]
+                        - row [ref=f22e636] [cursor=pointer]:
+                          - cell [ref=f22e637]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e638]'
+                          - cell "Công nợ phải trả" [ref=f22e640]
+                          - cell "0₫" [ref=f22e641]
+                          - cell "190.000₫" [ref=f22e642]
+                          - cell "190.000₫" [ref=f22e643]
+                        - row [ref=f22e644] [cursor=pointer]:
+                          - cell [ref=f22e645]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e646]'
+                          - cell "Công nợ phải trả" [ref=f22e648]
+                          - cell "0₫" [ref=f22e649]
+                          - cell "190.000₫" [ref=f22e650]
+                          - cell "190.000₫" [ref=f22e651]
+                        - row [ref=f22e652] [cursor=pointer]:
+                          - cell [ref=f22e653]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e654]'
+                          - cell "Công nợ phải trả" [ref=f22e656]
+                          - cell "0₫" [ref=f22e657]
+                          - cell "190.000₫" [ref=f22e658]
+                          - cell "190.000₫" [ref=f22e659]
+                        - row [ref=f22e660] [cursor=pointer]:
+                          - cell [ref=f22e661]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-r" [ref=f22e662]'
+                          - cell "Công nợ phải trả" [ref=f22e664]
+                          - cell "0₫" [ref=f22e665]
+                          - cell "190.000₫" [ref=f22e666]
+                          - cell "190.000₫" [ref=f22e667]
+                        - row [ref=f22e668] [cursor=pointer]:
+                          - cell [ref=f22e669]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-s" [ref=f22e670]'
+                          - cell "Công nợ phải trả" [ref=f22e672]
+                          - cell "0₫" [ref=f22e673]
+                          - cell "217.550₫" [ref=f22e674]
+                          - cell "217.550₫" [ref=f22e675]
+                        - row [ref=f22e676] [cursor=pointer]:
+                          - cell [ref=f22e677]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-s" [ref=f22e678]'
+                          - cell "Công nợ phải trả" [ref=f22e680]
+                          - cell "0₫" [ref=f22e681]
+                          - cell "217.550₫" [ref=f22e682]
+                          - cell "217.550₫" [ref=f22e683]
+                        - row [ref=f22e684] [cursor=pointer]:
+                          - cell [ref=f22e685]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-s" [ref=f22e686]'
+                          - cell "Công nợ phải trả" [ref=f22e688]
+                          - cell "0₫" [ref=f22e689]
+                          - cell "217.550₫" [ref=f22e690]
+                          - cell "217.550₫" [ref=f22e691]
+                        - row [ref=f22e692] [cursor=pointer]:
+                          - cell [ref=f22e693]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-s" [ref=f22e694]'
+                          - cell "Công nợ phải trả" [ref=f22e696]
+                          - cell "0₫" [ref=f22e697]
+                          - cell "217.550₫" [ref=f22e698]
+                          - cell "217.550₫" [ref=f22e699]
+                        - row [ref=f22e700] [cursor=pointer]:
+                          - cell [ref=f22e701]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-s" [ref=f22e702]'
+                          - cell "Công nợ phải trả" [ref=f22e704]
+                          - cell "0₫" [ref=f22e705]
+                          - cell "217.550₫" [ref=f22e706]
+                          - cell "217.550₫" [ref=f22e707]
+                        - row [ref=f22e708] [cursor=pointer]:
+                          - cell [ref=f22e709]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-s" [ref=f22e710]'
+                          - cell "Công nợ phải trả" [ref=f22e712]
+                          - cell "0₫" [ref=f22e713]
+                          - cell "217.550₫" [ref=f22e714]
+                          - cell "217.550₫" [ref=f22e715]
+                        - row [ref=f22e716] [cursor=pointer]:
+                          - cell [ref=f22e717]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-z" [ref=f22e718]'
+                          - cell "Công nợ phải trả" [ref=f22e720]
+                          - cell "0₫" [ref=f22e721]
+                          - cell "190.000₫" [ref=f22e722]
+                          - cell "190.000₫" [ref=f22e723]
+                        - row [ref=f22e724] [cursor=pointer]:
+                          - cell [ref=f22e725]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-z" [ref=f22e726]'
+                          - cell "Công nợ phải trả" [ref=f22e728]
+                          - cell "0₫" [ref=f22e729]
+                          - cell "190.000₫" [ref=f22e730]
+                          - cell "190.000₫" [ref=f22e731]
+                        - row [ref=f22e732] [cursor=pointer]:
+                          - cell [ref=f22e733]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-z" [ref=f22e734]'
+                          - cell "Công nợ phải trả" [ref=f22e736]
+                          - cell "0₫" [ref=f22e737]
+                          - cell "190.000₫" [ref=f22e738]
+                          - cell "190.000₫" [ref=f22e739]
+                        - row [ref=f22e740] [cursor=pointer]:
+                          - cell [ref=f22e741]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-z" [ref=f22e742]'
+                          - cell "Công nợ phải trả" [ref=f22e744]
+                          - cell "0₫" [ref=f22e745]
+                          - cell "190.000₫" [ref=f22e746]
+                          - cell "190.000₫" [ref=f22e747]
+                        - row [ref=f22e748] [cursor=pointer]:
+                          - cell [ref=f22e749]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-z" [ref=f22e750]'
+                          - cell "Công nợ phải trả" [ref=f22e752]
+                          - cell "0₫" [ref=f22e753]
+                          - cell "190.000₫" [ref=f22e754]
+                          - cell "190.000₫" [ref=f22e755]
+                        - row [ref=f22e756] [cursor=pointer]:
+                          - cell [ref=f22e757]:
+                            - 'button "Khả dụng – Cửa hàng #payfix-z" [ref=f22e758]'
+                          - cell "Công nợ phải trả" [ref=f22e760]
+                          - cell "0₫" [ref=f22e761]
+                          - cell "190.000₫" [ref=f22e762]
+                          - cell "190.000₫" [ref=f22e763]
+                        - row [ref=f22e764] [cursor=pointer]:
+                          - cell [ref=f22e765]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e766]'
+                          - cell "Công nợ phải trả" [ref=f22e768]
+                          - cell "0₫" [ref=f22e769]
+                          - cell "95.000₫" [ref=f22e770]
+                          - cell "95.000₫" [ref=f22e771]
+                        - row [ref=f22e772] [cursor=pointer]:
+                          - cell [ref=f22e773]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e774]'
+                          - cell "Công nợ phải trả" [ref=f22e776]
+                          - cell "0₫" [ref=f22e777]
+                          - cell "95.000₫" [ref=f22e778]
+                          - cell "95.000₫" [ref=f22e779]
+                        - row [ref=f22e780] [cursor=pointer]:
+                          - cell [ref=f22e781]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e782]'
+                          - cell "Công nợ phải trả" [ref=f22e784]
+                          - cell "0₫" [ref=f22e785]
+                          - cell "95.000₫" [ref=f22e786]
+                          - cell "95.000₫" [ref=f22e787]
+                        - row [ref=f22e788] [cursor=pointer]:
+                          - cell [ref=f22e789]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e790]'
+                          - cell "Công nợ phải trả" [ref=f22e792]
+                          - cell "0₫" [ref=f22e793]
+                          - cell "95.000₫" [ref=f22e794]
+                          - cell "95.000₫" [ref=f22e795]
+                        - row [ref=f22e796] [cursor=pointer]:
+                          - cell [ref=f22e797]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e798]'
+                          - cell "Công nợ phải trả" [ref=f22e800]
+                          - cell "0₫" [ref=f22e801]
+                          - cell "95.000₫" [ref=f22e802]
+                          - cell "95.000₫" [ref=f22e803]
+                        - row [ref=f22e804] [cursor=pointer]:
+                          - cell [ref=f22e805]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e806]'
+                          - cell "Công nợ phải trả" [ref=f22e808]
+                          - cell "0₫" [ref=f22e809]
+                          - cell "95.000₫" [ref=f22e810]
+                          - cell "95.000₫" [ref=f22e811]
+                        - row [ref=f22e812] [cursor=pointer]:
+                          - cell [ref=f22e813]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e814]'
+                          - cell "Công nợ phải trả" [ref=f22e816]
+                          - cell "0₫" [ref=f22e817]
+                          - cell "190.000₫" [ref=f22e818]
+                          - cell "190.000₫" [ref=f22e819]
+                        - row [ref=f22e820] [cursor=pointer]:
+                          - cell [ref=f22e821]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e822]'
+                          - cell "Công nợ phải trả" [ref=f22e824]
+                          - cell "0₫" [ref=f22e825]
+                          - cell "190.000₫" [ref=f22e826]
+                          - cell "190.000₫" [ref=f22e827]
+                        - row [ref=f22e828] [cursor=pointer]:
+                          - cell [ref=f22e829]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e830]'
+                          - cell "Công nợ phải trả" [ref=f22e832]
+                          - cell "0₫" [ref=f22e833]
+                          - cell "190.000₫" [ref=f22e834]
+                          - cell "190.000₫" [ref=f22e835]
+                        - row [ref=f22e836] [cursor=pointer]:
+                          - cell [ref=f22e837]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e838]'
+                          - cell "Công nợ phải trả" [ref=f22e840]
+                          - cell "0₫" [ref=f22e841]
+                          - cell "190.000₫" [ref=f22e842]
+                          - cell "190.000₫" [ref=f22e843]
+                        - row [ref=f22e844] [cursor=pointer]:
+                          - cell [ref=f22e845]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e846]'
+                          - cell "Công nợ phải trả" [ref=f22e848]
+                          - cell "0₫" [ref=f22e849]
+                          - cell "190.000₫" [ref=f22e850]
+                          - cell "190.000₫" [ref=f22e851]
+                        - row [ref=f22e852] [cursor=pointer]:
+                          - cell [ref=f22e853]:
+                            - 'button "Khả dụng – Cửa hàng #payw2-r2" [ref=f22e854]'
+                          - cell "Công nợ phải trả" [ref=f22e856]
+                          - cell "0₫" [ref=f22e857]
+                          - cell "190.000₫" [ref=f22e858]
+                          - cell "190.000₫" [ref=f22e859]
+                        - row [ref=f22e860] [cursor=pointer]:
+                          - cell [ref=f22e861]:
+                            - 'button "Tạm giữ chi trả – NexusShop-payout-seller-9e73a35c-563 Mã #581fb3c6" [ref=f22e862]':
+                              - generic [ref=f22e863]: Tạm giữ chi trả – NexusShop-payout-seller-9e73a35c-563
+                              - generic [ref=f22e864]: "Mã #581fb3c6"
+                          - cell "Công nợ phải trả" [ref=f22e865]
+                          - cell "250.000₫" [ref=f22e866]
+                          - cell "250.000₫" [ref=f22e867]
+                          - cell "0₫" [ref=f22e868]
+                        - row [ref=f22e869] [cursor=pointer]:
+                          - cell [ref=f22e870]:
+                            - 'button "Tạm giữ chi trả – NexusShop-payout-seller-eae07c50-563 Mã #5d2b6b55" [ref=f22e871]':
+                              - generic [ref=f22e872]: Tạm giữ chi trả – NexusShop-payout-seller-eae07c50-563
+                              - generic [ref=f22e873]: "Mã #5d2b6b55"
+                          - cell "Công nợ phải trả" [ref=f22e874]
+                          - cell "250.000₫" [ref=f22e875]
+                          - cell "250.000₫" [ref=f22e876]
+                          - cell "0₫" [ref=f22e877]
+                        - row [ref=f22e878] [cursor=pointer]:
+                          - cell [ref=f22e879]:
+                            - 'button "Tạm giữ chi trả – NexusShop-payout-seller-a84c96df-563 Mã #810068be" [ref=f22e880]':
+                              - generic [ref=f22e881]: Tạm giữ chi trả – NexusShop-payout-seller-a84c96df-563
+                              - generic [ref=f22e882]: "Mã #810068be"
+                          - cell "Công nợ phải trả" [ref=f22e883]
+                          - cell "250.000₫" [ref=f22e884]
+                          - cell "250.000₫" [ref=f22e885]
+                          - cell "0₫" [ref=f22e886]
+                        - row [ref=f22e887] [cursor=pointer]:
+                          - cell [ref=f22e888]:
+                            - 'button "Tạm giữ chi trả – NexusShop-payout-seller-7f11c27f-563 Mã #9bb0516d" [ref=f22e889]':
+                              - generic [ref=f22e890]: Tạm giữ chi trả – NexusShop-payout-seller-7f11c27f-563
+                              - generic [ref=f22e891]: "Mã #9bb0516d"
+                          - cell "Công nợ phải trả" [ref=f22e892]
+                          - cell "250.000₫" [ref=f22e893]
+                          - cell "250.000₫" [ref=f22e894]
+                          - cell "0₫" [ref=f22e895]
+                        - row [ref=f22e896] [cursor=pointer]:
+                          - cell [ref=f22e897]:
+                            - 'button "Tạm giữ chi trả – NexusShop-payout-seller-fca293af-554 Mã #c846c9a1" [ref=f22e898]':
+                              - generic [ref=f22e899]: Tạm giữ chi trả – NexusShop-payout-seller-fca293af-554
+                              - generic [ref=f22e900]: "Mã #c846c9a1"
+                          - cell "Công nợ phải trả" [ref=f22e901]
+                          - cell "250.000₫" [ref=f22e902]
+                          - cell "250.000₫" [ref=f22e903]
+                          - cell "0₫" [ref=f22e904]
+                        - row [ref=f22e905] [cursor=pointer]:
+                          - cell [ref=f22e906]:
+                            - 'button "Tạm giữ chi trả – NexusShop-payout-seller-20cc63ce-563 Mã #d48cc70b" [ref=f22e907]':
+                              - generic [ref=f22e908]: Tạm giữ chi trả – NexusShop-payout-seller-20cc63ce-563
+                              - generic [ref=f22e909]: "Mã #d48cc70b"
+                          - cell "Công nợ phải trả" [ref=f22e910]
+                          - cell "250.000₫" [ref=f22e911]
+                          - cell "250.000₫" [ref=f22e912]
+                          - cell "0₫" [ref=f22e913]
+                        - row [ref=f22e914] [cursor=pointer]:
+                          - cell [ref=f22e915]:
+                            - 'button "Chờ giải ngân – Cửa hàng #0022da5e" [ref=f22e916]'
+                          - cell "Công nợ phải trả" [ref=f22e918]
+                          - cell "0₫" [ref=f22e919]
+                          - cell "2.486.670₫" [ref=f22e920]
+                          - cell "2.486.670₫" [ref=f22e921]
+                        - row [ref=f22e922] [cursor=pointer]:
+                          - cell [ref=f22e923]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2b-ledger-a-9e73a35c-537 Mã #016bbee9" [ref=f22e924]':
+                              - generic [ref=f22e925]: Chờ giải ngân – NexusShop-payw2b-ledger-a-9e73a35c-537
+                              - generic [ref=f22e926]: "Mã #016bbee9"
+                          - cell "Công nợ phải trả" [ref=f22e927]
+                          - cell "190.000₫" [ref=f22e928]
+                          - cell "190.000₫" [ref=f22e929]
+                          - cell "0₫" [ref=f22e930]
+                        - row [ref=f22e931] [cursor=pointer]:
+                          - cell [ref=f22e932]:
+                            - 'button "Chờ giải ngân – Cửa hàng #01bbcef8" [ref=f22e933]'
+                          - cell "Công nợ phải trả" [ref=f22e935]
+                          - cell "0₫" [ref=f22e936]
+                          - cell "475.000₫" [ref=f22e937]
+                          - cell "475.000₫" [ref=f22e938]
+                        - row [ref=f22e939] [cursor=pointer]:
+                          - cell [ref=f22e940]:
+                            - 'button "Chờ giải ngân – Cửa hàng #02ef4fc5" [ref=f22e941]'
+                          - cell "Công nợ phải trả" [ref=f22e943]
+                          - cell "0₫" [ref=f22e944]
+                          - cell "142.500₫" [ref=f22e945]
+                          - cell "142.500₫" [ref=f22e946]
+                        - row [ref=f22e947] [cursor=pointer]:
+                          - cell [ref=f22e948]:
+                            - 'button "Chờ giải ngân – Cửa hàng #05c0635a" [ref=f22e949]'
+                          - cell "Công nợ phải trả" [ref=f22e951]
+                          - cell "0₫" [ref=f22e952]
+                          - cell "1.621.900₫" [ref=f22e953]
+                          - cell "1.621.900₫" [ref=f22e954]
+                        - row [ref=f22e955] [cursor=pointer]:
+                          - cell [ref=f22e956]:
+                            - 'button "Chờ giải ngân – Cửa hàng #0b471691" [ref=f22e957]'
+                          - cell "Công nợ phải trả" [ref=f22e959]
+                          - cell "0₫" [ref=f22e960]
+                          - cell "142.500₫" [ref=f22e961]
+                          - cell "142.500₫" [ref=f22e962]
+                        - row [ref=f22e963] [cursor=pointer]:
+                          - cell [ref=f22e964]:
+                            - 'button "Chờ giải ngân – Cửa hàng #0ea2be81" [ref=f22e965]'
+                          - cell "Công nợ phải trả" [ref=f22e967]
+                          - cell "0₫" [ref=f22e968]
+                          - cell "218.500₫" [ref=f22e969]
+                          - cell "218.500₫" [ref=f22e970]
+                        - row [ref=f22e971] [cursor=pointer]:
+                          - cell [ref=f22e972]:
+                            - 'button "Chờ giải ngân – Cửa hàng #1c2ad4c3" [ref=f22e973]'
+                          - cell "Công nợ phải trả" [ref=f22e975]
+                          - cell "0₫" [ref=f22e976]
+                          - cell "516.210₫" [ref=f22e977]
+                          - cell "516.210₫" [ref=f22e978]
+                        - row [ref=f22e979] [cursor=pointer]:
+                          - cell [ref=f22e980]:
+                            - 'button "Chờ giải ngân – Cửa hàng #1d73733e" [ref=f22e981]'
+                          - cell "Công nợ phải trả" [ref=f22e983]
+                          - cell "0₫" [ref=f22e984]
+                          - cell "190.000₫" [ref=f22e985]
+                          - cell "190.000₫" [ref=f22e986]
+                        - row [ref=f22e987] [cursor=pointer]:
+                          - cell [ref=f22e988]:
+                            - 'button "Chờ giải ngân – Cửa hàng #25f988d2" [ref=f22e989]'
+                          - cell "Công nợ phải trả" [ref=f22e991]
+                          - cell "0₫" [ref=f22e992]
+                          - cell "335.550₫" [ref=f22e993]
+                          - cell "335.550₫" [ref=f22e994]
+                        - row [ref=f22e995] [cursor=pointer]:
+                          - cell [ref=f22e996]:
+                            - 'button "Chờ giải ngân – Cửa hàng #2bfd1011" [ref=f22e997]'
+                          - cell "Công nợ phải trả" [ref=f22e999]
+                          - cell "0₫" [ref=f22e1000]
+                          - cell "190.000₫" [ref=f22e1001]
+                          - cell "190.000₫" [ref=f22e1002]
+                        - row [ref=f22e1003] [cursor=pointer]:
+                          - cell [ref=f22e1004]:
+                            - 'button "Chờ giải ngân – Cửa hàng #2cb06453" [ref=f22e1005]'
+                          - cell "Công nợ phải trả" [ref=f22e1007]
+                          - cell "0₫" [ref=f22e1008]
+                          - cell "218.500₫" [ref=f22e1009]
+                          - cell "218.500₫" [ref=f22e1010]
+                        - row [ref=f22e1011] [cursor=pointer]:
+                          - cell [ref=f22e1012]:
+                            - 'button "Chờ giải ngân – Cửa hàng #2e91d1e9" [ref=f22e1013]'
+                          - cell "Công nợ phải trả" [ref=f22e1015]
+                          - cell "0₫" [ref=f22e1016]
+                          - cell "190.000₫" [ref=f22e1017]
+                          - cell "190.000₫" [ref=f22e1018]
+                        - row [ref=f22e1019] [cursor=pointer]:
+                          - cell [ref=f22e1020]:
+                            - 'button "Chờ giải ngân – Cửa hàng #3337bf0e" [ref=f22e1021]'
+                          - cell "Công nợ phải trả" [ref=f22e1023]
+                          - cell "0₫" [ref=f22e1024]
+                          - cell "2.486.670₫" [ref=f22e1025]
+                          - cell "2.486.670₫" [ref=f22e1026]
+                        - row [ref=f22e1027] [cursor=pointer]:
+                          - cell [ref=f22e1028]:
+                            - 'button "Chờ giải ngân – NexusShop-payfix-b2-shop1-eae07c50-118 Mã #34fbe542" [ref=f22e1029]':
+                              - generic [ref=f22e1030]: Chờ giải ngân – NexusShop-payfix-b2-shop1-eae07c50-118
+                              - generic [ref=f22e1031]: "Mã #34fbe542"
+                          - cell "Công nợ phải trả" [ref=f22e1032]
+                          - cell "5.000₫" [ref=f22e1033]
+                          - cell "217.550₫" [ref=f22e1034]
+                          - cell "212.550₫" [ref=f22e1035]
+                        - row [ref=f22e1036] [cursor=pointer]:
+                          - cell [ref=f22e1037]:
+                            - 'button "Chờ giải ngân – Cửa hàng #380b01c4" [ref=f22e1038]'
+                          - cell "Công nợ phải trả" [ref=f22e1040]
+                          - cell "0₫" [ref=f22e1041]
+                          - cell "142.500₫" [ref=f22e1042]
+                          - cell "142.500₫" [ref=f22e1043]
+                        - row [ref=f22e1044] [cursor=pointer]:
+                          - cell [ref=f22e1045]:
+                            - 'button "Chờ giải ngân – Cửa hàng #3cd08528" [ref=f22e1046]'
+                          - cell "Công nợ phải trả" [ref=f22e1048]
+                          - cell "0₫" [ref=f22e1049]
+                          - cell "397.550₫" [ref=f22e1050]
+                          - cell "397.550₫" [ref=f22e1051]
+                        - row [ref=f22e1052] [cursor=pointer]:
+                          - cell [ref=f22e1053]:
+                            - 'button "Chờ giải ngân – Cửa hàng #3d61d91a" [ref=f22e1054]'
+                          - cell "Công nợ phải trả" [ref=f22e1056]
+                          - cell "0₫" [ref=f22e1057]
+                          - cell "475.000₫" [ref=f22e1058]
+                          - cell "475.000₫" [ref=f22e1059]
+                        - row [ref=f22e1060] [cursor=pointer]:
+                          - cell [ref=f22e1061]:
+                            - 'button "Chờ giải ngân – Cửa hàng #419978db" [ref=f22e1062]'
+                          - cell "Công nợ phải trả" [ref=f22e1064]
+                          - cell "0₫" [ref=f22e1065]
+                          - cell "142.500₫" [ref=f22e1066]
+                          - cell "142.500₫" [ref=f22e1067]
+                        - row [ref=f22e1068] [cursor=pointer]:
+                          - cell [ref=f22e1069]:
+                            - 'button "Chờ giải ngân – Cửa hàng #494f550e" [ref=f22e1070]'
+                          - cell "Công nợ phải trả" [ref=f22e1072]
+                          - cell "0₫" [ref=f22e1073]
+                          - cell "190.000₫" [ref=f22e1074]
+                          - cell "190.000₫" [ref=f22e1075]
+                        - row [ref=f22e1076] [cursor=pointer]:
+                          - cell [ref=f22e1077]:
+                            - 'button "Chờ giải ngân – Cửa hàng #4c020334" [ref=f22e1078]'
+                          - cell "Công nợ phải trả" [ref=f22e1080]
+                          - cell "0₫" [ref=f22e1081]
+                          - cell "218.500₫" [ref=f22e1082]
+                          - cell "218.500₫" [ref=f22e1083]
+                        - row [ref=f22e1084] [cursor=pointer]:
+                          - cell [ref=f22e1085]:
+                            - 'button "Chờ giải ngân – Cửa hàng #4c2563f6" [ref=f22e1086]'
+                          - cell "Công nợ phải trả" [ref=f22e1088]
+                          - cell "0₫" [ref=f22e1089]
+                          - cell "1.306.500₫" [ref=f22e1090]
+                          - cell "1.306.500₫" [ref=f22e1091]
+                        - row [ref=f22e1092] [cursor=pointer]:
+                          - cell [ref=f22e1093]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2-hold-seller-eae07c50-339 Mã #4d79826c" [ref=f22e1094]':
+                              - generic [ref=f22e1095]: Chờ giải ngân – NexusShop-payw2-hold-seller-eae07c50-339
+                              - generic [ref=f22e1096]: "Mã #4d79826c"
+                          - cell "Công nợ phải trả" [ref=f22e1097]
+                          - cell "228.000₫" [ref=f22e1098]
+                          - cell "228.000₫" [ref=f22e1099]
+                          - cell "0₫" [ref=f22e1100]
+                        - row [ref=f22e1101] [cursor=pointer]:
+                          - cell [ref=f22e1102]:
+                            - 'button "Chờ giải ngân – Cửa hàng #4e34d932" [ref=f22e1103]'
+                          - cell "Công nợ phải trả" [ref=f22e1105]
+                          - cell "0₫" [ref=f22e1106]
+                          - cell "559.250₫" [ref=f22e1107]
+                          - cell "559.250₫" [ref=f22e1108]
+                        - row [ref=f22e1109] [cursor=pointer]:
+                          - cell [ref=f22e1110]:
+                            - 'button "Chờ giải ngân – Cửa hàng #4e4fc21d" [ref=f22e1111]'
+                          - cell "Công nợ phải trả" [ref=f22e1113]
+                          - cell "0₫" [ref=f22e1114]
+                          - cell "237.500₫" [ref=f22e1115]
+                          - cell "237.500₫" [ref=f22e1116]
+                        - row [ref=f22e1117] [cursor=pointer]:
+                          - cell [ref=f22e1118]:
+                            - 'button "Chờ giải ngân – NexusShop-w2cust-a-20cc63ce-937 Mã #50154cbe" [ref=f22e1119]':
+                              - generic [ref=f22e1120]: Chờ giải ngân – NexusShop-w2cust-a-20cc63ce-937
+                              - generic [ref=f22e1121]: "Mã #50154cbe"
+                          - cell "Công nợ phải trả" [ref=f22e1122]
+                          - cell "0₫" [ref=f22e1123]
+                          - cell "190.000₫" [ref=f22e1124]
+                          - cell "190.000₫" [ref=f22e1125]
+                        - row [ref=f22e1126] [cursor=pointer]:
+                          - cell [ref=f22e1127]:
+                            - 'button "Chờ giải ngân – Cửa hàng #51c0e566" [ref=f22e1128]'
+                          - cell "Công nợ phải trả" [ref=f22e1130]
+                          - cell "0₫" [ref=f22e1131]
+                          - cell "218.500₫" [ref=f22e1132]
+                          - cell "218.500₫" [ref=f22e1133]
+                        - row [ref=f22e1134] [cursor=pointer]:
+                          - cell [ref=f22e1135]:
+                            - 'button "Chờ giải ngân – Cửa hàng #54384208" [ref=f22e1136]'
+                          - cell "Công nợ phải trả" [ref=f22e1138]
+                          - cell "0₫" [ref=f22e1139]
+                          - cell "2.486.670₫" [ref=f22e1140]
+                          - cell "2.486.670₫" [ref=f22e1141]
+                        - row [ref=f22e1142] [cursor=pointer]:
+                          - cell [ref=f22e1143]:
+                            - 'button "Chờ giải ngân – NexusShop-payout-seller-9e73a35c-563 Mã #581fb3c6" [ref=f22e1144]':
+                              - generic [ref=f22e1145]: Chờ giải ngân – NexusShop-payout-seller-9e73a35c-563
+                              - generic [ref=f22e1146]: "Mã #581fb3c6"
+                          - cell "Công nợ phải trả" [ref=f22e1147]
+                          - cell "285.000₫" [ref=f22e1148]
+                          - cell "285.000₫" [ref=f22e1149]
+                          - cell "0₫" [ref=f22e1150]
+                        - row [ref=f22e1151] [cursor=pointer]:
+                          - cell [ref=f22e1152]:
+                            - 'button "Chờ giải ngân – Cửa hàng #593fdf10" [ref=f22e1153]'
+                          - cell "Công nợ phải trả" [ref=f22e1155]
+                          - cell "0₫" [ref=f22e1156]
+                          - cell "1.376.250₫" [ref=f22e1157]
+                          - cell "1.376.250₫" [ref=f22e1158]
+                        - row [ref=f22e1159] [cursor=pointer]:
+                          - cell [ref=f22e1160]:
+                            - 'button "Chờ giải ngân – NexusShop-ordw2-s-b-eae07c50-239 Mã #5a5596ba" [ref=f22e1161]':
+                              - generic [ref=f22e1162]: Chờ giải ngân – NexusShop-ordw2-s-b-eae07c50-239
+                              - generic [ref=f22e1163]: "Mã #5a5596ba"
+                          - cell "Công nợ phải trả" [ref=f22e1164]
+                          - cell "0₫" [ref=f22e1165]
+                          - cell "237.500₫" [ref=f22e1166]
+                          - cell "237.500₫" [ref=f22e1167]
+                        - row [ref=f22e1168] [cursor=pointer]:
+                          - cell [ref=f22e1169]:
+                            - 'button "Chờ giải ngân – NexusShop-payout-seller-eae07c50-563 Mã #5d2b6b55" [ref=f22e1170]':
+                              - generic [ref=f22e1171]: Chờ giải ngân – NexusShop-payout-seller-eae07c50-563
+                              - generic [ref=f22e1172]: "Mã #5d2b6b55"
+                          - cell "Công nợ phải trả" [ref=f22e1173]
+                          - cell "285.000₫" [ref=f22e1174]
+                          - cell "285.000₫" [ref=f22e1175]
+                          - cell "0₫" [ref=f22e1176]
+                        - row [ref=f22e1177] [cursor=pointer]:
+                          - cell [ref=f22e1178]:
+                            - 'button "Chờ giải ngân – Cửa hàng #643636d8" [ref=f22e1179]'
+                          - cell "Công nợ phải trả" [ref=f22e1181]
+                          - cell "0₫" [ref=f22e1182]
+                          - cell "2.486.670₫" [ref=f22e1183]
+                          - cell "2.486.670₫" [ref=f22e1184]
+                        - row [ref=f22e1185] [cursor=pointer]:
+                          - cell [ref=f22e1186]:
+                            - 'button "Chờ giải ngân – Cửa hàng #6905c81d" [ref=f22e1187]'
+                          - cell "Công nợ phải trả" [ref=f22e1189]
+                          - cell "0₫" [ref=f22e1190]
+                          - cell "397.550₫" [ref=f22e1191]
+                          - cell "397.550₫" [ref=f22e1192]
+                        - row [ref=f22e1193] [cursor=pointer]:
+                          - cell [ref=f22e1194]:
+                            - 'button "Chờ giải ngân – Cửa hàng #690999ad" [ref=f22e1195]'
+                          - cell "Công nợ phải trả" [ref=f22e1197]
+                          - cell "0₫" [ref=f22e1198]
+                          - cell "397.550₫" [ref=f22e1199]
+                          - cell "397.550₫" [ref=f22e1200]
+                        - row [ref=f22e1201] [cursor=pointer]:
+                          - cell [ref=f22e1202]:
+                            - 'button "Chờ giải ngân – Cửa hàng #6926e722" [ref=f22e1203]'
+                          - cell "Công nợ phải trả" [ref=f22e1205]
+                          - cell "0₫" [ref=f22e1206]
+                          - cell "237.500₫" [ref=f22e1207]
+                          - cell "237.500₫" [ref=f22e1208]
+                        - row [ref=f22e1209] [cursor=pointer]:
+                          - cell [ref=f22e1210]:
+                            - 'button "Chờ giải ngân – Cửa hàng #6ce0bcf4" [ref=f22e1211]'
+                          - cell "Công nợ phải trả" [ref=f22e1213]
+                          - cell "0₫" [ref=f22e1214]
+                          - cell "475.000₫" [ref=f22e1215]
+                          - cell "475.000₫" [ref=f22e1216]
+                        - row [ref=f22e1217] [cursor=pointer]:
+                          - cell [ref=f22e1218]:
+                            - 'button "Chờ giải ngân – Cửa hàng #6d6d85bd" [ref=f22e1219]'
+                          - cell "Công nợ phải trả" [ref=f22e1221]
+                          - cell "0₫" [ref=f22e1222]
+                          - cell "237.500₫" [ref=f22e1223]
+                          - cell "237.500₫" [ref=f22e1224]
+                        - row [ref=f22e1225] [cursor=pointer]:
+                          - cell [ref=f22e1226]:
+                            - 'button "Chờ giải ngân – NexusShop-w2cust-a-eae07c50-937 Mã #711a2e53" [ref=f22e1227]':
+                              - generic [ref=f22e1228]: Chờ giải ngân – NexusShop-w2cust-a-eae07c50-937
+                              - generic [ref=f22e1229]: "Mã #711a2e53"
+                          - cell "Công nợ phải trả" [ref=f22e1230]
+                          - cell "0₫" [ref=f22e1231]
+                          - cell "190.000₫" [ref=f22e1232]
+                          - cell "190.000₫" [ref=f22e1233]
+                        - row [ref=f22e1234] [cursor=pointer]:
+                          - cell [ref=f22e1235]:
+                            - 'button "Chờ giải ngân – Cửa hàng #71ac637e" [ref=f22e1236]'
+                          - cell "Công nợ phải trả" [ref=f22e1238]
+                          - cell "0₫" [ref=f22e1239]
+                          - cell "190.000₫" [ref=f22e1240]
+                          - cell "190.000₫" [ref=f22e1241]
+                        - row [ref=f22e1242] [cursor=pointer]:
+                          - cell [ref=f22e1243]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2-hold-seller-20cc63ce-339 Mã #79d940b1" [ref=f22e1244]':
+                              - generic [ref=f22e1245]: Chờ giải ngân – NexusShop-payw2-hold-seller-20cc63ce-339
+                              - generic [ref=f22e1246]: "Mã #79d940b1"
+                          - cell "Công nợ phải trả" [ref=f22e1247]
+                          - cell "228.000₫" [ref=f22e1248]
+                          - cell "228.000₫" [ref=f22e1249]
+                          - cell "0₫" [ref=f22e1250]
+                        - row [ref=f22e1251] [cursor=pointer]:
+                          - cell [ref=f22e1252]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2b-ledger-a-eae07c50-537 Mã #7a2079f9" [ref=f22e1253]':
+                              - generic [ref=f22e1254]: Chờ giải ngân – NexusShop-payw2b-ledger-a-eae07c50-537
+                              - generic [ref=f22e1255]: "Mã #7a2079f9"
+                          - cell "Công nợ phải trả" [ref=f22e1256]
+                          - cell "190.000₫" [ref=f22e1257]
+                          - cell "190.000₫" [ref=f22e1258]
+                          - cell "0₫" [ref=f22e1259]
+                        - row [ref=f22e1260] [cursor=pointer]:
+                          - cell [ref=f22e1261]:
+                            - 'button "Chờ giải ngân – NexusShop-payfix-b2-shop1-fca293af-118 Mã #7a700ad0" [ref=f22e1262]':
+                              - generic [ref=f22e1263]: Chờ giải ngân – NexusShop-payfix-b2-shop1-fca293af-118
+                              - generic [ref=f22e1264]: "Mã #7a700ad0"
+                          - cell "Công nợ phải trả" [ref=f22e1265]
+                          - cell "5.000₫" [ref=f22e1266]
+                          - cell "217.550₫" [ref=f22e1267]
+                          - cell "212.550₫" [ref=f22e1268]
+                        - row [ref=f22e1269] [cursor=pointer]:
+                          - cell [ref=f22e1270]:
+                            - 'button "Chờ giải ngân – Cửa hàng #7aac35ea" [ref=f22e1271]'
+                          - cell "Công nợ phải trả" [ref=f22e1273]
+                          - cell "0₫" [ref=f22e1274]
+                          - cell "655.500₫" [ref=f22e1275]
+                          - cell "655.500₫" [ref=f22e1276]
+                        - row [ref=f22e1277] [cursor=pointer]:
+                          - cell [ref=f22e1278]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2-hold-seller-fca293af-330 Mã #7b5d90aa" [ref=f22e1279]':
+                              - generic [ref=f22e1280]: Chờ giải ngân – NexusShop-payw2-hold-seller-fca293af-330
+                              - generic [ref=f22e1281]: "Mã #7b5d90aa"
+                          - cell "Công nợ phải trả" [ref=f22e1282]
+                          - cell "228.000₫" [ref=f22e1283]
+                          - cell "228.000₫" [ref=f22e1284]
+                          - cell "0₫" [ref=f22e1285]
+                        - row [ref=f22e1286] [cursor=pointer]:
+                          - cell [ref=f22e1287]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2-hold-seller-7f11c27f-339 Mã #7d2ddcdd" [ref=f22e1288]':
+                              - generic [ref=f22e1289]: Chờ giải ngân – NexusShop-payw2-hold-seller-7f11c27f-339
+                              - generic [ref=f22e1290]: "Mã #7d2ddcdd"
+                          - cell "Công nợ phải trả" [ref=f22e1291]
+                          - cell "228.000₫" [ref=f22e1292]
+                          - cell "228.000₫" [ref=f22e1293]
+                          - cell "0₫" [ref=f22e1294]
+                        - row [ref=f22e1295] [cursor=pointer]:
+                          - cell [ref=f22e1296]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2b-ledger-b-eae07c50-541 Mã #7d483ff8" [ref=f22e1297]':
+                              - generic [ref=f22e1298]: Chờ giải ngân – NexusShop-payw2b-ledger-b-eae07c50-541
+                              - generic [ref=f22e1299]: "Mã #7d483ff8"
+                          - cell "Công nợ phải trả" [ref=f22e1300]
+                          - cell "0₫" [ref=f22e1301]
+                          - cell "142.500₫" [ref=f22e1302]
+                          - cell "142.500₫" [ref=f22e1303]
+                        - row [ref=f22e1304] [cursor=pointer]:
+                          - cell [ref=f22e1305]:
+                            - 'button "Chờ giải ngân – NexusShop-payout-seller-a84c96df-563 Mã #810068be" [ref=f22e1306]':
+                              - generic [ref=f22e1307]: Chờ giải ngân – NexusShop-payout-seller-a84c96df-563
+                              - generic [ref=f22e1308]: "Mã #810068be"
+                          - cell "Công nợ phải trả" [ref=f22e1309]
+                          - cell "285.000₫" [ref=f22e1310]
+                          - cell "285.000₫" [ref=f22e1311]
+                          - cell "0₫" [ref=f22e1312]
+                        - row [ref=f22e1313] [cursor=pointer]:
+                          - cell [ref=f22e1314]:
+                            - 'button "Chờ giải ngân – Cửa hàng #81633a33" [ref=f22e1315]'
+                          - cell "Công nợ phải trả" [ref=f22e1317]
+                          - cell "0₫" [ref=f22e1318]
+                          - cell "595.280₫" [ref=f22e1319]
+                          - cell "595.280₫" [ref=f22e1320]
+                        - row [ref=f22e1321] [cursor=pointer]:
+                          - cell [ref=f22e1322]:
+                            - 'button "Chờ giải ngân – Cửa hàng #8289b80e" [ref=f22e1323]'
+                          - cell "Công nợ phải trả" [ref=f22e1325]
+                          - cell "0₫" [ref=f22e1326]
+                          - cell "677.400₫" [ref=f22e1327]
+                          - cell "677.400₫" [ref=f22e1328]
+                        - row [ref=f22e1329] [cursor=pointer]:
+                          - cell [ref=f22e1330]:
+                            - 'button "Chờ giải ngân – Cửa hàng #85110cef" [ref=f22e1331]'
+                          - cell "Công nợ phải trả" [ref=f22e1333]
+                          - cell "0₫" [ref=f22e1334]
+                          - cell "237.500₫" [ref=f22e1335]
+                          - cell "237.500₫" [ref=f22e1336]
+                        - row [ref=f22e1337] [cursor=pointer]:
+                          - cell [ref=f22e1338]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2b-ledger-a-fca293af-528 Mã #854cb2f9" [ref=f22e1339]':
+                              - generic [ref=f22e1340]: Chờ giải ngân – NexusShop-payw2b-ledger-a-fca293af-528
+                              - generic [ref=f22e1341]: "Mã #854cb2f9"
+                          - cell "Công nợ phải trả" [ref=f22e1342]
+                          - cell "190.000₫" [ref=f22e1343]
+                          - cell "190.000₫" [ref=f22e1344]
+                          - cell "0₫" [ref=f22e1345]
+                        - row [ref=f22e1346] [cursor=pointer]:
+                          - cell [ref=f22e1347]:
+                            - 'button "Chờ giải ngân – Cửa hàng #8aec0e4f" [ref=f22e1348]'
+                          - cell "Công nợ phải trả" [ref=f22e1350]
+                          - cell "0₫" [ref=f22e1351]
+                          - cell "190.000₫" [ref=f22e1352]
+                          - cell "190.000₫" [ref=f22e1353]
+                        - row [ref=f22e1354] [cursor=pointer]:
+                          - cell [ref=f22e1355]:
+                            - 'button "Chờ giải ngân – Cửa hàng #8b91d914" [ref=f22e1356]'
+                          - cell "Công nợ phải trả" [ref=f22e1358]
+                          - cell "0₫" [ref=f22e1359]
+                          - cell "475.000₫" [ref=f22e1360]
+                          - cell "475.000₫" [ref=f22e1361]
+                        - row [ref=f22e1362] [cursor=pointer]:
+                          - cell [ref=f22e1363]:
+                            - 'button "Chờ giải ngân – NexusShop-payfix-b2-shop1-a84c96df-118 Mã #8cb06d54" [ref=f22e1364]':
+                              - generic [ref=f22e1365]: Chờ giải ngân – NexusShop-payfix-b2-shop1-a84c96df-118
+                              - generic [ref=f22e1366]: "Mã #8cb06d54"
+                          - cell "Công nợ phải trả" [ref=f22e1367]
+                          - cell "5.000₫" [ref=f22e1368]
+                          - cell "217.550₫" [ref=f22e1369]
+                          - cell "212.550₫" [ref=f22e1370]
+                        - row [ref=f22e1371] [cursor=pointer]:
+                          - cell [ref=f22e1372]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2b-ledger-a-7f11c27f-537 Mã #9058c652" [ref=f22e1373]':
+                              - generic [ref=f22e1374]: Chờ giải ngân – NexusShop-payw2b-ledger-a-7f11c27f-537
+                              - generic [ref=f22e1375]: "Mã #9058c652"
+                          - cell "Công nợ phải trả" [ref=f22e1376]
+                          - cell "190.000₫" [ref=f22e1377]
+                          - cell "190.000₫" [ref=f22e1378]
+                          - cell "0₫" [ref=f22e1379]
+                        - row [ref=f22e1380] [cursor=pointer]:
+                          - cell [ref=f22e1381]:
+                            - 'button "Chờ giải ngân – Cửa hàng #964ef6b1" [ref=f22e1382]'
+                          - cell "Công nợ phải trả" [ref=f22e1384]
+                          - cell "0₫" [ref=f22e1385]
+                          - cell "1.003.050₫" [ref=f22e1386]
+                          - cell "1.003.050₫" [ref=f22e1387]
+                        - row [ref=f22e1388] [cursor=pointer]:
+                          - cell [ref=f22e1389]:
+                            - 'button "Chờ giải ngân – Cửa hàng #9789d8f8" [ref=f22e1390]'
+                          - cell "Công nợ phải trả" [ref=f22e1392]
+                          - cell "0₫" [ref=f22e1393]
+                          - cell "218.500₫" [ref=f22e1394]
+                          - cell "218.500₫" [ref=f22e1395]
+                        - row [ref=f22e1396] [cursor=pointer]:
+                          - cell [ref=f22e1397]:
+                            - 'button "Chờ giải ngân – NexusShop-payout-seller-7f11c27f-563 Mã #9bb0516d" [ref=f22e1398]':
+                              - generic [ref=f22e1399]: Chờ giải ngân – NexusShop-payout-seller-7f11c27f-563
+                              - generic [ref=f22e1400]: "Mã #9bb0516d"
+                          - cell "Công nợ phải trả" [ref=f22e1401]
+                          - cell "285.000₫" [ref=f22e1402]
+                          - cell "285.000₫" [ref=f22e1403]
+                          - cell "0₫" [ref=f22e1404]
+                        - row [ref=f22e1405] [cursor=pointer]:
+                          - cell [ref=f22e1406]:
+                            - 'button "Chờ giải ngân – NexusShop-payfix-b2-shop1-20cc63ce-118 Mã #a332b3b3" [ref=f22e1407]':
+                              - generic [ref=f22e1408]: Chờ giải ngân – NexusShop-payfix-b2-shop1-20cc63ce-118
+                              - generic [ref=f22e1409]: "Mã #a332b3b3"
+                          - cell "Công nợ phải trả" [ref=f22e1410]
+                          - cell "5.000₫" [ref=f22e1411]
+                          - cell "217.550₫" [ref=f22e1412]
+                          - cell "212.550₫" [ref=f22e1413]
+                        - row [ref=f22e1414] [cursor=pointer]:
+                          - cell [ref=f22e1415]:
+                            - 'button "Chờ giải ngân – NexusShop-payfix-b2-shop2-eae07c50-122 Mã #a9e74d86" [ref=f22e1416]':
+                              - generic [ref=f22e1417]: Chờ giải ngân – NexusShop-payfix-b2-shop2-eae07c50-122
+                              - generic [ref=f22e1418]: "Mã #a9e74d86"
+                          - cell "Công nợ phải trả" [ref=f22e1419]
+                          - cell "0₫" [ref=f22e1420]
+                          - cell "397.550₫" [ref=f22e1421]
+                          - cell "397.550₫" [ref=f22e1422]
+                        - row [ref=f22e1423] [cursor=pointer]:
+                          - cell [ref=f22e1424]:
+                            - 'button "Chờ giải ngân – NexusShop-payfix-b2-shop1-7f11c27f-118 Mã #ab8be44a" [ref=f22e1425]':
+                              - generic [ref=f22e1426]: Chờ giải ngân – NexusShop-payfix-b2-shop1-7f11c27f-118
+                              - generic [ref=f22e1427]: "Mã #ab8be44a"
+                          - cell "Công nợ phải trả" [ref=f22e1428]
+                          - cell "5.000₫" [ref=f22e1429]
+                          - cell "217.550₫" [ref=f22e1430]
+                          - cell "212.550₫" [ref=f22e1431]
+                        - row [ref=f22e1432] [cursor=pointer]:
+                          - cell [ref=f22e1433]:
+                            - 'button "Chờ giải ngân – Cửa hàng #ae7eecec" [ref=f22e1434]'
+                          - cell "Công nợ phải trả" [ref=f22e1436]
+                          - cell "0₫" [ref=f22e1437]
+                          - cell "2.869.900₫" [ref=f22e1438]
+                          - cell "2.869.900₫" [ref=f22e1439]
+                        - row [ref=f22e1440] [cursor=pointer]:
+                          - cell [ref=f22e1441]:
+                            - 'button "Chờ giải ngân – NexusShop-ordw2b-s3-eae07c50-464 Mã #b71af076" [ref=f22e1442]':
+                              - generic [ref=f22e1443]: Chờ giải ngân – NexusShop-ordw2b-s3-eae07c50-464
+                              - generic [ref=f22e1444]: "Mã #b71af076"
+                          - cell "Công nợ phải trả" [ref=f22e1445]
+                          - cell "0₫" [ref=f22e1446]
+                          - cell "475.000₫" [ref=f22e1447]
+                          - cell "475.000₫" [ref=f22e1448]
+                        - row [ref=f22e1449] [cursor=pointer]:
+                          - cell [ref=f22e1450]:
+                            - 'button "Chờ giải ngân – NexusShop-seller1-eae07c50-5 Mã #b811b85c" [ref=f22e1451]':
+                              - generic [ref=f22e1452]: Chờ giải ngân – NexusShop-seller1-eae07c50-5
+                              - generic [ref=f22e1453]: "Mã #b811b85c"
+                          - cell "Công nợ phải trả" [ref=f22e1454]
+                          - cell "0₫" [ref=f22e1455]
+                          - cell "2.486.670₫" [ref=f22e1456]
+                          - cell "2.486.670₫" [ref=f22e1457]
+                        - row [ref=f22e1458] [cursor=pointer]:
+                          - cell [ref=f22e1459]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2-hold-seller-a84c96df-339 Mã #c38e2e78" [ref=f22e1460]':
+                              - generic [ref=f22e1461]: Chờ giải ngân – NexusShop-payw2-hold-seller-a84c96df-339
+                              - generic [ref=f22e1462]: "Mã #c38e2e78"
+                          - cell "Công nợ phải trả" [ref=f22e1463]
+                          - cell "228.000₫" [ref=f22e1464]
+                          - cell "228.000₫" [ref=f22e1465]
+                          - cell "0₫" [ref=f22e1466]
+                        - row [ref=f22e1467] [cursor=pointer]:
+                          - cell [ref=f22e1468]:
+                            - 'button "Chờ giải ngân – Cửa hàng #c59767f9" [ref=f22e1469]'
+                          - cell "Công nợ phải trả" [ref=f22e1471]
+                          - cell "0₫" [ref=f22e1472]
+                          - cell "865.800₫" [ref=f22e1473]
+                          - cell "865.800₫" [ref=f22e1474]
+                        - row [ref=f22e1475] [cursor=pointer]:
+                          - cell [ref=f22e1476]:
+                            - 'button "Chờ giải ngân – NexusShop-payout-seller-fca293af-554 Mã #c846c9a1" [ref=f22e1477]':
+                              - generic [ref=f22e1478]: Chờ giải ngân – NexusShop-payout-seller-fca293af-554
+                              - generic [ref=f22e1479]: "Mã #c846c9a1"
+                          - cell "Công nợ phải trả" [ref=f22e1480]
+                          - cell "285.000₫" [ref=f22e1481]
+                          - cell "285.000₫" [ref=f22e1482]
+                          - cell "0₫" [ref=f22e1483]
+                        - row [ref=f22e1484] [cursor=pointer]:
+                          - cell [ref=f22e1485]:
+                            - 'button "Chờ giải ngân – Cửa hàng #c88c0503" [ref=f22e1486]'
+                          - cell "Công nợ phải trả" [ref=f22e1488]
+                          - cell "0₫" [ref=f22e1489]
+                          - cell "397.550₫" [ref=f22e1490]
+                          - cell "397.550₫" [ref=f22e1491]
+                        - row [ref=f22e1492] [cursor=pointer]:
+                          - cell [ref=f22e1493]:
+                            - 'button "Chờ giải ngân – Cửa hàng #c8c432e4" [ref=f22e1494]'
+                          - cell "Công nợ phải trả" [ref=f22e1496]
+                          - cell "0₫" [ref=f22e1497]
+                          - cell "673.350₫" [ref=f22e1498]
+                          - cell "673.350₫" [ref=f22e1499]
+                        - row [ref=f22e1500] [cursor=pointer]:
+                          - cell [ref=f22e1501]:
+                            - 'button "Chờ giải ngân – Cửa hàng #c9d84c09" [ref=f22e1502]'
+                          - cell "Công nợ phải trả" [ref=f22e1504]
+                          - cell "0₫" [ref=f22e1505]
+                          - cell "746.000₫" [ref=f22e1506]
+                          - cell "746.000₫" [ref=f22e1507]
+                        - row [ref=f22e1508] [cursor=pointer]:
+                          - cell [ref=f22e1509]:
+                            - 'button "Chờ giải ngân – NexusShop-payout-seller-20cc63ce-563 Mã #d48cc70b" [ref=f22e1510]':
+                              - generic [ref=f22e1511]: Chờ giải ngân – NexusShop-payout-seller-20cc63ce-563
+                              - generic [ref=f22e1512]: "Mã #d48cc70b"
+                          - cell "Công nợ phải trả" [ref=f22e1513]
+                          - cell "285.000₫" [ref=f22e1514]
+                          - cell "285.000₫" [ref=f22e1515]
+                          - cell "0₫" [ref=f22e1516]
+                        - row [ref=f22e1517] [cursor=pointer]:
+                          - cell [ref=f22e1518]:
+                            - 'button "Chờ giải ngân – Cửa hàng #dc0b1e54" [ref=f22e1519]'
+                          - cell "Công nợ phải trả" [ref=f22e1521]
+                          - cell "0₫" [ref=f22e1522]
+                          - cell "237.500₫" [ref=f22e1523]
+                          - cell "237.500₫" [ref=f22e1524]
+                        - row [ref=f22e1525] [cursor=pointer]:
+                          - cell [ref=f22e1526]:
+                            - 'button "Chờ giải ngân – Cửa hàng #dc7ebe60" [ref=f22e1527]'
+                          - cell "Công nợ phải trả" [ref=f22e1529]
+                          - cell "0₫" [ref=f22e1530]
+                          - cell "475.000₫" [ref=f22e1531]
+                          - cell "475.000₫" [ref=f22e1532]
+                        - row [ref=f22e1533] [cursor=pointer]:
+                          - cell [ref=f22e1534]:
+                            - 'button "Chờ giải ngân – NexusShop-payfix-b2-shop1-9e73a35c-118 Mã #dfd668ab" [ref=f22e1535]':
+                              - generic [ref=f22e1536]: Chờ giải ngân – NexusShop-payfix-b2-shop1-9e73a35c-118
+                              - generic [ref=f22e1537]: "Mã #dfd668ab"
+                          - cell "Công nợ phải trả" [ref=f22e1538]
+                          - cell "5.000₫" [ref=f22e1539]
+                          - cell "217.550₫" [ref=f22e1540]
+                          - cell "212.550₫" [ref=f22e1541]
+                        - row [ref=f22e1542] [cursor=pointer]:
+                          - cell [ref=f22e1543]:
+                            - 'button "Chờ giải ngân – NexusShop-seller2-eae07c50-9 Mã #e1f73043" [ref=f22e1544]':
+                              - generic [ref=f22e1545]: Chờ giải ngân – NexusShop-seller2-eae07c50-9
+                              - generic [ref=f22e1546]: "Mã #e1f73043"
+                          - cell "Công nợ phải trả" [ref=f22e1547]
+                          - cell "0₫" [ref=f22e1548]
+                          - cell "190.000₫" [ref=f22e1549]
+                          - cell "190.000₫" [ref=f22e1550]
+                        - row [ref=f22e1551] [cursor=pointer]:
+                          - cell [ref=f22e1552]:
+                            - 'button "Chờ giải ngân – Cửa hàng #e2f23690" [ref=f22e1553]'
+                          - cell "Công nợ phải trả" [ref=f22e1555]
+                          - cell "0₫" [ref=f22e1556]
+                          - cell "190.000₫" [ref=f22e1557]
+                          - cell "190.000₫" [ref=f22e1558]
+                        - row [ref=f22e1559] [cursor=pointer]:
+                          - cell [ref=f22e1560]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2b-ledger-a-20cc63ce-537 Mã #ea1f2b36" [ref=f22e1561]':
+                              - generic [ref=f22e1562]: Chờ giải ngân – NexusShop-payw2b-ledger-a-20cc63ce-537
+                              - generic [ref=f22e1563]: "Mã #ea1f2b36"
+                          - cell "Công nợ phải trả" [ref=f22e1564]
+                          - cell "190.000₫" [ref=f22e1565]
+                          - cell "190.000₫" [ref=f22e1566]
+                          - cell "0₫" [ref=f22e1567]
+                        - row [ref=f22e1568] [cursor=pointer]:
+                          - cell [ref=f22e1569]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2-hold-seller-9e73a35c-339 Mã #ee0658ae" [ref=f22e1570]':
+                              - generic [ref=f22e1571]: Chờ giải ngân – NexusShop-payw2-hold-seller-9e73a35c-339
+                              - generic [ref=f22e1572]: "Mã #ee0658ae"
+                          - cell "Công nợ phải trả" [ref=f22e1573]
+                          - cell "228.000₫" [ref=f22e1574]
+                          - cell "228.000₫" [ref=f22e1575]
+                          - cell "0₫" [ref=f22e1576]
+                        - row [ref=f22e1577] [cursor=pointer]:
+                          - cell [ref=f22e1578]:
+                            - 'button "Chờ giải ngân – Cửa hàng #f6e6c673" [ref=f22e1579]'
+                          - cell "Công nợ phải trả" [ref=f22e1581]
+                          - cell "0₫" [ref=f22e1582]
+                          - cell "142.500₫" [ref=f22e1583]
+                          - cell "142.500₫" [ref=f22e1584]
+                        - row [ref=f22e1585] [cursor=pointer]:
+                          - cell [ref=f22e1586]:
+                            - 'button "Chờ giải ngân – NexusShop-payw2b-ledger-a-a84c96df-537 Mã #f7236a03" [ref=f22e1587]':
+                              - generic [ref=f22e1588]: Chờ giải ngân – NexusShop-payw2b-ledger-a-a84c96df-537
+                              - generic [ref=f22e1589]: "Mã #f7236a03"
+                          - cell "Công nợ phải trả" [ref=f22e1590]
+                          - cell "190.000₫" [ref=f22e1591]
+                          - cell "190.000₫" [ref=f22e1592]
+                          - cell "0₫" [ref=f22e1593]
+                        - row [ref=f22e1594] [cursor=pointer]:
+                          - cell [ref=f22e1595]:
+                            - 'button "Chờ giải ngân – Cửa hàng #f80250b6" [ref=f22e1596]'
+                          - cell "Công nợ phải trả" [ref=f22e1598]
+                          - cell "0₫" [ref=f22e1599]
+                          - cell "190.000₫" [ref=f22e1600]
+                          - cell "190.000₫" [ref=f22e1601]
+                        - row [ref=f22e1602] [cursor=pointer]:
+                          - cell [ref=f22e1603]:
+                            - 'button "Chờ giải ngân – Cửa hàng #f86344d4" [ref=f22e1604]'
+                          - cell "Công nợ phải trả" [ref=f22e1606]
+                          - cell "0₫" [ref=f22e1607]
+                          - cell "397.550₫" [ref=f22e1608]
+                          - cell "397.550₫" [ref=f22e1609]
+                        - row [ref=f22e1610] [cursor=pointer]:
+                          - cell [ref=f22e1611]:
+                            - 'button "Chờ giải ngân – NexusShop-payfix-cod-seller-eae07c50-110 Mã #f9a71692" [ref=f22e1612]':
+                              - generic [ref=f22e1613]: Chờ giải ngân – NexusShop-payfix-cod-seller-eae07c50-110
+                              - generic [ref=f22e1614]: "Mã #f9a71692"
+                          - cell "Công nợ phải trả" [ref=f22e1615]
+                          - cell "0₫" [ref=f22e1616]
+                          - cell "218.500₫" [ref=f22e1617]
+                          - cell "218.500₫" [ref=f22e1618]
+                        - row [ref=f22e1619] [cursor=pointer]:
+                          - cell [ref=f22e1620]:
+                            - 'button "Chờ giải ngân – Cửa hàng #ffb725a6" [ref=f22e1621]'
+                          - cell "Công nợ phải trả" [ref=f22e1623]
+                          - cell "0₫" [ref=f22e1624]
+                          - cell "2.486.670₫" [ref=f22e1625]
+                          - cell "2.486.670₫" [ref=f22e1626]
+                        - row [ref=f22e1627] [cursor=pointer]:
+                          - cell [ref=f22e1628]:
+                            - 'button "Chờ giải ngân – Cửa hàng #ffe6b990" [ref=f22e1629]'
+                          - cell "Công nợ phải trả" [ref=f22e1631]
+                          - cell "0₫" [ref=f22e1632]
+                          - cell "190.000₫" [ref=f22e1633]
+                          - cell "190.000₫" [ref=f22e1634]
+                        - row [ref=f22e1635] [cursor=pointer]:
+                          - cell [ref=f22e1636]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1637]'
+                          - cell "Công nợ phải trả" [ref=f22e1639]
+                          - cell "100.000₫" [ref=f22e1640]
+                          - cell "100.000₫" [ref=f22e1641]
+                          - cell "0₫" [ref=f22e1642]
+                        - row [ref=f22e1643] [cursor=pointer]:
+                          - cell [ref=f22e1644]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1645]'
+                          - cell "Công nợ phải trả" [ref=f22e1647]
+                          - cell "100.000₫" [ref=f22e1648]
+                          - cell "100.000₫" [ref=f22e1649]
+                          - cell "0₫" [ref=f22e1650]
+                        - row [ref=f22e1651] [cursor=pointer]:
+                          - cell [ref=f22e1652]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1653]'
+                          - cell "Công nợ phải trả" [ref=f22e1655]
+                          - cell "100.000₫" [ref=f22e1656]
+                          - cell "100.000₫" [ref=f22e1657]
+                          - cell "0₫" [ref=f22e1658]
+                        - row [ref=f22e1659] [cursor=pointer]:
+                          - cell [ref=f22e1660]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1661]'
+                          - cell "Công nợ phải trả" [ref=f22e1663]
+                          - cell "100.000₫" [ref=f22e1664]
+                          - cell "100.000₫" [ref=f22e1665]
+                          - cell "0₫" [ref=f22e1666]
+                        - row [ref=f22e1667] [cursor=pointer]:
+                          - cell [ref=f22e1668]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1669]'
+                          - cell "Công nợ phải trả" [ref=f22e1671]
+                          - cell "100.000₫" [ref=f22e1672]
+                          - cell "100.000₫" [ref=f22e1673]
+                          - cell "0₫" [ref=f22e1674]
+                        - row [ref=f22e1675] [cursor=pointer]:
+                          - cell [ref=f22e1676]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1677]'
+                          - cell "Công nợ phải trả" [ref=f22e1679]
+                          - cell "100.000₫" [ref=f22e1680]
+                          - cell "100.000₫" [ref=f22e1681]
+                          - cell "0₫" [ref=f22e1682]
+                        - row [ref=f22e1683] [cursor=pointer]:
+                          - cell [ref=f22e1684]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1685]'
+                          - cell "Công nợ phải trả" [ref=f22e1687]
+                          - cell "0₫" [ref=f22e1688]
+                          - cell "190.000₫" [ref=f22e1689]
+                          - cell "190.000₫" [ref=f22e1690]
+                        - row [ref=f22e1691] [cursor=pointer]:
+                          - cell [ref=f22e1692]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1693]'
+                          - cell "Công nợ phải trả" [ref=f22e1695]
+                          - cell "0₫" [ref=f22e1696]
+                          - cell "190.000₫" [ref=f22e1697]
+                          - cell "190.000₫" [ref=f22e1698]
+                        - row [ref=f22e1699] [cursor=pointer]:
+                          - cell [ref=f22e1700]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1701]'
+                          - cell "Công nợ phải trả" [ref=f22e1703]
+                          - cell "0₫" [ref=f22e1704]
+                          - cell "190.000₫" [ref=f22e1705]
+                          - cell "190.000₫" [ref=f22e1706]
+                        - row [ref=f22e1707] [cursor=pointer]:
+                          - cell [ref=f22e1708]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1709]'
+                          - cell "Công nợ phải trả" [ref=f22e1711]
+                          - cell "0₫" [ref=f22e1712]
+                          - cell "190.000₫" [ref=f22e1713]
+                          - cell "190.000₫" [ref=f22e1714]
+                        - row [ref=f22e1715] [cursor=pointer]:
+                          - cell [ref=f22e1716]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1717]'
+                          - cell "Công nợ phải trả" [ref=f22e1719]
+                          - cell "0₫" [ref=f22e1720]
+                          - cell "190.000₫" [ref=f22e1721]
+                          - cell "190.000₫" [ref=f22e1722]
+                        - row [ref=f22e1723] [cursor=pointer]:
+                          - cell [ref=f22e1724]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1725]'
+                          - cell "Công nợ phải trả" [ref=f22e1727]
+                          - cell "0₫" [ref=f22e1728]
+                          - cell "190.000₫" [ref=f22e1729]
+                          - cell "190.000₫" [ref=f22e1730]
+                        - row [ref=f22e1731] [cursor=pointer]:
+                          - cell [ref=f22e1732]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1733]'
+                          - cell "Công nợ phải trả" [ref=f22e1735]
+                          - cell "1.140.000₫" [ref=f22e1736]
+                          - cell "1.140.000₫" [ref=f22e1737]
+                          - cell "0₫" [ref=f22e1738]
+                        - row [ref=f22e1739] [cursor=pointer]:
+                          - cell [ref=f22e1740]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1741]'
+                          - cell "Công nợ phải trả" [ref=f22e1743]
+                          - cell "1.140.000₫" [ref=f22e1744]
+                          - cell "1.140.000₫" [ref=f22e1745]
+                          - cell "0₫" [ref=f22e1746]
+                        - row [ref=f22e1747] [cursor=pointer]:
+                          - cell [ref=f22e1748]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1749]'
+                          - cell "Công nợ phải trả" [ref=f22e1751]
+                          - cell "1.140.000₫" [ref=f22e1752]
+                          - cell "1.140.000₫" [ref=f22e1753]
+                          - cell "0₫" [ref=f22e1754]
+                        - row [ref=f22e1755] [cursor=pointer]:
+                          - cell [ref=f22e1756]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1757]'
+                          - cell "Công nợ phải trả" [ref=f22e1759]
+                          - cell "1.140.000₫" [ref=f22e1760]
+                          - cell "1.140.000₫" [ref=f22e1761]
+                          - cell "0₫" [ref=f22e1762]
+                        - row [ref=f22e1763] [cursor=pointer]:
+                          - cell [ref=f22e1764]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1765]'
+                          - cell "Công nợ phải trả" [ref=f22e1767]
+                          - cell "1.140.000₫" [ref=f22e1768]
+                          - cell "1.140.000₫" [ref=f22e1769]
+                          - cell "0₫" [ref=f22e1770]
+                        - row [ref=f22e1771] [cursor=pointer]:
+                          - cell [ref=f22e1772]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1773]'
+                          - cell "Công nợ phải trả" [ref=f22e1775]
+                          - cell "1.140.000₫" [ref=f22e1776]
+                          - cell "1.140.000₫" [ref=f22e1777]
+                          - cell "0₫" [ref=f22e1778]
+                        - row [ref=f22e1779] [cursor=pointer]:
+                          - cell [ref=f22e1780]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1781]'
+                          - cell "Công nợ phải trả" [ref=f22e1783]
+                          - cell "95.000₫" [ref=f22e1784]
+                          - cell "95.000₫" [ref=f22e1785]
+                          - cell "0₫" [ref=f22e1786]
+                        - row [ref=f22e1787] [cursor=pointer]:
+                          - cell [ref=f22e1788]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1789]'
+                          - cell "Công nợ phải trả" [ref=f22e1791]
+                          - cell "95.000₫" [ref=f22e1792]
+                          - cell "95.000₫" [ref=f22e1793]
+                          - cell "0₫" [ref=f22e1794]
+                        - row [ref=f22e1795] [cursor=pointer]:
+                          - cell [ref=f22e1796]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1797]'
+                          - cell "Công nợ phải trả" [ref=f22e1799]
+                          - cell "95.000₫" [ref=f22e1800]
+                          - cell "95.000₫" [ref=f22e1801]
+                          - cell "0₫" [ref=f22e1802]
+                        - row [ref=f22e1803] [cursor=pointer]:
+                          - cell [ref=f22e1804]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1805]'
+                          - cell "Công nợ phải trả" [ref=f22e1807]
+                          - cell "95.000₫" [ref=f22e1808]
+                          - cell "95.000₫" [ref=f22e1809]
+                          - cell "0₫" [ref=f22e1810]
+                        - row [ref=f22e1811] [cursor=pointer]:
+                          - cell [ref=f22e1812]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1813]'
+                          - cell "Công nợ phải trả" [ref=f22e1815]
+                          - cell "95.000₫" [ref=f22e1816]
+                          - cell "95.000₫" [ref=f22e1817]
+                          - cell "0₫" [ref=f22e1818]
+                        - row [ref=f22e1819] [cursor=pointer]:
+                          - cell [ref=f22e1820]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1821]'
+                          - cell "Công nợ phải trả" [ref=f22e1823]
+                          - cell "95.000₫" [ref=f22e1824]
+                          - cell "95.000₫" [ref=f22e1825]
+                          - cell "0₫" [ref=f22e1826]
+                        - row [ref=f22e1827] [cursor=pointer]:
+                          - cell [ref=f22e1828]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1829]'
+                          - cell "Công nợ phải trả" [ref=f22e1831]
+                          - cell "190.000₫" [ref=f22e1832]
+                          - cell "190.000₫" [ref=f22e1833]
+                          - cell "0₫" [ref=f22e1834]
+                        - row [ref=f22e1835] [cursor=pointer]:
+                          - cell [ref=f22e1836]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1837]'
+                          - cell "Công nợ phải trả" [ref=f22e1839]
+                          - cell "190.000₫" [ref=f22e1840]
+                          - cell "190.000₫" [ref=f22e1841]
+                          - cell "0₫" [ref=f22e1842]
+                        - row [ref=f22e1843] [cursor=pointer]:
+                          - cell [ref=f22e1844]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1845]'
+                          - cell "Công nợ phải trả" [ref=f22e1847]
+                          - cell "190.000₫" [ref=f22e1848]
+                          - cell "190.000₫" [ref=f22e1849]
+                          - cell "0₫" [ref=f22e1850]
+                        - row [ref=f22e1851] [cursor=pointer]:
+                          - cell [ref=f22e1852]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1853]'
+                          - cell "Công nợ phải trả" [ref=f22e1855]
+                          - cell "190.000₫" [ref=f22e1856]
+                          - cell "190.000₫" [ref=f22e1857]
+                          - cell "0₫" [ref=f22e1858]
+                        - row [ref=f22e1859] [cursor=pointer]:
+                          - cell [ref=f22e1860]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1861]'
+                          - cell "Công nợ phải trả" [ref=f22e1863]
+                          - cell "190.000₫" [ref=f22e1864]
+                          - cell "190.000₫" [ref=f22e1865]
+                          - cell "0₫" [ref=f22e1866]
+                        - row [ref=f22e1867] [cursor=pointer]:
+                          - cell [ref=f22e1868]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-r" [ref=f22e1869]'
+                          - cell "Công nợ phải trả" [ref=f22e1871]
+                          - cell "190.000₫" [ref=f22e1872]
+                          - cell "190.000₫" [ref=f22e1873]
+                          - cell "0₫" [ref=f22e1874]
+                        - row [ref=f22e1875] [cursor=pointer]:
+                          - cell [ref=f22e1876]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-s" [ref=f22e1877]'
+                          - cell "Công nợ phải trả" [ref=f22e1879]
+                          - cell "217.550₫" [ref=f22e1880]
+                          - cell "217.550₫" [ref=f22e1881]
+                          - cell "0₫" [ref=f22e1882]
+                        - row [ref=f22e1883] [cursor=pointer]:
+                          - cell [ref=f22e1884]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-s" [ref=f22e1885]'
+                          - cell "Công nợ phải trả" [ref=f22e1887]
+                          - cell "217.550₫" [ref=f22e1888]
+                          - cell "217.550₫" [ref=f22e1889]
+                          - cell "0₫" [ref=f22e1890]
+                        - row [ref=f22e1891] [cursor=pointer]:
+                          - cell [ref=f22e1892]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-s" [ref=f22e1893]'
+                          - cell "Công nợ phải trả" [ref=f22e1895]
+                          - cell "217.550₫" [ref=f22e1896]
+                          - cell "217.550₫" [ref=f22e1897]
+                          - cell "0₫" [ref=f22e1898]
+                        - row [ref=f22e1899] [cursor=pointer]:
+                          - cell [ref=f22e1900]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-s" [ref=f22e1901]'
+                          - cell "Công nợ phải trả" [ref=f22e1903]
+                          - cell "217.550₫" [ref=f22e1904]
+                          - cell "217.550₫" [ref=f22e1905]
+                          - cell "0₫" [ref=f22e1906]
+                        - row [ref=f22e1907] [cursor=pointer]:
+                          - cell [ref=f22e1908]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-s" [ref=f22e1909]'
+                          - cell "Công nợ phải trả" [ref=f22e1911]
+                          - cell "217.550₫" [ref=f22e1912]
+                          - cell "217.550₫" [ref=f22e1913]
+                          - cell "0₫" [ref=f22e1914]
+                        - row [ref=f22e1915] [cursor=pointer]:
+                          - cell [ref=f22e1916]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-s" [ref=f22e1917]'
+                          - cell "Công nợ phải trả" [ref=f22e1919]
+                          - cell "217.550₫" [ref=f22e1920]
+                          - cell "217.550₫" [ref=f22e1921]
+                          - cell "0₫" [ref=f22e1922]
+                        - row [ref=f22e1923] [cursor=pointer]:
+                          - cell [ref=f22e1924]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-z" [ref=f22e1925]'
+                          - cell "Công nợ phải trả" [ref=f22e1927]
+                          - cell "190.000₫" [ref=f22e1928]
+                          - cell "190.000₫" [ref=f22e1929]
+                          - cell "0₫" [ref=f22e1930]
+                        - row [ref=f22e1931] [cursor=pointer]:
+                          - cell [ref=f22e1932]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-z" [ref=f22e1933]'
+                          - cell "Công nợ phải trả" [ref=f22e1935]
+                          - cell "190.000₫" [ref=f22e1936]
+                          - cell "190.000₫" [ref=f22e1937]
+                          - cell "0₫" [ref=f22e1938]
+                        - row [ref=f22e1939] [cursor=pointer]:
+                          - cell [ref=f22e1940]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-z" [ref=f22e1941]'
+                          - cell "Công nợ phải trả" [ref=f22e1943]
+                          - cell "190.000₫" [ref=f22e1944]
+                          - cell "190.000₫" [ref=f22e1945]
+                          - cell "0₫" [ref=f22e1946]
+                        - row [ref=f22e1947] [cursor=pointer]:
+                          - cell [ref=f22e1948]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-z" [ref=f22e1949]'
+                          - cell "Công nợ phải trả" [ref=f22e1951]
+                          - cell "190.000₫" [ref=f22e1952]
+                          - cell "190.000₫" [ref=f22e1953]
+                          - cell "0₫" [ref=f22e1954]
+                        - row [ref=f22e1955] [cursor=pointer]:
+                          - cell [ref=f22e1956]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-z" [ref=f22e1957]'
+                          - cell "Công nợ phải trả" [ref=f22e1959]
+                          - cell "190.000₫" [ref=f22e1960]
+                          - cell "190.000₫" [ref=f22e1961]
+                          - cell "0₫" [ref=f22e1962]
+                        - row [ref=f22e1963] [cursor=pointer]:
+                          - cell [ref=f22e1964]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payfix-z" [ref=f22e1965]'
+                          - cell "Công nợ phải trả" [ref=f22e1967]
+                          - cell "190.000₫" [ref=f22e1968]
+                          - cell "190.000₫" [ref=f22e1969]
+                          - cell "0₫" [ref=f22e1970]
+                        - row [ref=f22e1971] [cursor=pointer]:
+                          - cell [ref=f22e1972]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e1973]'
+                          - cell "Công nợ phải trả" [ref=f22e1975]
+                          - cell "95.000₫" [ref=f22e1976]
+                          - cell "95.000₫" [ref=f22e1977]
+                          - cell "0₫" [ref=f22e1978]
+                        - row [ref=f22e1979] [cursor=pointer]:
+                          - cell [ref=f22e1980]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e1981]'
+                          - cell "Công nợ phải trả" [ref=f22e1983]
+                          - cell "95.000₫" [ref=f22e1984]
+                          - cell "95.000₫" [ref=f22e1985]
+                          - cell "0₫" [ref=f22e1986]
+                        - row [ref=f22e1987] [cursor=pointer]:
+                          - cell [ref=f22e1988]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e1989]'
+                          - cell "Công nợ phải trả" [ref=f22e1991]
+                          - cell "95.000₫" [ref=f22e1992]
+                          - cell "95.000₫" [ref=f22e1993]
+                          - cell "0₫" [ref=f22e1994]
+                        - row [ref=f22e1995] [cursor=pointer]:
+                          - cell [ref=f22e1996]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e1997]'
+                          - cell "Công nợ phải trả" [ref=f22e1999]
+                          - cell "95.000₫" [ref=f22e2000]
+                          - cell "95.000₫" [ref=f22e2001]
+                          - cell "0₫" [ref=f22e2002]
+                        - row [ref=f22e2003] [cursor=pointer]:
+                          - cell [ref=f22e2004]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e2005]'
+                          - cell "Công nợ phải trả" [ref=f22e2007]
+                          - cell "95.000₫" [ref=f22e2008]
+                          - cell "95.000₫" [ref=f22e2009]
+                          - cell "0₫" [ref=f22e2010]
+                        - row [ref=f22e2011] [cursor=pointer]:
+                          - cell [ref=f22e2012]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e2013]'
+                          - cell "Công nợ phải trả" [ref=f22e2015]
+                          - cell "95.000₫" [ref=f22e2016]
+                          - cell "95.000₫" [ref=f22e2017]
+                          - cell "0₫" [ref=f22e2018]
+                        - row [ref=f22e2019] [cursor=pointer]:
+                          - cell [ref=f22e2020]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e2021]'
+                          - cell "Công nợ phải trả" [ref=f22e2023]
+                          - cell "285.000₫" [ref=f22e2024]
+                          - cell "380.000₫" [ref=f22e2025]
+                          - cell "95.000₫" [ref=f22e2026]
+                        - row [ref=f22e2027] [cursor=pointer]:
+                          - cell [ref=f22e2028]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e2029]'
+                          - cell "Công nợ phải trả" [ref=f22e2031]
+                          - cell "285.000₫" [ref=f22e2032]
+                          - cell "380.000₫" [ref=f22e2033]
+                          - cell "95.000₫" [ref=f22e2034]
+                        - row [ref=f22e2035] [cursor=pointer]:
+                          - cell [ref=f22e2036]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e2037]'
+                          - cell "Công nợ phải trả" [ref=f22e2039]
+                          - cell "285.000₫" [ref=f22e2040]
+                          - cell "380.000₫" [ref=f22e2041]
+                          - cell "95.000₫" [ref=f22e2042]
+                        - row [ref=f22e2043] [cursor=pointer]:
+                          - cell [ref=f22e2044]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e2045]'
+                          - cell "Công nợ phải trả" [ref=f22e2047]
+                          - cell "285.000₫" [ref=f22e2048]
+                          - cell "380.000₫" [ref=f22e2049]
+                          - cell "95.000₫" [ref=f22e2050]
+                        - row [ref=f22e2051] [cursor=pointer]:
+                          - cell [ref=f22e2052]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e2053]'
+                          - cell "Công nợ phải trả" [ref=f22e2055]
+                          - cell "285.000₫" [ref=f22e2056]
+                          - cell "380.000₫" [ref=f22e2057]
+                          - cell "95.000₫" [ref=f22e2058]
+                        - row [ref=f22e2059] [cursor=pointer]:
+                          - cell [ref=f22e2060]:
+                            - 'button "Chờ giải ngân – Cửa hàng #payw2-r2" [ref=f22e2061]'
+                          - cell "Công nợ phải trả" [ref=f22e2063]
+                          - cell "285.000₫" [ref=f22e2064]
+                          - cell "380.000₫" [ref=f22e2065]
+                          - cell "95.000₫" [ref=f22e2066]
+                        - row [ref=f22e2067] [cursor=pointer]:
+                          - cell [ref=f22e2068]:
+                            - button "Phí vận chuyển" [ref=f22e2069]
+                          - cell "Công nợ phải trả" [ref=f22e2071]
+                          - cell "0₫" [ref=f22e2072]
+                          - cell "5.444.000₫" [ref=f22e2073]
+                          - cell "5.444.000₫" [ref=f22e2074]
+            - generic [ref=f22e2075]:
+              - generic [ref=f22e2076]:
+                - heading "Giải ngân sớm" [level=2] [ref=f22e2078]
+                - generic [ref=f22e2079]: Chuyển ngay tiền ký quỹ của đơn hàng đã hoàn tất vào số dư khả dụng của người bán mà không chờ hết thời gian giữ tiền.
+              - generic [ref=f22e2081]:
+                - group [ref=f22e2082]:
+                  - generic [ref=f22e2083]: Mã đơn hàng
+                  - textbox "Mã đơn hàng" [ref=f22e2084]:
+                    - /placeholder: Dán mã định danh đơn hàng con từ chi tiết đơn hàng...
+                - button "Giải ngân" [ref=f22e2085] [cursor=pointer]
+      - generic [ref=f22e129]:
+        - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f22e130]
+        - paragraph [ref=f22e131]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+    - region "Thông báo alt+T"
+  - alert [ref=f22e2086]

@@ -1,0 +1,296 @@
+- generic [ref=f29e2]:
+  - generic [ref=f29e4]:
+    - banner [ref=f29e5]:
+      - generic [ref=f29e6]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f29e7] [cursor=pointer]
+        - link "NexusMart Quản trị" [ref=f29e8] [cursor=pointer]:
+          - /url: /admin
+          - generic [ref=f29e11]: NexusMart
+          - generic [ref=f29e12]: Quản trị
+      - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f29e14] [cursor=pointer]:
+        - generic [ref=f29e15]: Tìm kiếm hoặc thao tác…
+        - generic [ref=f29e20]: ⌘K
+      - button "Trình đơn tài khoản" [ref=f29e22] [cursor=pointer]:
+        - generic [ref=f29e23]: QN
+        - generic [ref=f29e25]: Quản trị viên cấp cao NexusMart
+    - generic [ref=f29e28]:
+      - navigation "Điều hướng chính" [ref=f29e33]:
+        - generic [ref=f29e34]:
+          - generic [ref=f29e35]: Điều hành
+          - list [ref=f29e37]:
+            - listitem [ref=f29e38]:
+              - link "Tổng quan" [ref=f29e39] [cursor=pointer]:
+                - /url: /admin
+            - listitem [ref=f29e46]:
+              - link "Duyệt cửa hàng 6" [ref=f29e47] [cursor=pointer]:
+                - /url: /admin/shops
+                - generic [ref=f29e52]: Duyệt cửa hàng
+                - generic [ref=f29e53]: "6"
+            - listitem [ref=f29e54]:
+              - link "Kiểm duyệt sản phẩm 2972" [ref=f29e55] [cursor=pointer]:
+                - /url: /admin/moderation
+                - generic [ref=f29e59]: Kiểm duyệt sản phẩm
+                - generic [ref=f29e60]: "2972"
+            - listitem [ref=f29e61]:
+              - link "Khiếu nại 6" [ref=f29e62] [cursor=pointer]:
+                - /url: /admin/disputes
+                - generic [ref=f29e65]: Khiếu nại
+                - generic [ref=f29e66]: "6"
+        - generic [ref=f29e67]:
+          - generic [ref=f29e68]: Kinh doanh
+          - list [ref=f29e70]:
+            - listitem [ref=f29e71]:
+              - link "Website cửa hàng" [ref=f29e72] [cursor=pointer]:
+                - /url: /admin/sites
+            - listitem [ref=f29e77]:
+              - link "Flash Sale" [ref=f29e78] [cursor=pointer]:
+                - /url: /admin/flash-sale
+        - generic [ref=f29e82]:
+          - generic [ref=f29e83]: Hệ thống
+          - list [ref=f29e85]:
+            - listitem [ref=f29e86]:
+              - link "Đối soát & sổ cái" [ref=f29e87] [cursor=pointer]:
+                - /url: /admin/reconciliation
+            - listitem [ref=f29e92]:
+              - link "Cài đặt nền tảng" [ref=f29e93] [cursor=pointer]:
+                - /url: /admin/settings
+            - listitem [ref=f29e96]:
+              - link "Nhật ký hoạt động" [ref=f29e97] [cursor=pointer]:
+                - /url: /admin/audit-log
+      - main [ref=f29e102]:
+        - generic [ref=f29e104]:
+          - generic [ref=f29e105]:
+            - generic [ref=f29e107]:
+              - heading "Website cửa hàng" [level=1] [ref=f29e109]
+              - generic [ref=f29e110]: Quản lý tên miền phụ (*.nexusmart.localhost), tên miền riêng và trạng thái xuất bản.
+            - button "Làm mới" [ref=f29e112] [cursor=pointer]
+          - generic [ref=f29e114]:
+            - generic [ref=f29e115]:
+              - generic [ref=f29e116]: Tổng website
+              - generic [ref=f29e117]: "62"
+            - generic [ref=f29e119]:
+              - generic [ref=f29e120]: Đang hoạt động
+              - generic [ref=f29e121]: "14"
+            - generic [ref=f29e123]:
+              - generic [ref=f29e124]: Bản nháp
+              - generic [ref=f29e125]: "0"
+            - generic [ref=f29e127]:
+              - generic [ref=f29e128]: Tạm khóa
+              - generic [ref=f29e129]: "48"
+          - generic [ref=f29e131]:
+            - generic [ref=f29e132]:
+              - tablist "Bộ lọc danh sách" [ref=f29e133]:
+                - tab "Tất cả 62" [selected] [ref=f29e134] [cursor=pointer]:
+                  - generic [ref=f29e135]: Tất cả
+                  - generic [ref=f29e136]: "62"
+                - tab "Đang hoạt động 14" [ref=f29e137] [cursor=pointer]:
+                  - generic [ref=f29e138]: Đang hoạt động
+                  - generic [ref=f29e139]: "14"
+                - tab "Bản nháp 0" [ref=f29e140] [cursor=pointer]:
+                  - generic [ref=f29e141]: Bản nháp
+                  - generic [ref=f29e142]: "0"
+                - tab "Tạm khóa 48" [ref=f29e143] [cursor=pointer]:
+                  - generic [ref=f29e144]: Tạm khóa
+                  - generic [ref=f29e145]: "48"
+              - generic [ref=f29e146]: 62 website · *.nexusmart.localhost
+            - generic [ref=f29e148]:
+              - searchbox "Tìm kiếm website cửa hàng" [ref=f29e151]
+              - table "Danh sách website cửa hàng" [ref=f29e154]:
+                - rowgroup [ref=f29e155]:
+                  - row [ref=f29e156]:
+                    - columnheader "Cửa hàng" [ref=f29e157]
+                    - columnheader "Tên miền phụ & địa chỉ" [ref=f29e158]
+                    - columnheader "Trạng thái" [ref=f29e159]
+                    - columnheader "Phiên bản" [ref=f29e160]
+                    - columnheader "Cập nhật" [ref=f29e161]
+                    - columnheader "Thao tác" [ref=f29e162]
+                - rowgroup [ref=f29e163]:
+                  - row [ref=f29e164] [cursor=pointer]:
+                    - cell "SiteE2E-mx5qkqq9tjnwlf d84c3847-2db" [ref=f29e165]:
+                      - generic [ref=f29e166]: SiteE2E-mx5qkqq9tjnwlf
+                      - generic [ref=f29e167]: d84c3847-2db
+                    - cell "e2e-w2-mx5qkqno15 e2e-w2-mx5qkqno15.nexusmart.localhost" [ref=f29e168]:
+                      - generic [ref=f29e169]: e2e-w2-mx5qkqno15
+                      - generic [ref=f29e170]: e2e-w2-mx5qkqno15.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e171]
+                    - cell "v1" [ref=f29e174]
+                    - cell "13:19, 02/12/2026" [ref=f29e176]
+                    - cell [ref=f29e177]:
+                      - button "Mở khóa" [ref=f29e178]
+                  - row [ref=f29e179] [cursor=pointer]:
+                    - cell "SiteE2E-mx5qjrsgsdwi3a 429d0c91-019" [ref=f29e180]:
+                      - generic [ref=f29e181]: SiteE2E-mx5qjrsgsdwi3a
+                      - generic [ref=f29e182]: 429d0c91-019
+                    - cell "e2e-tpl-mx5qjrpzpd e2e-tpl-mx5qjrpzpd.nexusmart.localhost" [ref=f29e183]:
+                      - generic [ref=f29e184]: e2e-tpl-mx5qjrpzpd
+                      - generic [ref=f29e185]: e2e-tpl-mx5qjrpzpd.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e186]
+                    - cell "v1" [ref=f29e189]
+                    - cell "13:19, 02/12/2026" [ref=f29e191]
+                    - cell [ref=f29e192]:
+                      - button "Mở khóa" [ref=f29e193]
+                  - row [ref=f29e194] [cursor=pointer]:
+                    - cell "SiteE2E-mx5qjhpvhzuxjs 90545964-edb" [ref=f29e195]:
+                      - generic [ref=f29e196]: SiteE2E-mx5qjhpvhzuxjs
+                      - generic [ref=f29e197]: 90545964-edb
+                    - cell "e2e-web-mx5qjhni8l e2e-web-mx5qjhni8l.nexusmart.localhost" [ref=f29e198]:
+                      - generic [ref=f29e199]: e2e-web-mx5qjhni8l
+                      - generic [ref=f29e200]: e2e-web-mx5qjhni8l.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e201]
+                    - cell "v3" [ref=f29e204]
+                    - cell "13:19, 02/12/2026" [ref=f29e206]
+                    - cell [ref=f29e207]:
+                      - button "Mở khóa" [ref=f29e208]
+                  - row [ref=f29e209] [cursor=pointer]:
+                    - cell "NexusShop-w2site-a-eae07c50-964 0a3d6055-1ee" [ref=f29e210]:
+                      - generic [ref=f29e211]: NexusShop-w2site-a-eae07c50-964
+                      - generic [ref=f29e212]: 0a3d6055-1ee
+                    - cell "e2e-w2site-eae07c50 e2e-w2site-eae07c50.nexusmart.localhost" [ref=f29e213]:
+                      - generic [ref=f29e214]: e2e-w2site-eae07c50
+                      - generic [ref=f29e215]: e2e-w2site-eae07c50.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e216]
+                    - cell "v2" [ref=f29e219]
+                    - cell "13:18, 02/12/2026" [ref=f29e221]
+                    - cell [ref=f29e222]:
+                      - button "Mở khóa" [ref=f29e223]
+                  - row [ref=f29e224] [cursor=pointer]:
+                    - cell "NexusShop-seller-tmpl-eae07c50-347 8a763624-5c4" [ref=f29e225]:
+                      - generic [ref=f29e226]: NexusShop-seller-tmpl-eae07c50-347
+                      - generic [ref=f29e227]: 8a763624-5c4
+                    - cell "e2e-tmpl-eae07c50-348 e2e-tmpl-eae07c50-348.nexusmart.localhost" [ref=f29e228]:
+                      - generic [ref=f29e229]: e2e-tmpl-eae07c50-348
+                      - generic [ref=f29e230]: e2e-tmpl-eae07c50-348.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e231]
+                    - cell "v1" [ref=f29e234]
+                    - cell "13:07, 02/12/2026" [ref=f29e236]
+                    - cell [ref=f29e237]:
+                      - button "Mở khóa" [ref=f29e238]
+                  - row [ref=f29e239] [cursor=pointer]:
+                    - cell "NexusShop-cdom-b-eae07c50-174 a4d3bf16-79c" [ref=f29e240]:
+                      - generic [ref=f29e241]: NexusShop-cdom-b-eae07c50-174
+                      - generic [ref=f29e242]: a4d3bf16-79c
+                    - cell "e2e-cdom-eae07c50-b e2e-cdom-eae07c50-b.nexusmart.localhost" [ref=f29e243]:
+                      - generic [ref=f29e244]: e2e-cdom-eae07c50-b
+                      - generic [ref=f29e245]: e2e-cdom-eae07c50-b.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e246]
+                    - cell "v1" [ref=f29e249]
+                    - cell "13:05, 02/12/2026" [ref=f29e251]
+                    - cell [ref=f29e252]:
+                      - button "Mở khóa" [ref=f29e253]
+                  - row [ref=f29e254] [cursor=pointer]:
+                    - cell "NexusShop-cdom-a-eae07c50-170 7799bdfa-3bc" [ref=f29e255]:
+                      - generic [ref=f29e256]: NexusShop-cdom-a-eae07c50-170
+                      - generic [ref=f29e257]: 7799bdfa-3bc
+                    - cell "e2e-cdom-eae07c50-a e2e-cdom-eae07c50-a.nexusmart.localhost" [ref=f29e258]:
+                      - generic [ref=f29e259]: e2e-cdom-eae07c50-a
+                      - generic [ref=f29e260]: e2e-cdom-eae07c50-a.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e261]
+                    - cell "v1" [ref=f29e264]
+                    - cell "13:05, 02/12/2026" [ref=f29e266]
+                    - cell [ref=f29e267]:
+                      - button "Mở khóa" [ref=f29e268]
+                  - row [ref=f29e269] [cursor=pointer]:
+                    - cell "NexusShop-seller1-eae07c50-5 b811b85c-564" [ref=f29e270]:
+                      - generic [ref=f29e271]: NexusShop-seller1-eae07c50-5
+                      - generic [ref=f29e272]: b811b85c-564
+                    - cell "e2e-site-eae07c50-a e2e-site-eae07c50-a.nexusmart.localhost" [ref=f29e273]:
+                      - generic [ref=f29e274]: e2e-site-eae07c50-a
+                      - generic [ref=f29e275]: e2e-site-eae07c50-a.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e276]
+                    - cell "v1" [ref=f29e279]
+                    - cell "13:05, 02/12/2026" [ref=f29e281]
+                    - cell [ref=f29e282]:
+                      - button "Mở khóa" [ref=f29e283]
+                  - row [ref=f29e284] [cursor=pointer]:
+                    - cell "SiteE2E-mx5piofgoc9n9f fb5d4847-859" [ref=f29e285]:
+                      - generic [ref=f29e286]: SiteE2E-mx5piofgoc9n9f
+                      - generic [ref=f29e287]: fb5d4847-859
+                    - cell "e2e-w2-mx5piocx0v e2e-w2-mx5piocx0v.nexusmart.localhost" [ref=f29e288]:
+                      - generic [ref=f29e289]: e2e-w2-mx5piocx0v
+                      - generic [ref=f29e290]: e2e-w2-mx5piocx0v.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e291]
+                    - cell "v1" [ref=f29e294]
+                    - cell "12:50, 02/12/2026" [ref=f29e296]
+                    - cell [ref=f29e297]:
+                      - button "Mở khóa" [ref=f29e298]
+                  - row [ref=f29e299] [cursor=pointer]:
+                    - cell "SiteE2E-mx5phnzzxsyi66 a67ab731-7ab" [ref=f29e300]:
+                      - generic [ref=f29e301]: SiteE2E-mx5phnzzxsyi66
+                      - generic [ref=f29e302]: a67ab731-7ab
+                    - cell "e2e-tpl-mx5phnxhja e2e-tpl-mx5phnxhja.nexusmart.localhost" [ref=f29e303]:
+                      - generic [ref=f29e304]: e2e-tpl-mx5phnxhja
+                      - generic [ref=f29e305]: e2e-tpl-mx5phnxhja.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e306]
+                    - cell "v1" [ref=f29e309]
+                    - cell "12:49, 02/12/2026" [ref=f29e311]
+                    - cell [ref=f29e312]:
+                      - button "Mở khóa" [ref=f29e313]
+                  - row [ref=f29e314] [cursor=pointer]:
+                    - cell "SiteE2E-mx5phe92bclt2o 6bb1af56-d9e" [ref=f29e315]:
+                      - generic [ref=f29e316]: SiteE2E-mx5phe92bclt2o
+                      - generic [ref=f29e317]: 6bb1af56-d9e
+                    - cell "e2e-web-mx5phe5pyj e2e-web-mx5phe5pyj.nexusmart.localhost" [ref=f29e318]:
+                      - generic [ref=f29e319]: e2e-web-mx5phe5pyj
+                      - generic [ref=f29e320]: e2e-web-mx5phe5pyj.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e321]
+                    - cell "v3" [ref=f29e324]
+                    - cell "12:49, 02/12/2026" [ref=f29e326]
+                    - cell [ref=f29e327]:
+                      - button "Mở khóa" [ref=f29e328]
+                  - row [ref=f29e329] [cursor=pointer]:
+                    - cell "NexusShop-w2site-a-20cc63ce-964 94b7ab0b-821" [ref=f29e330]:
+                      - generic [ref=f29e331]: NexusShop-w2site-a-20cc63ce-964
+                      - generic [ref=f29e332]: 94b7ab0b-821
+                    - cell "e2e-w2site-20cc63ce e2e-w2site-20cc63ce.nexusmart.localhost" [ref=f29e333]:
+                      - generic [ref=f29e334]: e2e-w2site-20cc63ce
+                      - generic [ref=f29e335]: e2e-w2site-20cc63ce.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e336]
+                    - cell "v2" [ref=f29e339]
+                    - cell "12:48, 02/12/2026" [ref=f29e341]
+                    - cell [ref=f29e342]:
+                      - button "Mở khóa" [ref=f29e343]
+                  - row [ref=f29e344] [cursor=pointer]:
+                    - cell "NexusShop-seller-tmpl-20cc63ce-347 43dadd26-e2d" [ref=f29e345]:
+                      - generic [ref=f29e346]: NexusShop-seller-tmpl-20cc63ce-347
+                      - generic [ref=f29e347]: 43dadd26-e2d
+                    - cell "e2e-tmpl-20cc63ce-348 e2e-tmpl-20cc63ce-348.nexusmart.localhost" [ref=f29e348]:
+                      - generic [ref=f29e349]: e2e-tmpl-20cc63ce-348
+                      - generic [ref=f29e350]: e2e-tmpl-20cc63ce-348.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e351]
+                    - cell "v1" [ref=f29e354]
+                    - cell "12:37, 02/12/2026" [ref=f29e356]
+                    - cell [ref=f29e357]:
+                      - button "Mở khóa" [ref=f29e358]
+                  - row [ref=f29e359] [cursor=pointer]:
+                    - cell "NexusShop-cdom-b-20cc63ce-174 035dd883-2dc" [ref=f29e360]:
+                      - generic [ref=f29e361]: NexusShop-cdom-b-20cc63ce-174
+                      - generic [ref=f29e362]: 035dd883-2dc
+                    - cell "e2e-cdom-20cc63ce-b e2e-cdom-20cc63ce-b.nexusmart.localhost" [ref=f29e363]:
+                      - generic [ref=f29e364]: e2e-cdom-20cc63ce-b
+                      - generic [ref=f29e365]: e2e-cdom-20cc63ce-b.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e366]
+                    - cell "v1" [ref=f29e369]
+                    - cell "12:36, 02/12/2026" [ref=f29e371]
+                    - cell [ref=f29e372]:
+                      - button "Mở khóa" [ref=f29e373]
+                  - row [ref=f29e374] [cursor=pointer]:
+                    - cell "NexusShop-cdom-a-20cc63ce-170 7e68c16c-a2a" [ref=f29e375]:
+                      - generic [ref=f29e376]: NexusShop-cdom-a-20cc63ce-170
+                      - generic [ref=f29e377]: 7e68c16c-a2a
+                    - cell "e2e-cdom-20cc63ce-a e2e-cdom-20cc63ce-a.nexusmart.localhost" [ref=f29e378]:
+                      - generic [ref=f29e379]: e2e-cdom-20cc63ce-a
+                      - generic [ref=f29e380]: e2e-cdom-20cc63ce-a.nexusmart.localhost
+                    - cell "Tạm khóa" [ref=f29e381]
+                    - cell "v1" [ref=f29e384]
+                    - cell "12:36, 02/12/2026" [ref=f29e386]
+                    - cell [ref=f29e387]:
+                      - button "Mở khóa" [ref=f29e388]
+            - generic [ref=f29e389]:
+              - generic [ref=f29e390]: Trang 1 / 5 (62 website)
+              - generic [ref=f29e391]:
+                - button "Trang trước" [disabled]
+                - button "Trang sau" [ref=f29e392] [cursor=pointer]
+    - generic [ref=f29e394]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f29e395]
+      - paragraph [ref=f29e396]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - region "Thông báo alt+T"

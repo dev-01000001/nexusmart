@@ -1,0 +1,99 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - generic:
+      - link "Chuyển đến nội dung chính" [ref=e3] [cursor=pointer]:
+        - /url: "#main-content"
+      - banner [ref=e4]:
+        - generic [ref=e5]:
+          - link "NexusMart trang chủ" [ref=e6] [cursor=pointer]:
+            - /url: /
+            - generic [ref=e9]: NexusMart
+          - generic [ref=e10]:
+            - link "Mở cửa hàng" [ref=e11] [cursor=pointer]:
+              - /url: /register?role=seller
+            - button "Mở trình đơn điều hướng" [ref=e12] [cursor=pointer]
+    - main [ref=e15]:
+      - generic [ref=e19]:
+        - generic [ref=e20]:
+          - heading "Đăng nhập" [level=1] [ref=e21]
+          - paragraph [ref=e23]: Khách hàng chọn thương hiệu trong danh sách cửa hàng để mua sắm và theo dõi đơn hàng.
+          - generic [ref=e24]:
+            - generic [ref=e25]:
+              - generic [ref=e26]: Vai trò sử dụng
+              - radiogroup "Chọn vai trò" [ref=e27]:
+                - radio "Người bán" [ref=e28] [cursor=pointer]
+                - radio "Khách hàng" [checked] [active] [ref=e29] [cursor=pointer]
+              - generic [ref=e90]:
+                - generic [ref=e91]: Mỗi cửa hàng giữ giỏ hàng và đơn hàng riêng.
+                - link "Xem danh sách cửa hàng" [ref=e92] [cursor=pointer]:
+                  - /url: /shops
+            - generic [ref=e31]:
+              - generic [ref=e32]:
+                - group [ref=e33]:
+                  - generic [ref=e34]: Email
+                  - textbox "Email" [ref=e35]:
+                    - /placeholder: tenban@nexusmart.vn
+                - group [ref=e36]:
+                  - generic [ref=e37]:
+                    - generic [ref=e38]: Mật khẩu
+                    - link "Quên mật khẩu?" [ref=e39] [cursor=pointer]:
+                      - /url: /forgot-password
+                  - generic [ref=e40]:
+                    - textbox "Mật khẩu" [ref=e41]:
+                      - /placeholder: Nhập mật khẩu
+                    - button "Hiện mật khẩu" [ref=e42] [cursor=pointer]
+              - button "Đăng nhập" [ref=e43] [cursor=pointer]
+              - generic [ref=e45]:
+                - text: Chưa có tài khoản?
+                - link "Đăng ký mở cửa hàng" [ref=e46] [cursor=pointer]:
+                  - /url: /register?role=seller
+        - generic [ref=e47]:
+          - link "Danh sách cửa hàng" [ref=e48] [cursor=pointer]:
+            - /url: /shops
+          - generic [ref=e49]:
+            - link "Trợ giúp" [ref=e50] [cursor=pointer]:
+              - /url: /help
+            - link "Về NexusMart" [ref=e51] [cursor=pointer]:
+              - /url: /about
+    - contentinfo [ref=e53]:
+      - generic [ref=e54]:
+        - generic [ref=e55]:
+          - link "NexusMart trang chủ" [ref=e57] [cursor=pointer]:
+            - /url: /
+          - navigation "Liên kết chân trang" [ref=e60]:
+            - generic [ref=e61]:
+              - paragraph [ref=e62]: NexusMart
+              - list [ref=e63]:
+                - listitem [ref=e64]:
+                  - link "Về NexusMart" [ref=e65] [cursor=pointer]:
+                    - /url: /about
+                - listitem [ref=e66]:
+                  - link "Trợ giúp" [ref=e67] [cursor=pointer]:
+                    - /url: /help
+            - generic [ref=e68]:
+              - paragraph [ref=e69]: Người bán
+              - list [ref=e70]:
+                - listitem [ref=e71]:
+                  - link "Mở cửa hàng" [ref=e72] [cursor=pointer]:
+                    - /url: /register?role=seller
+                - listitem [ref=e73]:
+                  - link "Kênh Người Bán" [ref=e74] [cursor=pointer]:
+                    - /url: /seller
+                - listitem [ref=e75]:
+                  - link "Đăng nhập" [ref=e76] [cursor=pointer]:
+                    - /url: /login
+            - generic [ref=e77]:
+              - paragraph [ref=e78]: Mua sắm
+              - list [ref=e79]:
+                - listitem [ref=e80]:
+                  - link "Danh sách cửa hàng" [ref=e81] [cursor=pointer]:
+                    - /url: /shops
+            - generic [ref=e82]:
+              - paragraph [ref=e83]: Liên hệ
+              - list [ref=e84]:
+                - listitem [ref=e85]:
+                  - link "hotro@nexusmart.vn" [ref=e86] [cursor=pointer]:
+                    - /url: mailto:hotro@nexusmart.vn
+        - paragraph [ref=e88]: © 2026 NexusMart · Nền tảng cửa hàng độc lập
+    - region "Thông báo alt+T"
+  - alert [ref=e89]

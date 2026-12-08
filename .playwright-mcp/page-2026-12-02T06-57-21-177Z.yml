@@ -1,0 +1,247 @@
+- generic [active] [ref=f32e1]:
+  - generic [ref=f32e3]:
+    - banner [ref=f32e4]:
+      - generic [ref=f32e5]:
+        - button "Mở hoặc thu gọn thanh điều hướng" [ref=f32e6] [cursor=pointer]
+        - link "Người bán" [ref=f32e7] [cursor=pointer]:
+          - /url: /seller
+      - generic [ref=f32e11]:
+        - button "Tìm kiếm nhanh" [ref=f32e12] [cursor=pointer]
+        - button "Trình đơn tài khoản" [ref=f32e13] [cursor=pointer]:
+          - generic [ref=f32e14]: GT
+          - generic [ref=f32e16]: Gốm Men Lam Bát Tràng
+    - main [ref=f32e20]:
+      - generic [ref=f32e22]:
+        - generic [ref=f32e23]:
+          - heading "Đơn hàng" [level=1] [ref=f32e27]
+          - button "Thêm thao tác" [ref=f32e30] [cursor=pointer]
+        - generic [ref=f32e32]:
+          - generic [ref=f32e33]:
+            - tablist "Bộ lọc danh sách" [ref=f32e34]:
+              - tab "Tất cả 8" [selected] [ref=f32e35] [cursor=pointer]:
+                - generic [ref=f32e36]: Tất cả
+                - generic [ref=f32e37]: "8"
+              - tab "Đã xác nhận 0" [ref=f32e38] [cursor=pointer]:
+                - generic [ref=f32e39]: Đã xác nhận
+                - generic [ref=f32e40]: "0"
+              - tab "Đang chuẩn bị 1" [ref=f32e41] [cursor=pointer]:
+                - generic [ref=f32e42]: Đang chuẩn bị
+                - generic [ref=f32e43]: "1"
+              - tab "Đang giao 1" [ref=f32e44] [cursor=pointer]:
+                - generic [ref=f32e45]: Đang giao
+                - generic [ref=f32e46]: "1"
+              - tab "Đã giao / Hoàn tất 4" [ref=f32e47] [cursor=pointer]:
+                - generic [ref=f32e48]: Đã giao / Hoàn tất
+                - generic [ref=f32e49]: "4"
+              - tab "Chờ thanh toán / Hủy / Trả 2" [ref=f32e50] [cursor=pointer]:
+                - generic [ref=f32e51]: Chờ thanh toán / Hủy / Trả
+                - generic [ref=f32e52]: "2"
+            - button "Ẩn hoặc hiện bộ lọc đơn hàng" [expanded] [ref=f32e55] [cursor=pointer]
+          - generic [ref=f32e56]:
+            - generic [ref=f32e57]:
+              - searchbox "Tìm kiếm đơn hàng" [ref=f32e59]
+              - combobox "Lọc theo đơn vị vận chuyển" [ref=f32e60] [cursor=pointer]:
+                - generic: Mọi đơn vị vận chuyển
+              - combobox "Lọc theo phương thức thanh toán" [ref=f32e61] [cursor=pointer]:
+                - generic: Mọi phương thức thanh toán
+              - combobox "Lọc theo kênh bán" [ref=f32e62] [cursor=pointer]:
+                - generic: Mọi kênh bán
+              - generic [ref=f32e63]:
+                - generic [ref=f32e64]: "Hạn giao trước:"
+                - textbox "Lọc theo hạn giao trước ngày" [ref=f32e65]
+            - generic [ref=f32e66]:
+              - generic [ref=f32e67]:
+                - checkbox "Chọn tất cả trang này (8)" [ref=f32e68] [cursor=pointer]
+                - generic [ref=f32e69] [cursor=pointer]: Chọn tất cả trang này (8)
+              - generic [ref=f32e70]:
+                - generic [ref=f32e71]:
+                  - checkbox "Chọn đơn NM-20261202-291FA3BA" [ref=f32e73] [cursor=pointer]
+                  - button "NM-20261202-291FA3BA Chờ lấy hàng 722.000₫ · Nguyễn Minh Quân · Thành phố Hồ Chí Minh" [ref=f32e74] [cursor=pointer]:
+                    - generic [ref=f32e76]:
+                      - generic [ref=f32e77]:
+                        - generic [ref=f32e78]: NM-20261202-291FA3BA
+                        - generic [ref=f32e79]: Chờ lấy hàng
+                      - generic [ref=f32e82]:
+                        - generic [ref=f32e83]: 722.000₫
+                        - generic [ref=f32e85]: ·
+                        - generic [ref=f32e86]: Nguyễn Minh Quân
+                        - generic [ref=f32e87]: ·
+                        - generic [ref=f32e88]: Thành phố Hồ Chí Minh
+                - generic [ref=f32e89]:
+                  - paragraph [ref=f32e90]: Bộ ấm chén men lam bàn trà (Bộ 1 ấm 320 ml & 4 chén) x1 · MOCK-1EAF593629B6
+                  - generic [ref=f32e91]:
+                    - link "In nhãn" [ref=f32e92] [cursor=pointer]:
+                      - /url: /api/shipping/labels/MOCK-1EAF593629B6
+                    - link "Chi tiết" [ref=f32e93] [cursor=pointer]:
+                      - /url: /seller/orders/c440a4b1-bfc3-40a9-871e-85c261086dac
+              - generic [ref=f32e94]:
+                - generic [ref=f32e95]:
+                  - checkbox "Chọn đơn NM-20261202-8B446210" [ref=f32e97] [cursor=pointer]
+                  - button "NM-20261202-8B446210 Đã hủy 473.500₫ · Lê Hoàng Phúc QA · Thành phố Hồ Chí Minh" [ref=f32e98] [cursor=pointer]:
+                    - generic [ref=f32e100]:
+                      - generic [ref=f32e101]:
+                        - generic [ref=f32e102]: NM-20261202-8B446210
+                        - generic [ref=f32e103]: Đã hủy
+                      - generic [ref=f32e106]:
+                        - generic [ref=f32e107]: 473.500₫
+                        - generic [ref=f32e109]: ·
+                        - generic [ref=f32e110]: Lê Hoàng Phúc QA
+                        - generic [ref=f32e111]: ·
+                        - generic [ref=f32e112]: Thành phố Hồ Chí Minh
+                - generic [ref=f32e113]:
+                  - paragraph [ref=f32e114]: Bộ hũ sứ trắng nắp gỗ bần đựng trà và gia vị (Hũ gốm mộc đựng trà kèm muỗng gỗ — 200 g) x2
+                  - link "Chi tiết" [ref=f32e116] [cursor=pointer]:
+                    - /url: /seller/orders/81acf029-b717-4323-90a6-9a9cb6e31010
+              - generic [ref=f32e117]:
+                - generic [ref=f32e118]:
+                  - checkbox "Chọn đơn NM-20261202-159CA411" [ref=f32e120] [cursor=pointer]
+                  - button "NM-20261202-159CA411 Yêu cầu trả hàng/hoàn tiền 283.500₫ · Đặng Thị Mai Lan · Thành phố Huế" [ref=f32e121] [cursor=pointer]:
+                    - generic [ref=f32e123]:
+                      - generic [ref=f32e124]:
+                        - generic [ref=f32e125]: NM-20261202-159CA411
+                        - generic [ref=f32e126]: Yêu cầu trả hàng/hoàn tiền
+                      - generic [ref=f32e129]:
+                        - generic [ref=f32e130]: 283.500₫
+                        - generic [ref=f32e132]: ·
+                        - generic [ref=f32e133]: Đặng Thị Mai Lan
+                        - generic [ref=f32e134]: ·
+                        - generic [ref=f32e135]: Thành phố Huế
+                - generic [ref=f32e136]:
+                  - paragraph [ref=f32e137]: Bát sứ trắng vẽ họa tiết men lam (Bát cơm 11,5 cm — Bộ 2 chiếc) x2 · GHN-54683405D921
+                  - generic [ref=f32e138]:
+                    - link "In nhãn" [ref=f32e139] [cursor=pointer]:
+                      - /url: /api/shipping/labels/GHN-54683405D921
+                    - link "Chi tiết" [ref=f32e140] [cursor=pointer]:
+                      - /url: /seller/orders/a802b11c-0990-42f8-810a-7406a77e1c8d
+              - generic [ref=f32e141]:
+                - generic [ref=f32e142]:
+                  - checkbox "Chọn đơn NM-20261202-18786A54" [ref=f32e144] [cursor=pointer]
+                  - button "NM-20261202-18786A54 Đang giao 270.750₫ · Võ Thanh Tùng · Thành phố Cần Thơ" [ref=f32e145] [cursor=pointer]:
+                    - generic [ref=f32e147]:
+                      - generic [ref=f32e148]:
+                        - generic [ref=f32e149]: NM-20261202-18786A54
+                        - generic [ref=f32e150]: Đang giao
+                      - generic [ref=f32e153]:
+                        - generic [ref=f32e154]: 270.750₫
+                        - generic [ref=f32e156]: ·
+                        - generic [ref=f32e157]: Võ Thanh Tùng
+                        - generic [ref=f32e158]: ·
+                        - generic [ref=f32e159]: Thành phố Cần Thơ
+                - generic [ref=f32e160]:
+                  - paragraph [ref=f32e161]: Lư xông trầm gốm nắp chạm thủ công (Đường kính 10 cm — Bàn trà nhỏ) x1 · GHN-63FAD2FE72FC
+                  - generic [ref=f32e162]:
+                    - link "In nhãn" [ref=f32e163] [cursor=pointer]:
+                      - /url: /api/shipping/labels/GHN-63FAD2FE72FC
+                    - link "Chi tiết" [ref=f32e164] [cursor=pointer]:
+                      - /url: /seller/orders/e74349e5-bd6e-419f-8980-caf97570f02b
+              - generic [ref=f32e165]:
+                - generic [ref=f32e166]:
+                  - checkbox "Chọn đơn NM-20261202-D0FEACB2" [ref=f32e168] [cursor=pointer]
+                  - button "NM-20261202-D0FEACB2 Đã giao 342.000₫ · Phạm Ngọc Anh · Thành phố Hải Phòng" [ref=f32e169] [cursor=pointer]:
+                    - generic [ref=f32e171]:
+                      - generic [ref=f32e172]:
+                        - generic [ref=f32e173]: NM-20261202-D0FEACB2
+                        - generic [ref=f32e174]: Đã giao
+                      - generic [ref=f32e177]:
+                        - generic [ref=f32e178]: 342.000₫
+                        - generic [ref=f32e180]: ·
+                        - generic [ref=f32e181]: Phạm Ngọc Anh
+                        - generic [ref=f32e182]: ·
+                        - generic [ref=f32e183]: Thành phố Hải Phòng
+                - generic [ref=f32e184]:
+                  - paragraph [ref=f32e185]: Lọ cắm hoa gốm men rạn xanh ngọc (Men rạn xanh ngọc — Cao 22 cm) x1 · GHN-85BC5DCF87B2
+                  - generic [ref=f32e186]:
+                    - link "In nhãn" [ref=f32e187] [cursor=pointer]:
+                      - /url: /api/shipping/labels/GHN-85BC5DCF87B2
+                    - link "Chi tiết" [ref=f32e188] [cursor=pointer]:
+                      - /url: /seller/orders/1d8caed1-a265-4131-921c-789277ddde9f
+              - generic [ref=f32e189]:
+                - generic [ref=f32e190]:
+                  - checkbox "Chọn đơn NM-20261202-52452BCD" [ref=f32e192] [cursor=pointer]
+                  - button "NM-20261202-52452BCD Hoàn tất 370.500₫ · Lê Hoàng Phúc · Thành phố Đà Nẵng" [ref=f32e193] [cursor=pointer]:
+                    - generic [ref=f32e195]:
+                      - generic [ref=f32e196]:
+                        - generic [ref=f32e197]: NM-20261202-52452BCD
+                        - generic [ref=f32e198]: Hoàn tất
+                      - generic [ref=f32e201]:
+                        - generic [ref=f32e202]: 370.500₫
+                        - generic [ref=f32e204]: ·
+                        - generic [ref=f32e205]: Lê Hoàng Phúc
+                        - generic [ref=f32e206]: ·
+                        - generic [ref=f32e207]: Thành phố Đà Nẵng
+                - generic [ref=f32e208]:
+                  - paragraph [ref=f32e209]: Ấm pha trà sứ trắng dáng tròn thủ công (Dung tích 220 ml — Độc ẩm & song ẩm) x1 · GHN-92B1ADC4BA7D
+                  - generic [ref=f32e210]:
+                    - link "In nhãn" [ref=f32e211] [cursor=pointer]:
+                      - /url: /api/shipping/labels/GHN-92B1ADC4BA7D
+                    - link "Chi tiết" [ref=f32e212] [cursor=pointer]:
+                      - /url: /seller/orders/7be9c3c1-b37b-4516-9024-aa3ab605beec
+              - generic [ref=f32e213]:
+                - generic [ref=f32e214]:
+                  - checkbox "Chọn đơn NM-20261202-B559ABFB" [ref=f32e216] [cursor=pointer]
+                  - button "NM-20261202-B559ABFB Hoàn tất 274.000₫ · Trần Thị Thu Hà · Thành phố Hồ Chí Minh" [ref=f32e217] [cursor=pointer]:
+                    - generic [ref=f32e219]:
+                      - generic [ref=f32e220]:
+                        - generic [ref=f32e221]: NM-20261202-B559ABFB
+                        - generic [ref=f32e222]: Hoàn tất
+                      - generic [ref=f32e225]:
+                        - generic [ref=f32e226]: 274.000₫
+                        - generic [ref=f32e228]: ·
+                        - generic [ref=f32e229]: Trần Thị Thu Hà
+                        - generic [ref=f32e230]: ·
+                        - generic [ref=f32e231]: Thành phố Hồ Chí Minh
+                - generic [ref=f32e232]:
+                  - paragraph [ref=f32e233]: Bình hoa gốm men lam dáng bầu cổ điển (Cỡ nhỏ — Cao 18 cm) x1 · GHN-2FF300640D3E
+                  - generic [ref=f32e234]:
+                    - link "In nhãn" [ref=f32e235] [cursor=pointer]:
+                      - /url: /api/shipping/labels/GHN-2FF300640D3E
+                    - link "Chi tiết" [ref=f32e236] [cursor=pointer]:
+                      - /url: /seller/orders/6a3c9a7f-b228-4195-8433-f47d226f31cd
+              - generic [ref=f32e237]:
+                - generic [ref=f32e238]:
+                  - checkbox "Chọn đơn NM-20261202-0B507D88" [ref=f32e240] [cursor=pointer]
+                  - button "NM-20261202-0B507D88 Hoàn tất 662.000₫ · Nguyễn Minh Quân · Thành phố Hà Nội" [ref=f32e241] [cursor=pointer]:
+                    - generic [ref=f32e243]:
+                      - generic [ref=f32e244]:
+                        - generic [ref=f32e245]: NM-20261202-0B507D88
+                        - generic [ref=f32e246]: Hoàn tất
+                      - generic [ref=f32e249]:
+                        - generic [ref=f32e250]: 662.000₫
+                        - generic [ref=f32e252]: ·
+                        - generic [ref=f32e253]: Nguyễn Minh Quân
+                        - generic [ref=f32e254]: ·
+                        - generic [ref=f32e255]: Thành phố Hà Nội
+                - generic [ref=f32e256]:
+                  - paragraph [ref=f32e257]: Bộ ấm chén men lam bàn trà (Bộ 1 ấm 320 ml & 4 chén) x1 · GHN-B3E55329FCAF
+                  - generic [ref=f32e258]:
+                    - link "In nhãn" [ref=f32e259] [cursor=pointer]:
+                      - /url: /api/shipping/labels/GHN-B3E55329FCAF
+                    - link "Chi tiết" [ref=f32e260] [cursor=pointer]:
+                      - /url: /seller/orders/c04961c2-1410-4905-b2dd-33245da027e3
+          - generic [ref=f32e261]:
+            - generic [ref=f32e262]: Trang 1 / 1 · Tổng 8 đơn
+            - generic "Phân trang đơn hàng" [ref=f32e263]:
+              - button "Trang trước" [disabled]
+              - button "1" [ref=f32e264] [cursor=pointer]
+              - button "Trang sau" [disabled]
+      - region "Thông báo alt+T"
+    - navigation "Điều hướng nhanh di động" [ref=f32e266]:
+      - link "Tổng quan" [ref=f32e267] [cursor=pointer]:
+        - /url: /seller
+      - link "1 Đơn hàng" [ref=f32e273] [cursor=pointer]:
+        - /url: /seller/orders
+        - generic [ref=f32e274]: "1"
+        - generic [ref=f32e279]: Đơn hàng
+      - link "Sản phẩm" [ref=f32e280] [cursor=pointer]:
+        - /url: /seller/products
+      - link "7 Tin nhắn" [ref=f32e287] [cursor=pointer]:
+        - /url: /seller/chat
+        - generic [ref=f32e288]: "7"
+        - generic [ref=f32e292]: Tin nhắn
+      - button "Mở thêm mục quản lý" [ref=f32e293] [cursor=pointer]:
+        - generic [ref=f32e294]: "1"
+        - generic [ref=f32e297]: Thêm
+    - generic [ref=f32e298]:
+      - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f32e299]
+      - paragraph [ref=f32e300]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+  - alert [ref=f32e301]

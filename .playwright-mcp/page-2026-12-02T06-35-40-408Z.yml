@@ -1,0 +1,301 @@
+- generic [ref=f22e1]:
+  - generic [ref=f22e2]:
+    - generic [ref=f22e4]:
+      - banner [ref=f22e5]:
+        - generic [ref=f22e6]:
+          - button "Mở hoặc thu gọn thanh điều hướng" [ref=f22e7] [cursor=pointer]
+          - link "NexusMart Quản trị" [ref=f22e8] [cursor=pointer]:
+            - /url: /admin
+            - generic [ref=f22e11]: NexusMart
+            - generic [ref=f22e12]: Quản trị
+        - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f22e14] [cursor=pointer]:
+          - generic [ref=f22e15]: Tìm kiếm hoặc thao tác…
+          - generic [ref=f22e20]: ⌘K
+        - button "Trình đơn tài khoản" [ref=f22e22] [cursor=pointer]:
+          - generic [ref=f22e23]: QN
+          - generic [ref=f22e25]: Quản trị viên cấp cao NexusMart
+      - generic [ref=f22e28]:
+        - navigation "Điều hướng chính" [ref=f22e33]:
+          - generic [ref=f22e34]:
+            - generic [ref=f22e35]: Điều hành
+            - list [ref=f22e37]:
+              - listitem [ref=f22e38]:
+                - link "Tổng quan" [ref=f22e39] [cursor=pointer]:
+                  - /url: /admin
+              - listitem [ref=f22e46]:
+                - link "Duyệt cửa hàng 6" [ref=f22e47] [cursor=pointer]:
+                  - /url: /admin/shops
+                  - generic [ref=f22e52]: Duyệt cửa hàng
+                  - generic [ref=f22e53]: "6"
+              - listitem [ref=f22e54]:
+                - link "Kiểm duyệt sản phẩm 2972" [ref=f22e55] [cursor=pointer]:
+                  - /url: /admin/moderation
+                  - generic [ref=f22e59]: Kiểm duyệt sản phẩm
+                  - generic [ref=f22e60]: "2972"
+              - listitem [ref=f22e61]:
+                - link "Khiếu nại 6" [ref=f22e62] [cursor=pointer]:
+                  - /url: /admin/disputes
+                  - generic [ref=f22e65]: Khiếu nại
+                  - generic [ref=f22e66]: "6"
+          - generic [ref=f22e67]:
+            - generic [ref=f22e68]: Kinh doanh
+            - list [ref=f22e70]:
+              - listitem [ref=f22e71]:
+                - link "Website cửa hàng" [ref=f22e72] [cursor=pointer]:
+                  - /url: /admin/sites
+              - listitem [ref=f22e77]:
+                - link "Flash Sale" [ref=f22e78] [cursor=pointer]:
+                  - /url: /admin/flash-sale
+          - generic [ref=f22e82]:
+            - generic [ref=f22e83]: Hệ thống
+            - list [ref=f22e85]:
+              - listitem [ref=f22e86]:
+                - link "Đối soát & sổ cái" [ref=f22e87] [cursor=pointer]:
+                  - /url: /admin/reconciliation
+              - listitem [ref=f22e92]:
+                - link "Cài đặt nền tảng" [ref=f22e93] [cursor=pointer]:
+                  - /url: /admin/settings
+              - listitem [ref=f22e96]:
+                - link "Nhật ký hoạt động" [ref=f22e97] [cursor=pointer]:
+                  - /url: /admin/audit-log
+        - main [ref=f22e102]:
+          - generic [ref=f22e132]:
+            - generic [ref=f22e133]:
+              - generic [ref=f22e135]:
+                - heading "Đối soát & sổ cái" [level=1] [ref=f22e137]
+                - generic [ref=f22e138]: Theo dõi sổ cái ghi kép, đối soát VietQR và COD CSV, xử lý giao dịch lệch và hoàn tiền phê duyệt 2 người.
+              - button "Tạo lệnh hoàn tiền" [ref=f22e2087] [cursor=pointer]
+            - generic [ref=f22e144]:
+              - tablist "Phân hệ đối soát và sổ cái" [ref=f22e146]:
+                - tab "Sổ cái & đối soát ngày" [ref=f22e147] [cursor=pointer]
+                - tab "COD & lịch sử" [ref=f22e149] [cursor=pointer]
+                - tab "Giao dịch lệch 27" [ref=f22e151] [cursor=pointer]:
+                  - generic [ref=f22e152]: Giao dịch lệch
+                  - generic [ref=f22e153]: "27"
+                - tab "Hoàn tiền 407" [active] [selected] [ref=f22e154] [cursor=pointer]:
+                  - generic [ref=f22e155]: Hoàn tiền
+                  - generic [ref=f22e156]: "407"
+                - tab "Chi trả người bán 0" [ref=f22e157] [cursor=pointer]:
+                  - generic [ref=f22e158]: Chi trả người bán
+                  - generic [ref=f22e159]: "0"
+                - tab "Đơn cần rà soát 0" [ref=f22e160] [cursor=pointer]:
+                  - generic [ref=f22e161]: Đơn cần rà soát
+                  - generic [ref=f22e162]: "0"
+              - tabpanel "Hoàn tiền 407" [ref=f22e2089]:
+                - generic [ref=f22e2090]:
+                  - generic [ref=f22e2091]: 407 lệnh
+                  - generic [ref=f22e2094]:
+                    - generic [ref=f22e2095]:
+                      - combobox "Lọc trạng thái lệnh hoàn tiền" [ref=f22e2097] [cursor=pointer]:
+                        - generic: Tất cả trạng thái
+                      - searchbox "Lọc lệnh hoàn tiền theo mã đơn hàng" [ref=f22e2099]
+                      - button "Lọc" [ref=f22e2100] [cursor=pointer]
+                    - table [ref=f22e2103]:
+                      - rowgroup [ref=f22e2104]:
+                        - row [ref=f22e2105]:
+                          - columnheader "Mã lệnh & đơn hàng" [ref=f22e2106]
+                          - columnheader "Lý do" [ref=f22e2107]
+                          - columnheader "Số tiền hoàn" [ref=f22e2108]
+                          - columnheader "Trạng thái" [ref=f22e2109]
+                          - columnheader "Thao tác" [ref=f22e2110]
+                      - rowgroup [ref=f22e2111]:
+                        - row [ref=f22e2112] [cursor=pointer]:
+                          - cell "3a16fa35-c15 Đơn 0294c865-8 · 13:19 02/12" [ref=f22e2113]:
+                            - generic [ref=f22e2114]: 3a16fa35-c15
+                            - generic [ref=f22e2115]: Đơn 0294c865-8 · 13:19 02/12
+                          - cell "a8 addr cleanup 2" [ref=f22e2116]
+                          - cell "197.000₫" [ref=f22e2117]
+                          - cell "Chờ chuyển khoản" [ref=f22e2120]
+                          - cell [ref=f22e2123]:
+                            - button "Tất toán" [ref=f22e2124]
+                        - row [ref=f22e2125] [cursor=pointer]:
+                          - cell "a39c943b-b62 Đơn 3e936a66-f · 13:19 02/12" [ref=f22e2126]:
+                            - generic [ref=f22e2127]: a39c943b-b62
+                            - generic [ref=f22e2128]: Đơn 3e936a66-f · 13:19 02/12
+                          - cell "Thanh toán đến trễ cho giao dịch đã hết hạn hoặc bị thay thế" [ref=f22e2129]
+                          - cell "205.000₫" [ref=f22e2130]
+                          - cell "Đã hoàn về ví ZaloPay" [ref=f22e2133]
+                          - cell [ref=f22e2136]:
+                            - button "Xem chi tiết" [ref=f22e2137]
+                        - row [ref=f22e2138] [cursor=pointer]:
+                          - cell "04ac226e-504 Đơn 132267b9-0 · 13:19 02/12" [ref=f22e2139]:
+                            - generic [ref=f22e2140]: 04ac226e-504
+                            - generic [ref=f22e2141]: Đơn 132267b9-0 · 13:19 02/12
+                          - cell "Hoàn tiền cho yêu cầu trả hàng" [ref=f22e2142]
+                          - cell "205.000₫" [ref=f22e2143]
+                          - cell "Đã hoàn tiền" [ref=f22e2146]
+                          - cell [ref=f22e2149]:
+                            - button "Xem chi tiết" [ref=f22e2150]
+                        - row [ref=f22e2151] [cursor=pointer]:
+                          - cell "bb845b6b-b6a Đơn 7124de84-6 · 13:18 02/12" [ref=f22e2152]:
+                            - generic [ref=f22e2153]: bb845b6b-b6a
+                            - generic [ref=f22e2154]: Đơn 7124de84-6 · 13:18 02/12
+                          - cell "W2 E2E partial refund" [ref=f22e2155]
+                          - cell "50.000₫" [ref=f22e2156]
+                          - cell "Chờ chuyển khoản" [ref=f22e2159]
+                          - cell [ref=f22e2162]:
+                            - button "Tất toán" [ref=f22e2163]
+                        - row [ref=f22e2164] [cursor=pointer]:
+                          - cell "a95ca63f-514 Đơn abcee05d-6 · 13:16 02/12" [ref=f22e2165]:
+                            - generic [ref=f22e2166]: a95ca63f-514
+                            - generic [ref=f22e2167]: Đơn abcee05d-6 · 13:16 02/12
+                          - cell "Hoàn tiền cho yêu cầu trả hàng" [ref=f22e2168]
+                          - cell "6.522.000₫" [ref=f22e2169]
+                          - cell "Đã từ chối" [ref=f22e2172]
+                          - cell [ref=f22e2175]:
+                            - button "Xem chi tiết" [ref=f22e2176]
+                        - row [ref=f22e2177] [cursor=pointer]:
+                          - cell "0f4ac0c7-fb2 Đơn 3556bcf6-d · 13:16 02/12" [ref=f22e2178]:
+                            - generic [ref=f22e2179]: 0f4ac0c7-fb2
+                            - generic [ref=f22e2180]: Đơn 3556bcf6-d · 13:16 02/12
+                          - cell "w3b45 accountant maker self-approve guard" [ref=f22e2181]
+                          - cell "3.000.000₫" [ref=f22e2182]
+                          - cell "Đã từ chối" [ref=f22e2185]
+                          - cell [ref=f22e2188]:
+                            - button "Xem chi tiết" [ref=f22e2189]
+                        - row [ref=f22e2190] [cursor=pointer]:
+                          - cell "57d6ad66-186 Đơn 3556bcf6-d · 13:16 02/12" [ref=f22e2191]:
+                            - generic [ref=f22e2192]: 57d6ad66-186
+                            - generic [ref=f22e2193]: Đơn 3556bcf6-d · 13:16 02/12
+                          - 'cell "w3b45 split refund #2 (3M, 24h sum=6M >= 5M)" [ref=f22e2194]'
+                          - cell "3.000.000₫" [ref=f22e2195]
+                          - cell "Đã từ chối" [ref=f22e2198]
+                          - cell [ref=f22e2201]:
+                            - button "Xem chi tiết" [ref=f22e2202]
+                        - row [ref=f22e2203] [cursor=pointer]:
+                          - cell "1fbd5781-3bf Đơn 3556bcf6-d · 13:16 02/12" [ref=f22e2204]:
+                            - generic [ref=f22e2205]: 1fbd5781-3bf
+                            - generic [ref=f22e2206]: Đơn 3556bcf6-d · 13:16 02/12
+                          - 'cell "w3b45 split refund #1 (3M)" [ref=f22e2207]'
+                          - cell "3.000.000₫" [ref=f22e2208]
+                          - cell "Chờ chuyển khoản" [ref=f22e2211]
+                          - cell [ref=f22e2214]:
+                            - button "Tất toán" [ref=f22e2215]
+                        - row [ref=f22e2216] [cursor=pointer]:
+                          - cell "d8e1ca2d-633 Đơn a843ae06-4 · 13:15 02/12" [ref=f22e2217]:
+                            - generic [ref=f22e2218]: d8e1ca2d-633
+                            - generic [ref=f22e2219]: Đơn a843ae06-4 · 13:15 02/12
+                          - cell "w3b45 cskh large refund 6M" [ref=f22e2220]
+                          - cell "6.000.000₫" [ref=f22e2221]
+                          - cell "Đã hoàn tiền" [ref=f22e2224]
+                          - cell [ref=f22e2227]:
+                            - button "Xem chi tiết" [ref=f22e2228]
+                        - row [ref=f22e2229] [cursor=pointer]:
+                          - cell "e0c5384c-8bf Đơn 3aebb864-9 · 13:15 02/12" [ref=f22e2230]:
+                            - generic [ref=f22e2231]: e0c5384c-8bf
+                            - generic [ref=f22e2232]: Đơn 3aebb864-9 · 13:15 02/12
+                          - cell "w3b44 buyer cancel paid zalopay order" [ref=f22e2233]
+                          - cell "172.000₫" [ref=f22e2234]
+                          - cell "Đã hoàn về ví ZaloPay" [ref=f22e2237]
+                          - cell [ref=f22e2240]:
+                            - button "Xem chi tiết" [ref=f22e2241]
+                        - row [ref=f22e2242] [cursor=pointer]:
+                          - cell "510020d4-d7f Đơn 42253f79-4 · 13:15 02/12" [ref=f22e2243]:
+                            - generic [ref=f22e2244]: 510020d4-d7f
+                            - generic [ref=f22e2245]: Đơn 42253f79-4 · 13:15 02/12
+                          - cell "Thanh toán đến trễ cho giao dịch đã hết hạn hoặc bị thay thế" [ref=f22e2246]
+                          - cell "172.000₫" [ref=f22e2247]
+                          - cell "Đã hoàn về ví ZaloPay" [ref=f22e2250]
+                          - cell [ref=f22e2253]:
+                            - button "Xem chi tiết" [ref=f22e2254]
+                        - row [ref=f22e2255] [cursor=pointer]:
+                          - cell "906d3787-39c Đơn 5d86e664-8 · 13:15 02/12" [ref=f22e2256]:
+                            - generic [ref=f22e2257]: 906d3787-39c
+                            - generic [ref=f22e2258]: Đơn 5d86e664-8 · 13:15 02/12
+                          - cell "Hoàn tiền cho yêu cầu trả hàng" [ref=f22e2259]
+                          - cell "134.000₫" [ref=f22e2260]
+                          - cell "Chờ chuyển khoản" [ref=f22e2263]
+                          - cell [ref=f22e2266]:
+                            - button "Tất toán" [ref=f22e2267]
+                        - row [ref=f22e2268] [cursor=pointer]:
+                          - cell "a430705d-ece Đơn 693e3ec5-1 · 13:09 02/12" [ref=f22e2269]:
+                            - generic [ref=f22e2270]: a430705d-ece
+                            - generic [ref=f22e2271]: Đơn 693e3ec5-1 · 13:09 02/12
+                          - cell "e2e29 post-settlement clawback" [ref=f22e2272]
+                          - cell "20.000₫" [ref=f22e2273]
+                          - cell "Chờ chuyển khoản" [ref=f22e2276]
+                          - cell [ref=f22e2279]:
+                            - button "Tất toán" [ref=f22e2280]
+                        - row [ref=f22e2281] [cursor=pointer]:
+                          - cell "35c5db9a-e3b Đơn d616fe9d-1 · 13:09 02/12" [ref=f22e2282]:
+                            - generic [ref=f22e2283]: 35c5db9a-e3b
+                            - generic [ref=f22e2284]: Đơn d616fe9d-1 · 13:09 02/12
+                          - cell "Hoàn tiền cho yêu cầu trả hàng" [ref=f22e2285]
+                          - cell "207.000₫" [ref=f22e2286]
+                          - cell "Chờ chuyển khoản" [ref=f22e2289]
+                          - cell [ref=f22e2292]:
+                            - button "Tất toán" [ref=f22e2293]
+                        - row [ref=f22e2294] [cursor=pointer]:
+                          - cell "f1ec1466-485 Đơn b2e34b98-2 · 13:09 02/12" [ref=f22e2295]:
+                            - generic [ref=f22e2296]: f1ec1466-485
+                            - generic [ref=f22e2297]: Đơn b2e34b98-2 · 13:09 02/12
+                          - cell "Hủy đơn để kiểm tra hoàn tiền P_shop + S_shop" [ref=f22e2298]
+                          - cell "207.000₫" [ref=f22e2299]
+                          - cell "Chờ chuyển khoản" [ref=f22e2302]
+                          - cell [ref=f22e2305]:
+                            - button "Tất toán" [ref=f22e2306]
+                        - row [ref=f22e2307] [cursor=pointer]:
+                          - cell "391a8ad2-4ff Đơn payw2-r3-a · 13:07 02/12" [ref=f22e2308]:
+                            - generic [ref=f22e2309]: 391a8ad2-4ff
+                            - generic [ref=f22e2310]: Đơn payw2-r3-a · 13:07 02/12
+                          - cell "Thanh toán đến trễ cho giao dịch đã hết hạn hoặc bị thay thế" [ref=f22e2311]
+                          - cell "146.000₫" [ref=f22e2312]
+                          - cell "Chờ chuyển khoản" [ref=f22e2315]
+                          - cell [ref=f22e2318]:
+                            - button "Tất toán" [ref=f22e2319]
+                        - row [ref=f22e2320] [cursor=pointer]:
+                          - cell "b9a67c27-67c Đơn payw2-r3-f · 13:07 02/12" [ref=f22e2321]:
+                            - generic [ref=f22e2322]: b9a67c27-67c
+                            - generic [ref=f22e2323]: Đơn payw2-r3-f · 13:07 02/12
+                          - cell "Thanh toán đến trễ cho giao dịch đã hết hạn hoặc bị thay thế" [ref=f22e2324]
+                          - cell "165.000₫" [ref=f22e2325]
+                          - cell "Chờ chuyển khoản" [ref=f22e2328]
+                          - cell [ref=f22e2331]:
+                            - button "Tất toán" [ref=f22e2332]
+                        - row [ref=f22e2333] [cursor=pointer]:
+                          - cell "a926f3ae-4ac Đơn payw2-r2-p · 13:07 02/12" [ref=f22e2334]:
+                            - generic [ref=f22e2335]: a926f3ae-4ac
+                            - generic [ref=f22e2336]: Đơn payw2-r2-p · 13:07 02/12
+                          - cell "P2-6 legacy COD return refund" [ref=f22e2337]
+                          - cell "145.000₫" [ref=f22e2338]
+                          - cell "Chờ chuyển khoản" [ref=f22e2341]
+                          - cell [ref=f22e2344]:
+                            - button "Tất toán" [ref=f22e2345]
+                        - row [ref=f22e2346] [cursor=pointer]:
+                          - cell "a171b8d4-6f6 Đơn payw2-r2-p · 13:07 02/12" [ref=f22e2347]:
+                            - generic [ref=f22e2348]: a171b8d4-6f6
+                            - generic [ref=f22e2349]: Đơn payw2-r2-p · 13:07 02/12
+                          - cell "P2-5 test" [ref=f22e2350]
+                          - cell "110.000₫" [ref=f22e2351]
+                          - cell "Đã hoàn tiền" [ref=f22e2354]
+                          - cell [ref=f22e2357]:
+                            - button "Xem chi tiết" [ref=f22e2358]
+                        - row [ref=f22e2359] [cursor=pointer]:
+                          - cell "4593f600-20e Đơn payw2-r2-p · 13:07 02/12" [ref=f22e2360]:
+                            - generic [ref=f22e2361]: 4593f600-20e
+                            - generic [ref=f22e2362]: Đơn payw2-r2-p · 13:07 02/12
+                          - cell "post-settle clawback draining pending" [ref=f22e2363]
+                          - cell "95.000₫" [ref=f22e2364]
+                          - cell "Chờ chuyển khoản" [ref=f22e2367]
+                          - cell [ref=f22e2370]:
+                            - button "Tất toán" [ref=f22e2371]
+                  - generic [ref=f22e2372]:
+                    - generic [ref=f22e2373]: Trang 1 / 21
+                    - generic [ref=f22e2374]:
+                      - button "Trang trước" [disabled]
+                      - button "Trang sau" [ref=f22e2375] [cursor=pointer]
+            - generic [ref=f22e2075]:
+              - generic [ref=f22e2076]:
+                - heading "Giải ngân sớm" [level=2] [ref=f22e2078]
+                - generic [ref=f22e2079]: Chuyển ngay tiền ký quỹ của đơn hàng đã hoàn tất vào số dư khả dụng của người bán mà không chờ hết thời gian giữ tiền.
+              - generic [ref=f22e2081]:
+                - group [ref=f22e2082]:
+                  - generic [ref=f22e2083]: Mã đơn hàng
+                  - textbox "Mã đơn hàng" [ref=f22e2084]:
+                    - /placeholder: Dán mã định danh đơn hàng con từ chi tiết đơn hàng...
+                - button "Giải ngân" [ref=f22e2085] [cursor=pointer]
+      - generic [ref=f22e129]:
+        - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f22e130]
+        - paragraph [ref=f22e131]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
+    - region "Thông báo alt+T"
+  - alert [ref=f22e2086]

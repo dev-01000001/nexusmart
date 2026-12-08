@@ -1,0 +1,105 @@
+- generic [ref=f18e2]:
+  - generic:
+    - link "Chuyển đến nội dung chính" [ref=f18e3] [cursor=pointer]:
+      - /url: "#main-content"
+    - banner [ref=f18e4]:
+      - generic [ref=f18e5]:
+        - link "NexusMart trang chủ" [ref=f18e6] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f18e9]: NexusMart
+        - navigation "Điều hướng nền tảng" [ref=f18e10]:
+          - link "Cửa hàng" [ref=f18e11] [cursor=pointer]:
+            - /url: /shops
+          - link "Về NexusMart" [ref=f18e12] [cursor=pointer]:
+            - /url: /about
+          - link "Trợ giúp" [ref=f18e13] [cursor=pointer]:
+            - /url: /help
+        - generic [ref=f18e14]:
+          - link "Đăng nhập" [ref=f18e15] [cursor=pointer]:
+            - /url: /login
+          - link "Mở cửa hàng" [ref=f18e16] [cursor=pointer]:
+            - /url: /register?role=seller
+  - main [ref=f18e18]:
+    - generic [ref=f18e21]:
+      - generic [ref=f18e22]:
+        - generic [ref=f18e23]:
+          - heading "Đăng nhập" [level=1] [ref=f18e24]
+          - paragraph [ref=f18e26]: Vào Kênh Người Bán hoặc Trang quản trị trên nền tảng NexusMart.
+          - generic [ref=f18e27]:
+            - generic [ref=f18e28]:
+              - generic [ref=f18e29]: Vai trò sử dụng
+              - radiogroup "Chọn vai trò" [ref=f18e30]:
+                - radio "Người bán" [checked] [ref=f18e31] [cursor=pointer]
+                - radio "Khách hàng" [ref=f18e32] [cursor=pointer]
+            - generic [ref=f18e34]:
+              - generic [ref=f18e35]:
+                - group [ref=f18e36]:
+                  - generic [ref=f18e37]: Email
+                  - textbox "Email" [ref=f18e38]:
+                    - /placeholder: tenban@nexusmart.vn
+                - group [ref=f18e39]:
+                  - generic [ref=f18e40]:
+                    - generic [ref=f18e41]: Mật khẩu
+                    - link "Quên mật khẩu?" [ref=f18e42] [cursor=pointer]:
+                      - /url: /forgot-password
+                  - generic [ref=f18e43]:
+                    - textbox "Mật khẩu" [ref=f18e44]:
+                      - /placeholder: Nhập mật khẩu
+                    - button "Hiện mật khẩu" [ref=f18e45] [cursor=pointer]
+              - button "Đăng nhập" [ref=f18e46] [cursor=pointer]
+              - generic [ref=f18e48]:
+                - text: Chưa có tài khoản?
+                - link "Đăng ký mở cửa hàng" [ref=f18e49] [cursor=pointer]:
+                  - /url: /register?role=seller
+        - generic [ref=f18e50]:
+          - link "Danh sách cửa hàng" [ref=f18e51] [cursor=pointer]:
+            - /url: /shops
+          - generic [ref=f18e52]:
+            - link "Trợ giúp" [ref=f18e53] [cursor=pointer]:
+              - /url: /help
+            - link "Về NexusMart" [ref=f18e54] [cursor=pointer]:
+              - /url: /about
+      - generic [ref=f18e55]:
+        - img "Không gian xưởng dệt may Việt Nam rộng thoáng đầy ánh sáng tự nhiên với hai thợ dệt kiểm tra chất lượng cuộn vải cotton" [ref=f18e56]
+        - paragraph [ref=f18e58]: Cửa hàng mang tên bạn, tồn kho đồng bộ theo từng SKU, thanh toán COD và VietQR minh bạch.
+  - contentinfo [ref=f18e60]:
+    - generic [ref=f18e61]:
+      - generic [ref=f18e62]:
+        - link "NexusMart trang chủ" [ref=f18e64] [cursor=pointer]:
+          - /url: /
+        - navigation "Liên kết chân trang" [ref=f18e67]:
+          - generic [ref=f18e68]:
+            - paragraph [ref=f18e69]: NexusMart
+            - list [ref=f18e70]:
+              - listitem [ref=f18e71]:
+                - link "Về NexusMart" [ref=f18e72] [cursor=pointer]:
+                  - /url: /about
+              - listitem [ref=f18e73]:
+                - link "Trợ giúp" [ref=f18e74] [cursor=pointer]:
+                  - /url: /help
+          - generic [ref=f18e75]:
+            - paragraph [ref=f18e76]: Người bán
+            - list [ref=f18e77]:
+              - listitem [ref=f18e78]:
+                - link "Mở cửa hàng" [ref=f18e79] [cursor=pointer]:
+                  - /url: /register?role=seller
+              - listitem [ref=f18e80]:
+                - link "Kênh Người Bán" [ref=f18e81] [cursor=pointer]:
+                  - /url: /seller
+              - listitem [ref=f18e82]:
+                - link "Đăng nhập" [ref=f18e83] [cursor=pointer]:
+                  - /url: /login
+          - generic [ref=f18e84]:
+            - paragraph [ref=f18e85]: Mua sắm
+            - list [ref=f18e86]:
+              - listitem [ref=f18e87]:
+                - link "Danh sách cửa hàng" [ref=f18e88] [cursor=pointer]:
+                  - /url: /shops
+          - generic [ref=f18e89]:
+            - paragraph [ref=f18e90]: Liên hệ
+            - list [ref=f18e91]:
+              - listitem [ref=f18e92]:
+                - link "hotro@nexusmart.vn" [ref=f18e93] [cursor=pointer]:
+                  - /url: mailto:hotro@nexusmart.vn
+      - paragraph [ref=f18e95]: © 2026 NexusMart · Nền tảng cửa hàng độc lập
+  - region "Thông báo alt+T"

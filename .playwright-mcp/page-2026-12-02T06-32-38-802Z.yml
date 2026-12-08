@@ -1,0 +1,239 @@
+- generic [ref=f16e3]:
+  - banner [ref=f16e4]:
+    - generic [ref=f16e5]:
+      - button "Mở hoặc thu gọn thanh điều hướng" [ref=f16e6] [cursor=pointer]
+      - link "NexusMart Người bán" [ref=f16e7] [cursor=pointer]:
+        - /url: /seller
+        - generic [ref=f16e10]: NexusMart
+        - generic [ref=f16e11]: Người bán
+    - button "Tìm kiếm hoặc mở thao tác nhanh" [ref=f16e13] [cursor=pointer]:
+      - generic [ref=f16e14]: Tìm kiếm hoặc thao tác…
+      - generic [ref=f16e19]: ⌘K
+    - button "Trình đơn tài khoản" [ref=f16e21] [cursor=pointer]:
+      - generic [ref=f16e22]: GT
+      - generic [ref=f16e24]: Gốm Men Lam Bát Tràng
+  - generic [ref=f16e27]:
+    - navigation "Điều hướng chính" [ref=f16e32]:
+      - generic [ref=f16e33]:
+        - generic [ref=f16e34]: Vận hành
+        - list [ref=f16e36]:
+          - listitem [ref=f16e37]:
+            - link "Tổng quan" [ref=f16e38] [cursor=pointer]:
+              - /url: /seller
+          - listitem [ref=f16e43]:
+            - link "Đơn hàng 1" [ref=f16e44] [cursor=pointer]:
+              - /url: /seller/orders
+              - generic [ref=f16e48]: Đơn hàng
+              - generic [ref=f16e49]: "1"
+          - listitem [ref=f16e50]:
+            - link "Trả hàng/Hoàn tiền 1" [ref=f16e51] [cursor=pointer]:
+              - /url: /seller/returns
+              - generic [ref=f16e55]: Trả hàng/Hoàn tiền
+              - generic [ref=f16e56]: "1"
+          - listitem [ref=f16e57]:
+            - link "Sản phẩm" [ref=f16e58] [cursor=pointer]:
+              - /url: /seller/products
+          - listitem [ref=f16e64]:
+            - link "Khuyến mãi" [ref=f16e65] [cursor=pointer]:
+              - /url: /seller/promotions
+      - generic [ref=f16e70]:
+        - generic [ref=f16e71]: Khách hàng
+        - list [ref=f16e73]:
+          - listitem [ref=f16e74]:
+            - link "Danh sách khách hàng" [ref=f16e75] [cursor=pointer]:
+              - /url: /seller/customers
+          - listitem [ref=f16e82]:
+            - link "Tin nhắn 7" [ref=f16e83] [cursor=pointer]:
+              - /url: /seller/chat
+              - generic [ref=f16e86]: Tin nhắn
+              - generic [ref=f16e87]: "7"
+          - listitem [ref=f16e88]:
+            - link "Thông báo & đánh giá" [ref=f16e89] [cursor=pointer]:
+              - /url: /seller/engagement
+      - generic [ref=f16e94]:
+        - generic [ref=f16e95]: Cửa hàng
+        - list [ref=f16e97]:
+          - listitem [ref=f16e98]:
+            - link "Thiết kế website" [ref=f16e99] [cursor=pointer]:
+              - /url: /seller/site
+          - listitem [ref=f16e105]:
+            - link "Xem website" [ref=f16e106] [cursor=pointer]:
+              - /url: http://gom-men-lam.nexusmart.localhost:43000
+          - listitem [ref=f16e116]:
+            - link "Tài chính" [ref=f16e117] [cursor=pointer]:
+              - /url: /seller/finance
+          - listitem [ref=f16e122]:
+            - link "Báo cáo AI" [ref=f16e123] [cursor=pointer]:
+              - /url: /seller/ai-reports
+          - listitem [ref=f16e128]:
+            - link "Hồ sơ cửa hàng" [ref=f16e129] [cursor=pointer]:
+              - /url: /seller/profile
+    - main [ref=f16e134]:
+      - generic [ref=f16e136]:
+        - generic [ref=f16e137]:
+          - generic [ref=f16e139]:
+            - heading "Tài chính" [level=1] [ref=f16e141]
+            - generic [ref=f16e142]: Theo dõi số dư chờ đối soát, khả dụng, yêu cầu rút tiền và tài khoản ngân hàng nhận giải ngân.
+          - generic [ref=f16e144]:
+            - button "Làm mới" [ref=f16e145] [cursor=pointer]
+            - button "Rút tiền" [ref=f16e147] [cursor=pointer]
+        - region "Tổng hợp số dư cửa hàng" [ref=f16e149]:
+          - generic [ref=f16e150]:
+            - generic [ref=f16e151]:
+              - generic [ref=f16e152]: Chờ đối soát
+              - generic [ref=f16e153]:
+                - generic [ref=f16e154]: 1.306.500₫
+                - generic [ref=f16e157]: Đơn hoàn tất đang giữ tiền 72 giờ trước khi mở rút
+            - generic [ref=f16e158]:
+              - generic [ref=f16e159]: Khả dụng
+              - generic [ref=f16e160]:
+                - generic [ref=f16e161]: 0₫
+                - generic [ref=f16e164]: Có thể tạo lệnh rút về ngân hàng
+            - generic [ref=f16e165]:
+              - generic [ref=f16e166]: Đang rút
+              - generic [ref=f16e167]:
+                - generic [ref=f16e168]: 0₫
+                - generic [ref=f16e171]: Chưa có yêu cầu rút đang chờ
+            - generic [ref=f16e172]:
+              - generic [ref=f16e173]: Tổng thu tích lũy
+              - generic [ref=f16e174]:
+                - generic [ref=f16e175]: 1.306.500₫
+                - generic [ref=f16e178]: "Chiết khấu & phí (7 đơn): 280.250₫"
+        - generic [ref=f16e180]:
+          - tablist "Phân mục tài chính" [ref=f16e181]:
+            - tab "Sổ cái & đối soát 0" [selected] [ref=f16e182] [cursor=pointer]:
+              - generic [ref=f16e183]: Sổ cái & đối soát
+              - generic [ref=f16e184]: "0"
+            - tab "Tài khoản ngân hàng" [ref=f16e185] [cursor=pointer]
+          - tabpanel "Sổ cái & đối soát 0" [ref=f16e187]:
+            - region "Lịch sử rút tiền (0)" [ref=f16e188]:
+              - generic [ref=f16e189]:
+                - generic [ref=f16e190]:
+                  - heading "Lịch sử rút tiền (0)" [level=2] [ref=f16e191]
+                  - paragraph [ref=f16e192]: Theo dõi trạng thái các lệnh rút tiền về tài khoản ngân hàng của cửa hàng.
+                - button "Tạo yêu cầu rút tiền" [ref=f16e193] [cursor=pointer]
+              - generic [ref=f16e198]:
+                - heading "Chưa có yêu cầu rút tiền nào" [level=3] [ref=f16e203]
+                - paragraph [ref=f16e204]: Khi có số dư khả dụng và tài khoản ngân hàng đã xác minh, bạn có thể tạo yêu cầu rút tiền về ngân hàng.
+            - region "Sổ cái giao dịch (0)" [ref=f16e205]:
+              - generic [ref=f16e206]:
+                - heading "Sổ cái giao dịch (0)" [level=2] [ref=f16e207]
+                - paragraph [ref=f16e208]: Bút toán trên tài khoản tạm giữ và khả dụng.
+              - generic [ref=f16e209]:
+                - tablist "Bộ lọc danh sách" [ref=f16e211]:
+                  - tab "Tất cả" [selected] [ref=f16e212] [cursor=pointer]
+                  - tab "Đang tạm giữ" [ref=f16e214] [cursor=pointer]
+                  - tab "Khả dụng" [ref=f16e216] [cursor=pointer]
+                - status "Đang tải sổ cái giao dịch..." [ref=f16e219]
+            - region "Đối chiếu doanh thu theo đơn hàng" [ref=f16e225]:
+              - generic [ref=f16e226]:
+                - heading "Đối chiếu doanh thu theo đơn hàng" [level=2] [ref=f16e227]
+                - paragraph [ref=f16e228]:
+                  - text: Tiền hàng (3.205.000₫) − Chiết khấu & phí (280.250₫) = Thực nhận dự kiến
+                  - strong [ref=f16e229]: 2.924.750₫
+              - generic [ref=f16e230]:
+                - tablist "Bộ lọc danh sách" [ref=f16e232]:
+                  - tab "Tất cả 7" [selected] [ref=f16e233] [cursor=pointer]:
+                    - generic [ref=f16e234]: Tất cả
+                    - generic [ref=f16e235]: "7"
+                  - tab "Đã giao" [ref=f16e236] [cursor=pointer]
+                  - tab "Đang xử lý" [ref=f16e238] [cursor=pointer]
+                - table [ref=f16e243]:
+                  - rowgroup [ref=f16e244]:
+                    - row [ref=f16e245]:
+                      - columnheader "Ngày" [ref=f16e246]
+                      - columnheader "Mã đơn" [ref=f16e247]
+                      - columnheader "Thanh toán" [ref=f16e248]
+                      - columnheader "Tiền hàng" [ref=f16e249]
+                      - columnheader "Chiết khấu & phí" [ref=f16e250]
+                      - columnheader "Thực nhận" [ref=f16e251]
+                      - columnheader "Trạng thái" [ref=f16e252]
+                  - rowgroup [ref=f16e253]:
+                    - row [ref=f16e254]:
+                      - cell "02/12/2026" [ref=f16e255]
+                      - cell "NM-20261202-291FA3BA Website cửa hàng" [ref=f16e256]:
+                        - link "NM-20261202-291FA3BA" [ref=f16e257] [cursor=pointer]:
+                          - /url: /seller/orders/c440a4b1-bfc3-40a9-871e-85c261086dac
+                        - generic [ref=f16e258]: Website cửa hàng
+                      - cell "Thanh toán khi nhận hàng (COD)" [ref=f16e259]
+                      - cell "+760.000₫" [ref=f16e260]
+                      - cell "−38.000₫" [ref=f16e261]
+                      - cell "722.000₫" [ref=f16e262]
+                      - cell "Chờ lấy hàng" [ref=f16e263]
+                    - row [ref=f16e266]:
+                      - cell "02/12/2026" [ref=f16e267]
+                      - cell "NM-20261202-159CA411 Website cửa hàng" [ref=f16e268]:
+                        - link "NM-20261202-159CA411" [ref=f16e269] [cursor=pointer]:
+                          - /url: /seller/orders/a802b11c-0990-42f8-810a-7406a77e1c8d
+                        - generic [ref=f16e270]: Website cửa hàng
+                      - cell "Thanh toán khi nhận hàng (COD)" [ref=f16e271]
+                      - cell "+330.000₫" [ref=f16e272]
+                      - cell "−46.500₫" [ref=f16e273]
+                      - cell "283.500₫" [ref=f16e274]
+                      - cell "Yêu cầu trả hàng/hoàn tiền" [ref=f16e275]
+                    - row [ref=f16e278]:
+                      - cell "02/12/2026" [ref=f16e279]
+                      - cell "NM-20261202-18786A54 Website cửa hàng" [ref=f16e280]:
+                        - link "NM-20261202-18786A54" [ref=f16e281] [cursor=pointer]:
+                          - /url: /seller/orders/e74349e5-bd6e-419f-8980-caf97570f02b
+                        - generic [ref=f16e282]: Website cửa hàng
+                      - cell "Chuyển khoản VietQR" [ref=f16e283]
+                      - cell "+285.000₫" [ref=f16e284]
+                      - cell "−14.250₫" [ref=f16e285]
+                      - cell "270.750₫" [ref=f16e286]
+                      - cell "Đang giao" [ref=f16e287]
+                    - row [ref=f16e290]:
+                      - cell "02/12/2026" [ref=f16e291]
+                      - cell "NM-20261202-D0FEACB2 Website cửa hàng" [ref=f16e292]:
+                        - link "NM-20261202-D0FEACB2" [ref=f16e293] [cursor=pointer]:
+                          - /url: /seller/orders/1d8caed1-a265-4131-921c-789277ddde9f
+                        - generic [ref=f16e294]: Website cửa hàng
+                      - cell "Thanh toán khi nhận hàng (COD)" [ref=f16e295]
+                      - cell "+360.000₫" [ref=f16e296]
+                      - cell "−18.000₫" [ref=f16e297]
+                      - cell "342.000₫" [ref=f16e298]
+                      - cell "Đã giao" [ref=f16e299]
+                    - row [ref=f16e302]:
+                      - cell "02/12/2026" [ref=f16e303]
+                      - cell "NM-20261202-52452BCD Website cửa hàng" [ref=f16e304]:
+                        - link "NM-20261202-52452BCD" [ref=f16e305] [cursor=pointer]:
+                          - /url: /seller/orders/7be9c3c1-b37b-4516-9024-aa3ab605beec
+                        - generic [ref=f16e306]: Website cửa hàng
+                      - cell "Ví ZaloPay" [ref=f16e307]
+                      - cell "+390.000₫" [ref=f16e308]
+                      - cell "−19.500₫" [ref=f16e309]
+                      - cell "370.500₫" [ref=f16e310]
+                      - cell "Hoàn tất" [ref=f16e311]
+                    - row [ref=f16e314]:
+                      - cell "02/12/2026" [ref=f16e315]
+                      - cell "NM-20261202-B559ABFB Website cửa hàng" [ref=f16e316]:
+                        - link "NM-20261202-B559ABFB" [ref=f16e317] [cursor=pointer]:
+                          - /url: /seller/orders/6a3c9a7f-b228-4195-8433-f47d226f31cd
+                        - generic [ref=f16e318]: Website cửa hàng
+                      - cell "Thanh toán khi nhận hàng (COD)" [ref=f16e319]
+                      - cell "+320.000₫" [ref=f16e320]
+                      - cell "−46.000₫" [ref=f16e321]
+                      - cell "274.000₫" [ref=f16e322]
+                      - cell "Hoàn tất" [ref=f16e323]
+                    - row [ref=f16e326]:
+                      - cell "02/12/2026" [ref=f16e327]
+                      - cell "NM-20261202-0B507D88 Website cửa hàng" [ref=f16e328]:
+                        - link "NM-20261202-0B507D88" [ref=f16e329] [cursor=pointer]:
+                          - /url: /seller/orders/c04961c2-1410-4905-b2dd-33245da027e3
+                        - generic [ref=f16e330]: Website cửa hàng
+                      - cell "Chuyển khoản VietQR" [ref=f16e331]
+                      - cell "+760.000₫" [ref=f16e332]
+                      - cell "−98.000₫" [ref=f16e333]
+                      - cell "662.000₫" [ref=f16e334]
+                      - cell "Hoàn tất" [ref=f16e335]
+                  - rowgroup [ref=f16e338]:
+                    - row [ref=f16e339]:
+                      - cell "Tổng (7 đơn)" [ref=f16e340]
+                      - cell "+3.205.000₫" [ref=f16e341]
+                      - cell "−280.250₫" [ref=f16e342]
+                      - cell "2.924.750₫" [ref=f16e343]
+                      - cell [ref=f16e344]
+      - region "Thông báo alt+T"
+  - generic [ref=f16e345]:
+    - heading "Tìm kiếm hoặc mở thao tác nhanh" [level=2] [ref=f16e346]
+    - paragraph [ref=f16e347]: Nhập tên trang hoặc thao tác trong khu vực làm việc.
