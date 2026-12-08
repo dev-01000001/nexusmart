@@ -35,7 +35,7 @@ func TestPG_SuggestCategoriesAndShops_PGTrgmTypoTolerance(t *testing.T) {
 	}
 	for _, idxName := range []string{
 		"idx_search_categories_name_folded_trgm",
-		"idx_search_shops_name_folded_trgm",
+		"idx_search_shops_active_name_folded_trgm",
 	} {
 		var hasIdx bool
 		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = $1)`, idxName).Scan(&hasIdx); err != nil || !hasIdx {

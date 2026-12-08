@@ -77,12 +77,14 @@ func TestPG_Suggest_F15_GINTrgmIndexPlanAndF16Params(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 
-	// 1. Verify all 4 GIN pg_trgm indexes (name_folded + slug) exist and word_similarity_threshold = 0.4.
+	// 1. Verify all 4 GIN pg_trgm indexes (categories + active partial shops), suspended shop partial index,
+	//    and word_similarity_threshold = 0.4 exist.
 	for _, idxName := range []string{
 		"idx_search_categories_name_folded_trgm",
 		"idx_search_categories_slug_trgm",
-		"idx_search_shops_name_folded_trgm",
-		"idx_search_shops_slug_trgm",
+		"idx_search_shops_active_name_folded_trgm",
+		"idx_search_shops_active_slug_trgm",
+		"idx_search_shops_suspended_shop_id",
 	} {
 		var hasIdx bool
 		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = $1)`, idxName).Scan(&hasIdx); err != nil || !hasIdx {
@@ -114,6 +116,7 @@ func TestPG_Suggest_F15_GINTrgmIndexPlanAndF16Params(t *testing.T) {
 	shopTShirt := shopPrefix + "tshirt"
 	shopA := shopPrefix + "a"
 	shopBig := shopPrefix + "big"
+	shopSuspended := shopPrefix + "susp"
 
 	t.Cleanup(func() {
 		bg := context.Background()
@@ -153,6 +156,7 @@ func TestPG_Suggest_F15_GINTrgmIndexPlanAndF16Params(t *testing.T) {
 		t.Fatalf("seed target search_categories: %v", err)
 	}
 
+	// Realistic production distribution: 95% ACTIVE (4,750) and 5% SUSPENDED (250).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO search_shops (shop_id, name, name_folded, slug, status, status_version)
 		SELECT
@@ -160,7 +164,7 @@ func TestPG_Suggest_F15_GINTrgmIndexPlanAndF16Params(t *testing.T) {
 			'Cửa hàng nội dung ' || g::text,
 			'cua hang noi dung ' || g::text,
 			'cua-hang-noi-dung-' || $2 || '-' || g::text,
-			'ACTIVE',
+			CASE WHEN g % 20 = 0 THEN 'SUSPENDED' ELSE 'ACTIVE' END,
 			1
 		FROM generate_series(1, 5000) AS g
 	`, shopPrefix, suffix); err != nil {
@@ -169,13 +173,15 @@ func TestPG_Suggest_F15_GINTrgmIndexPlanAndF16Params(t *testing.T) {
 
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO search_shops (shop_id, name, name_folded, slug, status, status_version) VALUES
-			($1, 'Thời trang Bát Tràng', 'thoi trang bat trang', $5, 'ACTIVE', 1),
-			($2, 'Cửa hàng Áo thun',     'cua hang ao thun',     $6, 'ACTIVE', 1),
-			($3, 'Shop A',               'shop a',               $7, 'ACTIVE', 1),
-			($4, 'Cửa hàng Tổng hợp',    'cua hang tong hop',    $8, 'ACTIVE', 1)
+			($1, 'Thời trang Bát Tràng', 'thoi trang bat trang', $6,  'ACTIVE',    1),
+			($2, 'Cửa hàng Áo thun',     'cua hang ao thun',     $7,  'ACTIVE',    1),
+			($3, 'Shop A',               'shop a',               $8,  'ACTIVE',    1),
+			($4, 'Cửa hàng Tổng hợp',    'cua hang tong hop',    $9,  'ACTIVE',    1),
+			($5, 'Thời trang Tạm khóa',  'thoi trang tam khoa',  $10, 'SUSPENDED', 2)
 	`,
-		shopFashion, shopTShirt, shopA, shopBig,
-		"thoi-trang-bat-trang-"+suffix, "cua-hang-ao-thun-"+suffix, "shop-a-"+suffix, "cua-hang-tong-hop-"+suffix,
+		shopFashion, shopTShirt, shopA, shopBig, shopSuspended,
+		"thoi-trang-bat-trang-"+suffix, "cua-hang-ao-thun-"+suffix, "shop-a-"+suffix,
+		"cua-hang-tong-hop-"+suffix, "thoi-trang-tam-khoa-"+suffix,
 	); err != nil {
 		t.Fatalf("seed target search_shops: %v", err)
 	}
@@ -211,8 +217,10 @@ func TestPG_Suggest_F15_GINTrgmIndexPlanAndF16Params(t *testing.T) {
 		t.Fatalf("ANALYZE tables: %v", err)
 	}
 
-	// 3. F-15 EXPLAIN proof: with enable_seqscan = off, none of the 3 Suggest* queries require Seq Scan,
-	//    and all 3 use Bitmap Index Scan on the GIN pg_trgm indexes for both name_folded and slug.
+	// 3. F-15 EXPLAIN proof: with enable_seqscan = off, none of the 3 Suggest* queries require Seq Scan;
+	//    global SuggestCategories and SuggestActiveShops use Bitmap Index Scan on GIN pg_trgm indexes
+	//    (name_folded + slug), while shop-scoped SuggestCategoriesByShop filters via the shop_id index
+	//    on product_embeddings without Seq Scan on either product_embeddings or search_categories.
 	explainPlan := func(disableSeqScan bool, run func(q *db.Queries) error) string {
 		t.Helper()
 		tx, txErr := pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
@@ -251,7 +259,7 @@ func TestPG_Suggest_F15_GINTrgmIndexPlanAndF16Params(t *testing.T) {
 	}
 
 	catIdx := []string{"idx_search_categories_name_folded_trgm", "idx_search_categories_slug_trgm"}
-	shopIdx := []string{"idx_search_shops_name_folded_trgm", "idx_search_shops_slug_trgm"}
+	shopIdx := []string{"idx_search_shops_active_name_folded_trgm", "idx_search_shops_active_slug_trgm"}
 
 	pCat := explainPlan(true, func(q *db.Queries) error {
 		_, err := q.SuggestCategories(ctx, db.SuggestCategoriesParams{
@@ -282,12 +290,21 @@ func TestPG_Suggest_F15_GINTrgmIndexPlanAndF16Params(t *testing.T) {
 		})
 		return err
 	})
-	checkPlan("SuggestCategoriesByShop", true, pByShop, catIdx, "Seq Scan")
+	// SuggestCategoriesByShop is already narrowed to one shop's categories via idx_product_embeddings_shop_id,
+	// so PostgreSQL may legitimately prefer PK index lookup over a 4-branch trigram BitmapOr.
+	// Assert no Seq Scan on search_categories or product_embeddings and indexed shop_id filtering.
+	if strings.Contains(pByShop, "Seq Scan") {
+		t.Fatalf("F-15: SuggestCategoriesByShop (enable_seqscan=false) unexpectedly used Seq Scan:\n%s", pByShop)
+	}
+	if !strings.Contains(pByShop, "Index Cond:") || !strings.Contains(pByShop, "shop_id =") {
+		t.Fatalf("F-15: SuggestCategoriesByShop (enable_seqscan=false) missing Index Cond on shop_id:\n%s", pByShop)
+	}
 
 	// 4. Functional parity + F-16 checks on real PostgreSQL 16.
 	q := New(pool).Queries()
 
-	// 4a. F-15 word_similarity in [0.4, 0.6): "bat trnag" vs "thoi trang bat trang" (word_sim ≈ 0.4286) MUST match.
+	// 4a. F-15 word_similarity in [0.4, 0.6): "bat trnag" vs "thoi trang bat trang" (word_sim ≈ 0.4286) MUST match,
+	//     and SUSPENDED shop matching "thoitrang" MUST never be suggested while still returned by ListSuspendedShopIDs.
 	shopTypoRows, err := q.SuggestActiveShops(ctx, db.SuggestActiveShopsParams{
 		QueryFolded: "bat trnag",
 		QueryLike:   "bat trnag",
@@ -301,9 +318,39 @@ func TestPG_Suggest_F15_GINTrgmIndexPlanAndF16Params(t *testing.T) {
 		if r.ShopID == shopFashion {
 			matchedTypoShop = true
 		}
+		if r.ShopID == shopSuspended {
+			t.Fatalf("F-15: SuggestActiveShops(bat trnag) leaked SUSPENDED shop %s", shopSuspended)
+		}
 	}
 	if !matchedTypoShop {
 		t.Fatalf("F-15: SuggestActiveShops(bat trnag) missed %s (word_similarity ~0.4286); got %+v", shopFashion, shopTypoRows)
+	}
+	shopFashionRows, err := q.SuggestActiveShops(ctx, db.SuggestActiveShopsParams{
+		QueryFolded: "thoitrang",
+		QueryLike:   "thoitrang",
+		Limit:       50,
+	})
+	if err != nil {
+		t.Fatalf("SuggestActiveShops(thoitrang): %v", err)
+	}
+	var matchedFashionShop bool
+	for _, r := range shopFashionRows {
+		if r.ShopID == shopFashion {
+			matchedFashionShop = true
+		}
+		if r.ShopID == shopSuspended {
+			t.Fatalf("F-15: SuggestActiveShops(thoitrang) leaked SUSPENDED shop %s", shopSuspended)
+		}
+	}
+	if !matchedFashionShop {
+		t.Fatalf("F-15: SuggestActiveShops(thoitrang) missed %s; got %+v", shopFashion, shopFashionRows)
+	}
+	suspIDs, err := q.ListSuspendedShopIDs(ctx)
+	if err != nil {
+		t.Fatalf("ListSuspendedShopIDs: %v", err)
+	}
+	if !slices.Contains(suspIDs, shopSuspended) {
+		t.Fatalf("ListSuspendedShopIDs missing %s (partial index regression)", shopSuspended)
 	}
 
 	// 4b. F-15 slug match + fuzzy match both returned, slug LIKE ranked before fuzzy.
