@@ -18,20 +18,45 @@ func main() {
 		defaultMode = "mock"
 	}
 
+	defaultPromptVersion := strings.TrimSpace(os.Getenv("PROMPT_VERSION"))
+	if defaultPromptVersion == "" {
+		defaultPromptVersion = "prompt_v1"
+	}
+
 	mode := flag.String("mode", defaultMode, "LLM provider mode: mock or anthropic")
+	promptVersion := flag.String("prompt-version", defaultPromptVersion, "Prompt version identifier recorded in reports and history")
 	datasetPath := flag.String("dataset", "dataset.json", "Path to 100-case Vietnamese evaluation dataset JSON")
 	injectionPath := flag.String("injection", "prompt_injection.json", "Path to prompt injection dataset JSON")
+	baselinePath := flag.String("baseline", "baseline.json", "Path to baseline metrics JSON for regression gating (empty to disable)")
+	historyPath := flag.String("history", "history.jsonl", "Path to JSONL history file for trend dashboards (empty to disable)")
+	recallK := flag.Int("recall-k", 5, "Top-k cutoff for Retrieval Recall@k")
 	outPath := flag.String("out", "", "Optional output path for JSON evaluation report")
 	limit := flag.Int("limit", 0, "Optional limit on number of cases per suite (0 = run all)")
 	flag.Parse()
 
+	resolvedBaseline := strings.TrimSpace(*baselinePath)
+	resolvedHistory := strings.TrimSpace(*historyPath)
+	if *limit > 0 {
+		// Partial smoke runs should not overwrite trend history or fail against full-suite baseline unless explicitly passed.
+		if resolvedBaseline == "baseline.json" {
+			resolvedBaseline = ""
+		}
+		if resolvedHistory == "history.jsonl" {
+			resolvedHistory = ""
+		}
+	}
+
 	cfg := evals.RunConfig{
 		Mode:             *mode,
 		Model:            strings.TrimSpace(os.Getenv("LLM_MODEL")),
+		PromptVersion:    *promptVersion,
 		AnthropicAPIKey:  strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")),
 		AnthropicBaseURL: strings.TrimSpace(os.Getenv("ANTHROPIC_BASE_URL")),
 		DatasetPath:      *datasetPath,
 		InjectionPath:    *injectionPath,
+		BaselinePath:     resolvedBaseline,
+		HistoryPath:      resolvedHistory,
+		RecallK:          *recallK,
 		Limit:            *limit,
 	}
 

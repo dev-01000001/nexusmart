@@ -96,7 +96,7 @@ func Load() Config {
 
 		LLMMode:            strings.ToLower(strings.TrimSpace(env.EnvString("LLM_MODE", "mock"))),
 		LLMModel:           env.EnvString("LLM_MODEL", "claude-opus-5-5"),
-		LLMFallbackModel:   env.EnvString("LLM_FALLBACK_MODEL", ""),
+		LLMFallbackModel:   env.EnvString("LLM_FALLBACK_MODEL", "claude-haiku-5-5"),
 		AnthropicAPIKey:    env.EnvString("ANTHROPIC_API_KEY", ""),
 		AnthropicBaseURL:   strings.TrimRight(env.EnvString("ANTHROPIC_BASE_URL", "https://api.anthropic.com"), "/"),
 		LLMTimeout:         env.EnvDuration("LLM_TIMEOUT", 45*time.Second),

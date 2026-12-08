@@ -378,8 +378,8 @@ func TestStreamChatBudgetFallbackAndQuotaExceeded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected fallback LLM to succeed, got %v", err)
 	}
-	if fallback.streamCalls != 1 || done.Model != "fallback-cheap" {
-		t.Fatalf("expected fallback model used, calls=%d model=%s", fallback.streamCalls, done.Model)
+	if fallback.streamCalls != 1 || done.Model != "claude-haiku-5-5" {
+		t.Fatalf("expected fallback model claude-haiku-5-5 used, calls=%d model=%s", fallback.streamCalls, done.Model)
 	}
 
 	// Without fallback, daily budget exceeded returns ErrBudgetExceeded on an uncached query.

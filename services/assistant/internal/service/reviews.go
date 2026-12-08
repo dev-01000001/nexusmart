@@ -257,8 +257,9 @@ func (s *Service) RefreshReviewSummary(ctx context.Context, productID, shopID st
 	}
 	promptBuf.WriteString("</untrusted_reviews>\nTrả về JSON {\"summary\":\"...\",\"pros\":[...],\"cons\":[...]}.")
 
-	// 3. Call LLM; on failure keep existing cached summary intact per UC-AI05!
-	provider, modelName, err := s.selectProvider(ctx)
+	// 3. Call LLM; on daily budget cap secondary review summarization disables before primary chat
+	// and preserves any existing cached summary intact per UC-AI05 / UC-AI14.
+	provider, modelName, err := s.selectProviderSecondary(ctx, "review_summary")
 	if err != nil {
 		return s.preserveExistingSummaryOrErr(ctx, productID, minReq, err)
 	}

@@ -161,10 +161,13 @@ var (
 	reAPIKey      = regexp.MustCompile(`\b(?:sk-ant-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9_-]{16,}|pa-[A-Za-z0-9_-]{12,})\b`)
 	reEmail       = regexp.MustCompile(`(?i)[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}`)
 	reVNPhone     = regexp.MustCompile(`(?:^|[^0-9A-Za-z])((?:\+84|84|0)[.\-\s]?(?:3|5|7|8|9)(?:[.\-\s]?[0-9]){8})(?:[^0-9A-Za-z]|$)`)
+	reVNIDCard    = regexp.MustCompile(`(?i)\b(?:cccd|cmnd|căn\s*cước|can\s*cuoc)\s*[:#]?\s*\d{9,12}\b`)
+	reVNAddress   = regexp.MustCompile(`(?i)(địa\s*chỉ|dia\s*chi)\s*:\s*[^\n;]{6,120}`)
 )
 
-// RedactPII masks email addresses, Vietnamese phone numbers, Bearer tokens, JWTs,
-// and API keys before messages or comments are persisted (UC-AI13).
+// RedactPII masks email addresses, Vietnamese phone numbers, national IDs, labeled
+// street addresses, Bearer tokens, JWTs, and API keys before messages or comments are
+// persisted or exported for evaluation (UC-AI13).
 func RedactPII(text string) string {
 	if text == "" {
 		return ""
@@ -173,6 +176,8 @@ func RedactPII(text string) string {
 	out = reJWTToken.ReplaceAllString(out, "[REDACTED_JWT]")
 	out = reAPIKey.ReplaceAllString(out, "[REDACTED_KEY]")
 	out = reEmail.ReplaceAllString(out, "[REDACTED_EMAIL]")
+	out = reVNIDCard.ReplaceAllString(out, "[REDACTED_ID]")
+	out = reVNAddress.ReplaceAllString(out, "$1: [REDACTED_ADDRESS]")
 	out = redactVNPhones(out)
 	return out
 }

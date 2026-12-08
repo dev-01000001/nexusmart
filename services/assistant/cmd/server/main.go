@@ -285,11 +285,25 @@ func run() error {
 }
 
 func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.Provider, error) {
+	fallbackInputCost := cfg.InputCostVNDPer1K / 5
+	if cfg.InputCostVNDPer1K > 0 && fallbackInputCost == 0 {
+		fallbackInputCost = 1
+	}
+	fallbackOutputCost := cfg.OutputCostVNDPer1K / 5
+	if cfg.OutputCostVNDPer1K > 0 && fallbackOutputCost == 0 {
+		fallbackOutputCost = 1
+	}
+
 	switch cfg.LLMMode {
 	case "anthropic":
 		if strings.TrimSpace(cfg.AnthropicAPIKey) == "" {
 			log.Warn("LLM_MODE=anthropic requested without ANTHROPIC_API_KEY; falling back to mock provider")
-			return llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K), nil, nil
+			primary := llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K)
+			var fallback llm.Provider
+			if strings.TrimSpace(cfg.LLMFallbackModel) != "" {
+				fallback = llm.NewMockProvider(fallbackInputCost, fallbackOutputCost)
+			}
+			return primary, fallback, nil
 		}
 		primary, err := llm.NewAnthropicProvider(llm.AnthropicConfig{
 			BaseURL:            cfg.AnthropicBaseURL,
@@ -309,8 +323,8 @@ func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.P
 				APIKey:             cfg.AnthropicAPIKey,
 				Model:              cfg.LLMFallbackModel,
 				Timeout:            cfg.LLMTimeout,
-				InputCostVNDPer1K:  cfg.InputCostVNDPer1K,
-				OutputCostVNDPer1K: cfg.OutputCostVNDPer1K,
+				InputCostVNDPer1K:  fallbackInputCost,
+				OutputCostVNDPer1K: fallbackOutputCost,
 			})
 			if fbErr == nil {
 				fallback = fb
@@ -318,7 +332,12 @@ func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.P
 		}
 		return primary, fallback, nil
 	default:
-		return llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K), nil, nil
+		primary := llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K)
+		var fallback llm.Provider
+		if strings.TrimSpace(cfg.LLMFallbackModel) != "" {
+			fallback = llm.NewMockProvider(fallbackInputCost, fallbackOutputCost)
+		}
+		return primary, fallback, nil
 	}
 }
 

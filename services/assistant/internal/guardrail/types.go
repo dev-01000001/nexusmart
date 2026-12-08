@@ -13,9 +13,10 @@ type CheckResult struct {
 
 // GroundedProduct identifies a retrieved product allowed to be referenced in output.
 type GroundedProduct struct {
-	ID     string
-	ShopID string
-	Name   string
+	ID        string
+	ShopID    string
+	Name      string
+	PricesVND []int64 `json:"-"`
 }
 
 // Engine enforces input validation, prompt-injection detection (direct & indirect),

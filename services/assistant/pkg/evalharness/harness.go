@@ -373,3 +373,9 @@ func evalInt64(v any) int64 {
 		return 0
 	}
 }
+
+// RedactPII masks personal data (emails, phone numbers, national IDs, addresses, tokens)
+// from conversation/evaluation strings using the assistant store redactor.
+func RedactPII(text string) string {
+	return store.RedactPII(text)
+}

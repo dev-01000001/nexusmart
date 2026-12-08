@@ -1341,18 +1341,74 @@ func renderOrderStatus(okVal, requiresAuth bool, errMsg string, data map[string]
 	}
 
 	var orders []map[string]any
-	if single, ok := data["order"].(map[string]any); ok && len(single) > 0 {
-		orders = append(orders, single)
+	singleOrder, hasSingle := data["order"].(map[string]any)
+	if hasSingle && len(singleOrder) > 0 {
+		orders = append(orders, singleOrder)
 	}
-	if list, ok := data["orders"].([]any); ok {
-		for _, item := range list {
-			if m, ok := item.(map[string]any); ok {
-				orders = append(orders, m)
+	if !hasSingle || len(singleOrder) == 0 {
+		if list, ok := data["orders"].([]any); ok {
+			for _, item := range list {
+				if m, ok := item.(map[string]any); ok {
+					orders = append(orders, m)
+				}
 			}
 		}
 	}
-	if len(orders) == 0 {
+	var choices []map[string]any
+	if list, ok := data["choices"].([]any); ok {
+		for _, item := range list {
+			if m, ok := item.(map[string]any); ok {
+				choices = append(choices, m)
+			}
+		}
+	}
+	if len(orders) == 0 && len(choices) == 0 {
 		return "Hiện tại bạn chưa có đơn hàng nào khớp với yêu cầu tra cứu."
+	}
+
+	needsSelection, _ := data["needs_selection"].(bool)
+	if needsSelection || ((!hasSingle || len(singleOrder) == 0) && len(orders) > 1) {
+		items := choices
+		if len(items) == 0 {
+			items = orders
+		}
+		totalCount := int(int64Val(data["count"]))
+		if totalCount < len(items) {
+			totalCount = len(items)
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "Bạn hiện có %d đơn hàng phù hợp. Vui lòng chọn mã đơn hàng bạn muốn kiểm tra chi tiết:\n", totalCount)
+		for i, o := range items {
+			if i >= 5 {
+				break
+			}
+			id := firstNonEmpty(
+				strVal(o["order_code"]),
+				strVal(o["orderCode"]),
+				strVal(o["order_number"]),
+				strVal(o["order_id"]),
+				strVal(o["id"]),
+			)
+			status := formatOrderStatusVI(strVal(o["status"]))
+			total := firstPositiveInt64(
+				int64Val(o["total_payable_vnd"]),
+				int64Val(o["totalPayableVnd"]),
+				int64Val(o["total_vnd"]),
+				int64Val(o["total_amount_vnd"]),
+				int64Val(o["grand_total_vnd"]),
+			)
+			if id != "" {
+				fmt.Fprintf(&b, "- #%s — **%s**", id, status)
+			} else {
+				fmt.Fprintf(&b, "- Đơn hàng — **%s**", status)
+			}
+			if total > 0 {
+				fmt.Fprintf(&b, ", %s", formatVND(total))
+			}
+			b.WriteByte('\n')
+		}
+		b.WriteString("Bạn muốn xem chi tiết đơn hàng nào?")
+		return strings.TrimSpace(b.String())
 	}
 
 	var b strings.Builder
@@ -1749,10 +1805,43 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 	}
 
 	if !okVal || errMsg != "" {
+		errMsg = strings.TrimRight(strings.TrimSpace(errMsg), ".")
 		if errMsg == "" {
 			errMsg = "sản phẩm không khả dụng hoặc hết tồn kho"
 		}
-		return fmt.Sprintf("Không thể thêm sản phẩm vào giỏ hàng: %s.", errMsg)
+		var b strings.Builder
+		fmt.Fprintf(&b, "Không thể thêm sản phẩm vào giỏ hàng: %s.", errMsg)
+		var alts []struct {
+			ID          string `json:"id"`
+			Name        string `json:"name"`
+			MinPriceVND int64  `json:"min_price_vnd"`
+			MaxPriceVND int64  `json:"max_price_vnd"`
+			SKUs        []struct {
+				ID             string `json:"id"`
+				SKUCode        string `json:"sku_code"`
+				Name           string `json:"name"`
+				AvailableStock int32  `json:"available_stock"`
+			} `json:"skus"`
+		}
+		if rawAlts, ok := data["alternatives"]; ok && rawAlts != nil {
+			_ = decodeInto(rawAlts, &alts)
+		}
+		if len(alts) > 0 {
+			b.WriteString("\nBạn có thể tham khảo các sản phẩm thay thế còn hàng tại cửa hàng:")
+			limit := len(alts)
+			if limit > 3 {
+				limit = 3
+			}
+			for i := 0; i < limit; i++ {
+				p := alts[i]
+				priceStr := formatVND(p.MinPriceVND)
+				if p.MaxPriceVND > p.MinPriceVND {
+					priceStr = fmt.Sprintf("%s – %s", formatVND(p.MinPriceVND), formatVND(p.MaxPriceVND))
+				}
+				fmt.Fprintf(&b, "\n- **%s** (Mã: `%s`) — Giá: %s (Còn hàng)", p.Name, p.ID, priceStr)
+			}
+		}
+		return b.String()
 	}
 
 	label := displaySKU

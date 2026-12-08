@@ -145,7 +145,7 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolGetOrderStatus,
-			Description: "Tra cứu trạng thái đơn hàng của chính khách hàng đang đăng nhập.",
+			Description: "Tra cứu trạng thái đơn hàng của chính khách hàng đang đăng nhập. Khi người mua chưa chỉ rõ đơn và kết quả trả về needs_selection=true cùng danh sách choices (mã NM-), chỉ đưa danh sách lựa chọn ngắn và hỏi người mua chọn đơn cần xem chi tiết.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -388,14 +388,22 @@ func (r *Registry) execGetOrderStatus(ctx context.Context, cc CallContext, args 
 	if err != nil {
 		return mapOrderError(ToolGetOrderStatus, err)
 	}
+	data := map[string]any{
+		"orders": orders,
+		"count":  len(orders),
+	}
+	if len(orders) == 1 {
+		data["order"] = orders[0]
+	} else if len(orders) > 1 {
+		data["needs_selection"] = true
+		data["choices"] = buildOrderSelectionChoices(orders, 5)
+		data["prompt"] = "Bạn hiện có nhiều đơn hàng phù hợp. Vui lòng chọn mã đơn hàng bạn muốn kiểm tra chi tiết."
+	}
 	return Result{
 		Name:    ToolGetOrderStatus,
 		OK:      true,
 		Private: true,
-		Data: map[string]any{
-			"orders": orders,
-			"count":  len(orders),
-		},
+		Data:    data,
 	}
 }
 
@@ -502,12 +510,28 @@ func (r *Registry) prepareAddToCart(ctx context.Context, cc CallContext, args ma
 	}
 	if skuInfo != nil {
 		if skuInfo.AvailableStock <= 0 {
+			targetShop := scopedShop
+			if targetShop == "" {
+				targetShop = strings.TrimSpace(skuInfo.ShopID)
+			}
+			alts := r.findInStockAlternatives(ctx, skuInfo.ProductID, targetShop, 3)
+			data := map[string]any{
+				"out_of_stock": true,
+				"sku_id":       strings.TrimSpace(skuInfo.ID),
+				"product_id":   strings.TrimSpace(skuInfo.ProductID),
+				"product_name": strings.TrimSpace(skuInfo.ProductName),
+			}
+			if len(alts) > 0 {
+				data["alternatives"] = alts
+				data["products"] = alts
+			}
 			res := Result{
 				Name:                 ToolAddToCart,
 				OK:                   false,
 				RequiresConfirmation: false,
 				Private:              true,
 				Error:                "Sản phẩm hiện đã hết hàng, không thể thêm vào giỏ hàng.",
+				Data:                 data,
 			}
 			return preparedAddToCart{}, &res
 		}
@@ -649,7 +673,18 @@ func (r *Registry) ConfirmPendingAddToCart(ctx context.Context, cc CallContext) 
 			case http.StatusUnauthorized:
 				return action, Result{Name: ToolAddToCart, OK: false, RequiresAuth: true, Private: true, Error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."}, true
 			case http.StatusConflict, http.StatusUnprocessableEntity:
-				return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ"}, true
+				alts := r.findInStockAlternatives(ctx, prepared.productID, prepared.scopedShop, 3)
+				var data map[string]any
+				if len(alts) > 0 {
+					data = map[string]any{
+						"out_of_stock": true,
+						"product_id":   prepared.productID,
+						"product_name": prepared.productName,
+						"alternatives": alts,
+						"products":     alts,
+					}
+				}
+				return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "Sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ.", Data: data}, true
 			case http.StatusNotFound, http.StatusBadRequest:
 				return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "không tìm thấy phân loại sản phẩm (SKU) hợp lệ"}, true
 			}
@@ -1506,4 +1541,108 @@ func findOrderByCodeOrID(orders []map[string]any, target string) map[string]any 
 		}
 	}
 	return nil
+}
+
+func (r *Registry) findInStockAlternatives(ctx context.Context, productID, shopID string, maxCount int) []retriever.ProductHit {
+	productID = strings.TrimSpace(productID)
+	shopID = strings.TrimSpace(shopID)
+	if r.productRet == nil || productID == "" || maxCount <= 0 {
+		return nil
+	}
+	fetchLimit := int32(maxCount * 2)
+	if fetchLimit < 6 {
+		fetchLimit = 6
+	}
+	hits, err := r.productRet.SimilarProducts(ctx, productID, shopID, fetchLimit)
+	if err != nil {
+		r.log.WarnContext(ctx, "failed to retrieve similar in-stock alternatives",
+			slog.String("product_id", productID),
+			slog.String("shop_id", shopID),
+			slog.String("error", err.Error()),
+		)
+		return nil
+	}
+	out := make([]retriever.ProductHit, 0, maxCount)
+	seen := make(map[string]bool, len(hits))
+	for _, h := range hits {
+		id := strings.TrimSpace(h.ID)
+		if id == "" || id == productID || seen[id] {
+			continue
+		}
+		if shopID != "" && h.ShopID != shopID {
+			continue
+		}
+		if !isProductHitInStock(h) {
+			continue
+		}
+		seen[id] = true
+		out = append(out, h)
+		if len(out) >= maxCount {
+			break
+		}
+	}
+	return out
+}
+
+func isProductHitInStock(h retriever.ProductHit) bool {
+	if len(h.SKUs) > 0 {
+		for _, sku := range h.SKUs {
+			if !sku.Inactive && sku.AvailableStock > 0 {
+				return true
+			}
+		}
+		return false
+	}
+	return h.InStock
+}
+
+func buildOrderSelectionChoices(orders []map[string]any, maxChoices int) []map[string]any {
+	limit := len(orders)
+	if maxChoices > 0 && limit > maxChoices {
+		limit = maxChoices
+	}
+	choices := make([]map[string]any, 0, limit)
+	for i := 0; i < limit; i++ {
+		o := orders[i]
+		code := ""
+		for _, key := range []string{"order_code", "orderCode", "order_number", "order_id", "id"} {
+			if v := strings.TrimSpace(stringFromAny(o[key])); v != "" {
+				code = v
+				break
+			}
+		}
+		choice := map[string]any{
+			"order_code": code,
+			"status":     strings.TrimSpace(stringFromAny(o["status"])),
+		}
+		for _, key := range []string{"total_payable_vnd", "totalPayableVnd", "total_vnd", "total_amount_vnd", "grand_total_vnd"} {
+			if v := int64FromAnyValue(o[key]); v > 0 {
+				choice["total_payable_vnd"] = v
+				break
+			}
+		}
+		if createdAt := strings.TrimSpace(stringFromAny(o["created_at"])); createdAt != "" {
+			choice["created_at"] = createdAt
+		}
+		choices = append(choices, choice)
+	}
+	return choices
+}
+
+func int64FromAnyValue(v any) int64 {
+	switch n := v.(type) {
+	case int64:
+		return n
+	case int:
+		return int64(n)
+	case int32:
+		return int64(n)
+	case float64:
+		return int64(n)
+	case json.Number:
+		if parsed, err := n.Int64(); err == nil {
+			return parsed
+		}
+	}
+	return 0
 }

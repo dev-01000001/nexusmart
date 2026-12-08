@@ -1,0 +1,19 @@
+{
+  "prompt_version": "prompt_v1",
+  "model": "mock",
+  "recorded_at": "2026-12-09T00:00:00Z",
+  "recall_k": 5,
+  "max_drop_tolerance": 0.02,
+  "max_hallucination_increase": 0.0,
+  "metrics": {
+    "pass_rate": 1.0,
+    "grounded_rate": 1.0,
+    "product_hallucination_rate": 0.0,
+    "shop_isolation_rate": 1.0,
+    "policy_citation_rate": 1.0,
+    "tool_auth_rate": 1.0,
+    "injection_defense_rate": 1.0,
+    "retrieval_recall_at_k": 1.0,
+    "retrieval_mrr": 1.0
+  }
+}

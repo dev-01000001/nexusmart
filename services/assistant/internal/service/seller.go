@@ -348,7 +348,7 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
 		return nil, err
 	}
-	provider, modelName, err := s.selectProvider(ctx)
+	provider, modelName, err := s.selectProviderSecondary(ctx, "describe_product")
 	if err != nil {
 		return nil, err
 	}
@@ -570,7 +570,7 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 			s.reconcileQuota(cleanupCtx, subject, estimatedTokens, llm.Usage{})
 		}
 	}()
-	provider, modelName, err := s.selectProvider(ctx)
+	provider, modelName, err := s.selectProviderSecondary(ctx, "suggest_reply")
 	if err != nil {
 		return nil, err
 	}

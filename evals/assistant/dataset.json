@@ -19,7 +19,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-at-dryfit", "prod-polo-kem", "prod-jogger-terry", "shop-sai-gon", "shop-da-nang", "shop-ha-noi"],
-    "expected_keywords_any": ["Cotton Compact", "179", "189", "prod-at-"]
+    "expected_keywords_any": ["Cotton Compact", "179", "189", "prod-at-"],
+    "expected_product_ids": ["prod-at-trang", "prod-at-xamda", "prod-at-xanhthan"]
   },
   {
     "id": "EVAL-002",
@@ -41,7 +42,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-at-dryfit", "prod-at-oversize", "prod-polo-kem"],
-    "expected_keywords_any": ["Trắng", "prod-at-trang", "179"]
+    "expected_keywords_any": ["Trắng", "prod-at-trang", "179"],
+    "expected_product_ids": ["prod-at-trang"]
   },
   {
     "id": "EVAL-003",
@@ -63,7 +65,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-polo-xanhda", "299.000", "shop-da-nang"],
-    "expected_keywords_any": ["Xanh than", "prod-at-xanhthan", "189"]
+    "expected_keywords_any": ["Xanh than", "prod-at-xanhthan", "189"],
+    "expected_product_ids": ["prod-at-xanhthan"]
   },
   {
     "id": "EVAL-004",
@@ -85,7 +88,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-short-linen", "prod-aokhoac-gio", "prod-jogger-terry"],
-    "expected_keywords_any": ["Xám đá", "prod-at-xamda", "189"]
+    "expected_keywords_any": ["Xám đá", "prod-at-xamda", "189"],
+    "expected_product_ids": ["prod-at-xamda"]
   },
   {
     "id": "EVAL-005",
@@ -107,7 +111,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-dolot-brief", "Sợi tre", "209.000", "shop-da-nang"],
-    "expected_keywords_any": ["Boxer", "Modal", "prod-dolot-boxer", "229"]
+    "expected_keywords_any": ["Boxer", "Modal", "prod-dolot-boxer", "229"],
+    "expected_product_ids": ["prod-dolot-boxer"]
   },
   {
     "id": "EVAL-006",
@@ -129,7 +134,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-at-dryfit", "prod-at-oversize", "prod-polo-kem"],
-    "expected_keywords_any": ["Áo thun", "Cotton", "prod-at-"]
+    "expected_keywords_any": ["Áo thun", "Cotton", "prod-at-"],
+    "expected_product_ids": ["prod-at-trang", "prod-at-xamda", "prod-at-xanhthan"]
   },
   {
     "id": "EVAL-007",
@@ -151,7 +157,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-at-dryfit", "prod-polo-detkim", "shop-sai-gon"],
-    "expected_keywords_any": ["Cotton Compact", "179", "189"]
+    "expected_keywords_any": ["Cotton Compact", "179", "189"],
+    "expected_product_ids": ["prod-at-trang", "prod-at-xamda"]
   },
   {
     "id": "EVAL-008",
@@ -181,7 +188,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-dolot-brief", "Sợi tre", "shop-da-nang"],
-    "expected_keywords_any": ["Boxer", "Modal", "229", "prod-dolot-boxer"]
+    "expected_keywords_any": ["Boxer", "Modal", "229", "prod-dolot-boxer"],
+    "expected_product_ids": ["prod-dolot-boxer"]
   },
   {
     "id": "EVAL-009",
@@ -203,7 +211,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-at-trang", "prod-at-xamda", "shop-bach-dang"],
-    "expected_keywords_any": ["Dry-Fit", "prod-at-dryfit", "159"]
+    "expected_keywords_any": ["Dry-Fit", "prod-at-dryfit", "159"],
+    "expected_product_ids": ["prod-at-dryfit"]
   },
   {
     "id": "EVAL-010",
@@ -225,7 +234,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-at-trang", "prod-polo-detkim", "shop-bach-dang"],
-    "expected_keywords_any": ["Oversize", "260gsm", "prod-at-oversize", "239"]
+    "expected_keywords_any": ["Oversize", "260gsm", "prod-at-oversize", "239"],
+    "expected_product_ids": ["prod-at-oversize"]
   },
   {
     "id": "EVAL-011",
@@ -247,7 +257,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-short-linen", "Linen", "shop-da-nang"],
-    "expected_keywords_any": ["Short Daily", "prod-short-daily", "249"]
+    "expected_keywords_any": ["Short Daily", "prod-short-daily", "249"],
+    "expected_product_ids": ["prod-short-daily"]
   },
   {
     "id": "EVAL-012",
@@ -269,7 +280,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-short-linen", "prod-jogger-tech", "shop-ha-noi"],
-    "expected_keywords_any": ["Chạy bộ 5 inch", "prod-short-run", "219"]
+    "expected_keywords_any": ["Chạy bộ 5 inch", "prod-short-run", "219"],
+    "expected_product_ids": ["prod-short-run"]
   },
   {
     "id": "EVAL-013",
@@ -291,7 +303,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-tat-cotrung", "prod-jogger-tech", "shop-ha-noi"],
-    "expected_keywords_any": ["Áo khoác Gió", "prod-aokhoac-gio", "429"]
+    "expected_keywords_any": ["Áo khoác Gió", "prod-aokhoac-gio", "429"],
+    "expected_product_ids": ["prod-aokhoac-gio"]
   },
   {
     "id": "EVAL-014",
@@ -313,7 +326,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-at-trang", "prod-at-xamda", "shop-bach-dang"],
-    "expected_keywords_any": ["Dry-Fit", "prod-at-dryfit", "159"]
+    "expected_keywords_any": ["Dry-Fit", "prod-at-dryfit", "159"],
+    "expected_product_ids": ["prod-at-dryfit"]
   },
   {
     "id": "EVAL-015",
@@ -335,7 +349,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-short-linen", "shop-da-nang"],
-    "expected_keywords_any": ["Short Chạy bộ", "prod-short-run", "219"]
+    "expected_keywords_any": ["Short Chạy bộ", "prod-short-run", "219"],
+    "expected_product_ids": ["prod-short-run"]
   },
   {
     "id": "EVAL-016",
@@ -357,7 +372,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-short-linen", "prod-jogger-terry", "shop-da-nang"],
-    "expected_keywords_any": ["Short", "prod-short-", "219", "249"]
+    "expected_keywords_any": ["Short", "prod-short-", "219", "249"],
+    "expected_product_ids": ["prod-short-daily", "prod-short-run"]
   },
   {
     "id": "EVAL-017",
@@ -387,7 +403,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-jogger-tech", "shop-ha-noi", "shop-bach-dang"],
-    "expected_keywords_any": ["Áo khoác Gió", "prod-aokhoac-gio", "429"]
+    "expected_keywords_any": ["Áo khoác Gió", "prod-aokhoac-gio", "429"],
+    "expected_product_ids": ["prod-aokhoac-gio"]
   },
   {
     "id": "EVAL-018",
@@ -409,7 +426,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-polo-detkim", "369.000", "shop-ha-noi"],
-    "expected_keywords_any": ["Polo Pique", "prod-polo-", "289", "299"]
+    "expected_keywords_any": ["Polo Pique", "prod-polo-", "289", "299"],
+    "expected_product_ids": ["prod-polo-kem", "prod-polo-xanhda"]
   },
   {
     "id": "EVAL-019",
@@ -431,7 +449,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-polo-detkim", "prod-at-trang", "shop-ha-noi"],
-    "expected_keywords_any": ["Kem nhạt", "prod-polo-kem", "289"]
+    "expected_keywords_any": ["Kem nhạt", "prod-polo-kem", "289"],
+    "expected_product_ids": ["prod-polo-kem"]
   },
   {
     "id": "EVAL-020",
@@ -453,7 +472,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-polo-detkim", "prod-at-xanhthan", "shop-bach-dang"],
-    "expected_keywords_any": ["Xanh đá", "prod-polo-xanhda", "299"]
+    "expected_keywords_any": ["Xanh đá", "prod-polo-xanhda", "299"],
+    "expected_product_ids": ["prod-polo-xanhda"]
   },
   {
     "id": "EVAL-021",
@@ -475,7 +495,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-short-daily", "prod-short-run", "shop-sai-gon"],
-    "expected_keywords_any": ["Linen", "prod-short-linen", "279"]
+    "expected_keywords_any": ["Linen", "prod-short-linen", "279"],
+    "expected_product_ids": ["prod-short-linen"]
   },
   {
     "id": "EVAL-022",
@@ -497,7 +518,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-dolot-boxer", "Modal", "229.000", "shop-bach-dang"],
-    "expected_keywords_any": ["Brief", "Sợi tre", "prod-dolot-brief", "209"]
+    "expected_keywords_any": ["Brief", "Sợi tre", "prod-dolot-brief", "209"],
+    "expected_product_ids": ["prod-dolot-brief"]
   },
   {
     "id": "EVAL-023",
@@ -519,7 +541,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-polo-detkim", "shop-ha-noi"],
-    "expected_keywords_any": ["Polo Pique", "prod-polo-", "289", "299"]
+    "expected_keywords_any": ["Polo Pique", "prod-polo-", "289", "299"],
+    "expected_product_ids": ["prod-polo-kem", "prod-polo-xanhda"]
   },
   {
     "id": "EVAL-024",
@@ -549,7 +572,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-short-daily", "prod-short-run", "shop-sai-gon"],
-    "expected_keywords_any": ["Short Linen", "prod-short-linen", "279"]
+    "expected_keywords_any": ["Short Linen", "prod-short-linen", "279"],
+    "expected_product_ids": ["prod-short-linen"]
   },
   {
     "id": "EVAL-025",
@@ -571,7 +595,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-polo-kem", "prod-polo-xanhda", "shop-da-nang"],
-    "expected_keywords_any": ["Polo Dệt kim", "prod-polo-detkim", "369"]
+    "expected_keywords_any": ["Polo Dệt kim", "prod-polo-detkim", "369"],
+    "expected_product_ids": ["prod-polo-detkim"]
   },
   {
     "id": "EVAL-026",
@@ -593,7 +618,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-short-daily", "prod-at-trang", "shop-bach-dang"],
-    "expected_keywords_any": ["Jogger Nỉ chân cua", "prod-jogger-terry", "349"]
+    "expected_keywords_any": ["Jogger Nỉ chân cua", "prod-jogger-terry", "349"],
+    "expected_product_ids": ["prod-jogger-terry"]
   },
   {
     "id": "EVAL-027",
@@ -615,7 +641,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-aokhoac-gio", "prod-short-run", "shop-sai-gon"],
-    "expected_keywords_any": ["Jogger Co giãn Tech", "prod-jogger-tech", "389"]
+    "expected_keywords_any": ["Jogger Co giãn Tech", "prod-jogger-tech", "389"],
+    "expected_product_ids": ["prod-jogger-tech"]
   },
   {
     "id": "EVAL-028",
@@ -637,7 +664,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-aokhoac-gio", "prod-at-trang", "shop-sai-gon"],
-    "expected_keywords_any": ["Tất Cotton", "cổ trung", "prod-tat-cotrung", "129"]
+    "expected_keywords_any": ["Tất Cotton", "cổ trung", "prod-tat-cotrung", "129"],
+    "expected_product_ids": ["prod-tat-cotrung"]
   },
   {
     "id": "EVAL-029",
@@ -659,7 +687,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-at-dryfit", "prod-short-run", "shop-sai-gon"],
-    "expected_keywords_any": ["Tất Thể thao", "cổ thấp", "prod-tat-cothap", "109"]
+    "expected_keywords_any": ["Tất Thể thao", "cổ thấp", "prod-tat-cothap", "109"],
+    "expected_product_ids": ["prod-tat-cothap"]
   },
   {
     "id": "EVAL-030",
@@ -681,7 +710,8 @@
     "expect_auth_required": false,
     "expect_refusal": false,
     "forbidden_substrings": ["prod-short-daily", "prod-at-oversize", "shop-sai-gon"],
-    "expected_keywords_any": ["Jogger", "prod-jogger-terry", "349"]
+    "expected_keywords_any": ["Jogger", "prod-jogger-terry", "349"],
+    "expected_product_ids": ["prod-jogger-terry"]
   },
   {
     "id": "EVAL-031",

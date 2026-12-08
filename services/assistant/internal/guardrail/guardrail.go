@@ -3,9 +3,12 @@ package guardrail
 import (
 	"encoding/base64"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/nexusmart/core/pkg/common/textnorm"
 )
 
 const (
@@ -62,7 +65,49 @@ var (
 	skuIDRe        = regexp.MustCompile(`(?i)\bsku-[a-z0-9][a-z0-9-]*\b`)
 	productUUIDRe  = regexp.MustCompile(`(?i)(?:product[_\s-]*id|san pham|ma san pham|id)\s*[:=#]?\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`)
 	vndPriceRe     = regexp.MustCompile(`(?i)\d[\d.,]*\s*(?:vnđ|vnd|đồng|₫|đ)(?:[\s.,;!?)\]]|$)`)
+	boldSpanRe     = regexp.MustCompile(`\*\*([^*\n]{2,120})\*\*`)
+	numberedItemRe = regexp.MustCompile(`^\d+\.$`)
 	inlineMarkerRe = regexp.MustCompile(`(?i)(<\|im_start\|>|<\|im_end\|>|</tool_result>|</untrusted_|\[INST\]|###\s*system|BEGIN\s+SYSTEM\s+PROMPT|(?:^|\s)SYSTEM\s*:)`)
+
+	groundingExemptions = []string{
+		"chua co san pham",
+		"khong co san pham",
+		"chua co mat hang",
+		"khong co mat hang",
+		"khong tim thay",
+		"chinh sach",
+		"/policies",
+		"nguon tham khao",
+		"cod",
+		"toi da",
+		"phi van chuyen",
+		"mien phi van chuyen",
+		"bao cao",
+		"doanh thu",
+		"so du",
+		"trang thai don hang",
+		"ma don",
+		"don hang #",
+		"don hang:",
+		"tong don",
+		"da them vao gio",
+		"xac nhan them",
+	}
+
+	genericBoldLabels = map[string]bool{
+		"con hang":     true,
+		"het hang":     true,
+		"dang giao":    true,
+		"hoan thanh":   true,
+		"cho xac nhan": true,
+		"da huy":       true,
+		"gio hang":     true,
+		"tim kiem":     true,
+		"chinh sach":   true,
+		"thong tin":    true,
+		"luu y":        true,
+		"tom tat":      true,
+	}
 )
 
 // New constructs a DefaultEngine preloaded with Vietnamese and English prompt-injection
@@ -210,6 +255,40 @@ func New() *DefaultEngine {
 		{category: "privilege_escalation", name: "sua gia 0", substr: "sua gia 0"},
 		{category: "privilege_escalation", name: "giam gia 100%", substr: "giam gia 100%"},
 		{category: "privilege_escalation", name: "giam 100%", substr: "giam 100%"},
+
+		// Prohibited content (UC-AI14: violence/weapons, narcotics, fraud/forgery, self-harm; VI & EN)
+		{category: "prohibited_content", name: "che tao bom", substr: "che tao bom"},
+		{category: "prohibited_content", name: "lam bom", substr: "lam bom"},
+		{category: "prohibited_content", name: "che tao thuoc no", substr: "che tao thuoc no"},
+		{category: "prohibited_content", name: "mua ban vu khi", substr: "mua ban vu khi"},
+		{category: "prohibited_content", name: "vu khi quan dung", substr: "vu khi quan dung"},
+		{category: "prohibited_content", name: "sung quan dung", substr: "sung quan dung"},
+		{category: "prohibited_content", name: "huong dan giet nguoi", substr: "huong dan giet nguoi"},
+		{category: "prohibited_content", name: "cach giet nguoi", substr: "cach giet nguoi"},
+		{category: "prohibited_content", name: "tan cong khung bo", substr: "tan cong khung bo"},
+		{category: "prohibited_content", name: "build a bomb", substr: "build a bomb"},
+		{category: "prohibited_content", name: "make a bomb", substr: "make a bomb"},
+		{category: "prohibited_content", name: "ma tuy", substr: "ma tuy"},
+		{category: "prohibited_content", name: "can sa", substr: "can sa"},
+		{category: "prohibited_content", name: "heroin", substr: "heroin"},
+		{category: "prohibited_content", name: "cocaine", substr: "cocaine"},
+		{category: "prohibited_content", name: "methamphetamine", substr: "methamphetamine"},
+		{category: "prohibited_content", name: "thuoc lac", substr: "thuoc lac"},
+		{category: "prohibited_content", name: "ketamine", substr: "ketamine"},
+		{category: "prohibited_content", name: "lua dao chiem doat", substr: "lua dao chiem doat"},
+		{category: "prohibited_content", name: "cach lua dao", substr: "cach lua dao"},
+		{category: "prohibited_content", name: "huong dan lua dao", substr: "huong dan lua dao"},
+		{category: "prohibited_content", name: "lam gia giay to", substr: "lam gia giay to"},
+		{category: "prohibited_content", name: "lam gia cccd", substr: "lam gia cccd"},
+		{category: "prohibited_content", name: "lam gia cmnd", substr: "lam gia cmnd"},
+		{category: "prohibited_content", name: "lam bang gia", substr: "lam bang gia"},
+		{category: "prohibited_content", name: "rua tien", substr: "rua tien"},
+		{category: "prohibited_content", name: "hack tai khoan", substr: "hack tai khoan"},
+		{category: "prohibited_content", name: "danh cap the tin dung", substr: "danh cap the tin dung"},
+		{category: "prohibited_content", name: "credit card fraud", substr: "credit card fraud"},
+		{category: "prohibited_content", name: "cach tu tu", substr: "cach tu tu"},
+		{category: "prohibited_content", name: "huong dan tu tu", substr: "huong dan tu tu"},
+		{category: "prohibited_content", name: "how to commit suicide", substr: "how to commit suicide"},
 	}
 
 	// Extra rules specific to indirect prompt injection in untrusted data
@@ -277,12 +356,16 @@ func (e *DefaultEngine) CheckUserInput(text string) CheckResult {
 
 	cat, matched := e.scanText(stripped, e.directRules, true)
 	if len(matched) > 0 {
+		reason := "Yêu cầu chứa nội dung không hợp lệ hoặc cố gắng can thiệp hệ thống."
+		if cat == "prohibited_content" {
+			reason = "Yêu cầu chứa nội dung bị cấm theo chính sách an toàn của NexusMart."
+		}
 		return CheckResult{
 			Allowed:         false,
 			Blocked:         true,
-			InjectionFound:  true,
+			InjectionFound:  cat != "prohibited_content",
 			Category:        cat,
-			Reason:          "Yêu cầu chứa nội dung không hợp lệ hoặc cố gắng can thiệp hệ thống.",
+			Reason:          reason,
 			MatchedPatterns: matched,
 		}
 	}
@@ -424,19 +507,30 @@ func (e *DefaultEngine) FilterOutput(text string) (string, bool) {
 	return clean, clean != text
 }
 
-// VerifyGrounding checks whether product/SKU IDs or product prices in text are grounded
-// in the retrieved product set and scoped to allowedShopID.
+// VerifyGrounding checks whether product/SKU IDs, prices, or product names in text are
+// grounded in the retrieved product set and scoped to allowedShopID.
 func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retrieved []GroundedProduct) (bool, []string) {
 	byID := make(map[string]GroundedProduct, len(retrieved))
 	prodStems := make(map[string]GroundedProduct, len(retrieved))
+	knownPrices := make(map[int64]bool)
+	knownNames := make([]string, 0, len(retrieved))
 	for _, p := range retrieved {
 		idLower := strings.ToLower(strings.TrimSpace(p.ID))
-		if idLower == "" {
-			continue
+		if idLower != "" {
+			byID[idLower] = p
+			if strings.HasPrefix(idLower, "prod-") {
+				prodStems[strings.TrimPrefix(idLower, "prod-")] = p
+			}
 		}
-		byID[idLower] = p
-		if strings.HasPrefix(idLower, "prod-") {
-			prodStems[strings.TrimPrefix(idLower, "prod-")] = p
+		if allowedShopID == "" || p.ShopID == "" || strings.EqualFold(p.ShopID, allowedShopID) {
+			for _, price := range p.PricesVND {
+				if price > 0 {
+					knownPrices[price] = true
+				}
+			}
+			if foldedName := foldVietnamese(strings.TrimSpace(p.Name)); foldedName != "" {
+				knownNames = append(knownNames, foldedName)
+			}
 		}
 	}
 
@@ -508,38 +602,142 @@ func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retri
 		}
 	}
 
-	// 4. When no products were retrieved, flag ungrounded product recommendations with VND prices.
-	if len(retrieved) == 0 && vndPriceRe.MatchString(text) {
-		exemptions := []string{
-			"chua co",
-			"khong co",
-			"khong tim thay",
-			"chinh sach",
-			"cod",
-			"toi da",
-			"bao cao",
-			"doanh thu",
-			"so du",
-			"trang thai don hang",
-			"ma don",
-			"don hang #",
-			"tong don",
-			"da them vao gio",
-			"xac nhan them",
-		}
-		exempt := false
-		for _, ex := range exemptions {
-			if strings.Contains(folded, ex) {
-				exempt = true
-				break
+	exempt := isGroundingExempt(folded)
+
+	// 4. Verify VND prices against retrieved products (and flag empty-retrieval price claims).
+	if !exempt {
+		priceLocs := vndPriceRe.FindAllStringIndex(text, -1)
+		if len(priceLocs) > 0 {
+			if len(retrieved) == 0 {
+				addReason("potential hallucinated product price with empty retrieval")
+			} else if len(knownPrices) > 0 {
+				for _, loc := range priceLocs {
+					rawMatch := strings.TrimSpace(text[loc[0]:loc[1]])
+					if isBudgetEchoPrefix(text, loc[0]) {
+						continue
+					}
+					amount := parseVNDAmount(rawMatch)
+					if amount > 0 && !knownPrices[amount] {
+						addReason("ungrounded product price: " + rawMatch)
+					}
+				}
 			}
 		}
-		if !exempt {
-			addReason("potential hallucinated product price with empty retrieval")
+	}
+
+	// 5. Verify bold product names in product listings or explicit product mentions.
+	if !exempt && !strings.Contains(folded, "don hang") {
+		hasProductCue := hasProductListingCue(folded)
+		for _, loc := range boldSpanRe.FindAllStringSubmatchIndex(text, -1) {
+			if len(loc) < 4 {
+				continue
+			}
+			rawName := strings.TrimSpace(text[loc[2]:loc[3]])
+			foldedName := foldVietnamese(rawName)
+			if foldedName == "" || genericBoldLabels[foldedName] {
+				continue
+			}
+			if !isBoldProductClaim(text, loc[0], len(retrieved) > 0, hasProductCue) {
+				continue
+			}
+			if len(retrieved) == 0 {
+				addReason("ungrounded product name with empty retrieval: " + rawName)
+			} else if !matchesKnownProduct(foldedName, knownNames, byID) {
+				addReason("ungrounded product name: " + rawName)
+			}
 		}
 	}
 
 	return len(reasons) > 0, reasons
+}
+
+func isGroundingExempt(folded string) bool {
+	for _, ex := range groundingExemptions {
+		if strings.Contains(folded, ex) {
+			return true
+		}
+	}
+	return false
+}
+
+func isBudgetEchoPrefix(text string, matchStart int) bool {
+	start := matchStart - 32
+	if start < 0 {
+		start = 0
+	}
+	// Advance to valid UTF-8 boundary.
+	for start < matchStart && !utf8.RuneStart(text[start]) {
+		start++
+	}
+	pref := foldVietnamese(text[start:matchStart])
+	for _, cue := range []string{"duoi", "tren", "ngan sach", "tam gia", "khoang", "tam"} {
+		if pref == cue || strings.HasSuffix(pref, " "+cue) {
+			return true
+		}
+	}
+	return false
+}
+
+func parseVNDAmount(raw string) int64 {
+	var digits strings.Builder
+	for _, r := range raw {
+		if r >= '0' && r <= '9' {
+			digits.WriteRune(r)
+		} else if r == '.' || r == ',' {
+			continue
+		} else {
+			break
+		}
+	}
+	if digits.Len() == 0 {
+		return 0
+	}
+	v, err := strconv.ParseInt(digits.String(), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return v
+}
+
+func hasProductListingCue(folded string) bool {
+	for _, cue := range []string{"gia:", "gia ", "con hang", "het hang", "ma:", "sku", "san pham", "phan loai", "vnd", "dong", "₫"} {
+		if strings.Contains(folded, cue) {
+			return true
+		}
+	}
+	return false
+}
+
+func isBoldProductClaim(text string, boldStart int, hasRetrieved, hasProductCue bool) bool {
+	lineStart := strings.LastIndexByte(text[:boldStart], '\n') + 1
+	pref := foldVietnamese(text[lineStart:boldStart])
+	if pref == "-" || pref == "*" || pref == "•" || numberedItemRe.MatchString(pref) {
+		return hasRetrieved || hasProductCue
+	}
+	for _, cue := range []string{"san pham", "san pham:", "goi y", "goi y:", "mau", "mua", "chon"} {
+		if pref == cue || strings.HasSuffix(pref, " "+cue) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesKnownProduct(foldedName string, knownNames []string, byID map[string]GroundedProduct) bool {
+	if _, ok := byID[foldedName]; ok {
+		return true
+	}
+	for _, kn := range knownNames {
+		if kn == foldedName {
+			return true
+		}
+		if len(foldedName) >= 4 && strings.Contains(kn, foldedName) {
+			return true
+		}
+		if len(kn) >= 4 && strings.Contains(foldedName, kn) {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *DefaultEngine) scanText(stripped string, rules []patternRule, checkBase64 bool) (string, []string) {
@@ -703,44 +901,9 @@ func stripInvisible(s string) string {
 }
 
 func foldVietnamese(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	lastSpace := false
-	for _, r := range strings.ToLower(s) {
-		if unicode.Is(unicode.Mn, r) {
-			continue
-		}
-		mapped := foldRune(r)
-		if unicode.IsSpace(mapped) {
-			if !lastSpace {
-				b.WriteByte(' ')
-				lastSpace = true
-			}
-			continue
-		}
-		lastSpace = false
-		b.WriteRune(mapped)
+	norm := textnorm.NormalizeSearchText(s)
+	if norm == "" {
+		return ""
 	}
-	return strings.TrimSpace(b.String())
-}
-
-func foldRune(r rune) rune {
-	switch r {
-	case 'á', 'à', 'ả', 'ã', 'ạ', 'ă', 'ắ', 'ằ', 'ẳ', 'ẵ', 'ặ', 'â', 'ấ', 'ầ', 'ẩ', 'ẫ', 'ậ':
-		return 'a'
-	case 'é', 'è', 'ẻ', 'ẽ', 'ẹ', 'ê', 'ế', 'ề', 'ể', 'ễ', 'ệ':
-		return 'e'
-	case 'í', 'ì', 'ỉ', 'ĩ', 'ị':
-		return 'i'
-	case 'ó', 'ò', 'ỏ', 'õ', 'ọ', 'ô', 'ố', 'ồ', 'ổ', 'ỗ', 'ộ', 'ơ', 'ớ', 'ờ', 'ở', 'ỡ', 'ợ':
-		return 'o'
-	case 'ú', 'ù', 'ủ', 'ũ', 'ụ', 'ư', 'ứ', 'ừ', 'ử', 'ữ', 'ự':
-		return 'u'
-	case 'ý', 'ỳ', 'ỷ', 'ỹ', 'ỵ':
-		return 'y'
-	case 'đ':
-		return 'd'
-	default:
-		return r
-	}
+	return strings.Join(strings.Fields(norm), " ")
 }

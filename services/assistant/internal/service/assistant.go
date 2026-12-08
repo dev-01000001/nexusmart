@@ -262,6 +262,17 @@ func (s *Service) subjectKey(cc tools.CallContext, clientIP string) string {
 }
 
 func (s *Service) selectProvider(ctx context.Context) (llm.Provider, string, error) {
+	return s.selectProviderForFeature(ctx, "chat", true)
+}
+
+// selectProviderSecondary temporarily disables secondary features (review summaries,
+// reply suggestions, description drafts) before primary chat when the daily VND budget
+// is exceeded (UC-AI14).
+func (s *Service) selectProviderSecondary(ctx context.Context, feature string) (llm.Provider, string, error) {
+	return s.selectProviderForFeature(ctx, feature, false)
+}
+
+func (s *Service) selectProviderForFeature(ctx context.Context, feature string, allowFallbackOnBudget bool) (llm.Provider, string, error) {
 	if s.llm == nil {
 		return nil, "", errors.New("llm provider not configured")
 	}
@@ -270,11 +281,27 @@ func (s *Service) selectProvider(ctx context.Context) (llm.Provider, string, err
 		if err != nil {
 			s.logger.WarnContext(ctx, "quota check daily cost failed; continuing with primary provider", slog.String("error", err.Error()))
 		} else if !dec.Allowed {
+			if !allowFallbackOnBudget {
+				s.metrics.IncGuardrailBlock("budget_secondary_disabled", "quota")
+				s.logger.WarnContext(ctx, "daily cost budget exceeded; temporarily disabling secondary feature",
+					slog.String("feature", feature),
+				)
+				return nil, "", newDomainErr(
+					ErrBudgetExceeded,
+					"BUDGET_EXCEEDED",
+					"Tính năng phụ tạm thời tắt do hệ thống Trợ lý AI đã đạt giới hạn ngân sách ngày hôm nay. Vui lòng thử lại sau.",
+					dec.RetryAfterSec,
+				)
+			}
 			if s.fallbackLLM != nil {
 				model := s.cfg.LLMFallbackModel
 				if model == "" {
 					model = s.fallbackLLM.Name()
 				}
+				s.logger.WarnContext(ctx, "daily cost budget exceeded; degrading to fallback model",
+					slog.String("feature", feature),
+					slog.String("fallback_model", model),
+				)
 				return s.fallbackLLM, model, nil
 			}
 			return nil, "", newDomainErr(
