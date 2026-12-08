@@ -4,6 +4,7 @@ import { apiRoute } from "@/lib/server/http";
 import { assertRole } from "@/lib/server/session";
 import {
   parseKycRouteParams,
+  resolveKycContentDisposition,
   safeKycContentTypeFromFilename,
 } from "@/features/seller/sellerKycHelpers";
 
@@ -26,11 +27,12 @@ export const GET = apiRoute<RouteCtx>(
     }
 
     const isDownload = req.nextUrl.searchParams.get("download") === "1";
+    const forceAttachment = isDownload || parsed.filename.endsWith(".pdf");
     const upstream = await gwRaw(
       `/api/v1/shops/kyc-documents/${parsed.ownerId}/${parsed.filename}`,
       {
         method: "GET",
-        query: isDownload ? { download: "1" } : undefined,
+        query: forceAttachment ? { download: "1" } : undefined,
         accept: "image/jpeg, image/png, application/pdf, */*",
       }
     );
@@ -39,10 +41,11 @@ export const GET = apiRoute<RouteCtx>(
       upstream.headers.get("content-type"),
       parsed.filename
     );
-    const disp = isDownload ? "attachment" : "inline";
     const headers = new Headers({
       "Content-Type": contentType,
-      "Content-Disposition": `${disp}; filename="${parsed.filename}"`,
+      "Content-Disposition": resolveKycContentDisposition(contentType, parsed.filename, {
+        download: isDownload,
+      }),
       "Cache-Control": "private, no-store",
       Pragma: "no-cache",
       "X-Content-Type-Options": "nosniff",

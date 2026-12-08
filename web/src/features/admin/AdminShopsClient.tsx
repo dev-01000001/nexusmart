@@ -1063,18 +1063,29 @@ function ShopApprovalContent({
                             </div>
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Button variant="outline" size="xs" asChild>
-                              <a href={viewUrl} target="_blank" rel="noopener noreferrer">
-                                <ExternalLink className="size-3.5" aria-hidden="true" />
-                                <span>{doc.isImage ? "Xem ảnh" : "Mở PDF"}</span>
-                              </a>
-                            </Button>
-                            <Button variant="ghost" size="xs" asChild>
-                              <a href={downloadUrl}>
-                                <Download className="size-3.5" aria-hidden="true" />
-                                <span>Tải xuống</span>
-                              </a>
-                            </Button>
+                            {doc.isImage ? (
+                              <>
+                                <Button variant="outline" size="xs" asChild>
+                                  <a href={viewUrl} target="_blank" rel="noopener noreferrer">
+                                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                                    <span>Xem ảnh</span>
+                                  </a>
+                                </Button>
+                                <Button variant="ghost" size="xs" asChild>
+                                  <a href={downloadUrl}>
+                                    <Download className="size-3.5" aria-hidden="true" />
+                                    <span>Tải xuống</span>
+                                  </a>
+                                </Button>
+                              </>
+                            ) : (
+                              <Button variant="outline" size="xs" asChild>
+                                <a href={downloadUrl}>
+                                  <Download className="size-3.5" aria-hidden="true" />
+                                  <span>Tải xuống</span>
+                                </a>
+                              </Button>
+                            )}
                           </div>
                         </li>
                       );

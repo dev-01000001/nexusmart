@@ -23,11 +23,7 @@ export function resolveSiteErrorMessage(err: unknown): {
     return { status: err.status, code: err.code, message: err.safeMessage };
   }
 
-  if (
-    err.kind !== "invalid" &&
-    err.kind !== "conflict" &&
-    err.kind !== "not_found"
-  ) {
+  if (err.kind !== "invalid" && err.kind !== "conflict" && err.kind !== "not_found") {
     return {
       status: err.status,
       code: err.code,

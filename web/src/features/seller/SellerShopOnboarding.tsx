@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  Download,
   ExternalLink,
   FileText,
   Plus,
@@ -786,7 +787,8 @@ export function SellerShopOnboarding({
                           {kycDocKeys.map((key, idx) => {
                             const parsed = parseKycDocKey(key);
                             const viewUrl = buildKycBffUrl(key, "seller");
-                            if (!parsed || !viewUrl) return null;
+                            const downloadUrl = buildKycBffUrl(key, "seller", { download: true });
+                            if (!parsed || !viewUrl || !downloadUrl) return null;
                             return (
                               <li
                                 key={key}
@@ -814,12 +816,21 @@ export function SellerShopOnboarding({
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                  <Button variant="outline" size="xs" asChild>
-                                    <a href={viewUrl} target="_blank" rel="noopener noreferrer">
-                                      <ExternalLink className="size-3.5" aria-hidden="true" />
-                                      <span>Xem</span>
-                                    </a>
-                                  </Button>
+                                  {parsed.isImage ? (
+                                    <Button variant="outline" size="xs" asChild>
+                                      <a href={viewUrl} target="_blank" rel="noopener noreferrer">
+                                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                                        <span>Xem</span>
+                                      </a>
+                                    </Button>
+                                  ) : (
+                                    <Button variant="outline" size="xs" asChild>
+                                      <a href={downloadUrl}>
+                                        <Download className="size-3.5" aria-hidden="true" />
+                                        <span>Tải xuống</span>
+                                      </a>
+                                    </Button>
+                                  )}
                                   <Button
                                     type="button"
                                     variant="ghost"

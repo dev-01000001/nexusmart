@@ -42,6 +42,22 @@ export function safeKycContentTypeFromFilename(
   return "application/pdf";
 }
 
+/**
+ * F-03: PDFs must always download as `attachment` (never rendered inline on the app origin),
+ * while verified JPEG/PNG images remain `inline` unless `?download=1` is requested.
+ */
+export function resolveKycContentDisposition(
+  contentType: AllowedKycContentType,
+  filename: string,
+  opts?: { download?: boolean }
+): string {
+  const mode =
+    contentType === "application/pdf" || filename.endsWith(".pdf") || opts?.download
+      ? "attachment"
+      : "inline";
+  return `${mode}; filename="${filename}"`;
+}
+
 export function parseKycRouteParams(
   ownerId: string | null | undefined,
   filename: string | null | undefined
