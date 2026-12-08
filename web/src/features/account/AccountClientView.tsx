@@ -67,6 +67,7 @@ import { getOrderStatusInfo } from "./orderMeta";
 import { AccountAddressForm } from "./AccountAddressForm";
 import { AccountSecuritySections } from "./AccountSecuritySections";
 import {
+  EMAIL_CHANGED_LOGIN_HREF,
   PASSWORD_CHANGED_LOGIN_HREF,
   applyMarkReadLocally,
   buildMarkNotificationReadKeepaliveInit,
@@ -1578,13 +1579,9 @@ function AccountClientInner({
 
             <AccountSecuritySections
               currentEmail={profile.email}
-              onEmailUpdated={(nextEmail, updatedUser) => {
-                setProfile((prev) => ({ ...prev, email: nextEmail }));
-                if (updatedUser) {
-                  setUser(updatedUser);
-                } else if (sessionUser) {
-                  setUser({ ...sessionUser, email: nextEmail });
-                }
+              onEmailUpdated={() => {
+                setUser(null);
+                window.location.assign(EMAIL_CHANGED_LOGIN_HREF);
               }}
               onLogoutCurrent={async () => {
                 await logout("/login");

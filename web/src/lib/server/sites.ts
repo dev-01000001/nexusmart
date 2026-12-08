@@ -13,8 +13,10 @@ import type {
   GatewayProvince,
 } from "@/lib/gateway-types";
 import {
+  buildCategoryProductCounts,
   buildFlashSlots,
   extendCategoryIndexForShopProducts,
+  getCategoryAncestors,
   markFlashProducts,
   mergeCategories,
   mergeProducts,
@@ -22,6 +24,7 @@ import {
   mergeVouchers,
   pruneCategoryTreeForProducts,
   resolveSiteProductEntry,
+  type CategoryIndex,
   type GwCategory,
   type GwFlashSale,
   type GwProduct,
@@ -39,7 +42,14 @@ import {
   type SitePublicShopDTO,
 } from "@/lib/site/types";
 import { classifyHost, isTenantSiteHost, normalizeHostHeader } from "@/lib/site/host";
-import { selectRelatedSiteProducts } from "@/features/site/homeDiscovery";
+import {
+  enrichProductsWithLiveFlashSale,
+  selectRelatedSiteProducts,
+} from "@/features/site/homeDiscovery";
+import {
+  filterAndSortCatalogProducts,
+  type CatalogSortKey,
+} from "@/features/site/catalog/catalogHelpers";
 import { GATEWAY_TIMEOUT_MS, GATEWAY_URL, getSiteRootDomain } from "./config";
 import { GatewayError, logServer } from "./errors";
 import { gw } from "./gateway";
@@ -653,5 +663,332 @@ export async function loadPublicSiteProduct(
     initialReviews,
     activeShopDiscountBySkuId,
     provinces,
+  };
+}
+
+export interface ShopCatalogPageParams {
+  cat?: string;
+  q?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  minRatingX100?: number;
+  sort: CatalogSortKey;
+  page: number;
+  pageSize: number;
+  upToPage?: boolean;
+  includeMeta?: boolean;
+}
+
+export interface ShopCatalogPageResult {
+  items: Product[];
+  page: number;
+  pageSize: number;
+  total: number;
+  hasMore: boolean;
+  ratingFilterUnavailable: boolean;
+  categories: CategoryInfo[];
+  categoryCounts: Record<string, number>;
+  totalShopProducts: number;
+}
+
+interface SearchFacetProbeResponse {
+  total?: number;
+  category_facets?: Array<{ id?: string; name?: string; slug?: string; count?: number }> | null;
+}
+
+function extendCategoryIndexByRefs(
+  base: CategoryIndex,
+  gwCats: readonly GwCategory[],
+  targetRefs: ReadonlySet<string>
+): CategoryIndex {
+  if (targetRefs.size === 0 || gwCats.length === 0) return base;
+  const byId = new Map<string, GwCategory>();
+  const bySlug = new Map<string, GwCategory>();
+  for (const c of gwCats) {
+    if (c.id) byId.set(c.id, c);
+    if (c.slug) bySlug.set(c.slug, c);
+  }
+  const syntheticProducts: GwProduct[] = [];
+  for (const ref of targetRefs) {
+    const matched = byId.get(ref) ?? bySlug.get(ref);
+    if (matched) {
+      syntheticProducts.push({
+        id: `cat-ref-${matched.id}`,
+        shop_id: "",
+        category_id: matched.id,
+        name: "",
+        description: "",
+        images: [],
+        status: "APPROVED",
+        min_price_vnd: 0,
+        max_price_vnd: 0,
+        skus: [],
+      });
+    }
+  }
+  if (syntheticProducts.length === 0) return base;
+  return extendCategoryIndexForShopProducts(base, [...gwCats], syntheticProducts);
+}
+
+/**
+ * Server-paged storefront catalog loader for `/products` SSR and `GET /api/products` BFF.
+ * Uses gateway `/api/v1/products` server pagination & filtering (`shop_id`, `category_slug`,
+ * `keyword`, `min_price_vnd`, `max_price_vnd`, `sort_by`) instead of dumping 500 products.
+ * Applies bounded BFF post-filtering only when `minRatingX100` or `sort=rating_desc` is requested.
+ */
+export async function loadShopCatalogPage(
+  shop: Pick<SitePublicShopDTO, "id" | "name" | "description" | "status">,
+  params: ShopCatalogPageParams
+): Promise<ShopCatalogPageResult> {
+  const safePage = Math.max(1, Math.trunc(params.page || 1));
+  const safePageSize = Math.max(1, Math.min(48, Math.trunc(params.pageSize || 12)));
+  const needsBffRatingPass = Boolean(
+    (params.minRatingX100 ?? 0) > 0 || params.sort === "rating_desc"
+  );
+  const serverSort =
+    params.sort === "price_asc" || params.sort === "price_desc" || params.sort === "newest"
+      ? params.sort
+      : undefined;
+
+  const baseProductQuery = {
+    shop_id: shop.id,
+    category_slug: params.cat?.trim() || undefined,
+    keyword: params.q?.trim() || undefined,
+    min_price_vnd: params.minPrice,
+    max_price_vnd: params.maxPrice,
+    sort_by: serverSort,
+  };
+
+  const fetchProductsPromise = (async (): Promise<{ items: GwProduct[]; total: number }> => {
+    if (needsBffRatingPass) {
+      // ponytail: bounded BFF post-filter up to 200 items until Product ListProducts supports
+      // min_rating_x100 and sort_by=rating_desc natively on the backend.
+      const collected: GwProduct[] = [];
+      let totalFromServer = 0;
+      for (let p = 1; p <= 2; p += 1) {
+        const res = await gw<PagedProductsResponse>("/api/v1/products", {
+          auth: "none",
+          query: { ...baseProductQuery, page: p, page_size: 100 },
+        });
+        const rawBatch = res.items ?? [];
+        const batch = rawBatch.filter((item) => item.shop_id === shop.id);
+        collected.push(...batch);
+        totalFromServer = typeof res.total === "number" ? res.total : collected.length;
+        if (rawBatch.length < 100 || p * 100 >= totalFromServer) break;
+      }
+      return { items: collected, total: totalFromServer };
+    }
+
+    if (params.upToPage && safePage > 1) {
+      const pageCap = Math.min(safePage, 5);
+      const pages = Array.from({ length: pageCap }, (_, idx) => idx + 1);
+      const responses = await Promise.all(
+        pages.map((p) =>
+          gw<PagedProductsResponse>("/api/v1/products", {
+            auth: "none",
+            query: { ...baseProductQuery, page: p, page_size: safePageSize },
+          })
+        )
+      );
+      const seenIds = new Set<string>();
+      const merged: GwProduct[] = [];
+      let serverTotal = 0;
+      for (let i = 0; i < responses.length; i += 1) {
+        const r = responses[i];
+        if (i === 0 && typeof r.total === "number") {
+          serverTotal = r.total;
+        }
+        for (const item of r.items ?? []) {
+          if (item.shop_id !== shop.id || seenIds.has(item.id)) continue;
+          seenIds.add(item.id);
+          merged.push(item);
+        }
+      }
+      return { items: merged, total: Math.max(merged.length, serverTotal) };
+    }
+
+    const res = await gw<PagedProductsResponse>("/api/v1/products", {
+      auth: "none",
+      query: { ...baseProductQuery, page: safePage, page_size: safePageSize },
+    });
+    const rawBatch = res.items ?? [];
+    const batch = rawBatch.filter((item) => item.shop_id === shop.id);
+    const foreignDropped = rawBatch.length - batch.length;
+    const rawTotal = typeof res.total === "number" ? res.total : batch.length;
+    const total = Math.max(batch.length, rawTotal - Math.max(0, foreignDropped));
+    return { items: batch, total };
+  })();
+
+  const [catsRes, productsRes, liveFlashRes, facetRes] = await Promise.allSettled([
+    gw<{ categories?: GwCategory[] | null }>("/api/v1/categories", {
+      auth: "none",
+      revalidate: SITE_REVALIDATE_SECONDS,
+    }),
+    fetchProductsPromise,
+    loadShopLiveFlashSales(shop.id),
+    params.includeMeta
+      ? gw<SearchFacetProbeResponse>("/api/v1/search", {
+          auth: "none",
+          query: { shop_id: shop.id, page: 1, page_size: 1 },
+        })
+      : Promise.resolve(null),
+  ]);
+
+  if (productsRes.status === "rejected") {
+    throw productsRes.reason;
+  }
+
+  const gwCats = catsRes.status === "fulfilled" ? (catsRes.value.categories ?? []) : [];
+  const rawProducts = productsRes.value.items;
+  const gwShop: GwShop = {
+    id: shop.id,
+    name: shop.name || "Cửa hàng",
+    description: shop.description || "",
+    status: shop.status ?? "ACTIVE",
+  };
+  const shopProfile = mergeShops([gwShop], SHOPS)[0] ?? null;
+  const shopIdByBackend = new Map<string, string>();
+  if (shopProfile) {
+    shopIdByBackend.set(shop.id, shopProfile.id);
+  }
+
+  const facetRefs = new Set<string>();
+  const directFacetCountsBySlug = new Map<string, number>();
+  let totalShopProducts = productsRes.value.total;
+  const facetData = facetRes.status === "fulfilled" ? facetRes.value : null;
+  if (facetData) {
+    if (typeof facetData.total === "number" && Number.isFinite(facetData.total)) {
+      totalShopProducts = Math.max(0, Math.trunc(facetData.total));
+    }
+    for (const f of facetData.category_facets ?? []) {
+      const slug = (f.slug ?? "").trim();
+      const id = (f.id ?? "").trim();
+      const count =
+        typeof f.count === "number" && Number.isFinite(f.count)
+          ? Math.max(0, Math.trunc(f.count))
+          : 0;
+      if (id) facetRefs.add(id);
+      if (slug) {
+        facetRefs.add(slug);
+        if (count > 0) directFacetCountsBySlug.set(slug, count);
+      }
+    }
+  }
+  if (params.cat?.trim()) {
+    facetRefs.add(params.cat.trim());
+  }
+
+  let categoryIndex = extendCategoryIndexForShopProducts(
+    mergeCategories(gwCats, CATEGORIES),
+    gwCats,
+    rawProducts
+  );
+  categoryIndex = extendCategoryIndexByRefs(categoryIndex, gwCats, facetRefs);
+
+  const mergeCtx: ProductMergeContext = {
+    content: PRODUCTS,
+    categories: categoryIndex,
+    shopIdByBackend,
+  };
+  const targetShopKey = shopProfile?.id ?? shop.id;
+  const mergedProducts = mergeProducts(rawProducts, mergeCtx).filter(
+    (p) => p.shopId === targetShopKey
+  );
+
+  const nowMs = Date.now();
+  const liveFlash =
+    liveFlashRes.status === "fulfilled" ? liveFlashRes.value : { ok: false as const, sales: [] };
+  const liveFlashSlots =
+    liveFlash.ok && liveFlash.sales.length > 0
+      ? buildFlashSlots(liveFlash.sales, mergedProducts, nowMs)
+      : [];
+  const enrichedProducts =
+    liveFlashSlots.length > 0
+      ? enrichProductsWithLiveFlashSale(mergedProducts, liveFlashSlots, nowMs)
+      : mergedProducts;
+
+  let items: Product[];
+  let total: number;
+  let hasMore: boolean;
+  let ratingFilterUnavailable = false;
+
+  if (needsBffRatingPass) {
+    const filtered = filterAndSortCatalogProducts(enrichedProducts, {
+      minRatingX100: params.minRatingX100,
+      sort: params.sort,
+    });
+    ratingFilterUnavailable = filtered.ratingFilterUnavailable;
+    total = filtered.items.length;
+    const end = safePage * safePageSize;
+    const start = params.upToPage ? 0 : (safePage - 1) * safePageSize;
+    items = filtered.items.slice(start, end);
+    hasMore = end < total;
+  } else {
+    items = enrichedProducts;
+    total = productsRes.value.total;
+    hasMore = safePage * safePageSize < total && items.length > 0;
+  }
+
+  let categories: CategoryInfo[] = [];
+  const categoryCounts: Record<string, number> = {};
+  if (params.includeMeta) {
+    if (directFacetCountsBySlug.size > 0) {
+      const rolled = new Map<string, number>();
+      const keptSlugs = new Set<string>();
+      for (const [slug, count] of directFacetCountsBySlug.entries()) {
+        const ancestors = getCategoryAncestors(categoryIndex.categories, slug);
+        if (ancestors.length > 0) {
+          for (const anc of ancestors) {
+            keptSlugs.add(anc.slug);
+            rolled.set(anc.slug, (rolled.get(anc.slug) ?? 0) + count);
+          }
+        } else {
+          keptSlugs.add(slug);
+          rolled.set(slug, (rolled.get(slug) ?? 0) + count);
+        }
+      }
+      if (params.cat?.trim()) {
+        for (const anc of getCategoryAncestors(categoryIndex.categories, params.cat.trim())) {
+          keptSlugs.add(anc.slug);
+        }
+      }
+      categories = categoryIndex.categories
+        .filter((c) => keptSlugs.has(c.slug))
+        .map((c) => {
+          if (c.parentSlug && keptSlugs.has(c.parentSlug) && c.parentSlug !== c.slug) return c;
+          if (!c.parentSlug) return c;
+          const copy: CategoryInfo = { ...c };
+          delete copy.parentSlug;
+          return copy;
+        });
+      for (const [slug, count] of rolled.entries()) {
+        categoryCounts[slug] = count;
+      }
+    } else {
+      const pruned = pruneCategoryTreeForProducts(categoryIndex.categories, enrichedProducts);
+      const keptSlugs = new Set(pruned.map((c) => c.slug));
+      if (params.cat?.trim()) {
+        for (const anc of getCategoryAncestors(categoryIndex.categories, params.cat.trim())) {
+          keptSlugs.add(anc.slug);
+        }
+      }
+      categories = categoryIndex.categories.filter((c) => keptSlugs.has(c.slug));
+      const fallbackCounts = buildCategoryProductCounts(categories, enrichedProducts);
+      for (const [slug, count] of fallbackCounts.entries()) {
+        categoryCounts[slug] = count;
+      }
+    }
+  }
+
+  return {
+    items,
+    page: safePage,
+    pageSize: safePageSize,
+    total,
+    hasMore,
+    ratingFilterUnavailable,
+    categories,
+    categoryCounts,
+    totalShopProducts: Math.max(totalShopProducts, total),
   };
 }

@@ -1041,6 +1041,8 @@ export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MIN_LENGTH_MESSAGE = "Mật khẩu cần tối thiểu 8 ký tự.";
 export const PASSWORD_CHANGED_LOGIN_HREF = "/login?passwordChanged=1";
 export const PASSWORD_CHANGED_NOTICE = "Đã đổi mật khẩu. Vui lòng đăng nhập lại.";
+export const EMAIL_CHANGED_LOGIN_HREF = "/login?emailChanged=1";
+export const EMAIL_CHANGED_NOTICE = "Email đã đổi, vui lòng đăng nhập lại bằng email mới.";
 
 export interface PasswordStrength {
   score: number;

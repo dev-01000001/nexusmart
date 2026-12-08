@@ -28,6 +28,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EMAIL_CHANGED_NOTICE } from "./accountTypes";
 import {
   maskSessionIp,
   parseUserAgentSummary,
@@ -154,16 +155,17 @@ export function AccountSecuritySections({
 
     setVerifyingEmailOtp(true);
     setEmailFeedback(null);
+    let navigating = false;
     try {
-      const res = await api<{ verified?: boolean; user?: SessionUser | null }>(
-        "/api/users/me/email/verify",
-        {
-          method: "POST",
-          body: { new_email: validated.email, otp: cleanOtp },
-        }
-      );
+      const res = await api<{
+        verified?: boolean;
+        reauth_required?: boolean;
+        user?: SessionUser | null;
+      }>("/api/users/me/email/verify", {
+        method: "POST",
+        body: { new_email: validated.email, otp: cleanOtp },
+      });
       const nextEmail = res.user?.email || validated.email;
-      onEmailUpdated(nextEmail, res.user ?? null);
       setNewEmailInput("");
       setCurrentPasswordForEmail("");
       setEmailOtpCode("");
@@ -172,9 +174,11 @@ export function AccountSecuritySections({
       setEmailExpiresSec(0);
       setEmailFeedback({
         ok: true,
-        message: `Địa chỉ email tài khoản đã được cập nhật sang ${nextEmail}.`,
+        message: EMAIL_CHANGED_NOTICE,
       });
-      showToast("Đã cập nhật địa chỉ email tài khoản.");
+      showToast(EMAIL_CHANGED_NOTICE);
+      navigating = true;
+      onEmailUpdated(nextEmail, res.user ?? null);
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -182,7 +186,9 @@ export function AccountSecuritySections({
           : "Mã OTP không chính xác hoặc đã hết hạn. Vui lòng thử lại.";
       setEmailFeedback({ ok: false, message: msg });
     } finally {
-      setVerifyingEmailOtp(false);
+      if (!navigating) {
+        setVerifyingEmailOtp(false);
+      }
     }
   };
 

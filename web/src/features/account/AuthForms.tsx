@@ -16,6 +16,7 @@ import { ApiError, api } from "@/lib/api";
 import { parseOptionalVietnamesePhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import {
+  EMAIL_CHANGED_NOTICE,
   PASSWORD_CHANGED_NOTICE,
   PASSWORD_MIN_LENGTH,
   PASSWORD_MIN_LENGTH_MESSAGE,
@@ -90,6 +91,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
   const verifiedNotice = searchParams.get("verified") === "1";
   const resetNotice = searchParams.get("reset") === "1";
   const passwordChangedNotice = searchParams.get("passwordChanged") === "1";
+  const emailChangedNotice = searchParams.get("emailChanged") === "1";
   const expiredParam = searchParams.get("expired") === "1";
 
   useEffect(() => {
@@ -212,6 +214,12 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
         <Alert role="status" className="border-border bg-badge-success-bg/40 shadow-none">
           <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
           <AlertDescription className="text-foreground">{PASSWORD_CHANGED_NOTICE}</AlertDescription>
+        </Alert>
+      )}
+      {emailChangedNotice && (
+        <Alert role="status" className="border-border bg-badge-success-bg/40 shadow-none">
+          <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
+          <AlertDescription className="text-foreground">{EMAIL_CHANGED_NOTICE}</AlertDescription>
         </Alert>
       )}
       {expiredParam && !isAuthenticated && (

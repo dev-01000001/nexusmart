@@ -29,14 +29,19 @@ export const POST = apiRoute(
       });
     }
 
+    const store = await cookies();
+    const initialRefresh = store.get(REFRESH_COOKIE)?.value;
+
     const res = await gw<GatewayChangePasswordResponse>("/api/v1/users/me/password", {
       method: "POST",
       body: parsed.payload,
     });
 
-    const store = await cookies();
-    const refresh = store.get(REFRESH_COOKIE)?.value;
-    await invalidateRefreshCache(refresh);
+    const latestRefresh = store.get(REFRESH_COOKIE)?.value || initialRefresh;
+    await invalidateRefreshCache(initialRefresh);
+    if (latestRefresh && latestRefresh !== initialRefresh) {
+      await invalidateRefreshCache(latestRefresh);
+    }
     clearAuthCookies(store);
 
     return Response.json(

@@ -102,6 +102,8 @@ export interface ChatConversationDTO {
   last_message_preview: string;
   last_message_sender_role: string;
   last_message_at: string;
+  buyer_last_read_seq?: number;
+  seller_last_read_seq?: number;
   unread_count: number;
   created_at: string;
   updated_at: string;
@@ -128,6 +130,7 @@ export type WsIncomingEvent =
       type: "read";
       conversation_id: string;
       reader_id: string;
+      reader_role?: ChatSenderRole;
       last_read_seq?: number;
       message_id?: string;
     }
@@ -303,6 +306,16 @@ export function normalizeConversation(raw: unknown): ChatConversationDTO | null 
     readIsoTimestamp(raw.last_message_at ?? raw.lastMessageAt ?? lastMsgObj?.created_at) ||
     updatedAt;
   const unreadCount = Math.max(0, readNum(raw.unread_count ?? raw.unreadCount ?? raw.unread, 0));
+  const rawBuyerRead = raw.buyer_last_read_seq ?? raw.buyerLastReadSeq;
+  const rawSellerRead = raw.seller_last_read_seq ?? raw.sellerLastReadSeq;
+  const hasBuyerRead =
+    typeof rawBuyerRead === "number" ||
+    (typeof rawBuyerRead === "string" && rawBuyerRead.trim() !== "");
+  const hasSellerRead =
+    typeof rawSellerRead === "number" ||
+    (typeof rawSellerRead === "string" && rawSellerRead.trim() !== "");
+  const buyerLastReadSeq = hasBuyerRead ? Math.max(0, readNum(rawBuyerRead, 0)) : undefined;
+  const sellerLastReadSeq = hasSellerRead ? Math.max(0, readNum(rawSellerRead, 0)) : undefined;
 
   return {
     id,
@@ -316,6 +329,8 @@ export function normalizeConversation(raw: unknown): ChatConversationDTO | null 
     last_message_preview: lastMessagePreview,
     last_message_sender_role: lastMessageSenderRole,
     last_message_at: lastMessageAt,
+    ...(buyerLastReadSeq !== undefined ? { buyer_last_read_seq: buyerLastReadSeq } : {}),
+    ...(sellerLastReadSeq !== undefined ? { seller_last_read_seq: sellerLastReadSeq } : {}),
     unread_count: unreadCount,
     created_at: createdAt,
     updated_at: updatedAt,
@@ -693,15 +708,17 @@ export function parseWsIncomingEvent(raw: unknown): WsIncomingEvent | null {
     };
   }
 
-  if (type === "read") {
+  if (type === "read" || type === "read_receipt") {
     const convId = readStr(obj.conversation_id ?? obj.conversationId).trim();
     if (!convId) return null;
     const seq = readNum(obj.last_read_seq ?? obj.lastReadSeq, 0);
     const msgId = readStr(obj.message_id ?? obj.messageId).trim() || undefined;
+    const readerRole = normalizeSenderRole(obj.reader_role ?? obj.readerRole);
     return {
       type: "read",
       conversation_id: convId,
-      reader_id: readStr(obj.reader_id ?? obj.user_id ?? obj.sender_id).trim(),
+      reader_id: readStr(obj.reader_id ?? obj.readerId ?? obj.user_id ?? obj.sender_id).trim(),
+      ...(readerRole ? { reader_role: readerRole } : {}),
       ...(seq > 0 ? { last_read_seq: seq } : {}),
       ...(msgId ? { message_id: msgId } : {}),
     };
@@ -792,4 +809,189 @@ export function parseOrderRefCard(msg: ChatMessageDTO): { label: string; orderCo
     codeFromMeta || (bodyWithoutPrefix.startsWith("NM-") ? bodyWithoutPrefix : "") || msg.ref_id;
   const label = msg.body || `Đơn hàng ${orderCode}`;
   return { label, orderCode };
+}
+
+export interface ChatMarkReadPayload {
+  last_read_seq?: number;
+  message_id?: string;
+}
+
+/**
+ * Validates optional JSON body for `POST /api/chat/conversations/[id]/read`.
+ * Empty body is accepted (backend advances cursor to the conversation's latest seq).
+ */
+export function parseOptionalChatMarkReadBody(
+  rawBody: Uint8Array | string
+): ValidationResult<ChatMarkReadPayload> {
+  const text =
+    typeof rawBody === "string" ? rawBody.trim() : new TextDecoder().decode(rawBody).trim();
+  if (!text) {
+    return { ok: true, value: {} };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return {
+      ok: false,
+      code: "INVALID_READ_PAYLOAD",
+      message: "Dữ liệu đánh dấu đã đọc không hợp lệ.",
+    };
+  }
+  if (!isRecord(parsed)) {
+    return {
+      ok: false,
+      code: "INVALID_READ_PAYLOAD",
+      message: "Dữ liệu đánh dấu đã đọc không hợp lệ.",
+    };
+  }
+  const out: ChatMarkReadPayload = {};
+  if (parsed.last_read_seq !== undefined && parsed.last_read_seq !== null) {
+    if (
+      typeof parsed.last_read_seq !== "number" ||
+      !Number.isSafeInteger(parsed.last_read_seq) ||
+      parsed.last_read_seq < 0
+    ) {
+      return {
+        ok: false,
+        code: "INVALID_READ_PAYLOAD",
+        message: "Dữ liệu đánh dấu đã đọc không hợp lệ.",
+      };
+    }
+    if (parsed.last_read_seq > 0) {
+      out.last_read_seq = parsed.last_read_seq;
+    }
+  }
+  if (parsed.message_id !== undefined && parsed.message_id !== null) {
+    if (typeof parsed.message_id !== "string" || parsed.message_id.trim().length > 128) {
+      return {
+        ok: false,
+        code: "INVALID_READ_PAYLOAD",
+        message: "Dữ liệu đánh dấu đã đọc không hợp lệ.",
+      };
+    }
+    const cleanId = parsed.message_id.trim();
+    if (cleanId) {
+      out.message_id = cleanId;
+    }
+  }
+  return { ok: true, value: out };
+}
+
+/**
+ * Monotonically advances the peer's read cursor when a WS `read_receipt`/`read` event
+ * comes from the counterparty (ignoring self-echo read receipts).
+ */
+export function applyReadReceiptCursor(input: {
+  currentPeerLastReadSeq: number;
+  event: Extract<WsIncomingEvent, { type: "read" }>;
+  viewerRole: "buyer" | "seller";
+  viewerUserId?: string;
+}): number {
+  const current = Math.max(0, Math.trunc(input.currentPeerLastReadSeq || 0));
+  const seq =
+    typeof input.event.last_read_seq === "number" ? Math.trunc(input.event.last_read_seq) : 0;
+  if (seq <= current) return current;
+
+  const readerRole = input.event.reader_role;
+  if (readerRole) {
+    if (readerRole === input.viewerRole) return current;
+    return seq;
+  }
+  const readerId = (input.event.reader_id ?? "").trim();
+  const viewerId = (input.viewerUserId ?? "").trim();
+  if (readerId && viewerId && readerId === viewerId) {
+    return current;
+  }
+  return seq;
+}
+
+/**
+ * Returns the ID of the latest own message already seen by the peer (`seq <= peerLastReadSeq`),
+ * or `null` when no own message has been seen yet.
+ */
+export function resolveLastSeenOwnMessageId(
+  messages: readonly ChatMessageDTO[],
+  opts: {
+    peerLastReadSeq: number;
+    isOwnMessage: (msg: ChatMessageDTO) => boolean;
+  }
+): string | null {
+  const cursor = Math.max(0, Math.trunc(opts.peerLastReadSeq || 0));
+  if (cursor <= 0) return null;
+  let latestId: string | null = null;
+  let latestSeq = 0;
+  for (const msg of messages) {
+    if (!opts.isOwnMessage(msg)) continue;
+    const seq = typeof msg.seq === "number" ? Math.trunc(msg.seq) : 0;
+    if (seq > 0 && seq <= cursor && seq >= latestSeq) {
+      latestSeq = seq;
+      latestId = msg.id;
+    }
+  }
+  return latestId;
+}
+
+export interface MarkReadTargetDecision {
+  shouldMarkRead: boolean;
+  lastReadSeq: number;
+  messageId?: string;
+}
+
+/**
+ * Determines whether opening or syncing a conversation should call mark-read to clear unread
+ * messages received while offline (advancing monotonically past `lastMarkedSeq`).
+ */
+export function resolveMarkReadTarget(input: {
+  messages: readonly ChatMessageDTO[];
+  conversation?: Pick<
+    ChatConversationDTO,
+    "unread_count" | "buyer_last_read_seq" | "seller_last_read_seq" | "last_message_seq"
+  > | null;
+  viewerRole: "buyer" | "seller";
+  viewerUserId?: string;
+  lastMarkedSeq: number;
+}): MarkReadTargetDecision {
+  const convReadSeq =
+    input.viewerRole === "buyer"
+      ? (input.conversation?.buyer_last_read_seq ?? 0)
+      : (input.conversation?.seller_last_read_seq ?? 0);
+  const floorSeq = Math.max(0, Math.trunc(input.lastMarkedSeq || 0), Math.trunc(convReadSeq || 0));
+
+  let maxIncomingSeq = 0;
+  let maxIncomingMsgId: string | undefined;
+  for (const msg of input.messages) {
+    const isSelf =
+      msg.sender_role === input.viewerRole ||
+      (!msg.sender_role && Boolean(input.viewerUserId && msg.sender_id === input.viewerUserId));
+    if (isSelf) continue;
+    const seq = typeof msg.seq === "number" ? Math.trunc(msg.seq) : 0;
+    if (seq > maxIncomingSeq) {
+      maxIncomingSeq = seq;
+      maxIncomingMsgId = msg.id.startsWith("cli-") ? undefined : msg.id;
+    }
+  }
+
+  if (maxIncomingSeq > floorSeq) {
+    return {
+      shouldMarkRead: true,
+      lastReadSeq: maxIncomingSeq,
+      ...(maxIncomingMsgId ? { messageId: maxIncomingMsgId } : {}),
+    };
+  }
+
+  const unreadCount = Math.max(0, Math.trunc(input.conversation?.unread_count ?? 0));
+  if (unreadCount > 0) {
+    const convLastSeq = Math.max(0, Math.trunc(input.conversation?.last_message_seq ?? 0));
+    const targetSeq = Math.max(maxIncomingSeq, convLastSeq);
+    if (targetSeq > floorSeq || targetSeq === 0) {
+      return {
+        shouldMarkRead: true,
+        lastReadSeq: targetSeq,
+        ...(maxIncomingMsgId ? { messageId: maxIncomingMsgId } : {}),
+      };
+    }
+  }
+
+  return { shouldMarkRead: false, lastReadSeq: floorSeq };
 }

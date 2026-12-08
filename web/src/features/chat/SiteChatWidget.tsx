@@ -15,12 +15,15 @@ import { cn } from "@/lib/utils";
 import { createChatSocketManager, type ChatSocketManager } from "./chatClient";
 import {
   OPEN_SITE_CHAT_EVENT,
+  applyReadReceiptCursor,
   detectOffPlatformContact,
   mergeMessages,
   normalizeConversation,
   normalizeMessage,
   parseOrderRefCard,
   parseProductRefCard,
+  resolveLastSeenOwnMessageId,
+  resolveMarkReadTarget,
   validateOutgoingMessage,
   type ChatConnectionStatus,
   type ChatConversationDTO,
@@ -113,10 +116,12 @@ export function SiteChatWidget({
   const [imagePanelOpen, setImagePanelOpen] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
   const [connStatus, setConnStatus] = useState<ChatConnectionStatus>("idle");
+  const [sellerLastReadSeq, setSellerLastReadSeq] = useState<number>(0);
 
   const socketRef = useRef<ChatSocketManager | null>(null);
   const conversationIdRef = useRef<string>(conversationId);
   const lastServerMsgIdRef = useRef<string>("");
+  const buyerMarkedReadSeqRef = useRef<number>(0);
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -204,16 +209,94 @@ export function SiteChatWidget({
     listEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [effectiveOpen, messages.length]);
 
-  const fetchMessages = useCallback(async (convId: string, afterId?: string) => {
-    const query = afterId ? `?after=${encodeURIComponent(afterId)}` : "?limit=50";
-    const res = await api<MessagesApiResponse>(
-      `/api/chat/conversations/${encodeURIComponent(convId)}/messages${query}`
-    );
-    const parsed = (res.messages ?? [])
-      .map((item) => normalizeMessage(item))
-      .filter((m): m is ChatMessageDTO => m !== null);
-    setMessages((prev) => (afterId ? mergeMessages(prev, parsed) : mergeMessages([], parsed)));
-  }, []);
+  const markConversationRead = useCallback(
+    async (convId: string, lastReadSeq?: number, messageId?: string) => {
+      const cleanId = convId.trim();
+      if (!cleanId) return;
+      const body: Record<string, unknown> = {};
+      if (typeof lastReadSeq === "number" && lastReadSeq > 0) {
+        body.last_read_seq = Math.trunc(lastReadSeq);
+      }
+      if (messageId && !messageId.startsWith("cli-")) {
+        body.message_id = messageId;
+      }
+      try {
+        const res = await api<{ last_read_seq?: number }>(
+          `/api/chat/conversations/${encodeURIComponent(cleanId)}/read`,
+          {
+            method: "POST",
+            body,
+          }
+        );
+        const serverSeq = typeof res.last_read_seq === "number" ? Math.trunc(res.last_read_seq) : 0;
+        const requestedSeq = typeof lastReadSeq === "number" ? Math.trunc(lastReadSeq) : 0;
+        buyerMarkedReadSeqRef.current = Math.max(
+          buyerMarkedReadSeqRef.current,
+          serverSeq,
+          requestedSeq
+        );
+      } catch {
+        // Fallback to WS read frame when REST mark-read fails transiently.
+        if (socketRef.current?.sendRead(cleanId, lastReadSeq, messageId)) {
+          buyerMarkedReadSeqRef.current = Math.max(
+            buyerMarkedReadSeqRef.current,
+            typeof lastReadSeq === "number" ? Math.trunc(lastReadSeq) : 0
+          );
+        }
+      }
+    },
+    []
+  );
+
+  const fetchMessages = useCallback(
+    async (
+      convId: string,
+      afterId?: string
+    ): Promise<{ conversation: ChatConversationDTO | null; messages: ChatMessageDTO[] }> => {
+      const query = afterId ? `?after=${encodeURIComponent(afterId)}` : "?limit=50";
+      const res = await api<MessagesApiResponse>(
+        `/api/chat/conversations/${encodeURIComponent(convId)}/messages${query}`
+      );
+      const conv = normalizeConversation(res.conversation);
+      if (conv) {
+        if (typeof conv.seller_last_read_seq === "number") {
+          const nextSellerRead = conv.seller_last_read_seq;
+          setSellerLastReadSeq((prev) => Math.max(prev, nextSellerRead));
+        }
+        if (typeof conv.buyer_last_read_seq === "number") {
+          buyerMarkedReadSeqRef.current = Math.max(
+            buyerMarkedReadSeqRef.current,
+            conv.buyer_last_read_seq
+          );
+        }
+      }
+      const parsed = (res.messages ?? [])
+        .map((item) => normalizeMessage(item))
+        .filter((m): m is ChatMessageDTO => m !== null);
+      setMessages((prev) => (afterId ? mergeMessages(prev, parsed) : mergeMessages([], parsed)));
+      return { conversation: conv, messages: parsed };
+    },
+    []
+  );
+
+  const syncMarkReadIfNeeded = useCallback(
+    async (
+      convId: string,
+      fetched: { conversation: ChatConversationDTO | null; messages: ChatMessageDTO[] }
+    ) => {
+      const target = resolveMarkReadTarget({
+        messages: fetched.messages,
+        conversation: fetched.conversation,
+        viewerRole: "buyer",
+        viewerUserId: user?.id,
+        lastMarkedSeq: buyerMarkedReadSeqRef.current,
+      });
+      if (target.shouldMarkRead) {
+        await markConversationRead(convId, target.lastReadSeq || undefined, target.messageId);
+      }
+    },
+    [markConversationRead, user?.id]
+  );
 
   const loadedConvIdRef = useRef<string>("");
 
@@ -222,12 +305,19 @@ export function SiteChatWidget({
       if (!isAuthenticated) return;
       const existingId = conversationIdRef.current.trim();
       if (!opts.force && existingId && loadedConvIdRef.current === existingId) {
+        try {
+          const fetched = await fetchMessages(existingId, lastServerMsgIdRef.current || undefined);
+          await syncMarkReadIfNeeded(existingId, fetched);
+        } catch {
+          // Keep currently rendered conversation on silent reopen catch-up failure.
+        }
         return;
       }
       setLoading(true);
       setLoadError(null);
       try {
         let targetId = existingId;
+        let initialConv: ChatConversationDTO | null = null;
         if (!targetId) {
           const created = await api<ConversationApiResponse>("/api/chat/conversations", {
             method: "POST",
@@ -237,12 +327,19 @@ export function SiteChatWidget({
           if (!conv) {
             throw new Error("Không thể khởi tạo cuộc trò chuyện.");
           }
+          initialConv = conv;
           targetId = conv.id;
           conversationIdRef.current = targetId;
           setConversationId(targetId);
+          setSellerLastReadSeq(conv.seller_last_read_seq ?? 0);
+          buyerMarkedReadSeqRef.current = conv.buyer_last_read_seq ?? 0;
         }
-        await fetchMessages(targetId);
+        const fetched = await fetchMessages(targetId);
         loadedConvIdRef.current = targetId;
+        await syncMarkReadIfNeeded(targetId, {
+          conversation: fetched.conversation ?? initialConv,
+          messages: fetched.messages,
+        });
       } catch (err) {
         setLoadError(
           err instanceof ApiError
@@ -253,7 +350,7 @@ export function SiteChatWidget({
         setLoading(false);
       }
     },
-    [fetchMessages, isAuthenticated]
+    [fetchMessages, isAuthenticated, syncMarkReadIfNeeded]
   );
 
   // Load conversation & history when widget opens for a signed-in buyer.
@@ -276,9 +373,30 @@ export function SiteChatWidget({
       if (ev.type === "message") {
         if (ev.conversation_id && ev.conversation_id !== activeId) return;
         setMessages((prev) => mergeMessages(prev, [ev.message]));
-        if (user && ev.message.sender_id && ev.message.sender_id !== user.id) {
-          socketRef.current?.sendRead(activeId, ev.message.seq, ev.message.id);
+        const isPeerMessage =
+          ev.message.sender_role !== "buyer" &&
+          (!user || !ev.message.sender_id || ev.message.sender_id !== user.id);
+        if (isPeerMessage) {
+          const sentWsRead = socketRef.current?.sendRead(activeId, ev.message.seq, ev.message.id);
+          if (sentWsRead) {
+            buyerMarkedReadSeqRef.current = Math.max(
+              buyerMarkedReadSeqRef.current,
+              ev.message.seq ?? 0
+            );
+          } else {
+            void markConversationRead(activeId, ev.message.seq, ev.message.id);
+          }
         }
+      } else if (ev.type === "read") {
+        if (ev.conversation_id && ev.conversation_id !== activeId) return;
+        setSellerLastReadSeq((prev) =>
+          applyReadReceiptCursor({
+            currentPeerLastReadSeq: prev,
+            event: ev,
+            viewerRole: "buyer",
+            viewerUserId: user?.id,
+          })
+        );
       } else if (ev.type === "ack") {
         if (ev.conversation_id && ev.conversation_id !== activeId) return;
         if (ev.message) {
@@ -305,7 +423,8 @@ export function SiteChatWidget({
         const activeId = conversationIdRef.current;
         if (!activeId) return;
         try {
-          await fetchMessages(activeId, lastServerMsgIdRef.current || undefined);
+          const fetched = await fetchMessages(activeId, lastServerMsgIdRef.current || undefined);
+          await syncMarkReadIfNeeded(activeId, fetched);
         } catch {
           // Silent catch-up retry on next sync
         }
@@ -320,7 +439,15 @@ export function SiteChatWidget({
         socketRef.current = null;
       }
     };
-  }, [effectiveOpen, isAuthenticated, conversationId, fetchMessages, user]);
+  }, [
+    effectiveOpen,
+    isAuthenticated,
+    conversationId,
+    fetchMessages,
+    markConversationRead,
+    syncMarkReadIfNeeded,
+    user,
+  ]);
 
   const offPlatformCheck = useMemo(() => detectOffPlatformContact(draft), [draft]);
 
@@ -457,11 +584,23 @@ export function SiteChatWidget({
   const statusInfo = connectionStatusMeta(connStatus);
   const safeContextImage = sanitizeSafeUrl(productContext?.image);
 
-  const isOwnMessage = (msg: ChatMessageDTO): boolean => {
-    if (msg.sender_role === "buyer") return true;
-    if (msg.sender_role === "seller" || msg.sender_role === "system") return false;
-    return Boolean(user && msg.sender_id === user.id);
-  };
+  const isOwnMessage = useCallback(
+    (msg: ChatMessageDTO): boolean => {
+      if (msg.sender_role === "buyer") return true;
+      if (msg.sender_role === "seller" || msg.sender_role === "system") return false;
+      return Boolean(user && msg.sender_id === user.id);
+    },
+    [user]
+  );
+
+  const lastSeenOwnMessageId = useMemo(
+    () =>
+      resolveLastSeenOwnMessageId(messages, {
+        peerLastReadSeq: sellerLastReadSeq,
+        isOwnMessage,
+      }),
+    [messages, sellerLastReadSeq, isOwnMessage]
+  );
 
   return (
     <div
@@ -746,6 +885,7 @@ export function SiteChatWidget({
                         <span className="px-1 text-[11px] text-muted-foreground tabular-nums">
                           {msg.is_auto_reply ? "Tự động, " : ""}
                           {formatDateTimeVi(msg.created_at)}
+                          {own && msg.id === lastSeenOwnMessageId ? " · Đã xem" : ""}
                         </span>
                       </div>
                     );

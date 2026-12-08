@@ -1,7 +1,10 @@
+import { cookies } from "next/headers";
+import { REFRESH_COOKIE } from "@/lib/server/config";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { assertSessionCookie, type GatewayUser, toSessionUser } from "@/lib/server/session";
+import { clearAuthCookies, invalidateRefreshCache } from "@/lib/server/tokens";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +18,9 @@ export const POST = apiRoute(
       throw new GatewayError("invalid", "INVALID_ARGUMENT");
     }
 
+    const store = await cookies();
+    const initialRefresh = store.get(REFRESH_COOKIE)?.value;
+
     const data = await gw<{ verified?: boolean; user?: GatewayUser | null }>(
       "/api/v1/users/me/email/verify",
       {
@@ -23,9 +29,20 @@ export const POST = apiRoute(
       }
     );
 
+    const verified = Boolean(data?.verified ?? true);
+    if (verified) {
+      const latestRefresh = store.get(REFRESH_COOKIE)?.value || initialRefresh;
+      await invalidateRefreshCache(initialRefresh);
+      if (latestRefresh && latestRefresh !== initialRefresh) {
+        await invalidateRefreshCache(latestRefresh);
+      }
+      clearAuthCookies(store);
+    }
+
     return Response.json(
       {
-        verified: Boolean(data?.verified ?? true),
+        verified,
+        reauth_required: verified,
         user: data?.user?.id ? toSessionUser(data.user) : null,
       },
       { headers: { "Cache-Control": "no-store" } }

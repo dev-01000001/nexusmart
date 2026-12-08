@@ -44,12 +44,14 @@ import {
   resolveSpellingSuggestion,
   runFallbackProductSearch,
   sanitizeSearchImageUrl,
+  selectPopularSearchProducts,
   SEARCH_PRICE_PRESETS,
   SEARCH_RATING_OPTIONS,
   SEARCH_SORT_LABELS,
   VALID_SEARCH_SORTS,
   type NormalizedSearchResponse,
   type SearchFacetBucket,
+  type SearchResultItem,
   type SearchSort,
   type SiteSearchResultsProps,
 } from "./searchTypes";
@@ -75,6 +77,125 @@ function buildPageNumbers(current: number, total: number): Array<number | "ellip
   if (end < total - 1) pages.push("ellipsis");
   pages.push(total);
   return pages;
+}
+
+function renderSearchProductCard(item: SearchResultItem, idx: number, isWide: boolean) {
+  const href = `/products/${encodeURIComponent(item.slug || item.id)}`;
+  const primaryImg = sanitizeSearchImageUrl(item.image) || FALLBACK_IMAGE;
+  const secondaryImg =
+    item.images.map(sanitizeSearchImageUrl).find((u) => u && u !== primaryImg) || null;
+  const hasDiscount = hasValidCompareAtPrice(
+    item.priceVnd,
+    item.originalPriceVnd,
+    item.maxPriceVnd
+  );
+  const stockNotice = !item.inStock
+    ? "Hết hàng"
+    : item.totalStock > 0 && item.totalStock <= 5
+      ? `Còn ${formatInt(item.totalStock)}`
+      : "";
+
+  return (
+    <article
+      key={item.id}
+      className={cn(
+        "group min-w-0",
+        isWide
+          ? "grid grid-cols-1 items-center gap-5 rounded-lg border border-border bg-card p-4 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8 md:p-5"
+          : "flex flex-col bg-transparent"
+      )}
+      data-has-hover={secondaryImg ? "true" : "false"}
+    >
+      <Link
+        href={href}
+        className={cn(
+          "relative block w-full overflow-hidden rounded-lg bg-muted",
+          isWide ? "aspect-[4/3]" : "aspect-[3/4]"
+        )}
+        tabIndex={-1}
+        aria-hidden="true"
+      >
+        <img
+          src={primaryImg}
+          alt={item.name}
+          width={896}
+          height={1200}
+          loading={idx < 4 ? "eager" : "lazy"}
+          className={cn(
+            "absolute inset-0 block size-full object-cover object-[center_16%] transition-all duration-300 ease-out",
+            secondaryImg
+              ? "group-hover:opacity-0 group-focus-within:opacity-0"
+              : "group-hover:scale-[1.035]"
+          )}
+        />
+        {secondaryImg && (
+          <img
+            src={secondaryImg}
+            alt=""
+            aria-hidden="true"
+            width={896}
+            height={1200}
+            loading="lazy"
+            className="absolute inset-0 block size-full scale-[1.035] object-cover object-[center_16%] opacity-0 transition-all duration-300 ease-out group-hover:scale-[1.015] group-hover:opacity-100 group-focus-within:scale-[1.015] group-focus-within:opacity-100"
+          />
+        )}
+        {(item.isFlashSale || (hasDiscount && item.originalPriceVnd)) && (
+          <div className="pointer-events-none absolute top-2.5 left-2.5 z-10">
+            {item.isFlashSale ? (
+              <Badge variant="warning" className="rounded-sm px-2 py-0.5 text-[11px] font-semibold">
+                Flash Sale một số phân loại
+              </Badge>
+            ) : item.originalPriceVnd ? (
+              <Badge
+                variant="default"
+                className="rounded-sm px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+              >
+                {formatDiscountPercent(item.originalPriceVnd, item.priceVnd)}
+              </Badge>
+            ) : null}
+          </div>
+        )}
+      </Link>
+
+      <div
+        className={cn("flex min-w-0 flex-1 flex-col gap-1.5", isWide ? "p-1" : "px-0.5 pt-3 pb-1")}
+      >
+        {isWide && item.description && (
+          <p className="line-clamp-2 text-sm leading-5 text-muted-foreground">{item.description}</p>
+        )}
+
+        <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 pt-0.5">
+          <Money
+            vnd={item.priceVnd}
+            maxVnd={item.maxPriceVnd}
+            compareAtVnd={hasDiscount ? item.originalPriceVnd : undefined}
+            size={isWide ? "lg" : "md"}
+          />
+          {stockNotice && (
+            <span
+              className={cn(
+                "text-xs font-medium tabular-nums",
+                !item.inStock ? "text-destructive" : "text-brand"
+              )}
+            >
+              {stockNotice}
+            </span>
+          )}
+        </div>
+
+        {/* Keep title link as the LAST a[href^="/products/"] inside article */}
+        <Link
+          href={href}
+          className={cn(
+            "order-first line-clamp-2 text-foreground transition-colors hover:text-brand",
+            isWide ? "text-lg leading-snug font-semibold" : "text-[15px] leading-snug font-medium"
+          )}
+        >
+          {item.name}
+        </Link>
+      </div>
+    </article>
+  );
 }
 
 export function SiteSearchResults({
@@ -299,6 +420,11 @@ export function SiteSearchResults({
       fallbackSuggest: suggestSpelling,
     });
   }, [loading, errorMessage, result.items.length, result.didYouMean, result.degradedMode, query]);
+
+  const popularProducts = useMemo(
+    () => selectPopularSearchProducts(fallbackProducts, 4),
+    [fallbackProducts]
+  );
 
   const totalPages = Math.max(1, Math.ceil(result.total / result.page_size));
   const safePage = Math.min(page, totalPages);
@@ -671,163 +797,67 @@ export function SiteSearchResults({
                 className="rounded-lg border border-border shadow-none"
               />
             ) : result.items.length === 0 ? (
-              <EmptyState
-                icon={SearchX}
-                title="Không tìm thấy sản phẩm phù hợp"
-                description="Thử đổi từ khóa ngắn hơn hoặc bỏ bớt bộ lọc."
-                className="rounded-lg border border-border shadow-none"
-                action={
-                  <div className="flex flex-wrap items-center justify-center gap-2.5">
-                    {hasActiveFilters && (
-                      <Button
-                        type="button"
-                        className="min-h-10 shadow-none"
-                        onClick={handleResetAll}
-                      >
-                        Xóa bộ lọc
+              <div className="space-y-8">
+                <EmptyState
+                  icon={SearchX}
+                  title="Không tìm thấy sản phẩm phù hợp"
+                  description="Thử đổi từ khóa ngắn hơn hoặc bỏ bớt bộ lọc."
+                  className="rounded-lg border border-border shadow-none"
+                  action={
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      {hasActiveFilters && (
+                        <Button
+                          type="button"
+                          className="min-h-10 shadow-none"
+                          onClick={handleResetAll}
+                        >
+                          Xóa bộ lọc
+                        </Button>
+                      )}
+                      <Button variant="outline" className="min-h-10 shadow-none" asChild>
+                        <Link href="/products">Tất cả sản phẩm</Link>
                       </Button>
-                    )}
-                    <Button variant="outline" className="min-h-10 shadow-none" asChild>
-                      <Link href="/products">Tất cả sản phẩm</Link>
-                    </Button>
-                  </div>
-                }
-              />
+                    </div>
+                  }
+                />
+
+                {popularProducts.length > 0 && (
+                  <section
+                    aria-labelledby="search-popular-heading"
+                    className="space-y-4 border-t border-border pt-6"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <h2
+                          id="search-popular-heading"
+                          className="text-base font-semibold text-foreground"
+                        >
+                          Sản phẩm phổ biến tại {brandName}
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                          Những sản phẩm bán chạy và được đánh giá cao của cửa hàng.
+                        </p>
+                      </div>
+                      <Button variant="link" size="sm" className="h-auto px-0 text-brand" asChild>
+                        <Link href="/products">Xem tất cả</Link>
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+                      {popularProducts.map((item, idx) =>
+                        renderSearchProductCard(item, idx, false)
+                      )}
+                    </div>
+                  </section>
+                )}
+              </div>
             ) : (
               <>
                 <div
                   className={cn(gridClass, loading && "opacity-60 transition-opacity duration-150")}
                 >
-                  {result.items.map((item, idx) => {
-                    const href = `/products/${encodeURIComponent(item.slug || item.id)}`;
-                    const primaryImg = sanitizeSearchImageUrl(item.image) || FALLBACK_IMAGE;
-                    const secondaryImg =
-                      item.images.map(sanitizeSearchImageUrl).find((u) => u && u !== primaryImg) ||
-                      null;
-                    const hasDiscount = hasValidCompareAtPrice(
-                      item.priceVnd,
-                      item.originalPriceVnd,
-                      item.maxPriceVnd
-                    );
-                    const stockNotice = !item.inStock
-                      ? "Hết hàng"
-                      : item.totalStock > 0 && item.totalStock <= 5
-                        ? `Còn ${formatInt(item.totalStock)}`
-                        : "";
-                    const isWide = result.items.length === 1;
-
-                    return (
-                      <article
-                        key={item.id}
-                        className={cn(
-                          "group min-w-0",
-                          isWide
-                            ? "grid grid-cols-1 items-center gap-5 rounded-lg border border-border bg-card p-4 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8 md:p-5"
-                            : "flex flex-col bg-transparent"
-                        )}
-                        data-has-hover={secondaryImg ? "true" : "false"}
-                      >
-                        <Link
-                          href={href}
-                          className={cn(
-                            "relative block w-full overflow-hidden rounded-lg bg-muted",
-                            isWide ? "aspect-[4/3]" : "aspect-[3/4]"
-                          )}
-                          tabIndex={-1}
-                          aria-hidden="true"
-                        >
-                          <img
-                            src={primaryImg}
-                            alt={item.name}
-                            width={896}
-                            height={1200}
-                            loading={idx < 4 ? "eager" : "lazy"}
-                            className={cn(
-                              "absolute inset-0 block size-full object-cover object-[center_16%] transition-all duration-300 ease-out",
-                              secondaryImg
-                                ? "group-hover:opacity-0 group-focus-within:opacity-0"
-                                : "group-hover:scale-[1.035]"
-                            )}
-                          />
-                          {secondaryImg && (
-                            <img
-                              src={secondaryImg}
-                              alt=""
-                              aria-hidden="true"
-                              width={896}
-                              height={1200}
-                              loading="lazy"
-                              className="absolute inset-0 block size-full scale-[1.035] object-cover object-[center_16%] opacity-0 transition-all duration-300 ease-out group-hover:scale-[1.015] group-hover:opacity-100 group-focus-within:scale-[1.015] group-focus-within:opacity-100"
-                            />
-                          )}
-                          {(item.isFlashSale || (hasDiscount && item.originalPriceVnd)) && (
-                            <div className="pointer-events-none absolute top-2.5 left-2.5 z-10">
-                              {item.isFlashSale ? (
-                                <Badge
-                                  variant="warning"
-                                  className="rounded-sm px-2 py-0.5 text-[11px] font-semibold"
-                                >
-                                  Flash Sale một số phân loại
-                                </Badge>
-                              ) : item.originalPriceVnd ? (
-                                <Badge
-                                  variant="default"
-                                  className="rounded-sm px-2 py-0.5 text-[11px] font-semibold tabular-nums"
-                                >
-                                  {formatDiscountPercent(item.originalPriceVnd, item.priceVnd)}
-                                </Badge>
-                              ) : null}
-                            </div>
-                          )}
-                        </Link>
-
-                        <div
-                          className={cn(
-                            "flex min-w-0 flex-1 flex-col gap-1.5",
-                            isWide ? "p-1" : "px-0.5 pt-3 pb-1"
-                          )}
-                        >
-                          {isWide && item.description && (
-                            <p className="line-clamp-2 text-sm leading-5 text-muted-foreground">
-                              {item.description}
-                            </p>
-                          )}
-
-                          <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 pt-0.5">
-                            <Money
-                              vnd={item.priceVnd}
-                              maxVnd={item.maxPriceVnd}
-                              compareAtVnd={hasDiscount ? item.originalPriceVnd : undefined}
-                              size={isWide ? "lg" : "md"}
-                            />
-                            {stockNotice && (
-                              <span
-                                className={cn(
-                                  "text-xs font-medium tabular-nums",
-                                  !item.inStock ? "text-destructive" : "text-brand"
-                                )}
-                              >
-                                {stockNotice}
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Keep title link as the LAST a[href^="/products/"] inside article */}
-                          <Link
-                            href={href}
-                            className={cn(
-                              "order-first line-clamp-2 text-foreground transition-colors hover:text-brand",
-                              isWide
-                                ? "text-lg leading-snug font-semibold"
-                                : "text-[15px] leading-snug font-medium"
-                            )}
-                          >
-                            {item.name}
-                          </Link>
-                        </div>
-                      </article>
-                    );
-                  })}
+                  {result.items.map((item, idx) =>
+                    renderSearchProductCard(item, idx, result.items.length === 1)
+                  )}
                 </div>
 
                 {totalPages > 1 && (

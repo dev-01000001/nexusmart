@@ -7,6 +7,7 @@ import {
   getCategoryAncestors,
 } from "../../lib/catalog-map.ts";
 import { hasValidCompareAtPrice, resolveProductMaxPrice } from "../../lib/format.ts";
+import { selectHomeTodayRecommendations } from "../site/homeDiscovery.ts";
 
 export const VALID_SEARCH_SORTS = [
   "relevance",
@@ -1241,4 +1242,152 @@ export function filterDistinctTrending(
     new Set(recent.map((q) => foldSearchTerm(q)).filter(Boolean)),
     foldSearchTerm
   );
+}
+
+/**
+ * Selects popular products of this shop (in-stock, top-rated / bestselling / newest)
+ * to display below the 0-results empty state on `/search` (UC-B03).
+ */
+export function selectPopularSearchProducts(
+  products: readonly Product[] | null | undefined,
+  limit = 4
+): SearchResultItem[] {
+  if (!Array.isArray(products) || products.length === 0) return [];
+  return selectHomeTodayRecommendations(products, { limit }).map(productToSearchItem);
+}
+
+/** True when a `/api/v1/search` failure indicates upstream Search service failure eligible for Product fallback. */
+export function shouldFallbackBffSearchToProducts(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const kind = (err as { kind?: unknown }).kind;
+  return kind === "unavailable" || kind === "internal";
+}
+
+export function mapSearchSortToProductSort(sort: SearchSort): string | undefined {
+  if (sort === "price_asc" || sort === "price_desc" || sort === "newest") {
+    return sort;
+  }
+  return undefined;
+}
+
+/**
+ * Normalizes a fallback `GET /api/v1/products` response into `NormalizedSearchResponse`
+ * when Search service fails, enforcing strict `shopId` isolation and optional rating filtering.
+ */
+export function buildSearchResponseFromGatewayProducts(
+  raw: unknown,
+  opts: {
+    shopId: string;
+    page: number;
+    page_size: number;
+    min_rating_x100?: number;
+    sort?: SearchSort;
+  }
+): NormalizedSearchResponse {
+  const obj = asRecord(raw);
+  const rawItems = Array.isArray(obj?.items) ? obj.items : [];
+  const requiredShop = opts.shopId.trim();
+  const mapped: SearchResultItem[] = [];
+  let hasRatingData = false;
+
+  for (const entry of rawItems) {
+    const rec = asRecord(entry);
+    if (!rec) continue;
+    const id = cleanText(rec.id, 128);
+    const name = cleanText(rec.name, 200);
+    if (!id || !name) continue;
+    const itemShopId = cleanText(rec.shop_id, 128);
+    if (requiredShop && itemShopId !== requiredShop) continue;
+
+    const rawImages = Array.isArray(rec.images) ? rec.images : [];
+    const images = Array.from(
+      new Set(rawImages.map((u) => sanitizeSearchImageUrl(cleanText(u, 1024))).filter(Boolean))
+    );
+    const minPrice = parseNonNegativeInt(rec.effective_price_vnd ?? rec.min_price_vnd) ?? 0;
+    const maxPriceRaw = parseNonNegativeInt(rec.max_price_vnd);
+    const maxPriceVnd = maxPriceRaw && maxPriceRaw > minPrice ? maxPriceRaw : undefined;
+    const origPriceRaw = parseNonNegativeInt(rec.original_price_vnd);
+    const rawRating = rec.rating_avg_x100;
+    const ratingAvgX100 =
+      typeof rawRating === "number" && Number.isFinite(rawRating) && rawRating >= 0
+        ? Math.trunc(rawRating)
+        : undefined;
+    if (ratingAvgX100 !== undefined) hasRatingData = true;
+
+    const skus = Array.isArray(rec.skus) ? rec.skus : [];
+    let totalStock = 0;
+    for (const s of skus) {
+      const sRec = asRecord(s);
+      if (!sRec || sRec.is_active === false) continue;
+      const avail =
+        typeof sRec.available_stock === "number" && Number.isFinite(sRec.available_stock)
+          ? Math.max(0, Math.trunc(sRec.available_stock))
+          : Math.max(
+              0,
+              Math.trunc(Number(sRec.stock) || 0) - Math.trunc(Number(sRec.reserved_stock) || 0)
+            );
+      totalStock += avail;
+    }
+    const status = cleanText(rec.status, 40).toUpperCase();
+    const inStock =
+      totalStock > 0 || (skus.length === 0 && (status === "" || status === "APPROVED"));
+
+    mapped.push({
+      id,
+      slug: cleanText(rec.slug, 200) || id,
+      shopId: itemShopId,
+      name,
+      description: cleanText(rec.description, 400),
+      categorySlug: cleanText(rec.category_slug, 100),
+      categoryName: cleanText(rec.category_name, 100),
+      priceVnd: minPrice,
+      ...(maxPriceVnd !== undefined ? { maxPriceVnd } : {}),
+      ...(origPriceRaw !== undefined && hasValidCompareAtPrice(minPrice, origPriceRaw, maxPriceVnd)
+        ? { originalPriceVnd: origPriceRaw }
+        : {}),
+      ...(ratingAvgX100 !== undefined ? { ratingAvgX100 } : {}),
+      image: images[0] ?? "",
+      images,
+      totalStock,
+      inStock,
+      ...(rec.promo_kind === "flash" ? { isFlashSale: true } : {}),
+      ...(typeof rec.created_at === "string" && rec.created_at
+        ? { createdAt: rec.created_at }
+        : {}),
+    });
+  }
+
+  let items = mapped;
+  let ratingFilterUnavailable = false;
+  const minRating = opts.min_rating_x100 ?? 0;
+  if (minRating > 0) {
+    if (hasRatingData) {
+      items = mapped.filter((it) => (it.ratingAvgX100 ?? 0) >= minRating);
+    } else if (mapped.length > 0) {
+      ratingFilterUnavailable = true;
+    }
+  }
+
+  if (opts.sort === "rating_desc" && hasRatingData) {
+    items = [...items].sort((a, b) => (b.ratingAvgX100 ?? 0) - (a.ratingAvgX100 ?? 0));
+  }
+
+  const rawTotal = parseNonNegativeInt(obj?.total);
+  const droppedCount = rawItems.length - items.length;
+  const total =
+    minRating > 0 && hasRatingData
+      ? items.length
+      : rawTotal !== undefined
+        ? Math.max(items.length, rawTotal - Math.max(0, droppedCount))
+        : items.length;
+
+  return {
+    items,
+    total,
+    facets: { categories: [], priceRanges: [] },
+    page: Math.max(1, Math.trunc(opts.page || 1)),
+    page_size: Math.max(1, Math.min(MAX_SEARCH_PAGE_SIZE, Math.trunc(opts.page_size || 12))),
+    degradedMode: "product_fallback",
+    ...(ratingFilterUnavailable ? { ratingFilterUnavailable: true } : {}),
+  };
 }

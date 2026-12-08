@@ -39,7 +39,7 @@ export function CatalogFilterSheet({
         <SheetHeader className="border-b border-border bg-muted/40 px-5 py-4">
           <SheetTitle className="text-base font-semibold">Bộ lọc</SheetTitle>
           <SheetDescription className="sr-only">
-            Chọn danh mục, từ khóa và cách sắp xếp cho danh sách sản phẩm.
+            Chọn danh mục, khoảng giá, đánh giá, từ khóa và cách sắp xếp cho danh sách sản phẩm.
           </SheetDescription>
         </SheetHeader>
 

@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ChevronRight,
   LayoutGrid,
+  Loader2,
   PackageOpen,
   SlidersHorizontal,
   TableProperties,
@@ -14,19 +15,11 @@ import {
 import type { CategoryInfo, Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
 import { EmptyState } from "@/components/app/EmptyState";
+import { ErrorState } from "@/components/app/ErrorState";
 import { Money } from "@/components/app/Money";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
 import {
   Select,
   SelectContent,
@@ -34,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -45,7 +39,6 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   buildCategoryProductCounts,
-  collectCategoryBranchSlugs,
   getCategoryAncestors,
   getCategoryChildren,
 } from "@/lib/catalog-map";
@@ -54,6 +47,20 @@ import { formatVariantLabel } from "@/lib/formatVariant";
 import type { SitePublicShopDTO } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import { CatalogFilterControls, type CatalogSortKey } from "./catalog/CatalogFilterControls";
+import {
+  buildCatalogApiQuery,
+  buildCatalogUrl,
+  CATALOG_SORT_LABELS,
+  filterAndSortCatalogProducts,
+  formatCatalogPriceRangeLabel,
+  formatCatalogRatingLabel,
+  mergeCatalogPages,
+  normalizeCatalogSort,
+  parseCatalogNonNegativeInt,
+  resolveCatalogPageSize,
+  selectRelatedNonEmptyCategories,
+  VALID_CATALOG_SORTS,
+} from "./catalog/catalogHelpers";
 import { SiteProductCard } from "./SiteProductCard";
 import type { CatalogPageConfig, SiteCardStyle, SiteTemplateConfig } from "./templateTypes";
 
@@ -70,8 +77,17 @@ export interface SiteCatalogViewProps {
   categories: CategoryInfo[];
   initialCategory?: string;
   initialQuery?: string;
+  initialMinPrice?: number;
+  initialMaxPrice?: number;
+  initialMinRatingX100?: number;
   initialSort?: string;
   initialPage?: number;
+  initialTotal?: number;
+  initialHasMore?: boolean;
+  initialCategoryCounts?: Record<string, number>;
+  totalShopProducts?: number;
+  initialRatingFilterUnavailable?: boolean;
+  serverPaged?: boolean;
   pageConfig?: CatalogPageConfig;
   templateConfig?: SiteTemplateConfig;
   shop?: SitePublicShopDTO;
@@ -79,52 +95,13 @@ export interface SiteCatalogViewProps {
   previewMode?: boolean;
 }
 
-const SORT_LABELS: Record<CatalogSortKey, string> = {
-  newest: "Mới nhất",
-  price_asc: "Giá tăng dần",
-  price_desc: "Giá giảm dần",
-};
-
-function foldVietnamese(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .trim();
-}
-
-function buildCatalogUrl(params: {
-  cat?: string;
-  q?: string;
-  sort?: CatalogSortKey;
+interface CatalogApiPageResponse {
+  items?: Product[];
   page?: number;
-}): string {
-  const sp = new URLSearchParams();
-  if (params.cat) sp.set("cat", params.cat);
-  const cleanQ = params.q?.trim();
-  if (cleanQ) sp.set("q", cleanQ);
-  if (params.sort && params.sort !== "newest") sp.set("sort", params.sort);
-  if (params.page && params.page > 1) sp.set("page", String(params.page));
-  const qs = sp.toString();
-  return qs ? `/products?${qs}` : "/products";
-}
-
-function buildPageNumbers(current: number, total: number): Array<number | "ellipsis"> {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, idx) => idx + 1);
-  }
-  const pages: Array<number | "ellipsis"> = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  if (start > 2) pages.push("ellipsis");
-  for (let p = start; p <= end; p += 1) {
-    pages.push(p);
-  }
-  if (end < total - 1) pages.push("ellipsis");
-  pages.push(total);
-  return pages;
+  page_size?: number;
+  total?: number;
+  has_more?: boolean;
+  rating_filter_unavailable?: boolean;
 }
 
 function resolveCatalogGridClass(
@@ -161,14 +138,24 @@ export function SiteCatalogView({
   categories,
   initialCategory = "",
   initialQuery = "",
+  initialMinPrice,
+  initialMaxPrice,
+  initialMinRatingX100,
   initialSort = "newest",
   initialPage = 1,
+  initialTotal,
+  initialHasMore,
+  initialCategoryCounts,
+  totalShopProducts,
+  initialRatingFilterUnavailable = false,
+  serverPaged = false,
   pageConfig,
   templateConfig,
   shop,
   vouchers = [],
   previewMode = false,
 }: SiteCatalogViewProps) {
+  const useServerPaging = Boolean(serverPaged && !previewMode);
   const layout = pageConfig?.layout ?? templateConfig?.pages.catalog.layout ?? "top-bar";
   const columns = pageConfig?.columns ?? templateConfig?.pages.catalog.columns ?? 4;
   const showFilters =
@@ -197,31 +184,153 @@ export function SiteCatalogView({
           ? "editorial"
           : (templateConfig?.layout.card_style ?? "minimal");
 
-  const pageSize =
-    columns === 5 ? 10 : layout === "editorial-magazine" || layout === "luxury-curated" ? 6 : 8;
+  const pageSize = resolveCatalogPageSize(layout, columns);
 
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
   const [query, setQuery] = useState<string>(initialQuery);
-  const [sort, setSort] = useState<CatalogSortKey>(
-    initialSort === "price_asc" || initialSort === "price_desc" ? initialSort : "newest"
+  const [debouncedQuery, setDebouncedQuery] = useState<string>(initialQuery);
+  const [minPrice, setMinPrice] = useState<number | undefined>(() =>
+    parseCatalogNonNegativeInt(initialMinPrice)
   );
-  const [page, setPage] = useState<number>(Math.max(1, initialPage));
+  const [maxPrice, setMaxPrice] = useState<number | undefined>(() =>
+    parseCatalogNonNegativeInt(initialMaxPrice)
+  );
+  const [minPriceInput, setMinPriceInput] = useState<string>(() => {
+    const v = parseCatalogNonNegativeInt(initialMinPrice);
+    return v !== undefined ? String(v) : "";
+  });
+  const [maxPriceInput, setMaxPriceInput] = useState<string>(() => {
+    const v = parseCatalogNonNegativeInt(initialMaxPrice);
+    return v !== undefined ? String(v) : "";
+  });
+  const [priceInputError, setPriceInputError] = useState<string | null>(null);
+  const [minRatingX100, setMinRatingX100] = useState<number | undefined>(() =>
+    typeof initialMinRatingX100 === "number" && initialMinRatingX100 > 0
+      ? Math.trunc(initialMinRatingX100)
+      : undefined
+  );
+  const [sort, setSort] = useState<CatalogSortKey>(() => normalizeCatalogSort(initialSort));
+  const [currentPage, setCurrentPage] = useState<number>(Math.max(1, initialPage));
+
+  // Server-paged state hydrated directly from SSR
+  const [serverItems, setServerItems] = useState<Product[]>(products);
+  const [serverTotal, setServerTotal] = useState<number>(
+    typeof initialTotal === "number" ? initialTotal : products.length
+  );
+  const [serverHasMore, setServerHasMore] = useState<boolean>(
+    typeof initialHasMore === "boolean"
+      ? initialHasMore
+      : typeof initialTotal === "number"
+        ? products.length < initialTotal
+        : false
+  );
+  const [serverRatingUnavailable, setServerRatingUnavailable] = useState<boolean>(
+    initialRatingFilterUnavailable
+  );
+  const [loadingList, setLoadingList] = useState<boolean>(false);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState<number>(0);
+
   const [viewMode, setViewMode] = useState<"grid" | "sku-table">(
     layout === "sku-table" || showSkuMatrix ? "sku-table" : "grid"
   );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetMounted, setSheetMounted] = useState(false);
-  const hasMountedRef = useRef(false);
+  const hasMountedUrlRef = useRef(false);
+  const hasMountedFetchRef = useRef(false);
+  const loadMoreInFlightRef = useRef(false);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Debounce free-text query slightly for server requests while keeping preview instant.
+  useEffect(() => {
+    if (!useServerPaging) {
+      setDebouncedQuery(query);
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 250);
+    return () => window.clearTimeout(timer);
+  }, [query, useServerPaging]);
+
+  // Refetch page 1 from BFF `/api/products` whenever filters/sort change in live server-paged mode.
+  useEffect(() => {
+    if (!useServerPaging) return;
+    if (!hasMountedFetchRef.current) {
+      hasMountedFetchRef.current = true;
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingList(true);
+    setListError(null);
+    setLoadMoreError(null);
+
+    const qs = buildCatalogApiQuery({
+      cat: selectedCategory,
+      q: debouncedQuery,
+      minPrice,
+      maxPrice,
+      minRatingX100,
+      sort,
+      page: 1,
+      pageSize,
+    });
+
+    fetch(`/api/products?${qs}`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP_${res.status}`);
+        return (await res.json()) as CatalogApiPageResponse;
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const nextItems = Array.isArray(data.items) ? data.items : [];
+        const nextTotal = typeof data.total === "number" ? data.total : nextItems.length;
+        setServerItems(nextItems);
+        setServerTotal(nextTotal);
+        setServerHasMore(Boolean(data.has_more));
+        setServerRatingUnavailable(Boolean(data.rating_filter_unavailable));
+        setCurrentPage(1);
+        setListError(null);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setListError("Không thể tải danh sách sản phẩm lúc này. Vui lòng thử lại.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingList(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [
+    useServerPaging,
+    selectedCategory,
+    debouncedQuery,
+    minPrice,
+    maxPrice,
+    minRatingX100,
+    sort,
+    pageSize,
+    reloadTick,
+  ]);
 
   const categoryLabelMap = useMemo(
     () => new Map<string, string>(categories.map((c) => [c.slug, c.name])),
     [categories]
   );
 
-  const categoryCounts = useMemo(
-    () => buildCategoryProductCounts(categories, products),
-    [categories, products]
-  );
+  const categoryCounts = useMemo(() => {
+    if (initialCategoryCounts && Object.keys(initialCategoryCounts).length > 0) {
+      return new Map<string, number>(Object.entries(initialCategoryCounts));
+    }
+    return buildCategoryProductCounts(categories, products);
+  }, [initialCategoryCounts, categories, products]);
 
   const rootCategories = useMemo(() => getCategoryChildren(categories, null), [categories]);
 
@@ -249,62 +358,170 @@ export function SiteCatalogView({
     [categories, subChipParent]
   );
 
-  const activeBranchSlugs = useMemo(
-    () => (selectedCategory ? collectCategoryBranchSlugs(categories, selectedCategory) : null),
-    [categories, selectedCategory]
+  // Client/preview filtering when not server-paged
+  const clientCatalog = useMemo(() => {
+    if (useServerPaging) {
+      return { items: [] as Product[], ratingFilterUnavailable: false };
+    }
+    return filterAndSortCatalogProducts(
+      products,
+      {
+        cat: selectedCategory,
+        q: debouncedQuery,
+        minPrice,
+        maxPrice,
+        minRatingX100,
+        sort,
+      },
+      categories
+    );
+  }, [
+    useServerPaging,
+    products,
+    selectedCategory,
+    debouncedQuery,
+    minPrice,
+    maxPrice,
+    minRatingX100,
+    sort,
+    categories,
+  ]);
+
+  const displayedProducts = useMemo(() => {
+    if (useServerPaging) return serverItems;
+    return clientCatalog.items.slice(0, currentPage * pageSize);
+  }, [useServerPaging, serverItems, clientCatalog.items, currentPage, pageSize]);
+
+  const matchedTotal = useServerPaging ? serverTotal : clientCatalog.items.length;
+  const hasMore = useServerPaging
+    ? serverHasMore
+    : displayedProducts.length < clientCatalog.items.length;
+  const ratingFilterUnavailable = useServerPaging
+    ? serverRatingUnavailable
+    : clientCatalog.ratingFilterUnavailable;
+  const allProductsCount =
+    typeof totalShopProducts === "number" && totalShopProducts >= 0
+      ? totalShopProducts
+      : products.length;
+
+  const relatedNonEmptyCategories = useMemo(
+    () =>
+      selectRelatedNonEmptyCategories({
+        selectedCategorySlug: selectedCategory,
+        categories,
+        categoryCounts,
+        limit: 6,
+      }),
+    [selectedCategory, categories, categoryCounts]
   );
 
-  const filteredProducts = useMemo(() => {
-    const foldedQuery = foldVietnamese(query);
-    const list = products.filter((product) => {
-      if (activeBranchSlugs && !activeBranchSlugs.has(product.categorySlug)) {
-        return false;
-      }
-      if (!foldedQuery) return true;
-      const haystack = foldVietnamese(
-        `${product.name} ${product.shortName} ${product.fabric} ${product.categoryName}`
-      );
-      return haystack.includes(foldedQuery);
-    });
-
-    const sorted = [...list];
-    if (sort === "price_asc") {
-      sorted.sort((a, b) => a.price - b.price);
-    } else if (sort === "price_desc") {
-      sorted.sort((a, b) => b.price - a.price);
+  const handleLoadMore = useCallback(async () => {
+    if (!hasMore || loadingList || loadingMore || loadMoreInFlightRef.current) return;
+    if (!useServerPaging) {
+      setCurrentPage((p) => p + 1);
+      return;
     }
-    return sorted;
-  }, [products, activeBranchSlugs, query, sort]);
+    const nextPage = currentPage + 1;
+    loadMoreInFlightRef.current = true;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    try {
+      const qs = buildCatalogApiQuery({
+        cat: selectedCategory,
+        q: debouncedQuery,
+        minPrice,
+        maxPrice,
+        minRatingX100,
+        sort,
+        page: nextPage,
+        pageSize,
+      });
+      const res = await fetch(`/api/products?${qs}`, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`HTTP_${res.status}`);
+      const data = (await res.json()) as CatalogApiPageResponse;
+      const incoming = Array.isArray(data.items) ? data.items : [];
+      setServerItems((prev) => mergeCatalogPages(prev, incoming));
+      if (typeof data.total === "number") setServerTotal(data.total);
+      setServerHasMore(Boolean(data.has_more) && incoming.length > 0);
+      setCurrentPage(nextPage);
+    } catch {
+      setLoadMoreError("Không thể tải thêm sản phẩm. Vui lòng thử lại.");
+    } finally {
+      loadMoreInFlightRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [
+    hasMore,
+    loadingList,
+    loadingMore,
+    useServerPaging,
+    currentPage,
+    selectedCategory,
+    debouncedQuery,
+    minPrice,
+    maxPrice,
+    minRatingX100,
+    sort,
+    pageSize,
+  ]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pageNumbers = useMemo(() => buildPageNumbers(safePage, totalPages), [safePage, totalPages]);
+  // Infinite scroll trigger via IntersectionObserver (manual button stays available as fallback).
+  useEffect(() => {
+    if (!hasMore || loadingList || loadingMore || loadMoreError) return;
+    if (showSkuMatrix && viewMode === "sku-table") return;
+    if (typeof IntersectionObserver === "undefined") return;
+    const node = loadMoreSentinelRef.current;
+    if (!node) return;
 
-  const pagedProducts = useMemo(() => {
-    const start = (safePage - 1) * pageSize;
-    return filteredProducts.slice(start, start + pageSize);
-  }, [filteredProducts, safePage, pageSize]);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void handleLoadMore();
+        }
+      },
+      { rootMargin: "240px 0px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, loadingList, loadingMore, loadMoreError, showSkuMatrix, viewMode, handleLoadMore]);
 
-  // Keep query string synchronized cleanly without triggering full server reloads
+  // Keep shareable URL query string synchronized without full server reloads.
   useEffect(() => {
     if (previewMode) return;
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
+    if (!hasMountedUrlRef.current) {
+      hasMountedUrlRef.current = true;
       return;
     }
     const nextUrl = buildCatalogUrl({
       cat: selectedCategory,
-      q: query,
+      q: debouncedQuery,
+      minPrice,
+      maxPrice,
+      minRatingX100,
       sort,
-      page: safePage,
+      page: currentPage,
     });
     if (typeof window !== "undefined") {
       window.history.replaceState(window.history.state, "", nextUrl);
     }
-  }, [previewMode, selectedCategory, query, sort, safePage]);
+  }, [
+    previewMode,
+    selectedCategory,
+    debouncedQuery,
+    minPrice,
+    maxPrice,
+    minRatingX100,
+    sort,
+    currentPage,
+  ]);
 
   const skuMatrixRows = useMemo(() => {
-    return filteredProducts.flatMap((product) => {
+    const source = useServerPaging ? displayedProducts : clientCatalog.items;
+    return source.flatMap((product) => {
       const colorMap = new Map(product.colors.map((c) => [c.code, c]));
       return product.skus.map((sku) => {
         const color = colorMap.get(sku.colorCode);
@@ -334,37 +551,89 @@ export function SiteCatalogView({
         };
       });
     });
-  }, [filteredProducts]);
+  }, [useServerPaging, displayedProducts, clientCatalog.items]);
 
+  const hasPriceFilter = minPrice !== undefined || maxPrice !== undefined;
   const activeFilterCount =
-    (selectedCategory ? 1 : 0) + (query.trim() ? 1 : 0) + (sort !== "newest" ? 1 : 0);
+    (selectedCategory ? 1 : 0) +
+    (query.trim() ? 1 : 0) +
+    (hasPriceFilter ? 1 : 0) +
+    (minRatingX100 !== undefined ? 1 : 0) +
+    (sort !== "newest" ? 1 : 0);
   const sheetFilterCount =
     (showFilters && selectedCategory ? 1 : 0) +
+    (showFilters && hasPriceFilter ? 1 : 0) +
+    (showFilters && minRatingX100 !== undefined ? 1 : 0) +
     (showSearch && query.trim() ? 1 : 0) +
     (sort !== "newest" ? 1 : 0);
 
   const useSidebar = layout === "sidebar-left" || layout === "sku-table";
   const isTopBar = layout === "top-bar";
   const isCenteredHead = layout === "luxury-curated" || layout === "minimal-gallery";
-  const gridClass = resolveCatalogGridClass(layout, columns, pagedProducts.length);
+  const gridClass = resolveCatalogGridClass(layout, columns, displayedProducts.length);
 
   const handleOpenSheet = () => {
     setSheetMounted(true);
     setSheetOpen(true);
   };
 
+  const handleSelectPricePreset = (nextMin?: number, nextMax?: number) => {
+    setPriceInputError(null);
+    setMinPrice(nextMin);
+    setMaxPrice(nextMax);
+    setMinPriceInput(nextMin !== undefined ? String(nextMin) : "");
+    setMaxPriceInput(nextMax !== undefined ? String(nextMax) : "");
+    setCurrentPage(1);
+  };
+
+  const handleApplyCustomPrice = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanMin = minPriceInput.replace(/[^\d]/g, "");
+    const cleanMax = maxPriceInput.replace(/[^\d]/g, "");
+    const nextMin = cleanMin ? parseCatalogNonNegativeInt(cleanMin) : undefined;
+    const nextMax = cleanMax ? parseCatalogNonNegativeInt(cleanMax) : undefined;
+    if (nextMin !== undefined && nextMax !== undefined && nextMin > nextMax) {
+      setPriceInputError("Giá tối thiểu không được lớn hơn giá tối đa.");
+      return;
+    }
+    setPriceInputError(null);
+    setMinPrice(nextMin);
+    setMaxPrice(nextMax);
+    setMinPriceInput(nextMin !== undefined ? String(nextMin) : "");
+    setMaxPriceInput(nextMax !== undefined ? String(nextMax) : "");
+    setCurrentPage(1);
+  };
+
   const resetFilters = () => {
     setSelectedCategory("");
     setQuery("");
+    setDebouncedQuery("");
+    setMinPrice(undefined);
+    setMaxPrice(undefined);
+    setMinPriceInput("");
+    setMaxPriceInput("");
+    setPriceInputError(null);
+    setMinRatingX100(undefined);
     setSort("newest");
-    setPage(1);
+    setCurrentPage(1);
   };
 
   const resetSheetFilters = () => {
-    if (showFilters) setSelectedCategory("");
-    if (showSearch) setQuery("");
+    if (showFilters) {
+      setSelectedCategory("");
+      setMinPrice(undefined);
+      setMaxPrice(undefined);
+      setMinPriceInput("");
+      setMaxPriceInput("");
+      setPriceInputError(null);
+      setMinRatingX100(undefined);
+    }
+    if (showSearch) {
+      setQuery("");
+      setDebouncedQuery("");
+    }
     setSort("newest");
-    setPage(1);
+    setCurrentPage(1);
   };
 
   const sharedFilterProps = {
@@ -372,21 +641,41 @@ export function SiteCatalogView({
     showSearch,
     categories,
     categoryCounts,
-    totalProductCount: products.length,
+    totalProductCount: allProductsCount,
     selectedCategory,
     onSelectCategory: (slug: string) => {
       setSelectedCategory(slug);
-      setPage(1);
+      setCurrentPage(1);
     },
     query,
     onQueryChange: (val: string) => {
       setQuery(val);
-      setPage(1);
+      setCurrentPage(1);
     },
     sort,
     onSortChange: (next: CatalogSortKey) => {
       setSort(next);
-      setPage(1);
+      setCurrentPage(1);
+    },
+    minPrice,
+    maxPrice,
+    minPriceInput,
+    maxPriceInput,
+    priceInputError,
+    onMinPriceInputChange: (val: string) => {
+      setMinPriceInput(val);
+      if (priceInputError) setPriceInputError(null);
+    },
+    onMaxPriceInputChange: (val: string) => {
+      setMaxPriceInput(val);
+      if (priceInputError) setPriceInputError(null);
+    },
+    onApplyCustomPrice: handleApplyCustomPrice,
+    onSelectPricePreset: handleSelectPricePreset,
+    minRatingX100,
+    onSelectMinRating: (next?: number) => {
+      setMinRatingX100(next);
+      setCurrentPage(1);
     },
   };
 
@@ -424,6 +713,9 @@ export function SiteCatalogView({
   const renderActiveChips = () => {
     if (activeFilterCount === 0) return null;
     const categoryLabel = categoryLabelMap.get(selectedCategory) ?? selectedCategory;
+    const priceLabel = formatCatalogPriceRangeLabel(minPrice, maxPrice);
+    const ratingLabel = minRatingX100 !== undefined ? formatCatalogRatingLabel(minRatingX100) : "";
+
     return (
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {selectedCategory && (
@@ -435,10 +727,39 @@ export function SiteCatalogView({
             aria-label={`Bỏ lọc danh mục ${categoryLabel}`}
             onClick={() => {
               setSelectedCategory("");
-              setPage(1);
+              setCurrentPage(1);
             }}
           >
             <span>{categoryLabel}</span>
+            <X className="size-3.5" aria-hidden="true" />
+          </Button>
+        )}
+        {hasPriceFilter && priceLabel && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] tabular-nums shadow-none"
+            aria-label={`Bỏ lọc khoảng giá ${priceLabel}`}
+            onClick={() => handleSelectPricePreset(undefined, undefined)}
+          >
+            <span>{priceLabel}</span>
+            <X className="size-3.5" aria-hidden="true" />
+          </Button>
+        )}
+        {minRatingX100 !== undefined && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] tabular-nums shadow-none"
+            aria-label={`Bỏ lọc đánh giá ${ratingLabel}`}
+            onClick={() => {
+              setMinRatingX100(undefined);
+              setCurrentPage(1);
+            }}
+          >
+            <span>{ratingLabel}</span>
             <X className="size-3.5" aria-hidden="true" />
           </Button>
         )}
@@ -451,7 +772,8 @@ export function SiteCatalogView({
             aria-label={`Bỏ lọc từ khóa ${query.trim()}`}
             onClick={() => {
               setQuery("");
-              setPage(1);
+              setDebouncedQuery("");
+              setCurrentPage(1);
             }}
           >
             <span>“{query.trim()}”</span>
@@ -464,13 +786,13 @@ export function SiteCatalogView({
             variant="secondary"
             size="sm"
             className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
-            aria-label={`Bỏ lọc sắp xếp ${SORT_LABELS[sort]}`}
+            aria-label={`Bỏ lọc sắp xếp ${CATALOG_SORT_LABELS[sort]}`}
             onClick={() => {
               setSort("newest");
-              setPage(1);
+              setCurrentPage(1);
             }}
           >
-            <span>{SORT_LABELS[sort]}</span>
+            <span>{CATALOG_SORT_LABELS[sort]}</span>
             <X className="size-3.5" aria-hidden="true" />
           </Button>
         )}
@@ -609,114 +931,199 @@ export function SiteCatalogView({
   );
 
   const renderResultsArea = () => {
-    if (filteredProducts.length === 0) {
+    if (listError && displayedProducts.length === 0) {
       return (
-        <EmptyState
-          icon={PackageOpen}
-          title="Không tìm thấy sản phẩm"
-          description={`Thử xóa bộ lọc để xem toàn bộ sản phẩm của ${brandName}.`}
+        <ErrorState
+          title="Không thể tải danh sách sản phẩm"
+          description={listError}
+          onRetry={() => setReloadTick((t) => t + 1)}
           className="rounded-lg border border-border shadow-none"
-          action={
-            <Button type="button" className="min-h-10 shadow-none" onClick={resetFilters}>
-              Xem tất cả
-            </Button>
-          }
         />
       );
     }
 
+    if (loadingList && displayedProducts.length === 0) {
+      return (
+        <div
+          className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6"
+          aria-label="Đang tải danh sách sản phẩm"
+        >
+          {Array.from({ length: Math.min(pageSize, 8) }).map((_, idx) => (
+            <div key={idx} className="flex flex-col gap-2.5">
+              <Skeleton className="aspect-[3/4] w-full rounded-lg" />
+              <Skeleton className="h-4 w-5/6" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (displayedProducts.length === 0) {
+      const hasSiblingSuggestion = relatedNonEmptyCategories.some((c) => c.relation === "sibling");
+      const isEmptyCategoryOnly =
+        Boolean(selectedCategory) &&
+        !query.trim() &&
+        !hasPriceFilter &&
+        minRatingX100 === undefined;
+
+      return (
+        <div className="space-y-6">
+          <EmptyState
+            icon={PackageOpen}
+            title={
+              isEmptyCategoryOnly
+                ? "Danh mục này hiện chưa có sản phẩm"
+                : "Không tìm thấy sản phẩm phù hợp"
+            }
+            description={
+              isEmptyCategoryOnly
+                ? `Bạn có thể khám phá các danh mục khác có hàng tại ${brandName}.`
+                : `Thử điều chỉnh bộ lọc hoặc xem toàn bộ sản phẩm của ${brandName}.`
+            }
+            className="rounded-lg border border-border shadow-none"
+            action={
+              <Button type="button" className="min-h-10 shadow-none" onClick={resetFilters}>
+                Xem tất cả sản phẩm
+              </Button>
+            }
+          />
+
+          {relatedNonEmptyCategories.length > 0 && (
+            <section
+              aria-labelledby="catalog-related-categories-heading"
+              className="rounded-lg border border-border bg-card p-5"
+            >
+              <h2
+                id="catalog-related-categories-heading"
+                className="text-sm font-semibold text-foreground"
+              >
+                {hasSiblingSuggestion
+                  ? "Danh mục cùng nhóm có sản phẩm"
+                  : "Danh mục khác có sản phẩm"}
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Chọn một danh mục bên dưới để xem các sản phẩm đang sẵn hàng.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {relatedNonEmptyCategories.map((cat) => (
+                  <Button
+                    key={cat.slug}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-9 rounded-full px-3.5 text-[13px] shadow-none"
+                    onClick={() => {
+                      setSelectedCategory(cat.slug);
+                      setQuery("");
+                      setDebouncedQuery("");
+                      setMinPrice(undefined);
+                      setMaxPrice(undefined);
+                      setMinPriceInput("");
+                      setMaxPriceInput("");
+                      setPriceInputError(null);
+                      setMinRatingX100(undefined);
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <span>{cat.name}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      ({formatInt(cat.count)})
+                    </span>
+                  </Button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      );
+    }
+
     if (showSkuMatrix && viewMode === "sku-table") {
-      return renderSkuMatrixTable();
+      return (
+        <>
+          {renderSkuMatrixTable()}
+          {hasMore && (
+            <div className="mt-6 flex flex-col items-center gap-2 border-t border-border pt-5">
+              <span className="text-sm text-muted-foreground tabular-nums">
+                Đang hiển thị {formatInt(displayedProducts.length)} / {formatInt(matchedTotal)} sản
+                phẩm
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-10 shadow-none"
+                disabled={loadingMore}
+                onClick={() => void handleLoadMore()}
+              >
+                {loadingMore ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    <span>Đang tải thêm...</span>
+                  </>
+                ) : (
+                  "Xem thêm sản phẩm"
+                )}
+              </Button>
+            </div>
+          )}
+        </>
+      );
     }
 
     return (
       <>
-        <div className={gridClass}>
-          {pagedProducts.map((product, idx) => (
+        <div
+          className={cn(gridClass, loadingList && "opacity-60 transition-opacity duration-150")}
+          aria-busy={loadingList || loadingMore}
+        >
+          {displayedProducts.map((product, idx) => (
             <SiteProductCard
               key={product.id}
               product={product}
               previewMode={previewMode}
               index={idx}
               cardStyle={cardStyle}
-              layoutMode={pagedProducts.length === 1 ? "single-wide" : "default"}
+              layoutMode={displayedProducts.length === 1 ? "single-wide" : "default"}
               showExcerpt={layout === "editorial-magazine" || layout === "single-strip"}
             />
           ))}
         </div>
 
-        {totalPages > 1 && (
-          <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-border pt-5 sm:flex-row">
+        {(hasMore || matchedTotal > pageSize) && (
+          <div className="mt-8 flex flex-col items-center gap-3 border-t border-border pt-5">
             <span className="text-sm text-muted-foreground tabular-nums">
-              Trang {safePage} / {totalPages}
+              Đang hiển thị {formatInt(displayedProducts.length)} / {formatInt(matchedTotal)} sản
+              phẩm
             </span>
-            <Pagination className="mx-0 w-auto" aria-label="Phân trang sản phẩm">
-              <PaginationContent>
-                <PaginationItem>
-                  <PaginationPrevious
-                    href={buildCatalogUrl({
-                      cat: selectedCategory,
-                      q: query,
-                      sort,
-                      page: Math.max(1, safePage - 1),
-                    })}
-                    aria-disabled={safePage <= 1}
-                    tabIndex={safePage <= 1 ? -1 : undefined}
-                    className={cn("min-h-10", safePage <= 1 && "pointer-events-none opacity-45")}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      if (safePage > 1) setPage((p) => Math.max(1, p - 1));
-                    }}
-                  />
-                </PaginationItem>
-
-                {pageNumbers.map((entry, idx) => (
-                  <PaginationItem key={entry === "ellipsis" ? `e-${idx}` : entry}>
-                    {entry === "ellipsis" ? (
-                      <PaginationEllipsis />
-                    ) : (
-                      <PaginationLink
-                        href={buildCatalogUrl({
-                          cat: selectedCategory,
-                          q: query,
-                          sort,
-                          page: entry,
-                        })}
-                        isActive={entry === safePage}
-                        className="min-h-10 min-w-10 tabular-nums"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setPage(entry);
-                        }}
-                      >
-                        {entry}
-                      </PaginationLink>
-                    )}
-                  </PaginationItem>
-                ))}
-
-                <PaginationItem>
-                  <PaginationNext
-                    href={buildCatalogUrl({
-                      cat: selectedCategory,
-                      q: query,
-                      sort,
-                      page: Math.min(totalPages, safePage + 1),
-                    })}
-                    aria-disabled={safePage >= totalPages}
-                    tabIndex={safePage >= totalPages ? -1 : undefined}
-                    className={cn(
-                      "min-h-10",
-                      safePage >= totalPages && "pointer-events-none opacity-45"
-                    )}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      if (safePage < totalPages) setPage((p) => Math.min(totalPages, p + 1));
-                    }}
-                  />
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
+            {loadMoreError && (
+              <p className="text-xs text-destructive" role="alert">
+                {loadMoreError}
+              </p>
+            )}
+            {hasMore && (
+              <>
+                <div ref={loadMoreSentinelRef} className="h-1 w-full" aria-hidden="true" />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-10 min-w-[180px] shadow-none"
+                  disabled={loadingMore || loadingList}
+                  onClick={() => void handleLoadMore()}
+                >
+                  {loadingMore ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      <span>Đang tải thêm...</span>
+                    </>
+                  ) : loadMoreError ? (
+                    "Thử tải lại"
+                  ) : (
+                    "Xem thêm sản phẩm"
+                  )}
+                </Button>
+              </>
+            )}
           </div>
         )}
       </>
@@ -749,7 +1156,7 @@ export function SiteCatalogView({
                     className="inline-flex min-h-8 items-center rounded px-1 text-muted-foreground transition-colors hover:text-foreground hover:underline"
                     onClick={() => {
                       setSelectedCategory("");
-                      setPage(1);
+                      setCurrentPage(1);
                     }}
                   >
                     Tất cả sản phẩm
@@ -773,7 +1180,7 @@ export function SiteCatalogView({
                           className="inline-flex min-h-8 items-center rounded px-1 text-muted-foreground transition-colors hover:text-foreground hover:underline"
                           onClick={() => {
                             setSelectedCategory(crumb.slug);
-                            setPage(1);
+                            setCurrentPage(1);
                           }}
                         >
                           {crumb.name}
@@ -818,7 +1225,7 @@ export function SiteCatalogView({
                 className="min-h-9 rounded-full px-3.5 text-[13px] shadow-none"
                 onClick={() => {
                   setSelectedCategory(subChipParent.slug);
-                  setPage(1);
+                  setCurrentPage(1);
                 }}
               >
                 <span>Tất cả {subChipParent.name}</span>
@@ -841,7 +1248,7 @@ export function SiteCatalogView({
                     className="min-h-9 rounded-full px-3.5 text-[13px] shadow-none"
                     onClick={() => {
                       setSelectedCategory(child.slug);
-                      setPage(1);
+                      setCurrentPage(1);
                     }}
                   >
                     <span>{child.name}</span>
@@ -860,6 +1267,16 @@ export function SiteCatalogView({
 
       <section className="w-full pb-[clamp(48px,6vw,80px)]">
         <div className="mx-auto w-full max-w-[var(--site-max-w,1260px)] px-[clamp(1rem,2.2vw,2rem)]">
+          {ratingFilterUnavailable && minRatingX100 !== undefined && !listError && (
+            <p
+              className="mb-4 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground"
+              role="status"
+            >
+              Bộ lọc theo số sao tạm thời chưa áp dụng được lúc này; danh sách bên dưới chưa lọc
+              theo đánh giá.
+            </p>
+          )}
+
           {useSidebar ? (
             <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[248px_minmax(0,1fr)]">
               <aside
@@ -891,8 +1308,8 @@ export function SiteCatalogView({
                     )}
                     <span className="text-sm text-muted-foreground tabular-nums">
                       {viewMode === "sku-table" && showSkuMatrix
-                        ? `${formatInt(skuMatrixRows.length)} SKU (${formatInt(filteredProducts.length)} sản phẩm)`
-                        : `${formatInt(filteredProducts.length)} sản phẩm`}
+                        ? `${formatInt(skuMatrixRows.length)} SKU (${formatInt(matchedTotal)} sản phẩm)`
+                        : `${formatInt(matchedTotal)} sản phẩm`}
                     </span>
                   </div>
 
@@ -911,7 +1328,7 @@ export function SiteCatalogView({
                     <Button
                       type="button"
                       variant="outline"
-                      className={cn("min-h-10 gap-2 shadow-none", isTopBar && "lg:hidden")}
+                      className="min-h-10 gap-2 shadow-none"
                       aria-expanded={sheetOpen}
                       onClick={handleOpenSheet}
                     >
@@ -938,10 +1355,10 @@ export function SiteCatalogView({
                         className="min-h-9 shadow-none"
                         onClick={() => {
                           setSelectedCategory("");
-                          setPage(1);
+                          setCurrentPage(1);
                         }}
                       >
-                        Tất cả ({products.length})
+                        Tất cả ({formatInt(allProductsCount)})
                       </Button>
                       {rootCategories.map((cat) => {
                         const isActiveRoot = selectedCategory !== "" && activeRootSlug === cat.slug;
@@ -954,7 +1371,7 @@ export function SiteCatalogView({
                             className="min-h-9 shadow-none"
                             onClick={() => {
                               setSelectedCategory(cat.slug);
-                              setPage(1);
+                              setCurrentPage(1);
                             }}
                           >
                             {cat.name}
@@ -965,7 +1382,7 @@ export function SiteCatalogView({
                   )}
 
                   <span className="text-sm text-muted-foreground tabular-nums">
-                    {formatInt(filteredProducts.length)} sản phẩm
+                    {formatInt(matchedTotal)} sản phẩm
                   </span>
                 </div>
 
@@ -983,7 +1400,7 @@ export function SiteCatalogView({
                         value={query}
                         onChange={(e) => {
                           setQuery(e.target.value);
-                          setPage(1);
+                          setCurrentPage(1);
                         }}
                       />
                     </div>
@@ -996,7 +1413,7 @@ export function SiteCatalogView({
                     value={sort}
                     onValueChange={(v) => {
                       setSort(v as CatalogSortKey);
-                      setPage(1);
+                      setCurrentPage(1);
                     }}
                   >
                     <SelectTrigger
@@ -1007,9 +1424,11 @@ export function SiteCatalogView({
                       <SelectValue placeholder="Sắp xếp" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="newest">Mới nhất</SelectItem>
-                      <SelectItem value="price_asc">Giá tăng dần</SelectItem>
-                      <SelectItem value="price_desc">Giá giảm dần</SelectItem>
+                      {VALID_CATALOG_SORTS.map((key) => (
+                        <SelectItem key={key} value={key}>
+                          {CATALOG_SORT_LABELS[key]}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
 
@@ -1030,7 +1449,7 @@ export function SiteCatalogView({
           open={sheetOpen}
           onOpenChange={setSheetOpen}
           sheetFilterCount={sheetFilterCount}
-          matchedCount={filteredProducts.length}
+          matchedCount={matchedTotal}
           onResetSheetFilters={resetSheetFilters}
           {...sharedFilterProps}
         />
@@ -1040,7 +1459,7 @@ export function SiteCatalogView({
         <SiteRenderer
           config={templateConfig}
           shop={shop ?? { id: "", name: brandName }}
-          products={products}
+          products={displayedProducts}
           vouchers={vouchers}
           categories={categories}
           previewMode={previewMode}

@@ -96,51 +96,102 @@ export function translatePromotionWarning(raw: string): string {
 
 /** Map a voucher save/apply gateway error detail into a safe Vietnamese message. */
 export function mapVoucherError(code: string, detail: string): MappedClientError {
+  const normCode = (code ?? "").trim().toUpperCase();
   const d = detail.toLowerCase();
-  if (code === "RESOURCE_EXHAUSTED" || d.includes("quota") || d.includes("budget")) {
+  if (normCode === "VOUCHER_UNAVAILABLE_ON_COMMIT" || d.includes("voucher_unavailable_on_commit")) {
+    return {
+      code: "VOUCHER_UNAVAILABLE_ON_COMMIT",
+      status: 409,
+      message: "Mã giảm giá vừa hết lượt hoặc không còn hiệu lực.",
+    };
+  }
+  if (
+    normCode === "RESOURCE_EXHAUSTED" ||
+    normCode === "VOUCHER_EXHAUSTED" ||
+    normCode === "VOUCHER_OUT_OF_QUOTA" ||
+    normCode === "VOUCHER_BUDGET_EXHAUSTED" ||
+    d.includes("quota") ||
+    d.includes("budget")
+  ) {
     return {
       code: "VOUCHER_EXHAUSTED",
       status: 409,
       message: "Mã giảm giá đã hết lượt sử dụng.",
     };
   }
-  if (code === "NOT_FOUND" || d.includes("not found")) {
+  if (normCode === "NOT_FOUND" || normCode === "VOUCHER_NOT_FOUND" || d.includes("not found")) {
     return {
       code: "VOUCHER_NOT_FOUND",
       status: 404,
       message: "Không tìm thấy mã giảm giá này. Vui lòng kiểm tra lại ký tự.",
     };
   }
-  if (d.includes("expired") || d.includes("active time window")) {
+  if (d.includes("not started")) {
+    return {
+      code: "VOUCHER_NOT_STARTED",
+      status: 409,
+      message: "Mã giảm giá chưa đến thời gian áp dụng.",
+    };
+  }
+  if (normCode === "VOUCHER_EXPIRED" || d.includes("expired") || d.includes("active time window")) {
     return {
       code: "VOUCHER_EXPIRED",
       status: 409,
       message: "Mã giảm giá đã hết hạn sử dụng.",
     };
   }
-  if (d.includes("inactive")) {
+  if (
+    normCode === "VOUCHER_INACTIVE" ||
+    d.includes("inactive") ||
+    d.includes("paused") ||
+    d.includes("deleted")
+  ) {
     return {
       code: "VOUCHER_INACTIVE",
       status: 409,
       message: "Mã giảm giá hiện không còn hiệu lực.",
     };
   }
-  if (d.includes("per-user") || d.includes("limit")) {
+  if (
+    normCode === "VOUCHER_LIMIT_REACHED" ||
+    normCode === "VOUCHER_USER_LIMIT_EXCEEDED" ||
+    d.includes("per-user") ||
+    d.includes("limit")
+  ) {
     return {
       code: "VOUCHER_LIMIT_REACHED",
       status: 409,
       message: "Bạn đã dùng hết lượt áp dụng cho mã giảm giá này.",
     };
   }
-  if (d.includes("minimum")) {
+  if (normCode === "VOUCHER_MIN_ORDER" || d.includes("minimum") || d.includes("shortfall")) {
     return {
       code: "VOUCHER_MIN_ORDER",
       status: 409,
       message: "Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã này.",
     };
   }
+  if (d.includes("category") || d.includes("categories")) {
+    return {
+      code: "VOUCHER_INVALID",
+      status: 409,
+      message: "Mã giảm giá không áp dụng cho danh mục sản phẩm đang chọn.",
+    };
+  }
+  if (
+    d.includes("does not belong to shop") ||
+    d.includes("not present in items") ||
+    d.includes("shop_mismatch")
+  ) {
+    return {
+      code: "VOUCHER_INVALID",
+      status: 409,
+      message: "Mã giảm giá không áp dụng cho cửa hàng đang chọn.",
+    };
+  }
   return {
-    code: code || "VOUCHER_INVALID",
+    code: normCode.startsWith("VOUCHER_") ? normCode : "VOUCHER_INVALID",
+    status: 409,
     message: "Mã giảm giá chưa đủ điều kiện áp dụng lúc này.",
   };
 }
@@ -346,7 +397,12 @@ export function mapCheckoutError(code: string, detail: string): MappedClientErro
       message: "Suất ưu đãi Flash Sale đã hết lượt hoặc vượt giới hạn mỗi tài khoản.",
     };
   }
-  if (d.includes("voucher") || d.includes("quota") || d.includes("budget")) {
+  if (
+    code.toUpperCase().startsWith("VOUCHER_") ||
+    d.includes("voucher") ||
+    d.includes("quota") ||
+    d.includes("budget")
+  ) {
     return mapVoucherError(code, detail);
   }
   if (code === "RATE_LIMITED" || code === "RATE_LIMIT_EXCEEDED" || code === "RESOURCE_EXHAUSTED") {

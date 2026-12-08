@@ -34,7 +34,7 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/context/StoreContext";
-import { useSession } from "@/components/SessionProvider";
+import { useSession, type SessionUser } from "@/components/SessionProvider";
 import { EmptyState } from "@/components/app/EmptyState";
 import { ErrorState } from "@/components/app/ErrorState";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -61,20 +61,25 @@ import {
   canMutateCheckoutFlashSelection,
   classifyCheckoutSubmitError,
   clearPendingCheckoutKey,
+  evaluateCheckoutPaymentSubmission,
   evaluatePaymentMethodForCheckout,
   evaluateShopFlashLines,
   formatCodShippingFeeNote,
   INITIAL_CHECKOUT_SUBMIT_GUARD_STATE,
   isTerminalCancelledCheckoutResponse,
+  pruneInvalidSelectedVoucher,
   readPendingCheckoutKey,
   reduceCheckoutSubmitState,
   resolveCartFlashSaleState,
+  resolveCheckoutPhoneVerification,
+  resolveCheckoutVoucherFailure,
   resolveDefaultCheckoutMethod,
   resolveDisplayedLinePricing,
   saveCheckoutWarnings,
   savePendingCheckoutKey,
   shouldClearPendingKeyOnConfirmedEmptyCart,
   type CheckoutSubmitGuardState,
+  type FreshSessionFetchResult,
 } from "@/features/checkout/helpers";
 import {
   AMBIGUOUS_CHECKOUT_MESSAGE,
@@ -195,7 +200,7 @@ export function CheckoutClient({
 }: CheckoutClientProps) {
   const router = useRouter();
   const [anchorNowMs] = useState<number>(() => serverNowMs ?? Date.now());
-  const { user, isAuthenticated, loading: sessionLoading } = useSession();
+  const { user, isAuthenticated, loading: sessionLoading, setUser } = useSession();
   const {
     cart,
     cartLoading,
@@ -284,6 +289,47 @@ export function CheckoutClient({
   hasAddressesRef.current = addresses.length > 0;
   const previewStateRef = useRef(previewState);
   previewStateRef.current = previewState;
+  const selectedVoucherIdRef = useRef<string | null>(selectedVoucherId);
+  selectedVoucherIdRef.current = selectedVoucherId;
+  const selectedVoucherCodeRef = useRef<string | null>(null);
+  const phoneRefreshInFlightRef = useRef<boolean>(false);
+
+  const fetchFreshSession = useCallback(async (): Promise<FreshSessionFetchResult<SessionUser>> => {
+    try {
+      const res = await api<{ user: SessionUser | null }>("/api/auth/me", { retryOn401: false });
+      return { status: "ok", user: res.user ?? null };
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.code === "UNAUTHENTICATED")) {
+        return { status: "unauthenticated" };
+      }
+      return { status: "error" };
+    }
+  }, []);
+
+  // Refresh session quietly when buyer returns from verifying phone in another tab.
+  useEffect(() => {
+    if (!isAuthenticated || user?.phoneVerified !== false) return;
+    if (typeof window === "undefined") return;
+    const syncPhoneState = () => {
+      if (document.visibilityState === "hidden" || phoneRefreshInFlightRef.current) return;
+      phoneRefreshInFlightRef.current = true;
+      void fetchFreshSession()
+        .then((res) => {
+          if (res.status === "ok" && res.user) {
+            setUser(res.user);
+          }
+        })
+        .finally(() => {
+          phoneRefreshInFlightRef.current = false;
+        });
+    };
+    window.addEventListener("focus", syncPhoneState);
+    document.addEventListener("visibilitychange", syncPhoneState);
+    return () => {
+      window.removeEventListener("focus", syncPhoneState);
+      document.removeEventListener("visibilitychange", syncPhoneState);
+    };
+  }, [isAuthenticated, user?.phoneVerified, fetchFreshSession, setUser]);
 
   const pendingKeySig = useMemo(
     () => (user?.id ? buildCheckoutIdempotencySignature({ userId: user.id }) : ""),
@@ -458,14 +504,23 @@ export function CheckoutClient({
         }
       }
       if (vRes.status === "fulfilled" && Array.isArray(vRes.value.vouchers)) {
-        setVouchers(
-          vRes.value.vouchers.filter((v) => v.scope.toUpperCase() === "SHOP" && v.is_active)
+        const nextShopVouchers = vRes.value.vouchers.filter(
+          (v) => v.scope.toUpperCase() === "SHOP" && v.is_active
         );
+        setVouchers(nextShopVouchers);
+        const currentSelected = selectedVoucherIdRef.current;
+        if (currentSelected) {
+          const kept = pruneInvalidSelectedVoucher(currentSelected, vRes.value.vouchers);
+          if (!kept) {
+            setSelectedVoucher(null);
+            selectedVoucherCodeRef.current = null;
+          }
+        }
       }
     } finally {
       setAddressesLoading(false);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, setSelectedVoucher]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -815,10 +870,27 @@ export function CheckoutClient({
     codAreaSupported,
   ]);
 
-  const activePaymentEval = paymentMethodEvals.get(paymentMethod)?.evalResult ?? {
-    allowed: true,
-    reason: "",
-  };
+  const activePaymentEntry = paymentMethodEvals.get(paymentMethod);
+  const activePaymentSubmission = useMemo(() => {
+    const cfg =
+      activePaymentEntry?.config ??
+      FALLBACK_PAYMENT_METHODS.find((pm) => pm.method === paymentMethod)!;
+    return evaluateCheckoutPaymentSubmission(cfg, {
+      totalPayableVnd: finalPayable,
+      hasFlashSaleItem,
+      codRejectedCount: user?.codRejectedCount ?? 0,
+      phoneVerified: user?.phoneVerified,
+      codAreaSupported,
+    });
+  }, [
+    activePaymentEntry?.config,
+    paymentMethod,
+    finalPayable,
+    hasFlashSaleItem,
+    user?.codRejectedCount,
+    user?.phoneVerified,
+    codAreaSupported,
+  ]);
   const codConfigMaxVnd = paymentMethodEvals.get("COD")?.config.max_order_vnd ?? 0;
 
   const hasStockIssue = useMemo(
@@ -862,6 +934,7 @@ export function CheckoutClient({
         return;
       }
       setSelectedVoucher(res.voucher.id);
+      selectedVoucherCodeRef.current = res.voucher.code;
       if (
         res.breakdown &&
         isAuthenticated &&
@@ -977,11 +1050,12 @@ export function CheckoutClient({
       setFormError("Có sản phẩm hết hàng hoặc vượt tồn kho.");
       return;
     }
-    // Advisory-only for phone verification (server is source of truth for non-Flash COD);
-    // hard-block disabled method, flash-sale COD, rejected limit, or out-of-range amounts.
-    if (!activePaymentEval.allowed && activePaymentEval.blockCode !== "PHONE_NOT_VERIFIED") {
+    if (!activePaymentSubmission.allowedToClick) {
       setOpenStage("payment");
-      setFormError(activePaymentEval.reason || "Phương thức thanh toán đang chọn không khả dụng.");
+      setFormError(
+        activePaymentSubmission.hardBlockReason ||
+          "Phương thức thanh toán đang chọn không khả dụng."
+      );
       setFormErrorCode(null);
       return;
     }
@@ -991,6 +1065,56 @@ export function CheckoutClient({
     setFormErrorCode(null);
     setSessionExpired(false);
     setIsSubmitting(true);
+
+    if (activePaymentSubmission.needsPhoneRefresh) {
+      const phoneDecision = await resolveCheckoutPhoneVerification({
+        paymentMethod,
+        localPhoneVerified: user?.phoneVerified,
+        fetchFreshUser: fetchFreshSession,
+      });
+      if (phoneDecision.freshUser) {
+        setUser(phoneDecision.freshUser);
+      }
+      if (!phoneDecision.allowProceed) {
+        submittingRef.current = false;
+        setIsSubmitting(false);
+        if (phoneDecision.blockCode === "UNAUTHENTICATED") {
+          setSessionExpired(true);
+          setFormError(phoneDecision.errorMessage || "Phiên đăng nhập đã hết hạn.");
+          return;
+        }
+        setOpenStage("payment");
+        setFormError(
+          phoneDecision.errorMessage ||
+            "Vui lòng xác minh số điện thoại trong mục Tài khoản trước khi đặt hàng thanh toán khi nhận hàng (COD)."
+        );
+        setFormErrorCode(phoneDecision.blockCode);
+        return;
+      }
+      if (phoneDecision.freshUser) {
+        const freshCheck = evaluateCheckoutPaymentSubmission(
+          activePaymentEntry?.config ??
+            FALLBACK_PAYMENT_METHODS.find((pm) => pm.method === paymentMethod)!,
+          {
+            totalPayableVnd: finalPayable,
+            hasFlashSaleItem,
+            codRejectedCount: phoneDecision.freshUser.codRejectedCount ?? 0,
+            phoneVerified: phoneDecision.freshUser.phoneVerified,
+            codAreaSupported,
+          }
+        );
+        if (!freshCheck.allowedToClick) {
+          submittingRef.current = false;
+          setIsSubmitting(false);
+          setOpenStage("payment");
+          setFormError(
+            freshCheck.hardBlockReason || "Phương thức thanh toán đang chọn không khả dụng."
+          );
+          setFormErrorCode(null);
+          return;
+        }
+      }
+    }
 
     const startTr = reduceCheckoutSubmitState(submitGuardRef.current, { type: "submit_start" });
     submitGuardRef.current = startTr.state;
@@ -1047,6 +1171,7 @@ export function CheckoutClient({
       }
 
       resetVoucherSelection();
+      selectedVoucherCodeRef.current = null;
       clearOptedOutFlashSkus();
       void refreshCart();
       if (Array.isArray(res.warnings) && res.warnings.length > 0) {
@@ -1100,6 +1225,24 @@ export function CheckoutClient({
         if (errKind === "unauthenticated") {
           setSessionExpired(true);
           setFormError("Phiên đăng nhập đã hết hạn.");
+          return;
+        }
+        const voucherFailure = resolveCheckoutVoucherFailure({
+          error: err,
+          selectedVoucherId,
+          selectedVoucherCode: selectedVoucherCodeRef.current,
+          vouchers,
+        });
+        if (voucherFailure.shouldDropVoucher) {
+          setSelectedVoucher(null);
+          selectedVoucherCodeRef.current = null;
+          setPromoFeedback(null);
+          if (submitGuardRef.current.keyUncertainty === "none") {
+            setIdempotencyKey(generateClientAttemptKey());
+          }
+          setFormErrorCode(err.code || null);
+          setFormError(voucherFailure.message);
+          void loadCheckoutMeta();
           return;
         }
         setFormErrorCode(err.code || null);
@@ -1318,7 +1461,7 @@ export function CheckoutClient({
     hasUnavailableItems: unavailableState.hasUnavailableItems,
     availableItemCount: effectiveSelectedCount,
     hasSelectedAddress: Boolean(selectedAddress),
-    paymentAllowed: activePaymentEval.allowed,
+    paymentAllowed: activePaymentSubmission.allowedToClick,
   });
 
   const renderOrderSummaryBody = (inputIdPrefix: string) => (
@@ -1490,7 +1633,11 @@ export function CheckoutClient({
                     type="button"
                     disabled={!eligible}
                     aria-describedby={reasonId}
-                    onClick={() => setSelectedVoucher(active ? null : v.id)}
+                    onClick={() => {
+                      const nextId = active ? null : v.id;
+                      setSelectedVoucher(nextId);
+                      selectedVoucherCodeRef.current = nextId ? v.code : null;
+                    }}
                     title={
                       eligible ? `Còn ${formatInt(v.remaining_quota)} lượt` : (reason ?? undefined)
                     }

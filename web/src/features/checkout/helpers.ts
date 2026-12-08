@@ -2298,3 +2298,284 @@ export function resolveRetryPaymentSwitchState(input: {
     codBlockedReason: codEnabled && codBlockedByFlashSale ? FLASH_SALE_COD_HINT : null,
   };
 }
+
+const UUID_LIKE_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const EXPLICIT_VOUCHER_ERROR_CODES = new Set<string>([
+  "FOREIGN_SHOP_VOUCHER",
+  "PLATFORM_PROMO_NOT_ALLOWED",
+  "STOREFRONT_VOUCHER_NOT_ALLOWED",
+  "STOREFRONT_VOUCHER_SHOP_MISMATCH",
+  "STOREFRONT_PLATFORM_VOUCHER_NOT_ALLOWED",
+  "STOREFRONT_FREESHIP_VOUCHER_NOT_ALLOWED",
+]);
+
+export interface CheckoutVoucherFailureResolution {
+  shouldDropVoucher: boolean;
+  droppedCode: string | null;
+  message: string;
+}
+
+function resolveVoucherDisplayCode(
+  selectedVoucherId: string,
+  selectedVoucherCode?: string | null,
+  vouchers?: ReadonlyArray<Pick<GatewayVoucher, "id" | "code">>
+): string | null {
+  const cleanSelected = selectedVoucherId.trim();
+  if (!cleanSelected) return null;
+  const matched = vouchers?.find((v) => v.id === cleanSelected || v.code === cleanSelected);
+  if (matched?.code?.trim()) return matched.code.trim();
+  if (selectedVoucherCode?.trim()) return selectedVoucherCode.trim();
+  if (!UUID_LIKE_RE.test(cleanSelected)) return cleanSelected;
+  return null;
+}
+
+function describeDroppedVoucherReason(code: string, rawMessage: string): string {
+  const lower = rawMessage.toLowerCase();
+  if (
+    code === "VOUCHER_EXHAUSTED" ||
+    code === "VOUCHER_OUT_OF_QUOTA" ||
+    code === "VOUCHER_BUDGET_EXHAUSTED" ||
+    code === "RESOURCE_EXHAUSTED"
+  ) {
+    return "đã hết lượt sử dụng";
+  }
+  if (code === "VOUCHER_EXPIRED") return "đã hết hạn sử dụng";
+  if (code === "VOUCHER_NOT_STARTED") return "chưa đến thời gian áp dụng";
+  if (code === "VOUCHER_INACTIVE") return "không còn hiệu lực hoặc đã tạm dừng";
+  if (code === "VOUCHER_NOT_FOUND") return "không tồn tại hoặc đã ngừng phát hành";
+  if (code === "VOUCHER_LIMIT_REACHED" || code === "VOUCHER_USER_LIMIT_EXCEEDED") {
+    return "bạn đã dùng hết lượt cho phép";
+  }
+  if (code === "VOUCHER_MIN_ORDER") return "đơn hàng chưa đạt giá trị tối thiểu";
+  if (code === "VOUCHER_UNAVAILABLE_ON_COMMIT") return "vừa hết lượt hoặc không còn hiệu lực";
+  if (code === "FOREIGN_SHOP_VOUCHER" || code === "STOREFRONT_VOUCHER_SHOP_MISMATCH") {
+    return "không áp dụng cho cửa hàng này";
+  }
+  if (
+    code === "PLATFORM_PROMO_NOT_ALLOWED" ||
+    code === "STOREFRONT_VOUCHER_NOT_ALLOWED" ||
+    code === "STOREFRONT_PLATFORM_VOUCHER_NOT_ALLOWED" ||
+    code === "STOREFRONT_FREESHIP_VOUCHER_NOT_ALLOWED"
+  ) {
+    return "không áp dụng trên website cửa hàng này";
+  }
+  if (lower.includes("danh mục") || lower.includes("category")) {
+    return "không áp dụng cho danh mục sản phẩm đang chọn";
+  }
+  if (lower.includes("hết lượt") || lower.includes("quota") || lower.includes("budget")) {
+    return "đã hết lượt sử dụng";
+  }
+  if (lower.includes("hết hạn") || lower.includes("expired")) {
+    return "đã hết hạn sử dụng";
+  }
+  if (lower.includes("tối thiểu") || lower.includes("minimum")) {
+    return "đơn hàng chưa đạt giá trị tối thiểu";
+  }
+  return "chưa đủ điều kiện áp dụng";
+}
+
+/**
+ * Classifies whether a POST /checkout error stems from the currently selected shop voucher
+ * (VOUCHER_*, exhausted, ineligible, shop suspended while voucher applied, etc.).
+ * When true, checkout must drop the voucher, reload available vouchers, recalculate total,
+ * and surface a glossary-compliant Vietnamese notice naming the removed code and reason.
+ */
+export function resolveCheckoutVoucherFailure(input: {
+  error: unknown;
+  selectedVoucherId: string | null;
+  selectedVoucherCode?: string | null;
+  vouchers?: ReadonlyArray<Pick<GatewayVoucher, "id" | "code">>;
+}): CheckoutVoucherFailureResolution {
+  const selectedId = (input.selectedVoucherId ?? "").trim();
+  if (!selectedId || !input.error || typeof input.error !== "object") {
+    return { shouldDropVoucher: false, droppedCode: null, message: "" };
+  }
+  const e = input.error as { code?: unknown; message?: unknown };
+  const code = typeof e.code === "string" ? e.code.trim().toUpperCase() : "";
+  const rawMessage = typeof e.message === "string" ? e.message.trim() : "";
+  const isFlashError = /flash|suất/i.test(rawMessage) || code.startsWith("FLASH_");
+
+  const isVoucherError =
+    !isFlashError &&
+    (code.startsWith("VOUCHER_") ||
+      EXPLICIT_VOUCHER_ERROR_CODES.has(code) ||
+      code === "SHOP_SUSPENDED" ||
+      (code === "RESOURCE_EXHAUSTED" &&
+        /voucher|mã giảm giá|mã ưu đãi|hết lượt/i.test(rawMessage)) ||
+      ((code === "FAILED_PRECONDITION" ||
+        code === "INVALID_ARGUMENT" ||
+        code === "INVALID_SALES_CHANNEL") &&
+        /voucher|mã giảm giá|mã ưu đãi/i.test(rawMessage)));
+
+  if (!isVoucherError) {
+    return { shouldDropVoucher: false, droppedCode: null, message: "" };
+  }
+
+  const droppedCode = resolveVoucherDisplayCode(
+    selectedId,
+    input.selectedVoucherCode,
+    input.vouchers
+  );
+  const label = droppedCode ? `Mã giảm giá ${droppedCode}` : "Mã giảm giá đã chọn";
+
+  if (code === "SHOP_SUSPENDED") {
+    return {
+      shouldDropVoucher: true,
+      droppedCode,
+      message: `${label} đã được bỏ vì cửa hàng hiện đang tạm khóa. Tổng thanh toán đã được tính lại.`,
+    };
+  }
+
+  const reason = describeDroppedVoucherReason(code, rawMessage);
+  return {
+    shouldDropVoucher: true,
+    droppedCode,
+    message: `${label} đã được bỏ vì ${reason}. Tổng thanh toán đã được tính lại, bạn có thể chọn Đặt hàng để tiếp tục hoặc chọn mã giảm giá khác.`,
+  };
+}
+
+/**
+ * Clears `selectedVoucherId` when a freshly fetched voucher list explicitly shows the voucher
+ * is no longer active or has 0 remaining quota. Preserves unlisted/private codes not in the list.
+ */
+export function pruneInvalidSelectedVoucher(
+  selectedVoucherId: string | null,
+  refreshedVouchers: ReadonlyArray<
+    Pick<GatewayVoucher, "id" | "code" | "is_active" | "remaining_quota"> & {
+      status?: string;
+      eligible?: boolean;
+    }
+  >
+): string | null {
+  const clean = (selectedVoucherId ?? "").trim();
+  if (!clean) return null;
+  const matched = refreshedVouchers.find((v) => v.id === clean || v.code === clean);
+  if (!matched) return clean;
+  const statusUpper = (matched.status ?? "").trim().toUpperCase();
+  const inactive =
+    matched.is_active === false ||
+    (statusUpper !== "" && statusUpper !== "ACTIVE") ||
+    matched.remaining_quota <= 0 ||
+    matched.eligible === false;
+  return inactive ? null : clean;
+}
+
+export interface CheckoutPaymentSubmissionCheck {
+  allowedToClick: boolean;
+  needsPhoneRefresh: boolean;
+  hardBlockReason: string;
+  hardBlockCode?: PaymentMethodBlockCode;
+}
+
+/**
+ * Evaluates whether the Place Order button can be clicked for the selected payment method.
+ * Treats stale `PHONE_NOT_VERIFIED` as advisory on the button so buyers who verified their phone
+ * in another tab are never locked out; hard blocks (disabled method, Flash Sale COD, area,
+ * rejected limit, min/max amount) still disable submission even when `phoneVerified === false`.
+ */
+export function evaluateCheckoutPaymentSubmission(
+  config: Pick<
+    GatewayPaymentMethodConfig,
+    "method" | "enabled" | "min_order_vnd" | "max_order_vnd"
+  >,
+  params: {
+    totalPayableVnd: number;
+    hasFlashSaleItem: boolean;
+    codRejectedCount: number;
+    phoneVerified?: boolean;
+    codAreaSupported?: boolean;
+  }
+): CheckoutPaymentSubmissionCheck {
+  const hardEval = evaluatePaymentMethodForCheckout(config, {
+    ...params,
+    phoneVerified: true,
+  });
+  const method = String(config.method ?? "")
+    .trim()
+    .toUpperCase();
+  if (!hardEval.allowed) {
+    return {
+      allowedToClick: false,
+      needsPhoneRefresh: false,
+      hardBlockReason: hardEval.reason,
+      hardBlockCode: hardEval.blockCode,
+    };
+  }
+  return {
+    allowedToClick: true,
+    needsPhoneRefresh: method === "COD" && params.phoneVerified === false,
+    hardBlockReason: "",
+  };
+}
+
+export type FreshSessionFetchResult<TUser> =
+  { status: "ok"; user: TUser | null } | { status: "unauthenticated" } | { status: "error" };
+
+export interface CheckoutPhoneVerificationResult<TUser> {
+  allowProceed: boolean;
+  refreshed: boolean;
+  blockCode: "COD_PHONE_NOT_VERIFIED" | "UNAUTHENTICATED" | null;
+  errorMessage: string | null;
+  freshUser: TUser | null;
+}
+
+/**
+ * Refreshes `/api/auth/me` before evaluating COD phone verification so a buyer who just verified
+ * their phone in another tab can place a COD order immediately without reloading the page.
+ */
+export async function resolveCheckoutPhoneVerification<
+  TUser extends { phoneVerified?: boolean },
+>(input: {
+  paymentMethod: GatewayPaymentMethod;
+  localPhoneVerified?: boolean;
+  fetchFreshUser: () => Promise<FreshSessionFetchResult<TUser>>;
+}): Promise<CheckoutPhoneVerificationResult<TUser>> {
+  if (input.paymentMethod !== "COD" || input.localPhoneVerified !== false) {
+    return {
+      allowProceed: true,
+      refreshed: false,
+      blockCode: null,
+      errorMessage: null,
+      freshUser: null,
+    };
+  }
+
+  const fetched = await input.fetchFreshUser();
+  if (fetched.status === "error") {
+    // Transient refresh failure: fall through and let server checkout enforce authoritatively.
+    return {
+      allowProceed: true,
+      refreshed: false,
+      blockCode: null,
+      errorMessage: null,
+      freshUser: null,
+    };
+  }
+  if (fetched.status === "unauthenticated" || !fetched.user) {
+    return {
+      allowProceed: false,
+      refreshed: true,
+      blockCode: "UNAUTHENTICATED",
+      errorMessage: "Phiên đăng nhập đã hết hạn.",
+      freshUser: null,
+    };
+  }
+  if (fetched.user.phoneVerified === true) {
+    return {
+      allowProceed: true,
+      refreshed: true,
+      blockCode: null,
+      errorMessage: null,
+      freshUser: fetched.user,
+    };
+  }
+  return {
+    allowProceed: false,
+    refreshed: true,
+    blockCode: "COD_PHONE_NOT_VERIFIED",
+    errorMessage:
+      "Vui lòng xác minh số điện thoại trong mục Tài khoản trước khi đặt hàng thanh toán khi nhận hàng (COD).",
+    freshUser: fetched.user,
+  };
+}

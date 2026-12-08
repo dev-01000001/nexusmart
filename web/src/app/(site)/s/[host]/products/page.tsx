@@ -1,16 +1,37 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { buildFlashSlots } from "@/lib/catalog-map";
-import { loadShopLiveFlashSales } from "@/lib/server/sites";
+import { SHOPS } from "@/data/shops";
+import { VOUCHERS, type Voucher } from "@/data/vouchers";
+import { mergeShops, mergeVouchers, type GwShop, type GwVoucher } from "@/lib/catalog-map";
+import { gw } from "@/lib/server/gateway";
+import { loadShopCatalogPage } from "@/lib/server/sites";
+import { STOREFRONT_CHANNEL } from "@/lib/server/storefront";
 import { buildSiteMetadata } from "@/lib/site/seo";
-import { enrichProductsWithLiveFlashSale } from "@/features/site/homeDiscovery";
+import {
+  parseCatalogQueryParams,
+  resolveCatalogPageSize,
+} from "@/features/site/catalog/catalogHelpers";
 import { SiteCatalogView } from "@/features/site/SiteCatalogView";
-import { loadSiteContext, loadSiteTemplateBundle } from "@/features/site/siteContext.server";
+import {
+  fetchPublishedSiteTemplateByHost,
+  loadSiteContext,
+} from "@/features/site/siteContext.server";
+
+export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ host: string }>;
-  searchParams: Promise<{ cat?: string; q?: string; sort?: string; page?: string }>;
+  searchParams: Promise<{
+    cat?: string;
+    category?: string;
+    q?: string;
+    sort?: string;
+    min_price?: string;
+    max_price?: string;
+    min_rating_x100?: string;
+    page?: string;
+  }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -33,29 +54,107 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function SubdomainSiteProductsPage({ params, searchParams }: PageProps) {
   const [{ host }, sp] = await Promise.all([params, searchParams]);
-  const bundle = await loadSiteTemplateBundle(host);
-  if (!bundle) notFound();
+  const decodedHost = decodeURIComponent(host);
+  const record = await fetchPublishedSiteTemplateByHost(decodedHost);
+  if (!record) notFound();
 
-  const { payload, templateConfig, products, categories, vouchers, flashSlots } = bundle;
+  const { payload, templateConfig } = record;
+  const catalogConfig = templateConfig.pages.catalog;
   const brandName = templateConfig.theme.brand_name?.trim() || payload.shop.name;
-  const parsedPage = Number.parseInt(sp.page || "1", 10);
-  const nowMs = Date.now();
-  const liveFlash = await loadShopLiveFlashSales(payload.site.shop_id);
-  const liveFlashSlots = liveFlash.ok
-    ? buildFlashSlots(liveFlash.sales, products, nowMs)
-    : flashSlots;
-  const enrichedProducts = enrichProductsWithLiveFlashSale(products, liveFlashSlots, nowMs);
+  const pageSize = resolveCatalogPageSize(catalogConfig.layout, catalogConfig.columns);
+
+  const parsed = parseCatalogQueryParams({
+    cat: sp.cat || sp.category,
+    q: sp.q,
+    sort: sp.sort,
+    min_price: sp.min_price,
+    max_price: sp.max_price,
+    min_rating_x100: sp.min_rating_x100,
+    page: sp.page,
+    page_size: String(pageSize),
+  });
+  const query = parsed.ok
+    ? parsed.value
+    : {
+        cat: (sp.cat || sp.category || "").trim(),
+        q: (sp.q || "").trim(),
+        sort: "newest" as const,
+        page: 1,
+        pageSize,
+      };
+
+  const hasExtraSections = (catalogConfig.sections?.length ?? 0) > 0;
+  const [catalogPage, vouchersRes] = await Promise.all([
+    loadShopCatalogPage(payload.shop, {
+      cat: query.cat,
+      q: query.q,
+      minPrice: query.minPrice,
+      maxPrice: query.maxPrice,
+      minRatingX100: query.minRatingX100,
+      sort: query.sort,
+      page: query.page,
+      pageSize,
+      upToPage: true,
+      includeMeta: true,
+    }),
+    hasExtraSections
+      ? gw<{ vouchers?: GwVoucher[] | null }>("/api/v1/vouchers", {
+          auth: "none",
+          query: {
+            shop_id: payload.site.shop_id,
+            scope: "SHOP",
+            sales_channel: STOREFRONT_CHANNEL,
+            storefront_shop_id: payload.site.shop_id,
+          },
+        }).catch(() => ({ vouchers: [] }))
+      : Promise.resolve({ vouchers: [] as GwVoucher[] }),
+  ]);
+
+  let vouchers: Voucher[] = [];
+  if (hasExtraSections && (vouchersRes.vouchers?.length ?? 0) > 0) {
+    const gwShop: GwShop = {
+      id: payload.shop.id,
+      name: payload.shop.name,
+      description: payload.shop.description,
+      status: payload.shop.status ?? "ACTIVE",
+    };
+    const shopProfile = mergeShops([gwShop], SHOPS)[0] ?? null;
+    const shopIdByBackend = new Map<string, string>();
+    const catalogShopKey = shopProfile?.id ?? payload.shop.id;
+    shopIdByBackend.set(payload.shop.id, catalogShopKey);
+    const rawVouchers = (vouchersRes.vouchers ?? []).filter(
+      (v) =>
+        String(v.scope ?? "").toUpperCase() === "SHOP" &&
+        v.shop_id === payload.shop.id &&
+        v.is_active !== false
+    );
+    vouchers = mergeVouchers(
+      rawVouchers,
+      VOUCHERS,
+      shopIdByBackend,
+      new Set([catalogShopKey])
+    ).filter((v) => v.scope === "shop" && v.shopId === catalogShopKey);
+  }
 
   return (
     <SiteCatalogView
       brandName={brandName}
-      products={enrichedProducts}
-      categories={categories}
-      initialCategory={sp.cat || ""}
-      initialQuery={sp.q || ""}
-      initialSort={sp.sort || "newest"}
-      initialPage={Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1}
-      pageConfig={templateConfig.pages.catalog}
+      products={catalogPage.items}
+      categories={catalogPage.categories}
+      initialCategory={query.cat}
+      initialQuery={query.q}
+      initialMinPrice={query.minPrice}
+      initialMaxPrice={query.maxPrice}
+      initialMinRatingX100={query.minRatingX100}
+      initialSort={query.sort}
+      initialPage={catalogPage.page}
+      initialTotal={catalogPage.total}
+      initialHasMore={catalogPage.hasMore}
+      initialCategoryCounts={catalogPage.categoryCounts}
+      totalShopProducts={catalogPage.totalShopProducts}
+      initialRatingFilterUnavailable={catalogPage.ratingFilterUnavailable}
+      serverPaged
+      pageConfig={catalogConfig}
       templateConfig={templateConfig}
       shop={payload.shop}
       vouchers={vouchers}
