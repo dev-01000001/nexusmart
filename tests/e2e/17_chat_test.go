@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/rand"
 	"crypto/sha1"
 	"crypto/tls"
@@ -10,6 +11,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
 	"net"
 	"net/http"
@@ -562,11 +566,37 @@ func TestE2E_Chat_RESTAutoReplyWebSocketSyncAndRBAC(t *testing.T) {
 			t.Fatalf("unexpected order message: %+v", ordOut.Message)
 		}
 
-		// Safe image message (hybrid validation passes with valid public HTTPS URL + allowed image MIME & size).
+		// Upload a real PNG via platform media API (SeaweedFS via gateway /media/*) so chat validates
+		// an authentic platform-hosted image on the allowlisted gateway host (never allowlisting cdn.example.com).
+		img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+		img.Set(0, 0, color.RGBA{R: 32, G: 128, B: 224, A: 255})
+		var pngBuf bytes.Buffer
+		if err := png.Encode(&pngBuf, img); err != nil {
+			t.Fatalf("encode test png: %v", err)
+		}
+		uploadResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/media", seller1.AccessToken, map[string]string{
+			"Content-Type": "image/png",
+		}, pngBuf.Bytes(), http.StatusCreated)
+		var uploadOut struct {
+			Media struct {
+				URL         string `json:"url"`
+				Bytes       int64  `json:"bytes"`
+				ContentType string `json:"content_type"`
+			} `json:"media"`
+		}
+		if err := DecodeJSON(uploadResp, &uploadOut); err != nil {
+			t.Fatalf("decode seller media upload: %v", err)
+		}
+		if !strings.HasPrefix(uploadOut.Media.URL, "/media/") || uploadOut.Media.Bytes <= 0 {
+			t.Fatalf("unexpected uploaded media payload: %+v", uploadOut.Media)
+		}
+		mediaURL := strings.TrimRight(env.cfg.GatewayURL, "/") + uploadOut.Media.URL
+
+		// Safe image message with metadata (hybrid allowlist fast-path on platform media host).
 		imgResp := env.mustDoJSON(t, http.MethodPost, msgBasePath+"/messages", buyer1.AccessToken, nil, map[string]any{
 			"kind":          "image",
-			"body":          "https://cdn.example.com/uploads/e2e-chat-photo.png",
-			"metadata":      map[string]any{"content_type": "image/png", "size_bytes": 24576},
+			"body":          mediaURL,
+			"metadata":      map[string]any{"content_type": uploadOut.Media.ContentType, "size_bytes": uploadOut.Media.Bytes},
 			"client_msg_id": "cli-img-" + uuid.NewString(),
 		}, http.StatusCreated)
 		var imgOut e2eSendMessageResponse
@@ -577,7 +607,21 @@ func TestE2E_Chat_RESTAutoReplyWebSocketSyncAndRBAC(t *testing.T) {
 			t.Fatalf("unexpected image message: %+v", imgOut.Message)
 		}
 
-		// Reject bad / SSRF / SVG / javascript image URLs -> 400 Bad Request.
+		// Safe image message without metadata (exercises real HTTP probe + PNG magic-byte verification against gateway/SeaweedFS).
+		probeResp := env.mustDoJSON(t, http.MethodPost, msgBasePath+"/messages", buyer1.AccessToken, nil, map[string]any{
+			"kind":          "image",
+			"body":          mediaURL,
+			"client_msg_id": "cli-img-probe-" + uuid.NewString(),
+		}, http.StatusCreated)
+		var probeOut e2eSendMessageResponse
+		if err := DecodeJSON(probeResp, &probeOut); err != nil {
+			t.Fatalf("decode probed image msg: %v", err)
+		}
+		if probeOut.Message.Kind != "image" {
+			t.Fatalf("unexpected probed image message: %+v", probeOut.Message)
+		}
+
+		// Reject bad / SSRF / SVG / javascript / unallowlisted external host image URLs -> 400 Bad Request.
 		badImages := []struct {
 			name string
 			body string
@@ -586,8 +630,11 @@ func TestE2E_Chat_RESTAutoReplyWebSocketSyncAndRBAC(t *testing.T) {
 			{"svg extension", "https://cdn.example.com/payload.svg", map[string]any{"content_type": "image/png", "size_bytes": 512}},
 			{"svg mime", "https://cdn.example.com/payload.png", map[string]any{"content_type": "image/svg+xml", "size_bytes": 512}},
 			{"ssrf loopback", "http://127.0.0.1/secret.png", map[string]any{"content_type": "image/png", "size_bytes": 512}},
+			{"ssrf private ip", "http://10.0.0.1/secret.png", map[string]any{"content_type": "image/png", "size_bytes": 512}},
 			{"ssrf metadata ip", "http://169.254.169.254/latest/meta-data/a.png", map[string]any{"content_type": "image/png", "size_bytes": 512}},
 			{"ssrf internal host", "https://metadata.google.internal/img.png", map[string]any{"content_type": "image/png", "size_bytes": 512}},
+			{"ssrf wrong internal port", "http://gateway:9999/secret.png", map[string]any{"content_type": "image/png", "size_bytes": 512}},
+			{"unallowlisted external host", "https://cdn.example.com/uploads/e2e-chat-photo.png", map[string]any{"content_type": "image/png", "size_bytes": 24576}},
 			{"javascript scheme", "javascript:alert(1)", map[string]any{"content_type": "image/png", "size_bytes": 512}},
 			{"oversized >5MB", "https://cdn.example.com/huge.jpg", map[string]any{"content_type": "image/jpeg", "size_bytes": 6291456}},
 		}

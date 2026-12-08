@@ -3843,19 +3843,19 @@ func (s *memSecurity) DeleteEmailOTP(_ context.Context, userID string) error {
 }
 
 type memPublisher struct {
-	mu                      sync.Mutex
-	userRegistered          []events.UserRegisteredPayload
-	passwordResetRequested  []events.PasswordResetRequestedPayload
-	shopBankAccountOTP      []events.ShopBankAccountOTPPayload
-	phoneOTPRequested       []events.PhoneOTPRequestedPayload
+	mu                       sync.Mutex
+	userRegistered           []events.UserRegisteredPayload
+	passwordResetRequested   []events.PasswordResetRequestedPayload
+	shopBankAccountOTP       []events.ShopBankAccountOTPPayload
+	phoneOTPRequested        []events.PhoneOTPRequestedPayload
 	emailOTPRequested        []events.EmailOTPRequestedPayload
 	publishUserRegisteredErr error
 	publishPasswordResetErr  error
-	publishBankOTPErr       error
-	publishPhoneOTPErr      error
-	publishEmailOTPErr      error
-	onPublishBankOTP        func(ctx context.Context) error
-	onPublishPhoneOTP       func(ctx context.Context, payload events.PhoneOTPRequestedPayload) error
+	publishBankOTPErr        error
+	publishPhoneOTPErr       error
+	publishEmailOTPErr       error
+	onPublishBankOTP         func(ctx context.Context) error
+	onPublishPhoneOTP        func(ctx context.Context, payload events.PhoneOTPRequestedPayload) error
 }
 
 func (p *memPublisher) PublishUserRegistered(_ context.Context, payload events.UserRegisteredPayload) error {

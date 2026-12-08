@@ -180,11 +180,42 @@ func RateLimitFlashSale(
 	})
 }
 
-// RateLimitAuth enforces tighter per-IP rate limiting on sensitive auth endpoints (e.g. forgot/reset password).
-func RateLimitAuth(limiter RateLimiter, limitPerMin int, log *slog.Logger, tp *TrustedProxies) func(http.Handler) http.Handler {
+// RateLimitAuth enforces tighter per-IP rate limiting on sensitive auth endpoints.
+// An optional bucket name isolates separate auth groups ("rl:auth:<bucket>:ip:<ip>").
+// When omitted, login/register/OTP/refresh paths use "rl:auth:login:ip:<ip>" while
+// forgot/reset-password (and generic paths) keep "rl:auth:ip:<ip>", so public auth
+// traffic cannot exhaust the tighter password-recovery quota.
+func RateLimitAuth(limiter RateLimiter, limitPerMin int, log *slog.Logger, tp *TrustedProxies, bucket ...string) func(http.Handler) http.Handler {
+	explicitBucket := ""
+	if len(bucket) > 0 {
+		explicitBucket = strings.TrimSpace(bucket[0])
+	}
 	return rateLimitMiddleware(limiter, limitPerMin, time.Minute, log, func(r *http.Request) string {
-		return "rl:auth:ip:" + tp.ClientIP(r)
+		ip := tp.ClientIP(r)
+		if explicitBucket != "" {
+			return "rl:auth:" + explicitBucket + ":ip:" + ip
+		}
+		if isAuthLoginPath(r) {
+			return "rl:auth:login:ip:" + ip
+		}
+		return "rl:auth:ip:" + ip
 	})
+}
+
+func isAuthLoginPath(r *http.Request) bool {
+	if r == nil || r.URL == nil {
+		return false
+	}
+	switch r.URL.Path {
+	case "/api/v1/auth/register",
+		"/api/v1/auth/verify-otp",
+		"/api/v1/auth/resend-otp",
+		"/api/v1/auth/login",
+		"/api/v1/auth/refresh":
+		return true
+	default:
+		return false
+	}
 }
 
 // RateLimitWebhook enforces a dedicated per-IP rate limit on /webhooks/* routes.

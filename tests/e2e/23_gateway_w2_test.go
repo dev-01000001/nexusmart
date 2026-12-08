@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -160,17 +161,54 @@ func TestE2E_GatewayW2SecurityAndRoutes(t *testing.T) {
 	})
 
 	// 5. Tight IP rate limit on POST /api/v1/auth/forgot-password -> 429 RATE_LIMITED (run last).
-	// Use a distinct email per request so we exercise gateway's per-IP limit rather than user's per-email limit.
+	// Reads X-RateLimit-Limit dynamically so it still verifies genuine 429 when dev/e2e raises
+	// RATE_LIMIT_AUTH_PER_MIN, and also verifies login uses a separate auth bucket.
 	t.Run("ForgotPasswordRateLimited", func(t *testing.T) {
-		hit429 := false
+		resetAuthKeys := func(label string) bool {
+			if env.cfg.RedisAddr == "" {
+				return false
+			}
+			rCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if _, err := DeleteRedisKeysByPattern(rCtx, env.cfg.RedisAddr, env.cfg.RedisPassword, "rl:auth:*"); err != nil {
+				t.Fatalf("reset rl:auth:* keys (%s) on %s: %v", label, env.cfg.RedisAddr, err)
+			}
+			return true
+		}
+
+		resetAuthKeys("before forgot-password 429 test")
 		var retryAfter time.Duration
+		// Always isolate rl:auth:* window so subsequent tests start with open auth quota without sleeping ~60s.
+		t.Cleanup(func() {
+			if resetAuthKeys("after forgot-password 429 test") {
+				return
+			}
+			if retryAfter > 0 {
+				wait := retryAfter + time.Second
+				t.Logf("waiting %s for auth rate-limit window to reopen before next test", wait)
+				time.Sleep(wait)
+			}
+		})
+
+		hit429 := false
 		var seenStatuses []int
 		ipRetries := 0
-		for i := 1; i <= 15; i++ {
+		authLimit := 0
+		maxProbes := 15
+		for i := 1; i <= maxProbes; i++ {
 			payload := []byte(fmt.Sprintf(`{"email":"gw-w2-rl-%s-%d@nexusmart.test"}`, env.runID, i))
 			code, hdr, body := gwW2RawPost(t, env.cfg.GatewayURL, "/api/v1/auth/forgot-password", "", nil, payload)
+			if lim, err := strconv.Atoi(strings.TrimSpace(hdr.Get("X-RateLimit-Limit"))); err == nil && lim >= 1 {
+				if authLimit == 0 && code != http.StatusTooManyRequests && lim <= 500 {
+					authLimit = lim
+					if wantMax := authLimit + 5; wantMax > maxProbes {
+						maxProbes = wantMax
+					}
+				}
+			}
 			if code == http.StatusTooManyRequests {
-				if lim, err := strconv.Atoi(strings.TrimSpace(hdr.Get("X-RateLimit-Limit"))); err == nil && lim > 60 && ipRetries < 3 {
+				if lim, err := strconv.Atoi(strings.TrimSpace(hdr.Get("X-RateLimit-Limit"))); err == nil &&
+					((authLimit > 0 && lim > authLimit) || (authLimit == 0 && lim > 100)) && ipRetries < 3 {
 					// General IP rate limiter fired before auth rate limiter; wait it out and retry the auth probe.
 					wait := parseRetryAfter(hdr.Get("Retry-After")) + 250*time.Millisecond
 					t.Logf("general IP limiter (limit=%d) fired during forgot-password probe; waiting %s", lim, wait)
@@ -183,6 +221,9 @@ func TestE2E_GatewayW2SecurityAndRoutes(t *testing.T) {
 				if hdr.Get("Retry-After") == "" {
 					t.Fatalf("429 on forgot-password missing Retry-After header (body=%s)", string(body))
 				}
+				if gotRem := strings.TrimSpace(hdr.Get("X-RateLimit-Remaining")); gotRem != "0" {
+					t.Fatalf("429 on forgot-password X-RateLimit-Remaining = %q, want 0", gotRem)
+				}
 				var envErr gwW2ErrorEnvelope
 				if err := json.Unmarshal(body, &envErr); err != nil || envErr.Error.Code != "RATE_LIMITED" {
 					t.Fatalf("429 on forgot-password want RATE_LIMITED envelope, got %s", string(body))
@@ -194,13 +235,14 @@ func TestE2E_GatewayW2SecurityAndRoutes(t *testing.T) {
 			seenStatuses = append(seenStatuses, code)
 		}
 		if !hit429 {
-			t.Fatalf("expected 429 RATE_LIMITED within 15 calls to /api/v1/auth/forgot-password, got statuses=%v", seenStatuses)
+			t.Fatalf("expected 429 RATE_LIMITED within %d calls to /api/v1/auth/forgot-password (limit=%d), got statuses=%v", maxProbes, authLimit, seenStatuses)
 		}
-		// Isolate rl:auth:ip window so subsequent tests (e.g. 24_notification_w2_test.go) start with open auth quota.
-		t.Cleanup(func() {
-			wait := retryAfter + time.Second
-			t.Logf("waiting %s for auth rate-limit window to reopen before next test", wait)
-			time.Sleep(wait)
-		})
+
+		// Exhausting forgot-password (rl:auth:ip) must NOT throttle login (rl:auth:login:ip).
+		loginPayload := []byte(fmt.Sprintf(`{"email":"gw-w2-rl-login-%s@nexusmart.test","password":"WrongPassword123!"}`, env.runID))
+		loginCode, _, loginBody := gwW2RawPost(t, env.cfg.GatewayURL, "/api/v1/auth/login", "", nil, loginPayload)
+		if loginCode == http.StatusTooManyRequests {
+			t.Fatalf("POST /api/v1/auth/login must not be 429-throttled by exhausted forgot-password bucket (body=%s)", string(loginBody))
+		}
 	})
 }
