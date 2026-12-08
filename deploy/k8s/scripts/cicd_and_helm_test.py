@@ -75,12 +75,37 @@ class TestO3CicdAndHelm(unittest.TestCase):
             "go-vuln-scan",
             "rust-audit",
             "web-audit",
+            "eval-assistant",
         ):
             self.assertIn(
                 required_job,
                 docker_needs,
                 f"ci.yml docker-build must depend on {required_job}",
             )
+
+        self.assertIn("eval-assistant", jobs, "ci.yml must define eval-assistant job (UC-AI13)")
+        eval_job = jobs["eval-assistant"]
+        self.assertNotEqual(
+            eval_job.get("continue-on-error"),
+            True,
+            "eval-assistant job must fail workflow when evaluation exits non-zero",
+        )
+        eval_step = next(
+            (s for s in eval_job.get("steps", []) if "make eval-assistant" in s.get("run", "")),
+            None,
+        )
+        self.assertIsNotNone(eval_step, "eval-assistant job must execute 'make eval-assistant'")
+        assert eval_step is not None
+        self.assertEqual(
+            eval_step.get("env", {}).get("LLM_MODE"),
+            "mock",
+            "eval-assistant job must run in mock mode (LLM_MODE=mock)",
+        )
+        self.assertNotEqual(
+            eval_step.get("continue-on-error"),
+            True,
+            "eval-assistant step must not set continue-on-error: true",
+        )
 
         web_runs = [step.get("run", "") for step in jobs["web"]["steps"]]
         self.assertTrue(

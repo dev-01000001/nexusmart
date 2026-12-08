@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 import pathlib
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -23,7 +26,14 @@ def make_executable(path: pathlib.Path, content: str) -> None:
 
 
 def build_fake_docker_and_aws(bin_dir: pathlib.Path, log_file: pathlib.Path, s3_root: pathlib.Path) -> None:
-    """Create minimal fake `docker` and `aws` CLI shims for offline testing of real backup/restore scripts."""
+    """Create minimal fake `docker`, `aws`, and logging `openssl` shims for offline testing."""
+    real_openssl = shutil.which("openssl") or "/usr/bin/openssl"
+    logging_openssl = f"""#!/usr/bin/env bash
+set -euo pipefail
+printf 'openssl %s\\n' "$*" >> "{log_file}"
+exec "{real_openssl}" "$@"
+"""
+    make_executable(bin_dir / "openssl", logging_openssl)
     fake_docker = f"""#!/usr/bin/env bash
 set -euo pipefail
 printf 'docker %s\\n' "$*" >> "{log_file}"
@@ -160,9 +170,17 @@ class TestBackupO5(unittest.TestCase):
             s3_root.mkdir()
             backup_root = tmp / "backups"
             log_file = tmp / "cli.log"
+            key_passphrase = "test-backup-passphrase-2026-strong"
             key_file = tmp / "enc.key"
-            key_file.write_text("test-backup-passphrase-2026-strong\n", encoding="utf-8")
+            # Multi-line key file: line 2 is ignored by `openssl enc -pass file:` and must also be ignored by HMAC.
+            key_file.write_text(f"{key_passphrase}\n# ignored comment line\n", encoding="utf-8")
             key_file.chmod(0o600)
+            key_no_newline = tmp / "enc-no-nl.key"
+            key_no_newline.write_text(key_passphrase, encoding="utf-8")
+            key_no_newline.chmod(0o600)
+            key_crlf = tmp / "enc-crlf.key"
+            key_crlf.write_bytes(f"{key_passphrase}\r\n".encode("utf-8"))
+            key_crlf.chmod(0o600)
             wrong_key_file = tmp / "wrong.key"
             wrong_key_file.write_text("wrong-passphrase-value\n", encoding="utf-8")
             wrong_key_file.chmod(0o600)
@@ -224,29 +242,44 @@ class TestBackupO5(unittest.TestCase):
             s3_uri = f"s3://nm-backups/postgres-backups/{enc_name}"
 
             # 2. Run restore-drill.sh downloading & decrypting from S3 (--verify-archive-only)
-            drill_ok = subprocess.run(
-                [
-                    "bash",
-                    str(RESTORE_SH),
-                    "--from-s3",
-                    s3_uri,
-                    "--s3-endpoint",
-                    "http://127.0.0.1:8333",
-                    "--decrypt-key-file",
-                    str(key_file),
-                    "--verify-archive-only",
-                ],
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            self.assertEqual(
-                drill_ok.returncode,
-                0,
-                f"restore-drill.sh S3 decrypt failed:\nstdout={drill_ok.stdout}\nstderr={drill_ok.stderr}",
-            )
-            self.assertIn("search_db.dump", drill_ok.stdout)
+            # Must succeed with the original multi-line key, a single-line no-newline key, AND a CRLF key.
+            for label, kf in (
+                ("multiline", key_file),
+                ("single-line-no-newline", key_no_newline),
+                ("crlf", key_crlf),
+            ):
+                drill_ok = subprocess.run(
+                    [
+                        "bash",
+                        str(RESTORE_SH),
+                        "--from-s3",
+                        s3_uri,
+                        "--s3-endpoint",
+                        "http://127.0.0.1:8333",
+                        "--decrypt-key-file",
+                        str(kf),
+                        "--verify-archive-only",
+                    ],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertEqual(
+                    drill_ok.returncode,
+                    0,
+                    f"restore-drill.sh S3 decrypt ({label}) failed:\nstdout={drill_ok.stdout}\nstderr={drill_ok.stderr}",
+                )
+                self.assertIn("search_db.dump", drill_ok.stdout)
+
+            # Verify no secret or HMAC hexkey ever leaked into openssl CLI argv (/proc/<pid>/cmdline).
+            full_cli_log = log_file.read_text(encoding="utf-8")
+            self.assertNotIn("hexkey:", full_cli_log, "HMAC hexkey must not be passed in CLI argv")
+            self.assertNotIn(key_passphrase, full_cli_log, "passphrase must not appear in CLI argv")
+            derived_first_hex = hashlib.sha256(key_passphrase.encode("utf-8")).hexdigest()
+            derived_full_hex = hashlib.sha256(key_file.read_bytes()).hexdigest()
+            self.assertNotIn(derived_first_hex, full_cli_log, "derived HMAC key must not appear in CLI argv")
+            self.assertNotIn(derived_full_hex, full_cli_log, "derived full-file HMAC key must not appear in CLI argv")
 
             # 3. Wrong decryption key must fail HMAC verification before decrypting
             drill_wrong_key = subprocess.run(
@@ -270,7 +303,43 @@ class TestBackupO5(unittest.TestCase):
                 "restore-drill.sh must reject wrong key via HMAC verification",
             )
 
-            # 4. Tampered ciphertext must fail verification
+            # 4. Legacy full-file HMAC archive must fail with a clear diagnostic explaining the mismatch
+            hmac_file = enc_files[0].with_suffix(".enc.hmac")
+            orig_hmac_text = hmac_file.read_text(encoding="utf-8")
+            legacy_mac = hmac.new(
+                hashlib.sha256(key_file.read_bytes()).digest(),
+                enc_files[0].read_bytes(),
+                hashlib.sha256,
+            ).hexdigest()
+            hmac_file.write_text(f"{legacy_mac}  {enc_name}\n", encoding="utf-8")
+            drill_legacy = subprocess.run(
+                [
+                    "bash",
+                    str(RESTORE_SH),
+                    "--from-s3",
+                    s3_uri,
+                    "--decrypt-key-file",
+                    str(key_file),
+                    "--verify-archive-only",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertNotEqual(
+                drill_legacy.returncode,
+                0,
+                "restore-drill.sh must fail on legacy full-file HMAC mismatch",
+            )
+            self.assertIn(
+                "legacy",
+                drill_legacy.stderr.lower(),
+                f"expected clear legacy HMAC diagnostic in stderr, got: {drill_legacy.stderr}",
+            )
+            hmac_file.write_text(orig_hmac_text, encoding="utf-8")
+
+            # 5. Tampered ciphertext must fail verification
             data = bytearray(enc_files[0].read_bytes())
             data[-1] ^= 0xFF
             enc_files[0].write_bytes(bytes(data))

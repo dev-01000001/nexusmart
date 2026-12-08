@@ -287,6 +287,7 @@ fi
 if [[ -n "$BACKUP_ENCRYPTION_KEY_FILE" ]]; then
   command -v openssl >/dev/null 2>&1 || die "openssl is required when --encrypt-key-file is set"
   command -v tar >/dev/null 2>&1 || die "tar is required when --encrypt-key-file is set"
+  command -v python3 >/dev/null 2>&1 || die "python3 is required when --encrypt-key-file is set"
 fi
 
 PG_VERSION="$(run_psql -d postgres -X -Atc "SELECT current_setting('server_version');" </dev/null)"
@@ -516,13 +517,43 @@ if [[ "$UPLOAD_S3" == "true" ]]; then
     enc_archive="${ENC_TMP_DIR}/${TIMESTAMP}.tar.gz.enc"
     enc_sha="${ENC_TMP_DIR}/${TIMESTAMP}.tar.gz.enc.sha256"
     enc_hmac="${ENC_TMP_DIR}/${TIMESTAMP}.tar.gz.enc.hmac"
+    enc_key_tmp="${ENC_TMP_DIR}/pass.key"
+
+    # Normalize the first line (stripping trailing \r/\n) into a 0600 temp key file so
+    # encryption (`openssl enc -pass file:`) and HMAC-SHA256 derive from the exact same key material.
+    first_key_line=""
+    IFS= read -r first_key_line < "$BACKUP_ENCRYPTION_KEY_FILE" || [[ -n "$first_key_line" ]] || die "Encryption key file '${BACKUP_ENCRYPTION_KEY_FILE}' is empty"
+    first_key_line="${first_key_line%$'\r'}"
+    [[ -n "$first_key_line" ]] || die "First line of encryption key file '${BACKUP_ENCRYPTION_KEY_FILE}' is empty"
+    (umask 077 && printf '%s\n' "$first_key_line" > "$enc_key_tmp")
+    chmod 600 "$enc_key_tmp"
+    unset first_key_line
+
     tar -C "$BACKUP_DIR" -czf - "$TIMESTAMP" \
-      | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:${BACKUP_ENCRYPTION_KEY_FILE}" -out "$enc_archive"
+      | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:${enc_key_tmp}" -out "$enc_archive"
     (cd "$ENC_TMP_DIR" && sha256sum "${TIMESTAMP}.tar.gz.enc" > "$enc_sha")
-    # Authenticate ciphertext with HMAC-SHA256 keyed by the encryption key material (Encrypt-then-MAC, M-35).
-    hmac_key_hex="$(openssl dgst -sha256 -r "$BACKUP_ENCRYPTION_KEY_FILE" | awk '{print $1}')"
-    openssl dgst -sha256 -mac HMAC -macopt "hexkey:${hmac_key_hex}" -r "$enc_archive" \
-      | awk -v f="${TIMESTAMP}.tar.gz.enc" '{print $1 "  " f}' > "$enc_hmac"
+    # Authenticate ciphertext with HMAC-SHA256 reading the normalized first-line key file directly
+    # (Encrypt-then-MAC, M-35; never exposes key/hexkey in CLI argv /proc/<pid>/cmdline).
+    hmac_hex="$(
+      python3 - "$enc_key_tmp" "$enc_archive" <<'PY'
+import hashlib, hmac, sys
+
+key_path, archive_path = sys.argv[1], sys.argv[2]
+material = open(key_path, "rb").read().split(b"\n", 1)[0].rstrip(b"\r")
+if not material:
+    raise SystemExit("empty encryption key material")
+mac = hmac.new(hashlib.sha256(material).digest(), digestmod=hashlib.sha256)
+with open(archive_path, "rb") as fh:
+    while True:
+        chunk = fh.read(1024 * 1024)
+        if not chunk:
+            break
+        mac.update(chunk)
+print(mac.hexdigest())
+PY
+    )"
+    rm -f "$enc_key_tmp"
+    printf '%s  %s\n' "$hmac_hex" "${TIMESTAMP}.tar.gz.enc" > "$enc_hmac"
     aws "${s3_args[@]}" s3 cp "$enc_archive" "${s3_base}/${TIMESTAMP}.tar.gz.enc" --only-show-errors
     aws "${s3_args[@]}" s3 cp "$enc_sha" "${s3_base}/${TIMESTAMP}.tar.gz.enc.sha256" --only-show-errors
     aws "${s3_args[@]}" s3 cp "$enc_hmac" "${s3_base}/${TIMESTAMP}.tar.gz.enc.hmac" --only-show-errors

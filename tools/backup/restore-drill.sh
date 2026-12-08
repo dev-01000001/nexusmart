@@ -159,12 +159,13 @@ trap cleanup EXIT INT TERM
 
 decrypt_and_extract_archive() {
   local enc_archive="$1"
-  local enc_dir enc_base enc_sha enc_hmac hmac_key_hex expected_hmac actual_hmac tar_plain extract_dir
+  local enc_dir enc_base enc_sha enc_hmac dec_key_tmp first_key_line hmac_status tar_plain extract_dir
   [[ -f "$enc_archive" ]] || die "Encrypted archive not found: ${enc_archive}"
   [[ -n "$BACKUP_ENCRYPTION_KEY_FILE" ]] || die "Encrypted archive requires --decrypt-key-file or BACKUP_ENCRYPTION_KEY_FILE"
   [[ -r "$BACKUP_ENCRYPTION_KEY_FILE" ]] || die "Decryption key file not readable: '${BACKUP_ENCRYPTION_KEY_FILE}'"
   command -v openssl >/dev/null 2>&1 || die "openssl is required to decrypt .tar.gz.enc archives"
   command -v tar >/dev/null 2>&1 || die "tar is required to extract decrypted archives"
+  command -v python3 >/dev/null 2>&1 || die "python3 is required to verify HMAC-SHA256 on .tar.gz.enc archives"
 
   enc_dir="$(cd -P -- "$(dirname -- "$enc_archive")" && pwd -P)"
   enc_base="$(basename -- "$enc_archive")"
@@ -176,19 +177,71 @@ decrypt_and_extract_archive() {
     (cd "$enc_dir" && sha256sum -c --strict "${enc_base}.sha256") || die "Ciphertext SHA-256 verification failed"
   fi
 
-  # Encrypt-then-MAC: ALWAYS authenticate ciphertext before invoking openssl decrypt.
+  # Normalize first line into a 0600 temp file (matching backup.sh & `openssl enc -pass file:`).
+  dec_key_tmp="${TMP_DIR}/pass.key"
+  first_key_line=""
+  IFS= read -r first_key_line < "$BACKUP_ENCRYPTION_KEY_FILE" || [[ -n "$first_key_line" ]] || die "Decryption key file '${BACKUP_ENCRYPTION_KEY_FILE}' is empty"
+  first_key_line="${first_key_line%$'\r'}"
+  [[ -n "$first_key_line" ]] || die "First line of decryption key file '${BACKUP_ENCRYPTION_KEY_FILE}' is empty"
+  (umask 077 && printf '%s\n' "$first_key_line" > "$dec_key_tmp")
+  chmod 600 "$dec_key_tmp"
+  unset first_key_line
+
+  # Encrypt-then-MAC: ALWAYS authenticate ciphertext before invoking openssl decrypt,
+  # without exposing the key or hexkey in CLI argv (/proc/<pid>/cmdline).
   [[ -f "$enc_hmac" ]] || die "Missing HMAC tag '${enc_hmac}'; refusing to decrypt unauthenticated ciphertext"
-  hmac_key_hex="$(openssl dgst -sha256 -r "$BACKUP_ENCRYPTION_KEY_FILE" | awk '{print $1}')"
-  actual_hmac="$(openssl dgst -sha256 -mac HMAC -macopt "hexkey:${hmac_key_hex}" -r "$enc_archive" | awk '{print $1}')"
-  expected_hmac="$(awk '{print $1}' "$enc_hmac")"
-  if [[ -z "$expected_hmac" || "$actual_hmac" != "$expected_hmac" ]]; then
-    die "HMAC-SHA256 authentication failed for '${enc_base}' (wrong key or tampered ciphertext)"
-  fi
-  log "Verified Encrypt-then-MAC HMAC-SHA256 tag for ${enc_base}"
+  hmac_status="$(
+    python3 - "$dec_key_tmp" "$BACKUP_ENCRYPTION_KEY_FILE" "$enc_archive" "$enc_hmac" <<'PY'
+import hashlib, hmac, sys
+
+norm_key_path, orig_key_path, archive_path, hmac_path = sys.argv[1:5]
+expected_parts = open(hmac_path, "r", encoding="utf-8").read().strip().split()
+expected = expected_parts[0].lower() if expected_parts else ""
+if not expected:
+    print("empty")
+    raise SystemExit(0)
+
+def compute_mac(material: bytes) -> str:
+    mac = hmac.new(hashlib.sha256(material).digest(), digestmod=hashlib.sha256)
+    with open(archive_path, "rb") as fh:
+        while True:
+            chunk = fh.read(1024 * 1024)
+            if not chunk:
+                break
+            mac.update(chunk)
+    return mac.hexdigest().lower()
+
+norm_material = open(norm_key_path, "rb").read().split(b"\n", 1)[0].rstrip(b"\r")
+if hmac.compare_digest(compute_mac(norm_material), expected):
+    print("ok")
+    raise SystemExit(0)
+
+raw_material = open(orig_key_path, "rb").read()
+if raw_material != norm_material and hmac.compare_digest(compute_mac(raw_material), expected):
+    print("legacy_mismatch")
+    raise SystemExit(0)
+
+print("mismatch")
+PY
+  )"
+  case "$hmac_status" in
+    ok)
+      log "Verified Encrypt-then-MAC HMAC-SHA256 tag for ${enc_base}"
+      ;;
+    legacy_mismatch)
+      rm -f "$dec_key_tmp"
+      die "HMAC-SHA256 mismatch for '${enc_base}': tag matches legacy full-file key hashing from an older backup.sh, whereas current restore-drill.sh derives the HMAC key from the normalized first line (matching openssl -pass file:). Re-create the backup or re-sign .hmac with first-line key derivation."
+      ;;
+    *)
+      rm -f "$dec_key_tmp"
+      die "HMAC-SHA256 authentication failed for '${enc_base}' (wrong key or tampered ciphertext)"
+      ;;
+  esac
 
   tar_plain="${TMP_DIR}/decrypted.tar.gz"
-  openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:${BACKUP_ENCRYPTION_KEY_FILE}" \
-    -in "$enc_archive" -out "$tar_plain" || die "OpenSSL decryption failed for '${enc_base}'"
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:${dec_key_tmp}" \
+    -in "$enc_archive" -out "$tar_plain" || { rm -f "$dec_key_tmp"; die "OpenSSL decryption failed for '${enc_base}'"; }
+  rm -f "$dec_key_tmp"
 
   # Reject unsafe archive member paths (absolute paths or '..' traversal) before extraction.
   if tar -tzf "$tar_plain" | grep -Eq '^/|(^|/)\.\.(/|$)'; then

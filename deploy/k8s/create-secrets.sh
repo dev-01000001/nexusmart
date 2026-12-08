@@ -184,6 +184,8 @@ if [[ "${NAMESPACE}" == "nexusmart-production" ]]; then
   require_prod_var ZALOPAY_KEY2 "required by payment Config::validate"
   require_prod_var SHIPPING_WEBHOOK_SECRET
   require_prod_var SHIPPING_CONFIG_KEY "required by shipping carrier secret encryption (32-byte base64)"
+  require_prod_var GHN_TOKEN "required by shipping Config.Validate in production"
+  require_prod_var GHTK_TOKEN "required by shipping Config.Validate in production"
   require_prod_var MEILI_MASTER_KEY
   require_prod_var SMTP_PASSWORD "required by notification Resend SMTP"
 
@@ -248,6 +250,7 @@ else
 fi
 CF_API_TOKEN="$(optional_env CF_API_TOKEN)"
 CF_ZONE_ID="$(optional_env CF_ZONE_ID)"
+# Carrier tokens are enforced via require_prod_var above in nexusmart-production; optional/empty in staging mock mode.
 GHN_TOKEN="$(optional_env GHN_TOKEN)"
 GHTK_TOKEN="$(optional_env GHTK_TOKEN)"
 ANTHROPIC_API_KEY="$(optional_env ANTHROPIC_API_KEY)"
