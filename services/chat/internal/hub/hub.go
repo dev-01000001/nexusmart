@@ -283,11 +283,11 @@ func (h *Hub) isPresenceKeyOnline(ctx context.Context, key string) bool {
 }
 
 func presenceUserKey(userID string) string {
-	return "chat:presence:user:" + userID
+	return "chat:presence:v2:user:" + userID
 }
 
 func presenceShopKey(shopID string) string {
-	return "chat:presence:shop:" + shopID
+	return "chat:presence:v2:shop:" + shopID
 }
 
 func (h *Hub) now() time.Time {

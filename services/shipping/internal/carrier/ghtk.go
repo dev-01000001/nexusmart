@@ -100,13 +100,14 @@ func (g *GHTKAdapter) InjectCreateFault(orderID string, statusCode, count int) e
 	return g.faults.inject(orderID, statusCode, count)
 }
 
-// NewGHTKAdapter creates a GHTK adapter in mock or sandbox mode.
+// NewGHTKAdapterStrict creates a GHTK adapter in mock or sandbox mode, returning an error
+// for unrecognized modes instead of silently falling back to mock.
 // Effective mode is evaluated dynamically from configured Mode and current runtime Token:
 // sandbox HTTP is active only when Mode == "sandbox" and Token is non-empty and not "sandbox-ghtk-token".
-func NewGHTKAdapter(cfg GHTKConfig) *GHTKAdapter {
-	configuredMode := strings.ToLower(strings.TrimSpace(cfg.Mode))
-	if configuredMode != "sandbox" {
-		configuredMode = "mock"
+func NewGHTKAdapterStrict(cfg GHTKConfig) (*GHTKAdapter, error) {
+	configuredMode, err := ParseMode(cfg.Mode)
+	if err != nil {
+		return nil, fmt.Errorf("ghtk adapter: %w", err)
 	}
 	token := strings.TrimSpace(cfg.Token)
 	baseURL := strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/")
@@ -125,7 +126,17 @@ func NewGHTKAdapter(cfg GHTKConfig) *GHTKAdapter {
 		labelBaseURL:   labelBase,
 		client:         httpClient,
 		mockStatuses:   make(map[string]ghtkMockStatus),
+	}, nil
+}
+
+// NewGHTKAdapter creates a GHTK adapter in mock or sandbox mode.
+// It panics on unrecognized modes so callers never silently run mock; startup code should use NewGHTKAdapterStrict.
+func NewGHTKAdapter(cfg GHTKConfig) *GHTKAdapter {
+	adapter, err := NewGHTKAdapterStrict(cfg)
+	if err != nil {
+		panic(err)
 	}
+	return adapter
 }
 
 func (g *GHTKAdapter) Code() string { return CodeGHTK }

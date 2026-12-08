@@ -845,19 +845,6 @@ func (q *Queries) SeedSuspendedShopIfMissing(ctx context.Context, shopID string)
 	return err
 }
 
-const upsertSuspendedShop = `-- name: UpsertSuspendedShop :exec
-INSERT INTO search_shops (shop_id, name, name_folded, slug, status, status_version, updated_at)
-VALUES ($1, '', '', '', 'SUSPENDED', 0, NOW())
-ON CONFLICT (shop_id) DO UPDATE SET
-    status = 'SUSPENDED',
-    updated_at = NOW()
-`
-
-func (q *Queries) UpsertSuspendedShop(ctx context.Context, shopID string) error {
-	_, err := q.db.Exec(ctx, upsertSuspendedShop, shopID)
-	return err
-}
-
 const suggestActiveShops = `-- name: SuggestActiveShops :many
 SELECT shop_id, name, slug
 FROM search_shops
@@ -1563,4 +1550,18 @@ func (q *Queries) UpsertShopStatus(ctx context.Context, arg UpsertShopStatusPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const upsertSuspendedShop = `-- name: UpsertSuspendedShop :exec
+INSERT INTO search_shops (shop_id, name, name_folded, slug, status, status_version, updated_at)
+VALUES ($1, '', '', '', 'SUSPENDED', 0, NOW())
+ON CONFLICT (shop_id) DO UPDATE SET
+    status = 'SUSPENDED',
+    updated_at = NOW()
+WHERE search_shops.status_version = 0
+`
+
+func (q *Queries) UpsertSuspendedShop(ctx context.Context, shopID string) error {
+	_, err := q.db.Exec(ctx, upsertSuspendedShop, shopID)
+	return err
 }

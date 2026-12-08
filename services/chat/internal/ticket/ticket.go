@@ -162,6 +162,10 @@ func (m *Manager) Redeem(ctx context.Context, rawTicket string) (Redeemed, error
 	if err := json.Unmarshal([]byte(rawPayload), &payload); err != nil || strings.TrimSpace(payload.UserID) == "" {
 		return Redeemed{}, ErrInvalidTicket
 	}
+	now := time.Now().UTC()
+	if payload.ExpiresAt > 0 && now.Unix() >= payload.ExpiresAt {
+		return Redeemed{}, ErrInvalidTicket
+	}
 
 	checkClaims := &auth.Claims{
 		Role:   payload.Role,
@@ -182,7 +186,7 @@ func (m *Manager) Redeem(ctx context.Context, rawTicket string) (Redeemed, error
 		return Redeemed{}, ErrRevokedToken
 	}
 
-	wsToken, err := m.signWSToken(payload.UserID, payload.Role, payload.ShopID)
+	wsToken, err := m.signWSToken(payload.UserID, payload.Role, payload.ShopID, now, payload.ExpiresAt)
 	if err != nil {
 		return Redeemed{}, fmt.Errorf("sign ws token: %w", err)
 	}
@@ -198,8 +202,13 @@ func (m *Manager) Redeem(ctx context.Context, rawTicket string) (Redeemed, error
 	}, nil
 }
 
-func (m *Manager) signWSToken(userID, role, shopID string) (string, error) {
-	now := time.Now().UTC()
+func (m *Manager) signWSToken(userID, role, shopID string, now time.Time, maxExpUnix int64) (string, error) {
+	exp := now.Add(wsTokenTTL)
+	if maxExpUnix > 0 {
+		if origExp := time.Unix(maxExpUnix, 0).UTC(); origExp.Before(exp) {
+			exp = origExp
+		}
+	}
 	claims := auth.Claims{
 		Role:   role,
 		ShopID: shopID,
@@ -207,7 +216,7 @@ func (m *Manager) signWSToken(userID, role, shopID string) (string, error) {
 			Subject:   userID,
 			ID:        uuid.NewString(),
 			IssuedAt:  jwt.NewNumericDate(now),
-			ExpiresAt: jwt.NewNumericDate(now.Add(wsTokenTTL)),
+			ExpiresAt: jwt.NewNumericDate(exp),
 			Issuer:    wsTokenIssuer,
 		},
 	}

@@ -1036,7 +1036,7 @@ func (idx *Indexer) reconcileAbsentActiveShops(ctx context.Context, seen map[str
 	if err != nil {
 		return fmt.Errorf("list cached shops for reconciliation: %w", err)
 	}
-	absent := make([]string, 0)
+	absent := make([]db.SearchShop, 0)
 	for _, sh := range cached {
 		if NormalizeShopStatus(sh.Status) != "ACTIVE" {
 			continue
@@ -1044,21 +1044,28 @@ func (idx *Indexer) reconcileAbsentActiveShops(ctx context.Context, seen map[str
 		if _, ok := seen[sh.ShopID]; ok {
 			continue
 		}
-		absent = append(absent, sh.ShopID)
+		absent = append(absent, sh)
 	}
-	sort.Strings(absent)
-	for _, sid := range absent {
+	sort.Slice(absent, func(i, j int) bool { return absent[i].ShopID < absent[j].ShopID })
+	for _, sh := range absent {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if authShop, ok := idx.fetchAuthoritativeShop(ctx, sid); ok {
+		if authShop, ok := idx.fetchAuthoritativeShop(ctx, sh.ShopID); ok {
 			if err := idx.store.Queries().UpsertShopMetadata(ctx, *authShop); err != nil {
-				return fmt.Errorf("reconcile shop %s metadata: %w", sid, err)
+				return fmt.Errorf("reconcile shop %s metadata: %w", sh.ShopID, err)
 			}
 			continue
 		}
-		if err := idx.store.Queries().UpsertSuspendedShop(ctx, sid); err != nil {
-			return fmt.Errorf("mark absent shop %s suspended: %w", sid, err)
+		if sh.StatusVersion > 0 {
+			idx.logger.Warn("skipping unversioned suspended fallback for versioned active shop",
+				slog.String("shop_id", sh.ShopID),
+				slog.Int64("status_version", sh.StatusVersion),
+			)
+			continue
+		}
+		if err := idx.store.Queries().UpsertSuspendedShop(ctx, sh.ShopID); err != nil {
+			return fmt.Errorf("mark absent shop %s suspended: %w", sh.ShopID, err)
 		}
 	}
 	return nil

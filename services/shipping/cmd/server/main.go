@@ -122,19 +122,27 @@ func run() error {
 		Logger:          log,
 	}
 	// Always register all built-in carrier adapters so admin can toggle enabled/disabled at runtime (UC-A12).
-	ghn := carrier.NewGHNAdapter(carrier.GHNConfig{
+	ghn, err := carrier.NewGHNAdapterStrict(carrier.GHNConfig{
 		Mode:         cfg.GHNMode,
 		BaseURL:      cfg.GHNBaseURL,
 		Token:        cfg.GHNToken,
 		ShopID:       cfg.GHNShopID,
 		LabelBaseURL: cfg.LabelBaseURL,
 	})
-	ghtk := carrier.NewGHTKAdapter(carrier.GHTKConfig{
+	if err != nil {
+		log.Error("failed to init ghn carrier adapter", slog.String("error", err.Error()))
+		return err
+	}
+	ghtk, err := carrier.NewGHTKAdapterStrict(carrier.GHTKConfig{
 		Mode:         cfg.GHTKMode,
 		BaseURL:      cfg.GHTKBaseURL,
 		Token:        cfg.GHTKToken,
 		LabelBaseURL: cfg.LabelBaseURL,
 	})
+	if err != nil {
+		log.Error("failed to init ghtk carrier adapter", slog.String("error", err.Error()))
+		return err
+	}
 	mockExp := carrier.NewMockExpressAdapterWithLabelBase(cfg.LabelBaseURL)
 	if cfg.TestFaultInjection {
 		mockExp.SetTestFaultInjectionEnabled(true)
@@ -209,6 +217,9 @@ func run() error {
 	}
 	defer func() { _ = consumer.Close() }()
 
+	if lease := cfg.PollInterval / 2; lease > 0 {
+		svc.SetPollLease(lease)
+	}
 	statusPoller := poller.New(svc, cfg.PollInterval, log)
 	createRetryWorker := worker.NewCreateRetryWorker(svc, cfg.CreateWorkerInterval, log)
 	var bgWG sync.WaitGroup

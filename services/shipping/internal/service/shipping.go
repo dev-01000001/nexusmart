@@ -36,6 +36,7 @@ const (
 	defaultCreateJobExecTimeout = 15 * time.Second
 	defaultPollWorkers          = 4
 	defaultPollShipmentTimeout  = 6 * time.Second
+	defaultPollLease            = 30 * time.Second
 
 	// MaxParcelWeightGrams caps parcel weights at 500 kg to prevent extreme fee/overflow inputs (M-15).
 	MaxParcelWeightGrams = int32(500_000)
@@ -105,6 +106,7 @@ type ShippingService struct {
 	jobExecTimeout        time.Duration
 	pollWorkers           int
 	pollShipmentTimeout   time.Duration
+	pollLease             time.Duration
 	logger                *slog.Logger
 	nowFn                 func() time.Time
 
@@ -203,6 +205,16 @@ func (s *ShippingService) SetPollConfig(workers int, perShipmentTimeout time.Dur
 	s.pollMu.Unlock()
 }
 
+// SetPollLease overrides the lease duration that prevents another replica from re-claiming an in-flight shipment.
+func (s *ShippingService) SetPollLease(lease time.Duration) {
+	if lease <= 0 {
+		return
+	}
+	s.pollMu.Lock()
+	s.pollLease = lease
+	s.pollMu.Unlock()
+}
+
 // NewShippingService constructs a ShippingService.
 func NewShippingService(
 	repo store.Repository,
@@ -227,6 +239,7 @@ func NewShippingService(
 		jobExecTimeout:        defaultCreateJobExecTimeout,
 		pollWorkers:           defaultPollWorkers,
 		pollShipmentTimeout:   defaultPollShipmentTimeout,
+		pollLease:             defaultPollLease,
 		cfgTTL:                defaultConfigCacheTTL,
 		logger:                logger,
 		nowFn:                 func() time.Time { return time.Now().UTC() },
@@ -1753,6 +1766,7 @@ func (s *ShippingService) PollActiveShipments(ctx context.Context) error {
 	s.pollMu.Lock()
 	workers := s.pollWorkers
 	perShipmentTimeout := s.pollShipmentTimeout
+	lease := s.pollLease
 	pollStart := s.nowFn().UTC()
 	if !pollStart.After(s.lastPollStartedAt) {
 		pollStart = s.lastPollStartedAt.Add(time.Microsecond)
@@ -1766,12 +1780,20 @@ func (s *ShippingService) PollActiveShipments(ctx context.Context) error {
 	if perShipmentTimeout <= 0 {
 		perShipmentTimeout = defaultPollShipmentTimeout
 	}
+	if lease <= 0 {
+		lease = defaultPollLease
+	}
+	staleBefore := pollStart.Add(-lease)
 
 	for {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		batch, err := s.repo.ClaimActiveShipmentsForPoll(ctx, pollable, workers, pollStart, pollStart)
+		claimAt := s.nowFn().UTC()
+		if claimAt.Before(pollStart) {
+			claimAt = pollStart
+		}
+		batch, err := s.repo.ClaimActiveShipmentsForPoll(ctx, pollable, workers, staleBefore, claimAt)
 		if err != nil {
 			return err
 		}

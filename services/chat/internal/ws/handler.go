@@ -445,6 +445,10 @@ func (h *Handler) dispatchClientFrame(
 		enqueueJSON(client, ack)
 
 	case "read":
+		if ok, reason := h.checkSessionValid(opCtx, claims, lastRevokeCheck, false); !ok {
+			closeConn(websocket.StatusPolicyViolation, reason)
+			return false
+		}
 		res, err := h.svc.MarkRead(opCtx, claims, frame.ConversationID, frame.LastReadSeq, frame.MessageID)
 		if err != nil {
 			code, msg := classifyFrameError(err)
@@ -460,6 +464,10 @@ func (h *Handler) dispatchClientFrame(
 		})
 
 	case "sync":
+		if ok, reason := h.checkSessionValid(opCtx, claims, lastRevokeCheck, false); !ok {
+			closeConn(websocket.StatusPolicyViolation, reason)
+			return false
+		}
 		h.handleSync(opCtx, claims, client, frame.RequestID, frame.ConversationID, frame.After, frame.Limit)
 
 	default:

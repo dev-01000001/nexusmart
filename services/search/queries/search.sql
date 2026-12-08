@@ -128,7 +128,8 @@ INSERT INTO search_shops (shop_id, name, name_folded, slug, status, status_versi
 VALUES ($1, '', '', '', 'SUSPENDED', 0, NOW())
 ON CONFLICT (shop_id) DO UPDATE SET
     status = 'SUSPENDED',
-    updated_at = NOW();
+    updated_at = NOW()
+WHERE search_shops.status_version = 0;
 
 -- name: UpsertShopStatus :execrows
 INSERT INTO search_shops (shop_id, name, name_folded, slug, status, status_version, updated_at)

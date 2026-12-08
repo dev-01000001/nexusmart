@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -30,7 +31,30 @@ const (
 
 	// MaxErrorBodyBytes caps sanitized upstream carrier error bodies and job failure messages.
 	MaxErrorBodyBytes = 512
+
+	// Supported carrier adapter modes.
+	ModeMock    = "mock"
+	ModeSandbox = "sandbox"
 )
+
+// ParseMode normalizes and validates a carrier adapter mode.
+// Empty mode defaults to "mock" for local/dev callers; any unrecognized mode returns an error.
+func ParseMode(raw string) (string, error) {
+	mode := strings.ToLower(strings.TrimSpace(raw))
+	switch mode {
+	case "", ModeMock:
+		return ModeMock, nil
+	case ModeSandbox:
+		return ModeSandbox, nil
+	default:
+		return "", fmt.Errorf("unsupported carrier mode %q (allowed: %s, %s)", raw, ModeMock, ModeSandbox)
+	}
+}
+
+// IsProductionMode reports whether mode is supported by carrier adapters in production.
+func IsProductionMode(raw string) bool {
+	return strings.EqualFold(strings.TrimSpace(raw), ModeSandbox)
+}
 
 func noFollowRedirect(*http.Request, []*http.Request) error {
 	return http.ErrUseLastResponse

@@ -12,6 +12,7 @@ import (
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 	"github.com/nexusmart/core/pkg/common/secretbox"
+	"github.com/nexusmart/core/services/shipping/internal/carrier"
 )
 
 // Config holds runtime configuration for the shipping service.
@@ -119,8 +120,17 @@ func Load() Config {
 	}
 }
 
-// Validate enforces fail-fast security invariants when APP_ENV=production.
+// Validate enforces carrier mode allowlists and fail-fast security invariants when APP_ENV=production.
 func (c Config) Validate() error {
+	ghnMode, err := carrier.ParseMode(c.GHNMode)
+	if err != nil {
+		return fmt.Errorf("GHN_MODE invalid: %w", err)
+	}
+	ghtkMode, err := carrier.ParseMode(c.GHTKMode)
+	if err != nil {
+		return fmt.Errorf("GHTK_MODE invalid: %w", err)
+	}
+
 	if !strings.EqualFold(strings.TrimSpace(c.AppEnv), "production") {
 		return nil
 	}
@@ -138,13 +148,11 @@ func (c Config) Validate() error {
 		return errors.New("SHIPPING_TEST_FAULT_INJECTION must be false in production")
 	}
 
-	ghnMode := strings.ToLower(strings.TrimSpace(c.GHNMode))
-	if ghnMode == "" || ghnMode == "mock" {
-		return errors.New("GHN_MODE must not be mock in production")
+	if !carrier.IsProductionMode(ghnMode) {
+		return fmt.Errorf("GHN_MODE=%q is not supported in production (allowed: %s)", c.GHNMode, carrier.ModeSandbox)
 	}
-	ghtkMode := strings.ToLower(strings.TrimSpace(c.GHTKMode))
-	if ghtkMode == "" || ghtkMode == "mock" {
-		return errors.New("GHTK_MODE must not be mock in production")
+	if !carrier.IsProductionMode(ghtkMode) {
+		return fmt.Errorf("GHTK_MODE=%q is not supported in production (allowed: %s)", c.GHTKMode, carrier.ModeSandbox)
 	}
 
 	ghnToken := strings.TrimSpace(c.GHNToken)

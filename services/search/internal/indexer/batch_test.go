@@ -205,8 +205,10 @@ func (tx *memProductBatchTx) UpsertSuspendedShop(_ context.Context, shopID strin
 		tx.state.shops[shopID] = db.SearchShop{ShopID: shopID, Status: "SUSPENDED"}
 		return nil
 	}
-	existing.Status = "SUSPENDED"
-	tx.state.shops[shopID] = existing
+	if existing.StatusVersion == 0 {
+		existing.Status = "SUSPENDED"
+		tx.state.shops[shopID] = existing
+	}
 	return nil
 }
 
@@ -866,10 +868,10 @@ func TestHandleProductBatch_ReconcilesSuspendedShopAlreadyCachedAsActive(t *test
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
 
-	t.Run("updates cached ACTIVE shop to SUSPENDED without GetShopInternal", func(t *testing.T) {
+	t.Run("updates unversioned cached ACTIVE shop to SUSPENDED without GetShopInternal", func(t *testing.T) {
 		repo := newMemProductBatchRepo()
 		repo.state.shops["shop-existing"] = db.SearchShop{
-			ShopID: "shop-existing", Name: "Shop Existing", Slug: "shop-existing", Status: "ACTIVE", StatusVersion: 2,
+			ShopID: "shop-existing", Name: "Shop Existing", Slug: "shop-existing", Status: "ACTIVE", StatusVersion: 0,
 		}
 		meiliStub := newStubBatchMeili()
 		idx := newTestBatchIndexer(repo, meiliStub, &stubBatchEmbedder{})

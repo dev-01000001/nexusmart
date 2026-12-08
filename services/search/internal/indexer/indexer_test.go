@@ -81,7 +81,7 @@ func (r *recordingShopDBTX) Exec(_ context.Context, sql string, args ...interfac
 		existing, ok := r.records[sid]
 		if !ok {
 			r.records[sid] = db.SearchShop{ShopID: sid, Status: "SUSPENDED"}
-		} else {
+		} else if existing.StatusVersion == 0 {
 			existing.Status = "SUSPENDED"
 			r.records[sid] = existing
 		}
@@ -472,10 +472,10 @@ func TestSyncShops_ReconcilesAbsentActiveShops(t *testing.T) {
 		}
 	})
 
-	t.Run("falls back to upserting SUSPENDED when GetShopInternal is unavailable", func(t *testing.T) {
+	t.Run("falls back to upserting SUSPENDED when GetShopInternal is unavailable for unversioned shop", func(t *testing.T) {
 		rec := newRecordingShopDBTX()
 		rec.records["shop-absent"] = db.SearchShop{
-			ShopID: "shop-absent", Name: "Gone From Public", Slug: "gone", Status: "ACTIVE", StatusVersion: 3,
+			ShopID: "shop-absent", Name: "Gone From Public", Slug: "gone", Status: "ACTIVE", StatusVersion: 0,
 		}
 		client := &pagedUserClient{
 			shops: []*userv1.Shop{

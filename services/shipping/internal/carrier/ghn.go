@@ -61,11 +61,12 @@ func (g *GHNAdapter) InjectCreateFault(orderID string, statusCode, count int) er
 	return g.faults.inject(orderID, statusCode, count)
 }
 
-// NewGHNAdapter creates a GHN adapter in mock or sandbox mode.
-func NewGHNAdapter(cfg GHNConfig) *GHNAdapter {
-	mode := strings.ToLower(strings.TrimSpace(cfg.Mode))
-	if mode != "sandbox" {
-		mode = "mock"
+// NewGHNAdapterStrict creates a GHN adapter in mock or sandbox mode, returning an error
+// for unrecognized modes instead of silently falling back to mock.
+func NewGHNAdapterStrict(cfg GHNConfig) (*GHNAdapter, error) {
+	mode, err := ParseMode(cfg.Mode)
+	if err != nil {
+		return nil, fmt.Errorf("ghn adapter: %w", err)
 	}
 	httpClient := newNoRedirectHTTPClient(cfg.HTTPClient)
 	labelBase := strings.TrimRight(strings.TrimSpace(cfg.LabelBaseURL), "/")
@@ -79,7 +80,17 @@ func NewGHNAdapter(cfg GHNConfig) *GHNAdapter {
 		shopID:       cfg.ShopID,
 		labelBaseURL: labelBase,
 		client:       httpClient,
+	}, nil
+}
+
+// NewGHNAdapter creates a GHN adapter in mock or sandbox mode.
+// It panics on unrecognized modes so callers never silently run mock; startup code should use NewGHNAdapterStrict.
+func NewGHNAdapter(cfg GHNConfig) *GHNAdapter {
+	adapter, err := NewGHNAdapterStrict(cfg)
+	if err != nil {
+		panic(err)
 	}
+	return adapter
 }
 
 func (g *GHNAdapter) Code() string { return CodeGHN }
