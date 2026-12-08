@@ -1,17 +1,22 @@
 package config
 
 import (
+	"errors"
+	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
+	"github.com/nexusmart/core/pkg/common/secretbox"
 )
 
 // Config holds runtime configuration for the shipping service.
 type Config struct {
+	AppEnv                string
 	ServiceName           string
 	GRPCPort              string
 	HTTPPort              string
@@ -67,6 +72,7 @@ func Load() Config {
 	}
 
 	return Config{
+		AppEnv:                strings.TrimSpace(env.EnvString("APP_ENV", "development")),
 		ServiceName:           env.EnvString("SERVICE_NAME", "shipping"),
 		GRPCPort:              env.EnvString("GRPC_PORT", "50057"),
 		HTTPPort:              env.EnvString("HTTP_PORT", "8087"),
@@ -111,6 +117,81 @@ func Load() Config {
 		OTLPInsecure:          env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
 		LogLevel:              parseLogLevel(env.EnvString("LOG_LEVEL", "info")),
 	}
+}
+
+// Validate enforces fail-fast security invariants when APP_ENV=production.
+func (c Config) Validate() error {
+	if !strings.EqualFold(strings.TrimSpace(c.AppEnv), "production") {
+		return nil
+	}
+
+	if err := validateProdWebhookSecret(c.WebhookSecret); err != nil {
+		return err
+	}
+	if err := secretbox.ValidateKeyForEnv(c.ConfigKey, true); err != nil {
+		return fmt.Errorf("SHIPPING_CONFIG_KEY invalid for production: %w", err)
+	}
+	if c.AllowDevKeys {
+		return errors.New("ALLOW_DEV_KEYS must be false in production")
+	}
+	if c.TestFaultInjection {
+		return errors.New("SHIPPING_TEST_FAULT_INJECTION must be false in production")
+	}
+
+	ghnMode := strings.ToLower(strings.TrimSpace(c.GHNMode))
+	if ghnMode == "" || ghnMode == "mock" {
+		return errors.New("GHN_MODE must not be mock in production")
+	}
+	ghtkMode := strings.ToLower(strings.TrimSpace(c.GHTKMode))
+	if ghtkMode == "" || ghtkMode == "mock" {
+		return errors.New("GHTK_MODE must not be mock in production")
+	}
+
+	ghnToken := strings.TrimSpace(c.GHNToken)
+	if ghnToken == "" || strings.EqualFold(ghnToken, "sandbox-ghn-token") {
+		return errors.New("GHN_TOKEN must not be empty or placeholder in production")
+	}
+	ghtkToken := strings.TrimSpace(c.GHTKToken)
+	if ghtkToken == "" || strings.EqualFold(ghtkToken, "sandbox-ghtk-token") {
+		return errors.New("GHTK_TOKEN must not be empty or placeholder in production")
+	}
+
+	if err := validateHTTPSURL("GHN_BASE_URL", c.GHNBaseURL); err != nil {
+		return err
+	}
+	if err := validateHTTPSURL("GHTK_BASE_URL", c.GHTKBaseURL); err != nil {
+		return err
+	}
+	return nil
+}
+
+func validateProdWebhookSecret(secret string) error {
+	trimmed := strings.TrimSpace(secret)
+	if trimmed == "" {
+		return errors.New("SHIPPING_WEBHOOK_SECRET must not be empty in production")
+	}
+	if len(trimmed) < 32 {
+		return errors.New("SHIPPING_WEBHOOK_SECRET must be at least 32 bytes in production")
+	}
+	lower := strings.ToLower(trimmed)
+	for _, forbidden := range []string{"dev-only-", "changeme", "test-secret"} {
+		if lower == forbidden || strings.HasPrefix(lower, forbidden) {
+			return errors.New("SHIPPING_WEBHOOK_SECRET must not use a dev or placeholder value in production")
+		}
+	}
+	return nil
+}
+
+func validateHTTPSURL(envName, raw string) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return fmt.Errorf("%s must not be empty in production", envName)
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || !strings.EqualFold(parsed.Scheme, "https") || strings.TrimSpace(parsed.Host) == "" {
+		return fmt.Errorf("%s must be a valid https URL in production", envName)
+	}
+	return nil
 }
 
 func parseLogLevel(raw string) slog.Level {

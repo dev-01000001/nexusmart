@@ -1,7 +1,10 @@
 package config
 
 import (
+	"bytes"
+	"encoding/base64"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 )
@@ -135,5 +138,177 @@ func TestLoadDefaultsAndOverrides(t *testing.T) {
 
 	if parseLogLevel("warn") != slog.LevelWarn || parseLogLevel("warning") != slog.LevelWarn || parseLogLevel("error") != slog.LevelError {
 		t.Fatalf("unexpected parseLogLevel values")
+	}
+}
+
+func TestConfigValidate_DevelopmentDefaultsAllowed(t *testing.T) {
+	t.Setenv("APP_ENV", "")
+	cfg := Load()
+	if cfg.AppEnv != "development" {
+		t.Fatalf("default AppEnv = %q, want development", cfg.AppEnv)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("development defaults should pass Validate(), got %v", err)
+	}
+}
+
+func TestConfigValidate_ProductionFailFast(t *testing.T) {
+	validProdKey := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x5a}, 32))
+	validProd := func() Config {
+		return Config{
+			AppEnv:             "production",
+			WebhookSecret:      "prod-webhook-hmac-secret-0123456789abcdef",
+			ConfigKey:          validProdKey,
+			AllowDevKeys:       false,
+			TestFaultInjection: false,
+			GHNMode:            "sandbox",
+			GHNBaseURL:         "https://online-gateway.ghn.vn/shiip/public-api",
+			GHNToken:           "real-prod-ghn-token-xyz",
+			GHTKMode:           "sandbox",
+			GHTKBaseURL:        "https://services.giaohangtietkiem.vn",
+			GHTKToken:          "real-prod-ghtk-token-xyz",
+		}
+	}
+
+	if err := validProd().Validate(); err != nil {
+		t.Fatalf("valid production config failed Validate(): %v", err)
+	}
+
+	upperProd := validProd()
+	upperProd.AppEnv = "PRODUCTION"
+	if err := upperProd.Validate(); err != nil {
+		t.Fatalf("valid uppercase PRODUCTION config failed Validate(): %v", err)
+	}
+
+	cases := []struct {
+		name     string
+		mutate   func(c *Config)
+		wantPart string
+	}{
+		{
+			name:     "empty webhook secret",
+			mutate:   func(c *Config) { c.WebhookSecret = "" },
+			wantPart: "SHIPPING_WEBHOOK_SECRET",
+		},
+		{
+			name:     "short webhook secret < 32 bytes",
+			mutate:   func(c *Config) { c.WebhookSecret = "short-secret-under-32-bytes" },
+			wantPart: "SHIPPING_WEBHOOK_SECRET",
+		},
+		{
+			name:     "dev-only webhook secret",
+			mutate:   func(c *Config) { c.WebhookSecret = "dev-only-shipping-webhook-hmac-secret" },
+			wantPart: "SHIPPING_WEBHOOK_SECRET",
+		},
+		{
+			name:     "changeme webhook secret",
+			mutate:   func(c *Config) { c.WebhookSecret = "changeme-012345678901234567890123456789" },
+			wantPart: "SHIPPING_WEBHOOK_SECRET",
+		},
+		{
+			name:     "test-secret webhook secret",
+			mutate:   func(c *Config) { c.WebhookSecret = "test-secret-012345678901234567890123456" },
+			wantPart: "SHIPPING_WEBHOOK_SECRET",
+		},
+		{
+			name:     "known shipping dev ConfigKey",
+			mutate:   func(c *Config) { c.ConfigKey = "ZGV2LW9ubHktc2hpcHBpbmctY29uZmlnLWtleS0zMmI=" },
+			wantPart: "SHIPPING_CONFIG_KEY",
+		},
+		{
+			name: "known bank dev ConfigKey",
+			mutate: func(c *Config) {
+				c.ConfigKey = base64.StdEncoding.EncodeToString([]byte("dev-only-bank-account-key-32byte"))
+			},
+			wantPart: "SHIPPING_CONFIG_KEY",
+		},
+		{
+			name: "dev-only prefix ConfigKey",
+			mutate: func(c *Config) {
+				c.ConfigKey = base64.StdEncoding.EncodeToString([]byte("dev-only-any-other-key-32-bytes!"))
+			},
+			wantPart: "SHIPPING_CONFIG_KEY",
+		},
+		{
+			name:     "empty ConfigKey",
+			mutate:   func(c *Config) { c.ConfigKey = "" },
+			wantPart: "SHIPPING_CONFIG_KEY",
+		},
+		{
+			name:     "AllowDevKeys enabled",
+			mutate:   func(c *Config) { c.AllowDevKeys = true },
+			wantPart: "ALLOW_DEV_KEYS",
+		},
+		{
+			name:     "TestFaultInjection enabled",
+			mutate:   func(c *Config) { c.TestFaultInjection = true },
+			wantPart: "SHIPPING_TEST_FAULT_INJECTION",
+		},
+		{
+			name:     "GHNMode mock",
+			mutate:   func(c *Config) { c.GHNMode = "mock" },
+			wantPart: "GHN_MODE",
+		},
+		{
+			name:     "GHTKMode mock",
+			mutate:   func(c *Config) { c.GHTKMode = "MOCK" },
+			wantPart: "GHTK_MODE",
+		},
+		{
+			name:     "GHN placeholder token",
+			mutate:   func(c *Config) { c.GHNToken = "sandbox-ghn-token" },
+			wantPart: "GHN_TOKEN",
+		},
+		{
+			name:     "GHN empty token",
+			mutate:   func(c *Config) { c.GHNToken = "" },
+			wantPart: "GHN_TOKEN",
+		},
+		{
+			name:     "GHTK placeholder token",
+			mutate:   func(c *Config) { c.GHTKToken = "sandbox-ghtk-token" },
+			wantPart: "GHTK_TOKEN",
+		},
+		{
+			name:     "GHTK empty token",
+			mutate:   func(c *Config) { c.GHTKToken = "" },
+			wantPart: "GHTK_TOKEN",
+		},
+		{
+			name:     "GHNBaseURL non-HTTPS",
+			mutate:   func(c *Config) { c.GHNBaseURL = "http://online-gateway.ghn.vn/shiip/public-api" },
+			wantPart: "GHN_BASE_URL",
+		},
+		{
+			name:     "GHTKBaseURL non-HTTPS",
+			mutate:   func(c *Config) { c.GHTKBaseURL = "http://services.giaohangtietkiem.vn" },
+			wantPart: "GHTK_BASE_URL",
+		},
+		{
+			name:     "GHNBaseURL missing host",
+			mutate:   func(c *Config) { c.GHNBaseURL = "https://" },
+			wantPart: "GHN_BASE_URL",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := validProd()
+			tc.mutate(&cfg)
+			err := cfg.Validate()
+			if err == nil {
+				t.Fatalf("expected production validation error containing %q, got nil", tc.wantPart)
+			}
+			if !strings.Contains(err.Error(), tc.wantPart) {
+				t.Fatalf("error = %q, want substring %q", err.Error(), tc.wantPart)
+			}
+			// Never leak webhook secret or encryption key in validation error messages.
+			if cfg.WebhookSecret != "" && len(cfg.WebhookSecret) >= 8 && strings.Contains(err.Error(), cfg.WebhookSecret) {
+				t.Fatalf("validation error leaked webhook secret: %v", err)
+			}
+			if cfg.ConfigKey != "" && len(cfg.ConfigKey) >= 8 && strings.Contains(err.Error(), cfg.ConfigKey) {
+				t.Fatalf("validation error leaked config key: %v", err)
+			}
+		})
 	}
 }

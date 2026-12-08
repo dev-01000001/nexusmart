@@ -51,6 +51,10 @@ func main() {
 func run() error {
 	cfg := config.Load()
 	log := logger.New(cfg.ServiceName, logger.WithLevel(cfg.LogLevel))
+	if err := cfg.Validate(); err != nil {
+		log.Error("invalid shipping configuration", slog.String("error", err.Error()))
+		return err
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

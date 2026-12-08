@@ -155,3 +155,90 @@ func TestBoxKeyValidationErrorsIncludeEnvNameAndNeverLeakKey(t *testing.T) {
 		t.Fatalf("nil Box.Decrypt must fail")
 	}
 }
+
+func TestIsKnownDevKeyAndValidateKeyForEnv(t *testing.T) {
+	shippingDevRaw := []byte("dev-only-shipping-config-key-32b")
+	bankDevRaw := []byte("dev-only-bank-account-key-32byte")
+	customDevPrefixRaw := []byte("dev-only-custom-key-for-testing!")
+	upperDevPrefixRaw := []byte("DEV-ONLY-CUSTOM-KEY-FOR-TESTING!")
+	prodKeyRaw := bytes.Repeat([]byte{0x7a}, 32)
+
+	for _, tc := range []struct {
+		name string
+		raw  []byte
+		want bool
+	}{
+		{"known shipping dev key", shippingDevRaw, true},
+		{"known bank account dev key", bankDevRaw, true},
+		{"custom dev-only- prefix", customDevPrefixRaw, true},
+		{"uppercase DEV-ONLY- prefix", upperDevPrefixRaw, true},
+		{"empty key", nil, false},
+		{"random prod key", prodKeyRaw, false},
+		{"similar non-prefix key", []byte("prod-dev-only-key-32-bytes-long!"), false},
+	} {
+		t.Run("IsKnownDevKey/"+tc.name, func(t *testing.T) {
+			if got := IsKnownDevKey(tc.raw); got != tc.want {
+				t.Fatalf("IsKnownDevKey = %v, want %v", got, tc.want)
+			}
+		})
+	}
+
+	shippingDevB64 := base64.StdEncoding.EncodeToString(shippingDevRaw)
+	bankDevB64 := base64.StdEncoding.EncodeToString(bankDevRaw)
+	customDevB64 := base64.StdEncoding.EncodeToString(customDevPrefixRaw)
+	prodKeyB64 := base64.StdEncoding.EncodeToString(prodKeyRaw)
+	prodKeyRawB64 := base64.RawStdEncoding.EncodeToString(prodKeyRaw)
+
+	// In non-production, known dev keys and valid prod keys are both accepted.
+	for _, k := range []string{shippingDevB64, bankDevB64, customDevB64, prodKeyB64, prodKeyRawB64} {
+		if err := ValidateKeyForEnv(k, false); err != nil {
+			t.Fatalf("ValidateKeyForEnv(dev) unexpectedly failed: %v", err)
+		}
+	}
+
+	// In production, all known dev keys and dev-only- prefixed keys MUST be rejected without leaking key material.
+	for _, tc := range []struct {
+		name string
+		b64  string
+		raw  string
+	}{
+		{"shipping dev key", shippingDevB64, string(shippingDevRaw)},
+		{"shipping dev key unpadded", strings.TrimRight(shippingDevB64, "="), string(shippingDevRaw)},
+		{"bank dev key", bankDevB64, string(bankDevRaw)},
+		{"custom dev-only prefix", customDevB64, string(customDevPrefixRaw)},
+		{"uppercase DEV-ONLY prefix", base64.StdEncoding.EncodeToString(upperDevPrefixRaw), string(upperDevPrefixRaw)},
+	} {
+		t.Run("ValidateKeyForEnv/prod_rejects_"+tc.name, func(t *testing.T) {
+			err := ValidateKeyForEnv(tc.b64, true)
+			if err == nil {
+				t.Fatalf("expected error in production for %s", tc.name)
+			}
+			if strings.Contains(err.Error(), tc.b64) || strings.Contains(err.Error(), tc.raw) {
+				t.Fatalf("error must not leak key material: %v", err)
+			}
+		})
+	}
+
+	// In production, valid non-dev 32-byte keys (padded & unpadded) succeed.
+	if err := ValidateKeyForEnv(prodKeyB64, true); err != nil {
+		t.Fatalf("ValidateKeyForEnv(prod, valid padded): %v", err)
+	}
+	if err := ValidateKeyForEnv(prodKeyRawB64, true); err != nil {
+		t.Fatalf("ValidateKeyForEnv(prod, valid unpadded): %v", err)
+	}
+
+	// Invalid keys (empty, bad base64, wrong length) fail in both dev and prod.
+	for _, isProd := range []bool{false, true} {
+		for _, bad := range []string{
+			"",
+			"   ",
+			"!!!not-base64!!!",
+			base64.StdEncoding.EncodeToString([]byte("short-16-byte-ky")),
+			base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x11}, 33)),
+		} {
+			if err := ValidateKeyForEnv(bad, isProd); err == nil {
+				t.Fatalf("expected error for invalid key len=%d isProd=%v", len(bad), isProd)
+			}
+		}
+	}
+}
