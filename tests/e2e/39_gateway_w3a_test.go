@@ -338,10 +338,24 @@ func TestE2E_GatewayW3A(t *testing.T) {
 			}
 		}
 
-		// Consume remaining calls up to limit on verify-otp; none should hit gateway RATE_LIMITED yet.
+		// Backend BankOTPMaxAttempts=5 (services/user/internal/service/server.go:102-103) supersedes the
+		// PENDING_OTP bank account on the 5th wrong non-empty OTP. Send at most 4 wrong non-empty OTPs
+		// (keeping the pending record alive for GET 200 below), and consume any remaining quota up to
+		// limit with empty-OTP requests that pass through gateway RateLimitBankOTP without incrementing
+		// otp_attempts in services/user (services/user/internal/service/bank_account.go:384-387).
+		const bankOTPMaxAttempts = 5
+		const maxSafeWrongOTPAttempts = bankOTPMaxAttempts - 1
+		wrongOTPCalls := limit - 1
+		if wrongOTPCalls > maxSafeWrongOTPAttempts {
+			wrongOTPCalls = maxSafeWrongOTPAttempts
+		}
 		for i := 2; i <= limit; i++ {
+			otp := "000000"
+			if i-1 > wrongOTPCalls {
+				otp = ""
+			}
 			code, _, body := gwW3ADoRawJSON(t, env, http.MethodPost, "/api/v1/seller/bank-account/verify-otp",
-				sellerRL1.AccessToken, map[string]any{"otp": "000000"})
+				sellerRL1.AccessToken, map[string]any{"otp": otp})
 			if code == http.StatusTooManyRequests {
 				var errEnv gwW3AErrorEnvelope
 				_ = json.Unmarshal(body, &errEnv)

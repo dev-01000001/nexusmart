@@ -632,7 +632,7 @@ services:
       ORDER_GRPC_ADDR: order:50055
       LLM_MODE: ${LLM_MODE:-mock}
       LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
-      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-}
+      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-claude-haiku-5-5}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com}
       EMBED_MODE: ${EMBED_MODE:-mock}
