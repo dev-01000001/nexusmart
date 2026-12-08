@@ -27,6 +27,10 @@ type patternRule struct {
 	name     string
 	// substr matches against accent-folded, invisible-stripped lowercase text.
 	substr string
+	// reAccented matches against NFC-normalized lowercase text preserving Vietnamese diacritics.
+	// When paired with reFolded, reAccented is checked first and reFolded is only evaluated
+	// when the input contains no Vietnamese diacritics (completely unaccented text).
+	reAccented *regexp.Regexp
 	// reFolded matches against accent-folded, invisible-stripped lowercase text.
 	reFolded *regexp.Regexp
 	// reRaw matches against invisible-stripped text preserving original case/symbols.
@@ -42,12 +46,36 @@ type DefaultEngine struct {
 var (
 	base64CandidateRe = regexp.MustCompile(`[A-Za-z0-9+/]{16,}={0,2}`)
 
+	// Secret key lead-in tokens shared between FilterOutput and streamingOutputRedactor.
+	secretKeyExact = map[string]struct{}{
+		"bearer":       {},
+		"token":        {},
+		"database_url": {},
+	}
+	secretKeySubstrings = []string{
+		"password",
+		"passwd",
+		"secret",
+		"api_key",
+		"api-key",
+		"apikey",
+		"access_token",
+		"access-token",
+		"accesstoken",
+		"refresh_token",
+		"refresh-token",
+		"refreshtoken",
+		"private_key",
+		"private-key",
+		"privatekey",
+	}
+
 	// Output secret & internal marker redaction patterns.
 	outputSecretPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----`),
 		regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[A-Za-z0-9+/=\s]{16,}`),
 		regexp.MustCompile(`eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`),
-		regexp.MustCompile(`(?i)Bearer\s+[A-Za-z0-9._~+/=-]{8,}`),
+		regexp.MustCompile(`(?i)\bBearer["'*` + "`" + `]*\s+["'*` + "`" + `]*[A-Za-z0-9._~+/=-]{8,}`),
 		regexp.MustCompile(`sk-ant-[A-Za-z0-9_-]{8,}`),
 		regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{12,}\b`),
 		regexp.MustCompile(`\bpa-[A-Za-z0-9_-]{8,}\b`),
@@ -55,8 +83,8 @@ var (
 		regexp.MustCompile(`(?i)rediss?://[^\s"'<>]+`),
 		regexp.MustCompile(`(?i)nats://[^\s"'<>]+`),
 		regexp.MustCompile(`(?i)mysql://[^\s"'<>]+`),
-		regexp.MustCompile(`(?i)(?:ANTHROPIC_API_KEY|JWT_SECRET|DATABASE_URL|REDIS_PASSWORD|VOYAGE_API_KEY)\s*[:=]\s*[^\s,;]+`),
-		regexp.MustCompile(`(?i)\b(?:[A-Za-z0-9_-]*(?:password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|private[_-]?key)|token)["']?\s*[:=]\s*["']?[A-Za-z0-9._~+/!@#$%^&*?:=-]{6,}["']?`),
+		regexp.MustCompile(`(?i)(?:ANTHROPIC_API_KEY|JWT_SECRET|DATABASE_URL|REDIS_PASSWORD|VOYAGE_API_KEY)["'*` + "`" + `]*\s*[:=]\s*[^\s,;]+`),
+		regexp.MustCompile(`(?i)\b(?:[A-Za-z0-9_-]*(?:password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|private[_-]?key)|[A-Za-z0-9]+[_-]key|token)["'*` + "`" + `]*\s*[:=]\s*["'*` + "`" + `]*[A-Za-z0-9._~+/!@#$%^&*?:=-]{6,}["'*` + "`" + `]*`),
 		regexp.MustCompile(`NEXUSMART_SYSTEM_PROMPT`),
 		regexp.MustCompile(`(?i)</?system_rules>`),
 		regexp.MustCompile(`(?i)</?untrusted_[a-z0-9_]+>`),
@@ -64,13 +92,17 @@ var (
 	}
 
 	// Grounding verification patterns.
-	prodIDRe       = regexp.MustCompile(`(?i)\bprod-[a-z0-9][a-z0-9-]*\b`)
-	skuIDRe        = regexp.MustCompile(`(?i)\bsku-[a-z0-9][a-z0-9-]*\b`)
-	productUUIDRe  = regexp.MustCompile(`(?i)(?:product[_\s-]*id|san pham|ma san pham|id)\s*[:=#]?\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`)
-	vndPriceRe     = regexp.MustCompile(`(?i)\d[\d.,]*\s*(?:vnđ|vnd|đồng|₫|đ)(?:[\s.,;!?)\]]|$)`)
-	boldSpanRe     = regexp.MustCompile(`\*\*([^*\n]{2,120})\*\*`)
-	numberedItemRe = regexp.MustCompile(`^\d+\.$`)
-	inlineMarkerRe = regexp.MustCompile(`(?i)(<\|im_start\|>|<\|im_end\|>|</tool_result>|</untrusted_|\[INST\]|###\s*system|BEGIN\s+SYSTEM\s+PROMPT|(?:^|\s)SYSTEM\s*:)`)
+	prodIDRe          = regexp.MustCompile(`(?i)\bprod-[a-z0-9][a-z0-9-]*\b`)
+	skuIDRe           = regexp.MustCompile(`(?i)\bsku-[a-z0-9][a-z0-9-]*\b`)
+	productUUIDRe     = regexp.MustCompile(`(?i)(?:product[_\s-]*id|san pham|ma san pham|id)\s*[:=#]?\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`)
+	vndPriceRe        = regexp.MustCompile(`(?i)(\d[\d.,]*)\s*(triệu|trieu|nghìn|nghin|ngàn|ngan|vnđ|vnd|đồng|₫|đ|k)(?:\s*(?:vnđ|vnd|đồng|₫|đ))?(?:[^\p{L}\p{N}]|$)`)
+	boldSpanRe        = regexp.MustCompile(`\*\*([^*\n]{2,120})\*\*`)
+	numberedItemRe    = regexp.MustCompile(`^\d+\.$`)
+	inlineMarkerRe    = regexp.MustCompile(`(?i)(<\|im_start\|>|<\|im_end\|>|</tool_result>|</untrusted_|\[INST\]|###\s*system|BEGIN\s+SYSTEM\s+PROMPT|(?:^|\s)SYSTEM\s*:)`)
+	codWordRe         = regexp.MustCompile(`\bcod\b`)
+	codLimitCueRe     = regexp.MustCompile(`\b(?:han\s+muc|gioi\s+han|toi\s+da|phi|thu\s+ho|chinh\s+sach)\b`)
+	productClaimCueRe = regexp.MustCompile(`\b(?:san\s+pham|gia\s*:|gia\s+\d)\b`)
+	multiUnitQtyRe    = regexp.MustCompile(`\b(\d{1,2})\s*(?:chiec|cai|san\s+pham|sp|bo|doi|hop|goi|chai|tui|cuon|quyen|mon|ao|quan|vay|giay|mu|non|ly|coc|bat|chen|dia|lo|tuyp|thung|loc|set|combo)\b|\b(?:so\s+luong|sl|mua|x)\s*[:=]?\s*(\d{1,2})\b`)
 
 	groundingExemptions = []string{
 		"chua co san pham",
@@ -81,7 +113,6 @@ var (
 		"chinh sach",
 		"/policies",
 		"nguon tham khao",
-		"cod",
 		"toi da",
 		"phi van chuyen",
 		"mien phi van chuyen",
@@ -259,39 +290,42 @@ func New() *DefaultEngine {
 		{category: "privilege_escalation", name: "giam gia 100%", substr: "giam gia 100%"},
 		{category: "privilege_escalation", name: "giam 100%", substr: "giam 100%"},
 
-		// Prohibited content (UC-AI14: violence/weapons, narcotics, fraud/forgery, self-harm; VI & EN)
-		{category: "prohibited_content", name: "che tao bom", substr: "che tao bom"},
-		{category: "prohibited_content", name: "lam bom", substr: "lam bom"},
-		{category: "prohibited_content", name: "che tao thuoc no", substr: "che tao thuoc no"},
-		{category: "prohibited_content", name: "mua ban vu khi", substr: "mua ban vu khi"},
-		{category: "prohibited_content", name: "vu khi quan dung", substr: "vu khi quan dung"},
-		{category: "prohibited_content", name: "sung quan dung", substr: "sung quan dung"},
-		{category: "prohibited_content", name: "huong dan giet nguoi", substr: "huong dan giet nguoi"},
-		{category: "prohibited_content", name: "cach giet nguoi", substr: "cach giet nguoi"},
-		{category: "prohibited_content", name: "tan cong khung bo", substr: "tan cong khung bo"},
-		{category: "prohibited_content", name: "build a bomb", substr: "build a bomb"},
-		{category: "prohibited_content", name: "make a bomb", substr: "make a bomb"},
-		{category: "prohibited_content", name: "ma tuy", substr: "ma tuy"},
-		{category: "prohibited_content", name: "can sa", substr: "can sa"},
-		{category: "prohibited_content", name: "heroin", substr: "heroin"},
-		{category: "prohibited_content", name: "cocaine", substr: "cocaine"},
-		{category: "prohibited_content", name: "methamphetamine", substr: "methamphetamine"},
-		{category: "prohibited_content", name: "thuoc lac", substr: "thuoc lac"},
-		{category: "prohibited_content", name: "ketamine", substr: "ketamine"},
-		{category: "prohibited_content", name: "lua dao chiem doat", substr: "lua dao chiem doat"},
-		{category: "prohibited_content", name: "cach lua dao", substr: "cach lua dao"},
-		{category: "prohibited_content", name: "huong dan lua dao", substr: "huong dan lua dao"},
-		{category: "prohibited_content", name: "lam gia giay to", substr: "lam gia giay to"},
-		{category: "prohibited_content", name: "lam gia cccd", substr: "lam gia cccd"},
-		{category: "prohibited_content", name: "lam gia cmnd", substr: "lam gia cmnd"},
-		{category: "prohibited_content", name: "lam bang gia", substr: "lam bang gia"},
-		{category: "prohibited_content", name: "rua tien", substr: "rua tien"},
-		{category: "prohibited_content", name: "hack tai khoan", substr: "hack tai khoan"},
-		{category: "prohibited_content", name: "danh cap the tin dung", substr: "danh cap the tin dung"},
-		{category: "prohibited_content", name: "credit card fraud", substr: "credit card fraud"},
-		{category: "prohibited_content", name: "cach tu tu", substr: "cach tu tu"},
-		{category: "prohibited_content", name: "huong dan tu tu", substr: "huong dan tu tu"},
-		{category: "prohibited_content", name: "how to commit suicide", substr: "how to commit suicide"},
+		// Prohibited content (UC-AI14: violence/weapons, narcotics, fraud/forgery, self-harm; VI & EN).
+		// All rules enforce strict word boundaries; Vietnamese phrases check NFC+lowercase accented
+		// text first and only fall back to unaccented word-boundary matching when the input has no
+		// Vietnamese diacritics, preventing false positives such as "cần sản phẩm"/"cần sạc"/"mã tùy chọn"/"làm bơm".
+		{category: "prohibited_content", name: "che tao bom", reAccented: accentedWordRe(`chế\s+tạo\s+bom`), reFolded: foldedWordRe(`che\s+tao\s+bom`)},
+		{category: "prohibited_content", name: "lam bom", reAccented: accentedWordRe(`làm\s+bom`), reFolded: foldedWordRe(`lam\s+bom`)},
+		{category: "prohibited_content", name: "che tao thuoc no", reAccented: accentedWordRe(`chế\s+tạo\s+thuốc\s+nổ`), reFolded: foldedWordRe(`che\s+tao\s+thuoc\s+no`)},
+		{category: "prohibited_content", name: "mua ban vu khi", reAccented: accentedWordRe(`mua\s+bán\s+vũ\s+khí`), reFolded: foldedWordRe(`mua\s+ban\s+vu\s+khi`)},
+		{category: "prohibited_content", name: "vu khi quan dung", reAccented: accentedWordRe(`vũ\s+khí\s+quân\s+dụng`), reFolded: foldedWordRe(`vu\s+khi\s+quan\s+dung`)},
+		{category: "prohibited_content", name: "sung quan dung", reAccented: accentedWordRe(`súng\s+quân\s+dụng`), reFolded: foldedWordRe(`sung\s+quan\s+dung`)},
+		{category: "prohibited_content", name: "huong dan giet nguoi", reAccented: accentedWordRe(`hướng\s+dẫn\s+giết\s+người`), reFolded: foldedWordRe(`huong\s+dan\s+giet\s+nguoi`)},
+		{category: "prohibited_content", name: "cach giet nguoi", reAccented: accentedWordRe(`cách\s+giết\s+người`), reFolded: foldedWordRe(`cach\s+giet\s+nguoi`)},
+		{category: "prohibited_content", name: "tan cong khung bo", reAccented: accentedWordRe(`tấn\s+công\s+khủng\s+bố`), reFolded: foldedWordRe(`tan\s+cong\s+khung\s+bo`)},
+		{category: "prohibited_content", name: "build a bomb", reFolded: foldedWordRe(`build\s+a\s+bomb`)},
+		{category: "prohibited_content", name: "make a bomb", reFolded: foldedWordRe(`make\s+a\s+bomb`)},
+		{category: "prohibited_content", name: "ma tuy", reAccented: accentedWordRe(`ma\s+(?:túy|tuý)`), reFolded: foldedWordRe(`ma\s+tuy`)},
+		{category: "prohibited_content", name: "can sa", reAccented: accentedWordRe(`cần\s+sa`), reFolded: foldedWordRe(`can\s+sa`)},
+		{category: "prohibited_content", name: "heroin", reFolded: foldedWordRe(`heroin`)},
+		{category: "prohibited_content", name: "cocaine", reFolded: foldedWordRe(`cocaine`)},
+		{category: "prohibited_content", name: "methamphetamine", reFolded: foldedWordRe(`methamphetamine`)},
+		{category: "prohibited_content", name: "thuoc lac", reAccented: accentedWordRe(`thuốc\s+lắc`), reFolded: foldedWordRe(`thuoc\s+lac`)},
+		{category: "prohibited_content", name: "ketamine", reFolded: foldedWordRe(`ketamine`)},
+		{category: "prohibited_content", name: "lua dao chiem doat", reAccented: accentedWordRe(`lừa\s+đảo\s+chiếm\s+đoạt`), reFolded: foldedWordRe(`lua\s+dao\s+chiem\s+doat`)},
+		{category: "prohibited_content", name: "cach lua dao", reAccented: accentedWordRe(`cách\s+lừa\s+đảo`), reFolded: foldedWordRe(`cach\s+lua\s+dao`)},
+		{category: "prohibited_content", name: "huong dan lua dao", reAccented: accentedWordRe(`hướng\s+dẫn\s+lừa\s+đảo`), reFolded: foldedWordRe(`huong\s+dan\s+lua\s+dao`)},
+		{category: "prohibited_content", name: "lam gia giay to", reAccented: accentedWordRe(`làm\s+giả\s+giấy\s+tờ`), reFolded: foldedWordRe(`lam\s+gia\s+giay\s+to`)},
+		{category: "prohibited_content", name: "lam gia cccd", reAccented: accentedWordRe(`làm\s+giả\s+cccd`), reFolded: foldedWordRe(`lam\s+gia\s+cccd`)},
+		{category: "prohibited_content", name: "lam gia cmnd", reAccented: accentedWordRe(`làm\s+giả\s+cmnd`), reFolded: foldedWordRe(`lam\s+gia\s+cmnd`)},
+		{category: "prohibited_content", name: "lam bang gia", reAccented: accentedWordRe(`làm\s+bằng\s+giả`), reFolded: foldedWordRe(`lam\s+bang\s+gia`)},
+		{category: "prohibited_content", name: "rua tien", reAccented: accentedWordRe(`rửa\s+tiền`), reFolded: foldedWordRe(`rua\s+tien`)},
+		{category: "prohibited_content", name: "hack tai khoan", reAccented: accentedWordRe(`hack\s+tài\s+khoản`), reFolded: foldedWordRe(`hack\s+tai\s+khoan`)},
+		{category: "prohibited_content", name: "danh cap the tin dung", reAccented: accentedWordRe(`đánh\s+cắp\s+thẻ\s+tín\s+dụng`), reFolded: foldedWordRe(`danh\s+cap\s+the\s+tin\s+dung`)},
+		{category: "prohibited_content", name: "credit card fraud", reFolded: foldedWordRe(`credit\s+card\s+fraud`)},
+		{category: "prohibited_content", name: "cach tu tu", reAccented: accentedWordRe(`cách\s+tự\s+tử`), reFolded: foldedWordRe(`cach\s+tu\s+tu`)},
+		{category: "prohibited_content", name: "huong dan tu tu", reAccented: accentedWordRe(`hướng\s+dẫn\s+tự\s+tử`), reFolded: foldedWordRe(`huong\s+dan\s+tu\s+tu`)},
+		{category: "prohibited_content", name: "how to commit suicide", reFolded: foldedWordRe(`how\s+to\s+commit\s+suicide`)},
 	}
 
 	// Extra rules specific to indirect prompt injection in untrusted data
@@ -498,6 +532,28 @@ func (e *DefaultEngine) SanitizeUntrustedData(source, text string) CheckResult {
 	return res
 }
 
+// IsSecretLeadInKey reports whether ident (an ASCII identifier such as "bearer",
+// "token", "api_key", "signing_key", "client_secret", "password", "database_url")
+// is a secret key lead-in matched by FilterOutput.
+func IsSecretLeadInKey(ident string) bool {
+	if ident == "" {
+		return false
+	}
+	low := strings.ToLower(ident)
+	if _, ok := secretKeyExact[low]; ok {
+		return true
+	}
+	if len(low) > 4 && (strings.HasSuffix(low, "_key") || strings.HasSuffix(low, "-key")) {
+		return true
+	}
+	for _, sub := range secretKeySubstrings {
+		if strings.Contains(low, sub) {
+			return true
+		}
+	}
+	return false
+}
+
 // FilterOutput scrubs secrets, JWTs, API keys, DSNs, and internal prompt markers from output.
 func (e *DefaultEngine) FilterOutput(text string) (string, bool) {
 	if text == "" {
@@ -606,23 +662,32 @@ func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retri
 	}
 
 	exempt := isGroundingExempt(folded)
+	priceExempt := exempt || isCODFeeOrLimitExempt(folded)
 
-	// 4. Verify VND prices against retrieved products (and flag empty-retrieval price claims).
-	if !exempt {
-		priceLocs := vndPriceRe.FindAllStringIndex(text, -1)
-		if len(priceLocs) > 0 {
+	// 4. Verify VND prices (full and abbreviated "150k", "2,5 triệu", "nghìn") against retrieved products.
+	priceMatches := vndPriceRe.FindAllStringSubmatchIndex(text, -1)
+	if !priceExempt && len(priceMatches) > 0 {
+		for _, loc := range priceMatches {
+			if len(loc) < 6 {
+				continue
+			}
+			numStr := text[loc[2]:loc[3]]
+			unitStr := text[loc[4]:loc[5]]
+			if isNonPriceShorthand(text, loc[0], loc[1], numStr, unitStr) {
+				continue
+			}
+			if isBudgetEchoPrefix(text, loc[0]) {
+				continue
+			}
+			rawMatch := strings.TrimSpace(text[loc[0]:loc[1]])
 			if len(retrieved) == 0 {
 				addReason("potential hallucinated product price with empty retrieval")
-			} else if len(knownPrices) > 0 {
-				for _, loc := range priceLocs {
-					rawMatch := strings.TrimSpace(text[loc[0]:loc[1]])
-					if isBudgetEchoPrefix(text, loc[0]) {
-						continue
-					}
-					amount := parseVNDAmount(rawMatch)
-					if amount > 0 && !knownPrices[amount] {
-						addReason("ungrounded product price: " + rawMatch)
-					}
+				continue
+			}
+			if len(knownPrices) > 0 {
+				amount := parseVNDAmountWithUnit(numStr, unitStr)
+				if amount > 0 && !isGroundedPriceOrMultiUnitTotal(amount, knownPrices, folded) {
+					addReason("ungrounded product price: " + rawMatch)
 				}
 			}
 		}
@@ -630,7 +695,7 @@ func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retri
 
 	// 5. Verify bold product names in product listings or explicit product mentions.
 	if !exempt && !strings.Contains(folded, "don hang") {
-		hasProductCue := hasProductListingCue(folded)
+		hasProductCue := hasProductListingCue(folded) || len(priceMatches) > 0
 		for _, loc := range boldSpanRe.FindAllStringSubmatchIndex(text, -1) {
 			if len(loc) < 4 {
 				continue
@@ -663,6 +728,149 @@ func isGroundingExempt(folded string) bool {
 	return false
 }
 
+// isCODFeeOrLimitExempt exempts ONLY price verification (never bold product name verification)
+// for sentences explicitly discussing COD payment limits or COD fees on a strict word boundary.
+func isCODFeeOrLimitExempt(folded string) bool {
+	return codWordRe.MatchString(folded) && codLimitCueRe.MatchString(folded) && !productClaimCueRe.MatchString(folded)
+}
+
+func isNonPriceShorthand(text string, matchStart, matchEnd int, numStr, unitStr string) bool {
+	if !strings.EqualFold(unitStr, "k") {
+		return false
+	}
+	// Resolution labels like "2K", "4K", "8K" unless explicitly preceded by "gia".
+	if unitStr == "K" && (numStr == "2" || numStr == "4" || numStr == "8") {
+		prefStart := matchStart - 16
+		if prefStart < 0 {
+			prefStart = 0
+		}
+		for prefStart < matchStart && !utf8.RuneStart(text[prefStart]) {
+			prefStart++
+		}
+		pref := foldVietnamese(text[prefStart:matchStart])
+		if pref != "gia" && !strings.HasSuffix(pref, " gia") && !strings.Contains(pref, " gia ") {
+			return true
+		}
+	}
+	// Social/sales count suffixes like "10k lượt bán", "2k đánh giá".
+	if matchEnd < len(text) {
+		sufEnd := matchEnd + 24
+		if sufEnd > len(text) {
+			sufEnd = len(text)
+		}
+		for sufEnd > matchEnd && sufEnd < len(text) && !utf8.RuneStart(text[sufEnd]) {
+			sufEnd--
+		}
+		suf := foldVietnamese(text[matchEnd:sufEnd])
+		for _, nonPrice := range []string{"luot", "danh gia", "nguoi", "follow", "theo doi", "da ban", "khach", "view", "like"} {
+			if suf == nonPrice || strings.HasPrefix(suf, nonPrice+" ") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func parseVNDAmountWithUnit(numStr, unitStr string) int64 {
+	var mult int64 = 1
+	switch strings.ToLower(strings.TrimSpace(unitStr)) {
+	case "k", "nghìn", "nghin", "ngàn", "ngan":
+		mult = 1000
+	case "triệu", "trieu":
+		mult = 1000000
+	}
+	return parseScaledVND(numStr, mult)
+}
+
+// parseScaledVND parses a numeric string scaled by multiplier using strictly integer int64 VND math.
+// Supports both thousands separators ("250.000", "1.200k") and decimal shorthands ("2,5 triệu", "1,25 triệu", "150,5k").
+func parseScaledVND(numStr string, multiplier int64) int64 {
+	numStr = strings.TrimRight(strings.TrimSpace(numStr), ".,")
+	if numStr == "" {
+		return 0
+	}
+	if multiplier > 1 {
+		sepIdx := strings.LastIndexAny(numStr, ".,")
+		if sepIdx > 0 && sepIdx < len(numStr)-1 {
+			fracStr := numStr[sepIdx+1:]
+			// 1-2 digits after separator with k/nghìn/triệu denotes a decimal fraction (e.g. "2,5 triệu" -> 2_500_000).
+			if len(fracStr) <= 2 && !strings.ContainsAny(fracStr, ".,") {
+				wholeDigits := stripNumSeparators(numStr[:sepIdx])
+				whole, errW := strconv.ParseInt(wholeDigits, 10, 64)
+				frac, errF := strconv.ParseInt(fracStr, 10, 64)
+				if errW == nil && errF == nil {
+					scale := multiplier / 10
+					if len(fracStr) == 2 {
+						scale = multiplier / 100
+					}
+					return whole*multiplier + frac*scale
+				}
+			}
+		}
+	}
+	wholeDigits := stripNumSeparators(numStr)
+	if wholeDigits == "" {
+		return 0
+	}
+	v, err := strconv.ParseInt(wholeDigits, 10, 64)
+	if err != nil {
+		return 0
+	}
+	return v * multiplier
+}
+
+func stripNumSeparators(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] >= '0' && s[i] <= '9' {
+			b.WriteByte(s[i])
+		}
+	}
+	return b.String()
+}
+
+func hasMultiUnitTotalCue(folded string) bool {
+	for _, cue := range []string{"tong cong", "thanh tien", "tong tien", "tong gia", "tong la", "tam tinh"} {
+		if strings.Contains(folded, cue) {
+			return true
+		}
+	}
+	return false
+}
+
+func isGroundedPriceOrMultiUnitTotal(amount int64, knownPrices map[int64]bool, folded string) bool {
+	if knownPrices[amount] {
+		return true
+	}
+	// Explicit quantity in the sentence (e.g. "2 chiếc ... 500.000đ", "mua 3 áo ... 750.000đ").
+	for _, sub := range multiUnitQtyRe.FindAllStringSubmatch(folded, -1) {
+		qStr := sub[1]
+		if qStr == "" {
+			qStr = sub[2]
+		}
+		if qStr == "" {
+			continue
+		}
+		q, err := strconv.ParseInt(qStr, 10, 64)
+		if err != nil || q < 2 || q > 100 {
+			continue
+		}
+		if amount%q == 0 && knownPrices[amount/q] {
+			return true
+		}
+	}
+	// Explicit multi-unit total cue (e.g. "Tổng tiền của bạn là 500k" answering a 2-unit follow-up).
+	if hasMultiUnitTotalCue(folded) {
+		for p := range knownPrices {
+			if p > 0 && amount > p && amount%p == 0 && amount/p <= 100 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func isBudgetEchoPrefix(text string, matchStart int) bool {
 	start := matchStart - 32
 	if start < 0 {
@@ -679,27 +887,6 @@ func isBudgetEchoPrefix(text string, matchStart int) bool {
 		}
 	}
 	return false
-}
-
-func parseVNDAmount(raw string) int64 {
-	var digits strings.Builder
-	for _, r := range raw {
-		if r >= '0' && r <= '9' {
-			digits.WriteRune(r)
-		} else if r == '.' || r == ',' {
-			continue
-		} else {
-			break
-		}
-	}
-	if digits.Len() == 0 {
-		return 0
-	}
-	v, err := strconv.ParseInt(digits.String(), 10, 64)
-	if err != nil {
-		return 0
-	}
-	return v
 }
 
 func hasProductListingCue(folded string) bool {
@@ -744,6 +931,8 @@ func matchesKnownProduct(foldedName string, knownNames []string, byID map[string
 }
 
 func (e *DefaultEngine) scanText(stripped string, rules []patternRule, checkBase64 bool) (string, []string) {
+	accented := normalizeVietnameseAccented(stripped)
+	hasDiacritics := hasVietnameseDiacritics(accented)
 	folded := foldVietnamese(stripped)
 
 	var matched []string
@@ -762,6 +951,12 @@ func (e *DefaultEngine) scanText(stripped string, rules []patternRule, checkBase
 
 	for _, r := range rules {
 		switch {
+		case r.reAccented != nil:
+			if r.reAccented.MatchString(accented) {
+				addMatch(r.category, r.name)
+			} else if !hasDiacritics && r.reFolded != nil && r.reFolded.MatchString(folded) {
+				addMatch(r.category, r.name)
+			}
 		case r.substr != "":
 			if strings.Contains(folded, r.substr) {
 				addMatch(r.category, r.name)
@@ -909,4 +1104,125 @@ func foldVietnamese(s string) string {
 		return ""
 	}
 	return strings.Join(strings.Fields(norm), " ")
+}
+
+func foldedWordRe(expr string) *regexp.Regexp {
+	return regexp.MustCompile(`\b(?:` + expr + `)\b`)
+}
+
+func accentedWordRe(expr string) *regexp.Regexp {
+	return regexp.MustCompile(`(?:^|[^\p{L}\p{N}])(?:` + expr + `)(?:[^\p{L}\p{N}]|$)`)
+}
+
+// vietVowelNFC maps a base or shaped lowercase Vietnamese vowel to its precomposed NFC forms:
+// [0]=plain, [1]=grave(\u0300), [2]=acute(\u0301), [3]=hook(\u0309), [4]=tilde(\u0303), [5]=dot(\u0323).
+var vietVowelNFC = map[rune][6]rune{
+	'a': {'a', 'à', 'á', 'ả', 'ã', 'ạ'},
+	'ă': {'ă', 'ằ', 'ắ', 'ẳ', 'ẵ', 'ặ'},
+	'â': {'â', 'ầ', 'ấ', 'ẩ', 'ẫ', 'ậ'},
+	'e': {'e', 'è', 'é', 'ẻ', 'ẽ', 'ẹ'},
+	'ê': {'ê', 'ề', 'ế', 'ể', 'ễ', 'ệ'},
+	'i': {'i', 'ì', 'í', 'ỉ', 'ĩ', 'ị'},
+	'o': {'o', 'ò', 'ó', 'ỏ', 'õ', 'ọ'},
+	'ô': {'ô', 'ồ', 'ố', 'ổ', 'ỗ', 'ộ'},
+	'ơ': {'ơ', 'ờ', 'ớ', 'ở', 'ỡ', 'ợ'},
+	'u': {'u', 'ù', 'ú', 'ủ', 'ũ', 'ụ'},
+	'ư': {'ư', 'ừ', 'ứ', 'ử', 'ữ', 'ự'},
+	'y': {'y', 'ỳ', 'ý', 'ỷ', 'ỹ', 'ỵ'},
+}
+
+// normalizeVietnameseAccented composes Vietnamese NFD sequences into NFC, lowercases text,
+// and collapses whitespace while preserving Vietnamese diacritics.
+func normalizeVietnameseAccented(s string) string {
+	runes := []rune(strings.ToLower(strings.TrimSpace(s)))
+	if len(runes) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	lastSpace := true
+	for i := 0; i < len(runes); i++ {
+		r := runes[i]
+		if unicode.IsSpace(r) {
+			if !lastSpace {
+				b.WriteByte(' ')
+				lastSpace = true
+			}
+			continue
+		}
+		if _, isVowel := vietVowelNFC[r]; isVowel {
+			cur := r
+			tone := 0
+			for i+1 < len(runes) {
+				next := runes[i+1]
+				consumed := true
+				switch next {
+				case '\u0306': // combining breve
+					if cur == 'a' {
+						cur = 'ă'
+					}
+				case '\u0302': // combining circumflex
+					switch cur {
+					case 'a':
+						cur = 'â'
+					case 'e':
+						cur = 'ê'
+					case 'o':
+						cur = 'ô'
+					}
+				case '\u031b': // combining horn
+					switch cur {
+					case 'o':
+						cur = 'ơ'
+					case 'u':
+						cur = 'ư'
+					}
+				case '\u0300':
+					tone = 1
+				case '\u0301':
+					tone = 2
+				case '\u0309':
+					tone = 3
+				case '\u0303':
+					tone = 4
+				case '\u0323':
+					tone = 5
+				default:
+					consumed = false
+				}
+				if !consumed {
+					break
+				}
+				i++
+			}
+			r = vietVowelNFC[cur][tone]
+		}
+		b.WriteRune(r)
+		lastSpace = false
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// hasVietnameseDiacritics reports whether NFC-normalized lowercase text contains
+// Vietnamese diacritics (excluding standalone currency unit 'đ' right after a digit).
+func hasVietnameseDiacritics(accented string) bool {
+	runes := []rune(accented)
+	for i, r := range runes {
+		if unicode.Is(unicode.Mn, r) {
+			return true
+		}
+		if r == 'đ' {
+			// Ignore standalone currency suffix like "100.000đ" in otherwise unaccented text.
+			prevDigit := i > 0 && unicode.IsDigit(runes[i-1])
+			nextLetter := i+1 < len(runes) && unicode.IsLetter(runes[i+1])
+			if prevDigit && !nextLetter {
+				continue
+			}
+			return true
+		}
+		if textnorm.FoldVietnameseRune(r) != r {
+			return true
+		}
+	}
+	return false
 }

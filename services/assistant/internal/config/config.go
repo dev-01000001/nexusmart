@@ -51,13 +51,14 @@ type Config struct {
 	VoyageModel string
 
 	// Quotas, cost cap, caching, and abuse protection.
-	DailyUserTokenLimit int64
-	DailyCostLimitVND   int64
-	CacheTTL            time.Duration
-	ReviewSummaryTTL    time.Duration
-	MinReviewsSummary   int
-	AbuseStrikeLimit    int
-	AbuseLockoutWindow  time.Duration
+	DailyUserTokenLimit   int64
+	DailyCostLimitVND     int64
+	DailyCostHardLimitVND int64
+	CacheTTL              time.Duration
+	ReviewSummaryTTL      time.Duration
+	MinReviewsSummary     int
+	AbuseStrikeLimit      int
+	AbuseLockoutWindow    time.Duration
 
 	// Business hours (Asia/Ho_Chi_Minh, 24h) for handoff estimation.
 	BusinessHourStart int
@@ -110,13 +111,14 @@ func Load() Config {
 		VoyageKey:   env.EnvString("VOYAGE_API_KEY", ""),
 		VoyageModel: env.EnvString("VOYAGE_MODEL", "voyage-3-lite"),
 
-		DailyUserTokenLimit: int64(env.EnvInt("ASSISTANT_DAILY_USER_TOKEN_LIMIT", 50000)),
-		DailyCostLimitVND:   int64(env.EnvInt("ASSISTANT_DAILY_COST_LIMIT_VND", 500000)),
-		CacheTTL:            env.EnvDuration("ASSISTANT_CACHE_TTL", 10*time.Minute),
-		ReviewSummaryTTL:    env.EnvDuration("ASSISTANT_REVIEW_SUMMARY_TTL", time.Hour),
-		MinReviewsSummary:   env.EnvInt("ASSISTANT_MIN_REVIEWS_SUMMARY", 10),
-		AbuseStrikeLimit:    env.EnvInt("ASSISTANT_ABUSE_STRIKE_LIMIT", 5),
-		AbuseLockoutWindow:  env.EnvDuration("ASSISTANT_ABUSE_LOCKOUT_WINDOW", 15*time.Minute),
+		DailyUserTokenLimit:   int64(env.EnvInt("ASSISTANT_DAILY_USER_TOKEN_LIMIT", 50000)),
+		DailyCostLimitVND:     int64(env.EnvInt("ASSISTANT_DAILY_COST_LIMIT_VND", 500000)),
+		DailyCostHardLimitVND: int64(env.EnvInt("ASSISTANT_DAILY_COST_HARD_LIMIT_VND", 0)),
+		CacheTTL:              env.EnvDuration("ASSISTANT_CACHE_TTL", 10*time.Minute),
+		ReviewSummaryTTL:      env.EnvDuration("ASSISTANT_REVIEW_SUMMARY_TTL", time.Hour),
+		MinReviewsSummary:     env.EnvInt("ASSISTANT_MIN_REVIEWS_SUMMARY", 10),
+		AbuseStrikeLimit:      env.EnvInt("ASSISTANT_ABUSE_STRIKE_LIMIT", 5),
+		AbuseLockoutWindow:    env.EnvDuration("ASSISTANT_ABUSE_LOCKOUT_WINDOW", 15*time.Minute),
 
 		BusinessHourStart: env.EnvInt("ASSISTANT_BUSINESS_HOUR_START", 8),
 		BusinessHourEnd:   env.EnvInt("ASSISTANT_BUSINESS_HOUR_END", 22),

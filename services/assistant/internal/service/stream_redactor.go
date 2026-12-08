@@ -10,24 +10,6 @@ import (
 
 const streamBaseLookaheadRunes = 32
 
-var secretLeadInSubstrings = []string{
-	"password",
-	"passwd",
-	"secret",
-	"api_key",
-	"api-key",
-	"apikey",
-	"access_token",
-	"access-token",
-	"accesstoken",
-	"refresh_token",
-	"refresh-token",
-	"refreshtoken",
-	"private_key",
-	"private-key",
-	"privatekey",
-}
-
 // streamingOutputRedactor keeps unemitted raw output in r.buf and only runs
 // guardrail.FilterOutput on complete token prefixes before a whitespace boundary
 // (or on Flush). It never writes filtered "[REDACTED]" text back into r.buf, so
@@ -117,14 +99,15 @@ func safeEmitBoundary(raw string, holdRunes int) int {
 
 // capCutOutsidePEM prevents cutting inside any open or boundary-straddling PEM
 // block so everything from "-----BEGIN" through "-----END ...-----" (or Flush)
-// stays intact in r.buf.
+// stays intact in r.buf. Uses byte-for-byte ASCII lowercasing so offsets match
+// raw 1:1 regardless of multi-byte Unicode characters (e.g. 'İ').
 func capCutOutsidePEM(raw string, maxCut int) int {
 	const (
 		beginMarker  = "-----begin"
 		endMarker    = "-----end"
 		footerDashes = "-----"
 	)
-	lower := strings.ToLower(raw)
+	lower := asciiLower(raw)
 	searchFrom := 0
 	for {
 		relBegin := strings.Index(lower[searchFrom:], beginMarker)
@@ -153,6 +136,18 @@ func capCutOutsidePEM(raw string, maxCut int) int {
 	}
 }
 
+func asciiLower(s string) string {
+	b := make([]byte, len(s))
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		b[i] = c
+	}
+	return string(b)
+}
+
 func lastWhitespaceEnd(s string) int {
 	i := len(s)
 	for i > 0 {
@@ -165,28 +160,44 @@ func lastWhitespaceEnd(s string) int {
 	return 0
 }
 
+func isASCIIIdentByte(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b == '-'
+}
+
+func isSecretLeadInTrailingPunct(b byte) bool {
+	switch b {
+	case ':', '=', '"', '\'', '`', '*', '~', ')', ']', '}':
+		return true
+	default:
+		return false
+	}
+}
+
 func endsWithSecretLeadIn(prefix string) bool {
 	trimmed := strings.TrimRightFunc(prefix, unicode.IsSpace)
 	if trimmed == "" {
 		return false
 	}
+	// Standalone separator token ("=" or ":") after whitespace (e.g. "secret = <val>")
+	// keeps the preceding key and following value together in r.buf.
 	tokStart := lastWhitespaceEnd(trimmed)
-	tok := strings.ToLower(trimmed[tokStart:])
-	if tok == "=" || tok == ":" {
+	if tail := trimmed[tokStart:]; tail == "=" || tail == ":" {
 		return true
 	}
-	tok = strings.TrimLeft(tok, "([{\"'`")
-	tok = strings.TrimRight(tok, ":=\"'")
-	if tok == "" {
+
+	// Strip trailing Markdown/JSON punctuation around the key (e.g. **Bearer, "token":, `password`:)
+	// and extract the final ASCII identifier by [A-Za-z0-9_-] boundary.
+	end := len(trimmed)
+	for end > 0 && isSecretLeadInTrailingPunct(trimmed[end-1]) {
+		end--
+	}
+	if end == 0 || !isASCIIIdentByte(trimmed[end-1]) {
 		return false
 	}
-	if tok == "bearer" || tok == "token" || tok == "database_url" {
-		return true
+	start := end
+	for start > 0 && isASCIIIdentByte(trimmed[start-1]) {
+		start--
 	}
-	for _, sub := range secretLeadInSubstrings {
-		if strings.Contains(tok, sub) {
-			return true
-		}
-	}
-	return false
+	ident := strings.Trim(trimmed[start:end], "_-")
+	return guardrail.IsSecretLeadInKey(ident)
 }

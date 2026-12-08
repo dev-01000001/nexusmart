@@ -297,6 +297,21 @@ func (s *Service) selectProviderForFeature(ctx context.Context, feature string, 
 				)
 			}
 			if s.fallbackLLM != nil {
+				hardLimit := s.dailyCostHardLimitVND(dec.LimitCostVND)
+				if hardLimit > 0 && dec.UsedCostVND >= hardLimit {
+					s.metrics.IncGuardrailBlock("budget_hard_cap", "quota")
+					s.logger.WarnContext(ctx, "daily cost hard cap exceeded; stopping fallback model",
+						slog.String("feature", feature),
+						slog.Int64("used_cost_vnd", dec.UsedCostVND),
+						slog.Int64("hard_limit_vnd", hardLimit),
+					)
+					return nil, "", newDomainErr(
+						ErrBudgetExceeded,
+						"BUDGET_EXCEEDED",
+						"Hệ thống Trợ lý AI đã đạt giới hạn ngân sách tối đa ngày hôm nay. Vui lòng thử lại sau.",
+						dec.RetryAfterSec,
+					)
+				}
 				model := s.cfg.LLMFallbackModel
 				if model == "" {
 					model = s.fallbackLLM.Name()
@@ -320,6 +335,21 @@ func (s *Service) selectProviderForFeature(ctx context.Context, feature string, 
 		model = "mock"
 	}
 	return s.llm, model, nil
+}
+
+// dailyCostHardLimitVND returns the hard VND budget ceiling for fallbackLLM (pure int64 VND).
+// Defaults to 1.5x the soft daily limit when ASSISTANT_DAILY_COST_HARD_LIMIT_VND is unset.
+func (s *Service) dailyCostHardLimitVND(softLimit int64) int64 {
+	if s.cfg.DailyCostHardLimitVND > 0 {
+		if softLimit > 0 && s.cfg.DailyCostHardLimitVND < softLimit {
+			return softLimit
+		}
+		return s.cfg.DailyCostHardLimitVND
+	}
+	if softLimit <= 0 {
+		return 0
+	}
+	return softLimit + softLimit/2
 }
 
 func (s *Service) checkAndReserveQuota(ctx context.Context, subject string, estimatedTokens int64) error {

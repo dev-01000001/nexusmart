@@ -91,12 +91,52 @@ type DoneEventData struct {
 	Products       []guardrail.GroundedProduct `json:"products,omitempty"`
 }
 
+type persistedGroundedProduct struct {
+	ID        string  `json:"id"`
+	ShopID    string  `json:"shop_id,omitempty"`
+	Name      string  `json:"name,omitempty"`
+	PricesVND []int64 `json:"prices_vnd,omitempty"`
+}
+
+func toPersistedGroundedProducts(items []guardrail.GroundedProduct) []persistedGroundedProduct {
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]persistedGroundedProduct, 0, len(items))
+	for _, p := range items {
+		out = append(out, persistedGroundedProduct{
+			ID:        p.ID,
+			ShopID:    p.ShopID,
+			Name:      p.Name,
+			PricesVND: p.PricesVND,
+		})
+	}
+	return out
+}
+
+func fromPersistedGroundedProducts(items []persistedGroundedProduct) []guardrail.GroundedProduct {
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]guardrail.GroundedProduct, 0, len(items))
+	for _, p := range items {
+		out = append(out, guardrail.GroundedProduct{
+			ID:        p.ID,
+			ShopID:    p.ShopID,
+			Name:      p.Name,
+			PricesVND: p.PricesVND,
+		})
+	}
+	return out
+}
+
 type cachedChatEntry struct {
-	Text        string                      `json:"text"`
-	Citations   []string                    `json:"citations,omitempty"`
-	Products    []guardrail.GroundedProduct `json:"products,omitempty"`
-	ToolResults []ToolResultEventData       `json:"tool_results,omitempty"`
-	Model       string                      `json:"model,omitempty"`
+	Text             string                      `json:"text"`
+	Citations        []string                    `json:"citations,omitempty"`
+	Products         []guardrail.GroundedProduct `json:"products,omitempty"`
+	GroundedProducts []persistedGroundedProduct  `json:"grounded_products,omitempty"`
+	ToolResults      []ToolResultEventData       `json:"tool_results,omitempty"`
+	Model            string                      `json:"model,omitempty"`
 }
 
 // StreamChat orchestrates guardrails, caching, quotas, LLM streaming, tool execution,
@@ -261,7 +301,11 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				}
 				latencyMs := time.Since(start).Milliseconds()
 				s.metrics.ObserveTTFT("chat", true, cached.Model, time.Duration(ttftMs)*time.Millisecond)
-				convID = s.persistChatTurn(ctx, convID, msgID, cc, latestUserText, cached.Text, nil, cached.Products)
+				cachedProds := cached.Products
+				if len(cached.GroundedProducts) > 0 {
+					cachedProds = fromPersistedGroundedProducts(cached.GroundedProducts)
+				}
+				convID = s.persistChatTurn(ctx, convID, msgID, cc, latestUserText, cached.Text, nil, cachedProds)
 				s.recordUsageLog(ctx, cc.UserID, cc.ShopID, "chat", cached.Model, llm.Usage{}, latencyMs, ttftMs, true, "")
 				return emit(SSEEvent{
 					Type: "done",
@@ -290,6 +334,15 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
 		return err
 	}
+	var totalUsage llm.Usage
+	quotaReconciled := false
+	defer func() {
+		if !quotaReconciled {
+			cleanupCtx, cancel := detachedCleanupContext(ctx)
+			defer cancel()
+			s.reconcileQuota(cleanupCtx, subject, estimatedTokens, totalUsage)
+		}
+	}()
 	provider, modelName, err := s.selectProvider(ctx)
 	if err != nil {
 		return err
@@ -308,7 +361,6 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 	systemPrompt := buildChatSystemPrompt(cc)
 
 	var (
-		totalUsage           llm.Usage
 		retrievedProducts    []guardrail.GroundedProduct
 		retrievedSeen        = make(map[string]bool)
 		groundingItems       []guardrail.GroundedProduct
@@ -325,6 +377,10 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		ttftMs               int64 = -1
 		emittedAnyToken      bool
 	)
+
+	// Preload previously grounded products from earlier turns of this verified conversation
+	// so multi-turn follow-ups answering from conversation history are not falsely blocked (F-13).
+	s.loadConversationGrounding(ctx, convID, cc.ShopID, &groundingItems, groundingSeen)
 
 	// 6. Execute streaming LLM + tool calling loop (up to maxToolRounds).
 	var turnHandoffResult *tools.Result
@@ -439,13 +495,14 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		if streamErr != nil {
 			if round == 0 && len(emittedToolResults) == 0 && !emittedAnyToken && !errors.Is(ctx.Err(), context.Canceled) {
 				return s.streamKeywordFallback(
-					ctx, start, convID, msgID, subject, estimatedTokens, totalUsage,
+					ctx, start, convID, msgID, subject, estimatedTokens, totalUsage, &quotaReconciled,
 					cc, latestUserText, streamErr, emit,
 				)
 			}
 			cleanupCtx, cleanupCancel := detachedCleanupContext(ctx)
 			defer cleanupCancel()
 			s.reconcileQuota(cleanupCtx, subject, estimatedTokens, totalUsage)
+			quotaReconciled = true
 			s.recordUsageLog(cleanupCtx, cc.UserID, cc.ShopID, "chat", modelName, totalUsage, time.Since(start).Milliseconds(), maxInt64(ttftMs, 0), false, "llm_error")
 			return streamErr
 		}
@@ -572,6 +629,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 	cleanupCtx, cleanupCancel := detachedCleanupContext(ctx)
 	defer cleanupCancel()
 	s.reconcileQuota(cleanupCtx, subject, estimatedTokens, totalUsage)
+	quotaReconciled = true
 	s.metrics.ObserveTTFT("chat", false, modelName, time.Duration(ttftMs)*time.Millisecond)
 
 	if s.quota != nil && cacheKey != "" && !usedPrivateTool && !hallucinated && !redacted && strings.TrimSpace(finalText) != "" {
@@ -582,11 +640,12 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			}
 		}
 		entryBytes, marshalErr := json.Marshal(cachedChatEntry{
-			Text:        finalText,
-			Citations:   citations,
-			Products:    retrievedProducts,
-			ToolResults: cachedToolResults,
-			Model:       modelName,
+			Text:             finalText,
+			Citations:        citations,
+			Products:         retrievedProducts,
+			GroundedProducts: toPersistedGroundedProducts(groundingItems),
+			ToolResults:      cachedToolResults,
+			Model:            modelName,
 		})
 		if marshalErr == nil {
 			if setErr := s.quota.SetCache(ctx, cacheKey, entryBytes, s.cfg.CacheTTL); setErr != nil {
@@ -595,6 +654,13 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		}
 	}
 
+	if len(groundingItems) > 0 {
+		toolCallAudit = append(toolCallAudit, map[string]any{
+			"name":              "grounding_snapshot",
+			"ok":                true,
+			"grounded_products": toPersistedGroundedProducts(groundingItems),
+		})
+	}
 	convID = s.persistChatTurn(cleanupCtx, convID, msgID, cc, latestUserText, finalText, toolCallAudit, retrievedProducts)
 	s.recordUsageLog(cleanupCtx, cc.UserID, cc.ShopID, "chat", modelName, totalUsage, latencyMs, ttftMs, false, "")
 
@@ -805,6 +871,7 @@ func (s *Service) streamKeywordFallback(
 	convID, msgID, subject string,
 	estimatedTokens int64,
 	totalUsage llm.Usage,
+	quotaReconciled *bool,
 	cc tools.CallContext,
 	query string,
 	llmErr error,
@@ -905,6 +972,9 @@ func (s *Service) streamKeywordFallback(
 	cleanupCtx, cleanupCancel := detachedCleanupContext(ctx)
 	defer cleanupCancel()
 	s.reconcileQuota(cleanupCtx, subject, estimatedTokens, totalUsage)
+	if quotaReconciled != nil {
+		*quotaReconciled = true
+	}
 	s.metrics.ObserveTTFT("chat", false, keywordFallbackModel, time.Duration(ttftMs)*time.Millisecond)
 	convID = s.persistChatTurn(cleanupCtx, convID, msgID, cc, query, fallbackText, nil, grounded)
 	s.recordUsageLog(cleanupCtx, cc.UserID, cc.ShopID, "chat", keywordFallbackModel, totalUsage, latencyMs, ttftMs, false, "llm_error_keyword_fallback")
@@ -1070,7 +1140,17 @@ func (s *Service) persistChatTurn(
 		CreatedAt:      now,
 	})
 
-	tcRaw, _ := json.Marshal(toolCalls)
+	tcPayload := toolCalls
+	if len(products) > 0 && !toolCallsHasGroundingSnapshot(toolCalls) {
+		tcPayload = make([]map[string]any, 0, len(toolCalls)+1)
+		tcPayload = append(tcPayload, toolCalls...)
+		tcPayload = append(tcPayload, map[string]any{
+			"name":              "grounding_snapshot",
+			"ok":                true,
+			"grounded_products": toPersistedGroundedProducts(products),
+		})
+	}
+	tcRaw, _ := json.Marshal(tcPayload)
 	retIDs := make([]string, 0, len(products))
 	for _, p := range products {
 		retIDs = append(retIDs, p.ID)
@@ -1087,6 +1167,113 @@ func (s *Service) persistChatTurn(
 		CreatedAt:        s.now().UTC(),
 	})
 	return convID
+}
+
+func toolCallsHasGroundingSnapshot(toolCalls []map[string]any) bool {
+	for _, tc := range toolCalls {
+		if _, ok := tc["grounded_products"]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// loadConversationGrounding hydrates groundingItems with products already grounded in earlier
+// assistant turns of the same ownership-verified conversation (strictly scoped to allowedShopID).
+func (s *Service) loadConversationGrounding(
+	ctx context.Context,
+	convID string,
+	allowedShopID string,
+	grounding *[]guardrail.GroundedProduct,
+	groundingSeen map[string]bool,
+) {
+	if s.store == nil || convID == "" {
+		return
+	}
+	msgs, err := s.store.ListMessages(ctx, convID, 30)
+	if err != nil || len(msgs) == 0 {
+		return
+	}
+	addItem := func(p guardrail.GroundedProduct) {
+		id := strings.TrimSpace(p.ID)
+		if id == "" || groundingSeen[id] {
+			return
+		}
+		if allowedShopID != "" && p.ShopID != "" && !strings.EqualFold(p.ShopID, allowedShopID) {
+			return
+		}
+		groundingSeen[id] = true
+		*grounding = append(*grounding, p)
+	}
+
+	const maxLegacyLookups = 10
+	legacyLookups := 0
+	for _, m := range msgs {
+		if m.Role != llm.RoleAssistant {
+			continue
+		}
+		if len(m.ToolCallsJSON) > 0 {
+			var entries []struct {
+				GroundedProducts []persistedGroundedProduct `json:"grounded_products"`
+			}
+			if json.Unmarshal(m.ToolCallsJSON, &entries) == nil {
+				for _, entry := range entries {
+					for _, p := range fromPersistedGroundedProducts(entry.GroundedProducts) {
+						addItem(p)
+					}
+				}
+			}
+		}
+		// Backwards-compatible fallback for older turns that persisted only retrieved_ids_json.
+		if s.products != nil && len(m.RetrievedIDsJSON) > 0 && legacyLookups < maxLegacyLookups {
+			var ids []string
+			if json.Unmarshal(m.RetrievedIDsJSON, &ids) == nil {
+				for _, pid := range ids {
+					if legacyLookups >= maxLegacyLookups {
+						break
+					}
+					pid = strings.TrimSpace(pid)
+					if pid == "" || groundingSeen[pid] {
+						continue
+					}
+					legacyLookups++
+					hit, getErr := s.products.GetProduct(ctx, pid)
+					if getErr != nil || hit == nil {
+						continue
+					}
+					if allowedShopID != "" && hit.ShopID != "" && !strings.EqualFold(hit.ShopID, allowedShopID) {
+						continue
+					}
+					prices := make([]int64, 0, 2+len(hit.SKUs))
+					if hit.MinPriceVND > 0 {
+						prices = append(prices, hit.MinPriceVND)
+					}
+					if hit.MaxPriceVND > 0 {
+						prices = append(prices, hit.MaxPriceVND)
+					}
+					for _, sku := range hit.SKUs {
+						if sku.PriceVND > 0 {
+							prices = append(prices, sku.PriceVND)
+						}
+					}
+					addItem(guardrail.GroundedProduct{
+						ID:        hit.ID,
+						ShopID:    hit.ShopID,
+						Name:      hit.Name,
+						PricesVND: prices,
+					})
+					for _, sku := range hit.SKUs {
+						if sku.ID != "" {
+							addItem(guardrail.GroundedProduct{ID: sku.ID, ShopID: hit.ShopID, Name: sku.Name, PricesVND: []int64{sku.PriceVND}})
+						}
+						if sku.SKUCode != "" {
+							addItem(guardrail.GroundedProduct{ID: sku.SKUCode, ShopID: hit.ShopID, Name: sku.Name, PricesVND: []int64{sku.PriceVND}})
+						}
+					}
+				}
+			}
+		}
+	}
 }
 
 func buildChatSystemPrompt(cc tools.CallContext) string {

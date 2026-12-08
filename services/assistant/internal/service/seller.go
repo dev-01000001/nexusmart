@@ -348,6 +348,14 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
 		return nil, err
 	}
+	quotaReconciled := false
+	defer func() {
+		if !quotaReconciled {
+			cleanupCtx, cancel := detachedCleanupContext(ctx)
+			defer cancel()
+			s.reconcileQuota(cleanupCtx, subject, estimatedTokens, llm.Usage{})
+		}
+	}()
 	provider, modelName, err := s.selectProviderSecondary(ctx, "describe_product")
 	if err != nil {
 		return nil, err
@@ -396,6 +404,7 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 	}
 
 	s.reconcileQuota(ctx, subject, estimatedTokens, resp.Usage)
+	quotaReconciled = true
 	s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "")
 
 	return &result, nil
