@@ -588,7 +588,7 @@ def build_chapter_2(doc: Document) -> None:
             "2. Sau khi xác minh OTP thành công, dịch vụ user mã hóa số tài khoản bằng AES-256-GCM và lưu vào shop_bank_accounts (chỉ trả ra số đã che 4 số cuối).\n"
             "3. Khi có số dư khả dụng từ các đơn đã hết thời hạn ký quỹ 72 giờ, người bán tạo yêu cầu rút tiền kèm idempotency_key tới dịch vụ payment (Rust).\n"
             "4. Dịch vụ payment kiểm tra số dư khả dụng trong sổ cái, tạm khóa khoản rút và tạo bản ghi seller_payouts='pending'.\n"
-            "5. Kế toán (accountant) kiểm tra đối soát trên /admin/finance và bấm Phê duyệt chi trả.\n"
+            "5. Kế toán (accountant) kiểm tra đối soát trên /admin/reconciliation và bấm Phê duyệt chi trả.\n"
             "6. Dịch vụ payment cập nhật seller_payouts='completed', hạch toán cặp bút toán chi trả trong ledger_entries và phát sự kiện payment.payout_decided qua Outbox để gửi thông báo cho Người bán."
         ),
         alt_flow=(

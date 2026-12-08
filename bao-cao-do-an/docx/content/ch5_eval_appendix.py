@@ -44,22 +44,41 @@ def _load_100_usecases_from_spec() -> list[tuple[str, str, str, str, str, str]]:
         return []
 
     status_overrides = {
-        "UC-B11": "Chưa triển khai (Google OAuth ngoài phạm vi ưu tiên)",
-        "UC-PAY02": "Hoàn thiện (VietQR/payOS/SePay adapter mock mặc định)",
-        "UC-PAY03": "Hoàn thiện (ZaloPay v2 adapter mock mặc định + fail-fast prod)",
-        "UC-SHIP02": "Hoàn thiện (GHN/GHTK/Mock adapter có circuit breaker)",
-        "UC-SHIP03": "Hoàn thiện (tạo vận đơn/nhãn PDF qua adapter mock mặc định)",
-        "UC-SHIP04": "Hoàn thiện (webhook giao vận + polling dự phòng)",
-        "UC-AI01": "Hoàn thiện (SSE RAG; LLM/Embed chế độ mock mặc định)",
-        "UC-AI02": "Hoàn thiện (RAG tìm kiếm lai; LLM chế độ mock mặc định)",
-        "UC-AI04": "Hoàn thiện (tóm tắt đánh giá; LLM chế độ mock mặc định)",
-        "UC-AI08": "Hoàn thiện (gợi ý mô tả SP; LLM chế độ mock mặc định)",
-        "UC-AI09": "Hoàn thiện (gợi ý trả lời chat; LLM chế độ mock mặc định)",
-        "UC-AI10": "Hoàn thiện (báo cáo người bán; LLM chế độ mock mặc định)",
+        # Nhóm Cao có lưu ý chế độ mock / môi trường cục bộ / thay đổi mô hình
+        "UC-B07": "Hoàn thiện (ZaloPay v2 adapter mock mặc định + fail-fast prod)",
+        "UC-B20": "Hoàn thiện (trang chủ/danh mục theo storefront riêng, bỏ sàn chung theo ADR-0010)",
+        "UC-PAY01": "Hoàn thiện (VietQR/payOS/SePay adapter mock mặc định + SSE)",
+        "UC-SHIP02": "Hoàn thiện (GHN/GHTK/Mock adapter có circuit breaker, mock mặc định)",
+        "UC-SHIP03": "Hoàn thiện (tạo vận đơn/nhãn PDF A6 qua adapter mock mặc định)",
+        "UC-SHIP04": "Hoàn thiện (webhook giao vận HMAC + polling dự phòng)",
+        "UC-AI01": "Hoàn thiện (RAG SSE; LLM/Embed chế độ mock mặc định)",
+        "UC-AI02": "Hoàn thiện (hybrid Meilisearch + pgvector RRF; Embed mock mặc định)",
+        "UC-AI13": "Hoàn thiện (feedback + bộ Eval 100 câu; chạy mock mặc định)",
+        "UC-OPS05": "Hoàn thiện (14 Helm Chart + CD workflow_dispatch; xác minh trên kind)",
+        # Nhóm Trung bình có phần mở / mock
+        "UC-A15": "Hoàn thiện phần lớn (sản phẩm/đánh giá + preview/rescan; chưa nối vào chat)",
+        "UC-B11": "Đạt một phần (đã có Quên/Đặt lại mật khẩu; chưa có Google OAuth)",
+        "UC-AI05": "Hoàn thiện (tóm tắt đánh giá; LLM chế độ mock mặc định)",
+        "UC-AI10": "Hoàn thiện (gợi ý trả lời chat cho người bán; LLM chế độ mock mặc định)",
         "UC-OPS03": "Hoàn thiện (RCA AIOps Rust; LLM chế độ mock mặc định)",
+        "UC-OPS09": "Hoàn thiện sao lưu/phục hồi MVCC + mã hóa S3 (chưa có PITR WAL)",
+        # Nhóm Thấp đã triển khai (có lưu ý mock/một phần)
+        "UC-AI06": "Hoàn thiện (AI sinh mô tả sản phẩm; LLM chế độ mock mặc định)",
+        "UC-AI07": "Đạt một phần (gợi ý sản phẩm tương tự SimilarProducts; chưa cá nhân hóa hành vi)",
+        "UC-AI09": "Hoàn thiện (hỏi đáp số liệu kinh doanh seller; LLM chế độ mock mặc định)",
+        "UC-B13": "Đạt một phần (Wishlist phía client StoreContext; chưa có theo dõi gian hàng)",
         "UC-OPS04": "Hoàn thiện (tự khắc phục allowlist + dry-run=true mặc định)",
-        "UC-OPS05": "Hoàn thiện (14 Helm Chart + CD; xác minh cụm cục bộ kind)",
-        "UC-OPS09": "Hoàn thiện sao lưu/phục hồi MVCC + S3 (chưa có PITR WAL)",
+        # Nhóm Thấp chưa cài đặt (đặc tả ghi rõ không bắt buộc cài đặt)
+        "UC-A08": "Không áp dụng (đã bỏ trang chủ sàn chung theo ADR-0010; thay bằng Site Studio UC-S12)",
+        "UC-A10": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
+        "UC-A16": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
+        "UC-AI08": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
+        "UC-B24": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
+        "UC-B27": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
+        "UC-PAY08": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
+        "UC-S11": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
+        "UC-S14": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
+        "UC-S16": "Chưa cài đặt (mức Thấp – không bắt buộc theo đặc tả)",
     }
 
     rows: list[tuple[str, str, str, str, str, str]] = []
@@ -92,10 +111,12 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         doc,
         "Đối chiếu với toàn bộ 100 Use Case (36 ưu tiên Cao, 45 Trung bình, 19 Thấp) và 17 nhóm yêu cầu kỹ thuật "
         "trong đặc tả gốc (docs/spec.md), NexusMart đã hoàn thiện phần mềm đạt khoảng 93%–94% tổng khối lượng "
-        "thiết kế (trong đó 99/100 Use Case đã có mã nguồn cài đặt và kiểm thử; duy nhất 01 Use Case là đăng nhập "
-        "Google OAuth – UC-B11 chủ động để mở cho giai đoạn sau). Toàn bộ các nhóm chức năng cốt lõi mức ưu tiên "
-        "Cao liên quan đến giao dịch đa cửa hàng, tồn kho, sổ cái tài chính, tìm kiếm tiếng Việt, bảo mật phiên, "
-        "chat offline, Trợ lý AI chuyển tiếp CSKH và giám sát AIOps đều đã hoàn thiện đầu-cuối (Bảng 5.1).",
+        "phạm vi bắt buộc: hoàn thành mã nguồn 36/36 Use Case mức Cao, 44/45 Use Case mức Trung bình (riêng UC-B11 "
+        "đã hoàn thành Quên/Đặt lại mật khẩu, để mở đăng nhập Google OAuth), cùng 07 Use Case mức Thấp đầy đủ và "
+        "02 Use Case mức Thấp đạt một phần (10 Use Case mức Thấp còn lại không bắt buộc cài đặt theo quy định tab "
+        "Phạm vi của đặc tả). Toàn bộ các nhóm chức năng cốt lõi mức ưu tiên Cao liên quan đến giao dịch đa cửa hàng, "
+        "tồn kho, sổ cái tài chính, tìm kiếm tiếng Việt, bảo mật phiên, chat offline, Trợ lý AI chuyển tiếp CSKH và "
+        "giám sát AIOps đều đã hoàn thiện đầu-cuối (Bảng 5.1).",
     )
     add_styled_table(
         doc,
@@ -142,7 +163,7 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     add_bullet(
         doc,
         "Quyết định chọn Declarative Theme JSON v2 (ADR-0001) kết hợp cô lập Host tại Web BFF giúp giải quyết "
-        "cùng lúc bài toán thẩm mỹ thương hiệu (8 mẫu giao diện sáng/tối phủ 10 cửa hàng mẫu) và bài toán an "
+        "cùng lúc bài toán thẩm mỹ thương hiệu (8 mẫu giao diện sáng/tối phủ 14 cửa hàng trưng bày) và bài toán an "
         "toàn bảo mật (chặn 11/11 payload XSS/SSRF/SVG, tách biệt tuyệt đối dữ liệu/cookie giữa các cửa hàng).",
         bold_prefix="Cân bằng giữa tự do tùy biến storefront và an toàn đa đối tượng thuê: ",
     )
@@ -423,13 +444,13 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         "# 1. Sao chép cấu hình môi trường mẫu và dựng toàn bộ hệ thống (kèm stack Observability)\n"
         "cp .env.example .env\n"
         "docker compose --profile obs up -d --build\n\n"
-        "# 2. Nạp dữ liệu mẫu idempotent (10 cửa hàng đa ngành, 8 mẫu giao diện, tài khoản demo)\n"
+        "# 2. Nạp dữ liệu mẫu idempotent (14 cửa hàng trưng bày đa ngành, 8 mẫu giao diện, tài khoản demo)\n"
         "make seed\n"
         "# (Tùy chọn) Sinh 20.000 sản phẩm phục vụ đo hiệu năng tìm kiếm\n"
         "go run ./tools/catalog-gen --count 20000\n\n"
         "# 3. Truy cập các phân hệ chính sau khi khởi chạy\n"
         "# - Cổng nền tảng, Seller & Admin : http://nexusmart.localhost:3300\n"
-        "# - Storefront cửa hàng mẫu       : http://hanoiknit.nexusmart.localhost:3300\n"
+        "# - Storefront cửa hàng mẫu       : http://bach-dang.nexusmart.localhost:3300\n"
         "# - API Gateway                   : http://localhost:28080/healthz\n"
         "# - Mailpit (xem email OTP cục bộ): http://localhost:8025\n"
         "# - Grafana Observability         : http://localhost:3400\n\n"

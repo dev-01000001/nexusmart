@@ -202,7 +202,7 @@ def build_chapter_1(doc: Document) -> None:
     add_para(
         doc,
         "Khi người mua truy cập vào địa chỉ riêng của một cửa hàng — thông qua tên miền phụ dạng "
-        "<slug>.nexusmart.localhost (ví dụ: hanoiknit.nexusmart.localhost) hoặc tên miền riêng đã xác thực "
+        "<slug>.nexusmart.localhost (ví dụ: ha-noi.nexusmart.localhost, bach-dang.nexusmart.localhost) hoặc tên miền riêng đã xác thực "
         "bản ghi DNS TXT/CNAME (ví dụ: hanoi-knit.verified.test) — lớp Middleware tại Next.js sẽ phân giải "
         "header HTTP Host thành định danh shop_id duy nhất. Toàn bộ trải nghiệm mua sắm trên host đó được "
         "cô lập chặt chẽ theo 04 lớp:",

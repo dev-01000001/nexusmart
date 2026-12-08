@@ -81,11 +81,11 @@ def build_chapter_4(doc: Document) -> None:
     add_para(
         doc,
         "Để phục vụ trình diễn trực quan và kiểm thử đầu-cuối sát thực tế, bộ công cụ tools/seed khởi tạo "
-        "idempotent 10 cửa hàng mẫu thuộc nhiều ngành hàng khác nhau (thời trang đan len, gốm sứ thủ công, "
-        "đồ công nghệ, thực phẩm hữu cơ, mỹ phẩm, đồ thể thao, trang sức...) gắn với đủ 08 mẫu giao diện JSON "
-        "v2 (cả sáng và tối) cùng bộ công cụ tools/catalog-gen cho phép nạp tự động 20.021 sản phẩm phục vụ đo "
-        "đạc hiệu năng tìm kiếm. Dưới đây là kết quả cài đặt chi tiết cho 05 nhóm phân hệ chính kèm các khung "
-        "chèn ảnh chụp màn hình chuẩn hóa (dễ dàng thay thế trực tiếp bằng ảnh chụp màn hình chạy thực tế).",
+        "idempotent 14 cửa hàng trưng bày (gồm 04 cửa hàng may mặc showcase bach-dang, sai-gon, da-nang, ha-noi "
+        "và 10 cửa hàng đa ngành như gốm Bát Tràng, đồ gỗ Đồng Kỵ, linh kiện số, trà cà phê, đặc sản miền vườn...) "
+        "gắn với đủ 08 mẫu giao diện JSON v2 (cả sáng và tối) cùng bộ công cụ tools/catalog-gen cho phép nạp tự động "
+        "20.021 sản phẩm phục vụ đo đạc hiệu năng tìm kiếm. Dưới đây là kết quả cài đặt chi tiết cho 05 nhóm phân hệ "
+        "chính kèm các khung chèn ảnh chụp màn hình chuẩn hóa (dễ dàng thay thế trực tiếp bằng ảnh chụp màn hình chạy thực tế).",
     )
 
     # 4.2.1
@@ -105,16 +105,16 @@ def build_chapter_4(doc: Document) -> None:
     add_screenshot_placeholder(
         doc,
         fig_num="4.1",
-        caption="Giao diện cổng nền tảng NexusMart và danh bạ 10 cửa hàng mẫu đa ngành hàng",
+        caption="Giao diện cổng nền tảng NexusMart và danh bạ 14 cửa hàng trưng bày đa ngành hàng",
         route_url="http://nexusmart.localhost:3300/shops",
         viewport="Desktop 1440×900",
-        capture_notes="Hiển thị danh sách 10 cửa hàng mẫu kèm liên kết trực tiếp tới từng tên miền phụ độc lập.",
+        capture_notes="Hiển thị danh sách 14 cửa hàng trưng bày (4 may mặc + 10 đa ngành) kèm liên kết tới từng tên miền phụ độc lập.",
     )
     add_screenshot_placeholder(
         doc,
         fig_num="4.2",
-        caption="So sánh hai Storefront độc lập áp dụng mẫu giao diện nền sáng (editorial-craft) và nền tối (luxury-maison)",
-        route_url="http://hanoiknit.nexusmart.localhost:3300/  &  http://saigonmaison.nexusmart.localhost:3300/",
+        caption="So sánh hai Storefront độc lập áp dụng mẫu giao diện nền sáng (craft-atelier) và nền tối (luxury-maison / sport-active)",
+        route_url="http://bach-dang.nexusmart.localhost:3300/  &  http://ha-noi.nexusmart.localhost:3300/",
         viewport="Desktop 1440×900 (ghép 2 màn hình)",
         capture_notes="Làm nổi bật khác biệt rõ rệt về bảng màu, typography, bố cục và thanh địa chỉ Host riêng biệt.",
     )
@@ -122,7 +122,7 @@ def build_chapter_4(doc: Document) -> None:
         doc,
         fig_num="4.3",
         caption="Giao diện Tìm kiếm lai tiếng Việt (có/không dấu) và trang Chi tiết sản phẩm chọn biến thể SKU",
-        route_url="http://hanoiknit.nexusmart.localhost:3300/san-pham?q=ao+len",
+        route_url="http://bach-dang.nexusmart.localhost:3300/search?q=ao+thun",
         viewport="Desktop 1440×900",
         capture_notes="Hiển thị kết quả khớp không dấu, bộ lọc khoảng giá/danh mục, chọn màu/size SKU và phần đánh giá sản phẩm.",
     )
@@ -130,7 +130,7 @@ def build_chapter_4(doc: Document) -> None:
         doc,
         fig_num="4.4",
         caption="Giao diện Checkout địa chỉ 34 tỉnh, áp 6 tầng khuyến mãi, thanh toán VietQR SSE và quản lý phiên /account (UC-B19)",
-        route_url="http://hanoiknit.nexusmart.localhost:3300/thanh-toan  &  /account",
+        route_url="http://bach-dang.nexusmart.localhost:3300/checkout  &  /account",
         viewport="Desktop 1440×900",
         capture_notes="Thể hiện mã QR VietQR chờ SSE và bảng danh sách phiên thiết bị / biểu mẫu đổi email OTP ở tab Bảo mật.",
     )
@@ -182,7 +182,7 @@ def build_chapter_4(doc: Document) -> None:
         doc,
         fig_num="4.7",
         caption="Giao diện Quản trị nền tảng – Duyệt KYC, tạm ngưng cửa hàng 2 người, đối soát tài chính và Audit Log",
-        route_url="http://nexusmart.localhost:3300/admin/shops  &  /admin/finance  &  /admin/audit",
+        route_url="http://nexusmart.localhost:3300/admin/shops  &  /admin/reconciliation  &  /admin/audit-log",
         viewport="Desktop 1440×900",
         capture_notes="Thể hiện danh sách chờ duyệt, nút phê duyệt chi trả của vai trò accountant và bảng nhật ký audit_logs.",
     )
@@ -227,7 +227,7 @@ def build_chapter_4(doc: Document) -> None:
         doc,
         fig_num="4.9",
         caption="Giao diện Chat thời gian thực WebSocket và khung Trợ lý AI SSE tư vấn RAG + chuyển tiếp CSKH trên Storefront",
-        route_url="http://hanoiknit.nexusmart.localhost:3300/ (Widget Chat & Trợ lý AI)",
+        route_url="http://bach-dang.nexusmart.localhost:3300/ (Widget Chat & Trợ lý AI)",
         viewport="Desktop 1440×900",
         capture_notes="Hiển thị hội thoại Chat gửi tin tức thời, khung Trợ lý AI gợi ý sản phẩm có link thật và nút chuyển gặp CSKH.",
     )

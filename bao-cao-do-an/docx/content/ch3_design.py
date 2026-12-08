@@ -825,10 +825,10 @@ def build_chapter_3(doc: Document) -> None:
         doc,
         headers=["Phân khu giao diện", "Số trang", "Tuyến URL đại diện", "Trọng tâm trải nghiệm người dùng"],
         rows=[
-            ["Cổng nền tảng &\nDanh bạ cửa hàng", "8", "/, /shops, /register, /login, /account", "Giới thiệu nền tảng đa cửa hàng, khám phá 10 cửa hàng mẫu đa ngành, đăng ký mở shop và trang quản lý phiên/đổi email bảo mật."],
-            ["Storefront cửa hàng\n(Cô lập theo Host)", "22", "https://<slug>.nexusmart.localhost/\n/san-pham, /san-pham/[id], /gio-hang, /thanh-toan, /don-hang, /bo-suu-tap, /trang/[slug]", "Giao diện thương hiệu riêng theo 8 mẫu JSON v2, tìm kiếm hybrid tức thì, chọn SKU, Checkout 34 tỉnh & VietQR SSE, đổi trả, Chat WS và Trợ lý AI SSE."],
+            ["Cổng nền tảng &\nDanh bạ cửa hàng", "8", "/, /about, /help, /shops, /register, /login, /forgot-password, /reset-password", "Giới thiệu nền tảng đa cửa hàng, khám phá 14 cửa hàng trưng bày (4 may mặc + 10 đa ngành) và cổng xác thực đăng nhập/đăng ký."],
+            ["Storefront cửa hàng\n(Cô lập theo Host)", "22", "http://<slug>.nexusmart.localhost:3300/\n/products, /products/[slug], /search, /cart, /checkout, /orders, /account, /collections/[slug], /pages/[slug]", "Giao diện thương hiệu riêng theo 8 mẫu JSON v2, tìm kiếm hybrid tức thì, chọn SKU, Checkout 34 tỉnh & VietQR SSE, đổi trả, quản lý phiên/đổi email (/account), Chat WS và Trợ lý AI SSE."],
             ["Kênh Người Bán &\nSite Studio", "24", "/seller, /seller/products, /seller/orders, /seller/site, /seller/promotions, /seller/chat, /seller/finance, /seller/customers", "Bảng điều khiển vận hành cửa hàng: nhập CSV hàng loạt, in nhãn vận đơn PDF, trình sửa trực quan ↔ JSON Site Studio, CRM khách hàng và sổ dư/rút tiền."],
-            ["Trang Quản Trị\n(6 vai trò nội bộ)", "10", "/admin, /admin/shops, /admin/products, /admin/complaints, /admin/support, /admin/finance, /admin/promotions, /admin/audit", "Điều hướng động theo capabilities của từng vai trò: duyệt KYC, tạm ngưng 2 người, phân xử khiếu nại, hàng đợi phiếu hỗ trợ CSKH (/admin/support), đối soát và audit log."],
+            ["Trang Quản Trị\n(6 vai trò nội bộ)", "10", "/admin, /admin/shops, /admin/moderation, /admin/sites, /admin/flash-sale, /admin/reconciliation, /admin/disputes, /admin/support, /admin/settings, /admin/audit-log", "Điều hướng động theo capabilities của từng vai trò: duyệt KYC, tạm ngưng 2 người, phân xử khiếu nại, hàng đợi phiếu hỗ trợ CSKH (/admin/support), đối soát và audit log."],
         ],
         col_widths=[3.2, 1.5, 4.7, 6.6],
         table_num="3.26",
@@ -846,7 +846,7 @@ def build_chapter_3(doc: Document) -> None:
         doc,
         fig_num="3.8",
         caption="Thiết kế bố cục Storefront độc lập theo mẫu Declarative Theme JSON v2 (nhánh người mua)",
-        route_url="http://hanoiknit.nexusmart.localhost:3300/",
+        route_url="http://bach-dang.nexusmart.localhost:3300/",
         viewport="Desktop 1440×900 & Mobile 390×844",
         capture_notes="Thể hiện thanh điều hướng thương hiệu riêng, Hero Banner, khối bộ sưu tập, lưới sản phẩm SKU và nút nổi Trợ lý AI + Chat.",
     )
@@ -854,7 +854,7 @@ def build_chapter_3(doc: Document) -> None:
         doc,
         fig_num="3.9",
         caption="Thiết kế bố cục luồng Checkout đa phương thức (34 tỉnh 2 cấp, 6 tầng giảm giá & VietQR SSE)",
-        route_url="http://hanoiknit.nexusmart.localhost:3300/thanh-toan",
+        route_url="http://bach-dang.nexusmart.localhost:3300/checkout",
         viewport="Desktop 1440×900",
         capture_notes="Thể hiện form chọn tỉnh/phường xã 2 cấp, tóm tắt 6 tầng khuyến mãi/xu, chọn COD/VietQR/ZaloPay và hộp mã QR chờ SSE.",
     )
