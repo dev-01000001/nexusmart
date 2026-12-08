@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -195,5 +196,122 @@ func TestB3_ShopKYCDocKeys_Postgres(t *testing.T) {
 	got, err := srv.GetShop(ownerCtx, &userv1.GetShopRequest{ShopId: resp.GetShop().GetId()})
 	if err != nil || !reflect.DeepEqual(got.GetShop().GetKycDocKeys(), []string{docKey}) {
 		t.Fatalf("PG GetShop kyc_doc_keys = %v err=%v", got.GetShop().GetKycDocKeys(), err)
+	}
+}
+
+func TestUCA01_ShopFromAdminListRow_PreservesKYCDocKeys(t *testing.T) {
+	now := time.Date(2026, 12, 9, 2, 0, 0, 0, time.UTC)
+	ownerID := uuid.NewString()
+	wantKeys := []string{
+		fmt.Sprintf("kyc/%s/%s.png", ownerID, uuid.NewString()),
+		fmt.Sprintf("kyc/%s/%s.pdf", ownerID, uuid.NewString()),
+	}
+	row := db.AdminListShopsRow{
+		ID:                 uuid.NewString(),
+		OwnerUserID:        ownerID,
+		Name:               "KYCShop Admin List",
+		Slug:               "kycshop-admin-list",
+		Description:        "Pending KYC verification",
+		PickupAddressID:    uuid.NewString(),
+		ContactPhone:       "0901234567",
+		BusinessLicenseDoc: "GPKD-001",
+		Status:             ShopStatusPending,
+		CreatedAt:          now,
+		UpdatedAt:          now,
+		StatusVersion:      1,
+		KycDocKeys:         append([]string(nil), wantKeys...),
+		BankReviewPending:  true,
+	}
+
+	shop := shopFromAdminListRow(row)
+	if !reflect.DeepEqual(shop.KycDocKeys, wantKeys) {
+		t.Fatalf("shopFromAdminListRow KycDocKeys = %v, want %v", shop.KycDocKeys, wantKeys)
+	}
+	// Mutating the mapped slice must not alias/mutate the source row slice.
+	shop.KycDocKeys[0] = "mutated"
+	if row.KycDocKeys[0] != wantKeys[0] {
+		t.Fatalf("shopFromAdminListRow aliased KycDocKeys slice")
+	}
+
+	protoShop := toAdminProtoShop(shopFromAdminListRow(row), row.BankReviewPending)
+	if !reflect.DeepEqual(protoShop.GetKycDocKeys(), wantKeys) {
+		t.Fatalf("toAdminProtoShop KycDocKeys = %v, want %v", protoShop.GetKycDocKeys(), wantKeys)
+	}
+	if !protoShop.GetBankReviewPending() {
+		t.Fatalf("toAdminProtoShop BankReviewPending = false, want true")
+	}
+}
+
+func TestUCA01_AdminListShops_ReturnsKYCDocKeys_Postgres(t *testing.T) {
+	if strings.TrimSpace(os.Getenv("TEST_USER_DB_URL")) == "" {
+		t.Skip("set TEST_USER_DB_URL to run real Postgres integration tests")
+	}
+
+	ctx := context.Background()
+	pool, _ := openTempUserPGPool(t)
+	if err := db.RunMigrations(ctx, pool); err != nil {
+		t.Fatalf("RunMigrations: %v", err)
+	}
+	box := newTestBankAccountBox(t)
+	srv, _, _ := newPGServerWithLog(t, pool, box, nil)
+
+	adminID := insertPGUserWithRole(ctx, t, pool, "PG KYC Admin", "pg-kyc-admin@example.com", RoleAdmin)
+	ownerID := insertPGUserWithRole(ctx, t, pool, "PG KYC Seller", "pg-kyc-seller@example.com", RoleBuyer)
+	addrID := uuid.NewString()
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO addresses (id, user_id, recipient_name, recipient_phone, province_code, ward_code, street_address)
+		VALUES ($1, $2, 'Seller', '0901234567', '79', '26734', '123 Le Loi')
+	`, addrID, ownerID); err != nil {
+		t.Fatalf("insert address: %v", err)
+	}
+
+	wantKeys := []string{
+		fmt.Sprintf("kyc/%s/%s.png", ownerID, uuid.NewString()),
+		fmt.Sprintf("kyc/%s/%s.pdf", ownerID, uuid.NewString()),
+	}
+	ownerCtx := ctxWithUser(ownerID, RoleBuyer, "")
+	regResp, err := srv.RegisterShop(ownerCtx, &userv1.RegisterShopRequest{
+		Name:            "PG AdminList KYC Shop",
+		PickupAddressId: addrID,
+		ContactPhone:    "0901234567",
+		KycDocKeys:      wantKeys,
+	})
+	if err != nil {
+		t.Fatalf("PG RegisterShop: %v", err)
+	}
+	shopID := regResp.GetShop().GetId()
+
+	adminCtx := ctxWithUser(adminID, RoleAdmin, "")
+	for _, tc := range []struct {
+		name    string
+		keyword string
+	}{
+		{name: "status_pending_all", keyword: ""},
+		{name: "status_pending_by_shop_id", keyword: shopID},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			listResp, listErr := srv.AdminListShops(adminCtx, &userv1.AdminListShopsRequest{
+				Status:   userv1.ShopStatus_SHOP_STATUS_PENDING,
+				Keyword:  tc.keyword,
+				Page:     1,
+				PageSize: 20,
+			})
+			if listErr != nil {
+				t.Fatalf("PG AdminListShops(%s): %v", tc.name, listErr)
+			}
+			var found *userv1.Shop
+			for _, sh := range listResp.GetShops() {
+				if sh.GetId() == shopID {
+					found = sh
+					break
+				}
+			}
+			if found == nil {
+				t.Fatalf("PG AdminListShops(%s): shop %s not found in %d items", tc.name, shopID, len(listResp.GetShops()))
+			}
+			if !reflect.DeepEqual(found.GetKycDocKeys(), wantKeys) {
+				t.Fatalf("PG AdminListShops(%s) kyc_doc_keys = %v, want %v", tc.name, found.GetKycDocKeys(), wantKeys)
+			}
+		})
 	}
 }

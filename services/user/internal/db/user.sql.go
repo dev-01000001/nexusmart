@@ -101,6 +101,7 @@ SELECT
     s.suspended_at,
     s.suspended_reason,
     s.status_version,
+    s.kyc_doc_keys,
     EXISTS (
         SELECT 1 FROM shop_bank_accounts sba
         WHERE sba.shop_id = s.id
@@ -158,6 +159,7 @@ type AdminListShopsRow struct {
 	SuspendedAt        *time.Time `json:"suspended_at"`
 	SuspendedReason    string     `json:"suspended_reason"`
 	StatusVersion      int64      `json:"status_version"`
+	KycDocKeys         []string   `json:"kyc_doc_keys"`
 	BankReviewPending  bool       `json:"bank_review_pending"`
 }
 
@@ -194,6 +196,7 @@ func (q *Queries) AdminListShops(ctx context.Context, arg AdminListShopsParams) 
 			&i.SuspendedAt,
 			&i.SuspendedReason,
 			&i.StatusVersion,
+			&i.KycDocKeys,
 			&i.BankReviewPending,
 		); err != nil {
 			return nil, err

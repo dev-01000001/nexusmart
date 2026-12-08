@@ -573,6 +573,7 @@ func shopFromAdminListRow(r db.AdminListShopsRow) db.Shop {
 		SuspendedAt:        r.SuspendedAt,
 		SuspendedReason:    r.SuspendedReason,
 		StatusVersion:      r.StatusVersion,
+		KycDocKeys:         append([]string(nil), r.KycDocKeys...),
 	}
 }
 

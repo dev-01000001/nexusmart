@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -462,13 +463,55 @@ func TestE2E_Dem0812_ShopKYCDocumentPrivateAccessControl(t *testing.T) {
 	// 3. Attach uploaded KYC key in shop registration -> CapShopsReview staff can now read via private route,
 	//    while /media/kyc/... remains 404 and non-reviewers remain 403.
 	pickupAddr := env.addAddress(t, applicant)
-	env.mustDoJSON(t, http.MethodPost, "/api/v1/shops/register", applicant.AccessToken, nil, map[string]any{
+	regResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/shops/register", applicant.AccessToken, nil, map[string]any{
 		"name":              fmt.Sprintf("KYCShop-%s-%d", env.runID, env.nextSeq()),
 		"description":       "E2E KYC privacy verification shop",
 		"pickup_address_id": pickupAddr.ID,
 		"contact_phone":     applicant.Phone,
 		"kyc_doc_keys":      []string{doc.Key},
 	}, http.StatusCreated)
+	var regOut struct {
+		Shop struct {
+			ID         string   `json:"id"`
+			KYCDocKeys []string `json:"kyc_doc_keys"`
+		} `json:"shop"`
+	}
+	if err := DecodeJSON(regResp, &regOut); err != nil || regOut.Shop.ID == "" {
+		t.Fatalf("decode shop register response: err=%v body=%s", err, string(regResp.Body))
+	}
+	if !slices.Contains(regOut.Shop.KYCDocKeys, doc.Key) {
+		t.Fatalf("register response kyc_doc_keys=%v missing %q", regOut.Shop.KYCDocKeys, doc.Key)
+	}
+
+	// 4. Admin list (UC-A01) MUST include kyc_doc_keys on PENDING shop so reviewers can inspect uploaded KYC documents.
+	adminListPath := fmt.Sprintf("/api/v1/admin/shops?status=PENDING&keyword=%s", url.QueryEscape(regOut.Shop.ID))
+	adminListResp := env.mustDoJSON(t, http.MethodGet, adminListPath, superTok, nil, nil, http.StatusOK)
+	var adminList struct {
+		Items []struct {
+			ID         string   `json:"id"`
+			Status     string   `json:"status"`
+			KYCDocKeys []string `json:"kyc_doc_keys"`
+		} `json:"items"`
+		Total int64 `json:"total"`
+	}
+	if err := DecodeJSON(adminListResp, &adminList); err != nil {
+		t.Fatalf("decode admin shops list: %v (body=%s)", err, string(adminListResp.Body))
+	}
+	var listedKYCDocs []string
+	foundInAdminList := false
+	for _, item := range adminList.Items {
+		if item.ID == regOut.Shop.ID {
+			foundInAdminList = true
+			listedKYCDocs = item.KYCDocKeys
+			break
+		}
+	}
+	if !foundInAdminList {
+		t.Fatalf("GET %s did not return registered shop %s (items=%+v)", adminListPath, regOut.Shop.ID, adminList.Items)
+	}
+	if !slices.Contains(listedKYCDocs, doc.Key) {
+		t.Fatalf("GET %s returned kyc_doc_keys=%v for shop %s, want %q", adminListPath, listedKYCDocs, regOut.Shop.ID, doc.Key)
+	}
 
 	env.mustDoJSON(t, http.MethodGet, publicMediaPath, "", nil, nil, http.StatusNotFound)
 	assertPNGPrivateDownload("owner_after_register", applicant.AccessToken)

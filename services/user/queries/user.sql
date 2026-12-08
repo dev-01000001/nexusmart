@@ -290,6 +290,7 @@ SELECT
     s.suspended_at,
     s.suspended_reason,
     s.status_version,
+    s.kyc_doc_keys,
     EXISTS (
         SELECT 1 FROM shop_bank_accounts sba
         WHERE sba.shop_id = s.id
