@@ -21,12 +21,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(http_requests_total{service=\"gateway\", route=~\"/api/v1/(flash-sales.*|vouchers.*|promotions.*|seller/flash-sales.*|seller/vouchers.*|admin/flash-sale.*)\"}[5m])) or vector(0)",
+          "expr": "sum(rate(http_requests_total{job=\"nexusmart-services\", service=\"gateway\", route=~\"/api/v1/(flash-sales.*|vouchers.*|promotions.*|seller/flash-sales.*|seller/vouchers.*|admin/flash-sale.*)\"}[5m])) or vector(0)",
           "instant": true
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps" },
+        "defaults": { "unit": "reqps", "noValue": "No data" },
         "overrides": []
       },
       "options": {
@@ -44,13 +44,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(http_requests_total{service=\"gateway\", route=~\"/api/v1/(flash-sales.*|vouchers.*|promotions.*)\", status=\"429\"}[5m])) or vector(0)",
+          "expr": "sum(rate(http_requests_total{job=\"nexusmart-services\", service=\"gateway\", route=~\"/api/v1/(flash-sales.*|vouchers.*|promotions.*)\", status=\"429\"}[5m])) or vector(0)",
           "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "reqps",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -77,13 +78,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(grpc_request_duration_seconds_bucket{service=\"promotion\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(grpc_request_duration_seconds_bucket{job=\"nexusmart-services\", service=\"promotion\"}[5m])))",
           "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "s",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -117,6 +119,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -143,12 +146,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (route, status) (rate(http_requests_total{service=\"gateway\", route=~\"/api/v1/(flash-sales.*|vouchers.*|promotions.*|seller/flash-sales.*|seller/vouchers.*|admin/flash-sale.*)\"}[5m]))",
+          "expr": "sum by (route, status) (rate(http_requests_total{job=\"nexusmart-services\", service=\"gateway\", route=~\"/api/v1/(flash-sales.*|vouchers.*|promotions.*|seller/flash-sales.*|seller/vouchers.*|admin/flash-sale.*)\"}[5m]))",
           "legendFormat": "{{route}} [{{status}}]"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps" },
+        "defaults": { "unit": "reqps", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -161,17 +164,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (method) (rate(grpc_requests_total{service=\"promotion\"}[5m]))",
+          "expr": "sum by (method) (rate(grpc_requests_total{job=\"nexusmart-services\", service=\"promotion\"}[5m]))",
           "legendFormat": "req {{method}}"
         },
         {
           "refId": "B",
-          "expr": "sum by (method, code) (rate(grpc_errors_total{service=\"promotion\"}[5m]))",
+          "expr": "sum by (method, code) (rate(grpc_errors_total{job=\"nexusmart-services\", service=\"promotion\"}[5m]))",
           "legendFormat": "err {{method}} [{{code}}]"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps" },
+        "defaults": { "unit": "reqps", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -184,17 +187,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (method) (rate(grpc_requests_total{service=\"product\"}[5m]))",
+          "expr": "sum by (method) (rate(grpc_requests_total{job=\"nexusmart-services\", service=\"product\"}[5m]))",
           "legendFormat": "req {{method}}"
         },
         {
           "refId": "B",
-          "expr": "sum by (method, code) (rate(grpc_errors_total{service=\"product\"}[5m]))",
+          "expr": "sum by (method, code) (rate(grpc_errors_total{job=\"nexusmart-services\", service=\"product\"}[5m]))",
           "legendFormat": "err {{method}} [{{code}}]"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps" },
+        "defaults": { "unit": "reqps", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -207,18 +210,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (route, le) (rate(http_request_duration_seconds_bucket{service=\"gateway\", route=~\"/api/v1/(flash-sales.*|vouchers.*|promotions.*)\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (route, le) (rate(http_request_duration_seconds_bucket{job=\"nexusmart-services\", service=\"gateway\", route=~\"/api/v1/(flash-sales.*|vouchers.*|promotions.*)\"}[5m])))",
           "legendFormat": "gateway {{route}}"
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(grpc_request_duration_seconds_bucket{service=~\"promotion|product\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(grpc_request_duration_seconds_bucket{job=\"nexusmart-services\", service=~\"promotion|product\"}[5m])))",
           "legendFormat": "{{service}} gRPC"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "s",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [

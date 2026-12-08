@@ -27,6 +27,7 @@
       ],
       "fieldConfig": {
         "defaults": {
+          "noValue": "No data",
           "mappings": [
             {
               "type": "value",
@@ -61,13 +62,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(rate(http_requests_total{service=\"payment\", status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service=\"payment\"}[5m])), 1e-9)",
+          "expr": "(sum(rate(http_requests_total{job=\"nexusmart-services\", service=\"payment\", status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{job=\"nexusmart-services\", service=\"payment\"}[5m])), 1e-9)",
           "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -94,13 +96,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service=\"payment\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"nexusmart-services\", service=\"payment\"}[5m])))",
           "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "s",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -127,12 +130,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(payment_webhooks_total[5m])) or vector(0)",
+          "expr": "sum(rate(payment_webhooks_total{job=\"nexusmart-services\"}[5m])) or vector(0)",
           "instant": true
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps" },
+        "defaults": { "unit": "reqps", "noValue": "No data" },
         "overrides": []
       },
       "options": {
@@ -150,12 +153,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (route, status) (rate(http_requests_total{service=\"payment\"}[5m]))",
+          "expr": "sum by (route, status) (rate(http_requests_total{job=\"nexusmart-services\", service=\"payment\"}[5m]))",
           "legendFormat": "{{route}} [{{status}}]"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps" },
+        "defaults": { "unit": "reqps", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -168,17 +171,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (method) (rate(grpc_requests_total{service=\"payment\"}[5m]))",
+          "expr": "sum by (method) (rate(grpc_requests_total{job=\"nexusmart-services\", service=\"payment\"}[5m]))",
           "legendFormat": "req {{method}}"
         },
         {
           "refId": "B",
-          "expr": "sum by (method, code) (rate(grpc_errors_total{service=\"payment\"}[5m]))",
+          "expr": "sum by (method, code) (rate(grpc_errors_total{job=\"nexusmart-services\", service=\"payment\"}[5m]))",
           "legendFormat": "err {{method}} [{{code}}]"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps" },
+        "defaults": { "unit": "reqps", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -191,12 +194,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (result) (rate(payment_webhooks_total[5m]))",
+          "expr": "sum by (result) (rate(payment_webhooks_total{job=\"nexusmart-services\"}[5m]))",
           "legendFormat": "{{result}}"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "ops" },
+        "defaults": { "unit": "ops", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -209,12 +212,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (reference_type) (rate(payment_ledger_transactions_total[5m]))",
+          "expr": "sum by (reference_type) (rate(payment_ledger_transactions_total{job=\"nexusmart-services\"}[5m]))",
           "legendFormat": "{{reference_type}}"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "ops" },
+        "defaults": { "unit": "ops", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -227,18 +230,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (route, le) (rate(http_request_duration_seconds_bucket{service=\"payment\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (route, le) (rate(http_request_duration_seconds_bucket{job=\"nexusmart-services\", service=\"payment\"}[5m])))",
           "legendFormat": "HTTP {{route}}"
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (method, le) (rate(grpc_request_duration_seconds_bucket{service=\"payment\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (method, le) (rate(grpc_request_duration_seconds_bucket{job=\"nexusmart-services\", service=\"payment\"}[5m])))",
           "legendFormat": "gRPC {{method}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "s",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -272,7 +276,7 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "none" },
+        "defaults": { "unit": "none", "noValue": "No data" },
         "overrides": []
       }
     },

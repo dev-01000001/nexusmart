@@ -55,6 +55,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -87,6 +88,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -112,12 +114,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "min(nexusmart_dependency_up)",
+          "expr": "min(nexusmart_dependency_up{job=\"nexusmart-services\"})",
           "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "noValue": "No data",
           "mappings": [
             {
               "type": "value",
@@ -159,6 +162,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
+          "noValue": "No data",
           "min": 0,
           "max": 1,
           "thresholds": {
@@ -196,6 +200,7 @@
         "defaults": {
           "min": 0,
           "max": 1,
+          "noValue": "No data",
           "mappings": [
             {
               "type": "value",
@@ -238,6 +243,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
+          "noValue": "No data",
           "min": 0,
           "max": 1,
           "thresholds": {
@@ -278,6 +284,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -302,12 +309,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (service) (rate(http_requests_total{service=~\"$service\"}[5m]))",
+          "expr": "sum by (service) (rate(http_requests_total{job=\"nexusmart-services\", service=~\"$service\"}[5m]))",
           "legendFormat": "{{service}}"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps" },
+        "defaults": { "unit": "reqps", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -320,12 +327,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum by (service) (rate(http_requests_total{service=~\"$service\", status=~\"5..\"}[5m])) or (0 * sum by (service) (rate(http_requests_total{service=~\"$service\"}[5m])))) / clamp_min(sum by (service) (rate(http_requests_total{service=~\"$service\"}[5m])), 1e-9)",
+          "expr": "(sum by (service) (rate(http_requests_total{job=\"nexusmart-services\", service=~\"$service\", status=~\"5..\"}[5m])) or (0 * sum by (service) (rate(http_requests_total{job=\"nexusmart-services\", service=~\"$service\"}[5m])))) / clamp_min(sum by (service) (rate(http_requests_total{job=\"nexusmart-services\", service=~\"$service\"}[5m])), 1e-9)",
           "legendFormat": "{{service}}"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "percentunit", "min": 0, "max": 1 },
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1, "noValue": "No data" },
         "overrides": []
       }
     },
@@ -338,12 +345,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{service=~\"$service\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{job=\"nexusmart-services\", service=~\"$service\"}[5m])))",
           "legendFormat": "{{service}}"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "s" },
+        "defaults": { "unit": "s", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -356,12 +363,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (service) (rate(grpc_requests_total{service=~\"$service\"}[5m]))",
+          "expr": "sum by (service) (rate(grpc_requests_total{job=\"nexusmart-services\", service=~\"$service\"}[5m]))",
           "legendFormat": "{{service}}"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "reqps" },
+        "defaults": { "unit": "reqps", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -379,7 +386,7 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "percentunit", "min": 0, "max": 1 },
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1, "noValue": "No data" },
         "overrides": []
       }
     },
@@ -392,12 +399,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(grpc_request_duration_seconds_bucket{service=~\"$service\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(grpc_request_duration_seconds_bucket{job=\"nexusmart-services\", service=~\"$service\"}[5m])))",
           "legendFormat": "{{service}}"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "s" },
+        "defaults": { "unit": "s", "noValue": "No data" },
         "overrides": []
       }
     },
@@ -417,6 +424,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -447,6 +455,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "bytes",
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [

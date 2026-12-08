@@ -193,8 +193,33 @@ groups:
             Prometheus failed to scrape {{ $labels.service }} ({{ $labels.instance }})
             for more than 30 seconds.
 
+      - alert: NexusMartServiceNoData
+        expr: >-
+          absent(up{job="nexusmart-services", service="gateway"})
+          or absent(up{job="nexusmart-services", service="user"})
+          or absent(up{job="nexusmart-services", service="product"})
+          or absent(up{job="nexusmart-services", service="cart"})
+          or absent(up{job="nexusmart-services", service="promotion"})
+          or absent(up{job="nexusmart-services", service="order"})
+          or absent(up{job="nexusmart-services", service="payment"})
+          or absent(up{job="nexusmart-services", service="shipping"})
+          or absent(up{job="nexusmart-services", service="notification"})
+          or absent(up{job="nexusmart-services", service="search"})
+          or absent(up{job="nexusmart-services", service="chat"})
+          or absent(up{job="nexusmart-services", service="assistant"})
+          or absent(up{job="nexusmart-services", service="aiops"})
+        for: 1m
+        labels:
+          severity: critical
+          no_data: "true"
+        annotations:
+          summary: "No metrics data from {{ $labels.service }}"
+          description: >-
+            Prometheus received no scrape series for {{ $labels.service }}
+            (job="nexusmart-services") for more than 1 minute.
+
       - alert: NexusMartDependencyDown
-        expr: nexusmart_dependency_up == 0
+        expr: nexusmart_dependency_up{job="nexusmart-services"} == 0
         for: 20s
         labels:
           severity: critical

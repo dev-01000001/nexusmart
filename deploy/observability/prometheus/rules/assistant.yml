@@ -1,0 +1,87 @@
+groups:
+  - name: nexusmart_assistant_recording_rules
+    interval: 30s
+    rules:
+      - record: nexusmart:assistant_cost_vnd:increase24h
+        expr: sum(increase(assistant_cost_vnd_total{job="nexusmart-services"}[24h]))
+
+      - record: nexusmart:assistant_tokens:increase24h
+        expr: sum(increase(assistant_tokens_total{job="nexusmart-services"}[24h]))
+
+      - record: nexusmart:assistant_ttft_p95:5m
+        expr: >-
+          histogram_quantile(
+            0.95,
+            sum by (endpoint, le) (rate(assistant_ttft_seconds_bucket{job="nexusmart-services"}[5m]))
+          )
+
+      - record: nexusmart:assistant_cache_hit_ratio:5m
+        expr: >-
+          sum by (endpoint) (rate(assistant_cache_requests_total{job="nexusmart-services",result="hit"}[5m]))
+          / clamp_min(sum by (endpoint) (rate(assistant_cache_requests_total{job="nexusmart-services"}[5m])), 1e-9)
+
+  - name: nexusmart_assistant_cost_and_guardrail_alerts
+    interval: 30s
+    rules:
+      # 80% warning threshold of default ASSISTANT_DAILY_COST_LIMIT_VND (500,000 VND/day)
+      - alert: NexusMartAssistantDailyCostWarning
+        expr: nexusmart:assistant_cost_vnd:increase24h > 400000
+        for: 5m
+        labels:
+          severity: warning
+          service: assistant
+        annotations:
+          summary: "AI Assistant 24h LLM cost exceeded 400,000 VND (80% daily budget)"
+          description: >-
+            Estimated AI Assistant LLM spend over the last 24h reached
+            {{ printf "%.0f" $value }} VND (daily budget limit: 500,000 VND).
+
+      # 100% critical threshold of default ASSISTANT_DAILY_COST_LIMIT_VND (500,000 VND/day)
+      - alert: NexusMartAssistantDailyCostBudgetExceeded
+        expr: nexusmart:assistant_cost_vnd:increase24h >= 500000
+        for: 1m
+        labels:
+          severity: critical
+          service: assistant
+        annotations:
+          summary: "AI Assistant 24h LLM cost budget exceeded (>= 500,000 VND)"
+          description: >-
+            Estimated AI Assistant LLM spend over the last 24h reached
+            {{ printf "%.0f" $value }} VND, hitting or exceeding the 500,000 VND daily budget.
+
+      - alert: NexusMartAssistantDailyTokensHigh
+        expr: nexusmart:assistant_tokens:increase24h > 1000000
+        for: 5m
+        labels:
+          severity: warning
+          service: assistant
+        annotations:
+          summary: "AI Assistant 24h token usage exceeded 1,000,000 tokens"
+          description: >-
+            Total AI Assistant LLM tokens consumed over the last 24h reached
+            {{ printf "%.0f" $value }} tokens.
+
+      - alert: NexusMartAssistantHighTTFT
+        expr: nexusmart:assistant_ttft_p95:5m > 2.0
+        for: 2m
+        labels:
+          severity: warning
+          service: assistant
+          slo: latency
+        annotations:
+          summary: "AI Assistant p95 TTFT exceeded 2s on {{ $labels.endpoint }}"
+          description: >-
+            AI Assistant SSE time-to-first-token p95 on {{ $labels.endpoint }}
+            reached {{ printf "%.3f" $value }}s (target < 2.0s).
+
+      - alert: NexusMartAssistantGuardrailSpike
+        expr: sum(rate(assistant_guardrail_blocks_total{job="nexusmart-services"}[5m])) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+          service: assistant
+        annotations:
+          summary: "Spike in AI Assistant guardrail blocks"
+          description: >-
+            AI Assistant guardrail interventions exceeded 0.5/s over 5m
+            (current: {{ printf "%.2f" $value }}/s).

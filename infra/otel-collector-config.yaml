@@ -9,27 +9,6 @@ receivers:
         endpoint: 0.0.0.0:4317
       http:
         endpoint: 0.0.0.0:4318
-  prometheus:
-    config:
-      scrape_configs:
-        - job_name: nexusmart-services
-          scrape_interval: 15s
-          metrics_path: /metrics
-          static_configs:
-            - targets:
-                - gateway:8080
-                - user:8081
-                - product:8082
-                - cart:8083
-                - promotion:8084
-                - order:8085
-                - payment:8086
-                - shipping:8087
-                - notification:8088
-                - search:8089
-                - chat:8090
-                - assistant:8091
-                - aiops:8092
 
 processors:
   batch:
@@ -54,6 +33,6 @@ service:
       processors: [batch]
       exporters: [otlp/tempo, debug]
     metrics:
-      receivers: [otlp, prometheus]
+      receivers: [otlp]
       processors: [batch]
       exporters: [prometheus, debug]
