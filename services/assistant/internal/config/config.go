@@ -33,6 +33,7 @@ type Config struct {
 	ProductGRPCAddr string
 	OrderGRPCAddr   string
 	ChatGRPCAddr    string
+	UserGRPCAddr    string
 
 	// LLM settings (LLM_MODE=mock|anthropic).
 	LLMMode            string
@@ -63,7 +64,8 @@ type Config struct {
 	BusinessHourEnd   int
 
 	// PoliciesDir overrides embedded policies if non-empty.
-	PoliciesDir string
+	PoliciesDir          string
+	PolicyReloadInterval time.Duration
 
 	OTLPEndpoint string
 	OTLPInsecure bool
@@ -93,6 +95,7 @@ func Load() Config {
 		ProductGRPCAddr: env.EnvString("PRODUCT_GRPC_ADDR", "product:50052"),
 		OrderGRPCAddr:   env.EnvString("ORDER_GRPC_ADDR", "order:50055"),
 		ChatGRPCAddr:    env.EnvString("CHAT_GRPC_ADDR", "chat:50060"),
+		UserGRPCAddr:    env.EnvString("USER_GRPC_ADDR", "user:50051"),
 
 		LLMMode:            strings.ToLower(strings.TrimSpace(env.EnvString("LLM_MODE", "mock"))),
 		LLMModel:           env.EnvString("LLM_MODEL", "claude-opus-5-5"),
@@ -118,7 +121,8 @@ func Load() Config {
 		BusinessHourStart: env.EnvInt("ASSISTANT_BUSINESS_HOUR_START", 8),
 		BusinessHourEnd:   env.EnvInt("ASSISTANT_BUSINESS_HOUR_END", 22),
 
-		PoliciesDir: env.EnvString("ASSISTANT_POLICIES_DIR", ""),
+		PoliciesDir:          env.EnvString("ASSISTANT_POLICIES_DIR", ""),
+		PolicyReloadInterval: env.EnvDuration("ASSISTANT_POLICY_RELOAD_INTERVAL", 60*time.Second),
 
 		OTLPEndpoint: env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		OTLPInsecure: env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),

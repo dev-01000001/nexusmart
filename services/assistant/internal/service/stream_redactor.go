@@ -10,20 +10,29 @@ import (
 
 const streamBaseLookaheadRunes = 32
 
-var multiTokenSecretLeadIns = map[string]bool{
-	"bearer":            true,
-	"anthropic_api_key": true,
-	"jwt_secret":        true,
-	"database_url":      true,
-	"redis_password":    true,
-	"voyage_api_key":    true,
+var secretLeadInSubstrings = []string{
+	"password",
+	"passwd",
+	"secret",
+	"api_key",
+	"api-key",
+	"apikey",
+	"access_token",
+	"access-token",
+	"accesstoken",
+	"refresh_token",
+	"refresh-token",
+	"refreshtoken",
+	"private_key",
+	"private-key",
+	"privatekey",
 }
 
 // streamingOutputRedactor keeps unemitted raw output in r.buf and only runs
 // guardrail.FilterOutput on complete token prefixes before a whitespace boundary
 // (or on Flush). It never writes filtered "[REDACTED]" text back into r.buf, so
-// multi-chunk secrets (DSNs, API keys, env vars, JWTs, Bearer tokens) remain intact
-// until terminated and cannot leak trailing characters across SSE chunks (H-18).
+// multi-chunk secrets (DSNs, API keys, env vars, generic KV secrets, JWTs, Bearer
+// tokens, and multi-line PEM private keys) remain intact until terminated (H-18).
 type streamingOutputRedactor struct {
 	g   guardrail.Engine
 	buf strings.Builder
@@ -79,8 +88,10 @@ func (r *streamingOutputRedactor) drain(flushAll bool) (string, bool) {
 }
 
 // safeEmitBoundary returns the largest byte index cut in raw ending right after
-// whitespace such that raw[cut:] retains at least holdRunes runes and raw[:cut]
-// does not end with a multi-token secret lead-in (e.g. "Bearer", "DATABASE_URL =").
+// whitespace such that raw[cut:] retains at least holdRunes runes, never splits
+// an open or straddling PEM block ("-----BEGIN" .. "-----END ...-----"), and
+// raw[:cut] does not end with a multi-token secret lead-in (e.g. "Bearer",
+// "password:", "secret =", "DATABASE_URL =").
 func safeEmitBoundary(raw string, holdRunes int) int {
 	totalRunes := utf8.RuneCountInString(raw)
 	if totalRunes <= holdRunes {
@@ -92,12 +103,54 @@ func safeEmitBoundary(raw string, holdRunes int) int {
 		_, size := utf8.DecodeRuneInString(raw[maxCut:])
 		maxCut += size
 	}
+	maxCut = capCutOutsidePEM(raw, maxCut)
+	if maxCut <= 0 {
+		return 0
+	}
 	cut := lastWhitespaceEnd(raw[:maxCut])
 	for cut > 0 && endsWithSecretLeadIn(raw[:cut]) {
 		trimmed := strings.TrimRightFunc(raw[:cut], unicode.IsSpace)
 		cut = lastWhitespaceEnd(trimmed)
 	}
 	return cut
+}
+
+// capCutOutsidePEM prevents cutting inside any open or boundary-straddling PEM
+// block so everything from "-----BEGIN" through "-----END ...-----" (or Flush)
+// stays intact in r.buf.
+func capCutOutsidePEM(raw string, maxCut int) int {
+	const (
+		beginMarker  = "-----begin"
+		endMarker    = "-----end"
+		footerDashes = "-----"
+	)
+	lower := strings.ToLower(raw)
+	searchFrom := 0
+	for {
+		relBegin := strings.Index(lower[searchFrom:], beginMarker)
+		if relBegin < 0 {
+			return maxCut
+		}
+		beginIdx := searchFrom + relBegin
+		if beginIdx >= maxCut {
+			return maxCut
+		}
+		afterBegin := beginIdx + len(beginMarker)
+		relEnd := strings.Index(lower[afterBegin:], endMarker)
+		if relEnd < 0 {
+			return beginIdx
+		}
+		afterEnd := afterBegin + relEnd + len(endMarker)
+		relDashes := strings.Index(lower[afterEnd:], footerDashes)
+		if relDashes < 0 {
+			return beginIdx
+		}
+		closeEnd := afterEnd + relDashes + len(footerDashes)
+		if closeEnd > maxCut {
+			return beginIdx
+		}
+		searchFrom = closeEnd
+	}
 }
 
 func lastWhitespaceEnd(s string) int {
@@ -123,6 +176,17 @@ func endsWithSecretLeadIn(prefix string) bool {
 		return true
 	}
 	tok = strings.TrimLeft(tok, "([{\"'`")
-	tok = strings.TrimRight(tok, ":=")
-	return multiTokenSecretLeadIns[tok]
+	tok = strings.TrimRight(tok, ":=\"'")
+	if tok == "" {
+		return false
+	}
+	if tok == "bearer" || tok == "token" || tok == "database_url" {
+		return true
+	}
+	for _, sub := range secretLeadInSubstrings {
+		if strings.Contains(tok, sub) {
+			return true
+		}
+	}
+	return false
 }

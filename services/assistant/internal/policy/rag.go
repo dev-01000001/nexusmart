@@ -2,16 +2,20 @@ package policy
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"hash/fnv"
 	"io/fs"
+	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"github.com/nexusmart/core/services/assistant/policies"
@@ -40,10 +44,11 @@ type RAG struct {
 	policiesDir string
 	embedMode   string
 
-	mu        sync.RWMutex
-	chunks    []indexedChunk
-	idf       map[string]float64
-	avgDocLen float64
+	mu          sync.RWMutex
+	chunks      []indexedChunk
+	idf         map[string]float64
+	avgDocLen   float64
+	fingerprint string
 }
 
 // NewRAG initializes a policy RAG retriever from embedded policies (or policiesDir when non-empty).
@@ -100,6 +105,7 @@ func (r *RAG) Reload(ctx context.Context) error {
 	}
 
 	var allChunks []indexedChunk
+	fpHash := sha256.New()
 	for _, name := range names {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -108,6 +114,10 @@ func (r *RAG) Reload(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("read policy file %s: %w", name, err)
 		}
+		_, _ = fpHash.Write([]byte(name))
+		_, _ = fpHash.Write([]byte{0})
+		_, _ = fpHash.Write(raw)
+		_, _ = fpHash.Write([]byte{0})
 		slug := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
 		parsed := chunkMarkdown(slug, string(raw))
 		for _, ch := range parsed {
@@ -153,12 +163,140 @@ func (r *RAG) Reload(ctx context.Context) error {
 		avgLen = 1
 	}
 
+	fp := hex.EncodeToString(fpHash.Sum(nil))
 	r.mu.Lock()
 	r.chunks = allChunks
 	r.idf = idf
 	r.avgDocLen = avgLen
+	r.fingerprint = fp
 	r.mu.Unlock()
 	return nil
+}
+
+// ChunkCount returns the number of currently indexed policy chunks.
+func (r *RAG) ChunkCount() int {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return len(r.chunks)
+}
+
+// ReloadIfChanged checks the configured policiesDir for content/file changes and
+// reloads the index atomically when changed. Embedded policies never change at runtime.
+// On error, the previously indexed corpus remains active and untouched (UC-AI11).
+func (r *RAG) ReloadIfChanged(ctx context.Context) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if r.policiesDir == "" {
+		return false, nil
+	}
+	fp, err := r.dirFingerprint(ctx)
+	if err != nil {
+		return false, err
+	}
+	r.mu.RLock()
+	unchanged := fp == r.fingerprint
+	r.mu.RUnlock()
+	if unchanged {
+		return false, nil
+	}
+	if err := r.Reload(ctx); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// StartWatcher periodically polls policiesDir at interval and reloads the index when
+// policy Markdown files change. Reload errors are logged and reported via onReload("error")
+// while keeping the existing index intact. The returned channel closes when ctx is cancelled.
+func (r *RAG) StartWatcher(ctx context.Context, interval time.Duration, log *slog.Logger, onReload func(status string)) <-chan struct{} {
+	done := make(chan struct{})
+	if r.policiesDir == "" || interval <= 0 {
+		close(done)
+		return done
+	}
+	if log == nil {
+		log = slog.Default()
+	}
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				reloaded, err := r.ReloadIfChanged(ctx)
+				if err != nil {
+					if errors.Is(err, context.Canceled) {
+						return
+					}
+					log.WarnContext(ctx, "policy RAG reload failed; keeping previous index",
+						slog.String("policies_dir", r.policiesDir),
+						slog.String("error", err.Error()),
+					)
+					if onReload != nil {
+						onReload("error")
+					}
+					continue
+				}
+				if reloaded {
+					log.InfoContext(ctx, "policy RAG index reloaded",
+						slog.String("policies_dir", r.policiesDir),
+						slog.Int("chunks", r.ChunkCount()),
+					)
+					if onReload != nil {
+						onReload("ok")
+					}
+				}
+			}
+		}
+	}()
+	return done
+}
+
+func (r *RAG) dirFingerprint(ctx context.Context) (string, error) {
+	info, err := os.Stat(r.policiesDir)
+	if err != nil {
+		return "", fmt.Errorf("stat policies dir %q: %w", r.policiesDir, err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("policies path %q is not a directory", r.policiesDir)
+	}
+	fsys := os.DirFS(r.policiesDir)
+	entries, err := fs.ReadDir(fsys, ".")
+	if err != nil {
+		return "", fmt.Errorf("read policy directory: %w", err)
+	}
+	var names []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if strings.HasSuffix(strings.ToLower(entry.Name()), ".md") {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+	if len(names) == 0 {
+		return "", errors.New("no policy markdown files found")
+	}
+	h := sha256.New()
+	for _, name := range names {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		raw, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return "", fmt.Errorf("read policy file %s: %w", name, err)
+		}
+		_, _ = h.Write([]byte(name))
+		_, _ = h.Write([]byte{0})
+		_, _ = h.Write(raw)
+		_, _ = h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // Search executes hybrid Vietnamese accent-insensitive BM25 + 256-dim hash cosine RRF retrieval.

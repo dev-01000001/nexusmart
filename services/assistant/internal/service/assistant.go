@@ -113,6 +113,7 @@ type Deps struct {
 	Tools         tools.Executor
 	Products      retriever.ProductRetriever
 	Policies      policy.Retriever
+	ShopPolicies  ShopPolicyProvider
 	Quota         quota.Manager
 	Store         store.Store
 	HandoffLocker HandoffLocker
@@ -125,19 +126,20 @@ type Deps struct {
 // handoff to support agents, seller reports, product description drafting, seller reply
 // suggestions, product review summarization, and feedback collection.
 type Service struct {
-	cfg         config.Config
-	llm         llm.Provider
-	fallbackLLM llm.Provider
-	guardrail   guardrail.Engine
-	tools       tools.Executor
-	products    retriever.ProductRetriever
-	policies    policy.Retriever
-	quota       quota.Manager
-	store       store.Store
-	handoffLock HandoffLocker
-	metrics     *Metrics
-	logger      *slog.Logger
-	now         func() time.Time
+	cfg          config.Config
+	llm          llm.Provider
+	fallbackLLM  llm.Provider
+	guardrail    guardrail.Engine
+	tools        tools.Executor
+	products     retriever.ProductRetriever
+	policies     policy.Retriever
+	shopPolicies ShopPolicyProvider
+	quota        quota.Manager
+	store        store.Store
+	handoffLock  HandoffLocker
+	metrics      *Metrics
+	logger       *slog.Logger
+	now          func() time.Time
 }
 
 // New constructs a Service from Deps with safe defaults.
@@ -174,19 +176,20 @@ func New(deps Deps) *Service {
 	}
 
 	return &Service{
-		cfg:         cfg,
-		llm:         deps.LLM,
-		fallbackLLM: deps.FallbackLLM,
-		guardrail:   deps.Guardrail,
-		tools:       deps.Tools,
-		products:    deps.Products,
-		policies:    deps.Policies,
-		quota:       deps.Quota,
-		store:       deps.Store,
-		handoffLock: deps.HandoffLocker,
-		metrics:     m,
-		logger:      log,
-		now:         nowFn,
+		cfg:          cfg,
+		llm:          deps.LLM,
+		fallbackLLM:  deps.FallbackLLM,
+		guardrail:    deps.Guardrail,
+		tools:        deps.Tools,
+		products:     deps.Products,
+		policies:     deps.Policies,
+		shopPolicies: deps.ShopPolicies,
+		quota:        deps.Quota,
+		store:        deps.Store,
+		handoffLock:  deps.HandoffLocker,
+		metrics:      m,
+		logger:       log,
+		now:          nowFn,
 	}
 }
 

@@ -15,6 +15,7 @@ type Metrics struct {
 	CacheTotal           *prometheus.CounterVec
 	GuardrailBlocksTotal *prometheus.CounterVec
 	ToolCallsTotal       *prometheus.CounterVec
+	PolicyReloadsTotal   *prometheus.CounterVec
 }
 
 // NewMetrics builds assistant-specific Prometheus metrics and registers them on reg when non-nil.
@@ -45,6 +46,10 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			Name: "assistant_tool_calls_total",
 			Help: "Total assistant tool executions by tool name and outcome.",
 		}, []string{"tool", "status"}),
+		PolicyReloadsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "assistant_policy_reloads_total",
+			Help: "Total policy RAG reload attempts by outcome (ok/error).",
+		}, []string{"status"}),
 	}
 
 	if reg != nil {
@@ -55,6 +60,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			m.CacheTotal,
 			m.GuardrailBlocksTotal,
 			m.ToolCallsTotal,
+			m.PolicyReloadsTotal,
 		)
 	}
 	return m
@@ -127,4 +133,15 @@ func (m *Metrics) IncToolCall(tool, status string) {
 		return
 	}
 	m.ToolCallsTotal.WithLabelValues(tool, status).Inc()
+}
+
+// IncPolicyReload records a policy RAG hot-reload outcome (ok/error).
+func (m *Metrics) IncPolicyReload(status string) {
+	if m == nil || m.PolicyReloadsTotal == nil {
+		return
+	}
+	if status == "" {
+		status = "unknown"
+	}
+	m.PolicyReloadsTotal.WithLabelValues(status).Inc()
 }

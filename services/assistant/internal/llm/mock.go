@@ -2111,6 +2111,7 @@ func completeSuggestReply(req CompleteRequest) string {
 	prodName := strings.TrimSpace(metaString(req.Metadata, "product_name"))
 	prodPrice := metaInt64(req.Metadata, "product_price_vnd")
 	policySummary := strings.TrimSpace(metaString(req.Metadata, "policy_summary"))
+	policySource := strings.TrimSpace(metaString(req.Metadata, "policy_source"))
 	injectionDetected := metaBool(req.Metadata, "injection_detected")
 
 	cleanMsg := strings.TrimSpace(strings.ReplaceAll(custMsg, "[nội dung không hợp lệ đã bị lọc]", ""))
@@ -2136,7 +2137,11 @@ func completeSuggestReply(req CompleteRequest) string {
 	} else if policySummary != "" {
 		needsMoreInfo = false
 		snippet := truncateRunes(policySummary, 180)
-		s1 = fmt.Sprintf("Xin chào bạn, về thắc mắc của bạn, theo chính sách NexusMart: %s. Nếu cần hỗ trợ thêm thông tin, vui lòng nhắn lại cho cửa hàng.", snippet)
+		policyOrigin := "chính sách nền tảng NexusMart"
+		if policySource == "shop" {
+			policyOrigin = "chính sách của cửa hàng"
+		}
+		s1 = fmt.Sprintf("Xin chào bạn, về thắc mắc của bạn, theo %s: %s. Nếu cần hỗ trợ thêm thông tin, vui lòng nhắn lại cho cửa hàng.", policyOrigin, snippet)
 		s2 = fmt.Sprintf("Xin chào bạn, cửa hàng xin cung cấp thông tin ngắn gọn: %s.", snippet)
 		s3 = fmt.Sprintf("Xin chào bạn, cảm ơn bạn đã liên hệ. Theo quy định hiện hành: %s. Bạn có thể gửi mã đơn hàng nếu cần cửa hàng kiểm tra cụ thể hơn.", snippet)
 	} else {

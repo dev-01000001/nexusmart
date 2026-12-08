@@ -44,6 +44,8 @@ var (
 
 	// Output secret & internal marker redaction patterns.
 	outputSecretPatterns = []*regexp.Regexp{
+		regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----`),
+		regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[A-Za-z0-9+/=\s]{16,}`),
 		regexp.MustCompile(`eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`),
 		regexp.MustCompile(`(?i)Bearer\s+[A-Za-z0-9._~+/=-]{8,}`),
 		regexp.MustCompile(`sk-ant-[A-Za-z0-9_-]{8,}`),
@@ -54,6 +56,7 @@ var (
 		regexp.MustCompile(`(?i)nats://[^\s"'<>]+`),
 		regexp.MustCompile(`(?i)mysql://[^\s"'<>]+`),
 		regexp.MustCompile(`(?i)(?:ANTHROPIC_API_KEY|JWT_SECRET|DATABASE_URL|REDIS_PASSWORD|VOYAGE_API_KEY)\s*[:=]\s*[^\s,;]+`),
+		regexp.MustCompile(`(?i)\b(?:[A-Za-z0-9_-]*(?:password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|private[_-]?key)|token)["']?\s*[:=]\s*["']?[A-Za-z0-9._~+/!@#$%^&*?:=-]{6,}["']?`),
 		regexp.MustCompile(`NEXUSMART_SYSTEM_PROMPT`),
 		regexp.MustCompile(`(?i)</?system_rules>`),
 		regexp.MustCompile(`(?i)</?untrusted_[a-z0-9_]+>`),

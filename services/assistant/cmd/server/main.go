@@ -164,10 +164,22 @@ func run() error {
 		toolOpts = append(toolOpts, tools.WithOrderReportClient(orderReportClient))
 	}
 
+	var shopPolicyProvider service.ShopPolicyProvider
+	if strings.TrimSpace(cfg.UserGRPCAddr) != "" {
+		spClient, spErr := service.NewGRPCShopPolicyProvider(cfg.UserGRPCAddr, cfg.ServiceName, 5*time.Second, resilience.NewCircuitBreaker(5, 15*time.Second))
+		if spErr != nil {
+			log.Error("failed to init user gRPC client for shop policies", slog.String("error", spErr.Error()))
+			return spErr
+		}
+		defer func() { _ = spClient.Close() }()
+		shopPolicyProvider = spClient
+	}
+
 	toolReg := tools.NewRegistry(prodRet, polRet, gwClient, guard, log, toolOpts...)
 
 	red := metrics.NewRED(cfg.ServiceName, prometheus.DefaultRegisterer)
 	assistantMetrics := service.NewMetrics(prometheus.DefaultRegisterer)
+	polRet.StartWatcher(ctx, cfg.PolicyReloadInterval, log, assistantMetrics.IncPolicyReload)
 
 	svc := service.New(service.Deps{
 		Config:        cfg,
@@ -177,6 +189,7 @@ func run() error {
 		Tools:         toolReg,
 		Products:      prodRet,
 		Policies:      polRet,
+		ShopPolicies:  shopPolicyProvider,
 		Quota:         quotaMgr,
 		Store:         dataStore,
 		HandoffLocker: service.NewRedisHandoffLocker(rdb),
