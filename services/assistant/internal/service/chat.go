@@ -127,8 +127,14 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		return newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "latest user message must not be empty", 0)
 	}
 
-	if strings.TrimSpace(req.ShopID) != "" {
-		cc.ShopID = strings.TrimSpace(req.ShopID)
+	if rawShopID := strings.TrimSpace(req.ShopID); rawShopID != "" {
+		if !isValidSafeIdentifier(rawShopID) {
+			return newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "shop_id format is invalid", 0)
+		}
+		cc.ShopID = rawShopID
+	}
+	if cc.ShopID != "" && !isValidSafeIdentifier(cc.ShopID) {
+		return newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "shop_id format is invalid", 0)
 	}
 	if req.Confirmed {
 		cc.Confirmed = true
@@ -322,6 +328,23 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 	for round := 0; round < maxToolRounds; round++ {
 		var pendingCalls []llm.ToolCall
 		var roundText strings.Builder
+		redactor := newStreamingOutputRedactor(s.guardrail)
+
+		emitSafeChunk := func(chunk string, redacted bool) error {
+			if redacted {
+				s.metrics.IncGuardrailBlock("secret_leak", "output")
+			}
+			if chunk == "" {
+				return nil
+			}
+			if ttftMs < 0 {
+				ttftMs = time.Since(start).Milliseconds()
+			}
+			emittedAnyToken = true
+			roundText.WriteString(chunk)
+			fullText.WriteString(chunk)
+			return emit(SSEEvent{Type: "token", Data: TokenEventData{Text: chunk}})
+		}
 
 		chatReq := llm.ChatRequest{
 			Model:        modelName,
@@ -340,21 +363,8 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				if ev.Text == "" {
 					return nil
 				}
-				chunk := ev.Text
-				if s.guardrail != nil {
-					cleanChunk, chunkRedacted := s.guardrail.FilterOutput(chunk)
-					if chunkRedacted {
-						s.metrics.IncGuardrailBlock("secret_leak", "output")
-					}
-					chunk = cleanChunk
-				}
-				if ttftMs < 0 {
-					ttftMs = time.Since(start).Milliseconds()
-				}
-				emittedAnyToken = true
-				roundText.WriteString(chunk)
-				fullText.WriteString(chunk)
-				return emit(SSEEvent{Type: "token", Data: TokenEventData{Text: chunk}})
+				safeChunk, chunkRedacted := redactor.Write(ev.Text)
+				return emitSafeChunk(safeChunk, chunkRedacted)
 			case llm.EventToolCall:
 				if ev.ToolCall != nil {
 					tc := *ev.ToolCall
@@ -380,7 +390,14 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			chatReq.Model = modelName
 			pendingCalls = nil
 			roundText.Reset()
+			redactor = newStreamingOutputRedactor(s.guardrail)
 			roundUsage, streamErr = provider.StreamChat(ctx, chatReq, onEvent)
+		}
+		if streamErr == nil {
+			tailChunk, tailRedacted := redactor.Flush()
+			if flushErr := emitSafeChunk(tailChunk, tailRedacted); flushErr != nil {
+				streamErr = flushErr
+			}
 		}
 		if streamErr != nil {
 			if round == 0 && len(emittedToolResults) == 0 && !emittedAnyToken && !errors.Is(ctx.Err(), context.Canceled) {

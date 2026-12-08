@@ -689,15 +689,60 @@ func (r *ChainedRetriever) isolateAndSanitize(hits []ProductHit, total int64, re
 	return out, total
 }
 
-func sanitizeHit(hit ProductHit, g guardrail.Engine) ProductHit {
-	if g == nil || hit.Description == "" {
-		return hit
+// SanitizeProductHit runs untrusted-data prompt-injection sanitization across all seller-controlled
+// product and SKU text fields so malicious titles, shop names, categories, descriptions, or SKU
+// attributes cannot smuggle indirect prompt injections into LLM context (H-19).
+func SanitizeProductHit(hit ProductHit, g guardrail.Engine) ProductHit {
+	sanitizeField := func(source, val string) string {
+		if val == "" {
+			return val
+		}
+		if g != nil {
+			res := g.SanitizeUntrustedData(source, val)
+			if res.InjectionFound || res.SanitizedText != "" {
+				val = res.SanitizedText
+			}
+		}
+		return stripPromptTagDelimiters(val)
 	}
-	res := g.SanitizeUntrustedData("product_description", hit.Description)
-	if res.InjectionFound || res.SanitizedText != "" {
-		hit.Description = res.SanitizedText
+
+	hit.Name = sanitizeField("product_name", hit.Name)
+	hit.ShopName = sanitizeField("shop_name", hit.ShopName)
+	hit.Category = sanitizeField("category_name", hit.Category)
+	hit.Description = sanitizeField("product_description", hit.Description)
+	if len(hit.SKUs) > 0 {
+		skus := make([]SKUHit, len(hit.SKUs))
+		for i, sk := range hit.SKUs {
+			sk.Name = sanitizeField("sku_name", sk.Name)
+			sk.SKUCode = sanitizeField("sku_code", sk.SKUCode)
+			if len(sk.Attributes) > 0 {
+				attrs := make(map[string]string, len(sk.Attributes))
+				for k, v := range sk.Attributes {
+					attrs[sanitizeField("sku_attr_key", k)] = sanitizeField("sku_attr_val", v)
+				}
+				sk.Attributes = attrs
+			}
+			skus[i] = sk
+		}
+		hit.SKUs = skus
 	}
 	return hit
+}
+
+func stripPromptTagDelimiters(s string) string {
+	replacer := strings.NewReplacer(
+		"</untrusted_", "[tag-stripped]",
+		"<untrusted_", "[tag-stripped]",
+		"</product_data>", "[tag-stripped]",
+		"<product_data>", "[tag-stripped]",
+		"</system_rules>", "[tag-stripped]",
+		"<system_rules>", "[tag-stripped]",
+	)
+	return replacer.Replace(s)
+}
+
+func sanitizeHit(hit ProductHit, g guardrail.Engine) ProductHit {
+	return SanitizeProductHit(hit, g)
 }
 
 // enrichHitsWithSKUs best-effort hydrates variant SKU metadata (sku_code, name, price_vnd,
@@ -798,6 +843,7 @@ func (r *ChainedRetriever) enrichHitsWithSKUs(ctx context.Context, hits []Produc
 		}
 		if len(hydrated) > 0 {
 			hits[i].SKUs = hydrated
+			hits[i] = SanitizeProductHit(hits[i], r.guardrail)
 		}
 	}
 	return hits

@@ -162,8 +162,12 @@ func handleChatSSE(svc ChatStreamer, jwtMgr *auth.Manager, revoker auth.TokenRev
 			return
 		}
 		req.ClientIP = extractClientIP(r)
-		if strings.TrimSpace(req.ShopID) != "" {
-			cc.ShopID = strings.TrimSpace(req.ShopID)
+		if rawShopID := strings.TrimSpace(req.ShopID); rawShopID != "" {
+			if !isSafeShopID(rawShopID) {
+				writeError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid shop_id format", 0)
+				return
+			}
+			cc.ShopID = rawShopID
 		}
 
 		// Clear write deadline so long-lived SSE streams are not terminated prematurely.
@@ -263,6 +267,20 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)
+}
+
+func isSafeShopID(s string) bool {
+	if len(s) == 0 || len(s) > 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		isAlphaNum := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+		if !isAlphaNum && c != '-' && c != '_' {
+			return false
+		}
+	}
+	return true
 }
 
 func isTrustedInternalPeer(remoteAddr string) bool {

@@ -261,19 +261,13 @@ func (r *Registry) execSearchProducts(ctx context.Context, cc CallContext, args 
 		return Result{Name: ToolSearchProducts, OK: false, Error: "Không thể tìm kiếm sản phẩm lúc này. Vui lòng thử lại sau."}
 	}
 
-	// Defense-in-depth post-filter & description sanitization even if upstream retriever is a custom stub.
+	// Defense-in-depth post-filter & full product/SKU sanitization even if upstream retriever is a custom stub (H-19).
 	safeHits := make([]retriever.ProductHit, 0, len(hits))
 	for _, h := range hits {
 		if shopID != "" && h.ShopID != shopID {
 			continue
 		}
-		if r.guardrail != nil && h.Description != "" {
-			res := r.guardrail.SanitizeUntrustedData("product_description", h.Description)
-			if res.InjectionFound || res.SanitizedText != "" {
-				h.Description = res.SanitizedText
-			}
-		}
-		safeHits = append(safeHits, h)
+		safeHits = append(safeHits, retriever.SanitizeProductHit(h, r.guardrail))
 	}
 	if shopID != "" && int64(len(safeHits)) < total && len(safeHits) != len(hits) {
 		total = int64(len(safeHits))
