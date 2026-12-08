@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"strings"
 	"time"
@@ -307,7 +308,11 @@ func (s *OrderService) ListReturnRequests(ctx context.Context, req *orderv1.List
 	if pageSize > 100 {
 		pageSize = 100
 	}
-	offset := (page - 1) * pageSize
+	offset64 := int64(page-1) * int64(pageSize)
+	if offset64 > math.MaxInt32 {
+		return nil, status.Error(codes.InvalidArgument, "page offset exceeds supported range")
+	}
+	offset := int32(offset64)
 
 	aggs, total, err := s.store.ListReturnRequestsFiltered(ctx, buyerFilter, shopFilter, statusFilter, pageSize, offset)
 	if err != nil {
@@ -855,7 +860,10 @@ func (s *OrderService) ensureReturnShipment(ctx context.Context, rr db.ReturnReq
 
 	ord := ordAgg.Order
 	parcelItems, _ := store.SelectReturnItems(ordAgg.Items, latest.Request.ItemsJSON)
-	totalWeight, itemsSummary := summarizeOrderParcel(parcelItems)
+	totalWeight, itemsSummary, err := summarizeOrderParcel(parcelItems)
+	if err != nil {
+		return nil, err
+	}
 	buyerAddr := orderAddressToShipmentAddress(ord.ShippingAddressJSON)
 	svcCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 	defer cancel()

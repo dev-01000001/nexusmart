@@ -179,7 +179,22 @@ func (s *OrderService) BatchShipOrders(ctx context.Context, req *orderv1.BatchSh
 		if statemachine.IsCODMethod(ord.PaymentMethod) {
 			codAmountVND = ord.TotalPayableVND
 		}
-		totalWeight, itemsSummary := summarizeOrderParcel(prep.Order.Items)
+		totalWeight, itemsSummary, wErr := summarizeOrderParcel(prep.Order.Items)
+		if wErr != nil {
+			clearCtx, clearCancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+			_ = s.store.ClearOrderPendingShipmentCancelByToken(clearCtx, ord.ID, prep.CreatingToken)
+			clearCancel()
+			reason, msg := classifyBatchShipError(wErr)
+			skippedCount++
+			results = append(results, &orderv1.BatchShipOrderResult{
+				OrderId:    ord.ID,
+				OrderCode:  ord.OrderCode,
+				Outcome:    orderv1.BatchShipOrderOutcome_BATCH_SHIP_ORDER_OUTCOME_SKIPPED,
+				ReasonCode: reason,
+				Message:    msg,
+			})
+			continue
+		}
 		toAddr := orderAddressToShipmentAddress(ord.ShippingAddressJSON)
 
 		shipResp, shipErr := s.clients.Shipping.CreateShipment(ctx, &shippingv1.CreateShipmentRequest{

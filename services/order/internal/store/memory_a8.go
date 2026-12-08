@@ -817,12 +817,6 @@ func (m *MemoryStore) FinalizeAddressChangeShipment(_ context.Context, params Fi
 	note := ""
 
 	switch {
-	case params.PermanentFail:
-		if shippable && liveTracking == "" {
-			ord.ShipmentJobStatus = "FAILED"
-			note = addressShipmentNote(restoring, "failed", "", "")
-		}
-
 	case curStatus == orderv1.OrderStatus_ORDER_STATUS_CANCELLED:
 		markedAt := now
 		ord.PendingShipmentCancel = true
@@ -830,6 +824,12 @@ func (m *MemoryStore) FinalizeAddressChangeShipment(_ context.Context, params Fi
 		ord.PendingShipmentCancelToken = ""
 		ord.ShipmentJobStatus = ""
 		needsOrphanCancel = true
+
+	case params.PermanentFail:
+		if shippable && liveTracking == "" {
+			ord.ShipmentJobStatus = "FAILED"
+			note = addressShipmentNote(restoring, "failed", "", "")
+		}
 
 	case params.Queued && liveTracking != "":
 		recreated = true

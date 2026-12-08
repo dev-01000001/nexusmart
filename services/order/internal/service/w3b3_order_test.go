@@ -1230,8 +1230,23 @@ func TestW3B3_UpdateOrderAddress_CarrierPickedUp_AndCancelBeforeStep4RevertCOD(t
 		h.svc.afterAddressChangeStep = func(step int, changeID string) error {
 			if step == 3 {
 				savedChangeID = changeID
-				if _, err := h.svc.CancelOrder(buyerCtx, &orderv1.CancelOrderRequest{OrderId: ord.GetId(), Reason: "changed mind"}); err != nil {
-					t.Fatalf("CancelOrder during open intent failed: %v", err)
+				// H-13: CancelOrder is blocked while an address change intent is open.
+				if _, cErr := h.svc.CancelOrder(buyerCtx, &orderv1.CancelOrderRequest{OrderId: ord.GetId(), Reason: "changed mind"}); status.Code(cErr) != codes.FailedPrecondition || !strings.Contains(cErr.Error(), "ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS") {
+					t.Fatalf("H-13: expected CancelOrder during open intent to fail with ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS, got %v", cErr)
+				}
+				// Simulate order leaving CONFIRMED/PREPARING via carrier pickup (SHIPPING) before Step 4
+				// so the defense-in-depth REVERTING_COD + watchdog retry path is still exercised.
+				if _, tErr := h.store.TransitionOrderStatus(context.Background(), store.SingleOrderTransitionParams{
+					OrderID: ord.GetId(), TargetStatus: orderv1.OrderStatus_ORDER_STATUS_PREPARING,
+					ActorID: "seller-1", ActorRole: "seller", Note: "preparing", Now: now,
+				}); tErr != nil {
+					t.Fatalf("transition to PREPARING failed: %v", tErr)
+				}
+				if _, tErr := h.store.TransitionOrderStatus(context.Background(), store.SingleOrderTransitionParams{
+					OrderID: ord.GetId(), TargetStatus: orderv1.OrderStatus_ORDER_STATUS_SHIPPING,
+					ActorID: "shipping-service", ActorRole: "system", Note: "picked up", Now: now,
+				}); tErr != nil {
+					t.Fatalf("transition to SHIPPING failed: %v", tErr)
 				}
 			}
 			return nil
@@ -1409,9 +1424,10 @@ func TestW3B3_UpdateOrderAddress_Step5PermanentFailAndQueued_AndLocksAndDelayedW
 		}); status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS") {
 			t.Fatalf("second UpdateOrderAddress err=%v, want ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS", err)
 		}
-		cancelResp, err := h.svc.CancelOrder(buyerCtx, &orderv1.CancelOrderRequest{OrderId: ord.GetId(), Reason: "cancel wins"})
-		if err != nil || cancelResp.GetOrder().GetStatus() != orderv1.OrderStatus_ORDER_STATUS_CANCELLED {
-			t.Fatalf("CancelOrder failed to win: resp=%+v err=%v", cancelResp, err)
+		// H-13: Open address change intent must ALSO block CancelOrder so UpdateOrderAddress
+		// cannot race with CancelOrder to leave an uncancelled orphan forward shipment.
+		if _, err := h.svc.CancelOrder(buyerCtx, &orderv1.CancelOrderRequest{OrderId: ord.GetId(), Reason: "cancel blocked while open"}); status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS") {
+			t.Fatalf("H-13: CancelOrder during open intent err=%v, want ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS", err)
 		}
 	})
 }

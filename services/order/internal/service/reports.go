@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -345,7 +346,11 @@ func (s *OrderService) ListOrdersNeedingReview(ctx context.Context, req *orderv1
 	if pageSize > 100 {
 		pageSize = 100
 	}
-	offset := (page - 1) * pageSize
+	offset64 := int64(page-1) * int64(pageSize)
+	if offset64 > math.MaxInt32 {
+		return nil, status.Error(codes.InvalidArgument, "page offset exceeds supported range")
+	}
+	offset := int32(offset64)
 
 	aggs, total, err := s.store.ListOrdersNeedingManualReview(ctx, pageSize, offset)
 	if err != nil {

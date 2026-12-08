@@ -387,6 +387,14 @@ func (s *OrderService) compensateOrphanForwardShipment(ctx context.Context, orde
 const maxCancelShipmentAttempts = 3
 
 func (s *OrderService) cancelOrderInternal(ctx context.Context, agg *store.OrderAggregate, actorID, actorRole, reason string, opts cancelOrderOptions) (*store.OrderAggregate, error) {
+	// H-13 fast-fail before touching Shipping.CancelShipment: do not cancel a shipment out from
+	// under an in-flight address change; TransitionOrderStatus also enforces this atomically under FOR UPDATE.
+	if hasOpenChange, err := s.store.HasOpenOrderAddressChange(ctx, agg.Order.ID); err != nil {
+		return nil, mapStoreError(err)
+	} else if hasOpenChange {
+		return nil, mapStoreError(store.ErrAddressChangeInProgress)
+	}
+
 	var (
 		cancelledTracking  string
 		knownTracking      = strings.TrimSpace(agg.Order.TrackingCode)
@@ -820,7 +828,10 @@ func (s *OrderService) SellerShipOrder(ctx context.Context, req *orderv1.SellerS
 		}
 	}
 
-	totalWeight, itemsSummary := summarizeOrderParcel(agg.Items)
+	totalWeight, itemsSummary, err := summarizeOrderParcel(agg.Items)
+	if err != nil {
+		return nil, err
+	}
 	toAddr := orderAddressToShipmentAddress(agg.Order.ShippingAddressJSON)
 	// Resolve the shop's configured pickup address BEFORE marking pending_shipment_cancel so a shop
 	// missing a pickup address fails clearly without mutating or locking the existing order.
@@ -962,21 +973,27 @@ func (s *OrderService) SellerShipOrder(ctx context.Context, req *orderv1.SellerS
 	}, nil
 }
 
-func summarizeOrderParcel(items []db.OrderItem) (int32, string) {
-	var totalWeight int32
+func summarizeOrderParcel(items []db.OrderItem) (int32, string, error) {
+	var totalWeight64 int64
 	summaryParts := make([]string, 0, len(items))
 	for _, it := range items {
+		summaryParts = append(summaryParts, fmt.Sprintf("%s x%d", fallbackStr(it.ProductName, it.SKUID), it.Quantity))
+		if it.Quantity <= 0 {
+			continue
+		}
 		w := it.WeightGrams
 		if w <= 0 {
 			w = 500
 		}
-		totalWeight += w * it.Quantity
-		summaryParts = append(summaryParts, fmt.Sprintf("%s x%d", fallbackStr(it.ProductName, it.SKUID), it.Quantity))
+		totalWeight64 += int64(w) * int64(it.Quantity)
+		if totalWeight64 > math.MaxInt32 {
+			return 0, "", status.Error(codes.InvalidArgument, "parcel weight exceeds supported limit")
+		}
 	}
-	if totalWeight <= 0 {
-		totalWeight = 500
+	if totalWeight64 <= 0 {
+		totalWeight64 = 500
 	}
-	return totalWeight, strings.Join(summaryParts, ", ")
+	return int32(totalWeight64), strings.Join(summaryParts, ", "), nil
 }
 
 func orderAddressToShipmentAddress(raw []byte) *shippingv1.ShipmentAddress {
@@ -1278,8 +1295,8 @@ func (s *OrderService) retryPaymentByMethod(
 	// validation -> Payment.CreatePayment -> UpdateGroupPaymentOnRetry so concurrent retries/switches
 	// across replicas serialize cleanly.
 	var (
-		retryOut      *retryPaymentOutcome
-		switchedToCOD bool
+		retryOut          *retryPaymentOutcome
+		needsStockConfirm bool
 	)
 	err = s.store.WithCheckoutGroupRetryLock(ctx, group.ID, func() error {
 		lockedGroup, gErr := s.store.GetCheckoutGroupByID(ctx, group.ID)
@@ -1508,8 +1525,14 @@ func (s *OrderService) retryPaymentByMethod(
 			return status.Error(codes.Internal, "payment service returned empty payment on retry")
 		}
 		newPaymentID := newPay.GetPaymentId()
-		// Review2-O P2-7: reject replayed payment records that have already left PENDING state.
-		if newPay.GetStatus() != paymentv1.PaymentStatus_PAYMENT_STATUS_PENDING {
+		// H-15: When a recovered/replayed replacement payment (different payment_id) has already
+		// SUCCEEDED, persist the replacement payment/method/fees, confirm orders + set
+		// pending_stock_confirm=TRUE, and run confirmGroupStockAndClear instead of stranding it.
+		recoveredSucceeded := newPay.GetStatus() == paymentv1.PaymentStatus_PAYMENT_STATUS_SUCCEEDED &&
+			newPaymentID != paymentID
+		// Review2-O P2-7: reject replayed payment records that have already left PENDING state
+		// (except a replacement payment that already SUCCEEDED above).
+		if newPay.GetStatus() != paymentv1.PaymentStatus_PAYMENT_STATUS_PENDING && !recoveredSucceeded {
 			return status.Errorf(codes.FailedPrecondition,
 				"cannot retry payment: payment %s is in status %s",
 				newPaymentID, paymentStatusToString(newPay.GetStatus(), newPay.GetStatus().String()))
@@ -1517,7 +1540,7 @@ func (s *OrderService) retryPaymentByMethod(
 		newPaymentStatus := paymentStatusToString(newPay.GetStatus(), "PENDING")
 
 		var finalExpiresAt *time.Time
-		if !plan.SwitchedToCOD && plan.ExpiresAt != nil {
+		if !plan.SwitchedToCOD && !recoveredSucceeded && plan.ExpiresAt != nil {
 			exp := *plan.ExpiresAt
 			// F5: Never allow PaymentService response to extend the original checkout group expiry.
 			if newPay.GetExpiresAt() != nil {
@@ -1538,29 +1561,30 @@ func (s *OrderService) retryPaymentByMethod(
 		defer dbCancel()
 
 		payURL := ""
-		if !plan.SwitchedToCOD {
+		if !plan.SwitchedToCOD && !recoveredSucceeded {
 			payURL = newPay.GetPayUrl()
 		}
 
 		traceID, traceparent := traceMetaFromContext(ctx)
 		retryUpdateParams := store.RetryPaymentUpdateParams{
-			CheckoutGroupID:     lockedGroup.ID,
-			ExpectedPaymentID:   paymentID,
-			TargetMethod:        plan.TargetMethod,
-			NewPaymentID:        newPaymentID,
-			PaymentStatus:       newPaymentStatus,
-			QRURL:               newPay.GetQrUrl(),
-			QRCode:              newPay.GetQrCode(),
-			PayURL:              payURL,
-			PaymentExpiresAt:    finalExpiresAt,
-			SwitchToCOD:         plan.SwitchedToCOD,
-			OrderFees:           plan.StoreOrderFees,
-			ActorID:             caller.UserID,
-			ActorRole:           fallbackStr(caller.Role, "buyer"),
-			TraceID:             traceID,
-			Traceparent:         traceparent,
-			RetryIdempotencyKey: idemKey,
-			Now:                 now,
+			CheckoutGroupID:         lockedGroup.ID,
+			ExpectedPaymentID:       paymentID,
+			TargetMethod:            plan.TargetMethod,
+			NewPaymentID:            newPaymentID,
+			PaymentStatus:           newPaymentStatus,
+			QRURL:                   newPay.GetQrUrl(),
+			QRCode:                  newPay.GetQrCode(),
+			PayURL:                  payURL,
+			PaymentExpiresAt:        finalExpiresAt,
+			SwitchToCOD:             plan.SwitchedToCOD,
+			ConfirmPaymentSucceeded: recoveredSucceeded,
+			OrderFees:               plan.StoreOrderFees,
+			ActorID:                 caller.UserID,
+			ActorRole:               fallbackStr(caller.Role, "buyer"),
+			TraceID:                 traceID,
+			Traceparent:             traceparent,
+			RetryIdempotencyKey:     idemKey,
+			Now:                     now,
 		}
 		// Item F (#6): retry transient DB errors up to 3 attempts with backoff so a committed replacement
 		// payment is persisted instead of orphaned; never retry deterministic precondition/domain errors.
@@ -1590,7 +1614,7 @@ func (s *OrderService) retryPaymentByMethod(
 		if uErr != nil {
 			// Review-A P0-3(a): only cancel the newly created payment when order state raced to a
 			// precondition failure (not PENDING, expired, or moved to a different payment); never on transient DB errors.
-			if errors.Is(uErr, store.ErrRetryPrecondition) && s.clients.Payment != nil {
+			if errors.Is(uErr, store.ErrRetryPrecondition) && !recoveredSucceeded && s.clients.Payment != nil {
 				compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 				defer cancel()
 				if cErr := clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
@@ -1618,7 +1642,7 @@ func (s *OrderService) retryPaymentByMethod(
 			updatedAggs = aggs
 		}
 
-		switchedToCOD = plan.SwitchedToCOD
+		needsStockConfirm = plan.SwitchedToCOD || recoveredSucceeded
 		retryOut = &retryPaymentOutcome{
 			CheckoutGroupID:  lockedGroup.ID,
 			PaymentID:        newPaymentID,
@@ -1634,11 +1658,12 @@ func (s *OrderService) retryPaymentByMethod(
 		return nil, mapStoreError(err)
 	}
 
-	if switchedToCOD {
-		// Confirm reserved stock immediately for the newly confirmed COD group; pending_stock_confirm=TRUE
+	if needsStockConfirm {
+		// Confirm reserved stock immediately for the newly confirmed group (COD switch or
+		// recovered already-SUCCEEDED replacement payment); pending_stock_confirm=TRUE
 		// guarantees ScanPendingStockConfirms retries on any transient failure.
 		if cErr := s.confirmGroupStockAndClear(ctx, group.ID); cErr != nil {
-			s.logger.WarnContext(ctx, "ConfirmStock after COD switch failed; watchdog will retry",
+			s.logger.WarnContext(ctx, "ConfirmStock after retry payment confirmation failed; watchdog will retry",
 				"checkout_group_id", group.ID, "error", cErr)
 		}
 		s.notifyOutbox()

@@ -166,6 +166,16 @@ func (m *MemoryStore) SetOrderPaymentExpiresAt(orderID string, t time.Time) {
 	}
 }
 
+// SetOrderStatusForTest overrides an order's status for defense-in-depth concurrency tests.
+func (m *MemoryStore) SetOrderStatusForTest(orderID, status string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if ord, ok := m.orders[orderID]; ok {
+		ord.Status = status
+		m.orders[orderID] = ord
+	}
+}
+
 // SeedLegacyOrder inserts a raw order (potentially with empty SalesChannel simulating a pre-migration row) for tests.
 func (m *MemoryStore) SeedLegacyOrder(group db.CheckoutGroup, ord db.Order, items []db.OrderItem) {
 	m.mu.Lock()
@@ -754,12 +764,13 @@ func (m *MemoryStore) UpdateGroupPaymentOnRetry(_ context.Context, params RetryP
 		return fmt.Errorf("%w: invalid target payment method %q", ErrRetryPrecondition, targetMethod)
 	}
 	switchToCOD := params.SwitchToCOD || statemachine.IsCODMethod(targetMethod)
+	confirmOrders := switchToCOD || params.ConfirmPaymentSucceeded
 
 	alreadyApplied := params.NewPaymentID != ""
 	for _, id := range orderIDs {
 		ord := m.orders[id]
 		expectedStatus := orderv1.OrderStatus_ORDER_STATUS_PENDING
-		if switchToCOD {
+		if confirmOrders {
 			expectedStatus = orderv1.OrderStatus_ORDER_STATUS_CONFIRMED
 		}
 		if ord.PaymentID != params.NewPaymentID ||
@@ -820,7 +831,7 @@ func (m *MemoryStore) UpdateGroupPaymentOnRetry(_ context.Context, params RetryP
 			ord.PaymentFeeVND = spec.PaymentFeeVND
 			ord.PaymentFeeBPS = spec.PaymentFeeBPS
 		}
-		if switchToCOD {
+		if confirmOrders {
 			ord.Status = statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_CONFIRMED)
 			if ord.ConfirmedAt == nil {
 				ts := now
@@ -843,7 +854,11 @@ func (m *MemoryStore) UpdateGroupPaymentOnRetry(_ context.Context, params RetryP
 			actorRole = "buyer"
 		}
 
-		if switchToCOD {
+		if confirmOrders {
+			tlNote := fmt.Sprintf("Switched payment method from %s to COD; order confirmed", prevMethod)
+			if !switchToCOD {
+				tlNote = fmt.Sprintf("Replacement payment %s (%s) already succeeded; order confirmed", params.NewPaymentID, targetMethod)
+			}
 			m.timelines[id] = append(m.timelines[id], db.OrderTimelineEvent{
 				ID:         uuid.NewString(),
 				OrderID:    id,
@@ -851,7 +866,7 @@ func (m *MemoryStore) UpdateGroupPaymentOnRetry(_ context.Context, params RetryP
 				ToStatus:   ord.Status,
 				ActorID:    actorID,
 				ActorRole:  actorRole,
-				Note:       fmt.Sprintf("Switched payment method from %s to COD; order confirmed", prevMethod),
+				Note:       tlNote,
 				CreatedAt:  now,
 			})
 			payloadBytes, err := json.Marshal(events.OrderConfirmedPayload{
@@ -864,7 +879,7 @@ func (m *MemoryStore) UpdateGroupPaymentOnRetry(_ context.Context, params RetryP
 				TotalPayableVND:  ord.TotalPayableVND,
 			})
 			if err != nil {
-				return fmt.Errorf("marshal order.confirmed on COD switch: %w", err)
+				return fmt.Errorf("marshal order.confirmed on retry confirm: %w", err)
 			}
 			m.appendOutboxLocked(db.OutboxEvent{
 				ID:          uuid.NewString(),
@@ -891,7 +906,7 @@ func (m *MemoryStore) UpdateGroupPaymentOnRetry(_ context.Context, params RetryP
 		grp.PaymentMethod = targetMethod
 		grp.PaymentID = params.NewPaymentID
 		grp.PaymentStatus = params.PaymentStatus
-		if switchToCOD {
+		if confirmOrders {
 			grp.QRURL = ""
 			grp.QRCode = ""
 			grp.PayURL = ""
@@ -1364,6 +1379,9 @@ func (m *MemoryStore) TransitionOrderStatus(_ context.Context, params SingleOrde
 	}
 	if err := checkCancelShipmentGuard(ord, params, now); err != nil {
 		return nil, err
+	}
+	if params.TargetStatus == orderv1.OrderStatus_ORDER_STATUS_CANCELLED && m.hasOpenAddressChangeLocked(ord.ID) {
+		return nil, ErrAddressChangeInProgress
 	}
 
 	prevOrder := ord

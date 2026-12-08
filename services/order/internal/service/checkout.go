@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -391,7 +392,16 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 		if p.freeShipEnabled && p.freeShipMaxVND > 0 {
 			hasShopFreeship = true
 		}
-		preTotal += p.subtotalVND + p.shippingFeeVND
+		shopPreTotal, ok := checkedAddInt64(p.subtotalVND, p.shippingFeeVND)
+		if !ok {
+			failGroupBeforePersist("AMOUNT_OVERFLOW")
+			return nil, status.Errorf(codes.InvalidArgument, "order total for shop %s overflows supported range", p.shopID)
+		}
+		preTotal, ok = checkedAddInt64(preTotal, shopPreTotal)
+		if !ok {
+			failGroupBeforePersist("AMOUNT_OVERFLOW")
+			return nil, status.Error(codes.InvalidArgument, "checkout total overflows supported range")
+		}
 		shopCODSupport[p.shopID] = p.codSupported
 	}
 
@@ -448,7 +458,12 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 
 	var grandTotalPayableVND int64
 	for _, p := range plans {
-		grandTotalPayableVND += p.totalPayableVND
+		var ok bool
+		grandTotalPayableVND, ok = checkedAddInt64(grandTotalPayableVND, p.totalPayableVND)
+		if !ok {
+			s.compensateBeforePersistAndFail(ctx, checkoutGroupID, true, promoReserved, "AMOUNT_OVERFLOW")
+			return nil, status.Error(codes.InvalidArgument, "checkout grand total overflows supported range")
+		}
 	}
 
 	// Post-promotion authoritative F6 payment method min/max check (compensating stock+promo on rejection).
@@ -1422,7 +1437,11 @@ func (s *OrderService) resolveCheckoutInputs(ctx context.Context, buyerID string
 					continue
 				}
 				if prev, ok := merged[skuID]; ok {
-					prev.Quantity += ci.GetQuantity()
+					nextQty := int64(prev.Quantity) + int64(ci.GetQuantity())
+					if nextQty > math.MaxInt32 {
+						return nil, "ITEMS_RESOLVE_FAILED", status.Errorf(codes.InvalidArgument, "merged quantity for SKU %s exceeds supported limit", skuID)
+					}
+					prev.Quantity = int32(nextQty)
 				} else {
 					merged[skuID] = &orderv1.CheckoutItemInput{
 						SkuId:           skuID,
@@ -1470,7 +1489,11 @@ func (s *OrderService) resolveCheckoutInputs(ctx context.Context, buyerID string
 				if prev.FlashSaleItemId != flashID {
 					return nil, "ITEMS_RESOLVE_FAILED", status.Errorf(codes.InvalidArgument, "duplicate sku_id %s with conflicting flash_sale_item_id", skuID)
 				}
-				prev.Quantity += it.GetQuantity()
+				nextQty := int64(prev.Quantity) + int64(it.GetQuantity())
+				if nextQty > math.MaxInt32 {
+					return nil, "ITEMS_RESOLVE_FAILED", status.Errorf(codes.InvalidArgument, "merged quantity for SKU %s exceeds supported limit", skuID)
+				}
+				prev.Quantity = int32(nextQty)
 			} else {
 				merged[skuID] = &orderv1.CheckoutItemInput{
 					SkuId:           skuID,
@@ -1548,12 +1571,25 @@ func buildShopPlans(
 			flashSaleItemID: reqItem.GetFlashSaleItemId(),
 			effectivePrice:  sku.GetPriceVnd(),
 		})
-		plan.subtotalVND += sku.GetPriceVnd() * int64(reqItem.GetQuantity())
-		if weight > 0 {
-			plan.weightGrams += weight * reqItem.GetQuantity()
-		} else {
-			plan.weightGrams += 500 * reqItem.GetQuantity()
+		lineTotal, ok := checkedMulInt64(sku.GetPriceVnd(), int64(reqItem.GetQuantity()))
+		if !ok {
+			return nil, nil, nil, status.Errorf(codes.InvalidArgument, "line total for SKU %s overflows supported range", sku.GetId())
 		}
+		nextSubtotal, ok := checkedAddInt64(plan.subtotalVND, lineTotal)
+		if !ok {
+			return nil, nil, nil, status.Errorf(codes.InvalidArgument, "order subtotal for shop %s overflows supported range", sku.GetShopId())
+		}
+		plan.subtotalVND = nextSubtotal
+
+		unitWeight := weight
+		if unitWeight <= 0 {
+			unitWeight = 500
+		}
+		nextWeight := int64(plan.weightGrams) + int64(unitWeight)*int64(reqItem.GetQuantity())
+		if nextWeight > math.MaxInt32 {
+			return nil, nil, nil, status.Errorf(codes.InvalidArgument, "parcel weight for shop %s exceeds supported limit", sku.GetShopId())
+		}
+		plan.weightGrams = int32(nextWeight)
 
 		stockItems = append(stockItems, &productv1.StockReservationItem{
 			SkuId:    sku.GetId(),
@@ -1621,19 +1657,22 @@ func (s *OrderService) calculateShippingFees(
 			}
 		}
 		plan.defaultWeightGrams = defaultWeight
-		var resolvedWeight int32
+		var resolvedWeight64 int64
 		for idx := range plan.items {
 			w := plan.items[idx].sku.GetWeightGrams()
 			if w <= 0 {
 				w = defaultWeight
 			}
 			plan.items[idx].weightGrams = w
-			resolvedWeight += w * plan.items[idx].quantity
+			resolvedWeight64 += int64(w) * int64(plan.items[idx].quantity)
+			if resolvedWeight64 > math.MaxInt32 {
+				return status.Errorf(codes.InvalidArgument, "parcel weight for shop %s exceeds supported limit", plan.shopID)
+			}
 		}
-		if resolvedWeight <= 0 {
-			resolvedWeight = defaultWeight
+		if resolvedWeight64 <= 0 {
+			resolvedWeight64 = int64(defaultWeight)
 		}
-		plan.weightGrams = resolvedWeight
+		plan.weightGrams = int32(resolvedWeight64)
 
 		var (
 			pickup *shippingv1.ShipmentAddress
@@ -2211,7 +2250,7 @@ func applyDiscountsAndTotals(
 			}
 			it.commissionBPS = bps
 			lineVal := it.effectivePrice * int64(it.quantity)
-			rawCommission += (lineVal * int64(bps)) / 10000
+			rawCommission += mulDivNonNegInt64(lineVal, int64(bps), 10000)
 		}
 		p.commissionVND = minInt64(maxInt64(0, rawCommission), sellerRevenue)
 
@@ -2565,4 +2604,36 @@ func minInt64(a, b int64) int64 {
 		return a
 	}
 	return b
+}
+
+func checkedAddInt64(a, b int64) (int64, bool) {
+	if b > 0 && a > math.MaxInt64-b {
+		return 0, false
+	}
+	if b < 0 && a < math.MinInt64-b {
+		return 0, false
+	}
+	return a + b, true
+}
+
+func checkedMulInt64(a, b int64) (int64, bool) {
+	if a == 0 || b == 0 {
+		return 0, true
+	}
+	if a == math.MinInt64 && b == -1 || b == math.MinInt64 && a == -1 {
+		return 0, false
+	}
+	res := a * b
+	if res/b != a {
+		return 0, false
+	}
+	return res, true
+}
+
+// mulDivNonNegInt64 computes (a * b) / denom without intermediate int64 overflow for non-negative inputs.
+func mulDivNonNegInt64(a, b, denom int64) int64 {
+	if a <= 0 || b <= 0 || denom <= 0 {
+		return 0
+	}
+	return (a/denom)*b + ((a%denom)*b)/denom
 }

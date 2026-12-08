@@ -296,7 +296,10 @@ func (s *OrderService) verifyOrderCODShippingSupport(
 			return nil, nil, status.Errorf(codes.Unavailable, "COD_AREA_CHECK_UNAVAILABLE: %v", pErr)
 		}
 
-		totalWeight, _ := summarizeOrderParcel(agg.Items)
+		totalWeight, _, wErr := summarizeOrderParcel(agg.Items)
+		if wErr != nil {
+			return nil, nil, wErr
+		}
 		feeResp, err := s.clients.Shipping.CalculateFee(ctx, &shippingv1.CalculateFeeRequest{
 			ShopId:           ord.ShopID,
 			FromProvinceCode: pickup.GetProvinceCode(),

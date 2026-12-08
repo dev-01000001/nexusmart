@@ -525,23 +525,34 @@ func TestPostgresW3B3_AddressChange_RacesBatchShipCancelAndWebhook(t *testing.T)
 		if openErr != nil && !errors.Is(openErr, ErrAddressChangeInProgress) && !errors.Is(openErr, ErrAddressUpdateNotAllowed) {
 			t.Fatalf("open: %v", openErr)
 		}
-		if prepErr != nil || cancelErr != nil || webhookErr != nil {
-			t.Fatalf("prepare=%v cancel=%v webhook=%v", prepErr, cancelErr, webhookErr)
+		if cancelErr != nil && !errors.Is(cancelErr, ErrAddressChangeInProgress) {
+			t.Fatalf("cancel: %v", cancelErr)
+		}
+		if prepErr != nil || webhookErr != nil {
+			t.Fatalf("prepare=%v webhook=%v", prepErr, webhookErr)
 		}
 		if openErr == nil && prep.SkipReason == "" {
 			t.Fatalf("order has both an open address change and an in-flight batch shipment")
 		}
+		// H-13: OpenOrderAddressChange and TransitionOrderStatus(CANCELLED) are mutually exclusive.
+		if openErr == nil && cancelErr == nil {
+			t.Fatalf("H-13 violation: order allowed both open address change and concurrent cancel")
+		}
 		if openErr == nil {
+			if !errors.Is(cancelErr, ErrAddressChangeInProgress) {
+				t.Fatalf("H-13: expected ErrAddressChangeInProgress on cancel while intent open, got %v", cancelErr)
+			}
 			res, err := st.ApplyAddressChangeToOrder(ctx, ApplyAddressChangeParams{
 				ChangeID: opened.Change.ID, OrderID: ordID, ClaimToken: "tok", LeaseDuration: 10 * time.Second, Now: now,
 			})
-			if err != nil || !res.Aborted {
-				t.Fatalf("applying onto a cancelled order must abort: res=%+v err=%v", res, err)
+			if err != nil || res.Aborted {
+				t.Fatalf("applying onto non-cancelled order after blocked cancel failed: res=%+v err=%v", res, err)
 			}
-		}
-		final, err := st.GetOrderWithDetails(ctx, ordID)
-		if err != nil || final.Order.Status != "CANCELLED" || strings.Contains(string(final.Order.ShippingAddressJSON), "2 New") {
-			t.Fatalf("final order status=%s addr=%s err=%v", final.Order.Status, final.Order.ShippingAddressJSON, err)
+		} else {
+			final, err := st.GetOrderWithDetails(ctx, ordID)
+			if err != nil || final.Order.Status != "CANCELLED" || strings.Contains(string(final.Order.ShippingAddressJSON), "2 New") {
+				t.Fatalf("final order status=%s addr=%s err=%v", final.Order.Status, final.Order.ShippingAddressJSON, err)
+			}
 		}
 	}
 }

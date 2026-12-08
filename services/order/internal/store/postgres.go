@@ -123,6 +123,8 @@ func checkoutGroupLookupFromRow(row db.GetCheckoutGroupForIdempotencyRow) *Check
 			ResponseSnapshotJSON: row.ResponseSnapshotJSON,
 			CreatedAt:            row.CreatedAt,
 			UpdatedAt:            row.UpdatedAt,
+			SalesChannel:         row.SalesChannel,
+			StorefrontShopID:     row.StorefrontShopID,
 			RequestHash:          row.RequestHash,
 			RetryIdempotencyKey:  row.RetryIdempotencyKey,
 			RetryFromPaymentID:   row.RetryFromPaymentID,
@@ -627,11 +629,12 @@ func (s *PostgresStore) UpdateGroupPaymentOnRetry(ctx context.Context, params Re
 		return fmt.Errorf("%w: invalid target payment method %q", ErrRetryPrecondition, targetMethod)
 	}
 	switchToCOD := params.SwitchToCOD || statemachine.IsCODMethod(targetMethod)
+	confirmOrders := switchToCOD || params.ConfirmPaymentSucceeded
 
 	alreadyApplied := params.NewPaymentID != ""
 	for _, ord := range orders {
 		expectedStatus := orderv1.OrderStatus_ORDER_STATUS_PENDING
-		if switchToCOD {
+		if confirmOrders {
 			expectedStatus = orderv1.OrderStatus_ORDER_STATUS_CONFIRMED
 		}
 		if ord.PaymentID != params.NewPaymentID ||
@@ -688,7 +691,7 @@ func (s *PostgresStore) UpdateGroupPaymentOnRetry(ctx context.Context, params Re
 			feeBPS = spec.PaymentFeeBPS
 		}
 		orderExpiresAt := params.PaymentExpiresAt
-		if switchToCOD {
+		if confirmOrders {
 			orderExpiresAt = nil
 		}
 
@@ -700,7 +703,7 @@ func (s *PostgresStore) UpdateGroupPaymentOnRetry(ctx context.Context, params Re
 			PaymentFeeVND:    feeVND,
 			PaymentFeeBPS:    feeBPS,
 			PaymentExpiresAt: orderExpiresAt,
-			ConfirmOrder:     switchToCOD,
+			ConfirmOrder:     confirmOrders,
 		})
 		if uErr != nil {
 			if errors.Is(uErr, pgx.ErrNoRows) {
@@ -718,7 +721,11 @@ func (s *PostgresStore) UpdateGroupPaymentOnRetry(ctx context.Context, params Re
 			actorRole = "buyer"
 		}
 
-		if switchToCOD {
+		if confirmOrders {
+			tlNote := fmt.Sprintf("Switched payment method from %s to COD; order confirmed", prevMethod)
+			if !switchToCOD {
+				tlNote = fmt.Sprintf("Replacement payment %s (%s) already succeeded; order confirmed", params.NewPaymentID, targetMethod)
+			}
 			if _, tlErr := q.InsertTimelineEvent(ctx, db.InsertTimelineEventParams{
 				ID:         uuid.NewString(),
 				OrderID:    ord.ID,
@@ -726,9 +733,9 @@ func (s *PostgresStore) UpdateGroupPaymentOnRetry(ctx context.Context, params Re
 				ToStatus:   updated.Status,
 				ActorID:    actorID,
 				ActorRole:  actorRole,
-				Note:       fmt.Sprintf("Switched payment method from %s to COD; order confirmed", prevMethod),
+				Note:       tlNote,
 			}); tlErr != nil {
-				return fmt.Errorf("insert COD switch timeline event: %w", tlErr)
+				return fmt.Errorf("insert retry confirmation timeline event: %w", tlErr)
 			}
 
 			payloadBytes, mErr := json.Marshal(events.OrderConfirmedPayload{
@@ -741,7 +748,7 @@ func (s *PostgresStore) UpdateGroupPaymentOnRetry(ctx context.Context, params Re
 				TotalPayableVND:  updated.TotalPayableVND,
 			})
 			if mErr != nil {
-				return fmt.Errorf("marshal order.confirmed on COD switch: %w", mErr)
+				return fmt.Errorf("marshal order.confirmed on retry confirm: %w", mErr)
 			}
 			if obErr := q.InsertOutboxEvent(ctx, db.InsertOutboxEventParams{
 				ID:          uuid.NewString(),
@@ -750,7 +757,7 @@ func (s *PostgresStore) UpdateGroupPaymentOnRetry(ctx context.Context, params Re
 				Traceparent: params.Traceparent,
 				PayloadJSON: payloadBytes,
 			}); obErr != nil {
-				return fmt.Errorf("insert order.confirmed outbox on COD switch: %w", obErr)
+				return fmt.Errorf("insert order.confirmed outbox on retry confirm: %w", obErr)
 			}
 		} else if prevMethod != targetMethod {
 			if _, tlErr := q.InsertTimelineEvent(ctx, db.InsertTimelineEventParams{
@@ -771,7 +778,7 @@ func (s *PostgresStore) UpdateGroupPaymentOnRetry(ctx context.Context, params Re
 	groupQRCode := params.QRCode
 	groupPayURL := params.PayURL
 	groupExpiresAt := params.PaymentExpiresAt
-	if switchToCOD {
+	if confirmOrders {
 		groupQRURL = ""
 		groupQRCode = ""
 		groupPayURL = ""
@@ -789,7 +796,7 @@ func (s *PostgresStore) UpdateGroupPaymentOnRetry(ctx context.Context, params Re
 		PaymentExpiresAt:       groupExpiresAt,
 		RetryIdempotencyKey:    params.RetryIdempotencyKey,
 		RetryFromPaymentID:     params.ExpectedPaymentID,
-		SetPendingStockConfirm: switchToCOD,
+		SetPendingStockConfirm: confirmOrders,
 	}); err != nil {
 		return fmt.Errorf("update checkout group payment on retry: %w", err)
 	}
@@ -1352,6 +1359,15 @@ func (s *PostgresStore) TransitionOrderStatus(ctx context.Context, params Single
 		if err := checkCancelShipmentGuard(ord, params, now); err != nil {
 			return nil, err
 		}
+		// H-13: Block cancellation while an address change intent is open so UpdateOrderAddress
+		// cannot race with CancelOrder to leave an uncancelled orphan forward shipment.
+		hasOpenChange, err := q.HasOpenOrderAddressChange(ctx, ord.ID)
+		if err != nil {
+			return nil, err
+		}
+		if hasOpenChange {
+			return nil, ErrAddressChangeInProgress
+		}
 
 		if curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING {
 			for _, sib := range siblings {
@@ -1407,6 +1423,15 @@ func (s *PostgresStore) TransitionOrderStatus(ctx context.Context, params Single
 		}
 		if err := checkCancelShipmentGuard(ord, params, now); err != nil {
 			return nil, err
+		}
+		if params.TargetStatus == orderv1.OrderStatus_ORDER_STATUS_CANCELLED {
+			hasOpenChange, err := q.HasOpenOrderAddressChange(ctx, ord.ID)
+			if err != nil {
+				return nil, err
+			}
+			if hasOpenChange {
+				return nil, ErrAddressChangeInProgress
+			}
 		}
 		toCancel = []db.Order{ord}
 	}

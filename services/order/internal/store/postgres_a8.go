@@ -989,15 +989,11 @@ func (s *PostgresStore) FinalizeAddressChangeShipment(ctx context.Context, param
 	note := ""
 
 	switch {
-	case params.PermanentFail:
-		if shippable && liveTracking == "" {
-			if _, err := q.SetOrderShipmentJobFailed(ctx, ord.ID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return nil, err
-			}
-			note = addressShipmentNote(restoring, "failed", "", "")
-		}
-
 	case curStatus == orderv1.OrderStatus_ORDER_STATUS_CANCELLED:
+		// H-13 defense-in-depth: whenever the order is already CANCELLED — even when
+		// params.PermanentFail == true (e.g., an earlier timed-out Step 5 attempt may have
+		// created a live shipment before a retry hit FailedPrecondition/max attempts) — always
+		// flag pending_shipment_cancel = TRUE and signal orphan cancellation.
 		if err := q.SetOrderPendingShipmentCancel(ctx, db.SetOrderPendingShipmentCancelParams{
 			ID:                    ord.ID,
 			PendingShipmentCancel: true,
@@ -1010,6 +1006,14 @@ func (s *PostgresStore) FinalizeAddressChangeShipment(ctx context.Context, param
 			return nil, err
 		}
 		needsOrphanCancel = true
+
+	case params.PermanentFail:
+		if shippable && liveTracking == "" {
+			if _, err := q.SetOrderShipmentJobFailed(ctx, ord.ID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return nil, err
+			}
+			note = addressShipmentNote(restoring, "failed", "", "")
+		}
 
 	case params.Queued && liveTracking != "":
 		recreated = true

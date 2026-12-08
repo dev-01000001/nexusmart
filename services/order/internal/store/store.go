@@ -728,23 +728,24 @@ type RetryOrderFeeSpec struct {
 // RetryPaymentUpdateParams atomically updates payment details (and optionally switches payment method,
 // recalculates seller-borne payment fee, and confirms orders when switching to COD) on a pending group (F5).
 type RetryPaymentUpdateParams struct {
-	CheckoutGroupID     string
-	ExpectedPaymentID   string
-	TargetMethod        string // Optional: empty preserves each order's current online method.
-	NewPaymentID        string
-	PaymentStatus       string
-	QRURL               string
-	QRCode              string
-	PayURL              string
-	PaymentExpiresAt    *time.Time
-	SwitchToCOD         bool
-	OrderFees           []RetryOrderFeeSpec // Optional: omitted keeps existing payment_fee_vnd/bps.
-	ActorID             string
-	ActorRole           string
-	TraceID             string
-	Traceparent         string
-	RetryIdempotencyKey string
-	Now                 time.Time
+	CheckoutGroupID         string
+	ExpectedPaymentID       string
+	TargetMethod            string // Optional: empty preserves each order's current online method.
+	NewPaymentID            string
+	PaymentStatus           string
+	QRURL                   string
+	QRCode                  string
+	PayURL                  string
+	PaymentExpiresAt        *time.Time
+	SwitchToCOD             bool
+	ConfirmPaymentSucceeded bool                // H-15: recovered replacement payment already SUCCEEDED -> confirm orders + set pending_stock_confirm.
+	OrderFees               []RetryOrderFeeSpec // Optional: omitted keeps existing payment_fee_vnd/bps.
+	ActorID                 string
+	ActorRole               string
+	TraceID                 string
+	Traceparent             string
+	RetryIdempotencyKey     string
+	Now                     time.Time
 }
 
 // CancelGroupOrdersParams cancels eligible orders in a checkout group (e.g. CreatePayment failure compensation).

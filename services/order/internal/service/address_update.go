@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"time"
 
@@ -199,7 +200,10 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 		fromProvince, fromWard = fromAddr.GetProvinceCode(), fromAddr.GetWardCode()
 	}
 
-	explicitWeight, fallbackQty := summarizeOrderFeeWeight(agg.Items)
+	explicitWeight, fallbackQty, err := summarizeOrderFeeWeight(agg.Items)
+	if err != nil {
+		return nil, err
+	}
 	// O4: Already-settled COD orders (0-VND COD with payment_status=SUCCEEDED) behave like prepaid:
 	// no COD collection at carrier, fee increases blocked before cancelling shipment, equal/decreases keep totals unchanged.
 	isCOD := isUncollectedCODOrder(agg.Order)
@@ -800,7 +804,10 @@ func (s *OrderService) recreateAddressChangeShipment(
 	if isUncollectedCODOrder(ord) {
 		codAmountVND = ord.TotalPayableVND
 	}
-	totalWeight, itemsSummary := summarizeOrderParcel(freshAgg.Items)
+	totalWeight, itemsSummary, err := summarizeOrderParcel(freshAgg.Items)
+	if err != nil {
+		return err
+	}
 
 	resp, err := s.clients.Shipping.CreateShipment(shipCtx, &shippingv1.CreateShipmentRequest{
 		OrderId:      ord.ID,
@@ -989,18 +996,25 @@ func computeAddressChangeRequestHash(addr *orderv1.OrderAddressSnapshot) string 
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func summarizeOrderFeeWeight(items []db.OrderItem) (explicitWeight int32, fallbackQty int32) {
+func summarizeOrderFeeWeight(items []db.OrderItem) (explicitWeight int32, fallbackQty int32, err error) {
+	var explicitWeight64, fallbackQty64 int64
 	for _, it := range items {
 		if it.Quantity <= 0 {
 			continue
 		}
 		if it.WeightGrams > 0 {
-			explicitWeight += it.WeightGrams * it.Quantity
+			explicitWeight64 += int64(it.WeightGrams) * int64(it.Quantity)
+			if explicitWeight64 > math.MaxInt32 {
+				return 0, 0, status.Error(codes.InvalidArgument, "parcel weight exceeds supported limit")
+			}
 		} else {
-			fallbackQty += it.Quantity
+			fallbackQty64 += int64(it.Quantity)
+			if fallbackQty64 > math.MaxInt32 {
+				return 0, 0, status.Error(codes.InvalidArgument, "parcel item quantity exceeds supported limit")
+			}
 		}
 	}
-	return explicitWeight, fallbackQty
+	return int32(explicitWeight64), int32(fallbackQty64), nil
 }
 
 // validateCODCeilingForAddressChange applies the COD ceiling used at checkout to the checkout group's remaining total
