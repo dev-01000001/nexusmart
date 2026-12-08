@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/storage"
 	"github.com/nexusmart/core/services/gateway/internal/config"
@@ -89,6 +90,28 @@ func (h *handler) handleSellerUploadMedia(w http.ResponseWriter, req *http.Reque
 	if _, err := uuid.Parse(shopID); err != nil {
 		httpx.WriteError(w, req, http.StatusForbidden, "PERMISSION_DENIED", "seller shop context is invalid")
 		return
+	}
+
+	// SECURITY (M-02): Verify live shop status so owners of SUSPENDED shops cannot re-login and
+	// upload arbitrary public media assets to S3 under /media/shops/<suspended_shop_id>/.
+	if h.clients != nil && h.clients.User != nil {
+		shopCtx, shopCancel := h.clients.OutgoingContext(req.Context())
+		shopResp, shopErr := h.clients.User.GetShop(shopCtx, &userv1.GetShopRequest{ShopId: shopID})
+		shopCancel()
+		if shopErr != nil {
+			httpx.WriteGRPCError(w, req, shopErr)
+			return
+		}
+		switch shopResp.GetShop().GetStatus() {
+		case userv1.ShopStatus_SHOP_STATUS_ACTIVE:
+			// allowed
+		case userv1.ShopStatus_SHOP_STATUS_SUSPENDED:
+			httpx.WriteError(w, req, http.StatusConflict, "SHOP_SUSPENDED", "suspended shop cannot upload media")
+			return
+		default:
+			httpx.WriteError(w, req, http.StatusForbidden, "PERMISSION_DENIED", "shop is not active")
+			return
+		}
 	}
 
 	if req.ContentLength > mediaMaxUploadBytes {

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -671,20 +670,14 @@ func (h *assistantHandler) handleAdminListSupportTickets(w http.ResponseWriter, 
 	}
 
 	q := r.URL.Query()
-	page := int32(1)
-	if raw := strings.TrimSpace(q.Get("page")); raw != "" {
-		if v, err := strconv.Atoi(raw); err == nil && v >= 1 {
-			page = int32(v)
-		}
+	page, pageSize, err := httpx.ParsePagination(r)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+		return
 	}
-	pageSize := int32(20)
-	if raw := strings.TrimSpace(q.Get("page_size")); raw != "" {
-		if v, err := strconv.Atoi(raw); err == nil && v >= 1 {
-			if v > 100 {
-				v = 100
-			}
-			pageSize = int32(v)
-		}
+	if page > 1000 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "page exceeds maximum allowed value (1000)")
+		return
 	}
 
 	ctx, cancel := h.outgoingCtx(r.Context())

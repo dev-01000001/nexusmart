@@ -98,6 +98,10 @@ func NewSSEProxy(paymentHTTPURL string, log *slog.Logger) (http.Handler, error) 
 			if rewritten == "" {
 				rewritten = "/"
 			}
+			// Defense-in-depth (L7): preserve explicit normalized path strictly under /payments/{id}/events.
+			if parts := strings.Split(strings.Trim(rewritten, "/"), "/"); len(parts) == 3 && parts[0] == "payments" && parts[2] == "events" {
+				rewritten = "/payments/" + url.PathEscape(parts[1]) + "/events"
+			}
 			pr.Out.URL.Path = rewritten
 			pr.Out.URL.RawPath = ""
 			pr.Out.URL.RawQuery = pr.In.URL.RawQuery

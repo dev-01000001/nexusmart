@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -30,6 +31,7 @@ type Dependencies struct {
 	RateLimitUserPerMin              int
 	RateLimitFlashPerMin             int
 	RateLimitAuthPerMin              int
+	RateLimitLoginPerMin             int
 	RateLimitPasswordChangePer15Min  int
 	RateLimitBankOTPPerMin           int
 	RateLimitPhoneOTPPerMin          int
@@ -65,6 +67,8 @@ type handler struct {
 	mediaStore                       storage.Store
 	mediaStorageTimeout              time.Duration
 }
+
+var safePaymentSSEIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // New constructs the complete API Gateway HTTP router matching docs/contracts.md Section 4.
 func New(deps Dependencies) http.Handler {
@@ -131,12 +135,21 @@ func New(deps Dependencies) http.Handler {
 				httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "payment SSE proxy not configured")
 				return
 			}
-			// Enforce object-level ownership before streaming payment events.
+			paymentID := strings.TrimSpace(chi.URLParam(req, "id"))
+			if !safePaymentSSEIDPattern.MatchString(paymentID) {
+				httpx.WriteError(w, req, http.StatusBadRequest, "INVALID_ARGUMENT", "payment id format is invalid")
+				return
+			}
+			// Enforce object-level ownership before streaming payment events (fail closed if client is missing).
 			claims, _ := auth.ClaimsFromContext(req.Context())
-			if !canAdminReadPayment(claims) && deps.Clients != nil && deps.Clients.Payment != nil {
+			if !canAdminReadPayment(claims) {
+				if deps.Clients == nil || deps.Clients.Payment == nil {
+					httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "payment verification service unavailable")
+					return
+				}
 				outCtx, cancel := deps.Clients.OutgoingContext(req.Context())
 				getResp, err := deps.Clients.Payment.GetPayment(outCtx, &paymentv1.GetPaymentRequest{
-					PaymentId: chi.URLParam(req, "id"),
+					PaymentId: paymentID,
 				})
 				cancel()
 				if err != nil {
@@ -189,11 +202,18 @@ func New(deps Dependencies) http.Handler {
 			api.Use(middleware.RateLimitByIP(deps.RateLimiter, deps.RateLimitIPPerMin, deps.Logger, deps.TrustedProxies, deps.RateLimitBFFPerMin))
 
 			// --- Public routes ---
-			api.Post("/auth/register", h.handleRegister)
-			api.Post("/auth/verify-otp", h.handleVerifyOTP)
-			api.Post("/auth/resend-otp", h.handleResendOTP)
-			api.Post("/auth/login", h.handleLogin)
-			api.Post("/auth/refresh", h.handleRefreshToken)
+			loginLimit := deps.RateLimitLoginPerMin
+			if loginLimit <= 0 {
+				loginLimit = 30
+			}
+			api.Group(func(authPublic chi.Router) {
+				authPublic.Use(middleware.RateLimitAuth(deps.RateLimiter, loginLimit, deps.Logger, deps.TrustedProxies))
+				authPublic.Post("/auth/register", h.handleRegister)
+				authPublic.Post("/auth/verify-otp", h.handleVerifyOTP)
+				authPublic.Post("/auth/resend-otp", h.handleResendOTP)
+				authPublic.Post("/auth/login", h.handleLogin)
+				authPublic.Post("/auth/refresh", h.handleRefreshToken)
+			})
 
 			api.Group(func(authTight chi.Router) {
 				authTight.Use(middleware.RateLimitAuth(deps.RateLimiter, deps.RateLimitAuthPerMin, deps.Logger, deps.TrustedProxies))
