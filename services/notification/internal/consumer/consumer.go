@@ -20,7 +20,10 @@ import (
 	otelcodes "go.opentelemetry.io/otel/codes"
 )
 
-var rawOTPFieldPattern = regexp.MustCompile(`(?i)("otp"\s*:\s*)(?:"[^"]*"|\d+)`)
+var (
+	rawOTPFieldPattern       = regexp.MustCompile(`(?i)("otp"\s*:\s*)(?:"[^"]*"?|\d+)`)
+	rawSensitiveFieldPattern = regexp.MustCompile(`(?i)("(?:reset_token|preview|account_number|new_email|old_email|full_name)"\s*:\s*)(?:"[^"]*"?|\d+)`)
+)
 
 // EventProcessor processes a decoded canonical event.
 type EventProcessor interface {
@@ -357,11 +360,23 @@ var sensitivePayloadFields = map[string]struct{}{
 	"recipient_phone": {},
 	"phone":           {},
 	"recipient_name":  {},
+	"preview":         {},
+	"new_email":       {},
+	"old_email":       {},
+	"full_name":       {},
+	"sender_name":     {},
 }
 
 func isSensitiveSubject(subject string) bool {
 	switch strings.TrimSpace(subject) {
-	case "user.password_reset_requested", "user.registered", "user.shop_bank_account_otp", "user.phone_otp_requested", "order.address_updated":
+	case "user.password_reset_requested",
+		"user.registered",
+		"user.shop_bank_account_otp",
+		"user.phone_otp_requested",
+		"user.email_otp_requested",
+		"user.email_changed",
+		"chat.message_created",
+		"order.address_updated":
 		return true
 	default:
 		return false
@@ -369,7 +384,7 @@ func isSensitiveSubject(subject string) bool {
 }
 
 // sanitizeDLQPayload redacts secret tokens and recipient PII (e.g. reset_token, otp, account_number,
-// street_address, phone, email, full_name) before persisting to dead_letter_events or NEXUSMART_DLQ.
+// street_address, phone, email, full_name, chat preview) before persisting to dead_letter_events or NEXUSMART_DLQ.
 func sanitizeDLQPayload(subject string, raw []byte) []byte {
 	var decoded any
 	if err := json.Unmarshal(raw, &decoded); err == nil {
@@ -383,6 +398,7 @@ func sanitizeDLQPayload(subject string, raw []byte) []byte {
 		return []byte(`{"redacted":true}`)
 	}
 	scrubbed := rawOTPFieldPattern.ReplaceAllString(string(raw), `${1}"[REDACTED]"`)
+	scrubbed = rawSensitiveFieldPattern.ReplaceAllString(scrubbed, `${1}"[REDACTED]"`)
 	return []byte(logger.ScrubSecrets(scrubbed))
 }
 
