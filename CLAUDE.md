@@ -54,7 +54,7 @@ Chủ dự án yêu cầu (2026-11-21): tối ưu swarm, chạy nhiều swarm c�
 
 - `services/<tên>`: 13 service — 11 Go (`gateway`, `user`, `product`, `cart`, `promotion`, `order`, `shipping`, `notification`, `search`, `chat`, `assistant`) và 2 Rust (`payment`, `aiops`).
 - `proto/`, `gen/go`: hợp đồng Protobuf (`proto/nexusmart/<domain>/v1/`, 11 miền) và code Go sinh tự động (có commit).
-- `pkg/common`: module Go dùng chung (`env`, `logger`, `telemetry`, `metrics`, `auth`, `jetstream`, `secretbox`, `textnorm`).
+- `pkg/common`: module Go dùng chung (`env`, `logger`, `telemetry`, `metrics`, `auth`, `jetstream`, `secretbox`, `textnorm`, `storage`, `moderation` — engine so khớp từ khoá cấm E9 dùng chung cho product và chat).
 - `tests/e2e` và `tests/e2e-web`: bộ E2E Go (backend) và Node 24 (web BFF) chạy trong network compose.
 - `web/`: Next.js 15 App Router (Node 24 standalone) gồm 4 route group — `(shop)` (chỉ trang giới thiệu nền tảng + danh sách cửa hàng + xác thực + redirect 308; **không còn sàn chung**), `(site)/s/[host]` (toàn bộ mua hàng theo từng website cửa hàng độc lập); URL slug tiếng Anh (`/cart`, `/checkout`, `/seller/products`…), URL tiếng Việt cũ 308 qua `web/src/lib/legacyPaths.ts`; chữ theo `.agents/briefs/thuat-ngu-chuan/glossary.md`, `(seller)` và `(admin)` trên host gốc; nối backend thật qua 219 BFF route tường minh (`/api/*`).
 - `docs/`: đặc tả, hợp đồng (`docs/contracts.md`), hướng dẫn nâng cấp (`docs/UPGRADE_FROM_PHASE_0B.md`), báo cáo nghiệm thu và `docs/adr/`.
