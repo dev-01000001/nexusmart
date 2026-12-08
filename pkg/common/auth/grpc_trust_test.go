@@ -422,6 +422,10 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.assistant.v1.AssistantService/SubmitFeedback",
 		"/nexusmart.assistant.v1.AssistantService/ListHandoffTickets",
 		"/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket",
+		"/nexusmart.assistant.v1.AssistantService/GetShopSettings",
+		"/nexusmart.assistant.v1.AssistantService/UpdateShopSettings",
+		"/nexusmart.assistant.v1.AssistantService/RecordReplySuggestionFeedback",
+		"/nexusmart.assistant.v1.AssistantService/GetReplySuggestionStats",
 	}
 	expectedPublicRPCs := []string{
 		"/nexusmart.user.v1.UserService/Register",

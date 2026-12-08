@@ -540,6 +540,145 @@ func (s *PGStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicke
 	return &t, nil
 }
 
+func (s *PGStore) GetShopAssistantSettings(ctx context.Context, shopID string) (ShopAssistantSettings, error) {
+	shopID = strings.TrimSpace(shopID)
+	var out ShopAssistantSettings
+	err := s.pool.QueryRow(ctx, `
+		SELECT shop_id, suggest_reply_enabled, updated_at
+		FROM assistant_shop_settings
+		WHERE shop_id = $1
+	`, shopID).Scan(&out.ShopID, &out.SuggestReplyEnabled, &out.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ShopAssistantSettings{
+				ShopID:              shopID,
+				SuggestReplyEnabled: true,
+			}, nil
+		}
+		return ShopAssistantSettings{}, fmt.Errorf("get shop assistant settings: %w", err)
+	}
+	return out, nil
+}
+
+func (s *PGStore) UpsertShopAssistantSettings(ctx context.Context, settings ShopAssistantSettings) (ShopAssistantSettings, error) {
+	settings.ShopID = strings.TrimSpace(settings.ShopID)
+	if settings.UpdatedAt.IsZero() {
+		settings.UpdatedAt = time.Now().UTC()
+	} else {
+		settings.UpdatedAt = settings.UpdatedAt.UTC()
+	}
+	var out ShopAssistantSettings
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO assistant_shop_settings (shop_id, suggest_reply_enabled, updated_at)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (shop_id) DO UPDATE SET
+			suggest_reply_enabled = EXCLUDED.suggest_reply_enabled,
+			updated_at = EXCLUDED.updated_at
+		RETURNING shop_id, suggest_reply_enabled, updated_at
+	`, settings.ShopID, settings.SuggestReplyEnabled, settings.UpdatedAt).Scan(
+		&out.ShopID, &out.SuggestReplyEnabled, &out.UpdatedAt,
+	)
+	if err != nil {
+		return ShopAssistantSettings{}, fmt.Errorf("upsert shop assistant settings: %w", err)
+	}
+	return out, nil
+}
+
+func (s *PGStore) SaveReplySuggestion(ctx context.Context, rec ReplySuggestionRecord) error {
+	if rec.ID == "" {
+		rec.ID = uuid.NewString()
+	}
+	if rec.CreatedAt.IsZero() {
+		rec.CreatedAt = time.Now().UTC()
+	} else {
+		rec.CreatedAt = rec.CreatedAt.UTC()
+	}
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO assistant_reply_suggestions (
+			id, shop_id, user_id, conversation_id, suggestion_count,
+			outcome, selected_option_id, created_at, decided_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	`, rec.ID, rec.ShopID, rec.UserID, rec.ConversationID, rec.SuggestionCount,
+		rec.Outcome, rec.SelectedOptionID, rec.CreatedAt, rec.DecidedAt)
+	if err != nil {
+		return fmt.Errorf("save reply suggestion: %w", err)
+	}
+	return nil
+}
+
+func (s *PGStore) RecordReplySuggestionOutcome(ctx context.Context, id, shopID, outcome, selectedOptionID string, decidedAt time.Time) (ReplySuggestionRecord, bool, error) {
+	id = strings.TrimSpace(id)
+	shopID = strings.TrimSpace(shopID)
+	ts := decidedAt.UTC()
+	if ts.IsZero() {
+		ts = time.Now().UTC()
+	}
+
+	var rec ReplySuggestionRecord
+	err := s.pool.QueryRow(ctx, `
+		UPDATE assistant_reply_suggestions
+		SET outcome = $2, selected_option_id = $3, decided_at = $4
+		WHERE id = $1 AND shop_id = $5 AND outcome = ''
+		RETURNING id, shop_id, user_id, conversation_id, suggestion_count,
+		          outcome, selected_option_id, created_at, decided_at
+	`, id, outcome, selectedOptionID, ts, shopID).Scan(
+		&rec.ID, &rec.ShopID, &rec.UserID, &rec.ConversationID, &rec.SuggestionCount,
+		&rec.Outcome, &rec.SelectedOptionID, &rec.CreatedAt, &rec.DecidedAt,
+	)
+	if err == nil {
+		return rec, false, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return ReplySuggestionRecord{}, false, fmt.Errorf("record reply suggestion outcome: %w", err)
+	}
+
+	err = s.pool.QueryRow(ctx, `
+		SELECT id, shop_id, user_id, conversation_id, suggestion_count,
+		       outcome, selected_option_id, created_at, decided_at
+		FROM assistant_reply_suggestions
+		WHERE id = $1
+	`, id).Scan(
+		&rec.ID, &rec.ShopID, &rec.UserID, &rec.ConversationID, &rec.SuggestionCount,
+		&rec.Outcome, &rec.SelectedOptionID, &rec.CreatedAt, &rec.DecidedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ReplySuggestionRecord{}, false, ErrNotFound
+		}
+		return ReplySuggestionRecord{}, false, fmt.Errorf("load reply suggestion: %w", err)
+	}
+	if rec.ShopID != shopID {
+		return ReplySuggestionRecord{}, false, ErrReplySuggestionOwnershipMismatch
+	}
+	return rec, true, nil
+}
+
+func (s *PGStore) GetReplySuggestionStats(ctx context.Context, shopID string, since *time.Time) (ReplySuggestionStats, error) {
+	shopID = strings.TrimSpace(shopID)
+	var sinceArg any
+	if since != nil {
+		sinceArg = since.UTC()
+	}
+	stats := ReplySuggestionStats{ShopID: shopID}
+	err := s.pool.QueryRow(ctx, `
+		SELECT
+			COUNT(*)::BIGINT,
+			COUNT(*) FILTER (WHERE outcome = 'accepted')::BIGINT,
+			COUNT(*) FILTER (WHERE outcome = 'edited')::BIGINT,
+			COUNT(*) FILTER (WHERE outcome = 'dismissed')::BIGINT
+		FROM assistant_reply_suggestions
+		WHERE shop_id = $1 AND ($2::TIMESTAMPTZ IS NULL OR created_at >= $2)
+	`, shopID, sinceArg).Scan(
+		&stats.TotalSuggestions, &stats.AcceptedCount, &stats.EditedCount, &stats.DismissedCount,
+	)
+	if err != nil {
+		return ReplySuggestionStats{}, fmt.Errorf("get reply suggestion stats: %w", err)
+	}
+	stats.AdoptionRatePct = computeAdoptionRatePct(stats.TotalSuggestions, stats.AcceptedCount, stats.EditedCount)
+	return stats, nil
+}
+
 func (s *PGStore) SaveUsageLog(ctx context.Context, log UsageLog) error {
 	if log.ID == "" {
 		log.ID = uuid.NewString()

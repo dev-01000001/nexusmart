@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -14,6 +15,7 @@ import (
 	"github.com/nexusmart/core/services/assistant/internal/llm"
 	"github.com/nexusmart/core/services/assistant/internal/policy"
 	"github.com/nexusmart/core/services/assistant/internal/retriever"
+	"github.com/nexusmart/core/services/assistant/internal/store"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
 )
 
@@ -433,11 +435,44 @@ type ReplySuggestion struct {
 
 // SuggestReplyResult is returned by Service.SuggestReply (UC-AI10).
 type SuggestReplyResult struct {
+	SuggestionID      string            `json:"suggestion_id,omitempty"`
 	Suggestions       []ReplySuggestion `json:"suggestions"`
 	NeedsMoreInfo     bool              `json:"needs_more_info"`
 	InjectionDetected bool              `json:"injection_detected"`
 	AIGenerated       bool              `json:"ai_generated"`
 	Usage             llm.Usage         `json:"usage"`
+}
+
+// ShopSettingsResult holds per-shop AI assistant settings (UC-AI10).
+type ShopSettingsResult struct {
+	ShopID              string    `json:"shop_id"`
+	SuggestReplyEnabled bool      `json:"suggest_reply_enabled"`
+	UpdatedAt           time.Time `json:"updated_at,omitempty"`
+}
+
+// ReplySuggestionFeedbackRequest records how a seller used a reply suggestion batch (UC-AI10).
+type ReplySuggestionFeedbackRequest struct {
+	SuggestionID     string `json:"suggestion_id"`
+	Outcome          string `json:"outcome"`
+	SelectedOptionID string `json:"selected_option_id"`
+}
+
+// ReplySuggestionFeedbackResult confirms an idempotent seller reply suggestion feedback write.
+type ReplySuggestionFeedbackResult struct {
+	OK              bool   `json:"ok"`
+	SuggestionID    string `json:"suggestion_id"`
+	Outcome         string `json:"outcome"`
+	AlreadyRecorded bool   `json:"already_recorded"`
+}
+
+// ReplySuggestionStatsResult reports per-shop reply suggestion adoption metrics (UC-AI10).
+type ReplySuggestionStatsResult struct {
+	ShopID           string  `json:"shop_id"`
+	TotalSuggestions int64   `json:"total_suggestions"`
+	AcceptedCount    int64   `json:"accepted_count"`
+	EditedCount      int64   `json:"edited_count"`
+	DismissedCount   int64   `json:"dismissed_count"`
+	AdoptionRatePct  float64 `json:"adoption_rate_pct"`
 }
 
 // SuggestReply drafts 1-3 safe Vietnamese reply suggestions for a seller while defending
@@ -449,6 +484,21 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 	}
 	if !strings.EqualFold(cc.UserRole, "seller") || strings.TrimSpace(cc.SellerShopID) == "" {
 		return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Chỉ người bán đã xác thực cửa hàng mới có quyền sử dụng tính năng gợi ý trả lời.", 0)
+	}
+
+	if s.store != nil {
+		settings, err := s.store.GetShopAssistantSettings(ctx, cc.SellerShopID)
+		if err != nil {
+			return nil, fmt.Errorf("load shop assistant settings: %w", err)
+		}
+		if !settings.SuggestReplyEnabled {
+			return nil, newDomainErr(
+				ErrFailedPrecondition,
+				"SUGGEST_REPLY_DISABLED",
+				"Tính năng gợi ý trả lời AI đang tạm tắt cho cửa hàng này. Vui lòng bật lại trong Cài đặt Kênh Người Bán.",
+				0,
+			)
+		}
 	}
 
 	subject := s.subjectKey(cc, "")
@@ -741,16 +791,174 @@ QUY TẮC BẮT BUỘC:
 		safeSuggestions = defaultSafeReplySuggestions()
 	}
 
+	suggestionID := uuid.NewString()
+	if s.store != nil {
+		if saveErr := s.store.SaveReplySuggestion(ctx, store.ReplySuggestionRecord{
+			ID:              suggestionID,
+			ShopID:          cc.SellerShopID,
+			UserID:          cc.UserID,
+			ConversationID:  strings.TrimSpace(req.ConversationID),
+			SuggestionCount: len(safeSuggestions),
+			CreatedAt:       s.now().UTC(),
+		}); saveErr != nil {
+			s.logger.WarnContext(ctx, "failed to persist reply suggestion record",
+				slog.String("shop_id", cc.SellerShopID),
+				slog.String("suggestion_id", suggestionID),
+				slog.String("error", saveErr.Error()),
+			)
+		}
+	}
+
 	s.reconcileQuota(ctx, subject, estimatedTokens, resp.Usage)
 	quotaReconciled = true
 	s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "suggest_reply", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "")
 
 	return &SuggestReplyResult{
+		SuggestionID:      suggestionID,
 		Suggestions:       safeSuggestions,
 		NeedsMoreInfo:     needsMoreInfo,
 		InjectionDetected: injectionDetected,
 		AIGenerated:       true,
 		Usage:             resp.Usage,
+	}, nil
+}
+
+func requireVerifiedSeller(cc tools.CallContext) error {
+	if strings.TrimSpace(cc.RawBearer) == "" || strings.TrimSpace(cc.UserID) == "" {
+		return newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", "Bạn cần đăng nhập để thực hiện thao tác này.", 0)
+	}
+	if !strings.EqualFold(cc.UserRole, "seller") || strings.TrimSpace(cc.SellerShopID) == "" {
+		return newDomainErr(ErrForbidden, "FORBIDDEN", "Chỉ chủ cửa hàng đã xác thực mới có quyền truy cập cài đặt và thống kê gợi ý trả lời AI.", 0)
+	}
+	return nil
+}
+
+// GetShopSettings returns the verified shop's AI assistant settings (suggest_reply_enabled defaults to true).
+func (s *Service) GetShopSettings(ctx context.Context, cc tools.CallContext) (*ShopSettingsResult, error) {
+	if err := requireVerifiedSeller(cc); err != nil {
+		return nil, err
+	}
+	if s.store == nil {
+		return &ShopSettingsResult{
+			ShopID:              cc.SellerShopID,
+			SuggestReplyEnabled: true,
+		}, nil
+	}
+	st, err := s.store.GetShopAssistantSettings(ctx, cc.SellerShopID)
+	if err != nil {
+		return nil, fmt.Errorf("get shop assistant settings: %w", err)
+	}
+	return &ShopSettingsResult{
+		ShopID:              st.ShopID,
+		SuggestReplyEnabled: st.SuggestReplyEnabled,
+		UpdatedAt:           st.UpdatedAt,
+	}, nil
+}
+
+// UpdateShopSettings updates the verified shop's suggest_reply_enabled toggle (shop_id from verified claims only).
+func (s *Service) UpdateShopSettings(ctx context.Context, cc tools.CallContext, suggestReplyEnabled bool) (*ShopSettingsResult, error) {
+	if err := requireVerifiedSeller(cc); err != nil {
+		return nil, err
+	}
+	now := s.now().UTC()
+	if s.store == nil {
+		return &ShopSettingsResult{
+			ShopID:              cc.SellerShopID,
+			SuggestReplyEnabled: suggestReplyEnabled,
+			UpdatedAt:           now,
+		}, nil
+	}
+	saved, err := s.store.UpsertShopAssistantSettings(ctx, store.ShopAssistantSettings{
+		ShopID:              cc.SellerShopID,
+		SuggestReplyEnabled: suggestReplyEnabled,
+		UpdatedAt:           now,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("update shop assistant settings: %w", err)
+	}
+	return &ShopSettingsResult{
+		ShopID:              saved.ShopID,
+		SuggestReplyEnabled: saved.SuggestReplyEnabled,
+		UpdatedAt:           saved.UpdatedAt,
+	}, nil
+}
+
+// RecordReplySuggestionFeedback idempotently records whether the owning shop accepted, edited,
+// or dismissed a reply suggestion batch and increments the Prometheus outcome counter once.
+func (s *Service) RecordReplySuggestionFeedback(ctx context.Context, cc tools.CallContext, req ReplySuggestionFeedbackRequest) (*ReplySuggestionFeedbackResult, error) {
+	if err := requireVerifiedSeller(cc); err != nil {
+		return nil, err
+	}
+	suggestionID := strings.TrimSpace(req.SuggestionID)
+	if suggestionID == "" || uuid.Validate(suggestionID) != nil {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Mã gợi ý trả lời không hợp lệ.", 0)
+	}
+	outcome := strings.ToLower(strings.TrimSpace(req.Outcome))
+	switch outcome {
+	case "accepted", "edited", "dismissed":
+	default:
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Kết quả phản hồi phải là accepted, edited hoặc dismissed.", 0)
+	}
+	selectedOptionID := strings.TrimSpace(req.SelectedOptionID)
+	if len(selectedOptionID) > 32 {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Mã phương án gợi ý không hợp lệ.", 0)
+	}
+	if outcome == "dismissed" {
+		selectedOptionID = ""
+	}
+	if s.store == nil {
+		return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy gợi ý trả lời.", 0)
+	}
+
+	rec, alreadyRecorded, err := s.store.RecordReplySuggestionOutcome(ctx, suggestionID, cc.SellerShopID, outcome, selectedOptionID, s.now().UTC())
+	if err != nil {
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy gợi ý trả lời.", 0)
+		case errors.Is(err, store.ErrReplySuggestionOwnershipMismatch):
+			return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền ghi nhận phản hồi cho gợi ý của cửa hàng khác.", 0)
+		default:
+			return nil, fmt.Errorf("record reply suggestion outcome: %w", err)
+		}
+	}
+	if !alreadyRecorded {
+		s.metrics.IncReplySuggestionOutcome(rec.Outcome)
+	}
+	return &ReplySuggestionFeedbackResult{
+		OK:              true,
+		SuggestionID:    rec.ID,
+		Outcome:         rec.Outcome,
+		AlreadyRecorded: alreadyRecorded,
+	}, nil
+}
+
+// GetReplySuggestionStats returns reply suggestion adoption metrics scoped to the verified shop.
+func (s *Service) GetReplySuggestionStats(ctx context.Context, cc tools.CallContext, days int32) (*ReplySuggestionStatsResult, error) {
+	if err := requireVerifiedSeller(cc); err != nil {
+		return nil, err
+	}
+	if days < 0 || days > 365 {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Tham số days phải nằm trong khoảng 0 đến 365.", 0)
+	}
+	if s.store == nil {
+		return &ReplySuggestionStatsResult{ShopID: cc.SellerShopID}, nil
+	}
+	var since *time.Time
+	if days > 0 {
+		t := s.now().UTC().Add(-time.Duration(days) * 24 * time.Hour)
+		since = &t
+	}
+	stats, err := s.store.GetReplySuggestionStats(ctx, cc.SellerShopID, since)
+	if err != nil {
+		return nil, fmt.Errorf("get reply suggestion stats: %w", err)
+	}
+	return &ReplySuggestionStatsResult{
+		ShopID:           stats.ShopID,
+		TotalSuggestions: stats.TotalSuggestions,
+		AcceptedCount:    stats.AcceptedCount,
+		EditedCount:      stats.EditedCount,
+		DismissedCount:   stats.DismissedCount,
+		AdoptionRatePct:  stats.AdoptionRatePct,
 	}, nil
 }
 

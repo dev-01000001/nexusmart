@@ -26,6 +26,10 @@ type AssistantBackend interface {
 	SubmitFeedback(ctx context.Context, userID string, req service.FeedbackRequest) error
 	ListHandoffTickets(ctx context.Context, filter service.ListHandoffTicketsFilter) (*service.ListHandoffTicketsResult, error)
 	UpdateHandoffTicket(ctx context.Context, actorID string, req service.UpdateHandoffTicketRequest) (*service.HandoffTicketRecord, error)
+	GetShopSettings(ctx context.Context, cc tools.CallContext) (*service.ShopSettingsResult, error)
+	UpdateShopSettings(ctx context.Context, cc tools.CallContext, suggestReplyEnabled bool) (*service.ShopSettingsResult, error)
+	RecordReplySuggestionFeedback(ctx context.Context, cc tools.CallContext, req service.ReplySuggestionFeedbackRequest) (*service.ReplySuggestionFeedbackResult, error)
+	GetReplySuggestionStats(ctx context.Context, cc tools.CallContext, days int32) (*service.ReplySuggestionStatsResult, error)
 }
 
 // Server implements assistantv1.AssistantServiceServer.
@@ -166,6 +170,7 @@ func (s *Server) SuggestReply(ctx context.Context, req *assistantv1.SuggestReply
 		InjectionDetected: res.InjectionDetected,
 		AiGenerated:       res.AIGenerated,
 		Usage:             toProtoUsage(res.Usage),
+		SuggestionId:      res.SuggestionID,
 	}, nil
 }
 
@@ -282,6 +287,110 @@ func (s *Server) UpdateHandoffTicket(ctx context.Context, req *assistantv1.Updat
 	}, nil
 }
 
+func (s *Server) GetShopSettings(ctx context.Context, _ *assistantv1.GetShopSettingsRequest) (*assistantv1.GetShopSettingsResponse, error) {
+	cc, err := requireAuthCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.svc.GetShopSettings(ctx, cc)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &assistantv1.GetShopSettingsResponse{
+		ShopId:              res.ShopID,
+		SuggestReplyEnabled: res.SuggestReplyEnabled,
+	}
+	if !res.UpdatedAt.IsZero() {
+		out.UpdatedAt = timestamppb.New(res.UpdatedAt)
+	}
+	return out, nil
+}
+
+func (s *Server) UpdateShopSettings(ctx context.Context, req *assistantv1.UpdateShopSettingsRequest) (*assistantv1.UpdateShopSettingsResponse, error) {
+	cc, err := requireAuthCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.svc.UpdateShopSettings(ctx, cc, req.GetSuggestReplyEnabled())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &assistantv1.UpdateShopSettingsResponse{
+		ShopId:              res.ShopID,
+		SuggestReplyEnabled: res.SuggestReplyEnabled,
+	}
+	if !res.UpdatedAt.IsZero() {
+		out.UpdatedAt = timestamppb.New(res.UpdatedAt)
+	}
+	return out, nil
+}
+
+func (s *Server) RecordReplySuggestionFeedback(ctx context.Context, req *assistantv1.RecordReplySuggestionFeedbackRequest) (*assistantv1.RecordReplySuggestionFeedbackResponse, error) {
+	cc, err := requireAuthCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.svc.RecordReplySuggestionFeedback(ctx, cc, service.ReplySuggestionFeedbackRequest{
+		SuggestionID:     req.GetSuggestionId(),
+		Outcome:          protoOutcomeToString(req.GetOutcome()),
+		SelectedOptionID: req.GetSelectedOptionId(),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.RecordReplySuggestionFeedbackResponse{
+		Ok:              res.OK,
+		SuggestionId:    res.SuggestionID,
+		Outcome:         stringToProtoOutcome(res.Outcome),
+		AlreadyRecorded: res.AlreadyRecorded,
+	}, nil
+}
+
+func (s *Server) GetReplySuggestionStats(ctx context.Context, req *assistantv1.GetReplySuggestionStatsRequest) (*assistantv1.GetReplySuggestionStatsResponse, error) {
+	cc, err := requireAuthCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.svc.GetReplySuggestionStats(ctx, cc, req.GetDays())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.GetReplySuggestionStatsResponse{
+		ShopId:           res.ShopID,
+		TotalSuggestions: res.TotalSuggestions,
+		AcceptedCount:    res.AcceptedCount,
+		EditedCount:      res.EditedCount,
+		DismissedCount:   res.DismissedCount,
+		AdoptionRatePct:  res.AdoptionRatePct,
+	}, nil
+}
+
+func protoOutcomeToString(o assistantv1.ReplySuggestionOutcome) string {
+	switch o {
+	case assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_ACCEPTED:
+		return "accepted"
+	case assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_EDITED:
+		return "edited"
+	case assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_DISMISSED:
+		return "dismissed"
+	default:
+		return ""
+	}
+}
+
+func stringToProtoOutcome(s string) assistantv1.ReplySuggestionOutcome {
+	switch s {
+	case "accepted":
+		return assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_ACCEPTED
+	case "edited":
+		return assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_EDITED
+	case "dismissed":
+		return assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_DISMISSED
+	default:
+		return assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_UNSPECIFIED
+	}
+}
+
 // requireAuthCallContext extracts verified JWT claims & raw Bearer token ONLY from
 // auth.ClaimsFromContext / auth.RawTokenFromContext (never plain gRPC metadata).
 func requireAuthCallContext(ctx context.Context) (tools.CallContext, error) {
@@ -313,6 +422,8 @@ func mapError(err error) error {
 		return status.Error(codes.ResourceExhausted, err.Error())
 	case errors.Is(err, service.ErrNotFound):
 		return status.Error(codes.NotFound, err.Error())
+	case errors.Is(err, service.ErrFailedPrecondition):
+		return status.Error(codes.FailedPrecondition, err.Error())
 	default:
 		return status.Error(codes.Internal, "internal assistant error")
 	}

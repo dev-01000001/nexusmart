@@ -106,6 +106,58 @@ message SuggestReplyResponse {
   bool injection_detected = 3;
   bool ai_generated = 4;
   UsageMetrics usage = 5;
+  string suggestion_id = 6;
+}
+
+message GetShopSettingsRequest {}
+
+message GetShopSettingsResponse {
+  string shop_id = 1;
+  bool suggest_reply_enabled = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message UpdateShopSettingsRequest {
+  bool suggest_reply_enabled = 1;
+}
+
+message UpdateShopSettingsResponse {
+  string shop_id = 1;
+  bool suggest_reply_enabled = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+enum ReplySuggestionOutcome {
+  REPLY_SUGGESTION_OUTCOME_UNSPECIFIED = 0;
+  REPLY_SUGGESTION_OUTCOME_ACCEPTED = 1;
+  REPLY_SUGGESTION_OUTCOME_EDITED = 2;
+  REPLY_SUGGESTION_OUTCOME_DISMISSED = 3;
+}
+
+message RecordReplySuggestionFeedbackRequest {
+  string suggestion_id = 1;
+  ReplySuggestionOutcome outcome = 2;
+  string selected_option_id = 3;
+}
+
+message RecordReplySuggestionFeedbackResponse {
+  bool ok = 1;
+  string suggestion_id = 2;
+  ReplySuggestionOutcome outcome = 3;
+  bool already_recorded = 4;
+}
+
+message GetReplySuggestionStatsRequest {
+  int32 days = 1;
+}
+
+message GetReplySuggestionStatsResponse {
+  string shop_id = 1;
+  int64 total_suggestions = 2;
+  int64 accepted_count = 3;
+  int64 edited_count = 4;
+  int64 dismissed_count = 5;
+  double adoption_rate_pct = 6;
 }
 
 message GetReviewSummaryRequest {
@@ -205,4 +257,8 @@ service AssistantService {
   rpc SubmitFeedback(SubmitFeedbackRequest) returns (SubmitFeedbackResponse);
   rpc ListHandoffTickets(ListHandoffTicketsRequest) returns (ListHandoffTicketsResponse);
   rpc UpdateHandoffTicket(UpdateHandoffTicketRequest) returns (UpdateHandoffTicketResponse);
+  rpc GetShopSettings(GetShopSettingsRequest) returns (GetShopSettingsResponse);
+  rpc UpdateShopSettings(UpdateShopSettingsRequest) returns (UpdateShopSettingsResponse);
+  rpc RecordReplySuggestionFeedback(RecordReplySuggestionFeedbackRequest) returns (RecordReplySuggestionFeedbackResponse);
+  rpc GetReplySuggestionStats(GetReplySuggestionStatsRequest) returns (GetReplySuggestionStatsResponse);
 }

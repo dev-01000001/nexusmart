@@ -138,6 +138,44 @@ func (f *fakeBackend) UpdateHandoffTicket(_ context.Context, actorID string, req
 	}, nil
 }
 
+func (f *fakeBackend) GetShopSettings(_ context.Context, cc tools.CallContext) (*service.ShopSettingsResult, error) {
+	f.lastCC = cc
+	return &service.ShopSettingsResult{
+		ShopID:              cc.SellerShopID,
+		SuggestReplyEnabled: true,
+	}, nil
+}
+
+func (f *fakeBackend) UpdateShopSettings(_ context.Context, cc tools.CallContext, enabled bool) (*service.ShopSettingsResult, error) {
+	f.lastCC = cc
+	return &service.ShopSettingsResult{
+		ShopID:              cc.SellerShopID,
+		SuggestReplyEnabled: enabled,
+		UpdatedAt:           time.Now().UTC(),
+	}, nil
+}
+
+func (f *fakeBackend) RecordReplySuggestionFeedback(_ context.Context, cc tools.CallContext, req service.ReplySuggestionFeedbackRequest) (*service.ReplySuggestionFeedbackResult, error) {
+	f.lastCC = cc
+	return &service.ReplySuggestionFeedbackResult{
+		OK:           true,
+		SuggestionID: req.SuggestionID,
+		Outcome:      req.Outcome,
+	}, nil
+}
+
+func (f *fakeBackend) GetReplySuggestionStats(_ context.Context, cc tools.CallContext, _ int32) (*service.ReplySuggestionStatsResult, error) {
+	f.lastCC = cc
+	return &service.ReplySuggestionStatsResult{
+		ShopID:           cc.SellerShopID,
+		TotalSuggestions: 4,
+		AcceptedCount:    2,
+		EditedCount:      1,
+		DismissedCount:   1,
+		AdoptionRatePct:  75.0,
+	}, nil
+}
+
 func TestGRPCServerNeverTrustsPlainHeaders(t *testing.T) {
 	srv := New(&fakeBackend{})
 

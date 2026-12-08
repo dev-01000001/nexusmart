@@ -19,6 +19,10 @@ var ErrConversationOwnershipMismatch = errors.New("conversation belongs to anoth
 // ErrTicketClosed is returned by UpdateHandoffTicket when the target ticket is already closed (M-24).
 var ErrTicketClosed = errors.New("handoff ticket is closed")
 
+// ErrReplySuggestionOwnershipMismatch is returned when a seller tries to record feedback
+// on a reply suggestion belonging to a different shop.
+var ErrReplySuggestionOwnershipMismatch = errors.New("reply suggestion belongs to another shop")
+
 // MaxHandoffListPage caps pagination depth to prevent unbounded OFFSET scans (M-24).
 const MaxHandoffListPage = 1000
 
@@ -133,6 +137,36 @@ type UsageLog struct {
 	CreatedAt     time.Time `json:"created_at"`
 }
 
+// ShopAssistantSettings holds per-shop AI assistant feature toggles (UC-AI10).
+type ShopAssistantSettings struct {
+	ShopID              string    `json:"shop_id"`
+	SuggestReplyEnabled bool      `json:"suggest_reply_enabled"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
+// ReplySuggestionRecord tracks one SuggestReply generation and its seller adoption outcome (UC-AI10).
+type ReplySuggestionRecord struct {
+	ID               string     `json:"id"`
+	ShopID           string     `json:"shop_id"`
+	UserID           string     `json:"user_id"`
+	ConversationID   string     `json:"conversation_id"`
+	SuggestionCount  int        `json:"suggestion_count"`
+	Outcome          string     `json:"outcome"`
+	SelectedOptionID string     `json:"selected_option_id"`
+	CreatedAt        time.Time  `json:"created_at"`
+	DecidedAt        *time.Time `json:"decided_at,omitempty"`
+}
+
+// ReplySuggestionStats aggregates per-shop reply suggestion adoption metrics (UC-AI10).
+type ReplySuggestionStats struct {
+	ShopID           string  `json:"shop_id"`
+	TotalSuggestions int64   `json:"total_suggestions"`
+	AcceptedCount    int64   `json:"accepted_count"`
+	EditedCount      int64   `json:"edited_count"`
+	DismissedCount   int64   `json:"dismissed_count"`
+	AdoptionRatePct  float64 `json:"adoption_rate_pct"`
+}
+
 // Store persists AI assistant state, PII-redacted evaluation logs, review summaries, and idempotency keys.
 type Store interface {
 	EnsureConversation(ctx context.Context, conv Conversation) (Conversation, error)
@@ -149,6 +183,11 @@ type Store interface {
 	FindRecentOpenHandoffTicket(ctx context.Context, userID, shopID string, since time.Time) (*HandoffTicket, error)
 	ListHandoffTickets(ctx context.Context, filter ListHandoffTicketsFilter) ([]HandoffTicket, int, error)
 	UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicketInput) (*HandoffTicket, error)
+	GetShopAssistantSettings(ctx context.Context, shopID string) (ShopAssistantSettings, error)
+	UpsertShopAssistantSettings(ctx context.Context, settings ShopAssistantSettings) (ShopAssistantSettings, error)
+	SaveReplySuggestion(ctx context.Context, rec ReplySuggestionRecord) error
+	RecordReplySuggestionOutcome(ctx context.Context, id, shopID, outcome, selectedOptionID string, decidedAt time.Time) (ReplySuggestionRecord, bool, error)
+	GetReplySuggestionStats(ctx context.Context, shopID string, since *time.Time) (ReplySuggestionStats, error)
 	SaveUsageLog(ctx context.Context, log UsageLog) error
 	IsEventProcessed(ctx context.Context, eventID string) (bool, error)
 	MarkEventProcessed(ctx context.Context, eventID, subject string) (inserted bool, err error)

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -171,6 +172,10 @@ func mountAssistantRoutes(r chi.Router, deps Dependencies) *assistantHandler {
 			seller.Post("/api/v1/seller/assistant/report", ah.handleSellerAssistantReport)
 			seller.Post("/api/v1/seller/assistant/describe-product", ah.handleSellerDescribeProduct)
 			seller.Post("/api/v1/seller/assistant/suggest-reply", ah.handleSellerSuggestReply)
+			seller.Get("/api/v1/seller/assistant/settings", ah.handleSellerGetAssistantSettings)
+			seller.Put("/api/v1/seller/assistant/settings", ah.handleSellerUpdateAssistantSettings)
+			seller.Post("/api/v1/seller/assistant/suggest-reply/feedback", ah.handleSellerReplySuggestionFeedback)
+			seller.Get("/api/v1/seller/assistant/suggest-reply/stats", ah.handleSellerReplySuggestionStats)
 		})
 	})
 
@@ -565,13 +570,201 @@ func (h *assistantHandler) handleSellerSuggestReply(w http.ResponseWriter, r *ht
 		})
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+	out := map[string]any{
 		"suggestions":        suggestions,
 		"needs_more_info":    resp.GetNeedsMoreInfo(),
 		"injection_detected": resp.GetInjectionDetected(),
 		"ai_generated":       resp.GetAiGenerated(),
 		"usage":              mapAssistantUsage(resp.GetUsage()),
+	}
+	if sid := resp.GetSuggestionId(); sid != "" {
+		out["suggestion_id"] = sid
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h *assistantHandler) handleSellerGetAssistantSettings(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.GetShopSettings(ctx, &assistantv1.GetShopSettingsRequest{})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	out := map[string]any{
+		"shop_id":               resp.GetShopId(),
+		"suggest_reply_enabled": resp.GetSuggestReplyEnabled(),
+	}
+	if ts := httpx.FormatTimestamp(resp.GetUpdatedAt()); ts != "" {
+		out["updated_at"] = ts
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h *assistantHandler) handleSellerUpdateAssistantSettings(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	var body struct {
+		SuggestReplyEnabled *bool `json:"suggest_reply_enabled"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	if body.SuggestReplyEnabled == nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "suggest_reply_enabled is required")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.UpdateShopSettings(ctx, &assistantv1.UpdateShopSettingsRequest{
+		SuggestReplyEnabled: *body.SuggestReplyEnabled,
 	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	out := map[string]any{
+		"shop_id":               resp.GetShopId(),
+		"suggest_reply_enabled": resp.GetSuggestReplyEnabled(),
+	}
+	if ts := httpx.FormatTimestamp(resp.GetUpdatedAt()); ts != "" {
+		out["updated_at"] = ts
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h *assistantHandler) handleSellerReplySuggestionFeedback(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	var body struct {
+		SuggestionID     string `json:"suggestion_id"`
+		Outcome          string `json:"outcome"`
+		SelectedOptionID string `json:"selected_option_id"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	suggestionID := strings.TrimSpace(body.SuggestionID)
+	if suggestionID == "" || uuid.Validate(suggestionID) != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "suggestion_id must be a valid UUID")
+		return
+	}
+	outcomeEnum, ok := parseReplySuggestionOutcome(body.Outcome)
+	if !ok {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "outcome must be accepted, edited, or dismissed")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.RecordReplySuggestionFeedback(ctx, &assistantv1.RecordReplySuggestionFeedbackRequest{
+		SuggestionId:     suggestionID,
+		Outcome:          outcomeEnum,
+		SelectedOptionId: strings.TrimSpace(body.SelectedOptionID),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":               resp.GetOk(),
+		"suggestion_id":    resp.GetSuggestionId(),
+		"outcome":          formatReplySuggestionOutcome(resp.GetOutcome()),
+		"already_recorded": resp.GetAlreadyRecorded(),
+	})
+}
+
+func (h *assistantHandler) handleSellerReplySuggestionStats(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	var days int32
+	if rawDays := strings.TrimSpace(r.URL.Query().Get("days")); rawDays != "" {
+		parsed, err := strconv.Atoi(rawDays)
+		if err != nil || parsed < 0 || parsed > 365 {
+			httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "days must be an integer between 0 and 365")
+			return
+		}
+		days = int32(parsed)
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.GetReplySuggestionStats(ctx, &assistantv1.GetReplySuggestionStatsRequest{
+		Days: days,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"shop_id":           resp.GetShopId(),
+		"total_suggestions": resp.GetTotalSuggestions(),
+		"accepted_count":    resp.GetAcceptedCount(),
+		"edited_count":      resp.GetEditedCount(),
+		"dismissed_count":   resp.GetDismissedCount(),
+		"adoption_rate_pct": resp.GetAdoptionRatePct(),
+	})
+}
+
+func parseReplySuggestionOutcome(raw string) (assistantv1.ReplySuggestionOutcome, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "accepted":
+		return assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_ACCEPTED, true
+	case "edited":
+		return assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_EDITED, true
+	case "dismissed":
+		return assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_DISMISSED, true
+	default:
+		return assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_UNSPECIFIED, false
+	}
+}
+
+func formatReplySuggestionOutcome(o assistantv1.ReplySuggestionOutcome) string {
+	switch o {
+	case assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_ACCEPTED:
+		return "accepted"
+	case assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_EDITED:
+		return "edited"
+	case assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_DISMISSED:
+		return "dismissed"
+	default:
+		return ""
+	}
 }
 
 func (h *assistantHandler) handleGetReviewSummary(w http.ResponseWriter, r *http.Request) {

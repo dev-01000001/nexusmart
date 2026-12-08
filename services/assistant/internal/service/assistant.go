@@ -23,13 +23,14 @@ import (
 
 // Domain sentinel errors mapped to HTTP/gRPC status codes by transport layers.
 var (
-	ErrUnauthorized    = errors.New("unauthorized")
-	ErrForbidden       = errors.New("forbidden")
-	ErrInvalidArgument = errors.New("invalid argument")
-	ErrRateLimited     = errors.New("rate limit exceeded")
-	ErrBudgetExceeded  = errors.New("daily cost budget exceeded")
-	ErrAbuseLocked     = errors.New("temporarily locked due to repeated policy violations")
-	ErrNotFound        = errors.New("not found")
+	ErrUnauthorized       = errors.New("unauthorized")
+	ErrForbidden          = errors.New("forbidden")
+	ErrInvalidArgument    = errors.New("invalid argument")
+	ErrRateLimited        = errors.New("rate limit exceeded")
+	ErrBudgetExceeded     = errors.New("daily cost budget exceeded")
+	ErrAbuseLocked        = errors.New("temporarily locked due to repeated policy violations")
+	ErrNotFound           = errors.New("not found")
+	ErrFailedPrecondition = errors.New("failed precondition")
 )
 
 // DomainError carries structured error metadata including optional RetryAfterSec.
@@ -90,6 +91,8 @@ func ErrorCode(err error) string {
 		return "ABUSE_LOCKED"
 	case errors.Is(err, ErrNotFound):
 		return "NOT_FOUND"
+	case errors.Is(err, ErrFailedPrecondition):
+		return "FAILED_PRECONDITION"
 	default:
 		return "INTERNAL_ERROR"
 	}

@@ -19,15 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AssistantService_Handoff_FullMethodName              = "/nexusmart.assistant.v1.AssistantService/Handoff"
-	AssistantService_SellerReport_FullMethodName         = "/nexusmart.assistant.v1.AssistantService/SellerReport"
-	AssistantService_DescribeProduct_FullMethodName      = "/nexusmart.assistant.v1.AssistantService/DescribeProduct"
-	AssistantService_SuggestReply_FullMethodName         = "/nexusmart.assistant.v1.AssistantService/SuggestReply"
-	AssistantService_GetReviewSummary_FullMethodName     = "/nexusmart.assistant.v1.AssistantService/GetReviewSummary"
-	AssistantService_RefreshReviewSummary_FullMethodName = "/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary"
-	AssistantService_SubmitFeedback_FullMethodName       = "/nexusmart.assistant.v1.AssistantService/SubmitFeedback"
-	AssistantService_ListHandoffTickets_FullMethodName   = "/nexusmart.assistant.v1.AssistantService/ListHandoffTickets"
-	AssistantService_UpdateHandoffTicket_FullMethodName  = "/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket"
+	AssistantService_Handoff_FullMethodName                       = "/nexusmart.assistant.v1.AssistantService/Handoff"
+	AssistantService_SellerReport_FullMethodName                  = "/nexusmart.assistant.v1.AssistantService/SellerReport"
+	AssistantService_DescribeProduct_FullMethodName               = "/nexusmart.assistant.v1.AssistantService/DescribeProduct"
+	AssistantService_SuggestReply_FullMethodName                  = "/nexusmart.assistant.v1.AssistantService/SuggestReply"
+	AssistantService_GetReviewSummary_FullMethodName              = "/nexusmart.assistant.v1.AssistantService/GetReviewSummary"
+	AssistantService_RefreshReviewSummary_FullMethodName          = "/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary"
+	AssistantService_SubmitFeedback_FullMethodName                = "/nexusmart.assistant.v1.AssistantService/SubmitFeedback"
+	AssistantService_ListHandoffTickets_FullMethodName            = "/nexusmart.assistant.v1.AssistantService/ListHandoffTickets"
+	AssistantService_UpdateHandoffTicket_FullMethodName           = "/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket"
+	AssistantService_GetShopSettings_FullMethodName               = "/nexusmart.assistant.v1.AssistantService/GetShopSettings"
+	AssistantService_UpdateShopSettings_FullMethodName            = "/nexusmart.assistant.v1.AssistantService/UpdateShopSettings"
+	AssistantService_RecordReplySuggestionFeedback_FullMethodName = "/nexusmart.assistant.v1.AssistantService/RecordReplySuggestionFeedback"
+	AssistantService_GetReplySuggestionStats_FullMethodName       = "/nexusmart.assistant.v1.AssistantService/GetReplySuggestionStats"
 )
 
 // AssistantServiceClient is the client API for AssistantService service.
@@ -43,6 +47,10 @@ type AssistantServiceClient interface {
 	SubmitFeedback(ctx context.Context, in *SubmitFeedbackRequest, opts ...grpc.CallOption) (*SubmitFeedbackResponse, error)
 	ListHandoffTickets(ctx context.Context, in *ListHandoffTicketsRequest, opts ...grpc.CallOption) (*ListHandoffTicketsResponse, error)
 	UpdateHandoffTicket(ctx context.Context, in *UpdateHandoffTicketRequest, opts ...grpc.CallOption) (*UpdateHandoffTicketResponse, error)
+	GetShopSettings(ctx context.Context, in *GetShopSettingsRequest, opts ...grpc.CallOption) (*GetShopSettingsResponse, error)
+	UpdateShopSettings(ctx context.Context, in *UpdateShopSettingsRequest, opts ...grpc.CallOption) (*UpdateShopSettingsResponse, error)
+	RecordReplySuggestionFeedback(ctx context.Context, in *RecordReplySuggestionFeedbackRequest, opts ...grpc.CallOption) (*RecordReplySuggestionFeedbackResponse, error)
+	GetReplySuggestionStats(ctx context.Context, in *GetReplySuggestionStatsRequest, opts ...grpc.CallOption) (*GetReplySuggestionStatsResponse, error)
 }
 
 type assistantServiceClient struct {
@@ -143,6 +151,46 @@ func (c *assistantServiceClient) UpdateHandoffTicket(ctx context.Context, in *Up
 	return out, nil
 }
 
+func (c *assistantServiceClient) GetShopSettings(ctx context.Context, in *GetShopSettingsRequest, opts ...grpc.CallOption) (*GetShopSettingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetShopSettingsResponse)
+	err := c.cc.Invoke(ctx, AssistantService_GetShopSettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) UpdateShopSettings(ctx context.Context, in *UpdateShopSettingsRequest, opts ...grpc.CallOption) (*UpdateShopSettingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateShopSettingsResponse)
+	err := c.cc.Invoke(ctx, AssistantService_UpdateShopSettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) RecordReplySuggestionFeedback(ctx context.Context, in *RecordReplySuggestionFeedbackRequest, opts ...grpc.CallOption) (*RecordReplySuggestionFeedbackResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordReplySuggestionFeedbackResponse)
+	err := c.cc.Invoke(ctx, AssistantService_RecordReplySuggestionFeedback_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) GetReplySuggestionStats(ctx context.Context, in *GetReplySuggestionStatsRequest, opts ...grpc.CallOption) (*GetReplySuggestionStatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetReplySuggestionStatsResponse)
+	err := c.cc.Invoke(ctx, AssistantService_GetReplySuggestionStats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AssistantServiceServer is the server API for AssistantService service.
 // All implementations must embed UnimplementedAssistantServiceServer
 // for forward compatibility.
@@ -156,6 +204,10 @@ type AssistantServiceServer interface {
 	SubmitFeedback(context.Context, *SubmitFeedbackRequest) (*SubmitFeedbackResponse, error)
 	ListHandoffTickets(context.Context, *ListHandoffTicketsRequest) (*ListHandoffTicketsResponse, error)
 	UpdateHandoffTicket(context.Context, *UpdateHandoffTicketRequest) (*UpdateHandoffTicketResponse, error)
+	GetShopSettings(context.Context, *GetShopSettingsRequest) (*GetShopSettingsResponse, error)
+	UpdateShopSettings(context.Context, *UpdateShopSettingsRequest) (*UpdateShopSettingsResponse, error)
+	RecordReplySuggestionFeedback(context.Context, *RecordReplySuggestionFeedbackRequest) (*RecordReplySuggestionFeedbackResponse, error)
+	GetReplySuggestionStats(context.Context, *GetReplySuggestionStatsRequest) (*GetReplySuggestionStatsResponse, error)
 	mustEmbedUnimplementedAssistantServiceServer()
 }
 
@@ -192,6 +244,18 @@ func (UnimplementedAssistantServiceServer) ListHandoffTickets(context.Context, *
 }
 func (UnimplementedAssistantServiceServer) UpdateHandoffTicket(context.Context, *UpdateHandoffTicketRequest) (*UpdateHandoffTicketResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UpdateHandoffTicket not implemented")
+}
+func (UnimplementedAssistantServiceServer) GetShopSettings(context.Context, *GetShopSettingsRequest) (*GetShopSettingsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetShopSettings not implemented")
+}
+func (UnimplementedAssistantServiceServer) UpdateShopSettings(context.Context, *UpdateShopSettingsRequest) (*UpdateShopSettingsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateShopSettings not implemented")
+}
+func (UnimplementedAssistantServiceServer) RecordReplySuggestionFeedback(context.Context, *RecordReplySuggestionFeedbackRequest) (*RecordReplySuggestionFeedbackResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RecordReplySuggestionFeedback not implemented")
+}
+func (UnimplementedAssistantServiceServer) GetReplySuggestionStats(context.Context, *GetReplySuggestionStatsRequest) (*GetReplySuggestionStatsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetReplySuggestionStats not implemented")
 }
 func (UnimplementedAssistantServiceServer) mustEmbedUnimplementedAssistantServiceServer() {}
 func (UnimplementedAssistantServiceServer) testEmbeddedByValue()                          {}
@@ -376,6 +440,78 @@ func _AssistantService_UpdateHandoffTicket_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AssistantService_GetShopSettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetShopSettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).GetShopSettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_GetShopSettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).GetShopSettings(ctx, req.(*GetShopSettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_UpdateShopSettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateShopSettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).UpdateShopSettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_UpdateShopSettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).UpdateShopSettings(ctx, req.(*UpdateShopSettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_RecordReplySuggestionFeedback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordReplySuggestionFeedbackRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).RecordReplySuggestionFeedback(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_RecordReplySuggestionFeedback_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).RecordReplySuggestionFeedback(ctx, req.(*RecordReplySuggestionFeedbackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_GetReplySuggestionStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReplySuggestionStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).GetReplySuggestionStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_GetReplySuggestionStats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).GetReplySuggestionStats(ctx, req.(*GetReplySuggestionStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AssistantService_ServiceDesc is the grpc.ServiceDesc for AssistantService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -418,6 +554,22 @@ var AssistantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateHandoffTicket",
 			Handler:    _AssistantService_UpdateHandoffTicket_Handler,
+		},
+		{
+			MethodName: "GetShopSettings",
+			Handler:    _AssistantService_GetShopSettings_Handler,
+		},
+		{
+			MethodName: "UpdateShopSettings",
+			Handler:    _AssistantService_UpdateShopSettings_Handler,
+		},
+		{
+			MethodName: "RecordReplySuggestionFeedback",
+			Handler:    _AssistantService_RecordReplySuggestionFeedback_Handler,
+		},
+		{
+			MethodName: "GetReplySuggestionStats",
+			Handler:    _AssistantService_GetReplySuggestionStats_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

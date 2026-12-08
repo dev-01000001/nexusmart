@@ -228,14 +228,18 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.chat.v1.ChatService/GetAutoReplyConfig":      nil,
 	"/nexusmart.chat.v1.ChatService/UpsertAutoReplyConfig":   nil,
 	// AssistantService (public: GetReviewSummary)
-	"/nexusmart.assistant.v1.AssistantService/Handoff":              nil,
-	"/nexusmart.assistant.v1.AssistantService/SellerReport":         nil,
-	"/nexusmart.assistant.v1.AssistantService/DescribeProduct":      nil,
-	"/nexusmart.assistant.v1.AssistantService/SuggestReply":         nil,
-	"/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary": nil,
-	"/nexusmart.assistant.v1.AssistantService/SubmitFeedback":       nil,
-	"/nexusmart.assistant.v1.AssistantService/ListHandoffTickets":   nil,
-	"/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket":  nil,
+	"/nexusmart.assistant.v1.AssistantService/Handoff":                       nil,
+	"/nexusmart.assistant.v1.AssistantService/SellerReport":                  nil,
+	"/nexusmart.assistant.v1.AssistantService/DescribeProduct":               nil,
+	"/nexusmart.assistant.v1.AssistantService/SuggestReply":                  nil,
+	"/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary":          nil,
+	"/nexusmart.assistant.v1.AssistantService/SubmitFeedback":                nil,
+	"/nexusmart.assistant.v1.AssistantService/ListHandoffTickets":            nil,
+	"/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket":           nil,
+	"/nexusmart.assistant.v1.AssistantService/GetShopSettings":               nil,
+	"/nexusmart.assistant.v1.AssistantService/UpdateShopSettings":            nil,
+	"/nexusmart.assistant.v1.AssistantService/RecordReplySuggestionFeedback": nil,
+	"/nexusmart.assistant.v1.AssistantService/GetReplySuggestionStats":       nil,
 }
 
 // publicRPCs are Go service RPCs explicitly permitted for anonymous callers

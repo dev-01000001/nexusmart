@@ -9,13 +9,14 @@ import (
 
 // Metrics holds custom Prometheus collectors for the AI assistant service.
 type Metrics struct {
-	TTFTSeconds          *prometheus.HistogramVec
-	TokensTotal          *prometheus.CounterVec
-	CostVNDTotal         *prometheus.CounterVec
-	CacheTotal           *prometheus.CounterVec
-	GuardrailBlocksTotal *prometheus.CounterVec
-	ToolCallsTotal       *prometheus.CounterVec
-	PolicyReloadsTotal   *prometheus.CounterVec
+	TTFTSeconds                  *prometheus.HistogramVec
+	TokensTotal                  *prometheus.CounterVec
+	CostVNDTotal                 *prometheus.CounterVec
+	CacheTotal                   *prometheus.CounterVec
+	GuardrailBlocksTotal         *prometheus.CounterVec
+	ToolCallsTotal               *prometheus.CounterVec
+	PolicyReloadsTotal           *prometheus.CounterVec
+	ReplySuggestionOutcomesTotal *prometheus.CounterVec
 }
 
 // NewMetrics builds assistant-specific Prometheus metrics and registers them on reg when non-nil.
@@ -50,6 +51,10 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			Name: "assistant_policy_reloads_total",
 			Help: "Total policy RAG reload attempts by outcome (ok/error).",
 		}, []string{"status"}),
+		ReplySuggestionOutcomesTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "assistant_reply_suggestion_outcomes_total",
+			Help: "Total seller reply suggestion feedback events by outcome (accepted/edited/dismissed).",
+		}, []string{"outcome"}),
 	}
 
 	if reg != nil {
@@ -61,6 +66,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			m.GuardrailBlocksTotal,
 			m.ToolCallsTotal,
 			m.PolicyReloadsTotal,
+			m.ReplySuggestionOutcomesTotal,
 		)
 	}
 	return m
@@ -144,4 +150,15 @@ func (m *Metrics) IncPolicyReload(status string) {
 		status = "unknown"
 	}
 	m.PolicyReloadsTotal.WithLabelValues(status).Inc()
+}
+
+// IncReplySuggestionOutcome records a seller outcome on a reply suggestion (accepted/edited/dismissed).
+func (m *Metrics) IncReplySuggestionOutcome(outcome string) {
+	if m == nil || m.ReplySuggestionOutcomesTotal == nil {
+		return
+	}
+	switch outcome {
+	case "accepted", "edited", "dismissed":
+		m.ReplySuggestionOutcomesTotal.WithLabelValues(outcome).Inc()
+	}
 }

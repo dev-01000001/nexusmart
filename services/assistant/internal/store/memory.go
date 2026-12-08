@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -13,26 +14,30 @@ import (
 // MemoryStore is a thread-safe in-memory Store implementation for unit tests,
 // standalone dev mode, and offline evaluation runners.
 type MemoryStore struct {
-	mu              sync.RWMutex
-	conversations   map[string]Conversation
-	messages        map[string][]Message
-	feedback        []Feedback
-	reviews         map[string]map[string]Review // productID -> reviewID -> Review
-	reviewSummaries map[string]ReviewSummary
-	handoffs        map[string]HandoffTicket
-	usageLogs       []UsageLog
-	processedEvents map[string]time.Time
+	mu               sync.RWMutex
+	conversations    map[string]Conversation
+	messages         map[string][]Message
+	feedback         []Feedback
+	reviews          map[string]map[string]Review // productID -> reviewID -> Review
+	reviewSummaries  map[string]ReviewSummary
+	handoffs         map[string]HandoffTicket
+	shopSettings     map[string]ShopAssistantSettings
+	replySuggestions map[string]ReplySuggestionRecord
+	usageLogs        []UsageLog
+	processedEvents  map[string]time.Time
 }
 
 // NewMemoryStore constructs an empty MemoryStore.
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
-		conversations:   make(map[string]Conversation),
-		messages:        make(map[string][]Message),
-		reviews:         make(map[string]map[string]Review),
-		reviewSummaries: make(map[string]ReviewSummary),
-		handoffs:        make(map[string]HandoffTicket),
-		processedEvents: make(map[string]time.Time),
+		conversations:    make(map[string]Conversation),
+		messages:         make(map[string][]Message),
+		reviews:          make(map[string]map[string]Review),
+		reviewSummaries:  make(map[string]ReviewSummary),
+		handoffs:         make(map[string]HandoffTicket),
+		shopSettings:     make(map[string]ShopAssistantSettings),
+		replySuggestions: make(map[string]ReplySuggestionRecord),
+		processedEvents:  make(map[string]time.Time),
 	}
 }
 
@@ -411,6 +416,117 @@ func cloneHandoffTicket(t HandoffTicket) HandoffTicket {
 		cp.ClosedAt = &ts
 	}
 	return cp
+}
+
+func (m *MemoryStore) GetShopAssistantSettings(_ context.Context, shopID string) (ShopAssistantSettings, error) {
+	shopID = strings.TrimSpace(shopID)
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if s, ok := m.shopSettings[shopID]; ok {
+		return s, nil
+	}
+	return ShopAssistantSettings{
+		ShopID:              shopID,
+		SuggestReplyEnabled: true,
+	}, nil
+}
+
+func (m *MemoryStore) UpsertShopAssistantSettings(_ context.Context, settings ShopAssistantSettings) (ShopAssistantSettings, error) {
+	settings.ShopID = strings.TrimSpace(settings.ShopID)
+	if settings.UpdatedAt.IsZero() {
+		settings.UpdatedAt = time.Now().UTC()
+	} else {
+		settings.UpdatedAt = settings.UpdatedAt.UTC()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.shopSettings[settings.ShopID] = settings
+	return settings, nil
+}
+
+func (m *MemoryStore) SaveReplySuggestion(_ context.Context, rec ReplySuggestionRecord) error {
+	if rec.ID == "" {
+		rec.ID = uuid.NewString()
+	}
+	if rec.CreatedAt.IsZero() {
+		rec.CreatedAt = time.Now().UTC()
+	} else {
+		rec.CreatedAt = rec.CreatedAt.UTC()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.replySuggestions[rec.ID] = cloneReplySuggestionRecord(rec)
+	return nil
+}
+
+func (m *MemoryStore) RecordReplySuggestionOutcome(_ context.Context, id, shopID, outcome, selectedOptionID string, decidedAt time.Time) (ReplySuggestionRecord, bool, error) {
+	id = strings.TrimSpace(id)
+	shopID = strings.TrimSpace(shopID)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	rec, ok := m.replySuggestions[id]
+	if !ok {
+		return ReplySuggestionRecord{}, false, ErrNotFound
+	}
+	if rec.ShopID != shopID {
+		return ReplySuggestionRecord{}, false, ErrReplySuggestionOwnershipMismatch
+	}
+	if rec.Outcome != "" {
+		return cloneReplySuggestionRecord(rec), true, nil
+	}
+	ts := decidedAt.UTC()
+	if ts.IsZero() {
+		ts = time.Now().UTC()
+	}
+	rec.Outcome = outcome
+	rec.SelectedOptionID = selectedOptionID
+	rec.DecidedAt = &ts
+	m.replySuggestions[id] = rec
+	return cloneReplySuggestionRecord(rec), false, nil
+}
+
+func (m *MemoryStore) GetReplySuggestionStats(_ context.Context, shopID string, since *time.Time) (ReplySuggestionStats, error) {
+	shopID = strings.TrimSpace(shopID)
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	stats := ReplySuggestionStats{ShopID: shopID}
+	for _, rec := range m.replySuggestions {
+		if rec.ShopID != shopID {
+			continue
+		}
+		if since != nil && rec.CreatedAt.Before(since.UTC()) {
+			continue
+		}
+		stats.TotalSuggestions++
+		switch rec.Outcome {
+		case "accepted":
+			stats.AcceptedCount++
+		case "edited":
+			stats.EditedCount++
+		case "dismissed":
+			stats.DismissedCount++
+		}
+	}
+	stats.AdoptionRatePct = computeAdoptionRatePct(stats.TotalSuggestions, stats.AcceptedCount, stats.EditedCount)
+	return stats, nil
+}
+
+func cloneReplySuggestionRecord(rec ReplySuggestionRecord) ReplySuggestionRecord {
+	cp := rec
+	if rec.DecidedAt != nil {
+		ts := rec.DecidedAt.UTC()
+		cp.DecidedAt = &ts
+	}
+	return cp
+}
+
+func computeAdoptionRatePct(total, accepted, edited int64) float64 {
+	if total <= 0 {
+		return 0
+	}
+	return math.Round(float64(accepted+edited)*10000/float64(total)) / 100
 }
 
 func (m *MemoryStore) SaveUsageLog(_ context.Context, log UsageLog) error {
