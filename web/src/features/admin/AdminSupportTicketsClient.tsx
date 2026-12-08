@@ -182,7 +182,7 @@ export function AdminSupportTicketsClient({
         `/api/admin/support-tickets/${encodeURIComponent(ticket.id)}`,
         {
           method: "PATCH",
-          body: JSON.stringify(validated.value),
+          body: validated.value,
         }
       );
       const updated = res.ticket;

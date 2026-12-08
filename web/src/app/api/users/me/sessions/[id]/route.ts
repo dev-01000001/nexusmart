@@ -4,6 +4,7 @@ import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
 import { assertSessionCookie } from "@/lib/server/session";
+import { clearAuthCookies, invalidateRefreshCache } from "@/lib/server/tokens";
 import type { GatewayRevokeSessionResponse } from "@/lib/gateway-types";
 import { parseSessionIdParam } from "@/features/account/accountSecurityHelpers";
 
@@ -23,18 +24,32 @@ export const DELETE = apiRoute<RouteCtx>(
     }
 
     const store = await cookies();
-    const refreshToken = store.get(REFRESH_COOKIE)?.value;
+    const initialRefresh = store.get(REFRESH_COOKIE)?.value;
 
     const data = await gw<GatewayRevokeSessionResponse>(
       `/api/v1/users/me/sessions/${encodeURIComponent(sessionId)}`,
       {
         method: "DELETE",
-        headers: refreshToken ? { "X-Refresh-Token": refreshToken } : undefined,
+        forwardRefreshTokenHeader: true,
       }
     );
 
+    const revokedCurrent = Boolean(data?.revoked_current);
+    if (revokedCurrent) {
+      const latestRefresh = store.get(REFRESH_COOKIE)?.value || initialRefresh;
+      await invalidateRefreshCache(initialRefresh);
+      if (latestRefresh && latestRefresh !== initialRefresh) {
+        await invalidateRefreshCache(latestRefresh);
+      }
+      clearAuthCookies(store);
+    }
+
     return Response.json(
-      { ok: Boolean(data?.ok ?? true), revoked_count: data?.revoked_count ?? 1 },
+      {
+        ok: Boolean(data?.ok ?? true),
+        revoked_count: data?.revoked_count ?? 1,
+        revoked_current: revokedCurrent,
+      },
       { headers: { "Cache-Control": "no-store" } }
     );
   },

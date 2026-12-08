@@ -10,7 +10,12 @@ import {
 } from "./config";
 import { GatewayError, errorFromResponse } from "./errors";
 import { resolveForwardedClientIp } from "./http";
-import { clearAuthCookies, rotateRefreshToken, setAuthCookies } from "./tokens";
+import {
+  clearAuthCookies,
+  rotateRefreshToken,
+  setAuthCookies,
+  type TokenPair,
+} from "./tokens";
 import { resolveTraceContext, type TraceContext } from "./trace";
 
 type QueryValue = string | number | boolean | null | undefined;
@@ -32,6 +37,11 @@ export interface GwOptions {
   idempotencyKey?: string;
   /** Additional sanitized server-to-server headers (e.g. X-Refresh-Token). */
   headers?: Record<string, string>;
+  /**
+   * Forward the caller's live refresh token cookie in `X-Refresh-Token`, automatically updating
+   * the header with the newly rotated refresh token on a 401 auto-refresh retry (H-03).
+   */
+  forwardRefreshTokenHeader?: boolean;
   timeoutMs?: number;
   /**
    * Public, cacheable read: implies auth "none", reads no cookies/headers so the page can stay
@@ -61,6 +71,7 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
 
   let store: Awaited<ReturnType<typeof cookies>> | undefined;
   let access: string | undefined;
+  let refresh: string | undefined;
   let clientIp: string | null = null;
   let trace: TraceContext;
   if (!cacheable) {
@@ -80,6 +91,9 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
     if (opts.auth !== "none") {
       store = await cookies();
       access = store.get(ACCESS_COOKIE)?.value || undefined;
+      if (opts.forwardRefreshTokenHeader) {
+        refresh = store.get(REFRESH_COOKIE)?.value || undefined;
+      }
     }
   } else {
     trace = resolveTraceContext(null);
@@ -88,13 +102,20 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
 
   const url = buildUrl(path, opts.query);
   const logPath = sanitizeLogPath(path);
-  const send = (token?: string) =>
-    doFetch(
+  const send = (token?: string, refreshToken?: string) => {
+    const hdrs: Record<string, string> = token
+      ? { ...reqHeaders, Authorization: `Bearer ${token}` }
+      : { ...reqHeaders };
+    if (opts.forwardRefreshTokenHeader && refreshToken) {
+      const cleanRt = refreshToken.replace(/[\r\n]/g, "").trim();
+      if (cleanRt) hdrs["X-Refresh-Token"] = cleanRt;
+    }
+    return doFetch(
       url,
       {
         method,
         logPath,
-        headers: token ? { ...reqHeaders, Authorization: `Bearer ${token}` } : reqHeaders,
+        headers: hdrs,
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
         timeoutMs: opts.timeoutMs ?? GATEWAY_TIMEOUT_MS,
         retry: method === "GET",
@@ -105,11 +126,12 @@ export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
       },
       0
     );
+  };
 
-  let res = await send(access);
+  let res = await send(access, refresh);
   if (res.status === 401 && store) {
     const fresh = await refreshInPlace(store, trace, clientIp);
-    if (fresh) res = await send(fresh);
+    if (fresh) res = await send(fresh.accessToken, fresh.refreshToken);
   }
   if (!res.ok) throw await errorFromResponse(res, trace.traceId, { method, path: logPath });
   if (res.status === 204) return undefined as T;
@@ -214,7 +236,7 @@ export async function gwRaw(path: string, opts: GwRawOptions = {}): Promise<Resp
   let res = await send(access);
   if (res.status === 401 && store) {
     const fresh = await refreshInPlace(store, trace, clientIp);
-    if (fresh) res = await send(fresh);
+    if (fresh) res = await send(fresh.accessToken);
   }
   if (!res.ok) throw await errorFromResponse(res, trace.traceId, { method, path: logPath });
   return res;
@@ -299,7 +321,7 @@ async function refreshInPlace(
   store: Awaited<ReturnType<typeof cookies>>,
   trace?: Pick<TraceContext, "traceparent" | "tracestate">,
   clientIp?: string | null
-): Promise<string | null> {
+): Promise<TokenPair | null> {
   const rt = store.get(REFRESH_COOKIE)?.value;
   if (!rt) return null;
   try {
@@ -313,5 +335,5 @@ async function refreshInPlace(
     return null;
   }
   setAuthCookies(store, pair);
-  return pair.accessToken;
+  return pair;
 }

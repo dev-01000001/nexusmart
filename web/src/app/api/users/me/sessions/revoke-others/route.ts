@@ -19,7 +19,7 @@ export const POST = apiRoute(
 
     const data = await gw<GatewayRevokeSessionResponse>("/api/v1/users/me/sessions/revoke-others", {
       method: "POST",
-      headers: { "X-Refresh-Token": refreshToken },
+      forwardRefreshTokenHeader: true,
     });
 
     return Response.json(

@@ -83,6 +83,7 @@ export function AccountSecuritySections({
 }: AccountSecuritySectionsProps) {
   // --- Change Email with OTP (UC-B19) ---
   const [newEmailInput, setNewEmailInput] = useState("");
+  const [currentPasswordForEmail, setCurrentPasswordForEmail] = useState("");
   const [emailOtpCode, setEmailOtpCode] = useState("");
   const [emailOtpSent, setEmailOtpSent] = useState(false);
   const [sendingEmailOtp, setSendingEmailOtp] = useState(false);
@@ -106,13 +107,17 @@ export function AccountSecuritySections({
       setEmailFeedback({ ok: false, message: validated.message });
       return;
     }
+    if (!currentPasswordForEmail) {
+      setEmailFeedback({ ok: false, message: "Vui lòng nhập mật khẩu hiện tại để xác minh." });
+      return;
+    }
 
     setSendingEmailOtp(true);
     setEmailFeedback(null);
     try {
       const res = await api<GatewayRequestEmailOTPResponse>("/api/users/me/email/otp", {
         method: "POST",
-        body: JSON.stringify({ new_email: validated.email }),
+        body: { new_email: validated.email, current_password: currentPasswordForEmail },
       });
       setNewEmailInput(validated.email);
       setEmailOtpSent(true);
@@ -154,12 +159,13 @@ export function AccountSecuritySections({
         "/api/users/me/email/verify",
         {
           method: "POST",
-          body: JSON.stringify({ new_email: validated.email, otp: cleanOtp }),
+          body: { new_email: validated.email, otp: cleanOtp },
         }
       );
       const nextEmail = res.user?.email || validated.email;
       onEmailUpdated(nextEmail, res.user ?? null);
       setNewEmailInput("");
+      setCurrentPasswordForEmail("");
       setEmailOtpCode("");
       setEmailOtpSent(false);
       setEmailCooldownSec(0);
@@ -216,11 +222,11 @@ export function AccountSecuritySections({
     setRevokingId(session.session_id);
     setSessionsError(null);
     try {
-      await api<GatewayRevokeSessionResponse>(
+      const res = await api<GatewayRevokeSessionResponse>(
         `/api/users/me/sessions/${encodeURIComponent(session.session_id)}`,
         { method: "DELETE" }
       );
-      if (session.is_current) {
+      if (session.is_current || res.revoked_current) {
         await onLogoutCurrent();
         return;
       }
@@ -279,6 +285,20 @@ export function AccountSecuritySections({
             </p>
 
             <form method="post" onSubmit={handleVerifyEmailOtp} noValidate className="space-y-4">
+              <Field>
+                <FieldLabel htmlFor="acc-email-current-password">Mật khẩu hiện tại</FieldLabel>
+                <Input
+                  id="acc-email-current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={currentPasswordForEmail}
+                  onChange={(e) => setCurrentPasswordForEmail(e.target.value)}
+                  placeholder="Nhập mật khẩu hiện tại để xác minh"
+                  disabled={sendingEmailOtp || verifyingEmailOtp}
+                  className="h-10 bg-background"
+                />
+              </Field>
+
               <Field>
                 <FieldLabel htmlFor="acc-new-email">Địa chỉ email mới</FieldLabel>
                 <div className="flex flex-col gap-2 sm:flex-row">

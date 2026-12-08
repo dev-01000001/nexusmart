@@ -1735,6 +1735,7 @@ export interface GatewayListSessionsResponse {
 export interface GatewayRevokeSessionResponse {
   ok: boolean;
   revoked_count: number;
+  revoked_current?: boolean;
 }
 
 export interface GatewayRequestEmailOTPResponse {
