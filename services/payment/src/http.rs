@@ -30,7 +30,9 @@ use crate::telemetry::{
     attach_parent_context, extract_context_from_http, extract_or_generate_trace_id, mask_secret,
 };
 use crate::webhook_security::{
-    ensure_webhook_secret_usable, verify_webhook_request, IncomingWebhookPayload,
+    ensure_webhook_secret_usable, extract_sepay_apikey, parse_payos_webhook_payload,
+    parse_sepay_webhook_payload, verify_payos_webhook_signature, verify_sepay_apikey,
+    verify_webhook_request, IncomingWebhookPayload,
 };
 use crate::zalopay::{
     ZaloPayCallbackRequest, ZALOPAY_CALLBACK_RETURN_INVALID_MAC, ZALOPAY_CALLBACK_RETURN_RETRY,
@@ -384,48 +386,149 @@ async fn process_webhook_http(
         ));
     }
 
-    if let Err(err) = ensure_webhook_secret_usable(&cfg.webhook_secret, cfg.is_production()) {
-        let metric_label = if matches!(err, PaymentError::ServiceUnavailable(_)) {
-            "rejected_misconfigured"
-        } else {
-            "rejected_signature"
-        };
-        state.service.metrics().record_webhook(metric_label);
-        warn!(
-            trace_id = %trace_id,
-            reason = %err,
-            "rejected webhook: webhook secret is missing or placeholder"
-        );
-        return Err(err);
-    }
-
     let signature = header_str(&headers, "x-signature");
     let timestamp = header_str(&headers, "x-timestamp");
+    let authorization = header_str(&headers, "authorization");
+    let vietqr_mode = state.service.vietqr().mode();
 
-    if let Err(err) = verify_webhook_request(
-        &cfg.webhook_secret,
-        &body,
-        signature,
-        timestamp,
-        cfg.webhook_replay_window_secs,
-        Utc::now(),
-    ) {
-        state.service.metrics().record_webhook("rejected_signature");
-        warn!(
-            trace_id = %trace_id,
-            signature_masked = %mask_secret(signature.unwrap_or("")),
-            has_timestamp = timestamp.is_some(),
-            reason = %err,
-            "rejected webhook due to invalid signature or replay check"
-        );
-        return Err(err);
-    }
+    // H-09: On `/webhooks/vietqr`, dispatch provider-native authentication when configured:
+    // - PayOS: VIETQR_MODE=payos with payos_checksum_key configured and (X-Signature absent or
+    //   PayOS payload `signature` present) -> verify PayOS HMAC-SHA256 body signature.
+    // - SePay: VIETQR_MODE=sepay with sepay_api_token configured and `Authorization: Apikey <token>`
+    //   present -> verify token in constant time.
+    // - Otherwise: require timestamp-bound `X-Signature` + `X-Timestamp` with PAYMENT_WEBHOOK_SECRET.
+    let parsed_json_for_payos: Option<serde_json::Value> = if require_non_mock_vietqr_in_prod
+        && vietqr_mode == VietQrMode::PayOs
+        && !cfg.payos_checksum_key.trim().is_empty()
+    {
+        serde_json::from_slice::<serde_json::Value>(&body).ok()
+    } else {
+        None
+    };
+    let use_payos_auth = require_non_mock_vietqr_in_prod
+        && vietqr_mode == VietQrMode::PayOs
+        && !cfg.payos_checksum_key.trim().is_empty()
+        && (signature.is_none()
+            || parsed_json_for_payos
+                .as_ref()
+                .and_then(|v| v.get("signature"))
+                .is_some());
+    let use_sepay_auth = require_non_mock_vietqr_in_prod
+        && vietqr_mode == VietQrMode::Sepay
+        && !cfg.sepay_api_token.trim().is_empty()
+        && extract_sepay_apikey(authorization).is_some();
 
-    let raw_json: serde_json::Value = serde_json::from_slice(&body)
-        .map_err(|e| PaymentError::Validation(format!("invalid JSON webhook body: {e}")))?;
+    let (raw_json, payload) = if use_payos_auth {
+        if let Err(err) = ensure_webhook_secret_usable(&cfg.payos_checksum_key, cfg.is_production())
+        {
+            let metric_label = if matches!(err, PaymentError::ServiceUnavailable(_)) {
+                "rejected_misconfigured"
+            } else {
+                "rejected_signature"
+            };
+            state.service.metrics().record_webhook(metric_label);
+            warn!(
+                trace_id = %trace_id,
+                reason = %err,
+                "rejected PayOS webhook: payos_checksum_key is missing or placeholder"
+            );
+            return Err(err);
+        }
+        let raw_json = match parsed_json_for_payos {
+            Some(v) => v,
+            None => {
+                state.service.metrics().record_webhook("rejected_signature");
+                warn!(
+                    trace_id = %trace_id,
+                    "rejected PayOS webhook due to invalid JSON body"
+                );
+                return Err(PaymentError::Unauthorized(
+                    "invalid PayOS webhook JSON payload".to_string(),
+                ));
+            }
+        };
+        if let Err(err) = verify_payos_webhook_signature(&cfg.payos_checksum_key, &raw_json) {
+            state.service.metrics().record_webhook("rejected_signature");
+            warn!(
+                trace_id = %trace_id,
+                reason = %err,
+                "rejected PayOS webhook due to invalid HMAC signature"
+            );
+            return Err(err);
+        }
+        let payload = parse_payos_webhook_payload(&raw_json)?;
+        (raw_json, payload)
+    } else if use_sepay_auth {
+        if let Err(err) = ensure_webhook_secret_usable(&cfg.sepay_api_token, cfg.is_production()) {
+            let metric_label = if matches!(err, PaymentError::ServiceUnavailable(_)) {
+                "rejected_misconfigured"
+            } else {
+                "rejected_signature"
+            };
+            state.service.metrics().record_webhook(metric_label);
+            warn!(
+                trace_id = %trace_id,
+                reason = %err,
+                "rejected SePay webhook: sepay_api_token is missing or placeholder"
+            );
+            return Err(err);
+        }
+        if let Err(err) = verify_sepay_apikey(&cfg.sepay_api_token, authorization) {
+            state.service.metrics().record_webhook("rejected_signature");
+            warn!(
+                trace_id = %trace_id,
+                reason = %err,
+                "rejected SePay webhook due to invalid Apikey header"
+            );
+            return Err(err);
+        }
+        let raw_json: serde_json::Value = serde_json::from_slice(&body)
+            .map_err(|e| PaymentError::Validation(format!("invalid JSON webhook body: {e}")))?;
+        let payload = parse_sepay_webhook_payload(&raw_json)?;
+        (raw_json, payload)
+    } else {
+        if let Err(err) = ensure_webhook_secret_usable(&cfg.webhook_secret, cfg.is_production()) {
+            let metric_label = if matches!(err, PaymentError::ServiceUnavailable(_)) {
+                "rejected_misconfigured"
+            } else {
+                "rejected_signature"
+            };
+            state.service.metrics().record_webhook(metric_label);
+            warn!(
+                trace_id = %trace_id,
+                reason = %err,
+                "rejected webhook: webhook secret is missing or placeholder"
+            );
+            return Err(err);
+        }
 
-    let payload: IncomingWebhookPayload = serde_json::from_value(raw_json.clone())
-        .map_err(|e| PaymentError::Validation(format!("invalid webhook payload schema: {e}")))?;
+        if let Err(err) = verify_webhook_request(
+            &cfg.webhook_secret,
+            &body,
+            signature,
+            timestamp,
+            cfg.webhook_replay_window_secs,
+            Utc::now(),
+        ) {
+            state.service.metrics().record_webhook("rejected_signature");
+            warn!(
+                trace_id = %trace_id,
+                signature_masked = %mask_secret(signature.unwrap_or("")),
+                has_timestamp = timestamp.is_some(),
+                reason = %err,
+                "rejected webhook due to invalid signature or replay check"
+            );
+            return Err(err);
+        }
+
+        let raw_json: serde_json::Value = serde_json::from_slice(&body)
+            .map_err(|e| PaymentError::Validation(format!("invalid JSON webhook body: {e}")))?;
+        let payload: IncomingWebhookPayload =
+            serde_json::from_value(raw_json.clone()).map_err(|e| {
+                PaymentError::Validation(format!("invalid webhook payload schema: {e}"))
+            })?;
+        (raw_json, payload)
+    };
 
     let result = state
         .service
@@ -701,7 +804,9 @@ mod tests {
     use crate::auth::JWT_ISSUER;
     use crate::config::{Config, VietQrMode};
     use crate::metrics::Metrics;
-    use crate::webhook_security::compute_hmac_hex;
+    use crate::webhook_security::{
+        compute_hmac_hex, compute_payos_webhook_signature, compute_timestamped_hmac_hex,
+    };
     use axum::body::Body;
     use axum::http::{Method, Request};
     use http_body_util::BodyExt;
@@ -982,7 +1087,9 @@ mod tests {
         let (app, _cfg) = test_router();
         let body = r#"{"provider_tx_id":"TX1","order_group_id":"grp-1","amount_vnd":100000,"status":"SUCCEEDED"}"#;
         let fresh_ts = Utc::now().timestamp().to_string();
-        let valid_sig = compute_hmac_hex("unit-test-secret", body.as_bytes());
+        let valid_sig =
+            compute_timestamped_hmac_hex("unit-test-secret", &fresh_ts, body.as_bytes());
+        let unbound_sig = compute_hmac_hex("unit-test-secret", body.as_bytes());
 
         // Missing X-Signature -> 401
         let resp_missing = app
@@ -999,6 +1106,23 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(resp_missing.status(), StatusCode::UNAUTHORIZED);
+
+        // H-09: Unbound raw_body-only X-Signature (without timestamp in HMAC) -> 401
+        let resp_unbound = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/webhooks/payment")
+                    .header("content-type", "application/json")
+                    .header("x-signature", &unbound_sig)
+                    .header("x-timestamp", &fresh_ts)
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp_unbound.status(), StatusCode::UNAUTHORIZED);
 
         // Valid X-Signature but missing X-Timestamp -> 401 (prevents replay bypass)
         let resp_missing_ts = app
@@ -1017,7 +1141,7 @@ mod tests {
         assert_eq!(resp_missing_ts.status(), StatusCode::UNAUTHORIZED);
 
         // Wrong X-Signature -> 401
-        let wrong_sig = compute_hmac_hex("wrong-secret", body.as_bytes());
+        let wrong_sig = compute_timestamped_hmac_hex("wrong-secret", &fresh_ts, body.as_bytes());
         let resp_bad = app
             .clone()
             .oneshot(
@@ -1038,13 +1162,15 @@ mod tests {
         let stale_ts = (Utc::now() - chrono::Duration::seconds(600))
             .timestamp()
             .to_string();
+        let stale_sig =
+            compute_timestamped_hmac_hex("unit-test-secret", &stale_ts, body.as_bytes());
         let resp_stale = app
             .oneshot(
                 Request::builder()
                     .method(Method::POST)
                     .uri("/webhooks/payment")
                     .header("content-type", "application/json")
-                    .header("x-signature", valid_sig)
+                    .header("x-signature", stale_sig)
                     .header("x-timestamp", stale_ts)
                     .body(Body::from(body))
                     .unwrap(),
@@ -1052,6 +1178,152 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(resp_stale.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn test_h09_vietqr_webhook_payos_and_sepay_verifiers() {
+        // 1. PayOS mode: verifies PayOS body HMAC signature using payos_checksum_key
+        let mut payos_cfg = Config::from_env();
+        payos_cfg.app_env = crate::config::AppEnv::Development;
+        payos_cfg.vietqr_mode = VietQrMode::PayOs;
+        payos_cfg.payos_checksum_key = "payos-test-checksum-key-999".to_string();
+        payos_cfg.webhook_secret = "unit-test-hmac-secret".to_string();
+        let (payos_app, _) = test_router_with_config(payos_cfg);
+
+        // Valid PayOS signature with amount=0 reaches payload validation (400 BAD_REQUEST -> auth passed!)
+        let data = serde_json::json!({
+            "orderCode": 123456,
+            "amount": 0,
+            "description": "NM1A2B3C4D5E",
+            "reference": "PAYOS-REF-001",
+            "code": "00"
+        });
+        let valid_payos_sig = compute_payos_webhook_signature(
+            "payos-test-checksum-key-999",
+            data.as_object().unwrap(),
+        );
+        let valid_payos_body = serde_json::to_string(&serde_json::json!({
+            "code": "00",
+            "desc": "success",
+            "success": true,
+            "data": data,
+            "signature": valid_payos_sig
+        }))
+        .unwrap();
+        let ok_resp = payos_app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/webhooks/vietqr")
+                    .header("content-type", "application/json")
+                    .body(Body::from(valid_payos_body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ok_resp.status(), StatusCode::BAD_REQUEST);
+
+        // Forged PayOS signature -> 401
+        let bad_payos_body = serde_json::to_string(&serde_json::json!({
+            "code": "00",
+            "success": true,
+            "data": data,
+            "signature": "00".repeat(32)
+        }))
+        .unwrap();
+        let bad_resp = payos_app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/webhooks/vietqr")
+                    .header("content-type", "application/json")
+                    .body(Body::from(bad_payos_body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_resp.status(), StatusCode::UNAUTHORIZED);
+
+        // Fallback to timestamp-bound X-Signature + X-Timestamp when X-Signature is sent without PayOS signature
+        let fresh_ts = Utc::now().timestamp().to_string();
+        let fallback_body = r#"{"provider_tx_id":"TX-FB","amount_vnd":0,"status":"SUCCEEDED"}"#;
+        let fallback_sig = compute_timestamped_hmac_hex(
+            "unit-test-hmac-secret",
+            &fresh_ts,
+            fallback_body.as_bytes(),
+        );
+        let fb_resp = payos_app
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/webhooks/vietqr")
+                    .header("content-type", "application/json")
+                    .header("x-signature", fallback_sig)
+                    .header("x-timestamp", &fresh_ts)
+                    .body(Body::from(fallback_body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(fb_resp.status(), StatusCode::BAD_REQUEST);
+
+        // 2. SePay mode: verifies Authorization: Apikey <token> in constant time
+        let mut sepay_cfg = Config::from_env();
+        sepay_cfg.app_env = crate::config::AppEnv::Development;
+        sepay_cfg.vietqr_mode = VietQrMode::Sepay;
+        sepay_cfg.sepay_api_token = "sepay-secret-token-777".to_string();
+        sepay_cfg.webhook_secret = "unit-test-hmac-secret".to_string();
+        let (sepay_app, _) = test_router_with_config(sepay_cfg);
+
+        // Valid SePay Apikey with transferAmount=0 -> reaches validation (400 BAD_REQUEST -> auth passed!)
+        let sepay_body = r#"{"id":101,"referenceCode":"SP-REF-1","transferType":"in","transferAmount":0,"content":"NM1A2B3C4D5E"}"#;
+        let sp_ok = sepay_app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/webhooks/vietqr")
+                    .header("content-type", "application/json")
+                    .header("authorization", "Apikey sepay-secret-token-777")
+                    .body(Body::from(sepay_body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(sp_ok.status(), StatusCode::BAD_REQUEST);
+
+        // Wrong SePay Apikey -> 401
+        let sp_bad = sepay_app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/webhooks/vietqr")
+                    .header("content-type", "application/json")
+                    .header("authorization", "Apikey wrong-sepay-token")
+                    .body(Body::from(sepay_body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(sp_bad.status(), StatusCode::UNAUTHORIZED);
+
+        // SePay Apikey MUST NOT be accepted on /webhooks/payment (generic route requires HMAC!)
+        let sp_wrong_route = sepay_app
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/webhooks/payment")
+                    .header("content-type", "application/json")
+                    .header("authorization", "Apikey sepay-secret-token-777")
+                    .body(Body::from(sepay_body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(sp_wrong_route.status(), StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]
@@ -1658,7 +1930,8 @@ mod tests {
             DEFAULT_WEBHOOK_SECRET,
             "dev-only-payment-webhook-hmac-secret",
         ] {
-            let forged_sig = compute_hmac_hex(repo_secret, wh_body.as_bytes());
+            let forged_sig =
+                compute_timestamped_hmac_hex(repo_secret, &fresh_ts, wh_body.as_bytes());
             for uri in ["/webhooks/payment", "/webhooks/vietqr"] {
                 let resp = prod_app
                     .clone()
@@ -1729,7 +2002,11 @@ mod tests {
             StatusCode::SERVICE_UNAVAILABLE
         );
 
-        let dev_sig = compute_hmac_hex("dev-only-payment-webhook-hmac-secret", wh_body.as_bytes());
+        let dev_sig = compute_timestamped_hmac_hex(
+            "dev-only-payment-webhook-hmac-secret",
+            &fresh_ts,
+            wh_body.as_bytes(),
+        );
         for uri in ["/webhooks/payment", "/webhooks/vietqr"] {
             let resp = mis_app
                 .clone()
@@ -1774,8 +2051,9 @@ mod tests {
 
         let dev_wh_invalid_schema =
             r#"{"provider_tx_id":"TX-DEV","amount_vnd":0,"status":"SUCCEEDED"}"#;
-        let dev_wh_sig = compute_hmac_hex(
+        let dev_wh_sig = compute_timestamped_hmac_hex(
             "dev-only-payment-webhook-hmac-secret",
+            &fresh_ts,
             dev_wh_invalid_schema.as_bytes(),
         );
         let dev_vq_resp = dev_app

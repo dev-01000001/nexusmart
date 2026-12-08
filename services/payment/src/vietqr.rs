@@ -13,7 +13,9 @@ use uuid::Uuid;
 use crate::config::{Config, VietQrMode};
 use crate::domain::{normalize_provider_tx_id, vn_offset, vn_today};
 use crate::error::{PaymentError, Result};
-use crate::webhook_security::{compute_hmac_hex, IncomingWebhookPayload};
+use crate::webhook_security::{
+    compute_hmac_hex, compute_timestamped_hmac_hex, IncomingWebhookPayload,
+};
 
 const SEPAY_PAGE_LIMIT: usize = 100;
 const SEPAY_RECON_MAX_PAGES: usize = 50;
@@ -298,7 +300,7 @@ impl VietQrAdapter {
         }
     }
 
-    /// Builds a valid mock webhook JSON body + HMAC-SHA256 signature for mock/test simulation.
+    /// Builds a valid mock webhook JSON body + timestamp-bound HMAC-SHA256 signature + X-Timestamp (H-09).
     pub fn build_mock_webhook_signed(
         &self,
         payment_id: Option<Uuid>,
@@ -306,7 +308,9 @@ impl VietQrAdapter {
         provider_order_code: Option<String>,
         provider_tx_id: String,
         amount_vnd: i64,
-    ) -> (Vec<u8>, String) {
+    ) -> (Vec<u8>, String, String) {
+        let now = Utc::now();
+        let ts = now.timestamp().to_string();
         let payload = IncomingWebhookPayload {
             provider_tx_id,
             payment_id: payment_id.map(|u| u.to_string()),
@@ -317,11 +321,11 @@ impl VietQrAdapter {
             amount_vnd,
             status: "SUCCEEDED".to_string(),
             provider: Some(self.mode.as_str().to_string()),
-            occurred_at: Some(Utc::now().to_rfc3339()),
+            occurred_at: Some(now.to_rfc3339()),
         };
         let body = serde_json::to_vec(&payload).expect("serialize mock webhook");
-        let signature = compute_hmac_hex(&self.webhook_secret, &body);
-        (body, signature)
+        let signature = compute_timestamped_hmac_hex(&self.webhook_secret, &ts, &body);
+        (body, signature, ts)
     }
 
     fn build_deterministic_mock_qr(&self, order_code: &str, amount_vnd: i64) -> VietQrIntent {
@@ -363,11 +367,9 @@ impl VietQrAdapter {
         amount_vnd: i64,
         expires_at: DateTime<Utc>,
     ) -> Result<VietQrIntent> {
-        let numeric_order_code: i64 = i64::from_str_radix(&order_code[2..10], 16)
-            .unwrap_or(100_000)
-            .abs();
-        let cancel_url = "https://nexusmart.local/checkout/cancel";
-        let return_url = "https://nexusmart.local/checkout/success";
+        let numeric_order_code = parse_payos_numeric_order_code(order_code)?;
+        let cancel_url = resolve_payos_redirect_url("PAYOS_CANCEL_URL", "/checkout/cancel");
+        let return_url = resolve_payos_redirect_url("PAYOS_RETURN_URL", "/checkout/success");
         let sign_data = format!(
             "amount={amount_vnd}&cancelUrl={cancel_url}&description={order_code}&orderCode={numeric_order_code}&returnUrl={return_url}"
         );
@@ -397,35 +399,14 @@ impl VietQrAdapter {
             })
             .await?;
 
-        let qr_code = response
-            .pointer("/data/qrCode")
-            .and_then(|v| v.as_str())
-            .map(ToString::to_string)
-            .unwrap_or_else(|| self.build_emvco_payload(order_code, amount_vnd));
-        let qr_url = response
-            .pointer("/data/checkoutUrl")
-            .and_then(|v| v.as_str())
-            .map(ToString::to_string)
-            .unwrap_or_else(|| format!("{}/web/{order_code}", self.payos_base_url));
-
-        Ok(VietQrIntent {
-            provider: "payos".to_string(),
-            provider_order_code: order_code.to_string(),
-            qr_code,
-            qr_url,
-        })
+        parse_payos_create_link_response(&response, order_code)
     }
 
     async fn query_payos_status(
         &self,
         provider_order_code: &str,
     ) -> Result<Option<ProviderTransaction>> {
-        let numeric_order_code: i64 = i64::from_str_radix(
-            &provider_order_code[2..10.min(provider_order_code.len())],
-            16,
-        )
-        .unwrap_or(0)
-        .abs();
+        let numeric_order_code = parse_payos_numeric_order_code(provider_order_code)?;
         let url = format!(
             "{}/v2/payment-requests/{numeric_order_code}",
             self.payos_base_url.trim_end_matches('/')
@@ -822,6 +803,97 @@ pub fn parse_sepay_transactions_response(response: &serde_json::Value) -> Vec<Pr
     out
 }
 
+/// Safely extracts a positive numeric PayOS `orderCode` from `"NM<hex>"` without byte-slice panics (H-10).
+fn parse_payos_numeric_order_code(order_code: &str) -> Result<i64> {
+    let trimmed = order_code.trim();
+    let hex_part = trimmed
+        .strip_prefix("NM")
+        .or_else(|| trimmed.strip_prefix("nm"))
+        .and_then(|rest| rest.get(..8))
+        .ok_or_else(|| {
+            PaymentError::Validation(format!(
+                "malformed PayOS provider_order_code '{trimmed}' (expected NM + >=8 hex chars)"
+            ))
+        })?;
+    if !hex_part.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(PaymentError::Validation(format!(
+            "malformed PayOS provider_order_code '{trimmed}' (non-hex prefix)"
+        )));
+    }
+    let parsed = i64::from_str_radix(hex_part, 16)
+        .map_err(|_| PaymentError::Validation("invalid PayOS numeric order code".to_string()))?;
+    if parsed <= 0 {
+        return Err(PaymentError::Validation(
+            "PayOS numeric order code must be positive".to_string(),
+        ));
+    }
+    Ok(parsed)
+}
+
+fn resolve_payos_redirect_url(env_var: &str, default_path: &str) -> String {
+    if let Ok(raw) = std::env::var(env_var) {
+        let trimmed = raw.trim();
+        if trimmed.starts_with("https://") || trimmed.starts_with("http://") {
+            return trimmed.to_string();
+        }
+    }
+    if let Ok(base) = std::env::var("WEB_BASE_URL") {
+        let trimmed = base.trim().trim_end_matches('/');
+        if trimmed.starts_with("https://") || trimmed.starts_with("http://") {
+            return format!("{trimmed}{default_path}");
+        }
+    }
+    format!("https://nexusmart.vn{default_path}")
+}
+
+/// Strictly validates PayOS `/v2/payment-requests` response (`code == "00"` and non-empty
+/// `data.qrCode` & `data.checkoutUrl`) instead of fabricating a fake QR payload on failure (H-10).
+fn parse_payos_create_link_response(
+    response: &serde_json::Value,
+    order_code: &str,
+) -> Result<VietQrIntent> {
+    let code = response
+        .get("code")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    if code != "00" {
+        let desc = response
+            .get("desc")
+            .and_then(|v| v.as_str())
+            .unwrap_or("unknown PayOS error");
+        return Err(PaymentError::Provider(format!(
+            "PayOS create payment link rejected (code={code}): {desc}"
+        )));
+    }
+
+    let qr_code = response
+        .pointer("/data/qrCode")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string)
+        .ok_or_else(|| {
+            PaymentError::Provider("PayOS create payment link missing data.qrCode".to_string())
+        })?;
+    let qr_url = response
+        .pointer("/data/checkoutUrl")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string)
+        .ok_or_else(|| {
+            PaymentError::Provider("PayOS create payment link missing data.checkoutUrl".to_string())
+        })?;
+
+    Ok(VietQrIntent {
+        provider: "payos".to_string(),
+        provider_order_code: order_code.to_string(),
+        qr_code,
+        qr_url,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -878,8 +950,8 @@ mod tests {
         assert!(qr1.qr_url.contains("amount=250000"));
         assert!(qr1.qr_url.contains(&qr1.provider_order_code));
 
-        // Mock webhook builder produces valid HMAC verifiable by webhook_security
-        let (body, sig) = adapter.build_mock_webhook_signed(
+        // Mock webhook builder produces valid timestamp-bound HMAC verifiable by webhook_security
+        let (body, sig, ts) = adapter.build_mock_webhook_signed(
             Some(payment_id),
             Some("order-abc-123".to_string()),
             Some(qr1.provider_order_code.clone()),
@@ -887,7 +959,6 @@ mod tests {
             250_000,
         );
         let now = Utc::now();
-        let ts = now.timestamp().to_string();
         assert!(verify_webhook_request(
             &cfg.webhook_secret,
             &body,
@@ -1379,5 +1450,39 @@ mod tests {
             utc_to_vn_date(extract_occurred_at_from_json(&payos_raw).unwrap()),
             NaiveDate::from_ymd_opt(2026, 11, 22).unwrap()
         );
+    }
+
+    #[test]
+    fn test_payos_order_code_parsing_and_response_validation_h10() {
+        // Valid NM + >= 8 hex chars
+        let code = parse_payos_numeric_order_code("NM1A2B3C4D5E").unwrap();
+        assert_eq!(code, 0x1A2B3C4D);
+
+        // Short, non-NM, non-hex, and multi-byte UTF-8 strings return Err (never panic).
+        for bad in ["", "NM", "NM123", "XX1A2B3C4D", "NMzzzzzzzz", "NMtiếngViệt"] {
+            assert!(
+                parse_payos_numeric_order_code(bad).is_err(),
+                "expected Err for malformed order code {bad:?}"
+            );
+        }
+
+        // Non-"00" PayOS code or missing qrCode/checkoutUrl must fail closed.
+        let err_resp = serde_json::json!({"code": "231", "desc": "duplicate orderCode"});
+        assert!(parse_payos_create_link_response(&err_resp, "NM1A2B3C4D5E").is_err());
+
+        let missing_qr = serde_json::json!({"code": "00", "data": {"checkoutUrl": "https://pay.payos.vn/web/1"}});
+        assert!(parse_payos_create_link_response(&missing_qr, "NM1A2B3C4D5E").is_err());
+
+        let ok_resp = serde_json::json!({
+            "code": "00",
+            "data": {
+                "qrCode": "000201010212...",
+                "checkoutUrl": "https://pay.payos.vn/web/12345"
+            }
+        });
+        let intent = parse_payos_create_link_response(&ok_resp, "NM1A2B3C4D5E").unwrap();
+        assert_eq!(intent.provider, "payos");
+        assert_eq!(intent.qr_code, "000201010212...");
+        assert_eq!(intent.qr_url, "https://pay.payos.vn/web/12345");
     }
 }

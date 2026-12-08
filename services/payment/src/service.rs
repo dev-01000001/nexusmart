@@ -14,7 +14,7 @@ use crate::domain::{
     allocation_buyer_payable_vnd, build_payout_decided_event_payload,
     build_reconciliation_resolved_event_payload, cod_reconcile_mismatch_provider_tx_id,
     cod_reconcile_provider_tx_id, compute_capped_escrow_release_vnd,
-    compute_post_settlement_clawback, compute_reconciliation_assign_split,
+    compute_post_settlement_refund_split, compute_reconciliation_assign_split,
     compute_settlement_split, compute_shop_discount_vnd, compute_suborder_refund_amount,
     decide_cod_allocation_reconciliation, decide_reconciliation_match_action,
     decide_return_allocation_action, decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
@@ -34,16 +34,17 @@ use crate::domain::{
     validate_refund_bank_account, validate_refund_eligibility, validate_refund_idempotency_match,
     validate_resolve_reconciliation_idempotency_match, validate_set_fee_config,
     validate_settle_refund_idempotency_match, validate_suborder_refund_cap,
-    validate_supersede_previous_payments, validate_update_payment_method_config, vn_day_utc_bounds,
-    vn_today, zalopay_late_sweep_backoff, AdjustCodShippingFeeInput, AdjustCodShippingFeeOutput,
-    AssignAmountSplit, ChannelAttribution, CodAllocationMatchDecision, CodFeeAdjustmentRecord,
-    CodReconciliationRowInput, CreatePaymentInput, CreateRefundInput, CreateRefundOutput,
-    DecideRefundApprovalInput, DecideSellerPayoutInput, GetFeeConfigFilter, GetFeeConfigResult,
-    GroupPaymentSelection, ImportCodReconciliationInput, ListReconciliationQueueResult,
-    ListReconciliationRunsFilter, ListReconciliationRunsResult, ListRefundsFilter,
-    ListRefundsResult, ListSellerLedgerFilter, ListSellerLedgerResult, ListSellerPayoutsFilter,
-    ListSellerPayoutsResult, PaymentFeeConfigRecord, PaymentMethod, PaymentMethodConfigRecord,
-    PaymentRecord, PaymentSseEvent, PaymentWithAllocations, PayoutDecision,
+    validate_supersede_allocation_parity, validate_supersede_previous_payments,
+    validate_update_payment_method_config, vn_day_utc_bounds, vn_today, zalopay_late_sweep_backoff,
+    AdjustCodShippingFeeInput, AdjustCodShippingFeeOutput, AssignAmountSplit, ChannelAttribution,
+    CodAllocationMatchDecision, CodFeeAdjustmentRecord, CodReconciliationRowInput,
+    CreatePaymentInput, CreateRefundInput, CreateRefundOutput, DecideRefundApprovalInput,
+    DecideSellerPayoutInput, GetFeeConfigFilter, GetFeeConfigResult, GroupPaymentSelection,
+    ImportCodReconciliationInput, ListReconciliationQueueResult, ListReconciliationRunsFilter,
+    ListReconciliationRunsResult, ListRefundsFilter, ListRefundsResult, ListSellerLedgerFilter,
+    ListSellerLedgerResult, ListSellerPayoutsFilter, ListSellerPayoutsResult,
+    PaymentFeeConfigRecord, PaymentMethod, PaymentMethodConfigRecord, PaymentRecord,
+    PaymentSseEvent, PaymentWithAllocations, PayoutDecision, PostSettlementRefundSplit,
     ProviderTxAccountingState, ReconciliationActionKind, ReconciliationDecision,
     ReconciliationItemRecord, ReconciliationQueueItem, ReconciliationRefundPlan,
     ReconciliationReport, ReconciliationRunRecord, RefundRecord, RequestSellerPayoutInput,
@@ -779,8 +780,9 @@ impl PaymentService {
             )));
         }
 
-        // F5 / p4 Item K: Defense-in-depth guards for `supersede_previous = true`:
+        // F5 / p4 Item K / H-07: Defense-in-depth guards for `supersede_previous = true`:
         // old payment must be online, same `amount_vnd`, zero held/settled/refunded allocations,
+        // exact shop allocation parity (allowing only commission_vnd within 0..=subtotal_vnd to vary),
         // and new online expiry must not exceed old expiry.
         if input.supersede_previous {
             let old_pending: Vec<PaymentRecord> = existing_group_payments
@@ -789,12 +791,12 @@ impl PaymentService {
                 .cloned()
                 .collect();
             let old_pending_ids: Vec<Uuid> = old_pending.iter().map(|p| p.id).collect();
-            let old_alloc_statuses: Vec<String> = if old_pending_ids.is_empty() {
+            let old_allocs: Vec<ShopAllocationRecord> = if old_pending_ids.is_empty() {
                 Vec::new()
             } else {
-                sqlx::query_scalar(
+                sqlx::query_as::<_, ShopAllocationRecord>(
                     r#"
-                    SELECT escrow_status
+                    SELECT *
                     FROM payment_shop_allocations
                     WHERE payment_id = ANY($1)
                     ORDER BY id ASC
@@ -805,7 +807,10 @@ impl PaymentService {
                 .fetch_all(&mut *tx)
                 .await?
             };
-            let status_refs: Vec<&str> = old_alloc_statuses.iter().map(String::as_str).collect();
+            let status_refs: Vec<&str> = old_allocs
+                .iter()
+                .map(|a| a.escrow_status.as_str())
+                .collect();
             validate_supersede_previous_payments(
                 &old_pending,
                 &status_refs,
@@ -813,9 +818,21 @@ impl PaymentService {
                 input.amount_vnd,
                 expires_at,
             )?;
+            for old in &old_pending {
+                let per_payment_allocs: Vec<&ShopAllocationRecord> = old_allocs
+                    .iter()
+                    .filter(|a| a.payment_id == old.id)
+                    .collect();
+                validate_supersede_allocation_parity(
+                    &per_payment_allocs,
+                    &input.shop_allocations,
+                    &order_id,
+                    &channel,
+                )?;
+            }
         }
 
-        // UC-B25: supersede prior pending intents for the same order / order_group
+        // UC-B25 / C-01: ONLY supersede prior pending intents when `supersede_previous == true`.
         let superseded_ids: Vec<Uuid> = if input.supersede_previous {
             sqlx::query_scalar(
                 r#"
@@ -830,17 +847,7 @@ impl PaymentService {
             .fetch_all(&mut *tx)
             .await?
         } else {
-            sqlx::query_scalar(
-                r#"
-                UPDATE payments
-                SET status = 'superseded', updated_at = NOW()
-                WHERE order_id = $1 AND status = 'pending'
-                RETURNING id
-                "#,
-            )
-            .bind(&order_id)
-            .fetch_all(&mut *tx)
-            .await?
+            Vec::new()
         };
 
         for old_id in superseded_ids {
@@ -848,7 +855,7 @@ impl PaymentService {
                 r#"
                 UPDATE payment_shop_allocations
                 SET escrow_status = 'cancelled'
-                WHERE payment_id = $1 AND escrow_status IN ('awaiting_collection', 'held')
+                WHERE payment_id = $1 AND escrow_status = 'awaiting_collection'
                 "#,
             )
             .bind(old_id)
@@ -2965,21 +2972,33 @@ impl PaymentService {
             }
         }
 
-        // If allocation has already been settled (`pending_release` or `released`), claw back from
-        // `seller_pending:<shop>` then `seller_available:<shop>` (409 if insufficient) without
-        // touching `escrow_liability` (R4 / PAY-B2).
-        let post_settlement_clawback: Option<(String, i64, i64)> = match target_alloc {
-            Some(alloc)
-                if matches!(alloc.escrow_status.as_str(), "pending_release" | "released") =>
-            {
-                let (pending_bal, available_bal) =
-                    ledger::lock_and_get_seller_balances_tx(&mut tx, &alloc.shop_id).await?;
-                let (from_pending, from_available) =
-                    compute_post_settlement_clawback(pending_bal, available_bal, input.amount_vnd)?;
-                Some((alloc.shop_id.clone(), from_pending, from_available))
-            }
-            _ => None,
-        };
+        // If allocation has already been settled (`pending_release` or `released`), mirror
+        // `compute_settlement_split` in reverse: reverse `seller_pending`/`seller_available`
+        // up to remaining seller net (`R - C`), then `platform_fee_revenue` up to remaining `C`,
+        // then `shipping_fee_payable` up to remaining `Ship` (H-08 / R4 / PAY-B2).
+        let post_settlement_clawback: Option<(String, PostSettlementRefundSplit)> =
+            match target_alloc {
+                Some(alloc)
+                    if matches!(alloc.escrow_status.as_str(), "pending_release" | "released") =>
+                {
+                    let (pending_bal, available_bal) =
+                        ledger::lock_and_get_seller_balances_tx(&mut tx, &alloc.shop_id).await?;
+                    let split = compute_post_settlement_refund_split(
+                        &alloc.order_id,
+                        &alloc.shop_id,
+                        alloc.subtotal_vnd,
+                        alloc.commission_vnd,
+                        alloc.shipping_fee_vnd,
+                        alloc.platform_discount_vnd,
+                        suborder_already_refunded_vnd,
+                        input.amount_vnd,
+                        pending_bal,
+                        available_bal,
+                    )?;
+                    Some((alloc.shop_id.clone(), split))
+                }
+                _ => None,
+            };
 
         // F4: For ZALOPAY payments, persist deterministic `provider_m_refund_id` and
         // `provider_status = 'pending'` BEFORE calling `/v2/refund` so retries never double-refund.
@@ -3046,14 +3065,15 @@ impl PaymentService {
         let is_post_settlement = post_settlement_clawback.is_some();
         let channel = resolve_refund_channel_tx(&mut tx, &payment, &order_id).await?;
 
-        let draft = if let Some((shop_id, from_pending, from_available)) = post_settlement_clawback
-        {
+        let draft = if let Some((shop_id, split)) = post_settlement_clawback {
             build_post_settlement_refund_tx(
                 refund.id,
                 payment.id,
                 &shop_id,
-                from_pending,
-                from_available,
+                split.seller_from_pending_vnd,
+                split.seller_from_available_vnd,
+                split.commission_reversal_vnd,
+                split.shipping_reversal_vnd,
                 &refund.reason,
                 channel,
             )?
@@ -3377,21 +3397,29 @@ impl PaymentService {
             refund.amount_vnd,
         )?;
 
-        let post_settlement_clawback: Option<(String, i64, i64)> = match target_alloc {
-            Some(alloc)
-                if matches!(alloc.escrow_status.as_str(), "pending_release" | "released") =>
-            {
-                let (pending_bal, available_bal) =
-                    ledger::lock_and_get_seller_balances_tx(&mut tx, &alloc.shop_id).await?;
-                let (from_pending, from_available) = compute_post_settlement_clawback(
-                    pending_bal,
-                    available_bal,
-                    refund.amount_vnd,
-                )?;
-                Some((alloc.shop_id.clone(), from_pending, from_available))
-            }
-            _ => None,
-        };
+        let post_settlement_clawback: Option<(String, PostSettlementRefundSplit)> =
+            match target_alloc {
+                Some(alloc)
+                    if matches!(alloc.escrow_status.as_str(), "pending_release" | "released") =>
+                {
+                    let (pending_bal, available_bal) =
+                        ledger::lock_and_get_seller_balances_tx(&mut tx, &alloc.shop_id).await?;
+                    let split = compute_post_settlement_refund_split(
+                        &alloc.order_id,
+                        &alloc.shop_id,
+                        alloc.subtotal_vnd,
+                        alloc.commission_vnd,
+                        alloc.shipping_fee_vnd,
+                        alloc.platform_discount_vnd,
+                        suborder_already_refunded_vnd,
+                        refund.amount_vnd,
+                        pending_bal,
+                        available_bal,
+                    )?;
+                    Some((alloc.shop_id.clone(), split))
+                }
+                _ => None,
+            };
 
         let (provider_m_refund_id, provider_status) = if payment.method == "ZALOPAY" {
             let app_id = self.zalopay.effective_app_id()?;
@@ -3433,14 +3461,15 @@ impl PaymentService {
 
         let is_post_settlement = post_settlement_clawback.is_some();
         let channel = resolve_refund_channel_tx(&mut tx, &payment, &approved.order_id).await?;
-        let draft = if let Some((shop_id, from_pending, from_available)) = post_settlement_clawback
-        {
+        let draft = if let Some((shop_id, split)) = post_settlement_clawback {
             build_post_settlement_refund_tx(
                 approved.id,
                 payment.id,
                 &shop_id,
-                from_pending,
-                from_available,
+                split.seller_from_pending_vnd,
+                split.seller_from_available_vnd,
+                split.commission_reversal_vnd,
+                split.shipping_reversal_vnd,
                 &approved.reason,
                 channel,
             )?
@@ -5304,6 +5333,27 @@ impl PaymentService {
         let reason = validate_payout_decision_input(&input)?;
         let decided_by = input.decided_by_user_id.trim();
 
+        // M-20: On APPROVE, re-verify the shop's live bank account and 24h freeze status outside
+        // the DB transaction so an account unverified, changed, or frozen after request cannot be paid.
+        let verified_bank_snapshot = if matches!(input.decision, PayoutDecision::Approve) {
+            let pre_shop_id: Option<String> =
+                sqlx::query_scalar("SELECT shop_id FROM seller_payouts WHERE id = $1")
+                    .bind(input.payout_id)
+                    .fetch_optional(&self.pool)
+                    .await?;
+            if let Some(shop_id) = pre_shop_id {
+                Some(
+                    self.bank_provider
+                        .get_verified_bank_account(&shop_id)
+                        .await?,
+                )
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
         let mut tx = self.pool.begin().await?;
 
         let locked = sqlx::query_as::<_, SellerPayoutRecord>(
@@ -5335,6 +5385,16 @@ impl PaymentService {
 
         let updated = match input.decision {
             PayoutDecision::Approve => {
+                if let Some(ref live_bank) = verified_bank_snapshot {
+                    if !payout.bank_account_masked.trim().is_empty()
+                        && live_bank.bank_account_masked.trim() != payout.bank_account_masked.trim()
+                    {
+                        return Err(PaymentError::BankAccountNotReady(
+                            "shop bank account changed since payout request was created; reject and re-request"
+                                .to_string(),
+                        ));
+                    }
+                }
                 let transfer_ref = format!("MOCKBANK-{}", Uuid::new_v4());
                 let rec = sqlx::query_as::<_, SellerPayoutRecord>(
                     r#"
@@ -6348,11 +6408,13 @@ impl PaymentService {
     /// instead of expiring; `2`, `3`, or network error expires normally so late money goes through
     /// the existing `late_payment` refund path).
     pub async fn scan_expired_payments(&self) -> Result<usize> {
-        let expired_candidates = sqlx::query_as::<_, PaymentRecord>(
+        // H-11: Query VIETQR and ZALOPAY independently (LIMIT 50 each) so stuck/unreachable
+        // VietQR provider batches can never starve expired ZaloPay payments.
+        let mut expired_candidates = sqlx::query_as::<_, PaymentRecord>(
             r#"
             SELECT * FROM payments
             WHERE status = 'pending'
-              AND method IN ('VIETQR', 'ZALOPAY')
+              AND method = 'VIETQR'
               AND expires_at IS NOT NULL
               AND expires_at <= NOW()
             ORDER BY expires_at ASC
@@ -6361,6 +6423,21 @@ impl PaymentService {
         )
         .fetch_all(&self.pool)
         .await?;
+
+        let zalopay_candidates = sqlx::query_as::<_, PaymentRecord>(
+            r#"
+            SELECT * FROM payments
+            WHERE status = 'pending'
+              AND method = 'ZALOPAY'
+              AND expires_at IS NOT NULL
+              AND expires_at <= NOW()
+            ORDER BY expires_at ASC
+            LIMIT 50
+            "#,
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        expired_candidates.extend(zalopay_candidates);
 
         let mut expired_count = 0usize;
 
@@ -6434,6 +6511,18 @@ impl PaymentService {
                                 status: "SUCCEEDED".to_string(),
                                 occurred_at,
                             }]
+                        }
+                        Ok(resp) if resp.return_code == ZALOPAY_RETURN_SUCCESS => {
+                            // H-11: Never expire a payment that ZaloPay reports as paid (return_code == 1)
+                            // even if zp_trans_id or amount is unexpectedly missing; defer to next tick.
+                            warn!(
+                                payment_id = %candidate.id,
+                                app_trans_id = %candidate.provider_order_code,
+                                zp_trans_id = resp.zp_trans_id,
+                                amount = resp.amount,
+                                "ZaloPay /v2/query reported paid (return_code=1) with incomplete metadata; deferring expiry"
+                            );
+                            continue;
                         }
                         Ok(resp) => {
                             zalopay_last_query =
@@ -11230,7 +11319,11 @@ async fn is_refund_post_settlement_tx(
             JOIN ledger_entries le ON le.transaction_id = lt.id
             WHERE lt.idempotency_key = $1
               AND le.debit_vnd > 0
-              AND (le.account_id LIKE 'seller_pending:%' OR le.account_id LIKE 'seller_available:%')
+              AND (
+                  le.account_id LIKE 'seller_pending:%'
+                  OR le.account_id LIKE 'seller_available:%'
+                  OR le.account_id IN ('platform_fee_revenue', 'shipping_fee_payable')
+              )
         )
         "#,
     )

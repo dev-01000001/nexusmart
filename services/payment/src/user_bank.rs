@@ -135,9 +135,8 @@ impl GrpcUserBankProvider {
         } else {
             acc.bank_code.trim().to_string()
         };
-        let payout_locked_until = acc
-            .payout_locked_until
-            .and_then(|ts| DateTime::<Utc>::from_timestamp(ts.seconds, ts.nanos.max(0) as u32));
+        let payout_locked_until =
+            parse_payout_locked_until(acc.payout_locked_until).map_err(tonic::Status::internal)?;
 
         Ok(VerifiedPayoutBankAccount {
             bank_name,
@@ -258,6 +257,22 @@ impl PayoutBankAccountProvider for StaticPayoutBankProvider {
     }
 }
 
+/// Strictly parses `payout_locked_until` from protobuf Timestamp; malformed timestamps
+/// fail closed instead of silently unlocking payouts (M-20).
+fn parse_payout_locked_until(
+    ts: Option<prost_types::Timestamp>,
+) -> std::result::Result<Option<DateTime<Utc>>, &'static str> {
+    let Some(ts) = ts else {
+        return Ok(None);
+    };
+    if ts.nanos < 0 || ts.nanos >= 1_000_000_000 {
+        return Err("invalid payout_locked_until nanoseconds from user service");
+    }
+    let dt = DateTime::<Utc>::from_timestamp(ts.seconds, ts.nanos as u32)
+        .ok_or("out-of-range payout_locked_until timestamp from user service")?;
+    Ok(Some(dt))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -286,5 +301,33 @@ mod tests {
         };
         let err = validate_bank_account_ready(&locked, now).unwrap_err();
         assert!(matches!(err, PaymentError::BankAccountNotReady(_)));
+    }
+
+    #[test]
+    fn test_parse_payout_locked_until_fails_closed_on_invalid_timestamp_m20() {
+        assert!(parse_payout_locked_until(None).unwrap().is_none());
+        let valid = prost_types::Timestamp {
+            seconds: 1_700_000_000,
+            nanos: 123_456,
+        };
+        assert!(parse_payout_locked_until(Some(valid)).unwrap().is_some());
+
+        let neg_nanos = prost_types::Timestamp {
+            seconds: 1_700_000_000,
+            nanos: -1,
+        };
+        assert!(parse_payout_locked_until(Some(neg_nanos)).is_err());
+
+        let huge_nanos = prost_types::Timestamp {
+            seconds: 1_700_000_000,
+            nanos: 1_500_000_000,
+        };
+        assert!(parse_payout_locked_until(Some(huge_nanos)).is_err());
+
+        let out_of_range = prost_types::Timestamp {
+            seconds: i64::MAX,
+            nanos: 0,
+        };
+        assert!(parse_payout_locked_until(Some(out_of_range)).is_err());
     }
 }

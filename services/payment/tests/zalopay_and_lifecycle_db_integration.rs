@@ -39,7 +39,7 @@ use nexusmart_payment::http::build_router;
 use nexusmart_payment::ledger;
 use nexusmart_payment::metrics::Metrics;
 use nexusmart_payment::service::{PaymentService, ZaloPayCallbackOutcome};
-use nexusmart_payment::webhook_security::compute_hmac_hex;
+use nexusmart_payment::webhook_security::compute_timestamped_hmac_hex;
 use nexusmart_payment::zalopay::{MockBehavior, MockZaloPay, ZaloPayCallbackData};
 
 fn pg_test_db_url() -> Option<String> {
@@ -785,7 +785,7 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
         .unwrap();
 
     for (pwa, tx_id) in [(&vq_mp, "VQ-TX-RECON-MP-1"), (&vq_sf, "VQ-TX-RECON-SF-1")] {
-        let (vq_body, vq_sig) = svc.vietqr().build_mock_webhook_signed(
+        let (vq_body, vq_sig, vq_ts) = svc.vietqr().build_mock_webhook_signed(
             Some(pwa.payment.id),
             Some(pwa.payment.order_id.clone()),
             Some(pwa.payment.provider_order_code.clone()),
@@ -800,7 +800,7 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
                     .uri("/webhooks/vietqr")
                     .header("content-type", "application/json")
                     .header("x-signature", vq_sig)
-                    .header("x-timestamp", Utc::now().timestamp().to_string())
+                    .header("x-timestamp", vq_ts)
                     .body(Body::from(vq_body))
                     .unwrap(),
             )
@@ -1158,8 +1158,12 @@ async fn test_pg_production_rejects_mock_key_callback_while_dev_confirms() {
         "status": "SUCCEEDED",
     }))
     .unwrap();
-    let forged_vq_sig = compute_hmac_hex("dev-only-payment-webhook-hmac-secret", &forged_vq_body);
     let ts_now = Utc::now().timestamp().to_string();
+    let forged_vq_sig = compute_timestamped_hmac_hex(
+        "dev-only-payment-webhook-hmac-secret",
+        &ts_now,
+        &forged_vq_body,
+    );
     let prod_vq_resp = prod_app
         .oneshot(
             Request::builder()

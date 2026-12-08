@@ -439,30 +439,44 @@ fn build_gateway_clearing_refund_tx(
     }
 }
 
-/// Post-settlement refund (R4 / PAY-B2):
-/// Claws back `seller_pending:<shop_id>` first, then `seller_available:<shop_id>`, crediting `refund_payable`.
+/// Post-settlement refund (R4 / PAY-B2 / H-08):
+/// Mirrors `build_escrow_settle_tx` in reverse:
+/// - Debits `seller_pending:<shop_id>` / `seller_available:<shop_id>` up to remaining seller net (`R - C`)
+/// - Debits `platform_fee_revenue` up to remaining `C`
+/// - Debits `shipping_fee_payable` up to remaining `Ship`
+/// - Credits `refund_payable` for the exact sum (`SUM(debit) == SUM(credit) == refund.amount_vnd`)
+///
 /// Never touches `escrow_liability`.
+#[allow(clippy::too_many_arguments)]
 pub fn build_post_settlement_refund_tx(
     refund_id: Uuid,
     payment_id: Uuid,
     shop_id: &str,
     from_pending_vnd: i64,
     from_available_vnd: i64,
+    commission_reversal_vnd: i64,
+    shipping_reversal_vnd: i64,
     reason: &str,
     channel: ChannelAttribution,
 ) -> Result<LedgerTransactionDraft> {
-    if from_pending_vnd < 0 || from_available_vnd < 0 {
+    if from_pending_vnd < 0
+        || from_available_vnd < 0
+        || commission_reversal_vnd < 0
+        || shipping_reversal_vnd < 0
+    {
         return Err(PaymentError::LedgerInvariant(
-            "post-settlement refund clawback amounts must be non-negative".to_string(),
+            "post-settlement refund reversal amounts must be non-negative".to_string(),
         ));
     }
     let total = from_pending_vnd
         .checked_add(from_available_vnd)
+        .and_then(|v| v.checked_add(commission_reversal_vnd))
+        .and_then(|v| v.checked_add(shipping_reversal_vnd))
         .ok_or_else(|| {
             PaymentError::LedgerInvariant("post-settlement refund overflow".to_string())
         })?;
 
-    let mut lines = Vec::with_capacity(3);
+    let mut lines = Vec::with_capacity(5);
     if from_pending_vnd > 0 {
         lines.push(LedgerLine::debit(
             account_seller_pending(shop_id),
@@ -477,6 +491,22 @@ pub fn build_post_settlement_refund_tx(
             AccountType::Liability,
             Some(shop_id.to_string()),
             from_available_vnd,
+        ));
+    }
+    if commission_reversal_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_PLATFORM_FEE_REVENUE,
+            AccountType::Revenue,
+            None,
+            commission_reversal_vnd,
+        ));
+    }
+    if shipping_reversal_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_SHIPPING_FEE_PAYABLE,
+            AccountType::Liability,
+            None,
+            shipping_reversal_vnd,
         ));
     }
     lines.push(LedgerLine::credit(
@@ -1677,6 +1707,8 @@ mod tests {
             "shop-1",
             0,
             5_000,
+            0,
+            0,
             "post-settle refund",
             mp,
         )
@@ -1828,6 +1860,8 @@ mod tests {
                     "shop-x",
                     0,
                     17_550,
+                    0,
+                    0,
                     "post-settlement refund",
                     mp,
                 )
@@ -1922,6 +1956,8 @@ mod tests {
                     "shop-1",
                     from_p,
                     from_a,
+                    0,
+                    0,
                     "post-settle",
                     mp.clone(),
                 )
@@ -2221,13 +2257,15 @@ mod tests {
         assert_eq!(ledger.balance_of(ACCOUNT_PLATFORM_FEE_REVENUE), 15_000);
         assert_eq!(ledger.balance_of(ACCOUNT_SHIPPING_FEE_PAYABLE), 30_000);
 
-        // Post-settlement refund under main's money model claws back from seller_pending (retains platform fee & shipping fee).
+        // Post-settlement partial refund within seller_net claws back from seller_pending (retains C & Ship).
         let rf_post = Uuid::new_v4();
         let clawback = build_post_settlement_refund_tx(
             rf_post,
             pay_zp,
             "shop-Z",
             100_000,
+            0,
+            0,
             0,
             "zalopay post-settle return",
             sf,
@@ -2242,6 +2280,76 @@ mod tests {
         assert_eq!(ledger.balance_of(ACCOUNT_SHIPPING_FEE_PAYABLE), 30_000);
         assert_eq!(ledger.balance_of(ACCOUNT_REFUND_PAYABLE), 100_000);
         assert!(ledger.summary().is_balanced);
+
+        // H-08: Full post-settlement refund on settled order (R=100k, C=10k, Ship=20k, D=0 -> P=120k)
+        // reverses seller_pending (90k) + platform_fee_revenue (10k) + shipping_fee_payable (20k)
+        // without over-clawing seller balance!
+        let mut h08_ledger = InMemoryLedger::default();
+        let mp = ChannelAttribution::marketplace();
+        let pay_h08 = Uuid::new_v4();
+        assert!(h08_ledger
+            .post(&build_vietqr_confirm_tx(pay_h08, 120_000, mp.clone()))
+            .unwrap());
+        let settle_h08 = crate::domain::compute_settlement_split(
+            "ord-h08", "shop-h08", 100_000, 10_000, 20_000, 0, 0,
+        )
+        .unwrap();
+        assert!(h08_ledger
+            .post(
+                &build_escrow_settle_tx(
+                    &settle_h08.order_id,
+                    &settle_h08.shop_id,
+                    settle_h08.escrow_debit_vnd,
+                    settle_h08.platform_promo_debit_vnd,
+                    settle_h08.seller_net_vnd,
+                    settle_h08.commission_vnd,
+                    settle_h08.shipping_fee_vnd,
+                    mp.clone(),
+                )
+                .unwrap()
+            )
+            .unwrap());
+        let rev = crate::domain::compute_post_settlement_refund_split(
+            "ord-h08",
+            "shop-h08",
+            100_000,
+            10_000,
+            20_000,
+            0,
+            0,
+            120_000,
+            h08_ledger.seller_balance("shop-h08").pending_vnd,
+            h08_ledger.seller_balance("shop-h08").available_vnd,
+        )
+        .unwrap();
+        let rf_h08 = Uuid::new_v4();
+        assert!(h08_ledger
+            .post(
+                &build_post_settlement_refund_tx(
+                    rf_h08,
+                    pay_h08,
+                    "shop-h08",
+                    rev.seller_from_pending_vnd,
+                    rev.seller_from_available_vnd,
+                    rev.commission_reversal_vnd,
+                    rev.shipping_reversal_vnd,
+                    "full post-settlement refund",
+                    mp.clone(),
+                )
+                .unwrap()
+            )
+            .unwrap());
+        assert!(h08_ledger
+            .post(&build_refund_settle_tx(rf_h08, 120_000, mp))
+            .unwrap());
+        assert!(h08_ledger.summary().is_balanced);
+        assert_eq!(h08_ledger.seller_balance("shop-h08").pending_vnd, 0);
+        assert_eq!(h08_ledger.seller_balance("shop-h08").total_earned_vnd, 0);
+        assert_eq!(h08_ledger.balance_of(ACCOUNT_PLATFORM_FEE_REVENUE), 0);
+        assert_eq!(h08_ledger.balance_of(ACCOUNT_SHIPPING_FEE_PAYABLE), 0);
+        assert_eq!(h08_ledger.balance_of(ACCOUNT_ESCROW_LIABILITY), 0);
+        assert_eq!(h08_ledger.balance_of(ACCOUNT_REFUND_PAYABLE), 0);
+        assert_eq!(h08_ledger.balance_of(ACCOUNT_GATEWAY_CLEARING), 0);
 
         // AccountType coverage
         assert_eq!(AccountType::parse("ASSET"), AccountType::Asset);

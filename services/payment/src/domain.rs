@@ -1621,6 +1621,89 @@ pub fn validate_supersede_previous_payments(
     Ok(())
 }
 
+/// Validates exact allocation parity when `create_payment(supersede_previous = true)` replaces an
+/// active pending online payment (H-07):
+/// - Every superseded allocation's `(order_id, shop_id, subtotal_vnd, shipping_fee_vnd,
+///   platform_discount_vnd, sales_channel, storefront_shop_id)` must match 1-to-1.
+/// - Only `commission_vnd` may vary across payment methods, and must remain in `0..=subtotal_vnd`.
+pub fn validate_supersede_allocation_parity(
+    old_allocs: &[&ShopAllocationRecord],
+    new_allocs: &[ShopAllocationInput],
+    default_order_id: &str,
+    payment_channel: &ChannelAttribution,
+) -> Result<()> {
+    if old_allocs.len() != new_allocs.len() {
+        return Err(PaymentError::Conflict(format!(
+            "cannot supersede payment: shop allocation count ({}) does not match existing ({})",
+            new_allocs.len(),
+            old_allocs.len()
+        )));
+    }
+
+    let mut old_keys: Vec<(String, String, i64, i64, i64, String, String)> = old_allocs
+        .iter()
+        .map(|a| {
+            let ch = ChannelAttribution::from_db(&a.sales_channel, &a.storefront_shop_id);
+            (
+                a.order_id.trim().to_string(),
+                a.shop_id.trim().to_string(),
+                a.subtotal_vnd,
+                a.shipping_fee_vnd,
+                a.platform_discount_vnd,
+                ch.sales_channel.as_str().to_string(),
+                ch.storefront_shop_id,
+            )
+        })
+        .collect();
+
+    let mut new_keys: Vec<(String, String, i64, i64, i64, String, String)> =
+        Vec::with_capacity(new_allocs.len());
+    for a in new_allocs {
+        if a.commission_vnd < 0 || a.commission_vnd > a.subtotal_vnd {
+            return Err(PaymentError::Validation(format!(
+                "commission_vnd ({}) must be within 0..=subtotal_vnd ({})",
+                a.commission_vnd, a.subtotal_vnd
+            )));
+        }
+        let eff_order_id = a
+            .order_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(default_order_id.trim())
+            .to_string();
+        let sc = if a.sales_channel.trim().is_empty() {
+            payment_channel.sales_channel
+        } else {
+            SalesChannel::parse_or_default(&a.sales_channel)?
+        };
+        let sf = if a.storefront_shop_id.trim().is_empty() && sc == payment_channel.sales_channel {
+            payment_channel.storefront_shop_id.clone()
+        } else {
+            a.storefront_shop_id.trim().to_string()
+        };
+        let eff_ch = ChannelAttribution::from_parts(sc.as_str(), &sf)?;
+        new_keys.push((
+            eff_order_id,
+            a.shop_id.trim().to_string(),
+            a.subtotal_vnd,
+            a.shipping_fee_vnd,
+            a.platform_discount_vnd,
+            eff_ch.sales_channel.as_str().to_string(),
+            eff_ch.storefront_shop_id,
+        ));
+    }
+
+    old_keys.sort();
+    new_keys.sort();
+    if old_keys != new_keys {
+        return Err(PaymentError::Conflict(
+            "cannot supersede payment: shop allocations do not match existing payment".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 /// Canonical ingress normalization for `provider_tx_id` (review2 P0-1):
 /// trims leading/trailing whitespace and rejects empty/blank identifiers once at the boundary.
 pub fn normalize_provider_tx_id(raw: &str) -> Result<String> {
@@ -1927,8 +2010,10 @@ pub fn select_payment_for_group_action(group: &[PaymentRecord]) -> GroupPaymentS
     GroupPaymentSelection::Found(best_idx)
 }
 
-/// Defense-in-depth group guard for `create_payment` (R3 / review-B P2-7):
+/// Defense-in-depth group guard for `create_payment` (C-01 / R3 / review-B P2-7):
 /// - Rejects if the group already has any `succeeded` or `refunded` payment.
+/// - When `supersede_previous == false`, rejects if ANY existing payment row exists in the group
+///   (idempotent initial checkout retries return earlier on `idempotency_key`).
 /// - When `supersede_previous == true`, also rejects if the group has any terminal unpaid
 ///   payment (`cancelled`, `expired`, `failed`) or has no active `pending` payment to supersede.
 pub fn validate_group_can_create_payment(
@@ -1943,21 +2028,27 @@ pub fn validate_group_can_create_payment(
             "order already has a succeeded payment".to_string(),
         ));
     }
-    if supersede_previous {
-        if existing_statuses
-            .iter()
-            .any(|s| matches!(*s, "cancelled" | "expired" | "failed"))
-        {
+    if !supersede_previous {
+        if !existing_statuses.is_empty() {
             return Err(PaymentError::Conflict(
-                "cannot supersede payment for a cancelled, expired, or failed order group"
+                "order group already has an existing payment; use supersede_previous=true to replace a pending online payment"
                     .to_string(),
             ));
         }
-        if !existing_statuses.contains(&"pending") {
-            return Err(PaymentError::Conflict(
-                "no pending payment exists in order group to supersede".to_string(),
-            ));
-        }
+        return Ok(());
+    }
+    if existing_statuses
+        .iter()
+        .any(|s| matches!(*s, "cancelled" | "expired" | "failed"))
+    {
+        return Err(PaymentError::Conflict(
+            "cannot supersede payment for a cancelled, expired, or failed order group".to_string(),
+        ));
+    }
+    if !existing_statuses.contains(&"pending") {
+        return Err(PaymentError::Conflict(
+            "no pending payment exists in order group to supersede".to_string(),
+        ));
     }
     Ok(())
 }
@@ -2407,6 +2498,116 @@ pub fn compute_post_settlement_clawback(
     let from_pending = requested_vnd.min(eff_pending);
     let from_available = requested_vnd - from_pending;
     Ok((from_pending, from_available))
+}
+
+/// Balanced post-settlement refund ledger reversal split (H-08).
+/// Mirrors `compute_settlement_split` in reverse: reverses `seller_pending`/`seller_available`
+/// up to remaining seller net (`R - C`), then `platform_fee_revenue` up to remaining `C`,
+/// then `shipping_fee_payable` up to remaining `Ship`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PostSettlementRefundSplit {
+    pub seller_from_pending_vnd: i64,
+    pub seller_from_available_vnd: i64,
+    pub commission_reversal_vnd: i64,
+    pub shipping_reversal_vnd: i64,
+}
+
+impl PostSettlementRefundSplit {
+    pub fn seller_total_vnd(self) -> i64 {
+        self.seller_from_pending_vnd + self.seller_from_available_vnd
+    }
+
+    pub fn total_vnd(self) -> i64 {
+        self.seller_from_pending_vnd
+            + self.seller_from_available_vnd
+            + self.commission_reversal_vnd
+            + self.shipping_reversal_vnd
+    }
+}
+
+/// Computes the exact post-settlement refund reversal by diffing `compute_settlement_split`
+/// before and after the new refund (`already_refunded_vnd` -> `already_refunded_vnd + requested_vnd`).
+///
+/// Guarantees:
+/// - `seller_from_pending_vnd + seller_from_available_vnd <= remaining seller_net (R - C)`
+///   so seller balances are NEVER over-clawed by `C + Ship`.
+/// - `commission_reversal_vnd <= remaining C` and `shipping_reversal_vnd <= remaining Ship`.
+/// - `total_vnd() == requested_vnd` exactly (including when `platform_discount_vnd > 0`).
+/// - Rejects with `InsufficientBalance` if seller's combined `pending + available` cannot cover
+///   only `seller_clawback_vnd`.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_post_settlement_refund_split(
+    order_id: &str,
+    shop_id: &str,
+    subtotal_vnd: i64,
+    commission_vnd: i64,
+    shipping_fee_vnd: i64,
+    platform_discount_vnd: i64,
+    already_refunded_vnd: i64,
+    requested_vnd: i64,
+    pending_vnd: i64,
+    available_vnd: i64,
+) -> Result<PostSettlementRefundSplit> {
+    if requested_vnd <= 0 {
+        return Err(PaymentError::Validation(
+            "refund amount_vnd must be positive".to_string(),
+        ));
+    }
+    let after_refunded_vnd = already_refunded_vnd
+        .checked_add(requested_vnd)
+        .ok_or_else(|| PaymentError::LedgerInvariant("refund sum overflow".to_string()))?;
+
+    let before = compute_settlement_split(
+        order_id,
+        shop_id,
+        subtotal_vnd,
+        commission_vnd,
+        shipping_fee_vnd,
+        platform_discount_vnd,
+        already_refunded_vnd,
+    )?;
+    let after = compute_settlement_split(
+        order_id,
+        shop_id,
+        subtotal_vnd,
+        commission_vnd,
+        shipping_fee_vnd,
+        platform_discount_vnd,
+        after_refunded_vnd,
+    )?;
+
+    let seller_clawback_vnd = before.seller_net_vnd - after.seller_net_vnd;
+    let commission_reversal_vnd = before.commission_vnd - after.commission_vnd;
+    let shipping_reversal_vnd = before.shipping_fee_vnd - after.shipping_fee_vnd;
+
+    let sum = seller_clawback_vnd
+        .checked_add(commission_reversal_vnd)
+        .and_then(|v| v.checked_add(shipping_reversal_vnd))
+        .ok_or_else(|| {
+            PaymentError::LedgerInvariant("post-settlement refund split overflow".to_string())
+        })?;
+    if seller_clawback_vnd < 0
+        || commission_reversal_vnd < 0
+        || shipping_reversal_vnd < 0
+        || sum != requested_vnd
+    {
+        return Err(PaymentError::LedgerInvariant(format!(
+            "post-settlement refund split mismatch: seller={seller_clawback_vnd}, commission={commission_reversal_vnd}, shipping={shipping_reversal_vnd}, requested={requested_vnd}"
+        )));
+    }
+
+    let (seller_from_pending_vnd, seller_from_available_vnd) = if seller_clawback_vnd > 0 {
+        compute_post_settlement_clawback(pending_vnd, available_vnd, seller_clawback_vnd)?
+    } else {
+        (0, 0)
+    };
+
+    Ok(PostSettlementRefundSplit {
+        seller_from_pending_vnd,
+        seller_from_available_vnd,
+        commission_reversal_vnd,
+        shipping_reversal_vnd,
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3284,6 +3485,118 @@ mod tests {
     }
 
     #[test]
+    fn test_h08_post_settlement_refund_split_mirrors_settlement_without_over_clawback() {
+        // Full refund on R=100k, C=10k, Ship=20k, D=0 (P=120k, seller_net=90k).
+        // Seller only received 90k -> seller balance (90k) is sufficient and NEVER over-clawed by C+Ship!
+        let full = compute_post_settlement_refund_split(
+            "ord-1", "shop-1", 100_000, 10_000, 20_000, 0, 0, 120_000, 90_000, 0,
+        )
+        .unwrap();
+        assert_eq!(full.seller_from_pending_vnd, 90_000);
+        assert_eq!(full.seller_from_available_vnd, 0);
+        assert_eq!(full.commission_reversal_vnd, 10_000);
+        assert_eq!(full.shipping_reversal_vnd, 20_000);
+        assert_eq!(full.total_vnd(), 120_000);
+
+        // Sequential partial refunds (50k -> 50k -> 20k) sum to exact same reversal
+        let p1 = compute_post_settlement_refund_split(
+            "ord-1", "shop-1", 100_000, 10_000, 20_000, 0, 0, 50_000, 90_000, 0,
+        )
+        .unwrap();
+        assert_eq!(
+            p1,
+            PostSettlementRefundSplit {
+                seller_from_pending_vnd: 50_000,
+                seller_from_available_vnd: 0,
+                commission_reversal_vnd: 0,
+                shipping_reversal_vnd: 0,
+            }
+        );
+        let p2 = compute_post_settlement_refund_split(
+            "ord-1", "shop-1", 100_000, 10_000, 20_000, 0, 50_000, 50_000, 40_000, 0,
+        )
+        .unwrap();
+        assert_eq!(
+            p2,
+            PostSettlementRefundSplit {
+                seller_from_pending_vnd: 40_000,
+                seller_from_available_vnd: 0,
+                commission_reversal_vnd: 10_000,
+                shipping_reversal_vnd: 0,
+            }
+        );
+        let p3 = compute_post_settlement_refund_split(
+            "ord-1", "shop-1", 100_000, 10_000, 20_000, 0, 100_000, 20_000, 0, 0,
+        )
+        .unwrap();
+        assert_eq!(
+            p3,
+            PostSettlementRefundSplit {
+                seller_from_pending_vnd: 0,
+                seller_from_available_vnd: 0,
+                commission_reversal_vnd: 0,
+                shipping_reversal_vnd: 20_000,
+            }
+        );
+        assert_eq!(
+            p1.seller_total_vnd() + p2.seller_total_vnd() + p3.seller_total_vnd(),
+            90_000
+        );
+        assert_eq!(
+            p1.commission_reversal_vnd + p2.commission_reversal_vnd + p3.commission_reversal_vnd,
+            10_000
+        );
+        assert_eq!(
+            p1.shipping_reversal_vnd + p2.shipping_reversal_vnd + p3.shipping_reversal_vnd,
+            20_000
+        );
+
+        // Platform discount D > 0 where P > R - C: R=100k, C=50k, Ship=20k, D=10k -> P=110k
+        let disc_over = compute_post_settlement_refund_split(
+            "ord-d1", "shop-1", 100_000, 50_000, 20_000, 10_000, 0, 110_000, 30_000, 20_000,
+        )
+        .unwrap();
+        assert_eq!(disc_over.seller_from_pending_vnd, 30_000);
+        assert_eq!(disc_over.seller_from_available_vnd, 20_000);
+        assert_eq!(disc_over.commission_reversal_vnd, 50_000);
+        assert_eq!(disc_over.shipping_reversal_vnd, 10_000);
+        assert_eq!(disc_over.total_vnd(), 110_000);
+
+        // Platform discount D > 0 where P <= R - C: R=229k, C=11_450, Ship=0, D=30k -> P=199k
+        let disc_under = compute_post_settlement_refund_split(
+            "ord-d2", "shop-1", 229_000, 11_450, 0, 30_000, 0, 199_000, 0, 217_550,
+        )
+        .unwrap();
+        assert_eq!(disc_under.seller_from_available_vnd, 199_000);
+        assert_eq!(disc_under.commission_reversal_vnd, 0);
+        assert_eq!(disc_under.shipping_reversal_vnd, 0);
+        assert_eq!(disc_under.total_vnd(), 199_000);
+
+        // Zero seller net (R == C = 10k, Ship = 30k, P = 40k): seller balance = 0 still succeeds!
+        let zero_seller = compute_post_settlement_refund_split(
+            "ord-cap", "shop-2", 10_000, 10_000, 30_000, 0, 0, 25_000, 0, 0,
+        )
+        .unwrap();
+        assert_eq!(zero_seller.seller_total_vnd(), 0);
+        assert_eq!(zero_seller.commission_reversal_vnd, 10_000);
+        assert_eq!(zero_seller.shipping_reversal_vnd, 15_000);
+        assert_eq!(zero_seller.total_vnd(), 25_000);
+
+        // Insufficient seller balance checks ONLY seller_clawback_vnd (90k), NOT full 120k
+        let err = compute_post_settlement_refund_split(
+            "ord-1", "shop-1", 100_000, 10_000, 20_000, 0, 0, 120_000, 50_000, 39_999,
+        )
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            PaymentError::InsufficientBalance {
+                available_vnd: 89_999,
+                requested_vnd: 90_000
+            }
+        ));
+    }
+
+    #[test]
     fn test_return_allocation_and_cod_group_status_transitions() {
         // Failed delivery (SHIPPING) on awaiting_collection COD -> cancel allocation
         assert_eq!(
@@ -3467,11 +3780,25 @@ mod tests {
     fn test_p2_7_validate_group_can_create_payment_guards_supersede() {
         // Fresh group creation allowed
         assert!(validate_group_can_create_payment(&[], false).is_ok());
+        // C-01: supersede_previous=false MUST reject ANY existing payment status in the group
+        for st in [
+            "pending",
+            "cancelled",
+            "expired",
+            "failed",
+            "superseded",
+            "succeeded",
+            "refunded",
+        ] {
+            assert!(
+                matches!(
+                    validate_group_can_create_payment(&[st], false),
+                    Err(PaymentError::Conflict(_))
+                ),
+                "supersede_previous=false must reject existing status '{st}'"
+            );
+        }
         // Already succeeded/refunded always blocked
-        assert!(matches!(
-            validate_group_can_create_payment(&["succeeded"], false),
-            Err(PaymentError::Conflict(_))
-        ));
         assert!(matches!(
             validate_group_can_create_payment(&["refunded"], true),
             Err(PaymentError::Conflict(_))
@@ -3497,6 +3824,168 @@ mod tests {
         ));
         assert!(matches!(
             validate_group_can_create_payment(&[], true),
+            Err(PaymentError::Conflict(_))
+        ));
+    }
+
+    #[test]
+    fn test_h07_validate_supersede_allocation_parity() {
+        let now = chrono::Utc::now();
+        let pid = Uuid::new_v4();
+        let make_old = |order_id: &str,
+                        shop_id: &str,
+                        subtotal: i64,
+                        comm: i64,
+                        ship: i64,
+                        disc: i64,
+                        sc: &str,
+                        sf: &str| ShopAllocationRecord {
+            id: Uuid::new_v4(),
+            payment_id: pid,
+            order_id: order_id.to_string(),
+            shop_id: shop_id.to_string(),
+            subtotal_vnd: subtotal,
+            commission_vnd: comm,
+            shipping_fee_vnd: ship,
+            platform_discount_vnd: disc,
+            escrow_status: "awaiting_collection".to_string(),
+            settled_at: None,
+            released_at: None,
+            tracking_code: None,
+            carrier_code: None,
+            order_code: None,
+            cod_reconciled_at: None,
+            cod_reconciliation_run_id: None,
+            sales_channel: sc.to_string(),
+            storefront_shop_id: sf.to_string(),
+            created_at: now,
+        };
+        let old1 = make_old(
+            "ord-1",
+            "shop-1",
+            200_000,
+            10_000,
+            20_000,
+            15_000,
+            "MARKETPLACE",
+            "",
+        );
+        let old2 = make_old(
+            "ord-2",
+            "shop-2",
+            150_000,
+            7_500,
+            10_000,
+            0,
+            "MARKETPLACE",
+            "",
+        );
+        let mp = ChannelAttribution::marketplace();
+
+        // Valid: different order of allocations and updated commission_vnd within 0..=subtotal_vnd
+        let valid_new = vec![
+            ShopAllocationInput {
+                order_id: Some("ord-2".into()),
+                order_code: None,
+                shop_id: "shop-2".into(),
+                subtotal_vnd: 150_000,
+                commission_vnd: 9_000, // changed for new payment method
+                shipping_fee_vnd: 10_000,
+                platform_discount_vnd: 0,
+                sales_channel: String::new(),
+                storefront_shop_id: String::new(),
+            },
+            ShopAllocationInput {
+                order_id: Some("ord-1".into()),
+                order_code: None,
+                shop_id: "shop-1".into(),
+                subtotal_vnd: 200_000,
+                commission_vnd: 13_000, // changed for new payment method
+                shipping_fee_vnd: 20_000,
+                platform_discount_vnd: 15_000,
+                sales_channel: "MARKETPLACE".into(),
+                storefront_shop_id: String::new(),
+            },
+        ];
+        assert!(
+            validate_supersede_allocation_parity(&[&old1, &old2], &valid_new, "grp-1", &mp).is_ok()
+        );
+
+        // Reject: commission_vnd out of 0..=subtotal_vnd
+        let mut bad_comm = valid_new.clone();
+        bad_comm[0].commission_vnd = 150_001;
+        assert!(matches!(
+            validate_supersede_allocation_parity(&[&old1, &old2], &bad_comm, "grp-1", &mp),
+            Err(PaymentError::Validation(_))
+        ));
+
+        // Reject: shop_id swapped (attacker redirects proceeds to their own shop)
+        let mut bad_shop = valid_new.clone();
+        bad_shop[0].shop_id = "attacker-shop".into();
+        assert!(matches!(
+            validate_supersede_allocation_parity(&[&old1, &old2], &bad_shop, "grp-1", &mp),
+            Err(PaymentError::Conflict(_))
+        ));
+
+        // Reject: order_id mismatched
+        let mut bad_order = valid_new.clone();
+        bad_order[0].order_id = Some("ord-other".into());
+        assert!(matches!(
+            validate_supersede_allocation_parity(&[&old1, &old2], &bad_order, "grp-1", &mp),
+            Err(PaymentError::Conflict(_))
+        ));
+
+        // Reject: subtotal/shipping/discount tampered while keeping buyer payable identical
+        let mut bad_amounts = valid_new.clone();
+        bad_amounts[1].subtotal_vnd = 215_000;
+        bad_amounts[1].platform_discount_vnd = 30_000; // same P = 205k, inflated platform subsidy!
+        assert!(matches!(
+            validate_supersede_allocation_parity(&[&old1, &old2], &bad_amounts, "grp-1", &mp),
+            Err(PaymentError::Conflict(_))
+        ));
+
+        let mut bad_ship = valid_new.clone();
+        bad_ship[0].subtotal_vnd = 140_000;
+        bad_ship[0].shipping_fee_vnd = 20_000;
+        assert!(matches!(
+            validate_supersede_allocation_parity(&[&old1, &old2], &bad_ship, "grp-1", &mp),
+            Err(PaymentError::Conflict(_))
+        ));
+
+        // Reject: allocation count mismatch
+        assert!(matches!(
+            validate_supersede_allocation_parity(&[&old1, &old2], &valid_new[..1], "grp-1", &mp),
+            Err(PaymentError::Conflict(_))
+        ));
+
+        // Reject: sales_channel / storefront_shop_id mismatch
+        let old_sf = make_old(
+            "ord-sf",
+            "shop-sf",
+            100_000,
+            5_000,
+            0,
+            0,
+            "STOREFRONT",
+            "shop-sf",
+        );
+        let sf_ch = ChannelAttribution::storefront("shop-sf").unwrap();
+        let new_sf_ok = vec![ShopAllocationInput {
+            order_id: None, // falls back to default_order_id = "ord-sf"
+            order_code: None,
+            shop_id: "shop-sf".into(),
+            subtotal_vnd: 100_000,
+            commission_vnd: 6_000,
+            shipping_fee_vnd: 0,
+            platform_discount_vnd: 0,
+            sales_channel: String::new(),
+            storefront_shop_id: String::new(),
+        }];
+        assert!(
+            validate_supersede_allocation_parity(&[&old_sf], &new_sf_ok, "ord-sf", &sf_ch).is_ok()
+        );
+        assert!(matches!(
+            validate_supersede_allocation_parity(&[&old_sf], &new_sf_ok, "ord-sf", &mp),
             Err(PaymentError::Conflict(_))
         ));
     }

@@ -1021,9 +1021,12 @@ pub async fn run_reconciliation_scheduler(
                 break;
             }
             _ = ticker.tick() => {
-                let today = vn_today(Utc::now());
-                if let Err(e) = service.run_reconciliation(today, None).await {
-                    error!(error = %e, "scheduled reconciliation failed");
+                // Reconcile the completed previous VN day so transactions occurring after
+                // boot-time ticks are never permanently missed (M-19).
+                let today_vn = vn_today(Utc::now());
+                let target_day = today_vn.pred_opt().unwrap_or(today_vn);
+                if let Err(e) = service.run_reconciliation(target_day, None).await {
+                    error!(error = %e, day = %target_day, "scheduled reconciliation failed");
                 }
             }
         }

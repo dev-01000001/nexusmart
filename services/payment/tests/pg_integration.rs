@@ -33,7 +33,7 @@ use nexusmart_payment::service::{
     PaymentService, FEE_CONFIG_ACTIVE_ALL_SQL, FEE_CONFIG_ACTIVE_BY_METHOD_SQL,
     FEE_CONFIG_HISTORY_BY_METHOD_SQL,
 };
-use nexusmart_payment::webhook_security::{compute_hmac_hex, IncomingWebhookPayload};
+use nexusmart_payment::webhook_security::{compute_timestamped_hmac_hex, IncomingWebhookPayload};
 
 const TEST_WEBHOOK_SECRET: &str = "pg-test-webhook-secret";
 
@@ -1419,8 +1419,9 @@ async fn test_pg_concurrent_refund_races() {
     assert_eq!(cap_ok, 2, "only 2x60k=120k fits within remaining 150k");
     assert_eq!(cap_exceeded, 6);
 
-    // --- Race C: Concurrent post-settlement refund vs seller balance (pending = 90,000 VND; 6x 50,000 VND)
-    //     -> strictly 1 succeeds, 5 fail with InsufficientBalance! ---
+    // --- Race C (H-08): Concurrent post-settlement refund vs seller balance + commission reversal
+    //     (R=100k, C=10k, Ship=20k -> P=120k, pending=90k; 6x 50k refunds -> strictly 2 succeed:
+    //     1st claws 50k seller, 2nd claws remaining 40k seller + 10k platform_fee_revenue; 4 exceed P) ---
     let grp_c = format!("grp-rf-post-{}", Uuid::new_v4());
     let ord_c = format!("ord-rf-post-{}", Uuid::new_v4());
     let shop_c = format!("shop-rf-post-{}", Uuid::new_v4());
@@ -1475,19 +1476,22 @@ async fn test_pg_concurrent_refund_races() {
         }));
     }
     let mut post_ok = 0usize;
-    let mut post_insuff = 0usize;
+    let mut post_cap = 0usize;
     for h in h_post {
         match h.await.unwrap() {
             Ok(_) => post_ok += 1,
-            Err(PaymentError::InsufficientBalance { .. }) => post_insuff += 1,
+            Err(PaymentError::RefundExceedsPaid { .. }) => post_cap += 1,
             Err(e) => panic!("unexpected error in post-settlement race: {e:?}"),
         }
     }
-    assert_eq!(post_ok, 1, "seller_pending=90k can only cover 1x50k refund");
-    assert_eq!(post_insuff, 5);
+    assert_eq!(
+        post_ok, 2,
+        "H-08: P=120k covers 2x50k (90k seller_pending + 10k platform_fee_revenue)"
+    );
+    assert_eq!(post_cap, 4);
     let bal_c = svc.get_seller_balance(&shop_c).await.unwrap();
-    assert_eq!(bal_c.pending_vnd, 40_000);
-    assert_eq!(bal_c.total_earned_vnd, 40_000);
+    assert_eq!(bal_c.pending_vnd, 0);
+    assert_eq!(bal_c.total_earned_vnd, 0);
 
     // --- Race D: Concurrent CreateRefund vs order.completed settlement -> is_post_settlement matches ledger! ---
     let grp_d = format!("grp-rf-settle-{}", Uuid::new_v4());
@@ -1944,8 +1948,8 @@ async fn test_pg_sse_handler_and_grpc_privacy_real_db() {
         "occurred_at": Utc::now().to_rfc3339(),
     }))
     .unwrap();
-    let sig = compute_hmac_hex(TEST_WEBHOOK_SECRET, &wh_body);
     let ts = Utc::now().timestamp().to_string();
+    let sig = compute_timestamped_hmac_hex(TEST_WEBHOOK_SECRET, &ts, &wh_body);
     let wh_resp = app
         .clone()
         .oneshot(
@@ -3111,8 +3115,8 @@ async fn test_pg_p1_1_webhook_status_allowlist_non_final_and_unexpected() {
         let app = app.clone();
         async move {
             let bytes = serde_json::to_vec(&body).unwrap();
-            let sig = compute_hmac_hex(TEST_WEBHOOK_SECRET, &bytes);
             let ts = Utc::now().timestamp().to_string();
+            let sig = compute_timestamped_hmac_hex(TEST_WEBHOOK_SECRET, &ts, &bytes);
             let resp = app
                 .oneshot(
                     Request::builder()
