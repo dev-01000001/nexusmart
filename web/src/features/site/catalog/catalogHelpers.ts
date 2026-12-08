@@ -4,6 +4,7 @@
 import type { CategoryInfo, Product } from "../../../data/products";
 import { collectCategoryBranchSlugs } from "../../../lib/catalog-map.ts";
 import { formatVnd } from "../../../lib/format.ts";
+import { STOREFRONT_PRICE_PRESETS } from "../../../lib/site/pricePresets.ts";
 
 export const VALID_CATALOG_SORTS = ["newest", "price_asc", "price_desc", "rating_desc"] as const;
 export type CatalogSortKey = (typeof VALID_CATALOG_SORTS)[number];
@@ -22,12 +23,14 @@ export interface CatalogPricePreset {
   max?: number;
 }
 
-export const CATALOG_PRICE_PRESETS: readonly CatalogPricePreset[] = [
-  { id: "under-200k", label: "Dưới 200.000₫", max: 200_000 },
-  { id: "200k-500k", label: "200.000₫ – 500.000₫", min: 200_000, max: 500_000 },
-  { id: "500k-1m", label: "500.000₫ – 1.000.000₫", min: 500_000, max: 1_000_000 },
-  { id: "over-1m", label: "Trên 1.000.000₫", min: 1_000_000 },
-];
+export const CATALOG_PRICE_PRESETS: readonly CatalogPricePreset[] = STOREFRONT_PRICE_PRESETS.map(
+  (preset) => ({
+    id: preset.id,
+    label: preset.label,
+    ...(preset.minPrice !== undefined ? { min: preset.minPrice } : {}),
+    ...(preset.maxPrice !== undefined ? { max: preset.maxPrice } : {}),
+  })
+);
 
 export interface CatalogRatingOption {
   value: number;

@@ -27,6 +27,8 @@ import {
   selectHomeTodayRecommendations,
 } from "./homeDiscovery";
 import { SafeActionLink } from "./SafeActionLink";
+import { ShopTrustSignalsStrip } from "./ShopTrustSignalsStrip";
+import { resolveShopTrustSignals, type ShopRatingSummary } from "./shopTrustSignals";
 import { SiteProductCard } from "./SiteProductCard";
 import { renderHeroSection } from "./sections/SiteHeroSection";
 import { SiteVoucherStripClient } from "./sections/SiteVoucherStripClient";
@@ -78,6 +80,8 @@ export interface SiteRendererProps {
   liveFlashSlots?: SiteFlashSaleSlot[];
   /** Render the "Gợi ý hôm nay" block from this shop's catalog on the site homepage. */
   showTodayRecommendations?: boolean;
+  /** Optional shop rating summary (UC-B21); omitted/null hides rating chip gracefully. */
+  shopRatingSummary?: ShopRatingSummary | null;
   /** Optional deterministic clock (ms) for evaluating live Flash Sale slot expiry. */
   nowMs?: number;
 }
@@ -1322,6 +1326,7 @@ export function SiteRenderer({
   collectionProductsBySlug,
   liveFlashSlots,
   showTodayRecommendations = false,
+  shopRatingSummary = null,
   nowMs,
 }: SiteRendererProps) {
   const tpl: SiteTemplateConfig = normalizeSiteTemplateConfig(config, shop.name) ?? {
@@ -1366,6 +1371,10 @@ export function SiteRenderer({
                 {tpl.theme.tagline}
               </p>
             )}
+            <ShopTrustSignalsStrip
+              shopCreatedAt={shop.created_at}
+              ratingSummary={shopRatingSummary}
+            />
             <div className="mt-1 flex flex-wrap gap-3">
               <SafeActionLink
                 href="/products"
@@ -1578,6 +1587,41 @@ export function SiteRenderer({
     );
   };
 
+  const shopTrustSignals = !sectionsOverride
+    ? resolveShopTrustSignals({
+        createdAt: shop.created_at,
+        ratingSummary: shopRatingSummary,
+      })
+    : null;
+
+  const renderHomeShopTrustBar = () => {
+    if (!shopTrustSignals) return null;
+    return (
+      <section
+        aria-label={`Thông tin ${brandDisplayName}`}
+        className={cn("w-full border-b border-border bg-background py-3", SITE_PX)}
+      >
+        <div
+          className={cn(
+            containerWidthClass(tpl.layout.container_width),
+            "flex flex-wrap items-center justify-between gap-3"
+          )}
+        >
+          <ShopTrustSignalsStrip
+            shopCreatedAt={shop.created_at}
+            ratingSummary={shopRatingSummary}
+          />
+          <SafeActionLink
+            href="/about"
+            label="Giới thiệu cửa hàng"
+            previewMode={previewMode}
+            className={cn(SITE_SECTION_LINK_CLS, "inline-flex min-h-9 items-center text-xs")}
+          />
+        </div>
+      </section>
+    );
+  };
+
   return (
     <>
       {!sectionsOverride && firstHeroIndex === -1 && (
@@ -1603,6 +1647,13 @@ export function SiteRenderer({
               >
                 {tpl.theme.tagline}
               </p>
+            )}
+            {shopTrustSignals && (
+              <ShopTrustSignalsStrip
+                shopCreatedAt={shop.created_at}
+                ratingSummary={shopRatingSummary}
+                className="mt-4"
+              />
             )}
           </div>
         </section>
@@ -1669,10 +1720,11 @@ export function SiteRenderer({
             rendered = renderTestimonialsSection(section, tpl, previewMode);
             break;
         }
-        if (!sectionsOverride && idx === firstHeroIndex && homeLiveFlash) {
+        if (!sectionsOverride && idx === firstHeroIndex && (shopTrustSignals || homeLiveFlash)) {
           return (
-            <React.Fragment key={`${section.id}-with-flash`}>
+            <React.Fragment key={`${section.id}-with-intro`}>
               {rendered}
+              {renderHomeShopTrustBar()}
               {renderHomeLiveFlashSection()}
             </React.Fragment>
           );

@@ -12,6 +12,8 @@ import type { Voucher } from "@/data/vouchers";
 import type { PolicyItem, SitePublicShopDTO } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import { CollapsibleProse } from "./CollapsibleProse";
+import { ShopTrustSignalsStrip } from "./ShopTrustSignalsStrip";
+import type { ShopRatingSummary } from "./shopTrustSignals";
 import { SiteProductCard } from "./SiteProductCard";
 import { SiteRenderer } from "./SiteRenderer";
 import {
@@ -28,6 +30,7 @@ export interface SiteInfoViewProps {
   templateConfig: SiteTemplateConfig;
   shop: SitePublicShopDTO;
   shopProfile: Shop | null;
+  shopRatingSummary?: ShopRatingSummary | null;
   products: Product[];
   categories?: CategoryInfo[];
   vouchers?: Voucher[];
@@ -39,6 +42,7 @@ export function SiteInfoView({
   templateConfig,
   shop,
   shopProfile,
+  shopRatingSummary = null,
   products,
   categories = [],
   vouchers = [],
@@ -169,6 +173,13 @@ export function SiteInfoView({
               >
                 {leadCopy}
               </p>
+              {mode === "about" && (
+                <ShopTrustSignalsStrip
+                  shopCreatedAt={shop.created_at}
+                  ratingSummary={shopRatingSummary}
+                  tone="on-band"
+                />
+              )}
               <div className="mt-1 flex flex-wrap gap-3">
                 {previewMode ? (
                   <span className={SITE_PRIMARY_BTN_CLS}>Xem sản phẩm</span>
@@ -203,6 +214,13 @@ export function SiteInfoView({
               >
                 {leadCopy}
               </p>
+              {mode === "about" && (
+                <ShopTrustSignalsStrip
+                  shopCreatedAt={shop.created_at}
+                  ratingSummary={shopRatingSummary}
+                  align="center"
+                />
+              )}
               {mode === "about" && (
                 <figure
                   className="aspect-[4/5] h-[clamp(300px,52svh,480px)] w-auto max-w-[min(440px,78vw)] overflow-hidden rounded-lg bg-card p-[clamp(10px,1.4vw,18px)]"
@@ -245,6 +263,13 @@ export function SiteInfoView({
               >
                 {leadCopy}
               </p>
+              {mode === "about" && (
+                <ShopTrustSignalsStrip
+                  shopCreatedAt={shop.created_at}
+                  ratingSummary={shopRatingSummary}
+                  className="mt-4"
+                />
+              )}
             </div>
           </div>
         </section>
@@ -274,6 +299,12 @@ export function SiteInfoView({
               >
                 {leadCopy}
               </p>
+              {mode === "about" && (
+                <ShopTrustSignalsStrip
+                  shopCreatedAt={shop.created_at}
+                  ratingSummary={shopRatingSummary}
+                />
+              )}
               <div
                 className="mt-1 flex flex-wrap gap-3"
                 data-rise=""

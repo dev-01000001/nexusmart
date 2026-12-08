@@ -29,10 +29,12 @@ import {
   type SiteDTO,
   type SitePublicShopDTO,
 } from "@/lib/site/types";
+import { fetchShopRatingSummaryWith, type ShopRatingSummary } from "./shopTrustSignals";
 import type { SiteTemplateConfig } from "./templateTypes";
 import { normalizeSiteTemplateConfig } from "./templateValidator";
 
 const SITE_REVALIDATE_SECONDS = 30;
+const SHOP_RATING_SUMMARY_TIMEOUT_MS = 2_500;
 
 interface RawPublicSiteResponse {
   site?: Partial<SiteDTO> & {
@@ -65,6 +67,9 @@ function normalizePublishedSiteTemplate(
     name: raw.shop?.name || s.shop_name || "Cửa hàng trên NexusMart",
     description: raw.shop?.description || "",
     status: shopStatus || "ACTIVE",
+    ...(typeof raw.shop?.created_at === "string" && raw.shop.created_at.trim()
+      ? { created_at: raw.shop.created_at.trim() }
+      : {}),
   };
 
   const configSource = s.config ?? s.published_config ?? s.config_json ?? raw.config;
@@ -127,6 +132,21 @@ export const fetchPublishedSiteTemplateByHost = cache(
       throw err;
     }
   }
+);
+
+/**
+ * Public, short-cached server fetch of a shop's aggregate rating summary (UC-B21).
+ * Uses a short timeout and swallows errors/404 into `null` so storefront pages degrade cleanly.
+ */
+export const loadShopRatingSummary = cache(
+  async (shopId: string): Promise<ShopRatingSummary | null> =>
+    fetchShopRatingSummaryWith(shopId, (cleanShopId) =>
+      gw<unknown>(`/api/v1/shops/${encodeURIComponent(cleanShopId)}/rating-summary`, {
+        auth: "none",
+        revalidate: SITE_REVALIDATE_SECONDS,
+        timeoutMs: SHOP_RATING_SUMMARY_TIMEOUT_MS,
+      })
+    )
 );
 
 export interface SiteRequestContext {

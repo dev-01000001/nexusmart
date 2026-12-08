@@ -18,6 +18,7 @@ export interface SiteContentBlocksProps {
   templateConfig: SiteTemplateConfig;
   publishedAt?: string;
   updatedAt?: string;
+  headerExtra?: React.ReactNode;
 }
 
 const ASPECT_RATIO_CLASS: Record<string, string> = {
@@ -56,6 +57,7 @@ export function SiteContentBlocks({
   templateConfig,
   publishedAt,
   updatedAt,
+  headerExtra,
 }: SiteContentBlocksProps) {
   const containerCls = containerWidthClass(templateConfig.layout.container_width);
   const titleTone = archetypeTitleTone(templateConfig.layout.archetype);
@@ -90,6 +92,7 @@ export function SiteContentBlocks({
                 Cập nhật ngày {displayDate}
               </p>
             ) : null}
+            {headerExtra}
           </header>
 
           {blocks.length === 0 ? (

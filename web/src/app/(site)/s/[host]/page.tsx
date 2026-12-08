@@ -6,7 +6,11 @@ import { loadPublicCollectionProductsBySlug } from "@/lib/server/collections";
 import { loadShopLiveFlashSales } from "@/lib/server/sites";
 import { buildSiteMetadata } from "@/lib/site/seo";
 import { SiteRenderer } from "@/features/site/SiteRenderer";
-import { loadSiteContext, loadSiteTemplateBundle } from "@/features/site/siteContext.server";
+import {
+  loadShopRatingSummary,
+  loadSiteContext,
+  loadSiteTemplateBundle,
+} from "@/features/site/siteContext.server";
 
 interface PageProps {
   params: Promise<{ host: string }>;
@@ -39,9 +43,10 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
     .map((sec) => (sec.type === "collection" ? (sec.props.collection_slug ?? "").trim() : ""))
     .filter((slug) => slug.length > 0);
   const nowMs = Date.now();
-  const [collectionProductsBySlug, liveFlash] = await Promise.all([
+  const [collectionProductsBySlug, liveFlash, shopRatingSummary] = await Promise.all([
     loadPublicCollectionProductsBySlug(payload.site.shop_id, collectionSlugs),
     loadShopLiveFlashSales(payload.site.shop_id),
+    loadShopRatingSummary(payload.site.shop_id),
   ]);
   const liveFlashSlots = liveFlash.ok
     ? buildFlashSlots(liveFlash.sales, products, nowMs)
@@ -51,6 +56,7 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
     <SiteRenderer
       config={templateConfig}
       shop={payload.shop}
+      shopRatingSummary={shopRatingSummary}
       products={products}
       vouchers={vouchers}
       categories={categories}

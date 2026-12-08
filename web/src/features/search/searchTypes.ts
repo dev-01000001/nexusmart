@@ -7,6 +7,10 @@ import {
   getCategoryAncestors,
 } from "../../lib/catalog-map.ts";
 import { hasValidCompareAtPrice, resolveProductMaxPrice } from "../../lib/format.ts";
+import {
+  STOREFRONT_PRICE_PRESETS,
+  type StorefrontPricePreset,
+} from "../../lib/site/pricePresets.ts";
 import { selectHomeTodayRecommendations } from "../site/homeDiscovery.ts";
 
 export const VALID_SEARCH_SORTS = [
@@ -160,18 +164,11 @@ export const SEARCH_RATING_OPTIONS: readonly RatingFilterOption[] = [
   { value: 300, label: "Từ 3★" },
 ];
 
-export interface PricePreset {
-  id: string;
-  label: string;
-  minPrice?: number;
-  maxPrice?: number;
-}
+export type PricePreset = StorefrontPricePreset;
 
 export const SEARCH_PRICE_PRESETS: readonly PricePreset[] = [
   { id: "all", label: "Tất cả mức giá" },
-  { id: "under-200k", label: "Dưới 200.000₫", maxPrice: 200_000 },
-  { id: "200k-400k", label: "200.000₫ – 400.000₫", minPrice: 200_000, maxPrice: 400_000 },
-  { id: "over-400k", label: "Trên 400.000₫", minPrice: 400_000 },
+  ...STOREFRONT_PRICE_PRESETS,
 ];
 
 function cleanText(raw: unknown, maxLen: number): string {

@@ -3,9 +3,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { loadPublicSitePageByHostServer } from "@/lib/server/sitePages";
 import { buildSiteMetadata, buildSitePageMetadata } from "@/lib/site/seo";
+import { ShopTrustSignalsStrip } from "@/features/site/ShopTrustSignalsStrip";
 import { SiteContentBlocks } from "@/features/site/SiteContentBlocks";
 import { SiteInfoView } from "@/features/site/SiteInfoView";
-import { loadSiteContext, loadSiteTemplateBundle } from "@/features/site/siteContext.server";
+import {
+  loadShopRatingSummary,
+  loadSiteContext,
+  loadSiteTemplateBundle,
+} from "@/features/site/siteContext.server";
 
 interface PageProps {
   params: Promise<{ host: string }>;
@@ -48,7 +53,10 @@ export default async function SubdomainSiteAboutPage({ params }: PageProps) {
   const ctx = await loadSiteContext(host);
   if (!ctx) notFound();
 
-  const customPage = await loadPublicSitePageByHostServer(ctx.siteHost, "about");
+  const [customPage, shopRatingSummary] = await Promise.all([
+    loadPublicSitePageByHostServer(ctx.siteHost, "about"),
+    loadShopRatingSummary(ctx.payload.site.shop_id),
+  ]);
   if (customPage) {
     return (
       <SiteContentBlocks
@@ -57,6 +65,13 @@ export default async function SubdomainSiteAboutPage({ params }: PageProps) {
         templateConfig={ctx.templateConfig}
         publishedAt={customPage.published_at}
         updatedAt={customPage.updated_at}
+        headerExtra={
+          <ShopTrustSignalsStrip
+            shopCreatedAt={ctx.payload.shop.created_at}
+            ratingSummary={shopRatingSummary}
+            className="mt-4"
+          />
+        }
       />
     );
   }
@@ -70,6 +85,7 @@ export default async function SubdomainSiteAboutPage({ params }: PageProps) {
       templateConfig={bundle.templateConfig}
       shop={bundle.payload.shop}
       shopProfile={bundle.shopProfile}
+      shopRatingSummary={shopRatingSummary}
       products={bundle.products}
       categories={bundle.categories}
       vouchers={bundle.vouchers}
