@@ -199,6 +199,9 @@ func TestMigration0008_ReturnsAndLifecycle_StatusMappingAndAntiDoubleRefund(t *t
 		}
 	}
 
+	// Normalize CRLF on Windows checkouts so multi-line SQL layout assertions are OS-independent.
+	sqlText = strings.ReplaceAll(sqlText, "\r\n", "\n")
+
 	// 3b. F1/F2 branch ordering inside status = CASE and deadline_at = CASE:
 	//     REFUNDED < COMPLETED/CANCELLED < non-return-flow < OPEN-complaint ESCALATED < active branches (APPROVED/REJECTED/PENDING).
 	statusCaseStart := strings.Index(sqlText, "status = CASE")

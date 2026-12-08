@@ -828,7 +828,7 @@ describe("Wave 1 web audit fixes — unit tests", () => {
     for (const filePath of appFiles) {
       const src = readFileSync(filePath, "utf8");
       if (!/\bawait\s+require(?:User|Role)\s*\(/.test(src)) continue;
-      const rel = filePath.slice(WEB_SRC.length + 1);
+      const rel = filePath.slice(WEB_SRC.length + 1).replaceAll("\\", "/");
       guardedFiles.push(rel);
 
       assert.ok(
