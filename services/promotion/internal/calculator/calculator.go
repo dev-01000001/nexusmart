@@ -3,6 +3,7 @@ package calculator
 import (
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"sort"
 	"time"
@@ -108,11 +109,12 @@ type AppliedVoucher struct {
 
 // AppliedShopProgram describes a shop discount program item applied during calculation.
 type AppliedShopProgram struct {
-	ItemID       string
-	SKUID        string
-	ShopID       string
-	Quantity     int32
-	PerUserLimit int32
+	ItemID             string
+	SKUID              string
+	ShopID             string
+	Quantity           int32
+	PerUserLimit       int32
+	DiscountedPriceVND int64
 }
 
 // Output holds the computed DiscountBreakdown plus reservation metadata.
@@ -153,8 +155,8 @@ func Calculate(in Input) (*Output, error) {
 	appliedProgByID := make(map[string]*AppliedShopProgram)
 	appliedProgOrder := make([]string, 0)
 	shopAppliedProgIDs := make([][]string, n)
-	usedProgQty := make(map[string]int32)
-	usedFlashQty := make(map[string]int32)
+	usedProgQty := make(map[string]int64)
+	usedFlashQty := make(map[string]int64)
 
 	shopIndexByID := make(map[string]int, n)
 	for i, s := range in.Shops {
@@ -210,7 +212,7 @@ func Calculate(in Input) (*Output, error) {
 					warnings = append(warnings, flashReason)
 				} else {
 					flashApplied = true
-					usedFlashQty[item.FlashSaleItemID] += item.Quantity
+					usedFlashQty[item.FlashSaleItemID] += int64(item.Quantity)
 					if item.Quantity > 0 && item.UnitPriceVND > cand.Item.FlashPriceVND {
 						lineFlashDisc = (item.UnitPriceVND - cand.Item.FlashPriceVND) * int64(item.Quantity)
 					}
@@ -245,25 +247,30 @@ func Calculate(in Input) (*Output, error) {
 							spi.ID, item.SKUID,
 						))
 					} else {
-						usedProgQty[spi.ID] += item.Quantity
+						usedProgQty[spi.ID] += int64(item.Quantity)
 						lineProgDisc = (item.UnitPriceVND - spi.DiscountedPriceVND) * int64(item.Quantity)
 						if !shopAppliedSeen[spi.ID] {
 							shopAppliedSeen[spi.ID] = true
 							shopAppliedProgIDs[i] = append(shopAppliedProgIDs[i], spi.ID)
 						}
 						if existing, exists := appliedProgByID[spi.ID]; exists {
-							existing.Quantity += item.Quantity
+							nextQty := int64(existing.Quantity) + int64(item.Quantity)
+							if nextQty > math.MaxInt32 {
+								nextQty = math.MaxInt32
+							}
+							existing.Quantity = int32(nextQty)
 						} else {
 							shopID := spi.ShopID
 							if shopID == "" {
 								shopID = s.ShopID
 							}
 							appliedProgByID[spi.ID] = &AppliedShopProgram{
-								ItemID:       spi.ID,
-								SKUID:        spi.SKUID,
-								ShopID:       shopID,
-								Quantity:     item.Quantity,
-								PerUserLimit: spi.PerUserLimit,
+								ItemID:             spi.ID,
+								SKUID:              spi.SKUID,
+								ShopID:             shopID,
+								Quantity:           item.Quantity,
+								PerUserLimit:       spi.PerUserLimit,
+								DiscountedPriceVND: spi.DiscountedPriceVND,
 							}
 							appliedProgOrder = append(appliedProgOrder, spi.ID)
 						}
@@ -601,7 +608,7 @@ func validateFlashCandidate(
 	item LineItemInput,
 	shopID string,
 	now time.Time,
-	alreadyInOrder int32,
+	alreadyInOrder int64,
 ) string {
 	if !ok || !cand.Found || cand.Item == nil {
 		return fmt.Sprintf("flash sale item %s not found", item.FlashSaleItemID)
@@ -623,11 +630,14 @@ func validateFlashCandidate(
 	if shopID != "" && fi.ShopID != "" && shopID != fi.ShopID {
 		return fmt.Sprintf("flash sale item %s does not belong to shop %s", fi.ID, shopID)
 	}
-	if fi.PerUserLimit > 0 && item.Quantity > 0 && cand.UserUsedCount+alreadyInOrder+item.Quantity > fi.PerUserLimit {
+	if item.Quantity > 0 && alreadyInOrder+int64(item.Quantity) > math.MaxInt32 {
+		return fmt.Sprintf("flash sale item %s requested quantity exceeds supported limit", fi.ID)
+	}
+	if fi.PerUserLimit > 0 && item.Quantity > 0 && int64(cand.UserUsedCount)+alreadyInOrder+int64(item.Quantity) > int64(fi.PerUserLimit) {
 		return fmt.Sprintf("flash sale item %s per-user limit (%d) exceeded", fi.ID, fi.PerUserLimit)
 	}
-	if cand.CheckRemaining && item.Quantity > 0 && alreadyInOrder+item.Quantity > cand.RemainingSlots {
-		return fmt.Sprintf("flash sale item %s is sold out (remaining %d, requested %d)", fi.ID, cand.RemainingSlots, alreadyInOrder+item.Quantity)
+	if cand.CheckRemaining && item.Quantity > 0 && alreadyInOrder+int64(item.Quantity) > int64(cand.RemainingSlots) {
+		return fmt.Sprintf("flash sale item %s is sold out (remaining %d, requested %d)", fi.ID, cand.RemainingSlots, alreadyInOrder+int64(item.Quantity))
 	}
 	return ""
 }
@@ -638,7 +648,7 @@ func validateShopProgramCandidate(
 	item LineItemInput,
 	shopID string,
 	now time.Time,
-	alreadyInOrder int32,
+	alreadyInOrder int64,
 ) (string, error) {
 	if !ok || !cand.Found || cand.Item == nil {
 		return fmt.Sprintf("shop discount program item %s not found", item.ShopDiscountProgramItemID), ErrInvalidShopDiscountProgram
@@ -656,7 +666,10 @@ func validateShopProgramCandidate(
 	if shopID != "" && spi.ShopID != "" && shopID != spi.ShopID {
 		return fmt.Sprintf("shop discount program item %s does not belong to shop %s", spi.ID, shopID), ErrInvalidShopDiscountProgram
 	}
-	if spi.PerUserLimit > 0 && item.Quantity > 0 && cand.UserUsedCount+alreadyInOrder+item.Quantity > spi.PerUserLimit {
+	if item.Quantity > 0 && alreadyInOrder+int64(item.Quantity) > math.MaxInt32 {
+		return fmt.Sprintf("shop discount program item %s requested quantity exceeds supported limit", spi.ID), ErrShopProgramLimitExceeded
+	}
+	if spi.PerUserLimit > 0 && item.Quantity > 0 && int64(cand.UserUsedCount)+alreadyInOrder+int64(item.Quantity) > int64(spi.PerUserLimit) {
 		return fmt.Sprintf("shop discount program item %s per-user limit (%d) exceeded", spi.ID, spi.PerUserLimit), ErrShopProgramLimitExceeded
 	}
 	return "", nil

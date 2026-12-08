@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -30,6 +31,7 @@ const (
 	orderServiceTokenName     = "order-service"
 	defaultLockedRedisTimeout = 500 * time.Millisecond
 	maxConcurrentRedisSyncs   = 4
+	maxCreditCoinsAmount      = int64(100_000_000)
 )
 
 // ProductClient abstracts ProductService calls needed for flash/shop-discount validation
@@ -1205,6 +1207,9 @@ func (s *PromotionService) CreditCoins(ctx context.Context, req *promotionv1.Cre
 	if req.GetAmount() <= 0 {
 		return nil, status.Error(codes.InvalidArgument, "amount must be > 0")
 	}
+	if req.GetAmount() > maxCreditCoinsAmount {
+		return nil, status.Errorf(codes.InvalidArgument, "amount exceeds maximum single credit limit (%d)", maxCreditCoinsAmount)
+	}
 	reason := strings.TrimSpace(req.GetReason())
 	if reason == "" {
 		reason = "admin_credit"
@@ -1212,10 +1217,10 @@ func (s *PromotionService) CreditCoins(ctx context.Context, req *promotionv1.Cre
 	refID := strings.TrimSpace(req.GetReferenceId())
 	if refID != "" {
 		if hasReservedExternalCoinRefPrefix(refID) {
-			return nil, status.Error(codes.InvalidArgument, "reference_id must not use reserved internal prefix (reserve:, release:, credit:)")
+			return nil, status.Error(codes.InvalidArgument, "reference_id must not use reserved internal prefix (reserve:, release:, credit:, order_reward:, order_refund_reward_clawback:)")
 		}
 	} else {
-		refID = fmt.Sprintf("credit:%s:%d", userID, s.nowFn().UnixNano())
+		refID = fmt.Sprintf("credit:%s:%s", userID, uuid.NewString())
 	}
 
 	bal, already, err := s.store.CreditCoins(ctx, userID, req.GetAmount(), reason, refID)
@@ -1236,7 +1241,9 @@ func hasReservedExternalCoinRefPrefix(refID string) bool {
 	lower := strings.ToLower(strings.TrimSpace(refID))
 	return strings.HasPrefix(lower, "reserve:") ||
 		strings.HasPrefix(lower, "release:") ||
-		strings.HasPrefix(lower, "credit:")
+		strings.HasPrefix(lower, "credit:") ||
+		strings.HasPrefix(lower, "order_reward:") ||
+		strings.HasPrefix(lower, "order_refund_reward_clawback:")
 }
 
 // PreviewDiscounts runs pure deterministic integer-VND discount calculation without mutating state.
@@ -1439,6 +1446,7 @@ func (s *PromotionService) ReservePromotion(ctx context.Context, req *promotionv
 				SKUID:                     ap.SKUID,
 				Quantity:                  ap.Quantity,
 				ShopID:                    ap.ShopID,
+				DiscountedPriceVND:        ap.DiscountedPriceVND,
 			})
 		}
 

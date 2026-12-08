@@ -1574,7 +1574,10 @@ func (s *PostgresStore) GetCoinBalance(ctx context.Context, userID string, recen
 
 func hasReservedStoreCoinRefPrefix(refID string) bool {
 	lower := strings.ToLower(strings.TrimSpace(refID))
-	return strings.HasPrefix(lower, "reserve:") || strings.HasPrefix(lower, "release:")
+	return strings.HasPrefix(lower, "reserve:") ||
+		strings.HasPrefix(lower, "release:") ||
+		strings.HasPrefix(lower, "order_refund_reward_clawback:") ||
+		strings.HasPrefix(lower, "order_reward:")
 }
 
 func (s *PostgresStore) CreditCoins(ctx context.Context, userID string, amount int64, reason, referenceID string) (int64, bool, error) {
@@ -2038,8 +2041,9 @@ func (s *PostgresStore) CommitReservation(ctx context.Context, res domain.Promot
 		for _, p := range sortedProgs {
 			var verifiedID string
 			var perUserLimit int32
+			var discountedPriceVND int64
 			err := tx.QueryRow(ctx, `
-				SELECT sdi.id, sdi.per_user_limit
+				SELECT sdi.id, sdi.per_user_limit, sdi.discounted_price_vnd
 				FROM shop_discount_program_items sdi
 				JOIN shop_discount_programs sdp ON sdp.id = sdi.program_id
 				WHERE sdi.id = $1
@@ -2049,12 +2053,16 @@ func (s *PostgresStore) CommitReservation(ctx context.Context, res domain.Promot
 				  AND sdp.ended_at IS NULL
 				  AND sdp.starts_at <= $4
 				  AND sdp.ends_at > $4
-			`, p.ShopDiscountProgramItemID, p.ShopID, p.SKUID, now).Scan(&verifiedID, &perUserLimit)
+			`, p.ShopDiscountProgramItemID, p.ShopID, p.SKUID, now).Scan(&verifiedID, &perUserLimit, &discountedPriceVND)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, false, fmt.Errorf("%w: shop discount program item %s", ErrShopProgramNotEligibleForCommit, p.ShopDiscountProgramItemID)
 			}
 			if err != nil {
 				return nil, false, fmt.Errorf("verify shop discount program item: %w", err)
+			}
+			// M-09: Reject mid-checkout TOCTOU price edits on active shop discount program items.
+			if p.DiscountedPriceVND > 0 && discountedPriceVND != p.DiscountedPriceVND {
+				return nil, false, fmt.Errorf("%w: shop discount program item %s price changed", ErrShopProgramNotEligibleForCommit, p.ShopDiscountProgramItemID)
 			}
 			usageChecks = append(usageChecks, usageCheck{
 				kind:     domain.UsageKindShopProgram,
@@ -2191,30 +2199,43 @@ func (s *PostgresStore) ReleaseReservationShop(ctx context.Context, orderID, sho
 	if clawbackKey == "" {
 		clawbackKey = strings.TrimSpace(orderID)
 	}
+	// M-08: Always serialize reward clawback/tombstone with ProcessOrderCompletedEvent for both
+	// clawbackOnly=true and clawbackOnly=false paths so late order.completed events cannot over-credit coins.
+	if clawbackKey != "" {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, rewardClawbackTombstonePrefix+clawbackKey); err != nil {
+			return nil, fmt.Errorf("lock reward clawback %s: %w", clawbackKey, err)
+		}
+	}
+	insertClawbackTombstone := func() (bool, error) {
+		if clawbackKey == "" {
+			return false, nil
+		}
+		tombTag, tErr := tx.Exec(ctx,
+			`INSERT INTO processed_events (event_id, subject) VALUES ($1, $2) ON CONFLICT (event_id) DO NOTHING`,
+			rewardClawbackTombstonePrefix+clawbackKey, rewardClawbackTombstoneSubject,
+		)
+		if tErr != nil {
+			return false, fmt.Errorf("insert reward clawback tombstone: %w", tErr)
+		}
+		return tombTag.RowsAffected() > 0, nil
+	}
 	if clawbackOnly {
 		if clawbackKey == "" {
 			return &ShopReleaseResult{AlreadyReleased: true}, nil
-		}
-		// Serialize with concurrent ProcessOrderCompletedEvent for the same reward key.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, rewardClawbackTombstonePrefix+clawbackKey); err != nil {
-			return nil, fmt.Errorf("lock reward clawback %s: %w", clawbackKey, err)
 		}
 		clawedBack, rewardFound, cbErr := clawbackOrderRewardInTx(ctx, tx, clawbackKey)
 		if cbErr != nil {
 			return nil, cbErr
 		}
 		if !rewardFound {
-			tombTag, tErr := tx.Exec(ctx,
-				`INSERT INTO processed_events (event_id, subject) VALUES ($1, $2) ON CONFLICT (event_id) DO NOTHING`,
-				rewardClawbackTombstonePrefix+clawbackKey, rewardClawbackTombstoneSubject,
-			)
+			inserted, tErr := insertClawbackTombstone()
 			if tErr != nil {
-				return nil, fmt.Errorf("insert reward clawback tombstone: %w", tErr)
+				return nil, tErr
 			}
 			if err := tx.Commit(ctx); err != nil {
 				return nil, fmt.Errorf("commit reward clawback tombstone tx: %w", err)
 			}
-			return &ShopReleaseResult{AlreadyReleased: tombTag.RowsAffected() == 0}, nil
+			return &ShopReleaseResult{AlreadyReleased: !inserted}, nil
 		}
 		if clawedBack > 0 {
 			if err := tx.Commit(ctx); err != nil {
@@ -2236,9 +2257,19 @@ func (s *PostgresStore) ReleaseReservationShop(ctx context.Context, orderID, sho
 		FOR UPDATE
 	`, orderID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		clawedBack, _, cbErr := clawbackOrderRewardInTx(ctx, tx, clawbackKey)
+		clawedBack, rewardFound, cbErr := clawbackOrderRewardInTx(ctx, tx, clawbackKey)
 		if cbErr != nil {
 			return nil, cbErr
+		}
+		if !rewardFound {
+			inserted, tErr := insertClawbackTombstone()
+			if tErr != nil {
+				return nil, tErr
+			}
+			if err := tx.Commit(ctx); err != nil {
+				return nil, fmt.Errorf("commit reward clawback tombstone tx: %w", err)
+			}
+			return &ShopReleaseResult{AlreadyReleased: !inserted}, nil
 		}
 		if clawedBack > 0 {
 			if err := tx.Commit(ctx); err != nil {
@@ -2277,11 +2308,18 @@ func (s *PostgresStore) ReleaseReservationShop(ctx context.Context, orderID, sho
 		AllShopPrograms:             existing.ShopProgramItems,
 	}
 	if plan.alreadyReleased {
-		clawedBack, _, cbErr := clawbackOrderRewardInTx(ctx, tx, clawbackKey)
+		clawedBack, rewardFound, cbErr := clawbackOrderRewardInTx(ctx, tx, clawbackKey)
 		if cbErr != nil {
 			return nil, cbErr
 		}
-		if clawedBack > 0 {
+		if !rewardFound {
+			if _, tErr := insertClawbackTombstone(); tErr != nil {
+				return nil, tErr
+			}
+			if err := tx.Commit(ctx); err != nil {
+				return nil, fmt.Errorf("commit reward clawback tombstone tx: %w", err)
+			}
+		} else if clawedBack > 0 {
 			if err := tx.Commit(ctx); err != nil {
 				return nil, fmt.Errorf("commit reward clawback tx: %w", err)
 			}
@@ -2302,9 +2340,14 @@ func (s *PostgresStore) ReleaseReservationShop(ctx context.Context, orderID, sho
 		}
 	}
 
-	clawedBack, _, cbErr := clawbackOrderRewardInTx(ctx, tx, clawbackKey)
+	clawedBack, rewardFound, cbErr := clawbackOrderRewardInTx(ctx, tx, clawbackKey)
 	if cbErr != nil {
 		return nil, cbErr
+	}
+	if !rewardFound {
+		if _, tErr := insertClawbackTombstone(); tErr != nil {
+			return nil, tErr
+		}
 	}
 	result.RewardCoinsClawedBack = clawedBack
 

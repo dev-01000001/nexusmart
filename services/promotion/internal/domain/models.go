@@ -224,6 +224,7 @@ type ReservedShopProgramItem struct {
 	SKUID                     string `json:"sku_id"`
 	Quantity                  int32  `json:"quantity"`
 	ShopID                    string `json:"shop_id,omitempty"`
+	DiscountedPriceVND        int64  `json:"discounted_price_vnd,omitempty"`
 }
 
 // PromotionReservation records an order's promotion reservation in PostgreSQL.

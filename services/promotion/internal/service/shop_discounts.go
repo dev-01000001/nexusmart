@@ -193,6 +193,10 @@ func (s *PromotionService) UpdateShopDiscountProgram(ctx context.Context, req *p
 		if cur.EffectiveStatus(now) == domain.ShopProgramStatusEnded {
 			return false, status.Error(codes.FailedPrecondition, "cannot update an ended shop discount program")
 		}
+		// M-09: Re-verify starts_at immutability inside the FOR UPDATE transaction against live row state.
+		if req.GetStartsAt() != nil && !now.Before(cur.StartsAt) && !newStartsAt.Equal(cur.StartsAt.UTC()) {
+			return false, status.Error(codes.FailedPrecondition, "cannot change starts_at of an already active program")
+		}
 		cur.Name = newName
 		cur.StartsAt = newStartsAt
 		cur.EndsAt = newEndsAt

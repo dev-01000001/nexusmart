@@ -1554,6 +1554,9 @@ func (m *MemoryStore) CommitReservation(_ context.Context, res domain.PromotionR
 		if !pOk || p.EffectiveStatus(now) != domain.ShopProgramStatusActive {
 			return nil, false, fmt.Errorf("%w: shop discount program item %s inactive", ErrShopProgramNotEligibleForCommit, rp.ShopDiscountProgramItemID)
 		}
+		if rp.DiscountedPriceVND > 0 && spi.DiscountedPriceVND != rp.DiscountedPriceVND {
+			return nil, false, fmt.Errorf("%w: shop discount program item %s price changed", ErrShopProgramNotEligibleForCommit, rp.ShopDiscountProgramItemID)
+		}
 		usageChecks = append(usageChecks, usageCheck{
 			kind:     domain.UsageKindShopProgram,
 			targetID: rp.ShopDiscountProgramItemID,
@@ -1566,7 +1569,7 @@ func (m *MemoryStore) CommitReservation(_ context.Context, res domain.PromotionR
 	if res.UserID != "" {
 		for _, uc := range mergedUsage {
 			curUsed := m.userUsage[memUsageKey(uc.kind, uc.targetID, res.UserID)]
-			if uc.limit > 0 && curUsed+uc.qty > uc.limit {
+			if uc.limit > 0 && int64(curUsed)+int64(uc.qty) > int64(uc.limit) {
 				return nil, false, userLimitError(uc.kind, uc.targetID)
 			}
 		}
@@ -1700,7 +1703,13 @@ func (m *MemoryStore) ReleaseReservationShop(_ context.Context, orderID, shopID,
 
 	existing, ok := m.reservations[orderID]
 	if !ok {
-		clawedBack, _ := m.clawbackOrderRewardLocked(clawbackKey)
+		clawedBack, rewardFound := m.clawbackOrderRewardLocked(clawbackKey)
+		if !rewardFound && clawbackKey != "" {
+			tombKey := rewardClawbackTombstonePrefix + clawbackKey
+			already := m.processedEvents[tombKey]
+			m.processedEvents[tombKey] = true
+			return &ShopReleaseResult{AlreadyReleased: already}, nil
+		}
 		if clawedBack > 0 {
 			return &ShopReleaseResult{
 				AlreadyReleased:       false,
@@ -1732,7 +1741,10 @@ func (m *MemoryStore) ReleaseReservationShop(_ context.Context, orderID, shopID,
 		AllShopPrograms:             append([]domain.ReservedShopProgramItem(nil), existing.ShopProgramItems...),
 	}
 	if plan.alreadyReleased {
-		if clawedBack, _ := m.clawbackOrderRewardLocked(clawbackKey); clawedBack > 0 {
+		clawedBack, rewardFound := m.clawbackOrderRewardLocked(clawbackKey)
+		if !rewardFound && clawbackKey != "" {
+			m.processedEvents[rewardClawbackTombstonePrefix+clawbackKey] = true
+		} else if clawedBack > 0 {
 			result.AlreadyReleased = false
 			result.RewardCoinsClawedBack = clawedBack
 		}
@@ -1746,7 +1758,11 @@ func (m *MemoryStore) ReleaseReservationShop(_ context.Context, orderID, shopID,
 		}
 	}
 
-	result.RewardCoinsClawedBack, _ = m.clawbackOrderRewardLocked(clawbackKey)
+	clawedBack, rewardFound := m.clawbackOrderRewardLocked(clawbackKey)
+	if !rewardFound && clawbackKey != "" {
+		m.processedEvents[rewardClawbackTombstonePrefix+clawbackKey] = true
+	}
+	result.RewardCoinsClawedBack = clawedBack
 
 	now := time.Now().UTC()
 	m.restoreVouchersAndFlashLocked(plan.vouchersToRelease, plan.flashToRelease, now)
