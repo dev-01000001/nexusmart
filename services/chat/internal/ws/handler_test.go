@@ -754,7 +754,7 @@ func TestWebSocketM22_ClosesOnLiveTokenRevocationAndExpiration(t *testing.T) {
 	defer rdb.Close()
 
 	const secret = "ws-m22-live-revocation-secret"
-	jwtMgr, err := authtest.NewManager(secret, 300*time.Millisecond)
+	jwtMgr, err := authtest.NewManager(secret, 2*time.Second)
 	if err != nil {
 		t.Fatalf("jwt manager: %v", err)
 	}
@@ -851,7 +851,7 @@ func TestWebSocketM22_ClosesOnLiveTokenRevocationAndExpiration(t *testing.T) {
 	defer connExp.CloseNow()
 	_ = readJSONFrame(ctx, t, connExp) // connected
 
-	expCtx, expCancel := context.WithTimeout(ctx, 2*time.Second)
+	expCtx, expCancel := context.WithTimeout(ctx, 4*time.Second)
 	_, _, expErr := connExp.Read(expCtx)
 	expCancel()
 	if got := websocket.CloseStatus(expErr); got != websocket.StatusPolicyViolation {

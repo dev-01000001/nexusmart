@@ -910,22 +910,22 @@ func (s *Server) applyCustomDomainResult(
 	actorID, actorRole string,
 	auditAlways bool,
 ) (db.Domain, error) {
+	// Resolve shopID before starting the transaction so we can always lock
+	// shops -> sites in canonical order (avoiding deadlocks with AdminSuspendShop).
+	targetShopID := shopID
+	if targetShopID == "" {
+		st, lookupErr := s.store.GetSiteByID(ctx, siteID)
+		if lookupErr != nil {
+			if isNotFoundErr(lookupErr) {
+				return db.Domain{}, errDomainGone
+			}
+			return db.Domain{}, lookupErr
+		}
+		targetShopID = st.ShopID
+	}
+
 	var updated db.Domain
 	err := s.store.WithTx(ctx, func(q db.Querier) error {
-		lockedSite, txErr := q.GetSiteByIDForUpdate(ctx, siteID)
-		if txErr != nil {
-			if isNotFoundErr(txErr) {
-				return errDomainGone
-			}
-			return txErr
-		}
-		if lockedSite.Status == SiteStatusSuspended {
-			return status.Error(codes.FailedPrecondition, "SITE_SUSPENDED: suspended site cannot activate a custom domain")
-		}
-		targetShopID := shopID
-		if targetShopID == "" {
-			targetShopID = lockedSite.ShopID
-		}
 		if targetShopID != "" {
 			lockedShop, sErr := q.GetShopByIDForUpdate(ctx, targetShopID)
 			if sErr != nil {
@@ -937,6 +937,17 @@ func (s *Server) applyCustomDomainResult(
 			if lockedShop.Status == ShopStatusSuspended {
 				return status.Error(codes.FailedPrecondition, "SHOP_SUSPENDED: suspended shop cannot check a custom domain")
 			}
+		}
+
+		lockedSite, txErr := q.GetSiteByIDForUpdate(ctx, siteID)
+		if txErr != nil {
+			if isNotFoundErr(txErr) {
+				return errDomainGone
+			}
+			return txErr
+		}
+		if lockedSite.Status == SiteStatusSuspended {
+			return status.Error(codes.FailedPrecondition, "SITE_SUSPENDED: suspended site cannot activate a custom domain")
 		}
 
 		current, txErr := q.GetDomainByID(ctx, domainID)

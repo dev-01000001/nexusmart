@@ -121,6 +121,8 @@ func TestListPublishedSites_PublicDirectory(t *testing.T) {
 	siteLocked := mk("Site Bị Khóa")
 
 	saveAndPublish(bachDang, "bach-dang", sampleSiteConfigJSON(t, "Bạch Đằng", "Hero"), true)
+	// Ensure distinct PublishedAt timestamps even on coarse OS clocks (e.g. Windows).
+	time.Sleep(25 * time.Millisecond)
 	noTagline := strings.Replace(sampleSiteConfigJSON(t, "Sài Gòn", "Hero"), `"Xưởng may nội địa chuẩn chất lượng"`, `""`, 1)
 	saveAndPublish(saiGon, "sai-gon", noTagline, true)
 	saveAndPublish(draftOnly, "shop-nhap", sampleSiteConfigJSON(t, "Nháp", "Hero"), false)
