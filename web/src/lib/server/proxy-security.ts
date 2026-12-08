@@ -135,3 +135,57 @@ export async function readBoundedJson<T>(
     return { ok: false, status: 400 };
   }
 }
+
+export type GatewayQueryValue = string | number | boolean | null | undefined;
+const UNSAFE_GATEWAY_PATH_RE = /[\x00-\x1f\x7f?#\\]/;
+
+/**
+ * Validates and constructs a safe gateway request URL from `baseUrl` and `path`.
+ * Rejects protocol-relative paths (`//...`), query/fragment/backslash/control characters,
+ * malformed percent-encoding, and `.` / `..` or encoded slash path traversal segments (M-33).
+ */
+export function buildSafeGatewayUrl(
+  baseUrl: string,
+  path: string,
+  query?: Record<string, GatewayQueryValue | GatewayQueryValue[]>
+): string {
+  const cleanBase = baseUrl.replace(/\/+$/, "");
+  const raw = path.startsWith("/") ? path : `/${path}`;
+  if (raw.startsWith("//") || UNSAFE_GATEWAY_PATH_RE.test(raw)) {
+    throw new Error("UNSAFE_GATEWAY_PATH");
+  }
+  for (const seg of raw.split("/")) {
+    if (!seg) continue;
+    if (seg === "." || seg === "..") {
+      throw new Error("UNSAFE_GATEWAY_PATH");
+    }
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(seg);
+    } catch {
+      throw new Error("UNSAFE_GATEWAY_PATH");
+    }
+    if (
+      decoded === "." ||
+      decoded === ".." ||
+      decoded.includes("/") ||
+      decoded.includes("\\") ||
+      UNSAFE_GATEWAY_PATH_RE.test(decoded)
+    ) {
+      throw new Error("UNSAFE_GATEWAY_PATH");
+    }
+  }
+  const base = new URL(`${cleanBase}/`);
+  const u = new URL(raw, base);
+  if (u.origin !== base.origin) {
+    throw new Error("UNSAFE_GATEWAY_PATH");
+  }
+  for (const [k, v] of Object.entries(query ?? {})) {
+    for (const item of Array.isArray(v) ? v : [v]) {
+      if (item !== undefined && item !== null && item !== "") {
+        u.searchParams.append(k, String(item));
+      }
+    }
+  }
+  return `${cleanBase}${u.pathname}${u.search}`;
+}

@@ -1,6 +1,5 @@
-import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
-import { apiRoute } from "@/lib/server/http";
+import { apiRoute, readOptionalJson } from "@/lib/server/http";
 import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { scopeCartToShop } from "@/lib/server/storefront";
@@ -22,20 +21,12 @@ export const DELETE = apiRoute(async (req) => {
   await assertSessionCookie();
 
   let skuIds: string[] = [];
-  const raw = await req.text();
-  if (raw.trim()) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      throw new GatewayError("invalid", "INVALID_JSON");
-    }
-    const list = (parsed as { sku_ids?: unknown } | null)?.sku_ids;
-    if (Array.isArray(list)) {
-      skuIds = list
-        .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
-        .map((x) => x.trim());
-    }
+  const parsed = await readOptionalJson<{ sku_ids?: unknown }>(req);
+  const list = parsed?.sku_ids;
+  if (Array.isArray(list)) {
+    skuIds = list
+      .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+      .map((x) => x.trim());
   }
 
   await gw<{ ok: boolean }>("/api/v1/cart", {

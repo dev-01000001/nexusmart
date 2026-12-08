@@ -1,6 +1,6 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
-import { apiRoute } from "@/lib/server/http";
+import { apiRoute, readOptionalJson } from "@/lib/server/http";
 import { assertSession } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { STOREFRONT_CHANNEL, isSiteShopVoucher } from "@/lib/server/storefront";
@@ -20,16 +20,9 @@ export const POST = apiRoute<RouteCtx>(
     }
 
     let code: string | undefined;
-    const raw = await req.text();
-    if (raw.trim()) {
-      try {
-        const parsed = JSON.parse(raw) as { code?: unknown };
-        if (typeof parsed.code === "string" && parsed.code.trim()) {
-          code = parsed.code.trim();
-        }
-      } catch {
-        throw new GatewayError("invalid", "INVALID_JSON");
-      }
+    const parsed = await readOptionalJson<{ code?: unknown }>(req);
+    if (typeof parsed?.code === "string" && parsed.code.trim()) {
+      code = parsed.code.trim();
     }
 
     // Reject platform, freeship, and other-shop vouchers before calling SaveVoucher.

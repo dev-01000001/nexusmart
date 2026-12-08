@@ -10,6 +10,7 @@ import {
 } from "./config";
 import { GatewayError, errorFromResponse } from "./errors";
 import { resolveForwardedClientIp } from "./http";
+import { buildSafeGatewayUrl } from "./proxy-security";
 import {
   clearAuthCookies,
   rotateRefreshToken,
@@ -255,14 +256,11 @@ function classifyFetchError(err: unknown): "timeout" | "network" {
 }
 
 function buildUrl(path: string, query?: GwOptions["query"]): string {
-  const u = new URL(path.startsWith("/") ? path : `/${path}`, `${GATEWAY_URL}/`);
-  for (const [k, v] of Object.entries(query ?? {})) {
-    for (const item of Array.isArray(v) ? v : [v]) {
-      if (item !== undefined && item !== null && item !== "")
-        u.searchParams.append(k, String(item));
-    }
+  try {
+    return buildSafeGatewayUrl(GATEWAY_URL, path, query);
+  } catch {
+    throw new GatewayError("invalid", "INVALID_ARGUMENT");
   }
-  return `${GATEWAY_URL}${u.pathname}${u.search}`;
 }
 
 interface FetchInit {

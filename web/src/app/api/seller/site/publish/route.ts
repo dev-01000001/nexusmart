@@ -1,5 +1,5 @@
 import { GatewayError } from "@/lib/server/errors";
-import { apiRoute } from "@/lib/server/http";
+import { apiRoute, readOptionalJson } from "@/lib/server/http";
 import { gw } from "@/lib/server/gateway";
 import { assertSellerSession } from "@/features/seller/sellerServer";
 import {
@@ -19,17 +19,9 @@ export const POST = apiRoute(async (req) => {
   await assertSellerSession();
 
   let note = "";
-  const rawText = await req.text();
-  if (rawText.trim()) {
-    let parsed: PublishBody;
-    try {
-      parsed = JSON.parse(rawText) as PublishBody;
-    } catch {
-      throw new GatewayError("invalid", "INVALID_JSON");
-    }
-    if (typeof parsed.note === "string") {
-      note = parsed.note.trim().slice(0, 300);
-    }
+  const parsed = await readOptionalJson<PublishBody>(req);
+  if (typeof parsed?.note === "string") {
+    note = parsed.note.trim().slice(0, 300);
   }
 
   try {

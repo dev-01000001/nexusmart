@@ -1,8 +1,9 @@
 import { cookies } from "next/headers";
+import { GATEWAY_TIMEOUT_MS, REFRESH_COOKIE } from "@/lib/server/config";
 import { gw } from "@/lib/server/gateway";
 import { GatewayError } from "@/lib/server/errors";
 import { apiRoute, readJson } from "@/lib/server/http";
-import { clearAuthCookies } from "@/lib/server/tokens";
+import { clearAuthCookies, invalidateRefreshCache } from "@/lib/server/tokens";
 
 export const dynamic = "force-dynamic";
 
@@ -30,13 +31,22 @@ export const POST = apiRoute(
       method: "POST",
       auth: "none",
       body: { token, new_password: newPassword },
+      timeoutMs: Math.max(GATEWAY_TIMEOUT_MS, 12_000),
     });
 
+    const ok = Boolean(res?.ok ?? res?.reset ?? false);
+    if (!ok) {
+      throw new GatewayError("conflict", "FAILED_PRECONDITION");
+    }
+
     const store = await cookies();
+    const refresh = store.get(REFRESH_COOKIE)?.value;
+    if (refresh) {
+      invalidateRefreshCache(refresh);
+    }
     clearAuthCookies(store);
 
-    const ok = Boolean(res.ok ?? res.reset ?? true);
-    return Response.json({ ok, reset: ok }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ok: true, reset: true }, { headers: { "Cache-Control": "no-store" } });
   },
   {
     messages: {

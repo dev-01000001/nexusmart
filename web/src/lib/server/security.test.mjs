@@ -15,6 +15,7 @@ import {
   buildLoginRedirectUrl,
   isPrefetchRequest,
   readJson,
+  readOptionalJson,
   resolveForwardedClientIp,
   resolveRequestHost,
   resolveRequestProto,
@@ -27,8 +28,11 @@ import {
   baseCookie,
   buildChatWsUrl,
   buildSiteCspHeader,
+  isMockZaloPayEnabled,
   resolveChatWsOrigin,
 } from "./config.ts";
+import { buildSafeGatewayUrl } from "./proxy-security.ts";
+import { resolveSiteErrorMessage } from "../../features/seller/site/siteError.ts";
 import {
   extractTraceId,
   generateTraceparent,
@@ -2555,4 +2559,106 @@ test("errorFromResponse and errorResponse log safe diagnostics on unavailable wi
   } finally {
     console.log = prevLog;
   }
+});
+
+test("isMockZaloPayEnabled fails closed in production unless explicitly opted in (H-25)", () => {
+  assert.equal(isMockZaloPayEnabled({ NODE_ENV: "production" }), false);
+  assert.equal(isMockZaloPayEnabled({ NODE_ENV: "production", ZALOPAY_MODE: "mock" }), false);
+  assert.equal(
+    isMockZaloPayEnabled({ NODE_ENV: "production", ENABLE_MOCK_ZALOPAY: "true" }),
+    true
+  );
+  assert.equal(
+    isMockZaloPayEnabled({
+      NODE_ENV: "production",
+      ENABLE_MOCK_ZALOPAY: "true",
+      ZALOPAY_MODE: "sandbox",
+    }),
+    false
+  );
+  assert.equal(isMockZaloPayEnabled({ NODE_ENV: "development" }), true);
+  assert.equal(
+    isMockZaloPayEnabled({ NODE_ENV: "development", ENABLE_MOCK_ZALOPAY: "false" }),
+    false
+  );
+});
+
+test("buildSafeGatewayUrl rejects path traversal, protocol-relative, and query injection (M-33)", () => {
+  assert.equal(
+    buildSafeGatewayUrl("http://gateway:8080/", "/api/v1/orders/ord-1", { page: 2 }),
+    "http://gateway:8080/api/v1/orders/ord-1?page=2"
+  );
+  for (const bad of [
+    "/api/v1/../admin/users",
+    "/api/v1/orders/%2e%2e/admin",
+    "/api/v1/orders/%2e/me",
+    "/api/v1/orders/foo%2fbar",
+    "/api/v1/orders/foo\\bar",
+    "//evil.example/api/v1/users",
+    "/api/v1/orders?shop_id=other",
+    "/api/v1/orders#frag",
+    "/api/v1/orders\r\nX-Injected: 1",
+    "/api/v1/orders/%E0%A4%A",
+  ]) {
+    assert.throws(() => buildSafeGatewayUrl("http://gateway:8080", bad), /UNSAFE_GATEWAY_PATH/, bad);
+  }
+});
+
+test("readOptionalJson handles empty body, valid JSON, invalid JSON, and oversized bodies (L1)", async () => {
+  assert.equal(await readOptionalJson(new Request("http://localhost/t", { method: "POST" })), null);
+  assert.equal(
+    await readOptionalJson(new Request("http://localhost/t", { method: "POST", body: "   " })),
+    null
+  );
+  assert.deepEqual(
+    await readOptionalJson(
+      new Request("http://localhost/t", { method: "POST", body: JSON.stringify({ note: "ok" }) })
+    ),
+    { note: "ok" }
+  );
+  await assert.rejects(
+    () =>
+      readOptionalJson(new Request("http://localhost/t", { method: "POST", body: "{bad json" })),
+    (err) => err instanceof GatewayError && err.status === 400 && err.code === "INVALID_JSON"
+  );
+  await assert.rejects(
+    () =>
+      readOptionalJson(
+        new Request("http://localhost/t", { method: "POST", body: JSON.stringify({ x: "a".repeat(200) }) }),
+        64
+      ),
+    (err) => err instanceof GatewayError && err.status === 413 && err.code === "PAYLOAD_TOO_LARGE"
+  );
+});
+
+test("resolveSiteErrorMessage preserves status for unavailable/rate_limited/auth errors (M-37)", () => {
+  const unavailable = resolveSiteErrorMessage(
+    new GatewayError("unavailable", "UNAVAILABLE", "dial tcp url timeout on subdomain font host")
+  );
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.code, "UNAVAILABLE");
+  assert.equal(unavailable.message, SAFE_MESSAGES.unavailable);
+
+  const limited = resolveSiteErrorMessage(
+    new GatewayError("rate_limited", "RESOURCE_EXHAUSTED", "too many requests for subdomain")
+  );
+  assert.equal(limited.status, 429);
+  assert.equal(limited.code, "RESOURCE_EXHAUSTED");
+
+  const unauth = resolveSiteErrorMessage(
+    new GatewayError("unauthenticated", "UNAUTHENTICATED", "invalid url token")
+  );
+  assert.equal(unauth.status, 401);
+
+  const forbidden = resolveSiteErrorMessage(
+    new GatewayError("forbidden", "PERMISSION_DENIED", "shop suspended")
+  );
+  assert.equal(forbidden.status, 403);
+
+  // Client validation/conflict errors still resolve specific Vietnamese messages
+  const invalidSubdomain = resolveSiteErrorMessage(
+    new GatewayError("invalid", "INVALID_ARGUMENT", "subdomain must be 3-40 chars")
+  );
+  assert.equal(invalidSubdomain.status, 400);
+  assert.equal(invalidSubdomain.code, "INVALID_SUBDOMAIN");
 });

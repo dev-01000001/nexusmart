@@ -1,7 +1,7 @@
 import { loadCatalogLookups } from "@/lib/catalog";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
-import { apiRoute } from "@/lib/server/http";
+import { apiRoute, readOptionalJson } from "@/lib/server/http";
 import { assertSession } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { assertInStorefront } from "@/lib/server/storefront";
@@ -19,16 +19,9 @@ export const POST = apiRoute<Params>(
     if (!cleanId) throw new GatewayError("not_found");
 
     let reason = "";
-    const rawText = await req.text();
-    if (rawText.trim()) {
-      try {
-        const parsed = JSON.parse(rawText) as { reason?: unknown };
-        if (typeof parsed?.reason === "string") {
-          reason = parsed.reason.trim().slice(0, 300);
-        }
-      } catch {
-        throw new GatewayError("invalid", "INVALID_JSON");
-      }
+    const parsed = await readOptionalJson<{ reason?: unknown }>(req);
+    if (typeof parsed?.reason === "string") {
+      reason = parsed.reason.trim().slice(0, 300);
     }
 
     // Verify site isolation (404 cross-site) and buyer ownership before mutating.

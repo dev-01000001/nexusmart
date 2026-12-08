@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { sanitizeNextPath } from "../redirect.ts";
 import { isTrustedProxyHeadersEnabled } from "./config.ts";
 import { GatewayError, errorResponse } from "./errors.ts";
-import { MAX_BFF_BODY_BYTES, readBoundedJson } from "./proxy-security.ts";
+import { MAX_BFF_BODY_BYTES, readBoundedBody, readBoundedJson } from "./proxy-security.ts";
 import { extractTraceId } from "./trace.ts";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -239,6 +239,28 @@ export async function readJson<T>(req: Request, maxBytes = MAX_BFF_BODY_BYTES): 
     throw new GatewayError("invalid", "INVALID_JSON");
   }
   return parsed.data;
+}
+
+/**
+ * Parse an optional bounded JSON body (max 2 MiB by default).
+ * Returns `null` when the body is empty/whitespace; throws 413 on oversized bodies
+ * or 400 `INVALID_JSON` when non-empty malformed JSON is provided (L1).
+ */
+export async function readOptionalJson<T>(
+  req: Request,
+  maxBytes = MAX_BFF_BODY_BYTES
+): Promise<T | null> {
+  const res = await readBoundedBody(req, maxBytes);
+  if (!res.ok) {
+    throw new GatewayError("payload_too_large", "PAYLOAD_TOO_LARGE");
+  }
+  const text = new TextDecoder().decode(res.body).trim();
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new GatewayError("invalid", "INVALID_JSON");
+  }
 }
 
 function isNextControlFlow(err: unknown): boolean {

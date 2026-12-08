@@ -1,6 +1,6 @@
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
-import { apiRoute } from "@/lib/server/http";
+import { apiRoute, readOptionalJson } from "@/lib/server/http";
 import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import {
@@ -32,13 +32,9 @@ export const POST = apiRoute(async (req) => {
   await assertSessionCookie();
 
   let initialMessage = "";
-  try {
-    const raw = (await req.json()) as { initial_message?: unknown } | null;
-    if (raw && typeof raw.initial_message === "string") {
-      initialMessage = raw.initial_message.trim().slice(0, 2000);
-    }
-  } catch {
-    // Empty body is valid when opening a conversation with the current site's shop.
+  const raw = await readOptionalJson<{ initial_message?: unknown }>(req);
+  if (raw && typeof raw.initial_message === "string") {
+    initialMessage = raw.initial_message.trim().slice(0, 2000);
   }
 
   // Always ignore any client-supplied shop_id; lock strictly to the site's shopId.

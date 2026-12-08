@@ -245,3 +245,25 @@ export function getSiteHostCacheTtls(): { positiveTtlMs: number; negativeTtlMs: 
     negativeTtlMs: Math.max(250, Number(process.env.SITE_HOST_NEG_CACHE_TTL_MS) || 1500),
   };
 }
+
+/**
+ * Whether the local/staging mock ZaloPay notice page is enabled.
+ * Fails closed in production (`NODE_ENV === "production"`) unless explicitly opted in via
+ * `ENABLE_MOCK_ZALOPAY=true` (and never enabled when `ZALOPAY_MODE` is configured to a non-mock value).
+ */
+export function isMockZaloPayEnabled(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  const enableFlag = (env.ENABLE_MOCK_ZALOPAY ?? "").trim().toLowerCase();
+  if (enableFlag === "false" || enableFlag === "0") {
+    return false;
+  }
+  const zaloMode = (env.ZALOPAY_MODE ?? "").trim().toLowerCase();
+  if (zaloMode && zaloMode !== "mock") {
+    return false;
+  }
+  if ((env.NODE_ENV ?? "").trim().toLowerCase() === "production") {
+    return enableFlag === "true" || enableFlag === "1";
+  }
+  return true;
+}

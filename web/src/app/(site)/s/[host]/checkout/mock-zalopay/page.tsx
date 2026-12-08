@@ -8,23 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SitePageFrame, SitePageHeader } from "@/features/commerce/ui/SitePageFrame";
 import { loadSiteContext } from "@/features/site/siteContext.server";
+import { isMockZaloPayEnabled } from "@/lib/server/config";
 
 export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ host: string }>;
-}
-
-function isMockZaloPayEnabled(): boolean {
-  const enableFlag = (process.env.ENABLE_MOCK_ZALOPAY ?? "").trim().toLowerCase();
-  if (enableFlag === "false" || enableFlag === "0") {
-    return false;
-  }
-  const zaloMode = (process.env.ZALOPAY_MODE ?? "").trim().toLowerCase();
-  if (zaloMode && zaloMode !== "mock") {
-    return false;
-  }
-  return true;
 }
 
 export async function generateMetadata(): Promise<Metadata> {

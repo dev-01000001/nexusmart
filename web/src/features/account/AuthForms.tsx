@@ -1232,10 +1232,17 @@ function ResetPasswordFormInner({
     setError(null);
     setSubmitting(true);
     try {
-      await api<{ ok?: boolean }>("/api/auth/reset-password", {
+      const res = await api<{ ok?: boolean; reset?: boolean }>("/api/auth/reset-password", {
         method: "POST",
         body: { token, new_password: newPassword },
       });
+      if (res?.ok !== true && res?.reset !== true) {
+        throw new ApiError(
+          409,
+          "FAILED_PRECONDITION",
+          "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu liên kết mới."
+        );
+      }
       setUser(null);
       setToken("");
       setCompleted(true);
