@@ -67,6 +67,23 @@ func (s *Server) MapLegacyAddress(ctx context.Context, req *shippingv1.MapLegacy
 	if err != nil {
 		return nil, mapError(err)
 	}
+	candidates := make([]*shippingv1.LegacyCandidate, 0, len(match.Candidates))
+	for _, c := range match.Candidates {
+		candidates = append(candidates, &shippingv1.LegacyCandidate{
+			ProvinceCode:       c.ProvinceCode,
+			ProvinceName:       c.ProvinceName,
+			WardCode:           c.WardCode,
+			WardName:           c.WardName,
+			LegacyProvince:     c.LegacyProvince,
+			LegacyDistrict:     c.LegacyDistrict,
+			LegacyWard:         c.LegacyWard,
+			LegacyProvinceCode: c.LegacyProvinceCode,
+			LegacyDistrictCode: c.LegacyDistrictCode,
+			LegacyWardCode:     c.LegacyWardCode,
+			MergeScope:         c.MergeScope,
+			IsDefault:          c.IsDefault,
+		})
+	}
 	return &shippingv1.MapLegacyAddressResponse{
 		Found:              match.Found,
 		ProvinceCode:       match.ProvinceCode,
@@ -76,6 +93,9 @@ func (s *Server) MapLegacyAddress(ctx context.Context, req *shippingv1.MapLegacy
 		LegacyProvinceCode: match.LegacyProvinceCode,
 		LegacyDistrictCode: match.LegacyDistrictCode,
 		LegacyWardCode:     match.LegacyWardCode,
+		Ambiguous:          match.Ambiguous,
+		MatchLevel:         match.MatchLevel,
+		Candidates:         candidates,
 	}, nil
 }
 

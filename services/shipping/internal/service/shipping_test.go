@@ -37,7 +37,6 @@ type memRepo struct {
 	mu           sync.Mutex
 	provinces    []address.Province
 	wards        []address.Ward
-	legacy       []address.LegacyMapping
 	shipments    []*store.Shipment
 	byTracking   map[string]*store.Shipment // keyed by trackingCode
 	events       map[string][]store.ShipmentEvent
@@ -57,7 +56,6 @@ func newMemRepo() *memRepo {
 	return &memRepo{
 		provinces:    address.Provinces(),
 		wards:        address.Wards(),
-		legacy:       address.LegacyMappings(),
 		byTracking:   make(map[string]*store.Shipment),
 		events:       make(map[string][]store.ShipmentEvent),
 		webhookSeen:  make(map[string]bool),
@@ -146,60 +144,8 @@ func (m *memRepo) GetRepresentativeWard(_ context.Context, provinceCode string) 
 }
 
 func (m *memRepo) MapLegacyAddress(_ context.Context, legacyProv, legacyDist, legacyWard string) (*address.LegacyMatch, error) {
-	pNorm := address.NormalizeName(legacyProv)
-	dNorm := address.NormalizeName(legacyDist)
-	wNorm := address.NormalizeName(legacyWard)
-
-	var best *address.LegacyMapping
-	bestScore := 0
-	for i := range m.legacy {
-		cand := &m.legacy[i]
-		if address.NormalizeName(cand.LegacyProvince) != pNorm {
-			continue
-		}
-		cd := address.NormalizeName(cand.LegacyDistrict)
-		cw := address.NormalizeName(cand.LegacyWard)
-		score := 0
-		if dNorm != "" && wNorm != "" && cd == dNorm && cw == wNorm {
-			score = 3
-		} else if dNorm != "" && cd == dNorm {
-			score = 2
-		} else if dNorm == "" && wNorm != "" && cw == wNorm {
-			score = 2
-		} else if cd == "" && cw == "" {
-			score = 1
-		}
-		if score > bestScore {
-			bestScore = score
-			best = cand
-		}
-	}
-	if best == nil {
-		return &address.LegacyMatch{Found: false}, nil
-	}
-	var pName, wName string
-	for _, p := range m.provinces {
-		if p.Code == best.ProvinceCode {
-			pName = p.Name
-			break
-		}
-	}
-	for _, w := range m.wards {
-		if w.Code == best.WardCode {
-			wName = w.Name
-			break
-		}
-	}
-	return &address.LegacyMatch{
-		Found:              true,
-		ProvinceCode:       best.ProvinceCode,
-		ProvinceName:       pName,
-		WardCode:           best.WardCode,
-		WardName:           wName,
-		LegacyProvinceCode: best.LegacyProvinceCode,
-		LegacyDistrictCode: best.LegacyDistrictCode,
-		LegacyWardCode:     best.LegacyWardCode,
-	}, nil
+	res := address.MapLegacyAddress(legacyProv, legacyDist, legacyWard)
+	return &res, nil
 }
 
 func (m *memRepo) findByOrderLocked(orderID, direction string, activeOnly bool) *store.Shipment {
@@ -1180,12 +1126,20 @@ func TestLegacyAddressMapping(t *testing.T) {
 		t.Fatalf("unexpected Binh Duong -> HCMC mapping: %+v", match)
 	}
 
-	// Merged legacy province without accents: Quang Nam -> Da Nang (48)
-	match2, err := svc.MapLegacyAddress(context.Background(), "Quang Nam", "Hoi An", "")
+	// Merged legacy province without accents: Quang Nam / Hoi An (district-only is ambiguous across 4 new wards; ward-level resolves 20410)
+	match2Dist, err := svc.MapLegacyAddress(context.Background(), "Quang Nam", "Hoi An", "")
 	if err != nil {
-		t.Fatalf("MapLegacyAddress failed: %v", err)
+		t.Fatalf("MapLegacyAddress(Hoi An district) failed: %v", err)
 	}
-	if !match2.Found || match2.ProvinceCode != "48" || match2.WardCode != "20410" {
+	if match2Dist.Found || !match2Dist.Ambiguous || match2Dist.MatchLevel != address.MatchLevelDistrict ||
+		match2Dist.ProvinceCode != "48" || len(match2Dist.Candidates) < 2 {
+		t.Fatalf("unexpected Quang Nam -> Hoi An district mapping: %+v", match2Dist)
+	}
+	match2, err := svc.MapLegacyAddress(context.Background(), "Quang Nam", "Hoi An", "Minh An")
+	if err != nil {
+		t.Fatalf("MapLegacyAddress(Hoi An Minh An) failed: %v", err)
+	}
+	if !match2.Found || match2.Ambiguous || match2.ProvinceCode != "48" || match2.WardCode != "20410" {
 		t.Fatalf("unexpected Quang Nam -> Da Nang mapping: %+v", match2)
 	}
 

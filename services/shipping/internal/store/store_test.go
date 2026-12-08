@@ -40,6 +40,7 @@ func TestEmbeddedMigrationsPresentAndIdempotentGuards(t *testing.T) {
 		"000009_carrier_display_names.sql",
 		"000010_shipment_order_code.sql",
 		"000011_shipment_poll_lease.sql",
+		"000012_legacy_address_mappings_v2.sql",
 	}
 	if len(sqlFiles) != len(wantOrder) {
 		t.Fatalf("expected %d migrations (%v), got %v", len(wantOrder), wantOrder, sqlFiles)
@@ -236,6 +237,27 @@ func TestEmbeddedMigrationsPresentAndIdempotentGuards(t *testing.T) {
 	} {
 		if !strings.Contains(sql11, mustContain) {
 			t.Fatalf("000011_shipment_poll_lease.sql missing %q", mustContain)
+		}
+	}
+
+	raw12, err := fs.ReadFile(migrations.FS, "000012_legacy_address_mappings_v2.sql")
+	if err != nil {
+		t.Fatalf("read 000012_legacy_address_mappings_v2.sql: %v", err)
+	}
+	sql12 := string(raw12)
+	for _, mustContain := range []string{
+		"DROP CONSTRAINT IF EXISTS uq_legacy_address_norm",
+		"ADD COLUMN IF NOT EXISTS merge_scope TEXT NOT NULL DEFAULT 'FULL'",
+		"ADD COLUMN IF NOT EXISTS is_default_target BOOLEAN NOT NULL DEFAULT TRUE",
+		"uq_legacy_address_codes_target",
+		"UNIQUE (legacy_province_code, legacy_district_code, legacy_ward_code, ward_code)",
+		"chk_legacy_address_merge_scope",
+		"idx_legacy_mappings_prov_dist_ward",
+		"idx_legacy_mappings_prov_ward",
+		"idx_legacy_mappings_ward_code",
+	} {
+		if !strings.Contains(sql12, mustContain) {
+			t.Fatalf("000012_legacy_address_mappings_v2.sql missing %q", mustContain)
 		}
 	}
 }
@@ -664,10 +686,10 @@ func TestPGStorePhase0bUpgradeAndDoubleRun(t *testing.T) {
 		t.Fatalf("recreating FORWARD shipment after phase-0b cancelled row must succeed: sh=%+v existed=%v err=%v", recreated, existed, err)
 	}
 
-	// Verify schema_migrations recorded all 11 migrations.
+	// Verify schema_migrations recorded all 12 migrations.
 	var migCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil || migCount != 11 {
-		t.Fatalf("schema_migrations count = (%d, %v), want 11", migCount, err)
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil || migCount != 12 {
+		t.Fatalf("schema_migrations count = (%d, %v), want 12", migCount, err)
 	}
 }
 

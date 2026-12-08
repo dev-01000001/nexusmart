@@ -710,18 +710,27 @@ func (s *PGStore) seedAddressCatalog(ctx context.Context, conn *pgxpool.Conn) er
 	mLPC := make([]string, len(mappings))
 	mLDC := make([]string, len(mappings))
 	mLWC := make([]string, len(mappings))
+	mScope := make([]string, len(mappings))
+	mDef := make([]bool, len(mappings))
 	for i, m := range mappings {
 		mLP[i] = m.LegacyProvince
-		mLPN[i] = address.NormalizeName(m.LegacyProvince)
+		mLPN[i] = address.NormalizeProvinceName(m.LegacyProvince)
 		mLD[i] = m.LegacyDistrict
-		mLDN[i] = address.NormalizeName(m.LegacyDistrict)
+		mLDN[i] = address.NormalizeDistrictName(m.LegacyDistrict)
 		mLW[i] = m.LegacyWard
-		mLWN[i] = address.NormalizeName(m.LegacyWard)
+		mLWN[i] = address.NormalizeWardName(m.LegacyWard)
 		mPC[i] = m.ProvinceCode
 		mWC[i] = m.WardCode
 		mLPC[i] = m.LegacyProvinceCode
 		mLDC[i] = m.LegacyDistrictCode
 		mLWC[i] = m.LegacyWardCode
+		mScope[i] = m.MergeScope
+		mDef[i] = m.IsDefaultTarget
+	}
+	// Replace legacy_address_mappings atomically within the seed transaction when CatalogChecksum() changes
+	// so removed/corrected entries from prior catalog revisions never linger.
+	if _, err := tx.Exec(ctx, `DELETE FROM legacy_address_mappings`); err != nil {
+		return fmt.Errorf("clear legacy mappings before re-seed: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO legacy_address_mappings (
@@ -729,22 +738,25 @@ func (s *PGStore) seedAddressCatalog(ctx context.Context, conn *pgxpool.Conn) er
 			legacy_district, legacy_district_norm,
 			legacy_ward, legacy_ward_norm,
 			province_code, ward_code,
-			legacy_province_code, legacy_district_code, legacy_ward_code
+			legacy_province_code, legacy_district_code, legacy_ward_code,
+			merge_scope, is_default_target
 		)
 		SELECT * FROM UNNEST(
 			$1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
-			$7::text[], $8::text[], $9::text[], $10::text[], $11::text[]
+			$7::text[], $8::text[], $9::text[], $10::text[], $11::text[],
+			$12::text[], $13::boolean[]
 		)
-		ON CONFLICT (legacy_province_norm, legacy_district_norm, legacy_ward_norm) DO UPDATE
+		ON CONFLICT (legacy_province_code, legacy_district_code, legacy_ward_code, ward_code) DO UPDATE
 		SET legacy_province = EXCLUDED.legacy_province,
+		    legacy_province_norm = EXCLUDED.legacy_province_norm,
 		    legacy_district = EXCLUDED.legacy_district,
+		    legacy_district_norm = EXCLUDED.legacy_district_norm,
 		    legacy_ward = EXCLUDED.legacy_ward,
+		    legacy_ward_norm = EXCLUDED.legacy_ward_norm,
 		    province_code = EXCLUDED.province_code,
-		    ward_code = EXCLUDED.ward_code,
-		    legacy_province_code = EXCLUDED.legacy_province_code,
-		    legacy_district_code = EXCLUDED.legacy_district_code,
-		    legacy_ward_code = EXCLUDED.legacy_ward_code
-	`, mLP, mLPN, mLD, mLDN, mLW, mLWN, mPC, mWC, mLPC, mLDC, mLWC); err != nil {
+		    merge_scope = EXCLUDED.merge_scope,
+		    is_default_target = EXCLUDED.is_default_target
+	`, mLP, mLPN, mLD, mLDN, mLW, mLWN, mPC, mWC, mLPC, mLDC, mLWC, mScope, mDef); err != nil {
 		return fmt.Errorf("batch seed legacy mappings: %w", err)
 	}
 
@@ -910,55 +922,89 @@ func (s *PGStore) GetRepresentativeWard(ctx context.Context, provinceCode string
 }
 
 func (s *PGStore) MapLegacyAddress(ctx context.Context, legacyProv, legacyDist, legacyWard string) (*address.LegacyMatch, error) {
-	pNorm := address.NormalizeName(legacyProv)
-	dNorm := address.NormalizeName(legacyDist)
-	wNorm := address.NormalizeName(legacyWard)
+	pNorm := address.NormalizeProvinceName(legacyProv)
 	if pNorm == "" {
 		return &address.LegacyMatch{Found: false}, nil
 	}
+	dNorm := address.NormalizeDistrictName(legacyDist)
+	dRaw := address.StripDiacritics(legacyDist)
+	wNorm := address.NormalizeWardName(legacyWard)
+	wRaw := address.StripDiacritics(legacyWard)
 
-	// Score best match: exact (prov+dist+ward) > (prov+dist) or (prov+ward) > (prov default).
-	var match address.LegacyMatch
-	err := s.pool.QueryRow(ctx, `
-		SELECT
-			m.province_code, p.name,
-			m.ward_code, w.name,
-			m.legacy_province_code, m.legacy_district_code, m.legacy_ward_code
-		FROM legacy_address_mappings m
-		JOIN provinces p ON p.code = m.province_code
-		JOIN wards w ON w.code = m.ward_code
-		WHERE m.legacy_province_norm = $1
-		  AND (
-			(m.legacy_district_norm = $2 AND m.legacy_ward_norm = $3)
-			OR (m.legacy_district_norm = $2 AND $2 <> '')
-			OR (m.legacy_ward_norm = $3 AND $3 <> '' AND $2 = '')
-			OR (m.legacy_district_norm = '' AND m.legacy_ward_norm = '')
-		  )
-		ORDER BY
-			CASE
-				WHEN m.legacy_district_norm = $2 AND m.legacy_ward_norm = $3 AND $3 <> '' THEN 3
-				WHEN m.legacy_district_norm = $2 AND $2 <> '' THEN 2
-				WHEN m.legacy_ward_norm = $3 AND $3 <> '' AND $2 = '' THEN 2
-				ELSE 1
-			END DESC,
-			m.id ASC
-		LIMIT 1
-	`, pNorm, dNorm, wNorm).Scan(
-		&match.ProvinceCode,
-		&match.ProvinceName,
-		&match.WardCode,
-		&match.WardName,
-		&match.LegacyProvinceCode,
-		&match.LegacyDistrictCode,
-		&match.LegacyWardCode,
+	var (
+		rows pgx.Rows
+		err  error
 	)
+	switch {
+	case dNorm == "" && wNorm == "":
+		rows, err = s.pool.Query(ctx, `
+			SELECT legacy_province, legacy_district, legacy_ward,
+			       province_code, ward_code,
+			       legacy_province_code, legacy_district_code, legacy_ward_code,
+			       merge_scope, is_default_target
+			FROM legacy_address_mappings
+			WHERE legacy_province_norm = $1
+			  AND legacy_district_norm = ''
+			  AND legacy_ward_norm = ''
+		`, pNorm)
+	case dNorm != "":
+		rows, err = s.pool.Query(ctx, `
+			SELECT legacy_province, legacy_district, legacy_ward,
+			       province_code, ward_code,
+			       legacy_province_code, legacy_district_code, legacy_ward_code,
+			       merge_scope, is_default_target
+			FROM legacy_address_mappings
+			WHERE legacy_province_norm = $1
+			  AND (
+				(legacy_district_norm = '' AND legacy_ward_norm = '')
+				OR legacy_district_norm = $2
+				OR ($3 <> '' AND legacy_district_norm = $3)
+			  )
+		`, pNorm, dNorm, dRaw)
+	default:
+		rows, err = s.pool.Query(ctx, `
+			SELECT legacy_province, legacy_district, legacy_ward,
+			       province_code, ward_code,
+			       legacy_province_code, legacy_district_code, legacy_ward_code,
+			       merge_scope, is_default_target
+			FROM legacy_address_mappings
+			WHERE legacy_province_norm = $1
+			  AND (
+				(legacy_district_norm = '' AND legacy_ward_norm = '')
+				OR legacy_ward_norm = $2
+				OR ($3 <> '' AND legacy_ward_norm = $3)
+			  )
+		`, pNorm, wNorm, wRaw)
+	}
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return &address.LegacyMatch{Found: false}, nil
-		}
 		return nil, fmt.Errorf("map legacy address: %w", err)
 	}
-	match.Found = true
+	defer rows.Close()
+
+	var candidates []address.LegacyMapping
+	for rows.Next() {
+		var m address.LegacyMapping
+		if scanErr := rows.Scan(
+			&m.LegacyProvince,
+			&m.LegacyDistrict,
+			&m.LegacyWard,
+			&m.ProvinceCode,
+			&m.WardCode,
+			&m.LegacyProvinceCode,
+			&m.LegacyDistrictCode,
+			&m.LegacyWardCode,
+			&m.MergeScope,
+			&m.IsDefaultTarget,
+		); scanErr != nil {
+			return nil, fmt.Errorf("scan legacy mapping: %w", scanErr)
+		}
+		candidates = append(candidates, m)
+	}
+	if rowsErr := rows.Err(); rowsErr != nil {
+		return nil, fmt.Errorf("iterate legacy mappings: %w", rowsErr)
+	}
+
+	match := address.ResolveLegacyCandidates(candidates, legacyProv, legacyDist, legacyWard)
 	return &match, nil
 }
 

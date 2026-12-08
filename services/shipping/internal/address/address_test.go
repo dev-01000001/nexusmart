@@ -170,7 +170,7 @@ func TestMapLegacyAddressAll63ProvincesAndDetailed(t *testing.T) {
 		t.Fatalf("expected all 63 legacy provinces verified, got %d", len(seenCodes))
 	}
 
-	// Detailed district/ward & abbreviations (official QĐ 19/2025/QĐ-TTg 5-digit ward codes).
+	// Detailed 1:1/N:1 district/ward & abbreviations (official QĐ 19/2025/QĐ-TTg 5-digit ward codes).
 	detailedCases := []struct {
 		prov, dist, ward string
 		wantProv         string
@@ -180,19 +180,28 @@ func TestMapLegacyAddressAll63ProvincesAndDetailed(t *testing.T) {
 		{"Saigon", "Q.7", "Tan Phu", "79", "27487"},
 		{"Binh Duong", "TP Thu Dau Mot", "Phu Cuong", "79", "25747"},
 		{"BR-VT", "TP. Vung Tau", "P1", "79", "26506"},
-		{"HN", "Hoan Kiem", "Hang Trong", "01", "00070"},
-		{"Quang Nam", "Hoi An", "", "48", "20410"},
-		{"TTH", "Hue", "Phu Hoi", "46", "19789"},
+		{"Quang Nam", "Hoi An", "Minh An", "48", "20410"},
+		{"TTH", "Thuan Hoa", "Phu Hoi", "46", "19789"},
 		{"TP.HCM", "", "Ben Thanh", "79", "26743"},
 	}
 	for _, tc := range detailedCases {
 		res := MapLegacyAddress(tc.prov, tc.dist, tc.ward)
-		if !res.Found || res.ProvinceCode != tc.wantProv || res.WardCode != tc.wantWard {
+		if !res.Found || res.Ambiguous || res.ProvinceCode != tc.wantProv || res.WardCode != tc.wantWard {
 			t.Errorf("MapLegacyAddress(%q, %q, %q) = %+v, want prov=%s ward=%s", tc.prov, tc.dist, tc.ward, res, tc.wantProv, tc.wantWard)
 		}
 		if res.ProvinceName == "" || res.WardName == "" {
 			t.Errorf("expected populated province & ward names in %+v", res)
 		}
+	}
+
+	// Split ward ("Hàng Trống") and multi-ward district ("Hội An", no ward) must return ambiguous candidates.
+	if hangTrong := MapLegacyAddress("HN", "Hoan Kiem", "Hang Trong"); hangTrong.Found || !hangTrong.Ambiguous ||
+		hangTrong.MatchLevel != MatchLevelWard || hangTrong.ProvinceCode != "01" || len(hangTrong.Candidates) != 2 {
+		t.Errorf("expected ambiguous 2-way split for Hang Trong, got %+v", hangTrong)
+	}
+	if hoiAn := MapLegacyAddress("Quang Nam", "Hoi An", ""); hoiAn.Found || !hoiAn.Ambiguous ||
+		hoiAn.MatchLevel != MatchLevelDistrict || hoiAn.ProvinceCode != "48" || len(hoiAn.Candidates) < 2 {
+		t.Errorf("expected ambiguous district candidates for Hoi An, got %+v", hoiAn)
 	}
 
 	if miss := MapLegacyAddress("", "", ""); miss.Found {
@@ -224,11 +233,13 @@ func TestProvinceWardAndLegacyFallbackLookups(t *testing.T) {
 		t.Fatalf("unexpected LookupLegacyFallback(25747): %+v", fbMerged)
 	}
 
-	// Ward without detailed 3-level entry falls back cleanly to province & ward name for district.
-	fbSimple := LookupLegacyFallback("01273")
-	if !fbSimple.Found || fbSimple.ProvinceName != "Tỉnh Cao Bằng" || fbSimple.LegacyProvince != "Tỉnh Cao Bằng" ||
-		fbSimple.WardName == "" || fbSimple.LegacyDistrict != fbSimple.WardName {
-		t.Fatalf("unexpected LookupLegacyFallback(01273): %+v", fbSimple)
+	// Nationwide NSO catalog resolves reverse 3-level legacy district/ward for every official ward
+	// (preferring code-preserving FULL entries such as 01273 -> TP Cao Bằng / Phường Hợp Giang).
+	fbCaoBang := LookupLegacyFallback("01273")
+	if !fbCaoBang.Found || fbCaoBang.ProvinceName != "Tỉnh Cao Bằng" || fbCaoBang.LegacyProvince != "Tỉnh Cao Bằng" ||
+		fbCaoBang.LegacyDistrict != "Thành phố Cao Bằng" || fbCaoBang.LegacyWard != "Phường Hợp Giang" ||
+		fbCaoBang.LegacyWardCode != "01273" {
+		t.Fatalf("unexpected LookupLegacyFallback(01273): %+v", fbCaoBang)
 	}
 
 	if fbUnknown := LookupLegacyFallback("00000"); fbUnknown.Found {

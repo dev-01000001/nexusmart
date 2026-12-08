@@ -1410,8 +1410,8 @@ func TestCreateReturnShipmentRBACAndGetShipmentDirection(t *testing.T) {
 	if err != nil || len(wards.GetWards()) == 0 {
 		t.Fatalf("ListWards failed: %+v err=%v", wards, err)
 	}
-	mapped, err := srv.MapLegacyAddress(context.Background(), &shippingv1.MapLegacyAddressRequest{LegacyProvince: "Binh Duong", LegacyDistrict: "Thu Dau Mot"})
-	if err != nil || !mapped.GetFound() || mapped.GetProvinceCode() != "79" {
+	mapped, err := srv.MapLegacyAddress(context.Background(), &shippingv1.MapLegacyAddressRequest{LegacyProvince: "Binh Duong", LegacyDistrict: "Thu Dau Mot", LegacyWard: "Phu Cuong"})
+	if err != nil || !mapped.GetFound() || mapped.GetProvinceCode() != "79" || mapped.GetWardCode() != "25747" {
 		t.Fatalf("MapLegacyAddress failed: %+v err=%v", mapped, err)
 	}
 	feeResp, err := srv.CalculateFee(context.Background(), &shippingv1.CalculateFeeRequest{

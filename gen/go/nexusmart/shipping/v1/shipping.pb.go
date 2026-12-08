@@ -1283,6 +1283,141 @@ func (x *MapLegacyAddressRequest) GetLegacyWard() string {
 	return ""
 }
 
+type LegacyCandidate struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	ProvinceCode       string `protobuf:"bytes,1,opt,name=province_code,json=provinceCode,proto3" json:"province_code,omitempty"`
+	ProvinceName       string `protobuf:"bytes,2,opt,name=province_name,json=provinceName,proto3" json:"province_name,omitempty"`
+	WardCode           string `protobuf:"bytes,3,opt,name=ward_code,json=wardCode,proto3" json:"ward_code,omitempty"`
+	WardName           string `protobuf:"bytes,4,opt,name=ward_name,json=wardName,proto3" json:"ward_name,omitempty"`
+	LegacyProvince     string `protobuf:"bytes,5,opt,name=legacy_province,json=legacyProvince,proto3" json:"legacy_province,omitempty"`
+	LegacyDistrict     string `protobuf:"bytes,6,opt,name=legacy_district,json=legacyDistrict,proto3" json:"legacy_district,omitempty"`
+	LegacyWard         string `protobuf:"bytes,7,opt,name=legacy_ward,json=legacyWard,proto3" json:"legacy_ward,omitempty"`
+	LegacyProvinceCode string `protobuf:"bytes,8,opt,name=legacy_province_code,json=legacyProvinceCode,proto3" json:"legacy_province_code,omitempty"`
+	LegacyDistrictCode string `protobuf:"bytes,9,opt,name=legacy_district_code,json=legacyDistrictCode,proto3" json:"legacy_district_code,omitempty"`
+	LegacyWardCode     string `protobuf:"bytes,10,opt,name=legacy_ward_code,json=legacyWardCode,proto3" json:"legacy_ward_code,omitempty"`
+	MergeScope         string `protobuf:"bytes,11,opt,name=merge_scope,json=mergeScope,proto3" json:"merge_scope,omitempty"`
+	IsDefault          bool   `protobuf:"varint,12,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
+}
+
+func (x *LegacyCandidate) Reset() {
+	*x = LegacyCandidate{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[14]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *LegacyCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LegacyCandidate) ProtoMessage() {}
+
+func (x *LegacyCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[14]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LegacyCandidate.ProtoReflect.Descriptor instead.
+func (*LegacyCandidate) Descriptor() ([]byte, []int) {
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *LegacyCandidate) GetProvinceCode() string {
+	if x != nil {
+		return x.ProvinceCode
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetProvinceName() string {
+	if x != nil {
+		return x.ProvinceName
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetWardCode() string {
+	if x != nil {
+		return x.WardCode
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetWardName() string {
+	if x != nil {
+		return x.WardName
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetLegacyProvince() string {
+	if x != nil {
+		return x.LegacyProvince
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetLegacyDistrict() string {
+	if x != nil {
+		return x.LegacyDistrict
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetLegacyWard() string {
+	if x != nil {
+		return x.LegacyWard
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetLegacyProvinceCode() string {
+	if x != nil {
+		return x.LegacyProvinceCode
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetLegacyDistrictCode() string {
+	if x != nil {
+		return x.LegacyDistrictCode
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetLegacyWardCode() string {
+	if x != nil {
+		return x.LegacyWardCode
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetMergeScope() string {
+	if x != nil {
+		return x.MergeScope
+	}
+	return ""
+}
+
+func (x *LegacyCandidate) GetIsDefault() bool {
+	if x != nil {
+		return x.IsDefault
+	}
+	return false
+}
+
 type MapLegacyAddressResponse struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -1296,12 +1431,20 @@ type MapLegacyAddressResponse struct {
 	LegacyProvinceCode string `protobuf:"bytes,6,opt,name=legacy_province_code,json=legacyProvinceCode,proto3" json:"legacy_province_code,omitempty"`
 	LegacyDistrictCode string `protobuf:"bytes,7,opt,name=legacy_district_code,json=legacyDistrictCode,proto3" json:"legacy_district_code,omitempty"`
 	LegacyWardCode     string `protobuf:"bytes,8,opt,name=legacy_ward_code,json=legacyWardCode,proto3" json:"legacy_ward_code,omitempty"`
+	// True when user input matches multiple distinct target wards with no single deterministic default
+	// (population split, missing legacy_district, or unaccented/typeless homonym) (UC-SHIP01).
+	Ambiguous bool `protobuf:"varint,9,opt,name=ambiguous,proto3" json:"ambiguous,omitempty"`
+	// Highest matched legacy granularity: "", "province", "district", or "ward" (UC-SHIP01).
+	MatchLevel string `protobuf:"bytes,10,opt,name=match_level,json=matchLevel,proto3" json:"match_level,omitempty"`
+	// Candidate new 2-level wards for disambiguation, PARTIAL_ALL_POP secondary targets,
+	// single-match metadata, or district-level fallback suggestions (UC-SHIP01).
+	Candidates []*LegacyCandidate `protobuf:"bytes,11,rep,name=candidates,proto3" json:"candidates,omitempty"`
 }
 
 func (x *MapLegacyAddressResponse) Reset() {
 	*x = MapLegacyAddressResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[14]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[15]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1314,7 +1457,7 @@ func (x *MapLegacyAddressResponse) String() string {
 func (*MapLegacyAddressResponse) ProtoMessage() {}
 
 func (x *MapLegacyAddressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[14]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[15]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1327,7 +1470,7 @@ func (x *MapLegacyAddressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MapLegacyAddressResponse.ProtoReflect.Descriptor instead.
 func (*MapLegacyAddressResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{14}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MapLegacyAddressResponse) GetFound() bool {
@@ -1386,6 +1529,27 @@ func (x *MapLegacyAddressResponse) GetLegacyWardCode() string {
 	return ""
 }
 
+func (x *MapLegacyAddressResponse) GetAmbiguous() bool {
+	if x != nil {
+		return x.Ambiguous
+	}
+	return false
+}
+
+func (x *MapLegacyAddressResponse) GetMatchLevel() string {
+	if x != nil {
+		return x.MatchLevel
+	}
+	return ""
+}
+
+func (x *MapLegacyAddressResponse) GetCandidates() []*LegacyCandidate {
+	if x != nil {
+		return x.Candidates
+	}
+	return nil
+}
+
 type CalculateFeeRequest struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -1405,7 +1569,7 @@ type CalculateFeeRequest struct {
 func (x *CalculateFeeRequest) Reset() {
 	*x = CalculateFeeRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[15]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[16]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1418,7 +1582,7 @@ func (x *CalculateFeeRequest) String() string {
 func (*CalculateFeeRequest) ProtoMessage() {}
 
 func (x *CalculateFeeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[15]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[16]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1431,7 +1595,7 @@ func (x *CalculateFeeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalculateFeeRequest.ProtoReflect.Descriptor instead.
 func (*CalculateFeeRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{15}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CalculateFeeRequest) GetShopId() string {
@@ -1503,7 +1667,7 @@ type CalculateFeeResponse struct {
 func (x *CalculateFeeResponse) Reset() {
 	*x = CalculateFeeResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[16]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[17]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1516,7 +1680,7 @@ func (x *CalculateFeeResponse) String() string {
 func (*CalculateFeeResponse) ProtoMessage() {}
 
 func (x *CalculateFeeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[16]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[17]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1529,7 +1693,7 @@ func (x *CalculateFeeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalculateFeeResponse.ProtoReflect.Descriptor instead.
 func (*CalculateFeeResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{16}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CalculateFeeResponse) GetQuotes() []*CarrierQuote {
@@ -1573,7 +1737,7 @@ type CreateShipmentRequest struct {
 func (x *CreateShipmentRequest) Reset() {
 	*x = CreateShipmentRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[17]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[18]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1586,7 +1750,7 @@ func (x *CreateShipmentRequest) String() string {
 func (*CreateShipmentRequest) ProtoMessage() {}
 
 func (x *CreateShipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[17]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[18]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1599,7 +1763,7 @@ func (x *CreateShipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateShipmentRequest.ProtoReflect.Descriptor instead.
 func (*CreateShipmentRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{17}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateShipmentRequest) GetOrderId() string {
@@ -1701,7 +1865,7 @@ type CreateShipmentResponse struct {
 func (x *CreateShipmentResponse) Reset() {
 	*x = CreateShipmentResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[18]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[19]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1714,7 +1878,7 @@ func (x *CreateShipmentResponse) String() string {
 func (*CreateShipmentResponse) ProtoMessage() {}
 
 func (x *CreateShipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[18]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[19]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1727,7 +1891,7 @@ func (x *CreateShipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateShipmentResponse.ProtoReflect.Descriptor instead.
 func (*CreateShipmentResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{18}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateShipmentResponse) GetShipment() *Shipment {
@@ -1772,7 +1936,7 @@ type CancelShipmentRequest struct {
 func (x *CancelShipmentRequest) Reset() {
 	*x = CancelShipmentRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[19]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[20]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1785,7 +1949,7 @@ func (x *CancelShipmentRequest) String() string {
 func (*CancelShipmentRequest) ProtoMessage() {}
 
 func (x *CancelShipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[19]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[20]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1798,7 +1962,7 @@ func (x *CancelShipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelShipmentRequest.ProtoReflect.Descriptor instead.
 func (*CancelShipmentRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{19}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CancelShipmentRequest) GetOrderId() string {
@@ -1833,7 +1997,7 @@ type CancelShipmentResponse struct {
 func (x *CancelShipmentResponse) Reset() {
 	*x = CancelShipmentResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[20]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[21]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1846,7 +2010,7 @@ func (x *CancelShipmentResponse) String() string {
 func (*CancelShipmentResponse) ProtoMessage() {}
 
 func (x *CancelShipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[20]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[21]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1859,7 +2023,7 @@ func (x *CancelShipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelShipmentResponse.ProtoReflect.Descriptor instead.
 func (*CancelShipmentResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{20}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CancelShipmentResponse) GetShipment() *Shipment {
@@ -1883,7 +2047,7 @@ type GetShipmentRequest struct {
 func (x *GetShipmentRequest) Reset() {
 	*x = GetShipmentRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[21]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[22]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1896,7 +2060,7 @@ func (x *GetShipmentRequest) String() string {
 func (*GetShipmentRequest) ProtoMessage() {}
 
 func (x *GetShipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[21]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[22]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1909,7 +2073,7 @@ func (x *GetShipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetShipmentRequest.ProtoReflect.Descriptor instead.
 func (*GetShipmentRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{21}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetShipmentRequest) GetOrderId() string {
@@ -1945,7 +2109,7 @@ type GetShipmentResponse struct {
 func (x *GetShipmentResponse) Reset() {
 	*x = GetShipmentResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[22]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[23]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1958,7 +2122,7 @@ func (x *GetShipmentResponse) String() string {
 func (*GetShipmentResponse) ProtoMessage() {}
 
 func (x *GetShipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[22]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[23]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1971,7 +2135,7 @@ func (x *GetShipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetShipmentResponse.ProtoReflect.Descriptor instead.
 func (*GetShipmentResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{22}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetShipmentResponse) GetShipment() *Shipment {
@@ -2014,7 +2178,7 @@ type CreateReturnShipmentRequest struct {
 func (x *CreateReturnShipmentRequest) Reset() {
 	*x = CreateReturnShipmentRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[23]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[24]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2027,7 +2191,7 @@ func (x *CreateReturnShipmentRequest) String() string {
 func (*CreateReturnShipmentRequest) ProtoMessage() {}
 
 func (x *CreateReturnShipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[23]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[24]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2040,7 +2204,7 @@ func (x *CreateReturnShipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateReturnShipmentRequest.ProtoReflect.Descriptor instead.
 func (*CreateReturnShipmentRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{23}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CreateReturnShipmentRequest) GetOrderId() string {
@@ -2132,7 +2296,7 @@ type CreateReturnShipmentResponse struct {
 func (x *CreateReturnShipmentResponse) Reset() {
 	*x = CreateReturnShipmentResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[24]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[25]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2145,7 +2309,7 @@ func (x *CreateReturnShipmentResponse) String() string {
 func (*CreateReturnShipmentResponse) ProtoMessage() {}
 
 func (x *CreateReturnShipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[24]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[25]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2158,7 +2322,7 @@ func (x *CreateReturnShipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateReturnShipmentResponse.ProtoReflect.Descriptor instead.
 func (*CreateReturnShipmentResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{24}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CreateReturnShipmentResponse) GetShipment() *Shipment {
@@ -2189,7 +2353,7 @@ type RequestRedeliveryRequest struct {
 func (x *RequestRedeliveryRequest) Reset() {
 	*x = RequestRedeliveryRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[25]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[26]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2202,7 +2366,7 @@ func (x *RequestRedeliveryRequest) String() string {
 func (*RequestRedeliveryRequest) ProtoMessage() {}
 
 func (x *RequestRedeliveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[25]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[26]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2215,7 +2379,7 @@ func (x *RequestRedeliveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRedeliveryRequest.ProtoReflect.Descriptor instead.
 func (*RequestRedeliveryRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{25}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RequestRedeliveryRequest) GetOrderId() string {
@@ -2250,7 +2414,7 @@ type RequestRedeliveryResponse struct {
 func (x *RequestRedeliveryResponse) Reset() {
 	*x = RequestRedeliveryResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[26]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[27]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2263,7 +2427,7 @@ func (x *RequestRedeliveryResponse) String() string {
 func (*RequestRedeliveryResponse) ProtoMessage() {}
 
 func (x *RequestRedeliveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[26]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[27]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2276,7 +2440,7 @@ func (x *RequestRedeliveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRedeliveryResponse.ProtoReflect.Descriptor instead.
 func (*RequestRedeliveryResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{26}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RequestRedeliveryResponse) GetShipment() *Shipment {
@@ -2297,7 +2461,7 @@ type GetShopShippingSettingsRequest struct {
 func (x *GetShopShippingSettingsRequest) Reset() {
 	*x = GetShopShippingSettingsRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[27]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[28]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2310,7 +2474,7 @@ func (x *GetShopShippingSettingsRequest) String() string {
 func (*GetShopShippingSettingsRequest) ProtoMessage() {}
 
 func (x *GetShopShippingSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[27]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[28]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2323,7 +2487,7 @@ func (x *GetShopShippingSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetShopShippingSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetShopShippingSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{27}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetShopShippingSettingsRequest) GetShopId() string {
@@ -2344,7 +2508,7 @@ type GetShopShippingSettingsResponse struct {
 func (x *GetShopShippingSettingsResponse) Reset() {
 	*x = GetShopShippingSettingsResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[28]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[29]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2357,7 +2521,7 @@ func (x *GetShopShippingSettingsResponse) String() string {
 func (*GetShopShippingSettingsResponse) ProtoMessage() {}
 
 func (x *GetShopShippingSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[28]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[29]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2370,7 +2534,7 @@ func (x *GetShopShippingSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetShopShippingSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetShopShippingSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{28}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetShopShippingSettingsResponse) GetSettings() *ShopShippingSettings {
@@ -2399,7 +2563,7 @@ type UpdateShopShippingSettingsRequest struct {
 func (x *UpdateShopShippingSettingsRequest) Reset() {
 	*x = UpdateShopShippingSettingsRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[29]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[30]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2412,7 +2576,7 @@ func (x *UpdateShopShippingSettingsRequest) String() string {
 func (*UpdateShopShippingSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateShopShippingSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[29]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[30]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2425,7 +2589,7 @@ func (x *UpdateShopShippingSettingsRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use UpdateShopShippingSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateShopShippingSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{29}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UpdateShopShippingSettingsRequest) GetShopId() string {
@@ -2502,7 +2666,7 @@ type UpdateShopShippingSettingsResponse struct {
 func (x *UpdateShopShippingSettingsResponse) Reset() {
 	*x = UpdateShopShippingSettingsResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[30]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[31]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2515,7 +2679,7 @@ func (x *UpdateShopShippingSettingsResponse) String() string {
 func (*UpdateShopShippingSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateShopShippingSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[30]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[31]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2528,7 +2692,7 @@ func (x *UpdateShopShippingSettingsResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use UpdateShopShippingSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateShopShippingSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{30}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *UpdateShopShippingSettingsResponse) GetSettings() *ShopShippingSettings {
@@ -2547,7 +2711,7 @@ type AdminListCarriersRequest struct {
 func (x *AdminListCarriersRequest) Reset() {
 	*x = AdminListCarriersRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[31]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[32]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2560,7 +2724,7 @@ func (x *AdminListCarriersRequest) String() string {
 func (*AdminListCarriersRequest) ProtoMessage() {}
 
 func (x *AdminListCarriersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[31]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[32]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2573,7 +2737,7 @@ func (x *AdminListCarriersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListCarriersRequest.ProtoReflect.Descriptor instead.
 func (*AdminListCarriersRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{31}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{32}
 }
 
 type AdminListCarriersResponse struct {
@@ -2587,7 +2751,7 @@ type AdminListCarriersResponse struct {
 func (x *AdminListCarriersResponse) Reset() {
 	*x = AdminListCarriersResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[32]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[33]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2600,7 +2764,7 @@ func (x *AdminListCarriersResponse) String() string {
 func (*AdminListCarriersResponse) ProtoMessage() {}
 
 func (x *AdminListCarriersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[32]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[33]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2613,7 +2777,7 @@ func (x *AdminListCarriersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListCarriersResponse.ProtoReflect.Descriptor instead.
 func (*AdminListCarriersResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{32}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *AdminListCarriersResponse) GetCarriers() []*CarrierConfig {
@@ -2638,7 +2802,7 @@ type AdminUpdateCarrierRequest struct {
 func (x *AdminUpdateCarrierRequest) Reset() {
 	*x = AdminUpdateCarrierRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[33]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[34]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2651,7 +2815,7 @@ func (x *AdminUpdateCarrierRequest) String() string {
 func (*AdminUpdateCarrierRequest) ProtoMessage() {}
 
 func (x *AdminUpdateCarrierRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[33]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[34]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2664,7 +2828,7 @@ func (x *AdminUpdateCarrierRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminUpdateCarrierRequest.ProtoReflect.Descriptor instead.
 func (*AdminUpdateCarrierRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{33}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *AdminUpdateCarrierRequest) GetCarrierCode() string {
@@ -2706,7 +2870,7 @@ type AdminUpdateCarrierResponse struct {
 func (x *AdminUpdateCarrierResponse) Reset() {
 	*x = AdminUpdateCarrierResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[34]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[35]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2719,7 +2883,7 @@ func (x *AdminUpdateCarrierResponse) String() string {
 func (*AdminUpdateCarrierResponse) ProtoMessage() {}
 
 func (x *AdminUpdateCarrierResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[34]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[35]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2732,7 +2896,7 @@ func (x *AdminUpdateCarrierResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminUpdateCarrierResponse.ProtoReflect.Descriptor instead.
 func (*AdminUpdateCarrierResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{34}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *AdminUpdateCarrierResponse) GetCarrier() *CarrierConfig {
@@ -2753,7 +2917,7 @@ type AdminTestCarrierRequest struct {
 func (x *AdminTestCarrierRequest) Reset() {
 	*x = AdminTestCarrierRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[35]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[36]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2766,7 +2930,7 @@ func (x *AdminTestCarrierRequest) String() string {
 func (*AdminTestCarrierRequest) ProtoMessage() {}
 
 func (x *AdminTestCarrierRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[35]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[36]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2779,7 +2943,7 @@ func (x *AdminTestCarrierRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminTestCarrierRequest.ProtoReflect.Descriptor instead.
 func (*AdminTestCarrierRequest) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{35}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *AdminTestCarrierRequest) GetCarrierCode() string {
@@ -2801,7 +2965,7 @@ type AdminTestCarrierResponse struct {
 func (x *AdminTestCarrierResponse) Reset() {
 	*x = AdminTestCarrierResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[36]
+		mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[37]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2814,7 +2978,7 @@ func (x *AdminTestCarrierResponse) String() string {
 func (*AdminTestCarrierResponse) ProtoMessage() {}
 
 func (x *AdminTestCarrierResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[36]
+	mi := &file_nexusmart_shipping_v1_shipping_proto_msgTypes[37]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2827,7 +2991,7 @@ func (x *AdminTestCarrierResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminTestCarrierResponse.ProtoReflect.Descriptor instead.
 func (*AdminTestCarrierResponse) Descriptor() ([]byte, []int) {
-	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{36}
+	return file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *AdminTestCarrierResponse) GetOk() bool {
@@ -3035,27 +3199,65 @@ var file_nexusmart_shipping_v1_shipping_proto_rawDesc = []byte{
 	0x74, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0e, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x44,
 	0x69, 0x73, 0x74, 0x72, 0x69, 0x63, 0x74, 0x12, 0x1f, 0x0a, 0x0b, 0x6c, 0x65, 0x67, 0x61, 0x63,
 	0x79, 0x5f, 0x77, 0x61, 0x72, 0x64, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0a, 0x6c, 0x65,
-	0x67, 0x61, 0x63, 0x79, 0x57, 0x61, 0x72, 0x64, 0x22, 0xc2, 0x02, 0x0a, 0x18, 0x4d, 0x61, 0x70,
-	0x4c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x41, 0x64, 0x64, 0x72, 0x65, 0x73, 0x73, 0x52, 0x65, 0x73,
-	0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x14, 0x0a, 0x05, 0x66, 0x6f, 0x75, 0x6e, 0x64, 0x18, 0x01,
-	0x20, 0x01, 0x28, 0x08, 0x52, 0x05, 0x66, 0x6f, 0x75, 0x6e, 0x64, 0x12, 0x23, 0x0a, 0x0d, 0x70,
-	0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x02, 0x20, 0x01,
-	0x28, 0x09, 0x52, 0x0c, 0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x43, 0x6f, 0x64, 0x65,
-	0x12, 0x23, 0x0a, 0x0d, 0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x5f, 0x6e, 0x61, 0x6d,
-	0x65, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0c, 0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63,
-	0x65, 0x4e, 0x61, 0x6d, 0x65, 0x12, 0x1b, 0x0a, 0x09, 0x77, 0x61, 0x72, 0x64, 0x5f, 0x63, 0x6f,
-	0x64, 0x65, 0x18, 0x04, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x77, 0x61, 0x72, 0x64, 0x43, 0x6f,
-	0x64, 0x65, 0x12, 0x1b, 0x0a, 0x09, 0x77, 0x61, 0x72, 0x64, 0x5f, 0x6e, 0x61, 0x6d, 0x65, 0x18,
-	0x05, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x77, 0x61, 0x72, 0x64, 0x4e, 0x61, 0x6d, 0x65, 0x12,
-	0x30, 0x0a, 0x14, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x5f, 0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e,
-	0x63, 0x65, 0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x06, 0x20, 0x01, 0x28, 0x09, 0x52, 0x12, 0x6c,
-	0x65, 0x67, 0x61, 0x63, 0x79, 0x50, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x43, 0x6f, 0x64,
-	0x65, 0x12, 0x30, 0x0a, 0x14, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x5f, 0x64, 0x69, 0x73, 0x74,
-	0x72, 0x69, 0x63, 0x74, 0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x07, 0x20, 0x01, 0x28, 0x09, 0x52,
-	0x12, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x44, 0x69, 0x73, 0x74, 0x72, 0x69, 0x63, 0x74, 0x43,
-	0x6f, 0x64, 0x65, 0x12, 0x28, 0x0a, 0x10, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x5f, 0x77, 0x61,
-	0x72, 0x64, 0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x08, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0e, 0x6c,
-	0x65, 0x67, 0x61, 0x63, 0x79, 0x57, 0x61, 0x72, 0x64, 0x43, 0x6f, 0x64, 0x65, 0x22, 0xd0, 0x02,
+	0x67, 0x61, 0x63, 0x79, 0x57, 0x61, 0x72, 0x64, 0x22, 0xd6, 0x03, 0x0a, 0x0f, 0x4c, 0x65, 0x67,
+	0x61, 0x63, 0x79, 0x43, 0x61, 0x6e, 0x64, 0x69, 0x64, 0x61, 0x74, 0x65, 0x12, 0x23, 0x0a, 0x0d,
+	0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x01, 0x20,
+	0x01, 0x28, 0x09, 0x52, 0x0c, 0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x43, 0x6f, 0x64,
+	0x65, 0x12, 0x23, 0x0a, 0x0d, 0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x5f, 0x6e, 0x61,
+	0x6d, 0x65, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0c, 0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e,
+	0x63, 0x65, 0x4e, 0x61, 0x6d, 0x65, 0x12, 0x1b, 0x0a, 0x09, 0x77, 0x61, 0x72, 0x64, 0x5f, 0x63,
+	0x6f, 0x64, 0x65, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x77, 0x61, 0x72, 0x64, 0x43,
+	0x6f, 0x64, 0x65, 0x12, 0x1b, 0x0a, 0x09, 0x77, 0x61, 0x72, 0x64, 0x5f, 0x6e, 0x61, 0x6d, 0x65,
+	0x18, 0x04, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x77, 0x61, 0x72, 0x64, 0x4e, 0x61, 0x6d, 0x65,
+	0x12, 0x27, 0x0a, 0x0f, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x5f, 0x70, 0x72, 0x6f, 0x76, 0x69,
+	0x6e, 0x63, 0x65, 0x18, 0x05, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0e, 0x6c, 0x65, 0x67, 0x61, 0x63,
+	0x79, 0x50, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x12, 0x27, 0x0a, 0x0f, 0x6c, 0x65, 0x67,
+	0x61, 0x63, 0x79, 0x5f, 0x64, 0x69, 0x73, 0x74, 0x72, 0x69, 0x63, 0x74, 0x18, 0x06, 0x20, 0x01,
+	0x28, 0x09, 0x52, 0x0e, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x44, 0x69, 0x73, 0x74, 0x72, 0x69,
+	0x63, 0x74, 0x12, 0x1f, 0x0a, 0x0b, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x5f, 0x77, 0x61, 0x72,
+	0x64, 0x18, 0x07, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0a, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x57,
+	0x61, 0x72, 0x64, 0x12, 0x30, 0x0a, 0x14, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x5f, 0x70, 0x72,
+	0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x08, 0x20, 0x01, 0x28,
+	0x09, 0x52, 0x12, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x50, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63,
+	0x65, 0x43, 0x6f, 0x64, 0x65, 0x12, 0x30, 0x0a, 0x14, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x5f,
+	0x64, 0x69, 0x73, 0x74, 0x72, 0x69, 0x63, 0x74, 0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x09, 0x20,
+	0x01, 0x28, 0x09, 0x52, 0x12, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x44, 0x69, 0x73, 0x74, 0x72,
+	0x69, 0x63, 0x74, 0x43, 0x6f, 0x64, 0x65, 0x12, 0x28, 0x0a, 0x10, 0x6c, 0x65, 0x67, 0x61, 0x63,
+	0x79, 0x5f, 0x77, 0x61, 0x72, 0x64, 0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x0a, 0x20, 0x01, 0x28,
+	0x09, 0x52, 0x0e, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x57, 0x61, 0x72, 0x64, 0x43, 0x6f, 0x64,
+	0x65, 0x12, 0x1f, 0x0a, 0x0b, 0x6d, 0x65, 0x72, 0x67, 0x65, 0x5f, 0x73, 0x63, 0x6f, 0x70, 0x65,
+	0x18, 0x0b, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0a, 0x6d, 0x65, 0x72, 0x67, 0x65, 0x53, 0x63, 0x6f,
+	0x70, 0x65, 0x12, 0x1d, 0x0a, 0x0a, 0x69, 0x73, 0x5f, 0x64, 0x65, 0x66, 0x61, 0x75, 0x6c, 0x74,
+	0x18, 0x0c, 0x20, 0x01, 0x28, 0x08, 0x52, 0x09, 0x69, 0x73, 0x44, 0x65, 0x66, 0x61, 0x75, 0x6c,
+	0x74, 0x22, 0xc9, 0x03, 0x0a, 0x18, 0x4d, 0x61, 0x70, 0x4c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x41,
+	0x64, 0x64, 0x72, 0x65, 0x73, 0x73, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x14,
+	0x0a, 0x05, 0x66, 0x6f, 0x75, 0x6e, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x08, 0x52, 0x05, 0x66,
+	0x6f, 0x75, 0x6e, 0x64, 0x12, 0x23, 0x0a, 0x0d, 0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65,
+	0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0c, 0x70, 0x72, 0x6f,
+	0x76, 0x69, 0x6e, 0x63, 0x65, 0x43, 0x6f, 0x64, 0x65, 0x12, 0x23, 0x0a, 0x0d, 0x70, 0x72, 0x6f,
+	0x76, 0x69, 0x6e, 0x63, 0x65, 0x5f, 0x6e, 0x61, 0x6d, 0x65, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09,
+	0x52, 0x0c, 0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x4e, 0x61, 0x6d, 0x65, 0x12, 0x1b,
+	0x0a, 0x09, 0x77, 0x61, 0x72, 0x64, 0x5f, 0x63, 0x6f, 0x64, 0x65, 0x18, 0x04, 0x20, 0x01, 0x28,
+	0x09, 0x52, 0x08, 0x77, 0x61, 0x72, 0x64, 0x43, 0x6f, 0x64, 0x65, 0x12, 0x1b, 0x0a, 0x09, 0x77,
+	0x61, 0x72, 0x64, 0x5f, 0x6e, 0x61, 0x6d, 0x65, 0x18, 0x05, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08,
+	0x77, 0x61, 0x72, 0x64, 0x4e, 0x61, 0x6d, 0x65, 0x12, 0x30, 0x0a, 0x14, 0x6c, 0x65, 0x67, 0x61,
+	0x63, 0x79, 0x5f, 0x70, 0x72, 0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x5f, 0x63, 0x6f, 0x64, 0x65,
+	0x18, 0x06, 0x20, 0x01, 0x28, 0x09, 0x52, 0x12, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x50, 0x72,
+	0x6f, 0x76, 0x69, 0x6e, 0x63, 0x65, 0x43, 0x6f, 0x64, 0x65, 0x12, 0x30, 0x0a, 0x14, 0x6c, 0x65,
+	0x67, 0x61, 0x63, 0x79, 0x5f, 0x64, 0x69, 0x73, 0x74, 0x72, 0x69, 0x63, 0x74, 0x5f, 0x63, 0x6f,
+	0x64, 0x65, 0x18, 0x07, 0x20, 0x01, 0x28, 0x09, 0x52, 0x12, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79,
+	0x44, 0x69, 0x73, 0x74, 0x72, 0x69, 0x63, 0x74, 0x43, 0x6f, 0x64, 0x65, 0x12, 0x28, 0x0a, 0x10,
+	0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x5f, 0x77, 0x61, 0x72, 0x64, 0x5f, 0x63, 0x6f, 0x64, 0x65,
+	0x18, 0x08, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0e, 0x6c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x57, 0x61,
+	0x72, 0x64, 0x43, 0x6f, 0x64, 0x65, 0x12, 0x1c, 0x0a, 0x09, 0x61, 0x6d, 0x62, 0x69, 0x67, 0x75,
+	0x6f, 0x75, 0x73, 0x18, 0x09, 0x20, 0x01, 0x28, 0x08, 0x52, 0x09, 0x61, 0x6d, 0x62, 0x69, 0x67,
+	0x75, 0x6f, 0x75, 0x73, 0x12, 0x1f, 0x0a, 0x0b, 0x6d, 0x61, 0x74, 0x63, 0x68, 0x5f, 0x6c, 0x65,
+	0x76, 0x65, 0x6c, 0x18, 0x0a, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0a, 0x6d, 0x61, 0x74, 0x63, 0x68,
+	0x4c, 0x65, 0x76, 0x65, 0x6c, 0x12, 0x46, 0x0a, 0x0a, 0x63, 0x61, 0x6e, 0x64, 0x69, 0x64, 0x61,
+	0x74, 0x65, 0x73, 0x18, 0x0b, 0x20, 0x03, 0x28, 0x0b, 0x32, 0x26, 0x2e, 0x6e, 0x65, 0x78, 0x75,
+	0x73, 0x6d, 0x61, 0x72, 0x74, 0x2e, 0x73, 0x68, 0x69, 0x70, 0x70, 0x69, 0x6e, 0x67, 0x2e, 0x76,
+	0x31, 0x2e, 0x4c, 0x65, 0x67, 0x61, 0x63, 0x79, 0x43, 0x61, 0x6e, 0x64, 0x69, 0x64, 0x61, 0x74,
+	0x65, 0x52, 0x0a, 0x63, 0x61, 0x6e, 0x64, 0x69, 0x64, 0x61, 0x74, 0x65, 0x73, 0x22, 0xd0, 0x02,
 	0x0a, 0x13, 0x43, 0x61, 0x6c, 0x63, 0x75, 0x6c, 0x61, 0x74, 0x65, 0x46, 0x65, 0x65, 0x52, 0x65,
 	0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x17, 0x0a, 0x07, 0x73, 0x68, 0x6f, 0x70, 0x5f, 0x69, 0x64,
 	0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x06, 0x73, 0x68, 0x6f, 0x70, 0x49, 0x64, 0x12, 0x2c,
@@ -3452,7 +3654,7 @@ func file_nexusmart_shipping_v1_shipping_proto_rawDescGZIP() []byte {
 }
 
 var file_nexusmart_shipping_v1_shipping_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_nexusmart_shipping_v1_shipping_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_nexusmart_shipping_v1_shipping_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_nexusmart_shipping_v1_shipping_proto_goTypes = []any{
 	(ShipmentStatus)(0),                        // 0: nexusmart.shipping.v1.ShipmentStatus
 	(ShipmentDirection)(0),                     // 1: nexusmart.shipping.v1.ShipmentDirection
@@ -3471,95 +3673,97 @@ var file_nexusmart_shipping_v1_shipping_proto_goTypes = []any{
 	(*ListWardsRequest)(nil),                   // 14: nexusmart.shipping.v1.ListWardsRequest
 	(*ListWardsResponse)(nil),                  // 15: nexusmart.shipping.v1.ListWardsResponse
 	(*MapLegacyAddressRequest)(nil),            // 16: nexusmart.shipping.v1.MapLegacyAddressRequest
-	(*MapLegacyAddressResponse)(nil),           // 17: nexusmart.shipping.v1.MapLegacyAddressResponse
-	(*CalculateFeeRequest)(nil),                // 18: nexusmart.shipping.v1.CalculateFeeRequest
-	(*CalculateFeeResponse)(nil),               // 19: nexusmart.shipping.v1.CalculateFeeResponse
-	(*CreateShipmentRequest)(nil),              // 20: nexusmart.shipping.v1.CreateShipmentRequest
-	(*CreateShipmentResponse)(nil),             // 21: nexusmart.shipping.v1.CreateShipmentResponse
-	(*CancelShipmentRequest)(nil),              // 22: nexusmart.shipping.v1.CancelShipmentRequest
-	(*CancelShipmentResponse)(nil),             // 23: nexusmart.shipping.v1.CancelShipmentResponse
-	(*GetShipmentRequest)(nil),                 // 24: nexusmart.shipping.v1.GetShipmentRequest
-	(*GetShipmentResponse)(nil),                // 25: nexusmart.shipping.v1.GetShipmentResponse
-	(*CreateReturnShipmentRequest)(nil),        // 26: nexusmart.shipping.v1.CreateReturnShipmentRequest
-	(*CreateReturnShipmentResponse)(nil),       // 27: nexusmart.shipping.v1.CreateReturnShipmentResponse
-	(*RequestRedeliveryRequest)(nil),           // 28: nexusmart.shipping.v1.RequestRedeliveryRequest
-	(*RequestRedeliveryResponse)(nil),          // 29: nexusmart.shipping.v1.RequestRedeliveryResponse
-	(*GetShopShippingSettingsRequest)(nil),     // 30: nexusmart.shipping.v1.GetShopShippingSettingsRequest
-	(*GetShopShippingSettingsResponse)(nil),    // 31: nexusmart.shipping.v1.GetShopShippingSettingsResponse
-	(*UpdateShopShippingSettingsRequest)(nil),  // 32: nexusmart.shipping.v1.UpdateShopShippingSettingsRequest
-	(*UpdateShopShippingSettingsResponse)(nil), // 33: nexusmart.shipping.v1.UpdateShopShippingSettingsResponse
-	(*AdminListCarriersRequest)(nil),           // 34: nexusmart.shipping.v1.AdminListCarriersRequest
-	(*AdminListCarriersResponse)(nil),          // 35: nexusmart.shipping.v1.AdminListCarriersResponse
-	(*AdminUpdateCarrierRequest)(nil),          // 36: nexusmart.shipping.v1.AdminUpdateCarrierRequest
-	(*AdminUpdateCarrierResponse)(nil),         // 37: nexusmart.shipping.v1.AdminUpdateCarrierResponse
-	(*AdminTestCarrierRequest)(nil),            // 38: nexusmart.shipping.v1.AdminTestCarrierRequest
-	(*AdminTestCarrierResponse)(nil),           // 39: nexusmart.shipping.v1.AdminTestCarrierResponse
-	(*timestamppb.Timestamp)(nil),              // 40: google.protobuf.Timestamp
+	(*LegacyCandidate)(nil),                    // 17: nexusmart.shipping.v1.LegacyCandidate
+	(*MapLegacyAddressResponse)(nil),           // 18: nexusmart.shipping.v1.MapLegacyAddressResponse
+	(*CalculateFeeRequest)(nil),                // 19: nexusmart.shipping.v1.CalculateFeeRequest
+	(*CalculateFeeResponse)(nil),               // 20: nexusmart.shipping.v1.CalculateFeeResponse
+	(*CreateShipmentRequest)(nil),              // 21: nexusmart.shipping.v1.CreateShipmentRequest
+	(*CreateShipmentResponse)(nil),             // 22: nexusmart.shipping.v1.CreateShipmentResponse
+	(*CancelShipmentRequest)(nil),              // 23: nexusmart.shipping.v1.CancelShipmentRequest
+	(*CancelShipmentResponse)(nil),             // 24: nexusmart.shipping.v1.CancelShipmentResponse
+	(*GetShipmentRequest)(nil),                 // 25: nexusmart.shipping.v1.GetShipmentRequest
+	(*GetShipmentResponse)(nil),                // 26: nexusmart.shipping.v1.GetShipmentResponse
+	(*CreateReturnShipmentRequest)(nil),        // 27: nexusmart.shipping.v1.CreateReturnShipmentRequest
+	(*CreateReturnShipmentResponse)(nil),       // 28: nexusmart.shipping.v1.CreateReturnShipmentResponse
+	(*RequestRedeliveryRequest)(nil),           // 29: nexusmart.shipping.v1.RequestRedeliveryRequest
+	(*RequestRedeliveryResponse)(nil),          // 30: nexusmart.shipping.v1.RequestRedeliveryResponse
+	(*GetShopShippingSettingsRequest)(nil),     // 31: nexusmart.shipping.v1.GetShopShippingSettingsRequest
+	(*GetShopShippingSettingsResponse)(nil),    // 32: nexusmart.shipping.v1.GetShopShippingSettingsResponse
+	(*UpdateShopShippingSettingsRequest)(nil),  // 33: nexusmart.shipping.v1.UpdateShopShippingSettingsRequest
+	(*UpdateShopShippingSettingsResponse)(nil), // 34: nexusmart.shipping.v1.UpdateShopShippingSettingsResponse
+	(*AdminListCarriersRequest)(nil),           // 35: nexusmart.shipping.v1.AdminListCarriersRequest
+	(*AdminListCarriersResponse)(nil),          // 36: nexusmart.shipping.v1.AdminListCarriersResponse
+	(*AdminUpdateCarrierRequest)(nil),          // 37: nexusmart.shipping.v1.AdminUpdateCarrierRequest
+	(*AdminUpdateCarrierResponse)(nil),         // 38: nexusmart.shipping.v1.AdminUpdateCarrierResponse
+	(*AdminTestCarrierRequest)(nil),            // 39: nexusmart.shipping.v1.AdminTestCarrierRequest
+	(*AdminTestCarrierResponse)(nil),           // 40: nexusmart.shipping.v1.AdminTestCarrierResponse
+	(*timestamppb.Timestamp)(nil),              // 41: google.protobuf.Timestamp
 }
 var file_nexusmart_shipping_v1_shipping_proto_depIdxs = []int32{
 	0,  // 0: nexusmart.shipping.v1.Shipment.status:type_name -> nexusmart.shipping.v1.ShipmentStatus
-	40, // 1: nexusmart.shipping.v1.Shipment.created_at:type_name -> google.protobuf.Timestamp
-	40, // 2: nexusmart.shipping.v1.Shipment.updated_at:type_name -> google.protobuf.Timestamp
+	41, // 1: nexusmart.shipping.v1.Shipment.created_at:type_name -> google.protobuf.Timestamp
+	41, // 2: nexusmart.shipping.v1.Shipment.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: nexusmart.shipping.v1.Shipment.direction:type_name -> nexusmart.shipping.v1.ShipmentDirection
 	2,  // 4: nexusmart.shipping.v1.FallbackRate.region:type_name -> nexusmart.shipping.v1.ShippingRegion
 	8,  // 5: nexusmart.shipping.v1.CarrierConfig.fallback_rates:type_name -> nexusmart.shipping.v1.FallbackRate
-	40, // 6: nexusmart.shipping.v1.CarrierConfig.updated_at:type_name -> google.protobuf.Timestamp
-	40, // 7: nexusmart.shipping.v1.ShopShippingSettings.updated_at:type_name -> google.protobuf.Timestamp
+	41, // 6: nexusmart.shipping.v1.CarrierConfig.updated_at:type_name -> google.protobuf.Timestamp
+	41, // 7: nexusmart.shipping.v1.ShopShippingSettings.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 8: nexusmart.shipping.v1.ShipmentEvent.status:type_name -> nexusmart.shipping.v1.ShipmentStatus
-	40, // 9: nexusmart.shipping.v1.ShipmentEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	41, // 9: nexusmart.shipping.v1.ShipmentEvent.occurred_at:type_name -> google.protobuf.Timestamp
 	3,  // 10: nexusmart.shipping.v1.ListProvincesResponse.provinces:type_name -> nexusmart.shipping.v1.Province
 	4,  // 11: nexusmart.shipping.v1.ListWardsResponse.wards:type_name -> nexusmart.shipping.v1.Ward
-	5,  // 12: nexusmart.shipping.v1.CalculateFeeResponse.quotes:type_name -> nexusmart.shipping.v1.CarrierQuote
-	6,  // 13: nexusmart.shipping.v1.CreateShipmentRequest.from_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
-	6,  // 14: nexusmart.shipping.v1.CreateShipmentRequest.to_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
-	7,  // 15: nexusmart.shipping.v1.CreateShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	1,  // 16: nexusmart.shipping.v1.CancelShipmentRequest.direction:type_name -> nexusmart.shipping.v1.ShipmentDirection
-	7,  // 17: nexusmart.shipping.v1.CancelShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	1,  // 18: nexusmart.shipping.v1.GetShipmentRequest.direction:type_name -> nexusmart.shipping.v1.ShipmentDirection
-	7,  // 19: nexusmart.shipping.v1.GetShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	11, // 20: nexusmart.shipping.v1.GetShipmentResponse.events:type_name -> nexusmart.shipping.v1.ShipmentEvent
-	6,  // 21: nexusmart.shipping.v1.CreateReturnShipmentRequest.from_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
-	6,  // 22: nexusmart.shipping.v1.CreateReturnShipmentRequest.to_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
-	7,  // 23: nexusmart.shipping.v1.CreateReturnShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	7,  // 24: nexusmart.shipping.v1.RequestRedeliveryResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
-	10, // 25: nexusmart.shipping.v1.GetShopShippingSettingsResponse.settings:type_name -> nexusmart.shipping.v1.ShopShippingSettings
-	10, // 26: nexusmart.shipping.v1.UpdateShopShippingSettingsResponse.settings:type_name -> nexusmart.shipping.v1.ShopShippingSettings
-	9,  // 27: nexusmart.shipping.v1.AdminListCarriersResponse.carriers:type_name -> nexusmart.shipping.v1.CarrierConfig
-	8,  // 28: nexusmart.shipping.v1.AdminUpdateCarrierRequest.fallback_rates:type_name -> nexusmart.shipping.v1.FallbackRate
-	9,  // 29: nexusmart.shipping.v1.AdminUpdateCarrierResponse.carrier:type_name -> nexusmart.shipping.v1.CarrierConfig
-	12, // 30: nexusmart.shipping.v1.ShippingService.ListProvinces:input_type -> nexusmart.shipping.v1.ListProvincesRequest
-	14, // 31: nexusmart.shipping.v1.ShippingService.ListWards:input_type -> nexusmart.shipping.v1.ListWardsRequest
-	16, // 32: nexusmart.shipping.v1.ShippingService.MapLegacyAddress:input_type -> nexusmart.shipping.v1.MapLegacyAddressRequest
-	18, // 33: nexusmart.shipping.v1.ShippingService.CalculateFee:input_type -> nexusmart.shipping.v1.CalculateFeeRequest
-	20, // 34: nexusmart.shipping.v1.ShippingService.CreateShipment:input_type -> nexusmart.shipping.v1.CreateShipmentRequest
-	22, // 35: nexusmart.shipping.v1.ShippingService.CancelShipment:input_type -> nexusmart.shipping.v1.CancelShipmentRequest
-	24, // 36: nexusmart.shipping.v1.ShippingService.GetShipment:input_type -> nexusmart.shipping.v1.GetShipmentRequest
-	26, // 37: nexusmart.shipping.v1.ShippingService.CreateReturnShipment:input_type -> nexusmart.shipping.v1.CreateReturnShipmentRequest
-	28, // 38: nexusmart.shipping.v1.ShippingService.RequestRedelivery:input_type -> nexusmart.shipping.v1.RequestRedeliveryRequest
-	30, // 39: nexusmart.shipping.v1.ShippingService.GetShopShippingSettings:input_type -> nexusmart.shipping.v1.GetShopShippingSettingsRequest
-	32, // 40: nexusmart.shipping.v1.ShippingService.UpdateShopShippingSettings:input_type -> nexusmart.shipping.v1.UpdateShopShippingSettingsRequest
-	34, // 41: nexusmart.shipping.v1.ShippingService.AdminListCarriers:input_type -> nexusmart.shipping.v1.AdminListCarriersRequest
-	36, // 42: nexusmart.shipping.v1.ShippingService.AdminUpdateCarrier:input_type -> nexusmart.shipping.v1.AdminUpdateCarrierRequest
-	38, // 43: nexusmart.shipping.v1.ShippingService.AdminTestCarrier:input_type -> nexusmart.shipping.v1.AdminTestCarrierRequest
-	13, // 44: nexusmart.shipping.v1.ShippingService.ListProvinces:output_type -> nexusmart.shipping.v1.ListProvincesResponse
-	15, // 45: nexusmart.shipping.v1.ShippingService.ListWards:output_type -> nexusmart.shipping.v1.ListWardsResponse
-	17, // 46: nexusmart.shipping.v1.ShippingService.MapLegacyAddress:output_type -> nexusmart.shipping.v1.MapLegacyAddressResponse
-	19, // 47: nexusmart.shipping.v1.ShippingService.CalculateFee:output_type -> nexusmart.shipping.v1.CalculateFeeResponse
-	21, // 48: nexusmart.shipping.v1.ShippingService.CreateShipment:output_type -> nexusmart.shipping.v1.CreateShipmentResponse
-	23, // 49: nexusmart.shipping.v1.ShippingService.CancelShipment:output_type -> nexusmart.shipping.v1.CancelShipmentResponse
-	25, // 50: nexusmart.shipping.v1.ShippingService.GetShipment:output_type -> nexusmart.shipping.v1.GetShipmentResponse
-	27, // 51: nexusmart.shipping.v1.ShippingService.CreateReturnShipment:output_type -> nexusmart.shipping.v1.CreateReturnShipmentResponse
-	29, // 52: nexusmart.shipping.v1.ShippingService.RequestRedelivery:output_type -> nexusmart.shipping.v1.RequestRedeliveryResponse
-	31, // 53: nexusmart.shipping.v1.ShippingService.GetShopShippingSettings:output_type -> nexusmart.shipping.v1.GetShopShippingSettingsResponse
-	33, // 54: nexusmart.shipping.v1.ShippingService.UpdateShopShippingSettings:output_type -> nexusmart.shipping.v1.UpdateShopShippingSettingsResponse
-	35, // 55: nexusmart.shipping.v1.ShippingService.AdminListCarriers:output_type -> nexusmart.shipping.v1.AdminListCarriersResponse
-	37, // 56: nexusmart.shipping.v1.ShippingService.AdminUpdateCarrier:output_type -> nexusmart.shipping.v1.AdminUpdateCarrierResponse
-	39, // 57: nexusmart.shipping.v1.ShippingService.AdminTestCarrier:output_type -> nexusmart.shipping.v1.AdminTestCarrierResponse
-	44, // [44:58] is the sub-list for method output_type
-	30, // [30:44] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	17, // 12: nexusmart.shipping.v1.MapLegacyAddressResponse.candidates:type_name -> nexusmart.shipping.v1.LegacyCandidate
+	5,  // 13: nexusmart.shipping.v1.CalculateFeeResponse.quotes:type_name -> nexusmart.shipping.v1.CarrierQuote
+	6,  // 14: nexusmart.shipping.v1.CreateShipmentRequest.from_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
+	6,  // 15: nexusmart.shipping.v1.CreateShipmentRequest.to_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
+	7,  // 16: nexusmart.shipping.v1.CreateShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	1,  // 17: nexusmart.shipping.v1.CancelShipmentRequest.direction:type_name -> nexusmart.shipping.v1.ShipmentDirection
+	7,  // 18: nexusmart.shipping.v1.CancelShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	1,  // 19: nexusmart.shipping.v1.GetShipmentRequest.direction:type_name -> nexusmart.shipping.v1.ShipmentDirection
+	7,  // 20: nexusmart.shipping.v1.GetShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	11, // 21: nexusmart.shipping.v1.GetShipmentResponse.events:type_name -> nexusmart.shipping.v1.ShipmentEvent
+	6,  // 22: nexusmart.shipping.v1.CreateReturnShipmentRequest.from_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
+	6,  // 23: nexusmart.shipping.v1.CreateReturnShipmentRequest.to_address:type_name -> nexusmart.shipping.v1.ShipmentAddress
+	7,  // 24: nexusmart.shipping.v1.CreateReturnShipmentResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	7,  // 25: nexusmart.shipping.v1.RequestRedeliveryResponse.shipment:type_name -> nexusmart.shipping.v1.Shipment
+	10, // 26: nexusmart.shipping.v1.GetShopShippingSettingsResponse.settings:type_name -> nexusmart.shipping.v1.ShopShippingSettings
+	10, // 27: nexusmart.shipping.v1.UpdateShopShippingSettingsResponse.settings:type_name -> nexusmart.shipping.v1.ShopShippingSettings
+	9,  // 28: nexusmart.shipping.v1.AdminListCarriersResponse.carriers:type_name -> nexusmart.shipping.v1.CarrierConfig
+	8,  // 29: nexusmart.shipping.v1.AdminUpdateCarrierRequest.fallback_rates:type_name -> nexusmart.shipping.v1.FallbackRate
+	9,  // 30: nexusmart.shipping.v1.AdminUpdateCarrierResponse.carrier:type_name -> nexusmart.shipping.v1.CarrierConfig
+	12, // 31: nexusmart.shipping.v1.ShippingService.ListProvinces:input_type -> nexusmart.shipping.v1.ListProvincesRequest
+	14, // 32: nexusmart.shipping.v1.ShippingService.ListWards:input_type -> nexusmart.shipping.v1.ListWardsRequest
+	16, // 33: nexusmart.shipping.v1.ShippingService.MapLegacyAddress:input_type -> nexusmart.shipping.v1.MapLegacyAddressRequest
+	19, // 34: nexusmart.shipping.v1.ShippingService.CalculateFee:input_type -> nexusmart.shipping.v1.CalculateFeeRequest
+	21, // 35: nexusmart.shipping.v1.ShippingService.CreateShipment:input_type -> nexusmart.shipping.v1.CreateShipmentRequest
+	23, // 36: nexusmart.shipping.v1.ShippingService.CancelShipment:input_type -> nexusmart.shipping.v1.CancelShipmentRequest
+	25, // 37: nexusmart.shipping.v1.ShippingService.GetShipment:input_type -> nexusmart.shipping.v1.GetShipmentRequest
+	27, // 38: nexusmart.shipping.v1.ShippingService.CreateReturnShipment:input_type -> nexusmart.shipping.v1.CreateReturnShipmentRequest
+	29, // 39: nexusmart.shipping.v1.ShippingService.RequestRedelivery:input_type -> nexusmart.shipping.v1.RequestRedeliveryRequest
+	31, // 40: nexusmart.shipping.v1.ShippingService.GetShopShippingSettings:input_type -> nexusmart.shipping.v1.GetShopShippingSettingsRequest
+	33, // 41: nexusmart.shipping.v1.ShippingService.UpdateShopShippingSettings:input_type -> nexusmart.shipping.v1.UpdateShopShippingSettingsRequest
+	35, // 42: nexusmart.shipping.v1.ShippingService.AdminListCarriers:input_type -> nexusmart.shipping.v1.AdminListCarriersRequest
+	37, // 43: nexusmart.shipping.v1.ShippingService.AdminUpdateCarrier:input_type -> nexusmart.shipping.v1.AdminUpdateCarrierRequest
+	39, // 44: nexusmart.shipping.v1.ShippingService.AdminTestCarrier:input_type -> nexusmart.shipping.v1.AdminTestCarrierRequest
+	13, // 45: nexusmart.shipping.v1.ShippingService.ListProvinces:output_type -> nexusmart.shipping.v1.ListProvincesResponse
+	15, // 46: nexusmart.shipping.v1.ShippingService.ListWards:output_type -> nexusmart.shipping.v1.ListWardsResponse
+	18, // 47: nexusmart.shipping.v1.ShippingService.MapLegacyAddress:output_type -> nexusmart.shipping.v1.MapLegacyAddressResponse
+	20, // 48: nexusmart.shipping.v1.ShippingService.CalculateFee:output_type -> nexusmart.shipping.v1.CalculateFeeResponse
+	22, // 49: nexusmart.shipping.v1.ShippingService.CreateShipment:output_type -> nexusmart.shipping.v1.CreateShipmentResponse
+	24, // 50: nexusmart.shipping.v1.ShippingService.CancelShipment:output_type -> nexusmart.shipping.v1.CancelShipmentResponse
+	26, // 51: nexusmart.shipping.v1.ShippingService.GetShipment:output_type -> nexusmart.shipping.v1.GetShipmentResponse
+	28, // 52: nexusmart.shipping.v1.ShippingService.CreateReturnShipment:output_type -> nexusmart.shipping.v1.CreateReturnShipmentResponse
+	30, // 53: nexusmart.shipping.v1.ShippingService.RequestRedelivery:output_type -> nexusmart.shipping.v1.RequestRedeliveryResponse
+	32, // 54: nexusmart.shipping.v1.ShippingService.GetShopShippingSettings:output_type -> nexusmart.shipping.v1.GetShopShippingSettingsResponse
+	34, // 55: nexusmart.shipping.v1.ShippingService.UpdateShopShippingSettings:output_type -> nexusmart.shipping.v1.UpdateShopShippingSettingsResponse
+	36, // 56: nexusmart.shipping.v1.ShippingService.AdminListCarriers:output_type -> nexusmart.shipping.v1.AdminListCarriersResponse
+	38, // 57: nexusmart.shipping.v1.ShippingService.AdminUpdateCarrier:output_type -> nexusmart.shipping.v1.AdminUpdateCarrierResponse
+	40, // 58: nexusmart.shipping.v1.ShippingService.AdminTestCarrier:output_type -> nexusmart.shipping.v1.AdminTestCarrierResponse
+	45, // [45:59] is the sub-list for method output_type
+	31, // [31:45] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_nexusmart_shipping_v1_shipping_proto_init() }
@@ -3737,7 +3941,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[14].Exporter = func(v any, i int) any {
-			switch v := v.(*MapLegacyAddressResponse); i {
+			switch v := v.(*LegacyCandidate); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3749,7 +3953,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[15].Exporter = func(v any, i int) any {
-			switch v := v.(*CalculateFeeRequest); i {
+			switch v := v.(*MapLegacyAddressResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3761,7 +3965,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[16].Exporter = func(v any, i int) any {
-			switch v := v.(*CalculateFeeResponse); i {
+			switch v := v.(*CalculateFeeRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3773,7 +3977,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[17].Exporter = func(v any, i int) any {
-			switch v := v.(*CreateShipmentRequest); i {
+			switch v := v.(*CalculateFeeResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3785,7 +3989,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[18].Exporter = func(v any, i int) any {
-			switch v := v.(*CreateShipmentResponse); i {
+			switch v := v.(*CreateShipmentRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3797,7 +4001,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[19].Exporter = func(v any, i int) any {
-			switch v := v.(*CancelShipmentRequest); i {
+			switch v := v.(*CreateShipmentResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3809,7 +4013,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[20].Exporter = func(v any, i int) any {
-			switch v := v.(*CancelShipmentResponse); i {
+			switch v := v.(*CancelShipmentRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3821,7 +4025,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[21].Exporter = func(v any, i int) any {
-			switch v := v.(*GetShipmentRequest); i {
+			switch v := v.(*CancelShipmentResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3833,7 +4037,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[22].Exporter = func(v any, i int) any {
-			switch v := v.(*GetShipmentResponse); i {
+			switch v := v.(*GetShipmentRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3845,7 +4049,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[23].Exporter = func(v any, i int) any {
-			switch v := v.(*CreateReturnShipmentRequest); i {
+			switch v := v.(*GetShipmentResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3857,7 +4061,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[24].Exporter = func(v any, i int) any {
-			switch v := v.(*CreateReturnShipmentResponse); i {
+			switch v := v.(*CreateReturnShipmentRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3869,7 +4073,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[25].Exporter = func(v any, i int) any {
-			switch v := v.(*RequestRedeliveryRequest); i {
+			switch v := v.(*CreateReturnShipmentResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3881,7 +4085,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[26].Exporter = func(v any, i int) any {
-			switch v := v.(*RequestRedeliveryResponse); i {
+			switch v := v.(*RequestRedeliveryRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3893,7 +4097,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[27].Exporter = func(v any, i int) any {
-			switch v := v.(*GetShopShippingSettingsRequest); i {
+			switch v := v.(*RequestRedeliveryResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3905,7 +4109,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[28].Exporter = func(v any, i int) any {
-			switch v := v.(*GetShopShippingSettingsResponse); i {
+			switch v := v.(*GetShopShippingSettingsRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3917,7 +4121,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[29].Exporter = func(v any, i int) any {
-			switch v := v.(*UpdateShopShippingSettingsRequest); i {
+			switch v := v.(*GetShopShippingSettingsResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3929,7 +4133,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[30].Exporter = func(v any, i int) any {
-			switch v := v.(*UpdateShopShippingSettingsResponse); i {
+			switch v := v.(*UpdateShopShippingSettingsRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3941,7 +4145,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[31].Exporter = func(v any, i int) any {
-			switch v := v.(*AdminListCarriersRequest); i {
+			switch v := v.(*UpdateShopShippingSettingsResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3953,7 +4157,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[32].Exporter = func(v any, i int) any {
-			switch v := v.(*AdminListCarriersResponse); i {
+			switch v := v.(*AdminListCarriersRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3965,7 +4169,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[33].Exporter = func(v any, i int) any {
-			switch v := v.(*AdminUpdateCarrierRequest); i {
+			switch v := v.(*AdminListCarriersResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3977,7 +4181,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[34].Exporter = func(v any, i int) any {
-			switch v := v.(*AdminUpdateCarrierResponse); i {
+			switch v := v.(*AdminUpdateCarrierRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -3989,7 +4193,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[35].Exporter = func(v any, i int) any {
-			switch v := v.(*AdminTestCarrierRequest); i {
+			switch v := v.(*AdminUpdateCarrierResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -4001,6 +4205,18 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			}
 		}
 		file_nexusmart_shipping_v1_shipping_proto_msgTypes[36].Exporter = func(v any, i int) any {
+			switch v := v.(*AdminTestCarrierRequest); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_nexusmart_shipping_v1_shipping_proto_msgTypes[37].Exporter = func(v any, i int) any {
 			switch v := v.(*AdminTestCarrierResponse); i {
 			case 0:
 				return &v.state
@@ -4019,7 +4235,7 @@ func file_nexusmart_shipping_v1_shipping_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: file_nexusmart_shipping_v1_shipping_proto_rawDesc,
 			NumEnums:      3,
-			NumMessages:   37,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

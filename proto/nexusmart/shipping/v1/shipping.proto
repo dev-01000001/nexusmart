@@ -143,6 +143,21 @@ message MapLegacyAddressRequest {
   string legacy_ward = 3;
 }
 
+message LegacyCandidate {
+  string province_code = 1;
+  string province_name = 2;
+  string ward_code = 3;
+  string ward_name = 4;
+  string legacy_province = 5;
+  string legacy_district = 6;
+  string legacy_ward = 7;
+  string legacy_province_code = 8;
+  string legacy_district_code = 9;
+  string legacy_ward_code = 10;
+  string merge_scope = 11;
+  bool is_default = 12;
+}
+
 message MapLegacyAddressResponse {
   bool found = 1;
   string province_code = 2;
@@ -152,6 +167,14 @@ message MapLegacyAddressResponse {
   string legacy_province_code = 6;
   string legacy_district_code = 7;
   string legacy_ward_code = 8;
+  // True when user input matches multiple distinct target wards with no single deterministic default
+  // (population split, missing legacy_district, or unaccented/typeless homonym) (UC-SHIP01).
+  bool ambiguous = 9;
+  // Highest matched legacy granularity: "", "province", "district", or "ward" (UC-SHIP01).
+  string match_level = 10;
+  // Candidate new 2-level wards for disambiguation, PARTIAL_ALL_POP secondary targets,
+  // single-match metadata, or district-level fallback suggestions (UC-SHIP01).
+  repeated LegacyCandidate candidates = 11;
 }
 
 message CalculateFeeRequest {

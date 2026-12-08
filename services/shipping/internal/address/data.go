@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 	"unicode"
 
@@ -21,10 +22,23 @@ const (
 	RegionNorth   = "north"
 	RegionCentral = "central"
 	RegionSouth   = "south"
+
+	MergeScopeFull            = "FULL"
+	MergeScopePartialAllPop   = "PARTIAL_ALL_POP"
+	MergeScopePartialLandOnly = "PARTIAL_LAND_ONLY"
+	MergeScopePartial         = "PARTIAL"
+	MergeScopeProvinceDefault = "PROVINCE_DEFAULT"
+
+	MatchLevelProvince = "province"
+	MatchLevelDistrict = "district"
+	MatchLevelWard     = "ward"
 )
 
 //go:embed data/vn_admin_2025.json.gz
 var embeddedCatalogGZ []byte
+
+//go:embed data/vn_legacy_mappings_2025.json.gz
+var embeddedLegacyMappingsGZ []byte
 
 // Province represents one of the 34 provincial-level administrative units of Vietnam.
 type Province struct {
@@ -55,6 +69,24 @@ type LegacyMapping struct {
 	LegacyProvinceCode string
 	LegacyDistrictCode string
 	LegacyWardCode     string
+	MergeScope         string
+	IsDefaultTarget    bool
+}
+
+// LegacyCandidate represents one candidate new 2-level administrative target for a legacy address lookup.
+type LegacyCandidate struct {
+	ProvinceCode       string
+	ProvinceName       string
+	WardCode           string
+	WardName           string
+	LegacyProvince     string
+	LegacyDistrict     string
+	LegacyWard         string
+	LegacyProvinceCode string
+	LegacyDistrictCode string
+	LegacyWardCode     string
+	MergeScope         string
+	IsDefault          bool
 }
 
 // LegacyMatch is the resolved result for MapLegacyAddress.
@@ -67,6 +99,9 @@ type LegacyMatch struct {
 	LegacyProvinceCode string
 	LegacyDistrictCode string
 	LegacyWardCode     string
+	Ambiguous          bool
+	MatchLevel         string
+	Candidates         []LegacyCandidate
 }
 
 type embeddedCatalogPayload struct {
@@ -86,49 +121,77 @@ type embeddedCatalogPayload struct {
 	} `json:"wards"`
 }
 
+type embeddedLegacyPayload struct {
+	Mappings []struct {
+		LegacyProvince     string `json:"legacy_province"`
+		LegacyDistrict     string `json:"legacy_district"`
+		LegacyWard         string `json:"legacy_ward"`
+		ProvinceCode       string `json:"province_code"`
+		WardCode           string `json:"ward_code"`
+		LegacyProvinceCode string `json:"legacy_province_code"`
+		LegacyDistrictCode string `json:"legacy_district_code"`
+		LegacyWardCode     string `json:"legacy_ward_code"`
+		MergeScope         string `json:"merge_scope"`
+		IsDefaultTarget    bool   `json:"is_default_target"`
+	} `json:"mappings"`
+}
+
 var (
 	vietnamProvinces []Province
 	vietnamWards     []Ward
+	legacyMappings   []LegacyMapping
+	provinceByCode   map[string]Province
+	wardByCode       map[string]Ward
 	provinceRegions  map[string]string
 	provinceNames    map[string]string
 	wardNames        map[string]string
+	legacyByProvNorm map[string][]LegacyMapping
+	legacyByWardCode map[string][]LegacyMapping
 	catalogChecksum  string
 )
 
-func init() {
-	gzr, err := gzip.NewReader(bytes.NewReader(embeddedCatalogGZ))
+func decompressEmbedded(name string, gz []byte) []byte {
+	gzr, err := gzip.NewReader(bytes.NewReader(gz))
 	if err != nil {
-		panic(fmt.Sprintf("address: open embedded vn_admin_2025.json.gz: %v", err))
+		panic(fmt.Sprintf("address: open embedded %s: %v", name, err))
 	}
-	rawJSON, err := io.ReadAll(gzr)
+	raw, err := io.ReadAll(gzr)
 	_ = gzr.Close()
 	if err != nil {
-		panic(fmt.Sprintf("address: decompress embedded vn_admin_2025.json.gz: %v", err))
+		panic(fmt.Sprintf("address: decompress embedded %s: %v", name, err))
 	}
+	return raw
+}
 
+func init() {
+	rawCatalogJSON := decompressEmbedded("vn_admin_2025.json.gz", embeddedCatalogGZ)
 	var payload embeddedCatalogPayload
-	if err := json.Unmarshal(rawJSON, &payload); err != nil {
+	if err := json.Unmarshal(rawCatalogJSON, &payload); err != nil {
 		panic(fmt.Sprintf("address: unmarshal embedded vn_admin_2025.json.gz: %v", err))
 	}
 
 	vietnamProvinces = make([]Province, len(payload.Provinces))
+	provinceByCode = make(map[string]Province, len(payload.Provinces))
 	provinceRegions = make(map[string]string, len(payload.Provinces))
 	provinceNames = make(map[string]string, len(payload.Provinces))
 	for i, p := range payload.Provinces {
-		vietnamProvinces[i] = Province{
+		prov := Province{
 			Code:          p.Code,
 			Name:          p.Name,
 			Region:        p.Region,
 			GHNProvinceID: p.GHNProvinceID,
 		}
+		vietnamProvinces[i] = prov
+		provinceByCode[p.Code] = prov
 		provinceRegions[p.Code] = p.Region
 		provinceNames[p.Code] = p.Name
 	}
 
 	vietnamWards = make([]Ward, len(payload.Wards))
+	wardByCode = make(map[string]Ward, len(payload.Wards))
 	wardNames = make(map[string]string, len(payload.Wards))
 	for i, w := range payload.Wards {
-		vietnamWards[i] = Ward{
+		ward := Ward{
 			Code:          w.Code,
 			ProvinceCode:  w.ProvinceCode,
 			Name:          w.Name,
@@ -137,16 +200,44 @@ func init() {
 			CODSupported:  w.CODSupported,
 			IsActive:      true,
 		}
+		vietnamWards[i] = ward
+		wardByCode[w.Code] = ward
 		wardNames[w.Code] = w.Name
 	}
 
-	// Deterministic SHA256 over embedded catalog + legacy mappings so any catalog update triggers re-seed,
-	// while unchanged restarts skip upsert entirely (E15).
-	h := sha256.New()
-	_, _ = h.Write(rawJSON)
-	if legacyJSON, mErr := json.Marshal(legacyMappings); mErr == nil {
-		_, _ = h.Write(legacyJSON)
+	rawLegacyJSON := decompressEmbedded("vn_legacy_mappings_2025.json.gz", embeddedLegacyMappingsGZ)
+	var legacyPayload embeddedLegacyPayload
+	if err := json.Unmarshal(rawLegacyJSON, &legacyPayload); err != nil {
+		panic(fmt.Sprintf("address: unmarshal embedded vn_legacy_mappings_2025.json.gz: %v", err))
 	}
+
+	legacyMappings = make([]LegacyMapping, len(legacyPayload.Mappings))
+	legacyByProvNorm = make(map[string][]LegacyMapping, 63)
+	legacyByWardCode = make(map[string][]LegacyMapping, len(payload.Wards))
+	for i, m := range legacyPayload.Mappings {
+		row := LegacyMapping{
+			LegacyProvince:     m.LegacyProvince,
+			LegacyDistrict:     m.LegacyDistrict,
+			LegacyWard:         m.LegacyWard,
+			ProvinceCode:       m.ProvinceCode,
+			WardCode:           m.WardCode,
+			LegacyProvinceCode: m.LegacyProvinceCode,
+			LegacyDistrictCode: m.LegacyDistrictCode,
+			LegacyWardCode:     m.LegacyWardCode,
+			MergeScope:         m.MergeScope,
+			IsDefaultTarget:    m.IsDefaultTarget,
+		}
+		legacyMappings[i] = row
+		pNorm := NormalizeProvinceName(row.LegacyProvince)
+		legacyByProvNorm[pNorm] = append(legacyByProvNorm[pNorm], row)
+		legacyByWardCode[row.WardCode] = append(legacyByWardCode[row.WardCode], row)
+	}
+
+	// Deterministic SHA256 over embedded 2-level catalog + nationwide legacy mappings so any update
+	// triggers PGStore re-seed, while unchanged restarts skip upsert entirely (E15, UC-SHIP01).
+	h := sha256.New()
+	_, _ = h.Write(rawCatalogJSON)
+	_, _ = h.Write(rawLegacyJSON)
 	catalogChecksum = hex.EncodeToString(h.Sum(nil))
 }
 
@@ -185,7 +276,7 @@ func Wards() []Ward {
 	return out
 }
 
-// LegacyMappings returns seeded legacy 63-province/district/ward mappings to the 34-province 2-level structure.
+// LegacyMappings returns all seeded legacy 63-province/district/ward mappings to the 34-province 2-level structure.
 func LegacyMappings() []LegacyMapping {
 	out := make([]LegacyMapping, len(legacyMappings))
 	copy(out, legacyMappings)
@@ -198,21 +289,13 @@ func ProvinceByCode(provinceCode string) (Province, bool) {
 	if code == "" {
 		return Province{}, false
 	}
-	for _, p := range vietnamProvinces {
-		if p.Code == code {
-			return p, true
-		}
-	}
-	return Province{}, false
+	p, ok := provinceByCode[code]
+	return p, ok
 }
 
 // ProvinceName returns the display name for a province code, or "" if unknown.
 func ProvinceName(provinceCode string) string {
-	p, ok := ProvinceByCode(provinceCode)
-	if !ok {
-		return ""
-	}
-	return p.Name
+	return provinceNames[strings.TrimSpace(provinceCode)]
 }
 
 // WardByCode looks up a seeded ward by its code.
@@ -221,25 +304,45 @@ func WardByCode(wardCode string) (Ward, bool) {
 	if code == "" {
 		return Ward{}, false
 	}
-	for _, w := range vietnamWards {
-		if w.Code == code {
-			return w, true
-		}
-	}
-	return Ward{}, false
+	w, ok := wardByCode[code]
+	return w, ok
 }
 
 // WardName returns the display name for a ward code, or "" if unknown.
 func WardName(wardCode string) string {
-	w, ok := WardByCode(wardCode)
-	if !ok {
-		return ""
+	return wardNames[strings.TrimSpace(wardCode)]
+}
+
+func legacyFallbackRank(m LegacyMapping, wardCode string) int {
+	if m.LegacyDistrict == "" {
+		return 0
 	}
-	return w.Name
+	switch m.MergeScope {
+	case MergeScopeFull:
+		if m.LegacyWardCode == wardCode {
+			return 6
+		}
+		if m.LegacyWard != "" {
+			return 5
+		}
+		return 4 // island district (FULL, empty legacy_ward)
+	case MergeScopePartialAllPop:
+		return 3
+	case MergeScopePartial:
+		return 2
+	case MergeScopePartialLandOnly:
+		return 1
+	default:
+		if m.LegacyWard != "" {
+			return 2
+		}
+		return 1
+	}
 }
 
 // LookupLegacyFallback resolves the province/ward names and reverse legacy 3-level
-// province/district/ward fallback for a 2-level wardCode.
+// province/district/ward fallback for a 2-level wardCode, preferring FULL mappings
+// (especially code-preserving legacy_ward_code == wardCode) over PARTIAL_ALL_POP and PARTIAL.
 func LookupLegacyFallback(wardCode string) LegacyFallback {
 	w, ok := WardByCode(wardCode)
 	if !ok {
@@ -248,31 +351,27 @@ func LookupLegacyFallback(wardCode string) LegacyFallback {
 	provName := ProvinceName(w.ProvinceCode)
 
 	var (
-		detailed    *LegacyMapping
+		chosen      *LegacyMapping
+		bestRank    = -1
 		wardDefault *LegacyMapping
-		provDefault *LegacyMapping
 	)
-	for i := range legacyMappings {
-		m := &legacyMappings[i]
-		if m.WardCode == w.Code {
-			if m.LegacyDistrict != "" && detailed == nil {
-				detailed = m
-				break
-			}
+	rows := legacyByWardCode[w.Code]
+	for i := range rows {
+		m := &rows[i]
+		if m.LegacyDistrict == "" {
 			if wardDefault == nil {
 				wardDefault = m
 			}
-		} else if m.ProvinceCode == w.ProvinceCode && m.LegacyDistrict == "" && provDefault == nil {
-			provDefault = m
+			continue
+		}
+		rank := legacyFallbackRank(*m, w.Code)
+		if rank > bestRank {
+			bestRank = rank
+			chosen = m
 		}
 	}
-
-	chosen := detailed
 	if chosen == nil {
 		chosen = wardDefault
-	}
-	if chosen == nil {
-		chosen = provDefault
 	}
 
 	fb := LegacyFallback{
@@ -303,54 +402,457 @@ func LookupLegacyFallback(wardCode string) LegacyFallback {
 }
 
 // MapLegacyAddress maps a legacy 3-level (63-province / district / ward) address
-// to the new 34-province 2-level administrative catalog using normalized matching.
+// to the new 34-province 2-level administrative catalog using normalized matching
+// and explicit disambiguation rules (UC-SHIP01).
 func MapLegacyAddress(legacyProv, legacyDist, legacyWard string) LegacyMatch {
-	pNorm := NormalizeName(legacyProv)
-	dNorm := NormalizeName(legacyDist)
-	wNorm := NormalizeName(legacyWard)
+	pNorm := NormalizeProvinceName(legacyProv)
 	if pNorm == "" {
 		return LegacyMatch{Found: false}
 	}
+	return ResolveLegacyCandidates(legacyByProvNorm[pNorm], legacyProv, legacyDist, legacyWard)
+}
 
-	var best *LegacyMapping
-	bestScore := 0
-	for i := range legacyMappings {
-		cand := &legacyMappings[i]
-		if NormalizeName(cand.LegacyProvince) != pNorm {
-			continue
-		}
-		cd := NormalizeName(cand.LegacyDistrict)
-		cw := NormalizeName(cand.LegacyWard)
-		score := 0
-		switch {
-		case dNorm != "" && wNorm != "" && cd == dNorm && cw == wNorm:
-			score = 3
-		case dNorm != "" && cd == dNorm:
-			score = 2
-		case dNorm == "" && wNorm != "" && cw == wNorm:
-			score = 2
-		case cd == "" && cw == "":
-			score = 1
-		}
-		if score > bestScore {
-			bestScore = score
-			best = cand
-		}
-	}
-	if best == nil {
+// ResolveLegacyCandidates applies deterministic NSO legacy-to-new resolution rules over all
+// candidate rows belonging to a matched legacy province. Shared between in-memory lookups and PGStore.
+func ResolveLegacyCandidates(rows []LegacyMapping, legacyProv, legacyDist, legacyWard string) LegacyMatch {
+	if len(rows) == 0 || NormalizeProvinceName(legacyProv) == "" {
 		return LegacyMatch{Found: false}
 	}
 
-	return LegacyMatch{
-		Found:              true,
-		ProvinceCode:       best.ProvinceCode,
-		ProvinceName:       ProvinceName(best.ProvinceCode),
-		WardCode:           best.WardCode,
-		WardName:           WardName(best.WardCode),
-		LegacyProvinceCode: best.LegacyProvinceCode,
-		LegacyDistrictCode: best.LegacyDistrictCode,
-		LegacyWardCode:     best.LegacyWardCode,
+	var provDef *LegacyMapping
+	for i := range rows {
+		if rows[i].LegacyDistrict == "" && rows[i].LegacyWard == "" {
+			provDef = &rows[i]
+			break
+		}
 	}
+	if provDef == nil {
+		provDef = &rows[0]
+	}
+
+	dUnit, dNorm, dAcc := parseDistrict(legacyDist)
+	dRaw := StripDiacritics(legacyDist)
+	wUnit, wNorm, wAcc := parseWard(legacyWard)
+	wRaw := StripDiacritics(legacyWard)
+
+	// 1. Province-only lookup: return the province default mapping (backward-compatible).
+	if dNorm == "" && wNorm == "" {
+		return LegacyMatch{
+			Found:              true,
+			ProvinceCode:       provDef.ProvinceCode,
+			ProvinceName:       ProvinceName(provDef.ProvinceCode),
+			WardCode:           provDef.WardCode,
+			WardName:           WardName(provDef.WardCode),
+			LegacyProvinceCode: provDef.LegacyProvinceCode,
+			MatchLevel:         MatchLevelProvince,
+			Candidates:         []LegacyCandidate{toLegacyCandidate(*provDef, true)},
+		}
+	}
+
+	// 2. Narrow to matched legacy district(s) when legacy_district was supplied.
+	var distRows []LegacyMapping
+	if dNorm != "" {
+		distRows = filterDistrictRows(rows, legacyDist, dUnit, dNorm, dRaw, dAcc)
+	}
+
+	// 3. District-only lookup (legacy_ward empty).
+	if wNorm == "" {
+		if len(distRows) == 0 {
+			return provinceOnlyFallback(*provDef, "", nil)
+		}
+		// Island district (1:1 FULL mapping with empty legacy_ward).
+		if len(distRows) == 1 && distRows[0].LegacyWard == "" && distRows[0].MergeScope == MergeScopeFull {
+			r := distRows[0]
+			return LegacyMatch{
+				Found:              true,
+				ProvinceCode:       r.ProvinceCode,
+				ProvinceName:       ProvinceName(r.ProvinceCode),
+				WardCode:           r.WardCode,
+				WardName:           WardName(r.WardCode),
+				LegacyProvinceCode: r.LegacyProvinceCode,
+				LegacyDistrictCode: r.LegacyDistrictCode,
+				MatchLevel:         MatchLevelDistrict,
+				Candidates:         []LegacyCandidate{toLegacyCandidate(r, true)},
+			}
+		}
+		targets := distinctTargetCandidates(distRows)
+		if len(targets) == 1 {
+			c := targets[0]
+			c.IsDefault = true
+			return LegacyMatch{
+				Found:              true,
+				ProvinceCode:       c.ProvinceCode,
+				ProvinceName:       c.ProvinceName,
+				WardCode:           c.WardCode,
+				WardName:           c.WardName,
+				LegacyProvinceCode: c.LegacyProvinceCode,
+				LegacyDistrictCode: uniformLegacyDistrictCode(distRows),
+				MatchLevel:         MatchLevelDistrict,
+				Candidates:         []LegacyCandidate{c},
+			}
+		}
+		provCode := uniformTargetProvince(distRows, provDef.ProvinceCode)
+		return LegacyMatch{
+			Found:              false,
+			ProvinceCode:       provCode,
+			ProvinceName:       ProvinceName(provCode),
+			LegacyProvinceCode: provDef.LegacyProvinceCode,
+			LegacyDistrictCode: uniformLegacyDistrictCode(distRows),
+			Ambiguous:          true,
+			MatchLevel:         MatchLevelDistrict,
+			Candidates:         targets,
+		}
+	}
+
+	// 4. Ward-level lookup (with or without legacy_district).
+	var pool []LegacyMapping
+	if dNorm != "" {
+		pool = distRows
+	} else {
+		pool = rows
+	}
+
+	wardRows := filterWardRows(pool, legacyWard, wUnit, wNorm, wRaw, wAcc)
+	if len(wardRows) == 0 {
+		// Pre-2025 dissolved ward or unmatched ward/district: return new province only
+		// (found=false, match_level="province"), plus district-derived ward suggestions when district matched.
+		var districtCandidates []LegacyCandidate
+		var matchedDistCode string
+		if len(distRows) > 0 {
+			matchedDistCode = uniformLegacyDistrictCode(distRows)
+			districtCandidates = distinctTargetCandidates(distRows)
+		}
+		return provinceOnlyFallback(*provDef, matchedDistCode, districtCandidates)
+	}
+
+	// Check how many distinct legacy_ward_codes matched.
+	distinctLegacyWards := make(map[string]struct{}, len(wardRows))
+	for _, r := range wardRows {
+		distinctLegacyWards[r.LegacyWardCode] = struct{}{}
+	}
+
+	if len(distinctLegacyWards) == 1 {
+		// 4a. Single legacy ward matched: FULL (1 target), PARTIAL_ALL_POP (default + land-only), or PARTIAL (2-5 split).
+		if len(wardRows) == 1 {
+			r := wardRows[0]
+			return LegacyMatch{
+				Found:              true,
+				ProvinceCode:       r.ProvinceCode,
+				ProvinceName:       ProvinceName(r.ProvinceCode),
+				WardCode:           r.WardCode,
+				WardName:           WardName(r.WardCode),
+				LegacyProvinceCode: r.LegacyProvinceCode,
+				LegacyDistrictCode: r.LegacyDistrictCode,
+				LegacyWardCode:     r.LegacyWardCode,
+				MatchLevel:         MatchLevelWard,
+				Candidates:         []LegacyCandidate{toLegacyCandidate(r, true)},
+			}
+		}
+
+		// Sort split targets deterministically: default target first (if any), then ward_code ASC.
+		sorted := make([]LegacyMapping, len(wardRows))
+		copy(sorted, wardRows)
+		sort.Slice(sorted, func(i, j int) bool {
+			if sorted[i].IsDefaultTarget != sorted[j].IsDefaultTarget {
+				return sorted[i].IsDefaultTarget
+			}
+			return sorted[i].WardCode < sorted[j].WardCode
+		})
+
+		cands := make([]LegacyCandidate, len(sorted))
+		for i, r := range sorted {
+			cands[i] = toLegacyCandidate(r, r.IsDefaultTarget)
+		}
+
+		if sorted[0].IsDefaultTarget {
+			// PARTIAL_ALL_POP: deterministic residential default + secondary land-only candidates.
+			def := sorted[0]
+			return LegacyMatch{
+				Found:              true,
+				ProvinceCode:       def.ProvinceCode,
+				ProvinceName:       ProvinceName(def.ProvinceCode),
+				WardCode:           def.WardCode,
+				WardName:           WardName(def.WardCode),
+				LegacyProvinceCode: def.LegacyProvinceCode,
+				LegacyDistrictCode: def.LegacyDistrictCode,
+				LegacyWardCode:     def.LegacyWardCode,
+				Ambiguous:          false,
+				MatchLevel:         MatchLevelWard,
+				Candidates:         cands,
+			}
+		}
+
+		// Population split (2-5 targets, no default): require explicit user choice.
+		first := sorted[0]
+		provCode := uniformTargetProvince(sorted, provDef.ProvinceCode)
+		return LegacyMatch{
+			Found:              false,
+			ProvinceCode:       provCode,
+			ProvinceName:       ProvinceName(provCode),
+			LegacyProvinceCode: first.LegacyProvinceCode,
+			LegacyDistrictCode: first.LegacyDistrictCode,
+			LegacyWardCode:     first.LegacyWardCode,
+			Ambiguous:          true,
+			MatchLevel:         MatchLevelWard,
+			Candidates:         cands,
+		}
+	}
+
+	// 4b. Multiple distinct legacy wards matched (missing legacy_district or unaccented/typeless homonym).
+	sorted := make([]LegacyMapping, len(wardRows))
+	copy(sorted, wardRows)
+	sort.Slice(sorted, func(i, j int) bool {
+		if sorted[i].LegacyDistrictCode != sorted[j].LegacyDistrictCode {
+			return sorted[i].LegacyDistrictCode < sorted[j].LegacyDistrictCode
+		}
+		if sorted[i].LegacyWardCode != sorted[j].LegacyWardCode {
+			return sorted[i].LegacyWardCode < sorted[j].LegacyWardCode
+		}
+		return sorted[i].WardCode < sorted[j].WardCode
+	})
+
+	// If every matched homonym resolves to the exact same single target ward, it is unambiguous.
+	firstTargetProv, firstTargetWard := sorted[0].ProvinceCode, sorted[0].WardCode
+	singleTarget := true
+	for _, r := range sorted[1:] {
+		if r.ProvinceCode != firstTargetProv || r.WardCode != firstTargetWard {
+			singleTarget = false
+			break
+		}
+	}
+	if singleTarget {
+		rep := sorted[0]
+		cands := make([]LegacyCandidate, len(sorted))
+		for i, r := range sorted {
+			cands[i] = toLegacyCandidate(r, i == 0)
+		}
+		return LegacyMatch{
+			Found:              true,
+			ProvinceCode:       rep.ProvinceCode,
+			ProvinceName:       ProvinceName(rep.ProvinceCode),
+			WardCode:           rep.WardCode,
+			WardName:           WardName(rep.WardCode),
+			LegacyProvinceCode: rep.LegacyProvinceCode,
+			LegacyDistrictCode: uniformLegacyDistrictCode(sorted),
+			MatchLevel:         MatchLevelWard,
+			Candidates:         cands,
+		}
+	}
+
+	cands := make([]LegacyCandidate, len(sorted))
+	for i, r := range sorted {
+		cands[i] = toLegacyCandidate(r, false)
+	}
+	provCode := uniformTargetProvince(sorted, provDef.ProvinceCode)
+	return LegacyMatch{
+		Found:              false,
+		ProvinceCode:       provCode,
+		ProvinceName:       ProvinceName(provCode),
+		LegacyProvinceCode: provDef.LegacyProvinceCode,
+		LegacyDistrictCode: uniformLegacyDistrictCode(sorted),
+		Ambiguous:          true,
+		MatchLevel:         MatchLevelWard,
+		Candidates:         cands,
+	}
+}
+
+func provinceOnlyFallback(provDef LegacyMapping, matchedDistCode string, districtCandidates []LegacyCandidate) LegacyMatch {
+	return LegacyMatch{
+		Found:              false,
+		ProvinceCode:       provDef.ProvinceCode,
+		ProvinceName:       ProvinceName(provDef.ProvinceCode),
+		LegacyProvinceCode: provDef.LegacyProvinceCode,
+		LegacyDistrictCode: matchedDistCode,
+		Ambiguous:          false,
+		MatchLevel:         MatchLevelProvince,
+		Candidates:         districtCandidates,
+	}
+}
+
+func toLegacyCandidate(m LegacyMapping, isDefault bool) LegacyCandidate {
+	return LegacyCandidate{
+		ProvinceCode:       m.ProvinceCode,
+		ProvinceName:       ProvinceName(m.ProvinceCode),
+		WardCode:           m.WardCode,
+		WardName:           WardName(m.WardCode),
+		LegacyProvince:     m.LegacyProvince,
+		LegacyDistrict:     m.LegacyDistrict,
+		LegacyWard:         m.LegacyWard,
+		LegacyProvinceCode: m.LegacyProvinceCode,
+		LegacyDistrictCode: m.LegacyDistrictCode,
+		LegacyWardCode:     m.LegacyWardCode,
+		MergeScope:         m.MergeScope,
+		IsDefault:          isDefault,
+	}
+}
+
+func filterDistrictRows(rows []LegacyMapping, rawInput, dUnit, dNorm, dRaw, dAcc string) []LegacyMapping {
+	matchBy := func(want string) []LegacyMapping {
+		var out []LegacyMapping
+		for _, r := range rows {
+			if r.LegacyDistrict == "" {
+				continue
+			}
+			if NormalizeDistrictName(r.LegacyDistrict) == want {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+
+	matched := matchBy(dNorm)
+	if len(matched) == 0 && dRaw != "" && dRaw != dNorm {
+		matched = matchBy(dRaw)
+	}
+	if len(matched) <= 1 {
+		return matched
+	}
+
+	// Disambiguate same-province district collisions (e.g. Huyện Kỳ Anh vs Thị xã Kỳ Anh).
+	if countDistinctDistrictCodes(matched) > 1 && dUnit != "" {
+		var narrowed []LegacyMapping
+		for _, r := range matched {
+			rUnit, _, _ := parseDistrict(r.LegacyDistrict)
+			if rUnit == dUnit {
+				narrowed = append(narrowed, r)
+			}
+		}
+		if len(narrowed) > 0 {
+			matched = narrowed
+		}
+	}
+	if countDistinctDistrictCodes(matched) > 1 && hasVietnameseDiacritics(rawInput) {
+		var narrowed []LegacyMapping
+		for _, r := range matched {
+			_, _, rAcc := parseDistrict(r.LegacyDistrict)
+			if rAcc == dAcc {
+				narrowed = append(narrowed, r)
+			}
+		}
+		if len(narrowed) > 0 {
+			matched = narrowed
+		}
+	}
+	return matched
+}
+
+func filterWardRows(pool []LegacyMapping, rawInput, wUnit, wNorm, wRaw, wAcc string) []LegacyMapping {
+	matchBy := func(want string) []LegacyMapping {
+		var out []LegacyMapping
+		for _, r := range pool {
+			if r.LegacyWard == "" {
+				continue
+			}
+			if NormalizeWardName(r.LegacyWard) == want {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+
+	matched := matchBy(wNorm)
+	if len(matched) == 0 && wRaw != "" && wRaw != wNorm {
+		matched = matchBy(wRaw)
+	}
+	if len(matched) <= 1 {
+		return matched
+	}
+
+	// Prefer explicit unit type (e.g. Thị trấn Mường Tè vs Xã Mường Tè) before un-typed fallback.
+	if countDistinctWardCodes(matched) > 1 && wUnit != "" {
+		var narrowed []LegacyMapping
+		for _, r := range matched {
+			rUnit, _, _ := parseWard(r.LegacyWard)
+			if rUnit == wUnit {
+				narrowed = append(narrowed, r)
+			}
+		}
+		if len(narrowed) > 0 {
+			matched = narrowed
+		}
+	}
+
+	// Prefer accented match when caller provided Vietnamese diacritics (e.g. Minh Quán vs Minh Quân).
+	if countDistinctWardCodes(matched) > 1 && hasVietnameseDiacritics(rawInput) {
+		var narrowed []LegacyMapping
+		for _, r := range matched {
+			_, _, rAcc := parseWard(r.LegacyWard)
+			if rAcc == wAcc {
+				narrowed = append(narrowed, r)
+			}
+		}
+		if len(narrowed) > 0 {
+			matched = narrowed
+		}
+	}
+	return matched
+}
+
+func countDistinctDistrictCodes(rows []LegacyMapping) int {
+	seen := make(map[string]struct{}, 2)
+	for _, r := range rows {
+		seen[r.LegacyDistrictCode] = struct{}{}
+	}
+	return len(seen)
+}
+
+func countDistinctWardCodes(rows []LegacyMapping) int {
+	seen := make(map[string]struct{}, 4)
+	for _, r := range rows {
+		seen[r.LegacyWardCode] = struct{}{}
+	}
+	return len(seen)
+}
+
+func uniformLegacyDistrictCode(rows []LegacyMapping) string {
+	if len(rows) == 0 {
+		return ""
+	}
+	code := rows[0].LegacyDistrictCode
+	for _, r := range rows[1:] {
+		if r.LegacyDistrictCode != code {
+			return ""
+		}
+	}
+	return code
+}
+
+func uniformTargetProvince(rows []LegacyMapping, fallback string) string {
+	if len(rows) == 0 {
+		return fallback
+	}
+	code := rows[0].ProvinceCode
+	for _, r := range rows[1:] {
+		if r.ProvinceCode != code {
+			return fallback
+		}
+	}
+	return code
+}
+
+func distinctTargetCandidates(rows []LegacyMapping) []LegacyCandidate {
+	byTarget := make(map[string]LegacyMapping, len(rows))
+	for _, r := range rows {
+		key := r.ProvinceCode + ":" + r.WardCode
+		prev, ok := byTarget[key]
+		if !ok || (r.IsDefaultTarget && !prev.IsDefaultTarget) {
+			byTarget[key] = r
+		}
+	}
+	out := make([]LegacyCandidate, 0, len(byTarget))
+	for _, r := range byTarget {
+		c := toLegacyCandidate(r, false)
+		c.LegacyWard = ""
+		c.LegacyWardCode = ""
+		out = append(out, c)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].ProvinceCode != out[j].ProvinceCode {
+			return out[i].ProvinceCode < out[j].ProvinceCode
+		}
+		return out[i].WardCode < out[j].WardCode
+	})
+	return out
 }
 
 // RegionOfProvince returns the macro-region (north, central, south) for a province code.
@@ -371,38 +873,18 @@ func LookupWardName(wardCode string) string {
 	return wardNames[strings.TrimSpace(wardCode)]
 }
 
-// StripDiacritics lowercases input, removes Vietnamese diacritics/d-stroke, and collapses punctuation/whitespace.
-// Suitable for accent-insensitive substring search (SHP-B8).
-func StripDiacritics(input string) string {
-	s := strings.TrimSpace(strings.ToLower(input))
-	if s == "" {
-		return ""
-	}
-	// Map Vietnamese d-stroke before NFD decomposition.
-	s = strings.ReplaceAll(s, "đ", "d")
-	s = strings.ReplaceAll(s, "Đ", "d")
+var (
+	punctReplacer = strings.NewReplacer(".", " ", "-", " ", ",", " ", "_", " ")
 
-	t := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
-	res, _, err := transform.String(t, s)
-	if err == nil {
-		s = res
-	}
+	// Normalize old-style and new-style Vietnamese tone placement to a single comparison form
+	// (e.g. "hoà" <-> "hòa", "thuỷ" <-> "thủy").
+	vietnameseToneReplacer = strings.NewReplacer(
+		"oà", "òa", "oá", "óa", "oả", "ỏa", "oã", "õa", "oạ", "ọa",
+		"oè", "òe", "oé", "óe", "oẻ", "ỏe", "oẽ", "õe", "oẹ", "ọe",
+		"uỳ", "ùy", "uý", "úy", "uỷ", "ủy", "uỹ", "ũy", "uỵ", "ụy",
+	)
 
-	// Replace punctuation separators with spaces.
-	replacer := strings.NewReplacer(".", " ", "-", " ", ",", " ", "_", " ")
-	s = replacer.Replace(s)
-	return strings.Join(strings.Fields(s), " ")
-}
-
-// NormalizeName strips Vietnamese diacritics, lowercases, and strips common administrative prefixes.
-func NormalizeName(input string) string {
-	s := StripDiacritics(input)
-	if s == "" {
-		return ""
-	}
-
-	// Handle common abbreviations and administrative prefixes.
-	aliases := map[string]string{
+	commonAliases = map[string]string{
 		"hcm":      "ho chi minh",
 		"tphcm":    "ho chi minh",
 		"tp hcm":   "ho chi minh",
@@ -422,147 +904,270 @@ func NormalizeName(input string) string {
 		"dac lac":  "dak lak",
 		"dac nong": "dak nong",
 	}
-	if mapped, ok := aliases[s]; ok {
-		return mapped
+
+	provinceAliases = map[string]string{
+		"hcm":            "ho chi minh",
+		"tphcm":          "ho chi minh",
+		"tp hcm":         "ho chi minh",
+		"sai gon":        "ho chi minh",
+		"saigon":         "ho chi minh",
+		"hn":             "ha noi",
+		"tp hn":          "ha noi",
+		"dn":             "da nang",
+		"tp dn":          "da nang",
+		"hp":             "hai phong",
+		"tp hp":          "hai phong",
+		"ct":             "can tho",
+		"tp ct":          "can tho",
+		"brvt":           "ba ria vung tau",
+		"br vt":          "ba ria vung tau",
+		"tth":            "hue",
+		"thua thien hue": "hue",
+		"dac lac":        "dak lak",
+		"dac nong":       "dak nong",
+	}
+)
+
+type prefixSpec struct {
+	prefix   string
+	unitType string
+}
+
+var (
+	provincePrefixes = []prefixSpec{
+		{prefix: "thành phố ", unitType: "thanh_pho"},
+		{prefix: "thanh pho ", unitType: "thanh_pho"},
+		{prefix: "tp ", unitType: "thanh_pho"},
+		{prefix: "tỉnh ", unitType: "tinh"},
+		{prefix: "tinh ", unitType: "tinh"},
 	}
 
-	prefixes := []string{
-		"thanh pho ",
-		"tp ",
-		"tinh ",
-		"quan ",
-		"q ",
-		"huyen ",
-		"h ",
-		"thi xa ",
-		"tx ",
-		"phuong ",
-		"p ",
-		"xa ",
-		"thi tran ",
-		"tt ",
-		"dac khu ",
+	districtPrefixes = []prefixSpec{
+		{prefix: "thành phố ", unitType: "thanh_pho"},
+		{prefix: "thanh pho ", unitType: "thanh_pho"},
+		{prefix: "tp ", unitType: "thanh_pho"},
+		{prefix: "quận ", unitType: "quan"},
+		{prefix: "quan ", unitType: "quan"},
+		{prefix: "q ", unitType: "quan"},
+		{prefix: "thị xã ", unitType: "thi_xa"},
+		{prefix: "thi xa ", unitType: "thi_xa"},
+		{prefix: "tx ", unitType: "thi_xa"},
+		{prefix: "huyện ", unitType: "huyen"},
+		{prefix: "huyen ", unitType: "huyen"},
+		{prefix: "h ", unitType: "huyen"},
 	}
-	changed := true
-	for changed {
-		changed = false
-		for _, pref := range prefixes {
-			if strings.HasPrefix(s, pref) {
-				trimmed := strings.TrimSpace(strings.TrimPrefix(s, pref))
-				if trimmed != "" {
-					s = trimmed
-					changed = true
-					break
-				}
+
+	wardPrefixes = []prefixSpec{
+		{prefix: "phường ", unitType: "phuong"},
+		{prefix: "phuong ", unitType: "phuong"},
+		{prefix: "p ", unitType: "phuong"},
+		{prefix: "thị trấn ", unitType: "thi_tran"},
+		{prefix: "thi tran ", unitType: "thi_tran"},
+		{prefix: "tt ", unitType: "thi_tran"},
+		{prefix: "xã ", unitType: "xa"},
+		{prefix: "xa ", unitType: "xa"},
+		{prefix: "đặc khu ", unitType: "dac_khu"},
+		{prefix: "dac khu ", unitType: "dac_khu"},
+	}
+
+	allPrefixes = []prefixSpec{
+		{prefix: "thành phố ", unitType: "thanh_pho"},
+		{prefix: "thanh pho ", unitType: "thanh_pho"},
+		{prefix: "tp ", unitType: "thanh_pho"},
+		{prefix: "tỉnh ", unitType: "tinh"},
+		{prefix: "tinh ", unitType: "tinh"},
+		{prefix: "quận ", unitType: "quan"},
+		{prefix: "quan ", unitType: "quan"},
+		{prefix: "q ", unitType: "quan"},
+		{prefix: "huyện ", unitType: "huyen"},
+		{prefix: "huyen ", unitType: "huyen"},
+		{prefix: "h ", unitType: "huyen"},
+		{prefix: "thị xã ", unitType: "thi_xa"},
+		{prefix: "thi xa ", unitType: "thi_xa"},
+		{prefix: "tx ", unitType: "thi_xa"},
+		{prefix: "phường ", unitType: "phuong"},
+		{prefix: "phuong ", unitType: "phuong"},
+		{prefix: "p ", unitType: "phuong"},
+		{prefix: "xã ", unitType: "xa"},
+		{prefix: "xa ", unitType: "xa"},
+		{prefix: "thị trấn ", unitType: "thi_tran"},
+		{prefix: "thi tran ", unitType: "thi_tran"},
+		{prefix: "tt ", unitType: "thi_tran"},
+		{prefix: "đặc khu ", unitType: "dac_khu"},
+		{prefix: "dac khu ", unitType: "dac_khu"},
+	}
+)
+
+func hasVietnameseDiacritics(input string) bool {
+	for _, r := range input {
+		if r > unicode.MaxASCII {
+			return true
+		}
+	}
+	return false
+}
+
+func normalizeAccentedText(input string) string {
+	s := norm.NFC.String(strings.TrimSpace(strings.ToLower(input)))
+	if s == "" {
+		return ""
+	}
+	s = punctReplacer.Replace(s)
+	s = strings.Join(strings.Fields(s), " ")
+	return vietnameseToneReplacer.Replace(s)
+}
+
+func stripSinglePrefix(accented string, specs []prefixSpec) (unitType, core string) {
+	for _, sp := range specs {
+		if strings.HasPrefix(accented, sp.prefix) {
+			trimmed := strings.TrimSpace(strings.TrimPrefix(accented, sp.prefix))
+			if trimmed != "" {
+				return sp.unitType, trimmed
 			}
 		}
 	}
-	// Support compact numeric district/ward shorthand like "q1", "q7", "p1".
-	if len(s) >= 2 && (s[0] == 'q' || s[0] == 'p') && s[1] >= '0' && s[1] <= '9' {
-		allDigits := true
-		for i := 1; i < len(s); i++ {
-			if s[i] < '0' || s[i] > '9' {
-				allDigits = false
-				break
-			}
-		}
-		if allDigits {
-			s = s[1:]
+	return "", accented
+}
+
+func stripCompactNumericPrefix(s string, letter byte, unit string) (unitType, out string, matched bool) {
+	if len(s) >= 2 && s[0] == letter && isAllASCIIDigits(s[1:]) {
+		return unit, trimLeadingNumericZeros(s[1:]), true
+	}
+	return "", s, false
+}
+
+func isAllASCIIDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
 		}
 	}
-	if mapped, ok := aliases[s]; ok {
+	return true
+}
+
+func trimLeadingNumericZeros(s string) string {
+	if !isAllASCIIDigits(s) {
+		return s
+	}
+	trimmed := strings.TrimLeft(s, "0")
+	if trimmed == "" {
+		return "0"
+	}
+	return trimmed
+}
+
+// StripDiacritics lowercases input, removes Vietnamese diacritics/d-stroke, and collapses punctuation/whitespace.
+// Suitable for accent-insensitive substring search (SHP-B8).
+func StripDiacritics(input string) string {
+	s := strings.TrimSpace(strings.ToLower(input))
+	if s == "" {
+		return ""
+	}
+	// Map Vietnamese d-stroke before NFD decomposition.
+	s = strings.ReplaceAll(s, "đ", "d")
+	s = strings.ReplaceAll(s, "Đ", "d")
+
+	t := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
+	res, _, err := transform.String(t, s)
+	if err == nil {
+		s = res
+	}
+
+	s = punctReplacer.Replace(s)
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// NormalizeProvinceName normalizes a Vietnamese province/municipality name for legacy lookup,
+// stripping at most one province-level prefix and resolving common aliases (including Thừa Thiên Huế -> hue).
+func NormalizeProvinceName(input string) string {
+	stripped := StripDiacritics(input)
+	if stripped == "" {
+		return ""
+	}
+	if mapped, ok := provinceAliases[stripped]; ok {
+		return mapped
+	}
+	acc := normalizeAccentedText(input)
+	_, coreAcc := stripSinglePrefix(acc, provincePrefixes)
+	s := StripDiacritics(coreAcc)
+	if mapped, ok := provinceAliases[s]; ok {
 		return mapped
 	}
 	return s
 }
 
-// legacyMappings covers all 63 pre-2025 provinces/cities plus detailed urban district/ward examples,
-// targeting official 5-digit ward codes from Decision 19/2025/QD-TTg.
-var legacyMappings = []LegacyMapping{
-	// Detailed urban legacy 3-level examples (HCMC, Hanoi, Da Nang, Hai Phong, Can Tho, merged provinces)
-	{LegacyProvince: "Thành phố Hồ Chí Minh", LegacyDistrict: "Quận 1", LegacyWard: "Phường Bến Nghé", ProvinceCode: "79", WardCode: "26740", LegacyProvinceCode: "79", LegacyDistrictCode: "760", LegacyWardCode: "26740"},
-	{LegacyProvince: "Thành phố Hồ Chí Minh", LegacyDistrict: "Quận 1", LegacyWard: "Phường Bến Thành", ProvinceCode: "79", WardCode: "26743", LegacyProvinceCode: "79", LegacyDistrictCode: "760", LegacyWardCode: "26743"},
-	{LegacyProvince: "Thành phố Hồ Chí Minh", LegacyDistrict: "Quận 7", LegacyWard: "Phường Tân Phú", ProvinceCode: "79", WardCode: "27487", LegacyProvinceCode: "79", LegacyDistrictCode: "778", LegacyWardCode: "27487"},
-	{LegacyProvince: "Thành phố Hồ Chí Minh", LegacyDistrict: "Thành phố Thủ Đức", LegacyWard: "Phường Linh Trung", ProvinceCode: "79", WardCode: "26824", LegacyProvinceCode: "79", LegacyDistrictCode: "769", LegacyWardCode: "26815"},
-	{LegacyProvince: "Thành phố Hồ Chí Minh", LegacyDistrict: "Quận Bình Thạnh", LegacyWard: "Phường 1", ProvinceCode: "79", WardCode: "26929", LegacyProvinceCode: "79", LegacyDistrictCode: "765", LegacyWardCode: "26905"},
-	{LegacyProvince: "Tỉnh Bình Dương", LegacyDistrict: "Thành phố Thủ Dầu Một", LegacyWard: "Phường Phú Cường", ProvinceCode: "79", WardCode: "25747", LegacyProvinceCode: "74", LegacyDistrictCode: "718", LegacyWardCode: "25741"},
-	{LegacyProvince: "Tỉnh Bình Dương", LegacyDistrict: "Thành phố Dĩ An", LegacyWard: "Phường Dĩ An", ProvinceCode: "79", WardCode: "25942", LegacyProvinceCode: "74", LegacyDistrictCode: "724", LegacyWardCode: "25942"},
-	{LegacyProvince: "Tỉnh Bà Rịa - Vũng Tàu", LegacyDistrict: "Thành phố Vũng Tàu", LegacyWard: "Phường 1", ProvinceCode: "79", WardCode: "26506", LegacyProvinceCode: "77", LegacyDistrictCode: "747", LegacyWardCode: "26506"},
-	{LegacyProvince: "Thành phố Hà Nội", LegacyDistrict: "Quận Hoàn Kiếm", LegacyWard: "Phường Hàng Trống", ProvinceCode: "01", WardCode: "00070", LegacyProvinceCode: "01", LegacyDistrictCode: "002", LegacyWardCode: "00070"},
-	{LegacyProvince: "Thành phố Hà Nội", LegacyDistrict: "Quận Ba Đình", LegacyWard: "Phường Điện Biên", ProvinceCode: "01", WardCode: "00004", LegacyProvinceCode: "01", LegacyDistrictCode: "001", LegacyWardCode: "00019"},
-	{LegacyProvince: "Thành phố Hà Nội", LegacyDistrict: "Quận Cầu Giấy", LegacyWard: "Phường Dịch Vọng", ProvinceCode: "01", WardCode: "00166", LegacyProvinceCode: "01", LegacyDistrictCode: "005", LegacyWardCode: "00166"},
-	{LegacyProvince: "Thành phố Hà Nội", LegacyDistrict: "Quận Đống Đa", LegacyWard: "Phường Láng Thượng", ProvinceCode: "01", WardCode: "00235", LegacyProvinceCode: "01", LegacyDistrictCode: "006", LegacyWardCode: "00190"},
-	{LegacyProvince: "Thành phố Đà Nẵng", LegacyDistrict: "Quận Hải Châu", LegacyWard: "Phường Hải Châu 1", ProvinceCode: "48", WardCode: "20242", LegacyProvinceCode: "48", LegacyDistrictCode: "492", LegacyWardCode: "20230"},
-	{LegacyProvince: "Tỉnh Quảng Nam", LegacyDistrict: "Thành phố Hội An", LegacyWard: "Phường Minh An", ProvinceCode: "48", WardCode: "20410", LegacyProvinceCode: "49", LegacyDistrictCode: "503", LegacyWardCode: "20365"},
-	{LegacyProvince: "Tỉnh Quảng Nam", LegacyDistrict: "Thành phố Tam Kỳ", LegacyWard: "Phường An Mỹ", ProvinceCode: "48", WardCode: "20341", LegacyProvinceCode: "49", LegacyDistrictCode: "502", LegacyWardCode: "20335"},
-	{LegacyProvince: "Thành phố Hải Phòng", LegacyDistrict: "Quận Hồng Bàng", LegacyWard: "Phường Hoàng Văn Thụ", ProvinceCode: "31", WardCode: "11311", LegacyProvinceCode: "31", LegacyDistrictCode: "303", LegacyWardCode: "11299"},
-	{LegacyProvince: "Tỉnh Hải Dương", LegacyDistrict: "Thành phố Hải Dương", LegacyWard: "Phường Trần Hưng Đạo", ProvinceCode: "31", WardCode: "10525", LegacyProvinceCode: "30", LegacyDistrictCode: "288", LegacyWardCode: "10531"},
-	{LegacyProvince: "Thành phố Cần Thơ", LegacyDistrict: "Quận Ninh Kiều", LegacyWard: "Phường Tân An", ProvinceCode: "92", WardCode: "31135", LegacyProvinceCode: "92", LegacyDistrictCode: "916", LegacyWardCode: "31117"},
-	{LegacyProvince: "Tỉnh Thừa Thiên Huế", LegacyDistrict: "Thành phố Huế", LegacyWard: "Phường Phú Hội", ProvinceCode: "46", WardCode: "19789", LegacyProvinceCode: "46", LegacyDistrictCode: "474", LegacyWardCode: "19813"},
+func parseDistrict(input string) (unitType, nameNorm, accentedCore string) {
+	acc := normalizeAccentedText(input)
+	if acc == "" {
+		return "", "", ""
+	}
+	unitType, accentedCore = stripSinglePrefix(acc, districtPrefixes)
+	if unitType == "" {
+		if u, digits, ok := stripCompactNumericPrefix(accentedCore, 'q', "quan"); ok {
+			unitType = u
+			accentedCore = digits
+		}
+	}
+	accentedCore = trimLeadingNumericZeros(accentedCore)
+	nameNorm = trimLeadingNumericZeros(StripDiacritics(accentedCore))
+	return unitType, nameNorm, accentedCore
+}
 
-	// Province-level default mappings for ALL 63 legacy provinces (34 continuing + 29 merged)
-	{LegacyProvince: "Thành phố Hà Nội", ProvinceCode: "01", WardCode: "00070", LegacyProvinceCode: "01"},
-	{LegacyProvince: "Tỉnh Hà Giang", ProvinceCode: "08", WardCode: "00694", LegacyProvinceCode: "02"},
-	{LegacyProvince: "Tỉnh Cao Bằng", ProvinceCode: "04", WardCode: "01273", LegacyProvinceCode: "04"},
-	{LegacyProvince: "Tỉnh Bắc Kạn", ProvinceCode: "19", WardCode: "01843", LegacyProvinceCode: "06"},
-	{LegacyProvince: "Tỉnh Tuyên Quang", ProvinceCode: "08", WardCode: "02215", LegacyProvinceCode: "08"},
-	{LegacyProvince: "Tỉnh Lào Cai", ProvinceCode: "15", WardCode: "02647", LegacyProvinceCode: "10"},
-	{LegacyProvince: "Tỉnh Điện Biên", ProvinceCode: "11", WardCode: "03127", LegacyProvinceCode: "11"},
-	{LegacyProvince: "Tỉnh Lai Châu", ProvinceCode: "12", WardCode: "03408", LegacyProvinceCode: "12"},
-	{LegacyProvince: "Tỉnh Sơn La", ProvinceCode: "14", WardCode: "03646", LegacyProvinceCode: "14"},
-	{LegacyProvince: "Tỉnh Yên Bái", ProvinceCode: "15", WardCode: "04252", LegacyProvinceCode: "15"},
-	{LegacyProvince: "Tỉnh Hòa Bình", ProvinceCode: "25", WardCode: "04795", LegacyProvinceCode: "17"},
-	{LegacyProvince: "Tỉnh Thái Nguyên", ProvinceCode: "19", WardCode: "05443", LegacyProvinceCode: "19"},
-	{LegacyProvince: "Tỉnh Lạng Sơn", ProvinceCode: "20", WardCode: "05983", LegacyProvinceCode: "20"},
-	{LegacyProvince: "Tỉnh Quảng Ninh", ProvinceCode: "22", WardCode: "06685", LegacyProvinceCode: "22"},
-	{LegacyProvince: "Tỉnh Bắc Giang", ProvinceCode: "24", WardCode: "07210", LegacyProvinceCode: "24"},
-	{LegacyProvince: "Tỉnh Phú Thọ", ProvinceCode: "25", WardCode: "07900", LegacyProvinceCode: "25"},
-	{LegacyProvince: "Tỉnh Vĩnh Phúc", ProvinceCode: "25", WardCode: "08707", LegacyProvinceCode: "26"},
-	{LegacyProvince: "Tỉnh Bắc Ninh", ProvinceCode: "24", WardCode: "09187", LegacyProvinceCode: "27"},
-	{LegacyProvince: "Tỉnh Hải Dương", ProvinceCode: "31", WardCode: "10525", LegacyProvinceCode: "30"},
-	{LegacyProvince: "Thành phố Hải Phòng", ProvinceCode: "31", WardCode: "11311", LegacyProvinceCode: "31"},
-	{LegacyProvince: "Tỉnh Hưng Yên", ProvinceCode: "33", WardCode: "11953", LegacyProvinceCode: "33"},
-	{LegacyProvince: "Tỉnh Thái Bình", ProvinceCode: "33", WardCode: "13225", LegacyProvinceCode: "34"},
-	{LegacyProvince: "Tỉnh Hà Nam", ProvinceCode: "37", WardCode: "13285", LegacyProvinceCode: "35"},
-	{LegacyProvince: "Tỉnh Nam Định", ProvinceCode: "37", WardCode: "13669", LegacyProvinceCode: "36"},
-	{LegacyProvince: "Tỉnh Ninh Bình", ProvinceCode: "37", WardCode: "14329", LegacyProvinceCode: "37"},
-	{LegacyProvince: "Tỉnh Thanh Hóa", ProvinceCode: "38", WardCode: "14797", LegacyProvinceCode: "38"},
-	{LegacyProvince: "Tỉnh Nghệ An", ProvinceCode: "40", WardCode: "16690", LegacyProvinceCode: "40"},
-	{LegacyProvince: "Tỉnh Hà Tĩnh", ProvinceCode: "42", WardCode: "18073", LegacyProvinceCode: "42"},
-	{LegacyProvince: "Tỉnh Quảng Bình", ProvinceCode: "44", WardCode: "18880", LegacyProvinceCode: "44"},
-	{LegacyProvince: "Tỉnh Quảng Trị", ProvinceCode: "44", WardCode: "19333", LegacyProvinceCode: "45"},
-	{LegacyProvince: "Tỉnh Thừa Thiên Huế", ProvinceCode: "46", WardCode: "19753", LegacyProvinceCode: "46"},
-	{LegacyProvince: "Thành phố Huế", ProvinceCode: "46", WardCode: "19753", LegacyProvinceCode: "46"},
-	{LegacyProvince: "Thành phố Đà Nẵng", ProvinceCode: "48", WardCode: "20242", LegacyProvinceCode: "48"},
-	{LegacyProvince: "Tỉnh Quảng Nam", ProvinceCode: "48", WardCode: "20410", LegacyProvinceCode: "49"},
-	{LegacyProvince: "Tỉnh Quảng Ngãi", ProvinceCode: "51", WardCode: "21025", LegacyProvinceCode: "51"},
-	{LegacyProvince: "Tỉnh Bình Định", ProvinceCode: "52", WardCode: "21583", LegacyProvinceCode: "52"},
-	{LegacyProvince: "Tỉnh Phú Yên", ProvinceCode: "66", WardCode: "22015", LegacyProvinceCode: "54"},
-	{LegacyProvince: "Tỉnh Khánh Hòa", ProvinceCode: "56", WardCode: "22366", LegacyProvinceCode: "56"},
-	{LegacyProvince: "Tỉnh Ninh Thuận", ProvinceCode: "56", WardCode: "22759", LegacyProvinceCode: "58"},
-	{LegacyProvince: "Tỉnh Bình Thuận", ProvinceCode: "68", WardCode: "22945", LegacyProvinceCode: "60"},
-	{LegacyProvince: "Tỉnh Kon Tum", ProvinceCode: "51", WardCode: "23293", LegacyProvinceCode: "62"},
-	{LegacyProvince: "Tỉnh Gia Lai", ProvinceCode: "52", WardCode: "23575", LegacyProvinceCode: "64"},
-	{LegacyProvince: "Tỉnh Đắk Lắk", ProvinceCode: "66", WardCode: "24133", LegacyProvinceCode: "66"},
-	{LegacyProvince: "Tỉnh Đắk Nông", ProvinceCode: "68", WardCode: "24611", LegacyProvinceCode: "67"},
-	{LegacyProvince: "Tỉnh Lâm Đồng", ProvinceCode: "68", WardCode: "24781", LegacyProvinceCode: "68"},
-	{LegacyProvince: "Tỉnh Bình Phước", ProvinceCode: "75", WardCode: "25210", LegacyProvinceCode: "70"},
-	{LegacyProvince: "Tỉnh Tây Ninh", ProvinceCode: "80", WardCode: "25459", LegacyProvinceCode: "72"},
-	{LegacyProvince: "Tỉnh Bình Dương", ProvinceCode: "79", WardCode: "25747", LegacyProvinceCode: "74"},
-	{LegacyProvince: "Tỉnh Đồng Nai", ProvinceCode: "75", WardCode: "26041", LegacyProvinceCode: "75"},
-	{LegacyProvince: "Tỉnh Bà Rịa - Vũng Tàu", ProvinceCode: "79", WardCode: "26506", LegacyProvinceCode: "77"},
-	{LegacyProvince: "Thành phố Hồ Chí Minh", ProvinceCode: "79", WardCode: "26740", LegacyProvinceCode: "79"},
-	{LegacyProvince: "Tỉnh Long An", ProvinceCode: "80", WardCode: "27694", LegacyProvinceCode: "80"},
-	{LegacyProvince: "Tỉnh Tiền Giang", ProvinceCode: "82", WardCode: "28261", LegacyProvinceCode: "82"},
-	{LegacyProvince: "Tỉnh Bến Tre", ProvinceCode: "86", WardCode: "28789", LegacyProvinceCode: "83"},
-	{LegacyProvince: "Tỉnh Trà Vinh", ProvinceCode: "86", WardCode: "29242", LegacyProvinceCode: "84"},
-	{LegacyProvince: "Tỉnh Vĩnh Long", ProvinceCode: "86", WardCode: "29551", LegacyProvinceCode: "86"},
-	{LegacyProvince: "Tỉnh Đồng Tháp", ProvinceCode: "82", WardCode: "29869", LegacyProvinceCode: "87"},
-	{LegacyProvince: "Tỉnh An Giang", ProvinceCode: "91", WardCode: "30307", LegacyProvinceCode: "89"},
-	{LegacyProvince: "Tỉnh Kiên Giang", ProvinceCode: "91", WardCode: "30742", LegacyProvinceCode: "91"},
-	{LegacyProvince: "Thành phố Cần Thơ", ProvinceCode: "92", WardCode: "31135", LegacyProvinceCode: "92"},
-	{LegacyProvince: "Tỉnh Hậu Giang", ProvinceCode: "92", WardCode: "31321", LegacyProvinceCode: "93"},
-	{LegacyProvince: "Tỉnh Sóc Trăng", ProvinceCode: "92", WardCode: "31507", LegacyProvinceCode: "94"},
-	{LegacyProvince: "Tỉnh Bạc Liêu", ProvinceCode: "96", WardCode: "31825", LegacyProvinceCode: "95"},
-	{LegacyProvince: "Tỉnh Cà Mau", ProvinceCode: "96", WardCode: "32002", LegacyProvinceCode: "96"},
+// NormalizeDistrictName normalizes a Vietnamese district-level name, stripping at most one district prefix.
+func NormalizeDistrictName(input string) string {
+	_, nameNorm, _ := parseDistrict(input)
+	return nameNorm
+}
+
+func parseWard(input string) (unitType, nameNorm, accentedCore string) {
+	acc := normalizeAccentedText(input)
+	if acc == "" {
+		return "", "", ""
+	}
+	unitType, accentedCore = stripSinglePrefix(acc, wardPrefixes)
+	if unitType == "" {
+		if u, digits, ok := stripCompactNumericPrefix(accentedCore, 'p', "phuong"); ok {
+			unitType = u
+			accentedCore = digits
+		}
+	}
+	accentedCore = trimLeadingNumericZeros(accentedCore)
+	nameNorm = trimLeadingNumericZeros(StripDiacritics(accentedCore))
+	return unitType, nameNorm, accentedCore
+}
+
+// NormalizeWardName normalizes a Vietnamese ward/commune/township name, stripping at most one ward-level prefix.
+func NormalizeWardName(input string) string {
+	_, nameNorm, _ := parseWard(input)
+	return nameNorm
+}
+
+// NormalizeName strips Vietnamese diacritics, lowercases, resolves common aliases, and strips at most one
+// leading administrative prefix (never peeling nested prefixes such as "Thị trấn Phương Sơn" -> "son").
+func NormalizeName(input string) string {
+	stripped := StripDiacritics(input)
+	if stripped == "" {
+		return ""
+	}
+	if mapped, ok := commonAliases[stripped]; ok {
+		return mapped
+	}
+
+	acc := normalizeAccentedText(input)
+	unitType, coreAcc := stripSinglePrefix(acc, allPrefixes)
+	if unitType == "" {
+		if _, digits, ok := stripCompactNumericPrefix(coreAcc, 'q', "quan"); ok {
+			coreAcc = digits
+		} else if _, digits, ok := stripCompactNumericPrefix(coreAcc, 'p', "phuong"); ok {
+			coreAcc = digits
+		}
+	}
+	s := trimLeadingNumericZeros(StripDiacritics(coreAcc))
+	if mapped, ok := commonAliases[s]; ok {
+		return mapped
+	}
+	return s
 }
