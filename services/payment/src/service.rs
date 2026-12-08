@@ -17,7 +17,8 @@ use crate::domain::{
     compute_post_settlement_refund_split, compute_reconciliation_assign_split,
     compute_settlement_split, compute_shop_discount_vnd, compute_suborder_refund_amount,
     decide_cod_allocation_reconciliation, decide_reconciliation_match_action,
-    decide_return_allocation_action, decide_zalopay_expiry_query_error,
+    decide_return_allocation_action, decide_zalopay_cancel_final_state,
+    decide_zalopay_expiry_query_error, decide_zalopay_watchdog_deferral,
     decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
     format_seller_ledger_description_with_order_code, format_settlement_note_with_masked_account,
     is_online_method, is_payment_already_cancelled_terminal, late_payment_refund_key,
@@ -53,14 +54,15 @@ use crate::domain::{
     ResolveReconciliationInput, ResolveReconciliationOutput, ReturnAllocationAction, SalesChannel,
     SellerLedgerAccountFilter, SellerLedgerEntryRecord, SellerPayoutRecord, SetFeeConfigInput,
     SettleRefundInput, SettleRefundOutput, ShopAllocationRecord, SubmitRefundBankAccountInput,
-    UpdatePaymentMethodConfigInput, ZaloPayExpiryQueryErrorDecision,
-    ZaloPayWindowExhaustedDecision, ERR_COD_ALREADY_COLLECTED, EVENT_PAYMENT_PAYOUT_DECIDED,
-    EVENT_PAYMENT_RECONCILIATION_RESOLVED, PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH,
-    PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED, PROVIDER_FINAL_STATUS_MANUAL_REVIEW,
-    PROVIDER_FINAL_STATUS_NOT_PAID, PROVIDER_FINAL_STATUS_PAID_CONFIRMED,
-    REFUND_PROVIDER_STATUS_FAILED, REFUND_PROVIDER_STATUS_PENDING,
-    REFUND_PROVIDER_STATUS_PROCESSING, REFUND_PROVIDER_STATUS_SUCCEEDED,
-    ZALOPAY_DEFAULT_EXPIRY_MINUTES, ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+    UpdatePaymentMethodConfigInput, ZaloPayCancelFinalStateAction, ZaloPayExpiryQueryErrorDecision,
+    ZaloPayWatchdogDeferralAction, ZaloPayWatchdogDeferralKind, ZaloPayWindowExhaustedDecision,
+    ERR_COD_ALREADY_COLLECTED, EVENT_PAYMENT_PAYOUT_DECIDED, EVENT_PAYMENT_RECONCILIATION_RESOLVED,
+    PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH, PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED,
+    PROVIDER_FINAL_STATUS_MANUAL_REVIEW, PROVIDER_FINAL_STATUS_NOT_PAID,
+    PROVIDER_FINAL_STATUS_PAID_CONFIRMED, REFUND_PROVIDER_STATUS_FAILED,
+    REFUND_PROVIDER_STATUS_PENDING, REFUND_PROVIDER_STATUS_PROCESSING,
+    REFUND_PROVIDER_STATUS_SUCCEEDED, ZALOPAY_DEFAULT_EXPIRY_MINUTES,
+    ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS, ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS,
 };
 use crate::error::{PaymentError, Result};
 use crate::ledger::{
@@ -1369,7 +1371,7 @@ impl PaymentService {
         };
 
         let mut cancel_zalopay_last_query: Option<(Option<i32>, Option<bool>)> = None;
-        let mut cancel_reopen_late_sweep = false;
+        let mut cancel_final_state_action = ZaloPayCancelFinalStateAction::KeepExisting;
 
         if let Some(zp_cand) = zalopay_peek {
             let query_timeout = self
@@ -1514,41 +1516,57 @@ impl PaymentService {
                     }
                     tx.commit().await?;
                 }
-                Ok(Ok(resp)) if resp.return_code == ZALOPAY_RETURN_SUCCESS && expiry_watchdog => {
-                    // H-11 / UC-PAY06: Never expire-cancel a payment that ZaloPay reports as paid
-                    // (`return_code == 1`) with incomplete metadata; tell order watchdog to retry.
-                    warn!(
-                        trace_id = %trace_id,
-                        payment_id = %zp_cand.id,
-                        app_trans_id = %zp_cand.provider_order_code,
-                        zp_trans_id = resp.zp_trans_id,
-                        amount = resp.amount,
-                        "ZaloPay /v2/query reported paid (return_code=1) with incomplete metadata during expiry watchdog cancel; deferring"
+                Ok(Ok(resp)) if resp.return_code == ZALOPAY_RETURN_SUCCESS => {
+                    // F-08 / H-11 / UC-PAY06: Never confirm without valid `zp_trans_id`/`amount`
+                    // and NEVER cancel a payment that ZaloPay reports as paid (`return_code == 1`)
+                    // with incomplete metadata. Route through the shared attempt counter, cooldown,
+                    // and `reconciliation_queue` (`manual_review`) ceiling escalation.
+                    let detail = format!(
+                        "zalopay return_code=1 with incomplete metadata (zp_trans_id={}, amount={})",
+                        resp.zp_trans_id, resp.amount
                     );
-                    return Err(PaymentError::ServiceUnavailable(
-                        "ZALOPAY_QUERY_INCOMPLETE: zalopay reported paid without transaction metadata; retry later"
-                            .to_string(),
-                    ));
+                    let _ = self
+                        .handle_zalopay_watchdog_deferral(
+                            &zp_cand,
+                            ZaloPayWatchdogDeferralKind::IncompletePaid,
+                            (Some(resp.return_code), Some(resp.is_processing)),
+                            &detail,
+                            trace_id,
+                        )
+                        .await?;
                 }
                 Ok(Ok(resp)) => {
                     cancel_zalopay_last_query =
                         Some((Some(resp.return_code), Some(resp.is_processing)));
+                    // F-09 + F-10: `return_code == 2` concludes `not_paid` (stops late sweep);
+                    // `return_code == 3` (processing) or unknown clears `manual_review`, clears
+                    // `provider_next_check_at`, and resets `provider_check_attempts = 0` so the
+                    // 24h late-payment sweep starts with fresh 60s backoff and catches late money.
+                    cancel_final_state_action = decide_zalopay_cancel_final_state(resp.return_code);
                     info!(
                         trace_id = %trace_id,
                         payment_id = %zp_cand.id,
                         app_trans_id = %zp_cand.provider_order_code,
                         return_code = resp.return_code,
                         is_processing = resp.is_processing,
-                        "ZaloPay /v2/query returned non-success during cancel_payment; cancelling and leaving for p3 late sweep"
+                        final_state_action = cancel_final_state_action.as_sql_mode(),
+                        "ZaloPay /v2/query returned non-success during cancel_payment; cancelling"
                     );
                 }
                 Ok(Err(e)) => {
                     cancel_zalopay_last_query = Some((None, None));
                     if expiry_watchdog {
-                        cancel_reopen_late_sweep = self
-                            .handle_zalopay_watchdog_query_error(&zp_cand, &e.to_string(), trace_id)
+                        cancel_final_state_action = self
+                            .handle_zalopay_watchdog_deferral(
+                                &zp_cand,
+                                ZaloPayWatchdogDeferralKind::ProviderError,
+                                (None, None),
+                                &e.to_string(),
+                                trace_id,
+                            )
                             .await?;
                     } else {
+                        cancel_final_state_action = ZaloPayCancelFinalStateAction::ReopenLateSweep;
                         warn!(
                             trace_id = %trace_id,
                             payment_id = %zp_cand.id,
@@ -1561,14 +1579,17 @@ impl PaymentService {
                 Err(_) => {
                     cancel_zalopay_last_query = Some((None, None));
                     if expiry_watchdog {
-                        cancel_reopen_late_sweep = self
-                            .handle_zalopay_watchdog_query_error(
+                        cancel_final_state_action = self
+                            .handle_zalopay_watchdog_deferral(
                                 &zp_cand,
+                                ZaloPayWatchdogDeferralKind::ProviderError,
+                                (None, None),
                                 "zalopay query timed out",
                                 trace_id,
                             )
                             .await?;
                     } else {
+                        cancel_final_state_action = ZaloPayCancelFinalStateAction::ReopenLateSweep;
                         warn!(
                             trace_id = %trace_id,
                             payment_id = %zp_cand.id,
@@ -1683,17 +1704,35 @@ impl PaymentService {
             Some((rc, is_proc)) if payment.method == "ZALOPAY" => (true, rc, is_proc),
             _ => (false, None, None),
         };
+        let cancel_final_mode = if payment.method == "ZALOPAY" {
+            cancel_final_state_action.as_sql_mode()
+        } else {
+            ZaloPayCancelFinalStateAction::KeepExisting.as_sql_mode()
+        };
         let updated = sqlx::query_as::<_, PaymentRecord>(
             r#"
             UPDATE payments
             SET status = 'cancelled',
                 provider_final_status = CASE
-                    WHEN $5 THEN NULL
+                    WHEN $5 = 'not_paid'
+                         AND (provider_final_status IS NULL OR provider_final_status = 'manual_review')
+                        THEN 'not_paid'
+                    WHEN $5 = 'reopen'
+                         AND provider_final_status = 'manual_review'
+                        THEN NULL
                     ELSE provider_final_status
                 END,
                 provider_next_check_at = CASE
-                    WHEN $5 THEN NULL
+                    WHEN $5 IN ('not_paid', 'reopen') THEN NULL
                     ELSE provider_next_check_at
+                END,
+                provider_check_attempts = CASE
+                    WHEN $5 = 'reopen' THEN 0
+                    ELSE provider_check_attempts
+                END,
+                provider_last_checked_at = CASE
+                    WHEN $2 THEN NOW()
+                    ELSE provider_last_checked_at
                 END,
                 provider_last_query_return_code = CASE
                     WHEN $2 THEN $3
@@ -1712,7 +1751,7 @@ impl PaymentService {
         .bind(has_cancel_zp_query)
         .bind(cancel_zp_rc)
         .bind(cancel_zp_proc)
-        .bind(cancel_reopen_late_sweep)
+        .bind(cancel_final_mode)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -6456,19 +6495,41 @@ impl PaymentService {
         }
     }
 
+    fn zalopay_expiry_cooldown(&self) -> Duration {
+        let min_cd = Duration::seconds(ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS);
+        Duration::from_std(self.config.expiration_scan_interval)
+            .unwrap_or(min_cd)
+            .max(min_cd)
+    }
+
     /// Background scanner for expired pending online payments (VietQR & ZaloPay, UC-PAY06 / F3).
     /// Queries provider outside any DB transaction and processes each candidate in its own
     /// short group-locked transaction (`ORDER BY id ASC FOR UPDATE`) so one conflict never
     /// rolls back the batch (review-B P1-4 / P1-5).
     ///
-    /// Per UC-PAY06 / F3: for `ZALOPAY`, calls `/v2/query` before cancelling:
-    /// - `return_code == 1` confirms instead of expiring (incomplete metadata defers per H-11);
+    /// Per UC-PAY06 / F3 / F-08 / F-10: for `ZALOPAY`, claims candidates via a short Phase-1
+    /// `FOR UPDATE SKIP LOCKED` transaction filtered by `zalopay_expiry_cooldown()` (stamping
+    /// `provider_last_checked_at = now` before releasing locks) so concurrent scanners and order
+    /// watchdogs cannot burn through `ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS`, then calls `/v2/query`:
+    /// - `return_code == 1` with valid `zp_trans_id`/`amount` confirms instead of expiring;
+    /// - `return_code == 1` with missing `zp_trans_id`/`amount` (`DeferIncompletePaid`) OR
+    ///   network/timeout/circuit-open error defers expiry (keeps `pending`), increments
+    ///   `provider_check_attempts`, and at `ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS` escalates to
+    ///   `reconciliation_queue` (`manual_review`) without auto-cancelling or auto-confirming;
     /// - `return_code == 2` expires and concludes `not_paid`;
-    /// - `return_code == 3` (or other non-1/2) expires and schedules bounded 24h late-payment sweep;
-    /// - network/timeout/circuit-open error defers expiry (keeps `pending`) and retries on later
-    ///   ticks up to `ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS`, then escalates to `reconciliation_queue`
-    ///   (`manual_review`) without auto-cancelling or auto-confirming.
+    /// - `return_code == 3` (or other non-1/2) expires and schedules bounded 24h late-payment sweep.
     pub async fn scan_expired_payments(&self) -> Result<usize> {
+        self.scan_expired_payments_at(Utc::now(), self.zalopay_expiry_cooldown())
+            .await
+    }
+
+    /// Deterministic entrypoint for [`Self::scan_expired_payments`] with explicit clock and
+    /// ZaloPay cooldown duration (F-10) for multi-replica / cooldown integration tests.
+    pub async fn scan_expired_payments_at(
+        &self,
+        now: DateTime<Utc>,
+        zalopay_cooldown: Duration,
+    ) -> Result<usize> {
         // H-11: Query VIETQR and ZALOPAY independently (LIMIT 50 each) so stuck/unreachable
         // VietQR provider batches can never starve expired ZaloPay payments.
         let mut expired_candidates = sqlx::query_as::<_, PaymentRecord>(
@@ -6477,14 +6538,21 @@ impl PaymentService {
             WHERE status = 'pending'
               AND method = 'VIETQR'
               AND expires_at IS NOT NULL
-              AND expires_at <= NOW()
+              AND expires_at <= $1
             ORDER BY expires_at ASC
             LIMIT 50
             "#,
         )
+        .bind(now)
         .fetch_all(&self.pool)
         .await?;
 
+        // F-10: Phase-1 short multi-replica claim TX (`FOR UPDATE SKIP LOCKED`) for pending
+        // expired ZALOPAY payments. Filters by cooldown and stamps `provider_last_checked_at = $1`
+        // BEFORE releasing row locks and calling `/v2/query` so concurrent scanner replicas and
+        // order watchdogs never duplicate queries or burn through the retry ceiling in seconds.
+        let zp_cutoff = now - zalopay_cooldown.max(Duration::zero());
+        let mut zp_claim_tx = self.pool.begin().await?;
         let zalopay_candidates = sqlx::query_as::<_, PaymentRecord>(
             r#"
             SELECT * FROM payments
@@ -6492,13 +6560,32 @@ impl PaymentService {
               AND method = 'ZALOPAY'
               AND provider_final_status IS NULL
               AND expires_at IS NOT NULL
-              AND expires_at <= NOW()
+              AND expires_at <= $1
+              AND (provider_last_checked_at IS NULL OR provider_last_checked_at <= $2)
             ORDER BY provider_last_checked_at ASC NULLS FIRST, expires_at ASC
             LIMIT 50
+            FOR UPDATE SKIP LOCKED
             "#,
         )
-        .fetch_all(&self.pool)
+        .bind(now)
+        .bind(zp_cutoff)
+        .fetch_all(&mut *zp_claim_tx)
         .await?;
+        for cand in &zalopay_candidates {
+            sqlx::query(
+                r#"
+                UPDATE payments
+                SET provider_last_checked_at = $1,
+                    updated_at = NOW()
+                WHERE id = $2
+                "#,
+            )
+            .bind(now)
+            .bind(cand.id)
+            .execute(&mut *zp_claim_tx)
+            .await?;
+        }
+        zp_claim_tx.commit().await?;
         expired_candidates.extend(zalopay_candidates);
 
         let mut expired_count = 0usize;
@@ -6555,7 +6642,7 @@ impl PaymentService {
                         .zalopay
                         .query_order(&candidate.provider_order_code)
                         .await;
-                    match classify_zalopay_expiry_query_result(&query_res, Utc::now()) {
+                    match classify_zalopay_expiry_query_result(&query_res, now) {
                         ZaloPayExpiryQueryOutcome::Confirm {
                             zp_trans_id,
                             amount_vnd,
@@ -6575,16 +6662,23 @@ impl PaymentService {
                         ZaloPayExpiryQueryOutcome::DeferIncompletePaid {
                             zp_trans_id,
                             amount_vnd,
+                            is_processing,
                         } => {
-                            // H-11: Never expire a payment that ZaloPay reports as paid (return_code == 1)
-                            // even if zp_trans_id or amount is unexpectedly missing; defer to next tick.
-                            warn!(
-                                payment_id = %candidate.id,
-                                app_trans_id = %candidate.provider_order_code,
-                                zp_trans_id = zp_trans_id,
-                                amount = amount_vnd,
-                                "ZaloPay /v2/query reported paid (return_code=1) with incomplete metadata; deferring expiry"
+                            // F-08 / H-11: Never auto-confirm without valid zp_trans_id/amount and
+                            // NEVER auto-cancel when return_code == 1. Count attempts, update
+                            // `provider_last_checked_at`, and escalate to `reconciliation_queue`
+                            // (`manual_review`) at ceiling so it stops starving other payments.
+                            let detail = format!(
+                                "zalopay return_code=1 with incomplete metadata (zp_trans_id={zp_trans_id}, amount={amount_vnd})"
                             );
+                            self.record_zalopay_expiry_deferral(
+                                &candidate,
+                                ZaloPayWatchdogDeferralKind::IncompletePaid,
+                                (Some(ZALOPAY_RETURN_SUCCESS), Some(is_processing)),
+                                now,
+                                &detail,
+                            )
+                            .await?;
                             continue;
                         }
                         ZaloPayExpiryQueryOutcome::Expire {
@@ -6610,8 +6704,14 @@ impl PaymentService {
                                 .err()
                                 .map(|e| e.to_string())
                                 .unwrap_or_else(|| "unknown zalopay query error".to_string());
-                            self.record_zalopay_expiry_query_error(&candidate, &err_msg)
-                                .await?;
+                            self.record_zalopay_expiry_deferral(
+                                &candidate,
+                                ZaloPayWatchdogDeferralKind::ProviderError,
+                                (None, None),
+                                now,
+                                &err_msg,
+                            )
+                            .await?;
                             continue;
                         }
                     }
@@ -6885,11 +6985,7 @@ impl PaymentService {
                         if zalopay_concluded_not_paid {
                             (Some(PROVIDER_FINAL_STATUS_NOT_PAID), 1_i32, None)
                         } else {
-                            (
-                                None,
-                                1_i32,
-                                Some(Utc::now() + zalopay_late_sweep_backoff(1, 60)),
-                            )
+                            (None, 1_i32, Some(now + zalopay_late_sweep_backoff(1, 60)))
                         }
                     } else {
                         (None, 0_i32, None)
@@ -6905,8 +7001,11 @@ impl PaymentService {
                     UPDATE payments
                     SET status = 'expired',
                         provider_final_status = COALESCE(provider_final_status, $2),
-                        provider_check_attempts = GREATEST(provider_check_attempts, $3),
-                        provider_last_checked_at = CASE WHEN $3 > 0 THEN NOW() ELSE provider_last_checked_at END,
+                        provider_check_attempts = CASE
+                            WHEN $3 > 0 AND COALESCE(provider_final_status, $2) IS NULL THEN $3
+                            ELSE GREATEST(provider_check_attempts, $3)
+                        END,
+                        provider_last_checked_at = CASE WHEN $3 > 0 THEN $8 ELSE provider_last_checked_at END,
                         provider_next_check_at = CASE
                             WHEN COALESCE(provider_final_status, $2) IS NOT NULL THEN NULL
                             ELSE COALESCE(provider_next_check_at, $4)
@@ -6931,6 +7030,7 @@ impl PaymentService {
                 .bind(has_exp_zp_query)
                 .bind(exp_zp_rc)
                 .bind(exp_zp_proc)
+                .bind(now)
                 .fetch_optional(&mut *tx)
                 .await?;
 
@@ -6972,23 +7072,38 @@ impl PaymentService {
         // p3 Item 1: Bounded-window multi-replica sweep for terminal unpaid ZALOPAY payments
         // (`superseded`, `expired`, `cancelled`) whose callbacks were lost or whose expiry query
         // was inconclusive (`3` / network error).
-        if let Err(e) = self.scan_unsettled_zalopay_payments().await {
+        let late_sweep_window = Duration::from_std(self.config.zalopay_late_sweep_window)
+            .unwrap_or_else(|_| Duration::hours(24));
+        if let Err(e) = self
+            .scan_unsettled_zalopay_payments_with_options(
+                now,
+                late_sweep_window,
+                self.config.zalopay_late_sweep_batch_limit,
+                60,
+            )
+            .await
+        {
             error!(error = %e, "unsettled ZaloPay late-payment sweep error");
         }
 
         Ok(expired_count)
     }
 
-    /// Persists a ZaloPay expiry `/v2/query` transport/timeout/circuit-open failure under the
-    /// payment group lock (UC-PAY06):
+    /// Persists a deferred ZaloPay expiry `/v2/query` result (either transport/timeout/circuit-open
+    /// error OR `return_code == 1` with incomplete `zp_trans_id`/`amount`, UC-PAY06 / F-08) under
+    /// the payment group lock:
     /// - Under `ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS`: increments `provider_check_attempts` and
     ///   updates `provider_last_checked_at` while keeping `status = 'pending'` so a later tick retries.
     /// - At/above the ceiling: keeps `status = 'pending'` (never auto-cancels, never auto-confirms),
-    ///   marks `provider_final_status = 'manual_review'`, and enqueues `reconciliation_queue`.
-    async fn record_zalopay_expiry_query_error(
+    ///   marks `provider_final_status = 'manual_review'`, and enqueues `reconciliation_queue` so it
+    ///   stops starving other expired payments.
+    async fn record_zalopay_expiry_deferral(
         &self,
         candidate: &PaymentRecord,
-        err_msg: &str,
+        kind: ZaloPayWatchdogDeferralKind,
+        last_query: (Option<i32>, Option<bool>),
+        now: DateTime<Utc>,
+        detail: &str,
     ) -> Result<()> {
         let mut tx = self.pool.begin().await?;
         let group =
@@ -7013,6 +7128,7 @@ impl PaymentService {
             return Ok(());
         }
 
+        let (last_rc, last_is_proc) = last_query;
         match decide_zalopay_expiry_query_error(current_attempts, ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS)
         {
             ZaloPayExpiryQueryErrorDecision::DeferAndRetry { next_attempts } => {
@@ -7020,14 +7136,17 @@ impl PaymentService {
                     r#"
                     UPDATE payments
                     SET provider_check_attempts = $1,
-                        provider_last_checked_at = NOW(),
-                        provider_last_query_return_code = NULL,
-                        provider_last_query_is_processing = NULL,
+                        provider_last_checked_at = $2,
+                        provider_last_query_return_code = $3,
+                        provider_last_query_is_processing = $4,
                         updated_at = NOW()
-                    WHERE id = $2 AND status = 'pending' AND provider_final_status IS NULL
+                    WHERE id = $5 AND status = 'pending' AND provider_final_status IS NULL
                     "#,
                 )
                 .bind(next_attempts)
+                .bind(now)
+                .bind(last_rc)
+                .bind(last_is_proc)
                 .bind(locked.id)
                 .execute(&mut *tx)
                 .await?;
@@ -7035,15 +7154,16 @@ impl PaymentService {
                 warn!(
                     payment_id = %locked.id,
                     app_trans_id = %locked.provider_order_code,
+                    deferral_kind = ?kind,
                     attempts = next_attempts,
                     max_attempts = ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
-                    error = err_msg,
-                    "ZaloPay /v2/query unreachable at expiry; deferring expiry for next tick (UC-PAY06)"
+                    detail = detail,
+                    "ZaloPay /v2/query deferred at expiry; keeping pending for next tick (UC-PAY06 / F-08)"
                 );
             }
             ZaloPayExpiryQueryErrorDecision::EscalateManualReview { next_attempts } => {
-                let unresolved_tx_id =
-                    format!("zalopay-expiry-unreachable:{}", locked.provider_order_code);
+                let (unresolved_tx_id, recon_reason) =
+                    zalopay_expiry_escalation_identity(kind, &locked.provider_order_code);
                 enqueue_reconciliation_item_tx(
                     &mut tx,
                     None,
@@ -7053,8 +7173,8 @@ impl PaymentService {
                     Some(&locked.provider_order_code),
                     Some(locked.amount_vnd),
                     0,
-                    "zalopay_expiry_query_unreachable",
-                    Some(Utc::now()),
+                    recon_reason,
+                    Some(now),
                     "reconciliation",
                     None,
                 )
@@ -7064,16 +7184,19 @@ impl PaymentService {
                     UPDATE payments
                     SET provider_check_attempts = $1,
                         provider_final_status = $2,
-                        provider_last_checked_at = NOW(),
+                        provider_last_checked_at = $3,
                         provider_next_check_at = NULL,
-                        provider_last_query_return_code = NULL,
-                        provider_last_query_is_processing = NULL,
+                        provider_last_query_return_code = $4,
+                        provider_last_query_is_processing = $5,
                         updated_at = NOW()
-                    WHERE id = $3 AND status = 'pending' AND provider_final_status IS NULL
+                    WHERE id = $6 AND status = 'pending' AND provider_final_status IS NULL
                     "#,
                 )
                 .bind(next_attempts)
                 .bind(PROVIDER_FINAL_STATUS_MANUAL_REVIEW)
+                .bind(now)
+                .bind(last_rc)
+                .bind(last_is_proc)
                 .bind(locked.id)
                 .execute(&mut *tx)
                 .await?;
@@ -7083,82 +7206,112 @@ impl PaymentService {
                     order_id = %locked.order_id,
                     order_group_id = %locked.order_group_id,
                     app_trans_id = %locked.provider_order_code,
+                    deferral_kind = ?kind,
+                    reason = recon_reason,
                     attempts = next_attempts,
                     max_attempts = ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
-                    error = err_msg,
-                    "ZaloPay /v2/query unreachable across retry ceiling at expiry; keeping payment pending and escalating to reconciliation_queue (manual_review)"
+                    detail = detail,
+                    "ZaloPay /v2/query deferral hit retry ceiling at expiry; keeping payment pending and escalating to reconciliation_queue (manual_review)"
                 );
             }
         }
         Ok(())
     }
 
-    /// Handles a ZaloPay `/v2/query` error (network/timeout/circuit-open) when `cancel_payment`
-    /// is invoked by `order`'s payment-expiry watchdog (`expiry_watchdog == true`, UC-PAY06):
-    /// - Under `ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS`: increments `provider_check_attempts` while
-    ///   keeping `status = 'pending'` and returns `ServiceUnavailable` (`tonic::Code::Unavailable`)
-    ///   so `order` keeps the order `PENDING` and retries on a later tick.
-    /// - At/above the ceiling OR when `provider_final_status == 'manual_review'` (already escalated
-    ///   by `scan_expired_payments`): ensures the `reconciliation_queue` entry exists, keeps it
-    ///   intact for manual ops, and returns `Ok(true)` so `cancel_payment` proceeds with the F3
-    ///   cancel + late-sweep flow (preventing infinite inventory holds).
-    async fn handle_zalopay_watchdog_query_error(
+    /// Handles a deferred ZaloPay `/v2/query` result inside `cancel_payment_with_options`
+    /// (transport/timeout/circuit-open error for `expiry_watchdog = true`, OR `return_code == 1`
+    /// with incomplete `zp_trans_id`/`amount` for any cancel path — UC-PAY06 / F-08 / F-10):
+    /// - Within cooldown (`provider_last_checked_at + cooldown > now`): returns `ServiceUnavailable`
+    ///   without burning `provider_check_attempts`.
+    /// - Below `ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS`: increments `provider_check_attempts`, stamps
+    ///   `provider_last_checked_at`, keeps `status = 'pending'`, and returns `ServiceUnavailable`.
+    /// - At ceiling (or already `manual_review`):
+    ///   - `ProviderError`: ensures `reconciliation_queue` row exists and returns
+    ///     `Ok(ZaloPayCancelFinalStateAction::ReopenLateSweep)` so `cancel_payment` cancels with
+    ///     F3 late sweep (`provider_final_status = NULL`, `provider_check_attempts = 0`).
+    ///   - `IncompletePaid` (`return_code == 1`): ensures `reconciliation_queue` row exists, marks
+    ///     `provider_final_status = 'manual_review'`, keeps `status = 'pending'`, and returns
+    ///     `Err(PaymentError::FailedPrecondition(...))` (NEVER auto-confirms, NEVER auto-cancels).
+    async fn handle_zalopay_watchdog_deferral(
         &self,
         candidate: &PaymentRecord,
-        err_msg: &str,
+        kind: ZaloPayWatchdogDeferralKind,
+        last_query: (Option<i32>, Option<bool>),
+        detail: &str,
         trace_id: &str,
-    ) -> Result<bool> {
+    ) -> Result<ZaloPayCancelFinalStateAction> {
+        let now = Utc::now();
+        let cooldown = self.zalopay_expiry_cooldown();
         let mut tx = self.pool.begin().await?;
         let group =
             lock_payment_group_tx(&mut tx, &candidate.order_id, &candidate.order_group_id).await?;
         let Some(locked) = group.iter().find(|p| p.id == candidate.id) else {
             tx.commit().await?;
-            return Ok(false);
+            return Ok(ZaloPayCancelFinalStateAction::KeepExisting);
         };
         if locked.status != "pending" {
             tx.commit().await?;
-            return Ok(false);
+            return Ok(ZaloPayCancelFinalStateAction::KeepExisting);
         }
 
-        let (current_attempts, current_final): (i32, Option<String>) = sqlx::query_as(
-            "SELECT provider_check_attempts, provider_final_status FROM payments WHERE id = $1",
+        let (current_attempts, current_final, last_checked_at): (
+            i32,
+            Option<String>,
+            Option<DateTime<Utc>>,
+        ) = sqlx::query_as(
+            r#"
+            SELECT provider_check_attempts, provider_final_status, provider_last_checked_at
+            FROM payments
+            WHERE id = $1
+            "#,
         )
         .bind(locked.id)
         .fetch_one(&mut *tx)
         .await?;
 
-        if current_final.as_deref() == Some(PROVIDER_FINAL_STATUS_MANUAL_REVIEW) {
-            tx.commit().await?;
-            warn!(
-                trace_id = %trace_id,
-                payment_id = %locked.id,
-                app_trans_id = %locked.provider_order_code,
-                attempts = current_attempts,
-                error = err_msg,
-                "ZaloPay /v2/query unreachable during expiry watchdog cancel on manual_review payment; cancelling with F3 late sweep while preserving reconciliation_queue"
-            );
-            return Ok(true);
-        }
-        if current_final.is_some() {
-            tx.commit().await?;
-            return Ok(false);
-        }
-
-        match decide_zalopay_expiry_query_error(current_attempts, ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS)
-        {
-            ZaloPayExpiryQueryErrorDecision::DeferAndRetry { next_attempts } => {
+        let (last_rc, last_is_proc) = last_query;
+        match decide_zalopay_watchdog_deferral(
+            kind,
+            current_attempts,
+            current_final.as_deref(),
+            last_checked_at,
+            now,
+            cooldown,
+            ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+        ) {
+            ZaloPayWatchdogDeferralAction::CooldownDefer => {
+                tx.commit().await?;
+                warn!(
+                    trace_id = %trace_id,
+                    payment_id = %locked.id,
+                    app_trans_id = %locked.provider_order_code,
+                    deferral_kind = ?kind,
+                    attempts = current_attempts,
+                    cooldown_secs = cooldown.num_seconds(),
+                    detail = detail,
+                    "ZaloPay /v2/query deferral within cooldown; deferring without burning attempt (F-10)"
+                );
+                Err(PaymentError::ServiceUnavailable(format!(
+                    "ZALOPAY_QUERY_COOLDOWN: deferring expiry cancellation within {}s cooldown (attempts {current_attempts}/{ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS}): {detail}",
+                    cooldown.num_seconds()
+                )))
+            }
+            ZaloPayWatchdogDeferralAction::IncrementAndDefer { next_attempts } => {
                 sqlx::query(
                     r#"
                     UPDATE payments
                     SET provider_check_attempts = $1,
-                        provider_last_checked_at = NOW(),
-                        provider_last_query_return_code = NULL,
-                        provider_last_query_is_processing = NULL,
+                        provider_last_checked_at = $2,
+                        provider_last_query_return_code = $3,
+                        provider_last_query_is_processing = $4,
                         updated_at = NOW()
-                    WHERE id = $2 AND status = 'pending' AND provider_final_status IS NULL
+                    WHERE id = $5 AND status = 'pending' AND provider_final_status IS NULL
                     "#,
                 )
                 .bind(next_attempts)
+                .bind(now)
+                .bind(last_rc)
+                .bind(last_is_proc)
                 .bind(locked.id)
                 .execute(&mut *tx)
                 .await?;
@@ -7167,18 +7320,92 @@ impl PaymentService {
                     trace_id = %trace_id,
                     payment_id = %locked.id,
                     app_trans_id = %locked.provider_order_code,
+                    deferral_kind = ?kind,
                     attempts = next_attempts,
                     max_attempts = ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
-                    error = err_msg,
-                    "ZaloPay /v2/query unreachable during expiry watchdog cancel; deferring cancel (UC-PAY06)"
+                    detail = detail,
+                    "ZaloPay /v2/query deferred during cancel_payment; keeping pending (UC-PAY06 / F-08)"
                 );
+                let code_prefix = match kind {
+                    ZaloPayWatchdogDeferralKind::ProviderError => "ZALOPAY_QUERY_UNREACHABLE",
+                    ZaloPayWatchdogDeferralKind::IncompletePaid => "ZALOPAY_QUERY_INCOMPLETE",
+                };
                 Err(PaymentError::ServiceUnavailable(format!(
-                    "ZALOPAY_QUERY_UNREACHABLE: deferring expiry cancellation (attempt {next_attempts}/{ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS}): {err_msg}"
+                    "{code_prefix}: deferring expiry cancellation (attempt {next_attempts}/{ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS}): {detail}"
                 )))
             }
-            ZaloPayExpiryQueryErrorDecision::EscalateManualReview { next_attempts } => {
-                let unresolved_tx_id =
-                    format!("zalopay-expiry-unreachable:{}", locked.provider_order_code);
+            ZaloPayWatchdogDeferralAction::EscalateAndAllowCancel {
+                next_attempts,
+                already_manual_review,
+            } => {
+                if !already_manual_review {
+                    let (unresolved_tx_id, recon_reason) =
+                        zalopay_expiry_escalation_identity(kind, &locked.provider_order_code);
+                    enqueue_reconciliation_item_tx(
+                        &mut tx,
+                        None,
+                        &locked.provider,
+                        &unresolved_tx_id,
+                        Some(locked.id),
+                        Some(&locked.provider_order_code),
+                        Some(locked.amount_vnd),
+                        0,
+                        recon_reason,
+                        Some(now),
+                        "reconciliation",
+                        None,
+                    )
+                    .await?;
+                    sqlx::query(
+                        r#"
+                        UPDATE payments
+                        SET provider_check_attempts = $1,
+                            provider_last_checked_at = $2,
+                            provider_last_query_return_code = $3,
+                            provider_last_query_is_processing = $4,
+                            updated_at = NOW()
+                        WHERE id = $5 AND status = 'pending' AND provider_final_status IS NULL
+                        "#,
+                    )
+                    .bind(next_attempts)
+                    .bind(now)
+                    .bind(last_rc)
+                    .bind(last_is_proc)
+                    .bind(locked.id)
+                    .execute(&mut *tx)
+                    .await?;
+                }
+                tx.commit().await?;
+                if already_manual_review {
+                    warn!(
+                        trace_id = %trace_id,
+                        payment_id = %locked.id,
+                        app_trans_id = %locked.provider_order_code,
+                        attempts = next_attempts,
+                        detail = detail,
+                        "ZaloPay /v2/query unreachable during expiry watchdog cancel on manual_review payment; cancelling with F3 late sweep while preserving reconciliation_queue"
+                    );
+                } else {
+                    error!(
+                        trace_id = %trace_id,
+                        payment_id = %locked.id,
+                        order_id = %locked.order_id,
+                        order_group_id = %locked.order_group_id,
+                        app_trans_id = %locked.provider_order_code,
+                        attempts = next_attempts,
+                        max_attempts = ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+                        detail = detail,
+                        "ZaloPay /v2/query unreachable across retry ceiling during expiry watchdog cancel; enqueued reconciliation_queue and proceeding with F3 cancel + late sweep"
+                    );
+                }
+                Ok(ZaloPayCancelFinalStateAction::ReopenLateSweep)
+            }
+            ZaloPayWatchdogDeferralAction::EscalateManualReviewBlockCancel {
+                next_attempts,
+                already_manual_review,
+            } => {
+                let (unresolved_tx_id, recon_reason) =
+                    zalopay_expiry_escalation_identity(kind, &locked.provider_order_code);
                 enqueue_reconciliation_item_tx(
                     &mut tx,
                     None,
@@ -7188,27 +7415,52 @@ impl PaymentService {
                     Some(&locked.provider_order_code),
                     Some(locked.amount_vnd),
                     0,
-                    "zalopay_expiry_query_unreachable",
-                    Some(Utc::now()),
+                    recon_reason,
+                    Some(now),
                     "reconciliation",
                     None,
                 )
                 .await?;
-                sqlx::query(
-                    r#"
-                    UPDATE payments
-                    SET provider_check_attempts = $1,
-                        provider_last_checked_at = NOW(),
-                        provider_last_query_return_code = NULL,
-                        provider_last_query_is_processing = NULL,
-                        updated_at = NOW()
-                    WHERE id = $2 AND status = 'pending' AND provider_final_status IS NULL
-                    "#,
-                )
-                .bind(next_attempts)
-                .bind(locked.id)
-                .execute(&mut *tx)
-                .await?;
+                if !already_manual_review {
+                    sqlx::query(
+                        r#"
+                        UPDATE payments
+                        SET provider_check_attempts = $1,
+                            provider_final_status = $2,
+                            provider_last_checked_at = $3,
+                            provider_next_check_at = NULL,
+                            provider_last_query_return_code = $4,
+                            provider_last_query_is_processing = $5,
+                            updated_at = NOW()
+                        WHERE id = $6 AND status = 'pending' AND provider_final_status IS NULL
+                        "#,
+                    )
+                    .bind(next_attempts)
+                    .bind(PROVIDER_FINAL_STATUS_MANUAL_REVIEW)
+                    .bind(now)
+                    .bind(last_rc)
+                    .bind(last_is_proc)
+                    .bind(locked.id)
+                    .execute(&mut *tx)
+                    .await?;
+                } else {
+                    sqlx::query(
+                        r#"
+                        UPDATE payments
+                        SET provider_last_checked_at = $1,
+                            provider_last_query_return_code = $2,
+                            provider_last_query_is_processing = $3,
+                            updated_at = NOW()
+                        WHERE id = $4 AND status = 'pending'
+                        "#,
+                    )
+                    .bind(now)
+                    .bind(last_rc)
+                    .bind(last_is_proc)
+                    .bind(locked.id)
+                    .execute(&mut *tx)
+                    .await?;
+                }
                 tx.commit().await?;
                 error!(
                     trace_id = %trace_id,
@@ -7216,12 +7468,19 @@ impl PaymentService {
                     order_id = %locked.order_id,
                     order_group_id = %locked.order_group_id,
                     app_trans_id = %locked.provider_order_code,
+                    reason = recon_reason,
                     attempts = next_attempts,
                     max_attempts = ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
-                    error = err_msg,
-                    "ZaloPay /v2/query unreachable across retry ceiling during expiry watchdog cancel; enqueued reconciliation_queue and proceeding with F3 cancel + late sweep"
+                    detail = detail,
+                    "ZaloPay /v2/query reported incomplete paid (return_code=1) across retry ceiling; escalated to reconciliation_queue (manual_review) and blocking cancel (F-08)"
                 );
-                Ok(true)
+                Err(PaymentError::FailedPrecondition(format!(
+                    "ZALOPAY_INCOMPLETE_PAID_MANUAL_REVIEW: zalopay reported paid (return_code=1) without valid transaction metadata across retry ceiling; escalated to reconciliation_queue and keeping payment pending ({detail})"
+                )))
+            }
+            ZaloPayWatchdogDeferralAction::KeepExistingAllowCancel => {
+                tx.commit().await?;
+                Ok(ZaloPayCancelFinalStateAction::KeepExisting)
             }
         }
     }
@@ -11517,6 +11776,22 @@ async fn settle_order_to_pending_tx(
     Ok(settled)
 }
 
+fn zalopay_expiry_escalation_identity(
+    kind: ZaloPayWatchdogDeferralKind,
+    app_trans_id: &str,
+) -> (String, &'static str) {
+    match kind {
+        ZaloPayWatchdogDeferralKind::ProviderError => (
+            format!("zalopay-expiry-unreachable:{app_trans_id}"),
+            "zalopay_expiry_query_unreachable",
+        ),
+        ZaloPayWatchdogDeferralKind::IncompletePaid => (
+            format!("zalopay-incomplete-paid:{app_trans_id}"),
+            "zalopay_expiry_query_incomplete_paid",
+        ),
+    }
+}
+
 /// Classified outcome of ZaloPay `/v2/query` during `scan_expired_payments` (UC-PAY06 / F3 / H-11).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ZaloPayExpiryQueryOutcome {
@@ -11530,6 +11805,7 @@ pub(crate) enum ZaloPayExpiryQueryOutcome {
     DeferIncompletePaid {
         zp_trans_id: i64,
         amount_vnd: i64,
+        is_processing: bool,
     },
     Expire {
         concluded_not_paid: bool,
@@ -11562,6 +11838,7 @@ pub(crate) fn classify_zalopay_expiry_query_result(
             ZaloPayExpiryQueryOutcome::DeferIncompletePaid {
                 zp_trans_id: resp.zp_trans_id,
                 amount_vnd: resp.amount,
+                is_processing: resp.is_processing,
             }
         }
         Ok(resp) => ZaloPayExpiryQueryOutcome::Expire {
@@ -12136,7 +12413,30 @@ mod qa_order4_payload_tests {
             ZaloPayExpiryQueryOutcome::DeferIncompletePaid {
                 zp_trans_id: 0,
                 amount_vnd: 0,
+                is_processing: false,
             }
+        );
+
+        // F-08: Distinct reconciliation identity for ProviderError vs IncompletePaid.
+        assert_eq!(
+            zalopay_expiry_escalation_identity(
+                ZaloPayWatchdogDeferralKind::ProviderError,
+                &app_trans_id
+            ),
+            (
+                format!("zalopay-expiry-unreachable:{app_trans_id}"),
+                "zalopay_expiry_query_unreachable"
+            )
+        );
+        assert_eq!(
+            zalopay_expiry_escalation_identity(
+                ZaloPayWatchdogDeferralKind::IncompletePaid,
+                &app_trans_id
+            ),
+            (
+                format!("zalopay-incomplete-paid:{app_trans_id}"),
+                "zalopay_expiry_query_incomplete_paid"
+            )
         );
     }
 }

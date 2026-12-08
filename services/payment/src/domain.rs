@@ -92,6 +92,11 @@ pub enum ZaloPayExpiryQueryErrorDecision {
     EscalateManualReview { next_attempts: i32 },
 }
 
+/// Minimum cooldown between consecutive ZaloPay expiry-query attempts counted toward
+/// `ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS` so concurrent `payment` scanners and `order` watchdogs
+/// cannot burn through the retry ceiling in a few seconds (F-10).
+pub const ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS: i64 = 15;
+
 /// Pure decision function for ZaloPay expiry `/v2/query` error handling (UC-PAY06).
 pub fn decide_zalopay_expiry_query_error(
     prior_attempts: i32,
@@ -102,6 +107,148 @@ pub fn decide_zalopay_expiry_query_error(
         ZaloPayExpiryQueryErrorDecision::EscalateManualReview { next_attempts }
     } else {
         ZaloPayExpiryQueryErrorDecision::DeferAndRetry { next_attempts }
+    }
+}
+
+/// Kind of non-final ZaloPay expiry `/v2/query` deferral handled by the expiry scanner / watchdog (F-08).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZaloPayWatchdogDeferralKind {
+    /// Transport/network error, timeout, or open circuit breaker (paid status unknown).
+    ProviderError,
+    /// ZaloPay returned `return_code == 1` (paid) but omitted valid `zp_trans_id` or `amount` (H-11 / F-08).
+    IncompletePaid,
+}
+
+/// Action to take in `cancel_payment_with_options(expiry_watchdog = true)` on a deferred ZaloPay
+/// query result (F-08 + F-10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZaloPayWatchdogDeferralAction {
+    /// Still within cooldown since `last_checked_at`: defer without incrementing `provider_check_attempts`.
+    CooldownDefer,
+    /// Below retry ceiling: increment `provider_check_attempts` and defer with `ServiceUnavailable`.
+    IncrementAndDefer { next_attempts: i32 },
+    /// `ProviderError` hit ceiling (or already `manual_review`): ensure `reconciliation_queue` row
+    /// exists and proceed with F3 cancel + reopen late sweep.
+    EscalateAndAllowCancel {
+        next_attempts: i32,
+        already_manual_review: bool,
+    },
+    /// `IncompletePaid` (`return_code == 1`) hit ceiling (or already `manual_review`): escalate to
+    /// `reconciliation_queue` + `manual_review`, keep `pending`, NEVER auto-confirm and NEVER auto-cancel.
+    EscalateManualReviewBlockCancel {
+        next_attempts: i32,
+        already_manual_review: bool,
+    },
+    /// Payment already holds another terminal provider conclusion (e.g. `not_paid` / `amount_mismatch`).
+    KeepExistingAllowCancel,
+}
+
+/// Returns true when `last_checked_at` is strictly within `cooldown` of `now` (F-10).
+/// Matches the SQL cooldown filter `(provider_last_checked_at IS NULL OR provider_last_checked_at <= now - cooldown)`.
+pub fn is_within_zalopay_expiry_cooldown(
+    last_checked_at: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+    cooldown: chrono::Duration,
+) -> bool {
+    if cooldown <= chrono::Duration::zero() {
+        return false;
+    }
+    last_checked_at.is_some_and(|ts| ts + cooldown > now)
+}
+
+/// Pure decision function for `cancel_payment_with_options` expiry-watchdog deferral (F-08 + F-10).
+#[allow(clippy::too_many_arguments)]
+pub fn decide_zalopay_watchdog_deferral(
+    kind: ZaloPayWatchdogDeferralKind,
+    current_attempts: i32,
+    current_final: Option<&str>,
+    last_checked_at: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+    cooldown: chrono::Duration,
+    max_attempts: i32,
+) -> ZaloPayWatchdogDeferralAction {
+    if current_final == Some(PROVIDER_FINAL_STATUS_MANUAL_REVIEW) {
+        return match kind {
+            ZaloPayWatchdogDeferralKind::ProviderError => {
+                ZaloPayWatchdogDeferralAction::EscalateAndAllowCancel {
+                    next_attempts: current_attempts,
+                    already_manual_review: true,
+                }
+            }
+            ZaloPayWatchdogDeferralKind::IncompletePaid => {
+                ZaloPayWatchdogDeferralAction::EscalateManualReviewBlockCancel {
+                    next_attempts: current_attempts,
+                    already_manual_review: true,
+                }
+            }
+        };
+    }
+    if current_final.is_some() {
+        return match kind {
+            ZaloPayWatchdogDeferralKind::ProviderError => {
+                ZaloPayWatchdogDeferralAction::KeepExistingAllowCancel
+            }
+            ZaloPayWatchdogDeferralKind::IncompletePaid => {
+                ZaloPayWatchdogDeferralAction::EscalateManualReviewBlockCancel {
+                    next_attempts: current_attempts,
+                    already_manual_review: true,
+                }
+            }
+        };
+    }
+    if is_within_zalopay_expiry_cooldown(last_checked_at, now, cooldown) {
+        return ZaloPayWatchdogDeferralAction::CooldownDefer;
+    }
+    match decide_zalopay_expiry_query_error(current_attempts, max_attempts) {
+        ZaloPayExpiryQueryErrorDecision::DeferAndRetry { next_attempts } => {
+            ZaloPayWatchdogDeferralAction::IncrementAndDefer { next_attempts }
+        }
+        ZaloPayExpiryQueryErrorDecision::EscalateManualReview { next_attempts } => match kind {
+            ZaloPayWatchdogDeferralKind::ProviderError => {
+                ZaloPayWatchdogDeferralAction::EscalateAndAllowCancel {
+                    next_attempts,
+                    already_manual_review: false,
+                }
+            }
+            ZaloPayWatchdogDeferralKind::IncompletePaid => {
+                ZaloPayWatchdogDeferralAction::EscalateManualReviewBlockCancel {
+                    next_attempts,
+                    already_manual_review: false,
+                }
+            }
+        },
+    }
+}
+
+/// How `cancel_payment_with_options` updates `provider_final_status`, `provider_next_check_at`,
+/// and `provider_check_attempts` when cancelling a `ZALOPAY` payment (F-09 + F-10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZaloPayCancelFinalStateAction {
+    /// Leave existing `provider_final_status` / `provider_check_attempts` untouched.
+    KeepExisting,
+    /// Conclusive unpaid/failed (`return_code == 2`): conclude `not_paid` and clear `provider_next_check_at`.
+    ConcludeNotPaid,
+    /// Non-conclusive (`return_code == 3`, unknown, or ceiling-exceeded error): clear `manual_review`,
+    /// clear `provider_next_check_at`, and reset `provider_check_attempts = 0` for fresh 60s late-sweep backoff.
+    ReopenLateSweep,
+}
+
+impl ZaloPayCancelFinalStateAction {
+    pub fn as_sql_mode(self) -> &'static str {
+        match self {
+            Self::KeepExisting => "keep",
+            Self::ConcludeNotPaid => "not_paid",
+            Self::ReopenLateSweep => "reopen",
+        }
+    }
+}
+
+/// Pure decision function for `cancel_payment_with_options` `Ok(Ok(resp))` non-success branch (F-09).
+pub fn decide_zalopay_cancel_final_state(return_code: i32) -> ZaloPayCancelFinalStateAction {
+    if return_code == 2 {
+        ZaloPayCancelFinalStateAction::ConcludeNotPaid
+    } else {
+        ZaloPayCancelFinalStateAction::ReopenLateSweep
     }
 }
 
@@ -6206,5 +6353,136 @@ mod tests {
             "NGUYEN VAN AN",
         )
         .is_ok());
+    }
+
+    #[test]
+    fn test_f08_incomplete_paid_counts_attempts_and_escalates_without_cancel() {
+        let now = Utc::now();
+        let cd = chrono::Duration::seconds(ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS);
+
+        // Attempts 0..8 -> increment attempt counter and defer.
+        for prior in 0..(ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS - 1) {
+            assert_eq!(
+                decide_zalopay_watchdog_deferral(
+                    ZaloPayWatchdogDeferralKind::IncompletePaid,
+                    prior,
+                    None,
+                    None,
+                    now,
+                    cd,
+                    ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+                ),
+                ZaloPayWatchdogDeferralAction::IncrementAndDefer {
+                    next_attempts: prior + 1
+                }
+            );
+        }
+
+        // At ceiling -> escalate to manual_review and BLOCK cancel (never cancel when return_code==1).
+        assert_eq!(
+            decide_zalopay_watchdog_deferral(
+                ZaloPayWatchdogDeferralKind::IncompletePaid,
+                ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS - 1,
+                None,
+                None,
+                now,
+                cd,
+                ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+            ),
+            ZaloPayWatchdogDeferralAction::EscalateManualReviewBlockCancel {
+                next_attempts: ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+                already_manual_review: false,
+            }
+        );
+
+        // Already escalated to manual_review -> still BLOCK cancel without re-incrementing.
+        assert_eq!(
+            decide_zalopay_watchdog_deferral(
+                ZaloPayWatchdogDeferralKind::IncompletePaid,
+                ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+                Some(PROVIDER_FINAL_STATUS_MANUAL_REVIEW),
+                None,
+                now,
+                cd,
+                ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+            ),
+            ZaloPayWatchdogDeferralAction::EscalateManualReviewBlockCancel {
+                next_attempts: ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+                already_manual_review: true,
+            }
+        );
+    }
+
+    #[test]
+    fn test_f09_cancel_final_state_concludes_not_paid_on_2_and_reopens_late_sweep_on_3() {
+        assert_eq!(
+            decide_zalopay_cancel_final_state(2),
+            ZaloPayCancelFinalStateAction::ConcludeNotPaid
+        );
+        assert_eq!(
+            decide_zalopay_cancel_final_state(3),
+            ZaloPayCancelFinalStateAction::ReopenLateSweep
+        );
+        assert_eq!(
+            decide_zalopay_cancel_final_state(-99),
+            ZaloPayCancelFinalStateAction::ReopenLateSweep
+        );
+    }
+
+    #[test]
+    fn test_f10_cooldown_blocks_rapid_ceiling_burn_and_allows_after_interval() {
+        let now = Utc::now();
+        let cd = chrono::Duration::seconds(ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS);
+
+        // Checked 5 seconds ago (< 15s cooldown) -> CooldownDefer (0 attempts burned!).
+        let recent = Some(now - chrono::Duration::seconds(5));
+        assert!(is_within_zalopay_expiry_cooldown(recent, now, cd));
+        assert_eq!(
+            decide_zalopay_watchdog_deferral(
+                ZaloPayWatchdogDeferralKind::ProviderError,
+                1,
+                None,
+                recent,
+                now,
+                cd,
+                ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+            ),
+            ZaloPayWatchdogDeferralAction::CooldownDefer
+        );
+        assert_eq!(
+            decide_zalopay_watchdog_deferral(
+                ZaloPayWatchdogDeferralKind::IncompletePaid,
+                1,
+                None,
+                recent,
+                now,
+                cd,
+                ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+            ),
+            ZaloPayWatchdogDeferralAction::CooldownDefer
+        );
+
+        // Checked exactly 15 seconds ago (>= 15s cooldown) -> allowed to increment!
+        let elapsed = Some(now - chrono::Duration::seconds(15));
+        assert!(!is_within_zalopay_expiry_cooldown(elapsed, now, cd));
+        assert_eq!(
+            decide_zalopay_watchdog_deferral(
+                ZaloPayWatchdogDeferralKind::ProviderError,
+                1,
+                None,
+                elapsed,
+                now,
+                cd,
+                ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+            ),
+            ZaloPayWatchdogDeferralAction::IncrementAndDefer { next_attempts: 2 }
+        );
+
+        // Zero cooldown disables throttling (for deterministic tests).
+        assert!(!is_within_zalopay_expiry_cooldown(
+            recent,
+            now,
+            chrono::Duration::zero()
+        ));
     }
 }

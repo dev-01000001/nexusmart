@@ -15,6 +15,7 @@ use nexusmart_payment::config::{Config, VietQrMode};
 use nexusmart_payment::domain::{
     CreatePaymentInput, PaymentMethod, ShopAllocationInput, PROVIDER_FINAL_STATUS_MANUAL_REVIEW,
     PROVIDER_FINAL_STATUS_PAID_CONFIRMED, ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+    ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS,
 };
 use nexusmart_payment::grpc::pb::payment_service_server::PaymentService as PaymentServiceGrpcTrait;
 use nexusmart_payment::grpc::{pb, PaymentGrpcServer};
@@ -286,6 +287,15 @@ async fn pg_uc_pay06_cancel_payment_expiry_watchdog_defers_and_manual_cancels_im
         assert_eq!(status, "pending");
         assert_eq!(attempts, tick);
         assert_eq!(final_status, None);
+
+        // Simulate real watchdog interval (> cooldown) before next tick (F-10).
+        sqlx::query(
+            "UPDATE payments SET provider_last_checked_at = NOW() - INTERVAL '20 seconds' WHERE id = $1",
+        )
+        .bind(p_a.payment.id)
+        .execute(&db.pool)
+        .await
+        .expect("backdate last_checked_at for next simulated tick");
     }
 
     let failed_before: i64 = sqlx::query_scalar(
@@ -324,7 +334,10 @@ async fn pg_uc_pay06_cancel_payment_expiry_watchdog_defers_and_manual_cancels_im
     .await
     .expect("query payment A after cancel");
     assert_eq!(status_a, "cancelled");
-    assert_eq!(attempts_a, ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS);
+    assert_eq!(
+        attempts_a, 0,
+        "F-10: reopening late sweep on ceiling cancel must reset provider_check_attempts to 0 for fresh 60s backoff"
+    );
     assert_eq!(
         final_a, None,
         "provider_final_status must remain NULL so F3 late sweep stays active"
@@ -381,8 +394,17 @@ async fn pg_uc_pay06_cancel_payment_expiry_watchdog_defers_and_manual_cancels_im
         &p_b.payment.provider_order_code,
         MockBehavior::NetworkError("zalopay down subB".to_string()),
     );
+    let cooldown = ChronoDuration::seconds(ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS);
+    let step = ChronoDuration::seconds(ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS + 1);
+    let mut scan_now = Utc::now();
     for _ in 0..ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS {
-        assert_eq!(svc.scan_expired_payments().await.expect("scan B"), 0);
+        assert_eq!(
+            svc.scan_expired_payments_at(scan_now, cooldown)
+                .await
+                .expect("scan B"),
+            0
+        );
+        scan_now += step;
     }
     let (st_b_pre, final_b_pre): (String, Option<String>) =
         sqlx::query_as("SELECT status, provider_final_status FROM payments WHERE id = $1")
@@ -412,6 +434,22 @@ async fn pg_uc_pay06_cancel_payment_expiry_watchdog_defers_and_manual_cancels_im
     assert_eq!(
         resp_b.payment.expect("payment B").status,
         pb::PaymentStatus::Cancelled as i32
+    );
+
+    let (attempts_b_post, final_b_post): (i32, Option<String>) = sqlx::query_as(
+        "SELECT provider_check_attempts, provider_final_status FROM payments WHERE id = $1",
+    )
+    .bind(p_b.payment.id)
+    .fetch_one(&db.pool)
+    .await
+    .expect("query payment B post-cancel");
+    assert_eq!(
+        attempts_b_post, 0,
+        "F-10: reopening late sweep from manual_review must reset provider_check_attempts to 0"
+    );
+    assert_eq!(
+        final_b_post, None,
+        "provider_final_status must be cleared to NULL so F3 late sweep runs"
     );
 
     let queue_b_cnt: i64 = sqlx::query_scalar(

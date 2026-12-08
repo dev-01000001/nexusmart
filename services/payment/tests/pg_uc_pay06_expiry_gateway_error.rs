@@ -12,6 +12,7 @@ use nexusmart_payment::config::{Config, VietQrMode};
 use nexusmart_payment::domain::{
     CreatePaymentInput, PaymentMethod, ShopAllocationInput, PROVIDER_FINAL_STATUS_MANUAL_REVIEW,
     PROVIDER_FINAL_STATUS_PAID_CONFIRMED, ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+    ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS,
 };
 use nexusmart_payment::metrics::Metrics;
 use nexusmart_payment::service::PaymentService;
@@ -186,8 +187,16 @@ async fn pg_uc_pay06_zalopay_network_error_defers_and_recovers_to_confirm() {
     );
 
     // Tick 1 (Provider network error) & Tick 2 (CircuitOpen): payment MUST stay pending.
+    // Step clock past cooldown between ticks to simulate real 15s scanner ticks (F-10).
+    let cooldown = ChronoDuration::seconds(ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS);
+    let step = ChronoDuration::seconds(ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS + 1);
+    let mut now = Utc::now();
     for expected_attempts in [1_i32, 2_i32] {
-        let expired_cnt = svc.scan_expired_payments().await.expect("scan tick");
+        let expired_cnt = svc
+            .scan_expired_payments_at(now, cooldown)
+            .await
+            .expect("scan tick");
+        now += step;
         assert_eq!(
             expired_cnt, 0,
             "unreachable ZaloPay must NOT expire payment"
@@ -237,7 +246,7 @@ async fn pg_uc_pay06_zalopay_network_error_defers_and_recovers_to_confirm() {
     tokio::time::sleep(Duration::from_millis(35)).await;
     mock.set_order_outcome(&p.payment.provider_order_code, MockBehavior::return_code(1));
     let expired_cnt = svc
-        .scan_expired_payments()
+        .scan_expired_payments_at(now, cooldown)
         .await
         .expect("scan recovery tick");
     assert_eq!(expired_cnt, 0);
@@ -292,8 +301,16 @@ async fn pg_uc_pay06_zalopay_unreachable_ceiling_escalates_to_reconciliation_que
     );
 
     // Ticks 1..(MAX_ATTEMPTS - 1): stays pending, not yet escalated.
+    // Step clock past cooldown between ticks to simulate real 15s scanner ticks (F-10).
+    let cooldown = ChronoDuration::seconds(ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS);
+    let step = ChronoDuration::seconds(ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS + 1);
+    let mut now = Utc::now();
     for tick in 1..ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS {
-        let expired_cnt = svc.scan_expired_payments().await.expect("defer tick");
+        let expired_cnt = svc
+            .scan_expired_payments_at(now, cooldown)
+            .await
+            .expect("defer tick");
+        now += step;
         assert_eq!(expired_cnt, 0);
 
         let (status, attempts, final_status): (String, i32, Option<String>) = sqlx::query_as(
@@ -318,7 +335,11 @@ async fn pg_uc_pay06_zalopay_unreachable_ceiling_escalates_to_reconciliation_que
     assert_eq!(queue_before, 0);
 
     // Tick MAX_ATTEMPTS: escalates to reconciliation_queue (`manual_review`), keeps status = `pending`.
-    let expired_cnt = svc.scan_expired_payments().await.expect("ceiling tick");
+    let expired_cnt = svc
+        .scan_expired_payments_at(now, cooldown)
+        .await
+        .expect("ceiling tick");
+    now += step;
     assert_eq!(expired_cnt, 0);
 
     let (status, attempts, final_status): (String, i32, Option<String>) = sqlx::query_as(
@@ -383,7 +404,7 @@ async fn pg_uc_pay06_zalopay_unreachable_ceiling_escalates_to_reconciliation_que
     );
 
     let expired_cnt_2 = svc
-        .scan_expired_payments()
+        .scan_expired_payments_at(now, cooldown)
         .await
         .expect("post-ceiling tick");
     assert_eq!(expired_cnt_2, 1, "fresh unpaid payment must expire cleanly");
