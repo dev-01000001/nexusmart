@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -66,10 +67,7 @@ func NewGHNAdapter(cfg GHNConfig) *GHNAdapter {
 	if mode != "sandbox" {
 		mode = "mock"
 	}
-	httpClient := cfg.HTTPClient
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 5 * time.Second}
-	}
+	httpClient := newNoRedirectHTTPClient(cfg.HTTPClient)
 	labelBase := strings.TrimRight(strings.TrimSpace(cfg.LabelBaseURL), "/")
 	if labelBase == "" {
 		labelBase = DefaultLabelBaseURL
@@ -309,18 +307,64 @@ func (g *GHNAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest) ([
 }
 
 type ghnCreatePayload struct {
-	ClientOrderCode string `json:"client_order_code"`
-	ToName          string `json:"to_name"`
-	ToPhone         string `json:"to_phone"`
-	ToAddress       string `json:"to_address"`
-	ToWardCode      string `json:"to_ward_code"`
-	ToDistrictID    int    `json:"to_district_id"`
-	CODAmount       int64  `json:"cod_amount"`
-	Weight          int32  `json:"weight"`
-	ServiceTypeID   int    `json:"service_type_id"`
-	PaymentTypeID   int    `json:"payment_type_id"`
-	RequiredNote    string `json:"required_note"`
-	Content         string `json:"content"`
+	ClientOrderCode  string `json:"client_order_code"`
+	FromName         string `json:"from_name,omitempty"`
+	FromPhone        string `json:"from_phone,omitempty"`
+	FromAddress      string `json:"from_address,omitempty"`
+	FromWardName     string `json:"from_ward_name,omitempty"`
+	FromDistrictName string `json:"from_district_name,omitempty"`
+	FromProvinceName string `json:"from_province_name,omitempty"`
+	FromWardCode     string `json:"from_ward_code,omitempty"`
+	ToName           string `json:"to_name"`
+	ToPhone          string `json:"to_phone"`
+	ToAddress        string `json:"to_address"`
+	ToWardCode       string `json:"to_ward_code"`
+	ToDistrictID     int    `json:"to_district_id"`
+	CODAmount        int64  `json:"cod_amount"`
+	Weight           int32  `json:"weight"`
+	ServiceTypeID    int    `json:"service_type_id"`
+	PaymentTypeID    int    `json:"payment_type_id"`
+	RequiredNote     string `json:"required_note"`
+	Content          string `json:"content"`
+}
+
+func resolveGHNFromLocation(addr Address) (wardName, districtName, provinceName, ghnWardCode string) {
+	fb := address.LookupLegacyFallback(addr.WardCode)
+
+	provinceName = strings.TrimSpace(addr.LegacyProvince)
+	if provinceName == "" && fb.Found && fb.LegacyProvince != "" {
+		provinceName = fb.LegacyProvince
+	}
+	if provinceName == "" {
+		provinceName = strings.TrimSpace(addr.ProvinceName)
+	}
+	if provinceName == "" && fb.Found {
+		provinceName = fb.ProvinceName
+	}
+	if provinceName == "" {
+		provinceName = address.ProvinceName(addr.ProvinceCode)
+	}
+
+	wardName = strings.TrimSpace(addr.WardName)
+	if wardName == "" && fb.Found {
+		wardName = fb.WardName
+	}
+	if wardName == "" {
+		wardName = address.WardName(addr.WardCode)
+	}
+
+	districtName = strings.TrimSpace(addr.LegacyDistrict)
+	if districtName == "" && fb.Found && fb.LegacyDistrict != "" {
+		districtName = fb.LegacyDistrict
+	}
+
+	ghnWardCode = strings.TrimSpace(addr.GHNWardCode)
+	if ghnWardCode == "" && strings.TrimSpace(addr.WardCode) != "" {
+		if w, ok := address.WardByCode(addr.WardCode); ok {
+			ghnWardCode = strings.TrimSpace(w.GHNWardCode)
+		}
+	}
+	return wardName, districtName, provinceName, ghnWardCode
 }
 
 type ghnCreateResponse struct {
@@ -345,19 +389,27 @@ func (g *GHNAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentRequ
 	if clientOrderCode == "" {
 		clientOrderCode = req.OrderID
 	}
+	fromWardName, fromDistrictName, fromProvinceName, fromWardCode := resolveGHNFromLocation(req.FromAddress)
 	payload := ghnCreatePayload{
-		ClientOrderCode: clientOrderCode,
-		ToName:          req.ToAddress.Name,
-		ToPhone:         req.ToAddress.Phone,
-		ToAddress:       req.ToAddress.StreetAddress,
-		ToWardCode:      req.ToAddress.GHNWardCode,
-		ToDistrictID:    req.ToAddress.GHNDistrictID,
-		CODAmount:       req.CODAmountVND,
-		Weight:          weight,
-		ServiceTypeID:   2,
-		PaymentTypeID:   1,
-		RequiredNote:    "CHOXEMHANGKHONGTHU",
-		Content:         req.ItemsSummary,
+		ClientOrderCode:  clientOrderCode,
+		FromName:         strings.TrimSpace(req.FromAddress.Name),
+		FromPhone:        strings.TrimSpace(req.FromAddress.Phone),
+		FromAddress:      strings.TrimSpace(req.FromAddress.StreetAddress),
+		FromWardName:     fromWardName,
+		FromDistrictName: fromDistrictName,
+		FromProvinceName: fromProvinceName,
+		FromWardCode:     fromWardCode,
+		ToName:           req.ToAddress.Name,
+		ToPhone:          req.ToAddress.Phone,
+		ToAddress:        req.ToAddress.StreetAddress,
+		ToWardCode:       req.ToAddress.GHNWardCode,
+		ToDistrictID:     req.ToAddress.GHNDistrictID,
+		CODAmount:        req.CODAmountVND,
+		Weight:           weight,
+		ServiceTypeID:    2,
+		PaymentTypeID:    1,
+		RequiredNote:     "CHOXEMHANGKHONGTHU",
+		Content:          req.ItemsSummary,
 	}
 
 	var resp ghnCreateResponse
@@ -374,7 +426,7 @@ func (g *GHNAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentRequ
 		return nil, classifyGHNAPIError("create", resp.Code, resp.Message)
 	}
 	if resp.Data.OrderCode == "" {
-		return nil, fmt.Errorf("ghn create api returned empty order_code message=%s", resp.Message)
+		return nil, fmt.Errorf("ghn create api returned empty order_code message=%s", SanitizeErrorText(resp.Message, MaxErrorBodyBytes))
 	}
 	svc := req.ServiceCode
 	if svc == "" {
@@ -428,7 +480,7 @@ func (g *GHNAdapter) sandboxGetByClientOrderCode(ctx context.Context, clientOrde
 		if resp.Code == http.StatusUnauthorized || resp.Code == http.StatusForbidden {
 			return nil, classifyGHNAPIError("detail-by-client-code", resp.Code, resp.Message)
 		}
-		return nil, fmt.Errorf("ghn lookup duplicate client_order_code %s error code=%d message=%s", clientOrderCode, resp.Code, resp.Message)
+		return nil, fmt.Errorf("ghn lookup duplicate client_order_code %s error code=%d message=%s", clientOrderCode, resp.Code, SanitizeErrorText(resp.Message, MaxErrorBodyBytes))
 	}
 	svc := serviceCode
 	if svc == "" {
@@ -559,11 +611,14 @@ func (g *GHNAdapter) doJSONWithToken(ctx context.Context, method, path string, b
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return &NonRetryableError{Err: fmt.Errorf("%w: ghn auth/config rejected status=%d", ErrInvalidCarrierToken, resp.StatusCode)}
 	}
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return &NonRetryableError{Err: fmt.Errorf("ghn unexpected redirect status=%d", resp.StatusCode)}
+	}
 	if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusRequestTimeout {
 		return fmt.Errorf("ghn transient error status=%d", resp.StatusCode)
 	}
 	if resp.StatusCode >= 400 && resp.StatusCode < 500 {
-		return &NonRetryableError{Err: fmt.Errorf("ghn rejected request status=%d body=%s", resp.StatusCode, string(respBody))}
+		return &NonRetryableError{Err: fmt.Errorf("ghn rejected request status=%d body=%s", resp.StatusCode, SanitizeErrorText(string(respBody), MaxErrorBodyBytes))}
 	}
 	if err := json.Unmarshal(respBody, dst); err != nil {
 		return fmt.Errorf("decode ghn response: %w", err)
@@ -572,15 +627,16 @@ func (g *GHNAdapter) doJSONWithToken(ctx context.Context, method, path string, b
 }
 
 func classifyGHNAPIError(op string, code int, message string) error {
+	cleanMsg := SanitizeErrorText(message, MaxErrorBodyBytes)
 	switch {
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
 		return &NonRetryableError{Err: fmt.Errorf("%w: ghn %s auth/config error code=%d", ErrInvalidCarrierToken, op, code)}
 	case code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code >= 500:
-		return fmt.Errorf("ghn %s transient error code=%d message=%s", op, code, message)
+		return fmt.Errorf("ghn %s transient error code=%d message=%s", op, code, cleanMsg)
 	case code >= 400 && code < 500:
-		return &NonRetryableError{Err: fmt.Errorf("ghn %s api rejected code=%d message=%s", op, code, message)}
+		return &NonRetryableError{Err: fmt.Errorf("ghn %s api rejected code=%d message=%s", op, code, cleanMsg)}
 	default:
-		return fmt.Errorf("ghn %s api error code=%d message=%s", op, code, message)
+		return fmt.Errorf("ghn %s api error code=%d message=%s", op, code, cleanMsg)
 	}
 }
 
@@ -595,10 +651,14 @@ func routeZoneFee(fromProv, toProv string, intraProv, intraRegion, interRegion i
 }
 
 func weightFeeVND(weightGrams, includedGrams, stepGrams int32, stepFeeVND int64) int64 {
-	if weightGrams <= includedGrams {
+	if weightGrams <= includedGrams || stepGrams <= 0 || stepFeeVND <= 0 {
 		return 0
 	}
-	extra := weightGrams - includedGrams
-	steps := int64((extra + stepGrams - 1) / stepGrams)
+	extra := int64(weightGrams) - int64(includedGrams)
+	step := int64(stepGrams)
+	steps := (extra + step - 1) / step
+	if steps > math.MaxInt64/stepFeeVND {
+		return math.MaxInt64
+	}
 	return steps * stepFeeVND
 }

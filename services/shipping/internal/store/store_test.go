@@ -39,6 +39,7 @@ func TestEmbeddedMigrationsPresentAndIdempotentGuards(t *testing.T) {
 		"000008_w3b3_shipment_label_fields.sql",
 		"000009_carrier_display_names.sql",
 		"000010_shipment_order_code.sql",
+		"000011_shipment_poll_lease.sql",
 	}
 	if len(sqlFiles) != len(wantOrder) {
 		t.Fatalf("expected %d migrations (%v), got %v", len(wantOrder), wantOrder, sqlFiles)
@@ -219,6 +220,22 @@ func TestEmbeddedMigrationsPresentAndIdempotentGuards(t *testing.T) {
 	} {
 		if !strings.Contains(sql10, mustContain) {
 			t.Fatalf("000010_shipment_order_code.sql missing %q", mustContain)
+		}
+	}
+
+	raw11, err := fs.ReadFile(migrations.FS, "000011_shipment_poll_lease.sql")
+	if err != nil {
+		t.Fatalf("read 000011_shipment_poll_lease.sql: %v", err)
+	}
+	sql11 := string(raw11)
+	for _, mustContain := range []string{
+		"ALTER TABLE shipments",
+		"ADD COLUMN IF NOT EXISTS last_polled_at TIMESTAMPTZ",
+		"CREATE INDEX IF NOT EXISTS idx_shipments_active_poll",
+		"last_polled_at ASC NULLS FIRST",
+	} {
+		if !strings.Contains(sql11, mustContain) {
+			t.Fatalf("000011_shipment_poll_lease.sql missing %q", mustContain)
 		}
 	}
 }
@@ -440,11 +457,11 @@ func TestPGStoreMigrateAndSeedIdempotent(t *testing.T) {
 		t.Fatalf("CreateShipment #2: %v", err)
 	}
 	// Apply failed webhook #1 -> redelivery #1 succeeds -> duplicate rejected -> failed webhook #2 -> redelivery #2 succeeds.
-	if _, _, err := st.ApplyWebhookEvent(ctx, WebhookUpdateParams{
+	if shFail1, _, err := st.ApplyWebhookEvent(ctx, WebhookUpdateParams{
 		EventID: "pg-wh-1-" + ordID, CarrierCode: "ghn", TrackingCode: sh2.TrackingCode, OrderID: ordID,
 		InternalStatus: "failed", RawStatus: "delivery_fail", Description: "Giao hàng thất bại", OccurredAt: now.Add(2 * time.Second),
-	}); err != nil {
-		t.Fatalf("ApplyWebhookEvent fail #1: %v", err)
+	}); err != nil || shFail1.FailedAttempts != 1 {
+		t.Fatalf("ApplyWebhookEvent fail #1: sh=%+v err=%v (want FailedAttempts=1)", shFail1, err)
 	}
 	if got, err := st.RecordRedelivery(ctx, sh2.ID, "pg-buyer", 3, "2026-11-28", "lần 1"); err != nil || got.RedeliveryCount != 1 {
 		t.Fatalf("RecordRedelivery #1 = (%+v, %v), want count=1", got, err)
@@ -452,11 +469,12 @@ func TestPGStoreMigrateAndSeedIdempotent(t *testing.T) {
 	if _, err := st.RecordRedelivery(ctx, sh2.ID, "pg-buyer", 3, "2026-11-29", "trùng"); !errors.Is(err, ErrRedeliveryAlreadyRequested) {
 		t.Fatalf("duplicate RecordRedelivery must return ErrRedeliveryAlreadyRequested, got %v", err)
 	}
-	if _, _, err := st.ApplyWebhookEvent(ctx, WebhookUpdateParams{
+	// Redelivery synthetic event (raw_status='redelivery_requested') must NOT be counted in FailedAttempts.
+	if shFail2, _, err := st.ApplyWebhookEvent(ctx, WebhookUpdateParams{
 		EventID: "pg-wh-2-" + ordID, CarrierCode: "ghn", TrackingCode: sh2.TrackingCode, OrderID: ordID,
 		InternalStatus: "failed", RawStatus: "delivery_fail", Description: "Giao hàng thất bại", OccurredAt: now.Add(3 * time.Second),
-	}); err != nil {
-		t.Fatalf("ApplyWebhookEvent fail #2: %v", err)
+	}); err != nil || shFail2.FailedAttempts != 2 {
+		t.Fatalf("ApplyWebhookEvent fail #2: sh=%+v err=%v (want FailedAttempts=2, excluding redelivery_requested)", shFail2, err)
 	}
 	if got, err := st.RecordRedelivery(ctx, sh2.ID, "pg-buyer", 3, "2026-11-30", "lần 2"); err != nil || got.RedeliveryCount != 2 {
 		t.Fatalf("RecordRedelivery #2 = (%+v, %v), want count=2", got, err)
@@ -646,10 +664,10 @@ func TestPGStorePhase0bUpgradeAndDoubleRun(t *testing.T) {
 		t.Fatalf("recreating FORWARD shipment after phase-0b cancelled row must succeed: sh=%+v existed=%v err=%v", recreated, existed, err)
 	}
 
-	// Verify schema_migrations recorded all 10 migrations.
+	// Verify schema_migrations recorded all 11 migrations.
 	var migCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil || migCount != 10 {
-		t.Fatalf("schema_migrations count = (%d, %v), want 10", migCount, err)
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migCount); err != nil || migCount != 11 {
+		t.Fatalf("schema_migrations count = (%d, %v), want 11", migCount, err)
 	}
 }
 

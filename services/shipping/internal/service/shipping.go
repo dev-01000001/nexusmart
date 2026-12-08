@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"strings"
 	"sync"
 	"time"
@@ -35,6 +34,11 @@ const (
 	defaultCreateRetryMaxBackof = 5 * time.Minute
 	defaultCreateJobLease       = 30 * time.Second
 	defaultCreateJobExecTimeout = 15 * time.Second
+	defaultPollWorkers          = 4
+	defaultPollShipmentTimeout  = 6 * time.Second
+
+	// MaxParcelWeightGrams caps parcel weights at 500 kg to prevent extreme fee/overflow inputs (M-15).
+	MaxParcelWeightGrams = int32(500_000)
 )
 
 var (
@@ -99,8 +103,13 @@ type ShippingService struct {
 	createRetryMaxBackoff time.Duration
 	jobLease              time.Duration
 	jobExecTimeout        time.Duration
+	pollWorkers           int
+	pollShipmentTimeout   time.Duration
 	logger                *slog.Logger
 	nowFn                 func() time.Time
+
+	pollMu            sync.Mutex
+	lastPollStartedAt time.Time
 
 	cfgMu          sync.RWMutex
 	cfgTTL         time.Duration
@@ -182,6 +191,18 @@ func (s *ShippingService) SetConfigCacheTTL(d time.Duration) {
 	s.cfgMu.Unlock()
 }
 
+// SetPollConfig overrides the worker concurrency and per-shipment timeout used by PollActiveShipments (M-17).
+func (s *ShippingService) SetPollConfig(workers int, perShipmentTimeout time.Duration) {
+	s.pollMu.Lock()
+	if workers > 0 {
+		s.pollWorkers = workers
+	}
+	if perShipmentTimeout > 0 {
+		s.pollShipmentTimeout = perShipmentTimeout
+	}
+	s.pollMu.Unlock()
+}
+
 // NewShippingService constructs a ShippingService.
 func NewShippingService(
 	repo store.Repository,
@@ -204,6 +225,8 @@ func NewShippingService(
 		createRetryMaxBackoff: defaultCreateRetryMaxBackof,
 		jobLease:              defaultCreateJobLease,
 		jobExecTimeout:        defaultCreateJobExecTimeout,
+		pollWorkers:           defaultPollWorkers,
+		pollShipmentTimeout:   defaultPollShipmentTimeout,
 		cfgTTL:                defaultConfigCacheTTL,
 		logger:                logger,
 		nowFn:                 func() time.Time { return time.Now().UTC() },
@@ -421,6 +444,9 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 	if req.WeightGrams < 0 {
 		return nil, false, fmt.Errorf("%w: weight_grams must be > 0", ErrInvalidArgument)
 	}
+	if req.WeightGrams > MaxParcelWeightGrams {
+		return nil, false, fmt.Errorf("%w: weight_grams must be <= %d", ErrInvalidArgument, MaxParcelWeightGrams)
+	}
 	if req.FallbackWeightItemQty < 0 {
 		return nil, false, fmt.Errorf("%w: fallback_weight_item_qty must be >= 0", ErrInvalidArgument)
 	}
@@ -446,8 +472,8 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 	if req.FallbackWeightItemQty > 0 {
 		extra := int64(shopDefWeight) * int64(req.FallbackWeightItemQty)
 		total := int64(req.WeightGrams) + extra
-		if total <= 0 || total > math.MaxInt32 {
-			return nil, false, fmt.Errorf("%w: total weight exceeds maximum supported value", ErrInvalidArgument)
+		if total <= 0 || total > int64(MaxParcelWeightGrams) {
+			return nil, false, fmt.Errorf("%w: total weight exceeds maximum supported value (%d grams)", ErrInvalidArgument, MaxParcelWeightGrams)
 		}
 		req.WeightGrams = int32(total)
 	} else if req.WeightGrams == 0 {
@@ -456,6 +482,9 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 		} else {
 			return nil, false, fmt.Errorf("%w: weight_grams must be > 0", ErrInvalidArgument)
 		}
+	}
+	if req.WeightGrams > MaxParcelWeightGrams {
+		return nil, false, fmt.Errorf("%w: weight_grams must be <= %d", ErrInvalidArgument, MaxParcelWeightGrams)
 	}
 
 	// Resolve origin from ward or shop pickup address when from_province_code is omitted (SHP-B1).
@@ -729,8 +758,14 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 	if in.ShopID == "" {
 		return nil, false, fmt.Errorf("%w: shop_id is required", ErrInvalidArgument)
 	}
-	if in.WeightGrams <= 0 {
+	if in.WeightGrams < 0 {
+		return nil, false, fmt.Errorf("%w: weight_grams must be >= 0", ErrInvalidArgument)
+	}
+	if in.WeightGrams == 0 {
 		in.WeightGrams = s.resolveDefaultWeight(ctx, in.ShopID)
+	}
+	if in.WeightGrams > MaxParcelWeightGrams {
+		return nil, false, fmt.Errorf("%w: weight_grams must be <= %d", ErrInvalidArgument, MaxParcelWeightGrams)
 	}
 
 	// Fast-path check on active (order_id, RETURN): failed requires intervention; other active states replay idempotently;
@@ -1263,6 +1298,9 @@ func (s *ShippingService) UpdateShopShippingSettings(ctx context.Context, in *st
 	if in.DefaultWeightGrams < 0 || in.DefaultLengthCM < 0 || in.DefaultWidthCM < 0 || in.DefaultHeightCM < 0 {
 		return nil, fmt.Errorf("%w: parcel weight and dimensions must be >= 0", ErrInvalidArgument)
 	}
+	if in.DefaultWeightGrams > MaxParcelWeightGrams {
+		return nil, fmt.Errorf("%w: default_weight_grams must be <= %d", ErrInvalidArgument, MaxParcelWeightGrams)
+	}
 	if in.FreeShipMinOrderVND < 0 || in.FreeShipMaxVND < 0 {
 		return nil, fmt.Errorf("%w: free_ship_min_order_vnd and free_ship_max_vnd must be >= 0", ErrInvalidArgument)
 	}
@@ -1447,11 +1485,14 @@ func (s *ShippingService) AdminUpdateCarrier(ctx context.Context, in AdminUpdate
 		effectiveToken = newToken
 	} else if existing != nil && len(existing.EncryptedToken) > 0 {
 		encryptedToken = existing.EncryptedToken
-		if s.tokenCipher != nil {
-			if plain, decErr := s.tokenCipher.Decrypt(existing.EncryptedToken); decErr == nil {
-				effectiveToken = plain
-			}
+		if s.tokenCipher == nil {
+			return nil, fmt.Errorf("carrier token encryption key (SHIPPING_CONFIG_KEY) not configured")
 		}
+		plain, decErr := s.tokenCipher.Decrypt(existing.EncryptedToken)
+		if decErr != nil {
+			return nil, fmt.Errorf("decrypt stored carrier token for %s: %w", code, decErr)
+		}
+		effectiveToken = plain
 	}
 
 	// UC-A12: enabling a carrier requires passing adapter connection/token check first.
@@ -1698,78 +1739,158 @@ func (s *ShippingService) HandleOrderCancelled(ctx context.Context, eventID, ord
 	return err
 }
 
-// PollActiveShipments paginates through all active non-terminal shipments (FORWARD and RETURN)
-// for live/sandbox or pollable carriers (UC-SHIP04).
+// PollActiveShipments polls active non-terminal shipments (FORWARD and RETURN) for live/sandbox or
+// pollable carriers using oldest-polled-first lease claims, bounded worker concurrency, and per-shipment
+// timeouts so slow carriers or timed-out ticks never starve remaining shipments (UC-SHIP04, M-17).
 func (s *ShippingService) PollActiveShipments(ctx context.Context) error {
 	_, _, _ = s.loadCachedConfigs(ctx)
-	const batchSize = 100
-	var (
-		afterUpdated *time.Time
-		afterID      string
-	)
+
+	pollable := s.pollableCarrierCodes()
+	if len(pollable) == 0 {
+		return nil
+	}
+
+	s.pollMu.Lock()
+	workers := s.pollWorkers
+	perShipmentTimeout := s.pollShipmentTimeout
+	pollStart := s.nowFn().UTC()
+	if !pollStart.After(s.lastPollStartedAt) {
+		pollStart = s.lastPollStartedAt.Add(time.Microsecond)
+	}
+	s.lastPollStartedAt = pollStart
+	s.pollMu.Unlock()
+
+	if workers <= 0 {
+		workers = defaultPollWorkers
+	}
+	if perShipmentTimeout <= 0 {
+		perShipmentTimeout = defaultPollShipmentTimeout
+	}
+
 	for {
-		active, err := s.repo.ListActiveShipments(ctx, batchSize, afterUpdated, afterID)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		batch, err := s.repo.ClaimActiveShipmentsForPoll(ctx, pollable, workers, pollStart, pollStart)
 		if err != nil {
 			return err
 		}
-		if len(active) == 0 {
+		if len(batch) == 0 {
 			return nil
 		}
-		for _, sh := range active {
-			provider, ok := s.aggregator.Get(sh.CarrierCode)
-			if !ok {
-				continue
-			}
-			shouldPoll := !provider.IsMock()
-			if p, ok := provider.(interface{ CanPoll() bool }); ok {
-				shouldPoll = p.CanPoll()
-			}
-			if !shouldPoll {
-				continue
-			}
-			st, pollErr := provider.GetStatus(ctx, sh.TrackingCode)
-			if pollErr != nil {
-				s.logger.WarnContext(ctx, "fallback poll failed",
-					slog.String("tracking_code", sh.TrackingCode),
-					slog.String("carrier", sh.CarrierCode),
-					slog.String("error", pollErr.Error()),
-				)
-				continue
-			}
-			if st == nil || !st.Changed || st.Status == "" || st.Status == sh.Status {
-				continue
-			}
-			occurredAt := st.OccurredAt.UTC()
-			if occurredAt.IsZero() {
-				occurredAt = s.nowFn()
-			}
-			rawStatus := strings.TrimSpace(st.RawStatus)
-			if rawStatus == "" {
-				rawStatus = st.Status
-			}
-			eventID := fmt.Sprintf("poll:%s:%s:%d", sh.TrackingCode, st.Status, occurredAt.Unix())
-			if _, _, err := s.HandleWebhook(ctx, WebhookInput{
-				EventID:      eventID,
-				CarrierCode:  sh.CarrierCode,
-				TrackingCode: sh.TrackingCode,
-				OrderID:      sh.OrderID,
-				RawStatus:    rawStatus,
-				Description:  st.Description,
-				OccurredAt:   occurredAt,
-			}); err != nil {
-				s.logger.WarnContext(ctx, "apply polled shipment status failed",
-					slog.String("tracking_code", sh.TrackingCode),
-					slog.String("error", err.Error()),
-				)
-			}
+		s.pollShipmentBatch(ctx, batch, workers, perShipmentTimeout)
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-		if len(active) < batchSize {
+		if len(batch) < workers {
 			return nil
 		}
-		last := active[len(active)-1]
-		ts := last.UpdatedAt
-		afterUpdated = &ts
-		afterID = last.ID
+	}
+}
+
+func (s *ShippingService) pollableCarrierCodes() []string {
+	codes := s.aggregator.ListCodes()
+	pollable := make([]string, 0, len(codes))
+	for _, code := range codes {
+		provider, ok := s.aggregator.Get(code)
+		if !ok {
+			continue
+		}
+		shouldPoll := !provider.IsMock()
+		if p, ok := provider.(interface{ CanPoll() bool }); ok {
+			shouldPoll = p.CanPoll()
+		}
+		if shouldPoll {
+			pollable = append(pollable, code)
+		}
+	}
+	return pollable
+}
+
+func (s *ShippingService) pollShipmentBatch(ctx context.Context, batch []store.Shipment, maxWorkers int, perShipmentTimeout time.Duration) {
+	if len(batch) == 0 {
+		return
+	}
+	workerCount := maxWorkers
+	if workerCount <= 0 {
+		workerCount = defaultPollWorkers
+	}
+	if len(batch) < workerCount {
+		workerCount = len(batch)
+	}
+
+	jobs := make(chan store.Shipment, len(batch))
+	for _, sh := range batch {
+		jobs <- sh
+	}
+	close(jobs)
+
+	var wg sync.WaitGroup
+	wg.Add(workerCount)
+	for i := 0; i < workerCount; i++ {
+		go func() {
+			defer wg.Done()
+			for sh := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				s.pollSingleShipment(ctx, sh, perShipmentTimeout)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func (s *ShippingService) pollSingleShipment(ctx context.Context, sh store.Shipment, perShipmentTimeout time.Duration) {
+	provider, ok := s.aggregator.Get(sh.CarrierCode)
+	if !ok {
+		return
+	}
+	shouldPoll := !provider.IsMock()
+	if p, ok := provider.(interface{ CanPoll() bool }); ok {
+		shouldPoll = p.CanPoll()
+	}
+	if !shouldPoll {
+		return
+	}
+
+	shipCtx, cancel := context.WithTimeout(ctx, perShipmentTimeout)
+	defer cancel()
+
+	st, pollErr := provider.GetStatus(shipCtx, sh.TrackingCode)
+	if pollErr != nil {
+		s.logger.WarnContext(shipCtx, "fallback poll failed",
+			slog.String("tracking_code", sh.TrackingCode),
+			slog.String("carrier", sh.CarrierCode),
+			slog.String("error", pollErr.Error()),
+		)
+		return
+	}
+	if st == nil || !st.Changed || st.Status == "" || st.Status == sh.Status {
+		return
+	}
+	occurredAt := st.OccurredAt.UTC()
+	if occurredAt.IsZero() {
+		occurredAt = s.nowFn()
+	}
+	rawStatus := strings.TrimSpace(st.RawStatus)
+	if rawStatus == "" {
+		rawStatus = st.Status
+	}
+	eventID := fmt.Sprintf("poll:%s:%s:%d", sh.TrackingCode, st.Status, occurredAt.Unix())
+	if _, _, err := s.HandleWebhook(shipCtx, WebhookInput{
+		EventID:      eventID,
+		CarrierCode:  sh.CarrierCode,
+		TrackingCode: sh.TrackingCode,
+		OrderID:      sh.OrderID,
+		RawStatus:    rawStatus,
+		Description:  st.Description,
+		OccurredAt:   occurredAt,
+	}); err != nil {
+		s.logger.WarnContext(shipCtx, "apply polled shipment status failed",
+			slog.String("tracking_code", sh.TrackingCode),
+			slog.String("error", err.Error()),
+		)
 	}
 }
 

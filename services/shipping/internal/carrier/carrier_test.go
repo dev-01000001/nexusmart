@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sony/gobreaker/v2"
 )
@@ -1991,5 +1993,336 @@ func TestCarrierDisplayNamesAndStatusDescriptions(t *testing.T) {
 		if got := StatusDescriptionVI(status); got != want {
 			t.Errorf("StatusDescriptionVI(%q) = %q, want %q", status, got, want)
 		}
+	}
+}
+
+func TestGHNSandboxCreatePopulatesFromFieldsForwardAndReturn(t *testing.T) {
+	var capturedPayloads []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v2/shipping-order/create" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode create payload: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		capturedPayloads = append(capturedPayloads, body)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"code":    200,
+			"message": "Success",
+			"data":    map[string]any{"order_code": "GHN-FROM-OK", "total_fee": 29000},
+		})
+	}))
+	defer srv.Close()
+
+	adapter := NewGHNAdapter(GHNConfig{
+		Mode:       "sandbox",
+		BaseURL:    srv.URL,
+		Token:      "valid-ghn-token",
+		ShopID:     999,
+		HTTPClient: srv.Client(),
+	})
+
+	// 1. Multi-shop FORWARD shipment with explicit enriched pickup address and GHNWardCode.
+	_, err := adapter.CreateShipment(context.Background(), ShipmentRequest{
+		OrderID:         "ord-fwd-from",
+		ClientOrderCode: "ord-fwd-from",
+		Direction:       "FORWARD",
+		WeightGrams:     800,
+		FromAddress: Address{
+			Name:           "Shop Warehouse A",
+			Phone:          "0901112222",
+			StreetAddress:  "12 Le Loi",
+			ProvinceCode:   "79",
+			ProvinceName:   "Thành phố Hồ Chí Minh",
+			WardCode:       "26743",
+			WardName:       "Phường Bến Thành",
+			LegacyProvince: "Thành phố Hồ Chí Minh",
+			LegacyDistrict: "Quận 1",
+			GHNWardCode:    "20101",
+		},
+		ToAddress: Address{
+			Name:          "Buyer Hanoi",
+			Phone:         "0903334444",
+			StreetAddress: "99 Hang Trong",
+			GHNDistrictID: 1489,
+			GHNWardCode:   "1A0606",
+		},
+	})
+	if err != nil {
+		t.Fatalf("forward CreateShipment failed: %v", err)
+	}
+
+	// 2. RETURN shipment picking up from buyer's address (resolved via WardCode fallback when Legacy* omitted).
+	_, err = adapter.CreateShipment(context.Background(), ShipmentRequest{
+		OrderID:         "ord-ret-from",
+		ClientOrderCode: "RET-rr-1",
+		Direction:       "RETURN",
+		ReturnRequestID: "rr-1",
+		WeightGrams:     800,
+		FromAddress: Address{
+			Name:          "Buyer Return Pickup",
+			Phone:         "0988777666",
+			StreetAddress: "45 Hang Dao",
+			ProvinceCode:  "01",
+			WardCode:      "00070",
+		},
+		ToAddress: Address{
+			Name:          "Shop Warehouse A",
+			Phone:         "0901112222",
+			StreetAddress: "12 Le Loi",
+			GHNDistrictID: 1442,
+			GHNWardCode:   "20101",
+		},
+	})
+	if err != nil {
+		t.Fatalf("return CreateShipment failed: %v", err)
+	}
+
+	if len(capturedPayloads) != 2 {
+		t.Fatalf("expected 2 captured payloads, got %d", len(capturedPayloads))
+	}
+
+	fwd := capturedPayloads[0]
+	for k, want := range map[string]string{
+		"from_name":          "Shop Warehouse A",
+		"from_phone":         "0901112222",
+		"from_address":       "12 Le Loi",
+		"from_ward_name":     "Phường Bến Thành",
+		"from_district_name": "Quận 1",
+		"from_province_name": "Thành phố Hồ Chí Minh",
+		"from_ward_code":     "20101",
+	} {
+		if got, _ := fwd[k].(string); got != want {
+			t.Fatalf("forward payload[%q] = %q, want %q (full=%+v)", k, got, want, fwd)
+		}
+	}
+
+	ret := capturedPayloads[1]
+	for k, want := range map[string]string{
+		"from_name":          "Buyer Return Pickup",
+		"from_phone":         "0988777666",
+		"from_address":       "45 Hang Dao",
+		"from_district_name": "Quận Hoàn Kiếm",
+		"from_province_name": "Thành phố Hà Nội",
+	} {
+		if got, _ := ret[k].(string); got != want {
+			t.Fatalf("return payload[%q] = %q, want %q (full=%+v)", k, got, want, ret)
+		}
+	}
+	if gotWard, _ := ret["from_ward_name"].(string); gotWard == "" {
+		t.Fatalf("return payload missing from_ward_name: %+v", ret)
+	}
+}
+
+func TestWeightFeeVNDNoInt32OrInt64Overflow(t *testing.T) {
+	// Previously: extra = MaxInt32 - 100 = 2147483547, extra + 499 wrapped negative in int32!
+	fee := weightFeeVND(math.MaxInt32, 100, 500, 6000)
+	if fee <= 0 {
+		t.Fatalf("weightFeeVND(MaxInt32, 100, 500, 6000) must be positive, got %d", fee)
+	}
+	wantSteps := (int64(math.MaxInt32) - 100 + 499) / 500
+	if fee != wantSteps*6000 {
+		t.Fatalf("weightFeeVND = %d, want %d", fee, wantSteps*6000)
+	}
+
+	// Extreme stepFeeVND must saturate safely at math.MaxInt64 instead of wrapping negative.
+	saturated := weightFeeVND(math.MaxInt32, 100, 500, math.MaxInt64/2)
+	if saturated != math.MaxInt64 {
+		t.Fatalf("expected saturation at MaxInt64, got %d", saturated)
+	}
+
+	// Non-positive stepGrams or stepFeeVND must return 0 safely (no panic / negative fee).
+	if got := weightFeeVND(5000, 100, 0, 5000); got != 0 {
+		t.Fatalf("expected 0 for stepGrams=0, got %d", got)
+	}
+	if got := weightFeeVND(5000, 100, 500, -1000); got != 0 {
+		t.Fatalf("expected 0 for negative stepFeeVND, got %d", got)
+	}
+
+	// FallbackQuotesWithRates with BaseWeightGrams < 500 and MaxInt32 weight must stay positive.
+	quotes := FallbackQuotesWithRates(FeeRequest{
+		FromProvinceCode: "79",
+		ToProvinceCode:   "01",
+		WeightGrams:      math.MaxInt32,
+	}, []FallbackRate{
+		{Region: RegionCrossRegion, BaseFeeVND: 45000, BaseWeightGrams: 100, ExtraFeeVNDPer500g: 6000},
+	})
+	if len(quotes) != 1 || quotes[0].FeeVND <= 0 {
+		t.Fatalf("expected positive fallback quote on large weight, got %+v", quotes)
+	}
+}
+
+func TestCarrierHTTPClientsBlockRedirectsAndProtectTokens(t *testing.T) {
+	var redirectTargetHit atomic.Int32
+	targetSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		redirectTargetHit.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer targetSrv.Close()
+
+	redirectSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, targetSrv.URL+"/steal", http.StatusFound)
+	}))
+	defer redirectSrv.Close()
+
+	// Verify both default (nil HTTPClient) and caller-supplied HTTPClient refuse redirects.
+	for _, withClient := range []bool{false, true} {
+		var hc *http.Client
+		if withClient {
+			hc = redirectSrv.Client()
+		}
+
+		ghn := NewGHNAdapter(GHNConfig{
+			Mode:       "sandbox",
+			BaseURL:    redirectSrv.URL,
+			Token:      "secret-ghn-token",
+			ShopID:     777,
+			HTTPClient: hc,
+		})
+		_, err := ghn.GetStatus(context.Background(), "GHN-REDIR-1")
+		if err == nil || !IsNonRetryable(err) {
+			t.Fatalf("GHN (withClient=%v): expected NonRetryableError on redirect, got %v", withClient, err)
+		}
+
+		ghtk := NewGHTKAdapter(GHTKConfig{
+			Mode:       "sandbox",
+			BaseURL:    redirectSrv.URL,
+			Token:      "secret-ghtk-token",
+			HTTPClient: hc,
+		})
+		_, err = ghtk.GetStatus(context.Background(), "GHTK-REDIR-1")
+		if err == nil || !IsNonRetryable(err) {
+			t.Fatalf("GHTK (withClient=%v): expected NonRetryableError on redirect, got %v", withClient, err)
+		}
+	}
+
+	if hits := redirectTargetHit.Load(); hits != 0 {
+		t.Fatalf("redirect target must never be contacted (leaks Token/ShopId), got %d hits", hits)
+	}
+}
+
+func TestCarrierErrorBodySanitizationTruncationAndGHTKAuthBodyOmitted(t *testing.T) {
+	hugeSecretBody := "SENSITIVE_TOKEN_ECHO_12345\r\n" + strings.Repeat("Lỗi-tiếng-Việt-0123456789\n", 100)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/401"):
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(hugeSecretBody))
+		case strings.HasSuffix(r.URL.Path, "/403"):
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(hugeSecretBody))
+		default:
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(hugeSecretBody))
+		}
+	}))
+	defer srv.Close()
+
+	// 1. GHTK 401/403 must omit response body (matching GHN).
+	ghtk := NewGHTKAdapter(GHTKConfig{
+		Mode:       "sandbox",
+		BaseURL:    srv.URL,
+		Token:      "real-ghtk-token",
+		HTTPClient: srv.Client(),
+	})
+	for _, codePath := range []string{"401", "403"} {
+		_, err := ghtk.GetStatus(context.Background(), codePath)
+		if !errors.Is(err, ErrInvalidCarrierToken) {
+			t.Fatalf("GHTK %s expected ErrInvalidCarrierToken, got %v", codePath, err)
+		}
+		if strings.Contains(err.Error(), "SENSITIVE_TOKEN_ECHO_12345") {
+			t.Fatalf("GHTK %s error must omit response body, got %q", codePath, err.Error())
+		}
+	}
+
+	// 2. GHTK 400 error body must be sanitized (no CR/LF) and truncated to <= 512 bytes (UTF-8 safe).
+	_, ghtkErr := ghtk.GetStatus(context.Background(), "400")
+	if ghtkErr == nil || !IsNonRetryable(ghtkErr) {
+		t.Fatalf("expected NonRetryableError for GHTK 400, got %v", ghtkErr)
+	}
+	if strings.ContainsAny(ghtkErr.Error(), "\r\n") {
+		t.Fatalf("GHTK 400 error must strip CR/LF control chars, got %q", ghtkErr.Error())
+	}
+	if !utf8.ValidString(ghtkErr.Error()) {
+		t.Fatalf("GHTK 400 truncated error must be valid UTF-8")
+	}
+	idx := strings.Index(ghtkErr.Error(), "body=")
+	if idx < 0 || len(ghtkErr.Error()[idx+len("body="):]) > MaxErrorBodyBytes {
+		t.Fatalf("GHTK 400 error body exceeds %d bytes: len=%d err=%q", MaxErrorBodyBytes, len(ghtkErr.Error()), ghtkErr.Error())
+	}
+
+	// 3. GHN 400 error body must be sanitized (no CR/LF) and truncated to <= 512 bytes (UTF-8 safe).
+	ghn := NewGHNAdapter(GHNConfig{
+		Mode:       "sandbox",
+		BaseURL:    srv.URL,
+		Token:      "real-ghn-token",
+		HTTPClient: srv.Client(),
+	})
+	_, ghnErr := ghn.GetStatus(context.Background(), "GHN-400")
+	if ghnErr == nil || !IsNonRetryable(ghnErr) {
+		t.Fatalf("expected NonRetryableError for GHN 400, got %v", ghnErr)
+	}
+	if strings.ContainsAny(ghnErr.Error(), "\r\n") {
+		t.Fatalf("GHN 400 error must strip CR/LF control chars, got %q", ghnErr.Error())
+	}
+	if !utf8.ValidString(ghnErr.Error()) {
+		t.Fatalf("GHN 400 truncated error must be valid UTF-8")
+	}
+	idx = strings.Index(ghnErr.Error(), "body=")
+	if idx < 0 || len(ghnErr.Error()[idx+len("body="):]) > MaxErrorBodyBytes {
+		t.Fatalf("GHN 400 error body exceeds %d bytes: len=%d err=%q", MaxErrorBodyBytes, len(ghnErr.Error()), ghnErr.Error())
+	}
+}
+
+func TestGHTKSandboxCreateHTTP200SuccessFalseIsNonRetryableAndDoesNotTripCB(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"success": false,
+			"message": "Địa chỉ người nhận không hợp lệ",
+		})
+	}))
+	defer srv.Close()
+
+	adapter := NewGHTKAdapter(GHTKConfig{
+		Mode:       "sandbox",
+		BaseURL:    srv.URL,
+		Token:      "real-ghtk-token",
+		HTTPClient: srv.Client(),
+	})
+	rc := NewResilientCarrier(adapter, ResilienceConfig{
+		AttemptTimeout:  500 * time.Millisecond,
+		MaxAttempts:     3,
+		BaseBackoff:     5 * time.Millisecond,
+		MaxBackoff:      10 * time.Millisecond,
+		CBMaxFailures:   1, // Even 1 retryable failure would open the circuit breaker.
+		CBOpenTimeout:   30 * time.Second,
+		CBHalfOpenLimit: 1,
+		Logger:          discardLogger(),
+	})
+
+	for i := 1; i <= 3; i++ {
+		_, err := rc.CreateShipment(context.Background(), ShipmentRequest{
+			OrderID:     "ord-ghtk-biz-reject",
+			WeightGrams: 500,
+			FromAddress: Address{Name: "Shop", Phone: "0901112222", ProvinceCode: "79", WardCode: "26743", StreetAddress: "12 Le Loi"},
+			ToAddress:   Address{Name: "Buyer", Phone: "0903334444", ProvinceCode: "01", WardCode: "00070", StreetAddress: "99 Hang Trong"},
+		})
+		if err == nil || !IsNonRetryable(err) {
+			t.Fatalf("call #%d: expected NonRetryableError on GHTK HTTP 200 success=false, got %v", i, err)
+		}
+		if rc.State() != gobreaker.StateClosed {
+			t.Fatalf("call #%d: GHTK HTTP 200 success=false must NOT trip circuit breaker, state=%s", i, rc.State())
+		}
+	}
+	if got := calls.Load(); got != 3 {
+		t.Fatalf("expected 1 HTTP attempt per call (3 total, 0 retries), got %d", got)
 	}
 }

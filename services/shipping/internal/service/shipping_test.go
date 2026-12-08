@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -12,11 +13,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -39,6 +42,7 @@ type memRepo struct {
 	byTracking   map[string]*store.Shipment // keyed by trackingCode
 	events       map[string][]store.ShipmentEvent
 	webhookSeen  map[string]bool
+	lastPolled   map[string]time.Time
 	outbox       []store.OutboxEvent
 	processed    map[string]bool
 	jobs         map[string]*store.ShipmentCreateJob
@@ -57,6 +61,7 @@ func newMemRepo() *memRepo {
 		byTracking:   make(map[string]*store.Shipment),
 		events:       make(map[string][]store.ShipmentEvent),
 		webhookSeen:  make(map[string]bool),
+		lastPolled:   make(map[string]time.Time),
 		processed:    make(map[string]bool),
 		jobs:         make(map[string]*store.ShipmentCreateJob),
 		shopSettings: make(map[string]*store.ShopShippingSettings),
@@ -506,7 +511,7 @@ func (m *memRepo) ApplyWebhookEvent(_ context.Context, params store.WebhookUpdat
 	})
 	var failedAttempts int32
 	for _, ev := range m.events[sh.ID] {
-		if ev.Status == carrier.StatusFailed {
+		if ev.Status == carrier.StatusFailed && ev.RawStatus != "redelivery_requested" {
 			failedAttempts++
 		}
 	}
@@ -555,6 +560,51 @@ func (m *memRepo) ListActiveShipments(_ context.Context, limit int, afterUpdated
 		}
 	}
 	return out, nil
+}
+func (m *memRepo) ClaimActiveShipmentsForPoll(_ context.Context, carrierCodes []string, limit int, staleBefore, polledAt time.Time) ([]store.Shipment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if limit <= 0 {
+		limit = 4
+	}
+	allowed := make(map[string]bool, len(carrierCodes))
+	for _, c := range carrierCodes {
+		allowed[strings.ToLower(strings.TrimSpace(c))] = true
+	}
+	var candidates []store.Shipment
+	for _, sh := range m.shipments {
+		if carrier.IsTerminalStatus(sh.Status) {
+			continue
+		}
+		if len(allowed) > 0 && !allowed[strings.ToLower(sh.CarrierCode)] {
+			continue
+		}
+		if last, ok := m.lastPolled[sh.ID]; ok && !last.Before(staleBefore) {
+			continue
+		}
+		candidates = append(candidates, *sh)
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		ti, oki := m.lastPolled[candidates[i].ID]
+		tj, okj := m.lastPolled[candidates[j].ID]
+		if oki != okj {
+			return !oki
+		}
+		if oki && !ti.Equal(tj) {
+			return ti.Before(tj)
+		}
+		if !candidates[i].UpdatedAt.Equal(candidates[j].UpdatedAt) {
+			return candidates[i].UpdatedAt.Before(candidates[j].UpdatedAt)
+		}
+		return candidates[i].ID < candidates[j].ID
+	})
+	if len(candidates) > limit {
+		candidates = candidates[:limit]
+	}
+	for _, sh := range candidates {
+		m.lastPolled[sh.ID] = polledAt
+	}
+	return candidates, nil
 }
 func (m *memRepo) GetShopShippingSettings(_ context.Context, shopID string) (*store.ShopShippingSettings, error) {
 	m.mu.Lock()
@@ -3827,4 +3877,276 @@ func TestHandleWebhook_ShipmentUpdatedPayloadIncludesFailedAttempts(t *testing.T
 			t.Fatalf("step %d (%s): payload.RedeliveryCount=%d, want 0", i, step.rawStatus, payload.RedeliveryCount)
 		}
 	}
+}
+
+func TestMaxParcelWeightCeilingEnforcedAcrossServiceAPIs(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	repo := newMemRepo()
+	mockExp := carrier.NewMockExpressAdapter()
+	svc := NewShippingService(repo, carrier.NewAggregator(logger, mockExp), nil, nil, logger)
+
+	// 1. CalculateFeeWithEstimate rejects direct WeightGrams > MaxParcelWeightGrams.
+	if _, _, err := svc.CalculateFeeWithEstimate(context.Background(), carrier.FeeRequest{
+		FromProvinceCode: "79", FromWardCode: "26743",
+		ToProvinceCode: "01", ToWardCode: "00070",
+		WeightGrams: MaxParcelWeightGrams + 1,
+	}); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("expected ErrInvalidArgument for direct weight > MaxParcelWeightGrams, got %v", err)
+	}
+
+	// 2. CalculateFeeWithEstimate rejects FallbackWeightItemQty pushing total weight > MaxParcelWeightGrams.
+	if _, _, err := svc.CalculateFeeWithEstimate(context.Background(), carrier.FeeRequest{
+		FromProvinceCode: "79", FromWardCode: "26743",
+		ToProvinceCode: "01", ToWardCode: "00070",
+		WeightGrams:           1000,
+		FallbackWeightItemQty: 1000, // 1000 + 1000*500 = 501,000 > 500,000
+	}); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("expected ErrInvalidArgument for fallback item qty total > MaxParcelWeightGrams, got %v", err)
+	}
+
+	// Exact ceiling (500,000g) must be allowed.
+	if quotes, _, err := svc.CalculateFeeWithEstimate(context.Background(), carrier.FeeRequest{
+		FromProvinceCode: "79", FromWardCode: "26743",
+		ToProvinceCode: "01", ToWardCode: "00070",
+		WeightGrams: MaxParcelWeightGrams,
+	}); err != nil || len(quotes) == 0 || quotes[0].FeeVND <= 0 {
+		t.Fatalf("expected exact MaxParcelWeightGrams quote to succeed with positive fee, got quotes=%+v err=%v", quotes, err)
+	}
+
+	// 3. CreateShipment rejects WeightGrams > MaxParcelWeightGrams and negative WeightGrams.
+	for _, w := range []int32{MaxParcelWeightGrams + 1, -1} {
+		if _, _, err := svc.CreateShipment(context.Background(), CreateShipmentInput{
+			OrderID:     "ord-overweight",
+			ShopID:      "shop-1",
+			CarrierCode: carrier.CodeMockExpress,
+			WeightGrams: w,
+		}); !errors.Is(err, ErrInvalidArgument) {
+			t.Fatalf("CreateShipment(weight=%d): expected ErrInvalidArgument, got %v", w, err)
+		}
+	}
+
+	// 4. CreateReturnShipment rejects WeightGrams > MaxParcelWeightGrams.
+	if _, _, err := svc.CreateReturnShipment(context.Background(), CreateReturnShipmentInput{
+		OrderID:         "ord-ret-overweight",
+		ReturnRequestID: "rr-overweight",
+		ShopID:          "shop-1",
+		CarrierCode:     carrier.CodeMockExpress,
+		WeightGrams:     MaxParcelWeightGrams + 1,
+	}); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("CreateReturnShipment(overweight): expected ErrInvalidArgument, got %v", err)
+	}
+
+	// 5. UpdateShopShippingSettings rejects DefaultWeightGrams > MaxParcelWeightGrams.
+	if _, err := svc.UpdateShopShippingSettings(context.Background(), &store.ShopShippingSettings{
+		ShopID:              "shop-1",
+		EnabledCarrierCodes: []string{carrier.CodeMockExpress},
+		DefaultWeightGrams:  MaxParcelWeightGrams + 1,
+	}); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("UpdateShopShippingSettings(overweight): expected ErrInvalidArgument, got %v", err)
+	}
+}
+
+func TestRecordShipmentJobFailureTruncatesAndSanitizesErrorMessage(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	repo := newMemRepo()
+	mockExp := carrier.NewMockExpressAdapter()
+	svc := NewShippingService(repo, carrier.NewAggregator(logger, mockExp), nil, nil, logger)
+
+	now := time.Date(2026, 12, 5, 11, 0, 0, 0, time.UTC)
+	svc.nowFn = func() time.Time { return now }
+
+	jobID := uuid.NewString()
+	claimToken := "claim-trunc-1"
+	repo.jobs[jobID] = &store.ShipmentCreateJob{
+		ID:              jobID,
+		OrderID:         "ord-trunc-err",
+		ShopID:          "shop-1",
+		Direction:       store.DirectionForward,
+		CarrierCode:     carrier.CodeMockExpress,
+		ServiceCode:     "STANDARD",
+		ClientOrderCode: "ord-trunc-err",
+		Status:          store.JobStatusProcessing,
+		Attempts:        0,
+		MaxAttempts:     1,
+		ClaimToken:      claimToken,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}
+
+	hugeErr := errors.New("carrier error:\r\n" + strings.Repeat("Lỗi-tạo-đơn-hàng-0123456789\n", 100))
+	if err := svc.recordShipmentJobFailure(context.Background(), *repo.jobs[jobID], claimToken, hugeErr, true); err != nil {
+		t.Fatalf("recordShipmentJobFailure: %v", err)
+	}
+
+	gotJob := repo.jobs[jobID]
+	if len(gotJob.LastError) == 0 || len(gotJob.LastError) > carrier.MaxErrorBodyBytes {
+		t.Fatalf("job.LastError length = %d, want 1..%d", len(gotJob.LastError), carrier.MaxErrorBodyBytes)
+	}
+	if strings.ContainsAny(gotJob.LastError, "\r\n") || !utf8.ValidString(gotJob.LastError) {
+		t.Fatalf("job.LastError must be sanitized valid UTF-8 without CR/LF: %q", gotJob.LastError)
+	}
+	if len(repo.outbox) != 1 {
+		t.Fatalf("expected 1 shipment.create_failed outbox event, got %d", len(repo.outbox))
+	}
+	var payload events.ShipmentCreateFailedPayload
+	if err := json.Unmarshal(repo.outbox[0].Payload, &payload); err != nil {
+		t.Fatalf("unmarshal create_failed payload: %v", err)
+	}
+	if len(payload.ErrorMessage) == 0 || len(payload.ErrorMessage) > carrier.MaxErrorBodyBytes {
+		t.Fatalf("outbox ErrorMessage length = %d, want 1..%d", len(payload.ErrorMessage), carrier.MaxErrorBodyBytes)
+	}
+	if strings.ContainsAny(payload.ErrorMessage, "\r\n") || !utf8.ValidString(payload.ErrorMessage) {
+		t.Fatalf("outbox ErrorMessage must be sanitized valid UTF-8 without CR/LF: %q", payload.ErrorMessage)
+	}
+}
+
+func TestHandleWebhook_RedeliveryRequestedDoesNotOverCountFailedAttempts(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	repo := newMemRepo()
+	mockAdapter := carrier.NewMockExpressAdapter()
+	svc := NewShippingService(repo, carrier.NewAggregator(logger, mockAdapter), nil, nil, logger)
+
+	base := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	shipID := uuid.NewString()
+	_, _, err := repo.CreateShipment(context.Background(), &store.Shipment{
+		ID:           shipID,
+		OrderID:      "ord-redeliv-count",
+		ShopID:       "shop-1",
+		BuyerID:      "buyer-1",
+		Direction:    store.DirectionForward,
+		CarrierCode:  carrier.CodeMockExpress,
+		TrackingCode: "MOCK-REDELIV-CNT",
+		Status:       carrier.StatusCreated,
+		CreatedAt:    base,
+		UpdatedAt:    base,
+	}, &store.ShipmentEvent{
+		ID:          uuid.NewString(),
+		ShipmentID:  shipID,
+		Status:      carrier.StatusCreated,
+		RawStatus:   "created",
+		Description: "Đã tạo vận đơn",
+		OccurredAt:  base,
+		CreatedAt:   base,
+	})
+	if err != nil {
+		t.Fatalf("CreateShipment: %v", err)
+	}
+
+	// 1. Carrier reports 1st delivery failure -> failed_attempts == 1.
+	sh1, out1, err := svc.HandleWebhook(context.Background(), WebhookInput{
+		EventID:      "evt-rc-fail-1",
+		CarrierCode:  carrier.CodeMockExpress,
+		TrackingCode: "MOCK-REDELIV-CNT",
+		OrderID:      "ord-redeliv-count",
+		RawStatus:    "delivery_fail",
+		OccurredAt:   base.Add(1 * time.Minute),
+	})
+	if err != nil || out1 != store.WebhookOutcomeApplied || sh1.FailedAttempts != 1 {
+		t.Fatalf("1st failure: sh=%+v out=%s err=%v, want FailedAttempts=1", sh1, out1, err)
+	}
+
+	// 2. Buyer requests redelivery -> inserts synthetic status='failed', raw_status='redelivery_requested'.
+	if _, err := svc.RequestRedelivery(context.Background(), "buyer-1", "ord-redeliv-count", "2026-12-06", "giao buổi chiều"); err != nil {
+		t.Fatalf("RequestRedelivery: %v", err)
+	}
+
+	// 3. Carrier resumes delivering -> failed_attempts MUST stay 1 (NOT 2!).
+	sh2, out2, err := svc.HandleWebhook(context.Background(), WebhookInput{
+		EventID:      "evt-rc-deliv-2",
+		CarrierCode:  carrier.CodeMockExpress,
+		TrackingCode: "MOCK-REDELIV-CNT",
+		OrderID:      "ord-redeliv-count",
+		RawStatus:    "delivering",
+		OccurredAt:   base.Add(2 * time.Minute),
+	})
+	if err != nil || out2 != store.WebhookOutcomeApplied || sh2.FailedAttempts != 1 {
+		t.Fatalf("after redelivery delivering webhook: sh=%+v out=%s err=%v, want FailedAttempts=1", sh2, out2, err)
+	}
+
+	// 4. Carrier reports 2nd genuine failure -> failed_attempts MUST be 2 (NOT 3!).
+	sh3, out3, err := svc.HandleWebhook(context.Background(), WebhookInput{
+		EventID:      "evt-rc-fail-2",
+		CarrierCode:  carrier.CodeMockExpress,
+		TrackingCode: "MOCK-REDELIV-CNT",
+		OrderID:      "ord-redeliv-count",
+		RawStatus:    "delivery_fail",
+		OccurredAt:   base.Add(3 * time.Minute),
+	})
+	if err != nil || out3 != store.WebhookOutcomeApplied || sh3.FailedAttempts != 2 {
+		t.Fatalf("2nd failure after redelivery: sh=%+v out=%s err=%v, want FailedAttempts=2", sh3, out3, err)
+	}
+}
+
+func TestAdminUpdateCarrierFailsClosedWhenStoredTokenCannotBeDecrypted(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	oldBox, err := secretbox.New(bytes.Repeat([]byte{0x11}, 32), "OLD_KEY")
+	if err != nil {
+		t.Fatalf("new oldBox: %v", err)
+	}
+	newBox, err := secretbox.New(bytes.Repeat([]byte{0x22}, 32), "NEW_KEY")
+	if err != nil {
+		t.Fatalf("new newBox: %v", err)
+	}
+	encryptedWithOldKey, err := oldBox.Encrypt("stored-secret-token")
+	if err != nil {
+		t.Fatalf("encrypt stored token: %v", err)
+	}
+
+	t.Run("wrong key or corrupt ciphertext returns error without falling back to empty token", func(t *testing.T) {
+		repo := newMemRepo()
+		repo.carriers[carrier.CodeGHN] = &store.CarrierConfig{
+			CarrierCode:    carrier.CodeGHN,
+			Name:           carrier.NameGHN,
+			Enabled:        false,
+			EncryptedToken: encryptedWithOldKey,
+		}
+		spy := &tokenSpyCarrier{
+			Carrier:       carrier.NewGHNAdapter(carrier.GHNConfig{Mode: "mock", Token: "fallback-env-token"}),
+			expectedToken: "fresh-valid-token-1234",
+		}
+		svc := NewShippingService(repo, carrier.NewAggregator(logger, spy), nil, nil, logger)
+		svc.SetTokenCipher(newBox) // Different key -> Decrypt fails!
+
+		// Attempting to enable without supplying a new token MUST fail closed and never call TestConnection.
+		if _, err := svc.AdminUpdateCarrier(context.Background(), AdminUpdateCarrierInput{
+			CarrierCode: carrier.CodeGHN,
+			Enabled:     true,
+		}); err == nil {
+			t.Fatalf("expected AdminUpdateCarrier to fail closed when existing.EncryptedToken cannot be decrypted")
+		}
+		if len(spy.testedTokens) != 0 {
+			t.Fatalf("TestConnection must not be called with empty fallback token on decrypt failure, got calls=%v", spy.testedTokens)
+		}
+		if repo.carriers[carrier.CodeGHN].Enabled {
+			t.Fatalf("carrier must remain disabled when stored token decryption fails")
+		}
+
+		// Supplying a fresh valid APIToken succeeds and replaces the undecryptable stored token.
+		view, err := svc.AdminUpdateCarrier(context.Background(), AdminUpdateCarrierInput{
+			CarrierCode: carrier.CodeGHN,
+			Enabled:     true,
+			APIToken:    "fresh-valid-token-1234",
+		})
+		if err != nil || !view.Enabled || !view.TokenConfigured {
+			t.Fatalf("AdminUpdateCarrier with replacement token failed: view=%+v err=%v", view, err)
+		}
+	})
+
+	t.Run("missing tokenCipher fails closed when stored EncryptedToken exists", func(t *testing.T) {
+		repo := newMemRepo()
+		repo.carriers[carrier.CodeGHN] = &store.CarrierConfig{
+			CarrierCode:    carrier.CodeGHN,
+			Name:           carrier.NameGHN,
+			Enabled:        false,
+			EncryptedToken: encryptedWithOldKey,
+		}
+		svc := NewShippingService(repo, carrier.NewAggregator(logger, carrier.NewGHNAdapter(carrier.GHNConfig{Mode: "mock"})), nil, nil, logger)
+		// Deliberately leave svc.tokenCipher == nil.
+		if _, err := svc.AdminUpdateCarrier(context.Background(), AdminUpdateCarrierInput{
+			CarrierCode: carrier.CodeGHN,
+			Enabled:     true,
+		}); err == nil {
+			t.Fatalf("expected AdminUpdateCarrier to fail closed when tokenCipher is nil and EncryptedToken is present")
+		}
+	})
 }

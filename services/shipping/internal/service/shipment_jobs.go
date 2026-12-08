@@ -44,8 +44,14 @@ func (s *ShippingService) createForwardShipment(ctx context.Context, in CreateSh
 	if in.CODAmountVND < 0 {
 		return nil, fmt.Errorf("%w: cod_amount_vnd must be >= 0", ErrInvalidArgument)
 	}
-	if in.WeightGrams <= 0 {
+	if in.WeightGrams < 0 {
+		return nil, fmt.Errorf("%w: weight_grams must be >= 0", ErrInvalidArgument)
+	}
+	if in.WeightGrams == 0 {
 		in.WeightGrams = s.resolveDefaultWeight(ctx, in.ShopID)
+	}
+	if in.WeightGrams > MaxParcelWeightGrams {
+		return nil, fmt.Errorf("%w: weight_grams must be <= %d", ErrInvalidArgument, MaxParcelWeightGrams)
 	}
 	allowJob := enqueueOnTransient || in.EnqueueOnly
 
@@ -199,6 +205,7 @@ func (s *ShippingService) enqueueShipmentCreateJob(
 	enqueueCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 
+	sanitizedErr := carrier.SanitizeErrorText(lastError, carrier.MaxErrorBodyBytes)
 	job, _, err := s.repo.EnqueueShipmentCreateJob(enqueueCtx, &store.ShipmentCreateJob{
 		ID:              uuid.NewString(),
 		OrderID:         in.OrderID,
@@ -212,7 +219,7 @@ func (s *ShippingService) enqueueShipmentCreateJob(
 		Attempts:        0,
 		MaxAttempts:     s.createRetryMax,
 		NextRetryAt:     nextRetryAt,
-		LastError:       lastError,
+		LastError:       sanitizedErr,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	})
@@ -220,12 +227,12 @@ func (s *ShippingService) enqueueShipmentCreateJob(
 		return nil, fmt.Errorf("%w: persist shipment retry job: %w", ErrCarrierUnavailable, err)
 	}
 
-	if lastError != "" {
+	if sanitizedErr != "" {
 		s.logger.WarnContext(ctx, "carrier transient error on CreateShipment; queued async retry job",
 			slog.String("job_id", job.ID),
 			slog.String("order_id", in.OrderID),
 			slog.String("carrier", carrierCode),
-			slog.String("error", lastError),
+			slog.String("error", sanitizedErr),
 		)
 	}
 	return &CreateShipmentOutcome{Queued: true, JobID: job.ID}, nil
@@ -502,6 +509,7 @@ func (s *ShippingService) recordShipmentJobFailure(
 	now := s.nowFn()
 	nextAttempts := job.Attempts + 1
 	isFinal := terminal || nextAttempts >= job.MaxAttempts
+	sanitizedErr := carrier.SanitizeErrorText(cause.Error(), carrier.MaxErrorBodyBytes)
 
 	var outbox *store.JobOutboxParams
 	if isFinal {
@@ -514,7 +522,7 @@ func (s *ShippingService) recordShipmentJobFailure(
 			CarrierCode:  job.CarrierCode,
 			ServiceCode:  job.ServiceCode,
 			Attempts:     nextAttempts,
-			ErrorMessage: cause.Error(),
+			ErrorMessage: sanitizedErr,
 			OccurredAt:   now.UTC().Format(time.RFC3339),
 		})
 		if err != nil {
@@ -534,7 +542,7 @@ func (s *ShippingService) recordShipmentJobFailure(
 	recCtx, recCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer recCancel()
 
-	updated, ok, err := s.repo.RecordShipmentCreateJobFailure(recCtx, job.ID, claimToken, cause.Error(), &nextRetry, terminal, outbox, now)
+	updated, ok, err := s.repo.RecordShipmentCreateJobFailure(recCtx, job.ID, claimToken, sanitizedErr, &nextRetry, terminal, outbox, now)
 	if err != nil {
 		return err
 	}

@@ -3,6 +3,9 @@ package webhook
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -193,6 +196,9 @@ func (s *stubRepo) ApplyWebhookEvent(_ context.Context, params store.WebhookUpda
 func (s *stubRepo) ListActiveShipments(_ context.Context, _ int, _ *time.Time, _ string) ([]store.Shipment, error) {
 	return nil, nil
 }
+func (s *stubRepo) ClaimActiveShipmentsForPoll(_ context.Context, _ []string, _ int, _, _ time.Time) ([]store.Shipment, error) {
+	return nil, nil
+}
 func (s *stubRepo) GetShopShippingSettings(_ context.Context, _ string) (*store.ShopShippingSettings, error) {
 	return nil, store.ErrNotFound
 }
@@ -247,7 +253,7 @@ func TestWebhookHandlerHMACIdempotencyAndOutOfOrder(t *testing.T) {
 		raw, _ := json.Marshal(body)
 		req := httptest.NewRequest(http.MethodPost, "/webhooks/shipping/ghn", bytes.NewReader(raw))
 		if sig == "AUTO" {
-			sig = Sign(secret, raw)
+			sig = Sign(secret, tsHeader, raw)
 		}
 		if sig != "" {
 			req.Header.Set("X-Signature", sig)
@@ -435,8 +441,9 @@ func TestWebhookHandlerRejectsCarrierMismatch(t *testing.T) {
 	postTo := func(carrierPath string, body map[string]any) *httptest.ResponseRecorder {
 		raw, _ := json.Marshal(body)
 		req := httptest.NewRequest(http.MethodPost, "/webhooks/shipping/"+carrierPath, bytes.NewReader(raw))
-		req.Header.Set("X-Signature", Sign(secret, raw))
-		req.Header.Set("X-Timestamp", strconv.FormatInt(now.Unix(), 10))
+		ts := strconv.FormatInt(now.Unix(), 10)
+		req.Header.Set("X-Signature", Sign(secret, ts, raw))
+		req.Header.Set("X-Timestamp", ts)
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, req)
 		return rec
@@ -693,7 +700,7 @@ func TestGHTKWebhookCanonicalNativeReturnAndErrors(t *testing.T) {
 
 	sendRawTo := func(carrierPath string, raw []byte, sigPrefix bool, tsHeader string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/webhooks/shipping/"+carrierPath, bytes.NewReader(raw))
-		sig := Sign(secret, raw)
+		sig := Sign(secret, tsHeader, raw)
 		if sigPrefix {
 			sig = "sha256=" + sig
 		}
@@ -809,8 +816,11 @@ func TestGHTKWebhookCanonicalNativeReturnAndErrors(t *testing.T) {
 	}
 
 	// VerifySignature edge cases.
-	if VerifySignature(nil, []byte("body"), "abcd") || VerifySignature([]byte(secret), []byte("body"), "not-hex!") {
-		t.Fatalf("expected VerifySignature false for empty secret / invalid hex")
+	if VerifySignature(nil, validTS, []byte("body"), "abcd") ||
+		VerifySignature([]byte(secret), "", []byte("body"), Sign(secret, validTS, []byte("body"))) ||
+		VerifySignature([]byte(secret), validTS, []byte("body"), "not-hex!") ||
+		VerifySignature([]byte(secret), strconv.FormatInt(now.Add(time.Second).Unix(), 10), []byte("body"), Sign(secret, validTS, []byte("body"))) {
+		t.Fatalf("expected VerifySignature false for empty secret / empty ts / invalid hex / mismatched ts")
 	}
 }
 
@@ -907,8 +917,9 @@ func TestGHTKWebhookVietnamTimestampOrderingAndReplay(t *testing.T) {
 	post := func(carrierPath string, body map[string]any, ts time.Time) (*httptest.ResponseRecorder, map[string]any) {
 		raw, _ := json.Marshal(body)
 		req := httptest.NewRequest(http.MethodPost, "/webhooks/shipping/"+carrierPath, bytes.NewReader(raw))
-		req.Header.Set("X-Signature", Sign(secret, raw))
-		req.Header.Set("X-Timestamp", strconv.FormatInt(ts.Unix(), 10))
+		tsHeader := strconv.FormatInt(ts.Unix(), 10)
+		req.Header.Set("X-Signature", Sign(secret, tsHeader, raw))
+		req.Header.Set("X-Timestamp", tsHeader)
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, req)
 		var out map[string]any
@@ -994,5 +1005,76 @@ func TestGHTKWebhookVietnamTimestampOrderingAndReplay(t *testing.T) {
 	wantGHN := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	if ghnSh.LastEventAt == nil || !ghnSh.LastEventAt.Equal(wantGHN) {
 		t.Fatalf("GHN LastEventAt = %v, want %s", ghnSh.LastEventAt, wantGHN.Format(time.RFC3339))
+	}
+}
+
+func TestWebhookHandlerRejectsReplayedSignatureWithModifiedTimestampAndRawBodyOnlyHMAC(t *testing.T) {
+	const secret = "test-timestamp-bound-hmac-secret-0123456789"
+	repo := newStubRepo()
+	_, _, _ = repo.CreateShipment(context.Background(), &store.Shipment{
+		ID:           uuid.NewString(),
+		OrderID:      "ord-ts-bind-1",
+		ShopID:       "shop-1",
+		CarrierCode:  carrier.CodeGHN,
+		TrackingCode: "GHN-TS-BIND-001",
+		Status:       carrier.StatusCreated,
+		Direction:    store.DirectionForward,
+	}, nil)
+
+	agg := carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	svc := service.NewShippingService(repo, agg, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h := NewHandler(secret, svc, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	h.nowFn = func() time.Time { return now }
+
+	r := chi.NewRouter()
+	r.Post("/webhooks/shipping/{carrier}", h.ServeHTTP)
+
+	raw, err := json.Marshal(map[string]any{
+		"event_id":      "evt-ts-bind-1",
+		"tracking_code": "GHN-TS-BIND-001",
+		"raw_status":    "delivering",
+		"occurred_at":   now.Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("marshal body: %v", err)
+	}
+
+	tsOrig := strconv.FormatInt(now.Unix(), 10)
+	tsModified := strconv.FormatInt(now.Add(30*time.Second).Unix(), 10) // still fresh (< 5m skew)
+	validSigForOrig := Sign(secret, tsOrig, raw)
+
+	// 1. Reusing a valid signature generated for tsOrig with a modified fresh X-Timestamp MUST return 401.
+	req := httptest.NewRequest(http.MethodPost, "/webhooks/shipping/ghn", bytes.NewReader(raw))
+	req.Header.Set("X-Timestamp", tsModified)
+	req.Header.Set("X-Signature", validSigForOrig)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 when reusing signature with modified X-Timestamp, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// 2. Legacy raw-body-only HMAC (without "{ts}.") MUST be rejected with 401.
+	rawMac := hmac.New(sha256.New, []byte(secret))
+	_, _ = rawMac.Write(raw)
+	rawBodyOnlySig := hex.EncodeToString(rawMac.Sum(nil))
+
+	req = httptest.NewRequest(http.MethodPost, "/webhooks/shipping/ghn", bytes.NewReader(raw))
+	req.Header.Set("X-Timestamp", tsOrig)
+	req.Header.Set("X-Signature", rawBodyOnlySig)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for raw-body-only HMAC signature, got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// 3. Matching X-Timestamp and timestamp-bound signature MUST succeed with 200.
+	req = httptest.NewRequest(http.MethodPost, "/webhooks/shipping/ghn", bytes.NewReader(raw))
+	req.Header.Set("X-Timestamp", tsOrig)
+	req.Header.Set("X-Signature", validSigForOrig)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for matching timestamp-bound signature, got %d body=%s", rec.Code, rec.Body.String())
 	}
 }

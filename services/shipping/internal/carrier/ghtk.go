@@ -117,10 +117,7 @@ func NewGHTKAdapter(cfg GHTKConfig) *GHTKAdapter {
 	if labelBase == "" {
 		labelBase = DefaultLabelBaseURL
 	}
-	httpClient := cfg.HTTPClient
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 5 * time.Second}
-	}
+	httpClient := newNoRedirectHTTPClient(cfg.HTTPClient)
 	return &GHTKAdapter{
 		configuredMode: configuredMode,
 		baseURL:        baseURL,
@@ -199,7 +196,7 @@ func (g *GHTKAdapter) TestConnection(ctx context.Context, token string) error {
 		return err
 	}
 	if !resp.Success {
-		return &NonRetryableError{Err: fmt.Errorf("%w: ghtk test connection failed: %s", ErrInvalidCarrierToken, resp.Message)}
+		return &NonRetryableError{Err: fmt.Errorf("%w: ghtk test connection failed: %s", ErrInvalidCarrierToken, SanitizeErrorText(resp.Message, MaxErrorBodyBytes))}
 	}
 	return nil
 }
@@ -493,7 +490,7 @@ func (g *GHTKAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest, t
 	}
 	totalFee := resp.Fee.Fee + resp.Fee.InsuranceFee
 	if !resp.Success || totalFee <= 0 {
-		return nil, fmt.Errorf("ghtk fee api error: %s", resp.Message)
+		return nil, fmt.Errorf("ghtk fee api error: %s", SanitizeErrorText(resp.Message, MaxErrorBodyBytes))
 	}
 
 	_, days := routeZoneFee(req.FromProvinceCode, req.ToProvinceCode, 0, 0, 0)
@@ -634,8 +631,11 @@ func (g *GHTKAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentReq
 	if err := g.doRequestWithToken(ctx, http.MethodPost, "/services/shipment/order", payload, &resp, token); err != nil {
 		return nil, err
 	}
-	if !resp.Success || strings.TrimSpace(resp.Order.Label) == "" {
-		return nil, fmt.Errorf("ghtk create api error: %s", resp.Message)
+	if !resp.Success {
+		return nil, &NonRetryableError{Err: fmt.Errorf("ghtk create api error: %s", SanitizeErrorText(resp.Message, MaxErrorBodyBytes))}
+	}
+	if strings.TrimSpace(resp.Order.Label) == "" {
+		return nil, fmt.Errorf("ghtk create api returned empty label: %s", SanitizeErrorText(resp.Message, MaxErrorBodyBytes))
 	}
 
 	return &ShipmentResult{
@@ -666,7 +666,7 @@ func (g *GHTKAdapter) sandboxCancelShipment(ctx context.Context, trackingCode, t
 		if IsAlreadyCancelledMessage(resp.Message) {
 			return nil
 		}
-		return fmt.Errorf("ghtk cancel api error: %s", resp.Message)
+		return fmt.Errorf("ghtk cancel api error: %s", SanitizeErrorText(resp.Message, MaxErrorBodyBytes))
 	}
 	return nil
 }
@@ -690,7 +690,7 @@ func (g *GHTKAdapter) sandboxGetStatus(ctx context.Context, trackingCode, token 
 		return nil, err
 	}
 	if !resp.Success {
-		return nil, fmt.Errorf("ghtk status api error: %s", resp.Message)
+		return nil, fmt.Errorf("ghtk status api error: %s", SanitizeErrorText(resp.Message, MaxErrorBodyBytes))
 	}
 
 	rawStatus := parseGHTKRawStatus(resp.Order.Status)
@@ -781,13 +781,16 @@ func (g *GHTKAdapter) doRequestWithToken(ctx context.Context, method, path strin
 		return fmt.Errorf("read ghtk response: %w", err)
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return &NonRetryableError{Err: fmt.Errorf("%w: ghtk rejected request status=%d body=%s", ErrInvalidCarrierToken, resp.StatusCode, string(respBody))}
+		return &NonRetryableError{Err: fmt.Errorf("%w: ghtk auth/config rejected status=%d", ErrInvalidCarrierToken, resp.StatusCode)}
+	}
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return &NonRetryableError{Err: fmt.Errorf("ghtk unexpected redirect status=%d", resp.StatusCode)}
 	}
 	if resp.StatusCode == http.StatusRequestTimeout || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
 		return fmt.Errorf("ghtk transient error status=%d", resp.StatusCode)
 	}
 	if resp.StatusCode >= 400 && resp.StatusCode < 500 {
-		return &NonRetryableError{Err: fmt.Errorf("ghtk rejected request status=%d body=%s", resp.StatusCode, string(respBody))}
+		return &NonRetryableError{Err: fmt.Errorf("ghtk rejected request status=%d body=%s", resp.StatusCode, SanitizeErrorText(string(respBody), MaxErrorBodyBytes))}
 	}
 	if err := json.Unmarshal(respBody, dst); err != nil {
 		return fmt.Errorf("decode ghtk response: %w", err)

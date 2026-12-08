@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -25,7 +27,52 @@ const (
 
 	// DefaultLabelBaseURL is the fallback public label base URL when SHIPPING_LABEL_BASE_URL is unset.
 	DefaultLabelBaseURL = "http://localhost:8080/api/v1/shipping/labels"
+
+	// MaxErrorBodyBytes caps sanitized upstream carrier error bodies and job failure messages.
+	MaxErrorBodyBytes = 512
 )
+
+func noFollowRedirect(*http.Request, []*http.Request) error {
+	return http.ErrUseLastResponse
+}
+
+func newNoRedirectHTTPClient(base *http.Client) *http.Client {
+	if base == nil {
+		return &http.Client{
+			Timeout:       5 * time.Second,
+			CheckRedirect: noFollowRedirect,
+		}
+	}
+	cp := *base
+	cp.CheckRedirect = noFollowRedirect
+	return &cp
+}
+
+// SanitizeErrorText replaces ASCII control characters with spaces, trims whitespace,
+// and truncates UTF-8 safely to at most maxBytes bytes.
+func SanitizeErrorText(s string, maxBytes int) string {
+	if maxBytes <= 0 {
+		return ""
+	}
+	cleaned := strings.Map(func(r rune) rune {
+		if r == '\r' || r == '\n' || r == '\t' || r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s)
+	cleaned = strings.TrimSpace(cleaned)
+	if len(cleaned) <= maxBytes {
+		return cleaned
+	}
+	if maxBytes <= 3 {
+		return cleaned[:maxBytes]
+	}
+	limit := maxBytes - 3
+	for limit > 0 && !utf8.RuneStart(cleaned[limit]) {
+		limit--
+	}
+	return cleaned[:limit] + "..."
+}
 
 // ErrInvalidCarrierToken indicates a carrier rejected or could not accept the provided API token.
 var ErrInvalidCarrierToken = errors.New("invalid carrier API token")

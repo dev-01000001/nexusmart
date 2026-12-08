@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -195,13 +196,23 @@ func FallbackQuotesWithRates(req FeeRequest, rates []FallbackRate) []Quote {
 		baseWeight = 1000
 	}
 	weightSurcharge := weightFeeVND(req.WeightGrams, baseWeight, 500, chosen.ExtraFeeVNDPer500g)
+	baseFee := chosen.BaseFeeVND
+	if baseFee < 0 {
+		baseFee = 0
+	}
+	totalFee := weightSurcharge
+	if baseFee > math.MaxInt64-totalFee {
+		totalFee = math.MaxInt64
+	} else {
+		totalFee += baseFee
+	}
 	return []Quote{
 		{
 			CarrierCode:   CodeFallback,
 			CarrierName:   NameFallback,
 			ServiceCode:   "FALLBACK_STD",
 			ServiceName:   "Giao hàng tiêu chuẩn (tạm tính)",
-			FeeVND:        chosen.BaseFeeVND + weightSurcharge,
+			FeeVND:        totalFee,
 			EstimatedDays: days + 1,
 			IsFallback:    true,
 		},

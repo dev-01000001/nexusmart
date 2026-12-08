@@ -267,6 +267,7 @@ type Repository interface {
 	RecordRedelivery(ctx context.Context, shipmentID, buyerID string, maxRedelivery int32, preferredDate, note string) (*Shipment, error)
 	ApplyWebhookEvent(ctx context.Context, params WebhookUpdateParams) (*Shipment, WebhookUpdateOutcome, error)
 	ListActiveShipments(ctx context.Context, limit int, afterUpdatedAt *time.Time, afterID string) ([]Shipment, error)
+	ClaimActiveShipmentsForPoll(ctx context.Context, carrierCodes []string, limit int, staleBefore, polledAt time.Time) ([]Shipment, error)
 
 	GetActiveShipmentCreateJob(ctx context.Context, orderID, direction string) (*ShipmentCreateJob, error)
 	GetShipmentCreateJobByID(ctx context.Context, jobID string) (*ShipmentCreateJob, error)
@@ -970,6 +971,15 @@ const shipmentColumns = `
 	last_event_at, created_at, updated_at
 `
 
+const shipmentReturningColumns = `
+	s.id, s.order_id, s.order_code, s.shop_id, s.buyer_id, s.direction, s.return_request_id, s.redelivery_count,
+	s.carrier_code, s.service_code, s.tracking_code, s.label_url,
+	s.status, s.fee_vnd, s.cod_amount_vnd, s.weight_grams,
+	s.from_name, s.from_phone, s.from_street_address, s.from_province_code, s.from_ward_code,
+	s.to_name, s.to_phone, s.to_street_address, s.to_province_code, s.to_ward_code,
+	s.last_event_at, s.created_at, s.updated_at
+`
+
 func scanShipment(row pgx.Row) (*Shipment, error) {
 	var sh Shipment
 	err := row.Scan(
@@ -1477,7 +1487,8 @@ func (s *PGStore) ApplyWebhookEvent(ctx context.Context, params WebhookUpdatePar
 	}
 
 	if err := tx.QueryRow(ctx, `
-		SELECT COUNT(*) FROM shipment_events WHERE shipment_id = $1 AND status = 'failed'
+		SELECT COUNT(*) FROM shipment_events
+		WHERE shipment_id = $1 AND status = 'failed' AND raw_status <> 'redelivery_requested'
 	`, updated.ID).Scan(&updated.FailedAttempts); err != nil {
 		return nil, "", fmt.Errorf("count failed shipment_events: %w", err)
 	}
@@ -1545,6 +1556,92 @@ func (s *PGStore) ListActiveShipments(ctx context.Context, limit int, afterUpdat
 		out = append(out, *sh)
 	}
 	return out, rows.Err()
+}
+
+// ClaimActiveShipmentsForPoll atomically claims up to limit active non-terminal shipments
+// whose last_polled_at is NULL or older than staleBefore using FOR UPDATE SKIP LOCKED,
+// ordering oldest-polled first (NULLS FIRST) and stamping last_polled_at = polledAt so
+// stalled ticks rotate cleanly without starving later shipments or duplicating work across replicas.
+func (s *PGStore) ClaimActiveShipmentsForPoll(
+	ctx context.Context,
+	carrierCodes []string,
+	limit int,
+	staleBefore, polledAt time.Time,
+) ([]Shipment, error) {
+	if limit <= 0 {
+		limit = 4
+	}
+	if polledAt.IsZero() {
+		polledAt = time.Now().UTC()
+	}
+	if staleBefore.IsZero() {
+		staleBefore = polledAt
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin claim active shipments for poll tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var rows pgx.Rows
+	if len(carrierCodes) > 0 {
+		rows, err = tx.Query(ctx, `
+			WITH candidate AS (
+				SELECT id
+				FROM shipments
+				WHERE status IN ('created', 'picking', 'delivering', 'failed', 'returning')
+				  AND carrier_code = ANY($1::text[])
+				  AND (last_polled_at IS NULL OR last_polled_at < $2)
+				ORDER BY last_polled_at ASC NULLS FIRST, updated_at ASC, id ASC
+				LIMIT $3
+				FOR UPDATE SKIP LOCKED
+			)
+			UPDATE shipments s
+			SET last_polled_at = $4
+			FROM candidate c
+			WHERE s.id = c.id
+			RETURNING `+shipmentReturningColumns, carrierCodes, staleBefore, limit, polledAt)
+	} else {
+		rows, err = tx.Query(ctx, `
+			WITH candidate AS (
+				SELECT id
+				FROM shipments
+				WHERE status IN ('created', 'picking', 'delivering', 'failed', 'returning')
+				  AND (last_polled_at IS NULL OR last_polled_at < $1)
+				ORDER BY last_polled_at ASC NULLS FIRST, updated_at ASC, id ASC
+				LIMIT $2
+				FOR UPDATE SKIP LOCKED
+			)
+			UPDATE shipments s
+			SET last_polled_at = $3
+			FROM candidate c
+			WHERE s.id = c.id
+			RETURNING `+shipmentReturningColumns, staleBefore, limit, polledAt)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("claim active shipments for poll: %w", err)
+	}
+
+	var out []Shipment
+	for rows.Next() {
+		sh, scanErr := scanShipment(rows)
+		if scanErr != nil {
+			rows.Close()
+			return nil, fmt.Errorf("scan claimed active shipment: %w", scanErr)
+		}
+		out = append(out, *sh)
+	}
+	if rowsErr := rows.Err(); rowsErr != nil {
+		rows.Close()
+		return nil, fmt.Errorf("iterate claimed active shipments: %w", rowsErr)
+	}
+	rows.Close()
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit claim active shipments for poll tx: %w", err)
+	}
+	return out, nil
 }
 
 // GetShopShippingSettings fetches a shop's persisted shipping configuration (UC-SHIP06).

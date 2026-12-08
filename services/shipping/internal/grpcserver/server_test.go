@@ -379,6 +379,9 @@ func (r *stubRepo) ApplyWebhookEvent(_ context.Context, _ store.WebhookUpdatePar
 func (r *stubRepo) ListActiveShipments(_ context.Context, _ int, _ *time.Time, _ string) ([]store.Shipment, error) {
 	return nil, nil
 }
+func (r *stubRepo) ClaimActiveShipmentsForPoll(_ context.Context, _ []string, _ int, _, _ time.Time) ([]store.Shipment, error) {
+	return nil, nil
+}
 func (r *stubRepo) GetShopShippingSettings(_ context.Context, shopID string) (*store.ShopShippingSettings, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"sort"
@@ -27,6 +28,7 @@ type pollerMemRepo struct {
 	byTracking  map[string]*store.Shipment
 	events      map[string][]store.ShipmentEvent
 	webhookSeen map[string]bool
+	lastPolled  map[string]time.Time
 	outbox      []store.OutboxEvent
 }
 
@@ -36,6 +38,7 @@ func newPollerMemRepo() *pollerMemRepo {
 		byTracking:  make(map[string]*store.Shipment),
 		events:      make(map[string][]store.ShipmentEvent),
 		webhookSeen: make(map[string]bool),
+		lastPolled:  make(map[string]time.Time),
 	}
 }
 
@@ -182,7 +185,7 @@ func (m *pollerMemRepo) ApplyWebhookEvent(_ context.Context, params store.Webhoo
 	})
 	var failedAttempts int32
 	for _, ev := range m.events[sh.ID] {
-		if ev.Status == carrier.StatusFailed {
+		if ev.Status == carrier.StatusFailed && ev.RawStatus != "redelivery_requested" {
 			failedAttempts++
 		}
 	}
@@ -228,6 +231,51 @@ func (m *pollerMemRepo) ListActiveShipments(_ context.Context, limit int, afterU
 		active = active[:limit]
 	}
 	return active, nil
+}
+func (m *pollerMemRepo) ClaimActiveShipmentsForPoll(_ context.Context, carrierCodes []string, limit int, staleBefore, polledAt time.Time) ([]store.Shipment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if limit <= 0 {
+		limit = 4
+	}
+	allowed := make(map[string]bool, len(carrierCodes))
+	for _, c := range carrierCodes {
+		allowed[strings.ToLower(strings.TrimSpace(c))] = true
+	}
+	var candidates []store.Shipment
+	for _, sh := range m.shipments {
+		if carrier.IsTerminalStatus(sh.Status) {
+			continue
+		}
+		if len(allowed) > 0 && !allowed[strings.ToLower(sh.CarrierCode)] {
+			continue
+		}
+		if last, ok := m.lastPolled[sh.ID]; ok && !last.Before(staleBefore) {
+			continue
+		}
+		candidates = append(candidates, *sh)
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		ti, oki := m.lastPolled[candidates[i].ID]
+		tj, okj := m.lastPolled[candidates[j].ID]
+		if oki != okj {
+			return !oki // NULLS FIRST
+		}
+		if oki && !ti.Equal(tj) {
+			return ti.Before(tj)
+		}
+		if !candidates[i].UpdatedAt.Equal(candidates[j].UpdatedAt) {
+			return candidates[i].UpdatedAt.Before(candidates[j].UpdatedAt)
+		}
+		return candidates[i].ID < candidates[j].ID
+	})
+	if len(candidates) > limit {
+		candidates = candidates[:limit]
+	}
+	for _, sh := range candidates {
+		m.lastPolled[sh.ID] = polledAt
+	}
+	return candidates, nil
 }
 func (m *pollerMemRepo) GetActiveShipmentCreateJob(_ context.Context, _, _ string) (*store.ShipmentCreateJob, error) {
 	return nil, store.ErrNotFound
@@ -459,4 +507,140 @@ func TestPollerRunCatchesMissedWebhooksIdempotentlyAndIsolatesErrors(t *testing.
 	if !foundReturnPayload {
 		t.Fatalf("expected shipment.updated outbox payload with direction=RETURN & return_request_id=ret-poll-1")
 	}
+}
+
+func TestPollerBoundedConcurrencyPerShipmentTimeoutAndZeroStarvation(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	t.Run("bounded concurrency (<=4) and per-shipment timeout isolates hanging carrier call", func(t *testing.T) {
+		repo := newPollerMemRepo()
+		var (
+			inFlight     atomic.Int32
+			maxInFlight  atomic.Int32
+			polledMu     sync.Mutex
+			polledCodes  = make(map[string]int)
+			hangTimedOut atomic.Bool
+		)
+
+		live := &fakeLiveCarrier{
+			code: carrier.CodeGHN,
+			statusFn: func(ctx context.Context, tracking string) (*carrier.TrackingStatus, error) {
+				cur := inFlight.Add(1)
+				for {
+					prev := maxInFlight.Load()
+					if cur <= prev || maxInFlight.CompareAndSwap(prev, cur) {
+						break
+					}
+				}
+				defer inFlight.Add(-1)
+
+				polledMu.Lock()
+				polledCodes[tracking]++
+				polledMu.Unlock()
+
+				if tracking == "LIVE-ord-hang" {
+					<-ctx.Done()
+					hangTimedOut.Store(true)
+					return nil, ctx.Err()
+				}
+				time.Sleep(15 * time.Millisecond)
+				return &carrier.TrackingStatus{
+					TrackingCode: tracking,
+					Status:       carrier.StatusDelivering,
+					RawStatus:    "delivering",
+					OccurredAt:   time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC),
+					Changed:      true,
+				}, nil
+			},
+		}
+
+		agg := carrier.NewAggregator(logger, live)
+		svc := service.NewShippingService(repo, agg, nil, nil, logger)
+		svc.SetPollConfig(4, 45*time.Millisecond)
+
+		// Create 1 hanging shipment + 11 fast shipments.
+		if _, _, err := svc.CreateShipment(context.Background(), service.CreateShipmentInput{
+			OrderID: "ord-hang", ShopID: "shop-1", CarrierCode: carrier.CodeGHN,
+		}); err != nil {
+			t.Fatalf("create hang shipment: %v", err)
+		}
+		for i := 0; i < 11; i++ {
+			if _, _, err := svc.CreateShipment(context.Background(), service.CreateShipmentInput{
+				OrderID: fmt.Sprintf("ord-fast-%02d", i), ShopID: "shop-1", CarrierCode: carrier.CodeGHN,
+			}); err != nil {
+				t.Fatalf("create fast shipment %d: %v", i, err)
+			}
+		}
+
+		tickCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := svc.PollActiveShipments(tickCtx); err != nil {
+			t.Fatalf("PollActiveShipments failed: %v", err)
+		}
+
+		if !hangTimedOut.Load() {
+			t.Fatalf("expected hanging shipment to be aborted by per-shipment timeout")
+		}
+		if got := maxInFlight.Load(); got < 2 || got > 4 {
+			t.Fatalf("expected concurrent polling bounded to 2..4 workers, got maxInFlight=%d", got)
+		}
+		for i := 0; i < 11; i++ {
+			sh, _, err := svc.GetShipment(context.Background(), fmt.Sprintf("ord-fast-%02d", i), "", store.DirectionForward)
+			if err != nil || sh.Status != carrier.StatusDelivering {
+				t.Fatalf("fast shipment %d not updated to delivering: sh=%+v err=%v", i, sh, err)
+			}
+		}
+	})
+
+	t.Run("timed-out ticks rotate oldest-polled-first so later shipments are never starved", func(t *testing.T) {
+		repo := newPollerMemRepo()
+		var (
+			polledMu    sync.Mutex
+			polledCodes = make(map[string]int)
+		)
+
+		live := &fakeLiveCarrier{
+			code: carrier.CodeGHN,
+			statusFn: func(ctx context.Context, tracking string) (*carrier.TrackingStatus, error) {
+				polledMu.Lock()
+				polledCodes[tracking]++
+				polledMu.Unlock()
+				select {
+				case <-time.After(40 * time.Millisecond):
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
+				// Unchanged status so updated_at never changes!
+				return &carrier.TrackingStatus{TrackingCode: tracking, Changed: false}, nil
+			},
+		}
+
+		agg := carrier.NewAggregator(logger, live)
+		svc := service.NewShippingService(repo, agg, nil, nil, logger)
+		svc.SetPollConfig(4, 200*time.Millisecond)
+
+		const totalShipments = 10
+		for i := 0; i < totalShipments; i++ {
+			if _, _, err := svc.CreateShipment(context.Background(), service.CreateShipmentInput{
+				OrderID: fmt.Sprintf("ord-rot-%02d", i), ShopID: "shop-1", CarrierCode: carrier.CodeGHN,
+			}); err != nil {
+				t.Fatalf("create shipment %d: %v", i, err)
+			}
+		}
+
+		// Each tick only has budget (~60ms) for ~1 batch of 4 shipments before DeadlineExceeded.
+		// Across 4 ticks, all 10 unchanged shipments MUST be visited without head-of-line starvation.
+		for tick := 0; tick < 4; tick++ {
+			tickCtx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+			_ = svc.PollActiveShipments(tickCtx)
+			cancel()
+		}
+
+		polledMu.Lock()
+		visited := len(polledCodes)
+		polledMu.Unlock()
+		if visited != totalShipments {
+			t.Fatalf("starvation detected: only %d/%d shipments polled across timed-out ticks (polled=%v)", visited, totalShipments, polledCodes)
+		}
+	})
 }

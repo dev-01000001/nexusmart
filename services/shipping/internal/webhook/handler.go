@@ -64,18 +64,22 @@ func NewHandler(secret string, svc *service.ShippingService, logger *slog.Logger
 	}
 }
 
-// Sign computes lowercase hex HMAC-SHA256 for body using secret.
-func Sign(secret string, body []byte) string {
+// Sign computes lowercase hex HMAC-SHA256 over "{timestamp}.{body}" using secret.
+func Sign(secret, timestamp string, body []byte) string {
+	ts := strings.TrimSpace(timestamp)
 	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write([]byte(ts))
+	_, _ = mac.Write([]byte("."))
 	_, _ = mac.Write(body)
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// VerifySignature performs constant-time HMAC-SHA256 verification.
-func VerifySignature(secret []byte, body []byte, provided string) bool {
+// VerifySignature performs constant-time HMAC-SHA256 verification bound to "{timestamp}.{body}".
+func VerifySignature(secret []byte, timestamp string, body []byte, provided string) bool {
+	ts := strings.TrimSpace(timestamp)
 	provided = strings.TrimSpace(strings.ToLower(provided))
 	provided = strings.TrimPrefix(provided, "sha256=")
-	if provided == "" || len(secret) == 0 {
+	if ts == "" || provided == "" || len(secret) == 0 {
 		return false
 	}
 	providedBytes, err := hex.DecodeString(provided)
@@ -83,6 +87,8 @@ func VerifySignature(secret []byte, body []byte, provided string) bool {
 		return false
 	}
 	mac := hmac.New(sha256.New, secret)
+	_, _ = mac.Write([]byte(ts))
+	_, _ = mac.Write([]byte("."))
 	_, _ = mac.Write(body)
 	expected := mac.Sum(nil)
 	return hmac.Equal(expected, providedBytes)
@@ -99,17 +105,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sig := r.Header.Get("X-Signature")
-	if !VerifySignature(h.secret, rawBody, sig) {
-		h.logger.WarnContext(ctx, "rejected shipping webhook with invalid signature",
-			slog.String("carrier", carrierCode),
-			slog.Bool("signature_present", sig != ""),
-		)
-		h.writeError(w, r, http.StatusUnauthorized, "INVALID_SIGNATURE", "invalid or missing webhook signature")
-		return
-	}
-
-	// Mandatory replay protection via X-Timestamp (Unix seconds, <= 5m skew).
+	// Mandatory replay protection via X-Timestamp (Unix seconds, <= 5m skew) verified before HMAC.
 	tsHeader := strings.TrimSpace(r.Header.Get("X-Timestamp"))
 	if tsHeader == "" {
 		h.writeError(w, r, http.StatusUnauthorized, "INVALID_TIMESTAMP", "missing X-Timestamp header")
@@ -127,6 +123,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			slog.Float64("skew_seconds", skew),
 		)
 		h.writeError(w, r, http.StatusUnauthorized, "STALE_TIMESTAMP", "webhook timestamp outside allowed window")
+		return
+	}
+
+	sig := r.Header.Get("X-Signature")
+	if !VerifySignature(h.secret, tsHeader, rawBody, sig) {
+		h.logger.WarnContext(ctx, "rejected shipping webhook with invalid signature",
+			slog.String("carrier", carrierCode),
+			slog.Bool("signature_present", sig != ""),
+		)
+		h.writeError(w, r, http.StatusUnauthorized, "INVALID_SIGNATURE", "invalid or missing webhook signature")
 		return
 	}
 
