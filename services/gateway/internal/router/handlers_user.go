@@ -573,17 +573,23 @@ func (h *handler) handleResendOTP(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Email string `json:"email"`
+		Email    string `json:"email"`
+		SiteHost string `json:"site_host"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
 		return
 	}
+	siteHost := strings.TrimSpace(body.SiteHost)
+	if siteHost == "" {
+		siteHost = strings.TrimSpace(r.Header.Get("X-Site-Host"))
+	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
 	resp, err := h.clients.User.ForgotPassword(ctx, &userv1.ForgotPasswordRequest{
-		Email: body.Email,
+		Email:    body.Email,
+		SiteHost: siteHost,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

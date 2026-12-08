@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/url"
@@ -90,6 +91,50 @@ func (c SiteLinkConfig) siteOrderURL(host, orderID string) string {
 // siteOrdersListURL builds "<scheme>://<host>[:port]/orders" for checkout-group payment notices.
 func (c SiteLinkConfig) siteOrdersListURL(host string) string {
 	return c.sitePathURL(host, strings.TrimSuffix(siteOrderPath, "/"), "")
+}
+
+// isVerifiedPlatformSiteHost checks that host is a single-label shop subdomain under c.RootDomain
+// ("<subdomain>.<RootDomain>"). Arbitrary external hosts, the bare root domain, multi-level hosts,
+// and malformed/URI-like values are rejected so password-reset emails can never point to an
+// untrusted host.
+func (c SiteLinkConfig) isVerifiedPlatformSiteHost(host string) (string, bool) {
+	root := strings.Trim(strings.ToLower(strings.TrimSpace(c.RootDomain)), ".")
+	if root == "" {
+		return "", false
+	}
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "" || strings.ContainsAny(h, "/?#@\\") {
+		return "", false
+	}
+	if splitHost, _, err := net.SplitHostPort(h); err == nil {
+		h = splitHost
+	}
+	h = strings.TrimSuffix(h, ".")
+	suffix := "." + root
+	if !strings.HasSuffix(h, suffix) {
+		return "", false
+	}
+	sub := strings.TrimSuffix(h, suffix)
+	if !subdomainLabelPattern.MatchString(sub) {
+		return "", false
+	}
+	full := c.platformHost(sub)
+	if full == "" {
+		return "", false
+	}
+	return full, true
+}
+
+// resetPasswordURL builds the password-reset link on siteHost when siteHost is a verified
+// platform site host (<subdomain>.<RootDomain>), falling back to webBaseURL otherwise (UC-B11).
+func (c SiteLinkConfig) resetPasswordURL(siteHost, webBaseURL, token string) string {
+	escaped := url.QueryEscape(strings.TrimSpace(token))
+	if host, ok := c.isVerifiedPlatformSiteHost(siteHost); ok {
+		if base := c.sitePathURL(host, "/reset-password", ""); base != "" {
+			return base + "?token=" + escaped
+		}
+	}
+	return fmt.Sprintf("%s/reset-password?token=%s", strings.TrimRight(webBaseURL, "/"), escaped)
 }
 
 func (c SiteLinkConfig) sitePathURL(host, basePath, orderID string) string {

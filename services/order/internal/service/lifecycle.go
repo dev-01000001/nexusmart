@@ -1360,6 +1360,15 @@ func (s *OrderService) retryPaymentByMethod(
 					}
 					return nil
 				}
+				if allGroupOrdersConfirmedSucceeded(aggs, lockedGroup.PaymentID) {
+					retryOut = &retryPaymentOutcome{
+						CheckoutGroupID: lockedGroup.ID,
+						PaymentID:       lockedGroup.PaymentID,
+						PaymentMethod:   committedMethod,
+						Orders:          aggs,
+					}
+					return nil
+				}
 				_, _, exp, vErr := validateRetryableGroupOrders(aggs, lockedGroup.PaymentID, lockedGroup.PaymentExpiresAt, now)
 				if vErr != nil {
 					return vErr
@@ -1509,8 +1518,10 @@ func (s *OrderService) retryPaymentByMethod(
 				if probedPay != nil &&
 					strings.TrimSpace(probedPay.GetPaymentId()) != "" &&
 					probedPay.GetPaymentId() != paymentID &&
-					(probedPay.GetStatus() == paymentv1.PaymentStatus_PAYMENT_STATUS_PENDING ||
-						probedPay.GetStatus() == paymentv1.PaymentStatus_PAYMENT_STATUS_SUCCEEDED) {
+					((probedPay.GetStatus() == paymentv1.PaymentStatus_PAYMENT_STATUS_PENDING &&
+						probedPay.GetMethod() == payProtoMethod) ||
+						(probedPay.GetStatus() == paymentv1.PaymentStatus_PAYMENT_STATUS_SUCCEEDED &&
+							probedPay.GetMethod() != paymentv1.PaymentMethod_PAYMENT_METHOD_UNSPECIFIED)) {
 					payResp = &paymentv1.CreatePaymentResponse{Payment: probedPay}
 					pErr = nil
 				}
@@ -1539,8 +1550,37 @@ func (s *OrderService) retryPaymentByMethod(
 		}
 		newPaymentStatus := paymentStatusToString(newPay.GetStatus(), "PENDING")
 
+		effectiveTargetMethod := plan.TargetMethod
+		effectiveSwitchedToCOD := plan.SwitchedToCOD
+		effectiveOrderFees := plan.StoreOrderFees
+		if recoveredSucceeded {
+			actualMethod, ok := paymentMethodFromProto(newPay.GetMethod())
+			if !ok {
+				return status.Errorf(codes.Internal, "recovered payment %s has unsupported method %s", newPaymentID, newPay.GetMethod().String())
+			}
+			if actualMethod != effectiveTargetMethod {
+				actualFeeBPS, actualFeeErr := s.lookupPaymentFeeBPS(ctx, actualMethod, now)
+				if actualFeeErr != nil {
+					return actualFeeErr
+				}
+				recomputedFees := make([]store.RetryOrderFeeSpec, 0, len(aggs))
+				for _, agg := range aggs {
+					ord := agg.Order
+					sellerRevenue := computeSellerRevenue(ord)
+					recomputedFees = append(recomputedFees, store.RetryOrderFeeSpec{
+						OrderID:       ord.ID,
+						PaymentFeeVND: ComputePaymentFeeVND(sellerRevenue, ord.CommissionVND, ord.TotalPayableVND, actualFeeBPS),
+						PaymentFeeBPS: actualFeeBPS,
+					})
+				}
+				effectiveTargetMethod = actualMethod
+				effectiveSwitchedToCOD = statemachine.IsCODMethod(actualMethod)
+				effectiveOrderFees = recomputedFees
+			}
+		}
+
 		var finalExpiresAt *time.Time
-		if !plan.SwitchedToCOD && !recoveredSucceeded && plan.ExpiresAt != nil {
+		if !effectiveSwitchedToCOD && !recoveredSucceeded && plan.ExpiresAt != nil {
 			exp := *plan.ExpiresAt
 			// F5: Never allow PaymentService response to extend the original checkout group expiry.
 			if newPay.GetExpiresAt() != nil {
@@ -1561,7 +1601,7 @@ func (s *OrderService) retryPaymentByMethod(
 		defer dbCancel()
 
 		payURL := ""
-		if !plan.SwitchedToCOD && !recoveredSucceeded {
+		if !effectiveSwitchedToCOD && !recoveredSucceeded {
 			payURL = newPay.GetPayUrl()
 		}
 
@@ -1569,16 +1609,16 @@ func (s *OrderService) retryPaymentByMethod(
 		retryUpdateParams := store.RetryPaymentUpdateParams{
 			CheckoutGroupID:         lockedGroup.ID,
 			ExpectedPaymentID:       paymentID,
-			TargetMethod:            plan.TargetMethod,
+			TargetMethod:            effectiveTargetMethod,
 			NewPaymentID:            newPaymentID,
 			PaymentStatus:           newPaymentStatus,
 			QRURL:                   newPay.GetQrUrl(),
 			QRCode:                  newPay.GetQrCode(),
 			PayURL:                  payURL,
 			PaymentExpiresAt:        finalExpiresAt,
-			SwitchToCOD:             plan.SwitchedToCOD,
+			SwitchToCOD:             effectiveSwitchedToCOD,
 			ConfirmPaymentSucceeded: recoveredSucceeded,
-			OrderFees:               plan.StoreOrderFees,
+			OrderFees:               effectiveOrderFees,
 			ActorID:                 caller.UserID,
 			ActorRole:               fallbackStr(caller.Role, "buyer"),
 			TraceID:                 traceID,
@@ -1642,12 +1682,12 @@ func (s *OrderService) retryPaymentByMethod(
 			updatedAggs = aggs
 		}
 
-		needsStockConfirm = plan.SwitchedToCOD || recoveredSucceeded
+		needsStockConfirm = effectiveSwitchedToCOD || recoveredSucceeded
 		retryOut = &retryPaymentOutcome{
 			CheckoutGroupID:  lockedGroup.ID,
 			PaymentID:        newPaymentID,
-			PaymentMethod:    plan.TargetMethod,
-			SwitchedToCOD:    plan.SwitchedToCOD,
+			PaymentMethod:    effectiveTargetMethod,
+			SwitchedToCOD:    effectiveSwitchedToCOD,
 			PayURL:           payURL,
 			PaymentExpiresAt: finalExpiresAt,
 			Orders:           updatedAggs,
@@ -1720,6 +1760,24 @@ func validateRetryableGroupOrders(
 		totalPayableVND += ord.TotalPayableVND
 	}
 	return allocs, totalPayableVND, lastExp, nil
+}
+
+func allGroupOrdersConfirmedSucceeded(aggs []store.OrderAggregate, paymentID string) bool {
+	if len(aggs) == 0 || strings.TrimSpace(paymentID) == "" {
+		return false
+	}
+	for _, agg := range aggs {
+		if agg.Order.PaymentID != paymentID {
+			return false
+		}
+		if statemachine.StringToStatus(agg.Order.Status) != orderv1.OrderStatus_ORDER_STATUS_CONFIRMED {
+			return false
+		}
+		if !strings.EqualFold(strings.TrimSpace(agg.Order.PaymentStatus), "SUCCEEDED") {
+			return false
+		}
+	}
+	return true
 }
 
 func groupHasFlashSale(aggs []store.OrderAggregate) bool {

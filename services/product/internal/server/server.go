@@ -1673,25 +1673,31 @@ func (s *Server) ListProducts(ctx context.Context, req *productv1.ListProductsRe
 		}
 	}
 
+	minRatingX100 := req.GetMinRatingX100()
+	if minRatingX100 < 0 || minRatingX100 > 500 {
+		return nil, status.Error(codes.InvalidArgument, "min_rating_x100 must be between 0 and 500")
+	}
+
 	offset, err := safePaginationOffset(page, pageSize)
 	if err != nil {
 		return nil, err
 	}
 
 	filter := store.ListProductsFilter{
-		CategoryID:   strings.TrimSpace(req.GetCategoryId()),
-		Keyword:      strings.TrimSpace(req.GetKeyword()),
-		MatchSKUCode: matchSKUCode,
-		ShopID:       shopID,
-		Status:       statusFilter,
-		PublicOnly:   publicOnly,
-		LowStock:     req.GetLowStock() && !publicOnly,
-		MinPriceVND:  req.GetMinPriceVnd(),
-		MaxPriceVND:  req.GetMaxPriceVnd(),
-		SKUIDs:       skuIDs,
-		SortBy:       normalizeSortBy(req.GetSortBy()),
-		Limit:        pageSize,
-		Offset:       offset,
+		CategoryID:    strings.TrimSpace(req.GetCategoryId()),
+		Keyword:       strings.TrimSpace(req.GetKeyword()),
+		MatchSKUCode:  matchSKUCode,
+		ShopID:        shopID,
+		Status:        statusFilter,
+		PublicOnly:    publicOnly,
+		LowStock:      req.GetLowStock() && !publicOnly,
+		MinPriceVND:   req.GetMinPriceVnd(),
+		MaxPriceVND:   req.GetMaxPriceVnd(),
+		MinRatingX100: minRatingX100,
+		SKUIDs:        skuIDs,
+		SortBy:        normalizeSortBy(req.GetSortBy()),
+		Limit:         pageSize,
+		Offset:        offset,
 	}
 
 	prods, total, err := s.store.ListProducts(ctx, filter)
@@ -3100,6 +3106,8 @@ func normalizeSortBy(sortBy string) string {
 		return "price_asc"
 	case "price_desc":
 		return "price_desc"
+	case "rating_desc", "rating-desc":
+		return "rating_desc"
 	case "name_asc":
 		return "name_asc"
 	case "oldest", "created_at_asc":

@@ -371,6 +371,13 @@ WHERE p.deleted_at IS NULL
         AND (sqlc.arg(min_price_vnd)::bigint <= 0 OR s.price_vnd >= sqlc.arg(min_price_vnd)::bigint)
         AND (sqlc.arg(max_price_vnd)::bigint <= 0 OR s.price_vnd <= sqlc.arg(max_price_vnd)::bigint)
     )
+  )
+  AND (
+    sqlc.arg(min_rating_x100)::int <= 0
+    OR (
+      p.review_count > 0
+      AND LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) >= sqlc.arg(min_rating_x100)::int
+    )
   );
 
 -- name: ListProductsFiltered :many
@@ -427,9 +434,20 @@ WHERE p.deleted_at IS NULL
         AND (sqlc.arg(max_price_vnd)::bigint <= 0 OR s.price_vnd <= sqlc.arg(max_price_vnd)::bigint)
     )
   )
+  AND (
+    sqlc.arg(min_rating_x100)::int <= 0
+    OR (
+      p.review_count > 0
+      AND LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) >= sqlc.arg(min_rating_x100)::int
+    )
+  )
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN p.min_price_vnd END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'price_desc' THEN p.max_price_vnd END DESC,
+  CASE WHEN sqlc.arg(sort_by)::text = 'rating_desc' THEN
+    CASE WHEN p.review_count > 0 THEN LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) ELSE 0 END
+  END DESC,
+  CASE WHEN sqlc.arg(sort_by)::text = 'rating_desc' THEN p.review_count END DESC,
   CASE WHEN sqlc.arg(sort_by)::text = 'name_asc' THEN p.name END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'oldest' THEN p.created_at END ASC,
   p.created_at DESC,
@@ -472,6 +490,13 @@ WHERE p.deleted_at IS NULL
         AND (sqlc.arg(min_price_vnd)::bigint <= 0 OR s.price_vnd >= sqlc.arg(min_price_vnd)::bigint)
         AND (sqlc.arg(max_price_vnd)::bigint <= 0 OR s.price_vnd <= sqlc.arg(max_price_vnd)::bigint)
     )
+  )
+  AND (
+    sqlc.arg(min_rating_x100)::int <= 0
+    OR (
+      p.review_count > 0
+      AND LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) >= sqlc.arg(min_rating_x100)::int
+    )
   );
 
 -- name: ListProductsBySKUIDs :many
@@ -512,9 +537,20 @@ WHERE p.deleted_at IS NULL
         AND (sqlc.arg(max_price_vnd)::bigint <= 0 OR s.price_vnd <= sqlc.arg(max_price_vnd)::bigint)
     )
   )
+  AND (
+    sqlc.arg(min_rating_x100)::int <= 0
+    OR (
+      p.review_count > 0
+      AND LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) >= sqlc.arg(min_rating_x100)::int
+    )
+  )
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN p.min_price_vnd END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'price_desc' THEN p.max_price_vnd END DESC,
+  CASE WHEN sqlc.arg(sort_by)::text = 'rating_desc' THEN
+    CASE WHEN p.review_count > 0 THEN LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) ELSE 0 END
+  END DESC,
+  CASE WHEN sqlc.arg(sort_by)::text = 'rating_desc' THEN p.review_count END DESC,
   CASE WHEN sqlc.arg(sort_by)::text = 'name_asc' THEN p.name END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'oldest' THEN p.created_at END ASC,
   p.created_at DESC,

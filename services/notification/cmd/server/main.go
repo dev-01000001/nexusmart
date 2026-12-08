@@ -101,16 +101,18 @@ func run() error {
 	}
 
 	var userResolver userclient.Resolver
+	siteLinkCfg := service.SiteLinkConfig{
+		Scheme:     cfg.SiteURLScheme,
+		Port:       cfg.SiteURLPort,
+		RootDomain: cfg.SiteRootDomain,
+	}
 	var svcOpts []service.Option
 	if uc, ucErr := userclient.New(cfg.UserGRPCAddr, cfg.ServiceName, svcMgr); ucErr == nil {
 		userResolver = uc
-		svcOpts = append(svcOpts, service.WithSiteLinks(uc, service.SiteLinkConfig{
-			Scheme:     cfg.SiteURLScheme,
-			Port:       cfg.SiteURLPort,
-			RootDomain: cfg.SiteRootDomain,
-		}))
+		svcOpts = append(svcOpts, service.WithSiteLinks(uc, siteLinkCfg))
 		defer func() { _ = uc.Close() }()
 	} else {
+		svcOpts = append(svcOpts, service.WithSiteLinks(nil, siteLinkCfg))
 		log.Warn("user gRPC client unavailable; relying on event payload emails", slog.String("error", ucErr.Error()))
 	}
 

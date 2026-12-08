@@ -498,6 +498,8 @@ func normalizeProductSortQuery(s string) string {
 		return "price_asc"
 	case "price-desc":
 		return "price_desc"
+	case "rating-desc", "rating_desc":
+		return "rating_desc"
 	case "name-asc":
 		return "name_asc"
 	default:
@@ -586,6 +588,16 @@ func (h *handler) handleListProducts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var minRatingX100 int32
+	if rawMinRating := strings.TrimSpace(q.Get("min_rating_x100")); rawMinRating != "" {
+		parsed, parseErr := strconv.ParseInt(rawMinRating, 10, 32)
+		if parseErr != nil || parsed < 0 || parsed > 500 {
+			httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "min_rating_x100 must be an integer between 0 and 500")
+			return
+		}
+		minRatingX100 = int32(parsed)
+	}
+
 	requestedStatus := parseProductStatus(q.Get("status"))
 	if requestedStatus != productv1.ProductStatus_PRODUCT_STATUS_UNSPECIFIED && !isPublicProductStatus(requestedStatus) {
 		writeEmptyProductPage(w, page, pageSize)
@@ -642,16 +654,17 @@ func (h *handler) handleListProducts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := h.clients.Product.ListProducts(ctx, &productv1.ListProductsRequest{
-		CategoryId:  categoryID,
-		Keyword:     q.Get("keyword"),
-		ShopId:      shopID,
-		Status:      requestedStatus,
-		MinPriceVnd: httpx.ParseInt64Query(r, "min_price_vnd", 0),
-		MaxPriceVnd: httpx.ParseInt64Query(r, "max_price_vnd", 0),
-		SortBy:      normalizeProductSortQuery(q.Get("sort_by")),
-		Page:        page,
-		PageSize:    pageSize,
-		SkuIds:      skuIDs,
+		CategoryId:    categoryID,
+		Keyword:       q.Get("keyword"),
+		ShopId:        shopID,
+		Status:        requestedStatus,
+		MinPriceVnd:   httpx.ParseInt64Query(r, "min_price_vnd", 0),
+		MaxPriceVnd:   httpx.ParseInt64Query(r, "max_price_vnd", 0),
+		MinRatingX100: minRatingX100,
+		SortBy:        normalizeProductSortQuery(q.Get("sort_by")),
+		Page:          page,
+		PageSize:      pageSize,
+		SkuIds:        skuIDs,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

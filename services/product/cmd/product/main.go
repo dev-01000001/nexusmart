@@ -88,18 +88,9 @@ func run(serviceName string, log *slog.Logger) error {
 		return fmt.Errorf("init user JWT verifier: %w", err)
 	}
 
-	var svcMgr *auth.Manager
-	if serviceJWTPrivateKey != "" {
-		svcMgr, err = auth.NewServiceManager("product-service", serviceJWTPrivateKey, servicePublicJWKS, auth.ServiceTokenTTL, allowDevKeys)
-		if err != nil {
-			return fmt.Errorf("init service JWT manager: %w", err)
-		}
-	} else {
-		svcMgr, err = auth.NewServiceVerifier(servicePublicJWKS, allowDevKeys)
-		if err != nil {
-			return fmt.Errorf("init service JWT verifier: %w", err)
-		}
-		log.Warn("SERVICE_JWT_PRIVATE_KEY not set; product-service cannot sign internal service tokens for RecordShopViolation")
+	svcMgr, err := auth.NewServiceManager("product-service", serviceJWTPrivateKey, servicePublicJWKS, auth.ServiceTokenTTL, allowDevKeys)
+	if err != nil {
+		return fmt.Errorf("init service JWT manager: %w", err)
 	}
 	if err := auth.CheckDisjointKids(jwtMgr, svcMgr); err != nil {
 		return fmt.Errorf("validate JWT key separation: %w", err)

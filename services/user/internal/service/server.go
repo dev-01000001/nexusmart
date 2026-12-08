@@ -20,6 +20,7 @@ import (
 	"github.com/nexusmart/core/services/user/internal/events"
 	"github.com/nexusmart/core/services/user/internal/password"
 	"github.com/nexusmart/core/services/user/internal/security"
+	"github.com/nexusmart/core/services/user/internal/site"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -186,6 +187,32 @@ func NewServer(
 	}
 }
 
+type activeOTPChecker interface {
+	HasActiveOTP(ctx context.Context, email string) (bool, error)
+}
+
+var _ activeOTPChecker = (*security.RedisStore)(nil)
+
+func (s *Server) isPendingSignupReclaimable(ctx context.Context, existing db.User) (bool, error) {
+	if existing.Status != StatusPendingVerification || existing.CreatedAt.IsZero() || s.now().Sub(existing.CreatedAt) < s.opts.OTPTTL {
+		return false, nil
+	}
+	if checker, ok := s.sec.(activeOTPChecker); ok {
+		active, err := checker.HasActiveOTP(ctx, normalizeEmail(existing.Email))
+		if err != nil {
+			s.log.ErrorContext(ctx, "register: failed to check active otp for pending user",
+				slog.String("user_id", existing.ID),
+				slog.String("error", err.Error()),
+			)
+			return false, status.Error(codes.Unavailable, "registration service temporarily unavailable")
+		}
+		if active {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
 func (s *Server) now() time.Time {
 	if s.opts.Now != nil {
 		return s.opts.Now().UTC()
@@ -325,9 +352,13 @@ func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*us
 	}
 
 	if existing, err := s.store.GetUserByEmail(ctx, email); err == nil {
-		// SECURITY (H-04): Reclaim expired unverified PENDING_VERIFICATION signups so abandoned
-		// or squatted registrations cannot permanently lock out the legitimate email owner.
-		if existing.Status == StatusPendingVerification && !existing.CreatedAt.IsZero() && s.now().Sub(existing.CreatedAt) >= s.opts.OTPTTL {
+		// SECURITY (H-04): Reclaim expired unverified PENDING_VERIFICATION signups only after
+		// both CreatedAt + OTPTTL has elapsed and no active OTP (e.g. refreshed via ResendOTP) remains.
+		reclaimable, rErr := s.isPendingSignupReclaimable(ctx, existing)
+		if rErr != nil {
+			return nil, rErr
+		}
+		if reclaimable {
 			if _, delErr := s.store.DeletePendingUserByID(ctx, existing.ID); delErr != nil {
 				s.log.ErrorContext(ctx, "register: failed to reclaim expired pending user by email", slog.String("user_id", existing.ID), slog.String("error", delErr.Error()))
 				return nil, status.Error(codes.Internal, "failed to reclaim expired registration")
@@ -343,7 +374,11 @@ func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*us
 
 	if phone != "" {
 		if existingPhone, err := s.store.GetUserByPhone(ctx, phone); err == nil {
-			if existingPhone.Status == StatusPendingVerification && !existingPhone.CreatedAt.IsZero() && s.now().Sub(existingPhone.CreatedAt) >= s.opts.OTPTTL {
+			reclaimable, rErr := s.isPendingSignupReclaimable(ctx, existingPhone)
+			if rErr != nil {
+				return nil, rErr
+			}
+			if reclaimable {
 				if _, delErr := s.store.DeletePendingUserByID(ctx, existingPhone.ID); delErr != nil {
 					s.log.ErrorContext(ctx, "register: failed to reclaim expired pending user by phone", slog.String("user_id", existingPhone.ID), slog.String("error", delErr.Error()))
 					return nil, status.Error(codes.Internal, "failed to reclaim expired registration")
@@ -595,6 +630,18 @@ func (s *Server) ForgotPassword(ctx context.Context, req *userv1.ForgotPasswordR
 		return nil, status.Error(codes.Internal, "failed to persist password reset request")
 	}
 
+	verifiedSiteHost := ""
+	if rawSiteHost := strings.TrimSpace(req.GetSiteHost()); rawSiteHost != "" {
+		if normalizedHost, hErr := site.NormalizeHost(rawSiteHost); hErr == nil {
+			if siteRow, sErr := s.store.GetPublishedSiteByHost(ctx, normalizedHost); sErr == nil {
+				sub := strings.ToLower(strings.TrimSpace(siteRow.Subdomain))
+				if sub != "" && s.opts.SiteRootDomain != "" {
+					verifiedSiteHost = sub + "." + s.opts.SiteRootDomain
+				}
+			}
+		}
+	}
+
 	if s.pub != nil {
 		if err := s.pub.PublishPasswordResetRequested(ctx, events.PasswordResetRequestedPayload{
 			UserID:     user.ID,
@@ -602,6 +649,7 @@ func (s *Server) ForgotPassword(ctx context.Context, req *userv1.ForgotPasswordR
 			FullName:   user.FullName,
 			ResetToken: resetPlain,
 			ExpiresAt:  expiresAt.Format(time.RFC3339),
+			SiteHost:   verifiedSiteHost,
 		}); err != nil {
 			s.log.ErrorContext(ctx, "failed to publish user.password_reset_requested", slog.String("user_id", user.ID), slog.String("error", err.Error()))
 			invAt := s.now()

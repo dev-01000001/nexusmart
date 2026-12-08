@@ -179,3 +179,17 @@ func paymentProtoMethod(method string) (paymentv1.PaymentMethod, error) {
 		)
 	}
 }
+
+// paymentMethodFromProto maps a paymentv1.PaymentMethod enum back to its canonical string.
+func paymentMethodFromProto(method paymentv1.PaymentMethod) (string, bool) {
+	switch method {
+	case paymentv1.PaymentMethod_PAYMENT_METHOD_COD:
+		return statemachine.PaymentMethodCOD, true
+	case paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR:
+		return statemachine.PaymentMethodVIETQR, true
+	case paymentv1.PaymentMethod_PAYMENT_METHOD_ZALOPAY:
+		return statemachine.PaymentMethodZALOPAY, true
+	default:
+		return "", false
+	}
+}

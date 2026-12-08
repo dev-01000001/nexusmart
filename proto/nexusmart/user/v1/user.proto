@@ -455,6 +455,9 @@ message RecordCODRejectionResponse {
 
 message ForgotPasswordRequest {
   string email = 1;
+  // Optional storefront site host where password reset was initiated (UC-B11).
+  // Verified by UserService against PUBLISHED active sites; unverified/unknown hosts fall back to platform root.
+  string site_host = 2;
 }
 
 message ForgotPasswordResponse {

@@ -580,6 +580,19 @@ func (s *RedisStore) DeleteOTP(ctx context.Context, email string) error {
 	return nil
 }
 
+// HasActiveOTP reports whether a registration OTP for email still exists in Redis.
+func (s *RedisStore) HasActiveOTP(ctx context.Context, email string) (bool, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return false, nil
+	}
+	exists, err := s.client.Exists(ctx, otpKey(email)).Result()
+	if err != nil {
+		return false, fmt.Errorf("check active otp: %w", err)
+	}
+	return exists > 0, nil
+}
+
 func (s *RedisStore) VerifyOTP(ctx context.Context, email, code string) error {
 	res, err := s.verifyScript.Run(
 		ctx,

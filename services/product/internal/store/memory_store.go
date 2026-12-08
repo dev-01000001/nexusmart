@@ -970,6 +970,9 @@ func (m *MemoryStore) filterProductsLocked(filter ListProductsFilter) []Product 
 				continue
 			}
 		}
+		if filter.MinRatingX100 > 0 && (p.ReviewCount <= 0 || p.RatingAvgX100() < filter.MinRatingX100) {
+			continue
+		}
 		matched = append(matched, cloneProduct(p))
 	}
 
@@ -982,6 +985,14 @@ func (m *MemoryStore) filterProductsLocked(filter ListProductsFilter) []Product 
 		case "price_desc":
 			if matched[i].MaxPriceVND != matched[j].MaxPriceVND {
 				return matched[i].MaxPriceVND > matched[j].MaxPriceVND
+			}
+		case "rating_desc":
+			ri, rj := matched[i].RatingAvgX100(), matched[j].RatingAvgX100()
+			if ri != rj {
+				return ri > rj
+			}
+			if matched[i].ReviewCount != matched[j].ReviewCount {
+				return matched[i].ReviewCount > matched[j].ReviewCount
 			}
 		case "name_asc":
 			if matched[i].Name != matched[j].Name {

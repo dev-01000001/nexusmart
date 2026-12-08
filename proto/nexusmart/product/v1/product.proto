@@ -235,6 +235,8 @@ message ListProductsRequest {
   // Optional seller/admin filter (ignored on public calls): return only products having at least one
   // active SKU (product APPROVED/OUT_OF_STOCK, SKU status != INACTIVE) with available stock (stock - reserved) <= 5.
   bool low_stock = 11;
+  // Optional filter (0..500; 0 = unset): return only products with rating_avg_x100 >= min_rating_x100 (UC-B03/B20).
+  int32 min_rating_x100 = 12;
 }
 
 message ListProductsResponse {

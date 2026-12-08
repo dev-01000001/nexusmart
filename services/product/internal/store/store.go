@@ -442,19 +442,20 @@ type ImportRowOutcomeCounts struct {
 }
 
 type ListProductsFilter struct {
-	CategoryID   string
-	Keyword      string
-	MatchSKUCode bool
-	ShopID       string
-	Status       string
-	PublicOnly   bool
-	LowStock     bool
-	MinPriceVND  int64
-	MaxPriceVND  int64
-	SKUIDs       []string
-	SortBy       string
-	Limit        int32
-	Offset       int32
+	CategoryID    string
+	Keyword       string
+	MatchSKUCode  bool
+	ShopID        string
+	Status        string
+	PublicOnly    bool
+	LowStock      bool
+	MinPriceVND   int64
+	MaxPriceVND   int64
+	MinRatingX100 int32
+	SKUIDs        []string
+	SortBy        string
+	Limit         int32
+	Offset        int32
 }
 
 // Queries defines all repository operations usable directly or inside a transaction.

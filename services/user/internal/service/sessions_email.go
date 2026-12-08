@@ -141,11 +141,17 @@ func (s *Server) RevokeSession(ctx context.Context, req *userv1.RevokeSessionReq
 
 	rawIP := auditIPFromContext(ctx, claims, "")
 
-	var currentFamilyID string
+	var (
+		currentFamilyID      string
+		currentTokenFamilyID string
+	)
 	if rawTok := strings.TrimSpace(req.GetCurrentRefreshToken()); rawTok != "" {
 		if rt, lookupErr := s.store.GetRefreshTokenByHash(ctx, hashToken(rawTok)); lookupErr == nil {
-			if rt.UserID == userID && rt.RevokedAt == nil {
-				currentFamilyID = rt.FamilyID
+			if rt.UserID == userID {
+				currentTokenFamilyID = rt.FamilyID
+				if rt.RevokedAt == nil {
+					currentFamilyID = rt.FamilyID
+				}
 			}
 		}
 	}
@@ -201,12 +207,13 @@ func (s *Server) RevokeSession(ctx context.Context, req *userv1.RevokeSessionReq
 	if err != nil {
 		return nil, status.Error(codes.Internal, "failed to revoke session")
 	}
-	if revoked == 0 {
+	revokedCurrent := currentTokenFamilyID != "" && currentTokenFamilyID == sessionID
+	if revoked == 0 && !revokedCurrent {
 		return nil, status.Error(codes.NotFound, "session not found")
 	}
 
-	// If revoking the current session, also immediately blacklist the caller's access token JTI.
-	revokedCurrent := currentFamilyID != "" && currentFamilyID == sessionID
+	// If revoking the current session (including an idempotent retry after DB revocation already
+	// committed while a previous RevokeJTI failed in Redis), immediately blacklist the access token JTI.
 	if revokedCurrent && claims.JTI() != "" {
 		if s.sec == nil {
 			return nil, status.Error(codes.Unavailable, "token revocation service unavailable")
@@ -226,10 +233,12 @@ func (s *Server) RevokeSession(ctx context.Context, req *userv1.RevokeSessionReq
 		}
 	}
 
-	s.recordActivityBestEffort(ctx, userID, ActivityEventSessionRevoked, ActivityCategoryAuth, rawIP, map[string]any{
-		"scope":      "single",
-		"session_id": sessionID,
-	})
+	if revoked > 0 {
+		s.recordActivityBestEffort(ctx, userID, ActivityEventSessionRevoked, ActivityCategoryAuth, rawIP, map[string]any{
+			"scope":      "single",
+			"session_id": sessionID,
+		})
+	}
 
 	return &userv1.RevokeSessionResponse{
 		Ok:             true,
@@ -436,6 +445,7 @@ func (s *Server) VerifyEmailOTP(ctx context.Context, req *userv1.VerifyEmailOTPR
 
 	var (
 		updated   db.User
+		revokedAt time.Time
 		otpFailed bool
 	)
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
@@ -533,7 +543,7 @@ func (s *Server) VerifyEmailOTP(ctx context.Context, req *userv1.VerifyEmailOTPR
 
 		// SECURITY (H-02): Invalidate pending password-reset tokens and revoke all existing
 		// sessions on email change so compromised sessions/reset links cannot hijack the account.
-		revokedAt := s.now()
+		revokedAt = s.now()
 		if txErr = q.InvalidateUserPasswordResets(ctx, db.InvalidateUserPasswordResetsParams{
 			UserID: updated.ID,
 			UsedAt: &revokedAt,
@@ -542,13 +552,6 @@ func (s *Server) VerifyEmailOTP(ctx context.Context, req *userv1.VerifyEmailOTPR
 		}
 		if txErr = q.RevokeAllUserRefreshTokens(ctx, updated.ID); txErr != nil {
 			return txErr
-		}
-		if rErr := s.sec.SetRevokedBefore(ctx, updated.ID, revokedAt.Unix(), s.revokedBeforeTTL()); rErr != nil {
-			s.log.ErrorContext(ctx, "failed to set revoked_before on email change",
-				slog.String("user_id", updated.ID),
-				slog.String("error", rErr.Error()),
-			)
-			return status.Error(codes.Unavailable, "failed to revoke active sessions")
 		}
 		return nil
 	})
@@ -565,6 +568,13 @@ func (s *Server) VerifyEmailOTP(ctx context.Context, req *userv1.VerifyEmailOTPR
 	}
 
 	s.notifyOutbox()
+	if rErr := s.sec.SetRevokedBefore(ctx, updated.ID, revokedAt.Unix(), s.revokedBeforeTTL()); rErr != nil {
+		s.log.ErrorContext(ctx, "failed to set revoked_before after email change commit",
+			slog.String("user_id", updated.ID),
+			slog.String("error", rErr.Error()),
+		)
+		return nil, status.Error(codes.Unavailable, "failed to revoke active sessions")
+	}
 	s.log.InfoContext(ctx, "user email changed via otp",
 		slog.String("user_id", updated.ID),
 		slog.String("email_masked", maskEmail(updated.Email)),

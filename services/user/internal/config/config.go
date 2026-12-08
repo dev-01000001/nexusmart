@@ -7,6 +7,7 @@ import (
 
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
+	"github.com/nexusmart/core/pkg/common/secretbox"
 )
 
 const devBootstrapAdminPassword = "AdminDevPassword123!"
@@ -128,6 +129,11 @@ func (c Config) Validate() error {
 	}
 	if (!c.AllowDevKeys || isProd) && strings.TrimSpace(c.AdminBootstrapPassword) == devBootstrapAdminPassword {
 		return fmt.Errorf("ADMIN_BOOTSTRAP_PASSWORD must not use the repository dev default when ALLOW_DEV_KEYS=false or APP_ENV=production")
+	}
+	if isProd || strings.TrimSpace(c.BankAccountKey) != "" {
+		if err := secretbox.ValidateKeyForEnv(c.BankAccountKey, isProd); err != nil {
+			return fmt.Errorf("BANK_ACCOUNT_KEY invalid: %w", err)
+		}
 	}
 	return nil
 }

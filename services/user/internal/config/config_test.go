@@ -57,6 +57,7 @@ func TestBootstrapAdminDefaultsAndValidation(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("ADMIN_BOOTSTRAP_EMAIL", "")
 	t.Setenv("ADMIN_BOOTSTRAP_PASSWORD", "")
+	t.Setenv("BANK_ACCOUNT_KEY", "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=")
 
 	cfg := Load()
 	if cfg.AdminBootstrapEmail != "" || cfg.AdminBootstrapPassword != "" {

@@ -629,6 +629,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			FullName   string `json:"full_name"`
 			ResetToken string `json:"reset_token"`
 			ExpiresAt  string `json:"expires_at"`
+			SiteHost   string `json:"site_host"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil ||
 			strings.TrimSpace(p.UserID) == "" ||
@@ -636,10 +637,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			strings.TrimSpace(p.ResetToken) == "" {
 			return nil, fmt.Errorf("%w: invalid user.password_reset_requested payload", ErrMalformedPayload)
 		}
-		resetLink := fmt.Sprintf("%s/reset-password?token=%s",
-			strings.TrimRight(s.webBaseURL, "/"),
-			url.QueryEscape(strings.TrimSpace(p.ResetToken)),
-		)
+		resetLink := s.siteLinks.resetPasswordURL(p.SiteHost, s.webBaseURL, p.ResetToken)
 		resetMsg := mailer.FormatPasswordResetEmail(p.Email, p.FullName, resetLink, p.ExpiresAt)
 		return &eventPlan{
 			cacheContact: &store.UserContact{

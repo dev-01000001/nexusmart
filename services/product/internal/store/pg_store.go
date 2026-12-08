@@ -707,13 +707,14 @@ func (p *pgQueries) ListProducts(ctx context.Context, filter ListProductsFilter)
 
 	if len(filter.SKUIDs) > 0 {
 		total, err := p.q.CountProductsBySKUIDs(ctx, db.CountProductsBySKUIDsParams{
-			CategoryID:   filter.CategoryID,
-			Keyword:      sqlKeyword,
-			ShopID:       filter.ShopID,
-			StatusFilter: filter.Status,
-			MinPriceVnd:  filter.MinPriceVND,
-			MaxPriceVnd:  filter.MaxPriceVND,
-			SkuIds:       filter.SKUIDs,
+			CategoryID:    filter.CategoryID,
+			Keyword:       sqlKeyword,
+			ShopID:        filter.ShopID,
+			StatusFilter:  filter.Status,
+			MinPriceVnd:   filter.MinPriceVND,
+			MaxPriceVnd:   filter.MaxPriceVND,
+			MinRatingX100: filter.MinRatingX100,
+			SkuIds:        filter.SKUIDs,
 		})
 		if err != nil {
 			return nil, 0, mapPgError(err)
@@ -723,16 +724,17 @@ func (p *pgQueries) ListProducts(ctx context.Context, filter ListProductsFilter)
 		}
 
 		rows, err := p.q.ListProductsBySKUIDs(ctx, db.ListProductsBySKUIDsParams{
-			CategoryID:   filter.CategoryID,
-			Keyword:      sqlKeyword,
-			ShopID:       filter.ShopID,
-			StatusFilter: filter.Status,
-			MinPriceVnd:  filter.MinPriceVND,
-			MaxPriceVnd:  filter.MaxPriceVND,
-			SortBy:       filter.SortBy,
-			LimitVal:     filter.Limit,
-			OffsetVal:    filter.Offset,
-			SkuIds:       filter.SKUIDs,
+			CategoryID:    filter.CategoryID,
+			Keyword:       sqlKeyword,
+			ShopID:        filter.ShopID,
+			StatusFilter:  filter.Status,
+			MinPriceVnd:   filter.MinPriceVND,
+			MaxPriceVnd:   filter.MaxPriceVND,
+			MinRatingX100: filter.MinRatingX100,
+			SortBy:        filter.SortBy,
+			LimitVal:      filter.Limit,
+			OffsetVal:     filter.Offset,
+			SkuIds:        filter.SKUIDs,
 		})
 		if err != nil {
 			return nil, 0, mapPgError(err)
@@ -745,15 +747,16 @@ func (p *pgQueries) ListProducts(ctx context.Context, filter ListProductsFilter)
 	}
 
 	total, err := p.q.CountProductsFiltered(ctx, db.CountProductsFilteredParams{
-		CategoryID:   filter.CategoryID,
-		Keyword:      sqlKeyword,
-		SkuKeyword:   sqlSKUKeyword,
-		ShopID:       filter.ShopID,
-		StatusFilter: filter.Status,
-		PublicOnly:   filter.PublicOnly,
-		LowStock:     filter.LowStock,
-		MinPriceVnd:  filter.MinPriceVND,
-		MaxPriceVnd:  filter.MaxPriceVND,
+		CategoryID:    filter.CategoryID,
+		Keyword:       sqlKeyword,
+		SkuKeyword:    sqlSKUKeyword,
+		ShopID:        filter.ShopID,
+		StatusFilter:  filter.Status,
+		PublicOnly:    filter.PublicOnly,
+		LowStock:      filter.LowStock,
+		MinPriceVnd:   filter.MinPriceVND,
+		MaxPriceVnd:   filter.MaxPriceVND,
+		MinRatingX100: filter.MinRatingX100,
 	})
 	if err != nil {
 		return nil, 0, mapPgError(err)
@@ -763,18 +766,19 @@ func (p *pgQueries) ListProducts(ctx context.Context, filter ListProductsFilter)
 	}
 
 	rows, err := p.q.ListProductsFiltered(ctx, db.ListProductsFilteredParams{
-		CategoryID:   filter.CategoryID,
-		Keyword:      sqlKeyword,
-		SkuKeyword:   sqlSKUKeyword,
-		ShopID:       filter.ShopID,
-		StatusFilter: filter.Status,
-		PublicOnly:   filter.PublicOnly,
-		LowStock:     filter.LowStock,
-		MinPriceVnd:  filter.MinPriceVND,
-		MaxPriceVnd:  filter.MaxPriceVND,
-		SortBy:       filter.SortBy,
-		LimitVal:     filter.Limit,
-		OffsetVal:    filter.Offset,
+		CategoryID:    filter.CategoryID,
+		Keyword:       sqlKeyword,
+		SkuKeyword:    sqlSKUKeyword,
+		ShopID:        filter.ShopID,
+		StatusFilter:  filter.Status,
+		PublicOnly:    filter.PublicOnly,
+		LowStock:      filter.LowStock,
+		MinPriceVnd:   filter.MinPriceVND,
+		MaxPriceVnd:   filter.MaxPriceVND,
+		MinRatingX100: filter.MinRatingX100,
+		SortBy:        filter.SortBy,
+		LimitVal:      filter.Limit,
+		OffsetVal:     filter.Offset,
 	})
 	if err != nil {
 		return nil, 0, mapPgError(err)

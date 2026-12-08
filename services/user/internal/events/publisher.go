@@ -42,6 +42,7 @@ type PasswordResetRequestedPayload struct {
 	FullName   string `json:"full_name"`
 	ResetToken string `json:"reset_token"`
 	ExpiresAt  string `json:"expires_at"`
+	SiteHost   string `json:"site_host,omitempty"`
 }
 
 // SubjectShopReviewed is the NATS JetStream subject for shop review decisions (UC-A01).
