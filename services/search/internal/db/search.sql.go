@@ -850,9 +850,31 @@ SELECT shop_id, name, slug
 FROM search_shops
 WHERE status = 'ACTIVE'
   AND name <> ''
-  AND ($1::text = '' OR name_folded LIKE '%' || $1::text || '%' ESCAPE '\' OR slug LIKE '%' || $1::text || '%' ESCAPE '\')
+  AND (
+      $1::text = ''
+      OR name_folded LIKE '%' || $1::text || '%' ESCAPE '\'
+      OR slug LIKE '%' || $1::text || '%' ESCAPE '\'
+      OR (
+          char_length($1::text) >= 3
+          AND (
+              (name_folded % $1::text AND similarity(name_folded, $1::text) >= 0.3::real)
+              OR word_similarity($1::text, name_folded) >= 0.4::real
+          )
+      )
+  )
 ORDER BY
-    CASE WHEN $1::text <> '' AND name_folded LIKE $1::text || '%' ESCAPE '\' THEN 0 ELSE 1 END,
+    CASE
+        WHEN $1::text = '' THEN 0
+        WHEN name_folded LIKE $1::text || '%' ESCAPE '\' THEN 0
+        WHEN name_folded LIKE '%' || $1::text || '%' ESCAPE '\' OR slug LIKE '%' || $1::text || '%' ESCAPE '\' THEN 1
+        ELSE 2
+    END,
+    CASE
+        WHEN $1::text <> ''
+             AND NOT (name_folded LIKE '%' || $1::text || '%' ESCAPE '\' OR slug LIKE '%' || $1::text || '%' ESCAPE '\')
+        THEN GREATEST(similarity(name_folded, $1::text), word_similarity($1::text, name_folded))
+        ELSE 0::real
+    END DESC,
     name ASC
 LIMIT $2
 `
@@ -891,9 +913,31 @@ func (q *Queries) SuggestActiveShops(ctx context.Context, arg SuggestActiveShops
 const suggestCategories = `-- name: SuggestCategories :many
 SELECT category_id, name, slug
 FROM search_categories
-WHERE ($1::text = '' OR name_folded LIKE '%' || $1::text || '%' ESCAPE '\' OR slug LIKE '%' || $1::text || '%' ESCAPE '\')
+WHERE (
+    $1::text = ''
+    OR name_folded LIKE '%' || $1::text || '%' ESCAPE '\'
+    OR slug LIKE '%' || $1::text || '%' ESCAPE '\'
+    OR (
+        char_length($1::text) >= 3
+        AND (
+            (name_folded % $1::text AND similarity(name_folded, $1::text) >= 0.3::real)
+            OR word_similarity($1::text, name_folded) >= 0.4::real
+        )
+    )
+)
 ORDER BY
-    CASE WHEN $1::text <> '' AND name_folded LIKE $1::text || '%' ESCAPE '\' THEN 0 ELSE 1 END,
+    CASE
+        WHEN $1::text = '' THEN 0
+        WHEN name_folded LIKE $1::text || '%' ESCAPE '\' THEN 0
+        WHEN name_folded LIKE '%' || $1::text || '%' ESCAPE '\' OR slug LIKE '%' || $1::text || '%' ESCAPE '\' THEN 1
+        ELSE 2
+    END,
+    CASE
+        WHEN $1::text <> ''
+             AND NOT (name_folded LIKE '%' || $1::text || '%' ESCAPE '\' OR slug LIKE '%' || $1::text || '%' ESCAPE '\')
+        THEN GREATEST(similarity(name_folded, $1::text), word_similarity($1::text, name_folded))
+        ELSE 0::real
+    END DESC,
     sort_order ASC,
     name ASC
 LIMIT $2
@@ -946,9 +990,31 @@ shop_cats AS (
 SELECT c.category_id, c.name, c.slug
 FROM search_categories c
 JOIN shop_cats sc ON sc.cat_id = c.category_id
-WHERE ($2::text = '' OR c.name_folded LIKE '%' || $2::text || '%' ESCAPE '\' OR c.slug LIKE '%' || $2::text || '%' ESCAPE '\')
+WHERE (
+    $2::text = ''
+    OR c.name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
+    OR c.slug LIKE '%' || $2::text || '%' ESCAPE '\'
+    OR (
+        char_length($2::text) >= 3
+        AND (
+            (c.name_folded % $2::text AND similarity(c.name_folded, $2::text) >= 0.3::real)
+            OR word_similarity($2::text, c.name_folded) >= 0.4::real
+        )
+    )
+)
 ORDER BY
-    CASE WHEN $2::text <> '' AND c.name_folded LIKE $2::text || '%' ESCAPE '\' THEN 0 ELSE 1 END,
+    CASE
+        WHEN $2::text = '' THEN 0
+        WHEN c.name_folded LIKE $2::text || '%' ESCAPE '\' THEN 0
+        WHEN c.name_folded LIKE '%' || $2::text || '%' ESCAPE '\' OR c.slug LIKE '%' || $2::text || '%' ESCAPE '\' THEN 1
+        ELSE 2
+    END,
+    CASE
+        WHEN $2::text <> ''
+             AND NOT (c.name_folded LIKE '%' || $2::text || '%' ESCAPE '\' OR c.slug LIKE '%' || $2::text || '%' ESCAPE '\')
+        THEN GREATEST(similarity(c.name_folded, $2::text), word_similarity($2::text, c.name_folded))
+        ELSE 0::real
+    END DESC,
     c.sort_order ASC,
     c.name ASC
 LIMIT $3

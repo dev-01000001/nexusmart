@@ -182,6 +182,7 @@ func TestMigrations_Phase0BPreservedAndUpgradeSQL(t *testing.T) {
 		"000001_init.sql",
 		"000002_w3b3_search_schema.sql",
 		"000003_search_history_shop_scope.sql",
+		"000004_suggest_pg_trgm.sql",
 	}
 	if !slices.Equal(sqlFiles, wantFiles) {
 		t.Fatalf("embedded migration files = %v, want %v", sqlFiles, wantFiles)
