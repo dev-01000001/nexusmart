@@ -11,7 +11,9 @@ import (
 	"github.com/nexusmart/core/services/user/internal/password"
 )
 
-// BootstrapAdmin idempotently ensures the configured bootstrap super_admin account exists and is active.
+// BootstrapAdmin idempotently seeds the initial bootstrap super_admin account if it does not yet exist.
+// SECURITY (H-01): If an account with that email already exists, BootstrapAdmin NEVER silently re-promotes
+// a demoted account or unlocks a locked account on restart, and records an audit log entry on initial creation.
 func BootstrapAdmin(ctx context.Context, store db.Store, hasher *password.Hasher, log *slog.Logger, email, plainPassword string) error {
 	email = normalizeEmail(email)
 	if email == "" || strings.TrimSpace(plainPassword) == "" {
@@ -20,25 +22,12 @@ func BootstrapAdmin(ctx context.Context, store db.Store, hasher *password.Hasher
 
 	existing, err := store.GetUserByEmail(ctx, email)
 	if err == nil {
-		if existing.Role != RoleSuperAdmin {
-			if _, err := store.UpdateUserRole(ctx, db.UpdateUserRoleParams{
-				ID:   existing.ID,
-				Role: RoleSuperAdmin,
-			}); err != nil {
-				return fmt.Errorf("promote bootstrap admin role: %w", err)
-			}
-		}
-		if existing.Status != StatusActive {
-			if _, err := store.UpdateUserStatus(ctx, db.UpdateUserStatusParams{
-				ID:         existing.ID,
-				Status:     StatusActive,
-				LockReason: "",
-			}); err != nil {
-				return fmt.Errorf("activate bootstrap admin: %w", err)
-			}
-		}
 		if log != nil {
-			log.InfoContext(ctx, "bootstrap admin verified", slog.String("user_id", existing.ID), slog.String("email", existing.Email))
+			log.InfoContext(ctx, "bootstrap admin already exists; leaving role and status unchanged",
+				slog.String("user_id", existing.ID),
+				slog.String("role", existing.Role),
+				slog.String("status", existing.Status),
+			)
 		}
 		return nil
 	}
@@ -67,6 +56,24 @@ func BootstrapAdmin(ctx context.Context, store db.Store, hasher *password.Hasher
 			return nil
 		}
 		return fmt.Errorf("create bootstrap admin: %w", err)
+	}
+
+	if _, auditErr := store.InsertAuditLog(ctx, db.InsertAuditLogParams{
+		ID:         uuid.NewString(),
+		ActorID:    created.ID,
+		ActorRole:  RoleSuperAdmin,
+		Action:     "system.bootstrap_admin.create",
+		TargetType: "user",
+		TargetID:   created.ID,
+		BeforeJSON: "{}",
+		AfterJSON:  marshalAuditJSON(auditUserSnapshot(created)),
+		Reason:     "initial bootstrap super_admin creation",
+		IPAddress:  "127.0.0.1",
+	}); auditErr != nil && log != nil {
+		log.WarnContext(ctx, "failed to write bootstrap admin audit log",
+			slog.String("user_id", created.ID),
+			slog.String("error", auditErr.Error()),
+		)
 	}
 
 	if log != nil {

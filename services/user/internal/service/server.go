@@ -324,16 +324,34 @@ func (s *Server) Register(ctx context.Context, req *userv1.RegisterRequest) (*us
 		return nil, status.Error(codes.Unavailable, "registration service temporarily unavailable")
 	}
 
-	if _, err := s.store.GetUserByEmail(ctx, email); err == nil {
-		return nil, status.Error(codes.AlreadyExists, "email is already registered")
+	if existing, err := s.store.GetUserByEmail(ctx, email); err == nil {
+		// SECURITY (H-04): Reclaim expired unverified PENDING_VERIFICATION signups so abandoned
+		// or squatted registrations cannot permanently lock out the legitimate email owner.
+		if existing.Status == StatusPendingVerification && !existing.CreatedAt.IsZero() && s.now().Sub(existing.CreatedAt) >= s.opts.OTPTTL {
+			if _, delErr := s.store.DeletePendingUserByID(ctx, existing.ID); delErr != nil {
+				s.log.ErrorContext(ctx, "register: failed to reclaim expired pending user by email", slog.String("user_id", existing.ID), slog.String("error", delErr.Error()))
+				return nil, status.Error(codes.Internal, "failed to reclaim expired registration")
+			}
+			_ = s.sec.DeleteOTP(ctx, email)
+		} else {
+			return nil, status.Error(codes.AlreadyExists, "email is already registered")
+		}
 	} else if !isNotFoundErr(err) {
 		s.log.ErrorContext(ctx, "register: failed to check email uniqueness", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to check email uniqueness")
 	}
 
 	if phone != "" {
-		if _, err := s.store.GetUserByPhone(ctx, phone); err == nil {
-			return nil, status.Error(codes.AlreadyExists, "phone is already registered")
+		if existingPhone, err := s.store.GetUserByPhone(ctx, phone); err == nil {
+			if existingPhone.Status == StatusPendingVerification && !existingPhone.CreatedAt.IsZero() && s.now().Sub(existingPhone.CreatedAt) >= s.opts.OTPTTL {
+				if _, delErr := s.store.DeletePendingUserByID(ctx, existingPhone.ID); delErr != nil {
+					s.log.ErrorContext(ctx, "register: failed to reclaim expired pending user by phone", slog.String("user_id", existingPhone.ID), slog.String("error", delErr.Error()))
+					return nil, status.Error(codes.Internal, "failed to reclaim expired registration")
+				}
+				_ = s.sec.DeleteOTP(ctx, normalizeEmail(existingPhone.Email))
+			} else {
+				return nil, status.Error(codes.AlreadyExists, "phone is already registered")
+			}
 		} else if !isNotFoundErr(err) {
 			s.log.ErrorContext(ctx, "register: failed to check phone uniqueness", slog.String("error", err.Error()))
 			return nil, status.Error(codes.Internal, "failed to check phone uniqueness")
@@ -587,11 +605,13 @@ func (s *Server) ForgotPassword(ctx context.Context, req *userv1.ForgotPasswordR
 		}); err != nil {
 			s.log.ErrorContext(ctx, "failed to publish user.password_reset_requested", slog.String("user_id", user.ID), slog.String("error", err.Error()))
 			invAt := s.now()
-			if _, invErr := s.store.MarkPasswordResetUsed(ctx, db.MarkPasswordResetUsedParams{
+			rollbackCtx, rollbackCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer rollbackCancel()
+			if _, invErr := s.store.MarkPasswordResetUsed(rollbackCtx, db.MarkPasswordResetUsedParams{
 				ID:     resetID,
 				UsedAt: &invAt,
 			}); invErr != nil {
-				s.log.WarnContext(ctx, "failed to invalidate password reset after publish error", slog.String("user_id", user.ID), slog.String("error", invErr.Error()))
+				s.log.WarnContext(rollbackCtx, "failed to invalidate password reset after publish error", slog.String("user_id", user.ID), slog.String("error", invErr.Error()))
 			}
 			// Return identical 200 {"sent":true} so transient NATS failures cannot enumerate emails.
 			return &userv1.ForgotPasswordResponse{Sent: true}, nil
@@ -1001,18 +1021,31 @@ func (s *Server) Logout(ctx context.Context, req *userv1.LogoutRequest) (*userv1
 			if !isFullAdminRank(claims) && existing.UserID != claims.UserID() {
 				return nil, status.Error(codes.PermissionDenied, "cannot revoke another user's refresh token")
 			}
-			_ = s.store.RevokeRefreshTokenFamily(ctx, existing.FamilyID)
+			if revErr := s.store.RevokeRefreshTokenFamily(ctx, existing.FamilyID); revErr != nil {
+				s.log.ErrorContext(ctx, "logout: failed to revoke refresh token family", slog.String("user_id", claims.UserID()), slog.String("error", revErr.Error()))
+				return nil, status.Error(codes.Internal, "failed to revoke refresh token")
+			}
+		} else if !isNotFoundErr(lookupErr) {
+			s.log.ErrorContext(ctx, "logout: failed to lookup refresh token", slog.String("user_id", claims.UserID()), slog.String("error", lookupErr.Error()))
+			return nil, status.Error(codes.Internal, "failed to lookup refresh token")
 		}
 	}
 
 	if claims.JTI() != "" {
+		if s.sec == nil {
+			s.log.ErrorContext(ctx, "logout: security store unavailable for JTI revocation", slog.String("user_id", claims.UserID()))
+			return nil, status.Error(codes.Unavailable, "token revocation service unavailable")
+		}
 		ttl := s.opts.AccessTTL
 		if claims.ExpiresAt != nil {
 			if rem := time.Until(claims.ExpiresAt.Time); rem > 0 {
 				ttl = rem
 			}
 		}
-		_ = s.sec.RevokeJTI(ctx, claims.JTI(), ttl)
+		if revErr := s.sec.RevokeJTI(ctx, claims.JTI(), ttl); revErr != nil {
+			s.log.ErrorContext(ctx, "logout: failed to revoke access token jti", slog.String("user_id", claims.UserID()), slog.String("error", revErr.Error()))
+			return nil, status.Error(codes.Unavailable, "failed to revoke access token")
+		}
 	}
 	if claims.Service == "" && isValidUUID(claims.UserID()) {
 		s.recordActivityBestEffort(ctx, claims.UserID(), ActivityEventLogout, ActivityCategoryAuth, auditIPFromContext(ctx, claims, ""), map[string]any{})

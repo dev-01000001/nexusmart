@@ -267,18 +267,36 @@ func (p *NATSPublisher) publish(ctx context.Context, subject string, payload any
 	}
 	defer cancel()
 
-	if _, err := pubJS.PublishMsg(msg, nats.Context(pubCtx)); err != nil {
-		if isMissingStreamPublishErr(err) {
-			if ensureErr := p.EnsureStream(); ensureErr != nil {
-				return fmt.Errorf("publish %s (re-ensure stream %s failed: %v): %w", subject, p.stream, ensureErr, err)
-			}
-			if _, retryErr := pubJS.PublishMsg(msg, nats.Context(pubCtx)); retryErr == nil {
-				return nil
-			} else {
-				return fmt.Errorf("publish %s after re-ensuring stream %s: %w", subject, p.stream, retryErr)
-			}
-		}
+	if _, err := p.PublishMsg(msg, nats.Context(pubCtx)); err != nil {
 		return fmt.Errorf("publish %s: %w", subject, err)
 	}
 	return nil
+}
+
+// PublishMsg implements JetStreamPublisher with automatic stream recreation when the target
+// JetStream stream is missing (e.g., after a NATS volume reset), so both direct publishes and
+// OutboxRelay share the exact same recovery behavior.
+func (p *NATSPublisher) PublishMsg(msg *nats.Msg, opts ...nats.PubOpt) (*nats.PubAck, error) {
+	pubJS := p.pubJS
+	if pubJS == nil {
+		pubJS = p.js
+	}
+	if pubJS == nil {
+		return nil, fmt.Errorf("jetstream publisher not initialized")
+	}
+	ack, err := pubJS.PublishMsg(msg, opts...)
+	if err == nil {
+		return ack, nil
+	}
+	if isMissingStreamPublishErr(err) {
+		if ensureErr := p.EnsureStream(); ensureErr != nil {
+			return nil, fmt.Errorf("re-ensure stream %s failed (%v): %w", p.stream, ensureErr, err)
+		}
+		ack, retryErr := pubJS.PublishMsg(msg, opts...)
+		if retryErr == nil {
+			return ack, nil
+		}
+		return nil, fmt.Errorf("publish after re-ensuring stream %s: %w", p.stream, retryErr)
+	}
+	return nil, err
 }

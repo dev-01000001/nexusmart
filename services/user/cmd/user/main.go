@@ -49,6 +49,9 @@ func main() {
 }
 
 func run(cfg config.Config, log *slog.Logger) error {
+	if err := cfg.Validate(); err != nil {
+		return fmt.Errorf("invalid user service config: %w", err)
+	}
 
 	bankBox, err := secretbox.NewFromBase64(cfg.BankAccountKey, "BANK_ACCOUNT_KEY")
 	if err != nil {
@@ -229,7 +232,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 		return fmt.Errorf("listen grpc :%s: %w", cfg.GRPCPort, err)
 	}
 
-	outboxRelay := events.NewOutboxRelay(store, pub.JetStream(), log, 0, outboxTrigger)
+	outboxRelay := events.NewOutboxRelay(store, pub, log, 0, outboxTrigger)
 	bgCtx, bgCancel := context.WithCancel(ctx)
 	defer bgCancel()
 	var bgWG sync.WaitGroup

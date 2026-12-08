@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -8,9 +9,12 @@ import (
 	"github.com/nexusmart/core/pkg/common/env"
 )
 
+const devBootstrapAdminPassword = "AdminDevPassword123!"
+
 // Config holds runtime configuration for the user service.
 type Config struct {
 	ServiceName            string
+	AppEnv                 string
 	GRPCPort               string
 	HTTPPort               string
 	DatabaseURL            string
@@ -63,8 +67,20 @@ func Load() Config {
 	if cfPollInterval <= 0 {
 		cfPollInterval = 5 * time.Minute
 	}
+	allowDevKeys := auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", ""))
+	defaultBootstrapEmail := ""
+	defaultBootstrapPassword := ""
+	if allowDevKeys {
+		defaultBootstrapEmail = "admin@nexusmart.local"
+		defaultBootstrapPassword = devBootstrapAdminPassword
+	}
+	appEnv := strings.ToLower(strings.TrimSpace(env.EnvString("APP_ENV", "development")))
+	if appEnv == "" {
+		appEnv = "development"
+	}
 	return Config{
 		ServiceName:            env.EnvString("SERVICE_NAME", "user"),
+		AppEnv:                 appEnv,
 		GRPCPort:               env.EnvString("GRPC_PORT", "50051"),
 		HTTPPort:               env.EnvString("HTTP_PORT", "8081"),
 		DatabaseURL:            env.EnvString("DATABASE_URL", "postgres://nexusmart:nexusmart_dev_password@localhost:5432/user_db?sslmode=disable"),
@@ -76,7 +92,7 @@ func Load() Config {
 		UserJWTKID:             env.EnvString("USER_JWT_KID", ""),
 		UserJWTPublicJWKS:      env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
 		ServicePublicJWKS:      env.EnvString("SERVICE_PUBLIC_JWKS", ""),
-		AllowDevKeys:           auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
+		AllowDevKeys:           allowDevKeys,
 		JWTAccessTTL:           env.EnvDuration("JWT_ACCESS_TTL", 15*time.Minute),
 		RefreshTokenTTL:        env.EnvDuration("REFRESH_TOKEN_TTL", 168*time.Hour),
 		OTPTTL:                 env.EnvDuration("OTP_TTL", 10*time.Minute),
@@ -88,8 +104,8 @@ func Load() Config {
 		PhoneOTPTTL:            time.Duration(env.EnvInt("USER_PHONE_OTP_TTL_SECONDS", 300)) * time.Second,
 		PhoneOTPCooldown:       time.Duration(env.EnvInt("USER_PHONE_OTP_COOLDOWN_SECONDS", 60)) * time.Second,
 		PhoneOTPMaxPerHour:     env.EnvInt("USER_PHONE_OTP_MAX_PER_HOUR", 5),
-		AdminBootstrapEmail:    env.EnvString("ADMIN_BOOTSTRAP_EMAIL", "admin@nexusmart.local"),
-		AdminBootstrapPassword: env.EnvString("ADMIN_BOOTSTRAP_PASSWORD", "AdminDevPassword123!"),
+		AdminBootstrapEmail:    env.EnvString("ADMIN_BOOTSTRAP_EMAIL", defaultBootstrapEmail),
+		AdminBootstrapPassword: env.EnvString("ADMIN_BOOTSTRAP_PASSWORD", defaultBootstrapPassword),
 		ShippingGRPCAddr:       env.EnvString("SHIPPING_GRPC_ADDR", "localhost:50057"),
 		SiteRootDomain:         rootDomain,
 		CFMode:                 cfMode,
@@ -102,4 +118,16 @@ func Load() Config {
 		OTLPInsecure:           env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
 		LogLevel:               env.EnvString("LOG_LEVEL", "info"),
 	}
+}
+
+// Validate enforces fail-closed security invariants before user-service starts.
+func (c Config) Validate() error {
+	isProd := strings.EqualFold(strings.TrimSpace(c.AppEnv), "production")
+	if isProd && c.AllowDevKeys {
+		return fmt.Errorf("ALLOW_DEV_KEYS=true is forbidden when APP_ENV=production")
+	}
+	if (!c.AllowDevKeys || isProd) && strings.TrimSpace(c.AdminBootstrapPassword) == devBootstrapAdminPassword {
+		return fmt.Errorf("ADMIN_BOOTSTRAP_PASSWORD must not use the repository dev default when ALLOW_DEV_KEYS=false or APP_ENV=production")
+	}
+	return nil
 }

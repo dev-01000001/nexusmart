@@ -51,3 +51,36 @@ func TestLoadPhoneOTPConfigDefaultsAndEnv(t *testing.T) {
 		t.Fatalf("env PhoneOTPMaxPerHour = %d; want 3", cfg.PhoneOTPMaxPerHour)
 	}
 }
+
+func TestBootstrapAdminDefaultsAndValidation(t *testing.T) {
+	t.Setenv("ALLOW_DEV_KEYS", "false")
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("ADMIN_BOOTSTRAP_EMAIL", "")
+	t.Setenv("ADMIN_BOOTSTRAP_PASSWORD", "")
+
+	cfg := Load()
+	if cfg.AdminBootstrapEmail != "" || cfg.AdminBootstrapPassword != "" {
+		t.Fatalf("expected empty bootstrap credentials when ALLOW_DEV_KEYS=false, got email=%q", cfg.AdminBootstrapEmail)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("expected empty bootstrap credentials to pass Validate(), got %v", err)
+	}
+
+	t.Setenv("ADMIN_BOOTSTRAP_PASSWORD", "AdminDevPassword123!")
+	cfg = Load()
+	if err := cfg.Validate(); err == nil {
+		t.Fatalf("expected Validate() to reject repo dev bootstrap password when ALLOW_DEV_KEYS=false")
+	}
+
+	t.Setenv("ALLOW_DEV_KEYS", "true")
+	cfg = Load()
+	if err := cfg.Validate(); err == nil {
+		t.Fatalf("expected Validate() to reject ALLOW_DEV_KEYS=true in APP_ENV=production")
+	}
+
+	t.Setenv("APP_ENV", "development")
+	cfg = Load()
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("expected dev mode with ALLOW_DEV_KEYS=true to pass Validate(), got %v", err)
+	}
+}

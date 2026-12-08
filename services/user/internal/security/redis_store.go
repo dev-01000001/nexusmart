@@ -20,6 +20,16 @@ const (
 	resendWindow          = 15 * time.Minute
 )
 
+// incrWithTTLScript atomically increments a counter and ensures its TTL is set (recovering any
+// persisted key whose PTTL < 0 so a transient Redis failure can never lock a counter permanently).
+const incrWithTTLScript = `
+local c = redis.call('INCR', KEYS[1])
+if c == 1 or redis.call('PTTL', KEYS[1]) < 0 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+end
+return c
+`
+
 // savePhoneOTPScript atomically enforces per-user cooldown and hourly send limits,
 // then stores the hashed phone OTP digest and clears prior failed-attempt counters.
 // Returns {code, pttl_ms}:
@@ -597,17 +607,22 @@ func mapVerifyOTPResult(res int64) error {
 	}
 }
 
+func (s *RedisStore) incrWithTTL(ctx context.Context, key string, ttl time.Duration) (int64, error) {
+	ttlMs := ttl.Milliseconds()
+	if ttlMs <= 0 {
+		ttlMs = (time.Minute).Milliseconds()
+	}
+	return s.client.Eval(ctx, incrWithTTLScript, []string{key}, ttlMs).Int64()
+}
+
 func (s *RedisStore) IncrementOTPResend(ctx context.Context, email string, maxResends int) error {
 	if maxResends <= 0 {
 		maxResends = 3
 	}
 	key := otpResendKey(email)
-	count, err := s.client.Incr(ctx, key).Result()
+	count, err := s.incrWithTTL(ctx, key, resendWindow)
 	if err != nil {
 		return fmt.Errorf("incr otp resend: %w", err)
-	}
-	if count == 1 {
-		_ = s.client.Expire(ctx, key, resendWindow).Err()
 	}
 	if int(count) > maxResends {
 		return ErrOTPResendLimitReached
@@ -655,12 +670,9 @@ func (s *RedisStore) recordFailure(ctx context.Context, failKey, lockKey, label 
 		lockout = 15 * time.Minute
 	}
 
-	count, err := s.client.Incr(ctx, failKey).Result()
+	count, err := s.incrWithTTL(ctx, failKey, lockout)
 	if err != nil {
 		return false, 0, fmt.Errorf("incr %s fail: %w", label, err)
-	}
-	if count == 1 {
-		_ = s.client.Expire(ctx, failKey, lockout).Err()
 	}
 	if int(count) >= maxAttempts {
 		if err := s.client.Set(ctx, lockKey, "1", lockout).Err(); err != nil {
@@ -705,12 +717,9 @@ func (s *RedisStore) IncrementPasswordResetRequest(ctx context.Context, email st
 		window = time.Hour
 	}
 	key := passwordResetReqKey(email)
-	count, err := s.client.Incr(ctx, key).Result()
+	count, err := s.incrWithTTL(ctx, key, window)
 	if err != nil {
 		return fmt.Errorf("incr password reset request: %w", err)
-	}
-	if count == 1 {
-		_ = s.client.Expire(ctx, key, window).Err()
 	}
 	if int(count) > maxRequests {
 		return ErrPasswordResetLimitReached

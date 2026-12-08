@@ -200,4 +200,117 @@ func TestAuthRPCsReturnUnavailableWhenSecurityStoreIsNil(t *testing.T) {
 	if _, err := srv.Login(ctx, &userv1.LoginRequest{Email: "nil-sec@example.com", Password: "StrongPassword123!"}); status.Code(err) != codes.Unavailable {
 		t.Fatalf("Login with nil sec = %v, want Unavailable", status.Code(err))
 	}
+	tok, _, _, tokErr := authMgr.SignAccessToken("11111111-1111-4111-8111-111111111111", RoleBuyer, "")
+	if tokErr != nil {
+		t.Fatalf("SignAccessToken: %v", tokErr)
+	}
+	if _, err := srv.Logout(ctxWithToken(t, authMgr, tok), &userv1.LogoutRequest{}); status.Code(err) != codes.Unavailable {
+		t.Fatalf("Logout with nil sec = %v, want Unavailable", status.Code(err))
+	}
+}
+
+func TestBootstrapAdminDoesNotRePromoteOrUnlockExistingAccount(t *testing.T) {
+	_, store, _, _, _ := newTestHarness(t)
+	hasher := password.NewDefaultHasher()
+	log := logger.New("user-test", logger.WithWriter(io.Discard))
+	ctx := context.Background()
+
+	if err := BootstrapAdmin(ctx, store, hasher, log, "boot@nexusmart.local", "StrongBootPass123!"); err != nil {
+		t.Fatalf("initial bootstrap failed: %v", err)
+	}
+	u, err := store.GetUserByEmail(ctx, "boot@nexusmart.local")
+	if err != nil {
+		t.Fatalf("GetUserByEmail: %v", err)
+	}
+	if len(store.auditLogs) == 0 {
+		t.Fatalf("expected initial bootstrap creation to record an audit log")
+	}
+
+	// Simulate operator locking and demoting the bootstrap account.
+	store.mu.Lock()
+	locked := store.users[u.ID]
+	locked.Role = RoleBuyer
+	locked.Status = StatusLocked
+	locked.LockReason = "compromised"
+	store.users[u.ID] = locked
+	store.mu.Unlock()
+
+	// Re-running BootstrapAdmin on restart must NOT unlock or re-promote it.
+	if err := BootstrapAdmin(ctx, store, hasher, log, "boot@nexusmart.local", "StrongBootPass123!"); err != nil {
+		t.Fatalf("second bootstrap failed: %v", err)
+	}
+	after, err := store.GetUserByID(ctx, u.ID)
+	if err != nil {
+		t.Fatalf("GetUserByID: %v", err)
+	}
+	if after.Status != StatusLocked || after.Role != RoleBuyer {
+		t.Fatalf("BootstrapAdmin mutated existing account: role=%q status=%q, want buyer/LOCKED", after.Role, after.Status)
+	}
+}
+
+func TestRegisterReclaimsExpiredPendingVerification(t *testing.T) {
+	srv, store, _, pub, _ := newTestHarness(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
+	srv.opts.Now = func() time.Time { return now }
+
+	first, err := srv.Register(ctx, &userv1.RegisterRequest{
+		FullName: "Squatter",
+		Email:    "victim@example.com",
+		Password: "AttackerPassword123!",
+	})
+	if err != nil {
+		t.Fatalf("first Register: %v", err)
+	}
+	store.mu.Lock()
+	u := store.users[first.GetUserId()]
+	u.CreatedAt = now.Add(-20 * time.Minute)
+	store.users[first.GetUserId()] = u
+	store.mu.Unlock()
+
+	// After OTP TTL expires, legitimate owner can register with their own password.
+	second, err := srv.Register(ctx, &userv1.RegisterRequest{
+		FullName: "Real Owner",
+		Email:    "victim@example.com",
+		Password: "VictimPassword123!",
+	})
+	if err != nil {
+		t.Fatalf("reclaim Register failed: %v", err)
+	}
+	if second.GetUserId() == first.GetUserId() {
+		t.Fatalf("expected new user ID after reclaiming expired pending signup")
+	}
+	otp := pub.userRegistered[len(pub.userRegistered)-1].OTP
+	if _, err := srv.VerifyOTP(ctx, &userv1.VerifyOTPRequest{Email: "victim@example.com", Otp: otp}); err != nil {
+		t.Fatalf("VerifyOTP failed: %v", err)
+	}
+	if _, err := srv.Login(ctx, &userv1.LoginRequest{Email: "victim@example.com", Password: "AttackerPassword123!"}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("attacker password must not log in after reclaim, got %v", err)
+	}
+	if _, err := srv.Login(ctx, &userv1.LoginRequest{Email: "victim@example.com", Password: "VictimPassword123!"}); err != nil {
+		t.Fatalf("owner password login failed: %v", err)
+	}
+}
+
+func TestIsValidEmailStrict(t *testing.T) {
+	invalid := []string{
+		"",
+		"plain",
+		"a@b",
+		"a@b..com",
+		"a@b.-com",
+		"a b@example.com",
+		"a\r\nb@example.com",
+		"a@example.com,b@example.com",
+		"<a@example.com>",
+		"a@@example.com",
+	}
+	for _, em := range invalid {
+		if isValidEmail(em) {
+			t.Fatalf("expected isValidEmail(%q) == false", em)
+		}
+	}
+	if !isValidEmail("valid.user+tag@example.co.vn") {
+		t.Fatalf("expected valid email to pass")
+	}
 }

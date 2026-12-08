@@ -12,6 +12,7 @@ import (
 	"math"
 	"math/big"
 	"net"
+	"net/mail"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -86,12 +87,35 @@ func normalizeEmail(email string) string {
 }
 
 func isValidEmail(email string) bool {
+	if email == "" || len(email) > 254 {
+		return false
+	}
+	for _, r := range email {
+		if r <= 0x20 || r == 0x7f || r == ',' || r == '<' || r == '>' {
+			return false
+		}
+	}
+	if strings.Count(email, "@") != 1 {
+		return false
+	}
+	parsed, err := mail.ParseAddress(email)
+	if err != nil || parsed.Name != "" || parsed.Address != email {
+		return false
+	}
 	at := strings.IndexByte(email, '@')
-	if at <= 0 || at >= len(email)-1 {
+	if at <= 0 || at > 64 || at >= len(email)-1 {
 		return false
 	}
 	domain := email[at+1:]
-	return strings.Contains(domain, ".") && !strings.HasPrefix(domain, ".") && !strings.HasSuffix(domain, ".")
+	if !strings.Contains(domain, ".") || strings.HasPrefix(domain, ".") || strings.HasSuffix(domain, ".") || strings.Contains(domain, "..") {
+		return false
+	}
+	for _, label := range strings.Split(domain, ".") {
+		if label == "" || len(label) > 63 || strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
+			return false
+		}
+	}
+	return true
 }
 
 func isValidUUID(s string) bool {
