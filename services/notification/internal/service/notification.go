@@ -556,6 +556,7 @@ type recipientDelivery struct {
 	forceEmail         bool
 	emailDedupKey      string
 	resolveOrderSite   bool // buyer order/payment/shipment/return/address links resolved via sitelink.go
+	appendReorderLink  bool // UC-PAY06: append ?action=reorder + "Mua lại" CTA for payment-timeout cancellations
 	resolveChatSite    bool // buyer chat notification links resolved via sitelink.go
 	siteOrderID        string
 	siteOrderGroupID   string
@@ -1285,13 +1286,18 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		if reason := localizeReason(p.Reason); reason != "" {
 			reasonSuffix = fmt.Sprintf(" Lý do: %s", reason)
 		}
+		isPayTimeout := isPaymentTimeoutCancelReason(p.Reason)
 		buyerBody := fmt.Sprintf("Đơn hàng %s đã hủy.%s", code, reasonSuffix)
+		if isPayTimeout {
+			buyerBody += " Bạn có thể chọn Mua lại để đặt lại đơn hàng."
+		}
 		sellerBody := fmt.Sprintf("Đơn hàng %s của cửa hàng đã hủy.%s", code, reasonSuffix)
 		deliveries := []recipientDelivery{{
 			role:               "buyer",
 			userID:             p.BuyerID,
 			category:           store.CategoryOrder,
 			resolveOrderSite:   true,
+			appendReorderLink:  isPayTimeout,
 			siteOrderID:        p.OrderID,
 			siteStorefrontShop: p.StorefrontShopID,
 			inApp: &store.Notification{
@@ -1675,10 +1681,10 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			code := friendlyOrderCode(orderCode)
 			var body, emailSubject string
 			if code != "" {
-				body = fmt.Sprintf("Phiên thanh toán cho đơn hàng %s đã hết hạn và đơn hàng đã tự động hủy.", code)
+				body = fmt.Sprintf("Phiên thanh toán cho đơn hàng %s đã hết hạn và đơn hàng đã tự động hủy. Bạn có thể chọn Mua lại để đặt lại đơn hàng.", code)
 				emailSubject = fmt.Sprintf("NexusMart - Hết hạn thanh toán đơn hàng %s", code)
 			} else {
-				body = "Phiên thanh toán đã hết hạn và đơn hàng đã tự động hủy."
+				body = "Phiên thanh toán đã hết hạn và đơn hàng đã tự động hủy. Bạn có thể chọn Mua lại để đặt lại đơn hàng."
 				emailSubject = "NexusMart - Thanh toán đã hết hạn"
 			}
 			return []recipientDelivery{{
@@ -1686,6 +1692,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				userID:             p.UserID,
 				category:           store.CategoryOrder,
 				resolveOrderSite:   true,
+				appendReorderLink:  true,
 				siteOrderID:        p.OrderID,
 				siteOrderGroupID:   p.OrderGroupID,
 				siteStorefrontShop: p.StorefrontShopID,
@@ -3171,6 +3178,15 @@ func carrierLabel(code string) string {
 			return trimmed
 		}
 		return "đơn vị vận chuyển"
+	}
+}
+
+func isPaymentTimeoutCancelReason(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "payment_timeout_expired", "payment expired", "payment expired after timeout", "expired", "flash window expired":
+		return true
+	default:
+		return false
 	}
 }
 

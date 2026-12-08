@@ -47,9 +47,11 @@ type OrderClient interface {
 	GetOrder(ctx context.Context, in *orderv1.GetOrderRequest, opts ...grpc.CallOption) (*orderv1.GetOrderResponse, error)
 }
 
-// UserClient is the minimal UserService gRPC client needed for masked reviewer display names (E5).
+// UserClient is the minimal UserService gRPC client needed for masked reviewer display names (E5)
+// and recording shop violations on prohibited-category product rejections (B1 / UC-A02).
 type UserClient interface {
 	GetProfile(ctx context.Context, in *userv1.GetProfileRequest, opts ...grpc.CallOption) (*userv1.GetProfileResponse, error)
+	RecordShopViolation(ctx context.Context, in *userv1.RecordShopViolationRequest, opts ...grpc.CallOption) (*userv1.RecordShopViolationResponse, error)
 }
 
 // SetOrderClient attaches the lazy-dialed OrderService client used by CreateReview and ListOrderReviews.

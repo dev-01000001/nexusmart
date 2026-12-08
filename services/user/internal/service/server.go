@@ -1417,8 +1417,12 @@ func (s *Server) RegisterShop(ctx context.Context, req *userv1.RegisterShopReque
 	}
 
 	businessLicenseDoc := strings.TrimSpace(req.GetBusinessLicenseDoc())
-	if businessLicenseDoc == "" {
-		return nil, status.Error(codes.InvalidArgument, "business_license_doc is required")
+	kycDocKeys, err := validateAndNormalizeKYCDocKeys(ownerID, req.GetKycDocKeys())
+	if err != nil {
+		return nil, err
+	}
+	if businessLicenseDoc == "" && len(kycDocKeys) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "business_license_doc or kyc_doc_keys is required")
 	}
 
 	rawSlug := strings.TrimSpace(req.GetSlug())
@@ -1528,6 +1532,13 @@ func (s *Server) RegisterShop(ctx context.Context, req *userv1.RegisterShopReque
 			if isUniqueViolation(txErr) {
 				return status.Error(codes.AlreadyExists, "shop name or slug is already taken")
 			}
+			return txErr
+		}
+		saved, txErr = q.UpdateShopKYCDocKeys(ctx, db.UpdateShopKYCDocKeysParams{
+			ID:         saved.ID,
+			KycDocKeys: kycDocKeys,
+		})
+		if txErr != nil {
 			return txErr
 		}
 		return nil

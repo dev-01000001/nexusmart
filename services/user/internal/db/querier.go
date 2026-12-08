@@ -19,6 +19,7 @@ type Querier interface {
 	CountPublishedSites(ctx context.Context) (int64, error)
 	CountShopBankAccountsCreatedSince(ctx context.Context, arg CountShopBankAccountsCreatedSinceParams) (int64, error)
 	CountShopSuspensionApprovals(ctx context.Context, arg CountShopSuspensionApprovalsParams) (int64, error)
+	CountShopViolations(ctx context.Context, shopID string) (int64, error)
 	CountShops(ctx context.Context, status string) (int64, error)
 	CountSitePagesByShop(ctx context.Context, shopID string) (int64, error)
 	CountSitePagesBySiteID(ctx context.Context, siteID string) (int64, error)
@@ -69,6 +70,7 @@ type Querier interface {
 	GetShopPlatformCounts(ctx context.Context) (GetShopPlatformCountsRow, error)
 	GetShopSuspensionApprovalByID(ctx context.Context, id string) (ShopSuspensionApproval, error)
 	GetShopSuspensionApprovalByIDForUpdate(ctx context.Context, id string) (ShopSuspensionApproval, error)
+	GetShopViolationByKindAndRef(ctx context.Context, arg GetShopViolationByKindAndRefParams) (ShopViolation, error)
 	GetSiteByID(ctx context.Context, id string) (Site, error)
 	GetSiteByIDForUpdate(ctx context.Context, id string) (Site, error)
 	GetSiteByShopID(ctx context.Context, shopID string) (Site, error)
@@ -97,6 +99,7 @@ type Querier interface {
 	InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) (AuditLog, error)
 	InsertCODRejection(ctx context.Context, arg InsertCODRejectionParams) (int64, error)
 	InsertOutboxEvent(ctx context.Context, arg InsertOutboxEventParams) error
+	InsertShopViolation(ctx context.Context, arg InsertShopViolationParams) (int64, error)
 	InsertUserActivityLog(ctx context.Context, arg InsertUserActivityLogParams) (UserActivityLog, error)
 	InvalidateUserPasswordResets(ctx context.Context, arg InvalidateUserPasswordResetsParams) error
 	ListActiveSiteTemplates(ctx context.Context) ([]SiteTemplate, error)
@@ -111,6 +114,7 @@ type Querier interface {
 	// Public directory: only PUBLISHED sites of ACTIVE shops, fields from the published snapshot only.
 	ListPublishedSites(ctx context.Context, arg ListPublishedSitesParams) ([]ListPublishedSitesRow, error)
 	ListShopSuspensionApprovals(ctx context.Context, arg ListShopSuspensionApprovalsParams) ([]ListShopSuspensionApprovalsRow, error)
+	ListShopViolations(ctx context.Context, arg ListShopViolationsParams) ([]ShopViolation, error)
 	ListShops(ctx context.Context, arg ListShopsParams) ([]Shop, error)
 	ListSitePagesByShop(ctx context.Context, arg ListSitePagesByShopParams) ([]SitePage, error)
 	ListSiteVersions(ctx context.Context, arg ListSiteVersionsParams) ([]SiteVersion, error)
@@ -146,6 +150,7 @@ type Querier interface {
 	UpdateDomainError(ctx context.Context, arg UpdateDomainErrorParams) (Domain, error)
 	UpdateDomainVerificationState(ctx context.Context, arg UpdateDomainVerificationStateParams) (Domain, error)
 	UpdateShopBankAccountAdminReview(ctx context.Context, arg UpdateShopBankAccountAdminReviewParams) (ShopBankAccount, error)
+	UpdateShopKYCDocKeys(ctx context.Context, arg UpdateShopKYCDocKeysParams) (Shop, error)
 	UpdateShopPickupAddress(ctx context.Context, arg UpdateShopPickupAddressParams) (Shop, error)
 	UpdateShopReview(ctx context.Context, arg UpdateShopReviewParams) (Shop, error)
 	UpdateSiteDraft(ctx context.Context, arg UpdateSiteDraftParams) (Site, error)

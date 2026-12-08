@@ -847,3 +847,29 @@ SET claimed_until = NULL,
 WHERE id = ANY(sqlc.arg(ids)::text[])
   AND published_at IS NULL
   AND claim_token = sqlc.arg(claim_token)::text;
+
+-- name: InsertShopViolation :execrows
+INSERT INTO shop_violations (id, shop_id, kind, ref_type, ref_id, note, created_by_service, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (kind, ref_id) DO NOTHING;
+
+-- name: GetShopViolationByKindAndRef :one
+SELECT * FROM shop_violations
+WHERE kind = $1 AND ref_id = $2;
+
+-- name: ListShopViolations :many
+SELECT * FROM shop_violations
+WHERE shop_id = $1
+ORDER BY created_at DESC, id DESC
+LIMIT $2 OFFSET $3;
+
+-- name: CountShopViolations :one
+SELECT COUNT(*)::bigint FROM shop_violations
+WHERE shop_id = $1;
+
+-- name: UpdateShopKYCDocKeys :one
+UPDATE shops
+SET kyc_doc_keys = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING *;

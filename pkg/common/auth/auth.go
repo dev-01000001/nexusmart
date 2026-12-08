@@ -45,6 +45,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.user.v1.UserService/GetAddress":                  {"order-service", "shipping-service"},
 	"/nexusmart.user.v1.UserService/GetProfile":                  {"notification-service"},
 	"/nexusmart.user.v1.UserService/RecordCODRejection":          {"order-service"},
+	"/nexusmart.user.v1.UserService/RecordShopViolation":         {"product-service", "order-service"},
 	"/nexusmart.user.v1.UserService/GetShopBankAccountForPayout": {"payment-service"},
 	"/nexusmart.user.v1.UserService/GetShopInternal":             {"order-service", "shipping-service", "notification-service", "search-service"},
 	"/nexusmart.user.v1.UserService/WriteAuditLog":               nil,
@@ -100,6 +101,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.user.v1.UserService/RevokeSession":               nil,
 	"/nexusmart.user.v1.UserService/RequestEmailOTP":             nil,
 	"/nexusmart.user.v1.UserService/VerifyEmailOTP":              nil,
+	"/nexusmart.user.v1.UserService/ListShopViolations":          nil,
 	// ProductService (public: ListCategories, GetProduct, ListProducts, GetSKUsBatch, ListProductReviews, GetCollection, ListCollections)
 	"/nexusmart.product.v1.ProductService/ReleaseStock":                   {"order-service"},
 	"/nexusmart.product.v1.ProductService/ConfirmStock":                   {"order-service"},

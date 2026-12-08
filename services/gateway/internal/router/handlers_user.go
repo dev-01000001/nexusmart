@@ -34,21 +34,22 @@ type userDTO struct {
 }
 
 type shopDTO struct {
-	ID                 string `json:"id"`
-	OwnerUserID        string `json:"owner_user_id"`
-	Name               string `json:"name"`
-	Slug               string `json:"slug"`
-	Description        string `json:"description"`
-	PickupAddressID    string `json:"pickup_address_id"`
-	ContactPhone       string `json:"contact_phone"`
-	BusinessLicenseDoc string `json:"business_license_doc"`
-	Status             string `json:"status"`
-	RejectionReason    string `json:"rejection_reason"`
-	SuspendedReason    string `json:"suspended_reason"`
-	SuspendedAt        string `json:"suspended_at,omitempty"`
-	StatusVersion      int64  `json:"status_version"`
-	CreatedAt          string `json:"created_at,omitempty"`
-	UpdatedAt          string `json:"updated_at,omitempty"`
+	ID                 string   `json:"id"`
+	OwnerUserID        string   `json:"owner_user_id"`
+	Name               string   `json:"name"`
+	Slug               string   `json:"slug"`
+	Description        string   `json:"description"`
+	PickupAddressID    string   `json:"pickup_address_id"`
+	ContactPhone       string   `json:"contact_phone"`
+	BusinessLicenseDoc string   `json:"business_license_doc"`
+	KYCDocKeys         []string `json:"kyc_doc_keys"`
+	Status             string   `json:"status"`
+	RejectionReason    string   `json:"rejection_reason"`
+	SuspendedReason    string   `json:"suspended_reason"`
+	SuspendedAt        string   `json:"suspended_at,omitempty"`
+	StatusVersion      int64    `json:"status_version"`
+	CreatedAt          string   `json:"created_at,omitempty"`
+	UpdatedAt          string   `json:"updated_at,omitempty"`
 }
 
 type userActivityEntryDTO struct {
@@ -241,6 +242,7 @@ func mapShop(s *userv1.Shop) *shopDTO {
 	if s == nil {
 		return nil
 	}
+	kycKeys := append([]string{}, s.GetKycDocKeys()...)
 	return &shopDTO{
 		ID:                 s.GetId(),
 		OwnerUserID:        s.GetOwnerUserId(),
@@ -250,6 +252,7 @@ func mapShop(s *userv1.Shop) *shopDTO {
 		PickupAddressID:    s.GetPickupAddressId(),
 		ContactPhone:       s.GetContactPhone(),
 		BusinessLicenseDoc: s.GetBusinessLicenseDoc(),
+		KYCDocKeys:         kycKeys,
 		Status:             shopStatusString(s.GetStatus()),
 		RejectionReason:    s.GetRejectionReason(),
 		SuspendedReason:    s.GetSuspendedReason(),
@@ -1144,12 +1147,13 @@ func (h *handler) handleDeleteAddress(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) handleRegisterShop(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Name               string `json:"name"`
-		Slug               string `json:"slug"`
-		Description        string `json:"description"`
-		PickupAddressID    string `json:"pickup_address_id"`
-		ContactPhone       string `json:"contact_phone"`
-		BusinessLicenseDoc string `json:"business_license_doc"`
+		Name               string   `json:"name"`
+		Slug               string   `json:"slug"`
+		Description        string   `json:"description"`
+		PickupAddressID    string   `json:"pickup_address_id"`
+		ContactPhone       string   `json:"contact_phone"`
+		BusinessLicenseDoc string   `json:"business_license_doc"`
+		KYCDocKeys         []string `json:"kyc_doc_keys"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -1166,6 +1170,7 @@ func (h *handler) handleRegisterShop(w http.ResponseWriter, r *http.Request) {
 		PickupAddressId:    body.PickupAddressID,
 		ContactPhone:       body.ContactPhone,
 		BusinessLicenseDoc: body.BusinessLicenseDoc,
+		KycDocKeys:         body.KYCDocKeys,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -2003,5 +2008,99 @@ func (h *handler) handleAdminListApprovals(w http.ResponseWriter, r *http.Reques
 		"refund_approvals": refundApprovals,
 		"shop_total":       shopTotal,
 		"refund_total":     refundTotal,
+	})
+}
+
+type shopViolationDTO struct {
+	ID               string `json:"id"`
+	ShopID           string `json:"shop_id"`
+	Kind             string `json:"kind"`
+	RefType          string `json:"ref_type"`
+	RefID            string `json:"ref_id"`
+	Note             string `json:"note"`
+	CreatedByService string `json:"created_by_service,omitempty"`
+	CreatedAt        string `json:"created_at,omitempty"`
+}
+
+func mapShopViolation(v *userv1.ShopViolation, includeService bool) *shopViolationDTO {
+	if v == nil {
+		return nil
+	}
+	dto := &shopViolationDTO{
+		ID:        v.GetId(),
+		ShopID:    v.GetShopId(),
+		Kind:      v.GetKind(),
+		RefType:   v.GetRefType(),
+		RefID:     v.GetRefId(),
+		Note:      v.GetNote(),
+		CreatedAt: httpx.FormatTimestamp(v.GetCreatedAt()),
+	}
+	if includeService {
+		dto.CreatedByService = v.GetCreatedByService()
+	}
+	return dto
+}
+
+func (h *handler) handleAdminListShopViolations(w http.ResponseWriter, r *http.Request) {
+	page, pageSize, err := httpx.ParsePagination(r)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.ListShopViolations(ctx, &userv1.ListShopViolationsRequest{
+		ShopId:   chi.URLParam(r, "id"),
+		Page:     page,
+		PageSize: pageSize,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	items := make([]*shopViolationDTO, 0, len(resp.GetViolations()))
+	for _, v := range resp.GetViolations() {
+		items = append(items, mapShopViolation(v, true))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"items":     items,
+		"page":      page,
+		"page_size": pageSize,
+		"total":     resp.GetTotal(),
+	})
+}
+
+func (h *handler) handleSellerListViolations(w http.ResponseWriter, r *http.Request) {
+	shopID, ok := requireSellerShopID(w, r)
+	if !ok {
+		return
+	}
+	page, pageSize, err := httpx.ParsePagination(r)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.ListShopViolations(ctx, &userv1.ListShopViolationsRequest{
+		ShopId:   shopID,
+		Page:     page,
+		PageSize: pageSize,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	items := make([]*shopViolationDTO, 0, len(resp.GetViolations()))
+	for _, v := range resp.GetViolations() {
+		items = append(items, mapShopViolation(v, false))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"items":     items,
+		"page":      page,
+		"page_size": pageSize,
+		"total":     resp.GetTotal(),
 	})
 }

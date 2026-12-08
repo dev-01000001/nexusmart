@@ -121,6 +121,7 @@ type Shop struct {
 	SuspendedAt        *time.Time `json:"suspended_at"`
 	SuspendedReason    string     `json:"suspended_reason"`
 	StatusVersion      int64      `json:"status_version"`
+	KycDocKeys         []string   `json:"kyc_doc_keys"`
 }
 
 type ShopBankAccount struct {
@@ -157,6 +158,17 @@ type ShopSuspensionApproval struct {
 	DecidedNote   string     `json:"decided_note"`
 	CreatedAt     time.Time  `json:"created_at"`
 	DecidedAt     *time.Time `json:"decided_at"`
+}
+
+type ShopViolation struct {
+	ID               string    `json:"id"`
+	ShopID           string    `json:"shop_id"`
+	Kind             string    `json:"kind"`
+	RefType          string    `json:"ref_type"`
+	RefID            string    `json:"ref_id"`
+	Note             string    `json:"note"`
+	CreatedByService string    `json:"created_by_service"`
+	CreatedAt        time.Time `json:"created_at"`
 }
 
 type Site struct {

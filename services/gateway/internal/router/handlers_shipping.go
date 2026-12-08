@@ -749,8 +749,11 @@ func (h *handler) handleAdminUpdateCarrier(w http.ResponseWriter, r *http.Reques
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	carrierCode := chi.URLParam(r, "code")
+	h.captureCarrierAuditBefore(r, carrierCode)
+
 	resp, err := h.clients.Shipping.AdminUpdateCarrier(ctx, &shippingv1.AdminUpdateCarrierRequest{
-		CarrierCode:   chi.URLParam(r, "code"),
+		CarrierCode:   carrierCode,
 		Enabled:       *body.Enabled,
 		ApiToken:      body.APIToken,
 		FallbackRates: rates,

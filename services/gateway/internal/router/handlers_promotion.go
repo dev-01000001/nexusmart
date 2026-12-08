@@ -684,6 +684,8 @@ func (h *handler) handleUpdateVoucherCommon(w http.ResponseWriter, r *http.Reque
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	h.captureVoucherAuditBefore(r, req.GetVoucherId())
+
 	resp, err := h.clients.Promotion.UpdateVoucher(ctx, req)
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -716,8 +718,11 @@ func (h *handler) handleSetVoucherStatus(w http.ResponseWriter, r *http.Request)
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	voucherID := chi.URLParam(r, "id")
+	h.captureVoucherAuditBefore(r, voucherID)
+
 	resp, err := h.clients.Promotion.SetVoucherStatus(ctx, &promotionv1.SetVoucherStatusRequest{
-		VoucherId: chi.URLParam(r, "id"),
+		VoucherId: voucherID,
 		Status:    st,
 	})
 	if err != nil {
@@ -731,8 +736,11 @@ func (h *handler) handleDeleteVoucher(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	voucherID := chi.URLParam(r, "id")
+	h.captureVoucherAuditBefore(r, voucherID)
+
 	resp, err := h.clients.Promotion.DeleteVoucher(ctx, &promotionv1.DeleteVoucherRequest{
-		VoucherId: chi.URLParam(r, "id"),
+		VoucherId: voucherID,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1304,9 +1312,12 @@ func (h *handler) handleAdminApproveFlashSaleItem(w http.ResponseWriter, r *http
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	itemID := chi.URLParam(r, "item_id")
+	h.captureFlashSaleItemAuditBefore(r, itemID)
+
 	resp, err := h.clients.Promotion.ApproveFlashSaleItem(ctx, &promotionv1.ApproveFlashSaleItemRequest{
 		AdminId: auth.UserIDFromContext(r.Context()),
-		ItemId:  chi.URLParam(r, "item_id"),
+		ItemId:  itemID,
 		Approve: *body.Approve,
 		Reason:  body.Reason,
 	})
@@ -1325,6 +1336,8 @@ func (h *handler) handleAdminEndFlashSaleWindow(w http.ResponseWriter, r *http.R
 	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
+
+	h.captureFlashSaleWindowAuditBefore(r, windowID)
 
 	resp, err := h.clients.Promotion.EndFlashSaleWindow(ctx, &promotionv1.EndFlashSaleWindowRequest{
 		WindowId: windowID,
@@ -1391,6 +1404,8 @@ func (h *handler) handleAdminCreditCoins(w http.ResponseWriter, r *http.Request)
 	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
+
+	h.captureCoinBalanceAuditBefore(r, body.UserID)
 
 	resp, err := h.clients.Promotion.CreditCoins(ctx, &promotionv1.CreditCoinsRequest{
 		UserId:      body.UserID,

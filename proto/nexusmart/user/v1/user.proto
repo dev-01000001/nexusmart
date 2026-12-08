@@ -98,6 +98,8 @@ message Shop {
   google.protobuf.Timestamp suspended_at = 15;
   // Monotonic status transition version carried on user.shop_status_changed events (F12).
   int64 status_version = 16;
+  // Private KYC document object keys (kyc/<owner_user_id>/<uuid>.<ext>); omitted from public shop responses.
+  repeated string kyc_doc_keys = 17;
 }
 
 message Address {
@@ -272,6 +274,7 @@ message RegisterShopRequest {
   string contact_phone = 5;
   string business_license_doc = 6;
   string slug = 7;
+  repeated string kyc_doc_keys = 8;
 }
 
 message RegisterShopResponse {
@@ -1114,6 +1117,41 @@ message VerifyEmailOTPResponse {
   User user = 2;
 }
 
+message ShopViolation {
+  string id = 1;
+  string shop_id = 2;
+  string kind = 3;
+  string ref_type = 4;
+  string ref_id = 5;
+  string note = 6;
+  string created_by_service = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message RecordShopViolationRequest {
+  string shop_id = 1;
+  string kind = 2;
+  string ref_type = 3;
+  string ref_id = 4;
+  string note = 5;
+}
+
+message RecordShopViolationResponse {
+  ShopViolation violation = 1;
+  bool already_existed = 2;
+}
+
+message ListShopViolationsRequest {
+  string shop_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+message ListShopViolationsResponse {
+  repeated ShopViolation violations = 1;
+  int64 total = 2;
+}
+
 service UserService {
   rpc Register(RegisterRequest) returns (RegisterResponse);
   rpc VerifyOTP(VerifyOTPRequest) returns (VerifyOTPResponse);
@@ -1189,4 +1227,6 @@ service UserService {
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
   rpc RequestEmailOTP(RequestEmailOTPRequest) returns (RequestEmailOTPResponse);
   rpc VerifyEmailOTP(VerifyEmailOTPRequest) returns (VerifyEmailOTPResponse);
+  rpc RecordShopViolation(RecordShopViolationRequest) returns (RecordShopViolationResponse);
+  rpc ListShopViolations(ListShopViolationsRequest) returns (ListShopViolationsResponse);
 }

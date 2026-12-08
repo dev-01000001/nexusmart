@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"io/fs"
 	"net"
@@ -450,12 +451,18 @@ func TestUnify_MigrationsLexicalOrderAndShopSlugBackfillSQL(t *testing.T) {
 		"0014_site_pages.sql",
 		"0015_sessions_and_email_change.sql",
 	}
-	if len(got) != len(want) {
-		t.Fatalf("migration count = %d, want %d; got=%v", len(got), len(want), got)
+	if len(got) < len(want) {
+		t.Fatalf("migration count = %d, want at least %d; got=%v", len(got), len(want), got)
 	}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("migration[%d] = %q, want %q (all=%v)", i, got[i], want[i], got)
+		}
+	}
+	for i := len(want); i < len(got); i++ {
+		wantPrefix := fmt.Sprintf("%04d_", i+1)
+		if !strings.HasPrefix(got[i], wantPrefix) {
+			t.Fatalf("migration[%d] = %q, want sequential lexical prefix %q (all=%v)", i, got[i], wantPrefix, got)
 		}
 	}
 

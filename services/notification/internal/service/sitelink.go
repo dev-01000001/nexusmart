@@ -263,10 +263,23 @@ func (s *NotificationService) resolveChatURL(ctx context.Context, shopID, conver
 // applyDeliveryOrderLink sets the buyer in-app link and appends the link to the buyer email body.
 // An empty link leaves the notification without a link (no platform page to point to).
 func applyDeliveryOrderLink(d *recipientDelivery, link string) {
-	if d.inApp != nil {
-		d.inApp.Link = link
+	effectiveLink := link
+	isOrderDetailLink := link != "" && strings.Contains(link, siteOrderPath)
+	if d.appendReorderLink && isOrderDetailLink {
+		effectiveLink = link + "?action=reorder"
 	}
-	if d.email != nil && link != "" {
-		d.email.Body += "Xem chi tiết đơn hàng: " + link + "\n"
+	if d.inApp != nil {
+		d.inApp.Link = effectiveLink
+	}
+	if d.email != nil && effectiveLink != "" {
+		if d.appendReorderLink {
+			if isOrderDetailLink {
+				d.email.Body += "Mua lại đơn hàng: " + effectiveLink + "\n"
+			} else {
+				d.email.Body += "Xem đơn hàng để mua lại: " + effectiveLink + "\n"
+			}
+		} else {
+			d.email.Body += "Xem chi tiết đơn hàng: " + effectiveLink + "\n"
+		}
 	}
 }

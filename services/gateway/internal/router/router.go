@@ -313,11 +313,13 @@ func New(deps Dependencies) http.Handler {
 				authed.Put("/users/me/addresses/{id}", h.handleUpdateAddress)
 				authed.Delete("/users/me/addresses/{id}", h.handleDeleteAddress)
 
-				// Shop ownership & registration (buyer, seller)
+				// Shop ownership, KYC documents & registration (buyer, seller)
 				authed.Get("/shops/me", h.handleGetMyShop)
+				authed.Get("/shops/kyc-documents/{owner_id}/{filename}", h.handleGetShopKYCDocument)
 				authed.Group(func(shopReg chi.Router) {
 					shopReg.Use(middleware.RequireRoles("buyer", "seller", "admin", "super_admin"))
 					shopReg.Post("/shops/register", h.handleRegisterShop)
+					shopReg.Post("/shops/kyc-documents", h.handleUploadShopKYCDocument)
 				})
 
 				// Section 4.3 Cart
@@ -401,6 +403,7 @@ func New(deps Dependencies) http.Handler {
 					seller.Get("/shell", h.handleSellerShell)
 					seller.Get("/shop", h.handleSellerGetShop)
 					seller.Patch("/shop/pickup-address", h.handleSellerUpdateShopPickupAddress)
+					seller.Get("/violations", h.handleSellerListViolations)
 					seller.Get("/bank-account", h.handleSellerGetBankAccount)
 					seller.Group(func(bankOTP chi.Router) {
 						bankOTP.Use(middleware.RateLimitBankOTP(deps.RateLimiter, deps.RateLimitBankOTPPerMin, deps.Logger))
@@ -511,6 +514,7 @@ func New(deps Dependencies) http.Handler {
 					admin.With(middleware.RequireCapability(auth.CapUsersStatusWrite)).Patch("/users/{id}/status", h.handleAdminUpdateUserStatus)
 					admin.With(middleware.RequireCapability(auth.CapUsersRoleWrite)).Patch("/users/{id}/role", h.handleAdminUpdateUserRole)
 					admin.With(middleware.RequireCapability(auth.CapShopsRead)).Get("/shops", h.handleAdminListShops)
+					admin.With(middleware.RequireCapability(auth.CapShopsRead)).Get("/shops/{id}/violations", h.handleAdminListShopViolations)
 					admin.With(middleware.RequireCapability(auth.CapShopsReview)).Post("/shops/{id}/review", h.handleAdminReviewShop)
 					admin.With(middleware.RequireCapability(auth.CapShopsSuspendRequest)).Post("/shops/{id}/suspend", h.handleAdminSuspendShop)
 					admin.With(middleware.RequireCapability(auth.CapShopsUnsuspend)).Post("/shops/{id}/unsuspend", h.handleAdminUnsuspendShop)
@@ -631,6 +635,8 @@ func (h *handler) requestBodyLimit(r *http.Request) int64 {
 	switch r.URL.Path {
 	case sellerMediaRoutePath:
 		return mediaMaxUploadBytes
+	case kycDocUploadRoutePath:
+		return kycDocMaxUploadBytes
 	case codImportRoutePath:
 		if isMultipart {
 			return httpx.MaxBodyBytes + codImportMultipartOverheadBytes

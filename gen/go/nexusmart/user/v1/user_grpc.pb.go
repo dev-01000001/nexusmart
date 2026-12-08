@@ -93,6 +93,8 @@ const (
 	UserService_RevokeSession_FullMethodName               = "/nexusmart.user.v1.UserService/RevokeSession"
 	UserService_RequestEmailOTP_FullMethodName             = "/nexusmart.user.v1.UserService/RequestEmailOTP"
 	UserService_VerifyEmailOTP_FullMethodName              = "/nexusmart.user.v1.UserService/VerifyEmailOTP"
+	UserService_RecordShopViolation_FullMethodName         = "/nexusmart.user.v1.UserService/RecordShopViolation"
+	UserService_ListShopViolations_FullMethodName          = "/nexusmart.user.v1.UserService/ListShopViolations"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -173,6 +175,8 @@ type UserServiceClient interface {
 	RevokeSession(ctx context.Context, in *RevokeSessionRequest, opts ...grpc.CallOption) (*RevokeSessionResponse, error)
 	RequestEmailOTP(ctx context.Context, in *RequestEmailOTPRequest, opts ...grpc.CallOption) (*RequestEmailOTPResponse, error)
 	VerifyEmailOTP(ctx context.Context, in *VerifyEmailOTPRequest, opts ...grpc.CallOption) (*VerifyEmailOTPResponse, error)
+	RecordShopViolation(ctx context.Context, in *RecordShopViolationRequest, opts ...grpc.CallOption) (*RecordShopViolationResponse, error)
+	ListShopViolations(ctx context.Context, in *ListShopViolationsRequest, opts ...grpc.CallOption) (*ListShopViolationsResponse, error)
 }
 
 type userServiceClient struct {
@@ -923,6 +927,26 @@ func (c *userServiceClient) VerifyEmailOTP(ctx context.Context, in *VerifyEmailO
 	return out, nil
 }
 
+func (c *userServiceClient) RecordShopViolation(ctx context.Context, in *RecordShopViolationRequest, opts ...grpc.CallOption) (*RecordShopViolationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordShopViolationResponse)
+	err := c.cc.Invoke(ctx, UserService_RecordShopViolation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) ListShopViolations(ctx context.Context, in *ListShopViolationsRequest, opts ...grpc.CallOption) (*ListShopViolationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListShopViolationsResponse)
+	err := c.cc.Invoke(ctx, UserService_ListShopViolations_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserServiceServer is the server API for UserService service.
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
@@ -1001,6 +1025,8 @@ type UserServiceServer interface {
 	RevokeSession(context.Context, *RevokeSessionRequest) (*RevokeSessionResponse, error)
 	RequestEmailOTP(context.Context, *RequestEmailOTPRequest) (*RequestEmailOTPResponse, error)
 	VerifyEmailOTP(context.Context, *VerifyEmailOTPRequest) (*VerifyEmailOTPResponse, error)
+	RecordShopViolation(context.Context, *RecordShopViolationRequest) (*RecordShopViolationResponse, error)
+	ListShopViolations(context.Context, *ListShopViolationsRequest) (*ListShopViolationsResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
 
@@ -1232,6 +1258,12 @@ func (UnimplementedUserServiceServer) RequestEmailOTP(context.Context, *RequestE
 }
 func (UnimplementedUserServiceServer) VerifyEmailOTP(context.Context, *VerifyEmailOTPRequest) (*VerifyEmailOTPResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method VerifyEmailOTP not implemented")
+}
+func (UnimplementedUserServiceServer) RecordShopViolation(context.Context, *RecordShopViolationRequest) (*RecordShopViolationResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RecordShopViolation not implemented")
+}
+func (UnimplementedUserServiceServer) ListShopViolations(context.Context, *ListShopViolationsRequest) (*ListShopViolationsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListShopViolations not implemented")
 }
 func (UnimplementedUserServiceServer) mustEmbedUnimplementedUserServiceServer() {}
 func (UnimplementedUserServiceServer) testEmbeddedByValue()                     {}
@@ -2586,6 +2618,42 @@ func _UserService_VerifyEmailOTP_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_RecordShopViolation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordShopViolationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).RecordShopViolation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_RecordShopViolation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).RecordShopViolation(ctx, req.(*RecordShopViolationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_ListShopViolations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListShopViolationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).ListShopViolations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_ListShopViolations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).ListShopViolations(ctx, req.(*ListShopViolationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserService_ServiceDesc is the grpc.ServiceDesc for UserService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2888,6 +2956,14 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "VerifyEmailOTP",
 			Handler:    _UserService_VerifyEmailOTP_Handler,
+		},
+		{
+			MethodName: "RecordShopViolation",
+			Handler:    _UserService_RecordShopViolation_Handler,
+		},
+		{
+			MethodName: "ListShopViolations",
+			Handler:    _UserService_ListShopViolations_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

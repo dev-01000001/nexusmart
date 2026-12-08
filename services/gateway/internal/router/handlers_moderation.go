@@ -204,6 +204,8 @@ func (h *handler) handleAdminUpdateBannedKeyword(w http.ResponseWriter, r *http.
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	h.captureBannedKeywordAuditBefore(r, req.GetId())
+
 	resp, err := h.clients.Product.UpdateBannedKeyword(ctx, req)
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -218,8 +220,11 @@ func (h *handler) handleAdminDeleteBannedKeyword(w http.ResponseWriter, r *http.
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	kwID := chi.URLParam(r, "id")
+	h.captureBannedKeywordAuditBefore(r, kwID)
+
 	resp, err := h.clients.Product.DeleteBannedKeyword(ctx, &productv1.DeleteBannedKeywordRequest{
-		Id: chi.URLParam(r, "id"),
+		Id: kwID,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

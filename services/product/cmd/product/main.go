@@ -57,6 +57,7 @@ func run(serviceName string, log *slog.Logger) error {
 	orderGRPCAddr := env.EnvString("ORDER_GRPC_ADDR", "")
 	userGRPCAddr := env.EnvString("USER_GRPC_ADDR", "")
 	userJWTPublicJWKS := env.EnvString("USER_JWT_PUBLIC_JWKS", "")
+	serviceJWTPrivateKey := env.EnvString("SERVICE_JWT_PRIVATE_KEY", "")
 	servicePublicJWKS := env.EnvString("SERVICE_PUBLIC_JWKS", "")
 	allowDevKeys := auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", ""))
 	otelEndpoint := env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", "")
@@ -87,9 +88,18 @@ func run(serviceName string, log *slog.Logger) error {
 		return fmt.Errorf("init user JWT verifier: %w", err)
 	}
 
-	svcMgr, err := auth.NewServiceVerifier(servicePublicJWKS, allowDevKeys)
-	if err != nil {
-		return fmt.Errorf("init service JWT verifier: %w", err)
+	var svcMgr *auth.Manager
+	if serviceJWTPrivateKey != "" {
+		svcMgr, err = auth.NewServiceManager("product-service", serviceJWTPrivateKey, servicePublicJWKS, auth.ServiceTokenTTL, allowDevKeys)
+		if err != nil {
+			return fmt.Errorf("init service JWT manager: %w", err)
+		}
+	} else {
+		svcMgr, err = auth.NewServiceVerifier(servicePublicJWKS, allowDevKeys)
+		if err != nil {
+			return fmt.Errorf("init service JWT verifier: %w", err)
+		}
+		log.Warn("SERVICE_JWT_PRIVATE_KEY not set; product-service cannot sign internal service tokens for RecordShopViolation")
 	}
 	if err := auth.CheckDisjointKids(jwtMgr, svcMgr); err != nil {
 		return fmt.Errorf("validate JWT key separation: %w", err)
@@ -126,6 +136,7 @@ func run(serviceName string, log *slog.Logger) error {
 		),
 	)
 	productSrv := server.New(pgStore, log)
+	productSrv.SetServiceAuth(svcMgr)
 	productSrv.SetImportLimits(importMaxBytes, importMaxRows)
 	if orderGRPCAddr != "" {
 		orderConn, dialErr := grpc.NewClient(

@@ -170,6 +170,10 @@ func (u *w3b2UserClient) AdminListShopApprovals(_ context.Context, in *userv1.Ad
 	}, nil
 }
 
+func (u *w3b2UserClient) ListShopViolations(_ context.Context, _ *userv1.ListShopViolationsRequest, _ ...grpc.CallOption) (*userv1.ListShopViolationsResponse, error) {
+	return &userv1.ListShopViolationsResponse{Violations: []*userv1.ShopViolation{}, Total: 0}, nil
+}
+
 func (u *w3b2UserClient) AdminDecideShopSuspension(_ context.Context, in *userv1.AdminDecideShopSuspensionRequest, _ ...grpc.CallOption) (*userv1.AdminDecideShopSuspensionResponse, error) {
 	u.mu.Lock()
 	u.lastDecideShopReq = in
@@ -1038,6 +1042,7 @@ func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
 		{http.MethodPatch, "/api/v1/admin/users/{id}/status", "/api/v1/admin/users/u-1/status", auth.CapUsersStatusWrite, "", `{"status":"LOCKED","reason":"abuse"}`, nil},
 		{http.MethodPatch, "/api/v1/admin/users/{id}/role", "/api/v1/admin/users/u-1/role", auth.CapUsersRoleWrite, "", `{"role":"moderator","reason":"promote"}`, nil},
 		{http.MethodGet, "/api/v1/admin/shops", "/api/v1/admin/shops", auth.CapShopsRead, "", "", nil},
+		{http.MethodGet, "/api/v1/admin/shops/{id}/violations", "/api/v1/admin/shops/s-1/violations", auth.CapShopsRead, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/shops/{id}/review", "/api/v1/admin/shops/s-1/review", auth.CapShopsReview, "", `{"decision":"APPROVE","reason":"ok"}`, nil},
 		{http.MethodPost, "/api/v1/admin/shops/{id}/suspend", "/api/v1/admin/shops/s-1/suspend", auth.CapShopsSuspendRequest, "", `{"reason":"policy violation"}`, nil},
 		{http.MethodPost, "/api/v1/admin/shops/{id}/unsuspend", "/api/v1/admin/shops/s-1/unsuspend", auth.CapShopsUnsuspend, "", `{"reason":"remediated"}`, nil},

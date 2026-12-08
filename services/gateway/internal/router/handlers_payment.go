@@ -888,6 +888,8 @@ func (h *handler) handleAdminDecidePayout(w http.ResponseWriter, r *http.Request
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	h.capturePayoutAuditBefore(r, payoutID)
+
 	resp, err := h.clients.Payment.DecideSellerPayout(ctx, &paymentv1.DecideSellerPayoutRequest{
 		PayoutId:        payoutID,
 		Decision:        decision,
@@ -961,8 +963,11 @@ func (h *handler) handleAdminRefundPayment(w http.ResponseWriter, r *http.Reques
 	ctx, cancel := h.clients.OutgoingContext(r.Context(), "idempotency-key", idemKey)
 	defer cancel()
 
+	paymentID := chi.URLParam(r, "id")
+	h.capturePaymentAuditBefore(r, paymentID)
+
 	resp, err := h.clients.Payment.CreateRefund(ctx, &paymentv1.CreateRefundRequest{
-		PaymentId:      chi.URLParam(r, "id"),
+		PaymentId:      paymentID,
 		OrderId:        body.OrderID,
 		AmountVnd:      *body.AmountVND,
 		Reason:         body.Reason,
@@ -1157,8 +1162,11 @@ func (h *handler) handleAdminSettleRefund(w http.ResponseWriter, r *http.Request
 	ctx, cancel := h.clients.OutgoingContext(r.Context(), "idempotency-key", idemKey)
 	defer cancel()
 
+	refundID := chi.URLParam(r, "id")
+	h.captureRefundAuditBefore(r, refundID)
+
 	resp, err := h.clients.Payment.SettleRefund(ctx, &paymentv1.SettleRefundRequest{
-		RefundId:         chi.URLParam(r, "id"),
+		RefundId:         refundID,
 		ProviderRefundId: body.ProviderRefundID,
 		Note:             body.Note,
 		IdempotencyKey:   idemKey,
@@ -1222,8 +1230,11 @@ func (h *handler) handleAdminResolveReconciliationItem(w http.ResponseWriter, r 
 	ctx, cancel := h.clients.OutgoingContext(r.Context(), "idempotency-key", idemKey)
 	defer cancel()
 
+	itemID := chi.URLParam(r, "id")
+	h.captureReconciliationItemAuditBefore(r, itemID)
+
 	resp, err := h.clients.Payment.ResolveReconciliationItem(ctx, &paymentv1.ResolveReconciliationItemRequest{
-		ItemId:         chi.URLParam(r, "id"),
+		ItemId:         itemID,
 		Action:         parseReconciliationAction(body.Action),
 		PaymentId:      body.PaymentID,
 		Note:           body.Note,
@@ -1350,6 +1361,8 @@ func (h *handler) handleAdminSetPaymentFeeConfig(w http.ResponseWriter, r *http.
 
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
+
+	h.capturePaymentFeeConfigAuditBefore(r, pm)
 
 	resp, err := h.clients.Payment.SetFeeConfig(ctx, &paymentv1.SetFeeConfigRequest{
 		PaymentMethod: pm,
@@ -1947,8 +1960,11 @@ func (h *handler) handleAdminDecideRefundApproval(w http.ResponseWriter, r *http
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	refundID := chi.URLParam(r, "id")
+	h.captureRefundAuditBefore(r, refundID)
+
 	resp, err := h.clients.Payment.DecideRefundApproval(ctx, &paymentv1.DecideRefundApprovalRequest{
-		RefundId: chi.URLParam(r, "id"),
+		RefundId: refundID,
 		Approve:  *body.Approve,
 		Note:     body.Note,
 	})
@@ -1971,6 +1987,8 @@ func (h *handler) handleAdminReleaseEscrow(w http.ResponseWriter, r *http.Reques
 
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
+
+	h.captureOrderAuditBefore(r, orderID)
 
 	resp, err := h.clients.Payment.ReleaseEscrow(ctx, &paymentv1.ReleaseEscrowRequest{
 		OrderId: orderID,

@@ -636,6 +636,8 @@ func (s *OrderService) compensateReturnedOrder(
 	return nil
 }
 
+var errExpiryDeferred = errors.New("payment expiry deferred")
+
 // ScanExpiredPendingOrders runs one sweep of the UC-PAY06 payment expiry watchdog.
 func (s *OrderService) ScanExpiredPendingOrders(ctx context.Context) (int, error) {
 	candidates, err := s.store.FindExpiredPendingGroups(ctx, 20)
@@ -646,6 +648,11 @@ func (s *OrderService) ScanExpiredPendingOrders(ctx context.Context) (int, error
 	handled := 0
 	for _, cand := range candidates {
 		if err := s.processExpiredGroup(ctx, cand); err != nil {
+			if errors.Is(err, errExpiryDeferred) {
+				s.logger.InfoContext(ctx, "expiry watchdog deferred group until next pass",
+					"checkout_group_id", cand.CheckoutGroupID, "reason", err.Error())
+				continue
+			}
 			s.logger.WarnContext(ctx, "expiry watchdog skipped group due to error",
 				"checkout_group_id", cand.CheckoutGroupID, "error", err)
 			continue
@@ -688,15 +695,21 @@ func (s *OrderService) processExpiredGroup(ctx context.Context, cand store.Expir
 			}
 			if pay.GetStatus() == paymentv1.PaymentStatus_PAYMENT_STATUS_PENDING {
 				_, cancelErr := s.clients.Payment.CancelPayment(sysCtx, &paymentv1.CancelPaymentRequest{
-					PaymentId:    activePaymentID,
-					OrderGroupId: cand.CheckoutGroupID,
-					Reason:       "Payment expired",
+					PaymentId:      activePaymentID,
+					OrderGroupId:   cand.CheckoutGroupID,
+					Reason:         "Payment expired",
+					ExpiryWatchdog: true,
 				})
 				if cancelErr != nil {
 					code := status.Code(cancelErr)
 					switch code {
 					case codes.NotFound:
 						// Payment already absent; safe to proceed with order expiry cancel.
+					case codes.Unavailable:
+						// UC-PAY06: Payment gateway (e.g. ZaloPay query) is temporarily unreachable
+						// and below retry ceiling; keep the order PENDING (do not cancel or release stock)
+						// and retry cleanly on the next watchdog sweep.
+						return fmt.Errorf("%w: cancel expired payment %s: %w", errExpiryDeferred, activePaymentID, cancelErr)
 					case codes.AlreadyExists, codes.FailedPrecondition:
 						// Concurrent webhook or state transition raced ahead at payment service;
 						// re-read authoritative active payment status for the group before deciding.
@@ -1237,6 +1250,40 @@ func (s *OrderService) ScanAutoCancelUnconfirmedOrders(ctx context.Context) (int
 		}
 		if statemachine.StringToStatus(agg.Order.Status) != orderv1.OrderStatus_ORDER_STATUS_CONFIRMED {
 			continue
+		}
+		confirmRefTime := agg.Order.UpdatedAt
+		if agg.Order.ConfirmedAt != nil {
+			confirmRefTime = *agg.Order.ConfirmedAt
+		}
+		if confirmRefTime.After(cutoff) {
+			continue
+		}
+		// UC-S04: Record shop violation BEFORE auto-cancelling the order (idempotent by kind + order_id).
+		// On RPC failure, skip cancelling in this pass so the next scan retries cleanly.
+		if s.clients != nil && s.clients.User != nil {
+			orderRef := strings.TrimSpace(agg.Order.OrderCode)
+			if orderRef == "" {
+				orderRef = agg.Order.ID
+			}
+			confirmHours := int(s.sellerConfirmTimeout() / time.Hour)
+			if confirmHours <= 0 {
+				confirmHours = 48
+			}
+			violCtx := clients.WithInternalAdminContext(ctx)
+			if vErr := clients.RetryIdempotent(violCtx, 3, func(c context.Context) error {
+				_, err := s.clients.User.RecordShopViolation(c, &userv1.RecordShopViolationRequest{
+					ShopId:  agg.Order.ShopID,
+					Kind:    "ORDER_CONFIRM_TIMEOUT",
+					RefType: "order",
+					RefId:   agg.Order.ID,
+					Note:    fmt.Sprintf("Cửa hàng không xác nhận đơn hàng %s trong %d giờ", orderRef, confirmHours),
+				})
+				return err
+			}); vErr != nil {
+				s.logger.WarnContext(ctx, "auto-cancel record shop violation failed, deferring cancel to next pass",
+					"order_id", orderID, "shop_id", agg.Order.ShopID, "error", vErr)
+				continue
+			}
 		}
 		if _, cErr := s.cancelOrderInternal(ctx, agg, "order-auto-cancel-job", "system", "seller_confirm_timeout", cancelOrderOptions{
 			expectedStatus:         orderv1.OrderStatus_ORDER_STATUS_CONFIRMED,

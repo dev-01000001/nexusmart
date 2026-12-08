@@ -489,6 +489,7 @@ func toProtoShop(s db.Shop) *userv1.Shop {
 		UpdatedAt:          timestamppb.New(s.UpdatedAt),
 		SuspendedReason:    s.SuspendedReason,
 		StatusVersion:      s.StatusVersion,
+		KycDocKeys:         append([]string(nil), s.KycDocKeys...),
 	}
 	if s.SuspendedAt != nil {
 		out.SuspendedAt = timestamppb.New(*s.SuspendedAt)

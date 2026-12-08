@@ -390,6 +390,8 @@ func (h *handler) handleUpdateCategory(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	h.captureCategoryAuditBefore(r, req.GetId())
+
 	resp, err := h.clients.Product.UpdateCategory(ctx, req)
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -455,8 +457,11 @@ func (h *handler) handleAdminSetCategoryFeeSchedule(w http.ResponseWriter, r *ht
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	catID := chi.URLParam(r, "id")
+	h.captureCategoryFeeScheduleAuditBefore(r, catID)
+
 	resp, err := h.clients.Product.SetCategoryFeeSchedule(ctx, &productv1.SetCategoryFeeScheduleRequest{
-		CategoryId:        chi.URLParam(r, "id"),
+		CategoryId:        catID,
 		CommissionRateBps: *body.CommissionRateBps,
 		EffectiveFrom:     effFrom,
 		Note:              body.Note,
@@ -474,8 +479,11 @@ func (h *handler) handleDeleteCategory(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	catID := chi.URLParam(r, "id")
+	h.captureCategoryAuditBefore(r, catID)
+
 	resp, err := h.clients.Product.DeleteCategory(ctx, &productv1.DeleteCategoryRequest{
-		Id: chi.URLParam(r, "id"),
+		Id: catID,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1003,9 +1011,12 @@ func (h *handler) handleAdminReviewProduct(w http.ResponseWriter, r *http.Reques
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	productID := chi.URLParam(r, "id")
+	h.captureProductAuditBefore(r, productID)
+
 	resp, err := h.clients.Product.AdminReviewProduct(ctx, &productv1.AdminReviewProductRequest{
 		AdminId:   auth.UserIDFromContext(r.Context()),
-		ProductId: chi.URLParam(r, "id"),
+		ProductId: productID,
 		Decision:  parseProductReviewDecision(body.Decision),
 		Reason:    body.Reason,
 	})

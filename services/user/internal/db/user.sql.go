@@ -429,6 +429,18 @@ func (q *Queries) CountShopSuspensionApprovals(ctx context.Context, arg CountSho
 	return column_1, err
 }
 
+const countShopViolations = `-- name: CountShopViolations :one
+SELECT COUNT(*)::bigint FROM shop_violations
+WHERE shop_id = $1
+`
+
+func (q *Queries) CountShopViolations(ctx context.Context, shopID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countShopViolations, shopID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countShops = `-- name: CountShops :one
 SELECT COUNT(*)::bigint FROM shops
 WHERE ($1::text = '' OR status = $1::text)
@@ -656,7 +668,7 @@ INSERT INTO shops (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
 `
 
 type CreateShopParams struct {
@@ -701,6 +713,7 @@ func (q *Queries) CreateShop(ctx context.Context, arg CreateShopParams) (Shop, e
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }
@@ -1283,7 +1296,7 @@ func (q *Queries) GetShopBankAccountByIDForUpdate(ctx context.Context, id string
 }
 
 const getShopByID = `-- name: GetShopByID :one
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
 WHERE id = $1
 LIMIT 1
 `
@@ -1308,12 +1321,13 @@ func (q *Queries) GetShopByID(ctx context.Context, id string) (Shop, error) {
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }
 
 const getShopByIDForUpdate = `-- name: GetShopByIDForUpdate :one
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
 WHERE id = $1
 LIMIT 1
 FOR UPDATE
@@ -1339,12 +1353,13 @@ func (q *Queries) GetShopByIDForUpdate(ctx context.Context, id string) (Shop, er
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }
 
 const getShopByName = `-- name: GetShopByName :one
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
 WHERE LOWER(name) = LOWER($1)
 LIMIT 1
 `
@@ -1369,12 +1384,13 @@ func (q *Queries) GetShopByName(ctx context.Context, lower string) (Shop, error)
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }
 
 const getShopByOwnerID = `-- name: GetShopByOwnerID :one
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
 WHERE owner_user_id = $1
 ORDER BY created_at DESC
 LIMIT 1
@@ -1400,12 +1416,13 @@ func (q *Queries) GetShopByOwnerID(ctx context.Context, ownerUserID string) (Sho
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }
 
 const getShopBySlug = `-- name: GetShopBySlug :one
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
 WHERE slug = $1
 LIMIT 1
 `
@@ -1430,6 +1447,7 @@ func (q *Queries) GetShopBySlug(ctx context.Context, slug string) (Shop, error) 
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }
@@ -1502,6 +1520,32 @@ func (q *Queries) GetShopSuspensionApprovalByIDForUpdate(ctx context.Context, id
 		&i.DecidedNote,
 		&i.CreatedAt,
 		&i.DecidedAt,
+	)
+	return i, err
+}
+
+const getShopViolationByKindAndRef = `-- name: GetShopViolationByKindAndRef :one
+SELECT id, shop_id, kind, ref_type, ref_id, note, created_by_service, created_at FROM shop_violations
+WHERE kind = $1 AND ref_id = $2
+`
+
+type GetShopViolationByKindAndRefParams struct {
+	Kind  string `json:"kind"`
+	RefID string `json:"ref_id"`
+}
+
+func (q *Queries) GetShopViolationByKindAndRef(ctx context.Context, arg GetShopViolationByKindAndRefParams) (ShopViolation, error) {
+	row := q.db.QueryRow(ctx, getShopViolationByKindAndRef, arg.Kind, arg.RefID)
+	var i ShopViolation
+	err := row.Scan(
+		&i.ID,
+		&i.ShopID,
+		&i.Kind,
+		&i.RefType,
+		&i.RefID,
+		&i.Note,
+		&i.CreatedByService,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -1871,6 +1915,40 @@ func (q *Queries) InsertOutboxEvent(ctx context.Context, arg InsertOutboxEventPa
 		arg.PayloadJSON,
 	)
 	return err
+}
+
+const insertShopViolation = `-- name: InsertShopViolation :execrows
+INSERT INTO shop_violations (id, shop_id, kind, ref_type, ref_id, note, created_by_service, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (kind, ref_id) DO NOTHING
+`
+
+type InsertShopViolationParams struct {
+	ID               string    `json:"id"`
+	ShopID           string    `json:"shop_id"`
+	Kind             string    `json:"kind"`
+	RefType          string    `json:"ref_type"`
+	RefID            string    `json:"ref_id"`
+	Note             string    `json:"note"`
+	CreatedByService string    `json:"created_by_service"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+func (q *Queries) InsertShopViolation(ctx context.Context, arg InsertShopViolationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertShopViolation,
+		arg.ID,
+		arg.ShopID,
+		arg.Kind,
+		arg.RefType,
+		arg.RefID,
+		arg.Note,
+		arg.CreatedByService,
+		arg.CreatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertUserActivityLog = `-- name: InsertUserActivityLog :one
@@ -2245,8 +2323,50 @@ func (q *Queries) ListShopSuspensionApprovals(ctx context.Context, arg ListShopS
 	return items, nil
 }
 
+const listShopViolations = `-- name: ListShopViolations :many
+SELECT id, shop_id, kind, ref_type, ref_id, note, created_by_service, created_at FROM shop_violations
+WHERE shop_id = $1
+ORDER BY created_at DESC, id DESC
+LIMIT $2 OFFSET $3
+`
+
+type ListShopViolationsParams struct {
+	ShopID string `json:"shop_id"`
+	Limit  int32  `json:"limit"`
+	Offset int32  `json:"offset"`
+}
+
+func (q *Queries) ListShopViolations(ctx context.Context, arg ListShopViolationsParams) ([]ShopViolation, error) {
+	rows, err := q.db.Query(ctx, listShopViolations, arg.ShopID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ShopViolation{}
+	for rows.Next() {
+		var i ShopViolation
+		if err := rows.Scan(
+			&i.ID,
+			&i.ShopID,
+			&i.Kind,
+			&i.RefType,
+			&i.RefID,
+			&i.Note,
+			&i.CreatedByService,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listShops = `-- name: ListShops :many
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
 WHERE ($1::text = '' OR status = $1::text)
 ORDER BY created_at DESC
 LIMIT $3 OFFSET $2
@@ -2284,6 +2404,7 @@ func (q *Queries) ListShops(ctx context.Context, arg ListShopsParams) ([]Shop, e
 			&i.SuspendedAt,
 			&i.SuspendedReason,
 			&i.StatusVersion,
+			&i.KycDocKeys,
 		); err != nil {
 			return nil, err
 		}
@@ -2646,7 +2767,7 @@ SET name = $2,
     updated_at = NOW()
 WHERE id = $1
   AND (status = 'REJECTED' OR (status = 'PENDING' AND btrim(rejection_reason) <> ''))
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
 `
 
 type ResubmitShopParams struct {
@@ -2687,6 +2808,7 @@ func (q *Queries) ResubmitShop(ctx context.Context, arg ResubmitShopParams) (Sho
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }
@@ -2859,7 +2981,7 @@ SET status = 'SUSPENDED',
     updated_at = $4
 WHERE id = $1
   AND status = 'ACTIVE'
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
 `
 
 type SuspendShopParams struct {
@@ -2894,6 +3016,7 @@ func (q *Queries) SuspendShop(ctx context.Context, arg SuspendShopParams) (Shop,
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }
@@ -2907,7 +3030,7 @@ SET status = 'ACTIVE',
     updated_at = $2
 WHERE id = $1
   AND status = 'SUSPENDED'
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
 `
 
 type UnsuspendShopParams struct {
@@ -2935,6 +3058,7 @@ func (q *Queries) UnsuspendShop(ctx context.Context, arg UnsuspendShopParams) (S
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }
@@ -3054,13 +3178,51 @@ func (q *Queries) UpdateShopBankAccountAdminReview(ctx context.Context, arg Upda
 	return i, err
 }
 
+const updateShopKYCDocKeys = `-- name: UpdateShopKYCDocKeys :one
+UPDATE shops
+SET kyc_doc_keys = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
+`
+
+type UpdateShopKYCDocKeysParams struct {
+	ID         string   `json:"id"`
+	KycDocKeys []string `json:"kyc_doc_keys"`
+}
+
+func (q *Queries) UpdateShopKYCDocKeys(ctx context.Context, arg UpdateShopKYCDocKeysParams) (Shop, error) {
+	row := q.db.QueryRow(ctx, updateShopKYCDocKeys, arg.ID, arg.KycDocKeys)
+	var i Shop
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerUserID,
+		&i.Name,
+		&i.Description,
+		&i.PickupAddressID,
+		&i.ContactPhone,
+		&i.BusinessLicenseDoc,
+		&i.Status,
+		&i.RejectionReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Slug,
+		&i.VerifiedOwnerName,
+		&i.SuspendedAt,
+		&i.SuspendedReason,
+		&i.StatusVersion,
+		&i.KycDocKeys,
+	)
+	return i, err
+}
+
 const updateShopPickupAddress = `-- name: UpdateShopPickupAddress :one
 UPDATE shops
 SET pickup_address_id = $2,
     updated_at = $3
 WHERE id = $1
   AND status = 'ACTIVE'
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
 `
 
 type UpdateShopPickupAddressParams struct {
@@ -3089,6 +3251,7 @@ func (q *Queries) UpdateShopPickupAddress(ctx context.Context, arg UpdateShopPic
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }
@@ -3102,7 +3265,7 @@ SET status = $2,
     updated_at = NOW()
 WHERE id = $1
   AND status = 'PENDING'
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
 `
 
 type UpdateShopReviewParams struct {
@@ -3137,6 +3300,7 @@ func (q *Queries) UpdateShopReview(ctx context.Context, arg UpdateShopReviewPara
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.StatusVersion,
+		&i.KycDocKeys,
 	)
 	return i, err
 }

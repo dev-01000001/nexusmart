@@ -1495,8 +1495,11 @@ func (h *handler) handleAdminResolveReturn(w http.ResponseWriter, r *http.Reques
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	returnID := chi.URLParam(r, "id")
+	h.captureReturnAuditBefore(r, returnID)
+
 	resp, err := h.clients.Order.AdminResolveReturn(ctx, &orderv1.AdminResolveReturnRequest{
-		ReturnRequestId: chi.URLParam(r, "id"),
+		ReturnRequestId: returnID,
 		Decision:        parseReturnAdminDecision(body.Decision),
 		Note:            body.Note,
 		ReturnFeeBearer: strings.ToUpper(strings.TrimSpace(body.ReturnFeeBearer)),
@@ -1683,8 +1686,11 @@ func (h *handler) handleAdminResolveOrderReview(w http.ResponseWriter, r *http.R
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	orderID := chi.URLParam(r, "id")
+	h.captureOrderAuditBefore(r, orderID)
+
 	resp, err := h.clients.Order.ResolveOrderReview(ctx, &orderv1.ResolveOrderReviewRequest{
-		OrderId: chi.URLParam(r, "id"),
+		OrderId: orderID,
 		Note:    body.Note,
 	})
 	if err != nil {

@@ -290,7 +290,7 @@ func (p *NATSPublisher) PublishMsg(msg *nats.Msg, opts ...nats.PubOpt) (*nats.Pu
 	}
 	if isMissingStreamPublishErr(err) {
 		if ensureErr := p.EnsureStream(); ensureErr != nil {
-			return nil, fmt.Errorf("re-ensure stream %s failed (%v): %w", p.stream, ensureErr, err)
+			return nil, fmt.Errorf("re-ensure stream %s failed (%w): %w", p.stream, ensureErr, err)
 		}
 		ack, retryErr := pubJS.PublishMsg(msg, opts...)
 		if retryErr == nil {

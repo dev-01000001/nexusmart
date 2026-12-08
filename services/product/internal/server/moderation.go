@@ -16,9 +16,11 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
+	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/services/product/internal/events"
 	"github.com/nexusmart/core/services/product/internal/moderation"
+	"github.com/nexusmart/core/services/product/internal/resilience"
 	"github.com/nexusmart/core/services/product/internal/store"
 )
 
@@ -27,7 +29,59 @@ const (
 	maxRescanBatchSize     = 500
 	maxModerationSamples   = 20
 	prohibitedCategoryTag  = "PROHIBITED_CATEGORY"
+
+	productInternalServiceName     = "product-service"
+	shopViolationKindProhibitedCat = "PROHIBITED_CATEGORY_PRODUCT"
+	violationClientAttempts        = 2
 )
+
+var errNeedProhibitedViolation = errors.New("need prohibited category violation before rejecting product")
+
+// SetServiceAuth attaches the service JWT manager used to sign internal service tokens (e.g. RecordShopViolation).
+func (s *Server) SetServiceAuth(m *auth.Manager) {
+	s.svcAuth = m
+}
+
+func (s *Server) recordProhibitedCategoryViolation(ctx context.Context, shopID, productID, note string) error {
+	if s.userClient == nil {
+		return nil
+	}
+	var serviceBearer string
+	if s.svcAuth != nil {
+		tok, err := s.svcAuth.SignServiceToken(productInternalServiceName)
+		if err != nil {
+			return status.Errorf(codes.Unavailable, "sign service token for shop violation: %v", err)
+		}
+		serviceBearer = tok
+	}
+	_, err := resilience.CallWithRetry(
+		ctx,
+		s.userBreaker,
+		violationClientAttempts,
+		upstreamBaseBackoff,
+		s.upstreamCallTimeout(),
+		func(attemptCtx context.Context) (*userv1.RecordShopViolationResponse, error) {
+			outCtx := attemptCtx
+			if serviceBearer != "" {
+				outCtx = auth.InjectOutgoingGRPC(attemptCtx, serviceBearer)
+			}
+			return s.userClient.RecordShopViolation(outCtx, &userv1.RecordShopViolationRequest{
+				ShopId:  shopID,
+				Kind:    shopViolationKindProhibitedCat,
+				RefType: "product",
+				RefId:   productID,
+				Note:    note,
+			})
+		},
+	)
+	if err != nil {
+		if _, ok := status.FromError(err); ok {
+			return err
+		}
+		return status.Errorf(codes.Unavailable, "record shop violation failed: %v", err)
+	}
+	return nil
+}
 
 type moderationSKU struct {
 	Name       string
@@ -439,134 +493,157 @@ func (s *Server) RescanProductsForBannedContent(ctx context.Context, req *produc
 		}
 
 		// Non-dry-run: lock the product row and re-evaluate moderation strictly on the latest locked cur & SKUs.
+		violationRecorded := false
+		if isProhibPre && p.Status != store.ProductStatusRejected {
+			if vErr := s.recordProhibitedCategoryViolation(ctx, p.ShopID, p.ID, buildBlockRejectionReason(nil, true)); vErr != nil {
+				return nil, vErr
+			}
+			violationRecorded = true
+		}
+
 		var (
-			outcomeBlocked bool
-			outcomeFlagged bool
-			sample         *productv1.BannedContentProductSample
+			outcomeBlocked      bool
+			outcomeFlagged      bool
+			sample              *productv1.BannedContentProductSample
+			needViolationShopID string
 		)
-		txErr := s.store.WithTx(ctx, func(q store.Queries) error {
-			cur, getErr := q.GetProductByIDForUpdate(ctx, p.ID)
-			if getErr != nil {
-				if errors.Is(getErr, store.ErrNotFound) {
+		runRescanTx := func() error {
+			return s.store.WithTx(ctx, func(q store.Queries) error {
+				cur, getErr := q.GetProductByIDForUpdate(ctx, p.ID)
+				if getErr != nil {
+					if errors.Is(getErr, store.ErrNotFound) {
+						return nil
+					}
+					return getErr
+				}
+				curSKUs, skuErr := q.ListModerationSKUsByProductIDs(ctx, []string{cur.ID})
+				if skuErr != nil {
+					return skuErr
+				}
+				curModSKUs := toModerationSKUsFromModerationStore(curSKUs)
+
+				isProhibCur := false
+				if len(keywordIDs) == 0 {
+					var pErr error
+					isProhibCur, pErr = q.IsCategoryProhibited(ctx, cur.CategoryID)
+					if pErr != nil {
+						return pErr
+					}
+				}
+
+				candCur := evaluateStoredProductModeration(candidateRules, cur, curModSKUs)
+				if !candCur.hasAnyMatch() && !isProhibCur {
+					// Product was edited concurrently and no longer matches candidate criteria.
 					return nil
 				}
-				return getErr
-			}
-			curSKUs, skuErr := q.ListModerationSKUsByProductIDs(ctx, []string{cur.ID})
-			if skuErr != nil {
-				return skuErr
-			}
-			curModSKUs := toModerationSKUsFromModerationStore(curSKUs)
-
-			isProhibCur := false
-			if len(keywordIDs) == 0 {
-				var pErr error
-				isProhibCur, pErr = q.IsCategoryProhibited(ctx, cur.CategoryID)
-				if pErr != nil {
-					return pErr
+				fullCur := candCur
+				if len(keywordIDs) > 0 {
+					fullCur = evaluateStoredProductModeration(allCompiledRules, cur, curModSKUs)
 				}
-			}
 
-			candCur := evaluateStoredProductModeration(candidateRules, cur, curModSKUs)
-			if !candCur.hasAnyMatch() && !isProhibCur {
-				// Product was edited concurrently and no longer matches candidate criteria.
-				return nil
-			}
-			fullCur := candCur
-			if len(keywordIDs) > 0 {
-				fullCur = evaluateStoredProductModeration(allCompiledRules, cur, curModSKUs)
-			}
-
-			isBlock := len(fullCur.contentBlockedTerms) > 0 || isProhibCur
-			if isBlock {
-				if cur.Status == store.ProductStatusRejected {
+				isBlock := len(fullCur.contentBlockedTerms) > 0 || isProhibCur
+				if isBlock {
+					if cur.Status == store.ProductStatusRejected {
+						return nil
+					}
+					if isProhibCur && !violationRecorded {
+						needViolationShopID = cur.ShopID
+						return errNeedProhibitedViolation
+					}
+					reason := buildBlockRejectionReason(fullCur.allBlockedTerms, isProhibCur)
+					upd, updErr := q.UpdateProductReview(ctx, cur.ID, store.ProductStatusRejected, reason, fullCur.flaggedOnlyTerms)
+					if updErr != nil {
+						return updErr
+					}
+					payloadBytes, mErr := json.Marshal(events.ProductReviewedPayload{
+						ProductID:   upd.ID,
+						ProductName: upd.Name,
+						ShopID:      upd.ShopID,
+						Decision:    "REJECT",
+						Reason:      reason,
+						OccurredAt:  now.Format(time.RFC3339),
+					})
+					if mErr != nil {
+						return fmt.Errorf("marshal product.reviewed payload: %w", mErr)
+					}
+					if obErr := q.InsertOutboxEvent(ctx, store.OutboxEvent{
+						ID:          uuid.NewString(),
+						EventType:   events.SubjectProductReviewed,
+						AggregateID: upd.ID,
+						TraceID:     traceID,
+						Traceparent: traceparent,
+						PayloadJSON: payloadBytes,
+						CreatedAt:   now,
+					}); obErr != nil {
+						return obErr
+					}
+					if obErr := emitProductDeletedOutbox(ctx, q, upd.ID, upd.ShopID, "moderation_rejected", upd.UpdatedAt, now); obErr != nil {
+						return obErr
+					}
+					outcomeBlocked = true
+					sample = &productv1.BannedContentProductSample{
+						ProductId:     cur.ID,
+						ShopId:        cur.ShopID,
+						Name:          cur.Name,
+						Slug:          cur.Slug,
+						Status:        toProtoProductStatus(cur.Status),
+						MatchedTerms:  buildMatchedTermsList(fullCur.matchedTerms, isProhibCur),
+						HighestAction: productv1.BannedKeywordAction_BANNED_KEYWORD_ACTION_BLOCK,
+					}
 					return nil
 				}
-				reason := buildBlockRejectionReason(fullCur.allBlockedTerms, isProhibCur)
-				upd, updErr := q.UpdateProductReview(ctx, cur.ID, store.ProductStatusRejected, reason, fullCur.flaggedOnlyTerms)
+
+				if len(fullCur.effectiveReviewTerms) == 0 {
+					return nil
+				}
+				// Never touch REJECTED or HIDDEN products for REVIEW keywords (Item 4).
+				if cur.Status == store.ProductStatusRejected || cur.Status == store.ProductStatusHidden {
+					return nil
+				}
+
+				// Item 3 & P1-1: Only demote APPROVED/OUT_OF_STOCK to PENDING if a NEW REVIEW (or slug-only BLOCK)
+				// keyword (not already in cur.FlaggedKeywords) matched; if subset, preserve status and sync flagged_keywords.
+				hasNew := hasNewFlaggedKeywords(cur.FlaggedKeywords, fullCur.effectiveReviewTerms)
+				targetStatus := cur.Status
+				if hasNew && (cur.Status == store.ProductStatusApproved || cur.Status == store.ProductStatusOutOfStock) {
+					targetStatus = store.ProductStatusPending
+				}
+				if targetStatus == cur.Status && slices.Equal(cur.FlaggedKeywords, fullCur.effectiveReviewTerms) {
+					return nil
+				}
+				upd, updErr := q.UpdateProductReview(ctx, cur.ID, targetStatus, cur.RejectionReason, fullCur.effectiveReviewTerms)
 				if updErr != nil {
 					return updErr
 				}
-				payloadBytes, mErr := json.Marshal(events.ProductReviewedPayload{
-					ProductID:   upd.ID,
-					ProductName: upd.Name,
-					ShopID:      upd.ShopID,
-					Decision:    "REJECT",
-					Reason:      reason,
-					OccurredAt:  now.Format(time.RFC3339),
-				})
-				if mErr != nil {
-					return fmt.Errorf("marshal product.reviewed payload: %w", mErr)
+				if isPublicProductStatusStr(cur.Status) && !isPublicProductStatusStr(targetStatus) {
+					if obErr := emitProductDeletedOutbox(ctx, q, upd.ID, upd.ShopID, "moderation_review_demoted", upd.UpdatedAt, now); obErr != nil {
+						return obErr
+					}
+					emittedOutbox = true
 				}
-				if obErr := q.InsertOutboxEvent(ctx, store.OutboxEvent{
-					ID:          uuid.NewString(),
-					EventType:   events.SubjectProductReviewed,
-					AggregateID: upd.ID,
-					TraceID:     traceID,
-					Traceparent: traceparent,
-					PayloadJSON: payloadBytes,
-					CreatedAt:   now,
-				}); obErr != nil {
-					return obErr
-				}
-				if obErr := emitProductDeletedOutbox(ctx, q, upd.ID, upd.ShopID, "moderation_rejected", upd.UpdatedAt, now); obErr != nil {
-					return obErr
-				}
-				outcomeBlocked = true
-				sample = &productv1.BannedContentProductSample{
-					ProductId:     cur.ID,
-					ShopId:        cur.ShopID,
-					Name:          cur.Name,
-					Slug:          cur.Slug,
-					Status:        toProtoProductStatus(cur.Status),
-					MatchedTerms:  buildMatchedTermsList(fullCur.matchedTerms, isProhibCur),
-					HighestAction: productv1.BannedKeywordAction_BANNED_KEYWORD_ACTION_BLOCK,
+				if targetStatus == store.ProductStatusPending && (cur.Status != store.ProductStatusPending || hasNew) {
+					outcomeFlagged = true
+					sample = &productv1.BannedContentProductSample{
+						ProductId:     cur.ID,
+						ShopId:        cur.ShopID,
+						Name:          cur.Name,
+						Slug:          cur.Slug,
+						Status:        toProtoProductStatus(cur.Status),
+						MatchedTerms:  buildMatchedTermsList(fullCur.matchedTerms, false),
+						HighestAction: productv1.BannedKeywordAction_BANNED_KEYWORD_ACTION_REVIEW,
+					}
 				}
 				return nil
+			})
+		}
+		txErr := runRescanTx()
+		if errors.Is(txErr, errNeedProhibitedViolation) {
+			if vErr := s.recordProhibitedCategoryViolation(ctx, needViolationShopID, p.ID, buildBlockRejectionReason(nil, true)); vErr != nil {
+				return nil, vErr
 			}
-
-			if len(fullCur.effectiveReviewTerms) == 0 {
-				return nil
-			}
-			// Never touch REJECTED or HIDDEN products for REVIEW keywords (Item 4).
-			if cur.Status == store.ProductStatusRejected || cur.Status == store.ProductStatusHidden {
-				return nil
-			}
-
-			// Item 3 & P1-1: Only demote APPROVED/OUT_OF_STOCK to PENDING if a NEW REVIEW (or slug-only BLOCK)
-			// keyword (not already in cur.FlaggedKeywords) matched; if subset, preserve status and sync flagged_keywords.
-			hasNew := hasNewFlaggedKeywords(cur.FlaggedKeywords, fullCur.effectiveReviewTerms)
-			targetStatus := cur.Status
-			if hasNew && (cur.Status == store.ProductStatusApproved || cur.Status == store.ProductStatusOutOfStock) {
-				targetStatus = store.ProductStatusPending
-			}
-			if targetStatus == cur.Status && slices.Equal(cur.FlaggedKeywords, fullCur.effectiveReviewTerms) {
-				return nil
-			}
-			upd, updErr := q.UpdateProductReview(ctx, cur.ID, targetStatus, cur.RejectionReason, fullCur.effectiveReviewTerms)
-			if updErr != nil {
-				return updErr
-			}
-			if isPublicProductStatusStr(cur.Status) && !isPublicProductStatusStr(targetStatus) {
-				if obErr := emitProductDeletedOutbox(ctx, q, upd.ID, upd.ShopID, "moderation_review_demoted", upd.UpdatedAt, now); obErr != nil {
-					return obErr
-				}
-				emittedOutbox = true
-			}
-			if targetStatus == store.ProductStatusPending && (cur.Status != store.ProductStatusPending || hasNew) {
-				outcomeFlagged = true
-				sample = &productv1.BannedContentProductSample{
-					ProductId:     cur.ID,
-					ShopId:        cur.ShopID,
-					Name:          cur.Name,
-					Slug:          cur.Slug,
-					Status:        toProtoProductStatus(cur.Status),
-					MatchedTerms:  buildMatchedTermsList(fullCur.matchedTerms, false),
-					HighestAction: productv1.BannedKeywordAction_BANNED_KEYWORD_ACTION_REVIEW,
-				}
-			}
-			return nil
-		})
+			violationRecorded = true
+			txErr = runRescanTx()
+		}
 		if txErr != nil {
 			return nil, status.Errorf(codes.Internal, "rescan product %s: %v", p.ID, txErr)
 		}

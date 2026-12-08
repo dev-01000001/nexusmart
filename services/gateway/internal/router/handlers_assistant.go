@@ -734,6 +734,8 @@ func (h *assistantHandler) handleAdminUpdateSupportTicket(w http.ResponseWriter,
 	ctx, cancel := h.outgoingCtx(r.Context())
 	defer cancel()
 
+	captureSupportTicketAuditBefore(ctx, r, c, ticketID)
+
 	resp, err := c.UpdateHandoffTicket(ctx, &assistantv1.UpdateHandoffTicketRequest{
 		TicketId:       ticketID,
 		Status:         strings.TrimSpace(body.Status),

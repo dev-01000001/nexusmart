@@ -27,6 +27,7 @@ type UserClient interface {
 	GetAddress(ctx context.Context, req *userv1.GetAddressRequest, opts ...grpc.CallOption) (*userv1.GetAddressResponse, error)
 	GetShopInternal(ctx context.Context, req *userv1.GetShopInternalRequest, opts ...grpc.CallOption) (*userv1.GetShopInternalResponse, error)
 	RecordCODRejection(ctx context.Context, req *userv1.RecordCODRejectionRequest, opts ...grpc.CallOption) (*userv1.RecordCODRejectionResponse, error)
+	RecordShopViolation(ctx context.Context, req *userv1.RecordShopViolationRequest, opts ...grpc.CallOption) (*userv1.RecordShopViolationResponse, error)
 }
 
 // ProductClient defines the subset of ProductService RPCs required by OrderService.
