@@ -3,6 +3,7 @@ import {
   loadSellerAddresses,
   loadSellerShippingSettings,
   loadSellerShop,
+  loadSellerViolations,
   requireSellerPage,
 } from "@/features/seller/sellerServer";
 import { loadSellerSiteSummaryServer } from "@/features/seller/site/siteServer";
@@ -13,12 +14,14 @@ export const dynamic = "force-dynamic";
 export default async function SellerProfileOpsPage() {
   const session = await requireSellerPage();
 
-  const [shopRes, addressesRes, shippingSettingsRes, siteSummary] = await Promise.all([
-    loadSellerShop(),
-    loadSellerAddresses(),
-    loadSellerShippingSettings(),
-    loadSellerSiteSummaryServer(),
-  ]);
+  const [shopRes, addressesRes, shippingSettingsRes, siteSummary, violationsRes] =
+    await Promise.all([
+      loadSellerShop(),
+      loadSellerAddresses(),
+      loadSellerShippingSettings(),
+      loadSellerSiteSummaryServer(),
+      loadSellerViolations(1, 20),
+    ]);
 
   return (
     <SellerProfileClient
@@ -30,6 +33,8 @@ export default async function SellerProfileOpsPage() {
       initialShippingSettings={shippingSettingsRes.data}
       shippingSettingsError={shippingSettingsRes.error}
       site={siteSummary}
+      initialViolations={violationsRes.data}
+      violationsError={violationsRes.error}
     />
   );
 }

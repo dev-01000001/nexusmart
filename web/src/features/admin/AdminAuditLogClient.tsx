@@ -41,6 +41,7 @@ import { ADMIN_AUDIT_TARGET_TYPE_LABELS, getAdminAuditTargetTypeLabel } from "./
 import {
   ALLOWED_AUDIT_ACTOR_ROLES,
   AUDIT_ACTION_MAX_LENGTH,
+  buildAuditJsonDiff,
   buildAuditLogBrowserUrlQuery,
   buildAuditLogsQueryParams,
   filterAuditLogsClientSide,
@@ -75,20 +76,6 @@ const ROLE_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
     label: getUserRoleLabel(r),
   })),
 ];
-
-function parseJsonEntries(raw: string): Array<[string, string]> | null {
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed === "{}" || trimmed === "null") return null;
-  try {
-    const parsed = JSON.parse(trimmed) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const entries = Object.entries(parsed as Record<string, unknown>);
-    if (entries.length === 0) return null;
-    return entries.map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]);
-  } catch {
-    return null;
-  }
-}
 
 export interface AdminAuditLogClientProps {
   initialLogs: GwAuditLog[];
@@ -280,8 +267,11 @@ function AuditLogContent({
   );
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const beforePairs = selectedLog ? parseJsonEntries(selectedLog.before_json) : null;
-  const afterPairs = selectedLog ? parseJsonEntries(selectedLog.after_json) : null;
+  const selectedDiff = useMemo(
+    () =>
+      selectedLog ? buildAuditJsonDiff(selectedLog.before_json, selectedLog.after_json) : null,
+    [selectedLog]
+  );
 
   return (
     <div className="space-y-5">
@@ -638,44 +628,118 @@ function AuditLogContent({
                   </DetailItem>
                 </DetailGrid>
 
-                {beforePairs ? (
-                  <div className="space-y-2 rounded-lg border border-border bg-muted/35 p-3.5">
-                    <h3 className="text-xs font-semibold text-foreground">
-                      Trạng thái trước thay đổi
-                    </h3>
-                    <dl className="divide-y divide-border">
-                      {beforePairs.map(([k, v]) => (
-                        <div
-                          key={k}
-                          className="grid grid-cols-1 gap-1 py-1.5 text-[13px] first:pt-0 last:pb-0 sm:grid-cols-[minmax(110px,140px)_minmax(0,1fr)] sm:gap-2.5"
-                        >
-                          <dt className="text-muted-foreground [overflow-wrap:anywhere]">{k}</dt>
-                          <dd className="text-foreground tabular-nums [overflow-wrap:anywhere]">
-                            {v}
-                          </dd>
+                {selectedDiff && selectedDiff.rows.length > 0 ? (
+                  <div className="space-y-2.5 rounded-lg border border-border bg-muted/35 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold text-foreground">
+                        {selectedDiff.hasBefore && selectedDiff.hasAfter
+                          ? "So sánh trước / sau thay đổi"
+                          : selectedDiff.hasBefore
+                            ? "Trạng thái trước thay đổi"
+                            : "Trạng thái sau thay đổi"}
+                      </h3>
+                      {selectedDiff.hasBefore && selectedDiff.hasAfter ? (
+                        <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                          {selectedDiff.changedCount > 0 ? (
+                            <Badge variant="attention">
+                              {formatInt(selectedDiff.changedCount)} thay đổi
+                            </Badge>
+                          ) : null}
+                          {selectedDiff.addedCount > 0 ? (
+                            <Badge variant="success">
+                              +{formatInt(selectedDiff.addedCount)} thêm
+                            </Badge>
+                          ) : null}
+                          {selectedDiff.removedCount > 0 ? (
+                            <Badge variant="critical">
+                              -{formatInt(selectedDiff.removedCount)} xóa
+                            </Badge>
+                          ) : null}
+                          {selectedDiff.changedCount +
+                            selectedDiff.addedCount +
+                            selectedDiff.removedCount ===
+                          0 ? (
+                            <Badge variant="neutral">Không có trường thay đổi</Badge>
+                          ) : null}
                         </div>
-                      ))}
-                    </dl>
-                  </div>
-                ) : null}
-
-                {afterPairs ? (
-                  <div className="space-y-2 rounded-lg border border-border bg-muted/35 p-3.5">
-                    <h3 className="text-xs font-semibold text-foreground">
-                      Trạng thái sau thay đổi
-                    </h3>
-                    <dl className="divide-y divide-border">
-                      {afterPairs.map(([k, v]) => (
-                        <div
-                          key={k}
-                          className="grid grid-cols-1 gap-1 py-1.5 text-[13px] first:pt-0 last:pb-0 sm:grid-cols-[minmax(110px,140px)_minmax(0,1fr)] sm:gap-2.5"
-                        >
-                          <dt className="text-muted-foreground [overflow-wrap:anywhere]">{k}</dt>
-                          <dd className="text-foreground tabular-nums [overflow-wrap:anywhere]">
-                            {v}
-                          </dd>
-                        </div>
-                      ))}
+                      ) : null}
+                    </div>
+                    <dl className="space-y-2">
+                      {selectedDiff.rows.map((row) => {
+                        const isDiffComparison = selectedDiff.hasBefore && selectedDiff.hasAfter;
+                        const rowToneClass = !isDiffComparison
+                          ? "border-border bg-card"
+                          : row.kind === "changed"
+                            ? "border-badge-attention-ink/25 bg-badge-attention-bg/45"
+                            : row.kind === "added"
+                              ? "border-badge-success-ink/25 bg-badge-success-bg/45"
+                              : row.kind === "removed"
+                                ? "border-badge-critical-ink/25 bg-badge-critical-bg/45"
+                                : "border-border/70 bg-card/70";
+                        return (
+                          <div
+                            key={row.key}
+                            className={`rounded-md border px-3 py-2 text-[13px] ${rowToneClass}`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <dt className="font-medium text-foreground [overflow-wrap:anywhere]">
+                                {row.key}
+                              </dt>
+                              {isDiffComparison && row.kind === "changed" ? (
+                                <Badge variant="attention">Thay đổi</Badge>
+                              ) : isDiffComparison && row.kind === "added" ? (
+                                <Badge variant="success">Thêm mới</Badge>
+                              ) : isDiffComparison && row.kind === "removed" ? (
+                                <Badge variant="critical">Đã xóa</Badge>
+                              ) : null}
+                            </div>
+                            <dd className="mt-1 space-y-1 tabular-nums [overflow-wrap:anywhere]">
+                              {row.kind === "changed" ? (
+                                <>
+                                  <div className="flex flex-wrap items-baseline gap-1.5 text-xs">
+                                    <span className="shrink-0 font-medium text-muted-foreground">
+                                      Trước:
+                                    </span>
+                                    <span className="text-badge-critical-ink line-through decoration-badge-critical-ink/60">
+                                      {row.before}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-wrap items-baseline gap-1.5 text-xs">
+                                    <span className="shrink-0 font-medium text-muted-foreground">
+                                      Sau:
+                                    </span>
+                                    <span className="font-medium text-badge-success-ink">
+                                      {row.after}
+                                    </span>
+                                  </div>
+                                </>
+                              ) : row.kind === "removed" ? (
+                                <span
+                                  className={
+                                    isDiffComparison
+                                      ? "text-xs text-badge-critical-ink line-through decoration-badge-critical-ink/60"
+                                      : "text-foreground"
+                                  }
+                                >
+                                  {row.before}
+                                </span>
+                              ) : row.kind === "added" ? (
+                                <span
+                                  className={
+                                    isDiffComparison
+                                      ? "text-xs font-medium text-badge-success-ink"
+                                      : "text-foreground"
+                                  }
+                                >
+                                  {row.after}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">{row.after}</span>
+                              )}
+                            </dd>
+                          </div>
+                        );
+                      })}
                     </dl>
                   </div>
                 ) : null}

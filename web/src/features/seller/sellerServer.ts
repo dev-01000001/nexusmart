@@ -38,6 +38,7 @@ import {
   type GwShopShippingSettings,
   type SellerShipmentPayload,
 } from "./sellerApiTypes";
+import { normalizeShopViolationsPage, type ShopViolationsPage } from "./sellerKycHelpers";
 import type { SellerAddress } from "./sellerReturns";
 import type { GwSellerShellResponse } from "./sellerShellData";
 import { isValidResourceId } from "./sellerValidation";
@@ -492,6 +493,20 @@ export async function loadSellerAddresses(): Promise<LoadResult<SellerAddress[]>
     return { data: res.addresses ?? [], error: null };
   } catch (err) {
     return { data: [], error: safeLoadError(err) };
+  }
+}
+
+export async function loadSellerViolations(
+  page = 1,
+  pageSize = 20
+): Promise<LoadResult<ShopViolationsPage>> {
+  try {
+    const res = await gw<ShopViolationsPage>("/api/v1/seller/violations", {
+      query: { page, page_size: pageSize },
+    });
+    return { data: normalizeShopViolationsPage(res), error: null };
+  } catch (err) {
+    return { data: null, error: safeLoadError(err) };
   }
 }
 

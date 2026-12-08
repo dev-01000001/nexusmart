@@ -2,6 +2,7 @@
 // Keep this module free of server-only or React imports so unit tests can import it directly.
 
 import { isValidVietnamesePhone, normalizeVietnamesePhone } from "../../lib/phone.ts";
+import { KYC_MAX_FILES, parseKycDocKey } from "./sellerKycHelpers.ts";
 
 const RESOURCE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const TRACKING_CODE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/;
@@ -136,6 +137,7 @@ export interface ShopRegisterPayload {
   pickup_address_id: string;
   contact_phone: string;
   business_license_doc: string;
+  kyc_doc_keys?: string[];
 }
 
 export type ShopRegisterValidationResult =
@@ -195,11 +197,44 @@ export function validateShopRegisterInput(raw: unknown): ShopRegisterValidationR
       message: "Số điện thoại liên hệ cửa hàng chưa đúng định dạng Việt Nam.",
     };
   }
-  if (!businessLicenseDoc) {
+  const kycDocKeys: string[] = [];
+  if (obj.kyc_doc_keys !== undefined && obj.kyc_doc_keys !== null) {
+    if (!Array.isArray(obj.kyc_doc_keys)) {
+      return {
+        ok: false,
+        code: "INVALID_KYC_DOC_KEYS",
+        message: "Danh sách tệp giấy tờ xác minh chưa đúng định dạng.",
+      };
+    }
+    const seen = new Set<string>();
+    for (const rawKey of obj.kyc_doc_keys) {
+      const parsedKey = typeof rawKey === "string" ? parseKycDocKey(rawKey) : null;
+      if (!parsedKey) {
+        return {
+          ok: false,
+          code: "INVALID_KYC_DOC_KEYS",
+          message: "Tệp giấy tờ xác minh không hợp lệ. Vui lòng tải lên lại.",
+        };
+      }
+      if (!seen.has(parsedKey.key)) {
+        seen.add(parsedKey.key);
+        kycDocKeys.push(parsedKey.key);
+      }
+    }
+    if (kycDocKeys.length > KYC_MAX_FILES) {
+      return {
+        ok: false,
+        code: "INVALID_KYC_DOC_KEYS",
+        message: `Chỉ được đính kèm tối đa ${KYC_MAX_FILES} tệp giấy tờ xác minh.`,
+      };
+    }
+  }
+
+  if (!businessLicenseDoc && kycDocKeys.length === 0) {
     return {
       ok: false,
       code: "INVALID_BUSINESS_LICENSE",
-      message: "Vui lòng nhập mã số đăng ký kinh doanh hoặc liên kết giấy phép kinh doanh.",
+      message: "Vui lòng nhập mã số đăng ký kinh doanh hoặc tải lên tệp giấy phép kinh doanh.",
     };
   }
   if (businessLicenseDoc.length > 500 || CONTROL_CHAR_RE.test(businessLicenseDoc)) {
@@ -219,6 +254,7 @@ export function validateShopRegisterInput(raw: unknown): ShopRegisterValidationR
       pickup_address_id: pickupAddressId,
       contact_phone: contactPhone,
       business_license_doc: businessLicenseDoc,
+      ...(kycDocKeys.length > 0 ? { kyc_doc_keys: kycDocKeys } : {}),
     },
   };
 }

@@ -3,7 +3,19 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Check, CheckCircle2, Plus, RefreshCw, X } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { PageHeader, StatusBadge } from "@/components/app";
 import { useSession } from "@/components/SessionProvider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -31,6 +43,14 @@ import {
 } from "@/features/account/orderMeta";
 import { resolveSellerShopTone } from "./ops/sellerTone";
 import type { GwSellerShop } from "./sellerApiTypes";
+import {
+  KYC_MAX_BYTES,
+  KYC_MAX_FILES,
+  buildKycBffUrl,
+  mapKycUploadError,
+  normalizeKycContentType,
+  parseKycDocKey,
+} from "./sellerKycHelpers";
 import { validateShopRegisterInput } from "./sellerValidation";
 import { formatSellerAddressLine, type SellerAddress } from "./sellerReturns";
 import { useSellerContext } from "./SellerShell";
@@ -70,6 +90,10 @@ export function SellerShopOnboarding({
   const [businessLicenseDoc, setBusinessLicenseDoc] = useState(
     initialShop?.business_license_doc ?? ""
   );
+  const [kycDocKeys, setKycDocKeys] = useState<string[]>(() => initialShop?.kyc_doc_keys ?? []);
+  const [kycUploading, setKycUploading] = useState(false);
+  const [kycError, setKycError] = useState<string | null>(null);
+  const kycInputRef = useRef<HTMLInputElement | null>(null);
   const [description, setDescription] = useState(initialShop?.description ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -277,6 +301,85 @@ export function SellerShopOnboarding({
     }
   };
 
+  const handleUploadKycFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = "";
+    if (fileList.length === 0 || kycUploading) return;
+
+    const remainingSlots = KYC_MAX_FILES - kycDocKeys.length;
+    if (remainingSlots <= 0) {
+      setKycError(`Chỉ được tải lên tối đa ${KYC_MAX_FILES} tệp giấy tờ xác minh.`);
+      return;
+    }
+
+    const batch = fileList.slice(0, remainingSlots);
+    setKycError(null);
+    setKycUploading(true);
+    try {
+      const added: string[] = [];
+      for (const file of batch) {
+        const mime = normalizeKycContentType(file.type);
+        if (!mime) {
+          setKycError("Chỉ hỗ trợ ảnh JPG, PNG hoặc tệp PDF.");
+          break;
+        }
+        if (file.size <= 0) {
+          setKycError("Tệp giấy tờ bị trống. Vui lòng chọn tệp khác.");
+          break;
+        }
+        if (file.size > KYC_MAX_BYTES) {
+          setKycError(mapKycUploadError(413, "PAYLOAD_TOO_LARGE"));
+          break;
+        }
+        const res = await fetch("/api/seller/kyc-documents", {
+          method: "POST",
+          headers: { "Content-Type": mime },
+          body: file,
+          credentials: "same-origin",
+        });
+        const body = (await res.json().catch(() => null)) as {
+          document?: { key?: string };
+          error?: { code?: string; message?: string };
+        } | null;
+        if (!res.ok) {
+          setKycError(body?.error?.message || mapKycUploadError(res.status, body?.error?.code));
+          break;
+        }
+        const parsed = parseKycDocKey(body?.document?.key);
+        if (!parsed) {
+          setKycError("Không thể xác nhận tệp giấy tờ đã tải lên. Vui lòng thử lại.");
+          break;
+        }
+        added.push(parsed.key);
+      }
+      if (added.length > 0) {
+        setKycDocKeys((prev) => {
+          const next = [...prev];
+          for (const key of added) {
+            if (!next.includes(key) && next.length < KYC_MAX_FILES) {
+              next.push(key);
+            }
+          }
+          return next;
+        });
+        showToast(
+          added.length === 1
+            ? "Đã tải lên tệp giấy tờ xác minh."
+            : `Đã tải lên ${added.length} tệp giấy tờ xác minh.`
+        );
+      }
+    } catch {
+      setKycError("Mất kết nối khi tải tệp giấy tờ lên. Vui lòng kiểm tra mạng và thử lại.");
+    } finally {
+      setKycUploading(false);
+    }
+  };
+
+  const handleRemoveKycKey = (keyToRemove: string) => {
+    setKycDocKeys((prev) => prev.filter((k) => k !== keyToRemove));
+    setKycError(null);
+  };
+
   const handleRegisterShop = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
@@ -287,6 +390,7 @@ export function SellerShopOnboarding({
       pickup_address_id: pickupAddressId,
       contact_phone: contactPhone,
       business_license_doc: businessLicenseDoc,
+      kyc_doc_keys: kycDocKeys,
     });
     if (!validated.ok) {
       setFormError(validated.message);
@@ -333,6 +437,7 @@ export function SellerShopOnboarding({
         setSlug((prev) => prev || nextShop.slug || "");
         setContactPhone((prev) => prev || nextShop.contact_phone || "");
         setBusinessLicenseDoc((prev) => prev || nextShop.business_license_doc || "");
+        setKycDocKeys((prev) => (prev.length > 0 ? prev : (nextShop.kyc_doc_keys ?? [])));
         setDescription((prev) => prev || nextShop.description || "");
         if (nextShop.pickup_address_id) {
           setPickupAddressId((prev) => prev || nextShop.pickup_address_id);
@@ -507,6 +612,28 @@ export function SellerShopOnboarding({
                     </dd>
                   </div>
                 ) : null}
+                {(shop.kyc_doc_keys?.length ?? 0) > 0 ? (
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs text-muted-foreground">Tệp giấy tờ xác minh đã nộp</dt>
+                    <dd className="mt-1 flex flex-wrap gap-2">
+                      {(shop.kyc_doc_keys ?? []).map((key, idx) => {
+                        const parsed = parseKycDocKey(key);
+                        const viewUrl = buildKycBffUrl(key, "seller");
+                        if (!parsed || !viewUrl) return null;
+                        return (
+                          <Button key={key} variant="outline" size="xs" asChild>
+                            <a href={viewUrl} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink className="size-3.5" aria-hidden="true" />
+                              <span>
+                                Giấy tờ #{idx + 1} ({parsed.ext.toUpperCase()})
+                              </span>
+                            </a>
+                          </Button>
+                        );
+                      })}
+                    </dd>
+                  </div>
+                ) : null}
                 {shop.created_at ? (
                   <div>
                     <dt className="text-xs text-muted-foreground">Ngày gửi hồ sơ</dt>
@@ -606,12 +733,112 @@ export function SellerShopOnboarding({
                           type="text"
                           value={businessLicenseDoc}
                           onChange={(e) => setBusinessLicenseDoc(e.target.value)}
-                          placeholder="Mã số đăng ký kinh doanh hoặc liên kết chứng từ"
+                          placeholder="Mã số đăng ký kinh doanh hoặc ghi chú hồ sơ"
                           maxLength={500}
-                          required
+                          required={kycDocKeys.length === 0}
                         />
                       </Field>
                     </div>
+
+                    <Field>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <FieldLabel htmlFor="shop-reg-kyc-files">
+                          Tệp giấy tờ xác minh (giấy phép kinh doanh / CCCD)
+                        </FieldLabel>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {kycDocKeys.length}/{KYC_MAX_FILES} tệp
+                        </span>
+                      </div>
+                      <input
+                        ref={kycInputRef}
+                        id="shop-reg-kyc-files"
+                        type="file"
+                        accept="image/jpeg,image/png,application/pdf"
+                        multiple
+                        className="sr-only"
+                        disabled={kycUploading || kycDocKeys.length >= KYC_MAX_FILES}
+                        onChange={(e) => void handleUploadKycFiles(e)}
+                      />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={kycUploading || kycDocKeys.length >= KYC_MAX_FILES}
+                          onClick={() => kycInputRef.current?.click()}
+                        >
+                          <Upload className="size-4" aria-hidden="true" />
+                          <span>
+                            {kycUploading
+                              ? "Đang tải tệp lên..."
+                              : "Tải tệp giấy tờ (JPG, PNG, PDF)"}
+                          </span>
+                        </Button>
+                      </div>
+                      <FieldDescription>
+                        Hỗ trợ ảnh JPG, PNG hoặc tệp PDF (tối đa 5 MB/tệp, tối đa {KYC_MAX_FILES}{" "}
+                        tệp). Tệp được lưu riêng tư, chỉ chủ cửa hàng và quản trị viên thẩm định xem
+                        được.
+                      </FieldDescription>
+                      {kycError ? <FieldError role="alert">{kycError}</FieldError> : null}
+                      {kycDocKeys.length > 0 ? (
+                        <ul className="space-y-2 pt-1">
+                          {kycDocKeys.map((key, idx) => {
+                            const parsed = parseKycDocKey(key);
+                            const viewUrl = buildKycBffUrl(key, "seller");
+                            if (!parsed || !viewUrl) return null;
+                            return (
+                              <li
+                                key={key}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/35 p-2.5"
+                              >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  {parsed.isImage ? (
+                                    <img
+                                      src={viewUrl}
+                                      alt={`Tệp giấy tờ #${idx + 1}`}
+                                      className="size-10 shrink-0 rounded-md border border-border bg-card object-cover"
+                                    />
+                                  ) : (
+                                    <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground">
+                                      <FileText className="size-4" aria-hidden="true" />
+                                    </span>
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="truncate text-xs font-medium text-foreground">
+                                      Tệp xác minh #{idx + 1} ({parsed.ext.toUpperCase()})
+                                    </div>
+                                    <div className="truncate text-[11px] text-muted-foreground tabular-nums">
+                                      {parsed.filename}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <Button variant="outline" size="xs" asChild>
+                                    <a href={viewUrl} target="_blank" rel="noopener noreferrer">
+                                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                                      <span>Xem</span>
+                                    </a>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`Xóa tệp xác minh #${idx + 1}`}
+                                    onClick={() => handleRemoveKycKey(key)}
+                                  >
+                                    <Trash2
+                                      className="size-3.5 text-destructive"
+                                      aria-hidden="true"
+                                    />
+                                  </Button>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : null}
+                    </Field>
 
                     <Field>
                       <div className="flex flex-wrap items-center justify-between gap-2">

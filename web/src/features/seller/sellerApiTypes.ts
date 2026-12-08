@@ -25,6 +25,7 @@ export interface GwSellerShop {
   pickup_address_id: string;
   contact_phone: string;
   business_license_doc: string;
+  kyc_doc_keys?: string[];
   status: string;
   rejection_reason: string;
   suspended_reason?: string;

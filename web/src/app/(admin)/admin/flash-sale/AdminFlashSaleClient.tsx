@@ -71,6 +71,7 @@ import {
   createLatestRequestGuard,
   FLASH_SALE_AUTO_REFRESH_INTERVAL_MS,
   formatFlashSaleItemsNotice,
+  getFlashSaleItemReviewState,
   getFlashSaleWindowMeta,
   hasLivePromotionCampaign,
   loadAdminFlashSaleItems,
@@ -802,10 +803,12 @@ function FlashSaleWorkspace({
 
   const handleDecision = async (
     item: GwAdminFlashSaleItemExtended,
+    flashSale: GwAdminFlashSaleExtended,
     approve: boolean,
     customReason?: string
   ) => {
     if (busyItemId || !canApproveItems) return;
+    if (!getFlashSaleItemReviewState(item, flashSale, now).canReview) return;
     setBusyItemId(item.id);
     setBusyAction(approve ? "approve" : "reject");
     try {
@@ -1126,9 +1129,15 @@ function FlashSaleWorkspace({
   }
 
   // --- A1: LIST VIEW ---
-  const decisionButtons = (item: GwAdminFlashSaleItemExtended) => {
+  const decisionButtons = (
+    item: GwAdminFlashSaleItemExtended,
+    flashSale: GwAdminFlashSaleExtended
+  ) => {
     if (!canApproveItems) return <span className="text-xs text-muted-foreground">Chỉ xem</span>;
-    const status = item.status.toUpperCase();
+    const review = getFlashSaleItemReviewState(item, flashSale, now);
+    if (!review.canReview) {
+      return <span className="text-xs text-muted-foreground">{review.statusLabel}</span>;
+    }
     const anyBusy = Boolean(busyItemId);
     return (
       <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
@@ -1136,10 +1145,10 @@ function FlashSaleWorkspace({
           type="button"
           size="xs"
           variant="outline"
-          disabled={anyBusy || status === "APPROVED"}
+          disabled={anyBusy}
           onClick={(e) => {
             e.stopPropagation();
-            void handleDecision(item, true);
+            void handleDecision(item, flashSale, true);
           }}
         >
           Duyệt suất
@@ -1148,10 +1157,10 @@ function FlashSaleWorkspace({
           type="button"
           size="xs"
           variant="destructive"
-          disabled={anyBusy || status === "REJECTED"}
+          disabled={anyBusy}
           onClick={(e) => {
             e.stopPropagation();
-            void handleDecision(item, false);
+            void handleDecision(item, flashSale, false);
           }}
         >
           Từ chối
@@ -1431,7 +1440,9 @@ function FlashSaleWorkspace({
                             <TableCell>
                               <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
                             </TableCell>
-                            <TableCell className="text-right">{decisionButtons(item)}</TableCell>
+                            <TableCell className="text-right">
+                              {decisionButtons(item, flashSale)}
+                            </TableCell>
                           </TableRow>
                         );
                       })}
@@ -2117,50 +2128,78 @@ function FlashSaleWorkspace({
                   ) : null}
                 </DetailGrid>
 
-                {canApproveItems ? (
-                  <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-                    <Field className="gap-1.5">
-                      <FieldLabel htmlFor="fs-reject-reason">Lý do từ chối (tùy chọn)</FieldLabel>
-                      <Input
-                        id="fs-reject-reason"
-                        type="text"
-                        value={rejectDraft}
-                        onChange={(e) => setRejectDraft(e.target.value)}
-                        placeholder={REJECT_REASON}
-                        className="bg-card"
-                      />
-                    </Field>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={
-                          Boolean(busyItemId) ||
-                          sheetSlotData.item.status.toUpperCase() === "APPROVED"
-                        }
-                        onClick={() => void handleDecision(sheetSlotData.item, true)}
-                      >
-                        {busyItemId === sheetSlotData.item.id && busyAction === "approve"
-                          ? "Đang duyệt..."
-                          : "Duyệt suất"}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        disabled={
-                          Boolean(busyItemId) ||
-                          sheetSlotData.item.status.toUpperCase() === "REJECTED"
-                        }
-                        onClick={() => void handleDecision(sheetSlotData.item, false, rejectDraft)}
-                      >
-                        {busyItemId === sheetSlotData.item.id && busyAction === "reject"
-                          ? "Đang từ chối..."
-                          : "Từ chối"}
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
+                {canApproveItems
+                  ? (() => {
+                      const slotReview = getFlashSaleItemReviewState(
+                        sheetSlotData.item,
+                        sheetSlotData.flashSale,
+                        now
+                      );
+                      if (!slotReview.canReview) {
+                        return (
+                          <div className="rounded-lg border border-border bg-muted/35 p-3 text-xs text-muted-foreground">
+                            Trạng thái:{" "}
+                            <span className="font-medium text-foreground">
+                              {slotReview.statusLabel}
+                            </span>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+                          <Field className="gap-1.5">
+                            <FieldLabel htmlFor="fs-reject-reason">
+                              Lý do từ chối (tùy chọn)
+                            </FieldLabel>
+                            <Input
+                              id="fs-reject-reason"
+                              type="text"
+                              value={rejectDraft}
+                              onChange={(e) => setRejectDraft(e.target.value)}
+                              placeholder={REJECT_REASON}
+                              className="bg-card"
+                            />
+                          </Field>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={Boolean(busyItemId)}
+                              onClick={() =>
+                                void handleDecision(
+                                  sheetSlotData.item,
+                                  sheetSlotData.flashSale,
+                                  true
+                                )
+                              }
+                            >
+                              {busyItemId === sheetSlotData.item.id && busyAction === "approve"
+                                ? "Đang duyệt..."
+                                : "Duyệt suất"}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              disabled={Boolean(busyItemId)}
+                              onClick={() =>
+                                void handleDecision(
+                                  sheetSlotData.item,
+                                  sheetSlotData.flashSale,
+                                  false,
+                                  rejectDraft
+                                )
+                              }
+                            >
+                              {busyItemId === sheetSlotData.item.id && busyAction === "reject"
+                                ? "Đang từ chối..."
+                                : "Từ chối"}
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })()
+                  : null}
               </div>
             </>
           ) : null}
@@ -2275,6 +2314,7 @@ function FlashSaleWorkspace({
                   <ul className="space-y-2.5">
                     {(sheetWindowData.items ?? []).map((it) => {
                       const meta = getItemStatusMeta(it.status);
+                      const review = getFlashSaleItemReviewState(it, sheetWindowData, now);
                       return (
                         <li
                           key={it.id}
@@ -2291,7 +2331,13 @@ function FlashSaleWorkspace({
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
                             <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
-                            {decisionButtons(it)}
+                            {review.canReview ? (
+                              decisionButtons(it, sheetWindowData)
+                            ) : review.windowEnded ? (
+                              <span className="text-xs text-muted-foreground">
+                                {review.statusLabel}
+                              </span>
+                            ) : null}
                           </div>
                         </li>
                       );

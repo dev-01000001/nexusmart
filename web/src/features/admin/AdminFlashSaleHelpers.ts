@@ -442,6 +442,70 @@ export function canEndFlashSaleEarly(
   return getFlashSaleWindowMeta(fs, nowMs).state !== "ENDED";
 }
 
+export interface FlashSaleItemReviewState {
+  canReview: boolean;
+  canApprove: boolean;
+  canReject: boolean;
+  windowEnded: boolean;
+  statusLabel: string;
+}
+
+/**
+ * Determines whether an admin can approve/reject a Flash Sale slot.
+ * Mirrors `services/promotion`: only `PENDING` slots in a non-`ENDED` window may transition;
+ * other states return a Vietnamese status label instead of actionable buttons.
+ */
+export function getFlashSaleItemReviewState(
+  item: { status?: string | null },
+  flashSale: { status?: string; starts_at?: string; ends_at?: string },
+  nowMs: number
+): FlashSaleItemReviewState {
+  const status = (item.status ?? "").trim().toUpperCase();
+  if (status === "APPROVED") {
+    return {
+      canReview: false,
+      canApprove: false,
+      canReject: false,
+      windowEnded: false,
+      statusLabel: "Đã duyệt",
+    };
+  }
+  if (status === "REJECTED") {
+    return {
+      canReview: false,
+      canApprove: false,
+      canReject: false,
+      windowEnded: false,
+      statusLabel: "Đã từ chối",
+    };
+  }
+  if (status !== "PENDING") {
+    return {
+      canReview: false,
+      canApprove: false,
+      canReject: false,
+      windowEnded: false,
+      statusLabel: "Đang xử lý",
+    };
+  }
+  if (getFlashSaleWindowMeta(flashSale, nowMs).state === "ENDED") {
+    return {
+      canReview: false,
+      canApprove: false,
+      canReject: false,
+      windowEnded: true,
+      statusLabel: "Khung giờ đã kết thúc",
+    };
+  }
+  return {
+    canReview: true,
+    canApprove: true,
+    canReject: true,
+    windowEnded: false,
+    statusLabel: "Chờ duyệt",
+  };
+}
+
 export function computeFlashDiscountPercent(
   originalPriceVnd: number | undefined,
   flashPriceVnd: number

@@ -487,3 +487,221 @@ export function filterAuditLogsClientSide(
     );
   });
 }
+
+export type AuditDiffKind = "changed" | "added" | "removed" | "unchanged";
+
+export interface AuditFieldDiffRow {
+  key: string;
+  before: string | null;
+  after: string | null;
+  kind: AuditDiffKind;
+}
+
+export interface AuditJsonDiffResult {
+  rows: AuditFieldDiffRow[];
+  hasBefore: boolean;
+  hasAfter: boolean;
+  changedCount: number;
+  addedCount: number;
+  removedCount: number;
+  unchangedCount: number;
+}
+
+function parseAuditJsonObject(raw: string | null | undefined): Record<string, unknown> | null {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed || trimmed === "{}" || trimmed === "null") return null;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    const obj = asPlainObject(parsed);
+    if (!obj || Object.keys(obj).length === 0) return null;
+    return obj;
+  } catch {
+    return null;
+  }
+}
+
+function countSharedKeys(a: Record<string, unknown>, b: Record<string, unknown>): number {
+  let shared = 0;
+  for (const key of Object.keys(a)) {
+    if (Object.prototype.hasOwnProperty.call(b, key)) shared += 1;
+  }
+  return shared;
+}
+
+/**
+ * Unwraps gateway `AdminAudit` `{ request, response }` envelopes when comparing against a flat
+ * `SetAuditBefore` snapshot (or when showing an after-only entity creation payload).
+ */
+function unwrapAuditAfterObject(
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown>
+): Record<string, unknown> {
+  const afterKeys = Object.keys(after);
+  const isEnvelope =
+    afterKeys.length > 0 && afterKeys.every((k) => k === "request" || k === "response");
+  if (!isEnvelope) return after;
+  if (
+    before &&
+    (Object.prototype.hasOwnProperty.call(before, "request") ||
+      Object.prototype.hasOwnProperty.call(before, "response"))
+  ) {
+    return after;
+  }
+
+  const resp = asPlainObject(after.response);
+  if (before && resp) {
+    let best: Record<string, unknown> | null = null;
+    let bestScore = 0;
+    const directScore = countSharedKeys(before, resp);
+    if (directScore > bestScore) {
+      best = resp;
+      bestScore = directScore;
+    }
+    const respEntries = Object.entries(resp);
+    for (const [, val] of respEntries) {
+      const child = asPlainObject(val);
+      if (!child) continue;
+      const score = countSharedKeys(before, child);
+      if (score > bestScore || (score > 0 && score === bestScore && respEntries.length === 1)) {
+        best = child;
+        bestScore = score;
+      }
+    }
+    if (best) return best;
+    return after;
+  }
+
+  if (!before) {
+    if (resp && Object.keys(resp).length > 0) {
+      const respEntries = Object.entries(resp);
+      if (respEntries.length === 1) {
+        const onlyChild = asPlainObject(respEntries[0][1]);
+        if (onlyChild && Object.keys(onlyChild).length > 0) return onlyChild;
+      }
+      return resp;
+    }
+    const req = asPlainObject(after.request);
+    if (req && Object.keys(req).length > 0) return req;
+  }
+
+  return after;
+}
+
+function canonicalAuditValue(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  if (typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalAuditValue(item)).join(",")}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const sortedKeys = Object.keys(obj).sort();
+  return `{${sortedKeys
+    .map((k) => `${JSON.stringify(k)}:${canonicalAuditValue(obj[k])}`)
+    .join(",")}}`;
+}
+
+function formatAuditFieldValue(value: unknown): string {
+  if (value === null || value === undefined) return "(trống)";
+  if (typeof value === "string") return value === "" ? "(trống)" : value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return JSON.stringify(value);
+}
+
+/**
+ * Builds a field-by-field before/after diff for UC-A11 audit logs.
+ * Changed, removed, and added fields are ordered ahead of unchanged fields.
+ */
+export function buildAuditJsonDiff(
+  beforeJson: string | null | undefined,
+  afterJson: string | null | undefined
+): AuditJsonDiffResult {
+  const beforeObj = parseAuditJsonObject(beforeJson);
+  const rawAfterObj = parseAuditJsonObject(afterJson);
+  const afterObj = rawAfterObj ? unwrapAuditAfterObject(beforeObj, rawAfterObj) : null;
+
+  if (!beforeObj && !afterObj) {
+    return {
+      rows: [],
+      hasBefore: false,
+      hasAfter: false,
+      changedCount: 0,
+      addedCount: 0,
+      removedCount: 0,
+      unchangedCount: 0,
+    };
+  }
+
+  const keys: string[] = [];
+  const seen = new Set<string>();
+  for (const k of Object.keys(beforeObj ?? {})) {
+    seen.add(k);
+    keys.push(k);
+  }
+  for (const k of Object.keys(afterObj ?? {})) {
+    if (!seen.has(k)) {
+      seen.add(k);
+      keys.push(k);
+    }
+  }
+
+  const diffRows: AuditFieldDiffRow[] = [];
+  const unchangedRows: AuditFieldDiffRow[] = [];
+  let changedCount = 0;
+  let addedCount = 0;
+  let removedCount = 0;
+  let unchangedCount = 0;
+
+  for (const key of keys) {
+    const inBefore = Boolean(beforeObj && Object.prototype.hasOwnProperty.call(beforeObj, key));
+    const inAfter = Boolean(afterObj && Object.prototype.hasOwnProperty.call(afterObj, key));
+    const beforeVal = inBefore ? beforeObj![key] : undefined;
+    const afterVal = inAfter ? afterObj![key] : undefined;
+
+    if (inBefore && inAfter) {
+      const same = canonicalAuditValue(beforeVal) === canonicalAuditValue(afterVal);
+      if (same) {
+        unchangedCount += 1;
+        unchangedRows.push({
+          key,
+          before: formatAuditFieldValue(beforeVal),
+          after: formatAuditFieldValue(afterVal),
+          kind: "unchanged",
+        });
+      } else {
+        changedCount += 1;
+        diffRows.push({
+          key,
+          before: formatAuditFieldValue(beforeVal),
+          after: formatAuditFieldValue(afterVal),
+          kind: "changed",
+        });
+      }
+    } else if (inBefore) {
+      removedCount += 1;
+      diffRows.push({
+        key,
+        before: formatAuditFieldValue(beforeVal),
+        after: null,
+        kind: "removed",
+      });
+    } else {
+      addedCount += 1;
+      diffRows.push({
+        key,
+        before: null,
+        after: formatAuditFieldValue(afterVal),
+        kind: "added",
+      });
+    }
+  }
+
+  return {
+    rows: [...diffRows, ...unchangedRows],
+    hasBefore: Boolean(beforeObj),
+    hasAfter: Boolean(afterObj),
+    changedCount,
+    addedCount,
+    removedCount,
+    unchangedCount,
+  };
+}

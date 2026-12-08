@@ -49,6 +49,11 @@ import {
   type ReadSyncResult,
   type SellerChatReadEventDetail,
 } from "@/features/seller/sellerReturns";
+import {
+  applySellerWsReadReceipt,
+  mergeBuyerReadCursorsFromConversations,
+  resolveSellerReadCursorForConversation,
+} from "@/features/seller/sellerChatReadReceipts";
 import { createChatSocketManager, type ChatSocketManager } from "@/features/chat/chatClient";
 import {
   detectOffPlatformContact,
@@ -57,6 +62,8 @@ import {
   normalizeMessage,
   parseOrderRefCard,
   parseProductRefCard,
+  resolveLastSeenOwnMessageId,
+  resolveMarkReadTarget,
   validateOutgoingMessage,
   type ChatConnectionStatus,
   type ChatConversationDTO,
@@ -189,11 +196,13 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
 
   const [connStatus, setConnStatus] = useState<ChatConnectionStatus>("idle");
+  const [buyerReadSeqByConv, setBuyerReadSeqByConv] = useState<Record<string, number>>({});
 
   const socketRef = useRef<ChatSocketManager | null>(null);
   const selectedIdRef = useRef<string>("");
   const conversationsRef = useRef<ChatConversationDTO[]>([]);
   const messagesByConvRef = useRef<Record<string, ChatMessageDTO[]>>({});
+  const sellerMarkedReadSeqRef = useRef<Record<string, number>>({});
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const composerInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -235,6 +244,15 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       const list = normalizeList(allSettled.value.conversations);
       conversationsRef.current = list;
       setConversations(list);
+      setBuyerReadSeqByConv((prev) => mergeBuyerReadCursorsFromConversations(prev, list));
+      for (const conv of list) {
+        if (typeof conv.seller_last_read_seq === "number") {
+          sellerMarkedReadSeqRef.current[conv.id] = Math.max(
+            sellerMarkedReadSeqRef.current[conv.id] ?? 0,
+            conv.seller_last_read_seq
+          );
+        }
+      }
       if (unrepliedSettled.status === "fulfilled") {
         setUnrepliedConversations(normalizeList(unrepliedSettled.value.conversations));
       }
@@ -298,6 +316,12 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     async (convId: string, lastReadSeq?: number, messageId?: string, preWsUnread = 0) => {
       const result = await syncConversationRead(convId, lastReadSeq, messageId);
       if (shouldClearUnreadAfterReadSync(result, true)) {
+        if (typeof lastReadSeq === "number" && lastReadSeq > 0) {
+          sellerMarkedReadSeqRef.current[convId] = Math.max(
+            sellerMarkedReadSeqRef.current[convId] ?? 0,
+            lastReadSeq
+          );
+        }
         clearConversationUnread(convId, preWsUnread);
       }
     },
@@ -316,6 +340,16 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         const res = await api<MessagesApiResponse>(
           `/api/seller/chat/conversations/${encodeURIComponent(convId)}/messages${qs}`
         );
+        const convMeta = normalizeConversation(res.conversation);
+        if (convMeta) {
+          setBuyerReadSeqByConv((prev) => mergeBuyerReadCursorsFromConversations(prev, [convMeta]));
+          if (typeof convMeta.seller_last_read_seq === "number") {
+            sellerMarkedReadSeqRef.current[convId] = Math.max(
+              sellerMarkedReadSeqRef.current[convId] ?? 0,
+              convMeta.seller_last_read_seq
+            );
+          }
+        }
         const parsed = (res.messages ?? [])
           .map((item) => normalizeMessage(item))
           .filter((m): m is ChatMessageDTO => m !== null);
@@ -326,14 +360,32 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           ...prev,
           [convId]: afterId ? mergeMessages(prev[convId] ?? [], parsed) : mergeMessages([], parsed),
         }));
+        const convForMarkRead =
+          convMeta ?? conversationsRef.current.find((c) => c.id === convId) ?? null;
+        const markTarget = resolveMarkReadTarget({
+          messages: merged,
+          conversation: convForMarkRead,
+          viewerRole: "seller",
+          viewerUserId: currentSellerId,
+          lastMarkedSeq: sellerMarkedReadSeqRef.current[convId] ?? 0,
+        });
         const latest =
           parsed[parsed.length - 1] ?? [...merged].reverse().find((m) => !m.id.startsWith("scli-"));
-        if (latest) {
-          const syncResult = await syncConversationRead(convId, latest.seq, latest.id);
+        if (markTarget.shouldMarkRead) {
+          const markSeq = markTarget.lastReadSeq > 0 ? markTarget.lastReadSeq : latest?.seq;
+          const markMsgId =
+            markTarget.messageId ?? (markTarget.lastReadSeq > 0 ? undefined : latest?.id);
+          const syncResult = await syncConversationRead(convId, markSeq, markMsgId);
           if (shouldClearUnreadAfterReadSync(syncResult, true)) {
+            if (typeof markSeq === "number" && markSeq > 0) {
+              sellerMarkedReadSeqRef.current[convId] = Math.max(
+                sellerMarkedReadSeqRef.current[convId] ?? 0,
+                markSeq
+              );
+            }
             clearConversationUnread(convId);
           }
-        } else if (shouldClearUnreadAfterReadSync(null, false)) {
+        } else if (shouldClearUnreadAfterReadSync(null, merged.length > 0)) {
           setConversations((prev) => clearConversationUnreadInList(prev, convId));
           setUnrepliedConversations((prev) => clearConversationUnreadInList(prev, convId));
         }
@@ -351,7 +403,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         }
       }
     },
-    [clearConversationUnread, syncConversationRead]
+    [clearConversationUnread, currentSellerId, syncConversationRead]
   );
 
   useEffect(() => {
@@ -436,6 +488,15 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         if (active && actor === "buyer") {
           void syncAndClearUnread(convId, ev.message.seq, ev.message.id, preWsUnread);
         }
+      } else if (ev.type === "read") {
+        const convId = ev.conversation_id;
+        if (!convId) return;
+        setBuyerReadSeqByConv((prev) =>
+          applySellerWsReadReceipt(prev, ev, {
+            sellerUserId: currentSellerId,
+            conversationMessages: messagesByConvRef.current[convId],
+          })
+        );
       } else if (ev.type === "ack") {
         const convId = ev.conversation_id;
         if (!convId) return;
@@ -522,6 +583,20 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const activeMessages = useMemo(
     () => (activeConv ? (messagesByConv[activeConv.id] ?? []) : []),
     [activeConv, messagesByConv]
+  );
+
+  const activeBuyerLastReadSeq = useMemo(
+    () => resolveSellerReadCursorForConversation(activeConv, buyerReadSeqByConv),
+    [activeConv, buyerReadSeqByConv]
+  );
+
+  const lastSeenSellerMessageId = useMemo(
+    () =>
+      resolveLastSeenOwnMessageId(activeMessages, {
+        peerLastReadSeq: activeBuyerLastReadSeq,
+        isOwnMessage: isSellerMessage,
+      }),
+    [activeMessages, activeBuyerLastReadSeq, isSellerMessage]
   );
 
   const referencedEntities = useMemo(() => {
@@ -1342,6 +1417,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                 : shopDisplayName
                               : activeConv.buyer_name}
                             , {formatDateTimeVi(msg.created_at)}
+                            {sellerSent && msg.id === lastSeenSellerMessageId ? " · Đã xem" : ""}
                           </span>
                         </div>
                       );

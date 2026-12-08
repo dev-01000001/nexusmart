@@ -1,8 +1,19 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Loader2, RefreshCw, Search, Store } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  FileText,
+  Loader2,
+  RefreshCw,
+  Search,
+  Store,
+} from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -80,6 +91,16 @@ import {
   type ShopSortKey,
   type ShopTabCounts,
 } from "./AdminShopsHelpers";
+import {
+  buildKycBffUrl,
+  getShopViolationKindMeta,
+  getShopViolationRefHref,
+  getShopViolationRefLabel,
+  normalizeShopViolationsPage,
+  parseKycDocKey,
+  type ShopViolationDTO,
+  type ShopViolationsPage,
+} from "../seller/sellerKycHelpers";
 import {
   type AdminShopOwnerState,
   buildAdminBankReviewPayload,
@@ -179,6 +200,11 @@ function ShopApprovalContent({
     null
   );
 
+  // Shop violations history (UC-A02 / UC-S04)
+  const [violationsByShopId, setViolationsByShopId] = useState<
+    Record<string, { loading: boolean; items: ShopViolationDTO[]; total: number; error?: string }>
+  >({});
+
   // 2-person suspension request & unsuspension
   const [suspendReasonDrafts, setSuspendReasonDrafts] = useState<Record<string, string>>({});
   const [suspendBusyByShopId, setSuspendBusyByShopId] = useState<Record<string, boolean>>({});
@@ -187,10 +213,13 @@ function ShopApprovalContent({
 
   const ownerReqSeqRef = useRef<Record<string, number>>({});
   const bankReqSeqRef = useRef<Record<string, number>>({});
+  const violationsReqSeqRef = useRef<Record<string, number>>({});
   const ownerByUserIdRef = useRef(ownerByUserId);
   const bankByShopIdRef = useRef(bankByShopId);
+  const violationsByShopIdRef = useRef(violationsByShopId);
   ownerByUserIdRef.current = ownerByUserId;
   bankByShopIdRef.current = bankByShopId;
+  violationsByShopIdRef.current = violationsByShopId;
 
   const fetchSeqRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -472,6 +501,44 @@ function ShopApprovalContent({
     }
   }, []);
 
+  const loadShopViolations = useCallback(async (shopId: string) => {
+    const seq = (violationsReqSeqRef.current[shopId] ?? 0) + 1;
+    violationsReqSeqRef.current[shopId] = seq;
+    setViolationsByShopId((prev) => ({
+      ...prev,
+      [shopId]: {
+        loading: true,
+        items: prev[shopId]?.items ?? [],
+        total: prev[shopId]?.total ?? 0,
+      },
+    }));
+    try {
+      const res = await api<ShopViolationsPage>(
+        `/api/admin/shops/${encodeURIComponent(shopId)}/violations?page=1&page_size=20`
+      );
+      if (violationsReqSeqRef.current[shopId] !== seq) return;
+      const normalized = normalizeShopViolationsPage(res);
+      setViolationsByShopId((prev) => ({
+        ...prev,
+        [shopId]: { loading: false, items: normalized.items, total: normalized.total },
+      }));
+    } catch (err) {
+      if (violationsReqSeqRef.current[shopId] !== seq) return;
+      setViolationsByShopId((prev) => ({
+        ...prev,
+        [shopId]: {
+          loading: false,
+          items: prev[shopId]?.items ?? [],
+          total: prev[shopId]?.total ?? 0,
+          error: getErrorMessage(
+            err,
+            "Không thể tải danh sách vi phạm của cửa hàng. Vui lòng thử lại."
+          ),
+        },
+      }));
+    }
+  }, []);
+
   const counts = tabCounts;
   const visibleShops = shops;
 
@@ -503,6 +570,13 @@ function ShopApprovalContent({
     if (existing && !existing.error) return;
     void loadShopBankAccount(activeShopId);
   }, [activeShopId, canReadBank, loadShopBankAccount]);
+
+  useEffect(() => {
+    if (!activeShopId) return;
+    const existing = violationsByShopIdRef.current[activeShopId];
+    if (existing && !existing.error) return;
+    void loadShopViolations(activeShopId);
+  }, [activeShopId, loadShopViolations]);
 
   useEffect(() => {
     if (!activeOwnerId || !canReadUsers) return;
@@ -902,6 +976,13 @@ function ShopApprovalContent({
     const bankState = bankByShopId[shop.id];
     const bankAcc = bankState?.account ?? null;
     const bankBusy = Boolean(bankSubmittingByShopId[shop.id]);
+    const violationState = violationsByShopId[shop.id];
+    const violationItems = violationState?.items ?? [];
+    const violationTotal = violationState?.total ?? 0;
+    const rawKycKeys = (shop as GatewayShop & { kyc_doc_keys?: string[] }).kyc_doc_keys ?? [];
+    const parsedKycDocs = rawKycKeys
+      .map((key) => parseKycDocKey(key))
+      .filter((doc): doc is NonNullable<ReturnType<typeof parseKycDocKey>> => doc !== null);
     const normalizedBankStatus = (bankAcc?.status ?? "").trim().toUpperCase();
     const bankStatusLabel =
       normalizedBankStatus === "VERIFIED"
@@ -933,8 +1014,82 @@ function ShopApprovalContent({
           <AdminDetailField label="Số điện thoại liên hệ" mono>
             {shop.contact_phone || EMPTY_DASH}
           </AdminDetailField>
-          <AdminDetailField label="Giấy phép kinh doanh / hồ sơ">
-            {shop.business_license_doc || EMPTY_DASH}
+          <AdminDetailField label="Giấy phép kinh doanh / hồ sơ" wide>
+            {parsedKycDocs.length > 0 ? (
+              <div className="space-y-2.5 pt-0.5">
+                {shop.business_license_doc ? (
+                  <p className="text-xs text-muted-foreground">
+                    Mã số / ghi chú:{" "}
+                    <span className="text-foreground">{shop.business_license_doc}</span>
+                  </p>
+                ) : null}
+                {canReviewShop ? (
+                  <ul className="space-y-2">
+                    {parsedKycDocs.map((doc, idx) => {
+                      const viewUrl = buildKycBffUrl(doc.key, "admin");
+                      const downloadUrl = buildKycBffUrl(doc.key, "admin", { download: true });
+                      if (!viewUrl || !downloadUrl) return null;
+                      return (
+                        <li
+                          key={doc.key}
+                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-card p-2.5"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            {doc.isImage ? (
+                              <a
+                                href={viewUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="shrink-0"
+                              >
+                                <img
+                                  src={viewUrl}
+                                  alt={`Giấy tờ xác minh #${idx + 1}`}
+                                  className="size-12 rounded-md border border-border bg-muted object-cover"
+                                />
+                              </a>
+                            ) : (
+                              <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
+                                <FileText className="size-5" aria-hidden="true" />
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-medium text-foreground">
+                                Giấy tờ xác minh #{idx + 1} ({doc.ext.toUpperCase()})
+                              </div>
+                              <div className="truncate text-[11px] text-muted-foreground tabular-nums">
+                                {doc.filename}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Button variant="outline" size="xs" asChild>
+                              <a href={viewUrl} target="_blank" rel="noopener noreferrer">
+                                <ExternalLink className="size-3.5" aria-hidden="true" />
+                                <span>{doc.isImage ? "Xem ảnh" : "Mở PDF"}</span>
+                              </a>
+                            </Button>
+                            <Button variant="ghost" size="xs" asChild>
+                              <a href={downloadUrl}>
+                                <Download className="size-3.5" aria-hidden="true" />
+                                <span>Tải xuống</span>
+                              </a>
+                            </Button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Đã đính kèm {formatInt(parsedKycDocs.length)} tệp giấy tờ xác minh (cần quyền
+                    thẩm định cửa hàng để mở xem).
+                  </p>
+                )}
+              </div>
+            ) : (
+              shop.business_license_doc || EMPTY_DASH
+            )}
           </AdminDetailField>
           <AdminDetailField label="Mã cửa hàng" mono>
             {shop.id}
@@ -1232,6 +1387,86 @@ function ShopApprovalContent({
             </div>
           </>
         )}
+
+        {/* Shop Violations (UC-A02 / UC-S04) */}
+        <Separator />
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-foreground">Vi phạm của cửa hàng</h3>
+            <div className="flex items-center gap-2">
+              {!violationState?.loading && !violationState?.error ? (
+                <StatusBadge tone={violationTotal > 0 ? "critical" : "neutral"}>
+                  {violationTotal > 0 ? `${formatInt(violationTotal)} vi phạm` : "Chưa có vi phạm"}
+                </StatusBadge>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={Boolean(violationState?.loading)}
+                onClick={() => void loadShopViolations(shop.id)}
+              >
+                Làm mới
+              </Button>
+            </div>
+          </div>
+
+          {!violationState || violationState.loading ? (
+            <p className="text-xs text-muted-foreground">Đang tải danh sách vi phạm...</p>
+          ) : violationState.error ? (
+            <p className="text-xs text-destructive" role="alert">
+              {violationState.error}
+            </p>
+          ) : violationItems.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Cửa hàng chưa ghi nhận vi phạm vận hành nào.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {violationItems.map((v) => {
+                const kindMeta = getShopViolationKindMeta(v.kind);
+                const refHref = getShopViolationRefHref(v, "admin");
+                const refLabel = getShopViolationRefLabel(v.ref_type);
+                return (
+                  <li
+                    key={v.id}
+                    className="space-y-1.5 rounded-lg border border-border bg-card p-3 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <StatusBadge tone={kindMeta.tone}>{kindMeta.label}</StatusBadge>
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        {v.created_at ? formatDateTimeVi(v.created_at) : EMPTY_DASH}
+                      </span>
+                    </div>
+                    {v.note ? <p className="text-foreground">{v.note}</p> : null}
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
+                      {v.ref_id ? (
+                        refHref ? (
+                          <Link href={refHref} className="font-medium text-brand hover:underline">
+                            {refLabel}: {v.ref_id.slice(0, 12)}
+                          </Link>
+                        ) : (
+                          <span>
+                            {refLabel}: {v.ref_id.slice(0, 12)}
+                          </span>
+                        )
+                      ) : null}
+                      {v.created_by_service ? <span>· Nguồn: {v.created_by_service}</span> : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!violationState?.loading &&
+          !violationState?.error &&
+          violationTotal > violationItems.length ? (
+            <p className="text-[11px] text-muted-foreground tabular-nums">
+              Hiển thị {formatInt(violationItems.length)} / {formatInt(violationTotal)} vi phạm gần
+              nhất.
+            </p>
+          ) : null}
+        </div>
       </div>
     );
   };

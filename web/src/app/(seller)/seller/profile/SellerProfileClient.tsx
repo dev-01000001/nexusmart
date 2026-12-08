@@ -3,7 +3,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowUpRight, Check, Info, RefreshCw, Store } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Check,
+  ExternalLink,
+  Info,
+  RefreshCw,
+  ShieldAlert,
+  Store,
+} from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -55,6 +64,16 @@ import {
   type SellerAutoReplyConfig,
 } from "@/features/seller/sellerReturns";
 import {
+  buildKycBffUrl,
+  getShopViolationKindMeta,
+  getShopViolationRefHref,
+  getShopViolationRefLabel,
+  normalizeShopViolationsPage,
+  parseKycDocKey,
+  type ShopViolationDTO,
+  type ShopViolationsPage,
+} from "@/features/seller/sellerKycHelpers";
+import {
   canShopUpdatePickupAddress,
   checkPickupAddressEligibility,
   normalizeSellerAddressesFromBff,
@@ -63,7 +82,9 @@ import {
 import { CARRIER_OPTIONS, parseSellerFreeshipSettings } from "@/features/seller/types";
 import type { SellerSiteSummary } from "@/features/seller/site/siteSummary";
 
-type ProfileTab = "shop" | "shipping" | "warehouse" | "autoreply";
+type ProfileTab = "shop" | "shipping" | "warehouse" | "autoreply" | "violations";
+
+const VIOLATIONS_PAGE_SIZE = 20;
 
 interface ShippingSnapshot {
   enabledCarriers: string[];
@@ -96,6 +117,8 @@ export interface SellerProfileClientProps {
   initialShippingSettings: GwShopShippingSettings | null;
   shippingSettingsError?: string | null;
   site: SellerSiteSummary;
+  initialViolations?: ShopViolationsPage | null;
+  violationsError?: string | null;
 }
 
 function shopStatusTone(status?: string | null): StatusTone {
@@ -153,18 +176,49 @@ function SellerProfileContent({
   initialShippingSettings,
   shippingSettingsError = null,
   site,
+  initialViolations = null,
+  violationsError: initialViolationsError = null,
 }: SellerProfileClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const uiState = parseUiStateParam(searchParams.get("state"));
-  const tabParam = searchParams.get("tab") as ProfileTab | null;
+  const rawTabParam = (searchParams.get("tab") ?? "").trim().toLowerCase();
+  const tabParam: ProfileTab | null =
+    rawTabParam === "vi-pham"
+      ? "violations"
+      : ["shop", "shipping", "warehouse", "autoreply", "violations"].includes(rawTabParam)
+        ? (rawTabParam as ProfileTab)
+        : null;
   const { showToast } = useSellerContext();
 
-  const [tab, setTab] = useState<ProfileTab>(
-    tabParam && ["shop", "shipping", "warehouse", "autoreply"].includes(tabParam)
-      ? tabParam
-      : "shop"
-  );
+  const [tab, setTab] = useState<ProfileTab>(tabParam ?? "shop");
+
+  // Shop violations state (GET /api/seller/violations)
+  const [violations, setViolations] = useState<ShopViolationDTO[]>(initialViolations?.items ?? []);
+  const [violationsTotal, setViolationsTotal] = useState<number>(initialViolations?.total ?? 0);
+  const [violationsPage, setViolationsPage] = useState<number>(initialViolations?.page ?? 1);
+  const [violationsLoading, setViolationsLoading] = useState(false);
+  const [violationsError, setViolationsError] = useState<string | null>(initialViolationsError);
+
+  const loadViolationsPage = useCallback(async (nextPage: number) => {
+    setViolationsLoading(true);
+    setViolationsError(null);
+    try {
+      const res = await api<ShopViolationsPage>(
+        `/api/seller/violations?page=${nextPage}&page_size=${VIOLATIONS_PAGE_SIZE}`
+      );
+      const normalized = normalizeShopViolationsPage(res);
+      setViolations(normalized.items);
+      setViolationsTotal(normalized.total);
+      setViolationsPage(normalized.page);
+    } catch (err) {
+      setViolationsError(
+        getErrorMessage(err, "Không thể tải danh sách vi phạm của cửa hàng. Vui lòng thử lại.")
+      );
+    } finally {
+      setViolationsLoading(false);
+    }
+  }, []);
 
   // Shop & pickup warehouse address state (UC-SHIP06)
   const [shop, setShop] = useState<GwSellerShop | null>(initialShop);
@@ -676,6 +730,12 @@ function SellerProfileContent({
               <TabsTrigger value="autoreply" className="min-h-10 md:min-h-8">
                 Trả lời tự động
               </TabsTrigger>
+              <TabsTrigger value="violations" className="min-h-10 gap-1.5 md:min-h-8">
+                <span>Vi phạm</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {formatInt(violationsTotal)}
+                </span>
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -752,19 +812,61 @@ function SellerProfileContent({
                           <dt className="text-[13px] text-muted-foreground">
                             Giấy phép kinh doanh
                           </dt>
-                          <dd className="text-foreground sm:text-right">
-                            {safeLicenseUrl ? (
-                              <a
-                                href={safeLicenseUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="font-medium text-brand underline underline-offset-4 hover:text-brand/80"
-                              >
-                                Xem chứng từ
-                              </a>
-                            ) : (
-                              shop.business_license_doc || "Chưa đính kèm"
-                            )}
+                          <dd className="space-y-1.5 text-foreground sm:text-right">
+                            <div>
+                              {safeLicenseUrl ? (
+                                <a
+                                  href={safeLicenseUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-medium text-brand underline underline-offset-4 hover:text-brand/80"
+                                >
+                                  Xem chứng từ
+                                </a>
+                              ) : (
+                                shop.business_license_doc ||
+                                ((shop.kyc_doc_keys?.length ?? 0) > 0
+                                  ? "Đã đính kèm tệp xác minh"
+                                  : "Chưa đính kèm")
+                              )}
+                            </div>
+                            {(shop.kyc_doc_keys?.length ?? 0) > 0 ? (
+                              <div className="flex flex-wrap gap-1.5 sm:justify-end">
+                                {(shop.kyc_doc_keys ?? []).map((key, idx) => {
+                                  const parsed = parseKycDocKey(key);
+                                  const viewUrl = buildKycBffUrl(key, "seller");
+                                  if (!parsed || !viewUrl) return null;
+                                  return (
+                                    <Button key={key} variant="outline" size="xs" asChild>
+                                      <a href={viewUrl} target="_blank" rel="noopener noreferrer">
+                                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                                        <span>
+                                          Giấy tờ #{idx + 1} ({parsed.ext.toUpperCase()})
+                                        </span>
+                                      </a>
+                                    </Button>
+                                  );
+                                })}
+                              </div>
+                            ) : null}
+                          </dd>
+                        </div>
+                        <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                          <dt className="text-[13px] text-muted-foreground">Vi phạm vận hành</dt>
+                          <dd className="flex flex-wrap items-center gap-2 sm:justify-end">
+                            <StatusBadge tone={violationsTotal > 0 ? "critical" : "success"}>
+                              {violationsTotal > 0
+                                ? `${formatInt(violationsTotal)} vi phạm`
+                                : "Chưa ghi nhận vi phạm"}
+                            </StatusBadge>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              onClick={() => setTab("violations")}
+                            >
+                              Xem chi tiết
+                            </Button>
                           </dd>
                         </div>
                         <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:justify-between sm:gap-4">
@@ -1501,6 +1603,152 @@ function SellerProfileContent({
                     Mở tin nhắn
                   </Link>
                 </CardFooter>
+              </Card>
+            </section>
+          </TabsContent>
+
+          <TabsContent value="violations" className="space-y-6">
+            <section
+              aria-labelledby="shop-violations-heading"
+              className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+            >
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="shop-violations-heading"
+                    className="text-sm font-semibold text-foreground"
+                  >
+                    Vi phạm của cửa hàng
+                  </h2>
+                  <StatusBadge tone={violationsTotal > 0 ? "critical" : "success"}>
+                    {violationsTotal > 0
+                      ? `${formatInt(violationsTotal)} vi phạm`
+                      : "Không có vi phạm"}
+                  </StatusBadge>
+                </div>
+                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                  Lịch sử ghi nhận vi phạm vận hành như đăng sản phẩm thuộc danh mục hàng cấm hoặc
+                  đơn hàng quá hạn xác nhận 48 giờ.
+                </p>
+                <div className="pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={violationsLoading}
+                    onClick={() => void loadViolationsPage(violationsPage)}
+                  >
+                    <RefreshCw
+                      className={cn("size-3.5", violationsLoading && "animate-spin")}
+                      aria-hidden="true"
+                    />
+                    <span>{violationsLoading ? "Đang tải..." : "Làm mới"}</span>
+                  </Button>
+                </div>
+              </div>
+
+              <Card>
+                <CardContent className="pt-4">
+                  {violationsLoading ? (
+                    <div
+                      className="space-y-2.5"
+                      role="status"
+                      aria-label="Đang tải danh sách vi phạm..."
+                    >
+                      <Skeleton className="h-16 w-full" />
+                      <Skeleton className="h-16 w-full" />
+                    </div>
+                  ) : violationsError ? (
+                    <ErrorState
+                      title="Không thể tải danh sách vi phạm"
+                      description={violationsError}
+                      onRetry={() => void loadViolationsPage(violationsPage)}
+                      className="shadow-none"
+                    />
+                  ) : violations.length === 0 ? (
+                    <EmptyState
+                      icon={ShieldAlert}
+                      title="Chưa ghi nhận vi phạm nào"
+                      description="Cửa hàng đang tuân thủ tốt quy định đăng bán sản phẩm và xử lý đơn hàng đúng hạn."
+                      className="shadow-none"
+                    />
+                  ) : (
+                    <ul className="space-y-3">
+                      {violations.map((v) => {
+                        const kindMeta = getShopViolationKindMeta(v.kind);
+                        const refHref = getShopViolationRefHref(v, "seller");
+                        const refLabel = getShopViolationRefLabel(v.ref_type);
+                        return (
+                          <li
+                            key={v.id}
+                            className="space-y-2 rounded-lg border border-border bg-muted/30 p-3.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <StatusBadge tone={kindMeta.tone}>{kindMeta.label}</StatusBadge>
+                              <span className="text-xs text-muted-foreground tabular-nums">
+                                {v.created_at ? formatDateTimeVi(v.created_at) : "—"}
+                              </span>
+                            </div>
+                            {v.note ? (
+                              <p className="text-[13px] leading-5 text-foreground">{v.note}</p>
+                            ) : null}
+                            {v.ref_id ? (
+                              <div className="text-xs text-muted-foreground tabular-nums">
+                                {refHref ? (
+                                  <Link
+                                    href={refHref}
+                                    className="inline-flex items-center gap-1 font-medium text-brand hover:underline"
+                                  >
+                                    <span>
+                                      Xem {refLabel.toLowerCase()} ({v.ref_id.slice(0, 12)})
+                                    </span>
+                                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                                  </Link>
+                                ) : (
+                                  <span>
+                                    {refLabel}: {v.ref_id.slice(0, 12)}
+                                  </span>
+                                )}
+                              </div>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </CardContent>
+                {violationsTotal > VIOLATIONS_PAGE_SIZE ? (
+                  <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground tabular-nums">
+                    <span>
+                      Trang {formatInt(violationsPage)} /{" "}
+                      {formatInt(Math.max(1, Math.ceil(violationsTotal / VIOLATIONS_PAGE_SIZE)))} ·
+                      Tổng {formatInt(violationsTotal)} vi phạm
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={violationsLoading || violationsPage <= 1}
+                        onClick={() => void loadViolationsPage(violationsPage - 1)}
+                      >
+                        Trang trước
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={
+                          violationsLoading ||
+                          violationsPage * VIOLATIONS_PAGE_SIZE >= violationsTotal
+                        }
+                        onClick={() => void loadViolationsPage(violationsPage + 1)}
+                      >
+                        Trang sau
+                      </Button>
+                    </div>
+                  </CardFooter>
+                ) : null}
               </Card>
             </section>
           </TabsContent>
