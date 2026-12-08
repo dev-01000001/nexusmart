@@ -23,8 +23,8 @@ import (
 
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/moderation"
 	"github.com/nexusmart/core/services/product/internal/events"
-	"github.com/nexusmart/core/services/product/internal/moderation"
 	"github.com/nexusmart/core/services/product/internal/store"
 )
 
