@@ -18,6 +18,8 @@ pdb:
   minAvailable: 1
 
 config:
+  APP_ENV: "production"
+  ALLOW_DEV_KEYS: "false"
   ADMIN_BOOTSTRAP_EMAIL: "admin@nexusmart.vn"
   SITE_ROOT_DOMAIN: "nexusmart.vn"
   CF_MODE: "mock"

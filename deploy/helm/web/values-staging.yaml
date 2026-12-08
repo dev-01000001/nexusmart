@@ -22,11 +22,11 @@ ingress:
   annotations:
     nginx.ingress.kubernetes.io/proxy-body-size: "10m"
   hosts:
-    - host: "staging.nexusmart.local"
+    - host: "staging.nexusmart.vn"
       paths:
         - path: "/"
           pathType: Prefix
-    - host: "*.staging.nexusmart.local"
+    - host: "*.staging.nexusmart.vn"
       paths:
         - path: "/"
           pathType: Prefix
@@ -36,8 +36,7 @@ config:
   COOKIE_SECURE: "false"
   # ingress-nginx overwrites X-Forwarded-For by default when use-forwarded-headers=false.
   TRUST_PROXY_HEADERS: "true"
-  APP_ORIGIN: "https://staging.nexusmart.local"
-  SITE_ROOT_DOMAIN: "staging.nexusmart.local"
-  # Replace *.local with a real public HTTPS/WSS domain in external staging (config.ts rejects .local hosts).
-  PUBLIC_GATEWAY_URL: "https://api.staging.nexusmart.local"
-  CHAT_WS_URL: "wss://api.staging.nexusmart.local/api/v1/chat/ws"
+  APP_ORIGIN: "https://staging.nexusmart.vn"
+  SITE_ROOT_DOMAIN: "staging.nexusmart.vn"
+  PUBLIC_GATEWAY_URL: "https://api.staging.nexusmart.vn"
+  CHAT_WS_URL: "wss://api.staging.nexusmart.vn/api/v1/chat/ws"

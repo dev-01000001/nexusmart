@@ -18,4 +18,5 @@ pdb:
   minAvailable: 1
 
 config:
+  SITE_ROOT_DOMAIN: "nexusmart.vn"
   LOG_LEVEL: "info"

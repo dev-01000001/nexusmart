@@ -18,6 +18,7 @@ pdb:
   minAvailable: 1
 
 config:
+  APP_ENV: "production"
   SHIPPING_LABEL_BASE_URL: "https://nexusmart.vn/api/shipping/labels"
   GHN_MODE: "sandbox"
   GHTK_MODE: "sandbox"

@@ -46,4 +46,10 @@ config:
   RATE_LIMIT_IP_PER_MIN: "600"
   RATE_LIMIT_USER_PER_MIN: "300"
   RATE_LIMIT_FLASH_SALE_PER_MIN: "120"
+  RATE_LIMIT_LOGIN_PER_MIN: "30"
+  # Narrow TRUSTED_PROXIES to exact pod/ingress CIDR (enforced alongside NetworkPolicy).
+  TRUSTED_PROXIES: "10.244.0.0/16"
+  S3_ENDPOINT: "https://s3.nexusmart.vn"
+  S3_BUCKET: "nexusmart-media-public"
+  S3_REGION: "us-east-1"
   LOG_LEVEL: "info"

@@ -33,6 +33,7 @@ securityContext:
   runAsUser: 10001
   runAsGroup: 10001
   allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
   capabilities:
     drop:
       - ALL
@@ -134,3 +135,7 @@ extraEnv: []
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+networkPolicy:
+  enabled: true
+  monitoringNamespace: "monitoring"

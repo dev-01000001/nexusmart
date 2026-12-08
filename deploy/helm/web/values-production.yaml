@@ -22,6 +22,11 @@ ingress:
   className: nginx
   annotations:
     nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/affinity: "cookie"
+    nginx.ingress.kubernetes.io/session-cookie-name: "nm_route"
+    nginx.ingress.kubernetes.io/session-cookie-samesite: "Lax"
+    nginx.ingress.kubernetes.io/session-cookie-secure: "true"
+    nginx.ingress.kubernetes.io/session-cookie-httponly: "true"
   hosts:
     - host: "nexusmart.vn"
       paths:
@@ -45,3 +50,4 @@ config:
   SITE_ROOT_DOMAIN: "nexusmart.vn"
   PUBLIC_GATEWAY_URL: "https://api.nexusmart.vn"
   CHAT_WS_URL: "wss://api.nexusmart.vn/api/v1/chat/ws"
+  ENABLE_MOCK_ZALOPAY: "false"

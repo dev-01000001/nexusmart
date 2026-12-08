@@ -19,6 +19,7 @@ pdb:
 
 config:
   SITE_ROOT_DOMAIN: "nexusmart.vn"
+  WEB_BASE_URL: "https://nexusmart.vn"
   SMTP_HOST: "smtp.resend.com"
   SMTP_PORT: "587"
   SMTP_USERNAME: "resend"

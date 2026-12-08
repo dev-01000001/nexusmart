@@ -1,0 +1,27 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "promotion.fullname" . }}
+  labels:
+    {{- include "promotion.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "promotion.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.monitoringNamespace | default "monitoring" | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.service.httpPort }}
+        {{- if .Values.service.grpcPort }}
+        - protocol: TCP
+          port: {{ .Values.service.grpcPort }}
+        {{- end }}
+{{- end }}
