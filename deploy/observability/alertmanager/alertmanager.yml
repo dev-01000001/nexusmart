@@ -30,5 +30,11 @@ receivers:
   - name: aiops
     webhook_configs:
       - url: "http://aiops:8092/api/v1/alerts/webhook"
+        http_config:
+          # Dev default matching docker-compose AIOPS_API_TOKEN / AIOPS_ALERT_WEBHOOK_TOKEN.
+          # In production, replace `credentials` with `credentials_file` mounted from a secret.
+          authorization:
+            type: Bearer
+            credentials: "dev-only-aiops-api-token"
         send_resolved: true
         max_alerts: 20

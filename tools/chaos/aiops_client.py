@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import urllib.error
@@ -10,6 +11,21 @@ import urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Sequence
+
+DEV_DEFAULT_AIOPS_API_TOKEN = "dev-only-aiops-api-token"
+
+
+def _resolve_aiops_api_token(api_token: Optional[str] = None) -> Optional[str]:
+    if api_token is not None:
+        token = api_token.strip()
+        return token or None
+    env_token = os.environ.get("AIOPS_API_TOKEN", "").strip()
+    if env_token:
+        return env_token
+    app_env = os.environ.get("APP_ENV", "development").strip().lower()
+    if app_env in ("production", "prod"):
+        return None
+    return DEV_DEFAULT_AIOPS_API_TOKEN
 
 
 def utc_now_iso() -> str:
@@ -60,9 +76,24 @@ def http_request_status(
 class AiopsClient:
     """Client for NexusMart AIOps Engine HTTP API (default http://127.0.0.1:8092)."""
 
-    def __init__(self, base_url: str = "http://127.0.0.1:8092", *, timeout: float = 10.0) -> None:
+    def __init__(
+        self,
+        base_url: str = "http://127.0.0.1:8092",
+        *,
+        timeout: float = 10.0,
+        api_token: Optional[str] = None,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.api_token = _resolve_aiops_api_token(api_token)
+
+    def _auth_headers(self, extra: Optional[dict[str, str]] = None) -> dict[str, str]:
+        headers: dict[str, str] = {}
+        if self.api_token:
+            headers["Authorization"] = f"Bearer {self.api_token}"
+        if extra:
+            headers.update(extra)
+        return headers
 
     def healthz(self) -> tuple[bool, dict[str, Any]]:
         status, body, err = http_request_status(f"{self.base_url}/healthz", timeout=self.timeout)
@@ -78,7 +109,7 @@ class AiopsClient:
         status, body, err = http_request_status(
             f"{self.base_url}/api/v1/scan",
             method="POST",
-            headers={"Content-Type": "application/json"},
+            headers=self._auth_headers({"Content-Type": "application/json"}),
             body=b"{}",
             timeout=max(self.timeout, 15.0),
         )
@@ -104,6 +135,7 @@ class AiopsClient:
         query = f"?{'&'.join(params)}" if params else ""
         status, body, err = http_request_status(
             f"{self.base_url}/api/v1/incidents{query}",
+            headers=self._auth_headers(),
             timeout=self.timeout,
         )
         if err or status is None or status >= 400:
