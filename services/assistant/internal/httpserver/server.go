@@ -265,19 +265,44 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
+func isTrustedInternalPeer(remoteAddr string) bool {
+	host := strings.TrimSpace(remoteAddr)
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	return ip.IsLoopback() || ip.IsPrivate()
+}
+
 func extractClientIP(r *http.Request) string {
-	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
-		if first, _, ok := strings.Cut(xff, ","); ok {
-			return strings.TrimSpace(first)
+	remoteHost := strings.TrimSpace(r.RemoteAddr)
+	if h, _, err := net.SplitHostPort(remoteHost); err == nil {
+		remoteHost = h
+	}
+	// Only honor forwarded proxy headers when the direct TCP peer is a trusted internal proxy/loopback (M-27).
+	if isTrustedInternalPeer(remoteHost) {
+		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+			parts := strings.Split(xff, ",")
+			for i := len(parts) - 1; i >= 0; i-- {
+				cand := strings.TrimSpace(parts[i])
+				if parsed := net.ParseIP(cand); parsed != nil {
+					if !parsed.IsLoopback() && !parsed.IsPrivate() {
+						return parsed.String()
+					}
+				}
+			}
+			if first, _, _ := strings.Cut(xff, ","); net.ParseIP(strings.TrimSpace(first)) != nil {
+				return net.ParseIP(strings.TrimSpace(first)).String()
+			}
 		}
-		return xff
+		if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
+			if parsed := net.ParseIP(xri); parsed != nil {
+				return parsed.String()
+			}
+		}
 	}
-	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
-		return xri
-	}
-	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
-	if err == nil {
-		return host
-	}
-	return strings.TrimSpace(r.RemoteAddr)
+	return remoteHost
 }

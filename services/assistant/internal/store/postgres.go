@@ -277,6 +277,7 @@ func (s *PGStore) SaveHandoffTicket(ctx context.Context, ticket HandoffTicket) e
 	if ticket.UpdatedAt.IsZero() {
 		ticket.UpdatedAt = ticket.CreatedAt
 	}
+	ticket.Status = strings.ToLower(strings.TrimSpace(ticket.Status))
 	if ticket.Status == "" {
 		ticket.Status = "open"
 	}
@@ -358,6 +359,9 @@ func (s *PGStore) ListHandoffTickets(ctx context.Context, filter ListHandoffTick
 	if pageSize <= 0 {
 		pageSize = 20
 	}
+	if page > MaxHandoffListPage {
+		page = MaxHandoffListPage
+	}
 	if pageSize > 100 {
 		pageSize = 100
 	}
@@ -367,10 +371,10 @@ func (s *PGStore) ListHandoffTickets(ctx context.Context, filter ListHandoffTick
 
 	if st := strings.ToLower(strings.TrimSpace(filter.Status)); st != "" {
 		if st == "active" {
-			where = append(where, "LOWER(status) IN ('open', 'connected', 'queued_offline')")
+			where = append(where, "status IN ('open', 'connected', 'queued_offline')")
 		} else {
 			args = append(args, st)
-			where = append(where, fmt.Sprintf("LOWER(status) = $%d", len(args)))
+			where = append(where, fmt.Sprintf("status = $%d", len(args)))
 		}
 	}
 	if shopID := strings.TrimSpace(filter.ShopID); shopID != "" {
@@ -437,34 +441,82 @@ func (s *PGStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicke
 		updatedAt = time.Now().UTC()
 	}
 
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin update handoff ticket tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	id := strings.TrimSpace(in.ID)
+	var cur HandoffTicket
+	err = tx.QueryRow(ctx, `
+		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id,
+		       reason, summary, status, assigned_to, resolution_note,
+		       created_at, updated_at, closed_at
+		FROM assistant_handoff_tickets
+		WHERE id = $1
+		FOR UPDATE
+	`, id).Scan(
+		&cur.ID, &cur.UserID, &cur.ShopID, &cur.ConversationID, &cur.ChatConversationID,
+		&cur.Reason, &cur.Summary, &cur.Status, &cur.AssignedTo, &cur.ResolutionNote,
+		&cur.CreatedAt, &cur.UpdatedAt, &cur.ClosedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("lock handoff ticket: %w", err)
+	}
+
+	curStatus := strings.ToLower(strings.TrimSpace(cur.Status))
+	if curStatus == "closed" {
+		return nil, ErrTicketClosed
+	}
+
+	targetStatus := strings.ToLower(strings.TrimSpace(in.Status))
+	assignedTo := strings.TrimSpace(in.AssignedTo)
+	hasAssigned := in.HasAssignedTo
+	if targetStatus == "" && hasAssigned && assignedTo != "" &&
+		(curStatus == "open" || curStatus == "connected" || curStatus == "queued_offline") {
+		targetStatus = "in_progress"
+	}
+	if !hasAssigned && strings.TrimSpace(cur.AssignedTo) == "" && strings.TrimSpace(in.AutoClaimActorID) != "" &&
+		(targetStatus == "in_progress" || targetStatus == "resolved" || targetStatus == "closed") {
+		assignedTo = strings.TrimSpace(in.AutoClaimActorID)
+		hasAssigned = true
+	}
+
 	setClauses := []string{"updated_at = $1"}
 	args := []any{updatedAt.UTC()}
 
-	if st := strings.ToLower(strings.TrimSpace(in.Status)); st != "" {
-		args = append(args, st)
+	if targetStatus != "" {
+		args = append(args, targetStatus)
 		setClauses = append(setClauses, fmt.Sprintf("status = $%d", len(args)))
 	}
-	if in.HasAssignedTo {
-		args = append(args, strings.TrimSpace(in.AssignedTo))
+	if hasAssigned {
+		args = append(args, assignedTo)
 		setClauses = append(setClauses, fmt.Sprintf("assigned_to = $%d", len(args)))
 	}
 	if in.HasResolutionNote {
 		args = append(args, RedactPII(strings.TrimSpace(in.ResolutionNote)))
 		setClauses = append(setClauses, fmt.Sprintf("resolution_note = $%d", len(args)))
 	}
-	if in.ClearClosedAt {
+	if in.ClearClosedAt || (targetStatus == "in_progress" && cur.ClosedAt != nil) {
 		setClauses = append(setClauses, "closed_at = NULL")
 	} else if in.ClosedAt != nil {
 		closedUTC := in.ClosedAt.UTC()
 		args = append(args, closedUTC)
 		setClauses = append(setClauses, fmt.Sprintf("closed_at = $%d", len(args)))
+	} else if targetStatus == "resolved" || targetStatus == "closed" {
+		args = append(args, updatedAt.UTC())
+		setClauses = append(setClauses, fmt.Sprintf("closed_at = $%d", len(args)))
 	}
 
-	args = append(args, strings.TrimSpace(in.ID))
+	args = append(args, id)
 	idIdx := len(args)
 
 	var t HandoffTicket
-	err := s.pool.QueryRow(ctx, fmt.Sprintf(`
+	err = tx.QueryRow(ctx, fmt.Sprintf(`
 		UPDATE assistant_handoff_tickets
 		SET %s
 		WHERE id = $%d
@@ -481,6 +533,9 @@ func (s *PGStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicke
 			return nil, ErrNotFound
 		}
 		return nil, fmt.Errorf("update handoff ticket: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit update handoff ticket tx: %w", err)
 	}
 	return &t, nil
 }

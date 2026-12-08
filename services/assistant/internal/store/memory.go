@@ -226,6 +226,7 @@ func (m *MemoryStore) SaveHandoffTicket(_ context.Context, ticket HandoffTicket)
 	if ticket.UpdatedAt.IsZero() {
 		ticket.UpdatedAt = ticket.CreatedAt
 	}
+	ticket.Status = strings.ToLower(strings.TrimSpace(ticket.Status))
 	if ticket.Status == "" {
 		ticket.Status = "open"
 	}
@@ -286,6 +287,9 @@ func (m *MemoryStore) ListHandoffTickets(_ context.Context, filter ListHandoffTi
 	page := filter.Page
 	if page < 1 {
 		page = 1
+	}
+	if page > MaxHandoffListPage {
+		page = MaxHandoffListPage
 	}
 	pageSize := filter.PageSize
 	if pageSize <= 0 {
@@ -354,11 +358,29 @@ func (m *MemoryStore) UpdateHandoffTicket(_ context.Context, in UpdateHandoffTic
 	if !ok {
 		return nil, ErrNotFound
 	}
-	if st := strings.ToLower(strings.TrimSpace(in.Status)); st != "" {
-		t.Status = st
+	curStatus := strings.ToLower(strings.TrimSpace(t.Status))
+	if curStatus == "closed" {
+		return nil, ErrTicketClosed
 	}
-	if in.HasAssignedTo {
-		t.AssignedTo = strings.TrimSpace(in.AssignedTo)
+
+	targetStatus := strings.ToLower(strings.TrimSpace(in.Status))
+	assignedTo := strings.TrimSpace(in.AssignedTo)
+	hasAssigned := in.HasAssignedTo
+	if targetStatus == "" && hasAssigned && assignedTo != "" &&
+		(curStatus == "open" || curStatus == "connected" || curStatus == "queued_offline") {
+		targetStatus = "in_progress"
+	}
+	if !hasAssigned && strings.TrimSpace(t.AssignedTo) == "" && strings.TrimSpace(in.AutoClaimActorID) != "" &&
+		(targetStatus == "in_progress" || targetStatus == "resolved" || targetStatus == "closed") {
+		assignedTo = strings.TrimSpace(in.AutoClaimActorID)
+		hasAssigned = true
+	}
+
+	if targetStatus != "" {
+		t.Status = targetStatus
+	}
+	if hasAssigned {
+		t.AssignedTo = assignedTo
 	}
 	if in.HasResolutionNote {
 		t.ResolutionNote = RedactPII(strings.TrimSpace(in.ResolutionNote))
@@ -368,10 +390,13 @@ func (m *MemoryStore) UpdateHandoffTicket(_ context.Context, in UpdateHandoffTic
 	} else {
 		t.UpdatedAt = in.UpdatedAt.UTC()
 	}
-	if in.ClearClosedAt {
+	if in.ClearClosedAt || (targetStatus == "in_progress" && t.ClosedAt != nil) {
 		t.ClosedAt = nil
 	} else if in.ClosedAt != nil {
 		ts := in.ClosedAt.UTC()
+		t.ClosedAt = &ts
+	} else if targetStatus == "resolved" || targetStatus == "closed" {
+		ts := t.UpdatedAt.UTC()
 		t.ClosedAt = &ts
 	}
 	m.handoffs[id] = t

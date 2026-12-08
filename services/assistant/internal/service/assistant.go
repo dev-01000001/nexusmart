@@ -199,19 +199,54 @@ type FeedbackRequest struct {
 }
 
 // SubmitFeedback stores buyer/seller feedback for quality evaluation.
+const maxFeedbackCommentRunes = 1000
+
+// isValidSafeIdentifier accepts UUIDs and safe internal identifiers (`^[A-Za-z0-9_-]{1,64}$`),
+// rejecting whitespace, control chars, prompt markup, or oversized values (H-20, M-24).
+func isValidSafeIdentifier(s string) bool {
+	if len(s) == 0 || len(s) > 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		isAlphaNum := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+		if !isAlphaNum && c != '-' && c != '_' {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Service) SubmitFeedback(ctx context.Context, userID string, req FeedbackRequest) error {
-	if strings.TrimSpace(req.ConversationID) == "" && strings.TrimSpace(req.MessageID) == "" {
+	convID := strings.TrimSpace(req.ConversationID)
+	msgID := strings.TrimSpace(req.MessageID)
+	if convID == "" && msgID == "" {
 		return newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "conversation_id or message_id is required", 0)
+	}
+	comment := strings.TrimSpace(req.Comment)
+	if len([]rune(comment)) > maxFeedbackCommentRunes {
+		return newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "comment exceeds maximum length of 1000 characters", 0)
 	}
 	if s.store == nil {
 		return nil
 	}
+	callerID := strings.TrimSpace(userID)
+	if convID != "" {
+		conv, err := s.store.GetConversation(ctx, convID)
+		if err != nil {
+			if !errors.Is(err, store.ErrNotFound) {
+				return fmt.Errorf("lookup conversation for feedback: %w", err)
+			}
+		} else if conv != nil && strings.TrimSpace(conv.UserID) != "" && conv.UserID != callerID {
+			return newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền gửi phản hồi cho hội thoại này.", 0)
+		}
+	}
 	return s.store.SaveFeedback(ctx, store.Feedback{
-		ConversationID: strings.TrimSpace(req.ConversationID),
-		MessageID:      strings.TrimSpace(req.MessageID),
-		UserID:         strings.TrimSpace(userID),
+		ConversationID: convID,
+		MessageID:      msgID,
+		UserID:         callerID,
 		Helpful:        req.Helpful,
-		Comment:        strings.TrimSpace(req.Comment),
+		Comment:        comment,
 		CreatedAt:      s.now().UTC(),
 	})
 }

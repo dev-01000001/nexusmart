@@ -16,6 +16,12 @@ var ErrNotFound = errors.New("record not found")
 // conversation ID already exists under a different user_id or shop_id.
 var ErrConversationOwnershipMismatch = errors.New("conversation belongs to another user or shop")
 
+// ErrTicketClosed is returned by UpdateHandoffTicket when the target ticket is already closed (M-24).
+var ErrTicketClosed = errors.New("handoff ticket is closed")
+
+// MaxHandoffListPage caps pagination depth to prevent unbounded OFFSET scans (M-24).
+const MaxHandoffListPage = 1000
+
 // Conversation represents an AI assistant conversation thread.
 type Conversation struct {
 	ID        string    `json:"id"`
@@ -101,6 +107,7 @@ type UpdateHandoffTicketInput struct {
 	Status            string
 	AssignedTo        string
 	HasAssignedTo     bool
+	AutoClaimActorID  string
 	ResolutionNote    string
 	HasResolutionNote bool
 	UpdatedAt         time.Time

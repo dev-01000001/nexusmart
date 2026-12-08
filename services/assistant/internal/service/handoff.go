@@ -270,7 +270,8 @@ func (s *Service) handoff(ctx context.Context, cc tools.CallContext, req Handoff
 			Status:             ticketStatus,
 			CreatedAt:          s.now().UTC(),
 		}); err != nil {
-			s.logger.WarnContext(ctx, "failed to save handoff ticket", slog.String("error", err.Error()))
+			s.logger.ErrorContext(ctx, "failed to save handoff ticket", slog.String("error", err.Error()))
+			return nil, toolMetricRecorded, fmt.Errorf("save handoff ticket: %w", err)
 		}
 	}
 
@@ -704,21 +705,11 @@ func (s *Service) UpdateHandoffTicket(ctx context.Context, actorID string, req U
 		return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy phiếu hỗ trợ.", 0)
 	}
 
-	existing, err := s.store.GetHandoffTicket(ctx, ticketID)
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy phiếu hỗ trợ.", 0)
-		}
-		return nil, fmt.Errorf("get handoff ticket: %w", err)
-	}
-
-	curStatus := strings.ToLower(strings.TrimSpace(existing.Status))
-	if curStatus == "closed" {
-		return nil, newDomainErr(ErrInvalidArgument, "TICKET_CLOSED", "Phiếu hỗ trợ đã đóng, không thể cập nhật thêm.", 0)
-	}
-
 	targetStatus := strings.ToLower(strings.TrimSpace(req.Status))
 	assignedTo := strings.TrimSpace(req.AssignedTo)
+	if assignedTo != "" && !isValidSafeIdentifier(assignedTo) {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Mã nhân viên phụ trách không hợp lệ.", 0)
+	}
 	note := strings.TrimSpace(req.ResolutionNote)
 	if utf8.RuneCountInString(note) > maxResolutionNoteRunes {
 		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Ghi chú xử lý tối đa 2000 ký tự.", 0)
@@ -729,29 +720,21 @@ func (s *Service) UpdateHandoffTicket(ctx context.Context, actorID string, req U
 	}
 
 	switch targetStatus {
-	case "":
-		// Allow updating note/assignee without changing status; if ticket is still waiting and being assigned, move to in_progress.
-		if assignedTo != "" && (curStatus == "open" || curStatus == "connected" || curStatus == "queued_offline") {
-			targetStatus = "in_progress"
-		}
-	case "in_progress", "resolved", "closed":
+	case "", "in_progress", "resolved", "closed":
 	default:
 		return nil, newDomainErr(ErrInvalidArgument, "INVALID_STATUS", "Trạng thái cập nhật chỉ hỗ trợ: in_progress, resolved hoặc closed.", 0)
 	}
 
 	now := s.now().UTC()
 	updateIn := store.UpdateHandoffTicketInput{
-		ID:        ticketID,
-		Status:    targetStatus,
-		UpdatedAt: now,
+		ID:               ticketID,
+		Status:           targetStatus,
+		AutoClaimActorID: actorID,
+		UpdatedAt:        now,
 	}
 
 	if assignedTo != "" {
 		updateIn.AssignedTo = assignedTo
-		updateIn.HasAssignedTo = true
-	} else if (targetStatus == "in_progress" || targetStatus == "resolved" || targetStatus == "closed") && strings.TrimSpace(existing.AssignedTo) == "" {
-		// Claim unassigned ticket automatically for the acting staff member.
-		updateIn.AssignedTo = actorID
 		updateIn.HasAssignedTo = true
 	}
 
@@ -764,15 +747,16 @@ func (s *Service) UpdateHandoffTicket(ctx context.Context, actorID string, req U
 	case "resolved", "closed":
 		updateIn.ClosedAt = &now
 	case "in_progress":
-		if existing.ClosedAt != nil {
-			updateIn.ClearClosedAt = true
-		}
+		updateIn.ClearClosedAt = true
 	}
 
 	updated, err := s.store.UpdateHandoffTicket(ctx, updateIn)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy phiếu hỗ trợ.", 0)
+		}
+		if errors.Is(err, store.ErrTicketClosed) {
+			return nil, newDomainErr(ErrInvalidArgument, "TICKET_CLOSED", "Phiếu hỗ trợ đã đóng, không thể cập nhật thêm.", 0)
 		}
 		return nil, fmt.Errorf("update handoff ticket: %w", err)
 	}

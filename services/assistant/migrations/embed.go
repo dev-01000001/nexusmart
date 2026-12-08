@@ -13,9 +13,26 @@ import (
 //go:embed *.sql
 var files embed.FS
 
+// migrationAdvisoryLockKey is a fixed session-level advisory lock key serializing
+// concurrent startup migrations across multiple assistant replicas (M-25).
+const migrationAdvisoryLockKey int64 = 0x6e6d5f6173736973 // "nm_assis"
+
 // Apply executes embedded SQL migrations idempotently in lexical filename order.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
-	if _, err := pool.Exec(ctx, `
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire migration connection: %w", err)
+	}
+	defer conn.Release()
+
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, migrationAdvisoryLockKey); err != nil {
+		return fmt.Errorf("acquire migration advisory lock: %w", err)
+	}
+	defer func() {
+		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, migrationAdvisoryLockKey)
+	}()
+
+	if _, err := conn.Exec(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			filename TEXT PRIMARY KEY,
 			applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -32,7 +49,7 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 
 	for _, name := range entries {
 		var already bool
-		if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE filename = $1)`, name).Scan(&already); err != nil {
+		if err := conn.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE filename = $1)`, name).Scan(&already); err != nil {
 			return fmt.Errorf("check migration %s: %w", name, err)
 		}
 		if already {
@@ -44,7 +61,7 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 			return fmt.Errorf("read migration %s: %w", name, err)
 		}
 
-		tx, err := pool.Begin(ctx)
+		tx, err := conn.Begin(ctx)
 		if err != nil {
 			return fmt.Errorf("begin migration tx %s: %w", name, err)
 		}
