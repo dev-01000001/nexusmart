@@ -723,6 +723,7 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
                 payment_id: zp_cancel.payment.id.to_string(),
                 order_group_id: String::new(),
                 reason: "buyer changed mind".into(),
+                expiry_watchdog: false,
             },
             "buyer",
             "buyer-cancel",

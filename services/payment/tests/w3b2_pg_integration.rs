@@ -1092,7 +1092,7 @@ async fn test_pg_w3b2_f3_expiry_scanner_zalopay_query_1_2_3_and_network_error() 
         created.push(p.payment);
     }
 
-    // 1 -> confirm; 2 -> expire; 3 -> expire; network error -> expire per F3
+    // 1 -> confirm; 2 -> expire; 3 -> expire; network error -> defer (keep pending) per UC-PAY06
     mock.set_order_outcome(
         &created[0].provider_order_code,
         MockBehavior::return_code(1),
@@ -1111,7 +1111,10 @@ async fn test_pg_w3b2_f3_expiry_scanner_zalopay_query_1_2_3_and_network_error() 
     );
 
     let expired_cnt = svc.scan_expired_payments().await.unwrap();
-    assert_eq!(expired_cnt, 3, "payments 2, 3, and 4 must expire");
+    assert_eq!(
+        expired_cnt, 2,
+        "payments 2 and 3 must expire; payment 4 must defer on network error (UC-PAY06)"
+    );
 
     assert_eq!(
         svc.get_payment(Some(created[0].id), None, None)
@@ -1121,7 +1124,7 @@ async fn test_pg_w3b2_f3_expiry_scanner_zalopay_query_1_2_3_and_network_error() 
             .status,
         "succeeded"
     );
-    for (idx, p) in created.iter().enumerate().skip(1) {
+    for (idx, p) in created.iter().enumerate().skip(1).take(2) {
         assert_eq!(
             svc.get_payment(Some(p.id), None, None)
                 .await
@@ -1133,13 +1136,22 @@ async fn test_pg_w3b2_f3_expiry_scanner_zalopay_query_1_2_3_and_network_error() 
             idx + 1
         );
     }
+    assert_eq!(
+        svc.get_payment(Some(created[3].id), None, None)
+            .await
+            .unwrap()
+            .payment
+            .status,
+        "pending",
+        "payment 4 must remain pending when /v2/query fails with network error"
+    );
 
-    // Late IPN arriving for expired payment #4 goes to late_payment refund without confirming order.
+    // Late IPN arriving for expired payment #3 goes to late_payment refund without confirming order.
     let late_cb = build_signed_zp_callback(
         DEFAULT_ZALOPAY_MOCK_APP_ID,
-        &created[3].provider_order_code,
+        &created[2].provider_order_code,
         150_000,
-        261_124_777_004,
+        261_124_777_003,
         Utc::now().timestamp_millis(),
         DEV_ONLY_ZALOPAY_MOCK_KEY2,
     );
@@ -1151,6 +1163,21 @@ async fn test_pg_w3b2_f3_expiry_scanner_zalopay_query_1_2_3_and_network_error() 
         out,
         ZaloPayCallbackOutcome::LateRefundQueued { .. }
     ));
+
+    // Callback arriving for still-pending deferred payment #4 confirms cleanly.
+    let deferred_cb = build_signed_zp_callback(
+        DEFAULT_ZALOPAY_MOCK_APP_ID,
+        &created[3].provider_order_code,
+        150_000,
+        261_124_777_004,
+        Utc::now().timestamp_millis(),
+        DEV_ONLY_ZALOPAY_MOCK_KEY2,
+    );
+    let out4 = svc
+        .process_zalopay_callback(deferred_cb, "tr-f3-deferred-confirm")
+        .await
+        .unwrap();
+    assert!(matches!(out4, ZaloPayCallbackOutcome::Confirmed { .. }));
 
     let summary = svc.get_ledger_summary(None).await.unwrap();
     assert!(summary.is_balanced);
@@ -2551,7 +2578,7 @@ async fn test_pg_p3_item1_zalopay_lost_callbacks_discovered_by_scanner() {
         1
     );
 
-    // --- Case 3: Expired ZALOPAY where expiry query had NetworkError -> backoff retry -> recovers to 1 ---
+    // --- Case 3: Expired ZALOPAY (return_code=3 at expiry) whose late sweep hits NetworkError -> backoff retry -> recovers to 1 ---
     let p_exp = svc
         .create_payment(CreatePaymentInput {
             order_group_id: "grp-p3-exp-err".into(),
@@ -2571,10 +2598,10 @@ async fn test_pg_p3_item1_zalopay_lost_callbacks_discovered_by_scanner() {
         .unwrap();
     mock.set_order_outcome(
         &p_exp.payment.provider_order_code,
-        MockBehavior::NetworkError("simulated zalopay timeout".into()),
+        MockBehavior::processing(),
     );
 
-    // Expiry tick: network error expires payment normally, sets attempt=1 + next_check=+60s (NOT final)
+    // Expiry tick: return_code=3 expires payment inconclusively, sets attempt=1 + next_check=+60s (NOT final)
     let exp_cnt = svc.scan_expired_payments().await.unwrap();
     assert_eq!(exp_cnt, 1);
     let (exp_status, exp_final, exp_attempts, exp_next): (
@@ -2606,7 +2633,11 @@ async fn test_pg_p3_item1_zalopay_lost_callbacks_discovered_by_scanner() {
         .unwrap();
     assert_eq!(before.claimed, 0);
 
-    // At next_at_1 + 1s: still NetworkError -> attempt=2, backoff doubles to 120s
+    // At next_at_1 + 1s: late sweep hits NetworkError -> attempt=2, backoff doubles to 120s
+    mock.set_order_outcome(
+        &p_exp.payment.provider_order_code,
+        MockBehavior::NetworkError("simulated zalopay timeout".into()),
+    );
     let t2 = next_at_1 + ChronoDuration::seconds(1);
     let retry_err = svc
         .scan_unsettled_zalopay_payments_with_options(t2, ChronoDuration::hours(24), 25, 60)

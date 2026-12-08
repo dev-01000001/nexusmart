@@ -371,7 +371,13 @@ impl PaymentServiceTrait for PaymentGrpcServer {
 
             let cancelled = self
                 .service
-                .cancel_payment(payment_id, order_group_id, &req.reason, &trace_id)
+                .cancel_payment_with_options(
+                    payment_id,
+                    order_group_id,
+                    &req.reason,
+                    &trace_id,
+                    req.expiry_watchdog,
+                )
                 .await
                 .map_err(|e| e.to_tonic_status())?;
 
@@ -2310,6 +2316,7 @@ mod tests {
                     payment_id: String::new(),
                     order_group_id: "grp-1".into(),
                     reason: "cancel".into(),
+                    expiry_watchdog: false,
                 },
                 "buyer",
                 "",
@@ -2398,11 +2405,13 @@ mod tests {
                 payment_id: String::new(),
                 order_group_id: "grp-1".into(),
                 reason: "test".into(),
+                expiry_watchdog: false,
             }),
             with_spoofed_metadata(CancelPaymentRequest {
                 payment_id: String::new(),
                 order_group_id: "grp-1".into(),
                 reason: "test".into(),
+                expiry_watchdog: false,
             }),
         ] {
             assert_eq!(

@@ -197,6 +197,8 @@ message CancelPaymentRequest {
   string payment_id = 1;
   string order_group_id = 2;
   string reason = 3;
+  // Set to true when invoked by order service's payment-expiry watchdog (UC-PAY06).
+  bool expiry_watchdog = 4;
 }
 
 message CancelPaymentResponse {

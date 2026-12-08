@@ -7163,7 +7163,7 @@ async fn pg_qa_ops_09_seller_ledger_uses_order_code_from_events() {
         .await
         .unwrap();
 
-    // Second order settled without order_code -> falls back to reference_id cleanly.
+    // Second order settled without order_code -> falls back to shortened UUID (#xxxxxxxx).
     let ord_no_code = Uuid::new_v4().to_string();
     let p2 = svc
         .create_payment(sample_vietqr_input(
@@ -7234,8 +7234,9 @@ async fn pg_qa_ops_09_seller_ledger_uses_order_code_from_events() {
         .expect("escrow_settle entry for ord_no_code");
     assert_eq!(
         settle_fallback.description,
-        format!("Tiền đơn hàng {ord_no_code}")
+        format!("Tiền đơn hàng #{}", &ord_no_code[..8])
     );
+    assert!(!settle_fallback.description.contains(&ord_no_code));
 
     db.cleanup().await;
 }

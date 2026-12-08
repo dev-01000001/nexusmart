@@ -275,11 +275,13 @@ func TestE2E_PaymentMoney_PAY_B4_CODLifecycle(t *testing.T) {
 	}
 }
 
-// TestE2E_PaymentMoney_PAY_B2_RefundAndEscrowInvariant reproduces PAY-B2:
+// TestE2E_PaymentMoney_PAY_B2_RefundAndEscrowInvariant verifies PAY-B2 + H-08:
 //   - Case A: Partial refund before completion deducts from settlement so seller receives net - refund
 //     and escrow_liability is never overdrawn.
-//   - Case B: Post-settlement refund debits seller_pending / seller_available (NOT escrow_liability),
-//     and rejects with 409 when seller balance is insufficient.
+//   - Case B: Post-settlement refund reverses seller_pending / seller_available up to remaining seller net,
+//     then platform_fee_revenue up to remaining commission, then shipping_fee_payable up to remaining shipping
+//     (NOT escrow_liability), and rejects with 409 INSUFFICIENT_BALANCE when seller balance cannot cover
+//     the seller's own portion.
 func TestE2E_PaymentMoney_PAY_B2_RefundAndEscrowInvariant(t *testing.T) {
 	env := getEnv()
 	ctx := env.ctx(t)
@@ -287,7 +289,7 @@ func TestE2E_PaymentMoney_PAY_B2_RefundAndEscrowInvariant(t *testing.T) {
 
 	cat := env.ensureCategory(t)
 	seller1 := env.createApprovedSeller(t, "payfix-b2-shop1")
-	seller2 := env.createApprovedSeller(t, "payfix-b2-shop2")
+	seller2 := usrW2BCreateApprovedSellerWithName(t, env, "payfix-b2-shop2", "Nguyễn Văn Bình")
 
 	_, sku1 := env.createApprovedProduct(t, seller1, cat.ID, "PAY-B2 Shop1 Item", 229000, 20, 500)
 	_, sku2 := env.createApprovedProduct(t, seller2, cat.ID, "PAY-B2 Shop2 Item", 429000, 20, 600)
@@ -418,16 +420,99 @@ func TestE2E_PaymentMoney_PAY_B2_RefundAndEscrowInvariant(t *testing.T) {
 			wantSeller1After, postSettleRefundVND, bal1After)
 	}
 
-	// Post-settlement refund exceeding seller1's remaining available balance (even if <= buyer paid P1 - 5000) MUST return 409.
-	excessOverSellerBal := wantSeller1After + 1000
-	if excessOverSellerBal <= ord1.TotalPayableVND-postSettleRefundVND {
-		env.mustDoJSON(t, http.MethodPost, refundPath, adminTok, map[string]string{
-			"Idempotency-Key": "payfix-b2-caseB-over-" + uuid.NewString(),
-		}, RefundRequest{
-			OrderID:   ord1.ID,
-			AmountVND: excessOverSellerBal,
-			Reason:    "PAY-B2 Case B exceeds seller balance",
-		}, http.StatusConflict)
+	// Case B1 (H-08): Post-settlement refund exceeding remaining seller1 net by 1,000 VND (within remaining
+	// platform commission) MUST succeed (200), draining seller1 net to 0 and reversing exactly 1,000 VND from
+	// platform_fee_revenue without touching escrow_liability or driving seller1 balance negative.
+	const commReversalVND int64 = 1000
+	ord1CommTotal := sellerOrd1.CommissionVND + sellerOrd1.PaymentFeeVND
+	if ord1CommTotal < commReversalVND {
+		t.Fatalf("PAY-B2 Case B1: expected ord1 total commission >= %d, got %d", commReversalVND, ord1CommTotal)
+	}
+	excessOverSellerBal := wantSeller1After + commReversalVND
+	if excessOverSellerBal > ord1.TotalPayableVND-postSettleRefundVND {
+		t.Fatalf("PAY-B2 Case B1: expected %d <= remaining buyer payable %d",
+			excessOverSellerBal, ord1.TotalPayableVND-postSettleRefundVND)
+	}
+	summaryBeforeSplit := env.getLedgerSummary(t)
+	escrowBeforeSplit, _ := payFixFindAccount(summaryBeforeSplit, "escrow_liability")
+	platformFeeBefore, _ := payFixFindAccount(summaryBeforeSplit, "platform_fee_revenue")
+
+	env.mustDoJSON(t, http.MethodPost, refundPath, adminTok, map[string]string{
+		"Idempotency-Key": "payfix-b2-caseB-h08-split-" + uuid.NewString(),
+	}, RefundRequest{
+		OrderID:   ord1.ID,
+		AmountVND: excessOverSellerBal,
+		Reason:    "PAY-B2 Case B1 H-08 post-settlement split into platform fee",
+	}, http.StatusOK, http.StatusCreated)
+
+	summaryAfterSplit := env.getLedgerSummary(t)
+	escrowAfterSplit, _ := payFixFindAccount(summaryAfterSplit, "escrow_liability")
+	if escrowAfterSplit.DebitTotalVND != escrowBeforeSplit.DebitTotalVND {
+		t.Fatalf("PAY-B2 Case B1: post-settlement H-08 refund must NOT debit escrow_liability: before=%d after=%d",
+			escrowBeforeSplit.DebitTotalVND, escrowAfterSplit.DebitTotalVND)
+	}
+	platformFeeAfter, ok := payFixFindAccount(summaryAfterSplit, "platform_fee_revenue")
+	if !ok {
+		t.Fatalf("PAY-B2 Case B1: platform_fee_revenue account missing from ledger summary")
+	}
+	if gotRev := platformFeeAfter.DebitTotalVND - platformFeeBefore.DebitTotalVND; gotRev != commReversalVND {
+		t.Fatalf("PAY-B2 Case B1: expected platform_fee_revenue debit delta=%d, got %d (before=%d after=%d)",
+			commReversalVND, gotRev, platformFeeBefore.DebitTotalVND, platformFeeAfter.DebitTotalVND)
+	}
+	bal1AfterSplit := payFixGetSellerBalance(t, env, seller1)
+	if bal1AfterSplit.PendingVND != 0 || bal1AfterSplit.AvailableVND != 0 || bal1AfterSplit.TotalEarnedVND != 0 {
+		t.Fatalf("PAY-B2 Case B1: expected seller1 balance drained to 0 (non-negative), got %+v", bal1AfterSplit)
+	}
+
+	// Case B2 (Insufficient seller balance guard): Release seller2's settled escrow and withdraw most of it
+	// via payout hold so seller2 has only 10,000 VND left, then request a 50,000 VND post-settlement refund
+	// on ord2 (whose seller portion is 50,000 VND > 10,000 VND available). Guard MUST reject with 409
+	// INSUFFICIENT_BALANCE and leave seller2's balance non-negative and unchanged.
+	env.mustDoJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/admin/orders/%s/escrow/release", url.PathEscape(ord2.ID)),
+		adminTok, nil, nil, http.StatusOK)
+
+	seenMail := usrW2BSnapshotMailpitIDs(t, env)
+	env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/bank-account", seller2.AccessToken, nil, usrW2BAddBankAccountReq{
+		BankCode:          "VCB",
+		BankName:          "Vietcombank",
+		AccountNumber:     "19038877665544",
+		AccountHolderName: "NGUYEN VAN BINH",
+	}, http.StatusCreated, http.StatusOK)
+	_, bankOTP := usrW2BWaitNewOTPEmail(t, env, seller2.Email, seenMail)
+	env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/bank-account/verify-otp", seller2.AccessToken, nil, usrW2BVerifyBankOTPReq{
+		OTP: bankOTP,
+	}, http.StatusOK)
+
+	const seller2KeepVND int64 = 10000
+	payoutHoldVND := wantSeller2Net - seller2KeepVND
+	if payoutHoldVND <= 0 {
+		t.Fatalf("PAY-B2 Case B2: expected wantSeller2Net (%d) > %d", wantSeller2Net, seller2KeepVND)
+	}
+	env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/payouts", seller2.AccessToken, map[string]string{
+		"Idempotency-Key": "payfix-b2-seller2-payout-" + uuid.NewString(),
+	}, map[string]any{
+		"amount_vnd": payoutHoldVND,
+	}, http.StatusCreated)
+
+	insuffRefundResp := env.mustDoJSON(t, http.MethodPost, refundPath, adminTok, map[string]string{
+		"Idempotency-Key": "payfix-b2-caseB2-insuff-" + uuid.NewString(),
+	}, RefundRequest{
+		OrderID:   ord2.ID,
+		AmountVND: 50000,
+		Reason:    "PAY-B2 Case B2 seller portion exceeds remaining seller2 balance",
+	}, http.StatusConflict)
+	var insuffErr payoutErrorEnvelope
+	if err := DecodeJSON(insuffRefundResp, &insuffErr); err != nil {
+		t.Fatalf("PAY-B2 Case B2: decode 409 insufficient balance error: %v", err)
+	}
+	if insuffErr.Error.Code != "INSUFFICIENT_BALANCE" {
+		t.Fatalf("PAY-B2 Case B2: expected error code INSUFFICIENT_BALANCE, got %q (body=%s)",
+			insuffErr.Error.Code, string(insuffRefundResp.Body))
+	}
+	bal2AfterReject := payFixGetSellerBalance(t, env, seller2)
+	if bal2AfterReject.PendingVND != 0 || bal2AfterReject.AvailableVND != seller2KeepVND {
+		t.Fatalf("PAY-B2 Case B2: expected seller2 pending_vnd=0 available_vnd=%d unchanged after 409, got %+v",
+			seller2KeepVND, bal2AfterReject)
 	}
 
 	summary := env.getLedgerSummary(t)

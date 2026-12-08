@@ -71,6 +71,40 @@ pub fn decide_zalopay_window_exhausted(
     }
 }
 
+/// Maximum consecutive ZaloPay `/v2/query` errors (network/timeout/circuit-open) tolerated at
+/// payment expiry before escalating the still-`pending` payment to `reconciliation_queue`
+/// (`manual_review`) without auto-cancelling or auto-confirming (UC-PAY06).
+///
+/// Rationale: at default `EXPIRATION_SCAN_INTERVAL_SECS=15` and 30s circuit-breaker cooldown,
+/// 10 failed ticks (~2.5 minutes, spanning multiple half-open recovery probes) rides out brief
+/// gateway/network outages without holding reserved inventory or occupying the `LIMIT 50`
+/// expiry scan batch indefinitely.
+pub const ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS: i32 = 10;
+
+/// Decision when ZaloPay `/v2/query` fails with a transport/timeout/circuit-open error during
+/// `scan_expired_payments` (UC-PAY06).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZaloPayExpiryQueryErrorDecision {
+    /// Keep payment `pending` and retry `/v2/query` on a later scanner tick.
+    DeferAndRetry { next_attempts: i32 },
+    /// Retry ceiling reached: keep payment `pending` (never auto-cancel, never auto-confirm),
+    /// mark `provider_final_status = 'manual_review'`, and enqueue `reconciliation_queue`.
+    EscalateManualReview { next_attempts: i32 },
+}
+
+/// Pure decision function for ZaloPay expiry `/v2/query` error handling (UC-PAY06).
+pub fn decide_zalopay_expiry_query_error(
+    prior_attempts: i32,
+    max_attempts: i32,
+) -> ZaloPayExpiryQueryErrorDecision {
+    let next_attempts = prior_attempts.max(0).saturating_add(1);
+    if next_attempts >= max_attempts.max(1) {
+        ZaloPayExpiryQueryErrorDecision::EscalateManualReview { next_attempts }
+    } else {
+        ZaloPayExpiryQueryErrorDecision::DeferAndRetry { next_attempts }
+    }
+}
+
 /// Returns true when the method identifier represents an online prepaid payment channel.
 pub fn is_online_method(method: &str) -> bool {
     matches!(
@@ -1128,6 +1162,41 @@ pub fn validate_payout_decision_actor(requested_by: &str, decided_by: &str) -> R
     if !requester.is_empty() && requester == decider {
         return Err(PaymentError::Forbidden(
             "MAKER_CHECKER_CONFLICT: payout requester cannot approve or reject their own request"
+                .to_string(),
+        ));
+    }
+    Ok(())
+}
+
+fn normalize_bank_holder_name(name: &str) -> String {
+    name.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// Validates at payout approval time that the shop's live verified bank account still matches
+/// the payout request snapshot across all 3 identity fields: `bank_account_masked` (trimmed),
+/// `bank_name` (trimmed), and `account_holder_name` (case-insensitive, collapsed whitespace).
+/// Prevents paying out to a swapped account that happens to share the same last 4 digits (M-20).
+pub fn validate_payout_bank_snapshot_matches(
+    payout_bank_name: &str,
+    payout_bank_account_masked: &str,
+    payout_account_holder_name: &str,
+    live_bank_name: &str,
+    live_bank_account_masked: &str,
+    live_account_holder_name: &str,
+) -> Result<()> {
+    let masked_mismatch = !payout_bank_account_masked.trim().is_empty()
+        && live_bank_account_masked.trim() != payout_bank_account_masked.trim();
+    let bank_name_mismatch =
+        !payout_bank_name.trim().is_empty() && live_bank_name.trim() != payout_bank_name.trim();
+    let holder_mismatch = !payout_account_holder_name.trim().is_empty()
+        && normalize_bank_holder_name(live_account_holder_name)
+            != normalize_bank_holder_name(payout_account_holder_name);
+    if masked_mismatch || bank_name_mismatch || holder_mismatch {
+        return Err(PaymentError::BankAccountNotReady(
+            "shop bank account changed since payout request was created; reject and re-request"
                 .to_string(),
         ));
     }
@@ -6011,5 +6080,131 @@ mod tests {
         assert_eq!(compute_shop_discount_vnd(Some(0), 290_000), 0);
         assert_eq!(compute_shop_discount_vnd(Some(-50_000), 290_000), 0);
         assert_eq!(compute_shop_discount_vnd(None, 290_000), 0);
+    }
+
+    #[test]
+    fn test_uc_pay06_decide_zalopay_expiry_query_error_ceiling() {
+        for prior in 0..(ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS - 1) {
+            assert_eq!(
+                decide_zalopay_expiry_query_error(prior, ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS),
+                ZaloPayExpiryQueryErrorDecision::DeferAndRetry {
+                    next_attempts: prior + 1
+                }
+            );
+        }
+        assert_eq!(
+            decide_zalopay_expiry_query_error(
+                ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS - 1,
+                ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+            ),
+            ZaloPayExpiryQueryErrorDecision::EscalateManualReview {
+                next_attempts: ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+            }
+        );
+        // Defensive bounds: negative prior attempts and max_attempts <= 0 clamp safely.
+        assert_eq!(
+            decide_zalopay_expiry_query_error(-5, 3),
+            ZaloPayExpiryQueryErrorDecision::DeferAndRetry { next_attempts: 1 }
+        );
+        assert_eq!(
+            decide_zalopay_expiry_query_error(0, 0),
+            ZaloPayExpiryQueryErrorDecision::EscalateManualReview { next_attempts: 1 }
+        );
+    }
+
+    #[test]
+    fn test_m20_validate_payout_bank_snapshot_matches_all_three_fields() {
+        // Exact match passes.
+        assert!(validate_payout_bank_snapshot_matches(
+            "Vietcombank",
+            "****0123",
+            "NGUYEN VAN AN",
+            "Vietcombank",
+            "****0123",
+            "NGUYEN VAN AN",
+        )
+        .is_ok());
+
+        // Leading/trailing whitespace on bank_name & masked + case/extra-space differences on holder pass.
+        assert!(validate_payout_bank_snapshot_matches(
+            "Vietcombank",
+            "****0123",
+            "Nguyễn Văn An",
+            "  Vietcombank  ",
+            " ****0123 ",
+            "  NGUYỄN   văn   an  ",
+        )
+        .is_ok());
+
+        // Same last 4 digits (****0123) and holder, but different bank_name -> REJECT!
+        let diff_bank = validate_payout_bank_snapshot_matches(
+            "Vietcombank",
+            "****0123",
+            "NGUYEN VAN AN",
+            "Techcombank",
+            "****0123",
+            "NGUYEN VAN AN",
+        )
+        .unwrap_err();
+        assert!(matches!(diff_bank, PaymentError::BankAccountNotReady(_)));
+
+        // Same bank_name and last 4 digits (****0123), but different account_holder_name -> REJECT!
+        let diff_holder = validate_payout_bank_snapshot_matches(
+            "Vietcombank",
+            "****0123",
+            "NGUYEN VAN AN",
+            "Vietcombank",
+            "****0123",
+            "TRAN THI BINH",
+        )
+        .unwrap_err();
+        assert!(matches!(diff_holder, PaymentError::BankAccountNotReady(_)));
+
+        // Different masked number -> REJECT!
+        let diff_masked = validate_payout_bank_snapshot_matches(
+            "Vietcombank",
+            "****0123",
+            "NGUYEN VAN AN",
+            "Vietcombank",
+            "****9999",
+            "NGUYEN VAN AN",
+        )
+        .unwrap_err();
+        assert!(matches!(diff_masked, PaymentError::BankAccountNotReady(_)));
+
+        // Live bank_name or holder cleared while payout snapshot had non-empty value -> REJECT!
+        assert!(matches!(
+            validate_payout_bank_snapshot_matches(
+                "Vietcombank",
+                "****0123",
+                "NGUYEN VAN AN",
+                "",
+                "****0123",
+                "NGUYEN VAN AN",
+            ),
+            Err(PaymentError::BankAccountNotReady(_))
+        ));
+        assert!(matches!(
+            validate_payout_bank_snapshot_matches(
+                "Vietcombank",
+                "****0123",
+                "NGUYEN VAN AN",
+                "Vietcombank",
+                "****0123",
+                "   ",
+            ),
+            Err(PaymentError::BankAccountNotReady(_))
+        ));
+
+        // Legacy pre-0019 payout with empty bank_name & holder still validates masked account.
+        assert!(validate_payout_bank_snapshot_matches(
+            "",
+            "****0123",
+            "",
+            "Vietcombank",
+            "****0123",
+            "NGUYEN VAN AN",
+        )
+        .is_ok());
     }
 }

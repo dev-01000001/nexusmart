@@ -1604,6 +1604,7 @@ async fn test_pg_p4_item_l_cancel_payment_owner_rbac() {
                     payment_id: p.payment.id.to_string(),
                     order_group_id: String::new(),
                     reason: "unauthorized cancel".into(),
+                    expiry_watchdog: false,
                 },
                 &user_jwt(role, &format!("staff-{role}")),
             ))
@@ -1623,6 +1624,7 @@ async fn test_pg_p4_item_l_cancel_payment_owner_rbac() {
                 payment_id: p.payment.id.to_string(),
                 order_group_id: String::new(),
                 reason: "buyer cancel".into(),
+                expiry_watchdog: false,
             },
             &user_jwt("buyer", "buyer-owner-l"),
         ))
