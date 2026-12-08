@@ -38,6 +38,13 @@ IMAGE_REGISTRY="${IMAGE_REGISTRY:-}"
 TIMEOUT="${DEPLOY_TIMEOUT:-300s}"
 DRY_RUN="${DRY_RUN:-false}"
 ATOMIC="${DEPLOY_ATOMIC:-true}"
+AIOPS_URL="${AIOPS_URL:-}"
+AIOPS_API_TOKEN="${AIOPS_API_TOKEN:-}"
+DEPLOY_COMMIT="${DEPLOY_COMMIT:-${GITHUB_SHA:-}}"
+HAS_DB_MIGRATION="${HAS_DB_MIGRATION:-false}"
+AIOPS_NOTIFY_TIMEOUT="${AIOPS_NOTIFY_TIMEOUT:-5}"
+AIOPS_NOTIFY_RETRIES="${AIOPS_NOTIFY_RETRIES:-2}"
+AIOPS_NOTIFY_RETRY_DELAY="${AIOPS_NOTIFY_RETRY_DELAY:-1}"
 
 usage() {
   cat >&2 <<EOF
@@ -54,6 +61,9 @@ Environment variables:
   DEPLOY_TIMEOUT  Helm & rollout timeout (default: 300s)
   DEPLOY_ATOMIC   Enable Helm --atomic auto-rollback on failed rollout (default: true)
   DRY_RUN         Render/validate without mutating cluster (default: false)
+  AIOPS_URL       Optional AIOps base URL for POST /api/v1/deploys notifications
+  AIOPS_API_TOKEN Optional Bearer token for AIOps API (never logged or passed in argv)
+  HAS_DB_MIGRATION Set 'true' if this release includes a DB migration (default: false)
 
 Valid services:
   all ${VALID_SERVICES[*]}
@@ -112,7 +122,99 @@ if [[ "${DRY_RUN}" != "true" ]]; then
   fi
 fi
 
+notify_aiops_deploy() {
+  local svc="$1"
+  local version="${IMAGE_TAG:-latest}"
+  local image
+  if [[ -n "${IMAGE_REGISTRY}" ]]; then
+    image="${IMAGE_REGISTRY%/}/${svc}:${version}"
+  else
+    image="nexusmart/${svc}:${version}"
+  fi
+
+  local has_mig="false"
+  if [[ "${HAS_DB_MIGRATION}" == "true" ]]; then
+    has_mig="true"
+  fi
+
+  local payload
+  if command -v jq >/dev/null 2>&1; then
+    payload="$(jq -nc \
+      --arg service "${svc}" \
+      --arg version "${version}" \
+      --arg image "${image}" \
+      --arg commit "${DEPLOY_COMMIT}" \
+      --argjson has_db_migration "${has_mig}" \
+      '{service: $service, version: $version, image: $image, has_db_migration: $has_db_migration}
+       + (if $commit != "" then {commit: $commit} else {} end)')"
+  elif command -v python3 >/dev/null 2>&1; then
+    payload="$(python3 -c '
+import json, sys
+body = {
+    "service": sys.argv[1],
+    "version": sys.argv[2],
+    "image": sys.argv[3],
+    "has_db_migration": sys.argv[5] == "true",
+}
+if sys.argv[4]:
+    body["commit"] = sys.argv[4]
+print(json.dumps(body))
+' "${svc}" "${version}" "${image}" "${DEPLOY_COMMIT}" "${has_mig}")"
+  else
+    echo "WARN: neither jq nor python3 available; skipping AIOps deploy notification for '${svc}'." >&2
+    return 0
+  fi
+
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "WARN: curl not found; skipping AIOps deploy notification for '${svc}'." >&2
+    return 0
+  fi
+
+  local endpoint="${AIOPS_URL%/}/api/v1/deploys"
+  local safe_endpoint
+  safe_endpoint="$(printf '%s' "${endpoint}" | sed -E 's#(https?://)[^/@]+@#\1***@#; s#\?.*$##')"
+  local max_attempts=$((AIOPS_NOTIFY_RETRIES + 1))
+  local attempt=1
+  local http_code="000"
+
+  while [[ "${attempt}" -le "${max_attempts}" ]]; do
+    http_code="$({
+      printf 'header = "Content-Type: application/json"\n'
+      if [[ -n "${AIOPS_API_TOKEN}" ]]; then
+        printf 'header = "Authorization: Bearer %s"\n' "${AIOPS_API_TOKEN}"
+      fi
+    } | curl -sS -o /dev/null -w '%{http_code}' \
+      -K - \
+      --connect-timeout 3 \
+      --max-time "${AIOPS_NOTIFY_TIMEOUT}" \
+      -X POST \
+      -d "${payload}" \
+      "${endpoint}" 2>/dev/null || echo "000")"
+
+    if [[ "${http_code}" =~ ^2[0-9][0-9]$ ]]; then
+      echo "OK: AIOps notified of deploy '${svc}' (${version}) -> HTTP ${http_code}."
+      return 0
+    fi
+
+    if [[ "${attempt}" -lt "${max_attempts}" ]] && [[ "${http_code}" == "000" || "${http_code}" == "429" || "${http_code}" =~ ^5[0-9][0-9]$ ]]; then
+      if [[ "${AIOPS_NOTIFY_RETRY_DELAY}" -gt 0 ]]; then
+        sleep "${AIOPS_NOTIFY_RETRY_DELAY}"
+      fi
+      attempt=$((attempt + 1))
+      continue
+    fi
+    break
+  done
+
+  echo "WARN: AIOps deploy notification to ${safe_endpoint} failed for '${svc}' (HTTP ${http_code}); continuing deploy." >&2
+  return 0
+}
+
 echo "==> Deploying ${#TARGET_SERVICES[@]} service(s) to env='${ENV_NAME}' namespace='${NAMESPACE}' dry_run='${DRY_RUN}'"
+
+if [[ "${DRY_RUN}" != "true" && -z "${AIOPS_URL}" ]]; then
+  echo "WARN: AIOPS_URL is not set; skipping AIOps deploy notification." >&2
+fi
 
 for svc in "${TARGET_SERVICES[@]}"; do
   chart_dir="${HELM_DIR}/${svc}"
@@ -154,6 +256,9 @@ for svc in "${TARGET_SERVICES[@]}"; do
       --namespace "${NAMESPACE}" \
       --timeout="${TIMEOUT}"
     helm history "${svc}" --namespace "${NAMESPACE}" --max 3
+    if [[ -n "${AIOPS_URL}" ]]; then
+      notify_aiops_deploy "${svc}"
+    fi
   fi
 done
 

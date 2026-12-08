@@ -137,6 +137,8 @@ fn classify_from_evidence(req: &RcaRequest) -> RcaResult {
                 reason: "NATS is stateful infrastructure outside the auto-remediation allowlist; inspect broker logs and restore NATS connectivity.".to_string(),
             }),
             insufficient_data: false,
+            loki_url: None,
+            tempo_url: None,
         };
     }
 
@@ -222,6 +224,8 @@ fn classify_from_evidence(req: &RcaRequest) -> RcaResult {
                 reason: format!("Restart unhealthy '{target_svc}' container/deployment via allowlisted runbook."),
             }),
             insufficient_data: false,
+            loki_url: None,
+            tempo_url: None,
         };
     }
 
@@ -319,6 +323,8 @@ fn classify_from_evidence(req: &RcaRequest) -> RcaResult {
                 ),
             }),
             insufficient_data: false,
+            loki_url: None,
+            tempo_url: None,
         };
     }
 
@@ -383,6 +389,8 @@ fn classify_from_evidence(req: &RcaRequest) -> RcaResult {
                     reason,
                 }),
                 insufficient_data: false,
+                loki_url: None,
+                tempo_url: None,
             };
         }
     }
@@ -433,6 +441,8 @@ fn classify_from_evidence(req: &RcaRequest) -> RcaResult {
                 reason: "Scale replicas or restart affected service to relieve latency degradation.".to_string(),
             }),
             insufficient_data: false,
+            loki_url: None,
+            tempo_url: None,
         };
     }
 
@@ -457,6 +467,8 @@ fn classify_from_evidence(req: &RcaRequest) -> RcaResult {
                 reason: "Scale out service replicas to distribute CPU load within allowlisted bounds.".to_string(),
             }),
             insufficient_data: false,
+            loki_url: None,
+            tempo_url: None,
         };
     }
 
@@ -489,6 +501,8 @@ fn classify_from_evidence(req: &RcaRequest) -> RcaResult {
                     .to_string(),
             }),
             insufficient_data: false,
+            loki_url: None,
+            tempo_url: None,
         };
     }
 
@@ -510,6 +524,8 @@ fn classify_from_evidence(req: &RcaRequest) -> RcaResult {
         evidence,
         recommended_action: None,
         insufficient_data: true,
+        loki_url: None,
+        tempo_url: None,
     }
 }
 
@@ -913,7 +929,7 @@ pub fn build_telegram_alert_payload(incident: &Incident) -> serde_json::Value {
             )
         });
     let metrics_text = format_incident_metrics(incident);
-    let description = if metrics_text.is_empty() {
+    let mut description = if metrics_text.is_empty() {
         format!(
             "Service '{}' incident ({})",
             incident.root_cause_service, incident.category
@@ -921,6 +937,21 @@ pub fn build_telegram_alert_payload(incident: &Incident) -> serde_json::Value {
     } else {
         format!("Metrics: {metrics_text}")
     };
+    let mut annotations = serde_json::Map::new();
+    annotations.insert("summary".to_string(), serde_json::json!(summary));
+    annotations.insert("metrics".to_string(), serde_json::json!(metrics_text));
+    annotations.insert("category".to_string(), serde_json::json!(incident.category));
+    if let Some(rca) = incident.rca.as_ref() {
+        if let Some(loki_url) = rca.loki_url.as_deref().filter(|u| !u.is_empty()) {
+            description.push_str(&format!(" | Loki: {loki_url}"));
+            annotations.insert("loki_url".to_string(), serde_json::json!(loki_url));
+        }
+        if let Some(tempo_url) = rca.tempo_url.as_deref().filter(|u| !u.is_empty()) {
+            description.push_str(&format!(" | Tempo: {tempo_url}"));
+            annotations.insert("tempo_url".to_string(), serde_json::json!(tempo_url));
+        }
+    }
+    annotations.insert("description".to_string(), serde_json::json!(description));
     serde_json::json!({
         "status": "firing",
         "alerts": [
@@ -932,12 +963,7 @@ pub fn build_telegram_alert_payload(incident: &Incident) -> serde_json::Value {
                     "severity": "critical",
                     "incident_id": incident.id.to_string(),
                 },
-                "annotations": {
-                    "summary": summary,
-                    "description": description,
-                    "metrics": metrics_text,
-                    "category": incident.category,
-                },
+                "annotations": serde_json::Value::Object(annotations),
                 "startsAt": incident.opened_at.to_rfc3339(),
             }
         ]

@@ -214,8 +214,10 @@ impl ContextCollector {
             .map(redact_deploy_record)
             .collect();
 
-        let (logs_res, traces_res) =
-            tokio::join!(self.fetch_loki_logs(service), self.fetch_tempo_traces());
+        let (logs_res, traces_res) = tokio::join!(
+            self.fetch_loki_logs(service),
+            self.fetch_tempo_traces(service)
+        );
 
         match logs_res {
             Ok(logs) => ctx.logs = logs,
@@ -304,23 +306,31 @@ impl ContextCollector {
         Ok(entries)
     }
 
-    async fn fetch_tempo_traces(&self) -> Result<Vec<TempoTraceSummary>, String> {
+    async fn fetch_tempo_traces(&self, service: &str) -> Result<Vec<TempoTraceSummary>, String> {
         let now = Utc::now();
         let start = (now - ChronoDuration::minutes(5)).timestamp();
         let end = now.timestamp();
 
+        let sanitized_svc = sanitize_service_label(service);
         let base = format!("{}/api/search", self.config.tempo_url);
-        let url = Url::parse_with_params(
-            &base,
-            &[
-                ("minDuration", "200ms"),
-                ("limit", "10"),
-                ("start", &start.to_string()),
-                ("end", &end.to_string()),
-            ],
-        )
-        .map_err(|e| e.to_string())?
-        .to_string();
+        let start_s = start.to_string();
+        let end_s = end.to_string();
+        let mut query_params: Vec<(&str, String)> = vec![
+            ("minDuration", "200ms".to_string()),
+            ("limit", "10".to_string()),
+            ("start", start_s),
+            ("end", end_s),
+        ];
+        if !sanitized_svc.is_empty() && sanitized_svc != "nats" {
+            query_params.push((
+                "q",
+                format!(r#"{{resource.service.name="{sanitized_svc}"}}"#),
+            ));
+        }
+
+        let url = Url::parse_with_params(&base, &query_params)
+            .map_err(|e| e.to_string())?
+            .to_string();
 
         let resp: TempoSearchResponse = self
             .http
@@ -340,6 +350,76 @@ impl ContextCollector {
             })
             .collect())
     }
+}
+
+fn sanitize_service_label(service: &str) -> String {
+    service
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect()
+}
+
+/// Builds Grafana Explore deep links for Loki logs and Tempo traces scoped to `service`
+/// and a 20-minute window around `center_time` (`-15m` to `+5m`). Returns `(None, None)` when
+/// `grafana_base_url` is unset or empty.
+pub fn build_grafana_explore_links(
+    grafana_base_url: Option<&str>,
+    service: &str,
+    center_time: chrono::DateTime<Utc>,
+) -> (Option<String>, Option<String>) {
+    let Some(raw_base) = grafana_base_url.map(str::trim).filter(|s| !s.is_empty()) else {
+        return (None, None);
+    };
+    let explore_base = format!("{}/explore", raw_base.trim_end_matches('/'));
+    let from_ms = (center_time - ChronoDuration::minutes(15))
+        .timestamp_millis()
+        .to_string();
+    let to_ms = (center_time + ChronoDuration::minutes(5))
+        .timestamp_millis()
+        .to_string();
+    let svc = sanitize_service_label(service);
+
+    let loki_expr = if svc.is_empty() || svc == "nats" {
+        r#"{service=~".+"} |~ "(?i)(error|warn|nats|fail)""#.to_string()
+    } else {
+        format!(r#"{{service="{svc}"}}"#)
+    };
+    let loki_panes = serde_json::json!({
+        "a": {
+            "datasource": "loki",
+            "queries": [{ "refId": "A", "expr": loki_expr, "queryType": "range" }],
+            "range": { "from": from_ms, "to": to_ms }
+        }
+    })
+    .to_string();
+    let loki_url = Url::parse_with_params(
+        &explore_base,
+        &[("schemaVersion", "1"), ("panes", loki_panes.as_str())],
+    )
+    .ok()
+    .map(|u| u.to_string());
+
+    let tempo_query = if svc.is_empty() || svc == "nats" {
+        "{}".to_string()
+    } else {
+        format!(r#"{{resource.service.name="{svc}"}}"#)
+    };
+    let tempo_panes = serde_json::json!({
+        "a": {
+            "datasource": "tempo",
+            "queries": [{ "refId": "A", "query": tempo_query, "queryType": "traceql" }],
+            "range": { "from": from_ms, "to": to_ms }
+        }
+    })
+    .to_string();
+    let tempo_url = Url::parse_with_params(
+        &explore_base,
+        &[("schemaVersion", "1"), ("panes", tempo_panes.as_str())],
+    )
+    .ok()
+    .map(|u| u.to_string());
+
+    (loki_url, tempo_url)
 }
 
 #[cfg(test)]

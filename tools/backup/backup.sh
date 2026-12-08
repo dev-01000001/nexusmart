@@ -32,6 +32,10 @@ BACKUP_S3_BUCKET="${BACKUP_S3_BUCKET:-}"
 BACKUP_S3_ENDPOINT="${BACKUP_S3_ENDPOINT:-}"
 BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX:-postgres-backups}"
 BACKUP_ENCRYPTION_KEY_FILE="${BACKUP_ENCRYPTION_KEY_FILE:-}"
+BACKUP_ALERT_WEBHOOK_URL="${BACKUP_ALERT_WEBHOOK_URL:-}"
+BACKUP_ALERT_TIMEOUT="${BACKUP_ALERT_TIMEOUT:-5}"
+ALERT_SENT="false"
+LAST_ERROR_MSG=""
 
 usage() {
   cat <<'EOF'
@@ -56,6 +60,7 @@ Options:
   --s3-endpoint <url>      Custom S3 endpoint URL, e.g. http://127.0.0.1:8333 (env: BACKUP_S3_ENDPOINT)
   --s3-prefix <prefix>     Object key prefix inside bucket (default: postgres-backups)
   --encrypt-key-file <f>   Encrypt archive with AES-256-CBC (PBKDF2) using passphrase file before S3 upload
+  --alert-webhook-url <u>  Optional webhook URL notified on backup failure (env: BACKUP_ALERT_WEBHOOK_URL)
   -h, --help               Show this help
 
 Environment variables:
@@ -63,7 +68,7 @@ Environment variables:
   SEARCH_PG_CONTAINER, SEARCH_PG_HOST, SEARCH_PG_PORT, SEARCH_PG_DB, INCLUDE_SEARCH_DB, REQUIRE_SEARCH_DB,
   BACKUP_DIR, RETENTION_DAYS, DUMP_FORMAT, INCLUDE_GLOBALS,
   UPLOAD_S3, BACKUP_S3_BUCKET, BACKUP_S3_ENDPOINT, BACKUP_S3_PREFIX,
-  BACKUP_ENCRYPTION_KEY_FILE
+  BACKUP_ENCRYPTION_KEY_FILE, BACKUP_ALERT_WEBHOOK_URL, BACKUP_ALERT_TIMEOUT
 EOF
 }
 
@@ -71,8 +76,93 @@ log() {
   printf '[%s] [backup] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
 }
 
+sanitize_url_for_log() {
+  printf '%s' "$1" | sed -E 's|(https?://)[^/@]+@|\1***@|; s|/bot[^/?#]+|/bot[REDACTED]|g; s|\?.*$|?[REDACTED]|; s|#.*$||'
+}
+
+scrub_secrets() {
+  local text="$1"
+  if [[ -n "${PGPASSWORD:-}" ]]; then
+    text="${text//"${PGPASSWORD}"/[REDACTED]}"
+  fi
+  if [[ -n "${BACKUP_ALERT_WEBHOOK_URL:-}" ]]; then
+    text="${text//"${BACKUP_ALERT_WEBHOOK_URL}"/[REDACTED]}"
+  fi
+  printf '%s' "$text"
+}
+
+notify_backup_failure() {
+  local raw_reason="$1"
+  if [[ "$ALERT_SENT" == "true" || -z "${BACKUP_ALERT_WEBHOOK_URL:-}" ]]; then
+    return 0
+  fi
+  ALERT_SENT="true"
+
+  if ! command -v curl >/dev/null 2>&1; then
+    printf '[%s] [backup] WARN: curl not found; skipping failure webhook alert\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >&2
+    return 0
+  fi
+
+  local reason
+  reason="$(scrub_secrets "$raw_reason")"
+  local now_iso
+  now_iso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  local payload=""
+  if command -v python3 >/dev/null 2>&1; then
+    payload="$(python3 -c '
+import json, sys
+reason, ts, target = sys.argv[1], sys.argv[2], sys.argv[3]
+print(json.dumps({
+    "status": "firing",
+    "alerts": [{
+        "status": "firing",
+        "labels": {
+            "alertname": "NexusMartPostgresBackupFailed",
+            "service": "postgres-backup",
+            "severity": "critical",
+            "target": target,
+        },
+        "annotations": {
+            "summary": "PostgreSQL backup failed",
+            "description": reason,
+        },
+        "startsAt": ts,
+    }],
+}))
+' "$reason" "$now_iso" "${PG_HOST:-${PG_CONTAINER:-postgres}}")"
+  elif command -v jq >/dev/null 2>&1; then
+    payload="$(jq -nc \
+      --arg reason "$reason" \
+      --arg ts "$now_iso" \
+      --arg target "${PG_HOST:-${PG_CONTAINER:-postgres}}" \
+      '{status:"firing",alerts:[{status:"firing",labels:{alertname:"NexusMartPostgresBackupFailed",service:"postgres-backup",severity:"critical",target:$target},annotations:{summary:"PostgreSQL backup failed",description:$reason},startsAt:$ts}]}')"
+  else
+    payload="{\"status\":\"firing\",\"alerts\":[{\"status\":\"firing\",\"labels\":{\"alertname\":\"NexusMartPostgresBackupFailed\",\"service\":\"postgres-backup\",\"severity\":\"critical\"},\"annotations\":{\"summary\":\"PostgreSQL backup failed\",\"description\":\"backup failed\"},\"startsAt\":\"${now_iso}\"}]}"
+  fi
+
+  local escaped_url="${BACKUP_ALERT_WEBHOOK_URL//\\/\\\\}"
+  escaped_url="${escaped_url//\"/\\\"}"
+  if ! {
+    printf 'url = "%s"\n' "$escaped_url"
+    printf 'header = "Content-Type: application/json"\n'
+  } | curl -fsS -o /dev/null -K - \
+      --connect-timeout 3 \
+      --max-time "${BACKUP_ALERT_TIMEOUT}" \
+      -X POST \
+      -d "$payload" >/dev/null 2>&1; then
+    local safe_url
+    safe_url="$(sanitize_url_for_log "$BACKUP_ALERT_WEBHOOK_URL")"
+    printf '[%s] [backup] WARN: failed to send backup failure alert to %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$safe_url" >&2
+  fi
+  return 0
+}
+
 die() {
-  printf '[%s] [backup] ERROR: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2
+  local safe_msg
+  safe_msg="$(scrub_secrets "$*")"
+  LAST_ERROR_MSG="$safe_msg"
+  printf '[%s] [backup] ERROR: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$safe_msg" >&2
+  notify_backup_failure "$safe_msg"
   exit 1
 }
 
@@ -170,6 +260,11 @@ while [[ $# -gt 0 ]]; do
       BACKUP_ENCRYPTION_KEY_FILE="$2"
       shift 2
       ;;
+    --alert-webhook-url)
+      [[ $# -ge 2 ]] || die "--alert-webhook-url requires an argument"
+      BACKUP_ALERT_WEBHOOK_URL="$2"
+      shift 2
+      ;;
     -h|--help)
       usage
       exit 0
@@ -262,6 +357,9 @@ cleanup() {
   fi
   if [[ -n "$ENC_TMP_DIR" && -d "$ENC_TMP_DIR" ]]; then
     rm -rf "$ENC_TMP_DIR"
+  fi
+  if [[ "$rc" -ne 0 && "$ALERT_SENT" != "true" ]]; then
+    notify_backup_failure "${LAST_ERROR_MSG:-PostgreSQL backup exited unexpectedly with code ${rc}}"
   fi
   exit "$rc"
 }

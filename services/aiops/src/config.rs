@@ -64,6 +64,7 @@ pub struct Config {
     pub alertmanager_url: Option<String>,
     pub loki_url: String,
     pub tempo_url: String,
+    pub grafana_url: Option<String>,
     pub nats_monitor_url: Option<String>,
     pub postgres_tcp_addr: Option<String>,
     pub redis_tcp_addr: Option<String>,
@@ -122,6 +123,7 @@ impl fmt::Debug for Config {
             )
             .field("loki_url", &redact_url(&self.loki_url))
             .field("tempo_url", &redact_url(&self.tempo_url))
+            .field("grafana_url", &self.grafana_url.as_deref().map(redact_url))
             .field(
                 "nats_monitor_url",
                 &self.nats_monitor_url.as_deref().map(redact_url),
@@ -198,6 +200,7 @@ impl Default for Config {
             alertmanager_url: None,
             loki_url: "http://loki:3100".to_string(),
             tempo_url: "http://tempo:3200".to_string(),
+            grafana_url: None,
             nats_monitor_url: Some("http://nats:8222/healthz".to_string()),
             postgres_tcp_addr: None,
             redis_tcp_addr: None,
@@ -314,6 +317,7 @@ impl Config {
         if let Some(v) = env_non_empty("TEMPO_URL") {
             cfg.tempo_url = v.trim_end_matches('/').to_string();
         }
+        cfg.grafana_url = env_non_empty("GRAFANA_URL").map(|v| v.trim_end_matches('/').to_string());
         if let Ok(v) = env::var("NATS_MONITOR_URL") {
             let trimmed = v.trim();
             cfg.nats_monitor_url = if trimmed.is_empty() {

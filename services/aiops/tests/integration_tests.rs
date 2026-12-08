@@ -1700,6 +1700,8 @@ async fn test_auto_remediation_scope_and_no_scale_down() {
                     evidence: vec!["cpu high".to_string()],
                     recommended_action: Some(self.rec.clone()),
                     insufficient_data: false,
+                    loki_url: None,
+                    tempo_url: None,
                 },
                 cached: false,
                 estimated_cost_usd: 0.0,

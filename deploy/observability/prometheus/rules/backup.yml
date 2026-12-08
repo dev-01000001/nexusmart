@@ -1,0 +1,18 @@
+groups:
+  - name: nexusmart_backup_alerts
+    interval: 30s
+    rules:
+      - alert: NexusMartPostgresBackupFailed
+        expr: max by (namespace, job_name) (kube_job_status_failed{job_name=~"nexusmart-postgres-backup.*"}) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: postgres-backup
+          component: backup
+        annotations:
+          summary: "PostgreSQL backup CronJob failed ({{ $labels.job_name }})"
+          description: >-
+            Kubernetes backup Job {{ $labels.job_name }} in namespace
+            {{ $labels.namespace }} reported kube_job_status_failed > 0.
+            Inspect pod logs and verify PostgreSQL, PVC, encryption key Secret,
+            and S3 credentials.

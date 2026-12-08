@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::adapter::build_runtime_adapter;
 use crate::config::Config;
-use crate::context::{redact_deploy_record, ContextCollector};
+use crate::context::{build_grafana_explore_links, redact_deploy_record, ContextCollector};
 use crate::detector::{
     Detector, PollSnapshot, METRIC_DEPENDENCY_UP, METRIC_ERROR_RATE, METRIC_HTTP_503_RATE,
     METRIC_LATENCY_P95, METRIC_SERVICE_UP,
@@ -431,8 +431,20 @@ impl AiopsEngine {
     async fn run_rca(&self, req: &RcaRequest) -> Result<crate::models::RcaResult, String> {
         let mode = self.llm.mode();
         match self.llm.analyze(req).await {
-            Ok(outcome) => {
+            Ok(mut outcome) => {
                 self.metrics.record_llm_call(mode, outcome.cached, "ok");
+                let target_svc = if outcome.result.root_cause_service.trim().is_empty() {
+                    req.service.as_str()
+                } else {
+                    outcome.result.root_cause_service.as_str()
+                };
+                let (loki_url, tempo_url) = build_grafana_explore_links(
+                    self.config.grafana_url.as_deref(),
+                    target_svc,
+                    Utc::now(),
+                );
+                outcome.result.loki_url = loki_url;
+                outcome.result.tempo_url = tempo_url;
                 Ok(outcome.result)
             }
             Err(LlmError::BudgetExceeded(msg)) => {

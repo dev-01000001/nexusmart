@@ -274,10 +274,41 @@ jobs:
           LLM_MODE: mock
         run: make eval-assistant
 
+  observability-rules:
+    name: Prometheus Rules & SLO Coverage Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install promtool (pinned v2.54.1 with SHA-256 verification)
+        run: |
+          set -euo pipefail
+          PROM_VERSION=2.54.1
+          PROM_SHA256=31715ef65e8a898d0f97c8c08c03b6b9afe485ac84e1698bcfec90fc6e62924f
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+          curl -fsSL -o "${TMP_DIR}/prometheus.tar.gz" \
+            "https://github.com/prometheus/prometheus/releases/download/v${PROM_VERSION}/prometheus-${PROM_VERSION}.linux-amd64.tar.gz"
+          echo "${PROM_SHA256}  ${TMP_DIR}/prometheus.tar.gz" | sha256sum --check -
+          mkdir -p "${HOME}/.local/bin"
+          tar -xzf "${TMP_DIR}/prometheus.tar.gz" -C "${TMP_DIR}" \
+            "prometheus-${PROM_VERSION}.linux-amd64/promtool"
+          install -m 0755 "${TMP_DIR}/prometheus-${PROM_VERSION}.linux-amd64/promtool" \
+            "${HOME}/.local/bin/promtool"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+      - name: Validate Prometheus rule files with promtool
+        run: promtool check rules deploy/observability/prometheus/rules/*.yml
+      - name: Run SLO rule invariant tests
+        run: node --test deploy/observability/prometheus/slo_rules.test.mjs
+      - name: Verify SLO coverage for all services
+        run: python3 deploy/observability/prometheus/check_slo_coverage.py
+
   docker-build:
     name: Docker Build & Image Scan (${{ matrix.target.service }})
     runs-on: ubuntu-latest
-    needs: [proto-lint, go-lint-and-test, rust-lint-and-test, web, helm-lint, go-vuln-scan, rust-audit, web-audit, eval-assistant]
+    needs: [proto-lint, go-lint-and-test, rust-lint-and-test, web, helm-lint, go-vuln-scan, rust-audit, web-audit, eval-assistant, observability-rules]
     strategy:
       fail-fast: false
       matrix:

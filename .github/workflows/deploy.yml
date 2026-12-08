@@ -281,6 +281,9 @@ jobs:
           IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}/nexusmart
           DRY_RUN: ${{ inputs.dry_run }}
           OFFLINE_TEMPLATE: ${{ steps.kube.outputs.offline_template }}
+          AIOPS_URL: ${{ secrets.AIOPS_URL }}
+          AIOPS_API_TOKEN: ${{ secrets.AIOPS_API_TOKEN }}
+          DEPLOY_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [[ "${OFFLINE_TEMPLATE}" == "true" ]]; then
@@ -298,11 +301,30 @@ jobs:
           ./deploy/k8s/scripts/deploy.sh
 
       - name: Run staging smoke & integration test (blocks production on failure)
+        id: smoke
         if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
         env:
           GATEWAY_BASE_URL: ${{ secrets.STAGING_GATEWAY_URL }}
           K8S_NAMESPACE: nexusmart-staging
         run: ./deploy/k8s/scripts/smoke-test.sh
+
+      - name: Auto-rollback staging on smoke test failure
+        if: failure() && steps.smoke.outcome == 'failure'
+        env:
+          SERVICE: ${{ inputs.service }}
+          NAMESPACE: nexusmart-staging
+          GATEWAY_BASE_URL: ${{ secrets.STAGING_GATEWAY_URL }}
+        run: |
+          set -euo pipefail
+          echo "::warning::Staging smoke test failed; rolling back ${SERVICE} in ${NAMESPACE}."
+          if [[ "${SERVICE}" == "all" ]]; then
+            for svc in aiops web gateway assistant chat search order notification shipping payment promotion cart product user; do
+              ROLLBACK_RUN_SMOKE=false ./deploy/k8s/scripts/rollback.sh "${svc}" "" "${NAMESPACE}"
+            done
+            K8S_NAMESPACE="${NAMESPACE}" ./deploy/k8s/scripts/smoke-test.sh
+          else
+            ./deploy/k8s/scripts/rollback.sh "${SERVICE}" "" "${NAMESPACE}"
+          fi
 
       - name: Record Grafana deploy annotation (staging)
         if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
@@ -362,6 +384,9 @@ jobs:
           IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}/nexusmart
           DRY_RUN: ${{ inputs.dry_run }}
           OFFLINE_TEMPLATE: ${{ steps.kube.outputs.offline_template }}
+          AIOPS_URL: ${{ secrets.AIOPS_URL }}
+          AIOPS_API_TOKEN: ${{ secrets.AIOPS_API_TOKEN }}
+          DEPLOY_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [[ "${OFFLINE_TEMPLATE}" == "true" ]]; then
@@ -377,6 +402,32 @@ jobs:
             exit 0
           fi
           ./deploy/k8s/scripts/deploy.sh
+
+      - name: Run production smoke & integration test
+        id: smoke
+        if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
+        env:
+          GATEWAY_BASE_URL: ${{ secrets.PRODUCTION_GATEWAY_URL }}
+          K8S_NAMESPACE: nexusmart-production
+        run: ./deploy/k8s/scripts/smoke-test.sh
+
+      - name: Auto-rollback production on smoke test failure
+        if: failure() && steps.smoke.outcome == 'failure'
+        env:
+          SERVICE: ${{ inputs.service }}
+          NAMESPACE: nexusmart-production
+          GATEWAY_BASE_URL: ${{ secrets.PRODUCTION_GATEWAY_URL }}
+        run: |
+          set -euo pipefail
+          echo "::warning::Production smoke test failed; rolling back ${SERVICE} in ${NAMESPACE}."
+          if [[ "${SERVICE}" == "all" ]]; then
+            for svc in aiops web gateway assistant chat search order notification shipping payment promotion cart product user; do
+              ROLLBACK_RUN_SMOKE=false ./deploy/k8s/scripts/rollback.sh "${svc}" "" "${NAMESPACE}"
+            done
+            K8S_NAMESPACE="${NAMESPACE}" ./deploy/k8s/scripts/smoke-test.sh
+          else
+            ./deploy/k8s/scripts/rollback.sh "${SERVICE}" "" "${NAMESPACE}"
+          fi
 
       - name: Record Grafana deploy annotation (production)
         if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'

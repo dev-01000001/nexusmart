@@ -85,6 +85,10 @@ pub struct RcaResult {
     pub evidence: Vec<String>,
     pub recommended_action: Option<RecommendedAction>,
     pub insufficient_data: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loki_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tempo_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
